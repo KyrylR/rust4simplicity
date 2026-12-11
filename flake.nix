@@ -1,0 +1,61 @@
+{
+  description = "rust4simplicity: Rust, Hax/Aeneas, and Lean 4 environment";
+
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/aff8a0b28396750446e5537a96461bc4facdb287";
+
+  outputs = { nixpkgs, ... }:
+    let
+      system = "aarch64-darwin";
+      pkgs = import nixpkgs { inherit system; };
+
+      toolchain = (builtins.fromTOML (builtins.readFile ./rust/rust-toolchain.toml)).toolchain.channel;
+
+      extractionRoots = [
+        "simplicity_core::smoke"
+      ];
+      extractionArgs = pkgs.lib.escapeShellArgs (
+        pkgs.lib.concatMap (root: [ "--start-from" root ]) extractionRoots
+      );
+
+      hax = pkgs.stdenvNoCC.mkDerivation {
+        pname = "cargo-hax";
+        version = "0.4.2";
+
+        src = pkgs.fetchurl {
+          url = "https://github.com/cryspen/hax/releases/download/cargo-hax-v0.4.2/cargo-hax-aarch64-apple-darwin.tar.zst";
+          hash = "sha256-9fsc22cnMQzA1qqTzqob3e37+dWXlDjZVRMKvVICCvQ=";
+        };
+
+        nativeBuildInputs = [ pkgs.zstd ];
+
+        unpackPhase = ''tar --zstd -xf "$src"'';
+        installPhase = ''install -Dm755 cargo-hax "$out/bin/cargo-hax"'';
+      };
+
+      extract = pkgs.writeShellApplication {
+        name = "hax-lean";
+        runtimeInputs = [ pkgs.rustup pkgs.coreutils ];
+
+        text = ''
+          cache_root="''${XDG_CACHE_HOME:-$HOME/.cache}/hax/sysroots"
+          export MIRI_SYSROOT="$cache_root/${toolchain}-${system}"
+          unset HAX_AENEAS_BINARY HAX_CHARON_BINARY RUSTC RUSTC_WRAPPER RUSTC_WORKSPACE_WRAPPER
+          rustup run ${toolchain} cargo miri setup
+          extraction_args=${pkgs.lib.escapeShellArg extractionArgs}
+          exec ${hax}/bin/cargo-hax hax into lean \
+            --charon-args="--sysroot '$MIRI_SYSROOT' $extraction_args" \
+            --aeneas-args="-abort-on-error" "$@"
+        '';
+      };
+    in {
+      devShells.${system}.default = pkgs.mkShell {
+        packages = [ extract hax pkgs.rustup pkgs.elan pkgs.just pkgs.git ];
+
+        shellHook = ''
+          unset HAX_AENEAS_BINARY HAX_CHARON_BINARY RUSTC RUSTC_WRAPPER RUSTC_WORKSPACE_WRAPPER
+          export RUSTUP_TOOLCHAIN=${toolchain}
+          rustup toolchain install ${toolchain} --profile minimal --component rust-src,miri,rustfmt,clippy
+        '';
+      };
+    };
+}

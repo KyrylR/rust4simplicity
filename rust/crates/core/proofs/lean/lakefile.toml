@@ -1,0 +1,17 @@
+name = "simplicity-core"
+version = "0.1.0"
+defaultTargets = ["SimplicityCore"]
+
+[[lean_lib]]
+name = "SimplicityCore"
+
+[[require]]
+name = "aeneas"
+git = "https://github.com/cryspen/aeneas"
+rev = "nightly-2026.09.03-6852e64"
+subDir = "backends/lean"
+
+[[require]]
+name = "hax"
+git = "https://github.com/cryspen/hax-lean"
+rev = "v0.3.30"

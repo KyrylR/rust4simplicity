@@ -1,0 +1,9 @@
+//! Pure-Rust core of `rust4simplicity`, written so that its semantics can be
+//! extracted to Lean 4 and proved there.
+//!
+//! Only modules listed in `extractionRoots` (`flake.nix`) are translated by
+//! Hax 0.4.2 → Charon → Aeneas. Extracted code is dependency-free,
+//! `unsafe`-free, and avoids the Aeneas model limitations documented in
+//! `formal/README.md`. Lean proofs live in `proofs/lean/SimplicityCore/`.
+
+pub mod smoke;
