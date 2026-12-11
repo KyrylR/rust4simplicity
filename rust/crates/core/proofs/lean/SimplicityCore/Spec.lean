@@ -9,6 +9,7 @@ import SimplicityCore.Spec.BitMachine
 import SimplicityCore.Spec.Translate
 import SimplicityCore.Spec.StaticAnalysis
 import SimplicityCore.Spec.Jets.Word
+import SimplicityCore.Spec.Jets.Window
 import SimplicityCore.Spec.Jets.Core
 
 -- Elaboration-time import-closure guard: `SimplicityCore.Spec` must remain a pure

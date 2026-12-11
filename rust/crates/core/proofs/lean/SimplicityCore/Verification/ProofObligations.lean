@@ -12,5 +12,6 @@ import SimplicityCore.Verification.JetsArithmetic
 import SimplicityCore.Verification.JetsCells
 import SimplicityCore.Verification.JetsWord
 import SimplicityCore.Verification.JetsCodec
+import SimplicityCore.Verification.JetsWindow
 import SimplicityCore.Verification.Jets
 import SimplicityCore.Verification.BitMachine

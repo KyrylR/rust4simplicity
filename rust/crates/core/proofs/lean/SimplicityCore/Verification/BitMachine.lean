@@ -837,7 +837,7 @@ theorem CoreJetCompatible.empty {Env : Type} (env : Env) :
   out_bits j := nomatch j
   exec j := nomatch j
 
-/-- Concrete instance for all 157 specified Core jets (`Simplicity.CoreJet`), discharged directly from
+/-- Concrete instance for all 310 supported Core jets (`Simplicity.CoreJet`), discharged directly from
 `Verification.Jets`. -/
 theorem CoreJetCompatible.coreJet :
     CoreJetCompatible Simplicity.CoreJet.jetSem () coreJetId where
@@ -8266,7 +8266,7 @@ theorem exec_into_refines_eval_coreJet_nonvacuous :
       obtain ⟨resNd, nodes1, roots1, nodeLen1, _, hspecNd⟩ :=
         node_push_core_jet_refines tyLen2 0#usize
           (WfNodeArena.empty Simplicity.CoreJet.jetRoot coreJetId hwfTy2' nodes0 roots0)
-          1#u32 0#u32 0#u32 (.inl (by decide))
+          1#u32 0#u32 0#u32
       cases resNd with
       | Err _ =>
         exfalso; apply hspecNd.1
@@ -8298,6 +8298,7 @@ theorem exec_into_refines_eval_coreJet_nonvacuous :
             intro A B j
             cases j with
             | scalar op => exact fun h => ((Simplicity.CoreJet.scalarId_bounds op).1.ne' h).elim
+            | window op => cases op <;> simp [Simplicity.CoreJet.windowId]
             | _ => simp
           exact eq_of_heq (hden1_0.trans ((hverify j hj).trans (castTerm_heq _ _ _).symm))
         have hpay : PayloadsWf tyDen2 nodes1 nodeLen1.val srcIdx1 tgtIdx1 denote1 emptyBytes emptyBytes := by

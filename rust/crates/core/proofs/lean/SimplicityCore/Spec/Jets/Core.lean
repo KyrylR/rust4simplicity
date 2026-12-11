@@ -1,4 +1,4 @@
-import SimplicityCore.Spec.Jets.Word
+import SimplicityCore.Spec.Jets.Window
 import SimplicityCore.Spec.Digest
 import SimplicityCore.Spec.SHA256
 import SimplicityCore.Spec.MerkleRoot
@@ -7,13 +7,15 @@ import SimplicityCore.Spec.StaticAnalysis
 
 namespace Simplicity
 
-/-- The Core catalog. The scalar constructor carries the width and arrow
-of its operation, so invalid combinations cannot be constructed. -/
+/-- The Core catalog. Each family fixes the arrow and the valid widths. -/
 inductive CoreJet : Ty → Ty → Type where
   | verify : CoreJet (.word 0) .unit
   | scalar {w i B} (op : WordJet w i B) : CoreJet (i.ty w) B
   | sha256Iv : CoreJet .unit (.word 8)
   | sha256Block : CoreJet (.prod (.word 8) (.word 9)) (.word 8)
+  | window {A B} (op : WindowJet A B) : CoreJet A B
+  | shift (op : ShiftJet) (v : WordWidth) : CoreJet (ShiftJet.input v op.withFill) v.bit.word
+  | eq256 : CoreJet (.prod (.word 8) (.word 8)) (.word 0)
 
 namespace CoreJet
 
@@ -26,7 +28,7 @@ abbrev xor32 := scalar (.xor .w32)
 abbrev ch32 := scalar (.ch .w32)
 abbrev maj32 := scalar (.maj .w32)
 
-def count : Nat := 157
+def count : Nat := 310
 
 private def arithIndex : WordWidth → Nat
   | .w8 => 0
@@ -92,18 +94,39 @@ def scalarId : {w : BitWidth} → {i : Inputs} → {B : Ty} → WordJet w i B �
   | _, _, _, .all w => 148 + arithIndex w
   | _, _, _, .some w => 152 + logicIndex w
 
+-- Sizes and shift families are declared in catalog order. Right extension
+-- starts at the fifth padding shape, the first with a non-bit input.
+def windowId : {A B : Ty} → WindowJet A B → Nat
+  | _, _, .fullLeftShift s => 157 + s.ctorIdx
+  | _, _, .fullRightShift s => 175 + s.ctorIdx
+  | _, _, .leftmost s => 193 + s.ctorIdx
+  | _, _, .rightmost s => 211 + s.ctorIdx
+  | _, _, .leftPadLow s => 229 + s.ctorIdx
+  | _, _, .leftPadHigh s => 239 + s.ctorIdx
+  | _, _, .rightPadLow s => 249 + s.ctorIdx
+  | _, _, .rightPadHigh s => 259 + s.ctorIdx
+  | _, _, .leftExtend s => 269 + s.ctorIdx
+  | _, _, .rightExtend s => 279 + (s.ctorIdx - 4)
+
 @[simp] def id : {A B : Ty} → CoreJet A B → Nat
   | _, _, .verify => 0
   | _, _, .scalar op => scalarId op
   | _, _, .sha256Iv => 9
   | _, _, .sha256Block => 10
+  | _, _, .window op => windowId op
+  | _, _, .shift op v => 285 + 4 * op.ctorIdx + arithIndex v
+  | _, _, .eq256 => 309
 
 theorem scalarId_bounds {w i B} (op : WordJet w i B) :
     0 < scalarId op ∧ scalarId op < count := by
   cases op <;> first | decide | (cases w <;> decide) | (rename_i v; cases v <;> decide)
 
 theorem id_lt {A B : Ty} (j : CoreJet A B) : j.id < count := by
-  cases j <;> first | decide | exact (scalarId_bounds _).2
+  cases j with
+  | scalar op => exact (scalarId_bounds op).2
+  | window op => cases op <;> rename_i s <;> cases s <;> decide
+  | shift op v => cases op <;> cases v <;> decide
+  | _ => decide
 
 /-- Indexed consensus data from `rust-simplicity/src/jet/init/core.rs`.
 The arrow is inferred from the jet, never duplicated in the table. -/
@@ -270,9 +293,164 @@ def catalog : List Entry := [
   ⟨.scalar (.some .w8)      ,  57, 0x33afb9c6454e590ec13ed75e1b7d9c3a3de6752bcc7c1d4cb363fa51828bcb74#256⟩,
   ⟨.scalar (.some .w16)     ,  52, 0xa9dfbbeab59df72a45fc3fc7ac581ec8da713f2f8103f787aa1cee4e0ba64866#256⟩,
   ⟨.scalar (.some .w32)     ,  49, 0x4633a397742ef482be2fa3fb6410ec79c373836569fbbcb1f948ec32487378b7#256⟩,
-  ⟨.scalar (.some .w64)     ,  62, 0x1dc245ac6f5b422bd1886ef5144c4dc72c9673155966076cd839681d9ec7f8f5#256⟩]
+  ⟨.scalar (.some .w64)     ,  62, 0x1dc245ac6f5b422bd1886ef5144c4dc72c9673155966076cd839681d9ec7f8f5#256⟩,
+  ⟨.window (.fullLeftShift .w8_1),  60, 0x9bfa48b7ad510091ba60854462d859efd1a2aa18731b5f0c9e2ba4d89d3aa843#256⟩,
+  ⟨.window (.fullLeftShift .w8_2),  64, 0x797c208701b2a4e1049e83d695f554b984f5db28215255587c37342151b7241d#256⟩,
+  ⟨.window (.fullLeftShift .w8_4),  72, 0x37bdac91538f2219cb89df0ef9f197cd68031f2767e894f001c26fff5eeb58cd#256⟩,
+  ⟨.window (.fullLeftShift .w16_1),  76, 0xb366a816922fc455010fe88a5f6a5cf2cea917e12bd140ae6d43b641e57f42b3#256⟩,
+  ⟨.window (.fullLeftShift .w16_2),  59, 0x27960d0df2fbbc38993d86fb8f0cd2c3434edb11048213c1411893ca9933b2ee#256⟩,
+  ⟨.window (.fullLeftShift .w16_4),  68, 0x655137bec5c0368f29bc992c88421a15985640397b617fc48d33210fc0053ad1#256⟩,
+  ⟨.window (.fullLeftShift .w16_8),  68, 0x168f576aa56ea47e070646e78896beb2498b1ae6b1ff9c786270e95565841929#256⟩,
+  ⟨.window (.fullLeftShift .w32_1),  58, 0xd7cd522449118e8100a7662f4df039f8caebf433eb039edc42e8823792ccea8a#256⟩,
+  ⟨.window (.fullLeftShift .w32_2),  73, 0x13063d62938329311fb7dabb15c3fe58c28876830097ecc6bfdd480be1988146#256⟩,
+  ⟨.window (.fullLeftShift .w32_4),  59, 0x25a1b5dde5db284e8a8821267c26530114bbe671cfafb44a60d7502767db782e#256⟩,
+  ⟨.window (.fullLeftShift .w32_8),  60, 0xce5470afbfadbfba68f9b2d5b0645a4408be6f85a69c7f09d096455368048764#256⟩,
+  ⟨.window (.fullLeftShift .w32_16),  52, 0x8bd80d4d2f8b2246c12315c42841b4e40a71ae76966a08954d666b8632867437#256⟩,
+  ⟨.window (.fullLeftShift .w64_1),  74, 0x051f360586c379ac2ce399cbeb687e7753b15d7303dd316cbd123012087cc66f#256⟩,
+  ⟨.window (.fullLeftShift .w64_2),  70, 0x34bb51626b1d6b897abc155d034fe0663a0ec0fd8f640e5fe1bf3cb7670a2925#256⟩,
+  ⟨.window (.fullLeftShift .w64_4),  66, 0x94b73dadc3eeeb2ee4a4d444dd0f72ac306201f2ffcf714b8ebe7982744c0c7e#256⟩,
+  ⟨.window (.fullLeftShift .w64_8),  68, 0x0ef714757ecf11ca3c73ce25ef24ee7295dd4171cc16287fe6971bd67b478b46#256⟩,
+  ⟨.window (.fullLeftShift .w64_16),  69, 0xb248be4dfcb88c5d89b1ca6186a041e902b4c8a62bb16e09fe15616e0e3abd6d#256⟩,
+  ⟨.window (.fullLeftShift .w64_32),  73, 0x9dac8cd7fd8b48889e55c5aa12fe97b729febc041a9fff44c4d9b6f1e07eb442#256⟩,
+  ⟨.window (.fullRightShift .w8_1),  59, 0x5669dbfcc633ec0bdf59e22f03ed4b64192095f5df20ffc12dd90d7cda11374f#256⟩,
+  ⟨.window (.fullRightShift .w8_2),  49, 0x1f94436109df52b345fa3a89ac2a49edc9d285f21f45ed11d775f7f7f39d3e8f#256⟩,
+  ⟨.window (.fullRightShift .w8_4),  51, 0x714698a27684b5baa6b6480ee3b257cbb7cdab7472f371a6270618c0ab12908b#256⟩,
+  ⟨.window (.fullRightShift .w16_1),  55, 0x7ebe0c66c3c7dc16a5469e9179098417ac5f20a39cc41ac382fb1dbd98e8e30f#256⟩,
+  ⟨.window (.fullRightShift .w16_2),  60, 0x8db0c21619c62d63d4c27bfcf647d709ce37bed05718e93e4515e29ef3730cf4#256⟩,
+  ⟨.window (.fullRightShift .w16_4),  64, 0x5c74b13206317917e070e5fc1c82f4c5c2fbe9f31b812946ba230d8c94d40616#256⟩,
+  ⟨.window (.fullRightShift .w16_8),  55, 0x1105818ac948d7bb634707e69dbf1f679058a13d35fac2a64df97262f242b63b#256⟩,
+  ⟨.window (.fullRightShift .w32_1),  49, 0x9b42c8f33bc5750e2a83aadbf29cc7fcb950fe5a40aa0ec52452e533f825a115#256⟩,
+  ⟨.window (.fullRightShift .w32_2),  66, 0x57fb1c03c2eb17f623478734fd6937f9e3ef027c1560038fa60669051789e368#256⟩,
+  ⟨.window (.fullRightShift .w32_4),  49, 0x8582cdfa74ef466b8127b19788134593998e496900b38f0f3d375818d673451e#256⟩,
+  ⟨.window (.fullRightShift .w32_8),  66, 0xd905932ebfca2a38619d807e28ff2e0d3be08a260676d257efa040c305aadc33#256⟩,
+  ⟨.window (.fullRightShift .w32_16),  48, 0x0ae5659c2fa7579478ebd57c4c98aee777015645b284318164fcbd3065fc873c#256⟩,
+  ⟨.window (.fullRightShift .w64_1),  60, 0x3c15209b99d2845e225e14e1e9e5e6a4878bc8cea3f9f36b8b535ac683e29d00#256⟩,
+  ⟨.window (.fullRightShift .w64_2),  76, 0x7ec2dd65c9e013e3e4ce90fbeb3fb1c78ccc5d2a7d26d8af77f99de84cf72973#256⟩,
+  ⟨.window (.fullRightShift .w64_4),  56, 0x05464a3335afbb09d046828a922c4da0eceeb10977e46801c93cdd668f22ee63#256⟩,
+  ⟨.window (.fullRightShift .w64_8),  68, 0x70172e1a6948bf40120e68fb8b4b23bc355a12002ccc1db647c89b12d10ec506#256⟩,
+  ⟨.window (.fullRightShift .w64_16),  73, 0x0285257b090d8da128ef64a80c8d16fdc3bf5ce50fcd56fec5f90255d9c8df47#256⟩,
+  ⟨.window (.fullRightShift .w64_32),  73, 0x356f7dd46ba33f84b06672fde9a2972e80f3ea965ae8bc0bff67aa2f69f10b56#256⟩,
+  ⟨.window (.leftmost .w8_1)     ,  54, 0x2865efd42983cbe3f816373ab8a882f18317194dc1aba38da0304b8c144b1da4#256⟩,
+  ⟨.window (.leftmost .w8_2)     ,  71, 0x51964cb07405a8d23d2187741a9ed304bcb469d9ac9f5d9255825cfda3da07c0#256⟩,
+  ⟨.window (.leftmost .w8_4)     ,  65, 0x883c94f8a26cdab7bc5cd631e52255a85ef6e070766457f6321e2ccb119d9b2b#256⟩,
+  ⟨.window (.leftmost .w16_1)    ,  68, 0x5bff4cb5587605d5fd059d7733490d7dd22d278b599e06d3b5db6d79f3c923bd#256⟩,
+  ⟨.window (.leftmost .w16_2)    ,  58, 0x536db486b12227e5b09d6febd2776b1abbc6749996aa783ed7e537446bbf151b#256⟩,
+  ⟨.window (.leftmost .w16_4)    ,  51, 0xf2321367496d1a77eea05e95e3b807d3ba5f05136ce0912ae717c83a0261b2e1#256⟩,
+  ⟨.window (.leftmost .w16_8)    ,  62, 0x24148ef30ad43ebec563728322c3ce1179aed7a78216d799888bf18b39570671#256⟩,
+  ⟨.window (.leftmost .w32_1)    ,  53, 0xb92e15ec5da07ee8ed397cb9f60a4c5da83862931a907359d27caeb60e60ef8a#256⟩,
+  ⟨.window (.leftmost .w32_2)    ,  62, 0xb75b31c559123d3d6335985932b8b1b2664ee597afb15fd1a499d007cff2755c#256⟩,
+  ⟨.window (.leftmost .w32_4)    ,  61, 0xcb757e471e9d9a40771dd1cf3c1bf5d23c17ed68cdbdb22dada17a73a7b407b2#256⟩,
+  ⟨.window (.leftmost .w32_8)    ,  60, 0xbfc534b49e06006e19f3b68e0a02391c149f9a34f43ee36b9f1d79a79c9a9e4d#256⟩,
+  ⟨.window (.leftmost .w32_16)   ,  63, 0xadb027b2065673585326c01c3be2faeb386349e29009b6576ee53a855512cc67#256⟩,
+  ⟨.window (.leftmost .w64_1)    ,  65, 0x1b1d4e92384b8b159ba0d806558b5494e3614eede03c946ceaf141f36f01c79b#256⟩,
+  ⟨.window (.leftmost .w64_2)    ,  61, 0x839ecfa318705c253d0c52ff27b90464923d8c0e55a82c0d162402397f365378#256⟩,
+  ⟨.window (.leftmost .w64_4)    ,  80, 0x02bd1645d575f04b3cbbaa6d8ca986ef1c8cd0ffe1658903939db764562a2647#256⟩,
+  ⟨.window (.leftmost .w64_8)    ,  54, 0x3558b31b3b6e8f9a288fdc72f24602be0558191071a54a99fa03a02534f88005#256⟩,
+  ⟨.window (.leftmost .w64_16)   ,  62, 0x0debdc1aa043303442e18fe03d8a99d2be6bb8a8691aba19566259e36760f7f9#256⟩,
+  ⟨.window (.leftmost .w64_32)   ,  77, 0x929197a9642861a77bd66258051197be86ff08e628e30f7efcbd2c4dfecf9bdd#256⟩,
+  ⟨.window (.rightmost .w8_1)    ,  65, 0x0876fcd4698591f3319101574ce153fcdfe94f581aac5e75f3cd7446df56f3c7#256⟩,
+  ⟨.window (.rightmost .w8_2)    ,  63, 0xb9f7b290afe7f189e32aebf2cc4ddca96bb00764c7be2887dce054d09e38c353#256⟩,
+  ⟨.window (.rightmost .w8_4)    ,  56, 0xf28e9af5af4c9cca4b43cc6adf9d9d8d169c87c5559f9f3ccac8f2352b629f18#256⟩,
+  ⟨.window (.rightmost .w16_1)   ,  70, 0x3f3c4346871742265e87f001b46de7d198751b34faa18018de60c8468d9b98a4#256⟩,
+  ⟨.window (.rightmost .w16_2)   ,  65, 0xc18b9fdd340a267ac16d4f39ee75435652aaca525650b51a458798048e627d51#256⟩,
+  ⟨.window (.rightmost .w16_4)   ,  72, 0xc6c53fa71e230cf0585158f470588bac5c518f84f9fc238652f175fb6ea18c11#256⟩,
+  ⟨.window (.rightmost .w16_8)   ,  69, 0xee769c1cc8a3fdd1838fc9f0490ce70393fd91ba3cbd4abd08649fb9c44311bd#256⟩,
+  ⟨.window (.rightmost .w32_1)   ,  70, 0x1c442369fb81f611d328010b864bccb7f35ed477dfa3855574c13564cdbdb860#256⟩,
+  ⟨.window (.rightmost .w32_2)   ,  74, 0x00b8815ad7423dd58cb98be82cad26675c3bf54a0bedbade3464b4fe5a4e8ce6#256⟩,
+  ⟨.window (.rightmost .w32_4)   ,  57, 0x84fa5a54f7729f9d68994beab93ae79b8c4a10d5b7ae9727aa1716e57d033b74#256⟩,
+  ⟨.window (.rightmost .w32_8)   ,  55, 0x7d3805d3c78c4eea91e3d35efdd47eedd421af84d21910329332a0b5487fab63#256⟩,
+  ⟨.window (.rightmost .w32_16)  ,  56, 0xadd2c3390d9af7c24a159a37d69d4484d2c24a2cb5b0eb2d3c493d9812acfd74#256⟩,
+  ⟨.window (.rightmost .w64_1)   ,  61, 0xd3b164c5dc66cc7ef9234fede4dc7f0da5cd71c1c1d4cad60fb4ec573e2b8a75#256⟩,
+  ⟨.window (.rightmost .w64_2)   ,  65, 0x9cd4a98bbdb8a33585c00f47d6adab7af54286fb8ae60f723011fb84c0ee78f9#256⟩,
+  ⟨.window (.rightmost .w64_4)   ,  57, 0xe265552a24fbcdec0583d7183e48ebc2ff6d316557bac5915c03cb2335d23295#256⟩,
+  ⟨.window (.rightmost .w64_8)   ,  49, 0x98cd95f95d46641b049e77bf90eea598adf29ee500e6507287548bb1cdaf784d#256⟩,
+  ⟨.window (.rightmost .w64_16)  ,  63, 0xeae43478f9f2f452efac15eee60f8b5253d80a2d32129b4e5ba38300ad9852fd#256⟩,
+  ⟨.window (.rightmost .w64_32)  ,  64, 0x7f2420ae5b0f5a3f6f2e60b61f8a415c088b94b21c1a62a3fdaac749dbdf4c71#256⟩,
+  ⟨.window (.leftPadLow .w1_8)   ,  48, 0xf66cd7a42b320f97c19f2d5416cde087253a27912965d55b65712ad809b83cfd#256⟩,
+  ⟨.window (.leftPadLow .w1_16)  ,  59, 0xddd0153ef312f28d642cd94cb36f329775b00da88fccc4cea1bae89bad13be6b#256⟩,
+  ⟨.window (.leftPadLow .w1_32)  ,  47, 0xbc9d311435467bc08b1008e547aa7a07e83b15146861a9e9b5413be31b82b6b5#256⟩,
+  ⟨.window (.leftPadLow .w1_64)  ,  46, 0x8bc62f9360894e48a4732c95769c8faae9568f9de8e8a200836bd4e50b02cd84#256⟩,
+  ⟨.window (.leftPadLow .w8_16)  ,  56, 0x2a516a793f97c45feaebb1cc961a156d8035492879789d6edc9b57e72f11e5b5#256⟩,
+  ⟨.window (.leftPadLow .w8_32)  ,  75, 0x1aa2e4d04bd69055123dd6aafe27f5f7f47c3b3090c3a8272973fe2f75165a5d#256⟩,
+  ⟨.window (.leftPadLow .w8_64)  , 116, 0xb652e0aedd0f4f66f6a1cd4bebf875ff7bbb2dd99b065b2db5b5b5905361614d#256⟩,
+  ⟨.window (.leftPadLow .w16_32) ,  65, 0x4ffd6cb3402305821dd89970d722d1c13f1ff7739fd5f34ba16c73653b044718#256⟩,
+  ⟨.window (.leftPadLow .w16_64) ,  68, 0xbe3eb85c5f199153fb1c46135c04facfdbc6f1b78c2bb7ae75f155bc3ea08a8b#256⟩,
+  ⟨.window (.leftPadLow .w32_64) ,  62, 0xa33a07b9bcf945f64f072b8b9c914839a585bfa9f3425b147754ab55a8ba6c0f#256⟩,
+  ⟨.window (.leftPadHigh .w1_8)  ,  73, 0x9a1bad3d8ab900303da202f0f449f0b7e6795c2a7c121718800ac40c87d82729#256⟩,
+  ⟨.window (.leftPadHigh .w1_16) , 106, 0x56fdf54f1fcd19825e7c3b790615c1d3fe82886c747bc4875987f50516945fb3#256⟩,
+  ⟨.window (.leftPadHigh .w1_32) , 220, 0xdb33059abe2d432d67f42b1e942756dca6cde63785e5bd430dc8f4aefc31b8df#256⟩,
+  ⟨.window (.leftPadHigh .w1_64) , 302, 0x1d669c1fa5fd3ef66eb4aef6186e3ec136ee758410df3edebb31bf26d4562051#256⟩,
+  ⟨.window (.leftPadHigh .w8_16) ,  65, 0x752e29f2fe2becc3f66290fe44e1aeb3784180dd905e19624e195f216c07c57c#256⟩,
+  ⟨.window (.leftPadHigh .w8_32) , 105, 0xbee88f1c8c30634c6e95cacc0e9add49413221fdabbd8d4c0accf1cae2d2a778#256⟩,
+  ⟨.window (.leftPadHigh .w8_64) , 113, 0x392387f6dc04bfc54dd4a28119c81d15d7a5809bbf62fcc27dc55cf82e9e5ee6#256⟩,
+  ⟨.window (.leftPadHigh .w16_32),  71, 0x0545c4b58f004a21e7f129a4c05189971714caa2d91d1dfd5fad3e6324499428#256⟩,
+  ⟨.window (.leftPadHigh .w16_64),  82, 0x1c61d03d493bbd05822259d1730a8d7a5f55b0ba2a9391a6c8881eb47504affd#256⟩,
+  ⟨.window (.leftPadHigh .w32_64),  69, 0x3920cc4b33baf7efa5caf9e78001446706f6e4e8265674057eed871778089e94#256⟩,
+  ⟨.window (.rightPadLow .w1_8)  ,  48, 0x9340398bcc8ea83ec840be729dbb8b81207824ee875d158259d6dad20a83930c#256⟩,
+  ⟨.window (.rightPadLow .w1_16) ,  60, 0x052a6499c93ee6bc1ae657f85fd4d4fe677abcee540d134033542e9ab60a63dd#256⟩,
+  ⟨.window (.rightPadLow .w1_32) ,  47, 0x5b70d428960e95cc40d51846f53a4d0a35c9015d1500b6bc849b72835e2bd440#256⟩,
+  ⟨.window (.rightPadLow .w1_64) ,  57, 0x44efeb87ca2ad7fd4b73f16307c7f05902656f35090fb0a4326c648988ae1d39#256⟩,
+  ⟨.window (.rightPadLow .w8_16) ,  62, 0x096b25c3c8415f04d8832743eb2f8456d5f0a644913d3ec59d34f4552501fa20#256⟩,
+  ⟨.window (.rightPadLow .w8_32) ,  69, 0xfc7f5722a62aa22018cc81cd00a9326c7fe9c63abce2bda4c0e66a3f47c67c53#256⟩,
+  ⟨.window (.rightPadLow .w8_64) ,  98, 0xa5bb7d5efca0e48d9d80c5027115b485781051e0ef46e4d608317a1c4261bc46#256⟩,
+  ⟨.window (.rightPadLow .w16_32),  62, 0x6f201027cc75980230a070859c3e380236a1cb10e61a01aa1f6d231d15142f25#256⟩,
+  ⟨.window (.rightPadLow .w16_64),  98, 0xb86e1f0bfec65598d0a3d1ec960305b96745673e1b16bf327a71680583d71d90#256⟩,
+  ⟨.window (.rightPadLow .w32_64),  74, 0x693e28101e04fda43b97e611f0fe98000e14302e5dcd6ed65eee42e34014242f#256⟩,
+  ⟨.window (.rightPadHigh .w1_8) ,  73, 0x2844bdfd6aba29df03f93aa6aeb21c064028db05ff77d8d91cfdcdefb190c5bd#256⟩,
+  ⟨.window (.rightPadHigh .w1_16), 114, 0x288158b1c910877b7eea3dfcf2b2b788922808b6d6fa75f8967719048b141249#256⟩,
+  ⟨.window (.rightPadHigh .w1_32), 220, 0xee2ad77f668d3d6a2e68506e4904cf50a08460e1d2b86a81e14e41f8da4cddf2#256⟩,
+  ⟨.window (.rightPadHigh .w1_64), 313, 0x3d6a7fe69a11642aced6842b89aa1bb8413e399063cc16786af7c033dad58b95#256⟩,
+  ⟨.window (.rightPadHigh .w8_16),  75, 0x6f2d96c95413ca9aa8cc550f2573e1669956d607692cf1ca6dc76d2f2b4a3ac8#256⟩,
+  ⟨.window (.rightPadHigh .w8_32),  81, 0xdf2c7f929900a44901e6ff65276a951aeb95df250b139714d4195404d77898ed#256⟩,
+  ⟨.window (.rightPadHigh .w8_64), 118, 0x79c01da3e60b9c6935ce3e1598b17840af82dcb0ddc63aef4a06e7f9ca5d2741#256⟩,
+  ⟨.window (.rightPadHigh .w16_32),  66, 0x2b6abc38321a7c542fb16974621ced80880db519bb486093426e8ce18e0169b1#256⟩,
+  ⟨.window (.rightPadHigh .w16_64),  81, 0xad90d8ffa57450b3b5e9096225349ed8f072e1017293f392ef854e0319abc934#256⟩,
+  ⟨.window (.rightPadHigh .w32_64),  62, 0xb432e5321ae1714ce19529d85f24ff8987910ebcf015f87f15bbed55f0a0e892#256⟩,
+  ⟨.window (.leftExtend .w1_8)   ,  46, 0x3bca3397b83c27f36316f8b8b303350afe8ba0078f77f1d42a9b7892b2a4dbee#256⟩,
+  ⟨.window (.leftExtend .w1_16)  ,  50, 0x8c87d756d14bd3d9a78690812912b89429c0171a41103a58c6e9f225141a0222#256⟩,
+  ⟨.window (.leftExtend .w1_32)  ,  48, 0xc8f154d46d2e7895da1b33c2b315e6d4d4851ddee28aef8b707090616bc7eea0#256⟩,
+  ⟨.window (.leftExtend .w1_64)  ,  49, 0xa3404df68cc920754c6e1847207db3845d11c74909d07ca82ad1f1cc67bf3a9b#256⟩,
+  ⟨.window (.leftExtend .w8_16)  ,  58, 0x9a57c96af5714896b724de45eb9fe97d73697de62e8dad7871eb58f581a011bb#256⟩,
+  ⟨.window (.leftExtend .w8_32)  ,  86, 0xd624bd4040763cb13ccad498f53d38c112f192956826dafec9ac9165792b347a#256⟩,
+  ⟨.window (.leftExtend .w8_64)  ,  98, 0x9dc4a2054d5d26342ac590b667f1b01df54fd0cdaa405ef8cbb76fd8f9b00ee5#256⟩,
+  ⟨.window (.leftExtend .w16_32) ,  72, 0x289997fba1fae7ec1c4531c50bbf8671b897139bdd3aad97a37639574a047c80#256⟩,
+  ⟨.window (.leftExtend .w16_64) ,  69, 0x5dff21f6e6124775c578eaf4855c0b0164f7879b1760f9027cb50f7b5acb4918#256⟩,
+  ⟨.window (.leftExtend .w32_64) ,  69, 0x42cbeb01fe7a3a6dd3311db3365f91e5c118c7e41f03aae7b283de6bb9053e6b#256⟩,
+  ⟨.window (.rightExtend .w8_16) ,  63, 0x8106d58a8066ee6e15e55ca52cb7afd8e3277587bfd7dec0be37d406742a3931#256⟩,
+  ⟨.window (.rightExtend .w8_32) ,  69, 0xdfa4bafa432a5338d374deb6b724b7f6eae55861fe731d43048aa304d1f7f9a2#256⟩,
+  ⟨.window (.rightExtend .w8_64) , 141, 0x620a37038b6fa127495f0b46496f6435dd2dad7ef0c0fd2cd65f54dc185e997b#256⟩,
+  ⟨.window (.rightExtend .w16_32),  73, 0xdbf18d87a7892139a388e9a983c48992ac35a84556ee0defc1dadf0c5f471a26#256⟩,
+  ⟨.window (.rightExtend .w16_64),  70, 0xd011acc794e3c4789accd0d5fe4997d334d91f0831a1eb3504b4cb2ddf4797af#256⟩,
+  ⟨.window (.rightExtend .w32_64),  62, 0xa5aa5db1e535e7232ad36dafba6d5a200d54eb853b75dc70a594ed64aa6bd9ab#256⟩,
+  ⟨.shift .leftShift .w8         ,  72, 0x832f636e63446cefba8df3a46efbb36159c18854567768adc9b8db8a07492a58#256⟩,
+  ⟨.shift .leftShift .w16        , 109, 0x37ac638721ab097a9602ba4dc92e19b5a185b2329f1aa600cb9c15615a0081f8#256⟩,
+  ⟨.shift .leftShift .w32        ,  79, 0x8e3c473b2867f15473b3632dbfdd99775551ef5f9dba475e9cf090758070f0bf#256⟩,
+  ⟨.shift .leftShift .w64        ,  70, 0x5049f404d173299a3aee04cbc2462cb34c8069c1b6db7fed0e388ff6d467a086#256⟩,
+  ⟨.shift .leftShiftWith .w8     , 104, 0xb1ac9c682358c45babf4069556fe6e375b4554de9e10c591c148398447ac180e#256⟩,
+  ⟨.shift .leftShiftWith .w16    ,  72, 0xe64762b1c5e6144a7181eaaf4dd9d9b3aa43aad955158198ee2090ebd9e4bb0d#256⟩,
+  ⟨.shift .leftShiftWith .w32    ,  87, 0x6476ba8995f83b5ee1ebc22cb416f558157f2e57699a5caf84291ff3fc1483c1#256⟩,
+  ⟨.shift .leftShiftWith .w64    ,  97, 0x06b8fe67cfc586322397af024fde2911f7ae87a06abc6c593093409715691c19#256⟩,
+  ⟨.shift .rightShift .w8        ,  63, 0x4b2b1aa2ef732173170d621a38deb261e473c07c558b055a25a86e4e321afc04#256⟩,
+  ⟨.shift .rightShift .w16       ,  60, 0xcd57a3d3ab2d92d4f08655043a8b8bb6738981fae6da0134b4dedace5f008860#256⟩,
+  ⟨.shift .rightShift .w32       ,  69, 0xd6b326b1a32357a332807d3fa1b156c28b1622f738def12681467f349bd3494b#256⟩,
+  ⟨.shift .rightShift .w64       ,  68, 0xb2095f2d47335d5f98c85434a2faf5b0f75cf899012a34bbcd0a14cbedb61107#256⟩,
+  ⟨.shift .rightShiftWith .w8    ,  71, 0x141be47e967b2fd7c7126c5adf2dfe47315bbc1053bbe605b38898dbed49f227#256⟩,
+  ⟨.shift .rightShiftWith .w16   ,  83, 0x14b7768547b3d3f47ee5c2b80d9bdae2aec1f9c6594ed3127b12645adcf59754#256⟩,
+  ⟨.shift .rightShiftWith .w32   ,  78, 0x327b6e98a6fd340c60cf83aa649933114cb8d84f590e01213a2610012b4607ea#256⟩,
+  ⟨.shift .rightShiftWith .w64   ,  72, 0x062fa74af3476e59387be08e6949a00543bc84a2b689ea39ad6eed7f756785d4#256⟩,
+  ⟨.shift .leftRotate .w8        ,  66, 0x1aaec9f3b75d89f82a6498458c4483cb9a78448905f3bb39fc083f14ddccdc9b#256⟩,
+  ⟨.shift .leftRotate .w16       ,  88, 0x8a12ff6a4bf23715dd3b766b9967c7158bf3ed74b3dce730affcf46616478ecb#256⟩,
+  ⟨.shift .leftRotate .w32       ,  62, 0x2fcb52172fd49c36217deae0c23714321f69f5f13f6e94b2bdfe4b7488697fd5#256⟩,
+  ⟨.shift .leftRotate .w64       ,  68, 0x72ccd6c4e5fdf68ad33b6d58fb372be4f1b80eef701f9db7e5ed859b96b36209#256⟩,
+  ⟨.shift .rightRotate .w8       ,  72, 0x7265a30c2e836e65544aba911b64d18fa69b176545856c77c4f0d76fc3f58351#256⟩,
+  ⟨.shift .rightRotate .w16      ,  67, 0x482ea7e1214501d93c9ad16fa8b97bf5b384fc2b54789b8cd9e784ccd0eb9d57#256⟩,
+  ⟨.shift .rightRotate .w32      ,  77, 0x0941b6eeea9af8195b028afc0bd2a534218bf90d1a0e373d747418540b726d73#256⟩,
+  ⟨.shift .rightRotate .w64      ,  64, 0x444dbbc3dd2a11a5c7b0439fdba99ac74a11b8eeb2db301e243ea89122907152#256⟩,
+  ⟨.eq256                        , 188, 0x260e1d136dd744fcb0507a2d277027a7724354eb176b2fbf31c6c7d7fb3ecd6f#256⟩]
 
-def entry (i : Nat) (h : i < count) : Entry := catalog[i]'h
+theorem catalog_length : catalog.length = count := by decide +kernel
+
+def entry (i : Nat) (h : i < count) : Entry := catalog[i]'(by rwa [catalog_length])
 
 /-- No missing or repeated identifiers. -/
 theorem entry_id (i : Nat) (h : i < count) : (entry i h).jet.id = i := by
@@ -285,6 +463,8 @@ theorem entry_jet {A B : Ty} (j : CoreJet A B) :
     (⟨e.src, e.tgt, e.jet⟩ : Σ A B, CoreJet A B) = ⟨A, B, j⟩ := by
   cases j with
   | scalar op => cases op <;> first | rfl | (rename_i v; cases v <;> rfl)
+  | window op => cases op <;> rename_i s <;> cases s <;> rfl
+  | shift op v => cases op <;> cases v <;> rfl
   | _ => rfl
 
 def cost {A B : Ty} (j : CoreJet A B) : Nat := (entry j.id j.id_lt).cost
@@ -324,6 +504,9 @@ def eval : {A B : Ty} → CoreJet A B → A.Sem → Option B.Sem
   | _, _, .sha256Iv, () => some (ofHash256 SHA256.iv)
   | _, _, .sha256Block, (h, (bl, br)) =>
       some (ofHash256 (SHA256.compress2x32 (toHash256 h) (toHash256 bl) (toHash256 br)))
+  | _, _, .window op, a => some (op.eval a)
+  | _, _, .shift op v, a => some (op.eval v a)
+  | _, _, .eq256, (x, y) => some (ofBit (decide (toHash256 x = toHash256 y)))
 
 /-- Bundled `JetSem` for `CoreJet` (environment-independent, `Env := Unit`). -/
 def jetSem : JetSem CoreJet Unit where
@@ -339,17 +522,17 @@ theorem entry_arrow {A B : Ty} (j : CoreJet A B) :
   exact ⟨congrArg (fun p => p.1) (entry_jet j), congrArg (fun p => p.2.1) (entry_jet j)⟩
 
 theorem inBits_eq {A B : Ty} (j : CoreJet A B) :
-    A.bitSize = inBitsTable[j.id]'(by rw [inBitsTable, List.length_map]; exact j.id_lt) := by
+    A.bitSize = inBitsTable[j.id]'(by rw [inBitsTable, List.length_map, catalog_length]; exact j.id_lt) := by
   unfold inBitsTable; rw [List.getElem_map]
   exact congrArg Ty.bitSize (entry_arrow j).1.symm
 
 theorem outBits_eq {A B : Ty} (j : CoreJet A B) :
-    B.bitSize = outBitsTable[j.id]'(by rw [outBitsTable, List.length_map]; exact j.id_lt) := by
+    B.bitSize = outBitsTable[j.id]'(by rw [outBitsTable, List.length_map, catalog_length]; exact j.id_lt) := by
   unfold outBitsTable; rw [List.getElem_map]
   exact congrArg Ty.bitSize (entry_arrow j).2.symm
 
 theorem cost_eq {A B : Ty} (j : CoreJet A B) :
-    j.cost = costTable[j.id]'(by rw [costTable, List.length_map]; exact j.id_lt) := by
+    j.cost = costTable[j.id]'(by rw [costTable, List.length_map, catalog_length]; exact j.id_lt) := by
   unfold costTable; rw [List.getElem_map]; rfl
 
 /-! ### Pure-kernel sanity checks -/

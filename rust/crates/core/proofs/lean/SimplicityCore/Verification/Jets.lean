@@ -1,6 +1,6 @@
 /- Panic freedom, metadata, checked node construction and functional
-refinement for the 157 specified Core jets. Totality covers all 310 IDs. -/
-import SimplicityCore.Verification.JetsCodec
+refinement for all 310 supported Core jets. -/
+import SimplicityCore.Verification.JetsWindow
 import SimplicityCore.Verification.Node
 
 open CoreModels Aeneas
@@ -18,11 +18,8 @@ open jets.catalog
 
 /-! ### Catalog lookup -/
 
-private theorem supported {i : Nat} (hi : i < CoreJet.count) : i < 310 :=
-  Nat.lt_of_lt_of_le hi (by decide)
-
 private def valueAt (t : Array Std.U32 310#usize) (i : Fin CoreJet.count) :=
-  (t.val[i.val]'(by rw [t.property]; exact supported i.isLt)).val
+  (t.val[i.val]'(by rw [t.property]; exact i.isLt)).val
 
 private theorem metadata (i : Fin CoreJet.count) :
     let e := CoreJet.entry i.val i.isLt
@@ -43,7 +40,7 @@ private theorem value_bound (t : Array Std.U32 310#usize) (i : Fin CoreJet.count
     valueAt t i ≤ UScalar.cMax .U32 := by
   unfold valueAt; rw [show UScalar.cMax .U32 = U32.max by rw [u32_max_eq]; decide]; apply u32_val_le_max
 
-/-- Concrete `u32` identifier (`0..156`) for a `Simplicity.CoreJet`. -/
+/-- Concrete `u32` identifier (`0..309`) for a `Simplicity.CoreJet`. -/
 abbrev coreJetId {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B) : Std.U32 :=
   UScalar.ofNat j.id (Nat.le_trans (Nat.le_of_lt j.id_lt) (by decide))
 
@@ -63,7 +60,7 @@ theorem coreJet_cost_cMax {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B) :
   exact (metadata_jet j).2.2.symm.trans_le (value_bound CORE_JET_COSTS _)
 
 theorem coreJet_lt {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B) : j.id < 310 :=
-  supported j.id_lt
+  j.id_lt
 
 private theorem core_jet_count_val : jets.catalog.CORE_JET_COUNT.val = 310 := by
   unfold jets.catalog.CORE_JET_COUNT; rfl
@@ -154,7 +151,7 @@ theorem core_jet_cost_refines {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B)
   congr 2; exact UScalar.eq_of_val_eq (core_jet_costs_getElem j)
 
 private theorem roots (i : Fin CoreJet.count) :
-    toBytesList (CORE_JET_CMRS.val[i.val]'(by rw [CORE_JET_CMRS.property]; exact supported i.isLt)) =
+    toBytesList (CORE_JET_CMRS.val[i.val]'(by rw [CORE_JET_CMRS.property]; exact i.isLt)) =
       (Simplicity.Hash256.ofBitVec (CoreJet.entry i.val i.isLt).root).toBytes := by
   decide +revert +kernel
 
@@ -183,12 +180,17 @@ private def operation : {A B : Simplicity.Ty} → Simplicity.CoreJet A B → Op 
   | _, _, .sha256Iv => (.Sha256Iv, 0#u32)
   | _, _, .sha256Block => (.Sha256Block, 0#u32)
   | _, _, .scalar (w := v) op => (.Word (wordOp op), width v)
+  | _, _, .window op => (.Window (windowOp op), 0#u32)
+  | _, _, .shift op v => (.Shift (shiftOp op), width v.bit)
+  | _, _, .eq256 => (.Eq256, 0#u32)
 
 private theorem descriptor_op {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B) :
     ((descAt j.id (coreJet_lt j)).op, (descAt j.id (coreJet_lt j)).width) = operation j := by
   unfold descAt jets.catalog.DESCS
   cases j with
   | scalar op => cases op <;> first | rfl | (rename_i v; cases v <;> rfl)
+  | window op => cases op <;> rename_i s <;> cases s <;> rfl
+  | shift op v => cases op <;> cases v <;> rfl
   | _ => rfl
 
 /-! ### Checked core jet construction -/
@@ -291,8 +293,7 @@ private def treeAt : Nat → Std.U16 → Option JetType
 
 def Represents (key : Std.U16) (t : JetType) := treeAt 2 key = some t
 
-/-- Both descriptor shapes resolve and have the published widths, including
-jets whose denotational semantics are still outside `CoreJet`. -/
+/-- Both descriptor shapes resolve and have the published widths. -/
 theorem catalog_widths (i : Fin 310) :
     let d := descAt i.val i.isLt
     let size := fun k => (treeAt 2 k).map fun t => (jetTy t).bitSize
@@ -307,19 +308,19 @@ theorem verify_shapes :
 
 private theorem arrows (i : Fin CoreJet.count) :
     let e := CoreJet.entry i.val i.isLt
-    let desc := descAt i.val (supported i.isLt)
+    let desc := descAt i.val i.isLt
     (treeAt 2 desc.src).map jetTy = some e.src ∧
     (treeAt 2 desc.tgt).map jetTy = some e.tgt := by
   decide +revert +kernel
 
-private theorem catalog (i : Nat) (hi : i < 310) (hspec : i < CoreJet.count) :
+private theorem catalog (i : Nat) (hi : i < 310) :
     ∃ s t, Represents (descAt i hi).src s ∧ Represents (descAt i hi).tgt t ∧
       ∃ j : CoreJet (jetTy s) (jetTy t), j.id = i := by
-  obtain ⟨hs, ht⟩ := arrows ⟨i, hspec⟩
+  obtain ⟨hs, ht⟩ := arrows ⟨i, hi⟩
   obtain ⟨s, rs, ha⟩ := Option.map_eq_some_iff.mp hs
   obtain ⟨t, rt, hb⟩ := Option.map_eq_some_iff.mp ht
   refine ⟨s, t, rs, rt, ?_⟩
-  rw [ha, hb]; exact ⟨_, CoreJet.entry_id i hspec⟩
+  rw [ha, hb]; exact ⟨_, CoreJet.entry_id i hi⟩
 
 variable {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
   {ty_len : Std.Usize} {d : Fin ty_len.val → Ty}
@@ -477,14 +478,14 @@ def HasCoreArrow (wf : WfTyArena tys tmrs ty_len.val d) (src tgt id : Std.U32) :
     Represents (descAt _ hi).src s ∧ Represents (descAt _ hi).tgt t ∧
     IsJetType wf src s ∧ IsJetType wf tgt t
 
-/-- For specified jets a successful push identifies the typed jet and binds its ID and CMR.
+/-- A successful push identifies the typed jet and binds its ID and CMR.
 Failure means an invalid arrow, an unsupported ID or insufficient capacity. -/
 theorem node_push_core_jet_refines (ty_len node_len : Std.Usize)
     {d : Fin ty_len.val → Ty} {nodes : Slice node.Node} {roots : Slice node.NodeRoots}
     {si ti : Fin node_len.val → Fin ty_len.val}
     {terms : (i : Fin node_len.val) → Simplicity.Term CoreJet (d (si i)) (d (ti i))}
     (wf : WfNodeArena CoreJet.jetRoot coreJetId tys tmrs ty_len.val d nodes roots node_len.val si ti terms)
-    (src tgt id : Std.U32) (known : id.val < CoreJet.count ∨ 310 ≤ id.val) :
+    (src tgt id : Std.U32) :
     ∃ res ns rs n, jets.core.node_push_core_jet tys tmrs ty_len nodes roots node_len src tgt id =
       ok (res, ns, rs, n) ∧
       match res with
@@ -507,7 +508,7 @@ theorem node_push_core_jet_refines (ty_len node_len : Std.Usize)
   · refine ⟨_, _, _, _, he, ?_, PushErr.of_hwf wf⟩
     rintro ⟨⟨hi, _, _, rs, rt, hs, ht⟩, _⟩
     exact hn hi ⟨(ty_matches_shape wf.wf_ty _ rs).mpr hs, (ty_matches_shape wf.wf_ty _ rt).mpr ht⟩
-  obtain ⟨s, t, rs, rt, j₀, hj₀⟩ := catalog id.val hi (known.resolve_right (Nat.not_le_of_lt hi))
+  obtain ⟨s, t, rs, rt, j₀, hj₀⟩ := catalog id.val hi
   obtain ⟨hsrc, ha⟩ := ((ty_matches_shape wf.wf_ty _ rs).mp hs).denote
   obtain ⟨htgt, hb⟩ := ((ty_matches_shape wf.wf_ty _ rt).mp ht).denote
   obtain ⟨j, hj⟩ : ∃ j : CoreJet (d ⟨src.val, hsrc⟩) (d ⟨tgt.val, htgt⟩), j.id = id.val := by
@@ -1057,6 +1058,21 @@ theorem exec_core_jet_refines {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B)
       (UScalar.ofNat _ (coreJet_inBits_cMax (.scalar op))) rfl hr hw hin
     dsimp only at he
     obtain ⟨buf, hrun, hlen, hcm, hframe⟩ := he
+    simp only [hrun, bind_tc_ok]
+    exact ⟨_, buf, rfl, rfl, hlen, hcm, hframe⟩
+  | window op =>
+    obtain ⟨buf, hrun, hlen, hcm, hframe⟩ := exec_window_refines op a
+      (UScalar.ofNat _ (coreJet_inBits_cMax (.window op)))
+      (UScalar.ofNat _ (coreJet_outBits_cMax (.window op))) rfl rfl hr hw hin
+    simp only [hrun, bind_tc_ok]
+    exact ⟨_, buf, rfl, rfl, hlen, hcm, hframe⟩
+  | shift op v =>
+    obtain ⟨buf, hrun, hlen, hcm, hframe⟩ := exec_shift_refines op v a hr hw hin
+    simp only [hrun, bind_tc_ok]
+    exact ⟨_, buf, rfl, rfl, hlen, hcm, hframe⟩
+  | eq256 =>
+    rcases a with ⟨x, y⟩
+    obtain ⟨buf, hrun, hlen, hcm, hframe⟩ := exec_eq_256_refines x y hr hw hin
     simp only [hrun, bind_tc_ok]
     exact ⟨_, buf, rfl, rfl, hlen, hcm, hframe⟩
   | sha256Iv =>
