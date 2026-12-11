@@ -64,3 +64,45 @@ jobs:
             echo "$dirty"
             exit 1
           fi
+
+  # Track B (`formal/README.md`): independent of `check`, so Track A results never wait on it.
+  bin-check:
+    runs-on: macos-15
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: nix develop --no-update-lock-file --command bash -euo pipefail {0}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+
+      - uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7
+        with:
+          primary-key: nix-macos-15-${{ runner.arch }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+
+      # `just bin-build` adds the bare-metal target and `llvm-tools` to the pinned nightly;
+      # elan fetches Lean v4.35.0 from `lean-bin/lean-toolchain`.
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.rustup/toolchains
+            ~/.elan/toolchains
+          key: bin-tools-macos-15-${{ runner.arch }}-${{ hashFiles('flake.nix', 'flake.lock', 'rust/rust-toolchain.toml', 'rust/crates/core/proofs/lean-bin/lean-toolchain') }}
+
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            rust/target
+            rust/crates/core/proofs/lean-bin/.lake
+          key: bin-build-macos-15-${{ runner.arch }}-${{ hashFiles('flake.nix', 'flake.lock', 'rust/rust-toolchain.toml', 'rust/Cargo.lock', 'rust/crates/core/proofs/lean-bin/lean-toolchain', 'rust/crates/core/proofs/lean-bin/lake-manifest.json', 'rust/crates/core/proofs/lean-bin/lakefile.toml', 'rust/crates/core/proofs/lean-bin/patches/*') }}-${{ github.sha }}
+          restore-keys: |
+            bin-build-macos-15-${{ runner.arch }}-${{ hashFiles('flake.nix', 'flake.lock', 'rust/rust-toolchain.toml', 'rust/Cargo.lock', 'rust/crates/core/proofs/lean-bin/lean-toolchain', 'rust/crates/core/proofs/lean-bin/lake-manifest.json', 'rust/crates/core/proofs/lean-bin/lakefile.toml', 'rust/crates/core/proofs/lean-bin/patches/*') }}-
+
+      # Links the ELF, checks it against the committed program, applies the LNSym
+      # patches, builds with `--wfail`, replays the proofs with `leanchecker`, audits
+      # instructions and axioms, and fails on any diff or untracked file.
+      - name: Track B check
+        run: just bin-check

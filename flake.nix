@@ -62,7 +62,7 @@
       };
     in {
       devShells.${system}.default = pkgs.mkShell {
-        packages = [ extract hax pkgs.rustup pkgs.elan pkgs.just pkgs.git ];
+        packages = [ extract hax pkgs.rustup pkgs.elan pkgs.just pkgs.git pkgs.python3 ];
 
         shellHook = ''
           unset HAX_AENEAS_BINARY HAX_CHARON_BINARY RUSTC RUSTC_WRAPPER RUSTC_WORKSPACE_WRAPPER

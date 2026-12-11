@@ -1,0 +1,24 @@
+Subject: [PATCH] Silence the unusedVariables linter package-wide
+
+Upstream LNSym logs `unusedVariables` warnings for a few unused proof
+hypotheses (Arm/Memory/*, Arm/Insts/DPSFP/Advanced_simd_three_same.lean).
+Downstream `lake build --wfail` counts dependency warnings, so silence the
+linter the same way upstream already silences `unusedSimpArgs`.
+
+---
+diff --git a/lakefile.lean b/lakefile.lean
+index 534648d..121e112 100644
+--- a/lakefile.lean
++++ b/lakefile.lean
+@@ -15,7 +15,10 @@ package «lnsym» where
+   -- keeps every proof body identical to `main` (the alternative — deleting 264
+   -- "redundant" args — would diverge LNSym from upstream for no behavioural gain).
+   -- Per-block silencers remain in CSE.lean/Sym.lean for their `#guard_msgs` captures.
+-  leanOptions := #[⟨`linter.unusedSimpArgs, false⟩]
++  -- (rust4simplicity) `unusedVariables` likewise fires on a handful of unused proof
++  -- hypotheses; silencing it keeps every proof body identical to upstream while
++  -- letting downstream packages build with `lake build --wfail`.
++  leanOptions := #[⟨`linter.unusedSimpArgs, false⟩, ⟨`linter.unusedVariables, false⟩]
+ 
+ lean_lib «Arm» where
+   -- add library configuration options here

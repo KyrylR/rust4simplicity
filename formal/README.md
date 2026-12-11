@@ -19,6 +19,8 @@ prebuilt oleans (`lake exe cache get`); later runs reuse local caches.
 | Rust nightly and components | `rust/rust-toolchain.toml` |
 | Charon, Aeneas, Lean, Hax Lean library | `rust/hax.toml` |
 | Lean package revisions | `rust/crates/core/proofs/lean/lake-manifest.json` |
+| Track B: Lean, LNSym revision, LNSym patches | `rust/crates/core/proofs/lean-bin/{lean-toolchain,lake-manifest.json,patches/}` |
+| Track B: bare-metal target, codegen flags, link layout | `justfile` (`bin-build`), `rust/crates/bin-abi/link.ld` |
 
 Hax 0.4.2 defaults to a different Aeneas build; `rust/hax.toml` overrides it,
 and `cargo hax tools show` prints what is active.
@@ -71,7 +73,8 @@ Wherever upstream's arithmetic stays in range, the two agree.
   Leaf crypto specs
   (`Digest`, `SHA256`, `Jets/Secp256k1Arith`, `Jets/Secp256k1Curve`)
   depend only on Lean core (`Init`/`BitVec`) so they stay portable across Lean
-  versions.
+  versions. Track B compiles all of `Spec/` on its own Lean toolchain too, so
+  every module must build with `--wfail` on both.
 - `Extraction/`: regenerated on every run and committed; CI fails if it drifts.
 - `Assumptions/`: seeded once by hax, then handwritten. Models of external
   definitions live here; it is currently header-only.
@@ -240,16 +243,84 @@ complementary verification tracks:
   computing base (TCB). Every
   constant in `SimplicityCore` is kernel-audited against `[propext,
   Classical.choice, Quot.sound]`; compiler-trust tactics (`native_decide`,
-  `bv_decide`, `decide +native`) are forbidden.
-- **Track B (planned — binary-level refinement for leaf crypto kernels):** a
-  separate future Lake package (e.g. `proofs/lean-bin/`, tracking its own Lean
-  4 toolchain for `lean-sail` or `LNSym`) can import the `Init`-only leaf specs
-  from `Spec/` directly and prove that `rustc --release` machine code for
-  self-contained leaf kernels (such as `sha256::compress`, which compiles with
-  zero heap allocation and zero panic paths) refines `Spec/`. That removes
-  Charon, Aeneas, `CoreModels`, `rustc`, and LLVM from the leaf-kernel TCB,
-  while keeping any binary-proof tactics (`bv_decide` / `Lean.ofReduceBool`)
-  strictly isolated inside `proofs/lean-bin/`.
+  `bv_decide`, `decide +native`) and `debug.skipKernelTC` are forbidden.
+- **Track B (active — binary-level refinement via
+  [LNSym](https://github.com/leanprover/LNSym)):** proves that the AArch64
+  machine code of a linked ELF refines `Spec/`, which removes Charon, Aeneas,
+  `CoreModels`, `rustc`, and LLVM from the TCB of every proved symbol. It
+  covers leaf crypto (`sha256` today, jets as they land) and is planned to
+  extend to core functionality (`merkle`, `analysis`,
+  `bit_machine::exec_into`). Its pieces:
+  - `rust/crates/bin-abi/`: a `no_std` crate of logic-free `extern "C"`
+    forwarders (`r4s_*`) over `simplicity-core`. It is not an extraction root.
+  - `just bin-build`: builds it as a `staticlib` for
+    `aarch64-unknown-none-softfloat` with the pinned nightly and
+    `-C opt-level=2 -C jump-tables=no -C panic=abort -C codegen-units=1
+    -Z fixed-x18 -D warnings`, then links it with the toolchain's `rust-lld`
+    and `link.ld` (`.text` at `0x10000`, `.rodata` at `0x80000`) into an
+    `ET_EXEC` with no relocations and no undefined symbols
+    (`rust/target/bin-abi/simplicity-bin-abi.elf`). `-Z fixed-x18` keeps LLVM
+    off the platform register `x18`, which some hosts (macOS among them)
+    clobber asynchronously, e.g. on preemption. `rustc` warns that
+    `-C target-feature=+reserve-x18` is deprecated in favour of
+    `-Z fixed-x18`. The prebuilt
+    `core` is not built with `-Z fixed-x18`, so the build passes
+    `-C unsafe-allow-abi-mismatch=fixed-x18`. No `core` code reaches `.text`:
+    the `r4s_*` functions must tile it.
+  - `rust/crates/core/proofs/lean-bin/`: a separate Lake package on its own
+    Lean toolchain (`v4.35.0`). It compiles `SimplicityCore.Spec` verbatim from
+    `../lean` (no copy) and requires LNSym at a pinned revision plus
+    `patches/`: `EXTR`/`ROR (immediate)`, which upstream does not model
+    (co-simulated against hardware), and a linter setting so `lake build
+    --wfail` can pass.
+  - `Tools/extract_elf.py`: reads the instruction words from the raw bytes of
+    the ELF's `.text`, at their linked addresses, into
+    `SimplicityBin/Program/Sha256.lean`, checking that the proved `r4s_*`
+    functions tile `.text` exactly. It checks the loader view too. `.text`
+    must be `SHT_PROGBITS` with flags exactly `SHF_ALLOC | SHF_EXECINSTR`, so
+    never `SHF_WRITE`. Exactly one `PT_LOAD`, flagged exactly `PF_R | PF_X`,
+    must map `.text` byte for byte (`p_vaddr = p_paddr = sh_addr`,
+    `p_offset = sh_offset`, `p_filesz = p_memsz = sh_size`). Besides it, only
+    an empty, non-executable `PT_GNU_STACK` is allowed. Every header, section
+    and segment is bounds-checked against the file. `llvm-objdump` annotates
+    comments and backs one defence-in-depth lint: no word may name
+    `x18`/`w18`. `just bin-sync` fails if the committed file differs from a
+    fresh link.
+  - `SimplicityBin/`: for `sha256::{ch, maj, bsig0, bsig1, ssig0, ssig1,
+    round}`, from an AAPCS64 entry state (`SimplicityBin.Abi.Entry`, plus
+    32-byte, non-wrapping buffers for `round`), running the linked code
+    returns to `x30` with no model error, yields the `Spec` result (in `x0`,
+    or in `*out` for `round`), preserves `sp`, the platform register `x18`,
+    `x19`–`x30`, and all SIMD registers, and changes no memory outside
+    `*out`. Each precondition has a `*_pre_satisfiable` witness, so no
+    theorem holds vacuously. `round`'s witness is concrete: non-null `state`
+    (`0x20000`) and `out` (`0x30000`) buffers, disjoint from each other and
+    from `.text`, with `sp = 0x40000` and `x30 = 0x100000`.
+  - `just bin-check`: `bin-sync`, then patches LNSym idempotently, runs `lake
+    build --wfail`, and replays every `SimplicityBin.*` and `Spec` declaration
+    through the kernel from its `.olean` with `lake env leanchecker`. It builds
+    `Tools.Audit` with `--wfail` and runs `lake exe audit` (LNSym's decoder
+    and executor accept every proved instruction word without
+    `Unimplemented`/`Illegal`). It kernel-audits every constant of
+    `SimplicityBin` and `Spec` against `[propext, Classical.choice,
+    Quot.sound]` with no orphan modules. So `bv_decide`, `native_decide`, and
+    `Lean.ofReduceBool` are rejected here too. A source lint also rejects
+    `debug.skipKernelTC`.
+
+  Track B's TCB is LNSym's ISA model (including the patches), the ELF reader
+  `Tools/extract_elf.py`, a loader that places `.text` at its linked address,
+  and the Lean kernel. LNSym fetches instructions from a `Program` kept apart
+  from data memory, so the theorems also assume that the proved code is
+  immutable while it runs:
+  - the loader maps `.text` read-only and executable, as its single
+    `PF_R | PF_X` `PT_LOAD` describes, and nothing writes to it;
+  - caller-supplied output buffers (`out` for `round`) do not overlap
+    `.text`.
+
+  A proof covers one linked binary, so recompiling with other flags or
+  toolchains needs `just bin-extract` and possibly new proofs.
+  `sha256::compress` still lowers to `memset`/`memcpy` libcalls; removing them
+  and proving `compress` is the next step (B2).
 
 After changing only handwritten Lean, `lake build --wfail` in the Lean project is
 enough. A successful build checks the proofs against the extracted model; it is
@@ -258,5 +329,6 @@ not a proof that the model matches the compiled Rust.
 ## Upgrades
 
 Upgrade Hax, its extractor pins, the Rust toolchain, and the Lean pins together,
-then run `just check` with empty caches before accepting the change. Other
-platforms are not configured.
+then run `just check` with empty caches before accepting the change. Track B
+also depends on the Rust nightly: after changing it, run `just bin-extract`
+and `just bin-check`. Other platforms are not configured.

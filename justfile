@@ -6,6 +6,12 @@ cargo_args := "--manifest-path rust/Cargo.toml"
 lean_dir := "rust/crates/core/proofs/lean"
 spec_dir := "rust/crates/core/proofs/spec"
 
+# Track B: AArch64 binary proofs (`formal/README.md`).
+bin_dir := "rust/crates/core/proofs/lean-bin"
+bin_target := "aarch64-unknown-none-softfloat"
+bin_elf := "rust/target/bin-abi/simplicity-bin-abi.elf"
+bin_program := bin_dir / "SimplicityBin/Program/Sha256.lean"
+
 check:
     cargo fmt {{ cargo_args }} --all -- --check
     cargo build {{ cargo_args }} --workspace --all-targets --all-features --locked
@@ -240,15 +246,200 @@ verify-hygiene:
     }
 
     trusted=$(find SimplicityCore/Extraction SimplicityCore/Assumptions -name '*.lean' ! -name '*_Template.lean' | sort)
-    if [ -n "$trusted" ] && code $trusted | grep -wE 'sorry|axiom|opaque'; then
-        echo "error: Extraction/ or Assumptions/ contains sorry, axiom, or opaque" >&2
+    if [ -n "$trusted" ] && code $trusted | grep -wE 'sorry|axiom|opaque|debug\.skipKernelTC'; then
+        echo "error: Extraction/ or Assumptions/ contains sorry, axiom, opaque, or debug.skipKernelTC" >&2
         status=1
     fi
 
     proofs=$(find SimplicityCore.lean SimplicityCore -path SimplicityCore/Extraction -prune -o -name '*.lean' -print | sort)
-    if code $proofs | grep -wE 'sorry|admit|native_decide|bv_decide|bv_check|ofReduceBool|axiom'; then
+    if code $proofs | grep -wE 'sorry|admit|native_decide|bv_decide|bv_check|ofReduceBool|axiom|debug\.skipKernelTC'; then
         echo "error: handwritten Lean contains forbidden token" >&2
         status=1
     fi
 
     exit "$status"
+
+# --- Track B --------------------------------------------------------------------------
+
+# Link `crates/bin-abi` for bare-metal AArch64 into the relocation-free ELF that Track B proves.
+bin-build:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    unset CARGO_ENCODED_RUSTFLAGS RUSTC RUSTC_WRAPPER RUSTC_WORKSPACE_WRAPPER
+    export RUSTUP_TOOLCHAIN=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust/rust-toolchain.toml)
+    rustup -q target add --toolchain "$RUSTUP_TOOLCHAIN" {{ bin_target }}
+    rustup -q component add --toolchain "$RUSTUP_TOOLCHAIN" llvm-tools
+    sysroot=$(rustc --print sysroot)
+    tools="$sysroot/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
+
+    # `-Z fixed-x18` keeps LLVM off the platform register x18, which some hosts (e.g. macOS)
+    # clobber asynchronously. The prebuilt `core` lacks the flag, hence the ABI-mismatch
+    # allowance: no `core` code reaches `.text` (`extract_elf.py` requires the `r4s_*`
+    # functions to tile it, and rejects any word that names x18).
+    RUSTFLAGS="-C opt-level=2 -C jump-tables=no -C panic=abort -C codegen-units=1 -Z fixed-x18 -C unsafe-allow-abi-mismatch=fixed-x18 -D warnings" \
+        cargo rustc {{ cargo_args }} -p simplicity-bin-abi --release --locked \
+        --target {{ bin_target }} --crate-type staticlib
+
+    # Keep exactly the exported forwarders (and what they reach) at the `link.ld` addresses.
+    keep=$(grep -oE 'extern "C" fn r4s_[a-z0-9_]+' rust/crates/bin-abi/src/lib.rs | sed 's/.* fn /-u /')
+    mkdir -p "$(dirname {{ bin_elf }})"
+    # rust-lld finds libLLVM through the sysroot, as rustc arranges when it invokes it.
+    DYLD_FALLBACK_LIBRARY_PATH="$sysroot/lib" LD_LIBRARY_PATH="$sysroot/lib" \
+        "$tools/rust-lld" -flavor gnu -static -nostdlib --gc-sections --entry=0 \
+        -T rust/crates/bin-abi/link.ld $keep -o {{ bin_elf }} \
+        rust/target/{{ bin_target }}/release/libsimplicity_bin_abi.a
+    undefined=$("$tools/llvm-nm" -u {{ bin_elf }})
+    if [ -n "$undefined" ]; then
+        printf 'error: undefined symbols in %s:\n%s\n' {{ bin_elf }} "$undefined" >&2
+        exit 1
+    fi
+    "$tools/llvm-nm" -n --defined-only {{ bin_elf }} | grep ' T '
+
+# Regenerate the committed Lean program from the linked ELF.
+bin-extract: bin-build
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export RUSTUP_TOOLCHAIN=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust/rust-toolchain.toml)
+    tools="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
+    python3 -I {{ bin_dir }}/Tools/extract_elf.py --elf {{ bin_elf }} \
+        --objdump "$tools/llvm-objdump" --out {{ bin_program }}
+
+# Fail unless the committed Lean program matches the freshly linked ELF byte for byte.
+bin-sync: bin-build
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export RUSTUP_TOOLCHAIN=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust/rust-toolchain.toml)
+    tools="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
+    python3 -I {{ bin_dir }}/Tools/extract_elf.py --elf {{ bin_elf }} \
+        --objdump "$tools/llvm-objdump" --out {{ bin_program }} --check
+
+# Fetch Lean dependencies at their manifest revisions, then reset LNSym and apply `patches/`.
+bin-setup:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd {{ bin_dir }}
+    lake env true
+    pkg=.lake/packages/lnsym
+    pinned=$(python3 -I -c 'import json, sys; print(next(p["rev"] for p in json.load(sys.stdin)["packages"] if p["name"] == "lnsym"))' < lake-manifest.json)
+    if [ "$(git -C "$pkg" rev-parse HEAD)" != "$pinned" ]; then
+        echo "error: $pkg is not at the pinned revision $pinned" >&2
+        exit 1
+    fi
+    git -C "$pkg" checkout -q -- .
+    git -C "$pkg" clean -fdq -e /.lake
+    for p in patches/*.patch; do
+        git -C "$pkg" apply --whitespace=nowarn "$PWD/$p"
+        echo "applied $p to lnsym@${pinned:0:12} (Lake reports this as local changes)"
+    done
+
+# Track B gate: ELF sync, zero-warning build, kernel replay, instruction audit, kernel axiom audit.
+bin-check: bin-sync bin-setup
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd {{ bin_dir }}
+
+    lake build --wfail
+    # Re-check every SimplicityBin.* and Spec declaration with the kernel from its .olean,
+    # independently of the elaborator that produced it (catches skipped kernel checks).
+    lake env leanchecker --verbose SimplicityBin SimplicityCore.Spec
+    lake build --wfail Tools.Audit
+    lake build audit
+    lake exe audit
+
+    # Kernel-level audit of every constant from SimplicityBin.* and the shared Spec:
+    #   - no axioms or opaque definitions
+    #   - every constant depends only on [propext, Classical.choice, Quot.sound]
+    #     (rejects sorryAx, Lean.ofReduceBool from native_decide/bv_decide, ...)
+    #   - every .lean file under SimplicityBin/ is imported, so `lake build` checked it
+    expected_mods=$(find SimplicityBin -name '*.lean' | sort | sed 's/\.lean$//; s|/|.|g')
+    audit_code=$(cat <<'LEAN'
+    import SimplicityBin
+    open Lean Elab Command in
+    run_cmd do
+      let env ← getEnv
+      let allowed : List Name := [``propext, ``Classical.choice, ``Quot.sound]
+      let mut audited := 0
+      for (c, info) in env.constants.toList do
+        let some idx := env.getModuleIdxFor? c | continue
+        let m := env.header.moduleNames[idx.toNat]!
+        unless (`SimplicityBin).isPrefixOf m || (`SimplicityCore.Spec).isPrefixOf m do continue
+        if info matches .axiomInfo _ then
+          throwError "{m}: forbidden axiom {c}"
+        if info matches .opaqueInfo _ then
+          throwError "{m}: forbidden opaque {c}"
+        for a in ← collectAxioms c do
+          unless allowed.contains a do
+            throwError "{m}: {c} depends on forbidden axiom {a}"
+        audited := audited + 1
+      IO.println s!"kernel audit passed: {audited} constants"
+      for c in [``SimplicityBin.SHA256.ch_machine_code_correct,
+                ``SimplicityBin.SHA256.maj_machine_code_correct,
+                ``SimplicityBin.SHA256.bsig0_machine_code_correct,
+                ``SimplicityBin.SHA256.bsig1_machine_code_correct,
+                ``SimplicityBin.SHA256.ssig0_machine_code_correct,
+                ``SimplicityBin.SHA256.ssig1_machine_code_correct,
+                ``SimplicityBin.SHA256.round_machine_code_correct,
+                ``SimplicityBin.SHA256.ch_pre_satisfiable,
+                ``SimplicityBin.SHA256.maj_pre_satisfiable,
+                ``SimplicityBin.SHA256.bsig0_pre_satisfiable,
+                ``SimplicityBin.SHA256.bsig1_pre_satisfiable,
+                ``SimplicityBin.SHA256.ssig0_pre_satisfiable,
+                ``SimplicityBin.SHA256.ssig1_pre_satisfiable,
+                ``SimplicityBin.SHA256.round_pre_satisfiable] do
+        unless env.contains c do
+          throwError "missing Track B theorem {c}"
+        IO.println s!"{c}: {← collectAxioms c}"
+      for m in env.header.moduleNames do
+        if (`SimplicityBin).isPrefixOf m then
+          IO.println s!"IMPORTED:{m}"
+    LEAN
+    )
+    audit_out=$(printf '%s\n' "$audit_code" | lake env lean --stdin 2>&1) || {
+        printf '%s\n' "$audit_out" >&2
+        exit 1
+    }
+    printf '%s\n' "$audit_out" | grep -v '^IMPORTED:'
+    imported_mods=$(printf '%s\n' "$audit_out" | sed -n 's/^IMPORTED://p' | sort)
+    orphans=$(comm -23 <(printf '%s\n' "$expected_mods") <(printf '%s\n' "$imported_mods"))
+    if [ -n "$orphans" ]; then
+        echo "error: unimported orphan Lean modules (not checked by lake build):" >&2
+        printf '  %s\n' $orphans >&2
+        exit 1
+    fi
+    if [ "$(find Tools -name '*.lean')" != "Tools/Audit.lean" ]; then
+        echo "error: Tools/ may only hold the audit executable's Lean root" >&2
+        exit 1
+    fi
+
+    # Fast source lint (comments and strings stripped) of every handwritten Lean file.
+    lean_files=$(find SimplicityBin.lean SimplicityBin Tools -name '*.lean' | sort)
+    if awk '
+        FNR == 1 { depth = 0; instr = 0 }
+        {
+            out = ""; i = 1; n = length($0)
+            while (i <= n) {
+                c = substr($0, i, 1); d = substr($0, i, 2)
+                if (depth > 0) {
+                    if (d == "/-") { depth++; i += 2 }
+                    else if (d == "-/") { depth--; i += 2 }
+                    else i++
+                } else if (instr) {
+                    if (c == "\\") i += 2
+                    else { if (c == "\"") instr = 0; i++ }
+                } else if (d == "/-") { depth = 1; i += 2 }
+                else if (d == "--") break
+                else { if (c == "\"") instr = 1; out = out c; i++ }
+            }
+            print FILENAME ":" FNR ": " out
+        }' $lean_files | grep -wE 'sorry|admit|native_decide|bv_decide|bv_check|ofReduceBool|axiom|opaque|implemented_by|extern|debug\.skipKernelTC'; then
+        echo "error: Track B Lean contains a forbidden token" >&2
+        exit 1
+    fi
+
+    cd "$(git rev-parse --show-toplevel)"
+    git diff --exit-code
+    dirty=$(git status --porcelain --untracked-files=all)
+    if [ -n "$dirty" ]; then
+        printf 'error: working tree is not clean:\n%s\n' "$dirty" >&2
+        exit 1
+    fi

@@ -1,0 +1,50 @@
+import Arm.Exec
+import SimplicityBin.Program.Sha256
+
+/-! # Instruction-coverage audit
+
+Runs LNSym's own `fetch_inst` → `decode_raw_inst` → `exec_inst` (via `stepi`) on
+every word of every program in `SimplicityBin.Program.Sha256.all`, from a state
+with that program loaded, `pc` at the word, `sp` 16-byte aligned, and distinct
+16-byte-aligned values in `x0`–`x30` so base+offset addressing stays in range.
+Exits non-zero if any word fails to decode or leaves `StateError` other than
+`None` (e.g. `Unimplemented`, `Illegal`): a proof over such a word would rest on
+a stub of the model rather than on modelled semantics. -/
+
+open BitVec
+
+def auditState (program : Program) (pc : BitVec 64) : ArmState := Id.run do
+  let mut s := write_pc pc (set_program ArmState.default program)
+  for i in [0:31] do
+    s := write_gpr 64 (BitVec.ofNat 5 i) (BitVec.ofNat 64 (0x200000 + 0x1000 * i)) s
+  pure (write_gpr 64 31#5 0x800000#64 s)
+
+/-- `none` if the word at `pc` decodes and steps without error, else the reason. -/
+def check (program : Program) (pc : BitVec 64) (word : BitVec 32) : Option String :=
+  match decode_raw_inst word with
+  | none => some "does not decode"
+  | some _ =>
+    match read_err (stepi (auditState program pc)) with
+    | .None => none
+    | e => some s!"{repr e}"
+
+def main : IO UInt32 := do
+  let mut words := 0
+  let mut failures := 0
+  for (sym, entry, program) in SimplicityBin.Program.Sha256.all do
+    if program.find? entry |>.isNone then
+      IO.eprintln s!"FAIL {sym}: entry {entry.toHex} is not in its program"
+      failures := failures + 1
+    for (pc, word) in program do
+      words := words + 1
+      match check program pc word with
+      | none => IO.println s!"OK   {sym} 0x{pc.toHex} 0x{word.toHex}"
+      | some why =>
+        IO.eprintln s!"FAIL {sym} 0x{pc.toHex} 0x{word.toHex}: {why}"
+        failures := failures + 1
+  let n := SimplicityBin.Program.Sha256.all.length
+  if failures == 0 then
+    IO.println s!"audit passed: {words} words in {n} functions decode and execute"
+    return 0
+  IO.eprintln s!"audit failed: {failures} problems in {words} words"
+  return 1

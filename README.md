@@ -7,22 +7,21 @@ against a single pure-`Init` mathematical specification (`SimplicityCore/Spec/`)
 
 ## Verification Tracks
 
-Both tracks share the exact same `SimplicityCore/Spec/` modules verbatim
-(enforced by an elaboration-time whitelist guard that bans Mathlib, Batteries,
-Aeneas, and Hax from the spec closure):
+Both tracks compile the same `SimplicityCore/Spec/` sources.
+`just verify-hygiene` loads `SimplicityCore.Spec` in a fresh Lean environment
+and checks that it reaches every Spec module and imports only Spec and `Init`.
 
-- **Track A (source-level, on `main`):** Rust → [Hax](https://github.com/cryspen/hax)
-  → [Charon](https://github.com/AeneasVerif/charon) →
-  [Aeneas](https://github.com/AeneasVerif/aeneas) → Lean 4 (`v4.31.0`),
-  proving panic-freedom and functional refinement of the Rust crate.
-- **Track B (AArch64 binary, developed in parallel on `track-b`):** `rustc`
-  (`aarch64-unknown-none-softfloat`, `-Z fixed-x18`) → linked `ET_EXEC` ELF →
-  [LNSym](https://github.com/leanprover/LNSym) → Lean 4 (`v4.35.0`) +
-  `leanchecker`, proving compiled AArch64 machine code directly against
-  `SimplicityCore/Spec/` and removing `rustc`/LLVM/Charon/Aeneas from the TCB.
+- **Track A (source)** uses [Hax](https://github.com/cryspen/hax),
+  [Charon](https://github.com/AeneasVerif/charon) and
+  [Aeneas](https://github.com/AeneasVerif/aeneas) to extract Rust into
+  Lean 4 (`v4.31.0`) and prove panic freedom and functional refinement.
+- **Track B (AArch64 binary)** links the `aarch64-unknown-none-softfloat`
+  build into a bare-metal ELF. [LNSym](https://github.com/leanprover/LNSym)
+  and Lean 4 (`v4.35.0`) verify the linked instructions against the shared
+  specification. `leanchecker` replays the proofs. For the verified functions,
+  the proofs require no trust in `rustc`, LLVM, Charon or Aeneas.
 
-Every tool is pinned, and CI rebuilds the extraction and every proof on each
-push.
+CI runs both checks on pull requests and pushes to `main`.
 
 ## Layout
 
@@ -31,6 +30,8 @@ push.
 | `rust/crates/core` | `simplicity-core`: `no_std`, zero-dep, `unsafe`-free Rust (`sha256`, `merkle`, `types`, `node`, `analysis`, `jets`, `bit_machine`, `codec`, `infer`, `admission`, `prune`) |
 | `rust/crates/simplicity` | `rust4simplicity` 0.10.0 (import as `simplicity`), a safe Rust API for programs, jets, execution and policy. The API layer is outside the extraction boundary. |
 | `rust/crates/core/proofs/lean` | Lean 4 project: pure-`Init` `Spec/`, generated `Extraction/`, handwritten `Verification/` |
+| `rust/crates/bin-abi` | `extern "C"` forwarders linked into the bare-metal AArch64 ELF of Track B |
+| `rust/crates/core/proofs/lean-bin` | Track B Lean project: LNSym proofs about that ELF's machine code |
 | `flake.nix` | Dev shell and the `hax-lean` extraction wrapper |
 | `formal/README.md` | Toolchain pins, Track A vs. Track B TCB boundaries, and deliberate arithmetic hardenings |
 
@@ -99,6 +100,7 @@ On Apple Silicon macOS with Nix:
 ```sh
 nix develop --command just check   # fmt, build, test, clippy, doc, extract, lake build, hygiene
 nix develop --command just lean     # re-extract and build the Lean project only
+nix develop --command just bin-check  # Track B: link the ELF, check sync, prove, audit
 ```
 
 `just verify-hygiene` fails on Aeneas errors, runs a Lean kernel audit over

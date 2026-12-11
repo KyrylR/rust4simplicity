@@ -1,0 +1,174 @@
+Subject: [PATCH] Add EXTR (ROR immediate) to the DPI class
+
+Upstream LNSym does not decode `EXTR`, so `ror wD, wN, #imm` (its `Rn = Rm`
+alias, which rustc emits for `u32::rotate_right`) stops symbolic simulation.
+Model the 32- and 64-bit forms (`op21 = 00`, `o0 = 0`; other encodings are
+`Unimplemented` or `Illegal`) and add random-instruction generators for both,
+so LNSym's co-simulation (`lake exe lnsym --num-tests 200`) checks them against
+the host CPU.
+
+---
+ Arm/Decode.lean            |  2 ++
+ Arm/Decode/DPI.lean        | 19 +++++++++++
+ Arm/Exec.lean              |  2 ++
+ Arm/Insts/DPI/Extract.lean | 68 ++++++++++++++++++++++++++++++++++++++
+ Arm/Insts/DPI/Insts.lean   |  4 ++-
+ 5 files changed, 94 insertions(+), 1 deletion(-)
+ create mode 100644 Arm/Insts/DPI/Extract.lean
+
+diff --git a/Arm/Decode.lean b/Arm/Decode.lean
+index a3f710b..c0a13d6 100644
+--- a/Arm/Decode.lean
++++ b/Arm/Decode.lean
+@@ -66,6 +66,8 @@ def decode_data_proc_imm (i : BitVec 32) : Option ArmInst :=
+     DPI (Bitfield {sf, opc, N, immr, imms, Rn, Rd})
+   | [sf:1, opc:2, 100101, hw:2, imm16:16, Rd:5] =>
+     DPI (Move_wide_imm {sf, opc, hw, imm16, Rd})
++  | [sf:1, op21:2, 100111, N:1, o0:1, Rm:5, imms:6, Rn:5, Rd:5] =>
++    DPI (Extract {sf, op21, N, o0, Rm, imms, Rn, Rd})
+   | _ => none
+ 
+ /--
+diff --git a/Arm/Decode/DPI.lean b/Arm/Decode/DPI.lean
+index 0372da8..4b6f406 100644
+--- a/Arm/Decode/DPI.lean
++++ b/Arm/Decode/DPI.lean
+@@ -85,6 +85,23 @@ instance : ToString Move_wide_imm_cls where toString a := toString (repr a)
+ def Move_wide_imm_cls.toBitVec32 (x : Move_wide_imm_cls) : BitVec 32 :=
+   x.sf ++ x.opc ++ x._fixed ++ x.hw ++ x.imm16 ++ x.Rd
+ 
++structure Extract_cls where
++  sf     : BitVec 1                -- [31:31]
++  op21   : BitVec 2                -- [30:29]
++  _fixed : BitVec 6 := 0b100111#6  -- [28:23]
++  N      : BitVec 1                -- [22:22]
++  o0     : BitVec 1                -- [21:21]
++  Rm     : BitVec 5                -- [20:16]
++  imms   : BitVec 6                -- [15:10]
++  Rn     : BitVec 5                --  [9:5]
++  Rd     : BitVec 5                --  [4:0]
++deriving DecidableEq, Repr
++
++instance : ToString Extract_cls where toString a := toString (repr a)
++
++def Extract_cls.toBitVec32 (x : Extract_cls) : BitVec 32 :=
++  x.sf ++ x.op21 ++ x._fixed ++ x.N ++ x.o0 ++ x.Rm ++ x.imms ++ x.Rn ++ x.Rd
++
+ inductive DataProcImmInst where
+   | Add_sub_imm :
+     Add_sub_imm_cls → DataProcImmInst
+@@ -96,6 +113,8 @@ inductive DataProcImmInst where
+     Bitfield_cls → DataProcImmInst
+   | Move_wide_imm :
+     Move_wide_imm_cls → DataProcImmInst
++  | Extract :
++    Extract_cls → DataProcImmInst
+ deriving DecidableEq, Repr
+ 
+ instance : ToString DataProcImmInst where toString a := toString (repr a)
+diff --git a/Arm/Exec.lean b/Arm/Exec.lean
+index 765a419..5317673 100644
+--- a/Arm/Exec.lean
++++ b/Arm/Exec.lean
+@@ -20,6 +20,8 @@ def exec_inst (ai : ArmInst) (s : ArmState) : ArmState :=
+     DPI.exec_bitfield i s
+   | DPI (DataProcImmInst.Move_wide_imm i) =>
+     DPI.exec_move_wide_imm i s
++  | DPI (DataProcImmInst.Extract i) =>
++    DPI.exec_extract i s
+ 
+   | BR (BranchInst.Compare_branch i) =>
+     BR.exec_compare_branch i s
+diff --git a/Arm/Insts/DPI/Extract.lean b/Arm/Insts/DPI/Extract.lean
+new file mode 100644
+index 0000000..808bf46
+--- /dev/null
++++ b/Arm/Insts/DPI/Extract.lean
+@@ -0,0 +1,68 @@
++/-
++Released under Apache 2.0 license as described in the file LICENSE.
++-/
++-- EXTR (32-bit and 64-bit variants); `ROR (immediate)` is the alias with `Rn = Rm`.
++
++import Arm.Decode
++import Arm.Insts.Common
++import Arm.Insts.CosimM
++
++namespace DPI
++
++open BitVec
++
++@[state_simp_rules]
++def exec_extract (inst : Extract_cls) (s : ArmState) : ArmState :=
++  if inst.op21 ≠ 0b00#2 ∨ inst.o0 ≠ 0#1 then
++    write_err (StateError.Unimplemented s!"Unsupported {inst} encountered!") s
++  else if inst.N ≠ inst.sf ∨ (inst.sf = 0#1 ∧ lsb inst.imms 5 = 1#1) then
++    write_err (StateError.Illegal s!"Illegal {inst} encountered!") s
++  else
++    let datasize := if inst.sf = 1#1 then 64 else 32
++    let operand1 := read_gpr_zr datasize inst.Rn s
++    let operand2 := read_gpr_zr datasize inst.Rm s
++    let result   := BitVec.extractLsb' inst.imms.toNat datasize (operand1 ++ operand2)
++    -- State Updates
++    let s := write_gpr_zr datasize inst.Rd result s
++    let s := write_pc ((read_pc s) + 4#64) s
++    s
++
++----------------------------------------------------------------------
++
++/-- Generate random instructions of the DPI.Extract class. -/
++partial def Extract_cls.extr.rand : Cosim.CosimM (Option (BitVec 32)) := do
++  let sf := ← BitVec.rand 1
++  let inst : Extract_cls :=
++    { sf    := sf,
++      op21  := 0b00#2,
++      N     := sf,
++      o0    := 0#1,
++      Rm    := ← GPRIndex.rand,
++      -- 32-bit EXTR requires `imms<5> = 0`.
++      imms  := sf ++ (← BitVec.rand 5),
++      Rn    := ← GPRIndex.rand,
++      Rd    := ← GPRIndex.rand }
++  pure (some (inst.toBitVec32))
++
++/-- `ROR (immediate)`: the `Rn = Rm` alias of EXTR. -/
++partial def Extract_cls.ror.rand : Cosim.CosimM (Option (BitVec 32)) := do
++  let sf := ← BitVec.rand 1
++  let Rn ← GPRIndex.rand
++  let inst : Extract_cls :=
++    { sf    := sf,
++      op21  := 0b00#2,
++      N     := sf,
++      o0    := 0#1,
++      Rm    := Rn,
++      imms  := sf ++ (← BitVec.rand 5),
++      Rn    := Rn,
++      Rd    := ← GPRIndex.rand }
++  pure (some (inst.toBitVec32))
++
++/-- Generate random instructions of Extract_cls class. -/
++def Extract_cls.rand : List (Cosim.CosimM (Option (BitVec 32))) :=
++  [ Extract_cls.extr.rand, Extract_cls.ror.rand ]
++
++----------------------------------------------------------------------
++
++end DPI
+diff --git a/Arm/Insts/DPI/Insts.lean b/Arm/Insts/DPI/Insts.lean
+index 2298ad8..620d045 100644
+--- a/Arm/Insts/DPI/Insts.lean
++++ b/Arm/Insts/DPI/Insts.lean
+@@ -8,6 +8,7 @@ import Arm.Insts.DPI.PC_rel_addressing
+ import Arm.Insts.DPI.Logical_imm
+ import Arm.Insts.DPI.Bitfield
+ import Arm.Insts.DPI.Move_wide_imm
++import Arm.Insts.DPI.Extract
+ import Arm.Insts.CosimM
+ 
+ /-- List of functions to generate random instructions of the
+@@ -16,4 +17,5 @@ def DPI.rand : List (Cosim.CosimM (Option (BitVec 32))) :=
+   DPI.Add_sub_imm_cls.rand ++
+   DPI.Logical_imm_cls.rand ++
+   DPI.Bitfield_cls.rand ++
+-  DPI.Move_wide_imm_cls.rand
++  DPI.Move_wide_imm_cls.rand ++
++  DPI.Extract_cls.rand

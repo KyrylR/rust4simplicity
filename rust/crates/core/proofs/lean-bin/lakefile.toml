@@ -1,0 +1,28 @@
+name = "simplicity-bin"
+version = "0.1.0"
+defaultTargets = ["SimplicityBin"]
+
+# Track B: proofs that the AArch64 machine code of the linked `bin-abi` ELF
+# refines `SimplicityCore/Spec/`. Isolated from Track A's Lake package
+# (`../lean`): own Lean toolchain, own dependencies, own build directory.
+
+# `just bin-setup` (run by `just bin-check`) applies `patches/*.patch` to this checkout.
+[[require]]
+name = "lnsym"
+git = "https://github.com/leanprover/LNSym.git"
+rev = "9dbef107d4ffc5d1e9b0816c5b3f70d97c4de57e"
+
+# Track A's pure-`Init` specification, compiled from its source tree verbatim:
+# no copy, no edits. Oleans land in this package's `.lake/`.
+[[lean_lib]]
+name = "SimplicitySpec"
+srcDir = "../lean"
+roots = ["SimplicityCore.Spec"]
+
+[[lean_lib]]
+name = "SimplicityBin"
+
+# Instruction-coverage audit of every word in `SimplicityBin.Program.*`.
+[[lean_exe]]
+name = "audit"
+root = "Tools.Audit"
