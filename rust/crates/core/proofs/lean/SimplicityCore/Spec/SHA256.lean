@@ -78,7 +78,7 @@ private def IsSchedule (ws : List (BitVec 32)) : Prop :=
   ∀ t (ht : t < ws.length), 16 ≤ t →
     ws[t] = ssig1 ws[t - 2] + ws[t - 7] + ssig0 ws[t - 15] + ws[t - 16]
 
-private theorem expandScheduleAux_length (n : Nat) (words : List (BitVec 32)) :
+theorem expandScheduleAux_length (n : Nat) (words : List (BitVec 32)) :
     (expandScheduleAux n words).length = words.length + n := by
   induction n with
   | zero => rfl
