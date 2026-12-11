@@ -247,12 +247,13 @@ theorem compressWeightThen32_eq_compressBytes (s : Hash256) (weight : BitVec 64)
   rfl
 
 /-- FIPS 180-4 §5.1.1 padding: `0x80`, zero-pad to `≡ 56 (mod 64)`, then 64-bit BE bit length. -/
-def padMessage (msg : List (BitVec 8)) : List (BitVec 8) :=
-  let zeroPadLen := (119 - msg.length % 64) % 64
-  msg ++ [0x80#8] ++ List.replicate zeroPadLen 0#8 ++ u64ToBeBytes (BitVec.ofNat 64 (msg.length * 8))
+def padding (len : Nat) : List (BitVec 8) :=
+  [0x80#8] ++ List.replicate ((119 - len % 64) % 64) 0#8 ++ u64ToBeBytes (BitVec.ofNat 64 (len * 8))
+
+def padMessage (msg : List (BitVec 8)) : List (BitVec 8) := msg ++ padding msg.length
 
 theorem padMessage_length_mod (msg : List (BitVec 8)) : (padMessage msg).length % 64 = 0 := by
-  simp [padMessage, u64ToBeBytes]; omega
+  simp [padMessage, padding, u64ToBeBytes]; omega
 
 /-- Iteratively absorb 16-word (512-bit) blocks into `state`. -/
 def compressWords (state : Hash256) : List (BitVec 32) → Hash256
@@ -260,6 +261,32 @@ def compressWords (state : Hash256) : List (BitVec 32) → Hash256
     w8 :: w9 :: w10 :: w11 :: w12 :: w13 :: w14 :: w15 :: rest =>
     compressWords (compress state [w0, w1, w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12, w13, w14, w15]) rest
   | _ => state
+
+abbrev absorb (s : Hash256) (bs : List (BitVec 8)) :=
+  compressWords s (bytesToWords bs)
+
+theorem absorb_block (s : Hash256) (b rest : List (BitVec 8))
+    (hb : b.length = 64) :
+    absorb s (b ++ rest) = absorb (compressBytes s b) rest := by
+  have hwords (xs : List (BitVec 8)) (h : xs.length % 4 = 0) :
+      bytesToWords (xs ++ rest) = bytesToWords xs ++ bytesToWords rest := by
+    induction xs using bytesToWords.induct with
+    | case1 _ _ _ _ _ ih =>
+      simp only [List.length_cons] at h
+      simp only [List.cons_append, bytesToWords, ih (by omega)]
+    | case2 xs hn =>
+      match xs with
+      | [] => rfl
+      | [_] | [_, _] | [_, _, _] => simp at h
+      | _ :: _ :: _ :: _ :: _ => exact absurd rfl (hn _ _ _ _ _)
+  unfold absorb compressBytes
+  rw [hwords b (by omega)]
+  have h : (bytesToWords b).length = 16 := by rw [bytesToWords_length, hb]
+  generalize bytesToWords b = ws at h ⊢
+  have he : ws = (List.finRange 16).map (fun i => ws[i.val]'(by omega)) :=
+    List.ext_getElem (by simp [h]) (by intro i hi _; simp)
+  rw [he]
+  rfl
 
 /-- Full FIPS 180-4 SHA-256 hash of an arbitrary byte list. -/
 def hashBytes (msg : List (BitVec 8)) : Hash256 := compressWords iv (bytesToWords (padMessage msg))

@@ -13,5 +13,6 @@ import SimplicityCore.Verification.JetsCells
 import SimplicityCore.Verification.JetsWord
 import SimplicityCore.Verification.JetsCodec
 import SimplicityCore.Verification.JetsWindow
+import SimplicityCore.Verification.JetsCtx8
 import SimplicityCore.Verification.Jets
 import SimplicityCore.Verification.BitMachine

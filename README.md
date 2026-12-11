@@ -38,16 +38,18 @@ digests (`Digest`), 16-combinator typed terms and constructive completeness
 denotational semantics & delegation elimination (`Semantics`), Bit Machine
 operational semantics & 16-combinator translation soundness (`BitMachine`,
 `Translate`), static cell/frame/cost bounds soundness (`StaticAnalysis`), and
-the typed Core jet catalog and its semantics (`Jets/Core`, `Jets/Word`, `Jets/Window`).
+the typed Core jet catalog and its semantics
+(`Jets/Core`, `Jets/Word`, `Jets/Window`, `Jets/Ctx8`).
 
 Track A verifies SHA-256 hashing, including `hash_bytes` and
-`bip340_tag`, and Bit Machine execution of all 16 combinators. Rust supports
-324 of 368 Core jets, covering all jets outside secp256k1. The checked
+`bip340_tag`, and Bit Machine execution of all 16 combinators. Lean proves
+panic freedom and functional refinement for **324 of 368 Core jets** (IDs
+0 through 323), covering every Core jet outside secp256k1. The checked
 constructor `jets::core::node_push_core_jet` validates the structural arrow
-and selects the CMR by ID. Lean proves panic freedom for all 324 jets and
-functional refinement for IDs 0 through 309. IDs 310 through 323 implement
-streaming SHA-256 and `tapdata_init`.
-Input and output ranges may overlap. Every bit outside the output is preserved.
+and selects the CMR by ID. For direct jet execution (`exec_core_jet`), input
+and output ranges may overlap, successful execution preserves every bit
+outside the output, and a false assertion or an overflowing streaming
+SHA-256 counter leaves the entire buffer unchanged.
 The extraction roots are `simplicity_core::{sha256, merkle, types, node,
 analysis, bit_machine, jets}`.
 

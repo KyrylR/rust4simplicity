@@ -84,16 +84,21 @@ complementary verification tracks:
   in `SimplicityCore/Verification/` that the extracted Rust crate refines
   `Spec/`. This covers SHA-256 (including `hash_bytes` and `bip340_tag`),
   Merkle roots, arenas, static analysis, all 16 Bit Machine combinators and
-  the 310 Core jets in the typed specification (IDs 0 through 309).
-  Panic freedom also covers the 14 streaming SHA-256 and TapData jets
-  (IDs 310 through 323), including malformed contexts and type arenas.
+  **324 of 368 Core jets** (IDs 0 through 323), all non-secp256k1 jets.
+  Panic freedom includes malformed contexts and type arenas.
+  For streaming SHA-256 and `tapdata_init` (IDs 310 through 323), one
+  parameterized addition proof covers all ten fixed widths from 1 to 512
+  bytes. The same byte loop handles present chunks in both buffer formats.
+  Absent payloads occupy their full frame width and their bits are ignored.
+  Finalization reuses the SHA-256 padding and compression proofs.
   The scalar proofs share a big-endian codec across widths and prove
   the exact two-limb product and quotient/remainder. The window proofs
   use a 96-bit snapshot. The shift and rotation proofs include overshifts
   and rotations by multiples of the word width. `eq_256` reads both
   operands before writing its result. `exec_core_jet_refines` permits overlapping
-  ranges, preserves cells outside the output and proves that a failed
-  `verify` leaves the entire buffer unchanged.
+  ranges and preserves cells outside the output. A false `verify`, a block
+  count of at least 2^55 or an addition reaching 2^61 bytes returns
+  `JetError::Failed` and leaves every cell unchanged.
   Given a well-formed arena, `node_push_core_jet` checks the structural
   arrow, including shared word halves, and binds the jet ID and CMR.
   The generic `node_push_jet` requires the caller to supply that correspondence.

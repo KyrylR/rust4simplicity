@@ -1,6 +1,5 @@
 import SimplicityCore.Spec.Jets.Window
-import SimplicityCore.Spec.Digest
-import SimplicityCore.Spec.SHA256
+import SimplicityCore.Spec.Jets.Ctx8
 import SimplicityCore.Spec.MerkleRoot
 import SimplicityCore.Spec.Semantics
 import SimplicityCore.Spec.StaticAnalysis
@@ -16,6 +15,11 @@ inductive CoreJet : Ty → Ty → Type where
   | window {A B} (op : WindowJet A B) : CoreJet A B
   | shift (op : ShiftJet) (v : WordWidth) : CoreJet (ShiftJet.input v op.withFill) v.bit.word
   | eq256 : CoreJet (.prod (.word 8) (.word 8)) (.word 0)
+  | sha256Ctx8Init : CoreJet .unit ctx8Ty
+  | sha256Ctx8Add (size : Ctx8AddSize) : CoreJet (.prod ctx8Ty (byteWord size.ctorIdx)) ctx8Ty
+  | sha256Ctx8AddBuffer511 : CoreJet (.prod ctx8Ty buffer511Ty) ctx8Ty
+  | sha256Ctx8Finalize : CoreJet ctx8Ty (.word 8)
+  | tapdataInit : CoreJet .unit ctx8Ty
 
 namespace CoreJet
 
@@ -28,7 +32,7 @@ abbrev xor32 := scalar (.xor .w32)
 abbrev ch32 := scalar (.ch .w32)
 abbrev maj32 := scalar (.maj .w32)
 
-def count : Nat := 310
+def count : Nat := 324
 
 private def arithIndex : WordWidth → Nat
   | .w8 => 0
@@ -116,6 +120,11 @@ def windowId : {A B : Ty} → WindowJet A B → Nat
   | _, _, .window op => windowId op
   | _, _, .shift op v => 285 + 4 * op.ctorIdx + arithIndex v
   | _, _, .eq256 => 309
+  | _, _, .sha256Ctx8Init => 310
+  | _, _, .sha256Ctx8Add size => 311 + size.ctorIdx
+  | _, _, .sha256Ctx8AddBuffer511 => 321
+  | _, _, .sha256Ctx8Finalize => 322
+  | _, _, .tapdataInit => 323
 
 theorem scalarId_bounds {w i B} (op : WordJet w i B) :
     0 < scalarId op ∧ scalarId op < count := by
@@ -126,6 +135,7 @@ theorem id_lt {A B : Ty} (j : CoreJet A B) : j.id < count := by
   | scalar op => exact (scalarId_bounds op).2
   | window op => cases op <;> rename_i s <;> cases s <;> decide
   | shift op v => cases op <;> cases v <;> decide
+  | sha256Ctx8Add size => cases size <;> decide
   | _ => decide
 
 /-- Indexed consensus data from `rust-simplicity/src/jet/init/core.rs`.
@@ -446,7 +456,21 @@ def catalog : List Entry := [
   ⟨.shift .rightRotate .w16      ,  67, 0x482ea7e1214501d93c9ad16fa8b97bf5b384fc2b54789b8cd9e784ccd0eb9d57#256⟩,
   ⟨.shift .rightRotate .w32      ,  77, 0x0941b6eeea9af8195b028afc0bd2a534218bf90d1a0e373d747418540b726d73#256⟩,
   ⟨.shift .rightRotate .w64      ,  64, 0x444dbbc3dd2a11a5c7b0439fdba99ac74a11b8eeb2db301e243ea89122907152#256⟩,
-  ⟨.eq256                        , 188, 0x260e1d136dd744fcb0507a2d277027a7724354eb176b2fbf31c6c7d7fb3ecd6f#256⟩]
+  ⟨.eq256                        , 188, 0x260e1d136dd744fcb0507a2d277027a7724354eb176b2fbf31c6c7d7fb3ecd6f#256⟩,
+  ⟨.sha256Ctx8Init               ,  123, 0x635f6405848685c011febd41faac874bbbf5b24d5fb12fedbcb6cbff95a0f366#256⟩,
+  ⟨.sha256Ctx8Add .b1            ,  664, 0x9a4711b8c5690e587e5f79e68d6eca047458aa63b8bc9ee568086a4a1b56d834#256⟩,
+  ⟨.sha256Ctx8Add .b2            ,  674, 0x7d69138f1c942bee2fdf600ce44b36ff97839dc2bbdafbd5fab4dfbc3c976f29#256⟩,
+  ⟨.sha256Ctx8Add .b4            ,  656, 0x95da32993f5c7d0083064cdff1bec3b936c638337adec547487af232d69fdf65#256⟩,
+  ⟨.sha256Ctx8Add .b8            ,  694, 0xc26b28afe5e866d84616814d1a13fb8630b9e84e5d781556c6d8236efb45dff9#256⟩,
+  ⟨.sha256Ctx8Add .b16           ,  781, 0xe0845475ebb90140fa4e01af8a9435991ad87af98c08aece110e99cbcecdee79#256⟩,
+  ⟨.sha256Ctx8Add .b32           ,  928, 0xd57b67b174e78e38f9bca8e07add61c753e2c156d8e9832aa662045500f51a80#256⟩,
+  ⟨.sha256Ctx8Add .b64           , 1220, 0x52e53ec5770f9be4069aeefcb21322b13ab6e3941fdc2c85f4b41be67d38ea7e#256⟩,
+  ⟨.sha256Ctx8Add .b128          , 1778, 0x1cb1db8a055b3197acf0f08ce9c635add695b60f234b18e0b323c937b0385aea#256⟩,
+  ⟨.sha256Ctx8Add .b256          , 2894, 0x4f5c29d53686c06062b38324f8aff17ec556a295ff098b10e705dd22e13bc3c9#256⟩,
+  ⟨.sha256Ctx8Add .b512          , 5161, 0x4acb163aa48f09d5f26d2b2ab188a6c6b6c4aedf23c919001c02ee15b337a96e#256⟩,
+  ⟨.sha256Ctx8AddBuffer511       , 5137, 0xad69904648a8238d00d85163fce81963a0047ab582be97a41400655979cfdd28#256⟩,
+  ⟨.sha256Ctx8Finalize           ,  833, 0x8e45bdc387d4edfa733525f3ab19e42b58ecb1b5f6dccf94edbf59958ae3e116#256⟩,
+  ⟨.tapdataInit                  , 1233, 0xa4d022ef5cf467bca0325e463fcace7cbdd64ff8f71c5c7f63e60784aa0ac486#256⟩]
 
 theorem catalog_length : catalog.length = count := by decide +kernel
 
@@ -465,6 +489,7 @@ theorem entry_jet {A B : Ty} (j : CoreJet A B) :
   | scalar op => cases op <;> first | rfl | (rename_i v; cases v <;> rfl)
   | window op => cases op <;> rename_i s <;> cases s <;> rfl
   | shift op v => cases op <;> cases v <;> rfl
+  | sha256Ctx8Add size => cases size <;> rfl
   | _ => rfl
 
 def cost {A B : Ty} (j : CoreJet A B) : Nat := (entry j.id j.id_lt).cost
@@ -488,13 +513,7 @@ def toU32 (x : (Ty.word 5).Sem) : BitVec 32 := (Ty.wordEquiv 5).toFun x
 /-- Encode a `BitVec 32` as a Simplicity 32-bit word (`2^32`). -/
 def ofU32 (x : BitVec 32) : (Ty.word 5).Sem := (Ty.wordEquiv 5).invFun x
 
-/-- Interpret a Simplicity 256-bit word (`2^256`) as a `Hash256`. -/
-def toHash256 (x : (Ty.word 8).Sem) : Hash256 := Hash256.ofBitVec ((Ty.wordEquiv 8).toFun x)
-
-/-- Encode a `Hash256` as a Simplicity 256-bit word (`2^256`). -/
-def ofHash256 (h : Hash256) : (Ty.word 8).Sem := (Ty.wordEquiv 8).invFun h.toBitVec
-
-/-- Only `verify` can reject its input. -/
+/-- Rejection is possible for a false assertion or an overflowing byte counter. -/
 def eval : {A B : Ty} → CoreJet A B → A.Sem → Option B.Sem
   | _, _, .verify, .inl () => none
   | _, _, .verify, .inr () => some ()
@@ -507,6 +526,13 @@ def eval : {A B : Ty} → CoreJet A B → A.Sem → Option B.Sem
   | _, _, .window op, a => some (op.eval a)
   | _, _, .shift op v, a => some (op.eval v a)
   | _, _, .eq256, (x, y) => some (ofBit (decide (toHash256 x = toHash256 y)))
+  | _, _, .sha256Ctx8Init, () => some (ctx8Encode ctx8Init)
+  | _, _, .tapdataInit, () => some (ctx8Encode Simplicity.tapdataInit)
+  | _, _, .sha256Ctx8Add size, (x, w) =>
+      ((ctx8Decode x).bind fun s => ctx8Add s (Ctx8.wordBytes size.ctorIdx w)).map ctx8Encode
+  | _, _, .sha256Ctx8AddBuffer511, (x, b) =>
+      ((ctx8Decode x).bind fun s => ctx8Add s (Ctx8.bufferBytes 8 b)).map ctx8Encode
+  | _, _, .sha256Ctx8Finalize, x => (ctx8Decode x).map fun s => ofHash256 (ctx8Finalize s)
 
 /-- Bundled `JetSem` for `CoreJet` (environment-independent, `Env := Unit`). -/
 def jetSem : JetSem CoreJet Unit where

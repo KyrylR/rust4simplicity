@@ -837,7 +837,7 @@ theorem CoreJetCompatible.empty {Env : Type} (env : Env) :
   out_bits j := nomatch j
   exec j := nomatch j
 
-/-- Concrete instance for the 310 specified Core jets (`Simplicity.CoreJet`), discharged directly from
+/-- Concrete instance for all 324 supported Core jets (`Simplicity.CoreJet`), discharged directly from
 `Verification.Jets`. -/
 theorem CoreJetCompatible.coreJet :
     CoreJetCompatible Simplicity.CoreJet.jetSem () coreJetId where
@@ -860,7 +860,7 @@ theorem coreJetCosts_wf :
   have hlen : (Array.to_slice jets.catalog.CORE_JET_COSTS).length = 324 := by
     simp only [Array.to_slice, Slice.length, jets.catalog.CORE_JET_COSTS.property]; decide
   have hlt : (coreJetId j).val < (Array.to_slice jets.catalog.CORE_JET_COSTS).length := by
-    rw [hlen, coreJetId_val]; exact Nat.lt_trans (coreJet_lt j) (by decide)
+    rw [hlen, coreJetId_val]; exact coreJet_lt j
   refine ⟨hlt, ?_⟩
   simpa only [Array.to_slice, coreJetId_val, Simplicity.CoreJet.jetCost] using core_jet_costs_getElem j
 
@@ -8266,7 +8266,7 @@ theorem exec_into_refines_eval_coreJet_nonvacuous :
       obtain ⟨resNd, nodes1, roots1, nodeLen1, _, hspecNd⟩ :=
         node_push_core_jet_refines tyLen2 0#usize
           (WfNodeArena.empty Simplicity.CoreJet.jetRoot coreJetId hwfTy2' nodes0 roots0)
-          1#u32 0#u32 0#u32 (by decide)
+          1#u32 0#u32 0#u32
       cases resNd with
       | Err _ =>
         exfalso; apply hspecNd.1
