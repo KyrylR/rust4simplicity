@@ -226,7 +226,7 @@ theorem eval_elimDisconnect {J : Ty → Ty → Type} {Env : Type} (js : JetSem J
       | none => rfl
       | some bm =>
           rcases bm with ⟨b, mid⟩
-          simp only [eval, Option.bind_some, eval_elimDisconnect js env t mid]
+          simp only [Option.bind_some, eval_elimDisconnect js env t mid]
   | _, _, .word _ _, _ => rfl
   | _, _, .jet _, _ => rfl
 

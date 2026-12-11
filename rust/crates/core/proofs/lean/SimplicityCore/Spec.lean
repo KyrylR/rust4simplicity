@@ -5,6 +5,8 @@ import SimplicityCore.Spec.Term
 import SimplicityCore.Spec.SHA256
 import SimplicityCore.Spec.MerkleRoot
 import SimplicityCore.Spec.Semantics
+import SimplicityCore.Spec.BitMachine
+import SimplicityCore.Spec.Translate
 
 -- Elaboration-time import-closure guard: `SimplicityCore.Spec` must remain a pure
 -- Lean-core mathematical specification with no dependency on Mathlib or
@@ -12,9 +14,7 @@ import SimplicityCore.Spec.Semantics
 -- Track B (LNSym binary verification, v4.35+) can import it verbatim.
 open Lean Elab Command in
 run_cmd do
+  let allowed : List Name := [`Init, `Lean, `Std, `SimplicityCore.Spec]
   for m in (← getEnv).header.moduleNames do
-    for bad in [`Mathlib, `Batteries, `Aeneas, `Hax, `CoreModels,
-                `SimplicityCore.Extraction, `SimplicityCore.Assumptions,
-                `SimplicityCore.Verification] do
-      if bad.isPrefixOf m then
-        throwError "Spec must not depend on {m}"
+    if !(allowed.any (fun p => p.isPrefixOf m)) then
+      throwError "Spec must not depend on {m}"

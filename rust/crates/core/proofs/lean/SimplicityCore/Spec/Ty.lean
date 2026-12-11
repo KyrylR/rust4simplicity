@@ -18,7 +18,7 @@ inductive Ty : Type where
 namespace Ty
 
 /-- Semantic denotation of a Simplicity type. -/
-@[simp]
+@[reducible, simp]
 def Sem : Ty → Type
   | .unit => Unit
   | .sum A B => Sum A.Sem B.Sem
