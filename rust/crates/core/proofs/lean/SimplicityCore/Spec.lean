@@ -2,6 +2,7 @@ import Lean.Elab.Command
 import SimplicityCore.Spec.Ty
 import SimplicityCore.Spec.Digest
 import SimplicityCore.Spec.Term
+import SimplicityCore.Spec.SHA256
 
 -- Elaboration-time import-closure guard: `SimplicityCore.Spec` must remain a pure
 -- mathematical specification with no dependency on extraction/verification

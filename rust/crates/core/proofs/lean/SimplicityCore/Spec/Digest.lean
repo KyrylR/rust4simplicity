@@ -49,8 +49,17 @@ theorem toBitVec_ofBitVec (v : BitVec 256) : (ofBitVec v).toBitVec = v := by
   repeat (any_goals split)
   all_goals first | omega | (rw [decide_eq_true (by omega), Bool.true_and]; exact congrArg _ (by omega))
 
-private def wordToBytes (w : BitVec 32) : List (BitVec 8) :=
+/-- Serialize a 32-bit word into 4 big-endian bytes. -/
+def wordToBytes (w : BitVec 32) : List (BitVec 8) :=
   [w.extractLsb' 24 8, w.extractLsb' 16 8, w.extractLsb' 8 8, w.extractLsb' 0 8]
+
+theorem wordToBytes_roundtrip (w : BitVec 32) :
+    w.extractLsb' 24 8 ++ w.extractLsb' 16 8 ++ w.extractLsb' 8 8 ++ w.extractLsb' 0 8 = w := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  simp only [BitVec.getLsbD_append, BitVec.getLsbD_extractLsb']
+  repeat (any_goals split)
+  all_goals first | omega | (rw [decide_eq_true (by omega), Bool.true_and]; exact congrArg _ (by omega))
 
 /-- Serialize a digest into 32 bytes in big-endian order. -/
 def toBytes (h : Hash256) : List (BitVec 8) :=
