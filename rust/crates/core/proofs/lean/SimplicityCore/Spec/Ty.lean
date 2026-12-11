@@ -1,6 +1,12 @@
-import Mathlib.Logic.Equiv.Defs
-
 namespace Simplicity
+
+/-- Minimal pure-`Init` bijection so `SimplicityCore.Spec` stays portable across
+Lean toolchains (including zero-Mathlib binary-verification packages). -/
+structure Bijection (α β : Type) where
+  toFun : α → β
+  invFun : β → α
+  left_inv : ∀ x, invFun (toFun x) = x
+  right_inv : ∀ y, toFun (invFun y) = y
 
 /-- Simplicity's finite type system: unit, binary sums, and binary products. -/
 inductive Ty : Type where
@@ -53,32 +59,31 @@ theorem word_bitSize (n : Nat) : (word n).bitSize = 2 ^ n := by
   | zero => rfl
   | succ n ih => simp only [word, bitSize, ih, pow_add_pow]
 
-/-- MSB-first equivalence between `(Ty.word n).Sem` and `BitVec (2 ^ n)`:
+/-- MSB-first bijection between `(Ty.word n).Sem` and `BitVec (2 ^ n)`:
 `inl () ↦ 0#1`, `inr () ↦ 1#1`, and `(hi, lo) ↦ (hi ++ lo)`. -/
-def wordEquiv : (n : Nat) → (word n).Sem ≃ BitVec (2 ^ n)
+def wordEquiv : (n : Nat) → Bijection (word n).Sem (BitVec (2 ^ n))
   | 0 =>
     { toFun := fun | .inl () => 0#1 | .inr () => 1#1
-      invFun := fun b => if b.getLsbD 0 then .inr () else .inl ()
+      invFun := fun b => match b.getLsbD 0 with | false => .inl () | true => .inr ()
       left_inv := fun | .inl () => rfl | .inr () => rfl
       right_inv := fun b => by
         apply BitVec.eq_of_getLsbD_eq; intro i hi
         obtain rfl : i = 0 := by omega
-        cases h : b.getLsbD 0 <;> simp only [h] <;> rfl }
+        cases h : b.getLsbD 0 <;> rfl }
   | n + 1 =>
     let ih := wordEquiv n
-    { toFun := fun (hi, lo) => (ih hi ++ ih lo).cast (pow_add_pow n)
+    { toFun := fun (hi, lo) => (ih.toFun hi ++ ih.toFun lo).cast (pow_add_pow n)
       invFun := fun w =>
-        (ih.symm (w.extractLsb' (2 ^ n) (2 ^ n)), ih.symm (w.extractLsb' 0 (2 ^ n)))
+        (ih.invFun (w.extractLsb' (2 ^ n) (2 ^ n)), ih.invFun (w.extractLsb' 0 (2 ^ n)))
       left_inv := fun (hi, lo) => by
-        refine Prod.ext (Eq.trans (congrArg ih.symm ?_) (ih.left_inv hi))
-          (Eq.trans (congrArg ih.symm ?_) (ih.left_inv lo)) <;>
+        refine Prod.ext (Eq.trans (congrArg ih.invFun ?_) (ih.left_inv hi))
+          (Eq.trans (congrArg ih.invFun ?_) (ih.left_inv lo)) <;>
           (apply BitVec.eq_of_getLsbD_eq; intro i hi'
            simp only [BitVec.getLsbD_extractLsb', BitVec.getLsbD_cast, BitVec.getLsbD_append,
              decide_eq_true hi', Bool.true_and]
-           first | rw [if_neg (by omega)] | rw [if_pos (by omega)]
-           congr 1; omega)
+           split <;> first | omega | (congr 1; omega))
       right_inv := fun w => by
-        simp only [Equiv.apply_symm_apply]
+        simp only [ih.right_inv]
         apply BitVec.eq_of_getLsbD_eq; intro i hi
         have := pow_add_pow n
         simp only [BitVec.getLsbD_cast, BitVec.getLsbD_append, BitVec.getLsbD_extractLsb']

@@ -5,14 +5,14 @@ import SimplicityCore.Spec.Term
 import SimplicityCore.Spec.SHA256
 
 -- Elaboration-time import-closure guard: `SimplicityCore.Spec` must remain a pure
--- mathematical specification with no dependency on extraction/verification
--- infrastructure or a wildcard `Mathlib` import.
+-- Lean-core mathematical specification with no dependency on Mathlib or
+-- extraction/verification infrastructure, so both Track A (Aeneas, v4.31) and
+-- Track B (LNSym binary verification, v4.35+) can import it verbatim.
 open Lean Elab Command in
 run_cmd do
   for m in (← getEnv).header.moduleNames do
-    if m == `Mathlib then
-      throwError "Spec must not import wildcard Mathlib"
-    for bad in [`Aeneas, `Hax, `CoreModels, `SimplicityCore.Extraction,
-                `SimplicityCore.Assumptions, `SimplicityCore.Verification] do
+    for bad in [`Mathlib, `Batteries, `Aeneas, `Hax, `CoreModels,
+                `SimplicityCore.Extraction, `SimplicityCore.Assumptions,
+                `SimplicityCore.Verification] do
       if bad.isPrefixOf m then
         throwError "Spec must not depend on {m}"
