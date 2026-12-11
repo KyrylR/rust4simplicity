@@ -270,9 +270,22 @@ complementary verification tracks:
   - `rust/crates/core/proofs/lean-bin/`: a separate Lake package on its own
     Lean toolchain (`v4.35.0`). It compiles `SimplicityCore.Spec` verbatim from
     `../lean` (no copy) and requires LNSym at a pinned revision plus
-    `patches/`: `EXTR`/`ROR (immediate)`, which upstream does not model
-    (co-simulated against hardware), and a linter setting so `lake build
-    --wfail` can pass.
+    `patches/`:
+    - `0001`: `EXTR`/`ROR (immediate)`, which upstream does not model;
+    - `0002`: a linter setting so `lake build --wfail` can pass;
+    - `0003`: more scalar ARMv8.0-A forms that rustc emits and upstream does
+      not model: `LDR`/`STR` (register offset, and immediate pre-indexed;
+      GPR and SIMD&FP), `LDRB`/`STRB` (register offset, pre-indexed),
+      `LDUR`/`STUR`/`LDURB`/`STURB` (GPR), `CSINC`/`CSINV`/`CSNEG` (so
+      `CSET`, `CSETM`, `CINC`, `CINV`, `CNEG`), `ADD`/`ADDS`/`SUB`/`SUBS`
+      (extended register) and `TBZ`/`TBNZ`. It also fixes upstream `FMOV`,
+      `DUP` and `INS` (general), which use `SP` for register 31 where the
+      architecture uses `XZR`/`WZR`: a change to the trusted model itself,
+      confirmed on hardware.
+
+    Every patched form has random-instruction generators for LNSym's
+    co-simulation against the host CPU, whose harness `0003` extends to set
+    and compare `SP`, a data window of memory and the next `PC`.
   - `Tools/extract_elf.py`: reads the instruction words from the raw bytes of
     the ELF's `.text`, at their linked addresses, into
     `SimplicityBin/Program/Sha256.lean`, checking that the proved `r4s_*`
@@ -299,13 +312,23 @@ complementary verification tracks:
   - `just bin-check`: `bin-sync`, then patches LNSym idempotently, runs `lake
     build --wfail`, and replays every `SimplicityBin.*` and `Spec` declaration
     through the kernel from its `.olean` with `lake env leanchecker`. It builds
-    `Tools.Audit` with `--wfail` and runs `lake exe audit` (LNSym's decoder
-    and executor accept every proved instruction word without
+    `Tools.Audit` and `Tools.Cosim` with `--wfail` and runs `lake exe audit`
+    (LNSym's decoder and executor accept every proved instruction word without
     `Unimplemented`/`Illegal`). It kernel-audits every constant of
     `SimplicityBin` and `Spec` against `[propext, Classical.choice,
     Quot.sound]` with no orphan modules. So `bv_decide`, `native_decide`, and
     `Lean.ofReduceBool` are rejected here too. A source lint also rejects
-    `debug.skipKernelTC`.
+    `debug.skipKernelTC`. CI runs `just bin-check`; it does not execute
+    instructions on hardware.
+  - `just bin-cosim`: run by hand on an AArch64 host (Apple Silicon, under
+    `nix develop`), not in CI. It co-simulates the patched model against the
+    host CPU: LNSym's random tests (its `lnsym` executable, 200 per
+    instruction class by default), then the directed cases of
+    `Tools/Cosim.lean` (every
+    `TBZ`/`TBNZ` bit, condition code, extend mode and shift, register 31 in
+    each operand position, edge offsets), which also check that the model
+    rejects nearby encodings it does not model. Each prints how many tests
+    passed, and any mismatch fails the recipe.
 
   Track B's TCB is LNSym's ISA model (including the patches), the ELF reader
   `Tools/extract_elf.py`, a loader that places `.text` at its linked address,
@@ -331,4 +354,5 @@ not a proof that the model matches the compiled Rust.
 Upgrade Hax, its extractor pins, the Rust toolchain, and the Lean pins together,
 then run `just check` with empty caches before accepting the change. Track B
 also depends on the Rust nightly: after changing it, run `just bin-extract`
-and `just bin-check`. Other platforms are not configured.
+and `just bin-check`. After changing `patches/` or the LNSym pin, also run
+`just bin-cosim` on an AArch64 host. Other platforms are not configured.

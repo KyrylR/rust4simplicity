@@ -101,6 +101,7 @@ On Apple Silicon macOS with Nix:
 nix develop --command just check   # fmt, build, test, clippy, doc, extract, lake build, hygiene
 nix develop --command just lean     # re-extract and build the Lean project only
 nix develop --command just bin-check  # Track B: link the ELF, check sync, prove, audit
+nix develop --command just bin-cosim  # Track B, AArch64 only: co-simulate the LNSym patches
 ```
 
 `just verify-hygiene` fails on Aeneas errors, runs a Lean kernel audit over

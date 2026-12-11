@@ -1,0 +1,1518 @@
+Subject: [PATCH] Add scalar ARMv8.0-A loads, stores, selects and TBZ/TBNZ
+
+Upstream LNSym does not model several scalar forms that rustc emits, so
+symbolic simulation stops at them. Model them after the ARM ARM pseudocode:
+
+- LDR/STR (register offset; GPR and SIMD&FP) and LDRB/STRB (register
+  offset), with `DecodeRegExtend`/`ExtendReg` shared in Arm/Insts/Common.lean;
+- LDR/STR (immediate, pre-indexed; GPR and SIMD&FP) and LDRB/STRB
+  (immediate, pre-indexed);
+- LDUR/STUR/LDURB/STURB (GPR; upstream has the SIMD&FP forms);
+- CSINC, CSINV, CSNEG, and so CSET, CSETM, CINC, CINV, CNEG;
+- ADD, ADDS, SUB, SUBS (extended register);
+- TBZ, TBNZ, which Arm/Cfg/Cfg.lean and Tactics/VCGen.lean also split as
+  conditional branches.
+
+Add random-instruction generators for all of them, so LNSym's co-simulation
+(`lake exe lnsym --num-tests 200`) checks them against the host CPU. Loads,
+stores and branches reach past the register file, so the harness now also
+maps a fixed region for the register file and a 1 KiB data window, sets SP,
+and compares SP, the window and the next PC (the instruction is surrounded
+by branches to landing pads at -4, +4 and +8). `place_operands` points the
+new loads and stores into the window, setting bit 31 of some UXTW indices,
+which SXTW would sign-extend, and makes the SP result of a 64-bit ADD/SUB
+(extended register) an aligned address in it. SP, at the top of the region,
+has bits 4-14 and 40 set; half of the TBZ/TBNZ tests on register 31 test one
+of them, so reading SP for ZR fails. The runner prints how many classes and
+tests ran and passed, and `armsimulate` builds tests with `$CC` (default
+`gcc`).
+
+Comparing register 31 exposed upstream bugs, also fixed: FMOV (general),
+DUP (general) and INS (general) used SP where the architecture uses XZR.
+
+---
+ Arm/Cfg/Cfg.lean                                   |   6 +
+ Arm/Cosim.lean                                     | 135 +++++++++++++++++++-
+ Arm/Decode.lean                                    |  14 +-
+ Arm/Decode/BR.lean                                 |  16 +++
+ Arm/Decode/DPR.lean                                |  22 ++++
+ Arm/Decode/LDST.lean                               |  46 +++++++
+ Arm/Exec.lean                                      |   8 ++
+ Arm/Insts.lean                                     |   3 +-
+ Arm/Insts/BR/Insts.lean                            |   4 +-
+ Arm/Insts/BR/Test_branch.lean                      |  74 +++++++++++
+ Arm/Insts/Common.lean                              |  55 ++++++++
+ Arm/Insts/Cosim/armsimulate                        |   7 +-
+ Arm/Insts/Cosim/disasm.sh                          |   2 +-
+ Arm/Insts/Cosim/simulator.c                        |  34 ++++-
+ Arm/Insts/Cosim/template.S                         |  42 +++++-
+ Arm/Insts/CosimM.lean                              |  18 +++
+ Arm/Insts/DPR/Add_sub_extended_reg.lean            |  74 +++++++++++
+ Arm/Insts/DPR/Conditional_select.lean              |  53 +++++++-
+ Arm/Insts/DPR/Insts.lean                           |   4 +-
+ Arm/Insts/DPSFP/Advanced_simd_copy.lean            |   4 +-
+ Arm/Insts/DPSFP/Conversion_between_FP_and_Int.lean |   4 +-
+ Arm/Insts/LDST/Insts.lean                          |   9 ++
+ Arm/Insts/LDST/Reg_imm.lean                        |  56 +++++++-
+ Arm/Insts/LDST/Reg_reg_offset.lean                 |  81 ++++++++++++
+ Arm/Insts/LDST/Reg_unscaled_imm.lean               |  38 +++++-
+ Tactics/VCGen.lean                                 |  10 +-
+ Tests/BranchTest.lean                              |  12 +-
+ Tests/LDSTTest.lean                                |   2 +-
+ Tests/MayModifiedRegsTest.lean                     |   7 +
+ 29 files changed, 802 insertions(+), 38 deletions(-)
+ create mode 100644 Arm/Insts/BR/Test_branch.lean
+ create mode 100644 Arm/Insts/DPR/Add_sub_extended_reg.lean
+ create mode 100644 Arm/Insts/LDST/Reg_reg_offset.lean
+
+diff --git a/Arm/Cfg/Cfg.lean b/Arm/Cfg/Cfg.lean
+index 7f4894b..fc289b7 100644
+--- a/Arm/Cfg/Cfg.lean
++++ b/Arm/Cfg/Cfg.lean
+@@ -212,6 +212,12 @@ protected def addArmInstToCfg (pc : BitVec 64) (raw_inst : BitVec 32)
+             (fun state => BR.Compare_branch_inst.condition_holds inst state)
+         (false, BrOrg pc condition_holds,
+                 [Seq default_to_pc, BrTgt branch_taken_pc condition_holds])
++      | Test_branch inst => -- TBZ, TBNZ
++        let branch_taken_pc := BR.Test_branch_inst.branch_taken_pc inst pc
++        let condition_holds : CondHoldsFn :=
++            (fun state => BR.Test_branch_inst.condition_holds inst state)
++        (false, BrOrg pc condition_holds,
++                [Seq default_to_pc, BrTgt branch_taken_pc condition_holds])
+       | Uncond_branch_imm inst => -- B, BL
+         let branch_taken_pc := BR.Uncond_branch_imm_inst.branch_taken_pc inst pc
+         -- These are unconditional branch instructions; we do not add
+diff --git a/Arm/Cosim.lean b/Arm/Cosim.lean
+index 01f1721..3322726 100644
+--- a/Arm/Cosim.lean
++++ b/Arm/Cosim.lean
+@@ -51,6 +51,23 @@ machines. See `gpr_mismatch` and `regStates_match` for details.
+ 
+ open BitVec
+ 
++/-
++NOTE: Memory, SP and branches in co-simulations:
++
++`simulator.c` maps a region of memory at the fixed address `region_base`
++(also hard-coded in `template.S`; see Arm/Insts/CosimM.lean), with the register
++file at its start and a data window of `mem_words` 64-bit words at `mem_base`.
++Each test passes random contents for the window, and a value for SP, which the
++harness installs for the instruction under test; both are compared afterwards.
++After the instruction, SP must be a 16-byte aligned address in the region,
++since the harness stashes registers below it. `place_operands` points the base
++(and index) register of a load or store into the window, and makes the SP
++result of `ADD`/`SUB` (extended register) an address in the window. The
++harness lands a branch on the next instruction, or on the one before or after
++it, and reports the offset of the next PC from the instruction, which is at
++address `0` in the model.
++-/
++
+ /-- A default concrete state to begin co-simulations. -/
+ def init_cosim_state : ArmState :=
+   { gpr := (fun (_ : BitVec 5) => 0#64),
+@@ -68,6 +85,9 @@ structure regState where
+   gpr   : List (BitVec 64)
+   nzcv  : BitVec 4
+   sfp   : List (BitVec 64)
++  sp    : BitVec 64
++  pc    : BitVec 64
++  mem   : List (BitVec 64)
+ deriving DecidableEq, Repr
+ 
+ instance : ToString regState where toString a := toString (repr a)
+@@ -80,12 +100,69 @@ def collect [Monad m] (n : Nat) (f : m α) : m (List α) := do
+     acc := acc ++ [inst]
+   pure acc
+ 
++/-- Make the access of the load or store in `r`, at `offset` from the
++contents of its base register `Rn`, fall at a random address in the data
++window, leaving room for a 16-byte access. SP (`Rn = 31`) stays 16-byte
++aligned, so the address is up to 15 bytes lower. -/
++def place_access (r : regState) (Rn : BitVec 5) (offset : BitVec 64) : IO regState := do
++  let addr := mem_base + (← BitVec.rand 64 (lo := 16) (hi := 8 * mem_words - 16))
++  if Rn = 31#5 then
++    pure { r with sp := (addr - offset) &&& ~~~0xf#64 }
++  else
++    pure { r with gpr := r.gpr.set Rn.toNat (addr - offset) }
++
++/-- Point the address operands of the load or store in `r` into the data
++window, and make the SP result of `ADD`/`SUB` (extended register, with `Rm`
++other than `Rn`) a 16-byte aligned address in the window. Offsets and operands
++are computed here, independently of the model. A register-offset index gets a
++random small value `k`, extended as its `option` specifies (random bits above a
++32-bit `k`). -/
++def place_operands (r : regState) : IO regState := do
++  match decode_raw_inst r.inst with
++  | some (.LDST (.Reg_unscaled_imm i)) => place_access r i.Rn (signExtend 64 i.imm9)
++  | some (.LDST (.Reg_imm_pre_indexed i)) => place_access r i.Rn (signExtend 64 i.imm9)
++  | some (.LDST (.Reg_reg_offset i)) =>
++    let scale := if i.V = 1#1 then (lsb i.opc 1 ++ i.size).toNat else i.size.toNat
++    let shift := if i.S = 1#1 then scale else 0
++    -- UXTW (`option = 010`) takes the low 32 bits unsigned. Half of the UXTW
++    -- indices also set bit 31, which SXTW would sign-extend; not with SP as the
++    -- base, which must stay in the region, at least 2 GiB away.
++    let uxtw : Bool := i.option = 0b010#3
++    let k : Int := (← IO.rand 0 127) - (if uxtw then 0 else 64)
++    let k : Int := if uxtw && i.Rn != 31#5 && (← IO.rand 0 1) = 1 then k + 2 ^ 31 else k
++    let hi ← BitVec.rand 32
++    let idx : BitVec 64 :=
++      if lsb i.option 0 = 0#1 then hi ++ BitVec.ofInt 32 k else BitVec.ofInt 64 k
++    if i.Rm = 31#5 then
++      place_access r i.Rn 0#64
++    else
++      place_access { r with gpr := r.gpr.set i.Rm.toNat idx } i.Rn
++        (BitVec.ofInt 64 (k * 2 ^ shift))
++  | some (.DPR (.Add_sub_extended_reg i)) =>
++    if i.sf = 1#1 && i.S = 0#1 && i.Rd = 31#5 then
++      -- `ExtendReg`: the low `len` bits of `Rm` (ZR for 31), zero- or
++      -- sign-extended as `option` specifies, then shifted left by `imm3`.
++      let len := 8 * 2 ^ (i.option.toNat % 4)
++      let m : Nat := if i.Rm = 31#5 then 0 else r.gpr[i.Rm.toNat]!.toNat % 2 ^ len
++      let m : Int := if i.option.toNat ≥ 4 && m ≥ 2 ^ (len - 1) then m - 2 ^ len else m
++      let m := m * 2 ^ i.imm3.toNat
++      let result := mem_base + BitVec.ofNat 64 (16 * (← IO.rand 0 (mem_words / 2)))
++      let operand1 := result - BitVec.ofInt 64 (if i.op = 1#1 then -m else m)
++      if i.Rn = 31#5 then
++        pure { r with sp := operand1 }
++      else
++        pure { r with gpr := r.gpr.set i.Rn.toNat operand1 }
++    else
++      pure r
++  | _ => pure r
++
+ /-- Initialize a regState with random values. -/
+ def input_regState (inst : BitVec 32) : IO regState := do
+   let gpr  ← collect (m := IO) 31 (BitVec.rand 64)
+   let nzcv ← BitVec.rand 4
+   let sfp  ← collect (m := IO) 64 (BitVec.rand 64)
+-  pure { inst, gpr, nzcv, sfp }
++  let mem  ← collect (m := IO) mem_words (BitVec.rand 64)
++  place_operands { inst, gpr, nzcv, sfp, sp := init_sp, pc := 0#64, mem }
+ 
+ /-- Populate the general-purpose registers in the ArmState s with
+ `gprs`. -/
+@@ -112,9 +189,17 @@ def init_flags (flags : BitVec 4) (s : ArmState) : ArmState := Id.run do
+   let s := write_flag PFlag.V (lsb flags 0) s
+   pure s
+ 
++/-- Populate the data window in the ArmState s with `words`. -/
++def init_mem (words : List (BitVec 64)) (s : ArmState) : ArmState := Id.run do
++  let mut s := s
++  for i in [0:mem_words] do
++    s := write_mem_bytes 8 (mem_base + BitVec.ofNat 64 (8 * i)) words[i]! s
++  pure s
++
+ /-- Initialize an ArmState for cosimulation from a given regState. -/
+ def regState_to_armState (r : regState) : ArmState :=
+   let s := init_gprs r.gpr (init_flags r.nzcv (init_sfps r.sfp init_cosim_state))
++  let s := init_mem r.mem (write_gpr 64 31#5 r.sp s)
+   let s := set_program s (def_program [(0x0#64, r.inst)])
+   s
+ 
+@@ -140,7 +225,11 @@ def machine_to_regState (inst : BitVec 32) (str : String) : regState :=
+   let flags := List.map (fun x => (BitVec.ofNat 4 x.toNat!)) (strs.take 1)
+   let strs := strs.drop 1
+   let sfp := List.map (fun x => (BitVec.ofNat 64 x.toNat!)) (strs.take 64)
+-  { inst, gpr, nzcv := flags[0]!, sfp }
++  let strs := strs.drop 64
++  let sp_pc := List.map (fun x => (BitVec.ofNat 64 x.toNat!)) (strs.take 2)
++  let strs := strs.drop 2
++  let mem := List.map (fun x => (BitVec.ofNat 64 x.toNat!)) (strs.take mem_words)
++  { inst, gpr, nzcv := flags[0]!, sfp, sp := sp_pc[0]!, pc := sp_pc[1]!, mem }
+ 
+ /--
+ Call the `armsimulate <uniqueBaseName> <input>` script to
+@@ -155,11 +244,16 @@ def arm_cosim_test (input : regState) (uniqueBaseName : String) : IO String := d
+   --  then 31 64-bit GPRs (no SP)
+   --  then 1 4-bit Flags
+   --  then 32*2 64-bit SPFs
++  --  then 1 64-bit SP
++  --  then `mem_words` 64-bit words of the data window
+   let inst'   := bitvec_to_hex input.inst
+   let gprs'   := bitvec_to_hex_list input.gpr
+   let flags'  := bitvec_to_hex input.nzcv
+   let sfps'   := bitvec_to_hex_list input.sfp
+-  let args    := [uniqueBaseName] ++ [inst'] ++ gprs' ++ [flags'] ++ sfps' |>.toArray
++  let sp'     := bitvec_to_hex input.sp
++  let mem'    := bitvec_to_hex_list input.mem
++  let args    := [uniqueBaseName] ++ [inst'] ++ gprs' ++ [flags'] ++ sfps' ++ [sp'] ++ mem'
++                 |>.toArray
+   let sargs := { cmd := "Arm/Insts/Cosim/armsimulate", args }
+   -- Copied from IO.Process.run:
+   let out ← IO.Process.output sargs
+@@ -210,12 +304,22 @@ def nzcv (s : ArmState) : BitVec 4 :=
+   let v := read_flag PFlag.V s
+   n ++ z ++ c ++ v
+ 
++/-- Get the data window in an ArmState as a list of 64-bit words. -/
++def mem_list (s : ArmState) : List (BitVec 64) := Id.run do
++  let mut acc := []
++  for i in [0:mem_words] do
++    acc := acc ++ [read_mem_bytes 8 (mem_base + BitVec.ofNat 64 (8 * i)) s]
++  pure acc
++
+ /-- Convert an ArmState's contents to a regState. -/
+ def model_to_regState (inst : BitVec 32) (s : ArmState) : regState :=
+   { inst,
+     gpr  := gpr_list s,
+     nzcv := nzcv s,
+-    sfp  := sfp_list s }
++    sfp  := sfp_list s,
++    sp   := read_gpr 64 31#5 s,
++    pc   := read_pc s,
++    mem  := mem_list s }
+ 
+ /-- Check whether the machine and model GPRs match. We ignore register
+ `x18` on Arm-based Apple platforms because `x18` cannot be guaranteed
+@@ -255,6 +359,15 @@ def nzcv_mismatch (x1 x2 : BitVec 4) : IO String := do
+       acc := acc ++ s!"Flag{flag} machine {f1} model {f2}"
+   pure acc
+ 
++def mem_mismatch (x1 x2 : List (BitVec 64)) : IO String := do
++  let mut acc := ""
++  for i in [0:mem_words] do
++    if x1[i]! == x2[i]! then
++      continue
++    else
++      acc := acc ++ s!"MEM[{mem_base + BitVec.ofNat 64 (8 * i)}] machine {x1[i]!} model {x2[i]!}"
++  pure acc
++
+ def regStates_match (uniqueBaseName : String) (input o1 o2 : regState) :
+   IO Bool := do
+   if o1 == o2 then
+@@ -268,9 +381,15 @@ def regStates_match (uniqueBaseName : String) (input o1 o2 : regState) :
+      let gpr_mismatch ← gpr_mismatch isDarwin o1.gpr o2.gpr
+      let nzcv_mismatch ← nzcv_mismatch o1.nzcv o2.nzcv
+      let sfp_mismatch  ← sfp_mismatch o1.sfp o2.sfp
++     let sp_mismatch := if o1.sp == o2.sp then "" else s!"SP machine {o1.sp} model {o2.sp}"
++     let pc_mismatch := if o1.pc == o2.pc then "" else s!"PC machine {o1.pc} model {o2.pc}"
++     let mem_mismatch  ← mem_mismatch o1.mem o2.mem
+      if gpr_mismatch.isEmpty &&
+         nzcv_mismatch.isEmpty &&
+-        sfp_mismatch.isEmpty then
++        sfp_mismatch.isEmpty &&
++        sp_mismatch.isEmpty &&
++        pc_mismatch.isEmpty &&
++        mem_mismatch.isEmpty then
+         -- If we are on an Arm-based Apple platform where only the
+         -- value of `x18` differs between the model and the machine,
+         -- then we don't flag a mismatch. This register is not
+@@ -281,7 +400,8 @@ def regStates_match (uniqueBaseName : String) (input o1 o2 : regState) :
+        IO.println s!"ID: {uniqueBaseName}"
+        IO.println s!"Instruction: {decode_raw_inst input.inst}"
+        IO.println s!"input: {toString input}"
+-       IO.println s!"Mismatch found: {gpr_mismatch} {nzcv_mismatch} {sfp_mismatch}"
++       IO.println s!"Mismatch found: {gpr_mismatch} {nzcv_mismatch} {sfp_mismatch} \
++         {sp_mismatch} {pc_mismatch} {mem_mismatch}"
+        pure false
+ 
+ /-- Run one random test for the instruction `inst`. -/
+@@ -359,6 +479,9 @@ def run_all_tests_go (verbose : Bool) (n : Nat) : Cosim.CosimM UInt32 := do
+         allSucceeded? := false
+       | .ok true => pure ()
+ 
++    let passed := (taskResults.filter (· matches .ok true)).size
++    IO.println s!"[Conformance Testing] {Insts.rand.length} instruction classes: \
++      {passed} of {taskResults.size} tests passed."
+     if allSucceeded? then
+       IO.println s!"[Conformance Testing] All tests passed!"
+       pure 0
+diff --git a/Arm/Decode.lean b/Arm/Decode.lean
+index c0a13d6..c01e79e 100644
+--- a/Arm/Decode.lean
++++ b/Arm/Decode.lean
+@@ -88,6 +88,8 @@ def decode_branch (i : BitVec 32) : Option ArmInst :=
+   match_bv i with
+   | [sf:1, 011010, op:1, imm19:19, Rt:5] =>
+     BR (Compare_branch {sf, op, imm19, Rt})
++  | [b5:1, 011011, op:1, b40:5, imm14:14, Rt:5] =>
++    BR (Test_branch {b5, op, b40, imm14, Rt})
+   | [op:1, 00101, imm26:26] =>
+     BR (Uncond_branch_imm {op, imm26})
+   | [1101011, opc:4, op2:5, op3:6, Rn:5, op4:5] =>
+@@ -118,6 +120,8 @@ def decode_data_proc_reg (i : BitVec 32) : Option ArmInst :=
+     DPR (Add_sub_carry {sf, op, S, Rm, Rn, Rd})
+   | [sf:1, op:1, S:1, 01011, shift:2, 0, Rm:5, imm6:6 , Rn:5, Rd:5] =>
+     DPR (Add_sub_shifted_reg {sf, op, S, shift, Rm, imm6, Rn, Rd})
++  | [sf:1, op:1, S:1, 01011, opt:2, 1, Rm:5, option:3, imm3:3, Rn:5, Rd:5] =>
++    DPR (Add_sub_extended_reg {sf, op, S, opt, Rm, option, imm3, Rn, Rd})
+   | [sf:1, op:1, S:1, 11010100, Rm:5, cond:4, op2:2, Rn:5, Rd:5] =>
+     DPR (Conditional_select {sf, op, S, Rm, cond, op2, Rn, Rd})
+   | [sf:1, 1, S:1, 11010110, opcode2:5, opcode:6, Rn:5, Rd:5] =>
+@@ -225,10 +229,14 @@ def decode_ldst_inst (i : BitVec 32) : Option ArmInst :=
+   match_bv i with
+   | [size:2, 111, V:1, 00, opc:2, 0, imm9:9, 01, Rn:5, Rt:5] =>
+     LDST (Reg_imm_post_indexed {size, V, opc, imm9, Rn, Rt})
++  | [size:2, 111, V:1, 00, opc:2, 0, imm9:9, 11, Rn:5, Rt:5] =>
++    LDST (Reg_imm_pre_indexed {size, V, opc, imm9, Rn, Rt})
+   | [size:2, 111, V:1, 01, opc:2, imm12:12, Rn:5, Rt:5] =>
+     LDST (Reg_unsigned_imm {size, V, opc, imm12, Rn, Rt})
+   | [size:2, 111, VR:1, 00, opc:2, 0, imm9:9, 00, Rn:5, Rt:5] =>
+     LDST (Reg_unscaled_imm {size, VR, opc, imm9, Rn, Rt})
++  | [size:2, 111, V:1, 00, opc:2, 1, Rm:5, option:3, S:1, 10, Rn:5, Rt:5] =>
++    LDST (Reg_reg_offset {size, V, opc, Rm, option, S, Rn, Rt})
+   | [opc:2, 101, V:1, 011, L:1, imm7:7, Rt2:5, Rn:5, Rt:5] =>
+     LDST (Reg_pair_pre_indexed {opc, V, L, imm7, Rt2, Rn, Rt})
+   | [opc:2, 101, V:1, 001, L:1, imm7:7, Rt2:5, Rn:5, Rt:5] =>
+@@ -271,7 +279,7 @@ def LDST.mayModifiedRegs (i : BitVec 32) : Except Format (List RegType) :=
+       let (rpt, selem) := LDST.multiple_struct_rpt_selem opcode
+       (List.range (rpt * selem)).map fun k => .SFP (Rt + BitVec.ofNat 5 k)
+     match arm_inst with
+-    | LDST (Reg_imm_post_indexed x) =>
++    | LDST (Reg_imm_post_indexed x) | LDST (Reg_imm_pre_indexed x) =>
+       -- Writeback: `x.Rn` is updated for both loads and stores.
+       if getLsbD x.opc 0 then .ok [dataReg x.V x.Rt, .GPR x.Rn] -- Load
+       else .ok [.GPR x.Rn] -- Store
+@@ -283,6 +291,10 @@ def LDST.mayModifiedRegs (i : BitVec 32) : Except Format (List RegType) :=
+       -- No writeback.
+       if getLsbD x.opc 0 then .ok [dataReg x.VR x.Rt] -- Load
+       else .ok [] -- Store
++    | LDST (Reg_reg_offset x) =>
++      -- No writeback.
++      if getLsbD x.opc 0 then .ok [dataReg x.V x.Rt] -- Load
++      else .ok [] -- Store
+     | LDST (Reg_pair_pre_indexed x) | LDST (Reg_pair_post_indexed x) =>
+       -- Writeback: `x.Rn` is updated for both loads and stores.
+       if x.L = 1#1 then .ok [dataReg x.V x.Rt, dataReg x.V x.Rt2, .GPR x.Rn] -- Load
+diff --git a/Arm/Decode/BR.lean b/Arm/Decode/BR.lean
+index 87b150c..590e0f4 100644
+--- a/Arm/Decode/BR.lean
++++ b/Arm/Decode/BR.lean
+@@ -66,9 +66,25 @@ instance : ToString Hints_cls where toString a := toString (repr a)
+ def Hints_cls.toBitVec32 (x : Hints_cls) : BitVec 32 :=
+   x._fixed1 ++ x.CRm ++ x.op2 ++ x._fixed2
+ 
++structure Test_branch_cls where
++  b5     : BitVec 1               -- [31:31]
++  _fixed : BitVec 6 := 0b011011#6 -- [30:25]
++  op     : BitVec 1               -- [24:24]
++  b40    : BitVec 5               -- [23:19]
++  imm14  : BitVec 14              -- [18:5]
++  Rt     : BitVec 5               --  [4:0]
++deriving DecidableEq, Repr
++
++instance : ToString Test_branch_cls where toString a := toString (repr a)
++
++def Test_branch_cls.toBitVec32 (x : Test_branch_cls) : BitVec 32 :=
++  x.b5 ++ x._fixed ++ x.op ++ x.b40 ++ x.imm14 ++ x.Rt
++
+ inductive BranchInst where
+   | Compare_branch :
+     Compare_branch_cls → BranchInst
++  | Test_branch :
++    Test_branch_cls → BranchInst
+   | Uncond_branch_imm :
+     Uncond_branch_imm_cls → BranchInst
+   | Uncond_branch_reg :
+diff --git a/Arm/Decode/DPR.lean b/Arm/Decode/DPR.lean
+index d6f4b0a..7177d28 100644
+--- a/Arm/Decode/DPR.lean
++++ b/Arm/Decode/DPR.lean
+@@ -47,6 +47,26 @@ instance : ToString Add_sub_shifted_reg_cls where toString a := toString (repr a
+ def Add_sub_shifted_reg_cls.toBitVec32 (x : Add_sub_shifted_reg_cls) : BitVec 32 :=
+   x.sf ++ x.op ++ x.S ++ x._fixed1 ++ x.shift ++ x._fixed2 ++ x.Rm ++ x.imm6 ++ x.Rn ++ x.Rd
+ 
++structure Add_sub_extended_reg_cls where
++  sf      : BitVec 1                 -- [31:31]
++  op      : BitVec 1                 -- [30:30]
++  S       : BitVec 1                 -- [29:29]
++  _fixed1 : BitVec 5 := 0b01011#5    -- [28:24]
++  opt     : BitVec 2                 -- [23:22]
++  _fixed2 : BitVec 1 := 0b1#1        -- [21:21]
++  Rm      : BitVec 5                 -- [20:16]
++  option  : BitVec 3                 -- [15:13]
++  imm3    : BitVec 3                 -- [12:10]
++  Rn      : BitVec 5                 --   [9:5]
++  Rd      : BitVec 5                 --   [4:0]
++deriving DecidableEq, Repr
++
++instance : ToString Add_sub_extended_reg_cls where toString a := toString (repr a)
++
++def Add_sub_extended_reg_cls.toBitVec32 (x : Add_sub_extended_reg_cls) : BitVec 32 :=
++  x.sf ++ x.op ++ x.S ++ x._fixed1 ++ x.opt ++ x._fixed2 ++ x.Rm ++ x.option ++ x.imm3 ++
++  x.Rn ++ x.Rd
++
+ structure Conditional_select_cls where
+   sf     : BitVec 1                 -- [31:31]
+   op     : BitVec 1                 -- [30:30]
+@@ -137,6 +157,8 @@ inductive DataProcRegInst where
+     Add_sub_carry_cls → DataProcRegInst
+   | Add_sub_shifted_reg :
+     Add_sub_shifted_reg_cls → DataProcRegInst
++  | Add_sub_extended_reg :
++    Add_sub_extended_reg_cls → DataProcRegInst
+   | Conditional_select :
+     Conditional_select_cls → DataProcRegInst
+   | Data_processing_one_source:
+diff --git a/Arm/Decode/LDST.lean b/Arm/Decode/LDST.lean
+index 2eacfb1..3498b4c 100644
+--- a/Arm/Decode/LDST.lean
++++ b/Arm/Decode/LDST.lean
+@@ -28,6 +28,24 @@ deriving DecidableEq, Repr
+ 
+ instance : ToString Reg_imm_post_indexed_cls where toString a := toString (repr a)
+ 
++structure Reg_imm_pre_indexed_cls where
++  size    : BitVec 2            -- [31:30]
++  _fixed1 : BitVec 3 := 0b111#3 -- [29:27]
++  V       : BitVec 1            -- [26:26]
++  _fixed2 : BitVec 2 := 0b00#2  -- [25:24]
++  opc     : BitVec 2            -- [23:22]
++  _fixed3 : BitVec 1 := 0b0#1   -- [21:21]
++  imm9    : BitVec 9            -- [20:12]
++  _fixed4 : BitVec 2 := 0b11#2  -- [11:10]
++  Rn      : BitVec 5            --   [9:5]
++  Rt      : BitVec 5            --   [4:0]
++deriving DecidableEq, Repr
++
++instance : ToString Reg_imm_pre_indexed_cls where toString a := toString (repr a)
++
++def Reg_imm_pre_indexed_cls.toBitVec32 (x : Reg_imm_pre_indexed_cls) : BitVec 32 :=
++  x.size ++ x._fixed1 ++ x.V ++ x._fixed2 ++ x.opc ++ x._fixed3 ++ x.imm9 ++ x._fixed4 ++ x.Rn ++ x.Rt
++
+ structure Reg_unsigned_imm_cls where
+   size    : BitVec 2            -- [31:30]
+   _fixed1 : BitVec 3 := 0b111#3 -- [29:27]
+@@ -56,6 +74,30 @@ deriving DecidableEq, Repr
+ 
+ instance : ToString Reg_unscaled_imm_cls where toString a := toString (repr a)
+ 
++def Reg_unscaled_imm_cls.toBitVec32 (x : Reg_unscaled_imm_cls) : BitVec 32 :=
++  x.size ++ x._fixed1 ++ x.VR ++ x._fixed2 ++ x.opc ++ x._fixed3 ++ x.imm9 ++ x._fixed4 ++ x.Rn ++ x.Rt
++
++structure Reg_reg_offset_cls where
++  size    : BitVec 2            -- [31:30]
++  _fixed1 : BitVec 3 := 0b111#3 -- [29:27]
++  V       : BitVec 1            -- [26:26]
++  _fixed2 : BitVec 2 := 0b00#2  -- [25:24]
++  opc     : BitVec 2            -- [23:22]
++  _fixed3 : BitVec 1 := 0b1#1   -- [21:21]
++  Rm      : BitVec 5            -- [20:16]
++  option  : BitVec 3            -- [15:13]
++  S       : BitVec 1            -- [12:12]
++  _fixed4 : BitVec 2 := 0b10#2  -- [11:10]
++  Rn      : BitVec 5            --   [9:5]
++  Rt      : BitVec 5            --   [4:0]
++deriving DecidableEq, Repr
++
++instance : ToString Reg_reg_offset_cls where toString a := toString (repr a)
++
++def Reg_reg_offset_cls.toBitVec32 (x : Reg_reg_offset_cls) : BitVec 32 :=
++  x.size ++ x._fixed1 ++ x.V ++ x._fixed2 ++ x.opc ++ x._fixed3 ++ x.Rm ++ x.option ++ x.S ++
++  x._fixed4 ++ x.Rn ++ x.Rt
++
+ structure Reg_pair_pre_indexed_cls where
+   opc     : BitVec 2            -- [31:30]
+   _fixed1 : BitVec 3 := 0b101#3 -- [29:27]
+@@ -130,10 +172,14 @@ instance : ToString Advanced_simd_multiple_struct_post_indexed_cls where toStrin
+ inductive LDSTInst where
+   | Reg_imm_post_indexed :
+     Reg_imm_post_indexed_cls → LDSTInst
++  | Reg_imm_pre_indexed :
++    Reg_imm_pre_indexed_cls → LDSTInst
+   | Reg_unsigned_imm :
+     Reg_unsigned_imm_cls → LDSTInst
+   | Reg_unscaled_imm :
+     Reg_unscaled_imm_cls  → LDSTInst
++  | Reg_reg_offset :
++    Reg_reg_offset_cls → LDSTInst
+   | Reg_pair_pre_indexed :
+     Reg_pair_pre_indexed_cls → LDSTInst
+   | Reg_pair_post_indexed :
+diff --git a/Arm/Exec.lean b/Arm/Exec.lean
+index 5317673..83d2481 100644
+--- a/Arm/Exec.lean
++++ b/Arm/Exec.lean
+@@ -25,6 +25,8 @@ def exec_inst (ai : ArmInst) (s : ArmState) : ArmState :=
+ 
+   | BR (BranchInst.Compare_branch i) =>
+     BR.exec_compare_branch i s
++  | BR (BranchInst.Test_branch i) =>
++    BR.exec_test_branch i s
+   | BR (BranchInst.Uncond_branch_imm i) =>
+     BR.exec_uncond_branch_imm i s
+   | BR (BranchInst.Uncond_branch_reg i) =>
+@@ -38,6 +40,8 @@ def exec_inst (ai : ArmInst) (s : ArmState) : ArmState :=
+     DPR.exec_add_sub_carry i s
+   | DPR (DataProcRegInst.Add_sub_shifted_reg i) =>
+     DPR.exec_add_sub_shifted_reg i s
++  | DPR (DataProcRegInst.Add_sub_extended_reg i) =>
++    DPR.exec_add_sub_extended_reg i s
+   | DPR (DataProcRegInst.Conditional_select i) =>
+     DPR.exec_conditional_select i s
+   | DPR (DataProcRegInst.Data_processing_one_source i) =>
+@@ -84,10 +88,14 @@ def exec_inst (ai : ArmInst) (s : ArmState) : ArmState :=
+ 
+   | LDST (LDSTInst.Reg_imm_post_indexed i) =>
+     LDST.exec_reg_imm_post_indexed i s
++  | LDST (LDSTInst.Reg_imm_pre_indexed i) =>
++    LDST.exec_reg_imm_pre_indexed i s
+   | LDST (LDSTInst.Reg_unsigned_imm i) =>
+     LDST.exec_reg_imm_unsigned_offset i s
+   | LDST (LDSTInst.Reg_unscaled_imm i) =>
+     LDST.exec_reg_unscaled_imm i s
++  | LDST (LDSTInst.Reg_reg_offset i) =>
++    LDST.exec_reg_reg_offset i s
+   | LDST (LDSTInst.Reg_pair_pre_indexed i) =>
+     LDST.exec_reg_pair_pre_indexed i s
+   | LDST (LDSTInst.Reg_pair_post_indexed i) =>
+diff --git a/Arm/Insts.lean b/Arm/Insts.lean
+index 9134e30..62b2149 100644
+--- a/Arm/Insts.lean
++++ b/Arm/Insts.lean
+@@ -14,4 +14,5 @@ def Insts.rand : List (Cosim.CosimM (Option (BitVec 32))) :=
+   BR.rand ++
+   DPI.rand ++
+   DPR.rand ++
+-  DPSFP.rand
++  DPSFP.rand ++
++  LDST.rand
+diff --git a/Arm/Insts/BR/Insts.lean b/Arm/Insts/BR/Insts.lean
+index 37a024b..8fa653b 100644
+--- a/Arm/Insts/BR/Insts.lean
++++ b/Arm/Insts/BR/Insts.lean
+@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
+ Author(s): Shilpi Goel
+ -/
+ import Arm.Insts.BR.Compare_branch
++import Arm.Insts.BR.Test_branch
+ import Arm.Insts.BR.Uncond_branch_imm
+ import Arm.Insts.BR.Uncond_branch_reg
+ import Arm.Insts.BR.Cond_branch_imm
+@@ -13,4 +14,5 @@ import Arm.Insts.CosimM
+ /-- List of functions to generate random instructions of the
+ BR class. -/
+ def BR.rand : List (Cosim.CosimM (Option (BitVec 32))) :=
+-  [ BR.Hints_cls.rand ]
++  [ BR.Hints_cls.rand ] ++
++  BR.Test_branch_cls.rand
+diff --git a/Arm/Insts/BR/Test_branch.lean b/Arm/Insts/BR/Test_branch.lean
+new file mode 100644
+index 0000000..d7abe80
+--- /dev/null
++++ b/Arm/Insts/BR/Test_branch.lean
+@@ -0,0 +1,74 @@
++/-
++Released under Apache 2.0 license as described in the file LICENSE.
++-/
++-- TBZ, TBNZ
++
++import Arm.Decode
++import Arm.State
++import Arm.Insts.Common
++import Arm.Insts.CosimM
++
++namespace BR
++
++open BitVec
++
++-- The functions Test_branch_inst.branch_taken_pc and
++-- Test_branch_inst.condition_holds are also used in control-flow
++-- analysis; see Arm/Cfg/Cfg.lean.
++
++@[state_simp_rules]
++def Test_branch_inst.branch_taken_pc (inst : Test_branch_cls) (pc : BitVec 64) : BitVec 64 :=
++  let offset := signExtend 64 (inst.imm14 ++ 0b00#2)
++  let branch_taken_pc := pc + offset
++  branch_taken_pc
++
++@[state_simp_rules]
++def Test_branch_inst.condition_holds (inst : Test_branch_cls) (s : ArmState) : Bool :=
++  let datasize := if inst.b5 = 1#1 then 64 else 32
++  let bit_pos := (inst.b5 ++ inst.b40).toNat
++  let operand := read_gpr_zr datasize inst.Rt s
++  -- TBZ if `op = 0`, TBNZ if `op = 1`
++  lsb operand bit_pos = inst.op
++
++@[state_simp_rules]
++def exec_test_branch (inst : Test_branch_cls) (s : ArmState) : ArmState :=
++    let orig_pc := read_pc s
++    let branch_taken := Test_branch_inst.condition_holds inst s
++    let next_pc := if branch_taken then
++                      (Test_branch_inst.branch_taken_pc inst orig_pc)
++                   else
++                     orig_pc + 4#64
++    -- State Updates
++    let s            := write_pc next_pc s
++    s
++
++----------------------------------------------------------------------
++
++/-- Generate random instructions of the BR.Test_branch class, testing register
++`Rt`, or a random GPR for `Rt := none`. The co-simulation harness can only land
++a branch on the next instruction, or on the one before or after it, so the
++offset is `-4` or `+8`. Register 31 is ZR: half of its tests pick a bit that
++is set in the harness's SP (`Cosim.init_sp`), so that reading SP is caught. -/
++def Test_branch_cls.inst.rand (Rt : Option (BitVec 5)) :
++  Cosim.CosimM (Option (BitVec 32)) := do
++  let Rt ← match Rt with | some Rt => pure Rt | none => GPRIndex.rand
++  let sp_bits := (List.range 64).filter Cosim.init_sp.getLsbD
++  let sp_bit? : Bool := Rt = 31#5 && (← BitVec.rand 1) = 1#1
++  let bit ← if sp_bit? then (sp_bits[·]!) <$> IO.rand 0 (sp_bits.length - 1)
++            else IO.rand 0 63
++  let inst : Test_branch_cls :=
++    { b5    := BitVec.ofNat 1 (bit / 32),
++      op    := ← BitVec.rand 1,
++      b40   := BitVec.ofNat 5 bit,
++      imm14 := if (← BitVec.rand 1) = 0#1 then 0x3fff#14 else 2#14,
++      Rt    := Rt }
++  pure (some (inst.toBitVec32))
++
++/-- Generate random instructions of Test_branch_cls class. -/
++def Test_branch_cls.rand : List (Cosim.CosimM (Option (BitVec 32))) :=
++  [ Test_branch_cls.inst.rand none,
++    Test_branch_cls.inst.rand (some 31#5) ]
++
++----------------------------------------------------------------------
++
++end BR
+diff --git a/Arm/Insts/Common.lean b/Arm/Insts/Common.lean
+index 814939c..fbc8f95 100644
+--- a/Arm/Insts/Common.lean
++++ b/Arm/Insts/Common.lean
+@@ -300,6 +300,61 @@ def shift_reg (bv : BitVec n) (st : ShiftType) (sa : BitVec 6)
+   | ShiftType.ASR => sshiftRight bv sa.toNat
+   | ShiftType.ROR => rotateRight bv sa.toNat
+ 
++inductive ExtendType where
++  | UXTB : ExtendType
++  | UXTH : ExtendType
++  | UXTW : ExtendType
++  | UXTX : ExtendType
++  | SXTB : ExtendType
++  | SXTH : ExtendType
++  | SXTW : ExtendType
++  | SXTX : ExtendType
++deriving DecidableEq, Repr
++
++instance : ToString ExtendType where toString a := toString (repr a)
++
++/--
++Decode the `option` field of an extended-register or a register-offset
++instruction.
++
++Ref.:
++https://developer.arm.com/documentation/ddi0602/2024-06/Shared-Pseudocode/aarch64-functions-registers?lang=en#impl-aarch64.DecodeRegExtend.1
++-/
++@[state_simp_rules]
++def decode_reg_extend (option : BitVec 3) : ExtendType :=
++  match option with
++  | 0b000 => ExtendType.UXTB
++  | 0b001 => ExtendType.UXTH
++  | 0b010 => ExtendType.UXTW
++  | 0b011 => ExtendType.UXTX
++  | 0b100 => ExtendType.SXTB
++  | 0b101 => ExtendType.SXTH
++  | 0b110 => ExtendType.SXTW
++  | 0b111 => ExtendType.SXTX
++
++/--
++Sign- or zero-extend the low bits of `val` (the contents of a register), as
++`exttype` specifies, and shift the result left by `shift` bits.
++
++Ref.:
++https://developer.arm.com/documentation/ddi0602/2024-06/Shared-Pseudocode/aarch64-functions-registers?lang=en#impl-aarch64.ExtendReg.4
++-/
++@[state_simp_rules]
++def extend_reg (val : BitVec n) (exttype : ExtendType) (shift : Nat) : BitVec n :=
++  let (unsigned, len) :=
++    match exttype with
++    | ExtendType.UXTB => (true, 8)
++    | ExtendType.UXTH => (true, 16)
++    | ExtendType.UXTW => (true, 32)
++    | ExtendType.UXTX => (true, 64)
++    | ExtendType.SXTB => (false, 8)
++    | ExtendType.SXTH => (false, 16)
++    | ExtendType.SXTW => (false, 32)
++    | ExtendType.SXTX => (false, 64)
++  let len := min len (n - shift)
++  let val := BitVec.setWidth len val ++ BitVec.zero shift
++  if unsigned then BitVec.zeroExtend n val else BitVec.signExtend n val
++
+ inductive LogicalShiftedRegType where
+   | AND  : LogicalShiftedRegType
+   | BIC  : LogicalShiftedRegType
+diff --git a/Arm/Insts/Cosim/armsimulate b/Arm/Insts/Cosim/armsimulate
+index 198a72a..d404f7c 100755
+--- a/Arm/Insts/Cosim/armsimulate
++++ b/Arm/Insts/Cosim/armsimulate
+@@ -8,6 +8,9 @@
+ #  - 31 x <64-bit GPRs (no SP)>
+ #  - 1 x <4-bit Flags>
+ #  - 32*2 x <64-bit SPFs>
++#  - 1 x <64-bit SP>
++#  - 128 x <64-bit words of the data window>
++# It compiles with $CC, or gcc if CC is unset.
+ 
+ OUTFILE="$1" # basename for the output file
+ INST="$2" # instruction to be simulated
+@@ -18,8 +21,8 @@ echo "Writing asm to: '${COSIMDIR}/tests/${OUTFILE}.S'. Executable to: '${COSIMD
+ 
+ mkdir -p tests/
+ cat "${COSIMDIR}/template.S" | sed -e "s/ICODE/${INST}/" > "${COSIMDIR}/tests/${OUTFILE}.S"
+-gcc -c "${COSIMDIR}/tests/${OUTFILE}.S"  -o "${COSIMDIR}/tests/${OUTFILE}.o"
+-gcc -o "${COSIMDIR}/tests/${OUTFILE}.out" "${COSIMDIR}/simulator.c" "${COSIMDIR}/tests/${OUTFILE}.o"
++"${CC:-gcc}" -c "${COSIMDIR}/tests/${OUTFILE}.S"  -o "${COSIMDIR}/tests/${OUTFILE}.o"
++"${CC:-gcc}" -o "${COSIMDIR}/tests/${OUTFILE}.out" "${COSIMDIR}/simulator.c" "${COSIMDIR}/tests/${OUTFILE}.o"
+ 
+ shift 2
+ "${COSIMDIR}/tests/${OUTFILE}.out" "$@"
+diff --git a/Arm/Insts/Cosim/disasm.sh b/Arm/Insts/Cosim/disasm.sh
+index 9a3012d..68c3320 100755
+--- a/Arm/Insts/Cosim/disasm.sh
++++ b/Arm/Insts/Cosim/disasm.sh
+@@ -16,7 +16,7 @@ if [ -e "${COSIMDIR}/tests/${INFILE}.o" ]; then
+     # Get 1 line (i.e., 1 instruction) after a "modinst" match.  Given
+     # the layout of instance.S, this will always be the instruction
+     # under test.
+-    raw_inst="grep -A 1 \"modinst\" | tail -n 1"
++    raw_inst="grep -A 1 \"<modinst>:\" | tail -n 1"
+ 
+     # Do not print the address -- just the instruction bytes and its
+     # corresponding disassembly.
+diff --git a/Arm/Insts/Cosim/simulator.c b/Arm/Insts/Cosim/simulator.c
+index fb081fb..2280f56 100644
+--- a/Arm/Insts/Cosim/simulator.c
++++ b/Arm/Insts/Cosim/simulator.c
+@@ -5,13 +5,26 @@
+ #include <stdio.h>
+ #include <inttypes.h>
+ #include <stdlib.h>
++#include <sys/mman.h>
+ 
+ #define DEBUG 0
+ 
++// The harness (template.S) and the model (Arm/Cosim.lean) expect the register
++// file at REGION and the data window at REGION + MEM_OFFSET.
++#define REGION     0x10000000000ULL
++#define REGION_LEN 0x8000
++#define MEM_OFFSET 0x4000
++#define MEM_WORDS  128
++
+ // regs[0 ~ 31]:  X registers
+ // regs[32 + 2*i]: Qi.d[0]
+ // regs[32 + 2*i+1]: Qi.d[1]
+-static uint64_t regs[32 + /*Q registers */2 * 32];
++// regs[96]: SP
++// regs[97]: offset of the next PC from the instruction (output)
++// regs[98]: the host's SP (harness scratch)
++#define NREGS (32 + /*Q registers */2 * 32)
++static uint64_t *regs;
++static uint64_t *mem;
+ 
+ // [Shilpi]: We explicitly specify the asm routine name to use (i.e.,
+ // "harness" instead of "_harness") for predictable behavior across
+@@ -30,8 +43,22 @@ void print_regs()
+ int main(int argc, char *argv[])
+ { uint64_t retval, i;
+ 
+-  for (i = 1; i < argc && i <= 32 + 2 * 32; ++i)
++  if (argc != 1 + NREGS + 1 + MEM_WORDS)
++   { fprintf(stderr, "expected %d arguments, got %d\n", NREGS + 1 + MEM_WORDS, argc - 1);
++     return 1;
++   }
++  if (mmap((void *)REGION, REGION_LEN, PROT_READ | PROT_WRITE,
++           MAP_PRIVATE | MAP_ANON, -1, 0) != (void *)REGION)
++   { fprintf(stderr, "cannot map 0x%llx\n", REGION);
++     return 1;
++   }
++  regs = (uint64_t *)REGION;
++  mem = (uint64_t *)(REGION + MEM_OFFSET);
++
++  for (i = 1; i <= NREGS + 1; ++i)
+     regs[i-1] = strtoul(argv[i],NULL,0);
++  for (i = 0; i < MEM_WORDS; ++i)
++    mem[i] = strtoul(argv[NREGS + 2 + i],NULL,0);
+ 
+   if (DEBUG)
+    { printf("About to call harness with these arguments\n");
+@@ -45,7 +72,8 @@ int main(int argc, char *argv[])
+      print_regs();
+    }
+   else
+-   { for (i = 0; i < 32 + 2 * 32; ++i) printf("%lu ",regs[i]);
++   { for (i = 0; i < NREGS + 2; ++i) printf("%lu ",regs[i]);
++     for (i = 0; i < MEM_WORDS; ++i) printf("%lu ",mem[i]);
+      printf("\n");
+    }
+ 
+diff --git a/Arm/Insts/Cosim/template.S b/Arm/Insts/Cosim/template.S
+index d8cf9ee..cde71e7 100644
+--- a/Arm/Insts/Cosim/template.S
++++ b/Arm/Insts/Cosim/template.S
+@@ -18,9 +18,12 @@
+ //         Q0.d[1] = regfile[33]
+ //         ...
+ //         Q31.d[1] = regfile[95]
++//         SP = regfile[96]
+ //
+ // executes the instruction at "modinst", then copies the new state
+ // back into the same array, also returning new value X0 directly.
++// It also stores the offset of the next PC from "modinst" (-4, 4 or 8)
++// in regfile[97]. "regfile" must be at REGION (see simulator.c).
+ // -------------------------------------------------------------------------
+ 
+         .globl  harness
+@@ -31,6 +34,8 @@
+ 
+ #define pccode x20
+ 
++#define REGION 0x10000000000
++
+ harness:
+ 
+ // Save non-modifiable input registers and input arguments on the stack
+@@ -76,6 +81,13 @@ harness:
+                 stp     x18, x19,  [sp, -16]!
+                 stp     x0, x1,    [sp, -16]!
+ 
++// Switch to the test's SP, saving the host's
++
++                mov     x1, sp
++                str     x1, [regfile, 8*98]
++                ldr     x1, [regfile, 8*96]
++                mov     sp, x1
++
+ // Load new register contents from regfile (last overwrites args)
+ 
+                 ldr     q31, [regfile, 16*47]
+@@ -131,13 +143,35 @@ harness:
+ 
+ // Execute the instruction, which may be modified from this placeholder
+ 
++                b       modinst
++                b       land_m4         // modinst - 4: a branch target
+ modinst:
+                 .inst      ICODE   // To be modified by script
++                b       land_p4         // modinst + 4: the next instruction
++                b       land_p8         // modinst + 8: a branch target
+ 
+-// Copy new state back to the buffer
++// Stash x0 and x1 4 KiB below SP, clear of the data window, and put the
++// offset of the next PC in x1
+ 
++land_m4:        sub     sp, sp, #4096
++                stp     x0, x1, [sp, -16]!
++                mov     x1, #-4
++                b       save
++land_p8:        sub     sp, sp, #4096
+                 stp     x0, x1, [sp, -16]!
+-                ldr     regfile, [sp, 16]
++                mov     x1, #8
++                b       save
++land_p4:        sub     sp, sp, #4096
++                stp     x0, x1, [sp, -16]!
++                mov     x1, #4
++
++// Copy new state back to the buffer
++
++save:           mov     regfile, #REGION
++                str     x1, [regfile, 8*97]
++                add     x1, sp, #16
++                add     x1, x1, #4096
++                str     x1, [regfile, 8*96]
+ 
+                 str     q31, [regfile, 16*47]
+                 str     q30, [regfile, 16*46]
+@@ -196,8 +230,10 @@ modinst:
+ 
+                 stp     x2, x3,    [regfile, 16*0]
+ 
+-// Load back the preserved registers
++// Load back the preserved registers from the host's stack
+ 
++                ldr     x1, [regfile, 8*98]
++                mov     sp, x1
+                 add     sp, sp, 16
+                 ldp     x18, x19, [sp], #16
+                 ldp     x20, x21, [sp], #16
+diff --git a/Arm/Insts/CosimM.lean b/Arm/Insts/CosimM.lean
+index da8c55c..7bf0fb3 100644
+--- a/Arm/Insts/CosimM.lean
++++ b/Arm/Insts/CosimM.lean
+@@ -51,4 +51,22 @@ def sha3? : CosimM Bool := do return (← read).sha3?
+ def sha512? : CosimM Bool := do return (← read).sha512?
+ 
+ def CosimM.run (m : CosimM α) : IO α := do ReaderT.run m (← Context.new)
++
++/-! Memory layout of the co-simulation harness; see the note in Arm/Cosim.lean. -/
++
++/-- Base of the memory region mapped by `simulator.c`: 1 TiB, above where
++macOS places its own mappings, and below the top of a 48-bit Linux address space. -/
++def region_base : BitVec 64 := 0x10000000000#64
++
++/-- Number of 64-bit words in the data window. -/
++def mem_words : Nat := 128
++
++/-- Base of the data window. -/
++def mem_base : BitVec 64 := region_base + 0x4000#64
++
++/-- SP for instructions that do not set it up: the top of the region, so that
++bits 4-14 and 40 are set (see `BR.Test_branch_cls.rand`). The harness stashes
++two registers 4 KiB below SP, clear of the data window. -/
++def init_sp : BitVec 64 := region_base + 0x7ff0#64
++
+ end Cosim
+diff --git a/Arm/Insts/DPR/Add_sub_extended_reg.lean b/Arm/Insts/DPR/Add_sub_extended_reg.lean
+new file mode 100644
+index 0000000..aac2ec7
+--- /dev/null
++++ b/Arm/Insts/DPR/Add_sub_extended_reg.lean
+@@ -0,0 +1,74 @@
++/-
++Released under Apache 2.0 license as described in the file LICENSE.
++-/
++-- ADD, ADDS, SUB, SUBS (extended register): 32- and 64-bit versions
++
++import Arm.Decode
++import Arm.Insts.Common
++import Arm.Insts.CosimM
++
++namespace DPR
++
++open BitVec
++
++@[state_simp_rules]
++def exec_add_sub_extended_reg (inst : Add_sub_extended_reg_cls) (s : ArmState) : ArmState :=
++  if inst.opt ≠ 0b00#2 ∨ inst.imm3.toNat > 4 then
++    write_err (StateError.Illegal s!"Illegal {inst} encountered!") s
++  else
++    let datasize := if inst.sf = 1#1 then 64 else 32
++    let sub_op := inst.op = 1#1
++    let setflags := inst.S = 1#1
++    let extend_type := decode_reg_extend inst.option
++    let shift := inst.imm3.toNat
++    -- Register 31 is SP as `Rn` and `Rd` (unless setting flags), but ZR as `Rm`.
++    let operand1 := read_gpr datasize inst.Rn s
++    let operand2 := extend_reg (read_gpr_zr datasize inst.Rm s) extend_type shift
++    let operand2 := if sub_op then ~~~operand2 else operand2
++    let carry := if sub_op then 1#1 else 0#1
++    let (result, pstate) := AddWithCarry operand1 operand2 carry
++    -- State Updates
++    let s := write_pc ((read_pc s) + 4#64) s
++    let s := if setflags then write_pstate pstate s else s
++    let s := if inst.Rd = 31#5 ∧ ¬ setflags
++             then write_gpr datasize inst.Rd result s
++             else write_gpr_zr datasize inst.Rd result s
++    s
++
++----------------------------------------------------------------------
++
++/-- Generate random instructions of the DPR.Add_sub_extended_reg class. `Rn`
++may be SP. `Rd = 31` is SP, or ZR for the flag-setting forms (CMP, CMN). The
++co-simulation harness runs on SP, so `place_operands` (Arm/Cosim.lean) makes an
++SP result an address in its data window; for `SP? := true`, `Rd` is SP, the
++result is 64-bit (a WSP result is below 4 GiB, where nothing is mapped) and
++`Rm` is not `Rn`. Otherwise `Rd` is SP only for CMP and CMN. -/
++partial def Add_sub_extended_reg_cls.inst.rand (SP? : Bool) :
++  Cosim.CosimM (Option (BitVec 32)) := do
++  let S ← if SP? then pure 0#1 else BitVec.rand 1
++  let Rm ← GPRIndex.rand
++  let Rn ← GPRIndex.rand
++  if SP? && Rm = Rn && Rn != 31#5 then
++    Add_sub_extended_reg_cls.inst.rand SP?
++  else
++    let inst : Add_sub_extended_reg_cls :=
++      { sf     := ← if SP? then pure 1#1 else BitVec.rand 1,
++        op     := ← BitVec.rand 1,
++        S      := S,
++        opt    := 0b00#2,
++        Rm     := Rm,
++        option := ← BitVec.rand 3,
++        imm3   := ← BitVec.rand 3 (hi := 4),
++        Rn     := Rn,
++        Rd     := ← if SP? then pure 31#5
++                    else GPRIndex.rand (hi := if S = 1#1 then 31 else 30) }
++    pure (some (inst.toBitVec32))
++
++/-- Generate random instructions of Add_sub_extended_reg_cls class. -/
++def Add_sub_extended_reg_cls.rand : List (Cosim.CosimM (Option (BitVec 32))) :=
++  [ Add_sub_extended_reg_cls.inst.rand false,
++    Add_sub_extended_reg_cls.inst.rand true ]
++
++----------------------------------------------------------------------
++
++end DPR
+diff --git a/Arm/Insts/DPR/Conditional_select.lean b/Arm/Insts/DPR/Conditional_select.lean
+index d763ec5..f9927d2 100644
+--- a/Arm/Insts/DPR/Conditional_select.lean
++++ b/Arm/Insts/DPR/Conditional_select.lean
+@@ -26,6 +26,24 @@ def exec_conditional_select (inst : Conditional_select_cls) (s : ArmState) : Arm
+               read_gpr_zr datasize inst.Rn s
+             else
+               read_gpr_zr datasize inst.Rm s)
++        | 0b0#1, 0b0#1, 0b01#2 => -- CSINC
++          (false,
++            if ConditionHolds inst.cond s then
++              read_gpr_zr datasize inst.Rn s
++            else
++              read_gpr_zr datasize inst.Rm s + 1#datasize)
++        | 0b1#1, 0b0#1, 0b00#2 => -- CSINV
++          (false,
++            if ConditionHolds inst.cond s then
++              read_gpr_zr datasize inst.Rn s
++            else
++              ~~~(read_gpr_zr datasize inst.Rm s))
++        | 0b1#1, 0b0#1, 0b01#2 => -- CSNEG
++          (false,
++            if ConditionHolds inst.cond s then
++              read_gpr_zr datasize inst.Rn s
++            else
++              ~~~(read_gpr_zr datasize inst.Rm s) + 1#datasize)
+         | _, _, _ =>
+           (true, BitVec.ofNat datasize 0)
+     -- State Updates
+@@ -39,19 +57,44 @@ def exec_conditional_select (inst : Conditional_select_cls) (s : ArmState) : Arm
+       let s            := write_gpr_zr datasize inst.Rd result s
+       s
+ 
+-/-- Generate random instructions of the DPR.Conditional_select class. -/
+-def Conditional_select_cls.rand : Cosim.CosimM (Option (BitVec 32)) := do
++/-- Generate random instructions of the DPR.Conditional_select class:
++CSEL, CSINC, CSINV or CSNEG, as `op` and `op2` select. -/
++def Conditional_select_cls.inst.rand (op : BitVec 1) (op2 : BitVec 2) :
++  Cosim.CosimM (Option (BitVec 32)) := do
+   let inst : Conditional_select_cls :=
+     { sf    := ← BitVec.rand 1,
+-      op    := ← pure 0#1,
+-      S     := ← pure 0#1,
++      op    := op,
++      S     := 0#1,
+       Rm    := ← GPRIndex.rand,
+       cond  := ← BitVec.rand 4,
+-      op2   := ← pure 0b00#2,
++      op2   := op2,
+       Rn    := ← GPRIndex.rand,
+       Rd    := ← GPRIndex.rand }
+   pure (some (inst.toBitVec32))
+ 
++/-- `CSET`, `CSETM` (`Rn = Rm = ZR`) and `CINC`, `CINV`, `CNEG` (`Rn = Rm`):
++the aliases of CSINC, CSINV and CSNEG. -/
++def Conditional_select_cls.alias.rand : Cosim.CosimM (Option (BitVec 32)) := do
++  let Rn ← if (← BitVec.rand 1) = 0#1 then pure 31#5 else GPRIndex.rand
++  let inst : Conditional_select_cls :=
++    { sf    := ← BitVec.rand 1,
++      op    := ← BitVec.rand 1,
++      S     := 0#1,
++      Rm    := Rn,
++      cond  := ← BitVec.rand 4,
++      op2   := 0b01#2,
++      Rn    := Rn,
++      Rd    := ← GPRIndex.rand }
++  pure (some (inst.toBitVec32))
++
++/-- Generate random instructions of Conditional_select_cls class. -/
++def Conditional_select_cls.rand : List (Cosim.CosimM (Option (BitVec 32))) :=
++  [ Conditional_select_cls.inst.rand 0b0#1 0b00#2, -- CSEL
++    Conditional_select_cls.inst.rand 0b0#1 0b01#2, -- CSINC
++    Conditional_select_cls.inst.rand 0b1#1 0b00#2, -- CSINV
++    Conditional_select_cls.inst.rand 0b1#1 0b01#2, -- CSNEG
++    Conditional_select_cls.alias.rand ]
++
+ ----------------------------------------------------------------------
+ 
+ end DPR
+diff --git a/Arm/Insts/DPR/Insts.lean b/Arm/Insts/DPR/Insts.lean
+index 6bca71d..9f85541 100644
+--- a/Arm/Insts/DPR/Insts.lean
++++ b/Arm/Insts/DPR/Insts.lean
+@@ -5,6 +5,7 @@ Author(s): Shilpi Goel
+ -/
+ import Arm.Insts.DPR.Add_sub_carry
+ import Arm.Insts.DPR.Add_sub_shifted_reg
++import Arm.Insts.DPR.Add_sub_extended_reg
+ import Arm.Insts.DPR.Conditional_select
+ import Arm.Insts.DPR.Data_processing_one_source
+ import Arm.Insts.DPR.Data_processing_two_source
+@@ -17,8 +18,9 @@ DPR class. -/
+ def DPR.rand : List (Cosim.CosimM (Option (BitVec 32))) :=
+   [DPR.Add_sub_carry_cls.rand,
+    DPR.Add_sub_shifted_reg_cls.rand,
+-   DPR.Conditional_select_cls.rand,
+    DPR.Data_processing_one_source_cls.rand,
+    DPR.Logical_shifted_reg_cls.rand] ++
++  DPR.Add_sub_extended_reg_cls.rand ++
++  DPR.Conditional_select_cls.rand ++
+   DPR.Data_processing_two_source_cls.rand ++
+   DPR.Data_processing_three_source_cls.rand
+diff --git a/Arm/Insts/DPSFP/Advanced_simd_copy.lean b/Arm/Insts/DPSFP/Advanced_simd_copy.lean
+index cdab58f..03ee99d 100644
+--- a/Arm/Insts/DPSFP/Advanced_simd_copy.lean
++++ b/Arm/Insts/DPSFP/Advanced_simd_copy.lean
+@@ -73,7 +73,7 @@ def exec_dup_general (inst : Advanced_simd_copy_cls) (s : ArmState) : ArmState :
+     let esize := 8 <<< size
+     let datasize := 64 <<< inst.Q.toNat
+     let elements := datasize / esize
+-    let element := read_gpr esize inst.Rn s
++    let element := read_gpr_zr esize inst.Rn s
+     let result := dup_aux 0 elements esize element (BitVec.zero datasize)
+     -- State Updates
+     let s := write_pc ((read_pc s) + 4#64) s
+@@ -107,7 +107,7 @@ def exec_ins_general (inst : Advanced_simd_copy_cls) (s : ArmState) : ArmState :
+   else
+     let index := (extractLsb' (size + 1) (4 - size) inst.imm5).toNat
+     let esize := 8 <<< size
+-    let element := read_gpr esize inst.Rn s
++    let element := read_gpr_zr esize inst.Rn s
+     let result := read_sfp 128 inst.Rd s
+     let result := elem_set result index esize element
+     -- State Updates
+diff --git a/Arm/Insts/DPSFP/Conversion_between_FP_and_Int.lean b/Arm/Insts/DPSFP/Conversion_between_FP_and_Int.lean
+index a636f7a..ced0667 100644
+--- a/Arm/Insts/DPSFP/Conversion_between_FP_and_Int.lean
++++ b/Arm/Insts/DPSFP/Conversion_between_FP_and_Int.lean
+@@ -26,11 +26,11 @@ def fmov_general_aux (intsize : Nat) (fltsize : Nat) (op : FPConvOp)
+     let fltval := Vpart_read inst.Rn part fltsize s
+     let intval := zeroExtend intsize fltval
+     -- State Update
+-    let s := write_gpr intsize inst.Rd intval s
++    let s := write_gpr_zr intsize inst.Rd intval s
+     let s := write_pc ((read_pc s) + 4#64) s
+     s
+   | FPConvOp.FPConvOp_MOV_ItoF =>
+-    let intval := read_gpr intsize inst.Rn s
++    let intval := read_gpr_zr intsize inst.Rn s
+     let fltval := extractLsb' 0 fltsize intval
+     -- State Update
+     let s := Vpart_write inst.Rd part fltsize fltval s
+diff --git a/Arm/Insts/LDST/Insts.lean b/Arm/Insts/LDST/Insts.lean
+index fbb201b..6b947e9 100644
+--- a/Arm/Insts/LDST/Insts.lean
++++ b/Arm/Insts/LDST/Insts.lean
+@@ -5,5 +5,14 @@ Author(s): Shilpi Goel
+ -/
+ import Arm.Insts.LDST.Reg_imm
+ import Arm.Insts.LDST.Reg_unscaled_imm
++import Arm.Insts.LDST.Reg_reg_offset
+ import Arm.Insts.LDST.Reg_pair
+ import Arm.Insts.LDST.Advanced_simd_multiple_struct
++import Arm.Insts.CosimM
++
++/-- List of functions to generate random instructions of the
++LDST class. -/
++def LDST.rand : List (Cosim.CosimM (Option (BitVec 32))) :=
++  LDST.Reg_imm_pre_indexed_cls.rand ++
++  LDST.Reg_unscaled_imm_cls.rand ++
++  LDST.Reg_reg_offset_cls.rand
+diff --git a/Arm/Insts/LDST/Reg_imm.lean b/Arm/Insts/LDST/Reg_imm.lean
+index 15ef22f..5b6c10d 100644
+--- a/Arm/Insts/LDST/Reg_imm.lean
++++ b/Arm/Insts/LDST/Reg_imm.lean
+@@ -3,11 +3,12 @@ Copyright (c) 2023 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+ Released under Apache 2.0 license as described in the file LICENSE.
+ Author(s): Shilpi Goel, Yan Peng
+ -/
+--- LDR/STR (immediate, post-indexed and unsigned offset, GPR and SIMD&FP)
+--- LDRB/STRB (immediate, post-indexed and unsigned offset, GPR)
++-- LDR/STR (immediate, post-indexed, pre-indexed and unsigned offset, GPR and SIMD&FP)
++-- LDRB/STRB (immediate, post-indexed, pre-indexed and unsigned offset, GPR)
+ 
+ import Arm.Decode
+ import Arm.Insts.Common
++import Arm.Insts.CosimM
+ 
+ ----------------------------------------------------------------------
+ 
+@@ -140,4 +141,55 @@ def exec_reg_imm_post_indexed
+       imm       := Sum.inr inst.imm9 }
+   exec_reg_imm_common extracted_inst s!"{inst}" s
+ 
++@[state_simp_rules]
++def exec_reg_imm_pre_indexed
++  (inst : Reg_imm_pre_indexed_cls) (s : ArmState) : ArmState :=
++  let extracted_inst : Reg_imm_cls :=
++    { size      := inst.size,
++      opc       := inst.opc,
++      Rn        := inst.Rn,
++      Rt        := inst.Rt,
++      SIMD?     := inst.V = 1#1,
++      wback     := true,
++      postindex := false,
++      imm       := Sum.inr inst.imm9 }
++  exec_reg_imm_common extracted_inst s!"{inst}" s
++
++----------------------------------------------------------------------
++
++/-- A random `size` and `opc` of a load or store that `supported_reg_imm`
++admits, for a GPR (`SIMD? = false`) or a SIMD&FP register (`SIMD? = true`). -/
++partial def supported_reg_imm.rand (SIMD? : Bool) :
++  Cosim.CosimM (BitVec 2 × BitVec 2) := do
++  let size ← BitVec.rand 2
++  let opc ← BitVec.rand 2
++  if supported_reg_imm size opc SIMD? then
++    pure (size, opc)
++  else
++    supported_reg_imm.rand SIMD?
++
++/-- Generate random instructions of the LDST.Reg_imm_pre_indexed class, with
++base register `Rn`; SP (`Rn = 31`) must stay 16-byte aligned. Pass `Rn := none`
++for a random GPR other than SP. -/
++partial def Reg_imm_pre_indexed_cls.inst.rand (SIMD? : Bool) (Rn : Option (BitVec 5)) :
++  Cosim.CosimM (Option (BitVec 32)) := do
++  let (size, opc) ← supported_reg_imm.rand SIMD?
++  let Rn ← match Rn with | some Rn => pure Rn | none => GPRIndex.rand (hi := 30)
++  let Rt ← if SIMD? then BitVec.rand 5 else GPRIndex.rand
++  if reg_imm_constrain_unpredictable true SIMD? Rn Rt then
++    Reg_imm_pre_indexed_cls.inst.rand SIMD? (some Rn)
++  else
++    let imm9 ← if Rn = 31#5 then (· ++ 0#4) <$> BitVec.rand 5 else BitVec.rand 9
++    let inst : Reg_imm_pre_indexed_cls :=
++      { size, V := if SIMD? then 1#1 else 0#1, opc, imm9, Rn, Rt }
++    pure (some (inst.toBitVec32))
++
++/-- Generate random instructions of Reg_imm_pre_indexed_cls class. -/
++def Reg_imm_pre_indexed_cls.rand : List (Cosim.CosimM (Option (BitVec 32))) :=
++  [ Reg_imm_pre_indexed_cls.inst.rand false none,
++    Reg_imm_pre_indexed_cls.inst.rand false (some 31#5),
++    Reg_imm_pre_indexed_cls.inst.rand true none ]
++
++----------------------------------------------------------------------
++
+ end LDST
+diff --git a/Arm/Insts/LDST/Reg_reg_offset.lean b/Arm/Insts/LDST/Reg_reg_offset.lean
+new file mode 100644
+index 0000000..06b9ed3
+--- /dev/null
++++ b/Arm/Insts/LDST/Reg_reg_offset.lean
+@@ -0,0 +1,81 @@
++/-
++Released under Apache 2.0 license as described in the file LICENSE.
++-/
++-- LDR/STR (register, GPR and SIMD&FP)
++-- LDRB/STRB (register, GPR)
++
++import Arm.Decode
++import Arm.Insts.Common
++import Arm.Insts.LDST.Reg_imm
++import Arm.Insts.CosimM
++
++----------------------------------------------------------------------
++
++namespace LDST
++
++open BitVec
++
++@[state_simp_rules]
++def exec_reg_reg_offset (inst : Reg_reg_offset_cls) (s : ArmState) : ArmState :=
++  let SIMD? := inst.V = 1#1
++  let scale :=
++    if SIMD? then ((lsb inst.opc 1) ++ inst.size).toNat
++    else inst.size.toNat
++  -- Only allow supported LDST Reg immediate instructions' sizes and opcodes
++  if not $ supported_reg_imm inst.size inst.opc SIMD? then
++    write_err (StateError.Unimplemented s!"Unsupported instruction {inst} encountered!") s
++  -- UNDEFINED: `option<1> = 0` (sub-word index); scale > 4 in SIMD&FP
++  else if lsb inst.option 1 = 0#1 ∨ (SIMD? ∧ scale > 4) then
++    write_err (StateError.Illegal s!"Illegal instruction {inst} encountered!") s
++  else
++    let extend_type := decode_reg_extend inst.option
++    let shift := if inst.S = 1#1 then scale else 0
++    let offset := extend_reg (read_gpr_zr 64 inst.Rm s) extend_type shift
++    let datasize := 8 <<< scale
++    let regsize :=
++      if SIMD? then none
++      else if inst.size = 0b11#2 then some 64 else some 32
++    have H : 8 ∣ datasize := by
++      simp_all! only [Nat.shiftLeft_eq, Nat.dvd_mul_right, datasize]
++    -- State Updates
++    let s' := reg_imm_operation s!"{inst}"
++              (lsb inst.opc 0) false false
++              SIMD? datasize regsize inst.Rn inst.Rt offset s (H)
++    let s' := write_pc ((read_pc s) + 4#64) s'
++    s'
++
++----------------------------------------------------------------------
++
++/-- Generate random instructions of the LDST.Reg_reg_offset class, with base
++register `Rn`; SP (`Rn = 31`) must be 16-byte aligned. Pass `Rn := none` for a
++random GPR other than SP. The index register `Rm` is not `Rn` (the
++co-simulation sets the two independently). -/
++partial def Reg_reg_offset_cls.inst.rand (SIMD? : Bool) (Rn : Option (BitVec 5)) :
++  Cosim.CosimM (Option (BitVec 32)) := do
++  let (size, opc) ← supported_reg_imm.rand SIMD?
++  let Rn ← match Rn with | some Rn => pure Rn | none => GPRIndex.rand (hi := 30)
++  let Rm ← GPRIndex.rand
++  if Rm = Rn ∧ Rn ≠ 31#5 then
++    Reg_reg_offset_cls.inst.rand SIMD? (some Rn)
++  else
++    let inst : Reg_reg_offset_cls :=
++      { size   := size,
++        V      := if SIMD? then 1#1 else 0#1,
++        opc    := opc,
++        Rm     := Rm,
++        -- UXTW, LSL (UXTX), SXTW or SXTX
++        option := (← BitVec.rand 1) ++ 1#1 ++ (← BitVec.rand 1),
++        S      := ← BitVec.rand 1,
++        Rn     := Rn,
++        Rt     := ← if SIMD? then BitVec.rand 5 else GPRIndex.rand }
++    pure (some (inst.toBitVec32))
++
++/-- Generate random instructions of Reg_reg_offset_cls class. -/
++def Reg_reg_offset_cls.rand : List (Cosim.CosimM (Option (BitVec 32))) :=
++  [ Reg_reg_offset_cls.inst.rand false none,
++    Reg_reg_offset_cls.inst.rand false (some 31#5),
++    Reg_reg_offset_cls.inst.rand true none ]
++
++----------------------------------------------------------------------
++
++end LDST
+diff --git a/Arm/Insts/LDST/Reg_unscaled_imm.lean b/Arm/Insts/LDST/Reg_unscaled_imm.lean
+index 1e0db69..3875ff8 100644
+--- a/Arm/Insts/LDST/Reg_unscaled_imm.lean
++++ b/Arm/Insts/LDST/Reg_unscaled_imm.lean
+@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
+ Author(s): Yan Peng
+ -/
+ -- LDUR, STUR (SIMD&FP)
++-- LDUR, STUR, LDURB, STURB (GPR)
+ 
+ import Arm.Decode
+ import Arm.Insts.Common
++import Arm.Insts.LDST.Reg_imm
+ 
+ ----------------------------------------------------------------------
+ 
+@@ -47,6 +49,40 @@ def exec_reg_unscaled_imm
+   if inst.VR = 0b1#1 then
+     exec_ldstur inst s
+   else
+-    write_err (StateError.Unimplemented s!"Unsupported instruction {inst} encountered!") s
++    let extracted_inst : Reg_imm_cls :=
++      { size      := inst.size,
++        opc       := inst.opc,
++        Rn        := inst.Rn,
++        Rt        := inst.Rt,
++        SIMD?     := false,
++        wback     := false,
++        postindex := false,
++        imm       := Sum.inr inst.imm9 }
++    exec_reg_imm_common extracted_inst s!"{inst}" s
++
++----------------------------------------------------------------------
++
++/-- Generate random instructions of the LDST.Reg_unscaled_imm class, with
++base register `Rn`; SP (`Rn = 31`) must be 16-byte aligned. Pass `Rn := none`
++for a random GPR other than SP. -/
++def Reg_unscaled_imm_cls.inst.rand (SIMD? : Bool) (Rn : Option (BitVec 5)) :
++  Cosim.CosimM (Option (BitVec 32)) := do
++  let (size, opc) ← supported_reg_imm.rand SIMD?
++  let inst : Reg_unscaled_imm_cls :=
++    { size  := size,
++      VR    := if SIMD? then 1#1 else 0#1,
++      opc   := opc,
++      imm9  := ← BitVec.rand 9,
++      Rn    := ← match Rn with | some Rn => pure Rn | none => GPRIndex.rand (hi := 30),
++      Rt    := ← if SIMD? then BitVec.rand 5 else GPRIndex.rand }
++  pure (some (inst.toBitVec32))
++
++/-- Generate random instructions of Reg_unscaled_imm_cls class. -/
++def Reg_unscaled_imm_cls.rand : List (Cosim.CosimM (Option (BitVec 32))) :=
++  [ Reg_unscaled_imm_cls.inst.rand false none,
++    Reg_unscaled_imm_cls.inst.rand false (some 31#5),
++    Reg_unscaled_imm_cls.inst.rand true none ]
++
++----------------------------------------------------------------------
+ 
+ end LDST
+diff --git a/Tactics/VCGen.lean b/Tactics/VCGen.lean
+index 5734c73..0cff74d 100644
+--- a/Tactics/VCGen.lean
++++ b/Tactics/VCGen.lean
+@@ -423,9 +423,9 @@ theorem wpCmd_run (c : ArmCmd) (Q : ArmState → Prop) (s : ArmState) (h : wpCmd
+ 
+ /-- Build the command for the path(s) from address `pc` through `prog`:
+ fall through to `pc + 4`, follow `B` and `BL` (into the callee; a call does not
+-return to `pc + 4`), split conditional branches (`B.cond`, `CBZ`, `CBNZ`) with
+-`ite_pc` on the taken target, and stop after a branch to a register (`RET`,
+-`BR`, `BLR`), before an address `q` with `stop q`, or at an address not in
++return to `pc + 4`), split conditional branches (`B.cond`, `CBZ`, `CBNZ`, `TBZ`,
++`TBNZ`) with `ite_pc` on the taken target, and stop after a branch to a register
++(`RET`, `BR`, `BLR`), before an address `q` with `stop q`, or at an address not in
+ `prog`; a path that runs out of fuel or leaves `prog` just ends, so its
+ verification conditions are about the state where it ends.
+ The first instruction is always executed, even if `stop pc`, so a segment can
+@@ -447,6 +447,9 @@ def buildSeg (prog : Program) (stop : BitVec 64 → Bool) : Nat → BitVec 64 
+         | some (BR (Compare_branch i)) =>
+           let t := BR.Compare_branch_inst.branch_taken_pc i pc
+           .ite_pc t (cont t) (cont (pc + 4#64))
++        | some (BR (Test_branch i)) =>
++          let t := BR.Test_branch_inst.branch_taken_pc i pc
++          .ite_pc t (cont t) (cont (pc + 4#64))
+         | some (BR (Uncond_branch_reg _)) => .skip
+         | _ => cont (pc + 4#64)
+       .seq (.stepAt pc inst) rest
+@@ -551,6 +554,7 @@ def succOf (pc : BitVec 64) (inst : BitVec 32) : Succ :=
+   | some (BR (Uncond_branch_imm i)) => .next (BR.Uncond_branch_imm_inst.branch_taken_pc i pc)
+   | some (BR (Cond_branch_imm i)) => .branch (BR.Cond_branch_imm_inst.branch_taken_pc i pc) (pc + 4#64)
+   | some (BR (Compare_branch i)) => .branch (BR.Compare_branch_inst.branch_taken_pc i pc) (pc + 4#64)
++  | some (BR (Test_branch i)) => .branch (BR.Test_branch_inst.branch_taken_pc i pc) (pc + 4#64)
+   | some (BR (Uncond_branch_reg _)) => .unknown
+   | some _ => .next (pc + 4#64)
+   | none => .unknown
+diff --git a/Tests/BranchTest.lean b/Tests/BranchTest.lean
+index 49129d3..a338cb6 100644
+--- a/Tests/BranchTest.lean
++++ b/Tests/BranchTest.lean
+@@ -6,13 +6,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
+ import Arm.Exec
+ 
+ /-!
+-Unit tests for the PC-relative immediate branches (B, BL, B.cond, CBZ/CBNZ).
++Unit tests for the PC-relative immediate branches (B, BL, B.cond, CBZ/CBNZ,
++TBZ/TBNZ).
+ 
+ The architecture computes the offset as `SignExtend(imm:'00', 64)`, i.e. the
+ two zero bits are appended *before* sign extension; these tests cover offsets
+ outside the window where shifting at the immediate's own width happens to
+-agree (|offset| ≥ 32 MiB for B/BL, ≥ 256 KiB for B.cond/CBZ/CBNZ), plus small
+-and negative offsets. See https://github.com/leanprover/LNSym/issues/250.
++agree (|offset| ≥ 32 MiB for B/BL, ≥ 256 KiB for B.cond/CBZ/CBNZ, ≥ 8 KiB for
++TBZ/TBNZ), plus small and negative offsets.
++See https://github.com/leanprover/LNSym/issues/250.
+ -/
+ 
+ section BranchTest
+@@ -43,5 +45,9 @@ example : pcAfter 0x54ffffee#32 = 0xfffffffffffffffc#64 := by native_decide   --
+ example : pcAfter 0xb4400000#32 = 0x80000#64 := by native_decide              -- cbz x0, .+512KiB
+ example : pcAfter 0xb4c00000#32 = 0xfffffffffff80000#64 := by native_decide   -- cbz x0, .-512KiB
+ example : pcAfter 0xb5400000#32 = 0x4#64 := by native_decide                  -- cbnz x0 (not taken)
++-- TBZ / TBNZ (imm14); x0 = x1 = 0 in the default state
++example : pcAfter 0x3603ffe0#32 = 0x7ffc#64 := by native_decide               -- tbz w0, #0, .+32764
++example : pcAfter 0xb6fc0000#32 = 0xffffffffffff8000#64 := by native_decide   -- tbz x0, #63, .-32768
++example : pcAfter 0xb7400041#32 = 0x4#64 := by native_decide                  -- tbnz x1, #40 (not taken)
+ 
+ end BranchTest
+diff --git a/Tests/LDSTTest.lean b/Tests/LDSTTest.lean
+index d9911a3..99d29e8 100644
+--- a/Tests/LDSTTest.lean
++++ b/Tests/LDSTTest.lean
+@@ -11,7 +11,7 @@ section LDSTTest
+ open BitVec
+ 
+ -- This file contains unit tests for LDST instructions
+--- The cosimulation tests do not cover instructions related to memory access
++-- The cosimulation tests cover only some instructions related to memory access
+ -- TODO: use macros to simplify the tests
+ 
+ def set_init_state (program : Program) : ArmState :=
+diff --git a/Tests/MayModifiedRegsTest.lean b/Tests/MayModifiedRegsTest.lean
+index 5d3fd21..7e875b5 100644
+--- a/Tests/MayModifiedRegsTest.lean
++++ b/Tests/MayModifiedRegsTest.lean
+@@ -20,9 +20,16 @@ example : LDST.mayModifiedRegs 0x3dc00000#32 = .ok [.SFP 0#5] := by rfl
+ -- Single register, post-indexed (writeback)
+ example : LDST.mayModifiedRegs 0xf8408408#32 = .ok [.GPR 8#5, .GPR 0#5] := by rfl  -- ldr x8, [x0], #8
+ example : LDST.mayModifiedRegs 0xf8008408#32 = .ok [.GPR 0#5] := by rfl            -- str x8, [x0], #8
++-- Single register, pre-indexed (writeback)
++example : LDST.mayModifiedRegs 0xf8408c08#32 = .ok [.GPR 8#5, .GPR 0#5] := by rfl  -- ldr x8, [x0, #8]!
++example : LDST.mayModifiedRegs 0xf81f0c08#32 = .ok [.GPR 0#5] := by rfl            -- str x8, [x0, #-16]!
+ -- Single register, unscaled offset (no writeback)
+ example : LDST.mayModifiedRegs 0xf8401008#32 = .ok [.GPR 8#5] := by rfl          -- ldur x8, [x0, #1]
+ example : LDST.mayModifiedRegs 0xf8001008#32 = .ok [] := by rfl                  -- stur x8, [x0, #1]
++-- Single register, register offset (no writeback)
++example : LDST.mayModifiedRegs 0xf8617808#32 = .ok [.GPR 8#5] := by rfl          -- ldr x8, [x0, x1, lsl #3]
++example : LDST.mayModifiedRegs 0x38214808#32 = .ok [] := by rfl                  -- strb w8, [x0, w1, uxtw]
++example : LDST.mayModifiedRegs 0x3ce1fbe0#32 = .ok [.SFP 0#5] := by rfl          -- ldr q0, [sp, x1, sxtx #4]
+ -- Pairs
+ example : LDST.mayModifiedRegs 0xa9400801#32 = .ok [.GPR 1#5, .GPR 2#5] := by rfl            -- ldp x1, x2, [x0]
+ example : LDST.mayModifiedRegs 0xa9000801#32 = .ok [] := by rfl                               -- stp x1, x2, [x0]

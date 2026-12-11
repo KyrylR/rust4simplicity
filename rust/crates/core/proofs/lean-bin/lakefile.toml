@@ -26,3 +26,8 @@ name = "SimplicityBin"
 [[lean_exe]]
 name = "audit"
 root = "Tools.Audit"
+
+# Directed hardware co-simulation of the LNSym patches (`just bin-cosim`).
+[[lean_exe]]
+name = "cosim"
+root = "Tools.Cosim"

@@ -342,7 +342,8 @@ bin-check: bin-sync bin-setup
     # Re-check every SimplicityBin.* and Spec declaration with the kernel from its .olean,
     # independently of the elaborator that produced it (catches skipped kernel checks).
     lake env leanchecker --verbose SimplicityBin SimplicityCore.Spec
-    lake build --wfail Tools.Audit
+    # `Tools.Cosim` only runs in `bin-cosim`, on an AArch64 host; type-check it here.
+    lake build --wfail Tools.Audit Tools.Cosim
     lake build audit
     lake exe audit
 
@@ -406,8 +407,8 @@ bin-check: bin-sync bin-setup
         printf '  %s\n' $orphans >&2
         exit 1
     fi
-    if [ "$(find Tools -name '*.lean')" != "Tools/Audit.lean" ]; then
-        echo "error: Tools/ may only hold the audit executable's Lean root" >&2
+    if [ "$(find Tools -name '*.lean' | sort | tr '\n' ' ')" != "Tools/Audit.lean Tools/Cosim.lean " ]; then
+        echo "error: Tools/ may only hold the Lean roots of the audit and cosim executables" >&2
         exit 1
     fi
 
@@ -443,3 +444,24 @@ bin-check: bin-sync bin-setup
         printf 'error: working tree is not clean:\n%s\n' "$dirty" >&2
         exit 1
     fi
+
+# Track B, manual, AArch64 hosts: co-simulate the patched LNSym model against the host CPU.
+bin-cosim tests="200": bin-setup
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # LNSym's random tests (`tests` per instruction class), then the directed cases of
+    # `Tools/Cosim.lean`.
+    case "$(uname -m)" in
+        arm64 | aarch64) ;;
+        *) echo "error: bin-cosim runs instructions on the host CPU, so it needs an AArch64 host" >&2; exit 1 ;;
+    esac
+    cd {{ bin_dir }}
+    lake build @lnsym/lnsym cosim
+    cd .lake/packages/lnsym
+    # LNSym's `armsimulate` builds every test with `$CC`, else `gcc`, which on macOS is an xcrun
+    # shim that fails under the Nix dev shell's SDK settings; the dev shell's `$CC` works.
+    export CC="${CC:-cc}"
+    git clean -fdqX Arm/Insts/Cosim/tests
+    .lake/build/bin/lnsym --num-tests {{ tests }}
+    ../../build/bin/cosim
+    git clean -fdqX Arm/Insts/Cosim/tests
