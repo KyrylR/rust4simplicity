@@ -1688,6 +1688,12 @@ mod tests {
         let words = |vs: &[u32]| -> Vec<u8> { vs.iter().flat_map(|&v| word(v)).collect() };
         let carry = |c: u8, v: u32| [&[c], &word(v)[..]].concat();
 
+        for id in 11..CORE_JET_COUNT {
+            let n = crate::jets::core::CORE_JET_IN_BITS[id];
+            let out = run(id as u32, &vec![0; n as usize]).unwrap();
+            assert_eq!(out.len(), crate::jets::core::CORE_JET_OUT_BITS[id] as usize);
+        }
+
         // `verify`.
         assert_eq!(run(JET_VERIFY, &[1]), Ok(vec![]));
         assert_eq!(run(JET_VERIFY, &[0]), Err(ExecError::JetFailed));

@@ -11,8 +11,9 @@ use crate::node::{
 };
 use crate::types::{TyEntry, ty_push_prod, ty_push_sum, ty_push_unit, ty_push_word, ty_unit_entry};
 
-const TY_CAP: usize = 256;
-const NODE_CAP: usize = 256;
+// The four programs per jet in bit_machine::tests share a single arena.
+const TY_CAP: usize = 256 + 2 * CORE_JET_COUNT;
+const NODE_CAP: usize = 256 + 8 * CORE_JET_COUNT;
 
 /// The pruned-branch CMR of every test assertion.
 pub(crate) const PRUNED: [u8; 32] = [0xaa; 32];
@@ -75,29 +76,22 @@ pub(crate) struct JetTys {
 }
 
 pub(crate) fn jet_tys(a: &mut Arena) -> JetTys {
-    let one = a.one;
-    let two = a.sum(one, one);
-    let w32 = a.word(5);
-    let w64 = a.prod(w32, w32);
-    let w256 = a.word(8);
-    let w512 = a.prod(w256, w256);
-    let two_w32 = a.prod(two, w32);
-    let two_w64 = a.prod(two, w64);
-    let w32_w64 = a.prod(w32, w64);
-    let w256_w512 = a.prod(w256, w512);
-    let arrows = [
-        (two, one),
-        (w64, two_w32),
-        (two_w64, two_w32),
-        (w64, two),
-        (w64, w32),
-        (w64, w32),
-        (w64, w32),
-        (w32_w64, w32),
-        (w32_w64, w32),
-        (one, w256),
-        (w256_w512, w256),
-    ];
+    use crate::jets::catalog::{DESCS, SHAPES, TyShape};
+    let mut types = [0; SHAPES.len()];
+    for (i, shape) in SHAPES.into_iter().enumerate() {
+        types[i] = match shape {
+            TyShape::Unit => a.one,
+            TyShape::Word(0) => a.sum(a.one, a.one),
+            TyShape::Word(n) => {
+                let half = types[n as usize - 1];
+                a.prod(half, half)
+            }
+            TyShape::Prod(l, r) => a.prod(types[l as usize], types[r as usize]),
+            TyShape::Sum(l, r) => a.sum(types[l as usize], types[r as usize]),
+        };
+    }
+    let arrows = DESCS.map(|d| (types[d.src as usize], types[d.tgt as usize]));
+    let (two, w32, w64, w256, w512) = (types[0], types[5], types[6], types[8], types[9]);
     JetTys {
         two,
         w32,

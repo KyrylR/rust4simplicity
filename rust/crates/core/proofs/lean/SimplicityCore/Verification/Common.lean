@@ -70,6 +70,31 @@ theorem u32_rem_ok (x : Std.U32) {y : Std.U32} (hy : 0 < y.val) :
     ∃ z, (x % y) = ok z ∧ z.val = x.val % y.val :=
   WP.spec_imp_exists (by step as ⟨z, hz⟩; exact hz)
 
+theorem u64_shl_ok (x : Std.U64) (s : Std.U32) (hs : s.val < 64) :
+    (x <<< s) = ok ⟨x.bv.shiftLeft s.val⟩ := by
+  show UScalar.shiftLeft_UScalar _ s = _
+  unfold UScalar.shiftLeft_UScalar UScalar.shiftLeft; simp [UScalarTy.numBits, hs]
+
+theorem u64_shr_ok (x : Std.U64) (s : Std.U32) (hs : s.val < 64) :
+    (x >>> s) = ok ⟨x.bv.ushiftRight s.val⟩ := by
+  show UScalar.shiftRight_UScalar _ s = _
+  unfold UScalar.shiftRight_UScalar UScalar.shiftRight; simp [UScalarTy.numBits, hs]
+
+theorem u64_wrap_add (x y : Std.U64) :
+    core.num.U64.wrapping_add x y = ok ⟨x.bv + y.bv⟩ := rfl
+
+theorem u64_wrap_sub (x y : Std.U64) :
+    core.num.U64.wrapping_sub x y = ok ⟨x.bv - y.bv⟩ := rfl
+
+theorem u64_wrap_mul (x y : Std.U64) :
+    core.num.U64.wrapping_mul x y = ok ⟨x.bv * y.bv⟩ := rfl
+
+theorem u32_wrap_add (x y : Std.U32) :
+    core.num.U32.wrapping_add x y = ok ⟨x.bv + y.bv⟩ := rfl
+
+theorem u32_wrap_sub (x y : Std.U32) :
+    core.num.U32.wrapping_sub x y = ok ⟨x.bv - y.bv⟩ := rfl
+
 theorem usize_add_ok {x y : Std.Usize} (h : x.val + y.val ≤ Usize.max) :
     ∃ z, (x + y) = ok z ∧ z.val = x.val + y.val :=
   WP.spec_imp_exists (by step as ⟨z, hz⟩; exact hz)

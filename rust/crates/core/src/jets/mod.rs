@@ -27,7 +27,9 @@
     reason = "explicit `match` keeps extraction free of `Try`/`FromResidual` calls"
 )]
 
+pub mod catalog;
 pub mod core;
+pub mod word;
 
 /// Jet errors.
 #[derive(Clone, Copy)]

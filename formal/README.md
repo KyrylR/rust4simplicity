@@ -84,11 +84,13 @@ complementary verification tracks:
   in `SimplicityCore/Verification/` that the extracted Rust crate refines
   `Spec/`. This covers every function in `sha256` (including `hash_bytes` and
   `bip340_tag`), Merkle roots, arenas, static analysis, all 16 Bit Machine
-  combinators and the first 11 core jets. Given a well-formed arena,
-  `node_push_core_jet` checks the structural arrow, including shared word
-  halves, and binds the jet ID and CMR. The generic `node_push_jet` requires
-  the caller to supply that correspondence. Charon, Aeneas, `CoreModels`,
-  `rustc`, and LLVM remain in the trusted computing base (TCB). Every
+  combinators and the first 11 Core jets. The panic-freedom proofs also
+  cover the 146 additional scalar jets and the two-limb arithmetic kernels.
+  Given a well-formed arena, `node_push_core_jet` checks the structural
+  arrow, including shared word halves, and binds the jet ID and CMR.
+  The generic `node_push_jet` requires the caller to supply that correspondence.
+  Charon, Aeneas, `CoreModels`, `rustc`, and LLVM remain in the trusted
+  computing base (TCB). Every
   constant in `SimplicityCore` is kernel-audited against `[propext,
   Classical.choice, Quot.sound]`; compiler-trust tactics (`native_decide`,
   `bv_decide`, `decide +native`) are forbidden.

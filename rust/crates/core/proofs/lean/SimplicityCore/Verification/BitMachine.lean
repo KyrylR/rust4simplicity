@@ -853,14 +853,14 @@ theorem CoreJetCompatible.coreJet :
       obtain ⟨rfl, hlen, hcm, hpres⟩ := hpost
       exact ⟨⟨_, rfl, by cases j <;> decide⟩, hlen, hcm, hpres⟩
 
-/-- `jets.core.CORE_JET_COSTS` refines `Simplicity.CoreJet.jetCost` for `compute_bounds_into_refines`. -/
+/-- `jets.catalog.CORE_JET_COSTS` refines `Simplicity.CoreJet.jetCost` for `compute_bounds_into_refines`. -/
 theorem coreJetCosts_wf :
-    JetCostsWf coreJetId Simplicity.CoreJet.jetCost (Array.to_slice jets.core.CORE_JET_COSTS) := by
+    JetCostsWf coreJetId Simplicity.CoreJet.jetCost (Array.to_slice jets.catalog.CORE_JET_COSTS) := by
   intro A B j
-  have hlen : (Array.to_slice jets.core.CORE_JET_COSTS).length = 11 := by
-    simp only [Array.to_slice, Slice.length, jets.core.CORE_JET_COSTS.property]; decide
-  have hlt : (coreJetId j).val < (Array.to_slice jets.core.CORE_JET_COSTS).length := by
-    rw [hlen, coreJetId_val]; exact j.id_lt
+  have hlen : (Array.to_slice jets.catalog.CORE_JET_COSTS).length = 157 := by
+    simp only [Array.to_slice, Slice.length, jets.catalog.CORE_JET_COSTS.property]; decide
+  have hlt : (coreJetId j).val < (Array.to_slice jets.catalog.CORE_JET_COSTS).length := by
+    rw [hlen, coreJetId_val]; exact coreJet_lt j
   refine ⟨hlt, ?_⟩
   simpa only [Array.to_slice, coreJetId_val, Simplicity.CoreJet.jetCost] using core_jet_costs_getElem j
 
@@ -8178,7 +8178,7 @@ theorem exec_into_refines_eval_nonvacuous :
 /-- **End-to-End `CoreJet` Non-Vacuity (`exec_into_with_computed_bounds_of_cost` with real jets)**:
 Builds a concrete 2-type (`unit`, `2 = unit + unit`), 1-node (`CoreJet.verify`) arena via
 `ty_push_unit_refines`, `ty_push_sum_refines`, and `node_push_core_jet_refines`, computes its static
-bounds against `jets.core.CORE_JET_COSTS` via `compute_bounds_into_ok_of_fit`, and instantiates
+bounds against `jets.catalog.CORE_JET_COSTS` via `compute_bounds_into_ok_of_fit`, and instantiates
 `exec_into_with_computed_bounds_of_cost` with `CoreJetCompatible.coreJet` on BOTH:
 - input `1` (`0x80`), yielding `Ok { start := 1, cursor := 1, end := 1, _pad := 0 }`;
 - input `0` (`0x00`), cleanly aborting via `Err AssertFailed ∨ Err FailNode ∨ Err JetFailed`. -/
@@ -8266,14 +8266,15 @@ theorem exec_into_refines_eval_coreJet_nonvacuous :
       obtain ⟨resNd, nodes1, roots1, nodeLen1, _, hspecNd⟩ :=
         node_push_core_jet_refines tyLen2 0#usize
           (WfNodeArena.empty Simplicity.CoreJet.jetRoot coreJetId hwfTy2' nodes0 roots0)
-          1#u32 0#u32 0#u32
+          1#u32 0#u32 0#u32 (by decide)
       cases resNd with
       | Err _ =>
         exfalso; apply hspecNd.1
         have hu : (0#u32).val < tyLen2.val := by change 0 < tyLen2.val; omega
-        refine ⟨⟨by decide, ?_⟩, Nat.zero_lt_succ _, Nat.zero_lt_succ _, Nat.zero_le _⟩
-        unfold arrowAt jets.core.CORE_JET_ARROWS
-        refine ⟨?_, ⟨hu, htyDen2_0 hu⟩⟩
+        refine ⟨⟨by decide, .Word 0#u32, .Unit, ?_, ?_, ?_, ⟨hu, htyDen2_0 hu⟩⟩,
+          Nat.zero_lt_succ _, Nat.zero_lt_succ _, Nat.zero_le _⟩
+        · unfold Represents shapeAt descAt jets.catalog.DESCS jets.catalog.SHAPES; rfl
+        · unfold Represents shapeAt descAt jets.catalog.DESCS jets.catalog.SHAPES; rfl
         change TyIsWord tys2 tyLen2.val hwfTy2'.len_le_tys 1#u32 0
         obtain ⟨h, ht, hl, hr⟩ := htag hwfTy2'.len_le_tys
         have hu' := wfTy_tag_of_unit hwfTy2' _ (htyDen2_0 hu)
@@ -8374,7 +8375,7 @@ theorem exec_into_refines_eval_coreJet_nonvacuous :
               exact hcm hsrc_r0.symm
             obtain ⟨res1, cells1, rf1, wf1, cs1, hexec1, hmatch1⟩ :=
               exec_into_with_computed_bounds_of_cost CoreJetCompatible.coreJet hwfNd1 hpay
-                0#u32 hroot0 (Array.to_slice jets.core.CORE_JET_COSTS) coreJetCosts_wf
+                0#u32 hroot0 (Array.to_slice jets.catalog.CORE_JET_COSTS) coreJetCosts_wf
                 bounds0 bounds' (by change nodeLen1.val ≤ 1; omega) hcomp
                 bRoot (List.getElem?_eq_getElem hroot_blt) tc tf htc_run htf_run
                 cellsOk rf0 wf0 cs0 8#u32 aOk hcells_ok_in
@@ -8415,7 +8416,7 @@ theorem exec_into_refines_eval_coreJet_nonvacuous :
               exact hcm hsrc_r0.symm
             obtain ⟨res2, cells2, rf2, wf2, cs2, hexec2, hmatch2⟩ :=
               exec_into_with_computed_bounds_of_cost CoreJetCompatible.coreJet hwfNd1 hpay
-                0#u32 hroot0 (Array.to_slice jets.core.CORE_JET_COSTS) coreJetCosts_wf
+                0#u32 hroot0 (Array.to_slice jets.catalog.CORE_JET_COSTS) coreJetCosts_wf
                 bounds0 bounds' (by change nodeLen1.val ≤ 1; omega) hcomp
                 bRoot (List.getElem?_eq_getElem hroot_blt) tc tf htc_run htf_run
                 cellsFail rf0 wf0 cs0 8#u32 aFail hcells_fail_in

@@ -1,5 +1,5 @@
-/- Total-correctness and full functional refinement proofs for
-`simplicity_core::jets` and `simplicity_core::jets::core` against
+/- Panic freedom of all 157 supported Core jets and functional refinement
+of the eleven jets in the current mathematical specification against
 `Simplicity.CoreJet`, `Simplicity.BitMachine.encode`, and `Simplicity.SHA256`.
 
 Provides:
@@ -13,11 +13,12 @@ Provides:
 - exact metadata refinement (`core_jet_in_bits`, `core_jet_out_bits`,
   `core_jet_cost`, `core_jet_cmr`) and table consistency (`core_jet_costs_getElem`,
   `core_jet_cmrs_getElem`);
-- checked structural arrow and arena preservation for `node_push_core_jet`;
+- unconditional totality of the scalar kernels, dispatcher and checked constructor,
+  plus structural arrow and arena preservation for the specified jets;
 - exact refinement for all 9 pure leaf functions (`jet_add_32`, `jet_full_add_32`,
   `jet_eq_32`, `jet_and_32`, `jet_or_32`, `jet_xor_32`, `jet_ch_32`, `jet_maj_32`,
   `jet_sha_256_block`), reusing `Verification.Sha256` directly;
-- headline `exec_core_jet_refines` covering all 11 core jets (both succeeding and
+- headline `exec_core_jet_refines` covering the 11 specified jets (both succeeding and
   aborting runs, with exact output encoding and frame preservation) plus
   unconditional `exec_core_jet_total`. -/
 import SimplicityCore.Verification.Common
@@ -898,26 +899,32 @@ theorem coreJet_outBits_cMax {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B) 
 theorem coreJet_cost_cMax {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B) :
     j.cost ≤ UScalar.cMax .U32 := by cases j <;> decide
 
-private theorem core_jet_count_val : jets.core.CORE_JET_COUNT.val = 11 := by
-  unfold jets.core.CORE_JET_COUNT; rfl
+theorem coreJet_lt {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B) : j.id < 157 :=
+  Nat.lt_trans j.id_lt (by decide)
+
+private theorem core_jet_count_val : jets.catalog.CORE_JET_COUNT.val = 157 := by
+  unfold jets.catalog.CORE_JET_COUNT; rfl
 
 private theorem core_index_refines (jet_id : Std.U32) :
     jets.core.core_index jet_id =
-      if jet_id.val < 11 then ok (core.result.Result.Ok (UScalar.cast .Usize jet_id))
+      if jet_id.val < 157 then ok (core.result.Result.Ok (UScalar.cast .Usize jet_id))
       else ok (core.result.Result.Err jets.JetError.Unsupported) := by
   unfold jets.core.core_index; simp only [lift, bind_tc_ok]
   have hcast : (UScalar.cast .Usize jet_id).val = jet_id.val := U32.cast_Usize_val_eq jet_id
-  by_cases hlt : jet_id.val < 11
-  · have hnotge : ¬ (UScalar.cast .Usize jet_id ≥ jets.core.CORE_JET_COUNT) := by
-      show ¬ (jets.core.CORE_JET_COUNT.val ≤ (UScalar.cast .Usize jet_id).val)
+  by_cases hlt : jet_id.val < 157
+  · have hnotge : ¬ (UScalar.cast .Usize jet_id ≥ jets.catalog.CORE_JET_COUNT) := by
+      show ¬ (jets.catalog.CORE_JET_COUNT.val ≤ (UScalar.cast .Usize jet_id).val)
       rw [core_jet_count_val, hcast]; omega
     simp [hlt, hnotge]
-  · have hge : UScalar.cast .Usize jet_id ≥ jets.core.CORE_JET_COUNT := by
-      show jets.core.CORE_JET_COUNT.val ≤ (UScalar.cast .Usize jet_id).val
+  · have hge : UScalar.cast .Usize jet_id ≥ jets.catalog.CORE_JET_COUNT := by
+      show jets.catalog.CORE_JET_COUNT.val ≤ (UScalar.cast .Usize jet_id).val
       rw [core_jet_count_val, hcast]; omega
     simp [hlt, hge]
 
-private theorem core_table_total {α : Type} (tbl : Array α 11#usize) (jet_id : Std.U32) :
+theorem core_index_total (id : Std.U32) : ∃ res, jets.core.core_index id = ok res := by
+  rw [core_index_refines]; split <;> exact ⟨_, rfl⟩
+
+private theorem core_table_total {α : Type} (tbl : Array α 157#usize) (jet_id : Std.U32) :
     ∃ res, (do
       let r ← jets.core.core_index jet_id
       match r with
@@ -929,16 +936,16 @@ private theorem core_table_total {α : Type} (tbl : Array α 11#usize) (jet_id :
       bind_tc_ok]; exact ⟨_, rfl⟩
   · exact ⟨_, rfl⟩
 
-private theorem core_table_refines {α : Type} (tbl : Array α 11#usize)
+private theorem core_table_refines {α : Type} (tbl : Array α 157#usize)
     {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B) :
     (do
       let r ← jets.core.core_index (coreJetId j)
       match r with
       | core.result.Result.Ok i => let x ← Array.index_usize tbl i; ok (core.result.Result.Ok x)
       | core.result.Result.Err e => ok (core.result.Result.Err e)) =
-    ok (core.result.Result.Ok (tbl.val[j.id]'(by rw [tbl.property]; exact j.id_lt))) := by
+    ok (core.result.Result.Ok (tbl.val[j.id]'(by rw [tbl.property]; exact coreJet_lt j))) := by
   have hid := coreJetId_val j
-  have hlt : (coreJetId j).val < 11 := by rw [hid]; exact j.id_lt
+  have hlt : (coreJetId j).val < 157 := by rw [hid]; exact coreJet_lt j
   rw [core_index_refines, if_pos hlt, bind_tc_ok]; dsimp only
   rw [array_index_eq tbl (UScalar.cast .Usize (coreJetId j)) (by rw [U32.cast_Usize_val_eq]; exact hlt),
     bind_tc_ok]
@@ -946,52 +953,62 @@ private theorem core_table_refines {α : Type} (tbl : Array α 11#usize)
 
 theorem core_jet_in_bits_total (jet_id : Std.U32) :
     ∃ res, jets.core.core_jet_in_bits jet_id = ok res :=
-  core_table_total jets.core.CORE_JET_IN_BITS jet_id
+  core_table_total jets.catalog.CORE_JET_IN_BITS jet_id
 
 theorem core_jet_out_bits_total (jet_id : Std.U32) :
     ∃ res, jets.core.core_jet_out_bits jet_id = ok res :=
-  core_table_total jets.core.CORE_JET_OUT_BITS jet_id
+  core_table_total jets.catalog.CORE_JET_OUT_BITS jet_id
 
 theorem core_jet_cost_total (jet_id : Std.U32) :
     ∃ res, jets.core.core_jet_cost jet_id = ok res :=
-  core_table_total jets.core.CORE_JET_COSTS jet_id
+  core_table_total jets.catalog.CORE_JET_COSTS jet_id
 
 theorem core_jet_cmr_total (jet_id : Std.U32) :
     ∃ res, jets.core.core_jet_cmr jet_id = ok res :=
-  core_table_total jets.core.CORE_JET_CMRS jet_id
+  core_table_total jets.catalog.CORE_JET_CMRS jet_id
 
 theorem core_jet_in_bits_refines {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B) :
     jets.core.core_jet_in_bits (coreJetId j) =
       ok (core.result.Result.Ok (UScalar.ofNat A.bitSize (coreJet_inBits_cMax j))) := by
-  refine (core_table_refines jets.core.CORE_JET_IN_BITS j).trans ?_
-  congr 2; cases j <;> (unfold jets.core.CORE_JET_IN_BITS; decide)
+  refine (core_table_refines jets.catalog.CORE_JET_IN_BITS j).trans ?_
+  congr 2; cases j <;> (unfold jets.catalog.CORE_JET_IN_BITS; decide)
 
 theorem core_jet_out_bits_refines {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B) :
     jets.core.core_jet_out_bits (coreJetId j) =
       ok (core.result.Result.Ok (UScalar.ofNat B.bitSize (coreJet_outBits_cMax j))) := by
-  refine (core_table_refines jets.core.CORE_JET_OUT_BITS j).trans ?_
-  congr 2; cases j <;> (unfold jets.core.CORE_JET_OUT_BITS; decide)
+  refine (core_table_refines jets.catalog.CORE_JET_OUT_BITS j).trans ?_
+  congr 2; cases j <;> (unfold jets.catalog.CORE_JET_OUT_BITS; decide)
 
 theorem core_jet_costs_getElem {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B) :
-    (jets.core.CORE_JET_COSTS.val[j.id]'(by
-      rw [jets.core.CORE_JET_COSTS.property]; exact j.id_lt)).val = j.cost := by
-  cases j <;> (unfold jets.core.CORE_JET_COSTS; decide)
+    (jets.catalog.CORE_JET_COSTS.val[j.id]'(by
+      rw [jets.catalog.CORE_JET_COSTS.property]; exact coreJet_lt j)).val = j.cost := by
+  cases j <;> (unfold jets.catalog.CORE_JET_COSTS; decide)
 
 theorem core_jet_cost_refines {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B) :
     jets.core.core_jet_cost (coreJetId j) =
       ok (core.result.Result.Ok (UScalar.ofNat j.cost (coreJet_cost_cMax j))) := by
-  refine (core_table_refines jets.core.CORE_JET_COSTS j).trans ?_
-  congr 2; cases j <;> (unfold jets.core.CORE_JET_COSTS; decide)
+  refine (core_table_refines jets.catalog.CORE_JET_COSTS j).trans ?_
+  congr 2; cases j <;> (unfold jets.catalog.CORE_JET_COSTS; decide)
 
 theorem core_jet_cmrs_getElem {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B) :
-    toBytesList (jets.core.CORE_JET_CMRS.val[j.id]'(by
-      rw [jets.core.CORE_JET_CMRS.property]; exact j.id_lt)) = j.cmr.toBytes := by
-  cases j <;> (unfold jets.core.CORE_JET_CMRS Simplicity.CoreJet.cmr toBytesList; decide +kernel)
+    toBytesList (jets.catalog.CORE_JET_CMRS.val[j.id]'(by
+      rw [jets.catalog.CORE_JET_CMRS.property]; exact coreJet_lt j)) = j.cmr.toBytes := by
+  cases j <;> (unfold jets.catalog.CORE_JET_CMRS Simplicity.CoreJet.cmr toBytesList; decide +kernel)
 
 theorem core_jet_cmr_refines {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B) :
     ∃ arr, jets.core.core_jet_cmr (coreJetId j) = ok (core.result.Result.Ok arr) ∧
       toBytesList arr = j.cmr.toBytes :=
-  ⟨_, core_table_refines jets.core.CORE_JET_CMRS j, core_jet_cmrs_getElem j⟩
+  ⟨_, core_table_refines jets.catalog.CORE_JET_CMRS j, core_jet_cmrs_getElem j⟩
+
+theorem descriptor_total (id : Std.U32) : ∃ res, jets.core.descriptor id = ok res :=
+  core_table_total jets.catalog.DESCS id
+
+def descAt (i : Nat) (hi : i < 157) :=
+  jets.catalog.DESCS.val[i]'(by rw [jets.catalog.DESCS.property]; exact hi)
+
+private theorem descriptor_refines {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B) :
+    jets.core.descriptor (coreJetId j) = ok (core.result.Result.Ok (descAt j.id (coreJet_lt j))) :=
+  core_table_refines jets.catalog.DESCS j
 
 /-! ### Checked core jet construction -/
 
@@ -1000,93 +1017,175 @@ section CoreNodes
 open SimplicityCore.Verification.Types SimplicityCore.Verification.Node
 open Simplicity (CoreJet Ty)
 
-private def jetTy : jets.core.JetType → Ty
+def shapeAt (key : Std.U16) := jets.catalog.SHAPES.val[key.val]?
+
+theorem shape_eq (key : Std.U16) : jets.core.shape key = ok (shapeAt key) := by
+  unfold jets.core.shape shapeAt
+  simp only [lift, bind_tc_ok, slice_len_ok, UScalar.lt_equiv, Slice.len_val,
+    Array.to_slice, Slice.length, U16.cast_Usize_val_eq]
+  split
+  · rename_i hi
+    have h : (UScalar.cast .Usize key).val < (26#usize).val := by
+      rw [U16.cast_Usize_val_eq]; rwa [jets.catalog.SHAPES.property] at hi
+    rw [array_index_eq _ _ h, bind_tc_ok, List.getElem?_eq_getElem hi]
+    simp only [U16.cast_Usize_val_eq]
+  · rename_i hi
+    rw [List.getElem?_eq_none (Nat.le_of_not_gt hi)]
+
+theorem shape_total (key : Std.U16) : ∃ t, jets.core.shape key = ok t :=
+  ⟨_, shape_eq key⟩
+
+theorem matches_leaf_total (tys : Slice types.TyEntry) (len : Std.Usize)
+    (idx : Std.U32) (key : Std.U16) :
+    ∃ b, jets.core.matches_leaf tys len idx key = ok b := by
+  obtain ⟨t, ht⟩ := shape_total key
+  simp only [jets.core.matches_leaf, ht, bind_tc_ok]
+  cases t with
+  | none => exact ⟨_, rfl⟩
+  | some t =>
+    cases t with
+    | Unit => exact ty_is_unit_total _ _ _
+    | Word n => exact ty_is_word_total _ _ _ n
+    | _ => exact ⟨_, rfl⟩
+
+theorem matches_type_total (tys : Slice types.TyEntry) (len : Std.Usize)
+    (idx : Std.U32) (key : Std.U16) :
+    ∃ b, jets.core.matches_type tys len idx key = ok b := by
+  have hspec : jets.core.matches_type tys len idx key ⦃ fun _ => True ⦄ := by
+    unfold jets.core.matches_type jets.core.matches_type_loop
+    apply loop.spec_decr_nat (measure := fun (k, _) => k.val) (inv := fun _ => True)
+    · rintro ⟨k, i⟩ _
+      obtain ⟨t, ht⟩ := shape_total k
+      obtain ⟨_, hl⟩ := matches_leaf_total tys len i k
+      simp only [jets.core.matches_type_loop.body, ht, bind_tc_ok]
+      rcases t with _ | t
+      · simp [hl]
+      cases t with
+      | Unit | Word _ => simp [hl]
+      | Prod a b | Sum a b =>
+        dsimp only
+        split
+        · simp
+        · rename_i hlt
+          obtain ⟨p, hp⟩ := ty_split_total tys len i types.TY_PROD node.NodeError.InvalidType
+          obtain ⟨q, hq⟩ := ty_split_total tys len i types.TY_SUM node.NodeError.InvalidType
+          first | rw [hp, bind_tc_ok] | (rw [hq, bind_tc_ok]; clear hp p; rename' q => p)
+          rcases p with ⟨l, r⟩ | _
+          · obtain ⟨v, hv⟩ := matches_leaf_total tys len l a
+            cases v <;> simp [hv]; exact Nat.lt_of_not_ge hlt
+          · simp
+    · trivial
+  obtain ⟨b, hb, _⟩ := WP.spec_imp_exists hspec
+  exact ⟨b, hb⟩
+
+-- Structural witnesses for the arrows in the mathematical CoreJet specification.
+inductive JetType where
+  | Unit
+  | Word (n : Std.U32)
+  | Pair (m n : Std.U32)
+
+private def jetTy : JetType → Ty
   | .Unit => .unit
   | .Word n => .word n.val
   | .Pair m n => .prod (.word m.val) (.word n.val)
 
-/-- Source and target descriptors from the extracted core catalog. -/
-def arrowAt (i : Nat) (hi : i < 11) :=
-  jets.core.CORE_JET_ARROWS.val[i]'(by rw [jets.core.CORE_JET_ARROWS.property]; exact hi)
+def Represents (key : Std.U16) : JetType → Prop
+  | .Unit => shapeAt key = some .Unit
+  | .Word n => shapeAt key = some (.Word n)
+  | .Pair m n => ∃ l r, shapeAt key = some (.Prod l r) ∧ r < key ∧
+      shapeAt l = some (.Word m) ∧ shapeAt r = some (.Word n)
 
-private theorem catalog (i : Nat) (hi : i < 11) :
-    ∃ j : CoreJet (jetTy (arrowAt i hi).1) (jetTy (arrowAt i hi).2), j.id = i := by
-  unfold arrowAt jets.core.CORE_JET_ARROWS
-  match i with
-  | 0 => exact ⟨.verify, rfl⟩
-  | 1 => exact ⟨.add32, rfl⟩
-  | 2 => exact ⟨.fullAdd32, rfl⟩
-  | 3 => exact ⟨.eq32, rfl⟩
-  | 4 => exact ⟨.and32, rfl⟩
-  | 5 => exact ⟨.or32, rfl⟩
-  | 6 => exact ⟨.xor32, rfl⟩
-  | 7 => exact ⟨.ch32, rfl⟩
-  | 8 => exact ⟨.maj32, rfl⟩
-  | 9 => exact ⟨.sha256Iv, rfl⟩
-  | 10 => exact ⟨.sha256Block, rfl⟩
-  | _ + 11 => omega
+private theorem catalog (i : Nat) (hi : i < 157) (hs : i < CoreJet.count) :
+    ∃ s t, Represents (descAt i hi).src s ∧ Represents (descAt i hi).tgt t ∧
+      ∃ j : CoreJet (jetTy s) (jetTy t), j.id = i := by
+  unfold CoreJet.count at hs
+  unfold descAt jets.catalog.DESCS
+  rcases i with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | i
+  case succ => omega
+  all_goals
+    first
+    | refine ⟨.Word 0#u32, .Unit, ?_, ?_, .verify, rfl⟩
+    | refine ⟨.Word 6#u32, .Pair 0#u32 5#u32, ?_, ?_, .add32, rfl⟩
+    | refine ⟨.Pair 0#u32 6#u32, .Pair 0#u32 5#u32, ?_, ?_, .fullAdd32, rfl⟩
+    | refine ⟨.Word 6#u32, .Word 0#u32, ?_, ?_, .eq32, rfl⟩
+    | refine ⟨.Word 6#u32, .Word 5#u32, ?_, ?_, .and32, rfl⟩
+    | refine ⟨.Word 6#u32, .Word 5#u32, ?_, ?_, .or32, rfl⟩
+    | refine ⟨.Word 6#u32, .Word 5#u32, ?_, ?_, .xor32, rfl⟩
+    | refine ⟨.Pair 5#u32 6#u32, .Word 5#u32, ?_, ?_, .ch32, rfl⟩
+    | refine ⟨.Pair 5#u32 6#u32, .Word 5#u32, ?_, ?_, .maj32, rfl⟩
+    | refine ⟨.Unit, .Word 8#u32, ?_, ?_, .sha256Iv, rfl⟩
+    | refine ⟨.Pair 8#u32 9#u32, .Word 8#u32, ?_, ?_, .sha256Block, rfl⟩
+  all_goals
+    unfold Represents shapeAt jets.catalog.SHAPES
+    first | rfl | refine ⟨_, _, rfl, ?_, rfl, rfl⟩; decide +revert
 
 variable {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
   {ty_len : Std.Usize} {d : Fin ty_len.val → Ty}
 
-private theorem matches_type_total (tys : Slice types.TyEntry) (len : Std.Usize)
-    (idx : Std.U32) (t : jets.core.JetType) :
-    ∃ b, jets.core.matches_type tys len idx t = ok b := by
-  cases t with
-  | Unit => exact ty_is_unit_total tys len idx
-  | Word n => exact ty_is_word_total tys len idx n
-  | Pair m n =>
-    obtain ⟨r, hr⟩ := ty_split_total tys len idx types.TY_PROD node.NodeError.InvalidType
-    simp only [jets.core.matches_type, hr, bind_tc_ok]
-    rcases r with ⟨l, r⟩ | _
-    · obtain ⟨b, hb⟩ := ty_is_word_total tys len l m
-      obtain ⟨c, hc⟩ := ty_is_word_total tys len r n
-      change ∃ b, (do let t ← node.ty_is_word tys len l m
-                      if t then node.ty_is_word tys len r n else ok false) = ok b
-      cases b <;> simp [hb, hc]
-    · exact ⟨_, rfl⟩
-
 /-- Required arena representation, including the shared halves of word types. -/
 def IsJetType (wf : WfTyArena tys tmrs ty_len.val d) (idx : Std.U32) :
-    jets.core.JetType → Prop
+    JetType → Prop
   | .Unit => ∃ h : idx.val < ty_len.val, d ⟨idx.val, h⟩ = .unit
   | .Word n => TyIsWord tys ty_len.val wf.len_le_tys idx n.val
   | .Pair m n => ∃ l r, IsTyTag tys ty_len.val wf.len_le_tys idx types.TY_PROD l r ∧
       TyIsWord tys ty_len.val wf.len_le_tys l m.val ∧ TyIsWord tys ty_len.val wf.len_le_tys r n.val
 
+private theorem matches_word (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32)
+    {k : Std.U16} {n : Std.U32} (hk : shapeAt k = some (.Word n)) :
+    jets.core.matches_type tys len idx k = node.ty_is_word tys len idx n := by
+  unfold jets.core.matches_type jets.core.matches_type_loop
+  rw [loop.eq_def]
+  obtain ⟨_, h⟩ := ty_is_word_total tys len idx n
+  simp only [jets.core.matches_type_loop.body, shape_eq, hk, bind_tc_ok, jets.core.matches_leaf, h]
+
 private theorem matches_type_iff (wf : WfTyArena tys tmrs ty_len.val d)
-    (idx : Std.U32) (t : jets.core.JetType) :
-    jets.core.matches_type tys ty_len idx t = ok true ↔ IsJetType wf idx t := by
+    (idx : Std.U32) {k : Std.U16} {t : JetType} (rep : Represents k t) :
+    jets.core.matches_type tys ty_len idx k = ok true ↔ IsJetType wf idx t := by
   cases t with
   | Unit =>
     obtain ⟨b, hb, hs⟩ := ty_is_unit_wf wf idx
-    simpa only [jets.core.matches_type, hb, ok.injEq, IsJetType] using hs
+    unfold jets.core.matches_type jets.core.matches_type_loop
+    rw [loop.eq_def]
+    unfold Represents at rep
+    simpa only [jets.core.matches_type_loop.body, shape_eq, rep, bind_tc_ok, jets.core.matches_leaf, hb,
+      ok.injEq, IsJetType] using hs
   | Word n =>
     obtain ⟨b, hb, hs, _⟩ := ty_is_word_refines wf idx n
-    simp only [jets.core.matches_type, hb, ok.injEq, IsJetType, hs]
+    rw [matches_word tys ty_len idx (n := n) rep, hb, ok.injEq]
+    exact hs
   | Pair m n =>
+    obtain ⟨a, b, hk, hlt, ha, hb⟩ := rep
     obtain ⟨r, hr, hs⟩ := ty_split_wf wf idx types.TY_PROD node.NodeError.InvalidType
-    simp only [jets.core.matches_type, hr, bind_tc_ok, IsJetType]
+    unfold jets.core.matches_type jets.core.matches_type_loop
+    rw [loop.eq_def]
+    dsimp only
+    rw [jets.core.matches_type_loop.body, shape_eq, hk, bind_tc_ok]
+    simp only [if_neg (not_le_of_gt hlt), hr, bind_tc_ok, IsJetType]
     rcases r with ⟨l, r⟩ | _
-    · obtain ⟨b, hb, hl, _⟩ := ty_is_word_refines wf l m
-      obtain ⟨c, hc, hr, _⟩ := ty_is_word_refines wf r n
+    · obtain ⟨u, hu, hl, _⟩ := ty_is_word_refines wf l m
+      obtain ⟨v, hv, hr, _⟩ := ty_is_word_refines wf r n
       have ht : IsTyTag tys ty_len.val wf.len_le_tys idx types.TY_PROD l r := hs
-      change (do let t ← node.ty_is_word tys ty_len l m
-                 if t then node.ty_is_word tys ty_len r n else ok false) = ok true ↔ _
-      simp only [hb, hc, bind_tc_ok]
-      constructor
-      · intro h
-        split at h
-        · exact ⟨l, r, ht, hl.mp ‹_›, hr.mp (ok.inj h)⟩
-        · cases h
-      · rintro ⟨_, _, ht', hl', hr'⟩
-        obtain ⟨rfl, rfl⟩ := ht.unique ht'
-        simp [hl.mpr hl', hr.mpr hr']
+      have hright := matches_word tys ty_len r hb
+      unfold jets.core.matches_type jets.core.matches_type_loop at hright
+      have hiff : (∃ l' r', IsTyTag tys ty_len.val wf.len_le_tys idx types.TY_PROD l' r' ∧
+          TyIsWord tys ty_len.val wf.len_le_tys l' m.val ∧
+          TyIsWord tys ty_len.val wf.len_le_tys r' n.val) ↔ u = true ∧ v = true := by
+        constructor
+        · rintro ⟨_, _, ht', hl', hr'⟩
+          obtain ⟨rfl, rfl⟩ := ht.unique ht'
+          exact ⟨hl.mpr hl', hr.mpr hr'⟩
+        · rintro ⟨h1, h2⟩; exact ⟨l, r, ht, hl.mp h1, hr.mp h2⟩
+      rw [hiff]
+      have hleft : jets.core.matches_leaf tys ty_len l a = ok u := by
+        simp only [jets.core.matches_leaf, shape_eq, ha, hu, bind_tc_ok]
+      simp only [uncurry] at hright ⊢
+      cases u <;> simp only [hleft, bind_tc_ok, Bool.false_eq_true, ↓reduceIte, hright, hv,
+        ok.injEq, false_and, true_and]
     · change ok false = ok true ↔ _
       exact ⟨(by intro h; cases h), fun ⟨l, r, ht, _⟩ => False.elim (hs l r ht)⟩
 
 private theorem IsJetType.denote {wf : WfTyArena tys tmrs ty_len.val d} {idx : Std.U32}
-    {t : jets.core.JetType} (ht : IsJetType wf idx t) :
+    {t : JetType} (ht : IsJetType wf idx t) :
     ∃ h : idx.val < ty_len.val, d ⟨idx.val, h⟩ = jetTy t := by
   cases t with
   | Unit => exact ht
@@ -1098,16 +1197,16 @@ private theorem IsJetType.denote {wf : WfTyArena tys tmrs ty_len.val d} {idx : S
     obtain ⟨_, hb⟩ := TyIsWord.denote_eq wf _ _ hr
     exact ⟨h, by rw [hd, ha, hb]; rfl⟩
 
-private def cmrAt (i : Nat) (hi : i < 11) :=
-  jets.core.CORE_JET_CMRS.val[i]'(by rw [jets.core.CORE_JET_CMRS.property]; exact hi)
+private def cmrAt (i : Nat) (hi : i < 157) :=
+  jets.catalog.CORE_JET_CMRS.val[i]'(by rw [jets.catalog.CORE_JET_CMRS.property]; exact hi)
 
 private theorem push_cases (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
     (len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
     (n : Std.Usize) (src tgt id : Std.U32) :
     let call := jets.core.node_push_core_jet tys tmrs len nodes roots n src tgt id
-    let valid := fun hi : id.val < 11 =>
-      jets.core.matches_type tys len src (arrowAt _ hi).1 = ok true ∧
-      jets.core.matches_type tys len tgt (arrowAt _ hi).2 = ok true
+    let valid := fun hi : id.val < 157 =>
+      jets.core.matches_type tys len src (descAt _ hi).src = ok true ∧
+      jets.core.matches_type tys len tgt (descAt _ hi).tgt = ok true
     (call = ok (core.result.Result.Err node.NodeError.InvalidType, nodes, roots, n) ∧
       ∀ hi, ¬ valid hi) ∨
     ∃ hi, valid hi ∧ call = node.node_push_jet tys tmrs len nodes roots n src tgt id (cmrAt _ hi) := by
@@ -1116,16 +1215,13 @@ private theorem push_cases (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.
   rw [core_index_refines]
   split
   · rename_i hi
-    have hidx : (UScalar.cast .Usize id).val < (11#usize).val := by
+    have hidx : (UScalar.cast .Usize id).val < (157#usize).val := by
       rw [U32.cast_Usize_val_eq]; exact hi
     simp only [bind_tc_ok, array_index_eq _ _ hidx, U32.cast_Usize_val_eq]
-    obtain ⟨bs, hs⟩ := matches_type_total tys len src (arrowAt _ hi).1
-    obtain ⟨bt, ht⟩ := matches_type_total tys len tgt (arrowAt _ hi).2
-    unfold arrowAt at hs ht ⊢
-    generalize ha : jets.core.CORE_JET_ARROWS.val[id.val]'(by
-      rw [jets.core.CORE_JET_ARROWS.property]; exact hi) = pair at hs ht ⊢
-    rcases pair with ⟨a, b⟩
-    cases bs <;> cases bt <;> simp [hs, ht, cmrAt, hi, ha]
+    obtain ⟨bs, hs⟩ := matches_type_total tys len src (descAt _ hi).src
+    obtain ⟨bt, ht⟩ := matches_type_total tys len tgt (descAt _ hi).tgt
+    unfold descAt at hs ht ⊢
+    cases bs <;> cases bt <;> simp [hs, ht, cmrAt, hi]
   · rename_i hi
     exact .inl ⟨rfl, fun h => (hi h).elim⟩
 
@@ -1145,16 +1241,20 @@ theorem node_push_core_jet_total
 
 /-- Both concrete type indices match the catalog entry at this ID. -/
 def HasCoreArrow (wf : WfTyArena tys tmrs ty_len.val d) (src tgt id : Std.U32) : Prop :=
-  ∃ hi : id.val < 11, IsJetType wf src (arrowAt _ hi).1 ∧ IsJetType wf tgt (arrowAt _ hi).2
+  ∃ (hi : id.val < 157) (s t : JetType),
+    Represents (descAt _ hi).src s ∧ Represents (descAt _ hi).tgt t ∧
+    IsJetType wf src s ∧ IsJetType wf tgt t
 
-/-- A successful push identifies the typed jet and binds its ID and CMR to the
-new node. Failure means either an invalid arrow/ID or insufficient capacity. -/
+/-- For IDs in the current specification or outside the Rust catalog, a
+successful push identifies the typed jet and binds its ID and CMR to the new
+node. Failure means an invalid arrow, an unsupported ID or insufficient
+capacity. The intervening scalar IDs are covered by `node_push_core_jet_total`. -/
 theorem node_push_core_jet_refines (ty_len node_len : Std.Usize)
     {d : Fin ty_len.val → Ty} {nodes : Slice node.Node} {roots : Slice node.NodeRoots}
     {si ti : Fin node_len.val → Fin ty_len.val}
     {terms : (i : Fin node_len.val) → Simplicity.Term CoreJet (d (si i)) (d (ti i))}
     (wf : WfNodeArena CoreJet.jetRoot coreJetId tys tmrs ty_len.val d nodes roots node_len.val si ti terms)
-    (src tgt id : Std.U32) :
+    (src tgt id : Std.U32) (known : id.val < CoreJet.count ∨ 157 ≤ id.val) :
     ∃ res ns rs n, jets.core.node_push_core_jet tys tmrs ty_len nodes roots node_len src tgt id =
       ok (res, ns, rs, n) ∧
       match res with
@@ -1175,12 +1275,13 @@ theorem node_push_core_jet_refines (ty_len node_len : Std.Usize)
   rcases push_cases tys tmrs ty_len nodes roots node_len src tgt id with
     ⟨he, hn⟩ | ⟨hi, ⟨hs, ht⟩, he⟩
   · refine ⟨_, _, _, _, he, ?_, PushErr.of_hwf wf⟩
-    rintro ⟨⟨hi, hs, ht⟩, _⟩
-    exact hn hi ⟨(matches_type_iff wf.wf_ty _ _).mpr hs, (matches_type_iff wf.wf_ty _ _).mpr ht⟩
-  obtain ⟨hsrc, ha⟩ := ((matches_type_iff wf.wf_ty _ _).mp hs).denote
-  obtain ⟨htgt, hb⟩ := ((matches_type_iff wf.wf_ty _ _).mp ht).denote
+    rintro ⟨⟨hi, _, _, rs, rt, hs, ht⟩, _⟩
+    exact hn hi ⟨(matches_type_iff wf.wf_ty _ rs).mpr hs, (matches_type_iff wf.wf_ty _ rt).mpr ht⟩
+  obtain ⟨s, t, rs, rt, j₀, hj₀⟩ := catalog id.val hi (known.resolve_right (Nat.not_le_of_lt hi))
+  obtain ⟨hsrc, ha⟩ := ((matches_type_iff wf.wf_ty _ rs).mp hs).denote
+  obtain ⟨htgt, hb⟩ := ((matches_type_iff wf.wf_ty _ rt).mp ht).denote
   obtain ⟨j, hj⟩ : ∃ j : CoreJet (d ⟨src.val, hsrc⟩) (d ⟨tgt.val, htgt⟩), j.id = id.val := by
-    rw [ha, hb]; exact catalog _ hi
+    rw [ha, hb]; exact ⟨j₀, hj₀⟩
   have hc : toBytesList (cmrAt id.val hi) = j.cmr.toBytes := by
     simpa only [cmrAt, hj] using core_jet_cmrs_getElem j
   obtain ⟨res, ns, rs, n, hp, hp'⟩ := node_push_jet_refines ty_len node_len wf src tgt id
@@ -1204,6 +1305,234 @@ theorem node_push_core_jet_refines (ty_len node_len : Std.Usize)
 
 end CoreNodes
 
+/-! ### Panic freedom of the scalar kernels and cell codec -/
+
+section Word
+
+open jets.word jets.catalog
+
+theorem valid_width_total (w : Std.U32) :
+    ∃ b, valid_width w = ok b ∧ (b = true → w = 64#u32 ∨ w.val ≤ 32) := by
+  unfold valid_width
+  split <;> exact ⟨_, rfl, by first | decide | simp⟩
+
+theorem read_uint_total (cells : Slice Std.U8) (r w : Std.U32) :
+    ∃ v, read_uint cells r w = ok v := by
+  obtain ⟨b, hb, hw⟩ := valid_width_total w
+  unfold read_uint; rw [hb, bind_tc_ok]
+  split
+  · rename_i h
+    split
+    · obtain ⟨v, hv⟩ := read_u32_total cells r
+      rw [hv, bind_tc_ok]
+      cases v with
+      | Err _ => exact ⟨_, rfl⟩
+      | Ok hi =>
+        obtain ⟨v, hv⟩ := read_u32_total cells ⟨r.bv + (32#u32).bv⟩
+        simp only [u32_wrap_add, hv, bind_tc_ok]
+        cases v <;> exact ⟨_, rfl⟩
+    · rename_i hne
+      obtain ⟨v, hv, _⟩ := read_be_refines cells r w ((hw h).resolve_left hne)
+      rw [hv, bind_tc_ok]; cases v <;> exact ⟨_, rfl⟩
+  · exact ⟨_, rfl⟩
+
+theorem read_words_total (cells : Slice Std.U8) (r w n : Std.U32) :
+    ∃ v, read_words cells r w n = ok v := by
+  unfold read_words
+  simp only [u32_wrap_add, bind_tc_ok]
+  let a : Std.U32 := ⟨r.bv + w.bv⟩
+  let b : Std.U32 := ⟨a.bv + w.bv⟩
+  obtain ⟨x, hx⟩ := read_uint_total cells r w
+  obtain ⟨y, hy⟩ := read_uint_total cells a w
+  obtain ⟨z, hz⟩ := read_uint_total cells b w
+  obtain ⟨t, ht⟩ := read_uint_total cells ⟨b.bv + w.bv⟩ w
+  unfold b a at *
+  simp only [hx, hy, hz, ht, bind_tc_ok]
+  split_ifs <;> repeat' first | exact ⟨_, rfl⟩ | split
+
+theorem write_uint_loop_total (cells : Slice Std.U8) (pos left : Std.U32) (v : Std.U64) :
+    ∃ p, write_uint_loop cells pos left v = ok p := by
+  have hspec : write_uint_loop cells pos left v ⦃ fun _ => True ⦄ := by
+    unfold write_uint_loop
+    apply loop.spec_decr_nat (measure := fun (_, n, _) => n.val) (inv := fun _ => True)
+    · rintro ⟨buf, n, x⟩ _
+      unfold write_uint_loop.body
+      dsimp only
+      split
+      · rename_i hn
+        obtain ⟨k, hk, he⟩ := u32_sub_ok (x := n) (y := 1#u32) hn
+        obtain ⟨res, out, hout⟩ := write_bit_total buf ⟨pos.bv + k.bv⟩ (UScalar.cast .U8 x)
+        simp only [hk, u32_wrap_add, lift, hout, bind_tc_ok]
+        cases res <;> simp [u64_shr_ok x 1#u32 (by decide)]
+        change k.val = n.val - 1 at he
+        change 0 < n.val at hn
+        omega
+      · simp
+    · trivial
+  obtain ⟨_, h, _⟩ := WP.spec_imp_exists hspec; exact ⟨_, h⟩
+
+theorem write_uint_total (cells : Slice Std.U8) (pos w : Std.U32) (v : Std.U64) :
+    ∃ p, write_uint cells pos w v = ok p := by
+  obtain ⟨b, hb, _⟩ := valid_width_total w
+  obtain ⟨_, _, hu⟩ := write_u32_total cells pos (UScalar.cast .U32 v)
+  obtain ⟨_, hl⟩ := write_uint_loop_total cells pos w v
+  simp only [write_uint, hb, slice_len_ok, range_fits_refines, bind_tc_ok, lift, hu, hl]
+  split_ifs <;> exact ⟨_, rfl⟩
+
+theorem width_mask_total (w : Std.U32) : ∃ v, width_mask w = ok v := by
+  unfold width_mask; split
+  · exact ⟨_, rfl⟩
+  · rename_i h
+    rw [u64_shl_ok _ w (Nat.lt_of_not_ge h), bind_tc_ok, u64_wrap_sub]; exact ⟨_, rfl⟩
+
+theorem mul_u64_wide_total (x y : Std.U64) : ∃ p, mul_u64_wide x y = ok p := ⟨_, rfl⟩
+
+theorem multiply_total (w : Std.U32) (x y z t : Std.U64) : ∃ p, multiply w x y z t = ok p := by
+  unfold multiply
+  split
+  · obtain ⟨⟨hi, lo⟩, h⟩ := mul_u64_wide_total x y
+    simp only [h, bind_tc_ok, u64_wrap_add, uncurry]
+    split_ifs <;> exact ⟨_, rfl⟩
+  · rename_i h
+    simp only [u64_wrap_mul, u64_wrap_add, bind_tc_ok, u64_shr_ok _ w (Nat.lt_of_not_ge h)]
+    exact ⟨_, rfl⟩
+
+theorem less_total (x y : Std.U64) : ∃ b, less x y = ok b := ⟨_, rfl⟩
+
+theorem add_total (mask x y : Std.U64) (c : Bool) : ∃ o, jets.word.add mask x y c = ok o := by
+  simp only [jets.word.add, u64_wrap_add, u64_wrap_sub, bind_tc_ok, less]
+  split_ifs <;> exact ⟨_, rfl⟩
+
+theorem subtract_total (x y : Std.U64) (c : Bool) : ∃ o, subtract x y c = ok o := by
+  simp only [subtract, u64_wrap_sub, bind_tc_ok, less]
+  split_ifs <;> exact ⟨_, rfl⟩
+
+theorem min_total (x y : Std.U64) : ∃ z, jets.word.min x y = ok z := by
+  unfold jets.word.min; split <;> exact ⟨_, rfl⟩
+
+theorem max_total (x y : Std.U64) : ∃ z, jets.word.max x y = ok z := by
+  unfold jets.word.max; split <;> exact ⟨_, rfl⟩
+
+theorem div_mod_total (x y : Std.U64) : ∃ p, div_mod x y = ok p := by
+  unfold div_mod; split
+  · exact ⟨_, rfl⟩
+  · rename_i h
+    have hy : 0 < y.val := Nat.pos_of_ne_zero fun he => h (UScalar.eq_of_val_eq he)
+    obtain ⟨a, ha, _⟩ : ∃ z, (x / y) = ok z ∧ z.val = x.val / y.val :=
+      WP.spec_imp_exists (by step as ⟨z, hz⟩; exact hz)
+    obtain ⟨b, hb, _⟩ : ∃ z, (x % y) = ok z ∧ z.val = x.val % y.val :=
+      WP.spec_imp_exists (by step as ⟨z, hz⟩; exact hz)
+    rw [ha, bind_tc_ok, hb, bind_tc_ok]; exact ⟨_, rfl⟩
+
+theorem div_mod_128_64_loop_total (d r q : Std.U64) (n : Std.U32) :
+    ∃ p, div_mod_128_64_loop d r q n = ok p := by
+  have hspec : div_mod_128_64_loop d r q n ⦃ fun _ => True ⦄ := by
+    unfold div_mod_128_64_loop
+    apply loop.spec_decr_nat (measure := fun (_, _, left) => left.val) (inv := fun _ => True)
+    · rintro ⟨x, y, left⟩ _
+      unfold div_mod_128_64_loop.body
+      dsimp only
+      split
+      · rename_i hn
+        obtain ⟨k, hk, he⟩ := u32_sub_ok (x := left) (y := 1#u32) hn
+        have hlt : k.val < left.val := by
+          change k.val = left.val - 1 at he; change 0 < left.val at hn; omega
+        simp only [u64_shr_ok _ 63#u32 (by decide), u64_shl_ok _ 1#u32 (by decide),
+          u64_wrap_sub, bind_tc_ok, lift, hk]
+        split_ifs <;> simp [hlt]
+      · simp
+    · trivial
+  obtain ⟨_, h, _⟩ := WP.spec_imp_exists hspec; exact ⟨_, h⟩
+
+theorem div_mod_128_64_total (hi lo d : Std.U64) :
+    ∃ p, div_mod_128_64 hi lo d = ok p := by
+  unfold div_mod_128_64
+  split_ifs <;> first | exact ⟨_, rfl⟩ | exact div_mod_128_64_loop_total _ _ _ _
+
+theorem eval_total (op : WordOp) (w : Std.U32) (c : Bool) (words : Std.U64 × Std.U64 × Std.U64 × Std.U64) :
+    ∃ o, jets.word.eval op w c words = ok o := by
+  rcases words with ⟨x, y, z, t⟩
+  obtain ⟨mask, hm⟩ := width_mask_total w
+  obtain ⟨⟨_, _⟩, hd⟩ := div_mod_total x y
+  obtain ⟨⟨_, _⟩, hd'⟩ := div_mod_total y x
+  obtain ⟨⟨_, _⟩, hw⟩ := div_mod_128_64_total x y z
+  obtain ⟨a, ha⟩ := min_total x y
+  obtain ⟨b, hb⟩ := max_total x y
+  obtain ⟨d, hd''⟩ := min_total b z
+  obtain ⟨_, he⟩ := max_total a d
+  simp only [jets.word.eval, hm, bind_tc_ok, hd, hd', hw, ha, hb, hd'', he, uncurry]
+  cases op <;> first
+    | exact ⟨_, rfl⟩
+    | exact add_total _ _ _ _
+    | exact subtract_total _ _ _
+    | exact multiply_total _ _ _ _ _
+    | (dsimp only; split <;> exact ⟨_, rfl⟩)
+
+private theorem bit_of_eq (b : Bool) : bit_of b = ok (if b then 1#u8 else 0#u8) := by
+  cases b <;> rfl
+
+theorem bit_of_total (b : Bool) : ∃ v, bit_of b = ok v := ⟨_, bit_of_eq b⟩
+
+theorem write_tagged_total (buf : Slice Std.U8) (pos w : Std.U32) (b : Bool) (v : Std.U64) :
+    ∃ p, write_tagged buf pos w b v = ok p := by
+  obtain ⟨r, buf', hr⟩ := write_bit_total buf pos (if b then 1#u8 else 0#u8)
+  simp only [write_tagged, bit_of_eq, hr, bind_tc_ok, u32_wrap_add]
+  cases r with
+  | Ok _ => exact write_uint_total _ _ _ _
+  | Err _ => exact ⟨_, rfl⟩
+
+theorem write_output_total (buf : Slice Std.U8) (pos w : Std.U32) (o : Output) :
+    ∃ p, write_output buf pos w o = ok p := by
+  cases o with
+  | Word _ => exact write_uint_total _ _ _ _
+  | Tagged _ _ => exact write_tagged_total _ _ _ _ _
+  | Bit b =>
+    obtain ⟨v, hv⟩ := bit_of_total b
+    obtain ⟨_, _, h⟩ := write_bit_total buf pos v
+    simp only [write_output, hv, bind_tc_ok]; exact ⟨_, h⟩
+  | Pair x y =>
+    obtain ⟨⟨r, _⟩, h⟩ := write_uint_total buf pos w x
+    simp only [write_output, h, bind_tc_ok, uncurry, u32_wrap_add]
+    cases r <;> first | exact ⟨_, rfl⟩ | exact write_uint_total _ _ _ _
+  | Sequence b x =>
+    obtain ⟨r, _, h⟩ := write_bit_total buf pos 1#u8
+    simp only [write_output, h, bind_tc_ok, uncurry, u32_wrap_add]
+    cases r <;> first | exact ⟨_, rfl⟩ | exact write_tagged_total _ _ _ _ _
+  | Disabled =>
+    obtain ⟨_, _, h⟩ := write_bit_total buf pos 0#u8; exact ⟨_, h⟩
+
+theorem has_carry_total (op : WordOp) : ∃ b, has_carry op = ok b := by
+  cases op <;> exact ⟨_, rfl⟩
+
+theorem exec_word_jet_total (op : WordOp) (w n : Std.U32)
+    (buf : Slice Std.U8) (r dst : Std.U32) :
+    ∃ p, exec_word_jet op w n buf r dst = ok p := by
+  have run (start bits : Std.U32) (c : Bool) :
+      ∃ p, (do
+        let args ← read_words buf start w bits
+        match args with
+        | core.result.Result.Ok v =>
+          let out ← jets.word.eval op w c v
+          write_output buf dst w out
+        | core.result.Result.Err e => ok (core.result.Result.Err e, buf)) = ok p := by
+    obtain ⟨res, h⟩ := read_words_total buf start w bits
+    rw [h, bind_tc_ok]
+    cases res with
+    | Err _ => exact ⟨_, rfl⟩
+    | Ok v =>
+      obtain ⟨_, hv⟩ := eval_total op w c v
+      simp only [hv, bind_tc_ok]; exact write_output_total _ _ _ _
+  obtain ⟨b, hb⟩ := has_carry_total op
+  unfold exec_word_jet; rw [hb, bind_tc_ok]; split
+  · obtain ⟨v, hv⟩ := read_bit_total buf r
+    simp only [hv, bind_tc_ok, u32_wrap_add, u32_wrap_sub]
+    cases v with
+    | Err _ => exact ⟨_, rfl⟩
+    | Ok x => exact run _ _ (decide (x = 1#u8))
+  · exact run _ _ false
+
+end Word
+
 /-! ### 6. Pure leaf jet functions: refinement and panic-freedom -/
 
 private theorem add_carries_refines (x y : Std.U32) :
@@ -1214,6 +1543,9 @@ private theorem add_carries_refines (x y : Std.U32) :
   rw [hz, bind_tc_ok]; congr 1; rw [decide_eq_decide]
   show z.val < x.val ↔ 2 ^ 32 ≤ x.bv.toNat + y.bv.toNat
   rw [hz_val, u32_max_val]; change 4294967295 - y.val < x.val ↔ 4294967296 ≤ x.val + y.val; omega
+
+theorem add_carries_total (x y : Std.U32) : ∃ b, jets.core.add_carries x y = ok b :=
+  ⟨_, add_carries_refines x y⟩
 
 theorem jet_add_32_refines (x y : Std.U32) :
     jets.core.jet_add_32 x y =
@@ -1291,9 +1623,6 @@ theorem jet_sha_256_block_total (h : Array Std.U32 8#usize) (block : Array Std.U
 
 /-! ### 7. Composite I/O helpers & headline `exec_core_jet_refines` -/
 
-private theorem bit_of_eq (b : Bool) : jets.core.bit_of b = ok (if b then 1#u8 else 0#u8) := by
-  unfold jets.core.bit_of; cases b <;> rfl
-
 private theorem read_u32_of_match {cells : Slice Std.U8} {r : Std.U32}
     {x : (Simplicity.Ty.word 5).Sem}
     (hr : r.val + 32 ≤ min (8 * cells.length) U32.max)
@@ -1309,22 +1638,133 @@ private theorem read_u32_of_match {cells : Slice Std.U8} {r : Std.U32}
     rw [h1, hbits (31 - j) (by omega), show 31 - (31 - j) = j by omega]
   rwa [hveq] at hrun
 
-private theorem read_u32_pair_of_match {cells : Slice Std.U8} {r : Std.U32}
+open jets.word jets.catalog
+
+private def widen (x : BitVec 32) : Std.U64 := ⟨x.setWidth 64⟩
+
+private theorem read_uint32_of_match {cells : Slice Std.U8} {r : Std.U32}
+    {x : (Simplicity.Ty.word 5).Sem}
+    (hr : r.val + 32 ≤ min (8 * cells.length) U32.max)
+    (hin : CellsMatch cells r.val (Simplicity.BitMachine.encode x)) :
+    read_uint cells r 32#u32 = ok (.Ok (widen (Simplicity.CoreJet.toU32 x))) := by
+  change (do
+    let v ← jets.read_u32 cells r
+    match v with
+    | core.result.Result.Ok a => ok (core.result.Result.Ok (UScalar.cast .U64 a))
+    | core.result.Result.Err e => ok (core.result.Result.Err e)) = _
+  rw [read_u32_of_match hr hin, bind_tc_ok]; rfl
+
+private theorem read_pair_of_match {cells : Slice Std.U8} {r : Std.U32}
     {x y : (Simplicity.Ty.word 5).Sem}
     (hr : r.val + 64 ≤ min (8 * cells.length) U32.max)
     (hin : CellsMatch cells r.val (Simplicity.BitMachine.encode (A := .word 6) (x, y))) :
-    jets.core.read_u32_pair cells r =
-      ok (core.result.Result.Ok (⟨Simplicity.CoreJet.toU32 x⟩, ⟨Simplicity.CoreJet.toU32 y⟩)) := by
-  unfold jets.core.read_u32_pair
-  obtain ⟨o, ho, ho_spec⟩ := u32_checked_add_spec r 32#u32
-  rw [if_pos (by change r.val + 32 ≤ U32.max; omega)] at ho_spec
-  obtain ⟨p, rfl, hp⟩ := ho_spec; change p.val = r.val + 32 at hp
-  have hin_y : CellsMatch cells p.val (Simplicity.BitMachine.encode y) := by
+    read_words cells r 32#u32 64#u32 =
+      ok (.Ok (widen (Simplicity.CoreJet.toU32 x), widen (Simplicity.CoreJet.toU32 y), 0#u64, 0#u64)) := by
+  obtain ⟨p, hp, he⟩ := wrapping_add_no_wrap (x := r) (y := 32#u32)
+    (by change r.val + 32 ≤ U32.max; omega)
+  change p.val = r.val + 32 at he
+  have hy : CellsMatch cells p.val (Simplicity.BitMachine.encode y) := by
     have h := hin.append_right
-    rwa [Simplicity.BitMachine.encode_length, Simplicity.Ty.word_bitSize, ← hp] at h
-  rw [ho, bind_tc_ok]; dsimp only
-  rw [read_u32_of_match (by omega) hin.append_left, bind_tc_ok]; dsimp only
-  rw [read_u32_of_match (by omega) hin_y, bind_tc_ok]
+    rwa [Simplicity.BitMachine.encode_length, Simplicity.Ty.word_bitSize, ← he] at h
+  simp only [read_words, read_uint32_of_match (by omega) hin.append_left, hp,
+    read_uint32_of_match (by omega) hy, bind_tc_ok]
+  rfl
+
+private theorem read_triple_of_match {cells : Slice Std.U8} {r : Std.U32}
+    {x y z : (Simplicity.Ty.word 5).Sem}
+    (hr : r.val + 96 ≤ min (8 * cells.length) U32.max)
+    (hin : CellsMatch cells r.val
+      (Simplicity.BitMachine.encode (A := .prod (.word 5) (.word 6)) (x, (y, z)))) :
+    read_words cells r 32#u32 96#u32 =
+      ok (.Ok (widen (Simplicity.CoreJet.toU32 x), widen (Simplicity.CoreJet.toU32 y),
+        widen (Simplicity.CoreJet.toU32 z), 0#u64)) := by
+  obtain ⟨p, hp, he⟩ := wrapping_add_no_wrap (x := r) (y := 32#u32)
+    (by change r.val + 32 ≤ U32.max; omega)
+  change p.val = r.val + 32 at he
+  obtain ⟨q, hq, hf⟩ := wrapping_add_no_wrap (x := p) (y := 32#u32)
+    (by change p.val + 32 ≤ U32.max; omega)
+  change q.val = p.val + 32 at hf
+  have hyz : CellsMatch cells p.val (Simplicity.BitMachine.encode (A := .word 6) (y, z)) := by
+    have h := hin.append_right
+    rwa [Simplicity.BitMachine.encode_length, Simplicity.Ty.word_bitSize, ← he] at h
+  have hz : CellsMatch cells q.val (Simplicity.BitMachine.encode z) := by
+    have h := hyz.append_right
+    rwa [Simplicity.BitMachine.encode_length, Simplicity.Ty.word_bitSize, ← hf] at h
+  simp only [read_words, read_uint32_of_match (by omega) hin.append_left, hp,
+    read_uint32_of_match (by omega) hyz.append_left, hq, read_uint32_of_match (by omega) hz, bind_tc_ok]
+  rfl
+
+private theorem narrow_widen (x : BitVec 32) : (widen x).bv.setWidth 32 = x := by
+  change (x.setWidth 64).setWidth 32 = x
+  rw [BitVec.setWidth_setWidth_of_le _ (by decide), BitVec.setWidth_eq]
+
+private theorem narrow_ch (x y z : BitVec 32) :
+    ((widen x &&& widen y) ^^^ (~~~(widen x) &&& widen z)).bv.setWidth 32 =
+      Simplicity.SHA256.ch x y z := by
+  change ((x.setWidth 64 &&& y.setWidth 64) ^^^ (~~~(x.setWidth 64) &&& z.setWidth 64)).setWidth 32 = _
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  simp [Simplicity.SHA256.ch, hi]
+
+private theorem narrow_maj (x y z : BitVec 32) :
+    ((widen x &&& widen y) ^^^ (widen x &&& widen z) ^^^ (widen y &&& widen z)).bv.setWidth 32 =
+      Simplicity.SHA256.maj x y z := by
+  simp only [UScalar.bv_xor, BitVec.setWidth_xor, UScalar.bv_and, BitVec.setWidth_and,
+    narrow_widen, Simplicity.SHA256.maj]
+
+private theorem widen_eq (x y : BitVec 32) : decide (widen x = widen y) = (x == y) := by
+  rw [Bool.eq_iff_iff, decide_eq_true_eq, beq_iff_eq]
+  constructor
+  · intro h; rw [← narrow_widen x, h, narrow_widen]
+  · intro h; rw [h]
+
+-- The sum of two zero-extended 32-bit words fits 64 bits even with carry.
+private theorem add32_wide (x y : BitVec 32) (c : Bool) :
+    jets.word.add 4294967295#u64 (widen x) (widen y) c =
+      ok (.Tagged (decide (2 ^ 32 ≤ x.toNat + y.toNat + if c then 1 else 0))
+        ⟨(widen x).bv + (widen y).bv + (if c then 1#64 else 0#64)⟩) := by
+  have hx := x.isLt
+  have hy := y.isLt
+  have hs : (widen x).bv.toNat = x.toNat := BitVec.toNat_setWidth_of_le (by decide : 32 ≤ 64)
+  have ht : (widen y).bv.toNat = y.toNat := BitVec.toNat_setWidth_of_le (by decide : 32 ≤ 64)
+  have hsum : ((widen x).bv + (widen y).bv).toNat = x.toNat + y.toNat := by
+    rw [BitVec.toNat_add, hs, ht, Nat.mod_eq_of_lt (by omega)]
+  have hdiff : ((4294967295#u64).bv - (widen y).bv).toNat = 4294967295 - y.toNat := by
+    rw [BitVec.toNat_sub_of_le (by show (widen y).bv.toNat ≤ 4294967295; omega), ht]; rfl
+  have hc0 : ((4294967295#u64).bv - (0#u64).bv).toNat = 4294967295 := rfl
+  have hc1 : ((4294967295#u64).bv - (1#u64).bv).toNat = 4294967294 := rfl
+  cases c <;> simp only [jets.word.add, less, u64_wrap_add, u64_wrap_sub, bind_tc_ok,
+    Bool.false_eq_true, ↓reduceIte, UScalar.lt_equiv, UScalar.val, hs, hsum, hdiff, hc0, hc1]
+  all_goals
+    split
+    · simp only [bind_tc_ok, ok.injEq, Output.Tagged.injEq, true_eq_decide_iff]
+      exact ⟨by omega, rfl⟩
+    · simp only [bind_tc_ok, ok.injEq, Output.Tagged.injEq, decide_eq_decide]
+      exact ⟨by omega, rfl⟩
+
+private theorem mask32 : width_mask 32#u32 = ok 4294967295#u64 := rfl
+
+private theorem write_word32 (cells : Slice Std.U8) (w : Std.U32) (v : Std.U64) :
+    write_output cells w 32#u32 (.Word v) = jets.write_u32 cells w ⟨v.bv.setWidth 32⟩ := rfl
+
+private theorem write_bit32 (cells : Slice Std.U8) (w : Std.U32) (b : Bool) :
+    write_output cells w 32#u32 (.Bit b) = jets.write_bit cells w (if b then 1#u8 else 0#u8) := by
+  cases b <;> rfl
+
+private theorem narrow_sum (x y : BitVec 32) (c : Bool) :
+    (⟨(widen x).bv + (widen y).bv + (if c then 1#64 else 0#64)⟩ : Std.U64).bv.setWidth 32 =
+      x + y + (if c then 1#32 else 0#32) := by
+  change ((widen x).bv + (widen y).bv + (if c then 1#64 else 0#64)).setWidth 32 = _
+  rw [BitVec.setWidth_add _ _ (by decide), BitVec.setWidth_add _ _ (by decide),
+    narrow_widen, narrow_widen]
+  cases c <;> rfl
+
+private theorem pair_bits (h : (Simplicity.Ty.word 6).bitSize ≤ UScalar.cMax .U32) :
+    (UScalar.ofNat (Simplicity.Ty.word 6).bitSize h : Std.U32) = 64#u32 := rfl
+
+private theorem triple_bits
+    (h : (Simplicity.Ty.prod (.word 5) (.word 6)).bitSize ≤ UScalar.cMax .U32) :
+    (UScalar.ofNat (Simplicity.Ty.prod (.word 5) (.word 6)).bitSize h : Std.U32) = 96#u32 := rfl
 
 private theorem write_u32_of_bv {cells : Slice Std.U8} {w : Std.U32} (v : BitVec 32)
     (hw : w.val + 32 ≤ min (8 * cells.length) U32.max) :
@@ -1351,22 +1791,22 @@ private theorem write_bit_of_bool {cells : Slice Std.U8} {w : Std.U32} (b : Bool
   exact ⟨cells', hrun, hlen, hcm, fun q hq => hpres q (by omega)⟩
 
 private theorem write_carry_u32_refines {cells : Slice Std.U8} {w : Std.U32}
-    (c : Bool) (s : BitVec 32) (hw : w.val + 33 ≤ min (8 * cells.length) U32.max) :
-    ∃ cells', jets.core.write_carry_u32 cells w c ⟨s⟩ = ok (core.result.Result.Ok (), cells') ∧
+    (c : Bool) (s : Std.U64) (hw : w.val + 33 ≤ min (8 * cells.length) U32.max) :
+    ∃ cells', write_output cells w 32#u32 (.Tagged c s) = ok (core.result.Result.Ok (), cells') ∧
       cells'.length = cells.length ∧
       CellsMatch cells' w.val
         (Simplicity.BitMachine.encode (A := .prod (.word 0) (.word 5))
-          (Simplicity.CoreJet.ofBit c, Simplicity.CoreJet.ofU32 s)) ∧
+          (Simplicity.CoreJet.ofBit c, Simplicity.CoreJet.ofU32 (s.bv.setWidth 32))) ∧
       ∀ q, (q < w.val ∨ w.val + 33 ≤ q) → bitAt cells' q = bitAt cells q := by
-  unfold jets.core.write_carry_u32
-  obtain ⟨o, ho, ho_spec⟩ := u32_checked_add_spec w 1#u32
-  rw [if_pos (by change w.val + 1 ≤ U32.max; omega)] at ho_spec
-  obtain ⟨p, rfl, hp⟩ := ho_spec; change p.val = w.val + 1 at hp
+  obtain ⟨p, hp', hp⟩ := wrapping_add_no_wrap (x := w) (y := 1#u32)
+    (by change w.val + 1 ≤ U32.max; omega)
+  change p.val = w.val + 1 at hp
   obtain ⟨cells1, hwb, hlen1, hcm1, hpres1⟩ := write_bit_of_bool c (cells := cells) (w := w) (by omega)
   obtain ⟨cells2, hwu, hlen2, hcm2, hpres2⟩ :=
-    write_u32_of_bv s (cells := cells1) (w := p) (by rw [hlen1, hp]; omega)
-  rw [ho, bind_tc_ok]; dsimp only
-  rw [bit_of_eq, bind_tc_ok, hwb, bind_tc_ok]; simp only [uncurry]; rw [hwu]
+    write_u32_of_bv (s.bv.setWidth 32) (cells := cells1) (w := p) (by rw [hlen1, hp]; omega)
+  simp only [write_output, write_tagged, bit_of_eq, bind_tc_ok, hwb, uncurry, hp']
+  change ∃ cells', jets.write_u32 cells1 p ⟨s.bv.setWidth 32⟩ = _ ∧ _
+  rw [hwu]
   refine ⟨cells2, rfl, hlen2.trans hlen1, ?_, fun q hq => by rw [hpres2 q (by omega), hpres1 q (by omega)]⟩
   have hcm1' : CellsMatch cells2 w.val (Simplicity.BitMachine.encode (Simplicity.CoreJet.ofBit c)) :=
     hcm1.congr_range fun k hk => by
@@ -1462,43 +1902,51 @@ private theorem read_bytes_64_of_match {cells : Slice Std.U8} {r : Std.U32}
       hash256_toBitVec_byte (Simplicity.CoreJet.toHash256 br) (m - 32) (by omega) (7 - j) (by omega),
       show 7 - (7 - j) = j by omega]
 
-private theorem exec_u32_triple_read {cells : Slice Std.U8} {r w : Std.U32} (jet_id : Std.U32)
-    {x y z : (Simplicity.Ty.word 5).Sem}
-    (hr : r.val + 96 ≤ min (8 * cells.length) U32.max)
-    (hin : CellsMatch cells r.val
-      (Simplicity.BitMachine.encode (A := .prod (.word 5) (.word 6)) (x, (y, z)))) :
-    jets.core.exec_u32_triple jet_id cells r w =
-      (if jet_id = jets.core.JET_CH_32 then do
-        let i ← jets.core.jet_ch_32 ⟨Simplicity.CoreJet.toU32 x⟩ ⟨Simplicity.CoreJet.toU32 y⟩
-          ⟨Simplicity.CoreJet.toU32 z⟩
-        jets.write_u32 cells w i
-       else if jet_id = jets.core.JET_MAJ_32 then do
-        let i ← jets.core.jet_maj_32 ⟨Simplicity.CoreJet.toU32 x⟩ ⟨Simplicity.CoreJet.toU32 y⟩
-          ⟨Simplicity.CoreJet.toU32 z⟩
-        jets.write_u32 cells w i
-       else ok (core.result.Result.Err jets.JetError.Unsupported, cells)) := by
-  unfold jets.core.exec_u32_triple
-  obtain ⟨o, ho, ho_spec⟩ := u32_checked_add_spec r 32#u32
-  rw [if_pos (by change r.val + 32 ≤ U32.max; omega)] at ho_spec
-  obtain ⟨p, rfl, hp⟩ := ho_spec; change p.val = r.val + 32 at hp
-  have hin_yz : CellsMatch cells p.val (Simplicity.BitMachine.encode (A := .word 6) (y, z)) := by
-    have h := hin.append_right
-    rwa [Simplicity.BitMachine.encode_length, Simplicity.Ty.word_bitSize, ← hp] at h
-  rw [ho, bind_tc_ok]; dsimp only
-  rw [read_u32_of_match (by omega) hin.append_left, bind_tc_ok]; dsimp only
-  rw [read_u32_pair_of_match (by omega) hin_yz, bind_tc_ok]; rfl
+-- The word-valued logic jets all finish with exactly the same frame update.
+private theorem finish_word32 {cells : Slice Std.U8} {w : Std.U32} (v : BitVec 32)
+    (n : Std.U32) (hw : w.val + 32 ≤ min (8 * cells.length) U32.max) :
+    ∃ res cells', (do
+      let (cells1, res) ← do
+        let (res, cells2) ← jets.write_u32 cells w ⟨v⟩
+        ok (cells2, res)
+      match res with
+      | core.result.Result.Ok _ => ok (core.result.Result.Ok n, cells1)
+      | core.result.Result.Err e => ok (core.result.Result.Err e, cells1)) = ok (res, cells') ∧
+      res = core.result.Result.Ok n ∧ cells'.length = cells.length ∧
+      CellsMatch cells' w.val (Simplicity.BitMachine.encode (Simplicity.CoreJet.ofU32 v)) ∧
+      ∀ q, (q < w.val ∨ w.val + 32 ≤ q) → bitAt cells' q = bitAt cells q := by
+  obtain ⟨cells', hwu, hlen, hcm, hpres⟩ := write_u32_of_bv v hw
+  rw [hwu, bind_tc_ok]; exact ⟨_, cells', rfl, rfl, hlen, hcm, hpres⟩
 
-private theorem jet_const_vals :
-    jets.core.JET_VERIFY.val = 0 ∧ jets.core.JET_ADD_32.val = 1 ∧
-    jets.core.JET_FULL_ADD_32.val = 2 ∧ jets.core.JET_EQ_32.val = 3 ∧
-    jets.core.JET_AND_32.val = 4 ∧ jets.core.JET_OR_32.val = 5 ∧
-    jets.core.JET_XOR_32.val = 6 ∧ jets.core.JET_CH_32.val = 7 ∧
-    jets.core.JET_MAJ_32.val = 8 ∧ jets.core.JET_SHA_256_IV.val = 9 ∧
-    jets.core.JET_SHA_256_BLOCK.val = 10 := by
-  unfold jets.core.JET_VERIFY jets.core.JET_ADD_32 jets.core.JET_FULL_ADD_32
-    jets.core.JET_EQ_32 jets.core.JET_AND_32 jets.core.JET_OR_32 jets.core.JET_XOR_32
-    jets.core.JET_CH_32 jets.core.JET_MAJ_32 jets.core.JET_SHA_256_IV jets.core.JET_SHA_256_BLOCK
-  decide
+-- Reduce the shared dispatcher once, before specializing the width and inputs.
+private theorem scalar_equations {w : Std.U32} {m : Std.U64} (hm : width_mask w = ok m)
+    (c : Bool) (x y z t : Std.U64) :
+    jets.word.eval .Add w c (x, y, z, t) = jets.word.add m x y c ∧
+    jets.word.eval .FullAdd w c (x, y, z, t) = jets.word.add m x y c ∧
+    jets.word.eval .Eq w c (x, y, z, t) = ok (.Bit (decide (x = y))) ∧
+    jets.word.eval .And w c (x, y, z, t) = ok (.Word (x &&& y)) ∧
+    jets.word.eval .Or w c (x, y, z, t) = ok (.Word (x ||| y)) ∧
+    jets.word.eval .Xor w c (x, y, z, t) = ok (.Word (x ^^^ y)) ∧
+    jets.word.eval .Ch w c (x, y, z, t) = ok (.Word ((x &&& y) ^^^ (~~~x &&& z))) ∧
+    jets.word.eval .Maj w c (x, y, z, t) = ok (.Word ((x &&& y) ^^^ (x &&& z) ^^^ (y &&& z))) := by
+  simp only [jets.word.eval, uncurry, hm, bind_tc_ok, lift, and_self]
+
+private def operation : {A B : Simplicity.Ty} → Simplicity.CoreJet A B → Op × Std.U32
+  | _, _, .verify => (.Verify, 0#u32)
+  | _, _, .sha256Iv => (.Sha256Iv, 0#u32)
+  | _, _, .sha256Block => (.Sha256Block, 0#u32)
+  | _, _, .add32 => (.Word .Add, 32#u32)
+  | _, _, .fullAdd32 => (.Word .FullAdd, 32#u32)
+  | _, _, .eq32 => (.Word .Eq, 32#u32)
+  | _, _, .and32 => (.Word .And, 32#u32)
+  | _, _, .or32 => (.Word .Or, 32#u32)
+  | _, _, .xor32 => (.Word .Xor, 32#u32)
+  | _, _, .ch32 => (.Word .Ch, 32#u32)
+  | _, _, .maj32 => (.Word .Maj, 32#u32)
+
+private theorem descriptor_op {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B) :
+    ((descAt j.id (coreJet_lt j)).op, (descAt j.id (coreJet_lt j)).width) = operation j := by
+  cases j <;> unfold descAt jets.catalog.DESCS <;> rfl
 
 /-- **Headline Core-Jet Functional Refinement**:
 for any core jet `j : CoreJet A B` and semantic input `a : A.Sem` encoded MSB-first
@@ -1527,17 +1975,16 @@ theorem exec_core_jet_refines {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B)
     cases j <;> decide
   have hout_val : (UScalar.ofNat B.bitSize (coreJet_outBits_cMax j)).val = B.bitSize := by
     cases j <;> decide
+  obtain ⟨hop, hwidth⟩ := Prod.mk.inj (descriptor_op j)
   unfold jets.core.exec_core_jet
   simp only [core_jet_in_bits_refines j, core_jet_out_bits_refines j, slice_len_ok,
     range_fits_refines, Slice.len_val, hin_val, hout_val, decide_eq_true hr, decide_eq_true hw,
-    bind_tc_ok, ↓reduceIte]
-  obtain ⟨hv0, hv1, hv2, hv3, hv4, hv5, hv6, hv7, hv8, hv9, hv10⟩ := jet_const_vals
+    descriptor_refines j, hop, hwidth, bind_tc_ok, ↓reduceIte]
+  clear hop hwidth hin_val hout_val
   cases j with
   | verify =>
     have hr1 : r.val < 8 * cells.length := by change r.val + 1 ≤ _ at hr; omega
-    simp only [coreJetId, Simplicity.CoreJet.id, u32_eq_iff, hv0,
-      show (UScalar.ofNat 0 : Std.U32).val = 0 from rfl, ↓reduceIte,
-      jets.core.exec_verify, read_bit_refines, if_pos hr1, bind_tc_ok]
+    simp only [jets.core.exec_verify, read_bit_refines, if_pos hr1, bind_tc_ok]
     have hbit := (cellsMatch_bit_iff cells r.val a).mp hin
     cases a with
     | inl u =>
@@ -1550,132 +1997,86 @@ theorem exec_core_jet_refines {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B)
       exact ⟨_, cells, rfl, rfl, rfl, CellsMatch.nil _ _, fun _ _ => rfl⟩
   | add32 =>
     rcases a with ⟨x, y⟩
-    simp only [coreJetId, Simplicity.CoreJet.id, u32_eq_iff, hv0, hv1,
-      show (UScalar.ofNat 1 : Std.U32).val = 1 from rfl, Nat.reduceEqDiff, ↓reduceIte,
-      jets.core.exec_u32_pair,
-      read_u32_pair_of_match (by change r.val + 64 ≤ _ at hr; exact hr) hin,
-      jet_add_32_refines, bind_tc_ok, uncurry]
+    simp only [exec_word_jet, has_carry, bind_tc_ok, Bool.false_eq_true, ↓reduceIte]
+    change r.val + 64 ≤ _ at hr
+    rw [pair_bits, read_pair_of_match hr hin, bind_tc_ok]
+    simp only [scalar_equations mask32, add32_wide, bind_tc_ok]
     obtain ⟨cells', hwc, hlen, hcm, hpres⟩ :=
       write_carry_u32_refines (decide (2 ^ 32 ≤ (Simplicity.CoreJet.toU32 x).toNat +
-        (Simplicity.CoreJet.toU32 y).toNat)) (Simplicity.CoreJet.toU32 x + Simplicity.CoreJet.toU32 y)
+        (Simplicity.CoreJet.toU32 y).toNat + if false then 1 else 0))
+        ⟨(widen (Simplicity.CoreJet.toU32 x)).bv + (widen (Simplicity.CoreJet.toU32 y)).bv +
+          (if false then 1#64 else 0#64)⟩
         (by change w.val + 33 ≤ _ at hw; exact hw)
-    rw [hwc, bind_tc_ok]; exact ⟨_, cells', rfl, rfl, hlen, hcm, hpres⟩
+    rw [hwc, bind_tc_ok]
+    rw [narrow_sum] at hcm
+    simp only [Bool.false_eq_true, ↓reduceIte, BitVec.add_zero, Nat.add_zero] at hcm
+    exact ⟨_, cells', rfl, rfl, hlen, hcm, hpres⟩
   | fullAdd32 =>
     rcases a with ⟨c, x, y⟩
-    simp only [coreJetId, Simplicity.CoreJet.id, u32_eq_iff, hv0, hv1, hv2, hv3, hv4, hv5, hv6,
-      show (UScalar.ofNat 2 : Std.U32).val = 2 from rfl, Nat.reduceEqDiff, ↓reduceIte]
-    unfold jets.core.exec_full_add_32
+    simp only [exec_word_jet, has_carry, bind_tc_ok, ↓reduceIte]
     have hbit := (cellsMatch_bit_iff cells r.val c).mp hin.append_left
-    obtain ⟨o, ho, ho_spec⟩ := u32_checked_add_spec r 1#u32
-    rw [if_pos (by change r.val + 65 ≤ _ at hr; change r.val + 1 ≤ U32.max; omega)] at ho_spec
-    obtain ⟨p, rfl, hp⟩ := ho_spec; change p.val = r.val + 1 at hp
+    change r.val + 65 ≤ _ at hr
+    obtain ⟨p, ho, hp⟩ := wrapping_add_no_wrap (x := r) (y := 1#u32)
+      (by change r.val + 1 ≤ U32.max; omega)
+    change p.val = r.val + 1 at hp
     have hin_xy : CellsMatch cells p.val (Simplicity.BitMachine.encode (A := .word 6) (x, y)) := by
       have h := hin.append_right
       rwa [Simplicity.BitMachine.encode_length, show r.val + (Simplicity.Ty.word 0).bitSize = p.val by
         change r.val + 1 = p.val; omega] at h
     have hcb : (decide ((if Simplicity.CoreJet.toBit c then 1#u8 else 0#u8) = 1#u8)) =
         Simplicity.CoreJet.toBit c := by cases Simplicity.CoreJet.toBit c <;> decide
-    rw [read_bit_refines, if_pos (by change r.val + 65 ≤ _ at hr; omega), hbit, bind_tc_ok]; dsimp only
-    rw [ho, bind_tc_ok]; dsimp only
-    rw [read_u32_pair_of_match (by change r.val + 65 ≤ _ at hr; omega) hin_xy, bind_tc_ok]
-    simp only [hcb, uncurry, jet_full_add_32_refines, bind_tc_ok]
+    rw [read_bit_refines, if_pos (by omega), hbit, bind_tc_ok]
+    dsimp only
+    rw [ho, bind_tc_ok, show core.num.U32.wrapping_sub
+        (UScalar.ofNat _ (coreJet_inBits_cMax .fullAdd32)) 1#u32 = ok 64#u32 from rfl, bind_tc_ok]
+    rw [read_pair_of_match (by omega) hin_xy, bind_tc_ok]
+    simp only [hcb, scalar_equations mask32, add32_wide, bind_tc_ok]
     obtain ⟨cells', hwc, hlen, hcm, hpres⟩ :=
-      write_carry_u32_refines
-        (decide (2 ^ 32 ≤ (Simplicity.CoreJet.toU32 x).toNat + (Simplicity.CoreJet.toU32 y).toNat +
-          if Simplicity.CoreJet.toBit c then 1 else 0))
-        (Simplicity.CoreJet.toU32 x + Simplicity.CoreJet.toU32 y +
-          if Simplicity.CoreJet.toBit c then 1#32 else 0#32)
+      write_carry_u32_refines (decide (2 ^ 32 ≤ (Simplicity.CoreJet.toU32 x).toNat +
+        (Simplicity.CoreJet.toU32 y).toNat + if (Simplicity.CoreJet.toBit c) then 1 else 0))
+        ⟨(widen (Simplicity.CoreJet.toU32 x)).bv + (widen (Simplicity.CoreJet.toU32 y)).bv +
+          (if (Simplicity.CoreJet.toBit c) then 1#64 else 0#64)⟩
         (by change w.val + 33 ≤ _ at hw; exact hw)
-    rw [hwc, bind_tc_ok]; exact ⟨_, cells', rfl, rfl, hlen, hcm, hpres⟩
+    rw [hwc, bind_tc_ok]
+    simp only [narrow_sum] at hcm
+    exact ⟨_, cells', rfl, rfl, hlen, hcm, hpres⟩
   | eq32 =>
     rcases a with ⟨x, y⟩
-    simp only [coreJetId, Simplicity.CoreJet.id, u32_eq_iff, hv0, hv1, hv3,
-      show (UScalar.ofNat 3 : Std.U32).val = 3 from rfl, Nat.reduceEqDiff, ↓reduceIte,
-      jets.core.exec_u32_pair,
-      read_u32_pair_of_match (by change r.val + 64 ≤ _ at hr; exact hr) hin,
-      jet_eq_32_refines, bit_of_eq, bind_tc_ok, uncurry]
+    simp only [exec_word_jet, has_carry, bind_tc_ok, Bool.false_eq_true, ↓reduceIte]
+    change r.val + 64 ≤ _ at hr
+    rw [pair_bits, read_pair_of_match hr hin, bind_tc_ok]
+    simp only [scalar_equations mask32, bind_tc_ok, widen_eq, write_bit32]
     obtain ⟨cells', hwb, hlen, hcm, hpres⟩ :=
       write_bit_of_bool (Simplicity.CoreJet.toU32 x == Simplicity.CoreJet.toU32 y)
         (cells := cells) (w := w) (by change w.val + 1 ≤ _ at hw; exact hw)
     rw [hwb, bind_tc_ok]; exact ⟨_, cells', rfl, rfl, hlen, hcm, hpres⟩
-  | and32 =>
+  | and32 | or32 | xor32 =>
     rcases a with ⟨x, y⟩
-    simp only [coreJetId, Simplicity.CoreJet.id, u32_eq_iff, hv0, hv1, hv3, hv4,
-      show (UScalar.ofNat 4 : Std.U32).val = 4 from rfl, Nat.reduceEqDiff, ↓reduceIte,
-      jets.core.exec_u32_pair,
-      read_u32_pair_of_match (by change r.val + 64 ≤ _ at hr; exact hr) hin,
-      jet_and_32_refines, bind_tc_ok, uncurry]
-    obtain ⟨cells', hwu, hlen, hcm, hpres⟩ :=
-      write_u32_of_bv (Simplicity.CoreJet.toU32 x &&& Simplicity.CoreJet.toU32 y)
-        (by change w.val + 32 ≤ _ at hw; exact hw)
-    rw [hwu, bind_tc_ok]; exact ⟨_, cells', rfl, rfl, hlen, hcm, hpres⟩
-  | or32 =>
-    rcases a with ⟨x, y⟩
-    simp only [coreJetId, Simplicity.CoreJet.id, u32_eq_iff, hv0, hv1, hv3, hv4, hv5,
-      show (UScalar.ofNat 5 : Std.U32).val = 5 from rfl, Nat.reduceEqDiff, ↓reduceIte,
-      jets.core.exec_u32_pair,
-      read_u32_pair_of_match (by change r.val + 64 ≤ _ at hr; exact hr) hin,
-      jet_or_32_refines, bind_tc_ok, uncurry]
-    obtain ⟨cells', hwu, hlen, hcm, hpres⟩ :=
-      write_u32_of_bv (Simplicity.CoreJet.toU32 x ||| Simplicity.CoreJet.toU32 y)
-        (by change w.val + 32 ≤ _ at hw; exact hw)
-    rw [hwu, bind_tc_ok]; exact ⟨_, cells', rfl, rfl, hlen, hcm, hpres⟩
-  | xor32 =>
-    rcases a with ⟨x, y⟩
-    simp only [coreJetId, Simplicity.CoreJet.id, u32_eq_iff, hv0, hv1, hv3, hv4, hv5, hv6,
-      show (UScalar.ofNat 6 : Std.U32).val = 6 from rfl, Nat.reduceEqDiff, ↓reduceIte,
-      jets.core.exec_u32_pair,
-      read_u32_pair_of_match (by change r.val + 64 ≤ _ at hr; exact hr) hin,
-      jet_xor_32_refines, bind_tc_ok, uncurry]
-    obtain ⟨cells', hwu, hlen, hcm, hpres⟩ :=
-      write_u32_of_bv (Simplicity.CoreJet.toU32 x ^^^ Simplicity.CoreJet.toU32 y)
-        (by change w.val + 32 ≤ _ at hw; exact hw)
-    rw [hwu, bind_tc_ok]; exact ⟨_, cells', rfl, rfl, hlen, hcm, hpres⟩
-  | ch32 =>
+    simp only [exec_word_jet, has_carry, bind_tc_ok, Bool.false_eq_true, ↓reduceIte]
+    change r.val + 64 ≤ _ at hr
+    rw [pair_bits, read_pair_of_match hr hin, bind_tc_ok]
+    simp only [scalar_equations mask32, bind_tc_ok, write_word32, Simplicity.CoreJet.eval,
+      UScalar.bv_and, BitVec.setWidth_and, UScalar.bv_or, BitVec.setWidth_or,
+      UScalar.bv_xor, BitVec.setWidth_xor, narrow_widen]
+    exact finish_word32 _ _ hw
+  | ch32 | maj32 =>
     rcases a with ⟨x, y, z⟩
-    simp only [coreJetId, Simplicity.CoreJet.id, u32_eq_iff, hv0, hv1, hv2, hv3, hv4, hv5, hv6, hv7,
-      show (UScalar.ofNat 7 : Std.U32).val = 7 from rfl, Nat.reduceEqDiff, ↓reduceIte]
-    rw [exec_u32_triple_read _ (by change r.val + 96 ≤ _ at hr; exact hr) hin,
-      if_pos (by rw [u32_eq_iff, hv7]; rfl)]
-    obtain ⟨res_ch, hch, hch_bv⟩ := jet_ch_32_refines
-      ⟨Simplicity.CoreJet.toU32 x⟩ ⟨Simplicity.CoreJet.toU32 y⟩ ⟨Simplicity.CoreJet.toU32 z⟩
-    have hres_eq : res_ch = ⟨Simplicity.SHA256.ch (Simplicity.CoreJet.toU32 x)
-        (Simplicity.CoreJet.toU32 y) (Simplicity.CoreJet.toU32 z)⟩ := by
-      cases res_ch; exact congrArg UScalar.mk hch_bv
-    obtain ⟨cells', hwu, hlen, hcm, hpres⟩ :=
-      write_u32_of_bv (Simplicity.SHA256.ch (Simplicity.CoreJet.toU32 x)
-        (Simplicity.CoreJet.toU32 y) (Simplicity.CoreJet.toU32 z))
-        (by change w.val + 32 ≤ _ at hw; exact hw)
-    rw [hch, bind_tc_ok, hres_eq, hwu, bind_tc_ok]; exact ⟨_, cells', rfl, rfl, hlen, hcm, hpres⟩
-  | maj32 =>
-    rcases a with ⟨x, y, z⟩
-    simp only [coreJetId, Simplicity.CoreJet.id, u32_eq_iff, hv0, hv1, hv2, hv3, hv4, hv5, hv6, hv7, hv8,
-      show (UScalar.ofNat 8 : Std.U32).val = 8 from rfl, Nat.reduceEqDiff, ↓reduceIte]
-    rw [exec_u32_triple_read _ (by change r.val + 96 ≤ _ at hr; exact hr) hin,
-      if_neg (by intro h; have := congrArg UScalar.val h; rw [hv7] at this; exact absurd this (by decide)),
-      if_pos (by rw [u32_eq_iff, hv8]; rfl)]
-    obtain ⟨res_maj, hmaj, hmaj_bv⟩ := jet_maj_32_refines
-      ⟨Simplicity.CoreJet.toU32 x⟩ ⟨Simplicity.CoreJet.toU32 y⟩ ⟨Simplicity.CoreJet.toU32 z⟩
-    have hres_eq : res_maj = ⟨Simplicity.SHA256.maj (Simplicity.CoreJet.toU32 x)
-        (Simplicity.CoreJet.toU32 y) (Simplicity.CoreJet.toU32 z)⟩ := by
-      cases res_maj; exact congrArg UScalar.mk hmaj_bv
-    obtain ⟨cells', hwu, hlen, hcm, hpres⟩ :=
-      write_u32_of_bv (Simplicity.SHA256.maj (Simplicity.CoreJet.toU32 x)
-        (Simplicity.CoreJet.toU32 y) (Simplicity.CoreJet.toU32 z))
-        (by change w.val + 32 ≤ _ at hw; exact hw)
-    rw [hmaj, bind_tc_ok, hres_eq, hwu, bind_tc_ok]; exact ⟨_, cells', rfl, rfl, hlen, hcm, hpres⟩
+    simp only [exec_word_jet, has_carry, bind_tc_ok, Bool.false_eq_true, ↓reduceIte]
+    change r.val + 96 ≤ _ at hr
+    rw [triple_bits, read_triple_of_match hr hin, bind_tc_ok]
+    simp only [scalar_equations mask32, bind_tc_ok, write_word32, Simplicity.CoreJet.eval,
+      narrow_ch, narrow_maj]
+    exact finish_word32 _ _ hw
   | sha256Iv =>
     cases a
-    simp only [coreJetId, Simplicity.CoreJet.id, u32_eq_iff, hv0, hv1, hv2, hv3, hv4, hv5, hv6, hv7, hv8, hv9,
-      show (UScalar.ofNat 9 : Std.U32).val = 9 from rfl, Nat.reduceEqDiff, ↓reduceIte]
+    simp only [jets.core.exec_sha_256_iv]
     obtain ⟨cells', hwu, hlen, hcm, hpres⟩ :=
       write_u32s_8_of_arr sha256.IV (by change w.val + 256 ≤ _ at hw; exact hw)
     rw [hwu, bind_tc_ok]; rw [iv_refines] at hcm
     exact ⟨_, cells', rfl, rfl, hlen, hcm, hpres⟩
   | sha256Block =>
     rcases a with ⟨hVal, bl, br⟩
-    simp only [coreJetId, Simplicity.CoreJet.id, u32_eq_iff, hv0, hv1, hv2, hv3, hv4, hv5, hv6, hv7, hv8, hv9, hv10,
-      show (UScalar.ofNat 10 : Std.U32).val = 10 from rfl, Nat.reduceEqDiff, ↓reduceIte]
+    dsimp only
     unfold jets.core.exec_sha_256_block
     obtain ⟨o, ho, ho_spec⟩ := u32_checked_add_spec r 256#u32
     rw [if_pos (by change r.val + 768 ≤ _ at hr; change r.val + 256 ≤ U32.max; omega)] at ho_spec
@@ -1699,89 +2100,6 @@ theorem exec_core_jet_refines {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B)
 
 /-! ### 8. Unconditional `exec_core_jet_total` -/
 
-private theorem read_u32_pair_total (cells : Slice Std.U8) (r : Std.U32) :
-    ∃ res, jets.core.read_u32_pair cells r = ok res := by
-  unfold jets.core.read_u32_pair
-  obtain ⟨o, ho, _⟩ := u32_checked_add_spec r 32#u32; rw [ho, bind_tc_ok]
-  cases o with
-  | none => exact ⟨_, rfl⟩
-  | some p =>
-    dsimp only; obtain ⟨r1, hr1⟩ := read_u32_total cells r; rw [hr1, bind_tc_ok]
-    cases r1 with | Err _ => exact ⟨_, rfl⟩ | Ok _ =>
-      dsimp only; obtain ⟨r2, hr2⟩ := read_u32_total cells p; rw [hr2, bind_tc_ok]
-      cases r2 <;> exact ⟨_, rfl⟩
-
-private theorem write_carry_u32_total (cells : Slice Std.U8) (w : Std.U32) (c : Bool) (s : Std.U32) :
-    ∃ res cells', jets.core.write_carry_u32 cells w c s = ok (res, cells') := by
-  unfold jets.core.write_carry_u32
-  obtain ⟨o, ho, _⟩ := u32_checked_add_spec w 1#u32; rw [ho, bind_tc_ok]
-  cases o with
-  | none => exact ⟨_, _, rfl⟩
-  | some p =>
-    dsimp only; rw [bit_of_eq, bind_tc_ok]
-    obtain ⟨r, cells1, hr⟩ := write_bit_total cells w _; rw [hr, bind_tc_ok]; simp only [uncurry]
-    cases r with | Err _ => exact ⟨_, _, rfl⟩ | Ok _ => exact write_u32_total cells1 p s
-
-private theorem exec_u32_pair_total (jet_id : Std.U32) (cells : Slice Std.U8) (r w : Std.U32) :
-    ∃ res cells', jets.core.exec_u32_pair jet_id cells r w = ok (res, cells') := by
-  unfold jets.core.exec_u32_pair
-  obtain ⟨rp, hrp⟩ := read_u32_pair_total cells r; rw [hrp, bind_tc_ok]
-  cases rp with
-  | Err _ => exact ⟨_, _, rfl⟩
-  | Ok xy =>
-    rcases xy with ⟨x, y⟩; simp only [uncurry]
-    split
-    · rw [jet_add_32_refines, bind_tc_ok, uncurry]; exact write_carry_u32_total cells w _ _
-    · split
-      · rw [jet_eq_32_refines, bind_tc_ok, bit_of_eq, bind_tc_ok]; exact write_bit_total cells w _
-      · split
-        · exact write_u32_total cells w (x &&& y)
-        · split
-          · exact write_u32_total cells w (x ||| y)
-          · split
-            · exact write_u32_total cells w (x ^^^ y)
-            · exact ⟨_, _, rfl⟩
-
-private theorem exec_u32_triple_total (jet_id : Std.U32) (cells : Slice Std.U8) (r w : Std.U32) :
-    ∃ res cells', jets.core.exec_u32_triple jet_id cells r w = ok (res, cells') := by
-  unfold jets.core.exec_u32_triple
-  obtain ⟨o, ho, _⟩ := u32_checked_add_spec r 32#u32; rw [ho, bind_tc_ok]
-  cases o with
-  | none => exact ⟨_, _, rfl⟩
-  | some p =>
-    dsimp only; obtain ⟨rx, hrx⟩ := read_u32_total cells r; rw [hrx, bind_tc_ok]
-    cases rx with
-    | Err _ => exact ⟨_, _, rfl⟩
-    | Ok x =>
-      dsimp only; obtain ⟨ryz, hryz⟩ := read_u32_pair_total cells p; rw [hryz, bind_tc_ok]
-      cases ryz with
-      | Err _ => exact ⟨_, _, rfl⟩
-      | Ok yz =>
-        rcases yz with ⟨y, z⟩; simp only [uncurry]
-        split
-        · obtain ⟨v, hv⟩ := jet_ch_32_total x y z; rw [hv, bind_tc_ok]; exact write_u32_total cells w v
-        · split
-          · obtain ⟨v, hv⟩ := jet_maj_32_total x y z; rw [hv, bind_tc_ok]; exact write_u32_total cells w v
-          · exact ⟨_, _, rfl⟩
-
-private theorem exec_full_add_32_total (cells : Slice Std.U8) (r w : Std.U32) :
-    ∃ res cells', jets.core.exec_full_add_32 cells r w = ok (res, cells') := by
-  unfold jets.core.exec_full_add_32
-  obtain ⟨rb, hrb⟩ := read_bit_total cells r; rw [hrb, bind_tc_ok]
-  cases rb with
-  | Err _ => exact ⟨_, _, rfl⟩
-  | Ok b =>
-    dsimp only; obtain ⟨o, ho, _⟩ := u32_checked_add_spec r 1#u32; rw [ho, bind_tc_ok]
-    cases o with
-    | none => exact ⟨_, _, rfl⟩
-    | some p =>
-      dsimp only; obtain ⟨rxy, hrxy⟩ := read_u32_pair_total cells p; rw [hrxy, bind_tc_ok]
-      cases rxy with
-      | Err _ => exact ⟨_, _, rfl⟩
-      | Ok xy =>
-        rcases xy with ⟨x, y⟩; simp only [uncurry, jet_full_add_32_refines, bind_tc_ok]
-        exact write_carry_u32_total cells w _ _
-
 private theorem exec_sha_256_block_total (cells : Slice Std.U8) (r w : Std.U32) :
     ∃ res cells', jets.core.exec_sha_256_block cells r w = ok (res, cells') := by
   unfold jets.core.exec_sha_256_block
@@ -1800,9 +2118,17 @@ private theorem exec_sha_256_block_total (cells : Slice Std.U8) (r w : Std.U32) 
         dsimp only; obtain ⟨a, ha⟩ := jet_sha_256_block_total h b; rw [ha, bind_tc_ok]
         exact write_u32s_8_total cells w a
 
-private theorem ite_ok_total {α : Type} (p : Prop) [Decidable p] {a b : RustM α}
-    (ha : ∃ x, a = ok x) (hb : ∃ x, b = ok x) : ∃ x, (if p then a else b) = ok x := by
-  by_cases h : p <;> simp only [h, ↓reduceIte, ha, hb]
+theorem exec_sha_256_iv_total (cells : Slice Std.U8) (w : Std.U32) :
+    ∃ res cells', jets.core.exec_sha_256_iv cells w = ok (res, cells') :=
+  write_u32s_8_total _ _ _
+
+theorem exec_verify_total (cells : Slice Std.U8) (r : Std.U32) :
+    ∃ res, jets.core.exec_verify cells r = ok res := by
+  obtain ⟨v, hv⟩ := read_bit_total cells r
+  unfold jets.core.exec_verify; rw [hv, bind_tc_ok]
+  cases v with
+  | Err _ => exact ⟨_, rfl⟩
+  | Ok b => by_cases h : b = 0#u8 <;> simp [h]
 
 private theorem bind_dispatch_total {m : RustM ((Slice Std.U8) × core.result.Result Unit jets.JetError)}
     {r1 : core.result.Result Std.U32 jets.JetError}
@@ -1832,21 +2158,27 @@ theorem exec_core_jet_total (jet_id : Std.U32) (cells : Slice Std.U8) (r_cursor 
       · rw [if_pos h1]
         by_cases h2 : decide (w_cursor.val + n1.val ≤ min (8 * cells.length) U32.max) = true
         · rw [if_pos h2]
-          refine bind_dispatch_total ?_
-          have hpair : ∃ p, (do let (res1, c2) ← jets.core.exec_u32_pair jet_id cells r_cursor w_cursor; ok (c2, res1)) = ok p := by
-            obtain ⟨res, c, h⟩ := exec_u32_pair_total jet_id cells r_cursor w_cursor; rw [h, bind_tc_ok]; exact ⟨_, rfl⟩
-          have htrip : ∃ p, (do let (res1, c2) ← jets.core.exec_u32_triple jet_id cells r_cursor w_cursor; ok (c2, res1)) = ok p := by
-            obtain ⟨res, c, h⟩ := exec_u32_triple_total jet_id cells r_cursor w_cursor; rw [h, bind_tc_ok]; exact ⟨_, rfl⟩
-          refine ite_ok_total _ ?_ (ite_ok_total _ hpair (ite_ok_total _ hpair
-            (ite_ok_total _ hpair (ite_ok_total _ hpair (ite_ok_total _ hpair
-            (ite_ok_total _ ?_ (ite_ok_total _ htrip (ite_ok_total _ htrip
-            (ite_ok_total _ ?_ (ite_ok_total _ ?_ ⟨_, rfl⟩))))))))))
-          · unfold jets.core.exec_verify
-            obtain ⟨rb, hrb⟩ := read_bit_total cells r_cursor; rw [hrb, bind_tc_ok]
-            cases rb with | Err _ => exact ⟨_, rfl⟩ | Ok b => by_cases hb : b = 0#u8 <;> simp [hb]
-          · obtain ⟨res, c, h⟩ := exec_full_add_32_total cells r_cursor w_cursor; rw [h, bind_tc_ok]; exact ⟨_, rfl⟩
-          · obtain ⟨res, c, h⟩ := write_u32s_8_total cells w_cursor sha256.IV; rw [h, bind_tc_ok]; exact ⟨_, rfl⟩
-          · obtain ⟨res, c, h⟩ := exec_sha_256_block_total cells r_cursor w_cursor; rw [h, bind_tc_ok]; exact ⟨_, rfl⟩
+          obtain ⟨d, hd⟩ := descriptor_total jet_id
+          rw [hd, bind_tc_ok]
+          cases d with
+          | Err _ => exact ⟨_, _, rfl⟩
+          | Ok d =>
+            dsimp only
+            refine bind_dispatch_total ?_
+            cases d.op with
+            | Verify =>
+              obtain ⟨_, h⟩ := exec_verify_total cells r_cursor
+              rw [h, bind_tc_ok]; exact ⟨_, rfl⟩
+            | Sha256Iv =>
+              obtain ⟨_, _, h⟩ := exec_sha_256_iv_total cells w_cursor
+              rw [h, bind_tc_ok]; exact ⟨_, rfl⟩
+            | Sha256Block =>
+              obtain ⟨_, _, h⟩ := exec_sha_256_block_total cells r_cursor w_cursor
+              rw [h, bind_tc_ok]; exact ⟨_, rfl⟩
+            | Word op =>
+              dsimp only
+              obtain ⟨⟨_, _⟩, h⟩ := exec_word_jet_total op d.width n cells r_cursor w_cursor
+              rw [h, bind_tc_ok]; exact ⟨_, rfl⟩
         · rw [if_neg h2]; exact ⟨_, _, rfl⟩
       · rw [if_neg h1]; exact ⟨_, _, rfl⟩
 

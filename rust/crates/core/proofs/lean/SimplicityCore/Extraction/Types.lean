@@ -103,7 +103,7 @@ structure bit_machine.Regs where
   stack_len : Std.U32
 
 /-- [simplicity_core::jets::JetError]
-    Source: 'crates/core/src/jets/mod.rs', lines 36:0-43:1
+    Source: 'crates/core/src/jets/mod.rs', lines 38:0-45:1
     Visibility: public -/
 @[discriminant u8 [1,2,3]]
 inductive jets.JetError where
@@ -120,13 +120,85 @@ structure node.NodeRoots where
   ihr : Array Std.U8 32#usize
   amr : Array Std.U8 32#usize
 
-/-- [simplicity_core::jets::core::JetType]
-    Source: 'crates/core/src/jets/core.rs', lines 204:0-208:1 -/
+/-- [simplicity_core::jets::catalog::WordOp]
+    Source: 'crates/core/src/jets/catalog.rs', lines 12:0-51:1 -/
 @[discriminant isize]
-inductive jets.core.JetType where
-| Unit : jets.core.JetType
-| Word : Std.U32 → jets.core.JetType
-| Pair : Std.U32 → Std.U32 → jets.core.JetType
+inductive jets.catalog.WordOp where
+| Add : jets.catalog.WordOp
+| FullAdd : jets.catalog.WordOp
+| Eq : jets.catalog.WordOp
+| And : jets.catalog.WordOp
+| Or : jets.catalog.WordOp
+| Xor : jets.catalog.WordOp
+| Ch : jets.catalog.WordOp
+| Maj : jets.catalog.WordOp
+| Subtract : jets.catalog.WordOp
+| FullSubtract : jets.catalog.WordOp
+| Multiply : jets.catalog.WordOp
+| FullMultiply : jets.catalog.WordOp
+| DivMod : jets.catalog.WordOp
+| Divide : jets.catalog.WordOp
+| Modulo : jets.catalog.WordOp
+| Divides : jets.catalog.WordOp
+| Negate : jets.catalog.WordOp
+| Increment : jets.catalog.WordOp
+| FullIncrement : jets.catalog.WordOp
+| Decrement : jets.catalog.WordOp
+| FullDecrement : jets.catalog.WordOp
+| One : jets.catalog.WordOp
+| IsZero : jets.catalog.WordOp
+| IsOne : jets.catalog.WordOp
+| Le : jets.catalog.WordOp
+| Lt : jets.catalog.WordOp
+| Min : jets.catalog.WordOp
+| Max : jets.catalog.WordOp
+| Median : jets.catalog.WordOp
+| DivMod128 : jets.catalog.WordOp
+| ParseLock : jets.catalog.WordOp
+| ParseSequence : jets.catalog.WordOp
+| XorXor : jets.catalog.WordOp
+| Complement : jets.catalog.WordOp
+| Low : jets.catalog.WordOp
+| High : jets.catalog.WordOp
+| All : jets.catalog.WordOp
+| Some : jets.catalog.WordOp
+
+/-- [simplicity_core::jets::word::Output]
+    Source: 'crates/core/src/jets/word.rs', lines 125:0-132:1 -/
+@[discriminant isize]
+inductive jets.word.Output where
+| Bit : Bool → jets.word.Output
+| Word : Std.U64 → jets.word.Output
+| Tagged : Bool → Std.U64 → jets.word.Output
+| Pair : Std.U64 → Std.U64 → jets.word.Output
+| Sequence : Bool → Std.U64 → jets.word.Output
+| Disabled : jets.word.Output
+
+/-- [simplicity_core::jets::catalog::Op]
+    Source: 'crates/core/src/jets/catalog.rs', lines 54:0-59:1 -/
+@[discriminant isize]
+inductive jets.catalog.Op where
+| Verify : jets.catalog.Op
+| Sha256Iv : jets.catalog.Op
+| Sha256Block : jets.catalog.Op
+| Word : jets.catalog.WordOp → jets.catalog.Op
+
+/-- [simplicity_core::jets::catalog::CoreJetDesc]
+    Source: 'crates/core/src/jets/catalog.rs', lines 104:0-109:1 -/
+structure jets.catalog.CoreJetDesc where
+  op : jets.catalog.Op
+  width : Std.U32
+  src : Std.U16
+  tgt : Std.U16
+
+/-- [simplicity_core::jets::catalog::TyShape]
+    Source: 'crates/core/src/jets/catalog.rs', lines 63:0-68:1 -/
+@[discriminant isize]
+inductive jets.catalog.TyShape where
+| Unit : jets.catalog.TyShape
+| Word : Std.U32 → jets.catalog.TyShape
+| Prod : Std.U16 → Std.U16 → jets.catalog.TyShape
+| Sum : Std.U16 → Std.U16 → jets.catalog.TyShape
 
 /-- [simplicity_core::node::NodeError]
     Source: 'crates/core/src/node.rs', lines 138:0-154:1
