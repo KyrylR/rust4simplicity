@@ -1339,4 +1339,472 @@ def sha256.bip340_tag
   let h ← sha256.hash_bytes tag
   sha256.compress_2x32 sha256.IV h h
 
+/-- [simplicity_core::types::TY_UNIT]
+    Source: 'crates/core/src/types.rs', lines 27:0-27:27
+    Visibility: public -/
+@[global_simps, irreducible] def types.TY_UNIT : Std.U32 := 0#u32
+
+/-- [simplicity_core::types::TY_SUM]
+    Source: 'crates/core/src/types.rs', lines 29:0-29:26
+    Visibility: public -/
+@[global_simps, irreducible] def types.TY_SUM : Std.U32 := 1#u32
+
+/-- [simplicity_core::types::TY_PROD]
+    Source: 'crates/core/src/types.rs', lines 31:0-31:27
+    Visibility: public -/
+@[global_simps, irreducible] def types.TY_PROD : Std.U32 := 2#u32
+
+/-- [simplicity_core::types::MAX_CELLS]
+    Source: 'crates/core/src/types.rs', lines 36:0-36:39
+    Visibility: public -/
+@[global_simps, irreducible] def types.MAX_CELLS : Std.U32 := 2147483647#u32
+
+/-- [simplicity_core::types::{impl core::clone::Clone for simplicity_core::types::TyEntry}::clone]:
+    Source: 'crates/core/src/types.rs', lines 41:9-41:14
+    Visibility: public -/
+def types.TyEntry.Insts.CoreCloneClone.clone
+  (self : types.TyEntry) : RustM types.TyEntry := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::types::{impl core::clone::Clone for simplicity_core::types::TyEntry}]
+    Source: 'crates/core/src/types.rs', lines 41:9-41:14 -/
+@[reducible]
+impl_def types.TyEntry.Insts.CoreCloneClone : core.clone.Clone types.TyEntry
+  := {
+  clone := types.TyEntry.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    types.TyEntry.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::types::{impl core::marker::Copy for simplicity_core::types::TyEntry}]
+    Source: 'crates/core/src/types.rs', lines 41:16-41:20 -/
+@[reducible]
+def types.TyEntry.Insts.CoreMarkerCopy : core.marker.Copy types.TyEntry := {
+  cloneCloneInst := types.TyEntry.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::types::{impl core::marker::StructuralPartialEq for simplicity_core::types::TyEntry}]
+    Source: 'crates/core/src/types.rs', lines 41:22-41:31 -/
+@[reducible]
+def types.TyEntry.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq types.TyEntry := {
+}
+
+/-- [simplicity_core::types::{impl core::cmp::PartialEq<simplicity_core::types::TyEntry> for simplicity_core::types::TyEntry}::eq]:
+    Source: 'crates/core/src/types.rs', lines 41:22-41:31
+    Visibility: public -/
+def types.TyEntry.Insts.CoreCmpPartialEqTyEntry.eq
+  (self : types.TyEntry) (other : types.TyEntry) : RustM Bool := do
+  if self.tag = other.tag
+  then
+    if self.left = other.left
+    then
+      if self.right = other.right
+      then ok (self.bit_width = other.bit_width)
+      else ok false
+    else ok false
+  else ok false
+
+/-- Trait implementation: [simplicity_core::types::{impl core::cmp::PartialEq<simplicity_core::types::TyEntry> for simplicity_core::types::TyEntry}]
+    Source: 'crates/core/src/types.rs', lines 41:22-41:31 -/
+@[reducible]
+impl_def types.TyEntry.Insts.CoreCmpPartialEqTyEntry : core.cmp.PartialEq
+  types.TyEntry types.TyEntry := {
+  eq := types.TyEntry.Insts.CoreCmpPartialEqTyEntry.eq
+  ne := core.cmp.PartialEq.ne.default
+    types.TyEntry.Insts.CoreCmpPartialEqTyEntry
+}
+
+/-- Trait implementation: [simplicity_core::types::{impl core::cmp::Eq for simplicity_core::types::TyEntry}]
+    Source: 'crates/core/src/types.rs', lines 41:33-41:35 -/
+@[reducible]
+def types.TyEntry.Insts.CoreCmpEq : core.cmp.Eq types.TyEntry := {
+  PartialEqInst := types.TyEntry.Insts.CoreCmpPartialEqTyEntry
+}
+
+/-- [simplicity_core::types::{impl core::clone::Clone for simplicity_core::types::TyError}::clone]:
+    Source: 'crates/core/src/types.rs', lines 56:9-56:14
+    Visibility: public -/
+def types.TyError.Insts.CoreCloneClone.clone
+  (self : types.TyError) : RustM types.TyError := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::types::{impl core::clone::Clone for simplicity_core::types::TyError}]
+    Source: 'crates/core/src/types.rs', lines 56:9-56:14 -/
+@[reducible]
+impl_def types.TyError.Insts.CoreCloneClone : core.clone.Clone types.TyError
+  := {
+  clone := types.TyError.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    types.TyError.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::types::{impl core::marker::Copy for simplicity_core::types::TyError}]
+    Source: 'crates/core/src/types.rs', lines 56:16-56:20 -/
+@[reducible]
+def types.TyError.Insts.CoreMarkerCopy : core.marker.Copy types.TyError := {
+  cloneCloneInst := types.TyError.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::types::{impl core::marker::StructuralPartialEq for simplicity_core::types::TyError}]
+    Source: 'crates/core/src/types.rs', lines 56:22-56:31 -/
+@[reducible]
+def types.TyError.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq types.TyError := {
+}
+
+/-- [simplicity_core::types::{impl core::cmp::PartialEq<simplicity_core::types::TyError> for simplicity_core::types::TyError}::eq]:
+    Source: 'crates/core/src/types.rs', lines 56:22-56:31
+    Visibility: public -/
+def types.TyError.Insts.CoreCmpPartialEqTyError.eq
+  (self : types.TyError) (other : types.TyError) : RustM Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [simplicity_core::types::{impl core::cmp::PartialEq<simplicity_core::types::TyError> for simplicity_core::types::TyError}]
+    Source: 'crates/core/src/types.rs', lines 56:22-56:31 -/
+@[reducible]
+impl_def types.TyError.Insts.CoreCmpPartialEqTyError : core.cmp.PartialEq
+  types.TyError types.TyError := {
+  eq := types.TyError.Insts.CoreCmpPartialEqTyError.eq
+  ne := core.cmp.PartialEq.ne.default
+    types.TyError.Insts.CoreCmpPartialEqTyError
+}
+
+/-- Trait implementation: [simplicity_core::types::{impl core::cmp::Eq for simplicity_core::types::TyError}]
+    Source: 'crates/core/src/types.rs', lines 56:33-56:35 -/
+@[reducible]
+def types.TyError.Insts.CoreCmpEq : core.cmp.Eq types.TyError := {
+  PartialEqInst := types.TyError.Insts.CoreCmpPartialEqTyError
+}
+
+/-- [simplicity_core::types::max]:
+    Source: 'crates/core/src/types.rs', lines 75:0-77:1 -/
+def types.max (a : Std.U32) (b : Std.U32) : RustM Std.U32 := do
+  if a > b
+  then ok a
+  else ok b
+
+/-- [simplicity_core::types::get]:
+    Source: 'crates/core/src/types.rs', lines 81:0-93:1 -/
+def types.get
+  (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32)
+  (err : types.TyError) :
+  RustM (core.result.Result types.TyEntry types.TyError)
+  := do
+  let i ← lift (UScalar.cast .Usize idx)
+  let i1 ← core.slice.Slice.len tys
+  if len > i1
+  then ok (core.result.Result.Err types.TyError.OutOfBounds)
+  else
+    if i >= len
+    then ok (core.result.Result.Err err)
+    else
+      if i >= i1
+      then ok (core.result.Result.Err types.TyError.OutOfBounds)
+      else let te ← Slice.index_usize tys i
+           ok (core.result.Result.Ok te)
+
+/-- [simplicity_core::types::child_widths]:
+    Source: 'crates/core/src/types.rs', lines 96:0-106:1 -/
+def types.child_widths
+  (tys : Slice types.TyEntry) (len : Std.Usize) (left : Std.U32)
+  (right : Std.U32) :
+  RustM (core.result.Result (Std.U32 × Std.U32) types.TyError)
+  := do
+  let r ← types.get tys len left types.TyError.InvalidChild
+  match r with
+  | core.result.Result.Ok e =>
+    let r1 ← types.get tys len right types.TyError.InvalidChild
+    match r1 with
+    | core.result.Result.Ok e1 =>
+      ok (core.result.Result.Ok (e.bit_width, e1.bit_width))
+    | core.result.Result.Err e1 => ok (core.result.Result.Err e1)
+  | core.result.Result.Err e => ok (core.result.Result.Err e)
+
+/-- [simplicity_core::types::store]:
+    Source: 'crates/core/src/types.rs', lines 109:0-124:1 -/
+def types.store
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (len : Std.Usize) (entry : types.TyEntry) (tmr : Array Std.U8 32#usize) :
+  RustM ((core.result.Result Std.U32 types.TyError) × (Slice types.TyEntry) ×
+    (Slice (Array Std.U8 32#usize)) × Std.Usize)
+  := do
+  let i ← core.slice.Slice.len tys
+  if len >= i
+  then
+    ok (core.result.Result.Err types.TyError.CapacityExceeded, tys, tmrs, len)
+  else
+    let i1 ← core.slice.Slice.len tmrs
+    if len >= i1
+    then
+      ok (core.result.Result.Err types.TyError.CapacityExceeded, tys, tmrs,
+        len)
+    else
+      let i2 ← lift (UScalar.cast .Usize core.num.U32.MAX)
+      if len > i2
+      then
+        ok (core.result.Result.Err types.TyError.CapacityExceeded, tys, tmrs,
+          len)
+      else
+        let tys1 ← Slice.update tys len entry
+        let tmrs1 ← Slice.update tmrs len tmr
+        let len1 ← len + 1#usize
+        let i3 ← lift (UScalar.cast .U32 len)
+        ok (core.result.Result.Ok i3, tys1, tmrs1, len1)
+
+/-- [simplicity_core::types::ty_unit_entry]:
+    Source: 'crates/core/src/types.rs', lines 128:0-135:1
+    Visibility: public -/
+def types.ty_unit_entry : RustM types.TyEntry := do
+  ok
+    { tag := types.TY_UNIT, left := 0#u32, right := 0#u32, bit_width := 0#u32 }
+
+/-- [simplicity_core::types::ty_sum_entry]:
+    Source: 'crates/core/src/types.rs', lines 138:0-161:1
+    Visibility: public -/
+def types.ty_sum_entry
+  (tys : Slice types.TyEntry) (len : Std.Usize) (left : Std.U32)
+  (right : Std.U32) :
+  RustM (core.result.Result types.TyEntry types.TyError)
+  := do
+  let r ← types.child_widths tys len left right
+  match r with
+  | core.result.Result.Ok w =>
+    let (lw, rw) := w
+    let i ← types.max lw rw
+    let o ← core.num.U32.checked_add i 1#u32
+    match o with
+    | core.option.Option.None =>
+      ok (core.result.Result.Err types.TyError.BitWidthOverflow)
+    | core.option.Option.Some w1 =>
+      if w1 > types.MAX_CELLS
+      then ok (core.result.Result.Err types.TyError.BitWidthOverflow)
+      else
+        ok (core.result.Result.Ok
+          { tag := types.TY_SUM, left, right, bit_width := w1 })
+  | core.result.Result.Err e => ok (core.result.Result.Err e)
+
+/-- [simplicity_core::types::ty_prod_entry]:
+    Source: 'crates/core/src/types.rs', lines 164:0-187:1
+    Visibility: public -/
+def types.ty_prod_entry
+  (tys : Slice types.TyEntry) (len : Std.Usize) (left : Std.U32)
+  (right : Std.U32) :
+  RustM (core.result.Result types.TyEntry types.TyError)
+  := do
+  let r ← types.child_widths tys len left right
+  match r with
+  | core.result.Result.Ok w =>
+    let (lw, rw) := w
+    let o ← core.num.U32.checked_add lw rw
+    match o with
+    | core.option.Option.None =>
+      ok (core.result.Result.Err types.TyError.BitWidthOverflow)
+    | core.option.Option.Some w1 =>
+      if w1 > types.MAX_CELLS
+      then ok (core.result.Result.Err types.TyError.BitWidthOverflow)
+      else
+        ok (core.result.Result.Ok
+          { tag := types.TY_PROD, left, right, bit_width := w1 })
+  | core.result.Result.Err e => ok (core.result.Result.Err e)
+
+/-- [simplicity_core::types::ty_push_unit]:
+    Source: 'crates/core/src/types.rs', lines 190:0-196:1
+    Visibility: public -/
+def types.ty_push_unit
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (len : Std.Usize) :
+  RustM ((core.result.Result Std.U32 types.TyError) × (Slice types.TyEntry) ×
+    (Slice (Array Std.U8 32#usize)) × Std.Usize)
+  := do
+  let te ← types.ty_unit_entry
+  let a ← merkle.tmr_unit
+  types.store tys tmrs len te a
+
+/-- [simplicity_core::types::push_node]:
+    Source: 'crates/core/src/types.rs', lines 199:0-216:1 -/
+def types.push_node
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (len : Std.Usize) (entry : types.TyEntry) :
+  RustM ((core.result.Result Std.U32 types.TyError) × (Slice types.TyEntry) ×
+    (Slice (Array Std.U8 32#usize)) × Std.Usize)
+  := do
+  let l ← lift (UScalar.cast .Usize entry.left)
+  let r ← lift (UScalar.cast .Usize entry.right)
+  let i ← core.slice.Slice.len tmrs
+  if l >= i
+  then
+    ok (core.result.Result.Err types.TyError.CapacityExceeded, tys, tmrs, len)
+  else
+    if r >= i
+    then
+      ok (core.result.Result.Err types.TyError.CapacityExceeded, tys, tmrs,
+        len)
+    else
+      let tmr ←
+        if entry.tag = types.TY_SUM
+        then
+          do
+          let a ← Slice.index_usize tmrs l
+          let a1 ← Slice.index_usize tmrs r
+          merkle.tmr_sum a a1
+        else
+          do
+          let a ← Slice.index_usize tmrs l
+          let a1 ← Slice.index_usize tmrs r
+          merkle.tmr_prod a a1
+      types.store tys tmrs len entry tmr
+
+/-- [simplicity_core::types::ty_push_sum]:
+    Source: 'crates/core/src/types.rs', lines 219:0-230:1
+    Visibility: public -/
+def types.ty_push_sum
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (len : Std.Usize) (left : Std.U32) (right : Std.U32) :
+  RustM ((core.result.Result Std.U32 types.TyError) × (Slice types.TyEntry) ×
+    (Slice (Array Std.U8 32#usize)) × Std.Usize)
+  := do
+  let r ← types.ty_sum_entry tys len left right
+  match r with
+  | core.result.Result.Ok e => types.push_node tys tmrs len e
+  | core.result.Result.Err e => ok (core.result.Result.Err e, tys, tmrs, len)
+
+/-- [simplicity_core::types::ty_push_prod]:
+    Source: 'crates/core/src/types.rs', lines 233:0-244:1
+    Visibility: public -/
+def types.ty_push_prod
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (len : Std.Usize) (left : Std.U32) (right : Std.U32) :
+  RustM ((core.result.Result Std.U32 types.TyError) × (Slice types.TyEntry) ×
+    (Slice (Array Std.U8 32#usize)) × Std.Usize)
+  := do
+  let r ← types.ty_prod_entry tys len left right
+  match r with
+  | core.result.Result.Ok e => types.push_node tys tmrs len e
+  | core.result.Result.Err e => ok (core.result.Result.Err e, tys, tmrs, len)
+
+/-- [simplicity_core::types::ty_bit_width]:
+    Source: 'crates/core/src/types.rs', lines 247:0-253:1
+    Visibility: public -/
+def types.ty_bit_width
+  (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) :
+  RustM (core.result.Result Std.U32 types.TyError)
+  := do
+  let r ← types.get tys len idx types.TyError.OutOfBounds
+  match r with
+  | core.result.Result.Ok e =>
+    if e.tag > types.TY_PROD
+    then ok (core.result.Result.Err types.TyError.InvalidTag)
+    else ok (core.result.Result.Ok e.bit_width)
+  | core.result.Result.Err e => ok (core.result.Result.Err e)
+
+/-- [simplicity_core::types::sum_widths]:
+    Source: 'crates/core/src/types.rs', lines 256:0-268:1 -/
+def types.sum_widths
+  (tys : Slice types.TyEntry) (len : Std.Usize) (sum_idx : Std.U32) :
+  RustM (core.result.Result (Std.U32 × Std.U32) types.TyError)
+  := do
+  let r ← types.get tys len sum_idx types.TyError.OutOfBounds
+  match r with
+  | core.result.Result.Ok e =>
+    if e.tag > types.TY_PROD
+    then ok (core.result.Result.Err types.TyError.InvalidTag)
+    else
+      if e.tag != types.TY_SUM
+      then ok (core.result.Result.Err types.TyError.NotSum)
+      else types.child_widths tys len e.left e.right
+  | core.result.Result.Err e => ok (core.result.Result.Err e)
+
+/-- [simplicity_core::types::ty_pad_left]:
+    Source: 'crates/core/src/types.rs', lines 272:0-277:1
+    Visibility: public -/
+def types.ty_pad_left
+  (tys : Slice types.TyEntry) (len : Std.Usize) (sum_idx : Std.U32) :
+  RustM (core.result.Result Std.U32 types.TyError)
+  := do
+  let r ← types.sum_widths tys len sum_idx
+  match r with
+  | core.result.Result.Ok p =>
+    let (lw, rw) := p
+    let i ← types.max lw rw
+    let i1 ← i - lw
+    ok (core.result.Result.Ok i1)
+  | core.result.Result.Err e => ok (core.result.Result.Err e)
+
+/-- [simplicity_core::types::ty_pad_right]:
+    Source: 'crates/core/src/types.rs', lines 281:0-286:1
+    Visibility: public -/
+def types.ty_pad_right
+  (tys : Slice types.TyEntry) (len : Std.Usize) (sum_idx : Std.U32) :
+  RustM (core.result.Result Std.U32 types.TyError)
+  := do
+  let r ← types.sum_widths tys len sum_idx
+  match r with
+  | core.result.Result.Ok p =>
+    let (lw, rw) := p
+    let i ← types.max lw rw
+    let i1 ← i - rw
+    ok (core.result.Result.Ok i1)
+  | core.result.Result.Err e => ok (core.result.Result.Err e)
+
+/-- [simplicity_core::types::ty_push_word]: loop body 0:
+    Source: 'crates/core/src/types.rs', lines 309:4-320:1
+    Visibility: public -/
+@[rust_loop_body]
+def types.ty_push_word_loop.body
+  (n : Std.U32) (start : Std.Usize) (tys : Slice types.TyEntry)
+  (tmrs : Slice (Array Std.U8 32#usize)) (len : Std.Usize) (cur : Std.U32)
+  (i : Std.U32) :
+  RustM (ControlFlow ((Slice types.TyEntry) × (Slice (Array Std.U8 32#usize))
+    × Std.Usize × Std.U32 × Std.U32) ((core.result.Result Std.U32
+    types.TyError) × (Slice types.TyEntry) × (Slice (Array Std.U8 32#usize))
+    × Std.Usize))
+  := do
+  if i < n
+  then
+    let (r, tys1, tmrs1, len1) ← types.ty_push_prod tys tmrs len cur cur
+    match r with
+    | core.result.Result.Ok c =>
+      let i1 ← i + 1#u32
+      ok (cont (tys1, tmrs1, len1, c, i1))
+    | core.result.Result.Err _ => ok (done (r, tys1, tmrs1, start))
+  else ok (done (core.result.Result.Ok cur, tys, tmrs, len))
+
+/-- [simplicity_core::types::ty_push_word]: loop 0:
+    Source: 'crates/core/src/types.rs', lines 309:4-320:1
+    Visibility: public -/
+@[rust_loop]
+def types.ty_push_word_loop
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (len : Std.Usize) (n : Std.U32) (start : Std.Usize) (cur : Std.U32)
+  (i : Std.U32) :
+  RustM ((core.result.Result Std.U32 types.TyError) × (Slice types.TyEntry) ×
+    (Slice (Array Std.U8 32#usize)) × Std.Usize)
+  := do
+  loop
+    (fun (tys1, tmrs1, len1, cur1, i1) => types.ty_push_word_loop.body n start
+      tys1 tmrs1 len1 cur1 i1)
+    (tys, tmrs, len, cur, i)
+
+/-- [simplicity_core::types::ty_push_word]:
+    Source: 'crates/core/src/types.rs', lines 290:0-320:1
+    Visibility: public -/
+def types.ty_push_word
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (len : Std.Usize) (n : Std.U32) :
+  RustM ((core.result.Result Std.U32 types.TyError) × (Slice types.TyEntry) ×
+    (Slice (Array Std.U8 32#usize)) × Std.Usize)
+  := do
+  let (r, tys1, tmrs1, len1) ← types.ty_push_unit tys tmrs len
+  match r with
+  | core.result.Result.Ok i =>
+    let (r1, tys2, tmrs2, len2) ← types.ty_push_sum tys1 tmrs1 len1 i i
+    match r1 with
+    | core.result.Result.Ok i1 =>
+      types.ty_push_word_loop tys2 tmrs2 len2 n len i1 0#u32
+    | core.result.Result.Err _ => ok (r1, tys2, tmrs2, len)
+  | core.result.Result.Err _ => ok (r, tys1, tmrs1, len1)
+
 end simplicity_core

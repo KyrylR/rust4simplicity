@@ -10,3 +10,4 @@ description = "Pure-Rust core of rust4simplicity, extracted to Lean 4 with Hax a
 
 [lints.rust]
 unsafe_code = "forbid"
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(hax)"] }

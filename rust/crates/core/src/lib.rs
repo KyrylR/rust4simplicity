@@ -6,5 +6,9 @@
 //! `unsafe`-free, and avoids the Aeneas model limitations documented in
 //! `formal/README.md`. Lean proofs live in `proofs/lean/SimplicityCore/`.
 
+#![cfg_attr(not(test), no_std)]
+#![forbid(unsafe_code)]
+
 pub mod merkle;
 pub mod sha256;
+pub mod types;

@@ -21,4 +21,25 @@ set_option maxRecDepth 2048
 
 namespace simplicity_core
 
+/-- [simplicity_core::types::TyEntry]
+    Source: 'crates/core/src/types.rs', lines 44:0-53:1
+    Visibility: public -/
+structure types.TyEntry where
+  tag : Std.U32
+  left : Std.U32
+  right : Std.U32
+  bit_width : Std.U32
+
+/-- [simplicity_core::types::TyError]
+    Source: 'crates/core/src/types.rs', lines 59:0-72:1
+    Visibility: public -/
+@[discriminant u8 [1,2,3,4,5,6]]
+inductive types.TyError where
+| OutOfBounds : types.TyError
+| InvalidTag : types.TyError
+| InvalidChild : types.TyError
+| BitWidthOverflow : types.TyError
+| NotSum : types.TyError
+| CapacityExceeded : types.TyError
+
 end simplicity_core
