@@ -8,6 +8,7 @@ import SimplicityCore.Spec.Semantics
 import SimplicityCore.Spec.BitMachine
 import SimplicityCore.Spec.Translate
 import SimplicityCore.Spec.StaticAnalysis
+import SimplicityCore.Spec.Jets.Core
 
 -- Elaboration-time import-closure guard: `SimplicityCore.Spec` must remain a pure
 -- Lean-core mathematical specification with no dependency on Mathlib or

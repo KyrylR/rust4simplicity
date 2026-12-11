@@ -12,9 +12,11 @@ for every public function in `simplicity_core::bit_machine`:
 - panic-freedom of jet nodes, which dispatch to `jets::core::exec_core_jet`
   (`SimplicityCore.Verification.Jets`);
 - concrete-to-abstract Bit Machine state refinement (`RefinesState`) and
-  compositional `exec_into_loop` simulation of `Simplicity.BitMachine.translate`;
-- headline end-to-end theorems `exec_into_refines_eval`,
-  `exec_into_with_computed_bounds`, and `exec_into_refines_eval_nonvacuous`. -/
+  compositional `exec_into_loop` simulation of `Simplicity.BitMachine.translate` across all 16
+  combinators (including pluggable `OP_JET` execution via `CoreJetCompatible`);
+- headline end-to-end theorems `exec_into_refines_eval`, `exec_into_with_computed_bounds`,
+  `exec_into_with_computed_bounds_of_cost`, `exec_into_refines_eval_nonvacuous`, and
+  `exec_into_refines_eval_coreJet_nonvacuous`. -/
 import SimplicityCore.Extraction
 import SimplicityCore.Spec.Ty
 import SimplicityCore.Spec.Digest
@@ -24,6 +26,7 @@ import SimplicityCore.Spec.Semantics
 import SimplicityCore.Spec.BitMachine
 import SimplicityCore.Spec.Translate
 import SimplicityCore.Spec.StaticAnalysis
+import SimplicityCore.Spec.Jets.Core
 import SimplicityCore.Verification.Sha256
 import SimplicityCore.Verification.Merkle
 import SimplicityCore.Verification.Types
@@ -39,8 +42,11 @@ open SimplicityCore.Verification.Merkle
 open SimplicityCore.Verification.Types
 open SimplicityCore.Verification.Node
 open SimplicityCore.Verification.Analysis
+open SimplicityCore.Verification.Jets
 
 namespace SimplicityCore.Verification.BitMachine
+
+export SimplicityCore.Verification.Jets (bitAt CellsMatch)
 
 open simplicity_core
 
@@ -251,159 +257,7 @@ private theorem bits_fit_spec (len : Std.Usize) (e : Std.U32) :
     rw [decide_eq_decide]
     exact hiff
 
-/-! ### 1. Bit-level primitives and `CellsMatch` -/
-
-/-- MSB-first bit accessor on a caller-owned byte slice: bit `pos` is bit
-`7 - pos % 8` of byte `pos / 8` (and `false` out of bounds). -/
-def bitAt (buf : Slice Std.U8) (pos : Nat) : Bool :=
-  if h : pos / 8 < buf.length then
-    (buf.val[pos / 8]'h).bv.getLsbD (7 - pos % 8)
-  else
-    false
-
-/-- Agreement between a concrete MSB-first byte slice `buf` starting at bit
-offset `start` and an abstract Bit Machine cell list `cs`: every defined cell
-`some b` matches `bitAt buf (start + k)`, while undefined (`none`) padding
-cells are unconstrained. -/
-def CellsMatch (buf : Slice Std.U8) (start : Nat) (cs : List Simplicity.BitMachine.Cell) : Prop :=
-  ∀ (k : Nat), k < cs.length → ∀ (b : Bool),
-    cs[k]? = some (some b) → bitAt buf (start + k) = b
-
-theorem CellsMatch.nil (buf : Slice Std.U8) (start : Nat) :
-    CellsMatch buf start [] := by
-  intro k hk; cases hk
-
-theorem CellsMatch.replicate_none (buf : Slice Std.U8) (start n : Nat) :
-    CellsMatch buf start (List.replicate n none) := by
-  intro k hk b hget
-  rw [List.getElem?_eq_getElem hk, List.getElem_replicate] at hget
-  cases hget
-
-theorem CellsMatch.singleton (buf : Slice Std.U8) (start : Nat) (b : Bool)
-    (h : bitAt buf start = b) :
-    CellsMatch buf start [some b] := by
-  intro k hk b' hget
-  obtain rfl : k = 0 := by simp at hk; omega
-  simp only [List.getElem?_cons_zero, Option.some.injEq] at hget
-  cases hget
-  simpa only [Nat.add_zero] using h
-
-theorem CellsMatch.append {buf : Slice Std.U8} {start : Nat}
-    {cs₁ cs₂ : List Simplicity.BitMachine.Cell}
-    (h₁ : CellsMatch buf start cs₁) (h₂ : CellsMatch buf (start + cs₁.length) cs₂) :
-    CellsMatch buf start (cs₁ ++ cs₂) := by
-  intro k hk b hget
-  rw [List.getElem?_append] at hget
-  split at hget
-  · rename_i hlt
-    exact h₁ k hlt b hget
-  · rename_i hge
-    have hlt₂ : k - cs₁.length < cs₂.length := by rw [List.length_append] at hk; omega
-    have h := h₂ (k - cs₁.length) hlt₂ b hget
-    rwa [show start + cs₁.length + (k - cs₁.length) = start + k by omega] at h
-
-theorem CellsMatch.append_left {buf : Slice Std.U8} {start : Nat}
-    {cs₁ cs₂ : List Simplicity.BitMachine.Cell}
-    (h : CellsMatch buf start (cs₁ ++ cs₂)) :
-    CellsMatch buf start cs₁ := by
-  intro k hk b hget
-  apply h k (by rw [List.length_append]; omega) b
-  rw [List.getElem?_append_left hk]
-  exact hget
-
-theorem CellsMatch.append_right {buf : Slice Std.U8} {start : Nat}
-    {cs₁ cs₂ : List Simplicity.BitMachine.Cell}
-    (h : CellsMatch buf start (cs₁ ++ cs₂)) :
-    CellsMatch buf (start + cs₁.length) cs₂ := by
-  intro k hk b hget
-  have h1 := h (cs₁.length + k) (by rw [List.length_append]; omega) b
-  rw [List.getElem?_append_right (Nat.le_add_right _ _), Nat.add_sub_cancel_left] at h1
-  rw [Nat.add_assoc]
-  exact h1 hget
-
-theorem CellsMatch.take {buf : Slice Std.U8} {start : Nat}
-    {cs : List Simplicity.BitMachine.Cell} (n : Nat)
-    (h : CellsMatch buf start cs) :
-    CellsMatch buf start (cs.take n) := by
-  intro k hk b hget
-  rw [List.length_take] at hk
-  rw [List.getElem?_take_of_lt (by omega)] at hget
-  exact h k (by omega) b hget
-
-theorem CellsMatch.congr_range {buf buf' : Slice Std.U8} {start : Nat}
-    {cs : List Simplicity.BitMachine.Cell}
-    (heq : ∀ k, k < cs.length → bitAt buf' (start + k) = bitAt buf (start + k))
-    (h : CellsMatch buf start cs) :
-    CellsMatch buf' start cs := by
-  intro k hk b hget
-  rw [heq k hk]
-  exact h k hk b hget
-
-theorem CellsMatch.copy_range {src_buf dst_buf : Slice Std.U8} {src dst : Nat}
-    {cs : List Simplicity.BitMachine.Cell}
-    (heq : ∀ k, k < cs.length → bitAt dst_buf (dst + k) = bitAt src_buf (src + k))
-    (h : CellsMatch src_buf src cs) :
-    CellsMatch dst_buf dst cs := by
-  intro k hk b hget
-  rw [heq k hk]
-  exact h k hk b hget
-
-private theorem u8_getLsbD_0_eq_mod (x : Std.U8) :
-    x.bv.getLsbD 0 = (x.val % 2 == 1) := by
-  change Nat.testBit x.val 0 = (x.val % 2 == 1)
-  rw [Nat.testBit_zero]
-  cases h : x.val % 2 with
-  | zero => rfl
-  | succ n =>
-    have : n = 0 := by omega
-    subst this; rfl
-
-private theorem u8_and_1_eq (x : Std.U8) :
-    (x &&& 1#u8) = if x.bv.getLsbD 0 then 1#u8 else 0#u8 := by
-  rw [u8_eq_iff]
-  apply BitVec.eq_of_getLsbD_eq
-  intro j hj
-  change (x.bv &&& 1#8).getLsbD j = _
-  rw [BitVec.getLsbD_and]
-  cases j with
-  | zero =>
-    cases h : x.bv.getLsbD 0 <;> simp
-  | succ j' =>
-    have h1 : (1#8 : BitVec 8).getLsbD (j' + 1) = false := by
-      simp [BitVec.getLsbD, Nat.testBit_succ]
-    cases h : x.bv.getLsbD 0 <;> simp [h1]
-
-/-- `get_bit` never panics on any inputs. -/
-theorem get_bit_total (cells : Slice Std.U8) (pos : Std.U32) :
-    ∃ res, bit_machine.get_bit cells pos = ok res := by
-  unfold bit_machine.get_bit
-  obtain ⟨i, hi, hi_val⟩ := u32_div_ok pos (y := 8#u32) (by decide)
-  rw [hi, bind_tc_ok]
-  simp only [lift, slice_len_ok, bind_tc_ok]
-  by_cases hge : UScalar.cast .Usize i ≥ Slice.len cells
-  · exact ⟨core.result.Result.Err bit_machine.ExecError.OutOfBounds, by simp [hge]⟩
-  · simp only [hge, ↓reduceIte]
-    have hcast : (UScalar.cast .Usize i).val = pos.val / 8 := by
-      rw [U32.cast_Usize_val_eq, hi_val]; rfl
-    have hlt : (UScalar.cast .Usize i).val < cells.val.length := by
-      have : ¬ ((Slice.len cells).val ≤ (UScalar.cast .Usize i).val) := hge
-      rw [Slice.len_val, Slice.length] at this; omega
-    have hget : Slice.index_usize cells (UScalar.cast .Usize i) =
-        ok (cells.val[(UScalar.cast .Usize i).val]'hlt) := by
-      simp only [Slice.index_usize, Slice.getElem?_Usize_eq, List.getElem?_eq_getElem hlt]
-    obtain ⟨i3, hi3, hi3_val⟩ := u32_rem_ok pos (y := 8#u32) (by decide)
-    have hi3_le : i3.val ≤ (7#u32).val := by
-      change i3.val ≤ 7; rw [hi3_val]; change pos.val % 8 ≤ 7; omega
-    obtain ⟨i4, hi4, hi4_val⟩ := u32_sub_ok hi3_le
-    have hi4_lt : i4.val < 8 := by
-      rw [hi4_val]; change 7 - i3.val < 8; omega
-    have hshr : (cells.val[(UScalar.cast .Usize i).val]'hlt >>> i4) =
-        ok ⟨(cells.val[(UScalar.cast .Usize i).val]'hlt).bv.ushiftRight i4.val⟩ := by
-      show UScalar.shiftRight_UScalar _ i4 = _
-      unfold UScalar.shiftRight_UScalar UScalar.shiftRight
-      simp [UScalarTy.numBits, hi4_lt]
-    rw [hget, bind_tc_ok, hi3, bind_tc_ok, hi4, bind_tc_ok, hshr, bind_tc_ok]
-    exact ⟨_, rfl⟩
+/-! ### 1. Bit-level primitives (reusing `bitAt` / `CellsMatch` from `Verification.Jets`) -/
 
 /-- Exact refinement of `get_bit`: returns `Ok (if bitAt cells pos.val then 1#u8 else 0#u8)`
 iff `pos.val < 8 * cells.length`, and `Err OutOfBounds` otherwise. -/
@@ -454,75 +308,10 @@ theorem get_bit_refines (cells : Slice Std.U8) (pos : Std.U32) :
       rw [Slice.len_val, hcast]; omega
     simp [hlt, hge]
 
-/-- `set_bit` never panics on any inputs. -/
-theorem set_bit_total (cells : Slice Std.U8) (pos : Std.U32) (bit : Std.U8) :
-    ∃ res cells', bit_machine.set_bit cells pos bit = ok (res, cells') := by
-  unfold bit_machine.set_bit
-  obtain ⟨i, hi, hi_val⟩ := u32_div_ok pos (y := 8#u32) (by decide)
-  rw [hi, bind_tc_ok]
-  simp only [lift, slice_len_ok, bind_tc_ok]
-  by_cases hge : UScalar.cast .Usize i ≥ Slice.len cells
-  · exact ⟨core.result.Result.Err bit_machine.ExecError.OutOfBounds, cells, by simp [hge]⟩
-  · simp only [hge, ↓reduceIte]
-    have hlt : (UScalar.cast .Usize i).val < cells.val.length := by
-      have : ¬ ((Slice.len cells).val ≤ (UScalar.cast .Usize i).val) := hge
-      rw [Slice.len_val, Slice.length] at this; omega
-    obtain ⟨i2, hi2, hi2_val⟩ := u32_rem_ok pos (y := 8#u32) (by decide)
-    have hi2_le : i2.val ≤ (7#u32).val := by
-      change i2.val ≤ 7; rw [hi2_val]; change pos.val % 8 ≤ 7; omega
-    obtain ⟨shift, hshift, hshift_val⟩ := u32_sub_ok hi2_le
-    have hshift_lt : shift.val < 8 := by
-      rw [hshift_val]; change 7 - i2.val < 8; omega
-    have hshl1 : (1#u8 <<< shift) = ok ⟨(1#u8).bv.shiftLeft shift.val⟩ := by
-      show UScalar.shiftLeft_UScalar _ shift = _
-      unfold UScalar.shiftLeft_UScalar UScalar.shiftLeft
-      simp [UScalarTy.numBits, hshift_lt]
-    have hshl2 : ((bit &&& 1#u8) <<< shift) = ok ⟨(bit &&& 1#u8).bv.shiftLeft shift.val⟩ := by
-      show UScalar.shiftLeft_UScalar _ shift = _
-      unfold UScalar.shiftLeft_UScalar UScalar.shiftLeft
-      simp [UScalarTy.numBits, hshift_lt]
-    have hget : Slice.index_usize cells (UScalar.cast .Usize i) =
-        ok (cells.val[(UScalar.cast .Usize i).val]'hlt) := by
-      simp only [Slice.index_usize, Slice.getElem?_Usize_eq, List.getElem?_eq_getElem hlt]
-    set i8 : Std.U8 :=
-      (cells.val[(UScalar.cast .Usize i).val]'hlt &&&
-        ~~~ (⟨(1#u8).bv.shiftLeft shift.val⟩ : Std.U8)) |||
-      (⟨(bit &&& 1#u8).bv.shiftLeft shift.val⟩ : Std.U8)
-    have hupd : Slice.update cells (UScalar.cast .Usize i) i8 =
-        ok (cells.set (UScalar.cast .Usize i) i8) := by
-      simp only [Slice.update, List.getElem?_eq_getElem hlt, Slice.set, Slice.setAtNat]
-    rw [hi2, bind_tc_ok, hshift, bind_tc_ok, hshl1, bind_tc_ok, hget, bind_tc_ok,
-        hshl2, bind_tc_ok, hupd, bind_tc_ok]
-    exact ⟨_, _, rfl⟩
-
-/-- Pure-kernel bit-update lemma for `set_bit` (pure Nat/BitVec arithmetic): updating bit
-`s < 8` of byte `x` via `(x &&& ~~~(1 <<< s)) ||| ((bit &&& 1) <<< s)` sets bit
-`s` to `bit.val % 2 == 1` and leaves every other bit `j < 8` (`j ≠ s`) unchanged. -/
-private theorem set_bit_byte_getLsbD (x bit : Std.U8) (s j : Nat) (hs : s < 8) (hj : j < 8) :
-    (((x &&& ~~~ (⟨(1#u8).bv.shiftLeft s⟩ : Std.U8)) |||
-      (⟨(bit &&& 1#u8).bv.shiftLeft s⟩ : Std.U8)).bv).getLsbD j =
-      if j = s then (bit.val % 2 == 1) else x.bv.getLsbD j := by
-  change ((x.bv &&& ~~~((1#8) <<< s)) ||| ((bit.bv &&& 1#8) <<< s)).getLsbD j = _
-  rw [BitVec.getLsbD_or, BitVec.getLsbD_and, BitVec.getLsbD_not,
-      BitVec.getLsbD_shiftLeft, BitVec.getLsbD_shiftLeft, BitVec.getLsbD_and]
-  simp only [hj, decide_true, Bool.true_and]
-  have h1_zero : (1#8 : BitVec 8).getLsbD 0 = true := rfl
-  have h1_pos : ∀ k, 0 < k → (1#8 : BitVec 8).getLsbD k = false := by
-    intro k hk
-    cases k with
-    | zero => omega
-    | succ k' => simp [BitVec.getLsbD, Nat.testBit_succ]
-  by_cases hjs : j = s
-  · subst hjs
-    have hnotlt : ¬ (j < j) := Nat.lt_irrefl j
-    simp only [hnotlt, decide_false, Nat.sub_self, h1_zero, Bool.not_false, Bool.not_true,
-      Bool.and_false, Bool.false_or, Bool.true_and, Bool.and_true, ↓reduceIte]
-    exact u8_getLsbD_0_eq_mod bit
-  · simp only [hjs, ↓reduceIte]
-    by_cases hlt : j < s
-    · simp [hlt]
-    · have hpos : 0 < j - s := by omega
-      simp [hlt, h1_pos (j - s) hpos]
+/-- `get_bit` never panics on any inputs. -/
+theorem get_bit_total (cells : Slice Std.U8) (pos : Std.U32) :
+    ∃ res, bit_machine.get_bit cells pos = ok res := by
+  rw [get_bit_refines]; split <;> exact ⟨_, rfl⟩
 
 /-- Exact refinement of `set_bit`: iff `pos.val < 8 * cells.length`, returns
 `Ok ()` with `cells'.length = cells.length`, `bitAt cells' pos.val = (bit.val % 2 == 1)`,
@@ -615,6 +404,12 @@ theorem set_bit_refines (cells : Slice Std.U8) (pos : Std.U32) (bit : Std.U8) :
       rw [Slice.len_val, hcast]; omega
     exact ⟨core.result.Result.Err bit_machine.ExecError.OutOfBounds, cells,
       by simp [hge], by rw [if_neg hlt]; exact ⟨rfl, rfl⟩⟩
+
+/-- `set_bit` never panics on any inputs. -/
+theorem set_bit_total (cells : Slice Std.U8) (pos : Std.U32) (bit : Std.U8) :
+    ∃ res cells', bit_machine.set_bit cells pos bit = ok (res, cells') := by
+  obtain ⟨res, cells', h, _⟩ := set_bit_refines cells pos bit
+  exact ⟨res, cells', h⟩
 
 private theorem copy_bits_loop_total
     (cells : Slice Std.U8) (src_end dst_end s d : Std.U32) :
@@ -1317,6 +1112,71 @@ structure PayloadsWf
     nd.left.val + 2 ^ n ≤ U32.max ∧
     CellsMatch word_bits nd.left.val
       (Simplicity.BitMachine.encode ((Simplicity.Ty.wordEquiv n).invFun w))
+
+/-! ### Pluggable Jet Execution Interface (`CoreJetCompatible`) -/
+
+/-- Compatibility interface bridging an abstract Simplicity jet family `(J, Env, js, env, jetId)`
+to the concrete `jets.core` dispatch called by `bit_machine.exec_jet`.
+Any future Phase 2/3/5 jet family plugs into the full Bit Machine refinement proof by supplying
+this 3-field instance with zero duplication of `exec_into_refines_eval`. -/
+structure CoreJetCompatible {J : Simplicity.Ty → Simplicity.Ty → Type} {Env : Type}
+    (js : Simplicity.JetSem J Env) (env : Env)
+    (jetId : ∀ {A B : Simplicity.Ty}, J A B → Std.U32) : Prop where
+  in_bits : ∀ {A B : Simplicity.Ty} (j : J A B),
+    ∃ n : Std.U32, jets.core.core_jet_in_bits (jetId j) = ok (core.result.Result.Ok n) ∧
+      n.val = A.bitSize
+  out_bits : ∀ {A B : Simplicity.Ty} (j : J A B),
+    ∃ n : Std.U32, jets.core.core_jet_out_bits (jetId j) = ok (core.result.Result.Ok n) ∧
+      n.val = B.bitSize
+  exec : ∀ {A B : Simplicity.Ty} (j : J A B) (cells : Slice Std.U8) (r w : Std.U32)
+      (a : A.Sem),
+    r.val + A.bitSize ≤ min (8 * cells.length) U32.max →
+    w.val + B.bitSize ≤ min (8 * cells.length) U32.max →
+    CellsMatch cells r.val (Simplicity.BitMachine.encode a) →
+    ∃ res cells',
+      jets.core.exec_core_jet (jetId j) cells r w = ok (res, cells') ∧
+      match js.sem j env a with
+      | none =>
+          res = core.result.Result.Err jets.JetError.Failed ∧ cells' = cells
+      | some b =>
+          (∃ n : Std.U32, res = core.result.Result.Ok n ∧ n.val = B.bitSize) ∧
+          cells'.length = cells.length ∧
+          CellsMatch cells' w.val (Simplicity.BitMachine.encode b) ∧
+          ∀ q, (q < w.val ∨ w.val + B.bitSize ≤ q) → bitAt cells' q = bitAt cells q
+
+/-- Trivial instance for the empty jet family (`PEmpty`), recovering jet-free refinement. -/
+theorem CoreJetCompatible.empty {Env : Type} (env : Env) :
+    CoreJetCompatible (Simplicity.JetSem.empty (Env := Env)) env (fun j => nomatch j) where
+  in_bits j := nomatch j
+  out_bits j := nomatch j
+  exec j := nomatch j
+
+/-- Concrete instance for all 11 core jets (`Simplicity.CoreJet`), discharged directly from
+`Verification.Jets`. -/
+theorem CoreJetCompatible.coreJet :
+    CoreJetCompatible Simplicity.CoreJet.jetSem () coreJetId where
+  in_bits j := ⟨_, core_jet_in_bits_refines j, by cases j <;> decide⟩
+  out_bits j := ⟨_, core_jet_out_bits_refines j, by cases j <;> decide⟩
+  exec j cells r w a hr hw hin := by
+    obtain ⟨res, cells', hrun, hpost⟩ := exec_core_jet_refines j cells r w a hr hw hin
+    refine ⟨res, cells', hrun, ?_⟩
+    cases he : Simplicity.CoreJet.eval j a with
+    | none => simpa only [Simplicity.CoreJet.jetSem, he] using hpost
+    | some b =>
+      simp only [Simplicity.CoreJet.jetSem, he] at hpost ⊢
+      obtain ⟨rfl, hlen, hcm, hpres⟩ := hpost
+      exact ⟨⟨_, rfl, by cases j <;> decide⟩, hlen, hcm, hpres⟩
+
+/-- `jets.core.CORE_JET_COSTS` refines `Simplicity.CoreJet.jetCost` for `compute_bounds_into_refines`. -/
+theorem coreJetCosts_wf :
+    JetCostsWf coreJetId Simplicity.CoreJet.jetCost (Array.to_slice jets.core.CORE_JET_COSTS) := by
+  intro A B j
+  have hlen : (Array.to_slice jets.core.CORE_JET_COSTS).length = 11 := by
+    simp only [Array.to_slice, Slice.length, jets.core.CORE_JET_COSTS.property]; decide
+  have hlt : (coreJetId j).val < (Array.to_slice jets.core.CORE_JET_COSTS).length := by
+    rw [hlen, coreJetId_val]; exact j.id_lt
+  refine ⟨hlt, ?_⟩
+  simpa only [Array.to_slice, coreJetId_val, Simplicity.CoreJet.jetCost] using core_jet_costs_getElem j
 
 /-! ### 3. Concrete-to-abstract Bit Machine state refinement (`RefinesState`) -/
 
@@ -3815,15 +3675,6 @@ private theorem frame_with_cursor_comp (f : bit_machine.Frame) (c₁ c₂ : Std.
     ({ ({ f with cursor := c₁, _pad := 0#u32 } : bit_machine.Frame) with cursor := c₂, _pad := 0#u32 } : bit_machine.Frame) =
       { f with cursor := c₂, _pad := 0#u32 } := rfl
 
-private theorem jetSem_empty_toJetRoot :
-    (Simplicity.JetSem.empty (Env := Unit)).toJetRoot = Simplicity.Merkle.JetRoot.empty := by
-  cases h : (Simplicity.JetSem.empty (Env := Unit)).toJetRoot with
-  | mk f =>
-    unfold Simplicity.Merkle.JetRoot.empty
-    congr 1
-    funext A B j
-    exact nomatch j
-
 private theorem exec_seq_assoc (p q r : Simplicity.BitMachine.Program)
     (s : Simplicity.BitMachine.RunState) :
     Simplicity.BitMachine.exec (.seq (.seq p q) r) s =
@@ -4262,7 +4113,8 @@ private def LoopRefinesOutcome
         bit_machine.exec_into_loop tys ty_len nodes roots node_len witness_bits word_bits
             cells rf wf cs regs rem =
           ok (cells', rf', wf', cs', regs', core.result.Result.Err e) ∧
-        (e = bit_machine.ExecError.AssertFailed ∨ e = bit_machine.ExecError.FailNode)
+        (e = bit_machine.ExecError.AssertFailed ∨ e = bit_machine.ExecError.FailNode ∨
+          e = bit_machine.ExecError.JetFailed)
   | .running s' =>
       let w₀ := wf.val[regs.write_len.val - 1]'(show regs.write_len.val - 1 < wf.length by have := hst.write_len_eq; have := hst.write_len_le; omega)
       ∃ cells' rf' wf' cs' regs' rem' c',
@@ -4615,13 +4467,16 @@ private theorem exec_inj_refines
 
 /-- Single-step refinement of `bit_machine.exec_comp` setup. -/
 private theorem exec_comp_setup_refines
+    {J : Simplicity.Ty → Simplicity.Ty → Type}
+    {jr : Simplicity.Merkle.JetRoot J}
+    {jetId : ∀ {A B : Simplicity.Ty}, J A B → Std.U32}
     {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
     {ty_len : Std.Usize} {tyDenote : Fin ty_len.val → Simplicity.Ty}
     {nodes : Slice node.Node} {roots : Slice node.NodeRoots} {node_len : Std.Usize}
     {srcIdx tgtIdx : Fin node_len.val → Fin ty_len.val}
     {denote : (i : Fin node_len.val) →
-      Simplicity.Term (fun _ _ => PEmpty) (tyDenote (srcIdx i)) (tyDenote (tgtIdx i))}
-    (hwf : WfNodeArena Simplicity.Merkle.JetRoot.empty (fun j => nomatch j)
+      Simplicity.Term J (tyDenote (srcIdx i)) (tyDenote (tgtIdx i))}
+    (hwf : WfNodeArena jr jetId
       tys tmrs ty_len.val tyDenote nodes roots node_len.val srcIdx tgtIdx denote)
     {cells : Slice Std.U8} {rf wf : Slice bit_machine.Frame}
     (cs : Slice bit_machine.CallStep) {regs : bit_machine.Regs}
@@ -4755,13 +4610,16 @@ private theorem exec_disconnect_pushes_ok
 
 /-- Single-step refinement of `bit_machine.exec_disconnect` setup. -/
 private theorem exec_disconnect_setup_refines
+    {J : Simplicity.Ty → Simplicity.Ty → Type}
+    {jr : Simplicity.Merkle.JetRoot J}
+    {jetId : ∀ {A B : Simplicity.Ty}, J A B → Std.U32}
     {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
     {ty_len : Std.Usize} {tyDenote : Fin ty_len.val → Simplicity.Ty}
     {nodes : Slice node.Node} {roots : Slice node.NodeRoots} {node_len : Std.Usize}
     {srcIdx tgtIdx : Fin node_len.val → Fin ty_len.val}
     {denote : (i : Fin node_len.val) →
-      Simplicity.Term (fun _ _ => PEmpty) (tyDenote (srcIdx i)) (tyDenote (tgtIdx i))}
-    (hwf : WfNodeArena Simplicity.Merkle.JetRoot.empty (fun j => nomatch j)
+      Simplicity.Term J (tyDenote (srcIdx i)) (tyDenote (tgtIdx i))}
+    (hwf : WfNodeArena jr jetId
       tys tmrs ty_len.val tyDenote nodes roots node_len.val srcIdx tgtIdx denote)
     {cells : Slice Std.U8} {rf wf : Slice bit_machine.Frame}
     (cs : Slice bit_machine.CallStep) {regs : bit_machine.Regs}
@@ -4785,7 +4643,7 @@ private theorem exec_disconnect_setup_refines
     (he2 : Simplicity.BitMachine.exec
       (.writeCells (Simplicity.BitMachine.encode
         ((Simplicity.Ty.wordEquiv 8).invFun
-          (Simplicity.Merkle.cmr Simplicity.Merkle.JetRoot.empty (denote ⟨nd.right.val, ht_lt⟩)).toBitVec))) s₁ = .running s₂)
+          (Simplicity.Merkle.cmr jr (denote ⟨nd.right.val, ht_lt⟩)).toBitVec))) s₁ = .running s₂)
     (he3 : Simplicity.BitMachine.exec (.copy A.bitSize) s₂ = .running s₃)
     (he4 : Simplicity.BitMachine.exec .moveFrame s₃ = .running s₄)
     (he5 : Simplicity.BitMachine.exec (.newFrame (B.bitSize + C.bitSize)) s₄ = .running s₅) :
@@ -4884,11 +4742,11 @@ private theorem exec_disconnect_setup_refines
   have hcmr_match : CellsMatch (Array.to_slice nr.cmr) 0
       (Simplicity.BitMachine.encode
         ((Simplicity.Ty.wordEquiv 8).invFun
-          (Simplicity.Merkle.cmr Simplicity.Merkle.JetRoot.empty (denote ⟨nd.right.val, ht_lt⟩)).toBitVec)) :=
+          (Simplicity.Merkle.cmr jr (denote ⟨nd.right.val, ht_lt⟩)).toBitVec)) :=
     hash256_bytes_match_encode _ nr.cmr he_t.2.2.2.2.2.1
   have hcmr_len : (Simplicity.BitMachine.encode
       ((Simplicity.Ty.wordEquiv 8).invFun
-        (Simplicity.Merkle.cmr Simplicity.Merkle.JetRoot.empty (denote ⟨nd.right.val, ht_lt⟩)).toBitVec)).length =
+        (Simplicity.Merkle.cmr jr (denote ⟨nd.right.val, ht_lt⟩)).toBitVec)).length =
       (256#u32).val := by
     rw [Simplicity.BitMachine.encode_word_length]; decide
   have hsl_cmr_len : (Array.to_slice nr.cmr).length = 32 := by simp [Array.to_slice, Slice.length]
@@ -6246,13 +6104,16 @@ private theorem exec_disconnect_refines
               (hloop1.trans (hloop2.trans (hloop3.trans (hloop4.trans hloop5)))) hno_crash
 
 private theorem exec_disconnect_node_refines
+    {J : Simplicity.Ty → Simplicity.Ty → Type} {Env : Type}
+    {js : Simplicity.JetSem J Env} {env : Env}
+    {jetId : ∀ {A B : Simplicity.Ty}, J A B → Std.U32}
     {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
     {ty_len : Std.Usize} {tyDenote : Fin ty_len.val → Simplicity.Ty}
     {nodes : Slice node.Node} {roots : Slice node.NodeRoots} {node_len : Std.Usize}
     {srcIdx tgtIdx : Fin node_len.val → Fin ty_len.val}
     {denote : (i : Fin node_len.val) →
-      Simplicity.Term (fun _ _ => PEmpty) (tyDenote (srcIdx i)) (tyDenote (tgtIdx i))}
-    (hwf : WfNodeArena Simplicity.Merkle.JetRoot.empty (fun j => nomatch j)
+      Simplicity.Term J (tyDenote (srcIdx i)) (tyDenote (tgtIdx i))}
+    (hwf : WfNodeArena js.toJetRoot jetId
       tys tmrs ty_len.val tyDenote nodes roots node_len.val srcIdx tgtIdx denote)
     {witness_bits word_bits cells : Slice Std.U8}
     {rf wf : Slice bit_machine.Frame} (cs : Slice bit_machine.CallStep)
@@ -6285,7 +6146,7 @@ private theorem exec_disconnect_node_refines
     (cmrCells : List Simplicity.BitMachine.Cell)
     (hcmr_eq : cmrCells = Simplicity.BitMachine.encode
       ((Simplicity.Ty.wordEquiv 8).invFun
-        (Simplicity.Merkle.cmr Simplicity.Merkle.JetRoot.empty (denote ⟨nd.right.val, ht_lt⟩)).toBitVec))
+        (Simplicity.Merkle.cmr js.toJetRoot (denote ⟨nd.right.val, ht_lt⟩)).toBitVec))
     (hno_crash :
       Simplicity.BitMachine.exec
         (.seq (.seq (.seq (.seq (.seq (.seq (.seq (.seq (.seq (.seq (.seq
@@ -6293,9 +6154,9 @@ private theorem exec_disconnect_node_refines
           (.writeCells cmrCells))
           (.copy A.bitSize)) .moveFrame)
           (.newFrame (B.bitSize + C.bitSize)))
-          (Simplicity.BitMachine.translate (Simplicity.JetSem.empty (Env := Unit)) () (denote ⟨nd.left.val, hs_lt⟩)))
+          (Simplicity.BitMachine.translate js env (denote ⟨nd.left.val, hs_lt⟩)))
           .moveFrame) (.copy B.bitSize)) (.fwd B.bitSize))
-          (Simplicity.BitMachine.translate (Simplicity.JetSem.empty (Env := Unit)) () (denote ⟨nd.right.val, ht_lt⟩)))
+          (Simplicity.BitMachine.translate js env (denote ⟨nd.right.val, ht_lt⟩)))
           .dropFrame) .dropFrame) s ≠ .crashed)
     (hih_s : ∀ (cells2 : Slice Std.U8) (rf1 wf4 : Slice bit_machine.Frame)
         (cs6 : Slice bit_machine.CallStep) (regs9 : bit_machine.Regs) (rem1 : Std.U32)
@@ -6311,12 +6172,12 @@ private theorem exec_disconnect_node_refines
       execSteps (denote ⟨nd.left.val, hs_lt⟩) ≤ rem1.val →
       (∀ (hP5 : P + 5 < cs6.length), cs6.val[P + 5]'hP5 = { tag := bit_machine.STEP_GOTO, arg := nd.left }) →
       Simplicity.BitMachine.exec
-        (Simplicity.BitMachine.translate (Simplicity.JetSem.empty (Env := Unit)) () (denote ⟨nd.left.val, hs_lt⟩))
+        (Simplicity.BitMachine.translate js env (denote ⟨nd.left.val, hs_lt⟩))
         s₅ ≠ .crashed →
       LoopRefinesOutcome tys ty_len nodes roots node_len witness_bits word_bits
         cells2 rf1 wf4 cs6 regs9 rem1 s₅ hst5 (P + 5) (execSteps (denote ⟨nd.left.val, hs_lt⟩)) (by omega)
         (Simplicity.BitMachine.exec
-          (Simplicity.BitMachine.translate (Simplicity.JetSem.empty (Env := Unit)) () (denote ⟨nd.left.val, hs_lt⟩))
+          (Simplicity.BitMachine.translate js env (denote ⟨nd.left.val, hs_lt⟩))
           s₅))
     (hih_t : ∀ (cells_cf : Slice Std.U8) (rf_cf wf_cf : Slice bit_machine.Frame)
         (cs_s : Slice bit_machine.CallStep) (regs_cf : bit_machine.Regs) (rem_cf : Std.U32)
@@ -6332,12 +6193,12 @@ private theorem exec_disconnect_node_refines
       execSteps (denote ⟨nd.right.val, ht_lt⟩) ≤ rem_cf.val →
       (∀ (hP2 : P + 2 < cs_s.length), cs_s.val[P + 2]'hP2 = { tag := bit_machine.STEP_GOTO, arg := nd.right }) →
       Simplicity.BitMachine.exec
-        (Simplicity.BitMachine.translate (Simplicity.JetSem.empty (Env := Unit)) () (denote ⟨nd.right.val, ht_lt⟩))
+        (Simplicity.BitMachine.translate js env (denote ⟨nd.right.val, ht_lt⟩))
         s₉ ≠ .crashed →
       LoopRefinesOutcome tys ty_len nodes roots node_len witness_bits word_bits
         cells_cf rf_cf wf_cf cs_s regs_cf rem_cf s₉ hst9 (P + 2) (execSteps (denote ⟨nd.right.val, ht_lt⟩)) (by omega)
         (Simplicity.BitMachine.exec
-          (Simplicity.BitMachine.translate (Simplicity.JetSem.empty (Env := Unit)) () (denote ⟨nd.right.val, ht_lt⟩))
+          (Simplicity.BitMachine.translate js env (denote ⟨nd.right.val, ht_lt⟩))
           s₉)) :
     LoopRefinesOutcome tys ty_len nodes roots node_len witness_bits word_bits
       cells rf wf cs regs rem s hst P
@@ -6348,9 +6209,9 @@ private theorem exec_disconnect_node_refines
           (.writeCells cmrCells))
           (.copy A.bitSize)) .moveFrame)
           (.newFrame (B.bitSize + C.bitSize)))
-          (Simplicity.BitMachine.translate (Simplicity.JetSem.empty (Env := Unit)) () (denote ⟨nd.left.val, hs_lt⟩)))
+          (Simplicity.BitMachine.translate js env (denote ⟨nd.left.val, hs_lt⟩)))
           .moveFrame) (.copy B.bitSize)) (.fwd B.bitSize))
-          (Simplicity.BitMachine.translate (Simplicity.JetSem.empty (Env := Unit)) () (denote ⟨nd.right.val, ht_lt⟩)))
+          (Simplicity.BitMachine.translate js env (denote ⟨nd.right.val, ht_lt⟩)))
           .dropFrame) .dropFrame) s) := by
   have hstP : RefinesState cells rf wf { regs with stack_len := iP } s := hst.with_stack_len iP
   set s₁ : Simplicity.BitMachine.RunState :=
@@ -6382,7 +6243,7 @@ private theorem exec_disconnect_node_refines
         have he2' : Simplicity.BitMachine.exec
             (.writeCells (Simplicity.BitMachine.encode
               ((Simplicity.Ty.wordEquiv 8).invFun
-                (Simplicity.Merkle.cmr Simplicity.Merkle.JetRoot.empty (denote ⟨nd.right.val, ht_lt⟩)).toBitVec))) s₁ = .running s₂ := by
+                (Simplicity.Merkle.cmr js.toJetRoot (denote ⟨nd.right.val, ht_lt⟩)).toBitVec))) s₁ = .running s₂ := by
           rwa [← hcmr_eq]
         obtain ⟨cells2, rf1, wf4, cs6, regs9, e1, e2, wB, hdisc, hst5, hclen2,
           hrf1_len, hwf4_len, hcs6_len, hwB_eq, he1_val, he2_val, hct9, hrl9, hwl9, hsl9,
@@ -6930,6 +6791,251 @@ private theorem exec_node_op_fail
     op_take_val, op_drop_val, op_comp_val, op_case_val, op_assertl_val, op_assertr_val,
     op_pair_val, op_disconnect_val, op_witness_val, op_word_val, Nat.reduceEqDiff, ↓reduceIte]
 
+private theorem exec_node_op_jet
+    {tys : Slice types.TyEntry} {ty_len : Std.Usize}
+    {nodes : Slice node.Node} {roots : Slice node.NodeRoots} {node_len : Std.Usize}
+    {witness_bits word_bits cells cells1 : Slice Std.U8}
+    {rf wf wf1 : Slice bit_machine.Frame} {cs : Slice bit_machine.CallStep}
+    {regs : bit_machine.Regs} {idx : Std.U32} {nd : node.Node}
+    {res : core.result.Result Unit bit_machine.ExecError}
+    (hna : bit_machine.node_at nodes node_len idx = ok (core.result.Result.Ok nd))
+    (hop : nd.op = node.OP_JET)
+    (hjet : bit_machine.exec_jet tys ty_len nd cells rf wf regs = ok (res, cells1, wf1)) :
+    bit_machine.exec_node tys ty_len nodes roots node_len witness_bits word_bits
+        cells rf wf cs regs idx =
+      ok (res, cells1, rf, wf1, cs, regs) := by
+  unfold bit_machine.exec_node
+  rw [hna, bind_tc_ok]; dsimp only; rw [hop]
+  simp only [u32_eq_iff, op_jet_val, op_unit_val, op_iden_val, op_injl_val, op_injr_val,
+    op_take_val, op_drop_val, op_comp_val, op_case_val, op_assertl_val, op_assertr_val,
+    op_pair_val, op_disconnect_val, op_witness_val, op_word_val, op_fail_val,
+    Nat.reduceEqDiff, ↓reduceIte, hjet, bind_tc_ok, uncurry]
+
+/-- Single-step refinement of `bit_machine.exec_jet` against
+`Simplicity.BitMachine.exec (Simplicity.BitMachine.translate js env (.jet j))` for any
+`CoreJetCompatible js env jetId` jet family (handling both succeeding and aborting jets). -/
+private theorem exec_jet_refines_exec
+    {J : Simplicity.Ty → Simplicity.Ty → Type} {Env : Type}
+    {js : Simplicity.JetSem J Env} {env : Env}
+    {jetId : ∀ {A B : Simplicity.Ty}, J A B → Std.U32}
+    (hjets : CoreJetCompatible js env jetId)
+    {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
+    {ty_len : Std.Usize} {tyDenote : Fin ty_len.val → Simplicity.Ty}
+    (hwf_ty : WfTyArena tys tmrs ty_len.val tyDenote)
+    {cells : Slice Std.U8} {rf wf : Slice bit_machine.Frame} {regs : bit_machine.Regs}
+    {s : Simplicity.BitMachine.RunState}
+    (hst : RefinesState cells rf wf regs s)
+    (nd : node.Node) {A B : Simplicity.Ty} (j : J A B)
+    (hsrc_lt : nd.src_ty.val < ty_len.val) (htgt_lt : nd.tgt_ty.val < ty_len.val)
+    (hsrc_den : tyDenote ⟨nd.src_ty.val, hsrc_lt⟩ = A)
+    (htgt_den : tyDenote ⟨nd.tgt_ty.val, htgt_lt⟩ = B)
+    (haux : nd.aux0 = jetId j)
+    (hno_crash : Simplicity.BitMachine.exec (Simplicity.BitMachine.translate js env (.jet j)) s ≠ .crashed) :
+    match Simplicity.BitMachine.exec (Simplicity.BitMachine.translate js env (.jet j)) s with
+    | .crashed => False
+    | .aborted =>
+        bit_machine.exec_jet tys ty_len nd cells rf wf regs =
+          ok (core.result.Result.Err bit_machine.ExecError.JetFailed, cells, wf)
+    | .running s' =>
+        let w := wf.val[regs.write_len.val - 1]'(show regs.write_len.val - 1 < wf.length by
+          have := hst.write_len_eq; have := hst.write_len_le; omega)
+        ∃ cells' wf' c,
+          bit_machine.exec_jet tys ty_len nd cells rf wf regs =
+            ok (core.result.Result.Ok (), cells', wf') ∧
+          RefinesState cells' rf wf' regs s' ∧
+          cells'.length = cells.length ∧
+          ∃ (hwf'_len : wf'.length = wf.length),
+          c.val = w.cursor.val + B.bitSize ∧
+          (∀ k (hk : k < regs.write_len.val - 1),
+            wf'.val[k]'(show k < wf'.length by have := hst.write_len_le; omega) =
+              wf.val[k]'(show k < wf.length by have := hst.write_len_le; omega)) ∧
+          wf'.val[regs.write_len.val - 1]'(show regs.write_len.val - 1 < wf'.length by
+            have := hst.write_len_eq; have := hst.write_len_le; omega) =
+            { w with cursor := c, _pad := 0#u32 } ∧
+          (∀ q, ¬ (w.cursor.val ≤ q ∧ q < w.cursor.val + B.bitSize) →
+            bitAt cells' q = bitAt cells q) := by
+  have hr_pos : 1 ≤ regs.read_len.val := by have := hst.read_len_eq; omega
+  have hw_pos : 1 ≤ regs.write_len.val := by have := hst.write_len_eq; omega
+  have hr_lt : regs.read_len.val - 1 < rf.length := by have := hst.read_len_le; omega
+  have hw_lt : regs.write_len.val - 1 < wf.length := by have := hst.write_len_le; omega
+  let r := rf.val[regs.read_len.val - 1]'hr_lt
+  let w := wf.val[regs.write_len.val - 1]'hw_lt
+  have hr_match : ReadFrameMatches cells r s.activeReadFrame := hst.active_read
+  have hw_match : WriteFrameMatches cells w s.activeWriteFrame := hst.active_write
+  simp only [Simplicity.BitMachine.translate, Simplicity.BitMachine.exec] at hno_crash ⊢
+  split at hno_crash
+  · rename_i hcond
+    rw [if_pos hcond]
+    rcases hcond with ⟨hr_next, hw_empty⟩
+    cases hdec : Simplicity.BitMachine.decode A (s.activeReadFrame.nextData.take A.bitSize) with
+    | none => simp only [hdec] at hno_crash; exact False.elim (hno_crash rfl)
+    | some a =>
+      simp only [hdec] at hno_crash ⊢
+      obtain ⟨n, hn, hn_val⟩ := hjets.in_bits j
+      obtain ⟨n1, hn1, hn1_val⟩ := hjets.out_bits j
+      obtain ⟨wIn, hwIn, hwIn_val⟩ := ty_width_wf hwf_ty hsrc_lt
+      obtain ⟨wOut, hwOut, hwOut_val⟩ := ty_width_wf hwf_ty htgt_lt
+      have hwIn_eq : wIn = n := by rw [u32_eq_iff, hwIn_val, hsrc_den, hn_val]
+      have hwOut_eq : wOut = n1 := by rw [u32_eq_iff, hwOut_val, htgt_den, hn1_val]
+      have htop_r : bit_machine.top rf regs.read_len = ok (core.result.Result.Ok r) :=
+        top_ok hr_pos hst.read_len_le
+      have htop_w : bit_machine.top wf regs.write_len = ok (core.result.Result.Ok w) :=
+        top_ok hw_pos hst.write_len_le
+      obtain ⟨r6, hr6, hr6_spec⟩ := advance_spec r n
+      have hadv_r : r.cursor.val + n.val ≤ r.«end».val := by have := hr_match.end_eq; omega
+      rw [if_pos hadv_r] at hr6_spec
+      obtain ⟨cr, rfl, _⟩ := hr6_spec
+      obtain ⟨r7, hr7, hr7_spec⟩ := advance_spec w n1
+      have hadv_w : w.cursor.val + n1.val ≤ w.«end».val := by have := hw_match.end_eq; omega
+      rw [if_pos hadv_w] at hr7_spec
+      obtain ⟨c, rfl, hc_val⟩ := hr7_spec
+      have hr_bound : r.cursor.val + A.bitSize ≤ min (8 * cells.length) U32.max := by
+        have hre : r.«end».val ≤ regs.cell_top.val := hst.read_end_le (regs.read_len.val - 1) (by omega)
+        have hct := hst.cell_top_le; have hru := u32_val_le_max r.«end»; omega
+      have hw_bound : w.cursor.val + B.bitSize ≤ min (8 * cells.length) U32.max := by
+        have hwe : w.«end».val ≤ regs.cell_top.val := hst.write_end_le (regs.write_len.val - 1) (by omega)
+        have hct := hst.cell_top_le; have hwu := u32_val_le_max w.«end»; omega
+      have hin : CellsMatch cells r.cursor.val (Simplicity.BitMachine.encode a) :=
+        (hr_match.cells_next.take A.bitSize).of_decode hdec
+      obtain ⟨resJ, cells1, hrunJ, hpostJ⟩ := hjets.exec j cells r.cursor w.cursor a hr_bound hw_bound hin
+      cases hsem : js.sem j env a with
+      | none =>
+        simp only [hsem] at hpostJ ⊢
+        obtain ⟨rfl, rfl⟩ := hpostJ
+        unfold bit_machine.exec_jet
+        rw [haux]
+        simp only [hn, hn1, hwIn, hwOut, hwIn_eq, hwOut_eq, bne_self_eq_false, Bool.false_eq_true,
+          ↓reduceIte, htop_r, htop_w, hr6, hr7, hrunJ, bit_machine.jet_error, bind_tc_ok, uncurry]
+      | some b =>
+        simp only [hsem] at hpostJ ⊢
+        obtain ⟨⟨nRet, rfl, _⟩, hclen1, hcm1, hpres1⟩ := hpostJ
+        have henc_len : (Simplicity.BitMachine.encode b).length = B.bitSize :=
+          Simplicity.BitMachine.encode_length b
+        rw [if_pos henc_len]
+        obtain ⟨idx, hidx, hset⟩ :=
+          set_top_ok (frames := wf) { w with cursor := c, _pad := 0#u32 } hw_pos hst.write_len_le
+        refine ⟨cells1, wf.set idx { w with cursor := c, _pad := 0#u32 }, c, ?_, ?_, hclen1,
+          Slice.set_length _ _ _, show c.val = w.cursor.val + B.bitSize by omega, ?_, ?_,
+          fun q hq => hpres1 q (by change ¬ (w.cursor.val ≤ q ∧ q < w.cursor.val + B.bitSize) at hq; omega)⟩
+        · unfold bit_machine.exec_jet
+          rw [haux]
+          simp only [hn, hn1, hwIn, hwOut, hwIn_eq, hwOut_eq, bne_self_eq_false, Bool.false_eq_true,
+            ↓reduceIte, htop_r, htop_w, hr6, hr7, hrunJ, with_cursor_eq, hset, bind_tc_ok, uncurry]
+        · have hst' := hst.advance_write (Simplicity.BitMachine.encode b) (by omega) hclen1 c idx hidx
+            (show c.val = w.cursor.val + (Simplicity.BitMachine.encode b).length by omega)
+            hcm1 (fun q hq => hpres1 q (by change ¬ (w.cursor.val ≤ q ∧ q < w.cursor.val + (Simplicity.BitMachine.encode b).length) at hq; omega))
+          simpa only [henc_len] using hst'
+        · intro k hk
+          simp [Slice.set_val_eq, hidx, show regs.write_len.val - 1 ≠ k by omega]
+        · simp [Slice.set_val_eq, hidx, w]
+  · exact False.elim (hno_crash rfl)
+
+private theorem exec_jet_node_refines
+    {J : Simplicity.Ty → Simplicity.Ty → Type} {Env : Type}
+    {js : Simplicity.JetSem J Env} {env : Env}
+    {jetId : ∀ {A B : Simplicity.Ty}, J A B → Std.U32}
+    (hjets : CoreJetCompatible js env jetId)
+    {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
+    {ty_len : Std.Usize} {tyDenote : Fin ty_len.val → Simplicity.Ty}
+    {nodes : Slice node.Node} {roots : Slice node.NodeRoots} {node_len : Std.Usize}
+    {witness_bits word_bits cells : Slice Std.U8}
+    {rf wf : Slice bit_machine.Frame} (cs : Slice bit_machine.CallStep)
+    {regs : bit_machine.Regs} (rem : Std.U32)
+    {s : Simplicity.BitMachine.RunState}
+    (hwf_ty : WfTyArena tys tmrs ty_len.val tyDenote)
+    (hst : RefinesState cells rf wf regs s)
+    (nd : node.Node) {idx : Std.U32}
+    (hna : bit_machine.node_at nodes node_len idx = ok (core.result.Result.Ok nd))
+    (hop : nd.op = node.OP_JET)
+    {A B : Simplicity.Ty} (j : J A B)
+    (hsrc_lt : nd.src_ty.val < ty_len.val) (htgt_lt : nd.tgt_ty.val < ty_len.val)
+    (hsrc_den : tyDenote ⟨nd.src_ty.val, hsrc_lt⟩ = A)
+    (htgt_den : tyDenote ⟨nd.tgt_ty.val, htgt_lt⟩ = B)
+    (haux : nd.aux0 = jetId j)
+    {P : Nat} (hst_len : regs.stack_len.val = P + 1) (hP_lt : P < cs.length)
+    (htop_step : cs.val[P]'hP_lt = { tag := bit_machine.STEP_GOTO, arg := idx })
+    (hfuel : 1 ≤ rem.val)
+    (iP : Std.U32) (hiP : iP.val = P)
+    (hno_crash : Simplicity.BitMachine.exec (Simplicity.BitMachine.translate js env (.jet j)) s ≠ .crashed) :
+    LoopRefinesOutcome tys ty_len nodes roots node_len witness_bits word_bits
+      cells rf wf cs regs rem s hst P 1 (by omega)
+      (Simplicity.BitMachine.exec (Simplicity.BitMachine.translate js env (.jet j)) s) := by
+  have hstP : RefinesState cells rf wf { regs with stack_len := iP } s := hst.with_stack_len iP
+  have hjet_ref := exec_jet_refines_exec hjets hwf_ty hstP nd j hsrc_lt htgt_lt
+    hsrc_den htgt_den haux hno_crash
+  cases hex : Simplicity.BitMachine.exec (Simplicity.BitMachine.translate js env (.jet j)) s with
+  | crashed => exact False.elim (hno_crash hex)
+  | aborted =>
+    rw [hex] at hjet_ref
+    have hstep : bit_machine.exec_step tys ty_len nodes roots node_len witness_bits word_bits
+        cells rf wf cs { regs with stack_len := iP } (cs.val[P]'hP_lt) =
+        ok (core.result.Result.Err bit_machine.ExecError.JetFailed, cells, rf, wf, cs,
+          { regs with stack_len := iP }) := by
+      rw [htop_step, exec_step_goto]
+      exact exec_node_op_jet hna hop hjet_ref
+    have hloop_err := exec_into_loop_step_err rem hst_len hP_lt hfuel iP hiP hstep
+    exact ⟨cells, rf, wf, cs, { regs with stack_len := iP },
+      bit_machine.ExecError.JetFailed, hloop_err, Or.inr (Or.inr rfl)⟩
+  | running s' =>
+    rw [hex] at hjet_ref
+    obtain ⟨cells1, wf1, c1, hjet_ok, hst1, hclen1, hwf1_len, hc1_val, hwf1_old, hwf1_top, hpres1⟩ :=
+      hjet_ref
+    dsimp only at hc1_val hwf1_old hwf1_top hpres1
+    have hstep : bit_machine.exec_step tys ty_len nodes roots node_len witness_bits word_bits
+        cells rf wf cs { regs with stack_len := iP } (cs.val[P]'hP_lt) =
+        ok (core.result.Result.Ok (), cells1, rf, wf1, cs, { regs with stack_len := iP }) := by
+      rw [htop_step, exec_step_goto]
+      exact exec_node_op_jet hna hop hjet_ok
+    obtain ⟨rem1, hrem1_val, hloop1⟩ := exec_into_loop_step_ok rem hst_len hP_lt hfuel iP hiP hstep
+    simp only [LoopRefinesOutcome]
+    refine ⟨cells1, rf, wf1, cs, { regs with stack_len := iP }, rem1, c1,
+      hloop1, hst1, hclen1, rfl, hwf1_len, rfl, rfl, rfl, rfl, hiP,
+      by omega, by omega, fun k _ => rfl, hwf1_old, hwf1_top, by omega, fun k _ => rfl, ?_⟩
+    intro q _ hq; exact hpres1 q (by omega)
+
+private theorem exec_write_leaf_node_refines
+    {tys : Slice types.TyEntry} {ty_len : Std.Usize}
+    {nodes : Slice node.Node} {roots : Slice node.NodeRoots} {node_len : Std.Usize}
+    {witness_bits word_bits cells : Slice Std.U8}
+    {rf wf : Slice bit_machine.Frame} (cs : Slice bit_machine.CallStep)
+    {regs : bit_machine.Regs} (rem : Std.U32)
+    {s : Simplicity.BitMachine.RunState}
+    (hst : RefinesState cells rf wf regs s)
+    (buf : Slice Std.U8) (off w : Std.U32)
+    (payload : List Simplicity.BitMachine.Cell)
+    (hlen : payload.length = w.val)
+    (hbuf_len : off.val + w.val ≤ 8 * buf.length)
+    (hbuf_u32 : off.val + w.val ≤ U32.max)
+    (hbuf_match : CellsMatch buf off.val payload)
+    {P : Nat} (hst_len : regs.stack_len.val = P + 1) (hP_lt : P < cs.length)
+    (hfuel : 1 ≤ rem.val)
+    (iP : Std.U32) (hiP : iP.val = P)
+    (hstep_of : ∀ {cells1 wf1},
+      bit_machine.write_buf cells wf { regs with stack_len := iP } buf off w =
+        ok (core.result.Result.Ok (), cells1, wf1) →
+      bit_machine.exec_step tys ty_len nodes roots node_len witness_bits word_bits
+        cells rf wf cs { regs with stack_len := iP } (cs.val[P]'hP_lt) =
+        ok (core.result.Result.Ok (), cells1, rf, wf1, cs, { regs with stack_len := iP }))
+    (hno_crash : Simplicity.BitMachine.exec (.writeCells payload) s ≠ .crashed) :
+    LoopRefinesOutcome tys ty_len nodes roots node_len witness_bits word_bits
+      cells rf wf cs regs rem s hst P 1 (by omega)
+      (Simplicity.BitMachine.exec (.writeCells payload) s) := by
+  have hstP : RefinesState cells rf wf { regs with stack_len := iP } s := hst.with_stack_len iP
+  cases hwr_abs : Simplicity.BitMachine.exec (.writeCells payload) s with
+  | crashed => exact False.elim (hno_crash hwr_abs)
+  | aborted => simp only [Simplicity.BitMachine.exec] at hwr_abs; split at hwr_abs <;> cases hwr_abs
+  | running s' =>
+    obtain ⟨cells1, wf1, c1, hwb, hst1, hclen1, hwf1_len, hc1_val, hwf1_old, hwf1_top, hpres1⟩ :=
+      write_buf_refines_exec hstP buf off w payload hlen hbuf_len hbuf_u32 hbuf_match hwr_abs
+    dsimp only at hc1_val hwf1_old hwf1_top hpres1
+    obtain ⟨rem1, hrem1_val, hloop1⟩ :=
+      exec_into_loop_step_ok rem hst_len hP_lt hfuel iP hiP (hstep_of hwb)
+    simp only [LoopRefinesOutcome]
+    refine ⟨cells1, rf, wf1, cs, { regs with stack_len := iP }, rem1, c1,
+      hloop1, hst1, hclen1, rfl, hwf1_len, rfl, rfl, rfl, rfl, hiP,
+      by omega, by omega, fun k _ => rfl, hwf1_old, hwf1_top, by omega, fun k _ => rfl, ?_⟩
+    intro q _ hq; exact hpres1 q (by omega)
+
 private theorem exec_drop_node_refines
     {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
     {ty_len : Std.Usize} {tyDenote : Fin ty_len.val → Simplicity.Ty}
@@ -7156,13 +7262,16 @@ private theorem exec_take_node_refines
       fun q hq1 hq2 => hpres' q (by rw [hct1]; exact hq1) (by simpa only [hwl1] using hq2)⟩
 
 private theorem exec_comp_node_refines
+    {J : Simplicity.Ty → Simplicity.Ty → Type}
+    {jr : Simplicity.Merkle.JetRoot J}
+    {jetId : ∀ {A B : Simplicity.Ty}, J A B → Std.U32}
     {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
     {ty_len : Std.Usize} {tyDenote : Fin ty_len.val → Simplicity.Ty}
     {nodes : Slice node.Node} {roots : Slice node.NodeRoots} {node_len : Std.Usize}
     {srcIdx tgtIdx : Fin node_len.val → Fin ty_len.val}
     {denote : (i : Fin node_len.val) →
-      Simplicity.Term (fun _ _ => PEmpty) (tyDenote (srcIdx i)) (tyDenote (tgtIdx i))}
-    (hwf : WfNodeArena Simplicity.Merkle.JetRoot.empty (fun j => nomatch j)
+      Simplicity.Term J (tyDenote (srcIdx i)) (tyDenote (tgtIdx i))}
+    (hwf : WfNodeArena jr jetId
       tys tmrs ty_len.val tyDenote nodes roots node_len.val srcIdx tgtIdx denote)
     {witness_bits word_bits cells : Slice Std.U8}
     {rf wf : Slice bit_machine.Frame} (cs : Slice bit_machine.CallStep)
@@ -7253,17 +7362,21 @@ private theorem exec_comp_node_refines
 /-! #### Main compositional `exec_into_loop` refinement theorem (all 16 combinators) -/
 
 /-- Compositional simulation of `bit_machine.exec_into_loop` against
-`Simplicity.BitMachine.exec (Simplicity.BitMachine.translate JetSem.empty () (denote i))`
-over any preserved call-stack prefix `cs[0..P)`, proved by strong induction on
-the topological node index `i.val`. -/
+`Simplicity.BitMachine.exec (Simplicity.BitMachine.translate js env (denote i))`
+over any preserved call-stack prefix `cs[0..P)` across all 16 combinators (including `OP_JET`),
+proved by strong induction on the topological node index `i.val`. -/
 private theorem exec_into_loop_goto_refines_translate
+    {J : Simplicity.Ty → Simplicity.Ty → Type} {Env : Type}
+    {js : Simplicity.JetSem J Env} {env : Env}
+    {jetId : ∀ {A B : Simplicity.Ty}, J A B → Std.U32}
+    (hjets : CoreJetCompatible js env jetId)
     {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
     {ty_len : Std.Usize} {tyDenote : Fin ty_len.val → Simplicity.Ty}
     {nodes : Slice node.Node} {roots : Slice node.NodeRoots} {node_len : Std.Usize}
     {srcIdx tgtIdx : Fin node_len.val → Fin ty_len.val}
     {denote : (i : Fin node_len.val) →
-      Simplicity.Term (fun _ _ => PEmpty) (tyDenote (srcIdx i)) (tyDenote (tgtIdx i))}
-    (hwf : WfNodeArena Simplicity.Merkle.JetRoot.empty (fun j => nomatch j)
+      Simplicity.Term J (tyDenote (srcIdx i)) (tyDenote (tgtIdx i))}
+    (hwf : WfNodeArena js.toJetRoot jetId
       tys tmrs ty_len.val tyDenote nodes roots node_len.val srcIdx tgtIdx denote)
     {witness_bits word_bits : Slice Std.U8}
     (hpay : PayloadsWf tyDenote nodes node_len.val srcIdx tgtIdx denote
@@ -7285,13 +7398,11 @@ private theorem exec_into_loop_goto_refines_translate
       P + maxStack (denote ⟨idxNat, hi⟩) ≤ min cs.length U32.max →
       execSteps (denote ⟨idxNat, hi⟩) ≤ rem.val →
       Simplicity.BitMachine.exec
-        (Simplicity.BitMachine.translate (Simplicity.JetSem.empty (Env := Unit)) ()
-          (denote ⟨idxNat, hi⟩)) s ≠ .crashed →
+        (Simplicity.BitMachine.translate js env (denote ⟨idxNat, hi⟩)) s ≠ .crashed →
       LoopRefinesOutcome tys ty_len nodes roots node_len witness_bits word_bits
         cells rf wf cs regs rem s hst P (execSteps (denote ⟨idxNat, hi⟩)) (by omega)
         (Simplicity.BitMachine.exec
-          (Simplicity.BitMachine.translate (Simplicity.JetSem.empty (Env := Unit)) ()
-            (denote ⟨idxNat, hi⟩)) s) := by
+          (Simplicity.BitMachine.translate js env (denote ⟨idxNat, hi⟩)) s) := by
   intro idxNat
   induction idxNat using Nat.strongRecOn with
   | ind idxNat ih =>
@@ -7551,7 +7662,7 @@ private theorem exec_into_loop_goto_refines_translate
       simp only [maxStack_castTerm, maxStack] at hcap_stack
       simp only [execSteps_castTerm, execSteps] at hfuel
       simp only [translate_castTerm, execSteps_castTerm, Simplicity.BitMachine.translate, execSteps,
-        jetSem_empty_toJetRoot, cmr_castTerm] at hno_crash ⊢
+        cmr_castTerm] at hno_crash ⊢
       rw [show (Simplicity.Ty.prod (.word 8) (tyDenote (srcIdx ⟨idxNat, hi⟩))).bitSize +
             (Simplicity.Ty.prod B C).bitSize =
             256 + (tyDenote (srcIdx ⟨idxNat, hi⟩)).bitSize + (B.bitSize + C.bitSize) by
@@ -7565,7 +7676,7 @@ private theorem exec_into_loop_goto_refines_translate
         exact exec_node_op_disconnect hna hop
       generalize hcmr_eq : Simplicity.BitMachine.encode
         ((Simplicity.Ty.wordEquiv 8).invFun
-          (Simplicity.Merkle.cmr Simplicity.Merkle.JetRoot.empty
+          (Simplicity.Merkle.cmr js.toJetRoot
             (denote ⟨nd.right.val, Nat.lt_trans ht_lt hi⟩)).toBitVec) = cmrCells at hno_crash ⊢
       refine exec_disconnect_node_refines hwf cs rem hst nd (Nat.lt_trans hs_lt hi) (Nat.lt_trans ht_lt hi)
         hsrc_lt hsrc_den hsSrc hsTgt hst_len hP_lt (by omega) (by omega) (by omega) hfuel iP hiP hstep_disc
@@ -7589,34 +7700,16 @@ private theorem exec_into_loop_goto_refines_translate
       simp only [Simplicity.BitMachine.translate, execSteps] at hcap_cells hcap_frames hcap_stack hfuel hno_crash ⊢
       obtain ⟨hnd_r, hwb_len, hwb_u32, hwb_match⟩ :=
         hpay.witness_wf ⟨idxNat, hi⟩ (Nat.lt_of_lt_of_le hi hwf.len_le_nodes) b hop htm_eq
-      change nd.right.val = (tyDenote (tgtIdx ⟨idxNat, hi⟩)).bitSize at hnd_r
-      change nd.left.val + nd.right.val ≤ 8 * witness_bits.length at hwb_len
-      change nd.left.val + nd.right.val ≤ U32.max at hwb_u32
-      change CellsMatch witness_bits nd.left.val (Simplicity.BitMachine.encode b) at hwb_match
       obtain ⟨w, hw, hw_val⟩ := ty_width_wf hwf.wf_ty htgt_lt
       have hw_eq : w.val = (tyDenote (tgtIdx ⟨idxNat, hi⟩)).bitSize := by rw [hw_val, htgt_den]
-      have hnd_r_eq : nd.right = w := by rw [u32_eq_iff]; omega
-      cases hwr_abs : Simplicity.BitMachine.exec (.writeCells (Simplicity.BitMachine.encode b)) s with
-      | crashed => exact False.elim (hno_crash hwr_abs)
-      | aborted =>
-        simp only [Simplicity.BitMachine.exec] at hwr_abs; split at hwr_abs <;> cases hwr_abs
-      | running s' =>
-        obtain ⟨cells1, wf1, c1, hwb, hst1, hclen1, hwf1_len, hc1_val, hwf1_old, hwf1_top, hpres1⟩ :=
-          write_buf_refines_exec hstP witness_bits nd.left w (Simplicity.BitMachine.encode b)
-            (by rw [Simplicity.BitMachine.encode_length, hw_eq])
-            (by omega) (by omega) hwb_match hwr_abs
-        dsimp only at hc1_val hwf1_old hwf1_top hpres1
-        have hstep : bit_machine.exec_step tys ty_len nodes roots node_len witness_bits word_bits
-            cells rf wf cs { regs with stack_len := iP } (cs.val[P]'hP_lt) =
-            ok (core.result.Result.Ok (), cells1, rf, wf1, cs, { regs with stack_len := iP }) := by
-          rw [htop_step, exec_step_goto]
-          exact exec_node_op_witness hna hop hw hnd_r_eq hwb
-        obtain ⟨rem1, hrem1_val, hloop1⟩ := exec_into_loop_step_ok rem hst_len hP_lt (by omega) iP hiP hstep
-        simp only [LoopRefinesOutcome]
-        refine ⟨cells1, rf, wf1, cs, { regs with stack_len := iP }, rem1, c1,
-          hloop1, hst1, hclen1, rfl, hwf1_len, rfl, rfl, rfl, rfl, hiP,
-          by omega, by omega, fun k _ => rfl, hwf1_old, hwf1_top, by omega, fun k _ => rfl, ?_⟩
-        intro q _ hq; exact hpres1 q (by omega)
+      have hnd_r_eq : nd.right = w := by rw [u32_eq_iff]; change nd.right.val = _ at hnd_r; omega
+      exact exec_write_leaf_node_refines cs rem hst witness_bits nd.left w
+        (Simplicity.BitMachine.encode b) (by rw [Simplicity.BitMachine.encode_length, hw_eq])
+        (by change nd.left.val + nd.right.val ≤ _ at hwb_len; rw [hnd_r_eq] at hwb_len; exact hwb_len)
+        (by change nd.left.val + nd.right.val ≤ _ at hwb_u32; rw [hnd_r_eq] at hwb_u32; exact hwb_u32)
+        hwb_match hst_len hP_lt hfuel iP hiP
+        (fun hwb => by rw [htop_step, exec_step_goto]; exact exec_node_op_witness hna hop hw hnd_r_eq hwb)
+        hno_crash
     -- 14. FAIL
     | fail h1 h2 hop _ _ _ =>
       simp only [Simplicity.BitMachine.translate, Simplicity.BitMachine.exec, execSteps] at hfuel ⊢
@@ -7628,68 +7721,58 @@ private theorem exec_into_loop_goto_refines_translate
         exact exec_node_op_fail hna hop
       have hloop_err := exec_into_loop_step_err rem hst_len hP_lt (by omega) iP hiP hstep
       exact ⟨cells, rf, wf, cs, { regs with stack_len := iP },
-        bit_machine.ExecError.FailNode, hloop_err, Or.inr rfl⟩
+        bit_machine.ExecError.FailNode, hloop_err, Or.inr (Or.inl rfl)⟩
     -- 15. WORD
     | word wval hn hsrc_c htgt_c hop _ =>
       simp only [translate_castTerm, extraCells_castTerm, extraFrames_castTerm, maxStack_castTerm,
         execSteps_castTerm, Simplicity.BitMachine.translate, execSteps] at hcap_cells hcap_frames hcap_stack hfuel hno_crash ⊢
       obtain ⟨hwb_len, hwb_u32, hwb_match⟩ :=
         hpay.word_wf ⟨idxNat, hi⟩ (Nat.lt_of_lt_of_le hi hwf.len_le_nodes) nd.aux0.val wval hsrc_c htgt_c hop htm_eq
-      change nd.left.val + 2 ^ nd.aux0.val ≤ 8 * word_bits.length at hwb_len
-      change nd.left.val + 2 ^ nd.aux0.val ≤ U32.max at hwb_u32
-      change CellsMatch word_bits nd.left.val
-        (Simplicity.BitMachine.encode ((Simplicity.Ty.wordEquiv nd.aux0.val).invFun wval)) at hwb_match
       obtain ⟨w, hw, hw_val⟩ := ty_width_wf hwf.wf_ty htgt_lt
       have hw_eq : w.val = 2 ^ nd.aux0.val := by
         rw [hw_val, htgt_den, ← htgt_c, Simplicity.Ty.word_bitSize]
-      cases hwr_abs : Simplicity.BitMachine.exec
-          (.writeCells (Simplicity.BitMachine.encode ((Simplicity.Ty.wordEquiv nd.aux0.val).invFun wval))) s with
-      | crashed => exact False.elim (hno_crash hwr_abs)
-      | aborted =>
-        simp only [Simplicity.BitMachine.exec] at hwr_abs; split at hwr_abs <;> cases hwr_abs
-      | running s' =>
-        obtain ⟨cells1, wf1, c1, hwb, hst1, hclen1, hwf1_len, hc1_val, hwf1_old, hwf1_top, hpres1⟩ :=
-          write_buf_refines_exec hstP word_bits nd.left w
-            (Simplicity.BitMachine.encode ((Simplicity.Ty.wordEquiv nd.aux0.val).invFun wval))
-            (by rw [Simplicity.BitMachine.encode_word_length, hw_eq])
-            (by omega) (by omega) hwb_match hwr_abs
-        dsimp only at hc1_val hwf1_old hwf1_top hpres1
-        have hstep : bit_machine.exec_step tys ty_len nodes roots node_len witness_bits word_bits
-            cells rf wf cs { regs with stack_len := iP } (cs.val[P]'hP_lt) =
-            ok (core.result.Result.Ok (), cells1, rf, wf1, cs, { regs with stack_len := iP }) := by
-          rw [htop_step, exec_step_goto]
-          exact exec_node_op_word hna hop hw hwb
-        obtain ⟨rem1, hrem1_val, hloop1⟩ := exec_into_loop_step_ok rem hst_len hP_lt (by omega) iP hiP hstep
-        simp only [LoopRefinesOutcome]
-        refine ⟨cells1, rf, wf1, cs, { regs with stack_len := iP }, rem1, c1,
-          hloop1, hst1, hclen1, rfl, hwf1_len, rfl, rfl, rfl, rfl, hiP,
-          by omega, by omega, fun k _ => rfl, hwf1_old, hwf1_top, by omega, fun k _ => rfl, ?_⟩
-        intro q _ hq; exact hpres1 q (by omega)
+      exact exec_write_leaf_node_refines cs rem hst word_bits nd.left w
+        (Simplicity.BitMachine.encode ((Simplicity.Ty.wordEquiv nd.aux0.val).invFun wval))
+        (by rw [Simplicity.BitMachine.encode_word_length, hw_eq])
+        (by change nd.left.val + 2 ^ nd.aux0.val ≤ _ at hwb_len; omega)
+        (by change nd.left.val + 2 ^ nd.aux0.val ≤ _ at hwb_u32; omega)
+        hwb_match hst_len hP_lt hfuel iP hiP
+        (fun hwb => by rw [htop_step, exec_step_goto]; exact exec_node_op_word hna hop hw hwb)
+        hno_crash
     -- 16. JET
-    | jet j _ _ _ _ => exact nomatch j
+    | jet j hop _ _ haux =>
+      simp only [execSteps] at hfuel ⊢
+      exact exec_jet_node_refines hjets cs rem hwf.wf_ty hst nd hna hop j
+        hsrc_lt htgt_lt hsrc_den htgt_den haux hst_len hP_lt htop_step hfuel iP hiP hno_crash
 
 /-! ### 8. Headline End-to-End Semantic Refinement, Bounds Composition, and Non-Vacuity -/
 
 /-- **End-to-End Bit Machine Semantic Refinement (`bit_machine.exec_into` refines `Simplicity.eval`)**:
-For any jet-free (`J := fun _ _ => PEmpty`) well-formed DAG node arena with valid witness/word
-payloads (`PayloadsWf`), live `root_idx < node_len`, input `a` encoded in `cells[0 .. A.bitSize)`,
-and caller-allocated buffers satisfying the exact static bounds `(totalCells, totalFrames, maxStack)`
-and step budget `execSteps`:
+For any well-formed DAG node arena over any `CoreJetCompatible js env jetId` jet family
+(all 16 combinators including `OP_JET`: e.g. `PEmpty` via `CoreJetCompatible.empty` or
+`Simplicity.CoreJet` via `CoreJetCompatible.coreJet`) with valid witness/word payloads (`PayloadsWf`),
+live `root_idx < node_len`, input `a` encoded in `cells[0 .. A.bitSize)`, and caller-allocated buffers
+satisfying the exact static bounds `(totalCells, totalFrames, maxStack)` and step budget `execSteps`:
 - `bit_machine.exec_into` NEVER panics and NEVER returns `OutOfBounds`, `InvalidNode`, `FrameOrder`,
-  `StepLimitExceeded`, `UnsupportedJet`, or `JetFailed`;
-- when `Simplicity.eval JetSem.empty () (denote root) a = some b`, it returns `Ok outFrame` with
+  `StepLimitExceeded`, or `UnsupportedJet`;
+- when `Simplicity.eval js env (denote root) a = some b`, it returns `Ok outFrame` with
   `outFrame = { start := A.bitSize, cursor := A.bitSize + B.bitSize, end := A.bitSize + B.bitSize, _pad := 0 }`,
-  preserving buffer lengths, and `cells'` holds `Simplicity.BitMachine.encode b` at bit offset `A.bitSize`;
-- when `Simplicity.eval JetSem.empty () (denote root) a = none`, it aborts cleanly with
-  `Err ExecError.AssertFailed ∨ Err ExecError.FailNode`. -/
+  preserving buffer lengths, and `cells'` holds `Simplicity.BitMachine.encode b` at bit offset `A.bitSize`
+  while preserving all input cells `[0 .. A.bitSize)`;
+- when `Simplicity.eval js env (denote root) a = none`, it aborts cleanly with
+  `Err ExecError.AssertFailed ∨ Err ExecError.FailNode ∨ Err ExecError.JetFailed`. -/
 theorem exec_into_refines_eval
+    {J : Simplicity.Ty → Simplicity.Ty → Type} {Env : Type}
+    {js : Simplicity.JetSem J Env} {env : Env}
+    {jetId : ∀ {A B : Simplicity.Ty}, J A B → Std.U32}
+    (hjets : CoreJetCompatible js env jetId)
     {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
     {ty_len : Std.Usize} {tyDenote : Fin ty_len.val → Simplicity.Ty}
     {nodes : Slice node.Node} {roots : Slice node.NodeRoots} {node_len : Std.Usize}
     {srcIdx tgtIdx : Fin node_len.val → Fin ty_len.val}
     {denote : (i : Fin node_len.val) →
-      Simplicity.Term (fun _ _ => PEmpty) (tyDenote (srcIdx i)) (tyDenote (tgtIdx i))}
-    (hwf : WfNodeArena Simplicity.Merkle.JetRoot.empty (fun j => nomatch j)
+      Simplicity.Term J (tyDenote (srcIdx i)) (tyDenote (tgtIdx i))}
+    (hwf : WfNodeArena js.toJetRoot jetId
       tys tmrs ty_len.val tyDenote nodes roots node_len.val srcIdx tgtIdx denote)
     {witness_bits word_bits : Slice Std.U8}
     (hpay : PayloadsWf tyDenote nodes node_len.val srcIdx tgtIdx denote
@@ -7712,8 +7795,7 @@ theorem exec_into_refines_eval
       bit_machine.exec_into tys ty_len nodes roots node_len root_idx witness_bits word_bits
         cells read_frames write_frames call_stack max_steps =
         ok (res, cells', rf', wf', cs') ∧
-      match Simplicity.eval (Simplicity.JetSem.empty (Env := Unit)) ()
-          (denote ⟨root_idx.val, hroot⟩) a with
+      match Simplicity.eval js env (denote ⟨root_idx.val, hroot⟩) a with
       | some b =>
           ∃ outFrame,
             res = core.result.Result.Ok outFrame ∧
@@ -7735,7 +7817,8 @@ theorem exec_into_refines_eval
               bitAt cells' q = bitAt cells q)
       | none =>
           res = core.result.Result.Err bit_machine.ExecError.AssertFailed ∨
-          res = core.result.Result.Err bit_machine.ExecError.FailNode := by
+          res = core.result.Result.Err bit_machine.ExecError.FailNode ∨
+          res = core.result.Result.Err bit_machine.ExecError.JetFailed := by
   let root : Fin node_len.val := ⟨root_idx.val, hroot⟩
   let A := tyDenote (srcIdx root)
   let B := tyDenote (tgtIdx root)
@@ -7863,15 +7946,15 @@ theorem exec_into_refines_eval
         obtain rfl : j = 0 := by omega
         left; rw [hsR_0, hsW_0] }
   have htc := Simplicity.BitMachine.translate_correct
-    (Simplicity.JetSem.empty (Env := Unit)) () (denote root) a Simplicity.BitMachine.emptyCtx
+    js env (denote root) a Simplicity.BitMachine.emptyCtx
   have hno_crash : Simplicity.BitMachine.exec
-      (Simplicity.BitMachine.translate (Simplicity.JetSem.empty (Env := Unit)) () (denote root)) s0 ≠
+      (Simplicity.BitMachine.translate js env (denote root)) s0 ≠
       .crashed := by
     change Simplicity.BitMachine.exec
-      (Simplicity.BitMachine.translate (Simplicity.JetSem.empty (Env := Unit)) () (denote root))
+      (Simplicity.BitMachine.translate js env (denote root))
       (Simplicity.BitMachine.fillContext Simplicity.BitMachine.emptyCtx (Simplicity.BitMachine.localBegin B a)) ≠ _
-    rw [htc]; cases Simplicity.eval (Simplicity.JetSem.empty (Env := Unit)) () (denote root) a <;> simp
-  have hloop_res := exec_into_loop_goto_refines_translate hwf hpay root_idx.val hroot root_idx rfl
+    rw [htc]; cases Simplicity.eval js env (denote root) a <;> simp
+  have hloop_res := exec_into_loop_goto_refines_translate hjets hwf hpay root_idx.val hroot root_idx rfl
     cells sR sW sCS regs0 max_steps s0 0 hst0 rfl (by omega) hsCS_0
     (by dsimp only [A, B, root] at hcap_cells hs0_cells; rw [hs0_cells]; omega)
     (by dsimp only [root] at hcap_frames; rw [hs0_frames, hsR_len, hsW_len]; omega)
@@ -7911,21 +7994,21 @@ theorem exec_into_refines_eval
         slice_update_ok write_frames 0#usize fW0 hwf0, bind_tc_ok,
         slice_update_ok call_stack 0#usize csStep0 hcs0, bind_tc_ok]
     rfl
-  cases heval : Simplicity.eval (Simplicity.JetSem.empty (Env := Unit)) () (denote ⟨root_idx.val, hroot⟩) a with
+  cases heval : Simplicity.eval js env (denote ⟨root_idx.val, hroot⟩) a with
   | none =>
     have htr_abort : Simplicity.BitMachine.exec
-        (Simplicity.BitMachine.translate (Simplicity.JetSem.empty (Env := Unit)) () (denote root)) s0 = .aborted := by
+        (Simplicity.BitMachine.translate js env (denote root)) s0 = .aborted := by
       change Simplicity.BitMachine.exec _ (Simplicity.BitMachine.fillContext _ _) = _
       rw [htc, heval]
     rw [htr_abort] at hloop_res
     simp only [LoopRefinesOutcome] at hloop_res
     obtain ⟨c', rf', wf', cs', rg', e, hloop_err, he_err⟩ := hloop_res
     refine ⟨core.result.Result.Err e, c', rf', wf', cs', ?_,
-      he_err.imp (fun h => by rw [h]) (fun h => by rw [h])⟩
+      he_err.imp (fun h => by rw [h]) (fun h => h.imp (fun h => by rw [h]) (fun h => by rw [h]))⟩
     rw [hpre, hloop_err, bind_tc_ok]; rfl
   | some b =>
     have htr_run : Simplicity.BitMachine.exec
-        (Simplicity.BitMachine.translate (Simplicity.JetSem.empty (Env := Unit)) () (denote root)) s0 =
+        (Simplicity.BitMachine.translate js env (denote root)) s0 =
         .running (Simplicity.BitMachine.fillContext Simplicity.BitMachine.emptyCtx
           (Simplicity.BitMachine.localEnd a b)) := by
       change Simplicity.BitMachine.exec _ (Simplicity.BitMachine.fillContext _ _) = _
@@ -8078,25 +8161,32 @@ theorem execSteps_le_costBound_div_20_add_one {J : Simplicity.Ty → Simplicity.
 /-- **End-to-End Composition with Static Resource Analysis**:
 Composes `Verification.Analysis.{compute_bounds_into_refines, total_cells_refines, total_frames_refines}`
 with `exec_into_refines_eval`. If `compute_bounds_into`, `total_cells`, and `total_frames`
-succeed for a live root node in a well-formed jet-free DAG arena and the caller sizes
+succeed for a live root node in a well-formed DAG arena over any `CoreJetCompatible js env jetId`
+jet family with cost table `hjc : JetCostsWf jetId jc jet_costs` and the caller sizes
 `cells`, `read_frames`, `write_frames`, and `call_stack` to `(tc, tf, bRoot.max_stack)` with
 sufficient step fuel (`hfuel`), then `bit_machine.exec_into` refines `Simplicity.eval` end-to-end
 with zero panics and zero resource/framing/fuel errors (see `exec_into_with_computed_bounds_of_cost`
 for a purely Rust-computable fuel bound `bRoot.cost / 20 + 1`). -/
 theorem exec_into_with_computed_bounds
+    {J : Simplicity.Ty → Simplicity.Ty → Type} {Env : Type}
+    {js : Simplicity.JetSem J Env} {env : Env}
+    {jetId : ∀ {A B : Simplicity.Ty}, J A B → Std.U32}
+    {jc : Simplicity.StaticAnalysis.JetCost J}
+    (hjets : CoreJetCompatible js env jetId)
     {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
     {ty_len : Std.Usize} {tyDenote : Fin ty_len.val → Simplicity.Ty}
     {nodes : Slice node.Node} {roots : Slice node.NodeRoots} {node_len : Std.Usize}
     {srcIdx tgtIdx : Fin node_len.val → Fin ty_len.val}
     {denote : (i : Fin node_len.val) →
-      Simplicity.Term (fun _ _ => PEmpty) (tyDenote (srcIdx i)) (tyDenote (tgtIdx i))}
-    (hwf : WfNodeArena Simplicity.Merkle.JetRoot.empty (fun j => nomatch j)
+      Simplicity.Term J (tyDenote (srcIdx i)) (tyDenote (tgtIdx i))}
+    (hwf : WfNodeArena js.toJetRoot jetId
       tys tmrs ty_len.val tyDenote nodes roots node_len.val srcIdx tgtIdx denote)
     {witness_bits word_bits : Slice Std.U8}
     (hpay : PayloadsWf tyDenote nodes node_len.val srcIdx tgtIdx denote
       witness_bits word_bits)
     (root_idx : Std.U32) (hroot : root_idx.val < node_len.val)
     (jet_costs : Slice Std.U32)
+    (hjc : JetCostsWf jetId jc jet_costs)
     (bounds bounds' : Slice analysis.NodeBounds)
     (hbounds : node_len.val ≤ bounds.length)
     (hcomp : analysis.compute_bounds_into tys ty_len nodes node_len jet_costs bounds =
@@ -8120,8 +8210,7 @@ theorem exec_into_with_computed_bounds
       bit_machine.exec_into tys ty_len nodes roots node_len root_idx witness_bits word_bits
         cells read_frames write_frames call_stack max_steps =
         ok (res, cells', rf', wf', cs') ∧
-      match Simplicity.eval (Simplicity.JetSem.empty (Env := Unit)) ()
-          (denote ⟨root_idx.val, hroot⟩) a with
+      match Simplicity.eval js env (denote ⟨root_idx.val, hroot⟩) a with
       | some b =>
           ∃ outFrame,
             res = core.result.Result.Ok outFrame ∧
@@ -8143,9 +8232,10 @@ theorem exec_into_with_computed_bounds
               bitAt cells' q = bitAt cells q)
       | none =>
           res = core.result.Result.Err bit_machine.ExecError.AssertFailed ∨
-          res = core.result.Result.Err bit_machine.ExecError.FailNode := by
+          res = core.result.Result.Err bit_machine.ExecError.FailNode ∨
+          res = core.result.Result.Err bit_machine.ExecError.JetFailed := by
   obtain ⟨res0, bounds0, hrun0, hlen0, hpost0⟩ :=
-    compute_bounds_into_refines hwf (JetCostsWf.empty jet_costs) bounds hbounds
+    compute_bounds_into_refines hwf hjc bounds hbounds
   rw [hcomp] at hrun0
   injection hrun0 with hpair
   injection hpair with hres_eq hb_eq
@@ -8169,27 +8259,34 @@ theorem exec_into_with_computed_bounds
   have hms_val : (bounds'.val[root_idx.val]'hroot_blt).max_stack.val =
       maxStack (denote ⟨root_idx.val, hroot⟩) := hb_ref0.max_stack
   have hms_u32 := u32_val_le_max (bounds'.val[root_idx.val]'hroot_blt).max_stack
-  exact exec_into_refines_eval hwf hpay root_idx hroot cells read_frames write_frames call_stack
+  exact exec_into_refines_eval hjets hwf hpay root_idx hroot cells read_frames write_frames call_stack
     max_steps a hcells_in (by omega) (by omega) (by omega) hfuel
 
 /-- **Fully Rust-Computable End-to-End Composition**:
 Discharges the step-fuel bound directly from `bRoot.cost` whenever `bRoot.cost < u32::MAX`
 (for example, any consensus-valid program checked by `analysis.is_consensus_cost_valid`):
-passing `max_steps ≥ bRoot.cost / 20 + 1` requires no Spec-level fuel hypothesis. -/
+passing `max_steps ≥ bRoot.cost / 20 + 1` requires no Spec-level fuel hypothesis, across all
+16 combinators including `OP_JET`. -/
 theorem exec_into_with_computed_bounds_of_cost
+    {J : Simplicity.Ty → Simplicity.Ty → Type} {Env : Type}
+    {js : Simplicity.JetSem J Env} {env : Env}
+    {jetId : ∀ {A B : Simplicity.Ty}, J A B → Std.U32}
+    {jc : Simplicity.StaticAnalysis.JetCost J}
+    (hjets : CoreJetCompatible js env jetId)
     {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
     {ty_len : Std.Usize} {tyDenote : Fin ty_len.val → Simplicity.Ty}
     {nodes : Slice node.Node} {roots : Slice node.NodeRoots} {node_len : Std.Usize}
     {srcIdx tgtIdx : Fin node_len.val → Fin ty_len.val}
     {denote : (i : Fin node_len.val) →
-      Simplicity.Term (fun _ _ => PEmpty) (tyDenote (srcIdx i)) (tyDenote (tgtIdx i))}
-    (hwf : WfNodeArena Simplicity.Merkle.JetRoot.empty (fun j => nomatch j)
+      Simplicity.Term J (tyDenote (srcIdx i)) (tyDenote (tgtIdx i))}
+    (hwf : WfNodeArena js.toJetRoot jetId
       tys tmrs ty_len.val tyDenote nodes roots node_len.val srcIdx tgtIdx denote)
     {witness_bits word_bits : Slice Std.U8}
     (hpay : PayloadsWf tyDenote nodes node_len.val srcIdx tgtIdx denote
       witness_bits word_bits)
     (root_idx : Std.U32) (hroot : root_idx.val < node_len.val)
     (jet_costs : Slice Std.U32)
+    (hjc : JetCostsWf jetId jc jet_costs)
     (bounds bounds' : Slice analysis.NodeBounds)
     (hbounds : node_len.val ≤ bounds.length)
     (hcomp : analysis.compute_bounds_into tys ty_len nodes node_len jet_costs bounds =
@@ -8214,8 +8311,7 @@ theorem exec_into_with_computed_bounds_of_cost
       bit_machine.exec_into tys ty_len nodes roots node_len root_idx witness_bits word_bits
         cells read_frames write_frames call_stack max_steps =
         ok (res, cells', rf', wf', cs') ∧
-      match Simplicity.eval (Simplicity.JetSem.empty (Env := Unit)) ()
-          (denote ⟨root_idx.val, hroot⟩) a with
+      match Simplicity.eval js env (denote ⟨root_idx.val, hroot⟩) a with
       | some b =>
           ∃ outFrame,
             res = core.result.Result.Ok outFrame ∧
@@ -8237,9 +8333,10 @@ theorem exec_into_with_computed_bounds_of_cost
               bitAt cells' q = bitAt cells q)
       | none =>
           res = core.result.Result.Err bit_machine.ExecError.AssertFailed ∨
-          res = core.result.Result.Err bit_machine.ExecError.FailNode := by
+          res = core.result.Result.Err bit_machine.ExecError.FailNode ∨
+          res = core.result.Result.Err bit_machine.ExecError.JetFailed := by
   obtain ⟨res0, bounds0, hrun0, hlen0, hpost0⟩ :=
-    compute_bounds_into_refines hwf (JetCostsWf.empty jet_costs) bounds hbounds
+    compute_bounds_into_refines hwf hjc bounds hbounds
   rw [hcomp] at hrun0
   injection hrun0 with hpair
   injection hpair with hres_eq hb_eq
@@ -8250,15 +8347,14 @@ theorem exec_into_with_computed_bounds_of_cost
   rw [List.getElem?_eq_getElem hroot_blt] at hbRoot_get
   injection hbRoot_get with hb_eq2
   subst hb_eq2
-  have hcost_eq : Simplicity.StaticAnalysis.costBound Simplicity.StaticAnalysis.JetCost.empty
+  have hcost_eq : Simplicity.StaticAnalysis.costBound jc
       (denote ⟨root_idx.val, hroot⟩) = (bounds'.val[root_idx.val]'hroot_blt).cost.val := by
     have hc := hb_ref0.cost
     simp only [Nat.min_def] at hc
     split at hc <;> omega
-  have hstep_le := execSteps_le_costBound_div_20_add_one Simplicity.StaticAnalysis.JetCost.empty
-    (denote ⟨root_idx.val, hroot⟩)
-  exact exec_into_with_computed_bounds hwf hpay root_idx hroot jet_costs bounds bounds' hbounds
-    hcomp (bounds'.val[root_idx.val]'hroot_blt)
+  have hstep_le := execSteps_le_costBound_div_20_add_one jc (denote ⟨root_idx.val, hroot⟩)
+  exact exec_into_with_computed_bounds hjets hwf hpay root_idx hroot jet_costs hjc bounds bounds'
+    hbounds hcomp (bounds'.val[root_idx.val]'hroot_blt)
     (List.getElem?_eq_getElem hroot_blt) tc tf htc htf
     cells read_frames write_frames call_stack max_steps a hcells_in
     hsz_cells hsz_frames hsz_stack (by omega)
@@ -8315,9 +8411,10 @@ theorem exec_into_refines_eval_nonvacuous :
       ⟨_, hwfTy1, fun i => by simp [extendDenote]⟩
     obtain ⟨resNd, nodes1, roots1, nodeLen1, _, hspecNd⟩ :=
       node_push_iden_refines (J := fun _ _ => PEmpty)
-        (jr := Simplicity.Merkle.JetRoot.empty) (jetId := fun j => nomatch j)
+        (jr := (Simplicity.JetSem.empty (Env := Unit)).toJetRoot) (jetId := fun j => nomatch j)
         tyLen1 0#usize
-        (WfNodeArena.empty Simplicity.Merkle.JetRoot.empty (fun j => nomatch j) hwfTy1' nodes0 roots0)
+        (WfNodeArena.empty (Simplicity.JetSem.empty (Env := Unit)).toJetRoot (fun j => nomatch j)
+          hwfTy1' nodes0 roots0)
         0#u32
     cases resNd with
     | Err e =>
@@ -8391,8 +8488,8 @@ theorem exec_into_refines_eval_nonvacuous :
         rw [hden0_eq, execSteps_castTerm]
         simp [execSteps]
       obtain ⟨res, cells', rf', wf', cs', hexec, hmatch⟩ :=
-        exec_into_refines_eval hwfNd1 hpay 0#u32 hroot0 emptyBytes rf0 wf0 cs0 1#u32 aIn
-          hcells_in hcap_cells hcap_frames hcap_stack hfuel
+        exec_into_refines_eval (CoreJetCompatible.empty ()) hwfNd1 hpay 0#u32 hroot0
+          emptyBytes rf0 wf0 cs0 1#u32 aIn hcells_in hcap_cells hcap_frames hcap_stack hfuel
       have heval_some : ∃ b,
           Simplicity.eval (Simplicity.JetSem.empty (Env := Unit)) () (denote1 r0) aIn = some b := by
         have htr : ∀ {A B : Simplicity.Ty} (hA : .unit = A) (hB : .unit = B) (x : A.Sem),
@@ -8416,5 +8513,301 @@ theorem exec_into_refines_eval_nonvacuous :
       rw [hout_eq] at hexec
       exact ⟨tys1, tyLen1, nodes1, roots1, nodeLen1, emptyBytes, emptyBytes, emptyBytes,
         rf0, wf0, cs0, cells', rf', wf', cs', hexec⟩
+
+/-- **End-to-End `CoreJet` Non-Vacuity (`exec_into_with_computed_bounds_of_cost` with real jets)**:
+Builds a concrete 2-type (`unit`, `2 = unit + unit`), 1-node (`CoreJet.verify`) arena via
+`ty_push_unit_refines`, `ty_push_sum_refines`, and `node_push_jet_refines`, computes its static
+bounds against `jets.core.CORE_JET_COSTS` via `compute_bounds_into_ok_of_fit`, and instantiates
+`exec_into_with_computed_bounds_of_cost` with `CoreJetCompatible.coreJet` on BOTH:
+- input `1` (`0x80`), yielding `Ok { start := 1, cursor := 1, end := 1, _pad := 0 }`;
+- input `0` (`0x00`), cleanly aborting via `Err AssertFailed ∨ Err FailNode ∨ Err JetFailed`. -/
+theorem exec_into_refines_eval_coreJet_nonvacuous :
+    ∃ (tys : Slice types.TyEntry) (ty_len : Std.Usize)
+      (nodes : Slice node.Node) (roots : Slice node.NodeRoots) (node_len : Std.Usize)
+      (witness_bits word_bits cells_ok cells_fail : Slice Std.U8)
+      (rf wf : Slice bit_machine.Frame) (cs : Slice bit_machine.CallStep)
+      (cells1 cells2 : Slice Std.U8) (rf1 rf2 wf1 wf2 : Slice bit_machine.Frame)
+      (cs1 cs2 : Slice bit_machine.CallStep) (e : bit_machine.ExecError),
+      bit_machine.exec_into tys ty_len nodes roots node_len 0#u32 witness_bits word_bits
+        cells_ok rf wf cs 8#u32 =
+        ok (core.result.Result.Ok
+          { start := 1#u32, cursor := 1#u32, «end» := 1#u32, _pad := 0#u32 },
+          cells1, rf1, wf1, cs1) ∧
+      bit_machine.exec_into tys ty_len nodes roots node_len 0#u32 witness_bits word_bits
+        cells_fail rf wf cs 8#u32 =
+        ok (core.result.Result.Err e, cells2, rf2, wf2, cs2) ∧
+      (e = bit_machine.ExecError.AssertFailed ∨ e = bit_machine.ExecError.FailNode ∨
+        e = bit_machine.ExecError.JetFailed) := by
+  have h2_usize : 2 ≤ Usize.max := by
+    rcases Usize.bounds_eq with h | h <;> rw [h]
+    · rw [U32.max_eq]; omega
+    · rw [U64.max_eq]; omega
+  let dTy : types.TyEntry := { tag := 0#u32, left := 0#u32, right := 0#u32, bit_width := 0#u32 }
+  let dB32 : Array Std.U8 32#usize := ⟨List.replicate 32 0#u8, by simp⟩
+  let dNd : node.Node :=
+    { op := 0#u32, left := 0#u32, right := 0#u32, src_ty := 0#u32, tgt_ty := 0#u32,
+      aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32 }
+  let dRt : node.NodeRoots := { cmr := dB32, imr := dB32, ihr := dB32, amr := dB32 }
+  let dFr : bit_machine.Frame := { start := 0#u32, cursor := 0#u32, «end» := 0#u32, _pad := 0#u32 }
+  let dSt : bit_machine.CallStep := { tag := 0#u32, arg := 0#u32 }
+  let dBd : analysis.NodeBounds :=
+    { cost := 0#u32, extra_cells := 0#u32, extra_frames := 0#u32, max_stack := 0#u32 }
+  let tys0 : Slice types.TyEntry := ⟨[dTy, dTy], by show 2 ≤ Usize.max; omega⟩
+  let tmrs0 : Slice (Array Std.U8 32#usize) := ⟨[dB32, dB32], by show 2 ≤ Usize.max; omega⟩
+  let nodes0 : Slice node.Node := ⟨[dNd], by show 1 ≤ Usize.max; omega⟩
+  let roots0 : Slice node.NodeRoots := ⟨[dRt], by show 1 ≤ Usize.max; omega⟩
+  let bounds0 : Slice analysis.NodeBounds := ⟨[dBd], by show 1 ≤ Usize.max; omega⟩
+  let emptyBytes : Slice Std.U8 := ⟨[], Nat.zero_le _⟩
+  let cellsOk : Slice Std.U8 := ⟨[0x80#u8], by show 1 ≤ Usize.max; omega⟩
+  let cellsFail : Slice Std.U8 := ⟨[0x00#u8], by show 1 ≤ Usize.max; omega⟩
+  let rf0 : Slice bit_machine.Frame := ⟨[dFr, dFr], by show 2 ≤ Usize.max; omega⟩
+  let wf0 : Slice bit_machine.Frame := ⟨[dFr, dFr], by show 2 ≤ Usize.max; omega⟩
+  let cs0 : Slice bit_machine.CallStep := ⟨[dSt], by show 1 ≤ Usize.max; omega⟩
+  -- Type 0: unit
+  obtain ⟨resTy1, tys1, tmrs1, tyLen1, _, htys1_len, htmrs1_len, hspecTy1⟩ :=
+    ty_push_unit_refines tys0 tmrs0 0#usize (fun i => Fin.elim0 i) (WfTyArena.empty tys0 tmrs0)
+  cases resTy1 with
+  | Err _ =>
+    obtain ⟨_, hnocap, _, _, _⟩ := hspecTy1
+    exact False.elim (hnocap ⟨by change 0 < 2; omega, by change 0 < 2; omega, Nat.zero_le _⟩)
+  | Ok _ =>
+    obtain ⟨htyLen1, _, _, _, _, _, hwfTy1⟩ := hspecTy1
+    have htyLen1_val : tyLen1.val = 1 := by simpa using htyLen1
+    obtain ⟨tyDen1, hwfTy1', htyDen1_all⟩ :
+        ∃ (tyDen1 : Fin tyLen1.val → Simplicity.Ty),
+          WfTyArena tys1 tmrs1 tyLen1.val tyDen1 ∧ ∀ i, tyDen1 i = .unit :=
+      ⟨_, hwfTy1, fun i => by simp [extendDenote]⟩
+    -- Type 1: sum unit unit = word 0
+    obtain ⟨resTy2, tys2, tmrs2, tyLen2, _, _, _, hspecTy2⟩ :=
+      ty_push_sum_refines tys1 tmrs1 tyLen1 tyDen1 hwfTy1' 0#u32 0#u32
+    cases resTy2 with
+    | Err _ =>
+      obtain ⟨hnocap, _, _, _⟩ := hspecTy2
+      exfalso; apply hnocap
+      refine ⟨by change 0 < tyLen1.val; omega, by change 0 < tyLen1.val; omega, ?_,
+        by rw [htys1_len]; show tyLen1.val < 2; omega,
+        by rw [htmrs1_len]; show tyLen1.val < 2; omega,
+        by rw [u32_max_eq]; omega⟩
+      rw [htyDen1_all]
+      show (Simplicity.Ty.sum .unit .unit).bitSize ≤ types.MAX_CELLS.val
+      unfold types.MAX_CELLS; decide
+    | Ok _ =>
+      obtain ⟨_, _, htyLen2, _, _, _, _, _, _, hwfTy2⟩ := hspecTy2
+      have htyLen2_val : tyLen2.val = 2 := by omega
+      obtain ⟨tyDen2, hwfTy2', htyDen2_0, htyDen2_1⟩ :
+          ∃ (tyDen2 : Fin tyLen2.val → Simplicity.Ty),
+            WfTyArena tys2 tmrs2 tyLen2.val tyDen2 ∧
+            (∀ h : (0#u32).val < tyLen2.val, tyDen2 ⟨(0#u32).val, h⟩ = .unit) ∧
+            (∀ h : (1#u32).val < tyLen2.val, tyDen2 ⟨(1#u32).val, h⟩ = .word 0) :=
+        ⟨_, hwfTy2,
+         fun h => by simp [extendDenote, htyLen1_val, htyDen1_all],
+         fun h => by simp [extendDenote, htyLen1_val, htyDen1_all, Simplicity.Ty.word, Simplicity.Ty.two]⟩
+      -- Node 0: jet CoreJet.verify
+      let castJet : ∀ {A A' B B' : Simplicity.Ty}, A = A' → B = B' →
+          Simplicity.CoreJet A B → Simplicity.CoreJet A' B'
+        | _, _, _, _, rfl, rfl, j => j
+      have hcastJet_cmr : ∀ {A A' B B' : Simplicity.Ty} (hA : A = A') (hB : B = B')
+          (j : Simplicity.CoreJet A B), (castJet hA hB j).cmr = j.cmr := by
+        intro _ _ _ _ hA hB j; subst hA; subst hB; rfl
+      have hcastJet_id : ∀ {A A' B B' : Simplicity.Ty} (hA : A = A') (hB : B = B')
+          (j : Simplicity.CoreJet A B), coreJetId (castJet hA hB j) = coreJetId j := by
+        intro _ _ _ _ hA hB j; subst hA; subst hB; rfl
+      let verifyCmr : Array Std.U8 32#usize :=
+        jets.core.CORE_JET_CMRS.val[Simplicity.CoreJet.verify.id]'(by
+          rw [jets.core.CORE_JET_CMRS.property]; decide)
+      obtain ⟨resNd, nodes1, roots1, nodeLen1, _, hspecNd⟩ :=
+        node_push_jet_refines (J := Simplicity.CoreJet)
+          (jr := Simplicity.CoreJet.jetSem.toJetRoot) (jetId := coreJetId)
+          tyLen2 0#usize
+          (WfNodeArena.empty Simplicity.CoreJet.jetSem.toJetRoot coreJetId hwfTy2' nodes0 roots0)
+          1#u32 0#u32 (coreJetId Simplicity.CoreJet.verify) verifyCmr
+          (fun hsrc htgt => castJet (htyDen2_1 hsrc).symm (htyDen2_0 htgt).symm Simplicity.CoreJet.verify)
+          (fun hsrc htgt => by
+            show toBytesList verifyCmr = (castJet _ _ Simplicity.CoreJet.verify).cmr.toBytes
+            rw [hcastJet_cmr]
+            exact core_jet_cmrs_getElem Simplicity.CoreJet.verify)
+          (fun hsrc htgt => (hcastJet_id _ _ Simplicity.CoreJet.verify).symm)
+      cases resNd with
+      | Err _ =>
+        obtain ⟨hnocap, _⟩ := hspecNd
+        exfalso; apply hnocap
+        exact ⟨by change 1 < tyLen2.val; omega, by change 0 < tyLen2.val; omega,
+          by change 0 < 1; omega, by change 0 < 1; omega, Nat.zero_le _⟩
+      | Ok _ =>
+        obtain ⟨hsrc1, htgt0, hnodeLen1, srcIdx1, tgtIdx1, denote1, _, ⟨h0_lt, hnd1_0⟩, _, _,
+          _, _, hden1_0, hwfNd1⟩ := hspecNd
+        have hnodeLen1_val : nodeLen1.val = 1 := by simpa using hnodeLen1
+        have hroot0 : (0#u32).val < nodeLen1.val := by change 0 < nodeLen1.val; omega
+        let r0 : Fin nodeLen1.val := ⟨(0#u32).val, hroot0⟩
+        have hsrc_r0 : tyDen2 (srcIdx1 r0) = .word 0 := by
+          have he := hwfNd1.entry_wf r0; dsimp only at he
+          have hnd_eq : nodes1.val[r0.val]'(Nat.lt_of_lt_of_le r0.isLt hwfNd1.len_le_nodes) =
+              nodes1.val[(0#usize).val]'h0_lt := rfl
+          have hst := he.1; rw [hnd_eq, hnd1_0] at hst
+          have hfin : srcIdx1 r0 = ⟨(1#u32).val, hsrc1⟩ := Fin.ext hst.symm
+          rw [hfin]; exact htyDen2_1 hsrc1
+        have htgt_r0 : tyDen2 (tgtIdx1 r0) = .unit := by
+          have he := hwfNd1.entry_wf r0; dsimp only at he
+          have hnd_eq : nodes1.val[r0.val]'(Nat.lt_of_lt_of_le r0.isLt hwfNd1.len_le_nodes) =
+              nodes1.val[(0#usize).val]'h0_lt := rfl
+          have htt := he.2.1; rw [hnd_eq, hnd1_0] at htt
+          have hfin : tgtIdx1 r0 = ⟨(0#u32).val, htgt0⟩ := Fin.ext htt.symm
+          rw [hfin]; exact htyDen2_0 htgt0
+        have hden0_eq : denote1 r0 =
+            castTerm hsrc_r0.symm htgt_r0.symm (.jet Simplicity.CoreJet.verify) := by
+          apply eq_of_heq
+          have hr0_eq : r0 = ⟨(0#usize).val, by omega⟩ := Fin.ext rfl
+          have hden_r0 : HEq (denote1 r0)
+              (.jet (castJet (htyDen2_1 hsrc1).symm (htyDen2_0 htgt0).symm Simplicity.CoreJet.verify) :
+                Simplicity.Term Simplicity.CoreJet _ _) := by
+            rw [hr0_eq]; exact hden1_0
+          have h1 : ∀ {A A' B B' : Simplicity.Ty} (hA : A = A') (hB : B = B')
+              (j : Simplicity.CoreJet A B),
+              HEq (.jet (castJet hA hB j) : Simplicity.Term Simplicity.CoreJet A' B')
+                  (.jet j : Simplicity.Term Simplicity.CoreJet A B) := by
+            intro _ _ _ _ hA hB j; subst hA; subst hB; rfl
+          exact hden_r0.trans
+            ((h1 _ _ Simplicity.CoreJet.verify).trans (castTerm_heq hsrc_r0.symm htgt_r0.symm _).symm)
+        have hpay : PayloadsWf tyDen2 nodes1 nodeLen1.val srcIdx1 tgtIdx1 denote1 emptyBytes emptyBytes := by
+          refine ⟨?_, ?_⟩ <;>
+          · intro i hi
+            have hi0 : i.val = (0#usize).val := by change i.val = 0; omega
+            have hnd_eq : nodes1.val[i.val]'hi = nodes1.val[(0#usize).val]'h0_lt := by congr 1
+            rw [hnd_eq, hnd1_0]
+            first
+            | (intro _ hop _; have hval := congrArg UScalar.val hop
+               rw [op_jet_val, op_witness_val] at hval; omega)
+            | (intro _ _ _ _ hop _; have hval := congrArg UScalar.val hop
+               rw [op_jet_val, op_word_val] at hval; omega)
+        have hfit : ∀ (i : Fin nodeLen1.val), BoundsFitU32 (denote1 i) := by
+          intro i
+          have hir0 : i = r0 := Fin.ext (by change i.val = 0; omega)
+          subst hir0; rw [hden0_eq]
+          refine ⟨?_, ?_, ?_⟩
+          · rw [extraCells_castTerm]; simp [Simplicity.StaticAnalysis.extraCells]
+          · rw [extraFrames_castTerm]; simp [Simplicity.StaticAnalysis.extraFrames]
+          · rw [maxStack_castTerm]; simp [maxStack, u32_max_eq]
+        obtain ⟨bounds', hcomp, hblen', hb_post⟩ :=
+          compute_bounds_into_ok_of_fit hwfNd1 coreJetCosts_wf bounds0
+            (by change nodeLen1.val ≤ 1; omega) hfit
+        have hroot_blt : (0#u32).val < bounds'.val.length := by
+          have hb0 : bounds0.length = 1 := rfl
+          have hbl : bounds'.val.length = bounds'.length := rfl
+          omega
+        set bRoot := bounds'.val[(0#u32).val]'hroot_blt
+        have hb_ref : BoundsRefines Simplicity.CoreJet.jetCost (denote1 r0) bRoot := hb_post r0
+        obtain ⟨res_tc, htc_run, htc_spec⟩ := total_cells_refines hwfNd1 r0 hb_ref
+        have htc_val_eq : Simplicity.StaticAnalysis.totalCells (denote1 r0) = 1 := by
+          rw [hden0_eq, totalCells_castTerm]
+          simp [Simplicity.StaticAnalysis.totalCells, Simplicity.StaticAnalysis.extraCells,
+            Simplicity.Ty.word, Simplicity.Ty.two, Simplicity.Ty.bitSize]
+        cases res_tc with
+        | Err _ => exfalso; have := htc_spec.2; rw [htc_val_eq, u32_max_eq] at this; omega
+        | Ok tc =>
+          obtain ⟨htc_v, _⟩ := htc_spec
+          obtain ⟨res_tf, htf_run, htf_spec⟩ := total_frames_refines hb_ref
+          have htf_val_eq : Simplicity.StaticAnalysis.totalFrames (denote1 r0) = 2 := by
+            rw [hden0_eq, totalFrames_castTerm]
+            simp [Simplicity.StaticAnalysis.totalFrames, Simplicity.StaticAnalysis.ioExtraFrames,
+              Simplicity.StaticAnalysis.extraFrames]
+          cases res_tf with
+          | Err _ => exfalso; have := htf_spec.2; rw [htf_val_eq, u32_max_eq] at this; omega
+          | Ok tf =>
+            obtain ⟨htf_v, _⟩ := htf_spec
+            have hcost_val : bRoot.cost.val = 144 := by
+              have hc := hb_ref.cost
+              rw [hden0_eq, costBound_castTerm] at hc
+              have hcb : Simplicity.StaticAnalysis.costBound Simplicity.CoreJet.jetCost
+                  (.jet Simplicity.CoreJet.verify) = 144 := by decide
+              rw [hcb, u32_max_eq] at hc; exact hc
+            have hms_val : bRoot.max_stack.val = 1 := by
+              have hm := hb_ref.max_stack
+              rw [hden0_eq, maxStack_castTerm] at hm; exact hm
+            have heval_cast : ∀ {A B : Simplicity.Ty} (hA : Simplicity.Ty.word 0 = A) (hB : Simplicity.Ty.unit = B)
+                (x : A.Sem),
+                Simplicity.eval Simplicity.CoreJet.jetSem ()
+                  (castTerm hA hB (.jet Simplicity.CoreJet.verify)) x =
+                (Simplicity.CoreJet.verify.eval (hA ▸ x)).map (fun y => hB ▸ y) := by
+              intro A B hA hB x; subst hA; subst hB
+              change Simplicity.CoreJet.verify.eval x = (Simplicity.CoreJet.verify.eval x).map id
+              cases Simplicity.CoreJet.verify.eval x <;> rfl
+            -- Branch 1: input = 1 (0x80) -> Ok { start := 1, cursor := 1, end := 1, _pad := 0 }
+            let aOk : (tyDen2 (srcIdx1 r0)).Sem := hsrc_r0.symm ▸ (Sum.inr () : (Simplicity.Ty.word 0).Sem)
+            have hcells_ok_in : CellsMatch cellsOk 0 (Simplicity.BitMachine.encode aOk) := by
+              have hbit_ok : bitAt cellsOk 0 = true := by
+                have h0 : 0 / 8 < cellsOk.length := by change 0 < 1; omega
+                simp only [bitAt, dif_pos h0]
+                show (0x80#u8).bv.getLsbD 7 = true; decide
+              have hcm : ∀ {A : Simplicity.Ty} (hA : Simplicity.Ty.word 0 = A),
+                  CellsMatch cellsOk 0 (Simplicity.BitMachine.encode (A := A) (hA ▸ (Sum.inr () : (Simplicity.Ty.word 0).Sem))) := by
+                intro A hA; subst hA
+                exact CellsMatch.singleton cellsOk 0 true hbit_ok
+              exact hcm hsrc_r0.symm
+            obtain ⟨res1, cells1, rf1, wf1, cs1, hexec1, hmatch1⟩ :=
+              exec_into_with_computed_bounds_of_cost CoreJetCompatible.coreJet hwfNd1 hpay
+                0#u32 hroot0 (Array.to_slice jets.core.CORE_JET_COSTS) coreJetCosts_wf
+                bounds0 bounds' (by change nodeLen1.val ≤ 1; omega) hcomp
+                bRoot (List.getElem?_eq_getElem hroot_blt) tc tf htc_run htf_run
+                cellsOk rf0 wf0 cs0 8#u32 aOk hcells_ok_in
+                (by change tc.val ≤ 8 * 1; omega)
+                (by change tf.val ≤ min 2 2; omega)
+                (by change bRoot.max_stack.val ≤ 1; omega)
+                (by rw [hcost_val, u32_max_eq]; omega)
+                (by rw [hcost_val]; decide)
+            have heval1 : Simplicity.eval Simplicity.CoreJet.jetSem () (denote1 r0) aOk =
+                some (htgt_r0.symm ▸ ()) := by
+              rw [hden0_eq, heval_cast hsrc_r0.symm htgt_r0.symm aOk]
+              have hcast_id : ∀ {A : Simplicity.Ty} (h : Simplicity.Ty.word 0 = A) (x : (Simplicity.Ty.word 0).Sem),
+                  (h ▸ (h ▸ x : A.Sem) : (Simplicity.Ty.word 0).Sem) = x := by
+                intro A h x; subst h; rfl
+              simp only [aOk, hcast_id]; rfl
+            rw [heval1] at hmatch1
+            obtain ⟨outFrame, rfl, hst_v, hcu_v, hen_v, hpad_v, _, _, _, _, _, _⟩ := hmatch1
+            have hst1 : outFrame.start = 1#u32 := by
+              rw [u32_eq_iff, hst_v, hsrc_r0]; decide
+            have hcu1 : outFrame.cursor = 1#u32 := by
+              rw [u32_eq_iff, hcu_v, hsrc_r0, htgt_r0]; decide
+            have hen1 : outFrame.«end» = 1#u32 := by
+              rw [u32_eq_iff, hen_v, hsrc_r0, htgt_r0]; decide
+            have hout1 : outFrame = { start := 1#u32, cursor := 1#u32, «end» := 1#u32, _pad := 0#u32 } := by
+              cases outFrame; dsimp only at hst1 hcu1 hen1 hpad_v; subst hst1 hcu1 hen1 hpad_v; rfl
+            rw [hout1] at hexec1
+            -- Branch 2: input = 0 (0x00) -> semantic abort Err e
+            let aFail : (tyDen2 (srcIdx1 r0)).Sem := hsrc_r0.symm ▸ (Sum.inl () : (Simplicity.Ty.word 0).Sem)
+            have hcells_fail_in : CellsMatch cellsFail 0 (Simplicity.BitMachine.encode aFail) := by
+              have hbit_fail : bitAt cellsFail 0 = false := by
+                have h0 : 0 / 8 < cellsFail.length := by change 0 < 1; omega
+                simp only [bitAt, dif_pos h0]
+                show (0x00#u8).bv.getLsbD 7 = false; decide
+              have hcm : ∀ {A : Simplicity.Ty} (hA : Simplicity.Ty.word 0 = A),
+                  CellsMatch cellsFail 0 (Simplicity.BitMachine.encode (A := A) (hA ▸ (Sum.inl () : (Simplicity.Ty.word 0).Sem))) := by
+                intro A hA; subst hA
+                exact CellsMatch.singleton cellsFail 0 false hbit_fail
+              exact hcm hsrc_r0.symm
+            obtain ⟨res2, cells2, rf2, wf2, cs2, hexec2, hmatch2⟩ :=
+              exec_into_with_computed_bounds_of_cost CoreJetCompatible.coreJet hwfNd1 hpay
+                0#u32 hroot0 (Array.to_slice jets.core.CORE_JET_COSTS) coreJetCosts_wf
+                bounds0 bounds' (by change nodeLen1.val ≤ 1; omega) hcomp
+                bRoot (List.getElem?_eq_getElem hroot_blt) tc tf htc_run htf_run
+                cellsFail rf0 wf0 cs0 8#u32 aFail hcells_fail_in
+                (by change tc.val ≤ 8 * 1; omega)
+                (by change tf.val ≤ min 2 2; omega)
+                (by change bRoot.max_stack.val ≤ 1; omega)
+                (by rw [hcost_val, u32_max_eq]; omega)
+                (by rw [hcost_val]; decide)
+            have heval2 : Simplicity.eval Simplicity.CoreJet.jetSem () (denote1 r0) aFail = none := by
+              rw [hden0_eq, heval_cast hsrc_r0.symm htgt_r0.symm aFail]
+              have hcast_id : ∀ {A : Simplicity.Ty} (h : Simplicity.Ty.word 0 = A) (x : (Simplicity.Ty.word 0).Sem),
+                  (h ▸ (h ▸ x : A.Sem) : (Simplicity.Ty.word 0).Sem) = x := by
+                intro A h x; subst h; rfl
+              simp only [aFail, hcast_id]; rfl
+            rw [heval2] at hmatch2
+            rcases hmatch2 with rfl | rfl | rfl
+            · exact ⟨tys2, tyLen2, nodes1, roots1, nodeLen1, emptyBytes, emptyBytes, cellsOk, cellsFail,
+                rf0, wf0, cs0, cells1, cells2, rf1, rf2, wf1, wf2, cs1, cs2, _, hexec1, hexec2, Or.inl rfl⟩
+            · exact ⟨tys2, tyLen2, nodes1, roots1, nodeLen1, emptyBytes, emptyBytes, cellsOk, cellsFail,
+                rf0, wf0, cs0, cells1, cells2, rf1, rf2, wf1, wf2, cs1, cs2, _, hexec1, hexec2, Or.inr (Or.inl rfl)⟩
+            · exact ⟨tys2, tyLen2, nodes1, roots1, nodeLen1, emptyBytes, emptyBytes, cellsOk, cellsFail,
+                rf0, wf0, cs0, cells1, cells2, rf1, rf2, wf1, wf2, cs1, cs2, _, hexec1, hexec2, Or.inr (Or.inr rfl)⟩
 
 end SimplicityCore.Verification.BitMachine
