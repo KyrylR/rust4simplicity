@@ -10,5 +10,6 @@
 #![forbid(unsafe_code)]
 
 pub mod merkle;
+pub mod node;
 pub mod sha256;
 pub mod types;

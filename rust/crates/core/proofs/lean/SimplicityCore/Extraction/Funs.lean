@@ -1118,6 +1118,1129 @@ def merkle.amr_fail
   let a ← sha256.compress_2x32 merkle.AMR_FAIL_IV h1 h2
   sha256.state_to_bytes a
 
+/-- [simplicity_core::node::OP_IDEN]
+    Source: 'crates/core/src/node.rs', lines 46:0-46:27
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_IDEN : Std.U32 := 0#u32
+
+/-- [simplicity_core::node::OP_UNIT]
+    Source: 'crates/core/src/node.rs', lines 48:0-48:27
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_UNIT : Std.U32 := 1#u32
+
+/-- [simplicity_core::node::OP_INJL]
+    Source: 'crates/core/src/node.rs', lines 50:0-50:27
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_INJL : Std.U32 := 2#u32
+
+/-- [simplicity_core::node::OP_INJR]
+    Source: 'crates/core/src/node.rs', lines 52:0-52:27
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_INJR : Std.U32 := 3#u32
+
+/-- [simplicity_core::node::OP_TAKE]
+    Source: 'crates/core/src/node.rs', lines 54:0-54:27
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_TAKE : Std.U32 := 4#u32
+
+/-- [simplicity_core::node::OP_DROP]
+    Source: 'crates/core/src/node.rs', lines 56:0-56:27
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_DROP : Std.U32 := 5#u32
+
+/-- [simplicity_core::node::OP_COMP]
+    Source: 'crates/core/src/node.rs', lines 58:0-58:27
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_COMP : Std.U32 := 6#u32
+
+/-- [simplicity_core::node::OP_CASE]
+    Source: 'crates/core/src/node.rs', lines 60:0-60:27
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_CASE : Std.U32 := 7#u32
+
+/-- [simplicity_core::node::OP_ASSERTL]
+    Source: 'crates/core/src/node.rs', lines 62:0-62:30
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_ASSERTL : Std.U32 := 8#u32
+
+/-- [simplicity_core::node::OP_ASSERTR]
+    Source: 'crates/core/src/node.rs', lines 64:0-64:30
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_ASSERTR : Std.U32 := 9#u32
+
+/-- [simplicity_core::node::OP_PAIR]
+    Source: 'crates/core/src/node.rs', lines 66:0-66:28
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_PAIR : Std.U32 := 10#u32
+
+/-- [simplicity_core::node::OP_DISCONNECT]
+    Source: 'crates/core/src/node.rs', lines 68:0-68:34
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_DISCONNECT : Std.U32 := 11#u32
+
+/-- [simplicity_core::node::OP_WITNESS]
+    Source: 'crates/core/src/node.rs', lines 70:0-70:31
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_WITNESS : Std.U32 := 12#u32
+
+/-- [simplicity_core::node::OP_FAIL]
+    Source: 'crates/core/src/node.rs', lines 72:0-72:28
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_FAIL : Std.U32 := 13#u32
+
+/-- [simplicity_core::node::OP_WORD]
+    Source: 'crates/core/src/node.rs', lines 74:0-74:28
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_WORD : Std.U32 := 14#u32
+
+/-- [simplicity_core::node::OP_JET]
+    Source: 'crates/core/src/node.rs', lines 76:0-76:27
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_JET : Std.U32 := 15#u32
+
+/-- [simplicity_core::node::{impl core::clone::Clone for simplicity_core::node::Node}::clone]:
+    Source: 'crates/core/src/node.rs', lines 97:9-97:14
+    Visibility: public -/
+def node.Node.Insts.CoreCloneClone.clone
+  (self : node.Node) : RustM node.Node := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::node::{impl core::clone::Clone for simplicity_core::node::Node}]
+    Source: 'crates/core/src/node.rs', lines 97:9-97:14 -/
+@[reducible]
+impl_def node.Node.Insts.CoreCloneClone : core.clone.Clone node.Node := {
+  clone := node.Node.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    node.Node.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::node::{impl core::marker::Copy for simplicity_core::node::Node}]
+    Source: 'crates/core/src/node.rs', lines 97:16-97:20 -/
+@[reducible]
+def node.Node.Insts.CoreMarkerCopy : core.marker.Copy node.Node := {
+  cloneCloneInst := node.Node.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::node::{impl core::clone::Clone for simplicity_core::node::NodeRoots}::clone]:
+    Source: 'crates/core/src/node.rs', lines 120:9-120:14
+    Visibility: public -/
+def node.NodeRoots.Insts.CoreCloneClone.clone
+  (self : node.NodeRoots) : RustM node.NodeRoots := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::node::{impl core::clone::Clone for simplicity_core::node::NodeRoots}]
+    Source: 'crates/core/src/node.rs', lines 120:9-120:14 -/
+@[reducible]
+impl_def node.NodeRoots.Insts.CoreCloneClone : core.clone.Clone node.NodeRoots
+  := {
+  clone := node.NodeRoots.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    node.NodeRoots.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::node::{impl core::marker::Copy for simplicity_core::node::NodeRoots}]
+    Source: 'crates/core/src/node.rs', lines 120:16-120:20 -/
+@[reducible]
+def node.NodeRoots.Insts.CoreMarkerCopy : core.marker.Copy node.NodeRoots := {
+  cloneCloneInst := node.NodeRoots.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::node::{impl core::clone::Clone for simplicity_core::node::NodeError}::clone]:
+    Source: 'crates/core/src/node.rs', lines 135:9-135:14
+    Visibility: public -/
+def node.NodeError.Insts.CoreCloneClone.clone
+  (self : node.NodeError) : RustM node.NodeError := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::node::{impl core::clone::Clone for simplicity_core::node::NodeError}]
+    Source: 'crates/core/src/node.rs', lines 135:9-135:14 -/
+@[reducible]
+impl_def node.NodeError.Insts.CoreCloneClone : core.clone.Clone node.NodeError
+  := {
+  clone := node.NodeError.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    node.NodeError.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::node::{impl core::marker::Copy for simplicity_core::node::NodeError}]
+    Source: 'crates/core/src/node.rs', lines 135:16-135:20 -/
+@[reducible]
+def node.NodeError.Insts.CoreMarkerCopy : core.marker.Copy node.NodeError := {
+  cloneCloneInst := node.NodeError.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::node::ty_entry]:
+    Source: 'crates/core/src/node.rs', lines 158:0-170:1 -/
+def node.ty_entry
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
+  RustM (core.result.Result types.TyEntry node.NodeError)
+  := do
+  let i ← lift (UScalar.cast .Usize idx)
+  let i1 ← core.slice.Slice.len tys
+  if ty_len > i1
+  then ok (core.result.Result.Err node.NodeError.OutOfBounds)
+  else
+    if i >= ty_len
+    then ok (core.result.Result.Err node.NodeError.InvalidType)
+    else
+      if i >= i1
+      then ok (core.result.Result.Err node.NodeError.OutOfBounds)
+      else let te ← Slice.index_usize tys i
+           ok (core.result.Result.Ok te)
+
+/-- [simplicity_core::node::ty_tmrs]:
+    Source: 'crates/core/src/node.rs', lines 174:0-192:1 -/
+def node.ty_tmrs
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (x : Std.U32) (y : Std.U32) :
+  RustM (core.result.Result ((Array Std.U8 32#usize) × (Array Std.U8
+    32#usize)) node.NodeError)
+  := do
+  let i ← lift (UScalar.cast .Usize x)
+  let j ← lift (UScalar.cast .Usize y)
+  let i1 ← core.slice.Slice.len tys
+  if ty_len > i1
+  then ok (core.result.Result.Err node.NodeError.OutOfBounds)
+  else
+    let i2 ← core.slice.Slice.len tmrs
+    if ty_len > i2
+    then ok (core.result.Result.Err node.NodeError.OutOfBounds)
+    else
+      if i >= ty_len
+      then ok (core.result.Result.Err node.NodeError.InvalidType)
+      else
+        if j >= ty_len
+        then ok (core.result.Result.Err node.NodeError.InvalidType)
+        else
+          if i >= i2
+          then ok (core.result.Result.Err node.NodeError.OutOfBounds)
+          else
+            if j >= i2
+            then ok (core.result.Result.Err node.NodeError.OutOfBounds)
+            else
+              let a ← Slice.index_usize tmrs i
+              let a1 ← Slice.index_usize tmrs j
+              ok (core.result.Result.Ok (a, a1))
+
+/-- [simplicity_core::node::tmrs_abcd]:
+    Source: 'crates/core/src/node.rs', lines 200:0-222:1 -/
+def node.tmrs_abcd
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (a : Std.U32) (b : Std.U32) (c : Std.U32) (d : Std.U32)
+  (p : Std.U32) :
+  RustM (core.result.Result ((Array Std.U8 32#usize) × (Array Std.U8 32#usize)
+    × (Array Std.U8 32#usize) × (Array Std.U8 32#usize) × (Array Std.U8
+    32#usize)) node.NodeError)
+  := do
+  let r ← node.ty_tmrs tys tmrs ty_len a b
+  match r with
+  | core.result.Result.Ok t =>
+    let (ta, tb) := t
+    let r1 ← node.ty_tmrs tys tmrs ty_len c d
+    match r1 with
+    | core.result.Result.Ok t1 =>
+      let (tc, td) := t1
+      let r2 ← node.ty_tmrs tys tmrs ty_len p p
+      match r2 with
+      | core.result.Result.Ok p1 =>
+        let (tp, _) := p1
+        ok (core.result.Result.Ok (ta, tb, tc, td, tp))
+      | core.result.Result.Err e => ok (core.result.Result.Err e)
+    | core.result.Result.Err e => ok (core.result.Result.Err e)
+  | core.result.Result.Err e => ok (core.result.Result.Err e)
+
+/-- [simplicity_core::node::ty_split]:
+    Source: 'crates/core/src/node.rs', lines 226:0-238:1 -/
+def node.ty_split
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32)
+  (tag : Std.U32) (err : node.NodeError) :
+  RustM (core.result.Result (Std.U32 × Std.U32) node.NodeError)
+  := do
+  let r ← node.ty_entry tys ty_len idx
+  match r with
+  | core.result.Result.Ok e =>
+    if e.tag = tag
+    then ok (core.result.Result.Ok (e.left, e.right))
+    else ok (core.result.Result.Err err)
+  | core.result.Result.Err e => ok (core.result.Result.Err e)
+
+/-- [simplicity_core::types::TY_PROD]
+    Source: 'crates/core/src/types.rs', lines 31:0-31:27
+    Visibility: public -/
+@[global_simps, irreducible] def types.TY_PROD : Std.U32 := 2#u32
+
+/-- [simplicity_core::node::ty_expect_prod]:
+    Source: 'crates/core/src/node.rs', lines 242:0-254:1 -/
+def node.ty_expect_prod
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32)
+  (left : Std.U32) (right : Std.U32) :
+  RustM (core.result.Result Unit node.NodeError)
+  := do
+  let r ←
+    node.ty_split tys ty_len idx types.TY_PROD node.NodeError.TypeMismatch
+  match r with
+  | core.result.Result.Ok p =>
+    let (l, r1) := p
+    if l = left
+    then
+      if r1 = right
+      then ok (core.result.Result.Ok ())
+      else ok (core.result.Result.Err node.NodeError.TypeMismatch)
+    else ok (core.result.Result.Err node.NodeError.TypeMismatch)
+  | core.result.Result.Err e => ok (core.result.Result.Err e)
+
+/-- [simplicity_core::types::TY_SUM]
+    Source: 'crates/core/src/types.rs', lines 29:0-29:26
+    Visibility: public -/
+@[global_simps, irreducible] def types.TY_SUM : Std.U32 := 1#u32
+
+/-- [simplicity_core::node::ty_case_split]:
+    Source: 'crates/core/src/node.rs', lines 257:0-266:1 -/
+def node.ty_case_split
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
+  RustM (core.result.Result (Std.U32 × Std.U32 × Std.U32) node.NodeError)
+  := do
+  let r ←
+    node.ty_split tys ty_len idx types.TY_PROD node.NodeError.InvalidType
+  match r with
+  | core.result.Result.Ok lr =>
+    let (ab, c) := lr
+    let r1 ←
+      node.ty_split tys ty_len ab types.TY_SUM node.NodeError.InvalidType
+    match r1 with
+    | core.result.Result.Ok p =>
+      let (a, b) := p
+      ok (core.result.Result.Ok (a, b, c))
+    | core.result.Result.Err e => ok (core.result.Result.Err e)
+  | core.result.Result.Err e => ok (core.result.Result.Err e)
+
+/-- [simplicity_core::types::TY_UNIT]
+    Source: 'crates/core/src/types.rs', lines 27:0-27:27
+    Visibility: public -/
+@[global_simps, irreducible] def types.TY_UNIT : Std.U32 := 0#u32
+
+/-- [simplicity_core::node::ty_is_unit]:
+    Source: 'crates/core/src/node.rs', lines 269:0-274:1 -/
+def node.ty_is_unit
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
+  RustM Bool
+  := do
+  let r ← node.ty_entry tys ty_len idx
+  match r with
+  | core.result.Result.Ok e => ok (e.tag = types.TY_UNIT)
+  | core.result.Result.Err _ => ok false
+
+/-- [simplicity_core::node::ty_is_word]: loop body 0:
+    Source: 'crates/core/src/node.rs', lines 281:4-296:1 -/
+@[rust_loop_body]
+def node.ty_is_word_loop.body
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (n : Std.U32)
+  (cur : Std.U32) (i : Std.U32) :
+  RustM (ControlFlow (Std.U32 × Std.U32) Bool)
+  := do
+  if i < n
+  then
+    let r ← node.ty_entry tys ty_len cur
+    match r with
+    | core.result.Result.Ok e =>
+      if e.tag != types.TY_PROD
+      then ok (done false)
+      else
+        if e.left != e.right
+        then ok (done false)
+        else let i1 ← i + 1#u32
+             ok (cont (e.left, i1))
+    | core.result.Result.Err _ => ok (done false)
+  else
+    let r ←
+      node.ty_split tys ty_len cur types.TY_SUM node.NodeError.InvalidType
+    match r with
+    | core.result.Result.Ok p =>
+      let (l, r1) := p
+      let b ← node.ty_is_unit tys ty_len l
+      if b
+      then let b1 ← node.ty_is_unit tys ty_len r1
+           ok (done b1)
+      else ok (done false)
+    | core.result.Result.Err _ => ok (done false)
+
+/-- [simplicity_core::node::ty_is_word]: loop 0:
+    Source: 'crates/core/src/node.rs', lines 281:4-296:1 -/
+@[rust_loop]
+def node.ty_is_word_loop
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (n : Std.U32)
+  (cur : Std.U32) (i : Std.U32) :
+  RustM Bool
+  := do
+  loop
+    (fun (cur1, i1) => node.ty_is_word_loop.body tys ty_len n cur1 i1)
+    (cur, i)
+
+/-- [simplicity_core::node::ty_is_word]:
+    Source: 'crates/core/src/node.rs', lines 278:0-296:1 -/
+@[reducible]
+def node.ty_is_word
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32)
+  (n : Std.U32) :
+  RustM Bool
+  := do
+  node.ty_is_word_loop tys ty_len n idx 0#u32
+
+/-- [simplicity_core::node::child]:
+    Source: 'crates/core/src/node.rs', lines 300:0-317:1 -/
+def node.child
+  (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (idx : Std.U32) :
+  RustM (core.result.Result (node.Node × node.NodeRoots) node.NodeError)
+  := do
+  let i ← lift (UScalar.cast .Usize idx)
+  let i1 ← core.slice.Slice.len nodes
+  if node_len > i1
+  then ok (core.result.Result.Err node.NodeError.OutOfBounds)
+  else
+    let i2 ← core.slice.Slice.len roots
+    if node_len > i2
+    then ok (core.result.Result.Err node.NodeError.OutOfBounds)
+    else
+      if i >= node_len
+      then ok (core.result.Result.Err node.NodeError.InvalidChild)
+      else
+        if i >= i1
+        then ok (core.result.Result.Err node.NodeError.OutOfBounds)
+        else
+          if i >= i2
+          then ok (core.result.Result.Err node.NodeError.OutOfBounds)
+          else
+            let n ← Slice.index_usize nodes i
+            let nr ← Slice.index_usize roots i
+            ok (core.result.Result.Ok (n, nr))
+
+/-- [simplicity_core::node::mk_node]:
+    Source: 'crates/core/src/node.rs', lines 320:0-331:1 -/
+def node.mk_node
+  (op : Std.U32) (left : Std.U32) (right : Std.U32) (src_ty : Std.U32)
+  (tgt_ty : Std.U32) (aux0 : Std.U32) :
+  RustM node.Node
+  := do
+  ok { op, left, right, src_ty, tgt_ty, aux0, aux1 := 0#u32, aux2 := 0#u32 }
+
+/-- [simplicity_core::node::mk_roots]:
+    Source: 'crates/core/src/node.rs', lines 335:0-342:1 -/
+def node.mk_roots
+  (cmr : Array Std.U8 32#usize) (imr : Array Std.U8 32#usize)
+  (amr : Array Std.U8 32#usize) (a : Array Std.U8 32#usize)
+  (b : Array Std.U8 32#usize) :
+  RustM node.NodeRoots
+  := do
+  let a1 ← merkle.ihr_finalize imr a b
+  ok { cmr, imr, ihr := a1, amr }
+
+/-- [simplicity_core::node::store_node]:
+    Source: 'crates/core/src/node.rs', lines 345:0-360:1 -/
+def node.store_node
+  (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (node1 : node.Node) (r : node.NodeRoots) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let i ← core.slice.Slice.len nodes
+  if node_len >= i
+  then
+    ok (core.result.Result.Err node.NodeError.CapacityExceeded, nodes, roots,
+      node_len)
+  else
+    let i1 ← core.slice.Slice.len roots
+    if node_len >= i1
+    then
+      ok (core.result.Result.Err node.NodeError.CapacityExceeded, nodes, roots,
+        node_len)
+    else
+      let i2 ← lift (UScalar.cast .Usize core.num.U32.MAX)
+      if node_len > i2
+      then
+        ok (core.result.Result.Err node.NodeError.CapacityExceeded, nodes,
+          roots, node_len)
+      else
+        let nodes1 ← Slice.update nodes node_len node1
+        let roots1 ← Slice.update roots node_len r
+        let node_len1 ← node_len + 1#usize
+        let i3 ← lift (UScalar.cast .U32 node_len)
+        ok (core.result.Result.Ok i3, nodes1, roots1, node_len1)
+
+/-- [simplicity_core::node::node_push_iden]:
+    Source: 'crates/core/src/node.rs', lines 363:0-380:1
+    Visibility: public -/
+def node.node_push_iden
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (a : Std.U32) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.ty_tmrs tys tmrs ty_len a a
+  match r with
+  | core.result.Result.Ok t =>
+    let (ta, _) := t
+    let imr ← merkle.cmr_iden
+    let a1 ← merkle.amr_iden ta
+    let r1 ← node.mk_roots imr imr a1 ta ta
+    let node1 ← node.mk_node node.OP_IDEN 0#u32 0#u32 a a 0#u32
+    node.store_node nodes roots node_len node1 r1
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
+/-- [simplicity_core::node::node_push_unit]:
+    Source: 'crates/core/src/node.rs', lines 383:0-404:1
+    Visibility: public -/
+def node.node_push_unit
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (a : Std.U32) (unit_ty : Std.U32) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.ty_tmrs tys tmrs ty_len a unit_ty
+  match r with
+  | core.result.Result.Ok t =>
+    let (ta, tu) := t
+    let b ← node.ty_is_unit tys ty_len unit_ty
+    if b
+    then
+      let imr ← merkle.cmr_unit
+      let a1 ← merkle.amr_unit ta
+      let r1 ← node.mk_roots imr imr a1 ta tu
+      let node1 ← node.mk_node node.OP_UNIT 0#u32 0#u32 a unit_ty 0#u32
+      node.store_node nodes roots node_len node1 r1
+    else
+      ok (core.result.Result.Err node.NodeError.InvalidType, nodes, roots,
+        node_len)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
+/-- [simplicity_core::node::node_push_injl]:
+    Source: 'crates/core/src/node.rs', lines 407:0-441:1
+    Visibility: public -/
+def node.node_push_injl
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (t : Std.U32) (sum_ty : Std.U32) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.child nodes roots node_len t
+  match r with
+  | core.result.Result.Ok c =>
+    let (nt, rt) := c
+    let r1 ←
+      node.ty_split tys ty_len sum_ty types.TY_SUM node.NodeError.InvalidType
+    match r1 with
+    | core.result.Result.Ok bc =>
+      let (b, c1) := bc
+      if b != nt.tgt_ty
+      then
+        ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes, roots,
+          node_len)
+      else
+        let r2 ← node.ty_tmrs tys tmrs ty_len nt.src_ty sum_ty
+        match r2 with
+        | core.result.Result.Ok t1 =>
+          let (ta, ts) := t1
+          let r3 ← node.ty_tmrs tys tmrs ty_len b c1
+          match r3 with
+          | core.result.Result.Ok t2 =>
+            let (tb, tc) := t2
+            let imr ← merkle.cmr_injl rt.imr
+            let amr ← merkle.amr_injl ta tb tc rt.amr
+            let a ← merkle.cmr_injl rt.cmr
+            let r4 ← node.mk_roots a imr amr ta ts
+            let node1 ←
+              node.mk_node node.OP_INJL t 0#u32 nt.src_ty sum_ty 0#u32
+            node.store_node nodes roots node_len node1 r4
+          | core.result.Result.Err e =>
+            ok (core.result.Result.Err e, nodes, roots, node_len)
+        | core.result.Result.Err e =>
+          ok (core.result.Result.Err e, nodes, roots, node_len)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err e, nodes, roots, node_len)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
+/-- [simplicity_core::node::node_push_injr]:
+    Source: 'crates/core/src/node.rs', lines 444:0-478:1
+    Visibility: public -/
+def node.node_push_injr
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (t : Std.U32) (sum_ty : Std.U32) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.child nodes roots node_len t
+  match r with
+  | core.result.Result.Ok c =>
+    let (nt, rt) := c
+    let r1 ←
+      node.ty_split tys ty_len sum_ty types.TY_SUM node.NodeError.InvalidType
+    match r1 with
+    | core.result.Result.Ok bc =>
+      let (b, c1) := bc
+      if c1 != nt.tgt_ty
+      then
+        ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes, roots,
+          node_len)
+      else
+        let r2 ← node.ty_tmrs tys tmrs ty_len nt.src_ty sum_ty
+        match r2 with
+        | core.result.Result.Ok t1 =>
+          let (ta, ts) := t1
+          let r3 ← node.ty_tmrs tys tmrs ty_len b c1
+          match r3 with
+          | core.result.Result.Ok t2 =>
+            let (tb, tc) := t2
+            let imr ← merkle.cmr_injr rt.imr
+            let amr ← merkle.amr_injr ta tb tc rt.amr
+            let a ← merkle.cmr_injr rt.cmr
+            let r4 ← node.mk_roots a imr amr ta ts
+            let node1 ←
+              node.mk_node node.OP_INJR t 0#u32 nt.src_ty sum_ty 0#u32
+            node.store_node nodes roots node_len node1 r4
+          | core.result.Result.Err e =>
+            ok (core.result.Result.Err e, nodes, roots, node_len)
+        | core.result.Result.Err e =>
+          ok (core.result.Result.Err e, nodes, roots, node_len)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err e, nodes, roots, node_len)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
+/-- [simplicity_core::node::node_push_take]:
+    Source: 'crates/core/src/node.rs', lines 481:0-515:1
+    Visibility: public -/
+def node.node_push_take
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (t : Std.U32) (prod_ty : Std.U32) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.child nodes roots node_len t
+  match r with
+  | core.result.Result.Ok c =>
+    let (nt, rt) := c
+    let r1 ←
+      node.ty_split tys ty_len prod_ty types.TY_PROD node.NodeError.InvalidType
+    match r1 with
+    | core.result.Result.Ok ab =>
+      let (a, b) := ab
+      if a != nt.src_ty
+      then
+        ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes, roots,
+          node_len)
+      else
+        let r2 ← node.ty_tmrs tys tmrs ty_len prod_ty nt.tgt_ty
+        match r2 with
+        | core.result.Result.Ok t1 =>
+          let (tp, tc) := t1
+          let r3 ← node.ty_tmrs tys tmrs ty_len a b
+          match r3 with
+          | core.result.Result.Ok t2 =>
+            let (ta, tb) := t2
+            let imr ← merkle.cmr_take rt.imr
+            let amr ← merkle.amr_take ta tb tc rt.amr
+            let a1 ← merkle.cmr_take rt.cmr
+            let r4 ← node.mk_roots a1 imr amr tp tc
+            let node1 ←
+              node.mk_node node.OP_TAKE t 0#u32 prod_ty nt.tgt_ty 0#u32
+            node.store_node nodes roots node_len node1 r4
+          | core.result.Result.Err e =>
+            ok (core.result.Result.Err e, nodes, roots, node_len)
+        | core.result.Result.Err e =>
+          ok (core.result.Result.Err e, nodes, roots, node_len)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err e, nodes, roots, node_len)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
+/-- [simplicity_core::node::node_push_drop]:
+    Source: 'crates/core/src/node.rs', lines 518:0-552:1
+    Visibility: public -/
+def node.node_push_drop
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (t : Std.U32) (prod_ty : Std.U32) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.child nodes roots node_len t
+  match r with
+  | core.result.Result.Ok c =>
+    let (nt, rt) := c
+    let r1 ←
+      node.ty_split tys ty_len prod_ty types.TY_PROD node.NodeError.InvalidType
+    match r1 with
+    | core.result.Result.Ok ab =>
+      let (a, b) := ab
+      if b != nt.src_ty
+      then
+        ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes, roots,
+          node_len)
+      else
+        let r2 ← node.ty_tmrs tys tmrs ty_len prod_ty nt.tgt_ty
+        match r2 with
+        | core.result.Result.Ok t1 =>
+          let (tp, tc) := t1
+          let r3 ← node.ty_tmrs tys tmrs ty_len a b
+          match r3 with
+          | core.result.Result.Ok t2 =>
+            let (ta, tb) := t2
+            let imr ← merkle.cmr_drop rt.imr
+            let amr ← merkle.amr_drop ta tb tc rt.amr
+            let a1 ← merkle.cmr_drop rt.cmr
+            let r4 ← node.mk_roots a1 imr amr tp tc
+            let node1 ←
+              node.mk_node node.OP_DROP t 0#u32 prod_ty nt.tgt_ty 0#u32
+            node.store_node nodes roots node_len node1 r4
+          | core.result.Result.Err e =>
+            ok (core.result.Result.Err e, nodes, roots, node_len)
+        | core.result.Result.Err e =>
+          ok (core.result.Result.Err e, nodes, roots, node_len)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err e, nodes, roots, node_len)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
+/-- [simplicity_core::node::node_push_comp]:
+    Source: 'crates/core/src/node.rs', lines 555:0-589:1
+    Visibility: public -/
+def node.node_push_comp
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (s : Std.U32) (t : Std.U32) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.child nodes roots node_len s
+  match r with
+  | core.result.Result.Ok c =>
+    let (ns, rs) := c
+    let r1 ← node.child nodes roots node_len t
+    match r1 with
+    | core.result.Result.Ok c1 =>
+      let (nt, rt) := c1
+      if ns.tgt_ty != nt.src_ty
+      then
+        ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes, roots,
+          node_len)
+      else
+        let r2 ← node.ty_tmrs tys tmrs ty_len ns.src_ty nt.tgt_ty
+        match r2 with
+        | core.result.Result.Ok t1 =>
+          let (ta, tc) := t1
+          let r3 ← node.ty_tmrs tys tmrs ty_len ns.tgt_ty ns.tgt_ty
+          match r3 with
+          | core.result.Result.Ok t2 =>
+            let (tb, _) := t2
+            let imr ← merkle.cmr_comp rs.imr rt.imr
+            let amr ← merkle.amr_comp ta tb tc rs.amr rt.amr
+            let a ← merkle.cmr_comp rs.cmr rt.cmr
+            let r4 ← node.mk_roots a imr amr ta tc
+            let node1 ←
+              node.mk_node node.OP_COMP s t ns.src_ty nt.tgt_ty 0#u32
+            node.store_node nodes roots node_len node1 r4
+          | core.result.Result.Err e =>
+            ok (core.result.Result.Err e, nodes, roots, node_len)
+        | core.result.Result.Err e =>
+          ok (core.result.Result.Err e, nodes, roots, node_len)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err e, nodes, roots, node_len)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
+/-- [simplicity_core::node::node_push_case]:
+    Source: 'crates/core/src/node.rs', lines 593:0-635:1
+    Visibility: public -/
+def node.node_push_case
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (s : Std.U32) (t : Std.U32) (prod_ab_c : Std.U32) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.child nodes roots node_len s
+  match r with
+  | core.result.Result.Ok c =>
+    let (ns, rs) := c
+    let r1 ← node.child nodes roots node_len t
+    match r1 with
+    | core.result.Result.Ok c1 =>
+      let (nt, rt) := c1
+      let r2 ← node.ty_case_split tys ty_len prod_ab_c
+      match r2 with
+      | core.result.Result.Ok abc =>
+        let (a, b, c2) := abc
+        let r3 ← node.ty_expect_prod tys ty_len ns.src_ty a c2
+        match r3 with
+        | core.result.Result.Ok _ =>
+          let r4 ← node.ty_expect_prod tys ty_len nt.src_ty b c2
+          match r4 with
+          | core.result.Result.Ok _ =>
+            if ns.tgt_ty != nt.tgt_ty
+            then
+              ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes,
+                roots, node_len)
+            else
+              let r5 ←
+                node.tmrs_abcd tys tmrs ty_len a b c2 ns.tgt_ty prod_ab_c
+              match r5 with
+              | core.result.Result.Ok t1 =>
+                let (ta, tb, tc, td, tp) := t1
+                let imr ← merkle.cmr_case rs.imr rt.imr
+                let amr ← merkle.amr_case ta tb tc td rs.amr rt.amr
+                let a1 ← merkle.cmr_case rs.cmr rt.cmr
+                let r6 ← node.mk_roots a1 imr amr tp td
+                let node1 ←
+                  node.mk_node node.OP_CASE s t prod_ab_c ns.tgt_ty 0#u32
+                node.store_node nodes roots node_len node1 r6
+              | core.result.Result.Err e =>
+                ok (core.result.Result.Err e, nodes, roots, node_len)
+          | core.result.Result.Err e =>
+            ok (core.result.Result.Err e, nodes, roots, node_len)
+        | core.result.Result.Err e =>
+          ok (core.result.Result.Err e, nodes, roots, node_len)
+      | core.result.Result.Err e =>
+        ok (core.result.Result.Err e, nodes, roots, node_len)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err e, nodes, roots, node_len)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
+/-- [simplicity_core::node::node_push_assertl]:
+    Source: 'crates/core/src/node.rs', lines 639:0-671:1
+    Visibility: public -/
+def node.node_push_assertl
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (s : Std.U32) (cmr_r : Array Std.U8 32#usize)
+  (prod_ab_c : Std.U32) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.child nodes roots node_len s
+  match r with
+  | core.result.Result.Ok c =>
+    let (ns, rs) := c
+    let r1 ← node.ty_case_split tys ty_len prod_ab_c
+    match r1 with
+    | core.result.Result.Ok abc =>
+      let (a, b, c1) := abc
+      let r2 ← node.ty_expect_prod tys ty_len ns.src_ty a c1
+      match r2 with
+      | core.result.Result.Ok _ =>
+        let r3 ← node.tmrs_abcd tys tmrs ty_len a b c1 ns.tgt_ty prod_ab_c
+        match r3 with
+        | core.result.Result.Ok t =>
+          let (ta, tb, tc, td, tp) := t
+          let imr ← merkle.cmr_case rs.imr cmr_r
+          let amr ← merkle.amr_assertl ta tb tc td rs.amr cmr_r
+          let a1 ← merkle.cmr_case rs.cmr cmr_r
+          let r4 ← node.mk_roots a1 imr amr tp td
+          let node1 ←
+            node.mk_node node.OP_ASSERTL s 0#u32 prod_ab_c ns.tgt_ty 0#u32
+          node.store_node nodes roots node_len node1 r4
+        | core.result.Result.Err e =>
+          ok (core.result.Result.Err e, nodes, roots, node_len)
+      | core.result.Result.Err e =>
+        ok (core.result.Result.Err e, nodes, roots, node_len)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err e, nodes, roots, node_len)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
+/-- [simplicity_core::node::node_push_assertr]:
+    Source: 'crates/core/src/node.rs', lines 675:0-707:1
+    Visibility: public -/
+def node.node_push_assertr
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (cmr_l : Array Std.U8 32#usize) (t : Std.U32)
+  (prod_ab_c : Std.U32) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.child nodes roots node_len t
+  match r with
+  | core.result.Result.Ok c =>
+    let (nt, rt) := c
+    let r1 ← node.ty_case_split tys ty_len prod_ab_c
+    match r1 with
+    | core.result.Result.Ok abc =>
+      let (a, b, c1) := abc
+      let r2 ← node.ty_expect_prod tys ty_len nt.src_ty b c1
+      match r2 with
+      | core.result.Result.Ok _ =>
+        let r3 ← node.tmrs_abcd tys tmrs ty_len a b c1 nt.tgt_ty prod_ab_c
+        match r3 with
+        | core.result.Result.Ok t1 =>
+          let (ta, tb, tc, td, tp) := t1
+          let imr ← merkle.cmr_case cmr_l rt.imr
+          let amr ← merkle.amr_assertr ta tb tc td cmr_l rt.amr
+          let a1 ← merkle.cmr_case cmr_l rt.cmr
+          let r4 ← node.mk_roots a1 imr amr tp td
+          let node1 ←
+            node.mk_node node.OP_ASSERTR 0#u32 t prod_ab_c nt.tgt_ty 0#u32
+          node.store_node nodes roots node_len node1 r4
+        | core.result.Result.Err e =>
+          ok (core.result.Result.Err e, nodes, roots, node_len)
+      | core.result.Result.Err e =>
+        ok (core.result.Result.Err e, nodes, roots, node_len)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err e, nodes, roots, node_len)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
+/-- [simplicity_core::node::node_push_pair]:
+    Source: 'crates/core/src/node.rs', lines 711:0-750:1
+    Visibility: public -/
+def node.node_push_pair
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (s : Std.U32) (t : Std.U32) (prod_bc : Std.U32) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.child nodes roots node_len s
+  match r with
+  | core.result.Result.Ok c =>
+    let (ns, rs) := c
+    let r1 ← node.child nodes roots node_len t
+    match r1 with
+    | core.result.Result.Ok c1 =>
+      let (nt, rt) := c1
+      let r2 ←
+        node.ty_split tys ty_len prod_bc types.TY_PROD
+          node.NodeError.InvalidType
+      match r2 with
+      | core.result.Result.Ok bc =>
+        let (b, c2) := bc
+        if ns.src_ty != nt.src_ty
+        then
+          ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes, roots,
+            node_len)
+        else
+          if b != ns.tgt_ty
+          then
+            ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes,
+              roots, node_len)
+          else
+            if c2 != nt.tgt_ty
+            then
+              ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes,
+                roots, node_len)
+            else
+              let r3 ← node.ty_tmrs tys tmrs ty_len ns.src_ty prod_bc
+              match r3 with
+              | core.result.Result.Ok t1 =>
+                let (ta, tp) := t1
+                let r4 ← node.ty_tmrs tys tmrs ty_len b c2
+                match r4 with
+                | core.result.Result.Ok t2 =>
+                  let (tb, tc) := t2
+                  let imr ← merkle.cmr_pair rs.imr rt.imr
+                  let amr ← merkle.amr_pair ta tb tc rs.amr rt.amr
+                  let a ← merkle.cmr_pair rs.cmr rt.cmr
+                  let r5 ← node.mk_roots a imr amr ta tp
+                  let node1 ←
+                    node.mk_node node.OP_PAIR s t ns.src_ty prod_bc 0#u32
+                  node.store_node nodes roots node_len node1 r5
+                | core.result.Result.Err e =>
+                  ok (core.result.Result.Err e, nodes, roots, node_len)
+              | core.result.Result.Err e =>
+                ok (core.result.Result.Err e, nodes, roots, node_len)
+      | core.result.Result.Err e =>
+        ok (core.result.Result.Err e, nodes, roots, node_len)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err e, nodes, roots, node_len)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
+/-- [simplicity_core::node::node_push_disconnect]:
+    Source: 'crates/core/src/node.rs', lines 755:0-801:1
+    Visibility: public -/
+def node.node_push_disconnect
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (s : Std.U32) (t : Std.U32) (prod_bd : Std.U32) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.child nodes roots node_len s
+  match r with
+  | core.result.Result.Ok c =>
+    let (ns, rs) := c
+    let r1 ← node.child nodes roots node_len t
+    match r1 with
+    | core.result.Result.Ok c1 =>
+      let (nt, rt) := c1
+      let r2 ←
+        node.ty_split tys ty_len prod_bd types.TY_PROD
+          node.NodeError.InvalidType
+      match r2 with
+      | core.result.Result.Ok bd =>
+        let (b, d) := bd
+        let r3 ←
+          node.ty_split tys ty_len ns.src_ty types.TY_PROD
+            node.NodeError.TypeMismatch
+        match r3 with
+        | core.result.Result.Ok wa =>
+          let (w, a) := wa
+          let b1 ← node.ty_is_word tys ty_len w 8#u32
+          if b1
+          then
+            let r4 ← node.ty_expect_prod tys ty_len ns.tgt_ty b nt.src_ty
+            match r4 with
+            | core.result.Result.Ok _ =>
+              if d != nt.tgt_ty
+              then
+                ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes,
+                  roots, node_len)
+              else
+                let r5 ←
+                  node.tmrs_abcd tys tmrs ty_len a b nt.src_ty d prod_bd
+                match r5 with
+                | core.result.Result.Ok t1 =>
+                  let (ta, tb, tc, td, tp) := t1
+                  let imr ← merkle.imr_disconnect rs.imr rt.imr
+                  let amr ← merkle.amr_disconnect ta tb tc td rs.amr rt.amr
+                  let a1 ← merkle.cmr_disconnect rs.cmr
+                  let r6 ← node.mk_roots a1 imr amr ta tp
+                  let node1 ←
+                    node.mk_node node.OP_DISCONNECT s t a prod_bd 0#u32
+                  node.store_node nodes roots node_len node1 r6
+                | core.result.Result.Err e =>
+                  ok (core.result.Result.Err e, nodes, roots, node_len)
+            | core.result.Result.Err e =>
+              ok (core.result.Result.Err e, nodes, roots, node_len)
+          else
+            ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes,
+              roots, node_len)
+        | core.result.Result.Err e =>
+          ok (core.result.Result.Err e, nodes, roots, node_len)
+      | core.result.Result.Err e =>
+        ok (core.result.Result.Err e, nodes, roots, node_len)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err e, nodes, roots, node_len)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
+/-- [simplicity_core::node::node_push_witness]:
+    Source: 'crates/core/src/node.rs', lines 806:0-833:1
+    Visibility: public -/
+def node.node_push_witness
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (src_ty : Std.U32) (tgt_ty : Std.U32)
+  (val_offset : Std.U32) (val_len : Std.U32)
+  (value_hash : Array Std.U8 32#usize) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.ty_tmrs tys tmrs ty_len src_ty tgt_ty
+  match r with
+  | core.result.Result.Ok t =>
+    let (ta, tb) := t
+    let imr ← merkle.imr_witness value_hash tb
+    let a ← merkle.cmr_witness
+    let a1 ← merkle.amr_witness ta tb value_hash
+    let r1 ← node.mk_roots a imr a1 ta tb
+    let node1 ←
+      node.mk_node node.OP_WITNESS val_offset val_len src_ty tgt_ty 0#u32
+    node.store_node nodes roots node_len node1 r1
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
+/-- [simplicity_core::node::node_push_fail]:
+    Source: 'crates/core/src/node.rs', lines 837:0-857:1
+    Visibility: public -/
+def node.node_push_fail
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (src_ty : Std.U32) (tgt_ty : Std.U32)
+  (h1 : Array Std.U8 32#usize) (h2 : Array Std.U8 32#usize) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.ty_tmrs tys tmrs ty_len src_ty tgt_ty
+  match r with
+  | core.result.Result.Ok t =>
+    let (ta, tb) := t
+    let imr ← merkle.cmr_fail h1 h2
+    let a ← merkle.amr_fail h1 h2
+    let r1 ← node.mk_roots imr imr a ta tb
+    let node1 ← node.mk_node node.OP_FAIL 0#u32 0#u32 src_ty tgt_ty 0#u32
+    node.store_node nodes roots node_len node1 r1
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
+/-- [simplicity_core::node::node_push_word]:
+    Source: 'crates/core/src/node.rs', lines 863:0-886:1
+    Visibility: public -/
+def node.node_push_word
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (unit_ty : Std.U32) (word_ty : Std.U32) (n : Std.U32)
+  (bit_offset : Std.U32) (word_cmr : Array Std.U8 32#usize) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.ty_tmrs tys tmrs ty_len unit_ty word_ty
+  match r with
+  | core.result.Result.Ok t =>
+    let (tu, tw) := t
+    if n >= 32#u32
+    then
+      ok (core.result.Result.Err node.NodeError.InvalidType, nodes, roots,
+        node_len)
+    else
+      let b ← node.ty_is_unit tys ty_len unit_ty
+      if b
+      then
+        let b1 ← node.ty_is_word tys ty_len word_ty n
+        if b1
+        then
+          let r1 ← node.mk_roots word_cmr word_cmr word_cmr tu tw
+          let node1 ←
+            node.mk_node node.OP_WORD bit_offset 0#u32 unit_ty word_ty n
+          node.store_node nodes roots node_len node1 r1
+        else
+          ok (core.result.Result.Err node.NodeError.InvalidType, nodes, roots,
+            node_len)
+      else
+        ok (core.result.Result.Err node.NodeError.InvalidType, nodes, roots,
+          node_len)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
+/-- [simplicity_core::node::node_push_jet]:
+    Source: 'crates/core/src/node.rs', lines 891:0-910:1
+    Visibility: public -/
+def node.node_push_jet
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (src_ty : Std.U32) (tgt_ty : Std.U32)
+  (jet_id : Std.U32) (jet_cmr : Array Std.U8 32#usize) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.ty_tmrs tys tmrs ty_len src_ty tgt_ty
+  match r with
+  | core.result.Result.Ok t =>
+    let (ta, tb) := t
+    let r1 ← node.mk_roots jet_cmr jet_cmr jet_cmr ta tb
+    let node1 ← node.mk_node node.OP_JET 0#u32 0#u32 src_ty tgt_ty jet_id
+    node.store_node nodes roots node_len node1 r1
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
 /-- [simplicity_core::sha256::IV]
     Source: 'crates/core/src/sha256.rs', lines 15:0-24:2
     Visibility: public -/
@@ -1338,21 +2461,6 @@ def sha256.bip340_tag
   (tag : Slice Std.U8) : RustM (Array Std.U32 8#usize) := do
   let h ← sha256.hash_bytes tag
   sha256.compress_2x32 sha256.IV h h
-
-/-- [simplicity_core::types::TY_UNIT]
-    Source: 'crates/core/src/types.rs', lines 27:0-27:27
-    Visibility: public -/
-@[global_simps, irreducible] def types.TY_UNIT : Std.U32 := 0#u32
-
-/-- [simplicity_core::types::TY_SUM]
-    Source: 'crates/core/src/types.rs', lines 29:0-29:26
-    Visibility: public -/
-@[global_simps, irreducible] def types.TY_SUM : Std.U32 := 1#u32
-
-/-- [simplicity_core::types::TY_PROD]
-    Source: 'crates/core/src/types.rs', lines 31:0-31:27
-    Visibility: public -/
-@[global_simps, irreducible] def types.TY_PROD : Std.U32 := 2#u32
 
 /-- [simplicity_core::types::MAX_CELLS]
     Source: 'crates/core/src/types.rs', lines 36:0-36:39

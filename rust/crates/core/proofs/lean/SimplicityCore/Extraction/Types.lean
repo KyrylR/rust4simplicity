@@ -21,6 +21,39 @@ set_option maxRecDepth 2048
 
 namespace simplicity_core
 
+/-- [simplicity_core::node::Node]
+    Source: 'crates/core/src/node.rs', lines 100:0-117:1
+    Visibility: public -/
+structure node.Node where
+  op : Std.U32
+  left : Std.U32
+  right : Std.U32
+  src_ty : Std.U32
+  tgt_ty : Std.U32
+  aux0 : Std.U32
+  aux1 : Std.U32
+  aux2 : Std.U32
+
+/-- [simplicity_core::node::NodeRoots]
+    Source: 'crates/core/src/node.rs', lines 123:0-132:1
+    Visibility: public -/
+structure node.NodeRoots where
+  cmr : Array Std.U8 32#usize
+  imr : Array Std.U8 32#usize
+  ihr : Array Std.U8 32#usize
+  amr : Array Std.U8 32#usize
+
+/-- [simplicity_core::node::NodeError]
+    Source: 'crates/core/src/node.rs', lines 138:0-154:1
+    Visibility: public -/
+@[discriminant u8 [1,2,3,4,5]]
+inductive node.NodeError where
+| OutOfBounds : node.NodeError
+| InvalidChild : node.NodeError
+| InvalidType : node.NodeError
+| TypeMismatch : node.NodeError
+| CapacityExceeded : node.NodeError
+
 /-- [simplicity_core::types::TyEntry]
     Source: 'crates/core/src/types.rs', lines 44:0-53:1
     Visibility: public -/
