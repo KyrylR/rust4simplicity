@@ -102,6 +102,37 @@ verify-hygiene:
         fi
     fi
 
+    # 2b. Every Spec/** leaf must be in the import closure of SimplicityCore.Spec
+    #     so no Spec module can bypass Spec.lean's isolation guard.
+    if [ -d SimplicityCore/Spec ]; then
+        expected_spec=$(
+            find SimplicityCore/Spec -name '*.lean' | sort \
+            | sed 's/\.lean$//; s|/|.|g'
+        )
+        spec_audit=$(cat <<'LEAN'
+    import SimplicityCore.Spec
+    open Lean Elab Command in
+    run_cmd do
+      for m in (← getEnv).header.moduleNames do
+        let s := m.toString
+        if s.startsWith "SimplicityCore.Spec." then
+          IO.println s!"SPEC:{s}"
+    LEAN
+        )
+        if ! spec_out=$(printf '%s\n' "$spec_audit" | lake env lean --stdin 2>&1); then
+            printf '%s\n' "$spec_out" >&2
+            status=1
+        else
+            imported_spec=$(printf '%s\n' "$spec_out" | sed -n 's/^SPEC://p' | sort)
+            escaped_spec=$(comm -23 <(printf '%s\n' "$expected_spec") <(printf '%s\n' "$imported_spec"))
+            if [ -n "$escaped_spec" ]; then
+                echo "error: Spec modules missing from SimplicityCore.Spec (bypass isolation guard):" >&2
+                printf '  %s\n' $escaped_spec >&2
+                status=1
+            fi
+        fi
+    fi
+
     # 3. Fast source lint (excludes *_Template.lean which Aeneas may emit with external axioms).
     code() {
         awk '
