@@ -26,10 +26,651 @@ noncomputable section
 
 namespace simplicity_core
 
-/-- [simplicity_core::smoke::add_u32]:
-    Source: 'crates/core/src/smoke.rs', lines 12:0-14:1
+/-- [simplicity_core::sha256::IV]
+    Source: 'crates/core/src/sha256.rs', lines 15:0-24:2
     Visibility: public -/
-def smoke.add_u32 (a : Std.U32) (b : Std.U32) : RustM Std.U32 := do
-  core.num.U32.wrapping_add a b
+@[global_simps, irreducible]
+def sha256.IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    1779033703#u32, 3144134277#u32, 1013904242#u32, 2773480762#u32,
+    1359893119#u32, 2600822924#u32, 528734635#u32, 1541459225#u32
+    ]
+
+/-- [simplicity_core::sha256::K]
+    Source: 'crates/core/src/sha256.rs', lines 28:0-37:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def sha256.K : Array Std.U32 64#usize :=
+  Array.make 64#usize [
+    1116352408#u32, 1899447441#u32, 3049323471#u32, 3921009573#u32,
+    961987163#u32, 1508970993#u32, 2453635748#u32, 2870763221#u32,
+    3624381080#u32, 310598401#u32, 607225278#u32, 1426881987#u32,
+    1925078388#u32, 2162078206#u32, 2614888103#u32, 3248222580#u32,
+    3835390401#u32, 4022224774#u32, 264347078#u32, 604807628#u32,
+    770255983#u32, 1249150122#u32, 1555081692#u32, 1996064986#u32,
+    2554220882#u32, 2821834349#u32, 2952996808#u32, 3210313671#u32,
+    3336571891#u32, 3584528711#u32, 113926993#u32, 338241895#u32,
+    666307205#u32, 773529912#u32, 1294757372#u32, 1396182291#u32,
+    1695183700#u32, 1986661051#u32, 2177026350#u32, 2456956037#u32,
+    2730485921#u32, 2820302411#u32, 3259730800#u32, 3345764771#u32,
+    3516065817#u32, 3600352804#u32, 4094571909#u32, 275423344#u32,
+    430227734#u32, 506948616#u32, 659060556#u32, 883997877#u32, 958139571#u32,
+    1322822218#u32, 1537002063#u32, 1747873779#u32, 1955562222#u32,
+    2024104815#u32, 2227730452#u32, 2361852424#u32, 2428436474#u32,
+    2756734187#u32, 3204031479#u32, 3329325298#u32
+    ]
+
+/-- [simplicity_core::sha256::ch]:
+    Source: 'crates/core/src/sha256.rs', lines 41:0-43:1
+    Visibility: public -/
+def sha256.ch (x : Std.U32) (y : Std.U32) (z : Std.U32) : RustM Std.U32 := do
+  let i ← lift (x &&& y)
+  let i1 ← lift (~~~ x)
+  let i2 ← lift (i1 &&& z)
+  ok (i ^^^ i2)
+
+/-- [simplicity_core::sha256::maj]:
+    Source: 'crates/core/src/sha256.rs', lines 47:0-49:1
+    Visibility: public -/
+def sha256.maj (x : Std.U32) (y : Std.U32) (z : Std.U32) : RustM Std.U32 := do
+  let i ← lift (x &&& y)
+  let i1 ← lift (x &&& z)
+  let i2 ← lift (i ^^^ i1)
+  let i3 ← lift (y &&& z)
+  ok (i2 ^^^ i3)
+
+/-- [simplicity_core::sha256::bsig0]:
+    Source: 'crates/core/src/sha256.rs', lines 53:0-55:1
+    Visibility: public -/
+def sha256.bsig0 (x : Std.U32) : RustM Std.U32 := do
+  let i ← core.num.U32.rotate_right x 2#u32
+  let i1 ← core.num.U32.rotate_right x 13#u32
+  let i2 ← lift (i ^^^ i1)
+  let i3 ← core.num.U32.rotate_right x 22#u32
+  ok (i2 ^^^ i3)
+
+/-- [simplicity_core::sha256::bsig1]:
+    Source: 'crates/core/src/sha256.rs', lines 59:0-61:1
+    Visibility: public -/
+def sha256.bsig1 (x : Std.U32) : RustM Std.U32 := do
+  let i ← core.num.U32.rotate_right x 6#u32
+  let i1 ← core.num.U32.rotate_right x 11#u32
+  let i2 ← lift (i ^^^ i1)
+  let i3 ← core.num.U32.rotate_right x 25#u32
+  ok (i2 ^^^ i3)
+
+/-- [simplicity_core::sha256::ssig0]:
+    Source: 'crates/core/src/sha256.rs', lines 65:0-67:1
+    Visibility: public -/
+def sha256.ssig0 (x : Std.U32) : RustM Std.U32 := do
+  let i ← core.num.U32.rotate_right x 7#u32
+  let i1 ← core.num.U32.rotate_right x 18#u32
+  let i2 ← lift (i ^^^ i1)
+  let i3 ← x >>> 3#i32
+  ok (i2 ^^^ i3)
+
+/-- [simplicity_core::sha256::ssig1]:
+    Source: 'crates/core/src/sha256.rs', lines 71:0-73:1
+    Visibility: public -/
+def sha256.ssig1 (x : Std.U32) : RustM Std.U32 := do
+  let i ← core.num.U32.rotate_right x 17#u32
+  let i1 ← core.num.U32.rotate_right x 19#u32
+  let i2 ← lift (i ^^^ i1)
+  let i3 ← x >>> 10#i32
+  ok (i2 ^^^ i3)
+
+/-- [simplicity_core::sha256::expand_schedule]: loop body 0:
+    Source: 'crates/core/src/sha256.rs', lines 80:4-84:5
+    Visibility: public -/
+@[rust_loop_body]
+def sha256.expand_schedule_loop0.body
+  (block : Array Std.U8 64#usize) (w : Array Std.U32 64#usize) (i : Std.Usize)
+  :
+  RustM (ControlFlow ((Array Std.U32 64#usize) × Std.Usize) (Array Std.U32
+    64#usize))
+  := do
+  if i < 16#usize
+  then
+    let j ← 4#usize * i
+    let i1 ← Array.index_usize block j
+    let i2 ← j + 1#usize
+    let i3 ← Array.index_usize block i2
+    let i4 ← j + 2#usize
+    let i5 ← Array.index_usize block i4
+    let i6 ← j + 3#usize
+    let i7 ← Array.index_usize block i6
+    let i8 ←
+      core.num.U32.from_be_bytes (Array.make 4#usize [ i1, i3, i5, i7 ])
+    let a ← Array.update w i i8
+    let i9 ← i + 1#usize
+    ok (cont (a, i9))
+  else ok (done w)
+
+/-- [simplicity_core::sha256::expand_schedule]: loop 0:
+    Source: 'crates/core/src/sha256.rs', lines 80:4-84:5
+    Visibility: public -/
+@[rust_loop]
+def sha256.expand_schedule_loop0
+  (block : Array Std.U8 64#usize) (w : Array Std.U32 64#usize) (i : Std.Usize)
+  :
+  RustM (Array Std.U32 64#usize)
+  := do
+  loop
+    (fun (w1, i1) => sha256.expand_schedule_loop0.body block w1 i1)
+    (w, i)
+
+/-- [simplicity_core::sha256::expand_schedule]: loop body 1:
+    Source: 'crates/core/src/sha256.rs', lines 86:4-92:5
+    Visibility: public -/
+@[rust_loop_body]
+def sha256.expand_schedule_loop1.body
+  (w : Array Std.U32 64#usize) (t : Std.Usize) :
+  RustM (ControlFlow ((Array Std.U32 64#usize) × Std.Usize) (Array Std.U32
+    64#usize))
+  := do
+  if t < 64#usize
+  then
+    let i ← t - 2#usize
+    let i1 ← Array.index_usize w i
+    let i2 ← sha256.ssig1 i1
+    let i3 ← t - 7#usize
+    let i4 ← Array.index_usize w i3
+    let i5 ← core.num.U32.wrapping_add i2 i4
+    let i6 ← t - 15#usize
+    let i7 ← Array.index_usize w i6
+    let i8 ← sha256.ssig0 i7
+    let i9 ← core.num.U32.wrapping_add i5 i8
+    let i10 ← t - 16#usize
+    let i11 ← Array.index_usize w i10
+    let i12 ← core.num.U32.wrapping_add i9 i11
+    let a ← Array.update w t i12
+    let t1 ← t + 1#usize
+    ok (cont (a, t1))
+  else ok (done w)
+
+/-- [simplicity_core::sha256::expand_schedule]: loop 1:
+    Source: 'crates/core/src/sha256.rs', lines 86:4-92:5
+    Visibility: public -/
+@[rust_loop]
+def sha256.expand_schedule_loop1
+  (w : Array Std.U32 64#usize) (t : Std.Usize) :
+  RustM (Array Std.U32 64#usize)
+  := do
+  loop
+    (fun (w1, t1) => sha256.expand_schedule_loop1.body w1 t1)
+    (w, t)
+
+/-- [simplicity_core::sha256::expand_schedule]:
+    Source: 'crates/core/src/sha256.rs', lines 77:0-94:1
+    Visibility: public -/
+def sha256.expand_schedule
+  (block : Array Std.U8 64#usize) : RustM (Array Std.U32 64#usize) := do
+  let w := Array.repeat 64#usize 0#u32
+  let w1 ← sha256.expand_schedule_loop0 block w 0#usize
+  sha256.expand_schedule_loop1 w1 16#usize
+
+/-- [simplicity_core::sha256::round]:
+    Source: 'crates/core/src/sha256.rs', lines 99:0-115:1
+    Visibility: public -/
+def sha256.round
+  (state : Array Std.U32 8#usize) (k : Std.U32) (w : Std.U32) :
+  RustM (Array Std.U32 8#usize)
+  := do
+  let a ← Array.index_usize state 0#usize
+  let b ← Array.index_usize state 1#usize
+  let c ← Array.index_usize state 2#usize
+  let d ← Array.index_usize state 3#usize
+  let e ← Array.index_usize state 4#usize
+  let f ← Array.index_usize state 5#usize
+  let g ← Array.index_usize state 6#usize
+  let h ← Array.index_usize state 7#usize
+  let i ← sha256.bsig1 e
+  let i1 ← core.num.U32.wrapping_add h i
+  let i2 ← sha256.ch e f g
+  let i3 ← core.num.U32.wrapping_add i1 i2
+  let i4 ← core.num.U32.wrapping_add i3 k
+  let t1 ← core.num.U32.wrapping_add i4 w
+  let i5 ← sha256.bsig0 a
+  let i6 ← sha256.maj a b c
+  let t2 ← core.num.U32.wrapping_add i5 i6
+  let i7 ← core.num.U32.wrapping_add t1 t2
+  let i8 ← core.num.U32.wrapping_add d t1
+  ok (Array.make 8#usize [ i7, a, b, c, i8, e, f, g ])
+
+/-- [simplicity_core::sha256::compress]: loop body 0:
+    Source: 'crates/core/src/sha256.rs', lines 124:4-127:5
+    Visibility: public -/
+@[rust_loop_body]
+def sha256.compress_loop0.body
+  (w : Array Std.U32 64#usize) (s : Array Std.U32 8#usize) (i : Std.Usize) :
+  RustM (ControlFlow ((Array Std.U32 8#usize) × Std.Usize) (Array Std.U32
+    8#usize))
+  := do
+  if i < 64#usize
+  then
+    let i1 ← Array.index_usize sha256.K i
+    let i2 ← Array.index_usize w i
+    let s1 ← sha256.round s i1 i2
+    let i3 ← i + 1#usize
+    ok (cont (s1, i3))
+  else ok (done s)
+
+/-- [simplicity_core::sha256::compress]: loop 0:
+    Source: 'crates/core/src/sha256.rs', lines 124:4-127:5
+    Visibility: public -/
+@[rust_loop]
+def sha256.compress_loop0
+  (w : Array Std.U32 64#usize) (s : Array Std.U32 8#usize) (i : Std.Usize) :
+  RustM (Array Std.U32 8#usize)
+  := do
+  loop
+    (fun (s1, i1) => sha256.compress_loop0.body w s1 i1)
+    (s, i)
+
+/-- [simplicity_core::sha256::compress]: loop body 1:
+    Source: 'crates/core/src/sha256.rs', lines 130:4-133:5
+    Visibility: public -/
+@[rust_loop_body]
+def sha256.compress_loop1.body
+  (state : Array Std.U32 8#usize) (s : Array Std.U32 8#usize)
+  (out : Array Std.U32 8#usize) (j : Std.Usize) :
+  RustM (ControlFlow ((Array Std.U32 8#usize) × Std.Usize) (Array Std.U32
+    8#usize))
+  := do
+  if j < 8#usize
+  then
+    let i ← Array.index_usize state j
+    let i1 ← Array.index_usize s j
+    let i2 ← core.num.U32.wrapping_add i i1
+    let a ← Array.update out j i2
+    let j1 ← j + 1#usize
+    ok (cont (a, j1))
+  else ok (done out)
+
+/-- [simplicity_core::sha256::compress]: loop 1:
+    Source: 'crates/core/src/sha256.rs', lines 130:4-133:5
+    Visibility: public -/
+@[rust_loop]
+def sha256.compress_loop1
+  (state : Array Std.U32 8#usize) (s : Array Std.U32 8#usize)
+  (out : Array Std.U32 8#usize) (j : Std.Usize) :
+  RustM (Array Std.U32 8#usize)
+  := do
+  loop
+    (fun (out1, j1) => sha256.compress_loop1.body state s out1 j1)
+    (out, j)
+
+/-- [simplicity_core::sha256::compress]:
+    Source: 'crates/core/src/sha256.rs', lines 120:0-135:1
+    Visibility: public -/
+def sha256.compress
+  (state : Array Std.U32 8#usize) (block : Array Std.U8 64#usize) :
+  RustM (Array Std.U32 8#usize)
+  := do
+  let w ← sha256.expand_schedule block
+  let s ← sha256.compress_loop0 w state 0#usize
+  let out := Array.repeat 8#usize 0#u32
+  sha256.compress_loop1 state s out 0#usize
+
+/-- [simplicity_core::sha256::state_to_bytes]: loop body 0:
+    Source: 'crates/core/src/sha256.rs', lines 142:4-150:5
+    Visibility: public -/
+@[rust_loop_body]
+def sha256.state_to_bytes_loop.body
+  (state : Array Std.U32 8#usize) (out : Array Std.U8 32#usize) (i : Std.Usize)
+  :
+  RustM (ControlFlow ((Array Std.U8 32#usize) × Std.Usize) (Array Std.U8
+    32#usize))
+  := do
+  if i < 8#usize
+  then
+    let i1 ← Array.index_usize state i
+    let b ← core.num.U32.to_be_bytes i1
+    let j ← 4#usize * i
+    let i2 ← Array.index_usize b 0#usize
+    let out1 ← Array.update out j i2
+    let i3 ← Array.index_usize b 1#usize
+    let i4 ← j + 1#usize
+    let out2 ← Array.update out1 i4 i3
+    let i5 ← Array.index_usize b 2#usize
+    let i6 ← j + 2#usize
+    let out3 ← Array.update out2 i6 i5
+    let i7 ← Array.index_usize b 3#usize
+    let i8 ← j + 3#usize
+    let a ← Array.update out3 i8 i7
+    let i9 ← i + 1#usize
+    ok (cont (a, i9))
+  else ok (done out)
+
+/-- [simplicity_core::sha256::state_to_bytes]: loop 0:
+    Source: 'crates/core/src/sha256.rs', lines 142:4-150:5
+    Visibility: public -/
+@[rust_loop]
+def sha256.state_to_bytes_loop
+  (state : Array Std.U32 8#usize) (out : Array Std.U8 32#usize) (i : Std.Usize)
+  :
+  RustM (Array Std.U8 32#usize)
+  := do
+  loop
+    (fun (out1, i1) => sha256.state_to_bytes_loop.body state out1 i1)
+    (out, i)
+
+/-- [simplicity_core::sha256::state_to_bytes]:
+    Source: 'crates/core/src/sha256.rs', lines 139:0-152:1
+    Visibility: public -/
+def sha256.state_to_bytes
+  (state : Array Std.U32 8#usize) : RustM (Array Std.U8 32#usize) := do
+  let out := Array.repeat 32#usize 0#u8
+  sha256.state_to_bytes_loop state out 0#usize
+
+/-- [simplicity_core::sha256::bytes_to_state]: loop body 0:
+    Source: 'crates/core/src/sha256.rs', lines 159:4-163:5
+    Visibility: public -/
+@[rust_loop_body]
+def sha256.bytes_to_state_loop.body
+  (bytes : Array Std.U8 32#usize) (out : Array Std.U32 8#usize) (i : Std.Usize)
+  :
+  RustM (ControlFlow ((Array Std.U32 8#usize) × Std.Usize) (Array Std.U32
+    8#usize))
+  := do
+  if i < 8#usize
+  then
+    let j ← 4#usize * i
+    let i1 ← Array.index_usize bytes j
+    let i2 ← j + 1#usize
+    let i3 ← Array.index_usize bytes i2
+    let i4 ← j + 2#usize
+    let i5 ← Array.index_usize bytes i4
+    let i6 ← j + 3#usize
+    let i7 ← Array.index_usize bytes i6
+    let i8 ←
+      core.num.U32.from_be_bytes (Array.make 4#usize [ i1, i3, i5, i7 ])
+    let a ← Array.update out i i8
+    let i9 ← i + 1#usize
+    ok (cont (a, i9))
+  else ok (done out)
+
+/-- [simplicity_core::sha256::bytes_to_state]: loop 0:
+    Source: 'crates/core/src/sha256.rs', lines 159:4-163:5
+    Visibility: public -/
+@[rust_loop]
+def sha256.bytes_to_state_loop
+  (bytes : Array Std.U8 32#usize) (out : Array Std.U32 8#usize) (i : Std.Usize)
+  :
+  RustM (Array Std.U32 8#usize)
+  := do
+  loop
+    (fun (out1, i1) => sha256.bytes_to_state_loop.body bytes out1 i1)
+    (out, i)
+
+/-- [simplicity_core::sha256::bytes_to_state]:
+    Source: 'crates/core/src/sha256.rs', lines 156:0-165:1
+    Visibility: public -/
+def sha256.bytes_to_state
+  (bytes : Array Std.U8 32#usize) : RustM (Array Std.U32 8#usize) := do
+  let out := Array.repeat 8#usize 0#u32
+  sha256.bytes_to_state_loop bytes out 0#usize
+
+/-- [simplicity_core::sha256::compress_2x32]: loop body 0:
+    Source: 'crates/core/src/sha256.rs', lines 172:4-176:5
+    Visibility: public -/
+@[rust_loop_body]
+def sha256.compress_2x32_loop.body
+  (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize)
+  (block : Array Std.U8 64#usize) (i : Std.Usize) :
+  RustM (ControlFlow ((Array Std.U8 64#usize) × Std.Usize) (Array Std.U8
+    64#usize))
+  := do
+  if i < 32#usize
+  then
+    let i1 ← Array.index_usize left i
+    let block1 ← Array.update block i i1
+    let i2 ← Array.index_usize right i
+    let i3 ← 32#usize + i
+    let a ← Array.update block1 i3 i2
+    let i4 ← i + 1#usize
+    ok (cont (a, i4))
+  else ok (done block)
+
+/-- [simplicity_core::sha256::compress_2x32]: loop 0:
+    Source: 'crates/core/src/sha256.rs', lines 172:4-176:5
+    Visibility: public -/
+@[rust_loop]
+def sha256.compress_2x32_loop
+  (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize)
+  (block : Array Std.U8 64#usize) (i : Std.Usize) :
+  RustM (Array Std.U8 64#usize)
+  := do
+  loop
+    (fun (block1, i1) => sha256.compress_2x32_loop.body left right block1 i1)
+    (block, i)
+
+/-- [simplicity_core::sha256::compress_2x32]:
+    Source: 'crates/core/src/sha256.rs', lines 169:0-178:1
+    Visibility: public -/
+def sha256.compress_2x32
+  (iv : Array Std.U32 8#usize) (left : Array Std.U8 32#usize)
+  (right : Array Std.U8 32#usize) :
+  RustM (Array Std.U32 8#usize)
+  := do
+  let block := Array.repeat 64#usize 0#u8
+  let block1 ← sha256.compress_2x32_loop left right block 0#usize
+  sha256.compress iv block1
+
+/-- [simplicity_core::sha256::compress_half]:
+    Source: 'crates/core/src/sha256.rs', lines 182:0-184:1
+    Visibility: public -/
+def sha256.compress_half
+  (iv : Array Std.U32 8#usize) (right : Array Std.U8 32#usize) :
+  RustM (Array Std.U32 8#usize)
+  := do
+  let a := Array.repeat 32#usize 0#u8
+  sha256.compress_2x32 iv a right
+
+/-- [simplicity_core::sha256::compress_weight_then_32]: loop body 0:
+    Source: 'crates/core/src/sha256.rs', lines 193:4-196:5
+    Visibility: public -/
+@[rust_loop_body]
+def sha256.compress_weight_then_32_loop.body
+  (wb : Array Std.U8 8#usize) (left : Array Std.U8 32#usize) (i : Std.Usize) :
+  RustM (ControlFlow ((Array Std.U8 32#usize) × Std.Usize) (Array Std.U8
+    32#usize))
+  := do
+  if i < 8#usize
+  then
+    let i1 ← Array.index_usize wb i
+    let i2 ← 24#usize + i
+    let a ← Array.update left i2 i1
+    let i3 ← i + 1#usize
+    ok (cont (a, i3))
+  else ok (done left)
+
+/-- [simplicity_core::sha256::compress_weight_then_32]: loop 0:
+    Source: 'crates/core/src/sha256.rs', lines 193:4-196:5
+    Visibility: public -/
+@[rust_loop]
+def sha256.compress_weight_then_32_loop
+  (wb : Array Std.U8 8#usize) (left : Array Std.U8 32#usize) (i : Std.Usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  loop
+    (fun (left1, i1) => sha256.compress_weight_then_32_loop.body wb left1 i1)
+    (left, i)
+
+/-- [simplicity_core::sha256::compress_weight_then_32]:
+    Source: 'crates/core/src/sha256.rs', lines 189:0-198:1
+    Visibility: public -/
+def sha256.compress_weight_then_32
+  (iv : Array Std.U32 8#usize) (weight : Std.U64)
+  (right : Array Std.U8 32#usize) :
+  RustM (Array Std.U32 8#usize)
+  := do
+  let wb ← core.num.U64.to_be_bytes weight
+  let left := Array.repeat 32#usize 0#u8
+  let left1 ← sha256.compress_weight_then_32_loop wb left 0#usize
+  sha256.compress_2x32 iv left1 right
+
+/-- [simplicity_core::sha256::hash_bytes]: loop body 1:
+    Source: 'crates/core/src/sha256.rs', lines 214:8-217:9
+    Visibility: public -/
+@[rust_loop_body]
+def sha256.hash_bytes_loop0_loop0.body
+  (msg : Slice Std.U8) (off : Std.Usize) (block : Array Std.U8 64#usize)
+  (i : Std.Usize) :
+  RustM (ControlFlow ((Array Std.U8 64#usize) × Std.Usize) (Array Std.U8
+    64#usize))
+  := do
+  if i < 64#usize
+  then
+    let i1 ← off + i
+    let i2 ← Slice.index_usize msg i1
+    let a ← Array.update block i i2
+    let i3 ← i + 1#usize
+    ok (cont (a, i3))
+  else ok (done block)
+
+/-- [simplicity_core::sha256::hash_bytes]: loop 1:
+    Source: 'crates/core/src/sha256.rs', lines 214:8-217:9
+    Visibility: public -/
+@[rust_loop]
+def sha256.hash_bytes_loop0_loop0
+  (msg : Slice Std.U8) (off : Std.Usize) (block : Array Std.U8 64#usize)
+  (i : Std.Usize) :
+  RustM (Array Std.U8 64#usize)
+  := do
+  loop
+    (fun (block1, i1) => sha256.hash_bytes_loop0_loop0.body msg off block1 i1)
+    (block, i)
+
+/-- [simplicity_core::sha256::hash_bytes]: loop body 0:
+    Source: 'crates/core/src/sha256.rs', lines 211:4-220:5
+    Visibility: public -/
+@[rust_loop_body]
+def sha256.hash_bytes_loop0.body
+  (msg : Slice Std.U8) (len : Std.Usize) (state : Array Std.U32 8#usize)
+  (off : Std.Usize) :
+  RustM (ControlFlow ((Array Std.U32 8#usize) × Std.Usize) ((Array Std.U32
+    8#usize) × Std.Usize))
+  := do
+  let i ← len - off
+  if i >= 64#usize
+  then
+    let block := Array.repeat 64#usize 0#u8
+    let block1 ← sha256.hash_bytes_loop0_loop0 msg off block 0#usize
+    let state1 ← sha256.compress state block1
+    let off1 ← off + 64#usize
+    ok (cont (state1, off1))
+  else ok (done (state, off))
+
+/-- [simplicity_core::sha256::hash_bytes]: loop 0:
+    Source: 'crates/core/src/sha256.rs', lines 211:4-220:5
+    Visibility: public -/
+@[rust_loop]
+def sha256.hash_bytes_loop0
+  (msg : Slice Std.U8) (len : Std.Usize) (state : Array Std.U32 8#usize)
+  (off : Std.Usize) :
+  RustM ((Array Std.U32 8#usize) × Std.Usize)
+  := do
+  loop
+    (fun (state1, off1) => sha256.hash_bytes_loop0.body msg len state1 off1)
+    (state, off)
+
+/-- [simplicity_core::sha256::hash_bytes]: loop body 2:
+    Source: 'crates/core/src/sha256.rs', lines 224:4-227:5
+    Visibility: public -/
+@[rust_loop_body]
+def sha256.hash_bytes_loop1.body
+  (msg : Slice Std.U8) (off : Std.Usize) (rem : Std.Usize)
+  (block : Array Std.U8 64#usize) (i : Std.Usize) :
+  RustM (ControlFlow ((Array Std.U8 64#usize) × Std.Usize) (Array Std.U8
+    64#usize))
+  := do
+  if i < rem
+  then
+    let i1 ← off + i
+    let i2 ← Slice.index_usize msg i1
+    let a ← Array.update block i i2
+    let i3 ← i + 1#usize
+    ok (cont (a, i3))
+  else ok (done block)
+
+/-- [simplicity_core::sha256::hash_bytes]: loop 2:
+    Source: 'crates/core/src/sha256.rs', lines 224:4-227:5
+    Visibility: public -/
+@[rust_loop]
+def sha256.hash_bytes_loop1
+  (msg : Slice Std.U8) (off : Std.Usize) (rem : Std.Usize)
+  (block : Array Std.U8 64#usize) (i : Std.Usize) :
+  RustM (Array Std.U8 64#usize)
+  := do
+  loop
+    (fun (block1, i1) => sha256.hash_bytes_loop1.body msg off rem block1 i1)
+    (block, i)
+
+/-- [simplicity_core::sha256::hash_bytes]: loop body 3:
+    Source: 'crates/core/src/sha256.rs', lines 235:4-238:5
+    Visibility: public -/
+@[rust_loop_body]
+def sha256.hash_bytes_loop2.body
+  (lb : Array Std.U8 8#usize) (block : Array Std.U8 64#usize) (j : Std.Usize) :
+  RustM (ControlFlow ((Array Std.U8 64#usize) × Std.Usize) (Array Std.U8
+    64#usize))
+  := do
+  if j < 8#usize
+  then
+    let i ← Array.index_usize lb j
+    let i1 ← 56#usize + j
+    let a ← Array.update block i1 i
+    let j1 ← j + 1#usize
+    ok (cont (a, j1))
+  else ok (done block)
+
+/-- [simplicity_core::sha256::hash_bytes]: loop 3:
+    Source: 'crates/core/src/sha256.rs', lines 235:4-238:5
+    Visibility: public -/
+@[rust_loop]
+def sha256.hash_bytes_loop2
+  (block : Array Std.U8 64#usize) (lb : Array Std.U8 8#usize) (j : Std.Usize) :
+  RustM (Array Std.U8 64#usize)
+  := do
+  loop
+    (fun (block1, j1) => sha256.hash_bytes_loop2.body lb block1 j1)
+    (block, j)
+
+/-- [simplicity_core::sha256::hash_bytes]:
+    Source: 'crates/core/src/sha256.rs', lines 207:0-241:1
+    Visibility: public -/
+def sha256.hash_bytes
+  (msg : Slice Std.U8) : RustM (Array Std.U8 32#usize) := do
+  let len ← core.slice.Slice.len msg
+  let (state, off) ← sha256.hash_bytes_loop0 msg len sha256.IV 0#usize
+  let rem ← len - off
+  let block := Array.repeat 64#usize 0#u8
+  let block1 ← sha256.hash_bytes_loop1 msg off rem block 0#usize
+  let (_, index_mut_back) ← Array.index_mut_usize block1 rem
+  let (state1, block2) ←
+    if rem >= 56#usize
+    then
+      do
+      let block3 := index_mut_back 128#u8
+      let state2 ← sha256.compress state block3
+      let block4 := Array.repeat 64#usize 0#u8
+      ok (state2, block4)
+    else let a := index_mut_back 128#u8
+         ok (state, a)
+  let i ← lift (UScalar.cast .U64 len)
+  let i1 ← core.num.U64.wrapping_mul i 8#u64
+  let lb ← core.num.U64.to_be_bytes i1
+  let block3 ← sha256.hash_bytes_loop2 block2 lb 0#usize
+  let state2 ← sha256.compress state1 block3
+  sha256.state_to_bytes state2
+
+/-- [simplicity_core::sha256::bip340_tag]:
+    Source: 'crates/core/src/sha256.rs', lines 246:0-249:1
+    Visibility: public -/
+def sha256.bip340_tag
+  (tag : Slice Std.U8) : RustM (Array Std.U32 8#usize) := do
+  let h ← sha256.hash_bytes tag
+  sha256.compress_2x32 sha256.IV h h
 
 end simplicity_core

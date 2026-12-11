@@ -11,7 +11,7 @@
       toolchain = (builtins.fromTOML (builtins.readFile ./rust/rust-toolchain.toml)).toolchain.channel;
 
       extractionRoots = [
-        "simplicity_core::smoke"
+        "simplicity_core::sha256"
       ];
       extractionArgs = pkgs.lib.escapeShellArgs (
         pkgs.lib.concatMap (root: [ "--start-from" root ]) extractionRoots

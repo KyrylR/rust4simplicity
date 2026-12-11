@@ -17,8 +17,9 @@ and CI rebuilds the extraction and every proof on each push.
 | `flake.nix` | Dev shell and the `hax-lean` extraction wrapper |
 | `formal/README.md` | How the toolchain is pinned and how to upgrade it |
 
-The current extraction root, `simplicity_core::smoke`, is a placeholder that
-exercises the pipeline end to end.
+The extraction root is `simplicity_core::sha256`: FIPS 180-4 SHA-256
+compression and the BIP-340 tagged-midstate helpers behind Simplicity's Merkle
+roots, matching `rust-simplicity` byte for byte.
 
 ## Usage
 
