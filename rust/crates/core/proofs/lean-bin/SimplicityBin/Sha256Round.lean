@@ -23,7 +23,7 @@ def state_at (addr : BitVec 64) (s : ArmState) : Hash256 :=
 
 /-- Entry to `r4s_sha256_round`: `x0 = state` and `x3 = out` each address 32 bytes
 that do not wrap around the 64-bit address space. -/
-structure RoundEntry (s : ArmState) : Prop extends Entry round_program 0x10044#64 s where
+structure RoundEntry (s : ArmState) : Prop extends Entry round_program 0x10210#64 s where
   state_legal : mem_legal' (r (.GPR 0) s) 32
   out_legal : mem_legal' (r (.GPR 3) s) 32
 
@@ -53,7 +53,7 @@ theorem bsig1_32 (e : BitVec 32) :
     extractLsb' 6 32 (e ++ e) ^^^ e.rotateRight 11 ^^^ e.rotateRight 25 = SHA256.bsig1 e := by
   simp only [SHA256.bsig1, SHA256.rotr, extr_self_eq_rotateRight _ _ (by decide : 6 < 32)]
 
-/-- `r4s_sha256_round` at `0x10044` writes `Spec.SHA256.round (*state) k w` to `*out`,
+/-- `r4s_sha256_round` at `0x10210` writes `Spec.SHA256.round (*state) k w` to `*out`,
 returns to `x30`, clobbers only caller-saved `x0`–`x2` and `x8`–`x17`, keeps `sp`, the
 platform register `x18` (`just bin-build` passes `-Z fixed-x18`), `x19`–`x30` and all
 SIMD registers, and changes no memory outside `[out, out + 32)` (it uses no stack). -/
@@ -121,22 +121,24 @@ theorem round_machine_code_correct (s0 sf : ArmState)
       | rfl
       | (simp only [maj32, bsig0_32, bsig1_32, ← ch_add e f g]; ac_rfl)
 
-/-- A concrete `RoundEntry` state whose `state = 0x20000` and `out = 0x30000` buffers are
-non-null and disjoint from each other and from `.text = [0x10000, 0x100d8)`, with
-`sp = 0x40000` and return address `x30 = 0x100000`. -/
+/-- A concrete `RoundEntry` state whose `state = 0x30000` and `out = 0x40000` buffers are
+non-null and disjoint from each other, from `.text` and from `.rodata` (the extracted
+layout), with `sp = 0x50000` and return address `x30 = 0x100000`. -/
 theorem round_pre_satisfiable : ∃ s0, RoundEntry s0 ∧
-    r (.GPR 0) s0 = 0x20000#64 ∧ r (.GPR 3) s0 = 0x30000#64 ∧
-    r (.GPR 31) s0 = 0x40000#64 ∧ r (.GPR 30) s0 = 0x100000#64 ∧
+    r (.GPR 0) s0 = 0x30000#64 ∧ r (.GPR 3) s0 = 0x40000#64 ∧
+    r (.GPR 31) s0 = 0x50000#64 ∧ r (.GPR 30) s0 = 0x100000#64 ∧
     mem_separate' (r (.GPR 0) s0) 32 (r (.GPR 3) s0) 32 ∧
-    mem_separate' (r (.GPR 0) s0) 32 0x10000#64 0xd8 ∧
-    mem_separate' (r (.GPR 3) s0) 32 0x10000#64 0xd8 := by
-  let s0 := w (.GPR 30) 0x100000#64 <| w (.GPR 31) 0x40000#64 <| w (.GPR 3) 0x30000#64 <|
-    w (.GPR 0) 0x20000#64 <| entryState round_program 0x10044#64
-  have x0 : r (.GPR 0) s0 = 0x20000#64 := by with_unfolding_all decide
-  have x3 : r (.GPR 3) s0 = 0x30000#64 := by with_unfolding_all decide
-  have sp : r (.GPR 31) s0 = 0x40000#64 := by with_unfolding_all decide
+    mem_separate' (r (.GPR 0) s0) 32 text_base text_size ∧
+    mem_separate' (r (.GPR 3) s0) 32 text_base text_size ∧
+    mem_separate' (r (.GPR 0) s0) 32 rodata_base rodata_size ∧
+    mem_separate' (r (.GPR 3) s0) 32 rodata_base rodata_size := by
+  let s0 := w (.GPR 30) 0x100000#64 <| w (.GPR 31) 0x50000#64 <| w (.GPR 3) 0x40000#64 <|
+    w (.GPR 0) 0x30000#64 <| entryState round_program 0x10210#64
+  have x0 : r (.GPR 0) s0 = 0x30000#64 := by with_unfolding_all decide
+  have x3 : r (.GPR 3) s0 = 0x40000#64 := by with_unfolding_all decide
+  have sp : r (.GPR 31) s0 = 0x50000#64 := by with_unfolding_all decide
   have x30 : r (.GPR 30) s0 = 0x100000#64 := by with_unfolding_all decide
-  refine ⟨s0, ⟨⟨?pc, ?program, ?sp, ?err⟩, ?_, ?_⟩, x0, x3, sp, x30, ?_, ?_, ?_⟩
+  refine ⟨s0, ⟨⟨?pc, ?program, ?sp, ?err⟩, ?_, ?_⟩, x0, x3, sp, x30, ?_, ?_, ?_, ?_, ?_⟩
   case pc => with_unfolding_all decide
   case program => simp [s0, entryState, state_simp_rules, set_program]
   case sp =>
@@ -144,7 +146,8 @@ theorem round_pre_satisfiable : ∃ s0, RoundEntry s0 ∧
     with_unfolding_all decide
   case err => with_unfolding_all decide
   all_goals
-    simp only [x0, x3, mem_separate'.iff_omega, mem_legal'.iff_omega]
+    simp only [x0, x3, mem_separate'.iff_omega, mem_legal'.iff_omega, text_base, text_size,
+      rodata_base, rodata_size]
     decide
 
 end SimplicityBin.SHA256

@@ -68,9 +68,9 @@ theorem bsig1_machine_code_correct (s0 sf : ArmState)
 theorem bsig1_pre_satisfiable : ∃ s0, Entry bsig1_program 0x10010#64 s0 :=
   Entry.satisfiable _ _
 
-/-- `r4s_sha256_ssig0` at `0x100b8` computes `Spec.SHA256.ssig0` (σ₀). -/
+/-- `r4s_sha256_ssig0` at `0x10284` computes `Spec.SHA256.ssig0` (σ₀). -/
 theorem ssig0_machine_code_correct (s0 sf : ArmState)
-    (h_entry : Entry ssig0_program 0x100b8#64 s0)
+    (h_entry : Entry ssig0_program 0x10284#64 s0)
     (h_run : sf = run 4 s0) :
     read_err sf = .None ∧
     r (.GPR 0) sf = setWidth 64 (SHA256.ssig0 (w32 0 s0)) ∧
@@ -88,12 +88,12 @@ theorem ssig0_machine_code_correct (s0 sf : ArmState)
       List.not_mem_nil, not_false_eq_true, true_implies] at *
     sym_aggregate
 
-theorem ssig0_pre_satisfiable : ∃ s0, Entry ssig0_program 0x100b8#64 s0 :=
+theorem ssig0_pre_satisfiable : ∃ s0, Entry ssig0_program 0x10284#64 s0 :=
   Entry.satisfiable _ _
 
-/-- `r4s_sha256_ssig1` at `0x100c8` computes `Spec.SHA256.ssig1` (σ₁). -/
+/-- `r4s_sha256_ssig1` at `0x10294` computes `Spec.SHA256.ssig1` (σ₁). -/
 theorem ssig1_machine_code_correct (s0 sf : ArmState)
-    (h_entry : Entry ssig1_program 0x100c8#64 s0)
+    (h_entry : Entry ssig1_program 0x10294#64 s0)
     (h_run : sf = run 4 s0) :
     read_err sf = .None ∧
     r (.GPR 0) sf = setWidth 64 (SHA256.ssig1 (w32 0 s0)) ∧
@@ -111,7 +111,7 @@ theorem ssig1_machine_code_correct (s0 sf : ArmState)
       List.not_mem_nil, not_false_eq_true, true_implies] at *
     sym_aggregate
 
-theorem ssig1_pre_satisfiable : ∃ s0, Entry ssig1_program 0x100c8#64 s0 :=
+theorem ssig1_pre_satisfiable : ∃ s0, Entry ssig1_program 0x10294#64 s0 :=
   Entry.satisfiable _ _
 
 end SimplicityBin.SHA256

@@ -56,9 +56,9 @@ theorem ch_machine_code_correct (s0 sf : ArmState)
 theorem ch_pre_satisfiable : ∃ s0, Entry ch_program 0x10020#64 s0 :=
   Entry.satisfiable _ _
 
-/-- `r4s_sha256_maj` at `0x10030` computes `Spec.SHA256.maj`. -/
+/-- `r4s_sha256_maj` at `0x101fc` computes `Spec.SHA256.maj`. -/
 theorem maj_machine_code_correct (s0 sf : ArmState)
-    (h_entry : Entry maj_program 0x10030#64 s0)
+    (h_entry : Entry maj_program 0x101fc#64 s0)
     (h_run : sf = run 5 s0) :
     read_err sf = .None ∧
     r (.GPR 0) sf = setWidth 64 (SHA256.maj (w32 0 s0) (w32 1 s0) (w32 2 s0)) ∧
@@ -74,7 +74,7 @@ theorem maj_machine_code_correct (s0 sf : ArmState)
       List.not_mem_nil, not_false_eq_true, true_implies] at *
     sym_aggregate
 
-theorem maj_pre_satisfiable : ∃ s0, Entry maj_program 0x10030#64 s0 :=
+theorem maj_pre_satisfiable : ∃ s0, Entry maj_program 0x101fc#64 s0 :=
   Entry.satisfiable _ _
 
 end SimplicityBin.SHA256

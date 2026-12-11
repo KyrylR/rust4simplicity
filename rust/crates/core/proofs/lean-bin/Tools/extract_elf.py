@@ -2,20 +2,29 @@
 """Emit (or check) `SimplicityBin/Program/Sha256.lean` from the linked `bin-abi` ELF.
 
 Instruction words are read from the raw bytes of the ELF's `.text` section and
-placed at the symbols' linked virtual addresses. `llvm-objdump` output is used
-only for the `--` comments, after checking that its words agree with the bytes,
-and for a defence-in-depth lint that no word names the platform register x18
-(`just bin-build` passes `-Z fixed-x18`; the proofs show x18 is preserved).
+placed at the symbols' linked virtual addresses; the bytes of `.rodata` (the
+SHA-256 round constants) are copied verbatim with their linked base address.
+`llvm-objdump` output is used only for the `--` comments, after checking that
+its words agree with the bytes, and for a defence-in-depth lint that no word
+names the platform register x18 (`just bin-build` passes `-Z fixed-x18`; the
+proofs show x18 is preserved).
 
-The ELF must be a little-endian AArch64 `ET_EXEC` with no relocation or dynamic
-sections, no undefined symbols, and only `.text` as an allocated section. `.text`
-must be `SHT_PROGBITS` with flags exactly `SHF_ALLOC | SHF_EXECINSTR` (never
-`SHF_WRITE`), and the loader view must agree: exactly one `PT_LOAD`, flagged
-exactly `PF_R | PF_X`, that maps `.text` byte for byte at its linked address,
-plus at most one empty, non-executable `PT_GNU_STACK`; any other program header
-is rejected. The proved `r4s_*` functions must tile `.text` exactly, so every
-byte of code in the binary is in some `def_program`. Every header, section, and
-segment is bounds-checked against the file before it is read.
+The ELF must be a little-endian AArch64 `ET_EXEC` with no undefined symbols whose
+sections are only of the four types `SHT_NULL` (index 0), `SHT_PROGBITS`,
+`SHT_SYMTAB` and `SHT_STRTAB` (so in particular no relocation, dynamic, or
+`SHT_NOBITS` section), with exactly `.text` and `.rodata` as allocated sections
+(and as `SHT_PROGBITS` sections), at their `link.ld` addresses and on disjoint
+pages. `.text` must be `SHT_PROGBITS` with flags exactly
+`SHF_ALLOC | SHF_EXECINSTR`, and `.rodata` `SHT_PROGBITS` with flags exactly
+`SHF_ALLOC` (so neither is ever `SHF_WRITE`, and `.rodata` is not executable).
+Their extents are emitted as `text_base`, `text_size`, `rodata_base` and
+`rodata_size`, so no proof hard-codes them. The loader view must agree: exactly two
+`PT_LOAD`s, one flagged exactly `PF_R | PF_X` that maps `.text` byte for byte at
+its linked address and one flagged exactly `PF_R` that maps `.rodata` the same
+way, plus at most one empty, non-executable `PT_GNU_STACK`; any other program
+header is rejected. The proved `r4s_*` functions must tile `.text` exactly, so
+every byte of code in the binary is in some `def_program`. Every header,
+section, and segment is bounds-checked against the file before it is read.
 
     extract_elf.py --elf r4s.elf --objdump llvm-objdump --out Program/Sha256.lean [--check]
 
@@ -38,15 +47,22 @@ FUNCTIONS = {
     "r4s_sha256_ssig0": "ssig0",
     "r4s_sha256_ssig1": "ssig1",
     "r4s_sha256_round": "round",
+    "r4s_sha256_compress": "compress",
 }
 NAMESPACE = "SimplicityBin.Program.Sha256"
 TEXT_BASE = 0x10000  # `crates/bin-abi/link.ld`
+RODATA_BASE = 0x20000  # `crates/bin-abi/link.ld`
+PAGE = 0x1000
 
 EM_AARCH64 = 183
 ET_EXEC = 2
 EHDR_SIZE, PHDR_SIZE, SHDR_SIZE, SYM_SIZE = 64, 56, 64, 24
 SHT_NULL, SHT_PROGBITS, SHT_SYMTAB, SHT_STRTAB = 0, 1, 2, 3
-SHT_RELA, SHT_DYNAMIC, SHT_NOBITS, SHT_REL, SHT_DYNSYM, SHT_RELR = 4, 6, 8, 9, 11, 19
+SHT_NOBITS = 8
+# Every section type the ELF may contain. In particular no `SHT_RELA`/`SHT_REL`/`SHT_RELR`
+# (relocations), `SHT_DYNAMIC`/`SHT_DYNSYM` (dynamic linking) or `SHT_NOBITS` (`.bss`).
+ALLOWED_SECTION_TYPES = {SHT_NULL: "SHT_NULL", SHT_PROGBITS: "SHT_PROGBITS",
+                         SHT_SYMTAB: "SHT_SYMTAB", SHT_STRTAB: "SHT_STRTAB"}
 SHF_WRITE, SHF_ALLOC, SHF_EXECINSTR = 0x1, 0x2, 0x4
 PT_LOAD, PT_GNU_STACK = 1, 0x6474E551
 PF_X, PF_W, PF_R = 0x1, 0x2, 0x4
@@ -111,48 +127,73 @@ def parse_elf(data):
     return sections, segments
 
 
+def allocated_section(sections, name, base, flags, flag_names):
+    """The unique `SHT_PROGBITS` section `name`, linked at `base` with flags exactly `flags`."""
+    found = [s for s in sections if s["name"] == name]
+    if len(found) != 1:
+        fail(f"expected exactly one {name} section")
+    sec = found[0]
+    if sec["addr"] != base:
+        fail(f"{name} must be linked at {base:#x}, got {sec['addr']:#x}")
+    if sec["type"] != SHT_PROGBITS:
+        fail(f"{name} must be SHT_PROGBITS, got type {sec['type']}")
+    if sec["flags"] != flags:
+        fail(f"{name} flags must be exactly {flag_names} ({flags:#x}), got {sec['flags']:#x}")
+    if sec["size"] == 0:
+        fail(f"{name} is empty")
+    return sec
+
+
 def check_sections(sections):
-    for s in sections:
-        if s["type"] in (SHT_REL, SHT_RELA, SHT_RELR, SHT_DYNAMIC, SHT_DYNSYM):
-            fail(f"relocation/dynamic section {s['name']!r} present")
-        if s["flags"] & SHF_ALLOC and s["name"] != ".text":
-            fail(f"unexpected allocated section {s['name']!r} (only .text is modelled)")
-    text = [s for s in sections if s["name"] == ".text"]
-    if len(text) != 1:
-        fail("expected exactly one .text section")
-    text = text[0]
-    if text["addr"] != TEXT_BASE:
-        fail(f".text must be linked at {TEXT_BASE:#x}, got {text['addr']:#x}")
-    if text["type"] != SHT_PROGBITS:
-        fail(f".text must be SHT_PROGBITS, got type {text['type']}")
+    for i, s in enumerate(sections):
+        # An allowlist, not a denylist: a section type this script does not know is an error.
+        if s["type"] not in ALLOWED_SECTION_TYPES:
+            fail(f"section {i} {s['name']!r} has type {s['type']:#x}; only "
+                 f"{', '.join(ALLOWED_SECTION_TYPES.values())} are allowed")
+        if (s["type"] == SHT_NULL) != (i == 0):
+            fail(f"section {i} {s['name']!r}: SHT_NULL must be exactly the reserved section 0")
+        if s["type"] == SHT_PROGBITS and s["name"] not in (".text", ".rodata"):
+            fail(f"unexpected SHT_PROGBITS section {s['name']!r} (only .text and .rodata are modelled)")
+        if s["flags"] & SHF_ALLOC and s["name"] not in (".text", ".rodata"):
+            fail(f"unexpected allocated section {s['name']!r} (only .text and .rodata are modelled)")
     # Exactly ALLOC|EXECINSTR: in particular not SHF_WRITE, so the proved code is immutable.
-    if text["flags"] != SHF_ALLOC | SHF_EXECINSTR:
-        fail(f".text flags must be exactly SHF_ALLOC|SHF_EXECINSTR (0x6), got {text['flags']:#x}")
-    if text["size"] == 0:
-        fail(".text is empty")
-    return text
+    text = allocated_section(sections, ".text", TEXT_BASE, SHF_ALLOC | SHF_EXECINSTR,
+                             "SHF_ALLOC|SHF_EXECINSTR")
+    # Exactly ALLOC: neither SHF_WRITE (the constants are immutable) nor SHF_EXECINSTR.
+    rodata = allocated_section(sections, ".rodata", RODATA_BASE, SHF_ALLOC, "SHF_ALLOC")
+    if RODATA_BASE % PAGE or not text["addr"] + text["size"] <= RODATA_BASE:
+        fail(f".text [{text['addr']:#x}, {text['addr'] + text['size']:#x}) must end before the "
+             f"page-aligned .rodata at {RODATA_BASE:#x}")
+    return text, rodata
 
 
-def check_segments(segments, text):
-    """The loader view: one R+X `PT_LOAD` mapping exactly `.text`, plus an optional empty,
-    non-executable `PT_GNU_STACK`. Any other program header is rejected."""
+def check_load(load, sec, flags, flag_names):
+    if load["flags"] != flags:
+        fail(f"PT_LOAD #{load['index']} flags must be exactly {flag_names} ({flags:#x}), "
+             f"got {load['flags']:#x}")
+    if not (load["vaddr"] == load["paddr"] == sec["addr"] and load["off"] == sec["off"]
+            and load["filesz"] == load["memsz"] == sec["size"]):
+        fail(f"PT_LOAD #{load['index']} (vaddr {load['vaddr']:#x}, paddr {load['paddr']:#x}, "
+             f"offset {load['off']:#x}, filesz {load['filesz']:#x}, memsz {load['memsz']:#x}) "
+             f"does not map exactly {sec['name']} (addr {sec['addr']:#x}, offset "
+             f"{sec['off']:#x}, size {sec['size']:#x})")
+
+
+def check_segments(segments, text, rodata):
+    """The loader view: one R+X `PT_LOAD` mapping exactly `.text`, one R-only `PT_LOAD` mapping
+    exactly `.rodata`, plus an optional empty, non-executable `PT_GNU_STACK`. Any other
+    program header is rejected."""
     loads = [p for p in segments if p["type"] == PT_LOAD]
     stacks = [p for p in segments if p["type"] == PT_GNU_STACK]
     others = [p for p in segments if p["type"] not in (PT_LOAD, PT_GNU_STACK)]
     if others:
         fail("unexpected program headers: "
              + ", ".join(f"#{p['index']} (type {p['type']:#x})" for p in others))
-    if len(loads) != 1:
-        fail(f"expected exactly one PT_LOAD, got {len(loads)}")
-    load = loads[0]
-    if load["flags"] != PF_R | PF_X:
-        fail(f"PT_LOAD flags must be exactly PF_R|PF_X (0x5), got {load['flags']:#x}")
-    if not (load["vaddr"] == load["paddr"] == text["addr"] and load["off"] == text["off"]
-            and load["filesz"] == load["memsz"] == text["size"]):
-        fail(f"PT_LOAD (vaddr {load['vaddr']:#x}, paddr {load['paddr']:#x}, offset "
-             f"{load['off']:#x}, filesz {load['filesz']:#x}, memsz {load['memsz']:#x}) does not "
-             f"map exactly .text (addr {text['addr']:#x}, offset {text['off']:#x}, "
-             f"size {text['size']:#x})")
+    if len(loads) != 2:
+        fail(f"expected exactly two PT_LOADs (.text, .rodata), got {len(loads)}")
+    text_load, rodata_load = sorted(loads, key=lambda p: p["vaddr"])
+    check_load(text_load, text, PF_R | PF_X, "PF_R|PF_X")
+    check_load(rodata_load, rodata, PF_R, "PF_R")
     if len(stacks) > 1:
         fail(f"expected at most one PT_GNU_STACK, got {len(stacks)}")
     for p in stacks:
@@ -208,7 +249,7 @@ def objdump_comments(objdump, elf, words):
     return asm
 
 
-def render(text, text_bytes, funcs, asm):
+def render(text, text_bytes, rodata, rodata_bytes, funcs, asm):
     lines = [
         "/-",
         "GENERATED by `Tools/extract_elf.py` from the ELF that `just bin-build` links. DO NOT EDIT.",
@@ -216,10 +257,13 @@ def render(text, text_bytes, funcs, asm):
         "",
         "Instruction words are the raw little-endian bytes of the ELF's `.text`, at the",
         "linked virtual addresses; the `--` comments are `llvm-objdump` annotations only.",
-        "The ELF is an AArch64 `ET_EXEC` with no relocations, no dynamic sections, no",
-        "undefined symbols, and `.text` (`SHT_PROGBITS`, flags exactly `ALLOC|EXECINSTR`)",
-        "as its only allocated section, mapped byte for byte by its only `PT_LOAD`",
-        "(flags exactly `R|X`), and tiled exactly by:",
+        "`rodata` is the raw bytes of the ELF's `.rodata`, from its linked address.",
+        "The ELF is an AArch64 `ET_EXEC` with no undefined symbols, whose sections are only",
+        "`SHT_NULL`, `SHT_PROGBITS`, `SHT_SYMTAB` and `SHT_STRTAB` (so no relocations and no",
+        "dynamic sections), and exactly two allocated sections, each mapped byte for byte",
+        "by its own `PT_LOAD`: `.text` (`SHT_PROGBITS`, flags exactly `ALLOC|EXECINSTR`;",
+        "segment flags exactly `R|X`) and `.rodata` (`SHT_PROGBITS`, flags exactly `ALLOC`;",
+        "segment flags exactly `R`). The `r4s_*` functions tile `.text` exactly:",
         "",
     ]
     for f in sorted(funcs, key=lambda f: f["value"]):
@@ -228,6 +272,8 @@ def render(text, text_bytes, funcs, asm):
         "",
         f".text: [{text['addr']:#x}, {text['addr'] + text['size']:#x}), {text['size']} bytes, "
         f"SHA-256 {hashlib.sha256(text_bytes).hexdigest()}",
+        f".rodata: [{rodata['addr']:#x}, {rodata['addr'] + rodata['size']:#x}), "
+        f"{rodata['size']} bytes, SHA-256 {hashlib.sha256(rodata_bytes).hexdigest()}",
         "-/",
         "import Arm.Exec",
         "import Tactics.StepThms",
@@ -245,6 +291,31 @@ def render(text, text_bytes, funcs, asm):
             close = "]" if i == n - 1 else ","
             lines.append(f"{open_}({addr:#x}#64, {word:#010x}#32){close}  -- {asm[addr]}")
         lines += ["", f"#genStepEqTheorems {FUNCTIONS[f['name']]}_program", ""]
+    lines.append("/-- Linked address of `.text`. -/")
+    lines.append(f"def text_base : BitVec 64 := {text['addr']:#x}#64")
+    lines.append("")
+    lines.append("/-- Size of `.text` in bytes. -/")
+    lines.append(f"def text_size : Nat := {text['size']:#x}")
+    lines.append("")
+    lines.append("/-- Linked address of `.rodata`. -/")
+    lines.append(f"def rodata_base : BitVec 64 := {rodata['addr']:#x}#64")
+    lines.append("")
+    lines.append("/-- Size of `.rodata` in bytes (the length of `rodata`). -/")
+    lines.append(f"def rodata_size : Nat := {rodata['size']:#x}")
+    lines.append("")
+    lines.append(f"/-- The {len(rodata_bytes)} bytes of `.rodata`, in address order from `rodata_base`")
+    lines.append("(comments: the little-endian `u32` at each row's address). -/")
+    lines.append("def rodata : List (BitVec 8) :=")
+    rows = [rodata_bytes[i : i + 4] for i in range(0, len(rodata_bytes), 4)]
+    for i, row in enumerate(rows):
+        open_ = "  [" if i == 0 else "   "
+        close = "]" if i == len(rows) - 1 else ","
+        cells = ", ".join(f"{b:#04x}#8" for b in row)
+        note = f"{rodata['addr'] + 4 * i:#x}"
+        if len(row) == 4:
+            note += f": {struct.unpack('<I', row)[0]:#010x}"
+        lines.append(f"{open_}{cells}{close}  -- {note}")
+    lines.append("")
     lines.append("/-- Every proved `bin-abi` symbol with its entry address and program (for `Tools/Audit.lean`). -/")
     lines.append("def all : List (String × BitVec 64 × Program) :=")
     for i, f in enumerate(funcs):
@@ -266,9 +337,10 @@ def main():
     with open(args.elf, "rb") as fh:
         data = fh.read()
     sections, segments = parse_elf(data)
-    text = check_sections(sections)
-    check_segments(segments, text)
+    text, rodata = check_sections(sections)
+    check_segments(segments, text, rodata)
     text_bytes = span(data, text["off"], text["size"], ".text")
+    rodata_bytes = span(data, rodata["off"], rodata["size"], ".rodata")
     syms = read_symbols(data, sections)
 
     text_idx = sections.index(text)
@@ -298,7 +370,7 @@ def main():
 
     asm = objdump_comments(args.objdump, args.elf, {a: w for f in funcs for a, w in f["words"]})
     funcs.sort(key=lambda f: list(FUNCTIONS).index(f["name"]))
-    rendered = render(text, text_bytes, funcs, asm)
+    rendered = render(text, text_bytes, rodata, rodata_bytes, funcs, asm)
 
     if args.check:
         try:
@@ -309,7 +381,8 @@ def main():
         if current != rendered:
             fail(f"{args.out} is out of sync with {args.elf}; run `just bin-extract`")
         print(f"extract_elf: {args.out} matches {args.elf} "
-              f"({sum(len(f['words']) for f in funcs)} words in {len(funcs)} functions)")
+              f"({sum(len(f['words']) for f in funcs)} words in {len(funcs)} functions, "
+              f"{len(rodata_bytes)} .rodata bytes)")
     else:
         with open(args.out, "w", encoding="utf-8") as fh:
             fh.write(rendered)

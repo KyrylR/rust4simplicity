@@ -5,3 +5,6 @@ import SimplicityBin.Sha256Prims
 import SimplicityBin.Sha256Sigma
 import SimplicityBin.MemLemmas
 import SimplicityBin.Sha256Round
+import SimplicityBin.Sha256Ring
+import SimplicityBin.Sha256CompressLemmas
+import SimplicityBin.Sha256Compress

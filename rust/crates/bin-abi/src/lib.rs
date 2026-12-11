@@ -71,6 +71,16 @@ pub unsafe extern "C" fn r4s_sha256_round(
     unsafe { *out = sha256::round(*state, k, w) }
 }
 
+/// [`sha256::compress_into`]: `*state = compress(*state, block)`.
+///
+/// The references make the C contract explicit: `state` is a valid, exclusive,
+/// 4-byte-aligned `[u32; 8]` and `block` a valid `[u8; 64]` that it does not
+/// overlap.
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_sha256_compress(state: &mut [u32; 8], block: &[u8; 64]) {
+    sha256::compress_into(state, block);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -84,6 +94,18 @@ mod tests {
         assert_eq!(r4s_sha256_bsig1(x), sha256::bsig1(x));
         assert_eq!(r4s_sha256_ssig0(x), sha256::ssig0(x));
         assert_eq!(r4s_sha256_ssig1(x), sha256::ssig1(x));
+    }
+
+    #[test]
+    fn compress_forwarder_matches_core() {
+        let mut block = [0u8; 64];
+        block[..3].copy_from_slice(b"abc");
+        block[3] = 0x80;
+        block[63] = 24;
+        let mut state = sha256::IV;
+        r4s_sha256_compress(&mut state, &block);
+        assert_eq!(state, sha256::compress(sha256::IV, &block));
+        assert_eq!(state, sha256::bytes_to_state(&sha256::hash_bytes(b"abc")));
     }
 
     #[test]

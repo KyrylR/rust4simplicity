@@ -380,13 +380,15 @@ bin-check: bin-sync bin-setup
                 ``SimplicityBin.SHA256.ssig0_machine_code_correct,
                 ``SimplicityBin.SHA256.ssig1_machine_code_correct,
                 ``SimplicityBin.SHA256.round_machine_code_correct,
+                ``SimplicityBin.SHA256.compress_machine_code_correct,
                 ``SimplicityBin.SHA256.ch_pre_satisfiable,
                 ``SimplicityBin.SHA256.maj_pre_satisfiable,
                 ``SimplicityBin.SHA256.bsig0_pre_satisfiable,
                 ``SimplicityBin.SHA256.bsig1_pre_satisfiable,
                 ``SimplicityBin.SHA256.ssig0_pre_satisfiable,
                 ``SimplicityBin.SHA256.ssig1_pre_satisfiable,
-                ``SimplicityBin.SHA256.round_pre_satisfiable] do
+                ``SimplicityBin.SHA256.round_pre_satisfiable,
+                ``SimplicityBin.SHA256.compress_pre_satisfiable] do
         unless env.contains c do
           throwError "missing Track B theorem {c}"
         IO.println s!"{c}: {← collectAxioms c}"

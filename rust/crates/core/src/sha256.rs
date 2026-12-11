@@ -246,6 +246,67 @@ pub fn bip340_tag(tag: &[u8]) -> [u32; 8] {
     compress_2x32(IV, &h, &h)
 }
 
+/// In-place SHA-256 compression with a 16-word sliding message-schedule window:
+/// `*state = compress(*state, block)`, without the 64-word schedule.
+///
+/// Round `t` reads `Wₜ` from `w[t % 16]` and overwrites it with `Wₜ₊₁₆`, exactly
+/// as `Simplicity.SHA256.compressLoop` in `Spec/SHA256.lean` slides its window
+/// (including the 16 unused words of the last 16 rounds). Track B proves the
+/// linked machine code of `r4s_sha256_compress` (`crates/bin-abi`) against
+/// `Spec`'s `compress`; it is left out of extraction (`cargo hax` builds with
+/// `--cfg hax`), so Track A's model and proofs are unchanged. `#[inline]` lets
+/// `r4s_sha256_compress` carry the whole body instead of a tail call.
+#[cfg(not(hax))]
+#[inline]
+pub fn compress_into(state: &mut [u32; 8], block: &[u8; 64]) {
+    let mut w = [0u32; 16];
+    let mut i = 0;
+    while i < 16 {
+        let j = 4 * i;
+        w[i] = u32::from_be_bytes([block[j], block[j + 1], block[j + 2], block[j + 3]]);
+        i += 1;
+    }
+    let mut a = state[0];
+    let mut b = state[1];
+    let mut c = state[2];
+    let mut d = state[3];
+    let mut e = state[4];
+    let mut f = state[5];
+    let mut g = state[6];
+    let mut h = state[7];
+    let mut t = 0;
+    while t < 64 {
+        let w0 = w[t & 15];
+        let t1 = h
+            .wrapping_add(bsig1(e))
+            .wrapping_add(ch(e, f, g))
+            .wrapping_add(K[t])
+            .wrapping_add(w0);
+        let t2 = bsig0(a).wrapping_add(maj(a, b, c));
+        h = g;
+        g = f;
+        f = e;
+        e = d.wrapping_add(t1);
+        d = c;
+        c = b;
+        b = a;
+        a = t1.wrapping_add(t2);
+        w[t & 15] = ssig1(w[(t + 14) & 15])
+            .wrapping_add(w[(t + 9) & 15])
+            .wrapping_add(ssig0(w[(t + 1) & 15]))
+            .wrapping_add(w0);
+        t += 1;
+    }
+    state[0] = state[0].wrapping_add(a);
+    state[1] = state[1].wrapping_add(b);
+    state[2] = state[2].wrapping_add(c);
+    state[3] = state[3].wrapping_add(d);
+    state[4] = state[4].wrapping_add(e);
+    state[5] = state[5].wrapping_add(f);
+    state[6] = state[6].wrapping_add(g);
+    state[7] = state[7].wrapping_add(h);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -263,67 +324,99 @@ mod tests {
         state_to_bytes(bip340_tag(t))
     }
 
+    /// FIPS 180-4 example messages and their digests.
+    const NIST: [(&[u8], &str); 5] = [
+        (
+            b"",
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        ),
+        (
+            b"abc",
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+        ),
+        (
+            b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq",
+            "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
+        ),
+        (
+            b"0123456701234567012345670123456701234567012345670123456701234567",
+            "8182cadb21af0e37c06414ece08e19c65bdb22c396d48ba7341012eea9ffdfdd",
+        ),
+        (
+            b"abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu",
+            "cf5b16a778af8380036ce59e7b0492370b249b11e8f07a51afac45037afee9d1",
+        ),
+    ];
+
+    /// Prefix lengths of one million `'a'` that straddle the one-vs-two
+    /// padding-block boundary, and their digests.
+    const BOUNDARIES: [(usize, &str); 5] = [
+        (
+            55,
+            "9f4390f8d30c2dd92ec9f095b65e2b9ae9b0a925a5258e241c9f1e910f734318",
+        ),
+        (
+            56,
+            "b35439a4ac6f0948b6d6f9e3c6af0f5f590ce20f1bde7090ef7970686ec6738a",
+        ),
+        (
+            63,
+            "7d3e74a05d7db15bce4ad9ec0658ea98e3f06eeecf16b4c6fff2da457ddc2f34",
+        ),
+        (
+            64,
+            "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb",
+        ),
+        (
+            65,
+            "635361c48bb9eab14198e76ea8ab7f1a41685d6ad62aa9146d301d4f17eb0ae0",
+        ),
+    ];
+
+    /// FIPS 180-2 Appendix B.3: SHA-256 of one million `'a'`.
+    const MILLION_A: &str = "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0";
+
+    /// BIP-340 tags of Simplicity's Merkle roots and their tagged-hash midstates.
+    const TAGS: [(&[u8], &str); 6] = [
+        (
+            b"Simplicity\x1fType\x1funit",
+            "50b38cd76475ff8929288bfcd0d9df0e4a241c0a5708572ad264192a4fe67bee",
+        ),
+        (
+            b"Simplicity\x1fType\x1fsum",
+            "920cfd83cf96bb327317360f6d3ad7601eef0a16dd53146c2e5de35f51ef8da4",
+        ),
+        (
+            b"Simplicity\x1fType\x1fprod",
+            "ae992a3ee0713bf6195d3bac1af505a729c14d479558f0d6299630f7fa972ef8",
+        ),
+        (
+            b"Simplicity\x1fCommitment\x1funit",
+            "c40a10263f7436b4160acbef1c36fba4be4d95df181a968afeab5eac247adff7",
+        ),
+        (
+            b"Simplicity\x1fCommitment\x1fiden",
+            "541a1a69bd4bcbda7f34310e3078f726443122fbcc1cb5360c7864ec0d323ac0",
+        ),
+        (
+            b"Simplicity\x1fIdentity",
+            "0c5bc1cec8f141850e333e28ea01c05ac642eb30b49e692c56b122bb6949c5cd",
+        ),
+    ];
+
     #[test]
     fn nist_vectors() {
-        let cases: [(&[u8], &str); 5] = [
-            (
-                b"",
-                "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-            ),
-            (
-                b"abc",
-                "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
-            ),
-            (
-                b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq",
-                "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
-            ),
-            (
-                b"0123456701234567012345670123456701234567012345670123456701234567",
-                "8182cadb21af0e37c06414ece08e19c65bdb22c396d48ba7341012eea9ffdfdd",
-            ),
-            (
-                b"abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu",
-                "cf5b16a778af8380036ce59e7b0492370b249b11e8f07a51afac45037afee9d1",
-            ),
-        ];
-        for (msg, want) in cases {
+        for (msg, want) in NIST {
             assert_eq!(hash_bytes(msg), hex32(want), "len {}", msg.len());
         }
     }
 
     #[test]
     fn padding_boundaries() {
-        // One million 'a' (FIPS 180-2 Appendix B.3) exercises many full blocks.
+        // One million 'a' exercises many full blocks.
         let msg = vec![b'a'; 1_000_000];
-        assert_eq!(
-            hash_bytes(&msg),
-            hex32("cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0")
-        );
-        // 55/56/63/64/65 bytes straddle the one-vs-two padding-block boundary.
-        let cases: [(usize, &str); 5] = [
-            (
-                55,
-                "9f4390f8d30c2dd92ec9f095b65e2b9ae9b0a925a5258e241c9f1e910f734318",
-            ),
-            (
-                56,
-                "b35439a4ac6f0948b6d6f9e3c6af0f5f590ce20f1bde7090ef7970686ec6738a",
-            ),
-            (
-                63,
-                "7d3e74a05d7db15bce4ad9ec0658ea98e3f06eeecf16b4c6fff2da457ddc2f34",
-            ),
-            (
-                64,
-                "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb",
-            ),
-            (
-                65,
-                "635361c48bb9eab14198e76ea8ab7f1a41685d6ad62aa9146d301d4f17eb0ae0",
-            ),
-        ];
-        for (n, want) in cases {
+        assert_eq!(hash_bytes(&msg), hex32(MILLION_A));
+        for (n, want) in BOUNDARIES {
             assert_eq!(hash_bytes(&msg[..n]), hex32(want), "len {n}");
         }
     }
@@ -337,34 +430,76 @@ mod tests {
 
     #[test]
     fn simplicity_tag_ivs() {
-        let cases: [(&[u8], &str); 6] = [
-            (
-                b"Simplicity\x1fType\x1funit",
-                "50b38cd76475ff8929288bfcd0d9df0e4a241c0a5708572ad264192a4fe67bee",
-            ),
-            (
-                b"Simplicity\x1fType\x1fsum",
-                "920cfd83cf96bb327317360f6d3ad7601eef0a16dd53146c2e5de35f51ef8da4",
-            ),
-            (
-                b"Simplicity\x1fType\x1fprod",
-                "ae992a3ee0713bf6195d3bac1af505a729c14d479558f0d6299630f7fa972ef8",
-            ),
-            (
-                b"Simplicity\x1fCommitment\x1funit",
-                "c40a10263f7436b4160acbef1c36fba4be4d95df181a968afeab5eac247adff7",
-            ),
-            (
-                b"Simplicity\x1fCommitment\x1fiden",
-                "541a1a69bd4bcbda7f34310e3078f726443122fbcc1cb5360c7864ec0d323ac0",
-            ),
-            (
-                b"Simplicity\x1fIdentity",
-                "0c5bc1cec8f141850e333e28ea01c05ac642eb30b49e692c56b122bb6949c5cd",
-            ),
-        ];
-        for (t, want) in cases {
+        for (t, want) in TAGS {
             assert_eq!(tag(t), hex32(want));
+        }
+    }
+
+    /// Absorbs one block with both `compress` and `compress_into`, asserting
+    /// that they agree bit for bit, and returns the new state.
+    fn compress_both(state: [u32; 8], block: &[u8; 64]) -> [u32; 8] {
+        let mut inplace = state;
+        compress_into(&mut inplace, block);
+        assert_eq!(inplace, compress(state, block), "state {state:08x?}");
+        inplace
+    }
+
+    /// `hash_bytes` with every padded block absorbed by [`compress_both`].
+    fn hash_bytes_both(msg: &[u8]) -> [u8; 32] {
+        let mut padded = msg.to_vec();
+        padded.push(0x80);
+        while padded.len() % 64 != 56 {
+            padded.push(0);
+        }
+        padded.extend_from_slice(&(msg.len() as u64).wrapping_mul(8).to_be_bytes());
+        let (blocks, rest) = padded.as_chunks::<64>();
+        assert!(rest.is_empty());
+        let mut state = IV;
+        for block in blocks {
+            state = compress_both(state, block);
+        }
+        state_to_bytes(state)
+    }
+
+    #[test]
+    fn compress_into_matches_compress_on_nist_vectors() {
+        for (msg, want) in NIST {
+            assert_eq!(hash_bytes_both(msg), hex32(want), "len {}", msg.len());
+        }
+        let msg = vec![b'a'; 1_000_000];
+        assert_eq!(hash_bytes_both(&msg), hex32(MILLION_A));
+        for (n, want) in BOUNDARIES {
+            assert_eq!(hash_bytes_both(&msg[..n]), hex32(want), "len {n}");
+        }
+    }
+
+    #[test]
+    fn compress_into_matches_compress_on_bip340_tags() {
+        for (t, want) in TAGS {
+            let h = hash_bytes_both(t);
+            let mut block = [0u8; 64];
+            block[..32].copy_from_slice(&h);
+            block[32..].copy_from_slice(&h);
+            let midstate = compress_both(IV, &block);
+            assert_eq!(midstate, bip340_tag(t));
+            assert_eq!(state_to_bytes(midstate), hex32(want));
+        }
+    }
+
+    #[test]
+    fn compress_into_matches_compress_on_chained_blocks() {
+        // xorshift32 stream: 4096 chained blocks with pseudo-random contents.
+        let mut x: u32 = 0x9e37_79b9;
+        let mut state = IV;
+        for _ in 0..4096 {
+            let mut block = [0u8; 64];
+            for byte in &mut block {
+                x ^= x << 13;
+                x ^= x >> 17;
+                x ^= x << 5;
+                *byte = x.to_le_bytes()[0];
+            }
+            state = compress_both(state, &block);
         }
     }
 
