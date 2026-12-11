@@ -26,57 +26,401 @@ noncomputable section
 
 namespace simplicity_core
 
-/-- [simplicity_core::sha256::IV]
-    Source: 'crates/core/src/sha256.rs', lines 15:0-24:2
+/-- [simplicity_core::merkle::TMR_UNIT_IV]
+    Source: 'crates/core/src/merkle.rs', lines 24:0-26:2
     Visibility: public -/
 @[global_simps, irreducible]
-def sha256.IV : Array Std.U32 8#usize :=
+def merkle.TMR_UNIT_IV : Array Std.U32 8#usize :=
   Array.make 8#usize [
-    1779033703#u32, 3144134277#u32, 1013904242#u32, 2773480762#u32,
-    1359893119#u32, 2600822924#u32, 528734635#u32, 1541459225#u32
+    1353944279#u32, 1685454729#u32, 690523132#u32, 3503939342#u32,
+    1243880458#u32, 1460164394#u32, 3529775402#u32, 1340505070#u32
     ]
 
-/-- [simplicity_core::sha256::K]
-    Source: 'crates/core/src/sha256.rs', lines 28:0-37:2
+/-- [simplicity_core::merkle::TMR_SUM_IV]
+    Source: 'crates/core/src/merkle.rs', lines 29:0-31:2
     Visibility: public -/
 @[global_simps, irreducible]
-def sha256.K : Array Std.U32 64#usize :=
-  Array.make 64#usize [
-    1116352408#u32, 1899447441#u32, 3049323471#u32, 3921009573#u32,
-    961987163#u32, 1508970993#u32, 2453635748#u32, 2870763221#u32,
-    3624381080#u32, 310598401#u32, 607225278#u32, 1426881987#u32,
-    1925078388#u32, 2162078206#u32, 2614888103#u32, 3248222580#u32,
-    3835390401#u32, 4022224774#u32, 264347078#u32, 604807628#u32,
-    770255983#u32, 1249150122#u32, 1555081692#u32, 1996064986#u32,
-    2554220882#u32, 2821834349#u32, 2952996808#u32, 3210313671#u32,
-    3336571891#u32, 3584528711#u32, 113926993#u32, 338241895#u32,
-    666307205#u32, 773529912#u32, 1294757372#u32, 1396182291#u32,
-    1695183700#u32, 1986661051#u32, 2177026350#u32, 2456956037#u32,
-    2730485921#u32, 2820302411#u32, 3259730800#u32, 3345764771#u32,
-    3516065817#u32, 3600352804#u32, 4094571909#u32, 275423344#u32,
-    430227734#u32, 506948616#u32, 659060556#u32, 883997877#u32, 958139571#u32,
-    1322822218#u32, 1537002063#u32, 1747873779#u32, 1955562222#u32,
-    2024104815#u32, 2227730452#u32, 2361852424#u32, 2428436474#u32,
-    2756734187#u32, 3204031479#u32, 3329325298#u32
+def merkle.TMR_SUM_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    2450324867#u32, 3482762034#u32, 1930901007#u32, 1832572768#u32,
+    518982166#u32, 3713209452#u32, 777904991#u32, 1374653860#u32
     ]
 
-/-- [simplicity_core::sha256::ch]:
-    Source: 'crates/core/src/sha256.rs', lines 41:0-43:1
+/-- [simplicity_core::merkle::TMR_PROD_IV]
+    Source: 'crates/core/src/merkle.rs', lines 34:0-36:2
     Visibility: public -/
-def sha256.ch (x : Std.U32) (y : Std.U32) (z : Std.U32) : RustM Std.U32 := do
-  let i ← lift (x &&& y)
-  let i1 ← lift (~~~ x)
-  let i2 ← lift (i1 &&& z)
-  ok (i ^^^ i2)
+@[global_simps, irreducible]
+def merkle.TMR_PROD_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    2929273406#u32, 3765517302#u32, 425540524#u32, 452265383#u32,
+    700534087#u32, 2505634006#u32, 697708791#u32, 4204211960#u32
+    ]
 
-/-- [simplicity_core::sha256::maj]:
-    Source: 'crates/core/src/sha256.rs', lines 47:0-49:1
+/-- [simplicity_core::merkle::CMR_UNIT_IV]
+    Source: 'crates/core/src/merkle.rs', lines 40:0-42:2
     Visibility: public -/
-def sha256.maj (x : Std.U32) (y : Std.U32) (z : Std.U32) : RustM Std.U32 := do
-  let i ← lift (x &&& y)
-  let i1 ← lift (x &&& z)
+@[global_simps, irreducible]
+def merkle.CMR_UNIT_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    3288993830#u32, 1064580788#u32, 369806319#u32, 473365412#u32,
+    3192755679#u32, 404395658#u32, 4272643756#u32, 612032503#u32
+    ]
+
+/-- [simplicity_core::merkle::CMR_IDEN_IV]
+    Source: 'crates/core/src/merkle.rs', lines 45:0-47:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.CMR_IDEN_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    1410996841#u32, 3175861210#u32, 2134126862#u32, 813233958#u32,
+    1144070907#u32, 3424433462#u32, 209216748#u32, 221395648#u32
+    ]
+
+/-- [simplicity_core::merkle::CMR_INJL_IV]
+    Source: 'crates/core/src/merkle.rs', lines 50:0-52:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.CMR_INJL_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    1424563480#u32, 3640139629#u32, 696695640#u32, 1201296619#u32,
+    1661900067#u32, 3063867475#u32, 696307797#u32, 1478053653#u32
+    ]
+
+/-- [simplicity_core::merkle::CMR_INJR_IV]
+    Source: 'crates/core/src/merkle.rs', lines 55:0-57:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.CMR_INJR_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    3608149454#u32, 2541189965#u32, 4264689055#u32, 4124055462#u32,
+    811433670#u32, 234074559#u32, 1831200790#u32, 870241471#u32
+    ]
+
+/-- [simplicity_core::merkle::CMR_TAKE_IV]
+    Source: 'crates/core/src/merkle.rs', lines 60:0-62:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.CMR_TAKE_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    1348452481#u32, 3048876749#u32, 156264387#u32, 3753437714#u32,
+    1872846165#u32, 3407945322#u32, 3979667665#u32, 3816485114#u32
+    ]
+
+/-- [simplicity_core::merkle::CMR_DROP_IV]
+    Source: 'crates/core/src/merkle.rs', lines 65:0-67:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.CMR_DROP_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    2318437688#u32, 2702418528#u32, 3032945754#u32, 3183813197#u32,
+    3949990777#u32, 1494092940#u32, 948308907#u32, 309438632#u32
+    ]
+
+/-- [simplicity_core::merkle::CMR_COMP_IV]
+    Source: 'crates/core/src/merkle.rs', lines 70:0-72:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.CMR_COMP_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    1475093410#u32, 2759298561#u32, 1487282554#u32, 3929995074#u32,
+    2342555794#u32, 1941533690#u32, 338864423#u32, 2218693242#u32
+    ]
+
+/-- [simplicity_core::merkle::CMR_CASE_IV]
+    Source: 'crates/core/src/merkle.rs', lines 75:0-77:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.CMR_CASE_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    694037101#u32, 3368406617#u32, 3840790505#u32, 3034117988#u32,
+    322610513#u32, 1272180363#u32, 1266019471#u32, 1307248830#u32
+    ]
+
+/-- [simplicity_core::merkle::CMR_PAIR_IV]
+    Source: 'crates/core/src/merkle.rs', lines 80:0-82:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.CMR_PAIR_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    2103340460#u32, 363938442#u32, 220597396#u32, 702277769#u32,
+    1704194847#u32, 1887840238#u32, 1974632174#u32, 4258287621#u32
+    ]
+
+/-- [simplicity_core::merkle::CMR_DISCONNECT_IV]
+    Source: 'crates/core/src/merkle.rs', lines 85:0-87:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.CMR_DISCONNECT_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    892570459#u32, 2171866221#u32, 1742479011#u32, 3358713024#u32,
+    2950194185#u32, 3154432221#u32, 1126479833#u32, 3582194923#u32
+    ]
+
+/-- [simplicity_core::merkle::CMR_WITNESS_IV]
+    Source: 'crates/core/src/merkle.rs', lines 90:0-92:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.CMR_WITNESS_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    2700905963#u32, 3598280983#u32, 3362486189#u32, 3984778950#u32,
+    373917850#u32, 3908234597#u32, 3044753834#u32, 2643518325#u32
+    ]
+
+/-- [simplicity_core::merkle::CMR_FAIL_IV]
+    Source: 'crates/core/src/merkle.rs', lines 95:0-97:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.CMR_FAIL_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    579060097#u32, 2657693590#u32, 2248054080#u32, 1992627836#u32,
+    62777292#u32, 3668639838#u32, 1429606958#u32, 418849658#u32
+    ]
+
+/-- [simplicity_core::merkle::CMR_JET_IV]
+    Source: 'crates/core/src/merkle.rs', lines 100:0-102:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.CMR_JET_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    2503142952#u32, 3452594654#u32, 3365970456#u32, 3080446818#u32,
+    4148219567#u32, 1686050227#u32, 2330825064#u32, 373264923#u32
+    ]
+
+/-- [simplicity_core::merkle::IDENTITY_IV]
+    Source: 'crates/core/src/merkle.rs', lines 106:0-108:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.IDENTITY_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    207339982#u32, 3371254149#u32, 238239272#u32, 3925983322#u32,
+    3326274352#u32, 3030280492#u32, 1454449339#u32, 1766442445#u32
+    ]
+
+/-- [simplicity_core::merkle::IMR_DISCONNECT_IV]
+    Source: 'crates/core/src/merkle.rs', lines 111:0-113:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.IMR_DISCONNECT_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    1320655199#u32, 3051218384#u32, 2247389317#u32, 3449109782#u32,
+    2220102125#u32, 3330925178#u32, 4190363298#u32, 4212270549#u32
+    ]
+
+/-- [simplicity_core::merkle::IMR_WITNESS_IV]
+    Source: 'crates/core/src/merkle.rs', lines 116:0-118:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.IMR_WITNESS_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    3409444720#u32, 29765012#u32, 1112512639#u32, 807646046#u32, 819074851#u32,
+    2519166857#u32, 3500083114#u32, 1739989398#u32
+    ]
+
+/-- [simplicity_core::merkle::AMR_UNIT_IV]
+    Source: 'crates/core/src/merkle.rs', lines 122:0-124:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.AMR_UNIT_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    3690915716#u32, 995696271#u32, 2095351260#u32, 3050728396#u32,
+    597182480#u32, 3177964842#u32, 2809048875#u32, 634078243#u32
+    ]
+
+/-- [simplicity_core::merkle::AMR_IDEN_IV]
+    Source: 'crates/core/src/merkle.rs', lines 127:0-129:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.AMR_IDEN_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    1159686284#u32, 1095801192#u32, 982333095#u32, 163201609#u32,
+    3873371931#u32, 891925697#u32, 4075083107#u32, 2236912047#u32
+    ]
+
+/-- [simplicity_core::merkle::AMR_INJL_IV]
+    Source: 'crates/core/src/merkle.rs', lines 132:0-134:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.AMR_INJL_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    3133891414#u32, 1770052780#u32, 1163468634#u32, 4010643924#u32,
+    2661597664#u32, 120265955#u32, 3709891873#u32, 3387611144#u32
+    ]
+
+/-- [simplicity_core::merkle::AMR_INJR_IV]
+    Source: 'crates/core/src/merkle.rs', lines 137:0-139:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.AMR_INJR_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    2064740028#u32, 1066442479#u32, 327653489#u32, 2575584145#u32,
+    3167174700#u32, 607175813#u32, 695587983#u32, 1225544826#u32
+    ]
+
+/-- [simplicity_core::merkle::AMR_TAKE_IV]
+    Source: 'crates/core/src/merkle.rs', lines 142:0-144:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.AMR_TAKE_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    1098228020#u32, 3870609755#u32, 3028993410#u32, 3653010338#u32,
+    2491729900#u32, 654331391#u32, 2494227659#u32, 1569157046#u32
+    ]
+
+/-- [simplicity_core::merkle::AMR_DROP_IV]
+    Source: 'crates/core/src/merkle.rs', lines 147:0-149:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.AMR_DROP_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    993170347#u32, 3167336923#u32, 3787288739#u32, 828324095#u32,
+    637926192#u32, 3810475246#u32, 2066029192#u32, 834754185#u32
+    ]
+
+/-- [simplicity_core::merkle::AMR_COMP_IV]
+    Source: 'crates/core/src/merkle.rs', lines 152:0-154:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.AMR_COMP_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    1937756243#u32, 148243712#u32, 1004441266#u32, 171676567#u32,
+    3252333285#u32, 1138271460#u32, 4277094456#u32, 1988465540#u32
+    ]
+
+/-- [simplicity_core::merkle::AMR_CASE_IV]
+    Source: 'crates/core/src/merkle.rs', lines 157:0-159:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.AMR_CASE_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    1498944761#u32, 3771238836#u32, 2222635549#u32, 1373720068#u32,
+    2408920139#u32, 709042321#u32, 4162573240#u32, 921449732#u32
+    ]
+
+/-- [simplicity_core::merkle::AMR_ASSERTL_IV]
+    Source: 'crates/core/src/merkle.rs', lines 162:0-164:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.AMR_ASSERTL_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    3588085569#u32, 3609715232#u32, 894873848#u32, 3125772240#u32,
+    3029306815#u32, 2055570567#u32, 2611718358#u32, 3970581487#u32
+    ]
+
+/-- [simplicity_core::merkle::AMR_ASSERTR_IV]
+    Source: 'crates/core/src/merkle.rs', lines 167:0-169:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.AMR_ASSERTR_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    3321810332#u32, 2915134074#u32, 147792218#u32, 3881320694#u32,
+    3523602346#u32, 670498802#u32, 1811553899#u32, 974092026#u32
+    ]
+
+/-- [simplicity_core::merkle::AMR_PAIR_IV]
+    Source: 'crates/core/src/merkle.rs', lines 172:0-174:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.AMR_PAIR_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    2039919551#u32, 2785228403#u32, 622174500#u32, 1063992355#u32,
+    1811877552#u32, 1714391773#u32, 1420758168#u32, 3523075495#u32
+    ]
+
+/-- [simplicity_core::merkle::AMR_DISCONNECT_IV]
+    Source: 'crates/core/src/merkle.rs', lines 177:0-179:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.AMR_DISCONNECT_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    669760682#u32, 1515420709#u32, 3636151104#u32, 935014399#u32,
+    1804080437#u32, 1130261856#u32, 2784517328#u32, 4032454983#u32
+    ]
+
+/-- [simplicity_core::merkle::AMR_WITNESS_IV]
+    Source: 'crates/core/src/merkle.rs', lines 182:0-184:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.AMR_WITNESS_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    1808146635#u32, 1392053347#u32, 251185165#u32, 1600720308#u32,
+    3918727888#u32, 4201673014#u32, 1532793824#u32, 958125974#u32
+    ]
+
+/-- [simplicity_core::merkle::AMR_FAIL_IV]
+    Source: 'crates/core/src/merkle.rs', lines 187:0-189:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.AMR_FAIL_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    916249897#u32, 1070959237#u32, 2777692175#u32, 304119320#u32,
+    268569913#u32, 474403243#u32, 3199341102#u32, 2734511596#u32
+    ]
+
+/-- [simplicity_core::sha256::state_to_bytes]: loop body 0:
+    Source: 'crates/core/src/sha256.rs', lines 142:4-150:5
+    Visibility: public -/
+@[rust_loop_body]
+def sha256.state_to_bytes_loop.body
+  (state : Array Std.U32 8#usize) (out : Array Std.U8 32#usize) (i : Std.Usize)
+  :
+  RustM (ControlFlow ((Array Std.U8 32#usize) × Std.Usize) (Array Std.U8
+    32#usize))
+  := do
+  if i < 8#usize
+  then
+    let i1 ← Array.index_usize state i
+    let b ← core.num.U32.to_be_bytes i1
+    let j ← 4#usize * i
+    let i2 ← Array.index_usize b 0#usize
+    let out1 ← Array.update out j i2
+    let i3 ← Array.index_usize b 1#usize
+    let i4 ← j + 1#usize
+    let out2 ← Array.update out1 i4 i3
+    let i5 ← Array.index_usize b 2#usize
+    let i6 ← j + 2#usize
+    let out3 ← Array.update out2 i6 i5
+    let i7 ← Array.index_usize b 3#usize
+    let i8 ← j + 3#usize
+    let a ← Array.update out3 i8 i7
+    let i9 ← i + 1#usize
+    ok (cont (a, i9))
+  else ok (done out)
+
+/-- [simplicity_core::sha256::state_to_bytes]: loop 0:
+    Source: 'crates/core/src/sha256.rs', lines 142:4-150:5
+    Visibility: public -/
+@[rust_loop]
+def sha256.state_to_bytes_loop
+  (state : Array Std.U32 8#usize) (out : Array Std.U8 32#usize) (i : Std.Usize)
+  :
+  RustM (Array Std.U8 32#usize)
+  := do
+  loop
+    (fun (out1, i1) => sha256.state_to_bytes_loop.body state out1 i1)
+    (out, i)
+
+/-- [simplicity_core::sha256::state_to_bytes]:
+    Source: 'crates/core/src/sha256.rs', lines 139:0-152:1
+    Visibility: public -/
+def sha256.state_to_bytes
+  (state : Array Std.U32 8#usize) : RustM (Array Std.U8 32#usize) := do
+  let out := Array.repeat 32#usize 0#u8
+  sha256.state_to_bytes_loop state out 0#usize
+
+/-- [simplicity_core::merkle::tmr_unit]:
+    Source: 'crates/core/src/merkle.rs', lines 193:0-195:1
+    Visibility: public -/
+def merkle.tmr_unit : RustM (Array Std.U8 32#usize) := do
+  sha256.state_to_bytes merkle.TMR_UNIT_IV
+
+/-- [simplicity_core::sha256::bsig1]:
+    Source: 'crates/core/src/sha256.rs', lines 59:0-61:1
+    Visibility: public -/
+def sha256.bsig1 (x : Std.U32) : RustM Std.U32 := do
+  let i ← core.num.U32.rotate_right x 6#u32
+  let i1 ← core.num.U32.rotate_right x 11#u32
   let i2 ← lift (i ^^^ i1)
-  let i3 ← lift (y &&& z)
+  let i3 ← core.num.U32.rotate_right x 25#u32
   ok (i2 ^^^ i3)
 
 /-- [simplicity_core::sha256::bsig0]:
@@ -89,14 +433,61 @@ def sha256.bsig0 (x : Std.U32) : RustM Std.U32 := do
   let i3 ← core.num.U32.rotate_right x 22#u32
   ok (i2 ^^^ i3)
 
-/-- [simplicity_core::sha256::bsig1]:
-    Source: 'crates/core/src/sha256.rs', lines 59:0-61:1
+/-- [simplicity_core::sha256::maj]:
+    Source: 'crates/core/src/sha256.rs', lines 47:0-49:1
     Visibility: public -/
-def sha256.bsig1 (x : Std.U32) : RustM Std.U32 := do
-  let i ← core.num.U32.rotate_right x 6#u32
-  let i1 ← core.num.U32.rotate_right x 11#u32
+def sha256.maj (x : Std.U32) (y : Std.U32) (z : Std.U32) : RustM Std.U32 := do
+  let i ← lift (x &&& y)
+  let i1 ← lift (x &&& z)
   let i2 ← lift (i ^^^ i1)
-  let i3 ← core.num.U32.rotate_right x 25#u32
+  let i3 ← lift (y &&& z)
+  ok (i2 ^^^ i3)
+
+/-- [simplicity_core::sha256::ch]:
+    Source: 'crates/core/src/sha256.rs', lines 41:0-43:1
+    Visibility: public -/
+def sha256.ch (x : Std.U32) (y : Std.U32) (z : Std.U32) : RustM Std.U32 := do
+  let i ← lift (x &&& y)
+  let i1 ← lift (~~~ x)
+  let i2 ← lift (i1 &&& z)
+  ok (i ^^^ i2)
+
+/-- [simplicity_core::sha256::round]:
+    Source: 'crates/core/src/sha256.rs', lines 99:0-115:1
+    Visibility: public -/
+def sha256.round
+  (state : Array Std.U32 8#usize) (k : Std.U32) (w : Std.U32) :
+  RustM (Array Std.U32 8#usize)
+  := do
+  let a ← Array.index_usize state 0#usize
+  let b ← Array.index_usize state 1#usize
+  let c ← Array.index_usize state 2#usize
+  let d ← Array.index_usize state 3#usize
+  let e ← Array.index_usize state 4#usize
+  let f ← Array.index_usize state 5#usize
+  let g ← Array.index_usize state 6#usize
+  let h ← Array.index_usize state 7#usize
+  let i ← sha256.bsig1 e
+  let i1 ← core.num.U32.wrapping_add h i
+  let i2 ← sha256.ch e f g
+  let i3 ← core.num.U32.wrapping_add i1 i2
+  let i4 ← core.num.U32.wrapping_add i3 k
+  let t1 ← core.num.U32.wrapping_add i4 w
+  let i5 ← sha256.bsig0 a
+  let i6 ← sha256.maj a b c
+  let t2 ← core.num.U32.wrapping_add i5 i6
+  let i7 ← core.num.U32.wrapping_add t1 t2
+  let i8 ← core.num.U32.wrapping_add d t1
+  ok (Array.make 8#usize [ i7, a, b, c, i8, e, f, g ])
+
+/-- [simplicity_core::sha256::ssig1]:
+    Source: 'crates/core/src/sha256.rs', lines 71:0-73:1
+    Visibility: public -/
+def sha256.ssig1 (x : Std.U32) : RustM Std.U32 := do
+  let i ← core.num.U32.rotate_right x 17#u32
+  let i1 ← core.num.U32.rotate_right x 19#u32
+  let i2 ← lift (i ^^^ i1)
+  let i3 ← x >>> 10#i32
   ok (i2 ^^^ i3)
 
 /-- [simplicity_core::sha256::ssig0]:
@@ -107,16 +498,6 @@ def sha256.ssig0 (x : Std.U32) : RustM Std.U32 := do
   let i1 ← core.num.U32.rotate_right x 18#u32
   let i2 ← lift (i ^^^ i1)
   let i3 ← x >>> 3#i32
-  ok (i2 ^^^ i3)
-
-/-- [simplicity_core::sha256::ssig1]:
-    Source: 'crates/core/src/sha256.rs', lines 71:0-73:1
-    Visibility: public -/
-def sha256.ssig1 (x : Std.U32) : RustM Std.U32 := do
-  let i ← core.num.U32.rotate_right x 17#u32
-  let i1 ← core.num.U32.rotate_right x 19#u32
-  let i2 ← lift (i ^^^ i1)
-  let i3 ← x >>> 10#i32
   ok (i2 ^^^ i3)
 
 /-- [simplicity_core::sha256::expand_schedule]: loop body 0:
@@ -209,33 +590,29 @@ def sha256.expand_schedule
   let w1 ← sha256.expand_schedule_loop0 block w 0#usize
   sha256.expand_schedule_loop1 w1 16#usize
 
-/-- [simplicity_core::sha256::round]:
-    Source: 'crates/core/src/sha256.rs', lines 99:0-115:1
+/-- [simplicity_core::sha256::K]
+    Source: 'crates/core/src/sha256.rs', lines 28:0-37:2
     Visibility: public -/
-def sha256.round
-  (state : Array Std.U32 8#usize) (k : Std.U32) (w : Std.U32) :
-  RustM (Array Std.U32 8#usize)
-  := do
-  let a ← Array.index_usize state 0#usize
-  let b ← Array.index_usize state 1#usize
-  let c ← Array.index_usize state 2#usize
-  let d ← Array.index_usize state 3#usize
-  let e ← Array.index_usize state 4#usize
-  let f ← Array.index_usize state 5#usize
-  let g ← Array.index_usize state 6#usize
-  let h ← Array.index_usize state 7#usize
-  let i ← sha256.bsig1 e
-  let i1 ← core.num.U32.wrapping_add h i
-  let i2 ← sha256.ch e f g
-  let i3 ← core.num.U32.wrapping_add i1 i2
-  let i4 ← core.num.U32.wrapping_add i3 k
-  let t1 ← core.num.U32.wrapping_add i4 w
-  let i5 ← sha256.bsig0 a
-  let i6 ← sha256.maj a b c
-  let t2 ← core.num.U32.wrapping_add i5 i6
-  let i7 ← core.num.U32.wrapping_add t1 t2
-  let i8 ← core.num.U32.wrapping_add d t1
-  ok (Array.make 8#usize [ i7, a, b, c, i8, e, f, g ])
+@[global_simps, irreducible]
+def sha256.K : Array Std.U32 64#usize :=
+  Array.make 64#usize [
+    1116352408#u32, 1899447441#u32, 3049323471#u32, 3921009573#u32,
+    961987163#u32, 1508970993#u32, 2453635748#u32, 2870763221#u32,
+    3624381080#u32, 310598401#u32, 607225278#u32, 1426881987#u32,
+    1925078388#u32, 2162078206#u32, 2614888103#u32, 3248222580#u32,
+    3835390401#u32, 4022224774#u32, 264347078#u32, 604807628#u32,
+    770255983#u32, 1249150122#u32, 1555081692#u32, 1996064986#u32,
+    2554220882#u32, 2821834349#u32, 2952996808#u32, 3210313671#u32,
+    3336571891#u32, 3584528711#u32, 113926993#u32, 338241895#u32,
+    666307205#u32, 773529912#u32, 1294757372#u32, 1396182291#u32,
+    1695183700#u32, 1986661051#u32, 2177026350#u32, 2456956037#u32,
+    2730485921#u32, 2820302411#u32, 3259730800#u32, 3345764771#u32,
+    3516065817#u32, 3600352804#u32, 4094571909#u32, 275423344#u32,
+    430227734#u32, 506948616#u32, 659060556#u32, 883997877#u32, 958139571#u32,
+    1322822218#u32, 1537002063#u32, 1747873779#u32, 1955562222#u32,
+    2024104815#u32, 2227730452#u32, 2361852424#u32, 2428436474#u32,
+    2756734187#u32, 3204031479#u32, 3329325298#u32
+    ]
 
 /-- [simplicity_core::sha256::compress]: loop body 0:
     Source: 'crates/core/src/sha256.rs', lines 124:4-127:5
@@ -312,56 +689,444 @@ def sha256.compress
   let out := Array.repeat 8#usize 0#u32
   sha256.compress_loop1 state s out 0#usize
 
-/-- [simplicity_core::sha256::state_to_bytes]: loop body 0:
-    Source: 'crates/core/src/sha256.rs', lines 142:4-150:5
+/-- [simplicity_core::sha256::compress_2x32]: loop body 0:
+    Source: 'crates/core/src/sha256.rs', lines 172:4-176:5
     Visibility: public -/
 @[rust_loop_body]
-def sha256.state_to_bytes_loop.body
-  (state : Array Std.U32 8#usize) (out : Array Std.U8 32#usize) (i : Std.Usize)
-  :
+def sha256.compress_2x32_loop.body
+  (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize)
+  (block : Array Std.U8 64#usize) (i : Std.Usize) :
+  RustM (ControlFlow ((Array Std.U8 64#usize) × Std.Usize) (Array Std.U8
+    64#usize))
+  := do
+  if i < 32#usize
+  then
+    let i1 ← Array.index_usize left i
+    let block1 ← Array.update block i i1
+    let i2 ← Array.index_usize right i
+    let i3 ← 32#usize + i
+    let a ← Array.update block1 i3 i2
+    let i4 ← i + 1#usize
+    ok (cont (a, i4))
+  else ok (done block)
+
+/-- [simplicity_core::sha256::compress_2x32]: loop 0:
+    Source: 'crates/core/src/sha256.rs', lines 172:4-176:5
+    Visibility: public -/
+@[rust_loop]
+def sha256.compress_2x32_loop
+  (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize)
+  (block : Array Std.U8 64#usize) (i : Std.Usize) :
+  RustM (Array Std.U8 64#usize)
+  := do
+  loop
+    (fun (block1, i1) => sha256.compress_2x32_loop.body left right block1 i1)
+    (block, i)
+
+/-- [simplicity_core::sha256::compress_2x32]:
+    Source: 'crates/core/src/sha256.rs', lines 169:0-178:1
+    Visibility: public -/
+def sha256.compress_2x32
+  (iv : Array Std.U32 8#usize) (left : Array Std.U8 32#usize)
+  (right : Array Std.U8 32#usize) :
+  RustM (Array Std.U32 8#usize)
+  := do
+  let block := Array.repeat 64#usize 0#u8
+  let block1 ← sha256.compress_2x32_loop left right block 0#usize
+  sha256.compress iv block1
+
+/-- [simplicity_core::merkle::tmr_sum]:
+    Source: 'crates/core/src/merkle.rs', lines 199:0-201:1
+    Visibility: public -/
+def merkle.tmr_sum
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a1 ← sha256.compress_2x32 merkle.TMR_SUM_IV a b
+  sha256.state_to_bytes a1
+
+/-- [simplicity_core::merkle::tmr_prod]:
+    Source: 'crates/core/src/merkle.rs', lines 205:0-207:1
+    Visibility: public -/
+def merkle.tmr_prod
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a1 ← sha256.compress_2x32 merkle.TMR_PROD_IV a b
+  sha256.state_to_bytes a1
+
+/-- [simplicity_core::merkle::cmr_unit]:
+    Source: 'crates/core/src/merkle.rs', lines 211:0-213:1
+    Visibility: public -/
+def merkle.cmr_unit : RustM (Array Std.U8 32#usize) := do
+  sha256.state_to_bytes merkle.CMR_UNIT_IV
+
+/-- [simplicity_core::merkle::cmr_iden]:
+    Source: 'crates/core/src/merkle.rs', lines 217:0-219:1
+    Visibility: public -/
+def merkle.cmr_iden : RustM (Array Std.U8 32#usize) := do
+  sha256.state_to_bytes merkle.CMR_IDEN_IV
+
+/-- [simplicity_core::sha256::compress_half]:
+    Source: 'crates/core/src/sha256.rs', lines 182:0-184:1
+    Visibility: public -/
+def sha256.compress_half
+  (iv : Array Std.U32 8#usize) (right : Array Std.U8 32#usize) :
+  RustM (Array Std.U32 8#usize)
+  := do
+  let a := Array.repeat 32#usize 0#u8
+  sha256.compress_2x32 iv a right
+
+/-- [simplicity_core::merkle::cmr_injl]:
+    Source: 'crates/core/src/merkle.rs', lines 223:0-225:1
+    Visibility: public -/
+def merkle.cmr_injl
+  (child : Array Std.U8 32#usize) : RustM (Array Std.U8 32#usize) := do
+  let a ← sha256.compress_half merkle.CMR_INJL_IV child
+  sha256.state_to_bytes a
+
+/-- [simplicity_core::merkle::cmr_injr]:
+    Source: 'crates/core/src/merkle.rs', lines 229:0-231:1
+    Visibility: public -/
+def merkle.cmr_injr
+  (child : Array Std.U8 32#usize) : RustM (Array Std.U8 32#usize) := do
+  let a ← sha256.compress_half merkle.CMR_INJR_IV child
+  sha256.state_to_bytes a
+
+/-- [simplicity_core::merkle::cmr_take]:
+    Source: 'crates/core/src/merkle.rs', lines 235:0-237:1
+    Visibility: public -/
+def merkle.cmr_take
+  (child : Array Std.U8 32#usize) : RustM (Array Std.U8 32#usize) := do
+  let a ← sha256.compress_half merkle.CMR_TAKE_IV child
+  sha256.state_to_bytes a
+
+/-- [simplicity_core::merkle::cmr_drop]:
+    Source: 'crates/core/src/merkle.rs', lines 241:0-243:1
+    Visibility: public -/
+def merkle.cmr_drop
+  (child : Array Std.U8 32#usize) : RustM (Array Std.U8 32#usize) := do
+  let a ← sha256.compress_half merkle.CMR_DROP_IV child
+  sha256.state_to_bytes a
+
+/-- [simplicity_core::merkle::cmr_comp]:
+    Source: 'crates/core/src/merkle.rs', lines 247:0-249:1
+    Visibility: public -/
+def merkle.cmr_comp
+  (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a ← sha256.compress_2x32 merkle.CMR_COMP_IV left right
+  sha256.state_to_bytes a
+
+/-- [simplicity_core::merkle::cmr_case]:
+    Source: 'crates/core/src/merkle.rs', lines 253:0-255:1
+    Visibility: public -/
+def merkle.cmr_case
+  (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a ← sha256.compress_2x32 merkle.CMR_CASE_IV left right
+  sha256.state_to_bytes a
+
+/-- [simplicity_core::merkle::cmr_pair]:
+    Source: 'crates/core/src/merkle.rs', lines 259:0-261:1
+    Visibility: public -/
+def merkle.cmr_pair
+  (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a ← sha256.compress_2x32 merkle.CMR_PAIR_IV left right
+  sha256.state_to_bytes a
+
+/-- [simplicity_core::merkle::cmr_disconnect]:
+    Source: 'crates/core/src/merkle.rs', lines 265:0-267:1
+    Visibility: public -/
+def merkle.cmr_disconnect
+  (left : Array Std.U8 32#usize) : RustM (Array Std.U8 32#usize) := do
+  let a ← sha256.compress_half merkle.CMR_DISCONNECT_IV left
+  sha256.state_to_bytes a
+
+/-- [simplicity_core::merkle::cmr_witness]:
+    Source: 'crates/core/src/merkle.rs', lines 271:0-273:1
+    Visibility: public -/
+def merkle.cmr_witness : RustM (Array Std.U8 32#usize) := do
+  sha256.state_to_bytes merkle.CMR_WITNESS_IV
+
+/-- [simplicity_core::merkle::cmr_fail]:
+    Source: 'crates/core/src/merkle.rs', lines 277:0-279:1
+    Visibility: public -/
+def merkle.cmr_fail
+  (h1 : Array Std.U8 32#usize) (h2 : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a ← sha256.compress_2x32 merkle.CMR_FAIL_IV h1 h2
+  sha256.state_to_bytes a
+
+/-- [simplicity_core::sha256::compress_weight_then_32]: loop body 0:
+    Source: 'crates/core/src/sha256.rs', lines 193:4-196:5
+    Visibility: public -/
+@[rust_loop_body]
+def sha256.compress_weight_then_32_loop.body
+  (wb : Array Std.U8 8#usize) (left : Array Std.U8 32#usize) (i : Std.Usize) :
   RustM (ControlFlow ((Array Std.U8 32#usize) × Std.Usize) (Array Std.U8
     32#usize))
   := do
   if i < 8#usize
   then
-    let i1 ← Array.index_usize state i
-    let b ← core.num.U32.to_be_bytes i1
-    let j ← 4#usize * i
-    let i2 ← Array.index_usize b 0#usize
-    let out1 ← Array.update out j i2
-    let i3 ← Array.index_usize b 1#usize
-    let i4 ← j + 1#usize
-    let out2 ← Array.update out1 i4 i3
-    let i5 ← Array.index_usize b 2#usize
-    let i6 ← j + 2#usize
-    let out3 ← Array.update out2 i6 i5
-    let i7 ← Array.index_usize b 3#usize
-    let i8 ← j + 3#usize
-    let a ← Array.update out3 i8 i7
-    let i9 ← i + 1#usize
-    ok (cont (a, i9))
-  else ok (done out)
+    let i1 ← Array.index_usize wb i
+    let i2 ← 24#usize + i
+    let a ← Array.update left i2 i1
+    let i3 ← i + 1#usize
+    ok (cont (a, i3))
+  else ok (done left)
 
-/-- [simplicity_core::sha256::state_to_bytes]: loop 0:
-    Source: 'crates/core/src/sha256.rs', lines 142:4-150:5
+/-- [simplicity_core::sha256::compress_weight_then_32]: loop 0:
+    Source: 'crates/core/src/sha256.rs', lines 193:4-196:5
     Visibility: public -/
 @[rust_loop]
-def sha256.state_to_bytes_loop
-  (state : Array Std.U32 8#usize) (out : Array Std.U8 32#usize) (i : Std.Usize)
-  :
+def sha256.compress_weight_then_32_loop
+  (wb : Array Std.U8 8#usize) (left : Array Std.U8 32#usize) (i : Std.Usize) :
   RustM (Array Std.U8 32#usize)
   := do
   loop
-    (fun (out1, i1) => sha256.state_to_bytes_loop.body state out1 i1)
-    (out, i)
+    (fun (left1, i1) => sha256.compress_weight_then_32_loop.body wb left1 i1)
+    (left, i)
 
-/-- [simplicity_core::sha256::state_to_bytes]:
-    Source: 'crates/core/src/sha256.rs', lines 139:0-152:1
+/-- [simplicity_core::sha256::compress_weight_then_32]:
+    Source: 'crates/core/src/sha256.rs', lines 189:0-198:1
     Visibility: public -/
-def sha256.state_to_bytes
-  (state : Array Std.U32 8#usize) : RustM (Array Std.U8 32#usize) := do
-  let out := Array.repeat 32#usize 0#u8
-  sha256.state_to_bytes_loop state out 0#usize
+def sha256.compress_weight_then_32
+  (iv : Array Std.U32 8#usize) (weight : Std.U64)
+  (right : Array Std.U8 32#usize) :
+  RustM (Array Std.U32 8#usize)
+  := do
+  let wb ← core.num.U64.to_be_bytes weight
+  let left := Array.repeat 32#usize 0#u8
+  let left1 ← sha256.compress_weight_then_32_loop wb left 0#usize
+  sha256.compress_2x32 iv left1 right
+
+/-- [simplicity_core::merkle::cmr_jet]:
+    Source: 'crates/core/src/merkle.rs', lines 284:0-286:1
+    Visibility: public -/
+def merkle.cmr_jet
+  (weight_milli : Std.U64) (ihr : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a ← sha256.compress_weight_then_32 merkle.CMR_JET_IV weight_milli ihr
+  sha256.state_to_bytes a
+
+/-- [simplicity_core::merkle::imr_disconnect]:
+    Source: 'crates/core/src/merkle.rs', lines 290:0-292:1
+    Visibility: public -/
+def merkle.imr_disconnect
+  (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a ← sha256.compress_2x32 merkle.IMR_DISCONNECT_IV left right
+  sha256.state_to_bytes a
+
+/-- [simplicity_core::merkle::imr_witness]:
+    Source: 'crates/core/src/merkle.rs', lines 297:0-299:1
+    Visibility: public -/
+def merkle.imr_witness
+  (value_hash : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a ← sha256.compress_2x32 merkle.IMR_WITNESS_IV value_hash b
+  sha256.state_to_bytes a
+
+/-- [simplicity_core::merkle::ihr_finalize]:
+    Source: 'crates/core/src/merkle.rs', lines 303:0-305:1
+    Visibility: public -/
+def merkle.ihr_finalize
+  (imr : Array Std.U8 32#usize) (a : Array Std.U8 32#usize)
+  (b : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a1 ← sha256.compress_half merkle.IDENTITY_IV imr
+  let a2 ← sha256.compress_2x32 a1 a b
+  sha256.state_to_bytes a2
+
+/-- [simplicity_core::merkle::amr_iden]:
+    Source: 'crates/core/src/merkle.rs', lines 309:0-311:1
+    Visibility: public -/
+def merkle.amr_iden
+  (a : Array Std.U8 32#usize) : RustM (Array Std.U8 32#usize) := do
+  let a1 ← sha256.compress_half merkle.AMR_IDEN_IV a
+  sha256.state_to_bytes a1
+
+/-- [simplicity_core::merkle::amr_unit]:
+    Source: 'crates/core/src/merkle.rs', lines 315:0-317:1
+    Visibility: public -/
+def merkle.amr_unit
+  (a : Array Std.U8 32#usize) : RustM (Array Std.U8 32#usize) := do
+  let a1 ← sha256.compress_half merkle.AMR_UNIT_IV a
+  sha256.state_to_bytes a1
+
+/-- [simplicity_core::merkle::amr_injl]:
+    Source: 'crates/core/src/merkle.rs', lines 321:0-323:1
+    Visibility: public -/
+def merkle.amr_injl
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
+  (c : Array Std.U8 32#usize) (child : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a1 ← sha256.compress_2x32 merkle.AMR_INJL_IV a b
+  let a2 ← sha256.compress_2x32 a1 c child
+  sha256.state_to_bytes a2
+
+/-- [simplicity_core::merkle::amr_injr]:
+    Source: 'crates/core/src/merkle.rs', lines 327:0-329:1
+    Visibility: public -/
+def merkle.amr_injr
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
+  (c : Array Std.U8 32#usize) (child : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a1 ← sha256.compress_2x32 merkle.AMR_INJR_IV a b
+  let a2 ← sha256.compress_2x32 a1 c child
+  sha256.state_to_bytes a2
+
+/-- [simplicity_core::merkle::amr_take]:
+    Source: 'crates/core/src/merkle.rs', lines 333:0-335:1
+    Visibility: public -/
+def merkle.amr_take
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
+  (c : Array Std.U8 32#usize) (child : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a1 ← sha256.compress_2x32 merkle.AMR_TAKE_IV a b
+  let a2 ← sha256.compress_2x32 a1 c child
+  sha256.state_to_bytes a2
+
+/-- [simplicity_core::merkle::amr_drop]:
+    Source: 'crates/core/src/merkle.rs', lines 339:0-341:1
+    Visibility: public -/
+def merkle.amr_drop
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
+  (c : Array Std.U8 32#usize) (child : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a1 ← sha256.compress_2x32 merkle.AMR_DROP_IV a b
+  let a2 ← sha256.compress_2x32 a1 c child
+  sha256.state_to_bytes a2
+
+/-- [simplicity_core::merkle::amr_comp]:
+    Source: 'crates/core/src/merkle.rs', lines 345:0-354:1
+    Visibility: public -/
+def merkle.amr_comp
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
+  (c : Array Std.U8 32#usize) (left : Array Std.U8 32#usize)
+  (right : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a1 ← sha256.compress_half merkle.AMR_COMP_IV a
+  let s ← sha256.compress_2x32 a1 b c
+  let a2 ← sha256.compress_2x32 s left right
+  sha256.state_to_bytes a2
+
+/-- [simplicity_core::merkle::amr_case]:
+    Source: 'crates/core/src/merkle.rs', lines 358:0-368:1
+    Visibility: public -/
+def merkle.amr_case
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
+  (c : Array Std.U8 32#usize) (d : Array Std.U8 32#usize)
+  (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a1 ← sha256.compress_2x32 merkle.AMR_CASE_IV a b
+  let s ← sha256.compress_2x32 a1 c d
+  let a2 ← sha256.compress_2x32 s left right
+  sha256.state_to_bytes a2
+
+/-- [simplicity_core::merkle::amr_assertl]:
+    Source: 'crates/core/src/merkle.rs', lines 372:0-382:1
+    Visibility: public -/
+def merkle.amr_assertl
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
+  (c : Array Std.U8 32#usize) (d : Array Std.U8 32#usize)
+  (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a1 ← sha256.compress_2x32 merkle.AMR_ASSERTL_IV a b
+  let s ← sha256.compress_2x32 a1 c d
+  let a2 ← sha256.compress_2x32 s left right
+  sha256.state_to_bytes a2
+
+/-- [simplicity_core::merkle::amr_assertr]:
+    Source: 'crates/core/src/merkle.rs', lines 386:0-396:1
+    Visibility: public -/
+def merkle.amr_assertr
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
+  (c : Array Std.U8 32#usize) (d : Array Std.U8 32#usize)
+  (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a1 ← sha256.compress_2x32 merkle.AMR_ASSERTR_IV a b
+  let s ← sha256.compress_2x32 a1 c d
+  let a2 ← sha256.compress_2x32 s left right
+  sha256.state_to_bytes a2
+
+/-- [simplicity_core::merkle::amr_pair]:
+    Source: 'crates/core/src/merkle.rs', lines 400:0-409:1
+    Visibility: public -/
+def merkle.amr_pair
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
+  (c : Array Std.U8 32#usize) (left : Array Std.U8 32#usize)
+  (right : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a1 ← sha256.compress_half merkle.AMR_PAIR_IV a
+  let s ← sha256.compress_2x32 a1 b c
+  let a2 ← sha256.compress_2x32 s left right
+  sha256.state_to_bytes a2
+
+/-- [simplicity_core::merkle::amr_disconnect]:
+    Source: 'crates/core/src/merkle.rs', lines 414:0-424:1
+    Visibility: public -/
+def merkle.amr_disconnect
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
+  (c : Array Std.U8 32#usize) (d : Array Std.U8 32#usize)
+  (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a1 ← sha256.compress_2x32 merkle.AMR_DISCONNECT_IV a b
+  let s ← sha256.compress_2x32 a1 c d
+  let a2 ← sha256.compress_2x32 s left right
+  sha256.state_to_bytes a2
+
+/-- [simplicity_core::merkle::amr_witness]:
+    Source: 'crates/core/src/merkle.rs', lines 428:0-431:1
+    Visibility: public -/
+def merkle.amr_witness
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
+  (value_hash : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let s ← sha256.compress_half merkle.AMR_WITNESS_IV a
+  let a1 ← sha256.compress_2x32 s b value_hash
+  sha256.state_to_bytes a1
+
+/-- [simplicity_core::merkle::amr_fail]:
+    Source: 'crates/core/src/merkle.rs', lines 435:0-437:1
+    Visibility: public -/
+def merkle.amr_fail
+  (h1 : Array Std.U8 32#usize) (h2 : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a ← sha256.compress_2x32 merkle.AMR_FAIL_IV h1 h2
+  sha256.state_to_bytes a
+
+/-- [simplicity_core::sha256::IV]
+    Source: 'crates/core/src/sha256.rs', lines 15:0-24:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def sha256.IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    1779033703#u32, 3144134277#u32, 1013904242#u32, 2773480762#u32,
+    1359893119#u32, 2600822924#u32, 528734635#u32, 1541459225#u32
+    ]
 
 /-- [simplicity_core::sha256::bytes_to_state]: loop body 0:
     Source: 'crates/core/src/sha256.rs', lines 159:4-163:5
@@ -410,105 +1175,6 @@ def sha256.bytes_to_state
   (bytes : Array Std.U8 32#usize) : RustM (Array Std.U32 8#usize) := do
   let out := Array.repeat 8#usize 0#u32
   sha256.bytes_to_state_loop bytes out 0#usize
-
-/-- [simplicity_core::sha256::compress_2x32]: loop body 0:
-    Source: 'crates/core/src/sha256.rs', lines 172:4-176:5
-    Visibility: public -/
-@[rust_loop_body]
-def sha256.compress_2x32_loop.body
-  (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize)
-  (block : Array Std.U8 64#usize) (i : Std.Usize) :
-  RustM (ControlFlow ((Array Std.U8 64#usize) × Std.Usize) (Array Std.U8
-    64#usize))
-  := do
-  if i < 32#usize
-  then
-    let i1 ← Array.index_usize left i
-    let block1 ← Array.update block i i1
-    let i2 ← Array.index_usize right i
-    let i3 ← 32#usize + i
-    let a ← Array.update block1 i3 i2
-    let i4 ← i + 1#usize
-    ok (cont (a, i4))
-  else ok (done block)
-
-/-- [simplicity_core::sha256::compress_2x32]: loop 0:
-    Source: 'crates/core/src/sha256.rs', lines 172:4-176:5
-    Visibility: public -/
-@[rust_loop]
-def sha256.compress_2x32_loop
-  (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize)
-  (block : Array Std.U8 64#usize) (i : Std.Usize) :
-  RustM (Array Std.U8 64#usize)
-  := do
-  loop
-    (fun (block1, i1) => sha256.compress_2x32_loop.body left right block1 i1)
-    (block, i)
-
-/-- [simplicity_core::sha256::compress_2x32]:
-    Source: 'crates/core/src/sha256.rs', lines 169:0-178:1
-    Visibility: public -/
-def sha256.compress_2x32
-  (iv : Array Std.U32 8#usize) (left : Array Std.U8 32#usize)
-  (right : Array Std.U8 32#usize) :
-  RustM (Array Std.U32 8#usize)
-  := do
-  let block := Array.repeat 64#usize 0#u8
-  let block1 ← sha256.compress_2x32_loop left right block 0#usize
-  sha256.compress iv block1
-
-/-- [simplicity_core::sha256::compress_half]:
-    Source: 'crates/core/src/sha256.rs', lines 182:0-184:1
-    Visibility: public -/
-def sha256.compress_half
-  (iv : Array Std.U32 8#usize) (right : Array Std.U8 32#usize) :
-  RustM (Array Std.U32 8#usize)
-  := do
-  let a := Array.repeat 32#usize 0#u8
-  sha256.compress_2x32 iv a right
-
-/-- [simplicity_core::sha256::compress_weight_then_32]: loop body 0:
-    Source: 'crates/core/src/sha256.rs', lines 193:4-196:5
-    Visibility: public -/
-@[rust_loop_body]
-def sha256.compress_weight_then_32_loop.body
-  (wb : Array Std.U8 8#usize) (left : Array Std.U8 32#usize) (i : Std.Usize) :
-  RustM (ControlFlow ((Array Std.U8 32#usize) × Std.Usize) (Array Std.U8
-    32#usize))
-  := do
-  if i < 8#usize
-  then
-    let i1 ← Array.index_usize wb i
-    let i2 ← 24#usize + i
-    let a ← Array.update left i2 i1
-    let i3 ← i + 1#usize
-    ok (cont (a, i3))
-  else ok (done left)
-
-/-- [simplicity_core::sha256::compress_weight_then_32]: loop 0:
-    Source: 'crates/core/src/sha256.rs', lines 193:4-196:5
-    Visibility: public -/
-@[rust_loop]
-def sha256.compress_weight_then_32_loop
-  (wb : Array Std.U8 8#usize) (left : Array Std.U8 32#usize) (i : Std.Usize) :
-  RustM (Array Std.U8 32#usize)
-  := do
-  loop
-    (fun (left1, i1) => sha256.compress_weight_then_32_loop.body wb left1 i1)
-    (left, i)
-
-/-- [simplicity_core::sha256::compress_weight_then_32]:
-    Source: 'crates/core/src/sha256.rs', lines 189:0-198:1
-    Visibility: public -/
-def sha256.compress_weight_then_32
-  (iv : Array Std.U32 8#usize) (weight : Std.U64)
-  (right : Array Std.U8 32#usize) :
-  RustM (Array Std.U32 8#usize)
-  := do
-  let wb ← core.num.U64.to_be_bytes weight
-  let left := Array.repeat 32#usize 0#u8
-  let left1 ← sha256.compress_weight_then_32_loop wb left 0#usize
-  sha256.compress_2x32 iv left1 right
 
 /-- [simplicity_core::sha256::hash_bytes]: loop body 1:
     Source: 'crates/core/src/sha256.rs', lines 214:8-217:9

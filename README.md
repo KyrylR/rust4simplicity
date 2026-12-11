@@ -17,9 +17,10 @@ and CI rebuilds the extraction and every proof on each push.
 | `flake.nix` | Dev shell and the `hax-lean` extraction wrapper |
 | `formal/README.md` | How the toolchain is pinned and how to upgrade it |
 
-The extraction root is `simplicity_core::sha256`: FIPS 180-4 SHA-256
-compression and the BIP-340 tagged-midstate helpers behind Simplicity's Merkle
-roots, matching `rust-simplicity` byte for byte.
+The extraction roots are `simplicity_core::sha256` (FIPS 180-4 SHA-256
+compression and the BIP-340 tagged-midstate helpers) and
+`simplicity_core::merkle` (TMR, CMR, IMR/IHR, and AMR constructors), both
+matching `rust-simplicity` byte for byte.
 
 ## Usage
 

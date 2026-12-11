@@ -12,6 +12,7 @@
 
       extractionRoots = [
         "simplicity_core::sha256"
+        "simplicity_core::merkle"
       ];
       extractionArgs = pkgs.lib.escapeShellArgs (
         pkgs.lib.concatMap (root: [ "--start-from" root ]) extractionRoots
