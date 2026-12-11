@@ -3,6 +3,7 @@ import SimplicityCore.Spec.Ty
 import SimplicityCore.Spec.Digest
 import SimplicityCore.Spec.Term
 import SimplicityCore.Spec.SHA256
+import SimplicityCore.Spec.MerkleRoot
 
 -- Elaboration-time import-closure guard: `SimplicityCore.Spec` must remain a pure
 -- Lean-core mathematical specification with no dependency on Mathlib or

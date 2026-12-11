@@ -61,6 +61,15 @@ theorem wordToBytes_roundtrip (w : BitVec 32) :
   repeat (any_goals split)
   all_goals first | omega | (rw [decide_eq_true (by omega), Bool.true_and]; exact congrArg _ (by omega))
 
+theorem wordToBytes_concat (b0 b1 b2 b3 : BitVec 8) :
+    wordToBytes (b0 ++ b1 ++ b2 ++ b3) = [b0, b1, b2, b3] := by
+  simp only [wordToBytes, List.cons.injEq, and_true]
+  refine ⟨?_, ?_, ?_, ?_⟩ <;>
+    (apply BitVec.eq_of_getLsbD_eq; intro i hi
+     simp only [BitVec.getLsbD_extractLsb', BitVec.getLsbD_append, decide_eq_true hi, Bool.true_and]
+     repeat (any_goals split)
+     all_goals first | omega | exact congrArg _ (by omega))
+
 /-- Serialize a digest into 32 bytes in big-endian order. -/
 def toBytes (h : Hash256) : List (BitVec 8) :=
   wordToBytes h.w0 ++ wordToBytes h.w1 ++ wordToBytes h.w2 ++ wordToBytes h.w3 ++

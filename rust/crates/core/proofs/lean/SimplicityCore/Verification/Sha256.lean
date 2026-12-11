@@ -434,21 +434,12 @@ private theorem toHash256_toBytes (state : Array Std.U32 8#usize) :
   | [x0, x1, x2, x3, x4, x5, x6, x7], _ =>
     simp [toHash256, Simplicity.Hash256.toBytes, toWordsList]
 
-private theorem wordToBytes_concat (b0 b1 b2 b3 : BitVec 8) :
-    Simplicity.Hash256.wordToBytes (b0 ++ b1 ++ b2 ++ b3) = [b0, b1, b2, b3] := by
-  simp only [Simplicity.Hash256.wordToBytes, List.cons.injEq, and_true]
-  refine ⟨?_, ?_, ?_, ?_⟩ <;>
-    (apply BitVec.eq_of_getLsbD_eq; intro i hi
-     simp only [BitVec.getLsbD_extractLsb', BitVec.getLsbD_append, decide_eq_true hi, Bool.true_and]
-     repeat (any_goals split)
-     all_goals first | omega | exact congrArg _ (by omega))
-
 private theorem flatMap_wordToBytes_bytesToWords :
     ∀ (bs : List (BitVec 8)), bs.length % 4 = 0 →
       (Simplicity.SHA256.bytesToWords bs).flatMap Simplicity.Hash256.wordToBytes = bs
   | [], _ => rfl
   | b0 :: b1 :: b2 :: b3 :: rest, h => by
-    simp only [Simplicity.SHA256.bytesToWords, List.flatMap_cons, wordToBytes_concat,
+    simp only [Simplicity.SHA256.bytesToWords, List.flatMap_cons, Simplicity.Hash256.wordToBytes_concat,
       List.cons_append, List.nil_append, List.cons.injEq, true_and]
     exact flatMap_wordToBytes_bytesToWords rest (by simp at h; omega)
   | [_], h | [_, _], h | [_, _, _], h => by simp at h
