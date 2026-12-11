@@ -5,9 +5,10 @@ Instruction words are read from the raw bytes of the ELF's `.text` section and
 placed at the symbols' linked virtual addresses; the bytes of `.rodata` (the
 SHA-256 round constants) are copied verbatim with their linked base address.
 `llvm-objdump` output is used only for the `--` comments, after checking that
-its words agree with the bytes, and for a defence-in-depth lint that no word
-names the platform register x18 (`just bin-build` passes `-Z fixed-x18`; the
-proofs show x18 is preserved).
+its words agree with the bytes, and for two defence-in-depth lints: no word may
+name the platform register x18 (`just bin-build` passes `-Z fixed-x18`; the
+proofs show x18 is preserved), and no word may name a SIMD&FP or SVE register
+(the target is `softfloat`, and the proofs model only general-purpose state).
 
 The ELF must be a little-endian AArch64 `ET_EXEC` with no undefined symbols whose
 sections are only of the four types `SHT_NULL` (index 0), `SHT_PROGBITS`,
@@ -22,9 +23,23 @@ Their extents are emitted as `text_base`, `text_size`, `rodata_base` and
 `PT_LOAD`s, one flagged exactly `PF_R | PF_X` that maps `.text` byte for byte at
 its linked address and one flagged exactly `PF_R` that maps `.rodata` the same
 way, plus at most one empty, non-executable `PT_GNU_STACK`; any other program
-header is rejected. The proved `r4s_*` functions must tile `.text` exactly, so
-every byte of code in the binary is in some `def_program`. Every header,
-section, and segment is bounds-checked against the file before it is read.
+header is rejected. Every header, section, and segment is bounds-checked against
+the file before it is read.
+
+The function symbols must be exactly the exported `r4s_*` forwarders listed below
+and the allowlisted `simplicity_core` functions they call (matched by their v0
+mangled names, whatever the crate hashes), and together they must tile `.text`
+exactly. Leaf forwarders get a `def_program` of their own words; every function
+that calls, or is called by, other proved code is proved over `text_program`, the
+whole `.text`, so a caller's `bl` composes with the callee's theorem directly.
+
+Every other symbol is an allowlist too: `STT_FILE` symbols, the AArch64 mapping
+symbols (`$x` only in `.text`, `$d` only in `.rodata` or absolute; so no data is
+interleaved with code), and the allowlisted `static` IV objects of
+`simplicity_core::merkle`, which must lie inside `.rodata`. Any other symbol type
+(`STT_NOTYPE` labels, `STT_SECTION`, `STT_TLS`, `STT_GNU_IFUNC`, unknown `STT_OBJECT`s,
+...) fails the extraction. Each function's entry is emitted as `entry_<name>` and each
+IV's address as `iv_<name>`, so theorem statements name them instead of literals.
 
     extract_elf.py --elf r4s.elf --objdump llvm-objdump --out Program/Sha256.lean [--check]
 
@@ -38,7 +53,8 @@ import struct
 import subprocess
 import sys
 
-# Exported symbol -> Lean program name, in the order the module lists them.
+# Leaf forwarders, each proved over its own words: exported symbol -> Lean program name,
+# in the order the module lists them.
 FUNCTIONS = {
     "r4s_sha256_ch": "ch",
     "r4s_sha256_maj": "maj",
@@ -47,7 +63,44 @@ FUNCTIONS = {
     "r4s_sha256_ssig0": "ssig0",
     "r4s_sha256_ssig1": "ssig1",
     "r4s_sha256_round": "round",
-    "r4s_sha256_compress": "compress",
+}
+# Exported forwarders proved over `text_program`.
+TEXT_FUNCTIONS = [
+    "r4s_sha256_compress",
+    "r4s_compress_2x32",
+    "r4s_compress_half",
+    "r4s_tmr_sum",
+    "r4s_tmr_prod",
+    "r4s_cmr_comp",
+    "r4s_cmr_injl",
+    "r4s_ihr_finalize",
+    "r4s_amr_comp",
+    "r4s_ty_bit_width",
+    "r4s_ty_pad_left",
+    "r4s_ty_pad_right",
+]
+# `simplicity_core` functions the forwarders call, proved over `text_program`: demangled name
+# -> (v0 mangled name, any crate hashes; Lean name of its `entry_*`). Nothing else (in
+# particular nothing from the prebuilt `core`, which lacks `-Z fixed-x18`) may reach `.text`.
+_H = r"Cs[0-9A-Za-z]+_"
+CORE_FUNCTIONS = {
+    "simplicity_core::sha256::compress_2x32_into::<simplicity_bin_abi::Linked>":
+        (rf"_RINvNt{_H}15simplicity_core6sha25618compress_2x32_intoNt{_H}18simplicity_bin_abi6LinkedEB[0-9A-Za-z]*_",
+         "compress_2x32_into"),
+    "simplicity_core::sha256::compress_half_into::<simplicity_bin_abi::Linked>":
+        (rf"_RINvNt{_H}15simplicity_core6sha25618compress_half_intoNt{_H}18simplicity_bin_abi6LinkedEB[0-9A-Za-z]*_",
+         "compress_half_into"),
+    "simplicity_core::types::ty_pad_left":
+        (rf"_RNvNt{_H}15simplicity_core5types11ty_pad_left", "ty_pad_left"),
+    "simplicity_core::types::ty_pad_right":
+        (rf"_RNvNt{_H}15simplicity_core5types12ty_pad_right", "ty_pad_right"),
+}
+# `static` objects the proved code reads, all in `.rodata`: demangled name -> (v0 mangled
+# name, Lean name of its `iv_*`, size in bytes). No other `STT_OBJECT` may appear.
+IV_OBJECTS = {
+    f"simplicity_core::merkle::{f}_into::IV":
+        (rf"_RNvNvNt{_H}15simplicity_core6merkle{len(f) + 5}{f}_into2IV", f, 32)
+    for f in ("tmr_sum", "tmr_prod", "cmr_comp", "cmr_injl", "ihr_finalize", "amr_comp")
 }
 NAMESPACE = "SimplicityBin.Program.Sha256"
 TEXT_BASE = 0x10000  # `crates/bin-abi/link.ld`
@@ -66,9 +119,14 @@ ALLOWED_SECTION_TYPES = {SHT_NULL: "SHT_NULL", SHT_PROGBITS: "SHT_PROGBITS",
 SHF_WRITE, SHF_ALLOC, SHF_EXECINSTR = 0x1, 0x2, 0x4
 PT_LOAD, PT_GNU_STACK = 1, 0x6474E551
 PF_X, PF_W, PF_R = 0x1, 0x2, 0x4
-STT_FUNC = 2
+STT_NOTYPE, STT_OBJECT, STT_FUNC, STT_FILE = 0, 1, 2, 4
 STB_LOCAL = 0
-SHN_UNDEF, SHN_COMMON = 0, 0xFFF2
+SHN_UNDEF, SHN_ABS, SHN_COMMON = 0, 0xFFF1, 0xFFF2
+# AArch64 mapping symbols (AAELF64 §5.7.1): `$x` starts code, `$d` starts data.
+MAPPING_SYMBOL = re.compile(r"\$([xd])(\..*)?")
+# Defence in depth beside the x18 lint: no operand may name a SIMD&FP register (`b0`-`b31`,
+# `h`, `s`, `d`, `q`, `v`, with an optional arrangement) or an SVE register (`z`, `p`).
+SIMD_FP_OPERAND = re.compile(r"(?<![\w.$])(?:[bhsdqvz](?:[12]?[0-9]|3[01])|p(?:1?[0-9]))(?:\.\w+)?\b")
 
 
 def fail(msg):
@@ -226,9 +284,51 @@ def read_symbols(data, sections):
     return syms
 
 
+def check_other_symbols(syms, sections, text, rodata):
+    """Every symbol that is not `STT_FUNC` must be allowlisted: `STT_FILE`, a mapping
+    symbol, or a listed IV object inside `.rodata`. Returns the IV objects."""
+    text_idx, rodata_idx = sections.index(text), sections.index(rodata)
+    ivs = []
+    for s in syms:
+        what = f"symbol {s['name']!r} (type {s['type']}, section {s['shndx']:#x})"
+        if s["type"] == STT_FUNC:
+            continue
+        if s["type"] == STT_FILE:
+            if s["bind"] != STB_LOCAL or s["shndx"] != SHN_ABS:
+                fail(f"{what}: STT_FILE must be local and absolute")
+            continue
+        if s["type"] == STT_NOTYPE:
+            m = MAPPING_SYMBOL.fullmatch(s["name"])
+            if not m or s["bind"] != STB_LOCAL or s["size"] != 0:
+                fail(f"{what}: the only STT_NOTYPE symbols allowed are local $x/$d mapping symbols")
+            if m.group(1) == "x" and s["shndx"] != text_idx:
+                fail(f"{what}: $x outside .text")
+            if m.group(1) == "d" and s["shndx"] not in (rodata_idx, SHN_ABS):
+                fail(f"{what}: $d (data) outside .rodata, e.g. interleaved with .text")
+            continue
+        if s["type"] == STT_OBJECT:
+            hits = [d for d, (pat, _, _) in IV_OBJECTS.items() if re.fullmatch(pat, s["name"])]
+            if len(hits) != 1:
+                fail(f"{what}: not an allowlisted IV object")
+            _, lean, size = IV_OBJECTS[hits[0]]
+            lo, hi = s["value"], s["value"] + s["size"]
+            if (s["shndx"] != rodata_idx or s["size"] != size or lo % 4
+                    or not rodata["addr"] <= lo < hi <= rodata["addr"] + rodata["size"]):
+                fail(f"{what}: [{lo:#x}, {hi:#x}) is not a {size}-byte, word-aligned object "
+                     "inside .rodata")
+            ivs.append(dict(s, name=hits[0], lean=lean))
+            continue
+        fail(f"{what}: symbol type {s['type']} is not allowed (only STT_FUNC, STT_FILE, "
+             "mapping symbols and the allowlisted IV objects)")
+    found = sorted(iv["name"] for iv in ivs)
+    if found != sorted(IV_OBJECTS):
+        fail(f"IV objects {found} != expected {sorted(IV_OBJECTS)}")
+    return sorted(ivs, key=lambda iv: iv["value"])
+
+
 def objdump_comments(objdump, elf, words):
     """`addr -> assembly` from `llvm-objdump -d`, cross-checked against `words`."""
-    out = subprocess.run([objdump, "-d", "--print-imm-hex", elf],
+    out = subprocess.run([objdump, "-d", "-C", "--print-imm-hex", elf],
                          check=False, capture_output=True, text=True)
     if out.returncode != 0:
         fail(f"{objdump} failed:\n{out.stderr}")
@@ -244,12 +344,21 @@ def objdump_comments(objdump, elf, words):
         # Some hosts (e.g. macOS) zero x18 asynchronously, so proved code must never use it.
         if re.search(r"\b[wx]18\b", asm[addr]):
             fail(f"word {word:#010x} at {addr:#x} uses the platform register x18: {asm[addr]}")
+        # The operands, without branch-target labels (`<sym+off>`) and `//` annotations.
+        operands = re.sub(r"<[^>]*>|//.*$", "", asm[addr]).partition(" ")[2]
+        if asm[addr].startswith("f") or SIMD_FP_OPERAND.search(operands):
+            fail(f"word {word:#010x} at {addr:#x} uses a SIMD&FP or SVE register: {asm[addr]}")
     if sorted(asm) != sorted(words):
         fail("llvm-objdump did not list every .text word exactly once")
     return asm
 
 
-def render(text, text_bytes, rodata, rodata_bytes, funcs, asm):
+def entry_name(name):
+    """Lean name of the entry address of function `name`."""
+    return "entry_" + (CORE_FUNCTIONS[name][1] if name in CORE_FUNCTIONS else name)
+
+
+def render(text, text_bytes, rodata, rodata_bytes, funcs, ivs, asm):
     lines = [
         "/-",
         "GENERATED by `Tools/extract_elf.py` from the ELF that `just bin-build` links. DO NOT EDIT.",
@@ -263,11 +372,17 @@ def render(text, text_bytes, rodata, rodata_bytes, funcs, asm):
         "dynamic sections), and exactly two allocated sections, each mapped byte for byte",
         "by its own `PT_LOAD`: `.text` (`SHT_PROGBITS`, flags exactly `ALLOC|EXECINSTR`;",
         "segment flags exactly `R|X`) and `.rodata` (`SHT_PROGBITS`, flags exactly `ALLOC`;",
-        "segment flags exactly `R`). The `r4s_*` functions tile `.text` exactly:",
+        "segment flags exactly `R`). The exported `r4s_*` functions and the allowlisted",
+        "`simplicity_core` functions they call tile `.text` exactly (`*`: proved over",
+        "`text_program`, the whole `.text`; the others over their own `def_program`):",
         "",
     ]
     for f in sorted(funcs, key=lambda f: f["value"]):
-        lines.append(f"  [{f['value']:#x}, {f['value'] + f['size']:#x})  {f['name']}")
+        mark = " " if f["name"] in FUNCTIONS else "*"
+        lines.append(f"  [{f['value']:#x}, {f['value'] + f['size']:#x}) {mark} {f['name']}")
+    lines += ["", "The allowlisted `static` objects in `.rodata`:", ""]
+    for iv in ivs:
+        lines.append(f"  [{iv['value']:#x}, {iv['value'] + iv['size']:#x})   {iv['name']}")
     lines += [
         "",
         f".text: [{text['addr']:#x}, {text['addr'] + text['size']:#x}), {text['size']} bytes, "
@@ -282,6 +397,8 @@ def render(text, text_bytes, rodata, rodata_bytes, funcs, asm):
         "",
     ]
     for f in funcs:
+        if f["name"] not in FUNCTIONS:
+            continue
         n = len(f["words"])
         lines.append(f"/-- `{f['name']}`: {n} instructions at `[{f['value']:#x}, {f['value'] + f['size']:#x})`. -/")
         lines.append(f"def {FUNCTIONS[f['name']]}_program : Program :=")
@@ -291,6 +408,21 @@ def render(text, text_bytes, rodata, rodata_bytes, funcs, asm):
             close = "]" if i == n - 1 else ","
             lines.append(f"{open_}({addr:#x}#64, {word:#010x}#32){close}  -- {asm[addr]}")
         lines += ["", f"#genStepEqTheorems {FUNCTIONS[f['name']]}_program", ""]
+    ordered = sorted(funcs, key=lambda f: f["value"])
+    n = sum(len(f["words"]) for f in ordered)
+    lines.append(f"/-- The whole `.text`: {n} instructions at `[{text['addr']:#x}, "
+                 f"{text['addr'] + text['size']:#x})`, one function after another. -/")
+    lines.append("def text_program : Program :=")
+    lines.append("  def_program")
+    for j, f in enumerate(ordered):
+        lines.append(f"  -- {f['name']}")
+        for i, (addr, word) in enumerate(f["words"]):
+            first = j == 0 and i == 0
+            last = j == len(ordered) - 1 and i == len(f["words"]) - 1
+            open_ = "  [" if first else "   "
+            close = "]" if last else ","
+            lines.append(f"{open_}({addr:#x}#64, {word:#010x}#32){close}  -- {asm[addr]}")
+    lines += ["", "#genStepEqTheorems text_program", ""]
     lines.append("/-- Linked address of `.text`. -/")
     lines.append(f"def text_base : BitVec 64 := {text['addr']:#x}#64")
     lines.append("")
@@ -303,6 +435,14 @@ def render(text, text_bytes, rodata, rodata_bytes, funcs, asm):
     lines.append("/-- Size of `.rodata` in bytes (the length of `rodata`). -/")
     lines.append(f"def rodata_size : Nat := {rodata['size']:#x}")
     lines.append("")
+    for f in sorted(funcs, key=lambda f: f["value"]):
+        lines.append(f"/-- Linked entry address of `{f['name']}`. -/")
+        lines.append(f"def {entry_name(f['name'])} : BitVec 64 := {f['value']:#x}#64")
+        lines.append("")
+    for iv in ivs:
+        lines.append(f"/-- Linked address of the {iv['size']}-byte `{iv['name']}` in `.rodata`. -/")
+        lines.append(f"def iv_{iv['lean']} : BitVec 64 := {iv['value']:#x}#64")
+        lines.append("")
     lines.append(f"/-- The {len(rodata_bytes)} bytes of `.rodata`, in address order from `rodata_base`")
     lines.append("(comments: the little-endian `u32` at each row's address). -/")
     lines.append("def rodata : List (BitVec 8) :=")
@@ -316,12 +456,22 @@ def render(text, text_bytes, rodata, rodata_bytes, funcs, asm):
             note += f": {struct.unpack('<I', row)[0]:#010x}"
         lines.append(f"{open_}{cells}{close}  -- {note}")
     lines.append("")
-    lines.append("/-- Every proved `bin-abi` symbol with its entry address and program (for `Tools/Audit.lean`). -/")
+    lines.append("/-- Every program, for `Tools/Audit.lean`. -/")
+    lines.append("def programs : List (String × Program) :=")
+    progs = [FUNCTIONS[f["name"]] for f in funcs if f["name"] in FUNCTIONS] + ["text"]
+    for i, name in enumerate(progs):
+        open_ = "  [" if i == 0 else "   "
+        close = "]" if i == len(progs) - 1 else ","
+        lines.append(f"{open_}(\"{name}_program\", {name}_program){close}")
+    lines.append("")
+    lines.append("/-- Every function with its entry address and the program it is proved over")
+    lines.append("(for `Tools/Audit.lean`). -/")
     lines.append("def all : List (String × BitVec 64 × Program) :=")
     for i, f in enumerate(funcs):
         open_ = "  [" if i == 0 else "   "
         close = "]" if i == len(funcs) - 1 else ","
-        lines.append(f"{open_}(\"{f['name']}\", {f['value']:#x}#64, {FUNCTIONS[f['name']]}_program){close}")
+        prog = FUNCTIONS.get(f["name"], "text")
+        lines.append(f"{open_}(\"{f['name']}\", {entry_name(f['name'])}, {prog}_program){close}")
     lines += ["", f"end {NAMESPACE}", ""]
     return "\n".join(lines)
 
@@ -342,15 +492,28 @@ def main():
     text_bytes = span(data, text["off"], text["size"], ".text")
     rodata_bytes = span(data, rodata["off"], rodata["size"], ".rodata")
     syms = read_symbols(data, sections)
+    ivs = check_other_symbols(syms, sections, text, rodata)
 
     text_idx = sections.index(text)
-    exported = [s for s in syms if s["type"] == STT_FUNC and s["bind"] != STB_LOCAL]
-    names = sorted(s["name"] for s in exported)
-    if names != sorted(FUNCTIONS):
-        fail(f"exported functions {names} != expected {sorted(FUNCTIONS)}")
+    exports = list(FUNCTIONS) + TEXT_FUNCTIONS
+    named = []
+    for s in (s for s in syms if s["type"] == STT_FUNC):
+        if s["name"] in exports:
+            if s["bind"] == STB_LOCAL:
+                fail(f"{s['name']} is not exported")
+            named.append(dict(s))
+            continue
+        hits = [d for d, (pat, _) in CORE_FUNCTIONS.items() if re.fullmatch(pat, s["name"])]
+        if len(hits) != 1:
+            fail(f"function {s['name']!r} is neither a listed r4s_* export nor an allowlisted "
+                 "simplicity_core function")
+        named.append(dict(s, name=hits[0]))
+    names = sorted(s["name"] for s in named)
+    if names != sorted(exports + list(CORE_FUNCTIONS)):
+        fail(f"functions {names} != expected {sorted(exports + list(CORE_FUNCTIONS))}")
 
     funcs = []
-    for s in sorted(exported, key=lambda s: s["value"]):
+    for s in sorted(named, key=lambda s: s["value"]):
         lo, hi = s["value"], s["value"] + s["size"]
         if s["shndx"] != text_idx or s["size"] == 0 or lo % 4 or s["size"] % 4:
             fail(f"{s['name']}: not a word-aligned, non-empty .text function")
@@ -369,8 +532,9 @@ def main():
         fail(f".text has {text['addr'] + text['size'] - cursor} bytes after the last function")
 
     asm = objdump_comments(args.objdump, args.elf, {a: w for f in funcs for a, w in f["words"]})
-    funcs.sort(key=lambda f: list(FUNCTIONS).index(f["name"]))
-    rendered = render(text, text_bytes, rodata, rodata_bytes, funcs, asm)
+    order = exports + list(CORE_FUNCTIONS)
+    funcs.sort(key=lambda f: order.index(f["name"]))
+    rendered = render(text, text_bytes, rodata, rodata_bytes, funcs, ivs, asm)
 
     if args.check:
         try:
@@ -382,7 +546,7 @@ def main():
             fail(f"{args.out} is out of sync with {args.elf}; run `just bin-extract`")
         print(f"extract_elf: {args.out} matches {args.elf} "
               f"({sum(len(f['words']) for f in funcs)} words in {len(funcs)} functions, "
-              f"{len(rodata_bytes)} .rodata bytes)")
+              f"{len(rodata_bytes)} .rodata bytes, {len(ivs)} IV objects)")
     else:
         with open(args.out, "w", encoding="utf-8") as fh:
             fh.write(rendered)

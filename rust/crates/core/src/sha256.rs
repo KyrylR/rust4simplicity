@@ -307,6 +307,105 @@ pub fn compress_into(state: &mut [u32; 8], block: &[u8; 64]) {
     state[7] = state[7].wrapping_add(h);
 }
 
+/// A SHA-256 compression function, `*state = compress(*state, block)`, for the
+/// in-place helpers [`compress_2x32_into`] and [`compress_half_into`] (and the
+/// `*_into` constructors of [`crate::merkle`]). [`Native`] runs
+/// [`compress_into`]; Track B's `crates/bin-abi` passes its linked
+/// `r4s_sha256_compress`, so each helper calls that symbol.
+#[cfg(not(hax))]
+pub trait Compress {
+    /// `*state = compress(*state, block)`.
+    fn compress(state: &mut [u32; 8], block: &[u8; 64]);
+}
+
+/// [`compress_into`] as a [`Compress`].
+#[cfg(not(hax))]
+pub struct Native;
+
+#[cfg(not(hax))]
+impl Compress for Native {
+    #[inline]
+    fn compress(state: &mut [u32; 8], block: &[u8; 64]) {
+        compress_into(state, block);
+    }
+}
+
+/// In-place [`compress_2x32`]: `*out = state_to_bytes(compress_2x32(*iv, left, right))`,
+/// compressing with `C`.
+///
+/// Track B proves the machine code of its `bin-abi` instance against
+/// `Simplicity.SHA256.compress2x32`. The block is copied a big-endian word at a
+/// time and the state element by element so that, on the strict-alignment
+/// target, no copy becomes a `memcpy` call. Left out of extraction.
+#[cfg(not(hax))]
+#[inline(never)]
+pub fn compress_2x32_into<C: Compress>(
+    iv: &[u32; 8],
+    left: &[u8; 32],
+    right: &[u8; 32],
+    out: &mut [u8; 32],
+) {
+    let mut block = [0u8; 64];
+    let mut i = 0;
+    while i < 8 {
+        let j = 4 * i;
+        let l = u32::from_be_bytes([left[j], left[j + 1], left[j + 2], left[j + 3]]);
+        let r = u32::from_be_bytes([right[j], right[j + 1], right[j + 2], right[j + 3]]);
+        let lb = l.to_be_bytes();
+        let rb = r.to_be_bytes();
+        block[j] = lb[0];
+        block[j + 1] = lb[1];
+        block[j + 2] = lb[2];
+        block[j + 3] = lb[3];
+        block[32 + j] = rb[0];
+        block[32 + j + 1] = rb[1];
+        block[32 + j + 2] = rb[2];
+        block[32 + j + 3] = rb[3];
+        i += 1;
+    }
+    let mut state = [iv[0], iv[1], iv[2], iv[3], iv[4], iv[5], iv[6], iv[7]];
+    C::compress(&mut state, &block);
+    let mut j = 0;
+    while j < 8 {
+        let b = state[j].to_be_bytes();
+        out[4 * j] = b[0];
+        out[4 * j + 1] = b[1];
+        out[4 * j + 2] = b[2];
+        out[4 * j + 3] = b[3];
+        j += 1;
+    }
+}
+
+/// In-place [`compress_half`]: `*out = state_to_bytes(compress_half(*iv, right))`,
+/// compressing with `C`; as [`compress_2x32_into`] with a zero left half.
+#[cfg(not(hax))]
+#[inline(never)]
+pub fn compress_half_into<C: Compress>(iv: &[u32; 8], right: &[u8; 32], out: &mut [u8; 32]) {
+    let mut block = [0u8; 64];
+    let mut i = 0;
+    while i < 8 {
+        let j = 4 * i;
+        let r = u32::from_be_bytes([right[j], right[j + 1], right[j + 2], right[j + 3]]);
+        let rb = r.to_be_bytes();
+        block[32 + j] = rb[0];
+        block[32 + j + 1] = rb[1];
+        block[32 + j + 2] = rb[2];
+        block[32 + j + 3] = rb[3];
+        i += 1;
+    }
+    let mut state = [iv[0], iv[1], iv[2], iv[3], iv[4], iv[5], iv[6], iv[7]];
+    C::compress(&mut state, &block);
+    let mut j = 0;
+    while j < 8 {
+        let b = state[j].to_be_bytes();
+        out[4 * j] = b[0];
+        out[4 * j + 1] = b[1];
+        out[4 * j + 2] = b[2];
+        out[4 * j + 3] = b[3];
+        j += 1;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -543,5 +642,15 @@ mod tests {
             cmr,
             hex32("a51cfd799d0bc368f48208032fc3881953f35aa7fd2b985cb237cbad143e30d2")
         );
+    }
+
+    #[test]
+    fn into_helpers_match_pure() {
+        let (left, right) = (tag(b"left"), tag(b"right"));
+        let mut out = [0u8; 32];
+        compress_2x32_into::<Native>(&IV, &left, &right, &mut out);
+        assert_eq!(out, state_to_bytes(compress_2x32(IV, &left, &right)));
+        compress_half_into::<Native>(&IV, &right, &mut out);
+        assert_eq!(out, state_to_bytes(compress_half(IV, &right)));
     }
 }

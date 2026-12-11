@@ -24,9 +24,9 @@ theorem extr_self_eq_rotateRight (x : BitVec 32) (n : Nat) (h : n < 32) :
   · simp only [h1, show ¬ i < 32 - n by omega, ite_false]
     congr 1; omega
 
-/-- `r4s_sha256_bsig0` at `0x10000` computes `Spec.SHA256.bsig0` (Σ₀). -/
+/-- `r4s_sha256_bsig0` (at `entry_r4s_sha256_bsig0`) computes `Spec.SHA256.bsig0` (Σ₀). -/
 theorem bsig0_machine_code_correct (s0 sf : ArmState)
-    (h_entry : Entry bsig0_program 0x10000#64 s0)
+    (h_entry : Entry bsig0_program entry_r4s_sha256_bsig0 s0)
     (h_run : sf = run 4 s0) :
     read_err sf = .None ∧
     r (.GPR 0) sf = setWidth 64 (SHA256.bsig0 (w32 0 s0)) ∧
@@ -34,7 +34,7 @@ theorem bsig0_machine_code_correct (s0 sf : ArmState)
     REGS_UNCHANGED_EXCEPT [.GPR 0, .GPR 8, .PC] (sf, s0) ∧
     MEM_UNCHANGED_EXCEPT [] (sf, s0) := by
   obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := h_entry
-  simp_all only [state_simp_rules, -h_run]
+  simp_all only [state_simp_rules, entry_r4s_sha256_bsig0, -h_run]
   sym_n 4
   repeat' apply And.intro
   · simp only [SHA256.bsig0, SHA256.rotr, BitVec.setWidth_xor,
@@ -43,12 +43,12 @@ theorem bsig0_machine_code_correct (s0 sf : ArmState)
       List.not_mem_nil, not_false_eq_true, true_implies] at *
     sym_aggregate
 
-theorem bsig0_pre_satisfiable : ∃ s0, Entry bsig0_program 0x10000#64 s0 :=
+theorem bsig0_pre_satisfiable : ∃ s0, Entry bsig0_program entry_r4s_sha256_bsig0 s0 :=
   Entry.satisfiable _ _
 
-/-- `r4s_sha256_bsig1` at `0x10010` computes `Spec.SHA256.bsig1` (Σ₁). -/
+/-- `r4s_sha256_bsig1` (at `entry_r4s_sha256_bsig1`) computes `Spec.SHA256.bsig1` (Σ₁). -/
 theorem bsig1_machine_code_correct (s0 sf : ArmState)
-    (h_entry : Entry bsig1_program 0x10010#64 s0)
+    (h_entry : Entry bsig1_program entry_r4s_sha256_bsig1 s0)
     (h_run : sf = run 4 s0) :
     read_err sf = .None ∧
     r (.GPR 0) sf = setWidth 64 (SHA256.bsig1 (w32 0 s0)) ∧
@@ -56,7 +56,7 @@ theorem bsig1_machine_code_correct (s0 sf : ArmState)
     REGS_UNCHANGED_EXCEPT [.GPR 0, .GPR 8, .PC] (sf, s0) ∧
     MEM_UNCHANGED_EXCEPT [] (sf, s0) := by
   obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := h_entry
-  simp_all only [state_simp_rules, -h_run]
+  simp_all only [state_simp_rules, entry_r4s_sha256_bsig1, -h_run]
   sym_n 4
   repeat' apply And.intro
   · simp only [SHA256.bsig1, SHA256.rotr, BitVec.setWidth_xor,
@@ -65,12 +65,12 @@ theorem bsig1_machine_code_correct (s0 sf : ArmState)
       List.not_mem_nil, not_false_eq_true, true_implies] at *
     sym_aggregate
 
-theorem bsig1_pre_satisfiable : ∃ s0, Entry bsig1_program 0x10010#64 s0 :=
+theorem bsig1_pre_satisfiable : ∃ s0, Entry bsig1_program entry_r4s_sha256_bsig1 s0 :=
   Entry.satisfiable _ _
 
-/-- `r4s_sha256_ssig0` at `0x10284` computes `Spec.SHA256.ssig0` (σ₀). -/
+/-- `r4s_sha256_ssig0` (at `entry_r4s_sha256_ssig0`) computes `Spec.SHA256.ssig0` (σ₀). -/
 theorem ssig0_machine_code_correct (s0 sf : ArmState)
-    (h_entry : Entry ssig0_program 0x10284#64 s0)
+    (h_entry : Entry ssig0_program entry_r4s_sha256_ssig0 s0)
     (h_run : sf = run 4 s0) :
     read_err sf = .None ∧
     r (.GPR 0) sf = setWidth 64 (SHA256.ssig0 (w32 0 s0)) ∧
@@ -78,7 +78,7 @@ theorem ssig0_machine_code_correct (s0 sf : ArmState)
     REGS_UNCHANGED_EXCEPT [.GPR 0, .GPR 8, .PC] (sf, s0) ∧
     MEM_UNCHANGED_EXCEPT [] (sf, s0) := by
   obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := h_entry
-  simp_all only [state_simp_rules, -h_run]
+  simp_all only [state_simp_rules, entry_r4s_sha256_ssig0, -h_run]
   sym_n 4
   repeat' apply And.intro
   · simp only [SHA256.ssig0, SHA256.rotr, BitVec.setWidth_xor,
@@ -88,12 +88,12 @@ theorem ssig0_machine_code_correct (s0 sf : ArmState)
       List.not_mem_nil, not_false_eq_true, true_implies] at *
     sym_aggregate
 
-theorem ssig0_pre_satisfiable : ∃ s0, Entry ssig0_program 0x10284#64 s0 :=
+theorem ssig0_pre_satisfiable : ∃ s0, Entry ssig0_program entry_r4s_sha256_ssig0 s0 :=
   Entry.satisfiable _ _
 
-/-- `r4s_sha256_ssig1` at `0x10294` computes `Spec.SHA256.ssig1` (σ₁). -/
+/-- `r4s_sha256_ssig1` (at `entry_r4s_sha256_ssig1`) computes `Spec.SHA256.ssig1` (σ₁). -/
 theorem ssig1_machine_code_correct (s0 sf : ArmState)
-    (h_entry : Entry ssig1_program 0x10294#64 s0)
+    (h_entry : Entry ssig1_program entry_r4s_sha256_ssig1 s0)
     (h_run : sf = run 4 s0) :
     read_err sf = .None ∧
     r (.GPR 0) sf = setWidth 64 (SHA256.ssig1 (w32 0 s0)) ∧
@@ -101,7 +101,7 @@ theorem ssig1_machine_code_correct (s0 sf : ArmState)
     REGS_UNCHANGED_EXCEPT [.GPR 0, .GPR 8, .PC] (sf, s0) ∧
     MEM_UNCHANGED_EXCEPT [] (sf, s0) := by
   obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := h_entry
-  simp_all only [state_simp_rules, -h_run]
+  simp_all only [state_simp_rules, entry_r4s_sha256_ssig1, -h_run]
   sym_n 4
   repeat' apply And.intro
   · simp only [SHA256.ssig1, SHA256.rotr, BitVec.setWidth_xor,
@@ -111,7 +111,7 @@ theorem ssig1_machine_code_correct (s0 sf : ArmState)
       List.not_mem_nil, not_false_eq_true, true_implies] at *
     sym_aggregate
 
-theorem ssig1_pre_satisfiable : ∃ s0, Entry ssig1_program 0x10294#64 s0 :=
+theorem ssig1_pre_satisfiable : ∃ s0, Entry ssig1_program entry_r4s_sha256_ssig1 s0 :=
   Entry.satisfiable _ _
 
 end SimplicityBin.SHA256

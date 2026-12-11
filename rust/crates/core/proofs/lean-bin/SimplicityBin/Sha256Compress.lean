@@ -50,7 +50,7 @@ def RodataLoaded (s : ArmState) : Prop :=
 `.text = [text_base, text_base + text_size)` and
 `.rodata = [rodata_base, rodata_base + rodata_size)` (the extracted layout) are pairwise
 disjoint (none wraps around the address space). -/
-structure CompressPre (s : ArmState) : Prop extends Entry compress_program 0x10030#64 s where
+structure CompressPre (s : ArmState) : Prop extends Entry text_program entry_r4s_sha256_compress s where
   rodata_loaded : RodataLoaded s
   separate : Memory.Region.pairwiseSeparate
     [(r (.GPR 0) s, 32), (r (.GPR 1) s, 64), (r (.GPR 31) s - 160#64, 160),
@@ -90,7 +90,7 @@ abbrev frame (e : ArmState) : BitVec 64 := r (.GPR 31#5) e - 160#64
 started in `e`: the frame is allocated, `x19`–`x30` are saved at `frame + 64`, and no
 memory outside the frame has changed. -/
 structure Frame (e s : ArmState) : Prop where
-  program : s.program = compress_program
+  program : s.program = text_program
   err : r .ERR s = .None
   sp_aligned : CheckSPAlignment s
   sp : r (.GPR 31#5) s = frame e
@@ -107,7 +107,7 @@ structure Frame (e s : ArmState) : Prop where
 /-- `Frame` survives a stretch of code that keeps `sp`, changes only registers the call may
 change, and stores at most one `u32` into ring slot `j`. -/
 theorem Frame.of_store {e s s' : ArmState} (h : Frame e s) (hF : mem_legal' (frame e) 160)
-    (hprog : s'.program = compress_program) (herr : r .ERR s' = .None)
+    (hprog : s'.program = text_program) (herr : r .ERR s' = .None)
     (halign : CheckSPAlignment s') (hsp : r (.GPR 31#5) s' = r (.GPR 31#5) s)
     (hregs : ∀ f, f ∉ compress_clobbers ++ callee_saved → r f s' = r f s)
     (j : Nat) (hj : j < 16) (v : BitVec 32)
@@ -132,7 +132,7 @@ theorem Frame.of_store {e s s' : ArmState} (h : Frame e s) (hF : mem_legal' (fra
 /-- `Frame` survives a stretch of code that keeps `sp` and memory and changes only registers
 the call may change. -/
 theorem Frame.of_regs {e s s' : ArmState} (h : Frame e s)
-    (hprog : s'.program = compress_program) (herr : r .ERR s' = .None)
+    (hprog : s'.program = text_program) (herr : r .ERR s' = .None)
     (halign : CheckSPAlignment s') (hsp : r (.GPR 31#5) s' = r (.GPR 31#5) s)
     (hregs : ∀ f, f ∉ compress_clobbers ++ callee_saved → r f s' = r f s)
     (hmem : s'.mem = s.mem) : Frame e s' := by
@@ -174,7 +174,7 @@ theorem prologue (s0 sf : ArmState) (h : CompressPre s0) (h_run : sf = run 14 s0
     Loop1At s0 sf 0 := by
   obtain ⟨⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩, -, h_sep⟩ := h
   have hF : mem_legal' (frame s0) 160 := (h_sep.get 0 2).hb
-  simp only [state_simp_rules] at h_s0_pc h_s0_err
+  simp only [state_simp_rules, entry_r4s_sha256_compress] at h_s0_pc h_s0_err
   sym_n 14
   case h_s1_sp_aligned => exact sp_aligned_sub h_s0_sp_aligned 160#64 (by decide)
   clear h_step_1 h_step_2 h_step_3 h_step_4 h_step_5 h_step_6 h_step_7 h_step_8 h_step_9
@@ -220,7 +220,7 @@ abbrev loop1_clobbers : List StateField :=
 structure Loop1Step (s0 sf : ArmState) (i : Nat) (A F : BitVec 64) : Prop where
   pc : r .PC sf = 0x10098#64
   err : r .ERR sf = .None
-  program : sf.program = compress_program
+  program : sf.program = text_program
   sp_aligned : CheckSPAlignment sf
   x8 : r (.GPR 8#5) sf = BitVec.ofNat 64 (i + 1)
   x9 : r (.GPR 9#5) sf = A + 3#64 + 4#64
@@ -230,7 +230,7 @@ structure Loop1Step (s0 sf : ArmState) (i : Nat) (A F : BitVec 64) : Prop where
 
 set_option maxHeartbeats 0 in
 theorem loop1_body (s0 sf : ArmState) (i : Nat) (A F : BitVec 64) (hi : i < 16)
-    (h_s0_pc : r .PC s0 = 0x10068#64) (h_s0_program : s0.program = compress_program)
+    (h_s0_pc : r .PC s0 = 0x10068#64) (h_s0_program : s0.program = text_program)
     (h_s0_err : r .ERR s0 = .None) (h_s0_sp_aligned : CheckSPAlignment s0)
     (hx8 : r (.GPR 8#5) s0 = BitVec.ofNat 64 i) (hx9 : r (.GPR 9#5) s0 = A + 3#64)
     (hx10 : r (.GPR 10#5) s0 = F) (h_run : sf = run 12 s0) :
@@ -261,12 +261,12 @@ theorem loop1_body (s0 sf : ArmState) (i : Nat) (A F : BitVec 64) (hi : i < 16)
       be32_at, memory_rules]
 
 /-- The `b.ne` closing a loop-1 pass. -/
-theorem loop1_branch (s : ArmState) (hprog : s.program = compress_program)
+theorem loop1_branch (s : ArmState) (hprog : s.program = text_program)
     (hpc : r .PC s = 0x10098#64) (herr : r .ERR s = .None) (c : Nat) (hc : c ≤ 16)
     (hz : r (.FLAG .Z) s = if c = 16 then 1#1 else 0#1) :
     run 1 s = w .PC (if c < 16 then 0x10068#64 else 0x1009c#64) s := by
   show stepi s = _
-  rw [compress_program.stepi_eq_0x10098 hprog hpc herr]
+  rw [text_program.stepi_eq_0x10098 hprog hpc herr]
   by_cases h16 : c = 16
   · subst h16; simp [hz]
   · simp [hz, h16, show c < 16 by omega]
@@ -340,7 +340,7 @@ abbrev middle_clobbers : List StateField :=
 structure MiddleStep (s0 sf : ArmState) (X0 : BitVec 64) : Prop where
   pc : r .PC sf = 0x100dc#64
   err : r .ERR sf = .None
-  program : sf.program = compress_program
+  program : sf.program = text_program
   sp_aligned : CheckSPAlignment sf
   x1 : r (.GPR 1#5) sf = 131072#64
   x3 : r (.GPR 3#5) sf = r (.GPR 31#5) s0
@@ -352,7 +352,7 @@ structure MiddleStep (s0 sf : ArmState) (X0 : BitVec 64) : Prop where
 
 set_option maxHeartbeats 0 in
 theorem middle_body (s0 sf : ArmState) (X0 : BitVec 64) (hX0 : mem_legal' X0 32)
-    (h_s0_pc : r .PC s0 = 0x1009c#64) (h_s0_program : s0.program = compress_program)
+    (h_s0_pc : r .PC s0 = 0x1009c#64) (h_s0_program : s0.program = text_program)
     (h_s0_err : r .ERR s0 = .None) (h_s0_sp_aligned : CheckSPAlignment s0)
     (hx0 : r (.GPR 0#5) s0 = X0) (h_run : sf = run 16 s0) : MiddleStep s0 sf X0 := by
   obtain ⟨l0, l8, l16, l24⟩ := legal_quarters hX0
@@ -396,7 +396,7 @@ theorem CompressPre.state_legal {e : ArmState} (he : CompressPre e) :
     mem_legal' (r (.GPR 0#5) e) 32 := (he.separate.get 0 2).ha
 
 theorem CompressPre.rodata_frame {e : ArmState} (he : CompressPre e) :
-    mem_separate' rodata_base 256 (frame e) 160 := he.separate.get 4 2
+    mem_separate' rodata_base rodata_size (frame e) 160 := he.separate.get 4 2
 
 /-- `*state` is outside the frame. -/
 theorem Frame.state_at {e s : ArmState} (h : Frame e s) {a : BitVec 64}
@@ -449,7 +449,7 @@ structure Loop2Step (s0 sf : ArmState) (t : Nat) (F : BitVec 64) (S : Hash256)
     (R : Nat → BitVec 32) : Prop where
   pc : r .PC sf = 0x101a8#64
   err : r .ERR sf = .None
-  program : sf.program = compress_program
+  program : sf.program = text_program
   sp_aligned : CheckSPAlignment sf
   x7 : r (.GPR 7#5) sf = BitVec.ofNat 64 (t + 1)
   z : r (.FLAG .Z) sf = if t + 1 = 64 then 1#1 else 0#1
@@ -461,7 +461,7 @@ structure Loop2Step (s0 sf : ArmState) (t : Nat) (F : BitVec 64) (S : Hash256)
 set_option maxHeartbeats 0 in
 theorem loop2_body (s0 sf : ArmState) (t : Nat) (F : BitVec 64) (S : Hash256)
     (R : Nat → BitVec 32) (ht : t < 64)
-    (h_s0_pc : r .PC s0 = 0x100dc#64) (h_s0_program : s0.program = compress_program)
+    (h_s0_pc : r .PC s0 = 0x100dc#64) (h_s0_program : s0.program = text_program)
     (h_s0_err : r .ERR s0 = .None) (h_s0_sp_aligned : CheckSPAlignment s0)
     (hx7 : r (.GPR 7#5) s0 = BitVec.ofNat 64 t) (hx1 : r (.GPR 1#5) s0 = rodata_base)
     (hx3 : r (.GPR 3#5) s0 = F)
@@ -529,12 +529,12 @@ theorem loop2_body (s0 sf : ArmState) (t : Nat) (F : BitVec 64) (S : Hash256)
   all_goals refine ⟨?_, trivial, trivial, trivial, ?_, trivial, trivial, trivial⟩ <;> ac_rfl
 
 /-- The `b.ne` closing round `t`. -/
-theorem loop2_branch (s : ArmState) (hprog : s.program = compress_program)
+theorem loop2_branch (s : ArmState) (hprog : s.program = text_program)
     (hpc : r .PC s = 0x101a8#64) (herr : r .ERR s = .None) (c : Nat) (hc : c ≤ 64)
     (hz : r (.FLAG .Z) s = if c = 64 then 1#1 else 0#1) :
     run 1 s = w .PC (if c < 64 then 0x100dc#64 else 0x101ac#64) s := by
   show stepi s = _
-  rw [compress_program.stepi_eq_0x101a8 hprog hpc herr]
+  rw [text_program.stepi_eq_0x101a8 hprog hpc herr]
   by_cases h64 : c = 64
   · subst h64; simp [hz]
   · simp [hz, h64, show c < 64 by omega]
@@ -557,7 +557,7 @@ theorem loop2_iter {e s : ArmState} (he : CompressPre e) {t : Nat} (ht : t < 64)
   obtain ⟨hfr, hpc, hx1, hx3, hx7, hh0, hst, -, hring⟩ := h
   simp only [ht, ↓reduceIte] at hpc
   have hK : read_mem_bytes 4 (rodata_base + BitVec.ofNat 64 (4 * t)) s = SHA256.k t := by
-    rw [hfr.mem 4 _ (rodata_word_sep he.rodata_frame t ht)]
+    rw [hfr.mem 4 _ (rodata_word_sep he.rodata_frame (by decide) t ht)]
     exact rodata_k e he.rodata_loaded t ht
   have hb := loop2_body s (run 51 s) t (frame e) S R ht hpc hfr.program hfr.err hfr.sp_aligned
     hx7 hx1 hx3 hK hring hst rfl
@@ -602,7 +602,7 @@ abbrev epi_mem (m : Memory) (X0 : BitVec 64) (H S : Hash256) : Memory :=
 /-- After the epilogue's 20 instructions, `ret` included. -/
 structure EpiStep (e s0 sf : ArmState) (X0 : BitVec 64) (H S : Hash256) : Prop where
   err : r .ERR sf = .None
-  program : sf.program = compress_program
+  program : sf.program = text_program
   pc : r .PC sf = r (.GPR 30#5) e
   x19 : r (.GPR 19#5) sf = r (.GPR 19#5) e
   x20 : r (.GPR 20#5) sf = r (.GPR 20#5) e
@@ -623,7 +623,7 @@ structure EpiStep (e s0 sf : ArmState) (X0 : BitVec 64) (H S : Hash256) : Prop w
 set_option maxHeartbeats 0 in
 theorem epilogue_body (e s0 sf : ArmState) (X0 : BitVec 64) (H S : Hash256)
     (hsep : mem_separate' X0 32 (frame e) 160)
-    (h_s0_pc : r .PC s0 = 0x101ac#64) (h_s0_program : s0.program = compress_program)
+    (h_s0_pc : r .PC s0 = 0x101ac#64) (h_s0_program : s0.program = text_program)
     (h_s0_err : r .ERR s0 = .None) (h_s0_sp_aligned : CheckSPAlignment s0)
     (hx0 : r (.GPR 0#5) s0 = X0) (hsp : r (.GPR 31#5) s0 = frame e)
     (hH : HRegs s0 H) (hS : SRegs s0 S) (h16 : w32 16#5 s0 = S.w7)
@@ -776,6 +776,21 @@ theorem compress_machine_code_correct (s0 sf : ArmState) (h_pre : CompressPre s0
     rw [stp4_frame' s.mem _ n addr hs1]
     exact h0
 
+/-- The 3586 instructions keep the program: what a caller needs, beyond
+`compress_machine_code_correct`, to keep executing its own code after the `bl`. -/
+theorem compress_program_preserved (s0 : ArmState) (h_pre : CompressPre s0) :
+    (run 3586 s0).program = text_program := by
+  have hsplit : run 3586 s0 = run 20 (run (52 * 64) (run 16 (run (13 * 16) (run 14 s0)))) := by
+    rw [← run_plus, ← run_plus, ← run_plus, ← run_plus]
+  rw [hsplit]
+  have h4 := loop2_all h_pre (middle h_pre (loop1_all h_pre (prologue s0 _ h_pre rfl) 16
+    (by decide))) 64 (by decide)
+  generalize run (52 * 64) (run 16 (run (13 * 16) (run 14 s0))) = s at h4 ⊢
+  obtain ⟨hfr, hpc, -, -, -, hh0, hst, h16, -⟩ := h4
+  exact (epilogue_body s0 s (run 20 s) (r (.GPR 0#5) s0) _ _ h_pre.state_frame hpc
+    hfr.program hfr.err hfr.sp_aligned (hfr.regs _ (by decide)) hfr.sp hh0 hst (h16 (by decide))
+    hfr.saved rfl).program
+
 /-! ## Non-vacuity -/
 
 /-- Memory holding the extracted `.rodata` at `rodata_base` and zeros elsewhere. -/
@@ -798,7 +813,7 @@ def witnessMem (H : Hash256) (block : Fin 64 → BitVec 8) : Memory := fun a =>
 `x30 = 0x100000`, `pc` at `r4s_sha256_compress`. -/
 def witnessRegs : ArmState :=
   w (.GPR 30) 0x100000#64 <| w (.GPR 31) 0x50000#64 <| w (.GPR 1) 0x40000#64 <|
-    w (.GPR 0) 0x30000#64 <| entryState compress_program 0x10030#64
+    w (.GPR 0) 0x30000#64 <| entryState text_program entry_r4s_sha256_compress
 
 /-- `CompressPre` holds for every input: for any `*state = H` and any 64-byte `*block`, here
 at `state = 0x30000` and `block = 0x40000`, with `sp = 0x50000` (frame `[0x4ff60, 0x50000)`),

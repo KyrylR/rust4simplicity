@@ -448,6 +448,80 @@ pub fn amr_fail(h1: &[u8; 32], h2: &[u8; 32]) -> [u8; 32] {
     state_to_bytes(compress_2x32(AMR_FAIL_IV, h1, h2))
 }
 
+/// In-place [`tmr_sum`] into `*out`, compressing with `C` (Track B proves its
+/// `bin-abi` instance). Every `*_into` constructor below is left out of
+/// extraction and placed after the extracted functions. Each passes its IV as
+/// a `static`, so it links into `.rodata` proper rather than a mergeable
+/// constant section.
+#[cfg(not(hax))]
+#[inline]
+pub fn tmr_sum_into<C: crate::sha256::Compress>(a: &[u8; 32], b: &[u8; 32], out: &mut [u8; 32]) {
+    static IV: [u32; 8] = TMR_SUM_IV;
+    crate::sha256::compress_2x32_into::<C>(&IV, a, b, out);
+}
+
+/// In-place [`tmr_prod`] into `*out`, compressing with `C`.
+#[cfg(not(hax))]
+#[inline]
+pub fn tmr_prod_into<C: crate::sha256::Compress>(a: &[u8; 32], b: &[u8; 32], out: &mut [u8; 32]) {
+    static IV: [u32; 8] = TMR_PROD_IV;
+    crate::sha256::compress_2x32_into::<C>(&IV, a, b, out);
+}
+
+/// In-place [`cmr_comp`] into `*out`, compressing with `C`.
+#[cfg(not(hax))]
+#[inline]
+pub fn cmr_comp_into<C: crate::sha256::Compress>(
+    left: &[u8; 32],
+    right: &[u8; 32],
+    out: &mut [u8; 32],
+) {
+    static IV: [u32; 8] = CMR_COMP_IV;
+    crate::sha256::compress_2x32_into::<C>(&IV, left, right, out);
+}
+
+/// In-place [`cmr_injl`] into `*out`, compressing with `C`.
+#[cfg(not(hax))]
+#[inline]
+pub fn cmr_injl_into<C: crate::sha256::Compress>(child: &[u8; 32], out: &mut [u8; 32]) {
+    static IV: [u32; 8] = CMR_INJL_IV;
+    crate::sha256::compress_half_into::<C>(&IV, child, out);
+}
+
+/// In-place [`ihr_finalize`] into `*out`, compressing with `C`.
+#[cfg(not(hax))]
+#[inline]
+pub fn ihr_finalize_into<C: crate::sha256::Compress>(
+    imr: &[u8; 32],
+    a: &[u8; 32],
+    b: &[u8; 32],
+    out: &mut [u8; 32],
+) {
+    static IV: [u32; 8] = IDENTITY_IV;
+    let mut h = [0u8; 32];
+    crate::sha256::compress_half_into::<C>(&IV, imr, &mut h);
+    crate::sha256::compress_2x32_into::<C>(&crate::sha256::bytes_to_state(&h), a, b, out);
+}
+
+/// In-place [`amr_comp`] into `*out`, compressing with `C`.
+#[cfg(not(hax))]
+#[inline]
+pub fn amr_comp_into<C: crate::sha256::Compress>(
+    a: &[u8; 32],
+    b: &[u8; 32],
+    c: &[u8; 32],
+    left: &[u8; 32],
+    right: &[u8; 32],
+    out: &mut [u8; 32],
+) {
+    static IV: [u32; 8] = AMR_COMP_IV;
+    let mut h = [0u8; 32];
+    crate::sha256::compress_half_into::<C>(&IV, a, &mut h);
+    let mut h2 = [0u8; 32];
+    crate::sha256::compress_2x32_into::<C>(&crate::sha256::bytes_to_state(&h), b, c, &mut h2);
+    crate::sha256::compress_2x32_into::<C>(&crate::sha256::bytes_to_state(&h2), left, right, out);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -732,5 +806,25 @@ mod tests {
                 "ce44dd4dfa9589ee67ad70fd1122421baf0b37b2b18d244702c93a9cf032dd17",
             ],
         );
+    }
+
+    #[test]
+    fn into_constructors_match_pure() {
+        use crate::sha256::Native;
+        let (a, b, c) = (tmr_unit(), cmr_unit(), cmr_iden());
+        let (l, r) = (tmr_sum(&a, &b), tmr_prod(&b, &c));
+        let mut out = [0u8; 32];
+        tmr_sum_into::<Native>(&a, &b, &mut out);
+        assert_eq!(out, tmr_sum(&a, &b));
+        tmr_prod_into::<Native>(&a, &b, &mut out);
+        assert_eq!(out, tmr_prod(&a, &b));
+        cmr_comp_into::<Native>(&l, &r, &mut out);
+        assert_eq!(out, cmr_comp(&l, &r));
+        cmr_injl_into::<Native>(&c, &mut out);
+        assert_eq!(out, cmr_injl(&c));
+        ihr_finalize_into::<Native>(&a, &b, &c, &mut out);
+        assert_eq!(out, ihr_finalize(&a, &b, &c));
+        amr_comp_into::<Native>(&a, &b, &c, &l, &r, &mut out);
+        assert_eq!(out, amr_comp(&a, &b, &c, &l, &r));
     }
 }

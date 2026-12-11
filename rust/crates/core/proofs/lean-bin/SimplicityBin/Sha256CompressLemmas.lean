@@ -400,9 +400,11 @@ theorem word_sep {a F : BitVec 64} {n : Nat} (h : mem_separate' a 32 F n) (o : B
     (ho : o.toNat + 4 ≤ 32) : mem_separate' (a + o) 4 F n := by
   mem_omega
 
-/-- A `K` word of the 256-byte `.rodata` is separate from what `.rodata` is separate from. -/
-theorem rodata_word_sep {a F : BitVec 64} {n : Nat} (h : mem_separate' a 256 F n) (t : Nat)
-    (ht : t < 64) : mem_separate' (a + BitVec.ofNat 64 (4 * t)) 4 F n := by
+/-- A `K` word (the first 256 bytes of `.rodata`) is separate from what `.rodata` is
+separate from. -/
+theorem rodata_word_sep {a F : BitVec 64} {m n : Nat} (h : mem_separate' a m F n)
+    (hm : 256 ≤ m) (t : Nat) (ht : t < 64) :
+    mem_separate' (a + BitVec.ofNat 64 (4 * t)) 4 F n := by
   mem_omega
 
 /-- The saved-register slots `[F + o, F + o + 16)` are separate from the `*state` stores. -/

@@ -248,18 +248,21 @@ complementary verification tracks:
   [LNSym](https://github.com/leanprover/LNSym)):** proves that the AArch64
   machine code of a linked ELF refines `Spec/`, which removes Charon, Aeneas,
   `CoreModels`, `rustc`, and LLVM from the TCB of every proved symbol. It
-  covers leaf crypto (`sha256` today, jets as they land) and is planned to
-  extend to core functionality (`merkle`, `analysis`,
-  `bit_machine::exec_into`). Its pieces:
+  covers `sha256`, the `merkle` root constructors and the `types` width and
+  padding arithmetic today (jets as they land) and is planned to extend to
+  `analysis` and `bit_machine::exec_into`. Its pieces:
   - `rust/crates/bin-abi/`: a `no_std` crate of logic-free `extern "C"`
-    forwarders (`r4s_*`) over `simplicity-core`. It is not an extraction root.
+    forwarders (`r4s_*`) over `simplicity-core`. Its `Linked` instance of
+    `sha256::Compress` makes `simplicity-core`'s in-place hash helpers reach
+    the proved `r4s_sha256_compress` by `bl`. It is not an extraction root.
   - `just bin-build`: builds it as a `staticlib` for
     `aarch64-unknown-none-softfloat` with the pinned nightly and
     `-C opt-level=2 -C jump-tables=no -C panic=abort -C codegen-units=1
-    -Z fixed-x18 -D warnings`, then links it with the toolchain's `rust-lld`
-    and `link.ld` (`.text` at `0x10000`, `.rodata` on its own page at
-    `0x20000`, each in its own `PT_LOAD`) into an `ET_EXEC` with no
-    relocations and no undefined symbols
+    -C llvm-args=-aarch64-br-merging-base-cost=-1 -Z fixed-x18 -D warnings`,
+    then links it with the toolchain's `rust-lld` and `link.ld` (`.text` at
+    `0x10000` with the `r4s_sha256_*` functions first, `.rodata` on its own
+    page at `0x20000` with the `K` table first, each in its own `PT_LOAD`)
+    into an `ET_EXEC` with no relocations and no undefined symbols
     (`rust/target/bin-abi/simplicity-bin-abi.elf`). `-Z fixed-x18` keeps LLVM
     off the platform register `x18`, which some hosts (macOS among them)
     clobber asynchronously, e.g. on preemption. `rustc` warns that
@@ -267,7 +270,10 @@ complementary verification tracks:
     `-Z fixed-x18`. The prebuilt
     `core` is not built with `-Z fixed-x18`, so the build passes
     `-C unsafe-allow-abi-mismatch=fixed-x18`. No `core` code reaches `.text`:
-    the `r4s_*` functions must tile it.
+    the `r4s_*` functions and an allowlist of `simplicity_core` functions they
+    call must tile it. The negative branch-merging cost stops LLVM from fusing
+    the bounds checks of `types` into `ccmp` chains, which LNSym does not
+    model.
   - `rust/crates/core/proofs/lean-bin/`: a separate Lake package on its own
     Lean toolchain (`v4.35.0`). It compiles `SimplicityCore.Spec` verbatim from
     `../lean` (no copy) and requires LNSym at a pinned revision plus
@@ -290,8 +296,23 @@ complementary verification tracks:
   - `Tools/extract_elf.py`: reads the instruction words from the raw bytes of
     the ELF's `.text`, at their linked addresses, into
     `SimplicityBin/Program/Sha256.lean`, checking that the proved `r4s_*`
-    functions tile `.text` exactly. It copies the raw bytes of `.rodata` (the
-    SHA-256 round constants `K`) there too, as `rodata` at `rodata_base`, and
+    functions and the allowlisted `simplicity_core` functions
+    (`compress_2x32_into::<Linked>`, `compress_half_into::<Linked>`,
+    `types::ty_pad_left`, `types::ty_pad_right`, matched by mangled name)
+    tile `.text` exactly. Every other symbol is allowlisted by type too:
+    `STT_FILE`, the local `$x`/`$d` mapping symbols (`$x` only in `.text`),
+    and the six Merkle IV objects (`STT_OBJECT`, 32 bytes, word-aligned, in
+    `.rodata`); any other symbol, including an `STT_NOTYPE` or
+    `STT_GNU_IFUNC` function, fails the extraction. It emits each function's
+    entry and each IV's address as a named constant (`entry_r4s_*`,
+    `entry_compress_2x32_into`, …, `iv_tmr_sum`, …), which the theorems use
+    instead of literal addresses. The
+    leaf forwarders get one `Program` each; everything that calls or is
+    called is proved over `text_program`, all of `.text` (770 instructions),
+    so a `bl` lands in the same program. It copies the raw bytes of
+    `.rodata` (the SHA-256 round constants `K` and the six Merkle IVs, which
+    the `*_into` constructors keep in `static`s so they link into `.rodata`
+    proper) there too, as `rodata` at `rodata_base`, and
     the section extents as `text_base`, `text_size` and `rodata_size`, which
     the preconditions use instead of literal addresses and sizes. Section
     types are an allowlist: only `SHT_NULL` (section 0), `SHT_PROGBITS`,
@@ -305,8 +326,10 @@ complementary verification tracks:
     `PF_R | PF_X` and exactly `PF_R`. Besides them, only an empty,
     non-executable `PT_GNU_STACK` is allowed. Every header, section and
     segment is bounds-checked against the file. `llvm-objdump` annotates
-    comments and backs one defence-in-depth lint: no word may name
-    `x18`/`w18`. `just bin-sync` fails if the committed file differs from a
+    comments and backs two defence-in-depth lints: no word may name
+    `x18`/`w18`, and none may be a floating-point instruction or name a
+    SIMD&FP or SVE register (`b0`–`b31`, `h`, `s`, `d`, `q`, `v`, `z`, `p`).
+    `just bin-sync` fails if the committed file differs from a
     fresh link.
   - `SimplicityBin/`: for `sha256::{ch, maj, bsig0, bsig1, ssig0, ssig1,
     round}`, from an AAPCS64 entry state (`SimplicityBin.Abi.Entry`, plus
@@ -339,7 +362,56 @@ complementary verification tracks:
     state holding them at `state = 0x30000` and `block = 0x40000`, with
     `sp = 0x50000`, `x30 = 0x100000` and `.rodata` loaded at `rodata_base`.
     Every lemma, `bitvector` ones included, is kernel-checked without
-    `bv_decide`.
+    `bv_decide`. `compress_machine_code_correct` is stated over
+    `text_program`, so callers compose it at their `bl`.
+  - `SimplicityBin/ByteMem.lean`: byte-level read-over-write rules for the
+    copies below, and kernel-checked restatements of LNSym's
+    `read_mem_bytes_of_write_mem_bytes_same` and
+    `Memory.read_bytes_write_bytes_same` (`state_simp_rules`), whose LNSym
+    proofs go through a `bv_decide` lemma. `CompressInto.lean`,
+    `Merkle.lean` and `Types.lean` use these instead; the last two swap them
+    into their simp sets.
+  - `SimplicityBin/CompressInto.lean`: `sha256::compress_2x32_into::<Linked>`
+    and `compress_half_into::<Linked>` copy the 32-byte halves into a block on
+    their stack (272-byte frame), `bl r4s_sha256_compress` and serialize the
+    state big-endian into `*out`. Each is proved as a prologue (142 or 80
+    instructions), `compress_machine_code_correct` at the `bl`, and an
+    epilogue (71): 3799 and 3737 instructions. `HashPre`/`HashPost` carry the
+    frame: `*out`, the stack frame, `.text` and `.rodata` pairwise disjoint,
+    inputs disjoint from what is written; on exit only `x0`–`x17`, `NZCV`
+    and `pc` changed among the registers, and memory only in `*out` and the
+    frame.
+  - `SimplicityBin/Merkle.lean`: `r4s_compress_2x32`/`r4s_compress_half`
+    (tail calls, 3800/3738 instructions) refine `SHA256.compress2x32`/
+    `compressHalf`. `r4s_tmr_sum`, `r4s_tmr_prod`, `r4s_cmr_comp` (3805) and
+    `r4s_cmr_injl` (3742) load their `static` IV with `adr`, whose 32 bytes
+    `decide +kernel` compares with `Spec`'s literal, and tail-call the same;
+    `r4s_ihr_finalize` (7572 instructions, two `bl`s) and `r4s_amr_comp`
+    (11396, three) keep intermediate hashes on their stack. Each composes its
+    own symbolically simulated segments with the theorems above, and
+    corollaries restate the results as `Merkle.typeRoot`, `Merkle.cmr`,
+    `Merkle.ihr` and `Merkle.amr` of `Spec` types and terms. Every
+    precondition has a witness for all input hashes.
+  - `SimplicityBin/Types.lean`: `r4s_ty_bit_width`, `r4s_ty_pad_left` and
+    `r4s_ty_pad_right` run `types::{ty_bit_width, ty_pad_left, ty_pad_right}`
+    on the real `#[repr(C)]` 16-byte `TyEntry` slice. `TyAt tys len s i A`
+    reads entry `i` of the arena in memory as the `Spec` type `A` (tag, child
+    entries, `bit_width = A.bitSize`). For an in-range index the exports
+    return `0` and store `A.bitSize` (15 instructions), `Ty.padL A B` or
+    `Ty.padR A B` (37, including the `bl` into `ty_pad_*` and unpacking its
+    `Result`); for an out-of-range one (`tys_len < len` or `len ≤ idx`) they
+    return `TyError::OutOfBounds` and leave `*out` alone (5 or 8; 13 or 16).
+    An in-range but malformed entry returns the `TyError` of the Rust code
+    with `*out` unchanged: `InvalidTag` for a tag above `TY_PROD` (13; 21),
+    `NotSum` for a unit or product given to `ty_pad_*` (23) and
+    `InvalidChild` for a sum whose left (26) or right (29) child index is not
+    below `len`. Every theorem states the full register frame (callee-saved `x19`, `x30`
+    and `sp` restored) and memory frame. `simp` steps each path with the
+    generated step theorems and decides every branch from the hypotheses
+    through flag lemmas proved from `AddWithCarry`. The witnesses are
+    parametric: any type whose arena fits (`arena A 0` encodes `A` in
+    memory), any `tys_len`, `len`, `idx` for the out-of-range paths, and any
+    invalid tag, non-sum tag or out-of-range child for the malformed ones.
   - `just bin-check`: `bin-sync`, then patches LNSym idempotently, runs `lake
     build --wfail`, and replays every `SimplicityBin.*` and `Spec` declaration
     through the kernel from its `.olean` with `lake env leanchecker`. It builds
@@ -347,8 +419,10 @@ complementary verification tracks:
     (LNSym's decoder and executor accept every proved instruction word without
     `Unimplemented`/`Illegal`). It kernel-audits every constant of
     `SimplicityBin` and `Spec` against `[propext, Classical.choice,
-    Quot.sound]` with no orphan modules. So `bv_decide`, `native_decide`, and
-    `Lean.ofReduceBool` are rejected here too. A source lint also rejects
+    Quot.sound]` with no orphan modules, and prints the axioms of each main
+    theorem. So `bv_decide`, `native_decide` and `decide +native`, which
+    Lean v4.35 records as `<decl>._native.<tactic>.ax_*` axioms, are
+    rejected here too. A source lint also rejects
     `debug.skipKernelTC`. CI runs `just bin-check`; it does not execute
     instructions on hardware.
   - `just bin-cosim`: run by hand on an AArch64 host (Apple Silicon, under
@@ -368,8 +442,8 @@ complementary verification tracks:
   immutable while it runs:
   - the loader maps `.text` read-only and executable, as its single
     `PF_R | PF_X` `PT_LOAD` describes, and nothing writes to it;
-  - caller-supplied output buffers (`out` for `round`) do not overlap
-    `.text`.
+  - caller-supplied output buffers (`out` for `round`, `*out` and the stack
+    frames of the hash and type exports) do not overlap `.text`.
 
   `.rodata` is ordinary data memory to LNSym, so `compress`'s precondition
   states its contents and its disjointness from what the call writes; the
@@ -379,9 +453,12 @@ complementary verification tracks:
   toolchains needs `just bin-extract` and possibly new proofs.
   `sha256::compress` (with its 64-word schedule) still lowers to
   `memset`/`memcpy` libcalls and is not a `bin-abi` symbol; Track B proves
-  `sha256::compress_into` instead. `compress_into` is `#[cfg(not(hax))]` and
-  sits after every extracted function of `sha256.rs`, so Track A's extraction
-  (including the source spans it records) and proofs are unchanged.
+  `sha256::compress_into` instead. `compress_into`, the `Compress` trait and
+  the `*_into` helpers of `sha256.rs` and `merkle.rs` are `#[cfg(not(hax))]`
+  and sit after every extracted function of their files, right above
+  `#[cfg(test)]`, so Track A's extraction (including the source spans it
+  records) and proofs are unchanged: `just extract` leaves
+  `SimplicityCore/Extraction/` byte for byte as it was.
 
 After changing only handwritten Lean, `lake build --wfail` in the Lean project is
 enough. A successful build checks the proofs against the extracted model; it is

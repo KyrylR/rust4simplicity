@@ -8,8 +8,11 @@ PHDRS {
 }
 SECTIONS {
   . = 0x10000;
-  .text   : { *(.text .text.*) } :text
+  /* The `r4s_sha256_*` functions first, in name order, then everything else
+   * they and the other exports reach; the SHA-256 `K` table (an anonymous
+   * constant) first in `.rodata`. */
+  .text   : { *(SORT_BY_NAME(.text.r4s_sha256_*)) *(.text .text.*) } :text
   . = 0x20000;
-  .rodata : { *(.rodata .rodata.*) } :rodata
+  .rodata : { *(.rodata..Lanon.*) *(.rodata .rodata.*) } :rodata
   /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) *(.ARM.*) *(.debug*) }
 }

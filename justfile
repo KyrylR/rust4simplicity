@@ -275,8 +275,10 @@ bin-build:
     # `-Z fixed-x18` keeps LLVM off the platform register x18, which some hosts (e.g. macOS)
     # clobber asynchronously. The prebuilt `core` lacks the flag, hence the ABI-mismatch
     # allowance: no `core` code reaches `.text` (`extract_elf.py` requires the `r4s_*`
-    # functions to tile it, and rejects any word that names x18).
-    RUSTFLAGS="-C opt-level=2 -C jump-tables=no -C panic=abort -C codegen-units=1 -Z fixed-x18 -C unsafe-allow-abi-mismatch=fixed-x18 -D warnings" \
+    # functions and an allowlist of `simplicity_core` functions to tile it, and rejects any
+    # word that names x18). A negative branch-merging cost stops LLVM from fusing two
+    # conditional branches into `ccmp`, which LNSym does not model.
+    RUSTFLAGS="-C opt-level=2 -C jump-tables=no -C panic=abort -C codegen-units=1 -C llvm-args=-aarch64-br-merging-base-cost=-1 -Z fixed-x18 -C unsafe-allow-abi-mismatch=fixed-x18 -D warnings" \
         cargo rustc {{ cargo_args }} -p simplicity-bin-abi --release --locked \
         --target {{ bin_target }} --crate-type staticlib
 
@@ -350,7 +352,8 @@ bin-check: bin-sync bin-setup
     # Kernel-level audit of every constant from SimplicityBin.* and the shared Spec:
     #   - no axioms or opaque definitions
     #   - every constant depends only on [propext, Classical.choice, Quot.sound]
-    #     (rejects sorryAx, Lean.ofReduceBool from native_decide/bv_decide, ...)
+    #     (rejects sorryAx and Lean v4.35's `<decl>._native.bv_decide.ax_*` axioms,
+    #     as well as the analogous axioms for native_decide and decide +native)
     #   - every .lean file under SimplicityBin/ is imported, so `lake build` checked it
     expected_mods=$(find SimplicityBin -name '*.lean' | sort | sed 's/\.lean$//; s|/|.|g')
     audit_code=$(cat <<'LEAN'
@@ -388,7 +391,57 @@ bin-check: bin-sync bin-setup
                 ``SimplicityBin.SHA256.ssig0_pre_satisfiable,
                 ``SimplicityBin.SHA256.ssig1_pre_satisfiable,
                 ``SimplicityBin.SHA256.round_pre_satisfiable,
-                ``SimplicityBin.SHA256.compress_pre_satisfiable] do
+                ``SimplicityBin.SHA256.compress_pre_satisfiable,
+                ``SimplicityBin.SHA256.compress_2x32_into_correct,
+                ``SimplicityBin.SHA256.compress_half_into_correct,
+                ``SimplicityBin.SHA256.r4s_compress_2x32_correct,
+                ``SimplicityBin.SHA256.r4s_compress_half_correct,
+                ``SimplicityBin.SHA256.r4s_tmr_sum_correct,
+                ``SimplicityBin.SHA256.r4s_tmr_prod_correct,
+                ``SimplicityBin.SHA256.r4s_cmr_comp_correct,
+                ``SimplicityBin.SHA256.r4s_cmr_injl_correct,
+                ``SimplicityBin.SHA256.r4s_ihr_finalize_correct,
+                ``SimplicityBin.SHA256.r4s_amr_comp_correct,
+                ``SimplicityBin.SHA256.r4s_tmr_sum_typeRoot,
+                ``SimplicityBin.SHA256.r4s_tmr_prod_typeRoot,
+                ``SimplicityBin.SHA256.r4s_cmr_comp_cmr,
+                ``SimplicityBin.SHA256.r4s_cmr_injl_cmr,
+                ``SimplicityBin.SHA256.r4s_ihr_finalize_ihr,
+                ``SimplicityBin.SHA256.r4s_amr_comp_amr,
+                ``SimplicityBin.SHA256.r4s_compress_2x32_pre_satisfiable,
+                ``SimplicityBin.SHA256.r4s_compress_half_pre_satisfiable,
+                ``SimplicityBin.SHA256.r4s_tmr_sum_pre_satisfiable,
+                ``SimplicityBin.SHA256.r4s_tmr_prod_pre_satisfiable,
+                ``SimplicityBin.SHA256.r4s_cmr_comp_pre_satisfiable,
+                ``SimplicityBin.SHA256.r4s_cmr_injl_pre_satisfiable,
+                ``SimplicityBin.SHA256.r4s_ihr_finalize_pre_satisfiable,
+                ``SimplicityBin.SHA256.r4s_amr_comp_pre_satisfiable,
+                ``SimplicityBin.Types.r4s_ty_bit_width_ok,
+                ``SimplicityBin.Types.r4s_ty_bit_width_oob,
+                ``SimplicityBin.Types.r4s_ty_pad_left_ok,
+                ``SimplicityBin.Types.r4s_ty_pad_left_oob,
+                ``SimplicityBin.Types.r4s_ty_pad_right_ok,
+                ``SimplicityBin.Types.r4s_ty_pad_right_oob,
+                ``SimplicityBin.Types.r4s_ty_bit_width_pre_satisfiable,
+                ``SimplicityBin.Types.r4s_ty_bit_width_oob_pre_satisfiable,
+                ``SimplicityBin.Types.r4s_ty_pad_left_pre_satisfiable,
+                ``SimplicityBin.Types.r4s_ty_pad_left_oob_pre_satisfiable,
+                ``SimplicityBin.Types.r4s_ty_pad_right_pre_satisfiable,
+                ``SimplicityBin.Types.r4s_ty_bit_width_invalid_tag,
+                ``SimplicityBin.Types.r4s_ty_pad_left_invalid_tag,
+                ``SimplicityBin.Types.r4s_ty_pad_left_not_sum,
+                ``SimplicityBin.Types.r4s_ty_pad_left_invalid_child,
+                ``SimplicityBin.Types.r4s_ty_pad_right_invalid_tag,
+                ``SimplicityBin.Types.r4s_ty_pad_right_not_sum,
+                ``SimplicityBin.Types.r4s_ty_pad_right_invalid_child,
+                ``SimplicityBin.Types.r4s_ty_bit_width_invalid_tag_pre_satisfiable,
+                ``SimplicityBin.Types.r4s_ty_pad_left_invalid_tag_pre_satisfiable,
+                ``SimplicityBin.Types.r4s_ty_pad_left_not_sum_pre_satisfiable,
+                ``SimplicityBin.Types.r4s_ty_pad_left_invalid_child_pre_satisfiable,
+                ``SimplicityBin.Types.r4s_ty_pad_right_invalid_tag_pre_satisfiable,
+                ``SimplicityBin.Types.r4s_ty_pad_right_not_sum_pre_satisfiable,
+                ``SimplicityBin.Types.r4s_ty_pad_right_invalid_child_pre_satisfiable,
+                ``SimplicityBin.Types.r4s_ty_pad_right_oob_pre_satisfiable] do
         unless env.contains c do
           throwError "missing Track B theorem {c}"
         IO.println s!"{c}: {← collectAxioms c}"

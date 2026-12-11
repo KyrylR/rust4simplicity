@@ -23,7 +23,7 @@ def state_at (addr : BitVec 64) (s : ArmState) : Hash256 :=
 
 /-- Entry to `r4s_sha256_round`: `x0 = state` and `x3 = out` each address 32 bytes
 that do not wrap around the 64-bit address space. -/
-structure RoundEntry (s : ArmState) : Prop extends Entry round_program 0x10210#64 s where
+structure RoundEntry (s : ArmState) : Prop extends Entry round_program entry_r4s_sha256_round s where
   state_legal : mem_legal' (r (.GPR 0) s) 32
   out_legal : mem_legal' (r (.GPR 3) s) 32
 
@@ -53,7 +53,7 @@ theorem bsig1_32 (e : BitVec 32) :
     extractLsb' 6 32 (e ++ e) ^^^ e.rotateRight 11 ^^^ e.rotateRight 25 = SHA256.bsig1 e := by
   simp only [SHA256.bsig1, SHA256.rotr, extr_self_eq_rotateRight _ _ (by decide : 6 < 32)]
 
-/-- `r4s_sha256_round` at `0x10210` writes `Spec.SHA256.round (*state) k w` to `*out`,
+/-- `r4s_sha256_round` (at `entry_r4s_sha256_round`) writes `Spec.SHA256.round (*state) k w` to `*out`,
 returns to `x30`, clobbers only caller-saved `x0`–`x2` and `x8`–`x17`, keeps `sp`, the
 platform register `x18` (`just bin-build` passes `-Z fixed-x18`), `x19`–`x30` and all
 SIMD registers, and changes no memory outside `[out, out + 32)` (it uses no stack). -/
@@ -69,7 +69,7 @@ theorem round_machine_code_correct (s0 sf : ArmState)
     MEM_UNCHANGED_EXCEPT [(r (.GPR 3) s0, 32)] (sf, s0) := by
   obtain ⟨⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩, h_state_legal, h_out_legal⟩ :=
     h_entry
-  simp_all only [state_simp_rules, -h_run]
+  simp_all only [state_simp_rules, entry_r4s_sha256_round, -h_run]
   sym_n 29
   simp only [state_at, SHA256.round, Hash256.mk.injEq]
   simp only [memory_rules] at *
@@ -133,7 +133,7 @@ theorem round_pre_satisfiable : ∃ s0, RoundEntry s0 ∧
     mem_separate' (r (.GPR 0) s0) 32 rodata_base rodata_size ∧
     mem_separate' (r (.GPR 3) s0) 32 rodata_base rodata_size := by
   let s0 := w (.GPR 30) 0x100000#64 <| w (.GPR 31) 0x50000#64 <| w (.GPR 3) 0x40000#64 <|
-    w (.GPR 0) 0x30000#64 <| entryState round_program 0x10210#64
+    w (.GPR 0) 0x30000#64 <| entryState round_program entry_r4s_sha256_round
   have x0 : r (.GPR 0) s0 = 0x30000#64 := by with_unfolding_all decide
   have x3 : r (.GPR 3) s0 = 0x40000#64 := by with_unfolding_all decide
   have sp : r (.GPR 31) s0 = 0x50000#64 := by with_unfolding_all decide

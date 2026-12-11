@@ -10,19 +10,45 @@ The ELF is an AArch64 `ET_EXEC` with no undefined symbols, whose sections are on
 dynamic sections), and exactly two allocated sections, each mapped byte for byte
 by its own `PT_LOAD`: `.text` (`SHT_PROGBITS`, flags exactly `ALLOC|EXECINSTR`;
 segment flags exactly `R|X`) and `.rodata` (`SHT_PROGBITS`, flags exactly `ALLOC`;
-segment flags exactly `R`). The `r4s_*` functions tile `.text` exactly:
+segment flags exactly `R`). The exported `r4s_*` functions and the allowlisted
+`simplicity_core` functions they call tile `.text` exactly (`*`: proved over
+`text_program`, the whole `.text`; the others over their own `def_program`):
 
-  [0x10000, 0x10010)  r4s_sha256_bsig0
-  [0x10010, 0x10020)  r4s_sha256_bsig1
-  [0x10020, 0x10030)  r4s_sha256_ch
-  [0x10030, 0x101fc)  r4s_sha256_compress
-  [0x101fc, 0x10210)  r4s_sha256_maj
-  [0x10210, 0x10284)  r4s_sha256_round
-  [0x10284, 0x10294)  r4s_sha256_ssig0
-  [0x10294, 0x102a4)  r4s_sha256_ssig1
+  [0x10000, 0x10010)   r4s_sha256_bsig0
+  [0x10010, 0x10020)   r4s_sha256_bsig1
+  [0x10020, 0x10030)   r4s_sha256_ch
+  [0x10030, 0x101fc) * r4s_sha256_compress
+  [0x101fc, 0x10210)   r4s_sha256_maj
+  [0x10210, 0x10284)   r4s_sha256_round
+  [0x10284, 0x10294)   r4s_sha256_ssig0
+  [0x10294, 0x102a4)   r4s_sha256_ssig1
+  [0x102a4, 0x105f8) * simplicity_core::sha256::compress_2x32_into::<simplicity_bin_abi::Linked>
+  [0x105f8, 0x10854) * simplicity_core::sha256::compress_half_into::<simplicity_bin_abi::Linked>
+  [0x10854, 0x10948) * r4s_amr_comp
+  [0x10948, 0x10960) * r4s_cmr_comp
+  [0x10960, 0x10974) * r4s_cmr_injl
+  [0x10974, 0x10978) * r4s_compress_2x32
+  [0x10978, 0x1097c) * r4s_compress_half
+  [0x1097c, 0x10a0c) * r4s_ihr_finalize
+  [0x10a0c, 0x10a24) * r4s_tmr_prod
+  [0x10a24, 0x10a3c) * r4s_tmr_sum
+  [0x10a3c, 0x10a80) * r4s_ty_bit_width
+  [0x10a80, 0x10ab4) * r4s_ty_pad_left
+  [0x10ab4, 0x10ae8) * r4s_ty_pad_right
+  [0x10ae8, 0x10b78) * simplicity_core::types::ty_pad_left
+  [0x10b78, 0x10c08) * simplicity_core::types::ty_pad_right
 
-.text: [0x10000, 0x102a4), 676 bytes, SHA-256 3e92a3b52c5d58a7d47654e7f87d486a9e1c78d6fecc380fd5438b921257bf05
-.rodata: [0x20000, 0x20100), 256 bytes, SHA-256 74ef7306e7452d6859b6463ce496b8df30925f69e1b2969e1f3f34bbc9c6af04
+The allowlisted `static` objects in `.rodata`:
+
+  [0x20100, 0x20120)   simplicity_core::merkle::tmr_sum_into::IV
+  [0x20120, 0x20140)   simplicity_core::merkle::amr_comp_into::IV
+  [0x20140, 0x20160)   simplicity_core::merkle::cmr_comp_into::IV
+  [0x20160, 0x20180)   simplicity_core::merkle::cmr_injl_into::IV
+  [0x20180, 0x201a0)   simplicity_core::merkle::tmr_prod_into::IV
+  [0x201a0, 0x201c0)   simplicity_core::merkle::ihr_finalize_into::IV
+
+.text: [0x10000, 0x10c08), 3080 bytes, SHA-256 0cda9370e65c236e5d8ca81e06220cfd6bd799e19e3945fef0f9b2f542e610c7
+.rodata: [0x20000, 0x201c0), 448 bytes, SHA-256 991495639b90baa670578bfdfd1fa095083e4dd44187a31edf4a28085293a582
 -/
 import Arm.Exec
 import Tactics.StepThms
@@ -125,10 +151,26 @@ def round_program : Program :=
 
 #genStepEqTheorems round_program
 
-/-- `r4s_sha256_compress`: 115 instructions at `[0x10030, 0x101fc)`. -/
-def compress_program : Program :=
+/-- The whole `.text`: 770 instructions at `[0x10000, 0x10c08)`, one function after another. -/
+def text_program : Program :=
   def_program
-  [(0x10030#64, 0xd10283ff#32),  -- sub sp, sp, #0xa0
+  -- r4s_sha256_bsig0
+  [(0x10000#64, 0x13800808#32),  -- ror w8, w0, #0x2
+   (0x10004#64, 0x4ac03508#32),  -- eor w8, w8, w0, ror #13
+   (0x10008#64, 0x4ac05900#32),  -- eor w0, w8, w0, ror #22
+   (0x1000c#64, 0xd65f03c0#32),  -- ret
+  -- r4s_sha256_bsig1
+   (0x10010#64, 0x13801808#32),  -- ror w8, w0, #0x6
+   (0x10014#64, 0x4ac02d08#32),  -- eor w8, w8, w0, ror #11
+   (0x10018#64, 0x4ac06500#32),  -- eor w0, w8, w0, ror #25
+   (0x1001c#64, 0xd65f03c0#32),  -- ret
+  -- r4s_sha256_ch
+   (0x10020#64, 0x0a000028#32),  -- and w8, w1, w0
+   (0x10024#64, 0x0a200049#32),  -- bic w9, w2, w0
+   (0x10028#64, 0x2a080120#32),  -- orr w0, w9, w8
+   (0x1002c#64, 0xd65f03c0#32),  -- ret
+  -- r4s_sha256_compress
+   (0x10030#64, 0xd10283ff#32),  -- sub sp, sp, #0xa0
    (0x10034#64, 0xa9047bfd#32),  -- stp x29, x30, [sp, #0x40]
    (0x10038#64, 0xa9056ffc#32),  -- stp x28, x27, [sp, #0x50]
    (0x1003c#64, 0xa90667fa#32),  -- stp x26, x25, [sp, #0x60]
@@ -242,23 +284,772 @@ def compress_program : Program :=
    (0x101ec#64, 0xa9447bfd#32),  -- ldp x29, x30, [sp, #0x40]
    (0x101f0#64, 0x29032408#32),  -- stp w8, w9, [x0, #0x18]
    (0x101f4#64, 0x910283ff#32),  -- add sp, sp, #0xa0
-   (0x101f8#64, 0xd65f03c0#32)]  -- ret
+   (0x101f8#64, 0xd65f03c0#32),  -- ret
+  -- r4s_sha256_maj
+   (0x101fc#64, 0x4a010048#32),  -- eor w8, w2, w1
+   (0x10200#64, 0x0a010049#32),  -- and w9, w2, w1
+   (0x10204#64, 0x0a000108#32),  -- and w8, w8, w0
+   (0x10208#64, 0x4a090100#32),  -- eor w0, w8, w9
+   (0x1020c#64, 0xd65f03c0#32),  -- ret
+  -- r4s_sha256_round
+   (0x10210#64, 0x29423009#32),  -- ldp w9, w12, [x0, #0x10]
+   (0x10214#64, 0x29402c0a#32),  -- ldp w10, w11, [x0]
+   (0x10218#64, 0x29413c0e#32),  -- ldp w14, w15, [x0, #0x8]
+   (0x1021c#64, 0x1389192d#32),  -- ror w13, w9, #0x6
+   (0x10220#64, 0x0b010048#32),  -- add w8, w2, w1
+   (0x10224#64, 0x0a090181#32),  -- and w1, w12, w9
+   (0x10228#64, 0x138a0950#32),  -- ror w16, w10, #0x2
+   (0x1022c#64, 0x0b010108#32),  -- add w8, w8, w1
+   (0x10230#64, 0x29430011#32),  -- ldp w17, w0, [x0, #0x18]
+   (0x10234#64, 0x4ac92dad#32),  -- eor w13, w13, w9, ror #11
+   (0x10238#64, 0x4aca3610#32),  -- eor w16, w16, w10, ror #13
+   (0x1023c#64, 0x4a0b01c1#32),  -- eor w1, w14, w11
+   (0x10240#64, 0x2901386b#32),  -- stp w11, w14, [x3, #0x8]
+   (0x10244#64, 0x0a290222#32),  -- bic w2, w17, w9
+   (0x10248#64, 0x0b000108#32),  -- add w8, w8, w0
+   (0x1024c#64, 0x4ac965ad#32),  -- eor w13, w13, w9, ror #25
+   (0x10250#64, 0x4aca5a10#32),  -- eor w16, w16, w10, ror #22
+   (0x10254#64, 0x0a0a0020#32),  -- and w0, w1, w10
+   (0x10258#64, 0x0a0b01c1#32),  -- and w1, w14, w11
+   (0x1025c#64, 0x0b020108#32),  -- add w8, w8, w2
+   (0x10260#64, 0x4a010000#32),  -- eor w0, w0, w1
+   (0x10264#64, 0x2903446c#32),  -- stp w12, w17, [x3, #0x18]
+   (0x10268#64, 0x0b0d0108#32),  -- add w8, w8, w13
+   (0x1026c#64, 0x0b10000d#32),  -- add w13, w0, w16
+   (0x10270#64, 0x0b0801ab#32),  -- add w11, w13, w8
+   (0x10274#64, 0x0b0f0108#32),  -- add w8, w8, w15
+   (0x10278#64, 0x2900286b#32),  -- stp w11, w10, [x3]
+   (0x1027c#64, 0x29022468#32),  -- stp w8, w9, [x3, #0x10]
+   (0x10280#64, 0xd65f03c0#32),  -- ret
+  -- r4s_sha256_ssig0
+   (0x10284#64, 0x13801c08#32),  -- ror w8, w0, #0x7
+   (0x10288#64, 0x4ac04908#32),  -- eor w8, w8, w0, ror #18
+   (0x1028c#64, 0x4a400d00#32),  -- eor w0, w8, w0, lsr #3
+   (0x10290#64, 0xd65f03c0#32),  -- ret
+  -- r4s_sha256_ssig1
+   (0x10294#64, 0x13804408#32),  -- ror w8, w0, #0x11
+   (0x10298#64, 0x4ac04d08#32),  -- eor w8, w8, w0, ror #19
+   (0x1029c#64, 0x4a402900#32),  -- eor w0, w8, w0, lsr #10
+   (0x102a0#64, 0xd65f03c0#32),  -- ret
+  -- simplicity_core::sha256::compress_2x32_into::<simplicity_bin_abi::Linked>
+   (0x102a4#64, 0xd101c3ff#32),  -- sub sp, sp, #0x70
+   (0x102a8#64, 0xa9064ffe#32),  -- stp x30, x19, [sp, #0x60]
+   (0x102ac#64, 0x39400028#32),  -- ldrb w8, [x1]
+   (0x102b0#64, 0x39400429#32),  -- ldrb w9, [x1, #0x1]
+   (0x102b4#64, 0xaa0303f3#32),  -- mov x19, x3
+   (0x102b8#64, 0x3940082a#32),  -- ldrb w10, [x1, #0x2]
+   (0x102bc#64, 0x390003e8#32),  -- strb w8, [sp]
+   (0x102c0#64, 0x39400c28#32),  -- ldrb w8, [x1, #0x3]
+   (0x102c4#64, 0x390007e9#32),  -- strb w9, [sp, #0x1]
+   (0x102c8#64, 0x39400049#32),  -- ldrb w9, [x2]
+   (0x102cc#64, 0x39000fe8#32),  -- strb w8, [sp, #0x3]
+   (0x102d0#64, 0x39400848#32),  -- ldrb w8, [x2, #0x2]
+   (0x102d4#64, 0x390083e9#32),  -- strb w9, [sp, #0x20]
+   (0x102d8#64, 0x39400c49#32),  -- ldrb w9, [x2, #0x3]
+   (0x102dc#64, 0x39008be8#32),  -- strb w8, [sp, #0x22]
+   (0x102e0#64, 0x39401028#32),  -- ldrb w8, [x1, #0x4]
+   (0x102e4#64, 0x39008fe9#32),  -- strb w9, [sp, #0x23]
+   (0x102e8#64, 0x39401429#32),  -- ldrb w9, [x1, #0x5]
+   (0x102ec#64, 0x390013e8#32),  -- strb w8, [sp, #0x4]
+   (0x102f0#64, 0x39401c28#32),  -- ldrb w8, [x1, #0x7]
+   (0x102f4#64, 0x390017e9#32),  -- strb w9, [sp, #0x5]
+   (0x102f8#64, 0x39401049#32),  -- ldrb w9, [x2, #0x4]
+   (0x102fc#64, 0x39001fe8#32),  -- strb w8, [sp, #0x7]
+   (0x10300#64, 0x39401848#32),  -- ldrb w8, [x2, #0x6]
+   (0x10304#64, 0x390093e9#32),  -- strb w9, [sp, #0x24]
+   (0x10308#64, 0x39401c49#32),  -- ldrb w9, [x2, #0x7]
+   (0x1030c#64, 0x39009be8#32),  -- strb w8, [sp, #0x26]
+   (0x10310#64, 0x39402028#32),  -- ldrb w8, [x1, #0x8]
+   (0x10314#64, 0x39009fe9#32),  -- strb w9, [sp, #0x27]
+   (0x10318#64, 0x39402429#32),  -- ldrb w9, [x1, #0x9]
+   (0x1031c#64, 0x390023e8#32),  -- strb w8, [sp, #0x8]
+   (0x10320#64, 0x39402c28#32),  -- ldrb w8, [x1, #0xb]
+   (0x10324#64, 0x390027e9#32),  -- strb w9, [sp, #0x9]
+   (0x10328#64, 0x39402049#32),  -- ldrb w9, [x2, #0x8]
+   (0x1032c#64, 0x39002fe8#32),  -- strb w8, [sp, #0xb]
+   (0x10330#64, 0x39402848#32),  -- ldrb w8, [x2, #0xa]
+   (0x10334#64, 0x3900a3e9#32),  -- strb w9, [sp, #0x28]
+   (0x10338#64, 0x39402c49#32),  -- ldrb w9, [x2, #0xb]
+   (0x1033c#64, 0x3900abe8#32),  -- strb w8, [sp, #0x2a]
+   (0x10340#64, 0x39403028#32),  -- ldrb w8, [x1, #0xc]
+   (0x10344#64, 0x3900afe9#32),  -- strb w9, [sp, #0x2b]
+   (0x10348#64, 0x39403429#32),  -- ldrb w9, [x1, #0xd]
+   (0x1034c#64, 0x390033e8#32),  -- strb w8, [sp, #0xc]
+   (0x10350#64, 0x39403c28#32),  -- ldrb w8, [x1, #0xf]
+   (0x10354#64, 0x390037e9#32),  -- strb w9, [sp, #0xd]
+   (0x10358#64, 0x39403049#32),  -- ldrb w9, [x2, #0xc]
+   (0x1035c#64, 0x39000bea#32),  -- strb w10, [sp, #0x2]
+   (0x10360#64, 0x3940044a#32),  -- ldrb w10, [x2, #0x1]
+   (0x10364#64, 0x39003fe8#32),  -- strb w8, [sp, #0xf]
+   (0x10368#64, 0x39403848#32),  -- ldrb w8, [x2, #0xe]
+   (0x1036c#64, 0x3900b3e9#32),  -- strb w9, [sp, #0x2c]
+   (0x10370#64, 0x39403c49#32),  -- ldrb w9, [x2, #0xf]
+   (0x10374#64, 0x390087ea#32),  -- strb w10, [sp, #0x21]
+   (0x10378#64, 0x3940182a#32),  -- ldrb w10, [x1, #0x6]
+   (0x1037c#64, 0x3900bbe8#32),  -- strb w8, [sp, #0x2e]
+   (0x10380#64, 0x39404028#32),  -- ldrb w8, [x1, #0x10]
+   (0x10384#64, 0x3900bfe9#32),  -- strb w9, [sp, #0x2f]
+   (0x10388#64, 0x39404429#32),  -- ldrb w9, [x1, #0x11]
+   (0x1038c#64, 0x39001bea#32),  -- strb w10, [sp, #0x6]
+   (0x10390#64, 0x3940144a#32),  -- ldrb w10, [x2, #0x5]
+   (0x10394#64, 0x390043e8#32),  -- strb w8, [sp, #0x10]
+   (0x10398#64, 0x39404c28#32),  -- ldrb w8, [x1, #0x13]
+   (0x1039c#64, 0x390047e9#32),  -- strb w9, [sp, #0x11]
+   (0x103a0#64, 0x39404049#32),  -- ldrb w9, [x2, #0x10]
+   (0x103a4#64, 0x390097ea#32),  -- strb w10, [sp, #0x25]
+   (0x103a8#64, 0x3940282a#32),  -- ldrb w10, [x1, #0xa]
+   (0x103ac#64, 0x39004fe8#32),  -- strb w8, [sp, #0x13]
+   (0x103b0#64, 0x39404848#32),  -- ldrb w8, [x2, #0x12]
+   (0x103b4#64, 0x3900c3e9#32),  -- strb w9, [sp, #0x30]
+   (0x103b8#64, 0x39404c49#32),  -- ldrb w9, [x2, #0x13]
+   (0x103bc#64, 0x39002bea#32),  -- strb w10, [sp, #0xa]
+   (0x103c0#64, 0x3940244a#32),  -- ldrb w10, [x2, #0x9]
+   (0x103c4#64, 0x3900cbe8#32),  -- strb w8, [sp, #0x32]
+   (0x103c8#64, 0x39405028#32),  -- ldrb w8, [x1, #0x14]
+   (0x103cc#64, 0x3900cfe9#32),  -- strb w9, [sp, #0x33]
+   (0x103d0#64, 0x39405429#32),  -- ldrb w9, [x1, #0x15]
+   (0x103d4#64, 0x3900a7ea#32),  -- strb w10, [sp, #0x29]
+   (0x103d8#64, 0x3940382a#32),  -- ldrb w10, [x1, #0xe]
+   (0x103dc#64, 0x390053e8#32),  -- strb w8, [sp, #0x14]
+   (0x103e0#64, 0x39405c28#32),  -- ldrb w8, [x1, #0x17]
+   (0x103e4#64, 0x390057e9#32),  -- strb w9, [sp, #0x15]
+   (0x103e8#64, 0x39405049#32),  -- ldrb w9, [x2, #0x14]
+   (0x103ec#64, 0x39003bea#32),  -- strb w10, [sp, #0xe]
+   (0x103f0#64, 0x3940344a#32),  -- ldrb w10, [x2, #0xd]
+   (0x103f4#64, 0x39005fe8#32),  -- strb w8, [sp, #0x17]
+   (0x103f8#64, 0x39405848#32),  -- ldrb w8, [x2, #0x16]
+   (0x103fc#64, 0x3900d3e9#32),  -- strb w9, [sp, #0x34]
+   (0x10400#64, 0x39405c49#32),  -- ldrb w9, [x2, #0x17]
+   (0x10404#64, 0x3900b7ea#32),  -- strb w10, [sp, #0x2d]
+   (0x10408#64, 0x3940482a#32),  -- ldrb w10, [x1, #0x12]
+   (0x1040c#64, 0x3900dbe8#32),  -- strb w8, [sp, #0x36]
+   (0x10410#64, 0x39406028#32),  -- ldrb w8, [x1, #0x18]
+   (0x10414#64, 0x3900dfe9#32),  -- strb w9, [sp, #0x37]
+   (0x10418#64, 0x39406429#32),  -- ldrb w9, [x1, #0x19]
+   (0x1041c#64, 0x39004bea#32),  -- strb w10, [sp, #0x12]
+   (0x10420#64, 0x3940444a#32),  -- ldrb w10, [x2, #0x11]
+   (0x10424#64, 0x390063e8#32),  -- strb w8, [sp, #0x18]
+   (0x10428#64, 0x39406c28#32),  -- ldrb w8, [x1, #0x1b]
+   (0x1042c#64, 0x390067e9#32),  -- strb w9, [sp, #0x19]
+   (0x10430#64, 0x39406049#32),  -- ldrb w9, [x2, #0x18]
+   (0x10434#64, 0x3900c7ea#32),  -- strb w10, [sp, #0x31]
+   (0x10438#64, 0x3940582a#32),  -- ldrb w10, [x1, #0x16]
+   (0x1043c#64, 0x39006fe8#32),  -- strb w8, [sp, #0x1b]
+   (0x10440#64, 0x39406848#32),  -- ldrb w8, [x2, #0x1a]
+   (0x10444#64, 0x3900e3e9#32),  -- strb w9, [sp, #0x38]
+   (0x10448#64, 0x39406c49#32),  -- ldrb w9, [x2, #0x1b]
+   (0x1044c#64, 0x39005bea#32),  -- strb w10, [sp, #0x16]
+   (0x10450#64, 0x3940544a#32),  -- ldrb w10, [x2, #0x15]
+   (0x10454#64, 0x3900ebe8#32),  -- strb w8, [sp, #0x3a]
+   (0x10458#64, 0x39407028#32),  -- ldrb w8, [x1, #0x1c]
+   (0x1045c#64, 0x3900efe9#32),  -- strb w9, [sp, #0x3b]
+   (0x10460#64, 0x39407429#32),  -- ldrb w9, [x1, #0x1d]
+   (0x10464#64, 0x3900d7ea#32),  -- strb w10, [sp, #0x35]
+   (0x10468#64, 0x3940682a#32),  -- ldrb w10, [x1, #0x1a]
+   (0x1046c#64, 0x390073e8#32),  -- strb w8, [sp, #0x1c]
+   (0x10470#64, 0x39407c28#32),  -- ldrb w8, [x1, #0x1f]
+   (0x10474#64, 0x390077e9#32),  -- strb w9, [sp, #0x1d]
+   (0x10478#64, 0x39407049#32),  -- ldrb w9, [x2, #0x1c]
+   (0x1047c#64, 0x39006bea#32),  -- strb w10, [sp, #0x1a]
+   (0x10480#64, 0x3940644a#32),  -- ldrb w10, [x2, #0x19]
+   (0x10484#64, 0x39007fe8#32),  -- strb w8, [sp, #0x1f]
+   (0x10488#64, 0x39407848#32),  -- ldrb w8, [x2, #0x1e]
+   (0x1048c#64, 0x3900f3e9#32),  -- strb w9, [sp, #0x3c]
+   (0x10490#64, 0x39407c49#32),  -- ldrb w9, [x2, #0x1f]
+   (0x10494#64, 0x3900e7ea#32),  -- strb w10, [sp, #0x39]
+   (0x10498#64, 0x3940782a#32),  -- ldrb w10, [x1, #0x1e]
+   (0x1049c#64, 0x910003e1#32),  -- mov x1, sp
+   (0x104a0#64, 0x3900fbe8#32),  -- strb w8, [sp, #0x3e]
+   (0x104a4#64, 0x3900ffe9#32),  -- strb w9, [sp, #0x3f]
+   (0x104a8#64, 0x29402408#32),  -- ldp w8, w9, [x0]
+   (0x104ac#64, 0x39007bea#32),  -- strb w10, [sp, #0x1e]
+   (0x104b0#64, 0x3940744a#32),  -- ldrb w10, [x2, #0x1d]
+   (0x104b4#64, 0x3900f7ea#32),  -- strb w10, [sp, #0x3d]
+   (0x104b8#64, 0x290827e8#32),  -- stp w8, w9, [sp, #0x40]
+   (0x104bc#64, 0x29412808#32),  -- ldp w8, w10, [x0, #0x8]
+   (0x104c0#64, 0x29092be8#32),  -- stp w8, w10, [sp, #0x48]
+   (0x104c4#64, 0x29422408#32),  -- ldp w8, w9, [x0, #0x10]
+   (0x104c8#64, 0x290a27e8#32),  -- stp w8, w9, [sp, #0x50]
+   (0x104cc#64, 0x29432808#32),  -- ldp w8, w10, [x0, #0x18]
+   (0x104d0#64, 0x910103e0#32),  -- add x0, sp, #0x40
+   (0x104d4#64, 0x290b2be8#32),  -- stp w8, w10, [sp, #0x58]
+   (0x104d8#64, 0x97fffed6#32),  -- bl 0x10030 <r4s_sha256_compress>
+   (0x104dc#64, 0x294827e8#32),  -- ldp w8, w9, [sp, #0x40]
+   (0x104e0#64, 0x5ac00908#32),  -- rev w8, w8
+   (0x104e4#64, 0x5ac00929#32),  -- rev w9, w9
+   (0x104e8#64, 0x53087d0a#32),  -- lsr w10, w8, #8
+   (0x104ec#64, 0x53107d0b#32),  -- lsr w11, w8, #16
+   (0x104f0#64, 0x39000268#32),  -- strb w8, [x19]
+   (0x104f4#64, 0x53187d08#32),  -- lsr w8, w8, #24
+   (0x104f8#64, 0x39001269#32),  -- strb w9, [x19, #0x4]
+   (0x104fc#64, 0x3900066a#32),  -- strb w10, [x19, #0x1]
+   (0x10500#64, 0x53087d2a#32),  -- lsr w10, w9, #8
+   (0x10504#64, 0x39000e68#32),  -- strb w8, [x19, #0x3]
+   (0x10508#64, 0x3900166a#32),  -- strb w10, [x19, #0x5]
+   (0x1050c#64, 0x29492be8#32),  -- ldp w8, w10, [sp, #0x48]
+   (0x10510#64, 0x39000a6b#32),  -- strb w11, [x19, #0x2]
+   (0x10514#64, 0x53107d2b#32),  -- lsr w11, w9, #16
+   (0x10518#64, 0x53187d29#32),  -- lsr w9, w9, #24
+   (0x1051c#64, 0x5ac00908#32),  -- rev w8, w8
+   (0x10520#64, 0x39001e69#32),  -- strb w9, [x19, #0x7]
+   (0x10524#64, 0x53087d09#32),  -- lsr w9, w8, #8
+   (0x10528#64, 0x39001a6b#32),  -- strb w11, [x19, #0x6]
+   (0x1052c#64, 0x53107d0b#32),  -- lsr w11, w8, #16
+   (0x10530#64, 0x39002268#32),  -- strb w8, [x19, #0x8]
+   (0x10534#64, 0x53187d08#32),  -- lsr w8, w8, #24
+   (0x10538#64, 0x39002669#32),  -- strb w9, [x19, #0x9]
+   (0x1053c#64, 0x5ac00949#32),  -- rev w9, w10
+   (0x10540#64, 0x39002e68#32),  -- strb w8, [x19, #0xb]
+   (0x10544#64, 0x53087d28#32),  -- lsr w8, w9, #8
+   (0x10548#64, 0x53107d2a#32),  -- lsr w10, w9, #16
+   (0x1054c#64, 0x39002a6b#32),  -- strb w11, [x19, #0xa]
+   (0x10550#64, 0x39003668#32),  -- strb w8, [x19, #0xd]
+   (0x10554#64, 0x294a23eb#32),  -- ldp w11, w8, [sp, #0x50]
+   (0x10558#64, 0x39003269#32),  -- strb w9, [x19, #0xc]
+   (0x1055c#64, 0x53187d29#32),  -- lsr w9, w9, #24
+   (0x10560#64, 0x39003a6a#32),  -- strb w10, [x19, #0xe]
+   (0x10564#64, 0x5ac0096a#32),  -- rev w10, w11
+   (0x10568#64, 0x39003e69#32),  -- strb w9, [x19, #0xf]
+   (0x1056c#64, 0x5ac00908#32),  -- rev w8, w8
+   (0x10570#64, 0x53087d49#32),  -- lsr w9, w10, #8
+   (0x10574#64, 0x53107d4b#32),  -- lsr w11, w10, #16
+   (0x10578#64, 0x3900426a#32),  -- strb w10, [x19, #0x10]
+   (0x1057c#64, 0x53187d4a#32),  -- lsr w10, w10, #24
+   (0x10580#64, 0x39005268#32),  -- strb w8, [x19, #0x14]
+   (0x10584#64, 0x39004669#32),  -- strb w9, [x19, #0x11]
+   (0x10588#64, 0x53087d09#32),  -- lsr w9, w8, #8
+   (0x1058c#64, 0x39004a6b#32),  -- strb w11, [x19, #0x12]
+   (0x10590#64, 0x39005669#32),  -- strb w9, [x19, #0x15]
+   (0x10594#64, 0x294b27eb#32),  -- ldp w11, w9, [sp, #0x58]
+   (0x10598#64, 0x39004e6a#32),  -- strb w10, [x19, #0x13]
+   (0x1059c#64, 0x53107d0a#32),  -- lsr w10, w8, #16
+   (0x105a0#64, 0x53187d08#32),  -- lsr w8, w8, #24
+   (0x105a4#64, 0x39005a6a#32),  -- strb w10, [x19, #0x16]
+   (0x105a8#64, 0x5ac0096a#32),  -- rev w10, w11
+   (0x105ac#64, 0x39005e68#32),  -- strb w8, [x19, #0x17]
+   (0x105b0#64, 0x53087d48#32),  -- lsr w8, w10, #8
+   (0x105b4#64, 0x53107d4b#32),  -- lsr w11, w10, #16
+   (0x105b8#64, 0x3900626a#32),  -- strb w10, [x19, #0x18]
+   (0x105bc#64, 0x53187d4a#32),  -- lsr w10, w10, #24
+   (0x105c0#64, 0x39006668#32),  -- strb w8, [x19, #0x19]
+   (0x105c4#64, 0x5ac00928#32),  -- rev w8, w9
+   (0x105c8#64, 0x39006e6a#32),  -- strb w10, [x19, #0x1b]
+   (0x105cc#64, 0x53087d09#32),  -- lsr w9, w8, #8
+   (0x105d0#64, 0x53107d0a#32),  -- lsr w10, w8, #16
+   (0x105d4#64, 0x39007268#32),  -- strb w8, [x19, #0x1c]
+   (0x105d8#64, 0x53187d08#32),  -- lsr w8, w8, #24
+   (0x105dc#64, 0x39006a6b#32),  -- strb w11, [x19, #0x1a]
+   (0x105e0#64, 0x39007669#32),  -- strb w9, [x19, #0x1d]
+   (0x105e4#64, 0x39007a6a#32),  -- strb w10, [x19, #0x1e]
+   (0x105e8#64, 0x39007e68#32),  -- strb w8, [x19, #0x1f]
+   (0x105ec#64, 0xa9464ffe#32),  -- ldp x30, x19, [sp, #0x60]
+   (0x105f0#64, 0x9101c3ff#32),  -- add sp, sp, #0x70
+   (0x105f4#64, 0xd65f03c0#32),  -- ret
+  -- simplicity_core::sha256::compress_half_into::<simplicity_bin_abi::Linked>
+   (0x105f8#64, 0xd101c3ff#32),  -- sub sp, sp, #0x70
+   (0x105fc#64, 0xa9064ffe#32),  -- stp x30, x19, [sp, #0x60]
+   (0x10600#64, 0x39400028#32),  -- ldrb w8, [x1]
+   (0x10604#64, 0x39400429#32),  -- ldrb w9, [x1, #0x1]
+   (0x10608#64, 0xaa0203f3#32),  -- mov x19, x2
+   (0x1060c#64, 0x3940082a#32),  -- ldrb w10, [x1, #0x2]
+   (0x10610#64, 0xa9017fff#32),  -- stp xzr, xzr, [sp, #0x10]
+   (0x10614#64, 0x390083e8#32),  -- strb w8, [sp, #0x20]
+   (0x10618#64, 0x39400c28#32),  -- ldrb w8, [x1, #0x3]
+   (0x1061c#64, 0x390087e9#32),  -- strb w9, [sp, #0x21]
+   (0x10620#64, 0x39401029#32),  -- ldrb w9, [x1, #0x4]
+   (0x10624#64, 0x39008fe8#32),  -- strb w8, [sp, #0x23]
+   (0x10628#64, 0x39401428#32),  -- ldrb w8, [x1, #0x5]
+   (0x1062c#64, 0x390093e9#32),  -- strb w9, [sp, #0x24]
+   (0x10630#64, 0x39401c29#32),  -- ldrb w9, [x1, #0x7]
+   (0x10634#64, 0x390097e8#32),  -- strb w8, [sp, #0x25]
+   (0x10638#64, 0x39402028#32),  -- ldrb w8, [x1, #0x8]
+   (0x1063c#64, 0x39009fe9#32),  -- strb w9, [sp, #0x27]
+   (0x10640#64, 0x39402429#32),  -- ldrb w9, [x1, #0x9]
+   (0x10644#64, 0x3900a3e8#32),  -- strb w8, [sp, #0x28]
+   (0x10648#64, 0x39402c28#32),  -- ldrb w8, [x1, #0xb]
+   (0x1064c#64, 0x3900a7e9#32),  -- strb w9, [sp, #0x29]
+   (0x10650#64, 0x39403029#32),  -- ldrb w9, [x1, #0xc]
+   (0x10654#64, 0x3900afe8#32),  -- strb w8, [sp, #0x2b]
+   (0x10658#64, 0x39403428#32),  -- ldrb w8, [x1, #0xd]
+   (0x1065c#64, 0x3900b3e9#32),  -- strb w9, [sp, #0x2c]
+   (0x10660#64, 0x39403c29#32),  -- ldrb w9, [x1, #0xf]
+   (0x10664#64, 0x3900b7e8#32),  -- strb w8, [sp, #0x2d]
+   (0x10668#64, 0x39404028#32),  -- ldrb w8, [x1, #0x10]
+   (0x1066c#64, 0x3900bfe9#32),  -- strb w9, [sp, #0x2f]
+   (0x10670#64, 0x39404429#32),  -- ldrb w9, [x1, #0x11]
+   (0x10674#64, 0x39008bea#32),  -- strb w10, [sp, #0x22]
+   (0x10678#64, 0x3940182a#32),  -- ldrb w10, [x1, #0x6]
+   (0x1067c#64, 0x3900c3e8#32),  -- strb w8, [sp, #0x30]
+   (0x10680#64, 0x39404c28#32),  -- ldrb w8, [x1, #0x13]
+   (0x10684#64, 0x3900c7e9#32),  -- strb w9, [sp, #0x31]
+   (0x10688#64, 0x39405029#32),  -- ldrb w9, [x1, #0x14]
+   (0x1068c#64, 0x39009bea#32),  -- strb w10, [sp, #0x26]
+   (0x10690#64, 0x3940282a#32),  -- ldrb w10, [x1, #0xa]
+   (0x10694#64, 0x3900cfe8#32),  -- strb w8, [sp, #0x33]
+   (0x10698#64, 0x39405428#32),  -- ldrb w8, [x1, #0x15]
+   (0x1069c#64, 0x3900d3e9#32),  -- strb w9, [sp, #0x34]
+   (0x106a0#64, 0x39405c29#32),  -- ldrb w9, [x1, #0x17]
+   (0x106a4#64, 0x3900abea#32),  -- strb w10, [sp, #0x2a]
+   (0x106a8#64, 0x3940382a#32),  -- ldrb w10, [x1, #0xe]
+   (0x106ac#64, 0x3900d7e8#32),  -- strb w8, [sp, #0x35]
+   (0x106b0#64, 0x39406028#32),  -- ldrb w8, [x1, #0x18]
+   (0x106b4#64, 0x3900dfe9#32),  -- strb w9, [sp, #0x37]
+   (0x106b8#64, 0x39406429#32),  -- ldrb w9, [x1, #0x19]
+   (0x106bc#64, 0x3900bbea#32),  -- strb w10, [sp, #0x2e]
+   (0x106c0#64, 0x3940482a#32),  -- ldrb w10, [x1, #0x12]
+   (0x106c4#64, 0x3900e3e8#32),  -- strb w8, [sp, #0x38]
+   (0x106c8#64, 0x39406c28#32),  -- ldrb w8, [x1, #0x1b]
+   (0x106cc#64, 0x3900e7e9#32),  -- strb w9, [sp, #0x39]
+   (0x106d0#64, 0x39407029#32),  -- ldrb w9, [x1, #0x1c]
+   (0x106d4#64, 0x3900cbea#32),  -- strb w10, [sp, #0x32]
+   (0x106d8#64, 0x3940582a#32),  -- ldrb w10, [x1, #0x16]
+   (0x106dc#64, 0x3900efe8#32),  -- strb w8, [sp, #0x3b]
+   (0x106e0#64, 0x39407428#32),  -- ldrb w8, [x1, #0x1d]
+   (0x106e4#64, 0x3900f3e9#32),  -- strb w9, [sp, #0x3c]
+   (0x106e8#64, 0x39407c29#32),  -- ldrb w9, [x1, #0x1f]
+   (0x106ec#64, 0x3900dbea#32),  -- strb w10, [sp, #0x36]
+   (0x106f0#64, 0x3940682a#32),  -- ldrb w10, [x1, #0x1a]
+   (0x106f4#64, 0x3900f7e8#32),  -- strb w8, [sp, #0x3d]
+   (0x106f8#64, 0x3900ffe9#32),  -- strb w9, [sp, #0x3f]
+   (0x106fc#64, 0x29402408#32),  -- ldp w8, w9, [x0]
+   (0x10700#64, 0x3900ebea#32),  -- strb w10, [sp, #0x3a]
+   (0x10704#64, 0x3940782a#32),  -- ldrb w10, [x1, #0x1e]
+   (0x10708#64, 0x910003e1#32),  -- mov x1, sp
+   (0x1070c#64, 0xa9007fff#32),  -- stp xzr, xzr, [sp]
+   (0x10710#64, 0x3900fbea#32),  -- strb w10, [sp, #0x3e]
+   (0x10714#64, 0x290827e8#32),  -- stp w8, w9, [sp, #0x40]
+   (0x10718#64, 0x29412808#32),  -- ldp w8, w10, [x0, #0x8]
+   (0x1071c#64, 0x29092be8#32),  -- stp w8, w10, [sp, #0x48]
+   (0x10720#64, 0x29422408#32),  -- ldp w8, w9, [x0, #0x10]
+   (0x10724#64, 0x290a27e8#32),  -- stp w8, w9, [sp, #0x50]
+   (0x10728#64, 0x29432808#32),  -- ldp w8, w10, [x0, #0x18]
+   (0x1072c#64, 0x910103e0#32),  -- add x0, sp, #0x40
+   (0x10730#64, 0x290b2be8#32),  -- stp w8, w10, [sp, #0x58]
+   (0x10734#64, 0x97fffe3f#32),  -- bl 0x10030 <r4s_sha256_compress>
+   (0x10738#64, 0x294827e8#32),  -- ldp w8, w9, [sp, #0x40]
+   (0x1073c#64, 0x5ac00908#32),  -- rev w8, w8
+   (0x10740#64, 0x5ac00929#32),  -- rev w9, w9
+   (0x10744#64, 0x53087d0a#32),  -- lsr w10, w8, #8
+   (0x10748#64, 0x53107d0b#32),  -- lsr w11, w8, #16
+   (0x1074c#64, 0x39000268#32),  -- strb w8, [x19]
+   (0x10750#64, 0x53187d08#32),  -- lsr w8, w8, #24
+   (0x10754#64, 0x39001269#32),  -- strb w9, [x19, #0x4]
+   (0x10758#64, 0x3900066a#32),  -- strb w10, [x19, #0x1]
+   (0x1075c#64, 0x53087d2a#32),  -- lsr w10, w9, #8
+   (0x10760#64, 0x39000e68#32),  -- strb w8, [x19, #0x3]
+   (0x10764#64, 0x3900166a#32),  -- strb w10, [x19, #0x5]
+   (0x10768#64, 0x29492be8#32),  -- ldp w8, w10, [sp, #0x48]
+   (0x1076c#64, 0x39000a6b#32),  -- strb w11, [x19, #0x2]
+   (0x10770#64, 0x53107d2b#32),  -- lsr w11, w9, #16
+   (0x10774#64, 0x53187d29#32),  -- lsr w9, w9, #24
+   (0x10778#64, 0x5ac00908#32),  -- rev w8, w8
+   (0x1077c#64, 0x39001e69#32),  -- strb w9, [x19, #0x7]
+   (0x10780#64, 0x53087d09#32),  -- lsr w9, w8, #8
+   (0x10784#64, 0x39001a6b#32),  -- strb w11, [x19, #0x6]
+   (0x10788#64, 0x53107d0b#32),  -- lsr w11, w8, #16
+   (0x1078c#64, 0x39002268#32),  -- strb w8, [x19, #0x8]
+   (0x10790#64, 0x53187d08#32),  -- lsr w8, w8, #24
+   (0x10794#64, 0x39002669#32),  -- strb w9, [x19, #0x9]
+   (0x10798#64, 0x5ac00949#32),  -- rev w9, w10
+   (0x1079c#64, 0x39002e68#32),  -- strb w8, [x19, #0xb]
+   (0x107a0#64, 0x53087d28#32),  -- lsr w8, w9, #8
+   (0x107a4#64, 0x53107d2a#32),  -- lsr w10, w9, #16
+   (0x107a8#64, 0x39002a6b#32),  -- strb w11, [x19, #0xa]
+   (0x107ac#64, 0x39003668#32),  -- strb w8, [x19, #0xd]
+   (0x107b0#64, 0x294a23eb#32),  -- ldp w11, w8, [sp, #0x50]
+   (0x107b4#64, 0x39003269#32),  -- strb w9, [x19, #0xc]
+   (0x107b8#64, 0x53187d29#32),  -- lsr w9, w9, #24
+   (0x107bc#64, 0x39003a6a#32),  -- strb w10, [x19, #0xe]
+   (0x107c0#64, 0x5ac0096a#32),  -- rev w10, w11
+   (0x107c4#64, 0x39003e69#32),  -- strb w9, [x19, #0xf]
+   (0x107c8#64, 0x5ac00908#32),  -- rev w8, w8
+   (0x107cc#64, 0x53087d49#32),  -- lsr w9, w10, #8
+   (0x107d0#64, 0x53107d4b#32),  -- lsr w11, w10, #16
+   (0x107d4#64, 0x3900426a#32),  -- strb w10, [x19, #0x10]
+   (0x107d8#64, 0x53187d4a#32),  -- lsr w10, w10, #24
+   (0x107dc#64, 0x39005268#32),  -- strb w8, [x19, #0x14]
+   (0x107e0#64, 0x39004669#32),  -- strb w9, [x19, #0x11]
+   (0x107e4#64, 0x53087d09#32),  -- lsr w9, w8, #8
+   (0x107e8#64, 0x39004a6b#32),  -- strb w11, [x19, #0x12]
+   (0x107ec#64, 0x39005669#32),  -- strb w9, [x19, #0x15]
+   (0x107f0#64, 0x294b27eb#32),  -- ldp w11, w9, [sp, #0x58]
+   (0x107f4#64, 0x39004e6a#32),  -- strb w10, [x19, #0x13]
+   (0x107f8#64, 0x53107d0a#32),  -- lsr w10, w8, #16
+   (0x107fc#64, 0x53187d08#32),  -- lsr w8, w8, #24
+   (0x10800#64, 0x39005a6a#32),  -- strb w10, [x19, #0x16]
+   (0x10804#64, 0x5ac0096a#32),  -- rev w10, w11
+   (0x10808#64, 0x39005e68#32),  -- strb w8, [x19, #0x17]
+   (0x1080c#64, 0x53087d48#32),  -- lsr w8, w10, #8
+   (0x10810#64, 0x53107d4b#32),  -- lsr w11, w10, #16
+   (0x10814#64, 0x3900626a#32),  -- strb w10, [x19, #0x18]
+   (0x10818#64, 0x53187d4a#32),  -- lsr w10, w10, #24
+   (0x1081c#64, 0x39006668#32),  -- strb w8, [x19, #0x19]
+   (0x10820#64, 0x5ac00928#32),  -- rev w8, w9
+   (0x10824#64, 0x39006e6a#32),  -- strb w10, [x19, #0x1b]
+   (0x10828#64, 0x53087d09#32),  -- lsr w9, w8, #8
+   (0x1082c#64, 0x53107d0a#32),  -- lsr w10, w8, #16
+   (0x10830#64, 0x39007268#32),  -- strb w8, [x19, #0x1c]
+   (0x10834#64, 0x53187d08#32),  -- lsr w8, w8, #24
+   (0x10838#64, 0x39006a6b#32),  -- strb w11, [x19, #0x1a]
+   (0x1083c#64, 0x39007669#32),  -- strb w9, [x19, #0x1d]
+   (0x10840#64, 0x39007a6a#32),  -- strb w10, [x19, #0x1e]
+   (0x10844#64, 0x39007e68#32),  -- strb w8, [x19, #0x1f]
+   (0x10848#64, 0xa9464ffe#32),  -- ldp x30, x19, [sp, #0x60]
+   (0x1084c#64, 0x9101c3ff#32),  -- add sp, sp, #0x70
+   (0x10850#64, 0xd65f03c0#32),  -- ret
+  -- r4s_amr_comp
+   (0x10854#64, 0xd10243ff#32),  -- sub sp, sp, #0x90
+   (0x10858#64, 0xa9065ffe#32),  -- stp x30, x23, [sp, #0x60]
+   (0x1085c#64, 0xa90757f6#32),  -- stp x22, x21, [sp, #0x70]
+   (0x10860#64, 0xa9084ff4#32),  -- stp x20, x19, [sp, #0x80]
+   (0x10864#64, 0xaa0203f6#32),  -- mov x22, x2
+   (0x10868#64, 0xaa0103f7#32),  -- mov x23, x1
+   (0x1086c#64, 0xaa0003e1#32),  -- mov x1, x0
+   (0x10870#64, 0xd503201f#32),  -- nop
+   (0x10874#64, 0x1007c560#32),  -- adr x0, 0x20120 <simplicity_core::merkle::amr_comp_into::IV>
+   (0x10878#64, 0x910003e2#32),  -- mov x2, sp
+   (0x1087c#64, 0xaa0503f3#32),  -- mov x19, x5
+   (0x10880#64, 0xaa0403f4#32),  -- mov x20, x4
+   (0x10884#64, 0xaa0303f5#32),  -- mov x21, x3
+   (0x10888#64, 0x97ffff5c#32),  -- bl 0x105f8 <simplicity_core::sha256::compress_half_into::<simplicity_bin_abi::Linked>>
+   (0x1088c#64, 0x294027e8#32),  -- ldp w8, w9, [sp]
+   (0x10890#64, 0x29412fea#32),  -- ldp w10, w11, [sp, #0x8]
+   (0x10894#64, 0x910103e0#32),  -- add x0, sp, #0x40
+   (0x10898#64, 0x910083e3#32),  -- add x3, sp, #0x20
+   (0x1089c#64, 0xaa1703e1#32),  -- mov x1, x23
+   (0x108a0#64, 0x5ac00908#32),  -- rev w8, w8
+   (0x108a4#64, 0x5ac00929#32),  -- rev w9, w9
+   (0x108a8#64, 0xaa1603e2#32),  -- mov x2, x22
+   (0x108ac#64, 0x290827e8#32),  -- stp w8, w9, [sp, #0x40]
+   (0x108b0#64, 0x5ac00948#32),  -- rev w8, w10
+   (0x108b4#64, 0x5ac0096b#32),  -- rev w11, w11
+   (0x108b8#64, 0x29422be9#32),  -- ldp w9, w10, [sp, #0x10]
+   (0x108bc#64, 0x29092fe8#32),  -- stp w8, w11, [sp, #0x48]
+   (0x108c0#64, 0x5ac00928#32),  -- rev w8, w9
+   (0x108c4#64, 0x5ac0094a#32),  -- rev w10, w10
+   (0x108c8#64, 0x29432fe9#32),  -- ldp w9, w11, [sp, #0x18]
+   (0x108cc#64, 0x290a2be8#32),  -- stp w8, w10, [sp, #0x50]
+   (0x108d0#64, 0x5ac00928#32),  -- rev w8, w9
+   (0x108d4#64, 0x5ac00969#32),  -- rev w9, w11
+   (0x108d8#64, 0x290b27e8#32),  -- stp w8, w9, [sp, #0x58]
+   (0x108dc#64, 0x97fffe72#32),  -- bl 0x102a4 <simplicity_core::sha256::compress_2x32_into::<simplicity_bin_abi::Linked>>
+   (0x108e0#64, 0x294427e8#32),  -- ldp w8, w9, [sp, #0x20]
+   (0x108e4#64, 0x29452fea#32),  -- ldp w10, w11, [sp, #0x28]
+   (0x108e8#64, 0x910103e0#32),  -- add x0, sp, #0x40
+   (0x108ec#64, 0xaa1503e1#32),  -- mov x1, x21
+   (0x108f0#64, 0xaa1403e2#32),  -- mov x2, x20
+   (0x108f4#64, 0x5ac00908#32),  -- rev w8, w8
+   (0x108f8#64, 0x5ac00929#32),  -- rev w9, w9
+   (0x108fc#64, 0xaa1303e3#32),  -- mov x3, x19
+   (0x10900#64, 0x290827e8#32),  -- stp w8, w9, [sp, #0x40]
+   (0x10904#64, 0x5ac00948#32),  -- rev w8, w10
+   (0x10908#64, 0x5ac0096b#32),  -- rev w11, w11
+   (0x1090c#64, 0x29462be9#32),  -- ldp w9, w10, [sp, #0x30]
+   (0x10910#64, 0x29092fe8#32),  -- stp w8, w11, [sp, #0x48]
+   (0x10914#64, 0x5ac00928#32),  -- rev w8, w9
+   (0x10918#64, 0x5ac0094a#32),  -- rev w10, w10
+   (0x1091c#64, 0x29472fe9#32),  -- ldp w9, w11, [sp, #0x38]
+   (0x10920#64, 0x290a2be8#32),  -- stp w8, w10, [sp, #0x50]
+   (0x10924#64, 0x5ac00928#32),  -- rev w8, w9
+   (0x10928#64, 0x5ac00969#32),  -- rev w9, w11
+   (0x1092c#64, 0x290b27e8#32),  -- stp w8, w9, [sp, #0x58]
+   (0x10930#64, 0x97fffe5d#32),  -- bl 0x102a4 <simplicity_core::sha256::compress_2x32_into::<simplicity_bin_abi::Linked>>
+   (0x10934#64, 0xa9484ff4#32),  -- ldp x20, x19, [sp, #0x80]
+   (0x10938#64, 0xa94757f6#32),  -- ldp x22, x21, [sp, #0x70]
+   (0x1093c#64, 0xa9465ffe#32),  -- ldp x30, x23, [sp, #0x60]
+   (0x10940#64, 0x910243ff#32),  -- add sp, sp, #0x90
+   (0x10944#64, 0xd65f03c0#32),  -- ret
+  -- r4s_cmr_comp
+   (0x10948#64, 0xaa0203e3#32),  -- mov x3, x2
+   (0x1094c#64, 0xaa0103e2#32),  -- mov x2, x1
+   (0x10950#64, 0xaa0003e1#32),  -- mov x1, x0
+   (0x10954#64, 0xd503201f#32),  -- nop
+   (0x10958#64, 0x1007bf40#32),  -- adr x0, 0x20140 <simplicity_core::merkle::cmr_comp_into::IV>
+   (0x1095c#64, 0x17fffe52#32),  -- b 0x102a4 <simplicity_core::sha256::compress_2x32_into::<simplicity_bin_abi::Linked>>
+  -- r4s_cmr_injl
+   (0x10960#64, 0xaa0103e2#32),  -- mov x2, x1
+   (0x10964#64, 0xaa0003e1#32),  -- mov x1, x0
+   (0x10968#64, 0xd503201f#32),  -- nop
+   (0x1096c#64, 0x1007bfa0#32),  -- adr x0, 0x20160 <simplicity_core::merkle::cmr_injl_into::IV>
+   (0x10970#64, 0x17ffff22#32),  -- b 0x105f8 <simplicity_core::sha256::compress_half_into::<simplicity_bin_abi::Linked>>
+  -- r4s_compress_2x32
+   (0x10974#64, 0x17fffe4c#32),  -- b 0x102a4 <simplicity_core::sha256::compress_2x32_into::<simplicity_bin_abi::Linked>>
+  -- r4s_compress_half
+   (0x10978#64, 0x17ffff20#32),  -- b 0x105f8 <simplicity_core::sha256::compress_half_into::<simplicity_bin_abi::Linked>>
+  -- r4s_ihr_finalize
+   (0x1097c#64, 0xd10183ff#32),  -- sub sp, sp, #0x60
+   (0x10980#64, 0xa90457fe#32),  -- stp x30, x21, [sp, #0x40]
+   (0x10984#64, 0xa9054ff4#32),  -- stp x20, x19, [sp, #0x50]
+   (0x10988#64, 0xaa0203f4#32),  -- mov x20, x2
+   (0x1098c#64, 0xaa0103f5#32),  -- mov x21, x1
+   (0x10990#64, 0xaa0003e1#32),  -- mov x1, x0
+   (0x10994#64, 0xd503201f#32),  -- nop
+   (0x10998#64, 0x1007c040#32),  -- adr x0, 0x201a0 <simplicity_core::merkle::ihr_finalize_into::IV>
+   (0x1099c#64, 0x910003e2#32),  -- mov x2, sp
+   (0x109a0#64, 0xaa0303f3#32),  -- mov x19, x3
+   (0x109a4#64, 0x97ffff15#32),  -- bl 0x105f8 <simplicity_core::sha256::compress_half_into::<simplicity_bin_abi::Linked>>
+   (0x109a8#64, 0x294027e8#32),  -- ldp w8, w9, [sp]
+   (0x109ac#64, 0x29412fea#32),  -- ldp w10, w11, [sp, #0x8]
+   (0x109b0#64, 0x910083e0#32),  -- add x0, sp, #0x20
+   (0x109b4#64, 0xaa1503e1#32),  -- mov x1, x21
+   (0x109b8#64, 0xaa1403e2#32),  -- mov x2, x20
+   (0x109bc#64, 0x5ac00908#32),  -- rev w8, w8
+   (0x109c0#64, 0x5ac00929#32),  -- rev w9, w9
+   (0x109c4#64, 0xaa1303e3#32),  -- mov x3, x19
+   (0x109c8#64, 0x290427e8#32),  -- stp w8, w9, [sp, #0x20]
+   (0x109cc#64, 0x5ac00948#32),  -- rev w8, w10
+   (0x109d0#64, 0x5ac0096b#32),  -- rev w11, w11
+   (0x109d4#64, 0x29422be9#32),  -- ldp w9, w10, [sp, #0x10]
+   (0x109d8#64, 0x29052fe8#32),  -- stp w8, w11, [sp, #0x28]
+   (0x109dc#64, 0x5ac00928#32),  -- rev w8, w9
+   (0x109e0#64, 0x5ac0094a#32),  -- rev w10, w10
+   (0x109e4#64, 0x29432fe9#32),  -- ldp w9, w11, [sp, #0x18]
+   (0x109e8#64, 0x29062be8#32),  -- stp w8, w10, [sp, #0x30]
+   (0x109ec#64, 0x5ac00928#32),  -- rev w8, w9
+   (0x109f0#64, 0x5ac00969#32),  -- rev w9, w11
+   (0x109f4#64, 0x290727e8#32),  -- stp w8, w9, [sp, #0x38]
+   (0x109f8#64, 0x97fffe2b#32),  -- bl 0x102a4 <simplicity_core::sha256::compress_2x32_into::<simplicity_bin_abi::Linked>>
+   (0x109fc#64, 0xa9454ff4#32),  -- ldp x20, x19, [sp, #0x50]
+   (0x10a00#64, 0xa94457fe#32),  -- ldp x30, x21, [sp, #0x40]
+   (0x10a04#64, 0x910183ff#32),  -- add sp, sp, #0x60
+   (0x10a08#64, 0xd65f03c0#32),  -- ret
+  -- r4s_tmr_prod
+   (0x10a0c#64, 0xaa0203e3#32),  -- mov x3, x2
+   (0x10a10#64, 0xaa0103e2#32),  -- mov x2, x1
+   (0x10a14#64, 0xaa0003e1#32),  -- mov x1, x0
+   (0x10a18#64, 0xd503201f#32),  -- nop
+   (0x10a1c#64, 0x1007bb20#32),  -- adr x0, 0x20180 <simplicity_core::merkle::tmr_prod_into::IV>
+   (0x10a20#64, 0x17fffe21#32),  -- b 0x102a4 <simplicity_core::sha256::compress_2x32_into::<simplicity_bin_abi::Linked>>
+  -- r4s_tmr_sum
+   (0x10a24#64, 0xaa0203e3#32),  -- mov x3, x2
+   (0x10a28#64, 0xaa0103e2#32),  -- mov x2, x1
+   (0x10a2c#64, 0xaa0003e1#32),  -- mov x1, x0
+   (0x10a30#64, 0xd503201f#32),  -- nop
+   (0x10a34#64, 0x1007b660#32),  -- adr x0, 0x20100 <simplicity_core::merkle::tmr_sum_into::IV>
+   (0x10a38#64, 0x17fffe1b#32),  -- b 0x102a4 <simplicity_core::sha256::compress_2x32_into::<simplicity_bin_abi::Linked>>
+  -- r4s_ty_bit_width
+   (0x10a3c#64, 0xaa0003e8#32),  -- mov x8, x0
+   (0x10a40#64, 0xeb01005f#32),  -- cmp x2, x1
+   (0x10a44#64, 0x52800020#32),  -- mov w0, #0x1 // =1
+   (0x10a48#64, 0x540001a8#32),  -- b.hi 0x10a7c <r4s_ty_bit_width+0x40>
+   (0x10a4c#64, 0x2a0303e9#32),  -- mov w9, w3
+   (0x10a50#64, 0xeb09005f#32),  -- cmp x2, x9
+   (0x10a54#64, 0x54000149#32),  -- b.ls 0x10a7c <r4s_ty_bit_width+0x40>
+   (0x10a58#64, 0x8b091108#32),  -- add x8, x8, x9, lsl #4
+   (0x10a5c#64, 0xb9400109#32),  -- ldr w9, [x8]
+   (0x10a60#64, 0x7100093f#32),  -- cmp w9, #0x2
+   (0x10a64#64, 0x54000069#32),  -- b.ls 0x10a70 <r4s_ty_bit_width+0x34>
+   (0x10a68#64, 0x52800040#32),  -- mov w0, #0x2 // =2
+   (0x10a6c#64, 0xd65f03c0#32),  -- ret
+   (0x10a70#64, 0xb9400d08#32),  -- ldr w8, [x8, #0xc]
+   (0x10a74#64, 0x2a1f03e0#32),  -- mov w0, wzr
+   (0x10a78#64, 0xb9000088#32),  -- str w8, [x4]
+   (0x10a7c#64, 0xd65f03c0#32),  -- ret
+  -- r4s_ty_pad_left
+   (0x10a80#64, 0xa9bf4ffe#32),  -- stp x30, x19, [sp, #-0x10]!
+   (0x10a84#64, 0xaa0403f3#32),  -- mov x19, x4
+   (0x10a88#64, 0x94000018#32),  -- bl 0x10ae8 <simplicity_core::types::ty_pad_left>
+   (0x10a8c#64, 0xaa0003e8#32),  -- mov x8, x0
+   (0x10a90#64, 0x36000088#32),  -- tbz w8, #0x0, 0x10aa0 <r4s_ty_pad_left+0x20>
+   (0x10a94#64, 0x53083d00#32),  -- ubfx w0, w8, #8, #8
+   (0x10a98#64, 0xa8c14ffe#32),  -- ldp x30, x19, [sp], #0x10
+   (0x10a9c#64, 0xd65f03c0#32),  -- ret
+   (0x10aa0#64, 0xd360fd08#32),  -- lsr x8, x8, #32
+   (0x10aa4#64, 0x2a1f03e0#32),  -- mov w0, wzr
+   (0x10aa8#64, 0xb9000268#32),  -- str w8, [x19]
+   (0x10aac#64, 0xa8c14ffe#32),  -- ldp x30, x19, [sp], #0x10
+   (0x10ab0#64, 0xd65f03c0#32),  -- ret
+  -- r4s_ty_pad_right
+   (0x10ab4#64, 0xa9bf4ffe#32),  -- stp x30, x19, [sp, #-0x10]!
+   (0x10ab8#64, 0xaa0403f3#32),  -- mov x19, x4
+   (0x10abc#64, 0x9400002f#32),  -- bl 0x10b78 <simplicity_core::types::ty_pad_right>
+   (0x10ac0#64, 0xaa0003e8#32),  -- mov x8, x0
+   (0x10ac4#64, 0x36000088#32),  -- tbz w8, #0x0, 0x10ad4 <r4s_ty_pad_right+0x20>
+   (0x10ac8#64, 0x53083d00#32),  -- ubfx w0, w8, #8, #8
+   (0x10acc#64, 0xa8c14ffe#32),  -- ldp x30, x19, [sp], #0x10
+   (0x10ad0#64, 0xd65f03c0#32),  -- ret
+   (0x10ad4#64, 0xd360fd08#32),  -- lsr x8, x8, #32
+   (0x10ad8#64, 0x2a1f03e0#32),  -- mov w0, wzr
+   (0x10adc#64, 0xb9000268#32),  -- str w8, [x19]
+   (0x10ae0#64, 0xa8c14ffe#32),  -- ldp x30, x19, [sp], #0x10
+   (0x10ae4#64, 0xd65f03c0#32),  -- ret
+  -- simplicity_core::types::ty_pad_left
+   (0x10ae8#64, 0xeb01005f#32),  -- cmp x2, x1
+   (0x10aec#64, 0x52802028#32),  -- mov w8, #0x101 // =257
+   (0x10af0#64, 0x54000348#32),  -- b.hi 0x10b58 <simplicity_core::types::ty_pad_left+0x70>
+   (0x10af4#64, 0x2a0303e9#32),  -- mov w9, w3
+   (0x10af8#64, 0xeb09005f#32),  -- cmp x2, x9
+   (0x10afc#64, 0x540002e9#32),  -- b.ls 0x10b58 <simplicity_core::types::ty_pad_left+0x70>
+   (0x10b00#64, 0x8b091008#32),  -- add x8, x0, x9, lsl #4
+   (0x10b04#64, 0xb9400109#32),  -- ldr w9, [x8]
+   (0x10b08#64, 0x7100093f#32),  -- cmp w9, #0x2
+   (0x10b0c#64, 0x54000089#32),  -- b.ls 0x10b1c <simplicity_core::types::ty_pad_left+0x34>
+   (0x10b10#64, 0x52804028#32),  -- mov w8, #0x201 // =513
+   (0x10b14#64, 0xaa0803e0#32),  -- mov x0, x8
+   (0x10b18#64, 0xd65f03c0#32),  -- ret
+   (0x10b1c#64, 0x7100053f#32),  -- cmp w9, #0x1
+   (0x10b20#64, 0x54000201#32),  -- b.ne 0x10b60 <simplicity_core::types::ty_pad_left+0x78>
+   (0x10b24#64, 0xb9400509#32),  -- ldr w9, [x8, #0x4]
+   (0x10b28#64, 0xeb09005f#32),  -- cmp x2, x9
+   (0x10b2c#64, 0x54000209#32),  -- b.ls 0x10b6c <simplicity_core::types::ty_pad_left+0x84>
+   (0x10b30#64, 0xb9400908#32),  -- ldr w8, [x8, #0x8]
+   (0x10b34#64, 0xeb08005f#32),  -- cmp x2, x8
+   (0x10b38#64, 0x540001a9#32),  -- b.ls 0x10b6c <simplicity_core::types::ty_pad_left+0x84>
+   (0x10b3c#64, 0x8b091009#32),  -- add x9, x0, x9, lsl #4
+   (0x10b40#64, 0x8b081008#32),  -- add x8, x0, x8, lsl #4
+   (0x10b44#64, 0xb9400d29#32),  -- ldr w9, [x9, #0xc]
+   (0x10b48#64, 0xb9400d08#32),  -- ldr w8, [x8, #0xc]
+   (0x10b4c#64, 0x6b090108#32),  -- subs w8, w8, w9
+   (0x10b50#64, 0x1a8833e8#32),  -- csel w8, wzr, w8, lo
+   (0x10b54#64, 0xd3607d08#32),  -- lsl x8, x8, #32
+   (0x10b58#64, 0xaa0803e0#32),  -- mov x0, x8
+   (0x10b5c#64, 0xd65f03c0#32),  -- ret
+   (0x10b60#64, 0x5280a028#32),  -- mov w8, #0x501 // =1281
+   (0x10b64#64, 0xaa0803e0#32),  -- mov x0, x8
+   (0x10b68#64, 0xd65f03c0#32),  -- ret
+   (0x10b6c#64, 0x52806028#32),  -- mov w8, #0x301 // =769
+   (0x10b70#64, 0xaa0803e0#32),  -- mov x0, x8
+   (0x10b74#64, 0xd65f03c0#32),  -- ret
+  -- simplicity_core::types::ty_pad_right
+   (0x10b78#64, 0xeb01005f#32),  -- cmp x2, x1
+   (0x10b7c#64, 0x52802028#32),  -- mov w8, #0x101 // =257
+   (0x10b80#64, 0x54000348#32),  -- b.hi 0x10be8 <simplicity_core::types::ty_pad_right+0x70>
+   (0x10b84#64, 0x2a0303e9#32),  -- mov w9, w3
+   (0x10b88#64, 0xeb09005f#32),  -- cmp x2, x9
+   (0x10b8c#64, 0x540002e9#32),  -- b.ls 0x10be8 <simplicity_core::types::ty_pad_right+0x70>
+   (0x10b90#64, 0x8b091008#32),  -- add x8, x0, x9, lsl #4
+   (0x10b94#64, 0xb9400109#32),  -- ldr w9, [x8]
+   (0x10b98#64, 0x7100093f#32),  -- cmp w9, #0x2
+   (0x10b9c#64, 0x54000089#32),  -- b.ls 0x10bac <simplicity_core::types::ty_pad_right+0x34>
+   (0x10ba0#64, 0x52804028#32),  -- mov w8, #0x201 // =513
+   (0x10ba4#64, 0xaa0803e0#32),  -- mov x0, x8
+   (0x10ba8#64, 0xd65f03c0#32),  -- ret
+   (0x10bac#64, 0x7100053f#32),  -- cmp w9, #0x1
+   (0x10bb0#64, 0x54000201#32),  -- b.ne 0x10bf0 <simplicity_core::types::ty_pad_right+0x78>
+   (0x10bb4#64, 0xb9400509#32),  -- ldr w9, [x8, #0x4]
+   (0x10bb8#64, 0xeb09005f#32),  -- cmp x2, x9
+   (0x10bbc#64, 0x54000209#32),  -- b.ls 0x10bfc <simplicity_core::types::ty_pad_right+0x84>
+   (0x10bc0#64, 0xb9400908#32),  -- ldr w8, [x8, #0x8]
+   (0x10bc4#64, 0xeb08005f#32),  -- cmp x2, x8
+   (0x10bc8#64, 0x540001a9#32),  -- b.ls 0x10bfc <simplicity_core::types::ty_pad_right+0x84>
+   (0x10bcc#64, 0x8b091009#32),  -- add x9, x0, x9, lsl #4
+   (0x10bd0#64, 0x8b081008#32),  -- add x8, x0, x8, lsl #4
+   (0x10bd4#64, 0xb9400d29#32),  -- ldr w9, [x9, #0xc]
+   (0x10bd8#64, 0xb9400d08#32),  -- ldr w8, [x8, #0xc]
+   (0x10bdc#64, 0x6b080128#32),  -- subs w8, w9, w8
+   (0x10be0#64, 0x1a8833e8#32),  -- csel w8, wzr, w8, lo
+   (0x10be4#64, 0xd3607d08#32),  -- lsl x8, x8, #32
+   (0x10be8#64, 0xaa0803e0#32),  -- mov x0, x8
+   (0x10bec#64, 0xd65f03c0#32),  -- ret
+   (0x10bf0#64, 0x5280a028#32),  -- mov w8, #0x501 // =1281
+   (0x10bf4#64, 0xaa0803e0#32),  -- mov x0, x8
+   (0x10bf8#64, 0xd65f03c0#32),  -- ret
+   (0x10bfc#64, 0x52806028#32),  -- mov w8, #0x301 // =769
+   (0x10c00#64, 0xaa0803e0#32),  -- mov x0, x8
+   (0x10c04#64, 0xd65f03c0#32)]  -- ret
 
-#genStepEqTheorems compress_program
+#genStepEqTheorems text_program
 
 /-- Linked address of `.text`. -/
 def text_base : BitVec 64 := 0x10000#64
 
 /-- Size of `.text` in bytes. -/
-def text_size : Nat := 0x2a4
+def text_size : Nat := 0xc08
 
 /-- Linked address of `.rodata`. -/
 def rodata_base : BitVec 64 := 0x20000#64
 
 /-- Size of `.rodata` in bytes (the length of `rodata`). -/
-def rodata_size : Nat := 0x100
+def rodata_size : Nat := 0x1c0
 
-/-- The 256 bytes of `.rodata`, in address order from `rodata_base`
+/-- Linked entry address of `r4s_sha256_bsig0`. -/
+def entry_r4s_sha256_bsig0 : BitVec 64 := 0x10000#64
+
+/-- Linked entry address of `r4s_sha256_bsig1`. -/
+def entry_r4s_sha256_bsig1 : BitVec 64 := 0x10010#64
+
+/-- Linked entry address of `r4s_sha256_ch`. -/
+def entry_r4s_sha256_ch : BitVec 64 := 0x10020#64
+
+/-- Linked entry address of `r4s_sha256_compress`. -/
+def entry_r4s_sha256_compress : BitVec 64 := 0x10030#64
+
+/-- Linked entry address of `r4s_sha256_maj`. -/
+def entry_r4s_sha256_maj : BitVec 64 := 0x101fc#64
+
+/-- Linked entry address of `r4s_sha256_round`. -/
+def entry_r4s_sha256_round : BitVec 64 := 0x10210#64
+
+/-- Linked entry address of `r4s_sha256_ssig0`. -/
+def entry_r4s_sha256_ssig0 : BitVec 64 := 0x10284#64
+
+/-- Linked entry address of `r4s_sha256_ssig1`. -/
+def entry_r4s_sha256_ssig1 : BitVec 64 := 0x10294#64
+
+/-- Linked entry address of `simplicity_core::sha256::compress_2x32_into::<simplicity_bin_abi::Linked>`. -/
+def entry_compress_2x32_into : BitVec 64 := 0x102a4#64
+
+/-- Linked entry address of `simplicity_core::sha256::compress_half_into::<simplicity_bin_abi::Linked>`. -/
+def entry_compress_half_into : BitVec 64 := 0x105f8#64
+
+/-- Linked entry address of `r4s_amr_comp`. -/
+def entry_r4s_amr_comp : BitVec 64 := 0x10854#64
+
+/-- Linked entry address of `r4s_cmr_comp`. -/
+def entry_r4s_cmr_comp : BitVec 64 := 0x10948#64
+
+/-- Linked entry address of `r4s_cmr_injl`. -/
+def entry_r4s_cmr_injl : BitVec 64 := 0x10960#64
+
+/-- Linked entry address of `r4s_compress_2x32`. -/
+def entry_r4s_compress_2x32 : BitVec 64 := 0x10974#64
+
+/-- Linked entry address of `r4s_compress_half`. -/
+def entry_r4s_compress_half : BitVec 64 := 0x10978#64
+
+/-- Linked entry address of `r4s_ihr_finalize`. -/
+def entry_r4s_ihr_finalize : BitVec 64 := 0x1097c#64
+
+/-- Linked entry address of `r4s_tmr_prod`. -/
+def entry_r4s_tmr_prod : BitVec 64 := 0x10a0c#64
+
+/-- Linked entry address of `r4s_tmr_sum`. -/
+def entry_r4s_tmr_sum : BitVec 64 := 0x10a24#64
+
+/-- Linked entry address of `r4s_ty_bit_width`. -/
+def entry_r4s_ty_bit_width : BitVec 64 := 0x10a3c#64
+
+/-- Linked entry address of `r4s_ty_pad_left`. -/
+def entry_r4s_ty_pad_left : BitVec 64 := 0x10a80#64
+
+/-- Linked entry address of `r4s_ty_pad_right`. -/
+def entry_r4s_ty_pad_right : BitVec 64 := 0x10ab4#64
+
+/-- Linked entry address of `simplicity_core::types::ty_pad_left`. -/
+def entry_ty_pad_left : BitVec 64 := 0x10ae8#64
+
+/-- Linked entry address of `simplicity_core::types::ty_pad_right`. -/
+def entry_ty_pad_right : BitVec 64 := 0x10b78#64
+
+/-- Linked address of the 32-byte `simplicity_core::merkle::tmr_sum_into::IV` in `.rodata`. -/
+def iv_tmr_sum : BitVec 64 := 0x20100#64
+
+/-- Linked address of the 32-byte `simplicity_core::merkle::amr_comp_into::IV` in `.rodata`. -/
+def iv_amr_comp : BitVec 64 := 0x20120#64
+
+/-- Linked address of the 32-byte `simplicity_core::merkle::cmr_comp_into::IV` in `.rodata`. -/
+def iv_cmr_comp : BitVec 64 := 0x20140#64
+
+/-- Linked address of the 32-byte `simplicity_core::merkle::cmr_injl_into::IV` in `.rodata`. -/
+def iv_cmr_injl : BitVec 64 := 0x20160#64
+
+/-- Linked address of the 32-byte `simplicity_core::merkle::tmr_prod_into::IV` in `.rodata`. -/
+def iv_tmr_prod : BitVec 64 := 0x20180#64
+
+/-- Linked address of the 32-byte `simplicity_core::merkle::ihr_finalize_into::IV` in `.rodata`. -/
+def iv_ihr_finalize : BitVec 64 := 0x201a0#64
+
+/-- The 448 bytes of `.rodata`, in address order from `rodata_base`
 (comments: the little-endian `u32` at each row's address). -/
 def rodata : List (BitVec 8) :=
   [0x98#8, 0x2f#8, 0x8a#8, 0x42#8,  -- 0x20000: 0x428a2f98
@@ -324,17 +1115,92 @@ def rodata : List (BitVec 8) :=
    0xfa#8, 0xff#8, 0xbe#8, 0x90#8,  -- 0x200f0: 0x90befffa
    0xeb#8, 0x6c#8, 0x50#8, 0xa4#8,  -- 0x200f4: 0xa4506ceb
    0xf7#8, 0xa3#8, 0xf9#8, 0xbe#8,  -- 0x200f8: 0xbef9a3f7
-   0xf2#8, 0x78#8, 0x71#8, 0xc6#8]  -- 0x200fc: 0xc67178f2
+   0xf2#8, 0x78#8, 0x71#8, 0xc6#8,  -- 0x200fc: 0xc67178f2
+   0x83#8, 0xfd#8, 0x0c#8, 0x92#8,  -- 0x20100: 0x920cfd83
+   0x32#8, 0xbb#8, 0x96#8, 0xcf#8,  -- 0x20104: 0xcf96bb32
+   0x0f#8, 0x36#8, 0x17#8, 0x73#8,  -- 0x20108: 0x7317360f
+   0x60#8, 0xd7#8, 0x3a#8, 0x6d#8,  -- 0x2010c: 0x6d3ad760
+   0x16#8, 0x0a#8, 0xef#8, 0x1e#8,  -- 0x20110: 0x1eef0a16
+   0x6c#8, 0x14#8, 0x53#8, 0xdd#8,  -- 0x20114: 0xdd53146c
+   0x5f#8, 0xe3#8, 0x5d#8, 0x2e#8,  -- 0x20118: 0x2e5de35f
+   0xa4#8, 0x8d#8, 0xef#8, 0x51#8,  -- 0x2011c: 0x51ef8da4
+   0x53#8, 0xd0#8, 0x7f#8, 0x73#8,  -- 0x20120: 0x737fd053
+   0x00#8, 0x05#8, 0xd6#8, 0x08#8,  -- 0x20124: 0x08d60500
+   0xb2#8, 0x8e#8, 0xde#8, 0x3b#8,  -- 0x20128: 0x3bde8eb2
+   0x97#8, 0x93#8, 0x3b#8, 0x0a#8,  -- 0x2012c: 0x0a3b9397
+   0xe5#8, 0xaa#8, 0xda#8, 0xc1#8,  -- 0x20130: 0xc1daaae5
+   0xe4#8, 0xa4#8, 0xd8#8, 0x43#8,  -- 0x20134: 0x43d8a4e4
+   0x38#8, 0x48#8, 0xef#8, 0xfe#8,  -- 0x20138: 0xfeef4838
+   0x84#8, 0x93#8, 0x85#8, 0x76#8,  -- 0x2013c: 0x76859384
+   0xa2#8, 0x23#8, 0xec#8, 0x57#8,  -- 0x20140: 0x57ec23a2
+   0x01#8, 0x8e#8, 0x77#8, 0xa4#8,  -- 0x20144: 0xa4778e01
+   0x7a#8, 0x21#8, 0xa6#8, 0x58#8,  -- 0x20148: 0x58a6217a
+   0x42#8, 0xf7#8, 0x3e#8, 0xea#8,  -- 0x2014c: 0xea3ef742
+   0x92#8, 0x90#8, 0xa0#8, 0x8b#8,  -- 0x20150: 0x8ba09092
+   0xfa#8, 0x73#8, 0xb9#8, 0x73#8,  -- 0x20154: 0x73b973fa
+   0x27#8, 0xa9#8, 0x32#8, 0x14#8,  -- 0x20158: 0x1432a927
+   0x7a#8, 0x92#8, 0x3e#8, 0x84#8,  -- 0x2015c: 0x843e927a
+   0x18#8, 0x1d#8, 0xe9#8, 0x54#8,  -- 0x20160: 0x54e91d18
+   0x6d#8, 0x1f#8, 0xf8#8, 0xd8#8,  -- 0x20164: 0xd8f81f6d
+   0x58#8, 0xbb#8, 0x86#8, 0x29#8,  -- 0x20168: 0x2986bb58
+   0xeb#8, 0x54#8, 0x9a#8, 0x47#8,  -- 0x2016c: 0x479a54eb
+   0x23#8, 0x95#8, 0x0e#8, 0x63#8,  -- 0x20170: 0x630e9523
+   0x53#8, 0xe8#8, 0x9e#8, 0xb6#8,  -- 0x20174: 0xb69ee853
+   0x55#8, 0xd0#8, 0x80#8, 0x29#8,  -- 0x20178: 0x2980d055
+   0x15#8, 0x4f#8, 0x19#8, 0x58#8,  -- 0x2017c: 0x58194f15
+   0x3e#8, 0x2a#8, 0x99#8, 0xae#8,  -- 0x20180: 0xae992a3e
+   0xf6#8, 0x3b#8, 0x71#8, 0xe0#8,  -- 0x20184: 0xe0713bf6
+   0xac#8, 0x3b#8, 0x5d#8, 0x19#8,  -- 0x20188: 0x195d3bac
+   0xa7#8, 0x05#8, 0xf5#8, 0x1a#8,  -- 0x2018c: 0x1af505a7
+   0x47#8, 0x4d#8, 0xc1#8, 0x29#8,  -- 0x20190: 0x29c14d47
+   0xd6#8, 0xf0#8, 0x58#8, 0x95#8,  -- 0x20194: 0x9558f0d6
+   0xf7#8, 0x30#8, 0x96#8, 0x29#8,  -- 0x20198: 0x299630f7
+   0xf8#8, 0x2e#8, 0x97#8, 0xfa#8,  -- 0x2019c: 0xfa972ef8
+   0xce#8, 0xc1#8, 0x5b#8, 0x0c#8,  -- 0x201a0: 0x0c5bc1ce
+   0x85#8, 0x41#8, 0xf1#8, 0xc8#8,  -- 0x201a4: 0xc8f14185
+   0x28#8, 0x3e#8, 0x33#8, 0x0e#8,  -- 0x201a8: 0x0e333e28
+   0x5a#8, 0xc0#8, 0x01#8, 0xea#8,  -- 0x201ac: 0xea01c05a
+   0x30#8, 0xeb#8, 0x42#8, 0xc6#8,  -- 0x201b0: 0xc642eb30
+   0x2c#8, 0x69#8, 0x9e#8, 0xb4#8,  -- 0x201b4: 0xb49e692c
+   0xbb#8, 0x22#8, 0xb1#8, 0x56#8,  -- 0x201b8: 0x56b122bb
+   0xcd#8, 0xc5#8, 0x49#8, 0x69#8]  -- 0x201bc: 0x6949c5cd
 
-/-- Every proved `bin-abi` symbol with its entry address and program (for `Tools/Audit.lean`). -/
+/-- Every program, for `Tools/Audit.lean`. -/
+def programs : List (String × Program) :=
+  [("ch_program", ch_program),
+   ("maj_program", maj_program),
+   ("bsig0_program", bsig0_program),
+   ("bsig1_program", bsig1_program),
+   ("ssig0_program", ssig0_program),
+   ("ssig1_program", ssig1_program),
+   ("round_program", round_program),
+   ("text_program", text_program)]
+
+/-- Every function with its entry address and the program it is proved over
+(for `Tools/Audit.lean`). -/
 def all : List (String × BitVec 64 × Program) :=
-  [("r4s_sha256_ch", 0x10020#64, ch_program),
-   ("r4s_sha256_maj", 0x101fc#64, maj_program),
-   ("r4s_sha256_bsig0", 0x10000#64, bsig0_program),
-   ("r4s_sha256_bsig1", 0x10010#64, bsig1_program),
-   ("r4s_sha256_ssig0", 0x10284#64, ssig0_program),
-   ("r4s_sha256_ssig1", 0x10294#64, ssig1_program),
-   ("r4s_sha256_round", 0x10210#64, round_program),
-   ("r4s_sha256_compress", 0x10030#64, compress_program)]
+  [("r4s_sha256_ch", entry_r4s_sha256_ch, ch_program),
+   ("r4s_sha256_maj", entry_r4s_sha256_maj, maj_program),
+   ("r4s_sha256_bsig0", entry_r4s_sha256_bsig0, bsig0_program),
+   ("r4s_sha256_bsig1", entry_r4s_sha256_bsig1, bsig1_program),
+   ("r4s_sha256_ssig0", entry_r4s_sha256_ssig0, ssig0_program),
+   ("r4s_sha256_ssig1", entry_r4s_sha256_ssig1, ssig1_program),
+   ("r4s_sha256_round", entry_r4s_sha256_round, round_program),
+   ("r4s_sha256_compress", entry_r4s_sha256_compress, text_program),
+   ("r4s_compress_2x32", entry_r4s_compress_2x32, text_program),
+   ("r4s_compress_half", entry_r4s_compress_half, text_program),
+   ("r4s_tmr_sum", entry_r4s_tmr_sum, text_program),
+   ("r4s_tmr_prod", entry_r4s_tmr_prod, text_program),
+   ("r4s_cmr_comp", entry_r4s_cmr_comp, text_program),
+   ("r4s_cmr_injl", entry_r4s_cmr_injl, text_program),
+   ("r4s_ihr_finalize", entry_r4s_ihr_finalize, text_program),
+   ("r4s_amr_comp", entry_r4s_amr_comp, text_program),
+   ("r4s_ty_bit_width", entry_r4s_ty_bit_width, text_program),
+   ("r4s_ty_pad_left", entry_r4s_ty_pad_left, text_program),
+   ("r4s_ty_pad_right", entry_r4s_ty_pad_right, text_program),
+   ("simplicity_core::sha256::compress_2x32_into::<simplicity_bin_abi::Linked>", entry_compress_2x32_into, text_program),
+   ("simplicity_core::sha256::compress_half_into::<simplicity_bin_abi::Linked>", entry_compress_half_into, text_program),
+   ("simplicity_core::types::ty_pad_left", entry_ty_pad_left, text_program),
+   ("simplicity_core::types::ty_pad_right", entry_ty_pad_right, text_program)]
 
 end SimplicityBin.Program.Sha256

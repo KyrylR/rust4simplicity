@@ -4,12 +4,14 @@ import SimplicityBin.Program.Sha256
 /-! # Instruction-coverage audit
 
 Runs LNSym's own `fetch_inst` → `decode_raw_inst` → `exec_inst` (via `stepi`) on
-every word of every program in `SimplicityBin.Program.Sha256.all`, from a state
+every word of every program in `SimplicityBin.Program.Sha256.programs`, from a state
 with that program loaded, `pc` at the word, `sp` 16-byte aligned, and distinct
 16-byte-aligned values in `x0`–`x30` so base+offset addressing stays in range.
 Exits non-zero if any word fails to decode or leaves `StateError` other than
 `None` (e.g. `Unimplemented`, `Illegal`): a proof over such a word would rest on
-a stub of the model rather than on modelled semantics. -/
+a stub of the model rather than on modelled semantics. Also checks that the
+entry of every function in `SimplicityBin.Program.Sha256.all` is a word of the
+program it is proved over. -/
 
 open BitVec
 
@@ -35,16 +37,18 @@ def main : IO UInt32 := do
     if program.find? entry |>.isNone then
       IO.eprintln s!"FAIL {sym}: entry {entry.toHex} is not in its program"
       failures := failures + 1
+  for (name, program) in SimplicityBin.Program.Sha256.programs do
     for (pc, word) in program do
       words := words + 1
       match check program pc word with
-      | none => IO.println s!"OK   {sym} 0x{pc.toHex} 0x{word.toHex}"
+      | none => IO.println s!"OK   {name} 0x{pc.toHex} 0x{word.toHex}"
       | some why =>
-        IO.eprintln s!"FAIL {sym} 0x{pc.toHex} 0x{word.toHex}: {why}"
+        IO.eprintln s!"FAIL {name} 0x{pc.toHex} 0x{word.toHex}: {why}"
         failures := failures + 1
   let n := SimplicityBin.Program.Sha256.all.length
+  let p := SimplicityBin.Program.Sha256.programs.length
   if failures == 0 then
-    IO.println s!"audit passed: {words} words in {n} functions decode and execute"
+    IO.println s!"audit passed: {words} words in {p} programs ({n} functions) decode and execute"
     return 0
   IO.eprintln s!"audit failed: {failures} problems in {words} words"
   return 1

@@ -8,3 +8,7 @@ import SimplicityBin.Sha256Round
 import SimplicityBin.Sha256Ring
 import SimplicityBin.Sha256CompressLemmas
 import SimplicityBin.Sha256Compress
+import SimplicityBin.ByteMem
+import SimplicityBin.CompressInto
+import SimplicityBin.Merkle
+import SimplicityBin.Types

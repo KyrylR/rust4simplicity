@@ -35,9 +35,9 @@ theorem maj_bits (x y z : BitVec 32) :
   simp only [SHA256.maj, BitVec.getLsbD_and, BitVec.getLsbD_xor, BitVec.getLsbD_setWidth]
   cases x.getLsbD i <;> cases y.getLsbD i <;> cases z.getLsbD i <;> simp
 
-/-- `r4s_sha256_ch` at `0x10020` computes `Spec.SHA256.ch`. -/
+/-- `r4s_sha256_ch` (at `entry_r4s_sha256_ch`) computes `Spec.SHA256.ch`. -/
 theorem ch_machine_code_correct (s0 sf : ArmState)
-    (h_entry : Entry ch_program 0x10020#64 s0)
+    (h_entry : Entry ch_program entry_r4s_sha256_ch s0)
     (h_run : sf = run 4 s0) :
     read_err sf = .None ∧
     r (.GPR 0) sf = setWidth 64 (SHA256.ch (w32 0 s0) (w32 1 s0) (w32 2 s0)) ∧
@@ -45,7 +45,7 @@ theorem ch_machine_code_correct (s0 sf : ArmState)
     REGS_UNCHANGED_EXCEPT [.GPR 0, .GPR 8, .GPR 9, .PC] (sf, s0) ∧
     MEM_UNCHANGED_EXCEPT [] (sf, s0) := by
   obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := h_entry
-  simp_all only [state_simp_rules, -h_run]
+  simp_all only [state_simp_rules, entry_r4s_sha256_ch, -h_run]
   sym_n 4
   repeat' apply And.intro
   · exact ch_bits _ _ _
@@ -53,12 +53,12 @@ theorem ch_machine_code_correct (s0 sf : ArmState)
       List.not_mem_nil, not_false_eq_true, true_implies] at *
     sym_aggregate
 
-theorem ch_pre_satisfiable : ∃ s0, Entry ch_program 0x10020#64 s0 :=
+theorem ch_pre_satisfiable : ∃ s0, Entry ch_program entry_r4s_sha256_ch s0 :=
   Entry.satisfiable _ _
 
-/-- `r4s_sha256_maj` at `0x101fc` computes `Spec.SHA256.maj`. -/
+/-- `r4s_sha256_maj` (at `entry_r4s_sha256_maj`) computes `Spec.SHA256.maj`. -/
 theorem maj_machine_code_correct (s0 sf : ArmState)
-    (h_entry : Entry maj_program 0x101fc#64 s0)
+    (h_entry : Entry maj_program entry_r4s_sha256_maj s0)
     (h_run : sf = run 5 s0) :
     read_err sf = .None ∧
     r (.GPR 0) sf = setWidth 64 (SHA256.maj (w32 0 s0) (w32 1 s0) (w32 2 s0)) ∧
@@ -66,7 +66,7 @@ theorem maj_machine_code_correct (s0 sf : ArmState)
     REGS_UNCHANGED_EXCEPT [.GPR 0, .GPR 8, .GPR 9, .PC] (sf, s0) ∧
     MEM_UNCHANGED_EXCEPT [] (sf, s0) := by
   obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := h_entry
-  simp_all only [state_simp_rules, -h_run]
+  simp_all only [state_simp_rules, entry_r4s_sha256_maj, -h_run]
   sym_n 5
   repeat' apply And.intro
   · exact maj_bits _ _ _
@@ -74,7 +74,7 @@ theorem maj_machine_code_correct (s0 sf : ArmState)
       List.not_mem_nil, not_false_eq_true, true_implies] at *
     sym_aggregate
 
-theorem maj_pre_satisfiable : ∃ s0, Entry maj_program 0x101fc#64 s0 :=
+theorem maj_pre_satisfiable : ∃ s0, Entry maj_program entry_r4s_sha256_maj s0 :=
   Entry.satisfiable _ _
 
 end SimplicityBin.SHA256
