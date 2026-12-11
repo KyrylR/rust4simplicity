@@ -1,13 +1,12 @@
-//! Type and node arena builder shared by the unit tests of
-//! [`crate::analysis`] and [`crate::bit_machine`].
+//! Type and node arena builder shared by the core unit tests.
 
 use crate::analysis::{NodeBounds, compute_bounds_into, total_cells, total_frames};
 use crate::bit_machine::{CallStep, ExecError, Frame, exec_into};
-use crate::jets::core::{CORE_JET_CMRS, CORE_JET_COSTS};
+use crate::jets::core::{CORE_JET_CMRS, CORE_JET_COSTS, CORE_JET_COUNT, node_push_core_jet};
 use crate::node::{
-    Node, NodeRoots, node_push_assertl, node_push_assertr, node_push_case, node_push_comp,
-    node_push_disconnect, node_push_drop, node_push_fail, node_push_iden, node_push_injl,
-    node_push_injr, node_push_jet, node_push_pair, node_push_take, node_push_unit,
+    Node, NodeError, NodeRoots, node_push_assertl, node_push_assertr, node_push_case,
+    node_push_comp, node_push_disconnect, node_push_drop, node_push_fail, node_push_iden,
+    node_push_injl, node_push_injr, node_push_jet, node_push_pair, node_push_take, node_push_unit,
     node_push_witness, node_push_word,
 };
 use crate::types::{TyEntry, ty_push_prod, ty_push_sum, ty_push_unit, ty_push_word, ty_unit_entry};
@@ -40,8 +39,8 @@ pub(crate) struct Sizes {
     pub(crate) steps: u32,
 }
 
-/// Calls `node_push_$f` on the whole arena of `$a` and unwraps the index.
-macro_rules! push {
+/// Calls a node constructor on the whole arena.
+macro_rules! try_push {
     ($a:expr, $f:ident $(, $arg:expr)* $(,)?) => {
         $f(
             &$a.tys,
@@ -52,8 +51,61 @@ macro_rules! push {
             &mut $a.node_len
             $(, $arg)*
         )
-        .unwrap()
     };
+}
+
+macro_rules! push {
+    ($($args:tt)*) => {
+        try_push!($($args)*).unwrap()
+    };
+}
+
+/// Core jet types: `2`, `2^32`, `2^64`, `2^256`, `2^512`, and the
+/// source and target types of every core jet. Each word type is the
+/// product of the entry of its half, so values of shared types can be
+/// paired.
+pub(crate) struct JetTys {
+    pub(crate) two: u32,
+    pub(crate) w32: u32,
+    pub(crate) w64: u32,
+    pub(crate) w256: u32,
+    pub(crate) w512: u32,
+    /// `[(src, tgt); CORE_JET_COUNT]`.
+    pub(crate) arrows: [(u32, u32); CORE_JET_COUNT],
+}
+
+pub(crate) fn jet_tys(a: &mut Arena) -> JetTys {
+    let one = a.one;
+    let two = a.sum(one, one);
+    let w32 = a.word(5);
+    let w64 = a.prod(w32, w32);
+    let w256 = a.word(8);
+    let w512 = a.prod(w256, w256);
+    let two_w32 = a.prod(two, w32);
+    let two_w64 = a.prod(two, w64);
+    let w32_w64 = a.prod(w32, w64);
+    let w256_w512 = a.prod(w256, w512);
+    let arrows = [
+        (two, one),
+        (w64, two_w32),
+        (two_w64, two_w32),
+        (w64, two),
+        (w64, w32),
+        (w64, w32),
+        (w64, w32),
+        (w32_w64, w32),
+        (w32_w64, w32),
+        (one, w256),
+        (w256_w512, w256),
+    ];
+    JetTys {
+        two,
+        w32,
+        w64,
+        w256,
+        w512,
+        arrows,
+    }
 }
 
 impl Arena {
@@ -155,10 +207,22 @@ impl Arena {
     pub(crate) fn jet(&mut self, src: u32, tgt: u32, id: u32) -> u32 {
         push!(self, node_push_jet, src, tgt, id, &[4; 32])
     }
-    /// Core jet `id` ([`crate::jets::core`]) with its CMR.
+    /// For testing malformed arrows with the correct catalog CMR.
+    pub(crate) fn unchecked_core_jet(&mut self, src: u32, tgt: u32, id: u32) -> u32 {
+        push!(
+            self,
+            node_push_jet,
+            src,
+            tgt,
+            id,
+            &CORE_JET_CMRS[id as usize]
+        )
+    }
     pub(crate) fn core_jet(&mut self, src: u32, tgt: u32, id: u32) -> u32 {
-        let cmr = CORE_JET_CMRS[id as usize];
-        push!(self, node_push_jet, src, tgt, id, &cmr)
+        self.try_core_jet(src, tgt, id).unwrap()
+    }
+    pub(crate) fn try_core_jet(&mut self, src: u32, tgt: u32, id: u32) -> Result<u32, NodeError> {
+        try_push!(self, node_push_core_jet, src, tgt, id)
     }
 
     pub(crate) fn node(&self, i: u32) -> Node {

@@ -208,23 +208,16 @@ pub fn hash_bytes(msg: &[u8]) -> [u8; 32] {
     let len = msg.len();
     let mut state = IV;
     let mut off = 0;
-    while len - off >= 64 {
-        let mut block = [0u8; 64];
-        let mut i = 0;
-        while i < 64 {
-            block[i] = msg[off + i];
-            i += 1;
-        }
-        state = compress(state, &block);
-        off += 64;
-    }
-    let rem = len - off;
     let mut block = [0u8; 64];
-    let mut i = 0;
-    while i < rem {
-        block[i] = msg[off + i];
-        i += 1;
+    while off < len {
+        block[off % 64] = msg[off];
+        off += 1;
+        if off % 64 == 0 {
+            state = compress(state, &block);
+            block = [0u8; 64];
+        }
     }
+    let rem = len % 64;
     block[rem] = 0x80;
     if rem >= 56 {
         state = compress(state, &block);

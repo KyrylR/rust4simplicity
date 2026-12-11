@@ -82,9 +82,13 @@ complementary verification tracks:
 
 - **Track A (active — source-level refinement via Hax/Charon/Aeneas):** proves
   in `SimplicityCore/Verification/` that the extracted Rust crate refines
-  `Spec/`. This covers whole-crate logic (SHA-256, Merkle roots, arenas, static
-  analysis, Bit Machine, pure-Rust jets) while keeping Charon, Aeneas,
-  `CoreModels`, `rustc`, and LLVM in the trusted computing base (TCB). Every
+  `Spec/`. This covers every function in `sha256` (including `hash_bytes` and
+  `bip340_tag`), Merkle roots, arenas, static analysis, all 16 Bit Machine
+  combinators and the first 11 core jets. Given a well-formed arena,
+  `node_push_core_jet` checks the structural arrow, including shared word
+  halves, and binds the jet ID and CMR. The generic `node_push_jet` requires
+  the caller to supply that correspondence. Charon, Aeneas, `CoreModels`,
+  `rustc`, and LLVM remain in the trusted computing base (TCB). Every
   constant in `SimplicityCore` is kernel-audited against `[propext,
   Classical.choice, Quot.sound]`; compiler-trust tactics (`native_decide`,
   `bv_decide`, `decide +native`) are forbidden.

@@ -223,7 +223,7 @@ fn tmrs_abcd(
 
 /// Children `(left, right)` of `tys[idx]` if its tag is `tag`, otherwise
 /// `err`.
-fn ty_split(
+pub(crate) fn ty_split(
     tys: &[TyEntry],
     ty_len: usize,
     idx: u32,
@@ -266,7 +266,7 @@ fn ty_case_split(tys: &[TyEntry], ty_len: usize, idx: u32) -> Result<(u32, u32, 
 }
 
 /// Whether `tys[idx]` is the unit type `1`.
-fn ty_is_unit(tys: &[TyEntry], ty_len: usize, idx: u32) -> bool {
+pub(crate) fn ty_is_unit(tys: &[TyEntry], ty_len: usize, idx: u32) -> bool {
     match ty_entry(tys, ty_len, idx) {
         Ok(e) => e.tag == TY_UNIT,
         Err(_) => false,
@@ -275,7 +275,7 @@ fn ty_is_unit(tys: &[TyEntry], ty_len: usize, idx: u32) -> bool {
 
 /// Whether `tys[idx]` is the word type `2^(2^n)` (`Ty.word n`): `n` nested
 /// products whose two halves are one shared entry, over `1 + 1`.
-fn ty_is_word(tys: &[TyEntry], ty_len: usize, idx: u32, n: u32) -> bool {
+pub(crate) fn ty_is_word(tys: &[TyEntry], ty_len: usize, idx: u32, n: u32) -> bool {
     let mut cur = idx;
     let mut i = 0;
     while i < n {
@@ -888,6 +888,9 @@ pub fn node_push_word(
 /// Appends a jet `A ⊢ B` with `A = tys[src_ty]`, `B = tys[tgt_ty]`, caller
 /// identifier `jet_id`, and CMR `jet_cmr`, which is also its IMR and AMR
 /// (`Imr::jet`, `Amr::jet`).
+///
+/// This low-level primitive leaves the correspondence between arrow, ID and
+/// CMR unchecked. For core jets use [`crate::jets::core::node_push_core_jet`].
 pub fn node_push_jet(
     tys: &[TyEntry],
     tmrs: &[[u8; 32]],

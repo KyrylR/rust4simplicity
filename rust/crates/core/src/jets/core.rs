@@ -37,7 +37,9 @@ use super::{
     JetError, range_fits, read_bit, read_bytes_64, read_u32, read_u32s_8, write_bit, write_u32,
     write_u32s_8,
 };
+use crate::node::{self, Node, NodeError, NodeRoots};
 use crate::sha256;
+use crate::types::{TY_PROD, TyEntry};
 
 /// Identifier of `verify : 2 ⊢ 1`.
 pub const JET_VERIFY: u32 = 0;
@@ -195,6 +197,83 @@ pub fn core_jet_cmr(jet_id: u32) -> Result<[u8; 32], JetError> {
         Ok(i) => Ok(CORE_JET_CMRS[i]),
         Err(e) => Err(e),
     }
+}
+
+/// Word parameters are exponents, as in `ty_push_word`.
+#[derive(Clone, Copy)]
+enum JetType {
+    Unit,
+    Word(u32),
+    Pair(u32, u32),
+}
+
+const CORE_JET_ARROWS: [(JetType, JetType); CORE_JET_COUNT] = {
+    use JetType::{Pair, Unit, Word};
+    [
+        (Word(0), Unit),
+        (Word(6), Pair(0, 5)),
+        (Pair(0, 6), Pair(0, 5)),
+        (Word(6), Word(0)),
+        (Word(6), Word(5)),
+        (Word(6), Word(5)),
+        (Word(6), Word(5)),
+        (Pair(5, 6), Word(5)),
+        (Pair(5, 6), Word(5)),
+        (Unit, Word(8)),
+        (Pair(8, 9), Word(8)),
+    ]
+};
+
+fn matches_type(tys: &[TyEntry], len: usize, idx: u32, ty: JetType) -> bool {
+    match ty {
+        JetType::Unit => node::ty_is_unit(tys, len, idx),
+        JetType::Word(n) => node::ty_is_word(tys, len, idx, n),
+        JetType::Pair(m, n) => match node::ty_split(tys, len, idx, TY_PROD, NodeError::InvalidType)
+        {
+            Ok((l, r)) => node::ty_is_word(tys, len, l, m) && node::ty_is_word(tys, len, r, n),
+            Err(_) => false,
+        },
+    }
+}
+
+/// Appends a core jet with its catalog CMR. Checks the exact arrow, including
+/// shared word halves as in [`crate::types::ty_push_word`]. An unknown ID or
+/// a mismatched type returns [`NodeError::InvalidType`] before any write.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "same flat arenas as node_push_jet"
+)]
+pub fn node_push_core_jet(
+    tys: &[TyEntry],
+    tmrs: &[[u8; 32]],
+    ty_len: usize,
+    nodes: &mut [Node],
+    roots: &mut [NodeRoots],
+    node_len: &mut usize,
+    src_ty: u32,
+    tgt_ty: u32,
+    jet_id: u32,
+) -> Result<u32, NodeError> {
+    let i = match core_index(jet_id) {
+        Ok(i) => i,
+        Err(_) => return Err(NodeError::InvalidType),
+    };
+    let (src, tgt) = CORE_JET_ARROWS[i];
+    if !matches_type(tys, ty_len, src_ty, src) || !matches_type(tys, ty_len, tgt_ty, tgt) {
+        return Err(NodeError::InvalidType);
+    }
+    node::node_push_jet(
+        tys,
+        tmrs,
+        ty_len,
+        nodes,
+        roots,
+        node_len,
+        src_ty,
+        tgt_ty,
+        jet_id,
+        &CORE_JET_CMRS[i],
+    )
 }
 
 /// Whether `x + y` overflows `u32`, as `UINT32_MAX - y < x` in `jets.c`.
@@ -442,7 +521,7 @@ pub fn exec_core_jet(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_arena::{bits, bits_of, cells_of};
+    use crate::test_arena::{Arena, bits, bits_of, cells_of, jet_tys};
 
     const OOB: JetError = JetError::OutOfBounds;
 
@@ -494,6 +573,32 @@ mod tests {
             v.push(s as u32);
         }
         v
+    }
+
+    #[test]
+    fn checked_core_jet_arrows() {
+        let mut a = Arena::new();
+        let t = jet_tys(&mut a);
+        for (id, (src, tgt)) in t.arrows.into_iter().enumerate() {
+            let j = a.core_jet(src, tgt, id as u32);
+            assert_eq!(a.node(j).aux0, id as u32);
+            assert_eq!(a.cmr(j), CORE_JET_CMRS[id]);
+        }
+
+        let fake_bit = a.prod(a.one, t.two);
+        let fake_word = a.prod(a.one, t.w64);
+        let fake_carry = a.prod(fake_bit, t.w32);
+        for (src, tgt, id) in [
+            (fake_bit, a.one, JET_VERIFY),
+            (fake_word, t.arrows[JET_ADD_32 as usize].1, JET_ADD_32),
+            (t.w64, fake_carry, JET_ADD_32),
+            (t.two, a.one, CORE_JET_COUNT as u32),
+            (t.two, a.one, u32::MAX),
+            (a.ty_len as u32, a.one, JET_VERIFY),
+        ] {
+            assert_eq!(a.try_core_jet(src, tgt, id), Err(NodeError::InvalidType));
+            assert_eq!(a.node_len, CORE_JET_COUNT);
+        }
     }
 
     #[test]

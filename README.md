@@ -39,8 +39,11 @@ denotational semantics & delegation elimination (`Semantics`), Bit Machine
 operational semantics & 16-combinator translation soundness (`BitMachine`,
 `Translate`), and static cell/frame/cost bounds soundness (`StaticAnalysis`).
 
-The Track A extraction roots are `simplicity_core::{sha256, merkle, types,
-node, analysis, bit_machine, jets}`.
+Track A verifies all 16 functions in `sha256`, including `hash_bytes` and
+`bip340_tag`, and Bit Machine execution of all 16 combinators. The 11 verified
+core jets use `jets::core::node_push_core_jet` to check the structural arrow
+and select the CMR by ID. The extraction roots are `simplicity_core::{sha256,
+merkle, types, node, analysis, bit_machine, jets}`.
 
 ## Usage
 

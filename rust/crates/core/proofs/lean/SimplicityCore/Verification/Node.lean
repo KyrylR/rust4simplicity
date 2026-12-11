@@ -7,7 +7,7 @@ type-arena indices, topological child ordering, structural combinator tags,
 and all four Merkle roots CMR/IMR/IHR/AMR) and proves unconditional
 panic-freedom and exact functional refinement for `ty_is_word` and all 16
 public `node_push_*` constructors. -/
-import SimplicityCore.Extraction
+import SimplicityCore.Verification.Common
 import SimplicityCore.Spec.Ty
 import SimplicityCore.Spec.Term
 import SimplicityCore.Spec.MerkleRoot
@@ -17,6 +17,7 @@ import SimplicityCore.Verification.Types
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
 open RustM
+open SimplicityCore.Verification.Common
 open SimplicityCore.Verification.Sha256
 open SimplicityCore.Verification.Merkle
 open SimplicityCore.Verification.Types
@@ -24,27 +25,6 @@ open SimplicityCore.Verification.Types
 namespace SimplicityCore.Verification.Node
 
 open simplicity_core
-
-/-! ### Extracted constant facts -/
-
-private theorem ty_unit_val : types.TY_UNIT.val = 0 := by unfold types.TY_UNIT; decide
-private theorem ty_sum_val : types.TY_SUM.val = 1 := by unfold types.TY_SUM; decide
-private theorem ty_prod_val : types.TY_PROD.val = 2 := by unfold types.TY_PROD; decide
-private theorem u32_max_val : core.num.U32.MAX.val = 4294967295 := by
-  unfold core.num.U32.MAX; decide
-private theorem u32_max_eq : U32.max = 4294967295 := by simp [U32.max, U32.numBits]
-
-private theorem ty_unit_ne_sum : types.TY_UNIT ≠ types.TY_SUM := by
-  intro h; have := congrArg UScalar.val h; rw [ty_unit_val, ty_sum_val] at this; omega
-
-private theorem ty_unit_ne_prod : types.TY_UNIT ≠ types.TY_PROD := by
-  intro h; have := congrArg UScalar.val h; rw [ty_unit_val, ty_prod_val] at this; omega
-
-private theorem ty_sum_ne_prod : types.TY_SUM ≠ types.TY_PROD := by
-  intro h; have := congrArg UScalar.val h; rw [ty_sum_val, ty_prod_val] at this; omega
-
-private theorem slice_len_ok {α : Type} (s : Slice α) :
-    core.slice.Slice.len s = ok (Slice.len s) := rfl
 
 /-! ### Type-arena structural helpers -/
 
@@ -75,7 +55,7 @@ private theorem wfTy_unit_of_tag
   · exact absurd (htag.symm.trans ht) ty_unit_ne_sum
   · exact absurd (htag.symm.trans ht) ty_unit_ne_prod
 
-private theorem wfTy_tag_of_unit
+theorem wfTy_tag_of_unit
     {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
     {tyLen : Nat} {tyDenote : Fin tyLen → Simplicity.Ty}
     (hwf : WfTyArena tys tmrs tyLen tyDenote) (i : Fin tyLen)
@@ -86,38 +66,7 @@ private theorem wfTy_tag_of_unit
   · rw [hu] at hs; cases hs
   · rw [hu] at hp; cases hp
 
-private theorem wfTy_sum_of_tag
-    {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
-    {tyLen : Nat} {tyDenote : Fin tyLen → Simplicity.Ty}
-    (hwf : WfTyArena tys tmrs tyLen tyDenote) (i : Fin tyLen)
-    (htag : (tys.val[i.val]'(Nat.lt_of_lt_of_le i.isLt hwf.len_le_tys)).tag = types.TY_SUM) :
-    let e := tys.val[i.val]'(Nat.lt_of_lt_of_le i.isLt hwf.len_le_tys)
-    ∃ (hl : e.left.val < i.val) (hr : e.right.val < i.val),
-      tyDenote i = .sum (tyDenote ⟨e.left.val, by omega⟩) (tyDenote ⟨e.right.val, by omega⟩) := by
-  rcases (hwf.entry_wf i).2.2.2 with ⟨ht, _⟩ | ⟨hl, hr, _, hs⟩ | ⟨_, _, ht, _⟩
-  · exact absurd (ht.symm.trans htag) ty_unit_ne_sum
-  · exact ⟨hl, hr, hs⟩
-  · exact absurd (htag.symm.trans ht) ty_sum_ne_prod
-
-private theorem wfTy_prod_of_tag
-    {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
-    {tyLen : Nat} {tyDenote : Fin tyLen → Simplicity.Ty}
-    (hwf : WfTyArena tys tmrs tyLen tyDenote) (i : Fin tyLen)
-    (htag : (tys.val[i.val]'(Nat.lt_of_lt_of_le i.isLt hwf.len_le_tys)).tag = types.TY_PROD) :
-    let e := tys.val[i.val]'(Nat.lt_of_lt_of_le i.isLt hwf.len_le_tys)
-    ∃ (hl : e.left.val < i.val) (hr : e.right.val < i.val),
-      tyDenote i = .prod (tyDenote ⟨e.left.val, by omega⟩) (tyDenote ⟨e.right.val, by omega⟩) := by
-  rcases (hwf.entry_wf i).2.2.2 with ⟨ht, _⟩ | ⟨_, _, ht, _⟩ | ⟨hl, hr, _, hp⟩
-  · exact absurd (ht.symm.trans htag) ty_unit_ne_prod
-  · exact absurd (ht.symm.trans htag) ty_sum_ne_prod
-  · exact ⟨hl, hr, hp⟩
-
-/-- `tys[idx]` is a live type-arena entry with tag `tag` and children `(l, r)`. -/
-def IsTyTag (tys : Slice types.TyEntry) (tyLen : Nat) (hLen : tyLen ≤ tys.length)
-    (idx tag l r : Std.U32) : Prop :=
-  ∃ (h : idx.val < tyLen),
-    let e := tys.val[idx.val]'(Nat.lt_of_lt_of_le h hLen)
-    e.tag = tag ∧ e.left = l ∧ e.right = r
+export SimplicityCore.Verification.Types (IsTyTag)
 
 /-- `tys[idx]` is a live `(A + B) × C` entry decomposed into `(a, b, c)`. -/
 def IsCaseSrc (tys : Slice types.TyEntry) (tyLen : Nat) (hLen : tyLen ≤ tys.length)
@@ -141,15 +90,6 @@ def TyIsWord (tys : Slice types.TyEntry) (tyLen : Nat) (hLen : tyLen ≤ tys.len
       let e := tys.val[idx.val]'(Nat.lt_of_lt_of_le h hLen)
       e.tag = types.TY_PROD ∧ e.left = e.right ∧ TyIsWord tys tyLen hLen e.left n
 
-private theorem IsTyTag.unique {tys : Slice types.TyEntry} {tyLen : Nat}
-    {hLen : tyLen ≤ tys.length} {idx tag l₁ r₁ l₂ r₂ : Std.U32}
-    (h₁ : IsTyTag tys tyLen hLen idx tag l₁ r₁)
-    (h₂ : IsTyTag tys tyLen hLen idx tag l₂ r₂) :
-    l₁ = l₂ ∧ r₁ = r₂ := by
-  rcases h₁ with ⟨_, _, hl₁, hr₁⟩
-  rcases h₂ with ⟨_, _, hl₂, hr₂⟩
-  exact ⟨hl₁.symm.trans hl₂, hr₁.symm.trans hr₂⟩
-
 private theorem IsCaseSrc.unique {tys : Slice types.TyEntry} {tyLen : Nat}
     {hLen : tyLen ≤ tys.length} {idx a₁ b₁ c₁ a₂ b₂ c₂ : Std.U32}
     (h₁ : IsCaseSrc tys tyLen hLen idx a₁ b₁ c₁)
@@ -160,35 +100,6 @@ private theorem IsCaseSrc.unique {tys : Slice types.TyEntry} {tyLen : Nat}
   obtain ⟨rfl, rfl⟩ := hp₁.unique hp₂
   obtain ⟨rfl, rfl⟩ := hs₁.unique hs₂
   exact ⟨rfl, rfl, rfl⟩
-
-private theorem IsTyTag.sum_denote {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
-    {tyLen : Nat} {tyDenote : Fin tyLen → Simplicity.Ty}
-    (hwf : WfTyArena tys tmrs tyLen tyDenote) {idx l r : Std.U32}
-    (h : IsTyTag tys tyLen hwf.len_le_tys idx types.TY_SUM l r) :
-    ∃ (hidx : idx.val < tyLen) (hl : l.val < tyLen) (hr : r.val < tyLen),
-      tyDenote ⟨idx.val, hidx⟩ = .sum (tyDenote ⟨l.val, hl⟩) (tyDenote ⟨r.val, hr⟩) := by
-  rcases h with ⟨hidx, htag, hl_eq, hr_eq⟩
-  obtain ⟨hl, hr, hsum⟩ := wfTy_sum_of_tag hwf ⟨idx.val, hidx⟩ htag
-  dsimp only at hl hr hsum
-  have hl' : l.val < tyLen := by rw [← hl_eq]; omega
-  have hr' : r.val < tyLen := by rw [← hr_eq]; omega
-  refine ⟨hidx, hl', hr', ?_⟩
-  simpa only [hl_eq, hr_eq] using hsum
-
-private theorem IsTyTag.prod_denote {tys : Slice types.TyEntry}
-    {tmrs : Slice (Array Std.U8 32#usize)}
-    {tyLen : Nat} {tyDenote : Fin tyLen → Simplicity.Ty}
-    (hwf : WfTyArena tys tmrs tyLen tyDenote) {idx l r : Std.U32}
-    (h : IsTyTag tys tyLen hwf.len_le_tys idx types.TY_PROD l r) :
-    ∃ (hidx : idx.val < tyLen) (hl : l.val < tyLen) (hr : r.val < tyLen),
-      tyDenote ⟨idx.val, hidx⟩ = .prod (tyDenote ⟨l.val, hl⟩) (tyDenote ⟨r.val, hr⟩) := by
-  rcases h with ⟨hidx, htag, hl_eq, hr_eq⟩
-  obtain ⟨hl, hr, hprod⟩ := wfTy_prod_of_tag hwf ⟨idx.val, hidx⟩ htag
-  dsimp only at hl hr hprod
-  have hl' : l.val < tyLen := by rw [← hl_eq]; omega
-  have hr' : r.val < tyLen := by rw [← hr_eq]; omega
-  refine ⟨hidx, hl', hr', ?_⟩
-  simpa only [hl_eq, hr_eq] using hprod
 
 private theorem IsCaseSrc.denote {tys : Slice types.TyEntry}
     {tmrs : Slice (Array Std.U8 32#usize)}
@@ -254,10 +165,7 @@ private theorem ty_entry_eq
         rw [Slice.len_val]; omega
       simp only [hidx, hlt, hlt2, ↓reduceDIte, ↓reduceIte]
       have hidx_lt : idx.val < tys.val.length := by simp only [Slice.length] at hlen; omega
-      have hget : Slice.index_usize tys (UScalar.cast .Usize idx) =
-          ok (tys.val[idx.val]'hidx_lt) := by
-        simp only [Slice.index_usize, Slice.getElem?_Usize_eq, hcast,
-          List.getElem?_eq_getElem hidx_lt]
+      have hget := slice_index_eq tys hcast hidx_lt
       simp [hget]
 
 private theorem ty_tmrs_eq
@@ -310,14 +218,8 @@ private theorem ty_tmrs_eq
           simp only [hcy, hnotidx, hcx2, hcy2, ↓reduceDIte, ↓reduceIte]
           have hx_lt : x.val < tmrs.val.length := by simp only [Slice.length] at h2; omega
           have hy_lt : y.val < tmrs.val.length := by simp only [Slice.length] at h2; omega
-          have hgetx : Slice.index_usize tmrs (UScalar.cast .Usize x) =
-              ok (tmrs.val[x.val]'hx_lt) := by
-            simp only [Slice.index_usize, Slice.getElem?_Usize_eq, hx,
-              List.getElem?_eq_getElem hx_lt]
-          have hgety : Slice.index_usize tmrs (UScalar.cast .Usize y) =
-              ok (tmrs.val[y.val]'hy_lt) := by
-            simp only [Slice.index_usize, Slice.getElem?_Usize_eq, hy,
-              List.getElem?_eq_getElem hy_lt]
+          have hgetx := slice_index_eq tmrs hx hx_lt
+          have hgety := slice_index_eq tmrs hy hy_lt
           simp [hgetx, hgety]
 
 private theorem ty_tmrs_ok
@@ -378,7 +280,7 @@ private theorem tmrs_abcd_ok
   unfold node.tmrs_abcd
   simp [ty_tmrs_ok hwf ha hb, ty_tmrs_ok hwf hc hd, ty_tmrs_ok hwf hp hp]
 
-private theorem ty_split_total
+theorem ty_split_total
     (tys : Slice types.TyEntry) (ty_len : Std.Usize)
     (idx tag : Std.U32) (err : node.NodeError) :
     ∃ res, node.ty_split tys ty_len idx tag err = ok res := by
@@ -390,7 +292,7 @@ private theorem ty_split_total
     · exact ⟨_, rfl⟩
     · simp only [bind_tc_ok]; split <;> exact ⟨_, rfl⟩
 
-private theorem ty_split_wf
+theorem ty_split_wf
     {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
     {ty_len : Std.Usize} {tyDenote : Fin ty_len.val → Simplicity.Ty}
     (hwf : WfTyArena tys tmrs ty_len.val tyDenote)
@@ -505,7 +407,7 @@ private theorem ty_case_split_wf
       rcases p with ⟨a, b⟩
       exact ⟨core.result.Result.Ok (a, b, c), by simp [hr1], ⟨ab, hr_spec, hr1_spec⟩⟩
 
-private theorem ty_is_unit_total
+theorem ty_is_unit_total
     (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
     ∃ b, node.ty_is_unit tys ty_len idx = ok b := by
   unfold node.ty_is_unit
@@ -514,7 +416,7 @@ private theorem ty_is_unit_total
   · exact ⟨false, rfl⟩
   · split <;> [exact ⟨false, rfl⟩; exact ⟨_, rfl⟩]
 
-private theorem ty_is_unit_wf
+theorem ty_is_unit_wf
     {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
     {ty_len : Std.Usize} {tyDenote : Fin ty_len.val → Simplicity.Ty}
     (hwf : WfTyArena tys tmrs ty_len.val tyDenote)
@@ -561,13 +463,7 @@ theorem ty_is_word_total
             · simp [WP.spec_ok]
             · split
               · simp [WP.spec_ok]
-              · have hi_add_le : iK.val + 1 ≤ U32.max := by
-                  have := n.hBounds; change n.val < 2 ^ 32 at this; rw [u32_max_eq]; omega
-                obtain ⟨i1, hi1, hi1_val⟩ :
-                    ∃ i1, (iK + 1#u32) = ok i1 ∧ i1.val = iK.val + 1 := by
-                  apply WP.spec_imp_exists
-                  step as ⟨i1, hi1_val⟩
-                  exact hi1_val
+              · obtain ⟨i1, hi1, hi1_val⟩ := u32_succ_of_lt hlt
                 change (do let i1 ← iK + 1#u32; ok (ControlFlow.cont (_, i1))) ⦃ _ ⦄
                 rw [hi1, bind_tc_ok, WP.spec_ok]
                 show i1.val ≤ n.val ∧ n.val - i1.val < n.val - iK.val
@@ -636,13 +532,7 @@ theorem ty_is_word_refines
             by_cases hlr : e.left = e.right
             · have hlr_b : (e.left != e.right) = false := by simp [hlr]
               simp only [hlr_b, Bool.false_eq_true, ↓reduceIte]
-              have hi_add_le : iK.val + 1 ≤ U32.max := by
-                have := n.hBounds; change n.val < 2 ^ 32 at this; rw [u32_max_eq]; omega
-              obtain ⟨i1, hi1, hi1_val⟩ :
-                  ∃ i1, (iK + 1#u32) = ok i1 ∧ i1.val = iK.val + 1 := by
-                apply WP.spec_imp_exists
-                step as ⟨i1, hi1_val⟩
-                exact hi1_val
+              obtain ⟨i1, hi1, hi1_val⟩ := u32_succ_of_lt hlt
               change (do let i1 ← iK + 1#u32; ok (ControlFlow.cont (e.left, i1))) ⦃ _ ⦄
               rw [hi1, bind_tc_ok, WP.spec_ok]
               show (i1.val ≤ n.val ∧
@@ -776,14 +666,8 @@ private theorem child_eq
         simp only [hidx, hlt, hlt1, hlt2, ↓reduceDIte, ↓reduceIte]
         have hn_lt : idx.val < nodes.val.length := by simp only [Slice.length] at h1; omega
         have hr_lt : idx.val < roots.val.length := by simp only [Slice.length] at h2; omega
-        have hgetn : Slice.index_usize nodes (UScalar.cast .Usize idx) =
-            ok (nodes.val[idx.val]'hn_lt) := by
-          simp only [Slice.index_usize, Slice.getElem?_Usize_eq, hcast,
-            List.getElem?_eq_getElem hn_lt]
-        have hgetr : Slice.index_usize roots (UScalar.cast .Usize idx) =
-            ok (roots.val[idx.val]'hr_lt) := by
-          simp only [Slice.index_usize, Slice.getElem?_Usize_eq, hcast,
-            List.getElem?_eq_getElem hr_lt]
+        have hgetn := slice_index_eq nodes hcast hn_lt
+        have hgetr := slice_index_eq roots hcast hr_lt
         simp [hgetn, hgetr]
 
 private theorem child_total
@@ -876,19 +760,10 @@ private theorem store_node_spec
           have : ¬ ((UScalar.cast .Usize core.num.U32.MAX).val < node_len.val) := h3
           rw [hmax_cast] at this; omega
         simp only [h3, ↓reduceIte]
-        have hlt1' : node_len.val < nodes.val.length := hlt1
-        have hlt2' : node_len.val < roots.val.length := hlt2
-        have hupd1 : Slice.update nodes node_len nd = ok (nodes.set node_len nd) := by
-          simp only [Slice.update, List.getElem?_eq_getElem hlt1', Slice.set, Slice.setAtNat]
-        have hupd2 : Slice.update roots node_len r = ok (roots.set node_len r) := by
-          simp only [Slice.update, List.getElem?_eq_getElem hlt2', Slice.set, Slice.setAtNat]
-        have hadd_le : node_len.val + 1 ≤ Usize.max := by
-          have := nodes.length_ineq; omega
-        obtain ⟨len1, hlen1, hlen1_val⟩ :
-            ∃ len1, (node_len + 1#usize) = ok len1 ∧ len1.val = node_len.val + 1 := by
-          apply WP.spec_imp_exists
-          step as ⟨len1, hlen1_val⟩
-          exact hlen1_val
+        have hupd1 := slice_update_ok nodes node_len nd hlt1
+        have hupd2 := slice_update_ok roots node_len r hlt2
+        obtain ⟨len1, hlen1, hlen1_val⟩ :=
+          usize_succ_of_index nodes node_len hlt1
         have hidx_val : (UScalar.cast .U32 node_len).val = node_len.val := by
           apply UScalar.cast_val_mod_pow_of_inBounds_eq
           rw [u32_max_eq] at hle3
@@ -1312,7 +1187,7 @@ def PushErr {J : Simplicity.Ty → Simplicity.Ty → Type}
   PrefixEq nodes roots nodes' roots' nodeLen.val ∧
   WfNodeArena jr jetId tys tmrs tyLen tyDenote nodes' roots' nodeLen.val srcIdx tgtIdx denote
 
-private theorem PushErr.of_hwf
+theorem PushErr.of_hwf
     {J : Simplicity.Ty → Simplicity.Ty → Type} {jr : Simplicity.Merkle.JetRoot J}
     {jetId : ∀ {A B : Simplicity.Ty}, J A B → Std.U32}
     {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}

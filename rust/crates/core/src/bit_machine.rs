@@ -43,8 +43,8 @@
     reason = "arenas and machine buffers are passed as flat slices, never bundled behind pointers"
 )]
 
-use crate::jets::JetError;
 use crate::jets::core::{core_jet_in_bits, core_jet_out_bits, exec_core_jet};
+use crate::jets::{self, JetError, bits_fit};
 use crate::node::{
     Node, NodeRoots, OP_ASSERTL, OP_ASSERTR, OP_CASE, OP_COMP, OP_DISCONNECT, OP_DROP, OP_FAIL,
     OP_IDEN, OP_INJL, OP_INJR, OP_JET, OP_PAIR, OP_TAKE, OP_UNIT, OP_WITNESS, OP_WORD,
@@ -144,33 +144,20 @@ fn inc(x: u32) -> Result<u32, ExecError> {
     }
 }
 
-/// Whether the cells `[0, end)` fit in `len` bytes.
-fn bits_fit(len: usize, end: u32) -> bool {
-    if end == 0 {
-        return true;
-    }
-    (((end - 1) / 8) as usize) < len
-}
-
 /// Cell `pos` of `cells`, as `0` or `1`.
 pub fn get_bit(cells: &[u8], pos: u32) -> Result<u8, ExecError> {
-    let byte = (pos / 8) as usize;
-    if byte >= cells.len() {
-        return Err(ExecError::OutOfBounds);
+    match jets::read_bit(cells, pos) {
+        Ok(b) => Ok(b),
+        Err(_) => Err(ExecError::OutOfBounds),
     }
-    Ok((cells[byte] >> (7 - pos % 8)) & 1)
 }
 
 /// Sets cell `pos` of `cells` to the low bit of `bit`.
 pub fn set_bit(cells: &mut [u8], pos: u32, bit: u8) -> Result<(), ExecError> {
-    let byte = (pos / 8) as usize;
-    if byte >= cells.len() {
-        return Err(ExecError::OutOfBounds);
+    match jets::write_bit(cells, pos, bit) {
+        Ok(()) => Ok(()),
+        Err(_) => Err(ExecError::OutOfBounds),
     }
-    let shift = 7 - pos % 8;
-    let mask = 1u8 << shift;
-    cells[byte] = (cells[byte] & !mask) | ((bit & 1) << shift);
-    Ok(())
 }
 
 /// Copies cells `[src, src + len)` of `cells` to `[dst, dst + len)`, one cell
@@ -1174,7 +1161,7 @@ mod tests {
         JET_XOR_32,
     };
     use crate::sha256::IV;
-    use crate::test_arena::{Arena, Sizes, bits, bits_of, cells_of};
+    use crate::test_arena::{Arena, JetTys, Sizes, bits, bits_of, cells_of, jet_tys};
     use crate::types::TY_UNIT;
 
     const OOB: Result<Vec<u8>, ExecError> = Err(ExecError::OutOfBounds);
@@ -1615,63 +1602,15 @@ mod tests {
         let two = a.sum(one, one);
         let w3 = a.word(3);
         let f = a.fail(one, w3);
-        let verify_wide = a.core_jet(w3, one, JET_VERIFY);
-        let verify_out = a.core_jet(two, two, JET_VERIFY);
-        let iv_short = a.core_jet(one, w3, JET_SHA_256_IV);
+        let verify_wide = a.unchecked_core_jet(w3, one, JET_VERIFY);
+        let verify_out = a.unchecked_core_jet(two, two, JET_VERIFY);
+        let iv_short = a.unchecked_core_jet(one, w3, JET_SHA_256_IV);
         assert_eq!(a.run(f, &[], &[], &[]), Err(ExecError::FailNode));
         let x = bits_of(0xff, 8);
         let bad = Err(ExecError::InvalidNode);
         assert_eq!(a.run(verify_wide, &x, &[], &[]), bad);
         assert_eq!(a.run(verify_out, &[1], &[], &[]), bad);
         assert_eq!(a.run(iv_short, &[], &[], &[]), bad);
-    }
-
-    /// Core jet types: `2`, `2^32`, `2^64`, `2^256`, `2^512`, and the
-    /// source and target types of every core jet. Each word type is the
-    /// product of the entry of its half, so values of shared types can be
-    /// paired.
-    struct JetTys {
-        two: u32,
-        w32: u32,
-        w64: u32,
-        w256: u32,
-        w512: u32,
-        /// `[(src, tgt); CORE_JET_COUNT]`.
-        arrows: [(u32, u32); CORE_JET_COUNT],
-    }
-
-    fn jet_tys(a: &mut Arena) -> JetTys {
-        let one = a.one;
-        let two = a.sum(one, one);
-        let w32 = a.word(5);
-        let w64 = a.prod(w32, w32);
-        let w256 = a.word(8);
-        let w512 = a.prod(w256, w256);
-        let two_w32 = a.prod(two, w32);
-        let two_w64 = a.prod(two, w64);
-        let w32_w64 = a.prod(w32, w64);
-        let w256_w512 = a.prod(w256, w512);
-        let arrows = [
-            (two, one),
-            (w64, two_w32),
-            (two_w64, two_w32),
-            (w64, two),
-            (w64, w32),
-            (w64, w32),
-            (w64, w32),
-            (w32_w64, w32),
-            (w32_w64, w32),
-            (one, w256),
-            (w256_w512, w256),
-        ];
-        JetTys {
-            two,
-            w32,
-            w64,
-            w256,
-            w512,
-            arrows,
-        }
     }
 
     /// For each core jet `jet : A ⊢ B`, four programs that run it at

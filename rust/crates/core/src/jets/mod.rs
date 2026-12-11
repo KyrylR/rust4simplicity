@@ -13,7 +13,7 @@
 //! writing a cell, so on error nothing is written. [`core`] implements the
 //! initial core jets on top of them.
 //!
-//! This module depends only on [`crate::sha256`]; [`crate::bit_machine`]
+//! Core jets use [`crate::sha256`], [`crate::types`] and [`crate::node`]. [`crate::bit_machine`]
 //! calls it, never the other way around.
 //!
 //! Every function is written for Hax/Charon/Aeneas extraction and binary-level
@@ -43,7 +43,7 @@ pub enum JetError {
 }
 
 /// Whether the cells `[0, end)` fit in `len` bytes.
-fn bits_fit(len: usize, end: u32) -> bool {
+pub(crate) fn bits_fit(len: usize, end: u32) -> bool {
     if end == 0 {
         return true;
     }

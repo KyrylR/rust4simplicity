@@ -10,7 +10,7 @@ panic-freedom (`*_total`) and exact functional refinement (`*_refines`) for
 every public function in `simplicity_core::analysis`:
 `is_consensus_cost_valid`, `total_frames`, `total_cells`, `node_bounds_step`,
 and `compute_bounds_into`. -/
-import SimplicityCore.Extraction
+import SimplicityCore.Verification.Common
 import SimplicityCore.Spec.Ty
 import SimplicityCore.Spec.Term
 import SimplicityCore.Spec.StaticAnalysis
@@ -20,6 +20,7 @@ import SimplicityCore.Verification.Node
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
 open RustM
+open SimplicityCore.Verification.Common
 open SimplicityCore.Verification.Types
 open SimplicityCore.Verification.Node
 
@@ -40,38 +41,6 @@ private theorem io_extra_frames_val :
 private theorem consensus_max_cost_val :
     analysis.CONSENSUS_MAX_COST.val = 4000050000 := by
   unfold analysis.CONSENSUS_MAX_COST; decide
-
-private theorem op_iden_val : node.OP_IDEN.val = 0 := by unfold node.OP_IDEN; decide
-private theorem op_unit_val : node.OP_UNIT.val = 1 := by unfold node.OP_UNIT; decide
-private theorem op_injl_val : node.OP_INJL.val = 2 := by unfold node.OP_INJL; decide
-private theorem op_injr_val : node.OP_INJR.val = 3 := by unfold node.OP_INJR; decide
-private theorem op_take_val : node.OP_TAKE.val = 4 := by unfold node.OP_TAKE; decide
-private theorem op_drop_val : node.OP_DROP.val = 5 := by unfold node.OP_DROP; decide
-private theorem op_comp_val : node.OP_COMP.val = 6 := by unfold node.OP_COMP; decide
-private theorem op_case_val : node.OP_CASE.val = 7 := by unfold node.OP_CASE; decide
-private theorem op_assertl_val : node.OP_ASSERTL.val = 8 := by unfold node.OP_ASSERTL; decide
-private theorem op_assertr_val : node.OP_ASSERTR.val = 9 := by unfold node.OP_ASSERTR; decide
-private theorem op_pair_val : node.OP_PAIR.val = 10 := by unfold node.OP_PAIR; decide
-private theorem op_disconnect_val : node.OP_DISCONNECT.val = 11 := by
-  unfold node.OP_DISCONNECT; decide
-private theorem op_witness_val : node.OP_WITNESS.val = 12 := by unfold node.OP_WITNESS; decide
-private theorem op_fail_val : node.OP_FAIL.val = 13 := by unfold node.OP_FAIL; decide
-private theorem op_word_val : node.OP_WORD.val = 14 := by unfold node.OP_WORD; decide
-private theorem op_jet_val : node.OP_JET.val = 15 := by unfold node.OP_JET; decide
-
-private theorem u32_max_eq : U32.max = 4294967295 := by simp [U32.max, U32.numBits]
-
-private theorem u32_val_le_max (x : Std.U32) : x.val ≤ U32.max := by
-  have := x.hBounds
-  change x.val < 2 ^ 32 at this
-  rw [u32_max_eq]
-  omega
-
-private theorem u32_eq_iff (a b : Std.U32) : a = b ↔ a.val = b.val := by
-  cases a; cases b; simp [UScalar.val, BitVec.toNat_eq]
-
-private theorem slice_len_ok {α : Type} (s : Slice α) :
-    core.slice.Slice.len s = ok (Slice.len s) := rfl
 
 /-! ### Exact `maxStack`, `BoundsRefines`, `BoundsFitU32`, and `JetCostsWf` -/
 
@@ -218,32 +187,6 @@ private theorem saturating_add_u32_val (x y : Std.U32) :
 private theorem saturating_add_u32_eq (x y : Std.U32) :
     core.num.U32.saturating_add x y = ok (UScalar.saturating_add x y) := rfl
 
-private theorem u32_checked_add_spec (x y : Std.U32) :
-    ∃ o, core.num.U32.checked_add x y = ok o ∧
-      if x.val + y.val ≤ U32.max then
-        ∃ w, o = core.option.Option.Some w ∧ w.val = x.val + y.val
-      else
-        o = core.option.Option.None := by
-  unfold core.num.U32.checked_add core.num.U32.overflowing_add
-    rust_primitives.arithmetic.overflowing_add_u32 UScalar.overflowing_add
-  simp only [bind_tc_ok]
-  have hov : BitVec.uaddOverflow x.bv y.bv = decide (2 ^ 32 ≤ x.val + y.val) := by
-    simp only [BitVec.uaddOverflow, UScalar.bv_toNat]
-  by_cases hle : x.val + y.val ≤ U32.max
-  · have hlt : x.val + y.val < 2 ^ 32 := by rw [u32_max_eq] at hle; omega
-    have hno : BitVec.uaddOverflow x.bv y.bv = false := by
-      rw [hov, decide_eq_false_iff_not]; omega
-    simp only [hno, ↓reduceIte, hle]
-    refine ⟨core.option.Option.Some ⟨x.bv + y.bv⟩, rfl, ⟨x.bv + y.bv⟩, rfl, ?_⟩
-    change (x.bv + y.bv).toNat = x.val + y.val
-    rw [BitVec.toNat_add]
-    exact Nat.mod_eq_of_lt hlt
-  · have hge : 2 ^ 32 ≤ x.val + y.val := by rw [u32_max_eq] at hle; omega
-    have hyes : BitVec.uaddOverflow x.bv y.bv = true := by
-      rw [hov, decide_eq_true_eq]; omega
-    simp only [hyes, ↓reduceIte, hle]
-    exact ⟨core.option.Option.None, rfl, rfl⟩
-
 /-! ### Internal helper specifications (`max`, `add`, `cost1..3`, `ty_entry`, `ty_width`, `child`) -/
 
 private theorem max_spec (a b : Std.U32) :
@@ -335,10 +278,7 @@ private theorem ty_entry_eq
         rw [Slice.len_val]; omega
       simp only [hidx, hlt, hlt2, ↓reduceDIte, ↓reduceIte]
       have hidx_lt : idx.val < tys.val.length := by simp only [Slice.length] at hlen; omega
-      have hget : Slice.index_usize tys (UScalar.cast .Usize idx) =
-          ok (tys.val[idx.val]'hidx_lt) := by
-        simp only [Slice.index_usize, Slice.getElem?_Usize_eq, hcast,
-          List.getElem?_eq_getElem hidx_lt]
+      have hget := slice_index_eq tys hcast hidx_lt
       simp [hget]
 
 private theorem ty_entry_total
@@ -450,14 +390,8 @@ private theorem child_eq
         simp only [hb, hlt_b, ↓reduceDIte, ↓reduceIte]
         have hn_lt : c.val < nodes.val.length := by simp only [Slice.length] at hn; omega
         have hb_lt : c.val < bounds.val.length := by simp only [Slice.length] at hb; omega
-        have hgetn : Slice.index_usize nodes (UScalar.cast .Usize c) =
-            ok (nodes.val[c.val]'hn_lt) := by
-          simp only [Slice.index_usize, Slice.getElem?_Usize_eq, hcast,
-            List.getElem?_eq_getElem hn_lt]
-        have hgetb : Slice.index_usize bounds (UScalar.cast .Usize c) =
-            ok (bounds.val[c.val]'hb_lt) := by
-          simp only [Slice.index_usize, Slice.getElem?_Usize_eq, hcast,
-            List.getElem?_eq_getElem hb_lt]
+        have hgetn := slice_index_eq nodes hcast hn_lt
+        have hgetb := slice_index_eq bounds hcast hb_lt
         simp [hgetn, hgetb]
 
 private theorem child_total
@@ -929,9 +863,7 @@ theorem node_bounds_step_total
     have hi_lt : i.val < nodes.val.length := by
       have : ¬ ((Slice.len nodes).val ≤ i.val) := hi
       rw [Slice.len_val, Slice.length] at this; omega
-    have hgetn : Slice.index_usize nodes i = ok (nodes.val[i.val]'hi_lt) := by
-      simp only [Slice.index_usize, Slice.getElem?_Usize_eq, List.getElem?_eq_getElem hi_lt]
-    rw [hgetn, bind_tc_ok]
+    rw [slice_index_usize_ok nodes i hi_lt, bind_tc_ok]
     set nd := nodes.val[i.val]'hi_lt
     by_cases h0 : nd.op = node.OP_IDEN
     · simp only [h0, ↓reduceIte]
@@ -1135,11 +1067,7 @@ theorem node_bounds_step_total
                                         have : ¬ ((Slice.len jet_costs).val ≤
                                             (UScalar.cast .Usize nd.aux0).val) := hj
                                         rw [Slice.len_val, Slice.length, hcast] at this; omega
-                                      have hgetj : Slice.index_usize jet_costs
-                                          (UScalar.cast .Usize nd.aux0) =
-                                          ok (jet_costs.val[nd.aux0.val]'hj_lt) := by
-                                        simp only [Slice.index_usize, Slice.getElem?_Usize_eq,
-                                          hcast, List.getElem?_eq_getElem hj_lt]
+                                      have hgetj := slice_index_eq jet_costs hcast hj_lt
                                       rw [hgetj, bind_tc_ok]
                                       obtain ⟨c, hc, _⟩ :=
                                         cost1_spec (jet_costs.val[nd.aux0.val]'hj_lt)
@@ -1192,7 +1120,7 @@ private theorem node_bounds_step_refines_aux
     show ¬ ((Slice.len nodes).val ≤ i.val)
     rw [Slice.len_val]; exact Nat.not_le_of_gt hi_nodes
   have hgetn : Slice.index_usize nodes i = ok nd := by
-    simp only [Slice.index_usize, Slice.getElem?_Usize_eq, List.getElem?_eq_getElem hi_nodes, hnd]
+    rw [slice_index_usize_ok nodes i hi_nodes, hnd]
   have hsrc_lt : nd.src_ty.val < ty_len.val := hnd_src ▸ sIdx.isLt
   have htgt_lt : nd.tgt_ty.val < ty_len.val := hnd_tgt ▸ tIdx.isLt
   have hsrc_fin : (⟨nd.src_ty.val, hsrc_lt⟩ : Fin ty_len.val) = sIdx := Fin.ext hnd_src
@@ -1734,10 +1662,7 @@ private theorem node_bounds_step_refines_aux
         rw [Slice.len_val, hcast]
         exact Nat.not_le_of_gt hj_lt
       simp only [hnotge_j, ↓reduceIte]
-      have hgetj : Slice.index_usize jet_costs (UScalar.cast .Usize nd.aux0) =
-          ok (jet_costs.val[(jetId j).val]'hj_lt) := by
-        simp only [Slice.index_usize, Slice.getElem?_Usize_eq, hcast,
-          List.getElem?_eq_getElem hj_lt]
+      have hgetj := slice_index_eq jet_costs hcast hj_lt
       obtain ⟨c, hc, hc_val⟩ := cost1_spec (jet_costs.val[(jetId j).val]'hj_lt)
       simp only [hgetj, hc, leaf_eq, bind_tc_ok]
       refine ⟨_, rfl, ⟨?_, ?_, ?_, ?_⟩, ?_⟩
@@ -1832,16 +1757,9 @@ theorem compute_bounds_into_total
                   have hi_blt : iK.val < boundsK.val.length := by
                     have : ¬ ((Slice.len boundsK).val ≤ iK.val) := hge
                     rw [Slice.len_val, Slice.length] at this; omega
-                  have hupd : Slice.update boundsK iK b = ok (boundsK.set iK b) := by
-                    simp only [Slice.update, List.getElem?_eq_getElem hi_blt,
-                      Slice.set, Slice.setAtNat]
-                  have hadd_le : iK.val + 1 ≤ Usize.max := by
-                    have := boundsK.length_ineq; omega
-                  obtain ⟨i1, hi1, hi1_val⟩ :
-                      ∃ i1, (iK + 1#usize) = ok i1 ∧ i1.val = iK.val + 1 := by
-                    apply WP.spec_imp_exists
-                    step as ⟨i1, hi1_val⟩
-                    exact hi1_val
+                  have hupd := slice_update_ok boundsK iK b hi_blt
+                  obtain ⟨i1, hi1, hi1_val⟩ :=
+                    usize_succ_of_index boundsK iK hi_blt
                   rw [hupd, bind_tc_ok, hi1, bind_tc_ok, WP.spec_ok]
                   show i1.val ≤ node_len.val ∧ node_len.val - i1.val < node_len.val - iK.val
                   exact ⟨by omega, by omega⟩
@@ -1937,16 +1855,9 @@ theorem compute_bounds_into_refines
             show ¬ ((Slice.len boundsK).val ≤ iK.val)
             rw [Slice.len_val, Slice.length]; exact Nat.not_le_of_gt hi_blt
           simp only [hnotge, ↓reduceIte]
-          have hupd : Slice.update boundsK iK b = ok (boundsK.set iK b) := by
-            simp only [Slice.update, List.getElem?_eq_getElem hi_blt,
-              Slice.set, Slice.setAtNat]
-          have hadd_le : iK.val + 1 ≤ Usize.max := by
-            have := boundsK.length_ineq; omega
-          obtain ⟨i1, hi1, hi1_val⟩ :
-              ∃ i1, (iK + 1#usize) = ok i1 ∧ i1.val = iK.val + 1 := by
-            apply WP.spec_imp_exists
-            step as ⟨i1, hi1_val⟩
-            exact hi1_val
+          have hupd := slice_update_ok boundsK iK b hi_blt
+          obtain ⟨i1, hi1, hi1_val⟩ :=
+            usize_succ_of_index boundsK iK hi_blt
           rw [hupd, bind_tc_ok, hi1, bind_tc_ok, WP.spec_ok]
           dsimp only
           have hlen1 : (boundsK.set iK b).length = bounds.length := by

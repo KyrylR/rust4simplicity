@@ -13,20 +13,22 @@ Provides:
 - exact metadata refinement (`core_jet_in_bits`, `core_jet_out_bits`,
   `core_jet_cost`, `core_jet_cmr`) and table consistency (`core_jet_costs_getElem`,
   `core_jet_cmrs_getElem`);
+- checked structural arrow and arena preservation for `node_push_core_jet`;
 - exact refinement for all 9 pure leaf functions (`jet_add_32`, `jet_full_add_32`,
   `jet_eq_32`, `jet_and_32`, `jet_or_32`, `jet_xor_32`, `jet_ch_32`, `jet_maj_32`,
   `jet_sha_256_block`), reusing `Verification.Sha256` directly;
 - headline `exec_core_jet_refines` covering all 11 core jets (both succeeding and
   aborting runs, with exact output encoding and frame preservation) plus
   unconditional `exec_core_jet_total`. -/
-import SimplicityCore.Extraction
+import SimplicityCore.Verification.Common
 import SimplicityCore.Spec.Translate
 import SimplicityCore.Spec.Jets.Core
-import SimplicityCore.Verification.Sha256
+import SimplicityCore.Verification.Node
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
 open RustM
+open SimplicityCore.Verification.Common
 open SimplicityCore.Verification.Sha256
 
 namespace SimplicityCore.Verification.Jets
@@ -34,73 +36,6 @@ namespace SimplicityCore.Verification.Jets
 open simplicity_core
 
 /-! ### 1. Scalar & array helpers -/
-
-private theorem u32_max_eq : U32.max = 4294967295 := by simp [U32.max, U32.numBits]
-
-private theorem u32_val_le_max (x : Std.U32) : x.val ≤ U32.max := by
-  have := x.hBounds; change x.val < 2 ^ 32 at this; rw [u32_max_eq]; omega
-
-private theorem u32_max_val : core.num.U32.MAX.val = 4294967295 := by
-  unfold core.num.U32.MAX; decide
-
-private theorem u32_eq_iff (a b : Std.U32) : a = b ↔ a.val = b.val := by
-  cases a; cases b; simp [UScalar.val, BitVec.toNat_eq]
-
-private theorem u8_eq_iff (a b : Std.U8) : a = b ↔ a.bv = b.bv := by
-  cases a; cases b; simp
-
-private theorem slice_len_ok {α : Type} (s : Slice α) :
-    core.slice.Slice.len s = ok (Slice.len s) := rfl
-
-private theorem u32_checked_add_spec (x y : Std.U32) :
-    ∃ o, core.num.U32.checked_add x y = ok o ∧
-      if x.val + y.val ≤ U32.max then
-        ∃ w, o = core.option.Option.Some w ∧ w.val = x.val + y.val
-      else
-        o = core.option.Option.None := by
-  unfold core.num.U32.checked_add core.num.U32.overflowing_add
-    rust_primitives.arithmetic.overflowing_add_u32 UScalar.overflowing_add
-  simp only [bind_tc_ok]
-  have hov : BitVec.uaddOverflow x.bv y.bv = decide (2 ^ 32 ≤ x.val + y.val) := by
-    simp only [BitVec.uaddOverflow, UScalar.bv_toNat]
-  by_cases hle : x.val + y.val ≤ U32.max
-  · have hlt : x.val + y.val < 2 ^ 32 := by rw [u32_max_eq] at hle; omega
-    have hno : BitVec.uaddOverflow x.bv y.bv = false := by
-      rw [hov, decide_eq_false_iff_not]; omega
-    simp only [hno, ↓reduceIte, hle]
-    refine ⟨core.option.Option.Some ⟨x.bv + y.bv⟩, rfl, ⟨x.bv + y.bv⟩, rfl, ?_⟩
-    change (x.bv + y.bv).toNat = x.val + y.val
-    rw [BitVec.toNat_add]; exact Nat.mod_eq_of_lt hlt
-  · have hyes : BitVec.uaddOverflow x.bv y.bv = true := by
-      rw [hov, decide_eq_true_eq]; rw [u32_max_eq] at hle; omega
-    simp only [hyes, ↓reduceIte, hle]
-    exact ⟨core.option.Option.None, rfl, rfl⟩
-
-private theorem u32_add_ok {x y : Std.U32} (h : x.val + y.val ≤ U32.max) :
-    ∃ z, (x + y) = ok z ∧ z.val = x.val + y.val :=
-  WP.spec_imp_exists (by step as ⟨z, hz⟩; exact hz)
-
-private theorem u32_sub_ok {x y : Std.U32} (h : y.val ≤ x.val) :
-    ∃ z, (x - y) = ok z ∧ z.val = x.val - y.val :=
-  WP.spec_imp_exists (by step as ⟨z, hz⟩; exact hz)
-
-private theorem u32_div_ok (x : Std.U32) {y : Std.U32} (hy : 0 < y.val) :
-    ∃ z, (x / y) = ok z ∧ z.val = x.val / y.val :=
-  WP.spec_imp_exists (by step as ⟨z, hz⟩; exact hz)
-
-private theorem u32_rem_ok (x : Std.U32) {y : Std.U32} (hy : 0 < y.val) :
-    ∃ z, (x % y) = ok z ∧ z.val = x.val % y.val :=
-  WP.spec_imp_exists (by step as ⟨z, hz⟩; exact hz)
-
-private theorem usize_add_ok {x y : Std.Usize} (h : x.val + y.val ≤ Usize.max) :
-    ∃ z, (x + y) = ok z ∧ z.val = x.val + y.val :=
-  WP.spec_imp_exists (by step as ⟨z, hz⟩; exact hz)
-
-private theorem usize_small_le_max {n : Nat} (h : n ≤ 4294967295) : n ≤ Usize.max := by
-  rcases Usize.bounds_eq with h1 | h1 <;> rw [h1]
-  · rw [u32_max_eq]; exact h
-  · have : U64.max = 18446744073709551615 := by simp [U64.max, U64.numBits]
-    rw [this]; omega
 
 private theorem u32_shl_ok (x s : Std.U32) (hs : s.val < 32) :
     (x <<< s) = ok ⟨x.bv.shiftLeft s.val⟩ := by
@@ -111,18 +46,6 @@ private theorem u32_shr_ok (x s : Std.U32) (hs : s.val < 32) :
     (x >>> s) = ok ⟨x.bv.ushiftRight s.val⟩ := by
   show UScalar.shiftRight_UScalar _ s = _
   unfold UScalar.shiftRight_UScalar UScalar.shiftRight; simp [UScalarTy.numBits, hs]
-
-private theorem array_index_eq {α : Type} {n : Std.Usize} (a : Array α n) (i : Std.Usize)
-    (hi : i.val < n.val) :
-    Array.index_usize a i = ok (a.val[i.val]'(by rw [Array.length_eq]; exact hi)) := by
-  have hlt : i.val < a.val.length := by rw [Array.length_eq]; exact hi
-  simp only [Array.index_usize, Array.getElem?_Usize_eq, List.getElem?_eq_getElem hlt]
-
-private theorem array_update_eq {α : Type} {n : Std.Usize} (a : Array α n) (i : Std.Usize)
-    (x : α) (hi : i.val < n.val) :
-    Array.update a i x = ok (a.set i x) := by
-  have hlt : i.val < a.val.length := by rw [Array.length_eq]; exact hi
-  simp only [Array.update, Array.getElem?_Usize_eq, List.getElem?_eq_getElem hlt]; rfl
 
 private theorem wrapping_add_no_wrap {x y : Std.U32} (h : x.val + y.val ≤ U32.max) :
     ∃ z, core.num.U32.wrapping_add x y = ok z ∧ z.val = x.val + y.val := by
@@ -409,7 +332,7 @@ private theorem hash256_toBytes_getElem (h : Simplicity.Hash256) (i : Nat) (hi :
   | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 => rfl
   | _ + 32 => omega
 
-private theorem hash256_toBitVec_byte (h : Simplicity.Hash256) (i : Nat) (hi : i < 32)
+theorem hash256_toBitVec_byte (h : Simplicity.Hash256) (i : Nat) (hi : i < 32)
     (k : Nat) (hk : k < 8) :
     h.toBitVec.getLsbD (255 - (8 * i + k)) =
       (h.toBytes[i]'(by rw [Simplicity.Hash256.toBytes_length]; exact hi)).getLsbD (7 - k) := by
@@ -490,8 +413,7 @@ theorem read_bit_refines (cells : Slice Std.U8) (pos : Std.U32) :
     have hnotge : ¬ (UScalar.cast .Usize i ≥ Slice.len cells) := by
       show ¬ ((Slice.len cells).val ≤ (UScalar.cast .Usize i).val); rw [Slice.len_val, hcast]; omega
     simp only [hlt, hnotge, ↓reduceIte]
-    have hget : Slice.index_usize cells (UScalar.cast .Usize i) = ok (cells.val[pos.val / 8]'hdiv) := by
-      simp only [Slice.index_usize, Slice.getElem?_Usize_eq, hcast, List.getElem?_eq_getElem hdiv]
+    have hget := slice_index_eq cells hcast hdiv
     obtain ⟨i3, hi3, hi3_val⟩ := u32_rem_ok pos (y := 8#u32) (by decide)
     obtain ⟨i4, hi4, hi4_val⟩ := u32_sub_ok (x := 7#u32) (y := i3) (by
       change i3.val ≤ 7; rw [hi3_val]; change pos.val % 8 ≤ 7; omega)
@@ -545,8 +467,7 @@ theorem write_bit_refines (cells : Slice Std.U8) (pos : Std.U32) (bit : Std.U8) 
     have hshl2 : ((bit &&& 1#u8) <<< shift) = ok ⟨(bit &&& 1#u8).bv.shiftLeft shift.val⟩ := by
       show UScalar.shiftLeft_UScalar _ shift = _
       unfold UScalar.shiftLeft_UScalar UScalar.shiftLeft; simp [UScalarTy.numBits, hshift_lt]
-    have hget : Slice.index_usize cells (UScalar.cast .Usize i) = ok (cells.val[pos.val / 8]'hdiv) := by
-      simp only [Slice.index_usize, Slice.getElem?_Usize_eq, hcast, List.getElem?_eq_getElem hdiv]
+    have hget := slice_index_eq cells hcast hdiv
     set newByte : Std.U8 :=
       (cells.val[pos.val / 8]'hdiv &&& ~~~ (⟨(1#u8).bv.shiftLeft shift.val⟩ : Std.U8)) |||
       (⟨(bit &&& 1#u8).bv.shiftLeft shift.val⟩ : Std.U8)
@@ -1071,6 +992,217 @@ theorem core_jet_cmr_refines {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B) 
     ∃ arr, jets.core.core_jet_cmr (coreJetId j) = ok (core.result.Result.Ok arr) ∧
       toBytesList arr = j.cmr.toBytes :=
   ⟨_, core_table_refines jets.core.CORE_JET_CMRS j, core_jet_cmrs_getElem j⟩
+
+/-! ### Checked core jet construction -/
+
+section CoreNodes
+
+open SimplicityCore.Verification.Types SimplicityCore.Verification.Node
+open Simplicity (CoreJet Ty)
+
+private def jetTy : jets.core.JetType → Ty
+  | .Unit => .unit
+  | .Word n => .word n.val
+  | .Pair m n => .prod (.word m.val) (.word n.val)
+
+/-- Source and target descriptors from the extracted core catalog. -/
+def arrowAt (i : Nat) (hi : i < 11) :=
+  jets.core.CORE_JET_ARROWS.val[i]'(by rw [jets.core.CORE_JET_ARROWS.property]; exact hi)
+
+private theorem catalog (i : Nat) (hi : i < 11) :
+    ∃ j : CoreJet (jetTy (arrowAt i hi).1) (jetTy (arrowAt i hi).2), j.id = i := by
+  unfold arrowAt jets.core.CORE_JET_ARROWS
+  match i with
+  | 0 => exact ⟨.verify, rfl⟩
+  | 1 => exact ⟨.add32, rfl⟩
+  | 2 => exact ⟨.fullAdd32, rfl⟩
+  | 3 => exact ⟨.eq32, rfl⟩
+  | 4 => exact ⟨.and32, rfl⟩
+  | 5 => exact ⟨.or32, rfl⟩
+  | 6 => exact ⟨.xor32, rfl⟩
+  | 7 => exact ⟨.ch32, rfl⟩
+  | 8 => exact ⟨.maj32, rfl⟩
+  | 9 => exact ⟨.sha256Iv, rfl⟩
+  | 10 => exact ⟨.sha256Block, rfl⟩
+  | _ + 11 => omega
+
+variable {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
+  {ty_len : Std.Usize} {d : Fin ty_len.val → Ty}
+
+private theorem matches_type_total (tys : Slice types.TyEntry) (len : Std.Usize)
+    (idx : Std.U32) (t : jets.core.JetType) :
+    ∃ b, jets.core.matches_type tys len idx t = ok b := by
+  cases t with
+  | Unit => exact ty_is_unit_total tys len idx
+  | Word n => exact ty_is_word_total tys len idx n
+  | Pair m n =>
+    obtain ⟨r, hr⟩ := ty_split_total tys len idx types.TY_PROD node.NodeError.InvalidType
+    simp only [jets.core.matches_type, hr, bind_tc_ok]
+    rcases r with ⟨l, r⟩ | _
+    · obtain ⟨b, hb⟩ := ty_is_word_total tys len l m
+      obtain ⟨c, hc⟩ := ty_is_word_total tys len r n
+      change ∃ b, (do let t ← node.ty_is_word tys len l m
+                      if t then node.ty_is_word tys len r n else ok false) = ok b
+      cases b <;> simp [hb, hc]
+    · exact ⟨_, rfl⟩
+
+/-- Required arena representation, including the shared halves of word types. -/
+def IsJetType (wf : WfTyArena tys tmrs ty_len.val d) (idx : Std.U32) :
+    jets.core.JetType → Prop
+  | .Unit => ∃ h : idx.val < ty_len.val, d ⟨idx.val, h⟩ = .unit
+  | .Word n => TyIsWord tys ty_len.val wf.len_le_tys idx n.val
+  | .Pair m n => ∃ l r, IsTyTag tys ty_len.val wf.len_le_tys idx types.TY_PROD l r ∧
+      TyIsWord tys ty_len.val wf.len_le_tys l m.val ∧ TyIsWord tys ty_len.val wf.len_le_tys r n.val
+
+private theorem matches_type_iff (wf : WfTyArena tys tmrs ty_len.val d)
+    (idx : Std.U32) (t : jets.core.JetType) :
+    jets.core.matches_type tys ty_len idx t = ok true ↔ IsJetType wf idx t := by
+  cases t with
+  | Unit =>
+    obtain ⟨b, hb, hs⟩ := ty_is_unit_wf wf idx
+    simpa only [jets.core.matches_type, hb, ok.injEq, IsJetType] using hs
+  | Word n =>
+    obtain ⟨b, hb, hs, _⟩ := ty_is_word_refines wf idx n
+    simp only [jets.core.matches_type, hb, ok.injEq, IsJetType, hs]
+  | Pair m n =>
+    obtain ⟨r, hr, hs⟩ := ty_split_wf wf idx types.TY_PROD node.NodeError.InvalidType
+    simp only [jets.core.matches_type, hr, bind_tc_ok, IsJetType]
+    rcases r with ⟨l, r⟩ | _
+    · obtain ⟨b, hb, hl, _⟩ := ty_is_word_refines wf l m
+      obtain ⟨c, hc, hr, _⟩ := ty_is_word_refines wf r n
+      have ht : IsTyTag tys ty_len.val wf.len_le_tys idx types.TY_PROD l r := hs
+      change (do let t ← node.ty_is_word tys ty_len l m
+                 if t then node.ty_is_word tys ty_len r n else ok false) = ok true ↔ _
+      simp only [hb, hc, bind_tc_ok]
+      constructor
+      · intro h
+        split at h
+        · exact ⟨l, r, ht, hl.mp ‹_›, hr.mp (ok.inj h)⟩
+        · cases h
+      · rintro ⟨_, _, ht', hl', hr'⟩
+        obtain ⟨rfl, rfl⟩ := ht.unique ht'
+        simp [hl.mpr hl', hr.mpr hr']
+    · change ok false = ok true ↔ _
+      exact ⟨(by intro h; cases h), fun ⟨l, r, ht, _⟩ => False.elim (hs l r ht)⟩
+
+private theorem IsJetType.denote {wf : WfTyArena tys tmrs ty_len.val d} {idx : Std.U32}
+    {t : jets.core.JetType} (ht : IsJetType wf idx t) :
+    ∃ h : idx.val < ty_len.val, d ⟨idx.val, h⟩ = jetTy t := by
+  cases t with
+  | Unit => exact ht
+  | Word n => exact TyIsWord.denote_eq wf _ _ ht
+  | Pair m n =>
+    obtain ⟨l, r, hp, hl, hr⟩ := ht
+    obtain ⟨h, _, _, hd⟩ := hp.prod_denote wf
+    obtain ⟨_, ha⟩ := TyIsWord.denote_eq wf _ _ hl
+    obtain ⟨_, hb⟩ := TyIsWord.denote_eq wf _ _ hr
+    exact ⟨h, by rw [hd, ha, hb]; rfl⟩
+
+private def cmrAt (i : Nat) (hi : i < 11) :=
+  jets.core.CORE_JET_CMRS.val[i]'(by rw [jets.core.CORE_JET_CMRS.property]; exact hi)
+
+private theorem push_cases (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+    (len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+    (n : Std.Usize) (src tgt id : Std.U32) :
+    let call := jets.core.node_push_core_jet tys tmrs len nodes roots n src tgt id
+    let valid := fun hi : id.val < 11 =>
+      jets.core.matches_type tys len src (arrowAt _ hi).1 = ok true ∧
+      jets.core.matches_type tys len tgt (arrowAt _ hi).2 = ok true
+    (call = ok (core.result.Result.Err node.NodeError.InvalidType, nodes, roots, n) ∧
+      ∀ hi, ¬ valid hi) ∨
+    ∃ hi, valid hi ∧ call = node.node_push_jet tys tmrs len nodes roots n src tgt id (cmrAt _ hi) := by
+  dsimp only
+  unfold jets.core.node_push_core_jet
+  rw [core_index_refines]
+  split
+  · rename_i hi
+    have hidx : (UScalar.cast .Usize id).val < (11#usize).val := by
+      rw [U32.cast_Usize_val_eq]; exact hi
+    simp only [bind_tc_ok, array_index_eq _ _ hidx, U32.cast_Usize_val_eq]
+    obtain ⟨bs, hs⟩ := matches_type_total tys len src (arrowAt _ hi).1
+    obtain ⟨bt, ht⟩ := matches_type_total tys len tgt (arrowAt _ hi).2
+    unfold arrowAt at hs ht ⊢
+    generalize ha : jets.core.CORE_JET_ARROWS.val[id.val]'(by
+      rw [jets.core.CORE_JET_ARROWS.property]; exact hi) = pair at hs ht ⊢
+    rcases pair with ⟨a, b⟩
+    cases bs <;> cases bt <;> simp [hs, ht, cmrAt, hi, ha]
+  · rename_i hi
+    exact .inl ⟨rfl, fun h => (hi h).elim⟩
+
+/-- Even malformed arenas cannot cause a panic or a partial update on failure. -/
+theorem node_push_core_jet_total
+    (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize)) (ty_len : Std.Usize)
+    (nodes : Slice node.Node) (roots : Slice node.NodeRoots) (node_len : Std.Usize)
+    (src tgt id : Std.U32) :
+    ∃ res ns rs n, jets.core.node_push_core_jet tys tmrs ty_len nodes roots node_len src tgt id =
+      ok (res, ns, rs, n) ∧
+      (∀ e, res = core.result.Result.Err e → ns = nodes ∧ rs = roots ∧ n = node_len) := by
+  rcases push_cases tys tmrs ty_len nodes roots node_len src tgt id with
+    ⟨he, _⟩ | ⟨hi, _, he⟩
+  · exact ⟨_, _, _, _, he, fun _ _ => ⟨rfl, rfl, rfl⟩⟩
+  · rw [he]
+    exact node_push_jet_total _ _ _ _ _ _ _ _ _ _
+
+/-- Both concrete type indices match the catalog entry at this ID. -/
+def HasCoreArrow (wf : WfTyArena tys tmrs ty_len.val d) (src tgt id : Std.U32) : Prop :=
+  ∃ hi : id.val < 11, IsJetType wf src (arrowAt _ hi).1 ∧ IsJetType wf tgt (arrowAt _ hi).2
+
+/-- A successful push identifies the typed jet and binds its ID and CMR to the
+new node. Failure means either an invalid arrow/ID or insufficient capacity. -/
+theorem node_push_core_jet_refines (ty_len node_len : Std.Usize)
+    {d : Fin ty_len.val → Ty} {nodes : Slice node.Node} {roots : Slice node.NodeRoots}
+    {si ti : Fin node_len.val → Fin ty_len.val}
+    {terms : (i : Fin node_len.val) → Simplicity.Term CoreJet (d (si i)) (d (ti i))}
+    (wf : WfNodeArena CoreJet.jetRoot coreJetId tys tmrs ty_len.val d nodes roots node_len.val si ti terms)
+    (src tgt id : Std.U32) :
+    ∃ res ns rs n, jets.core.node_push_core_jet tys tmrs ty_len nodes roots node_len src tgt id =
+      ok (res, ns, rs, n) ∧
+      match res with
+      | core.result.Result.Ok idx =>
+        ∃ (hs : src.val < ty_len.val) (ht : tgt.val < ty_len.val)
+          (j : CoreJet (d ⟨src.val, hs⟩) (d ⟨tgt.val, ht⟩)),
+          j.id = id.val ∧
+          (∃ h : idx.val < rs.length, toBytesList (rs.val[idx.val]'h).cmr = j.cmr.toBytes) ∧
+          PushOk CoreJet.jetRoot coreJetId tys tmrs ty_len.val d nodes roots node_len.val si ti terms
+            idx ns rs n
+            { op := node.OP_JET, left := 0#u32, right := 0#u32,
+              src_ty := src, tgt_ty := tgt, aux0 := id, aux1 := 0#u32, aux2 := 0#u32 }
+            ⟨src.val, hs⟩ ⟨tgt.val, ht⟩ (.jet j)
+      | core.result.Result.Err _ =>
+        ¬ (HasCoreArrow wf.wf_ty src tgt id ∧ HasCapacity nodes roots node_len) ∧
+        PushErr CoreJet.jetRoot coreJetId tys tmrs ty_len.val d nodes roots node_len si ti terms
+          ns rs n := by
+  rcases push_cases tys tmrs ty_len nodes roots node_len src tgt id with
+    ⟨he, hn⟩ | ⟨hi, ⟨hs, ht⟩, he⟩
+  · refine ⟨_, _, _, _, he, ?_, PushErr.of_hwf wf⟩
+    rintro ⟨⟨hi, hs, ht⟩, _⟩
+    exact hn hi ⟨(matches_type_iff wf.wf_ty _ _).mpr hs, (matches_type_iff wf.wf_ty _ _).mpr ht⟩
+  obtain ⟨hsrc, ha⟩ := ((matches_type_iff wf.wf_ty _ _).mp hs).denote
+  obtain ⟨htgt, hb⟩ := ((matches_type_iff wf.wf_ty _ _).mp ht).denote
+  obtain ⟨j, hj⟩ : ∃ j : CoreJet (d ⟨src.val, hsrc⟩) (d ⟨tgt.val, htgt⟩), j.id = id.val := by
+    rw [ha, hb]; exact catalog _ hi
+  have hc : toBytesList (cmrAt id.val hi) = j.cmr.toBytes := by
+    simpa only [cmrAt, hj] using core_jet_cmrs_getElem j
+  obtain ⟨res, ns, rs, n, hp, hp'⟩ := node_push_jet_refines ty_len node_len wf src tgt id
+    (cmrAt _ hi) (fun _ _ => j) (fun _ _ => hc)
+    (fun _ _ => UScalar.eq_of_val_eq ((coreJetId_val j).trans hj).symm)
+  refine ⟨res, ns, rs, n, he.trans hp, ?_⟩
+  cases res with
+  | Err _ => exact ⟨fun ⟨_, h⟩ => hp'.1 ⟨hsrc, htgt, h⟩, hp'.2⟩
+  | Ok idx =>
+    obtain ⟨_, _, push⟩ := hp'
+    refine ⟨hsrc, htgt, j, hj, ?_, push⟩
+    obtain ⟨hlen, si', ti', terms', hidx, _, _, _, hsi, hti, hterm, hwf⟩ := push
+    have hlt : node_len.val < n.val := by omega
+    have hr := (hwf.entry_wf ⟨node_len.val, hlt⟩).2.2.2.2.2.1
+    rw [hidx]
+    refine ⟨Nat.lt_of_lt_of_le hlt hwf.len_le_roots, hr.trans ?_⟩
+    have ht' : terms' ⟨node_len.val, hlt⟩ =
+        castTerm (congrArg d hsi.symm) (congrArg d hti.symm) (.jet j) :=
+      eq_of_heq (hterm.trans (castTerm_heq _ _ _).symm)
+    rw [ht', cmr_castTerm]; rfl
+
+end CoreNodes
 
 /-! ### 6. Pure leaf jet functions: refinement and panic-freedom -/
 

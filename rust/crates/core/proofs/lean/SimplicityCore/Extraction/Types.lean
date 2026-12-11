@@ -102,6 +102,15 @@ structure bit_machine.Regs where
   write_len : Std.U32
   stack_len : Std.U32
 
+/-- [simplicity_core::jets::JetError]
+    Source: 'crates/core/src/jets/mod.rs', lines 36:0-43:1
+    Visibility: public -/
+@[discriminant u8 [1,2,3]]
+inductive jets.JetError where
+| OutOfBounds : jets.JetError
+| Failed : jets.JetError
+| Unsupported : jets.JetError
+
 /-- [simplicity_core::node::NodeRoots]
     Source: 'crates/core/src/node.rs', lines 123:0-132:1
     Visibility: public -/
@@ -111,14 +120,13 @@ structure node.NodeRoots where
   ihr : Array Std.U8 32#usize
   amr : Array Std.U8 32#usize
 
-/-- [simplicity_core::jets::JetError]
-    Source: 'crates/core/src/jets/mod.rs', lines 36:0-43:1
-    Visibility: public -/
-@[discriminant u8 [1,2,3]]
-inductive jets.JetError where
-| OutOfBounds : jets.JetError
-| Failed : jets.JetError
-| Unsupported : jets.JetError
+/-- [simplicity_core::jets::core::JetType]
+    Source: 'crates/core/src/jets/core.rs', lines 204:0-208:1 -/
+@[discriminant isize]
+inductive jets.core.JetType where
+| Unit : jets.core.JetType
+| Word : Std.U32 → jets.core.JetType
+| Pair : Std.U32 → Std.U32 → jets.core.JetType
 
 /-- [simplicity_core::node::NodeError]
     Source: 'crates/core/src/node.rs', lines 138:0-154:1
