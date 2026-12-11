@@ -26,6 +26,2498 @@ noncomputable section
 
 namespace simplicity_core
 
+/-- [simplicity_core::analysis::COST_OVERHEAD]
+    Source: 'crates/core/src/analysis.rs', lines 58:0-58:35
+    Visibility: public -/
+@[global_simps, irreducible] def analysis.COST_OVERHEAD : Std.U32 := 100#u32
+
+/-- [simplicity_core::analysis::IO_EXTRA_FRAMES]
+    Source: 'crates/core/src/analysis.rs', lines 60:0-60:35
+    Visibility: public -/
+@[global_simps, irreducible] def analysis.IO_EXTRA_FRAMES : Std.U32 := 2#u32
+
+/-- [simplicity_core::analysis::CONSENSUS_MAX_COST]
+    Source: 'crates/core/src/analysis.rs', lines 62:0-62:50
+    Visibility: public -/
+@[global_simps, irreducible]
+def analysis.CONSENSUS_MAX_COST : Std.U32 := 4000050000#u32
+
+/-- [simplicity_core::analysis::{impl core::clone::Clone for simplicity_core::analysis::NodeBounds}::clone]:
+    Source: 'crates/core/src/analysis.rs', lines 65:9-65:14
+    Visibility: public -/
+def analysis.NodeBounds.Insts.CoreCloneClone.clone
+  (self : analysis.NodeBounds) : RustM analysis.NodeBounds := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::analysis::{impl core::clone::Clone for simplicity_core::analysis::NodeBounds}]
+    Source: 'crates/core/src/analysis.rs', lines 65:9-65:14 -/
+@[reducible]
+impl_def analysis.NodeBounds.Insts.CoreCloneClone : core.clone.Clone
+  analysis.NodeBounds := {
+  clone := analysis.NodeBounds.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    analysis.NodeBounds.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::analysis::{impl core::marker::Copy for simplicity_core::analysis::NodeBounds}]
+    Source: 'crates/core/src/analysis.rs', lines 65:16-65:20 -/
+@[reducible]
+def analysis.NodeBounds.Insts.CoreMarkerCopy : core.marker.Copy
+  analysis.NodeBounds := {
+  cloneCloneInst := analysis.NodeBounds.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::analysis::{impl core::clone::Clone for simplicity_core::analysis::AnalysisError}::clone]:
+    Source: 'crates/core/src/analysis.rs', lines 80:9-80:14
+    Visibility: public -/
+def analysis.AnalysisError.Insts.CoreCloneClone.clone
+  (self : analysis.AnalysisError) : RustM analysis.AnalysisError := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::analysis::{impl core::clone::Clone for simplicity_core::analysis::AnalysisError}]
+    Source: 'crates/core/src/analysis.rs', lines 80:9-80:14 -/
+@[reducible]
+impl_def analysis.AnalysisError.Insts.CoreCloneClone : core.clone.Clone
+  analysis.AnalysisError := {
+  clone := analysis.AnalysisError.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    analysis.AnalysisError.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::analysis::{impl core::marker::Copy for simplicity_core::analysis::AnalysisError}]
+    Source: 'crates/core/src/analysis.rs', lines 80:16-80:20 -/
+@[reducible]
+def analysis.AnalysisError.Insts.CoreMarkerCopy : core.marker.Copy
+  analysis.AnalysisError := {
+  cloneCloneInst := analysis.AnalysisError.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::analysis::max]:
+    Source: 'crates/core/src/analysis.rs', lines 100:0-102:1 -/
+def analysis.max (a : Std.U32) (b : Std.U32) : RustM Std.U32 := do
+  if a > b
+  then ok a
+  else ok b
+
+/-- [simplicity_core::analysis::add]:
+    Source: 'crates/core/src/analysis.rs', lines 105:0-110:1 -/
+def analysis.add
+  (a : Std.U32) (b : Std.U32) :
+  RustM (core.result.Result Std.U32 analysis.AnalysisError)
+  := do
+  let o ← core.num.U32.checked_add a b
+  match o with
+  | core.option.Option.None =>
+    ok (core.result.Result.Err analysis.AnalysisError.Overflow)
+  | core.option.Option.Some s => ok (core.result.Result.Ok s)
+
+/-- [simplicity_core::analysis::cost1]:
+    Source: 'crates/core/src/analysis.rs', lines 113:0-115:1 -/
+def analysis.cost1 (a : Std.U32) : RustM Std.U32 := do
+  core.num.U32.saturating_add analysis.COST_OVERHEAD a
+
+/-- [simplicity_core::analysis::cost2]:
+    Source: 'crates/core/src/analysis.rs', lines 118:0-120:1 -/
+def analysis.cost2 (a : Std.U32) (b : Std.U32) : RustM Std.U32 := do
+  let i ← analysis.cost1 a
+  core.num.U32.saturating_add i b
+
+/-- [simplicity_core::analysis::cost3]:
+    Source: 'crates/core/src/analysis.rs', lines 123:0-125:1 -/
+def analysis.cost3
+  (a : Std.U32) (b : Std.U32) (c : Std.U32) : RustM Std.U32 := do
+  let i ← analysis.cost2 a b
+  core.num.U32.saturating_add i c
+
+/-- [simplicity_core::analysis::leaf]:
+    Source: 'crates/core/src/analysis.rs', lines 128:0-135:1 -/
+def analysis.leaf
+  (extra_cells : Std.U32) (cost : Std.U32) : RustM analysis.NodeBounds := do
+  ok { extra_cells, extra_frames := 0#u32, cost, max_stack := 1#u32 }
+
+/-- [simplicity_core::types::TY_PROD]
+    Source: 'crates/core/src/types.rs', lines 31:0-31:27
+    Visibility: public -/
+@[global_simps, irreducible] def types.TY_PROD : Std.U32 := 2#u32
+
+/-- [simplicity_core::analysis::ty_entry]:
+    Source: 'crates/core/src/analysis.rs', lines 139:0-155:1 -/
+def analysis.ty_entry
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
+  RustM (core.result.Result types.TyEntry analysis.AnalysisError)
+  := do
+  let i ← lift (UScalar.cast .Usize idx)
+  let i1 ← core.slice.Slice.len tys
+  if ty_len > i1
+  then ok (core.result.Result.Err analysis.AnalysisError.OutOfBounds)
+  else
+    if i >= ty_len
+    then ok (core.result.Result.Err analysis.AnalysisError.InvalidType)
+    else
+      if i >= i1
+      then ok (core.result.Result.Err analysis.AnalysisError.OutOfBounds)
+      else
+        let e ← Slice.index_usize tys i
+        if e.tag > types.TY_PROD
+        then ok (core.result.Result.Err analysis.AnalysisError.InvalidType)
+        else ok (core.result.Result.Ok e)
+
+/-- [simplicity_core::analysis::ty_width]:
+    Source: 'crates/core/src/analysis.rs', lines 158:0-163:1 -/
+def analysis.ty_width
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
+  RustM (core.result.Result Std.U32 analysis.AnalysisError)
+  := do
+  let r ← analysis.ty_entry tys ty_len idx
+  match r with
+  | core.result.Result.Ok e => ok (core.result.Result.Ok e.bit_width)
+  | core.result.Result.Err e => ok (core.result.Result.Err e)
+
+/-- [simplicity_core::analysis::child]:
+    Source: 'crates/core/src/analysis.rs', lines 167:0-181:1 -/
+def analysis.child
+  (nodes : Slice node.Node) (bounds : Slice analysis.NodeBounds)
+  (i : Std.Usize) (c : Std.U32) :
+  RustM (core.result.Result (node.Node × analysis.NodeBounds)
+    analysis.AnalysisError)
+  := do
+  let j ← lift (UScalar.cast .Usize c)
+  if j >= i
+  then ok (core.result.Result.Err analysis.AnalysisError.InvalidChild)
+  else
+    let i1 ← core.slice.Slice.len nodes
+    if j >= i1
+    then ok (core.result.Result.Err analysis.AnalysisError.OutOfBounds)
+    else
+      let i2 ← core.slice.Slice.len bounds
+      if j >= i2
+      then ok (core.result.Result.Err analysis.AnalysisError.OutOfBounds)
+      else
+        let n ← Slice.index_usize nodes j
+        let nb ← Slice.index_usize bounds j
+        ok (core.result.Result.Ok (n, nb))
+
+/-- [simplicity_core::analysis::unary]:
+    Source: 'crates/core/src/analysis.rs', lines 185:0-195:1 -/
+def analysis.unary
+  (t : analysis.NodeBounds) (stack : Std.U32) :
+  RustM (core.result.Result analysis.NodeBounds analysis.AnalysisError)
+  := do
+  let r ← analysis.add stack t.max_stack
+  match r with
+  | core.result.Result.Ok max_stack =>
+    let i ← analysis.cost1 t.cost
+    ok (core.result.Result.Ok { t with cost := i, max_stack })
+  | core.result.Result.Err e => ok (core.result.Result.Err e)
+
+/-- [simplicity_core::analysis::comp]:
+    Source: 'crates/core/src/analysis.rs', lines 198:0-221:1 -/
+def analysis.comp
+  (s : analysis.NodeBounds) (t : analysis.NodeBounds) (mid : Std.U32) :
+  RustM (core.result.Result analysis.NodeBounds analysis.AnalysisError)
+  := do
+  let i ← analysis.max s.extra_cells t.extra_cells
+  let r ← analysis.add mid i
+  match r with
+  | core.result.Result.Ok v =>
+    let i1 ← analysis.max s.extra_frames t.extra_frames
+    let r1 ← analysis.add 1#u32 i1
+    match r1 with
+    | core.result.Result.Ok v1 =>
+      let r2 ← analysis.add 3#u32 s.max_stack
+      match r2 with
+      | core.result.Result.Ok v2 =>
+        let r3 ← analysis.add 1#u32 t.max_stack
+        match r3 with
+        | core.result.Result.Ok v3 =>
+          let i2 ← analysis.cost3 mid s.cost t.cost
+          let i3 ← analysis.max v2 v3
+          ok (core.result.Result.Ok
+            { extra_cells := v, extra_frames := v1, cost := i2, max_stack := i3
+            })
+        | core.result.Result.Err e => ok (core.result.Result.Err e)
+      | core.result.Result.Err e => ok (core.result.Result.Err e)
+    | core.result.Result.Err e => ok (core.result.Result.Err e)
+  | core.result.Result.Err e => ok (core.result.Result.Err e)
+
+/-- [simplicity_core::analysis::case]:
+    Source: 'crates/core/src/analysis.rs', lines 224:0-234:1 -/
+def analysis.case
+  (s : analysis.NodeBounds) (t : analysis.NodeBounds) :
+  RustM (core.result.Result analysis.NodeBounds analysis.AnalysisError)
+  := do
+  let i ← analysis.max s.max_stack t.max_stack
+  let r ← analysis.add 1#u32 i
+  match r with
+  | core.result.Result.Ok max_stack =>
+    let i1 ← analysis.max s.extra_cells t.extra_cells
+    let i2 ← analysis.max s.extra_frames t.extra_frames
+    let i3 ← analysis.max s.cost t.cost
+    let i4 ← analysis.cost1 i3
+    ok (core.result.Result.Ok
+      { extra_cells := i1, extra_frames := i2, cost := i4, max_stack })
+  | core.result.Result.Err e => ok (core.result.Result.Err e)
+
+/-- [simplicity_core::analysis::pair]:
+    Source: 'crates/core/src/analysis.rs', lines 237:0-247:1 -/
+def analysis.pair
+  (s : analysis.NodeBounds) (t : analysis.NodeBounds) :
+  RustM (core.result.Result analysis.NodeBounds analysis.AnalysisError)
+  := do
+  let r ← analysis.add 1#u32 s.max_stack
+  match r with
+  | core.result.Result.Ok ls =>
+    let i ← analysis.max s.extra_cells t.extra_cells
+    let i1 ← analysis.max s.extra_frames t.extra_frames
+    let i2 ← analysis.cost2 s.cost t.cost
+    let i3 ← analysis.max ls t.max_stack
+    ok (core.result.Result.Ok
+      { extra_cells := i, extra_frames := i1, cost := i2, max_stack := i3 })
+  | core.result.Result.Err e => ok (core.result.Result.Err e)
+
+/-- [simplicity_core::analysis::disconnect]:
+    Source: 'crates/core/src/analysis.rs', lines 251:0-288:1 -/
+def analysis.disconnect
+  (s : analysis.NodeBounds) (t : analysis.NodeBounds) (src : Std.U32)
+  (tgt : Std.U32) (b : Std.U32) :
+  RustM (core.result.Result analysis.NodeBounds analysis.AnalysisError)
+  := do
+  let r ← analysis.add src tgt
+  match r with
+  | core.result.Result.Ok v =>
+    let i ← analysis.max s.extra_cells t.extra_cells
+    let r1 ← analysis.add v i
+    match r1 with
+    | core.result.Result.Ok v1 =>
+      let i1 ← analysis.max s.extra_frames t.extra_frames
+      let r2 ← analysis.add 2#u32 i1
+      match r2 with
+      | core.result.Result.Ok v2 =>
+        let r3 ← analysis.add 5#u32 s.max_stack
+        match r3 with
+        | core.result.Result.Ok v3 =>
+          let r4 ← analysis.add 2#u32 t.max_stack
+          match r4 with
+          | core.result.Result.Ok v4 =>
+            let i2 ← analysis.cost3 src src tgt
+            let i3 ← core.num.U32.saturating_add i2 b
+            let i4 ← core.num.U32.saturating_add i3 s.cost
+            let cost ← core.num.U32.saturating_add i4 t.cost
+            let i5 ← analysis.max v3 v4
+            ok (core.result.Result.Ok
+              { extra_cells := v1, extra_frames := v2, cost, max_stack := i5 })
+          | core.result.Result.Err e => ok (core.result.Result.Err e)
+        | core.result.Result.Err e => ok (core.result.Result.Err e)
+      | core.result.Result.Err e => ok (core.result.Result.Err e)
+    | core.result.Result.Err e => ok (core.result.Result.Err e)
+  | core.result.Result.Err e => ok (core.result.Result.Err e)
+
+/-- [simplicity_core::node::OP_JET]
+    Source: 'crates/core/src/node.rs', lines 76:0-76:27
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_JET : Std.U32 := 15#u32
+
+/-- [simplicity_core::node::OP_WORD]
+    Source: 'crates/core/src/node.rs', lines 74:0-74:28
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_WORD : Std.U32 := 14#u32
+
+/-- [simplicity_core::node::OP_FAIL]
+    Source: 'crates/core/src/node.rs', lines 72:0-72:28
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_FAIL : Std.U32 := 13#u32
+
+/-- [simplicity_core::node::OP_WITNESS]
+    Source: 'crates/core/src/node.rs', lines 70:0-70:31
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_WITNESS : Std.U32 := 12#u32
+
+/-- [simplicity_core::node::OP_DISCONNECT]
+    Source: 'crates/core/src/node.rs', lines 68:0-68:34
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_DISCONNECT : Std.U32 := 11#u32
+
+/-- [simplicity_core::node::OP_PAIR]
+    Source: 'crates/core/src/node.rs', lines 66:0-66:28
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_PAIR : Std.U32 := 10#u32
+
+/-- [simplicity_core::node::OP_ASSERTR]
+    Source: 'crates/core/src/node.rs', lines 64:0-64:30
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_ASSERTR : Std.U32 := 9#u32
+
+/-- [simplicity_core::node::OP_ASSERTL]
+    Source: 'crates/core/src/node.rs', lines 62:0-62:30
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_ASSERTL : Std.U32 := 8#u32
+
+/-- [simplicity_core::node::OP_CASE]
+    Source: 'crates/core/src/node.rs', lines 60:0-60:27
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_CASE : Std.U32 := 7#u32
+
+/-- [simplicity_core::node::OP_COMP]
+    Source: 'crates/core/src/node.rs', lines 58:0-58:27
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_COMP : Std.U32 := 6#u32
+
+/-- [simplicity_core::node::OP_DROP]
+    Source: 'crates/core/src/node.rs', lines 56:0-56:27
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_DROP : Std.U32 := 5#u32
+
+/-- [simplicity_core::node::OP_TAKE]
+    Source: 'crates/core/src/node.rs', lines 54:0-54:27
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_TAKE : Std.U32 := 4#u32
+
+/-- [simplicity_core::node::OP_INJR]
+    Source: 'crates/core/src/node.rs', lines 52:0-52:27
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_INJR : Std.U32 := 3#u32
+
+/-- [simplicity_core::node::OP_INJL]
+    Source: 'crates/core/src/node.rs', lines 50:0-50:27
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_INJL : Std.U32 := 2#u32
+
+/-- [simplicity_core::node::OP_UNIT]
+    Source: 'crates/core/src/node.rs', lines 48:0-48:27
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_UNIT : Std.U32 := 1#u32
+
+/-- [simplicity_core::node::OP_IDEN]
+    Source: 'crates/core/src/node.rs', lines 46:0-46:27
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_IDEN : Std.U32 := 0#u32
+
+/-- [simplicity_core::analysis::node_bounds_step]:
+    Source: 'crates/core/src/analysis.rs', lines 292:0-383:1
+    Visibility: public -/
+def analysis.node_bounds_step
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
+  (bounds : Slice analysis.NodeBounds) (i : Std.Usize)
+  (jet_costs : Slice Std.U32) :
+  RustM (core.result.Result analysis.NodeBounds analysis.AnalysisError)
+  := do
+  let i1 ← core.slice.Slice.len nodes
+  if i >= i1
+  then ok (core.result.Result.Err analysis.AnalysisError.OutOfBounds)
+  else
+    let node1 ← Slice.index_usize nodes i
+    if node1.op = node.OP_IDEN
+    then
+      let r ← analysis.ty_width tys ty_len node1.src_ty
+      match r with
+      | core.result.Result.Ok w =>
+        let i2 ← analysis.cost1 w
+        let nb ← analysis.leaf 0#u32 i2
+        ok (core.result.Result.Ok nb)
+      | core.result.Result.Err e => ok (core.result.Result.Err e)
+    else
+      if node1.op = node.OP_UNIT
+      then
+        let nb ← analysis.leaf 0#u32 analysis.COST_OVERHEAD
+        ok (core.result.Result.Ok nb)
+      else
+        if node1.op = node.OP_INJL
+        then
+          let r ← analysis.child nodes bounds i node1.left
+          match r with
+          | core.result.Result.Ok p => let (_, t) := p
+                                       analysis.unary t 0#u32
+          | core.result.Result.Err e => ok (core.result.Result.Err e)
+        else
+          if node1.op = node.OP_INJR
+          then
+            let r ← analysis.child nodes bounds i node1.left
+            match r with
+            | core.result.Result.Ok p => let (_, t) := p
+                                         analysis.unary t 0#u32
+            | core.result.Result.Err e => ok (core.result.Result.Err e)
+          else
+            if node1.op = node.OP_TAKE
+            then
+              let r ← analysis.child nodes bounds i node1.left
+              match r with
+              | core.result.Result.Ok p =>
+                let (_, t) := p
+                analysis.unary t 0#u32
+              | core.result.Result.Err e => ok (core.result.Result.Err e)
+            else
+              if node1.op = node.OP_DROP
+              then
+                let r ← analysis.child nodes bounds i node1.left
+                match r with
+                | core.result.Result.Ok p =>
+                  let (_, t) := p
+                  analysis.unary t 1#u32
+                | core.result.Result.Err e => ok (core.result.Result.Err e)
+              else
+                if node1.op = node.OP_ASSERTL
+                then
+                  let r ← analysis.child nodes bounds i node1.left
+                  match r with
+                  | core.result.Result.Ok p =>
+                    let (_, t) := p
+                    analysis.unary t 1#u32
+                  | core.result.Result.Err e => ok (core.result.Result.Err e)
+                else
+                  if node1.op = node.OP_ASSERTR
+                  then
+                    let r ← analysis.child nodes bounds i node1.right
+                    match r with
+                    | core.result.Result.Ok p =>
+                      let (_, t) := p
+                      analysis.unary t 1#u32
+                    | core.result.Result.Err e => ok (core.result.Result.Err e)
+                  else
+                    if node1.op = node.OP_COMP
+                    then
+                      let r ← analysis.child nodes bounds i node1.left
+                      match r with
+                      | core.result.Result.Ok c =>
+                        let (ls, s) := c
+                        let r1 ← analysis.child nodes bounds i node1.right
+                        match r1 with
+                        | core.result.Result.Ok c1 =>
+                          let (_, t) := c1
+                          if node1.op = node.OP_COMP
+                          then
+                            let r2 ← analysis.ty_width tys ty_len ls.tgt_ty
+                            match r2 with
+                            | core.result.Result.Ok mid =>
+                              analysis.comp s t mid
+                            | core.result.Result.Err e =>
+                              ok (core.result.Result.Err e)
+                          else
+                            if node1.op = node.OP_CASE
+                            then analysis.case s t
+                            else
+                              if node1.op = node.OP_PAIR
+                              then analysis.pair s t
+                              else
+                                let r2 ←
+                                  analysis.ty_width tys ty_len ls.src_ty
+                                match r2 with
+                                | core.result.Result.Ok w =>
+                                  let r3 ←
+                                    analysis.ty_entry tys ty_len ls.tgt_ty
+                                  match r3 with
+                                  | core.result.Result.Ok e =>
+                                    if e.tag != types.TY_PROD
+                                    then
+                                      ok (core.result.Result.Err
+                                        analysis.AnalysisError.InvalidType)
+                                    else
+                                      let r4 ←
+                                        analysis.ty_width tys ty_len e.left
+                                      match r4 with
+                                      | core.result.Result.Ok b =>
+                                        analysis.disconnect s t w e.bit_width b
+                                      | core.result.Result.Err e1 =>
+                                        ok (core.result.Result.Err e1)
+                                  | core.result.Result.Err e =>
+                                    ok (core.result.Result.Err e)
+                                | core.result.Result.Err e =>
+                                  ok (core.result.Result.Err e)
+                        | core.result.Result.Err e =>
+                          ok (core.result.Result.Err e)
+                      | core.result.Result.Err e =>
+                        ok (core.result.Result.Err e)
+                    else
+                      if node1.op = node.OP_CASE
+                      then
+                        let r ← analysis.child nodes bounds i node1.left
+                        match r with
+                        | core.result.Result.Ok c =>
+                          let (ls, s) := c
+                          let r1 ← analysis.child nodes bounds i node1.right
+                          match r1 with
+                          | core.result.Result.Ok c1 =>
+                            let (_, t) := c1
+                            if node1.op = node.OP_COMP
+                            then
+                              let r2 ← analysis.ty_width tys ty_len ls.tgt_ty
+                              match r2 with
+                              | core.result.Result.Ok mid =>
+                                analysis.comp s t mid
+                              | core.result.Result.Err e =>
+                                ok (core.result.Result.Err e)
+                            else
+                              if node1.op = node.OP_CASE
+                              then analysis.case s t
+                              else
+                                if node1.op = node.OP_PAIR
+                                then analysis.pair s t
+                                else
+                                  let r2 ←
+                                    analysis.ty_width tys ty_len ls.src_ty
+                                  match r2 with
+                                  | core.result.Result.Ok w =>
+                                    let r3 ←
+                                      analysis.ty_entry tys ty_len ls.tgt_ty
+                                    match r3 with
+                                    | core.result.Result.Ok e =>
+                                      if e.tag != types.TY_PROD
+                                      then
+                                        ok (core.result.Result.Err
+                                          analysis.AnalysisError.InvalidType)
+                                      else
+                                        let r4 ←
+                                          analysis.ty_width tys ty_len e.left
+                                        match r4 with
+                                        | core.result.Result.Ok b =>
+                                          analysis.disconnect s t w e.bit_width
+                                            b
+                                        | core.result.Result.Err e1 =>
+                                          ok (core.result.Result.Err e1)
+                                    | core.result.Result.Err e =>
+                                      ok (core.result.Result.Err e)
+                                  | core.result.Result.Err e =>
+                                    ok (core.result.Result.Err e)
+                          | core.result.Result.Err e =>
+                            ok (core.result.Result.Err e)
+                        | core.result.Result.Err e =>
+                          ok (core.result.Result.Err e)
+                      else
+                        if node1.op = node.OP_PAIR
+                        then
+                          let r ← analysis.child nodes bounds i node1.left
+                          match r with
+                          | core.result.Result.Ok c =>
+                            let (ls, s) := c
+                            let r1 ←
+                              analysis.child nodes bounds i node1.right
+                            match r1 with
+                            | core.result.Result.Ok c1 =>
+                              let (_, t) := c1
+                              if node1.op = node.OP_COMP
+                              then
+                                let r2 ←
+                                  analysis.ty_width tys ty_len ls.tgt_ty
+                                match r2 with
+                                | core.result.Result.Ok mid =>
+                                  analysis.comp s t mid
+                                | core.result.Result.Err e =>
+                                  ok (core.result.Result.Err e)
+                              else
+                                if node1.op = node.OP_CASE
+                                then analysis.case s t
+                                else
+                                  if node1.op = node.OP_PAIR
+                                  then analysis.pair s t
+                                  else
+                                    let r2 ←
+                                      analysis.ty_width tys ty_len ls.src_ty
+                                    match r2 with
+                                    | core.result.Result.Ok w =>
+                                      let r3 ←
+                                        analysis.ty_entry tys ty_len ls.tgt_ty
+                                      match r3 with
+                                      | core.result.Result.Ok e =>
+                                        if e.tag != types.TY_PROD
+                                        then
+                                          ok (core.result.Result.Err
+                                            analysis.AnalysisError.InvalidType)
+                                        else
+                                          let r4 ←
+                                            analysis.ty_width tys ty_len e.left
+                                          match r4 with
+                                          | core.result.Result.Ok b =>
+                                            analysis.disconnect s t w
+                                              e.bit_width b
+                                          | core.result.Result.Err e1 =>
+                                            ok (core.result.Result.Err e1)
+                                      | core.result.Result.Err e =>
+                                        ok (core.result.Result.Err e)
+                                    | core.result.Result.Err e =>
+                                      ok (core.result.Result.Err e)
+                            | core.result.Result.Err e =>
+                              ok (core.result.Result.Err e)
+                          | core.result.Result.Err e =>
+                            ok (core.result.Result.Err e)
+                        else
+                          if node1.op = node.OP_DISCONNECT
+                          then
+                            let r ← analysis.child nodes bounds i node1.left
+                            match r with
+                            | core.result.Result.Ok c =>
+                              let (ls, s) := c
+                              let r1 ←
+                                analysis.child nodes bounds i node1.right
+                              match r1 with
+                              | core.result.Result.Ok c1 =>
+                                let (_, t) := c1
+                                if node1.op = node.OP_COMP
+                                then
+                                  let r2 ←
+                                    analysis.ty_width tys ty_len ls.tgt_ty
+                                  match r2 with
+                                  | core.result.Result.Ok mid =>
+                                    analysis.comp s t mid
+                                  | core.result.Result.Err e =>
+                                    ok (core.result.Result.Err e)
+                                else
+                                  if node1.op = node.OP_CASE
+                                  then analysis.case s t
+                                  else
+                                    if node1.op = node.OP_PAIR
+                                    then analysis.pair s t
+                                    else
+                                      let r2 ←
+                                        analysis.ty_width tys ty_len ls.src_ty
+                                      match r2 with
+                                      | core.result.Result.Ok w =>
+                                        let r3 ←
+                                          analysis.ty_entry tys ty_len
+                                            ls.tgt_ty
+                                        match r3 with
+                                        | core.result.Result.Ok e =>
+                                          if e.tag != types.TY_PROD
+                                          then
+                                            ok (core.result.Result.Err
+                                              analysis.AnalysisError.InvalidType)
+                                          else
+                                            let r4 ←
+                                              analysis.ty_width tys ty_len
+                                                e.left
+                                            match r4 with
+                                            | core.result.Result.Ok b =>
+                                              analysis.disconnect s t w
+                                                e.bit_width b
+                                            | core.result.Result.Err e1 =>
+                                              ok (core.result.Result.Err e1)
+                                        | core.result.Result.Err e =>
+                                          ok (core.result.Result.Err e)
+                                      | core.result.Result.Err e =>
+                                        ok (core.result.Result.Err e)
+                              | core.result.Result.Err e =>
+                                ok (core.result.Result.Err e)
+                            | core.result.Result.Err e =>
+                              ok (core.result.Result.Err e)
+                          else
+                            if node1.op = node.OP_WITNESS
+                            then
+                              let r ←
+                                analysis.ty_width tys ty_len node1.tgt_ty
+                              match r with
+                              | core.result.Result.Ok w =>
+                                let i2 ← analysis.cost1 w
+                                let nb ← analysis.leaf w i2
+                                ok (core.result.Result.Ok nb)
+                              | core.result.Result.Err e =>
+                                ok (core.result.Result.Err e)
+                            else
+                              if node1.op = node.OP_FAIL
+                              then
+                                let nb ← analysis.leaf 0#u32 0#u32
+                                ok (core.result.Result.Ok nb)
+                              else
+                                if node1.op = node.OP_WORD
+                                then
+                                  let r ←
+                                    analysis.ty_width tys ty_len node1.tgt_ty
+                                  match r with
+                                  | core.result.Result.Ok w =>
+                                    let i2 ← analysis.cost1 w
+                                    let nb ← analysis.leaf 0#u32 i2
+                                    ok (core.result.Result.Ok nb)
+                                  | core.result.Result.Err e =>
+                                    ok (core.result.Result.Err e)
+                                else
+                                  if node1.op = node.OP_JET
+                                  then
+                                    let j ←
+                                      lift (UScalar.cast .Usize node1.aux0)
+                                    let i2 ← core.slice.Slice.len jet_costs
+                                    if j >= i2
+                                    then
+                                      ok (core.result.Result.Err
+                                        analysis.AnalysisError.InvalidJet)
+                                    else
+                                      let i3 ← Slice.index_usize jet_costs j
+                                      let i4 ← analysis.cost1 i3
+                                      let nb ← analysis.leaf 0#u32 i4
+                                      ok (core.result.Result.Ok nb)
+                                  else
+                                    ok (core.result.Result.Err
+                                      analysis.AnalysisError.InvalidOp)
+
+/-- [simplicity_core::analysis::compute_bounds_into]: loop body 0:
+    Source: 'crates/core/src/analysis.rs', lines 401:4-416:5
+    Visibility: public -/
+@[rust_loop_body]
+def analysis.compute_bounds_into_loop.body
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
+  (node_len : Std.Usize) (jet_costs : Slice Std.U32)
+  (bounds : Slice analysis.NodeBounds) (i : Std.Usize) :
+  RustM (ControlFlow ((Slice analysis.NodeBounds) × Std.Usize)
+    ((core.result.Result Unit analysis.AnalysisError) × (Slice
+    analysis.NodeBounds)))
+  := do
+  if i < node_len
+  then
+    let r ← analysis.node_bounds_step tys ty_len nodes bounds i jet_costs
+    match r with
+    | core.result.Result.Ok b =>
+      let i1 ← core.slice.Slice.len bounds
+      if i >= i1
+      then
+        ok (done (core.result.Result.Err analysis.AnalysisError.OutOfBounds,
+          bounds))
+      else
+        let s ← Slice.update bounds i b
+        let i2 ← i + 1#usize
+        ok (cont (s, i2))
+    | core.result.Result.Err e => ok (done (core.result.Result.Err e, bounds))
+  else ok (done (core.result.Result.Ok (), bounds))
+
+/-- [simplicity_core::analysis::compute_bounds_into]: loop 0:
+    Source: 'crates/core/src/analysis.rs', lines 401:4-416:5
+    Visibility: public -/
+@[rust_loop]
+def analysis.compute_bounds_into_loop
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
+  (node_len : Std.Usize) (jet_costs : Slice Std.U32)
+  (bounds : Slice analysis.NodeBounds) (i : Std.Usize) :
+  RustM ((core.result.Result Unit analysis.AnalysisError) × (Slice
+    analysis.NodeBounds))
+  := do
+  loop
+    (fun (bounds1, i1) => analysis.compute_bounds_into_loop.body tys ty_len
+      nodes node_len jet_costs bounds1 i1)
+    (bounds, i)
+
+/-- [simplicity_core::analysis::compute_bounds_into]:
+    Source: 'crates/core/src/analysis.rs', lines 388:0-418:1
+    Visibility: public -/
+def analysis.compute_bounds_into
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
+  (node_len : Std.Usize) (jet_costs : Slice Std.U32)
+  (bounds : Slice analysis.NodeBounds) :
+  RustM ((core.result.Result Unit analysis.AnalysisError) × (Slice
+    analysis.NodeBounds))
+  := do
+  let i ← core.slice.Slice.len tys
+  if ty_len > i
+  then ok (core.result.Result.Err analysis.AnalysisError.OutOfBounds, bounds)
+  else
+    let i1 ← core.slice.Slice.len nodes
+    if node_len > i1
+    then ok (core.result.Result.Err analysis.AnalysisError.OutOfBounds, bounds)
+    else
+      let i2 ← core.slice.Slice.len bounds
+      if node_len > i2
+      then
+        ok (core.result.Result.Err analysis.AnalysisError.OutOfBounds, bounds)
+      else
+        analysis.compute_bounds_into_loop tys ty_len nodes node_len jet_costs
+          bounds 0#usize
+
+/-- [simplicity_core::analysis::total_cells]:
+    Source: 'crates/core/src/analysis.rs', lines 422:0-440:1
+    Visibility: public -/
+def analysis.total_cells
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (node1 : node.Node)
+  (b : analysis.NodeBounds) :
+  RustM (core.result.Result Std.U32 analysis.AnalysisError)
+  := do
+  let r ← analysis.ty_width tys ty_len node1.src_ty
+  match r with
+  | core.result.Result.Ok w =>
+    let r1 ← analysis.ty_width tys ty_len node1.tgt_ty
+    match r1 with
+    | core.result.Result.Ok w1 =>
+      let r2 ← analysis.add w w1
+      match r2 with
+      | core.result.Result.Ok io => analysis.add io b.extra_cells
+      | core.result.Result.Err _ => ok r2
+    | core.result.Result.Err _ => ok r1
+  | core.result.Result.Err _ => ok r
+
+/-- [simplicity_core::analysis::total_frames]:
+    Source: 'crates/core/src/analysis.rs', lines 444:0-446:1
+    Visibility: public -/
+def analysis.total_frames
+  (b : analysis.NodeBounds) :
+  RustM (core.result.Result Std.U32 analysis.AnalysisError)
+  := do
+  analysis.add analysis.IO_EXTRA_FRAMES b.extra_frames
+
+/-- [simplicity_core::analysis::is_consensus_cost_valid]:
+    Source: 'crates/core/src/analysis.rs', lines 450:0-452:1
+    Visibility: public -/
+def analysis.is_consensus_cost_valid (cost : Std.U32) : RustM Bool := do
+  ok (cost <= analysis.CONSENSUS_MAX_COST)
+
+/-- [simplicity_core::bit_machine::STEP_GOTO]
+    Source: 'crates/core/src/bit_machine.rs', lines 49:0-49:29
+    Visibility: public -/
+@[global_simps, irreducible] def bit_machine.STEP_GOTO : Std.U32 := 0#u32
+
+/-- [simplicity_core::bit_machine::STEP_MOVE_FRAME]
+    Source: 'crates/core/src/bit_machine.rs', lines 51:0-51:35
+    Visibility: public -/
+@[global_simps, irreducible] def bit_machine.STEP_MOVE_FRAME : Std.U32 := 1#u32
+
+/-- [simplicity_core::bit_machine::STEP_DROP_FRAME]
+    Source: 'crates/core/src/bit_machine.rs', lines 53:0-53:35
+    Visibility: public -/
+@[global_simps, irreducible] def bit_machine.STEP_DROP_FRAME : Std.U32 := 2#u32
+
+/-- [simplicity_core::bit_machine::STEP_COPY_FWD]
+    Source: 'crates/core/src/bit_machine.rs', lines 56:0-56:33
+    Visibility: public -/
+@[global_simps, irreducible] def bit_machine.STEP_COPY_FWD : Std.U32 := 3#u32
+
+/-- [simplicity_core::bit_machine::STEP_BACK]
+    Source: 'crates/core/src/bit_machine.rs', lines 58:0-58:29
+    Visibility: public -/
+@[global_simps, irreducible] def bit_machine.STEP_BACK : Std.U32 := 4#u32
+
+/-- [simplicity_core::bit_machine::{impl core::clone::Clone for simplicity_core::bit_machine::Frame}::clone]:
+    Source: 'crates/core/src/bit_machine.rs', lines 61:9-61:14
+    Visibility: public -/
+def bit_machine.Frame.Insts.CoreCloneClone.clone
+  (self : bit_machine.Frame) : RustM bit_machine.Frame := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::bit_machine::{impl core::clone::Clone for simplicity_core::bit_machine::Frame}]
+    Source: 'crates/core/src/bit_machine.rs', lines 61:9-61:14 -/
+@[reducible]
+impl_def bit_machine.Frame.Insts.CoreCloneClone : core.clone.Clone
+  bit_machine.Frame := {
+  clone := bit_machine.Frame.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    bit_machine.Frame.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::bit_machine::{impl core::marker::Copy for simplicity_core::bit_machine::Frame}]
+    Source: 'crates/core/src/bit_machine.rs', lines 61:16-61:20 -/
+@[reducible]
+def bit_machine.Frame.Insts.CoreMarkerCopy : core.marker.Copy bit_machine.Frame
+  := {
+  cloneCloneInst := bit_machine.Frame.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::bit_machine::{impl core::clone::Clone for simplicity_core::bit_machine::CallStep}::clone]:
+    Source: 'crates/core/src/bit_machine.rs', lines 76:9-76:14
+    Visibility: public -/
+def bit_machine.CallStep.Insts.CoreCloneClone.clone
+  (self : bit_machine.CallStep) : RustM bit_machine.CallStep := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::bit_machine::{impl core::clone::Clone for simplicity_core::bit_machine::CallStep}]
+    Source: 'crates/core/src/bit_machine.rs', lines 76:9-76:14 -/
+@[reducible]
+impl_def bit_machine.CallStep.Insts.CoreCloneClone : core.clone.Clone
+  bit_machine.CallStep := {
+  clone := bit_machine.CallStep.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    bit_machine.CallStep.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::bit_machine::{impl core::marker::Copy for simplicity_core::bit_machine::CallStep}]
+    Source: 'crates/core/src/bit_machine.rs', lines 76:16-76:20 -/
+@[reducible]
+def bit_machine.CallStep.Insts.CoreMarkerCopy : core.marker.Copy
+  bit_machine.CallStep := {
+  cloneCloneInst := bit_machine.CallStep.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::bit_machine::{impl core::clone::Clone for simplicity_core::bit_machine::ExecError}::clone]:
+    Source: 'crates/core/src/bit_machine.rs', lines 88:9-88:14
+    Visibility: public -/
+def bit_machine.ExecError.Insts.CoreCloneClone.clone
+  (self : bit_machine.ExecError) : RustM bit_machine.ExecError := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::bit_machine::{impl core::clone::Clone for simplicity_core::bit_machine::ExecError}]
+    Source: 'crates/core/src/bit_machine.rs', lines 88:9-88:14 -/
+@[reducible]
+impl_def bit_machine.ExecError.Insts.CoreCloneClone : core.clone.Clone
+  bit_machine.ExecError := {
+  clone := bit_machine.ExecError.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    bit_machine.ExecError.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::bit_machine::{impl core::marker::Copy for simplicity_core::bit_machine::ExecError}]
+    Source: 'crates/core/src/bit_machine.rs', lines 88:16-88:20 -/
+@[reducible]
+def bit_machine.ExecError.Insts.CoreMarkerCopy : core.marker.Copy
+  bit_machine.ExecError := {
+  cloneCloneInst := bit_machine.ExecError.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::bit_machine::{impl core::clone::Clone for simplicity_core::bit_machine::Regs}::clone]:
+    Source: 'crates/core/src/bit_machine.rs', lines 112:9-112:14
+    Visibility: public -/
+def bit_machine.Regs.Insts.CoreCloneClone.clone
+  (self : bit_machine.Regs) : RustM bit_machine.Regs := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::bit_machine::{impl core::clone::Clone for simplicity_core::bit_machine::Regs}]
+    Source: 'crates/core/src/bit_machine.rs', lines 112:9-112:14 -/
+@[reducible]
+impl_def bit_machine.Regs.Insts.CoreCloneClone : core.clone.Clone
+  bit_machine.Regs := {
+  clone := bit_machine.Regs.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    bit_machine.Regs.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::bit_machine::{impl core::marker::Copy for simplicity_core::bit_machine::Regs}]
+    Source: 'crates/core/src/bit_machine.rs', lines 112:16-112:20 -/
+@[reducible]
+def bit_machine.Regs.Insts.CoreMarkerCopy : core.marker.Copy bit_machine.Regs
+  := {
+  cloneCloneInst := bit_machine.Regs.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::bit_machine::max]:
+    Source: 'crates/core/src/bit_machine.rs', lines 127:0-129:1 -/
+def bit_machine.max (a : Std.U32) (b : Std.U32) : RustM Std.U32 := do
+  if a > b
+  then ok a
+  else ok b
+
+/-- [simplicity_core::bit_machine::inc]:
+    Source: 'crates/core/src/bit_machine.rs', lines 132:0-137:1 -/
+def bit_machine.inc
+  (x : Std.U32) :
+  RustM (core.result.Result Std.U32 bit_machine.ExecError)
+  := do
+  let o ← core.num.U32.checked_add x 1#u32
+  match o with
+  | core.option.Option.None =>
+    ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds)
+  | core.option.Option.Some y => ok (core.result.Result.Ok y)
+
+/-- [simplicity_core::bit_machine::bits_fit]:
+    Source: 'crates/core/src/bit_machine.rs', lines 140:0-145:1 -/
+def bit_machine.bits_fit
+  (len : Std.Usize) («end» : Std.U32) : RustM Bool := do
+  if «end» = 0#u32
+  then ok true
+  else
+    let i ← «end» - 1#u32
+    let i1 ← i / 8#u32
+    let i2 ← lift (UScalar.cast .Usize i1)
+    ok (i2 < len)
+
+/-- [simplicity_core::bit_machine::get_bit]:
+    Source: 'crates/core/src/bit_machine.rs', lines 148:0-154:1
+    Visibility: public -/
+def bit_machine.get_bit
+  (cells : Slice Std.U8) (pos : Std.U32) :
+  RustM (core.result.Result Std.U8 bit_machine.ExecError)
+  := do
+  let i ← pos / 8#u32
+  let byte ← lift (UScalar.cast .Usize i)
+  let i1 ← core.slice.Slice.len cells
+  if byte >= i1
+  then ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds)
+  else
+    let i2 ← Slice.index_usize cells byte
+    let i3 ← pos % 8#u32
+    let i4 ← 7#u32 - i3
+    let i5 ← i2 >>> i4
+    let i6 ← lift (i5 &&& 1#u8)
+    ok (core.result.Result.Ok i6)
+
+/-- [simplicity_core::bit_machine::set_bit]:
+    Source: 'crates/core/src/bit_machine.rs', lines 157:0-166:1
+    Visibility: public -/
+def bit_machine.set_bit
+  (cells : Slice Std.U8) (pos : Std.U32) (bit : Std.U8) :
+  RustM ((core.result.Result Unit bit_machine.ExecError) × (Slice Std.U8))
+  := do
+  let i ← pos / 8#u32
+  let byte ← lift (UScalar.cast .Usize i)
+  let i1 ← core.slice.Slice.len cells
+  if byte >= i1
+  then ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds, cells)
+  else
+    let i2 ← pos % 8#u32
+    let shift ← 7#u32 - i2
+    let mask ← 1#u8 <<< shift
+    let i3 ← Slice.index_usize cells byte
+    let i4 ← lift (~~~ mask)
+    let i5 ← lift (i3 &&& i4)
+    let i6 ← lift (bit &&& 1#u8)
+    let i7 ← i6 <<< shift
+    let i8 ← lift (i5 ||| i7)
+    let cells1 ← Slice.update cells byte i8
+    ok (core.result.Result.Ok (), cells1)
+
+/-- [simplicity_core::bit_machine::copy_bits]: loop body 0:
+    Source: 'crates/core/src/bit_machine.rs', lines 186:4-201:5
+    Visibility: public -/
+@[rust_loop_body]
+def bit_machine.copy_bits_loop.body
+  (src_end : Std.U32) (dst_end : Std.U32) (cells : Slice Std.U8) (s : Std.U32)
+  (d : Std.U32) :
+  RustM (ControlFlow ((Slice Std.U8) × Std.U32 × Std.U32)
+    ((core.result.Result Unit bit_machine.ExecError) × (Slice Std.U8)))
+  := do
+  if s < src_end
+  then
+    if d < dst_end
+    then
+      let r ← bit_machine.get_bit cells s
+      match r with
+      | core.result.Result.Ok bit =>
+        let (r1, cells1) ← bit_machine.set_bit cells d bit
+        match r1 with
+        | core.result.Result.Ok _ =>
+          let s1 ← s + 1#u32
+          let d1 ← d + 1#u32
+          ok (cont (cells1, s1, d1))
+        | core.result.Result.Err _ => ok (done (r1, cells1))
+      | core.result.Result.Err e => ok (done (core.result.Result.Err e, cells))
+    else ok (done (core.result.Result.Ok (), cells))
+  else ok (done (core.result.Result.Ok (), cells))
+
+/-- [simplicity_core::bit_machine::copy_bits]: loop 0:
+    Source: 'crates/core/src/bit_machine.rs', lines 186:4-201:5
+    Visibility: public -/
+@[rust_loop]
+def bit_machine.copy_bits_loop
+  (cells : Slice Std.U8) (src_end : Std.U32) (dst_end : Std.U32) (s : Std.U32)
+  (d : Std.U32) :
+  RustM ((core.result.Result Unit bit_machine.ExecError) × (Slice Std.U8))
+  := do
+  loop
+    (fun (cells1, s1, d1) => bit_machine.copy_bits_loop.body src_end dst_end
+      cells1 s1 d1)
+    (cells, s, d)
+
+/-- [simplicity_core::bit_machine::copy_bits]:
+    Source: 'crates/core/src/bit_machine.rs', lines 170:0-203:1
+    Visibility: public -/
+def bit_machine.copy_bits
+  (cells : Slice Std.U8) (src : Std.U32) (dst : Std.U32) (len : Std.U32) :
+  RustM ((core.result.Result Unit bit_machine.ExecError) × (Slice Std.U8))
+  := do
+  let o ← core.num.U32.checked_add src len
+  match o with
+  | core.option.Option.None =>
+    ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds, cells)
+  | core.option.Option.Some e =>
+    let o1 ← core.num.U32.checked_add dst len
+    match o1 with
+    | core.option.Option.None =>
+      ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds, cells)
+    | core.option.Option.Some e1 =>
+      let i ← core.slice.Slice.len cells
+      let b ← bit_machine.bits_fit i e
+      if b
+      then
+        let b1 ← bit_machine.bits_fit i e1
+        if b1
+        then bit_machine.copy_bits_loop cells e e1 src dst
+        else
+          ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds, cells)
+      else ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds, cells)
+
+/-- [simplicity_core::bit_machine::copy_from_buf]: loop body 0:
+    Source: 'crates/core/src/bit_machine.rs', lines 230:4-245:5
+    Visibility: public -/
+@[rust_loop_body]
+def bit_machine.copy_from_buf_loop.body
+  (src_buf : Slice Std.U8) (src_end : Std.U32) (dst_end : Std.U32)
+  (dst_cells : Slice Std.U8) (s : Std.U32) (d : Std.U32) :
+  RustM (ControlFlow ((Slice Std.U8) × Std.U32 × Std.U32)
+    ((core.result.Result Unit bit_machine.ExecError) × (Slice Std.U8)))
+  := do
+  if s < src_end
+  then
+    if d < dst_end
+    then
+      let r ← bit_machine.get_bit src_buf s
+      match r with
+      | core.result.Result.Ok bit =>
+        let (r1, dst_cells1) ← bit_machine.set_bit dst_cells d bit
+        match r1 with
+        | core.result.Result.Ok _ =>
+          let s1 ← s + 1#u32
+          let d1 ← d + 1#u32
+          ok (cont (dst_cells1, s1, d1))
+        | core.result.Result.Err _ => ok (done (r1, dst_cells1))
+      | core.result.Result.Err e =>
+        ok (done (core.result.Result.Err e, dst_cells))
+    else ok (done (core.result.Result.Ok (), dst_cells))
+  else ok (done (core.result.Result.Ok (), dst_cells))
+
+/-- [simplicity_core::bit_machine::copy_from_buf]: loop 0:
+    Source: 'crates/core/src/bit_machine.rs', lines 230:4-245:5
+    Visibility: public -/
+@[rust_loop]
+def bit_machine.copy_from_buf_loop
+  (dst_cells : Slice Std.U8) (src_buf : Slice Std.U8) (src_end : Std.U32)
+  (dst_end : Std.U32) (s : Std.U32) (d : Std.U32) :
+  RustM ((core.result.Result Unit bit_machine.ExecError) × (Slice Std.U8))
+  := do
+  loop
+    (fun (dst_cells1, s1, d1) => bit_machine.copy_from_buf_loop.body src_buf
+      src_end dst_end dst_cells1 s1 d1)
+    (dst_cells, s, d)
+
+/-- [simplicity_core::bit_machine::copy_from_buf]:
+    Source: 'crates/core/src/bit_machine.rs', lines 207:0-247:1
+    Visibility: public -/
+def bit_machine.copy_from_buf
+  (dst_cells : Slice Std.U8) (dst_bit : Std.U32) (src_buf : Slice Std.U8)
+  (src_bit : Std.U32) (len : Std.U32) :
+  RustM ((core.result.Result Unit bit_machine.ExecError) × (Slice Std.U8))
+  := do
+  let o ← core.num.U32.checked_add src_bit len
+  match o with
+  | core.option.Option.None =>
+    ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds, dst_cells)
+  | core.option.Option.Some e =>
+    let o1 ← core.num.U32.checked_add dst_bit len
+    match o1 with
+    | core.option.Option.None =>
+      ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds, dst_cells)
+    | core.option.Option.Some e1 =>
+      let i ← core.slice.Slice.len src_buf
+      let b ← bit_machine.bits_fit i e
+      if b
+      then
+        let i1 ← core.slice.Slice.len dst_cells
+        let b1 ← bit_machine.bits_fit i1 e1
+        if b1
+        then
+          bit_machine.copy_from_buf_loop dst_cells src_buf e e1 src_bit dst_bit
+        else
+          ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds,
+            dst_cells)
+      else
+        ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds,
+          dst_cells)
+
+/-- [simplicity_core::bit_machine::write_bytes_bits]:
+    Source: 'crates/core/src/bit_machine.rs', lines 251:0-256:1
+    Visibility: public -/
+def bit_machine.write_bytes_bits
+  (cells : Slice Std.U8) (dst : Std.U32) (bytes : Slice Std.U8) :
+  RustM ((core.result.Result Unit bit_machine.ExecError) × (Slice Std.U8))
+  := do
+  let i ← core.slice.Slice.len bytes
+  let i1 ← core.num.U32.MAX / 8#u32
+  let i2 ← lift (UScalar.cast .Usize i1)
+  if i > i2
+  then ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds, cells)
+  else
+    let i3 ← lift (UScalar.cast .U32 i)
+    let i4 ← i3 * 8#u32
+    bit_machine.copy_from_buf cells dst bytes 0#u32 i4
+
+/-- [simplicity_core::bit_machine::top]:
+    Source: 'crates/core/src/bit_machine.rs', lines 259:0-268:1 -/
+def bit_machine.top
+  (frames : Slice bit_machine.Frame) (len : Std.U32) :
+  RustM (core.result.Result bit_machine.Frame bit_machine.ExecError)
+  := do
+  if len = 0#u32
+  then ok (core.result.Result.Err bit_machine.ExecError.FrameOrder)
+  else
+    let i ← len - 1#u32
+    let i1 ← lift (UScalar.cast .Usize i)
+    let i2 ← core.slice.Slice.len frames
+    if i1 >= i2
+    then ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds)
+    else let f ← Slice.index_usize frames i1
+         ok (core.result.Result.Ok f)
+
+/-- [simplicity_core::bit_machine::set_top]:
+    Source: 'crates/core/src/bit_machine.rs', lines 271:0-281:1 -/
+def bit_machine.set_top
+  (frames : Slice bit_machine.Frame) (len : Std.U32) (f : bit_machine.Frame) :
+  RustM ((core.result.Result Unit bit_machine.ExecError) × (Slice
+    bit_machine.Frame))
+  := do
+  if len = 0#u32
+  then ok (core.result.Result.Err bit_machine.ExecError.FrameOrder, frames)
+  else
+    let i ← len - 1#u32
+    let i1 ← lift (UScalar.cast .Usize i)
+    let i2 ← core.slice.Slice.len frames
+    if i1 >= i2
+    then ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds, frames)
+    else
+      let frames1 ← Slice.update frames i1 f
+      ok (core.result.Result.Ok (), frames1)
+
+/-- [simplicity_core::bit_machine::advance]:
+    Source: 'crates/core/src/bit_machine.rs', lines 284:0-295:1 -/
+def bit_machine.advance
+  (f : bit_machine.Frame) (n : Std.U32) :
+  RustM (core.result.Result Std.U32 bit_machine.ExecError)
+  := do
+  let o ← core.num.U32.checked_add f.cursor n
+  match o with
+  | core.option.Option.None =>
+    ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds)
+  | core.option.Option.Some c =>
+    if c > f.end
+    then ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds)
+    else ok (core.result.Result.Ok c)
+
+/-- [simplicity_core::bit_machine::with_cursor]:
+    Source: 'crates/core/src/bit_machine.rs', lines 298:0-305:1 -/
+def bit_machine.with_cursor
+  (f : bit_machine.Frame) (cursor : Std.U32) : RustM bit_machine.Frame := do
+  ok { f with cursor, _pad := 0#u32 }
+
+/-- [simplicity_core::bit_machine::write_bit]:
+    Source: 'crates/core/src/bit_machine.rs', lines 308:0-326:1 -/
+def bit_machine.write_bit
+  (cells : Slice Std.U8) (write_frames : Slice bit_machine.Frame)
+  (regs : bit_machine.Regs) (bit : Std.U8) :
+  RustM ((core.result.Result Unit bit_machine.ExecError) × (Slice Std.U8) ×
+    (Slice bit_machine.Frame))
+  := do
+  let r ← bit_machine.top write_frames regs.write_len
+  match r with
+  | core.result.Result.Ok f =>
+    let r1 ← bit_machine.advance f 1#u32
+    match r1 with
+    | core.result.Result.Ok c =>
+      let (r2, cells1) ← bit_machine.set_bit cells f.cursor bit
+      match r2 with
+      | core.result.Result.Ok _ =>
+        let f1 ← bit_machine.with_cursor f c
+        let (r3, write_frames1) ←
+          bit_machine.set_top write_frames regs.write_len f1
+        ok (r3, cells1, write_frames1)
+      | core.result.Result.Err _ => ok (r2, cells1, write_frames)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err e, cells, write_frames)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, cells, write_frames)
+
+/-- [simplicity_core::bit_machine::skip]:
+    Source: 'crates/core/src/bit_machine.rs', lines 329:0-338:1 -/
+def bit_machine.skip
+  (write_frames : Slice bit_machine.Frame) (regs : bit_machine.Regs)
+  (n : Std.U32) :
+  RustM ((core.result.Result Unit bit_machine.ExecError) × (Slice
+    bit_machine.Frame))
+  := do
+  let r ← bit_machine.top write_frames regs.write_len
+  match r with
+  | core.result.Result.Ok f =>
+    let r1 ← bit_machine.advance f n
+    match r1 with
+    | core.result.Result.Ok c =>
+      let f1 ← bit_machine.with_cursor f c
+      bit_machine.set_top write_frames regs.write_len f1
+    | core.result.Result.Err e => ok (core.result.Result.Err e, write_frames)
+  | core.result.Result.Err e => ok (core.result.Result.Err e, write_frames)
+
+/-- [simplicity_core::bit_machine::copy]:
+    Source: 'crates/core/src/bit_machine.rs', lines 342:0-368:1 -/
+def bit_machine.copy
+  (cells : Slice Std.U8) (read_frames : Slice bit_machine.Frame)
+  (write_frames : Slice bit_machine.Frame) (regs : bit_machine.Regs)
+  (n : Std.U32) :
+  RustM ((core.result.Result Unit bit_machine.ExecError) × (Slice Std.U8) ×
+    (Slice bit_machine.Frame))
+  := do
+  let r ← bit_machine.top read_frames regs.read_len
+  match r with
+  | core.result.Result.Ok f =>
+    let r1 ← bit_machine.top write_frames regs.write_len
+    match r1 with
+    | core.result.Result.Ok f1 =>
+      let r2 ← bit_machine.advance f n
+      match r2 with
+      | core.result.Result.Ok _ =>
+        let r3 ← bit_machine.advance f1 n
+        match r3 with
+        | core.result.Result.Ok c =>
+          let (r4, cells1) ← bit_machine.copy_bits cells f.cursor f1.cursor n
+          match r4 with
+          | core.result.Result.Ok _ =>
+            let f2 ← bit_machine.with_cursor f1 c
+            let (r5, write_frames1) ←
+              bit_machine.set_top write_frames regs.write_len f2
+            ok (r5, cells1, write_frames1)
+          | core.result.Result.Err _ => ok (r4, cells1, write_frames)
+        | core.result.Result.Err e =>
+          ok (core.result.Result.Err e, cells, write_frames)
+      | core.result.Result.Err e =>
+        ok (core.result.Result.Err e, cells, write_frames)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err e, cells, write_frames)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, cells, write_frames)
+
+/-- [simplicity_core::bit_machine::write_buf]:
+    Source: 'crates/core/src/bit_machine.rs', lines 372:0-392:1 -/
+def bit_machine.write_buf
+  (cells : Slice Std.U8) (write_frames : Slice bit_machine.Frame)
+  (regs : bit_machine.Regs) (buf : Slice Std.U8) (off : Std.U32) (n : Std.U32)
+  :
+  RustM ((core.result.Result Unit bit_machine.ExecError) × (Slice Std.U8) ×
+    (Slice bit_machine.Frame))
+  := do
+  let r ← bit_machine.top write_frames regs.write_len
+  match r with
+  | core.result.Result.Ok f =>
+    let r1 ← bit_machine.advance f n
+    match r1 with
+    | core.result.Result.Ok c =>
+      let (r2, cells1) ← bit_machine.copy_from_buf cells f.cursor buf off n
+      match r2 with
+      | core.result.Result.Ok _ =>
+        let f1 ← bit_machine.with_cursor f c
+        let (r3, write_frames1) ←
+          bit_machine.set_top write_frames regs.write_len f1
+        ok (r3, cells1, write_frames1)
+      | core.result.Result.Err _ => ok (r2, cells1, write_frames)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err e, cells, write_frames)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, cells, write_frames)
+
+/-- [simplicity_core::bit_machine::fwd]:
+    Source: 'crates/core/src/bit_machine.rs', lines 395:0-404:1 -/
+def bit_machine.fwd
+  (read_frames : Slice bit_machine.Frame) (regs : bit_machine.Regs)
+  (n : Std.U32) :
+  RustM ((core.result.Result Unit bit_machine.ExecError) × (Slice
+    bit_machine.Frame))
+  := do
+  let r ← bit_machine.top read_frames regs.read_len
+  match r with
+  | core.result.Result.Ok f =>
+    let r1 ← bit_machine.advance f n
+    match r1 with
+    | core.result.Result.Ok c =>
+      let f1 ← bit_machine.with_cursor f c
+      bit_machine.set_top read_frames regs.read_len f1
+    | core.result.Result.Err e => ok (core.result.Result.Err e, read_frames)
+  | core.result.Result.Err e => ok (core.result.Result.Err e, read_frames)
+
+/-- [simplicity_core::bit_machine::back]:
+    Source: 'crates/core/src/bit_machine.rs', lines 407:0-422:1 -/
+def bit_machine.back
+  (read_frames : Slice bit_machine.Frame) (regs : bit_machine.Regs)
+  (n : Std.U32) :
+  RustM ((core.result.Result Unit bit_machine.ExecError) × (Slice
+    bit_machine.Frame))
+  := do
+  let r ← bit_machine.top read_frames regs.read_len
+  match r with
+  | core.result.Result.Ok f =>
+    let o ← core.num.U32.checked_sub f.cursor n
+    match o with
+    | core.option.Option.None =>
+      ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds,
+        read_frames)
+    | core.option.Option.Some c =>
+      if c < f.start
+      then
+        ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds,
+          read_frames)
+      else
+        let f1 ← bit_machine.with_cursor f c
+        bit_machine.set_top read_frames regs.read_len f1
+  | core.result.Result.Err e => ok (core.result.Result.Err e, read_frames)
+
+/-- [simplicity_core::bit_machine::new_frame]:
+    Source: 'crates/core/src/bit_machine.rs', lines 425:0-464:1 -/
+def bit_machine.new_frame
+  (cells_len : Std.Usize) (read_cap : Std.Usize)
+  (write_frames : Slice bit_machine.Frame) (regs : bit_machine.Regs)
+  (n : Std.U32) :
+  RustM ((core.result.Result Unit bit_machine.ExecError) × (Slice
+    bit_machine.Frame) × bit_machine.Regs)
+  := do
+  let i ← core.slice.Slice.len write_frames
+  let cap ← if read_cap < i
+              then ok read_cap
+              else ok i
+  let w ← lift (UScalar.cast .Usize regs.write_len)
+  if w >= cap
+  then
+    ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds, write_frames,
+      regs)
+  else
+    let i1 ← lift (UScalar.cast .Usize regs.read_len)
+    let i2 ← cap - w
+    if i1 >= i2
+    then
+      ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds,
+        write_frames, regs)
+    else
+      let o ← core.num.U32.checked_add regs.cell_top n
+      match o with
+      | core.option.Option.None =>
+        ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds,
+          write_frames, regs)
+      | core.option.Option.Some e =>
+        let b ← bit_machine.bits_fit cells_len e
+        if b
+        then
+          let r ← bit_machine.inc regs.write_len
+          match r with
+          | core.result.Result.Ok l =>
+            if w >= i
+            then
+              ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds,
+                write_frames, regs)
+            else
+              let write_frames1 ←
+                Slice.update write_frames w
+                  ({
+                     start := regs.cell_top,
+                     cursor := regs.cell_top,
+                     «end» := e,
+                     _pad := 0#u32
+                   } : bit_machine.Frame)
+              ok (core.result.Result.Ok (), write_frames1,
+                { regs with cell_top := e, write_len := l })
+          | core.result.Result.Err e1 =>
+            ok (core.result.Result.Err e1, write_frames, regs)
+        else
+          ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds,
+            write_frames, regs)
+
+/-- [simplicity_core::bit_machine::move_frame]:
+    Source: 'crates/core/src/bit_machine.rs', lines 468:0-495:1 -/
+def bit_machine.move_frame
+  (read_frames : Slice bit_machine.Frame)
+  (write_frames : Slice bit_machine.Frame) (regs : bit_machine.Regs) :
+  RustM ((core.result.Result Unit bit_machine.ExecError) × (Slice
+    bit_machine.Frame) × bit_machine.Regs)
+  := do
+  if regs.write_len < 2#u32
+  then
+    ok (core.result.Result.Err bit_machine.ExecError.FrameOrder, read_frames,
+      regs)
+  else
+    let r ← bit_machine.top write_frames regs.write_len
+    match r with
+    | core.result.Result.Ok f =>
+      if f.cursor != f.end
+      then
+        ok (core.result.Result.Err bit_machine.ExecError.FrameOrder,
+          read_frames, regs)
+      else
+        let r1 ← bit_machine.inc regs.read_len
+        match r1 with
+        | core.result.Result.Ok l =>
+          let r2 ← lift (UScalar.cast .Usize regs.read_len)
+          let i ← core.slice.Slice.len read_frames
+          if r2 >= i
+          then
+            ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds,
+              read_frames, regs)
+          else
+            let f1 ← bit_machine.with_cursor f f.start
+            let read_frames1 ← Slice.update read_frames r2 f1
+            let i1 ← regs.write_len - 1#u32
+            ok (core.result.Result.Ok (), read_frames1,
+              { regs with read_len := l, write_len := i1 })
+        | core.result.Result.Err e =>
+          ok (core.result.Result.Err e, read_frames, regs)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err e, read_frames, regs)
+
+/-- [simplicity_core::bit_machine::drop_frame]:
+    Source: 'crates/core/src/bit_machine.rs', lines 499:0-513:1 -/
+def bit_machine.drop_frame
+  (read_frames : Slice bit_machine.Frame) (regs : bit_machine.Regs) :
+  RustM ((core.result.Result Unit bit_machine.ExecError) × bit_machine.Regs)
+  := do
+  if regs.read_len < 2#u32
+  then ok (core.result.Result.Err bit_machine.ExecError.FrameOrder, regs)
+  else
+    let r ← bit_machine.top read_frames regs.read_len
+    match r with
+    | core.result.Result.Ok f =>
+      if f.end != regs.cell_top
+      then ok (core.result.Result.Err bit_machine.ExecError.FrameOrder, regs)
+      else
+        if f.start > f.end
+        then ok (core.result.Result.Err bit_machine.ExecError.FrameOrder, regs)
+        else
+          let i ← regs.read_len - 1#u32
+          ok (core.result.Result.Ok (),
+            { regs with cell_top := f.start, read_len := i })
+    | core.result.Result.Err e => ok (core.result.Result.Err e, regs)
+
+/-- [simplicity_core::bit_machine::push]:
+    Source: 'crates/core/src/bit_machine.rs', lines 516:0-528:1 -/
+def bit_machine.push
+  (call_stack : Slice bit_machine.CallStep) (regs : bit_machine.Regs)
+  (tag : Std.U32) (arg : Std.U32) :
+  RustM ((core.result.Result Unit bit_machine.ExecError) × (Slice
+    bit_machine.CallStep) × bit_machine.Regs)
+  := do
+  let r ← bit_machine.inc regs.stack_len
+  match r with
+  | core.result.Result.Ok l =>
+    let i ← lift (UScalar.cast .Usize regs.stack_len)
+    let i1 ← core.slice.Slice.len call_stack
+    if i >= i1
+    then
+      ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds, call_stack,
+        regs)
+    else
+      let call_stack1 ←
+        Slice.update call_stack i ({ tag, arg } : bit_machine.CallStep)
+      ok (core.result.Result.Ok (), call_stack1, { regs with stack_len := l })
+  | core.result.Result.Err e => ok (core.result.Result.Err e, call_stack, regs)
+
+/-- [simplicity_core::bit_machine::node_at]:
+    Source: 'crates/core/src/bit_machine.rs', lines 531:0-540:1 -/
+def bit_machine.node_at
+  (nodes : Slice node.Node) (node_len : Std.Usize) (idx : Std.U32) :
+  RustM (core.result.Result node.Node bit_machine.ExecError)
+  := do
+  let i ← lift (UScalar.cast .Usize idx)
+  if i >= node_len
+  then ok (core.result.Result.Err bit_machine.ExecError.InvalidNode)
+  else
+    let i1 ← core.slice.Slice.len nodes
+    if i >= i1
+    then ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds)
+    else let n ← Slice.index_usize nodes i
+         ok (core.result.Result.Ok n)
+
+/-- [simplicity_core::bit_machine::ty_at]:
+    Source: 'crates/core/src/bit_machine.rs', lines 543:0-552:1 -/
+def bit_machine.ty_at
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
+  RustM (core.result.Result types.TyEntry bit_machine.ExecError)
+  := do
+  let i ← lift (UScalar.cast .Usize idx)
+  if i >= ty_len
+  then ok (core.result.Result.Err bit_machine.ExecError.InvalidNode)
+  else
+    let i1 ← core.slice.Slice.len tys
+    if i >= i1
+    then ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds)
+    else let te ← Slice.index_usize tys i
+         ok (core.result.Result.Ok te)
+
+/-- [simplicity_core::bit_machine::ty_width]:
+    Source: 'crates/core/src/bit_machine.rs', lines 555:0-560:1 -/
+def bit_machine.ty_width
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
+  RustM (core.result.Result Std.U32 bit_machine.ExecError)
+  := do
+  let r ← bit_machine.ty_at tys ty_len idx
+  match r with
+  | core.result.Result.Ok e => ok (core.result.Result.Ok e.bit_width)
+  | core.result.Result.Err e => ok (core.result.Result.Err e)
+
+/-- [simplicity_core::bit_machine::ty_split]:
+    Source: 'crates/core/src/bit_machine.rs', lines 563:0-574:1 -/
+def bit_machine.ty_split
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32)
+  (tag : Std.U32) :
+  RustM (core.result.Result (Std.U32 × Std.U32) bit_machine.ExecError)
+  := do
+  let r ← bit_machine.ty_at tys ty_len idx
+  match r with
+  | core.result.Result.Ok e =>
+    if e.tag = tag
+    then ok (core.result.Result.Ok (e.left, e.right))
+    else ok (core.result.Result.Err bit_machine.ExecError.InvalidNode)
+  | core.result.Result.Err e => ok (core.result.Result.Err e)
+
+/-- [simplicity_core::types::TY_SUM]
+    Source: 'crates/core/src/types.rs', lines 29:0-29:26
+    Visibility: public -/
+@[global_simps, irreducible] def types.TY_SUM : Std.U32 := 1#u32
+
+/-- [simplicity_core::bit_machine::sum_pads]:
+    Source: 'crates/core/src/bit_machine.rs', lines 577:0-592:1 -/
+def bit_machine.sum_pads
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
+  RustM (core.result.Result (Std.U32 × Std.U32) bit_machine.ExecError)
+  := do
+  let r ← bit_machine.ty_split tys ty_len idx types.TY_SUM
+  match r with
+  | core.result.Result.Ok ab =>
+    let (a, b) := ab
+    let r1 ← bit_machine.ty_width tys ty_len a
+    match r1 with
+    | core.result.Result.Ok w =>
+      let r2 ← bit_machine.ty_width tys ty_len b
+      match r2 with
+      | core.result.Result.Ok w1 =>
+        let m ← bit_machine.max w w1
+        let i ← m - w
+        let i1 ← m - w1
+        ok (core.result.Result.Ok (i, i1))
+      | core.result.Result.Err e => ok (core.result.Result.Err e)
+    | core.result.Result.Err e => ok (core.result.Result.Err e)
+  | core.result.Result.Err _ => ok r
+
+/-- [simplicity_core::bit_machine::exec_inj]:
+    Source: 'crates/core/src/bit_machine.rs', lines 596:0-618:1 -/
+def bit_machine.exec_inj
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (node1 : node.Node)
+  (cells : Slice Std.U8) (write_frames : Slice bit_machine.Frame)
+  (call_stack : Slice bit_machine.CallStep) (regs : bit_machine.Regs)
+  (bit : Std.U8) :
+  RustM ((core.result.Result Unit bit_machine.ExecError) × (Slice Std.U8) ×
+    (Slice bit_machine.Frame) × (Slice bit_machine.CallStep) ×
+    bit_machine.Regs)
+  := do
+  let r ← bit_machine.sum_pads tys ty_len node1.tgt_ty
+  match r with
+  | core.result.Result.Ok p =>
+    let (pad_l, pad_r) := p
+    let (r1, cells1, write_frames1) ←
+      bit_machine.write_bit cells write_frames regs bit
+    match r1 with
+    | core.result.Result.Ok _ =>
+      let pad ← if bit = 0#u8
+                  then ok pad_l
+                  else ok pad_r
+      let (r2, write_frames2) ← bit_machine.skip write_frames1 regs pad
+      match r2 with
+      | core.result.Result.Ok _ =>
+        let (r3, call_stack1, regs1) ←
+          bit_machine.push call_stack regs bit_machine.STEP_GOTO node1.left
+        ok (r3, cells1, write_frames2, call_stack1, regs1)
+      | core.result.Result.Err _ =>
+        ok (r2, cells1, write_frames2, call_stack, regs)
+    | core.result.Result.Err _ =>
+      ok (r1, cells1, write_frames1, call_stack, regs)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, cells, write_frames, call_stack, regs)
+
+/-- [simplicity_core::bit_machine::exec_drop]:
+    Source: 'crates/core/src/bit_machine.rs', lines 621:0-644:1 -/
+def bit_machine.exec_drop
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (node1 : node.Node)
+  (read_frames : Slice bit_machine.Frame)
+  (call_stack : Slice bit_machine.CallStep) (regs : bit_machine.Regs) :
+  RustM ((core.result.Result Unit bit_machine.ExecError) × (Slice
+    bit_machine.Frame) × (Slice bit_machine.CallStep) × bit_machine.Regs)
+  := do
+  let r ← bit_machine.ty_split tys ty_len node1.src_ty types.TY_PROD
+  match r with
+  | core.result.Result.Ok ab =>
+    let (a, _) := ab
+    let r1 ← bit_machine.ty_width tys ty_len a
+    match r1 with
+    | core.result.Result.Ok w =>
+      let (r2, read_frames1) ← bit_machine.fwd read_frames regs w
+      match r2 with
+      | core.result.Result.Ok _ =>
+        let (r3, call_stack1, regs1) ←
+          bit_machine.push call_stack regs bit_machine.STEP_BACK w
+        match r3 with
+        | core.result.Result.Ok _ =>
+          let (r4, call_stack2, regs2) ←
+            bit_machine.push call_stack1 regs1 bit_machine.STEP_GOTO node1.left
+          ok (r4, read_frames1, call_stack2, regs2)
+        | core.result.Result.Err _ => ok (r3, read_frames1, call_stack1, regs1)
+      | core.result.Result.Err _ => ok (r2, read_frames1, call_stack, regs)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err e, read_frames, call_stack, regs)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, read_frames, call_stack, regs)
+
+/-- [simplicity_core::bit_machine::exec_comp]:
+    Source: 'crates/core/src/bit_machine.rs', lines 648:0-681:1 -/
+def bit_machine.exec_comp
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
+  (node_len : Std.Usize) (node1 : node.Node) (cells_len : Std.Usize)
+  (read_cap : Std.Usize) (write_frames : Slice bit_machine.Frame)
+  (call_stack : Slice bit_machine.CallStep) (regs : bit_machine.Regs) :
+  RustM ((core.result.Result Unit bit_machine.ExecError) × (Slice
+    bit_machine.Frame) × (Slice bit_machine.CallStep) × bit_machine.Regs)
+  := do
+  let r ← bit_machine.node_at nodes node_len node1.left
+  match r with
+  | core.result.Result.Ok n =>
+    let r1 ← bit_machine.ty_width tys ty_len n.tgt_ty
+    match r1 with
+    | core.result.Result.Ok w =>
+      let (r2, write_frames1, regs1) ←
+        bit_machine.new_frame cells_len read_cap write_frames regs w
+      match r2 with
+      | core.result.Result.Ok _ =>
+        let (r3, call_stack1, regs2) ←
+          bit_machine.push call_stack regs1 bit_machine.STEP_DROP_FRAME 0#u32
+        match r3 with
+        | core.result.Result.Ok _ =>
+          let (r4, call_stack2, regs3) ←
+            bit_machine.push call_stack1 regs2 bit_machine.STEP_GOTO
+              node1.right
+          match r4 with
+          | core.result.Result.Ok _ =>
+            let (r5, call_stack3, regs4) ←
+              bit_machine.push call_stack2 regs3 bit_machine.STEP_MOVE_FRAME
+                0#u32
+            match r5 with
+            | core.result.Result.Ok _ =>
+              let (r6, call_stack4, regs5) ←
+                bit_machine.push call_stack3 regs4 bit_machine.STEP_GOTO
+                  node1.left
+              ok (r6, write_frames1, call_stack4, regs5)
+            | core.result.Result.Err _ =>
+              ok (r5, write_frames1, call_stack3, regs4)
+          | core.result.Result.Err _ =>
+            ok (r4, write_frames1, call_stack2, regs3)
+        | core.result.Result.Err _ =>
+          ok (r3, write_frames1, call_stack1, regs2)
+      | core.result.Result.Err _ => ok (r2, write_frames1, call_stack, regs1)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err e, write_frames, call_stack, regs)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, write_frames, call_stack, regs)
+
+/-- [simplicity_core::bit_machine::exec_case]:
+    Source: 'crates/core/src/bit_machine.rs', lines 685:0-735:1 -/
+def bit_machine.exec_case
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (node1 : node.Node)
+  (cells : Slice Std.U8) (read_frames : Slice bit_machine.Frame)
+  (call_stack : Slice bit_machine.CallStep) (regs : bit_machine.Regs) :
+  RustM ((core.result.Result Unit bit_machine.ExecError) × (Slice
+    bit_machine.Frame) × (Slice bit_machine.CallStep) × bit_machine.Regs)
+  := do
+  let r ← bit_machine.ty_split tys ty_len node1.src_ty types.TY_PROD
+  match r with
+  | core.result.Result.Ok p =>
+    let (ab, _) := p
+    let r1 ← bit_machine.sum_pads tys ty_len ab
+    match r1 with
+    | core.result.Result.Ok p1 =>
+      let (pad_l, pad_r) := p1
+      let r2 ← bit_machine.top read_frames regs.read_len
+      match r2 with
+      | core.result.Result.Ok f =>
+        if f.cursor >= f.end
+        then
+          ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds,
+            read_frames, call_stack, regs)
+        else
+          let r3 ← bit_machine.get_bit cells f.cursor
+          match r3 with
+          | core.result.Result.Ok b =>
+            if b = 0#u8
+            then
+              if node1.op = node.OP_ASSERTR
+              then
+                ok (core.result.Result.Err bit_machine.ExecError.AssertFailed,
+                  read_frames, call_stack, regs)
+              else
+                let o ← core.num.U32.checked_add pad_l 1#u32
+                match o with
+                | core.option.Option.None =>
+                  ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds,
+                    read_frames, call_stack, regs)
+                | core.option.Option.Some n =>
+                  let (r4, read_frames1) ← bit_machine.fwd read_frames regs n
+                  match r4 with
+                  | core.result.Result.Ok _ =>
+                    let (r5, call_stack1, regs1) ←
+                      bit_machine.push call_stack regs bit_machine.STEP_BACK n
+                    match r5 with
+                    | core.result.Result.Ok _ =>
+                      let (r6, call_stack2, regs2) ←
+                        bit_machine.push call_stack1 regs1
+                          bit_machine.STEP_GOTO node1.left
+                      ok (r6, read_frames1, call_stack2, regs2)
+                    | core.result.Result.Err _ =>
+                      ok (r5, read_frames1, call_stack1, regs1)
+                  | core.result.Result.Err _ =>
+                    ok (r4, read_frames1, call_stack, regs)
+            else
+              if node1.op = node.OP_ASSERTL
+              then
+                ok (core.result.Result.Err bit_machine.ExecError.AssertFailed,
+                  read_frames, call_stack, regs)
+              else
+                let o ← core.num.U32.checked_add pad_r 1#u32
+                match o with
+                | core.option.Option.None =>
+                  ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds,
+                    read_frames, call_stack, regs)
+                | core.option.Option.Some n =>
+                  let (r4, read_frames1) ← bit_machine.fwd read_frames regs n
+                  match r4 with
+                  | core.result.Result.Ok _ =>
+                    let (r5, call_stack1, regs1) ←
+                      bit_machine.push call_stack regs bit_machine.STEP_BACK n
+                    match r5 with
+                    | core.result.Result.Ok _ =>
+                      let (r6, call_stack2, regs2) ←
+                        bit_machine.push call_stack1 regs1
+                          bit_machine.STEP_GOTO node1.right
+                      ok (r6, read_frames1, call_stack2, regs2)
+                    | core.result.Result.Err _ =>
+                      ok (r5, read_frames1, call_stack1, regs1)
+                  | core.result.Result.Err _ =>
+                    ok (r4, read_frames1, call_stack, regs)
+          | core.result.Result.Err e =>
+            ok (core.result.Result.Err e, read_frames, call_stack, regs)
+      | core.result.Result.Err e =>
+        ok (core.result.Result.Err e, read_frames, call_stack, regs)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err e, read_frames, call_stack, regs)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, read_frames, call_stack, regs)
+
+/-- [simplicity_core::bit_machine::exec_disconnect]:
+    Source: 'crates/core/src/bit_machine.rs', lines 740:0-825:1 -/
+def bit_machine.exec_disconnect
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
+  (roots : Slice node.NodeRoots) (node_len : Std.Usize) (node1 : node.Node)
+  (cells : Slice Std.U8) (read_frames : Slice bit_machine.Frame)
+  (write_frames : Slice bit_machine.Frame)
+  (call_stack : Slice bit_machine.CallStep) (regs : bit_machine.Regs) :
+  RustM ((core.result.Result Unit bit_machine.ExecError) × (Slice Std.U8) ×
+    (Slice bit_machine.Frame) × (Slice bit_machine.Frame) × (Slice
+    bit_machine.CallStep) × bit_machine.Regs)
+  := do
+  let r ← bit_machine.node_at nodes node_len node1.left
+  match r with
+  | core.result.Result.Ok n =>
+    let t ← lift (UScalar.cast .Usize node1.right)
+    if t >= node_len
+    then
+      ok (core.result.Result.Err bit_machine.ExecError.InvalidNode, cells,
+        read_frames, write_frames, call_stack, regs)
+    else
+      let i ← core.slice.Slice.len roots
+      if t >= i
+      then
+        ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds, cells,
+          read_frames, write_frames, call_stack, regs)
+      else
+        let nr ← Slice.index_usize roots t
+        let r1 ← bit_machine.ty_width tys ty_len n.src_ty
+        match r1 with
+        | core.result.Result.Ok w =>
+          let r2 ← bit_machine.ty_width tys ty_len node1.src_ty
+          match r2 with
+          | core.result.Result.Ok w1 =>
+            let r3 ← bit_machine.ty_split tys ty_len n.tgt_ty types.TY_PROD
+            match r3 with
+            | core.result.Result.Ok p =>
+              let (b, _) := p
+              let r4 ← bit_machine.ty_width tys ty_len n.tgt_ty
+              match r4 with
+              | core.result.Result.Ok w2 =>
+                let r5 ← bit_machine.ty_width tys ty_len b
+                match r5 with
+                | core.result.Result.Ok w3 =>
+                  let o ← core.num.U32.checked_add w1 256#u32
+                  match o with
+                  | core.option.Option.None =>
+                    ok (core.result.Result.Err
+                      bit_machine.ExecError.InvalidNode, cells, read_frames,
+                      write_frames, call_stack, regs)
+                  | core.option.Option.Some w4 =>
+                    if w4 != w
+                    then
+                      ok (core.result.Result.Err
+                        bit_machine.ExecError.InvalidNode, cells, read_frames,
+                        write_frames, call_stack, regs)
+                    else
+                      let read_cap ← core.slice.Slice.len read_frames
+                      let i1 ← core.slice.Slice.len cells
+                      let (r6, write_frames1, regs1) ←
+                        bit_machine.new_frame i1 read_cap write_frames regs w
+                      match r6 with
+                      | core.result.Result.Ok _ =>
+                        let s ← lift (Array.to_slice nr.cmr)
+                        let (r7, cells1, write_frames2) ←
+                          bit_machine.write_buf cells write_frames1 regs1 s
+                            0#u32 256#u32
+                        match r7 with
+                        | core.result.Result.Ok _ =>
+                          let (r8, cells2, write_frames3) ←
+                            bit_machine.copy cells1 read_frames write_frames2
+                              regs1 w1
+                          match r8 with
+                          | core.result.Result.Ok _ =>
+                            let (r9, read_frames1, regs2) ←
+                              bit_machine.move_frame read_frames write_frames3
+                                regs1
+                            match r9 with
+                            | core.result.Result.Ok _ =>
+                              let i2 ← core.slice.Slice.len cells2
+                              let (r10, write_frames4, regs3) ←
+                                bit_machine.new_frame i2 read_cap write_frames3
+                                  regs2 w2
+                              match r10 with
+                              | core.result.Result.Ok _ =>
+                                let (r11, call_stack1, regs4) ←
+                                  bit_machine.push call_stack regs3
+                                    bit_machine.STEP_DROP_FRAME 0#u32
+                                match r11 with
+                                | core.result.Result.Ok _ =>
+                                  let (r12, call_stack2, regs5) ←
+                                    bit_machine.push call_stack1 regs4
+                                      bit_machine.STEP_DROP_FRAME 0#u32
+                                  match r12 with
+                                  | core.result.Result.Ok _ =>
+                                    let (r13, call_stack3, regs6) ←
+                                      bit_machine.push call_stack2 regs5
+                                        bit_machine.STEP_GOTO node1.right
+                                    match r13 with
+                                    | core.result.Result.Ok _ =>
+                                      let (r14, call_stack4, regs7) ←
+                                        bit_machine.push call_stack3 regs6
+                                          bit_machine.STEP_COPY_FWD w3
+                                      match r14 with
+                                      | core.result.Result.Ok _ =>
+                                        let (r15, call_stack5, regs8) ←
+                                          bit_machine.push call_stack4 regs7
+                                            bit_machine.STEP_MOVE_FRAME 0#u32
+                                        match r15 with
+                                        | core.result.Result.Ok _ =>
+                                          let (r16, call_stack6, regs9) ←
+                                            bit_machine.push call_stack5 regs8
+                                              bit_machine.STEP_GOTO node1.left
+                                          ok (r16, cells2, read_frames1,
+                                            write_frames4, call_stack6, regs9)
+                                        | core.result.Result.Err _ =>
+                                          ok (r15, cells2, read_frames1,
+                                            write_frames4, call_stack5, regs8)
+                                      | core.result.Result.Err _ =>
+                                        ok (r14, cells2, read_frames1,
+                                          write_frames4, call_stack4, regs7)
+                                    | core.result.Result.Err _ =>
+                                      ok (r13, cells2, read_frames1,
+                                        write_frames4, call_stack3, regs6)
+                                  | core.result.Result.Err _ =>
+                                    ok (r12, cells2, read_frames1,
+                                      write_frames4, call_stack2, regs5)
+                                | core.result.Result.Err _ =>
+                                  ok (r11, cells2, read_frames1, write_frames4,
+                                    call_stack1, regs4)
+                              | core.result.Result.Err _ =>
+                                ok (r10, cells2, read_frames1, write_frames4,
+                                  call_stack, regs3)
+                            | core.result.Result.Err _ =>
+                              ok (r9, cells2, read_frames1, write_frames3,
+                                call_stack, regs2)
+                          | core.result.Result.Err _ =>
+                            ok (r8, cells2, read_frames, write_frames3,
+                              call_stack, regs1)
+                        | core.result.Result.Err _ =>
+                          ok (r7, cells1, read_frames, write_frames2,
+                            call_stack, regs1)
+                      | core.result.Result.Err _ =>
+                        ok (r6, cells, read_frames, write_frames1, call_stack,
+                          regs1)
+                | core.result.Result.Err e =>
+                  ok (core.result.Result.Err e, cells, read_frames,
+                    write_frames, call_stack, regs)
+              | core.result.Result.Err e =>
+                ok (core.result.Result.Err e, cells, read_frames, write_frames,
+                  call_stack, regs)
+            | core.result.Result.Err e =>
+              ok (core.result.Result.Err e, cells, read_frames, write_frames,
+                call_stack, regs)
+          | core.result.Result.Err e =>
+            ok (core.result.Result.Err e, cells, read_frames, write_frames,
+              call_stack, regs)
+        | core.result.Result.Err e =>
+          ok (core.result.Result.Err e, cells, read_frames, write_frames,
+            call_stack, regs)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, cells, read_frames, write_frames, call_stack,
+      regs)
+
+/-- [simplicity_core::bit_machine::exec_node]:
+    Source: 'crates/core/src/bit_machine.rs', lines 829:0-918:1 -/
+def bit_machine.exec_node
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
+  (roots : Slice node.NodeRoots) (node_len : Std.Usize)
+  (witness_bits : Slice Std.U8) (word_bits : Slice Std.U8)
+  (cells : Slice Std.U8) (read_frames : Slice bit_machine.Frame)
+  (write_frames : Slice bit_machine.Frame)
+  (call_stack : Slice bit_machine.CallStep) (regs : bit_machine.Regs)
+  (idx : Std.U32) :
+  RustM ((core.result.Result Unit bit_machine.ExecError) × (Slice Std.U8) ×
+    (Slice bit_machine.Frame) × (Slice bit_machine.Frame) × (Slice
+    bit_machine.CallStep) × bit_machine.Regs)
+  := do
+  let r ← bit_machine.node_at nodes node_len idx
+  match r with
+  | core.result.Result.Ok n =>
+    if n.op = node.OP_UNIT
+    then
+      ok (core.result.Result.Ok (), cells, read_frames, write_frames,
+        call_stack, regs)
+    else
+      if n.op = node.OP_IDEN
+      then
+        let r1 ← bit_machine.ty_width tys ty_len n.src_ty
+        match r1 with
+        | core.result.Result.Ok w =>
+          let (r2, cells1, write_frames1) ←
+            bit_machine.copy cells read_frames write_frames regs w
+          ok (r2, cells1, read_frames, write_frames1, call_stack, regs)
+        | core.result.Result.Err e =>
+          ok (core.result.Result.Err e, cells, read_frames, write_frames,
+            call_stack, regs)
+      else
+        if n.op = node.OP_INJL
+        then
+          let (r1, cells1, write_frames1, call_stack1, regs1) ←
+            bit_machine.exec_inj tys ty_len n cells write_frames call_stack
+              regs 0#u8
+          ok (r1, cells1, read_frames, write_frames1, call_stack1, regs1)
+        else
+          if n.op = node.OP_INJR
+          then
+            let (r1, cells1, write_frames1, call_stack1, regs1) ←
+              bit_machine.exec_inj tys ty_len n cells write_frames call_stack
+                regs 1#u8
+            ok (r1, cells1, read_frames, write_frames1, call_stack1, regs1)
+          else
+            if n.op = node.OP_TAKE
+            then
+              let (r1, call_stack1, regs1) ←
+                bit_machine.push call_stack regs bit_machine.STEP_GOTO n.left
+              ok (r1, cells, read_frames, write_frames, call_stack1, regs1)
+            else
+              if n.op = node.OP_DROP
+              then
+                let (r1, read_frames1, call_stack1, regs1) ←
+                  bit_machine.exec_drop tys ty_len n read_frames call_stack
+                    regs
+                ok (r1, cells, read_frames1, write_frames, call_stack1, regs1)
+              else
+                if n.op = node.OP_COMP
+                then
+                  let i ← core.slice.Slice.len cells
+                  let i1 ← core.slice.Slice.len read_frames
+                  let (r1, write_frames1, call_stack1, regs1) ←
+                    bit_machine.exec_comp tys ty_len nodes node_len n i i1
+                      write_frames call_stack regs
+                  ok (r1, cells, read_frames, write_frames1, call_stack1,
+                    regs1)
+                else
+                  if n.op = node.OP_CASE
+                  then
+                    let (r1, read_frames1, call_stack1, regs1) ←
+                      bit_machine.exec_case tys ty_len n cells read_frames
+                        call_stack regs
+                    ok (r1, cells, read_frames1, write_frames, call_stack1,
+                      regs1)
+                  else
+                    if n.op = node.OP_ASSERTL
+                    then
+                      let (r1, read_frames1, call_stack1, regs1) ←
+                        bit_machine.exec_case tys ty_len n cells read_frames
+                          call_stack regs
+                      ok (r1, cells, read_frames1, write_frames, call_stack1,
+                        regs1)
+                    else
+                      if n.op = node.OP_ASSERTR
+                      then
+                        let (r1, read_frames1, call_stack1, regs1) ←
+                          bit_machine.exec_case tys ty_len n cells read_frames
+                            call_stack regs
+                        ok (r1, cells, read_frames1, write_frames, call_stack1,
+                          regs1)
+                      else
+                        if n.op = node.OP_PAIR
+                        then
+                          let (r1, call_stack1, regs1) ←
+                            bit_machine.push call_stack regs
+                              bit_machine.STEP_GOTO n.right
+                          match r1 with
+                          | core.result.Result.Ok _ =>
+                            let (r2, call_stack2, regs2) ←
+                              bit_machine.push call_stack1 regs1
+                                bit_machine.STEP_GOTO n.left
+                            ok (r2, cells, read_frames, write_frames,
+                              call_stack2, regs2)
+                          | core.result.Result.Err _ =>
+                            ok (r1, cells, read_frames, write_frames,
+                              call_stack1, regs1)
+                        else
+                          if n.op = node.OP_DISCONNECT
+                          then
+                            bit_machine.exec_disconnect tys ty_len nodes roots
+                              node_len n cells read_frames write_frames
+                              call_stack regs
+                          else
+                            if n.op = node.OP_WITNESS
+                            then
+                              let r1 ←
+                                bit_machine.ty_width tys ty_len n.tgt_ty
+                              match r1 with
+                              | core.result.Result.Ok w =>
+                                if n.op = node.OP_WITNESS
+                                then
+                                  if n.right != w
+                                  then
+                                    ok (core.result.Result.Err
+                                      bit_machine.ExecError.InvalidNode, cells,
+                                      read_frames, write_frames, call_stack,
+                                      regs)
+                                  else
+                                    let (r2, cells1, write_frames1) ←
+                                      bit_machine.write_buf cells write_frames
+                                        regs witness_bits n.left w
+                                    ok (r2, cells1, read_frames, write_frames1,
+                                      call_stack, regs)
+                                else
+                                  let (r2, cells1, write_frames1) ←
+                                    bit_machine.write_buf cells write_frames
+                                      regs word_bits n.left w
+                                  ok (r2, cells1, read_frames, write_frames1,
+                                    call_stack, regs)
+                              | core.result.Result.Err e =>
+                                ok (core.result.Result.Err e, cells,
+                                  read_frames, write_frames, call_stack, regs)
+                            else
+                              if n.op = node.OP_WORD
+                              then
+                                let r1 ←
+                                  bit_machine.ty_width tys ty_len n.tgt_ty
+                                match r1 with
+                                | core.result.Result.Ok w =>
+                                  if n.op = node.OP_WITNESS
+                                  then
+                                    if n.right != w
+                                    then
+                                      ok (core.result.Result.Err
+                                        bit_machine.ExecError.InvalidNode,
+                                        cells, read_frames, write_frames,
+                                        call_stack, regs)
+                                    else
+                                      let (r2, cells1, write_frames1) ←
+                                        bit_machine.write_buf cells
+                                          write_frames regs witness_bits 
+                                          n.left w
+                                      ok (r2, cells1, read_frames,
+                                        write_frames1, call_stack, regs)
+                                  else
+                                    let (r2, cells1, write_frames1) ←
+                                      bit_machine.write_buf cells write_frames
+                                        regs word_bits n.left w
+                                    ok (r2, cells1, read_frames, write_frames1,
+                                      call_stack, regs)
+                                | core.result.Result.Err e =>
+                                  ok (core.result.Result.Err e, cells,
+                                    read_frames, write_frames, call_stack,
+                                    regs)
+                              else
+                                if n.op = node.OP_FAIL
+                                then
+                                  ok (core.result.Result.Err
+                                    bit_machine.ExecError.FailNode, cells,
+                                    read_frames, write_frames, call_stack,
+                                    regs)
+                                else
+                                  if n.op = node.OP_JET
+                                  then
+                                    ok (core.result.Result.Err
+                                      bit_machine.ExecError.UnsupportedJet,
+                                      cells, read_frames, write_frames,
+                                      call_stack, regs)
+                                  else
+                                    ok (core.result.Result.Err
+                                      bit_machine.ExecError.InvalidNode, cells,
+                                      read_frames, write_frames, call_stack,
+                                      regs)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, cells, read_frames, write_frames, call_stack,
+      regs)
+
+/-- [simplicity_core::bit_machine::exec_step]:
+    Source: 'crates/core/src/bit_machine.rs', lines 921:0-966:1 -/
+def bit_machine.exec_step
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
+  (roots : Slice node.NodeRoots) (node_len : Std.Usize)
+  (witness_bits : Slice Std.U8) (word_bits : Slice Std.U8)
+  (cells : Slice Std.U8) (read_frames : Slice bit_machine.Frame)
+  (write_frames : Slice bit_machine.Frame)
+  (call_stack : Slice bit_machine.CallStep) (regs : bit_machine.Regs)
+  (step : bit_machine.CallStep) :
+  RustM ((core.result.Result Unit bit_machine.ExecError) × (Slice Std.U8) ×
+    (Slice bit_machine.Frame) × (Slice bit_machine.Frame) × (Slice
+    bit_machine.CallStep) × bit_machine.Regs)
+  := do
+  if step.tag = bit_machine.STEP_GOTO
+  then
+    bit_machine.exec_node tys ty_len nodes roots node_len witness_bits
+      word_bits cells read_frames write_frames call_stack regs step.arg
+  else
+    if step.tag = bit_machine.STEP_MOVE_FRAME
+    then
+      let (r, read_frames1, regs1) ←
+        bit_machine.move_frame read_frames write_frames regs
+      ok (r, cells, read_frames1, write_frames, call_stack, regs1)
+    else
+      if step.tag = bit_machine.STEP_DROP_FRAME
+      then
+        let (r, regs1) ← bit_machine.drop_frame read_frames regs
+        ok (r, cells, read_frames, write_frames, call_stack, regs1)
+      else
+        if step.tag = bit_machine.STEP_COPY_FWD
+        then
+          let (r, cells1, write_frames1) ←
+            bit_machine.copy cells read_frames write_frames regs step.arg
+          match r with
+          | core.result.Result.Ok _ =>
+            let (r1, read_frames1) ←
+              bit_machine.fwd read_frames regs step.arg
+            ok (r1, cells1, read_frames1, write_frames1, call_stack, regs)
+          | core.result.Result.Err _ =>
+            ok (r, cells1, read_frames, write_frames1, call_stack, regs)
+        else
+          if step.tag = bit_machine.STEP_BACK
+          then
+            let (r, read_frames1) ←
+              bit_machine.back read_frames regs step.arg
+            ok (r, cells, read_frames1, write_frames, call_stack, regs)
+          else
+            ok (core.result.Result.Err bit_machine.ExecError.InvalidNode,
+              cells, read_frames, write_frames, call_stack, regs)
+
+/-- [simplicity_core::bit_machine::exec_into]: loop body 0:
+    Source: 'crates/core/src/bit_machine.rs', lines 1046:4-1077:5
+    Visibility: public -/
+@[rust_loop_body]
+def bit_machine.exec_into_loop.body
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
+  (roots : Slice node.NodeRoots) (node_len : Std.Usize)
+  (witness_bits : Slice Std.U8) (word_bits : Slice Std.U8)
+  (cells : Slice Std.U8) (read_frames : Slice bit_machine.Frame)
+  (write_frames : Slice bit_machine.Frame)
+  (call_stack : Slice bit_machine.CallStep) (regs : bit_machine.Regs)
+  (remaining : Std.U32) :
+  RustM (ControlFlow ((Slice Std.U8) × (Slice bit_machine.Frame) × (Slice
+    bit_machine.Frame) × (Slice bit_machine.CallStep) × bit_machine.Regs ×
+    Std.U32) ((Slice Std.U8) × (Slice bit_machine.Frame) × (Slice
+    bit_machine.Frame) × (Slice bit_machine.CallStep) × bit_machine.Regs ×
+    (core.result.Result Unit bit_machine.ExecError)))
+  := do
+  if regs.stack_len > 0#u32
+  then
+    if remaining = 0#u32
+    then
+      ok (done (cells, read_frames, write_frames, call_stack, regs,
+        core.result.Result.Err bit_machine.ExecError.StepLimitExceeded))
+    else
+      let remaining1 ← remaining - 1#u32
+      let i ← regs.stack_len - 1#u32
+      let i1 ← lift (UScalar.cast .Usize i)
+      let i2 ← core.slice.Slice.len call_stack
+      if i1 >= i2
+      then
+        ok (done (cells, read_frames, write_frames, call_stack,
+          { regs with stack_len := i }, core.result.Result.Err
+          bit_machine.ExecError.OutOfBounds))
+      else
+        let step ← Slice.index_usize call_stack i1
+        let (r, cells1, read_frames1, write_frames1, call_stack1, regs1) ←
+          bit_machine.exec_step tys ty_len nodes roots node_len witness_bits
+            word_bits cells read_frames write_frames call_stack
+            { regs with stack_len := i } step
+        match r with
+        | core.result.Result.Ok _ =>
+          ok (cont (cells1, read_frames1, write_frames1, call_stack1, regs1,
+            remaining1))
+        | core.result.Result.Err _ =>
+          ok (done (cells1, read_frames1, write_frames1, call_stack1, regs1,
+            r))
+  else
+    ok (done (cells, read_frames, write_frames, call_stack, regs,
+      core.result.Result.Ok ()))
+
+/-- [simplicity_core::bit_machine::exec_into]: loop 0:
+    Source: 'crates/core/src/bit_machine.rs', lines 1046:4-1077:5
+    Visibility: public -/
+@[rust_loop]
+def bit_machine.exec_into_loop
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
+  (roots : Slice node.NodeRoots) (node_len : Std.Usize)
+  (witness_bits : Slice Std.U8) (word_bits : Slice Std.U8)
+  (cells : Slice Std.U8) (read_frames : Slice bit_machine.Frame)
+  (write_frames : Slice bit_machine.Frame)
+  (call_stack : Slice bit_machine.CallStep) (regs : bit_machine.Regs)
+  (remaining : Std.U32) :
+  RustM ((Slice Std.U8) × (Slice bit_machine.Frame) × (Slice
+    bit_machine.Frame) × (Slice bit_machine.CallStep) × bit_machine.Regs ×
+    (core.result.Result Unit bit_machine.ExecError))
+  := do
+  loop
+    (fun (cells1, read_frames1, write_frames1, call_stack1, regs1, remaining1)
+      => bit_machine.exec_into_loop.body tys ty_len nodes roots node_len
+      witness_bits word_bits cells1 read_frames1 write_frames1 call_stack1
+      regs1 remaining1)
+    (cells, read_frames, write_frames, call_stack, regs, remaining)
+
+/-- [simplicity_core::bit_machine::exec_into]:
+    Source: 'crates/core/src/bit_machine.rs', lines 979:0-1093:1
+    Visibility: public -/
+def bit_machine.exec_into
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
+  (roots : Slice node.NodeRoots) (node_len : Std.Usize) (root_idx : Std.U32)
+  (witness_bits : Slice Std.U8) (word_bits : Slice Std.U8)
+  (cells : Slice Std.U8) (read_frames : Slice bit_machine.Frame)
+  (write_frames : Slice bit_machine.Frame)
+  (call_stack : Slice bit_machine.CallStep) (max_steps : Std.U32) :
+  RustM ((core.result.Result bit_machine.Frame bit_machine.ExecError) × (Slice
+    Std.U8) × (Slice bit_machine.Frame) × (Slice bit_machine.Frame) × (Slice
+    bit_machine.CallStep))
+  := do
+  let i ← core.slice.Slice.len tys
+  if ty_len > i
+  then
+    ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds, cells,
+      read_frames, write_frames, call_stack)
+  else
+    let i1 ← core.slice.Slice.len nodes
+    if node_len > i1
+    then
+      ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds, cells,
+        read_frames, write_frames, call_stack)
+    else
+      let i2 ← core.slice.Slice.len roots
+      if node_len > i2
+      then
+        ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds, cells,
+          read_frames, write_frames, call_stack)
+      else
+        let i3 ← lift (UScalar.cast .Usize root_idx)
+        if i3 >= node_len
+        then
+          ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds, cells,
+            read_frames, write_frames, call_stack)
+        else
+          let r ← bit_machine.node_at nodes node_len root_idx
+          match r with
+          | core.result.Result.Ok n =>
+            let r1 ← bit_machine.ty_width tys ty_len n.src_ty
+            match r1 with
+            | core.result.Result.Ok w =>
+              let r2 ← bit_machine.ty_width tys ty_len n.tgt_ty
+              match r2 with
+              | core.result.Result.Ok w1 =>
+                let o ← core.num.U32.checked_add w w1
+                match o with
+                | core.option.Option.None =>
+                  ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds,
+                    cells, read_frames, write_frames, call_stack)
+                | core.option.Option.Some w2 =>
+                  let i4 ← core.slice.Slice.len cells
+                  let b ← bit_machine.bits_fit i4 w2
+                  if b
+                  then
+                    let i5 ← core.slice.Slice.len read_frames
+                    if i5 < 2#usize
+                    then
+                      ok (core.result.Result.Err
+                        bit_machine.ExecError.OutOfBounds, cells, read_frames,
+                        write_frames, call_stack)
+                    else
+                      let i6 ← core.slice.Slice.len write_frames
+                      if i6 < 2#usize
+                      then
+                        ok (core.result.Result.Err
+                          bit_machine.ExecError.OutOfBounds, cells,
+                          read_frames, write_frames, call_stack)
+                      else
+                        let b1 ← core.slice.Slice.is_empty call_stack
+                        if b1
+                        then
+                          ok (core.result.Result.Err
+                            bit_machine.ExecError.OutOfBounds, cells,
+                            read_frames, write_frames, call_stack)
+                        else
+                          let s ←
+                            Slice.update read_frames 0#usize
+                              ({
+                                 start := 0#u32,
+                                 cursor := 0#u32,
+                                 «end» := w,
+                                 _pad := 0#u32
+                               } : bit_machine.Frame)
+                          let s1 ←
+                            Slice.update write_frames 0#usize
+                              ({
+                                 start := w,
+                                 cursor := w,
+                                 «end» := w2,
+                                 _pad := 0#u32
+                               } : bit_machine.Frame)
+                          let s2 ←
+                            Slice.update call_stack 0#usize
+                              ({ tag := bit_machine.STEP_GOTO, arg := root_idx
+                               } : bit_machine.CallStep)
+                          let (cells1, read_frames1, write_frames1,
+                            call_stack1, regs, res) ←
+                            bit_machine.exec_into_loop tys ty_len nodes roots
+                              node_len witness_bits word_bits cells s s1 s2
+                              {
+                                cell_top := w2,
+                                read_len := 1#u32,
+                                write_len := 1#u32,
+                                stack_len := 1#u32
+                              } max_steps
+                          match res with
+                          | core.result.Result.Ok _ =>
+                            if regs.read_len != 1#u32
+                            then
+                              ok (core.result.Result.Err
+                                bit_machine.ExecError.FrameOrder, cells1,
+                                read_frames1, write_frames1, call_stack1)
+                            else
+                              if regs.write_len != 1#u32
+                              then
+                                ok (core.result.Result.Err
+                                  bit_machine.ExecError.FrameOrder, cells1,
+                                  read_frames1, write_frames1, call_stack1)
+                              else
+                                let r3 ←
+                                  bit_machine.top write_frames1 regs.write_len
+                                match r3 with
+                                | core.result.Result.Ok out =>
+                                  if out.cursor != out.end
+                                  then
+                                    ok (core.result.Result.Err
+                                      bit_machine.ExecError.FrameOrder, cells1,
+                                      read_frames1, write_frames1, call_stack1)
+                                  else
+                                    ok (r3, cells1, read_frames1,
+                                      write_frames1, call_stack1)
+                                | core.result.Result.Err _ =>
+                                  ok (r3, cells1, read_frames1, write_frames1,
+                                    call_stack1)
+                          | core.result.Result.Err e =>
+                            ok (core.result.Result.Err e, cells1, read_frames1,
+                              write_frames1, call_stack1)
+                  else
+                    ok (core.result.Result.Err
+                      bit_machine.ExecError.OutOfBounds, cells, read_frames,
+                      write_frames, call_stack)
+              | core.result.Result.Err e =>
+                ok (core.result.Result.Err e, cells, read_frames, write_frames,
+                  call_stack)
+            | core.result.Result.Err e =>
+              ok (core.result.Result.Err e, cells, read_frames, write_frames,
+                call_stack)
+          | core.result.Result.Err e =>
+            ok (core.result.Result.Err e, cells, read_frames, write_frames,
+              call_stack)
+
 /-- [simplicity_core::merkle::TMR_UNIT_IV]
     Source: 'crates/core/src/merkle.rs', lines 24:0-26:2
     Visibility: public -/
@@ -1118,86 +3610,6 @@ def merkle.amr_fail
   let a ← sha256.compress_2x32 merkle.AMR_FAIL_IV h1 h2
   sha256.state_to_bytes a
 
-/-- [simplicity_core::node::OP_IDEN]
-    Source: 'crates/core/src/node.rs', lines 46:0-46:27
-    Visibility: public -/
-@[global_simps, irreducible] def node.OP_IDEN : Std.U32 := 0#u32
-
-/-- [simplicity_core::node::OP_UNIT]
-    Source: 'crates/core/src/node.rs', lines 48:0-48:27
-    Visibility: public -/
-@[global_simps, irreducible] def node.OP_UNIT : Std.U32 := 1#u32
-
-/-- [simplicity_core::node::OP_INJL]
-    Source: 'crates/core/src/node.rs', lines 50:0-50:27
-    Visibility: public -/
-@[global_simps, irreducible] def node.OP_INJL : Std.U32 := 2#u32
-
-/-- [simplicity_core::node::OP_INJR]
-    Source: 'crates/core/src/node.rs', lines 52:0-52:27
-    Visibility: public -/
-@[global_simps, irreducible] def node.OP_INJR : Std.U32 := 3#u32
-
-/-- [simplicity_core::node::OP_TAKE]
-    Source: 'crates/core/src/node.rs', lines 54:0-54:27
-    Visibility: public -/
-@[global_simps, irreducible] def node.OP_TAKE : Std.U32 := 4#u32
-
-/-- [simplicity_core::node::OP_DROP]
-    Source: 'crates/core/src/node.rs', lines 56:0-56:27
-    Visibility: public -/
-@[global_simps, irreducible] def node.OP_DROP : Std.U32 := 5#u32
-
-/-- [simplicity_core::node::OP_COMP]
-    Source: 'crates/core/src/node.rs', lines 58:0-58:27
-    Visibility: public -/
-@[global_simps, irreducible] def node.OP_COMP : Std.U32 := 6#u32
-
-/-- [simplicity_core::node::OP_CASE]
-    Source: 'crates/core/src/node.rs', lines 60:0-60:27
-    Visibility: public -/
-@[global_simps, irreducible] def node.OP_CASE : Std.U32 := 7#u32
-
-/-- [simplicity_core::node::OP_ASSERTL]
-    Source: 'crates/core/src/node.rs', lines 62:0-62:30
-    Visibility: public -/
-@[global_simps, irreducible] def node.OP_ASSERTL : Std.U32 := 8#u32
-
-/-- [simplicity_core::node::OP_ASSERTR]
-    Source: 'crates/core/src/node.rs', lines 64:0-64:30
-    Visibility: public -/
-@[global_simps, irreducible] def node.OP_ASSERTR : Std.U32 := 9#u32
-
-/-- [simplicity_core::node::OP_PAIR]
-    Source: 'crates/core/src/node.rs', lines 66:0-66:28
-    Visibility: public -/
-@[global_simps, irreducible] def node.OP_PAIR : Std.U32 := 10#u32
-
-/-- [simplicity_core::node::OP_DISCONNECT]
-    Source: 'crates/core/src/node.rs', lines 68:0-68:34
-    Visibility: public -/
-@[global_simps, irreducible] def node.OP_DISCONNECT : Std.U32 := 11#u32
-
-/-- [simplicity_core::node::OP_WITNESS]
-    Source: 'crates/core/src/node.rs', lines 70:0-70:31
-    Visibility: public -/
-@[global_simps, irreducible] def node.OP_WITNESS : Std.U32 := 12#u32
-
-/-- [simplicity_core::node::OP_FAIL]
-    Source: 'crates/core/src/node.rs', lines 72:0-72:28
-    Visibility: public -/
-@[global_simps, irreducible] def node.OP_FAIL : Std.U32 := 13#u32
-
-/-- [simplicity_core::node::OP_WORD]
-    Source: 'crates/core/src/node.rs', lines 74:0-74:28
-    Visibility: public -/
-@[global_simps, irreducible] def node.OP_WORD : Std.U32 := 14#u32
-
-/-- [simplicity_core::node::OP_JET]
-    Source: 'crates/core/src/node.rs', lines 76:0-76:27
-    Visibility: public -/
-@[global_simps, irreducible] def node.OP_JET : Std.U32 := 15#u32
-
 /-- [simplicity_core::node::{impl core::clone::Clone for simplicity_core::node::Node}::clone]:
     Source: 'crates/core/src/node.rs', lines 97:9-97:14
     Visibility: public -/
@@ -1364,11 +3776,6 @@ def node.ty_split
     else ok (core.result.Result.Err err)
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
-/-- [simplicity_core::types::TY_PROD]
-    Source: 'crates/core/src/types.rs', lines 31:0-31:27
-    Visibility: public -/
-@[global_simps, irreducible] def types.TY_PROD : Std.U32 := 2#u32
-
 /-- [simplicity_core::node::ty_expect_prod]:
     Source: 'crates/core/src/node.rs', lines 242:0-254:1 -/
 def node.ty_expect_prod
@@ -1388,11 +3795,6 @@ def node.ty_expect_prod
       else ok (core.result.Result.Err node.NodeError.TypeMismatch)
     else ok (core.result.Result.Err node.NodeError.TypeMismatch)
   | core.result.Result.Err e => ok (core.result.Result.Err e)
-
-/-- [simplicity_core::types::TY_SUM]
-    Source: 'crates/core/src/types.rs', lines 29:0-29:26
-    Visibility: public -/
-@[global_simps, irreducible] def types.TY_SUM : Std.U32 := 1#u32
 
 /-- [simplicity_core::node::ty_case_split]:
     Source: 'crates/core/src/node.rs', lines 257:0-266:1 -/

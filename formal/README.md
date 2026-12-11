@@ -44,6 +44,23 @@ At the pinned Aeneas revision (`6852e6474ec508930acba4df79977b3483a10d10` in
 
 Extracted Rust code avoids these operations, so no proof depends on them.
 
+## Static analysis arithmetic
+
+`simplicity_core::analysis` follows the `NodeBounds` recurrences of
+`rust-simplicity/src/analysis.rs`, with two deliberate differences at the
+integer limits:
+
+- `extra_cells`, `extra_frames`, `max_stack`, `total_cells`, and
+  `total_frames` use `checked_add` and return `AnalysisError::Overflow`, where
+  upstream adds unchecked `usize`s (`NodeBounds::comp`,
+  `NodeBounds::disconnect`).
+- Bit widths are `u32` (at most `types::MAX_CELLS`) and `cost` uses
+  `saturating_add`, so it is `min(costBound, u32::MAX)` for `costBound` in
+  `Spec/StaticAnalysis.lean`; upstream converts `usize` widths with
+  `bit_width as u32` in `Cost::of_type`.
+
+Wherever upstream's arithmetic stays in range, the two agree.
+
 ## Lean project
 
 `rust/crates/core/proofs/lean/SimplicityCore/` holds:

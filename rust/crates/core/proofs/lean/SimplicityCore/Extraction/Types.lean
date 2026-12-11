@@ -21,6 +21,36 @@ set_option maxRecDepth 2048
 
 namespace simplicity_core
 
+/-- [simplicity_core::analysis::NodeBounds]
+    Source: 'crates/core/src/analysis.rs', lines 68:0-77:1
+    Visibility: public -/
+structure analysis.NodeBounds where
+  extra_cells : Std.U32
+  extra_frames : Std.U32
+  cost : Std.U32
+  max_stack : Std.U32
+
+/-- [simplicity_core::analysis::AnalysisError]
+    Source: 'crates/core/src/analysis.rs', lines 83:0-97:1
+    Visibility: public -/
+@[discriminant u8 [1,2,3,4,5,6]]
+inductive analysis.AnalysisError where
+| OutOfBounds : analysis.AnalysisError
+| InvalidType : analysis.AnalysisError
+| InvalidChild : analysis.AnalysisError
+| InvalidOp : analysis.AnalysisError
+| InvalidJet : analysis.AnalysisError
+| Overflow : analysis.AnalysisError
+
+/-- [simplicity_core::types::TyEntry]
+    Source: 'crates/core/src/types.rs', lines 44:0-53:1
+    Visibility: public -/
+structure types.TyEntry where
+  tag : Std.U32
+  left : Std.U32
+  right : Std.U32
+  bit_width : Std.U32
+
 /-- [simplicity_core::node::Node]
     Source: 'crates/core/src/node.rs', lines 100:0-117:1
     Visibility: public -/
@@ -33,6 +63,43 @@ structure node.Node where
   aux0 : Std.U32
   aux1 : Std.U32
   aux2 : Std.U32
+
+/-- [simplicity_core::bit_machine::Frame]
+    Source: 'crates/core/src/bit_machine.rs', lines 64:0-73:1
+    Visibility: public -/
+structure bit_machine.Frame where
+  start : Std.U32
+  cursor : Std.U32
+  «end» : Std.U32
+  _pad : Std.U32
+
+/-- [simplicity_core::bit_machine::CallStep]
+    Source: 'crates/core/src/bit_machine.rs', lines 79:0-85:1
+    Visibility: public -/
+structure bit_machine.CallStep where
+  tag : Std.U32
+  arg : Std.U32
+
+/-- [simplicity_core::bit_machine::ExecError]
+    Source: 'crates/core/src/bit_machine.rs', lines 91:0-109:1
+    Visibility: public -/
+@[discriminant u8 [1,2,3,4,5,6,7]]
+inductive bit_machine.ExecError where
+| OutOfBounds : bit_machine.ExecError
+| InvalidNode : bit_machine.ExecError
+| FrameOrder : bit_machine.ExecError
+| AssertFailed : bit_machine.ExecError
+| FailNode : bit_machine.ExecError
+| UnsupportedJet : bit_machine.ExecError
+| StepLimitExceeded : bit_machine.ExecError
+
+/-- [simplicity_core::bit_machine::Regs]
+    Source: 'crates/core/src/bit_machine.rs', lines 115:0-124:1 -/
+structure bit_machine.Regs where
+  cell_top : Std.U32
+  read_len : Std.U32
+  write_len : Std.U32
+  stack_len : Std.U32
 
 /-- [simplicity_core::node::NodeRoots]
     Source: 'crates/core/src/node.rs', lines 123:0-132:1
@@ -53,15 +120,6 @@ inductive node.NodeError where
 | InvalidType : node.NodeError
 | TypeMismatch : node.NodeError
 | CapacityExceeded : node.NodeError
-
-/-- [simplicity_core::types::TyEntry]
-    Source: 'crates/core/src/types.rs', lines 44:0-53:1
-    Visibility: public -/
-structure types.TyEntry where
-  tag : Std.U32
-  left : Std.U32
-  right : Std.U32
-  bit_width : Std.U32
 
 /-- [simplicity_core::types::TyError]
     Source: 'crates/core/src/types.rs', lines 59:0-72:1

@@ -9,7 +9,11 @@
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 
+pub mod analysis;
+pub mod bit_machine;
 pub mod merkle;
 pub mod node;
 pub mod sha256;
+#[cfg(test)]
+mod test_arena;
 pub mod types;
