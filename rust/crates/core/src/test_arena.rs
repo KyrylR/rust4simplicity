@@ -3,6 +3,7 @@
 
 use crate::analysis::{NodeBounds, compute_bounds_into, total_cells, total_frames};
 use crate::bit_machine::{CallStep, ExecError, Frame, exec_into};
+use crate::jets::core::{CORE_JET_CMRS, CORE_JET_COSTS};
 use crate::node::{
     Node, NodeRoots, node_push_assertl, node_push_assertr, node_push_case, node_push_comp,
     node_push_disconnect, node_push_drop, node_push_fail, node_push_iden, node_push_injl,
@@ -12,7 +13,7 @@ use crate::node::{
 use crate::types::{TyEntry, ty_push_prod, ty_push_sum, ty_push_unit, ty_push_word, ty_unit_entry};
 
 const TY_CAP: usize = 256;
-const NODE_CAP: usize = 64;
+const NODE_CAP: usize = 256;
 
 /// The pruned-branch CMR of every test assertion.
 pub(crate) const PRUNED: [u8; 32] = [0xaa; 32];
@@ -154,6 +155,11 @@ impl Arena {
     pub(crate) fn jet(&mut self, src: u32, tgt: u32, id: u32) -> u32 {
         push!(self, node_push_jet, src, tgt, id, &[4; 32])
     }
+    /// Core jet `id` ([`crate::jets::core`]) with its CMR.
+    pub(crate) fn core_jet(&mut self, src: u32, tgt: u32, id: u32) -> u32 {
+        let cmr = CORE_JET_CMRS[id as usize];
+        push!(self, node_push_jet, src, tgt, id, &cmr)
+    }
 
     pub(crate) fn node(&self, i: u32) -> Node {
         self.nodes[i as usize]
@@ -188,9 +194,9 @@ impl Arena {
     }
 
     /// The smallest buffers that [`crate::analysis`] allows for `root`, with
-    /// unbounded fuel. Jets `0..8` cost nothing.
+    /// unbounded fuel. Jet `j` costs `CORE_JET_COSTS[j]`.
     pub(crate) fn exact(&self, root: u32) -> Sizes {
-        let b = self.bounds(&[0; 8])[root as usize];
+        let b = self.bounds(&CORE_JET_COSTS)[root as usize];
         let cells = total_cells(&self.tys, self.ty_len, self.node(root), b).unwrap();
         let frames = total_frames(b).unwrap() as usize;
         Sizes {

@@ -1,0 +1,363 @@
+//! Zero-allocation Simplicity jets over the Bit Machine cell array.
+//!
+//! A jet `A ⊢ B` reads its input from the cells `[r_cursor, r_cursor + |A|)`
+//! and writes its output to the cells `[w_cursor, w_cursor + |B|)` of the
+//! cell array of [`crate::bit_machine`]: cell `pos` is bit `7 - pos % 8` of
+//! byte `pos / 8` (MSB-first). A value of `A × B` stores `A` before `B`, and
+//! a word `2^n` stores its most significant bit first, as `Value` does in
+//! `rust-simplicity` and `frame.h` does in the C implementation. So a `u32`
+//! occupies 32 cells in big-endian order, and `[u32; 8]` and `[u8; 64]`
+//! occupy 256 and 512 cells, first element first.
+//!
+//! The cell I/O helpers below check their whole range before reading or
+//! writing a cell, so on error nothing is written. [`core`] implements the
+//! initial core jets on top of them.
+//!
+//! This module depends only on [`crate::sha256`]; [`crate::bit_machine`]
+//! calls it, never the other way around.
+//!
+//! Every function is written for Hax/Charon/Aeneas extraction and binary-level
+//! verification: every slice index is guarded immediately before access, and
+//! there are no iterators, closures, recursion, generics, `?`, `unwrap`, or
+//! heap allocation.
+
+#![forbid(unsafe_code)]
+#![allow(
+    clippy::question_mark,
+    reason = "explicit `match` keeps extraction free of `Try`/`FromResidual` calls"
+)]
+
+pub mod core;
+
+/// Jet errors.
+#[derive(Clone, Copy)]
+#[cfg_attr(not(hax), derive(Debug, PartialEq, Eq))]
+#[repr(u8)]
+pub enum JetError {
+    /// A cell range overflows `u32` or does not fit in the cell array.
+    OutOfBounds = 1,
+    /// The jet rejected its input, as `verify` rejects `0`.
+    Failed = 2,
+    /// The jet identifier is not a supported jet.
+    Unsupported = 3,
+}
+
+/// Whether the cells `[0, end)` fit in `len` bytes.
+fn bits_fit(len: usize, end: u32) -> bool {
+    if end == 0 {
+        return true;
+    }
+    (((end - 1) / 8) as usize) < len
+}
+
+/// Whether the cells `[pos, pos + n)` fit in `len` bytes, with `pos + n`
+/// at most `u32::MAX`.
+fn range_fits(len: usize, pos: u32, n: u32) -> bool {
+    match pos.checked_add(n) {
+        Some(end) => bits_fit(len, end),
+        None => false,
+    }
+}
+
+/// Cell `pos` of `cells`, as `0` or `1`.
+pub fn read_bit(cells: &[u8], pos: u32) -> Result<u8, JetError> {
+    let byte = (pos / 8) as usize;
+    if byte >= cells.len() {
+        return Err(JetError::OutOfBounds);
+    }
+    Ok((cells[byte] >> (7 - pos % 8)) & 1)
+}
+
+/// Sets cell `pos` of `cells` to the low bit of `bit`.
+pub fn write_bit(cells: &mut [u8], pos: u32, bit: u8) -> Result<(), JetError> {
+    let byte = (pos / 8) as usize;
+    if byte >= cells.len() {
+        return Err(JetError::OutOfBounds);
+    }
+    let shift = 7 - pos % 8;
+    let mask = 1u8 << shift;
+    cells[byte] = (cells[byte] & !mask) | ((bit & 1) << shift);
+    Ok(())
+}
+
+/// The cells `[pos, pos + n)` as a big-endian integer: cell `pos + k` is
+/// bit `n - 1 - k`. For `n > 32` only the last 32 cells are kept.
+fn read_be(cells: &[u8], pos: u32, n: u32) -> Result<u32, JetError> {
+    let end = match pos.checked_add(n) {
+        Some(e) => e,
+        None => return Err(JetError::OutOfBounds),
+    };
+    if !bits_fit(cells.len(), end) {
+        return Err(JetError::OutOfBounds);
+    }
+    let mut res = Ok(());
+    let mut acc = 0u32;
+    let mut p = pos;
+    while p < end {
+        match read_bit(cells, p) {
+            Ok(bit) => acc = (acc << 1u32) | (bit as u32),
+            Err(e) => {
+                res = Err(e);
+                break;
+            }
+        }
+        p += 1;
+    }
+    match res {
+        Ok(()) => Ok(acc),
+        Err(e) => Err(e),
+    }
+}
+
+/// The 32 cells at `pos` as a big-endian `u32`.
+pub fn read_u32(cells: &[u8], pos: u32) -> Result<u32, JetError> {
+    read_be(cells, pos, 32)
+}
+
+/// Writes `val` big-endian to the 32 cells at `pos`. On error nothing is
+/// written.
+pub fn write_u32(cells: &mut [u8], pos: u32, val: u32) -> Result<(), JetError> {
+    let end = match pos.checked_add(32) {
+        Some(e) => e,
+        None => return Err(JetError::OutOfBounds),
+    };
+    if !bits_fit(cells.len(), end) {
+        return Err(JetError::OutOfBounds);
+    }
+    // Cell `p` gets bit 31 of `v = val << (p - pos)`.
+    let mut res = Ok(());
+    let mut p = pos;
+    let mut v = val;
+    while p < end {
+        if let Err(e) = write_bit(cells, p, (v >> 31u32) as u8) {
+            res = Err(e);
+            break;
+        }
+        v <<= 1u32;
+        p += 1;
+    }
+    res
+}
+
+/// The 256 cells at `pos` as eight big-endian `u32`s.
+pub fn read_u32s_8(cells: &[u8], pos: u32) -> Result<[u32; 8], JetError> {
+    if !range_fits(cells.len(), pos, 256) {
+        return Err(JetError::OutOfBounds);
+    }
+    // `p == pos + 32 * i` throughout, which the range check keeps below
+    // `u32::MAX`, so the wrapping addition never wraps.
+    let mut res = Ok(());
+    let mut out = [0u32; 8];
+    let mut i = 0;
+    let mut p = pos;
+    while i < 8 {
+        match read_u32(cells, p) {
+            Ok(w) => out[i] = w,
+            Err(e) => {
+                res = Err(e);
+                break;
+            }
+        }
+        p = p.wrapping_add(32);
+        i += 1;
+    }
+    match res {
+        Ok(()) => Ok(out),
+        Err(e) => Err(e),
+    }
+}
+
+/// Writes `words` big-endian to the 256 cells at `pos`. On error nothing is
+/// written.
+pub fn write_u32s_8(cells: &mut [u8], pos: u32, words: [u32; 8]) -> Result<(), JetError> {
+    if !range_fits(cells.len(), pos, 256) {
+        return Err(JetError::OutOfBounds);
+    }
+    // `p == pos + 32 * i` throughout, as in `read_u32s_8`.
+    let mut res = Ok(());
+    let mut i = 0;
+    let mut p = pos;
+    while i < 8 {
+        if let Err(e) = write_u32(cells, p, words[i]) {
+            res = Err(e);
+            break;
+        }
+        p = p.wrapping_add(32);
+        i += 1;
+    }
+    res
+}
+
+/// The 512 cells at `pos` as 64 bytes, each MSB-first.
+pub fn read_bytes_64(cells: &[u8], pos: u32) -> Result<[u8; 64], JetError> {
+    if !range_fits(cells.len(), pos, 512) {
+        return Err(JetError::OutOfBounds);
+    }
+    // `p == pos + 8 * i` throughout, which the range check keeps below
+    // `u32::MAX`, so the wrapping addition never wraps.
+    let mut res = Ok(());
+    let mut out = [0u8; 64];
+    let mut i = 0;
+    let mut p = pos;
+    while i < 64 {
+        match read_be(cells, p, 8) {
+            Ok(b) => out[i] = b as u8,
+            Err(e) => {
+                res = Err(e);
+                break;
+            }
+        }
+        p = p.wrapping_add(8);
+        i += 1;
+    }
+    match res {
+        Ok(()) => Ok(out),
+        Err(e) => Err(e),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_arena::{bits, bits_of, cells_of};
+
+    const OOB: JetError = JetError::OutOfBounds;
+
+    #[test]
+    fn layout() {
+        assert_eq!(::core::mem::size_of::<JetError>(), 1);
+        assert_eq!(JetError::OutOfBounds as u8, 1);
+        assert_eq!(JetError::Failed as u8, 2);
+        assert_eq!(JetError::Unsupported as u8, 3);
+    }
+
+    #[test]
+    fn ranges() {
+        assert!(bits_fit(0, 0));
+        assert!(!bits_fit(0, 1));
+        assert!(bits_fit(1, 8));
+        assert!(!bits_fit(1, 9));
+        assert!(bits_fit(usize::MAX, u32::MAX));
+        assert!(range_fits(2, 3, 13));
+        assert!(!range_fits(2, 3, 14));
+        assert!(range_fits(0, 0, 0));
+        assert!(range_fits(1, 8, 0));
+        assert!(!range_fits(1, 9, 0), "empty range past the end");
+        assert!(range_fits(usize::MAX, u32::MAX - 1, 1));
+        assert!(!range_fits(usize::MAX, u32::MAX, 1));
+        assert!(!range_fits(usize::MAX, 1, u32::MAX));
+    }
+
+    #[test]
+    fn single_cells() {
+        let mut c = [0b1010_0000u8, 0x0f];
+        let got: Vec<u8> = (0..16).map(|p| read_bit(&c, p).unwrap()).collect();
+        assert_eq!(got, bits(&c), "MSB-first");
+        assert_eq!(read_bit(&c, 16), Err(OOB));
+        assert_eq!(read_bit(&c, u32::MAX), Err(OOB));
+        assert_eq!(read_bit(&[], 0), Err(OOB));
+
+        assert_eq!(write_bit(&mut c, 1, 1), Ok(()));
+        assert_eq!(c, [0b1110_0000, 0x0f]);
+        assert_eq!(write_bit(&mut c, 0, 2), Ok(()), "only the low bit counts");
+        assert_eq!(c, [0b0110_0000, 0x0f]);
+        assert_eq!(write_bit(&mut c, 15, 0xfe), Ok(()));
+        assert_eq!(write_bit(&mut c, 8, 0xff), Ok(()));
+        assert_eq!(c, [0b0110_0000, 0x8e]);
+        assert_eq!(write_bit(&mut c, 16, 1), Err(OOB));
+        assert_eq!(write_bit(&mut [], 0, 1), Err(OOB));
+        assert_eq!(c, [0b0110_0000, 0x8e]);
+    }
+
+    /// `read_u32` and `write_u32` at every bit offset of a byte, against the
+    /// cell-by-cell encoding.
+    #[test]
+    fn words_at_every_offset() {
+        for off in 0..16u32 {
+            let v = 0x8123_45f7u32.rotate_left(off);
+            let mut c = [0xa5u8; 7];
+            let before = c;
+            assert_eq!(write_u32(&mut c, off, v), Ok(()));
+            assert_eq!(cells_of(&c, off, off + 32), bits_of(v.into(), 32));
+            assert_eq!(cells_of(&c, 0, off), cells_of(&before, 0, off));
+            assert_eq!(cells_of(&c, off + 32, 56), cells_of(&before, off + 32, 56));
+            assert_eq!(read_u32(&c, off), Ok(v));
+        }
+        let c = [0x12, 0x34, 0x56, 0x78];
+        assert_eq!(read_u32(&c, 0), Ok(0x1234_5678), "big-endian");
+        assert_eq!(read_be(&c, 4, 8), Ok(0x23));
+        assert_eq!(read_be(&c, 0, 0), Ok(0));
+        assert_eq!(read_be(&[0xff; 5], 0, 40), Ok(u32::MAX), "last 32 cells");
+    }
+
+    #[test]
+    fn words_out_of_range_write_nothing() {
+        let mut c = [0x5au8; 5];
+        assert_eq!(read_u32(&c, 8), Ok(0x5a5a_5a5a));
+        assert_eq!(read_u32(&c, 9), Err(OOB));
+        assert_eq!(read_u32(&c, u32::MAX - 31), Err(OOB));
+        assert_eq!(read_u32(&c, u32::MAX - 30), Err(OOB));
+        assert_eq!(read_u32(&c, u32::MAX), Err(OOB));
+        assert_eq!(read_u32(&[0; 3], 0), Err(OOB));
+        assert_eq!(write_u32(&mut c, 9, 0), Err(OOB));
+        assert_eq!(write_u32(&mut c, u32::MAX - 30, 0), Err(OOB));
+        assert_eq!(write_u32(&mut c, u32::MAX, 0), Err(OOB));
+        assert_eq!(c, [0x5a; 5]);
+        assert_eq!(write_u32(&mut c, 8, 0), Ok(()));
+        assert_eq!(c, [0x5a, 0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn word_arrays_and_bytes() {
+        let words = [
+            0x0123_4567,
+            0x89ab_cdef,
+            0xfedc_ba98,
+            0x7654_3210,
+            0xdead_beef,
+            0x0000_0001,
+            0x8000_0000,
+            0xffff_ffff,
+        ];
+        let be: Vec<u8> = words.iter().flat_map(|w: &u32| w.to_be_bytes()).collect();
+        for off in [0u32, 3, 8, 13] {
+            let mut c = [0xc3u8; 35];
+            let before = c;
+            assert_eq!(write_u32s_8(&mut c, off, words), Ok(()));
+            assert_eq!(cells_of(&c, off, off + 256), bits(&be));
+            assert_eq!(cells_of(&c, 0, off), cells_of(&before, 0, off));
+            assert_eq!(
+                cells_of(&c, off + 256, 280),
+                cells_of(&before, off + 256, 280)
+            );
+            assert_eq!(read_u32s_8(&c, off), Ok(words));
+        }
+
+        let block: Vec<u8> = (0..64u8).map(|i| i.wrapping_mul(37) ^ 0x5c).collect();
+        let mut c = [0u8; 66];
+        for off in [0u32, 5, 8, 15] {
+            c.fill(0x99);
+            for (k, &b) in bits(&block).iter().enumerate() {
+                write_bit(&mut c, off + k as u32, b).unwrap();
+            }
+            assert_eq!(
+                read_bytes_64(&c, off).map(|b| b.to_vec()),
+                Ok(block.clone())
+            );
+        }
+
+        // Out of range or overflowing: nothing is written.
+        let mut c = [0x3cu8; 32];
+        assert_eq!(read_u32s_8(&c, 0), Ok([0x3c3c_3c3c; 8]));
+        assert_eq!(read_u32s_8(&c, 1), Err(OOB));
+        assert_eq!(read_u32s_8(&c, u32::MAX - 255), Err(OOB));
+        assert_eq!(read_u32s_8(&c, u32::MAX - 254), Err(OOB));
+        assert_eq!(write_u32s_8(&mut c, 1, words), Err(OOB));
+        assert_eq!(write_u32s_8(&mut c, u32::MAX - 200, words), Err(OOB));
+        assert_eq!(c, [0x3c; 32]);
+        assert_eq!(read_bytes_64(&[0; 64], 0), Ok([0; 64]));
+        assert_eq!(read_bytes_64(&[0; 64], 1), Err(OOB));
+        assert_eq!(read_bytes_64(&[0; 63], 0), Err(OOB));
+        assert_eq!(read_bytes_64(&[0; 64], u32::MAX - 500), Err(OOB));
+    }
+}

@@ -24,6 +24,10 @@
 //! `max_steps` call steps, so it terminates on any input, including cyclic
 //! arenas.
 //!
+//! A `jet` node runs core jet `aux0` ([`crate::jets::core`]) on the cells at
+//! the read cursor, which it leaves in place, and writes its output at the
+//! write cursor, as `BitMachine::exec_jet` does upstream.
+//!
 //! Every function is written for Hax/Charon/Aeneas extraction and binary-level
 //! verification: every slice index is guarded immediately before access, and
 //! there are no iterators, closures, recursion, generics, `?`, `unwrap`, or
@@ -39,6 +43,8 @@
     reason = "arenas and machine buffers are passed as flat slices, never bundled behind pointers"
 )]
 
+use crate::jets::JetError;
+use crate::jets::core::{core_jet_in_bits, core_jet_out_bits, exec_core_jet};
 use crate::node::{
     Node, NodeRoots, OP_ASSERTL, OP_ASSERTR, OP_CASE, OP_COMP, OP_DISCONNECT, OP_DROP, OP_FAIL,
     OP_IDEN, OP_INJL, OP_INJR, OP_JET, OP_PAIR, OP_TAKE, OP_UNIT, OP_WITNESS, OP_WORD,
@@ -93,7 +99,7 @@ pub enum ExecError {
     /// frames, or call stack are full.
     OutOfBounds = 1,
     /// A node or type index is out of range, an `op` is unknown, or a type
-    /// does not have the shape its combinator needs.
+    /// does not have the shape (or a jet the bit widths) its combinator needs.
     InvalidNode = 2,
     /// A frame stack is empty or misordered: moving a write frame that is not
     /// full, dropping the input frame, or dropping frames out of LIFO order.
@@ -102,10 +108,12 @@ pub enum ExecError {
     AssertFailed = 4,
     /// A `fail` node was reached.
     FailNode = 5,
-    /// A jet was reached; jets are not executed yet.
+    /// A jet whose `aux0` is not a supported jet identifier was reached.
     UnsupportedJet = 6,
     /// `max_steps` call steps ran before the program finished.
     StepLimitExceeded = 7,
+    /// A jet rejected its input, as `verify` rejects `0`.
+    JetFailed = 8,
 }
 
 /// Bit Machine registers.
@@ -824,6 +832,67 @@ fn exec_disconnect(
     push(call_stack, regs, STEP_GOTO, node.left)
 }
 
+/// The [`ExecError`] of a [`JetError`].
+fn jet_error(e: JetError) -> ExecError {
+    match e {
+        JetError::OutOfBounds => ExecError::OutOfBounds,
+        JetError::Failed => ExecError::JetFailed,
+        JetError::Unsupported => ExecError::UnsupportedJet,
+    }
+}
+
+/// `jet : A ⊢ B`: runs core jet `node.aux0` on the `|A|` cells at the read
+/// cursor, which stays in place, and writes its `|B|` output cells at the
+/// write cursor, which it advances.
+fn exec_jet(
+    tys: &[TyEntry],
+    ty_len: usize,
+    node: Node,
+    cells: &mut [u8],
+    read_frames: &[Frame],
+    write_frames: &mut [Frame],
+    regs: &Regs,
+) -> Result<(), ExecError> {
+    let in_bits = match core_jet_in_bits(node.aux0) {
+        Ok(n) => n,
+        Err(e) => return Err(jet_error(e)),
+    };
+    let out_bits = match core_jet_out_bits(node.aux0) {
+        Ok(n) => n,
+        Err(e) => return Err(jet_error(e)),
+    };
+    let src_w = match ty_width(tys, ty_len, node.src_ty) {
+        Ok(w) => w,
+        Err(e) => return Err(e),
+    };
+    let tgt_w = match ty_width(tys, ty_len, node.tgt_ty) {
+        Ok(w) => w,
+        Err(e) => return Err(e),
+    };
+    if src_w != in_bits || tgt_w != out_bits {
+        return Err(ExecError::InvalidNode);
+    }
+    let r = match top(read_frames, regs.read_len) {
+        Ok(f) => f,
+        Err(e) => return Err(e),
+    };
+    let w = match top(write_frames, regs.write_len) {
+        Ok(f) => f,
+        Err(e) => return Err(e),
+    };
+    if let Err(e) = advance(r, in_bits) {
+        return Err(e);
+    }
+    let c = match advance(w, out_bits) {
+        Ok(c) => c,
+        Err(e) => return Err(e),
+    };
+    if let Err(e) = exec_core_jet(node.aux0, cells, r.cursor, w.cursor) {
+        return Err(jet_error(e));
+    }
+    set_top(write_frames, regs.write_len, with_cursor(w, c))
+}
+
 /// Runs node `idx`: performs its own Bit Machine instructions and pushes the
 /// call steps of its children.
 fn exec_node(
@@ -911,7 +980,7 @@ fn exec_node(
     } else if op == OP_FAIL {
         Err(ExecError::FailNode)
     } else if op == OP_JET {
-        Err(ExecError::UnsupportedJet)
+        exec_jet(tys, ty_len, node, cells, read_frames, write_frames, regs)
     } else {
         Err(ExecError::InvalidNode)
     }
@@ -1095,7 +1164,16 @@ pub fn exec_into(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::analysis::{NodeBounds, compute_bounds_into, node_bounds_step};
+    use crate::analysis::{
+        NodeBounds, compute_bounds_into, is_consensus_cost_valid, node_bounds_step, total_cells,
+        total_frames,
+    };
+    use crate::jets::core::{
+        CORE_JET_COSTS, CORE_JET_COUNT, JET_ADD_32, JET_AND_32, JET_CH_32, JET_EQ_32,
+        JET_FULL_ADD_32, JET_MAJ_32, JET_OR_32, JET_SHA_256_BLOCK, JET_SHA_256_IV, JET_VERIFY,
+        JET_XOR_32,
+    };
+    use crate::sha256::IV;
     use crate::test_arena::{Arena, Sizes, bits, bits_of, cells_of};
     use crate::types::TY_UNIT;
 
@@ -1529,15 +1607,359 @@ mod tests {
         );
     }
 
+    /// `fail`, and jets whose types do not have the jet's bit widths.
     #[test]
     fn fail_and_jet() {
         let mut a = Arena::new();
         let one = a.one;
+        let two = a.sum(one, one);
         let w3 = a.word(3);
         let f = a.fail(one, w3);
-        let j = a.jet(one, w3, 0);
+        let verify_wide = a.core_jet(w3, one, JET_VERIFY);
+        let verify_out = a.core_jet(two, two, JET_VERIFY);
+        let iv_short = a.core_jet(one, w3, JET_SHA_256_IV);
         assert_eq!(a.run(f, &[], &[], &[]), Err(ExecError::FailNode));
-        assert_eq!(a.run(j, &[], &[], &[]), Err(ExecError::UnsupportedJet));
+        let x = bits_of(0xff, 8);
+        let bad = Err(ExecError::InvalidNode);
+        assert_eq!(a.run(verify_wide, &x, &[], &[]), bad);
+        assert_eq!(a.run(verify_out, &[1], &[], &[]), bad);
+        assert_eq!(a.run(iv_short, &[], &[], &[]), bad);
+    }
+
+    /// Core jet types: `2`, `2^32`, `2^64`, `2^256`, `2^512`, and the
+    /// source and target types of every core jet. Each word type is the
+    /// product of the entry of its half, so values of shared types can be
+    /// paired.
+    struct JetTys {
+        two: u32,
+        w32: u32,
+        w64: u32,
+        w256: u32,
+        w512: u32,
+        /// `[(src, tgt); CORE_JET_COUNT]`.
+        arrows: [(u32, u32); CORE_JET_COUNT],
+    }
+
+    fn jet_tys(a: &mut Arena) -> JetTys {
+        let one = a.one;
+        let two = a.sum(one, one);
+        let w32 = a.word(5);
+        let w64 = a.prod(w32, w32);
+        let w256 = a.word(8);
+        let w512 = a.prod(w256, w256);
+        let two_w32 = a.prod(two, w32);
+        let two_w64 = a.prod(two, w64);
+        let w32_w64 = a.prod(w32, w64);
+        let w256_w512 = a.prod(w256, w512);
+        let arrows = [
+            (two, one),
+            (w64, two_w32),
+            (two_w64, two_w32),
+            (w64, two),
+            (w64, w32),
+            (w64, w32),
+            (w64, w32),
+            (w32_w64, w32),
+            (w32_w64, w32),
+            (one, w256),
+            (w256_w512, w256),
+        ];
+        JetTys {
+            two,
+            w32,
+            w64,
+            w256,
+            w512,
+            arrows,
+        }
+    }
+
+    /// For each core jet `jet : A ⊢ B`, four programs that run it at
+    /// different cursors:
+    ///
+    /// - `jet` itself (read cursor 0, write cursor `|A|`);
+    /// - `drop jet : 2 × A ⊢ B` (read cursor 1, write cursor `|A| + 1`);
+    /// - `pair (injl unit) jet : A ⊢ 2 × B` (read cursor 0, write cursor
+    ///   `|A| + 1`);
+    /// - `pair (injl unit) (drop jet) : 2 × A ⊢ 2 × B` (read cursor 1, write
+    ///   cursor `|A| + 2`).
+    fn jet_programs(a: &mut Arena, t: &JetTys) -> [[u32; 4]; CORE_JET_COUNT] {
+        ::core::array::from_fn(|id| {
+            let (src, tgt) = t.arrows[id];
+            let j = a.core_jet(src, tgt, id as u32);
+            let p = a.prod(t.two, src);
+            let d = a.drop(j, p);
+            let pt = a.prod(t.two, tgt);
+            let u = a.unit(src);
+            let tag = a.injl(u, t.two);
+            let pj = a.pair(tag, j, pt);
+            let up = a.unit(p);
+            let tagp = a.injl(up, t.two);
+            let pd = a.pair(tagp, d, pt);
+            [j, d, pj, pd]
+        })
+    }
+
+    /// Runs the four [`jet_programs`] of core jet `id : A ⊢ B` on the cells
+    /// `x` of `A` (prefixed by a `1` cell where the source is `2 × A`) with
+    /// exactly the analysed buffers and steps, checks that they agree, and
+    /// returns the output cells of `jet`.
+    fn run_jet(
+        a: &Arena,
+        progs: &[[u32; 4]; CORE_JET_COUNT],
+        id: u32,
+        x: &[u8],
+    ) -> Result<Vec<u8>, ExecError> {
+        let [j, d, pj, pd] = progs[id as usize];
+        let tagged = [&[1], x].concat();
+        let mut outs = Vec::new();
+        for (root, input) in [(j, x), (d, &tagged[..]), (pj, x), (pd, &tagged[..])] {
+            let n = steps(a, root);
+            let z = Sizes {
+                steps: n,
+                ..a.exact(root)
+            };
+            let out = match a.run_sized(root, input, &[], &[], z) {
+                Ok(_) => assert_tight(a, root, input, &[], &[], n),
+                Err(e) => {
+                    assert!(outs.is_empty(), "programs disagree");
+                    for root in [d, pj, pd] {
+                        let input = if root == pj { x } else { &tagged[..] };
+                        assert_eq!(a.run(root, input, &[], &[]), Err(e));
+                    }
+                    return Err(e);
+                }
+            };
+            outs.push(out);
+        }
+        assert_eq!(outs[1], outs[0], "drop");
+        assert_eq!(outs[2], [&[0], &outs[0][..]].concat(), "pair");
+        assert_eq!(outs[3], outs[2], "pair (drop)");
+        Ok(outs.swap_remove(0))
+    }
+
+    /// Every core jet at aligned and unaligned read and write cursors.
+    #[test]
+    fn core_jets_in_exec_into() {
+        let mut a = Arena::new();
+        let t = jet_tys(&mut a);
+        let progs = jet_programs(&mut a, &t);
+        let run = |id: u32, x: &[u8]| run_jet(&a, &progs, id, x);
+        let word = |v: u32| bits_of(v.into(), 32);
+        let words = |vs: &[u32]| -> Vec<u8> { vs.iter().flat_map(|&v| word(v)).collect() };
+        let carry = |c: u8, v: u32| [&[c], &word(v)[..]].concat();
+
+        // `verify`.
+        assert_eq!(run(JET_VERIFY, &[1]), Ok(vec![]));
+        assert_eq!(run(JET_VERIFY, &[0]), Err(ExecError::JetFailed));
+
+        // `add_32` and `full_add_32` at the carry boundaries.
+        let add = |x: u32, y: u32| run(JET_ADD_32, &words(&[x, y]));
+        assert_eq!(add(2, 3), Ok(carry(0, 5)));
+        assert_eq!(add(u32::MAX, 0), Ok(carry(0, u32::MAX)));
+        assert_eq!(add(u32::MAX, 1), Ok(carry(1, 0)));
+        assert_eq!(add(0x8000_0000, 0x7fff_ffff), Ok(carry(0, u32::MAX)));
+        assert_eq!(add(0x8000_0000, 0x8000_0000), Ok(carry(1, 0)));
+        assert_eq!(add(u32::MAX, u32::MAX), Ok(carry(1, u32::MAX - 1)));
+        let full_add =
+            |c: u8, x: u32, y: u32| run(JET_FULL_ADD_32, &[&[c], &words(&[x, y])[..]].concat());
+        assert_eq!(full_add(0, u32::MAX, 0), Ok(carry(0, u32::MAX)));
+        assert_eq!(full_add(1, u32::MAX, 0), Ok(carry(1, 0)));
+        assert_eq!(full_add(1, 0, u32::MAX), Ok(carry(1, 0)));
+        assert_eq!(
+            full_add(1, 0x7fff_fffe, 0x8000_0000),
+            Ok(carry(0, u32::MAX))
+        );
+        assert_eq!(full_add(1, u32::MAX, u32::MAX), Ok(carry(1, u32::MAX)));
+        assert_eq!(full_add(1, 0, 0), Ok(carry(0, 1)));
+
+        // `eq_32` and the bitwise jets.
+        let (x, y, z) = (0xdead_beef, 0x0f0f_5a5a, 0x3c3c_ff00);
+        let xy = words(&[x, y]);
+        assert_eq!(run(JET_EQ_32, &xy), Ok(vec![0]));
+        assert_eq!(run(JET_EQ_32, &words(&[x, x])), Ok(vec![1]));
+        assert_eq!(run(JET_AND_32, &xy), Ok(word(x & y)));
+        assert_eq!(run(JET_OR_32, &xy), Ok(word(x | y)));
+        assert_eq!(run(JET_XOR_32, &xy), Ok(word(x ^ y)));
+        let xyz = words(&[x, y, z]);
+        assert_eq!(run(JET_CH_32, &xyz), Ok(word((x & y) | (!x & z))));
+        assert_eq!(run(JET_MAJ_32, &xyz), Ok(word((x & y) | (y & z) | (z & x))));
+
+        // `sha_256_iv` and `sha_256_block` on the padded block of "abc".
+        let iv = words(&IV);
+        assert_eq!(run(JET_SHA_256_IV, &[]), Ok(iv.clone()));
+        let input = [iv, bits(&abc_block())].concat();
+        assert_eq!(run(JET_SHA_256_BLOCK, &input), Ok(words(&ABC_DIGEST)));
+    }
+
+    /// The single padded SHA-256 block of `"abc"` (FIPS 180-4 §B.1).
+    fn abc_block() -> [u8; 64] {
+        let mut block = [0u8; 64];
+        block[..3].copy_from_slice(b"abc");
+        block[3] = 0x80;
+        block[63] = 24;
+        block
+    }
+
+    /// SHA-256 of `"abc"` (FIPS 180-4 §B.1).
+    const ABC_DIGEST: [u32; 8] = [
+        0xba78_16bf,
+        0x8f01_cfea,
+        0x4141_40de,
+        0x5dae_2223,
+        0xb003_61a3,
+        0x9617_7a9c,
+        0xb410_ff61,
+        0xf200_15ad,
+    ];
+
+    /// `comp (pair sha_256_iv (word block)) sha_256_block : 1 ⊢ 2^256`
+    /// computes SHA-256 of `"abc"`, with buffers sized by
+    /// `compute_bounds_into` over [`CORE_JET_COSTS`].
+    #[test]
+    fn sha_256_of_abc_program() {
+        let mut a = Arena::new();
+        let t = jet_tys(&mut a);
+        let one = a.one;
+        let iv = a.core_jet(one, t.w256, JET_SHA_256_IV);
+        let (src, tgt) = t.arrows[JET_SHA_256_BLOCK as usize];
+        let block = a.core_jet(src, tgt, JET_SHA_256_BLOCK);
+        let word = a.const_word(t.w512, 9, 8);
+        let pr = a.pair(iv, word, src);
+        let main = a.comp(pr, block);
+
+        let nb = NodeBounds {
+            extra_cells: 0,
+            extra_frames: 0,
+            cost: 0,
+            max_stack: 0,
+        };
+        let mut bounds = vec![nb; a.node_len];
+        let analyse = |costs: &[u32], bounds: &mut [NodeBounds]| {
+            compute_bounds_into(&a.tys, a.ty_len, &a.nodes, a.node_len, costs, bounds)
+        };
+        assert_eq!(analyse(&[0; CORE_JET_COUNT], &mut bounds), Ok(()));
+        let free = bounds[main as usize].cost;
+        assert_eq!(analyse(&CORE_JET_COSTS, &mut bounds), Ok(()));
+        let b = bounds[main as usize];
+        assert_eq!(b.cost - free, 92 + 765, "jet costs");
+        assert!(is_consensus_cost_valid(b.cost));
+        // The 768-cell intermediate frame comes on top of the 256 output cells.
+        let cells = total_cells(&a.tys, a.ty_len, a.node(main), b).unwrap();
+        assert_eq!((cells, b.extra_cells), (1024, 768));
+        let frames = total_frames(b).unwrap() as usize;
+        let empty = Frame {
+            start: 0,
+            cursor: 0,
+            end: 0,
+            _pad: 0,
+        };
+        let mut cell_buf = vec![0u8; cells.div_ceil(8) as usize];
+        let mut read = vec![empty; frames];
+        let mut write = vec![empty; frames];
+        let mut stack = vec![CallStep { tag: 0, arg: 0 }; b.max_stack as usize];
+        let words = [&[0xff][..], &abc_block()].concat();
+        let out = exec_into(
+            &a.tys,
+            a.ty_len,
+            &a.nodes,
+            &a.roots,
+            a.node_len,
+            main,
+            &[],
+            &words,
+            &mut cell_buf,
+            &mut read,
+            &mut write,
+            &mut stack,
+            steps(&a, main),
+        );
+        let out = out.unwrap();
+        assert_eq!((out.start, out.cursor, out.end), (0, 256, 256));
+        let digest: Vec<u8> = ABC_DIGEST.iter().flat_map(|w| w.to_be_bytes()).collect();
+        assert_eq!(cells_of(&cell_buf, 0, 256), bits(&digest));
+        assert_eq!(assert_tight(&a, main, &[], &[], &words, 7), bits(&digest));
+    }
+
+    /// `comp (comp (pair wit wit') eq_32) verify : 1 ⊢ 1` accepts equal
+    /// witnesses and fails on different ones; `comp (pair wit wit') add_32`
+    /// adds them.
+    #[test]
+    fn jet_programs_with_witnesses() {
+        let mut a = Arena::new();
+        let t = jet_tys(&mut a);
+        let one = a.one;
+        let wit = a.witness(one, t.w32, 0, 32);
+        let wit2 = a.witness(one, t.w32, 32, 32);
+        let pr = a.pair(wit, wit2, t.w64);
+        let eq = a.core_jet(t.w64, t.two, JET_EQ_32);
+        let eqw = a.comp(pr, eq);
+        let verify = a.core_jet(t.two, one, JET_VERIFY);
+        let main = a.comp(eqw, verify);
+        let (src, tgt) = t.arrows[JET_ADD_32 as usize];
+        let add = a.core_jet(src, tgt, JET_ADD_32);
+        let sum = a.comp(pr, add);
+
+        let same = [0xde, 0xad, 0xbe, 0xef, 0xde, 0xad, 0xbe, 0xef];
+        let diff = [0xde, 0xad, 0xbe, 0xef, 0xde, 0xad, 0xbe, 0xee];
+        assert_eq!(steps(&a, main), 11);
+        assert_eq!(assert_tight_but_cells(&a, main, &[], &same, &[], 11), []);
+        assert_eq!(a.run(main, &[], &diff, &[]), Err(ExecError::JetFailed));
+        let carry = |c: u8, v: u32| [&[c], &bits_of(v.into(), 32)[..]].concat();
+        assert_eq!(
+            assert_tight_but_cells(&a, sum, &[], &same, &[], 7),
+            carry(1, 0xbd5b_7dde)
+        );
+        let small = [0, 0, 0, 2, 0, 0, 0, 3];
+        assert_eq!(a.run(sum, &[], &small, &[]), Ok(carry(0, 5)));
+    }
+
+    /// Jets over raw arenas: unknown identifiers, mismatched widths, and
+    /// frames too short for the jet.
+    #[test]
+    fn jet_hostile_inputs() {
+        // Types: 0 = 1, 1 = 2, 2 = a width-64 stand-in, 3 = 2 × 2^32 stand-in
+        // (width 33).
+        let tys = vec![
+            ty(TY_UNIT, 0, 0, 0),
+            ty(TY_SUM, 0, 0, 1),
+            ty(TY_UNIT, 0, 0, 64),
+            ty(TY_UNIT, 0, 0, 33),
+        ];
+        let jet = |id: u32, src: u32, tgt: u32| Node {
+            aux0: id,
+            ..raw(OP_JET, 0, 0, src, tgt)
+        };
+        let mk = |nodes: Vec<Node>| Raw {
+            tys: tys.clone(),
+            roots: vec![ROOTS; nodes.len()],
+            nodes,
+        };
+        let big = |r: &Raw, root: u32| r.run(root, 64, 8, 16, 1000);
+        let cases = [
+            (jet(CORE_JET_COUNT as u32, 0, 0), ExecError::UnsupportedJet),
+            (jet(u32::MAX, 1, 0), ExecError::UnsupportedJet),
+            (jet(JET_VERIFY, 0, 0), ExecError::InvalidNode),
+            (jet(JET_VERIFY, 1, 1), ExecError::InvalidNode),
+            (jet(JET_VERIFY, 4, 0), ExecError::InvalidNode),
+            (jet(JET_VERIFY, 1, 4), ExecError::InvalidNode),
+            (jet(JET_ADD_32, 2, 2), ExecError::InvalidNode),
+            (jet(JET_ADD_32, 3, 3), ExecError::InvalidNode),
+            (jet(JET_VERIFY, 1, 0), ExecError::JetFailed),
+        ];
+        for (n, want) in cases {
+            assert_eq!(big(&mk(vec![n]), 0), Err(want), "{n:?}");
+        }
+        let r = mk(vec![jet(JET_ADD_32, 2, 3)]);
+        assert_eq!(big(&r, 0).map(|f| (f.start, f.end)), Ok((64, 97)));
+        assert_eq!(r.run(0, 12, 2, 1, 1), Err(ExecError::OutOfBounds));
+        assert_eq!(r.run(0, 13, 2, 1, 1).map(|f| f.end), Ok(97));
+        // `take jet` on an empty input frame: the read range leaves it.
+        let r = mk(vec![jet(JET_VERIFY, 1, 0), raw(OP_TAKE, 0, 0, 0, 0)]);
+        assert_eq!(big(&r, 1), Err(ExecError::OutOfBounds));
+        // `take jet` into an output frame too short for the jet's output.
+        let r = mk(vec![jet(JET_ADD_32, 2, 3), raw(OP_TAKE, 0, 0, 2, 1)]);
+        assert_eq!(big(&r, 1), Err(ExecError::OutOfBounds));
     }
 
     /// Each `max_stack` recurrence is reached by a run: deep left and right
@@ -1805,9 +2227,18 @@ mod tests {
         assert_eq!(big(&r, 2), Err(ExecError::FrameOrder));
 
         // Jets and `fail`.
-        let r = mk(vec![raw(OP_JET, 0, 0, 0, 0), raw(OP_FAIL, 0, 0, 0, 0)]);
+        let unknown = Node {
+            aux0: CORE_JET_COUNT as u32,
+            ..raw(OP_JET, 0, 0, 0, 0)
+        };
+        let r = mk(vec![
+            unknown,
+            raw(OP_FAIL, 0, 0, 0, 0),
+            raw(OP_JET, 0, 0, 0, 0),
+        ]);
         assert_eq!(big(&r, 0), Err(ExecError::UnsupportedJet));
         assert_eq!(big(&r, 1), Err(ExecError::FailNode));
+        assert_eq!(big(&r, 2), Err(ExecError::InvalidNode), "verify : 1 ⊢ 1");
     }
 
     /// Random arenas, buffers, and fuel never panic.

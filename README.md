@@ -27,7 +27,7 @@ push.
 
 | Path | Contents |
 | --- | --- |
-| `rust/crates/core` | `simplicity-core`: `no_std`, zero-dep, `unsafe`-free Rust (`sha256`, `merkle`, `types`, `node`, `analysis`, `bit_machine`) |
+| `rust/crates/core` | `simplicity-core`: `no_std`, zero-dep, `unsafe`-free Rust (`sha256`, `merkle`, `types`, `node`, `analysis`, `jets`, `bit_machine`) |
 | `rust/crates/core/proofs/lean` | Lean 4 project: pure-`Init` `Spec/`, generated `Extraction/`, handwritten `Verification/` |
 | `flake.nix` | Dev shell and the `hax-lean` extraction wrapper |
 | `formal/README.md` | Toolchain pins, Track A vs. Track B TCB boundaries, and deliberate arithmetic hardenings |
@@ -40,7 +40,7 @@ operational semantics & 16-combinator translation soundness (`BitMachine`,
 `Translate`), and static cell/frame/cost bounds soundness (`StaticAnalysis`).
 
 The Track A extraction roots are `simplicity_core::{sha256, merkle, types,
-node, analysis, bit_machine}`.
+node, analysis, bit_machine, jets}`.
 
 ## Usage
 

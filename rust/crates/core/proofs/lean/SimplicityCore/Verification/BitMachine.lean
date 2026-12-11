@@ -9,6 +9,8 @@ for every public function in `simplicity_core::bit_machine`:
 - bit-level primitives (`get_bit`, `set_bit`, `copy_bits`, `copy_from_buf`,
   `write_bytes_bits`) and the CMR-bits bridge (`hash256_bytes_match_encode`);
 - exact fuel bound `execSteps` and witness/word payload invariant `PayloadsWf`;
+- panic-freedom of jet nodes, which dispatch to `jets::core::exec_core_jet`
+  (`SimplicityCore.Verification.Jets`);
 - concrete-to-abstract Bit Machine state refinement (`RefinesState`) and
   compositional `exec_into_loop` simulation of `Simplicity.BitMachine.translate`;
 - headline end-to-end theorems `exec_into_refines_eval`,
@@ -27,6 +29,7 @@ import SimplicityCore.Verification.Merkle
 import SimplicityCore.Verification.Types
 import SimplicityCore.Verification.Node
 import SimplicityCore.Verification.Analysis
+import SimplicityCore.Verification.Jets
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -3390,6 +3393,80 @@ private theorem exec_disconnect_total
                                           exact ⟨_, _, _, _, _, _, rfl⟩
                     · simp only [heq, ↓reduceIte]; exact ⟨_, _, _, _, _, _, rfl⟩
 
+private theorem jet_error_total (e : jets.JetError) :
+    ∃ x, bit_machine.jet_error e = ok x := by
+  unfold bit_machine.jet_error
+  cases e <;> exact ⟨_, rfl⟩
+
+/-- `exec_jet` never panics on any inputs. -/
+private theorem exec_jet_total (tys : Slice types.TyEntry) (ty_len : Std.Usize) (n : node.Node)
+    (cells : Slice Std.U8) (rf wf : Slice bit_machine.Frame) (regs : bit_machine.Regs) :
+    ∃ r cells' wf', bit_machine.exec_jet tys ty_len n cells rf wf regs = ok (r, cells', wf') := by
+  unfold bit_machine.exec_jet
+  obtain ⟨r, hr⟩ := Jets.core_jet_in_bits_total n.aux0
+  simp only [hr, bind_tc_ok]
+  cases r with
+  | Err e =>
+    obtain ⟨x, hx⟩ := jet_error_total e
+    simp only [hx, bind_tc_ok]; exact ⟨_, _, _, rfl⟩
+  | Ok k =>
+    obtain ⟨r1, hr1⟩ := Jets.core_jet_out_bits_total n.aux0
+    simp only [hr1, bind_tc_ok]
+    cases r1 with
+    | Err e =>
+      obtain ⟨x, hx⟩ := jet_error_total e
+      simp only [hx, bind_tc_ok]; exact ⟨_, _, _, rfl⟩
+    | Ok k1 =>
+      obtain ⟨r2, hr2⟩ := ty_width_total tys ty_len n.src_ty
+      simp only [hr2, bind_tc_ok]
+      cases r2 with
+      | Err e => exact ⟨_, _, _, rfl⟩
+      | Ok w =>
+        obtain ⟨r3, hr3⟩ := ty_width_total tys ty_len n.tgt_ty
+        simp only [hr3, bind_tc_ok]
+        cases r3 with
+        | Err e => exact ⟨_, _, _, rfl⟩
+        | Ok w1 =>
+          simp only
+          by_cases hb : (w != k) = true
+          · rw [if_pos hb]; exact ⟨_, _, _, rfl⟩
+          rw [if_neg hb]
+          by_cases hb1 : (w1 != k1) = true
+          · rw [if_pos hb1]; exact ⟨_, _, _, rfl⟩
+          rw [if_neg hb1]
+          obtain ⟨r4, hr4⟩ := top_total rf regs.read_len
+          simp only [hr4, bind_tc_ok]
+          cases r4 with
+          | Err e => exact ⟨_, _, _, rfl⟩
+          | Ok f =>
+            obtain ⟨r5, hr5⟩ := top_total wf regs.write_len
+            simp only [hr5, bind_tc_ok]
+            cases r5 with
+            | Err e => exact ⟨_, _, _, rfl⟩
+            | Ok f1 =>
+              obtain ⟨r6, hr6, _⟩ := advance_spec f k
+              simp only [hr6, bind_tc_ok]
+              cases r6 with
+              | Err e => exact ⟨_, _, _, rfl⟩
+              | Ok _ =>
+                obtain ⟨r7, hr7, _⟩ := advance_spec f1 k1
+                simp only [hr7, bind_tc_ok]
+                cases r7 with
+                | Err e => exact ⟨_, _, _, rfl⟩
+                | Ok c =>
+                  obtain ⟨r8, cells1, hr8⟩ :=
+                    Jets.exec_core_jet_total n.aux0 cells f.cursor f1.cursor
+                  simp only [hr8, bind_tc_ok, uncurry]
+                  cases r8 with
+                  | Err e =>
+                    obtain ⟨x, hx⟩ := jet_error_total e
+                    simp only [hx, bind_tc_ok]; exact ⟨_, _, _, rfl⟩
+                  | Ok _ =>
+                    obtain ⟨r9, wf1, hr9⟩ :=
+                      set_top_total wf regs.write_len { f1 with cursor := c, _pad := 0#u32 }
+                    simp only [with_cursor_eq, hr9, bind_tc_ok, uncurry]
+                    exact ⟨_, _, _, rfl⟩
+
 private theorem exec_node_total
     (tys : Slice types.TyEntry) (ty_len : Std.Usize)
     (nodes : Slice node.Node) (roots : Slice node.NodeRoots) (node_len : Std.Usize)
@@ -3503,7 +3580,10 @@ private theorem exec_node_total
                                 · simp only [h15, ↓reduceIte]; exact ⟨_, _, _, _, _, _, rfl⟩
                                 · simp only [h15, ↓reduceIte]
                                   by_cases h16 : n.op = node.OP_JET
-                                  · simp only [h16, ↓reduceIte]; exact ⟨_, _, _, _, _, _, rfl⟩
+                                  · obtain ⟨r1, cells1, wf1, hr1⟩ :=
+                                      exec_jet_total tys ty_len n cells rf wf regs
+                                    simp only [h16, ↓reduceIte, hr1, bind_tc_ok, uncurry]
+                                    exact ⟨_, _, _, _, _, _, rfl⟩
                                   · simp only [h16, ↓reduceIte]; exact ⟨_, _, _, _, _, _, rfl⟩
 
 private theorem exec_step_total
@@ -7596,7 +7676,7 @@ payloads (`PayloadsWf`), live `root_idx < node_len`, input `a` encoded in `cells
 and caller-allocated buffers satisfying the exact static bounds `(totalCells, totalFrames, maxStack)`
 and step budget `execSteps`:
 - `bit_machine.exec_into` NEVER panics and NEVER returns `OutOfBounds`, `InvalidNode`, `FrameOrder`,
-  `StepLimitExceeded`, or `UnsupportedJet`;
+  `StepLimitExceeded`, `UnsupportedJet`, or `JetFailed`;
 - when `Simplicity.eval JetSem.empty () (denote root) a = some b`, it returns `Ok outFrame` with
   `outFrame = { start := A.bitSize, cursor := A.bitSize + B.bitSize, end := A.bitSize + B.bitSize, _pad := 0 }`,
   preserving buffer lengths, and `cells'` holds `Simplicity.BitMachine.encode b` at bit offset `A.bitSize`;

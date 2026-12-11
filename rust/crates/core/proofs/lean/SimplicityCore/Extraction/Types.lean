@@ -65,7 +65,7 @@ structure node.Node where
   aux2 : Std.U32
 
 /-- [simplicity_core::bit_machine::Frame]
-    Source: 'crates/core/src/bit_machine.rs', lines 64:0-73:1
+    Source: 'crates/core/src/bit_machine.rs', lines 70:0-79:1
     Visibility: public -/
 structure bit_machine.Frame where
   start : Std.U32
@@ -74,16 +74,16 @@ structure bit_machine.Frame where
   _pad : Std.U32
 
 /-- [simplicity_core::bit_machine::CallStep]
-    Source: 'crates/core/src/bit_machine.rs', lines 79:0-85:1
+    Source: 'crates/core/src/bit_machine.rs', lines 85:0-91:1
     Visibility: public -/
 structure bit_machine.CallStep where
   tag : Std.U32
   arg : Std.U32
 
 /-- [simplicity_core::bit_machine::ExecError]
-    Source: 'crates/core/src/bit_machine.rs', lines 91:0-109:1
+    Source: 'crates/core/src/bit_machine.rs', lines 97:0-117:1
     Visibility: public -/
-@[discriminant u8 [1,2,3,4,5,6,7]]
+@[discriminant u8 [1,2,3,4,5,6,7,8]]
 inductive bit_machine.ExecError where
 | OutOfBounds : bit_machine.ExecError
 | InvalidNode : bit_machine.ExecError
@@ -92,9 +92,10 @@ inductive bit_machine.ExecError where
 | FailNode : bit_machine.ExecError
 | UnsupportedJet : bit_machine.ExecError
 | StepLimitExceeded : bit_machine.ExecError
+| JetFailed : bit_machine.ExecError
 
 /-- [simplicity_core::bit_machine::Regs]
-    Source: 'crates/core/src/bit_machine.rs', lines 115:0-124:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 123:0-132:1 -/
 structure bit_machine.Regs where
   cell_top : Std.U32
   read_len : Std.U32
@@ -109,6 +110,15 @@ structure node.NodeRoots where
   imr : Array Std.U8 32#usize
   ihr : Array Std.U8 32#usize
   amr : Array Std.U8 32#usize
+
+/-- [simplicity_core::jets::JetError]
+    Source: 'crates/core/src/jets/mod.rs', lines 36:0-43:1
+    Visibility: public -/
+@[discriminant u8 [1,2,3]]
+inductive jets.JetError where
+| OutOfBounds : jets.JetError
+| Failed : jets.JetError
+| Unsupported : jets.JetError
 
 /-- [simplicity_core::node::NodeError]
     Source: 'crates/core/src/node.rs', lines 138:0-154:1
