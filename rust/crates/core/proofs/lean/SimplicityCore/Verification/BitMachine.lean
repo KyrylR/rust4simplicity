@@ -837,12 +837,12 @@ theorem CoreJetCompatible.empty {Env : Type} (env : Env) :
   out_bits j := nomatch j
   exec j := nomatch j
 
-/-- Concrete instance for all 11 core jets (`Simplicity.CoreJet`), discharged directly from
+/-- Concrete instance for all 157 supported Core jets (`Simplicity.CoreJet`), discharged directly from
 `Verification.Jets`. -/
 theorem CoreJetCompatible.coreJet :
     CoreJetCompatible Simplicity.CoreJet.jetSem () coreJetId where
-  in_bits j := ⟨_, core_jet_in_bits_refines j, by cases j <;> decide⟩
-  out_bits j := ⟨_, core_jet_out_bits_refines j, by cases j <;> decide⟩
+  in_bits j := ⟨_, core_jet_in_bits_refines j, rfl⟩
+  out_bits j := ⟨_, core_jet_out_bits_refines j, rfl⟩
   exec j cells r w a hr hw hin := by
     obtain ⟨res, cells', hrun, hpost⟩ := exec_core_jet_refines j cells r w a hr hw hin
     refine ⟨res, cells', hrun, ?_⟩
@@ -851,7 +851,7 @@ theorem CoreJetCompatible.coreJet :
     | some b =>
       simp only [Simplicity.CoreJet.jetSem, he] at hpost ⊢
       obtain ⟨rfl, hlen, hcm, hpres⟩ := hpost
-      exact ⟨⟨_, rfl, by cases j <;> decide⟩, hlen, hcm, hpres⟩
+      exact ⟨⟨_, rfl, rfl⟩, hlen, hcm, hpres⟩
 
 /-- `jets.catalog.CORE_JET_COSTS` refines `Simplicity.CoreJet.jetCost` for `compute_bounds_into_refines`. -/
 theorem coreJetCosts_wf :
@@ -8266,15 +8266,14 @@ theorem exec_into_refines_eval_coreJet_nonvacuous :
       obtain ⟨resNd, nodes1, roots1, nodeLen1, _, hspecNd⟩ :=
         node_push_core_jet_refines tyLen2 0#usize
           (WfNodeArena.empty Simplicity.CoreJet.jetRoot coreJetId hwfTy2' nodes0 roots0)
-          1#u32 0#u32 0#u32 (by decide)
+          1#u32 0#u32 0#u32
       cases resNd with
       | Err _ =>
         exfalso; apply hspecNd.1
         have hu : (0#u32).val < tyLen2.val := by change 0 < tyLen2.val; omega
-        refine ⟨⟨by decide, .Word 0#u32, .Unit, ?_, ?_, ?_, ⟨hu, htyDen2_0 hu⟩⟩,
+        refine ⟨⟨by decide, .Word 0#u32, .Unit, verify_shapes.1, verify_shapes.2, ?_,
+          ⟨hu, htyDen2_0 hu⟩⟩,
           Nat.zero_lt_succ _, Nat.zero_lt_succ _, Nat.zero_le _⟩
-        · unfold Represents shapeAt descAt jets.catalog.DESCS jets.catalog.SHAPES; rfl
-        · unfold Represents shapeAt descAt jets.catalog.DESCS jets.catalog.SHAPES; rfl
         change TyIsWord tys2 tyLen2.val hwfTy2'.len_le_tys 1#u32 0
         obtain ⟨h, ht, hl, hr⟩ := htag hwfTy2'.len_le_tys
         have hu' := wfTy_tag_of_unit hwfTy2' _ (htyDen2_0 hu)
@@ -8296,7 +8295,10 @@ theorem exec_into_refines_eval_coreJet_nonvacuous :
           have hverify : ∀ {A B} (j : Simplicity.CoreJet A B), j.id = 0 →
               HEq (.jet j : Simplicity.Term Simplicity.CoreJet A B)
                 (.jet Simplicity.CoreJet.verify : Simplicity.Term Simplicity.CoreJet _ _) := by
-            intro A B j; cases j <;> simp
+            intro A B j
+            cases j with
+            | scalar op => exact fun h => ((Simplicity.CoreJet.scalarId_bounds op).1.ne' h).elim
+            | _ => simp
           exact eq_of_heq (hden1_0.trans ((hverify j hj).trans (castTerm_heq _ _ _).symm))
         have hpay : PayloadsWf tyDen2 nodes1 nodeLen1.val srcIdx1 tgtIdx1 denote1 emptyBytes emptyBytes := by
           refine ⟨?_, ?_⟩ <;>
