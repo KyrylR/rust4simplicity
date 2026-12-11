@@ -1,26 +1,46 @@
 # rust4simplicity
 
-Rust code for [Simplicity](https://simplicity-lang.org/), written so that its
-semantics can be extracted to Lean 4 and proved there.
+Dependency-free, `no_std`, `unsafe`-free Rust implementation of
+[Simplicity](https://simplicity-lang.org/), formally verified in Lean 4 against
+a single pure-`Init` mathematical specification (`SimplicityCore/Spec/`).
 
-The pipeline is Rust → [Hax](https://github.com/cryspen/hax) →
-[Charon](https://github.com/AeneasVerif/charon) →
-[Aeneas](https://github.com/AeneasVerif/aeneas) → Lean 4. Every tool is pinned,
-and CI rebuilds the extraction and every proof on each push.
+## Verification Tracks
+
+Both tracks share the exact same `SimplicityCore/Spec/` modules verbatim
+(enforced by an elaboration-time whitelist guard that bans Mathlib, Batteries,
+Aeneas, and Hax from the spec closure):
+
+- **Track A (source-level, on `main`):** Rust → [Hax](https://github.com/cryspen/hax)
+  → [Charon](https://github.com/AeneasVerif/charon) →
+  [Aeneas](https://github.com/AeneasVerif/aeneas) → Lean 4 (`v4.31.0`),
+  proving panic-freedom and functional refinement of the Rust crate.
+- **Track B (AArch64 binary, developed in parallel on `track-b`):** `rustc`
+  (`aarch64-unknown-none-softfloat`, `-Z fixed-x18`) → linked `ET_EXEC` ELF →
+  [LNSym](https://github.com/leanprover/LNSym) → Lean 4 (`v4.35.0`) +
+  `leanchecker`, proving compiled AArch64 machine code directly against
+  `SimplicityCore/Spec/` and removing `rustc`/LLVM/Charon/Aeneas from the TCB.
+
+Every tool is pinned, and CI rebuilds the extraction and every proof on each
+push.
 
 ## Layout
 
 | Path | Contents |
 | --- | --- |
-| `rust/crates/core` | `simplicity-core`: dependency-free, `unsafe`-free Rust |
-| `rust/crates/core/proofs/lean` | Lean project: generated `Extraction/`, handwritten `Verification/` |
+| `rust/crates/core` | `simplicity-core`: `no_std`, zero-dep, `unsafe`-free Rust (`sha256`, `merkle`, `types`, `node`, `analysis`, `bit_machine`) |
+| `rust/crates/core/proofs/lean` | Lean 4 project: pure-`Init` `Spec/`, generated `Extraction/`, handwritten `Verification/` |
 | `flake.nix` | Dev shell and the `hax-lean` extraction wrapper |
-| `formal/README.md` | How the toolchain is pinned and how to upgrade it |
+| `formal/README.md` | Toolchain pins, Track A vs. Track B TCB boundaries, and deliberate arithmetic hardenings |
 
-The extraction roots are `simplicity_core::sha256` (FIPS 180-4 SHA-256
-compression and the BIP-340 tagged-midstate helpers) and
-`simplicity_core::merkle` (TMR, CMR, IMR/IHR, and AMR constructors), both
-matching `rust-simplicity` byte for byte.
+The pure-`Init` `SimplicityCore/Spec/` covers Simplicity types (`Ty`), 256-bit
+digests (`Digest`), 16-combinator typed terms and constructive completeness
+(`Term`), SHA-256 (`SHA256`), all 4 Merkle roots (`MerkleRoot`), partial
+denotational semantics & delegation elimination (`Semantics`), Bit Machine
+operational semantics & 16-combinator translation soundness (`BitMachine`,
+`Translate`), and static cell/frame/cost bounds soundness (`StaticAnalysis`).
+
+The Track A extraction roots are `simplicity_core::{sha256, merkle, types,
+node, analysis, bit_machine}`.
 
 ## Usage
 
@@ -34,7 +54,8 @@ nix develop --command just lean     # re-extract and build the Lean project only
 `just verify-hygiene` fails on Aeneas errors, runs a Lean kernel audit over
 every constant in `SimplicityCore` (forbidding `axiom`, `opaque`, `sorryAx`,
 `Lean.ofReduceBool`, and any axiom outside `[propext, Classical.choice, Quot.sound]`),
-and verifies that every non-template `.lean` file is imported and checked.
+checks `Spec/` isolation, and verifies that every non-template `.lean` file is
+imported and checked.
 
 ## License
 
