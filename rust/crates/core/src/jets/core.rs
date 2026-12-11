@@ -6,7 +6,7 @@
 
 pub use super::catalog::*;
 use super::{
-    JetError, range_fits, read_bit, read_bytes_64, read_u32s_8, window, word, write_u32s_8,
+    JetError, ctx8, range_fits, read_bit, read_bytes_64, read_u32s_8, window, word, write_u32s_8,
 };
 use crate::node::{self, Node, NodeError, NodeRoots};
 use crate::sha256;
@@ -69,8 +69,53 @@ fn shape(id: u16) -> Option<TyShape> {
     }
 }
 
+// A buffer is a right-associated product of optional words, ending in
+// 1 + 2^8. The largest word has 2^exp bits (8 for Buffer63, 11 for Buffer511).
+fn matches_buffer(tys: &[TyEntry], len: usize, mut idx: u32, mut exp: u32) -> bool {
+    loop {
+        let head = if exp > 3 {
+            match node::ty_split(tys, len, idx, TY_PROD, NodeError::InvalidType) {
+                Ok((l, r)) => {
+                    idx = r;
+                    l
+                }
+                Err(_) => return false,
+            }
+        } else {
+            idx
+        };
+        let (unit, word) = match node::ty_split(tys, len, head, TY_SUM, NodeError::InvalidType) {
+            Ok(pair) => pair,
+            Err(_) => return false,
+        };
+        if !node::ty_is_unit(tys, len, unit) || !node::ty_is_word(tys, len, word, exp) {
+            return false;
+        }
+        if exp <= 3 {
+            return true;
+        }
+        exp -= 1;
+    }
+}
+
+fn matches_ctx8(tys: &[TyEntry], len: usize, idx: u32) -> bool {
+    let (buf, rest) = match node::ty_split(tys, len, idx, TY_PROD, NodeError::InvalidType) {
+        Ok(pair) => pair,
+        Err(_) => return false,
+    };
+    let (blocks, h) = match node::ty_split(tys, len, rest, TY_PROD, NodeError::InvalidType) {
+        Ok(pair) => pair,
+        Err(_) => return false,
+    };
+    matches_buffer(tys, len, buf, 8)
+        && node::ty_is_word(tys, len, blocks, 6)
+        && node::ty_is_word(tys, len, h, 8)
+}
+
 fn matches_leaf(tys: &[TyEntry], len: usize, idx: u32, id: u16) -> bool {
     match shape(id) {
+        Some(TyShape::Ctx8) => matches_ctx8(tys, len, idx),
+        Some(TyShape::Buffer511) => matches_buffer(tys, len, idx, 11),
         Some(TyShape::Unit) => node::ty_is_unit(tys, len, idx),
         Some(TyShape::Word(n)) => node::ty_is_word(tys, len, idx, n),
         _ => false,
@@ -284,6 +329,7 @@ pub fn exec_core_jet(
         Op::Word(op) => word::exec_word_jet(op, desc.width, in_bits, cells, r_cursor, w_cursor),
         Op::Window(op) => window::exec_window(op, in_bits, out_bits, cells, r_cursor, w_cursor),
         Op::Shift(op) => window::exec_shift(op, desc.width, cells, r_cursor, w_cursor),
+        Op::Ctx8(op) => ctx8::exec_ctx8(op, cells, r_cursor, w_cursor),
         Op::Eq256 => window::exec_eq_256(cells, r_cursor, w_cursor),
     };
     match res {
@@ -354,6 +400,7 @@ mod tests {
     fn checked_core_jet_arrows() {
         let mut a = Arena::new();
         let t = jet_tys(&mut a);
+        assert_eq!(t.arrows.len(), 324);
         for (id, (src, tgt)) in t.arrows.into_iter().enumerate() {
             assert_eq!(a.tys[src as usize].bit_width, CORE_JET_IN_BITS[id]);
             assert_eq!(a.tys[tgt as usize].bit_width, CORE_JET_OUT_BITS[id]);
@@ -368,6 +415,19 @@ mod tests {
             assert_eq!(a.node(j).aux0, id as u32);
             assert_eq!(a.cmr(j), CORE_JET_CMRS[id]);
         }
+
+        // Replace an optional byte by the same-width sum with reversed arms.
+        let ctx = t.arrows[JET_SHA_256_CTX_8_INIT as usize].1;
+        let mut tail = a.tys[ctx as usize].left;
+        for _ in 0..5 {
+            tail = a.tys[tail as usize].right;
+        }
+        let entry = &mut a.tys[tail as usize];
+        ::core::mem::swap(&mut entry.left, &mut entry.right);
+        assert_eq!(
+            a.try_core_jet(ctx, t.w256, JET_SHA_256_CTX_8_FINALIZE),
+            Err(NodeError::InvalidType)
+        );
 
         let wide_first = a.prod(t.w64, t.w32);
         let narrow_first = a.prod(t.w32, t.w64);
@@ -435,7 +495,7 @@ mod tests {
         let outs = [0, 33, 33, 1, 32, 32, 32, 32, 32, 256, 256];
         assert_eq!(CORE_JET_IN_BITS[..11], ins);
         assert_eq!(CORE_JET_OUT_BITS[..11], outs);
-        for id in [310, 311, u32::MAX] {
+        for id in [CORE_JET_COUNT as u32, CORE_JET_COUNT as u32 + 1, u32::MAX] {
             assert_eq!(core_jet_in_bits(id), Err(JetError::Unsupported));
             assert_eq!(core_jet_out_bits(id), Err(JetError::Unsupported));
             assert_eq!(core_jet_cost(id), Err(JetError::Unsupported));
@@ -770,6 +830,17 @@ mod tests {
         }
     }
 
+    #[test]
+    fn tapdata_midstate() {
+        // The tagged prefix in jets.c is one block, with no pending bytes.
+        let h = hex32("59e91c0c823ad580c95cde84121a9a62117893c39c101849a5b4f2f3390197de");
+        for (r, w) in CURSORS {
+            let out = run(JET_TAPDATA_INIT, &[], r, w).unwrap();
+            assert_eq!(out[510..574], bits_of(1, 64));
+            assert_eq!(out[574..], bits(&h));
+        }
+    }
+
     /// The whole input is read before the output is written.
     #[test]
     fn overlapping_ranges() {
@@ -798,20 +869,20 @@ mod tests {
 
     #[test]
     fn errors_write_nothing() {
-        // 800 cells.
-        let mut cells = [0x5au8; 100];
+        const END: u32 = 8 * 616;
+        let mut cells = [0x5au8; 616];
         let before = cells;
         for j in 0..CORE_JET_COUNT as u32 {
             let (n_in, n_out) = (CORE_JET_IN_BITS[j as usize], CORE_JET_OUT_BITS[j as usize]);
             // Each range one cell too long, or overflowing `u32`.
             if n_in > 0 {
-                let r = 800 - n_in + 1;
+                let r = END - n_in + 1;
                 assert_eq!(exec_core_jet(j, &mut cells, r, 0), Err(OOB), "jet {j} r");
                 let r = u32::MAX - n_in + 1;
                 assert_eq!(exec_core_jet(j, &mut cells, r, 0), Err(OOB), "jet {j} r");
             }
             if n_out > 0 {
-                let w = 800 - n_out + 1;
+                let w = END - n_out + 1;
                 assert_eq!(exec_core_jet(j, &mut cells, 0, w), Err(OOB), "jet {j} w");
                 let w = u32::MAX - n_out + 1;
                 assert_eq!(exec_core_jet(j, &mut cells, 0, w), Err(OOB), "jet {j} w");
@@ -819,18 +890,21 @@ mod tests {
             assert_eq!(exec_core_jet(j, &mut [], 0, 0), Err(OOB), "jet {j} empty");
         }
         assert_eq!(cells, before);
-        for id in [310, 311, u32::MAX] {
+        for id in [CORE_JET_COUNT as u32, CORE_JET_COUNT as u32 + 1, u32::MAX] {
             assert_eq!(
                 exec_core_jet(id, &mut cells, 0, 0),
                 Err(JetError::Unsupported)
             );
         }
         // Zero-width ranges fit at the end of the cells, but not past it.
-        assert_eq!(exec_core_jet(JET_SHA_256_IV, &mut cells, 800, 0), Ok(256));
-        assert_eq!(exec_core_jet(JET_SHA_256_IV, &mut cells, 801, 0), Err(OOB));
+        assert_eq!(exec_core_jet(JET_SHA_256_IV, &mut cells, END, 0), Ok(256));
+        assert_eq!(
+            exec_core_jet(JET_SHA_256_IV, &mut cells, END + 1, 0),
+            Err(OOB)
+        );
         write_bit(&mut cells, 0, 1).unwrap();
-        assert_eq!(exec_core_jet(JET_VERIFY, &mut cells, 0, 800), Ok(0));
-        assert_eq!(exec_core_jet(JET_VERIFY, &mut cells, 0, 801), Err(OOB));
+        assert_eq!(exec_core_jet(JET_VERIFY, &mut cells, 0, END), Ok(0));
+        assert_eq!(exec_core_jet(JET_VERIFY, &mut cells, 0, END + 1), Err(OOB));
         // A failing jet writes nothing either.
         write_bit(&mut cells, 0, 0).unwrap();
         let before = cells;

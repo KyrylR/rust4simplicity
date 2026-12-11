@@ -82,9 +82,11 @@ complementary verification tracks:
 
 - **Track A (active — source-level refinement via Hax/Charon/Aeneas):** proves
   in `SimplicityCore/Verification/` that the extracted Rust crate refines
-  `Spec/`. This covers every function in `sha256` (including `hash_bytes` and
-  `bip340_tag`), Merkle roots, arenas, static analysis, all 16 Bit Machine
-  combinators and all 310 supported Core jets (IDs 0 through 309).
+  `Spec/`. This covers SHA-256 (including `hash_bytes` and `bip340_tag`),
+  Merkle roots, arenas, static analysis, all 16 Bit Machine combinators and
+  the 310 Core jets in the typed specification (IDs 0 through 309).
+  Panic freedom also covers the 14 streaming SHA-256 and TapData jets
+  (IDs 310 through 323), including malformed contexts and type arenas.
   The scalar proofs share a big-endian codec across widths and prove
   the exact two-limb product and quotient/remainder. The window proofs
   use a 96-bit snapshot. The shift and rotation proofs include overshifts

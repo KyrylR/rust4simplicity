@@ -40,12 +40,13 @@ operational semantics & 16-combinator translation soundness (`BitMachine`,
 `Translate`), static cell/frame/cost bounds soundness (`StaticAnalysis`), and
 the typed Core jet catalog and its semantics (`Jets/Core`, `Jets/Word`, `Jets/Window`).
 
-Track A verifies all 16 functions in `sha256`, including `hash_bytes` and
+Track A verifies SHA-256 hashing, including `hash_bytes` and
 `bip340_tag`, and Bit Machine execution of all 16 combinators. Rust supports
-310 of 368 Core jets. The checked constructor `jets::core::node_push_core_jet`
-validates the structural arrow and selects the CMR by ID. Lean proves panic
-freedom and functional refinement for all 310 supported jets (IDs 0 through
-309), including bit windows, variable shifts and rotates, and `eq_256`.
+324 of 368 Core jets, covering all jets outside secp256k1. The checked
+constructor `jets::core::node_push_core_jet` validates the structural arrow
+and selects the CMR by ID. Lean proves panic freedom for all 324 jets and
+functional refinement for IDs 0 through 309. IDs 310 through 323 implement
+streaming SHA-256 and `tapdata_init`.
 Input and output ranges may overlap. Every bit outside the output is preserved.
 The extraction roots are `simplicity_core::{sha256, merkle, types, node,
 analysis, bit_machine, jets}`.

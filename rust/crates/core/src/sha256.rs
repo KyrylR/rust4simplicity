@@ -217,20 +217,25 @@ pub fn hash_bytes(msg: &[u8]) -> [u8; 32] {
             block = [0u8; 64];
         }
     }
-    let rem = len % 64;
+    state_to_bytes(finalize(state, block, len as u64))
+}
+
+/// Finish a stream with a zero-filled suffix after the pending bytes.
+/// Only the original message length contributes to the encoded bit count.
+pub(crate) fn finalize(mut state: [u32; 8], mut block: [u8; 64], len: u64) -> [u32; 8] {
+    let rem = (len % 64) as usize;
     block[rem] = 0x80;
     if rem >= 56 {
         state = compress(state, &block);
         block = [0u8; 64];
     }
-    let lb = (len as u64).wrapping_mul(8).to_be_bytes();
+    let lb = len.wrapping_mul(8).to_be_bytes();
     let mut j = 0;
     while j < 8 {
         block[56 + j] = lb[j];
         j += 1;
     }
-    state = compress(state, &block);
-    state_to_bytes(state)
+    compress(state, &block)
 }
 
 /// BIP-340 tagged-hash midstate: `SHA-256` state after absorbing

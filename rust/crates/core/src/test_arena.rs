@@ -77,14 +77,29 @@ pub(crate) struct JetTys {
 
 pub(crate) fn jet_tys(a: &mut Arena) -> JetTys {
     use crate::jets::catalog::{DESCS, SHAPES, TyShape};
+    fn buffer(a: &mut Arena, words: &[u32]) -> u32 {
+        let mut tail = a.sum(a.one, words[3]);
+        for &word in &words[4..] {
+            let chunk = a.sum(a.one, word);
+            tail = a.prod(chunk, tail);
+        }
+        tail
+    }
+    let mut words = [0; 13];
+    words[0] = a.sum(a.one, a.one);
+    for i in 1..words.len() {
+        words[i] = a.prod(words[i - 1], words[i - 1]);
+    }
     let mut types = [0; SHAPES.len()];
     for (i, shape) in SHAPES.into_iter().enumerate() {
         types[i] = match shape {
             TyShape::Unit => a.one,
-            TyShape::Word(0) => a.sum(a.one, a.one),
-            TyShape::Word(n) => {
-                let half = types[n as usize - 1];
-                a.prod(half, half)
+            TyShape::Word(n) => words[n as usize],
+            TyShape::Buffer511 => buffer(a, &words[..=11]),
+            TyShape::Ctx8 => {
+                let buf = buffer(a, &words[..=8]);
+                let rest = a.prod(types[6], types[8]);
+                a.prod(buf, rest)
             }
             TyShape::Prod(l, r) => a.prod(types[l as usize], types[r as usize]),
             TyShape::Sum(l, r) => a.sum(types[l as usize], types[r as usize]),

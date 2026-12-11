@@ -762,14 +762,14 @@ private def Buffered (msg : List (BitVec 8)) (off : Nat)
     ∀ rest, absorb iv (msg.take off ++ rest) = absorb (toHash256 s) (tail ++ rest)
 
 private theorem hash_loop (msg : Slice Std.U8) :
-    sha256.hash_bytes_loop0 msg (Slice.len msg) sha256.IV 0#usize (Array.repeat 64#usize 0#u8)
+    sha256.hash_bytes_loop msg (Slice.len msg) sha256.IV 0#usize (Array.repeat 64#usize 0#u8)
       ⦃ res => Buffered (msg.val.map (·.bv)) msg.length res.1 res.2 ⦄ := by
-  unfold sha256.hash_bytes_loop0
+  unfold sha256.hash_bytes_loop
   apply loop.spec_decr_nat
     (measure := fun (_, i, _) => msg.length - i.val)
     (inv := fun (s, i, b) => i.val ≤ msg.length ∧ Buffered (msg.val.map (·.bv)) i.val s b)
   · rintro ⟨s, i, b⟩ ⟨hi, hb⟩
-    unfold sha256.hash_bytes_loop0.body
+    unfold sha256.hash_bytes_loop.body
     by_cases h : i < Slice.len msg
     · simp only [h, ↓reduceIte]
       have hlt : i.val < msg.length := by simpa using h
@@ -851,23 +851,58 @@ private theorem pad_tail (msg : List (BitVec 8)) (s : Array Std.U32 8#usize)
       List.take_replicate, List.length_append, List.length_singleton]
     rw [show (119 - tail.length) % 64 = min (56 - (tail.length + 1)) (63 - tail.length) by omega]
 
+/-- Index of the pending byte, including on a 32-bit target. -/
+theorem block_index (len : Std.U64) :
+    (do let i ← len % 64#u64; lift (UScalar.cast .Usize i))
+      ⦃ r => r.val = len.val % 64 ⦄ := by
+  step as ⟨i, hi⟩
+  step as ⟨r, hr⟩
+  rw [hr, UScalar.cast_val_mod_pow_of_inBounds_eq, hi]
+  cases System.Platform.numBits_eq <;> simp [UScalarTy.numBits, *] <;> omega
+
+theorem finalize_total (s : Array Std.U32 8#usize) (b : Array Std.U8 64#usize) (len : Std.U64) :
+    ∃ out, sha256.finalize s b len = ok out := by
+  have h : sha256.finalize s b len ⦃ fun _ => True ⦄ := by
+    unfold sha256.finalize Array.index_mut_usize
+    rw [← bind_assoc]
+    apply WP.spec_bind (block_index len)
+    intro r hr
+    step
+    split <;> try step
+    all_goals
+      simp only [bind_tc_ok, uncurry, u64_wrap_mul]
+      step as ⟨lb, _⟩
+      apply WP.spec_bind (write_be64_spec 56#usize rfl _ lb)
+      intro b' _
+      step
+  obtain ⟨_, he, _⟩ := WP.spec_imp_exists h
+  exact ⟨_, he⟩
+
 /-- SHA-256 with FIPS padding. The 64-bit bit count agrees with the specification
 even when reduced modulo 2^64, so no slice-length precondition is needed. -/
 theorem hash_bytes_refines (msg : Slice Std.U8) :
     ∃ out, sha256.hash_bytes msg = ok out ∧
       toBytesList out = (hashBytes (msg.val.map (·.bv))).toBytes := by
   apply WP.spec_imp_exists
-  unfold sha256.hash_bytes Array.index_mut_usize
+  unfold sha256.hash_bytes
   rw [slice_len_ok, bind_tc_ok]
   apply WP.spec_bind (hash_loop msg)
   rintro ⟨s, b⟩ hb
-  step as ⟨r, hr⟩
+  simp only [lift, bind_tc_ok]
+  unfold sha256.finalize Array.index_mut_usize
+  have hc : (UScalar.cast .U64 (Slice.len msg)).val = msg.length := by
+    rw [UScalar.cast_val_mod_pow_greater_numBits_eq, Slice.len_val]
+    cases System.Platform.numBits_eq <;> simp [UScalarTy.numBits, *]
+  simp only [bind_assoc, bind_tc_ok, uncurry]
+  rw [← bind_assoc]
+  apply WP.spec_bind (block_index _)
+  intro r hr
+  rw [hc] at hr
   step as ⟨_, _, _⟩
   have hlen : (msg.val.map (·.bv)).length = msg.length := List.length_map _
   apply WP.spec_bind (pad_tail (msg.val.map (·.bv)) s b r
     (by rw [hlen]; exact hr) (by rw [hlen]; exact hb))
   rintro ⟨s', b'⟩ hp
-  simp only [lift, bind_tc_ok]
   rw [bit_length]
   step as ⟨lb, hbytes⟩
   apply WP.spec_bind (write_be64_spec 56#usize rfl b' lb)
