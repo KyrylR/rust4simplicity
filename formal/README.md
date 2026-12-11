@@ -48,10 +48,38 @@ Extracted Rust code avoids these operations, so no proof depends on them.
 
 `rust/crates/core/proofs/lean/SimplicityCore/` holds:
 
+- `Spec/`: pure mathematical Simplicity specification (`Ty`, `Digest`, `Term`,
+  `SHA256`, ...), isolated from `Aeneas`/`Hax`/`CoreModels`/`Extraction` by
+  an import-closure guard in `Spec.lean`. Leaf crypto specs (`Digest`, `SHA256`)
+  depend only on Lean core (`Init`/`BitVec`) so they stay portable across Lean
+  versions.
 - `Extraction/`: regenerated on every run and committed; CI fails if it drifts.
 - `Assumptions/`: seeded once by hax, then handwritten. Models of external
   definitions live here; it is currently header-only.
 - `Verification/`: handwritten proofs. hax never touches it.
+
+## Verification tracks and TCB boundaries
+
+`SimplicityCore/Spec/` serves as the shared mathematical contract for two
+complementary verification tracks:
+
+- **Track A (active — source-level refinement via Hax/Charon/Aeneas):** proves
+  in `SimplicityCore/Verification/` that the extracted Rust crate refines
+  `Spec/`. This covers whole-crate logic (SHA-256, Merkle roots, arenas, static
+  analysis, Bit Machine, pure-Rust jets) while keeping Charon, Aeneas,
+  `CoreModels`, `rustc`, and LLVM in the trusted computing base (TCB). Every
+  constant in `SimplicityCore` is kernel-audited against `[propext,
+  Classical.choice, Quot.sound]`; compiler-trust tactics (`native_decide`,
+  `bv_decide`, `decide +native`) are forbidden.
+- **Track B (planned — binary-level refinement for leaf crypto kernels):** a
+  separate future Lake package (e.g. `proofs/lean-bin/`, tracking its own Lean
+  4 toolchain for `lean-sail` or `LNSym`) can import the `Init`-only leaf specs
+  from `Spec/` directly and prove that `rustc --release` machine code for
+  self-contained leaf kernels (such as `sha256::compress`, which compiles with
+  zero heap allocation and zero panic paths) refines `Spec/`. That removes
+  Charon, Aeneas, `CoreModels`, `rustc`, and LLVM from the leaf-kernel TCB,
+  while keeping any binary-proof tactics (`bv_decide` / `Lean.ofReduceBool`)
+  strictly isolated inside `proofs/lean-bin/`.
 
 After changing only handwritten Lean, `lake build --wfail` in the Lean project is
 enough. A successful build checks the proofs against the extracted model; it is
