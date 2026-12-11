@@ -103,7 +103,7 @@ structure bit_machine.Regs where
   stack_len : Std.U32
 
 /-- [simplicity_core::jets::JetError]
-    Source: 'crates/core/src/jets/mod.rs', lines 38:0-45:1
+    Source: 'crates/core/src/jets/mod.rs', lines 39:0-46:1
     Visibility: public -/
 @[discriminant u8 [1,2,3]]
 inductive jets.JetError where
@@ -174,17 +174,44 @@ inductive jets.word.Output where
 | Sequence : Bool → Std.U64 → jets.word.Output
 | Disabled : jets.word.Output
 
+/-- [simplicity_core::jets::catalog::ShiftOp]
+    Source: 'crates/core/src/jets/catalog.rs', lines 77:0-84:1 -/
+@[discriminant isize]
+inductive jets.catalog.ShiftOp where
+| Left : jets.catalog.ShiftOp
+| LeftWith : jets.catalog.ShiftOp
+| Right : jets.catalog.ShiftOp
+| RightWith : jets.catalog.ShiftOp
+| RotateLeft : jets.catalog.ShiftOp
+| RotateRight : jets.catalog.ShiftOp
+
+/-- [simplicity_core::jets::catalog::WindowOp]
+    Source: 'crates/core/src/jets/catalog.rs', lines 65:0-74:1 -/
+@[discriminant isize]
+inductive jets.catalog.WindowOp where
+| Prefix : jets.catalog.WindowOp
+| Suffix : jets.catalog.WindowOp
+| LeftLow : jets.catalog.WindowOp
+| LeftHigh : jets.catalog.WindowOp
+| RightLow : jets.catalog.WindowOp
+| RightHigh : jets.catalog.WindowOp
+| LeftExtend : jets.catalog.WindowOp
+| RightExtend : jets.catalog.WindowOp
+
 /-- [simplicity_core::jets::catalog::Op]
-    Source: 'crates/core/src/jets/catalog.rs', lines 54:0-59:1 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 54:0-62:1 -/
 @[discriminant isize]
 inductive jets.catalog.Op where
 | Verify : jets.catalog.Op
 | Sha256Iv : jets.catalog.Op
 | Sha256Block : jets.catalog.Op
 | Word : jets.catalog.WordOp → jets.catalog.Op
+| Window : jets.catalog.WindowOp → jets.catalog.Op
+| Shift : jets.catalog.ShiftOp → jets.catalog.Op
+| Eq256 : jets.catalog.Op
 
 /-- [simplicity_core::jets::catalog::CoreJetDesc]
-    Source: 'crates/core/src/jets/catalog.rs', lines 104:0-109:1 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 162:0-167:1 -/
 structure jets.catalog.CoreJetDesc where
   op : jets.catalog.Op
   width : Std.U32
@@ -192,7 +219,7 @@ structure jets.catalog.CoreJetDesc where
   tgt : Std.U16
 
 /-- [simplicity_core::jets::catalog::TyShape]
-    Source: 'crates/core/src/jets/catalog.rs', lines 63:0-68:1 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 88:0-93:1 -/
 @[discriminant isize]
 inductive jets.catalog.TyShape where
 | Unit : jets.catalog.TyShape

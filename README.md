@@ -42,10 +42,11 @@ the typed Core jet catalog and its semantics (`Jets/Core`, `Jets/Word`).
 
 Track A verifies all 16 functions in `sha256`, including `hash_bytes` and
 `bip340_tag`, and Bit Machine execution of all 16 combinators. Rust supports
-157 of 368 Core jets. The checked constructor `jets::core::node_push_core_jet`
+310 of 368 Core jets. The checked constructor `jets::core::node_push_core_jet`
 validates the structural arrow and selects the CMR by ID. Lean proves panic
-freedom and functional refinement for all 157 supported jets (IDs 0 through 156),
-including execution with overlapping input and output ranges.
+freedom for all 310 jets and functional refinement for IDs 0 through 156,
+including execution with overlapping input and output ranges. IDs 157 through
+309 cover bit windows, variable shifts and rotates, and `eq_256`.
 The extraction roots are `simplicity_core::{sha256, merkle, types, node,
 analysis, bit_machine, jets}`.
 

@@ -29,6 +29,7 @@
 
 pub mod catalog;
 pub mod core;
+mod window;
 pub mod word;
 
 /// Jet errors.

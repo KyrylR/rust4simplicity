@@ -56,7 +56,7 @@ pub fn write_uint(cells: &mut [u8], pos: u32, width: u32, val: u64) -> Result<()
     res
 }
 
-fn width_mask(width: u32) -> u64 {
+pub(super) fn width_mask(width: u32) -> u64 {
     if width >= 64 {
         u64::MAX
     } else {

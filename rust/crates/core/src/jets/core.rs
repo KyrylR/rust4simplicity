@@ -5,7 +5,9 @@
 #![forbid(unsafe_code)]
 
 pub use super::catalog::*;
-use super::{JetError, range_fits, read_bit, read_bytes_64, read_u32s_8, word, write_u32s_8};
+use super::{
+    JetError, range_fits, read_bit, read_bytes_64, read_u32s_8, window, word, write_u32s_8,
+};
 use crate::node::{self, Node, NodeError, NodeRoots};
 use crate::sha256;
 use crate::types::{TY_PROD, TY_SUM, TyEntry};
@@ -280,6 +282,9 @@ pub fn exec_core_jet(
         Op::Sha256Iv => exec_sha_256_iv(cells, w_cursor),
         Op::Sha256Block => exec_sha_256_block(cells, r_cursor, w_cursor),
         Op::Word(op) => word::exec_word_jet(op, desc.width, in_bits, cells, r_cursor, w_cursor),
+        Op::Window(op) => window::exec_window(op, in_bits, out_bits, cells, r_cursor, w_cursor),
+        Op::Shift(op) => window::exec_shift(op, desc.width, cells, r_cursor, w_cursor),
+        Op::Eq256 => window::exec_eq_256(cells, r_cursor, w_cursor),
     };
     match res {
         Ok(()) => Ok(out_bits),
@@ -364,13 +369,22 @@ mod tests {
             assert_eq!(a.cmr(j), CORE_JET_CMRS[id]);
         }
 
+        let wide_first = a.prod(t.w64, t.w32);
+        let narrow_first = a.prod(t.w32, t.w64);
+        let w8 = a.word(3);
         let fake_bit = a.prod(a.one, t.two);
         let fake_word = a.prod(a.one, t.w64);
         let fake_carry = a.prod(fake_bit, t.w32);
+        let bit_word = a.prod(t.two, t.w32);
+        let count_first = a.prod(w8, bit_word);
         let w16 = a.word(4);
         let duration = a.prod(t.two, w16);
         let fake_sequence = a.sum(a.one, duration);
         for (src, tgt, id) in [
+            (wide_first, wide_first, JET_FULL_LEFT_SHIFT_64_32),
+            (narrow_first, narrow_first, JET_FULL_RIGHT_SHIFT_64_32),
+            (count_first, t.w32, JET_LEFT_SHIFT_WITH_32),
+            (t.w512, fake_bit, JET_EQ_256),
             (t.w32, fake_sequence, JET_PARSE_SEQUENCE),
             (t.w32, t.arrows[JET_ADD_32 as usize].1, JET_PARSE_LOCK),
             (fake_bit, a.one, JET_VERIFY),
@@ -421,7 +435,7 @@ mod tests {
         let outs = [0, 33, 33, 1, 32, 32, 32, 32, 32, 256, 256];
         assert_eq!(CORE_JET_IN_BITS[..11], ins);
         assert_eq!(CORE_JET_OUT_BITS[..11], outs);
-        for id in [157, 158, 255, u32::MAX] {
+        for id in [310, 311, u32::MAX] {
             assert_eq!(core_jet_in_bits(id), Err(JetError::Unsupported));
             assert_eq!(core_jet_out_bits(id), Err(JetError::Unsupported));
             assert_eq!(core_jet_cost(id), Err(JetError::Unsupported));
@@ -529,6 +543,46 @@ mod tests {
 
     /// Cursor pairs `(r, w)`, aligned and unaligned.
     const CURSORS: [(u32, u32); 4] = [(0, 800), (3, 1101), (800, 5), (13, 1030)];
+
+    #[test]
+    fn overlapping_windows() {
+        for id in JET_FULL_LEFT_SHIFT_8_1..=JET_RIGHT_EXTEND_32_64 {
+            let n = core_jet_in_bits(id).unwrap() as usize;
+            let m = core_jet_out_bits(id).unwrap() as usize;
+            for p in [0x86, 0x79] {
+                let input = bits(&[p, p ^ 0x36, 0xda, p, 1, 2, 3, 4, 5, 6, 7, 8]);
+                let x = &input[..n];
+                let pad = |b| vec![b; m - n];
+                let want = match id {
+                    JET_FULL_LEFT_SHIFT_8_1..=JET_FULL_RIGHT_SHIFT_64_32 => x.to_vec(),
+                    JET_LEFTMOST_8_1..=JET_LEFTMOST_64_32 => x[..m].to_vec(),
+                    JET_RIGHTMOST_8_1..=JET_RIGHTMOST_64_32 => x[n - m..].to_vec(),
+                    JET_LEFT_PAD_LOW_1_8..=JET_LEFT_PAD_LOW_32_64 => cat(&pad(0), x),
+                    JET_LEFT_PAD_HIGH_1_8..=JET_LEFT_PAD_HIGH_32_64 => cat(&pad(1), x),
+                    JET_RIGHT_PAD_LOW_1_8..=JET_RIGHT_PAD_LOW_32_64 => cat(x, &pad(0)),
+                    JET_RIGHT_PAD_HIGH_1_8..=JET_RIGHT_PAD_HIGH_32_64 => cat(x, &pad(1)),
+                    JET_LEFT_EXTEND_1_8..=JET_LEFT_EXTEND_32_64 => cat(&pad(x[0]), x),
+                    JET_RIGHT_EXTEND_8_16..=JET_RIGHT_EXTEND_32_64 => cat(x, &pad(x[n - 1])),
+                    _ => unreachable!(),
+                };
+                for (r, w) in [(0, 0), (3, 5), (11, 3), (5, 5), (9, 120)] {
+                    assert_eq!(run(id, x, r, w).unwrap(), want, "jet {id}, r={r}, w={w}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn eq_256_reads_both_halves_before_writing() {
+        let mut input = bits(&[0x5a; 64]);
+        for i in 0..512 {
+            let w = 3 + i as u32;
+            assert_eq!(run(JET_EQ_256, &input, 3, w), Ok(vec![1]));
+            input[i] ^= 1;
+            assert_eq!(run(JET_EQ_256, &input, 3, w), Ok(vec![0]));
+            input[i] ^= 1;
+        }
+    }
 
     #[test]
     fn scalar_max_inputs() {
@@ -765,7 +819,7 @@ mod tests {
             assert_eq!(exec_core_jet(j, &mut [], 0, 0), Err(OOB), "jet {j} empty");
         }
         assert_eq!(cells, before);
-        for id in [157, 158, u32::MAX] {
+        for id in [310, 311, u32::MAX] {
             assert_eq!(
                 exec_core_jet(id, &mut cells, 0, 0),
                 Err(JetError::Unsupported)

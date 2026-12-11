@@ -84,7 +84,9 @@ complementary verification tracks:
   in `SimplicityCore/Verification/` that the extracted Rust crate refines
   `Spec/`. This covers every function in `sha256` (including `hash_bytes` and
   `bip340_tag`), Merkle roots, arenas, static analysis, all 16 Bit Machine
-  combinators and all 157 supported Core jets. The scalar proofs share
+  combinators and Core jet IDs 0 through 156. Panic freedom covers all 310
+  supported jets, including the bit windows, shifts, rotates and `eq_256`
+  at IDs 157 through 309. The scalar proofs share
   a big-endian codec across widths and prove the exact two-limb product
   and quotient/remainder. `exec_core_jet_refines` permits overlapping
   ranges, preserves cells outside the output and proves that a failed
