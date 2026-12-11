@@ -801,8 +801,8 @@ pub fn node_push_disconnect(
 }
 
 /// Appends `witness v : A ⊢ B` with `A = tys[src_ty]` and `B = tys[tgt_ty]`,
-/// where `value_hash` is the SHA-256 of the compact bit encoding of `v`, which
-/// the caller keeps as `val_len` bits at `val_offset`.
+/// where `value_hash` is the SHA-256 of the value encoding of `v`, and the
+/// caller stores the padded Bit Machine encoding (`val_len` bits) at `val_offset`.
 pub fn node_push_witness(
     tys: &[TyEntry],
     tmrs: &[[u8; 32]],
