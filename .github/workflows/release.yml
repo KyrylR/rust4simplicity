@@ -2,23 +2,29 @@ name: Release
 
 on:
   push:
-    tags:
-      - 'v*'
+    tags: ['v*']
   workflow_dispatch:
     inputs:
       ref_label:
-        description: 'Optional tag or ref label for dry-run repo-url (defaults to current ref name)'
+        description: Optional ref for PDF links in the dry run (defaults to the selected ref)
         required: false
         type: string
 
 permissions: {}
 
+concurrency:
+  group: release-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  release:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+  build:
+    if: github.event_name == 'workflow_dispatch' || !github.event.deleted
+    runs-on: macos-15
+    timeout-minutes: 60
     permissions:
-      contents: write
+      contents: read
+    outputs:
+      bundle: ${{ steps.bundle.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -26,109 +32,85 @@ jobs:
 
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
 
-      - uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7
-        with:
-          primary-key: nix-release-ubuntu-latest-${{ runner.arch }}-${{ hashFiles('flake.nix', 'flake.lock') }}
-
-      - name: Validate Lean references, excerpts, and Markdown links
-        run: python3 docs/paper/check_links.py
-
-      - name: Build deterministic simplicity.pdf and SHA256SUMS.txt
+      # Start with clean Cargo, Lake and Nix build outputs on the native flake platform.
+      - name: Build and verify the release bundle
         shell: bash
         env:
-          REF_LABEL: ${{ github.event_name == 'workflow_dispatch' && inputs.ref_label || github.ref_name }}
-          RELEASE_DIR: ${{ runner.temp }}/release
+          REF_LABEL: ${{ inputs.ref_label || github.ref_name }}
         run: |
           set -euo pipefail
-          if [[ ! "$REF_LABEL" =~ ^[A-Za-z0-9._/-]+$ ]]; then
-            echo "error: invalid ref label: $REF_LABEL" >&2
-            exit 1
-          fi
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          nix develop --no-update-lock-file --command just -- release-artifacts "$REF_LABEL" "$RUNNER_TEMP/release"
+          test -z "$(git status --porcelain)"
+          cd "$RUNNER_TEMP/release"
+          shasum -a 256 -c SHA256SUMS.txt
 
-          mkdir -p "$RELEASE_DIR"
-          typst_dir=$(nix build --no-update-lock-file --inputs-from . nixpkgs#typst --no-link --print-out-paths)
-          font_dir=$(nix build --no-update-lock-file --inputs-from . nixpkgs#julia-mono --no-link --print-out-paths)
-
-          typst_version=$("$typst_dir/bin/typst" --version)
-          printf 'using %s\n' "$typst_version"
-          case "$typst_version" in
-            *"0.15.1"*) ;;
-            *)
-              echo "error: expected pinned Typst 0.15.1, got: $typst_version" >&2
-              exit 1
-              ;;
-          esac
-
-          repo_url="https://github.com/KyrylR/rust4simplicity/blob/${REF_LABEL}"
-          compile_paper() {
-            local out_pdf="$1"
-            local diag
-            diag=$(TYPST_FONT_PATHS="$font_dir/share/fonts/truetype" \
-              "$typst_dir/bin/typst" compile \
-              --root . --ignore-system-fonts --creation-timestamp 0 \
-              --input "repo-url=${repo_url}" \
-              docs/paper/simplicity.typ "$out_pdf" 2>&1)
-            if [ -n "$diag" ]; then
-              printf '%s\n' "$diag" >&2
-              echo "error: Typst emitted warnings or diagnostics" >&2
-              exit 1
-            fi
-          }
-
-          compile_paper "$RELEASE_DIR/simplicity.pdf"
-          compile_paper "$RELEASE_DIR/simplicity-check.pdf"
-
-          sha1=$(sha256sum "$RELEASE_DIR/simplicity.pdf" | awk '{print $1}')
-          sha2=$(sha256sum "$RELEASE_DIR/simplicity-check.pdf" | awk '{print $1}')
-          if [ "$sha1" != "$sha2" ] || ! cmp -s "$RELEASE_DIR/simplicity.pdf" "$RELEASE_DIR/simplicity-check.pdf"; then
-            echo "error: non-deterministic release paper build ($sha1 != $sha2)" >&2
-            exit 1
-          fi
-          rm -f "$RELEASE_DIR/simplicity-check.pdf"
-
-          (
-            cd "$RELEASE_DIR"
-            sha256sum simplicity.pdf > SHA256SUMS.txt
-            sha256sum -c SHA256SUMS.txt
-          )
-          cat "$RELEASE_DIR/SHA256SUMS.txt"
-
-      - name: Upload dry-run release assets
-        if: github.event_name == 'workflow_dispatch'
+      - name: Save verified assets
+        id: bundle
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: release-dry-run
-          path: |
-            ${{ runner.temp }}/release/simplicity.pdf
-            ${{ runner.temp }}/release/SHA256SUMS.txt
+          name: ${{ github.event_name == 'workflow_dispatch' && 'release-dry-run' || 'release' }}
+          path: ${{ runner.temp }}/release/
           retention-days: 14
           if-no-files-found: error
+          overwrite: true
 
-      - name: Publish GitHub Release
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+  publish:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          artifact-ids: ${{ needs.build.outputs.bundle }}
+          merge-multiple: true
+          path: release
+
+      - name: Verify downloaded assets and tag
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
-          RELEASE_DIR: ${{ runner.temp }}/release
         run: |
           set -euo pipefail
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" \
-              "$RELEASE_DIR/simplicity.pdf" \
-              "$RELEASE_DIR/SHA256SUMS.txt" \
-              --clobber
+          cd release
+          # Attest and upload exactly the six payloads listed in the checksum file, plus the file itself.
+          export LC_ALL=C
+          test "$(wc -l < SHA256SUMS.txt)" -eq 6
+          printf '%s\n' * | grep -Fxv SHA256SUMS.txt | diff -u <(cut -c 67- SHA256SUMS.txt) -
+          sha256sum --check --strict SHA256SUMS.txt
+          grep -Fx "commit=$GITHUB_SHA" verification-manifest.txt
+          grep -Fx "ref=$TAG" verification-manifest.txt
+          test "$(gh api "repos/$GH_REPO/commits/refs%2Ftags%2F$TAG" --jq .sha)" = "$GITHUB_SHA"
+
+      - name: Attest all seven files
+        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        with:
+          subject-path: release/*
+
+      - name: Create release or replace its assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null; then
+            gh release upload "$TAG" release/* --clobber
           else
-            prerelease_args=()
-            if [[ "$TAG" == *-* ]]; then
-              prerelease_args+=(--prerelease)
-            fi
-            gh release create "$TAG" \
-              "$RELEASE_DIR/simplicity.pdf" \
-              "$RELEASE_DIR/SHA256SUMS.txt" \
-              --verify-tag \
-              --title "$TAG" \
-              --generate-notes \
-              ${prerelease_args[@]+"${prerelease_args[@]}"}
+            args=()
+            if [[ "$TAG" == *-* ]]; then args+=(--prerelease); fi
+            gh release create "$TAG" release/* --verify-tag --title "$TAG" "${args[@]}" \
+              --generate-notes --notes "### Verified artifacts
+          - Annotated paper with links to the tagged source
+          - AArch64 bare-metal ELF checked against the Track B Lean program
+          - Standalone Lean specification and both Cargo packages
+
+          See \`verification-manifest.txt\` for toolchains and checks. Download all seven files and run \`shasum -a 256 -c SHA256SUMS.txt\`."
           fi

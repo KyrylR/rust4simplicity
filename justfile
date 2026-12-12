@@ -702,40 +702,168 @@ bin-cosim tests="200": bin-setup
 paper:
     nix build --no-update-lock-file .#paper --no-link --print-out-paths
 
-# Validate paper/doc links and verify deterministic, warning-free PDF compilation.
-paper-check:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    python3 docs/paper/check_links.py
-    hash_file() {
-        if command -v sha256sum >/dev/null 2>&1; then
-            sha256sum "$1" | awk '{print $1}'
-        else
-            shasum -a 256 "$1" | awk '{print $1}'
-        fi
-    }
-    first=$(nix build --no-update-lock-file .#paper --no-link --print-out-paths)
-    sha1=$(hash_file "$first")
-    rebuild_log=$(mktemp)
-    trap 'rm -f "$rebuild_log"' EXIT
-    if ! second=$(nix build --no-update-lock-file .#paper --no-link --print-out-paths --rebuild -L 2>"$rebuild_log"); then
-        cat "$rebuild_log" >&2
-        exit 1
-    fi
-    sha2=$(hash_file "$second")
-    if [ "$first" != "$second" ] || [ "$sha1" != "$sha2" ]; then
-        echo "error: non-deterministic paper build ($sha1 != $sha2)" >&2
-        exit 1
-    fi
-    if grep -q 'simplicity\.pdf>' "$rebuild_log"; then
-        grep 'simplicity\.pdf>' "$rebuild_log" >&2
-        echo "error: Typst emitted diagnostics during paper build" >&2
-        exit 1
-    fi
-    build_log=$(PAGER=cat nix log "$second" 2>/dev/null || true)
-    if [ -n "$build_log" ]; then
-        printf '%s\n' "$build_log" >&2
-        echo "error: Typst emitted diagnostics in Nix build log" >&2
-        exit 1
-    fi
-    printf 'paper ok: %s  %s\n' "$sha2" "$second"
+# Check links and compare two warning-free PDF builds. With no ref, also check the flake output.
+[positional-arguments]
+paper-check output="" ref="":
+    #!/usr/bin/env python3
+    import hashlib
+    import os
+    from pathlib import Path
+    import subprocess as sp
+    import sys
+
+    output, ref = sys.argv[1:]
+    sp.run([sys.executable, "docs/paper/check_links.py"], check=True)
+
+    def pinned(package):
+        return Path(sp.check_output([
+            "nix", "build", "--no-update-lock-file", "--no-link", "--print-out-paths",
+            "--inputs-from", ".", "nixpkgs#" + package,
+        ], text=True).strip())
+
+    typst = pinned("typst") / "bin/typst"
+    fonts = pinned("julia-mono")
+    version = sp.check_output([typst, "--version"], text=True).split()[1]
+    font_version = fonts.name.rsplit("-", 1)[1]
+    if (version, font_version) != ("0.15.1", "0.63.2"):
+        sys.exit(f"unexpected Typst {version} or JuliaMono {font_version}")
+    # Inspect Typst's own diagnostics even when the Nix output is cached without a build log.
+    command = [typst, "compile", "--root", ".", "--ignore-system-fonts",
+               "--creation-timestamp", "0", "--format", "pdf"]
+    if ref:
+        command += ["--input", "repo-url=https://github.com/KyrylR/rust4simplicity/blob/" + ref]
+    os.environ["TYPST_FONT_PATHS"] = str(fonts / "share/fonts/truetype")
+
+    def compile_pdf():
+        result = sp.run([*command, "docs/paper/simplicity.typ", "-"], capture_output=True)
+        if result.returncode or result.stderr or not result.stdout.startswith(b"%PDF-"):
+            sys.stderr.buffer.write(result.stderr)
+            sys.exit("Typst failed or emitted diagnostics")
+        return result.stdout
+
+    pdf = compile_pdf()
+    if pdf != compile_pdf():
+        sys.exit("non-deterministic PDF")
+    if not ref:
+        store = sp.check_output(["just", "paper"], text=True).strip()
+        if pdf != Path(store).read_bytes():
+            sys.exit("PDF differs from .#paper")
+    if output:
+        Path(output).write_bytes(pdf)
+    print(f"typst={version}\njuliamono={font_version}\npaper_sha256={hashlib.sha256(pdf).hexdigest()}")
+
+# Assemble and verify the tag or dry-run bundle in a new directory, without publishing.
+[positional-arguments]
+release-artifacts ref output:
+    #!/usr/bin/env python3
+    import gzip
+    import hashlib
+    import io
+    import json
+    import os
+    from pathlib import Path
+    import re
+    import shutil
+    import subprocess as sp
+    import sys
+    import tarfile
+    import tempfile
+    import tomllib
+
+    def capture(*args):
+        return sp.check_output(args, text=True).strip()
+
+    def sha256(path):
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+
+    ref, output = sys.argv[1:]
+    if not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_./+-]*", ref):
+        sys.exit("invalid release ref")
+    sp.run(["git", "check-ref-format", "refs/tags/" + ref], check=True)
+    sp.run(["git", "diff", "--exit-code", "HEAD", "--", "rust", "LICENSES",
+            "docs/paper/simplicity.typ", "flake.nix", "flake.lock"], check=True)
+    dest = Path(output).absolute()
+    dest.mkdir()
+    commit = capture("git", "rev-parse", "HEAD")
+    nightly = tomllib.loads(Path("rust/rust-toolchain.toml").read_text())["toolchain"]["channel"]
+    os.environ["RUSTUP_TOOLCHAIN"] = nightly
+    os.environ.pop("CARGO_TARGET_DIR", None)
+
+    paper = capture("just", "--", "paper-check", dest / "simplicity-paper.pdf", ref)
+    print(paper, flush=True)
+    sync = capture("just", "bin-sync")
+    print(sync, flush=True)
+    functions = re.search(r"\b(\d+) words in (\d+) functions,", sync)
+    if not functions:
+        sys.exit("missing bin-sync function count")
+    elf = dest / "simplicity-bin-abi-aarch64-none-softfloat.elf"
+    shutil.copyfile("{{ bin_elf }}", elf)
+
+    sp.run(["just", "spec-check"], check=True)
+    spec = Path("{{ spec_dir }}")
+    root = Path("{{ lean_dir }}/SimplicityCore/Spec")
+    if json.loads((spec / "lake-manifest.json").read_text())["packages"]:
+        sys.exit("the standalone specification has external dependencies")
+    paths = [spec / name for name in ("lakefile.toml", "lean-toolchain", "lake-manifest.json")]
+    paths.append(root.with_suffix(".lean"))
+    tracked = capture("git", "ls-files", "-z", "--", "LICENSES", root / "*.lean")
+    paths.extend(map(Path, tracked.rstrip("\0").split("\0")))
+
+    def archive():
+        data = io.BytesIO()
+        # No filename or timestamp in gzip. TarInfo defaults to uid/gid/mtime 0 and mode 0644.
+        with gzip.GzipFile(fileobj=data, mode="wb", filename="", mtime=0, compresslevel=9) as gz:
+            with tarfile.open(fileobj=gz, mode="w", format=tarfile.USTAR_FORMAT) as tar:
+                for path in sorted(paths, key=str):
+                    if not path.is_file() or path.is_symlink():
+                        sys.exit(f"expected regular file: {path}")
+                    info = tarfile.TarInfo(path.as_posix())
+                    info.size = path.stat().st_size
+                    with path.open("rb") as source:
+                        tar.addfile(info, source)
+        return data.getvalue()
+
+    bundle = dest / "simplicity-spec-lean4.tar.gz"
+    bundle.write_bytes(archive())
+    if bundle.read_bytes() != archive():
+        sys.exit("non-deterministic Spec archive")
+    with tempfile.TemporaryDirectory() as tmp, tarfile.open(bundle) as tar:
+        tar.extractall(tmp, filter="data")
+        sp.run(["lake", "build", "--wfail", "SimplicityCore.Spec"], cwd=Path(tmp) / spec, check=True)
+
+    # Cargo verifies both archives using its temporary registry, including an unpublished core.
+    cargo_args = ["--manifest-path", "rust/Cargo.toml", "--locked"]
+    metadata = json.loads(capture("cargo", "metadata", *cargo_args, "--format-version", "1", "--no-deps"))
+    packages = {p["name"]: p for p in metadata["packages"]}
+    package = ["cargo", "package", *cargo_args]
+    sp.run([*package, "-p", "simplicity-core", "-p", "rust4simplicity"], check=True)
+    for name in ("simplicity-core", "rust4simplicity"):
+        base = f"{name}-{packages[name]['version']}"
+        crate = Path(metadata["target_directory"]) / "package" / (base + ".crate")
+        expected = capture(*package, "-p", name, "--list").splitlines()
+        with tarfile.open(crate) as tar:
+            if sorted(tar.getnames()) != sorted(f"{base}/{file}" for file in expected):
+                sys.exit(f"{name} differs from cargo package --list")
+            if json.load(tar.extractfile(f"{base}/.cargo_vcs_info.json"))["git"] != {"sha1": commit}:
+                sys.exit(f"{name} is not from {commit}")
+        shutil.copyfile(crate, dest / crate.name)
+
+    nixpkgs = json.loads(Path("flake.lock").read_text())["nodes"]["nixpkgs"]["locked"]["rev"]
+    hax = dict(line.split("=", 1) for line in capture("cargo", "hax", "--version").splitlines() if "=" in line)
+    links, pins = paper.split("\n", 1)
+    msrv = packages["simplicity-core"]["rust_version"]
+    manifest = [
+        f"ref={ref}", f"commit={commit}", f"nixpkgs={nixpkgs}", f"rust={nightly}",
+        f"msrv={msrv + '.0' if msrv.count('.') == 1 else msrv}", f"hax={hax['version']}",
+        f"lean_track_a={Path('{{ lean_dir }}/lean-toolchain').read_text().strip()}",
+        f"lean_spec={(spec / 'lean-toolchain').read_text().strip()}",
+        f"lean_track_b={Path('{{ bin_dir }}/lean-toolchain').read_text().strip()}",
+        pins, f"links={links}", "bin_sync=passed", f"elf_sha256={sha256(elf)}",
+        f"elf_function_symbols={functions[2]}", f"elf_instruction_words={functions[1]}",
+        "spec_check=passed", "spec_archive_build=passed", "cargo_package=verified",
+    ]
+    (dest / "verification-manifest.txt").write_text("\n".join(manifest) + "\n")
+    sums = "".join(f"{sha256(file)}  {file.name}\n" for file in sorted(dest.iterdir()))
+    (dest / "SHA256SUMS.txt").write_text(sums)
+    check = ["sha256sum"] if shutil.which("sha256sum") else ["shasum", "-a", "256"]
+    sp.run([*check, "-c", "SHA256SUMS.txt"], cwd=dest, check=True)

@@ -11,13 +11,39 @@ For a worked example, follow the [five-minute audit](../../formal/README.md#five
 Run `just paper` from the repository root on Apple Silicon macOS. It prints the path to the
 PDF in the Nix store. With Nix alone, run `nix build --no-update-lock-file .#paper --no-link --print-out-paths`.
 Add `--rebuild` to the Nix command to recompile and check the result against the stored output.
-Run `just paper-check` to validate all Lean declaration links, excerpts, and Markdown links
-with [`check_links.py`](check_links.py) and verify a deterministic, warning-free rebuild.
+Run `just paper-check` to validate Lean declaration links, excerpts, and local Markdown links
+with [`check_links.py`](check_links.py). It compares two warning-free builds with the flake PDF.
 
 The flake pins Typst 0.15.1 and JuliaMono 0.63.2. Compilation uses no external Typst packages
 or system fonts. Appendix A reads [Ty.lean](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Ty.lean)
 and [Term.lean](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Term.lean) at build time.
 Run `just spec-check` separately to build and replay the standalone specification.
+
+## Release files
+
+For a tagged revision, download all seven files from [Releases](https://github.com/KyrylR/rust4simplicity/releases)
+into one directory. Run `shasum -a 256 -c SHA256SUMS.txt` or `sha256sum -c SHA256SUMS.txt`.
+To check provenance, run `gh attestation verify SHA256SUMS.txt --repo KyrylR/rust4simplicity`.
+
+- `simplicity-paper.pdf` links to the tagged sources.
+- `simplicity-bin-abi-aarch64-none-softfloat.elf` is the Track B executable checked by `just bin-sync`.
+- `simplicity-spec-lean4.tar.gz` contains the standalone specification and licenses.
+- The two `.crate` files are Cargo packages from the tagged commit. A GitHub release does not publish to crates.io.
+- `verification-manifest.txt` lists the revision, tools, and checks.
+
+To build the specification with Elan installed, unpack it in an empty directory and run
+
+```sh
+tar -xzf simplicity-spec-lean4.tar.gz
+cd rust/crates/core/proofs/spec
+lake build --wfail SimplicityCore.Spec
+```
+
+To test the [release workflow](../../.github/workflows/release.yml) locally, run
+`nix develop --no-update-lock-file --command just release-artifacts v0.10.0 /tmp/r4s-release`
+from a clean checkout on Apple Silicon macOS. Choose a new output directory. The label
+sets the PDF links while the checkout supplies the files. A manual workflow run saves
+the bundle as `release-dry-run`. Only a `v*` tag push attests and publishes the files.
 
 ## Theorem index
 

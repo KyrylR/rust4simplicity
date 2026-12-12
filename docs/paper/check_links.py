@@ -18,6 +18,7 @@ from __future__ import annotations
 import re
 import sys
 import unicodedata
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -33,6 +34,7 @@ MARKDOWN_FILES = [
     "docs/paper/ATTRIBUTION.md",
     "rust/crates/core/README.md",
     "rust/crates/simplicity/README.md",
+    "rust/crates/simplicity/src/human_encoding/README.md",
 ]
 
 SCHEME_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
@@ -70,13 +72,31 @@ def rel_display(path: Path) -> str:
         return str(path)
 
 
+@lru_cache(maxsize=None)
 def resolve_in_repo(base_dir: Path, raw_rel: str) -> Path | None:
-    candidate = (base_dir / raw_rel).resolve()
+    """Require the spelling GitHub will serve, even on case-insensitive macOS."""
+    if Path(raw_rel).is_absolute() or "\0" in raw_rel:
+        return None
+    candidate = base_dir
     try:
-        candidate.relative_to(REPO_ROOT)
-    except ValueError:
+        for part in Path(raw_rel).parts:
+            if part != ".." and not any(p.name == part for p in candidate.iterdir()):
+                return None
+            candidate = (candidate / part).resolve(strict=True)
+            candidate.relative_to(REPO_ROOT)
+    except (OSError, RuntimeError, ValueError):
         return None
     return candidate
+
+
+def lean_target(base_dir: Path, raw_rel: str) -> Path | None:
+    """Typst appends the path verbatim to a fixed URL prefix."""
+    if not re.fullmatch(r"[\w./'-]+\.lean", raw_rel) or ".." in Path(raw_rel).parts:
+        return None
+    path = resolve_in_repo(base_dir, raw_rel)
+    if path is None or base_dir not in path.parents or not path.is_file():
+        return None
+    return path
 
 
 def strip_typst_comments(text: str) -> str:
@@ -177,7 +197,8 @@ def find_typst_calls(text: str, macro_name: str) -> list[tuple[int, str]]:
                         depth -= 1
                 j += 1
             if depth != 0:
-                calls.append((line_no, text[i + len(needle) :]))
+                # Never accept otherwise valid arguments if the closing parenthesis is missing.
+                calls.append((line_no, ""))
                 break
             calls.append((line_no, text[i + len(needle) : j - 1]))
             i = j
@@ -269,13 +290,15 @@ def parse_lean_call(inner: str) -> tuple[str, list[tuple[int, str]]] | str:
 
 def lean_line_matches_label(src_line: str, label: str) -> bool:
     """Verify `src_line` declares or introduces the Lean identifier `label`."""
+    if not re.fullmatch(r"[^\W\d][\w']*(?:\.[^\W\d][\w']*)*", label):
+        return False
     short = label.rsplit(".", 1)[-1]
     escaped = re.escape(short)
     pattern = re.compile(
         LEAN_MODIFIERS
-        + rf"(?:(?:{LEAN_KEYWORDS})\s+(?:[A-Za-z0-9_']+\.)*{escaped}(?![A-Za-z0-9_'])"
-        + rf"|\|\s*{escaped}(?![A-Za-z0-9_'])"
-        + rf"|{escaped}\s*:)"
+        + rf"(?:(?:{LEAN_KEYWORDS})\s+(?:[\w']+\.)*{escaped}(?![\w'.?!])"
+        + rf"|\|\s*{escaped}(?![\w'.?!])"
+        + rf"|{escaped}\s*:(?!=))"
     )
     return pattern.search(src_line) is not None
 
@@ -289,8 +312,8 @@ def check_lean_calls(typ_text: str, errors: list[str]) -> tuple[int, int]:
             errors.append(f"docs/paper/simplicity.typ:{call_line}: {parsed}")
             continue
         rel_path, entries = parsed
-        target = resolve_in_repo(PROOFS_ROOT, rel_path)
-        if target is None or not target.is_file():
+        target = lean_target(PROOFS_ROOT, rel_path)
+        if target is None:
             errors.append(
                 f"docs/paper/simplicity.typ:{call_line}: "
                 f"#lean target does not exist: rust/crates/core/proofs/{rel_path}"
@@ -327,17 +350,17 @@ def check_excerpts(typ_text: str, errors: list[str]) -> int:
                 f"docs/paper/simplicity.typ:{call_line}: could not parse #excerpt(...) arguments"
             )
             continue
-        args = [tok for tok in tokens if tok[0] != "COMMA"]
-        if len(args) != 3 or args[0][0] != "STR":
+        if tokens and tokens[-1][0] == "COMMA":
+            tokens.pop()
+        if len(tokens) != 5 or tokens[0][0] != "STR" or tokens[1::2] != [("COMMA", ",")] * 2:
             errors.append(
                 f"docs/paper/simplicity.typ:{call_line}: "
-                f"#excerpt expects (file, start, stop), got {len(args)} args"
+                "#excerpt expects (file, start, stop)"
             )
             continue
-        raw_file = str(args[0][1])
-        base = REPO_ROOT if raw_file.startswith("/") else SPEC_ROOT
-        target = resolve_in_repo(base, raw_file.lstrip("/"))
-        if target is None or not target.is_file():
+        raw_file = str(tokens[0][1])
+        target = lean_target(SPEC_ROOT, raw_file)
+        if target is None:
             errors.append(
                 f"docs/paper/simplicity.typ:{call_line}: "
                 f"#excerpt target does not exist: {raw_file}"
@@ -345,18 +368,18 @@ def check_excerpts(typ_text: str, errors: list[str]) -> int:
             continue
         source = target.read_text(encoding="utf-8")
         lines = read_lines(target)
-        start_kind, start_val = args[1]
-        stop_kind, stop_val = args[2]
+        start_kind, start_val = tokens[2]
+        stop_kind, stop_val = tokens[4]
         if start_kind == "STR" and stop_kind == "STR":
             first = source.find(str(start_val))
             last = source.find(str(stop_val))
-            if first == -1:
+            if not start_val or first == -1:
                 errors.append(
                     f"docs/paper/simplicity.typ:{call_line}: "
                     f"#excerpt start marker not found in {rel_display(target)}: {start_val!r}"
                 )
                 continue
-            if last == -1:
+            if not stop_val or last == -1:
                 errors.append(
                     f"docs/paper/simplicity.typ:{call_line}: "
                     f"#excerpt stop marker not found in {rel_display(target)}: {stop_val!r}"
@@ -366,15 +389,6 @@ def check_excerpts(typ_text: str, errors: list[str]) -> int:
                 errors.append(
                     f"docs/paper/simplicity.typ:{call_line}: "
                     f"#excerpt markers out of order or empty in {rel_display(target)}"
-                )
-                continue
-            start_line = source.count("\n", 0, first) + 1
-            end_line = source.count("\n", 0, last) + 1
-            if not (1 <= start_line <= end_line <= len(lines)):
-                errors.append(
-                    f"docs/paper/simplicity.typ:{call_line}: "
-                    f"#excerpt line range {start_line}..{end_line} out of bounds "
-                    f"in {rel_display(target)}"
                 )
                 continue
             verified += 1
@@ -399,19 +413,26 @@ def check_excerpts(typ_text: str, errors: list[str]) -> int:
 def check_typst_repo_links(typ_text: str, errors: list[str]) -> int:
     """Check static `#link(repo + "/...")` links in `docs/paper/simplicity.typ`."""
     verified = 0
-    pattern = re.compile(r'#link\(\s*repo\s*\+\s*"(/[^"]+)"\s*\)')
-    for m in pattern.finditer(typ_text):
-        line_no = typ_text.count("\n", 0, m.start()) + 1
+    for line_no, inner in find_typst_calls(typ_text, "link"):
+        if not re.match(r"\s*repo\b", inner):
+            continue
+        # The dynamic path in the excerpt helper is checked at its call sites.
+        if re.match(r'\s*repo\s*\+\s*"/rust/crates/core/proofs/"\s*\+\s*path\s*,', inner):
+            continue
+        m = re.fullmatch(r'\s*repo\s*\+\s*"(/[^"]+)"\s*(?:,.*)?', inner, re.S)
+        if not m:
+            errors.append(f"docs/paper/simplicity.typ:{line_no}: unsupported repo link")
+            continue
         raw = m.group(1)
-        path_part, _, frag = raw.partition("#")
-        target = resolve_in_repo(REPO_ROOT, path_part.lstrip("/"))
-        if target is None or not target.exists():
+        path_part, has_hash, frag = raw.partition("#")
+        target = resolve_in_repo(REPO_ROOT, unquote(path_part[1:]))
+        if target is None or not target.exists() or (has_hash and not frag):
             errors.append(
                 f"docs/paper/simplicity.typ:{line_no}: broken repo link {raw!r}"
             )
             continue
         if frag and not validate_fragment(
-            PAPER_TYP, line_no, raw, target, frag, "", errors
+            PAPER_TYP, line_no, raw, target, unquote(frag), "", errors
         ):
             continue
         verified += 1
@@ -472,15 +493,17 @@ def markdown_heading_slugs(path: Path) -> set[str]:
         return cached
     masked = mask_fenced_code_blocks(path.read_text(encoding="utf-8"))
     slugs: set[str] = set()
-    counts: dict[str, int] = {}
     for line in masked.splitlines():
         m = re.match(r"^\s{0,3}#{1,6}[ \t]+(.+?)(?:[ \t]+#+[ \t]*)?$", line)
         if not m:
             continue
         base = github_slug(m.group(1))
-        count = counts.get(base, 0)
-        counts[base] = count + 1
-        slugs.add(base if count == 0 else f"{base}-{count}")
+        slug = base
+        count = 0
+        while slug in slugs:
+            count += 1
+            slug = f"{base}-{count}"
+        slugs.add(slug)
     _headings_cache[path] = slugs
     return slugs
 
@@ -578,9 +601,9 @@ def extract_markdown_links(text: str) -> list[tuple[int, str, str]]:
 
     # Also capture reference-style link definitions `[id]: destination`.
     for idx, line in enumerate(masked.splitlines(), start=1):
-        m = re.match(r"^\s{0,3}\[([^\]]+)\]:\s*<?([^\s>]+)>?", line)
+        m = re.match(r"^\s{0,3}\[([^\]]+)\]:\s*(?:<([^>]+)>|(\S+))", line)
         if m:
-            links.append((idx, m.group(1), m.group(2)))
+            links.append((idx, m.group(1), m.group(2) or m.group(3)))
 
     return links
 
@@ -664,10 +687,10 @@ def check_markdown_files(errors: list[str]) -> tuple[int, int, int]:
             continue
         text = md_path.read_text(encoding="utf-8")
         for line_no, label, raw_target in extract_markdown_links(text):
-            if not raw_target or SCHEME_RE.match(raw_target):
+            if SCHEME_RE.match(raw_target) or raw_target.startswith("//"):
                 continue
             path_part, has_hash, fragment = raw_target.partition("#")
-            path_part = unquote(path_part)
+            path_part = unquote(path_part.partition("?")[0])
             fragment = unquote(fragment)
 
             if path_part == "":
@@ -678,7 +701,8 @@ def check_markdown_files(errors: list[str]) -> tuple[int, int, int]:
                     continue
                 target_path = md_path
             else:
-                resolved = resolve_in_repo(md_path.parent, path_part)
+                base = REPO_ROOT if path_part.startswith("/") else md_path.parent
+                resolved = resolve_in_repo(base, path_part.removeprefix("/"))
                 if resolved is None or not resolved.exists():
                     errors.append(
                         f"{rel_md}:{line_no}: broken relative link {raw_target!r}"
@@ -717,6 +741,8 @@ def main() -> int:
     excerpts = check_excerpts(typ_text, errors)
     repo_links = check_typst_repo_links(typ_text, errors)
     md_links, line_anchors, heading_anchors = check_markdown_files(errors)
+    if not (lean_entries and excerpts and repo_links):
+        errors.append("paper must contain Lean declarations, excerpts and repository links")
 
     if errors:
         for err in errors:
