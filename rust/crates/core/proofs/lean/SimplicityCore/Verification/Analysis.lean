@@ -1,11 +1,7 @@
 /- Total-correctness refinement proofs for `simplicity_core::analysis`
 against the pure-kernel specification `Simplicity.StaticAnalysis` and
 `WfNodeArena`. -/
-import SimplicityCore.Verification.Common
-import SimplicityCore.Spec.Ty
-import SimplicityCore.Spec.Term
 import SimplicityCore.Spec.StaticAnalysis
-import SimplicityCore.Verification.Types
 import SimplicityCore.Verification.NodeArena
 
 open CoreModels Aeneas

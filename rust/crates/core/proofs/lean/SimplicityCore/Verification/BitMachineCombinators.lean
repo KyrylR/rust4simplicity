@@ -1,38 +1,31 @@
-/- Compositional loop postconditions and multi-step combinator lemmas for `simplicity_core::bit_machine`. -/
 import SimplicityCore.Verification.BitMachineSteps
-import SimplicityCore.Spec.Translate
+
+/-! Compositional proofs for the shared `bit_machine.run_loop` driver.
+`RunPost` records the frame, stack and fuel guarantees used to compose steps.
+`BitMachine` uses these lemmas for the induction over the node arena. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
 open RustM
 open SimplicityCore.Verification.Common
-open SimplicityCore.Verification.Sha256
-open SimplicityCore.Verification.Merkle
 open SimplicityCore.Verification.Types
-open SimplicityCore.Verification.Node
-open SimplicityCore.Verification.Analysis
-open SimplicityCore.Verification.Jets
 
-namespace SimplicityCore.Verification.BitMachine
+namespace SimplicityCore.Verification.BitMachine.Internal
 
 open simplicity_core
-open Internal
 
-/-! ### 7. Compositional loop refinement (`run_loop` vs `Spec/Translate.lean`)
-The private `exec_into_loop_*` lemmas below refine the shared `bit_machine.run_loop`
-driver used by Core (`exec_into`), Bitcoin (`exec_into_bitcoin`), and Elements
-(`exec_into_elements`). -/
+/-! ### Sequencing and primitive outcomes -/
 
-theorem Internal.exec_seq_assoc (p q r : Simplicity.BitMachine.Program) (s : Simplicity.BitMachine.RunState) :
+theorem exec_seq_assoc (p q r : Simplicity.BitMachine.Program) (s : Simplicity.BitMachine.RunState) :
     Simplicity.BitMachine.exec (.seq (.seq p q) r) s = Simplicity.BitMachine.exec (.seq p (.seq q r)) s := by
   simp only [Simplicity.BitMachine.exec]; cases Simplicity.BitMachine.exec p s <;> rfl
 
-theorem Internal.exec_seq_running {p q : Simplicity.BitMachine.Program} {s s₁ : Simplicity.BitMachine.RunState}
+theorem exec_seq_running {p q : Simplicity.BitMachine.Program} {s s₁ : Simplicity.BitMachine.RunState}
     (hp : Simplicity.BitMachine.exec p s = .running s₁) :
     Simplicity.BitMachine.exec (.seq p q) s = Simplicity.BitMachine.exec q s₁ := by
   simp only [Simplicity.BitMachine.exec, hp]
 
-theorem Internal.exec_prim_seq {p q : Simplicity.BitMachine.Program} {s : Simplicity.BitMachine.RunState}
+theorem exec_prim_seq {p q : Simplicity.BitMachine.Program} {s : Simplicity.BitMachine.RunState}
     (hne : Simplicity.BitMachine.exec p s ≠ .aborted)
     (hnc : Simplicity.BitMachine.exec (.seq p q) s ≠ .crashed) :
     ∃ s₁, Simplicity.BitMachine.exec p s = .running s₁ ∧
@@ -43,7 +36,7 @@ theorem Internal.exec_prim_seq {p q : Simplicity.BitMachine.Program} {s : Simpli
   | aborted => exact False.elim (hne hp)
   | running s₁ => exact ⟨s₁, rfl, exec_seq_running hp, by rwa [exec_seq_running hp] at hnc⟩
 
-theorem Internal.exec_prim_end {p : Simplicity.BitMachine.Program} {s : Simplicity.BitMachine.RunState}
+theorem exec_prim_end {p : Simplicity.BitMachine.Program} {s : Simplicity.BitMachine.RunState}
     (hne : Simplicity.BitMachine.exec p s ≠ .aborted) (hnc : Simplicity.BitMachine.exec p s ≠ .crashed) :
     ∃ s₁, Simplicity.BitMachine.exec p s = .running s₁ := by
   cases hp : Simplicity.BitMachine.exec p s with
@@ -51,26 +44,26 @@ theorem Internal.exec_prim_end {p : Simplicity.BitMachine.Program} {s : Simplici
   | aborted => exact False.elim (hne hp)
   | running s₁ => exact ⟨s₁, rfl⟩
 
-theorem Internal.prim_ne_aborted_write (b) (s) : Simplicity.BitMachine.exec (.write b) s ≠ .aborted := by
+theorem prim_ne_aborted_write (b) (s) : Simplicity.BitMachine.exec (.write b) s ≠ .aborted := by
   simp only [Simplicity.BitMachine.exec]; split <;> intro h <;> cases h
-theorem Internal.prim_ne_aborted_skip (n) (s) : Simplicity.BitMachine.exec (.skip n) s ≠ .aborted := by
+theorem prim_ne_aborted_skip (n) (s) : Simplicity.BitMachine.exec (.skip n) s ≠ .aborted := by
   simp only [Simplicity.BitMachine.exec]; split <;> intro h <;> cases h
-theorem Internal.prim_ne_aborted_writeCells (cs) (s) : Simplicity.BitMachine.exec (.writeCells cs) s ≠ .aborted := by
+theorem prim_ne_aborted_writeCells (cs) (s) : Simplicity.BitMachine.exec (.writeCells cs) s ≠ .aborted := by
   simp only [Simplicity.BitMachine.exec]; split <;> intro h <;> cases h
-theorem Internal.prim_ne_aborted_copy (n) (s) : Simplicity.BitMachine.exec (.copy n) s ≠ .aborted := by
+theorem prim_ne_aborted_copy (n) (s) : Simplicity.BitMachine.exec (.copy n) s ≠ .aborted := by
   simp only [Simplicity.BitMachine.exec]; split <;> intro h <;> cases h
-theorem Internal.prim_ne_aborted_fwd (n) (s) : Simplicity.BitMachine.exec (.fwd n) s ≠ .aborted := by
+theorem prim_ne_aborted_fwd (n) (s) : Simplicity.BitMachine.exec (.fwd n) s ≠ .aborted := by
   simp only [Simplicity.BitMachine.exec]; split <;> intro h <;> cases h
-theorem Internal.prim_ne_aborted_bwd (n) (s) : Simplicity.BitMachine.exec (.bwd n) s ≠ .aborted := by
+private theorem prim_ne_aborted_bwd (n) (s) : Simplicity.BitMachine.exec (.bwd n) s ≠ .aborted := by
   simp only [Simplicity.BitMachine.exec]; split <;> intro h <;> cases h
-theorem Internal.prim_ne_aborted_newFrame (n) (s) : Simplicity.BitMachine.exec (.newFrame n) s ≠ .aborted := by
+theorem prim_ne_aborted_newFrame (n) (s) : Simplicity.BitMachine.exec (.newFrame n) s ≠ .aborted := by
   simp [Simplicity.BitMachine.exec]
-theorem Internal.prim_ne_aborted_moveFrame (s) : Simplicity.BitMachine.exec .moveFrame s ≠ .aborted := by
+theorem prim_ne_aborted_moveFrame (s) : Simplicity.BitMachine.exec .moveFrame s ≠ .aborted := by
   rcases s with ⟨_, _, ⟨_, _ | _⟩, _ | _⟩ <;> simp [Simplicity.BitMachine.exec]
-theorem Internal.prim_ne_aborted_dropFrame (s) : Simplicity.BitMachine.exec .dropFrame s ≠ .aborted := by
+theorem prim_ne_aborted_dropFrame (s) : Simplicity.BitMachine.exec .dropFrame s ≠ .aborted := by
   rcases s with ⟨_ | _, _, _, _⟩ <;> simp [Simplicity.BitMachine.exec]
 
-theorem Internal.exec_disconnect_peel (a b c : Nat) (cmr : List Simplicity.BitMachine.Cell)
+theorem exec_disconnect_peel (a b c : Nat) (cmr : List Simplicity.BitMachine.Cell)
     (p1 p2 : Simplicity.BitMachine.Program) (s : Simplicity.BitMachine.RunState) :
     Simplicity.BitMachine.exec
       (.seq (.seq (.seq (.seq (.seq (.seq (.seq (.seq (.seq (.seq (.seq
@@ -82,10 +75,12 @@ theorem Internal.exec_disconnect_peel (a b c : Nat) (cmr : List Simplicity.BitMa
           (.seq (.fwd b) (.seq p2 (.seq .dropFrame .dropFrame))))))))))) s := by
   repeat rw [exec_seq_assoc]
 
+/-! ### Loop steps and postconditions -/
+
 section LoopRefinement
 variable {profile : bit_machine.Environment}
 
-theorem Internal.exec_into_loop_done_empty
+theorem exec_into_loop_done_empty
     {tys : Slice types.TyEntry} {tl : Std.Usize} {nodes : Slice node.Node}
     {roots : Slice node.NodeRoots} {nl : Std.Usize} {wb wdb cells : Slice Std.U8}
     {rf wf : Slice bit_machine.Frame} {cs : Slice bit_machine.CallStep}
@@ -96,7 +91,7 @@ theorem Internal.exec_into_loop_done_empty
   have : ¬ (regs.stack_len > 0#u32) := by show ¬ ((0#u32).val < regs.stack_len.val); change ¬ (0 < _); omega
   simp only [this, ↓reduceIte]
 
-theorem Internal.stack_index (height : Std.U32) (k : Nat) (h : height.val = k + 1) :
+theorem stack_index (height : Std.U32) (k : Nat) (h : height.val = k + 1) :
     ∃ i : Std.U32, i.val = k := by
   obtain ⟨i, _, hi⟩ := u32_sub_ok (x := height) (y := 1#u32) (by change 1 ≤ height.val; omega)
   exact ⟨i, by change i.val = height.val - 1 at hi; omega⟩
@@ -112,7 +107,7 @@ variable
 
 include hsl hrem hiP
 
-theorem Internal.exec_into_loop_step {res : core.result.Result Unit bit_machine.ExecError}
+theorem exec_into_loop_step {res : core.result.Result Unit bit_machine.ExecError}
     (hstep : bit_machine.exec_step profile tys tl nodes roots nl wb wdb
         cells rf wf cs { regs with stack_len := iP } (cs.val[P]'hPlt) =
       ok (res, c1, rf1, wf1, cs1, rg1)) :
@@ -139,7 +134,7 @@ theorem Internal.exec_into_loop_step {res : core.result.Result Unit bit_machine.
   all_goals simp only [bit_machine.run_loop.body, hgt, hne, ↓reduceIte, hrem1, hi, lift, slice_len_ok, hng,
     slice_index_eq cs hc hPlt, hstep, bind_tc_ok, uncurry]
 
-theorem Internal.exec_into_loop_step_err {e : bit_machine.ExecError}
+theorem exec_into_loop_step_err {e : bit_machine.ExecError}
     (hstep : bit_machine.exec_step profile tys tl nodes roots nl wb wdb
         cells rf wf cs { regs with stack_len := iP } (cs.val[P]'hPlt) =
       ok (core.result.Result.Err e, c1, rf1, wf1, cs1, rg1)) :
@@ -149,16 +144,14 @@ theorem Internal.exec_into_loop_step_err {e : bit_machine.ExecError}
 
 end LoopStep
 
-theorem Internal.slice_val_length {α : Type} (s : Slice α) : s.val.length = s.length := rfl
+theorem slice_val_length {α : Type} (s : Slice α) : s.val.length = s.length := rfl
 
-namespace Internal
 scoped macro "somega" : tactic =>
   `(tactic| ((try simp only [slice_val_length, Slice.set_length]); omega))
-end Internal
 
 -- Keep updated slices abstract so later frame proofs need only their
 -- lengths, the new top and the unchanged prefix.
-theorem Internal.slice_set_exists {α : Type} (s : Slice α) (idx : Std.Usize) (x : α)
+theorem slice_set_exists {α : Type} (s : Slice α) (idx : Std.Usize) (x : α)
     (k : Nat) (hi : idx.val = k) (hk : k < s.length) :
     ∃ s' : Slice α, s.set idx x = s' ∧ ∃ hl : s'.length = s.length,
       s'.val[k]'(by rw [slice_val_length, hl]; exact hk) = x ∧
@@ -166,7 +159,7 @@ theorem Internal.slice_set_exists {α : Type} (s : Slice α) (idx : Std.Usize) (
   ⟨_, rfl, Slice.set_length _ _ _, by rw [slice_set_get, if_pos hi],
     fun j hj => by rw [slice_set_get, if_neg (by omega)]⟩
 
-theorem Internal.push_step {cs : Slice bit_machine.CallStep} {regs : bit_machine.Regs}
+theorem push_step {cs : Slice bit_machine.CallStep} {regs : bit_machine.Regs}
     (tag arg : Std.U32) (h1 : regs.stack_len.val < cs.length) (h2 : regs.stack_len.val < U32.max) :
     ∃ (l : Std.U32) (cs' : Slice bit_machine.CallStep) (hl : cs'.length = cs.length),
       l.val = regs.stack_len.val + 1 ∧
@@ -179,7 +172,7 @@ theorem Internal.push_step {cs : Slice bit_machine.CallStep} {regs : bit_machine
     by rw [slice_set_get, if_pos (by omega)]⟩
 
 /-- Structured postcondition for a `.running s'` execution of `run_loop` starting at depth `P + 1`. -/
-structure Internal.RunPost
+structure RunPost
     (profile : bit_machine.Environment)
     (tys : Slice types.TyEntry) (tl : Std.Usize) (nodes : Slice node.Node)
     (roots : Slice node.NodeRoots) (nl : Std.Usize) (wb wdb : Slice Std.U8)
@@ -216,7 +209,7 @@ structure Internal.RunPost
     ¬ ((wf.val[regs.write_len.val - 1]'(by have := hst.write_len_eq; have := hst.write_len_le; somega)).cursor.val ≤ q ∧ q < cw'.val) →
     bitAt c' q = bitAt cells q
 
-def Internal.LoopRefinesOutcome (profile : bit_machine.Environment)
+def LoopRefinesOutcome (profile : bit_machine.Environment)
     (tys : Slice types.TyEntry) (tl : Std.Usize) (nodes : Slice node.Node)
     (roots : Slice node.NodeRoots) (nl : Std.Usize) (wb wdb : Slice Std.U8)
     (cells : Slice Std.U8) (rf wf : Slice bit_machine.Frame) (cs : Slice bit_machine.CallStep)
@@ -235,7 +228,6 @@ def Internal.LoopRefinesOutcome (profile : bit_machine.Environment)
         RunPost profile tys tl nodes roots nl wb wdb cells rf wf cs regs rem s hst P steps hPle s'
           c' rf' wf' cs' rg' rem' cw'
 
-namespace Internal
 /-- Helper tactic for dispatching `exec_node` / `exec_step` by concrete opcode or step tag. -/
 scoped macro "bm_dispatch" : tactic =>
   `(tactic| simp only [u32_eq_iff,
@@ -244,31 +236,31 @@ scoped macro "bm_dispatch" : tactic =>
     op_comp_val, op_case_val, op_assertl_val, op_assertr_val, op_pair_val,
     op_disconnect_val, op_witness_val, op_word_val, op_fail_val, op_jet_val,
     Nat.reduceEqDiff, Bool.false_eq_true, ↓reduceIte, slice_len_ok, bind_tc_ok, uncurry])
-end Internal
 
-/-- Single-step helper for `STEP_BACK`, `STEP_MOVE_FRAME`, `STEP_DROP_FRAME`, `STEP_COPY_FWD`. -/
-theorem Internal.exec_step_tag_back {tys tl nodes roots nl wb wdb cells rf rf1 wf cs regs n}
+/-! ### Single-step dispatch by tag -/
+
+private theorem exec_step_tag_back {tys tl nodes roots nl wb wdb cells rf rf1 wf cs regs n}
     (h : bit_machine.back rf regs n = ok (core.result.Result.Ok (), rf1)) :
     bit_machine.exec_step profile tys tl nodes roots nl wb wdb cells rf wf cs regs
       { tag := bit_machine.STEP_BACK, arg := n } =
     ok (core.result.Result.Ok (), cells, rf1, wf, cs, regs) := by
   unfold bit_machine.exec_step; bm_dispatch; rw [h]; rfl
 
-theorem Internal.exec_step_tag_move {tys tl nodes roots nl wb wdb cells rf rf1 wf cs regs rg1 arg}
+theorem exec_step_tag_move {tys tl nodes roots nl wb wdb cells rf rf1 wf cs regs rg1 arg}
     (h : bit_machine.move_frame rf wf regs = ok (core.result.Result.Ok (), rf1, rg1)) :
     bit_machine.exec_step profile tys tl nodes roots nl wb wdb cells rf wf cs regs
       { tag := bit_machine.STEP_MOVE_FRAME, arg := arg } =
     ok (core.result.Result.Ok (), cells, rf1, wf, cs, rg1) := by
   unfold bit_machine.exec_step; bm_dispatch; rw [h]; rfl
 
-theorem Internal.exec_step_tag_drop {tys tl nodes roots nl wb wdb cells rf wf cs regs rg1 arg}
+theorem exec_step_tag_drop {tys tl nodes roots nl wb wdb cells rf wf cs regs rg1 arg}
     (h : bit_machine.drop_frame rf regs = ok (core.result.Result.Ok (), rg1)) :
     bit_machine.exec_step profile tys tl nodes roots nl wb wdb cells rf wf cs regs
       { tag := bit_machine.STEP_DROP_FRAME, arg := arg } =
     ok (core.result.Result.Ok (), cells, rf, wf, cs, rg1) := by
   unfold bit_machine.exec_step; bm_dispatch; rw [h]; rfl
 
-theorem Internal.exec_step_tag_copy_fwd {tys tl nodes roots nl wb wdb cells c1 rf rf1 wf wf1 cs regs n}
+private theorem exec_step_tag_copy_fwd {tys tl nodes roots nl wb wdb cells c1 rf rf1 wf wf1 cs regs n}
     (hcp : bit_machine.copy cells rf wf regs n = ok (core.result.Result.Ok (), c1, wf1))
     (hfwd : bit_machine.fwd rf regs n = ok (core.result.Result.Ok (), rf1)) :
     bit_machine.exec_step profile tys tl nodes roots nl wb wdb cells rf wf cs regs
@@ -277,7 +269,7 @@ theorem Internal.exec_step_tag_copy_fwd {tys tl nodes roots nl wb wdb cells c1 r
   unfold bit_machine.exec_step; bm_dispatch; simp [hcp, hfwd]
 
 /-- Single-step write leaf (`iden`, `witness`, `word`, succeeding `jet`) produces `RunPost`. -/
-theorem Internal.runPost_of_write_step
+theorem runPost_of_write_step
     {tys tl nodes roots nl wb wdb cells c1 rf wf cs regs rem s s' idx cw1 iP P n}
     (hst : RefinesState cells rf wf regs s)
     (hst1 : RefinesState c1 rf
@@ -315,7 +307,7 @@ theorem Internal.runPost_of_write_step
       cw_ge := by omega, cs_eq := fun _ _ => rfl, pres := fun q _ hq => hpres q (by omega) }⟩
 
 /-- Reusable bump tail (`fwd n; p; bwd n`) shared by `drop`, `case`, `assertl`, `assertr`. -/
-theorem Internal.exec_bump_tail
+theorem exec_bump_tail
     {tys tl nodes roots nl wb wdb cells rf wf cs cs1 regs rem rem1 n s s₁ p idxR cr1 P steps childSteps}
     (hst : RefinesState cells rf wf regs s)
     (hst1 : RefinesState cells
@@ -402,7 +394,7 @@ theorem Internal.exec_bump_tail
         cs_eq := fun k hk => by rw [h2.cs_eq k (by omega), hpref k hk], pres := h2.pres }⟩
 
 -- Continuation required after the tag and padding have been consumed.
-abbrev Internal.CaseBranchOk (profile : bit_machine.Environment)
+abbrev CaseBranchOk (profile : bit_machine.Environment)
     (tys : Slice types.TyEntry) (tl : Std.Usize) (nodes : Slice node.Node)
     (roots : Slice node.NodeRoots) (nl : Std.Usize) (wb wdb cells : Slice Std.U8)
     (rf wf : Slice bit_machine.Frame) (cs : Slice bit_machine.CallStep)
@@ -422,7 +414,7 @@ abbrev Internal.CaseBranchOk (profile : bit_machine.Environment)
       (P + 1) childSteps (by omega) (Simplicity.BitMachine.exec prog s₁)
 
 /-- Unified handler for `case`, `assertl`, `assertr` (both `false` and `true` branches, both normal and abort). -/
-theorem Internal.exec_case_unified
+theorem exec_case_unified
     {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)} {tl : Std.Usize}
     {tyDenote : Fin tl.val → Simplicity.Ty} {nodes : Slice node.Node}
     {roots : Slice node.NodeRoots} {nl : Std.Usize} {wb wdb cells : Slice Std.U8}
@@ -545,7 +537,7 @@ theorem Internal.exec_case_unified
             exec_into_loop_step_err hsl hPlt hrem iP hiP (by rw [hstep_case, herr, bind_tc_ok]; rfl), Or.inl rfl⟩
         · exact hbranch pad_r _ nd.right prog cs_ hpr hst_le hfuel ⟨hne, rfl, rfl⟩ hnc hih
 
-theorem Internal.exec_disconnect_setup
+theorem exec_disconnect_setup
     {tys : Slice types.TyEntry} {ty_len : Std.Usize} {nodes : Slice node.Node}
     {roots : Slice node.NodeRoots} {node_len : Std.Usize}
     {witness_bits word_bits cells : Slice Std.U8}
@@ -751,7 +743,7 @@ theorem Internal.exec_disconnect_setup
       rw [hpr2 q (by rw [hwf2_top]; dsimp only; omega), hpr1 q (by rw [hwf1_top]; dsimp only; omega)]⟩
 
 set_option maxHeartbeats 800000 in
-theorem Internal.exec_disconnect_tail
+theorem exec_disconnect_tail
     {tys : Slice types.TyEntry} {ty_len : Std.Usize} {nodes : Slice node.Node}
     {roots : Slice node.NodeRoots} {node_len : Std.Usize}
     {witness_bits word_bits cells c2 : Slice Std.U8}
@@ -1012,7 +1004,6 @@ theorem Internal.exec_disconnect_tail
                 dsimp only; simp only [hiw, hwf4_new]; clear * - hq1 he1v; omega),
               hpr_setup q hq1] }⟩
 
-
 end LoopRefinement
 
-end SimplicityCore.Verification.BitMachine
+end SimplicityCore.Verification.BitMachine.Internal

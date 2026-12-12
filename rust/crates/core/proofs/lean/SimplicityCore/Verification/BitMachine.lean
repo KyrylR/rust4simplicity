@@ -1,15 +1,14 @@
-/- Compositional loop refinement, computed-bounds composition, and non-vacuity for `simplicity_core::bit_machine`. -/
-import SimplicityCore.Verification.BitMachineState
-import SimplicityCore.Verification.BitMachineSteps
 import SimplicityCore.Verification.BitMachineCombinators
-import SimplicityCore.Verification.Node
+
+/-! Refinement of `simplicity_core::bit_machine` across Core, Bitcoin and Elements.
+The induction over the node arena relates `run_loop` to `Simplicity.BitMachine.translate`.
+The entry-point proofs compose this result with computed bounds and `Simplicity.eval`. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
 open RustM
 open SimplicityCore.Verification.Common
 open SimplicityCore.Verification.Sha256
-open SimplicityCore.Verification.Merkle
 open SimplicityCore.Verification.Types
 open SimplicityCore.Verification.Node
 open SimplicityCore.Verification.Analysis
@@ -692,7 +691,7 @@ private theorem exec_into_loop_goto_refines_translate
           hsl hPlt hfuel hiP
           (by dispatch_node hstep_node hna hop; dsimp only [w] at hjet; simp [hjet])
 
-/-! ### 8. Headline end-to-end refinement, bounds composition, and non-vacuity -/
+/-! ### Headline end-to-end refinement, bounds composition, and non-vacuity -/
 
 -- Expand the common conclusion at each theorem so callers retain the
 -- existential and match directly, including the equations on all buffers.

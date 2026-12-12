@@ -1,5 +1,7 @@
-/- Panic-freedom and refinement proofs for all 16 `simplicity_core::node` constructors. -/
 import SimplicityCore.Verification.NodeArena
+
+/-! Panic freedom and refinement of all 16 `simplicity_core::node` constructors
+against the `WfNodeArena` invariant from `NodeArena`. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -14,7 +16,7 @@ namespace SimplicityCore.Verification.Node
 open simplicity_core
 open Internal
 
-/-! ### 3. Unconditional panic-freedom & refinement for all 16 `node_push_*` functions -/
+/-! ### Unconditional panic-freedom & refinement for all 16 `node_push_*` functions -/
 
 section PushCombinators
 

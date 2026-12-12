@@ -1,5 +1,4 @@
 /- Totality of the consensus fold, coverage and tracked execution. -/
-import SimplicityCore.Verification.Codec
 import SimplicityCore.Verification.BitMachineSteps
 import SimplicityCore.Verification.JetsTx
 

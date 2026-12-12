@@ -1,26 +1,14 @@
-/- Bit primitives, execution fuel, payload invariants, state refinement, and internal helpers. -/
-import SimplicityCore.Verification.Common
-import SimplicityCore.Spec.Ty
-import SimplicityCore.Spec.Digest
-import SimplicityCore.Spec.Term
-import SimplicityCore.Spec.MerkleRoot
-import SimplicityCore.Spec.Semantics
-import SimplicityCore.Spec.BitMachine
-import SimplicityCore.Spec.StaticAnalysis
-import SimplicityCore.Spec.Jets.Core
-import SimplicityCore.Verification.Sha256
-import SimplicityCore.Verification.Merkle
-import SimplicityCore.Verification.Types
-import SimplicityCore.Verification.NodeArena
 import SimplicityCore.Verification.Analysis
 import SimplicityCore.Verification.Jets
+
+/-! Bit primitives, execution fuel, payload invariants and the correspondence
+between the extracted Bit Machine and the specification's frames and cells. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
 open RustM
 open SimplicityCore.Verification.Common
 open SimplicityCore.Verification.Sha256
-open SimplicityCore.Verification.Merkle
 open SimplicityCore.Verification.Types
 open SimplicityCore.Verification.Node
 open SimplicityCore.Verification.Analysis
@@ -31,38 +19,37 @@ namespace SimplicityCore.Verification.BitMachine
 export SimplicityCore.Verification.Jets (bitAt CellsMatch)
 
 open simplicity_core
-namespace Internal
-end Internal
-open Internal
 
 /-! ### Scalar, slice, loop, and totality helpers -/
 
-theorem Internal.step_goto_val : bit_machine.STEP_GOTO.val = 0 := by unfold bit_machine.STEP_GOTO; decide
-theorem Internal.step_move_frame_val : bit_machine.STEP_MOVE_FRAME.val = 1 := by unfold bit_machine.STEP_MOVE_FRAME; decide
-theorem Internal.step_drop_frame_val : bit_machine.STEP_DROP_FRAME.val = 2 := by unfold bit_machine.STEP_DROP_FRAME; decide
-theorem Internal.step_copy_fwd_val : bit_machine.STEP_COPY_FWD.val = 3 := by unfold bit_machine.STEP_COPY_FWD; decide
-theorem Internal.step_back_val : bit_machine.STEP_BACK.val = 4 := by unfold bit_machine.STEP_BACK; decide
+namespace Internal
 
-theorem Internal.loop_cont {α β : Type} {body : α → RustM (ControlFlow α β)} {x x' : α}
+theorem step_goto_val : bit_machine.STEP_GOTO.val = 0 := by unfold bit_machine.STEP_GOTO; decide
+theorem step_move_frame_val : bit_machine.STEP_MOVE_FRAME.val = 1 := by unfold bit_machine.STEP_MOVE_FRAME; decide
+theorem step_drop_frame_val : bit_machine.STEP_DROP_FRAME.val = 2 := by unfold bit_machine.STEP_DROP_FRAME; decide
+theorem step_copy_fwd_val : bit_machine.STEP_COPY_FWD.val = 3 := by unfold bit_machine.STEP_COPY_FWD; decide
+theorem step_back_val : bit_machine.STEP_BACK.val = 4 := by unfold bit_machine.STEP_BACK; decide
+
+theorem loop_cont {α β : Type} {body : α → RustM (ControlFlow α β)} {x x' : α}
     (h : body x = ok (.cont x')) : loop body x = loop body x' := by
   conv => lhs; rw [loop.eq_def]
   rw [h]
 
-theorem Internal.loop_done {α β : Type} {body : α → RustM (ControlFlow α β)} {x : α} {y : β}
+theorem loop_done {α β : Type} {body : α → RustM (ControlFlow α β)} {x : α} {y : β}
     (h : body x = ok (.done y)) : loop body x = ok y := by
   conv => lhs; rw [loop.eq_def]
   rw [h]
 
-theorem Internal.u32_ne_of_val_ne {a b : Std.U32} (h : a.val ≠ b.val) : a ≠ b :=
+theorem u32_ne_of_val_ne {a b : Std.U32} (h : a.val ≠ b.val) : a ≠ b :=
   fun heq => h (congrArg UScalar.val heq)
 
-theorem Internal.slice_set_get {α : Type} (s : Slice α) (idx : Std.Usize) (v : α)
+theorem slice_set_get {α : Type} (s : Slice α) (idx : Std.Usize) (v : α)
     {j : Nat} (hj : j < (s.set idx v).length) :
     (s.set idx v).val[j]'hj =
       if idx.val = j then v else s.val[j]'(by rw [Slice.set_length] at hj; exact hj) := by
   by_cases h : idx.val = j <;> simp [Slice.set_val_eq, h]
 
-theorem Internal.u32_checked_sub_spec (x y : Std.U32) :
+theorem u32_checked_sub_spec (x y : Std.U32) :
     ∃ o, core.num.U32.checked_sub x y = ok o ∧
       if y.val ≤ x.val then ∃ w, o = core.option.Option.Some w ∧ w.val = x.val - y.val
       else o = core.option.Option.None := by
@@ -86,7 +73,7 @@ private theorem u32_mul_ok {x y : Std.U32} (h : x.val * y.val ≤ U32.max) :
     ∃ z, (x * y) = ok z ∧ z.val = x.val * y.val :=
   WP.spec_imp_exists (by step as ⟨z, hz⟩; exact hz)
 
-theorem Internal.usize_sub_ok {x y : Std.Usize} (h : y.val ≤ x.val) :
+theorem usize_sub_ok {x y : Std.Usize} (h : y.val ≤ x.val) :
     ∃ z, (x - y) = ok z ∧ z.val = x.val - y.val :=
   WP.spec_imp_exists (by step as ⟨z, hz⟩; exact hz)
 
@@ -99,7 +86,7 @@ private theorem max_spec (a b : Std.U32) :
   · have : a.val ≤ b.val := by simp at h; omega
     exact ⟨b, by simp [h], by omega⟩
 
-theorem Internal.inc_spec (x : Std.U32) :
+theorem inc_spec (x : Std.U32) :
     ∃ res, bit_machine.inc x = ok res ∧
       if x.val + 1 ≤ U32.max then ∃ y, res = core.result.Result.Ok y ∧ y.val = x.val + 1
       else res = core.result.Result.Err bit_machine.ExecError.OutOfBounds := by
@@ -111,7 +98,11 @@ theorem Internal.inc_spec (x : Std.U32) :
     exact ⟨_, rfl, by rw [if_pos ‹_›]; exact ⟨y, rfl, hy⟩⟩
   · subst hspec; exact ⟨_, rfl, by rw [if_neg ‹_›]⟩
 
-/-! ### 1. Bit-level primitives and CMR-bits bridge -/
+end Internal
+
+open Internal
+
+/-! ### Bit-level primitives and CMR-bits bridge -/
 
 theorem get_bit_refines (cells : Slice Std.U8) (pos : Std.U32) :
     bit_machine.get_bit cells pos =
@@ -383,7 +374,7 @@ theorem hash256_bytes_match_encode (h : Simplicity.Hash256) (arr : Array Std.U8 
     simpa only [toBytesList, List.getElem_map, Array.to_slice] using h1
   rw [hbyte, ← hash256_toBitVec_byte h (k / 8) (by omega) (k % 8) (by omega), Nat.div_add_mod]
 
-/-! ### 2. Fuel bound `execSteps`, payloads `PayloadsWf`, and jet compatibility -/
+/-! ### Fuel bound `execSteps`, payloads `PayloadsWf`, and jet compatibility -/
 
 def execSteps {J : Simplicity.Ty → Simplicity.Ty → Type} :
     {A B : Simplicity.Ty} → Simplicity.Term J A B → Nat
@@ -494,7 +485,7 @@ theorem coreJetCosts_wf :
   exact ⟨by rw [hlen, coreJetId_val]; exact coreJet_lt j,
     by simpa only [Array.to_slice, coreJetId_val, Simplicity.CoreJet.jetCost] using core_jet_costs_getElem j⟩
 
-/-! ### 3. State refinement (`RefinesState`) -/
+/-! ### State refinement (`RefinesState`) -/
 
 /-- Alignment between a concrete read frame descriptor and `Simplicity.BitMachine.ReadFrame`. -/
 structure ReadFrameMatches (cells : Slice Std.U8) (f : bit_machine.Frame)
@@ -727,7 +718,7 @@ theorem RefinesState.move_read_cursor
         · exact h.rw_disjoint (regs.read_len.val - 1) j (by omega) hj
         · exact h.rw_disjoint i j hi hj }
 
-/-! ### 4. Internal machine helpers: exact specifications -/
+/-! ### Internal machine helpers: exact specifications -/
 
 private theorem top_spec (frames : Slice bit_machine.Frame) (len : Std.U32) :
     bit_machine.top frames len =
@@ -955,6 +946,5 @@ theorem Internal.sum_pads_wf {tys : Slice types.TyEntry} {tmrs : Slice (Array St
   exact ⟨pl, pr, by simp [hsp, hwa, hwb, hm, hpl, hpr],
     by simp [Simplicity.Ty.padL, hplv, hmv, hwav, hwbv, hA, hB],
     by simp [Simplicity.Ty.padR, hprv, hmv, hwav, hwbv, hA, hB]⟩
-
 
 end SimplicityCore.Verification.BitMachine

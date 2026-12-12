@@ -1,16 +1,13 @@
-/- Unconditional totality and primitive instruction refinements for `simplicity_core::bit_machine`. -/
 import SimplicityCore.Verification.BitMachineState
 import SimplicityCore.Verification.JetsElements
+
+/-! Totality of `exec_step` and `run` for Core, Bitcoin and Elements.
+The instruction refinements connect individual steps to `Simplicity.BitMachine.exec`. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
 open RustM
 open SimplicityCore.Verification.Common
-open SimplicityCore.Verification.Sha256
-open SimplicityCore.Verification.Merkle
-open SimplicityCore.Verification.Types
-open SimplicityCore.Verification.Node
-open SimplicityCore.Verification.Analysis
 open SimplicityCore.Verification.Jets
 
 namespace SimplicityCore.Verification.BitMachine
@@ -18,17 +15,13 @@ namespace SimplicityCore.Verification.BitMachine
 open simplicity_core
 open Internal
 
-/-! ### 5. Unconditional totality of instructions, `exec_step`, and `run` -/
+/-! ### Unconditional totality of instructions, `exec_step`, and `run` -/
 
 private theorem isOk_of_res5 {α β γ δ ε : Type} {m : RustM (α × β × γ × δ × ε)} (h : IsOk m) :
     ∃ a b c d e, m = ok (a, b, c, d, e) := by rcases h with ⟨⟨a, b, c, d, e⟩, h⟩; exact ⟨a, b, c, d, e, h⟩
 
 private theorem isOk_of_res6 {α β γ δ ε ζ : Type} {m : RustM (α × β × γ × δ × ε × ζ)} (h : IsOk m) :
     ∃ a b c d e f, m = ok (a, b, c, d, e, f) := by rcases h with ⟨⟨a, b, c, d, e, f⟩, h⟩; exact ⟨a, b, c, d, e, f, h⟩
-
-private theorem isOk_spec {m : RustM α} {P : α → Prop}
-    (h : ∃ x, m = ok x ∧ P x) : IsOk m :=
-  isOk_of_spec h
 
 private theorem isOk_pair {m : RustM (α × β)} (h : ∃ x y, m = ok (x, y)) : IsOk m :=
   let ⟨x, y, hxy⟩ := h; ⟨(x, y), hxy⟩
@@ -62,7 +55,7 @@ local macro "finish_bind " h:term : tactic =>
   `(tactic| (apply isOk_bind $h; intro x; casesm* _ × _; exact ⟨_, rfl⟩))
 
 local macro "advance_cursor" : tactic =>
-  `(tactic| (machine_bind (top_total _ _); machine_bind (isOk_spec (advance_spec _ _))))
+  `(tactic| (machine_bind (top_total _ _); machine_bind (isOk_of_spec (advance_spec _ _))))
 
 local macro "finish_cursor" : tactic =>
   `(tactic| (rw [with_cursor_eq, bind_tc_ok]
@@ -85,7 +78,7 @@ private theorem copy_isOk (c : Slice Std.U8) (rf wf : Slice bit_machine.Frame) (
     IsOk (bit_machine.copy c rf wf rg n) := by
   unfold bit_machine.copy
   iterate 2 machine_bind (top_total _ _)
-  iterate 2 machine_bind (isOk_spec (advance_spec _ _))
+  iterate 2 machine_bind (isOk_of_spec (advance_spec _ _))
   machine_bind (isOk_pair (copy_bits_total _ _ _ _))
   finish_cursor
 
@@ -106,7 +99,7 @@ private theorem back_isOk (rf : Slice bit_machine.Frame) (rg : bit_machine.Regs)
     IsOk (bit_machine.back rf rg n) := by
   unfold bit_machine.back
   bind_res (top_total rf rg.read_len) as f
-  bind_opt (isOk_spec (u32_checked_sub_spec f.cursor n)) as cur
+  bind_opt (isOk_of_spec (u32_checked_sub_spec f.cursor n)) as cur
   split; · exact ⟨_, rfl⟩
   finish_cursor
 
@@ -124,9 +117,9 @@ private theorem new_frame_isOk (cl rc : Std.Usize) (wf : Slice bit_machine.Frame
     by_cases h2 : UScalar.cast .Usize rg.read_len ≥ i2
     · simp only [h2, ↓reduceIte]; exact ⟨_, rfl⟩
     · simp only [h2, ↓reduceIte]
-      bind_opt (isOk_spec (u32_checked_add_spec rg.cell_top n)) as e
+      bind_opt (isOk_of_spec (u32_checked_add_spec rg.cell_top n)) as e
       rw [bits_fit_refines, bind_tc_ok]; split
-      · bind_res (isOk_spec (inc_spec rg.write_len)) as _
+      · bind_res (isOk_of_spec (inc_spec rg.write_len)) as _
         by_cases h3 : UScalar.cast .Usize rg.write_len ≥ Slice.len wf
         · simp only [h3, ↓reduceIte]; exact ⟨_, rfl⟩
         · have hlt : (UScalar.cast .Usize rg.write_len).val < wf.length := by
@@ -145,7 +138,7 @@ private theorem move_frame_isOk (rf wf : Slice bit_machine.Frame) (rg : bit_mach
       have : ¬ (rg.write_len.val < (2#u32).val) := hlt; change ¬ (rg.write_len.val < 2) at this; omega
     bind_res (top_total wf rg.write_len) as f
     split; · exact ⟨_, rfl⟩
-    bind_res (isOk_spec (inc_spec rg.read_len)) as _
+    bind_res (isOk_of_spec (inc_spec rg.read_len)) as _
     simp only [lift, slice_len_ok, bind_tc_ok]
     by_cases hge : UScalar.cast .Usize rg.read_len ≥ Slice.len rf
     · simp only [hge, ↓reduceIte]; exact ⟨_, rfl⟩
@@ -211,7 +204,7 @@ private theorem exec_case_isOk (tys : Slice types.TyEntry) (tl : Std.Usize) (nd 
   split; · exact ⟨_, rfl⟩
   bind_res (get_bit_total c f.cursor) as b
   split <;> (split; · exact ⟨_, rfl⟩) <;>
-    (bind_opt (isOk_spec (u32_checked_add_spec _ 1#u32)) as n
+    (bind_opt (isOk_of_spec (u32_checked_add_spec _ 1#u32)) as n
      machine_bind (fwd_isOk _ _ _)
      machine_bind (push_isOk _ _ _ _)
      finish_bind (push_isOk _ _ _ _))
@@ -234,7 +227,7 @@ private theorem exec_disconnect_isOk (tys : Slice types.TyEntry) (tl : Std.Usize
   bind_res (ty_split_total tys tl n.tgt_ty types.TY_PROD) as ⟨b, _⟩
   bind_res (ty_width_total tys tl n.tgt_ty) as w2
   bind_res (ty_width_total tys tl b) as w3
-  bind_opt (isOk_spec (u32_checked_add_spec w1 256#u32)) as w4
+  bind_opt (isOk_of_spec (u32_checked_add_spec w1 256#u32)) as w4
   apply isOk_ite_l; intro _
   machine_bind (new_frame_isOk _ _ _ _ _)
   machine_bind (write_buf_isOk _ _ _ _ _ _)
@@ -258,8 +251,8 @@ private theorem exec_jet_isOk (env : bit_machine.Environment) (tys : Slice types
   split; · exact ⟨_, rfl⟩
   bind_res (top_total rf rg.read_len) as f
   bind_res (top_total wf rg.write_len) as f1
-  bind_res (isOk_spec (advance_spec f k)) as _
-  bind_res (isOk_spec (advance_spec f1 k1)) as cur
+  bind_res (isOk_of_spec (advance_spec f k)) as _
+  bind_res (isOk_of_spec (advance_spec f1 k1)) as cur
   apply isOk_bind (let ⟨x, hx, _⟩ := WP.spec_imp_exists (Bitcoin.dispatch_total env n.aux0 c f.cursor f1.cursor); ⟨x, hx⟩)
   rintro ⟨(_ | e), c1⟩; swap; · dsimp only [uncurry]; apply isOk_bind (jet_error_isOk e); intro _; exact ⟨_, rfl⟩
   dsimp only [uncurry]; finish_cursor
@@ -360,7 +353,7 @@ theorem run_total (env : bit_machine.Environment)
   bind_res (node_at_total nodes node_len root_idx) as n
   bind_res (ty_width_total tys ty_len n.src_ty) as w
   bind_res (ty_width_total tys ty_len n.tgt_ty) as w1
-  bind_opt (isOk_spec (u32_checked_add_spec w w1)) as w2
+  bind_opt (isOk_of_spec (u32_checked_add_spec w w1)) as w2
   rw [slice_len_ok, bind_tc_ok, bits_fit_refines, bind_tc_ok]
   apply isOk_ite_r; intro _
   rw [slice_len_ok, bind_tc_ok]; apply isOk_ite_l; intro hrf
@@ -421,13 +414,15 @@ theorem exec_into_elements_total
           cells rf wf cs max_steps elements = ok (res, cells', rf', wf', cs') :=
   run_total (.Elements elements) tys ty_len nodes roots node_len root_idx witness_bits word_bits cells rf wf cs max_steps
 
-/-! ### 6. Primitive instruction refinements against `Simplicity.BitMachine.exec` -/
+/-! ### Primitive instruction refinements against `Simplicity.BitMachine.exec` -/
 
-theorem Internal.frame_with_cursor_self (f : bit_machine.Frame) (h : f._pad = 0#u32) :
+namespace Internal
+
+theorem frame_with_cursor_self (f : bit_machine.Frame) (h : f._pad = 0#u32) :
     ({ f with cursor := f.cursor, _pad := 0#u32 } : bit_machine.Frame) = f := by
   cases f; simp only at h; subst h; rfl
 
-theorem Internal.frame_with_cursor_comp (f : bit_machine.Frame) (c₁ c₂ : Std.U32) :
+theorem frame_with_cursor_comp (f : bit_machine.Frame) (c₁ c₂ : Std.U32) :
     ({ ({ f with cursor := c₁, _pad := 0#u32 } : bit_machine.Frame) with cursor := c₂, _pad := 0#u32 } : bit_machine.Frame) =
       { f with cursor := c₂, _pad := 0#u32 } := rfl
 
@@ -438,7 +433,7 @@ include hst
 
 -- The write instructions advance the active cursor and preserve all
 -- cells outside the written interval.
-abbrev Internal.WriteResult (hst : RefinesState cells rf wf regs s)
+abbrev WriteResult (hst : RefinesState cells rf wf regs s)
     (run : RustM (core.result.Result Unit bit_machine.ExecError ×
       Slice Std.U8 × Slice bit_machine.Frame))
     (n : Nat) (after : Simplicity.BitMachine.RunState) : Prop :=
@@ -458,7 +453,7 @@ local macro "active_write " frame:ident pos:ident matchesF:ident top:ident : tac
     have $top : bit_machine.top wf regs.write_len = ok (core.result.Result.Ok $frame) :=
       top_ok $pos hst.write_len_le))
 
-theorem Internal.write_bit_refines_exec (b : Bool)
+theorem write_bit_refines_exec (b : Bool)
     (hexec : Simplicity.BitMachine.exec (.write b) s = .running s') :
     WriteResult hst (bit_machine.write_bit cells wf regs (if b then 1#u8 else 0#u8)) 1 s' := by
   unfold WriteResult
@@ -483,7 +478,7 @@ theorem Internal.write_bit_refines_exec (b : Bool)
         (fun q hq => hbo q (by change ¬ (w.cursor.val ≤ q ∧ q < w.cursor.val + 1) at hq; omega))
   · cases hexec
 
-theorem Internal.skip_refines_exec (n : Std.U32)
+theorem skip_refines_exec (n : Std.U32)
     (hexec : Simplicity.BitMachine.exec (.skip n.val) s = .running s') :
     let w := wf.val[regs.write_len.val - 1]'(show regs.write_len.val - 1 < wf.length by
       have := hst.write_len_eq; have := hst.write_len_le; omega)
@@ -505,7 +500,7 @@ theorem Internal.skip_refines_exec (n : Std.U32)
         (CellsMatch.replicate_none cells w.cursor.val n.val) (fun _ _ => rfl)
   · cases hexec
 
-theorem Internal.copy_refines_exec (n : Std.U32)
+theorem copy_refines_exec (n : Std.U32)
     (hexec : Simplicity.BitMachine.exec (.copy n.val) s = .running s') :
     WriteResult hst (bit_machine.copy cells rf wf regs n) n.val s' := by
   unfold WriteResult
@@ -542,7 +537,7 @@ theorem Internal.copy_refines_exec (n : Std.U32)
       ((hr_m.cells_next.take n.val).copy_range fun k hk => hcp k (by omega)) (by simpa only [hbl] using hpr)
   · cases hexec
 
-theorem Internal.write_buf_refines_exec
+theorem write_buf_refines_exec
     (buf : Slice Std.U8) (off n : Std.U32) (cs : List Simplicity.BitMachine.Cell)
     (hcs_len : cs.length = n.val) (hbuf_len : off.val + n.val ≤ 8 * buf.length)
     (hbuf_u32 : off.val + n.val ≤ U32.max) (hbuf_match : CellsMatch buf off.val cs)
@@ -566,7 +561,7 @@ theorem Internal.write_buf_refines_exec
       (hbuf_match.copy_range fun k hk => hcp k (by omega)) (by simpa only [hcs_len] using hpr)
   · cases hexec
 
-theorem Internal.fwd_refines_exec (n : Std.U32)
+theorem fwd_refines_exec (n : Std.U32)
     (hexec : Simplicity.BitMachine.exec (.fwd n.val) s = .running s') :
     let r := rf.val[regs.read_len.val - 1]'(show regs.read_len.val - 1 < rf.length by
       have := hst.read_len_eq; have := hst.read_len_le; omega)
@@ -589,7 +584,7 @@ theorem Internal.fwd_refines_exec (n : Std.U32)
       c idx hidx (by change c.val = r.start.val + _; simp; have := hr_m.cursor_eq; omega)
   · cases hexec
 
-theorem Internal.back_refines_exec (n : Std.U32)
+theorem back_refines_exec (n : Std.U32)
     (hexec : Simplicity.BitMachine.exec (.bwd n.val) s = .running s') :
     let r := rf.val[regs.read_len.val - 1]'(show regs.read_len.val - 1 < rf.length by
       have := hst.read_len_eq; have := hst.read_len_le; omega)
@@ -614,7 +609,7 @@ theorem Internal.back_refines_exec (n : Std.U32)
       c idx hidx (by change c.val = r.start.val + _; simp; have := hr_m.cursor_eq; omega)
   · cases hexec
 
-theorem Internal.new_frame_refines_exec (n : Std.U32)
+theorem new_frame_refines_exec (n : Std.U32)
     (hcells_cap : Simplicity.BitMachine.runStateCells s + n.val ≤ min (8 * cells.length) U32.max)
     (hframes_cap : Simplicity.BitMachine.runStateFrames s + 1 ≤ min (min rf.length wf.length) U32.max) :
     ∃ (idx : Std.Usize) (e l : Std.U32),
@@ -690,7 +685,7 @@ theorem Internal.new_frame_refines_exec (n : Std.U32)
         · exact Or.inl (hst.read_end_le i hi)
         · exact hst.rw_disjoint i j hi (by omega) }
 
-theorem Internal.move_frame_refines_exec
+theorem move_frame_refines_exec
     (hrf_cap : regs.read_len.val < rf.length) (hr_u32 : regs.read_len.val + 1 ≤ U32.max)
     (hexec : Simplicity.BitMachine.exec .moveFrame s = .running s') :
     let w := wf.val[regs.write_len.val - 1]'(show regs.write_len.val - 1 < wf.length by
@@ -769,7 +764,7 @@ theorem Internal.move_frame_refines_exec
         · exact hst.write_disjoint (regs.write_len.val - 1) j (by omega) (by omega) (by omega)
         · exact hst.rw_disjoint i j (by omega) (by omega) }
 
-theorem Internal.drop_frame_refines_exec
+theorem drop_frame_refines_exec
     (hexec : Simplicity.BitMachine.exec .dropFrame s = .running s')
     (hr_end :
       (rf.val[regs.read_len.val - 1]'(show regs.read_len.val - 1 < rf.length by
@@ -828,6 +823,6 @@ theorem Internal.drop_frame_refines_exec
       rw_disjoint := fun a b ha hb => by dsimp only at ha hb ⊢; exact hst.rw_disjoint a b (by omega) hb }
 
 end Instructions
-
+end Internal
 
 end SimplicityCore.Verification.BitMachine

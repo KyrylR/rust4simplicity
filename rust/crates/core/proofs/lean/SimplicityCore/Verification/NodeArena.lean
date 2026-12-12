@@ -1,10 +1,7 @@
-/- Node arena invariants, type-arena lookups, and storage specs for `simplicity_core::node`. -/
-import SimplicityCore.Verification.Common
-import SimplicityCore.Spec.Ty
-import SimplicityCore.Spec.Term
-import SimplicityCore.Spec.MerkleRoot
-import SimplicityCore.Verification.Merkle
 import SimplicityCore.Verification.Types
+
+/-! The node arena for `simplicity_core::node`. Type lookups and storage preserve
+`WfNodeArena`, the invariant used by static analysis and the constructor proofs in `Node`. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -17,25 +14,28 @@ open SimplicityCore.Verification.Types
 namespace SimplicityCore.Verification.Node
 
 open simplicity_core
-namespace Internal
-end Internal
-open Internal
 
 /-! ### Type-arena structural helpers -/
 
-theorem Internal.wfTy_tmr_bytes
+namespace Internal
+
+theorem wfTy_tmr_bytes
     {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
     {tyLen : Nat} {tyDenote : Fin tyLen → Simplicity.Ty}
     (hwf : WfTyArena tys tmrs tyLen tyDenote) (i : Fin tyLen) :
     toBytesList (tmrs.val[i.val]'(Nat.lt_of_lt_of_le i.isLt hwf.len_le_tmrs)) =
       (Simplicity.Merkle.typeRoot (tyDenote i)).toBytes := (hwf.entry_wf i).2.2.1
 
-theorem Internal.wfTy_tmr_hash
+theorem wfTy_tmr_hash
     {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
     {tyLen : Nat} {tyDenote : Fin tyLen → Simplicity.Ty}
     (hwf : WfTyArena tys tmrs tyLen tyDenote) (i : Fin tyLen) :
     bytesToHash256 (tmrs.val[i.val]'(Nat.lt_of_lt_of_le i.isLt hwf.len_le_tmrs)) =
       Simplicity.Merkle.typeRoot (tyDenote i) := bytesToHash256_of_toBytesList (wfTy_tmr_bytes hwf i)
+
+end Internal
+
+open Internal
 
 private theorem wfTy_unit_of_tag
     {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
@@ -293,7 +293,7 @@ theorem ty_is_unit_wf {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32
     refine ⟨_, rfl, ?_⟩; simp only [decide_eq_true_eq]
     exact ⟨fun ht => ⟨hlt, wfTy_unit_of_tag hwf ⟨idx.val, hlt⟩ ht⟩, fun ⟨_, hu⟩ => wfTy_tag_of_unit hwf ⟨idx.val, hlt⟩ hu⟩
 
-/-! ### 1. Structural `ty_is_word` total-correctness refinement -/
+/-! ### Structural `ty_is_word` total-correctness refinement -/
 
 theorem ty_is_word_total (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx n : Std.U32) :
     ∃ b, node.ty_is_word tys ty_len idx n = ok b := by
@@ -495,7 +495,7 @@ theorem Internal.store_node_spec (nodes : Slice node.Node) (roots : Slice node.N
     by simp [h1, h2, h3, slice_update_ok nodes node_len nd hlt1, slice_update_ok roots node_len r hlt2, hlen1],
     by rw [if_pos ⟨hlt1, hlt2, hle3⟩]; exact ⟨_, rfl, hidx_val, rfl, rfl, hlen1v⟩⟩
 
-/-! ### 2. Well-formed DAG Node Arena invariant (`WfNodeArena`) -/
+/-! ### Well-formed DAG Node Arena invariant (`WfNodeArena`) -/
 
 def castTerm {J : Simplicity.Ty → Simplicity.Ty → Type}
     {A A' B B' : Simplicity.Ty} (hA : A = A') (hB : B = B') (t : Simplicity.Term J A B) :
@@ -907,6 +907,5 @@ theorem Internal.store_node_push_refines
       by simp [srcIdx'], by simp [tgtIdx'], by simp only [denote', Nat.lt_irrefl, ↓reduceDIte]; exact castTerm_heq _ _ _, hwf'⟩
   · rw [if_neg hcap] at hspec; obtain ⟨rfl, rfl, rfl, rfl⟩ := hspec
     exact ⟨_, _, _, _, hstore, rfl, hcap, PushErr.of_hwf hwf⟩
-
 
 end SimplicityCore.Verification.Node
