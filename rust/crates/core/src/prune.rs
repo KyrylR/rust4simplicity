@@ -1,5 +1,5 @@
-//! Checked pruning of one successful Core program. A decoded arena stores
-//! padded witnesses, while the wire encoding stores only selected sum tags.
+//! Checked pruning of closed Core, Bitcoin and Elements programs. A decoded
+//! arena stores padded witnesses, while the wire stores only selected sum tags.
 //! All buffers are caller-owned. Discard partial output on any error.
 
 #![allow(
@@ -10,12 +10,12 @@
 )]
 
 use crate::admission::{VISIT_LEFT, VISIT_RIGHT, check_coverage};
-use crate::bit_machine::{CallStep, ExecError, Frame, exec_into_tracked};
-use crate::codec::{self, BitReader, BitWriter, Mode, WireNode};
+use crate::bit_machine::{self, CallStep, ExecError, Frame};
+use crate::codec::{self, BitReader, BitWriter, Mode, Profile, WireNode};
 use crate::infer::{self, Branch, InferError, Lengths, Var};
-use crate::merkle;
 use crate::node::{Node, NodeRoots};
 use crate::types::{TY_PROD, TY_SUM, TY_UNIT, TyEntry};
+use crate::{jets, merkle};
 
 #[derive(Clone, Copy)]
 #[cfg_attr(not(hax), derive(Debug, PartialEq, Eq))]
@@ -897,8 +897,41 @@ fn fill(mask: &mut [u8], value: u8) {
     }
 }
 
+// Keep the wire alphabet, commitments and both executions tied to one run.
+#[derive(Clone, Copy)]
+enum Run<'a> {
+    Core(bool),
+    Bitcoin(&'a jets::bitcoin::BitcoinRun<'a>),
+    Elements(&'a jets::elements::ElementsRun<'a>),
+}
+
+fn profile(env: Run) -> Profile {
+    match env {
+        Run::Core(zero) => Profile::Core(zero),
+        Run::Bitcoin(_) => Profile::Bitcoin,
+        Run::Elements(_) => Profile::Elements,
+    }
+}
+
+fn decode(
+    program: &[u8],
+    profile: Profile,
+    network: &[[u8; 32]],
+    wire: &mut [WireNode],
+    hidden: &mut [[u8; 32]],
+    map: &mut [u32],
+) -> Result<(u32, u32), codec::CodecError> {
+    match profile {
+        Profile::Core(zero) => {
+            infer::decode_for_assembly(program, Mode::Redeem, zero, network, wire, hidden, map)
+        }
+        _ => codec::decode_profile(program, Mode::Redeem, profile, wire, hidden, map),
+    }
+}
+
 fn run(
-    len: Lengths,
+    env: Run,
+    lengths: Lengths,
     root: u32,
     tys: &[TyEntry],
     nodes: &[Node],
@@ -911,14 +944,20 @@ fn run(
     calls: &mut [CallStep],
     fuel: u32,
     mask: &mut [u8],
-) -> Result<(), PruneError> {
+) -> Result<Frame, ExecError> {
     fill(mask, 0);
-    match exec_into_tracked(
-        tys, len.types, nodes, roots, len.nodes, root, padded, program, cells, reads, writes,
-        calls, fuel, mask,
-    ) {
-        Ok(_) => Ok(()),
-        Err(e) => Err(PruneError::Execution(e)),
+    macro_rules! tracked {
+        ($exec:ident $(, $run:ident)?) => {
+            bit_machine::$exec(
+                tys, lengths.types, nodes, roots, lengths.nodes, root, padded, program,
+                cells, reads, writes, calls, fuel, mask $(, $run)?,
+            )
+        };
+    }
+    match env {
+        Run::Core(_) => tracked!(exec_into_tracked),
+        Run::Bitcoin(btc) => tracked!(exec_into_bitcoin_tracked, btc),
+        Run::Elements(elm) => tracked!(exec_into_elements_tracked, elm),
     }
 }
 
@@ -999,19 +1038,43 @@ fn rebuild(
     }
 }
 
-/// Prune one closed program and publish only a checked encoding. Pass
-/// the same selector and commitment table as [infer::decode_and_build_arena].
-/// The two wire and digest buffers alternate roles. Allow up to twice the
-/// input record count for each, the traversal stack, keys and map. Size
-/// both type arenas and inference scratch per [infer::infer_types]. The
-/// work slice also serves [project_witness_value_into] for each witness.
-/// VM buffers and step limit must suffice independently for both runs.
-/// On success the original wire buffer, live arena and mask describe
-/// the replay. Admission with a spend's budget remains a separate check.
-pub fn prune_core_program_into(
+// Replay through the same strict entry points available to the caller.
+fn strict(
     program: &[u8],
     compact: &[u8],
-    leading_zero: bool,
+    profile: Profile,
+    network: &[[u8; 32]],
+    wire: &mut [WireNode],
+    hidden: &mut [[u8; 32]],
+    vars: &mut [Var],
+    work: &mut [u32],
+    tree: &mut [Branch],
+    map: &mut [u32],
+    tys: &mut [TyEntry],
+    tmrs: &mut [[u8; 32]],
+    nodes: &mut [Node],
+    roots: &mut [NodeRoots],
+    padded: &mut [u8],
+) -> Result<Lengths, InferError> {
+    macro_rules! build {
+        ($assemble:ident $(, $arg:ident)*) => {
+            infer::$assemble(
+                program, compact, Mode::Redeem, $($arg,)* wire, hidden, vars, work, tree, map,
+                tys, tmrs, nodes, roots, padded,
+            )
+        };
+    }
+    match profile {
+        Profile::Core(zero) => build!(decode_and_build_arena, zero, network),
+        Profile::Bitcoin => build!(assemble_bitcoin_program_into),
+        Profile::Elements => build!(assemble_elements_program_into),
+    }
+}
+
+fn prune_program_into(
+    program: &[u8],
+    compact: &[u8],
+    env: Run,
     network: &[[u8; 32]],
     wire: &mut [WireNode],
     hidden: &mut [[u8; 32]],
@@ -1038,15 +1101,8 @@ pub fn prune_core_program_into(
     program_out: &mut [u8],
     witness_out: &mut [u8],
 ) -> Result<Pruned, PruneError> {
-    let count = match infer::decode_for_assembly(
-        program,
-        Mode::Redeem,
-        leading_zero,
-        network,
-        wire,
-        hidden,
-        map,
-    ) {
+    let profile = profile(env);
+    let count = match decode(program, profile, network, wire, hidden, map) {
         Ok((n, _)) => n,
         Err(e) => return Err(PruneError::Inference(InferError::Program(e))),
     };
@@ -1081,6 +1137,7 @@ pub fn prune_core_program_into(
         Err(e) => return Err(e),
     };
     if let Err(e) = run(
+        env,
         len,
         index(map, root),
         tys,
@@ -1095,7 +1152,7 @@ pub fn prune_core_program_into(
         fuel,
         mask,
     ) {
-        return Err(e);
+        return Err(PruneError::Execution(e));
     }
     let count = match prune_wire_dag_into(
         wire, root, hidden, map, roots, mask, stack, work, keys, retained, cmrs,
@@ -1103,7 +1160,8 @@ pub fn prune_core_program_into(
         Ok(n) => n,
         Err(e) => return Err(e),
     };
-    if let Err(e) = infer::infer_types(retained, count, vars, work, tree, fresh, tmrs) {
+    if let Err(e) = infer::infer_types_for(profile, retained, count, vars, work, tree, fresh, tmrs)
+    {
         return Err(PruneError::Inference(e));
     }
     let size = match witnesses(
@@ -1151,7 +1209,7 @@ pub fn prune_core_program_into(
     if difference(&expected.cmr, &original) != 256 {
         return Err(PruningFailed);
     }
-    if let Err(e) = infer::infer_types(wire, n, vars, work, tree, tys, tmrs) {
+    if let Err(e) = infer::infer_types_for(profile, wire, n, vars, work, tree, tys, tmrs) {
         return Err(PruneError::Inference(e));
     }
     let witness_bits = match witnesses(wire, n, vars, fresh, nodes, padded, tys, work, witness_out)
@@ -1162,12 +1220,12 @@ pub fn prune_core_program_into(
     if n as usize > wire.len() {
         return Err(Workspace);
     }
-    let program_bits = match codec::encode_wire_dag(
+    let program_bits = match codec::encode_profile(
         &wire[..n as usize],
         hidden,
         program,
         Mode::Redeem,
-        leading_zero,
+        profile,
         work,
         program_out,
     ) {
@@ -1183,12 +1241,10 @@ pub fn prune_core_program_into(
         return Err(Workspace);
     }
     let encoded = &program_out[..p];
-    // Strict replay checks all wire identities after fresh inference.
-    let decoded = match infer::decode_and_build_arena(
+    let decoded = match strict(
         encoded,
         &witness_out[..w],
-        Mode::Redeem,
-        leading_zero,
+        profile,
         network,
         wire,
         hidden,
@@ -1217,8 +1273,8 @@ pub fn prune_core_program_into(
         return Err(PruningFailed);
     }
     if let Err(_) = run(
-        decoded, i as u32, tys, nodes, roots, padded, encoded, cells, reads, writes, calls, fuel,
-        mask,
+        env, decoded, i as u32, tys, nodes, roots, padded, encoded, cells, reads, writes, calls,
+        fuel, mask,
     ) {
         return Err(PruningFailed);
     }
@@ -1233,17 +1289,86 @@ pub fn prune_core_program_into(
     })
 }
 
+macro_rules! entry {
+    ($(#[$doc:meta])* $name:ident, $env:expr, $network:expr, $($arg:ident: $ty:ty),+) => {
+        $(#[$doc])*
+        pub fn $name(
+            program: &[u8],
+            compact: &[u8],
+            $($arg: $ty,)+
+            wire: &mut [WireNode],
+            hidden: &mut [[u8; 32]],
+            vars: &mut [Var],
+            work: &mut [u32],
+            tree: &mut [Branch],
+            map: &mut [u32],
+            tys: &mut [TyEntry],
+            tmrs: &mut [[u8; 32]],
+            nodes: &mut [Node],
+            roots: &mut [NodeRoots],
+            padded: &mut [u8],
+            cells: &mut [u8],
+            reads: &mut [Frame],
+            writes: &mut [Frame],
+            calls: &mut [CallStep],
+            fuel: u32,
+            mask: &mut [u8],
+            keys: &mut [Key],
+            stack: &mut [Pending],
+            retained: &mut [WireNode],
+            cmrs: &mut [[u8; 32]],
+            fresh: &mut [TyEntry],
+            program_out: &mut [u8],
+            witness_out: &mut [u8],
+        ) -> Result<Pruned, PruneError> {
+            prune_program_into(
+                program, compact, $env, $network, wire, hidden, vars, work, tree, map, tys, tmrs, nodes,
+                roots, padded, cells, reads, writes, calls, fuel, mask, keys, stack, retained,
+                cmrs, fresh, program_out, witness_out,
+            )
+        }
+    };
+}
+
+entry! {
+/// Prune one closed program and publish only a checked encoding. Pass
+/// the same selector and commitment table as [infer::decode_and_build_arena].
+/// The two wire and digest buffers alternate roles. Allow up to twice the
+/// input record count for each, the traversal stack, keys and map. Size
+/// both type arenas and inference scratch per [infer::infer_types]. The
+/// work slice also serves [project_witness_value_into] for each witness.
+/// VM buffers and step limit must suffice independently for both runs.
+/// On success the original wire buffer, live arena and mask describe
+/// the replay. Admission with a spend's budget remains a separate check.
+prune_core_program_into, Run::Core(leading_zero), network, leading_zero: bool, network: &[[u8; 32]]
+}
+
+entry! {
+/// Prune a Bitcoin program with the catalog of [infer::assemble_bitcoin_program_into].
+/// Both executions use `bitcoin`. See [prune_core_program_into] for workspace requirements.
+prune_bitcoin_program_into, Run::Bitcoin(bitcoin), &jets::bitcoin::BITCOIN_JET_CMRS, bitcoin: &jets::bitcoin::BitcoinRun
+}
+
+entry! {
+/// Prune an Elements program with the catalog of [infer::assemble_elements_program_into].
+/// Both executions use `elements`. See [prune_core_program_into] for workspace requirements.
+prune_elements_program_into, Run::Elements(elements), &jets::elements::ELEMENTS_JET_CMRS, elements: &jets::elements::ElementsRun
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::admission::{
-        HIDDEN_BOUNDS, VISIT_EXEC, check_consensus_admission, consensus_bounds_into,
+        HIDDEN_BOUNDS, VISIT_EXEC, check_consensus_admission, consensus_bounds_profile_into,
     };
     use crate::codec::*;
     use crate::infer::{EMPTY_BRANCH, EMPTY_VAR, PREDEFINED};
-    use crate::jets::catalog::{CORE_JET_COSTS, JET_IS_ZERO_8, JET_VERIFY};
-    use crate::node::{OP_ASSERTL, OP_ASSERTR, OP_CASE, OP_DISCONNECT, OP_INJL, OP_WITNESS};
-    use crate::test_arena::{Arena, ZERO_FRAME, ZERO_STEP};
+    use crate::jets::catalog::{JET_IS_ZERO_8, JET_VERIFY};
+    use crate::jets::tx::{BaseInputView, HeaderView, OptHash, TapView};
+    use crate::node::{
+        OP_ASSERTL, OP_ASSERTR, OP_CASE, OP_DISCONNECT, OP_INJL, OP_JET, OP_WITNESS,
+    };
+    use crate::test_arena::{Arena, ZERO_FRAME, ZERO_STEP, assemble};
     use crate::types::ty_unit_entry;
 
     fn n(tag: u32, left: u32, right: u32) -> WireNode {
@@ -1253,9 +1378,13 @@ mod tests {
         rows.iter().map(|&(t, l, r)| n(t, l, r)).collect()
     }
     fn encode(wire: &[WireNode], hidden: [u8; 32]) -> Vec<u8> {
+        encode_for(Profile::Core(false), wire, hidden)
+    }
+
+    fn encode_for(profile: Profile, wire: &[WireNode], hidden: [u8; 32]) -> Vec<u8> {
         let (mut p, mut st) = (vec![0; 1024], vec![0; wire.len()]);
         let sz =
-            encode_wire_dag(wire, &[hidden], &[], Mode::Redeem, false, &mut st, &mut p).unwrap();
+            encode_profile(wire, &[hidden], &[], Mode::Redeem, profile, &mut st, &mut p).unwrap();
         p.truncate(bytes(sz));
         p
     }
@@ -1269,6 +1398,10 @@ mod tests {
     }
 
     fn prune(p: &[u8], w: &[u8]) -> Result<Out, PruneError> {
+        prune_for(Run::Core(false), p, w)
+    }
+
+    fn prune_for(env: Run, p: &[u8], w: &[u8]) -> Result<Out, PruneError> {
         let mut a = Arena::new();
         let c = 2 * decode_natural(&mut BitReader::new(0), p).unwrap() as usize;
         let v = 6 * c + PREDEFINED as usize;
@@ -1283,43 +1416,36 @@ mod tests {
             vec![EMPTY_WIRE; c],
         );
         let (mut h1, mut pt) = (vec![[0; 32]; c], vec![ty_unit_entry(); v + 1]);
-        let result = prune_core_program_into(
-            p,
-            w,
-            false,
-            &[],
-            &mut w0,
-            &mut h0,
-            &mut v0,
-            &mut st,
-            &mut br,
-            &mut map,
-            &mut a.tys,
-            &mut a.tmrs,
-            &mut a.nodes,
-            &mut a.roots,
-            &mut [0xff; 128],
-            &mut [0xff; 1024],
-            &mut rf,
-            &mut wf,
-            &mut cs,
-            1000,
-            &mut mask,
-            &mut k,
-            &mut pend,
-            &mut w1,
-            &mut h1,
-            &mut pt,
-            &mut program,
-            &mut witness,
-        )?;
+        macro_rules! apply {
+            ($prune:ident, $($arg:expr),+) => {
+                $prune(
+                    p, w, $($arg,)+ &mut w0, &mut h0, &mut v0, &mut st, &mut br, &mut map,
+                    &mut a.tys, &mut a.tmrs, &mut a.nodes, &mut a.roots, &mut [0xff; 128],
+                    &mut [0xff; 1024], &mut rf, &mut wf, &mut cs, 1000, &mut mask, &mut k,
+                    &mut pend, &mut w1, &mut h1, &mut pt, &mut program, &mut witness,
+                )
+            };
+        }
+        let result = match env {
+            Run::Core(zero) => apply!(prune_core_program_into, zero, &[]),
+            Run::Bitcoin(btc) => apply!(prune_bitcoin_program_into, btc),
+            Run::Elements(elm) => apply!(prune_elements_program_into, elm),
+        }?;
         let len = result.decoded.nodes;
         a.nodes.truncate(len);
         mask.truncate(len);
         program.truncate(bytes(result.program_bits));
         witness.truncate(bytes(result.witness_bits));
         let mut rows = vec![HIDDEN_BOUNDS; len];
-        let b = consensus_bounds_into(&a.tys, &a.nodes, &CORE_JET_COSTS, 64, &mut rows).unwrap();
+        let b = consensus_bounds_profile_into(
+            profile(env),
+            &a.tys,
+            &a.nodes,
+            &a.roots[..len],
+            64,
+            &mut rows,
+        )
+        .unwrap();
         check_consensus_admission(b, 0, 4_000_050).unwrap();
         check_coverage(&a.nodes, len, &mask).unwrap();
         for i in 0..len {
@@ -1332,6 +1458,155 @@ mod tests {
             mask,
             result,
         })
+    }
+
+    const HEADER: HeaderView = HeaderView {
+        version: 2,
+        lock_time: 0,
+        txid: [0; 32],
+    };
+    const TAP: TapView<'static> = TapView {
+        leaf_version: 0xbe,
+        internal_key: [1; 32],
+        script_cmr: [2; 32],
+        path: &[],
+    };
+    const ABSENT: OptHash = OptHash {
+        present: false,
+        digest: [0; 32],
+    };
+
+    fn input(sequence: u32) -> BaseInputView {
+        BaseInputView {
+            prev_txid: [3; 32],
+            vout: 0,
+            sequence,
+            script_sig_hash: [0; 32],
+            annex_hash: ABSENT,
+            spent_script_hash: [0; 32],
+        }
+    }
+
+    fn check_network(env: Run, changed: Run, is_final: u32) {
+        // The left arm checks the transaction. Only the right arm needs
+        // the second witness bit, which disappears when that arm is hidden.
+        let wire = wire_of(&[
+            (WITNESS, 0, 0),
+            (UNIT, 0, 0),
+            (JET, is_final, 0),
+            (COMP, 1, 2),
+            (JET, JET_VERIFY, 0),
+            (COMP, 3, 4),
+            (DROP, 4, 0),
+            (CASE, 5, 6),
+            (COMP, 0, 7),
+        ]);
+        let profile = profile(env);
+        let p = encode_for(profile, &wire, [0; 32]);
+        let (original, _, before) = assemble(profile, &p, &[0x40], Mode::Redeem).unwrap();
+        let out = prune_for(env, &p, &[0x40]).unwrap();
+        assert_eq!(out.result.roots.cmr, original.roots[before.nodes - 1].cmr);
+        assert_eq!((before.witness_bits, out.result.witness_bits), (2, 1));
+        assert_eq!(out.witness, [0]);
+        assert!(
+            out.nodes
+                .iter()
+                .any(|n| n.op == OP_JET && n.aux0 == is_final)
+        );
+        assert!(out.nodes.iter().any(|n| n.op == OP_ASSERTL));
+        assert!(out.nodes.iter().all(|n| n.op != OP_CASE));
+
+        // Use the public strict assembler on the emitted bytes and replay
+        // in a fresh arena. Redeem mode also checks hidden identities.
+        let (a, bits, sz) = assemble(profile, &out.program, &out.witness, Mode::Redeem).unwrap();
+        assert_eq!(sz, out.result.decoded);
+        assert_eq!(a.roots[sz.nodes - 1], out.result.roots);
+        let mut mask = vec![0; sz.nodes];
+        run(
+            env,
+            sz,
+            (sz.nodes - 1) as u32,
+            &a.tys,
+            &a.nodes,
+            &a.roots,
+            &bits,
+            &out.program,
+            &mut [0; 128],
+            &mut [ZERO_FRAME; 8],
+            &mut [ZERO_FRAME; 8],
+            &mut [ZERO_STEP; 32],
+            100,
+            &mut mask,
+        )
+        .unwrap();
+        assert_eq!(out.mask, mask);
+        check_coverage(&a.nodes, sz.nodes, &mask).unwrap();
+
+        for (env, program, witness) in [
+            (changed, &p, 0x40),
+            (changed, &out.program, 0),
+            (env, &p, 0x80),
+        ] {
+            assert!(matches!(
+                prune_for(env, program, &[witness]),
+                Err(PruneError::Execution(ExecError::JetFailed))
+            ));
+        }
+        assert!(prune_for(Run::Core(true), &p, &[0x40]).is_err());
+    }
+
+    #[test]
+    fn prune_bitcoin_checks_finality_and_projects_witness() {
+        use jets::bitcoin::*;
+        let inputs = [u32::MAX, 0].map(|seq| BitcoinInputView {
+            base: input(seq),
+            value: 1,
+        });
+        let caches = inputs.each_ref().map(|row| {
+            prepare_bitcoin_cache(&BitcoinTxView {
+                header: HEADER,
+                inputs: std::slice::from_ref(row),
+                outputs: &[],
+            })
+        });
+        let [good, bad] = caches.each_ref().map(|c| c.run(&TAP, 0).unwrap());
+        check_network(Run::Bitcoin(&good), Run::Bitcoin(&bad), JET_TX_IS_FINAL);
+    }
+
+    #[test]
+    fn prune_elements_checks_finality_and_projects_witness() {
+        use jets::elements::*;
+        let issuance = RawIssuance {
+            blinding_nonce: [0; 32],
+            asset_entropy: [0; 32],
+            amount: Amount::None,
+            inflation_keys: Amount::None,
+            amount_range_proof: &[],
+            inflation_keys_range_proof: &[],
+        };
+        let inputs = [u32::MAX, 0].map(|seq| {
+            prepare_input(
+                input(seq),
+                ABSENT,
+                Confidential::Explicit([1; 32]),
+                Amount::Explicit(1),
+                &issuance,
+            )
+        });
+        let caches = inputs.each_ref().map(|row| {
+            prepare_elements_cache(
+                &ElementsTxView {
+                    header: HEADER,
+                    inputs: std::slice::from_ref(row),
+                    outputs: &[],
+                    data: &[],
+                },
+                &mut [],
+            )
+            .unwrap()
+        });
+        let [good, bad] = caches.each_ref().map(|c| c.run(&TAP, [4; 32], 0).unwrap());
+        check_network(Run::Elements(&good), Run::Elements(&bad), JET_TX_IS_FINAL);
     }
 
     #[test]

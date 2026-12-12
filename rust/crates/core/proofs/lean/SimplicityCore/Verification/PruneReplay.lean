@@ -34,48 +34,74 @@ private theorem cleared (m : Bytes) : prune.fill m 0#u8 ⦃ fun out => ∀ i (hi
     · rename_i hz; exact (WP.spec_ok _).mpr (fun i hi => prev i hi ((Nat.le_of_not_gt hz).trans (Nat.zero_le _)))
   · exact ⟨by rw [Slice.len_val], fun i hi h => (by rw [Slice.len_val] at h; omega)⟩
 
-def Replay (size : infer.Lengths) (idx : Std.U32) (ty : Slice types.TyEntry)
+/-- The ordinary executor succeeds in the same environment as the trace.
+The trace starts from a cleared mask and accounts for the returned flags. -/
+def ReplayFor (env : bit_machine.Environment) (size : infer.Lengths) (idx : Std.U32) (ty : Slice types.TyEntry)
     (ns : Slice node.Node) (roots : Slice node.NodeRoots) (buf program c : Bytes)
     (a b : Frames) (t : Stack) (fuel : Std.U32) (m : Bytes) :=
-  ∃ c₀ a₀ b₀ t₀ f m₀,
-    bit_machine.exec_into ty size.types ns roots size.nodes idx buf program c₀ a₀ b₀ t₀ fuel = ok (.Ok f, c, a, b, t) ∧
-    (∀ i (hi : i < m₀.length), m₀.val[i] = 0#u8) ∧ Executed .Core ty size.types ns roots size.nodes buf program idx c₀ a₀ b₀ t₀ fuel m₀ m
+  ∃ (c₀ : Bytes) (a₀ b₀ : Frames) (t₀ : Stack) (f : bit_machine.Frame) (m₀ : Bytes),
+    (match env with
+     | .Core => bit_machine.exec_into ty size.types ns roots size.nodes idx buf program c₀ a₀ b₀ t₀ fuel
+     | .Bitcoin btc => bit_machine.exec_into_bitcoin ty size.types ns roots size.nodes idx buf program c₀ a₀ b₀ t₀ fuel btc
+     | .Elements elm => bit_machine.exec_into_elements ty size.types ns roots size.nodes idx buf program c₀ a₀ b₀ t₀ fuel elm) =
+      ok (.Ok f, c, a, b, t) ∧
+    (∀ i (hi : i < m₀.length), m₀.val[i] = 0#u8) ∧
+    Executed env ty size.types ns roots size.nodes buf program idx c₀ a₀ b₀ t₀ fuel m₀ m
 
-theorem run_replays {size idx ty ns roots buf program c₀ a₀ b₀ t₀ fuel m₀ c a b t m}
-    (run : prune.run size idx ty ns roots buf program c₀ a₀ b₀ t₀ fuel m₀ = ok (.Ok (), c, a, b, t, m)) :
-    Replay size idx ty ns roots buf program c a b t fuel m := by
-  obtain ⟨mask, hm, zero⟩ := WP.spec_imp_exists (cleared m₀); rw [prune.run, hm, bind_tc_ok] at run
-  obtain ⟨⟨r, _, _, _, _, _⟩, he, run⟩ := bind_success run
-  cases r with | Err _ => cases run | Ok f =>
-    cases run
-    have cap : size.nodes.val ≤ mask.length := by
-      by_contra h; have bad : size.nodes > Slice.len mask := by rwa [gt_iff_lt, UScalar.lt_equiv, Slice.len_val, ← not_le]
-      simp only [bit_machine.exec_into_tracked, bit_machine.run_tracked, slice_len_ok, lift, bind_tc_ok, bad, ↓reduceIte] at he
-      split_ifs at he <;> cases he
-    obtain ⟨eq, tr⟩ := exec_into_tracked_erases _ _ _ _ _ _ _ _ _ _ _ _ _ _ cap he
-    exact ⟨_, _, _, _, _, _, eq, zero, tr f rfl⟩
+abbrev Replay := ReplayFor .Core
 
-def Original (p w : Bytes) (lz : Bool) (net : Slice Digest) (cmr : Digest) : Prop :=
+def machine : prune.Run → bit_machine.Environment
+  | .Core _ => .Core
+  | .Bitcoin btc => .Bitcoin btc
+  | .Elements elm => .Elements elm
+
+theorem run_replays {env size idx ty ns roots buf program c₀ a₀ b₀ t₀ fuel m₀ f c a b t m}
+    (run : prune.run env size idx ty ns roots buf program c₀ a₀ b₀ t₀ fuel m₀ = ok (.Ok f, c, a, b, t, m)) :
+    ReplayFor (machine env) size idx ty ns roots buf program c a b t fuel m := by
+  obtain ⟨mask, hm, zero⟩ := WP.spec_imp_exists (cleared m₀)
+  rw [prune.run, hm, bind_tc_ok] at run
+  have he : bit_machine.run_tracked (machine env) ty size.types ns roots size.nodes idx buf program c₀ a₀ b₀ t₀ fuel mask =
+      ok (.Ok f, c, a, b, t, m) := by cases env <;> exact run
+  have cap : size.nodes.val ≤ mask.length := by
+    by_contra h
+    have bad : size.nodes > Slice.len mask := by rwa [gt_iff_lt, UScalar.lt_equiv, Slice.len_val, ← not_le]
+    simp only [bit_machine.run_tracked, slice_len_ok, lift, bind_tc_ok, bad, ↓reduceIte] at he
+    split_ifs at he <;> cases he
+  obtain ⟨eq, tr⟩ := run_tracked_erases _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ cap he
+  refine ⟨c₀, a₀, b₀, t₀, f, mask, ?_, zero, tr f rfl⟩
+  cases env <;> exact eq
+
+def OriginalFor (p w : Bytes) (prof : codec.Profile) (net : Slice Digest) (cmr : Digest) : Prop :=
   ∃ wire hidden map n u wire₁ hidden₁ map₁ vs ws tr ys ms ns rs buf
       sz vs₁ ws₁ tr₁ map₂ ys₁ ms₁ ns₁ rs₁ buf₁ i original,
-    infer.decode_for_assembly p .Redeem lz net wire hidden map = ok (.Ok (n, u), wire₁, hidden₁, map₁) ∧
-    infer.assemble wire₁ n hidden₁ p w .Redeem net vs ws tr map₁ ys ms ns rs buf = ok (.Ok sz, vs₁, ws₁, tr₁, map₂, ys₁, ms₁, ns₁, rs₁, buf₁) ∧
+    prune.decode p prof net wire hidden map = ok (.Ok (n, u), wire₁, hidden₁, map₁) ∧
+    infer.assemble wire₁ n hidden₁ p w .Redeem net vs ws tr map₁ ys ms ns rs buf =
+      ok (.Ok sz, vs₁, ws₁, tr₁, map₂, ys₁, ms₁, ns₁, rs₁, buf₁) ∧
     core.num.Usize.wrapping_sub sz.nodes 1#usize = ok i ∧ Slice.index_usize rs₁ i = ok original ∧ original.cmr = cmr
+
+abbrev Original (p w : Bytes) (lz : Bool) := OriginalFor p w (.Core lz)
 
 def Encoded (data : Bytes) (bits : Std.U64) (p : Bytes) : Prop :=
   ∃ size, prune.bytes bits = ok size ∧
-    core.Slice.Insts.CoreOpsIndexIndex.index (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice Std.U8) data { «end» := size } = ok p
+    core.Slice.Insts.CoreOpsIndexIndex.index
+      (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice Std.U8) data { «end» := size } = ok p
 
-def Strict (p w : Bytes) (lz : Bool) (net : Slice Digest) (sz : infer.Lengths)
+def StrictFor (p w : Bytes) (prof : codec.Profile) (net : Slice Digest) (sz : infer.Lengths)
     (wire : Wire) (hidden : Slice Digest) (map : Slice Std.U32)
     (ys : Slice types.TyEntry) (ns : Slice node.Node) (rs : Slice node.NodeRoots) (buf : Bytes) : Prop :=
   ∃ wire₀ hidden₀ vs ws tr m tys tmrs nodes roots pad vs₁ ws₁ tr₁ ms₁,
-    infer.decode_and_build_arena p w .Redeem lz net wire₀ hidden₀ vs ws tr m tys tmrs nodes roots pad =
+    prune.strict p w prof net wire₀ hidden₀ vs ws tr m tys tmrs nodes roots pad =
       ok (.Ok sz, wire, hidden, vs₁, ws₁, tr₁, map, ys, ms₁, ns, rs, buf)
 
-def Canonical (sz : infer.Lengths) (wire : Wire) (hidden : Slice Digest) (map : Slice Std.U32) (rs : Slice node.NodeRoots) :=
-  Simplicity.Codec.ValidWireDag (records wire sz.wire.val) ∧
-    ∃ ids : Fin sz.wire.val → Simplicity.Admission.Identity, Radix.Identities wire hidden map rs ids ∧ Simplicity.Admission.MaximalSharing ids
+abbrev Strict (p w : Bytes) (lz : Bool) := StrictFor p w (.Core lz)
+
+def CanonicalFor (prof : codec.Profile) (sz : infer.Lengths) (wire : Wire) (hidden : Slice Digest)
+    (map : Slice Std.U32) (rs : Slice node.NodeRoots) : Prop :=
+  Simplicity.Codec.ValidWireDag (records wire sz.wire.val) (jetCount prof) ∧
+    ∃ ids : Fin sz.wire.val → Simplicity.Admission.Identity,
+      Radix.Identities wire hidden map rs ids ∧ Simplicity.Admission.MaximalSharing ids
+
+abbrev Canonical := CanonicalFor (.Core false)
 
 private theorem wire_count {p w net wire n hidden vs ws tr m tys tmrs nodes roots pad sz vs₁ ws₁ tr₁ map ys ms₁ ns rs buf}
     (h : infer.assemble wire n hidden p w .Redeem net vs ws tr m tys tmrs nodes roots pad =
@@ -92,38 +118,70 @@ private theorem wire_count {p w net wire n hidden vs ws tr m tys tmrs nodes root
     | obtain ⟨_, _, h⟩ := bind_success h
     | split at h
 
+private theorem build_checked {prof p w net wire n hidden vs ws tr m tys tmrs nodes roots pad sz vs₁ ws₁ tr₁ map ys ms₁ ns rs buf}
+    (hb : infer.infer_and_build_arena wire n hidden p w .Redeem net vs ws tr m tys tmrs nodes roots pad =
+      ok (.Ok sz, vs₁, ws₁, tr₁, map, ys, ms₁, ns, rs, buf))
+    (valid : Simplicity.Codec.ValidWireDag (records wire n.val) (jetCount prof)) :
+    CanonicalFor prof sz wire hidden map rs := by
+  unfold infer.infer_and_build_arena at hb
+  obtain ⟨⟨res, _, _, _, _, _, _, _, _, _⟩, ha, hb⟩ := bind_success hb
+  cases res with | Err _ => cases hb | Ok _ =>
+    simp only [Std.uncurry, slice_len_ok, bind_tc_ok] at hb; split at hb; · cases hb
+    obtain ⟨⟨⟨_, _⟩, _⟩, _, hb⟩ := bind_success hb
+    obtain ⟨⟨res, _, _⟩, hs, hb⟩ := bind_success hb
+    cases res <;> cases hb
+    obtain ⟨ids, p, q, _⟩ := Radix.check_wire_sharing_refines hs (by simp)
+    unfold CanonicalFor; rw [wire_count ha]; exact ⟨valid, ids, p, q rfl⟩
+
+theorem StrictFor.checked {p w prof net sz wire hidden map ys ns rs buf}
+    (h : StrictFor p w prof net sz wire hidden map ys ns rs buf) : CanonicalFor prof sz wire hidden map rs := by
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, run⟩ := h
+  cases prof <;> simp only [prune.strict, infer.decode_and_build_arena, infer.assemble_bitcoin_program_into,
+    infer.assemble_elements_program_into, lift, bind_tc_ok] at run
+  all_goals
+    obtain ⟨⟨res, _, _, _⟩, hd, run⟩ := bind_success run
+    cases res with | Err _ => cases run | Ok pair =>
+      obtain ⟨n, u⟩ := pair
+      obtain ⟨⟨_, _, _, _, _, _, _, _, _, _⟩, hb, run⟩ := bind_success run
+      cases run
+      apply build_checked hb
+      first
+      | exact (decode_profile_sound hd).1
+      | unfold infer.decode_for_assembly at hd; split at hd; · exact (decode_wire_dag_sound hd).1
+        obtain ⟨b, _, hd⟩ := bind_success hd
+        cases b with | false => cases hd | true => simp only [↓reduceIte] at hd; exact (decode_wire_dag_sound hd).1
+
 theorem Strict.checked {p w lz net sz wire hidden map ys ns rs buf} (h : Strict p w lz net sz wire hidden map ys ns rs buf) :
-    Canonical sz wire hidden map rs := by
-  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, run⟩ := h; unfold infer.decode_and_build_arena at run
-  obtain ⟨⟨res, _, _, _⟩, hd, run⟩ := bind_success run
-  cases res with | Err _ => cases run | Ok pair =>
-    obtain ⟨n, u⟩ := pair; obtain ⟨⟨_, _, _, _, _, _, _, _, _, _⟩, hb, run⟩ := bind_success run; cases run
-    have valid : Simplicity.Codec.ValidWireDag (records wire n.val) := by
-      unfold infer.decode_for_assembly at hd; split at hd; · exact (decode_wire_dag_sound hd).1
-      obtain ⟨b, _, hd⟩ := bind_success hd
-      cases b with | false => cases hd | true => simp only [↓reduceIte] at hd; exact (decode_wire_dag_sound hd).1
-    unfold infer.infer_and_build_arena at hb; obtain ⟨⟨res, _, _, _, _, _, _, _, _, _⟩, ha, hb⟩ := bind_success hb
-    cases res with | Err _ => cases hb | Ok _ =>
-      simp only [Std.uncurry, slice_len_ok, bind_tc_ok] at hb; split at hb; · cases hb
-      obtain ⟨⟨⟨_, _⟩, _⟩, _, hb⟩ := bind_success hb; obtain ⟨⟨res, _, _⟩, hs, hb⟩ := bind_success hb
-      cases res <;> cases hb; obtain ⟨ids, p, q, _⟩ := Radix.check_wire_sharing_refines hs (by simp)
-      unfold Canonical; rw [wire_count ha]; exact ⟨valid, ids, p, q rfl⟩
+    Canonical sz wire hidden map rs := StrictFor.checked (prof := .Core lz) h
 
 local macro "ok_bind " h:rcasesPat " at " run:ident : tactic =>
-  `(tactic| (obtain ⟨⟨r, _⟩, $h, $run:ident⟩ := bind_success $run:ident; cases r; case Err => (have herr := $run:ident; cases herr); try dsimp only [Std.uncurry] at $run:ident))
+  `(tactic| (obtain ⟨⟨r, _⟩, $h, $run:ident⟩ := bind_success $run:ident
+             cases r; case Err => (have herr := $run:ident; cases herr)
+             try dsimp only [Std.uncurry] at $run:ident))
 local macro "ok_guard " h:rcasesPat " at " run:ident : tactic =>
   `(tactic| (obtain ⟨$h, $run:ident⟩ := guard_passed $run:ident (by intro h; cases h)))
 
-theorem prune_core_program_into_sound {p w lz net wire hidden vs ws tr map ys ms ns rs buf c a b t fuel mask keys stack retained cmrs fresh po wo}
+/-- The single replay contract for the three public pruning entry points. -/
+def Sound (prof : codec.Profile) (env : bit_machine.Environment) (net : Slice Digest)
+    (p w : Bytes) (out : prune.Pruned) (wire : Wire) (hidden : Slice Digest) (map : Slice Std.U32)
+    (ys : Slice types.TyEntry) (ns : Slice node.Node) (rs : Slice node.NodeRoots) (buf c : Bytes)
+    (a b : Frames) (t : Stack) (fuel : Std.U32) (mask po wo : Bytes) : Prop :=
+  OriginalFor p w prof net out.roots.cmr ∧ Admission.Coverage ns mask out.decoded.nodes.val ∧
+  ∃ prog wit i, Encoded po out.program_bits prog ∧ Encoded wo out.witness_bits wit ∧
+    StrictFor prog wit prof net out.decoded wire hidden map ys ns rs buf ∧ CanonicalFor prof out.decoded wire hidden map rs ∧
+    core.num.Usize.wrapping_sub out.decoded.nodes 1#usize = ok i ∧ Slice.index_usize rs i = ok out.roots ∧
+    ReplayFor env out.decoded (UScalar.cast .U32 i) ys ns rs buf prog c a b t fuel mask
+
+private theorem prune_program_into_sound {prof}
+    {p w env net wire hidden vs ws tr map ys ms ns rs buf c a b t fuel mask keys stack retained cmrs fresh po wo}
     {out wire' hidden' vs' ws' tr' map' ys' ms' ns' rs' buf' c' a' b' t' mask' keys' stack' retained' cmrs' fresh' po' wo'}
-    (run : prune.prune_core_program_into p w lz net wire hidden vs ws tr map ys ms ns rs buf c a b t fuel mask keys stack retained cmrs fresh po wo =
-      ok (.Ok out, wire', hidden', vs', ws', tr', map', ys', ms', ns', rs', buf', c', a', b', t', mask', keys', stack', retained', cmrs', fresh', po', wo')) :
-    Original p w lz net out.roots.cmr ∧ Admission.Coverage ns' mask' out.decoded.nodes.val ∧
-    ∃ prog wit i, Encoded po' out.program_bits prog ∧ Encoded wo' out.witness_bits wit ∧
-      Strict prog wit lz net out.decoded wire' hidden' map' ys' ns' rs' buf' ∧ Canonical out.decoded wire' hidden' map' rs' ∧
-      core.num.Usize.wrapping_sub out.decoded.nodes 1#usize = ok i ∧ Slice.index_usize rs' i = ok out.roots ∧
-      Replay out.decoded (UScalar.cast .U32 i) ys' ns' rs' buf' prog c' a' b' t' fuel mask' := by
-  unfold prune.prune_core_program_into at run
+    (hp : prune.profile env = ok prof)
+    (run : prune.prune_program_into p w env net wire hidden vs ws tr map ys ms ns rs buf c a b t fuel
+      mask keys stack retained cmrs fresh po wo =
+      ok (.Ok out, wire', hidden', vs', ws', tr', map', ys', ms', ns', rs', buf', c', a', b', t', mask', keys', stack',
+        retained', cmrs', fresh', po', wo')) :
+    Sound prof (machine env) net p w out wire' hidden' map' ys' ns' rs' buf' c' a' b' t' fuel mask' po' wo' := by
+  rw [prune.prune_program_into, hp, bind_tc_ok] at run
   ok_bind hd at run; ok_bind ha at run
   obtain ⟨last, hl, run⟩ := bind_success run; simp only [slice_len_ok, bind_tc_ok, lift] at run
   ok_guard _ at run; obtain ⟨old, ho, run⟩ := bind_success run
@@ -140,7 +198,44 @@ theorem prune_core_program_into_sound {p w lz net wire hidden vs ws tr map ys ms
   ok_guard eq at run; simp only [bne_iff_ne, not_not] at eq; rw [eq] at diff
   obtain ⟨_, _, run⟩ := bind_success run; ok_guard _ at run; ok_bind play at run
   obtain ⟨r, cov, run⟩ := bind_success run; cases r <;> cases run
-  have strict : Strict _ _ lz net _ _ _ _ _ _ _ _ := ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, dec⟩
+  have strict : StrictFor _ _ prof net _ _ _ _ _ _ _ _ := ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, dec⟩
   exact ⟨⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hd, ha, hl, ho, (difference_eq diff).symm⟩,
     (Admission.check_coverage_refines ..).mp cov, _, _, _, ⟨_, ep, sp⟩, ⟨_, ew, sw⟩, strict, strict.checked, hi, actual, run_replays play⟩
+
+theorem prune_core_program_into_sound
+    {p w lz net wire hidden vs ws tr map ys ms ns rs buf c a b t fuel mask keys stack retained cmrs fresh po wo}
+    {out wire' hidden' vs' ws' tr' map' ys' ms' ns' rs' buf' c' a' b' t' mask' keys' stack' retained' cmrs' fresh' po' wo'}
+    (run : prune.prune_core_program_into p w lz net wire hidden vs ws tr map ys ms ns rs buf c a b t fuel
+      mask keys stack retained cmrs fresh po wo =
+      ok (.Ok out, wire', hidden', vs', ws', tr', map', ys', ms', ns', rs', buf', c', a', b', t', mask', keys', stack',
+        retained', cmrs', fresh', po', wo')) :
+    Original p w lz net out.roots.cmr ∧ Admission.Coverage ns' mask' out.decoded.nodes.val ∧
+    ∃ prog wit i, Encoded po' out.program_bits prog ∧ Encoded wo' out.witness_bits wit ∧
+      Strict prog wit lz net out.decoded wire' hidden' map' ys' ns' rs' buf' ∧ Canonical out.decoded wire' hidden' map' rs' ∧
+      core.num.Usize.wrapping_sub out.decoded.nodes 1#usize = ok i ∧ Slice.index_usize rs' i = ok out.roots ∧
+      Replay out.decoded (UScalar.cast .U32 i) ys' ns' rs' buf' prog c' a' b' t' fuel mask' :=
+  prune_program_into_sound (env := .Core lz) (prof := .Core lz) rfl run
+
+theorem prune_bitcoin_program_into_sound
+    {p w btc wire hidden vs ws tr map ys ms ns rs buf c a b t fuel mask keys stack retained cmrs fresh po wo}
+    {out wire' hidden' vs' ws' tr' map' ys' ms' ns' rs' buf' c' a' b' t' mask' keys' stack' retained' cmrs' fresh' po' wo'}
+    (run : prune.prune_bitcoin_program_into p w btc wire hidden vs ws tr map ys ms ns rs buf c a b t fuel
+      mask keys stack retained cmrs fresh po wo =
+      ok (.Ok out, wire', hidden', vs', ws', tr', map', ys', ms', ns', rs', buf', c', a', b', t', mask', keys', stack',
+        retained', cmrs', fresh', po', wo')) :
+    Sound .Bitcoin (.Bitcoin btc) (Array.to_slice jets.catalog.bitcoin.BITCOIN_JET_CMRS)
+      p w out wire' hidden' map' ys' ns' rs' buf' c' a' b' t' fuel mask' po' wo' :=
+  prune_program_into_sound (env := .Bitcoin btc) (prof := .Bitcoin) rfl run
+
+theorem prune_elements_program_into_sound
+    {p w elm wire hidden vs ws tr map ys ms ns rs buf c a b t fuel mask keys stack retained cmrs fresh po wo}
+    {out wire' hidden' vs' ws' tr' map' ys' ms' ns' rs' buf' c' a' b' t' mask' keys' stack' retained' cmrs' fresh' po' wo'}
+    (run : prune.prune_elements_program_into p w elm wire hidden vs ws tr map ys ms ns rs buf c a b t fuel
+      mask keys stack retained cmrs fresh po wo =
+      ok (.Ok out, wire', hidden', vs', ws', tr', map', ys', ms', ns', rs', buf', c', a', b', t', mask', keys', stack',
+        retained', cmrs', fresh', po', wo')) :
+    Sound .Elements (.Elements elm) (Array.to_slice jets.catalog.elements.ELEMENTS_JET_CMRS)
+      p w out wire' hidden' map' ys' ns' rs' buf' c' a' b' t' fuel mask' po' wo' :=
+  prune_program_into_sound (env := .Elements elm) (prof := .Elements) rfl run
+
 end SimplicityCore.Verification.Prune

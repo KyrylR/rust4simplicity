@@ -39519,31 +39519,84 @@ def prune.fill
   let left ← core.slice.Slice.len mask
   prune.fill_loop mask value left
 
+/-- [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Run<'a>}::clone]:
+    Source: 'crates/core/src/prune.rs', lines 901:9-901:14
+    Visibility: public -/
+def prune.Run.Insts.CoreCloneClone.clone
+  (self : prune.Run) : RustM prune.Run := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Run<'a>}]
+    Source: 'crates/core/src/prune.rs', lines 901:9-901:14 -/
+@[reducible]
+impl_def prune.Run.Insts.CoreCloneClone : core.clone.Clone prune.Run := {
+  clone := prune.Run.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    prune.Run.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::prune::{impl core::marker::Copy for simplicity_core::prune::Run<'a>}]
+    Source: 'crates/core/src/prune.rs', lines 901:16-901:20 -/
+@[reducible]
+def prune.Run.Insts.CoreMarkerCopy : core.marker.Copy prune.Run := {
+  cloneCloneInst := prune.Run.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::prune::profile]:
+    Source: 'crates/core/src/prune.rs', lines 908:0-914:1 -/
+def prune.profile (env : prune.Run) : RustM codec.Profile := do
+  match env with
+  | prune.Run.Core zero => ok (codec.Profile.Core zero)
+  | prune.Run.Bitcoin _ => ok codec.Profile.Bitcoin
+  | prune.Run.Elements _ => ok codec.Profile.Elements
+
+/-- [simplicity_core::prune::decode]:
+    Source: 'crates/core/src/prune.rs', lines 916:0-930:1 -/
+def prune.decode
+  (program : Slice Std.U8) (profile : codec.Profile)
+  (network : Slice (Array Std.U8 32#usize)) (wire : Slice codec.WireNode)
+  (hidden : Slice (Array Std.U8 32#usize)) (map : Slice Std.U32) :
+  RustM ((core.result.Result (Std.U32 × Std.U32) codec.CodecError) × (Slice
+    codec.WireNode) × (Slice (Array Std.U8 32#usize)) × (Slice Std.U32))
+  := do
+  match profile with
+  | codec.Profile.Core zero =>
+    infer.decode_for_assembly program codec.Mode.Redeem zero network wire
+      hidden map
+  | codec.Profile.Bitcoin =>
+    codec.decode_profile program codec.Mode.Redeem codec.Profile.Bitcoin wire
+      hidden map
+  | codec.Profile.Elements =>
+    codec.decode_profile program codec.Mode.Redeem codec.Profile.Elements wire
+      hidden map
+
 /-- [simplicity_core::prune::run]:
-    Source: 'crates/core/src/prune.rs', lines 900:0-923:1 -/
+    Source: 'crates/core/src/prune.rs', lines 932:0-962:1 -/
 def prune.run
-  (len : infer.Lengths) (root : Std.U32) (tys : Slice types.TyEntry)
-  (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
-  (padded : Slice Std.U8) (program : Slice Std.U8) (cells : Slice Std.U8)
+  (env : prune.Run) (lengths : infer.Lengths) (root : Std.U32)
+  (tys : Slice types.TyEntry) (nodes : Slice node.Node)
+  (roots : Slice node.NodeRoots) (padded : Slice Std.U8)
+  (program : Slice Std.U8) (cells : Slice Std.U8)
   (reads : Slice bit_machine.Frame) (writes : Slice bit_machine.Frame)
   (calls : Slice bit_machine.CallStep) (fuel : Std.U32) (mask : Slice Std.U8) :
-  RustM ((core.result.Result Unit prune.PruneError) × (Slice Std.U8) × (Slice
-    bit_machine.Frame) × (Slice bit_machine.Frame) × (Slice
+  RustM ((core.result.Result bit_machine.Frame bit_machine.ExecError) × (Slice
+    Std.U8) × (Slice bit_machine.Frame) × (Slice bit_machine.Frame) × (Slice
     bit_machine.CallStep) × (Slice Std.U8))
   := do
   let mask1 ← prune.fill mask 0#u8
-  let (r, cells1, reads1, writes1, calls1, mask2) ←
-    bit_machine.exec_into_tracked tys len.types nodes roots len.nodes root
-      padded program cells reads writes calls fuel mask1
-  match r with
-  | core.result.Result.Ok _ =>
-    ok (core.result.Result.Ok (), cells1, reads1, writes1, calls1, mask2)
-  | core.result.Result.Err e =>
-    ok (core.result.Result.Err (prune.PruneError.Execution e), cells1, reads1,
-      writes1, calls1, mask2)
+  match env with
+  | prune.Run.Core _ =>
+    bit_machine.exec_into_tracked tys lengths.types nodes roots lengths.nodes
+      root padded program cells reads writes calls fuel mask1
+  | prune.Run.Bitcoin br =>
+    bit_machine.exec_into_bitcoin_tracked tys lengths.types nodes roots
+      lengths.nodes root padded program cells reads writes calls fuel mask1 br
+  | prune.Run.Elements er =>
+    bit_machine.exec_into_elements_tracked tys lengths.types nodes roots
+      lengths.nodes root padded program cells reads writes calls fuel mask1 er
 
 /-- [simplicity_core::prune::bytes]:
-    Source: 'crates/core/src/prune.rs', lines 925:0-927:1 -/
+    Source: 'crates/core/src/prune.rs', lines 964:0-966:1 -/
 def prune.bytes (bits : Std.U64) : RustM Std.Usize := do
   let i ← bits >>> 3#u32
   let i1 ← lift (bits &&& 7#u64)
@@ -39552,14 +39605,14 @@ def prune.bytes (bits : Std.U64) : RustM Std.Usize := do
   ok (UScalar.cast .Usize i3)
 
 /-- [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Pruned}::clone]:
-    Source: 'crates/core/src/prune.rs', lines 930:9-930:14
+    Source: 'crates/core/src/prune.rs', lines 969:9-969:14
     Visibility: public -/
 def prune.Pruned.Insts.CoreCloneClone.clone
   (self : prune.Pruned) : RustM prune.Pruned := do
   ok self
 
 /-- Trait implementation: [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Pruned}]
-    Source: 'crates/core/src/prune.rs', lines 930:9-930:14 -/
+    Source: 'crates/core/src/prune.rs', lines 969:9-969:14 -/
 @[reducible]
 impl_def prune.Pruned.Insts.CoreCloneClone : core.clone.Clone prune.Pruned := {
   clone := prune.Pruned.Insts.CoreCloneClone.clone
@@ -39568,14 +39621,14 @@ impl_def prune.Pruned.Insts.CoreCloneClone : core.clone.Clone prune.Pruned := {
 }
 
 /-- Trait implementation: [simplicity_core::prune::{impl core::marker::Copy for simplicity_core::prune::Pruned}]
-    Source: 'crates/core/src/prune.rs', lines 930:16-930:20 -/
+    Source: 'crates/core/src/prune.rs', lines 969:16-969:20 -/
 @[reducible]
 def prune.Pruned.Insts.CoreMarkerCopy : core.marker.Copy prune.Pruned := {
   cloneCloneInst := prune.Pruned.Insts.CoreCloneClone
 }
 
 /-- [simplicity_core::prune::rebuild]:
-    Source: 'crates/core/src/prune.rs', lines 941:0-1000:1 -/
+    Source: 'crates/core/src/prune.rs', lines 980:0-1039:1 -/
 def prune.rebuild
   (wire : Slice codec.WireNode) (count : Std.U32)
   (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
@@ -39632,11 +39685,37 @@ def prune.rebuild
       work1, tree1, map1, tys1, tmrs1, nodes1, roots1, padded1, keys, stack,
       mask, out, cmrs)
 
-/-- [simplicity_core::prune::prune_core_program_into]:
-    Source: 'crates/core/src/prune.rs', lines 1011:0-1234:1
-    Visibility: public -/
-def prune.prune_core_program_into
-  (program : Slice Std.U8) (compact : Slice Std.U8) (leading_zero : Bool)
+/-- [simplicity_core::prune::strict]:
+    Source: 'crates/core/src/prune.rs', lines 1042:0-1072:1 -/
+def prune.strict
+  (program : Slice Std.U8) (compact : Slice Std.U8) (profile : codec.Profile)
+  (network : Slice (Array Std.U8 32#usize)) (wire : Slice codec.WireNode)
+  (hidden : Slice (Array Std.U8 32#usize)) (vars : Slice infer.Var)
+  (work : Slice Std.U32) (tree : Slice infer.Branch) (map : Slice Std.U32)
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (padded : Slice Std.U8) :
+  RustM ((core.result.Result infer.Lengths infer.InferError) × (Slice
+    codec.WireNode) × (Slice (Array Std.U8 32#usize)) × (Slice infer.Var) ×
+    (Slice Std.U32) × (Slice infer.Branch) × (Slice Std.U32) × (Slice
+    types.TyEntry) × (Slice (Array Std.U8 32#usize)) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × (Slice Std.U8))
+  := do
+  match profile with
+  | codec.Profile.Core zero =>
+    infer.decode_and_build_arena program compact codec.Mode.Redeem zero network
+      wire hidden vars work tree map tys tmrs nodes roots padded
+  | codec.Profile.Bitcoin =>
+    infer.assemble_bitcoin_program_into program compact codec.Mode.Redeem wire
+      hidden vars work tree map tys tmrs nodes roots padded
+  | codec.Profile.Elements =>
+    infer.assemble_elements_program_into program compact codec.Mode.Redeem wire
+      hidden vars work tree map tys tmrs nodes roots padded
+
+/-- [simplicity_core::prune::prune_program_into]:
+    Source: 'crates/core/src/prune.rs', lines 1074:0-1290:1 -/
+def prune.prune_program_into
+  (program : Slice Std.U8) (compact : Slice Std.U8) (env : prune.Run)
   (network : Slice (Array Std.U8 32#usize)) (wire : Slice codec.WireNode)
   (hidden : Slice (Array Std.U8 32#usize)) (vars : Slice infer.Var)
   (work : Slice Std.U32) (tree : Slice infer.Branch) (map : Slice Std.U32)
@@ -39659,9 +39738,9 @@ def prune.prune_core_program_into
     prune.Pending) × (Slice codec.WireNode) × (Slice (Array Std.U8 32#usize))
     × (Slice types.TyEntry) × (Slice Std.U8) × (Slice Std.U8))
   := do
+  let profile ← prune.profile env
   let (r, wire1, hidden1, map1) ←
-    infer.decode_for_assembly program codec.Mode.Redeem leading_zero network
-      wire hidden map
+    prune.decode program profile network wire hidden map
   match r with
   | core.result.Result.Ok p =>
     let (n, _) := p
@@ -39687,7 +39766,7 @@ def prune.prune_core_program_into
         | core.result.Result.Ok i1 =>
           let i2 ← prune.index map2 i1
           let (r3, cells1, reads1, writes1, calls1, mask1) ←
-            prune.run v i2 tys1 nodes2 roots1 padded1 program cells reads
+            prune.run env v i2 tys1 nodes2 roots1 padded1 program cells reads
               writes calls fuel mask
           match r3 with
           | core.result.Result.Ok _ =>
@@ -39697,7 +39776,8 @@ def prune.prune_core_program_into
             match r4 with
             | core.result.Result.Ok n1 =>
               let (r5, vars2, work4, tree2, fresh1, tmrs2) ←
-                infer.infer_types retained1 n1 vars1 work3 tree1 fresh tmrs1
+                infer.infer_types_for profile retained1 n1 vars1 work3 tree1
+                  fresh tmrs1
               match r5 with
               | core.result.Result.Ok _ =>
                 let (r6, work5, witness_out1) ←
@@ -39739,8 +39819,8 @@ def prune.prune_core_program_into
                           program_out, witness_out1)
                       else
                         let (r8, vars4, work7, tree4, tys2, tmrs4) ←
-                          infer.infer_types wire3 n3 vars3 work6 tree3 tys1
-                            tmrs3
+                          infer.infer_types_for profile wire3 n3 vars3 work6
+                            tree3 tys1 tmrs3
                         match r8 with
                         | core.result.Result.Ok _ =>
                           let (r9, work8, witness_out2) ←
@@ -39765,9 +39845,8 @@ def prune.prune_core_program_into
                                   (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
                                   codec.WireNode) wire3 { «end» := i7 }
                               let (r10, work9, program_out1) ←
-                                codec.encode_wire_dag s1 hidden2 program
-                                  codec.Mode.Redeem leading_zero work8
-                                  program_out
+                                codec.encode_profile s1 hidden2 program
+                                  codec.Mode.Redeem profile work8 program_out
                               match r10 with
                               | core.result.Result.Ok v3 =>
                                 let p1 ← prune.bytes v3
@@ -39805,8 +39884,7 @@ def prune.prune_core_program_into
                                     let (r11, wire4, hidden3, vars5, work10,
                                       tree5, map4, tys3, tmrs5, nodes4, roots3,
                                       padded3) ←
-                                      infer.decode_and_build_arena encoded s2
-                                        codec.Mode.Redeem leading_zero network
+                                      prune.strict encoded s2 profile network
                                         wire3 hidden2 vars4 work9 tree4 map3
                                         tys2 tmrs4 nodes3 roots2 padded2
                                     match r11 with
@@ -39859,7 +39937,7 @@ def prune.prune_core_program_into
                                               lift (UScalar.cast .U32 i10)
                                             let (r12, cells2, reads2, writes2,
                                               calls2, mask3) ←
-                                              prune.run v4 i14 tys3 nodes4
+                                              prune.run env v4 i14 tys3 nodes4
                                                 roots3 padded3 encoded cells1
                                                 reads1 writes1 calls1 fuel
                                                 mask2
@@ -39957,10 +40035,10 @@ def prune.prune_core_program_into
                 reads1, writes1, calls1, mask1, keys2, stack1, retained1,
                 cmrs1, fresh, program_out, witness_out)
           | core.result.Result.Err e =>
-            ok (core.result.Result.Err e, wire2, hidden1, vars1, work2, tree1,
-              map2, tys1, tmrs1, nodes2, roots1, padded1, cells1, reads1,
-              writes1, calls1, mask1, keys1, stack, retained, cmrs, fresh,
-              program_out, witness_out)
+            ok (core.result.Result.Err (prune.PruneError.Execution e), wire2,
+              hidden1, vars1, work2, tree1, map2, tys1, tmrs1, nodes2, roots1,
+              padded1, cells1, reads1, writes1, calls1, mask1, keys1, stack,
+              retained, cmrs, fresh, program_out, witness_out)
         | core.result.Result.Err e =>
           ok (core.result.Result.Err e, wire2, hidden1, vars1, work2, tree1,
             map2, tys1, tmrs1, nodes2, roots1, padded1, cells, reads, writes,
@@ -39976,6 +40054,102 @@ def prune.prune_core_program_into
       (infer.InferError.Program e)), wire1, hidden1, vars, work, tree, map1,
       tys, tmrs, nodes, roots, padded, cells, reads, writes, calls, mask, keys,
       stack, retained, cmrs, fresh, program_out, witness_out)
+
+/-- [simplicity_core::prune::prune_core_program_into]:
+    Source: 'crates/core/src/prune.rs', lines 1295:8-1329:9
+    Visibility: public -/
+def prune.prune_core_program_into
+  (program : Slice Std.U8) (compact : Slice Std.U8) (leading_zero : Bool)
+  (network : Slice (Array Std.U8 32#usize)) (wire : Slice codec.WireNode)
+  (hidden : Slice (Array Std.U8 32#usize)) (vars : Slice infer.Var)
+  (work : Slice Std.U32) (tree : Slice infer.Branch) (map : Slice Std.U32)
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (padded : Slice Std.U8) (cells : Slice Std.U8)
+  (reads : Slice bit_machine.Frame) (writes : Slice bit_machine.Frame)
+  (calls : Slice bit_machine.CallStep) (fuel : Std.U32) (mask : Slice Std.U8)
+  (keys : Slice prune.Key) (stack : Slice prune.Pending)
+  (retained : Slice codec.WireNode) (cmrs : Slice (Array Std.U8 32#usize))
+  (fresh : Slice types.TyEntry) (program_out : Slice Std.U8)
+  (witness_out : Slice Std.U8) :
+  RustM ((core.result.Result prune.Pruned prune.PruneError) × (Slice
+    codec.WireNode) × (Slice (Array Std.U8 32#usize)) × (Slice infer.Var) ×
+    (Slice Std.U32) × (Slice infer.Branch) × (Slice Std.U32) × (Slice
+    types.TyEntry) × (Slice (Array Std.U8 32#usize)) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × (Slice Std.U8) × (Slice Std.U8) × (Slice
+    bit_machine.Frame) × (Slice bit_machine.Frame) × (Slice
+    bit_machine.CallStep) × (Slice Std.U8) × (Slice prune.Key) × (Slice
+    prune.Pending) × (Slice codec.WireNode) × (Slice (Array Std.U8 32#usize))
+    × (Slice types.TyEntry) × (Slice Std.U8) × (Slice Std.U8))
+  := do
+  prune.prune_program_into program compact (prune.Run.Core leading_zero)
+    network wire hidden vars work tree map tys tmrs nodes roots padded cells
+    reads writes calls fuel mask keys stack retained cmrs fresh program_out
+    witness_out
+
+/-- [simplicity_core::prune::prune_bitcoin_program_into]:
+    Source: 'crates/core/src/prune.rs', lines 1295:8-1329:9
+    Visibility: public -/
+def prune.prune_bitcoin_program_into
+  (program : Slice Std.U8) (compact : Slice Std.U8)
+  (bitcoin : jets.bitcoin.BitcoinRun) (wire : Slice codec.WireNode)
+  (hidden : Slice (Array Std.U8 32#usize)) (vars : Slice infer.Var)
+  (work : Slice Std.U32) (tree : Slice infer.Branch) (map : Slice Std.U32)
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (padded : Slice Std.U8) (cells : Slice Std.U8)
+  (reads : Slice bit_machine.Frame) (writes : Slice bit_machine.Frame)
+  (calls : Slice bit_machine.CallStep) (fuel : Std.U32) (mask : Slice Std.U8)
+  (keys : Slice prune.Key) (stack : Slice prune.Pending)
+  (retained : Slice codec.WireNode) (cmrs : Slice (Array Std.U8 32#usize))
+  (fresh : Slice types.TyEntry) (program_out : Slice Std.U8)
+  (witness_out : Slice Std.U8) :
+  RustM ((core.result.Result prune.Pruned prune.PruneError) × (Slice
+    codec.WireNode) × (Slice (Array Std.U8 32#usize)) × (Slice infer.Var) ×
+    (Slice Std.U32) × (Slice infer.Branch) × (Slice Std.U32) × (Slice
+    types.TyEntry) × (Slice (Array Std.U8 32#usize)) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × (Slice Std.U8) × (Slice Std.U8) × (Slice
+    bit_machine.Frame) × (Slice bit_machine.Frame) × (Slice
+    bit_machine.CallStep) × (Slice Std.U8) × (Slice prune.Key) × (Slice
+    prune.Pending) × (Slice codec.WireNode) × (Slice (Array Std.U8 32#usize))
+    × (Slice types.TyEntry) × (Slice Std.U8) × (Slice Std.U8))
+  := do
+  let s ← lift (Array.to_slice jets.catalog.bitcoin.BITCOIN_JET_CMRS)
+  prune.prune_program_into program compact (prune.Run.Bitcoin bitcoin) s wire
+    hidden vars work tree map tys tmrs nodes roots padded cells reads writes
+    calls fuel mask keys stack retained cmrs fresh program_out witness_out
+
+/-- [simplicity_core::prune::prune_elements_program_into]:
+    Source: 'crates/core/src/prune.rs', lines 1295:8-1329:9
+    Visibility: public -/
+def prune.prune_elements_program_into
+  (program : Slice Std.U8) (compact : Slice Std.U8)
+  (elements : jets.elements.ElementsRun) (wire : Slice codec.WireNode)
+  (hidden : Slice (Array Std.U8 32#usize)) (vars : Slice infer.Var)
+  (work : Slice Std.U32) (tree : Slice infer.Branch) (map : Slice Std.U32)
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (padded : Slice Std.U8) (cells : Slice Std.U8)
+  (reads : Slice bit_machine.Frame) (writes : Slice bit_machine.Frame)
+  (calls : Slice bit_machine.CallStep) (fuel : Std.U32) (mask : Slice Std.U8)
+  (keys : Slice prune.Key) (stack : Slice prune.Pending)
+  (retained : Slice codec.WireNode) (cmrs : Slice (Array Std.U8 32#usize))
+  (fresh : Slice types.TyEntry) (program_out : Slice Std.U8)
+  (witness_out : Slice Std.U8) :
+  RustM ((core.result.Result prune.Pruned prune.PruneError) × (Slice
+    codec.WireNode) × (Slice (Array Std.U8 32#usize)) × (Slice infer.Var) ×
+    (Slice Std.U32) × (Slice infer.Branch) × (Slice Std.U32) × (Slice
+    types.TyEntry) × (Slice (Array Std.U8 32#usize)) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × (Slice Std.U8) × (Slice Std.U8) × (Slice
+    bit_machine.Frame) × (Slice bit_machine.Frame) × (Slice
+    bit_machine.CallStep) × (Slice Std.U8) × (Slice prune.Key) × (Slice
+    prune.Pending) × (Slice codec.WireNode) × (Slice (Array Std.U8 32#usize))
+    × (Slice types.TyEntry) × (Slice Std.U8) × (Slice Std.U8))
+  := do
+  let s ← lift (Array.to_slice jets.catalog.elements.ELEMENTS_JET_CMRS)
+  prune.prune_program_into program compact (prune.Run.Elements elements) s wire
+    hidden vars work tree map tys tmrs nodes roots padded cells reads writes
+    calls fuel mask keys stack retained cmrs fresh program_out witness_out
 
 /-- [simplicity_core::types::{impl core::clone::Clone for simplicity_core::types::TyEntry}::clone]:
     Source: 'crates/core/src/types.rs', lines 41:9-41:14

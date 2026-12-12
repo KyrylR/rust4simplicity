@@ -781,8 +781,16 @@ structure prune.Pending where
   edge : Std.U32
   record : codec.WireNode
 
+/-- [simplicity_core::prune::Run]
+    Source: 'crates/core/src/prune.rs', lines 902:0-906:1 -/
+@[discriminant isize]
+inductive prune.Run where
+| Core : Bool → prune.Run
+| Bitcoin : jets.bitcoin.BitcoinRun → prune.Run
+| Elements : jets.elements.ElementsRun → prune.Run
+
 /-- [simplicity_core::prune::Pruned]
-    Source: 'crates/core/src/prune.rs', lines 932:0-937:1
+    Source: 'crates/core/src/prune.rs', lines 971:0-976:1
     Visibility: public -/
 structure prune.Pruned where
   program_bits : Std.U64

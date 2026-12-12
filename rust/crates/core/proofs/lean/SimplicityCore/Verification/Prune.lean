@@ -52,25 +52,38 @@ wire_total commitment_total a b c => prune.commitment
 wire_total emit_total a b c d e => prune.emit
 wire_total emit_hidden_total a b c d e f => prune.emit_hidden
 wire_total walk_total a b c d e f g h i j k l m => prune.walk
-wire_loop prune_wire_dag_into_loop0_total a b => prune.prune_wire_dag_into_loop0 prune.prune_wire_dag_into_loop0.body | (fun (_, n) => n.val)
-wire_loop prune_wire_dag_into_loop1_total a b c d e f g h i j k l m n => prune.prune_wire_dag_into_loop1 prune.prune_wire_dag_into_loop1.body | (fun (_, _, _, _, _, _, _, _, n) => n.val)
+wire_loop prune_wire_dag_into_loop0_total a b => prune.prune_wire_dag_into_loop0 prune.prune_wire_dag_into_loop0.body
+  | (fun (_, n) => n.val)
+wire_loop prune_wire_dag_into_loop1_total a b c d e f g h i j k l m n =>
+  prune.prune_wire_dag_into_loop1 prune.prune_wire_dag_into_loop1.body
+  | (fun (_, _, _, _, _, _, _, _, n) => n.val)
 wire_total prune_wire_dag_into_total a b c d e f g h i j k => prune.prune_wire_dag_into
 wire_loop empty_shape_loop0_total a b c => prune.empty_shape_loop0 prune.empty_shape_loop0.body | (fun (_, n) => n.val)
-wire_loop empty_shape_loop1_total a b c d e f g h i j k => prune.empty_shape_loop1 prune.empty_shape_loop1.body | (fun (_, _, _, _, _, n) => n.val)
+wire_loop empty_shape_loop1_total a b c d e f g h i j k => prune.empty_shape_loop1 prune.empty_shape_loop1.body
+  | (fun (_, _, _, _, _, n) => n.val)
 wire_total empty_shape_total a b c d e f => prune.empty_shape
-wire_loop project_loop_total a b c d e f g h i j k l => prune.project_loop prune.project_loop.body | (fun (_, _, _, _, _, n, _, _, _) => n.val)
+wire_loop project_loop_total a b c d e f g h i j k l => prune.project_loop prune.project_loop.body
+  | (fun (_, _, _, _, _, n, _, _, _) => n.val)
 wire_total project_total a b c d e f g h i j => prune.project
 wire_total project_witness_value_into_total a b c d e f g h i => prune.project_witness_value_into
 wire_loop witnesses_loop_total a b c d e f g h i j k => prune.witnesses_loop prune.witnesses_loop.body | (fun (_, _, _, n) => n.val)
 wire_total witnesses_total a b c d e f g h i => prune.witnesses
 wire_loop fill_loop_total a b c => prune.fill_loop prune.fill_loop.body | (fun (_, n) => n.val)
 wire_total fill_total a b => prune.fill
-wire_total run_total a b c d e f g h i j k l m => prune.run
+wire_total Run.Insts.CoreCloneClone.clone_total a => prune.Run.Insts.CoreCloneClone.clone
+wire_total profile_total env => prune.profile by induction env <;> unfold prune.profile <;> wire_steps
+wire_total decode_total p prof net wire hidden map => prune.decode by induction prof <;> unfold prune.decode <;> wire_steps
+wire_total run_total env a b c d e f g h i j k l m => prune.run by induction env <;> unfold prune.run <;> wire_steps
 wire_total bytes_total a => prune.bytes
 wire_total Pruned.Insts.CoreCloneClone.clone_total a => prune.Pruned.Insts.CoreCloneClone.clone
 wire_total rebuild_total a b c d e f g h i j k l m n o p q r s t => prune.rebuild
-wire_total prune_core_program_into_total a b c d e f g h i j k l m n o p q r s t u v w x y z a1 b1 => prune.prune_core_program_into by
-  unfold prune.prune_core_program_into; wire_steps; all_goals (apply prefix_total; assumption)
+wire_total strict_total p w prof net a b c d e f g h i j k => prune.strict by
+  induction prof <;> unfold prune.strict <;> wire_steps
+wire_total prune_program_into_total a b c d e f g h i j k l m n o p q r s t u v w x y z a1 b1 => prune.prune_program_into by
+  unfold prune.prune_program_into; wire_steps; all_goals (apply prefix_total; assumption)
+wire_total prune_core_program_into_total a b c d e f g h i j k l m n o p q r s t u v w x y z a1 b1 => prune.prune_core_program_into
+wire_total prune_bitcoin_program_into_total a b c d e f g h i j k l m n o p q r s t u v w x y z a1 => prune.prune_bitcoin_program_into
+wire_total prune_elements_program_into_total a b c d e f g h i j k l m n o p q r s t u v w x y z a1 => prune.prune_elements_program_into
 
 export SimplicityCore.Verification.Common (guard_passed)
 
