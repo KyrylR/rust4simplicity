@@ -1563,7 +1563,7 @@ The definition of $tcon(⋅)$ is given in @figure-4.
 #note[
   The paper defines the off and on translations as two mutually recursive functions. Lean uses one recursive function, tcoTranslate, with a Boolean flag. The wrappers translateOff and translateOn set the flag to false and true, respectively. @thm-c-1 is proved for core expressions in Lean 4 using only Init. The Appendix B and C results belong to the Simplicity.Paper namespace.
 
-  #lean("lean/SimplicityCore/Spec/Paper/TailComposition.lean", 38, "translateOff", 40, "translateOn")~·
+  #lean("lean/SimplicityCore/Spec/Paper/TailComposition.lean", 17, "tcoTranslate", 38, "translateOff", 40, "translateOn")~·
   #lean("lean/SimplicityCore/Spec/Paper/TailComposition.lean", 203, "Simplicity.Paper.tco_translate_correct") <lean-thm-c-1>
 ]
 
@@ -1612,7 +1612,7 @@ The static analysis becomes somewhat more intricate with the more complex transl
   #lean("lean/SimplicityCore/Spec/Paper/TailBounds.lean",
     13, "tcoExtra", 30, "tcoTotalCells",
   )~·
-  #lean("lean/SimplicityCore/Spec/Paper/TailBounds.lean", 262, "Simplicity.Paper.tco_cellBound_correct") <lean-thm-c-2>
+  #lean("lean/SimplicityCore/Spec/Paper/TailBounds.lean", 232, "Simplicity.Paper.tco_cellBound_correct") <lean-thm-c-2>
 ]
 
 #figure([
@@ -1655,8 +1655,8 @@ The proof proceeds by establishing that the additional memory used by $tcoff(t :
   The two bounds apply to every visited state. For core terms the admission calculation yields the clipped total cell bound. This agreement concerns arithmetic. The high-level rust4simplicity spend evaluator in trace.rs is outside extraction and both verification tracks.
 
   #lean("lean/SimplicityCore/Spec/Paper/TailBounds.lean",
-    251, "translateOff_cellBound", 256, "translateOn_cellBound", 290, "tcoExtra_admission",
-    295, "Simplicity.Paper.tcoTotalCells_admission",
+    221, "translateOff_cellBound", 226, "translateOn_cellBound", 260, "tcoExtra_admission",
+    265, "Simplicity.Paper.tcoTotalCells_admission",
   )
 ]
 

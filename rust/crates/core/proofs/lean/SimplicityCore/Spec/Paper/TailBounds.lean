@@ -96,43 +96,34 @@ private theorem same (shape : ∀ {s u}, exec p s = .running u → runStateShape
     Safe p k r w r w := by
   refine step h h ?_ visit
   intro s u initial run
-  rw [← initial, stacks, shape run]
-  rfl
+  simpa only [stacks, shape run] using initial
 
 private theorem newSafe (h : natSum r + natSum w + b ≤ k) :
     Safe (.newFrame b) k r w r (b :: w) := by
-  refine step (by omega) ?_ ?_
-  · rw [natSum]
-    omega
-  · intro s u initial run
-    rw [stacks, exec_newFrame_shape run]
-    simp only [stacks, runStateShape, Prod.mk.injEq] at initial
-    simp only [initial.1, initial.2]
+  refine step (by omega) (by omega : natSum r + (b + natSum w) ≤ k) ?_
+  intro s u initial run
+  rw [stacks, exec_newFrame_shape run]
+  simp only [stacks, runStateShape, Prod.mk.injEq] at initial
+  simp only [initial.1, initial.2]
 
 private theorem moveSafe (h : natSum r + natSum w + b ≤ k) :
     Safe .moveFrame k r (b :: w) (b :: r) w := by
-  refine step ?_ ?_ ?_
-  · rw [natSum]
-    omega
-  · rw [natSum]
-    omega
-  · intro s u initial run
-    obtain ⟨size, rest, saved, moved⟩ := exec_moveFrame_shape run
-    rw [stacks, moved]
-    simp only [stacks, runStateShape, saved, Prod.mk.injEq, List.cons.injEq] at initial
-    simp only [initial.1, initial.2.1, initial.2.2]
+  refine step (by omega : natSum r + (b + natSum w) ≤ k)
+    (by omega : b + natSum r + natSum w ≤ k) ?_
+  intro s u initial run
+  obtain ⟨size, rest, saved, moved⟩ := exec_moveFrame_shape run
+  rw [stacks, moved]
+  simp only [stacks, runStateShape, saved, Prod.mk.injEq, List.cons.injEq] at initial
+  simp only [initial.1, initial.2.1, initial.2.2]
 
 private theorem dropSafe (h : natSum r + natSum w ≤ k) :
     Safe .dropFrame k r w r.tail w := by
-  refine step h ?_ ?_
-  · cases r <;> simp [natSum] at *
-    all_goals omega
-  · intro s u initial run
-    obtain ⟨size, rest, saved, dropped⟩ := exec_dropFrame_shape run
-    rw [stacks, dropped]
-    simp only [stacks, runStateShape, saved, Prod.mk.injEq] at initial
-    rw [← initial.1, ← initial.2]
-    rfl
+  refine step h (by cases r <;> simp only [List.tail, natSum] at h ⊢ <;> omega) ?_
+  intro s u initial run
+  obtain ⟨size, rest, saved, dropped⟩ := exec_dropFrame_shape run
+  rw [stacks, dropped]
+  simp only [stacks, runStateShape, saved, Prod.mk.injEq] at initial
+  simp only [← initial.1, ← initial.2, List.tail_cons]
 
 /-! ### Accounting for the released read frame -/
 
@@ -165,17 +156,14 @@ private theorem Bound.shift (b : Nat) (hp : Bound tail p n) :
   intro r w k h₁ h₂
   have budget : natSum r + natSum w ≤ k := by omega
   cases tail with
-  | false =>
-      have run := (same (exec_fwd_shape (n := b)) budget).seq (hp h₁ h₂)
-      exact run.seq (same exec_bwd_shape budget)
+  | false => exact ((same exec_fwd_shape budget).seq (hp h₁ h₂)).seq (same exec_bwd_shape budget)
   | true => exact (same exec_fwd_shape budget).seq (hp h₁ h₂)
 
 private theorem Bound.inject (tag : Bool) (pad : Nat) (hp : Bound tail p n) :
     Bound tail (.write tag ;;; .skip pad ;;; p) n := by
   intro r w k h₁ h₂
   have budget : natSum r + natSum w ≤ k := by omega
-  have header := (same (exec_write_shape (b := tag)) budget).seq (same (exec_skip_shape (n := pad)) budget)
-  exact header.seq (hp h₁ h₂)
+  exact ((same exec_write_shape budget).seq (same exec_skip_shape budget)).seq (hp h₁ h₂)
 
 /-- The first child writes into a fresh frame of size b. The second child
 runs in tail position with that frame as its input. -/
@@ -184,23 +172,11 @@ private theorem Bound.comp (b : Nat) (hp : Bound tail p n) (hq : Bound true q m)
       (max (max (b + n.1) m.1) (b + m.2), b + n.2) := by
   intro r w k h₁ h₂
   have released := pop_sum tail r
-  have start : natSum r + natSum w + b ≤ k := by omega
   have first : Safe p k r (b :: w) (pop tail r) (b :: w) := by
-    apply hp
-    · rw [natSum]
-      omega
-    · rw [natSum]
-      omega
-  have move : natSum (pop tail r) + natSum w + b ≤ k := by omega
+    apply hp <;> simp only [natSum] <;> omega
   have second : Safe q k (b :: pop tail r) w (pop tail r) w := by
-    apply hq
-    · simp only [natSum, saved, List.headD_cons]
-      omega
-    · rw [natSum]
-      omega
-  have write := (newSafe start).seq first
-  have read := write.seq (moveSafe move)
-  exact read.seq second
+    apply hq <;> simp only [natSum, saved, List.headD_cons] <;> omega
+  exact (((newSafe (by omega)).seq first).seq (moveSafe (by omega))).seq second
 
 /-- The first component must leave the input available for the second. -/
 private theorem Bound.pair (hp : Bound false p n) (hq : Bound tail q m) :
@@ -212,9 +188,7 @@ private theorem Bound.pair (hp : Bound false p n) (hq : Bound tail q m) :
 private theorem Bound.branch (hp : Bound tail p n) (hq : Bound tail q m) :
     Bound tail (.branch p q) (max n.1 m.1, max n.2 m.2) := by
   intro r w k h₁ h₂
-  apply Safe.branch
-  · exact hp (by omega) (by omega)
-  · exact hq (by omega) (by omega)
+  exact (hp (by omega) (by omega)).branch (hq (by omega) (by omega))
 
 private theorem bounds (tail : Bool) (t : Term J A B) (h : t.IsCore) :
     Bound tail (tcoTranslate tail t) (tcoExtra t) := by
@@ -229,14 +203,10 @@ private theorem bounds (tail : Bool) (t : Term J A B) (h : t.IsCore) :
       cases tail with
       | false => exact same exec_nop_shape budget
       | true => exact dropSafe budget
-  | comp _ _ hs ht =>
-      exact (hs tail h.1).comp _ (ht true h.2)
-  | pair _ _ hs ht =>
-      exact (hs false h.1).pair (ht tail h.2)
-  | case _ _ hs ht =>
-      exact ((hs tail h.1).shift _).branch ((ht tail h.2).shift _)
-  | injl _ ih | injr _ ih =>
-      exact (ih tail h).inject _ _
+  | comp _ _ hs ht => exact (hs tail h.1).comp _ (ht true h.2)
+  | pair _ _ hs ht => exact (hs false h.1).pair (ht tail h.2)
+  | case _ _ hs ht => exact ((hs tail h.1).shift _).branch ((ht tail h.2).shift _)
+  | injl _ ih | injr _ ih => exact (ih tail h).inject _ _
   | take _ ih => exact ih tail h
   | drop _ ih => exact (ih tail h).shift _
   | _ => exact False.elim h
