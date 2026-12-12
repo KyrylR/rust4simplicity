@@ -288,18 +288,6 @@ namespace Patricia
 def Canon (ys : Arena) (ms : Slice Digest) (l : Std.Usize) (tr : Branches) (root : Std.U32) :=
   (∃ τ, WfTyArena ys ms l.val τ) ∧ (l.val ≤ 2^31 → Index ys l.val tr root)
 
-private def addRow (ys : Arena) (ms : Slice Digest) (l : Std.Usize)
-    (tr : Branches) (root : Std.U32) (q : Key) (bit : Std.U32) : RustM Output := do
-  let row ← if q.tag = types.TY_SUM then do
-      let (res,zs,ns,m) ← types.ty_push_sum ys ms l q.left q.right
-      ok (zs,ns,m,res)
-    else do
-      let (res,zs,ns,m) ← types.ty_push_prod ys ms l q.left q.right
-      ok (zs,ns,m,res)
-  match row.2.2.2 with
-  | .Ok idx => install row.1 row.2.1 row.2.2.1 tr root q idx bit
-  | .Err e => ok (.Err (.Type e),row.1,row.2.1,row.2.2.1,tr,root)
-
 variable {ys zs : Arena} {ms ns : Slice Digest} {l m : Std.Usize} {tr tr' : Branches}
   {root root' id : Std.U32} {q : Key} {k : Nat}
 
@@ -328,12 +316,12 @@ private theorem install_types {bit : Std.U32} {res}
     | obtain ⟨_,_,run⟩ := bind_success run
 
 private theorem addRow_types {bit : Std.U32} {res} (h : HasTypes ys ms l)
-    (run : addRow ys ms l tr root q bit = ok (res,zs,ns,m,tr',root')) :
+    (run : infer.add_row ys ms l tr root q.tag q.left q.right bit = ok (res,zs,ns,m,tr',root')) :
     HasTypes zs ns m ∧ l.val ≤ m.val ∧ zs.length = ys.length := by
   obtain ⟨τ,wf⟩ := h
   obtain ⟨_,_,_,_,hs,h1⟩ := binary_preserves (ty_push_sum_refines _ _ _ _ wf q.left q.right)
   obtain ⟨_,_,_,_,hp,h2⟩ := binary_preserves (ty_push_prod_refines _ _ _ _ wf q.left q.right)
-  unfold addRow at run
+  simp only [infer.add_row,marker_eq,lift,bind_tc_ok] at run
   split at run <;> simp only [hs,hp,bind_tc_ok,Std.uncurry] at run <;> split at run
   all_goals first
     | solve | cases run; assumption
@@ -346,12 +334,12 @@ theorem intern_preserves (h : HasTypes ys ms l) (kind a b : Std.U32) :
   rw [run,WP.spec_ok]
   have add (bit : Std.U32) := @addRow_types ys zs ms ns l m tr t root u ⟨kind,a,b⟩ bit r h
   have old : HasTypes ys ms l ∧ l.val ≤ l.val ∧ ys.length = ys.length := ⟨h,le_rfl,rfl⟩
-  simp (config := {maxSteps := 100000}) only [infer.intern,marker_eq,lift,bind_tc_ok,slice_len_ok] at run
+  simp only [infer.intern,marker_eq,lift,bind_tc_ok,slice_len_ok] at run
   by_cases hl : l > 1#usize
   case neg => rw [if_neg hl] at run; exact add 0#u32 run
   rw [if_pos hl] at run
   obtain ⟨⟨_,leaf⟩,_,run⟩ := bind_success run
-  simp (config := {maxSteps := 100000}) only [Std.uncurry] at run
+  simp only [Std.uncurry] at run
   by_cases hleaf : leaf < marker
   · rw [if_pos hleaf] at run; cases run; exact old
   rw [if_neg hleaf] at run
@@ -377,7 +365,7 @@ private theorem addRow_spec {τ : Fin l.val → Simplicity.Ty}
     (wf : WfTyArena ys ms l.val τ) (h : Index ys l.val tr root)
     (hq : q.Binary) (place : Place ys l.val tr root q k)
     (small : m.val ≤ 2^31)
-    (run : addRow ys ms l tr root q (u32 k) = ok (.Ok id,zs,ns,m,tr',root')) :
+    (run : infer.add_row ys ms l tr root q.tag q.left q.right (u32 k) = ok (.Ok id,zs,ns,m,tr',root')) :
     Index zs m.val tr' root' := by
   have push : BinaryPushSpec wf q.left q.right q.tag
       (if q.tag = types.TY_SUM then Simplicity.Ty.sum else Simplicity.Ty.prod)
@@ -387,10 +375,11 @@ private theorem addRow_spec {τ : Fin l.val → Simplicity.Ty}
     · rename_i he; rw [he]; exact ty_push_sum_refines _ _ _ _ wf _ _
     · rename_i he; rw [hq.resolve_left he]; exact ty_push_prod_refines _ _ _ _ wf _ _
   obtain ⟨res,y,v,len,he,hy,_,post⟩ := push
+  simp only [infer.add_row,marker_eq,lift,bind_tc_ok] at run
   cases res with
   | Err _ =>
-    split at he <;> rename_i hh <;>
-      simp only [addRow,hh,↓reduceIte,he,bind_tc_ok] at run <;> cases run
+    split at run <;> rename_i hh <;> simp only [hh,↓reduceIte] at he <;>
+      simp only [he,bind_tc_ok,Std.uncurry] at run <;> cases run
   | Ok idx =>
     obtain ⟨_,_,hl,hi,_,_,_,_,prev,tag,hw⟩ := post
     have added : Added ys y l.val idx q := by
@@ -402,8 +391,8 @@ private theorem addRow_spec {τ : Fin l.val → Simplicity.Ty}
       · rw [List.getElem?_eq_getElem (hj.trans_le (wf.len_le_tys.trans hy.ge)),
           List.getElem?_eq_getElem (hj.trans_le wf.len_le_tys),(prev j hj).1]
     have inst : install y v len tr root q idx (u32 k) = ok (.Ok id,zs,ns,m,tr',root') := by
-      split at he <;> rename_i hh <;>
-        simp only [addRow,hh,↓reduceIte,he,bind_tc_ok] at run <;> exact run
+      split at run <;> rename_i hh <;> simp only [hh,↓reduceIte] at he <;>
+        simp only [he,bind_tc_ok,Std.uncurry] at run <;> exact run
     have hm := (install_types inst).2.2
     have hs : l.val < 2^31 := by rw [hm,hl] at small; omega
     obtain ⟨ez,_,_,hidx⟩ := install_preserves h added hq hs place inst
@@ -422,9 +411,7 @@ private theorem intern_index {τ : Fin l.val → Simplicity.Ty}
     rw [if_neg hl] at run
     have hle : ¬ l.val > 1 := hl
     have hl : l.val = 1 := Nat.le_antisymm (Nat.le_of_not_lt hle) h.pos
-    apply add 0 (.inl hl)
-    simp (config := {maxSteps := 100000}) only [lift,marker_eq,bind_tc_ok] at run
-    exact run
+    exact add 0 (.inl hl) run
   rw [if_pos hl] at run
   have hlt : 1 < l.val := hl
   obtain ⟨A,fit,tree⟩ := h.tree hlt
@@ -447,7 +434,7 @@ private theorem intern_index {τ : Fin l.val → Simplicity.Ty}
       Place ys l.val tr root q k := by
     have hk := hs.1
     exact .inr ⟨hlt,hk,A,fit,hplace k hs (by omega)⟩
-  simp (config := {maxSteps := 100000}) only [hh,bind_tc_ok,Std.uncurry,marker_eq,lift,leaf_id hi,hge,↓reduceIte,
+  simp only [hh,bind_tc_ok,Std.uncurry,marker_eq,lift,leaf_id hi,hge,↓reduceIte,
     slice_len_ok,hidx,slice_index_eq ys (U32.cast_Usize_val_eq i) he,hval,bne_iff_ne] at run
   by_cases he : q.tag ≠ e.tag
   · rw [if_pos he] at run

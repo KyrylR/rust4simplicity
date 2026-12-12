@@ -2,8 +2,8 @@
 //! Rows follow the three Bitcoin switch chapters in wire order. The first
 //! 368 entries share the Core catalog, including its commitments and costs.
 
-use super::catalog::Extension;
 pub use super::catalog::bitcoin::*;
+use super::catalog::{self, Extension, in_group};
 use super::tx::{self, BaseInputView, Hash, HeaderView, TapCache, TapView};
 use super::{
     JetError, core, range_fits,
@@ -54,7 +54,7 @@ pub const BITCOIN_JET_COUNT: usize = 428;
 #[rustfmt::skip]
 macro_rules! bitcoin_rows {
     ($emit:ident, $costs:tt $roots:tt) => {
-        $emit! { $costs $roots {
+        $emit! { bitcoin BITCOIN_JET_COUNT BITCOIN_JET_COSTS BITCOIN_JET_CMRS 60 $costs $roots {
             JET_SIG_ALL_HASH              = 368, 10,  8,    0, 256,   120, [0x09,0x78,0xb9,0xe5,0x0b,0x9e,0x8e,0x09,0x8b,0x27,0xf2,0xb8,0xb5,0x9d,0xe5,0x4f,0x62,0xba,0x7c,0x13,0x33,0xdf,0x3b,0xed,0x22,0x1e,0x26,0x62,0x68,0x05,0xbc,0x55];
             JET_TX_HASH                   = 369, 10,  8,    0, 256,   119, [0x54,0xe5,0x3c,0x99,0x93,0xab,0xd5,0x5d,0x1f,0x85,0x23,0xd2,0xbb,0x21,0x7b,0x32,0xe6,0xfe,0x86,0x1f,0x84,0xc9,0x86,0xb7,0xee,0x8b,0xdc,0x68,0x81,0x06,0x87,0x4a];
             JET_TAP_ENV_HASH              = 370, 10,  8,    0, 256,   120, [0x19,0xd9,0x94,0x4c,0x4d,0x45,0x7c,0x70,0xba,0xbc,0x45,0xcc,0xcb,0xd5,0x73,0xb3,0x9a,0x51,0xd0,0xc9,0x91,0x15,0xb4,0x12,0x78,0x3b,0x49,0x00,0x82,0xfd,0x0e,0x58];
@@ -541,47 +541,43 @@ fn execute(
     w: u32,
     run: &BitcoinRun,
 ) -> Result<(), JetError> {
-    match id {
-        JET_OUTPOINT_HASH => tx::outpoint_hash(cells, r, w),
-        JET_ANNEX_HASH => tx::annex_hash(cells, r, w),
-        JET_BUILD_TAPLEAF_SIMPLICITY | JET_BUILD_TAPBRANCH | JET_BUILD_TAPTWEAK => {
-            match tap_builder(id, cells, r) {
-                Ok(h) => tx::write_hash(cells, w, &h),
-                Err(e) => Err(e),
-            }
-        }
-        JET_INPUT_HASH
-        | JET_INPUT_UTXO_HASH
-        | JET_OUTPUT_HASH
-        | JET_OUTPUT_VALUE
-        | JET_OUTPUT_SCRIPT_HASH
-        | JET_INPUT_PREV_OUTPOINT
-        | JET_INPUT_VALUE
-        | JET_INPUT_SCRIPT_HASH
-        | JET_INPUT_SEQUENCE
-        | JET_INPUT_ANNEX_HASH
-        | JET_INPUT_SCRIPT_SIG_HASH
-        | JET_TAPPATH => match read_uint(cells, r, d.input) {
-            Ok(x) => indexed(id, cells, w, run, x as usize),
-            Err(e) => Err(e),
-        },
-        JET_CHECK_LOCK_HEIGHT
-        | JET_CHECK_LOCK_TIME
-        | JET_CHECK_LOCK_DISTANCE
-        | JET_CHECK_LOCK_DURATION => match read_uint(cells, r, d.input) {
-            Ok(x) => scalar(id, cells, w, x as u32, run),
-            Err(e) => Err(e),
-        },
-        JET_TX_LOCK_HEIGHT..=JET_TX_IS_FINAL
-        | JET_CURRENT_INDEX..=JET_FEE
-        | JET_TOTAL_OUTPUT_VALUE..=JET_CURRENT_SCRIPT_SIG_HASH
-        | JET_TOTAL_INPUT_VALUE
-        | JET_TAPLEAF_VERSION
-        | JET_VERSION => scalar(id, cells, w, 0, run),
-        _ => match cached_hash(id, run) {
+    if id == JET_OUTPOINT_HASH {
+        return tx::outpoint_hash(cells, r, w);
+    }
+    if id == JET_ANNEX_HASH {
+        return tx::annex_hash(cells, r, w);
+    }
+    if in_group(id, JET_BUILD_TAPLEAF_SIMPLICITY, JET_BUILD_TAPTWEAK) {
+        return match tap_builder(id, cells, r) {
             Ok(h) => tx::write_hash(cells, w, &h),
             Err(e) => Err(e),
-        },
+        };
+    }
+    if in_group(id, JET_CHECK_LOCK_HEIGHT, JET_CHECK_LOCK_DURATION) {
+        return match read_uint(cells, r, d.input) {
+            Ok(x) => scalar(id, cells, w, x as u32, run),
+            Err(e) => Err(e),
+        };
+    }
+    if in_group(id, JET_TX_LOCK_HEIGHT, JET_TX_IS_FINAL)
+        || in_group(id, JET_CURRENT_INDEX, JET_FEE)
+        || in_group(id, JET_TOTAL_OUTPUT_VALUE, JET_CURRENT_SCRIPT_SIG_HASH)
+        || id == JET_TOTAL_INPUT_VALUE
+        || id == JET_TAPLEAF_VERSION
+        || id == JET_VERSION
+    {
+        return scalar(id, cells, w, 0, run);
+    }
+    if d.input != 0 {
+        match read_uint(cells, r, d.input) {
+            Ok(x) => indexed(id, cells, w, run, x as usize),
+            Err(e) => Err(e),
+        }
+    } else {
+        match cached_hash(id, run) {
+            Ok(h) => tx::write_hash(cells, w, &h),
+            Err(e) => Err(e),
+        }
     }
 }
 
@@ -618,32 +614,15 @@ pub fn node_push_bitcoin_jet(
 }
 
 pub(crate) fn extension(id: u32) -> Result<Extension, JetError> {
-    let i = id.wrapping_sub(core::CORE_JET_COUNT as u32) as usize;
-    if i < EXTENSIONS.len() {
-        Ok(EXTENSIONS[i])
-    } else {
-        Err(JetError::Unsupported)
-    }
+    catalog::extension_at(&EXTENSIONS, id)
 }
 
 pub fn bitcoin_jet_in_bits(id: u32) -> Result<u32, JetError> {
-    if id < core::CORE_JET_COUNT as u32 {
-        return core::core_jet_in_bits(id);
-    }
-    match extension(id) {
-        Ok(d) => Ok(d.input),
-        Err(e) => Err(e),
-    }
+    catalog::network_in_bits(&EXTENSIONS, id)
 }
 
 pub fn bitcoin_jet_out_bits(id: u32) -> Result<u32, JetError> {
-    if id < core::CORE_JET_COUNT as u32 {
-        return core::core_jet_out_bits(id);
-    }
-    match extension(id) {
-        Ok(d) => Ok(d.output),
-        Err(e) => Err(e),
-    }
+    catalog::network_out_bits(&EXTENSIONS, id)
 }
 
 /// Execute one Bitcoin jet. Both ranges are checked before any writes.

@@ -578,6 +578,21 @@ fn intern(
             return Ok(idx);
         }
     }
+    add_row(tys, tmrs, len, tree, root, kind, a, b, bit)
+}
+
+// Only a missing key reaches the arena append and Patricia insertion.
+fn add_row(
+    tys: &mut [TyEntry],
+    tmrs: &mut [[u8; 32]],
+    len: &mut usize,
+    tree: &mut [Branch],
+    root: &mut u32,
+    kind: u32,
+    a: u32,
+    b: u32,
+    bit: u32,
+) -> Result<u32, InferError> {
     let new = if kind == TY_SUM {
         ty_push_sum(tys, tmrs, len, a, b)
     } else {

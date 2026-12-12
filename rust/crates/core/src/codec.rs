@@ -455,25 +455,51 @@ pub enum Profile {
     Elements,
 }
 
-/// Encode the selector and switch path after the two-bit jet tag.
-pub fn encode_bitcoin_jet_code(
+// Chapter starts and exclusive catalog end. Bitcoin has no fourth chapter.
+fn network_chapters(elements: bool) -> (u32, u32, u32, u32, u32) {
+    if elements {
+        use crate::jets::elements::*;
+        (
+            JET_SIG_ALL_HASH,
+            JET_CHECK_LOCK_HEIGHT,
+            JET_ISSUANCE,
+            JET_SCRIPT_CMR,
+            ELEMENTS_JET_COUNT as u32,
+        )
+    } else {
+        use crate::jets::bitcoin::*;
+        let end = BITCOIN_JET_COUNT as u32;
+        (
+            JET_SIG_ALL_HASH,
+            JET_CHECK_LOCK_HEIGHT,
+            JET_SCRIPT_CMR,
+            end,
+            end,
+        )
+    }
+}
+
+fn encode_network_code(
     w: &mut BitWriter,
     data: &mut [u8],
     id: u32,
+    elements: bool,
 ) -> Result<(), CodecError> {
-    use crate::jets::bitcoin::*;
-    if id < JET_SIG_ALL_HASH {
+    let (first, second, third, fourth, end) = network_chapters(elements);
+    if id < first {
         return encode_core_jet_code(w, data, true, id);
     }
-    if id >= BITCOIN_JET_COUNT as u32 {
+    if id >= end {
         return Err(CodecError::Jet);
     }
-    let (chapter, base) = if id < JET_CHECK_LOCK_HEIGHT {
-        (1, JET_SIG_ALL_HASH)
-    } else if id < JET_SCRIPT_CMR {
-        (2, JET_CHECK_LOCK_HEIGHT)
+    let (chapter, base) = if id < second {
+        (1, first)
+    } else if id < third {
+        (2, second)
+    } else if id < fourth {
+        (3, third)
     } else {
-        (3, JET_SCRIPT_CMR)
+        (4, fourth)
     };
     w.put(data, 1, 1);
     emit_nat(w, data, chapter);
@@ -485,74 +511,18 @@ pub fn encode_bitcoin_jet_code(
     }
 }
 
-fn bitcoin_code(r: &mut BitReader, data: &[u8]) -> Result<u32, CodecError> {
-    use crate::jets::bitcoin::*;
+fn network_code(r: &mut BitReader, data: &[u8], elements: bool) -> Result<u32, CodecError> {
     if r.bits(data, 1) == 0 {
         return decode_core_jet_code(r, data, false);
     }
     let chapter = natural(r, data);
     let n = natural(r, data);
+    let (first, second, third, fourth, end) = network_chapters(elements);
     let (base, end) = match chapter {
-        1 => (JET_SIG_ALL_HASH, JET_CHECK_LOCK_HEIGHT),
-        2 => (JET_CHECK_LOCK_HEIGHT, JET_SCRIPT_CMR),
-        3 => (JET_SCRIPT_CMR, BITCOIN_JET_COUNT as u32),
-        _ => return Err(CodecError::Jet),
-    };
-    if let Some(e) = r.error {
-        return Err(e);
-    }
-    let id = base.wrapping_add(n).wrapping_sub(1);
-    if id < end {
-        Ok(id)
-    } else {
-        Err(CodecError::Jet)
-    }
-}
-
-/// Encode the selector and switch path after the two-bit jet tag.
-pub fn encode_elements_jet_code(
-    w: &mut BitWriter,
-    data: &mut [u8],
-    id: u32,
-) -> Result<(), CodecError> {
-    use crate::jets::elements::*;
-    if id < JET_SIG_ALL_HASH {
-        return encode_core_jet_code(w, data, true, id);
-    }
-    if id >= ELEMENTS_JET_COUNT as u32 {
-        return Err(CodecError::Jet);
-    }
-    let (chapter, base) = if id < JET_CHECK_LOCK_HEIGHT {
-        (1, JET_SIG_ALL_HASH)
-    } else if id < JET_ISSUANCE {
-        (2, JET_CHECK_LOCK_HEIGHT)
-    } else if id < JET_SCRIPT_CMR {
-        (3, JET_ISSUANCE)
-    } else {
-        (4, JET_SCRIPT_CMR)
-    };
-    w.put(data, 1, 1);
-    emit_nat(w, data, chapter);
-    emit_nat(w, data, id.wrapping_sub(base).wrapping_add(1));
-    if w.full {
-        Err(CodecError::Workspace)
-    } else {
-        Ok(())
-    }
-}
-
-fn elements_code(r: &mut BitReader, data: &[u8]) -> Result<u32, CodecError> {
-    use crate::jets::elements::*;
-    if r.bits(data, 1) == 0 {
-        return decode_core_jet_code(r, data, false);
-    }
-    let chapter = natural(r, data);
-    let n = natural(r, data);
-    let (base, end) = match chapter {
-        1 => (JET_SIG_ALL_HASH, JET_CHECK_LOCK_HEIGHT),
-        2 => (JET_CHECK_LOCK_HEIGHT, JET_ISSUANCE),
-        3 => (JET_ISSUANCE, JET_SCRIPT_CMR),
-        4 => (JET_SCRIPT_CMR, ELEMENTS_JET_COUNT as u32),
+        1 => (first, second),
+        2 => (second, third),
+        3 => (third, fourth),
+        4 if elements => (fourth, end),
         _ => return Err(CodecError::Jet),
     };
     if let Some(e) = r.error {
@@ -577,11 +547,7 @@ fn compare_code(data: &[u8], start: u64, rank: u32, elements: bool) -> (u32, boo
     };
     let mut buf = [0u8; 4];
     let mut w = BitWriter::new(0);
-    if elements {
-        let _ = encode_elements_jet_code(&mut w, &mut buf, id);
-    } else {
-        let _ = encode_bitcoin_jet_code(&mut w, &mut buf, id);
-    }
+    let _ = encode_network_code(&mut w, &mut buf, id, elements);
     let mut a = BitReader::new(start);
     let mut b = BitReader::new(0);
     let mut left = 22u32;
@@ -608,11 +574,7 @@ fn reject_network_code(
     elements: bool,
 ) -> Result<u32, CodecError> {
     let mut lo = 0u32;
-    let mut hi = if elements {
-        crate::jets::elements::ELEMENTS_JET_COUNT as u32
-    } else {
-        crate::jets::bitcoin::BITCOIN_JET_COUNT as u32
-    };
+    let mut hi = network_chapters(elements).4;
     let mut steps = 9u32;
     let mut best = 0;
     while steps > 0 {
@@ -640,26 +602,41 @@ fn reject_network_code(
     }
 }
 
-pub fn decode_bitcoin_jet_code(r: &mut BitReader, data: &[u8]) -> Result<u32, CodecError> {
+fn decode_network_code(r: &mut BitReader, data: &[u8], elements: bool) -> Result<u32, CodecError> {
     if let Some(e) = r.error {
         return Err(e);
     }
     let start = r.pos;
-    match bitcoin_code(r, data) {
+    match network_code(r, data, elements) {
         Ok(id) => Ok(id),
-        Err(_) => reject_network_code(r, data, start, false),
+        Err(_) => reject_network_code(r, data, start, elements),
     }
 }
 
+/// Encode the selector and switch path after the two-bit jet tag.
+pub fn encode_bitcoin_jet_code(
+    w: &mut BitWriter,
+    data: &mut [u8],
+    id: u32,
+) -> Result<(), CodecError> {
+    encode_network_code(w, data, id, false)
+}
+
+pub fn decode_bitcoin_jet_code(r: &mut BitReader, data: &[u8]) -> Result<u32, CodecError> {
+    decode_network_code(r, data, false)
+}
+
+/// Encode the selector and switch path after the two-bit jet tag.
+pub fn encode_elements_jet_code(
+    w: &mut BitWriter,
+    data: &mut [u8],
+    id: u32,
+) -> Result<(), CodecError> {
+    encode_network_code(w, data, id, true)
+}
+
 pub fn decode_elements_jet_code(r: &mut BitReader, data: &[u8]) -> Result<u32, CodecError> {
-    if let Some(e) = r.error {
-        return Err(e);
-    }
-    let start = r.pos;
-    match elements_code(r, data) {
-        Ok(id) => Ok(id),
-        Err(_) => reject_network_code(r, data, start, true),
-    }
+    decode_network_code(r, data, true)
 }
 
 fn decode_jet(r: &mut BitReader, data: &[u8], profile: Profile) -> Result<u32, CodecError> {
@@ -771,7 +748,7 @@ fn decode_record(
     let mut left = 0;
     let mut right = 0;
     match tag {
-        0..=7 => {
+        ..=7 => {
             left = child(r, data, i);
             if tag <= DISCONNECT {
                 right = child(r, data, i);

@@ -44,6 +44,10 @@ set_option maxRecDepth 4096
 @[scoped step] theorem exec_core_jet_wp_total id c r w : jets.core.exec_core_jet id c r w ⦃ fun _ => True ⦄ := wp2 (exec_core_jet_total id c r w)
 
 clone_total Environment.Insts.CoreCloneClone.clone_total => bit_machine.Environment.Insts.CoreCloneClone.clone
+wire_total extension_at_total rows id => jets.catalog.extension_at
+wire_total network_in_bits_total rows id => jets.catalog.network_in_bits
+wire_total network_out_bits_total rows id => jets.catalog.network_out_bits
+wire_total in_group_total id first last => jets.catalog.in_group
 wire_total extension_total id => jets.bitcoin.extension
 wire_total bitcoin_jet_in_bits_total id => jets.bitcoin.bitcoin_jet_in_bits
 wire_total bitcoin_jet_out_bits_total id => jets.bitcoin.bitcoin_jet_out_bits
@@ -86,7 +90,7 @@ wire_total build_tapleaf_simplicity_total a b => jets.tx.build_tapleaf_simplicit
 wire_total tap_builder_total a b c => jets.bitcoin.tap_builder
 id_total cached_hash_total id a => jets.bitcoin.cached_hash
 id_total indexed_total id a b c d => jets.bitcoin.indexed
-id_total execute_total id a b c d e => jets.bitcoin.execute
+wire_total execute_total id a b c d e => jets.bitcoin.execute
 wire_total exec_bitcoin_jet_total a b c d e => jets.bitcoin.exec_bitcoin_jet
 clone_total Extension.Insts.CoreCloneClone.clone_total => jets.catalog.Extension.Insts.CoreCloneClone.clone
 clone_total BitcoinInputView.Insts.CoreCloneClone.clone_total => jets.bitcoin.BitcoinInputView.Insts.CoreCloneClone.clone
@@ -183,7 +187,7 @@ wire_total read_conf_total a b => jets.elements.read_conf
 id_total update_context_total id a b c => jets.elements.update_context
 wire_loop total_fee_loop_total a b c d e => jets.elements.total_fee_loop jets.elements.total_fee_loop.body | (fun (_, _, n) => n.val)
 wire_total total_fee_total a b c => jets.elements.total_fee
-wire_total execute_total id a b c d e => jets.elements.execute by rcases id with ⟨id⟩; unfold jets.elements.execute; wire_steps; decide +kernel
+wire_total execute_total id a b c d e => jets.elements.execute by unfold jets.elements.execute; wire_steps; decide +kernel
 wire_total exec_elements_jet_total a b c d e => jets.elements.exec_elements_jet
 clone_total Confidential.Insts.CoreCloneClone.clone_total => jets.elements.Confidential.Insts.CoreCloneClone.clone
 clone_total Amount.Insts.CoreCloneClone.clone_total => jets.elements.Amount.Insts.CoreCloneClone.clone

@@ -772,7 +772,8 @@ private theorem btc_select (i : BitcoinId) :
     ¬ u32 i.val ≥ 428#u32 ∧
     (if u32 i.val < jets.catalog.bitcoin.JET_CHECK_LOCK_HEIGHT then (1#u32,jets.catalog.bitcoin.JET_SIG_ALL_HASH)
      else if u32 i.val < jets.catalog.bitcoin.JET_SCRIPT_CMR then (2#u32,jets.catalog.bitcoin.JET_CHECK_LOCK_HEIGHT)
-     else (3#u32,jets.catalog.bitcoin.JET_SCRIPT_CMR)) =
+     else if u32 i.val < 428#u32 then (3#u32,jets.catalog.bitcoin.JET_SCRIPT_CMR)
+     else (4#u32,428#u32)) =
       (u32 (bitcoinChapter i.val).1,u32 (bitcoinChapter i.val).2) := by
   decide +revert +kernel
 
@@ -807,39 +808,37 @@ private theorem encode_net_tail {i c b : Nat} (hc : c < 2^32) (hi : i < 2^32) (h
   obtain ⟨⟨_,_⟩,e1,he⟩ := bind_success he; obtain ⟨⟨_,_⟩,e2,he⟩ := bind_success he
   simp only [Std.uncurry,bind_tc_ok,sub,inc,e1,e2] at he ⊢; rw [he]; rfl
 
+private theorem chapter_ite (p : Prop) [Decidable p] (x y : Std.U32 × Std.U32) :
+    (if p then ok x else ok y : RustM _) = ok (if p then x else y) := by split <;> rfl
+
 theorem encode_elements_jet_code_refines (i : ElementsId) (room : Room d p (elementsJetCode i).length) :
     ∃ out, codec.encode_elements_jet_code (writer p) d (u32 i.val) =
       ok (.Ok (),writer (p+(elementsJetCode i).length),out) ∧ Writes d p (elementsJetCode i) out := by
   obtain ⟨sel,hi,hs⟩ := elem_select i
-  unfold elementsJetCode at room ⊢; unfold codec.encode_elements_jet_code
+  unfold elementsJetCode at room ⊢
+  simp only [codec.encode_elements_jet_code,codec.encode_network_code,codec.network_chapters,
+    elem_cutoff,lift,bind_tc_ok,Std.uncurry,↓reduceIte]
   by_cases h : i.val < Simplicity.CoreJet.count
   · rw [dif_pos h] at room ⊢; rw [if_pos (sel.mpr h)]; exact encode_core_jet_code_refines true ⟨_,h⟩ room
   rw [dif_neg h] at room ⊢; rw [if_neg (mt sel.mp h)]
   have hb := elem_bounds i h; obtain ⟨c,b,eq⟩ : ∃ c b, elementsChapter i.val = (c,b) := ⟨_,_,rfl⟩
   rw [eq] at hs hb room ⊢; obtain ⟨_,hc,hl,hn⟩ := hb; have hv : i.val < 471 := i.isLt
-  have pick : (if u32 i.val < jets.catalog.elements.JET_CHECK_LOCK_HEIGHT then ok (1#u32,jets.catalog.elements.JET_SIG_ALL_HASH)
-      else if u32 i.val < jets.catalog.elements.JET_ISSUANCE then ok (2#u32,jets.catalog.elements.JET_CHECK_LOCK_HEIGHT)
-      else if u32 i.val < jets.catalog.elements.JET_SCRIPT_CMR then ok (3#u32,jets.catalog.elements.JET_ISSUANCE)
-      else ok (4#u32,jets.catalog.elements.JET_SCRIPT_CMR)) = (ok (u32 c,u32 b) : RustM _) := by
-    split_ifs at hs ⊢ <;> exact congrArg ok hs
-  simp only [lift,elem_cutoff,bind_tc_ok,if_neg hi,pick,Std.uncurry]
+  simp only [if_neg hi,chapter_ite,hs,bind_tc_ok,Std.uncurry]
   exact encode_net_tail (by omega) (by omega) hl (by omega) room
 
 theorem encode_bitcoin_jet_code_refines (i : BitcoinId) (room : Room d p (bitcoinJetCode i).length) :
     ∃ out, codec.encode_bitcoin_jet_code (writer p) d (u32 i.val) =
       ok (.Ok (),writer (p+(bitcoinJetCode i).length),out) ∧ Writes d p (bitcoinJetCode i) out := by
   obtain ⟨sel,hi,hs⟩ := btc_select i
-  unfold bitcoinJetCode at room ⊢; unfold codec.encode_bitcoin_jet_code
+  unfold bitcoinJetCode at room ⊢
+  simp only [codec.encode_bitcoin_jet_code,codec.encode_network_code,codec.network_chapters,
+    btc_cutoff,lift,bind_tc_ok,Std.uncurry,Bool.false_eq_true,↓reduceIte]
   by_cases h : i.val < Simplicity.CoreJet.count
   · rw [dif_pos h] at room ⊢; rw [if_pos (sel.mpr h)]; exact encode_core_jet_code_refines true ⟨_,h⟩ room
   rw [dif_neg h] at room ⊢; rw [if_neg (mt sel.mp h)]
   have hb := btc_bounds i h; obtain ⟨c,b,eq⟩ : ∃ c b, bitcoinChapter i.val = (c,b) := ⟨_,_,rfl⟩
   rw [eq] at hs hb room ⊢; obtain ⟨_,hc,hl,hn⟩ := hb; have hv : i.val < 428 := i.isLt
-  have pick : (if u32 i.val < jets.catalog.bitcoin.JET_CHECK_LOCK_HEIGHT then ok (1#u32,jets.catalog.bitcoin.JET_SIG_ALL_HASH)
-      else if u32 i.val < jets.catalog.bitcoin.JET_SCRIPT_CMR then ok (2#u32,jets.catalog.bitcoin.JET_CHECK_LOCK_HEIGHT)
-      else ok (3#u32,jets.catalog.bitcoin.JET_SCRIPT_CMR)) = (ok (u32 c,u32 b) : RustM _) := by
-    split_ifs at hs ⊢ <;> exact congrArg ok hs
-  simp only [lift,btc_cutoff,bind_tc_ok,if_neg hi,pick,Std.uncurry]
+  simp only [if_neg hi,chapter_ite,hs,bind_tc_ok,Std.uncurry]
   exact encode_net_tail (by omega) (by omega) hl (by omega) room
 
 private theorem read_ext_prefix {c k : Nat} (hc : 1 ≤ c) (hu : c ≤ 4) (hk : 1 ≤ k) (hku : k ≤ 50)
@@ -855,17 +854,18 @@ private theorem read_ext_prefix {c k : Nat} (hc : 1 ≤ c) (hu : c ≤ 4) (hk : 
 theorem decode_elements_jet_code_refines (i : ElementsId) (h : Reads d p (elementsJetCode i)) :
     codec.decode_elements_jet_code (reader p) d =
       ok (.Ok (u32 i.val),reader (p+(elementsJetCode i).length)) := by
-  suffices he : codec.elements_code (reader p) d = ok (.Ok (u32 i.val),reader (p+(elementsJetCode i).length)) by
-    simp only [codec.decode_elements_jet_code,show (reader p).error = .None from rfl,he,bind_tc_ok,Std.uncurry]
+  suffices he : codec.network_code (reader p) d true = ok (.Ok (u32 i.val),reader (p+(elementsJetCode i).length)) by
+    simp only [codec.decode_elements_jet_code,codec.decode_network_code,show (reader p).error = .None from rfl,he,bind_tc_ok,Std.uncurry]
   by_cases hi : i.val < Simplicity.CoreJet.count
   · rw [elementsJetCode,dif_pos hi] at h ⊢; obtain ⟨hf,ht⟩ := h.split
-    simp only [codec.elements_code,read_bit (b := false) hf,bind_tc_ok,Std.uncurry,
+    simp only [codec.network_code,read_bit (b := false) hf,bind_tc_ok,Std.uncurry,
       show u32 false.toNat = 0#u32 from rfl,↓reduceIte,coreJetWireCode,List.length_append,← Nat.add_assoc]
     exact decode_core_jet_code_refines false ⟨i.val,hi⟩ ht
   have hb := elem_bounds i hi; obtain ⟨c,b,eq⟩ : ∃ c b, elementsChapter i.val = (c,b) := ⟨_,_,rfl⟩
   rw [elementsJetCode,dif_neg hi,eq] at h ⊢; rw [eq] at hb; obtain ⟨hc,hu,_,hn⟩ := hb
   obtain ⟨r1,r2,r3⟩ := read_ext_prefix hc hu (by omega) (by omega) h
-  simp only [codec.elements_code,r1,r2,r3,Std.uncurry,bind_tc_ok,if_neg (show 1#u32 ≠ 0#u32 by decide),
+  simp only [codec.network_code,codec.network_chapters,↓reduceIte,r1,r2,r3,Std.uncurry,
+    bind_tc_ok,if_neg (show 1#u32 ≠ 0#u32 by decide),
     elem_cutoff,lift,jets.catalog.elements.JET_SIG_ALL_HASH,jets.catalog.elements.JET_CHECK_LOCK_HEIGHT,
     jets.catalog.elements.JET_ISSUANCE,jets.catalog.elements.JET_SCRIPT_CMR,List.length_cons,List.length_append]
   rw [show p + ((encodeNatural c).length + (encodeNatural (i.val-b+1)).length + 1) =
@@ -880,17 +880,18 @@ theorem decode_elements_jet_code_refines (i : ElementsId) (h : Reads d p (elemen
 theorem decode_bitcoin_jet_code_refines (i : BitcoinId) (h : Reads d p (bitcoinJetCode i)) :
     codec.decode_bitcoin_jet_code (reader p) d =
       ok (.Ok (u32 i.val),reader (p+(bitcoinJetCode i).length)) := by
-  suffices he : codec.bitcoin_code (reader p) d = ok (.Ok (u32 i.val),reader (p+(bitcoinJetCode i).length)) by
-    simp only [codec.decode_bitcoin_jet_code,show (reader p).error = .None from rfl,he,bind_tc_ok,Std.uncurry]
+  suffices he : codec.network_code (reader p) d false = ok (.Ok (u32 i.val),reader (p+(bitcoinJetCode i).length)) by
+    simp only [codec.decode_bitcoin_jet_code,codec.decode_network_code,show (reader p).error = .None from rfl,he,bind_tc_ok,Std.uncurry]
   by_cases hi : i.val < Simplicity.CoreJet.count
   · rw [bitcoinJetCode,dif_pos hi] at h ⊢; obtain ⟨hf,ht⟩ := h.split
-    simp only [codec.bitcoin_code,read_bit (b := false) hf,bind_tc_ok,Std.uncurry,
+    simp only [codec.network_code,read_bit (b := false) hf,bind_tc_ok,Std.uncurry,
       show u32 false.toNat = 0#u32 from rfl,↓reduceIte,coreJetWireCode,List.length_append,← Nat.add_assoc]
     exact decode_core_jet_code_refines false ⟨i.val,hi⟩ ht
   have hb := btc_bounds i hi; obtain ⟨c,b,eq⟩ : ∃ c b, bitcoinChapter i.val = (c,b) := ⟨_,_,rfl⟩
   rw [bitcoinJetCode,dif_neg hi,eq] at h ⊢; rw [eq] at hb; obtain ⟨hc,hu,_,hn⟩ := hb
   obtain ⟨r1,r2,r3⟩ := read_ext_prefix hc (by omega) (by omega) (by omega) h
-  simp only [codec.bitcoin_code,r1,r2,r3,Std.uncurry,bind_tc_ok,if_neg (show 1#u32 ≠ 0#u32 by decide),
+  simp only [codec.network_code,codec.network_chapters,Bool.false_eq_true,↓reduceIte,r1,r2,r3,Std.uncurry,
+    bind_tc_ok,if_neg (show 1#u32 ≠ 0#u32 by decide),
     btc_cutoff,lift,jets.catalog.bitcoin.JET_SIG_ALL_HASH,jets.catalog.bitcoin.JET_CHECK_LOCK_HEIGHT,
     jets.catalog.bitcoin.JET_SCRIPT_CMR,List.length_cons,List.length_append]
   rw [show p + ((encodeNatural c).length + (encodeNatural (i.val-b+1)).length + 1) =
@@ -940,15 +941,16 @@ private theorem ext_consumed {v c n : Std.U32} {t u z : codec.BitReader} (nz : v
   have one : v.val = 1 := by change v.val < 2 at vb; have : v.val ≠ 0 := fun e => nz (UScalar.eq_of_val_eq e); omega
   rw [one] at tag; exact ⟨np,nu,tag.append (cb.append nb)⟩
 
-private theorem elements_code_sound (he : codec.elements_code r d = ok (.Ok id,s)) :
+private theorem elements_code_sound (he : codec.network_code r d true = ok (.Ok id,s)) :
     ∃ i : ElementsId, id = u32 i.val ∧ Consumes d r (elementsJetCode i) s := by
-  unfold codec.elements_code at he; obtain ⟨⟨v,t⟩,hv,he⟩ := bind_success he; dsimp only [Std.uncurry] at he
+  unfold codec.network_code at he; obtain ⟨⟨v,t⟩,hv,he⟩ := bind_success he; dsimp only [Std.uncurry] at he
   split at he
   · subst v; obtain ⟨j,hi,hc⟩ := decode_core_jet_code_sound he
     refine ⟨⟨j.val,lt_trans j.isLt (by decide)⟩,hi,?_⟩
     rw [elementsJetCode,dif_pos j.isLt]; exact (bits_consumed hv hc.clean).2.append hc
   rename_i nz; obtain ⟨⟨c,u⟩,hc,he⟩ := bind_success he; obtain ⟨⟨n,z⟩,hn,he⟩ := bind_success he
-  simp only [Std.uncurry,lift,elem_cutoff,bind_tc_ok,jets.catalog.elements.JET_SIG_ALL_HASH,
+  simp only [codec.network_chapters,↓reduceIte,Std.uncurry,lift,elem_cutoff,bind_tc_ok,
+    jets.catalog.elements.JET_SIG_ALL_HASH,
     jets.catalog.elements.JET_CHECK_LOCK_HEIGHT,jets.catalog.elements.JET_ISSUANCE,
     jets.catalog.elements.JET_SCRIPT_CMR] at he
   have clean : z.error = .None := by cases hz : z.error; rfl; simp only [hz] at he; split at he <;> cases he
@@ -969,15 +971,16 @@ private theorem elements_code_sound (he : codec.elements_code r d = ok (.Ok id,s
   rw [eq] at lower; simp only [elementsJetCode,Simplicity.CoreJet.count,dif_neg (Nat.not_lt.mpr lo),eq]
   rwa [show id.val-(id.val+1-n.val)+1 = n.val by omega]
 
-private theorem bitcoin_code_sound (he : codec.bitcoin_code r d = ok (.Ok id,s)) :
+private theorem bitcoin_code_sound (he : codec.network_code r d false = ok (.Ok id,s)) :
     ∃ i : BitcoinId, id = u32 i.val ∧ Consumes d r (bitcoinJetCode i) s := by
-  unfold codec.bitcoin_code at he; obtain ⟨⟨v,t⟩,hv,he⟩ := bind_success he; dsimp only [Std.uncurry] at he
+  unfold codec.network_code at he; obtain ⟨⟨v,t⟩,hv,he⟩ := bind_success he; dsimp only [Std.uncurry] at he
   split at he
   · subst v; obtain ⟨j,hi,hc⟩ := decode_core_jet_code_sound he
     refine ⟨⟨j.val,lt_trans j.isLt (by decide)⟩,hi,?_⟩
     rw [bitcoinJetCode,dif_pos j.isLt]; exact (bits_consumed hv hc.clean).2.append hc
   rename_i nz; obtain ⟨⟨c,u⟩,hc,he⟩ := bind_success he; obtain ⟨⟨n,z⟩,hn,he⟩ := bind_success he
-  simp only [Std.uncurry,lift,btc_cutoff,bind_tc_ok,jets.catalog.bitcoin.JET_SIG_ALL_HASH,
+  simp only [codec.network_chapters,Bool.false_eq_true,↓reduceIte,Std.uncurry,lift,btc_cutoff,bind_tc_ok,
+    jets.catalog.bitcoin.JET_SIG_ALL_HASH,
     jets.catalog.bitcoin.JET_CHECK_LOCK_HEIGHT,jets.catalog.bitcoin.JET_SCRIPT_CMR] at he
   have clean : z.error = .None := by cases hz : z.error; rfl; simp only [hz] at he; split at he <;> cases he
   obtain ⟨np,nu,cons⟩ := ext_consumed nz hv hc hn clean
@@ -990,6 +993,7 @@ private theorem bitcoin_code_sound (he : codec.bitcoin_code r d = ok (.Ok id,s))
     · obtain ⟨e,h1,h2⟩ := net_bounds 401 428 (by decide) (by decide) np nu he
       rw [bitcoinChapter,if_neg (by omega),if_neg (by omega)]; exact ⟨e,by omega,h2,Prod.ext rfl (by dsimp; omega)⟩
     · cases he
+    · cases he
   obtain ⟨rfl,lo,hi,eq⟩ := hx; refine ⟨⟨id.val,hi⟩,eq32 rfl,?_⟩
   have lower : 368 ≤ (bitcoinChapter id.val).2 := by unfold bitcoinChapter; split_ifs <;> decide
   rw [eq] at lower; simp only [bitcoinJetCode,Simplicity.CoreJet.count,dif_neg (Nat.not_lt.mpr lo),eq]
@@ -997,14 +1001,14 @@ private theorem bitcoin_code_sound (he : codec.bitcoin_code r d = ok (.Ok id,s))
 
 theorem decode_elements_jet_code_sound (he : codec.decode_elements_jet_code r d = ok (.Ok id,s)) :
     ∃ i : ElementsId, id = u32 i.val ∧ Consumes d r (elementsJetCode i) s := by
-  unfold codec.decode_elements_jet_code at he; split at he
+  unfold codec.decode_elements_jet_code codec.decode_network_code at he; split at he
   · obtain ⟨⟨res,_⟩,hb,he⟩ := bind_success he; dsimp only [Std.uncurry] at he
     cases res with | Ok _ => cases he; exact elements_code_sound hb | Err _ => exact (reject_net_err he).elim
   · cases he
 
 theorem decode_bitcoin_jet_code_sound (he : codec.decode_bitcoin_jet_code r d = ok (.Ok id,s)) :
     ∃ i : BitcoinId, id = u32 i.val ∧ Consumes d r (bitcoinJetCode i) s := by
-  unfold codec.decode_bitcoin_jet_code at he; split at he
+  unfold codec.decode_bitcoin_jet_code codec.decode_network_code at he; split at he
   · obtain ⟨⟨res,_⟩,hb,he⟩ := bind_success he; dsimp only [Std.uncurry] at he
     cases res with | Ok _ => cases he; exact bitcoin_code_sound hb | Err _ => exact (reject_net_err he).elim
   · cases he

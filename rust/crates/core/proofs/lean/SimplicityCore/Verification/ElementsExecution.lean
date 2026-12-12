@@ -25,7 +25,7 @@ private def currentField (id : Std.U32) (c : Cells) (w : Std.U32) (env : Element
   let len ← core.slice.Slice.len env.cache.tx.inputs
   if i >= len then ok (.Err .Failed,c)
   else
-    let delta ← JET_INPUT_PEGIN - JET_CURRENT_PEGIN
+    let delta ← JET_INPUT_PEGIN - 436#u32
     let field ← core.num.U32.wrapping_add id delta
     let row ← Slice.index_usize env.cache.tx.inputs i
     write_input field c w row
@@ -35,7 +35,7 @@ private theorem current_eq (id : Std.U32) (hv : env.ix.val < env.cache.tx.inputs
       write_input ⟨id.bv+15⟩ c w env.cache.tx.inputs.val[env.ix.val] := by
   simp only [currentField,lift,slice_len_ok,bind_tc_ok,ge_iff_le,UScalar.le_equiv,
     U32.cast_Usize_val_eq,Slice.len_val,if_neg (Nat.not_le_of_lt hv),
-    slice_index_eq _ (U32.cast_Usize_val_eq _) hv,JET_INPUT_PEGIN,JET_CURRENT_PEGIN,
+    slice_index_eq _ (U32.cast_Usize_val_eq _) hv,JET_INPUT_PEGIN,
     show 451#u32 - 436#u32 = ok 15#u32 from rfl,u32_wrap_add]
   rfl
 
@@ -51,6 +51,13 @@ theorem execute_refines {A B} (j : ElementsJet A B) (ext : 368 ≤ j.id)
   rcases d with ⟨src,tgt,n,m⟩
   change n.val = A.bitSize at hd
   cases j
+  case outputNullDatum => exact datum_result ⟨src,tgt,n,m⟩ h x.1 x.2 hr hw hin
+  case totalFee => exact fee_result ⟨src,tgt,n,m⟩ h x hr hw hin
+  all_goals simp only [execute,JET_OUTPOINT_HASH,JET_NONCE_HASH,JET_ANNEX_HASH,JET_BUILD_TAPLEAF_SIMPLICITY,
+    JET_BUILD_TAPTWEAK,JET_CALCULATE_ISSUANCE_ENTROPY,JET_CALCULATE_CONFIDENTIAL_TOKEN,
+    JET_TOTAL_FEE,JET_CURRENT_ISSUANCE_TOKEN_PROOF,JET_CHECK_LOCK_HEIGHT,
+    JET_BROKEN_DO_NOT_USE_CHECK_LOCK_DURATION,JET_TX_LOCK_HEIGHT,JET_TX_IS_FINAL,JET_CURRENT_INDEX,
+    JET_LOCK_TIME,JET_TAPLEAF_VERSION,JET_VERSION,JET_OUTPUT_NULL_DATUM,JET_CURRENT_PEGIN]
   case core op => exact absurd ext (Nat.not_le_of_lt op.id_lt)
   case' sigAllHash | txHash | tapEnvHash | outputsHash | inputsHash | issuancesHash |
       inputUtxosHash | outputAmountsHash | outputScriptsHash | outputNoncesHash |
@@ -75,8 +82,6 @@ theorem execute_refines {A B} (j : ElementsJet A B) (ext : 368 ≤ j.id)
   case assetAmountHash => exact value_context x.1 x.2.1 x.2.2 hr hw hin
   case nonceHash => exact nonce_context x.1 x.2 hr hw hin
   case annexHash => exact annex_hash_refines x.1 x.2 hr hw hin
-  case outputNullDatum => exact datum_result _ h x.1 x.2 hr hw hin
-  case totalFee => exact fee_result _ h x hr hw hin
   case calculateIssuanceEntropy => exact entropy_result (env := env) x.1.1 x.1.2 x.2 hr hw hin
   case buildTapleafSimplicity =>
     obtain ⟨a,ea,ha⟩ := read_hash_refines (x := x) hr hin
@@ -180,73 +185,15 @@ theorem execute_refines {A B} (j : ElementsJet A B) (ext : 368 ≤ j.id)
       inputAnnexHash | inputScriptSigHash | reissuanceBlinding | newIssuanceContract |
       reissuanceEntropy | issuanceAssetAmount | issuanceTokenAmount | issuanceAssetProof |
       issuanceTokenProof =>
-    have en : n = 32#u32 := UScalar.eq_of_val_eq hd
+    have en : n = width .w32 := UScalar.eq_of_val_eq hd
     subst n
+    simp (config := { decide := true }) only [jets.catalog.in_group,bind_tc_ok,↓reduceIte,lift,
+      read_uint_refines .w32 x hr hin]
   case' tappath =>
-    have en : n = 8#u32 := UScalar.eq_of_val_eq hd
+    have en : n = width .w8 := UScalar.eq_of_val_eq hd
     subst n
-  case' outputHash =>
-    change JetResult c w (withWord c r 32#u32 (fun y => indexed 375#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
-  case' inputHash =>
-    change JetResult c w (withWord c r 32#u32 (fun y => indexed 381#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
-  case' issuanceHash =>
-    change JetResult c w (withWord c r 32#u32 (fun y => indexed 386#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
-  case' inputUtxoHash =>
-    change JetResult c w (withWord c r 32#u32 (fun y => indexed 391#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
-  case' issuance =>
-    change JetResult c w (withWord c r 32#u32 (fun y => indexed 412#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
-  case' issuanceAsset =>
-    change JetResult c w (withWord c r 32#u32 (fun y => indexed 413#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
-  case' issuanceToken =>
-    change JetResult c w (withWord c r 32#u32 (fun y => indexed 414#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
-  case' issuanceEntropy =>
-    change JetResult c w (withWord c r 32#u32 (fun y => indexed 415#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
-  case' outputAsset =>
-    change JetResult c w (withWord c r 32#u32 (fun y => indexed 427#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
-  case' outputAmount =>
-    change JetResult c w (withWord c r 32#u32 (fun y => indexed 428#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
-  case' outputNonce =>
-    change JetResult c w (withWord c r 32#u32 (fun y => indexed 429#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
-  case' outputScriptHash =>
-    change JetResult c w (withWord c r 32#u32 (fun y => indexed 430#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
-  case' outputIsFee =>
-    change JetResult c w (withWord c r 32#u32 (fun y => indexed 432#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
-  case' outputSurjectionProof =>
-    change JetResult c w (withWord c r 32#u32 (fun y => indexed 433#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
-  case' outputRangeProof =>
-    change JetResult c w (withWord c r 32#u32 (fun y => indexed 434#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
-  case' inputPegin =>
-    change JetResult c w (withWord c r 32#u32 (fun y => indexed 451#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
-  case' inputPrevOutpoint =>
-    change JetResult c w (withWord c r 32#u32 (fun y => indexed 452#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
-  case' inputAsset =>
-    change JetResult c w (withWord c r 32#u32 (fun y => indexed 453#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
-  case' inputAmount =>
-    change JetResult c w (withWord c r 32#u32 (fun y => indexed 454#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
-  case' inputScriptHash =>
-    change JetResult c w (withWord c r 32#u32 (fun y => indexed 455#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
-  case' inputSequence =>
-    change JetResult c w (withWord c r 32#u32 (fun y => indexed 456#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
-  case' inputAnnexHash =>
-    change JetResult c w (withWord c r 32#u32 (fun y => indexed 457#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
-  case' inputScriptSigHash =>
-    change JetResult c w (withWord c r 32#u32 (fun y => indexed 458#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
-  case' reissuanceBlinding =>
-    change JetResult c w (withWord c r 32#u32 (fun y => indexed 459#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
-  case' newIssuanceContract =>
-    change JetResult c w (withWord c r 32#u32 (fun y => indexed 460#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
-  case' reissuanceEntropy =>
-    change JetResult c w (withWord c r 32#u32 (fun y => indexed 461#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
-  case' issuanceAssetAmount =>
-    change JetResult c w (withWord c r 32#u32 (fun y => indexed 462#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
-  case' issuanceTokenAmount =>
-    change JetResult c w (withWord c r 32#u32 (fun y => indexed 463#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
-  case' issuanceAssetProof =>
-    change JetResult c w (withWord c r 32#u32 (fun y => indexed 464#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
-  case' issuanceTokenProof =>
-    change JetResult c w (withWord c r 32#u32 (fun y => indexed 465#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
-  case' tappath =>
-    change JetResult c w (withWord c r 8#u32 (fun y => indexed 467#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
+    simp (config := { decide := true }) only [jets.catalog.in_group,bind_tc_ok,↓reduceIte,lift,
+      read_uint_refines .w8 x hr hin]
   all_goals simp only [ElementsJet.eval,cur,Option.map_some,current_eq _ hv]
   case currentPegin | currentAnnexHash => exact write_opt_refines _ hw
   case currentPrevOutpoint => exact write_outpoint _ hw
@@ -261,7 +208,7 @@ theorem execute_refines {A B} (j : ElementsJet A B) (ext : 368 ≤ j.id)
   case currentScriptHash | currentScriptSigHash | currentIssuanceAssetProof | currentIssuanceTokenProof =>
     exact write_hash_refines _ hw
   all_goals
-    first | rw [withWord_eq .w32 x rfl hr hin] | rw [withWord_eq .w8 x rfl hr hin]
+    simp only [elementsJetId,ElementsJet.id,ElementsJet.ctorIdx,Nat.reduceAdd]
     simp only [runView,cacheView,transaction,tapView,JetResult]
     first
       | rw [show (CoreJet.toU32 x).toNat = _ from (index_val .w32 (BitWidth.w32.read x) (by decide)).symm]

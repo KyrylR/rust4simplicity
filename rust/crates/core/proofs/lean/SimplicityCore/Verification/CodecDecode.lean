@@ -115,8 +115,7 @@ theorem decode_record_tag {mode profile i hidden used node hidden' used'}
       ok (.Ok node,r',hidden',used')) : ValidTag profile (record node) := by
   have span := decode_record_span run
   obtain ⟨tag,r1,ht,ht',_⟩ := tag_bound r d
-  simp only [codec.decode_record,ht,bind_tc_ok,Std.uncurry,
-    show 0#u32 ≤ tag from Nat.zero_le _,↓reduceIte] at run
+  simp only [codec.decode_record,ht,bind_tc_ok,Std.uncurry] at run
   split at run
   · rename_i h
     obtain ⟨_,_,run⟩ := bind_success run
@@ -471,8 +470,7 @@ theorem record_replay (hu : u.val < U32.max)
     (run : codec.decode_record r d mode net i h u = ok (.Ok n,s,h',u')) :
     Replays d r s mode net i n h h' u u' := by
   obtain ⟨tag,t,he,ha,ht⟩ := tag_bound r d
-  simp only [codec.decode_record,he,bind_tc_ok,Std.uncurry,
-    show 0#u32 ≤ tag from Nat.zero_le _,↓reduceIte] at run
+  simp only [codec.decode_record,he,bind_tc_ok,Std.uncurry] at run
   split at run
   · rename_i h7
     obtain ⟨⟨l,v⟩,hl,run⟩ := bind_success run

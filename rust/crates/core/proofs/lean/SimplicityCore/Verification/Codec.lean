@@ -114,26 +114,26 @@ wire_total digest_total a b => codec.digest
 wire_total child_total a b c => codec.child
 wire_total read_tag_total a b => codec.read_tag
 clone_total Profile.Insts.CoreCloneClone.clone_total => codec.Profile.Insts.CoreCloneClone.clone
+wire_total network_chapters_total e => codec.network_chapters
+wire_total encode_network_code_total a b c e => codec.encode_network_code
 wire_total encode_bitcoin_jet_code_total a b c => codec.encode_bitcoin_jet_code
-
-local macro "net_code_total " n:ident " => " fn:ident : command =>
-  `(@[step] theorem $n r d : $fn r d ⦃ fun _ => True ⦄ := by
-    obtain ⟨⟨i, r₁⟩, hi, _⟩ := WP.spec_imp_exists (BitReader.bits_total r d 1#u32)
-    obtain ⟨⟨ch, r₂⟩, hc, _⟩ := WP.spec_imp_exists (natural_total r₁ d)
-    obtain ⟨⟨_, r₃⟩, hn, _⟩ := WP.spec_imp_exists (natural_total r₂ d)
-    unfold $fn
-    simp only [hi, hc, hn, bind_tc_ok, Std.uncurry]
-    split
-    · exact decode_core_jet_code_total _ _ _
-    rcases ch with ⟨v⟩; split <;> cases he : r₃.error <;> wire_steps)
-
-net_code_total bitcoin_code_total => codec.bitcoin_code
 wire_total encode_elements_jet_code_total a b c => codec.encode_elements_jet_code
-net_code_total elements_code_total => codec.elements_code
+
+@[step] theorem network_code_total r d e : codec.network_code r d e ⦃ fun _ => True ⦄ := by
+  obtain ⟨⟨i, r₁⟩, hi, _⟩ := WP.spec_imp_exists (BitReader.bits_total r d 1#u32)
+  obtain ⟨⟨ch, r₂⟩, hc, _⟩ := WP.spec_imp_exists (natural_total r₁ d)
+  obtain ⟨⟨_, r₃⟩, hn, _⟩ := WP.spec_imp_exists (natural_total r₂ d)
+  obtain ⟨⟨_,_,_,_,_⟩, bounds, _⟩ := WP.spec_imp_exists (network_chapters_total e)
+  simp only [codec.network_code, hi, hc, hn, bounds, bind_tc_ok, Std.uncurry]
+  split
+  · exact decode_core_jet_code_total _ _ _
+  rcases ch with ⟨v⟩; split <;> cases he : r₃.error <;> wire_steps
+
 wire_loop compare_code_loop_total a b c d e => codec.compare_code_loop codec.compare_code_loop.body | (fun (_, _, n) => n.val)
 wire_total compare_code_total a b c d => codec.compare_code
 wire_loop reject_network_code_loop_total a b c d e f g => codec.reject_network_code_loop codec.reject_network_code_loop.body | (fun (_, _, n, _) => n.val)
 wire_total reject_network_code_total a b c d => codec.reject_network_code
+wire_total decode_network_code_total a b e => codec.decode_network_code
 wire_total decode_bitcoin_jet_code_total a b => codec.decode_bitcoin_jet_code
 wire_total decode_elements_jet_code_total a b => codec.decode_elements_jet_code
 

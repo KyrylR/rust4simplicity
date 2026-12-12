@@ -506,96 +506,55 @@ private theorem MeasureBound.disconnect_bracket (m : ShapeMeasure)
 
 /-! ### Cell and frame bound soundness (all 16 combinators) -/
 
-private theorem translate_cells_bound {J : Ty → Ty → Type} {Env : Type}
-    (js : JetSem J Env) (env : Env) :
-    {A B : Ty} → (t : Term J A B) →
-      MeasureBound runStateCells (translate js env t) (extraCells t) 0
-  | _, _, .iden => MeasureBound.copy cellsMeasure _
-  | _, _, .unit => MeasureBound.nop cellsMeasure
-  | _, _, .injl t =>
-      ((MeasureBound.write cellsMeasure false).zero_seq
-        (MeasureBound.skip cellsMeasure _)).zero_seq (translate_cells_bound js env t)
-  | _, _, .injr t =>
-      ((MeasureBound.write cellsMeasure true).zero_seq
-        (MeasureBound.skip cellsMeasure _)).zero_seq (translate_cells_bound js env t)
-  | _, _, .take t => translate_cells_bound js env t
-  | _, _, .drop t => MeasureBound.bump cellsMeasure _ (translate_cells_bound js env t)
-  | _, _, .comp s t =>
-      MeasureBound.comp_bracket cellsMeasure
-        (translate_cells_bound js env s) (translate_cells_bound js env t)
-        (fun h => translate_preserves_cells js env (.comp s t) h)
-  | _, _, .case s t =>
-      ((MeasureBound.bump cellsMeasure _ (translate_cells_bound js env s)).branch
-        (MeasureBound.bump cellsMeasure _ (translate_cells_bound js env t))).weaken
-        (Nat.le_refl _) (by omega)
-  | _, _, .assertl s _ =>
-      ((MeasureBound.bump cellsMeasure _ (translate_cells_bound js env s)).branch
-        (MeasureBound.abort cellsMeasure)).weaken
-        (by simp only [extraCells]; omega) (by omega)
-  | _, _, .assertr _ t =>
-      ((MeasureBound.abort cellsMeasure).branch
-        (MeasureBound.bump cellsMeasure _ (translate_cells_bound js env t))).weaken
-        (by simp only [extraCells]; omega) (by omega)
-  | _, _, .pair s t =>
-      ((translate_cells_bound js env s).seq (translate_cells_bound js env t)).weaken
-        (by simp only [extraCells]; omega) (by omega)
-  | A, .prod B _, .disconnect (C := C) s t =>
-      (MeasureBound.disconnect_bracket cellsMeasure
-        (translate_cells_bound js env s) (translate_cells_bound js env t)
-        (fun h => translate_preserves_cells js env (.disconnect s t) h)).weaken
-        (by
-          simp only [extraCells, cellsMeasure, id, Ty.bitSize, Ty.word_bitSize]
-          omega)
-        (Nat.le_refl 0)
-  | _, _, .witness _ =>
-      (MeasureBound.writeCells cellsMeasure _).weaken (Nat.zero_le _) (Nat.le_refl 0)
-  | _, _, .fail _ _ => MeasureBound.abort cellsMeasure
-  | _, _, .word _ _ => MeasureBound.writeCells cellsMeasure _
-  | _, _, .jet _ => MeasureBound.callJet cellsMeasure _ _ _
+private inductive Resource where
+  | cells
+  | frames
 
-private theorem translate_frames_bound {J : Ty → Ty → Type} {Env : Type}
-    (js : JetSem J Env) (env : Env) :
-    {A B : Ty} → (t : Term J A B) →
-      MeasureBound runStateFrames (translate js env t) (extraFrames t) 0
-  | _, _, .iden => MeasureBound.copy framesMeasure _
-  | _, _, .unit => MeasureBound.nop framesMeasure
-  | _, _, .injl t =>
-      ((MeasureBound.write framesMeasure false).zero_seq
-        (MeasureBound.skip framesMeasure _)).zero_seq (translate_frames_bound js env t)
-  | _, _, .injr t =>
-      ((MeasureBound.write framesMeasure true).zero_seq
-        (MeasureBound.skip framesMeasure _)).zero_seq (translate_frames_bound js env t)
-  | _, _, .take t => translate_frames_bound js env t
-  | _, _, .drop t => MeasureBound.bump framesMeasure _ (translate_frames_bound js env t)
-  | _, _, .comp s t =>
-      MeasureBound.comp_bracket framesMeasure
-        (translate_frames_bound js env s) (translate_frames_bound js env t)
-        (fun h => translate_preserves_frames js env (.comp s t) h)
-  | _, _, .case s t =>
-      ((MeasureBound.bump framesMeasure _ (translate_frames_bound js env s)).branch
-        (MeasureBound.bump framesMeasure _ (translate_frames_bound js env t))).weaken
-        (Nat.le_refl _) (by omega)
-  | _, _, .assertl s _ =>
-      ((MeasureBound.bump framesMeasure _ (translate_frames_bound js env s)).branch
-        (MeasureBound.abort framesMeasure)).weaken
-        (by simp only [extraFrames]; omega) (by omega)
-  | _, _, .assertr _ t =>
-      ((MeasureBound.abort framesMeasure).branch
-        (MeasureBound.bump framesMeasure _ (translate_frames_bound js env t))).weaken
-        (by simp only [extraFrames]; omega) (by omega)
-  | _, _, .pair s t =>
-      ((translate_frames_bound js env s).seq (translate_frames_bound js env t)).weaken
-        (by simp only [extraFrames]; omega) (by omega)
-  | _, _, .disconnect s t =>
-      (MeasureBound.disconnect_bracket framesMeasure
-        (translate_frames_bound js env s) (translate_frames_bound js env t)
-        (fun h => translate_preserves_frames js env (.disconnect s t) h)).weaken
-        (by simp only [extraFrames, framesMeasure]; omega)
-        (Nat.le_refl 0)
-  | _, _, .witness _ => MeasureBound.writeCells framesMeasure _
-  | _, _, .fail _ _ => MeasureBound.abort framesMeasure
-  | _, _, .word _ _ => MeasureBound.writeCells framesMeasure _
-  | _, _, .jet _ => MeasureBound.callJet framesMeasure _ _ _
+private def Resource.measure : Resource → ShapeMeasure
+  | .cells => cellsMeasure
+  | .frames => framesMeasure
+
+private def Resource.extra {J : Ty → Ty → Type} {A B : Ty} (r : Resource) (t : Term J A B) :=
+  match r with
+  | .cells => extraCells t
+  | .frames => extraFrames t
+
+private theorem translate_bound {J : Ty → Ty → Type} {Env : Type}
+    (js : JetSem J Env) (env : Env) (r : Resource) {A B : Ty} (t : Term J A B) :
+    MeasureBound r.measure.val (translate js env t) (r.extra t) 0 := by
+  induction t with
+  | iden => cases r <;> exact MeasureBound.copy _ _
+  | unit => cases r <;> exact MeasureBound.nop _
+  | injl _ ih | injr _ ih =>
+    cases r <;> exact ((MeasureBound.write _ _).zero_seq (MeasureBound.skip _ _)).zero_seq ih
+  | take _ ih => cases r <;> exact ih
+  | drop _ ih => cases r <;> exact MeasureBound.bump _ _ ih
+  | comp s t hs ht =>
+    have h := MeasureBound.comp_bracket r.measure hs ht
+      (fun h => r.measure.of_shape (translate_preserves_shape js env (.comp s t) h).symm)
+    cases r <;> exact h
+  | case _ _ hs ht =>
+    cases r <;> exact ((MeasureBound.bump _ _ hs).branch
+      (MeasureBound.bump _ _ ht)).weaken (Nat.le_refl _) (by omega)
+  | assertl _ _ hs =>
+    cases r <;> exact ((MeasureBound.bump _ _ hs).branch
+      (MeasureBound.abort _)).weaken (by simp [Resource.extra, extraCells, extraFrames]) (by omega)
+  | assertr _ _ ht =>
+    cases r <;> exact ((MeasureBound.abort _).branch
+      (MeasureBound.bump _ _ ht)).weaken (by simp [Resource.extra, extraCells, extraFrames]) (by omega)
+  | pair _ _ hs ht =>
+    cases r <;> exact (hs.seq ht).weaken (by simp [Resource.extra, extraCells, extraFrames]) (by omega)
+  | disconnect s t hs ht =>
+    have h := MeasureBound.disconnect_bracket r.measure hs ht
+      (fun h => r.measure.of_shape (translate_preserves_shape js env (.disconnect s t) h).symm)
+    cases r <;> exact h.weaken (by
+      simp only [Resource.extra, Resource.measure, extraCells, extraFrames, cellsMeasure,
+        framesMeasure, id, Ty.bitSize, Ty.word_bitSize]
+      omega) (Nat.le_refl 0)
+  | witness _ => exact (MeasureBound.writeCells r.measure _).weaken (Nat.zero_le _) (Nat.le_refl 0)
+  | fail _ _ => cases r <;> exact MeasureBound.abort _
+  | word _ _ => cases r <;> exact MeasureBound.writeCells _ _
+  | jet _ => cases r <;> exact MeasureBound.callJet _ _ _ _
 
 /-- **Cell-Bound Soundness (all 16 combinators, Coq `StaticAnalysis.MaximumMemory` parity)**:
 every intermediate or final `RunState` visited during execution of `translate js env t` from
@@ -605,7 +564,7 @@ theorem cellBound_correct {J : Ty → Ty → Type} {Env : Type} (js : JetSem J E
     {A B : Ty} (t : Term J A B) {s u : RunState}
     (h : Visited (translate js env t) s u) :
     runStateCells u ≤ runStateCells s + extraCells t :=
-  (translate_cells_bound js env t).visited h
+  (translate_bound js env .cells t).visited h
 
 /-- **Frame-Bound Soundness (all 16 combinators)**:
 every intermediate or final `RunState` visited during execution of `translate js env t` from
@@ -615,7 +574,7 @@ theorem frameBound_correct {J : Ty → Ty → Type} {Env : Type} (js : JetSem J 
     {A B : Ty} (t : Term J A B) {s u : RunState}
     (h : Visited (translate js env t) s u) :
     runStateFrames u ≤ runStateFrames s + extraFrames t :=
-  (translate_frames_bound js env t).visited h
+  (translate_bound js env .frames t).visited h
 
 /-! ### Dynamic operational cost model and `costBound_correct` -/
 

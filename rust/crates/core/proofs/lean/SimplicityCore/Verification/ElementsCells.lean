@@ -583,7 +583,13 @@ theorem datum_result (d : jets.catalog.Extension) (h : ElementsRunWf env)
   rw [U32.cast_Usize_val_eq,U32.cast_Usize_val_eq,
     show i.val = (CoreJet.toU32 x).toNat from congrArg BitVec.toNat hi,
     show j.val = (CoreJet.toU32 y).toNat from congrArg BitVec.toNat hj] at datum
-  simp (config := { decide := true }) only [execute,ei,ep,ej,bind_tc_ok,lift]; exact datum
+  simp (config := { decide := true }) only [execute,jets.catalog.in_group,ei,ep,ej,bind_tc_ok,lift,↓reduceIte,
+    JET_OUTPOINT_HASH,JET_NONCE_HASH,JET_ANNEX_HASH,JET_BUILD_TAPLEAF_SIMPLICITY,
+    JET_BUILD_TAPTWEAK,JET_CALCULATE_ISSUANCE_ENTROPY,JET_CALCULATE_CONFIDENTIAL_TOKEN,
+    JET_TOTAL_FEE,JET_CHECK_LOCK_HEIGHT,
+    JET_BROKEN_DO_NOT_USE_CHECK_LOCK_DURATION,JET_TX_LOCK_HEIGHT,JET_TX_IS_FINAL,JET_CURRENT_INDEX,
+    JET_LOCK_TIME,JET_TAPLEAF_VERSION,JET_VERSION,JET_OUTPUT_NULL_DATUM,JET_CURRENT_PEGIN]
+  exact datum
 
 theorem fee_result (d : jets.catalog.Extension) (h : ElementsRunWf env)
     (x : (Ty.word 8).Sem) (hr : Fits c r 256) (hw : Fits c w 64) (hin : CellsMatch c r.val (encode x)) :
@@ -591,7 +597,11 @@ theorem fee_result (d : jets.catalog.Extension) (h : ElementsRunWf env)
   obtain ⟨a,ea,ha⟩ := read_hash_refines hr hin
   obtain ⟨v,ev,hv⟩ := WP.spec_imp_exists (total_fee_refines _ _ a _ h.prepared.capacity h.prepared.table)
   rw [ha] at hv; have out := write64 v hw; rw [hv] at out
-  simp (config := { decide := true }) only [execute,ea,ev,bind_tc_ok]; exact out
+  simp (config := { decide := true }) only [execute,jets.catalog.in_group,ea,ev,bind_tc_ok,↓reduceIte,
+    JET_OUTPOINT_HASH,JET_NONCE_HASH,JET_ANNEX_HASH,JET_BUILD_TAPLEAF_SIMPLICITY,
+    JET_BUILD_TAPTWEAK,JET_CALCULATE_ISSUANCE_ENTROPY,JET_CALCULATE_CONFIDENTIAL_TOKEN,
+    JET_TOTAL_FEE]
+  exact out
 
 theorem entropy_result (t : (Ty.word 8).Sem) (v : (Ty.word 5).Sem) (b : (Ty.word 8).Sem)
     (hr : Fits c r 544) (hw : Fits c w 256) (hin : CellsMatch c r.val ((encode t ++ encode v) ++ encode b)) :

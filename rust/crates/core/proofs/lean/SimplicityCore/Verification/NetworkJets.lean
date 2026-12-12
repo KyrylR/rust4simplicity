@@ -197,23 +197,31 @@ private theorem core_count_cast : UScalar.cast .U32 jets.catalog.CORE_JET_COUNT 
 
 theorem ext_index_ok {n : Std.Usize} (exts : Array jets.catalog.Extension n) {id : Std.U32}
     (hlo : 368 ≤ id.val) (hhi : id.val - 368 < n.val) :
-    (do
-      let i ← lift (UScalar.cast .U32 jets.catalog.CORE_JET_COUNT)
-      let i1 ← core.num.U32.wrapping_sub id i
-      let idx ← lift (UScalar.cast .Usize i1)
-      let s ← lift (Array.to_slice exts)
-      let i2 ← core.slice.Slice.len s
-      if idx < i2 then do let e ← Array.index_usize exts idx; ok (core.result.Result.Ok e)
-      else ok (core.result.Result.Err jets.JetError.Unsupported)) =
+    jets.catalog.extension_at exts.to_slice id =
       ok (.Ok (exts.val[id.val - 368]'(by rw [exts.property]; exact hhi))) := by
   have sub := sub32 (x := id) (y := 368#u32) hlo
   have small : id.val - 368 < 2^32 := by have hi : id.val < 2^32 := id.hBounds; omega
   have idx : (UScalar.cast .Usize (u32 (id.val - 368))).val = id.val - 368 :=
     (U32.cast_Usize_val_eq _).trans (val32 small)
   have len : exts.to_slice.length = n.val := by change exts.val.length = _; exact exts.property
-  simp only [lift,core_count_cast,bind_tc_ok,sub,show (368#u32).val = 368 from rfl,slice_len_ok,
+  simp only [jets.catalog.extension_at,lift,core_count_cast,bind_tc_ok,sub,show (368#u32).val = 368 from rfl,slice_len_ok,
     UScalar.lt_equiv,Slice.len_val,len,idx,hhi,↓reduceIte,
-    array_index_eq exts _ (idx.trans_lt hhi)]
+    slice_index_eq exts.to_slice idx (by rw [len]; exact hhi)]
+  rfl
+
+theorem network_widths {A B : Ty} (rows : Slice jets.catalog.Extension) (id : Std.U32)
+    (base : id < 368#u32 → ∃ j : Simplicity.CoreJet A B, id = coreJetId j)
+    (ext : 368 ≤ id.val → ∃ d, jets.catalog.extension_at rows id = ok (.Ok d) ∧
+      d.input.val = A.bitSize ∧ d.output.val = B.bitSize) :
+    (∃ n, jets.catalog.network_in_bits rows id = ok (.Ok n) ∧ n.val = A.bitSize) ∧
+    (∃ n, jets.catalog.network_out_bits rows id = ok (.Ok n) ∧ n.val = B.bitSize) := by
+  simp only [jets.catalog.network_in_bits,jets.catalog.network_out_bits,lift,core_count_cast,bind_tc_ok]
+  by_cases h : id < 368#u32
+  · rw [if_pos h,if_pos h]
+    obtain ⟨j,rfl⟩ := base h
+    exact ⟨⟨_,core_jet_in_bits_refines j,rfl⟩,⟨_,core_jet_out_bits_refines j,rfl⟩⟩
+  · obtain ⟨d,ed,hi,ho⟩ := ext (Nat.le_of_not_lt h)
+    simp only [if_neg h,ed,bind_tc_ok]; exact ⟨⟨_,rfl,hi⟩,⟨_,rfl,ho⟩⟩
 
 end SimplicityCore.Verification.Jets
 
@@ -268,14 +276,11 @@ theorem extension_refines {A B} (j : BitcoinJet A B) (h : 368 ≤ j.id) :
 theorem bitcoin_widths {A B} (j : BitcoinJet A B) :
     (∃ n, bitcoin_jet_in_bits (bitcoinJetId j) = ok (.Ok n) ∧ n.val = A.bitSize) ∧
     (∃ n, bitcoin_jet_out_bits (bitcoinJetId j) = ok (.Ok n) ∧ n.val = B.bitSize) := by
-  simp only [bitcoin_jet_in_bits,bitcoin_jet_out_bits,lift,core_cutoff,bind_tc_ok]
-  by_cases h : bitcoinJetId j < 368#u32
-  · rw [if_pos h,if_pos h]
-    cases j with
-    | core op => exact ⟨⟨_,core_jet_in_bits_refines op,rfl⟩,⟨_,core_jet_out_bits_refines op,rfl⟩⟩
-    | _ => exact absurd h (by decide)
-  · obtain ⟨d,ed,hi,ho⟩ := extension_refines j (Nat.le_of_not_lt h)
-    simp only [if_neg h,ed,bind_tc_ok]; exact ⟨⟨_,rfl,hi⟩,⟨_,rfl,ho⟩⟩
+  refine network_widths (A := A) (B := B) EXTENSIONS.to_slice (bitcoinJetId j) ?_ (extension_refines j)
+  intro h
+  cases j with
+  | core op => exact ⟨op,rfl⟩
+  | _ => exact absurd h (by decide)
 
 end SimplicityCore.Verification.Bitcoin
 
@@ -330,13 +335,10 @@ theorem extension_refines {A B} (j : ElementsJet A B) (h : 368 ≤ j.id) :
 theorem elements_widths {A B} (j : ElementsJet A B) :
     (∃ n, elements_jet_in_bits (elementsJetId j) = ok (.Ok n) ∧ n.val = A.bitSize) ∧
     (∃ n, elements_jet_out_bits (elementsJetId j) = ok (.Ok n) ∧ n.val = B.bitSize) := by
-  simp only [elements_jet_in_bits,elements_jet_out_bits,lift,core_cutoff,bind_tc_ok]
-  by_cases h : elementsJetId j < 368#u32
-  · rw [if_pos h,if_pos h]
-    cases j with
-    | core op => exact ⟨⟨_,core_jet_in_bits_refines op,rfl⟩,⟨_,core_jet_out_bits_refines op,rfl⟩⟩
-    | _ => exact absurd h (by decide)
-  · obtain ⟨d,ed,hi,ho⟩ := extension_refines j (Nat.le_of_not_lt h)
-    simp only [if_neg h,ed,bind_tc_ok]; exact ⟨⟨_,rfl,hi⟩,⟨_,rfl,ho⟩⟩
+  refine network_widths (A := A) (B := B) EXTENSIONS.to_slice (elementsJetId j) ?_ (extension_refines j)
+  intro h
+  cases j with
+  | core op => exact ⟨op,rfl⟩
+  | _ => exact absurd h (by decide)
 
 end SimplicityCore.Verification.Elements

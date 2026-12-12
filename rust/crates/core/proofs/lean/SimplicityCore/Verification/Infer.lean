@@ -98,6 +98,7 @@ wire_total constrain_total a b c d e f => infer.constrain
 wire_total key_bit_total a b c d => infer.key_bit
 wire_loop descend_loop_total a b c d e f g h i => infer.descend_loop infer.descend_loop.body | (fun (_, _, n) => n.val)
 wire_total descend_total a b c d e f => infer.descend
+wire_total add_row_total a b c d e f g h i => infer.add_row
 wire_total intern_total a b c d e f g h => infer.intern
 wire_total visit_total a b c d e f g => infer.visit
 wire_loop freeze_loop_total a b c d e f g h i j => infer.freeze_loop infer.freeze_loop.body | (fun (_, _, _, _, _, _, _, _, n) => n.val)

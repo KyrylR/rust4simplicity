@@ -74,8 +74,7 @@ theorem decode_record_span {mode profile i hidden used node hidden' used'}
       ok (.Ok node,r',hidden',used')) : WordSpan d node := by
   intro htag
   obtain ⟨⟨tag,r1⟩,ht,_⟩ := WP.spec_imp_exists (read_tag_total r d)
-  simp only [codec.decode_record,ht,bind_tc_ok,Std.uncurry,
-    show 0#u32 ≤ tag from Nat.zero_le _,↓reduceIte] at he
+  simp only [codec.decode_record,ht,bind_tc_ok,Std.uncurry] at he
   split at he
   · rename_i h
     obtain ⟨_,_,he⟩ := bind_success he

@@ -364,13 +364,32 @@ theorem execute_refines {A B} (j : BitcoinJet A B) (ext : 368 ≤ j.id)
   have cur : current (runView env) = some (input (env.cache.tx.inputs.val[env.ix.val]'hv)) := by
     simp only [current,runView,cacheView,transaction,UScalar.bv_toNat,List.getElem?_map,
       List.getElem?_eq_getElem hv,Option.map_some]
+  rcases d with ⟨src,tgt,n,m⟩
+  change n.val = A.bitSize at hd
+  simp only [execute,JET_OUTPOINT_HASH,JET_ANNEX_HASH,JET_BUILD_TAPLEAF_SIMPLICITY,
+    JET_BUILD_TAPTWEAK,JET_CHECK_LOCK_HEIGHT,JET_CHECK_LOCK_DURATION,JET_TX_LOCK_HEIGHT,
+    JET_TX_IS_FINAL,JET_CURRENT_INDEX,JET_FEE,JET_TOTAL_OUTPUT_VALUE,JET_CURRENT_SCRIPT_SIG_HASH,
+    JET_TOTAL_INPUT_VALUE,JET_TAPLEAF_VERSION,JET_VERSION]
   cases j
   case core op => exact absurd ext (Nat.not_le_of_lt op.id_lt)
   case sigAllHash | txHash | tapEnvHash | outputsHash | inputsHash | inputUtxosHash |
       outputValuesHash | outputScriptsHash | inputOutpointsHash | inputSequencesHash |
       inputAnnexesHash | inputScriptSigsHash | inputValuesHash | inputScriptsHash |
       tapleafHash | tappathHash | scriptCmr | internalKey | transactionId =>
+    have en : n = 0#u32 := UScalar.eq_of_val_eq hd
+    subst n
     exact write_hash_refines _ hw
+  case' outputHash | inputHash | inputUtxoHash | outputValue | outputScriptHash |
+      inputPrevOutpoint | inputValue | inputScriptHash | inputSequence | inputAnnexHash | inputScriptSigHash =>
+    have en : n = width .w32 := UScalar.eq_of_val_eq hd
+    subst n
+    simp (config := { decide := true }) only [jets.catalog.in_group,bind_tc_ok,↓reduceIte,lift,
+      read_uint_refines .w32 x hr hin]
+  case' tappath =>
+    have en : n = width .w8 := UScalar.eq_of_val_eq hd
+    subst n
+    simp (config := { decide := true }) only [jets.catalog.in_group,bind_tc_ok,↓reduceIte,lift,
+      read_uint_refines .w8 x hr hin]
   case outpointHash => exact outpoint_hash_refines x.1 x.2.1 x.2.2 hr hw hin
   case annexHash => exact annex_hash_refines x.1 x.2 hr hw hin
   case buildTapleafSimplicity =>
@@ -401,13 +420,13 @@ theorem execute_refines {A B} (j : BitcoinJet A B) (ext : 368 ≤ j.id)
     | Ok z => rw [show _ = some _ from hz]; exact write_hash_refines z hw
     | Err e => obtain ⟨he,rfl⟩ := hz; rw [he]; rfl
   case' checkLockHeight =>
-    change JetResult c w (withWord c r d.input (fun y => scalar 392#u32 c w (UScalar.cast .U32 y) env)) _
+    change JetResult c w (withWord c r n (fun y => scalar 392#u32 c w (UScalar.cast .U32 y) env)) _
   case' checkLockTime =>
-    change JetResult c w (withWord c r d.input (fun y => scalar 393#u32 c w (UScalar.cast .U32 y) env)) _
+    change JetResult c w (withWord c r n (fun y => scalar 393#u32 c w (UScalar.cast .U32 y) env)) _
   case' checkLockDistance =>
-    change JetResult c w (withWord c r d.input (fun y => scalar 394#u32 c w (UScalar.cast .U32 y) env)) _
+    change JetResult c w (withWord c r n (fun y => scalar 394#u32 c w (UScalar.cast .U32 y) env)) _
   case' checkLockDuration =>
-    change JetResult c w (withWord c r d.input (fun y => scalar 395#u32 c w (UScalar.cast .U32 y) env)) _
+    change JetResult c w (withWord c r n (fun y => scalar 395#u32 c w (UScalar.cast .U32 y) env)) _
   case checkLockHeight | checkLockTime | checkLockDistance | checkLockDuration =>
     first | rw [withWord_eq .w32 x hd hr hin] | rw [withWord_eq .w16 x hd hr hin]
     simp only [scalar,lift,slice_len_ok,bind_tc_ok,ge_iff_le,UScalar.le_equiv,U32.cast_Usize_val_eq,
@@ -435,30 +454,6 @@ theorem execute_refines {A B} (j : BitcoinJet A B) (ext : 368 ≤ j.id)
   case' totalInputValue => change JetResult c w (scalar 423#u32 c w 0#u32 env) _
   case' tapleafVersion => change JetResult c w (scalar 424#u32 c w 0#u32 env) _
   case' version => change JetResult c w (scalar 426#u32 c w 0#u32 env) _
-  case' outputHash =>
-    change JetResult c w (withWord c r d.input (fun y => indexed 374#u32 c w env (UScalar.cast .Usize y))) _
-  case' inputHash =>
-    change JetResult c w (withWord c r d.input (fun y => indexed 377#u32 c w env (UScalar.cast .Usize y))) _
-  case' inputUtxoHash =>
-    change JetResult c w (withWord c r d.input (fun y => indexed 382#u32 c w env (UScalar.cast .Usize y))) _
-  case' outputValue =>
-    change JetResult c w (withWord c r d.input (fun y => indexed 408#u32 c w env (UScalar.cast .Usize y))) _
-  case' outputScriptHash =>
-    change JetResult c w (withWord c r d.input (fun y => indexed 409#u32 c w env (UScalar.cast .Usize y))) _
-  case' inputPrevOutpoint =>
-    change JetResult c w (withWord c r d.input (fun y => indexed 417#u32 c w env (UScalar.cast .Usize y))) _
-  case' inputValue =>
-    change JetResult c w (withWord c r d.input (fun y => indexed 418#u32 c w env (UScalar.cast .Usize y))) _
-  case' inputScriptHash =>
-    change JetResult c w (withWord c r d.input (fun y => indexed 419#u32 c w env (UScalar.cast .Usize y))) _
-  case' inputSequence =>
-    change JetResult c w (withWord c r d.input (fun y => indexed 420#u32 c w env (UScalar.cast .Usize y))) _
-  case' inputAnnexHash =>
-    change JetResult c w (withWord c r d.input (fun y => indexed 421#u32 c w env (UScalar.cast .Usize y))) _
-  case' inputScriptSigHash =>
-    change JetResult c w (withWord c r d.input (fun y => indexed 422#u32 c w env (UScalar.cast .Usize y))) _
-  case' tappath =>
-    change JetResult c w (withWord c r d.input (fun y => indexed 425#u32 c w env (UScalar.cast .Usize y))) _
   all_goals
     try
       simp only [scalar,lift,slice_len_ok,bind_tc_ok,ge_iff_le,UScalar.le_equiv,U32.cast_Usize_val_eq,
@@ -483,7 +478,7 @@ theorem execute_refines {A B} (j : BitcoinJet A B) (ext : 368 ≤ j.id)
       BitVec.setWidth_eq ..] at h8
     exact h8
   all_goals
-    first | rw [withWord_eq .w32 x hd hr hin] | rw [withWord_eq .w8 x hd hr hin]
+    simp only [bitcoinJetId,BitcoinJet.id,BitcoinJet.ctorIdx,Nat.reduceAdd]
     simp only [runView,cacheView,transaction,tapView,JetResult]
     first
       | rw [show (CoreJet.toU32 x).toNat = _ from (index_val .w32 (BitWidth.w32.read x) (by decide)).symm]
