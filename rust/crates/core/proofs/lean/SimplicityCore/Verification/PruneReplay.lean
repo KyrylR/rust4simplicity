@@ -138,7 +138,7 @@ theorem run_replays {size idx ty ns roots buf program c₀ a₀ b₀ t₀ fuel m
     have cap : size.nodes.val ≤ mask.length := by
       by_contra h
       have bad : size.nodes > Slice.len mask := by rwa [gt_iff_lt,UScalar.lt_equiv,Slice.len_val,← not_le]
-      simp only [bit_machine.exec_into_tracked,slice_len_ok,lift,bind_tc_ok,bad,↓reduceIte] at he
+      simp only [bit_machine.exec_into_tracked,bit_machine.run_tracked,slice_len_ok,lift,bind_tc_ok,bad,↓reduceIte] at he
       split_ifs at he <;> cases he
     obtain ⟨eq,tr⟩ := exec_into_tracked_erases _ _ _ _ _ _ _ _ _ _ _ _ _ _ cap he
     exact ⟨_,_,_,_,_,_,eq,zero,tr f rfl⟩
@@ -181,11 +181,9 @@ private theorem wire_count {p w net wire n hidden vs ws tr m tys tmrs nodes root
       ok (.Ok sz,vs₁,ws₁,tr₁,map,ys,ms₁,ns,rs,buf)) : sz.wire = n := by
   unfold infer.assemble at h
   obtain ⟨b,_,h⟩ := bind_success h
-  cases b <;> simp only [Bool.false_eq_true,↓reduceIte,lift,slice_len_ok,bind_tc_ok] at h
-  case' false =>
-    split at h
-    · cases h
-  all_goals
+  cases b <;> simp only [Bool.false_eq_true,↓reduceIte] at h
+  case false => cases h
+  case true =>
     obtain ⟨⟨r,_,_,_,_,_⟩,_,h⟩ := bind_success h
     cases r
     case Err => cases h

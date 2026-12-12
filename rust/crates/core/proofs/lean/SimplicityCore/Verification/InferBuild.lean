@@ -186,7 +186,7 @@ private theorem assemble_sound {mode : codec.Mode} {tree : Slice infer.Branch}
       (tys := tys) (tmrs := tmrs) wire count)
   have hr : codec.BitReader.new 0#u64 = ok (reader 0) := rfl
   have hw : codec.BitWriter.new 0#u64 = ok (writer 0) := rfl
-  simp only [infer.assemble,hcore,bind_tc_ok,↓reduceIte,he,Std.uncurry,hr,hw] at run
+  simp only [infer.assemble,infer.valid_catalog,hcore,bind_tc_ok,↓reduceIte,he,Std.uncurry,hr,hw] at run
   cases res with
   | Err _ => cases run
   | Ok l =>

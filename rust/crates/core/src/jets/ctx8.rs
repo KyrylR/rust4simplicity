@@ -8,11 +8,11 @@ use super::word::{read_uint, write_uint};
 use super::{JetError, read_be, read_bit, read_u32s_8, write_bit, write_u32s_8};
 use crate::sha256::{self, IV, compress};
 
-struct Sha256Ctx8 {
-    h: [u32; 8],
-    block: [u8; 64],
+pub(super) struct Sha256Ctx8 {
+    pub(super) h: [u32; 8],
+    pub(super) block: [u8; 64],
     // Byte count in memory. The frame stores only the complete block count.
-    bytes: u64,
+    pub(super) bytes: u64,
 }
 
 /// Stream a fixed input or a present chunk, with no message-sized scratch buffer.
@@ -64,7 +64,7 @@ fn add_buffer(
     Ok(())
 }
 
-fn read_ctx8(cells: &[u8], r: u32) -> Result<Sha256Ctx8, JetError> {
+pub(super) fn read_ctx8(cells: &[u8], r: u32) -> Result<Sha256Ctx8, JetError> {
     let blocks = match read_uint(cells, r.wrapping_add(510), 64) {
         Ok(x) => x,
         Err(e) => return Err(e),
@@ -106,7 +106,7 @@ fn write_chunk(
     Ok(())
 }
 
-fn write_ctx8(cells: &mut [u8], w: u32, ctx: &Sha256Ctx8) -> Result<(), JetError> {
+pub(super) fn write_ctx8(cells: &mut [u8], w: u32, ctx: &Sha256Ctx8) -> Result<(), JetError> {
     let mut pos = w;
     let mut off = 0u32;
     let mut chunk = 32u32;

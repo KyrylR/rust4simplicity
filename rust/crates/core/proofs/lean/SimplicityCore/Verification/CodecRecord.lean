@@ -23,7 +23,7 @@ def Replays (d : Bytes) (r s : codec.BitReader) (mode : codec.Mode) (net : Bool)
     (i : Std.U32) (n : codec.WireNode) (h h' : Slice Digest) (u u' : Std.U32) : Prop :=
   u'.val ≤ u.val + 1 ∧ ∃ xs, Consumes d r xs s ∧ xs.length ≤ 2^33 ∧
     ∀ z, Agrees h' z u'.val → Agrees h z u.val ∧
-      EmitsOk xs (fun w o => codec.encode_record w o d z mode net i n)
+      EmitsOk xs (fun w o => codec.encode_record w o d z mode (.Core net) i n)
 
 variable {d : Bytes} {r s t : codec.BitReader} {i l a u u' width : Std.U32}
   {h h' : Slice Digest} {mode : codec.Mode} {net : Bool} {n : codec.WireNode}
@@ -163,16 +163,16 @@ private theorem hidden_record {a : Digest} (hc : Consumes d r (tagBits 12) t)
     obtain ⟨hj,he⟩ := List.getElem?_eq_some_iff.mp hget
     have hge : ¬ UScalar.cast .Usize u ≥ Slice.len z := by
       rw [ge_iff_le,UScalar.le_equiv,U32.cast_Usize_val_eq,Slice.len_val]; exact Nat.not_le_of_lt hj
-    simp only [codec.encode_record,if_pos (show 0#u32 ≤ 12#u32 by decide),
+    simp only [codec.encode_record,codec.encode_jet,if_pos (show 0#u32 ≤ 12#u32 by decide),
       if_neg (show ¬12#u32 ≤ 9#u32 by decide),lift,slice_len_ok,hge,↓reduceIte,bind_tc_ok,
       slice_index_eq z (U32.cast_Usize_val_eq u) hj,he]
     exact (emit_field 6#u32 (n := 4) (by decide)).thenOk (emit_digest a)
 
 theorem record_replay (hu : u.val < U32.max)
-    (run : codec.decode_record r d mode net i h u = ok (.Ok n,s,h',u')) :
+    (run : codec.decode_record r d mode (.Core net) i h u = ok (.Ok n,s,h',u')) :
     Replays d r s mode net i n h h' u u' := by
   obtain ⟨tag,t,he,ha,ht⟩ := tag_bound r d
-  simp only [codec.decode_record,he,bind_tc_ok,Std.uncurry,
+  simp only [codec.decode_record,codec.decode_jet,he,bind_tc_ok,Std.uncurry,
     show 0#u32 ≤ tag from Nat.zero_le _,↓reduceIte] at run
   split at run
   · rename_i h7
@@ -193,7 +193,7 @@ theorem record_replay (hu : u.val < U32.max)
       obtain ⟨j,rfl,hc⟩ := decode_core_jet_code_sound hj
       refine ⟨by omega,_,(ht hc.clean).append hc,tagged_size ?_,fun z hz => ⟨hz,?_⟩⟩
       · exact (jet_size net j).trans (by decide)
-      simp only [codec.encode_record,if_pos (show 0#u32 ≤ 24#u32 by decide),
+      simp only [codec.encode_record,codec.encode_jet,if_pos (show 0#u32 ≤ 24#u32 by decide),
         if_neg (show ¬24#u32 ≤ 9#u32 by decide)]
       have ej : EmitsOk (coreJetWireCode net j) (fun w o => codec.encode_core_jet_code w o net (u32 j.val)) :=
         fun _ _ => encode_core_jet_code_refines net j
@@ -242,7 +242,7 @@ theorem record_replay (hu : u.val < U32.max)
       exact congrArg UScalar.bv (eq32 (x := x) rfl).symm
     refine ⟨by omega,_,(ht hn.clean).append (hn.append hc),tagged_size ?_,fun z hz => ⟨hz,?_⟩⟩
     · rw [List.length_append]; have := nat_size x; omega
-    simp only [codec.encode_record,if_pos (show 0#u32 ≤ 16#u32 by decide),
+    simp only [codec.encode_record,codec.encode_jet,if_pos (show 0#u32 ≤ 16#u32 by decide),
       if_neg (show ¬16#u32 ≤ 9#u32 by decide),h32,↓reduceIte,hinc,bind_tc_ok,lift,hwidth]
     exact (emit_field 2#u32 (n := 2) (by decide)).thenOk ((emit_nat_refines x).thenOk hcopy)
   · rename_i htag
@@ -259,7 +259,7 @@ theorem record_replay (hu : u.val < U32.max)
     · exact (fail_error hz hc.clean).elim
     · cases hz
       refine ⟨by omega,_,(ht hc.clean).append hc,tagged_size (by omega),fun z hz => ⟨hz,?_⟩⟩
-      simp only [codec.encode_record,if_pos (show 0#u32 ≤ 10#u32 by decide),
+      simp only [codec.encode_record,codec.encode_jet,if_pos (show 0#u32 ≤ 10#u32 by decide),
         if_neg (show ¬10#u32 ≤ 9#u32 by decide),codec.FAIL]
       exact (emit_field 10#u32 (n := 5) (by decide)).thenOk hcopy
   · obtain ⟨_,hf,run⟩ := bind_success run

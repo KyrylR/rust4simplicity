@@ -312,6 +312,24 @@ fn bytes(x: U) -> [u8; 32] {
     sha256::state_to_bytes(reverse_words(x))
 }
 
+/// Add a canonical scalar times G to the even lift of an x-only key.
+/// Both inputs are raw, big-endian encodings, before modular reduction.
+pub(super) fn tweak_add(key: &[u8; 32], tweak: &[u8; 32]) -> Result<[u8; 32], JetError> {
+    let x = reverse_words(sha256::bytes_to_state(key));
+    let t = reverse_words(sha256::bytes_to_state(tweak));
+    if !equal(x, fe_normalize(x)) || !equal(t, scalar_normalize(t)) {
+        return Err(JetError::Failed);
+    }
+    let p = match decompress(false, x) {
+        Some(p) => p,
+        None => return Err(JetError::Failed),
+    };
+    match normalize(ecmult(ONE, Jacobian(p, ONE), t)) {
+        Some((out, _)) => Ok(bytes(out)),
+        None => Err(JetError::Failed),
+    }
+}
+
 fn generation_hash(prefix: &[u8; 16], key: &[u8; 32]) -> U {
     let mut block = [0; 64];
     let mut i = 0;

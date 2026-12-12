@@ -120,7 +120,7 @@ private theorem canon : codec.canonical (one iden) 1#u32 scratch = ok (.Ok (),sc
   exact hl
 
 private theorem iden_record :
-    codec.decode_record (reader 1) program .Expression false 0#u32 empty 0#u32 =
+    codec.decode_record (reader 1) program .Expression (.Core false) 0#u32 empty 0#u32 =
       ok (.Ok iden,reader 6,empty,0#u32) := by
   rw [codec.decode_record.eq_def,iden_tag]; rfl
 
@@ -132,10 +132,10 @@ private theorem decode : codec.decode_wire_dag program .Expression false (one id
   have hcount : codec.decode_natural (reader 0) program = ok (.Ok 1#u32,reader 1) :=
     decode_natural_refines (v := 1) (by decide) (by decide)
       ⟨by constructor <;> decide, by intro j hj; obtain rfl := Nat.lt_one_iff.mp hj; rfl⟩
-  have hread : codec.decode_wire_dag_loop program .Expression false (one iden) empty (reader 1)
+  have hread : codec.decode_profile_loop program .Expression (.Core false) (one iden) empty (reader 1)
       1#u32 1#u32 0#u32 = ok (one iden,empty,reader 6,0#u32) := by
-    rw [codec.decode_wire_dag_loop,loop.eq_1]
-    simp only [codec.decode_wire_dag_loop.body.eq_def _ _ _ _ (one iden) _ _ 1#u32 _,
+    rw [codec.decode_profile_loop,loop.eq_1]
+    simp only [codec.decode_profile_loop.body.eq_def _ _ _ _ (one iden) _ _ 1#u32 _,
       if_pos (show 1#u32 > 0#u32 by decide),show (1#u32 - 1#u32) = ok 0#u32 from rfl,
       show core.num.U32.wrapping_sub 1#u32 1#u32 = ok 0#u32 from rfl,
       bind_tc_ok,lift,slice_len_ok,at_zero,↓reduceIte,iden_record,edges,Std.uncurry,
@@ -144,7 +144,7 @@ private theorem decode : codec.decode_wire_dag program .Expression false (one id
   have hclose := close program 6 2 (by decide) (by decide) rfl
     ⟨by constructor <;> decide,by intro j hj; change j < 2 at hj
                                   rcases show j = 0 ∨ j = 1 by omega with rfl|rfl <;> rfl⟩
-  simp only [codec.decode_wire_dag,show codec.BitReader.new 0#u64 = ok (reader 0) from rfl,
+  simp only [codec.decode_wire_dag, codec.decode_profile,show codec.BitReader.new 0#u64 = ok (reader 0) from rfl,
     hcount,Std.uncurry,bind_tc_ok,if_neg (show (1#u32) ≠ 0#u32 by decide),
     if_neg (show ¬ (1#u32 > codec.DAG_LEN_MAX) by unfold codec.DAG_LEN_MAX; decide),
     show core.num.U32.wrapping_mul 1#u32 2#u32 = ok 2#u32 from rfl,
@@ -399,7 +399,7 @@ private theorem build :
         simp only [core.slice.Slice.is_empty,slice_len_ok,bind_tc_ok]
         rw [decide_eq_true (UScalar.eq_of_val_eq (by rw [Slice.len_val]; rfl))]
       simp only [run,infer.decode_and_build_arena,infer.decode_for_assembly,Bool.false_eq_true,↓reduceIte,hcore,bind_tc_ok,
-        decode,Std.uncurry,infer.infer_and_build_arena,infer.assemble,hsolve,
+        decode,Std.uncurry,infer.infer_and_build_arena,infer.assemble,infer.valid_catalog,hsolve,
         show codec.BitReader.new 0#u64 = ok (reader 0) from rfl,
         show codec.BitWriter.new 0#u64 = ok (writer 0) from rfl,hloop,hclose,lift]
       rfl

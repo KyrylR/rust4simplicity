@@ -265,6 +265,27 @@ pub(crate) struct CoreJetDesc {
 
 // Keep IDs, shapes, widths and costs in lockstep. Expose the parallel arrays
 // used by the Bit Machine and static analysis without copying them into nodes.
+macro_rules! network_catalog {
+    ([$($price:literal,)*] [$($root:expr,)*] {
+        $($name:ident = $id:literal, $src:literal, $tgt:literal, $in:literal, $out:literal,
+          $cost:literal, $cmr:expr;)*
+    }) => {
+        pub(super) mod bitcoin {
+            use super::cmr;
+            use crate::jets::bitcoin::{BITCOIN_JET_COUNT, Extension};
+            $(pub const $name: u32 = $id;)*
+            pub(crate) const EXTENSIONS: [Extension; 60] = [
+                $(Extension {src: $src, tgt: $tgt, input: $in, output: $out},)*
+            ];
+            mod roots {
+                $(pub(super) const $name: [u8;32] = $cmr;)*
+            }
+            pub const BITCOIN_JET_COSTS: [u32; BITCOIN_JET_COUNT] = [$($price,)* $($cost,)*];
+            pub const BITCOIN_JET_CMRS: [[u8;32]; BITCOIN_JET_COUNT] = [$($root,)* $(roots::$name,)*];
+        }
+    };
+}
+
 macro_rules! catalog {
     ($($id:ident = $i:literal, $op:expr, $w:literal, $src:literal, $tgt:literal,
         $input:literal, $output:literal, $cost:literal;)*) => {
@@ -280,6 +301,7 @@ macro_rules! catalog {
         pub const CORE_JET_COSTS: [u32; CORE_JET_COUNT] = [$($cost,)*];
         /// Commitment Merkle roots by ID.
         pub const CORE_JET_CMRS: [[u8; 32]; CORE_JET_COUNT] = [$(cmr::$id,)*];
+        super::bitcoin::bitcoin_rows!(network_catalog, [$($cost,)*] [$(cmr::$id,)*]);
         #[cfg(test)]
         pub(crate) const IDS: [u32; CORE_JET_COUNT] = [$($id,)*];
     };

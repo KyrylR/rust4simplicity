@@ -18,6 +18,8 @@
         "simplicity_core::analysis"
         "simplicity_core::bit_machine"
         "simplicity_core::jets"
+        "simplicity_core::jets::tx"
+        "simplicity_core::jets::bitcoin"
         "simplicity_core::codec"
         "simplicity_core::infer"
         "simplicity_core::admission"

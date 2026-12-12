@@ -11,6 +11,7 @@
 
 use crate::codec::{self, BitReader, BitWriter, CodecError, WireNode};
 use crate::jets::{
+    bitcoin::{BITCOIN_JET_CMRS, BITCOIN_JET_COUNT, extension},
     catalog::{DESCS, SHAPES, TyShape},
     core::node_push_core_jet,
 };
@@ -287,6 +288,29 @@ fn tgt(i: u32) -> u32 {
     src(i).wrapping_add(1)
 }
 
+// Options and outpoints use the existing unit, word, CTX8 and optional
+// digest shapes. At most one intermediate is needed per endpoint.
+fn bind_shape(vars: &mut [Var], dst: u32, tmp: u32, shape: u16) {
+    let opt_hash = SHAPE_BASE.wrapping_add(75);
+    let ctx = SHAPE_BASE.wrapping_add(63);
+    match shape {
+        90 => init(vars, dst, TY_PROD, 9, 6),
+        91 => {
+            init(vars, tmp, TY_PROD, 9, 6);
+            init(vars, dst, TY_SUM, 0, tmp);
+        }
+        92 => init(vars, dst, TY_SUM, 0, 6),
+        93 => init(vars, dst, TY_SUM, 0, 7),
+        94 => init(vars, dst, TY_SUM, 0, opt_hash),
+        95 => init(vars, dst, TY_PROD, ctx, opt_hash),
+        96 => {
+            init(vars, tmp, TY_PROD, 9, 6);
+            init(vars, dst, TY_PROD, ctx, tmp);
+        }
+        _ => alias(vars, dst, SHAPE_BASE.wrapping_add(shape as u32)),
+    }
+}
+
 fn constrain(
     vars: &mut [Var],
     work: &mut [u32],
@@ -334,12 +358,18 @@ fn constrain(
             alias(vars, t, r.wrapping_add(1));
         }
         codec::JET => {
-            if l as usize >= DESCS.len() {
-                return Err(InferError::Program(CodecError::Jet));
+            if (l as usize) < DESCS.len() {
+                let d = DESCS[l as usize];
+                alias(vars, s, SHAPE_BASE.wrapping_add(d.src as u32));
+                alias(vars, t, SHAPE_BASE.wrapping_add(d.tgt as u32));
+            } else {
+                let d = match extension(l) {
+                    Ok(d) => d,
+                    Err(_) => return Err(InferError::Program(CodecError::Jet)),
+                };
+                bind_shape(vars, s, a, d.src);
+                bind_shape(vars, t, b, d.tgt);
             }
-            let d = DESCS[l as usize];
-            alias(vars, s, SHAPE_BASE.wrapping_add(d.src as u32));
-            alias(vars, t, SHAPE_BASE.wrapping_add(d.tgt as u32));
         }
         codec::INJL | codec::INJR => {
             alias(vars, s, ls);
@@ -1018,7 +1048,8 @@ fn check_wire_sharing(
 ///
 /// An empty network_cmrs selects the checked built-in Core catalog. For
 /// inherited jets with different commitments, supply a trusted table in
-/// Core ID order and use its matching costs in compute_bounds_into.
+/// Core ID order. Bitcoin uses the full 428-entry table. Supply matching
+/// costs to compute_bounds_into in either case.
 /// Never derive this table from untrusted program or witness bytes.
 pub fn infer_and_build_arena(
     wire: &[WireNode],
@@ -1071,6 +1102,16 @@ pub fn infer_and_build_arena(
     Ok(sizes)
 }
 
+fn valid_catalog(cmrs: &[[u8; 32]]) -> bool {
+    if cmrs.is_empty() {
+        return true;
+    }
+    if cmrs.len() == DESCS.len() {
+        return true;
+    }
+    cmrs.len() == BITCOIN_JET_COUNT
+}
+
 // Pruning must be able to merge duplicates before strict replay.
 pub(crate) fn assemble(
     wire: &[WireNode],
@@ -1090,7 +1131,7 @@ pub(crate) fn assemble(
     roots: &mut [NodeRoots],
     witness_bits: &mut [u8],
 ) -> Result<Lengths, InferError> {
-    if !network_cmrs.is_empty() && network_cmrs.len() != DESCS.len() {
+    if !valid_catalog(network_cmrs) {
         return Err(InferError::Program(CodecError::Jet));
     }
     let len = match infer_types(wire, count, vars, work, tree, tys, tmrs) {
@@ -1218,6 +1259,50 @@ pub fn decode_and_build_arena(
         compact,
         mode,
         network_cmrs,
+        vars,
+        work,
+        tree,
+        map,
+        tys,
+        tmrs,
+        nodes,
+        roots,
+        witness_bits,
+    )
+}
+
+/// Decode and type a Bitcoin program. Redeem mode enforces a unit arrow,
+/// complete witness consumption and maximal sharing. Use BITCOIN_JET_COSTS
+/// with the returned live prefix for consensus admission.
+pub fn assemble_bitcoin_program_into(
+    program: &[u8],
+    compact: &[u8],
+    mode: codec::Mode,
+    wire: &mut [WireNode],
+    hidden: &mut [[u8; 32]],
+    vars: &mut [Var],
+    work: &mut [u32],
+    tree: &mut [Branch],
+    map: &mut [u32],
+    tys: &mut [TyEntry],
+    tmrs: &mut [[u8; 32]],
+    nodes: &mut [Node],
+    roots: &mut [NodeRoots],
+    witness_bits: &mut [u8],
+) -> Result<Lengths, InferError> {
+    let count =
+        match codec::decode_profile(program, mode, codec::Profile::Bitcoin, wire, hidden, map) {
+            Ok((n, _)) => n,
+            Err(e) => return Err(InferError::Program(e)),
+        };
+    infer_and_build_arena(
+        wire,
+        count,
+        hidden,
+        program,
+        compact,
+        mode,
+        &BITCOIN_JET_CMRS,
         vars,
         work,
         tree,

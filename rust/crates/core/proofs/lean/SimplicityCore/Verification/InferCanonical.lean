@@ -140,6 +140,11 @@ macro "kind_steps" : tactic => `(tactic|
     infer.equation vs ws x y k b ⦃ fun p => Kinds p.2.1 ⦄ := by
   unfold infer.equation; wire_steps
 
+@[local step] private theorem bind_shape_kind (h : Kinds vs) (dst tmp : Std.U32) (shape : Std.U16) :
+    infer.bind_shape vs dst tmp shape ⦃ Kinds ⦄ := by
+  rcases shape with ⟨shape⟩
+  unfold infer.bind_shape; kind_steps
+
 @[local step] private theorem constrain_kind (h : Kinds vs) (i : Std.U32) (n : codec.WireNode) :
     infer.constrain vs ws wire i n ⦃ fun p => Kinds p.2.1 ⦄ := by
   unfold infer.constrain; kind_steps

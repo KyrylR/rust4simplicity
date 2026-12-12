@@ -166,32 +166,32 @@ variable (tys : Slice types.TyEntry) (tl : Std.Usize) (nodes : Slice node.Node)
   (roots : Slice node.NodeRoots) (nl : Std.Usize) (wit word : Bytes)
 
 def driver : Body := fun (c,rf,wf,cs,regs,n) =>
-  bit_machine.exec_into_loop.body tys tl nodes roots nl wit word c rf wf cs regs n
+  bit_machine.run_loop.body .Core tys tl nodes roots nl wit word c rf wf cs regs n
 
 theorem tracked_loop_trace {wf : Frames} {cs : Stack} {regs : Regs} {n : Std.U32}
     {c' rf' wf' cs' regs' res}
-    (run : bit_machine.exec_into_tracked_loop tys tl nodes roots nl wit word c rf wf cs m regs n =
+    (run : bit_machine.run_tracked_loop .Core tys tl nodes roots nl wit word c rf wf cs m regs n =
       ok (c',rf',wf',cs',m',regs',res)) :
     ∃ e, Trace nodes (driver tys tl nodes roots nl wit word)
       (c,rf,wf,cs,regs,n) (c',rf',wf',cs',regs',res) e ∧ Reports m m' e := by
   induction n using WellFounded.induction (measure (fun x : Std.U32 => x.val)).wf
       generalizing c rf wf cs m regs with
   | h n ih =>
-    rw [bit_machine.exec_into_tracked_loop,loop.eq_1] at run
-    simp only [bit_machine.exec_into_tracked_loop.body.eq_def _ _ _ _ _ _ _ c rf wf cs m regs n] at run
+    rw [bit_machine.run_tracked_loop,loop.eq_1] at run
+    simp only [bit_machine.run_tracked_loop.body.eq_def .Core _ _ _ _ _ _ _ c rf wf cs m regs n] at run
     by_cases hs : regs.stack_len > 0#u32
     case neg =>
       rw [if_neg hs] at run
       cases run
       refine ⟨_,.stop ?_,?_⟩
-      · simp [driver,bit_machine.exec_into_loop.body,hs]
+      · simp [driver,bit_machine.run_loop.body,hs]
       · simp only [observed,hs,↓reduceIte]; exact Reports.empty _
     rw [if_pos hs] at run
     by_cases hn : n = 0#u32
     · rw [if_pos hn] at run
       cases run
       refine ⟨_,.stop ?_,?_⟩
-      · simp only [driver,bit_machine.exec_into_loop.body,hs,hn,↓reduceIte]
+      · simp only [driver,bit_machine.run_loop.body,hs,hn,↓reduceIte]
       · simp only [observed,hs,hn,↓reduceIte]; exact Reports.empty _
     have pos : 0 < n.val := Nat.pos_of_ne_zero (fun he => hn (UScalar.eq_of_val_eq he))
     obtain ⟨k,hk,vk⟩ := u32_sub_ok (x := n) (y := 1#u32) pos
@@ -204,7 +204,7 @@ theorem tracked_loop_trace {wf : Frames} {cs : Stack} {regs : Regs} {n : Std.U32
     · rw [if_pos h] at run
       cases run
       refine ⟨_,.stop ?_,?_⟩
-      · simp only [driver,bit_machine.exec_into_loop.body,hs,hn,↓reduceIte,hk,hi,bind_tc_ok,
+      · simp only [driver,bit_machine.run_loop.body,hs,hn,↓reduceIte,hk,hi,bind_tc_ok,
           lift,slice_len_ok,ge_iff_le,UScalar.le_equiv,U32.cast_Usize_val_eq,Slice.len_val,h]
       · simp only [observed,hs,hn,↓reduceIte,← vi,List.getElem?_eq_none h]
         exact Reports.empty _
@@ -221,7 +221,7 @@ theorem tracked_loop_trace {wf : Frames} {cs : Stack} {regs : Regs} {n : Std.U32
     clear_value m1
     have reports := dispatch_refines s ev
     rw [← obs] at reports
-    obtain ⟨r,d,a,b,t,g,step⟩ := exec_step_total tys tl nodes roots nl wit word c rf wf cs
+    obtain ⟨r,d,a,b,t,g,step⟩ := exec_step_total .Core tys tl nodes roots nl wit word c rf wf cs
       { regs with stack_len := i } s
     dsimp only [s] at ev step
     simp only [h,↓reduceIte,atStep,bind_tc_ok,ev,step,Std.uncurry] at run
@@ -229,14 +229,14 @@ theorem tracked_loop_trace {wf : Frames} {cs : Stack} {regs : Regs} {n : Std.U32
     | Err _ =>
       cases run
       refine ⟨_,.stop ?_,reports⟩
-      simp only [driver,bit_machine.exec_into_loop.body,hs,hn,↓reduceIte,hk,hi,bind_tc_ok,
+      simp only [driver,bit_machine.run_loop.body,hs,hn,↓reduceIte,hk,hi,bind_tc_ok,
         lift,slice_len_ok,ge_iff_le,UScalar.le_equiv,U32.cast_Usize_val_eq,Slice.len_val,h,
         atStep,step,Std.uncurry]
     | Ok _ =>
       obtain ⟨e,trace,rest⟩ := ih k (show k.val < n.val by omega) (c := d) (rf := a)
         (wf := b) (cs := t) (m := m1) (regs := g) run
       refine ⟨_,.next ?_ trace,reports.append rest⟩
-      simp only [driver,bit_machine.exec_into_loop.body,hs,hn,↓reduceIte,hk,hi,bind_tc_ok,
+      simp only [driver,bit_machine.run_loop.body,hs,hn,↓reduceIte,hk,hi,bind_tc_ok,
         lift,slice_len_ok,ge_iff_le,UScalar.le_equiv,U32.cast_Usize_val_eq,Slice.len_val,h,
         atStep,step,Std.uncurry]
 
@@ -274,7 +274,7 @@ theorem exec_into_tracked_erases (root : Std.U32) (cells : Bytes) (reads writes 
     (∀ f, res = .Ok f → Executed tys tl nodes roots nl wit word root cells reads writes
       calls fuel before after) := by
   have enough : ¬ nl > Slice.len before := by rw [gt_iff_lt,UScalar.lt_equiv,Slice.len_val]; omega
-  simp only [bit_machine.exec_into_tracked,bit_machine.exec_into,lift,slice_len_ok,bind_tc_ok,
+  simp only [bit_machine.exec_into_tracked,bit_machine.exec_into,bit_machine.run,bit_machine.run_tracked,lift,slice_len_ok,bind_tc_ok,
     enough,↓reduceIte] at run ⊢
   reject_if run tl > Slice.len tys
   reject_if run nl > Slice.len nodes
@@ -319,7 +319,7 @@ theorem exec_into_tracked_erases (root : Std.U32) (cells : Bytes) (reads writes 
           obtain ⟨t,hc,run⟩ := bind_success run
           obtain ⟨⟨d,x,y,u,m1,g,r⟩,hl,run⟩ := bind_success run
           obtain ⟨e,tr,obs⟩ := tracked_loop_trace tys tl nodes roots nl wit word hl
-          have plain : bit_machine.exec_into_loop tys tl nodes roots nl wit word cells a b t
+          have plain : bit_machine.run_loop .Core tys tl nodes roots nl wit word cells a b t
               ⟨io,1#u32,1#u32,1#u32⟩ fuel = ok (d,x,y,u,g,r) := tr.erase
           have seen : Executed tys tl nodes roots nl wit word root cells reads writes
               calls fuel before m1 := ⟨_,_,_,_,_,_,_,_,_,hnd,hs,ht,hi,ha,hb,hc,tr,obs⟩

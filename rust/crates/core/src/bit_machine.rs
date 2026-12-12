@@ -24,7 +24,7 @@
 //! `max_steps` call steps, so it terminates on any input, including cyclic
 //! arenas.
 //!
-//! A `jet` node runs core jet `aux0` ([`crate::jets::core`]) on the cells at
+//! A `jet` node runs jet `aux0` ([`crate::jets::core`]) on the cells at
 //! the read cursor, which it leaves in place, and writes its output at the
 //! write cursor, as `BitMachine::exec_jet` does upstream.
 //!
@@ -43,6 +43,7 @@
     reason = "arenas and machine buffers are passed as flat slices, never bundled behind pointers"
 )]
 
+use crate::jets::bitcoin::{self, BitcoinRun};
 use crate::jets::core::{core_jet_in_bits, core_jet_out_bits, exec_core_jet};
 use crate::jets::{self, JetError, bits_fit};
 use crate::node::{
@@ -828,10 +829,39 @@ fn jet_error(e: JetError) -> ExecError {
     }
 }
 
-/// `jet : A ⊢ B`: runs core jet `node.aux0` on the `|A|` cells at the read
+/// The execution profile is fixed for a whole run, including inherited jets.
+#[derive(Clone, Copy)]
+enum Environment<'a> {
+    Core,
+    Bitcoin(&'a BitcoinRun<'a>),
+}
+
+fn input_width(env: Environment, id: u32) -> Result<u32, JetError> {
+    match env {
+        Environment::Core => core_jet_in_bits(id),
+        Environment::Bitcoin(_) => bitcoin::bitcoin_jet_in_bits(id),
+    }
+}
+
+fn output_width(env: Environment, id: u32) -> Result<u32, JetError> {
+    match env {
+        Environment::Core => core_jet_out_bits(id),
+        Environment::Bitcoin(_) => bitcoin::bitcoin_jet_out_bits(id),
+    }
+}
+
+fn dispatch(env: Environment, id: u32, cells: &mut [u8], r: u32, w: u32) -> Result<u32, JetError> {
+    match env {
+        Environment::Core => exec_core_jet(id, cells, r, w),
+        Environment::Bitcoin(run) => bitcoin::exec_bitcoin_jet(id, cells, r, w, run),
+    }
+}
+
+/// `jet : A ⊢ B`: runs jet `node.aux0` on the `|A|` cells at the read
 /// cursor, which stays in place, and writes its `|B|` output cells at the
 /// write cursor, which it advances.
 fn exec_jet(
+    env: Environment,
     tys: &[TyEntry],
     ty_len: usize,
     node: Node,
@@ -840,11 +870,11 @@ fn exec_jet(
     write_frames: &mut [Frame],
     regs: &Regs,
 ) -> Result<(), ExecError> {
-    let in_bits = match core_jet_in_bits(node.aux0) {
+    let in_bits = match input_width(env, node.aux0) {
         Ok(n) => n,
         Err(e) => return Err(jet_error(e)),
     };
-    let out_bits = match core_jet_out_bits(node.aux0) {
+    let out_bits = match output_width(env, node.aux0) {
         Ok(n) => n,
         Err(e) => return Err(jet_error(e)),
     };
@@ -874,7 +904,7 @@ fn exec_jet(
         Ok(c) => c,
         Err(e) => return Err(e),
     };
-    if let Err(e) = exec_core_jet(node.aux0, cells, r.cursor, w.cursor) {
+    if let Err(e) = dispatch(env, node.aux0, cells, r.cursor, w.cursor) {
         return Err(jet_error(e));
     }
     set_top(write_frames, regs.write_len, with_cursor(w, c))
@@ -883,12 +913,13 @@ fn exec_jet(
 /// Runs node `idx`: performs its own Bit Machine instructions and pushes the
 /// call steps of its children.
 fn exec_node(
+    env: Environment,
     tys: &[TyEntry],
     ty_len: usize,
     nodes: &[Node],
     roots: &[NodeRoots],
     node_len: usize,
-    witness_bits: &[u8],
+    witness: &[u8],
     word_bits: &[u8],
     cells: &mut [u8],
     read_frames: &mut [Frame],
@@ -960,14 +991,23 @@ fn exec_node(
             if node.right != w {
                 return Err(ExecError::InvalidNode);
             }
-            write_buf(cells, write_frames, regs, witness_bits, node.left, w)
+            write_buf(cells, write_frames, regs, witness, node.left, w)
         } else {
             write_buf(cells, write_frames, regs, word_bits, node.left, w)
         }
     } else if op == OP_FAIL {
         Err(ExecError::FailNode)
     } else if op == OP_JET {
-        exec_jet(tys, ty_len, node, cells, read_frames, write_frames, regs)
+        exec_jet(
+            env,
+            tys,
+            ty_len,
+            node,
+            cells,
+            read_frames,
+            write_frames,
+            regs,
+        )
     } else {
         Err(ExecError::InvalidNode)
     }
@@ -975,6 +1015,7 @@ fn exec_node(
 
 /// Runs one popped call step.
 fn exec_step(
+    env: Environment,
     tys: &[TyEntry],
     ty_len: usize,
     nodes: &[Node],
@@ -991,6 +1032,7 @@ fn exec_step(
 ) -> Result<(), ExecError> {
     if step.tag == STEP_GOTO {
         exec_node(
+            env,
             tys,
             ty_len,
             nodes,
@@ -1050,12 +1092,12 @@ fn record_visit(
     mask[i] |= flags;
 }
 
-// Specialize the driver at compile time. The untracked entry point
-// retains its original extracted loop, with no extra state or branches.
+// Specialize visit tracking at compile time. All catalogs share the same
+// driver and select their jet dispatch through the execution environment.
 macro_rules! driver {
-    ($(#[$doc:meta])* $name:ident $(, $mask:ident)?) => {
-        $(#[$doc])*
-        pub fn $name(
+    ($driver:ident $(, $mask:ident)?) => {
+        fn $driver(
+            env: Environment,
             tys: &[TyEntry],
             ty_len: usize,
             nodes: &[Node],
@@ -1159,7 +1201,7 @@ macro_rules! driver {
                     }
                 )?
                 if let Err(e) = exec_step(
-                    tys,
+                    env,                    tys,
                     ty_len,
                     nodes,
                     roots,
@@ -1199,7 +1241,39 @@ macro_rules! driver {
     };
 }
 
-driver! {
+driver!(run);
+driver!(run_tracked, visit_mask);
+
+macro_rules! entry {
+    ($(#[$doc:meta])* $name:ident, $driver:ident, $env:expr $(, $mask:ident)? $(; $run:ident)?) => {
+        $(#[$doc])*
+        pub fn $name(
+            tys: &[TyEntry],
+            ty_len: usize,
+            nodes: &[Node],
+            roots: &[NodeRoots],
+            node_len: usize,
+            root_idx: u32,
+            witness_bits: &[u8],
+            word_bits: &[u8],
+            cells: &mut [u8],
+            read_frames: &mut [Frame],
+            write_frames: &mut [Frame],
+            call_stack: &mut [CallStep],
+            max_steps: u32,
+            $($mask: &mut [u8],)?
+            $($run: &BitcoinRun,)?
+        ) -> Result<Frame, ExecError> {
+            $driver(
+                $env, tys, ty_len, nodes, roots, node_len, root_idx, witness_bits,
+                word_bits, cells, read_frames, write_frames, call_stack, max_steps,
+                $($mask,)?
+            )
+        }
+    };
+}
+
+entry! {
 /// Runs node `root_idx : A ⊢ B` of the arena `nodes[..node_len]` (with roots
 /// `roots[..node_len]` and types `tys[..ty_len]`) on the input already stored
 /// in cells `[0, |A|)`, and returns the output frame `[|A|, |A| + |B|)`.
@@ -1211,13 +1285,23 @@ driver! {
 /// and `read_frames`, `write_frames`, and `call_stack` at least
 /// `IO_EXTRA_FRAMES`, `IO_EXTRA_FRAMES`, and `1` entries. On error the buffers
 /// hold partial state.
-exec_into
+exec_into, run, Environment::Core
 }
 
-driver! {
+entry! {
 /// Like [exec_into], accumulating visit and case direction flags in
 /// `visit_mask`. Supply one zero byte per live node for a fresh run.
-exec_into_tracked, visit_mask
+exec_into_tracked, run_tracked, Environment::Core, visit_mask
+}
+
+entry! {
+/// Execute the Bitcoin catalog with a prepared spending environment.
+exec_into_bitcoin, run, Environment::Bitcoin(bitcoin); bitcoin
+}
+
+entry! {
+/// Like [exec_into_bitcoin], with the same visit flags as [exec_into_tracked].
+exec_into_bitcoin_tracked, run_tracked, Environment::Bitcoin(bitcoin), visit_mask; bitcoin
 }
 
 #[cfg(test)]

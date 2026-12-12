@@ -282,9 +282,89 @@ macro "wire_steps" : tactic => `(tactic|
   unfold codec.read_tag
   wire_steps
 
+@[step] theorem Profile.Insts.CoreCloneClone.clone_total
+    (self : codec.Profile) :
+    codec.Profile.Insts.CoreCloneClone.clone self ⦃ fun _ => True ⦄ := by
+  exact WP.exists_imp_spec ⟨_, rfl, trivial⟩
+
+@[step] theorem encode_bitcoin_jet_code_total
+    (w : codec.BitWriter) (data : Slice Std.U8) (id : Std.U32) :
+    codec.encode_bitcoin_jet_code w data id ⦃ fun _ => True ⦄ := by
+  unfold codec.encode_bitcoin_jet_code
+  wire_steps
+
+@[step] theorem bitcoin_code_total
+    (r : codec.BitReader) (data : Slice Std.U8) :
+    codec.bitcoin_code r data ⦃ fun _ => True ⦄ := by
+  obtain ⟨⟨i,r₁⟩,hi,_⟩ := WP.spec_imp_exists (BitReader.bits_total r data 1#u32)
+  obtain ⟨⟨ch,r₂⟩,hc,_⟩ := WP.spec_imp_exists (natural_total r₁ data)
+  obtain ⟨⟨n,r₃⟩,hn,_⟩ := WP.spec_imp_exists (natural_total r₂ data)
+  simp only [codec.bitcoin_code,hi,hc,hn,bind_tc_ok,Std.uncurry]
+  split
+  · exact decode_core_jet_code_total _ _ _
+  rcases ch with ⟨v⟩
+  split <;> cases he : r₃.error <;> wire_steps
+
+@[step] theorem compare_code_loop_total
+    (data : Slice Std.U8) (buf : Array Std.U8 4#usize) (a : codec.BitReader)
+    (b : codec.BitReader) (left : Std.U32) :
+    codec.compare_code_loop data buf a b left ⦃ fun _ => True ⦄ := by
+  unfold codec.compare_code_loop
+  apply loop.spec_decr_nat (measure := fun (_, _, n) => n.val) (inv := fun _ => True)
+  · rintro ⟨a, b, left⟩ _
+    unfold codec.compare_code_loop.body
+    dsimp only
+    wire_steps
+  · trivial
+
+@[step] theorem compare_code_total
+    (data : Slice Std.U8) (start : Std.U64) (rank : Std.U32) :
+    codec.compare_code data start rank ⦃ fun _ => True ⦄ := by
+  unfold codec.compare_code
+  wire_steps
+
+@[step] theorem reject_bitcoin_code_loop_total
+    (data : Slice Std.U8) (start : Std.U64) (lo : Std.U32) (hi : Std.U32)
+    (steps : Std.U32) (best : Std.U32) :
+    codec.reject_bitcoin_code_loop data start lo hi steps best ⦃ fun _ => True ⦄ := by
+  unfold codec.reject_bitcoin_code_loop
+  apply loop.spec_decr_nat (measure := fun (_, _, n, _) => n.val) (inv := fun _ => True)
+  · rintro ⟨lo, hi, steps, best⟩ _
+    unfold codec.reject_bitcoin_code_loop.body
+    dsimp only
+    wire_steps
+  · trivial
+
+@[step] theorem reject_bitcoin_code_total
+    (r : codec.BitReader) (data : Slice Std.U8) (start : Std.U64) :
+    codec.reject_bitcoin_code r data start ⦃ fun _ => True ⦄ := by
+  unfold codec.reject_bitcoin_code
+  wire_steps
+
+@[step] theorem decode_bitcoin_jet_code_total
+    (r : codec.BitReader) (data : Slice Std.U8) :
+    codec.decode_bitcoin_jet_code r data ⦃ fun _ => True ⦄ := by
+  unfold codec.decode_bitcoin_jet_code
+  wire_steps
+
+@[step] theorem decode_jet_total
+    (r : codec.BitReader) (data : Slice Std.U8) (profile : codec.Profile) :
+    codec.decode_jet r data profile ⦃ fun _ => True ⦄ := by
+  exact codec.Profile.rec (motive := fun q => codec.decode_jet r data q ⦃ fun _ => True ⦄)
+    (fun net => decode_core_jet_code_total r data net)
+    (decode_bitcoin_jet_code_total r data) profile
+
+@[step] theorem encode_jet_total
+    (w : codec.BitWriter) (out : Slice Std.U8) (profile : codec.Profile)
+    (id : Std.U32) :
+    codec.encode_jet w out profile id ⦃ fun _ => True ⦄ := by
+  exact codec.Profile.rec (motive := fun q => codec.encode_jet w out q id ⦃ fun _ => True ⦄)
+    (fun net => encode_core_jet_code_total w out net id)
+    (encode_bitcoin_jet_code_total w out id) profile
+
 @[step] theorem decode_record_total
     (r : codec.BitReader) (data : Slice Std.U8) (mode : codec.Mode)
-    (network : Bool) (i : Std.U32) (hidden : Slice (Array Std.U8 32#usize))
+    (network : codec.Profile) (i : Std.U32) (hidden : Slice (Array Std.U8 32#usize))
     (used : Std.U32) :
     codec.decode_record r data mode network i hidden used ⦃ fun _ => True ⦄ := by
   unfold codec.decode_record
@@ -314,18 +394,26 @@ macro "wire_steps" : tactic => `(tactic|
   unfold codec.canonical
   wire_steps
 
-@[step] theorem decode_wire_dag_loop_total
-    (data : Slice Std.U8) (mode : codec.Mode) (leading_zero : Bool)
+@[step] theorem decode_profile_loop_total
+    (data : Slice Std.U8) (mode : codec.Mode) (leading_zero : codec.Profile)
     (wire : Slice codec.WireNode) (hidden : Slice (Array Std.U8 32#usize))
     (r : codec.BitReader) (count : Std.U32) (left : Std.U32) (used : Std.U32) :
-    codec.decode_wire_dag_loop data mode leading_zero wire hidden r count left used ⦃ fun _ => True ⦄ := by
-  unfold codec.decode_wire_dag_loop
+    codec.decode_profile_loop data mode leading_zero wire hidden r count left used ⦃ fun _ => True ⦄ := by
+  unfold codec.decode_profile_loop
   apply loop.spec_decr_nat (measure := fun (_, _, _, n, _) => n.val) (inv := fun _ => True)
   · rintro ⟨wire, hidden, r, left, used⟩ _
-    unfold codec.decode_wire_dag_loop.body
+    unfold codec.decode_profile_loop.body
     dsimp only
     wire_steps
   · trivial
+
+@[step] theorem decode_profile_total
+    (data : Slice Std.U8) (mode : codec.Mode) (profile : codec.Profile)
+    (wire : Slice codec.WireNode) (hidden : Slice (Array Std.U8 32#usize))
+    (stack : Slice Std.U32) :
+    codec.decode_profile data mode profile wire hidden stack ⦃ fun _ => True ⦄ := by
+  unfold codec.decode_profile
+  wire_steps
 
 @[step] theorem decode_wire_dag_total
     (data : Slice Std.U8) (mode : codec.Mode) (leading_zero : Bool)
@@ -356,24 +444,32 @@ macro "wire_steps" : tactic => `(tactic|
 
 @[step] theorem encode_record_total
     (w : codec.BitWriter) (out : Slice Std.U8) (data : Slice Std.U8)
-    (hidden : Slice (Array Std.U8 32#usize)) (mode : codec.Mode) (network : Bool)
+    (hidden : Slice (Array Std.U8 32#usize)) (mode : codec.Mode) (network : codec.Profile)
     (i : Std.U32) (n : codec.WireNode) :
     codec.encode_record w out data hidden mode network i n ⦃ fun _ => True ⦄ := by
   unfold codec.encode_record
   wire_steps
 
-@[step] theorem encode_wire_dag_loop_total
+@[step] theorem encode_profile_loop_total
     (wire : Slice codec.WireNode) (hidden : Slice (Array Std.U8 32#usize))
-    (data : Slice Std.U8) (mode : codec.Mode) (leading_zero : Bool)
+    (data : Slice Std.U8) (mode : codec.Mode) (leading_zero : codec.Profile)
     (out : Slice Std.U8) (count : Std.U32) (w : codec.BitWriter) (left : Std.U32) :
-    codec.encode_wire_dag_loop wire hidden data mode leading_zero out count w left ⦃ fun _ => True ⦄ := by
-  unfold codec.encode_wire_dag_loop
+    codec.encode_profile_loop wire hidden data mode leading_zero out count w left ⦃ fun _ => True ⦄ := by
+  unfold codec.encode_profile_loop
   apply loop.spec_decr_nat (measure := fun (_, _, n) => n.val) (inv := fun _ => True)
   · rintro ⟨out, w, left⟩ _
-    unfold codec.encode_wire_dag_loop.body
+    unfold codec.encode_profile_loop.body
     dsimp only
     wire_steps
   · trivial
+
+@[step] theorem encode_profile_total
+    (wire : Slice codec.WireNode) (hidden : Slice (Array Std.U8 32#usize))
+    (data : Slice Std.U8) (mode : codec.Mode) (profile : codec.Profile)
+    (stack : Slice Std.U32) (out : Slice Std.U8) :
+    codec.encode_profile wire hidden data mode profile stack out ⦃ fun _ => True ⦄ := by
+  unfold codec.encode_profile
+  wire_steps
 
 @[step] theorem encode_wire_dag_total
     (wire : Slice codec.WireNode) (hidden : Slice (Array Std.U8 32#usize))

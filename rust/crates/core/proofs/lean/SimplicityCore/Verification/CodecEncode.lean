@@ -142,7 +142,7 @@ variable {w : Wire} {d out out' : Bytes} {mode : codec.Mode} {network : Bool}
   {stack stack' : Slice Std.U32}
 
 private theorem encode_tag {i n}
-    (run : codec.encode_record r out d hidden mode network i n = ok (.Ok (),r',out')) :
+    (run : codec.encode_record r out d hidden mode (.Core network) i n = ok (.Ok (),r',out')) :
     ValidTag (record n) := by
   rw [codec.encode_record.eq_def,if_pos (show 0#u32 ≤ n.tag from Nat.zero_le _)] at run
   split at run
@@ -154,7 +154,7 @@ private theorem encode_tag {i n}
   · rename_i h; rw [h]; exact .inr (.inr (.inl rfl))
   · rename_i h
     obtain ⟨⟨_,_⟩,_,run⟩ := bind_success run
-    simp only [Std.uncurry,codec.encode_core_jet_code,lift,bind_tc_ok,slice_len_ok] at run
+    simp only [Std.uncurry,codec.encode_jet,codec.encode_core_jet_code,lift,bind_tc_ok,slice_len_ok] at run
     split at run
     · cases run
     rename_i hlt
@@ -170,7 +170,7 @@ private theorem encode_tag {i n}
   · cases run
 
 private theorem encode_rows (hc : count.val = w.length) (hle : left.val ≤ count.val)
-    (run : codec.encode_wire_dag_loop w hidden d mode network out count r left = ok (out',r',.Ok ())) :
+    (run : codec.encode_profile_loop w hidden d mode (.Core network) out count r left = ok (out',r',.Ok ())) :
     ∀ j (hj : j < w.length), count.val-left.val ≤ j →
       let n := record (w.val[j]'hj)
       ValidTag n ∧ ValidEdges (records w count.val) j n := by
@@ -190,10 +190,10 @@ private theorem encode_rows (hc : count.val = w.length) (hle : left.val ≤ coun
     have hg : Slice.index_usize w (UScalar.cast .Usize (u32 i)) = ok n :=
       slice_index_eq w ((U32.cast_Usize_val_eq _).trans hv) hi
     obtain ⟨status,he,_⟩ := WP.spec_imp_exists (check_edges_total w (u32 i) n)
-    obtain ⟨⟨res,r1,out1⟩,hr,_⟩ := WP.spec_imp_exists (encode_record_total r out d hidden mode network (u32 i) n)
-    rw [codec.encode_wire_dag_loop,loop.eq_1] at run
+    obtain ⟨⟨res,r1,out1⟩,hr,_⟩ := WP.spec_imp_exists (encode_record_total r out d hidden mode (.Core network) (u32 i) n)
+    rw [codec.encode_profile_loop,loop.eq_1] at run
     unfold i at hg hl he hr
-    simp only [codec.encode_wire_dag_loop.body.eq_def w hidden d mode network count out r left,
+    simp only [codec.encode_profile_loop.body.eq_def w hidden d mode (.Core network) count out r left,
       show left > 0#u32 from hp,↓reduceIte,hs,sub32 hle,lift,bind_tc_ok,slice_len_ok,
       hl,hg,he,hr,Std.uncurry] at run
     cases status with
@@ -213,7 +213,7 @@ private theorem encode_rows (hc : count.val = w.length) (hle : left.val ≤ coun
 theorem encode_wire_dag_sound {size}
     (run : codec.encode_wire_dag w hidden d mode network stack out = ok (.Ok size,stack',out')) :
     ValidWireDag (records w w.length) := by
-  simp only [codec.encode_wire_dag,slice_len_ok,lift,bind_tc_ok] at run
+  simp only [codec.encode_wire_dag, codec.encode_profile,slice_len_ok,lift,bind_tc_ok] at run
   split at run
   · cases run
   rename_i hb
@@ -294,7 +294,7 @@ theorem wire_dag_roundtrip {wire : Wire} {h : Slice Digest} {used}
   rw [← hnat.pos] at ha
   refine ⟨s.pos,?_,?_⟩
   · change codec.encode_wire_dag z _ _ _ _ _ _ = _
-    simp only [codec.encode_wire_dag,lift,bind_tc_ok,slice_len_ok,hle,↓reduceIte,hcast,hcan,
+    simp only [codec.encode_wire_dag, codec.encode_profile,lift,bind_tc_ok,slice_len_ok,hle,↓reduceIte,hcast,hcan,
       Std.uncurry,show codec.BitWriter.new 0#u64 = ok (writer (reader 0).pos.val) from rfl,ha,hb,hf]
   · exact close_length hsize hclose
 

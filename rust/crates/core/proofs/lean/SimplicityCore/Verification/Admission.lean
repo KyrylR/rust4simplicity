@@ -177,15 +177,15 @@ set_option maxRecDepth 4096
   obtain ⟨_, h⟩ := Jets.bits_fit_total len e
   exact WP.exists_imp_spec ⟨_, h, trivial⟩
 
-@[step] private theorem exec_step_spec
+@[step] private theorem exec_step_spec (env : bit_machine.Environment)
     (tys : Slice types.TyEntry) (ty_len : Std.Usize)
     (nodes : Slice node.Node) (roots : Slice node.NodeRoots) (node_len : Std.Usize)
     (witness_bits word_bits cells : Slice Std.U8)
     (rf wf : Slice bit_machine.Frame) (cs : Slice bit_machine.CallStep)
     (regs : bit_machine.Regs) (step : bit_machine.CallStep) :
-    bit_machine.exec_step tys ty_len nodes roots node_len witness_bits word_bits
+    bit_machine.exec_step env tys ty_len nodes roots node_len witness_bits word_bits
       cells rf wf cs regs step ⦃ fun _ => True ⦄ := by
-  obtain ⟨_, _, _, _, _, _, h⟩ := BitMachine.exec_step_total tys ty_len nodes roots node_len
+  obtain ⟨_, _, _, _, _, _, h⟩ := BitMachine.exec_step_total env tys ty_len nodes roots node_len
     witness_bits word_bits cells rf wf cs regs step
   exact WP.exists_imp_spec ⟨_, h, trivial⟩
 
@@ -201,7 +201,7 @@ set_option maxRecDepth 4096
   unfold bit_machine.record_visit
   wire_steps
 
-@[step] theorem exec_into_tracked_loop_total
+@[step] theorem run_tracked_loop_total (env : bit_machine.Environment)
     (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
     (roots : Slice node.NodeRoots) (node_len : Std.Usize)
     (witness_bits : Slice Std.U8) (word_bits : Slice Std.U8)
@@ -209,14 +209,27 @@ set_option maxRecDepth 4096
     (write_frames : Slice bit_machine.Frame)
     (call_stack : Slice bit_machine.CallStep) (visit_mask : Slice Std.U8)
     (regs : bit_machine.Regs) (remaining : Std.U32) :
-    bit_machine.exec_into_tracked_loop tys ty_len nodes roots node_len witness_bits word_bits cells read_frames write_frames call_stack visit_mask regs remaining ⦃ fun _ => True ⦄ := by
-  unfold bit_machine.exec_into_tracked_loop
+    bit_machine.run_tracked_loop env tys ty_len nodes roots node_len witness_bits word_bits cells read_frames write_frames call_stack visit_mask regs remaining ⦃ fun _ => True ⦄ := by
+  unfold bit_machine.run_tracked_loop
   apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, _, n) => n.val) (inv := fun _ => True)
   · rintro ⟨cells, read_frames, write_frames, call_stack, visit_mask, regs, remaining⟩ _
-    unfold bit_machine.exec_into_tracked_loop.body
+    unfold bit_machine.run_tracked_loop.body
     dsimp only
     wire_steps
   · trivial
+
+@[step] theorem run_tracked_total (env : bit_machine.Environment)
+    (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
+    (roots : Slice node.NodeRoots) (node_len : Std.Usize) (root_idx : Std.U32)
+    (witness_bits : Slice Std.U8) (word_bits : Slice Std.U8)
+    (cells : Slice Std.U8) (read_frames : Slice bit_machine.Frame)
+    (write_frames : Slice bit_machine.Frame)
+    (call_stack : Slice bit_machine.CallStep) (max_steps : Std.U32)
+    (visit_mask : Slice Std.U8) :
+    bit_machine.run_tracked env tys ty_len nodes roots node_len root_idx witness_bits word_bits cells read_frames write_frames call_stack max_steps visit_mask ⦃ fun _ => True ⦄ := by
+  unfold bit_machine.run_tracked
+  wire_steps
+  all_goals casesm core.option.Option _ <;> wire_steps
 
 @[step] theorem exec_into_tracked_total
     (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
@@ -229,6 +242,17 @@ set_option maxRecDepth 4096
     bit_machine.exec_into_tracked tys ty_len nodes roots node_len root_idx witness_bits word_bits cells read_frames write_frames call_stack max_steps visit_mask ⦃ fun _ => True ⦄ := by
   unfold bit_machine.exec_into_tracked
   wire_steps
-  all_goals casesm core.option.Option _ <;> wire_steps
+
+@[step] theorem exec_into_bitcoin_tracked_total
+    (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
+    (roots : Slice node.NodeRoots) (node_len : Std.Usize) (root_idx : Std.U32)
+    (witness_bits : Slice Std.U8) (word_bits : Slice Std.U8)
+    (cells : Slice Std.U8) (read_frames : Slice bit_machine.Frame)
+    (write_frames : Slice bit_machine.Frame)
+    (call_stack : Slice bit_machine.CallStep) (max_steps : Std.U32)
+    (visit_mask : Slice Std.U8) (bitcoin : jets.bitcoin.BitcoinRun) :
+    bit_machine.exec_into_bitcoin_tracked tys ty_len nodes roots node_len root_idx witness_bits word_bits cells read_frames write_frames call_stack max_steps visit_mask bitcoin ⦃ fun _ => True ⦄ := by
+  unfold bit_machine.exec_into_bitcoin_tracked
+  wire_steps
 
 end SimplicityCore.Verification.BitMachine

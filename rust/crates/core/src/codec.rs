@@ -446,6 +446,159 @@ pub fn encode_core_jet_code(
     }
 }
 
+/// Legacy Core permits an optional zero selector. A network chooses its
+/// own extension branch independently of the inherited Core wire codes.
+#[derive(Clone, Copy)]
+pub enum Profile {
+    Core(bool),
+    Bitcoin,
+}
+
+/// Encode the selector and switch path after the two-bit jet tag.
+pub fn encode_bitcoin_jet_code(
+    w: &mut BitWriter,
+    data: &mut [u8],
+    id: u32,
+) -> Result<(), CodecError> {
+    use crate::jets::bitcoin::*;
+    if id < JET_SIG_ALL_HASH {
+        return encode_core_jet_code(w, data, true, id);
+    }
+    if id >= BITCOIN_JET_COUNT as u32 {
+        return Err(CodecError::Jet);
+    }
+    let (chapter, base) = if id < JET_CHECK_LOCK_HEIGHT {
+        (1, JET_SIG_ALL_HASH)
+    } else if id < JET_SCRIPT_CMR {
+        (2, JET_CHECK_LOCK_HEIGHT)
+    } else {
+        (3, JET_SCRIPT_CMR)
+    };
+    w.put(data, 1, 1);
+    emit_nat(w, data, chapter);
+    emit_nat(w, data, id.wrapping_sub(base).wrapping_add(1));
+    if w.full {
+        Err(CodecError::Workspace)
+    } else {
+        Ok(())
+    }
+}
+
+fn bitcoin_code(r: &mut BitReader, data: &[u8]) -> Result<u32, CodecError> {
+    use crate::jets::bitcoin::*;
+    if r.bits(data, 1) == 0 {
+        return decode_core_jet_code(r, data, false);
+    }
+    let chapter = natural(r, data);
+    let n = natural(r, data);
+    let (base, end) = match chapter {
+        1 => (JET_SIG_ALL_HASH, JET_CHECK_LOCK_HEIGHT),
+        2 => (JET_CHECK_LOCK_HEIGHT, JET_SCRIPT_CMR),
+        3 => (JET_SCRIPT_CMR, BITCOIN_JET_COUNT as u32),
+        _ => return Err(CodecError::Jet),
+    };
+    if let Some(e) = r.error {
+        return Err(e);
+    }
+    let id = base.wrapping_add(n).wrapping_sub(1);
+    if id < end {
+        Ok(id)
+    } else {
+        Err(CodecError::Jet)
+    }
+}
+
+// Natural decoding may run past the first impossible bit. Only on failure,
+// binary search the same ordered paths to distinguish an incomplete valid
+// prefix from an impossible one, without storing another decoder tree.
+fn compare_code(data: &[u8], start: u64, rank: u32) -> (u32, bool) {
+    let id = if rank < 368 {
+        path_at(rank) & 511
+    } else {
+        rank
+    };
+    let mut buf = [0u8; 4];
+    let mut w = BitWriter::new(0);
+    let _ = encode_bitcoin_jet_code(&mut w, &mut buf, id);
+    let mut a = BitReader::new(start);
+    let mut b = BitReader::new(0);
+    let mut left = 22u32;
+    let mut less = false;
+    while left > 0 {
+        let x = a.bits(data, 1);
+        let y = b.bits(&buf, 1);
+        if let Some(_) = a.error {
+            break;
+        }
+        if x != y {
+            less = y < x;
+            break;
+        }
+        left -= 1;
+    }
+    (22u32.wrapping_sub(left), less)
+}
+
+fn reject_bitcoin_code(r: &mut BitReader, data: &[u8], start: u64) -> Result<u32, CodecError> {
+    let mut lo = 0u32;
+    let mut hi = crate::jets::bitcoin::BITCOIN_JET_COUNT as u32;
+    let mut steps = 9u32;
+    let mut best = 0;
+    while steps > 0 {
+        if lo >= hi {
+            break;
+        }
+        steps -= 1;
+        let mid = lo.wrapping_add(hi) >> 1u32;
+        let (n, less) = compare_code(data, start, mid);
+        if n > best {
+            best = n;
+        }
+        if less {
+            lo = mid.wrapping_add(1);
+        } else {
+            hi = mid;
+        }
+    }
+    *r = BitReader::new(start);
+    r.bits(data, best.wrapping_add(1));
+    r.fail(CodecError::Jet);
+    match r.error {
+        Some(e) => Err(e),
+        None => Err(CodecError::Jet),
+    }
+}
+
+pub fn decode_bitcoin_jet_code(r: &mut BitReader, data: &[u8]) -> Result<u32, CodecError> {
+    if let Some(e) = r.error {
+        return Err(e);
+    }
+    let start = r.pos;
+    match bitcoin_code(r, data) {
+        Ok(id) => Ok(id),
+        Err(_) => reject_bitcoin_code(r, data, start),
+    }
+}
+
+fn decode_jet(r: &mut BitReader, data: &[u8], profile: Profile) -> Result<u32, CodecError> {
+    match profile {
+        Profile::Core(net) => decode_core_jet_code(r, data, net),
+        Profile::Bitcoin => decode_bitcoin_jet_code(r, data),
+    }
+}
+
+fn encode_jet(
+    w: &mut BitWriter,
+    out: &mut [u8],
+    profile: Profile,
+    id: u32,
+) -> Result<(), CodecError> {
+    match profile {
+        Profile::Core(net) => encode_core_jet_code(w, out, net, id),
+        Profile::Bitcoin => encode_bitcoin_jet_code(w, out, id),
+    }
+}
+
 /// Prefix values, right-padded to five bits for shorter tags.
 pub const COMP: u32 = 0;
 pub const CASE: u32 = 1;
@@ -525,7 +678,7 @@ fn decode_record(
     r: &mut BitReader,
     data: &[u8],
     mode: Mode,
-    network: bool,
+    network: Profile,
     i: u32,
     hidden: &mut [[u8; 32]],
     used: &mut u32,
@@ -540,7 +693,7 @@ fn decode_record(
                 right = child(r, data, i);
             }
         }
-        JET => match decode_core_jet_code(r, data, network) {
+        JET => match decode_jet(r, data, network) {
             Ok(id) => left = id,
             Err(e) => return Err(e),
         },
@@ -686,6 +839,17 @@ pub fn decode_wire_dag(
     hidden: &mut [[u8; 32]],
     stack: &mut [u32],
 ) -> Result<(u32, u32), CodecError> {
+    decode_profile(data, mode, Profile::Core(leading_zero), wire, hidden, stack)
+}
+
+pub fn decode_profile(
+    data: &[u8],
+    mode: Mode,
+    profile: Profile,
+    wire: &mut [WireNode],
+    hidden: &mut [[u8; 32]],
+    stack: &mut [u32],
+) -> Result<(u32, u32), CodecError> {
     let mut r = BitReader::new(0);
     let count = match decode_natural(&mut r, data) {
         Ok(n) => n,
@@ -705,7 +869,7 @@ pub fn decode_wire_dag(
     while left > 0 {
         let i = count.wrapping_sub(left);
         left -= 1;
-        let n = match decode_record(&mut r, data, mode, leading_zero, i, hidden, &mut used) {
+        let n = match decode_record(&mut r, data, mode, profile, i, hidden, &mut used) {
             Ok(n) => n,
             Err(e) => {
                 r.fail(e);
@@ -766,7 +930,7 @@ fn encode_record(
     data: &[u8],
     hidden: &[[u8; 32]],
     mode: Mode,
-    network: bool,
+    network: Profile,
     i: u32,
     n: WireNode,
 ) -> Result<(), CodecError> {
@@ -790,7 +954,7 @@ fn encode_record(
         WITNESS => w.put(out, 7, 4),
         JET => {
             w.put(out, 3, 2);
-            return encode_core_jet_code(w, out, network, n.left);
+            return encode_jet(w, out, network, n.left);
         }
         WORD => {
             if n.right >= 32 {
@@ -826,6 +990,26 @@ pub fn encode_wire_dag(
     stack: &mut [u32],
     out: &mut [u8],
 ) -> Result<u64, CodecError> {
+    encode_profile(
+        wire,
+        hidden,
+        data,
+        mode,
+        Profile::Core(leading_zero),
+        stack,
+        out,
+    )
+}
+
+pub fn encode_profile(
+    wire: &[WireNode],
+    hidden: &[[u8; 32]],
+    data: &[u8],
+    mode: Mode,
+    profile: Profile,
+    stack: &mut [u32],
+    out: &mut [u8],
+) -> Result<u64, CodecError> {
     if wire.len() > DAG_LEN_MAX as usize {
         return Err(CodecError::Range);
     }
@@ -849,7 +1033,7 @@ pub fn encode_wire_dag(
         if let Err(_) = status {
             break;
         }
-        status = encode_record(&mut w, out, data, hidden, mode, leading_zero, i, n);
+        status = encode_record(&mut w, out, data, hidden, mode, profile, i, n);
         if let Err(_) = status {
             break;
         }

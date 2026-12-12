@@ -110,11 +110,11 @@ def ValidTag (n : WireNode) := n.tag ≤ 10 ∨ n.tag = 12 ∨ n.tag = 14 ∨
     (n.tag = 16 ∧ n.right < 32) ∨ (n.tag = 24 ∧ n.left < Simplicity.CoreJet.count)
 
 theorem decode_record_tag {mode network i hidden used node hidden' used'}
-    (run : codec.decode_record r d mode network i hidden used =
+    (run : codec.decode_record r d mode (.Core network) i hidden used =
       ok (.Ok node,r',hidden',used')) : ValidTag (record node) := by
   have span := decode_record_span run
   obtain ⟨tag,r1,ht,ht',_⟩ := tag_bound r d
-  simp only [codec.decode_record,ht,bind_tc_ok,Std.uncurry,
+  simp only [codec.decode_record,codec.decode_jet,ht,bind_tc_ok,Std.uncurry,
     show 0#u32 ≤ tag from Nat.zero_le _,↓reduceIte] at run
   split at run
   · rename_i h

@@ -18,6 +18,7 @@ import SimplicityCore.Verification.JetsSecp256k1Arith
 import SimplicityCore.Verification.JetsSecp256k1Curve
 import SimplicityCore.Verification.Secp256k1Ecmult
 import SimplicityCore.Verification.Jets
+import SimplicityCore.Verification.JetsBitcoin
 import SimplicityCore.Verification.BitMachine
 import SimplicityCore.Verification.Codec
 import SimplicityCore.Verification.Infer

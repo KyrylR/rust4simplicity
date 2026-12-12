@@ -27,11 +27,13 @@
     reason = "explicit `match` keeps extraction free of `Try`/`FromResidual` calls"
 )]
 
+pub mod bitcoin;
 pub mod catalog;
 pub mod core;
 mod ctx8;
 mod secp256k1_arith;
 mod secp256k1_curve;
+pub mod tx;
 mod window;
 pub mod word;
 
