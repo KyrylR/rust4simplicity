@@ -248,17 +248,19 @@ complementary verification tracks:
   [LNSym](https://github.com/leanprover/LNSym)):** proves that the AArch64
   machine code of a linked ELF refines `Spec/`, which removes Charon, Aeneas,
   `CoreModels`, `rustc`, and LLVM from the TCB of every proved symbol. It
-  covers `sha256`, the `merkle` root constructors and the `types` width and
-  padding arithmetic today (jets as they land) and is planned to extend to
-  `analysis` and `bit_machine::exec_into`. Its pieces:
+  covers `sha256`, the `merkle` root constructors, `types` width and padding
+  arithmetic, the eleven core jets, the cell accessors and the analysis
+  totals. The full analysis traversal and `bit_machine::exec_into` remain
+  outside the binary proofs.
   - `rust/crates/bin-abi/`: a `no_std` crate of logic-free `extern "C"`
     forwarders (`r4s_*`) over `simplicity-core`. Its `Linked` instance of
     `sha256::Compress` makes `simplicity-core`'s in-place hash helpers reach
     the proved `r4s_sha256_compress` by `bl`. It is not an extraction root.
   - `just bin-build`: builds it as a `staticlib` for
     `aarch64-unknown-none-softfloat` with the pinned nightly and
-    `-C opt-level=2 -C jump-tables=no -C panic=abort -C codegen-units=1
-    -C llvm-args=-aarch64-br-merging-base-cost=-1 -Z fixed-x18 -D warnings`,
+    `-C opt-level=2 -Cjump-tables=no -C panic=abort -C codegen-units=1
+    -C llvm-args=-aarch64-br-merging-base-cost=-1 -Z merge-functions=disabled
+    -Z fixed-x18 -D warnings`,
     then links it with the toolchain's `rust-lld` and `link.ld` (`.text` at
     `0x10000` with the `r4s_sha256_*` functions first, `.rodata` on its own
     page at `0x20000` with the `K` table first, each in its own `PT_LOAD`)
@@ -273,7 +275,8 @@ complementary verification tracks:
     the `r4s_*` functions and an allowlist of `simplicity_core` functions they
     call must tile it. The negative branch-merging cost stops LLVM from fusing
     the bounds checks of `types` into `ccmp` chains, which LNSym does not
-    model.
+    model. Disabling function merging keeps `r4s_jet_ch_32` and
+    `r4s_sha256_ch` at distinct addresses even when the bodies match.
   - `rust/crates/core/proofs/lean-bin/`: a separate Lake package on its own
     Lean toolchain (`v4.35.0`). It compiles `SimplicityCore.Spec` verbatim from
     `../lean` (no copy) and requires LNSym at a pinned revision plus
@@ -298,7 +301,8 @@ complementary verification tracks:
     `SimplicityBin/Program/Sha256.lean`, checking that the proved `r4s_*`
     functions and the allowlisted `simplicity_core` functions
     (`compress_2x32_into::<Linked>`, `compress_half_into::<Linked>`,
-    `types::ty_pad_left`, `types::ty_pad_right`, matched by mangled name)
+    `types::ty_pad_left`, `types::ty_pad_right`, `analysis::total_cells`,
+    matched by mangled name)
     tile `.text` exactly. Every other symbol is allowlisted by type too:
     `STT_FILE`, the local `$x`/`$d` mapping symbols (`$x` only in `.text`),
     and the six Merkle IV objects (`STT_OBJECT`, 32 bytes, word-aligned, in
@@ -308,7 +312,7 @@ complementary verification tracks:
     `entry_compress_2x32_into`, …, `iv_tmr_sum`, …), which the theorems use
     instead of literal addresses. The
     leaf forwarders get one `Program` each; everything that calls or is
-    called is proved over `text_program`, all of `.text` (770 instructions),
+    called is proved over `text_program`, all of `.text` (947 instructions),
     so a `bl` lands in the same program. It copies the raw bytes of
     `.rodata` (the SHA-256 round constants `K` and the six Merkle IVs, which
     the `*_into` constructors keep in `static`s so they link into `.rodata`
@@ -369,8 +373,8 @@ complementary verification tracks:
     `read_mem_bytes_of_write_mem_bytes_same` and
     `Memory.read_bytes_write_bytes_same` (`state_simp_rules`), whose LNSym
     proofs go through a `bv_decide` lemma. `CompressInto.lean`,
-    `Merkle.lean` and `Types.lean` use these instead; the last two swap them
-    into their simp sets.
+    `Merkle.lean`, `Types.lean`, `CoreJets.lean` and `BitMachinePrims.lean`
+    use the kernel-checked rules.
   - `SimplicityBin/CompressInto.lean`: `sha256::compress_2x32_into::<Linked>`
     and `compress_half_into::<Linked>` copy the 32-byte halves into a block on
     their stack (272-byte frame), `bl r4s_sha256_compress` and serialize the
@@ -412,12 +416,59 @@ complementary verification tracks:
     parametric: any type whose arena fits (`arena A 0` encodes `A` in
     memory), any `tys_len`, `len`, `idx` for the out-of-range paths, and any
     invalid tag, non-sum tag or out-of-range child for the malformed ones.
+  - `SimplicityBin/CoreJets.lean` proves all eleven core jet exports against
+    `CoreJet.eval` in the shared `Spec/Jets/Core.lean`. Words arrive in
+    `w0`–`w2`. A bit argument is true when its word is nonzero. Every proof
+    gives the return PC, the register and memory frame and the absence of
+    model errors. The instruction counts include the return.
+
+    | Export suffix after `r4s_jet_` | Steps | Result |
+    | --- | ---: | --- |
+    | `verify` | 3 | `0` on failure, `1` on success |
+    | `add_32` | 4 | Carry in bits 0–31 of `x0`, sum in bits 32–63 |
+    | `full_add_32` | 8 | Same packing, with carry-in from `w0` |
+    | `eq_32` | 3 | `0` or `1` |
+    | `and_32`, `or_32`, `xor_32` | 2 each | Bitwise result in `w0` |
+    | `ch_32`, `maj_32` | 4, 5 | `SHA256.ch`, `SHA256.maj` |
+    | `sha_256_iv` | 21 | Eight little-endian words of `SHA256.iv` at `*out` |
+    | `sha_256_block` | 3600 | `SHA256.compress2x32` at `*out`, status `0` |
+
+    The block wrapper saves `x30`, copies the midstate and reaches
+    `bl r4s_sha256_compress` in 11 instructions. The proof applies
+    `compress_machine_code_correct` for 3586 steps and executes three more
+    instructions to return. The two frames occupy 176 bytes below `sp`.
+    Witnesses cover arbitrary word inputs, a non-wrapping IV destination,
+    and every midstate and pair of big-endian block halves.
+  - `SimplicityBin/BitMachinePrims.lean` relates the MSB-first byte array
+    to `Spec/BitMachine.lean` through `CellsAt`. Defined cells must agree,
+    while padding is unconstrained. In range, `r4s_get_bit` (13 steps)
+    stores the selected bit in `*out`, which selects the same branch as
+    `BitMachine.exec` at a defined read cursor. `r4s_set_bit` (18) writes
+    the low bit of its argument to the cell, agrees with the Spec write
+    and preserves every other cell. Both return zero. If `pos / 8 ≥ len`
+    both return `ExecError::OutOfBounds` (6) with memory unchanged.
+    Witnesses pack arbitrary fitting lists of Spec cells into memory.
+  - The same file proves three exports against `Spec/StaticAnalysis.lean`.
+    For a saturated `u32` cost, `r4s_is_consensus_cost_valid` (5 steps)
+    decides whether `costBound` is at most 4,000,050,000. `r4s_total_frames`
+    adds two to `extra_frames` (7) or reports overflow (5).
+    `r4s_total_cells` calls `analysis::total_cells` and adds the two
+    `TyAt` widths and `extra_cells` (43). When the extra bounds match
+    the term, the results equal `totalFrames` and `totalCells`.
+    The cell total returns `OutOfBounds` for a short slice (20),
+    `InvalidType` for an invalid source index or tag (22 or 26) or target
+    index or tag (30 or 34), and `Overflow` for either addition (37 or 40).
+    Neither total writes `*out` on error. The cell total uses a 16-byte
+    stack frame. Witnesses cover both additions, including a 33-entry
+    shared arena whose input and output each have width 2³¹.
   - `just bin-check`: `bin-sync`, then patches LNSym idempotently, runs `lake
     build --wfail`, and replays every `SimplicityBin.*` and `Spec` declaration
     through the kernel from its `.olean` with `lake env leanchecker`. It builds
     `Tools.Audit` and `Tools.Cosim` with `--wfail` and runs `lake exe audit`
     (LNSym's decoder and executor accept every proved instruction word without
-    `Unimplemented`/`Illegal`). It kernel-audits every constant of
+    `Unimplemented`/`Illegal`). The audit checks every linked word and
+    compares each leaf program with the same addresses in `text_program`.
+    It kernel-audits every constant of
     `SimplicityBin` and `Spec` against `[propext, Classical.choice,
     Quot.sound]` with no orphan modules, and prints the axioms of each main
     theorem. So `bv_decide`, `native_decide` and `decide +native`, which
@@ -442,8 +493,8 @@ complementary verification tracks:
   immutable while it runs:
   - the loader maps `.text` read-only and executable, as its single
     `PF_R | PF_X` `PT_LOAD` describes, and nothing writes to it;
-  - caller-supplied output buffers (`out` for `round`, `*out` and the stack
-    frames of the hash and type exports) do not overlap `.text`.
+  - caller-supplied output buffers, mutable cell arrays and stack frames
+    do not overlap `.text` or read-only data.
 
   `.rodata` is ordinary data memory to LNSym, so `compress`'s precondition
   states its contents and its disjointness from what the call writes; the
@@ -454,7 +505,8 @@ complementary verification tracks:
   `sha256::compress` (with its 64-word schedule) still lowers to
   `memset`/`memcpy` libcalls and is not a `bin-abi` symbol; Track B proves
   `sha256::compress_into` instead. `compress_into`, the `Compress` trait and
-  the `*_into` helpers of `sha256.rs` and `merkle.rs` are `#[cfg(not(hax))]`
+  the binary-proof helpers in `sha256.rs`, `merkle.rs` and `jets/core.rs`
+  are `#[cfg(not(hax))]`
   and sit after every extracted function of their files, right above
   `#[cfg(test)]`, so Track A's extraction (including the source spans it
   records) and proofs are unchanged: `just extract` leaves

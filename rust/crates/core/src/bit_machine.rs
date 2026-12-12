@@ -153,8 +153,8 @@ pub fn get_bit(cells: &[u8], pos: u32) -> Result<u8, ExecError> {
         Err(_) => Err(ExecError::OutOfBounds),
     }
 }
-
 /// Sets cell `pos` of `cells` to the low bit of `bit`.
+#[cfg_attr(not(hax), inline)]
 pub fn set_bit(cells: &mut [u8], pos: u32, bit: u8) -> Result<(), ExecError> {
     match jets::write_bit(cells, pos, bit) {
         Ok(()) => Ok(()),

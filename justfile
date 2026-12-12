@@ -277,8 +277,10 @@ bin-build:
     # allowance: no `core` code reaches `.text` (`extract_elf.py` requires the `r4s_*`
     # functions and an allowlist of `simplicity_core` functions to tile it, and rejects any
     # word that names x18). A negative branch-merging cost stops LLVM from fusing two
-    # conditional branches into `ccmp`, which LNSym does not model.
-    RUSTFLAGS="-C opt-level=2 -C jump-tables=no -C panic=abort -C codegen-units=1 -C llvm-args=-aarch64-br-merging-base-cost=-1 -Z fixed-x18 -C unsafe-allow-abi-mismatch=fixed-x18 -D warnings" \
+    # conditional branches into `ccmp`, which LNSym does not model. Disabling function
+    # merging keeps every export its own code: identical bodies (`r4s_jet_ch_32` and
+    # `r4s_sha256_ch`) would otherwise become aliases and move proved functions.
+    RUSTFLAGS="-C opt-level=2 -Cjump-tables=no -C panic=abort -C codegen-units=1 -C llvm-args=-aarch64-br-merging-base-cost=-1 -Z merge-functions=disabled -Z fixed-x18 -C unsafe-allow-abi-mismatch=fixed-x18 -D warnings" \
         cargo rustc {{ cargo_args }} -p simplicity-bin-abi --release --locked \
         --target {{ bin_target }} --crate-type staticlib
 
@@ -441,7 +443,52 @@ bin-check: bin-sync bin-setup
                 ``SimplicityBin.Types.r4s_ty_pad_right_invalid_tag_pre_satisfiable,
                 ``SimplicityBin.Types.r4s_ty_pad_right_not_sum_pre_satisfiable,
                 ``SimplicityBin.Types.r4s_ty_pad_right_invalid_child_pre_satisfiable,
-                ``SimplicityBin.Types.r4s_ty_pad_right_oob_pre_satisfiable] do
+                ``SimplicityBin.Types.r4s_ty_pad_right_oob_pre_satisfiable,
+                ``SimplicityBin.CoreJets.r4s_jet_and_32_correct,
+                ``SimplicityBin.CoreJets.r4s_jet_or_32_correct,
+                ``SimplicityBin.CoreJets.r4s_jet_xor_32_correct,
+                ``SimplicityBin.CoreJets.r4s_jet_ch_32_correct,
+                ``SimplicityBin.CoreJets.r4s_jet_maj_32_correct,
+                ``SimplicityBin.CoreJets.r4s_jet_eq_32_correct,
+                ``SimplicityBin.CoreJets.r4s_jet_verify_correct,
+                ``SimplicityBin.CoreJets.r4s_jet_add_32_correct,
+                ``SimplicityBin.CoreJets.r4s_jet_full_add_32_correct,
+                ``SimplicityBin.CoreJets.r4s_jet_sha_256_iv_correct,
+                ``SimplicityBin.CoreJets.r4s_jet_sha_256_block_correct,
+                ``SimplicityBin.CoreJets.r4s_jet_verify_pre_satisfiable,
+                ``SimplicityBin.CoreJets.r4s_jet_add_32_pre_satisfiable,
+                ``SimplicityBin.CoreJets.r4s_jet_eq_32_pre_satisfiable,
+                ``SimplicityBin.CoreJets.r4s_jet_and_32_pre_satisfiable,
+                ``SimplicityBin.CoreJets.r4s_jet_or_32_pre_satisfiable,
+                ``SimplicityBin.CoreJets.r4s_jet_xor_32_pre_satisfiable,
+                ``SimplicityBin.CoreJets.r4s_jet_full_add_32_pre_satisfiable,
+                ``SimplicityBin.CoreJets.r4s_jet_ch_32_pre_satisfiable,
+                ``SimplicityBin.CoreJets.r4s_jet_maj_32_pre_satisfiable,
+                ``SimplicityBin.CoreJets.r4s_jet_sha_256_iv_pre_satisfiable,
+                ``SimplicityBin.CoreJets.r4s_jet_sha_256_block_pre_satisfiable,
+                ``SimplicityBin.BitMachinePrims.r4s_get_bit_ok,
+                ``SimplicityBin.BitMachinePrims.r4s_get_bit_oob,
+                ``SimplicityBin.BitMachinePrims.r4s_set_bit_ok,
+                ``SimplicityBin.BitMachinePrims.r4s_set_bit_oob,
+                ``SimplicityBin.BitMachinePrims.r4s_is_consensus_cost_valid_correct,
+                ``SimplicityBin.BitMachinePrims.r4s_total_frames_ok,
+                ``SimplicityBin.BitMachinePrims.r4s_total_frames_overflow,
+                ``SimplicityBin.BitMachinePrims.r4s_total_cells_ok,
+                ``SimplicityBin.BitMachinePrims.r4s_total_cells_oob,
+                ``SimplicityBin.BitMachinePrims.r4s_total_cells_overflow,
+                ``SimplicityBin.BitMachinePrims.r4s_total_cells_invalid_type,
+                ``SimplicityBin.BitMachinePrims.r4s_get_bit_pre_satisfiable,
+                ``SimplicityBin.BitMachinePrims.r4s_set_bit_pre_satisfiable,
+                ``SimplicityBin.BitMachinePrims.r4s_get_bit_oob_pre_satisfiable,
+                ``SimplicityBin.BitMachinePrims.r4s_set_bit_oob_pre_satisfiable,
+                ``SimplicityBin.BitMachinePrims.r4s_is_consensus_cost_valid_pre_satisfiable,
+                ``SimplicityBin.BitMachinePrims.r4s_total_frames_pre_satisfiable,
+                ``SimplicityBin.BitMachinePrims.r4s_total_frames_overflow_pre_satisfiable,
+                ``SimplicityBin.BitMachinePrims.r4s_total_cells_pre_satisfiable,
+                ``SimplicityBin.BitMachinePrims.r4s_total_cells_overflow_pre_satisfiable,
+                ``SimplicityBin.BitMachinePrims.r4s_total_cells_oob_pre_satisfiable,
+                ``SimplicityBin.BitMachinePrims.r4s_total_cells_width_overflow_pre_satisfiable,
+                ``SimplicityBin.BitMachinePrims.r4s_total_cells_invalid_type_pre_satisfiable] do
         unless env.contains c do
           throwError "missing Track B theorem {c}"
         IO.println s!"{c}: {← collectAxioms c}"

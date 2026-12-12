@@ -37,6 +37,23 @@ segment flags exactly `R`). The exported `r4s_*` functions and the allowlisted
   [0x10ab4, 0x10ae8) * r4s_ty_pad_right
   [0x10ae8, 0x10b78) * simplicity_core::types::ty_pad_left
   [0x10b78, 0x10c08) * simplicity_core::types::ty_pad_right
+  [0x10c08, 0x10c44)   r4s_get_bit
+  [0x10c44, 0x10c58)   r4s_is_consensus_cost_valid
+  [0x10c58, 0x10c68)   r4s_jet_add_32
+  [0x10c68, 0x10c70)   r4s_jet_and_32
+  [0x10c70, 0x10c80)   r4s_jet_ch_32
+  [0x10c80, 0x10c8c)   r4s_jet_eq_32
+  [0x10c8c, 0x10cac)   r4s_jet_full_add_32
+  [0x10cac, 0x10cc0)   r4s_jet_maj_32
+  [0x10cc0, 0x10cc8)   r4s_jet_or_32
+  [0x10cc8, 0x10d00) * r4s_jet_sha_256_block
+  [0x10d00, 0x10d54)   r4s_jet_sha_256_iv
+  [0x10d54, 0x10d60)   r4s_jet_verify
+  [0x10d60, 0x10d68)   r4s_jet_xor_32
+  [0x10d68, 0x10db8)   r4s_set_bit
+  [0x10db8, 0x10dec) * r4s_total_cells
+  [0x10dec, 0x10e10)   r4s_total_frames
+  [0x10e10, 0x10ecc) * simplicity_core::analysis::total_cells
 
 The allowlisted `static` objects in `.rodata`:
 
@@ -47,7 +64,7 @@ The allowlisted `static` objects in `.rodata`:
   [0x20180, 0x201a0)   simplicity_core::merkle::tmr_prod_into::IV
   [0x201a0, 0x201c0)   simplicity_core::merkle::ihr_finalize_into::IV
 
-.text: [0x10000, 0x10c08), 3080 bytes, SHA-256 0cda9370e65c236e5d8ca81e06220cfd6bd799e19e3945fef0f9b2f542e610c7
+.text: [0x10000, 0x10ecc), 3788 bytes, SHA-256 6e838a145c2cff8baf6a1b1f84d2b1f2cab785256d446ffece940fccf0e56c64
 .rodata: [0x20000, 0x201c0), 448 bytes, SHA-256 991495639b90baa670578bfdfd1fa095083e4dd44187a31edf4a28085293a582
 -/
 import Arm.Exec
@@ -151,7 +168,195 @@ def round_program : Program :=
 
 #genStepEqTheorems round_program
 
-/-- The whole `.text`: 770 instructions at `[0x10000, 0x10c08)`, one function after another. -/
+/-- `r4s_jet_verify`: 3 instructions at `[0x10d54, 0x10d60)`. -/
+def jet_verify_program : Program :=
+  def_program
+  [(0x10d54#64, 0x7100001f#32),  -- cmp w0, #0x0
+   (0x10d58#64, 0x1a9f07e0#32),  -- cset w0, ne
+   (0x10d5c#64, 0xd65f03c0#32)]  -- ret
+
+#genStepEqTheorems jet_verify_program
+
+/-- `r4s_jet_add_32`: 4 instructions at `[0x10c58, 0x10c68)`. -/
+def jet_add_32_program : Program :=
+  def_program
+  [(0x10c58#64, 0x2b000028#32),  -- adds w8, w1, w0
+   (0x10c5c#64, 0xd3607d08#32),  -- lsl x8, x8, #32
+   (0x10c60#64, 0x9a883500#32),  -- cinc x0, x8, hs
+   (0x10c64#64, 0xd65f03c0#32)]  -- ret
+
+#genStepEqTheorems jet_add_32_program
+
+/-- `r4s_jet_full_add_32`: 8 instructions at `[0x10c8c, 0x10cac)`. -/
+def jet_full_add_32_program : Program :=
+  def_program
+  [(0x10c8c#64, 0x7100001f#32),  -- cmp w0, #0x0
+   (0x10c90#64, 0x1a9f07e8#32),  -- cset w8, ne
+   (0x10c94#64, 0x2b010049#32),  -- adds w9, w2, w1
+   (0x10c98#64, 0x1a9f37ea#32),  -- cset w10, hs
+   (0x10c9c#64, 0x2b090108#32),  -- adds w8, w8, w9
+   (0x10ca0#64, 0x1a9f3549#32),  -- csinc w9, w10, wzr, lo
+   (0x10ca4#64, 0xaa088120#32),  -- orr x0, x9, x8, lsl #32
+   (0x10ca8#64, 0xd65f03c0#32)]  -- ret
+
+#genStepEqTheorems jet_full_add_32_program
+
+/-- `r4s_jet_eq_32`: 3 instructions at `[0x10c80, 0x10c8c)`. -/
+def jet_eq_32_program : Program :=
+  def_program
+  [(0x10c80#64, 0x6b01001f#32),  -- cmp w0, w1
+   (0x10c84#64, 0x1a9f17e0#32),  -- cset w0, eq
+   (0x10c88#64, 0xd65f03c0#32)]  -- ret
+
+#genStepEqTheorems jet_eq_32_program
+
+/-- `r4s_jet_and_32`: 2 instructions at `[0x10c68, 0x10c70)`. -/
+def jet_and_32_program : Program :=
+  def_program
+  [(0x10c68#64, 0x0a000020#32),  -- and w0, w1, w0
+   (0x10c6c#64, 0xd65f03c0#32)]  -- ret
+
+#genStepEqTheorems jet_and_32_program
+
+/-- `r4s_jet_or_32`: 2 instructions at `[0x10cc0, 0x10cc8)`. -/
+def jet_or_32_program : Program :=
+  def_program
+  [(0x10cc0#64, 0x2a000020#32),  -- orr w0, w1, w0
+   (0x10cc4#64, 0xd65f03c0#32)]  -- ret
+
+#genStepEqTheorems jet_or_32_program
+
+/-- `r4s_jet_xor_32`: 2 instructions at `[0x10d60, 0x10d68)`. -/
+def jet_xor_32_program : Program :=
+  def_program
+  [(0x10d60#64, 0x4a000020#32),  -- eor w0, w1, w0
+   (0x10d64#64, 0xd65f03c0#32)]  -- ret
+
+#genStepEqTheorems jet_xor_32_program
+
+/-- `r4s_jet_ch_32`: 4 instructions at `[0x10c70, 0x10c80)`. -/
+def jet_ch_32_program : Program :=
+  def_program
+  [(0x10c70#64, 0x0a000028#32),  -- and w8, w1, w0
+   (0x10c74#64, 0x0a200049#32),  -- bic w9, w2, w0
+   (0x10c78#64, 0x2a080120#32),  -- orr w0, w9, w8
+   (0x10c7c#64, 0xd65f03c0#32)]  -- ret
+
+#genStepEqTheorems jet_ch_32_program
+
+/-- `r4s_jet_maj_32`: 5 instructions at `[0x10cac, 0x10cc0)`. -/
+def jet_maj_32_program : Program :=
+  def_program
+  [(0x10cac#64, 0x4a010048#32),  -- eor w8, w2, w1
+   (0x10cb0#64, 0x0a010049#32),  -- and w9, w2, w1
+   (0x10cb4#64, 0x0a000108#32),  -- and w8, w8, w0
+   (0x10cb8#64, 0x4a090100#32),  -- eor w0, w8, w9
+   (0x10cbc#64, 0xd65f03c0#32)]  -- ret
+
+#genStepEqTheorems jet_maj_32_program
+
+/-- `r4s_jet_sha_256_iv`: 21 instructions at `[0x10d00, 0x10d54)`. -/
+def jet_sha_256_iv_program : Program :=
+  def_program
+  [(0x10d00#64, 0x529ccce8#32),  -- mov w8, #0xe667 // =58983
+   (0x10d04#64, 0x5295d0a9#32),  -- mov w9, #0xae85 // =44677
+   (0x10d08#64, 0x72ad4128#32),  -- movk w8, #0x6a09, lsl #16
+   (0x10d0c#64, 0x72b76ce9#32),  -- movk w9, #0xbb67, lsl #16
+   (0x10d10#64, 0x29002408#32),  -- stp w8, w9, [x0]
+   (0x10d14#64, 0x529e6e48#32),  -- mov w8, #0xf372 // =62322
+   (0x10d18#64, 0x529ea749#32),  -- mov w9, #0xf53a // =62778
+   (0x10d1c#64, 0x72a78dc8#32),  -- movk w8, #0x3c6e, lsl #16
+   (0x10d20#64, 0x72b4a9e9#32),  -- movk w9, #0xa54f, lsl #16
+   (0x10d24#64, 0x29012408#32),  -- stp w8, w9, [x0, #0x8]
+   (0x10d28#64, 0x528a4fe8#32),  -- mov w8, #0x527f // =21119
+   (0x10d2c#64, 0x528d1189#32),  -- mov w9, #0x688c // =26764
+   (0x10d30#64, 0x72aa21c8#32),  -- movk w8, #0x510e, lsl #16
+   (0x10d34#64, 0x72b360a9#32),  -- movk w9, #0x9b05, lsl #16
+   (0x10d38#64, 0x29022408#32),  -- stp w8, w9, [x0, #0x10]
+   (0x10d3c#64, 0x529b3568#32),  -- mov w8, #0xd9ab // =55723
+   (0x10d40#64, 0x5299a329#32),  -- mov w9, #0xcd19 // =52505
+   (0x10d44#64, 0x72a3f068#32),  -- movk w8, #0x1f83, lsl #16
+   (0x10d48#64, 0x72ab7c09#32),  -- movk w9, #0x5be0, lsl #16
+   (0x10d4c#64, 0x29032408#32),  -- stp w8, w9, [x0, #0x18]
+   (0x10d50#64, 0xd65f03c0#32)]  -- ret
+
+#genStepEqTheorems jet_sha_256_iv_program
+
+/-- `r4s_get_bit`: 15 instructions at `[0x10c08, 0x10c44)`. -/
+def get_bit_program : Program :=
+  def_program
+  [(0x10c08#64, 0x2a0203e8#32),  -- mov w8, w2
+   (0x10c0c#64, 0xd343fd09#32),  -- lsr x9, x8, #3
+   (0x10c10#64, 0xeb09003f#32),  -- cmp x1, x9
+   (0x10c14#64, 0x54000149#32),  -- b.ls 0x10c3c <r4s_get_bit+0x34>
+   (0x10c18#64, 0xaa0003e8#32),  -- mov x8, x0
+   (0x10c1c#64, 0x2a1f03e0#32),  -- mov w0, wzr
+   (0x10c20#64, 0x38696908#32),  -- ldrb w8, [x8, x9]
+   (0x10c24#64, 0x528000e9#32),  -- mov w9, #0x7 // =7
+   (0x10c28#64, 0x0a220129#32),  -- bic w9, w9, w2
+   (0x10c2c#64, 0x1ac92508#32),  -- lsr w8, w8, w9
+   (0x10c30#64, 0x12000108#32),  -- and w8, w8, #0x1
+   (0x10c34#64, 0xb9000068#32),  -- str w8, [x3]
+   (0x10c38#64, 0xd65f03c0#32),  -- ret
+   (0x10c3c#64, 0x52800020#32),  -- mov w0, #0x1 // =1
+   (0x10c40#64, 0xd65f03c0#32)]  -- ret
+
+#genStepEqTheorems get_bit_program
+
+/-- `r4s_set_bit`: 20 instructions at `[0x10d68, 0x10db8)`. -/
+def set_bit_program : Program :=
+  def_program
+  [(0x10d68#64, 0x2a0203e8#32),  -- mov w8, w2
+   (0x10d6c#64, 0xd343fd09#32),  -- lsr x9, x8, #3
+   (0x10d70#64, 0xeb09003f#32),  -- cmp x1, x9
+   (0x10d74#64, 0x540001e9#32),  -- b.ls 0x10db0 <r4s_set_bit+0x48>
+   (0x10d78#64, 0xaa0003e8#32),  -- mov x8, x0
+   (0x10d7c#64, 0x528000ea#32),  -- mov w10, #0x7 // =7
+   (0x10d80#64, 0x9240084b#32),  -- and x11, x2, #0x7
+   (0x10d84#64, 0x5280100c#32),  -- mov w12, #0x80 // =128
+   (0x10d88#64, 0x0a22014a#32),  -- bic w10, w10, w2
+   (0x10d8c#64, 0x1200006d#32),  -- and w13, w3, #0x1
+   (0x10d90#64, 0x1acb258b#32),  -- lsr w11, w12, w11
+   (0x10d94#64, 0x3869690c#32),  -- ldrb w12, [x8, x9]
+   (0x10d98#64, 0x1aca21aa#32),  -- lsl w10, w13, w10
+   (0x10d9c#64, 0x2a1f03e0#32),  -- mov w0, wzr
+   (0x10da0#64, 0x0a2b018b#32),  -- bic w11, w12, w11
+   (0x10da4#64, 0x2a0a016a#32),  -- orr w10, w11, w10
+   (0x10da8#64, 0x3829690a#32),  -- strb w10, [x8, x9]
+   (0x10dac#64, 0xd65f03c0#32),  -- ret
+   (0x10db0#64, 0x52800020#32),  -- mov w0, #0x1 // =1
+   (0x10db4#64, 0xd65f03c0#32)]  -- ret
+
+#genStepEqTheorems set_bit_program
+
+/-- `r4s_is_consensus_cost_valid`: 5 instructions at `[0x10c44, 0x10c58)`. -/
+def is_consensus_cost_valid_program : Program :=
+  def_program
+  [(0x10c44#64, 0x529d6a28#32),  -- mov w8, #0xeb51 // =60241
+   (0x10c48#64, 0x72bdcd68#32),  -- movk w8, #0xee6b, lsl #16
+   (0x10c4c#64, 0x6b08001f#32),  -- cmp w0, w8
+   (0x10c50#64, 0x1a9f27e0#32),  -- cset w0, lo
+   (0x10c54#64, 0xd65f03c0#32)]  -- ret
+
+#genStepEqTheorems is_consensus_cost_valid_program
+
+/-- `r4s_total_frames`: 9 instructions at `[0x10dec, 0x10e10)`. -/
+def total_frames_program : Program :=
+  def_program
+  [(0x10dec#64, 0xb9400408#32),  -- ldr w8, [x0, #0x4]
+   (0x10df0#64, 0x31000d1f#32),  -- cmn w8, #0x3
+   (0x10df4#64, 0x540000a8#32),  -- b.hi 0x10e08 <r4s_total_frames+0x1c>
+   (0x10df8#64, 0x2a1f03e0#32),  -- mov w0, wzr
+   (0x10dfc#64, 0x11000908#32),  -- add w8, w8, #0x2
+   (0x10e00#64, 0xb9000028#32),  -- str w8, [x1]
+   (0x10e04#64, 0xd65f03c0#32),  -- ret
+   (0x10e08#64, 0x528000c0#32),  -- mov w0, #0x6 // =6
+   (0x10e0c#64, 0xd65f03c0#32)]  -- ret
+
+#genStepEqTheorems total_frames_program
+
+set_option maxRecDepth 100000 in
+/-- The whole `.text`: 947 instructions at `[0x10000, 0x10ecc)`, one function after another. -/
 def text_program : Program :=
   def_program
   -- r4s_sha256_bsig0
@@ -946,15 +1151,210 @@ def text_program : Program :=
    (0x10bf8#64, 0xd65f03c0#32),  -- ret
    (0x10bfc#64, 0x52806028#32),  -- mov w8, #0x301 // =769
    (0x10c00#64, 0xaa0803e0#32),  -- mov x0, x8
-   (0x10c04#64, 0xd65f03c0#32)]  -- ret
+   (0x10c04#64, 0xd65f03c0#32),  -- ret
+  -- r4s_get_bit
+   (0x10c08#64, 0x2a0203e8#32),  -- mov w8, w2
+   (0x10c0c#64, 0xd343fd09#32),  -- lsr x9, x8, #3
+   (0x10c10#64, 0xeb09003f#32),  -- cmp x1, x9
+   (0x10c14#64, 0x54000149#32),  -- b.ls 0x10c3c <r4s_get_bit+0x34>
+   (0x10c18#64, 0xaa0003e8#32),  -- mov x8, x0
+   (0x10c1c#64, 0x2a1f03e0#32),  -- mov w0, wzr
+   (0x10c20#64, 0x38696908#32),  -- ldrb w8, [x8, x9]
+   (0x10c24#64, 0x528000e9#32),  -- mov w9, #0x7 // =7
+   (0x10c28#64, 0x0a220129#32),  -- bic w9, w9, w2
+   (0x10c2c#64, 0x1ac92508#32),  -- lsr w8, w8, w9
+   (0x10c30#64, 0x12000108#32),  -- and w8, w8, #0x1
+   (0x10c34#64, 0xb9000068#32),  -- str w8, [x3]
+   (0x10c38#64, 0xd65f03c0#32),  -- ret
+   (0x10c3c#64, 0x52800020#32),  -- mov w0, #0x1 // =1
+   (0x10c40#64, 0xd65f03c0#32),  -- ret
+  -- r4s_is_consensus_cost_valid
+   (0x10c44#64, 0x529d6a28#32),  -- mov w8, #0xeb51 // =60241
+   (0x10c48#64, 0x72bdcd68#32),  -- movk w8, #0xee6b, lsl #16
+   (0x10c4c#64, 0x6b08001f#32),  -- cmp w0, w8
+   (0x10c50#64, 0x1a9f27e0#32),  -- cset w0, lo
+   (0x10c54#64, 0xd65f03c0#32),  -- ret
+  -- r4s_jet_add_32
+   (0x10c58#64, 0x2b000028#32),  -- adds w8, w1, w0
+   (0x10c5c#64, 0xd3607d08#32),  -- lsl x8, x8, #32
+   (0x10c60#64, 0x9a883500#32),  -- cinc x0, x8, hs
+   (0x10c64#64, 0xd65f03c0#32),  -- ret
+  -- r4s_jet_and_32
+   (0x10c68#64, 0x0a000020#32),  -- and w0, w1, w0
+   (0x10c6c#64, 0xd65f03c0#32),  -- ret
+  -- r4s_jet_ch_32
+   (0x10c70#64, 0x0a000028#32),  -- and w8, w1, w0
+   (0x10c74#64, 0x0a200049#32),  -- bic w9, w2, w0
+   (0x10c78#64, 0x2a080120#32),  -- orr w0, w9, w8
+   (0x10c7c#64, 0xd65f03c0#32),  -- ret
+  -- r4s_jet_eq_32
+   (0x10c80#64, 0x6b01001f#32),  -- cmp w0, w1
+   (0x10c84#64, 0x1a9f17e0#32),  -- cset w0, eq
+   (0x10c88#64, 0xd65f03c0#32),  -- ret
+  -- r4s_jet_full_add_32
+   (0x10c8c#64, 0x7100001f#32),  -- cmp w0, #0x0
+   (0x10c90#64, 0x1a9f07e8#32),  -- cset w8, ne
+   (0x10c94#64, 0x2b010049#32),  -- adds w9, w2, w1
+   (0x10c98#64, 0x1a9f37ea#32),  -- cset w10, hs
+   (0x10c9c#64, 0x2b090108#32),  -- adds w8, w8, w9
+   (0x10ca0#64, 0x1a9f3549#32),  -- csinc w9, w10, wzr, lo
+   (0x10ca4#64, 0xaa088120#32),  -- orr x0, x9, x8, lsl #32
+   (0x10ca8#64, 0xd65f03c0#32),  -- ret
+  -- r4s_jet_maj_32
+   (0x10cac#64, 0x4a010048#32),  -- eor w8, w2, w1
+   (0x10cb0#64, 0x0a010049#32),  -- and w9, w2, w1
+   (0x10cb4#64, 0x0a000108#32),  -- and w8, w8, w0
+   (0x10cb8#64, 0x4a090100#32),  -- eor w0, w8, w9
+   (0x10cbc#64, 0xd65f03c0#32),  -- ret
+  -- r4s_jet_or_32
+   (0x10cc0#64, 0x2a000020#32),  -- orr w0, w1, w0
+   (0x10cc4#64, 0xd65f03c0#32),  -- ret
+  -- r4s_jet_sha_256_block
+   (0x10cc8#64, 0xf81f0ffe#32),  -- str x30, [sp, #-0x10]!
+   (0x10ccc#64, 0x29402408#32),  -- ldp w8, w9, [x0]
+   (0x10cd0#64, 0x29002448#32),  -- stp w8, w9, [x2]
+   (0x10cd4#64, 0x29412808#32),  -- ldp w8, w10, [x0, #0x8]
+   (0x10cd8#64, 0x29012848#32),  -- stp w8, w10, [x2, #0x8]
+   (0x10cdc#64, 0x29422009#32),  -- ldp w9, w8, [x0, #0x10]
+   (0x10ce0#64, 0x29022049#32),  -- stp w9, w8, [x2, #0x10]
+   (0x10ce4#64, 0x2943200a#32),  -- ldp w10, w8, [x0, #0x18]
+   (0x10ce8#64, 0xaa0203e0#32),  -- mov x0, x2
+   (0x10cec#64, 0x2903204a#32),  -- stp w10, w8, [x2, #0x18]
+   (0x10cf0#64, 0x97fffcd0#32),  -- bl 0x10030 <r4s_sha256_compress>
+   (0x10cf4#64, 0x2a1f03e0#32),  -- mov w0, wzr
+   (0x10cf8#64, 0xf84107fe#32),  -- ldr x30, [sp], #0x10
+   (0x10cfc#64, 0xd65f03c0#32),  -- ret
+  -- r4s_jet_sha_256_iv
+   (0x10d00#64, 0x529ccce8#32),  -- mov w8, #0xe667 // =58983
+   (0x10d04#64, 0x5295d0a9#32),  -- mov w9, #0xae85 // =44677
+   (0x10d08#64, 0x72ad4128#32),  -- movk w8, #0x6a09, lsl #16
+   (0x10d0c#64, 0x72b76ce9#32),  -- movk w9, #0xbb67, lsl #16
+   (0x10d10#64, 0x29002408#32),  -- stp w8, w9, [x0]
+   (0x10d14#64, 0x529e6e48#32),  -- mov w8, #0xf372 // =62322
+   (0x10d18#64, 0x529ea749#32),  -- mov w9, #0xf53a // =62778
+   (0x10d1c#64, 0x72a78dc8#32),  -- movk w8, #0x3c6e, lsl #16
+   (0x10d20#64, 0x72b4a9e9#32),  -- movk w9, #0xa54f, lsl #16
+   (0x10d24#64, 0x29012408#32),  -- stp w8, w9, [x0, #0x8]
+   (0x10d28#64, 0x528a4fe8#32),  -- mov w8, #0x527f // =21119
+   (0x10d2c#64, 0x528d1189#32),  -- mov w9, #0x688c // =26764
+   (0x10d30#64, 0x72aa21c8#32),  -- movk w8, #0x510e, lsl #16
+   (0x10d34#64, 0x72b360a9#32),  -- movk w9, #0x9b05, lsl #16
+   (0x10d38#64, 0x29022408#32),  -- stp w8, w9, [x0, #0x10]
+   (0x10d3c#64, 0x529b3568#32),  -- mov w8, #0xd9ab // =55723
+   (0x10d40#64, 0x5299a329#32),  -- mov w9, #0xcd19 // =52505
+   (0x10d44#64, 0x72a3f068#32),  -- movk w8, #0x1f83, lsl #16
+   (0x10d48#64, 0x72ab7c09#32),  -- movk w9, #0x5be0, lsl #16
+   (0x10d4c#64, 0x29032408#32),  -- stp w8, w9, [x0, #0x18]
+   (0x10d50#64, 0xd65f03c0#32),  -- ret
+  -- r4s_jet_verify
+   (0x10d54#64, 0x7100001f#32),  -- cmp w0, #0x0
+   (0x10d58#64, 0x1a9f07e0#32),  -- cset w0, ne
+   (0x10d5c#64, 0xd65f03c0#32),  -- ret
+  -- r4s_jet_xor_32
+   (0x10d60#64, 0x4a000020#32),  -- eor w0, w1, w0
+   (0x10d64#64, 0xd65f03c0#32),  -- ret
+  -- r4s_set_bit
+   (0x10d68#64, 0x2a0203e8#32),  -- mov w8, w2
+   (0x10d6c#64, 0xd343fd09#32),  -- lsr x9, x8, #3
+   (0x10d70#64, 0xeb09003f#32),  -- cmp x1, x9
+   (0x10d74#64, 0x540001e9#32),  -- b.ls 0x10db0 <r4s_set_bit+0x48>
+   (0x10d78#64, 0xaa0003e8#32),  -- mov x8, x0
+   (0x10d7c#64, 0x528000ea#32),  -- mov w10, #0x7 // =7
+   (0x10d80#64, 0x9240084b#32),  -- and x11, x2, #0x7
+   (0x10d84#64, 0x5280100c#32),  -- mov w12, #0x80 // =128
+   (0x10d88#64, 0x0a22014a#32),  -- bic w10, w10, w2
+   (0x10d8c#64, 0x1200006d#32),  -- and w13, w3, #0x1
+   (0x10d90#64, 0x1acb258b#32),  -- lsr w11, w12, w11
+   (0x10d94#64, 0x3869690c#32),  -- ldrb w12, [x8, x9]
+   (0x10d98#64, 0x1aca21aa#32),  -- lsl w10, w13, w10
+   (0x10d9c#64, 0x2a1f03e0#32),  -- mov w0, wzr
+   (0x10da0#64, 0x0a2b018b#32),  -- bic w11, w12, w11
+   (0x10da4#64, 0x2a0a016a#32),  -- orr w10, w11, w10
+   (0x10da8#64, 0x3829690a#32),  -- strb w10, [x8, x9]
+   (0x10dac#64, 0xd65f03c0#32),  -- ret
+   (0x10db0#64, 0x52800020#32),  -- mov w0, #0x1 // =1
+   (0x10db4#64, 0xd65f03c0#32),  -- ret
+  -- r4s_total_cells
+   (0x10db8#64, 0xa9bf4ffe#32),  -- stp x30, x19, [sp, #-0x10]!
+   (0x10dbc#64, 0xaa0503f3#32),  -- mov x19, x5
+   (0x10dc0#64, 0x94000014#32),  -- bl 0x10e10 <simplicity_core::analysis::total_cells>
+   (0x10dc4#64, 0xaa0003e8#32),  -- mov x8, x0
+   (0x10dc8#64, 0x36000088#32),  -- tbz w8, #0x0, 0x10dd8 <r4s_total_cells+0x20>
+   (0x10dcc#64, 0x53083d00#32),  -- ubfx w0, w8, #8, #8
+   (0x10dd0#64, 0xa8c14ffe#32),  -- ldp x30, x19, [sp], #0x10
+   (0x10dd4#64, 0xd65f03c0#32),  -- ret
+   (0x10dd8#64, 0xd360fd08#32),  -- lsr x8, x8, #32
+   (0x10ddc#64, 0x2a1f03e0#32),  -- mov w0, wzr
+   (0x10de0#64, 0xb9000268#32),  -- str w8, [x19]
+   (0x10de4#64, 0xa8c14ffe#32),  -- ldp x30, x19, [sp], #0x10
+   (0x10de8#64, 0xd65f03c0#32),  -- ret
+  -- r4s_total_frames
+   (0x10dec#64, 0xb9400408#32),  -- ldr w8, [x0, #0x4]
+   (0x10df0#64, 0x31000d1f#32),  -- cmn w8, #0x3
+   (0x10df4#64, 0x540000a8#32),  -- b.hi 0x10e08 <r4s_total_frames+0x1c>
+   (0x10df8#64, 0x2a1f03e0#32),  -- mov w0, wzr
+   (0x10dfc#64, 0x11000908#32),  -- add w8, w8, #0x2
+   (0x10e00#64, 0xb9000028#32),  -- str w8, [x1]
+   (0x10e04#64, 0xd65f03c0#32),  -- ret
+   (0x10e08#64, 0x528000c0#32),  -- mov w0, #0x6 // =6
+   (0x10e0c#64, 0xd65f03c0#32),  -- ret
+  -- simplicity_core::analysis::total_cells
+   (0x10e10#64, 0xeb01005f#32),  -- cmp x2, x1
+   (0x10e14#64, 0x54000069#32),  -- b.ls 0x10e20 <simplicity_core::analysis::total_cells+0x10>
+   (0x10e18#64, 0x52802028#32),  -- mov w8, #0x101 // =257
+   (0x10e1c#64, 0x14000009#32),  -- b 0x10e40 <simplicity_core::analysis::total_cells+0x30>
+   (0x10e20#64, 0xb9400c68#32),  -- ldr w8, [x3, #0xc]
+   (0x10e24#64, 0xeb08005f#32),  -- cmp x2, x8
+   (0x10e28#64, 0x540000a9#32),  -- b.ls 0x10e3c <simplicity_core::analysis::total_cells+0x2c>
+   (0x10e2c#64, 0x8b081008#32),  -- add x8, x0, x8, lsl #4
+   (0x10e30#64, 0xb9400109#32),  -- ldr w9, [x8]
+   (0x10e34#64, 0x7100093f#32),  -- cmp w9, #0x2
+   (0x10e38#64, 0x54000149#32),  -- b.ls 0x10e60 <simplicity_core::analysis::total_cells+0x50>
+   (0x10e3c#64, 0x52804028#32),  -- mov w8, #0x201 // =513
+   (0x10e40#64, 0xaa1f03e9#32),  -- mov x9, xzr
+   (0x10e44#64, 0x9278050b#32),  -- and x11, x8, #0x300
+   (0x10e48#64, 0x5280002a#32),  -- mov w10, #0x1 // =1
+   (0x10e4c#64, 0x92703d08#32),  -- and x8, x8, #0xffff0000
+   (0x10e50#64, 0xaa098108#32),  -- orr x8, x8, x9, lsl #32
+   (0x10e54#64, 0xaa0a0169#32),  -- orr x9, x11, x10
+   (0x10e58#64, 0xaa090100#32),  -- orr x0, x8, x9
+   (0x10e5c#64, 0xd65f03c0#32),  -- ret
+   (0x10e60#64, 0xb9401069#32),  -- ldr w9, [x3, #0x10]
+   (0x10e64#64, 0xeb09005f#32),  -- cmp x2, x9
+   (0x10e68#64, 0x540000a9#32),  -- b.ls 0x10e7c <simplicity_core::analysis::total_cells+0x6c>
+   (0x10e6c#64, 0x8b091009#32),  -- add x9, x0, x9, lsl #4
+   (0x10e70#64, 0xb940012a#32),  -- ldr w10, [x9]
+   (0x10e74#64, 0x7100095f#32),  -- cmp w10, #0x2
+   (0x10e78#64, 0x540000c9#32),  -- b.ls 0x10e90 <simplicity_core::analysis::total_cells+0x80>
+   (0x10e7c#64, 0xaa1f03e9#32),  -- mov x9, xzr
+   (0x10e80#64, 0x5280002a#32),  -- mov w10, #0x1 // =1
+   (0x10e84#64, 0x5280400b#32),  -- mov w11, #0x200 // =512
+   (0x10e88#64, 0x52804028#32),  -- mov w8, #0x201 // =513
+   (0x10e8c#64, 0x17fffff0#32),  -- b 0x10e4c <simplicity_core::analysis::total_cells+0x3c>
+   (0x10e90#64, 0xb9400d29#32),  -- ldr w9, [x9, #0xc]
+   (0x10e94#64, 0xb9400d0a#32),  -- ldr w10, [x8, #0xc]
+   (0x10e98#64, 0xd3607d28#32),  -- lsl x8, x9, #32
+   (0x10e9c#64, 0x2b0a012a#32),  -- adds w10, w9, w10
+   (0x10ea0#64, 0x54000102#32),  -- b.hs 0x10ec0 <simplicity_core::analysis::total_cells+0xb0>
+   (0x10ea4#64, 0xb940008b#32),  -- ldr w11, [x4]
+   (0x10ea8#64, 0x2b0a016c#32),  -- adds w12, w11, w10
+   (0x10eac#64, 0x540000a2#32),  -- b.hs 0x10ec0 <simplicity_core::analysis::total_cells+0xb0>
+   (0x10eb0#64, 0xaa1f03eb#32),  -- mov x11, xzr
+   (0x10eb4#64, 0xaa1f03ea#32),  -- mov x10, xzr
+   (0x10eb8#64, 0xaa0c03e9#32),  -- mov x9, x12
+   (0x10ebc#64, 0x17ffffe4#32),  -- b 0x10e4c <simplicity_core::analysis::total_cells+0x3c>
+   (0x10ec0#64, 0x5280002a#32),  -- mov w10, #0x1 // =1
+   (0x10ec4#64, 0x5280c00b#32),  -- mov w11, #0x600 // =1536
+   (0x10ec8#64, 0x17ffffe1#32)]  -- b 0x10e4c <simplicity_core::analysis::total_cells+0x3c>
 
+set_option maxHeartbeats 500000 in
 #genStepEqTheorems text_program
 
 /-- Linked address of `.text`. -/
 def text_base : BitVec 64 := 0x10000#64
 
 /-- Size of `.text` in bytes. -/
-def text_size : Nat := 0xc08
+def text_size : Nat := 0xecc
 
 /-- Linked address of `.rodata`. -/
 def rodata_base : BitVec 64 := 0x20000#64
@@ -1030,6 +1430,57 @@ def entry_ty_pad_left : BitVec 64 := 0x10ae8#64
 
 /-- Linked entry address of `simplicity_core::types::ty_pad_right`. -/
 def entry_ty_pad_right : BitVec 64 := 0x10b78#64
+
+/-- Linked entry address of `r4s_get_bit`. -/
+def entry_r4s_get_bit : BitVec 64 := 0x10c08#64
+
+/-- Linked entry address of `r4s_is_consensus_cost_valid`. -/
+def entry_r4s_is_consensus_cost_valid : BitVec 64 := 0x10c44#64
+
+/-- Linked entry address of `r4s_jet_add_32`. -/
+def entry_r4s_jet_add_32 : BitVec 64 := 0x10c58#64
+
+/-- Linked entry address of `r4s_jet_and_32`. -/
+def entry_r4s_jet_and_32 : BitVec 64 := 0x10c68#64
+
+/-- Linked entry address of `r4s_jet_ch_32`. -/
+def entry_r4s_jet_ch_32 : BitVec 64 := 0x10c70#64
+
+/-- Linked entry address of `r4s_jet_eq_32`. -/
+def entry_r4s_jet_eq_32 : BitVec 64 := 0x10c80#64
+
+/-- Linked entry address of `r4s_jet_full_add_32`. -/
+def entry_r4s_jet_full_add_32 : BitVec 64 := 0x10c8c#64
+
+/-- Linked entry address of `r4s_jet_maj_32`. -/
+def entry_r4s_jet_maj_32 : BitVec 64 := 0x10cac#64
+
+/-- Linked entry address of `r4s_jet_or_32`. -/
+def entry_r4s_jet_or_32 : BitVec 64 := 0x10cc0#64
+
+/-- Linked entry address of `r4s_jet_sha_256_block`. -/
+def entry_r4s_jet_sha_256_block : BitVec 64 := 0x10cc8#64
+
+/-- Linked entry address of `r4s_jet_sha_256_iv`. -/
+def entry_r4s_jet_sha_256_iv : BitVec 64 := 0x10d00#64
+
+/-- Linked entry address of `r4s_jet_verify`. -/
+def entry_r4s_jet_verify : BitVec 64 := 0x10d54#64
+
+/-- Linked entry address of `r4s_jet_xor_32`. -/
+def entry_r4s_jet_xor_32 : BitVec 64 := 0x10d60#64
+
+/-- Linked entry address of `r4s_set_bit`. -/
+def entry_r4s_set_bit : BitVec 64 := 0x10d68#64
+
+/-- Linked entry address of `r4s_total_cells`. -/
+def entry_r4s_total_cells : BitVec 64 := 0x10db8#64
+
+/-- Linked entry address of `r4s_total_frames`. -/
+def entry_r4s_total_frames : BitVec 64 := 0x10dec#64
+
+/-- Linked entry address of `simplicity_core::analysis::total_cells`. -/
+def entry_total_cells : BitVec 64 := 0x10e10#64
 
 /-- Linked address of the 32-byte `simplicity_core::merkle::tmr_sum_into::IV` in `.rodata`. -/
 def iv_tmr_sum : BitVec 64 := 0x20100#64
@@ -1174,6 +1625,20 @@ def programs : List (String × Program) :=
    ("ssig0_program", ssig0_program),
    ("ssig1_program", ssig1_program),
    ("round_program", round_program),
+   ("jet_verify_program", jet_verify_program),
+   ("jet_add_32_program", jet_add_32_program),
+   ("jet_full_add_32_program", jet_full_add_32_program),
+   ("jet_eq_32_program", jet_eq_32_program),
+   ("jet_and_32_program", jet_and_32_program),
+   ("jet_or_32_program", jet_or_32_program),
+   ("jet_xor_32_program", jet_xor_32_program),
+   ("jet_ch_32_program", jet_ch_32_program),
+   ("jet_maj_32_program", jet_maj_32_program),
+   ("jet_sha_256_iv_program", jet_sha_256_iv_program),
+   ("get_bit_program", get_bit_program),
+   ("set_bit_program", set_bit_program),
+   ("is_consensus_cost_valid_program", is_consensus_cost_valid_program),
+   ("total_frames_program", total_frames_program),
    ("text_program", text_program)]
 
 /-- Every function with its entry address and the program it is proved over
@@ -1186,6 +1651,20 @@ def all : List (String × BitVec 64 × Program) :=
    ("r4s_sha256_ssig0", entry_r4s_sha256_ssig0, ssig0_program),
    ("r4s_sha256_ssig1", entry_r4s_sha256_ssig1, ssig1_program),
    ("r4s_sha256_round", entry_r4s_sha256_round, round_program),
+   ("r4s_jet_verify", entry_r4s_jet_verify, jet_verify_program),
+   ("r4s_jet_add_32", entry_r4s_jet_add_32, jet_add_32_program),
+   ("r4s_jet_full_add_32", entry_r4s_jet_full_add_32, jet_full_add_32_program),
+   ("r4s_jet_eq_32", entry_r4s_jet_eq_32, jet_eq_32_program),
+   ("r4s_jet_and_32", entry_r4s_jet_and_32, jet_and_32_program),
+   ("r4s_jet_or_32", entry_r4s_jet_or_32, jet_or_32_program),
+   ("r4s_jet_xor_32", entry_r4s_jet_xor_32, jet_xor_32_program),
+   ("r4s_jet_ch_32", entry_r4s_jet_ch_32, jet_ch_32_program),
+   ("r4s_jet_maj_32", entry_r4s_jet_maj_32, jet_maj_32_program),
+   ("r4s_jet_sha_256_iv", entry_r4s_jet_sha_256_iv, jet_sha_256_iv_program),
+   ("r4s_get_bit", entry_r4s_get_bit, get_bit_program),
+   ("r4s_set_bit", entry_r4s_set_bit, set_bit_program),
+   ("r4s_is_consensus_cost_valid", entry_r4s_is_consensus_cost_valid, is_consensus_cost_valid_program),
+   ("r4s_total_frames", entry_r4s_total_frames, total_frames_program),
    ("r4s_sha256_compress", entry_r4s_sha256_compress, text_program),
    ("r4s_compress_2x32", entry_r4s_compress_2x32, text_program),
    ("r4s_compress_half", entry_r4s_compress_half, text_program),
@@ -1198,9 +1677,12 @@ def all : List (String × BitVec 64 × Program) :=
    ("r4s_ty_bit_width", entry_r4s_ty_bit_width, text_program),
    ("r4s_ty_pad_left", entry_r4s_ty_pad_left, text_program),
    ("r4s_ty_pad_right", entry_r4s_ty_pad_right, text_program),
+   ("r4s_jet_sha_256_block", entry_r4s_jet_sha_256_block, text_program),
+   ("r4s_total_cells", entry_r4s_total_cells, text_program),
    ("simplicity_core::sha256::compress_2x32_into::<simplicity_bin_abi::Linked>", entry_compress_2x32_into, text_program),
    ("simplicity_core::sha256::compress_half_into::<simplicity_bin_abi::Linked>", entry_compress_half_into, text_program),
    ("simplicity_core::types::ty_pad_left", entry_ty_pad_left, text_program),
-   ("simplicity_core::types::ty_pad_right", entry_ty_pad_right, text_program)]
+   ("simplicity_core::types::ty_pad_right", entry_ty_pad_right, text_program),
+   ("simplicity_core::analysis::total_cells", entry_total_cells, text_program)]
 
 end SimplicityBin.Program.Sha256

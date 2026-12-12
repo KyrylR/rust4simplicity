@@ -8,11 +8,24 @@ PHDRS {
 }
 SECTIONS {
   . = 0x10000;
-  /* The `r4s_sha256_*` functions first, in name order, then everything else
-   * they and the other exports reach; the SHA-256 `K` table (an anonymous
-   * constant) first in `.rodata`. */
-  .text   : { *(SORT_BY_NAME(.text.r4s_sha256_*)) *(.text .text.*) } :text
+  /* The `r4s_sha256_*` functions first, in name order; then the other functions
+   * of the SHA-256, Merkle and type proofs, in a fixed order (generic
+   * `simplicity_core` instances by mangled-name pattern); then everything else
+   * the later exports reach, so new exports never move proved code. */
+  .text   : {
+    *(SORT_BY_NAME(.text.r4s_sha256_*))
+    *(.text._RINvNt*15simplicity_core6sha25618compress_2x32_into*)
+    *(.text._RINvNt*15simplicity_core6sha25618compress_half_into*)
+    *(.text.r4s_amr_comp) *(.text.r4s_cmr_comp) *(.text.r4s_cmr_injl)
+    *(.text.r4s_compress_2x32) *(.text.r4s_compress_half) *(.text.r4s_ihr_finalize)
+    *(.text.r4s_tmr_prod) *(.text.r4s_tmr_sum)
+    *(.text.r4s_ty_bit_width) *(.text.r4s_ty_pad_left) *(.text.r4s_ty_pad_right)
+    *(.text._RNvNt*15simplicity_core5types11ty_pad_left)
+    *(.text._RNvNt*15simplicity_core5types12ty_pad_right)
+    *(.text .text.*)
+  } :text
   . = 0x20000;
+  /* The SHA-256 `K` table (an anonymous constant) first in `.rodata`. */
   .rodata : { *(.rodata..Lanon.*) *(.rodata .rodata.*) } :rodata
   /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) *(.ARM.*) *(.debug*) }
 }

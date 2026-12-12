@@ -63,6 +63,20 @@ FUNCTIONS = {
     "r4s_sha256_ssig0": "ssig0",
     "r4s_sha256_ssig1": "ssig1",
     "r4s_sha256_round": "round",
+    "r4s_jet_verify": "jet_verify",
+    "r4s_jet_add_32": "jet_add_32",
+    "r4s_jet_full_add_32": "jet_full_add_32",
+    "r4s_jet_eq_32": "jet_eq_32",
+    "r4s_jet_and_32": "jet_and_32",
+    "r4s_jet_or_32": "jet_or_32",
+    "r4s_jet_xor_32": "jet_xor_32",
+    "r4s_jet_ch_32": "jet_ch_32",
+    "r4s_jet_maj_32": "jet_maj_32",
+    "r4s_jet_sha_256_iv": "jet_sha_256_iv",
+    "r4s_get_bit": "get_bit",
+    "r4s_set_bit": "set_bit",
+    "r4s_is_consensus_cost_valid": "is_consensus_cost_valid",
+    "r4s_total_frames": "total_frames",
 }
 # Exported forwarders proved over `text_program`.
 TEXT_FUNCTIONS = [
@@ -78,6 +92,8 @@ TEXT_FUNCTIONS = [
     "r4s_ty_bit_width",
     "r4s_ty_pad_left",
     "r4s_ty_pad_right",
+    "r4s_jet_sha_256_block",
+    "r4s_total_cells",
 ]
 # `simplicity_core` functions the forwarders call, proved over `text_program`: demangled name
 # -> (v0 mangled name, any crate hashes; Lean name of its `entry_*`). Nothing else (in
@@ -94,6 +110,8 @@ CORE_FUNCTIONS = {
         (rf"_RNvNt{_H}15simplicity_core5types11ty_pad_left", "ty_pad_left"),
     "simplicity_core::types::ty_pad_right":
         (rf"_RNvNt{_H}15simplicity_core5types12ty_pad_right", "ty_pad_right"),
+    "simplicity_core::analysis::total_cells":
+        (rf"_RNvNt{_H}15simplicity_core8analysis11total_cells", "total_cells"),
 }
 # `static` objects the proved code reads, all in `.rodata`: demangled name -> (v0 mangled
 # name, Lean name of its `iv_*`, size in bytes). No other `STT_OBJECT` may appear.
@@ -410,6 +428,8 @@ def render(text, text_bytes, rodata, rodata_bytes, funcs, ivs, asm):
         lines += ["", f"#genStepEqTheorems {FUNCTIONS[f['name']]}_program", ""]
     ordered = sorted(funcs, key=lambda f: f["value"])
     n = sum(len(f["words"]) for f in ordered)
+    # `def_program` elaborates its list recursively: deeper than the default for all of `.text`.
+    lines.append("set_option maxRecDepth 100000 in")
     lines.append(f"/-- The whole `.text`: {n} instructions at `[{text['addr']:#x}, "
                  f"{text['addr'] + text['size']:#x})`, one function after another. -/")
     lines.append("def text_program : Program :=")
@@ -422,7 +442,8 @@ def render(text, text_bytes, rodata, rodata_bytes, funcs, ivs, asm):
             open_ = "  [" if first else "   "
             close = "]" if last else ","
             lines.append(f"{open_}({addr:#x}#64, {word:#010x}#32){close}  -- {asm[addr]}")
-    lines += ["", "#genStepEqTheorems text_program", ""]
+    # Looking up late instructions in the whole linked program exceeds the default budget.
+    lines += ["", "set_option maxHeartbeats 500000 in", "#genStepEqTheorems text_program", ""]
     lines.append("/-- Linked address of `.text`. -/")
     lines.append(f"def text_base : BitVec 64 := {text['addr']:#x}#64")
     lines.append("")

@@ -12,3 +12,5 @@ import SimplicityBin.ByteMem
 import SimplicityBin.CompressInto
 import SimplicityBin.Merkle
 import SimplicityBin.Types
+import SimplicityBin.CoreJets
+import SimplicityBin.BitMachinePrims

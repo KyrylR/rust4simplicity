@@ -458,6 +458,60 @@ pub fn exec_core_jet(
     }
 }
 
+/// Run the same `verify` check as [`exec_core_jet`] on one input cell.
+/// Cell zero is the most significant bit. Left out of extraction.
+#[cfg(not(hax))]
+#[inline]
+#[must_use]
+pub fn jet_verify(bit: bool) -> bool {
+    exec_verify(&[u8::from(bit) << 7], 0).is_ok()
+}
+
+/// `sha_256_iv` into `*out`: `*out = sha256::IV`.
+///
+/// Track B proves the machine code of its `bin-abi` instance against
+/// `Simplicity.CoreJet.eval .sha256Iv`. The words are stored one by one, so
+/// the strict-alignment target needs neither a `memcpy` call nor a constant
+/// in `.rodata`. Left out of extraction.
+#[cfg(not(hax))]
+#[inline]
+pub fn jet_sha_256_iv_into(out: &mut [u32; 8]) {
+    let iv = sha256::IV;
+    out[0] = iv[0];
+    out[1] = iv[1];
+    out[2] = iv[2];
+    out[3] = iv[3];
+    out[4] = iv[4];
+    out[5] = iv[5];
+    out[6] = iv[6];
+    out[7] = iv[7];
+}
+
+/// [`jet_sha_256_block`] into `*out`: `*out = compress(*h, block)`, compressing
+/// in place with `C`.
+///
+/// Track B proves the machine code of its `bin-abi` instance against
+/// `Simplicity.CoreJet.eval .sha256Block`: the word-by-word copy of `*h` into
+/// `*out` (no `memcpy` call) is followed by a call to the already proved
+/// compression function. Left out of extraction.
+#[cfg(not(hax))]
+#[inline]
+pub fn jet_sha_256_block_into<C: sha256::Compress>(
+    h: &[u32; 8],
+    block: &[u8; 64],
+    out: &mut [u32; 8],
+) {
+    out[0] = h[0];
+    out[1] = h[1];
+    out[2] = h[2];
+    out[3] = h[3];
+    out[4] = h[4];
+    out[5] = h[5];
+    out[6] = h[6];
+    out[7] = h[7];
+    C::compress(out, block);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1380,5 +1434,28 @@ mod tests {
             check("1bdf8742f1f105e5e55bc2f477f30ecc932c535cc4afc3620ea8fca3e93486fc"),
             fail
         );
+    }
+
+    #[test]
+    fn sha_256_iv_into_is_iv() {
+        let mut out = [0u32; 8];
+        jet_sha_256_iv_into(&mut out);
+        assert_eq!(out, sha256::IV);
+    }
+
+    /// The in-place helper agrees with [`jet_sha_256_block`] on varied inputs.
+    #[test]
+    fn sha_256_block_into_matches() {
+        let mut h = sha256::IV;
+        let mut block = [0u8; 64];
+        for round in 0..8u32 {
+            for (i, b) in block.iter_mut().enumerate() {
+                *b = (i as u32).wrapping_mul(37).wrapping_add(round * 101) as u8;
+            }
+            let mut out = [0u32; 8];
+            jet_sha_256_block_into::<sha256::Native>(&h, &block, &mut out);
+            assert_eq!(out, jet_sha_256_block(h, &block));
+            h = out;
+        }
     }
 }

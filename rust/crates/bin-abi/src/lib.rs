@@ -8,6 +8,10 @@
 
 #![cfg_attr(not(test), no_std)]
 
+use simplicity_core::analysis::{self, NodeBounds};
+use simplicity_core::bit_machine;
+use simplicity_core::jets::core as jet;
+use simplicity_core::node::Node;
 use simplicity_core::sha256;
 use simplicity_core::types::{self, TyEntry};
 use simplicity_core::{merkle, sha256::Compress};
@@ -228,6 +232,180 @@ pub unsafe extern "C" fn r4s_ty_pad_right(
     ty_result(types::ty_pad_right(tys, len, idx), out)
 }
 
+/// A `2 × 2^32` jet result, returned in `x0`: the carry bit in the low word
+/// and the sum in the high word.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CarryWord {
+    /// The carry, `0` or `1`.
+    pub carry: u32,
+    /// The low 32 bits of the sum.
+    pub word: u32,
+}
+
+/// `(carry, word)` as a [`CarryWord`].
+#[inline(always)]
+fn carry_word((carry, word): (bool, u32)) -> CarryWord {
+    CarryWord {
+        carry: u32::from(carry),
+        word,
+    }
+}
+
+/// `verify : 2 ⊢ 1` on the cell value `bit`: `1` if the jet succeeds
+/// (`bit` is `1`), `0` if it aborts (`bit` is `0`), as `exec_core_jet` fails
+/// with `JetError::Failed` exactly on a `0` cell.
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_jet_verify(bit: u32) -> u32 {
+    u32::from(jet::jet_verify(bit != 0))
+}
+
+/// [`jet::jet_add_32`].
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_jet_add_32(x: u32, y: u32) -> CarryWord {
+    carry_word(jet::jet_add_32(x, y))
+}
+
+/// [`jet::jet_full_add_32`] with carry-in `c != 0`.
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_jet_full_add_32(c: u32, x: u32, y: u32) -> CarryWord {
+    carry_word(jet::jet_full_add_32(c != 0, x, y))
+}
+
+/// [`jet::jet_eq_32`] as `0` or `1`.
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_jet_eq_32(x: u32, y: u32) -> u32 {
+    u32::from(jet::jet_eq_32(x, y))
+}
+
+/// [`jet::jet_and_32`].
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_jet_and_32(x: u32, y: u32) -> u32 {
+    jet::jet_and_32(x, y)
+}
+
+/// [`jet::jet_or_32`].
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_jet_or_32(x: u32, y: u32) -> u32 {
+    jet::jet_or_32(x, y)
+}
+
+/// [`jet::jet_xor_32`].
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_jet_xor_32(x: u32, y: u32) -> u32 {
+    jet::jet_xor_32(x, y)
+}
+
+/// [`jet::jet_ch_32`].
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_jet_ch_32(x: u32, y: u32, z: u32) -> u32 {
+    jet::jet_ch_32(x, y, z)
+}
+
+/// [`jet::jet_maj_32`].
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_jet_maj_32(x: u32, y: u32, z: u32) -> u32 {
+    jet::jet_maj_32(x, y, z)
+}
+
+/// [`jet::jet_sha_256_iv_into`]: `*out = sha256::IV`.
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_jet_sha_256_iv(out: &mut [u32; 8]) {
+    jet::jet_sha_256_iv_into(out);
+}
+
+/// [`jet::jet_sha_256_block_into`]: `*out = compress(*h, block)`, copying `*h`
+/// into `*out` and calling [`r4s_sha256_compress`] on it. Returns status `0`.
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_jet_sha_256_block(h: &[u32; 8], block: &[u8; 64], out: &mut [u32; 8]) -> u32 {
+    jet::jet_sha_256_block_into::<Linked>(h, block, out);
+    0
+}
+
+/// [`bit_machine::get_bit`] of `cells[..len]`: returns `0` and stores the
+/// cell (`0` or `1`) to `*out`, or returns the [`bit_machine::ExecError`]
+/// discriminant and leaves `*out` alone.
+///
+/// # Safety
+///
+/// `cells` must be valid for reads of `len` bytes that are not written for
+/// the duration of the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn r4s_get_bit(cells: *const u8, len: usize, pos: u32, out: &mut u32) -> u32 {
+    // SAFETY: the caller upholds the pointer contract above.
+    let cells = unsafe { core::slice::from_raw_parts(cells, len) };
+    match bit_machine::get_bit(cells, pos) {
+        Ok(b) => {
+            *out = u32::from(b);
+            0
+        }
+        Err(e) => e as u32,
+    }
+}
+
+/// [`bit_machine::set_bit`] of `cells[..len]`: returns `0`, or the
+/// [`bit_machine::ExecError`] discriminant, writing nothing.
+///
+/// # Safety
+///
+/// `cells` must be valid for reads and writes of `len` bytes that nothing
+/// else accesses for the duration of the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn r4s_set_bit(cells: *mut u8, len: usize, pos: u32, bit: u8) -> u32 {
+    // SAFETY: the caller upholds the pointer contract above.
+    let cells = unsafe { core::slice::from_raw_parts_mut(cells, len) };
+    match bit_machine::set_bit(cells, pos, bit) {
+        Ok(()) => 0,
+        Err(e) => e as u32,
+    }
+}
+
+/// [`analysis::is_consensus_cost_valid`] as `0` or `1`.
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_is_consensus_cost_valid(cost: u32) -> u32 {
+    u32::from(analysis::is_consensus_cost_valid(cost))
+}
+
+/// `0` for `Ok(v)`, after storing `v` to `*out`; the
+/// [`analysis::AnalysisError`] discriminant for `Err`, leaving `*out` alone.
+#[inline(always)]
+fn analysis_result(r: Result<u32, analysis::AnalysisError>, out: &mut u32) -> u32 {
+    match r {
+        Ok(v) => {
+            *out = v;
+            0
+        }
+        Err(e) => e as u32,
+    }
+}
+
+/// [`analysis::total_frames`] of `*b`, with the status convention of `analysis_result`.
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_total_frames(b: &NodeBounds, out: &mut u32) -> u32 {
+    analysis_result(analysis::total_frames(*b), out)
+}
+
+/// [`analysis::total_cells`] of `*node` with bounds `*b` over the type arena
+/// `tys[..ty_len]`, with the status convention of `analysis_result`.
+///
+/// # Safety
+///
+/// `tys` must be non-null, 4-byte aligned and valid for reads of `tys_len`
+/// [`TyEntry`] values that are not written for the duration of the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn r4s_total_cells(
+    tys: *const TyEntry,
+    tys_len: usize,
+    ty_len: usize,
+    node: &Node,
+    b: &NodeBounds,
+    out: &mut u32,
+) -> u32 {
+    // SAFETY: the caller upholds the pointer contract above.
+    let tys = unsafe { core::slice::from_raw_parts(tys, tys_len) };
+    analysis_result(analysis::total_cells(tys, ty_len, *node, *b), out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -327,6 +505,132 @@ mod tests {
                     match core(&tys[..tys_len], len, idx) {
                         Ok(v) => assert_eq!((code, out), (0, v)),
                         Err(e) => assert_eq!((code, out), (e as u32, 0xdead_beef)),
+                    }
+                }
+            }
+        }
+    }
+
+    const WORDS: [u32; 7] = [0, 1, 2, 0x7fff_ffff, 0x8000_0000, 0xffff_fffe, 0xffff_ffff];
+
+    #[test]
+    fn jet_exports_match_core() {
+        assert_eq!(r4s_jet_verify(0), 0);
+        assert_eq!(r4s_jet_verify(1), 1);
+        assert_eq!(r4s_jet_verify(u32::MAX), 1);
+        for x in WORDS {
+            for y in WORDS {
+                assert_eq!(r4s_jet_add_32(x, y), carry_word(jet::jet_add_32(x, y)));
+                for c in [0, 1, 2] {
+                    assert_eq!(
+                        r4s_jet_full_add_32(c, x, y),
+                        carry_word(jet::jet_full_add_32(c != 0, x, y))
+                    );
+                }
+                assert_eq!(r4s_jet_eq_32(x, y), u32::from(jet::jet_eq_32(x, y)));
+                assert_eq!(r4s_jet_and_32(x, y), jet::jet_and_32(x, y));
+                assert_eq!(r4s_jet_or_32(x, y), jet::jet_or_32(x, y));
+                assert_eq!(r4s_jet_xor_32(x, y), jet::jet_xor_32(x, y));
+                for z in WORDS {
+                    assert_eq!(r4s_jet_ch_32(x, y, z), jet::jet_ch_32(x, y, z));
+                    assert_eq!(r4s_jet_maj_32(x, y, z), jet::jet_maj_32(x, y, z));
+                }
+            }
+        }
+        let mut out = [0u32; 8];
+        r4s_jet_sha_256_iv(&mut out);
+        assert_eq!(out, sha256::IV);
+        let mut block = [0u8; 64];
+        block[..3].copy_from_slice(b"abc");
+        block[3] = 0x80;
+        block[63] = 24;
+        let h = [1, 2, 3, 4, 5, 6, 7, 8];
+        for h in [sha256::IV, h] {
+            assert_eq!(r4s_jet_sha_256_block(&h, &block, &mut out), 0);
+            assert_eq!(out, jet::jet_sha_256_block(h, &block));
+        }
+    }
+
+    #[test]
+    fn bit_exports_match_core() {
+        let cells = [0b1010_0110u8, 0x0f, 0xff];
+        for len in 0..=cells.len() {
+            for pos in [0, 1, 6, 7, 8, 15, 16, 23, 24, 31, u32::MAX] {
+                let mut out = 0xdead_beef;
+                // SAFETY: `cells` holds at least `len` bytes.
+                let code = unsafe { r4s_get_bit(cells.as_ptr(), len, pos, &mut out) };
+                match bit_machine::get_bit(&cells[..len], pos) {
+                    Ok(b) => assert_eq!((code, out), (0, u32::from(b))),
+                    Err(e) => assert_eq!((code, out), (e as u32, 0xdead_beef)),
+                }
+                for bit in [0, 1, 2, 3] {
+                    let mut ours = cells;
+                    let mut core = cells;
+                    // SAFETY: `ours` holds at least `len` bytes.
+                    let code = unsafe { r4s_set_bit(ours.as_mut_ptr(), len, pos, bit) };
+                    match bit_machine::set_bit(&mut core[..len], pos, bit) {
+                        Ok(()) => assert_eq!(code, 0),
+                        Err(e) => assert_eq!(code, e as u32),
+                    }
+                    assert_eq!(ours, core);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn analysis_exports_match_core() {
+        for cost in [0, 1, 4_000_049_999, 4_000_050_000, 4_000_050_001, u32::MAX] {
+            assert_eq!(
+                r4s_is_consensus_cost_valid(cost),
+                u32::from(analysis::is_consensus_cost_valid(cost))
+            );
+        }
+        let mut tys = [types::ty_unit_entry(); 4];
+        let mut tmrs = [[0u8; 32]; 4];
+        let mut len = 0;
+        let one = types::ty_push_unit(&mut tys, &mut tmrs, &mut len).unwrap();
+        let two = types::ty_push_sum(&mut tys, &mut tmrs, &mut len, one, one).unwrap();
+        let four = types::ty_push_prod(&mut tys, &mut tmrs, &mut len, two, two).unwrap();
+        let mut bad = tys;
+        bad[1].tag = 7;
+        for extra in [0, 3, u32::MAX - 4, u32::MAX - 2, u32::MAX - 1, u32::MAX] {
+            let b = NodeBounds {
+                extra_cells: extra,
+                extra_frames: extra,
+                cost: 0,
+                max_stack: 1,
+            };
+            let mut out = 0xdead_beef;
+            match analysis::total_frames(b) {
+                Ok(v) => assert_eq!((r4s_total_frames(&b, &mut out), out), (0, v)),
+                Err(e) => assert_eq!(
+                    (r4s_total_frames(&b, &mut out), out),
+                    (e as u32, 0xdead_beef)
+                ),
+            }
+            for arena in [&tys, &bad] {
+                for tys_len in [0, 2, 3, 4] {
+                    for (src, tgt) in [(one, two), (four, four), (two, 3), (7, one)] {
+                        let node = Node {
+                            op: 0,
+                            left: 0,
+                            right: 0,
+                            src_ty: src,
+                            tgt_ty: tgt,
+                            aux0: 0,
+                            aux1: 0,
+                            aux2: 0,
+                        };
+                        let mut out = 0xdead_beef;
+                        // SAFETY: `arena` holds `tys_len <= 4` entries.
+                        let code = unsafe {
+                            r4s_total_cells(arena.as_ptr(), tys_len, len, &node, &b, &mut out)
+                        };
+                        match analysis::total_cells(&arena[..tys_len], len, node, b) {
+                            Ok(v) => assert_eq!((code, out), (0, v)),
+                            Err(e) => assert_eq!((code, out), (e as u32, 0xdead_beef)),
+                        }
                     }
                 }
             }
