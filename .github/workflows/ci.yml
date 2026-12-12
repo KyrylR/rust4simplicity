@@ -15,7 +15,7 @@ concurrency:
 jobs:
   check:
     runs-on: macos-15
-    timeout-minutes: 60
+    timeout-minutes: 120
     defaults:
       run:
         shell: nix develop --no-update-lock-file --command bash -euo pipefail {0}
@@ -30,6 +30,7 @@ jobs:
         with:
           primary-key: nix-macos-15-${{ runner.arch }}-${{ hashFiles('flake.nix', 'flake.lock') }}
 
+      # Track A + Spec toolchains and cargo registries (isolated from Track B's `lean-bin/`).
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
@@ -38,10 +39,15 @@ jobs:
             ~/.cache/hax
             ~/.cargo/registry
             ~/.cargo/git
-          key: tools-macos-15-${{ runner.arch }}-${{ hashFiles('flake.nix', 'flake.lock', 'rust/rust-toolchain.toml', 'rust/hax.toml', '**/lean-toolchain', 'rust/Cargo.lock') }}
+          key: tools-macos-15-${{ runner.arch }}-${{ hashFiles('flake.nix', 'flake.lock', 'rust/rust-toolchain.toml', 'rust/hax.toml', 'rust/crates/core/proofs/lean/lean-toolchain', 'rust/crates/core/proofs/spec/lean-toolchain') }}-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: |
+            tools-macos-15-${{ runner.arch }}-${{ hashFiles('flake.nix', 'flake.lock', 'rust/rust-toolchain.toml', 'rust/hax.toml', 'rust/crates/core/proofs/lean/lean-toolchain', 'rust/crates/core/proofs/spec/lean-toolchain') }}-
+            tools-macos-15-${{ runner.arch }}-
 
       # Mathlib's prebuilt oleans (~6 GB unpacked) are excluded; `just lean` runs
       # `lake exe cache get`, which restores them from Mathlib's own cache.
+      # Isolated from Track B's `lean-bin/`; 2-tier restore keeps warm build caches across
+      # Cargo/lakefile edits while separating incompatible Lean/Aeneas manifest pins.
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
@@ -49,12 +55,23 @@ jobs:
             rust/crates/core/proofs/lean/.lake/build
             rust/crates/core/proofs/lean/.lake/packages/*
             !rust/crates/core/proofs/lean/.lake/packages/mathlib
-          key: build-macos-15-${{ runner.arch }}-${{ hashFiles('flake.nix', 'flake.lock', 'rust/rust-toolchain.toml', 'rust/hax.toml', 'rust/Cargo.lock', '**/Cargo.toml', '**/lean-toolchain', '**/lake-manifest.json', '**/lakefile.*') }}-${{ github.sha }}
+            rust/crates/core/proofs/spec/.lake
+          key: build-macos-15-${{ runner.arch }}-${{ hashFiles('rust/rust-toolchain.toml', 'rust/hax.toml', 'rust/crates/core/proofs/lean/lean-toolchain', 'rust/crates/core/proofs/lean/lake-manifest.json', 'rust/crates/core/proofs/spec/lean-toolchain', 'rust/crates/core/proofs/spec/lake-manifest.json') }}-${{ hashFiles('flake.nix', 'flake.lock', 'rust/Cargo.lock', 'rust/Cargo.toml', 'rust/crates/*/Cargo.toml', 'rust/crates/core/proofs/lean/lakefile.toml', 'rust/crates/core/proofs/spec/lakefile.toml') }}-${{ github.sha }}
           restore-keys: |
-            build-macos-15-${{ runner.arch }}-${{ hashFiles('flake.nix', 'flake.lock', 'rust/rust-toolchain.toml', 'rust/hax.toml', 'rust/Cargo.lock', '**/Cargo.toml', '**/lean-toolchain', '**/lake-manifest.json', '**/lakefile.*') }}-
+            build-macos-15-${{ runner.arch }}-${{ hashFiles('rust/rust-toolchain.toml', 'rust/hax.toml', 'rust/crates/core/proofs/lean/lean-toolchain', 'rust/crates/core/proofs/lean/lake-manifest.json', 'rust/crates/core/proofs/spec/lean-toolchain', 'rust/crates/core/proofs/spec/lake-manifest.json') }}-${{ hashFiles('flake.nix', 'flake.lock', 'rust/Cargo.lock', 'rust/Cargo.toml', 'rust/crates/*/Cargo.toml', 'rust/crates/core/proofs/lean/lakefile.toml', 'rust/crates/core/proofs/spec/lakefile.toml') }}-
+            build-macos-15-${{ runner.arch }}-${{ hashFiles('rust/rust-toolchain.toml', 'rust/hax.toml', 'rust/crates/core/proofs/lean/lean-toolchain', 'rust/crates/core/proofs/lean/lake-manifest.json', 'rust/crates/core/proofs/spec/lean-toolchain', 'rust/crates/core/proofs/spec/lake-manifest.json') }}-
 
-      - name: Check
-        run: just check
+      - name: Rust checks
+        run: just rust-check
+
+      - name: Extract & Lean build
+        run: just lean
+
+      - name: Standalone Spec check
+        run: just spec-check
+
+      - name: Hygiene & kernel replay
+        run: just verify-hygiene
 
       - name: Committed extraction is up to date
         run: |
@@ -90,16 +107,18 @@ jobs:
           path: |
             ~/.rustup/toolchains
             ~/.elan/toolchains
-          key: bin-tools-macos-15-${{ runner.arch }}-${{ hashFiles('flake.nix', 'flake.lock', 'rust/rust-toolchain.toml', 'rust/crates/core/proofs/lean-bin/lean-toolchain') }}
+          key: bin-tools-macos-15-${{ runner.arch }}-${{ hashFiles('rust/rust-toolchain.toml', 'rust/crates/core/proofs/lean-bin/lean-toolchain') }}
+          restore-keys: |
+            bin-tools-macos-15-${{ runner.arch }}-
 
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
             rust/target
             rust/crates/core/proofs/lean-bin/.lake
-          key: bin-build-macos-15-${{ runner.arch }}-${{ hashFiles('flake.nix', 'flake.lock', 'rust/rust-toolchain.toml', 'rust/Cargo.lock', 'rust/crates/core/proofs/lean-bin/lean-toolchain', 'rust/crates/core/proofs/lean-bin/lake-manifest.json', 'rust/crates/core/proofs/lean-bin/lakefile.toml', 'rust/crates/core/proofs/lean-bin/patches/*') }}-${{ github.sha }}
+          key: bin-build-macos-15-${{ runner.arch }}-${{ hashFiles('rust/rust-toolchain.toml', 'rust/crates/bin-abi/Cargo.toml', 'rust/crates/core/Cargo.toml', 'rust/crates/core/proofs/lean-bin/lean-toolchain', 'rust/crates/core/proofs/lean-bin/lake-manifest.json', 'rust/crates/core/proofs/lean-bin/lakefile.toml', 'rust/crates/core/proofs/lean-bin/patches/*') }}-${{ github.sha }}
           restore-keys: |
-            bin-build-macos-15-${{ runner.arch }}-${{ hashFiles('flake.nix', 'flake.lock', 'rust/rust-toolchain.toml', 'rust/Cargo.lock', 'rust/crates/core/proofs/lean-bin/lean-toolchain', 'rust/crates/core/proofs/lean-bin/lake-manifest.json', 'rust/crates/core/proofs/lean-bin/lakefile.toml', 'rust/crates/core/proofs/lean-bin/patches/*') }}-
+            bin-build-macos-15-${{ runner.arch }}-${{ hashFiles('rust/rust-toolchain.toml', 'rust/crates/bin-abi/Cargo.toml', 'rust/crates/core/Cargo.toml', 'rust/crates/core/proofs/lean-bin/lean-toolchain', 'rust/crates/core/proofs/lean-bin/lake-manifest.json', 'rust/crates/core/proofs/lean-bin/lakefile.toml', 'rust/crates/core/proofs/lean-bin/patches/*') }}-
 
       # Links the ELF, checks it against the committed program, applies the LNSym
       # patches, builds with `--wfail`, replays the proofs with `leanchecker`, audits

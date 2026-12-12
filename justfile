@@ -14,16 +14,21 @@ bin_program := bin_dir / "SimplicityBin/Program/Sha256.lean"
 # Once the pin is verified, tell Lake this checkout carries local patches.
 bin_local_lnsym := '{"version":"1.3.0","packages":[{"name":"lnsym","type":"path","dir":".lake/packages/lnsym","inherited":false}]}'
 
+# Full Track A gate: Rust checks, extraction + Lean build, standalone Spec check, and hygiene audit.
 check:
+    just rust-check
+    just lean
+    just spec-check
+    just verify-hygiene
+
+# Format, build, test (including doctests), lint, and rustdoc check across the workspace.
+rust-check:
     cargo fmt {{ cargo_args }} --all -- --check
     cargo build {{ cargo_args }} --workspace --all-targets --all-features --locked
     cargo test {{ cargo_args }} --workspace --all-targets --all-features --locked
     cargo test {{ cargo_args }} --workspace --doc --all-features --locked
     cargo clippy {{ cargo_args }} --workspace --all-targets --all-features --locked -- -D warnings
     RUSTDOCFLAGS="-D warnings" cargo doc {{ cargo_args }} --workspace --all-features --no-deps --locked
-    just lean
-    just spec-check
-    just verify-hygiene
 
 fix:
     cargo clippy {{ cargo_args }} --workspace --all-targets --all-features --locked --fix --allow-dirty --allow-staged
@@ -322,7 +327,7 @@ bin-sync: bin-build
     python3 -I {{ bin_dir }}/Tools/extract_elf.py --elf {{ bin_elf }} \
         --objdump "$tools/llvm-objdump" --out {{ bin_program }} --check
 
-# Fetch Lean dependencies at their manifest revisions, then reset LNSym and apply `patches/`.
+# Fetch deps at manifest revisions, reset cached LNSym to pinned rev (keeping .lake/), and apply patches/.
 bin-setup:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -345,7 +350,7 @@ bin-setup:
         echo "applied $p to lnsym@${pinned:0:12}"
     done
 
-# Track B gate: ELF sync, zero-warning build, kernel replay, instruction audit, kernel axiom audit.
+# Track B gate: ELF sync, --wfail build, leanchecker, audits; requires a clean working tree.
 bin-check: bin-sync bin-setup
     #!/usr/bin/env bash
     set -euo pipefail
