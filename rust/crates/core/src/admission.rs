@@ -195,14 +195,8 @@ fn step(
         n.op,
         OP_COMP | OP_CASE | OP_ASSERTR | OP_PAIR | OP_DISCONNECT
     );
-    let mut l = match child(rows, i, li, has_left) {
-        Ok(v) => v,
-        Err(e) => return Err(e),
-    };
-    let r = match child(rows, i, n.right as usize, has_right) {
-        Ok(v) => v,
-        Err(e) => return Err(e),
-    };
+    let mut l = checked!(v: child(rows, i, li, has_left));
+    let r = checked!(v: child(rows, i, n.right as usize, has_right));
     let mut x = 0;
     let mut y = 0;
     let mut b = 0;
@@ -281,10 +275,7 @@ pub fn consensus_bounds_into(
             Err(_) => break,
         }
     }
-    let root = match status {
-        Ok(v) => v,
-        Err(e) => return Err(e),
-    };
+    let root = checked!(v: status);
     let last = nodes.len().wrapping_sub(1);
     if last >= nodes.len() {
         return Err(AdmissionError::InvalidDag);

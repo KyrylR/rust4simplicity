@@ -328,7 +328,7 @@ def admission.child
 @[global_simps, irreducible] def types.TY_PROD : Std.U32 := 2#u32
 
 /-- [simplicity_core::admission::step]:
-    Source: 'crates/core/src/admission.rs', lines 171:0-251:1 -/
+    Source: 'crates/core/src/admission.rs', lines 171:0-245:1 -/
 def admission.step
   (tys : Slice types.TyEntry) (nodes : Slice node.Node) (costs : Slice Std.U32)
   (rows : Slice admission.Bounds) (i : Std.Usize) (bits : Std.U32) :
@@ -539,7 +539,7 @@ def admission.step
 @[global_simps, irreducible] def analysis.IO_EXTRA_FRAMES : Std.U32 := 2#u32
 
 /-- [simplicity_core::admission::consensus_bounds_into]: loop body 0:
-    Source: 'crates/core/src/admission.rs', lines 271:4-283:5
+    Source: 'crates/core/src/admission.rs', lines 265:4-277:5
     Visibility: public -/
 @[rust_loop_body]
 def admission.consensus_bounds_into_loop.body
@@ -572,7 +572,7 @@ def admission.consensus_bounds_into_loop.body
   else ok (done (rows, status))
 
 /-- [simplicity_core::admission::consensus_bounds_into]: loop 0:
-    Source: 'crates/core/src/admission.rs', lines 271:4-283:5
+    Source: 'crates/core/src/admission.rs', lines 265:4-277:5
     Visibility: public -/
 @[rust_loop]
 def admission.consensus_bounds_into_loop
@@ -589,7 +589,7 @@ def admission.consensus_bounds_into_loop
     (rows, left, status)
 
 /-- [simplicity_core::admission::consensus_bounds_into]:
-    Source: 'crates/core/src/admission.rs', lines 256:0-313:1
+    Source: 'crates/core/src/admission.rs', lines 250:0-304:1
     Visibility: public -/
 def admission.consensus_bounds_into
   (tys : Slice types.TyEntry) (nodes : Slice node.Node)
@@ -694,7 +694,7 @@ def jets.tx.compare
   jets.tx.compare_loop a b 0#usize
 
 /-- [simplicity_core::admission::jet_roots_match]: loop body 0:
-    Source: 'crates/core/src/admission.rs', lines 320:4-331:1 -/
+    Source: 'crates/core/src/admission.rs', lines 311:4-322:1 -/
 @[rust_loop_body]
 def admission.jet_roots_match_loop.body
   (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
@@ -722,7 +722,7 @@ def admission.jet_roots_match_loop.body
   else ok (done true)
 
 /-- [simplicity_core::admission::jet_roots_match]: loop 0:
-    Source: 'crates/core/src/admission.rs', lines 320:4-331:1 -/
+    Source: 'crates/core/src/admission.rs', lines 311:4-322:1 -/
 @[rust_loop]
 def admission.jet_roots_match_loop
   (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
@@ -734,7 +734,7 @@ def admission.jet_roots_match_loop
     left
 
 /-- [simplicity_core::admission::jet_roots_match]:
-    Source: 'crates/core/src/admission.rs', lines 315:0-331:1 -/
+    Source: 'crates/core/src/admission.rs', lines 306:0-322:1 -/
 def admission.jet_roots_match
   (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
   (cmrs : Slice (Array Std.U8 32#usize)) :
@@ -11959,7 +11959,7 @@ def jets.catalog.elements.ELEMENTS_JET_COSTS : Array Std.U32 471#usize :=
     ]
 
 /-- [simplicity_core::admission::consensus_bounds_profile_into]:
-    Source: 'crates/core/src/admission.rs', lines 336:0-355:1
+    Source: 'crates/core/src/admission.rs', lines 327:0-346:1
     Visibility: public -/
 def admission.consensus_bounds_profile_into
   (profile : codec.Profile) (tys : Slice types.TyEntry)
@@ -11991,7 +11991,7 @@ def admission.consensus_bounds_profile_into
   else ok (core.result.Result.Err admission.AdmissionError.InvalidDag, rows)
 
 /-- [simplicity_core::admission::milliweight]:
-    Source: 'crates/core/src/admission.rs', lines 357:0-360:1 -/
+    Source: 'crates/core/src/admission.rs', lines 348:0-351:1 -/
 def admission.milliweight (wu : Std.U64) : RustM Std.U64 := do
   let capped ←
     if wu > admission.BUDGET_MAX
@@ -12000,7 +12000,7 @@ def admission.milliweight (wu : Std.U64) : RustM Std.U64 := do
   core.num.U64.wrapping_mul capped 1000#u64
 
 /-- [simplicity_core::admission::check_consensus_admission]:
-    Source: 'crates/core/src/admission.rs', lines 363:0-377:1
+    Source: 'crates/core/src/admission.rs', lines 354:0-368:1
     Visibility: public -/
 def admission.check_consensus_admission
   (total : admission.Totals) (min_cost : Std.U64) (budget : Std.U64) :
@@ -12026,7 +12026,7 @@ def admission.check_consensus_admission
 @[global_simps, irreducible] def node.OP_CASE : Std.U32 := 7#u32
 
 /-- [simplicity_core::admission::check_coverage]: loop body 0:
-    Source: 'crates/core/src/admission.rs', lines 387:4-406:5
+    Source: 'crates/core/src/admission.rs', lines 378:4-397:5
     Visibility: public -/
 @[rust_loop_body]
 def admission.check_coverage_loop.body
@@ -12063,7 +12063,7 @@ def admission.check_coverage_loop.body
   else ok (done (core.result.Result.Ok ()))
 
 /-- [simplicity_core::admission::check_coverage]: loop 0:
-    Source: 'crates/core/src/admission.rs', lines 387:4-406:5
+    Source: 'crates/core/src/admission.rs', lines 378:4-397:5
     Visibility: public -/
 @[rust_loop]
 def admission.check_coverage_loop
@@ -12075,7 +12075,7 @@ def admission.check_coverage_loop
     left
 
 /-- [simplicity_core::admission::check_coverage]:
-    Source: 'crates/core/src/admission.rs', lines 380:0-408:1
+    Source: 'crates/core/src/admission.rs', lines 371:0-399:1
     Visibility: public -/
 @[reducible]
 def admission.check_coverage
@@ -14812,7 +14812,7 @@ def jets.write_u32s_8
   else ok (core.result.Result.Err jets.JetError.OutOfBounds, cells)
 
 /-- [simplicity_core::jets::ctx8::write_chunk]: loop body 0:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 83:10-85:55 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 81:10-83:55 -/
 @[rust_loop_body]
 def jets.ctx8.write_chunk_loop.body
   (block : Array Std.U8 64#usize) (cells : Slice Std.U8) (pos : Std.U32)
@@ -14837,7 +14837,7 @@ def jets.ctx8.write_chunk_loop.body
   else ok (done (core.result.Result.Ok (), cells))
 
 /-- [simplicity_core::jets::ctx8::write_chunk]: loop 0:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 83:10-85:55 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 81:10-83:55 -/
 @[rust_loop]
 def jets.ctx8.write_chunk_loop
   (cells : Slice Std.U8) (pos : Std.U32) (block : Array Std.U8 64#usize)
@@ -14850,7 +14850,7 @@ def jets.ctx8.write_chunk_loop
     (cells, pos, off, n)
 
 /-- [simplicity_core::jets::ctx8::write_chunk]:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 76:0-91:1 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 74:0-89:1 -/
 @[reducible]
 def jets.ctx8.write_chunk
   (cells : Slice Std.U8) (pos : Std.U32) (block : Array Std.U8 64#usize)
@@ -14860,7 +14860,7 @@ def jets.ctx8.write_chunk
   jets.ctx8.write_chunk_loop cells pos block off n
 
 /-- [simplicity_core::jets::ctx8::write_ctx8]: loop body 0:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 97:4-108:58 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 95:4-106:58 -/
 @[rust_loop_body]
 def jets.ctx8.write_ctx8_loop.body
   (ctx : jets.ctx8.Sha256Ctx8) (cells : Slice Std.U8) (pos : Std.U32)
@@ -14910,7 +14910,7 @@ def jets.ctx8.write_ctx8_loop.body
     | core.result.Result.Err _ => ok (done (r, cells1))
 
 /-- [simplicity_core::jets::ctx8::write_ctx8]: loop 0:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 97:4-108:58 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 95:4-106:58 -/
 @[rust_loop]
 def jets.ctx8.write_ctx8_loop
   (cells : Slice Std.U8) (ctx : jets.ctx8.Sha256Ctx8) (pos : Std.U32)
@@ -14923,7 +14923,7 @@ def jets.ctx8.write_ctx8_loop
     (cells, pos, off, chunk)
 
 /-- [simplicity_core::jets::ctx8::write_ctx8]:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 93:0-110:1 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 91:0-108:1 -/
 @[reducible]
 def jets.ctx8.write_ctx8
   (cells : Slice Std.U8) (w : Std.U32) (ctx : jets.ctx8.Sha256Ctx8) :
@@ -15469,7 +15469,7 @@ def jets.ctx8.add_n
     ok (r, { h := a, block := a1, bytes := i3 })
 
 /-- [simplicity_core::jets::ctx8::add_buffer]: loop body 0:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 47:4-59:1 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 47:4-57:1 -/
 @[rust_loop_body]
 def jets.ctx8.add_buffer_loop.body
   (cells : Slice Std.U8) (ctx : jets.ctx8.Sha256Ctx8) (pos : Std.U32)
@@ -15502,7 +15502,7 @@ def jets.ctx8.add_buffer_loop.body
   else ok (done (core.result.Result.Ok (), ctx))
 
 /-- [simplicity_core::jets::ctx8::add_buffer]: loop 0:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 47:4-59:1 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 47:4-57:1 -/
 @[rust_loop]
 def jets.ctx8.add_buffer_loop
   (ctx : jets.ctx8.Sha256Ctx8) (cells : Slice Std.U8) (pos : Std.U32)
@@ -15515,7 +15515,7 @@ def jets.ctx8.add_buffer_loop
     (ctx, pos, chunk)
 
 /-- [simplicity_core::jets::ctx8::add_buffer]:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 41:0-59:1 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 41:0-57:1 -/
 @[reducible]
 def jets.ctx8.add_buffer
   (ctx : jets.ctx8.Sha256Ctx8) (cells : Slice Std.U8) (pos : Std.U32)
@@ -15525,7 +15525,7 @@ def jets.ctx8.add_buffer
   jets.ctx8.add_buffer_loop ctx cells pos chunk
 
 /-- [simplicity_core::jets::ctx8::read_ctx8]:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 61:0-74:1 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 59:0-72:1 -/
 def jets.ctx8.read_ctx8
   (cells : Slice Std.U8) (r : Std.U32) :
   RustM (core.result.Result jets.ctx8.Sha256Ctx8 jets.JetError)
@@ -20250,7 +20250,7 @@ def jets.secp256k1_arith.exec_secp
   | core.result.Result.Err e => ok (core.result.Result.Err e, cells)
 
 /-- [simplicity_core::jets::ctx8::exec_ctx8]:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 112:0-137:1 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 110:0-135:1 -/
 def jets.ctx8.exec_ctx8
   (op : jets.catalog.Ctx8Op) (cells : Slice Std.U8) (r : Std.U32) (w : Std.U32)
   :

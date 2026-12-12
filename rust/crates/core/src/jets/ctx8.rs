@@ -47,10 +47,8 @@ fn add_buffer(
     while chunk > 0 {
         let tag = checked!(x: read_bit(cells, pos));
         pos = pos.wrapping_add(1);
-        if tag != 0
-            && let Err(e) = add_n(ctx, cells, pos, chunk)
-        {
-            return Err(e);
+        if tag != 0 {
+            checked!(add_n(ctx, cells, pos, chunk));
         }
         pos = pos.wrapping_add(chunk << 3u32);
         chunk /= 2;
