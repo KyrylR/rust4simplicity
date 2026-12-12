@@ -229,7 +229,7 @@ private abbrev radix : Nat := base^8
 
 variable {n : Std.Usize}
 
-private def digit (x : Array Std.U32 n) (i : Nat) := x.val[i]?.getD 0#u32
+def digit (x : Array Std.U32 n) (i : Nat) := x.val[i]?.getD 0#u32
 
 /-- Value of the first k little-endian limbs of a narrow or wide array. -/
 def low (x : Array Std.U32 n) : Nat → Nat
@@ -239,7 +239,7 @@ def low (x : Array Std.U32 n) : Nat → Nat
 /-- Canonical unsigned interpretation before any field or scalar reduction. -/
 def limbsVal (x : Array Std.U32 8#usize) : Nat := low x 8
 
-private theorem index_digit (x : Array Std.U32 n) (i : Std.Usize) (hi : i.val < n.val) :
+theorem index_digit (x : Array Std.U32 n) (i : Std.Usize) (hi : i.val < n.val) :
     Array.index_usize x i = ok (digit x i.val) := by
   rw [array_index_eq _ _ hi, digit, List.getElem?_eq_getElem (by rw [x.property]; exact hi)]
   rfl
@@ -259,7 +259,7 @@ private theorem low_set (x : Array Std.U32 n) (i : Std.Usize) (v : Std.U32)
     | succ k ih => rw [low, low, ih (by omega), digit_set _ _ _ _ hi, if_neg (by omega)]
   rw [low, keep _ le_rfl, digit_set _ _ _ _ hi, if_pos rfl]
 
-private theorem low_lt (x : Array Std.U32 n) (k : Nat) : low x k < base^k := by
+theorem low_lt (x : Array Std.U32 n) (k : Nat) : low x k < base^k := by
   induction k with
   | zero => exact Nat.zero_lt_one
   | succ k ih =>
@@ -268,7 +268,7 @@ private theorem low_lt (x : Array Std.U32 n) (k : Nat) : low x k < base^k := by
     exact lt_of_lt_of_le (Nat.add_lt_add_right ih _) (by
       rw [Nat.add_comm, ← Nat.mul_succ]; exact Nat.mul_le_mul_left _ h)
 
-private theorem low_mod (x : Array Std.U32 n) {i k : Nat} (h : i ≤ k) :
+theorem low_mod (x : Array Std.U32 n) {i k : Nat} (h : i ≤ k) :
     low x k % base^i = low x i := by
   induction k, h using Nat.le_induction with
   | base => exact Nat.mod_eq_of_lt (low_lt x i)
@@ -276,20 +276,20 @@ private theorem low_mod (x : Array Std.U32 n) {i k : Nat} (h : i ≤ k) :
     rw [low, Nat.add_mod, Nat.mod_eq_zero_of_dvd
       (dvd_mul_of_dvd_left (pow_dvd_pow base hk) _), Nat.add_zero, Nat.mod_mod, ih]
 
-private theorem digit_val (x : Array Std.U32 n) {i k : Nat} (h : i < k) :
+theorem digit_val (x : Array Std.U32 n) {i k : Nat} (h : i < k) :
     (digit x i).val = low x k / base^i % base := by
   rw [← Nat.mod_mul_right_div_self, ← pow_succ, low_mod x h, low,
     Nat.add_mul_div_left _ _ (Nat.pow_pos (by decide)), Nat.div_eq_of_lt (low_lt _ _), Nat.zero_add]
 
-private theorem bound (x : U) : limbsVal x < radix := low_lt x 8
-private theorem zero_val : limbsVal ZERO = 0 := by decide +kernel
-private theorem one_val : limbsVal ONE = 1 := by decide +kernel
+theorem bound (x : U) : limbsVal x < radix := low_lt x 8
+theorem zero_val : limbsVal ZERO = 0 := by decide +kernel
+theorem one_val : limbsVal ONE = 1 := by decide +kernel
 
 private theorem next (i : Std.Usize) (h : i.val < 16) :
     ∃ j, i + 1#usize = ok j ∧ j.val = i.val + 1 :=
   usize_add_ok (x := i) (y := 1#usize) (usize_small_le_max (by change i.val + 1 ≤ _; omega))
 
-private theorem widen_val (x : Std.U32) : (UScalar.cast .U64 x).val = x.val := by
+theorem widen_val (x : Std.U32) : (UScalar.cast .U64 x).val = x.val := by
   change (x.bv.setWidth 64).toNat = x.val
   rw [BitVec.toNat_setWidth, Nat.mod_eq_of_lt (lt_trans (show x.bv.toNat < 2^32 from x.hBounds) (by decide))]
   rfl
@@ -297,7 +297,7 @@ private theorem widen_val (x : Std.U32) : (UScalar.cast .U64 x).val = x.val := b
 private theorem narrow_val (x : Std.U64) : (UScalar.cast .U32 x).val = x.val % base :=
   BitVec.toNat_setWidth _ _
 
-private theorem shr_val (x : Std.U64) (s : Nat) :
+theorem shr_val (x : Std.U64) (s : Nat) :
     (UScalar.cast .U32 (⟨x.bv.ushiftRight s⟩ : Std.U64)).val = x.val / 2^s % base := by
   rw [narrow_val]
   change (x.bv >>> s).toNat % base = _
@@ -706,7 +706,7 @@ theorem reduce_refines (M : Modulus m c rows) (x : U) (t : Std.U32)
   · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
     omega
 
-private theorem normalize (M : Modulus m c rows) (x : U) :
+theorem normalize (M : Modulus m c rows) (x : U) :
     ∃ z, reduce x 0#u32 c = ok z ∧ limbsVal z = limbsVal x % m := by
   have h : limbsVal x < 2*m := lt_trans (bound x) (lt_of_le_of_lt (Nat.le_add_right _ _) M.finalBound)
   simpa only [show (0#u32).val = 0 by rfl, Nat.mul_zero, Nat.add_zero] using
@@ -800,7 +800,7 @@ theorem mul_mod_refines (M : Modulus m c rows) (x y : U) :
 
 /-! ### Fixed-work exponentiation -/
 
-private theorem and_one (x : Std.U32) : (x &&& 1#u32).val = x.val % 2 := by
+theorem and_one (x : Std.U32) : (x &&& 1#u32).val = x.val % 2 := by
   change (x.bv &&& 1#32).toNat = _
   rw [BitVec.toNat_and]; exact Nat.and_two_pow_sub_one_eq_mod _ 1
 
@@ -865,7 +865,7 @@ theorem pow_mod_refines (M : Modulus m c rows) (x e : U) :
 
 /-! ### Canonical operations -/
 
-private theorem neg_refines (M : Modulus m c rows)
+theorem neg_refines (M : Modulus m c rows)
     (x modulus : U) (hm : limbsVal modulus = m) :
     ∃ z, (do let a ← reduce x 0#u32 c; sub ZERO a modulus) = ok z ∧
       limbsVal z = (m - limbsVal x % m) % m := by
@@ -882,7 +882,7 @@ private theorem mul_const_refines {k : Nat} (M : Modulus m c rows)
     ∃ z, mul_mod x y c rows = ok z ∧ limbsVal z = limbsVal x * k % m :=
   h ▸ mul_mod_refines M x y
 
-private theorem inv_refines (M : Modulus m c rows)
+theorem inv_refines (M : Modulus m c rows)
     (x e : U) (h : limbsVal e = m - 2) :
     ∃ z, pow_mod x e c rows = ok z ∧ limbsVal z = powMod m (limbsVal x) 256 (m - 2) := by
   have he := pow_mod_refines M x e
@@ -893,7 +893,7 @@ private theorem zero_refines (M : Modulus m c rows) (x : U) :
   obtain ⟨a, ha, ea⟩ := normalize M x
   rw [ha, bind_tc_ok, equal_refines, ea, zero_val]
 
-private theorem odd_refines (x : U) : fe_is_odd x = ok (feIsOdd (limbsVal x)) := by
+theorem odd_refines (x : U) : fe_is_odd x = ok (feIsOdd (limbsVal x)) := by
   obtain ⟨a, ha, ea⟩ := normalize fieldMod x
   unfold fe_is_odd fe_normalize
   rw [ha, bind_tc_ok, index_digit a 0#usize (by decide), bind_tc_ok, lift, bind_tc_ok]
@@ -925,7 +925,7 @@ private theorem append32 {k : Nat} (x : BitVec k) (y : BitVec 32) :
     (x ++ y).toNat = base * x.toNat + y.toNat := by
   rw [BitVec.toNat_append, Nat.shiftLeft_eq, Nat.mul_comm, ← Nat.two_pow_add_eq_or_of_lt y.isLt]
 
-private theorem reverse_refines (x : U) :
+theorem reverse_refines (x : U) :
     ∃ y, reverse_words x = ok y ∧ limbsVal y = (toHash256 x).toBitVec.toNat ∧
       (toHash256 y).toBitVec.toNat = limbsVal x := by
   unfold reverse_words
@@ -949,7 +949,7 @@ def Writes {B : Ty} (cells : Slice Std.U8) (w : Std.U32) (b : B.Sem)
     CellsMatch buf w.val (encode b) ∧
     ∀ q, q < w.val ∨ w.val + B.bitSize ≤ q → bitAt buf q = bitAt cells q
 
-private theorem write_limbs (z : U) (hw : w.val + 256 ≤ min (8*cells.length) U32.max) :
+theorem write_limbs (z : U) (hw : w.val + 256 ≤ min (8*cells.length) U32.max) :
     Writes cells w (SecpJet.write (limbsVal z))
       (do let a ← reverse_words z; jets.write_u32s_8 cells w a) := by
   obtain ⟨a, ha, _, ea⟩ := reverse_refines z
@@ -965,7 +965,7 @@ private theorem write_word {f : RustM U} {v : Nat} (hw : w.val + 256 ≤ min (8*
   obtain ⟨z, hz, rfl⟩ := h
   rw [hz, bind_tc_ok]; exact write_limbs z hw
 
-private theorem write_pred {f : RustM Bool} {v : Bool} (hw : w.val + 1 ≤ min (8*cells.length) U32.max)
+theorem write_pred {f : RustM Bool} {v : Bool} (hw : w.val + 1 ≤ min (8*cells.length) U32.max)
     (h : f = ok v) :
     Writes cells w (CoreJet.ofBit v)
       (do let b ← f; let i ← lift (UScalar.cast_fromBool .U8 b); jets.write_bit cells w i) := by
@@ -1011,7 +1011,7 @@ private theorem write_root (x : U) (hw : w.val + 257 ≤ min (8*cells.length) U3
       change q < w.val ∨ w.val + 257 ≤ q at h
       exact (hf q (by change q < u.val ∨ u.val + 256 ≤ q; omega)).trans (ft q (by omega))
 
-private theorem read_limbs {a : (Ty.word 8).Sem}
+theorem read_limbs {a : (Ty.word 8).Sem}
     (hr : r.val + 256 ≤ min (8*cells.length) U32.max)
     (hin : CellsMatch cells r.val (encode a)) :
     ∃ raw x, jets.read_u32s_8 cells r = ok (core.result.Result.Ok raw) ∧

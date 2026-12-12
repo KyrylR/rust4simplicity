@@ -549,13 +549,6 @@ private theorem write_ctx8_refines (hm : Matches ctx s)
   change CellsMatch dst w.val (encode (bytesBuffer 5 s.pending) ++ trailer s)
   rw [encode_buffer]; exact h.data
 
-/-- On failure the caller's cells are returned unchanged, even when a local
-addition has already consumed some of the input. -/
-def Ctx8Result {B : Ty} (cells : Slice Std.U8) (w : Std.U32)
-    (act : RustM (core.result.Result Unit jets.JetError × Slice Std.U8)) : Option B.Sem → Prop
-  | none => act = ok (core.result.Result.Err jets.JetError.Failed, cells)
-  | some b => Writes cells w act B.bitSize (encode b)
-
 private theorem exec_add {A : Ty} (x : ctx8Ty.Sem) (a : A.Sem) (xs : Bytes)
     (add : Sha256Ctx8 → Std.U32 → AddRun)
     (ha : ∀ {c t} {p : Std.U32}, Matches c t → p.val + A.bitSize ≤ min (8 * cells.length) U32.max →
@@ -563,7 +556,7 @@ private theorem exec_add {A : Ty} (x : ctx8Ty.Sem) (a : A.Sem) (xs : Bytes)
     (hr : r.val + (830 + A.bitSize) ≤ min (8 * cells.length) U32.max)
     (hw : w.val + 830 ≤ min (8 * cells.length) U32.max)
     (hin : CellsMatch cells r.val (encode x ++ encode a)) :
-    Ctx8Result cells w (do
+    JetResult cells w (do
       let res ← read_ctx8 cells r
       match res with
       | .Ok c =>
@@ -598,7 +591,7 @@ theorem exec_ctx8_add_refines (size : Ctx8AddSize) (x : ctx8Ty.Sem) (a : (byteWo
     (hr : r.val + (830 + (byteWord size.ctorIdx).bitSize) ≤ min (8 * cells.length) U32.max)
     (hw : w.val + 830 ≤ min (8 * cells.length) U32.max)
     (hin : CellsMatch cells r.val (encode x ++ encode a)) :
-    Ctx8Result cells w (exec_ctx8 (.Add (addSize size)) cells r w)
+    JetResult cells w (exec_ctx8 (.Add (addSize size)) cells r w)
       ((CoreJet.sha256Ctx8Add size).eval (x, a)) := by
   simp only [exec_ctx8, CoreJet.eval]
   refine exec_add (cells := cells) (r := r) (w := w) x a (wordBytes size.ctorIdx a) (fun c p => add_n c cells p (addSize size))
@@ -612,7 +605,7 @@ theorem exec_ctx8_buffer_refines (x : ctx8Ty.Sem) (a : buffer511Ty.Sem)
     (hr : r.val + 4927 ≤ min (8 * cells.length) U32.max)
     (hw : w.val + 830 ≤ min (8 * cells.length) U32.max)
     (hin : CellsMatch cells r.val (encode x ++ encode a)) :
-    Ctx8Result cells w (exec_ctx8 .AddBuffer511 cells r w) (CoreJet.sha256Ctx8AddBuffer511.eval (x, a)) := by
+    JetResult cells w (exec_ctx8 .AddBuffer511 cells r w) (CoreJet.sha256Ctx8AddBuffer511.eval (x, a)) := by
   simp only [exec_ctx8, CoreJet.eval]
   refine exec_add (cells := cells) (r := r) (w := w) x a (bufferBytes 8 a) (fun c p => add_buffer c cells p 256#u32) ?_ hr hw hin
   intro c t p hm h hcm
@@ -623,7 +616,7 @@ theorem exec_ctx8_finalize_refines (x : ctx8Ty.Sem)
     (hr : r.val + 830 ≤ min (8 * cells.length) U32.max)
     (hw : w.val + 256 ≤ min (8 * cells.length) U32.max)
     (hin : CellsMatch cells r.val (encode x)) :
-    Ctx8Result cells w (exec_ctx8 .Finalize cells r w) (CoreJet.sha256Ctx8Finalize.eval x) := by
+    JetResult cells w (exec_ctx8 .Finalize cells r w) (CoreJet.sha256Ctx8Finalize.eval x) := by
   have he := read_ctx8_refines x hr hin
   simp only [exec_ctx8, CoreJet.eval]
   cases h : ctx8Decode x <;> rw [h] at he
@@ -638,13 +631,13 @@ theorem exec_ctx8_finalize_refines (x : ctx8Ty.Sem)
 
 theorem exec_ctx8_init_refines (r : Std.U32)
     (hw : w.val + 830 ≤ min (8 * cells.length) U32.max) :
-    Ctx8Result cells w (exec_ctx8 .Init cells r w) (CoreJet.sha256Ctx8Init.eval ()) :=
+    JetResult cells w (exec_ctx8 .Init cells r w) (CoreJet.sha256Ctx8Init.eval ()) :=
   write_ctx8_refines (ctx := ⟨sha256.IV, Array.repeat 64#usize 0#u8, 0#u64⟩)
     (s := Simplicity.ctx8Init) ⟨⟨rfl, by decide⟩, iv_refines, rfl, by rw [toBytesList_repeat]; rfl⟩ hw
 
 theorem exec_tapdata_init_refines (r : Std.U32)
     (hw : w.val + 830 ≤ min (8 * cells.length) U32.max) :
-    Ctx8Result cells w (exec_ctx8 .TapdataInit cells r w) (CoreJet.tapdataInit.eval ()) := by
+    JetResult cells w (exec_ctx8 .TapdataInit cells r w) (CoreJet.tapdataInit.eval ()) := by
   simp only [exec_ctx8, lift, bind_tc_ok]
   let tag := Array.to_slice (Array.make 7#usize [84#u8, 97#u8, 112#u8, 68#u8, 97#u8, 116#u8, 97#u8])
   obtain ⟨state, he, hs⟩ := bip340_tag_refines tag

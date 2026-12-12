@@ -39,17 +39,22 @@ denotational semantics & delegation elimination (`Semantics`), Bit Machine
 operational semantics & 16-combinator translation soundness (`BitMachine`,
 `Translate`), static cell/frame/cost bounds soundness (`StaticAnalysis`), and
 the typed Core jet catalog and its semantics
-(`Jets/Core`, `Jets/Word`, `Jets/Window`, `Jets/Ctx8`, `Jets/Secp256k1Arith`).
+(`Jets/Core`, `Jets/Word`, `Jets/Window`, `Jets/Ctx8`, `Jets/Secp256k1Arith`
+and `Jets/Secp256k1Curve`).
 
-Track A verifies SHA-256 hashing, including `hash_bytes` and
-`bip340_tag`, and Bit Machine execution of all 16 combinators. Lean proves
-panic freedom for **all 368 Core jets**. Functional refinement covers
-IDs 0 through 341, including all 18 secp256k1 field and scalar arithmetic
-jets. The remaining 26 curve, mapping and signature jets (IDs 342 through
-367) have checked structural arrows and await functional refinement.
+**368 / 368 Core jets (100%) are formally verified through the Bit Machine.**
+Track A proves panic freedom and functional refinement of every Core jet
+(IDs 0 through 367) against the typed specification. It also verifies SHA-256
+hashing, including `hash_bytes` and `bip340_tag`, and all 16 combinators.
+
+For secp256k1, Lean proves that decompression returns the requested parity,
+the SWU map always lands on the curve, and the exact Strauss schedule
+computes the group sum. Acceptance by either signature jet implies the
+BIP-340 Schnorr equation with canonical inputs and an even nonce point.
 Lean checks primality certificates for the field modulus and group order,
 proves Fermat inversion for both, and proves that the field square-root
 jet returns the specified root exactly for squares.
+
 The checked constructor
 `jets::core::node_push_core_jet` validates the structural arrow and selects
 the CMR by ID. For direct jet execution (`exec_core_jet`), input

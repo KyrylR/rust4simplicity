@@ -68,7 +68,7 @@ Wherever upstream's arithmetic stays in range, the two agree.
 - `Spec/`: pure mathematical Simplicity specification (`Ty`, `Digest`, `Term`,
   `SHA256`, ...), isolated from `Aeneas`/`Hax`/`CoreModels`/`Extraction` by
   an import-closure guard in `Spec.lean`. Leaf crypto specs
-  (`Digest`, `SHA256`, `Jets/Secp256k1Arith`)
+  (`Digest`, `SHA256`, `Jets/Secp256k1Arith`, `Jets/Secp256k1Curve`)
   depend only on Lean core (`Init`/`BitVec`) so they stay portable across Lean
   versions.
 - `Extraction/`: regenerated on every run and committed; CI fails if it drifts.
@@ -85,12 +85,28 @@ complementary verification tracks:
   in `SimplicityCore/Verification/` that the extracted Rust crate refines
   `Spec/`. This covers SHA-256 (including `hash_bytes` and `bip340_tag`),
   Merkle roots, arenas, static analysis, all 16 Bit Machine combinators and
-  **342 of 368 Core jets** (IDs 0 through 341). Panic freedom covers all
-  368 jets, including malformed contexts and type arenas. For IDs 342
-  through 367, `Verification/Secp256k1Curve.lean` proves termination and
-  panic freedom of the curve, mapping and signature kernels and their
-  frame adapters. `Verification/Jets.lean` checks their structural arrows.
-  Functional refinement of these 26 jets remains open.
+  **368 / 368 Core jets (100%)**. Lean checks the structural arrows,
+  costs and CMRs for IDs 0 through 367. The typed constructor and execution
+  proofs cover every ID. Panic freedom also covers malformed contexts and
+  type arenas.
+
+  For IDs 342 through 367, `JetsSecp256k1Curve.lean` connects the extracted
+  kernels to the pure specification, including the observable Jacobian
+  scale, sum tags and unused padding. `Secp256k1CurveMath.lean` proves the
+  coordinate laws, decompression parity and SWU curve membership for every
+  input. When two mapped points cancel, the consensus hash-to-curve
+  operation returns the cleared pair `(0, 0)`.
+
+  `Secp256k1Group.lean` identifies the affine law with Mathlib’s elliptic
+  curve group and proves the generator order and endomorphism action.
+  The signed-window, scalar-split and shared-denominator proofs feed
+  `ecmult_correct` in `Secp256k1Ecmult.lean`. Both signature jets imply
+  `s • G + (n - e) • P = R`, where `e` is the tagged challenge reduced
+  modulo `n`. Acceptance implies `pk, r < p`, `s < n`, and even y-coordinates
+  for both `P` and `R`.
+  `check_sig_verify` first hashes the 64-byte message under the
+  `Simplicity\x1fSignature` tag.
+
   For the 18 secp256k1 arithmetic jets (IDs 324 through 341),
   `Verification/JetsSecp256k1Arith.lean` interprets
   little-endian limbs as natural numbers and proves the carry, borrow,
@@ -111,9 +127,12 @@ complementary verification tracks:
   use a 96-bit snapshot. The shift and rotation proofs include overshifts
   and rotations by multiples of the word width. `eq_256` reads both
   operands before writing its result. `exec_core_jet_refines` permits overlapping
-  ranges and preserves cells outside the output. A false `verify`, a block
-  count of at least 2^55 or an addition reaching 2^61 bytes returns
-  `JetError::Failed` and leaves every cell unchanged.
+  and unaligned ranges and preserves every bit outside the output.
+  Every failed evaluation returns `JetError::Failed` with all cells unchanged.
+  This covers a false `verify`, a block count of at least 2^55, an addition
+  reaching 2^61 bytes, and all seven fallible curve and signature jets
+  (`scale`, `linear_combination_1`, `hash_to_curve`, `linear_verify_1`,
+  `point_verify_1`, `bip_0340_verify` and `check_sig_verify`).
   Given a well-formed arena, `node_push_core_jet` checks the structural
   arrow, including shared word halves, and binds the jet ID and CMR.
   The generic `node_push_jet` requires the caller to supply that correspondence.

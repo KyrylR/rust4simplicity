@@ -142,6 +142,12 @@ def Writes (cells : Slice Std.U8) (w : Std.U32)
     CellsMatch buf w.val cs ∧
     ∀ q, (q < w.val ∨ w.val + n ≤ q) → bitAt buf q = bitAt cells q
 
+/-- A failing jet returns its entire input buffer unchanged. -/
+def JetResult {B : Ty} (cells : Slice Std.U8) (w : Std.U32)
+    (act : RustM (core.result.Result Unit jets.JetError × Slice Std.U8)) : Option B.Sem → Prop
+  | none => act = ok (core.result.Result.Err jets.JetError.Failed, cells)
+  | some b => Writes cells w act B.bitSize (encode b)
+
 theorem write_uint_refines (v : BitWidth) (x : Std.U64)
     (hw : w.val + v.bits ≤ min (8 * cells.length) U32.max) :
     Writes cells w (write_uint cells w (width v) x) v.bits (encode (v.write (x.bv.setWidth v.bits))) := by
@@ -170,7 +176,7 @@ theorem write_uint_refines (v : BitWidth) (x : Std.U64)
   intro i hi
   rw [hb i hi, BitVec.getLsbD_setWidth, decide_eq_true (by omega), Bool.true_and]
 
-private theorem write_two (f g : Writer) (k : Std.U32) {n : Nat} {a b : List Cell}
+theorem write_two (f g : Writer) (k : Std.U32) {n : Nat} {a b : List Cell}
     (hw : w.val + (k.val + n) ≤ min (8 * cells.length) U32.max)
     (ha : a.length = k.val)
     (hf : Writes cells w (f cells w) k.val a)

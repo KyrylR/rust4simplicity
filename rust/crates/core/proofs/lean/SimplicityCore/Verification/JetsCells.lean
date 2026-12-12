@@ -21,7 +21,7 @@ private theorem u32_shl_ok (x s : Std.U32) (hs : s.val < 32) :
   show UScalar.shiftLeft_UScalar _ s = _
   unfold UScalar.shiftLeft_UScalar UScalar.shiftLeft; simp [UScalarTy.numBits, hs]
 
-private theorem u32_shr_ok (x s : Std.U32) (hs : s.val < 32) :
+theorem u32_shr_ok (x s : Std.U32) (hs : s.val < 32) :
     (x >>> s) = ok ⟨x.bv.ushiftRight s.val⟩ := by
   show UScalar.shiftRight_UScalar _ s = _
   unfold UScalar.shiftRight_UScalar UScalar.shiftRight; simp [UScalarTy.numBits, hs]

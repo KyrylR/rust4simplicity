@@ -12,6 +12,7 @@ import SimplicityCore.Spec.Jets.Word
 import SimplicityCore.Spec.Jets.Window
 import SimplicityCore.Spec.Jets.Ctx8
 import SimplicityCore.Spec.Jets.Secp256k1Arith
+import SimplicityCore.Spec.Jets.Secp256k1Curve
 import SimplicityCore.Spec.Jets.Core
 
 -- Elaboration-time import-closure guard: `SimplicityCore.Spec` must remain a pure

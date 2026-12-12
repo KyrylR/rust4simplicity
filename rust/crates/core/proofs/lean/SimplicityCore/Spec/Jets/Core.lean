@@ -1,4 +1,4 @@
-import SimplicityCore.Spec.Jets.Secp256k1Arith
+import SimplicityCore.Spec.Jets.Secp256k1Curve
 import SimplicityCore.Spec.Jets.Window
 import SimplicityCore.Spec.Jets.Ctx8
 import SimplicityCore.Spec.MerkleRoot
@@ -22,6 +22,7 @@ inductive CoreJet : Ty → Ty → Type where
   | sha256Ctx8Finalize : CoreJet ctx8Ty (.word 8)
   | tapdataInit : CoreJet .unit ctx8Ty
   | secp {A B} (op : SecpJet A B) : CoreJet A B
+  | curve {A B} (op : CurveJet A B) : CoreJet A B
 
 namespace CoreJet
 
@@ -34,7 +35,7 @@ abbrev xor32 := scalar (.xor .w32)
 abbrev ch32 := scalar (.ch .w32)
 abbrev maj32 := scalar (.maj .w32)
 
-def count : Nat := 342
+def count : Nat := 368
 
 private def arithIndex : WordWidth → Nat
   | .w8 => 0
@@ -128,6 +129,7 @@ def windowId : {A B : Ty} → WindowJet A B → Nat
   | _, _, .sha256Ctx8Finalize => 322
   | _, _, .tapdataInit => 323
   | _, _, .secp op => 324 + op.ctorIdx
+  | _, _, .curve op => 342 + op.ctorIdx
 
 theorem scalarId_bounds {w i B} (op : WordJet w i B) :
     0 < scalarId op ∧ scalarId op < count := by
@@ -140,6 +142,7 @@ theorem id_lt {A B : Ty} (j : CoreJet A B) : j.id < count := by
   | shift op v => cases op <;> cases v <;> decide
   | sha256Ctx8Add size => cases size <;> decide
   | secp op => cases op <;> decide
+  | curve op => cases op <;> decide
   | _ => decide
 
 /-- Indexed consensus data from `rust-simplicity/src/jet/init/core.rs`.
@@ -492,7 +495,33 @@ def catalog : List Entry := [
   ⟨.secp .scalarMultiply        ,   793, 0x4a61672acec4887756de1db60421a12b901a858a6ee6352e559d4ce5973352be#256⟩,
   ⟨.secp .scalarMultiplyLambda  ,   567, 0x49ea9c3fb1d8ff52d2db03469fdfe850503fddeb45e16d26e8928add25870e91#256⟩,
   ⟨.secp .scalarInvert          ,  3178, 0xa6392725bb2dadbb1e76df2dec57df55c3fcc5773b62218aec55a75e14f3d60d#256⟩,
-  ⟨.secp .scalarIsZero          ,   271, 0xf75eda06ce6af09fae37db4e6225e6a8ac86a23637627d626409190ff3b39d90#256⟩]
+  ⟨.secp .scalarIsZero          ,   271, 0xf75eda06ce6af09fae37db4e6225e6a8ac86a23637627d626409190ff3b39d90#256⟩,
+  ⟨.curve .gejInfinity           ,   765, 0xaafb9380d61a7f147846806b2cc374fbe82dd1aed485b98a0f164b3a54c2c0b0#256⟩,
+  ⟨.curve .gejRescale            ,  2011, 0x2977d953ef7a1156cec6db2dc292541275cbc82fb829fd671b972e89ebed0c24#256⟩,
+  ⟨.curve .gejNormalize          ,  4184, 0xec597d17e2efb6d2a002d50e677527d3d4a2907a119d68f12284b9a1b0d2303a#256⟩,
+  ⟨.curve .gejNegate             ,  1549, 0x01bd1a351fb8164c813d916d077749996b7db118d31586ca9d75e7563518f454#256⟩,
+  ⟨.curve .geNegate              ,  1071, 0x3d2c8de4c7015fd3132695fd66dfcf0f1778c79185268e9fae7789da538eca59#256⟩,
+  ⟨.curve .gejDouble             ,  1862, 0x23e978f34154119bdefc5d13fcfd0a34a75e3726d6cb25813370ad7d9de5e133#256⟩,
+  ⟨.curve .gejAdd                ,  3000, 0x45ba7f3d1e1e6d349fcf86987b0e7f7ace662e82201d350260454e2ffeecb54d#256⟩,
+  ⟨.curve .gejGeAddEx            ,  2860, 0xc3d7347ffe2d9c839aac567e2998e016af394e2a1929314b52e31eed678e30bf#256⟩,
+  ⟨.curve .gejGeAdd              ,  2609, 0xf1160b6f5ee2c582e49566e6c386b38094abc1a7182d33a1501fa2aaf00af3ea#256⟩,
+  ⟨.curve .gejIsInfinity         ,   701, 0xdb495fd13142e9b33763fc6d48d2fb0e71b0d9d99bd726f47ad13fc5560670a2#256⟩,
+  ⟨.curve .gejEquiv              ,  2376, 0xb94b2aac73a67f44958599134de230179e9d6bb647fd0611158aaba70b73e400#256⟩,
+  ⟨.curve .gejGeEquiv            ,  1823, 0x27c29969139f8d57edc9895c30403df015c50ce721c381fb197c0c0403f1db0c#256⟩,
+  ⟨.curve .gejXEquiv             ,  1103, 0xf9f189fc00b61f72f10baaa21bcd88e5d22e0aa9b7509ae162a183a4b664a4af#256⟩,
+  ⟨.curve .gejYIsOdd             ,  3702, 0x9eb6e4535fb69bf609916599f1345ad7735da3f3948d0686908e44f45b2ff60c#256⟩,
+  ⟨.curve .gejIsOnCurve          ,  1039, 0xbf4ca13ff212e34bf17d90c12e453d08ac7daa4a47d57e85b43f2d4366d43dda#256⟩,
+  ⟨.curve .geIsOnCurve           ,   688, 0x7d448719f5f9572bf5402e12d193aff677482d66ff3dcf2748f25c6b7377028c#256⟩,
+  ⟨.curve .decompress            , 10495, 0x890056df828a766ee9f65607221e8946fa77c256bb96e231e194d3008cf356f6#256⟩,
+  ⟨.curve .scale                 , 73548, 0x126e22125bac80b99b7b7343b4e5e586608216105d4de6f794add34e23b195ca#256⟩,
+  ⟨.curve .generate              , 49851, 0x148885ac73813113c523e809bea47ffd8b1daf378d9dd54bf966ccb883b1a984#256⟩,
+  ⟨.curve .swu                   , 32780, 0x00f51f4f4bece79003ecad481a125af7176e4de98c3392425cb9146626c13b3b#256⟩,
+  ⟨.curve .hashToCurve           , 69844, 0xef4f548b3c6c75175f2ce2d1993b2d199beb16c0a140175c48a1277efc43a99b#256⟩,
+  ⟨.curve .linearCombination1    , 85743, 0x3410a9ee333df8c8a01c14115b544327e324e287aa1107e01955bd20506ea987#256⟩,
+  ⟨.curve .linearVerify1         , 43579, 0xdc66d331c17f3fdda39946981b39b357d0555c3562ecae02aa2dad163e6c9a2e#256⟩,
+  ⟨.curve .pointVerify1          , 41394, 0xbe2a9890f1d5b615147f8241e0609b5cac01ece0a3f9236867b2bfdea1b8044e#256⟩,
+  ⟨.curve .bip0340Verify         , 49421, 0x491565fe23a7bdc1842be749509337f96890d5b358b3652090da556654e29549#256⟩,
+  ⟨.curve .checkSigVerify        , 50000, 0xb58015546d2852665dd21bf11266267020fa5e275001dd4618fa415625952e68#256⟩]
 
 theorem catalog_length : catalog.length = count := by decide +kernel
 
@@ -513,6 +542,7 @@ theorem entry_jet {A B : Ty} (j : CoreJet A B) :
   | shift op v => cases op <;> cases v <;> rfl
   | sha256Ctx8Add size => cases size <;> rfl
   | secp op => cases op <;> rfl
+  | curve op => cases op <;> rfl
   | _ => rfl
 
 def cost {A B : Ty} (j : CoreJet A B) : Nat := (entry j.id j.id_lt).cost
@@ -536,7 +566,7 @@ def toU32 (x : (Ty.word 5).Sem) : BitVec 32 := (Ty.wordEquiv 5).toFun x
 /-- Encode a `BitVec 32` as a Simplicity 32-bit word (`2^32`). -/
 def ofU32 (x : BitVec 32) : (Ty.word 5).Sem := (Ty.wordEquiv 5).invFun x
 
-/-- Rejection is possible for a false assertion or an overflowing byte counter. -/
+/-- Rejection is possible for a failed check or an overflowing byte counter. -/
 def eval : {A B : Ty} → CoreJet A B → A.Sem → Option B.Sem
   | _, _, .verify, .inl () => none
   | _, _, .verify, .inr () => some ()
@@ -549,6 +579,7 @@ def eval : {A B : Ty} → CoreJet A B → A.Sem → Option B.Sem
   | _, _, .window op, a => some (op.eval a)
   | _, _, .shift op v, a => some (op.eval v a)
   | _, _, .secp op, a => some (op.eval a)
+  | _, _, .curve op, a => op.eval a
   | _, _, .eq256, (x, y) => some (ofBit (decide (toHash256 x = toHash256 y)))
   | _, _, .sha256Ctx8Init, () => some (ctx8Encode ctx8Init)
   | _, _, .tapdataInit, () => some (ctx8Encode Simplicity.tapdataInit)
