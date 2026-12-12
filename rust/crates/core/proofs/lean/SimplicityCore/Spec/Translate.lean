@@ -196,7 +196,7 @@ theorem encode_word_eq_compactBits :
 MSB-first order: cell index `i` holds `some (w.getLsbD (2 ^ n - 1 - i))`. -/
 theorem encode_wordEquiv_bit :
     ∀ (n : Nat) (w : BitVec (2 ^ n)) (i : Nat) (hi : i < 2 ^ n),
-      (encode ((Ty.wordEquiv n).invFun w))[i]'(by rw [encode_word_length]; exact hi) =
+      (encode ((Ty.wordEquiv n).invFun w))[i]'(by rwa [encode_word_length]) =
         some (w.getLsbD (2 ^ n - 1 - i))
   | 0, w, i, hi => by
       obtain rfl : i = 0 := by omega
@@ -213,9 +213,12 @@ theorem encode_wordEquiv_bit :
           rw [encode_wordEquiv_bit n (w.extractLsb' (2 ^ n) (2 ^ n)) i hlt']
           simp only [BitVec.getLsbD_extractLsb']
           rw [decide_eq_true (by omega), Bool.true_and]
-          congr 2; omega
+          congr 2
+          omega
       · next hge =>
-          have hge' : 2 ^ n ≤ i := by rw [encode_word_length] at hge; omega
+          have hge' : 2 ^ n ≤ i := by
+            rw [encode_word_length] at hge
+            omega
           have hidx : i - (encode ((Ty.wordEquiv n).invFun
               (w.extractLsb' (2 ^ n) (2 ^ n)))).length = i - 2 ^ n := by
             rw [encode_word_length]
@@ -223,7 +226,8 @@ theorem encode_wordEquiv_bit :
           rw [encode_wordEquiv_bit n (w.extractLsb' 0 (2 ^ n)) (i - 2 ^ n) (by omega)]
           simp only [BitVec.getLsbD_extractLsb']
           rw [decide_eq_true (by omega), Bool.true_and]
-          congr 2; omega
+          congr 2
+          omega
 
 theorem encode_word1_msb_first :
     encode ((Ty.wordEquiv 1).invFun 0b10#2) = [some true, some false] := rfl
@@ -308,134 +312,227 @@ output `b`. -/
 def localEnd {A B : Ty} (a : A.Sem) (b : B.Sem) : LocalState :=
   ⟨encode a, fullWriteFrame (encode b)⟩
 
-/-! ### Reusable framing helpers -/
+/-! ### Local execution rules for the translation -/
 
-private theorem fillContext_prefix_eq_fillReadFrame {A : Ty} (ctx : Context) (pfx : List Cell)
-    (a : A.Sem) (wf : WriteFrame) :
-    fillContext ctx ⟨pfx ++ encode a, wf⟩ =
-      fillReadFrame (fillContext ctx ⟨encode a, wf⟩) ⟨[], pfx⟩ := by
-  simp only [fillContext, fillReadFrame, List.nil_append, List.append_assoc]
+section
 
-private theorem fillReadFrame_rev_comm {A : Ty} (ctx : Context) (pfx : List Cell)
-    (a : A.Sem) (wf : WriteFrame) :
-    fillReadFrame (fillContext ctx ⟨encode a, wf⟩) ⟨pfx.reverse, []⟩ =
-      fillContext (fillReadFrame ctx ⟨pfx.reverse, []⟩) ⟨encode a, wf⟩ := by
-  simp only [fillContext, fillReadFrame, List.nil_append]
+variable {A B C D : Ty} {p q : Program} {a : A.Sem} {r : Option B.Sem}
 
-private theorem bump_prefix_exec {A B : Ty} (p : Program) (pfx : List Cell)
-    (a : A.Sem) (ctx : Context) (res : Option B.Sem) :
-    exec p (fillContext (fillReadFrame ctx ⟨pfx.reverse, []⟩) (localBegin B a)) =
-      (match res with
-       | some b => .running (fillContext (fillReadFrame ctx ⟨pfx.reverse, []⟩) (localEnd a b))
-       | none => .aborted) →
-    exec (bump pfx.length p) (fillContext ctx ⟨pfx ++ encode a, newWriteFrame B.bitSize⟩) =
-      (match res with
-       | some b => .running (fillContext ctx ⟨pfx ++ encode a, fullWriteFrame (encode b)⟩)
-       | none => .aborted) := by
-  intro hp
-  rw [fillContext_prefix_eq_fillReadFrame]
-  cases res with
+/-- A computation preserves its input and the surrounding frames on success.
+A missing result aborts in every context. -/
+private def Computes (p : Program) (a : A.Sem) (r : Option B.Sem) : Prop :=
+  ∀ ctx, exec p (fillContext ctx (localBegin B a)) =
+    match r with
+    | some b => .running (fillContext ctx (localEnd a b))
+    | none => .aborted
+
+private theorem computes_copy (a : A.Sem) : Computes (.copy A.bitSize) a (some a) := by
+  intro ctx
+  simpa only [localBegin, localEnd, encode_length] using copy_correct (encode a) ctx
+
+private theorem computes_constant (a : A.Sem) (b : B.Sem) :
+    Computes (.writeCells (encode b)) a (some b) := by
+  intro ctx
+  simpa only [localBegin, localEnd, context_action, appendLocalState, newWriteFrame,
+    fullWriteFrame, encode_length, List.nil_append, List.append_nil, Nat.add_zero] using
+    writeCells_correct (encode b) (fillContext ctx ⟨encode a, newWriteFrame 0⟩)
+
+/-- Reserve the right output while writing the left, then keep the left as a prefix. -/
+private theorem Computes.pair {s : Option C.Sem} (hp : Computes p a r) (hq : Computes q a s) :
+    Computes (p ;;; q) a (B := .prod B C) (r.bind fun b => s.bind fun c => some (b, c)) := by
+  intro ctx
+  have left := hp (fillContext ctx ⟨[], newWriteFrame C.bitSize⟩)
+  cases r with
   | none =>
-      simp only [localBegin] at hp
-      rw [← fillReadFrame_rev_comm] at hp
-      exact bump_aborted hp
+      simpa only [localBegin, context_action, appendLocalState, newWriteFrame, Ty.bitSize,
+        Option.bind_none, List.append_nil, List.nil_append] using seq_aborted (q := q) left
   | some b =>
-      dsimp only at hp ⊢
-      simp only [localBegin, localEnd] at hp
-      rw [← fillReadFrame_rev_comm, ← fillReadFrame_rev_comm] at hp
-      rw [fillContext_prefix_eq_fillReadFrame]
-      exact bump_correct hp
+      have right := hq (fillContext ctx ⟨[], fullWriteFrame (encode b)⟩)
+      cases s <;>
+        simp only [localBegin, localEnd, context_action, appendLocalState, Ty.bitSize, encode,
+          newWriteFrame, fullWriteFrame, List.append_nil, List.nil_append, List.reverse_append,
+          Nat.zero_add, Nat.add_zero, Option.bind_some, Option.bind_none] at left right ⊢
+      all_goals exact seq_correct left right
 
-private theorem bump_sum_exec {A B : Ty} (p : Program) (tag : Bool) (pad : Nat)
-    (a : A.Sem) (ctx : Context) (res : Option B.Sem) :
-    exec p (fillContext
-        (fillReadFrame ctx ⟨(some tag :: List.replicate pad none).reverse, []⟩)
-        (localBegin B a)) =
-      (match res with
-       | some b => .running (fillContext
-           (fillReadFrame ctx ⟨(some tag :: List.replicate pad none).reverse, []⟩)
-           (localEnd a b))
-       | none => .aborted) →
-    exec (bump (1 + pad) p)
-      (fillContext ctx
-        ⟨some tag :: List.replicate pad none ++ encode a, newWriteFrame B.bitSize⟩) =
-      (match res with
-       | some b => .running (fillContext ctx
-           ⟨some tag :: List.replicate pad none ++ encode a, fullWriteFrame (encode b)⟩)
-       | none => .aborted) := by
-  intro hp
-  let pfx : List Cell := some tag :: List.replicate pad none
-  have hlen : pfx.length = 1 + pad := by
-    simp only [pfx, List.length_cons, List.length_replicate]; omega
-  rw [← hlen]
-  exact bump_prefix_exec p pfx a ctx res hp
+private theorem Computes.take (hp : Computes p a r) (c : C.Sem) :
+    Computes p (A := .prod A C) (a, c) r := by
+  intro ctx
+  have run := hp (fillReadFrame ctx ⟨[], encode c⟩)
+  cases r <;>
+    simpa only [localBegin, localEnd, encode, fillContext, fillReadFrame, List.nil_append,
+      List.append_assoc] using run
 
-private theorem write_tag_skip_exec {A B : Ty} (tag : Bool) (pad : Nat) (p : Program)
-    (a : A.Sem) (ctx : Context) (res : Option B.Sem) :
-    exec p (fillContext
-        (fillContext ctx ⟨[], fullWriteFrame (some tag :: List.replicate pad none)⟩)
-        (localBegin B a)) =
-      (match res with
-       | some b => .running (fillContext
-           (fillContext ctx ⟨[], fullWriteFrame (some tag :: List.replicate pad none)⟩)
-           (localEnd a b))
-       | none => .aborted) →
-    exec (.write tag ;;; .skip pad ;;; p)
-      (fillContext ctx ⟨encode a, newWriteFrame (1 + (pad + B.bitSize))⟩) =
-      (match res with
-       | some b => .running (fillContext ctx
-           ⟨encode a, fullWriteFrame (some tag :: List.replicate pad none ++ encode b)⟩)
-       | none => .aborted) := by
-  intro hp
-  let ls1 : LocalState := ⟨encode a, newWriteFrame (pad + B.bitSize)⟩
-  have h1 :
-      exec (.write tag) (fillContext ctx ⟨encode a, newWriteFrame (1 + (pad + B.bitSize))⟩) =
-        .running (fillContext (fillContext ctx ls1) ⟨[], fullWriteFrame [some tag]⟩) := by
-    have hpre :
-        fillContext ctx ⟨encode a, newWriteFrame (1 + (pad + B.bitSize))⟩ =
-          fillContext (fillContext ctx ls1) ⟨[], newWriteFrame 1⟩ := by
-      rw [context_action]
-      simp only [appendLocalState, ls1, newWriteFrame, List.nil_append]
-    rw [hpre]
-    exact write_correct tag (fillContext ctx ls1)
-  let ls2 : LocalState := ⟨encode a, ⟨[some tag], B.bitSize⟩⟩
-  have h2 :
-      exec (.skip pad) (fillContext (fillContext ctx ls1) ⟨[], fullWriteFrame [some tag]⟩) =
-        .running (fillContext (fillContext ctx ls2)
-          ⟨[], fullWriteFrame (List.replicate pad none)⟩) := by
-    have hpre :
-        fillContext (fillContext ctx ls1) ⟨[], fullWriteFrame [some tag]⟩ =
-          fillContext (fillContext ctx ls2) ⟨[], newWriteFrame pad⟩ := by
-      rw [context_action, context_action]
-      simp only [appendLocalState, ls1, ls2, newWriteFrame, fullWriteFrame, List.nil_append,
-        List.append_nil, List.reverse_cons, List.reverse_nil, Nat.zero_add]
-    rw [hpre]
-    exact skip_correct pad (fillContext ctx ls2)
-  let lsPfx : LocalState := ⟨[], fullWriteFrame (some tag :: List.replicate pad none)⟩
-  have hmid :
-      fillContext (fillContext ctx ls2) ⟨[], fullWriteFrame (List.replicate pad none)⟩ =
-        fillContext (fillContext ctx lsPfx) (localBegin B a) := by
-    rw [context_action, context_action]
-    simp only [appendLocalState, ls2, lsPfx, localBegin, newWriteFrame, fullWriteFrame,
-      List.nil_append, List.append_nil, List.reverse_cons, List.reverse_replicate,
-      Nat.zero_add, Nat.add_zero]
-  cases res with
+/-- Reading past a prefix leaves it in place when the subprogram returns. -/
+private theorem Computes.bump (hp : Computes p a r) (xs : List Cell) (ctx : Context) :
+    exec (BitMachine.bump xs.length p)
+        (fillContext ctx ⟨xs ++ encode a, newWriteFrame B.bitSize⟩) =
+      match (generalizing := false) r with
+      | some b => .running (fillContext ctx ⟨xs ++ encode a, fullWriteFrame (encode b)⟩)
+      | none => .aborted := by
+  have run := hp (fillReadFrame ctx ⟨xs.reverse, []⟩)
+  cases r with
   | none =>
-      rw [← hmid] at hp
-      exact seq_correct (seq_correct h1 h2) hp
+      simpa only [localBegin, localEnd, fillReadFrame, fillContext, List.nil_append, List.append_assoc] using
+        bump_aborted (l := xs) (ctx₀ := fillContext ctx (localBegin B a)) run
   | some b =>
-      dsimp only at hp ⊢
-      rw [← hmid] at hp
-      have hpost :
-          fillContext (fillContext ctx lsPfx) (localEnd a b) =
-            fillContext ctx
-              ⟨encode a, fullWriteFrame (some tag :: List.replicate pad none ++ encode b)⟩ := by
-        rw [context_action]
-        simp only [appendLocalState, lsPfx, localEnd, fullWriteFrame, List.append_nil,
-          List.cons_append, List.reverse_append, List.reverse_cons, List.reverse_replicate,
-          List.append_assoc, Nat.add_zero]
-      rw [hpost] at hp
-      exact seq_correct (seq_correct h1 h2) hp
+      simpa only [localBegin, localEnd, fillReadFrame, fillContext, List.nil_append, List.append_assoc] using
+        bump_correct (l := xs) (ctx₀ := fillContext ctx (localBegin B a))
+          (ctx₁ := fillContext ctx (localEnd a b)) run
+
+/-- A case and its corresponding assertion execute the same live branch.
+Neither rule needs a hypothesis about the other branch. -/
+private theorem Computes.left {c : C.Sem} {result : Option D.Sem}
+    (hp : Computes p (A := .prod A C) (a, c) (B := D) result)
+    (B : Ty) (q : Program) :
+    Computes (.branch (BitMachine.bump (1 + Ty.padL A B) p) q)
+      (A := .prod (.sum A B) C) (.inl a, c) result := by
+  intro ctx
+  rw [branch_false_correct _ _ _ _ rfl]
+  simpa only [localBegin, localEnd, encode, List.length_cons, List.length_replicate,
+    Nat.add_comm, List.cons_append, List.append_assoc] using
+    hp.bump (some false :: List.replicate (Ty.padL A B) none) ctx
+
+private theorem Computes.right {b : B.Sem} {c : C.Sem} {result : Option D.Sem}
+    (hq : Computes q (A := .prod B C) (b, c) (B := D) result)
+    (A : Ty) (p : Program) :
+    Computes (.branch p (BitMachine.bump (1 + Ty.padR A B) q))
+      (A := .prod (.sum A B) C) (.inr b, c) result := by
+  intro ctx
+  rw [branch_true_correct _ _ _ _ rfl]
+  simpa only [localBegin, localEnd, encode, List.length_cons, List.length_replicate,
+    Nat.add_comm, List.cons_append, List.append_assoc] using
+    hq.bump (some true :: List.replicate (Ty.padR A B) none) ctx
+
+/-- Write the tag and leave the padding undefined before writing the payload. -/
+private theorem Computes.inject (hp : Computes p a r) (tag : Bool) (pad : Nat)
+    (inj : B.Sem → C.Sem) (width : C.bitSize = 1 + pad + B.bitSize)
+    (layout : ∀ b, encode (A := C) (inj b) = some tag :: List.replicate pad none ++ encode b) :
+    Computes (.write tag ;;; .skip pad ;;; p) a (B := C) (r.bind fun b => some (inj b)) := by
+  intro ctx
+  have write := write_correct tag (fillContext ctx ⟨encode a, newWriteFrame (pad + B.bitSize)⟩)
+  have skip := skip_correct pad (fillContext ctx ⟨encode a, ⟨[some tag], B.bitSize⟩⟩)
+  have body := hp (fillContext ctx ⟨[], fullWriteFrame (some tag :: List.replicate pad none)⟩)
+  cases r <;>
+    simp only [localBegin, localEnd, context_action, appendLocalState, width, layout, newWriteFrame,
+      fullWriteFrame, List.nil_append, List.append_nil, List.cons_append, List.reverse_cons,
+      List.reverse_nil, List.reverse_append, List.reverse_replicate, List.append_assoc,
+      Nat.zero_add, Nat.add_zero, Nat.add_assoc, Option.bind_some, Option.bind_none] at write skip body ⊢
+  all_goals exact seq_correct (seq_correct write skip) body
+
+/-! ### Temporary frames for composition and delegation -/
+
+/-- Save the current input under a fresh read frame. -/
+private def saveInput (ctx : Context) (a : A.Sem) : Context :=
+  { ctx with
+    inactiveReadFrames := (fillContext ctx ⟨encode a, newWriteFrame 0⟩).activeReadFrame ::
+      ctx.inactiveReadFrames
+    activeReadFrame := setFrame [] }
+
+/-- Expose only sequencing, leaving each instruction opaque. In particular, an
+abort skips the entire remaining instruction sequence. -/
+private theorem exec_seq (p q : Program) (s : RunState) :
+    exec (p ;;; q) s =
+      match exec p s with
+      | .running u => exec q u
+      | .aborted => .aborted
+      | .crashed => .crashed := rfl
+
+/-- Run the first child in a temporary write frame. Moving the completed frame
+makes its output the next input and restores the outer write frame. -/
+private theorem Computes.frame (hp : Computes p a r) (C : Ty) (ctx : Context) :
+    exec (.newFrame B.bitSize ;;; p ;;; .moveFrame) (fillContext ctx (localBegin C a)) =
+      match (generalizing := false) r with
+      | some b => .running (fillContext (saveInput ctx a) (localBegin C b))
+      | none => .aborted := by
+  let initial := fillContext ctx (localBegin C a)
+  let tmp := { ctx with
+    activeWriteFrame := newWriteFrame 0
+    inactiveWriteFrames := initial.activeWriteFrame :: ctx.inactiveWriteFrames }
+  have start : exec (.newFrame B.bitSize) initial = .running (fillContext tmp (localBegin B a)) := by
+    simp only [exec, initial, tmp, fillContext, localBegin, newWriteFrame, List.nil_append, Nat.add_zero]
+  have run := hp tmp
+  cases r with
+  | none => exact seq_aborted (seq_correct start run)
+  | some b =>
+      refine seq_correct (seq_correct start run) ?_
+      simp only [exec, tmp, initial, saveInput, fillContext, localBegin, localEnd, setFrame,
+        newWriteFrame, fullWriteFrame, List.append_nil, List.reverse_reverse, Nat.add_zero]
+
+/-- A completed child no longer needs its input. Dropping the frame keeps its output. -/
+private theorem restore_input (ctx : Context) (a : A.Sem) (b : B.Sem) (c : C.Sem) :
+    exec .dropFrame (fillContext (saveInput ctx a) (localEnd b c)) =
+      .running (fillContext ctx (localEnd a c)) := rfl
+
+private theorem Computes.comp {f : B.Sem → Option C.Sem}
+    (hp : Computes p a r) (hq : ∀ b, Computes q b (f b)) :
+    Computes (.newFrame B.bitSize ;;; p ;;; .moveFrame ;;; q ;;; .dropFrame) a (r.bind f) := by
+  intro ctx
+  have first := hp.frame C ctx
+  simp only [exec_seq] at first ⊢
+  rw [first]
+  cases r with
+  | none => rfl
+  | some b =>
+      simp only [Option.bind_some, hq b (saveInput ctx a)]
+      cases f b with
+      | none => rfl
+      | some c => exact restore_input ctx a b c
+
+private def delegateCtx (ctx : Context) (b : B.Sem) : Context :=
+  fillReadFrame (fillContext ctx ⟨[], fullWriteFrame (encode b)⟩) ⟨(encode b).reverse, []⟩
+
+/-- The first child of `disconnect` returns a pair. Copy the first component
+to the output and advance to the second. The read frame will be discarded,
+so the cursor need not move back. -/
+private theorem copy_fwd (b : B.Sem) (c : C.Sem) (D : Ty) (ctx : Context) :
+    exec (.copy B.bitSize ;;; .fwd B.bitSize)
+        (fillContext ctx (localBegin (A := .prod B C) (.prod B D) (b, c))) =
+      .running (fillContext (delegateCtx ctx b) (localBegin D c)) := by
+  have copy := copy_correct (encode b) (fillContext ctx (localBegin D c))
+  have fwd := fwd_correct (encode b)
+    (fillContext (fillContext ctx ⟨[], fullWriteFrame (encode b)⟩) (localBegin D c))
+  simp only [delegateCtx, fillReadFrame, fillContext, localBegin, newWriteFrame,
+    fullWriteFrame, encode_length, Ty.bitSize, encode, List.nil_append,
+    List.append_assoc, Nat.zero_add, Nat.add_assoc] at copy fwd ⊢
+  exact seq_correct copy fwd
+
+/-- Discard the pair returned by the first child and join both outputs. -/
+private theorem restore_pair (ctx : Context) (a : A.Sem) (b : B.Sem) (c : C.Sem) (d : D.Sem) :
+    exec .dropFrame (fillContext (delegateCtx (saveInput ctx a) b) (localEnd c d)) =
+      .running (fillContext ctx (localEnd (B := .prod B D) a (b, d))) := by
+  simp only [exec, delegateCtx, saveInput, fillContext, fillReadFrame, localEnd,
+    encode, fullWriteFrame, List.reverse_append, List.append_assoc, Nat.zero_add]
+
+private theorem Computes.disconnect {out : Option (Ty.prod B C).Sem} {f : C.Sem → Option D.Sem}
+    (root : (Ty.word 8).Sem) (hp : Computes p (A := .prod (.word 8) A) (root, a) out)
+    (hq : ∀ c, Computes q c (f c)) :
+    Computes
+      (.newFrame (256 + A.bitSize) ;;; .writeCells (encode root) ;;; .copy A.bitSize ;;; .moveFrame
+        ;;; .newFrame (B.bitSize + C.bitSize) ;;; p ;;; .moveFrame
+        ;;; .copy B.bitSize ;;; .fwd B.bitSize ;;; q ;;; .dropFrame ;;; .dropFrame)
+      a (B := .prod B D) (out.bind fun (b, c) => (f c).bind fun d => some (b, d)) := by
+  intro ctx
+  -- The two temporary frames hold (CMR, input) and then (output prefix, delegated input).
+  have prepare := ((computes_constant a root).pair (computes_copy a)).frame (.prod B D) ctx
+  have first := hp.frame (.prod B D) (saveInput ctx a)
+  simp only [exec_seq, newFrame_correct, Option.bind_some, Ty.bitSize,
+    Ty.word_bitSize, Nat.reducePow] at prepare first ⊢
+  simp only [prepare, first]
+  cases out with
+  | none => rfl
+  | some bc =>
+      obtain ⟨b, c⟩ := bc
+      let inputs := saveInput (saveInput ctx a) (A := .prod (.word 8) A) (root, a)
+      have copied := copy_fwd b c D inputs
+      have second := hq c (delegateCtx inputs b)
+      simp only [exec_seq, inputs] at copied second
+      simp only [Option.bind_some, copied, second]
+      cases f c with
+      | none => rfl
+      | some d =>
+          simp only [Option.bind_some, restore_pair, restore_input]
+
+end
 
 /-! ### Translation soundness theorems -/
 
@@ -449,404 +546,51 @@ theorem translate_correct {J : Ty → Ty → Type} {Env : Type} (js : JetSem J E
         match eval js env t a with
         | some b => .running (fillContext ctx (localEnd a b))
         | none   => .aborted
-  -- iden
-  | A, _, .iden, a, ctx => by
-      simp only [translate, eval, localBegin, localEnd]
-      rw [← encode_length a]
-      exact copy_correct (encode a) ctx
-  -- comp
-  | _, _, .comp (B := B) (C := C) s t, a, ctx => by
-      simp only [translate, eval, localBegin, localEnd]
-      let awf₀ : WriteFrame := ⟨ctx.activeWriteFrame.writeData,
-        C.bitSize + ctx.activeWriteFrame.writeEmpty⟩
-      let arf₀ : ReadFrame := ⟨ctx.activeReadFrame.prevData,
-        encode a ++ ctx.activeReadFrame.nextData⟩
-      let ctxS : Context := ⟨ctx.inactiveReadFrames, ctx.activeReadFrame,
-        newWriteFrame 0, awf₀ :: ctx.inactiveWriteFrames⟩
-      have h1 :
-          exec (.newFrame B.bitSize) (fillContext ctx ⟨encode a, newWriteFrame C.bitSize⟩) =
-            .running (fillContext ctxS (localBegin B a)) := by
-        simp only [exec, fillContext, localBegin, newWriteFrame, ctxS, awf₀, List.nil_append,
-          Nat.add_zero]
-      have hs := translate_correct js env s a ctxS
-      cases hevs : eval js env s a with
-      | none =>
-          simp only [hevs] at hs
-          exact seq_aborted (seq_aborted (seq_aborted (seq_correct h1 hs)))
-      | some b =>
-          simp only [hevs] at hs
-          simp only [Option.bind_some]
-          let ctxT : Context := ⟨arf₀ :: ctx.inactiveReadFrames, setFrame [],
-            ctx.activeWriteFrame, ctx.inactiveWriteFrames⟩
-          have h2 :
-              exec .moveFrame (fillContext ctxS (localEnd a b)) =
-                .running (fillContext ctxT (localBegin C b)) := by
-            have hpre : fillContext ctxS (localEnd a b) =
-                ⟨ctx.inactiveReadFrames, arf₀, fullWriteFrame (encode b),
-                 awf₀ :: ctx.inactiveWriteFrames⟩ := by
-              simp only [fillContext, localEnd, ctxS, arf₀, awf₀, fullWriteFrame, newWriteFrame,
-                List.append_nil, Nat.add_zero]
-            have hpost : fillContext ctxT (localBegin C b) =
-                ⟨arf₀ :: ctx.inactiveReadFrames, setFrame (encode b), awf₀,
-                 ctx.inactiveWriteFrames⟩ := by
-              simp only [fillContext, localBegin, ctxT, awf₀, setFrame, newWriteFrame,
-                List.append_nil, List.nil_append]
-            rw [hpre, hpost]
-            exact moveFrame_correct (encode b) ctx.inactiveReadFrames arf₀ awf₀
-              ctx.inactiveWriteFrames
-          have ht := translate_correct js env t b ctxT
-          cases hevt : eval js env t b with
-          | none =>
-              simp only [hevt] at ht
-              exact seq_aborted (seq_correct (seq_correct (seq_correct h1 hs) h2) ht)
-          | some c =>
-              simp only [hevt] at ht
-              have h3 :
-                  exec .dropFrame (fillContext ctxT (localEnd b c)) =
-                    .running (fillContext ctx ⟨encode a, fullWriteFrame (encode c)⟩) := by
-                have hpre : fillContext ctxT (localEnd b c) =
-                    ⟨(fillContext ctx ⟨encode a, fullWriteFrame (encode c)⟩).activeReadFrame ::
-                     (fillContext ctx ⟨encode a, fullWriteFrame (encode c)⟩).inactiveReadFrames,
-                     setFrame (encode b),
-                     (fillContext ctx ⟨encode a, fullWriteFrame (encode c)⟩).activeWriteFrame,
-                     (fillContext ctx ⟨encode a, fullWriteFrame (encode c)⟩).inactiveWriteFrames⟩ := by
-                  simp only [fillContext, localEnd, ctxT, arf₀, setFrame, List.append_nil]
-                rw [hpre]
-                exact dropFrame_correct (setFrame (encode b)) _
-              exact seq_correct (seq_correct (seq_correct (seq_correct h1 hs) h2) ht) h3
-  -- unit
+  | _, _, .iden, a, ctx => computes_copy a ctx
+  | _, _, .comp s t, a, ctx =>
+      Computes.comp (translate_correct js env s a) (translate_correct js env t) ctx
   | _, _, .unit, _, _ => rfl
-  -- injl
-  | _, .sum B C, .injl t, a, ctx => by
-      simp only [translate, eval, localBegin, localEnd]
-      have hpad : (Ty.sum B C).bitSize = 1 + (Ty.padL B C + B.bitSize) := by
-        have h := Ty.padL_bitSize B C; omega
-      rw [hpad]
-      have h := write_tag_skip_exec false (Ty.padL B C) (translate js env t) a ctx
-        (eval js env t a) (translate_correct js env t a _)
-      cases hev : eval js env t a with
-      | none => simpa only [hev, Option.bind_none] using h
-      | some b => simpa only [hev, Option.bind_some, encode] using h
-  -- injr
-  | _, .sum B C, .injr t, a, ctx => by
-      simp only [translate, eval, localBegin, localEnd]
-      have hpad : (Ty.sum B C).bitSize = 1 + (Ty.padR B C + C.bitSize) := by
-        have h := Ty.padR_bitSize B C; omega
-      rw [hpad]
-      have h := write_tag_skip_exec true (Ty.padR B C) (translate js env t) a ctx
-        (eval js env t a) (translate_correct js env t a _)
-      cases hev : eval js env t a with
-      | none => simpa only [hev, Option.bind_none] using h
-      | some c => simpa only [hev, Option.bind_some, encode] using h
-  -- case (left)
-  | .prod (.sum A B) C, _, .case s _, (.inl a, c), ctx => by
-      simp only [translate, eval, localBegin, localEnd, encode, List.cons_append, List.append_assoc]
-      rw [branch_false_correct _ _ _ _ rfl]
-      have h := bump_sum_exec (A := .prod A C) (translate js env s) false (Ty.padL A B)
-        (a, c) ctx (eval js env s (a, c)) (translate_correct js env s (a, c) _)
-      simpa only [encode, List.cons_append, List.append_assoc] using h
-  -- case (right)
-  | .prod (.sum A B) C, _, .case _ t, (.inr b, c), ctx => by
-      simp only [translate, eval, localBegin, localEnd, encode, List.cons_append, List.append_assoc]
-      rw [branch_true_correct _ _ _ _ rfl]
-      have h := bump_sum_exec (A := .prod B C) (translate js env t) true (Ty.padR A B)
-        (b, c) ctx (eval js env t (b, c)) (translate_correct js env t (b, c) _)
-      simpa only [encode, List.cons_append, List.append_assoc] using h
-  -- pair
-  | _, .prod B C, .pair s t, a, ctx => by
-      simp only [translate, eval, localBegin, localEnd]
-      let ls1 : LocalState := ⟨[], newWriteFrame C.bitSize⟩
-      have hpre :
-          fillContext ctx ⟨encode a, newWriteFrame (Ty.prod B C).bitSize⟩ =
-            fillContext (fillContext ctx ls1) (localBegin B a) := by
-        rw [context_action]
-        simp only [appendLocalState, ls1, localBegin, Ty.bitSize, newWriteFrame, List.append_nil]
-      rw [hpre]
-      have hs := translate_correct js env s a (fillContext ctx ls1)
-      cases hevs : eval js env s a with
-      | none =>
-          simp only [hevs] at hs
-          exact seq_aborted hs
-      | some b =>
-          simp only [hevs] at hs
-          simp only [Option.bind_some]
-          let ls2 : LocalState := ⟨[], fullWriteFrame (encode b)⟩
-          have hmid :
-              fillContext (fillContext ctx ls1) (localEnd a b) =
-                fillContext (fillContext ctx ls2) (localBegin C a) := by
-            rw [context_action, context_action]
-            simp only [appendLocalState, ls1, ls2, localEnd, localBegin, newWriteFrame,
-              fullWriteFrame, List.append_nil, List.nil_append, Nat.zero_add, Nat.add_zero]
-          have ht := translate_correct js env t a (fillContext ctx ls2)
-          cases hevt : eval js env t a with
-          | none =>
-              simp only [hevt] at ht
-              rw [← hmid] at ht
-              exact seq_correct hs ht
-          | some c =>
-              simp only [hevt] at ht
-              simp only [Option.bind_some]
-              rw [← hmid] at ht
-              have hpost :
-                  fillContext (fillContext ctx ls2) (localEnd a c) =
-                    fillContext ctx ⟨encode a, fullWriteFrame (encode (A := .prod B C) (b, c))⟩ := by
-                rw [context_action]
-                simp only [appendLocalState, ls2, localEnd, encode, fullWriteFrame,
-                  List.append_nil, List.reverse_append, Nat.add_zero]
-              rw [hpost] at ht
-              exact seq_correct hs ht
-  -- take
-  | .prod _ _, C, .take t, (a, b), ctx => by
-      simp only [translate, eval, localBegin, localEnd, encode]
-      let ls1 : LocalState := ⟨encode b, newWriteFrame 0⟩
-      have hpre :
-          fillContext ctx ⟨encode a ++ encode b, newWriteFrame C.bitSize⟩ =
-            fillContext (fillContext ctx ls1) (localBegin C a) := by
-        rw [context_action]
-        simp only [appendLocalState, ls1, localBegin, newWriteFrame, List.nil_append, Nat.add_zero]
-      rw [hpre]
-      have ht := translate_correct js env t a (fillContext ctx ls1)
-      cases hevt : eval js env t a with
-      | none => simp only [hevt] at ht; exact ht
-      | some c =>
-          simp only [hevt] at ht
-          have hpost :
-              fillContext (fillContext ctx ls1) (localEnd a c) =
-                fillContext ctx ⟨encode a ++ encode b, fullWriteFrame (encode c)⟩ := by
-            rw [context_action]
-            simp only [appendLocalState, ls1, localEnd, newWriteFrame, fullWriteFrame,
-              List.append_nil, Nat.add_zero]
-          rwa [hpost] at ht
-  -- drop
-  | .prod _ _, _, .drop t, (a, b), ctx => by
-      simp only [translate, eval, localBegin, localEnd, encode]
-      rw [← encode_length a]
-      exact bump_prefix_exec (translate js env t) (encode a) b ctx (eval js env t b)
-        (translate_correct js env t b _)
-  -- assertl (left)
-  | .prod (.sum A B) C, _, .assertl s _, (.inl a, c), ctx => by
-      simp only [translate, eval, localBegin, localEnd, encode, List.cons_append, List.append_assoc]
-      rw [branch_false_correct _ _ _ _ rfl]
-      have h := bump_sum_exec (A := .prod A C) (translate js env s) false (Ty.padL A B)
-        (a, c) ctx (eval js env s (a, c)) (translate_correct js env s (a, c) _)
-      simpa only [encode, List.cons_append, List.append_assoc] using h
-  -- assertl (right — pruned)
-  | .prod (.sum _ _) _, _, .assertl _ _, (.inr _, _), _ => by
-      simp only [translate, eval, localBegin, encode, List.cons_append, List.append_assoc]
-      rw [branch_true_correct _ _ _ _ rfl]
-      rfl
-  -- assertr (left — pruned)
-  | .prod (.sum _ _) _, _, .assertr _ _, (.inl _, _), _ => by
-      simp only [translate, eval, localBegin, encode, List.cons_append, List.append_assoc]
-      rw [branch_false_correct _ _ _ _ rfl]
-      rfl
-  -- assertr (right)
-  | .prod (.sum A B) C, _, .assertr _ t, (.inr b, c), ctx => by
-      simp only [translate, eval, localBegin, localEnd, encode, List.cons_append, List.append_assoc]
-      rw [branch_true_correct _ _ _ _ rfl]
-      have h := bump_sum_exec (A := .prod B C) (translate js env t) true (Ty.padR A B)
-        (b, c) ctx (eval js env t (b, c)) (translate_correct js env t (b, c) _)
-      simpa only [encode, List.cons_append, List.append_assoc] using h
-  -- fail
+  | _, .sum B C, .injl t, a, ctx =>
+      Computes.inject (C := .sum B C) (translate_correct js env t a) false (Ty.padL B C)
+        (fun b => .inl b) (Ty.padL_bitSize B C).symm (fun _ => rfl) ctx
+  | _, .sum B C, .injr t, a, ctx =>
+      Computes.inject (C := .sum B C) (translate_correct js env t a) true (Ty.padR B C)
+        (fun c => .inr c) (Ty.padR_bitSize B C).symm (fun _ => rfl) ctx
+  | .prod (.sum _ B) _, _, .case s t, (.inl a, c), ctx =>
+      Computes.left (translate_correct js env s (a, c)) B (bump _ (translate js env t)) ctx
+  | .prod (.sum A _) _, _, .case s t, (.inr b, c), ctx =>
+      Computes.right (translate_correct js env t (b, c)) A (bump _ (translate js env s)) ctx
+  | _, _, .pair s t, a, ctx =>
+      Computes.pair (translate_correct js env s a) (translate_correct js env t a) ctx
+  | _, _, .take t, (a, b), ctx =>
+      Computes.take (translate_correct js env t a) b ctx
+  | _, _, .drop t, (a, b), ctx => by
+      rw [translate, ← encode_length a]
+      exact Computes.bump (translate_correct js env t b) (encode a) ctx
+  | .prod (.sum _ B) _, _, .assertl s _, (.inl a, c), ctx =>
+      Computes.left (translate_correct js env s (a, c)) B .abort ctx
+  | _, _, .assertl _ _, (.inr _, _), _ => rfl
+  | _, _, .assertr _ _, (.inl _, _), _ => rfl
+  | .prod (.sum A _) _, _, .assertr _ t, (.inr b, c), ctx =>
+      Computes.right (translate_correct js env t (b, c)) A .abort ctx
   | _, _, .fail _ _, _, _ => rfl
-  -- witness
-  | _, B, .witness b, a, ctx => by
-      simp only [translate, eval, localBegin, localEnd]
-      let ls1 : LocalState := ⟨encode a, newWriteFrame 0⟩
-      have hpre :
-          fillContext ctx ⟨encode a, newWriteFrame B.bitSize⟩ =
-            fillContext (fillContext ctx ls1) ⟨[], newWriteFrame (encode b).length⟩ := by
-        rw [context_action]
-        simp only [appendLocalState, ls1, newWriteFrame, List.nil_append, Nat.add_zero,
-          encode_length]
-      have hpost :
-          fillContext (fillContext ctx ls1) ⟨[], fullWriteFrame (encode b)⟩ =
-            fillContext ctx ⟨encode a, fullWriteFrame (encode b)⟩ := by
-        rw [context_action]
-        simp only [appendLocalState, ls1, newWriteFrame, fullWriteFrame, List.nil_append,
-          List.append_nil, Nat.add_zero]
-      rw [hpre, ← hpost]
-      exact writeCells_correct (encode b) (fillContext ctx ls1)
-  -- disconnect
-  | A, .prod B D, .disconnect (C := C) s t, a, ctx => by
-      simp only [translate, eval, localBegin, localEnd]
-      let cmrVal : (Ty.word 8).Sem :=
-        (Ty.wordEquiv 8).invFun (Merkle.cmr js.toJetRoot t).toBitVec
-      let cmrCells : List Cell := encode cmrVal
-      let encInS : List Cell := encode (A := .prod (.word 8) A) (cmrVal, a)
-      have hcmrLen : cmrCells.length = 256 := encode_word_length 8 _
-      let s₀ : RunState := fillContext ctx ⟨encode a, newWriteFrame (Ty.prod B D).bitSize⟩
-      let s₁ : RunState := ⟨s₀.inactiveReadFrames, s₀.activeReadFrame,
-        newWriteFrame (256 + A.bitSize), s₀.activeWriteFrame :: s₀.inactiveWriteFrames⟩
-      have step1 : exec (.newFrame (256 + A.bitSize)) s₀ = .running s₁ := rfl
-      let ctxW : Context := ⟨s₀.inactiveReadFrames, s₀.activeReadFrame,
-        newWriteFrame A.bitSize, s₀.activeWriteFrame :: s₀.inactiveWriteFrames⟩
-      let s₂ : RunState := ⟨s₀.inactiveReadFrames, s₀.activeReadFrame,
-        ⟨cmrCells.reverse, A.bitSize⟩, s₀.activeWriteFrame :: s₀.inactiveWriteFrames⟩
-      have step2 : exec (.writeCells cmrCells) s₁ = .running s₂ := by
-        have hpre : s₁ = fillContext ctxW ⟨[], newWriteFrame cmrCells.length⟩ := by
-          simp only [s₁, fillContext, ctxW, newWriteFrame, List.nil_append, hcmrLen]
-        have hpost : s₂ = fillContext ctxW ⟨[], fullWriteFrame cmrCells⟩ := by
-          simp only [s₂, fillContext, ctxW, newWriteFrame, fullWriteFrame, List.nil_append,
-            List.append_nil, Nat.zero_add]
-        rw [hpre, hpost]
-        exact writeCells_correct cmrCells ctxW
-      let ctxC : Context := ⟨ctx.inactiveReadFrames, ctx.activeReadFrame,
-        ⟨cmrCells.reverse, 0⟩, s₀.activeWriteFrame :: ctx.inactiveWriteFrames⟩
-      let s₃ : RunState := ⟨ctx.inactiveReadFrames, s₀.activeReadFrame,
-        fullWriteFrame encInS, s₀.activeWriteFrame :: ctx.inactiveWriteFrames⟩
-      have step3 : exec (.copy A.bitSize) s₂ = .running s₃ := by
-        have hpre : s₂ = fillContext ctxC ⟨encode a, newWriteFrame (encode a).length⟩ := by
-          simp only [s₂, s₀, fillContext, ctxC, newWriteFrame, List.nil_append, Nat.add_zero,
-            encode_length]
-        have hpost : s₃ = fillContext ctxC ⟨encode a, fullWriteFrame (encode a)⟩ := by
-          simp only [s₃, s₀, fillContext, ctxC, fullWriteFrame, encInS, encode, cmrCells,
-            List.reverse_append, Nat.add_zero]
-        rw [hpre, hpost, ← encode_length a]
-        exact copy_correct (encode a) ctxC
-      let s₄ : RunState := ⟨s₀.activeReadFrame :: ctx.inactiveReadFrames,
-        setFrame encInS, s₀.activeWriteFrame, ctx.inactiveWriteFrames⟩
-      have step4 : exec .moveFrame s₃ = .running s₄ :=
-        moveFrame_correct encInS ctx.inactiveReadFrames s₀.activeReadFrame
-          s₀.activeWriteFrame ctx.inactiveWriteFrames
-      let ctxS : Context := ⟨s₀.activeReadFrame :: ctx.inactiveReadFrames,
-        setFrame [], newWriteFrame 0, s₀.activeWriteFrame :: ctx.inactiveWriteFrames⟩
-      have step5 :
-          exec (.newFrame (B.bitSize + C.bitSize)) s₄ =
-            .running (fillContext ctxS (localBegin (A := .prod (.word 8) A) (.prod B C) (cmrVal, a))) := by
-        simp only [exec, s₄, fillContext, ctxS, localBegin, setFrame, newWriteFrame, Ty.bitSize,
-          encInS, List.append_nil, Nat.add_zero]
-      have h15 :
-          exec (.newFrame (256 + A.bitSize) ;;; .writeCells cmrCells ;;; .copy A.bitSize ;;;
-                .moveFrame ;;; .newFrame (B.bitSize + C.bitSize)) s₀ =
-            .running (fillContext ctxS (localBegin (A := .prod (.word 8) A) (.prod B C) (cmrVal, a))) :=
-        seq_correct (seq_correct (seq_correct (seq_correct step1 step2) step3) step4) step5
-      have hs := translate_correct js env s (cmrVal, a) ctxS
-      cases hevs : eval js env s (cmrVal, a) with
-      | none =>
-          simp only [hevs] at hs
-          exact seq_aborted (seq_aborted (seq_aborted (seq_aborted (seq_aborted (seq_aborted
-            (seq_correct h15 hs))))))
-      | some bm =>
-          simp only [hevs] at hs
-          simp only [Option.bind_some]
-          rcases bm with ⟨b, mid⟩
-          dsimp only
-          let irfT : List ReadFrame :=
-            setFrame encInS :: s₀.activeReadFrame :: ctx.inactiveReadFrames
-          let encOutS : List Cell := encode (A := .prod B C) (b, mid)
-          let s₇ : RunState := ⟨irfT, setFrame encOutS, s₀.activeWriteFrame, ctx.inactiveWriteFrames⟩
-          have step7 :
-              exec .moveFrame
-                (fillContext ctxS
-                  (localEnd (A := .prod (.word 8) A) (B := .prod B C) (cmrVal, a) (b, mid))) =
-                .running s₇ := by
-            have hpre :
-                fillContext ctxS
-                    (localEnd (A := .prod (.word 8) A) (B := .prod B C) (cmrVal, a) (b, mid)) =
-                  ⟨s₀.activeReadFrame :: ctx.inactiveReadFrames, setFrame encInS,
-                   fullWriteFrame encOutS, s₀.activeWriteFrame :: ctx.inactiveWriteFrames⟩ := by
-              simp only [fillContext, ctxS, localEnd, setFrame, newWriteFrame, fullWriteFrame,
-                encInS, encOutS, List.append_nil, Nat.add_zero]
-            rw [hpre]
-            exact moveFrame_correct encOutS (s₀.activeReadFrame :: ctx.inactiveReadFrames)
-              (setFrame encInS) s₀.activeWriteFrame ctx.inactiveWriteFrames
-          let ctxCB : Context := ⟨irfT, setFrame (encode mid),
-            ⟨ctx.activeWriteFrame.writeData, D.bitSize + ctx.activeWriteFrame.writeEmpty⟩,
-            ctx.inactiveWriteFrames⟩
-          let awf₈ : WriteFrame := ⟨(encode b).reverse ++ ctx.activeWriteFrame.writeData,
-            D.bitSize + ctx.activeWriteFrame.writeEmpty⟩
-          let s₈ : RunState := ⟨irfT, setFrame encOutS, awf₈, ctx.inactiveWriteFrames⟩
-          have step8 : exec (.copy B.bitSize) s₇ = .running s₈ := by
-            have hpre : s₇ = fillContext ctxCB ⟨encode b, newWriteFrame (encode b).length⟩ := by
-              simp only [s₇, s₀, fillContext, ctxCB, setFrame, newWriteFrame, Ty.bitSize, encOutS,
-                encode, List.nil_append, encode_length, Nat.add_assoc]
-            have hpost : s₈ = fillContext ctxCB ⟨encode b, fullWriteFrame (encode b)⟩ := by
-              simp only [s₈, awf₈, fillContext, ctxCB, setFrame, fullWriteFrame, encOutS, encode,
-                Nat.zero_add]
-            rw [hpre, hpost, ← encode_length b]
-            exact copy_correct (encode b) ctxCB
-          let ctxT : Context := ⟨irfT, ⟨(encode b).reverse, []⟩,
-            ⟨(encode b).reverse ++ ctx.activeWriteFrame.writeData, ctx.activeWriteFrame.writeEmpty⟩,
-            ctx.inactiveWriteFrames⟩
-          let ctxF : Context := ⟨irfT, setFrame (encode mid), awf₈, ctx.inactiveWriteFrames⟩
-          have step9 :
-              exec (.fwd B.bitSize) s₈ = .running (fillContext ctxT (localBegin D mid)) := by
-            have hpre : s₈ = fillReadFrame ctxF ⟨[], encode b⟩ := by
-              simp only [s₈, fillReadFrame, ctxF, setFrame, encOutS, encode, List.nil_append]
-            have hpost :
-                fillContext ctxT (localBegin D mid) = fillReadFrame ctxF ⟨(encode b).reverse, []⟩ := by
-              simp only [fillContext, ctxT, localBegin, fillReadFrame, ctxF, awf₈, setFrame,
-                newWriteFrame, List.nil_append, List.append_nil]
-            rw [hpre, hpost, ← encode_length b]
-            exact fwd_correct (encode b) ctxF
-          have h19 :
-              exec (.newFrame (256 + A.bitSize) ;;; .writeCells cmrCells ;;; .copy A.bitSize ;;;
-                    .moveFrame ;;; .newFrame (B.bitSize + C.bitSize) ;;; translate js env s ;;;
-                    .moveFrame ;;; .copy B.bitSize ;;; .fwd B.bitSize) s₀ =
-                .running (fillContext ctxT (localBegin D mid)) :=
-            seq_correct (seq_correct (seq_correct (seq_correct h15 hs) step7) step8) step9
-          have ht := translate_correct js env t mid ctxT
-          cases hevt : eval js env t mid with
-          | none =>
-              simp only [hevt] at ht
-              exact seq_aborted (seq_aborted (seq_correct h19 ht))
-          | some d =>
-              simp only [hevt] at ht
-              simp only [Option.bind_some]
-              let sFinal : RunState :=
-                fillContext ctx ⟨encode a, fullWriteFrame (encode (A := .prod B D) (b, d))⟩
-              let s₁₁ : RunState := ⟨s₀.activeReadFrame :: ctx.inactiveReadFrames,
-                setFrame encInS, sFinal.activeWriteFrame, ctx.inactiveWriteFrames⟩
-              have step11 :
-                  exec .dropFrame (fillContext ctxT (localEnd mid d)) = .running s₁₁ := by
-                have hpre :
-                    fillContext ctxT (localEnd mid d) =
-                      ⟨s₁₁.activeReadFrame :: s₁₁.inactiveReadFrames,
-                       ⟨(encode b).reverse, encode mid⟩,
-                       s₁₁.activeWriteFrame, s₁₁.inactiveWriteFrames⟩ := by
-                  simp only [fillContext, ctxT, localEnd, s₁₁, sFinal, irfT, encode,
-                    fullWriteFrame, List.append_nil, List.reverse_append, List.append_assoc,
-                    Nat.zero_add]
-                rw [hpre]
-                exact dropFrame_correct _ s₁₁
-              have step12 : exec .dropFrame s₁₁ = .running sFinal := by
-                have hpre :
-                    s₁₁ = ⟨sFinal.activeReadFrame :: sFinal.inactiveReadFrames,
-                           setFrame encInS, sFinal.activeWriteFrame, sFinal.inactiveWriteFrames⟩ := by
-                  simp only [s₁₁, s₀, sFinal, fillContext]
-                rw [hpre]
-                exact dropFrame_correct _ sFinal
-              exact seq_correct (seq_correct (seq_correct h19 ht) step11) step12
-  -- word
-  | _, _, .word n w, (), ctx => by
-      simp only [translate, eval, localBegin, localEnd, encode]
-      have hlen : (encode ((Ty.wordEquiv n).invFun w)).length = (Ty.word n).bitSize :=
-        encode_length _
-      rw [← hlen]
-      exact writeCells_correct (encode ((Ty.wordEquiv n).invFun w)) ctx
-  -- jet
+  | _, _, .witness b, a, ctx => computes_constant a b ctx
+  | _, _, .disconnect s t, a, ctx => by
+      let root := (Ty.wordEquiv 8).invFun (Merkle.cmr js.toJetRoot t).toBitVec
+      exact Computes.disconnect root (translate_correct js env s (root, a))
+        (translate_correct js env t) ctx
+  | _, _, .word n w, (), ctx => computes_constant (A := .unit) () ((Ty.wordEquiv n).invFun w) ctx
   | A, B, .jet j, a, ctx => by
       simp only [translate, eval, localBegin, localEnd]
-      let fn : List Cell → JetResult :=
-        fun cs =>
-          match decode A cs with
-          | none => .crash
-          | some x =>
-              match js.sem j env x with
-              | none => .abort
-              | some b => .ok (encode b)
+      rw [← encode_length a]
       cases hsem : js.sem j env a with
       | none =>
-          have hfn : fn (encode a) = .abort := by
-            simp only [fn, decode_encode, hsem]
-          rw [← encode_length a]
-          exact callJet_aborted (encode a) B.bitSize fn ctx hfn
+          apply callJet_aborted (encode a) B.bitSize
+          simp only [decode_encode, hsem]
       | some b =>
-          have hfn : fn (encode a) = .ok (encode b) := by
-            simp only [fn, decode_encode, hsem]
-          rw [← encode_length a, ← encode_length b]
-          exact callJet_correct (encode a) (encode b) fn ctx hfn
+          rw [← encode_length b]
+          apply callJet_correct (encode a) (encode b)
+          simp only [decode_encode, hsem]
 
 /-- Corollary: well-typed translated Simplicity programs never crash the Bit Machine. -/
 theorem translate_never_crashes {J : Ty → Ty → Type} {Env : Type} (js : JetSem J Env) (env : Env)

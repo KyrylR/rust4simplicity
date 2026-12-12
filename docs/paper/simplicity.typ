@@ -296,7 +296,7 @@ the number of possible values a type contains can be computed by interpreting th
     12, "Ty", 13, "Ty.unit", 14, "Ty.sum", 15, "Ty.prod", 22, "Ty.Sem",
   )~·
   #lean("lean/SimplicityCore/Spec/Paper/Examples.lean",
-    8, "tyCard", 9, "tyCard_pos", 15, "tyCardEquiv",
+    8, "tyCard", 13, "tyCard_pos", 24, "tyCardEquiv",
   )
 ]
 
@@ -430,7 +430,7 @@ $
 
   #lean("lean/SimplicityCore/Spec/Ty.lean", 47, "Ty.two")~·
   #lean("lean/SimplicityCore/Spec/Paper/Adders.lean",
-    13, "toBit", 8, "notTerm", 9, "notTerm_isCore", 10, "notTerm_correct",
+    20, "toBit", 10, "notTerm", 13, "notTerm_isCore", 16, "notTerm_correct",
   )
 ]
 
@@ -451,8 +451,8 @@ $ ⌈⟨a,b⟩⌉_(𝟚^(2n)) ≔ ⌈a⌉_(𝟚^n) ⋅ 2^n + ⌈b⌉_(𝟚^n) $
   The Lean index is the logarithm of the width. A word at index k contains $2^k$ bits, with the high half first. The bijection supplies both interpretation and its inverse.
 
   #lean("lean/SimplicityCore/Spec/Ty.lean", 50, "Ty.word", 57, "Ty.word_bitSize", 64, "Ty.wordEquiv")~·
-  #lean("lean/SimplicityCore/Spec/Paper/Examples.lean", 11, "tyCard_word")~·
-  #lean("lean/SimplicityCore/Spec/Paper/Adders.lean", 33, "wordValue", 34, "wordValue_pair")
+  #lean("lean/SimplicityCore/Spec/Paper/Examples.lean", 18, "tyCard_word")~·
+  #lean("lean/SimplicityCore/Spec/Paper/Adders.lean", 61, "wordValue", 64, "wordValue_pair")
 ]
 
 We can write a half-adder of two bits in Simplicity.
@@ -475,8 +475,8 @@ We can prove the $op("half-adder")$ expression correct.
 #note[
   @thm-2-2 reads the first output as carry and the second as sum. The proof checks the four input pairs.
 
-  #lean("lean/SimplicityCore/Spec/Paper/Adders.lean", 14, "halfAdder", 16, "halfAdder_isCore")~·
-  #lean("lean/SimplicityCore/Spec/Paper/Adders.lean", 18, "halfAdder_correct") <lean-thm-2-2>
+  #lean("lean/SimplicityCore/Spec/Paper/Adders.lean", 22, "halfAdder", 25, "halfAdder_isCore")~·
+  #lean("lean/SimplicityCore/Spec/Paper/Adders.lean", 29, "halfAdder_correct") <lean-thm-2-2>
 ]
 
 This particular theorem can be proven by exhaustive case analysis (there are only four cases) and equational reasoning using Simplicity's denotational semantics.
@@ -740,14 +740,14 @@ The operational semantics for Simplicity are given by recursively translating a 
 #note[
   @figure-2 gives the nine core clauses of the translation. A temporary cursor shift brackets execution with forward and backward movement. @thm-3-1 follows by specializing the core result to the empty context.
 
-  #lean("lean/SimplicityCore/Spec/Translate.lean", 246, "translate")~·
+  #lean("lean/SimplicityCore/Spec/Translate.lean", 250, "translate")~·
   #lean("lean/SimplicityCore/Spec/BitMachine.lean",
     221, "bump", 421, "bump_correct", 214, "Program.seq", 396, "seq_correct", 120, "Context",
     138, "fillContext", 124, "emptyCtx",
   )~·
-  #lean("lean/SimplicityCore/Spec/Translate.lean", 303, "localBegin", 308, "localEnd")~·
-  #lean("lean/SimplicityCore/Spec/Translate.lean", 860, "translate_core_correct") <lean-thm-3-1>~·
-  #lean("lean/SimplicityCore/Spec/Translate.lean", 852, "translate_never_crashes")
+  #lean("lean/SimplicityCore/Spec/Translate.lean", 307, "localBegin", 312, "localEnd")~·
+  #lean("lean/SimplicityCore/Spec/Translate.lean", 604, "translate_core_correct") <lean-thm-3-1>~·
+  #lean("lean/SimplicityCore/Spec/Translate.lean", 596, "translate_never_crashes")
 ]
 
 #theorem("3")[Correctness of Operational Semantics][
@@ -856,8 +856,8 @@ Interested readers can find this tail composition optimized translation, $tcoff(
 #note[
   Appendix C proves the optimized translation and its space bound separately.
 
-  #lean("lean/SimplicityCore/Spec/Paper/TailComposition.lean", 24, "translateOff", 25, "translateOn")~·
-  #lean("lean/SimplicityCore/Spec/Paper/TailBounds.lean", 12, "tcoExtra", 18, "tcoTotalCells")
+  #lean("lean/SimplicityCore/Spec/Paper/TailComposition.lean", 38, "translateOff", 40, "translateOn")~·
+  #lean("lean/SimplicityCore/Spec/Paper/TailBounds.lean", 13, "tcoExtra", 30, "tcoTotalCells")
 ]
 
 == Jets <sec-3-4>
@@ -888,7 +888,7 @@ Following Urbit, we call such a familiar expression and the code that replaces i
   The local-state theorem quantifies over the surrounding frames and cursors. A jet call can return a result or abort.
 
   #lean("lean/SimplicityCore/Spec/BitMachine.lean", 132, "LocalState")~·
-  #lean("lean/SimplicityCore/Spec/Translate.lean", 446, "translate_correct")~·
+  #lean("lean/SimplicityCore/Spec/Translate.lean", 543, "translate_correct")~·
   #lean("lean/SimplicityCore/Spec/BitMachine.lean",
     213, "Program.callJet", 193, "JetResult", 380, "callJet_correct", 389, "callJet_aborted",
   )
@@ -984,7 +984,7 @@ Together with the Simplicity implementation of digital signature verification, w
   #lean("lean/SimplicityCore/Spec/Jets/Elements.lean", 10, "ElementsJet.sigAllHash")~·
   #lean("lean/SimplicityCore/Spec/Jets/ElementsTx.lean", 321, "Elements.sigAllHash")~·
   #lean("lean/SimplicityCore/Spec/Jets/Elements.lean", 825, "ElementsJet.jetSem")~·
-  #lean("lean/SimplicityCore/Spec/Paper/Examples.lean", 73, "sigHashRoot")
+  #lean("lean/SimplicityCore/Spec/Paper/Examples.lean", 146, "sigHashRoot")
 ]
 
 We can add other primitives to Simplicity to access specific fields of transaction data in order to implement features such as Bitcoin's timelock operations~#cite(30, 7).
@@ -1158,8 +1158,8 @@ When used inside branches that are likely to be pruned, this prevents adversarie
   Both the degenerate assertion and its unpruned version preserve the result. Choosing the failure commitment as the hidden hash makes their roots equal.
 
   #lean("lean/SimplicityCore/Spec/Paper/Examples.lean",
-    39, "withEntropy", 51, "withEntropy_eval", 44, "withEntropy_cmr", 41, "withFail",
-    52, "withFail_eval", 46, "withFail_cmr",
+    77, "withEntropy", 95, "withEntropy_eval", 84, "withEntropy_cmr", 80, "withFail",
+    98, "withFail_eval", 88, "withFail_cmr",
   )
 ]
 
@@ -1256,7 +1256,7 @@ where $op("MakeSigHash")(a, e)$ is a function that returns a hash of a given tra
   The evaluator takes the environment explicitly and returns an optional value. The core equality lifts total evaluation. The four assertion equations distinguish a matching tag from a failed assertion.
 
   #lean("lean/SimplicityCore/Spec/Semantics.lean", 10, "JetSem", 20, "eval", 53, "eval_core_eq")~·
-  #lean("lean/SimplicityCore/Spec/Paper/Examples.lean", 55, "eval_pure")~·
+  #lean("lean/SimplicityCore/Spec/Paper/Examples.lean", 107, "eval_pure")~·
   #lean("lean/SimplicityCore/Spec/Semantics.lean",
     247, "eval_assertl_left_ok", 252, "eval_assertl_right_none", 257, "eval_assertr_left_none",
     262, "eval_assertr_right_ok", 267, "eval_fail_none",
@@ -1270,7 +1270,7 @@ The operational semantics are also extended to support our new combinators by pr
 
   #lean("lean/SimplicityCore/Spec/BitMachine.lean", 211, "Program.abort", 372, "abort_correct")~·
   #lean("lean/SimplicityCore/Spec/Translate.lean",
-    446, "translate_correct", 852, "translate_never_crashes",
+    543, "translate_correct", 596, "translate_never_crashes",
   )~·
   #lean("lean/SimplicityCore/Spec/Term.lean", 29, "Term.disconnect")~·
   #lean("lean/SimplicityCore/Spec/MerkleRoot.lean",
@@ -1290,8 +1290,8 @@ That said, we expect the majority of Simplicity program's sub-expressions to be 
   For a fixed environment, swapping a pair swaps its results and repeating an expression duplicates its result. These equations also account for failure.
 
   #lean("lean/SimplicityCore/Spec/Paper/Examples.lean",
-    53, "eval_deterministic", 56, "eval_comp", 57, "eval_pair", 60, "eval_pair_comm",
-    63, "eval_pair_diag", 65, "eval_case", 67, "eval_take", 68, "eval_drop",
+    103, "eval_deterministic", 111, "eval_comp", 114, "eval_pair", 119, "eval_pair_comm",
+    125, "eval_pair_diag", 130, "eval_case", 136, "eval_take", 139, "eval_drop",
   )
 ]
 
@@ -1310,7 +1310,7 @@ If the execution completes successfully, without failing, the transaction is con
 #note[
   The unit-to-unit theorem gives either success with the empty context or intentional abort. Network assembly has separate results for Bitcoin and Elements.
 
-  #lean("lean/SimplicityCore/Spec/Translate.lean", 868, "translate_program_correct")~·
+  #lean("lean/SimplicityCore/Spec/Translate.lean", 612, "translate_program_correct")~·
   #lean("lean/SimplicityCore/Verification/NetworkAssembly.lean",
     63, "assemble_bitcoin_program_into_sound", 88, "assemble_elements_program_into_sound",
   )
@@ -1338,7 +1338,7 @@ $
 
   #lean("lean/SimplicityCore/Spec/Term.lean", 31, "Term.word")~·
   #lean("lean/SimplicityCore/Spec/Paper/Examples.lean",
-    74, "basicVerify", 73, "sigHashRoot", 77, "basicVerify_eval", 84, "basicVerify_cmr",
+    148, "basicVerify", 146, "sigHashRoot", 152, "basicVerify_eval", 160, "basicVerify_cmr",
   )~·
   #lean("lean/SimplicityCore/Spec/Jets/Secp256k1Curve.lean", 244, "Secp.checkSigVerify")~·
   #lean("lean/SimplicityCore/Verification/Secp256k1Ecmult.lean", 259, "checkSigVerify_sound")
@@ -1366,14 +1366,14 @@ In many ways, Simplicity is best characterized by what features it leaves out ra
 #note[
   The 2017 generators used recursion in a host language, including Haskell. In this development a recursive Lean function builds the finite adder expression at each width.
 
-  #lean("lean/SimplicityCore/Spec/Paper/Adders.lean", 23, "fullAdder", 31, "fullAdder_isCore")
+  #lean("lean/SimplicityCore/Spec/Paper/Adders.lean", 38, "fullAdder", 57, "fullAdder_isCore")
 ]
 
 #note[
   The shared Lean 4 specification proves agreement of denotational and operational semantics for all sixteen constructors, parameterized by the jet semantics and environment. The network proofs instantiate these interfaces.
 
   #lean("lean/SimplicityCore/Spec/Semantics.lean", 10, "JetSem", 20, "eval")~·
-  #lean("lean/SimplicityCore/Spec/Translate.lean", 446, "translate_correct")~·
+  #lean("lean/SimplicityCore/Spec/Translate.lean", 543, "translate_correct")~·
   #lean("lean/SimplicityCore/Verification/BitcoinExecution.lean", 410, "exec_into_bitcoin_refines_eval")~·
   #lean("lean/SimplicityCore/Verification/ElementsExecution.lean", 297, "exec_into_elements_refines_eval")
 ]
@@ -1490,7 +1490,7 @@ $
   The zero index gives the one-bit circuit. At each successor index the low halves supply the carry for the high halves.
 
   #lean("lean/SimplicityCore/Spec/Paper/Adders.lean",
-    23, "fullAdder", 31, "fullAdder_isCore", 33, "wordValue", 34, "wordValue_pair",
+    38, "fullAdder", 57, "fullAdder_isCore", 61, "wordValue", 64, "wordValue_pair",
   )
 ]
 
@@ -1510,10 +1510,10 @@ $
 #note[
   @thm-b-1 holds at every power-of-two width. The result is an equality in natural numbers including the outgoing carry. A second theorem connects the carry-first interface to the addition jet.
 
-  #lean("lean/SimplicityCore/Spec/Paper/Adders.lean", 40, "fullAdder_correct") <lean-thm-b-1>~·
-  #lean("lean/SimplicityCore/Spec/Paper/Adders.lean", 52, "carryFirst", 54, "carryFirst_isCore")~·
+  #lean("lean/SimplicityCore/Spec/Paper/Adders.lean", 70, "fullAdder_correct") <lean-thm-b-1>~·
+  #lean("lean/SimplicityCore/Spec/Paper/Adders.lean", 92, "carryFirst", 95, "carryFirst_isCore")~·
   #lean("lean/SimplicityCore/Spec/Jets/Word.lean", 127, "WordJet.sum")~·
-  #lean("lean/SimplicityCore/Spec/Paper/Adders.lean", 56, "fullAdder_eq_sum")
+  #lean("lean/SimplicityCore/Spec/Paper/Adders.lean", 99, "fullAdder_eq_sum")
 ]
 
 #note[
@@ -1561,10 +1561,10 @@ The definition of $tcon(⋅)$ is given in @figure-4.
 ], caption: [Operational semantics for Simplicity using the Bit Machine with TCO.]) <figure-4>
 
 #note[
-  The two mutually recursive translations implement the off and on rules. @thm-c-1 is proved for core expressions in Lean 4 using only Init. The Appendix B and C results belong to the Simplicity.Paper namespace.
+  The paper defines the off and on translations as two mutually recursive functions. Lean uses one recursive function, tcoTranslate, with a Boolean flag. The wrappers translateOff and translateOn set the flag to false and true, respectively. @thm-c-1 is proved for core expressions in Lean 4 using only Init. The Appendix B and C results belong to the Simplicity.Paper namespace.
 
-  #lean("lean/SimplicityCore/Spec/Paper/TailComposition.lean", 24, "translateOff", 25, "translateOn")~·
-  #lean("lean/SimplicityCore/Spec/Paper/TailComposition.lean", 108, "Simplicity.Paper.tco_translate_correct") <lean-thm-c-1>
+  #lean("lean/SimplicityCore/Spec/Paper/TailComposition.lean", 38, "translateOff", 40, "translateOn")~·
+  #lean("lean/SimplicityCore/Spec/Paper/TailComposition.lean", 203, "Simplicity.Paper.tco_translate_correct") <lean-thm-c-1>
 ]
 
 #theorem("C")[Correctness of TCO Operational Semantics][
@@ -1597,8 +1597,8 @@ are identical.
   The equality holds in a context containing the encoded input and room for the output. On-mode pops the active read frame. A saved frame is needed for that pop to succeed.
 
   #lean("lean/SimplicityCore/Spec/Paper/TailComposition.lean",
-    101, "translateOff_dropFrame", 90, "translateOff_correct", 93, "translateOn_correct",
-    96, "translateOn_running", 105, "translateOff_never_crashes",
+    191, "translateOff_dropFrame", 173, "translateOff_correct", 178, "translateOn_correct",
+    183, "translateOn_running", 197, "translateOff_never_crashes",
   )
 ]
 
@@ -1610,9 +1610,9 @@ The static analysis becomes somewhat more intricate with the more complex transl
   @thm-c-2 also has a Lean 4 proof using only Init. @figure-5 computes two components for each term and takes their maximum for the initial budget.
 
   #lean("lean/SimplicityCore/Spec/Paper/TailBounds.lean",
-    12, "tcoExtra", 18, "tcoTotalCells",
+    13, "tcoExtra", 30, "tcoTotalCells",
   )~·
-  #lean("lean/SimplicityCore/Spec/Paper/TailBounds.lean", 95, "Simplicity.Paper.tco_cellBound_correct") <lean-thm-c-2>
+  #lean("lean/SimplicityCore/Spec/Paper/TailBounds.lean", 262, "Simplicity.Paper.tco_cellBound_correct") <lean-thm-c-2>
 ]
 
 #figure([
@@ -1655,8 +1655,8 @@ The proof proceeds by establishing that the additional memory used by $tcoff(t :
   The two bounds apply to every visited state. For core terms the admission calculation yields the clipped total cell bound. This agreement concerns arithmetic. The high-level rust4simplicity spend evaluator in trace.rs is outside extraction and both verification tracks.
 
   #lean("lean/SimplicityCore/Spec/Paper/TailBounds.lean",
-    90, "translateOff_cellBound", 92, "translateOn_cellBound", 111, "tcoExtra_admission",
-    114, "Simplicity.Paper.tcoTotalCells_admission",
+    251, "translateOff_cellBound", 256, "translateOn_cellBound", 290, "tcoExtra_admission",
+    295, "Simplicity.Paper.tcoTotalCells_admission",
   )
 ]
 

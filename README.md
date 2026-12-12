@@ -27,26 +27,21 @@ Keep existing `use simplicity::...` imports. Start with the
 
 ## Verification
 
+Both verification tracks use the same [Lean specification](rust/crates/core/proofs/lean/SimplicityCore/Spec).
+Choose a package based on what you want to check.
+
+| Package | Use it to | Proof scope |
+| --- | --- | --- |
+| [Standalone Spec](rust/crates/core/proofs/spec) | Reuse the specification or replay the [paper proofs](rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper) | Mathematical definitions and theorems using only Lean's `Init` |
+| [Track A](rust/crates/core/proofs/lean) | Check the Rust engine | Panic freedom and agreement with the specification for the [extraction roots](flake.nix) |
+| [Track B](rust/crates/core/proofs/lean-bin) | Check the linked [AArch64 binary](rust/crates/bin-abi) | Selected machine-code functions under their entry conditions |
+
+The formal guide lists [Rust coverage](formal/README.md#3-what-track-a-proves),
+[verified binary functions](formal/README.md#4-what-track-b-proves), and
+[trust assumptions](formal/README.md#2-trusted-computing-base).
+
 Build the [annotated Simplicity paper](docs/paper/README.md) with `just paper`.
 The [five-minute audit](formal/README.md#five-minute-auditor-walkthrough) follows a space bound from the paper to Lean.
-
-Both tracks use the same [Lean specification](rust/crates/core/proofs/lean/SimplicityCore/Spec).
-The [formal guide](formal/README.md#2-trusted-computing-base) explains what each proof assumes.
-
-| Package | What it checks |
-| --- | --- |
-| [Standalone Spec](rust/crates/core/proofs/spec) | Builds and replays `SimplicityCore.Spec` with Lean 4.31 and only `Init`, including [`Spec/Paper/`](rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper) (O'Connor's paper Theorems 2.2, B.1, C.1, C.2 and corollaries). Downstream projects can use it without extraction tools or proof libraries. |
-| [Track A](rust/crates/core/proofs/lean) | Proves panic freedom and agreement with the specification for Rust extracted via Hax, Charon, and Aeneas. [`flake.nix`](flake.nix) lists the extraction roots. |
-| [Track B](rust/crates/core/proofs/lean-bin) | Uses LNSym and Lean 4.35 to verify 59 exported and 6 internal functions in the linked [AArch64 binary](rust/crates/bin-abi). These proofs cover 2,909 instructions independently of the Rust compiler and extractors. |
-
-### Track A coverage
-
-- All 16 Bit Machine combinators and all jets in each profile, including the 368 Core jets
-  shared by Bitcoin (428 total) and Elements (471 total).
-- SHA-256, the five Merkle roots (TMR, CMR, IMR, IHR, AMR), secp256k1 arithmetic, and BIP-340
-  signature verification.
-- Wire codecs, type inference, program assembly, static bounds, maximal sharing, consensus
-  admission, visit tracking, and full-program pruning across Core, Bitcoin, and Elements.
 
 ## Local checks
 
