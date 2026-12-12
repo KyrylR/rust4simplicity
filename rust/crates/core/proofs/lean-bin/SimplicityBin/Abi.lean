@@ -56,33 +56,15 @@ theorem extractLsb'_append_hi64 (hi lo : BitVec 64) : extractLsb' 64 64 (hi ++ l
 private theorem awc_sum {n : Nat} (x z : BitVec n) (c : BitVec 1) :
     (setWidth (n + 1) x + setWidth (n + 1) z + setWidth (n + 1) c).toNat =
       x.toNat + z.toNat + c.toNat := by
-  have hx := x.isLt
-  have hz := z.isLt
-  have hc := c.isLt
-  have hp : 2 ^ (n + 1) = 2 * 2 ^ n := by rw [Nat.pow_succ, Nat.mul_comm]
-  simp only [BitVec.toNat_add, BitVec.toNat_setWidth, hp]
-  rw [Nat.mod_eq_of_lt (show x.toNat < _ by omega), Nat.mod_eq_of_lt (show z.toNat < _ by omega),
-    Nat.mod_eq_of_lt (show c.toNat < _ by omega),
-    Nat.mod_eq_of_lt (show x.toNat + z.toNat < _ by omega),
-    Nat.mod_eq_of_lt (show x.toNat + z.toNat + c.toNat < _ by omega)]
+  simp only [BitVec.toNat_add, BitVec.toNat_setWidth_of_le (Nat.le_succ n),
+    BitVec.toNat_setWidth_of_le (Nat.succ_pos n), Nat.mod_add_mod, Nat.pow_succ]
+  exact Nat.mod_eq_of_lt (by omega)
 
 theorem awc_c {n : Nat} (x z : BitVec n) (c : BitVec 1) :
     (AddWithCarry x z c).snd.c = if 2 ^ n ≤ x.toNat + z.toNat + c.toNat then 1#1 else 0#1 := by
-  have hx := x.isLt
-  have hz := z.isLt
-  have hc := c.isLt
-  have h1 := awc_sum x z c
-  have hp : 2 ^ (n + 1) = 2 * 2 ^ n := by rw [Nat.pow_succ, Nat.mul_comm]
-  have h2 : (setWidth (n + 1) (setWidth n (setWidth (n + 1) x + setWidth (n + 1) z +
-      setWidth (n + 1) c))).toNat = (x.toNat + z.toNat + c.toNat) % 2 ^ n := by
-    simp only [BitVec.toNat_setWidth, h1, hp]
-    exact Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le (Nat.mod_lt _ (by omega)) (by omega))
-  simp only [AddWithCarry, make_pstate, ← BitVec.toNat_inj, h1, h2]
-  by_cases h : 2 ^ n ≤ x.toNat + z.toNat + c.toNat
-  · rw [Nat.mod_eq_sub_mod h, Nat.mod_eq_of_lt (by omega)]
-    simp only [h, show ¬ x.toNat + z.toNat + c.toNat - 2 ^ n =
-      x.toNat + z.toNat + c.toNat by omega, ↓reduceIte]
-  · rw [Nat.mod_eq_of_lt (by omega)]; simp only [h, ↓reduceIte]
+  simp only [AddWithCarry, make_pstate, ← BitVec.toNat_inj, BitVec.toNat_setWidth_of_le (Nat.le_succ n),
+    BitVec.toNat_setWidth, awc_sum, Nat.mod_eq_iff_lt (Nat.ne_of_gt (Nat.two_pow_pos n))]
+  simp only [← Nat.not_le, ite_not]
 
 theorem awc_z {n : Nat} (x z : BitVec n) (c : BitVec 1) :
     (AddWithCarry x z c).snd.z = if (x.toNat + z.toNat + c.toNat) % 2 ^ n = 0 then 1#1 else 0#1 := by
@@ -117,10 +99,9 @@ private theorem awc_mod_zero {n : Nat} (x z : BitVec n) (c : Nat) (hz : z.toNat 
 
 theorem cmp_z (n c : Nat) (y : BitVec 64) (hy : y.toNat + c + 1 = 2 ^ 64) (hn : n ≤ c) :
     (AddWithCarry (BitVec.ofNat 64 n) y 1#1).snd.z = if n = c then 1#1 else 0#1 := by
-  have hy' := y.isLt
-  have hn' : (BitVec.ofNat 64 n).toNat = n := Nat.mod_eq_of_lt (by omega)
-  simp only [awc_z, show (1#1).toNat = 1 by rfl, awc_mod_zero (BitVec.ofNat 64 n) y c hy]
-  simp only [hn']
+  rw [awc64_z]
+  simp only [awc_mod_zero (BitVec.ofNat 64 n) y c hy]
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega)]
 
 theorem awc_z_eq {n : Nat} (x z : BitVec n) (c : Nat) (hz : z.toNat + c + 1 = 2 ^ n) :
     (AddWithCarry x z 1#1).snd.z = 1#1 ↔ x.toNat = c := by
@@ -129,19 +110,14 @@ theorem awc_z_eq {n : Nat} (x z : BitVec n) (c : Nat) (hz : z.toNat + c + 1 = 2 
 
 private theorem awc_hi {n : Nat} (x z : BitVec n) (c : Nat) (hz : z.toNat + c + 1 = 2 ^ n) :
     ((AddWithCarry x z 1#1).snd.c = 1#1 ∧ (AddWithCarry x z 1#1).snd.z = 0#1) ↔ c < x.toNat := by
-  have hx := x.isLt
-  simp only [awc_c, awc_z, show (1#1).toNat = 1 by rfl, awc_mod_zero x z c hz]
-  by_cases hlt : c < x.toNat
-  · simp [hlt, show 2 ^ n ≤ x.toNat + z.toNat + 1 by omega, show x.toNat ≠ c by omega]
-  · by_cases hxc : x.toNat = c
-    · simp [hxc]
-    · simp [hlt, show ¬ 2 ^ n ≤ x.toNat + z.toNat + 1 by omega]
+  simp only [awc_c, awc_z, show (1#1).toNat = 1 by rfl, awc_mod_zero x z c hz,
+    ite_eq_left_iff, ite_eq_right_iff, imp_false, BitVec.reduceEq]
+  omega
 
 theorem cmp_hi (x y : BitVec 64) :
     ((AddWithCarry x (~~~y) 1#1).snd.c = 1#1 ∧ (AddWithCarry x (~~~y) 1#1).snd.z = 0#1) ↔
       y.toNat < x.toNat := by
   apply awc_hi x (~~~y) y.toNat
-  have := y.isLt
   rw [BitVec.toNat_not]
   omega
 
@@ -154,13 +130,8 @@ theorem cmp_imm_eq (v z : BitVec 32) (c : Nat) (hz : z.toNat + c + 1 = 2 ^ 32) :
   awc_z_eq v z c hz
 
 theorem subs_c (a b : BitVec 32) : (AddWithCarry a (~~~b) 1#1).snd.c = 1#1 ↔ b.toNat ≤ a.toNat := by
-  have ha := a.isLt
-  have hb := b.isLt
-  rw [awc32_c, BitVec.toNat_not]
-  simp only [Nat.reducePow] at ha hb ⊢
-  by_cases h : b.toNat ≤ a.toNat
-  · simp [h, show 4294967296 ≤ a.toNat + (4294967296 - 1 - b.toNat) + 1 by omega]
-  · simp [h, show ¬ 4294967296 ≤ a.toNat + (4294967296 - 1 - b.toNat) + 1 by omega]
+  simp only [awc32_c, BitVec.toNat_not, ite_eq_left_iff, show (0#1 = 1#1) ↔ False by decide, imp_false]
+  omega
 
 theorem awc32_c0 (x z : BitVec 32) :
     (AddWithCarry x z 0#1).snd.c = if 2 ^ 32 ≤ x.toNat + z.toNat then 1#1 else 0#1 := by
@@ -177,14 +148,10 @@ theorem cmp_zero (v : BitVec 32) : (AddWithCarry v 4294967295#32 1#1).snd.z = 1#
 /-! ## Moves, shifts and masks -/
 
 theorem sw32_sw64 (v : BitVec 32) : setWidth 32 (setWidth 64 v) = v := by
-  apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_setWidth, Nat.reducePow]
-  omega
+  rw [BitVec.setWidth_setWidth_of_le _ (by decide), BitVec.setWidth_eq]
 
-theorem toNat_sw64 (v : BitVec 32) : (setWidth 64 v).toNat = v.toNat := by
-  have := v.isLt
-  simp only [BitVec.toNat_setWidth, Nat.reducePow] at this ⊢
-  omega
+theorem toNat_sw64 (v : BitVec 32) : (setWidth 64 v).toNat = v.toNat :=
+  BitVec.toNat_setWidth_of_le (by decide)
 
 theorem sw64_lsl4 (v : BitVec 32) : setWidth 64 v <<< 4 = BitVec.ofNat 64 (16 * v.toNat) := by
   have := v.isLt; apply BitVec.eq_of_toNat_eq
@@ -312,6 +279,17 @@ theorem words_witness (program : Program) (entry : BitVec 64) (x y z : BitVec 32
 
 /-! ## Loop induction and register-preservation combinators -/
 
+/-- A counted loop branches back while its counter has not reached the bound. -/
+theorem loop_branch {s : ArmState} {target next : BitVec 64} {n c : Nat}
+    (hstep : stepi s = if decide (r (.FLAG .Z) s = 1#1) = false then w .PC target s else w .PC next s)
+    (hc : c ≤ n) (hz : r (.FLAG .Z) s = if c = n then 1#1 else 0#1) :
+    run 1 s = w .PC (if c < n then target else next) s := by
+  show stepi s = _
+  rw [hstep]
+  rcases Nat.eq_or_lt_of_le hc with rfl | hlt
+  · simp [hz]
+  · simp [hz, hlt, Nat.ne_of_lt hlt]
+
 /-- Run a fixed-step loop body `count` times, advancing an invariant `inv s i`. -/
 theorem run_loop {s : ArmState} {steps count : Nat} (inv : ArmState → Nat → Prop)
     (start : inv s 0) (next : ∀ {i t}, i < count → inv t i → inv (run steps t) (i + 1)) :
@@ -341,15 +319,11 @@ macro "specialize_theorem " name:ident " := " proof:term : command =>
 /-- Close a `REGS_UNCHANGED_EXCEPT` / `∀ f, f ∉ L → r f sf = r f s0` goal via `sym_aggregate`. -/
 macro "sym_regs" "[" ls:Lean.Parser.Tactic.simpLemma,* "]" : tactic =>
   `(tactic| (
-    simp only [$ls,*, List.cons_append, List.nil_append, List.mem_cons, _root_.not_or, and_imp,
-      List.not_mem_nil, not_false_eq_true, true_implies] at *
+    simp only [List.cons_append, List.nil_append, List.mem_cons, _root_.not_or, and_imp,
+      List.not_mem_nil, not_false_eq_true, true_implies, $ls,*] at *
     sym_aggregate))
 
-macro "sym_regs" : tactic =>
-  `(tactic| (
-    simp only [List.cons_append, List.nil_append, List.mem_cons, _root_.not_or, and_imp,
-      List.not_mem_nil, not_false_eq_true, true_implies] at *
-    sym_aggregate))
+macro "sym_regs" : tactic => `(tactic| sym_regs [])
 
 syntax "rw_preserved " ident " [" term,* "]" : tactic
 macro_rules
@@ -363,13 +337,9 @@ and all remaining registers are preserved through the segment hypotheses `hs`. -
 macro "close_saved_regs " clob:term:max "[" sv:term,* "]" "via" "[" hs:term,* "]" : tactic =>
   `(tactic| (
     refine regs_preserved_of_saved (clob := $clob) (saved := [$sv,*])
-      (fun f hsv => ?_) (fun f hf' => ?_)
-    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hsv
-      repeat' (rcases hsv with h | hsv)
-      all_goals
-        try subst h
-        try subst hsv
-        assumption
+      ?_ (fun f hf' => ?_)
+    · simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
+      repeat' first | assumption | constructor
     · rw_preserved hf' [$hs,*]))
 
 /-- Close a `REGS_UNCHANGED_EXCEPT` goal on a `w`/`write_mem_bytes` chain. -/

@@ -26,8 +26,7 @@ def shift (z : Limbs × BitVec 64) : Limbs :=
 theorem row_val (s x : Limbs) (d : BitVec 32) :
     (mac s x d).1.a.toNat + 2^32 * val (shift (mac s x d)) = val s + d.toNat * val x := by
   obtain ⟨ht, hv⟩ := addRow_val s x d
-  unfold mac
-  rw [← hv]
+  rw [mac, ← hv]
   simp only [shift, val, toNat_setWidth, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt ht d.isLt)]
   omega
 
@@ -142,8 +141,6 @@ private theorem finish_val (l h : Limbs) : val (finish l h) = (val l + 2^256 * v
   have hl := val_lt l
   have hh := val_lt h
   have hu1 := val_lt u.1
-  have hv1 := val_lt v.1
-  have h₁ : u.2.toNat ≤ 4294968273 := by omega
   have h₂ : v.2.toNat ≤ 1 := by omega
   have hw : val w.1 + 2^256 * w.2.toNat = val v.1 + 4294968273 * v.2.toNat := last_val _ _ h₂
   have hwlt : val w.1 + 2^256 * w.2.toNat < 2 * secpP := by unfold secpP; omega
@@ -353,8 +350,7 @@ private theorem loop_step (k : Kernel c) (hp : WritePre c.pg c.entry c.out 96 e)
   let z := mac (wideRow x y i) x (limbAt y i)
   have hf : mem_legal' (frameBase e) 96 := hp.x.hb
   have hn := off_nat (Nat.le_of_lt hi)
-  have ha : mem_legal' (frameBase e + off i) 36 :=
-    mem_legal'.of_omega (by have := hf.omega_def; bv_omega)
+  have ha : mem_legal' (frameBase e + off i) 36 := by sep_omega hf
   have he : Entry c.pg c.loop s := ⟨l.pc.trans (ite_eq_left hi), l.prog, l.toFrame.align hp, l.err⟩
   have had : addr s = frameBase e + off i := by rw [addr, l.base, l.index]
   have hb := k.body s _ he (had.symm ▸ ha) rfl
@@ -362,22 +358,12 @@ private theorem loop_step (k : Kernel c) (hp : WritePre c.pg c.entry c.out 96 e)
   generalize run 29 s = t at hb ⊢
   obtain ⟨pc, err, pg, sp, out, src, base, lhs, idx, flag, regs, hm⟩ := hb
   rw [l.index, off_next, off, cmp_z _ 32 _ (by decide) (by omega)] at flag
-  rw [k.branch _ (pg.trans l.prog) pc err]
-  have hpc : (if decide (r (.FLAG .Z) t = 1#1) = false then w .PC c.loop t else w .PC c.tail t) =
-      w .PC (if i + 1 < 8 then c.loop else c.tail) t := by
-    by_cases hi' : i + 1 < 8
-    · simp [flag, hi', show 4 * (i + 1) ≠ 32 by omega]
-    · simp [flag, hi', show 4 * (i + 1) = 32 by omega]
-  rw [hpc]
-  have hy' : mem_separate' (r (.GPR c.src) e + off i) 4 (frameBase e) 96 :=
-    mem_separate'.of_omega (by have := hy.omega_def; bv_omega)
+  simp only [show 4 * (i + 1) = 32 ↔ i + 1 = 8 by omega] at flag
+  rw [loop_branch (k.branch _ (pg.trans l.prog) pc err) hi flag]
+  have hy' : mem_separate' (r (.GPR c.src) e + off i) 4 (frameBase e) 96 := by sep_omega hy
   rw [had, l.window, l.lhs, l.src, l.index, l.outside _ _ hy', limbAt_load _ _ hi] at hm
   have mem : (w .PC (if i + 1 < 8 then c.loop else c.tail) t).mem = writeRow (frameBase e + off i) z s.mem := by
     simpa only [memory_rules] using hm
-  have slot_sep (o : BitVec 64) (len : Nat) (h1 : o.toNat + len ≤ 96)
-      (h2 : o.toNat + len ≤ 4 * i ∨ 4 * i + 36 ≤ o.toNat) (h3 : 0 < len := by omega) :
-      mem_separate' (frameBase e + o) len (frameBase e + off i) 36 :=
-    mem_separate'.of_omega (by have := hf.omega_def; bv_omega)
   refine ⟨⟨by rw [w_program, pg, l.prog], by rw [r_of_w_different (by decide), err],
     by rw [r_of_w_different (by decide), sp, l.sp], by rw [r_of_w_different (by simp), out, l.out],
     fun f h => by rw [r_of_w_different (by rintro rfl; exact h (by decide)), regs f h, l.regs f h],
@@ -386,20 +372,15 @@ private theorem loop_step (k : Kernel c) (hp : WritePre c.pg c.entry c.out 96 e)
     by rw [r_of_w_different (by decide), idx, l.index, off_next],
     by rw [← l.lhs, ← lhs]; simp only [left, w32, state_simp_rules, minimal_theory],
     by rw [mem, ← off_next, ← BitVec.add_assoc]; exact (row_read ha z _).2, ?_⟩
-  · rw [Saved, mem, row_frame (slot_sep 64#64 16 (by decide) (by bv_omega)),
-      row_frame (slot_sep 80#64 16 (by decide) (by bv_omega))]
-    exact l.saved
+  · simpa (disch := sep_omega hf) only [Saved, mem, row_frame] using l.saved
   · intro n a hs
-    have hs' : mem_separate' a n (frameBase e + off i) 36 :=
-      mem_separate'.of_omega (by have := hs.omega_def; bv_omega)
-    rw [mem, row_frame hs', l.outside _ _ hs]
+    simpa (disch := sep_omega hs) only [mem, row_frame] using l.outside n a hs
   · intro j hj
-    rw [mem]
-    by_cases heq : j = i
-    · subst j
+    rcases Nat.eq_or_lt_of_le (Nat.le_of_lt_succ hj) with rfl | hlt
+    · rw [mem]
       exact (row_read ha z _).1
-    · have hj' := off_nat (show j ≤ 8 by omega)
-      rw [row_frame (slot_sep (off j) 4 (by omega) (by omega)), l.prefixWords _ (by omega)]
+    · have hj' := off_nat (Nat.le_of_lt (Nat.lt_trans hlt hi))
+      simpa (disch := sep_omega hf) only [mem, row_frame] using l.prefixWords j hlt
 
 private theorem product (k : Kernel c) (hp : WritePre c.pg c.entry c.out 96 e)
     (hy : mem_separate' (r (.GPR c.src) e) 32 (frameBase e) 96) :
@@ -413,15 +394,13 @@ private theorem product (k : Kernel c) (hp : WritePre c.pg c.entry c.out 96 e)
   dsimp only
   rw [show 253 = 13 + 30 * 8 by rfl, run_plus]
   refine ⟨h8.toFrame, h8.pc, Prod.ext ?_ h8.window⟩
-  have hdig (i : Nat) (hi : i < 8) := h8.prefixWords i hi
-  have ha := hdig 0 (by decide)
-  rw [show off 0 = 0#64 by rfl, BitVec.add_zero] at ha
+  have digit (i : Nat) (hi : i < 8 := by decide) := h8.prefixWords i hi
+  have low := digit 0
+  rw [show off 0 = 0#64 by rfl, BitVec.add_zero] at low
   simp only [wide, load, Limbs.mk.injEq]
-  exact ⟨ha, hdig 1 (by decide), hdig 2 (by decide), hdig 3 (by decide),
-    hdig 4 (by decide), hdig 5 (by decide), hdig 6 (by decide), hdig 7 (by decide)⟩
+  exact ⟨low, digit 1, digit 2, digit 3, digit 4, digit 5, digit 6, digit 7⟩
 
 private theorem high_ext (v : BitVec 64) : setWidth 64 (setWidth 32 (v >>> 32)) = v >>> 32 := by
-  have := v.isLt
   apply BitVec.eq_of_toNat_eq
   simp only [toNat_setWidth, toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
   omega

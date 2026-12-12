@@ -81,6 +81,10 @@ private theorem step_preserve {pc' : Addr} (hc : Ctx k e s pc) (hpc : r .PC u = 
 
 variable {x y d : Place} {m : Values} {op : Op}
 
+local instance (k : Kind) (x : Place) : Decidable (Valid k x) := by
+  unfold Valid
+  infer_instance
+
 private theorem read_saved (hs : Saved k e s.mem) (hp : Pre k e) :
     Memory.read_bytes 8 (saved k e) s.mem = (if k = .add then reg 29 e else reg 30 e) ∧
     Memory.read_bytes 16 (saved k e + off (k.layout.saves - 16)) s.mem = reg 19 e ++ reg 20 e ∧
@@ -95,7 +99,7 @@ private theorem read_saved (hs : Saved k e s.mem) (hp : Pre k e) :
   cases k
   all_goals simp only [Mode.layout] at hl
   all_goals
-    simp (config := {decide := true}) only [Mode.layout, off, Nat.reduceSub, BitVec.ofNat_eq_ofNat,
+    simp +decide only [Mode.layout, off, Nat.reduceSub, BitVec.ofNat_eq_ofNat,
       BitVec.add_zero, spill, rdn_wr_disj_a hl, rdn_wr_disj hl, read_bytes_write_bytes_self,
       BitVec.toNat_ofNat, Nat.reducePow, Nat.reduceMod, Nat.reduceAdd, Nat.reduceLeDiff] at h0 h1 h2 ⊢
   all_goals exact ⟨h0, h2, by first | exact h1 | trivial⟩
@@ -107,7 +111,7 @@ private def Start (k : Kind) (s t : ArmState) (pc : Addr) :=
   reg 31 t = sp k s ∧ t.mem = spill k s ∧ (∀ f, f ∉ changed k → r f t = r f s)
 
 local macro "unfold_start" : tactic => `(tactic|
-  simp (config := {decide := true}) only [Start, reg, read_pc, read_err, Mode.pc,
+  simp +decide only [Start, reg, read_pc, read_err, Mode.pc,
     entry_r4s_gej_add, entry_r4s_gej_add_ge, entry_r4s_gej_equiv, entry_r4s_gej_ge_equiv,
     spill, saved_eq, sp_eq, Mode.layout, off, BitVec.ofNat_eq_ofNat,
     Nat.reduceAdd, Nat.reduceSub, ↓reduceIte] at *)
@@ -119,7 +123,7 @@ local macro "finish_start" : tactic => `(tactic| (
 
 local macro "prove_preserve " hp:ident n:num "[" ls:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic| (
   obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := $hp
-  simp (config := {decide := true}) only [reg, read_pc, read_err, $ls,*] at h_s0_pc h_s0_err ⊢
+  simp +decide only [reg, read_pc, read_err, $ls,*] at h_s0_pc h_s0_err ⊢
   sym_n $n:num
   sym_regs [Preserve, changed, volatile]))
 
@@ -168,13 +172,11 @@ private theorem branches : Branch 0x1247c 0x12480 0x124b0 ∧ Branch 0x124b8 0x1
     simp only [read_pc, read_err, reg] at hpc herr hv
     change r (.GPR 0#5) s = bit v at hv
     rw [show run 1 s = stepi s by rfl]
-  · rw [text_program.stepi_eq_0x1247c hpg hpc herr, hv]
-    cases v <;> rfl
-  · rw [text_program.stepi_eq_0x124b8 hpg hpc herr, hv]
-    cases v <;> rfl
-  · rw [text_program.stepi_eq_0x12610 hpg hpc herr, hv]
-    cases v <;> rfl
-  · rw [text_program.stepi_eq_0x1261c hpg hpc herr, hv]
+    first
+      | rw [text_program.stepi_eq_0x1247c hpg hpc herr, hv]
+      | rw [text_program.stepi_eq_0x124b8 hpg hpc herr, hv]
+      | rw [text_program.stepi_eq_0x12610 hpg hpc herr, hv]
+      | rw [text_program.stepi_eq_0x1261c hpg hpc herr, hv]
     cases v <;> rfl
 
 private theorem Stage.test {yes no : Addr} (hs : Stage .add e n pc m) (hp : Pre .add e)
@@ -192,7 +194,7 @@ private theorem first (hp : Pre .add e) :
     Stage .add e 60 (if feIsZero (initial .add e (a 2)) then 0x12480 else 0x124b0) (initial .add e) := by
   obtain ⟨he, h19, h20, h21, lr, hx⟩ := add_start e _ hp.toEntry rfl
   have hs := live (start hp he) hp ⟨h19, h20, h21⟩ he.2.2.2.2.1
-  obtain ⟨hc, hv⟩ := zero (x := a 2) hp hs hs.entry (fun _ _ => rfl) rfl hx rfl (by unfold Valid; decide)
+  obtain ⟨hc, hv⟩ := zero (x := a 2) hp hs hs.entry (fun _ _ => rfl) rfl hx rfl (by decide)
   rw [lr] at hc
   unfold Stage
   rw [show 60 = 9+50+1 by rfl, run_plus, run_plus 9, branches.1 _ _ hc.entry hv]
@@ -203,25 +205,27 @@ private def Tail (pc : Addr) (n : Nat) (op : Op) (x y d : Place) :=
     Pop .add e s0 sf op.pc ∧ sf.mem = s0.mem ∧ reg 0 sf = addr .add e x ∧
       reg op.rhs sf = addr .add e y ∧ reg op.out sf = addr .add e d
 
-local macro "check_tail " start:ident n:num : tactic => `(tactic| (
-  intro e $start:ident sf hp hs pins h_run
-  obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := hs.entry
-  obtain ⟨h19, h20, h21⟩ := pins
-  change reg 20 $start = reg 0 e at h20
-  change reg 21 $start = reg 1 e at h21
-  have sv := read_saved hs.save hp
-  have sp0 := hs.sp
-  simp (config := {decide := true}) only [show Mode.add ≠ Mode.mixed by decide, Pop, reg, read_pc,
-    read_err, saved_eq, ← sp0, addr, base, binary_dest, Op.rhs, Op.out, Op.pc, Op.layout,
-    Mode.layout, off, BitVec.ofNat_eq_ofNat, Nat.reduceAdd, Nat.reduceSub, Nat.reduceMul,
-    BitVec.add_zero, ↓reduceIte] at h_s0_pc h_s0_err h19 h20 h21 sv ⊢
+-- The five tail calls and three returns use the same saved-register layout rules.
+local macro "restore_regs " hp:ident hc:ident n:num "[" ls:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic| (
+  obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := ($hc).entry
+  have sv := read_saved ($hc).save $hp
+  simp +decide only [Pop, reg, read_pc, read_err, saved_eq, ← ($hc).sp, Mode.layout, off,
+    BitVec.ofNat_eq_ofNat, Nat.reduceAdd, Nat.reduceSub, BitVec.add_assoc, BitVec.reduceAdd, ↓reduceIte, $ls,*] at *
   sym_n $n:num
   all_goals first | exact sp_aligned_add (by assumption) _ (by decide) | skip
   obtain ⟨hl, hk, hj⟩ := sv
   simp only [memory_rules, BitVec.add_assoc, BitVec.reduceAdd, hl, hk, hj,
     extractLsb'_append_lo64, extractLsb'_append_hi64, true_and] at *
   sym_regs [Preserve, popRegs, changed, volatile]
-  simp only [extractLsb'_append_lo64, extractLsb'_append_hi64, true_and]))
+  try simp only [extractLsb'_append_lo64, extractLsb'_append_hi64, true_and]))
+
+local macro "check_tail " start:ident n:num : tactic => `(tactic| (
+  intro e $start:ident sf hp hs pins h_run
+  obtain ⟨h19, h20, h21⟩ := pins
+  change reg 20 $start = reg 0 e at h20
+  change reg 21 $start = reg 1 e at h21
+  restore_regs hp hs $n:num [show Mode.add ≠ Mode.mixed by decide, addr, base, binary_dest,
+    Op.rhs, Op.out, Op.pc, Op.layout, Nat.reduceMul, BitVec.add_zero]))
 
 private theorem tails :
     Tail 0x124a8 8 .norm (b 2) (b 2) (out 3) ∧ Tail 0x124e4 7 .norm (a 2) (a 2) (out 3) ∧
@@ -244,10 +248,7 @@ private theorem tail (hp : Pre .add e) (hs : Ctx .add e s pc) (pins : Pins .add 
   obtain ⟨pop, hm, hx, hy, hd⟩ := site e s _ hp hs pins rfl
   obtain ⟨ret, hf, final⟩ := finish hp hs (pop.restore hs hp) hm hx hy hd slots hr safe sx sy sw
   refine ⟨post hp ret hf, ?_⟩
-  have valid (j : Nat) (hj : j < 4) : Valid .add (out j) := by
-    match j with | 0 | 1 | 2 | 3 => unfold Valid; decide | _ + 4 => omega
-  rw [pack_result, pack, pack, final 0 (valid 0 (by decide)), final 1 (valid 1 (by decide)),
-    final 2 (valid 2 (by decide)), final 3 (valid 3 (by decide))]
+  simp (disch := decide) only [pack_result, pack, final]
 
 private theorem Stage.finish (hs : Stage .add e l pc m) (hp : Pre .add e) (site : Tail pc n op x y d)
     (safe : Safe .add op x y d := by decide) (sx : x.1 ≠ .work := by decide)
@@ -321,12 +322,9 @@ private theorem Frame.left (hf : Frame k e s) (hp : Pre k e) (hx : reg 0 s = reg
     hf.word_eq hp (x := a i) ⟨by decide, by simp only [lhs_size]; omega⟩ (by simp) (by simp)
 
 local macro "layout" : tactic => `(tactic| (
-  constructor
-  · intro i
-    cases i <;> decide
-  · intro i j
-    cases i <;> cases j
-    all_goals decide))
+  refine ⟨fun i => ?_, fun i j => ?_⟩
+  · cases i <;> decide
+  · cases i <;> cases j <;> decide))
 
 private theorem double_setup (s0 sf : ArmState) (hp : Entry text_program 0x12620 s0)
     (h_run : sf = run 3 s0) :
@@ -427,24 +425,24 @@ private theorem add_left (hp : Pre .add e) (hs : Stage .add e 60 0x12480 (initia
   step_call hs hp from s0 4 .norm (lit 16) (lit 16) (out 0)
   step_call hs hp from s0 3 .norm (b 0) (b 0) (out 1)
   step_call hs hp from s0 3 .norm (b 1) (b 1) (out 2)
-  have r := Stage.finish hs hp tails.1
-  simp (config := {decide := true}) only [pack, updateSlot, Op.eval, ↓reduceIte, rhs, field_zero hp] at r; exact r
+  simpa +decide only [pack, updateSlot, Op.eval, ↓reduceIte, rhs, field_zero hp] using!
+    Stage.finish hs hp tails.1
 
 private theorem add_right (hp : Pre .add e) (hs : Stage .add e 113 0x124bc (initial .add e)) :
     Post .add e (run 318 e) ∧ result e (run 318 e) = (1, normGej (input e)) := by
   step_call hs hp from s0 4 .norm (lit 17) (lit 17) (out 0)
   step_call hs hp from s0 3 .norm (a 0) (a 0) (out 1)
   step_call hs hp from s0 3 .norm (a 1) (a 1) (out 2)
-  have r := Stage.finish hs hp tails.2.1
-  simp (config := {decide := true}) only [pack, updateSlot, Op.eval, ↓reduceIte, first_word, field_one hp] at r; exact r
+  simpa +decide only [pack, updateSlot, Op.eval, ↓reduceIte, first_word, field_one hp] using!
+    Stage.finish hs hp tails.2.1
 
 private theorem cancel (hp : Pre .add e) (hs : Stage .add e 4077 0x12764 m) (hzero : m (lit 16) = 0) :
     Post .add e (run 4283 e) ∧ result e (run 4283 e) = (0, Secp.gejInfinity) := by
   step_call hs hp from s0 4 .norm (lit 16) (lit 16) (out 0)
   step_call hs hp from s0 3 .norm (out 0) (out 0) (out 1)
   step_call hs hp from s0 3 .norm (out 0) (out 0) (out 2)
-  have r := Stage.finish hs hp tails.2.2.1
-  simp (config := {decide := true}) only [pack, updateSlot, Op.eval, ↓reduceIte, hzero] at r; exact r
+  simpa +decide only [pack, updateSlot, Op.eval, ↓reduceIte, hzero] using!
+    Stage.finish hs hp tails.2.2.1
 
 private theorem same (hp : Pre .add e) (hs : Stage .add e 4077 0x12620 m) (hn : feIsZero (input e).2 = false) :
     Post .add e (run 8395 e) ∧ result e (run 8395 e) = (feNorm (input e).1.2, Secp.gejDouble (normGej (input e))) := by
@@ -453,7 +451,7 @@ private theorem same (hp : Pre .add e) (hs : Stage .add e 4077 0x12620 m) (hn : 
     hp hc pins tails.2.2.2.2 (fun _ _ => rfl) rfl
   simp only [← run_plus, Op.steps, Op.layout, Nat.reduceAdd] at hv hc res
   have hi := Frame.word_eq hc.frame hp (x := a 1) (by decide) (by decide) (by decide)
-  simp (config := {decide := true}) only [pack, updateSlot, Op.eval, ↓reduceIte, hi] at res
+  simp +decide only [pack, updateSlot, Op.eval, ↓reduceIte, hi] at res
   rw [← hv]
   simp only [point, affine, BitVec.add_assoc, BitVec.reduceAdd]
   exact res
@@ -479,7 +477,7 @@ private theorem scale_inputs (hp : Pre .add e) (hs : Stage .add e 113 0x12500 (i
   step_call hs hp from s0 3 .neg (tmp .add 13) (tmp .add 13) (tmp .add 22)
   step_call hs hp from s0 4 .add (tmp .add 16) (tmp .add 22) (tmp .add 7)
   refine ⟨_, hs, ?_⟩
-  simp (config := {decide := true}) only [Scaled, updateSlot, Op.eval, ↓reduceIte, first_word, rhs, field_zero hp]
+  simp +decide only [Scaled, updateSlot, Op.eval, ↓reduceIte, first_word, rhs, field_zero hp]
   exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, trivial⟩
 
 set_option maxHeartbeats 0 in
@@ -502,8 +500,9 @@ private theorem distinct (hp : Pre .add e) (hs : Stage .add e 4024 0x12638 m) (h
   step_call hs hp from s0 3 .neg (tmp .add 9) (tmp .add 9) (tmp .add 19)
   step_call hs hp from s0 4 .add (tmp .add 10) (tmp .add 19) (out 2)
   step_call hs hp from s0 4 .mul (tmp .add 8) (b 2) (out 0)
-  have r := Stage.finish hs hp tails.2.2.2.1; obtain ⟨hh, hi, hu, hv, hz, hw, _⟩ := hm
-  simp (config := {decide := true}) only [pack, updateSlot, Op.eval, ↓reduceIte, hh, hi, hu, hv, hz, hw] at r; exact r
+  obtain ⟨hh, hi, hu, hv, hz, hw, _⟩ := hm
+  simpa +decide only [pack, updateSlot, Op.eval, ↓reduceIte, hh, hi, hu, hv, hz, hw] using!
+    Stage.finish hs hp tails.2.2.2.1
 
 private theorem sum_correct (hp : Pre .add e) (hr : t = run (steps (input e) (second e)) e) :
     Post .add e t ∧ result e t = Secp.addEx (normGej (input e)) (normGej (second e)) := by
@@ -511,16 +510,16 @@ private theorem sum_correct (hp : Pre .add e) (hr : t = run (steps (input e) (se
   have ha := first hp; change Stage .add e 60 (if feIsZero (input e).2 then 0x12480 else 0x124b0) _ at ha
   cases hz : feIsZero (input e).2 <;> simp only [hz, Bool.false_eq_true, ↓reduceIte] at ha ⊢
   case true => exact add_left hp ha
-  have hb := Stage.test ha hp tests.1 branches.2.1 (by unfold Valid; decide)
+  have hb := Stage.test ha hp tests.1 branches.2.1 (by decide)
   change Stage .add e 113 (if feIsZero (second e).2 then 0x124bc else 0x12500) _ at hb
   cases hw : feIsZero (second e).2 <;> simp only [hw, Bool.false_eq_true, ↓reduceIte] at hb ⊢
   case true => exact add_right hp hb
   obtain ⟨m, hs, hm⟩ := scale_inputs hp hb
-  have hh := Stage.test hs hp tests.2.1 branches.2.2.1 (by unfold Valid; decide)
+  have hh := Stage.test hs hp tests.2.1 branches.2.2.1 (by decide)
   rw [hm.1] at hh
   cases he : feIsZero (hDiff (input e) (second e)) <;> simp only [he, Bool.false_eq_true, ↓reduceIte] at hh ⊢
   case false => exact distinct hp hh hm
-  have hi := Stage.test hh hp tests.2.2 branches.2.2.2 (by unfold Valid; decide)
+  have hi := Stage.test hh hp tests.2.2 branches.2.2.2 (by decide)
   rw [hm.2.1] at hi
   cases hy : feIsZero (iDiff (input e) (second e)) <;> simp only [hy, Bool.false_eq_true, ↓reduceIte] at hi ⊢
   · exact cancel hp hi hm.2.2.2.2.2.2
@@ -550,8 +549,7 @@ theorem r4s_gej_add_correct (e t : ArmState) (hp : Pre .add e)
 def lift (e : ArmState) : Gej := (affineRhs e, 1)
 
 private theorem mixed_inputs (hp : Pre .mixed e) :
-    ∃ m, Stage .mixed e 159 0x127e0 m ∧ m (tmp .mixed 0) = feNorm (affineRhs e).1 ∧
-      m (tmp .mixed 1) = feNorm (affineRhs e).2 ∧ m (tmp .mixed 2) = 1 := by
+    ∃ m, Stage .mixed e 159 0x127e0 m ∧ point (sp .mixed e) (run 159 e).mem = normGej (lift e) := by
   obtain ⟨he, h19, h20, h21, h22, lr, hx, hd⟩ := mixed_start e _ hp.toEntry rfl
   have hs := live (start hp he) hp ⟨h19, h21, h20, h22⟩ he.2.2.2.2.1
   have x : reg 0 (run 11 e) = addr .mixed e (b 0) := addr0 hx
@@ -562,23 +560,16 @@ private theorem mixed_inputs (hp : Pre .mixed e) :
   step_call h1 hp from s0 3 .norm (b 1) (b 1) (tmp .mixed 1)
   step_call h1 hp from s0 4 .norm (lit 17) (lit 17) (tmp .mixed 2)
   refine ⟨_, h1, ?_⟩
-  simp (config := {decide := true}) only [updateSlot, Op.eval, ↓reduceIte, rhs, field_one hp]
-  exact ⟨rfl, rfl, trivial⟩
+  have slot (i : Nat) (hi : Valid .mixed (tmp .mixed i) := by decide) := h1.slots _ hi
+  have hx := slot 0
+  have hy := slot 1
+  have hz := slot 2
+  simp +decide only [tmp_eq, off, Nat.reduceMul, BitVec.add_zero, BitVec.ofNat_eq_ofNat,
+    updateSlot, Op.eval, ↓reduceIte, rhs, field_one hp] at hx hy hz
+  exact Prod.ext (Prod.ext hx hy) hz
 
 private theorem norm_point (p : Gej) : normGej (normGej p) = normGej p := by
   simp only [normGej, normGe, norm_norm]
-
-local macro "prove_exit " hp:ident hc:ident n:num "[" ls:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic| (
-  obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := ($hc).entry
-  have sv := read_saved ($hc).save $hp
-  simp (config := {decide := true}) only [Pop, reg, read_pc, read_err, saved_eq, ← ($hc).sp,
-    Mode.layout, off, BitVec.ofNat_eq_ofNat, Nat.reduceAdd, Nat.reduceSub, BitVec.add_assoc,
-    BitVec.reduceAdd, ↓reduceIte, $ls,*] at h_s0_pc h_s0_err sv ⊢
-  sym_n $n:num
-  all_goals first | exact sp_aligned_add (by assumption) _ (by decide) | skip
-  obtain ⟨hl, hk, hj⟩ := sv
-  simp only [memory_rules, hl, hk, hj, extractLsb'_append_lo64, extractLsb'_append_hi64, true_and]
-  sym_regs [Preserve, popRegs, changed, volatile]))
 
 private theorem mixed_setup (s0 sf : ArmState) (hp : Entry text_program 0x127e0 s0)
     (h_run : sf = run 4 s0) :
@@ -589,20 +580,7 @@ private theorem mixed_setup (s0 sf : ArmState) (hp : Entry text_program 0x127e0 
 
 private theorem mixed_exit (s0 sf : ArmState) (hp : Pre .mixed e) (hc : Ctx .mixed e s0 0x127f0)
     (h_run : sf = run 5 s0) : Pop .mixed e s0 sf (reg 30 e) ∧ sf.mem = s0.mem := by
-  prove_exit hp hc 5 []
-
-/-- Read back the normalized affine point lifted to Jacobian scale `z = 1` from `tmp 0..2`. -/
-private theorem mixed_lifted_point {s : ArmState} (hs : Live .mixed e s 0x127e0 m)
-    (h0 : m (tmp .mixed 0) = feNorm (affineRhs e).1)
-    (h1 : m (tmp .mixed 1) = feNorm (affineRhs e).2) (h2 : m (tmp .mixed 2) = 1) :
-    point (sp .mixed e) s.mem = normGej (lift e) := by
-  have slot (i : Nat) (hi : i < 3) : word s.mem (sp .mixed e + off (32 * i)) = m (tmp .mixed i) := by
-    have hv : Valid .mixed (tmp .mixed i) := by
-      match i with | 0 | 1 | 2 => unfold Valid; decide | _ + 3 => omega
-    simpa only [tmp_eq] using hs.slots _ hv
-  have w0 : word s.mem (sp .mixed e) = feNorm (affineRhs e).1 := by
-    simpa only [off, Nat.mul_zero, BitVec.add_zero] using (slot 0 (by decide)).trans h0
-  exact Prod.ext (Prod.ext w0 ((slot 1 (by decide)).trans h1)) ((slot 2 (by decide)).trans h2)
+  restore_regs hp hc 5 []
 
 /-- Frame the delegated `bl r4s_gej_add` call on `(input e, normGej (lift e))` into `out`. -/
 private theorem mixed_call (hp : Pre .mixed e) (hs : Live .mixed e s 0x127e0 m)
@@ -632,12 +610,9 @@ private theorem mixed_call (hp : Pre .mixed e) (hs : Live .mixed e s 0x127e0 m)
 private theorem mixed_correct (hp : Pre .mixed e)
     (hr : t = run (steps (input e) (lift e) + 168) e) :
     Post .mixed e t ∧ result e t = Secp.addEx (normGej (input e)) (normGej (lift e)) := by
-  -- Normalize the affine operand `(x, y)` with unit scale `z = 1` onto the local stack (159 steps).
-  obtain ⟨m, hs, h0, h1, h2⟩ := mixed_inputs hp
-  have hpt := mixed_lifted_point hs h0 h1 h2
-  -- Delegate the Jacobian–affine addition to `r4s_gej_add` (4 + `steps` steps).
-  obtain ⟨hc, hv⟩ := mixed_call hp hs hpt rfl
-  -- Restore callee-saved registers and return (5 steps).
+  -- Lift to (x, y, 1), call the Jacobian writer, then restore the caller's registers.
+  obtain ⟨_, hs, lifted⟩ := mixed_inputs hp
+  obtain ⟨hc, hv⟩ := mixed_call hp hs lifted rfl
   rw [show steps (input e) (lift e) + 168 = 159 + 4 + steps (input e) (lift e) + 5 by omega,
     run_plus, run_plus _ (steps _ _), run_plus 159] at hr
   obtain ⟨pop, hm⟩ := mixed_exit _ _ hp hc hr
@@ -712,7 +687,7 @@ private theorem equiv_exit (s0 sf : ArmState) (hp : Pre (.equiv mix) e)
     (hs : Ctx (.equiv mix) e s0 (afterZero mix)) (h_run : sf = run 4 s0) :
     Pop (.equiv mix) e s0 sf (reg 30 e) ∧ sf.mem = s0.mem ∧ reg 0 sf = reg 0 s0 := by
   cases mix
-  all_goals prove_exit hp hs 4 [afterZero, Bool.false_eq_true]
+  all_goals restore_regs hp hs 4 [afterZero, Bool.false_eq_true]
 
 def rightPoint (mix : Bool) (e : ArmState) : Gej := if mix then lift e else second e
 def negated (e : ArmState) := Secp.gejNegate (normGej (input e))
@@ -787,13 +762,9 @@ private def WriterContract (k : Kind) (rhs : ArmState → Gej) (extra : Nat) :=
 
 private theorem writer_correct (mix : Bool) : WriterContract (writer mix) (rightPoint mix) (overhead mix) := by
   cases mix
-  · have h1 : rightPoint false = second := rfl
-    have h2 : overhead false = 0 := rfl
-    rw [h1, h2]
-    exact fun _ _ hp hr => sum_correct hp (by rw [Nat.add_zero] at hr; exact hr)
-  · have h1 : rightPoint true = lift := rfl
-    have h2 : overhead true = 168 := rfl
-    rw [h1, h2]
+  · rw [show rightPoint false = second from rfl, show overhead false = 0 from rfl]
+    exact fun _ _ hp hr => sum_correct hp (by rwa [Nat.add_zero] at hr)
+  · rw [show rightPoint true = lift from rfl, show overhead true = 168 from rfl]
     exact fun _ _ hp hr => mixed_correct hp hr
 
 def equivSteps (mix : Bool) (e : ArmState) := steps (negated e) (rightPoint mix e) + overhead mix + 293
@@ -804,15 +775,9 @@ private theorem neg_norm (e : ArmState) : normGej (negated e) = negated e := by
 private theorem sum_zero (p q : Gej) :
     feIsZero (Secp.gejAdd (normGej p) (normGej q)).2 = Secp.gejIsInfinity (Secp.gejAdd (normGej p) (normGej q)) := by
   rw [Secp.gejAdd, add_eq, Secp.gejIsInfinity, feIsZero]
-  have hn (x y : Nat) : feNorm (feMul x y) = feMul x y := norm_norm _
-  split; · exact congrArg (· == 0) (norm_norm _)
-  split; · exact congrArg (· == 0) (norm_norm _)
-  split
-  · split
-    · rw [Secp.gejDouble]
-      split <;> first | rfl | exact congrArg (· == 0) (hn _ _)
-    · rfl
-  · exact congrArg (· == 0) (hn _ _)
+  repeat' first | split | rw [Secp.gejDouble]
+  all_goals simp only [normGej, general, feMul, norm_norm, Secp.gejInfinity]
+  all_goals rfl
 
 /-- Compute `-input e + rightPoint mix e` into `tmp 3..6` via `r4s_gej_add` or `r4s_gej_add_ge`. -/
 private theorem equiv_sum (hp : Pre (.equiv mix) e) (hs : Ctx (.equiv mix) e s (afterNeg mix))
@@ -844,34 +809,24 @@ private theorem equiv_zero (hp : Pre (.equiv mix) e) (hc : Ctx (.equiv mix) e s 
   obtain ⟨pc, err, pg, lr, hx, hm, keep⟩ := equiv_test mix s _ hc.entry rfl
   generalize run 2 s = u at hr pc err pg lr hx hm keep
   have he := entry_of hc.entry pc err pg keep
-  have hl : mem_legal' (reg 0 u) 32 := by
-    rw [hx, h20, tmp_eq, show off (32*3) = 96#64 by rfl, BitVec.add_assoc]
-    have sub := hp.sub (x := tmp (.equiv mix) 6) (n := 32) (by cases mix <;> decide)
-    rw [tmp_eq] at sub
-    exact sub.ha
-  obtain ⟨⟨herr, ret, pr, regs⟩, mem, hv, _⟩ := r4s_fe_is_zero_correct u t he hl hr
-  have same := mem.trans hm
-  rw [show r (.GPR 30) u = _ from lr] at ret
-  have hnext := hc.next
-    ⟨ret, pr.trans he.program, sp_aligned_of_sp (regs _ (by decide)) he.sp_aligned, herr⟩
-    (fun f hf => (regs f (fun hn => hf (.tail _ hn))).trans (keep f hf))
-    (fun _ _ _ => by rw [same]) (fun _ _ _ => by rw [same])
-  refine ⟨hnext, ?_⟩
-  change reg 0 t = bit (feIsZero (word u.mem (reg 0 u))) at hv
+  have slots : Live (.equiv mix) e s (afterSum mix) (fun i => word s.mem (addr (.equiv mix) e i)) :=
+    ⟨hc, trivial, fun _ _ => rfl⟩
+  have arg : reg 20 s + 96#64 = addr (.equiv mix) e (tmp (.equiv mix) 6) := by
+    rw [h20, tmp_eq, tmp_eq, BitVec.add_assoc]
+    rfl
+  obtain ⟨hnext, hv⟩ := zero hp slots he keep hm (hx.trans arg) hr (by cases mix <;> decide)
+  rw [lr] at hnext
   have zero := sum_zero (negated e) (rightPoint mix e)
   rw [neg_norm] at zero
-  rw [hx, hm, hz, zero] at hv
-  exact hv
+  rw [← arg, hz, zero] at hv
+  exact ⟨hnext.toCtx, hv⟩
 
 private theorem equiv_correct (hp : Pre (.equiv mix) e) (hr : t = run (equivSteps mix e) e) :
     Post (.equiv mix) e t ∧ reg 0 t = bit (Secp.gejEquiv (normGej (input e)) (normGej (rightPoint mix e))) := by
-  -- Negate the left Jacobian point onto the local stack (224 steps).
+  -- Negate P, add Q into tmp 3..6, then test the last coordinate of the sum.
   obtain ⟨hneg, h19, hv⟩ := equiv_neg hp rfl
-  -- Add `-input e` and `rightPoint mix e` into `tmp 3..6` (13 + sum steps).
   obtain ⟨hsum, h20, hz⟩ := equiv_sum hp hneg h19 hv rfl
-  -- Test whether `Z(-P + Q) = 0` (2 + 50 steps).
   obtain ⟨hzero, hbit⟩ := equiv_zero hp hsum h20 hz rfl
-  -- Restore callee-saved registers and return (4 steps).
   rw [equivSteps, show ∀ n : Nat, n+293 = 224+13+n+2+50+4 by intro n; omega, run_plus,
     run_plus _ 50, run_plus (224+13+_) 2, run_plus (224+13), run_plus 224] at hr
   obtain ⟨pop, hm, hx⟩ := equiv_exit _ _ hp hzero hr
