@@ -14,5 +14,6 @@ import SimplicityCore.Verification.JetsWord
 import SimplicityCore.Verification.JetsCodec
 import SimplicityCore.Verification.JetsWindow
 import SimplicityCore.Verification.JetsCtx8
+import SimplicityCore.Verification.JetsSecp256k1Arith
 import SimplicityCore.Verification.Jets
 import SimplicityCore.Verification.BitMachine

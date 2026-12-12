@@ -1,3 +1,4 @@
+import SimplicityCore.Spec.Jets.Secp256k1Arith
 import SimplicityCore.Spec.Jets.Window
 import SimplicityCore.Spec.Jets.Ctx8
 import SimplicityCore.Spec.MerkleRoot
@@ -20,6 +21,7 @@ inductive CoreJet : Ty → Ty → Type where
   | sha256Ctx8AddBuffer511 : CoreJet (.prod ctx8Ty buffer511Ty) ctx8Ty
   | sha256Ctx8Finalize : CoreJet ctx8Ty (.word 8)
   | tapdataInit : CoreJet .unit ctx8Ty
+  | secp {A B} (op : SecpJet A B) : CoreJet A B
 
 namespace CoreJet
 
@@ -32,7 +34,7 @@ abbrev xor32 := scalar (.xor .w32)
 abbrev ch32 := scalar (.ch .w32)
 abbrev maj32 := scalar (.maj .w32)
 
-def count : Nat := 324
+def count : Nat := 342
 
 private def arithIndex : WordWidth → Nat
   | .w8 => 0
@@ -125,6 +127,7 @@ def windowId : {A B : Ty} → WindowJet A B → Nat
   | _, _, .sha256Ctx8AddBuffer511 => 321
   | _, _, .sha256Ctx8Finalize => 322
   | _, _, .tapdataInit => 323
+  | _, _, .secp op => 324 + op.ctorIdx
 
 theorem scalarId_bounds {w i B} (op : WordJet w i B) :
     0 < scalarId op ∧ scalarId op < count := by
@@ -136,6 +139,7 @@ theorem id_lt {A B : Ty} (j : CoreJet A B) : j.id < count := by
   | window op => cases op <;> rename_i s <;> cases s <;> decide
   | shift op v => cases op <;> cases v <;> decide
   | sha256Ctx8Add size => cases size <;> decide
+  | secp op => cases op <;> decide
   | _ => decide
 
 /-- Indexed consensus data from `rust-simplicity/src/jet/init/core.rs`.
@@ -470,7 +474,25 @@ def catalog : List Entry := [
   ⟨.sha256Ctx8Add .b512          , 5161, 0x4acb163aa48f09d5f26d2b2ab188a6c6b6c4aedf23c919001c02ee15b337a96e#256⟩,
   ⟨.sha256Ctx8AddBuffer511       , 5137, 0xad69904648a8238d00d85163fce81963a0047ab582be97a41400655979cfdd28#256⟩,
   ⟨.sha256Ctx8Finalize           ,  833, 0x8e45bdc387d4edfa733525f3ab19e42b58ecb1b5f6dccf94edbf59958ae3e116#256⟩,
-  ⟨.tapdataInit                  , 1233, 0xa4d022ef5cf467bca0325e463fcace7cbdd64ff8f71c5c7f63e60784aa0ac486#256⟩]
+  ⟨.tapdataInit                  , 1233, 0xa4d022ef5cf467bca0325e463fcace7cbdd64ff8f71c5c7f63e60784aa0ac486#256⟩,
+  ⟨.secp .feNormalize           ,   656, 0xec0c3dd9c528636478bec0e160e50ad9bf452c5b6f84e940e16584eb085ace38#256⟩,
+  ⟨.secp .feNegate              ,   541, 0xd437ea00339880b383d85fb2aeaf201bbe8ffc83705062f9c968590d5db337f6#256⟩,
+  ⟨.secp .feAdd                 ,   777, 0xa6c90e02fde4ee6eef666737492e14afc8762504974af5d5472bb9433ad2d294#256⟩,
+  ⟨.secp .feSquare              ,   570, 0xb904772d74a185b828eb154728d249c5084711e9a1832b89caf2af59f960e118#256⟩,
+  ⟨.secp .feMultiply            ,   813, 0x506b9319c17a14a9469d462761a3303ab47ddb3a3079fba34073aa554216a388#256⟩,
+  ⟨.secp .feMultiplyBeta        ,   607, 0x6e180eeabe8422b79968e711dd00a4b6578bb275bef47fe5ff968f1472d76f2a#256⟩,
+  ⟨.secp .feInvert              ,  3237, 0x7c4abace33c72b3be1fd0ee39fc6cb3ee5c8f11ef21998c0602b5215aa2a75c2#256⟩,
+  ⟨.secp .feSquareRoot          , 10162, 0x16fb9acebe8b5b87f2ea7db6aa3a2af88ca2b58f02cdc87e7ce6be0c1ffce014#256⟩,
+  ⟨.secp .feIsZero              ,   277, 0xb0b74d8651ff557ca96044dd97281338a8f7d3acb3847d03acbf3d32d96fae55#256⟩,
+  ⟨.secp .feIsOdd               ,   313, 0x30f5171f58f1089d5dcfb6e6683f5ade984c0799763ca7383f75df1ca0813efe#256⟩,
+  ⟨.secp .scalarNormalize       ,   500, 0x4633180ea02c4df7819d3d54a401734f965b31acc784054ebfb7316816b029ec#256⟩,
+  ⟨.secp .scalarNegate          ,   516, 0x1dbf8b491ec665803f633330d3ffb0e781e67c1801ac9d49bbf43589abf782bf#256⟩,
+  ⟨.secp .scalarAdd             ,   778, 0x11ddbebaebf42180a0b7eddffdc48ec7511330fb3315fa65d58aff66b9caf2d4#256⟩,
+  ⟨.secp .scalarSquare          ,   571, 0x8a279e6f613aa9e934f2f2a343c0d3291c3670e297ddae20529e825069efea0e#256⟩,
+  ⟨.secp .scalarMultiply        ,   793, 0x4a61672acec4887756de1db60421a12b901a858a6ee6352e559d4ce5973352be#256⟩,
+  ⟨.secp .scalarMultiplyLambda  ,   567, 0x49ea9c3fb1d8ff52d2db03469fdfe850503fddeb45e16d26e8928add25870e91#256⟩,
+  ⟨.secp .scalarInvert          ,  3178, 0xa6392725bb2dadbb1e76df2dec57df55c3fcc5773b62218aec55a75e14f3d60d#256⟩,
+  ⟨.secp .scalarIsZero          ,   271, 0xf75eda06ce6af09fae37db4e6225e6a8ac86a23637627d626409190ff3b39d90#256⟩]
 
 theorem catalog_length : catalog.length = count := by decide +kernel
 
@@ -490,6 +512,7 @@ theorem entry_jet {A B : Ty} (j : CoreJet A B) :
   | window op => cases op <;> rename_i s <;> cases s <;> rfl
   | shift op v => cases op <;> cases v <;> rfl
   | sha256Ctx8Add size => cases size <;> rfl
+  | secp op => cases op <;> rfl
   | _ => rfl
 
 def cost {A B : Ty} (j : CoreJet A B) : Nat := (entry j.id j.id_lt).cost
@@ -525,6 +548,7 @@ def eval : {A B : Ty} → CoreJet A B → A.Sem → Option B.Sem
       some (ofHash256 (SHA256.compress2x32 (toHash256 h) (toHash256 bl) (toHash256 br)))
   | _, _, .window op, a => some (op.eval a)
   | _, _, .shift op v, a => some (op.eval v a)
+  | _, _, .secp op, a => some (op.eval a)
   | _, _, .eq256, (x, y) => some (ofBit (decide (toHash256 x = toHash256 y)))
   | _, _, .sha256Ctx8Init, () => some (ctx8Encode ctx8Init)
   | _, _, .tapdataInit, () => some (ctx8Encode Simplicity.tapdataInit)

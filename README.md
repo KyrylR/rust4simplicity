@@ -39,14 +39,16 @@ denotational semantics & delegation elimination (`Semantics`), Bit Machine
 operational semantics & 16-combinator translation soundness (`BitMachine`,
 `Translate`), static cell/frame/cost bounds soundness (`StaticAnalysis`), and
 the typed Core jet catalog and its semantics
-(`Jets/Core`, `Jets/Word`, `Jets/Window`, `Jets/Ctx8`).
+(`Jets/Core`, `Jets/Word`, `Jets/Window`, `Jets/Ctx8`, `Jets/Secp256k1Arith`).
 
 Track A verifies SHA-256 hashing, including `hash_bytes` and
 `bip340_tag`, and Bit Machine execution of all 16 combinators. Lean proves
-panic freedom for **342 of 368 Core jets** (IDs 0 through 341) and
-functional refinement for the first 324 (IDs 0 through 323). The 18
-secp256k1 field and scalar jets share an eight-limb arithmetic kernel.
-Their functional refinement is pending. The checked constructor
+panic freedom and functional refinement for **342 of 368 Core jets**
+(IDs 0 through 341). These include all 18 secp256k1 field and scalar
+arithmetic jets. Lean checks primality certificates for the field modulus
+and group order, proves Fermat inversion for both, and proves that the
+field square-root jet returns the specified root exactly for squares.
+The checked constructor
 `jets::core::node_push_core_jet` validates the structural arrow and selects
 the CMR by ID. For direct jet execution (`exec_core_jet`), input
 and output ranges may overlap, successful execution preserves every bit

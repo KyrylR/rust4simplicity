@@ -67,7 +67,8 @@ Wherever upstream's arithmetic stays in range, the two agree.
 
 - `Spec/`: pure mathematical Simplicity specification (`Ty`, `Digest`, `Term`,
   `SHA256`, ...), isolated from `Aeneas`/`Hax`/`CoreModels`/`Extraction` by
-  an import-closure guard in `Spec.lean`. Leaf crypto specs (`Digest`, `SHA256`)
+  an import-closure guard in `Spec.lean`. Leaf crypto specs
+  (`Digest`, `SHA256`, `Jets/Secp256k1Arith`)
   depend only on Lean core (`Init`/`BitVec`) so they stay portable across Lean
   versions.
 - `Extraction/`: regenerated on every run and committed; CI fails if it drifts.
@@ -84,12 +85,17 @@ complementary verification tracks:
   in `SimplicityCore/Verification/` that the extracted Rust crate refines
   `Spec/`. This covers SHA-256 (including `hash_bytes` and `bip340_tag`),
   Merkle roots, arenas, static analysis, all 16 Bit Machine combinators and
-  **324 of 368 Core jets** (IDs 0 through 323), all non-secp256k1 jets.
-  Panic freedom covers **342 jets**, including malformed contexts and
-  type arenas. For IDs 324 through 341, `Verification/Secp256k1Arith.lean`
-  proves totality of the shared limb arithmetic and frame adapters.
-  `Verification/Jets.lean` checks the structural arrows and dispatch.
-  Functional refinement of these 18 field and scalar jets remains open.
+  **342 of 368 Core jets** (IDs 0 through 341). Panic freedom also covers
+  malformed contexts and type arenas. For the 18 secp256k1 arithmetic jets
+  (IDs 324 through 341), `Verification/JetsSecp256k1Arith.lean` interprets
+  little-endian limbs as natural numbers and proves the carry, borrow,
+  multiplication, reduction and 256-step exponentiation loops correct.
+  Kernel-checked Pratt certificates establish primality of both `p` and `n`.
+  Fermat’s theorem in `ZMod` gives inversion for nonzero residues, with
+  zero mapped to zero. The square-root jet returns the canonical
+  `x^((p+1)/4) mod p` exactly for squares. A nonsquare writes a zero tag
+  and skips 256 padding bits. Both endomorphism constants are proved to
+  be nontrivial cube roots of unity in their respective fields.
   For streaming SHA-256 and `tapdata_init` (IDs 310 through 323), one
   parameterized addition proof covers all ten fixed widths from 1 to 512
   bytes. The same byte loop handles present chunks in both buffer formats.
