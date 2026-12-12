@@ -1,0 +1,9 @@
+name = "simplicity-spec"
+version = "0.1.0"
+defaultTargets = ["SimplicityCoreSpec"]
+
+[[lean_lib]]
+name = "SimplicityCoreSpec"
+srcDir = "../lean"
+roots = ["SimplicityCore.Spec"]
+globs = ["SimplicityCore.Spec.*"]
