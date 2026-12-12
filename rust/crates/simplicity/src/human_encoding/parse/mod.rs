@@ -4,398 +4,259 @@
 
 pub(crate) mod ast;
 
-use crate::dag::{Dag, DagLike, InternalSharing, drain_arc};
+use crate::dag::{Dag, DagLike, InternalSharing};
 use crate::jet::Jet;
-use crate::node;
+use crate::node::Inner;
 use crate::types::{self, Type};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use super::named_node::{NamedCommitNode, NamedConstructNode, Namer};
 use super::{Error, ErrorSet, Position, WitnessOrHole};
+use ast::{AstCmr, ExprInner};
 
-#[derive(Default)]
-struct Unresolved<'brand> {
+type Roots = HashMap<Arc<str>, Arc<NamedCommitNode>>;
+type Bindings<'a, T> = HashMap<&'a Arc<str>, T>;
+type Construct<'b> = Arc<NamedConstructNode<'b>>;
+type Combinator<'b> = Inner<Construct<'b>, Construct<'b>, WitnessOrHole>;
+
+// Borrow the syntax and link children by index. Even a chain of thousands
+// of named references can be walked and dropped without recursion.
+struct Expr<'a, 'b> {
     position: Position,
-    name: Option<Arc<str>>,
-    expr: Option<ast::ExprInner>,
-    user_source_types: Vec<Type<'brand>>,
-    user_target_types: Vec<Type<'brand>>,
+    name: Option<&'a Arc<str>>,
+    inner: Option<&'a ExprInner>,
+    sources: Vec<Type<'b>>,
+    targets: Vec<Type<'b>>,
+    children: Dag<usize>,
+    root: bool,
 }
 
-type ExprRef<'b> = Arc<ResolvedExpression<'b>>;
-
-struct ResolvedExpression<'brand> {
-    inner: ResolvedInner<'brand>,
-    position: Position,
-    name: Option<Arc<str>>,
-    user_source_types: Arc<[Type<'brand>]>,
-    user_target_types: Arc<[Type<'brand>]>,
-}
-
-impl_dag_like!(impl ['brand] &'_ ResolvedExpression<'brand> => ResolvedExpression<'brand> {
-    self => self;
-    match &self.inner {
-        ResolvedInner::Missing(_) | ResolvedInner::NoExpr(_) => Dag::Nullary,
-        ResolvedInner::Reference(c) => Dag::Unary(c),
-        ResolvedInner::AssertL(l, r) | ResolvedInner::AssertR(l, r) => Dag::Binary(l, r),
-        ResolvedInner::Inline(inner) => inner.as_dag().map(|n| n),
-    }
+impl_dag_like!(impl ['a, 'b] (&'_ [Expr<'a, 'b>], usize) => Expr<'a, 'b> {
+    self => &self.0[self.1];
+    self.data().children.clone().map(|i| (self.0, i))
 });
-
-enum ResolvedInner<'brand> {
-    Missing(Arc<str>),
-    NoExpr(Arc<str>),
-    Reference(ExprRef<'brand>),
-    AssertL(ExprRef<'brand>, ExprRef<'brand>),
-    AssertR(ExprRef<'brand>, ExprRef<'brand>),
-    Inline(node::Inner<ExprRef<'brand>, ExprRef<'brand>, WitnessOrHole>),
-}
-
-impl Drop for ResolvedExpression<'_> {
-    fn drop(&mut self) {
-        use ResolvedInner::*;
-        drain_arc(self, |expr| {
-            match std::mem::replace(&mut expr.inner, Inline(node::Inner::Unit)) {
-                Missing(_) | NoExpr(_) => Dag::Nullary,
-                Reference(c) => Dag::Unary(c),
-                AssertL(l, r) | AssertR(l, r) => Dag::Binary(l, r),
-                Inline(inner) => inner.into_dag(),
-            }
-        });
-    }
-}
-
-struct ResolvedGraph<'brand> {
-    nodes: HashMap<Arc<str>, ExprRef<'brand>>,
-    referenced: HashSet<Arc<str>>,
-}
-
-impl<'brand> ResolvedGraph<'brand> {
-    fn root_names(&self) -> Vec<&Arc<str>> {
-        let mut names: Vec<_> = self
-            .nodes
-            .keys()
-            .filter(|name| !self.referenced.contains(*name))
-            .collect();
-        names.sort_unstable();
-        names
-    }
-}
-
-enum ResolveStep<'brand> {
-    Visit(Unresolved<'brand>),
-    Finish(Unresolved<'brand>),
-}
-
-/// Assigns deterministic, collision-safe names to unnamed inline expressions.
-struct InlineNameAllocator<'a, 'brand> {
-    namer: Namer,
-    assigned: HashMap<Position, Arc<str>>,
-    taken_names: &'a HashMap<Arc<str>, ExprRef<'brand>>,
-}
-
-impl<'a, 'brand> InlineNameAllocator<'a, 'brand> {
-    fn new(taken_names: &'a HashMap<Arc<str>, ExprRef<'brand>>) -> Self {
-        Self {
-            namer: Namer::default(),
-            assigned: HashMap::new(),
-            taken_names,
-        }
-    }
-
-    fn name_for<C, X>(
-        &mut self,
-        explicit_name: Option<&Arc<str>>,
-        position: Position,
-        inner: &node::Inner<C, X, WitnessOrHole>,
-    ) -> Arc<str> {
-        if let Some(name) = explicit_name {
-            return Arc::clone(name);
-        }
-        let name = self.assigned.entry(position).or_insert_with(|| {
-            // Typed holes keep their user-written `?name`, even when a top-level
-            // binding in the same file uses that name.
-            if let node::Inner::Witness(WitnessOrHole::TypedHole(hole)) = inner {
-                return Arc::clone(hole);
-            }
-            loop {
-                let candidate: Arc<str> = self.namer.assign_name(inner.as_ref()).into();
-                if !self.taken_names.contains_key(&candidate) {
-                    break candidate;
-                }
-            }
-        });
-        Arc::clone(name)
-    }
-}
 
 pub fn parse<J: Jet>(program: &str) -> Result<HashMap<Arc<str>, Arc<NamedCommitNode>>, ErrorSet> {
     types::Context::with_context(|ctx| parse_inner::<J>(ctx, program))
 }
 
-fn parse_inner<J: Jet>(
-    inference_context: types::Context<'_>,
-    program: &str,
-) -> Result<HashMap<Arc<str>, Arc<NamedCommitNode>>, ErrorSet> {
+fn parse_inner<J: Jet>(ctx: types::Context<'_>, program: &str) -> Result<Roots, ErrorSet> {
     let lines = ast::parse_line_vector::<J>(program)?;
     let mut errors = ErrorSet::new();
-    let unresolved = collect_lines(&inference_context, lines, &mut errors);
-    let graph = resolve_graph(unresolved);
-    let roots = build_commit_dags(&inference_context, &graph, &mut errors);
+    let bindings = collect_lines(&ctx, &lines, &mut errors);
+    let (nodes, names) = resolve_graph(bindings);
+    let roots = build_roots(&ctx, &nodes, &names, &mut errors);
     check_linear_witnesses(&roots, &mut errors);
     errors.into_result(roots)
 }
 
-/// Phase 1: Index top-level bindings and type annotations, checking for illegal or repeated names.
-fn collect_lines<'brand>(
-    ctx: &types::Context<'brand>,
-    lines: Vec<ast::Line>,
+fn collect_lines<'a, 'b>(
+    ctx: &types::Context<'b>,
+    lines: &'a [ast::Line],
     errors: &mut ErrorSet,
-) -> HashMap<Arc<str>, Unresolved<'brand>> {
-    let mut unresolved = HashMap::<Arc<str>, Unresolved<'brand>>::new();
-
+) -> Bindings<'a, Expr<'a, 'b>> {
+    let mut bindings = HashMap::new();
     for line in lines {
         if line.name.as_ref() == "_" || line.name.starts_with("prim") {
-            errors.add(line.position, Error::NameIllegal(line.name));
+            errors.add(line.position, Error::NameIllegal(line.name.clone()));
             continue;
         }
-        let entry = unresolved
-            .entry(Arc::clone(&line.name))
-            .or_insert_with(|| Unresolved {
-                position: line.position,
-                name: Some(Arc::clone(&line.name)),
-                ..Default::default()
-            });
-        if let Some(mut expr) = line.expression {
-            if entry.expr.is_some() {
-                errors.add(expr.position, Error::NameRepeated(line.name));
+        let entry = bindings.entry(&line.name).or_insert_with(|| Expr {
+            position: line.position,
+            name: Some(&line.name),
+            inner: None,
+            sources: Vec::new(),
+            targets: Vec::new(),
+            children: Dag::Nullary,
+            root: true,
+        });
+        if let Some(expr) = &line.expression {
+            if entry.inner.is_some() {
+                errors.add(expr.position, Error::NameRepeated(line.name.clone()));
             } else {
-                entry.expr = Some(expr.take_inner());
+                entry.inner = Some(&expr.inner);
             }
         }
-        if let Some(ty) = line.arrow.0 {
-            entry.user_source_types.push(ty.reify(ctx));
+        if let Some(ty) = &line.arrow.0 {
+            entry.sources.push(ty.reify(ctx));
         }
-        if let Some(ty) = line.arrow.1 {
-            entry.user_target_types.push(ty.reify(ctx));
+        if let Some(ty) = &line.arrow.1 {
+            entry.targets.push(ty.reify(ctx));
         }
     }
-
-    unresolved
+    bindings
 }
 
-fn inline_unresolved<'brand>(expr: &ast::Expression) -> Unresolved<'brand> {
-    Unresolved {
-        position: expr.position,
-        expr: Some(expr.inner.clone()),
-        ..Default::default()
-    }
-}
-
-fn unresolved_children<'brand>(
-    expr: &Option<ast::ExprInner>,
-    unresolved: &mut HashMap<Arc<str>, Unresolved<'brand>>,
-) -> [Option<Unresolved<'brand>>; 2] {
-    match expr {
-        None => [None, None],
-        Some(ast::ExprInner::Reference(name)) => [unresolved.remove(name), None],
-        Some(ast::ExprInner::AssertL(left, cmr)) => [
-            Some(inline_unresolved(left)),
-            cmr.as_expr().map(inline_unresolved),
-        ],
-        Some(ast::ExprInner::AssertR(cmr, right)) => [
-            cmr.as_expr().map(inline_unresolved),
-            Some(inline_unresolved(right)),
-        ],
-        Some(ast::ExprInner::Inline(inner)) => match inner.as_dag() {
-            Dag::Nullary => [None, None],
-            Dag::Unary(child) => [Some(inline_unresolved(child)), None],
-            Dag::Binary(left, right) => [
-                Some(inline_unresolved(left)),
-                Some(inline_unresolved(right)),
-            ],
-        },
+fn inline_children(inner: Option<&ExprInner>) -> Dag<&ast::Expression> {
+    use ExprInner::*;
+    match inner {
+        None | Some(Reference(_)) => Dag::Nullary,
+        Some(AssertL(l, cmr)) => cmr.as_expr().map_or(Dag::Unary(l), |r| Dag::Binary(l, r)),
+        Some(AssertR(cmr, r)) => cmr.as_expr().map_or(Dag::Unary(r), |l| Dag::Binary(l, r)),
+        Some(Inline(inner)) => inner.as_dag(),
     }
 }
 
-fn finish_resolved<'brand>(
-    item: Unresolved<'brand>,
-    resolved: &HashMap<Arc<str>, ExprRef<'brand>>,
-    referenced: &mut HashSet<Arc<str>>,
-    inline_stack: &mut Vec<ExprRef<'brand>>,
-) -> ExprRef<'brand> {
-    let mut pop_inline = || inline_stack.pop().unwrap();
-    let inner = match item.expr {
-        None => ResolvedInner::NoExpr(Arc::clone(item.name.as_ref().unwrap())),
-        Some(ast::ExprInner::Reference(ref_name)) => match resolved.get(&ref_name) {
-            Some(target) => {
-                referenced.insert(ref_name);
-                ResolvedInner::Reference(Arc::clone(target))
-            }
-            None => ResolvedInner::Missing(ref_name),
-        },
-        Some(ast::ExprInner::AssertL(_, ast::AstCmr::Literal(cmr))) => {
-            ResolvedInner::Inline(node::Inner::AssertL(pop_inline(), cmr))
-        }
-        Some(ast::ExprInner::AssertR(ast::AstCmr::Literal(cmr), _)) => {
-            ResolvedInner::Inline(node::Inner::AssertR(cmr, pop_inline()))
-        }
-        Some(ast::ExprInner::AssertL(..)) => ResolvedInner::AssertL(pop_inline(), pop_inline()),
-        Some(ast::ExprInner::AssertR(..)) => ResolvedInner::AssertR(pop_inline(), pop_inline()),
-        Some(ast::ExprInner::Inline(inner)) => ResolvedInner::Inline(
-            inner
-                .as_ref()
-                .map(|_| pop_inline())
-                .map_disconnect(|_| pop_inline())
-                .map_witness(WitnessOrHole::shallow_clone),
-        ),
-    };
-    Arc::new(ResolvedExpression {
-        inner,
-        position: item.position,
-        name: item.name,
-        user_source_types: Arc::from(item.user_source_types),
-        user_target_types: Arc::from(item.user_target_types),
-    })
-}
-
-/// Phase 2: Iteratively resolve references and inline subexpressions across all components.
-fn resolve_graph<'brand>(
-    mut unresolved: HashMap<Arc<str>, Unresolved<'brand>>,
-) -> ResolvedGraph<'brand> {
-    let mut nodes = HashMap::with_capacity(unresolved.len());
-    let mut referenced = HashSet::new();
-
-    while let Some(root_name) = unresolved.keys().next().cloned() {
-        let root = unresolved.remove(&root_name).unwrap();
-        let mut stack = vec![ResolveStep::Visit(root)];
-        let mut inline_stack = Vec::new();
-
-        while let Some(step) = stack.pop() {
-            match step {
-                ResolveStep::Visit(item) => {
-                    // Push children left-then-right so LIFO resolves right first and
-                    // `Finish` pops left before right from `inline_stack`.
-                    let children = unresolved_children(&item.expr, &mut unresolved);
-                    stack.push(ResolveStep::Finish(item));
-                    stack.extend(children.into_iter().flatten().map(ResolveStep::Visit));
+fn resolve_graph<'a, 'b>(
+    mut pending: Bindings<'a, Expr<'a, 'b>>,
+) -> (Vec<Expr<'a, 'b>>, Bindings<'a, usize>) {
+    let mut nodes = Vec::with_capacity(pending.len());
+    let mut resolved = HashMap::with_capacity(pending.len());
+    let mut stack = Vec::new();
+    let names: Vec<_> = pending.keys().copied().collect();
+    for name in names {
+        let Some(binding) = pending.remove(name) else {
+            continue;
+        };
+        stack.push((nodes.len(), false));
+        nodes.push(binding);
+        while let Some((i, done)) = stack.pop() {
+            if done {
+                if let Some(name) = nodes[i].name {
+                    resolved.insert(name, i);
                 }
-                ResolveStep::Finish(item) => {
-                    let node = finish_resolved(item, &nodes, &mut referenced, &mut inline_stack);
-                    if let Some(name) = node.name.clone() {
-                        nodes.insert(name, node);
-                    } else {
-                        inline_stack.push(node);
-                    }
-                }
+                continue;
             }
-        }
-        assert!(inline_stack.is_empty());
-    }
-
-    ResolvedGraph { nodes, referenced }
-}
-
-fn lower_resolved_node<'brand>(
-    ctx: &types::Context<'brand>,
-    expr: &ResolvedExpression<'brand>,
-    left: Option<Arc<NamedConstructNode<'brand>>>,
-    right: Option<Arc<NamedConstructNode<'brand>>>,
-    allocator: &mut InlineNameAllocator<'_, 'brand>,
-    errors: &mut ErrorSet,
-) -> Option<Arc<NamedConstructNode<'brand>>> {
-    let inner = match &expr.inner {
-        ResolvedInner::Missing(name) => {
-            errors.add(expr.position, Error::NameMissing(Arc::clone(name)));
-            return None;
-        }
-        ResolvedInner::NoExpr(name) => {
-            errors.add(expr.position, Error::NameIncomplete(Arc::clone(name)));
-            return None;
-        }
-        ResolvedInner::Reference(..) => {
-            return match &expr.name {
-                Some(name) => left.map(|node| Arc::new(node.renamed(Arc::clone(name)))),
-                None => left,
+            stack.push((i, true));
+            let inner = nodes[i].inner;
+            let mut push = |child| {
+                let index = nodes.len();
+                nodes.push(child);
+                stack.push((index, false));
+                index
             };
+            if let Some(ExprInner::Reference(name)) = inner {
+                // Active bindings are in neither map. A back edge, like an
+                // unknown name, stays childless for the missing-name diagnostic.
+                let child = pending
+                    .remove(name)
+                    .map(push)
+                    .or_else(|| resolved.get(name).copied());
+                if let Some(child) = child {
+                    nodes[child].root = false;
+                    nodes[i].children = Dag::Unary(child);
+                }
+                continue;
+            }
+            nodes[i].children = inline_children(inner).map(|expr| {
+                push(Expr {
+                    position: expr.position,
+                    name: None,
+                    inner: Some(&expr.inner),
+                    sources: Vec::new(),
+                    targets: Vec::new(),
+                    children: Dag::Nullary,
+                    root: false,
+                })
+            });
         }
-        ResolvedInner::AssertL(..) => {
-            let (l, r) = left.zip(right)?;
-            node::Inner::AssertL(l, r.cmr())
+    }
+    (nodes, resolved)
+}
+
+fn build_roots<'b>(
+    ctx: &types::Context<'b>,
+    nodes: &[Expr<'_, 'b>],
+    names: &Bindings<'_, usize>,
+    errors: &mut ErrorSet,
+) -> Roots {
+    let namer = Namer::default();
+    let mut assigned = HashMap::<Position, Arc<str>>::new();
+    let mut inline_name = |position, inner: &Combinator<'b>| {
+        if let Inner::Witness(WitnessOrHole::TypedHole(hole)) = inner {
+            return hole.clone();
         }
-        ResolvedInner::AssertR(..) => {
-            let (l, r) = left.zip(right)?;
-            node::Inner::AssertR(l.cmr(), r)
-        }
-        ResolvedInner::Inline(inner) => inner
-            .as_ref()
-            .map_left_right(|_| left, |_| right.clone())
-            .map_disconnect(|_| right)
-            .map_witness(WitnessOrHole::shallow_clone)
-            .transpose_disconnect()
-            .and_then(node::Inner::transpose)?,
+        let name = assigned.entry(position).or_insert_with(|| {
+            loop {
+                let candidate: Arc<str> = namer.assign_name(inner.as_ref()).into();
+                if !names.contains_key(&candidate) {
+                    break candidate;
+                }
+            }
+        });
+        name.clone()
     };
 
-    let node_name = allocator.name_for(expr.name.as_ref(), expr.position, &inner);
-    NamedConstructNode::new(
-        ctx,
-        node_name,
-        expr.position,
-        Arc::clone(&expr.user_source_types),
-        Arc::clone(&expr.user_target_types),
-        inner,
-    )
-    .map(Arc::new)
-    .map_err(|err| errors.add(expr.position, err))
-    .ok()
-}
-
-fn build_construct_dag<'brand>(
-    ctx: &types::Context<'brand>,
-    root: &ResolvedExpression<'brand>,
-    allocator: &mut InlineNameAllocator<'_, 'brand>,
-    errors: &mut ErrorSet,
-) -> Option<Arc<NamedConstructNode<'brand>>> {
-    let mut converted: Vec<Option<Arc<NamedConstructNode<'brand>>>> = Vec::new();
-
-    for data in root.post_order_iter::<InternalSharing>() {
-        let left = data.left_index.and_then(|idx| converted[idx].clone());
-        let right = data.right_index.and_then(|idx| converted[idx].clone());
-        let node = lower_resolved_node(ctx, data.node, left, right, allocator, errors);
-        converted.push(node);
-    }
-
-    converted.pop().flatten()
-}
-
-/// Phase 3: Lower each unreferenced root into a type-finalized [`NamedCommitNode`] DAG.
-fn build_commit_dags<'brand>(
-    ctx: &types::Context<'brand>,
-    graph: &ResolvedGraph<'brand>,
-    errors: &mut ErrorSet,
-) -> HashMap<Arc<str>, Arc<NamedCommitNode>> {
-    let mut roots = HashMap::new();
-    let mut allocator = InlineNameAllocator::new(&graph.nodes);
-
-    for name in graph.root_names() {
-        let expr = &graph.nodes[name];
-        let Some(root) = build_construct_dag(ctx, expr, &mut allocator, errors) else {
+    let mut order: Vec<_> = (0..nodes.len()).filter(|&i| nodes[i].root).collect();
+    order.sort_unstable_by_key(|&i| nodes[i].name);
+    let mut roots = Roots::new();
+    for index in order {
+        let name = nodes[index].name.unwrap();
+        let mut converted: Vec<Option<Construct>> = Vec::new();
+        for data in (nodes, index).post_order_iter::<InternalSharing>() {
+            let left = data.left_index.and_then(|i| converted[i].clone());
+            let right = data.right_index.and_then(|i| converted[i].clone());
+            let node = lower(ctx, data.node.data(), left, right, &mut inline_name, errors);
+            converted.push(node);
+        }
+        let Some(Some(root)) = converted.pop() else {
             continue;
         };
         match root.finalize_types_inner(name.as_ref() == "main") {
-            Ok(commit_root) => {
-                roots.insert(Arc::clone(name), commit_root);
+            Ok(root) => {
+                roots.insert(name.clone(), root);
             }
             Err(errs) => errors.merge(&errs),
         }
     }
-
     roots
 }
 
-/// Phase 4: Reject roots where any witness or disconnect node is reachable via multiple paths.
-fn check_linear_witnesses(roots: &HashMap<Arc<str>, Arc<NamedCommitNode>>, errors: &mut ErrorSet) {
+fn lower<'b>(
+    ctx: &types::Context<'b>,
+    expr: &Expr<'_, 'b>,
+    left: Option<Construct<'b>>,
+    right: Option<Construct<'b>>,
+    inline_name: &mut impl FnMut(Position, &Combinator<'b>) -> Arc<str>,
+    errors: &mut ErrorSet,
+) -> Option<Construct<'b>> {
+    use ExprInner::*;
+    let pos = expr.position;
+    let inner = match expr.inner {
+        None => {
+            errors.add(pos, Error::NameIncomplete(expr.name.unwrap().clone()));
+            return None;
+        }
+        Some(Reference(target)) => {
+            if matches!(expr.children, Dag::Nullary) {
+                errors.add(pos, Error::NameMissing(target.clone()));
+            }
+            return match expr.name {
+                Some(name) => Some(Arc::new(left?.renamed(name.clone()))),
+                None => left,
+            };
+        }
+        Some(AssertL(_, AstCmr::Literal(cmr))) => Inner::AssertL(left?, *cmr),
+        Some(AssertR(AstCmr::Literal(cmr), _)) => Inner::AssertR(*cmr, left?),
+        Some(AssertL(..)) => Inner::AssertL(left?, right?.cmr()),
+        Some(AssertR(..)) => Inner::AssertR(left?.cmr(), right?),
+        Some(Inline(inner)) => inner
+            .as_ref()
+            .map_left_right(|_| left, |_| right.clone())
+            .map_disconnect(|_| right)
+            .map_witness(WitnessOrHole::shallow_clone)
+            .transpose_disconnect()?
+            .transpose()?,
+    };
+    let name = expr
+        .name
+        .cloned()
+        .unwrap_or_else(|| inline_name(pos, &inner));
+    NamedConstructNode::new(
+        ctx,
+        name,
+        pos,
+        expr.sources.as_slice().into(),
+        expr.targets.as_slice().into(),
+        inner,
+    )
+    .map(Arc::new)
+    .map_err(|err| errors.add(pos, err))
+    .ok()
+}
+
+fn check_linear_witnesses(roots: &Roots, errors: &mut ErrorSet) {
     for root in roots.values() {
         let nodes: Vec<_> = root.as_ref().post_order_iter::<InternalSharing>().collect();
         let mut paths = vec![0usize; nodes.len()];
@@ -407,10 +268,7 @@ fn check_linear_witnesses(roots: &HashMap<Arc<str>, Arc<NamedCommitNode>>, error
             for child in [data.left_index, data.right_index].into_iter().flatten() {
                 paths[child] = paths[child].saturating_add(count);
             }
-            if matches!(
-                data.node.inner(),
-                node::Inner::Disconnect(..) | node::Inner::Witness(_)
-            ) {
+            if matches!(data.node.inner(), Inner::Disconnect(..) | Inner::Witness(_)) {
                 let total = counts.entry(Arc::clone(data.node.name())).or_insert(0);
                 *total = total.saturating_add(count);
             }
@@ -551,6 +409,25 @@ mod tests {
                     assert_eq!(&word, w);
                 }
             }
+        }
+    }
+
+    #[test]
+    fn shared_names_and_deep_aliases() {
+        use std::fmt::Write;
+        let mut program = String::from("n0 := comp unit unit\n");
+        for i in 1..=8192 {
+            writeln!(program, "n{i} := n{}", i - 1).unwrap();
+        }
+        program.push_str("z := n8192\na := n8192\n");
+        let roots = parse::<Core>(&program).unwrap();
+        assert_eq!(roots.len(), 2);
+        for name in ["a", "z"] {
+            let Inner::Comp(left, right) = roots[name].inner() else {
+                panic!("alias did not resolve to comp");
+            };
+            assert_eq!(left.name().as_ref(), "ut1");
+            assert_eq!(right.name().as_ref(), "ut2");
         }
     }
 

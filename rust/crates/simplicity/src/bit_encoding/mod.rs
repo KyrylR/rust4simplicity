@@ -17,134 +17,106 @@ use simplicity_core::codec::{self, CodecError, Profile};
 
 const UNARY_DISCONNECT: u32 = 11;
 
+// Match codec::read_tag. WORD and JET use two bits, HIDDEN and WITNESS
+// use four, and all other tags use five.
 fn read_wire_tag(r: &mut codec::BitReader, data: &[u8]) -> Result<u32, CodecError> {
-    let prefix = r.read(data, 2)? << 3;
-    match prefix {
-        codec::WORD | codec::JET => Ok(prefix),
-        _ => {
-            let tag = prefix | (r.read(data, 2)? << 1);
-            if tag < codec::HIDDEN {
-                Ok(tag | r.read(data, 1)?)
-            } else {
-                Ok(tag)
-            }
+    let mut tag = r.read(data, 2)? << 3;
+    if tag < codec::WORD {
+        tag |= r.read(data, 2)? << 1;
+        if tag < codec::HIDDEN {
+            tag |= r.read(data, 1)?;
         }
     }
+    Ok(tag)
 }
 
-fn skip_tag_operands(
-    r: &mut codec::BitReader,
-    data: &[u8],
-    code: u32,
-    profile: Profile,
-    natural: &mut impl FnMut(&mut codec::BitReader, &[u8]) -> Result<u32, CodecError>,
-) -> Result<(), CodecError> {
-    match code {
-        codec::COMP..=codec::DISCONNECT => {
-            natural(r, data)?;
-            natural(r, data)?;
-        }
-        codec::INJL..=codec::DROP | UNARY_DISCONNECT => {
-            natural(r, data)?;
-        }
-        codec::HIDDEN => r.pos = r.pos.checked_add(256).ok_or(CodecError::Offset)?,
-        codec::FAIL => r.pos = r.pos.checked_add(512).ok_or(CodecError::Offset)?,
-        codec::WORD => {
-            let n = natural(r, data)?;
-            let exp = n
-                .checked_sub(1)
-                .filter(|&e| e < 32)
-                .ok_or(CodecError::Range)?;
-            r.pos = r.pos.checked_add(1u64 << exp).ok_or(CodecError::Offset)?;
-        }
-        codec::JET => {
-            match profile {
-                Profile::Core(z) => codec::decode_core_jet_code(r, data, z),
-                Profile::Bitcoin => codec::decode_bitcoin_jet_code(r, data),
-                Profile::Elements => codec::decode_elements_jet_code(r, data),
-            }?;
-        }
-        _ => {}
-    }
-    Ok(())
-}
-
-// Read-only walk over wire tag positions, supporting the construction-only
-// unary disconnect extension (`UNARY_DISCONNECT` has the same operand shape as
-// `TAKE`). Returns the bit offset immediately after the last record.
+// Walk record boundaries without copying the payloads. The core decoder
+// validates edges and spans. A final span can extend past a partial prefix,
+// so the caller must compare the returned bit count with the actual window.
 fn visit_tags(
     data: &[u8],
     profile: Profile,
     mut natural: impl FnMut(&mut codec::BitReader, &[u8]) -> Result<u32, CodecError>,
-    mut on_tag: impl FnMut(usize, u32, u64) -> Result<(), CodecError>,
+    mut visit: impl FnMut(usize, u32, u64) -> Result<(), CodecError>,
 ) -> Result<u64, CodecError> {
-    let mut r = codec::BitReader::new(0);
+    use codec::*;
+    let mut r = BitReader::new(0);
     let count = natural(&mut r, data)?;
     for i in 0..count as usize {
         let pos = r.pos;
-        let code = read_wire_tag(&mut r, data)?;
-        on_tag(i, code, pos)?;
-        skip_tag_operands(&mut r, data, code, profile, &mut natural)?;
+        let tag = read_wire_tag(&mut r, data)?;
+        visit(i, tag, pos)?;
+        match tag {
+            COMP..=DROP | UNARY_DISCONNECT => {
+                natural(&mut r, data)?;
+                if tag <= DISCONNECT {
+                    natural(&mut r, data)?;
+                }
+            }
+            HIDDEN => r.pos += 256,
+            FAIL => r.pos += 512,
+            WORD => {
+                let n = natural(&mut r, data)?;
+                if n > 32 {
+                    return Err(CodecError::Range);
+                }
+                r.pos += 1u64 << (n - 1);
+            }
+            JET => {
+                match profile {
+                    Profile::Core(z) => decode_core_jet_code(&mut r, data, z),
+                    Profile::Bitcoin => decode_bitcoin_jet_code(&mut r, data),
+                    Profile::Elements => decode_elements_jet_code(&mut r, data),
+                }?;
+            }
+            _ => {}
+        }
     }
     Ok(r.pos)
 }
 
-// Rewrite selected 5-bit tags in place after locating them with `visit_tags`.
-fn patch_tags(
-    data: &mut [u8],
-    profile: Profile,
-    mut choose: impl FnMut(usize, u32) -> Option<u32>,
-) -> Result<(), CodecError> {
-    let mut patches = Vec::new();
-    visit_tags(data, profile, codec::decode_natural, |i, code, pos| {
-        if let Some(replacement) = choose(i, code) {
-            patches.push((pos, replacement));
-        }
-        Ok(())
-    })?;
-    for (pos, replacement) in patches {
-        codec::BitWriter::new(pos).write(data, replacement, 5)?;
-    }
-    Ok(())
-}
-
+// Unary disconnect has the same operand as TAKE. Patch only the five tag
+// bits, leaving every subsequent record at its original offset.
 fn disconnects(
     data: &mut [u8],
     profile: Profile,
     encode: Option<&[usize]>,
 ) -> Result<Vec<usize>, CodecError> {
     let mut indices = Vec::new();
-    patch_tags(data, profile, |i, tag| match encode {
-        Some(list) if list.binary_search(&i).is_ok() => Some(UNARY_DISCONNECT),
-        None if tag == UNARY_DISCONNECT => {
-            indices.push(i);
-            Some(codec::TAKE)
+    let mut positions = Vec::new();
+    visit_tags(data, profile, codec::decode_natural, |i, tag, pos| {
+        match encode {
+            Some(list) if list.binary_search(&i).is_ok() => positions.push(pos),
+            None if tag == UNARY_DISCONNECT => {
+                indices.push(i);
+                positions.push(pos);
+            }
+            _ => {}
         }
-        _ => None,
+        Ok(())
     })?;
+    let tag = if encode.is_some() {
+        UNARY_DISCONNECT
+    } else {
+        codec::TAKE
+    };
+    for pos in positions {
+        codec::BitWriter::new(pos).write(data, tag, 5)?;
+    }
     Ok(indices)
 }
 
 fn both_hidden(data: &[u8], rows: &[codec::WireNode], profile: Profile) -> bool {
+    // Called only on Hidden. The core checks edges before storing the row,
+    // and CASE can fail that check only if both children are hidden.
+    // A hidden root has no unwritten row.
     let mut both = false;
-    let _ = visit_tags(data, profile, codec::decode_natural, |i, code, pos| {
-        // The decoder stores a row only after validating its edges.
-        // Stop at the first unwritten non-leaf, even on a malformed suffix.
-        if rows.get(i).is_some_and(|row| row.tag == code) {
-            return Ok(());
+    let _ = visit_tags(data, profile, codec::decode_natural, |i, tag, _| {
+        if rows[i].tag != tag {
+            both = tag == codec::CASE;
+            return Err(CodecError::Hidden);
         }
-        if code == codec::CASE {
-            let mut r = codec::BitReader::new(pos + 5);
-            let mut is_hidden = || {
-                codec::decode_natural(&mut r, data)
-                    .ok()
-                    .and_then(|d| i.checked_sub(d as usize))
-                    .and_then(|k| rows.get(k))
-                    .is_some_and(|n| n.tag == codec::HIDDEN)
-            };
-            both = is_hidden() && is_hidden();
-        }
-        Err(CodecError::Hidden)
+        Ok(())
     });
     both
 }
@@ -152,9 +124,14 @@ fn both_hidden(data: &[u8], rows: &[codec::WireNode], profile: Profile) -> bool 
 #[test]
 fn first_invalid_hidden_edge_wins() {
     crate::types::Context::with_context(|ctx| {
-        for take in [true, false] {
+        for (unary, take) in [(false, true), (false, false), (true, false), (true, true)] {
             let data = write_to_vec(|w| {
-                encode::encode_natural(if take { 3 } else { 2 }, w)?;
+                encode::encode_natural(2 + 2 * usize::from(unary) + usize::from(take), w)?;
+                if unary {
+                    w.write_bits_be(u64::from(codec::UNIT), 5)?;
+                    w.write_bits_be(u64::from(UNARY_DISCONNECT), 5)?;
+                    encode::encode_natural(1, w)?;
+                }
                 w.write_bits_be(u64::from(codec::HIDDEN >> 1), 4)?;
                 encode::encode_hash(&[0; 32], w)?;
                 if take {
