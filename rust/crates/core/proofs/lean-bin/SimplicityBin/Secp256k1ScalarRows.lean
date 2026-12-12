@@ -82,8 +82,9 @@ private theorem bodies : Body product ∧ Body first ∧ Body second := by
   all_goals
     intro s0 sf hp ha hc h_run
     obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := hp
-    simp (config := {decide := true}) only [Cached, true_implies, false_implies, product, first, second, foldPass, dest, source, g, w32, read_pc, read_err,
-      BitVec.ofNat_eq_ofNat] at h_s0_pc h_s0_err ha hc ⊢
+    simp (config := {decide := true}) only [Cached, true_implies, false_implies, product, first,
+      second, foldPass, dest, source, g, w32, read_pc, read_err, BitVec.ofNat_eq_ofNat]
+      at h_s0_pc h_s0_err ha hc ⊢
     sym_n 29 at s0
     simp only [memory_rules] at *
     refine ⟨by sym_regs [scratch, volatile], ?_⟩
@@ -105,17 +106,6 @@ theorem kernels : Kernel product ∧ Kernel first ∧ Kernel second := by
     ⟨bodies.2.1, by decide, fun _ hp hc he => text_program.stepi_eq_0x12b70 hp hc he, ?_⟩,
     ⟨bodies.2.2, by decide, fun _ hp hc he => text_program.stepi_eq_0x12c30 hp hc he, ?_⟩⟩
   all_goals intros; simp only [product, first, second, foldPass, w32, state_simp_rules, minimal_theory]
-
-private theorem row (s x : Limbs) (d : BitVec 32) :
-    (mac s x d).1.a.toNat + 2^32 * val (Secp256k1Mul.shift (mac s x d)) = val s + d.toNat * val x := by
-  obtain ⟨ht, hv⟩ := addRow_val s x d; unfold mac; rw [← hv]
-  simp only [Secp256k1Mul.shift, val, toNat_setWidth, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt ht d.isLt)]; omega
-
-private theorem row_read {a : A} (ha : mem_legal' a 36) (z : Limbs × A) (m : Memory) :
-    Memory.read_bytes 4 a (writeRow a z m) = z.1.a ∧ load (a + 4#64) (writeRow a z m) = Secp256k1Mul.shift z := by
-  mem_simp [writeRow, load, Secp256k1Mul.shift, BitVec.add_assoc, BitVec.reduceAdd,
-    rdn_wr_disj ha, rdn_wr_disj_a ha, rd4_wr8_lo ha, rd4_wr8_hi ha, rd4_wr8_lo_a ha,
-    rd4_wr8_hi_a ha, read_bytes_write_bytes_self, true_and]
 
 theorem digits_frame {p q : A} {s t : ArmState} {k n : Nat}
     (h : Unchanged p k s t) (hs : mem_separate' q (4*n) p k) : digits n q t.mem = digits n q s.mem := by
@@ -169,14 +159,14 @@ private theorem step (k : Kernel c) (hn : n + 1 ≤ c.count) (h : Ready c (n+1) 
     by rw [ht, k.pc, lhs], by rw [ht, g, r_of_w_different (by simp)]; exact src, ?_, ?_⟩
   · intro hidx
     have heq : g 15 t = g 15 u := by rw [ht, g, r_of_w_different (by decide)]
-    rw [heq, cache hidx, mem, hm, (row_read ha _ _).2]
+    rw [heq, cache hidx, mem, hm, (Secp256k1Mul.row_read ha _ _).2]
     simp only [Secp256k1Mul.shift]
     have bound (a b : Limbs) (d : BitVec 32) : (mac a b d).2 = setWidth 64 (setWidth 32 (mac a b d).2) := by
       have := (addRow_val a b d).1; have := d.isLt
       apply BitVec.eq_of_toNat_eq; simp only [mac, toNat_setWidth]; omega
     exact bound _ _ _
-  · intro l a hd; rw [mem, hm]; mem_simp [writeRow, rdn_wr_sep_a hd, rdn_wr_sep_ab hd, Nat.le_refl]
-  · rw [mem, hm, (row_read ha _ _).1, (row_read ha _ _).2, row]
+  · intro l a hd; rw [mem, hm]; exact Secp256k1Mul.row_frame hd _ _
+  · rw [mem, hm, (Secp256k1Mul.row_read ha _ _).1, (Secp256k1Mul.row_read ha _ _).2, Secp256k1Mul.row_val]
 
 /-- The remaining rows add the unread multiplier times the loop invariant
 multiplicand to the current eight-word window. -/
@@ -189,7 +179,8 @@ theorem rows (k : Kernel c) (hn : n ≤ c.count) (h : Ready c n p q s)
   | zero =>
     replace hr : t = s := hr
     subst t
-    exact ⟨h.entry, ⟨rfl, rfl, fun _ _ => rfl⟩, rfl, fun _ _ _ => rfl, by rw [show 0 + 8 = 8 by rfl, digits_eight, digits, Nat.zero_mul, Nat.add_zero]⟩
+    exact ⟨h.entry, ⟨rfl, rfl, fun _ _ => rfl⟩, rfl, fun _ _ _ => rfl,
+      by rw [show 0 + 8 = 8 by rfl, digits_eight, digits, Nat.zero_mul, Nat.add_zero]⟩
   | succ n ih =>
     rw [Nat.mul_succ, Nat.add_comm, run_plus] at hr
     have hl := hs.omega_def

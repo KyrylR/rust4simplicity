@@ -38,6 +38,7 @@ SECTIONS {
     *(.text.r4s_fe_multiply_beta) *(.text.r4s_scalar_multiply)
     *(.text.r4s_scalar_square) *(.text.r4s_scalar_multiply_lambda)
     *(.text.r4s_gej_rescale)
+    *(.text._RNvNtNt*15simplicity_core4jets15secp256k1_arith15scalar_multiply)
     *(.text .text.*)
   } :text
   . = 0x20000;

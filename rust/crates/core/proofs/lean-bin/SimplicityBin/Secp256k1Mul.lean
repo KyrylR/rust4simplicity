@@ -23,7 +23,7 @@ def mac (s x : Limbs) (digit : BitVec 32) : Limbs × BitVec 64 :=
 def shift (z : Limbs × BitVec 64) : Limbs :=
   ⟨z.1.b, z.1.c, z.1.d, z.1.e, z.1.f, z.1.g, z.1.h, setWidth 32 z.2⟩
 
-private theorem row_val (s x : Limbs) (d : BitVec 32) :
+theorem row_val (s x : Limbs) (d : BitVec 32) :
     (mac s x d).1.a.toNat + 2^32 * val (shift (mac s x d)) = val s + d.toNat * val x := by
   obtain ⟨ht, hv⟩ := addRow_val s x d; unfold mac; rw [← hv]
   simp only [shift, val, toNat_setWidth, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt ht d.isLt)]; omega
@@ -210,26 +210,32 @@ private theorem zero_read {a : BitVec 64} (ha : mem_legal' a 16) (m : Memory)
   have h : mem_subset' (a + i) 4 a 16 := by have := ha.omega_def; constructor <;> (try simp only [mem_legal']) <;> bv_omega
   rw [Memory.read_bytes_write_bytes_eq_of_mem_subset' h]; simp [BitVec.extractLsBytes]
 
-private theorem initial_zero (e : ArmState) (h : mem_legal' (frameBase e) 96) :
-    load (frameBase e) (initial e) = zero := by
-  have h0 : mem_legal' (frameBase e) 16 := by mem_omega
-  have h1 : mem_legal' (frameBase e + 16#64) 16 := by mem_omega
-  have hz {a : BitVec 64} (ha : mem_legal' a 16) (m : Memory) :
-      Memory.read_bytes 4 a (Memory.write_bytes 16 a 0#128 m) = 0#32 := by
-    simpa only [BitVec.add_zero] using zero_read ha m 0#64 (by decide)
-  mem_simp [load, initial, zero, rdn_wr_disj_b h, hz h0, zero_read h0, hz h1]
+theorem zero_load {p : BitVec 64} {n : Nat} (hp : mem_legal' p n) (hn : 32 ≤ n := by decide)
+    (m : Memory) :
+    load p (Memory.write_bytes 16 p 0#128 (Memory.write_bytes 16 (p + 16#64) 0#128 m)) = zero := by
+  have h32 : mem_legal' p 32 := by have := hp.omega_def; apply mem_legal'.of_omega; omega
+  have h0 : mem_legal' p 16 := by mem_omega
+  have h1 : mem_legal' (p + 16#64) 16 := by mem_omega
+  have hz {a : BitVec 64} (ha : mem_legal' a 16) (mem : Memory) :
+      Memory.read_bytes 4 a (Memory.write_bytes 16 a 0#128 mem) = 0#32 := by
+    simpa only [BitVec.add_zero] using zero_read ha mem 0#64 (by decide)
+  mem_simp [load, zero, rdn_wr_disj_b h32, hz h0, zero_read h0, hz h1]
   rw [show 20#64 = 16#64 + 4#64 by decide, show 24#64 = 16#64 + 8#64 by decide,
     show 28#64 = 16#64 + 12#64 by decide, ← BitVec.add_assoc, ← BitVec.add_assoc, ← BitVec.add_assoc,
     zero_read h1 _ _ (by decide), zero_read h1 _ _ (by decide), zero_read h1 _ _ (by decide)]
   rfl
 
-private theorem row_read {a : BitVec 64} (ha : mem_legal' a 36) (z : Limbs × BitVec 64) (m : Memory) :
+private theorem initial_zero (e : ArmState) (h : mem_legal' (frameBase e) 96) :
+    load (frameBase e) (initial e) = zero :=
+  zero_load h (by decide) _
+
+theorem row_read {a : BitVec 64} (ha : mem_legal' a 36) (z : Limbs × BitVec 64) (m : Memory) :
     Memory.read_bytes 4 a (writeRow a z m) = z.1.a ∧ load (a + 4#64) (writeRow a z m) = shift z := by
   mem_simp [writeRow, load, shift, BitVec.add_assoc, BitVec.reduceAdd,
     rdn_wr_disj ha, rdn_wr_disj_a ha, rd4_wr8_lo ha, rd4_wr8_hi ha, rd4_wr8_lo_a ha,
     rd4_wr8_hi_a ha, read_bytes_write_bytes_self, true_and]
 
-private theorem row_frame {a p : BitVec 64} {n : Nat} (hd : mem_separate' p n a 36)
+theorem row_frame {a p : BitVec 64} {n : Nat} (hd : mem_separate' p n a 36)
     (z : Limbs × BitVec 64) (m : Memory) :
     Memory.read_bytes n p (writeRow a z m) = Memory.read_bytes n p m := by
   mem_simp [writeRow, rdn_wr_sep_a hd, rdn_wr_sep_ab hd, Nat.le_refl]

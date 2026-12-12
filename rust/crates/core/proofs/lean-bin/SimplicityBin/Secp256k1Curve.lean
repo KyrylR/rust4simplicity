@@ -259,20 +259,7 @@ private theorem last_test (s0 sf : ArmState) (h : Live (.single .curve) e s0 0x1
 
 /-! ## Decoding, constants, and public contracts -/
 
-def normGe (a : Ge) : Ge := (feNorm a.1, feNorm a.2)
-def normGej (a : Gej) : Gej := (normGe a.1, feNorm a.2)
-def input (s : ArmState) := point (reg 0 s) s.mem
 def output (e t : ArmState) := point (reg 1 e) t.mem
-
-theorem read_word (m : Memory) (p : Addr) : SecpJet.read (SecpJet.write (word m p)) = word m p := by
-  unfold SecpJet.read SecpJet.write; rw [(Ty.wordEquiv 8).right_inv, BitVec.toNat_ofNat]
-  exact Nat.mod_eq_of_lt (val_lt _)
-
-theorem decode_ge (m : Memory) (p : Addr) : CurveJet.affine (CurveJet.putGe (affine p m)) = normGe (affine p m) := by
-  simp only [CurveJet.affine, CurveJet.putGe, CurveJet.field, affine, read_word, normGe]
-
-theorem decode_gej (e : ArmState) : CurveJet.jacobian (CurveJet.putGej (input e)) = normGej (input e) := by
-  simp only [CurveJet.jacobian, CurveJet.putGej, CurveJet.field, input, point, decode_ge, read_word, normGej]
 
 theorem bit_read (b : Bool) : (bit b != 0#64) = b := by cases b <;> rfl
 def asLimbs (h : Hash256) : Limbs := ⟨h.w0, h.w1, h.w2, h.w3, h.w4, h.w5, h.w6, h.w7⟩
@@ -286,10 +273,6 @@ private theorem seven (hp : Pre .curve e) : initial (.single .curve) e (lit 15) 
 private theorem halves (hp : Pre .dbl e) : initial (.single .dbl) e (lit 14) = (secpP + 3) / 2 :=
   (literal_rodata hp.image 448 (by decide)).trans (by decide +kernel)
 private theorem neg_norm (x : Nat) : feNeg (feNorm x) = feNeg x := by simp only [feNeg, feNorm, Nat.mod_mod]
-
-theorem sq_norm (x : Nat) : feSqr (feNorm x) = feSqr x := by simp only [feSqr, feNorm, Nat.mul_mod_mod, Nat.mod_mul_mod]
-theorem mul_norm_left (x y : Nat) : feMul (feNorm x) y = feMul x y := by simp only [feMul, feNorm, Nat.mod_mul_mod]
-theorem mul_norm_right (x y : Nat) : feMul x (feNorm y) = feMul x y := by simp only [feMul, feNorm, Nat.mul_mod_mod]
 
 theorem r4s_gej_negate_correct (e t : ArmState) (hp : Pre .neg e) (hr : t = run 218 e) :
     Post .neg e t ∧ output e t = Secp.gejNegate (normGej (input e)) ∧
@@ -423,35 +406,11 @@ theorem r4s_gej_double_correct (e t : ArmState) (hp : Pre .dbl e) (hr : t = run 
     congrArg (fun a => some (CurveJet.putGej a)) ((congrArg Secp.gejDouble (decode_gej e)).trans res.2.symm),
     fun hi => by rw [res.2, Secp.gejDouble, ite_eq_left hi]; rfl⟩
 
-/-! ## Shared point storage and parametric entry witnesses -/
-
-def put (p : Addr) (x y z : Limbs) (m : Memory) :=
-  store p x (store (p + 32#64) y (store (p + 64#64) z m))
-
-theorem put_loads {p : Addr} (hp : mem_legal' p 96) (x y z : Limbs) (mem : Memory) :
-    load p (put p x y z mem) = x ∧ load (p + 32#64) (put p x y z mem) = y ∧
-      load (p + 64#64) (put p x y z mem) = z := by
-  have hyx : mem_separate' (p + 32#64) 32 p 32 := by mem_omega
-  have hzx : mem_separate' (p + 64#64) 32 p 32 := by mem_omega
-  have hzy : mem_separate' (p + 64#64) 32 (p + 32#64) 32 := by mem_omega
-  have here {p : Addr} (h : mem_legal' p 32) (x : Limbs) (m : Memory) : load p (store p x m) = x :=
-    load_stores h _ x.a x.b x.c x.d x.e x.f x.g x.h
-  exact ⟨by rw [put, here hyx.hb], by rw [put, load_other hyx, here hyx.ha],
-    by rw [put, load_other hzx, load_other hzy, here hzx.ha]⟩
-
-theorem put_frame {p q : Addr} {n : Nat} (h : mem_separate' q n p 96) (x y z : Limbs) (mem : Memory) :
-    Memory.read_bytes n q (put p x y z mem) = Memory.read_bytes n q mem := by
-  have sep (i : Nat) (hi : i + 32 ≤ 96) := separate_sub h (slice h.hb i 32 (by decide) hi)
-  have h0 := sep 0 (by decide); rw [show off 0 = 0#64 by rfl, BitVec.add_zero] at h0
-  rw [put, store, stp4_seq_frame _ _ _ _ h0, store, stp4_seq_frame _ _ _ _ (sep 32 (by decide)),
-    store, stp4_seq_frame _ _ _ _ (sep 64 (by decide))]
+/-! ## Parametric entry witnesses -/
 
 theorem rodata_mem_loaded {e : ArmState}
     (h : ∀ i < rodata_size, read_mem_bytes 1 (rodata_base + off i) e = Memory.read_bytes 1 (rodata_base + off i) rodataMem) :
     RodataLoaded e := rodataLoaded_of_mem h
-
-def Coordinates (e : ArmState) (x y z : Limbs) :=
-  load (reg 0 e) e.mem = x ∧ load (reg 0 e + 32#64) e.mem = y ∧ load (reg 0 e + 64#64) e.mem = z
 
 private theorem inputs (pc : Addr) (x y z : Limbs) :
     ∃ e, Entry text_program pc e ∧ RodataLoaded e ∧ Coordinates e x y z ∧

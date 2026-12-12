@@ -123,6 +123,48 @@ def Restored (e s : ArmState) (pc : Addr) : Prop :=
 def affine (a : Addr) (m : Memory) : Ge := (word m a, word m (a + 32#64))
 def point (a : Addr) (m : Memory) : Gej := (affine a m, word m (a + 64#64))
 
+def normGe (a : Ge) : Ge := (feNorm a.1, feNorm a.2)
+def normGej (a : Gej) : Gej := (normGe a.1, feNorm a.2)
+def input (s : ArmState) := point (reg 0 s) s.mem
+
+theorem read_word (m : Memory) (p : Addr) : SecpJet.read (SecpJet.write (word m p)) = word m p := by
+  unfold SecpJet.read SecpJet.write; rw [(Ty.wordEquiv 8).right_inv, BitVec.toNat_ofNat]
+  exact Nat.mod_eq_of_lt (val_lt _)
+
+theorem decode_ge (m : Memory) (p : Addr) : CurveJet.affine (CurveJet.putGe (affine p m)) = normGe (affine p m) := by
+  simp only [CurveJet.affine, CurveJet.putGe, CurveJet.field, affine, read_word, normGe]
+
+theorem decode_gej (e : ArmState) : CurveJet.jacobian (CurveJet.putGej (input e)) = normGej (input e) := by
+  simp only [CurveJet.jacobian, CurveJet.putGej, CurveJet.field, input, point, decode_ge, read_word, normGej]
+
+theorem sq_norm (x : Nat) : feSqr (feNorm x) = feSqr x := by simp only [feSqr, feNorm, Nat.mul_mod_mod, Nat.mod_mul_mod]
+theorem mul_norm_left (x y : Nat) : feMul (feNorm x) y = feMul x y := by simp only [feMul, feNorm, Nat.mod_mul_mod]
+theorem mul_norm_right (x y : Nat) : feMul x (feNorm y) = feMul x y := by simp only [feMul, feNorm, Nat.mul_mod_mod]
+
+def put (p : Addr) (x y z : Limbs) (m : Memory) :=
+  store p x (store (p + 32#64) y (store (p + 64#64) z m))
+
+theorem put_loads {p : Addr} (hp : mem_legal' p 96) (x y z : Limbs) (mem : Memory) :
+    load p (put p x y z mem) = x ∧ load (p + 32#64) (put p x y z mem) = y ∧
+      load (p + 64#64) (put p x y z mem) = z := by
+  have hyx : mem_separate' (p + 32#64) 32 p 32 := by mem_omega
+  have hzx : mem_separate' (p + 64#64) 32 p 32 := by mem_omega
+  have hzy : mem_separate' (p + 64#64) 32 (p + 32#64) 32 := by mem_omega
+  have here {p : Addr} (h : mem_legal' p 32) (x : Limbs) (m : Memory) : load p (store p x m) = x :=
+    load_stores h _ x.a x.b x.c x.d x.e x.f x.g x.h
+  exact ⟨by rw [put, here hyx.hb], by rw [put, load_other hyx, here hyx.ha],
+    by rw [put, load_other hzx, load_other hzy, here hzx.ha]⟩
+
+theorem put_frame {p q : Addr} {n : Nat} (h : mem_separate' q n p 96) (x y z : Limbs) (mem : Memory) :
+    Memory.read_bytes n q (put p x y z mem) = Memory.read_bytes n q mem := by
+  have sep (i : Nat) (hi : i + 32 ≤ 96) := separate_sub h (slice h.hb i 32 (by decide) hi)
+  have h0 := sep 0 (by decide); rw [show off 0 = 0#64 by rfl, BitVec.add_zero] at h0
+  rw [put, store, stp4_seq_frame _ _ _ _ h0, store, stp4_seq_frame _ _ _ _ (sep 32 (by decide)),
+    store, stp4_seq_frame _ _ _ _ (sep 64 (by decide))]
+
+def Coordinates (e : ArmState) (x y z : Limbs) :=
+  load (reg 0 e) e.mem = x ∧ load (reg 0 e + 32#64) e.mem = y ∧ load (reg 0 e + 64#64) e.mem = z
+
 namespace Calls
 
 -- Index by arity so a binary contract cannot be used for a unary entry.

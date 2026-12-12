@@ -1,4 +1,5 @@
-import SimplicityBin.Secp256k1Curve
+import SimplicityBin.Secp256k1Calls
+import SimplicityCore.Spec.Jets.Core
 
 /-! # Linked Jacobian rescaling
 
@@ -279,7 +280,7 @@ theorem r4s_gej_rescale_correct (e t : ArmState) (hp : Pre e) (hr : t = run 2052
     read_mem_bytes 96 (reg 0 e) t = read_mem_bytes 96 (reg 0 e) e ∧
     read_mem_bytes 32 (reg 1 e) t = read_mem_bytes 32 (reg 1 e) e ∧
     point (reg 2 e) t.mem = Secp.gejRescale (normGej (input e)) (feNorm (arg e 1)) ∧
-    CurveJet.eval .gejRescale (CurveJet.putGej (input e), SecpJet.write (arg e 1)) =
+    CoreJet.eval (.curve .gejRescale) (CurveJet.putGej (input e), SecpJet.write (arg e 1)) =
       some (CurveJet.putGej (point (reg 2 e) t.mem)) := by
   obtain ⟨ret, frame, v⟩ := coordinates e t hp hr
   have same (n p) (ho : mem_separate' p n (reg 2 e) 96) (hs : mem_separate' p n (stack e 192) 192) :
@@ -287,7 +288,7 @@ theorem r4s_gej_rescale_correct (e t : ArmState) (hp : Pre e) (hr : t = run 2052
   exact ⟨ret, fun n p h => same n p (h.get 0 1) (h.get 0 2),
     same _ _ (hp.sep.get 4 2) (hp.sep.get 4 3), same _ _ (hp.sep.get 5 2) (hp.sep.get 5 3),
     same _ _ (hp.sep.get 0 2) (hp.sep.get 0 3), same _ _ (hp.sep.get 1 2) (hp.sep.get 1 3), v,
-    by simp only [CurveJet.eval, decode_gej, CurveJet.field, read_arg, v]⟩
+    by simp only [CoreJet.eval, CurveJet.eval, decode_gej, CurveJet.field, read_arg, v]⟩
 
 theorem r4s_gej_rescale_pre_satisfiable (x y z c : Limbs) :
     ∃ e, Pre e ∧ Coordinates e x y z ∧ load (reg 1 e) e.mem = c := by

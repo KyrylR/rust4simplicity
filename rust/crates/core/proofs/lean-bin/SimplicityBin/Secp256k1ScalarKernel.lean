@@ -10,7 +10,7 @@ namespace SimplicityBin.Secp256k1ScalarMul
 
 open BitVec Simplicity SimplicityBin.Program.Sha256 SimplicityBin.Secp256k1Arith
 open SimplicityBin.SHA256
-open SimplicityBin.Secp256k1Mul (scratch zero)
+open SimplicityBin.Secp256k1Mul (scratch zero zero_load)
 
 set_option maxRecDepth 8192
 set_option maxHeartbeats 1000000
@@ -20,24 +20,6 @@ def cnAddr : A := 0x20280
 
 def low (p : A) (m : Memory) := val (load p m)
 def high (p : A) (m : Memory) := low (p + 32#64) m
-
-private theorem zeros {p : A} (hp : mem_legal' p 224) (m : Memory) :
-    load p (Memory.write_bytes 16 p 0#128 (Memory.write_bytes 16 (p + 16#64) 0#128 m)) = zero := by
-  have read {a : A} (ha : mem_legal' a 16) (mem : Memory) (i : A) (hi : i.toNat + 4 ≤ 16) :
-      Memory.read_bytes 4 (a + i) (Memory.write_bytes 16 a 0#128 mem) = 0#32 := by
-    have h : mem_subset' (a + i) 4 a 16 := by
-      have := ha.omega_def; constructor <;> (try simp only [mem_legal']) <;> bv_omega
-    rw [Memory.read_bytes_write_bytes_eq_of_mem_subset' h]; simp [BitVec.extractLsBytes]
-  have h0 : mem_legal' p 16 := by mem_omega
-  have h1 : mem_legal' (p + 16#64) 16 := by mem_omega
-  have hz {a : A} (ha : mem_legal' a 16) (mem : Memory) :
-      Memory.read_bytes 4 a (Memory.write_bytes 16 a 0#128 mem) = 0#32 := by
-    simpa only [BitVec.add_zero] using read ha mem 0#64 (by decide)
-  mem_simp [load, zero, rdn_wr_disj_b hp, hz h0, read h0, hz h1]
-  rw [show 20#64 = 16#64 + 4#64 by decide, show 24#64 = 16#64 + 8#64 by decide,
-    show 28#64 = 16#64 + 12#64 by decide, ← BitVec.add_assoc, ← BitVec.add_assoc, ← BitVec.add_assoc,
-    read h1 _ _ (by decide), read h1 _ _ (by decide), read h1 _ _ (by decide)]
-  rfl
 
 def Saved (e : ArmState) (m : Memory) : Prop :=
   Memory.read_bytes 16 (stack e 224 + 192#64) m = g 21 e ++ g 22 e ∧
@@ -62,12 +44,13 @@ private theorem start (s0 sf : ArmState) (hp : WritePre text_program entry_scala
     (∀ f, f ∉ scratch → r f sf = r f s0) ∧ Saved s0 sf.mem ∧ Unchanged (stack s0 224) 224 s0 sf := by
   obtain ⟨⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩, hx, _⟩ := hp
   have h := hx.hb
-  simp (config := {decide := true}) only [Cached, false_implies, and_true, Prepared, product, g, stack, read_pc, read_err, entry_scalar_multiply, w32,
-    BitVec.ofNat_eq_ofNat, Saved, Unchanged] at h_s0_pc h_s0_err h hx ⊢
+  simp (config := {decide := true}) only [Cached, false_implies, and_true, Prepared, product, g,
+    stack, read_pc, read_err, entry_scalar_multiply, w32, BitVec.ofNat_eq_ofNat, Saved, Unchanged]
+    at h_s0_pc h_s0_err h hx ⊢
   sym_n 13
   case h_s1_sp_aligned => exact sp_aligned_sub h_s0_sp_aligned _ (by decide)
   simp only [memory_rules] at *
-  mem_simp [zeros h, rdn_wr_disj h, rdn_wr_disj_b h, read_bytes_write_bytes_self, true_and,
+  mem_simp [zero_load h (by decide), rdn_wr_disj h, rdn_wr_disj_b h, read_bytes_write_bytes_self, true_and,
     rdn_wr_sep hx, rdn_wr_sep_a hx, ldp_lo hx.ha, ldp_hi hx.ha, ldp_lo_a hx.ha, ldp_hi_a hx.ha,
     BitVec.reduceAdd]
   exact ⟨rfl, by sym_regs [scratch, volatile], fun _ _ hd => by
@@ -88,13 +71,15 @@ private theorem preps : Prep first 0x12aac 0#64 64#64 20 ∧ Prep second 0x12b74
   all_goals obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := hp
   case' left =>
     clear hc
-    simp (config := {decide := true}) only [Cached, true_implies, Prepared, Stable, Unchanged, first, foldPass, g, w32, read_pc, read_err, cnAddr,
-      BitVec.ofNat_eq_ofNat] at h_s0_pc h_s0_err ha ⊢
+    simp (config := {decide := true}) only [Cached, true_implies, Prepared, Stable, Unchanged,
+      first, foldPass, g, w32, read_pc, read_err, cnAddr, BitVec.ofNat_eq_ofNat]
+      at h_s0_pc h_s0_err ha ⊢
     sym_n 20
   case' right =>
     have h9 := hc rfl
-    simp (config := {decide := true}) only [Cached, true_implies, Prepared, Stable, Unchanged, second, foldPass, g, w32, read_pc, read_err, cnAddr,
-      BitVec.ofNat_eq_ofNat] at h_s0_pc h_s0_err ha h9 ⊢
+    simp (config := {decide := true}) only [Cached, true_implies, Prepared, Stable, Unchanged,
+      second, foldPass, g, w32, read_pc, read_err, cnAddr, BitVec.ofNat_eq_ofNat]
+      at h_s0_pc h_s0_err ha h9 ⊢
     sym_n 18
     try simp only [h9]
   all_goals
