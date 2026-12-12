@@ -13,7 +13,7 @@ namespace SimplicityCore.Verification.Codec
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 4096
 
-section -- CodecOrder
+section -- Canonical postorder
 private abbrev Stack := Slice Std.U32
 private def Ordered (l : List WireNode) := Postorder l 0 [l.length - 1] l.length
 private def frame (i e : Nat) := u32 (4 * i + e)
@@ -221,7 +221,7 @@ theorem decode_wire_dag_sound {d mode network wire hidden used hidden'}
     ValidWireDag (records w count.val) ∧ WordSpans d w count.val := decode_profile_sound (network := .Core network) run
 end
 
-section -- CodecEncode
+section -- Encoder soundness and roundtrip
 section
 variable {d out : Bytes} {r : codec.BitReader}
 

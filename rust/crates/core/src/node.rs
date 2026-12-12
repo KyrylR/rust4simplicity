@@ -19,10 +19,10 @@
 //! error a push leaves `node_len` and the live prefix `[0, node_len)`
 //! unchanged.
 //!
-//! Every function is written for Hax/Charon/Aeneas extraction and binary-level
-//! verification: every slice index is guarded immediately before access, and
-//! there are no iterators, closures, recursion, `?`, `unwrap`, or heap
-//! allocation.
+//! Every function is written for Hax/Charon/Aeneas extraction: every slice
+//! index is guarded immediately before access, and there are no iterators,
+//! closures, recursion, `?`, `unwrap`, or heap allocation. Track B shares
+//! `#[repr(C)]` [`Node`] layout for `r4s_total_cells`; pushes are Track A only.
 
 #![forbid(unsafe_code)]
 #![allow(
@@ -889,8 +889,8 @@ pub fn node_push_word(
 /// identifier `jet_id`, and CMR `jet_cmr`, which is also its IMR and AMR
 /// (`Imr::jet`, `Amr::jet`).
 ///
-/// This low-level primitive leaves the correspondence between arrow, ID and
-/// CMR unchecked. For core jets use [`crate::jets::core::node_push_core_jet`].
+/// Leaves the arrow/ID/CMR correspondence unchecked. For checked pushes use
+/// [`crate::jets::core::node_push_core_jet`], [`crate::jets::bitcoin::node_push_bitcoin_jet`], or [`crate::jets::elements::node_push_elements_jet`].
 pub fn node_push_jet(
     tys: &[TyEntry],
     tmrs: &[[u8; 32]],

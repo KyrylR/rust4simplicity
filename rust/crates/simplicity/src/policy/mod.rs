@@ -2,7 +2,7 @@
 
 //! # Function-like Expression Language
 //! This language is similar to policy language in miniscript, but
-//! whose target is simplicity instead of bitcoin Script. Policy
+//! whose target is Simplicity instead of Bitcoin Script.
 //!
 //! # Simplicity Script Policies
 //!

@@ -15,7 +15,7 @@ namespace SimplicityCore.Verification.Codec
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 4096
 
-section -- CodecBits
+section -- Bit cursors
 abbrev Bytes := Slice Std.U8
 
 def u32 (n : Nat) : Std.U32 := ⟨BitVec.ofNat 32 n⟩
@@ -210,7 +210,7 @@ theorem put_field (v : Std.U32) (hn : n ≤ 32) (h : Room d p n) :
   exact ⟨e, by simp only [codec.BitWriter.put, writer, Bool.false_eq_true, ↓reduceIte, hle, he, bind_tc_ok]; rfl, hw⟩
 end
 
-section -- CodecNatural
+section -- Elias-like naturals
 variable {d : Bytes} {p v n : Nat}
 
 theorem read_bit {b : Bool} (h : Reads d p [b]) :
@@ -385,7 +385,7 @@ theorem natural_roundtrip (x : Std.U32) (hv : 1 ≤ x.val) (hu : x.val ≤ 2^31 
   exact ⟨out, _, he, by rw [decode_natural_refines hv hu hw.reads, ← eq32 (x := x) rfl]⟩
 end
 
-section -- CodecWord
+section -- Streaming word CMRs
 open SimplicityCore.Verification.Merkle SimplicityCore.Verification.Sha256
 open Simplicity (Hash256 Ty)
 open Simplicity.Merkle

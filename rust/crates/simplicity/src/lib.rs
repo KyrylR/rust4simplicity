@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! Safe Rust bindings for Simplicity programs.
+//! Safe Rust API for building, encoding, pruning, and executing Simplicity programs.
 //!
-//! This crate adapts the CC0 Rust API of rust-simplicity 0.10.0
-//! (2ed747435aae3702167828fd6d4f109751b44cf2) to simplicity-core.
-//! Use the network environment’s `verify_spend` for consensus checks.
+//! This crate adapts the CC0 Rust API of `rust-simplicity` 0.10.0
+//! (`2ed747435aae3702167828fd6d4f109751b44cf2`) onto the Lean-verified `simplicity-core`
+//! engine. High-level adapters, policies, and the tail-call spend evaluator sit outside
+//! the Lean proofs. Use the network environment's `verify_spend` for consensus checks.
 //!
 //! # Nodes
 //!

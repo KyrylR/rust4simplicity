@@ -24,14 +24,14 @@
 //! `max_steps` call steps, so it terminates on any input, including cyclic
 //! arenas.
 //!
-//! A `jet` node runs jet `aux0` ([`crate::jets::core`]) on the cells at
-//! the read cursor, which it leaves in place, and writes its output at the
-//! write cursor, as `BitMachine::exec_jet` does upstream.
+//! A `jet` node dispatches jet `aux0` in the active Core, Bitcoin, or Elements
+//! profile on the cells at the read cursor (left in place) and writes its
+//! output at the write cursor, as `BitMachine::exec_jet` does upstream.
 //!
-//! Every function is written for Hax/Charon/Aeneas extraction and binary-level
-//! verification: every slice index is guarded immediately before access, and
-//! there are no iterators, closures, recursion, generics, `?`, `unwrap`, or
-//! heap allocation.
+//! Functions follow the Hax/Charon/Aeneas extraction style (guarded slice
+//! indices, no iterators, closures, recursion, generics, `?`, `unwrap`, or
+//! allocation); Track B verifies [`get_bit`] and [`set_bit`] in machine code,
+//! while full machine execution is proved at the extracted Rust level.
 
 #![forbid(unsafe_code)]
 #![allow(

@@ -1,6 +1,6 @@
-//! Principal typing and construction of the executable arena. All storage
-//! belongs to the caller. Only lengths returned on success publish a prefix.
-//! The wire program doubles as the immutable word buffer.
+//! Type inference (targeting principal types) and arena construction. Proofs
+//! establish concrete typing soundness and canonical interning; all storage is
+//! caller-owned, only returned lengths publish a prefix, and program bytes serve words.
 
 #![allow(
     clippy::question_mark,

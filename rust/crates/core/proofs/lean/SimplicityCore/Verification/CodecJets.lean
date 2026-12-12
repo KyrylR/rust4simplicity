@@ -15,7 +15,7 @@ namespace SimplicityCore.Verification.Codec
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 4096
 
-section -- CodecInput
+section -- Bitstream consumption
 section
 variable {d : Bytes} {r s t : codec.BitReader} {x n : Std.U32} {xs ys : List Bool}
 
@@ -183,7 +183,7 @@ theorem decode_natural_sound (he : codec.decode_natural r d = ok (.Ok x, s)) :
 end
 end
 
-section -- CodecJets & CodecJetInput
+section -- Core jet table search
 private def atRow (i : Std.U32) : Std.U32 := codec.PATHS.val[i.val]?.getD core.num.U32.MAX
 private def row (i : JetId) := atRow (UScalar.cast .U32 (codec.BY_ID.val[i.val]'(by rw [codec.BY_ID.property]; exact i.isLt)))
 private def mid (lo hi : Std.U32) : Std.U32 := ⟨(lo.bv + hi.bv).ushiftRight 1⟩

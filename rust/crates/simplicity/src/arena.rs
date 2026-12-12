@@ -179,7 +179,7 @@ impl<'a> Arena<'a> {
         Ok(a)
     }
 
-    /// Re-infer the wire program at the spend boundary so core checks roots and principal types.
+    /// Re-infer the wire program at the spend boundary so core checks roots and concrete types.
     #[cfg(feature = "bitcoin")]
     pub fn spend<J: jet::Jet>(program: &'a RedeemNode) -> Result<Self, crate::SpendError> {
         use crate::SpendError::InvalidProgram;

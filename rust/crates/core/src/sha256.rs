@@ -1,9 +1,9 @@
 //! FIPS 180-4 SHA-256 compression and the BIP-340 tagged-midstate helpers used
 //! by Simplicity's Merkle roots (TMR, CMR, IMR, IHR, AMR).
 //!
-//! Every function is written for Hax/Charon/Aeneas extraction: fixed-size
-//! arrays, indexed `while` loops, and wrapping `u32` arithmetic only. There are
-//! no iterators, closures, recursion, or fallible conversions.
+//! The extracted path uses fixed-size arrays, indexed `while` loops, and
+//! wrapping `u32` arithmetic (no iterators, closures, recursion, or fallible
+//! conversions). `#[cfg(not(hax))]` in-place helpers below support Track B.
 //!
 //! The 64-byte block layouts of [`compress_half`] and
 //! [`compress_weight_then_32`] match `MidstateExt::update_0_then_32` and

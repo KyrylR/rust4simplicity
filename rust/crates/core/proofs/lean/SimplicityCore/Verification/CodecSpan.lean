@@ -13,7 +13,7 @@ namespace SimplicityCore.Verification.Codec
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 4096
 
-section -- CodecHash
+section -- Bit-granular hashing
 open SimplicityCore.Verification.Sha256
 open Simplicity.Merkle Simplicity.SHA256
 
@@ -214,7 +214,7 @@ theorem Buffered.finish (hbuf : Buffered bits h) (hl : bits.length+1 < 2^32) :
   rw [ho, hs, ha, ← hb', ← hblock, ← List.append_nil (toBytesList block), absorb_block _ _ _ (by simp), List.append_nil]; rfl
 end
 
-section -- CodecSpan
+section -- Span copying and hidden digests
 open SimplicityCore.Verification.Sha256
 open Simplicity.Merkle
 

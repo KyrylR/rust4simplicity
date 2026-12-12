@@ -32,7 +32,7 @@ The [formal guide](formal/README.md#2-trusted-computing-base) explains what each
 
 | Package | What it checks |
 | --- | --- |
-| [Standalone Spec](rust/crates/core/proofs/spec) | Builds and replays `SimplicityCore.Spec` with Lean 4.31 and only `Init`. Downstream projects can use it without extraction tools or proof libraries. |
+| [Standalone Spec](rust/crates/core/proofs/spec) | Builds and replays `SimplicityCore.Spec` with Lean 4.31 and only `Init`, including [`Spec/Paper/`](rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper) (O'Connor's paper Theorems 2.2, B.1, C.1, C.2 and corollaries). Downstream projects can use it without extraction tools or proof libraries. |
 | [Track A](rust/crates/core/proofs/lean) | Proves panic freedom and agreement with the specification for Rust extracted via Hax, Charon, and Aeneas. [`flake.nix`](flake.nix) lists the extraction roots. |
 | [Track B](rust/crates/core/proofs/lean-bin) | Uses LNSym and Lean 4.35 to verify 54 exported and 5 internal functions in the linked [AArch64 binary](rust/crates/bin-abi). These proofs cover 2,611 instructions independently of the Rust compiler and extractors. |
 

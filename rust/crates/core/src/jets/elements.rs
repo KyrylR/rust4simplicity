@@ -1,6 +1,6 @@
 //! Elements commitments, transaction preparation and execution.
-//! Local IDs share the Core execution order, but each profile has its own
-//! prices and roots. Extension IDs follow the four Elements wire chapters.
+//! Local IDs 0..368 share Core execution order with Elements-specific
+//! prices and roots; extension IDs follow the four Elements wire chapters.
 
 pub use super::catalog::elements::*;
 use super::catalog::{self, Extension, in_group};

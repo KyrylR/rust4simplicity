@@ -20,7 +20,7 @@ namespace SimplicityCore.Verification.Bitcoin
 set_option maxHeartbeats 2500000
 set_option maxRecDepth 4096
 
-section -- BitcoinCache
+section -- Cache preparation
 local macro "sbind" e:term : tactic => `(tactic| (apply WP.spec_bind $e; intro _))
 
 def input (x : BitcoinInputView) : BitcoinInput := ⟨baseInput x.base, x.value.bv⟩
@@ -244,7 +244,7 @@ theorem prepare_bitcoin_run_refines (t : BitcoinTxView) {c : BitcoinCache} (hc :
   rw [eq]; exact cache_run_refines hc tap ix
 end
 
-section -- BitcoinExecution
+section -- Jet execution and BitMachine compatibility
 variable {c : Cells} {r w : Std.U32} {env : BitcoinRun}
 
 private theorem relative_refines (v s : Std.U32) (b : Bool) :

@@ -1,10 +1,10 @@
 //! C-ABI entry points over [`simplicity_core`] for Track B binary proofs.
 //!
-//! Every function forwards to the Track A kernel and contains no logic of its
-//! own. `just bin-build` links this crate for `aarch64-unknown-none-softfloat`
-//! into a relocation-free ELF; `proofs/lean-bin/` proves the machine code of
-//! each `r4s_*` symbol refines `SimplicityCore/Spec/`. The crate is not an
-//! extraction root, so Hax never sees it.
+//! Wrappers adapt raw pointers, register packing, status encoding, and `Linked`
+//! dispatch to the core API. `just bin-build` links this crate for
+//! `aarch64-unknown-none-softfloat` into a relocation-free ELF; `proofs/lean-bin/`
+//! proves each `r4s_*` symbol refines `SimplicityCore/Spec/`. The crate is not
+//! an extraction root, so Hax never sees it.
 
 #![cfg_attr(not(test), no_std)]
 

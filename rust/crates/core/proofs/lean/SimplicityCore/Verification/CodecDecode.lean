@@ -13,7 +13,7 @@ namespace SimplicityCore.Verification.Codec
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 4096
 
-section -- CodecTags
+section -- Tag bounds
 section
 variable {d : Bytes} {r r' : codec.BitReader}
 
@@ -207,7 +207,7 @@ theorem Checked.tags {d : Bytes} (h : Checked profile d w k) (hw : k ≤ w.lengt
 end
 end
 
-section -- CodecRecord
+section -- Local record replay
 def Agrees {α} (a b : Slice α) (n : Nat) := ∀ j, j < n → b.val[j]? = a.val[j]?
 
 def Replays (d : Bytes) (r s : codec.BitReader) (mode : codec.Mode) (net : codec.Profile)
@@ -376,7 +376,7 @@ theorem record_replay (hu : u.val < U32.max)
     · exact (emit_field 7#u32 (n := 4) (by decide)).checked
 end
 
-section -- CodecDecode
+section -- Profile decoder soundness
 section
 structure Matched (d out : Bytes) (p : Nat) : Prop where
   len : out.length = d.length

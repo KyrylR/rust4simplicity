@@ -4,7 +4,10 @@ namespace Simplicity.Admission
 
 open StaticAnalysis
 
-/-- The two entries are extra space with tail calls off and on. -/
+/-- Two-component consensus tail-call space recurrence: `off` (input frame kept)
+and `on` (input frame popped by tail call), matching libsimplicity's `eval.c`.
+For the Appendix C core tail-call translation and space-bound proofs (Theorems
+C.1–C.2) and their agreement with `fold`/`totals`, see `Spec/Paper/`. -/
 structure Extra where
   off : Nat
   on : Nat

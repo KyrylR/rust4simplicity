@@ -37,10 +37,10 @@
 //!   upstream truncates widths with `bit_width as u32` in `Cost::of_type` before
 //!   its saturating `Cost` addition.
 //!
-//! Every function is written for Hax/Charon/Aeneas extraction and binary-level
-//! verification: every slice index is guarded immediately before access, and
-//! there are no iterators, closures, recursion, `?`, `unwrap`, or heap
-//! allocation.
+//! Every function is written for Hax/Charon/Aeneas extraction (guarded slice
+//! indices, no iterators, closures, recursion, `?`, `unwrap`, or allocation).
+//! Track B also proves linked machine code for [`is_consensus_cost_valid`],
+//! [`total_frames`], and [`total_cells`]; full traversal is proved in Track A.
 
 #![forbid(unsafe_code)]
 #![allow(

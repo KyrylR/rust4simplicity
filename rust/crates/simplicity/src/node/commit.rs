@@ -193,6 +193,7 @@ mod tests {
         prog
     }
 
+    // Pinned upstream rust-simplicity 0.10.0 invalid commit-encoding vectors.
     #[test]
     fn reject_invalid_commit_encodings() {
         for (prog_hex, err) in [
@@ -227,6 +228,7 @@ mod tests {
         }
     }
 
+    // Pinned upstream rust-simplicity 0.10.0 witness-sharing and issue #177 vectors.
     #[test]
     #[cfg(feature = "human_encoding")]
     fn shared_witnesses_and_regression_177() {

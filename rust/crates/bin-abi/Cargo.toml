@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 publish = false
 license.workspace = true
-description = "Logic-free C-ABI forwarders over simplicity-core, linked into the AArch64 ELF proved in proofs/lean-bin"
+description = "C-ABI wrappers over simplicity-core, linked into the AArch64 ELF proved in proofs/lean-bin"
 
 [lib]
 # `just bin-build` additionally builds this crate as a `staticlib` for

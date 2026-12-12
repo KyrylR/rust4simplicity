@@ -2,12 +2,13 @@ import SimplicityBin.Merkle
 import SimplicityBin.Types
 import SimplicityCore.Spec.Jets.Core
 
-/-! # The initial core jets
+/-! # Eleven linked Core jet exports
 
-`bin-abi` exports one `extern "C"` forwarder per jet of `simplicity_core::jets::core`. Each
-theorem runs the linked machine code from an AAPCS64 entry state and relates its result to
-`Simplicity.CoreJet.eval`, with exact result register, full register/memory frame, and a
-`_pre_satisfiable` witness for every precondition. -/
+`bin-abi` exports eleven `extern "C"` Core jet wrappers over `simplicity_core::jets::core`
+(`verify`, `add_32`, `full_add_32`, `eq_32`, `and_32`, `or_32`, `xor_32`, `ch_32`, `maj_32`,
+`sha_256_iv`, and `sha_256_block`). Each theorem runs the linked machine code from an AAPCS64
+entry state and relates its result to `Simplicity.CoreJet.eval`, with exact result register,
+full register/memory frame, and a `_pre_satisfiable` witness for every precondition. -/
 
 namespace SimplicityBin.CoreJets
 

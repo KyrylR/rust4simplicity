@@ -88,6 +88,7 @@ also build in the standalone package.
 | `Codec.lean` | Natural and compact value roundtrips and prefix-free Core jet codes |
 | `Admission.lean` | Tail-call bounds, sharing, and coverage conditions |
 | `Prune.lean` | `prune_preserves_cmr` and `prune_preserves_eval_on_trace` |
+| [`Paper/`](../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper) | Pure-`Init` formalization of O'Connor's paper (`Paper/Examples.lean`, `Paper/Adders.lean`, `Paper/TailComposition.lean`, `Paper/TailBounds.lean`): finite-type bijections (`tyCardEquiv`), `notTerm_correct`, degenerate assertions, `basicVerify_eval`, Theorems 2.2 (`halfAdder_correct`), B.1 (`fullAdder_correct`, `fullAdder_eq_sum`), C.1 (`tco_translate_correct`), C.2 (`tco_cellBound_correct`), and agreement with `Spec/Admission.lean` (`tcoExtra_space`, `tcoExtra_admission`, `tcoTotalCells_admission`) |
 
 ### Engine, jets, and cryptography
 
@@ -97,13 +98,14 @@ covers unknown IDs and invalid ranges. `exec_core_jet_refines` describes a known
 valid buffers.
 
 - **Engine.** SHA-256 (`hash_bytes`, `bip340_tag`), all five Merkle roots, type and node arenas,
-  static analysis, and all 16 combinators. `node_push_core_jet` checks the arrow and binds a jet
-  ID to its CMR. Generic `node_push_jet` relies on the caller for that correspondence.
+  static analysis, and all 16 combinators. `node_push_core_jet`, `node_push_bitcoin_jet`, and
+  `node_push_elements_jet` check the arrow and bind a jet ID to its catalog CMR. Generic
+  `node_push_jet` relies on the caller for that correspondence.
 - **Jet catalogs.** Bitcoin (428 jets) and Elements (471) each include all 368 Core jets.
-  `BitcoinCatalog.lean` and `ElementsCatalog.lean` check arrows, widths, costs, and CMRs.
+  `NetworkJets.lean` checks arrows, widths, costs, and CMRs for both networks.
   Direct execution permits overlapping, unaligned ranges and preserves bits outside the
   output. A jet returning `JetError::Failed` leaves all cells unchanged.
-- **Transaction environments.** `BitcoinCache.lean` and `ElementsCache.lean` cover preparation.
+- **Transaction environments.** `BitcoinExecution.lean` and `ElementsCache.lean` cover preparation.
   `ElementsFees.lean` covers fee totals modulo `2^64`. For well-formed runs,
   `exec_into_bitcoin_refines_eval` and `exec_into_elements_refines_eval` relate the Bit Machine
   to evaluation in the corresponding environment.
@@ -140,8 +142,11 @@ valid buffers.
   `check_consensus_admission_refines`, and `consensus_fuel` cover tail-call space and cost
   calculations, memory and budget limits, minimum cost, and fuel. In `Spec/Admission.lean`,
   `fold_cost` relates the cost calculation to saturated `costBound`.
-- **Execution.** The Bit Machine proofs model execution **without tail-call optimization**.
-  The admission results cover tail-call arithmetic only. `exec_into_tracked_erases` shows that
+- **Execution.** The extracted Bit Machine (`bit_machine::exec_into`) executes **without
+  tail-call optimization**. Track A admission proofs verify the consensus tail-call accounting
+  (`Spec/Admission.lean`), while `Spec/Paper/TailComposition.lean` and `Spec/Paper/TailBounds.lean`
+  prove Theorems C.1–C.2 for the core tail-call translation and match `fold`/`totals`.
+  `exec_into_tracked_erases` shows that
   recording visits preserves execution. With a zeroed mask, `check_coverage_on_trace` requires
   every node and both branches of every case to be visited.
 - **Pruning.** `hide_refines`, `prune_wire_dag_into_sound`, and
@@ -151,8 +156,9 @@ valid buffers.
 
 ## 4. What Track B proves
 
-The [linked program](../rust/crates/core/proofs/lean-bin/SimplicityBin/Program/Sha256.lean)
-contains **54 exports and 5 internal functions**. The proofs use individual programs for
+The historically named
+[linked program](../rust/crates/core/proofs/lean-bin/SimplicityBin/Program/Sha256.lean)
+holds the complete linked ELF image: **54 exports and 5 internal functions**. The proofs use individual programs for
 26 exports and `text_program` for the other 28 and the internal functions. Together they cover
 all 2,611 instructions in `[0x10000, 0x128cc)`. The 576 bytes of `.rodata` at `0x20000`
 hold SHA-256 round constants, six Merkle IVs, and four secp256k1 constants.
@@ -162,13 +168,13 @@ exported and internal symbol counts.
 
 | Proof Module (`SimplicityBin/`) | Symbols (Export + Internal) | What Is Proved |
 | --- | ---: | --- |
-| `Sha256Prims`, `Sha256Round`, `Sha256Compress`, `CompressInto` | 8 + 2 | `ch`, `maj`, `bsig0/1`, `ssig0/1`, `round`, 16-word ring `compress` (3,586 steps), `compress_2x32_into`, `compress_half_into` |
+| `Sha256Prims`, `Sha256Round`, `Sha256Compress`, `Sha256CompressLemmas`, `CompressInto` | 8 + 2 | `ch`, `maj`, `bsig0/1`, `ssig0/1`, `round`, 16-word ring `compress` (3,586 steps), `compress_2x32_into`, `compress_half_into` |
 | `Merkle` | 8 + 0 | `compress_2x32/half`, `tmr_sum/prod`, `cmr_comp/injl`, `ihr_finalize`, `amr_comp` (`bl` composition + `.rodata` IV checks) |
 | `Types` | 3 + 2 | `ty_bit_width`, `ty_pad_left`, `ty_pad_right` on `#[repr(C)]` `TyEntry` slices (success, bad index, invalid tag, invalid child, or non-sum) |
 | `CoreJets` | 11 + 0 | `verify`, `add_32`, `full_add_32`, `eq_32`, `and/or/xor/ch/maj_32`, `sha_256_iv`, `sha_256_block` vs. `CoreJet.eval` |
 | `BitMachinePrims` | 5 + 1 | `get_bit`, `set_bit`, `is_consensus_cost_valid`, `total_frames`, `total_cells` (+ internal `analysis::total_cells`) |
 | `Secp256k1Arith`, `Secp256k1Mul` | 11 + 0 | Field `normalize/negate/add/is_zero/is_odd/multiply/square` + scalar `normalize/negate/add/is_zero` on all 256-bit inputs |
-| `Secp256k1Curve`, `Secp256k1Add` | 8 + 0 | `gej_is_infinity`, `gej_negate`, `ge_is_on_curve`, `gej_double`, `gej_add`, `gej_add_ge`, `gej_equiv`, `gej_ge_equiv` (all branches) |
+| `Secp256k1Calls`, `Secp256k1Curve`, `Secp256k1Add` | 8 + 0 | `gej_is_infinity`, `gej_negate`, `ge_is_on_curve`, `gej_double`, `gej_add`, `gej_add_ge`, `gej_equiv`, `gej_ge_equiv` (all branches, sharing caller-frame lemmas in `Secp256k1Calls`) |
 
 The [entry conditions](../rust/crates/core/proofs/lean-bin/SimplicityBin/Abi.lean) require the
 program at its linked address, an aligned stack, and no pending model error. Memory proofs

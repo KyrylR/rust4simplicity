@@ -1,4 +1,4 @@
-//! Stable local identifiers and metadata for the supported Core jets.
+//! Stable local identifiers and metadata for Core, Bitcoin, and Elements jets.
 //! Existing IDs are frozen. These IDs are arena indices, not wire codes.
 //! Generated from Core::{source_ty, target_ty, cost, cmr} in rust-simplicity
 //! 2ed747435aae3702167828fd6d4f109751b44cf2 (src/jet/init/core.rs).

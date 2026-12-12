@@ -10,16 +10,16 @@
 //! occupy 256 and 512 cells, first element first.
 //!
 //! The cell I/O helpers below check their whole range before reading or
-//! writing a cell, so on error nothing is written. [`core`] implements the
-//! initial core jets on top of them.
+//! writing a cell, so on error nothing is written. [`core`], [`bitcoin`], and
+//! [`elements`] implement the Core, Bitcoin, and Elements jet catalogs on top.
 //!
-//! Core jets use [`crate::sha256`], [`crate::types`] and [`crate::node`]. [`crate::bit_machine`]
-//! calls it, never the other way around.
+//! Jet modules use [`crate::sha256`], [`crate::types`], and [`crate::node`];
+//! [`crate::bit_machine`] dispatches into them, never the other way around.
 //!
-//! Every function is written for Hax/Charon/Aeneas extraction and binary-level
-//! verification: every slice index is guarded immediately before access, and
-//! there are no iterators, closures, recursion, generics, `?`, `unwrap`, or
-//! heap allocation.
+//! Extracted functions follow the Hax/Charon/Aeneas subset (guarded slice
+//! indices, no iterators, closures, recursion, generics, `?`, `unwrap`, or
+//! allocation); `#[cfg(not(hax))]` helpers may use traits/generics for Track B,
+//! which verifies selected Core and secp256k1 functions in linked machine code.
 
 #![forbid(unsafe_code)]
 #![allow(

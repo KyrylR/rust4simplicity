@@ -1,7 +1,7 @@
--- [simplicity_core]: external functions.
--- Seeded by hax from Extraction/FunsExternal_Template.lean: fill the holes.
--- hax never modifies this file; after re-extraction, compare it against the
--- regenerated template to see what changed.
+-- [simplicity_core]: external function models (intentionally empty).
+-- Every extracted definition is modeled directly; this file defines zero
+-- handwritten external models or axioms. Hax does not overwrite it on
+-- re-extraction (compare with Extraction/FunsExternal_Template.lean).
 import Aeneas
 import CoreModels
 import SimplicityCore.Extraction.Types

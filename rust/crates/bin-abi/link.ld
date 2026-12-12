@@ -1,6 +1,6 @@
 /* Fixed layout for the Track B ELF:
  * `rust/crates/core/proofs/lean-bin/Tools/extract_elf.py` copies these
- * virtual addresses verbatim into `SimplicityBin/Program/*.lean`.
+ * virtual addresses verbatim into `SimplicityBin/Program/Sha256.lean`.
  * `.text` and `.rodata` get one page-aligned `PT_LOAD` each: `R|X` and `R`. */
 PHDRS {
   text   PT_LOAD FLAGS(5);  /* PF_R | PF_X */
@@ -8,10 +8,10 @@ PHDRS {
 }
 SECTIONS {
   . = 0x10000;
-  /* The `r4s_sha256_*` functions first, in name order; then the other functions
-   * of the SHA-256, Merkle and type proofs, in a fixed order (generic
-   * `simplicity_core` instances by mangled-name pattern); then everything else
-   * the later exports reach, so new exports never move proved code. */
+  /* Proved symbols are listed in fixed groups (generic `simplicity_core`
+   * instances by mangled-name pattern) with a trailing catch-all so appending
+   * new exports at the end usually keeps earlier addresses stable — unless a
+   * new symbol matches an earlier `SORT_BY_NAME` wildcard or changes codegen. */
   .text   : {
     *(SORT_BY_NAME(.text.r4s_sha256_*))
     *(.text._RINvNt*15simplicity_core6sha25618compress_2x32_into*)

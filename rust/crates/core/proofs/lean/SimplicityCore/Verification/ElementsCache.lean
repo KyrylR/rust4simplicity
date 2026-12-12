@@ -15,7 +15,7 @@ namespace SimplicityCore.Verification.Elements
 set_option maxHeartbeats 1500000
 set_option maxRecDepth 4096
 
-section -- ElementsHashes
+section -- Tagged hashes
 variable {s : Simplicity.Ctx8State} {c : Sha256Ctx8}
 
 private theorem cons_bytes (s : Simplicity.Ctx8State) (x : BitVec 8) (xs : Simplicity.Ctx8.Bytes) :
@@ -97,7 +97,7 @@ theorem four_refines (a b c d : Hash) :
   sbind append_hash h2 _; intro h3; sbind append_hash h3 _; exact finish_refines
 end
 
-section -- ElementsStreams
+section -- Stream hashing
 local macro "sbind" e:term : tactic => `(tactic| (apply WP.spec_bind $e; intro _))
 
 private theorem final_step (x : Std.U32) (z : Bool) :
@@ -241,7 +241,7 @@ theorem hash_outputs_refines (ds : Slice jets.elements.Datum) (rows : Slice Elem
   simp only [hash_outputs, start, el, bind_tc_ok, uncurry, ea, eb, ec, ed, ee, WP.spec_ok, viewOutputs, hashOutputs, hashRows, ra, rb, rc, rd, re]
 end
 
-section -- ElementsData
+section -- Null-data parsing
 abbrev Script := Slice Std.U8
 abbrev Data := Slice jets.elements.Datum
 def bytes (s : Script) := s.val.map UScalar.bv
@@ -473,7 +473,7 @@ theorem output_preserved {a g : Data} {n : Nat} (p : g.val.take n = a.val.take n
   simp only [output, List.take_drop, eq]
 end
 
-section -- ElementsCache
+section -- Cache and run preparation
 local macro "sbind" e:term : tactic => `(tactic| (apply WP.spec_bind $e; intro _))
 
 def InputReady (i : ElementsInputView) := ∃ b p a v r, input i = prepareInput b p a v r

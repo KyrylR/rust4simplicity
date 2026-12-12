@@ -87,6 +87,8 @@ where
     )
 }
 
+/// Check that `1 <= n <= u32::MAX` and `k <= n` so the generated `add_32` sum
+/// cannot overflow `u32`.
 pub(super) fn threshold_k(k: usize, n: usize) -> Option<u32> {
     let (k, n) = (u32::try_from(k).ok()?, u32::try_from(n).ok()?);
     (n != 0 && k <= n).then_some(k)

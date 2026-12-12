@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Emit (or check) `SimplicityBin/Program/Sha256.lean` from the linked `bin-abi` ELF.
 
+Despite its historical filename, `SimplicityBin/Program/Sha256.lean` holds the
+complete linked Track B ELF image (all 54 exported `r4s_*` wrappers and 5 internal
+`simplicity_core` functions in `.text`, plus `.rodata`).
+
 Instruction words are read from the raw bytes of the ELF's `.text` section and
 placed at the symbols' linked virtual addresses. The bytes of `.rodata` (SHA-256
 round constants, Merkle IVs and curve constants) retain their linked base address.
@@ -26,7 +30,7 @@ way, plus at most one empty, non-executable `PT_GNU_STACK`; any other program
 header is rejected. Every header, section, and segment is bounds-checked against
 the file before it is read.
 
-The function symbols must be exactly the exported `r4s_*` forwarders listed below
+The function symbols must be exactly the exported `r4s_*` wrappers listed below
 and the allowlisted `simplicity_core` functions they call (matched by their v0
 mangled names, whatever the crate hashes), and together they must tile `.text`
 exactly. Standalone leaves get a `def_program` of their own words. Every function
@@ -53,7 +57,7 @@ import struct
 import subprocess
 import sys
 
-# Leaf forwarders, each proved over its own words: exported symbol -> Lean program name,
+# Leaf wrappers, each proved over its own words: exported symbol -> Lean program name,
 # in the order the module lists them.
 FUNCTIONS = {
     "r4s_sha256_ch": "ch",
@@ -83,7 +87,7 @@ FUNCTIONS = {
     "r4s_scalar_add": "scalar_add",
     "r4s_scalar_is_zero": "scalar_is_zero",
 }
-# Exported forwarders proved over `text_program`.
+# Exported wrappers proved over `text_program`.
 TEXT_FUNCTIONS = [
     "r4s_sha256_compress",
     "r4s_compress_2x32",
@@ -114,7 +118,7 @@ TEXT_FUNCTIONS = [
     "r4s_gej_equiv",
     "r4s_gej_ge_equiv",
 ]
-# `simplicity_core` functions the forwarders call, proved over `text_program`: demangled name
+# `simplicity_core` functions the wrappers call, proved over `text_program`: demangled name
 # -> (v0 mangled name, any crate hashes; Lean name of its `entry_*`). Nothing else (in
 # particular nothing from the prebuilt `core`, which lacks `-Z fixed-x18`) may reach `.text`.
 _H = r"Cs[0-9A-Za-z]+_"

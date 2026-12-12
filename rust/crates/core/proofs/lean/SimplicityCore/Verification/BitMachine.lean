@@ -1,5 +1,6 @@
 /- Total-correctness refinement proofs for `simplicity_core::bit_machine`
-against `Simplicity.BitMachine`, `Simplicity.BitMachine.translate`,
+across Core, Bitcoin, and Elements execution profiles against
+`Simplicity.BitMachine`, `Simplicity.BitMachine.translate`,
 `Simplicity.StaticAnalysis`, `Simplicity.eval`, and `WfTyArena` / `WfNodeArena` / `BoundsRefines`. -/
 import SimplicityCore.Verification.Common
 import SimplicityCore.Spec.Ty
@@ -1735,7 +1736,10 @@ private theorem drop_frame_refines_exec
 
 end Instructions
 
-/-! ### 7. Compositional loop refinement (`run_loop` vs `Spec/Translate.lean`) -/
+/-! ### 7. Compositional loop refinement (`run_loop` vs `Spec/Translate.lean`)
+The private `exec_into_loop_*` lemmas below refine the shared `bit_machine.run_loop`
+driver used by Core (`exec_into`), Bitcoin (`exec_into_bitcoin`), and Elements
+(`exec_into_elements`). -/
 
 private theorem exec_seq_assoc (p q r : Simplicity.BitMachine.Program) (s : Simplicity.BitMachine.RunState) :
     Simplicity.BitMachine.exec (.seq (.seq p q) r) s = Simplicity.BitMachine.exec (.seq p (.seq q r)) s := by

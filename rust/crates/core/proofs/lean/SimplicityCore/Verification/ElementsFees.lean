@@ -19,7 +19,7 @@ set_option maxRecDepth 4096
 local macro "sbind " h:term " => " x:rcasesPat hx:rcasesPat : tactic =>
   `(tactic| (apply WP.spec_bind ($h); rintro $x $hx))
 
-section -- ElementsInput
+section -- Input normalization and issuance hashing
 def confidential : jets.elements.Confidential → Simplicity.Elements.Confidential
   | .None => .absent | .Explicit x => .explicit (bytesToHash256 x) | .Blinded b x => .blinded b (bytesToHash256 x)
 
@@ -143,7 +143,7 @@ theorem prepare_input_refines (b : jets.tx.BaseInputView) (p : jets.tx.OptHash)
   sbind issuance_refines b r => _ he; simp only [WP.spec_ok, input, prepareInput, hv, he]
 end
 
-section -- ElementsHeap
+section -- Fee heap sort
 theorem size_bound : Usize.max + 1 = 2^UScalarTy.Usize.numBits := by
   simp only [Usize.max, Usize.numBits, UScalarTy.numBits]
   have : 0 < 2 ^ System.Platform.numBits := by positivity
@@ -377,7 +377,7 @@ theorem sort_fees_refines (f : Fees) (n : Std.Usize) (hn : n.val ≤ f.length) :
   · exact ⟨ph.len, le_rfl, ph.perm _ le_rfl, hh, fun _ _ h1 h2 => by omega⟩
 end
 
-section -- ElementsFees
+section -- Fee aggregation
 abbrev Rows := List Simplicity.Elements.Fee
 def live (f : Fees) (n : Nat) : Rows := (f.val.take n).map fee
 def weight (k : Hash256) (xs : Rows) := (xs.map fun x => if x.1 = k then x.2 else 0).sum

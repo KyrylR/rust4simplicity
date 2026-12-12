@@ -241,9 +241,9 @@ def extraFrames {J : Ty → Ty → Type} : {A B : Ty} → Term J A B → Nat
   | _, _, .jet _ => 0
 
 /-- Exact worst-case static CPU cost bound in milli weight units over `Nat`,
-matching the recurrence in `rust-simplicity/src/analysis.rs` (`NodeBounds`, lines
-256–424) across all 16 combinators (a saturating `u32` implementation computes
-`min (costBound jc t) u32::MAX`). -/
+matching `NodeBounds` and `Cost::of_type` in `rust-simplicity/src/analysis.rs`
+(and `simplicity_core::analysis::node_bounds_step`) across all 16 combinators
+(a saturating `u32` implementation computes `min (costBound jc t) u32::MAX`). -/
 def costBound {J : Ty → Ty → Type} (jc : JetCost J) : {A B : Ty} → Term J A B → Nat
   | A, _, .iden => costOverhead + A.bitSize
   | _, _, .unit => costOverhead

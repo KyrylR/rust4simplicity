@@ -446,8 +446,8 @@ pub fn encode_core_jet_code(
     }
 }
 
-/// Legacy Core permits an optional zero selector. A network chooses its
-/// own extension branch independently of the inherited Core wire codes.
+/// `Core(false)` uses bare Core codes; `Core(true)` adds a leading `0` selector.
+/// `Bitcoin` and `Elements` use `0` for inherited Core jets and `1` for extensions.
 #[derive(Clone, Copy)]
 pub enum Profile {
     Core(bool),

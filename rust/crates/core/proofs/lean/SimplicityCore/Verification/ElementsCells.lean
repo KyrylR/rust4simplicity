@@ -18,7 +18,7 @@ namespace SimplicityCore.Verification.Elements
 set_option maxHeartbeats 1800000
 set_option maxRecDepth 4096
 
-section -- ElementsCells
+section -- Cell encoding
 variable {c : Cells} {r w : Std.U32} {env : ElementsRun}
 
 private theorem put_bit (n : Std.U8) (hw : Fits c w 1) :
@@ -90,7 +90,7 @@ theorem write_fee_refines (ds : Data) (o : ElementsOutputView) (hw : Fits c w 1)
   split_ifs <;> simp_all only [Bool.and_self, Bool.false_and, Bool.true_and, Bool.not_eq_true, bind_tc_ok] <;> exact writeBool _ hw
 end
 
-section -- ElementsDatum
+section -- Datum writes
 variable {c : Cells} {r w : Std.U32} {env : ElementsRun}
 
 private theorem chain {p : Std.U32} {n m : Nat} {xs ys : List Cell} {act head : Action}
@@ -216,7 +216,7 @@ theorem indexed_datum (h : ElementsRunWf env) (i j : Std.Usize) (hw : Fits c w 2
   · simp only [if_pos (Nat.le_of_not_lt hi), List.getElem?_eq_none (Nat.le_of_not_lt hi)]; exact write_none hw
 end
 
-section -- ElementsContext
+section -- Context updates
 variable {c : Cells} {r w : Std.U32} {env : ElementsRun}
 open Simplicity (ctx8Decode ctx8Ty_bitSize)
 
@@ -357,7 +357,7 @@ theorem nonce_context (x : ctx8Ty.Sem) (a : (opt confTy).Sem)
     refine publish hc.valid ?_ hz hw; cases readNonce (.inr a) <;> simp [confBytes, Hash256.toBytes_length]
 end
 
-section -- ElementsFields
+section -- Issuance and fee readers
 variable {c : Cells} {r w : Std.U32} {env : ElementsRun}
 
 private def tagged (present : Bool) (c : Cells) (w : Std.U32) (k : Cells → Std.U32 → Action) : Action := do
