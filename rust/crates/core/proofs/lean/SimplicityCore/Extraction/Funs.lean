@@ -26,15 +26,724 @@ noncomputable section
 
 namespace simplicity_core
 
+/-- [simplicity_core::admission::CELLS_MAX]
+    Source: 'crates/core/src/admission.rs', lines 11:0-11:37
+    Visibility: public -/
+@[global_simps, irreducible] def admission.CELLS_MAX : Std.U32 := 5242880#u32
+
+/-- [simplicity_core::admission::BUDGET_MAX]
+    Source: 'crates/core/src/admission.rs', lines 12:0-12:38
+    Visibility: public -/
+@[global_simps, irreducible] def admission.BUDGET_MAX : Std.U64 := 4000050#u64
+
+/-- [simplicity_core::admission::VISIT_EXEC]
+    Source: 'crates/core/src/admission.rs', lines 13:0-13:29
+    Visibility: public -/
+@[global_simps, irreducible] def admission.VISIT_EXEC : Std.U8 := 1#u8
+
+/-- [simplicity_core::admission::VISIT_LEFT]
+    Source: 'crates/core/src/admission.rs', lines 14:0-14:29
+    Visibility: public -/
+@[global_simps, irreducible] def admission.VISIT_LEFT : Std.U8 := 2#u8
+
+/-- [simplicity_core::admission::VISIT_RIGHT]
+    Source: 'crates/core/src/admission.rs', lines 15:0-15:30
+    Visibility: public -/
+@[global_simps, irreducible] def admission.VISIT_RIGHT : Std.U8 := 4#u8
+
+/-- [simplicity_core::admission::{impl core::clone::Clone for simplicity_core::admission::AdmissionError}::clone]:
+    Source: 'crates/core/src/admission.rs', lines 17:9-17:14
+    Visibility: public -/
+def admission.AdmissionError.Insts.CoreCloneClone.clone
+  (self : admission.AdmissionError) : RustM admission.AdmissionError := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::admission::{impl core::clone::Clone for simplicity_core::admission::AdmissionError}]
+    Source: 'crates/core/src/admission.rs', lines 17:9-17:14 -/
+@[reducible]
+impl_def admission.AdmissionError.Insts.CoreCloneClone : core.clone.Clone
+  admission.AdmissionError := {
+  clone := admission.AdmissionError.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    admission.AdmissionError.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::admission::{impl core::marker::Copy for simplicity_core::admission::AdmissionError}]
+    Source: 'crates/core/src/admission.rs', lines 17:16-17:20 -/
+@[reducible]
+def admission.AdmissionError.Insts.CoreMarkerCopy : core.marker.Copy
+  admission.AdmissionError := {
+  cloneCloneInst := admission.AdmissionError.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::admission::{impl core::clone::Clone for simplicity_core::admission::Extra}::clone]:
+    Source: 'crates/core/src/admission.rs', lines 30:9-30:14
+    Visibility: public -/
+def admission.Extra.Insts.CoreCloneClone.clone
+  (self : admission.Extra) : RustM admission.Extra := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::admission::{impl core::clone::Clone for simplicity_core::admission::Extra}]
+    Source: 'crates/core/src/admission.rs', lines 30:9-30:14 -/
+@[reducible]
+impl_def admission.Extra.Insts.CoreCloneClone : core.clone.Clone
+  admission.Extra := {
+  clone := admission.Extra.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    admission.Extra.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::admission::{impl core::marker::Copy for simplicity_core::admission::Extra}]
+    Source: 'crates/core/src/admission.rs', lines 30:16-30:20 -/
+@[reducible]
+def admission.Extra.Insts.CoreMarkerCopy : core.marker.Copy admission.Extra
+  := {
+  cloneCloneInst := admission.Extra.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::admission::{impl core::clone::Clone for simplicity_core::admission::Bounds}::clone]:
+    Source: 'crates/core/src/admission.rs', lines 37:9-37:14
+    Visibility: public -/
+def admission.Bounds.Insts.CoreCloneClone.clone
+  (self : admission.Bounds) : RustM admission.Bounds := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::admission::{impl core::clone::Clone for simplicity_core::admission::Bounds}]
+    Source: 'crates/core/src/admission.rs', lines 37:9-37:14 -/
+@[reducible]
+impl_def admission.Bounds.Insts.CoreCloneClone : core.clone.Clone
+  admission.Bounds := {
+  clone := admission.Bounds.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    admission.Bounds.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::admission::{impl core::marker::Copy for simplicity_core::admission::Bounds}]
+    Source: 'crates/core/src/admission.rs', lines 37:16-37:20 -/
+@[reducible]
+def admission.Bounds.Insts.CoreMarkerCopy : core.marker.Copy admission.Bounds
+  := {
+  cloneCloneInst := admission.Bounds.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::admission::ZERO]
+    Source: 'crates/core/src/admission.rs', lines 46:0-46:44 -/
+@[global_simps, irreducible]
+def admission.ZERO : admission.Extra := { off := 0#u32, on := 0#u32 }
+
+/-- [simplicity_core::admission::HIDDEN_BOUNDS]
+    Source: 'crates/core/src/admission.rs', lines 48:0-53:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def admission.HIDDEN_BOUNDS : admission.Bounds :=
+  {
+    cells := admission.ZERO,
+    uwords := admission.ZERO,
+    frames := admission.ZERO,
+    cost := 0#u32
+  }
+
+/-- [simplicity_core::admission::{impl core::clone::Clone for simplicity_core::admission::Totals}::clone]:
+    Source: 'crates/core/src/admission.rs', lines 55:9-55:14
+    Visibility: public -/
+def admission.Totals.Insts.CoreCloneClone.clone
+  (self : admission.Totals) : RustM admission.Totals := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::admission::{impl core::clone::Clone for simplicity_core::admission::Totals}]
+    Source: 'crates/core/src/admission.rs', lines 55:9-55:14 -/
+@[reducible]
+impl_def admission.Totals.Insts.CoreCloneClone : core.clone.Clone
+  admission.Totals := {
+  clone := admission.Totals.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    admission.Totals.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::admission::{impl core::marker::Copy for simplicity_core::admission::Totals}]
+    Source: 'crates/core/src/admission.rs', lines 55:16-55:20 -/
+@[reducible]
+def admission.Totals.Insts.CoreMarkerCopy : core.marker.Copy admission.Totals
+  := {
+  cloneCloneInst := admission.Totals.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::admission::max]:
+    Source: 'crates/core/src/admission.rs', lines 65:0-67:1 -/
+def admission.max (a : Std.U32) (b : Std.U32) : RustM Std.U32 := do
+  if a > b
+  then ok a
+  else ok b
+
+/-- [simplicity_core::admission::round]:
+    Source: 'crates/core/src/admission.rs', lines 69:0-75:1 -/
+def admission.round (width : Std.U32) (bits : Std.U32) : RustM Std.U32 := do
+  if bits = 0#u32
+  then ok 0#u32
+  else
+    let i ← lift (UScalar.cast .U64 width)
+    let i1 ← lift (UScalar.cast .U64 bits)
+    let i2 ← core.num.U64.wrapping_add i i1
+    let i3 ← core.num.U64.wrapping_sub i2 1#u64
+    let i4 ← lift (UScalar.cast .U64 bits)
+    let i5 ← i3 / i4
+    ok (UScalar.cast .U32 i5)
+
+/-- [simplicity_core::admission::add]:
+    Source: 'crates/core/src/admission.rs', lines 79:0-85:1 -/
+def admission.add
+  (a : Std.U32) (b : Std.U32) (words : Bool) : RustM Std.U32 := do
+  if words
+  then core.num.U32.wrapping_add a b
+  else core.num.U32.saturating_add a b
+
+/-- [simplicity_core::admission::peak]:
+    Source: 'crates/core/src/admission.rs', lines 87:0-92:1 -/
+def admission.peak
+  (l : admission.Extra) (r : admission.Extra) : RustM admission.Extra := do
+  let i ← admission.max l.off r.off
+  let i1 ← admission.max l.on r.on
+  ok { off := i, on := i1 }
+
+/-- [simplicity_core::node::OP_DISCONNECT]
+    Source: 'crates/core/src/node.rs', lines 68:0-68:34
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_DISCONNECT : Std.U32 := 11#u32
+
+/-- [simplicity_core::node::OP_PAIR]
+    Source: 'crates/core/src/node.rs', lines 66:0-66:28
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_PAIR : Std.U32 := 10#u32
+
+/-- [simplicity_core::node::OP_COMP]
+    Source: 'crates/core/src/node.rs', lines 58:0-58:27
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_COMP : Std.U32 := 6#u32
+
+/-- [simplicity_core::admission::space]:
+    Source: 'crates/core/src/admission.rs', lines 95:0-115:1 -/
+def admission.space
+  (op : Std.U32) (l : admission.Extra) (r : admission.Extra) (x : Std.U32)
+  (y : Std.U32) (words : Bool) :
+  RustM admission.Extra
+  := do
+  if op = node.OP_PAIR
+  then
+    let i ← admission.max l.off l.on
+    let i1 ← admission.max i r.on
+    ok { r with on := i1 }
+  else
+    if op = node.OP_COMP
+    then
+      let i ← admission.max l.off r.on
+      let i1 ← admission.add y i words
+      let i2 ← admission.max i1 r.off
+      let i3 ← admission.add y l.on words
+      ok { off := i2, on := i3 }
+    else
+      if op = node.OP_DISCONNECT
+      then
+        let i ← admission.add x l.on words
+        let i1 ← admission.max l.off r.on
+        let inner ← admission.max i i1
+        let i2 ← admission.add y inner words
+        let i3 ← admission.max i2 r.off
+        ok { off := i3, on := x }
+      else admission.peak l r
+
 /-- [simplicity_core::analysis::COST_OVERHEAD]
     Source: 'crates/core/src/analysis.rs', lines 58:0-58:35
     Visibility: public -/
 @[global_simps, irreducible] def analysis.COST_OVERHEAD : Std.U32 := 100#u32
 
+/-- [simplicity_core::admission::combine]:
+    Source: 'crates/core/src/admission.rs', lines 117:0-156:1 -/
+def admission.combine
+  (op : Std.U32) (l : admission.Bounds) (r : admission.Bounds) (x : Std.U32)
+  (y : Std.U32) (b : Std.U32) (bits : Std.U32) :
+  RustM admission.Bounds
+  := do
+  let sum ← core.num.U32.saturating_add l.cost r.cost
+  let i ← core.num.U32.saturating_add l.frames.on 1#u32
+  let q ← admission.max i r.frames.on
+  let (frames, cost) ←
+    if op = node.OP_PAIR
+    then
+      do
+      let i1 ← admission.max l.frames.off r.frames.off
+      let i2 ← admission.max l.frames.off r.frames.on
+      ok (({ off := i1, on := i2 } : admission.Extra), sum)
+    else
+      if op = node.OP_COMP
+      then
+        do
+        let i1 ← admission.max l.frames.off r.frames.on
+        let i2 ← core.num.U32.saturating_add i1 1#u32
+        let i3 ← core.num.U32.saturating_add sum y
+        ok (({ off := i2, on := q } : admission.Extra), i3)
+      else
+        if op = node.OP_DISCONNECT
+        then
+          do
+          let i1 ← core.num.U32.saturating_add q 1#u32
+          let i2 ← core.num.U32.saturating_add sum x
+          let i3 ← core.num.U32.saturating_add i2 x
+          let i4 ← core.num.U32.saturating_add i3 y
+          let i5 ← core.num.U32.saturating_add i4 b
+          ok (({ off := i1, on := q } : admission.Extra), i5)
+        else
+          do
+          let e ← admission.peak l.frames r.frames
+          let i1 ← admission.max l.cost r.cost
+          ok (e, i1)
+  let e ← admission.space op l.cells r.cells x y false
+  let i1 ← admission.round x bits
+  let i2 ← admission.round y bits
+  let e1 ← admission.space op l.uwords r.uwords i1 i2 true
+  let i3 ← core.num.U32.saturating_add cost analysis.COST_OVERHEAD
+  ok { cells := e, uwords := e1, frames, cost := i3 }
+
+/-- [simplicity_core::admission::child]:
+    Source: 'crates/core/src/admission.rs', lines 158:0-169:1 -/
+def admission.child
+  (rows : Slice admission.Bounds) (i : Std.Usize) (j : Std.Usize)
+  (present : Bool) :
+  RustM (core.result.Result admission.Bounds admission.AdmissionError)
+  := do
+  if present
+  then
+    if j >= i
+    then ok (core.result.Result.Err admission.AdmissionError.InvalidDag)
+    else
+      let i1 ← core.slice.Slice.len rows
+      if j >= i1
+      then ok (core.result.Result.Err admission.AdmissionError.InvalidDag)
+      else let b ← Slice.index_usize rows j
+           ok (core.result.Result.Ok b)
+  else ok (core.result.Result.Ok admission.HIDDEN_BOUNDS)
+
+/-- [simplicity_core::types::TY_PROD]
+    Source: 'crates/core/src/types.rs', lines 31:0-31:27
+    Visibility: public -/
+@[global_simps, irreducible] def types.TY_PROD : Std.U32 := 2#u32
+
+/-- [simplicity_core::admission::step]:
+    Source: 'crates/core/src/admission.rs', lines 171:0-251:1 -/
+def admission.step
+  (tys : Slice types.TyEntry) (nodes : Slice node.Node) (costs : Slice Std.U32)
+  (rows : Slice admission.Bounds) (i : Std.Usize) (bits : Std.U32) :
+  RustM (core.result.Result admission.Bounds admission.AdmissionError)
+  := do
+  let i1 ← core.slice.Slice.len nodes
+  if i >= i1
+  then ok (core.result.Result.Err admission.AdmissionError.InvalidDag)
+  else
+    let n ← Slice.index_usize nodes i
+    let src ← lift (UScalar.cast .Usize n.src_ty)
+    let tgt ← lift (UScalar.cast .Usize n.tgt_ty)
+    let i2 ← core.slice.Slice.len tys
+    if src >= i2
+    then ok (core.result.Result.Err admission.AdmissionError.InvalidDag)
+    else
+      if tgt >= i2
+      then ok (core.result.Result.Err admission.AdmissionError.InvalidDag)
+      else
+        let li ← lift (UScalar.cast .Usize n.left)
+        let (i3, has_left) ←
+          if 2#u32 <= n.op
+          then
+            if n.op <= 8#u32
+            then ok (n.op, true)
+            else
+              match n.op with
+              | 10#uscalar => ok (10#u32, true)
+              | 11#uscalar => ok (11#u32, true)
+              | _ => ok (n.op, false)
+          else
+            match n.op with
+            | 10#uscalar => ok (10#u32, true)
+            | 11#uscalar => ok (11#u32, true)
+            | _ => ok (n.op, false)
+        let has_right ←
+          match i3 with
+          | 6#uscalar => ok true
+          | 7#uscalar => ok true
+          | 9#uscalar => ok true
+          | 10#uscalar => ok true
+          | 11#uscalar => ok true
+          | _ => ok false
+        let r ← admission.child rows i li has_left
+        match r with
+        | core.result.Result.Ok v =>
+          let i4 ← lift (UScalar.cast .Usize n.right)
+          let r1 ← admission.child rows i i4 has_right
+          match r1 with
+          | core.result.Result.Ok v1 =>
+            match i3 with
+            | 0#uscalar =>
+              let te ← Slice.index_usize tys src
+              let b ←
+                admission.combine 0#u32 { v with cost := te.bit_width } v1
+                  0#u32 0#u32 0#u32 bits
+              ok (core.result.Result.Ok b)
+            | 12#uscalar =>
+              let te ← Slice.index_usize tys tgt
+              let b ←
+                admission.combine 12#u32 { v with cost := te.bit_width } v1
+                  0#u32 0#u32 0#u32 bits
+              ok (core.result.Result.Ok b)
+            | 14#uscalar =>
+              let te ← Slice.index_usize tys tgt
+              let b ←
+                admission.combine 14#u32 { v with cost := te.bit_width } v1
+                  0#u32 0#u32 0#u32 bits
+              ok (core.result.Result.Ok b)
+            | 15#uscalar =>
+              let j ← lift (UScalar.cast .Usize n.aux0)
+              let i5 ← core.slice.Slice.len costs
+              if j >= i5
+              then
+                ok (core.result.Result.Err admission.AdmissionError.InvalidDag)
+              else
+                let i6 ← Slice.index_usize costs j
+                let b ←
+                  admission.combine 15#u32 { v with cost := i6 } v1 0#u32 0#u32
+                    0#u32 bits
+                ok (core.result.Result.Ok b)
+            | 6#uscalar =>
+              if li >= i1
+              then
+                ok (core.result.Result.Err admission.AdmissionError.InvalidDag)
+              else
+                let left ← Slice.index_usize nodes li
+                let mid ← lift (UScalar.cast .Usize left.tgt_ty)
+                if mid >= i2
+                then
+                  ok (core.result.Result.Err
+                    admission.AdmissionError.InvalidDag)
+                else
+                  let ty ← Slice.index_usize tys mid
+                  if 6#u32 = node.OP_DISCONNECT
+                  then
+                    if ty.tag != types.TY_PROD
+                    then
+                      ok (core.result.Result.Err
+                        admission.AdmissionError.InvalidDag)
+                    else
+                      let a ← lift (UScalar.cast .Usize left.src_ty)
+                      let first ← lift (UScalar.cast .Usize ty.left)
+                      if a >= i2
+                      then
+                        ok (core.result.Result.Err
+                          admission.AdmissionError.InvalidDag)
+                      else
+                        if first >= i2
+                        then
+                          ok (core.result.Result.Err
+                            admission.AdmissionError.InvalidDag)
+                        else
+                          let te ← Slice.index_usize tys a
+                          let te1 ← Slice.index_usize tys first
+                          let b ←
+                            admission.combine 6#u32 v v1 te.bit_width
+                              ty.bit_width te1.bit_width bits
+                          ok (core.result.Result.Ok b)
+                  else
+                    let b ←
+                      admission.combine 6#u32 v v1 0#u32 ty.bit_width 0#u32
+                        bits
+                    ok (core.result.Result.Ok b)
+            | 11#uscalar =>
+              if li >= i1
+              then
+                ok (core.result.Result.Err admission.AdmissionError.InvalidDag)
+              else
+                let left ← Slice.index_usize nodes li
+                let mid ← lift (UScalar.cast .Usize left.tgt_ty)
+                if mid >= i2
+                then
+                  ok (core.result.Result.Err
+                    admission.AdmissionError.InvalidDag)
+                else
+                  let ty ← Slice.index_usize tys mid
+                  if 11#u32 = node.OP_DISCONNECT
+                  then
+                    if ty.tag != types.TY_PROD
+                    then
+                      ok (core.result.Result.Err
+                        admission.AdmissionError.InvalidDag)
+                    else
+                      let a ← lift (UScalar.cast .Usize left.src_ty)
+                      let first ← lift (UScalar.cast .Usize ty.left)
+                      if a >= i2
+                      then
+                        ok (core.result.Result.Err
+                          admission.AdmissionError.InvalidDag)
+                      else
+                        if first >= i2
+                        then
+                          ok (core.result.Result.Err
+                            admission.AdmissionError.InvalidDag)
+                        else
+                          let te ← Slice.index_usize tys a
+                          let te1 ← Slice.index_usize tys first
+                          let b ←
+                            admission.combine 11#u32 v v1 te.bit_width
+                              ty.bit_width te1.bit_width bits
+                          ok (core.result.Result.Ok b)
+                  else
+                    let b ←
+                      admission.combine 11#u32 v v1 0#u32 ty.bit_width 0#u32
+                        bits
+                    ok (core.result.Result.Ok b)
+            | 1#uscalar =>
+              let b ← admission.combine 1#u32 v v1 0#u32 0#u32 0#u32 bits
+              ok (core.result.Result.Ok b)
+            | 2#uscalar =>
+              let b ← admission.combine 2#u32 v v1 0#u32 0#u32 0#u32 bits
+              ok (core.result.Result.Ok b)
+            | 3#uscalar =>
+              let b ← admission.combine 3#u32 v v1 0#u32 0#u32 0#u32 bits
+              ok (core.result.Result.Ok b)
+            | 4#uscalar =>
+              let b ← admission.combine 4#u32 v v1 0#u32 0#u32 0#u32 bits
+              ok (core.result.Result.Ok b)
+            | 5#uscalar =>
+              let b ← admission.combine 5#u32 v v1 0#u32 0#u32 0#u32 bits
+              ok (core.result.Result.Ok b)
+            | 10#uscalar =>
+              let b ← admission.combine 10#u32 v v1 0#u32 0#u32 0#u32 bits
+              ok (core.result.Result.Ok b)
+            | 7#uscalar =>
+              let b ← admission.combine 7#u32 v v1 0#u32 0#u32 0#u32 bits
+              ok (core.result.Result.Ok b)
+            | 8#uscalar =>
+              let b ← admission.combine 8#u32 v v1 0#u32 0#u32 0#u32 bits
+              ok (core.result.Result.Ok b)
+            | 9#uscalar =>
+              let b ← admission.combine 9#u32 v v1 0#u32 0#u32 0#u32 bits
+              ok (core.result.Result.Ok b)
+            | _ =>
+              ok (core.result.Result.Err admission.AdmissionError.InvalidDag)
+          | core.result.Result.Err _ => ok r1
+        | core.result.Result.Err _ => ok r
+
+/-- [simplicity_core::codec::DAG_LEN_MAX]
+    Source: 'crates/core/src/codec.rs', lines 19:0-19:39
+    Visibility: public -/
+@[global_simps, irreducible] def codec.DAG_LEN_MAX : Std.U32 := 8000000#u32
+
 /-- [simplicity_core::analysis::IO_EXTRA_FRAMES]
     Source: 'crates/core/src/analysis.rs', lines 60:0-60:35
     Visibility: public -/
 @[global_simps, irreducible] def analysis.IO_EXTRA_FRAMES : Std.U32 := 2#u32
+
+/-- [simplicity_core::admission::consensus_bounds_into]: loop body 0:
+    Source: 'crates/core/src/admission.rs', lines 271:4-283:5
+    Visibility: public -/
+@[rust_loop_body]
+def admission.consensus_bounds_into_loop.body
+  (tys : Slice types.TyEntry) (nodes : Slice node.Node)
+  (jet_costs : Slice Std.U32) (uword_bit : Std.U32)
+  (rows : Slice admission.Bounds) (left : Std.Usize)
+  (status : core.result.Result admission.Bounds admission.AdmissionError) :
+  RustM (ControlFlow ((Slice admission.Bounds) × Std.Usize ×
+    (core.result.Result admission.Bounds admission.AdmissionError)) ((Slice
+    admission.Bounds) × (core.result.Result admission.Bounds
+    admission.AdmissionError)))
+  := do
+  if left > 0#usize
+  then
+    let i ← core.slice.Slice.len nodes
+    let i1 ← core.num.Usize.wrapping_sub i left
+    let left1 ← left - 1#usize
+    let i2 ← core.slice.Slice.len rows
+    if i1 >= i2
+    then
+      ok (done (rows, core.result.Result.Err
+        admission.AdmissionError.Workspace))
+    else
+      let status1 ← admission.step tys nodes jet_costs rows i1 uword_bit
+      match status1 with
+      | core.result.Result.Ok v =>
+        let s ← Slice.update rows i1 v
+        ok (cont (s, left1, status1))
+      | core.result.Result.Err _ => ok (done (rows, status1))
+  else ok (done (rows, status))
+
+/-- [simplicity_core::admission::consensus_bounds_into]: loop 0:
+    Source: 'crates/core/src/admission.rs', lines 271:4-283:5
+    Visibility: public -/
+@[rust_loop]
+def admission.consensus_bounds_into_loop
+  (tys : Slice types.TyEntry) (nodes : Slice node.Node)
+  (jet_costs : Slice Std.U32) (uword_bit : Std.U32)
+  (rows : Slice admission.Bounds) (left : Std.Usize)
+  (status : core.result.Result admission.Bounds admission.AdmissionError) :
+  RustM ((Slice admission.Bounds) × (core.result.Result admission.Bounds
+    admission.AdmissionError))
+  := do
+  loop
+    (fun (rows1, left1, status1) => admission.consensus_bounds_into_loop.body
+      tys nodes jet_costs uword_bit rows1 left1 status1)
+    (rows, left, status)
+
+/-- [simplicity_core::admission::consensus_bounds_into]:
+    Source: 'crates/core/src/admission.rs', lines 256:0-313:1
+    Visibility: public -/
+def admission.consensus_bounds_into
+  (tys : Slice types.TyEntry) (nodes : Slice node.Node)
+  (jet_costs : Slice Std.U32) (uword_bit : Std.U32)
+  (rows : Slice admission.Bounds) :
+  RustM ((core.result.Result admission.Totals admission.AdmissionError) ×
+    (Slice admission.Bounds))
+  := do
+  if uword_bit = 0#u32
+  then
+    ok (core.result.Result.Err admission.AdmissionError.InvalidWordSize, rows)
+  else
+    let i ← core.slice.Slice.len nodes
+    let i1 ← lift (UScalar.cast .Usize codec.DAG_LEN_MAX)
+    if i > i1
+    then ok (core.result.Result.Err admission.AdmissionError.InvalidDag, rows)
+    else
+      let (rows1, status) ←
+        admission.consensus_bounds_into_loop tys nodes jet_costs uword_bit rows
+          i (core.result.Result.Err admission.AdmissionError.InvalidDag)
+      match status with
+      | core.result.Result.Ok v =>
+        let i2 ← core.slice.Slice.len nodes
+        let last ← core.num.Usize.wrapping_sub i2 1#usize
+        if last >= i2
+        then
+          ok (core.result.Result.Err admission.AdmissionError.InvalidDag,
+            rows1)
+        else
+          let n ← Slice.index_usize nodes last
+          let s ← lift (UScalar.cast .Usize n.src_ty)
+          let t ← lift (UScalar.cast .Usize n.tgt_ty)
+          let i3 ← core.slice.Slice.len tys
+          if s >= i3
+          then
+            ok (core.result.Result.Err admission.AdmissionError.InvalidDag,
+              rows1)
+          else
+            if t >= i3
+            then
+              ok (core.result.Result.Err admission.AdmissionError.InvalidDag,
+                rows1)
+            else
+              let te ← Slice.index_usize tys s
+              let te1 ← Slice.index_usize tys t
+              let i4 ← core.num.U32.saturating_add te.bit_width te1.bit_width
+              let i5 ← admission.max v.cells.off v.cells.on
+              let i6 ← core.num.U32.saturating_add i4 i5
+              let i7 ← admission.round te.bit_width uword_bit
+              let i8 ← admission.round te1.bit_width uword_bit
+              let i9 ← core.num.U32.wrapping_add i7 i8
+              let i10 ← admission.max v.uwords.off v.uwords.on
+              let i11 ← core.num.U32.wrapping_add i9 i10
+              let i12 ←
+                core.num.U32.saturating_add analysis.IO_EXTRA_FRAMES
+                  v.frames.off
+              ok (core.result.Result.Ok
+                { cells := i6, uwords := i11, frames := i12, cost := v.cost },
+                rows1)
+      | core.result.Result.Err e => ok (core.result.Result.Err e, rows1)
+
+/-- [simplicity_core::admission::milliweight]:
+    Source: 'crates/core/src/admission.rs', lines 315:0-318:1 -/
+def admission.milliweight (wu : Std.U64) : RustM Std.U64 := do
+  let capped ←
+    if wu > admission.BUDGET_MAX
+    then ok admission.BUDGET_MAX
+    else ok wu
+  core.num.U64.wrapping_mul capped 1000#u64
+
+/-- [simplicity_core::admission::check_consensus_admission]:
+    Source: 'crates/core/src/admission.rs', lines 321:0-335:1
+    Visibility: public -/
+def admission.check_consensus_admission
+  (total : admission.Totals) (min_cost : Std.U64) (budget : Std.U64) :
+  RustM (core.result.Result Unit admission.AdmissionError)
+  := do
+  if total.cells > admission.CELLS_MAX
+  then ok (core.result.Result.Err admission.AdmissionError.ExecMemory)
+  else
+    let i ← lift (UScalar.cast .U64 total.cost)
+    let i1 ← admission.milliweight budget
+    if i > i1
+    then ok (core.result.Result.Err admission.AdmissionError.ExecBudget)
+    else
+      let i2 ← lift (UScalar.cast .U64 total.cost)
+      let i3 ← admission.milliweight min_cost
+      if i2 <= i3
+      then ok (core.result.Result.Err admission.AdmissionError.Overweight)
+      else ok (core.result.Result.Ok ())
+
+/-- [simplicity_core::node::OP_CASE]
+    Source: 'crates/core/src/node.rs', lines 60:0-60:27
+    Visibility: public -/
+@[global_simps, irreducible] def node.OP_CASE : Std.U32 := 7#u32
+
+/-- [simplicity_core::admission::check_coverage]: loop body 0:
+    Source: 'crates/core/src/admission.rs', lines 345:4-364:5
+    Visibility: public -/
+@[rust_loop_body]
+def admission.check_coverage_loop.body
+  (nodes : Slice node.Node) (visit_mask : Slice Std.U8) (left : Std.Usize) :
+  RustM (ControlFlow Std.Usize (core.result.Result Unit
+    admission.AdmissionError))
+  := do
+  if left > 0#usize
+  then
+    let left1 ← left - 1#usize
+    let i ← core.slice.Slice.len nodes
+    if left1 >= i
+    then ok (done (core.result.Result.Err admission.AdmissionError.Workspace))
+    else
+      let i1 ← core.slice.Slice.len visit_mask
+      if left1 >= i1
+      then
+        ok (done (core.result.Result.Err admission.AdmissionError.Workspace))
+      else
+        let n ← Slice.index_usize nodes left1
+        let required ←
+          if n.op = node.OP_CASE
+          then
+            do
+            let i2 ← lift (admission.VISIT_EXEC ||| admission.VISIT_LEFT)
+            ok (i2 ||| admission.VISIT_RIGHT)
+          else ok admission.VISIT_EXEC
+        let i2 ← Slice.index_usize visit_mask left1
+        let i3 ← lift (i2 &&& required)
+        if i3 != required
+        then
+          ok (done (core.result.Result.Err admission.AdmissionError.AntiDos))
+        else ok (cont left1)
+  else ok (done (core.result.Result.Ok ()))
+
+/-- [simplicity_core::admission::check_coverage]: loop 0:
+    Source: 'crates/core/src/admission.rs', lines 345:4-364:5
+    Visibility: public -/
+@[rust_loop]
+def admission.check_coverage_loop
+  (nodes : Slice node.Node) (visit_mask : Slice Std.U8) (left : Std.Usize) :
+  RustM (core.result.Result Unit admission.AdmissionError)
+  := do
+  loop
+    (fun left1 => admission.check_coverage_loop.body nodes visit_mask left1)
+    left
+
+/-- [simplicity_core::admission::check_coverage]:
+    Source: 'crates/core/src/admission.rs', lines 338:0-366:1
+    Visibility: public -/
+@[reducible]
+def admission.check_coverage
+  (nodes : Slice node.Node) (count : Std.Usize) (visit_mask : Slice Std.U8) :
+  RustM (core.result.Result Unit admission.AdmissionError)
+  := do
+  admission.check_coverage_loop nodes visit_mask count
 
 /-- [simplicity_core::analysis::CONSENSUS_MAX_COST]
     Source: 'crates/core/src/analysis.rs', lines 62:0-62:50
@@ -134,11 +843,6 @@ def analysis.cost3
 def analysis.leaf
   (extra_cells : Std.U32) (cost : Std.U32) : RustM analysis.NodeBounds := do
   ok { extra_cells, extra_frames := 0#u32, cost, max_stack := 1#u32 }
-
-/-- [simplicity_core::types::TY_PROD]
-    Source: 'crates/core/src/types.rs', lines 31:0-31:27
-    Visibility: public -/
-@[global_simps, irreducible] def types.TY_PROD : Std.U32 := 2#u32
 
 /-- [simplicity_core::analysis::ty_entry]:
     Source: 'crates/core/src/analysis.rs', lines 139:0-155:1 -/
@@ -332,16 +1036,6 @@ def analysis.disconnect
     Visibility: public -/
 @[global_simps, irreducible] def node.OP_WITNESS : Std.U32 := 12#u32
 
-/-- [simplicity_core::node::OP_DISCONNECT]
-    Source: 'crates/core/src/node.rs', lines 68:0-68:34
-    Visibility: public -/
-@[global_simps, irreducible] def node.OP_DISCONNECT : Std.U32 := 11#u32
-
-/-- [simplicity_core::node::OP_PAIR]
-    Source: 'crates/core/src/node.rs', lines 66:0-66:28
-    Visibility: public -/
-@[global_simps, irreducible] def node.OP_PAIR : Std.U32 := 10#u32
-
 /-- [simplicity_core::node::OP_ASSERTR]
     Source: 'crates/core/src/node.rs', lines 64:0-64:30
     Visibility: public -/
@@ -351,16 +1045,6 @@ def analysis.disconnect
     Source: 'crates/core/src/node.rs', lines 62:0-62:30
     Visibility: public -/
 @[global_simps, irreducible] def node.OP_ASSERTL : Std.U32 := 8#u32
-
-/-- [simplicity_core::node::OP_CASE]
-    Source: 'crates/core/src/node.rs', lines 60:0-60:27
-    Visibility: public -/
-@[global_simps, irreducible] def node.OP_CASE : Std.U32 := 7#u32
-
-/-- [simplicity_core::node::OP_COMP]
-    Source: 'crates/core/src/node.rs', lines 58:0-58:27
-    Visibility: public -/
-@[global_simps, irreducible] def node.OP_COMP : Std.U32 := 6#u32
 
 /-- [simplicity_core::node::OP_DROP]
     Source: 'crates/core/src/node.rs', lines 56:0-56:27
@@ -9099,8 +9783,47 @@ def bit_machine.exec_step
             ok (core.result.Result.Err bit_machine.ExecError.InvalidNode,
               cells, read_frames, write_frames, call_stack, regs)
 
+/-- [simplicity_core::bit_machine::record_visit]:
+    Source: 'crates/core/src/bit_machine.rs', lines 1027:0-1051:1 -/
+def bit_machine.record_visit
+  (nodes : Slice node.Node) (idx : Std.U32) (cells : Slice Std.U8)
+  (reads : Slice bit_machine.Frame) (len : Std.U32) (mask : Slice Std.U8) :
+  RustM (Slice Std.U8)
+  := do
+  let i ← lift (UScalar.cast .Usize idx)
+  let i1 ← core.slice.Slice.len mask
+  if i >= i1
+  then ok mask
+  else
+    let i2 ← core.slice.Slice.len nodes
+    if i >= i2
+    then ok mask
+    else
+      let n ← Slice.index_usize nodes i
+      let flags ←
+        if n.op = node.OP_CASE
+        then
+          do
+          let r ← bit_machine.top reads len
+          match r with
+          | core.result.Result.Ok f =>
+            let r1 ← bit_machine.get_bit cells f.cursor
+            match r1 with
+            | core.result.Result.Ok bit =>
+              let i3 ←
+                if bit = 0#u8
+                then ok admission.VISIT_LEFT
+                else ok admission.VISIT_RIGHT
+              ok (admission.VISIT_EXEC ||| i3)
+            | core.result.Result.Err _ => ok admission.VISIT_EXEC
+          | core.result.Result.Err _ => ok admission.VISIT_EXEC
+        else ok admission.VISIT_EXEC
+      let i3 ← Slice.index_usize mask i
+      let i4 ← lift (i3 ||| flags)
+      Slice.update mask i i4
+
 /-- [simplicity_core::bit_machine::exec_into]: loop body 0:
-    Source: 'crates/core/src/bit_machine.rs', lines 1102:4-1133:5
+    Source: 'crates/core/src/bit_machine.rs', lines 1143:12-1179:13
     Visibility: public -/
 @[rust_loop_body]
 def bit_machine.exec_into_loop.body
@@ -9151,7 +9874,7 @@ def bit_machine.exec_into_loop.body
       core.result.Result.Ok ()))
 
 /-- [simplicity_core::bit_machine::exec_into]: loop 0:
-    Source: 'crates/core/src/bit_machine.rs', lines 1102:4-1133:5
+    Source: 'crates/core/src/bit_machine.rs', lines 1143:12-1179:13
     Visibility: public -/
 @[rust_loop]
 def bit_machine.exec_into_loop
@@ -9174,7 +9897,7 @@ def bit_machine.exec_into_loop
     (cells, read_frames, write_frames, call_stack, regs, remaining)
 
 /-- [simplicity_core::bit_machine::exec_into]:
-    Source: 'crates/core/src/bit_machine.rs', lines 1035:0-1149:1
+    Source: 'crates/core/src/bit_machine.rs', lines 1058:8-1198:9
     Visibility: public -/
 def bit_machine.exec_into
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
@@ -9327,10 +10050,258 @@ def bit_machine.exec_into
             ok (core.result.Result.Err e, cells, read_frames, write_frames,
               call_stack)
 
-/-- [simplicity_core::codec::DAG_LEN_MAX]
-    Source: 'crates/core/src/codec.rs', lines 19:0-19:39
+/-- [simplicity_core::bit_machine::exec_into_tracked]: loop body 0:
+    Source: 'crates/core/src/bit_machine.rs', lines 1143:12-1179:13
     Visibility: public -/
-@[global_simps, irreducible] def codec.DAG_LEN_MAX : Std.U32 := 8000000#u32
+@[rust_loop_body]
+def bit_machine.exec_into_tracked_loop.body
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
+  (roots : Slice node.NodeRoots) (node_len : Std.Usize)
+  (witness_bits : Slice Std.U8) (word_bits : Slice Std.U8)
+  (cells : Slice Std.U8) (read_frames : Slice bit_machine.Frame)
+  (write_frames : Slice bit_machine.Frame)
+  (call_stack : Slice bit_machine.CallStep) (visit_mask : Slice Std.U8)
+  (regs : bit_machine.Regs) (remaining : Std.U32) :
+  RustM (ControlFlow ((Slice Std.U8) × (Slice bit_machine.Frame) × (Slice
+    bit_machine.Frame) × (Slice bit_machine.CallStep) × (Slice Std.U8) ×
+    bit_machine.Regs × Std.U32) ((Slice Std.U8) × (Slice bit_machine.Frame)
+    × (Slice bit_machine.Frame) × (Slice bit_machine.CallStep) × (Slice
+    Std.U8) × bit_machine.Regs × (core.result.Result Unit
+    bit_machine.ExecError)))
+  := do
+  if regs.stack_len > 0#u32
+  then
+    if remaining = 0#u32
+    then
+      ok (done (cells, read_frames, write_frames, call_stack, visit_mask, regs,
+        core.result.Result.Err bit_machine.ExecError.StepLimitExceeded))
+    else
+      let remaining1 ← remaining - 1#u32
+      let i ← regs.stack_len - 1#u32
+      let i1 ← lift (UScalar.cast .Usize i)
+      let i2 ← core.slice.Slice.len call_stack
+      if i1 >= i2
+      then
+        ok (done (cells, read_frames, write_frames, call_stack, visit_mask,
+          { regs with stack_len := i }, core.result.Result.Err
+          bit_machine.ExecError.OutOfBounds))
+      else
+        let step ← Slice.index_usize call_stack i1
+        let visit_mask1 ←
+          if step.tag = bit_machine.STEP_GOTO
+          then
+            bit_machine.record_visit nodes step.arg cells read_frames
+              regs.read_len visit_mask
+          else ok visit_mask
+        let (r, cells1, read_frames1, write_frames1, call_stack1, regs1) ←
+          bit_machine.exec_step tys ty_len nodes roots node_len witness_bits
+            word_bits cells read_frames write_frames call_stack
+            { regs with stack_len := i } step
+        match r with
+        | core.result.Result.Ok _ =>
+          ok (cont (cells1, read_frames1, write_frames1, call_stack1,
+            visit_mask1, regs1, remaining1))
+        | core.result.Result.Err _ =>
+          ok (done (cells1, read_frames1, write_frames1, call_stack1,
+            visit_mask1, regs1, r))
+  else
+    ok (done (cells, read_frames, write_frames, call_stack, visit_mask, regs,
+      core.result.Result.Ok ()))
+
+/-- [simplicity_core::bit_machine::exec_into_tracked]: loop 0:
+    Source: 'crates/core/src/bit_machine.rs', lines 1143:12-1179:13
+    Visibility: public -/
+@[rust_loop]
+def bit_machine.exec_into_tracked_loop
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
+  (roots : Slice node.NodeRoots) (node_len : Std.Usize)
+  (witness_bits : Slice Std.U8) (word_bits : Slice Std.U8)
+  (cells : Slice Std.U8) (read_frames : Slice bit_machine.Frame)
+  (write_frames : Slice bit_machine.Frame)
+  (call_stack : Slice bit_machine.CallStep) (visit_mask : Slice Std.U8)
+  (regs : bit_machine.Regs) (remaining : Std.U32) :
+  RustM ((Slice Std.U8) × (Slice bit_machine.Frame) × (Slice
+    bit_machine.Frame) × (Slice bit_machine.CallStep) × (Slice Std.U8) ×
+    bit_machine.Regs × (core.result.Result Unit bit_machine.ExecError))
+  := do
+  loop
+    (fun (cells1, read_frames1, write_frames1, call_stack1, visit_mask1, regs1,
+      remaining1) => bit_machine.exec_into_tracked_loop.body tys ty_len nodes
+      roots node_len witness_bits word_bits cells1 read_frames1 write_frames1
+      call_stack1 visit_mask1 regs1 remaining1)
+    (cells, read_frames, write_frames, call_stack, visit_mask, regs, remaining)
+
+/-- [simplicity_core::bit_machine::exec_into_tracked]:
+    Source: 'crates/core/src/bit_machine.rs', lines 1058:8-1198:9
+    Visibility: public -/
+def bit_machine.exec_into_tracked
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
+  (roots : Slice node.NodeRoots) (node_len : Std.Usize) (root_idx : Std.U32)
+  (witness_bits : Slice Std.U8) (word_bits : Slice Std.U8)
+  (cells : Slice Std.U8) (read_frames : Slice bit_machine.Frame)
+  (write_frames : Slice bit_machine.Frame)
+  (call_stack : Slice bit_machine.CallStep) (max_steps : Std.U32)
+  (visit_mask : Slice Std.U8) :
+  RustM ((core.result.Result bit_machine.Frame bit_machine.ExecError) × (Slice
+    Std.U8) × (Slice bit_machine.Frame) × (Slice bit_machine.Frame) × (Slice
+    bit_machine.CallStep) × (Slice Std.U8))
+  := do
+  let i ← core.slice.Slice.len tys
+  if ty_len > i
+  then
+    ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds, cells,
+      read_frames, write_frames, call_stack, visit_mask)
+  else
+    let i1 ← core.slice.Slice.len nodes
+    if node_len > i1
+    then
+      ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds, cells,
+        read_frames, write_frames, call_stack, visit_mask)
+    else
+      let i2 ← core.slice.Slice.len roots
+      if node_len > i2
+      then
+        ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds, cells,
+          read_frames, write_frames, call_stack, visit_mask)
+      else
+        let i3 ← lift (UScalar.cast .Usize root_idx)
+        if i3 >= node_len
+        then
+          ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds, cells,
+            read_frames, write_frames, call_stack, visit_mask)
+        else
+          let i4 ← core.slice.Slice.len visit_mask
+          if node_len > i4
+          then
+            ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds,
+              cells, read_frames, write_frames, call_stack, visit_mask)
+          else
+            let r ← bit_machine.node_at nodes node_len root_idx
+            match r with
+            | core.result.Result.Ok n =>
+              let r1 ← bit_machine.ty_width tys ty_len n.src_ty
+              match r1 with
+              | core.result.Result.Ok w =>
+                let r2 ← bit_machine.ty_width tys ty_len n.tgt_ty
+                match r2 with
+                | core.result.Result.Ok w1 =>
+                  let o ← core.num.U32.checked_add w w1
+                  match o with
+                  | core.option.Option.None =>
+                    ok (core.result.Result.Err
+                      bit_machine.ExecError.OutOfBounds, cells, read_frames,
+                      write_frames, call_stack, visit_mask)
+                  | core.option.Option.Some w2 =>
+                    let i5 ← core.slice.Slice.len cells
+                    let b ← jets.bits_fit i5 w2
+                    if b
+                    then
+                      let i6 ← core.slice.Slice.len read_frames
+                      if i6 < 2#usize
+                      then
+                        ok (core.result.Result.Err
+                          bit_machine.ExecError.OutOfBounds, cells,
+                          read_frames, write_frames, call_stack, visit_mask)
+                      else
+                        let i7 ← core.slice.Slice.len write_frames
+                        if i7 < 2#usize
+                        then
+                          ok (core.result.Result.Err
+                            bit_machine.ExecError.OutOfBounds, cells,
+                            read_frames, write_frames, call_stack, visit_mask)
+                        else
+                          let b1 ← core.slice.Slice.is_empty call_stack
+                          if b1
+                          then
+                            ok (core.result.Result.Err
+                              bit_machine.ExecError.OutOfBounds, cells,
+                              read_frames, write_frames, call_stack,
+                              visit_mask)
+                          else
+                            let s ←
+                              Slice.update read_frames 0#usize
+                                ({
+                                   start := 0#u32,
+                                   cursor := 0#u32,
+                                   «end» := w,
+                                   _pad := 0#u32
+                                 } : bit_machine.Frame)
+                            let s1 ←
+                              Slice.update write_frames 0#usize
+                                ({
+                                   start := w,
+                                   cursor := w,
+                                   «end» := w2,
+                                   _pad := 0#u32
+                                 } : bit_machine.Frame)
+                            let s2 ←
+                              Slice.update call_stack 0#usize
+                                ({
+                                   tag := bit_machine.STEP_GOTO,
+                                   arg := root_idx
+                                 } : bit_machine.CallStep)
+                            let (cells1, read_frames1, write_frames1,
+                              call_stack1, visit_mask1, regs, res) ←
+                              bit_machine.exec_into_tracked_loop tys ty_len
+                                nodes roots node_len witness_bits word_bits
+                                cells s s1 s2 visit_mask
+                                {
+                                  cell_top := w2,
+                                  read_len := 1#u32,
+                                  write_len := 1#u32,
+                                  stack_len := 1#u32
+                                } max_steps
+                            match res with
+                            | core.result.Result.Ok _ =>
+                              if regs.read_len != 1#u32
+                              then
+                                ok (core.result.Result.Err
+                                  bit_machine.ExecError.FrameOrder, cells1,
+                                  read_frames1, write_frames1, call_stack1,
+                                  visit_mask1)
+                              else
+                                if regs.write_len != 1#u32
+                                then
+                                  ok (core.result.Result.Err
+                                    bit_machine.ExecError.FrameOrder, cells1,
+                                    read_frames1, write_frames1, call_stack1,
+                                    visit_mask1)
+                                else
+                                  let r3 ←
+                                    bit_machine.top write_frames1
+                                      regs.write_len
+                                  match r3 with
+                                  | core.result.Result.Ok out =>
+                                    if out.cursor != out.end
+                                    then
+                                      ok (core.result.Result.Err
+                                        bit_machine.ExecError.FrameOrder,
+                                        cells1, read_frames1, write_frames1,
+                                        call_stack1, visit_mask1)
+                                    else
+                                      ok (r3, cells1, read_frames1,
+                                        write_frames1, call_stack1,
+                                        visit_mask1)
+                                  | core.result.Result.Err _ =>
+                                    ok (r3, cells1, read_frames1,
+                                      write_frames1, call_stack1, visit_mask1)
+                            | core.result.Result.Err e =>
+                              ok (core.result.Result.Err e, cells1,
+                                read_frames1, write_frames1, call_stack1,
+                                visit_mask1)
+                    else
+                      ok (core.result.Result.Err
+                        bit_machine.ExecError.OutOfBounds, cells, read_frames,
+                        write_frames, call_stack, visit_mask)
+                | core.result.Result.Err e =>
+                  ok (core.result.Result.Err e, cells, read_frames,
+                    write_frames, call_stack, visit_mask)
+              | core.result.Result.Err e =>
+                ok (core.result.Result.Err e, cells, read_frames, write_frames,
+                  call_stack, visit_mask)
+            | core.result.Result.Err e =>
+              ok (core.result.Result.Err e, cells, read_frames, write_frames,
+                call_stack, visit_mask)
 
 /-- [simplicity_core::codec::MAX_WITNESS_CELLS]
     Source: 'crates/core/src/codec.rs', lines 20:0-20:44
@@ -23484,6 +24455,2399 @@ impl_def node.NodeError.Insts.CoreCloneClone : core.clone.Clone node.NodeError
 def node.NodeError.Insts.CoreMarkerCopy : core.marker.Copy node.NodeError := {
   cloneCloneInst := node.NodeError.Insts.CoreCloneClone
 }
+
+/-- [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::PruneError}::clone]:
+    Source: 'crates/core/src/prune.rs', lines 20:9-20:14
+    Visibility: public -/
+def prune.PruneError.Insts.CoreCloneClone.clone
+  (self : prune.PruneError) : RustM prune.PruneError := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::PruneError}]
+    Source: 'crates/core/src/prune.rs', lines 20:9-20:14 -/
+@[reducible]
+impl_def prune.PruneError.Insts.CoreCloneClone : core.clone.Clone
+  prune.PruneError := {
+  clone := prune.PruneError.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    prune.PruneError.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::prune::{impl core::marker::Copy for simplicity_core::prune::PruneError}]
+    Source: 'crates/core/src/prune.rs', lines 20:16-20:20 -/
+@[reducible]
+def prune.PruneError.Insts.CoreMarkerCopy : core.marker.Copy prune.PruneError
+  := {
+  cloneCloneInst := prune.PruneError.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::prune::NONE]
+    Source: 'crates/core/src/prune.rs', lines 30:0-30:27 -/
+@[global_simps, irreducible] def prune.NONE : Std.U32 := core.num.U32.MAX
+
+/-- [simplicity_core::prune::LEAF]
+    Source: 'crates/core/src/prune.rs', lines 35:0-35:26 -/
+@[global_simps, irreducible] def prune.LEAF : RustM Std.U32 := 1#u32 <<< 31#i32
+
+/-- [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Key}::clone]:
+    Source: 'crates/core/src/prune.rs', lines 37:9-37:14
+    Visibility: public -/
+def prune.Key.Insts.CoreCloneClone.clone
+  (self : prune.Key) : RustM prune.Key := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Key}]
+    Source: 'crates/core/src/prune.rs', lines 37:9-37:14 -/
+@[reducible]
+impl_def prune.Key.Insts.CoreCloneClone : core.clone.Clone prune.Key := {
+  clone := prune.Key.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    prune.Key.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::prune::{impl core::marker::Copy for simplicity_core::prune::Key}]
+    Source: 'crates/core/src/prune.rs', lines 37:16-37:20 -/
+@[reducible]
+def prune.Key.Insts.CoreMarkerCopy : core.marker.Copy prune.Key := {
+  cloneCloneInst := prune.Key.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::prune::EMPTY_KEY]
+    Source: 'crates/core/src/prune.rs', lines 46:0-52:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def prune.EMPTY_KEY : prune.Key :=
+  let a := Array.repeat 32#usize 0#u8
+  { digest := a, value := 0#u32, bit := 0#u32, zero := 0#u32, one := 0#u32 }
+
+/-- [simplicity_core::prune::difference]: loop body 0:
+    Source: 'crates/core/src/prune.rs', lines 57:4-65:5 -/
+@[rust_loop_body]
+def prune.difference_loop.body
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) (left : Std.U32) :
+  RustM (ControlFlow Std.U32 Std.U32)
+  := do
+  if left > 0#u32
+  then
+    let left1 ← left - 1#u32
+    let i ← core.num.U32.wrapping_sub 31#u32 left1
+    let i1 ← lift (i &&& 31#u32)
+    let i2 ← lift (UScalar.cast .Usize i1)
+    let i3 ← Array.index_usize a i2
+    let i4 ← lift (UScalar.cast .Usize i1)
+    let i5 ← Array.index_usize b i4
+    let d ← lift (i3 ^^^ i5)
+    if d != 0#u8
+    then
+      let i6 ← core.num.U32.wrapping_mul i1 8#u32
+      let i7 ← lift (UScalar.cast .U32 d)
+      let i8 ← codec.log2 i7
+      let i9 ← lift (i8 ^^^ 7#u32)
+      let split ← core.num.U32.wrapping_add i6 i9
+      ok (done split)
+    else ok (cont left1)
+  else ok (done 256#u32)
+
+/-- [simplicity_core::prune::difference]: loop 0:
+    Source: 'crates/core/src/prune.rs', lines 57:4-65:5 -/
+@[rust_loop]
+def prune.difference_loop
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) (left : Std.U32) :
+  RustM Std.U32
+  := do
+  loop
+    (fun left1 => prune.difference_loop.body a b left1)
+    left
+
+/-- [simplicity_core::prune::difference]:
+    Source: 'crates/core/src/prune.rs', lines 54:0-67:1 -/
+@[reducible]
+def prune.difference
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) : RustM Std.U32 := do
+  prune.difference_loop a b 32#u32
+
+/-- [simplicity_core::prune::zero]:
+    Source: 'crates/core/src/prune.rs', lines 69:0-71:1 -/
+def prune.zero (key : Array Std.U8 32#usize) (bit : Std.U32) : RustM Bool := do
+  let i ← bit >>> 3#u32
+  let i1 ← lift (i &&& 31#u32)
+  let i2 ← lift (UScalar.cast .Usize i1)
+  let i3 ← Array.index_usize key i2
+  let i4 ← lift (bit &&& 7#u32)
+  let i5 ← 128#u8 >>> i4
+  let i6 ← lift (i3 &&& i5)
+  ok (i6 = 0#u8)
+
+/-- [simplicity_core::prune::descend]: loop body 0:
+    Source: 'crates/core/src/prune.rs', lines 77:4-95:5 -/
+@[rust_loop_body]
+def prune.descend_loop.body
+  (keys : Slice prune.Key) (key : Array Std.U8 32#usize) (stop : Std.U32)
+  (edge : Std.U32) (parent : Std.U32) (left : Std.U32) :
+  RustM (ControlFlow (Std.U32 × Std.U32 × Std.U32) (Std.U32 × Std.U32))
+  := do
+  if left > 0#u32
+  then
+    let left1 ← left - 1#u32
+    let i ← prune.LEAF
+    if edge >= i
+    then ok (done (parent, edge))
+    else
+      let i1 ← lift (UScalar.cast .Usize edge)
+      let i2 ← core.slice.Slice.len keys
+      if i1 >= i2
+      then ok (done (parent, edge))
+      else
+        let i3 ← lift (UScalar.cast .Usize edge)
+        let fork ← Slice.index_usize keys i3
+        if fork.bit >= stop
+        then ok (done (parent, edge))
+        else
+          let b ← prune.zero key fork.bit
+          if b
+          then ok (cont (fork.zero, edge, left1))
+          else ok (cont (fork.one, edge, left1))
+  else ok (done (parent, edge))
+
+/-- [simplicity_core::prune::descend]: loop 0:
+    Source: 'crates/core/src/prune.rs', lines 77:4-95:5 -/
+@[rust_loop]
+def prune.descend_loop
+  (keys : Slice prune.Key) (key : Array Std.U8 32#usize) (stop : Std.U32)
+  (edge : Std.U32) (parent : Std.U32) (left : Std.U32) :
+  RustM (Std.U32 × Std.U32)
+  := do
+  loop
+    (fun (edge1, parent1, left1) => prune.descend_loop.body keys key stop edge1
+      parent1 left1)
+    (edge, parent, left)
+
+/-- [simplicity_core::prune::descend]:
+    Source: 'crates/core/src/prune.rs', lines 73:0-97:1 -/
+@[reducible]
+def prune.descend
+  (keys : Slice prune.Key) (root : Std.U32) (key : Array Std.U8 32#usize)
+  (stop : Std.U32) :
+  RustM (Std.U32 × Std.U32)
+  := do
+  prune.descend_loop keys key stop root prune.NONE 256#u32
+
+/-- [simplicity_core::prune::intern]:
+    Source: 'crates/core/src/prune.rs', lines 99:0-147:1 -/
+def prune.intern
+  (keys : Slice prune.Key) (root : Std.U32) (digest : Array Std.U8 32#usize)
+  (value : Std.U32) :
+  RustM ((core.result.Result Std.U32 prune.PruneError) × (Slice prune.Key) ×
+    Std.U32)
+  := do
+  if root = prune.NONE
+  then
+    let i ← prune.LEAF
+    let root1 ← lift (i ||| value)
+    let i1 ← lift (UScalar.cast .Usize value)
+    let i2 ← core.slice.Slice.len keys
+    if i1 >= i2
+    then ok (core.result.Result.Err prune.PruneError.Workspace, keys, root1)
+    else
+      let i3 ← lift (UScalar.cast .Usize value)
+      let keys1 ← Slice.update keys i3 { prune.EMPTY_KEY with digest, value }
+      ok (core.result.Result.Ok value, keys1, root1)
+  else
+    let (_, leaf) ← prune.descend keys root digest 256#u32
+    let i ← prune.LEAF
+    let i1 ← lift (~~~ i)
+    let i2 ← lift (leaf &&& i1)
+    let i3 ← lift (UScalar.cast .Usize i2)
+    let i4 ← core.slice.Slice.len keys
+    if i3 >= i4
+    then ok (core.result.Result.Err prune.PruneError.Workspace, keys, root)
+    else
+      let found ← Slice.index_usize keys i3
+      let split ← prune.difference found.digest digest
+      if split = 256#u32
+      then ok (core.result.Result.Ok found.value, keys, root)
+      else
+        let (parent, child) ← prune.descend keys root digest split
+        let b ← prune.zero digest split
+        let (i5, i6) ←
+          if b
+          then do
+               let i7 ← lift (i ||| value)
+               ok (i7, child)
+          else do
+               let i7 ← lift (i ||| value)
+               ok (child, i7)
+        if parent = prune.NONE
+        then
+          let i7 ← lift (UScalar.cast .Usize value)
+          if i7 >= i4
+          then
+            ok (core.result.Result.Err prune.PruneError.Workspace, keys, value)
+          else
+            let i8 ← lift (UScalar.cast .Usize value)
+            let keys1 ←
+              Slice.update keys i8
+                ({ digest, value, bit := split, zero := i5, one := i6 } :
+                prune.Key)
+            ok (core.result.Result.Ok value, keys1, value)
+        else
+          let i7 ← lift (UScalar.cast .Usize parent)
+          if i7 < i4
+          then
+            let i8 ← lift (UScalar.cast .Usize parent)
+            let p ← Slice.index_usize keys i8
+            let (i9, i10) ←
+              if p.zero = child
+              then ok (value, p.one)
+              else ok (p.zero, value)
+            let i11 ← lift (UScalar.cast .Usize parent)
+            let keys1 ←
+              Slice.update keys i11 { p with zero := i9, one := i10 }
+            let i12 ← lift (UScalar.cast .Usize value)
+            let i13 ← core.slice.Slice.len keys1
+            if i12 >= i13
+            then
+              ok (core.result.Result.Err prune.PruneError.Workspace, keys1,
+                root)
+            else
+              let i14 ← lift (UScalar.cast .Usize value)
+              let keys2 ←
+                Slice.update keys1 i14
+                  ({ digest, value, bit := split, zero := i5, one := i6 } :
+                  prune.Key)
+              ok (core.result.Result.Ok value, keys2, root)
+          else
+            let i8 ← lift (UScalar.cast .Usize value)
+            if i8 >= i4
+            then
+              ok (core.result.Result.Err prune.PruneError.Workspace, keys,
+                root)
+            else
+              let i9 ← lift (UScalar.cast .Usize value)
+              let keys1 ←
+                Slice.update keys i9
+                  ({ digest, value, bit := split, zero := i5, one := i6 } :
+                  prune.Key)
+              ok (core.result.Result.Ok value, keys1, root)
+
+/-- [simplicity_core::prune::index]:
+    Source: 'crates/core/src/prune.rs', lines 149:0-155:1 -/
+def prune.index (map : Slice Std.U32) (i : Std.U32) : RustM Std.U32 := do
+  let i1 ← lift (UScalar.cast .Usize i)
+  let i2 ← core.slice.Slice.len map
+  if i1 < i2
+  then let i3 ← lift (UScalar.cast .Usize i)
+       Slice.index_usize map i3
+  else ok prune.NONE
+
+/-- [simplicity_core::prune::share_row]:
+    Source: 'crates/core/src/prune.rs', lines 159:0-212:1 -/
+def prune.share_row
+  (wire : Slice codec.WireNode) (map : Slice Std.U32) (nodes : Slice node.Node)
+  (roots : Slice node.NodeRoots) (first : Slice Std.U32)
+  (keys : Slice prune.Key) (root : Std.U32) (i : Std.U32) :
+  RustM ((core.result.Result Std.U32 prune.PruneError) × (Slice
+    codec.WireNode) × (Slice node.Node) × (Slice prune.Key) × Std.U32)
+  := do
+  let i1 ← lift (UScalar.cast .Usize i)
+  let i2 ← core.slice.Slice.len wire
+  if i1 >= i2
+  then
+    ok (core.result.Result.Err prune.PruneError.Workspace, wire, nodes, keys,
+      root)
+  else
+    let i3 ← lift (UScalar.cast .Usize i)
+    let n ← Slice.index_usize wire i3
+    if n.tag = codec.HIDDEN
+    then ok (core.result.Result.Ok i, wire, nodes, keys, root)
+    else
+      let i4 ← prune.index map i
+      let id ← lift (UScalar.cast .Usize i4)
+      let i5 ← core.slice.Slice.len roots
+      if id >= i5
+      then
+        ok (core.result.Result.Err prune.PruneError.Workspace, wire, nodes,
+          keys, root)
+      else
+        let i6 ← core.slice.Slice.len nodes
+        if id >= i6
+        then
+          ok (core.result.Result.Err prune.PruneError.Workspace, wire, nodes,
+            keys, root)
+        else
+          let live ← Slice.index_usize nodes id
+          let (i7, live1) ←
+            if n.tag < codec.IDEN
+            then
+              do
+              let i8 ← prune.index first n.left
+              let l ← prune.index map i8
+              let n1 ←
+                if l != prune.NONE
+                then ok { live with left := l }
+                else ok live
+              ok (i8, n1)
+            else ok (n.left, live)
+          let (i8, live2) ←
+            if n.tag <= codec.DISCONNECT
+            then
+              do
+              let i9 ← prune.index first n.right
+              let r ← prune.index map i9
+              let n1 ←
+                if r != prune.NONE
+                then ok { live1 with right := r }
+                else ok live1
+              ok (i9, n1)
+            else ok (n.right, live1)
+          let (_, index_mut_back) ← Slice.index_mut_usize nodes id
+          let i9 ← lift (UScalar.cast .Usize i)
+          let (_, index_mut_back1) ← Slice.index_mut_usize wire i9
+          let nr ← Slice.index_usize roots id
+          let (r, keys1, root1) ← prune.intern keys root nr.ihr i
+          match r with
+          | core.result.Result.Ok v =>
+            let i10 ← prune.index map v
+            let j ← lift (UScalar.cast .Usize i10)
+            if j >= i5
+            then
+              let wire1 := index_mut_back1 { n with left := i7, right := i8 }
+              let nodes1 := index_mut_back live2
+              ok (core.result.Result.Err prune.PruneError.Workspace, wire1,
+                nodes1, keys1, root1)
+            else
+              let nr1 ← Slice.index_usize roots j
+              let i11 ← prune.difference nr.cmr nr1.cmr
+              if i11 != 256#u32
+              then
+                let wire1 := index_mut_back1 { n with left := i7, right := i8 }
+                let nodes1 := index_mut_back live2
+                ok (core.result.Result.Err prune.PruneError.PruningFailed,
+                  wire1, nodes1, keys1, root1)
+              else
+                let wire1 := index_mut_back1 { n with left := i7, right := i8 }
+                let nodes1 := index_mut_back live2
+                ok (r, wire1, nodes1, keys1, root1)
+          | core.result.Result.Err _ =>
+            let wire1 := index_mut_back1 { n with left := i7, right := i8 }
+            let nodes1 := index_mut_back live2
+            ok (r, wire1, nodes1, keys1, root1)
+
+/-- [simplicity_core::prune::share]: loop body 0:
+    Source: 'crates/core/src/prune.rs', lines 227:4-245:5 -/
+@[rust_loop_body]
+def prune.share_loop.body
+  (count : Std.U32) (map : Slice Std.U32) (roots : Slice node.NodeRoots)
+  (wire : Slice codec.WireNode) (nodes : Slice node.Node)
+  (first : Slice Std.U32) (keys : Slice prune.Key) (require_unique : Bool)
+  (root : Std.U32) (left : Std.U32)
+  (result : core.result.Result Std.U32 prune.PruneError) :
+  RustM (ControlFlow ((Slice codec.WireNode) × (Slice node.Node) × (Slice
+    Std.U32) × (Slice prune.Key) × Bool × Std.U32 × Std.U32 ×
+    (core.result.Result Std.U32 prune.PruneError)) ((core.result.Result Std.U32
+    prune.PruneError) × (Slice codec.WireNode) × (Slice node.Node) × (Slice
+    Std.U32) × (Slice prune.Key)))
+  := do
+  if left > 0#u32
+  then
+    let i ← core.num.U32.wrapping_sub count left
+    let left1 ← left - 1#u32
+    let i1 ← lift (UScalar.cast .Usize i)
+    let i2 ← core.slice.Slice.len first
+    if i1 >= i2
+    then
+      ok (done (core.result.Result.Err prune.PruneError.Workspace, wire, nodes,
+        first, keys))
+    else
+      let (result1, wire1, nodes1, keys1, root1) ←
+        prune.share_row wire map nodes roots first keys root i
+      match result1 with
+      | core.result.Result.Ok rep =>
+        if require_unique
+        then
+          if rep != i
+          then
+            ok (done (core.result.Result.Err prune.PruneError.PruningFailed,
+              wire1, nodes1, first, keys1))
+          else
+            let i3 ← lift (UScalar.cast .Usize i)
+            let s ← Slice.update first i3 rep
+            ok (cont (wire1, nodes1, s, keys1, true, root1, left1, result1))
+        else
+          let i3 ← lift (UScalar.cast .Usize i)
+          let s ← Slice.update first i3 rep
+          ok (cont (wire1, nodes1, s, keys1, false, root1, left1, result1))
+      | core.result.Result.Err _ =>
+        ok (done (result1, wire1, nodes1, first, keys1))
+  else ok (done (result, wire, nodes, first, keys))
+
+/-- [simplicity_core::prune::share]: loop 0:
+    Source: 'crates/core/src/prune.rs', lines 227:4-245:5 -/
+@[rust_loop]
+def prune.share_loop
+  (wire : Slice codec.WireNode) (count : Std.U32) (map : Slice Std.U32)
+  (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (first : Slice Std.U32) (keys : Slice prune.Key) (require_unique : Bool)
+  (root : Std.U32) (left : Std.U32)
+  (result : core.result.Result Std.U32 prune.PruneError) :
+  RustM ((core.result.Result Std.U32 prune.PruneError) × (Slice
+    codec.WireNode) × (Slice node.Node) × (Slice Std.U32) × (Slice
+    prune.Key))
+  := do
+  loop
+    (fun (wire1, nodes1, first1, keys1, require_unique1, root1, left1, result1)
+      => prune.share_loop.body count map roots wire1 nodes1 first1 keys1
+      require_unique1 root1 left1 result1)
+    (wire, nodes, first, keys, require_unique, root, left, result)
+
+/-- [simplicity_core::prune::share]:
+    Source: 'crates/core/src/prune.rs', lines 214:0-247:1 -/
+@[reducible]
+def prune.share
+  (wire : Slice codec.WireNode) (count : Std.U32) (map : Slice Std.U32)
+  (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (first : Slice Std.U32) (keys : Slice prune.Key) (require_unique : Bool) :
+  RustM ((core.result.Result Std.U32 prune.PruneError) × (Slice
+    codec.WireNode) × (Slice node.Node) × (Slice Std.U32) × (Slice
+    prune.Key))
+  := do
+  prune.share_loop wire count map nodes roots first keys require_unique
+    prune.NONE count (core.result.Result.Err prune.PruneError.PruningFailed)
+
+/-- [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Pending}::clone]:
+    Source: 'crates/core/src/prune.rs', lines 250:9-250:14
+    Visibility: public -/
+def prune.Pending.Insts.CoreCloneClone.clone
+  (self : prune.Pending) : RustM prune.Pending := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Pending}]
+    Source: 'crates/core/src/prune.rs', lines 250:9-250:14 -/
+@[reducible]
+impl_def prune.Pending.Insts.CoreCloneClone : core.clone.Clone prune.Pending
+  := {
+  clone := prune.Pending.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    prune.Pending.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::prune::{impl core::marker::Copy for simplicity_core::prune::Pending}]
+    Source: 'crates/core/src/prune.rs', lines 250:16-250:20 -/
+@[reducible]
+def prune.Pending.Insts.CoreMarkerCopy : core.marker.Copy prune.Pending := {
+  cloneCloneInst := prune.Pending.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::prune::EMPTY_PENDING]
+    Source: 'crates/core/src/prune.rs', lines 256:0-260:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def prune.EMPTY_PENDING : prune.Pending :=
+  { old := 0#u32, edge := 0#u32, record := codec.EMPTY_WIRE }
+
+/-- [simplicity_core::prune::digest]:
+    Source: 'crates/core/src/prune.rs', lines 262:0-281:1 -/
+def prune.digest
+  (n : codec.WireNode) (i : Std.U32) (hidden : Slice (Array Std.U8 32#usize))
+  (map : Slice Std.U32) (roots : Slice node.NodeRoots) :
+  RustM (core.result.Result (Array Std.U8 32#usize) prune.PruneError)
+  := do
+  if n.tag = codec.HIDDEN
+  then
+    let i1 ← lift (UScalar.cast .Usize n.left)
+    let i2 ← core.slice.Slice.len hidden
+    if i1 >= i2
+    then ok (core.result.Result.Err prune.PruneError.Workspace)
+    else
+      let i3 ← lift (UScalar.cast .Usize n.left)
+      let a ← Slice.index_usize hidden i3
+      ok (core.result.Result.Ok a)
+  else
+    let i1 ← prune.index map i
+    let j ← lift (UScalar.cast .Usize i1)
+    let i2 ← core.slice.Slice.len roots
+    if j >= i2
+    then ok (core.result.Result.Err prune.PruneError.Workspace)
+    else let nr ← Slice.index_usize roots j
+         ok (core.result.Result.Ok nr.cmr)
+
+/-- [simplicity_core::prune::hide]:
+    Source: 'crates/core/src/prune.rs', lines 283:0-318:1 -/
+def prune.hide
+  (wire : Slice codec.WireNode) (map : Slice Std.U32) (mask : Slice Std.U8)
+  (i : Std.U32) (edge : Std.U32) :
+  RustM (core.result.Result Bool prune.PruneError)
+  := do
+  let i1 ← lift (UScalar.cast .Usize i)
+  let i2 ← core.slice.Slice.len wire
+  if i1 >= i2
+  then ok (core.result.Result.Err prune.PruneError.Workspace)
+  else
+    let i3 ← lift (UScalar.cast .Usize i)
+    let n ← Slice.index_usize wire i3
+    if n.tag != codec.CASE
+    then ok (core.result.Result.Ok false)
+    else
+      let i4 ← lift (UScalar.cast .Usize n.left)
+      if i4 >= i2
+      then ok (core.result.Result.Err prune.PruneError.PruningFailed)
+      else
+        let i5 ← lift (UScalar.cast .Usize n.right)
+        if i5 >= i2
+        then ok (core.result.Result.Err prune.PruneError.PruningFailed)
+        else
+          let i6 ← lift (UScalar.cast .Usize n.left)
+          let wn ← Slice.index_usize wire i6
+          let i7 ← lift (UScalar.cast .Usize n.right)
+          let wn1 ← Slice.index_usize wire i7
+          if wn.tag = codec.HIDDEN
+          then
+            if edge = 0#u32
+            then ok (core.result.Result.Ok true)
+            else ok (core.result.Result.Ok (wn1.tag = codec.HIDDEN))
+          else
+            if wn1.tag = codec.HIDDEN
+            then
+              if edge = 0#u32
+              then ok (core.result.Result.Ok false)
+              else ok (core.result.Result.Ok true)
+            else
+              let i8 ← prune.index map i
+              let live ← lift (UScalar.cast .Usize i8)
+              let i9 ← core.slice.Slice.len mask
+              if live >= i9
+              then ok (core.result.Result.Err prune.PruneError.Workspace)
+              else
+                let i10 ← Slice.index_usize mask live
+                let i11 ←
+                  lift (admission.VISIT_LEFT ||| admission.VISIT_RIGHT)
+                let flags ← lift (i10 &&& i11)
+                if flags = 0#u8
+                then ok (core.result.Result.Err prune.PruneError.PruningFailed)
+                else
+                  let side ←
+                    if edge = 0#u32
+                    then ok admission.VISIT_LEFT
+                    else ok admission.VISIT_RIGHT
+                  let i12 ← lift (flags &&& side)
+                  ok (core.result.Result.Ok (i12 = 0#u8))
+
+/-- [simplicity_core::prune::commitment]:
+    Source: 'crates/core/src/prune.rs', lines 321:0-349:1 -/
+def prune.commitment
+  (n : codec.WireNode) (original : Array Std.U8 32#usize)
+  (cmrs : Slice (Array Std.U8 32#usize)) :
+  RustM (core.result.Result (Array Std.U8 32#usize) prune.PruneError)
+  := do
+  if n.tag >= codec.IDEN
+  then ok (core.result.Result.Ok original)
+  else
+    let i ← lift (UScalar.cast .Usize n.left)
+    let i1 ← core.slice.Slice.len cmrs
+    if i >= i1
+    then ok (core.result.Result.Err prune.PruneError.PruningFailed)
+    else
+      let i2 ← lift (UScalar.cast .Usize n.left)
+      let l ← Slice.index_usize cmrs i2
+      match n.tag with
+      | 4#uscalar => let h ← merkle.cmr_injl l
+                     ok (core.result.Result.Ok h)
+      | 5#uscalar => let h ← merkle.cmr_injr l
+                     ok (core.result.Result.Ok h)
+      | 6#uscalar => let h ← merkle.cmr_take l
+                     ok (core.result.Result.Ok h)
+      | 7#uscalar => let h ← merkle.cmr_drop l
+                     ok (core.result.Result.Ok h)
+      | 3#uscalar =>
+        let h ← merkle.cmr_disconnect l
+        ok (core.result.Result.Ok h)
+      | _ =>
+        let i3 ← lift (UScalar.cast .Usize n.right)
+        if i3 >= i1
+        then ok (core.result.Result.Err prune.PruneError.PruningFailed)
+        else
+          let i4 ← lift (UScalar.cast .Usize n.right)
+          let r ← Slice.index_usize cmrs i4
+          match n.tag with
+          | 0#uscalar =>
+            let h ← merkle.cmr_comp l r
+            ok (core.result.Result.Ok h)
+          | 1#uscalar =>
+            let h ← merkle.cmr_case l r
+            ok (core.result.Result.Ok h)
+          | 2#uscalar =>
+            let h ← merkle.cmr_pair l r
+            ok (core.result.Result.Ok h)
+          | _ => ok (core.result.Result.Err prune.PruneError.PruningFailed)
+
+/-- [simplicity_core::prune::emit]:
+    Source: 'crates/core/src/prune.rs', lines 351:0-372:1 -/
+def prune.emit
+  (out : Slice codec.WireNode) (cmrs : Slice (Array Std.U8 32#usize))
+  (count : Std.U32) (n : codec.WireNode) (cmr : Array Std.U8 32#usize) :
+  RustM ((core.result.Result Std.U32 prune.PruneError) × (Slice
+    codec.WireNode) × (Slice (Array Std.U8 32#usize)) × Std.U32)
+  := do
+  if count >= codec.DAG_LEN_MAX
+  then
+    ok (core.result.Result.Err prune.PruneError.PruningFailed, out, cmrs,
+      count)
+  else
+    let i ← lift (UScalar.cast .Usize count)
+    let i1 ← core.slice.Slice.len out
+    if i >= i1
+    then
+      ok (core.result.Result.Err prune.PruneError.Workspace, out, cmrs, count)
+    else
+      let i2 ← lift (UScalar.cast .Usize count)
+      let i3 ← core.slice.Slice.len cmrs
+      if i2 >= i3
+      then
+        ok (core.result.Result.Err prune.PruneError.Workspace, out, cmrs,
+          count)
+      else
+        let i4 ← lift (UScalar.cast .Usize count)
+        let out1 ← Slice.update out i4 n
+        let i5 ← lift (UScalar.cast .Usize count)
+        let cmrs1 ← Slice.update cmrs i5 cmr
+        let count1 ← core.num.U32.wrapping_add count 1#u32
+        ok (core.result.Result.Ok count, out1, cmrs1, count1)
+
+/-- [simplicity_core::prune::emit_hidden]:
+    Source: 'crates/core/src/prune.rs', lines 374:0-400:1 -/
+def prune.emit_hidden
+  (keys : Slice prune.Key) (root : Std.U32) (out : Slice codec.WireNode)
+  (cmrs : Slice (Array Std.U8 32#usize)) (count : Std.U32)
+  (cmr : Array Std.U8 32#usize) :
+  RustM ((core.result.Result Std.U32 prune.PruneError) × (Slice prune.Key) ×
+    Std.U32 × (Slice codec.WireNode) × (Slice (Array Std.U8 32#usize)) ×
+    Std.U32)
+  := do
+  let (r, keys1, root1) ← prune.intern keys root cmr count
+  match r with
+  | core.result.Result.Ok v =>
+    if v != count
+    then ok (r, keys1, root1, out, cmrs, count)
+    else
+      let (r1, out1, cmrs1, count1) ←
+        prune.emit out cmrs count
+          { tag := codec.HIDDEN, left := v, right := 0#u32 } cmr
+      ok (r1, keys1, root1, out1, cmrs1, count1)
+  | core.result.Result.Err _ => ok (r, keys1, root1, out, cmrs, count)
+
+/-- [simplicity_core::prune::walk]:
+    Source: 'crates/core/src/prune.rs', lines 402:0-499:1 -/
+def prune.walk
+  (wire : Slice codec.WireNode) (hidden : Slice (Array Std.U8 32#usize))
+  (map : Slice Std.U32) (roots : Slice node.NodeRoots) (mask : Slice Std.U8)
+  (stack : Slice prune.Pending) (sp : Std.U32) (old_to_new : Slice Std.U32)
+  (keys : Slice prune.Key) (root : Std.U32) (out : Slice codec.WireNode)
+  (cmrs : Slice (Array Std.U8 32#usize)) (count : Std.U32) :
+  RustM ((core.result.Result Unit prune.PruneError) × (Slice prune.Pending) ×
+    Std.U32 × (Slice Std.U32) × (Slice prune.Key) × Std.U32 × (Slice
+    codec.WireNode) × (Slice (Array Std.U8 32#usize)) × Std.U32)
+  := do
+  let i ← core.num.U32.wrapping_sub sp 1#u32
+  let top ← lift (UScalar.cast .Usize i)
+  let i1 ← core.slice.Slice.len stack
+  if top >= i1
+  then
+    ok (core.result.Result.Err prune.PruneError.Workspace, stack, sp,
+      old_to_new, keys, root, out, cmrs, count)
+  else
+    let p ← Slice.index_usize stack top
+    let (n, first) ←
+      if p.edge = 0#u32
+      then ok (p.record, p.record.tag < codec.IDEN)
+      else ok (p.record, false)
+    let (n1, second) ←
+      if p.edge = 1#u32
+      then ok (n, n.tag <= codec.DISCONNECT)
+      else ok (n, false)
+    if first
+    then
+      if n1.left >= p.old
+      then
+        ok (core.result.Result.Err prune.PruneError.PruningFailed, stack, sp,
+          old_to_new, keys, root, out, cmrs, count)
+      else
+        let i2 ← lift (UScalar.cast .Usize n1.left)
+        let i3 ← core.slice.Slice.len wire
+        if i2 >= i3
+        then
+          ok (core.result.Result.Err prune.PruneError.Workspace, stack, sp,
+            old_to_new, keys, root, out, cmrs, count)
+        else
+          let i4 ← lift (UScalar.cast .Usize n1.left)
+          let child ← Slice.index_usize wire i4
+          let r ← prune.hide wire map mask p.old p.edge
+          match r with
+          | core.result.Result.Ok v =>
+            let id ← prune.index old_to_new n1.left
+            if v
+            then
+              let r1 ← prune.digest child n1.left hidden map roots
+              match r1 with
+              | core.result.Result.Ok v1 =>
+                let (r2, keys1, root1, out1, cmrs1, count1) ←
+                  prune.emit_hidden keys root out cmrs count v1
+                match r2 with
+                | core.result.Result.Ok v2 =>
+                  if child.tag = codec.HIDDEN
+                  then
+                    let i5 ← lift (UScalar.cast .Usize n1.left)
+                    let i6 ← core.slice.Slice.len old_to_new
+                    if i5 >= i6
+                    then
+                      ok (core.result.Result.Err prune.PruneError.Workspace,
+                        stack, sp, old_to_new, keys1, root1, out1, cmrs1,
+                        count1)
+                    else
+                      let i7 ← lift (UScalar.cast .Usize n1.left)
+                      let old_to_new1 ← Slice.update old_to_new i7 v2
+                      let i8 ← core.num.U32.wrapping_add p.edge 1#u32
+                      let stack1 ←
+                        Slice.update stack top
+                          { p with edge := i8, record := { n1 with left := v2 }
+                          }
+                      ok (core.result.Result.Ok (), stack1, sp, old_to_new1,
+                        keys1, root1, out1, cmrs1, count1)
+                  else
+                    let i5 ← core.num.U32.wrapping_add p.edge 1#u32
+                    let stack1 ←
+                      Slice.update stack top
+                        { p with edge := i5, record := { n1 with left := v2 } }
+                    ok (core.result.Result.Ok (), stack1, sp, old_to_new,
+                      keys1, root1, out1, cmrs1, count1)
+                | core.result.Result.Err e =>
+                  ok (core.result.Result.Err e, stack, sp, old_to_new, keys1,
+                    root1, out1, cmrs1, count1)
+              | core.result.Result.Err e =>
+                ok (core.result.Result.Err e, stack, sp, old_to_new, keys,
+                  root, out, cmrs, count)
+            else
+              if id = prune.NONE
+              then
+                let i5 ← lift (UScalar.cast .Usize sp)
+                if i5 >= i1
+                then
+                  ok (core.result.Result.Err prune.PruneError.Workspace, stack,
+                    sp, old_to_new, keys, root, out, cmrs, count)
+                else
+                  let i6 ← lift (UScalar.cast .Usize sp)
+                  let stack1 ←
+                    Slice.update stack i6
+                      ({ old := n1.left, edge := 0#u32, record := child } :
+                      prune.Pending)
+                  let sp1 ← core.num.U32.wrapping_add sp 1#u32
+                  ok (core.result.Result.Ok (), stack1, sp1, old_to_new, keys,
+                    root, out, cmrs, count)
+              else
+                let i5 ← core.num.U32.wrapping_add p.edge 1#u32
+                let stack1 ←
+                  Slice.update stack top
+                    { p with edge := i5, record := { n1 with left := id } }
+                ok (core.result.Result.Ok (), stack1, sp, old_to_new, keys,
+                  root, out, cmrs, count)
+          | core.result.Result.Err e =>
+            ok (core.result.Result.Err e, stack, sp, old_to_new, keys, root,
+              out, cmrs, count)
+    else
+      if second
+      then
+        if n1.right >= p.old
+        then
+          ok (core.result.Result.Err prune.PruneError.PruningFailed, stack, sp,
+            old_to_new, keys, root, out, cmrs, count)
+        else
+          let i2 ← lift (UScalar.cast .Usize n1.right)
+          let i3 ← core.slice.Slice.len wire
+          if i2 >= i3
+          then
+            ok (core.result.Result.Err prune.PruneError.Workspace, stack, sp,
+              old_to_new, keys, root, out, cmrs, count)
+          else
+            let i4 ← lift (UScalar.cast .Usize n1.right)
+            let child ← Slice.index_usize wire i4
+            let r ← prune.hide wire map mask p.old p.edge
+            match r with
+            | core.result.Result.Ok v =>
+              let id ← prune.index old_to_new n1.right
+              if v
+              then
+                let r1 ← prune.digest child n1.right hidden map roots
+                match r1 with
+                | core.result.Result.Ok v1 =>
+                  let (r2, keys1, root1, out1, cmrs1, count1) ←
+                    prune.emit_hidden keys root out cmrs count v1
+                  match r2 with
+                  | core.result.Result.Ok v2 =>
+                    if child.tag = codec.HIDDEN
+                    then
+                      let i5 ← lift (UScalar.cast .Usize n1.right)
+                      let i6 ← core.slice.Slice.len old_to_new
+                      if i5 >= i6
+                      then
+                        ok (core.result.Result.Err prune.PruneError.Workspace,
+                          stack, sp, old_to_new, keys1, root1, out1, cmrs1,
+                          count1)
+                      else
+                        let i7 ← lift (UScalar.cast .Usize n1.right)
+                        let old_to_new1 ← Slice.update old_to_new i7 v2
+                        let i8 ← core.num.U32.wrapping_add p.edge 1#u32
+                        let stack1 ←
+                          Slice.update stack top
+                            {
+                              p
+                                with
+                                edge := i8, record := { n1 with right := v2 }
+                            }
+                        ok (core.result.Result.Ok (), stack1, sp, old_to_new1,
+                          keys1, root1, out1, cmrs1, count1)
+                    else
+                      let i5 ← core.num.U32.wrapping_add p.edge 1#u32
+                      let stack1 ←
+                        Slice.update stack top
+                          {
+                            p
+                              with
+                              edge := i5, record := { n1 with right := v2 }
+                          }
+                      ok (core.result.Result.Ok (), stack1, sp, old_to_new,
+                        keys1, root1, out1, cmrs1, count1)
+                  | core.result.Result.Err e =>
+                    ok (core.result.Result.Err e, stack, sp, old_to_new, keys1,
+                      root1, out1, cmrs1, count1)
+                | core.result.Result.Err e =>
+                  ok (core.result.Result.Err e, stack, sp, old_to_new, keys,
+                    root, out, cmrs, count)
+              else
+                if id = prune.NONE
+                then
+                  let i5 ← lift (UScalar.cast .Usize sp)
+                  if i5 >= i1
+                  then
+                    ok (core.result.Result.Err prune.PruneError.Workspace,
+                      stack, sp, old_to_new, keys, root, out, cmrs, count)
+                  else
+                    let i6 ← lift (UScalar.cast .Usize sp)
+                    let stack1 ←
+                      Slice.update stack i6
+                        ({ old := n1.right, edge := 0#u32, record := child } :
+                        prune.Pending)
+                    let sp1 ← core.num.U32.wrapping_add sp 1#u32
+                    ok (core.result.Result.Ok (), stack1, sp1, old_to_new,
+                      keys, root, out, cmrs, count)
+                else
+                  let i5 ← core.num.U32.wrapping_add p.edge 1#u32
+                  let stack1 ←
+                    Slice.update stack top
+                      { p with edge := i5, record := { n1 with right := id } }
+                  ok (core.result.Result.Ok (), stack1, sp, old_to_new, keys,
+                    root, out, cmrs, count)
+            | core.result.Result.Err e =>
+              ok (core.result.Result.Err e, stack, sp, old_to_new, keys, root,
+                out, cmrs, count)
+      else
+        let i2 ←
+          if n1.tag = codec.WITNESS
+          then prune.index map p.old
+          else ok n1.left
+        let r ← prune.digest { n1 with left := i2 } p.old hidden map roots
+        match r with
+        | core.result.Result.Ok v =>
+          let r1 ← prune.commitment { n1 with left := i2 } v cmrs
+          match r1 with
+          | core.result.Result.Ok v1 =>
+            let i3 ← prune.difference v v1
+            if i3 != 256#u32
+            then
+              ok (core.result.Result.Err prune.PruneError.PruningFailed, stack,
+                sp, old_to_new, keys, root, out, cmrs, count)
+            else
+              let i4 ← lift (UScalar.cast .Usize p.old)
+              let i5 ← core.slice.Slice.len old_to_new
+              if i4 >= i5
+              then
+                ok (core.result.Result.Err prune.PruneError.Workspace, stack,
+                  sp, old_to_new, keys, root, out, cmrs, count)
+              else
+                let (r2, out1, cmrs1, count1) ←
+                  prune.emit out cmrs count { n1 with left := i2 } v1
+                match r2 with
+                | core.result.Result.Ok id =>
+                  let i6 ← lift (UScalar.cast .Usize p.old)
+                  let old_to_new1 ← Slice.update old_to_new i6 id
+                  ok (core.result.Result.Ok (), stack, i, old_to_new1, keys,
+                    root, out1, cmrs1, count1)
+                | core.result.Result.Err e =>
+                  ok (core.result.Result.Err e, stack, sp, old_to_new, keys,
+                    root, out1, cmrs1, count1)
+          | core.result.Result.Err e =>
+            ok (core.result.Result.Err e, stack, sp, old_to_new, keys, root,
+              out, cmrs, count)
+        | core.result.Result.Err e =>
+          ok (core.result.Result.Err e, stack, sp, old_to_new, keys, root, out,
+            cmrs, count)
+
+/-- [simplicity_core::prune::prune_wire_dag_into]: loop body 0:
+    Source: 'crates/core/src/prune.rs', lines 543:4-548:5
+    Visibility: public -/
+@[rust_loop_body]
+def prune.prune_wire_dag_into_loop0.body
+  (old_to_new : Slice Std.U32) (left : Std.U32) :
+  RustM (ControlFlow ((Slice Std.U32) × Std.U32) (Slice Std.U32))
+  := do
+  if left > 0#u32
+  then
+    let left1 ← left - 1#u32
+    let i ← lift (UScalar.cast .Usize left1)
+    let i1 ← core.slice.Slice.len old_to_new
+    if i < i1
+    then
+      let i2 ← lift (UScalar.cast .Usize left1)
+      let s ← Slice.update old_to_new i2 prune.NONE
+      ok (cont (s, left1))
+    else ok (cont (old_to_new, left1))
+  else ok (done old_to_new)
+
+/-- [simplicity_core::prune::prune_wire_dag_into]: loop 0:
+    Source: 'crates/core/src/prune.rs', lines 543:4-548:5
+    Visibility: public -/
+@[rust_loop]
+def prune.prune_wire_dag_into_loop0
+  (old_to_new : Slice Std.U32) (left : Std.U32) : RustM (Slice Std.U32) := do
+  loop
+    (fun (old_to_new1, left1) => prune.prune_wire_dag_into_loop0.body
+      old_to_new1 left1)
+    (old_to_new, left)
+
+/-- [simplicity_core::prune::prune_wire_dag_into]: loop body 1:
+    Source: 'crates/core/src/prune.rs', lines 555:4-567:5
+    Visibility: public -/
+@[rust_loop_body]
+def prune.prune_wire_dag_into_loop1.body
+  (wire : Slice codec.WireNode) (hidden : Slice (Array Std.U8 32#usize))
+  (map : Slice Std.U32) (roots : Slice node.NodeRoots)
+  (visit_mask : Slice Std.U8) (stack : Slice prune.Pending)
+  (old_to_new : Slice Std.U32) (keys : Slice prune.Key)
+  (out : Slice codec.WireNode) (cmrs : Slice (Array Std.U8 32#usize))
+  (sp : Std.U32) (root : Std.U32) (count : Std.U32) (fuel : Std.U32) :
+  RustM (ControlFlow ((Slice prune.Pending) × (Slice Std.U32) × (Slice
+    prune.Key) × (Slice codec.WireNode) × (Slice (Array Std.U8 32#usize)) ×
+    Std.U32 × Std.U32 × Std.U32 × Std.U32) ((Slice prune.Pending) × (Slice
+    Std.U32) × (Slice prune.Key) × (Slice codec.WireNode) × (Slice (Array
+    Std.U8 32#usize)) × Std.U32 × Std.U32 × (core.result.Result Unit
+    prune.PruneError)))
+  := do
+  if fuel > 0#u32
+  then
+    let fuel1 ← fuel - 1#u32
+    let (status, stack1, sp1, old_to_new1, keys1, root1, out1, cmrs1, count1)
+      ←
+      prune.walk wire hidden map roots visit_mask stack sp old_to_new keys root
+        out cmrs count
+    match status with
+    | core.result.Result.Ok _ =>
+      if sp1 = 0#u32
+      then
+        ok (done (stack1, old_to_new1, keys1, out1, cmrs1, sp1, count1,
+          core.result.Result.Ok ()))
+      else
+        ok (cont (stack1, old_to_new1, keys1, out1, cmrs1, sp1, root1, count1,
+          fuel1))
+    | core.result.Result.Err _ =>
+      ok (done (stack1, old_to_new1, keys1, out1, cmrs1, sp1, count1, status))
+  else
+    ok (done (stack, old_to_new, keys, out, cmrs, sp, count,
+      core.result.Result.Ok ()))
+
+/-- [simplicity_core::prune::prune_wire_dag_into]: loop 1:
+    Source: 'crates/core/src/prune.rs', lines 555:4-567:5
+    Visibility: public -/
+@[rust_loop]
+def prune.prune_wire_dag_into_loop1
+  (wire : Slice codec.WireNode) (hidden : Slice (Array Std.U8 32#usize))
+  (map : Slice Std.U32) (roots : Slice node.NodeRoots)
+  (visit_mask : Slice Std.U8) (stack : Slice prune.Pending)
+  (old_to_new : Slice Std.U32) (keys : Slice prune.Key)
+  (out : Slice codec.WireNode) (cmrs : Slice (Array Std.U8 32#usize))
+  (sp : Std.U32) (root : Std.U32) (count : Std.U32) (fuel : Std.U32) :
+  RustM ((Slice prune.Pending) × (Slice Std.U32) × (Slice prune.Key) ×
+    (Slice codec.WireNode) × (Slice (Array Std.U8 32#usize)) × Std.U32 ×
+    Std.U32 × (core.result.Result Unit prune.PruneError))
+  := do
+  loop
+    (fun (stack1, old_to_new1, keys1, out1, cmrs1, sp1, root1, count1, fuel1)
+      => prune.prune_wire_dag_into_loop1.body wire hidden map roots visit_mask
+      stack1 old_to_new1 keys1 out1 cmrs1 sp1 root1 count1 fuel1)
+    (stack, old_to_new, keys, out, cmrs, sp, root, count, fuel)
+
+/-- [simplicity_core::prune::prune_wire_dag_into]:
+    Source: 'crates/core/src/prune.rs', lines 507:0-576:1
+    Visibility: public -/
+def prune.prune_wire_dag_into
+  (wire : Slice codec.WireNode) (root_idx : Std.U32)
+  (hidden : Slice (Array Std.U8 32#usize)) (map : Slice Std.U32)
+  (roots : Slice node.NodeRoots) (visit_mask : Slice Std.U8)
+  (stack : Slice prune.Pending) (old_to_new : Slice Std.U32)
+  (keys : Slice prune.Key) (out : Slice codec.WireNode)
+  (cmrs : Slice (Array Std.U8 32#usize)) :
+  RustM ((core.result.Result Std.U32 prune.PruneError) × (Slice prune.Pending)
+    × (Slice Std.U32) × (Slice prune.Key) × (Slice codec.WireNode) × (Slice
+    (Array Std.U8 32#usize)))
+  := do
+  if root_idx >= codec.DAG_LEN_MAX
+  then
+    ok (core.result.Result.Err prune.PruneError.PruningFailed, stack,
+      old_to_new, keys, out, cmrs)
+  else
+    let i ← lift (UScalar.cast .Usize root_idx)
+    let i1 ← core.slice.Slice.len wire
+    if i >= i1
+    then
+      ok (core.result.Result.Err prune.PruneError.Workspace, stack, old_to_new,
+        keys, out, cmrs)
+    else
+      let b ← core.slice.Slice.is_empty stack
+      if b
+      then
+        ok (core.result.Result.Err prune.PruneError.Workspace, stack,
+          old_to_new, keys, out, cmrs)
+      else
+        let i2 ← lift (UScalar.cast .Usize root_idx)
+        let n ← Slice.index_usize wire i2
+        if n.tag = codec.HIDDEN
+        then
+          ok (core.result.Result.Err prune.PruneError.PruningFailed, stack,
+            old_to_new, keys, out, cmrs)
+        else
+          let (_, index_mut_back) ← Slice.index_mut_usize stack 0#usize
+          let len ← core.num.U32.wrapping_add root_idx 1#u32
+          let i3 ← lift (UScalar.cast .Usize len)
+          let i4 ← core.slice.Slice.len old_to_new
+          if i3 > i4
+          then
+            let stack1 :=
+              index_mut_back { old := root_idx, edge := 0#u32, record := n }
+            ok (core.result.Result.Err prune.PruneError.Workspace, stack1,
+              old_to_new, keys, out, cmrs)
+          else
+            let old_to_new1 ← prune.prune_wire_dag_into_loop0 old_to_new len
+            let fuel ← core.num.U32.wrapping_mul len 4#u32
+            let s :=
+              index_mut_back { old := root_idx, edge := 0#u32, record := n }
+            let (stack1, old_to_new2, keys1, out1, cmrs1, sp, count, status)
+              ←
+              prune.prune_wire_dag_into_loop1 wire hidden map roots visit_mask
+                s old_to_new1 keys out cmrs 1#u32 prune.NONE 0#u32 fuel
+            match status with
+            | core.result.Result.Ok _ =>
+              if sp = 0#u32
+              then
+                ok (core.result.Result.Ok count, stack1, old_to_new2, keys1,
+                  out1, cmrs1)
+              else
+                ok (core.result.Result.Err prune.PruneError.PruningFailed,
+                  stack1, old_to_new2, keys1, out1, cmrs1)
+            | core.result.Result.Err e =>
+              ok (core.result.Result.Err e, stack1, old_to_new2, keys1, out1,
+                cmrs1)
+
+/-- [simplicity_core::prune::empty_shape]: loop body 0:
+    Source: 'crates/core/src/prune.rs', lines 608:4-613:5 -/
+@[rust_loop_body]
+def prune.empty_shape_loop0.body
+  (base : Std.U32) (stack : Slice Std.U32) (left : Std.U64) :
+  RustM (ControlFlow ((Slice Std.U32) × Std.U64) (Slice Std.U32))
+  := do
+  let i ← lift (UScalar.cast .U64 base)
+  if left > i
+  then
+    let left1 ← left - 1#u64
+    let i1 ← lift (UScalar.cast .Usize left1)
+    let i2 ← core.slice.Slice.len stack
+    if i1 < i2
+    then
+      let i3 ← lift (UScalar.cast .Usize left1)
+      let s ← Slice.update stack i3 prune.NONE
+      ok (cont (s, left1))
+    else ok (cont (stack, left1))
+  else ok (done stack)
+
+/-- [simplicity_core::prune::empty_shape]: loop 0:
+    Source: 'crates/core/src/prune.rs', lines 608:4-613:5 -/
+@[rust_loop]
+def prune.empty_shape_loop0
+  (stack : Slice Std.U32) (base : Std.U32) (left : Std.U64) :
+  RustM (Slice Std.U32)
+  := do
+  loop
+    (fun (stack1, left1) => prune.empty_shape_loop0.body base stack1 left1)
+    (stack, left)
+
+/-- [simplicity_core::prune::empty_shape]: loop body 1:
+    Source: 'crates/core/src/prune.rs', lines 619:4-696:5 -/
+@[rust_loop_body]
+def prune.empty_shape_loop1.body
+  (old : Slice types.TyEntry) (new : Slice types.TyEntry) (base : Std.U32)
+  (columns : Std.U64) («end» : Std.U64) (stack : Slice Std.U32)
+  (dense : Bool) (a : Std.U32) (b : Std.U32) (parent : Std.U32)
+  (steps : Std.U64) :
+  RustM (ControlFlow ((Slice Std.U32) × Bool × Std.U32 × Std.U32 × Std.U32
+    × Std.U64) ((core.result.Result Unit prune.PruneError) × (Slice
+    Std.U32)))
+  := do
+  if steps > 0#u64
+  then
+    let steps1 ← steps - 1#u64
+    if steps1 = 0#u64
+    then ok (done (core.result.Result.Err prune.PruneError.Workspace, stack))
+    else
+      let i ← lift (UScalar.cast .Usize a)
+      let i1 ← core.slice.Slice.len old
+      if i >= i1
+      then
+        ok (done (core.result.Result.Err prune.PruneError.PruningFailed,
+          stack))
+      else
+        let i2 ← lift (UScalar.cast .Usize b)
+        let i3 ← core.slice.Slice.len new
+        if i2 >= i3
+        then
+          ok (done (core.result.Result.Err prune.PruneError.PruningFailed,
+            stack))
+        else
+          let i4 ← lift (UScalar.cast .Usize a)
+          let src ← Slice.index_usize old i4
+          let i5 ← lift (UScalar.cast .Usize b)
+          let dst ← Slice.index_usize new i5
+          let i6 ← core.num.U32.wrapping_mul a 2#u32
+          let i7 ← core.num.U32.wrapping_add base i6
+          let j ← core.num.U32.wrapping_add i7 1#u32
+          let expand ←
+            if dst.tag != types.TY_UNIT
+            then do
+                 let i8 ← prune.index stack i7
+                 ok (i8 != b)
+            else ok false
+          if expand
+          then
+            if dense
+            then
+              let i8 ← lift (UScalar.cast .U64 a)
+              let i9 ← core.num.U64.wrapping_mul i8 columns
+              let i10 ← lift (UScalar.cast .U64 b)
+              let pair ← core.num.U64.wrapping_add i9 i10
+              let i11 ← pair >>> 5#u32
+              let i12 ← core.num.U64.wrapping_add «end» i11
+              let slot ← lift (UScalar.cast .Usize i12)
+              let i13 ← core.slice.Slice.len stack
+              if slot >= i13
+              then
+                ok (done (core.result.Result.Err prune.PruneError.Workspace,
+                  stack))
+              else
+                let i14 ← lift (UScalar.cast .U32 pair)
+                let i15 ← lift (i14 &&& 31#u32)
+                let bit ← 1#u32 <<< i15
+                let i16 ← Slice.index_usize stack slot
+                let i17 ← lift (i16 &&& bit)
+                let i18 ← lift (~~~ bit)
+                let i19 ← lift (i16 &&& i18)
+                let (_, index_mut_back) ← Slice.index_mut_usize stack slot
+                if i17 != 0#u32
+                then
+                  if src.tag != types.TY_PROD
+                  then
+                    let s := index_mut_back i19
+                    ok (done (core.result.Result.Err
+                      prune.PruneError.PruningFailed, s))
+                  else
+                    if dst.tag != types.TY_PROD
+                    then
+                      let s := index_mut_back i19
+                      ok (done (core.result.Result.Err
+                        prune.PruneError.PruningFailed, s))
+                    else
+                      if src.left >= a
+                      then
+                        let s := index_mut_back i19
+                        ok (done (core.result.Result.Err
+                          prune.PruneError.PruningFailed, s))
+                      else
+                        if src.right >= a
+                        then
+                          let s := index_mut_back i19
+                          ok (done (core.result.Result.Err
+                            prune.PruneError.PruningFailed, s))
+                        else
+                          if dst.left >= b
+                          then
+                            let s := index_mut_back i19
+                            ok (done (core.result.Result.Err
+                              prune.PruneError.PruningFailed, s))
+                          else
+                            if dst.right >= b
+                            then
+                              let s := index_mut_back i19
+                              ok (done (core.result.Result.Err
+                                prune.PruneError.PruningFailed, s))
+                            else
+                              let i20 ← lift (UScalar.cast .Usize i7)
+                              let stack1 := index_mut_back i19
+                              let i21 ← core.slice.Slice.len stack1
+                              if i20 >= i21
+                              then
+                                ok (done (core.result.Result.Err
+                                  prune.PruneError.Workspace, stack1))
+                              else
+                                let i22 ← lift (UScalar.cast .Usize j)
+                                if i22 >= i21
+                                then
+                                  ok (done (core.result.Result.Err
+                                    prune.PruneError.Workspace, stack1))
+                                else
+                                  let i23 ← lift (UScalar.cast .Usize i7)
+                                  let stack2 ← Slice.update stack1 i23 b
+                                  let i24 ← lift (UScalar.cast .Usize j)
+                                  let s ← Slice.update stack2 i24 parent
+                                  ok (cont (s, true, src.left, dst.left, a,
+                                    steps1))
+                else
+                  if parent = prune.NONE
+                  then
+                    let s := index_mut_back i19
+                    ok (done (core.result.Result.Ok (), s))
+                  else
+                    let i20 ← core.num.U32.wrapping_mul parent 2#u32
+                    let k ← core.num.U32.wrapping_add base i20
+                    let stack1 := index_mut_back i19
+                    let previous ← prune.index stack1 k
+                    let i21 ← lift (UScalar.cast .Usize parent)
+                    if i21 >= i1
+                    then
+                      ok (done (core.result.Result.Err
+                        prune.PruneError.PruningFailed, stack1))
+                    else
+                      let i22 ← lift (UScalar.cast .Usize previous)
+                      if i22 >= i3
+                      then
+                        ok (done (core.result.Result.Err
+                          prune.PruneError.PruningFailed, stack1))
+                      else
+                        let i23 ← lift (UScalar.cast .Usize parent)
+                        let te ← Slice.index_usize old i23
+                        let i24 ← lift (UScalar.cast .Usize previous)
+                        let te1 ← Slice.index_usize new i24
+                        let i25 ← core.num.U32.wrapping_add k 1#u32
+                        let parent1 ← prune.index stack1 i25
+                        ok (cont (stack1, true, te.right, te1.right, parent1,
+                          steps1))
+            else
+              if src.tag != types.TY_PROD
+              then
+                ok (done (core.result.Result.Err
+                  prune.PruneError.PruningFailed, stack))
+              else
+                if dst.tag != types.TY_PROD
+                then
+                  ok (done (core.result.Result.Err
+                    prune.PruneError.PruningFailed, stack))
+                else
+                  if src.left >= a
+                  then
+                    ok (done (core.result.Result.Err
+                      prune.PruneError.PruningFailed, stack))
+                  else
+                    if src.right >= a
+                    then
+                      ok (done (core.result.Result.Err
+                        prune.PruneError.PruningFailed, stack))
+                    else
+                      if dst.left >= b
+                      then
+                        ok (done (core.result.Result.Err
+                          prune.PruneError.PruningFailed, stack))
+                      else
+                        if dst.right >= b
+                        then
+                          ok (done (core.result.Result.Err
+                            prune.PruneError.PruningFailed, stack))
+                        else
+                          let i8 ← lift (UScalar.cast .Usize i7)
+                          let i9 ← core.slice.Slice.len stack
+                          if i8 >= i9
+                          then
+                            ok (done (core.result.Result.Err
+                              prune.PruneError.Workspace, stack))
+                          else
+                            let i10 ← lift (UScalar.cast .Usize j)
+                            if i10 >= i9
+                            then
+                              ok (done (core.result.Result.Err
+                                prune.PruneError.Workspace, stack))
+                            else
+                              let i11 ← lift (UScalar.cast .Usize i7)
+                              let stack1 ← Slice.update stack i11 b
+                              let i12 ← lift (UScalar.cast .Usize j)
+                              let s ← Slice.update stack1 i12 parent
+                              ok (cont (s, false, src.left, dst.left, a,
+                                steps1))
+          else
+            if parent = prune.NONE
+            then ok (done (core.result.Result.Ok (), stack))
+            else
+              let i8 ← core.num.U32.wrapping_mul parent 2#u32
+              let k ← core.num.U32.wrapping_add base i8
+              let previous ← prune.index stack k
+              let i9 ← lift (UScalar.cast .Usize parent)
+              if i9 >= i1
+              then
+                ok (done (core.result.Result.Err
+                  prune.PruneError.PruningFailed, stack))
+              else
+                let i10 ← lift (UScalar.cast .Usize previous)
+                if i10 >= i3
+                then
+                  ok (done (core.result.Result.Err
+                    prune.PruneError.PruningFailed, stack))
+                else
+                  let i11 ← lift (UScalar.cast .Usize parent)
+                  let te ← Slice.index_usize old i11
+                  let i12 ← lift (UScalar.cast .Usize previous)
+                  let te1 ← Slice.index_usize new i12
+                  let i13 ← core.num.U32.wrapping_add k 1#u32
+                  let parent1 ← prune.index stack i13
+                  ok (cont (stack, dense, te.right, te1.right, parent1,
+                    steps1))
+  else ok (done (core.result.Result.Err prune.PruneError.PruningFailed, stack))
+
+/-- [simplicity_core::prune::empty_shape]: loop 1:
+    Source: 'crates/core/src/prune.rs', lines 619:4-696:5 -/
+@[rust_loop]
+def prune.empty_shape_loop1
+  (old : Slice types.TyEntry) (new : Slice types.TyEntry)
+  (stack : Slice Std.U32) (base : Std.U32) (columns : Std.U64)
+  («end» : Std.U64) (dense : Bool) (a : Std.U32) (b : Std.U32)
+  (parent : Std.U32) (steps : Std.U64) :
+  RustM ((core.result.Result Unit prune.PruneError) × (Slice Std.U32))
+  := do
+  loop
+    (fun (stack1, dense1, a1, b1, parent1, steps1) =>
+      prune.empty_shape_loop1.body old new base columns «end» stack1 dense1
+      a1 b1 parent1 steps1)
+    (stack, dense, a, b, parent, steps)
+
+/-- [simplicity_core::prune::empty_shape]:
+    Source: 'crates/core/src/prune.rs', lines 584:0-698:1 -/
+def prune.empty_shape
+  (old : Slice types.TyEntry) (start : Std.U32) (new : Slice types.TyEntry)
+  (target : Std.U32) (stack : Slice Std.U32) (base : Std.U32) :
+  RustM ((core.result.Result Unit prune.PruneError) × (Slice Std.U32))
+  := do
+  let i ← prune.LEAF
+  if start >= i
+  then ok (core.result.Result.Err prune.PruneError.PruningFailed, stack)
+  else
+    if target >= i
+    then ok (core.result.Result.Err prune.PruneError.PruningFailed, stack)
+    else
+      let count ← core.num.U32.wrapping_add start 1#u32
+      let i1 ← lift (UScalar.cast .U64 target)
+      let columns ← core.num.U64.wrapping_add i1 1#u64
+      let i2 ← lift (UScalar.cast .U64 count)
+      let pairs ← core.num.U64.wrapping_mul i2 columns
+      let i3 ← lift (UScalar.cast .U64 base)
+      let i4 ← lift (UScalar.cast .U64 count)
+      let i5 ← core.num.U64.wrapping_mul 2#u64 i4
+      let «end» ← core.num.U64.wrapping_add i3 i5
+      let i6 ← core.slice.Slice.len stack
+      let i7 ← lift (UScalar.cast .U64 i6)
+      if «end» > i7
+      then ok (core.result.Result.Err prune.PruneError.Workspace, stack)
+      else
+        let i8 ← core.num.U64.wrapping_add pairs 31#u64
+        let i9 ← i8 >>> 5#u32
+        let limit ← core.num.U64.wrapping_add «end» i9
+        let i10 ← lift (UScalar.cast .U64 i6)
+        let (dense, left) ←
+          if limit <= i10
+          then ok (true, limit)
+          else ok (false, «end»)
+        let stack1 ← prune.empty_shape_loop0 stack base left
+        let i11 ← core.num.U64.wrapping_mul pairs 2#u64
+        let steps ← core.num.U64.wrapping_add i11 2#u64
+        prune.empty_shape_loop1 old new stack1 base columns «end» dense start
+          target prune.NONE steps
+
+/-- [simplicity_core::prune::project]: loop body 0:
+    Source: 'crates/core/src/prune.rs', lines 729:4-819:5 -/
+@[rust_loop_body]
+def prune.project_loop.body
+  (old : Slice types.TyEntry) (new : Slice types.TyEntry) (data : Slice Std.U8)
+  (padded : Bool) (reader : codec.BitReader) (writer : codec.BitWriter)
+  (out : Slice Std.U8) (stack : Slice Std.U32) (steps : Std.U64) (sp : Std.U32)
+  (a : Std.U32) (b : Std.U32) :
+  RustM (ControlFlow (Bool × codec.BitReader × codec.BitWriter × (Slice
+    Std.U8) × (Slice Std.U32) × Std.U64 × Std.U32 × Std.U32 × Std.U32)
+    ((core.result.Result Unit prune.PruneError) × codec.BitReader ×
+    codec.BitWriter × (Slice Std.U8) × (Slice Std.U32)))
+  := do
+  if steps > 0#u64
+  then
+    let steps1 ← steps - 1#u64
+    let i ← lift (UScalar.cast .Usize a)
+    let i1 ← core.slice.Slice.len old
+    if i >= i1
+    then
+      ok (done (core.result.Result.Err prune.PruneError.PruningFailed, reader,
+        writer, out, stack))
+    else
+      let i2 ← lift (UScalar.cast .Usize b)
+      let i3 ← core.slice.Slice.len new
+      if i2 >= i3
+      then
+        ok (done (core.result.Result.Err prune.PruneError.PruningFailed,
+          reader, writer, out, stack))
+      else
+        let i4 ← lift (UScalar.cast .Usize a)
+        let src ← Slice.index_usize old i4
+        let i5 ← lift (UScalar.cast .Usize b)
+        let dst ← Slice.index_usize new i5
+        if dst.tag = types.TY_UNIT
+        then
+          if src.bit_width = 0#u32
+          then
+            if dst.bit_width != 0#u32
+            then
+              ok (done (core.result.Result.Err prune.PruneError.PruningFailed,
+                reader, writer, out, stack))
+            else
+              if sp = 0#u32
+              then
+                ok (done (core.result.Result.Ok (), reader, writer, out,
+                  stack))
+              else
+                let sp1 ← core.num.U32.wrapping_sub sp 2#u32
+                let next ← core.num.U32.wrapping_add sp1 1#u32
+                let i6 ← lift (UScalar.cast .Usize sp1)
+                let i7 ← core.slice.Slice.len stack
+                if i6 >= i7
+                then
+                  ok (done (core.result.Result.Err
+                    prune.PruneError.PruningFailed, reader, writer, out,
+                    stack))
+                else
+                  let i8 ← lift (UScalar.cast .Usize next)
+                  if i8 >= i7
+                  then
+                    ok (done (core.result.Result.Err
+                      prune.PruneError.PruningFailed, reader, writer, out,
+                      stack))
+                  else
+                    let i9 ← lift (UScalar.cast .Usize sp1)
+                    let a1 ← Slice.index_usize stack i9
+                    let i10 ← lift (UScalar.cast .Usize next)
+                    let b1 ← Slice.index_usize stack i10
+                    ok (cont (padded, reader, writer, out, stack, steps1, sp1,
+                      a1, b1))
+          else
+            if src.tag = types.TY_PROD
+            then
+              if src.left >= a
+              then
+                ok (done (core.result.Result.Err
+                  prune.PruneError.PruningFailed, reader, writer, out, stack))
+              else
+                if src.right >= a
+                then
+                  ok (done (core.result.Result.Err
+                    prune.PruneError.PruningFailed, reader, writer, out,
+                    stack))
+                else
+                  let next ← core.num.U32.wrapping_add sp 1#u32
+                  let i6 ← lift (UScalar.cast .Usize sp)
+                  let i7 ← core.slice.Slice.len stack
+                  if i6 >= i7
+                  then
+                    ok (done (core.result.Result.Err
+                      prune.PruneError.Workspace, reader, writer, out, stack))
+                  else
+                    let i8 ← lift (UScalar.cast .Usize next)
+                    if i8 >= i7
+                    then
+                      ok (done (core.result.Result.Err
+                        prune.PruneError.Workspace, reader, writer, out,
+                        stack))
+                    else
+                      let i9 ← lift (UScalar.cast .Usize sp)
+                      let stack1 ← Slice.update stack i9 src.right
+                      let i10 ← lift (UScalar.cast .Usize next)
+                      let s ← Slice.update stack1 i10 b
+                      let sp1 ← core.num.U32.wrapping_add sp 2#u32
+                      ok (cont (padded, reader, writer, out, s, steps1, sp1,
+                        src.left, b))
+            else
+              if src.tag = types.TY_SUM
+              then
+                let (r, reader1) ← codec.BitReader.read reader data 1#u32
+                match r with
+                | core.result.Result.Ok t =>
+                  let child ← if t = 0#u32
+                                then ok src.left
+                                else ok src.right
+                  if child >= a
+                  then
+                    ok (done (core.result.Result.Err
+                      prune.PruneError.PruningFailed, reader1, writer, out,
+                      stack))
+                  else
+                    let i6 ← lift (UScalar.cast .Usize child)
+                    if i6 >= i1
+                    then
+                      ok (done (core.result.Result.Err
+                        prune.PruneError.PruningFailed, reader1, writer, out,
+                        stack))
+                    else
+                      if padded
+                      then
+                        let i7 ← lift (UScalar.cast .Usize child)
+                        let te ← Slice.index_usize old i7
+                        if te.bit_width >= src.bit_width
+                        then
+                          ok (done (core.result.Result.Err
+                            prune.PruneError.PruningFailed, reader1, writer,
+                            out, stack))
+                        else
+                          let i8 ←
+                            core.num.U32.wrapping_sub src.bit_width
+                              te.bit_width
+                          let pad ← core.num.U32.wrapping_sub i8 1#u32
+                          let i9 ← lift (UScalar.cast .U64 pad)
+                          let i10 ← core.num.U64.wrapping_add reader1.pos i9
+                          ok (cont (true, { reader1 with pos := i10 }, writer,
+                            out, stack, steps1, sp, child, b))
+                      else
+                        ok (cont (false, reader1, writer, out, stack, steps1,
+                          sp, child, b))
+                | core.result.Result.Err _ =>
+                  ok (done (core.result.Result.Err
+                    prune.PruneError.PruningFailed, reader1, writer, out,
+                    stack))
+              else
+                ok (done (core.result.Result.Err
+                  prune.PruneError.PruningFailed, reader, writer, out, stack))
+        else
+          if src.tag != dst.tag
+          then
+            ok (done (core.result.Result.Err prune.PruneError.PruningFailed,
+              reader, writer, out, stack))
+          else
+            if src.bit_width = 0#u32
+            then
+              if dst.bit_width != 0#u32
+              then
+                ok (done (core.result.Result.Err
+                  prune.PruneError.PruningFailed, reader, writer, out, stack))
+              else
+                let (r, stack1) ← prune.empty_shape old a new b stack sp
+                match r with
+                | core.result.Result.Ok _ =>
+                  if sp = 0#u32
+                  then
+                    ok (done (core.result.Result.Ok (), reader, writer, out,
+                      stack1))
+                  else
+                    let sp1 ← core.num.U32.wrapping_sub sp 2#u32
+                    let next ← core.num.U32.wrapping_add sp1 1#u32
+                    let i6 ← lift (UScalar.cast .Usize sp1)
+                    let i7 ← core.slice.Slice.len stack1
+                    if i6 >= i7
+                    then
+                      ok (done (core.result.Result.Err
+                        prune.PruneError.PruningFailed, reader, writer, out,
+                        stack1))
+                    else
+                      let i8 ← lift (UScalar.cast .Usize next)
+                      if i8 >= i7
+                      then
+                        ok (done (core.result.Result.Err
+                          prune.PruneError.PruningFailed, reader, writer, out,
+                          stack1))
+                      else
+                        let i9 ← lift (UScalar.cast .Usize sp1)
+                        let a1 ← Slice.index_usize stack1 i9
+                        let i10 ← lift (UScalar.cast .Usize next)
+                        let b1 ← Slice.index_usize stack1 i10
+                        ok (cont (padded, reader, writer, out, stack1, steps1,
+                          sp1, a1, b1))
+                | core.result.Result.Err _ =>
+                  ok (done (r, reader, writer, out, stack1))
+            else
+              if src.tag = types.TY_PROD
+              then
+                if src.left >= a
+                then
+                  ok (done (core.result.Result.Err
+                    prune.PruneError.PruningFailed, reader, writer, out,
+                    stack))
+                else
+                  if src.right >= a
+                  then
+                    ok (done (core.result.Result.Err
+                      prune.PruneError.PruningFailed, reader, writer, out,
+                      stack))
+                  else
+                    let next ← core.num.U32.wrapping_add sp 1#u32
+                    let i6 ← lift (UScalar.cast .Usize sp)
+                    let i7 ← core.slice.Slice.len stack
+                    if i6 >= i7
+                    then
+                      ok (done (core.result.Result.Err
+                        prune.PruneError.Workspace, reader, writer, out,
+                        stack))
+                    else
+                      let i8 ← lift (UScalar.cast .Usize next)
+                      if i8 >= i7
+                      then
+                        ok (done (core.result.Result.Err
+                          prune.PruneError.Workspace, reader, writer, out,
+                          stack))
+                      else
+                        let i9 ← lift (UScalar.cast .Usize sp)
+                        let stack1 ← Slice.update stack i9 src.right
+                        let i10 ← lift (UScalar.cast .Usize next)
+                        let s ← Slice.update stack1 i10 dst.right
+                        let sp1 ← core.num.U32.wrapping_add sp 2#u32
+                        ok (cont (padded, reader, writer, out, s, steps1, sp1,
+                          src.left, dst.left))
+              else
+                if src.tag = types.TY_SUM
+                then
+                  let (r, reader1) ← codec.BitReader.read reader data 1#u32
+                  match r with
+                  | core.result.Result.Ok t =>
+                    let child ←
+                      if t = 0#u32
+                      then ok src.left
+                      else ok src.right
+                    if child >= a
+                    then
+                      ok (done (core.result.Result.Err
+                        prune.PruneError.PruningFailed, reader1, writer, out,
+                        stack))
+                    else
+                      let i6 ← lift (UScalar.cast .Usize child)
+                      if i6 >= i1
+                      then
+                        ok (done (core.result.Result.Err
+                          prune.PruneError.PruningFailed, reader1, writer, out,
+                          stack))
+                      else
+                        if padded
+                        then
+                          let i7 ← lift (UScalar.cast .Usize child)
+                          let te ← Slice.index_usize old i7
+                          if te.bit_width >= src.bit_width
+                          then
+                            ok (done (core.result.Result.Err
+                              prune.PruneError.PruningFailed, reader1, writer,
+                              out, stack))
+                          else
+                            let i8 ←
+                              core.num.U32.wrapping_sub src.bit_width
+                                te.bit_width
+                            let pad ← core.num.U32.wrapping_sub i8 1#u32
+                            let i9 ← lift (UScalar.cast .U64 pad)
+                            let i10 ←
+                              core.num.U64.wrapping_add reader1.pos i9
+                            let (r1, writer1, out1) ←
+                              codec.BitWriter.write writer out t 1#u32
+                            match r1 with
+                            | core.result.Result.Ok _ =>
+                              if t = 0#u32
+                              then
+                                ok (cont (true, { reader1 with pos := i10 },
+                                  writer1, out1, stack, steps1, sp, child,
+                                  dst.left))
+                              else
+                                ok (cont (true, { reader1 with pos := i10 },
+                                  writer1, out1, stack, steps1, sp, child,
+                                  dst.right))
+                            | core.result.Result.Err _ =>
+                              ok (done (core.result.Result.Err
+                                prune.PruneError.Workspace,
+                                { reader1 with pos := i10 }, writer1, out1,
+                                stack))
+                        else
+                          let (r1, writer1, out1) ←
+                            codec.BitWriter.write writer out t 1#u32
+                          match r1 with
+                          | core.result.Result.Ok _ =>
+                            if t = 0#u32
+                            then
+                              ok (cont (false, reader1, writer1, out1, stack,
+                                steps1, sp, child, dst.left))
+                            else
+                              ok (cont (false, reader1, writer1, out1, stack,
+                                steps1, sp, child, dst.right))
+                          | core.result.Result.Err _ =>
+                            ok (done (core.result.Result.Err
+                              prune.PruneError.Workspace, reader1, writer1,
+                              out1, stack))
+                  | core.result.Result.Err _ =>
+                    ok (done (core.result.Result.Err
+                      prune.PruneError.PruningFailed, reader1, writer, out,
+                      stack))
+                else
+                  ok (done (core.result.Result.Err
+                    prune.PruneError.PruningFailed, reader, writer, out,
+                    stack))
+  else
+    ok (done (core.result.Result.Err prune.PruneError.PruningFailed, reader,
+      writer, out, stack))
+
+/-- [simplicity_core::prune::project]: loop 0:
+    Source: 'crates/core/src/prune.rs', lines 729:4-819:5 -/
+@[rust_loop]
+def prune.project_loop
+  (old : Slice types.TyEntry) (new : Slice types.TyEntry) (padded : Bool)
+  (reader : codec.BitReader) (data : Slice Std.U8) (writer : codec.BitWriter)
+  (out : Slice Std.U8) (stack : Slice Std.U32) (steps : Std.U64) (sp : Std.U32)
+  (a : Std.U32) (b : Std.U32) :
+  RustM ((core.result.Result Unit prune.PruneError) × codec.BitReader ×
+    codec.BitWriter × (Slice Std.U8) × (Slice Std.U32))
+  := do
+  loop
+    (fun (padded1, reader1, writer1, out1, stack1, steps1, sp1, a1, b1) =>
+      prune.project_loop.body old new data padded1 reader1 writer1 out1 stack1
+      steps1 sp1 a1 b1)
+    (padded, reader, writer, out, stack, steps, sp, a, b)
+
+/-- [simplicity_core::prune::project]:
+    Source: 'crates/core/src/prune.rs', lines 702:0-821:1 -/
+def prune.project
+  (old : Slice types.TyEntry) (old_ty : Std.U32) (new : Slice types.TyEntry)
+  (new_ty : Std.U32) (padded : Bool) (reader : codec.BitReader)
+  (data : Slice Std.U8) (writer : codec.BitWriter) (out : Slice Std.U8)
+  (stack : Slice Std.U32) :
+  RustM ((core.result.Result Unit prune.PruneError) × codec.BitReader ×
+    codec.BitWriter × (Slice Std.U8) × (Slice Std.U32))
+  := do
+  let i ← lift (UScalar.cast .Usize old_ty)
+  let i1 ← core.slice.Slice.len old
+  if i >= i1
+  then
+    ok (core.result.Result.Err prune.PruneError.PruningFailed, reader, writer,
+      out, stack)
+  else
+    let i2 ← lift (UScalar.cast .Usize old_ty)
+    let te ← Slice.index_usize old i2
+    if te.bit_width > codec.MAX_WITNESS_CELLS
+    then
+      ok (core.result.Result.Err prune.PruneError.PruningFailed, reader,
+        writer, out, stack)
+    else
+      let i3 ← lift (UScalar.cast .U64 te.bit_width)
+      let i4 ← core.num.U64.wrapping_mul 4#u64 i3
+      let i5 ← core.num.U64.wrapping_add i4 3#u64
+      let i6 ← lift (UScalar.cast .U64 old_ty)
+      let i7 ← core.num.U64.wrapping_add i6 1#u64
+      let steps ← core.num.U64.wrapping_mul i5 i7
+      prune.project_loop old new padded reader data writer out stack steps
+        0#u32 old_ty new_ty
+
+/-- [simplicity_core::prune::project_witness_value_into]:
+    Source: 'crates/core/src/prune.rs', lines 828:0-842:1
+    Visibility: public -/
+def prune.project_witness_value_into
+  (old : Slice types.TyEntry) (old_ty : Std.U32) (new : Slice types.TyEntry)
+  (new_ty : Std.U32) (reader : codec.BitReader) (compact : Slice Std.U8)
+  (writer : codec.BitWriter) (out : Slice Std.U8) (stack : Slice Std.U32) :
+  RustM ((core.result.Result Unit prune.PruneError) × codec.BitReader ×
+    codec.BitWriter × (Slice Std.U8) × (Slice Std.U32))
+  := do
+  prune.project old old_ty new new_ty false reader compact writer out stack
+
+/-- [simplicity_core::prune::witnesses]: loop body 0:
+    Source: 'crates/core/src/prune.rs', lines 858:4-887:5 -/
+@[rust_loop_body]
+def prune.witnesses_loop.body
+  (wire : Slice codec.WireNode) (count : Std.U32) (vars : Slice infer.Var)
+  (old : Slice types.TyEntry) (nodes : Slice node.Node) (padded : Slice Std.U8)
+  (new : Slice types.TyEntry) (work : Slice Std.U32) (out : Slice Std.U8)
+  (w : codec.BitWriter) (left : Std.U32) :
+  RustM (ControlFlow ((Slice Std.U32) × (Slice Std.U8) × codec.BitWriter ×
+    Std.U32) ((Slice Std.U32) × (Slice Std.U8) × codec.BitWriter ×
+    (core.result.Result Unit prune.PruneError)))
+  := do
+  if left > 0#u32
+  then
+    let i ← core.num.U32.wrapping_sub count left
+    let left1 ← left - 1#u32
+    let i1 ← lift (UScalar.cast .Usize i)
+    let i2 ← core.slice.Slice.len wire
+    if i1 >= i2
+    then
+      ok (done (work, out, w, core.result.Result.Err
+        prune.PruneError.Workspace))
+    else
+      let i3 ← lift (UScalar.cast .Usize i)
+      let n ← Slice.index_usize wire i3
+      if n.tag = codec.WITNESS
+      then
+        let i4 ← lift (UScalar.cast .Usize n.left)
+        let i5 ← core.slice.Slice.len nodes
+        if i4 >= i5
+        then
+          ok (done (work, out, w, core.result.Result.Err
+            prune.PruneError.PruningFailed))
+        else
+          let i6 ← lift (UScalar.cast .Usize n.left)
+          let src ← Slice.index_usize nodes i6
+          let r ← infer.arrow vars i
+          match r with
+          | core.result.Result.Ok p =>
+            let (_, t) := p
+            let i7 ← lift (UScalar.cast .U64 src.left)
+            let r1 ← codec.BitReader.new i7
+            let (status, _, w1, out1, work1) ←
+              prune.project old src.tgt_ty new t true r1 padded w out work
+            match status with
+            | core.result.Result.Ok _ => ok (cont (work1, out1, w1, left1))
+            | core.result.Result.Err _ => ok (done (work1, out1, w1, status))
+          | core.result.Result.Err _ =>
+            ok (done (work, out, w, core.result.Result.Err
+              prune.PruneError.PruningFailed))
+      else ok (cont (work, out, w, left1))
+  else ok (done (work, out, w, core.result.Result.Ok ()))
+
+/-- [simplicity_core::prune::witnesses]: loop 0:
+    Source: 'crates/core/src/prune.rs', lines 858:4-887:5 -/
+@[rust_loop]
+def prune.witnesses_loop
+  (wire : Slice codec.WireNode) (count : Std.U32) (vars : Slice infer.Var)
+  (old : Slice types.TyEntry) (nodes : Slice node.Node) (padded : Slice Std.U8)
+  (new : Slice types.TyEntry) (work : Slice Std.U32) (out : Slice Std.U8)
+  (w : codec.BitWriter) (left : Std.U32) :
+  RustM ((Slice Std.U32) × (Slice Std.U8) × codec.BitWriter ×
+    (core.result.Result Unit prune.PruneError))
+  := do
+  loop
+    (fun (work1, out1, w1, left1) => prune.witnesses_loop.body wire count vars
+      old nodes padded new work1 out1 w1 left1)
+    (work, out, w, left)
+
+/-- [simplicity_core::prune::witnesses]:
+    Source: 'crates/core/src/prune.rs', lines 844:0-895:1 -/
+def prune.witnesses
+  (wire : Slice codec.WireNode) (count : Std.U32) (vars : Slice infer.Var)
+  (old : Slice types.TyEntry) (nodes : Slice node.Node) (padded : Slice Std.U8)
+  (new : Slice types.TyEntry) (work : Slice Std.U32) (out : Slice Std.U8) :
+  RustM ((core.result.Result Std.U64 prune.PruneError) × (Slice Std.U32) ×
+    (Slice Std.U8))
+  := do
+  let w ← codec.BitWriter.new 0#u64
+  let (work1, out1, w1, status) ←
+    prune.witnesses_loop wire count vars old nodes padded new work out w count
+  match status with
+  | core.result.Result.Ok _ =>
+    let (r, out2) ← codec.BitWriter.finish w1 out1
+    match r with
+    | core.result.Result.Ok n => ok (core.result.Result.Ok n, work1, out2)
+    | core.result.Result.Err _ =>
+      ok (core.result.Result.Err prune.PruneError.Workspace, work1, out2)
+  | core.result.Result.Err e => ok (core.result.Result.Err e, work1, out1)
+
+/-- [simplicity_core::prune::fill]: loop body 0:
+    Source: 'crates/core/src/prune.rs', lines 899:4-904:5 -/
+@[rust_loop_body]
+def prune.fill_loop.body
+  (value : Std.U8) (mask : Slice Std.U8) (left : Std.Usize) :
+  RustM (ControlFlow ((Slice Std.U8) × Std.Usize) (Slice Std.U8))
+  := do
+  if left > 0#usize
+  then
+    let left1 ← left - 1#usize
+    let i ← core.slice.Slice.len mask
+    if left1 < i
+    then let s ← Slice.update mask left1 value
+         ok (cont (s, left1))
+    else ok (cont (mask, left1))
+  else ok (done mask)
+
+/-- [simplicity_core::prune::fill]: loop 0:
+    Source: 'crates/core/src/prune.rs', lines 899:4-904:5 -/
+@[rust_loop]
+def prune.fill_loop
+  (mask : Slice Std.U8) (value : Std.U8) (left : Std.Usize) :
+  RustM (Slice Std.U8)
+  := do
+  loop
+    (fun (mask1, left1) => prune.fill_loop.body value mask1 left1)
+    (mask, left)
+
+/-- [simplicity_core::prune::fill]:
+    Source: 'crates/core/src/prune.rs', lines 897:0-905:1 -/
+def prune.fill
+  (mask : Slice Std.U8) (value : Std.U8) : RustM (Slice Std.U8) := do
+  let left ← core.slice.Slice.len mask
+  prune.fill_loop mask value left
+
+/-- [simplicity_core::prune::run]:
+    Source: 'crates/core/src/prune.rs', lines 907:0-930:1 -/
+def prune.run
+  (len : infer.Lengths) (root : Std.U32) (tys : Slice types.TyEntry)
+  (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (padded : Slice Std.U8) (program : Slice Std.U8) (cells : Slice Std.U8)
+  (reads : Slice bit_machine.Frame) (writes : Slice bit_machine.Frame)
+  (calls : Slice bit_machine.CallStep) (fuel : Std.U32) (mask : Slice Std.U8) :
+  RustM ((core.result.Result Unit prune.PruneError) × (Slice Std.U8) × (Slice
+    bit_machine.Frame) × (Slice bit_machine.Frame) × (Slice
+    bit_machine.CallStep) × (Slice Std.U8))
+  := do
+  let mask1 ← prune.fill mask 0#u8
+  let (r, cells1, reads1, writes1, calls1, mask2) ←
+    bit_machine.exec_into_tracked tys len.types nodes roots len.nodes root
+      padded program cells reads writes calls fuel mask1
+  match r with
+  | core.result.Result.Ok _ =>
+    ok (core.result.Result.Ok (), cells1, reads1, writes1, calls1, mask2)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err (prune.PruneError.Execution e), cells1, reads1,
+      writes1, calls1, mask2)
+
+/-- [simplicity_core::prune::bytes]:
+    Source: 'crates/core/src/prune.rs', lines 932:0-934:1 -/
+def prune.bytes (bits : Std.U64) : RustM Std.Usize := do
+  let i ← bits >>> 3#u32
+  let i1 ← lift (bits &&& 7#u64)
+  let i2 ← lift (UScalar.cast_fromBool .U64 (i1 != 0#u64))
+  let i3 ← core.num.U64.wrapping_add i i2
+  ok (UScalar.cast .Usize i3)
+
+/-- [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Pruned}::clone]:
+    Source: 'crates/core/src/prune.rs', lines 937:9-937:14
+    Visibility: public -/
+def prune.Pruned.Insts.CoreCloneClone.clone
+  (self : prune.Pruned) : RustM prune.Pruned := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Pruned}]
+    Source: 'crates/core/src/prune.rs', lines 937:9-937:14 -/
+@[reducible]
+impl_def prune.Pruned.Insts.CoreCloneClone : core.clone.Clone prune.Pruned := {
+  clone := prune.Pruned.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    prune.Pruned.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::prune::{impl core::marker::Copy for simplicity_core::prune::Pruned}]
+    Source: 'crates/core/src/prune.rs', lines 937:16-937:20 -/
+@[reducible]
+def prune.Pruned.Insts.CoreMarkerCopy : core.marker.Copy prune.Pruned := {
+  cloneCloneInst := prune.Pruned.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::prune::rebuild]:
+    Source: 'crates/core/src/prune.rs', lines 948:0-1007:1 -/
+def prune.rebuild
+  (wire : Slice codec.WireNode) (count : Std.U32)
+  (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
+  (compact : Slice Std.U8) (network : Slice (Array Std.U8 32#usize))
+  (vars : Slice infer.Var) (work : Slice Std.U32) (tree : Slice infer.Branch)
+  (map : Slice Std.U32) (tys : Slice types.TyEntry)
+  (tmrs : Slice (Array Std.U8 32#usize)) (nodes : Slice node.Node)
+  (roots : Slice node.NodeRoots) (padded : Slice Std.U8)
+  (keys : Slice prune.Key) (stack : Slice prune.Pending) (mask : Slice Std.U8)
+  (out : Slice codec.WireNode) (cmrs : Slice (Array Std.U8 32#usize)) :
+  RustM ((core.result.Result (Std.U32 × node.NodeRoots) prune.PruneError) ×
+    (Slice codec.WireNode) × (Slice infer.Var) × (Slice Std.U32) × (Slice
+    infer.Branch) × (Slice Std.U32) × (Slice types.TyEntry) × (Slice (Array
+    Std.U8 32#usize)) × (Slice node.Node) × (Slice node.NodeRoots) × (Slice
+    Std.U8) × (Slice prune.Key) × (Slice prune.Pending) × (Slice Std.U8) ×
+    (Slice codec.WireNode) × (Slice (Array Std.U8 32#usize)))
+  := do
+  let (r, vars1, work1, tree1, map1, tys1, tmrs1, nodes1, roots1, padded1) ←
+    infer.infer_and_build_arena wire count hidden program compact
+      codec.Mode.Redeem network vars work tree map tys tmrs nodes roots padded
+  match r with
+  | core.result.Result.Ok v =>
+    let last ← core.num.Usize.wrapping_sub v.nodes 1#usize
+    let i ← core.slice.Slice.len roots1
+    if last >= i
+    then
+      ok (core.result.Result.Err prune.PruneError.PruningFailed, wire, vars1,
+        work1, tree1, map1, tys1, tmrs1, nodes1, roots1, padded1, keys, stack,
+        mask, out, cmrs)
+    else
+      let expected ← Slice.index_usize roots1 last
+      let (r1, wire1, nodes2, work2, keys1) ←
+        prune.share wire count map1 nodes1 roots1 work1 keys false
+      match r1 with
+      | core.result.Result.Ok i1 =>
+        let i2 ← lift (admission.VISIT_LEFT ||| admission.VISIT_RIGHT)
+        let mask1 ← prune.fill mask i2
+        let (r2, stack1, work3, keys2, out1, cmrs1) ←
+          prune.prune_wire_dag_into wire1 i1 hidden map1 roots1 mask1 stack
+            work2 keys1 out cmrs
+        match r2 with
+        | core.result.Result.Ok n =>
+          ok (core.result.Result.Ok (n, expected), wire1, vars1, work3, tree1,
+            map1, tys1, tmrs1, nodes2, roots1, padded1, keys2, stack1, mask1,
+            out1, cmrs1)
+        | core.result.Result.Err e =>
+          ok (core.result.Result.Err e, wire1, vars1, work3, tree1, map1, tys1,
+            tmrs1, nodes2, roots1, padded1, keys2, stack1, mask1, out1, cmrs1)
+      | core.result.Result.Err e =>
+        ok (core.result.Result.Err e, wire1, vars1, work2, tree1, map1, tys1,
+          tmrs1, nodes2, roots1, padded1, keys1, stack, mask, out, cmrs)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err (prune.PruneError.Inference e), wire, vars1,
+      work1, tree1, map1, tys1, tmrs1, nodes1, roots1, padded1, keys, stack,
+      mask, out, cmrs)
+
+/-- [simplicity_core::prune::prune_core_program_into]:
+    Source: 'crates/core/src/prune.rs', lines 1018:0-1233:1
+    Visibility: public -/
+def prune.prune_core_program_into
+  (program : Slice Std.U8) (compact : Slice Std.U8) (leading_zero : Bool)
+  (network : Slice (Array Std.U8 32#usize)) (wire : Slice codec.WireNode)
+  (hidden : Slice (Array Std.U8 32#usize)) (vars : Slice infer.Var)
+  (work : Slice Std.U32) (tree : Slice infer.Branch) (map : Slice Std.U32)
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (padded : Slice Std.U8) (cells : Slice Std.U8)
+  (reads : Slice bit_machine.Frame) (writes : Slice bit_machine.Frame)
+  (calls : Slice bit_machine.CallStep) (fuel : Std.U32) (mask : Slice Std.U8)
+  (keys : Slice prune.Key) (stack : Slice prune.Pending)
+  (retained : Slice codec.WireNode) (cmrs : Slice (Array Std.U8 32#usize))
+  (fresh : Slice types.TyEntry) (program_out : Slice Std.U8)
+  (witness_out : Slice Std.U8) :
+  RustM ((core.result.Result prune.Pruned prune.PruneError) × (Slice
+    codec.WireNode) × (Slice (Array Std.U8 32#usize)) × (Slice infer.Var) ×
+    (Slice Std.U32) × (Slice infer.Branch) × (Slice Std.U32) × (Slice
+    types.TyEntry) × (Slice (Array Std.U8 32#usize)) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × (Slice Std.U8) × (Slice Std.U8) × (Slice
+    bit_machine.Frame) × (Slice bit_machine.Frame) × (Slice
+    bit_machine.CallStep) × (Slice Std.U8) × (Slice prune.Key) × (Slice
+    prune.Pending) × (Slice codec.WireNode) × (Slice (Array Std.U8 32#usize))
+    × (Slice types.TyEntry) × (Slice Std.U8) × (Slice Std.U8))
+  := do
+  let (r, wire1, hidden1, vars1, work1, tree1, map1, tys1, tmrs1, nodes1,
+    roots1, padded1) ←
+    infer.decode_and_build_arena program compact codec.Mode.Redeem leading_zero
+      network wire hidden vars work tree map tys tmrs nodes roots padded
+  match r with
+  | core.result.Result.Ok v =>
+    let last ← core.num.Usize.wrapping_sub v.nodes 1#usize
+    let i ← core.slice.Slice.len roots1
+    if last >= i
+    then
+      ok (core.result.Result.Err prune.PruneError.PruningFailed, wire1,
+        hidden1, vars1, work1, tree1, map1, tys1, tmrs1, nodes1, roots1,
+        padded1, cells, reads, writes, calls, mask, keys, stack, retained,
+        cmrs, fresh, program_out, witness_out)
+    else
+      let nr ← Slice.index_usize roots1 last
+      let (r1, wire2, nodes2, work2, keys1) ←
+        prune.share wire1 v.wire map1 nodes1 roots1 work1 keys false
+      match r1 with
+      | core.result.Result.Ok i1 =>
+        let i2 ← prune.index map1 i1
+        let (r2, cells1, reads1, writes1, calls1, mask1) ←
+          prune.run v i2 tys1 nodes2 roots1 padded1 program cells reads writes
+            calls fuel mask
+        match r2 with
+        | core.result.Result.Ok _ =>
+          let (r3, stack1, work3, keys2, retained1, cmrs1) ←
+            prune.prune_wire_dag_into wire2 i1 hidden1 map1 roots1 mask1 stack
+              work2 keys1 retained cmrs
+          match r3 with
+          | core.result.Result.Ok n =>
+            let (r4, vars2, work4, tree2, fresh1, tmrs2) ←
+              infer.infer_types retained1 n vars1 work3 tree1 fresh tmrs1
+            match r4 with
+            | core.result.Result.Ok _ =>
+              let (r5, work5, witness_out1) ←
+                prune.witnesses retained1 n vars2 tys1 nodes2 padded1 fresh1
+                  work4 witness_out
+              match r5 with
+              | core.result.Result.Ok n1 =>
+                let size ← prune.bytes n1
+                let i3 ← core.slice.Slice.len witness_out1
+                if size > i3
+                then
+                  ok (core.result.Result.Err prune.PruneError.Workspace, wire2,
+                    hidden1, vars2, work5, tree2, map1, tys1, tmrs2, nodes2,
+                    roots1, padded1, cells1, reads1, writes1, calls1, mask1,
+                    keys2, stack1, retained1, cmrs1, fresh1, program_out,
+                    witness_out1)
+                else
+                  let s ←
+                    core.Slice.Insts.CoreOpsIndexIndex.index
+                      (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+                      Std.U8) witness_out1 { «end» := size }
+                  let (r6, retained2, vars3, work6, tree3, map2, fresh2, tmrs3,
+                    nodes3, roots2, padded2, keys3, stack2, mask2, wire3,
+                    hidden2) ←
+                    prune.rebuild retained1 n cmrs1 program s network vars2
+                      work5 tree2 map1 fresh1 tmrs2 nodes2 roots1 padded1 keys2
+                      stack1 mask1 wire2 hidden1
+                  match r6 with
+                  | core.result.Result.Ok v1 =>
+                    let (n2, expected) := v1
+                    let i4 ← prune.difference expected.cmr nr.cmr
+                    if i4 != 256#u32
+                    then
+                      ok (core.result.Result.Err
+                        prune.PruneError.PruningFailed, wire3, hidden2, vars3,
+                        work6, tree3, map2, tys1, tmrs3, nodes3, roots2,
+                        padded2, cells1, reads1, writes1, calls1, mask2, keys3,
+                        stack2, retained2, cmrs1, fresh2, program_out,
+                        witness_out1)
+                    else
+                      let (r7, vars4, work7, tree4, tys2, tmrs4) ←
+                        infer.infer_types wire3 n2 vars3 work6 tree3 tys1 tmrs3
+                      match r7 with
+                      | core.result.Result.Ok _ =>
+                        let (r8, work8, witness_out2) ←
+                          prune.witnesses wire3 n2 vars4 fresh2 nodes3 padded2
+                            tys2 work7 witness_out1
+                        match r8 with
+                        | core.result.Result.Ok v2 =>
+                          let i5 ← lift (UScalar.cast .Usize n2)
+                          let i6 ← core.slice.Slice.len wire3
+                          if i5 > i6
+                          then
+                            ok (core.result.Result.Err
+                              prune.PruneError.Workspace, wire3, hidden2,
+                              vars4, work8, tree4, map2, tys2, tmrs4, nodes3,
+                              roots2, padded2, cells1, reads1, writes1, calls1,
+                              mask2, keys3, stack2, retained2, cmrs1, fresh2,
+                              program_out, witness_out2)
+                          else
+                            let i7 ← lift (UScalar.cast .Usize n2)
+                            let s1 ←
+                              core.Slice.Insts.CoreOpsIndexIndex.index
+                                (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+                                codec.WireNode) wire3 { «end» := i7 }
+                            let (r9, work9, program_out1) ←
+                              codec.encode_wire_dag s1 hidden2 program
+                                codec.Mode.Redeem leading_zero work8
+                                program_out
+                            match r9 with
+                            | core.result.Result.Ok v3 =>
+                              let p ← prune.bytes v3
+                              let w ← prune.bytes v2
+                              let i8 ← core.slice.Slice.len program_out1
+                              if p > i8
+                              then
+                                ok (core.result.Result.Err
+                                  prune.PruneError.Workspace, wire3, hidden2,
+                                  vars4, work9, tree4, map2, tys2, tmrs4,
+                                  nodes3, roots2, padded2, cells1, reads1,
+                                  writes1, calls1, mask2, keys3, stack2,
+                                  retained2, cmrs1, fresh2, program_out1,
+                                  witness_out2)
+                              else
+                                let i9 ← core.slice.Slice.len witness_out2
+                                if w > i9
+                                then
+                                  ok (core.result.Result.Err
+                                    prune.PruneError.Workspace, wire3, hidden2,
+                                    vars4, work9, tree4, map2, tys2, tmrs4,
+                                    nodes3, roots2, padded2, cells1, reads1,
+                                    writes1, calls1, mask2, keys3, stack2,
+                                    retained2, cmrs1, fresh2, program_out1,
+                                    witness_out2)
+                                else
+                                  let encoded ←
+                                    core.Slice.Insts.CoreOpsIndexIndex.index
+                                      (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+                                      Std.U8) program_out1 { «end» := p }
+                                  let s2 ←
+                                    core.Slice.Insts.CoreOpsIndexIndex.index
+                                      (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+                                      Std.U8) witness_out2 { «end» := w }
+                                  let (r10, wire4, hidden3, vars5, work10,
+                                    tree5, map3, tys3, tmrs5, nodes4, roots3,
+                                    padded3) ←
+                                    infer.decode_and_build_arena encoded s2
+                                      codec.Mode.Redeem leading_zero network
+                                      wire3 hidden2 vars4 work9 tree4 map2 tys2
+                                      tmrs4 nodes3 roots2 padded2
+                                  match r10 with
+                                  | core.result.Result.Ok v4 =>
+                                    let (r11, wire5, nodes5, work11, keys4) ←
+                                      prune.share wire4 v4.wire map3 nodes4
+                                        roots3 work10 keys3 true
+                                    match r11 with
+                                    | core.result.Result.Ok _ =>
+                                      let i10 ←
+                                        core.num.Usize.wrapping_sub v4.nodes
+                                          1#usize
+                                      let i11 ← core.slice.Slice.len roots3
+                                      if i10 >= i11
+                                      then
+                                        ok (core.result.Result.Err
+                                          prune.PruneError.PruningFailed,
+                                          wire5, hidden3, vars5, work11, tree5,
+                                          map3, tys3, tmrs5, nodes5, roots3,
+                                          padded3, cells1, reads1, writes1,
+                                          calls1, mask2, keys4, stack2,
+                                          retained2, cmrs1, fresh2,
+                                          program_out1, witness_out2)
+                                      else
+                                        let actual ←
+                                          Slice.index_usize roots3 i10
+                                        let i12 ←
+                                          prune.difference actual.cmr nr.cmr
+                                        if i12 != 256#u32
+                                        then
+                                          ok (core.result.Result.Err
+                                            prune.PruneError.PruningFailed,
+                                            wire5, hidden3, vars5, work11,
+                                            tree5, map3, tys3, tmrs5, nodes5,
+                                            roots3, padded3, cells1, reads1,
+                                            writes1, calls1, mask2, keys4,
+                                            stack2, retained2, cmrs1, fresh2,
+                                            program_out1, witness_out2)
+                                        else
+                                          let i13 ←
+                                            prune.difference actual.ihr
+                                              expected.ihr
+                                          if i13 != 256#u32
+                                          then
+                                            ok (core.result.Result.Err
+                                              prune.PruneError.PruningFailed,
+                                              wire5, hidden3, vars5, work11,
+                                              tree5, map3, tys3, tmrs5, nodes5,
+                                              roots3, padded3, cells1, reads1,
+                                              writes1, calls1, mask2, keys4,
+                                              stack2, retained2, cmrs1, fresh2,
+                                              program_out1, witness_out2)
+                                          else
+                                            let i14 ←
+                                              lift (UScalar.cast .U32 i10)
+                                            let (r12, cells2, reads2, writes2,
+                                              calls2, mask3) ←
+                                              prune.run v4 i14 tys3 nodes5
+                                                roots3 padded3 encoded cells1
+                                                reads1 writes1 calls1 fuel
+                                                mask2
+                                            match r12 with
+                                            | core.result.Result.Ok _ =>
+                                              let r13 ←
+                                                admission.check_coverage nodes5
+                                                  v4.nodes mask3
+                                              match r13 with
+                                              | core.result.Result.Ok _ =>
+                                                ok (core.result.Result.Ok
+                                                  {
+                                                    program_bits := v3,
+                                                    witness_bits := v2,
+                                                    decoded := v4,
+                                                    roots := actual
+                                                  }, wire5, hidden3, vars5,
+                                                  work11, tree5, map3, tys3,
+                                                  tmrs5, nodes5, roots3,
+                                                  padded3, cells2, reads2,
+                                                  writes2, calls2, mask3,
+                                                  keys4, stack2, retained2,
+                                                  cmrs1, fresh2, program_out1,
+                                                  witness_out2)
+                                              | core.result.Result.Err _ =>
+                                                ok (core.result.Result.Err
+                                                  prune.PruneError.PruningFailed,
+                                                  wire5, hidden3, vars5,
+                                                  work11, tree5, map3, tys3,
+                                                  tmrs5, nodes5, roots3,
+                                                  padded3, cells2, reads2,
+                                                  writes2, calls2, mask3,
+                                                  keys4, stack2, retained2,
+                                                  cmrs1, fresh2, program_out1,
+                                                  witness_out2)
+                                            | core.result.Result.Err _ =>
+                                              ok (core.result.Result.Err
+                                                prune.PruneError.PruningFailed,
+                                                wire5, hidden3, vars5, work11,
+                                                tree5, map3, tys3, tmrs5,
+                                                nodes5, roots3, padded3,
+                                                cells2, reads2, writes2,
+                                                calls2, mask3, keys4, stack2,
+                                                retained2, cmrs1, fresh2,
+                                                program_out1, witness_out2)
+                                    | core.result.Result.Err e =>
+                                      ok (core.result.Result.Err e, wire5,
+                                        hidden3, vars5, work11, tree5, map3,
+                                        tys3, tmrs5, nodes5, roots3, padded3,
+                                        cells1, reads1, writes1, calls1, mask2,
+                                        keys4, stack2, retained2, cmrs1,
+                                        fresh2, program_out1, witness_out2)
+                                  | core.result.Result.Err _ =>
+                                    ok (core.result.Result.Err
+                                      prune.PruneError.PruningFailed, wire4,
+                                      hidden3, vars5, work10, tree5, map3,
+                                      tys3, tmrs5, nodes4, roots3, padded3,
+                                      cells1, reads1, writes1, calls1, mask2,
+                                      keys3, stack2, retained2, cmrs1, fresh2,
+                                      program_out1, witness_out2)
+                            | core.result.Result.Err _ =>
+                              ok (core.result.Result.Err
+                                prune.PruneError.Workspace, wire3, hidden2,
+                                vars4, work9, tree4, map2, tys2, tmrs4, nodes3,
+                                roots2, padded2, cells1, reads1, writes1,
+                                calls1, mask2, keys3, stack2, retained2, cmrs1,
+                                fresh2, program_out1, witness_out2)
+                        | core.result.Result.Err e =>
+                          ok (core.result.Result.Err e, wire3, hidden2, vars4,
+                            work8, tree4, map2, tys2, tmrs4, nodes3, roots2,
+                            padded2, cells1, reads1, writes1, calls1, mask2,
+                            keys3, stack2, retained2, cmrs1, fresh2,
+                            program_out, witness_out2)
+                      | core.result.Result.Err e =>
+                        ok (core.result.Result.Err (prune.PruneError.Inference
+                          e), wire3, hidden2, vars4, work7, tree4, map2, tys2,
+                          tmrs4, nodes3, roots2, padded2, cells1, reads1,
+                          writes1, calls1, mask2, keys3, stack2, retained2,
+                          cmrs1, fresh2, program_out, witness_out1)
+                  | core.result.Result.Err e =>
+                    ok (core.result.Result.Err e, wire3, hidden2, vars3, work6,
+                      tree3, map2, tys1, tmrs3, nodes3, roots2, padded2,
+                      cells1, reads1, writes1, calls1, mask2, keys3, stack2,
+                      retained2, cmrs1, fresh2, program_out, witness_out1)
+              | core.result.Result.Err e =>
+                ok (core.result.Result.Err e, wire2, hidden1, vars2, work5,
+                  tree2, map1, tys1, tmrs2, nodes2, roots1, padded1, cells1,
+                  reads1, writes1, calls1, mask1, keys2, stack1, retained1,
+                  cmrs1, fresh1, program_out, witness_out1)
+            | core.result.Result.Err e =>
+              ok (core.result.Result.Err (prune.PruneError.Inference e), wire2,
+                hidden1, vars2, work4, tree2, map1, tys1, tmrs2, nodes2,
+                roots1, padded1, cells1, reads1, writes1, calls1, mask1, keys2,
+                stack1, retained1, cmrs1, fresh1, program_out, witness_out)
+          | core.result.Result.Err e =>
+            ok (core.result.Result.Err e, wire2, hidden1, vars1, work3, tree1,
+              map1, tys1, tmrs1, nodes2, roots1, padded1, cells1, reads1,
+              writes1, calls1, mask1, keys2, stack1, retained1, cmrs1, fresh,
+              program_out, witness_out)
+        | core.result.Result.Err e =>
+          ok (core.result.Result.Err e, wire2, hidden1, vars1, work2, tree1,
+            map1, tys1, tmrs1, nodes2, roots1, padded1, cells1, reads1,
+            writes1, calls1, mask1, keys1, stack, retained, cmrs, fresh,
+            program_out, witness_out)
+      | core.result.Result.Err e =>
+        ok (core.result.Result.Err e, wire2, hidden1, vars1, work2, tree1,
+          map1, tys1, tmrs1, nodes2, roots1, padded1, cells, reads, writes,
+          calls, mask, keys1, stack, retained, cmrs, fresh, program_out,
+          witness_out)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err (prune.PruneError.Inference e), wire1, hidden1,
+      vars1, work1, tree1, map1, tys1, tmrs1, nodes1, roots1, padded1, cells,
+      reads, writes, calls, mask, keys, stack, retained, cmrs, fresh,
+      program_out, witness_out)
 
 /-- [simplicity_core::sha256::bytes_to_state]: loop body 0:
     Source: 'crates/core/src/sha256.rs', lines 159:4-163:5

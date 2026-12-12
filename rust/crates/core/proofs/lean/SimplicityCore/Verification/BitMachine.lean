@@ -1273,7 +1273,7 @@ private theorem top_ok {frames : Slice bit_machine.Frame} {len : Std.U32}
       ok (core.result.Result.Ok (frames.val[len.val - 1]'(show len.val - 1 < frames.length by omega))) := by
   rw [top_spec, dif_neg (by omega), dif_neg (by omega)]
 
-private theorem top_total (frames : Slice bit_machine.Frame) (len : Std.U32) :
+theorem top_total (frames : Slice bit_machine.Frame) (len : Std.U32) :
     ∃ res, bit_machine.top frames len = ok res := by
   rw [top_spec]; split <;> [exact ⟨_, rfl⟩; (split <;> exact ⟨_, rfl⟩)]
 
@@ -1439,7 +1439,7 @@ private theorem node_at_spec (nodes : Slice node.Node) (node_len : Std.Usize) (i
       have hget := slice_index_eq nodes hcast hlt
       simp [hn, hc2, hget]
 
-private theorem node_at_total (nodes : Slice node.Node) (node_len : Std.Usize) (idx : Std.U32) :
+theorem node_at_total (nodes : Slice node.Node) (node_len : Std.Usize) (idx : Std.U32) :
     ∃ res, bit_machine.node_at nodes node_len idx = ok res := by
   rw [node_at_spec]; split <;> [exact ⟨_, rfl⟩; (split <;> exact ⟨_, rfl⟩)]
 
@@ -1483,7 +1483,7 @@ private theorem ty_at_total (tys : Slice types.TyEntry) (ty_len : Std.Usize) (id
     ∃ res, bit_machine.ty_at tys ty_len idx = ok res := by
   rw [ty_at_spec]; split <;> [exact ⟨_, rfl⟩; (split <;> exact ⟨_, rfl⟩)]
 
-private theorem ty_width_total (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
+theorem ty_width_total (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
     ∃ res, bit_machine.ty_width tys ty_len idx = ok res := by
   unfold bit_machine.ty_width
   obtain ⟨r, hr⟩ := ty_at_total tys ty_len idx
@@ -3118,7 +3118,7 @@ private theorem exec_node_total
                                     exact ⟨_, _, _, _, _, _, rfl⟩
                                   · simp only [h16, ↓reduceIte]; exact ⟨_, _, _, _, _, _, rfl⟩
 
-private theorem exec_step_total
+theorem exec_step_total
     (tys : Slice types.TyEntry) (ty_len : Std.Usize)
     (nodes : Slice node.Node) (roots : Slice node.NodeRoots) (node_len : Std.Usize)
     (witness_bits word_bits cells : Slice Std.U8)

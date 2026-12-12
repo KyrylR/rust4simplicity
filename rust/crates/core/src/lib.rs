@@ -9,6 +9,7 @@
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 
+pub mod admission;
 pub mod analysis;
 pub mod bit_machine;
 pub mod merkle;
@@ -22,3 +23,4 @@ pub mod jets;
 
 pub mod codec;
 pub mod infer;
+pub mod prune;

@@ -1228,7 +1228,7 @@ mod tests {
 
     #[test]
     fn schnorr_verification() {
-        // Official BIP-340 vectors 0 and 6 (odd R).
+        // BIP-340 vector 0.
         let pk = "f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9";
         let r = "e907831f80848d1069a5371b402410364bdf1c5f8307b0084c55f1ce2dca8215";
         let s = "25f66a4a85ea8b71e482a74f382d2ce5ebeee8fdb2172f477df4900d310536c0";
@@ -1236,15 +1236,22 @@ mod tests {
         let bip = |x, m, r, s| run(JET_BIP_0340_VERIFY, &words256(&[x, m, r, s]), 7, 3);
         let fail = Err(JetError::Failed);
         assert_eq!(bip(pk, z, r, s), Ok(vec![]));
-        assert_eq!(
-            bip(
-                "dff1d77f2a671c5f36183726db2341be58feae1da2deced843240f7b502ba659",
-                "5e2d58d8b3bcdf1abadec7829054f90dda9805aab56c77333024b9d0a508b75c",
-                "fff97bd5755eeea420453a14355235d382f6472f8568a18b2f057a1460297556",
-                "3cc27944640ac607cd107ae10923d9ef7a73c643e166be5ebeafa34b1ac553e2",
-            ),
-            fail
-        );
+        // Simplicity schnorr6 and libsecp256k1 vector 6 share the key
+        // and signature. Only the latter isolates odd R.y at matching R.x.
+        for message in [
+            "5e2d58d8b3bcdf1abadec7829054f90dda9805aab56c77333024b9d0a508b75c",
+            "243f6a8885a308d313198a2e03707344a4093822299f31d0082efa98ec4e6c89",
+        ] {
+            assert_eq!(
+                bip(
+                    "dff1d77f2a671c5f36183726db2341be58feae1da2deced843240f7b502ba659",
+                    message,
+                    "fff97bd5755eeea420453a14355235d382f6472f8568a18b2f057a1460297556",
+                    "3cc27944640ac607cd107ae10923d9ef7a73c643e166be5ebeafa34b1ac553e2",
+                ),
+                fail
+            );
+        }
         assert_eq!(bip(FIELD, z, r, s), fail);
         assert_eq!(bip(pk, z, FIELD, s), fail);
         assert_eq!(bip(pk, z, r, ORDER), fail);

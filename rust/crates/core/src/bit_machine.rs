@@ -1021,6 +1021,185 @@ fn exec_step(
     }
 }
 
+// Observe the same tag as exec_case, before exec_step moves the cursor.
+// Invalid reads are reported by the step itself. Only a successful run
+// publishes a complete mask.
+fn record_visit(
+    nodes: &[Node],
+    idx: u32,
+    cells: &[u8],
+    reads: &[Frame],
+    len: u32,
+    mask: &mut [u8],
+) {
+    use crate::admission::{VISIT_EXEC, VISIT_LEFT, VISIT_RIGHT};
+    let i = idx as usize;
+    if i >= mask.len() {
+        return;
+    }
+    if i >= nodes.len() {
+        return;
+    }
+    let mut flags = VISIT_EXEC;
+    if nodes[i].op == OP_CASE
+        && let Ok(f) = top(reads, len)
+        && let Ok(bit) = get_bit(cells, f.cursor)
+    {
+        flags |= if bit == 0 { VISIT_LEFT } else { VISIT_RIGHT };
+    }
+    mask[i] |= flags;
+}
+
+// Specialize the driver at compile time. The untracked entry point
+// retains its original extracted loop, with no extra state or branches.
+macro_rules! driver {
+    ($(#[$doc:meta])* $name:ident $(, $mask:ident)?) => {
+        $(#[$doc])*
+        pub fn $name(
+            tys: &[TyEntry],
+            ty_len: usize,
+            nodes: &[Node],
+            roots: &[NodeRoots],
+            node_len: usize,
+            root_idx: u32,
+            witness_bits: &[u8],
+            word_bits: &[u8],
+            cells: &mut [u8],
+            read_frames: &mut [Frame],
+            write_frames: &mut [Frame],
+            call_stack: &mut [CallStep],
+            max_steps: u32,
+            $($mask: &mut [u8],)?
+        ) -> Result<Frame, ExecError> {
+            if ty_len > tys.len() {
+                return Err(ExecError::OutOfBounds);
+            }
+            if node_len > nodes.len() {
+                return Err(ExecError::OutOfBounds);
+            }
+            if node_len > roots.len() {
+                return Err(ExecError::OutOfBounds);
+            }
+            if root_idx as usize >= node_len {
+                return Err(ExecError::OutOfBounds);
+            }
+            $(
+                if node_len > $mask.len() {
+                    return Err(ExecError::OutOfBounds);
+                }
+            )?
+            let root = match node_at(nodes, node_len, root_idx) {
+                Ok(n) => n,
+                Err(e) => return Err(e),
+            };
+            let src_w = match ty_width(tys, ty_len, root.src_ty) {
+                Ok(w) => w,
+                Err(e) => return Err(e),
+            };
+            let tgt_w = match ty_width(tys, ty_len, root.tgt_ty) {
+                Ok(w) => w,
+                Err(e) => return Err(e),
+            };
+            let io = match src_w.checked_add(tgt_w) {
+                Some(w) => w,
+                None => return Err(ExecError::OutOfBounds),
+            };
+            if !bits_fit(cells.len(), io) {
+                return Err(ExecError::OutOfBounds);
+            }
+            if read_frames.len() < 2 {
+                return Err(ExecError::OutOfBounds);
+            }
+            if write_frames.len() < 2 {
+                return Err(ExecError::OutOfBounds);
+            }
+            if call_stack.is_empty() {
+                return Err(ExecError::OutOfBounds);
+            }
+            read_frames[0] = Frame {
+                start: 0,
+                cursor: 0,
+                end: src_w,
+                _pad: 0,
+            };
+            write_frames[0] = Frame {
+                start: src_w,
+                cursor: src_w,
+                end: io,
+                _pad: 0,
+            };
+            call_stack[0] = CallStep {
+                tag: STEP_GOTO,
+                arg: root_idx,
+            };
+            let mut regs = Regs {
+                cell_top: io,
+                read_len: 1,
+                write_len: 1,
+                stack_len: 1,
+            };
+            let mut res = Ok(());
+            let mut remaining = max_steps;
+            while regs.stack_len > 0 {
+                if remaining == 0 {
+                    res = Err(ExecError::StepLimitExceeded);
+                    break;
+                }
+                remaining -= 1;
+                regs.stack_len -= 1;
+                let i = regs.stack_len as usize;
+                if i >= call_stack.len() {
+                    res = Err(ExecError::OutOfBounds);
+                    break;
+                }
+                let step = call_stack[i];
+                $(
+                    if step.tag == STEP_GOTO {
+                        record_visit(nodes, step.arg, cells, read_frames, regs.read_len, $mask);
+                    }
+                )?
+                if let Err(e) = exec_step(
+                    tys,
+                    ty_len,
+                    nodes,
+                    roots,
+                    node_len,
+                    witness_bits,
+                    word_bits,
+                    cells,
+                    read_frames,
+                    write_frames,
+                    call_stack,
+                    &mut regs,
+                    step,
+                ) {
+                    res = Err(e);
+                    break;
+                }
+            }
+            if let Err(e) = res {
+                return Err(e);
+            }
+            if regs.read_len != 1 {
+                return Err(ExecError::FrameOrder);
+            }
+            if regs.write_len != 1 {
+                return Err(ExecError::FrameOrder);
+            }
+            match top(write_frames, regs.write_len) {
+                Ok(out) => {
+                    if out.cursor != out.end {
+                        return Err(ExecError::FrameOrder);
+                    }
+                    Ok(out)
+                }
+                Err(e) => Err(e),
+            }
+        }
+    };
+}
+
+driver! {
 /// Runs node `root_idx : A ⊢ B` of the arena `nodes[..node_len]` (with roots
 /// `roots[..node_len]` and types `tys[..ty_len]`) on the input already stored
 /// in cells `[0, |A|)`, and returns the output frame `[|A|, |A| + |B|)`.
@@ -1032,120 +1211,13 @@ fn exec_step(
 /// and `read_frames`, `write_frames`, and `call_stack` at least
 /// `IO_EXTRA_FRAMES`, `IO_EXTRA_FRAMES`, and `1` entries. On error the buffers
 /// hold partial state.
-pub fn exec_into(
-    tys: &[TyEntry],
-    ty_len: usize,
-    nodes: &[Node],
-    roots: &[NodeRoots],
-    node_len: usize,
-    root_idx: u32,
-    witness_bits: &[u8],
-    word_bits: &[u8],
-    cells: &mut [u8],
-    read_frames: &mut [Frame],
-    write_frames: &mut [Frame],
-    call_stack: &mut [CallStep],
-    max_steps: u32,
-) -> Result<Frame, ExecError> {
-    if ty_len > tys.len() || node_len > nodes.len() || node_len > roots.len() {
-        return Err(ExecError::OutOfBounds);
-    }
-    if root_idx as usize >= node_len {
-        return Err(ExecError::OutOfBounds);
-    }
-    let root = match node_at(nodes, node_len, root_idx) {
-        Ok(n) => n,
-        Err(e) => return Err(e),
-    };
-    let src_w = match ty_width(tys, ty_len, root.src_ty) {
-        Ok(w) => w,
-        Err(e) => return Err(e),
-    };
-    let tgt_w = match ty_width(tys, ty_len, root.tgt_ty) {
-        Ok(w) => w,
-        Err(e) => return Err(e),
-    };
-    let io = match src_w.checked_add(tgt_w) {
-        Some(w) => w,
-        None => return Err(ExecError::OutOfBounds),
-    };
-    if !bits_fit(cells.len(), io) {
-        return Err(ExecError::OutOfBounds);
-    }
-    if read_frames.len() < 2 || write_frames.len() < 2 || call_stack.is_empty() {
-        return Err(ExecError::OutOfBounds);
-    }
-    read_frames[0] = Frame {
-        start: 0,
-        cursor: 0,
-        end: src_w,
-        _pad: 0,
-    };
-    write_frames[0] = Frame {
-        start: src_w,
-        cursor: src_w,
-        end: io,
-        _pad: 0,
-    };
-    call_stack[0] = CallStep {
-        tag: STEP_GOTO,
-        arg: root_idx,
-    };
-    let mut regs = Regs {
-        cell_top: io,
-        read_len: 1,
-        write_len: 1,
-        stack_len: 1,
-    };
-    let mut res = Ok(());
-    let mut remaining = max_steps;
-    while regs.stack_len > 0 {
-        if remaining == 0 {
-            res = Err(ExecError::StepLimitExceeded);
-            break;
-        }
-        remaining -= 1;
-        regs.stack_len -= 1;
-        let i = regs.stack_len as usize;
-        if i >= call_stack.len() {
-            res = Err(ExecError::OutOfBounds);
-            break;
-        }
-        let step = call_stack[i];
-        if let Err(e) = exec_step(
-            tys,
-            ty_len,
-            nodes,
-            roots,
-            node_len,
-            witness_bits,
-            word_bits,
-            cells,
-            read_frames,
-            write_frames,
-            call_stack,
-            &mut regs,
-            step,
-        ) {
-            res = Err(e);
-            break;
-        }
-    }
-    if let Err(e) = res {
-        return Err(e);
-    }
-    if regs.read_len != 1 || regs.write_len != 1 {
-        return Err(ExecError::FrameOrder);
-    }
-    match top(write_frames, regs.write_len) {
-        Ok(out) => {
-            if out.cursor != out.end {
-                return Err(ExecError::FrameOrder);
-            }
-            Ok(out)
-        }
-        Err(e) => Err(e),
-    }
+exec_into
+}
+
+driver! {
+/// Like [exec_into], accumulating visit and case direction flags in
+/// `visit_mask`. Supply one zero byte per live node for a fresh run.
+exec_into_tracked, visit_mask
 }
 
 #[cfg(test)]

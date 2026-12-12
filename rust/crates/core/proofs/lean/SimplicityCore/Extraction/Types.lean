@@ -21,26 +21,43 @@ set_option maxRecDepth 2048
 
 namespace simplicity_core
 
-/-- [simplicity_core::analysis::NodeBounds]
-    Source: 'crates/core/src/analysis.rs', lines 68:0-77:1
+/-- [simplicity_core::admission::AdmissionError]
+    Source: 'crates/core/src/admission.rs', lines 19:0-27:1
     Visibility: public -/
-structure analysis.NodeBounds where
-  extra_cells : Std.U32
-  extra_frames : Std.U32
-  cost : Std.U32
-  max_stack : Std.U32
+@[discriminant isize]
+inductive admission.AdmissionError where
+| Workspace : admission.AdmissionError
+| InvalidDag : admission.AdmissionError
+| InvalidWordSize : admission.AdmissionError
+| ExecMemory : admission.AdmissionError
+| ExecBudget : admission.AdmissionError
+| Overweight : admission.AdmissionError
+| AntiDos : admission.AdmissionError
 
-/-- [simplicity_core::analysis::AnalysisError]
-    Source: 'crates/core/src/analysis.rs', lines 83:0-97:1
+/-- [simplicity_core::admission::Extra]
+    Source: 'crates/core/src/admission.rs', lines 32:0-35:1
     Visibility: public -/
-@[discriminant u8 [1,2,3,4,5,6]]
-inductive analysis.AnalysisError where
-| OutOfBounds : analysis.AnalysisError
-| InvalidType : analysis.AnalysisError
-| InvalidChild : analysis.AnalysisError
-| InvalidOp : analysis.AnalysisError
-| InvalidJet : analysis.AnalysisError
-| Overflow : analysis.AnalysisError
+structure admission.Extra where
+  off : Std.U32
+  on : Std.U32
+
+/-- [simplicity_core::admission::Bounds]
+    Source: 'crates/core/src/admission.rs', lines 39:0-44:1
+    Visibility: public -/
+structure admission.Bounds where
+  cells : admission.Extra
+  uwords : admission.Extra
+  frames : admission.Extra
+  cost : Std.U32
+
+/-- [simplicity_core::admission::Totals]
+    Source: 'crates/core/src/admission.rs', lines 57:0-63:1
+    Visibility: public -/
+structure admission.Totals where
+  cells : Std.U32
+  uwords : Std.U32
+  frames : Std.U32
+  cost : Std.U32
 
 /-- [simplicity_core::types::TyEntry]
     Source: 'crates/core/src/types.rs', lines 44:0-53:1
@@ -63,6 +80,27 @@ structure node.Node where
   aux0 : Std.U32
   aux1 : Std.U32
   aux2 : Std.U32
+
+/-- [simplicity_core::analysis::NodeBounds]
+    Source: 'crates/core/src/analysis.rs', lines 68:0-77:1
+    Visibility: public -/
+structure analysis.NodeBounds where
+  extra_cells : Std.U32
+  extra_frames : Std.U32
+  cost : Std.U32
+  max_stack : Std.U32
+
+/-- [simplicity_core::analysis::AnalysisError]
+    Source: 'crates/core/src/analysis.rs', lines 83:0-97:1
+    Visibility: public -/
+@[discriminant u8 [1,2,3,4,5,6]]
+inductive analysis.AnalysisError where
+| OutOfBounds : analysis.AnalysisError
+| InvalidType : analysis.AnalysisError
+| InvalidChild : analysis.AnalysisError
+| InvalidOp : analysis.AnalysisError
+| InvalidJet : analysis.AnalysisError
+| Overflow : analysis.AnalysisError
 
 /-- [simplicity_core::bit_machine::Frame]
     Source: 'crates/core/src/bit_machine.rs', lines 70:0-79:1
@@ -429,5 +467,42 @@ structure infer.Lengths where
   types : Std.Usize
   nodes : Std.Usize
   witness_bits : Std.U32
+
+/-- [simplicity_core::prune::PruneError]
+    Source: 'crates/core/src/prune.rs', lines 22:0-27:1
+    Visibility: public -/
+@[discriminant isize]
+inductive prune.PruneError where
+| Workspace : prune.PruneError
+| Inference : infer.InferError → prune.PruneError
+| Execution : bit_machine.ExecError → prune.PruneError
+| PruningFailed : prune.PruneError
+
+/-- [simplicity_core::prune::Key]
+    Source: 'crates/core/src/prune.rs', lines 38:0-44:1
+    Visibility: public -/
+structure prune.Key where
+  digest : Array Std.U8 32#usize
+  value : Std.U32
+  bit : Std.U32
+  zero : Std.U32
+  one : Std.U32
+
+/-- [simplicity_core::prune::Pending]
+    Source: 'crates/core/src/prune.rs', lines 251:0-255:1
+    Visibility: public -/
+structure prune.Pending where
+  old : Std.U32
+  edge : Std.U32
+  record : codec.WireNode
+
+/-- [simplicity_core::prune::Pruned]
+    Source: 'crates/core/src/prune.rs', lines 939:0-944:1
+    Visibility: public -/
+structure prune.Pruned where
+  program_bits : Std.U64
+  witness_bits : Std.U64
+  decoded : infer.Lengths
+  roots : node.NodeRoots
 
 end simplicity_core
