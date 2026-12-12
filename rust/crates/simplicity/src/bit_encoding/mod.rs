@@ -17,57 +17,93 @@ use simplicity_core::codec::{self, CodecError, Profile};
 
 const UNARY_DISCONNECT: u32 = 11;
 
-// Walk tag positions for the construction-only unary disconnect extension
-// (which has the same operand shape as TAKE) and the both-children-hidden diagnostic.
+fn read_wire_tag(r: &mut codec::BitReader, data: &[u8]) -> Result<u32, CodecError> {
+    let prefix = r.read(data, 2)? << 3;
+    match prefix {
+        codec::WORD | codec::JET => Ok(prefix),
+        _ => {
+            let tag = prefix | (r.read(data, 2)? << 1);
+            if tag < codec::HIDDEN {
+                Ok(tag | r.read(data, 1)?)
+            } else {
+                Ok(tag)
+            }
+        }
+    }
+}
+
+fn skip_tag_operands(
+    r: &mut codec::BitReader,
+    data: &[u8],
+    code: u32,
+    profile: Profile,
+    natural: &mut impl FnMut(&mut codec::BitReader, &[u8]) -> Result<u32, CodecError>,
+) -> Result<(), CodecError> {
+    match code {
+        codec::COMP..=codec::DISCONNECT => {
+            natural(r, data)?;
+            natural(r, data)?;
+        }
+        codec::INJL..=codec::DROP | UNARY_DISCONNECT => {
+            natural(r, data)?;
+        }
+        codec::HIDDEN => r.pos = r.pos.checked_add(256).ok_or(CodecError::Offset)?,
+        codec::FAIL => r.pos = r.pos.checked_add(512).ok_or(CodecError::Offset)?,
+        codec::WORD => {
+            let n = natural(r, data)?;
+            let exp = n
+                .checked_sub(1)
+                .filter(|&e| e < 32)
+                .ok_or(CodecError::Range)?;
+            r.pos = r.pos.checked_add(1u64 << exp).ok_or(CodecError::Offset)?;
+        }
+        codec::JET => {
+            match profile {
+                Profile::Core(z) => codec::decode_core_jet_code(r, data, z),
+                Profile::Bitcoin => codec::decode_bitcoin_jet_code(r, data),
+                Profile::Elements => codec::decode_elements_jet_code(r, data),
+            }?;
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+// Read-only walk over wire tag positions, supporting the construction-only
+// unary disconnect extension (`UNARY_DISCONNECT` has the same operand shape as
+// `TAKE`). Returns the bit offset immediately after the last record.
 fn visit_tags(
-    data: &mut [u8],
+    data: &[u8],
     profile: Profile,
     mut natural: impl FnMut(&mut codec::BitReader, &[u8]) -> Result<u32, CodecError>,
-    mut tag: impl FnMut(usize, u32, u64, &mut [u8]) -> Result<(), CodecError>,
-) -> Result<(), CodecError> {
+    mut on_tag: impl FnMut(usize, u32, u64) -> Result<(), CodecError>,
+) -> Result<u64, CodecError> {
     let mut r = codec::BitReader::new(0);
     let count = natural(&mut r, data)?;
     for i in 0..count as usize {
         let pos = r.pos;
-        let prefix = r.read(data, 2)? << 3;
-        let code = match prefix {
-            codec::WORD | codec::JET => prefix,
-            _ => {
-                let n = prefix | (r.read(data, 2)? << 1);
-                if n < codec::HIDDEN {
-                    n | r.read(data, 1)?
-                } else {
-                    n
-                }
-            }
-        };
-        tag(i, code, pos, data)?;
-        match code {
-            codec::COMP..=codec::DISCONNECT => {
-                natural(&mut r, data)?;
-                natural(&mut r, data)?;
-            }
-            codec::INJL..=codec::DROP | UNARY_DISCONNECT => {
-                natural(&mut r, data)?;
-            }
-            codec::HIDDEN => r.pos += 256,
-            codec::FAIL => r.pos += 512,
-            codec::WORD => {
-                let n = natural(&mut r, data)?;
-                r.pos += 1u64
-                    .checked_shl(n - 1)
-                    .filter(|_| n <= 32)
-                    .ok_or(CodecError::Range)?;
-            }
-            codec::JET => {
-                match profile {
-                    Profile::Core(z) => codec::decode_core_jet_code(&mut r, data, z),
-                    Profile::Bitcoin => codec::decode_bitcoin_jet_code(&mut r, data),
-                    Profile::Elements => codec::decode_elements_jet_code(&mut r, data),
-                }?;
-            }
-            _ => {}
+        let code = read_wire_tag(&mut r, data)?;
+        on_tag(i, code, pos)?;
+        skip_tag_operands(&mut r, data, code, profile, &mut natural)?;
+    }
+    Ok(r.pos)
+}
+
+// Rewrite selected 5-bit tags in place after locating them with `visit_tags`.
+fn patch_tags(
+    data: &mut [u8],
+    profile: Profile,
+    mut choose: impl FnMut(usize, u32) -> Option<u32>,
+) -> Result<(), CodecError> {
+    let mut patches = Vec::new();
+    visit_tags(data, profile, codec::decode_natural, |i, code, pos| {
+        if let Some(replacement) = choose(i, code) {
+            patches.push((pos, replacement));
         }
+        Ok(())
+    })?;
+    for (pos, replacement) in patches {
+        codec::BitWriter::new(pos).write(data, replacement, 5)?;
     }
     Ok(())
 }
@@ -78,51 +114,38 @@ fn disconnects(
     encode: Option<&[usize]>,
 ) -> Result<Vec<usize>, CodecError> {
     let mut indices = Vec::new();
-    visit_tags(
-        data,
-        profile,
-        codec::decode_natural,
-        |i, tag, pos, bytes| {
-            let replacement = match encode {
-                Some(list) if list.binary_search(&i).is_ok() => UNARY_DISCONNECT,
-                None if tag == UNARY_DISCONNECT => {
-                    indices.push(i);
-                    codec::TAKE
-                }
-                _ => return Ok(()),
-            };
-            codec::BitWriter::new(pos).write(bytes, replacement, 5)
-        },
-    )?;
+    patch_tags(data, profile, |i, tag| match encode {
+        Some(list) if list.binary_search(&i).is_ok() => Some(UNARY_DISCONNECT),
+        None if tag == UNARY_DISCONNECT => {
+            indices.push(i);
+            Some(codec::TAKE)
+        }
+        _ => None,
+    })?;
     Ok(indices)
 }
 
 fn both_hidden(data: &[u8], rows: &[codec::WireNode], profile: Profile) -> bool {
     let mut both = false;
-    let _ = visit_tags(
-        &mut data.to_vec(),
-        profile,
-        codec::decode_natural,
-        |i, code, pos, bytes| {
-            // The decoder stores a row only after validating its edges.
-            // Stop at the first unwritten non-leaf, even on a malformed suffix.
-            if rows.get(i).is_some_and(|row| row.tag == code) {
-                return Ok(());
-            }
-            if code == codec::CASE {
-                let mut r = codec::BitReader::new(pos + 5);
-                let mut hidden = || {
-                    codec::decode_natural(&mut r, bytes)
-                        .ok()
-                        .and_then(|d| i.checked_sub(d as usize))
-                        .and_then(|k| rows.get(k))
-                        .is_some_and(|n| n.tag == codec::HIDDEN)
-                };
-                both = hidden() && hidden();
-            }
-            Err(CodecError::Hidden)
-        },
-    );
+    let _ = visit_tags(data, profile, codec::decode_natural, |i, code, pos| {
+        // The decoder stores a row only after validating its edges.
+        // Stop at the first unwritten non-leaf, even on a malformed suffix.
+        if rows.get(i).is_some_and(|row| row.tag == code) {
+            return Ok(());
+        }
+        if code == codec::CASE {
+            let mut r = codec::BitReader::new(pos + 5);
+            let mut is_hidden = || {
+                codec::decode_natural(&mut r, data)
+                    .ok()
+                    .and_then(|d| i.checked_sub(d as usize))
+                    .and_then(|k| rows.get(k))
+                    .is_some_and(|n| n.tag == codec::HIDDEN)
+            };
+            both = is_hidden() && is_hidden();
+        }
+        Err(CodecError::Hidden)
+    });
     both
 }
 

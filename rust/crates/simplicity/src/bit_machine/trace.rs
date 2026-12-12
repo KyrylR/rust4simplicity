@@ -93,6 +93,25 @@ fn advance(f: &mut Frame, n: u32) -> Result<(), ExecutionError> {
 }
 
 impl Frames {
+    fn new(
+        count: usize,
+        input_width: u32,
+        output_start: u32,
+        output_width: u32,
+    ) -> Result<Self, ExecutionError> {
+        if count < 2 || output_start < input_width {
+            return Err(INVALID);
+        }
+        let mut slots = vec![frame(0, 0); count];
+        slots[0] = frame(0, input_width);
+        slots[count - 1] = frame(output_start, output_width);
+        Ok(Self {
+            slots,
+            read: 0,
+            write: count - 1,
+        })
+    }
+
     fn read(&mut self) -> Result<&mut Frame, ExecutionError> {
         self.slots.get_mut(self.read).ok_or(INVALID)
     }
@@ -149,6 +168,386 @@ impl Frames {
     }
 }
 
+enum Step {
+    /// Evaluate `index`; `tail` means this call owns the active read frame.
+    Go { index: u32, tail: bool },
+    /// Move `left`'s write frame onto the read stack, copy `prefix` bits, and tail-call `right`.
+    Move { left: u32, right: u32, prefix: u32 },
+    /// Restore the active read frame's cursor after returning from a non-tail child.
+    RestoreReadCursor(u32),
+}
+
+struct NodeContext<'a> {
+    ip: &'a RedeemNode,
+    row: &'a simplicity_core::node::Node,
+    input: Frame,
+    output: Frame,
+    tail: bool,
+}
+
+struct BranchSelection {
+    skip: u32,
+    child: u32,
+    visit_flag: u8,
+}
+
+enum StepOutcome {
+    /// Non-terminal combinator pushed its continuation(s).
+    Continue,
+    /// Branch combinator (`Case`, `AssertL`, `AssertR`) took one side (`VISIT_LEFT` or `VISIT_RIGHT`).
+    Branch(u8),
+    /// `Disconnect` already notified the observer before moving its augmented input frame.
+    Disconnect,
+    /// Terminal combinator (`Unit`, `Iden`, `Witness`, or succeeding `Jet`) wrote its output frame.
+    Terminal,
+    /// `Word` wrote its output frame and ends a tail call, but observes as `NonTerminal`.
+    Word,
+    /// Jet failed; record the visit and notify the observer before propagating the error.
+    JetFailed(JetFailed),
+}
+
+fn arena_node<'a>(arena: &Arena<'a>, index: u32) -> Result<&'a RedeemNode, ExecutionError> {
+    arena.source.get(index as usize).copied().ok_or(INVALID)
+}
+
+fn check_frame_bounds(
+    ty: &crate::types::FinalArrow,
+    input: Frame,
+    output: Frame,
+) -> Result<(), ExecutionError> {
+    if ty.source.bit_width() > (input.end - input.cursor) as usize
+        || ty.target.bit_width() > (output.end - output.cursor) as usize
+    {
+        return Err(INVALID);
+    }
+    Ok(())
+}
+
+fn select_sum_branch(
+    ctx: &NodeContext<'_>,
+    data: &[u8],
+) -> Result<BranchSelection, ExecutionError> {
+    let (sum, _) = ctx.ip.arrow().source.as_product().ok_or(INVALID)?;
+    let (left_ty, right_ty) = sum.as_sum().ok_or(INVALID)?;
+    let is_right = machine::get_bit(data, ctx.input.cursor).map_err(|_| INVALID)? != 0;
+    match (ctx.ip.inner(), is_right) {
+        (Inner::AssertL(_, cmr), true) | (Inner::AssertR(cmr, _), false) => {
+            Err(ExecutionError::ReachedPrunedBranch(*cmr))
+        }
+        (_, false) => Ok(BranchSelection {
+            skip: (1 + left_ty.pad_left(right_ty)) as u32,
+            child: ctx.row.left,
+            visit_flag: VISIT_LEFT,
+        }),
+        (_, true) => Ok(BranchSelection {
+            skip: (1 + left_ty.pad_right(right_ty)) as u32,
+            child: ctx.row.right,
+            visit_flag: VISIT_RIGHT,
+        }),
+    }
+}
+
+fn record_visit(mask: &mut [u8], index: u32, outcome: &StepOutcome) {
+    if let Some(slot) = mask.get_mut(index as usize) {
+        let branch_flag = match outcome {
+            StepOutcome::Branch(flag) => *flag,
+            _ => 0,
+        };
+        *slot |= VISIT_EXEC | branch_flag;
+    }
+}
+
+struct Tracer<'a, 'n, 'r> {
+    arena: &'a Arena<'n>,
+    run: &'a Run<'r>,
+    data: &'a mut [u8],
+    frames: Frames,
+    stack: Vec<Step>,
+    observe: bool,
+}
+
+impl<'a, 'n, 'r> Tracer<'a, 'n, 'r> {
+    fn resolve_step(&mut self, step: Step) -> Result<Option<(u32, bool)>, ExecutionError> {
+        match step {
+            Step::Go { index, tail } => Ok(Some((index, tail))),
+            Step::RestoreReadCursor(cursor) => {
+                self.frames.read()?.cursor = cursor;
+                Ok(None)
+            }
+            Step::Move {
+                left,
+                right,
+                prefix,
+            } => {
+                let left_target = &arena_node(self.arena, left)?.arrow().target;
+                self.frames
+                    .move_frame(self.data, left_target, self.observe)?;
+                self.frames.copy(self.data, prefix)?;
+                advance(self.frames.read()?, prefix)?;
+                Ok(Some((right, true)))
+            }
+        }
+    }
+
+    fn exec_combinator<T: ExecTracker>(
+        &mut self,
+        ctx: &NodeContext<'_>,
+        tracker: &mut T,
+    ) -> Result<StepOutcome, ExecutionError> {
+        let width = ctx.ip.arrow().target.bit_width() as u32;
+        match ctx.ip.inner() {
+            Inner::Unit => Ok(StepOutcome::Terminal),
+            Inner::Iden => {
+                self.frames.copy(self.data, width)?;
+                Ok(StepOutcome::Terminal)
+            }
+            Inner::InjL(_) | Inner::InjR(_) => {
+                self.step_inject(ctx)?;
+                Ok(StepOutcome::Continue)
+            }
+            Inner::Pair(..) => {
+                self.stack.extend([
+                    Step::Go {
+                        index: ctx.row.right,
+                        tail: ctx.tail,
+                    },
+                    Step::Go {
+                        index: ctx.row.left,
+                        tail: false,
+                    },
+                ]);
+                Ok(StepOutcome::Continue)
+            }
+            Inner::Comp(left, _) => {
+                self.frames.push(left.arrow().target.bit_width() as u32)?;
+                self.stack.extend([
+                    Step::Move {
+                        left: ctx.row.left,
+                        right: ctx.row.right,
+                        prefix: 0,
+                    },
+                    Step::Go {
+                        index: ctx.row.left,
+                        tail: ctx.tail,
+                    },
+                ]);
+                Ok(StepOutcome::Continue)
+            }
+            Inner::Disconnect(left, right) => {
+                self.step_disconnect(ctx, left, right, tracker)?;
+                Ok(StepOutcome::Disconnect)
+            }
+            Inner::Take(_) => {
+                self.stack.push(Step::Go {
+                    index: ctx.row.left,
+                    tail: ctx.tail,
+                });
+                Ok(StepOutcome::Continue)
+            }
+            Inner::Drop(_) => {
+                let (first, _) = ctx.ip.arrow().source.as_product().ok_or(INVALID)?;
+                self.push_shifted_read(
+                    ctx.input.cursor,
+                    first.bit_width() as u32,
+                    ctx.row.left,
+                    ctx.tail,
+                )?;
+                Ok(StepOutcome::Continue)
+            }
+            Inner::Case(..) | Inner::AssertL(..) | Inner::AssertR(..) => {
+                let branch = select_sum_branch(ctx, self.data)?;
+                self.push_shifted_read(ctx.input.cursor, branch.skip, branch.child, ctx.tail)?;
+                Ok(StepOutcome::Branch(branch.visit_flag))
+            }
+            Inner::Witness(_) => {
+                if width != ctx.row.right {
+                    return Err(INVALID);
+                }
+                self.copy_constant_bits(&self.arena.bits, ctx.row.left, ctx.output.cursor, width)?;
+                Ok(StepOutcome::Terminal)
+            }
+            Inner::Word(_) => {
+                self.copy_constant_bits(&self.arena.words, ctx.row.left, ctx.output.cursor, width)?;
+                Ok(StepOutcome::Word)
+            }
+            Inner::Jet(_) => {
+                let result = self
+                    .run
+                    .exec(ctx.row.aux0, self.data, ctx.input.cursor, ctx.output.cursor)
+                    .map(|_| ());
+                advance(self.frames.write()?, width)?;
+                match result {
+                    Ok(()) => Ok(StepOutcome::Terminal),
+                    Err(err) => Ok(StepOutcome::JetFailed(err)),
+                }
+            }
+            Inner::Fail(entropy) => Err(ExecutionError::ReachedFailNode(*entropy)),
+        }
+    }
+
+    fn step_inject(&mut self, ctx: &NodeContext<'_>) -> Result<(), ExecutionError> {
+        let is_right = matches!(ctx.ip.inner(), Inner::InjR(_));
+        let (left_ty, right_ty) = ctx.ip.arrow().target.as_sum().ok_or(INVALID)?;
+        let pad = if is_right {
+            left_ty.pad_right(right_ty)
+        } else {
+            left_ty.pad_left(right_ty)
+        };
+        machine::set_bit(self.data, ctx.output.cursor, is_right.into()).map_err(|_| INVALID)?;
+        advance(self.frames.write()?, 1 + pad as u32)?;
+        self.stack.push(Step::Go {
+            index: ctx.row.left,
+            tail: ctx.tail,
+        });
+        Ok(())
+    }
+
+    fn step_disconnect<T: ExecTracker>(
+        &mut self,
+        ctx: &NodeContext<'_>,
+        left: &RedeemNode,
+        right: &RedeemNode,
+        tracker: &mut T,
+    ) -> Result<(), ExecutionError> {
+        // Observe before moving the augmented input frame, which can overwrite `ctx.input`.
+        if self.observe {
+            tracker.visit_node(
+                ctx.ip,
+                frame_iter(self.data, ctx.input),
+                NodeOutput::NonTerminal,
+            );
+        }
+        let arrow = left.arrow();
+        let src_width = arrow.source.bit_width() as u32;
+        let tgt_width = arrow.target.bit_width() as u32;
+        let prefix = tgt_width
+            .checked_sub(right.arrow().source.bit_width() as u32)
+            .ok_or(INVALID)?;
+        self.frames.push(src_width)?;
+        machine::write_bytes_bits(self.data, self.frames.write()?.cursor, right.cmr().as_ref())
+            .map_err(|_| INVALID)?;
+        advance(self.frames.write()?, 256)?;
+        self.frames
+            .copy(self.data, src_width.checked_sub(256).ok_or(INVALID)?)?;
+        if ctx.tail {
+            self.frames.pop()?;
+        }
+        self.frames
+            .move_frame(self.data, &arrow.source, self.observe)?;
+        self.frames.push(tgt_width)?;
+        self.stack.extend([
+            Step::Move {
+                left: ctx.row.left,
+                right: ctx.row.right,
+                prefix,
+            },
+            Step::Go {
+                index: ctx.row.left,
+                tail: true,
+            },
+        ]);
+        Ok(())
+    }
+
+    fn push_shifted_read(
+        &mut self,
+        saved_cursor: u32,
+        skip: u32,
+        child: u32,
+        tail: bool,
+    ) -> Result<(), ExecutionError> {
+        advance(self.frames.read()?, skip)?;
+        if !tail {
+            self.stack.push(Step::RestoreReadCursor(saved_cursor));
+        }
+        self.stack.push(Step::Go { index: child, tail });
+        Ok(())
+    }
+
+    fn copy_constant_bits(
+        &mut self,
+        src: &[u8],
+        src_offset: u32,
+        dst_cursor: u32,
+        width: u32,
+    ) -> Result<(), ExecutionError> {
+        machine::copy_from_buf(self.data, dst_cursor, src, src_offset, width)
+            .map_err(|_| INVALID)?;
+        advance(self.frames.write()?, width)
+    }
+
+    fn finish_step<T: ExecTracker>(
+        &mut self,
+        ctx: &NodeContext<'_>,
+        outcome: StepOutcome,
+        tracker: &mut T,
+    ) -> Result<(), ExecutionError> {
+        match outcome {
+            StepOutcome::Continue | StepOutcome::Branch(_) => {
+                if self.observe {
+                    tracker.visit_node(
+                        ctx.ip,
+                        frame_iter(self.data, ctx.input),
+                        NodeOutput::NonTerminal,
+                    );
+                }
+            }
+            StepOutcome::Disconnect => {}
+            StepOutcome::Word => {
+                if self.observe {
+                    tracker.visit_node(
+                        ctx.ip,
+                        frame_iter(self.data, ctx.input),
+                        NodeOutput::NonTerminal,
+                    );
+                }
+                if ctx.tail {
+                    self.frames.pop()?;
+                }
+            }
+            StepOutcome::Terminal => {
+                if self.observe {
+                    transfer(
+                        self.data,
+                        ctx.output.cursor,
+                        ctx.output.cursor,
+                        &ctx.ip.arrow().target,
+                    )?;
+                    tracker.visit_node(
+                        ctx.ip,
+                        frame_iter(self.data, ctx.input),
+                        NodeOutput::Success(frame_iter(self.data, ctx.output)),
+                    );
+                }
+                if ctx.tail {
+                    self.frames.pop()?;
+                }
+            }
+            StepOutcome::JetFailed(err) => {
+                if self.observe {
+                    tracker.visit_node(
+                        ctx.ip,
+                        frame_iter(self.data, ctx.input),
+                        NodeOutput::JetFailed,
+                    );
+                }
+                return Err(err.into());
+            }
+        }
+        Ok(())
+    }
+
+    fn check_finished(&mut self, frame_count: usize, cells: u32) -> Result<(), ExecutionError> {
+        if self.frames.read != 0
+            || self.frames.write != frame_count - 1
+            || self.frames.write()?.cursor != cells
+        {
+            return Err(INVALID);
+        }
+        Ok(())
+    }
+}
+
 impl BitMachine {
     pub(super) fn trace<T: ExecTracker>(
         &mut self,
@@ -158,178 +557,56 @@ impl BitMachine {
         mask: &mut [u8],
         limits: Limits,
     ) -> Result<Value, ExecutionError> {
-        enum Step {
-            Go(u32, bool),
-            Move(u32, u32, u32),
-            Back(u32),
-        }
-        let node = |i: u32| arena.source.get(i as usize).copied().ok_or(INVALID);
         let root = arena.source.len().checked_sub(1).ok_or(INVALID)? as u32;
-        let target = &node(root)?.arrow().target;
-        let width = target.bit_width() as u32;
-        let start = limits.cells.checked_sub(width).ok_or(INVALID)?;
-        if limits.frames < 2 || start < self.input_width {
-            return Err(INVALID);
-        }
+        let target = &arena_node(arena, root)?.arrow().target;
+        let output_width = target.bit_width() as u32;
+        let output_start = limits.cells.checked_sub(output_width).ok_or(INVALID)?;
+        let frames = Frames::new(limits.frames, self.input_width, output_start, output_width)?;
         self.data.resize((limits.cells as usize).div_ceil(8), 0);
-        let data = &mut self.data;
-        let mut frames = Frames {
-            slots: vec![frame(0, 0); limits.frames],
-            read: 0,
-            write: limits.frames - 1,
-        };
-        *frames.read()? = frame(0, self.input_width);
-        *frames.write()? = frame(start, width);
 
         // Each charged node schedules at most one continuation. A fail leaf
         // costs zero and terminates the run. Active calls form a path in the DAG.
         let calls = limits.cost / simplicity_core::analysis::COST_OVERHEAD + 1;
-        let observe = tracker.needs_frames();
         let mut remaining = 2 * calls;
-        let mut stack = Vec::with_capacity(arena.nodes.len().min(calls as usize));
-        stack.push(Step::Go(root, false));
-        while let Some(step) = stack.pop() {
+        let mut tracer = Tracer {
+            arena,
+            run,
+            data: &mut self.data,
+            frames,
+            stack: Vec::with_capacity(arena.nodes.len().min(calls as usize)),
+            observe: tracker.needs_frames(),
+        };
+        tracer.stack.push(Step::Go {
+            index: root,
+            tail: false,
+        });
+
+        while let Some(step) = tracer.stack.pop() {
             remaining = remaining
                 .checked_sub(1)
                 .ok_or(LimitError::MaxStepsExceeded)?;
-            let (i, tail) = match step {
-                Step::Go(i, tail) => (i, tail),
-                Step::Back(cursor) => {
-                    frames.read()?.cursor = cursor;
-                    continue;
-                }
-                Step::Move(left, right, prefix) => {
-                    frames.move_frame(data, &node(left)?.arrow().target, observe)?;
-                    frames.copy(data, prefix)?;
-                    advance(frames.read()?, prefix)?;
-                    (right, true)
-                }
+            let Some((index, tail)) = tracer.resolve_step(step)? else {
+                continue;
             };
-            let ip = node(i)?;
-            let row = arena.nodes.get(i as usize).ok_or(INVALID)?;
-            let (l, r) = (row.left, row.right);
-            let (input, output) = (*frames.read()?, *frames.write()?);
-            let ty = ip.arrow();
-            if ty.source.bit_width() > (input.end - input.cursor) as usize
-                || ty.target.bit_width() > (output.end - output.cursor) as usize
-            {
-                return Err(INVALID);
-            }
-            let width = ty.target.bit_width() as u32;
-            let mut flags = VISIT_EXEC;
-            let terminal = matches!(
-                ip.inner(),
-                Inner::Unit | Inner::Iden | Inner::Witness(_) | Inner::Word(_) | Inner::Jet(_)
-            );
-            let mut result = Ok(());
-            match ip.inner() {
-                Inner::Unit => {}
-                Inner::Iden => frames.copy(data, width)?,
-                Inner::InjL(_) | Inner::InjR(_) => {
-                    let right = matches!(ip.inner(), Inner::InjR(_));
-                    let (a, b) = ty.target.as_sum().ok_or(INVALID)?;
-                    let pad = if right { a.pad_right(b) } else { a.pad_left(b) };
-                    machine::set_bit(data, output.cursor, right.into()).map_err(|_| INVALID)?;
-                    advance(frames.write()?, 1 + pad as u32)?;
-                    stack.push(Step::Go(l, tail));
-                }
-                Inner::Pair(..) => stack.extend([Step::Go(r, tail), Step::Go(l, false)]),
-                Inner::Comp(left, _) => {
-                    frames.push(left.arrow().target.bit_width() as u32)?;
-                    stack.extend([Step::Move(l, r, 0), Step::Go(l, tail)]);
-                }
-                Inner::Disconnect(left, right) => {
-                    // Moving the augmented input can overwrite the old input.
-                    tracker.visit_node(ip, frame_iter(data, input), NodeOutput::NonTerminal);
-                    let arrow = left.arrow();
-                    let src = arrow.source.bit_width() as u32;
-                    let tgt = arrow.target.bit_width() as u32;
-                    let prefix = tgt
-                        .checked_sub(right.arrow().source.bit_width() as u32)
-                        .ok_or(INVALID)?;
-                    frames.push(src)?;
-                    machine::write_bytes_bits(data, frames.write()?.cursor, right.cmr().as_ref())
-                        .map_err(|_| INVALID)?;
-                    advance(frames.write()?, 256)?;
-                    frames.copy(data, src.checked_sub(256).ok_or(INVALID)?)?;
-                    if tail {
-                        frames.pop()?;
-                    }
-                    frames.move_frame(data, &arrow.source, observe)?;
-                    frames.push(tgt)?;
-                    stack.extend([Step::Move(l, r, prefix), Step::Go(l, true)]);
-                }
-                Inner::Take(_) => stack.push(Step::Go(l, tail)),
-                Inner::Drop(_) | Inner::Case(..) | Inner::AssertL(..) | Inner::AssertR(..) => {
-                    let (first, _) = ty.source.as_product().ok_or(INVALID)?;
-                    let (skip, child) = if matches!(ip.inner(), Inner::Drop(_)) {
-                        (first.bit_width(), l)
-                    } else {
-                        let (a, b) = first.as_sum().ok_or(INVALID)?;
-                        let right = machine::get_bit(data, input.cursor).map_err(|_| INVALID)? != 0;
-                        match (ip.inner(), right) {
-                            (Inner::AssertL(_, cmr), true) | (Inner::AssertR(cmr, _), false) => {
-                                return Err(ExecutionError::ReachedPrunedBranch(*cmr));
-                            }
-                            (_, false) => {
-                                flags |= VISIT_LEFT;
-                                (1 + a.pad_left(b), l)
-                            }
-                            (_, true) => {
-                                flags |= VISIT_RIGHT;
-                                (1 + a.pad_right(b), r)
-                            }
-                        }
-                    };
-                    advance(frames.read()?, skip as u32)?;
-                    if !tail {
-                        stack.push(Step::Back(input.cursor));
-                    }
-                    stack.push(Step::Go(child, tail));
-                }
-                Inner::Witness(_) | Inner::Word(_) => {
-                    let bits = match ip.inner() {
-                        Inner::Word(_) => &arena.words,
-                        _ if width == r => &arena.bits,
-                        _ => return Err(INVALID),
-                    };
-                    machine::copy_from_buf(data, output.cursor, bits, l, width)
-                        .map_err(|_| INVALID)?;
-                    advance(frames.write()?, width)?;
-                }
-                Inner::Jet(_) => {
-                    result = run
-                        .exec(row.aux0, data, input.cursor, output.cursor)
-                        .map(|_| ());
-                    advance(frames.write()?, width)?;
-                }
-                Inner::Fail(entropy) => return Err(ExecutionError::ReachedFailNode(*entropy)),
-            }
-            if let Some(slot) = mask.get_mut(i as usize) {
-                *slot |= flags;
-            }
-            if observe && !matches!(ip.inner(), Inner::Disconnect(..)) {
-                let out = if result.is_err() {
-                    NodeOutput::JetFailed
-                } else if terminal && !matches!(ip.inner(), Inner::Word(_)) {
-                    transfer(data, output.cursor, output.cursor, &ty.target)?;
-                    NodeOutput::Success(frame_iter(data, output))
-                } else {
-                    NodeOutput::NonTerminal
-                };
-                tracker.visit_node(ip, frame_iter(data, input), out);
-            }
-            result?;
-            if terminal && tail {
-                frames.pop()?;
-            }
+
+            let ip = arena_node(arena, index)?;
+            let row = arena.nodes.get(index as usize).ok_or(INVALID)?;
+            let (input, output) = (*tracer.frames.read()?, *tracer.frames.write()?);
+            check_frame_bounds(ip.arrow(), input, output)?;
+
+            let ctx = NodeContext {
+                ip,
+                row,
+                input,
+                output,
+                tail,
+            };
+            let outcome = tracer.exec_combinator(&ctx, tracker)?;
+            record_visit(mask, index, &outcome);
+            tracer.finish_step(&ctx, outcome, tracker)?;
         }
-        if frames.read != 0
-            || frames.write != limits.frames - 1
-            || frames.write()?.cursor != limits.cells
-        {
-            return Err(INVALID);
-        }
-        self.output(start, target)
+
+        tracer.check_finished(limits.frames, limits.cells)?;
+        self.output(output_start, target)
     }
 }
