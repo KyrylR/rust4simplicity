@@ -123,7 +123,7 @@ def Replay (size : infer.Lengths) (idx : Std.U32) (ty : Slice types.TyEntry)
     bit_machine.exec_into ty size.types ns roots size.nodes idx buf program c₀ a₀ b₀ t₀ fuel =
       ok (.Ok f,c,a,b,t) ∧
     (∀ i (hi : i < m₀.length), m₀.val[i] = 0#u8) ∧
-    Executed ty size.types ns roots size.nodes buf program idx c₀ a₀ b₀ t₀ fuel m₀ m
+    Executed .Core ty size.types ns roots size.nodes buf program idx c₀ a₀ b₀ t₀ fuel m₀ m
 
 theorem run_replays {size idx ty ns roots buf program c₀ a₀ b₀ t₀ fuel m₀ c a b t m}
     (run : prune.run size idx ty ns roots buf program c₀ a₀ b₀ t₀ fuel m₀ =

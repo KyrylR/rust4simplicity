@@ -1,4 +1,4 @@
-/- Live arena construction for standalone Core. -/
+/- Live arena construction for the checked Core and Bitcoin catalogs. -/
 import SimplicityCore.Verification.InferAppend
 import SimplicityCore.Verification.CodecOrder
 
@@ -21,10 +21,10 @@ namespace SimplicityCore.Verification.Infer
 set_option maxHeartbeats 4000000
 set_option maxRecDepth 4096
 
-variable {tys : Slice types.TyEntry} {tmrs : Slice Digest} {len used : Std.Usize}
+variable {cat : Catalog} {tys : Slice types.TyEntry} {tmrs : Slice Digest} {len used : Std.Usize}
   {τ : Fin len.val → Ty} {ns : Slice node.Node} {rs : Slice node.NodeRoots}
   {compact program buf : Bytes} {p q : Nat} {r : codec.BitReader} {w : codec.BitWriter}
-  {si ti : Fin used.val → Fin len.val} {terms : ∀ i, Term CoreJet (τ (si i)) (τ (ti i))}
+  {si ti : Fin used.val → Fin len.val} {terms : ∀ i, Term cat.J (τ (si i)) (τ (ti i))}
 variable {wire : Slice codec.WireNode} {count : Std.U32}
   {hidden network : Slice Digest} {vars : Slice infer.Var} {work map : Slice Std.U32}
 
@@ -77,37 +77,49 @@ private theorem Mapping.write {k : Nat} {j : Std.Usize} {id : Std.U32}
       exact ⟨h.1,h.2.1.trans_le shape.2.1,h.2.2⟩
 
 @[local step] private theorem append_step (n : codec.WireNode) (s t : Std.U32)
-    (hn : WordSpan program n) (hcore : core.slice.Slice.is_empty network = ok true)
-    (h : Ready tys tmrs τ compact program ns rs used r w buf) :
+    (hn : WordSpan program n) (table : cat.table network) (check : cat.accepts tys n s t)
+    (h : Ready cat tys tmrs τ compact program ns rs used r w buf) :
     infer.append n s t wire hidden network map program compact r w buf work tys tmrs len ns rs used
       ⦃ fun (res,r',w',buf',_,ns',rs',used') =>
         match res with
-        | .Ok id => Ready tys tmrs τ compact program ns' rs' used' r' w' buf' ∧ Added n id used used' ns ns'
+        | .Ok id => Ready cat tys tmrs τ compact program ns' rs' used' r' w' buf' ∧ Added n id used used' ns ns'
         | .Err _ => True ⦄ := by
   obtain ⟨⟨res,_,_,_,_,_,_,_⟩,he,_⟩ := WP.spec_imp_exists
     (append_total n s t wire hidden network map program compact r w buf work tys tmrs len ns rs used)
   rw [he,WP.spec_ok]
   cases res with
-  | Ok _ => exact append_preserves hn hcore h he
+  | Ok _ => exact append_preserves hn table check h he
   | Err _ => trivial
 
 theorem build_loop (redeem : Bool) (hsp : WordSpans program wire count.val)
-    (hcore : core.slice.Slice.is_empty network = ok true)
+    (table : cat.table network)
     (ht : WfTyArena tys tmrs len.val τ) :
     (if redeem then infer.assemble_loop0 else infer.assemble_loop1)
       wire count hidden program compact network vars work map tys tmrs ns rs buf len 0#usize
       (reader 0) (writer 0) count
       ⦃ fun (_,m,ns',rs',buf',used',r',w',res) =>
           match res with
-          | .Ok _ => Ready tys tmrs τ compact program ns' rs' used' r' w' buf' ∧
+          | .Ok _ => ArrowChecks cat wire count.val vars tys →
+              Ready cat tys tmrs τ compact program ns' rs' used' r' w' buf' ∧
               Mapping wire m ns' count.val used'.val
           | .Err _ => True ⦄ := by
+  by_cases check : ArrowChecks cat wire count.val vars tys
+  case neg =>
+    split
+    · obtain ⟨⟨_,_,_,_,_,_,_,_,e⟩,he,_⟩ := WP.spec_imp_exists
+        (assemble_loop0_total wire count hidden program compact network vars work map tys tmrs
+          ns rs buf len 0#usize (reader 0) (writer 0) count)
+      rw [he,WP.spec_ok]; cases e <;> simp [check]
+    · obtain ⟨⟨_,_,_,_,_,_,_,_,e⟩,he,_⟩ := WP.spec_imp_exists
+        (assemble_loop1_total wire count hidden program compact network vars work map tys tmrs
+          ns rs buf len 0#usize (reader 0) (writer 0) count)
+      rw [he,WP.spec_ok]; cases e <;> simp [check]
   split <;>
     first | unfold infer.assemble_loop0 | unfold infer.assemble_loop1
   all_goals
     apply loop.spec_decr_nat (measure := fun (_,_,_,_,_,_,_,_,n) => n.val)
       (inv := fun (_,m,ns,rs,buf,used,r,w,n) =>
-        n.val ≤ count.val ∧ Ready tys tmrs τ compact program ns rs used r w buf ∧
+        n.val ≤ count.val ∧ Ready cat tys tmrs τ compact program ns rs used r w buf ∧
         Mapping wire m ns (count.val-n.val) used.val)
     · rintro ⟨ws,m,ns,rs,buf,u,r,w,n⟩ ⟨hle,h,mp⟩
       first | unfold infer.assemble_loop0.body | unfold infer.assemble_loop1.body
@@ -151,7 +163,7 @@ theorem build_loop (redeem : Bool) (hsp : WordSpans program wire count.val)
         obtain ⟨b,hb,_⟩ := WP.spec_imp_exists (get_total vars tgt)
         obtain ⟨⟨res,_,_,_,_,_,_,_⟩,hr,post⟩ := WP.spec_imp_exists
           (append_step (wire := wire) (hidden := hidden) (map := m) (work := ws)
-            _ a.mark b.mark span hcore h)
+            _ a.mark b.mark span table (check _ hi (by omega) _ _ _ _ hs ht ha hb) h)
         simp only [hs,ht,ha,hb,bind_tc_ok,hr,Std.uncurry]
         split_ifs
         all_goals first
@@ -166,7 +178,7 @@ theorem build_loop (redeem : Bool) (hsp : WordSpans program wire count.val)
                by omega⟩)
       · rename_i hz
         rw [Nat.eq_zero_of_not_pos (show ¬ 0 < n.val from hz),Nat.sub_zero] at mp
-        exact (WP.spec_ok _).mpr ⟨h,mp⟩
+        exact (WP.spec_ok _).mpr (fun _ => ⟨h,mp⟩)
     · refine ⟨le_rfl,Ready.initial ht,?_⟩
       rw [Nat.sub_self]
       exact ⟨rfl,fun i hi => by omega⟩
@@ -176,17 +188,23 @@ establishes this condition before it calls the builder. -/
 private theorem assemble_sound {mode : codec.Mode} {tree : Slice infer.Branch}
     {sizes : infer.Lengths} {vs ws tr m ys ms ns' rs' buf'}
     (hsp : WordSpans program wire count.val)
-    (hcore : core.slice.Slice.is_empty network = ok true)
+    (table : cat.table network)
     (run : infer.assemble wire count hidden program compact mode network vars work tree
       map tys tmrs ns rs buf = ok (.Ok sizes,vs,ws,tr,m,ys,ms,ns',rs',buf')) :
-    Assembled (Kinds vars ∧ (tys.length ≤ 2^31 ∨ sizes.types.val ≤ 2^31)) ys ms sizes.types ns' rs' sizes.nodes buf' program compact ∧
-    sizes.wire = count ∧ Mapping wire m ns' count.val sizes.nodes.val := by
+    sizes.wire = count ∧ (ArrowChecks cat wire count.val vs ys →
+      AssembledFor cat (Kinds vars ∧ (tys.length ≤ 2^31 ∨ sizes.types.val ≤ 2^31))
+        ys ms sizes.types ns' rs' sizes.nodes buf' program compact ∧
+      Mapping wire m ns' count.val sizes.nodes.val) := by
   obtain ⟨⟨res,v1,ws1,tr1,ys1,ms1⟩,he,ht⟩ := WP.spec_imp_exists
     (infer_types_sound (vars := vars) (work := work) (tree := tree)
       (tys := tys) (tmrs := tmrs) wire count)
   have hr : codec.BitReader.new 0#u64 = ok (reader 0) := rfl
   have hw : codec.BitWriter.new 0#u64 = ok (writer 0) := rfl
-  simp only [infer.assemble,infer.valid_catalog,hcore,bind_tc_ok,↓reduceIte,he,Std.uncurry,hr,hw] at run
+  obtain ⟨valid,hv,_⟩ := WP.spec_imp_exists (valid_catalog_total network)
+  simp only [infer.assemble,hv,bind_tc_ok,he,Std.uncurry,hr,hw] at run
+  cases valid
+  · cases run
+  simp only [↓reduceIte] at run
   cases res with
   | Err _ => cases run
   | Ok l =>
@@ -194,13 +212,13 @@ private theorem assemble_sound {mode : codec.Mode} {tree : Slice infer.Branch}
     obtain ⟨⟨_,_,_,_,_,_,_,_,status⟩,hl,post⟩ := WP.spec_imp_exists
       (build_loop (hidden := hidden) (vars := v1) (work := ws1) (map := map)
         (compact := compact) (ns := ns) (rs := rs) (buf := buf)
-        (match mode with | .Redeem => true | .Expression => false) hsp hcore wf)
+        (match mode with | .Redeem => true | .Expression => false) hsp table wf)
     cases mode <;> simp only [Bool.false_eq_true,↓reduceIte] at hl
     all_goals
       simp only [hl,bind_tc_ok,Std.uncurry] at run
       cases status <;> dsimp only at post run
       all_goals repeat' first
-        | solve | cases run; exact ⟨Ready.finish (fun h => inj h.1 h.2) post.1,rfl,post.2⟩
+        | solve | cases run; exact ⟨rfl,fun check => ⟨Ready.finish (fun h => inj h.1 h.2) (post check).1,(post check).2⟩⟩
         | solve | cases run
         | split at run
         | obtain ⟨_,_,run⟩ := bind_success run
@@ -230,19 +248,21 @@ private theorem scratch_preserves_tmrs {head tail : Slice Digest}
 theorem infer_and_build_arena_sound {mode : codec.Mode} {tree : Slice infer.Branch}
     {sizes : infer.Lengths} {vs ws tr m ys ms ns' rs' buf'}
     (hsp : WordSpans program wire count.val)
-    (hcore : core.slice.Slice.is_empty network = ok true)
+    (table : cat.table network)
     (run : infer.infer_and_build_arena wire count hidden program compact mode network vars work tree
       map tys tmrs ns rs buf = ok (.Ok sizes,vs,ws,tr,m,ys,ms,ns',rs',buf')) :
-    Assembled (Kinds vars ∧ (tys.length ≤ 2^31 ∨ sizes.types.val ≤ 2^31)) ys ms sizes.types ns' rs' sizes.nodes buf' program compact ∧
-    sizes.wire = count ∧ Mapping wire m ns' count.val sizes.nodes.val := by
+    sizes.wire = count ∧ (ArrowChecks cat wire count.val vs ys →
+      AssembledFor cat (Kinds vars ∧ (tys.length ≤ 2^31 ∨ sizes.types.val ≤ 2^31))
+        ys ms sizes.types ns' rs' sizes.nodes buf' program compact ∧
+      Mapping wire m ns' count.val sizes.nodes.val) := by
   unfold infer.infer_and_build_arena at run
   obtain ⟨⟨res,_,_,_,_,_,_,_,_,_⟩,ha,run⟩ := bind_success run
   cases res with
   | Err _ => cases run
   | Ok sz =>
-    have h := assemble_sound hsp hcore ha
+    have result := assemble_sound hsp table ha
     cases mode with
-    | Expression => cases run; exact h
+    | Expression => cases run; exact result
     | Redeem =>
       simp only [Std.uncurry, slice_len_ok, bind_tc_ok] at run
       split at run
@@ -253,7 +273,8 @@ theorem infer_and_build_arena_sound {mode : codec.Mode} {tree : Slice infer.Bran
       | Err _ => cases run
       | Ok _ =>
         cases run
-        obtain ⟨⟨τ,si,ti,terms,wf,hp,hu⟩,rest⟩ := h
+        refine ⟨result.1,fun check => ?_⟩
+        obtain ⟨⟨τ,si,ti,terms,wf,hp,hu⟩,rest⟩ := result.2 check
         exact ⟨⟨τ,si,ti,terms,{wf with wf_ty := scratch_preserves_tmrs scratch wf.wf_ty hs},hp,hu⟩,rest⟩
 
 /-- No type, node, hash, offset, or payload assumption on the input bytes.
@@ -277,7 +298,8 @@ theorem decode_and_build_arena_sound {mode : codec.Mode} {leadingZero : Bool}
       obtain ⟨⟨_,_,_,_,_,_,_,_,_,_⟩,hb,run⟩ := bind_success run
       cases run
       obtain ⟨valid,spans⟩ := decode_wire_dag_sound he
-      obtain ⟨built,eq,mp⟩ := infer_and_build_arena_sound spans hcore hb
+      obtain ⟨eq,build⟩ := infer_and_build_arena_sound (cat := .core) spans hcore hb
+      obtain ⟨built,mp⟩ := build core_checks
       rw [eq]
       exact ⟨built,mp,valid,(canonical_sound (decode_wire_dag_checked he).2).2.2.1⟩)
 
@@ -324,8 +346,8 @@ def RootMapping (wire : Wire) (m : Slice Std.U32) (ns : Slice node.Node) (n used
   ∃ w root nd, wire.val[n-1]? = some w ∧ m.val[n-1]? = some root ∧
     root.val + 1 = used ∧ ns.val[root.val]? = some nd ∧ w.tag = wireTag nd.op
 
-theorem Mapping.root {n k : Nat} (mp : Mapping wire map ns n k)
-    (valid : Simplicity.Codec.ValidWireDag (records wire n)) (hw : n ≤ wire.length) :
+theorem Mapping.root {n k jets : Nat} (mp : Mapping wire map ns n k)
+    (valid : Simplicity.Codec.ValidWireDag (records wire n) jets) (hw : n ≤ wire.length) :
     0 < k ∧ RootMapping wire map ns n k := by
   have pos := valid.count.1
   have live := valid.root
@@ -348,23 +370,25 @@ theorem Mapping.root {n k : Nat} (mp : Mapping wire map ns n k)
 
 /-- The final wire record selects the same term, via the published map,
 whose typed children, roots and compact witness stream the machine uses. -/
-def TypedRoot (wire : Wire) (map : Slice Std.U32) (n : Nat) (ns : Slice node.Node)
+def TypedRootFor (cat : Catalog) (wire : Wire) (map : Slice Std.U32) (n : Nat) (ns : Slice node.Node)
     (rs : Slice node.NodeRoots) (compact : Bytes) {m l : Nat} (τ : Fin l → Ty)
-    (si ti : Fin m → Fin l) (terms : ∀ i, Term CoreJet (τ (si i)) (τ (ti i))) :=
+    (si ti : Fin m → Fin l) (terms : ∀ i, Term cat.J (τ (si i)) (τ (ti i))) :=
   ∃ (w : codec.WireNode) (id : Std.U32) (nd : node.Node) (rt : node.NodeRoots) (h : id.val < m), wire.val[n-1]? = some w ∧ map.val[n-1]? = some id ∧
     id.val+1 = m ∧ ns.val[id.val]? = some nd ∧ w.tag = wireTag nd.op ∧
     rs.val[id.val]? = some rt ∧
-    NodeOpWf coreJetId τ id.val (fun k hk => si ⟨k,hk.trans h⟩)
+    NodeOpWf cat.id τ id.val (fun k hk => si ⟨k,hk.trans h⟩)
       (fun k hk => ti ⟨k,hk.trans h⟩) (fun k hk => terms ⟨k,hk.trans h⟩)
       nd (si ⟨_,h⟩) (ti ⟨_,h⟩) (terms ⟨_,h⟩) ∧
-    toBytesList rt.cmr = (Simplicity.Merkle.cmr CoreJet.jetRoot (terms ⟨_,h⟩)).toBytes ∧
+    toBytesList rt.cmr = (Simplicity.Merkle.cmr cat.root (terms ⟨_,h⟩)).toBytes ∧
     (∃ p, Assignment compact p (fun i => segment (terms i)))
 
-private theorem typed_root {n : Nat}
-    (hw : WfNodeArena CoreJet.jetRoot coreJetId tys tmrs len.val τ ns rs used.val si ti terms)
+abbrev TypedRoot := TypedRootFor .core
+
+theorem typed_root {n : Nat}
+    (hw : WfNodeArena cat.root cat.id tys tmrs len.val τ ns rs used.val si ti terms)
     (root : RootMapping wire map ns n used.val)
     (assignment : ∃ p, Assignment compact p (fun i => segment (terms i))) :
-    TypedRoot wire map n ns rs compact τ si ti terms := by
+    TypedRootFor cat wire map n ns rs compact τ si ti terms := by
   obtain ⟨w,id,nd,ew,ei,last,en,tag⟩ := root
   have hi : id.val < used.val := by omega
   have hn := hi.trans_le hw.len_le_nodes
@@ -374,6 +398,69 @@ private theorem typed_root {n : Nat}
   exact ⟨w,id,_,_,hi,ew,ei,last,List.getElem?_eq_getElem hn,tag,
     List.getElem?_eq_getElem (hi.trans_le hw.len_le_roots),op,cmr,assignment⟩
 
+/-- Resource-checked execution from any live node, with the final wire
+mapped to the typed root of the program. -/
+def Executes (cat : Catalog) {Env : Type} (profile : bit_machine.Environment)
+    (js : Simplicity.JetSem cat.J Env) (env : Env) (costs : Slice Std.U32)
+    (sizes : infer.Lengths) (wire' : Wire) (m : Slice Std.U32) (ys : Slice types.TyEntry)
+    (ms : Slice Digest) (ns' : Slice node.Node) (rs' : Slice node.NodeRoots)
+    (buf' program compact : Bytes) : Prop :=
+    ∃ τ si ti terms, WfNodeArena cat.root cat.id ys ms sizes.types.val τ
+        ns' rs' sizes.nodes.val si ti terms ∧
+      0 < sizes.nodes.val ∧ Mapping wire' m ns' sizes.wire.val sizes.nodes.val ∧
+      RootMapping wire' m ns' sizes.wire.val sizes.nodes.val ∧
+      TypedRootFor cat wire' m sizes.wire.val ns' rs' compact τ si ti terms ∧
+      PayloadsWf τ ns' sizes.nodes.val si ti terms buf' program ∧
+      ∀ (root : Std.U32) (hi : root.val < sizes.nodes.val)
+        (bounds bs : Slice analysis.NodeBounds) (b : analysis.NodeBounds) (tc tf : Std.U32)
+        (cells : Bytes) (rf wf : Slice bit_machine.Frame) (cs : Slice bit_machine.CallStep)
+        (steps : Std.U32) (a : (τ (si ⟨root.val,hi⟩)).Sem),
+      sizes.nodes.val ≤ bounds.length →
+      analysis.compute_bounds_into ys sizes.types ns' sizes.nodes
+        costs bounds = ok (.Ok (),bs) →
+      bs.val[root.val]? = some b →
+      (∃ nd, ns'.val[root.val]? = some nd ∧ analysis.total_cells ys sizes.types nd b = ok (.Ok tc)) →
+      analysis.total_frames b = ok (.Ok tf) →
+      CellsMatch cells 0 (encode a) → tc.val ≤ 8*cells.length → tf.val ≤ min rf.length wf.length →
+      b.max_stack.val ≤ cs.length → b.cost.val < U32.max → b.cost.val / 20 + 1 ≤ steps.val →
+      ∃ res cells' rf' wf' cs',
+        bit_machine.run profile ys sizes.types ns' rs' sizes.nodes root buf' program cells rf wf cs steps =
+          ok (res,cells',rf',wf',cs') ∧
+        match Simplicity.eval js env (terms ⟨root.val,hi⟩) a with
+        | some v => ∃ f, res = core.result.Result.Ok f ∧
+            f.start.val = (τ (si ⟨root.val,hi⟩)).bitSize ∧
+            f.cursor.val = f.start.val + (τ (ti ⟨root.val,hi⟩)).bitSize ∧
+            CellsMatch cells' f.start.val (encode v)
+        | none => res = core.result.Result.Err bit_machine.ExecError.AssertFailed ∨
+            res = core.result.Result.Err bit_machine.ExecError.FailNode ∨
+            res = core.result.Result.Err bit_machine.ExecError.JetFailed
+
+theorem assembled_exec {Env : Type} {profile : bit_machine.Environment}
+    {js : Simplicity.JetSem cat.J Env} {env : Env} {costs : Slice Std.U32}
+    {jc : Simplicity.StaticAnalysis.JetCost cat.J} {sizes : infer.Lengths}
+    {wire' m ys ms ns' rs' buf' canonical limit}
+    (compat : JetCompatible profile js env cat.id) (roots : js.toJetRoot = cat.root)
+    (cost_ok : SimplicityCore.Verification.Analysis.JetCostsWf cat.id jc costs)
+    (built : AssembledFor cat canonical ys ms sizes.types ns' rs' sizes.nodes buf' program compact)
+    (mp : Mapping wire' m ns' sizes.wire.val sizes.nodes.val)
+    (valid : Simplicity.Codec.ValidWireDag (records wire' sizes.wire.val) limit)
+    (le : sizes.wire.val ≤ wire'.length) :
+    Executes cat profile js env costs sizes wire' m ys ms ns' rs' buf' program compact := by
+  obtain ⟨τ,si,ti,terms,hw,hp,_,assignment⟩ := built
+  obtain ⟨pos,root⟩ := mp.root valid le
+  refine ⟨τ,si,ti,terms,hw,pos,mp,root,typed_root hw root assignment,hp,?_⟩
+  rintro root hi bounds bs b tc tf cells rf wf cs steps a hlen hc hb ⟨nd,hn,htc⟩ htf ha hz hf hs hu hsteps
+  rw [List.getElem?_eq_getElem (hi.trans_le hw.len_le_nodes),Option.some.injEq] at hn
+  subst nd
+  obtain ⟨res,cells',rf',wf',cs',he,post⟩ :=
+    exec_into_with_computed_bounds_of_cost compat (by rw [roots]; exact hw) hp root hi
+      _ cost_ok bounds bs hlen hc b hb tc tf htc htf cells rf wf cs steps a ha hz hf hs hu hsteps
+  refine ⟨_,_,_,_,_,he,?_⟩
+  split at post <;> rename_i hv <;> rw [hv]
+  · obtain ⟨f,hr,hstart,hcursor,_,_,_,_,_,_,hm,_⟩ := post
+    exact ⟨f,hr,hstart,by rwa [hstart],by rwa [hstart]⟩
+  · exact post
+
 /-- For any live root and any scratch contents, the runtime resource checks
 and the input cells suffice. All typing, jet and payload facts come from the
 successful Core assembly and the checked catalog. -/
@@ -382,49 +469,9 @@ theorem decode_core_exec_sound {mode : codec.Mode} {leadingZero : Bool}
     (run : infer.decode_and_build_arena program compact mode leadingZero coreNetwork wire hidden
       vars work tree map tys tmrs ns rs buf =
       ok (.Ok sizes,wire',hidden',vs,ws,tr,m,ys,ms,ns',rs',buf')) :
-    ∃ τ si ti terms, WfNodeArena CoreJet.jetRoot coreJetId ys ms sizes.types.val τ
-        ns' rs' sizes.nodes.val si ti terms ∧
-      0 < sizes.nodes.val ∧ Mapping wire' m ns' sizes.wire.val sizes.nodes.val ∧
-      RootMapping wire' m ns' sizes.wire.val sizes.nodes.val ∧
-      TypedRoot wire' m sizes.wire.val ns' rs' compact τ si ti terms ∧
-      PayloadsWf τ ns' sizes.nodes.val si ti terms buf' program ∧
-      ∀ (root : Std.U32) (hi : root.val < sizes.nodes.val)
-        (bounds bs : Slice analysis.NodeBounds) (b : analysis.NodeBounds) (tc tf : Std.U32)
-        (cells : Bytes) (rf wf : Slice bit_machine.Frame) (cs : Slice bit_machine.CallStep)
-        (steps : Std.U32) (a : (τ (si ⟨root.val,hi⟩)).Sem),
-      sizes.nodes.val ≤ bounds.length →
-      analysis.compute_bounds_into ys sizes.types ns' sizes.nodes
-        (Array.to_slice jets.catalog.CORE_JET_COSTS) bounds = ok (.Ok (),bs) →
-      bs.val[root.val]? = some b →
-      (∃ nd, ns'.val[root.val]? = some nd ∧ analysis.total_cells ys sizes.types nd b = ok (.Ok tc)) →
-      analysis.total_frames b = ok (.Ok tf) →
-      CellsMatch cells 0 (encode a) → tc.val ≤ 8*cells.length → tf.val ≤ min rf.length wf.length →
-      b.max_stack.val ≤ cs.length → b.cost.val < U32.max → b.cost.val / 20 + 1 ≤ steps.val →
-      ∃ res cells' rf' wf' cs',
-        bit_machine.exec_into ys sizes.types ns' rs' sizes.nodes root buf' program cells rf wf cs steps =
-          ok (res,cells',rf',wf',cs') ∧
-        match Simplicity.eval CoreJet.jetSem () (terms ⟨root.val,hi⟩) a with
-        | some v => ∃ f, res = core.result.Result.Ok f ∧
-            f.start.val = (τ (si ⟨root.val,hi⟩)).bitSize ∧
-            f.cursor.val = f.start.val + (τ (ti ⟨root.val,hi⟩)).bitSize ∧
-            CellsMatch cells' f.start.val (encode v)
-        | none => res = core.result.Result.Err bit_machine.ExecError.AssertFailed ∨
-            res = core.result.Result.Err bit_machine.ExecError.FailNode ∨
-            res = core.result.Result.Err bit_machine.ExecError.JetFailed := by
-  obtain ⟨⟨τ,si,ti,terms,hw,hp,_,assignment⟩,mp,valid,le⟩ :=
-    decode_and_build_arena_sound coreNetwork_empty run
-  obtain ⟨pos,root⟩ := mp.root valid le
-  refine ⟨τ,si,ti,terms,hw,pos,mp,root,typed_root hw root assignment,hp,?_⟩
-  rintro root hi bounds bs b tc tf cells rf wf cs steps a hlen hc hb ⟨nd,hn,htc⟩ htf ha hz hf hs hu hsteps
-  rw [List.getElem?_eq_getElem (hi.trans_le hw.len_le_nodes),Option.some.injEq] at hn
-  subst nd
-  obtain ⟨res,cells',rf',wf',cs',he,post⟩ :=
-    exec_into_with_computed_bounds_of_cost CoreJetCompatible.coreJet hw hp root hi
-      _ coreJetCosts_wf bounds bs hlen hc b hb tc tf htc htf cells rf wf cs steps a ha hz hf hs hu hsteps
-  refine ⟨_,_,_,_,_,he,?_⟩
-  split at post <;> rename_i hv <;> rw [hv]
-  · obtain ⟨f,hr,hstart,hcursor,_,_,_,_,_,_,hm,_⟩ := post
-    exact ⟨f,hr,hstart,by rwa [hstart],by rwa [hstart]⟩
-  · exact post
+    Executes .core .Core CoreJet.jetSem () (Array.to_slice jets.catalog.CORE_JET_COSTS)
+      sizes wire' m ys ms ns' rs' buf' program compact := by
+  obtain ⟨built,mp,valid,le⟩ := decode_and_build_arena_sound coreNetwork_empty run
+  exact assembled_exec CoreJetCompatible.coreJet rfl coreJetCosts_wf built mp valid le
 
 end SimplicityCore.Verification.Infer

@@ -136,6 +136,14 @@ theorem shr32 {x : Std.U32} {k : Std.U32} (h : k.val < 32) :
   rw [u32_shr_ok x k h, eq32 (x := ⟨x.bv.ushiftRight k.val⟩) (n := x.val >>> k.val)
     (BitVec.toNat_ushiftRight ..)]
 
+theorem add32 (x y : Std.U32) :
+    core.num.U32.wrapping_add x y = ok (u32 (x.val+y.val)) := by
+  rw [u32_wrap_add]
+  exact congrArg ok (UScalar.eq_of_val_eq (BitVec.toNat_add ..))
+
+theorem inc32 (x : Std.U32) : core.num.U32.wrapping_add x 1#u32 = ok (u32 (x.val+1)) :=
+  add32 x 1#u32
+
 theorem sub32 {x y : Std.U32} (h : y.val ≤ x.val) :
     core.num.U32.wrapping_sub x y = ok (u32 (x.val-y.val)) := by
   rw [u32_wrap_sub]

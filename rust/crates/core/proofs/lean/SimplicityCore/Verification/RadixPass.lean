@@ -172,15 +172,15 @@ private theorem distribute {a : Order} {e : Ends} (out : Order)
     (input : ∀ i, Entry a i.val (σ i).val)
     (hist : ∀ k h, slot e k h = base (digit xs t) (k+1)) :
     infer.radix_pass_loop2 xs a out b e (Slice.len xs)
-      ⦃ fun (s,o) => s = .Err .Workspace ∨ s = .Ok () ∧ Ordered xs o t.val ⦄ := by
+      ⦃ fun (s,o) => s = .Err .Workspace ∧ out.length < xs.length ∨ s = .Ok () ∧ Ordered xs o t.val ⦄ := by
   let d := digit xs t ∘ σ
   let π := scatter d
   unfold infer.radix_pass_loop2
   apply loop.spec_decr_nat (measure := fun (_,_,n) => n.val)
-    (inv := fun (o,c,n) => n.val ≤ xs.length ∧
+    (inv := fun (o,c,n) => o.length = out.length ∧ n.val ≤ xs.length ∧
       (∀ k h, slot c k h = base d k + freq d k n.val) ∧
       ∀ i, n.val ≤ i.val → Entry o (π i).val (σ i).val)
-  · rintro ⟨o,c,n⟩ ⟨hn,q,done⟩
+  · rintro ⟨o,c,n⟩ ⟨len,hn,q,done⟩
     unfold infer.radix_pass_loop2.body
     dsimp only
     split
@@ -215,13 +215,15 @@ private theorem distribute {a : Order} {e : Ends} (out : Order)
         not_le.mpr ha,ev,lift,not_le.mpr hxs,read,ex,array_index_eq c _ hx,
         ep,Array.index_mut_usize,↓reduceIte]
       split
-      · exact (WP.spec_ok _).mpr (.inl rfl)
+      · rename_i room
+        change o.length ≤ p.val at room
+        exact (WP.spec_ok _).mpr (.inl ⟨rfl,by rw [← len]; exact room.trans_lt (vp.trans_lt (π j).isLt)⟩)
       · rename_i room
         have ho : p.val < o.length := Nat.lt_of_not_ge room
         rw [slice_update_ok o _ _ ho]
         simp only [bind_tc_ok]
         apply (WP.spec_ok _).mpr
-        refine ⟨⟨hi.le,?_,?_⟩,vi ▸ Nat.lt_succ_self _⟩
+        refine ⟨⟨(Slice.set_length ..).trans len,hi.le,?_,?_⟩,vi ▸ Nat.lt_succ_self _⟩
         · intro l hl
           rw [write]
           change (if k.val = l then z.val else slot c l hl) = _
@@ -245,14 +247,14 @@ private theorem distribute {a : Order} {e : Ends} (out : Order)
       simpa only [Equiv.apply_symm_apply,Equiv.trans_apply] using done (π.symm i) (by omega)
   · dsimp only
     rw [Slice.len_val]
-    refine ⟨le_rfl,fun k h => ?_,fun i hi => False.elim (not_le.mpr i.isLt hi)⟩
+    refine ⟨rfl,le_rfl,fun k h => ?_,fun i hi => False.elim (not_le.mpr i.isLt hi)⟩
     rw [hist,base_next]; unfold d; rw [base_perm,full_perm]
 
 include small in
 theorem radix_pass {a : Order} (out : Order) {byte : Std.U32} (hb : byte.val < 32)
     (h : Ordered xs a (byte.val+1)) :
     infer.radix_pass xs a out byte
-      ⦃ fun (s,o) => s = .Err .Workspace ∨ s = .Ok () ∧ Ordered xs o byte.val ⦄ := by
+      ⦃ fun (s,o) => s = .Err .Workspace ∧ out.length < xs.length ∨ s = .Ok () ∧ Ordered xs o byte.val ⦄ := by
   let t : Fin 32 := ⟨_,hb⟩
   have ht : (UScalar.cast .Usize byte).val = t.val := U32.cast_Usize_val_eq _
   obtain ⟨σ,g,q⟩ := h

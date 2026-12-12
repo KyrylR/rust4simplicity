@@ -84,7 +84,7 @@ private theorem read_byte (x : BitVec 8)
   exact h
 
 -- The extracted block is always zero beyond the pending suffix.
-private structure Matches (ctx : Sha256Ctx8) (s : Ctx8State) : Prop where
+structure Matches (ctx : Sha256Ctx8) (s : Ctx8State) : Prop where
   valid : s.Valid
   hash : toHash256 ctx.h = s.h
   count : ctx.bytes.val = s.bytes
@@ -292,7 +292,7 @@ private theorem add_buffer_refines (k : Nat) (xs : Bytes) (hx : xs.length < 2^k)
       simp only [hbit, Bool.false_eq_true, ↓reduceIte, show ((0#u8 : Std.U8) != 0#u8) = false by decide]
       exact hi hm
 
-private theorem read_ctx8_refines (x : ctx8Ty.Sem)
+theorem read_ctx8_refines (x : ctx8Ty.Sem)
     (hr : r.val + 830 ≤ min (8 * cells.length) U32.max)
     (hin : CellsMatch cells r.val (encode x)) :
     match ctx8Decode x with
@@ -540,7 +540,7 @@ private theorem write_buffer (k : Nat) (off n : Std.U32) (hn : n.val = chunkSize
       simp only [he, bind_tc_ok, uncurry]
       exact ⟨dst, hr, (ha.append hb hp' rfl).append hw' (by omega) (by rw [List.length_append, List.length_replicate]; rfl)⟩
 
-private theorem write_ctx8_refines (hm : Matches ctx s)
+theorem write_ctx8_refines (hm : Matches ctx s)
     (hw : w.val + 830 ≤ min (8 * cells.length) U32.max) :
     Writes cells w (write_ctx8 cells w ctx) 830 (encode (ctx8Encode s)) := by
   obtain ⟨dst, he, h⟩ := write_buffer (cells := cells) (w := w) 6 0#u32 32#u32 rfl hm

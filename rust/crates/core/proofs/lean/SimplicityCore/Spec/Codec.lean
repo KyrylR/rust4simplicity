@@ -275,12 +275,12 @@ inductive Postorder (wire : List WireNode) : Nat → List Nat → Nat → Prop w
       Postorder wire next n.children i → Postorder wire (i+1) rest stop →
       Postorder wire next (i :: rest) stop
 
-structure ValidWireDag (wire : List WireNode) : Prop where
+structure ValidWireDag (wire : List WireNode) (jetCount : Nat := CoreJet.count) : Prop where
   count : 1 ≤ wire.length ∧ wire.length ≤ 8000000
   root : ¬ hidden wire (wire.length - 1)
   edges : ∀ i n, wire[i]? = some n → ValidEdges wire i n
   tags : ∀ n ∈ wire, n.tag ≤ 10 ∨ n.tag = 12 ∨ n.tag = 14 ∨
-    (n.tag = 16 ∧ n.right < 32) ∨ (n.tag = 24 ∧ n.left < CoreJet.count)
+    (n.tag = 16 ∧ n.right < 32) ∨ (n.tag = 24 ∧ n.left < jetCount)
   canonical : Postorder wire 0 [wire.length - 1] wire.length
 
 end Simplicity.Codec

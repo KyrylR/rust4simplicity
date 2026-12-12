@@ -51,14 +51,6 @@ private theorem frame_shift {x : Std.U32} (h : x.val = i) :
   rw [BitVec.toNat_shiftLeft,Nat.shiftLeft_eq,BitVec.toNat_ofNat,UScalar.bv_toNat]
   simp only [Nat.add_zero,show 2^2 = 4 by rfl,mul_comm]
 
-theorem add32 (x y : Std.U32) :
-    core.num.U32.wrapping_add x y = ok (u32 (x.val+y.val)) := by
-  rw [u32_wrap_add]
-  exact congrArg ok (UScalar.eq_of_val_eq (BitVec.toNat_add ..))
-
-theorem inc32 (x : Std.U32) : core.num.U32.wrapping_add x 1#u32 = ok (u32 (x.val+1)) :=
-  add32 x 1#u32
-
 private theorem unpack_frame (hi : i < 8000000) (he : e ≤ 2) :
     (frame i e >>> 2#u32) = ok (u32 i) ∧ frame i e &&& 3#u32 = u32 e ∧
     core.num.U32.wrapping_add (frame i e) 1#u32 = ok (frame i (e+1)) := by
@@ -360,15 +352,21 @@ theorem canonical_sound (run : codec.canonical w count s = ok (.Ok (),s')) :
   obtain ⟨hp,hb,hw,hr,ho,_⟩ := canonical_replay (z := w) (fun _ _ => rfl) run
   exact ⟨hp,hb,hw,hr,ho⟩
 
-theorem decode_wire_dag_sound {d mode network wire hidden used hidden'}
-    (run : codec.decode_wire_dag d mode network wire hidden s =
+theorem decode_profile_sound {d mode network wire hidden used hidden'}
+    (run : codec.decode_profile d mode network wire hidden s =
       ok (.Ok (count,used),w,hidden',s')) :
-    ValidWireDag (records w count.val) ∧ WordSpans d w count.val := by
-  obtain ⟨checked,hc⟩ := decode_wire_dag_checked run
+    ValidWireDag (records w count.val) (jetCount network) ∧ WordSpans d w count.val := by
+  obtain ⟨checked,hc⟩ := decode_profile_checked run
   obtain ⟨hp,hmax,hw,hr,ho⟩ := canonical_sound hc
   refine ⟨⟨?_,?_,checked.edges hw,checked.tags hw,?_⟩,checked.spans⟩
   · rw [records_length hw]; exact ⟨hp,hmax⟩
   · rwa [records_length hw]
   · rwa [records_length hw]
+
+theorem decode_wire_dag_sound {d mode network wire hidden used hidden'}
+    (run : codec.decode_wire_dag d mode network wire hidden s =
+      ok (.Ok (count,used),w,hidden',s')) :
+    ValidWireDag (records w count.val) ∧ WordSpans d w count.val :=
+  decode_profile_sound (network := .Core network) run
 
 end SimplicityCore.Verification.Codec

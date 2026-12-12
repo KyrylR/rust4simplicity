@@ -1,5 +1,5 @@
 /- Lifting one checked node push to the entire live payload invariant. -/
-import SimplicityCore.Verification.InferCanonical
+import SimplicityCore.Verification.InferCatalog
 import SimplicityCore.Verification.BitMachine
 
 open CoreModels Aeneas
@@ -12,7 +12,7 @@ open SimplicityCore.Verification.Types
 open SimplicityCore.Verification.Node
 open SimplicityCore.Verification.Sha256
 open SimplicityCore.Verification.BitMachine (PayloadsWf)
-open Simplicity (Ty Term CoreJet)
+open Simplicity (Ty Term)
 open Simplicity.BitMachine (encode)
 open simplicity_core
 
@@ -22,14 +22,16 @@ set_option maxHeartbeats 4000000
 set_option maxRecDepth 4096
 
 section
-variable {tys : Slice types.TyEntry} {tmrs : Slice Digest} {len used : Std.Usize}
+variable {cat : Catalog} {tys : Slice types.TyEntry} {tmrs : Slice Digest} {len used : Std.Usize}
   {τ : Fin len.val → Ty} {ns : Slice node.Node} {rs : Slice node.NodeRoots}
   {compact program buf : Bytes} {p q : Nat} {r : codec.BitReader} {w : codec.BitWriter}
-  {si ti : Fin used.val → Fin len.val} {terms : ∀ i, Term CoreJet (τ (si i)) (τ (ti i))}
+  {si ti : Fin used.val → Fin len.val} {terms : ∀ i, Term cat.J (τ (si i)) (τ (ti i))}
+
+variable {J : Ty → Ty → Type}
 
 /-- All witness slices end at or before the writer cursor. -/
 structure Stored (buf program : Bytes) (q : Nat) (nd : node.Node)
-    {A B : Ty} (t : Term CoreJet A B) : Prop where
+    {A B : Ty} (t : Term J A B) : Prop where
   witness : nd.op = node.OP_WITNESS → ∀ v, t = .witness v →
     nd.right.val = B.bitSize ∧ nd.left.val + nd.right.val ≤ q ∧
     CellsMatch buf nd.left.val (encode v)
@@ -38,7 +40,7 @@ structure Stored (buf program : Bytes) (q : Nat) (nd : node.Node)
     nd.left.val + 2^n ≤ 8 * program.length ∧ nd.left.val + 2^n ≤ U32.max ∧
     CellsMatch program nd.left.val (encode ((Ty.wordEquiv n).invFun bits))
 
-theorem Stored.other {nd : node.Node} {A B : Ty} {t : Term CoreJet A B}
+theorem Stored.other {nd : node.Node} {A B : Ty} {t : Term J A B}
     (hw : nd.op ≠ node.OP_WITNESS) (hc : nd.op ≠ node.OP_WORD) :
     Stored buf program q nd t := ⟨fun h => (hw h).elim,fun h => (hc h).elim⟩
 
@@ -47,7 +49,7 @@ theorem Stored.constWord {nd : node.Node} {A B : Ty} {n : Nat} {bits : BitVec (2
     (hop : nd.op ≠ node.OP_WITNESS)
     (hl : nd.left.val + 2^n ≤ 8 * program.length) (hm : nd.left.val + 2^n ≤ U32.max)
     (he : CellsMatch program nd.left.val (encode ((Ty.wordEquiv n).invFun bits))) :
-    Stored buf program q nd (castTerm hs ht (.word n bits)) := by
+    Stored (J := J) buf program q nd (castTerm hs ht (.word n bits)) := by
   subst A B
   refine ⟨fun h => (hop h).elim,?_⟩
   intro _ m v _ h e
@@ -58,12 +60,12 @@ theorem Stored.constWord {nd : node.Node} {A B : Ty} {n : Nat} {bits : BitVec (2
   exact ⟨hl,hm,he⟩
 
 theorem Stored.transport {nd nd' : node.Node} {A B A' B' : Ty}
-    {t : Term CoreJet A B} {t' : Term CoreJet A' B'} (h : Stored buf program q nd t)
+    {t : Term J A B} {t' : Term J A' B'} (h : Stored buf program q nd t)
     (hn : nd' = nd) (ha : A' = A) (hb : B' = B) (he : HEq t' t) :
     Stored buf program q nd' t' := by
   subst nd' A' B'; cases he; exact h
 
-theorem Stored.write {nd : node.Node} {A B : Ty} {t : Term CoreJet A B}
+theorem Stored.write {nd : node.Node} {A B : Ty} {t : Term J A B}
     {buf' : Bytes} {bs : List Bool} (h : Stored buf program q nd t) (hw : Writes buf q bs buf') :
     Stored buf' program (q+bs.length) nd t := by
   refine ⟨fun hop v he => ?_,h.word⟩
@@ -74,14 +76,14 @@ theorem Stored.write {nd : node.Node} {A B : Ty} {t : Term CoreJet A B}
   exact hc _ (by rw [Simplicity.BitMachine.encode_length]; exact hj) _ hget
 
 /-- One compact segment per live node, in construction order. -/
-def segment : {A B : Ty} → Term CoreJet A B → List Bool
+def segment : {A B : Ty} → Term J A B → List Bool
   | _, _, .witness v => Simplicity.Codec.compactEncode v
   | _, _, _ => []
 
-private theorem segment_cast {A A' B B'} (ha : A = A') (hb : B = B') (t : Term CoreJet A B) :
+private theorem segment_cast {A A' B B'} (ha : A = A') (hb : B = B') (t : Term J A B) :
     segment (castTerm ha hb t) = segment t := by cases ha; cases hb; rfl
 
-private theorem segment_eq {A A' B B'} {t : Term CoreJet A B} {u : Term CoreJet A' B'}
+private theorem segment_eq {A A' B B'} {t : Term J A B} {u : Term J A' B'}
     (ha : A = A') (hb : B = B') (he : HEq t u) : segment t = segment u := by
   cases ha; cases hb; cases he; rfl
 
@@ -114,24 +116,26 @@ structure Added (n : codec.WireNode) (idx : Std.U32) (used used' : Std.Usize)
   last : ∃ nd, ns'.val[used.val]? = some nd ∧ n.tag = wireTag nd.op
   old : ∀ i, i < used.val → ns'.val[i]? = ns.val[i]?
 
-def Ready (tys : Slice types.TyEntry) (tmrs : Slice Digest) {len : Std.Usize}
+def Ready (cat : Catalog) (tys : Slice types.TyEntry) (tmrs : Slice Digest) {len : Std.Usize}
     (τ : Fin len.val → Ty) (compact program : Bytes)
     (ns : Slice node.Node) (rs : Slice node.NodeRoots) (used : Std.Usize)
     (r : codec.BitReader) (w : codec.BitWriter) (buf : Bytes) :=
   ∃ p q, r = reader p ∧ w = writer q ∧ Room compact p 0 ∧ q < 2^32 ∧ q ≤ 8 * buf.length ∧
-    ∃ si ti terms, WfNodeArena CoreJet.jetRoot coreJetId tys tmrs len.val τ ns rs used.val si ti terms ∧
+    ∃ si ti terms, WfNodeArena cat.root cat.id tys tmrs len.val τ ns rs used.val si ti terms ∧
       Assignment compact p (fun i => segment (terms i)) ∧
       ∀ i (hi : i.val < ns.length), Stored buf program q (ns.val[i.val]'hi) (terms i)
 
-def Assembled (canonical : Prop) (tys : Slice types.TyEntry) (tmrs : Slice Digest) (len : Std.Usize)
+def AssembledFor (cat : Catalog) (canonical : Prop) (tys : Slice types.TyEntry) (tmrs : Slice Digest) (len : Std.Usize)
     (ns : Slice node.Node) (rs : Slice node.NodeRoots) (used : Std.Usize) (buf program compact : Bytes) :=
-  ∃ τ si ti terms, WfNodeArena CoreJet.jetRoot coreJetId tys tmrs len.val τ ns rs used.val si ti terms ∧
+  ∃ τ si ti terms, WfNodeArena cat.root cat.id tys tmrs len.val τ ns rs used.val si ti terms ∧
     PayloadsWf τ ns used.val si ti terms buf program ∧ (canonical → Function.Injective τ) ∧
     ∃ p, Assignment compact p (fun i => segment (terms i))
 
+abbrev Assembled := AssembledFor .core
+
 theorem Ready.finish {canonical : Prop} (hu : canonical → Function.Injective τ)
-    (h : Ready tys tmrs τ compact program ns rs used r w buf) :
-    Assembled canonical tys tmrs len ns rs used buf program compact := by
+    (h : Ready cat tys tmrs τ compact program ns rs used r w buf) :
+    AssembledFor cat canonical tys tmrs len ns rs used buf program compact := by
   obtain ⟨_,q,_,_,_,hq,hb,si,ti,terms,hwf,asgn,hs⟩ := h
   refine ⟨_,_,_,_,hwf,⟨fun i hi v hop he => ?_,fun i hi n bits ha hb hop he =>
     (hs i hi).word hop n bits ha hb he⟩,hu,_,asgn⟩
@@ -139,21 +143,21 @@ theorem Ready.finish {canonical : Prop} (hu : canonical → Function.Injective �
   exact ⟨h1,h2.trans hb,h2.trans (by rw [u32_max_eq]; omega),h3⟩
 
 theorem Ready.initial (h : WfTyArena tys tmrs len.val τ) :
-    Ready tys tmrs τ compact program ns rs 0#usize (reader 0) (writer 0) buf :=
+    Ready cat tys tmrs τ compact program ns rs 0#usize (reader 0) (writer 0) buf :=
   ⟨0,0,rfl,rfl,⟨Nat.zero_le _,by decide⟩,by decide,Nat.zero_le _,_,_,_,
-    WfNodeArena.empty CoreJet.jetRoot coreJetId h ns rs,by simp [Assignment]; exact ⟨⟨Nat.zero_le _,by decide⟩,fun _ h => by cases h⟩,fun i => Fin.elim0 i⟩
+    WfNodeArena.empty cat.root cat.id h ns rs,by simp [Assignment]; exact ⟨⟨Nat.zero_le _,by decide⟩,fun _ h => by cases h⟩,fun i => Fin.elim0 i⟩
 
 theorem Ready.push {n : codec.WireNode} {p₀ : Nat} {idx ns' rs' used' nd a b term}
     (hp : Room compact p 0) (hq : q < 2^32) (hb : q ≤ 8 * buf.length)
-    (hw : WfNodeArena CoreJet.jetRoot coreJetId tys tmrs len.val τ ns rs used.val si ti terms)
+    (hw : WfNodeArena cat.root cat.id tys tmrs len.val τ ns rs used.val si ti terms)
     (hs : ∀ i (hi : i.val < ns.length), Stored buf program q (ns.val[i.val]'hi) (terms i))
-    (push : PushOk CoreJet.jetRoot coreJetId tys tmrs len.val τ ns rs used.val si ti terms
+    (push : PushOk cat.root cat.id tys tmrs len.val τ ns rs used.val si ti terms
       idx ns' rs' used' nd a b term)
     (hn : Stored buf program q nd term)
     (asgn : Assignment compact p₀ (fun i => segment (terms i)))
     (hread : Reads compact p₀ (segment term)) (hp' : p₀ + (segment term).length = p)
     (tag : n.tag = wireTag nd.op) :
-    Ready tys tmrs τ compact program ns' rs' used' (reader p) (writer q) buf ∧ Added n idx used used' ns ns' := by
+    Ready cat tys tmrs τ compact program ns' rs' used' (reader p) (writer q) buf ∧ Added n idx used used' ns ns' := by
   obtain ⟨hl,si',ti',ts',hid,⟨hlast,he⟩,pref,old,ha,hc,ht,wf⟩ := push
   refine ⟨⟨p,q,rfl,rfl,hp,hq,hb,si',ti',ts',wf,?_,fun i hi => ?_⟩,
     hid,hl,⟨nd,by rw [List.getElem?_eq_getElem hlast,he],tag⟩,?_⟩
@@ -186,11 +190,11 @@ theorem wordAt (program : Bytes) (pos n : Nat) :
 end
 
 section
-/- A successful append determines a typed Core term and preserves all earlier payloads. -/
-variable {tys : Slice types.TyEntry} {tmrs : Slice Digest} {len used : Std.Usize}
+/- A successful append determines a typed term and preserves all earlier payloads. -/
+variable {cat : Catalog} {tys : Slice types.TyEntry} {tmrs : Slice Digest} {len used : Std.Usize}
   {τ : Fin len.val → Ty} {ns : Slice node.Node} {rs : Slice node.NodeRoots}
   {compact program buf : Bytes} {p q : Nat} {r : codec.BitReader} {w : codec.BitWriter}
-  {si ti : Fin used.val → Fin len.val} {terms : ∀ i, Term CoreJet (τ (si i)) (τ (ti i))}
+  {si ti : Fin used.val → Fin len.val} {terms : ∀ i, Term cat.J (τ (si i)) (τ (ti i))}
 
 private theorem cast_pos (n : Nat) (h : n < 2^32) :
     (UScalar.cast .U32 (writer n).pos).val = n := by
@@ -219,11 +223,11 @@ local macro "plain_push " push:ident " using " spec:term " at " run:ident " as "
 theorem append_preserves {n : codec.WireNode} {s t : Std.U32} {wire hidden network map work}
     {idx : Std.U32} {ns' rs' used' r' w' buf' work'}
     (hn : WordSpan program n)
-    (hcore : core.slice.Slice.is_empty network = ok true)
-    (h : Ready tys tmrs τ compact program ns rs used r w buf)
+    (table : cat.table network) (check : cat.accepts tys n s t)
+    (h : Ready cat tys tmrs τ compact program ns rs used r w buf)
     (run : infer.append n s t wire hidden network map program compact r w buf work tys tmrs len
       ns rs used = ok (.Ok idx,r',w',buf',work',ns',rs',used')) :
-    Ready tys tmrs τ compact program ns' rs' used' r' w' buf' ∧ Added n idx used used' ns ns' := by
+    Ready cat tys tmrs τ compact program ns' rs' used' r' w' buf' ∧ Added n idx used used' ns ns' := by
   obtain ⟨p,q,rfl,rfl,hp,hq,hb,si,ti,terms,wf,asgn,hs⟩ := h
   obtain ⟨l,hl,_⟩ := WP.spec_imp_exists (live_total map n.left)
   obtain ⟨j,hj,_⟩ := WP.spec_imp_exists (live_total map n.right)
@@ -257,8 +261,21 @@ theorem append_preserves {n : codec.WireNode} {s t : Std.U32} {wire hidden netwo
       obtain ⟨x,_,run⟩ := bind_success run
       plain_push h using node_push_assertl_refines len used wf l x s at run as ⟨_,_,_,_,_,_,_,h⟩
     plain_push h using node_push_case_refines len used wf l j s at run as ⟨_,_,_,_,_,_,_,_,_,_,h⟩
-  · simp only [hcore,bind_tc_ok,↓reduceIte] at run
-    plain_push h using node_push_core_jet_refines len used wf s t n.left at run as ⟨_,_,_,_,_,h⟩
+  · rename_i tag
+    cases cat with
+    | core =>
+      change core.slice.Slice.is_empty network = ok true at table
+      simp only [table,bind_tc_ok,↓reduceIte] at run
+      plain_push h using node_push_core_jet_refines len used wf s t n.left at run as ⟨_,_,_,_,_,h⟩
+    | bitcoin =>
+      change network = bitcoinTable at table
+      subst network
+      have hc := check (by unfold codec.JET; exact tag)
+      obtain ⟨hi,jet,root,id⟩ := checked_jet wf.wf_ty hc
+      simp only [bitcoinTable_live,bind_tc_ok,Bool.false_eq_true,↓reduceIte,lift,
+        slice_len_ok,ge_iff_le,UScalar.le_equiv,Slice.len_val,U32.cast_Usize_val_eq,
+        if_neg (Nat.not_le_of_lt hi),slice_index_eq _ (U32.cast_Usize_val_eq _) hi] at run
+      plain_push h using node_push_jet_refines len used wf s t n.left _ jet root id at run as ⟨_,_,h⟩
   · rename_i tag
     obtain ⟨hwidth,hfit,hoff⟩ := hn (by unfold codec.WORD; exact tag)
     obtain ⟨bits,he⟩ := wordAt program n.left.val n.right.val

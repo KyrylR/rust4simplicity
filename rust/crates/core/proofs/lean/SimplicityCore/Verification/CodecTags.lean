@@ -1,5 +1,5 @@
 /- Range checks on arbitrary decoded fields, including invalid codes. -/
-import SimplicityCore.Verification.CodecJetInput
+import SimplicityCore.Verification.BitcoinCodec
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -106,15 +106,15 @@ theorem tag_bound (r : codec.BitReader) (d : Bytes) :
     exact (bits_consumed h1 c2.clean (by intro hx; contradiction)).2.append c2
   · exact (bits_consumed h1 h (by intro hx; contradiction)).2
 
-def ValidTag (n : WireNode) := n.tag ≤ 10 ∨ n.tag = 12 ∨ n.tag = 14 ∨
-    (n.tag = 16 ∧ n.right < 32) ∨ (n.tag = 24 ∧ n.left < Simplicity.CoreJet.count)
+def ValidTag (profile : codec.Profile) (n : WireNode) := n.tag ≤ 10 ∨ n.tag = 12 ∨ n.tag = 14 ∨
+    (n.tag = 16 ∧ n.right < 32) ∨ (n.tag = 24 ∧ n.left < jetCount profile)
 
-theorem decode_record_tag {mode network i hidden used node hidden' used'}
-    (run : codec.decode_record r d mode (.Core network) i hidden used =
-      ok (.Ok node,r',hidden',used')) : ValidTag (record node) := by
+theorem decode_record_tag {mode profile i hidden used node hidden' used'}
+    (run : codec.decode_record r d mode profile i hidden used =
+      ok (.Ok node,r',hidden',used')) : ValidTag profile (record node) := by
   have span := decode_record_span run
   obtain ⟨tag,r1,ht,ht',_⟩ := tag_bound r d
-  simp only [codec.decode_record,codec.decode_jet,ht,bind_tc_ok,Std.uncurry,
+  simp only [codec.decode_record,ht,bind_tc_ok,Std.uncurry,
     show 0#u32 ≤ tag from Nat.zero_le _,↓reduceIte] at run
   split at run
   · rename_i h
@@ -130,11 +130,11 @@ theorem decode_record_tag {mode network i hidden used node hidden' used'}
     | Ok id =>
       dsimp only [Std.uncurry] at run
       split at run <;> cases run
-      obtain ⟨j,hj,_⟩ := decode_core_jet_code_sound he
+      obtain ⟨j,hj,_⟩ := decode_jet_sound he
       rw [hj]
       exact .inr (.inr (.inr (.inr ⟨rfl,by
-        change (u32 j.val).val < Simplicity.CoreJet.count
-        rw [val32 (lt_trans j.isLt (by decide))]; exact j.isLt⟩)))
+        change (u32 j.val).val < jetCount profile
+        rw [val32 (lt_trans j.isLt (by cases profile <;> simp only [jetCount] <;> decide))]; exact j.isLt⟩)))
   · obtain ⟨⟨res,_⟩,_,run⟩ := bind_success run
     cases res with
     | Err _ => cases run
@@ -253,15 +253,17 @@ theorem check_edges_sound (h : codec.check_edges w i n = ok (.Ok ())) (ext : Ext
     exact ⟨hL,fun ha => (by contradiction)⟩
 
 /-- Local conditions only depend on strictly earlier entries. -/
-def Checked (d : Bytes) (w : Wire) (k : Nat) :=
+def Checked (profile : codec.Profile) (d : Bytes) (w : Wire) (k : Nat) :=
   ∀ i (hi : i < w.length), i < k →
     let n := w.val[i]'hi
-    WordSpan d n ∧ ValidTag (record n) ∧ ∀ l, Extends w i l → ValidEdges l i (record n)
+    WordSpan d n ∧ ValidTag profile (record n) ∧ ∀ l, Extends w i l → ValidEdges l i (record n)
 
-theorem Checked.set {d : Bytes} {j : Std.Usize} (old : Checked d w k)
+variable {profile : codec.Profile}
+
+theorem Checked.set {d : Bytes} {j : Std.Usize} (old : Checked profile d w k)
     (hj : j.val = k) (hk : k < w.length) (hspan : WordSpan d n)
-    (htag : ValidTag (record n)) (hedge : codec.check_edges w (u32 k) n = ok (.Ok ())) (hb : k < 2^32) :
-    Checked d (w.set j n) (k+1) := by
+    (htag : ValidTag profile (record n)) (hedge : codec.check_edges w (u32 k) n = ok (.Ok ())) (hb : k < 2^32) :
+    Checked profile d (w.set j n) (k+1) := by
   intro i hi he
   have ext : ∀ l, Extends (w.set j n) i l → Extends w i l := by
     intro l h x hx hlen
@@ -280,7 +282,7 @@ theorem Checked.set {d : Bytes} {j : Std.Usize} (old : Checked d w k)
     obtain ⟨h1,h2,h3⟩ := old i hi' (by omega)
     exact ⟨h1,h2,fun l hl => h3 l (ext l hl)⟩
 
-theorem Checked.edges {d : Bytes} (h : Checked d w k) (hw : k ≤ w.length) :
+theorem Checked.edges {d : Bytes} (h : Checked profile d w k) (hw : k ≤ w.length) :
     ∀ i n, (records w k)[i]? = some n → ValidEdges (records w k) i n := by
   intro i n he
   have hi := (List.getElem?_eq_some_iff.mp he).choose
@@ -290,11 +292,11 @@ theorem Checked.edges {d : Bytes} (h : Checked d w k) (hw : k ≤ w.length) :
   subst n
   exact (h i hi' hi).2.2 _ (fun j hj => records_extends w k j (hj.trans hi))
 
-theorem Checked.spans {d : Bytes} (h : Checked d w k) : WordSpans d w k :=
+theorem Checked.spans {d : Bytes} (h : Checked profile d w k) : WordSpans d w k :=
   fun i hi he => (h i hi he).1
 
-theorem Checked.tags {d : Bytes} (h : Checked d w k) (hw : k ≤ w.length) :
-    ∀ n ∈ records w k, ValidTag n := by
+theorem Checked.tags {d : Bytes} (h : Checked profile d w k) (hw : k ≤ w.length) :
+    ∀ n ∈ records w k, ValidTag profile n := by
   intro n hn
   obtain ⟨i,hi,he⟩ := List.mem_iff_getElem.mp hn
   have hg := (List.getElem?_eq_getElem hi).trans (congrArg some he)

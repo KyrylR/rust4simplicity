@@ -1,5 +1,6 @@
 import SimplicityCore.Spec.Admission
 import SimplicityCore.Verification.RadixCheck
+import SimplicityCore.Verification.Infer
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -38,7 +39,8 @@ private def Collected (src : Nat → Option Identity) (xs : Digests) (i : Nat) :
 private theorem collect (len : buf.length = n.val) (wire : Wire) (hidden : Digests)
     (map : Order) (roots : Roots) :
     infer.collect_wire_identities_into wire n hidden map roots buf
-      ⦃ fun (s,xs) => s = .Err .Workspace ∨ s = .Ok () ∧ xs.length = n.val ∧
+      ⦃ fun (s,xs) => (s = .Err .Workspace ∧
+        ∃ i, i < n.val ∧ source wire hidden map roots i = none) ∨ s = .Ok () ∧ xs.length = n.val ∧
         ∀ i, i < n.val → Collected (source wire hidden map roots) xs i ⦄ := by
   let src := source wire hidden map roots
   simp only [infer.collect_wire_identities_into,lift,bind_tc_ok,infer.collect_wire_identities_into_loop]
@@ -66,14 +68,18 @@ private theorem collect (len : buf.length = n.val) (wire : Wire) (hidden : Diges
       simp only [ei,slice_len_ok,bind_tc_ok,ge_iff_le,UScalar.le_equiv,Slice.len_val,
         not_le.mpr hi,↓reduceIte]
       split
-      · exact (WP.spec_ok _).mpr (.inl rfl)
+      · rename_i missing
+        exact (WP.spec_ok _).mpr (.inl ⟨rfl,i.val,by omega,by
+          simp [source,List.getElem?_eq_none missing]⟩)
       rename_i hw
       have hw' := Nat.lt_of_not_ge hw
       simp only [slice_index_usize_ok wire i hw',bind_tc_ok,lift,U32.cast_Usize_val_eq]
       split
       · rename_i tag
         split
-        · exact (WP.spec_ok _).mpr (.inl rfl)
+        · rename_i missing
+          exact (WP.spec_ok _).mpr (.inl ⟨rfl,i.val,by omega,by
+            simp [source,List.getElem?_eq_getElem hw',tag,List.getElem?_eq_none missing]⟩)
         rename_i hh
         have hh' := Nat.lt_of_not_ge hh
         obtain ⟨d,ed,hd⟩ := hidden_identity_hash_refines (hidden.val[wire.val[i.val].left.val]'hh')
@@ -84,12 +90,16 @@ private theorem collect (len : buf.length = n.val) (wire : Wire) (hidden : Diges
         simp [src,source,List.getElem?_eq_getElem hw',tag,List.getElem?_eq_getElem hh']
       · rename_i tag
         split
-        · exact (WP.spec_ok _).mpr (.inl rfl)
+        · rename_i missing
+          exact (WP.spec_ok _).mpr (.inl ⟨rfl,i.val,by omega,by
+            simp [source,List.getElem?_eq_getElem hw',tag,List.getElem?_eq_none missing]⟩)
         rename_i hm
         have hm' := Nat.lt_of_not_ge hm
         simp only [slice_index_usize_ok map i hm',bind_tc_ok]
         split
-        · exact (WP.spec_ok _).mpr (.inl rfl)
+        · rename_i missing
+          exact (WP.spec_ok _).mpr (.inl ⟨rfl,i.val,by omega,by
+            simp [source,List.getElem?_eq_getElem hw',tag,List.getElem?_eq_getElem hm',List.getElem?_eq_none missing]⟩)
         rename_i hr
         have hr' := Nat.lt_of_not_ge hr
         simp only [slice_index_eq roots (U32.cast_Usize_val_eq _) hr',bind_tc_ok,
@@ -159,7 +169,7 @@ theorem check_wire_sharing_refines {work work' : Order} {out : Digests}
   obtain ⟨_,ec',h⟩ := WP.spec_imp_exists (collect len wire hidden map roots)
   rw [ec,ok.injEq] at ec'
   subst_vars
-  rcases h with rfl | ⟨rfl,hx,c⟩
+  rcases h with ⟨rfl,_⟩ | ⟨rfl,hx,c⟩
   · cases run; exact (tested rfl).elim
   obtain ⟨⟨⟨a,b⟩,_⟩,_,run⟩ := bind_success run
   obtain ⟨⟨r,_,_⟩,er,run⟩ := bind_success run
@@ -168,5 +178,71 @@ theorem check_wire_sharing_refines {work work' : Order} {out : Digests}
   rw [er,ok.injEq] at er'
   subst_vars
   exact collected_verdict hx c v
+
+
+private theorem split_order (work : Order) (room : 2*n.val ≤ work.length) :
+    ∃ a b back, core.slice.Slice.split_at_mut work (UScalar.cast .Usize n) =
+      ok ((a,b),back) ∧ n.val ≤ a.length ∧ n.val ≤ b.length := by
+  have h : n.val ≤ work.length := by omega
+  simp only [core.slice.Slice.split_at_mut,rust_primitives.slice.slice_split_at_mut,
+    Aeneas.Std.core.slice.Slice.split_at_mut,U32.cast_Usize_val_eq,h,↓reduceDIte,
+    bind_tc_ok,Std.uncurry]
+  refine ⟨_,_,_,rfl,?_⟩
+  simp only [Slice.length,List.splitAt_eq,List.length_take,List.length_drop]
+  change 2*n.val ≤ work.val.length at room
+  omega
+
+/-- The extracted entry point is called `check_wire_sharing`. The workspace
+splits into two disjoint order slices. Every referenced identity must exist. -/
+theorem verify_wire_sharing_into_iff {work : Order} {ids : Fin n.val → Identity}
+    (valid : Identities wire hidden map roots ids) (size : n.val ≤ codec.DAG_LEN_MAX.val)
+    (space : n.val ≤ buf.length) (room : 2*n.val ≤ work.length) :
+    infer.check_wire_sharing wire n hidden map roots buf work
+      ⦃ fun (s,_,_) => ExactVerdict (MaximalSharing ids) s ⦄ := by
+  obtain ⟨⟨s,out,rest⟩,run,_⟩ := WP.spec_imp_exists
+    (SimplicityCore.Verification.Infer.check_wire_sharing_total wire n hidden map roots buf work)
+  refine WP.exists_imp_spec ⟨_,run,?_⟩
+  simp only [infer.check_wire_sharing,lift,bind_tc_ok,slice_len_ok,gt_iff_lt,UScalar.lt_equiv,
+    Slice.len_val,U32.cast_Usize_val_eq,not_lt.mpr space,not_lt.mpr (show n.val ≤ work.length by omega),
+    ↓reduceIte] at run
+  obtain ⟨⟨⟨head,tail⟩,back⟩,esp,run⟩ := bind_success run
+  have len : head.length = n.val := by
+    simp only [core.slice.Slice.split_at_mut,rust_primitives.slice.slice_split_at_mut,
+      Aeneas.Std.core.slice.Slice.split_at_mut,U32.cast_Usize_val_eq,space,
+      ↓reduceDIte,bind_tc_ok,Std.uncurry] at esp
+    cases esp
+    simp only [Slice.length,List.splitAt_eq,List.length_take,Nat.min_eq_left space]
+  obtain ⟨⟨res,xs⟩,ec,run⟩ := bind_success run
+  obtain ⟨_,ec',h⟩ := WP.spec_imp_exists (collect len wire hidden map roots)
+  rw [ec,ok.injEq] at ec'
+  subst_vars
+  rcases h with ⟨_,i,hi,e⟩ | ⟨rfl,hx,c⟩
+  · have v := valid ⟨i,hi⟩; rw [show source wire hidden map roots i = _ from v] at e; contradiction
+  obtain ⟨⟨⟨a,b⟩,bk⟩,es,run⟩ := bind_success run
+  obtain ⟨a',b',_,eb,ha,hb⟩ := split_order work room
+  rw [es,ok.injEq,Prod.mk.injEq,Prod.mk.injEq] at eb
+  rcases eb with ⟨⟨rfl,rfl⟩,rfl⟩
+  obtain ⟨⟨r',u',v'⟩,er',run⟩ := bind_success run
+  obtain ⟨⟨r,u,v⟩,er,q⟩ := WP.spec_imp_exists
+    (check_maximal_sharing_into_iff (a := a) (b := b) (xs := xs)
+      (hx.trans_le size) (hx.trans_le ha) (hx.trans_le hb))
+  rw [er,ok.injEq,Prod.mk.injEq,Prod.mk.injEq] at er'
+  rcases er' with ⟨rfl,rfl,rfl⟩
+  cases run
+  have eq (i : Fin n.val) : bytesToHash256 (atIndex xs (i.cast hx.symm)) = (ids i).digest := by
+    obtain ⟨id,d,es,ed,hd⟩ := c i.val i.isLt
+    rw [valid i,Option.some.injEq] at es
+    rw [List.getElem?_eq_getElem (i.isLt.trans_eq hx.symm),Option.some.injEq] at ed
+    rw [es,← hd,← ed]; rfl
+  have iff : MaximalSharing ids ↔ PairwiseDistinct xs := by
+    constructor
+    · intro h i j ne e
+      apply h (i.cast hx) (j.cast hx) (fun g => ne (Fin.ext (Fin.mk.inj g)))
+      rw [← eq,← eq]
+      exact congrArg bytesToHash256 e
+    · intro h i j ne e
+      apply h (i.cast hx.symm) (j.cast hx.symm) (fun g => ne (Fin.ext (Fin.mk.inj g)))
+      apply injective; rw [eq,eq,e]
+  rw [propext iff]; exact q
 
 end SimplicityCore.Verification.Radix

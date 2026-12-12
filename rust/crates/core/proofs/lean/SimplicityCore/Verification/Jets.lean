@@ -352,7 +352,7 @@ inductive JetType where
   | Word (n : Std.U32)
   | Branch (isSum : Bool) (left right : JetType)
 
-private def jetTy : JetType → Ty
+def jetTy : JetType → Ty
   | .Unit => .unit
   | .Word n => .word n.val
   | .Branch s a b => if s then .sum (jetTy a) (jetTy b) else .prod (jetTy a) (jetTy b)
@@ -386,7 +386,7 @@ private def branchAt (s : Bool) (key a b : Std.U16) (left : Option JetType) : Op
   else none
 
 -- The longest left spine is the input of point_verify_1.
-private def treeAt : Nat → Std.U16 → Option JetType
+def treeAt : Nat → Std.U16 → Option JetType
   | 0, k => leafAt k
   | depth + 1, k =>
     match shapeAt k with

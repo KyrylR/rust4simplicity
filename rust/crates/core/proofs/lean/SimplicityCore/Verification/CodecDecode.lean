@@ -79,12 +79,12 @@ private theorem recheck (h : Agrees w z i.val)
     exact he
   · rename_i hbin; rw [if_neg hbin]; exact he
 
-def ReplayRows (d : Bytes) (mode : codec.Mode) (net : Bool) (count left u : Std.U32)
+def ReplayRows (d : Bytes) (mode : codec.Mode) (net : codec.Profile) (count left u : Std.U32)
     (w w' : Wire) (h h' : Slice Digest) (r s : codec.BitReader) : Prop :=
   s.pos.val ≤ r.pos.val + 2^33 * left.val ∧ Agrees h h' u.val ∧ ∀ z, Agrees w' z count.val →
     Agrees w z (count.val-left.val) ∧
     ∀ out, Matched d out r.pos.val → ∃ e,
-      codec.encode_profile_loop z h' d mode (.Core net) out count (writer r.pos.val) left =
+      codec.encode_profile_loop z h' d mode net out count (writer r.pos.val) left =
         ok (e,writer s.pos.val,.Ok ()) ∧ Matched d e s.pos.val
 
 theorem ReplayRows.step {mode net count left u u' w' h h' h1 t idx next}
@@ -124,7 +124,7 @@ theorem ReplayRows.step {mode net count left u u' w' h h' h1 t idx next}
   refine ⟨b,?_,hm⟩
   rw [codec.encode_profile_loop,loop.eq_1]
   unfold k at hget' hge
-  simp only [codec.encode_profile_loop.body.eq_def z h' d mode (.Core net) count out (writer r.pos.val) left,
+  simp only [codec.encode_profile_loop.body.eq_def z h' d mode net count out (writer r.pos.val) left,
     show left > 0#u32 from hn,↓reduceIte,sub32 hle,he,lift,slice_len_ok,bind_tc_ok,hge,
     hget',hed,hem,Std.uncurry]
   exact hb
@@ -133,16 +133,16 @@ end
 
 section
 /- Successful decoding checks every live row before advancing. -/
-variable {d : Bytes} {wire wire' : Wire} {mode : codec.Mode} {network : Bool}
+variable {d : Bytes} {wire wire' : Wire} {mode : codec.Mode} {network : codec.Profile}
   {hidden hidden' : Slice Digest} {r r' : codec.BitReader} {count left used used' : Std.U32}
   {stack stack' : Slice Std.U32}
 
 private theorem decode_rows (hle : left.val ≤ count.val) (hmax : count.val ≤ U32.max)
     (hu : used.val ≤ count.val-left.val)
-    (h : Checked d wire (count.val - left.val))
-    (run : codec.decode_profile_loop d mode (.Core network) wire hidden r count left used =
+    (h : Checked network d wire (count.val - left.val))
+    (run : codec.decode_profile_loop d mode network wire hidden r count left used =
       ok (wire',hidden',r',used')) (hr : r'.error = .None) :
-    Checked d wire' count.val ∧ ReplayRows d mode network count left used wire wire' hidden hidden' r r' := by
+    Checked network d wire' count.val ∧ ReplayRows d mode network count left used wire wire' hidden hidden' r r' := by
   induction left using WellFounded.induction (measure (fun x : Std.U32 => x.val)).wf
       generalizing wire hidden r used with
   | h left ih =>
@@ -153,9 +153,9 @@ private theorem decode_rows (hle : left.val ≤ count.val) (hmax : count.val ≤
       change 0 < left.val at hn
       let i := count.val-left.val
       have hi : i < 2^32 := by have : count.val < 2^32 := count.hBounds; unfold i; omega
-      obtain ⟨⟨res,r1,hs,u⟩,hd,_⟩ := WP.spec_imp_exists (decode_record_total r d mode (.Core network) (u32 i) hidden used)
+      obtain ⟨⟨res,r1,hs,u⟩,hd,_⟩ := WP.spec_imp_exists (decode_record_total r d mode network (u32 i) hidden used)
       unfold i at hd
-      simp only [codec.decode_profile_loop.body.eq_def d mode (.Core network) count wire hidden r left used,
+      simp only [codec.decode_profile_loop.body.eq_def d mode network count wire hidden r left used,
         show left > 0#u32 from hn,↓reduceIte,sub32 hle,he,bind_tc_ok,hd,Std.uncurry] at run
       cases res with
       | Err err =>
@@ -187,7 +187,7 @@ private theorem decode_rows (hle : left.val ≤ count.val) (hmax : count.val ≤
           have bound := hp.1
           obtain ⟨h1,h2⟩ := ih next (show next.val < left.val by omega) (by omega) (by omega) hh run
           exact ⟨h1,ReplayRows.step hle hn he hv hidx hw hp hc h2⟩
-    · simp only [codec.decode_profile_loop.body.eq_def d mode (.Core network) count wire hidden r left used,
+    · simp only [codec.decode_profile_loop.body.eq_def d mode network count wire hidden r left used,
         hn,↓reduceIte] at run
       cases run
       change ¬ 0 < left.val at hn
@@ -199,13 +199,13 @@ private theorem decode_rows (hle : left.val ≤ count.val) (hmax : count.val ≤
           if_neg (show ¬left > 0#u32 from hn)]
 
 theorem decoded_rows
-    (run : codec.decode_wire_dag d mode network wire hidden stack =
+    (run : codec.decode_profile d mode network wire hidden stack =
       ok (.Ok (count,used),wire',hidden',stack')) :
-    Checked d wire' count.val ∧ codec.canonical wire' count stack = ok (.Ok (),stack') ∧
+    Checked network d wire' count.val ∧ codec.canonical wire' count stack = ok (.Ok (),stack') ∧
     ∃ r s, codec.decode_natural (reader 0) d = ok (.Ok count,r) ∧
       ReplayRows d mode network count count 0#u32 wire wire' hidden hidden' r s ∧
       codec.BitReader.close s d = ok (.Ok ()) := by
-  unfold codec.decode_wire_dag codec.decode_profile at run
+  unfold codec.decode_profile at run
   rw [show codec.BitReader.new 0#u64 = ok (reader 0) from rfl,bind_tc_ok] at run
   obtain ⟨⟨res,rr⟩,hn,run⟩ := bind_success run
   cases res with
@@ -242,17 +242,23 @@ theorem decoded_rows
           assumption
         have hs := (reserve_sound hres hp).2.1
         subst rr
-        have hz : Checked d wire (count.val-count.val) := by intro j _ hj; omega
+        have hz : Checked network d wire (count.val-count.val) := by intro j _ hj; omega
         have h := decode_rows le_rfl (show count.val ≤ U32.max by rw [u32_max_eq]; exact Nat.le_of_lt_succ count.hBounds)
           (Nat.zero_le _) hz hl hr
         exact ⟨h.1,hc,_,_,hn,h.2,hclose⟩
     · cases run
 
-theorem decode_wire_dag_checked
-    (run : codec.decode_wire_dag d mode network wire hidden stack =
+theorem decode_profile_checked
+    (run : codec.decode_profile d mode network wire hidden stack =
       ok (.Ok (count,used),wire',hidden',stack')) :
-    Checked d wire' count.val ∧ codec.canonical wire' count stack = ok (.Ok (),stack') :=
+    Checked network d wire' count.val ∧ codec.canonical wire' count stack = ok (.Ok (),stack') :=
   ⟨(decoded_rows run).1,(decoded_rows run).2.1⟩
+
+theorem decode_wire_dag_checked {net : Bool}
+    (run : codec.decode_wire_dag d mode net wire hidden stack =
+      ok (.Ok (count,used),wire',hidden',stack')) :
+    Checked (.Core net) d wire' count.val ∧ codec.canonical wire' count stack = ok (.Ok (),stack') :=
+  decode_profile_checked (network := .Core net) run
 
 end
 

@@ -17,12 +17,12 @@ variable {xs : Digests} (small : xs.length < 2^32)
 include small in
 private theorem init (a : Order) :
     infer.check_maximal_sharing_into_loop0 a (Slice.len xs)
-      ⦃ fun (o,s) => s = .Err .Workspace ∨ s = .Ok () ∧ Ordered xs o 32 ⦄ := by
+      ⦃ fun (o,s) => s = .Err .Workspace ∧ a.length < xs.length ∨ s = .Ok () ∧ Ordered xs o 32 ⦄ := by
   unfold infer.check_maximal_sharing_into_loop0
   apply loop.spec_decr_nat (measure := fun (_,n) => n.val)
-    (inv := fun (o,n) => n.val ≤ xs.length ∧ ∀ i : Fin xs.length,
+    (inv := fun (o,n) => o.length = a.length ∧ n.val ≤ xs.length ∧ ∀ i : Fin xs.length,
       n.val ≤ i.val → Entry o i.val i.val)
-  · rintro ⟨o,n⟩ ⟨hn,p⟩
+  · rintro ⟨o,n⟩ ⟨len,hn,p⟩
     unfold infer.check_maximal_sharing_into_loop0.body
     dsimp only
     split
@@ -30,11 +30,11 @@ private theorem init (a : Order) :
       obtain ⟨i,ei,vi⟩ := pred_usize (n := n) hp
       simp only [ei,slice_len_ok,bind_tc_ok,ge_iff_le,UScalar.le_equiv,Slice.len_val,lift]
       split
-      · exact (WP.spec_ok _).mpr (.inl rfl)
+      · rename_i short; exact (WP.spec_ok _).mpr (.inl ⟨rfl,by omega⟩)
       · rename_i h
         have hi := Nat.lt_of_not_ge h
         simp only [slice_update_ok o i _ hi,bind_tc_ok,WP.spec_ok]
-        refine ⟨⟨by omega,?_⟩,by omega⟩
+        refine ⟨⟨(Slice.set_length ..).trans len,by omega,?_⟩,by omega⟩
         intro j hj
         rcases hj.eq_or_lt with e | h'
         · rw [← e]; exact put hi rfl (by omega)
@@ -43,16 +43,22 @@ private theorem init (a : Order) :
       change ¬ 0 < n.val at h
       apply (WP.spec_ok _).mpr
       exact .inr ⟨rfl,Equiv.refl _,fun _ _ _ _ _ _ b hb => by omega,fun i => p i (by omega)⟩
-  · dsimp only; rw [Slice.len_val]; exact ⟨le_rfl,fun i h => by omega⟩
+  · dsimp only; rw [Slice.len_val]; exact ⟨rfl,le_rfl,fun i h => by omega⟩
 
 include small in
 private theorem sort {a : Order} (b : Order) (h : Ordered xs a 32) :
     infer.check_maximal_sharing_into_loop1 xs a b 16#u32
-      ⦃ fun (o,_,s) => s = .Err .Workspace ∨ s = .Ok () ∧ Ordered xs o 0 ⦄ := by
+      ⦃ fun (o,_,s) => s = .Err .Workspace ∧ b.length < xs.length ∨ s = .Ok () ∧ Ordered xs o 0 ⦄ := by
   unfold infer.check_maximal_sharing_into_loop1
   apply loop.spec_decr_nat (measure := fun (_,_,n) => n.val)
-    (inv := fun (u,_,n) => n.val ≤ 16 ∧ Ordered xs u (n.val*2))
-  · rintro ⟨u,v,n⟩ ⟨hn,p⟩
+    (inv := fun (u,v,n) => (xs.length ≤ v.length ∨ b.length < xs.length) ∧ n.val ≤ 16 ∧ Ordered xs u (n.val*2))
+  · rintro ⟨u,v,n⟩ ⟨space,hn,p⟩
+    have fits {o : Order} {r} (q : Ordered xs o r) : xs.length ≤ o.length := by
+      by_contra! short
+      obtain ⟨_,_,entries⟩ := q
+      obtain ⟨x,h,_⟩ := entries ⟨o.length,short⟩
+      simp only [List.getElem?_eq_none (show o.val.length ≤ o.length from le_rfl)] at h
+      contradiction
     unfold infer.check_maximal_sharing_into_loop1.body
     dsimp only
     split
@@ -71,24 +77,24 @@ private theorem sort {a : Order} (b : Order) (h : Ordered xs a 32) :
         (radix_pass small v (byte := l) (by omega) p)
       unfold l k at er
       simp only [em,mul,inc32,bind_tc_ok,er]
-      rcases hr with rfl | ⟨rfl,g⟩
-      · exact (WP.spec_ok _).mpr (.inl rfl)
+      rcases hr with ⟨rfl,short⟩ | ⟨rfl,g⟩
+      · exact (WP.spec_ok _).mpr (.inl ⟨rfl,by omega⟩)
       · rw [vl] at g
         apply WP.spec_bind (radix_pass small u (byte := k) (by omega) g)
         rintro ⟨s,w⟩ hx
         cases s with
         | Err err =>
-          have he : err = .Workspace := by simpa using hx
-          exact (WP.spec_ok _).mpr (.inl (congrArg _ he))
+          have short : u.length < xs.length := by rcases hx with h|h; exact h.2; cases h.1
+          exact ((not_lt.mpr (fits p)) short).elim
         | Ok a =>
           have f : Ordered xs w k.val := by simpa using hx
           rw [vk] at f
-          exact (WP.spec_ok _).mpr ⟨⟨show m.val ≤ 16 by omega,f⟩,show m.val < n.val by omega⟩
+          exact (WP.spec_ok _).mpr ⟨⟨.inl (fits g),show m.val ≤ 16 by omega,f⟩,show m.val < n.val by omega⟩
     · rename_i hz
       have he := Nat.eq_zero_of_not_pos (show ¬ 0 < n.val from hz)
       rw [he,Nat.zero_mul] at p
       exact (WP.spec_ok _).mpr (.inr ⟨rfl,p⟩)
-  · exact ⟨by decide,h⟩
+  · exact ⟨le_or_gt _ _,by decide,h⟩
 
 private theorem digest_eq (a b : Digest) :
     core.Array.Insts.CoreCmpPartialEqArray.eq core.U8.Insts.CoreCmpPartialEqU8 a b
@@ -138,12 +144,17 @@ private theorem together {σ : Equiv.Perm (Fin xs.length)} (g : Grouped xs σ 0)
   rw [Array.length_eq] at hk
   exact UScalar.eq_of_val_eq (q ⟨k,hk⟩ (Nat.zero_le _))
 
+def PairwiseDistinct (xs : Digests) := ∀ i j, i ≠ j → atIndex xs i ≠ atIndex xs j
+
+def ExactVerdict (P : Prop) (s : core.result.Result Unit infer.InferError) :=
+  (s = .Ok () ↔ P) ∧ (s = .Err .SharingNotMaximal ↔ ¬ P)
+
 def Verdict (xs : Digests) (s : core.result.Result Unit infer.InferError) :=
   (s = .Ok () → ∀ i j, i ≠ j → atIndex xs i ≠ atIndex xs j) ∧
   (s = .Err .SharingNotMaximal → ∃ i j, i ≠ j ∧ atIndex xs i = atIndex xs j)
 
 private theorem scan {a : Order} (ha : Ordered xs a 0) :
-    infer.check_maximal_sharing_into_loop2 xs a (Slice.len xs) .None ⦃ Verdict xs ⦄ := by
+    infer.check_maximal_sharing_into_loop2 xs a (Slice.len xs) .None ⦃ ExactVerdict (PairwiseDistinct xs) ⦄ := by
   obtain ⟨σ,g,p⟩ := ha
   let f := atIndex xs ∘ σ
   let nd := fun n : Nat => ∀ i j : Fin xs.length, n ≤ i.val → i < j → f i ≠ f j
@@ -184,7 +195,8 @@ private theorem scan {a : Order} (ha : Ordered xs a 0) :
         rw [hx] at er
         split
         · rename_i yes
-          exact (WP.spec_ok _).mpr ⟨by simp,fun _ => ⟨σ u,σ j,σ.injective.ne uj.ne,er.mp yes⟩⟩
+          have dup : ¬ PairwiseDistinct xs := fun d => d _ _ (σ.injective.ne uj.ne) (er.mp yes)
+          exact (WP.spec_ok _).mpr (by simp [ExactVerdict,dup])
         · rename_i no
           apply (WP.spec_ok _).mpr
           apply next
@@ -199,7 +211,8 @@ private theorem scan {a : Order} (ha : Ordered xs a 0) :
       have hn := Nat.eq_zero_of_not_pos (show ¬ 0 < n.val from hz)
       rw [hn] at q
       apply (WP.spec_ok _).mpr
-      refine ⟨fun _ i j ne eq => ?_,by simp⟩
+      suffices d : PairwiseDistinct xs by simp [ExactVerdict,d]
+      intro i j ne eq
       obtain ⟨i,rfl⟩ := σ.surjective i
       obtain ⟨j,rfl⟩ := σ.surjective j
       rcases lt_or_gt_of_ne (fun e => ne (congrArg σ e)) with lt | gt
@@ -207,12 +220,14 @@ private theorem scan {a : Order} (ha : Ordered xs a 0) :
       · exact q j i (Nat.zero_le _) gt eq.symm
   · dsimp only; rw [Slice.len_val]; exact ⟨fun i _ h => by omega,rfl⟩
 
-theorem check_maximal_sharing_into_refines (xs : Digests) (a b : Order) :
-    infer.check_maximal_sharing_into xs a b ⦃ fun (s,_,_) => Verdict xs s ⦄ := by
+private theorem check (xs : Digests) (a b : Order) :
+    infer.check_maximal_sharing_into xs a b ⦃ fun (s,_,_) => Verdict xs s ∧
+      (xs.length ≤ codec.DAG_LEN_MAX.val → xs.length ≤ a.length → xs.length ≤ b.length →
+        ExactVerdict (PairwiseDistinct xs) s) ⦄ := by
   simp only [infer.check_maximal_sharing_into,slice_len_ok,bind_tc_ok,lift,
     gt_iff_lt,UScalar.lt_equiv,U32.cast_Usize_val_eq,Slice.len_val]
   split
-  · exact (WP.spec_ok _).mpr ⟨by simp,by simp⟩
+  · rename_i h; exact (WP.spec_ok _).mpr ⟨⟨by simp,by simp⟩,fun le => absurd h (not_lt.mpr le)⟩
   · rename_i hn
     have small : xs.length < 2^32 :=
       (Nat.le_of_not_gt hn).trans_lt codec.DAG_LEN_MAX.hBounds
@@ -220,17 +235,32 @@ theorem check_maximal_sharing_into_refines (xs : Digests) (a b : Order) :
     rintro ⟨u,s⟩ h
     cases s with
     | Err e =>
-      have he : e = .Workspace := by simpa using h
-      exact (WP.spec_ok _).mpr ⟨by simp,by simp [he]⟩
+      obtain ⟨he,short⟩ : e = .Workspace ∧ a.length < xs.length := by simpa using h
+      exact (WP.spec_ok _).mpr ⟨⟨by simp,by simp [he]⟩,fun _ le => absurd short (not_lt.mpr le)⟩
     | Ok _ =>
       apply WP.spec_bind (sort small b (a := u) (by simpa using h))
       rintro ⟨v,w,t⟩ p
       cases t with
       | Err e =>
-        have he : e = .Workspace := by simpa using p
-        exact (WP.spec_ok _).mpr ⟨by simp,by simp [he]⟩
+        obtain ⟨he,short⟩ : e = .Workspace ∧ b.length < xs.length := by simpa using p
+        exact (WP.spec_ok _).mpr ⟨⟨by simp,by simp [he]⟩,fun _ _ le => absurd short (not_lt.mpr le)⟩
       | Ok _ =>
         apply WP.spec_bind (scan (xs := xs) (a := v) (by simpa using p))
-        intro r q; exact (WP.spec_ok _).mpr q
+        intro r q
+        apply (WP.spec_ok _).mpr
+        refine ⟨⟨q.1.mp,fun e => ?_⟩,fun _ _ _ => q⟩
+        by_contra! h; exact q.2.mp e h
+
+theorem check_maximal_sharing_into_refines (xs : Digests) (a b : Order) :
+    infer.check_maximal_sharing_into xs a b ⦃ fun (s,_,_) => Verdict xs s ⦄ := by
+  obtain ⟨⟨s,u,v⟩,h,q⟩ := WP.spec_imp_exists (check xs a b)
+  exact WP.exists_imp_spec ⟨_,h,q.1⟩
+
+theorem check_maximal_sharing_into_iff {a b : Order} (size : xs.length ≤ codec.DAG_LEN_MAX.val)
+    (ha : xs.length ≤ a.length) (hb : xs.length ≤ b.length) :
+    infer.check_maximal_sharing_into xs a b
+      ⦃ fun (s,_,_) => ExactVerdict (PairwiseDistinct xs) s ⦄ := by
+  obtain ⟨⟨s,u,v⟩,h,q⟩ := WP.spec_imp_exists (check xs a b)
+  exact WP.exists_imp_spec ⟨_,h,q.2 size ha hb⟩
 
 end SimplicityCore.Verification.Radix

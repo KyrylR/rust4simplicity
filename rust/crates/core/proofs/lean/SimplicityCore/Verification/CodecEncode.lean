@@ -143,7 +143,7 @@ variable {w : Wire} {d out out' : Bytes} {mode : codec.Mode} {network : Bool}
 
 private theorem encode_tag {i n}
     (run : codec.encode_record r out d hidden mode (.Core network) i n = ok (.Ok (),r',out')) :
-    ValidTag (record n) := by
+    ValidTag (.Core network) (record n) := by
   rw [codec.encode_record.eq_def,if_pos (show 0#u32 ≤ n.tag from Nat.zero_le _)] at run
   split at run
   · rename_i h
@@ -173,7 +173,7 @@ private theorem encode_rows (hc : count.val = w.length) (hle : left.val ≤ coun
     (run : codec.encode_profile_loop w hidden d mode (.Core network) out count r left = ok (out',r',.Ok ())) :
     ∀ j (hj : j < w.length), count.val-left.val ≤ j →
       let n := record (w.val[j]'hj)
-      ValidTag n ∧ ValidEdges (records w count.val) j n := by
+      ValidTag (.Core network) n ∧ ValidEdges (records w count.val) j n := by
   induction left using WellFounded.induction (measure (fun x : Std.U32 => x.val)).wf
       generalizing out r with
   | h left ih =>
@@ -238,7 +238,7 @@ theorem encode_wire_dag_sound {size}
       unfold c at hc
       rw [hc] at hp hm hroot ho rows
       have per (i n) (he : (records w w.length)[i]? = some n) :
-          ValidTag n ∧ ValidEdges (records w w.length) i n := by
+          ValidTag (.Core network) n ∧ ValidEdges (records w w.length) i n := by
         have hi := (List.getElem?_eq_some_iff.mp he).choose
         rw [records_length le_rfl] at hi
         rw [records_extends w w.length i hi hi,Option.some.injEq] at he
@@ -259,11 +259,11 @@ def liveWire (w : Wire) (count : Std.U32) : Wire :=
 /-- An output buffer of the original byte length may contain arbitrary data.
 Re-encoding the live records reconstructs every byte, including final padding.
 The bit length excludes that padding. -/
-theorem wire_dag_roundtrip {wire : Wire} {h : Slice Digest} {used}
-    (run : codec.decode_wire_dag d mode network wire h stack =
+theorem profile_roundtrip {profile : codec.Profile} {wire : Wire} {h : Slice Digest} {used}
+    (run : codec.decode_profile d mode profile wire h stack =
       ok (.Ok (count,used),w,hidden,stack'))
     (hout : out.length = d.length) :
-    ∃ size, codec.encode_wire_dag (liveWire w count) hidden d mode network stack out =
+    ∃ size, codec.encode_profile (liveWire w count) hidden d mode profile stack out =
       ok (.Ok size,stack',d) ∧ size.val ≤ 8*d.length ∧ 8*d.length < size.val+8 := by
   obtain ⟨_,hc,r1,s,hn,rows,hclose⟩ := decoded_rows run
   let z := liveWire w count
@@ -293,10 +293,18 @@ theorem wire_dag_roundtrip {wire : Wire} {h : Slice Digest} {used}
   dsimp only at ha
   rw [← hnat.pos] at ha
   refine ⟨s.pos,?_,?_⟩
-  · change codec.encode_wire_dag z _ _ _ _ _ _ = _
-    simp only [codec.encode_wire_dag, codec.encode_profile,lift,bind_tc_ok,slice_len_ok,hle,↓reduceIte,hcast,hcan,
+  · change codec.encode_profile z _ _ _ _ _ _ = _
+    simp only [codec.encode_profile,lift,bind_tc_ok,slice_len_ok,hle,↓reduceIte,hcast,hcan,
       Std.uncurry,show codec.BitWriter.new 0#u64 = ok (writer (reader 0).pos.val) from rfl,ha,hb,hf]
   · exact close_length hsize hclose
+
+theorem wire_dag_roundtrip {wire : Wire} {h : Slice Digest} {used}
+    (run : codec.decode_wire_dag d mode network wire h stack =
+      ok (.Ok (count,used),w,hidden,stack'))
+    (hout : out.length = d.length) :
+    ∃ size, codec.encode_wire_dag (liveWire w count) hidden d mode network stack out =
+      ok (.Ok size,stack',d) ∧ size.val ≤ 8*d.length ∧ 8*d.length < size.val+8 :=
+  profile_roundtrip (profile := .Core network) run hout
 
 end
 
