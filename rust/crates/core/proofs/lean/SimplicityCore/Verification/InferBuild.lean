@@ -1,4 +1,4 @@
-/- Live arena construction for the checked Core and Bitcoin catalogs. -/
+/- Live arena construction for the checked jet catalogs. -/
 import SimplicityCore.Verification.InferAppend
 import SimplicityCore.Verification.CodecOrder
 

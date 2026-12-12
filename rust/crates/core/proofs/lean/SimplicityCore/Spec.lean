@@ -16,6 +16,7 @@ import SimplicityCore.Spec.Jets.Secp256k1Curve
 import SimplicityCore.Spec.Jets.Core
 import SimplicityCore.Spec.Jets.Tx
 import SimplicityCore.Spec.Jets.Bitcoin
+import SimplicityCore.Spec.Jets.Elements
 import SimplicityCore.Spec.Codec
 import SimplicityCore.Spec.Admission
 import SimplicityCore.Spec.Prune

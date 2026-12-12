@@ -78,20 +78,21 @@ Wherever upstream's arithmetic stays in range, the two agree.
 
 ## Wire programs and execution
 
-The roundtrips in `Spec/Codec.lean` and `Spec/Jets/Bitcoin.lean` preserve
-arbitrary trailing bits for positive naturals up to `2^31 - 1`, compact
-values, all 368 Core jet codes with either selector and all 428 Bitcoin
-jet codes. Removing undefined padding cells from `BitMachine.encode` gives
-exactly the bit string consumed by `Merkle.valueHash`.
+The roundtrips in `Spec/Codec.lean`, `Spec/Jets/Bitcoin.lean` and
+`Spec/Jets/Elements.lean` preserve arbitrary trailing bits for positive
+naturals up to `2^31 - 1`, compact values, all 368 Core jet codes with
+either selector, all 428 Bitcoin codes and all 471 Elements codes.
+Removing undefined padding cells from `BitMachine.encode` gives exactly the
+bit string consumed by `Merkle.valueHash`.
 
 The following results in `Verification/` connect these definitions to Rust.
 
 - `decode_profile_sound` proves topological order, hidden-child restrictions
-  and first-visit, left-first DFS postorder for Core and Bitcoin.
-  `BitcoinCodec.lean` verifies the Bitcoin jet codes. `profile_roundtrip`
-  re-encodes the live prefix into any equal-sized buffer and recovers every
-  byte, including padding. The Core results are `decode_wire_dag_sound`,
-  `encode_wire_dag_sound` and `wire_dag_roundtrip`.
+  and first-visit, left-first DFS postorder for all three profiles.
+  `BitcoinCodec.lean` and `ElementsCodec.lean` verify the extension codes.
+  `profile_roundtrip` re-encodes the live prefix into any equal-sized buffer and
+  recovers every byte, including padding. The Core results are
+  `decode_wire_dag_sound`, `encode_wire_dag_sound` and `wire_dag_roundtrip`.
 - `word_cmr_refines` proves the word commitment for unaligned spans.
   `hash_compact_value_and_materialize_refines` relates the same decoded
   witness to its compact hash and padded cells in one pass.
@@ -116,13 +117,14 @@ The following results in `Verification/` connect these definitions to Rust.
   `InferIdentity.lean` proves the concrete chain for `0x20` with no
   premises. It decodes the identity, infers Unit at both ends, computes
   cost 100 and executes with six steps of fuel.
-- In `BitcoinAssembly.lean`, `assemble_bitcoin_program_into_sound` proves
+- `assemble_bitcoin_program_into_sound` in `BitcoinAssembly.lean` and
+  `assemble_elements_program_into_sound` in `ElementsAssembly.lean` prove
   canonical wire order and byte-for-byte replay on success in either mode.
-  If `checkBitcoinArrows` confirms that both inferred endpoints of each jet
-  match its catalog types (`InferCatalog.lean`), the result also gives a
-  typed arena and compact witness assignment. Execution agrees with
-  `Simplicity.eval` for a well-formed Bitcoin run under the same input and
-  resource conditions as Core.
+  When `checkBitcoinArrows` or `checkElementsArrows` confirms both inferred
+  endpoints of each jet against its catalog types (`InferCatalog.lean`),
+  the result also gives a typed arena and compact witness assignment.
+  Execution agrees with `Simplicity.eval` for a well-formed run under the
+  same input and resource conditions as Core.
 
 ## Consensus admission and pruning
 
@@ -163,10 +165,10 @@ complementary verification tracks:
   in `SimplicityCore/Verification/` that the extracted Rust crate refines
   `Spec/`. This covers SHA-256 (including `hash_bytes` and `bip340_tag`),
   Merkle roots, arenas, static analysis, all 16 Bit Machine combinators and
-  **428 / 428 Bitcoin jets (100%)**, including all 368 Core jets.
-  `BitcoinCatalog.lean` checks structural arrows, widths, costs and CMRs
-  for IDs 0 through 427. Panic freedom also covers malformed contexts and
-  type arenas.
+  **368 / 368 Core, 428 / 428 Bitcoin and 471 / 471 Elements jets (100%)**.
+  `BitcoinCatalog.lean` and `ElementsCatalog.lean` check structural arrows,
+  widths, costs and CMRs for every row, including inherited Core IDs.
+  Panic freedom also covers malformed contexts and type arenas.
 
   `Spec/Jets/Tx.lean` and `Spec/Jets/Bitcoin.lean` define the transaction
   and Taproot operations and the typed Bitcoin catalog. `JetsTx.lean` and
@@ -175,6 +177,15 @@ complementary verification tracks:
   run, `BitcoinExecution.lean` verifies IDs 368 through 427 and
   `BitcoinMachine.lean` combines them with Core in
   `exec_into_bitcoin_refines_eval`.
+
+  `Spec/Jets/ElementsTx.lean` and `Spec/Jets/Elements.lean` specify
+  the Elements transaction, Taproot operations and typed catalog.
+  `ElementsCache.lean` relates the extracted `jets::elements` cache and run
+  to prepared input and output views, including issuance, proof hashes,
+  null-data scripts and sorted fee totals modulo `2^64`.
+  `ElementsExecution.lean` verifies IDs 368 through 470. For a well-formed
+  run, `ElementsMachine.lean` combines them with Core in
+  `exec_into_elements_refines_eval`.
 
   For IDs 342 through 367, `JetsSecp256k1Curve.lean` connects the extracted
   kernels to the pure specification, including the observable Jacobian

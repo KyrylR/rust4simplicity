@@ -276,6 +276,15 @@ theorem append_preserves {n : codec.WireNode} {s t : Std.U32} {wire hidden netwo
         slice_len_ok,ge_iff_le,UScalar.le_equiv,Slice.len_val,U32.cast_Usize_val_eq,
         if_neg (Nat.not_le_of_lt hi),slice_index_eq _ (U32.cast_Usize_val_eq _) hi] at run
       plain_push h using node_push_jet_refines len used wf s t n.left _ jet root id at run as ⟨_,_,h⟩
+    | elements =>
+      change network = elementsTable at table
+      subst network
+      have hc := check (by unfold codec.JET; exact tag)
+      obtain ⟨hi,jet,root,id⟩ := checked_elements_jet wf.wf_ty hc
+      simp only [elementsTable_live,bind_tc_ok,Bool.false_eq_true,↓reduceIte,lift,
+        slice_len_ok,ge_iff_le,UScalar.le_equiv,Slice.len_val,U32.cast_Usize_val_eq,
+        if_neg (Nat.not_le_of_lt hi),slice_index_eq _ (U32.cast_Usize_val_eq _) hi] at run
+      plain_push h using node_push_jet_refines len used wf s t n.left _ jet root id at run as ⟨_,_,h⟩
   · rename_i tag
     obtain ⟨hwidth,hfit,hoff⟩ := hn (by unfold codec.WORD; exact tag)
     obtain ⟨bits,he⟩ := wordAt program n.left.val n.right.val

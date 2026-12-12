@@ -130,7 +130,7 @@ theorem write_indexed {α β : Type} {B : Ty} (rows : Slice α) (view : α → �
   · rw [List.getElem?_eq_none (Nat.le_of_not_lt h),miss (Nat.le_of_not_lt h)]
     exact write_none hw
 
-private theorem start {s : Ctx8State} {ctx : Sha256Ctx8} (h : Matches ctx s) : Rep s ctx :=
+theorem start {s : Ctx8State} {ctx : Sha256Ctx8} (h : Matches ctx s) : Rep s ctx :=
   ⟨h.valid.1,h.hash,h.count.trans (Nat.mod_eq_of_lt (by have := h.valid.2; omega)).symm,h.block⟩
 
 private theorem publish_state {s : Ctx8State} {ctx : Sha256Ctx8} (h : Rep s ctx)
@@ -147,8 +147,8 @@ private theorem publish_state {s : Ctx8State} {ctx : Sha256Ctx8} (h : Rep s ctx)
     exact write_ctx8_refines (ctx := ctx) (s := s)
       ⟨⟨h.off,Nat.lt_of_not_ge big⟩,h.hash,hc,h.block⟩ hw
 
-private theorem publish {s : Ctx8State} {ctx : Sha256Ctx8} (hs : s.Valid)
-    {xs : Ctx8.Bytes} (hx : xs.length ≤ 36) (h : Rep (ctx8AppendBytes s xs) ctx)
+theorem publish {s : Ctx8State} {ctx : Sha256Ctx8} (hs : s.Valid)
+    {xs : Ctx8.Bytes} (hx : xs.length ≤ 69) (h : Rep (ctx8AppendBytes s xs) ctx)
     (hw : Fits c w 830) :
     JetResult c w (publish_ctx8 c w ctx) ((ctx8Add s xs).map ctx8Encode) := by
   have hb := hs.2
@@ -158,6 +158,23 @@ private theorem publish {s : Ctx8State} {ctx : Sha256Ctx8} (hs : s.Valid)
   rw [ctx8AppendBytes,Ctx8State.fold_bytes] at hp
   unfold ctx8Add
   split <;> rename_i hg <;> simp only [hg,↓reduceIte] at hp <;> exact hp
+
+theorem read32 {v : (Ty.word 5).Sem} (hr : Fits c r 32)
+    (bits : CellsMatch c r.val (encode v)) :
+    ∃ n, jets.read_u32 c r = ok (.Ok n) ∧ n.bv = CoreJet.toU32 v := by
+  obtain ⟨_,ev,hv⟩ := read_u32_refines c r
+  rw [if_pos hr] at hv
+  obtain ⟨n,rfl,hn⟩ := hv
+  have vn : n.bv = CoreJet.toU32 v := by
+    have m := (cellsMatch_word_iff c r.val 5 (CoreJet.toU32 v)).mp (by
+      rwa [CoreJet.toU32,(Ty.wordEquiv _).left_inv])
+    apply BitVec.eq_of_getLsbD_eq
+    intro k hk
+    change k < 32 at hk
+    have g := (hn (31-k) (by omega)).trans (m (31-k) (by omega))
+    change n.bv.getLsbD (31-(31-k)) = (CoreJet.toU32 v).getLsbD (31-(31-k)) at g
+    rwa [show 31-(31-k) = k by omega] at g
+  exact ⟨n,ev,vn⟩
 
 theorem outpoint_hash_refines (x : ctx8Ty.Sem) (a : (Ty.word 8).Sem) (v : (Ty.word 5).Sem)
     (hr : Fits c r 1118) (hw : Fits c w 830)
@@ -178,22 +195,11 @@ theorem outpoint_hash_refines (x : ctx8Ty.Sem) (a : (Ty.word 8).Sem) (v : (Ty.wo
   obtain ⟨d,ed,hd⟩ := read_hash_refines (r := p) (by unfold Fits; omega) tail.append_left
   have bits := tail.append_right
   rw [encode_length,Ty.word_bitSize,show p.val+2^8 = q.val by omega] at bits
-  obtain ⟨_,ev,hv⟩ := read_u32_refines c q
-  rw [if_pos (by omega)] at hv
-  obtain ⟨n,rfl,hn⟩ := hv
-  have vn : n.bv = CoreJet.toU32 v := by
-    have m := (cellsMatch_word_iff c q.val 5 (CoreJet.toU32 v)).mp (by
-      rwa [CoreJet.toU32,(Ty.wordEquiv _).left_inv])
-    apply BitVec.eq_of_getLsbD_eq
-    intro k hk
-    change k < 32 at hk
-    have g := (hn (31-k) (by omega)).trans (m (31-k) (by omega))
-    change n.bv.getLsbD (31-(31-k)) = (CoreJet.toU32 v).getLsbD (31-(31-k)) at g
-    rwa [show 31-(31-k) = k by omega] at g
+  obtain ⟨n,ev,vn⟩ := read32 (r := q) (by unfold Fits; omega) bits
   obtain ⟨z,ez,hz⟩ := WP.spec_imp_exists (append_outpoint_refines (start hc) d n)
   rw [hd,vn] at hz
   simp only [ec,ep,ed,eq,ev,ez,bind_tc_ok,Option.bind_some]
-  exact publish hc.valid (by rw [outpointBytes,List.length_append,Hash256.toBytes_length]; exact le_rfl) hz hw
+  exact publish hc.valid (by rw [outpointBytes,List.length_append,Hash256.toBytes_length]; change 32 + 4 ≤ 69; decide) hz hw
 
 theorem annex_hash_refines (x : ctx8Ty.Sem) (a : (opt (.word 8)).Sem)
     (hr : Fits c r 1087) (hw : Fits c w 830)
@@ -217,7 +223,7 @@ theorem annex_hash_refines (x : ctx8Ty.Sem) (a : (opt (.word 8)).Sem)
     obtain ⟨z,ez,hz⟩ := WP.spec_imp_exists (append_opt_refines (start hc)
       ⟨false,Array.repeat 32#usize 0#u8⟩)
     simp only [tag,Bool.false_eq_true,↓reduceIte,show (0#u8 != 0#u8) = false by decide,ez,bind_tc_ok]
-    exact publish hc.valid (by change 1 ≤ 36; decide) hz hw
+    exact publish hc.valid (by change 1 ≤ 69; decide) hz hw
   | inr a =>
     change CellsMatch c p.val ([some true] ++ encode a) at tail
     have tag : bitAt c p.val = true := tail 0 (by simp) true rfl
@@ -229,6 +235,84 @@ theorem annex_hash_refines (x : ctx8Ty.Sem) (a : (opt (.word 8)).Sem)
     obtain ⟨z,ez,hz⟩ := WP.spec_imp_exists (append_opt_refines (start hc) ⟨true,d⟩)
     simp only [tag,↓reduceIte,show (1#u8 != 0#u8) = true by decide,eq,ed,ez,bind_tc_ok,
       readOptHash,← hd]
-    exact publish hc.valid (by change 33 ≤ 36; decide) hz hw
+    exact publish hc.valid (by change 33 ≤ 69; decide) hz hw
+
+theorem lock (x : Option Unit) :
+    JetResult (B := .unit) c w (ok (lockResult x,c)) x := by
+  cases x
+  · rfl
+  · exact ⟨c,rfl,rfl,(fun i hi => by cases hi) ,fun _ _ => rfl⟩
+
+theorem narrow (v : BitWidth) (x : v.Vec) :
+    (UScalar.cast .U32 (widen x)).bv = x.setWidth 32 := by
+  apply BitVec.eq_of_toNat_eq
+  rw [UScalar.bv_toNat,UScalar.cast_val_eq,widen_val]; exact (BitVec.toNat_setWidth _ _).symm
+
+theorem write_small (v : BitWidth) {t : UScalarTy} (x : UScalar t)
+    (h : v.bits ≤ 64) (hw : Fits c w v.bits) :
+    Fills c w (jets.word.write_uint c w (width v) (UScalar.cast .U64 x))
+      (v.write (x.bv.setWidth v.bits)) := by
+  have e : (UScalar.cast .U64 x).bv.setWidth v.bits = x.bv.setWidth v.bits := by
+    apply BitVec.eq_of_toNat_eq
+    simp only [BitVec.toNat_setWidth,UScalar.bv_toNat,UScalar.cast_val_eq]
+    exact Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow _ h)
+  have g := write_uint_refines v (UScalar.cast .U64 x) hw
+  rw [e] at g; cases v <;> exact g
+
+theorem write_count {α} (s : Slice α) (hw : Fits c w 32) :
+    Fills c w (jets.write_u32 c w (UScalar.cast .U32 s.len))
+      (CoreJet.ofU32 (BitVec.ofNat 32 s.length)) := by
+  have e : (UScalar.cast .U32 s.len).bv = BitVec.ofNat 32 s.length := by
+    apply BitVec.eq_of_toNat_eq
+    rw [UScalar.bv_toNat,UScalar.cast_val_eq,Slice.len_val]; exact (BitVec.toNat_ofNat _ _).symm
+  rw [← e]; exact write32 _ hw
+
+theorem index_val (v : BitWidth) (x : v.Vec) (hv : v.bits ≤ 32) :
+    (UScalar.cast .Usize (widen x)).val = x.toNat := by
+  rw [UScalar.cast_val_eq,widen_val]
+  apply Nat.mod_eq_of_lt
+  have := Nat.lt_of_lt_of_le x.isLt (Nat.pow_le_pow_right (n := 2) (by decide) hv)
+  cases System.Platform.numBits_eq <;> simp [UScalarTy.numBits, *]; omega
+
+theorem read_pair {x y : (Ty.word 8).Sem} (hr : Fits c r 512)
+    (hin : CellsMatch c r.val (encode x ++ encode y)) :
+    ∃ a b p, jets.tx.read_hash c r = ok (.Ok a) ∧
+      core.num.U32.wrapping_add r 256#u32 = ok p ∧ jets.tx.read_hash c p = ok (.Ok b) ∧
+      bytesToHash256 a = CoreJet.toHash256 x ∧ bytesToHash256 b = CoreJet.toHash256 y := by
+  unfold Fits at hr
+  obtain ⟨a,ea,ha⟩ := read_hash_refines (by omega) hin.append_left
+  obtain ⟨p,ep,vp⟩ := wrapping_add_no_wrap (x := r) (y := 256#u32) (by change r.val+256 ≤ _; omega)
+  have tail := hin.append_right
+  rw [encode_length,Ty.word_bitSize,← show p.val = r.val + 2^8 from vp] at tail
+  change p.val = r.val+256 at vp
+  obtain ⟨b,eb,hb⟩ := read_hash_refines (r := p) (by unfold Fits; omega) tail
+  exact ⟨a,b,p,ea,ep,eb,ha,hb⟩
+
+theorem hashed {x : Simplicity.Hash256} {a : RustM Hash}
+    (h : a ⦃ fun z => bytesToHash256 z = x ⦄) (hw : Fits c w 256) :
+    Fills c w (do
+      let z ← a
+      jets.tx.write_hash c w z) (CoreJet.ofHash256 x) := by
+  obtain ⟨z,ez,hz⟩ := WP.spec_imp_exists h
+  rw [ez,bind_tc_ok,← hz]; exact write_hash_refines _ hw
+
+def withWord (c : Cells) (r n : Std.U32) (k : Std.U64 → Action) : Action := do
+  let res ← jets.word.read_uint c r n
+  match res with
+  | .Ok a => k a
+  | .Err e => ok (.Err e,c)
+
+theorem withWord_eq (v : BitWidth) (x : v.word.Sem) {n : Std.U32}
+    (hd : n.val = v.bits) (hr : Fits c r v.bits) (hin : CellsMatch c r.val (encode x))
+    (k : Std.U64 → Action) :
+    withWord c r n k = k (widen (v.read x)) := by
+  rw [withWord,show n = width v from UScalar.eq_of_val_eq hd,read_uint_refines v x hr hin,bind_tc_ok]
+
+def writeTap (c : Cells) (w : Std.U32)
+    (a : RustM (core.result.Result Hash jets.JetError)) : Action := do
+  let res ← a
+  match res with
+  | .Ok z => jets.tx.write_hash c w z
+  | .Err e => ok (.Err e,c)
 
 end SimplicityCore.Verification.Tx

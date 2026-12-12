@@ -38,26 +38,28 @@ digests (`Digest`), 16-combinator typed terms and constructive completeness
 denotational semantics & delegation elimination (`Semantics`), Bit Machine
 operational semantics & 16-combinator translation soundness (`BitMachine`,
 `Translate`), static cell/frame/cost bounds soundness (`StaticAnalysis`), and
-the typed Core and Bitcoin jet catalogs and their semantics
+the typed Core, Bitcoin and Elements jet catalogs and their semantics
 (`Jets/Core`, `Jets/Word`, `Jets/Window`, `Jets/Ctx8`, `Jets/Secp256k1Arith`,
-`Jets/Secp256k1Curve`, `Jets/Tx` and `Jets/Bitcoin`). The shared `Codec`
-specification defines positive integers, prefix-free jet codes, compact
-values and canonical wire DAGs.
+`Jets/Secp256k1Curve`, `Jets/Tx`, `Jets/Bitcoin`, `Jets/ElementsTx` and
+`Jets/Elements`). The shared `Codec` specification defines positive integers,
+prefix-free jet codes, compact values and canonical wire DAGs.
 `Admission` specifies consensus bounds, coverage and maximal sharing.
 `Prune` specifies case rewrites and structural witness projection.
 
-**428 / 428 Bitcoin jets (100%) are formally verified through the Bit Machine.**
-The catalog includes all 368 Core jets and 60 Bitcoin extensions. Track A
-proves panic freedom and functional refinement against the typed specification,
-including transaction and Taproot environment preparation. It also verifies
+**Bit Machine verification covers 368 / 368 Core, 428 / 428 Bitcoin and
+471 / 471 Elements jets (100%).** Bitcoin adds 60 jets to Core and Elements
+adds 103. Track A proves panic freedom and functional refinement against
+the typed specification, including transaction and Taproot preparation,
+Elements issuance, confidential values and fees. It also verifies
 SHA-256 hashing (`hash_bytes` and `bip340_tag`) and all 16 combinators.
 
 Re-encoding a successfully decoded DAG reproduces every input byte, including
-padding, for both Core selectors and the Bitcoin wire profile. With the
-standard Core workspace, successful assembly gives a typed node arena,
-unique type indices and exact witness and word payloads. For Bitcoin,
-`assemble_bitcoin_program_into_sound` connects assembly to typed execution
-for a well-formed run with checked jet types and sufficient resources.
+padding, for both Core selectors and the Bitcoin and Elements wire profiles.
+With the standard Core workspace, successful assembly gives a typed node
+arena, unique type indices and exact witness and word payloads.
+`assemble_bitcoin_program_into_sound` and `assemble_elements_program_into_sound`
+connect assembly to typed execution for a well-formed run with checked jet
+types and sufficient resources.
 
 Within the DAG limit, given valid wire references and enough workspace,
 the 32-pass sharing check succeeds if and only if all identity digests are
@@ -78,12 +80,12 @@ jet returns the specified root exactly for squares.
 
 The checked constructor
 `jets::core::node_push_core_jet` validates the structural arrow and selects
-the CMR by ID. For direct jet execution (`exec_core_jet`), input
-and output ranges may overlap, successful execution preserves every bit
-outside the output, and failures leave the entire buffer unchanged.
+the CMR by ID. Direct jet execution in all three profiles allows overlapping
+input and output ranges. Success preserves every bit outside the output.
+Failure leaves the entire buffer unchanged.
 The extraction roots are `simplicity_core::{sha256, merkle, types, node,
-analysis, bit_machine, jets, jets::tx, jets::bitcoin, codec, infer,
-admission, prune}`.
+analysis, bit_machine, jets, jets::tx, jets::bitcoin, jets::elements, codec,
+infer, admission, prune}`.
 
 ## Usage
 

@@ -184,4 +184,30 @@ theorem decode_core_jet_code_sound {network : Bool}
     rw [hz] at hh
     exact hh.append hb
 
+/-- Network chapters encode one-based offsets from a fixed catalog base. -/
+theorem recover_network_id (base last : Std.U32) {i : Nat}
+    (h : base.val ≤ i) (hl : i < last.val) (hi : i < 2^31) (q : Nat) :
+    (do
+      let u ← core.num.U32.wrapping_add base (u32 (i-base.val+1))
+      let k ← core.num.U32.wrapping_sub u 1#u32
+      if k < last then ok (core.result.Result.Ok k,reader q)
+      else ok (core.result.Result.Err codec.CodecError.Jet,reader q)) =
+      ok (.Ok (u32 i),reader q) := by
+  rw [add32,val32 (by omega),show base.val+(i-base.val+1) = i+1 by omega,bind_tc_ok,
+    sub32 (by rw [val32 (by omega)]; change 1 ≤ _; omega),val32 (by omega),bind_tc_ok]
+  exact if_pos (show u32 i < last from (val32 (by omega)).trans_lt hl)
+
+theorem network_id_bounds (base last : Std.U32) {n : Std.U32} (hb : base.val < 2^31)
+    (hn : 0 < n.val) (hu : n.val < 2^31)
+    (e : (do
+      let u ← core.num.U32.wrapping_add base n
+      let k ← core.num.U32.wrapping_sub u 1#u32
+      if k < last then ok (core.result.Result.Ok k,r)
+      else ok (core.result.Result.Err codec.CodecError.Jet,r)) = ok (.Ok id,s)) :
+    r = s ∧ id.val = base.val+n.val-1 ∧ id.val < last.val := by
+  rw [add32,bind_tc_ok,sub32 (by rw [val32 (by omega)]; change 1 ≤ _; omega),
+    val32 (by omega),bind_tc_ok] at e
+  split at e <;> cases e
+  exact ⟨rfl,val32 (by omega),by assumption⟩
+
 end SimplicityCore.Verification.Codec

@@ -1,3 +1,4 @@
+import SimplicityCore.Spec.Jets.Elements
 import SimplicityCore.Verification.CodecJetInput
 
 open CoreModels Aeneas
@@ -11,18 +12,6 @@ namespace SimplicityCore.Verification.Codec
 
 set_option maxRecDepth 4096
 set_option maxHeartbeats 600000
-
-abbrev ElementsId := Fin 471
-
-def elementsChapter (i : Nat) :=
-  if i < 403 then (1,368) else if i < 412 then (2,403)
-  else if i < 421 then (3,412) else (4,421)
-
-def elementsJetCode (i : ElementsId) : List Bool :=
-  if h : i.val < Simplicity.CoreJet.count then coreJetWireCode true ⟨i.val,h⟩
-  else
-    let (c,b) := elementsChapter i.val
-    true :: (encodeNatural c ++ encodeNatural (i.val - b + 1))
 
 variable {d : Bytes} {p : Nat}
 
@@ -84,20 +73,61 @@ theorem encode_elements_jet_code_refines (i : ElementsId) (room : Room d p (elem
   simp only [lift,cutoff,bind_tc_ok,if_neg hi,pick,Std.uncurry,sub,inc,e1,e2,he]
   rfl
 
-variable {r s : codec.BitReader} {id : Std.U32}
+private theorem elements_code_ext (i : ElementsId) (h : ¬ i.val < Simplicity.CoreJet.count)
+    (bits : Reads d p (elementsJetCode i)) :
+    codec.elements_code (reader p) d = ok (.Ok (u32 i.val),reader (p+(elementsJetCode i).length)) := by
+  have hb := chapter_bounds i h
+  obtain ⟨c,b,eq⟩ : ∃ c b, elementsChapter i.val = (c,b) := ⟨_,_,rfl⟩
+  rw [elementsJetCode,dif_neg h,eq] at bits ⊢
+  rw [eq] at hb
+  obtain ⟨hc,hu,_,hn⟩ := hb
+  change Reads d p ([true] ++ (encodeNatural c ++ encodeNatural (i.val-b+1))) at bits
+  obtain ⟨hf,ha⟩ := bits.split
+  obtain ⟨ha,hz⟩ := ha.split
+  have first := read_bit (b := true) hf
+  have chapter := natural_refines hc (by omega) ha
+  have index := natural_refines (by omega) (by omega) hz
+  rw [show [true].length = 1 from rfl] at chapter index
+  simp only [codec.elements_code,first,Std.uncurry,bind_tc_ok,
+    if_neg (show u32 true.toNat ≠ 0#u32 by decide),chapter,index,cutoff,lift,JET_SIG_ALL_HASH,JET_CHECK_LOCK_HEIGHT,
+    JET_ISSUANCE,JET_SCRIPT_CMR,List.length_cons,
+    List.length_append]
+  rw [show p + ((encodeNatural c).length + (encodeNatural (i.val-b+1)).length + 1) =
+    p + 1 + (encodeNatural c).length + (encodeNatural (i.val-b+1)).length by omega]
+  have hi : i.val < 471 := i.isLt
+  unfold Simplicity.CoreJet.count at h
+  unfold elementsChapter at eq
+  split_ifs at eq <;> cases eq
+  · exact recover_network_id 368#u32 403#u32 (Nat.le_of_not_lt h) (by assumption) (by omega) _
+  · exact recover_network_id 403#u32 412#u32 (Nat.le_of_not_lt (by assumption)) (by assumption) (by omega) _
+  · exact recover_network_id 412#u32 421#u32 (Nat.le_of_not_lt (by assumption)) (by assumption) (by omega) _
+  · exact recover_network_id 421#u32 471#u32 (Nat.le_of_not_lt (by assumption)) hi (by omega) _
 
-private theorem bounded_id (base last : Std.U32) {n : Std.U32} (hb : base.val ≤ 421)
-    (hn : 0 < n.val) (hu : n.val < 2^31)
-    (e : (do
-      let u ← core.num.U32.wrapping_add base n
-      let k ← core.num.U32.wrapping_sub u 1#u32
-      if k < last then ok (core.result.Result.Ok k,r)
-      else ok (core.result.Result.Err codec.CodecError.Jet,r)) = ok (.Ok id,s)) :
-    r = s ∧ id.val = base.val+n.val-1 ∧ id.val < last.val := by
-  rw [add32,bind_tc_ok,sub32 (by rw [val32 (by omega)]; change 1 ≤ _; omega),
-    val32 (by omega),bind_tc_ok] at e
-  split at e <;> cases e
-  exact ⟨rfl,val32 (by omega),by assumption⟩
+theorem decode_elements_jet_code_refines (i : ElementsId) (h : Reads d p (elementsJetCode i)) :
+    codec.decode_elements_jet_code (reader p) d =
+      ok (.Ok (u32 i.val),reader (p+(elementsJetCode i).length)) := by
+  have he : codec.elements_code (reader p) d =
+      ok (.Ok (u32 i.val),reader (p+(elementsJetCode i).length)) := by
+    by_cases hi : i.val < Simplicity.CoreJet.count
+    · rw [elementsJetCode,dif_pos hi] at h ⊢
+      obtain ⟨hf,ht⟩ := h.split
+      have start := read_bit (b := false) hf
+      simp only [codec.elements_code,start,bind_tc_ok,Std.uncurry,
+        show u32 false.toNat = 0#u32 from rfl,↓reduceIte]
+      have tail := decode_core_jet_code_refines false ⟨i.val,hi⟩ ht
+      rw [coreJetWireCode,List.length_append,← Nat.add_assoc]
+      exact tail
+    exact elements_code_ext i hi h
+  simp only [codec.decode_elements_jet_code,show (reader p).error = .None from rfl,he,bind_tc_ok,
+    Std.uncurry]
+
+theorem elements_jet_code_roundtrip (i : ElementsId) (room : Room d p (elementsJetCode i).length) :
+    ∃ out q, codec.encode_elements_jet_code (writer p) d (u32 i.val) = ok (.Ok (),writer q,out) ∧
+      codec.decode_elements_jet_code (reader p) out = ok (.Ok (u32 i.val),reader q) := by
+  obtain ⟨out,he,hw⟩ := encode_elements_jet_code_refines i room
+  exact ⟨out,_,he,decode_elements_jet_code_refines i hw.reads⟩
+
+variable {r s : codec.BitReader} {id : Std.U32}
 
 private theorem elements_code_sound (he : codec.elements_code r d = ok (.Ok id,s)) :
     ∃ i : ElementsId, id = u32 i.val ∧ Consumes d r (elementsJetCode i) s := by
@@ -132,22 +162,22 @@ private theorem elements_code_sound (he : codec.elements_code r d = ok (.Ok id,s
       elementsChapter id.val = (c.val,id.val+1-n.val) := by
     simp only [clean] at he
     split at he
-    · obtain ⟨e,h1,h2⟩ := bounded_id 368#u32 403#u32 (by decide) np nu he
+    · obtain ⟨e,h1,h2⟩ := network_id_bounds 368#u32 403#u32 (by decide) np nu he
       change id.val = 368+n.val-1 at h1
       change id.val < 403 at h2
       rw [elementsChapter,if_pos h2]
       exact ⟨e,by omega,by omega,Prod.ext rfl (by dsimp; omega)⟩
-    · obtain ⟨e,h1,h2⟩ := bounded_id 403#u32 412#u32 (by decide) np nu he
+    · obtain ⟨e,h1,h2⟩ := network_id_bounds 403#u32 412#u32 (by decide) np nu he
       change id.val = 403+n.val-1 at h1
       change id.val < 412 at h2
       rw [elementsChapter,if_neg (by omega),if_pos h2]
       exact ⟨e,by omega,by omega,Prod.ext rfl (by dsimp; omega)⟩
-    · obtain ⟨e,h1,h2⟩ := bounded_id 412#u32 421#u32 (by decide) np nu he
+    · obtain ⟨e,h1,h2⟩ := network_id_bounds 412#u32 421#u32 (by decide) np nu he
       change id.val = 412+n.val-1 at h1
       change id.val < 421 at h2
       rw [elementsChapter,if_neg (by omega),if_neg (by omega),if_pos h2]
       exact ⟨e,by omega,by omega,Prod.ext rfl (by dsimp; omega)⟩
-    · obtain ⟨e,h1,h2⟩ := bounded_id 421#u32 471#u32 (by decide) np nu he
+    · obtain ⟨e,h1,h2⟩ := network_id_bounds 421#u32 471#u32 (by decide) np nu he
       change id.val = 421+n.val-1 at h1
       change id.val < 471 at h2
       rw [elementsChapter,if_neg (by omega),if_neg (by omega),if_neg (by omega)]

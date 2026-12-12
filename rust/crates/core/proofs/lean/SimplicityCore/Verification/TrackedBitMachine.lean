@@ -354,4 +354,16 @@ theorem exec_into_bitcoin_tracked_erases (btc : jets.bitcoin.BitcoinRun) (root :
       calls fuel before after) :=
   run_tracked_erases (.Bitcoin btc) _ _ _ _ _ _ _ _ _ _ _ _ _ _ cap run
 
+theorem exec_into_elements_tracked_erases (elm : jets.elements.ElementsRun) (root : Std.U32) (cells : Bytes) (reads writes : Frames)
+    (calls : Stack) (fuel : Std.U32) (before : Bytes)
+    {res c' a' b' t' after}
+    (cap : nl.val ≤ before.length)
+    (run : bit_machine.exec_into_elements_tracked tys tl nodes roots nl root wit word cells reads writes
+      calls fuel before elm = ok (res,c',a',b',t',after)) :
+    bit_machine.exec_into_elements tys tl nodes roots nl root wit word cells reads writes calls fuel elm =
+      ok (res,c',a',b',t') ∧
+    (∀ f, res = .Ok f → Executed (.Elements elm) tys tl nodes roots nl wit word root cells reads writes
+      calls fuel before after) :=
+  run_tracked_erases (.Elements elm) _ _ _ _ _ _ _ _ _ _ _ _ _ _ cap run
+
 end SimplicityCore.Verification.BitMachine

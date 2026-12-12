@@ -71,18 +71,6 @@ theorem encode_bitcoin_jet_code_refines (i : BitcoinId) (room : Room d p (bitcoi
   simp only [lift,cutoff,bind_tc_ok,if_neg hi,pick,Std.uncurry,sub,inc,e1,e2,he]
   rfl
 
-private theorem recover (base last : Std.U32) {i : Nat}
-    (h : base.val ≤ i) (hl : i < last.val) (hi : i < 428) (q : Nat) :
-    (do
-      let u ← core.num.U32.wrapping_add base (u32 (i-base.val+1))
-      let k ← core.num.U32.wrapping_sub u 1#u32
-      if k < last then ok (core.result.Result.Ok k,reader q)
-      else ok (core.result.Result.Err codec.CodecError.Jet,reader q)) =
-      ok (.Ok (u32 i),reader q) := by
-  rw [add32,val32 (by omega),show base.val+(i-base.val+1) = i+1 by omega,bind_tc_ok,
-    sub32 (by rw [val32 (by omega)]; change 1 ≤ _; omega),val32 (by omega),bind_tc_ok]
-  exact if_pos (show u32 i < last from (val32 (by omega)).trans_lt hl)
-
 private theorem bitcoin_code_ext (i : BitcoinId) (h : ¬ i.val < Simplicity.CoreJet.count)
     (bits : Reads d p (bitcoinJetCode i)) :
     codec.bitcoin_code (reader p) d = ok (.Ok (u32 i.val),reader (p+(bitcoinJetCode i).length)) := by
@@ -107,9 +95,9 @@ private theorem bitcoin_code_ext (i : BitcoinId) (h : ¬ i.val < Simplicity.Core
   unfold Simplicity.CoreJet.count at h
   unfold bitcoinChapter at eq
   split_ifs at eq <;> cases eq
-  · exact recover 368#u32 392#u32 (Nat.le_of_not_lt h) (by assumption) hi _
-  · exact recover 392#u32 401#u32 (Nat.le_of_not_lt (by assumption)) (by assumption) hi _
-  · exact recover 401#u32 428#u32 (Nat.le_of_not_lt (by assumption)) hi hi _
+  · exact recover_network_id 368#u32 392#u32 (Nat.le_of_not_lt h) (by assumption) (by omega) _
+  · exact recover_network_id 392#u32 401#u32 (Nat.le_of_not_lt (by assumption)) (by assumption) (by omega) _
+  · exact recover_network_id 401#u32 428#u32 (Nat.le_of_not_lt (by assumption)) hi (by omega) _
 
 theorem decode_bitcoin_jet_code_refines (i : BitcoinId) (h : Reads d p (bitcoinJetCode i)) :
     codec.decode_bitcoin_jet_code (reader p) d =
@@ -136,19 +124,6 @@ theorem bitcoin_jet_code_roundtrip (i : BitcoinId) (room : Room d p (bitcoinJetC
   exact ⟨out,_,he,decode_bitcoin_jet_code_refines i hw.reads⟩
 
 variable {r s : codec.BitReader} {id : Std.U32}
-
-private theorem bounded_id (base last : Std.U32) {n : Std.U32} (hb : base.val ≤ 401)
-    (hn : 0 < n.val) (hu : n.val < 2^31)
-    (e : (do
-      let u ← core.num.U32.wrapping_add base n
-      let k ← core.num.U32.wrapping_sub u 1#u32
-      if k < last then ok (core.result.Result.Ok k,r)
-      else ok (core.result.Result.Err codec.CodecError.Jet,r)) = ok (.Ok id,s)) :
-    r = s ∧ id.val = base.val+n.val-1 ∧ id.val < last.val := by
-  rw [add32,bind_tc_ok,sub32 (by rw [val32 (by omega)]; change 1 ≤ _; omega),
-    val32 (by omega),bind_tc_ok] at e
-  split at e <;> cases e
-  exact ⟨rfl,val32 (by omega),by assumption⟩
 
 private theorem bitcoin_code_sound (he : codec.bitcoin_code r d = ok (.Ok id,s)) :
     ∃ i : BitcoinId, id = u32 i.val ∧ Consumes d r (bitcoinJetCode i) s := by
@@ -183,17 +158,17 @@ private theorem bitcoin_code_sound (he : codec.bitcoin_code r d = ok (.Ok id,s))
       bitcoinChapter id.val = (c.val,id.val+1-n.val) := by
     simp only [clean] at he
     split at he
-    · obtain ⟨e,h1,h2⟩ := bounded_id 368#u32 392#u32 (by decide) np nu he
+    · obtain ⟨e,h1,h2⟩ := network_id_bounds 368#u32 392#u32 (by decide) np nu he
       change id.val = 368+n.val-1 at h1
       change id.val < 392 at h2
       rw [bitcoinChapter,if_pos h2]
       exact ⟨e,by omega,by omega,Prod.ext rfl (by dsimp; omega)⟩
-    · obtain ⟨e,h1,h2⟩ := bounded_id 392#u32 401#u32 (by decide) np nu he
+    · obtain ⟨e,h1,h2⟩ := network_id_bounds 392#u32 401#u32 (by decide) np nu he
       change id.val = 392+n.val-1 at h1
       change id.val < 401 at h2
       rw [bitcoinChapter,if_neg (by omega),if_pos h2]
       exact ⟨e,by omega,by omega,Prod.ext rfl (by dsimp; omega)⟩
-    · obtain ⟨e,h1,h2⟩ := bounded_id 401#u32 428#u32 (by decide) np nu he
+    · obtain ⟨e,h1,h2⟩ := network_id_bounds 401#u32 428#u32 (by decide) np nu he
       change id.val = 401+n.val-1 at h1
       change id.val < 428 at h2
       rw [bitcoinChapter,if_neg (by omega),if_neg (by omega)]
