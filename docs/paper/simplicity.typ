@@ -541,7 +541,7 @@ This DAG representation of expressions is also important when we consider static
   #lean("lean/SimplicityCore/Verification/Sha256.lean", 286, "compress_refines")~·
   #lean("lean/SimplicityCore/Verification/Jets.lean", 670, "jet_sha_256_block_refines")~·
   #lean("lean-bin/SimplicityBin/Sha256Compress.lean",
-    500, "compress_machine_code_correct", 527, "compress_pre_satisfiable",
+    447, "compress_machine_code_correct", 474, "compress_pre_satisfiable",
   )~·
   #lean("lean-bin/SimplicityBin/CoreJets.lean", 353, "r4s_jet_sha_256_block_correct")
 ]
@@ -1125,7 +1125,7 @@ If an assertion fails, because you pruned off a branch that was actually necessa
     51, "prune", 68, "prune_preserves_cmr", 92, "prune_preserves_eval_on_trace",
   )~·
   #lean("lean/SimplicityCore/Verification/PruneReplay.lean",
-    205, "prune_core_program_into_sound", 219, "prune_bitcoin_program_into_sound", 230, "prune_elements_program_into_sound",
+    336, "prune_core_program_into_sound", 350, "prune_bitcoin_program_into_sound", 361, "prune_elements_program_into_sound",
   )
 ]
 
@@ -1172,7 +1172,7 @@ When this happens, the memory requirements for evaluation with the Bit Machine m
   The implementation proofs establish well-formed concrete type and node arenas on success. A full principal-typing theorem establishing a most general unifier (MGU) remains open. This also limits the claim about minimal witness types in §4.3.
 
   #lean("lean/SimplicityCore/Verification/InferCanonical.lean", 211, "infer_types_sound")~·
-  #lean("lean/SimplicityCore/Verification/InferBuild.lean", 156, "infer_and_build_arena_sound")
+  #lean("lean/SimplicityCore/Verification/InferBuild.lean", 230, "infer_and_build_arena_sound")
 ]
 
 == Witness Values <sec-4-3>
@@ -1383,10 +1383,10 @@ To validate the suitability of Simplicity, we will be building example smart con
 #note[
   The 2017 proposal concerned verification of a C implementation through a verified compiler. Track A here uses Hax, Charon and Aeneas to extract Rust into Lean 4 and proves source refinement for the core evaluator and jets under their input and resource hypotheses. Track B uses LNSym to verify linked AArch64 machine code independently of extraction. Its 59 exported and 6 internal functions cover 2,909 instructions under stated entry conditions. The full interpreter has a source proof only.
 
-  #lean("lean/SimplicityCore/Verification/BitMachine.lean", 721, "exec_into_refines_eval")~·
+  #lean("lean/SimplicityCore/Verification/BitMachine.lean", 1171, "exec_into_refines_eval")~·
   #lean("lean/SimplicityCore/Verification/Jets.lean", 697, "exec_core_jet_refines")~·
   #lean("lean-bin/SimplicityBin/Program/Sha256.lean", 883, "text_program")~·
-  #lean("lean-bin/SimplicityBin/Sha256Compress.lean", 500, "compress_machine_code_correct")~·
+  #lean("lean-bin/SimplicityBin/Sha256Compress.lean", 447, "compress_machine_code_correct")~·
   #lean("lean-bin/SimplicityBin/CoreJets.lean", 353, "r4s_jet_sha_256_block_correct")
 ]
 
