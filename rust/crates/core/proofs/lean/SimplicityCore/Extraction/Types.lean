@@ -297,27 +297,62 @@ structure jets.catalog.CoreJetDesc where
   src : Std.U16
   tgt : Std.U16
 
-/-- [simplicity_core::jets::catalog::TyShape]
-    Source: 'crates/core/src/jets/catalog.rs', lines 152:0-159:1 -/
-@[discriminant isize]
-inductive jets.catalog.TyShape where
-| Unit : jets.catalog.TyShape
-| Word : Std.U32 → jets.catalog.TyShape
-| Buffer511 : jets.catalog.TyShape
-| Ctx8 : jets.catalog.TyShape
-| Prod : Std.U16 → Std.U16 → jets.catalog.TyShape
-| Sum : Std.U16 → Std.U16 → jets.catalog.TyShape
-
-/-- [simplicity_core::node::NodeError]
-    Source: 'crates/core/src/node.rs', lines 138:0-154:1
+/-- [simplicity_core::codec::CodecError]
+    Source: 'crates/core/src/codec.rs', lines 24:0-39:1
     Visibility: public -/
-@[discriminant u8 [1,2,3,4,5]]
-inductive node.NodeError where
-| OutOfBounds : node.NodeError
-| InvalidChild : node.NodeError
-| InvalidType : node.NodeError
-| TypeMismatch : node.NodeError
-| CapacityExceeded : node.NodeError
+@[discriminant isize]
+inductive codec.CodecError where
+| Eof : codec.CodecError
+| TrailingBytes : codec.CodecError
+| Padding : codec.CodecError
+| Range : codec.CodecError
+| Workspace : codec.CodecError
+| Jet : codec.CodecError
+| FailCode : codec.CodecError
+| Reserved : codec.CodecError
+| Child : codec.CodecError
+| Hidden : codec.CodecError
+| Order : codec.CodecError
+| «Type» : codec.CodecError
+| WitnessWidth : codec.CodecError
+| Offset : codec.CodecError
+
+/-- [simplicity_core::codec::BitReader]
+    Source: 'crates/core/src/codec.rs', lines 45:0-48:1
+    Visibility: public -/
+structure codec.BitReader where
+  pos : Std.U64
+  error : core.option.Option codec.CodecError
+
+/-- [simplicity_core::codec::BitWriter]
+    Source: 'crates/core/src/codec.rs', lines 52:0-55:1
+    Visibility: public -/
+structure codec.BitWriter where
+  pos : Std.U64
+  full : Bool
+
+/-- [simplicity_core::codec::Mode]
+    Source: 'crates/core/src/codec.rs', lines 468:0-471:1
+    Visibility: public -/
+@[discriminant isize]
+inductive codec.Mode where
+| Redeem : codec.Mode
+| Expression : codec.Mode
+
+/-- [simplicity_core::codec::WireNode]
+    Source: 'crates/core/src/codec.rs', lines 477:0-481:1
+    Visibility: public -/
+structure codec.WireNode where
+  tag : Std.U32
+  left : Std.U32
+  right : Std.U32
+
+/-- [simplicity_core::codec::BitHash]
+    Source: 'crates/core/src/codec.rs', lines 915:0-919:1 -/
+structure codec.BitHash where
+  state : Array Std.U32 8#usize
+  block : Array Std.U8 64#usize
+  len : Std.U32
 
 /-- [simplicity_core::types::TyError]
     Source: 'crates/core/src/types.rs', lines 59:0-72:1
@@ -330,5 +365,69 @@ inductive types.TyError where
 | BitWidthOverflow : types.TyError
 | NotSum : types.TyError
 | CapacityExceeded : types.TyError
+
+/-- [simplicity_core::node::NodeError]
+    Source: 'crates/core/src/node.rs', lines 138:0-154:1
+    Visibility: public -/
+@[discriminant u8 [1,2,3,4,5]]
+inductive node.NodeError where
+| OutOfBounds : node.NodeError
+| InvalidChild : node.NodeError
+| InvalidType : node.NodeError
+| TypeMismatch : node.NodeError
+| CapacityExceeded : node.NodeError
+
+/-- [simplicity_core::infer::InferError]
+    Source: 'crates/core/src/infer.rs', lines 22:0-31:1
+    Visibility: public -/
+@[discriminant isize]
+inductive infer.InferError where
+| Workspace : infer.InferError
+| Mismatch : infer.InferError
+| Occurs : infer.InferError
+| NotProgram : infer.InferError
+| Program : codec.CodecError → infer.InferError
+| Witness : codec.CodecError → infer.InferError
+| «Type» : types.TyError → infer.InferError
+| Node : node.NodeError → infer.InferError
+
+/-- [simplicity_core::infer::Var]
+    Source: 'crates/core/src/infer.rs', lines 43:0-50:1
+    Visibility: public -/
+structure infer.Var where
+  parent : Std.U32
+  rank : Std.U32
+  kind : Std.U32
+  a : Std.U32
+  b : Std.U32
+  mark : Std.U32
+
+/-- [simplicity_core::jets::catalog::TyShape]
+    Source: 'crates/core/src/jets/catalog.rs', lines 152:0-159:1 -/
+@[discriminant isize]
+inductive jets.catalog.TyShape where
+| Unit : jets.catalog.TyShape
+| Word : Std.U32 → jets.catalog.TyShape
+| Buffer511 : jets.catalog.TyShape
+| Ctx8 : jets.catalog.TyShape
+| Prod : Std.U16 → Std.U16 → jets.catalog.TyShape
+| Sum : Std.U16 → Std.U16 → jets.catalog.TyShape
+
+/-- [simplicity_core::infer::Branch]
+    Source: 'crates/core/src/infer.rs', lines 406:0-410:1
+    Visibility: public -/
+structure infer.Branch where
+  bit : Std.U32
+  zero : Std.U32
+  one : Std.U32
+
+/-- [simplicity_core::infer::Lengths]
+    Source: 'crates/core/src/infer.rs', lines 817:0-822:1
+    Visibility: public -/
+structure infer.Lengths where
+  wire : Std.U32
+  types : Std.Usize
+  nodes : Std.Usize
+  witness_bits : Std.U32
 
 end simplicity_core

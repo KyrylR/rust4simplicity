@@ -9327,205 +9327,2984 @@ def bit_machine.exec_into
             ok (core.result.Result.Err e, cells, read_frames, write_frames,
               call_stack)
 
-/-- [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::WordOp}::clone]:
-    Source: 'crates/core/src/jets/catalog.rs', lines 11:9-11:14
+/-- [simplicity_core::codec::DAG_LEN_MAX]
+    Source: 'crates/core/src/codec.rs', lines 19:0-19:39
     Visibility: public -/
-def jets.catalog.WordOp.Insts.CoreCloneClone.clone
-  (self : jets.catalog.WordOp) : RustM jets.catalog.WordOp := do
+@[global_simps, irreducible] def codec.DAG_LEN_MAX : Std.U32 := 8000000#u32
+
+/-- [simplicity_core::codec::MAX_WITNESS_CELLS]
+    Source: 'crates/core/src/codec.rs', lines 20:0-20:44
+    Visibility: public -/
+@[global_simps, irreducible]
+def codec.MAX_WITNESS_CELLS : Std.U32 := 5242880#u32
+
+/-- [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::CodecError}::clone]:
+    Source: 'crates/core/src/codec.rs', lines 22:9-22:14
+    Visibility: public -/
+def codec.CodecError.Insts.CoreCloneClone.clone
+  (self : codec.CodecError) : RustM codec.CodecError := do
   ok self
 
-/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::WordOp}]
-    Source: 'crates/core/src/jets/catalog.rs', lines 11:9-11:14 -/
+/-- Trait implementation: [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::CodecError}]
+    Source: 'crates/core/src/codec.rs', lines 22:9-22:14 -/
 @[reducible]
-impl_def jets.catalog.WordOp.Insts.CoreCloneClone : core.clone.Clone
-  jets.catalog.WordOp := {
-  clone := jets.catalog.WordOp.Insts.CoreCloneClone.clone
+impl_def codec.CodecError.Insts.CoreCloneClone : core.clone.Clone
+  codec.CodecError := {
+  clone := codec.CodecError.Insts.CoreCloneClone.clone
   clone_from := core.clone.Clone.clone_from.default
-    jets.catalog.WordOp.Insts.CoreCloneClone
+    codec.CodecError.Insts.CoreCloneClone
 }
 
-/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::marker::Copy for simplicity_core::jets::catalog::WordOp}]
-    Source: 'crates/core/src/jets/catalog.rs', lines 11:16-11:20 -/
+/-- Trait implementation: [simplicity_core::codec::{impl core::marker::Copy for simplicity_core::codec::CodecError}]
+    Source: 'crates/core/src/codec.rs', lines 22:16-22:20 -/
 @[reducible]
-def jets.catalog.WordOp.Insts.CoreMarkerCopy : core.marker.Copy
-  jets.catalog.WordOp := {
-  cloneCloneInst := jets.catalog.WordOp.Insts.CoreCloneClone
-}
-
-/-- [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::Op}::clone]:
-    Source: 'crates/core/src/jets/catalog.rs', lines 53:9-53:14
-    Visibility: public -/
-def jets.catalog.Op.Insts.CoreCloneClone.clone
-  (self : jets.catalog.Op) : RustM jets.catalog.Op := do
-  ok self
-
-/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::Op}]
-    Source: 'crates/core/src/jets/catalog.rs', lines 53:9-53:14 -/
-@[reducible]
-impl_def jets.catalog.Op.Insts.CoreCloneClone : core.clone.Clone
-  jets.catalog.Op := {
-  clone := jets.catalog.Op.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default
-    jets.catalog.Op.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::marker::Copy for simplicity_core::jets::catalog::Op}]
-    Source: 'crates/core/src/jets/catalog.rs', lines 53:16-53:20 -/
-@[reducible]
-def jets.catalog.Op.Insts.CoreMarkerCopy : core.marker.Copy jets.catalog.Op
+def codec.CodecError.Insts.CoreMarkerCopy : core.marker.Copy codec.CodecError
   := {
-  cloneCloneInst := jets.catalog.Op.Insts.CoreCloneClone
+  cloneCloneInst := codec.CodecError.Insts.CoreCloneClone
 }
 
-/-- [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::CurveOp}::clone]:
-    Source: 'crates/core/src/jets/catalog.rs', lines 67:9-67:14
+/-- [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::BitReader}::clone]:
+    Source: 'crates/core/src/codec.rs', lines 43:9-43:14
     Visibility: public -/
-def jets.catalog.CurveOp.Insts.CoreCloneClone.clone
-  (self : jets.catalog.CurveOp) : RustM jets.catalog.CurveOp := do
+def codec.BitReader.Insts.CoreCloneClone.clone
+  (self : codec.BitReader) : RustM codec.BitReader := do
   ok self
 
-/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::CurveOp}]
-    Source: 'crates/core/src/jets/catalog.rs', lines 67:9-67:14 -/
+/-- Trait implementation: [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::BitReader}]
+    Source: 'crates/core/src/codec.rs', lines 43:9-43:14 -/
 @[reducible]
-impl_def jets.catalog.CurveOp.Insts.CoreCloneClone : core.clone.Clone
-  jets.catalog.CurveOp := {
-  clone := jets.catalog.CurveOp.Insts.CoreCloneClone.clone
+impl_def codec.BitReader.Insts.CoreCloneClone : core.clone.Clone
+  codec.BitReader := {
+  clone := codec.BitReader.Insts.CoreCloneClone.clone
   clone_from := core.clone.Clone.clone_from.default
-    jets.catalog.CurveOp.Insts.CoreCloneClone
+    codec.BitReader.Insts.CoreCloneClone
 }
 
-/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::marker::Copy for simplicity_core::jets::catalog::CurveOp}]
-    Source: 'crates/core/src/jets/catalog.rs', lines 67:16-67:20 -/
+/-- Trait implementation: [simplicity_core::codec::{impl core::marker::Copy for simplicity_core::codec::BitReader}]
+    Source: 'crates/core/src/codec.rs', lines 43:16-43:20 -/
 @[reducible]
-def jets.catalog.CurveOp.Insts.CoreMarkerCopy : core.marker.Copy
-  jets.catalog.CurveOp := {
-  cloneCloneInst := jets.catalog.CurveOp.Insts.CoreCloneClone
+def codec.BitReader.Insts.CoreMarkerCopy : core.marker.Copy codec.BitReader
+  := {
+  cloneCloneInst := codec.BitReader.Insts.CoreCloneClone
 }
 
-/-- [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::SecpOp}::clone]:
-    Source: 'crates/core/src/jets/catalog.rs', lines 97:9-97:14
+/-- [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::BitWriter}::clone]:
+    Source: 'crates/core/src/codec.rs', lines 50:9-50:14
     Visibility: public -/
-def jets.catalog.SecpOp.Insts.CoreCloneClone.clone
-  (self : jets.catalog.SecpOp) : RustM jets.catalog.SecpOp := do
+def codec.BitWriter.Insts.CoreCloneClone.clone
+  (self : codec.BitWriter) : RustM codec.BitWriter := do
   ok self
 
-/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::SecpOp}]
-    Source: 'crates/core/src/jets/catalog.rs', lines 97:9-97:14 -/
+/-- Trait implementation: [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::BitWriter}]
+    Source: 'crates/core/src/codec.rs', lines 50:9-50:14 -/
 @[reducible]
-impl_def jets.catalog.SecpOp.Insts.CoreCloneClone : core.clone.Clone
-  jets.catalog.SecpOp := {
-  clone := jets.catalog.SecpOp.Insts.CoreCloneClone.clone
+impl_def codec.BitWriter.Insts.CoreCloneClone : core.clone.Clone
+  codec.BitWriter := {
+  clone := codec.BitWriter.Insts.CoreCloneClone.clone
   clone_from := core.clone.Clone.clone_from.default
-    jets.catalog.SecpOp.Insts.CoreCloneClone
+    codec.BitWriter.Insts.CoreCloneClone
 }
 
-/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::marker::Copy for simplicity_core::jets::catalog::SecpOp}]
-    Source: 'crates/core/src/jets/catalog.rs', lines 97:16-97:20 -/
+/-- Trait implementation: [simplicity_core::codec::{impl core::marker::Copy for simplicity_core::codec::BitWriter}]
+    Source: 'crates/core/src/codec.rs', lines 50:16-50:20 -/
 @[reducible]
-def jets.catalog.SecpOp.Insts.CoreMarkerCopy : core.marker.Copy
-  jets.catalog.SecpOp := {
-  cloneCloneInst := jets.catalog.SecpOp.Insts.CoreCloneClone
+def codec.BitWriter.Insts.CoreMarkerCopy : core.marker.Copy codec.BitWriter
+  := {
+  cloneCloneInst := codec.BitWriter.Insts.CoreCloneClone
 }
 
-/-- [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::Ctx8Op}::clone]:
-    Source: 'crates/core/src/jets/catalog.rs', lines 119:9-119:14
+/-- [simplicity_core::codec::fits]:
+    Source: 'crates/core/src/codec.rs', lines 57:0-60:1 -/
+def codec.fits (bytes : Std.Usize) («end» : Std.U64) : RustM Bool := do
+  let n ← «end» >>> 3#u32
+  let i ← lift (UScalar.cast .U64 bytes)
+  if n < i
+  then ok true
+  else
+    let i1 ← lift (UScalar.cast .U64 bytes)
+    if n = i1
+    then let i2 ← lift («end» &&& 7#u64)
+         ok (i2 = 0#u64)
+    else ok false
+
+/-- [simplicity_core::codec::mask]:
+    Source: 'crates/core/src/codec.rs', lines 62:0-64:1 -/
+def codec.mask (pos : Std.U64) : RustM Std.U8 := do
+  let i ← lift (UScalar.cast .U32 pos)
+  let i1 ← lift (i &&& 7#u32)
+  128#u8 >>> i1
+
+/-- [simplicity_core::codec::{simplicity_core::codec::BitReader}::new]:
+    Source: 'crates/core/src/codec.rs', lines 67:4-69:5
     Visibility: public -/
-def jets.catalog.Ctx8Op.Insts.CoreCloneClone.clone
-  (self : jets.catalog.Ctx8Op) : RustM jets.catalog.Ctx8Op := do
+def codec.BitReader.new (pos : Std.U64) : RustM codec.BitReader := do
+  ok { pos, error := core.option.Option.None }
+
+/-- [simplicity_core::codec::{simplicity_core::codec::BitReader}::fail]:
+    Source: 'crates/core/src/codec.rs', lines 71:4-75:5 -/
+def codec.BitReader.fail
+  (self : codec.BitReader) (err : codec.CodecError) :
+  RustM codec.BitReader
+  := do
+  match self.error with
+  | core.option.Option.None =>
+    ok { self with error := (core.option.Option.Some err) }
+  | core.option.Option.Some _ => ok self
+
+/-- [simplicity_core::codec::{simplicity_core::codec::BitReader}::reserve]:
+    Source: 'crates/core/src/codec.rs', lines 77:4-83:5 -/
+def codec.BitReader.reserve
+  (self : codec.BitReader) (n : Std.U32) (data : Slice Std.U8) :
+  RustM (Bool × codec.BitReader)
+  := do
+  let i ← lift (UScalar.cast .U64 n)
+  let «end» ← core.num.U64.wrapping_add self.pos i
+  let self1 ←
+    if «end» < self.pos
+    then codec.BitReader.fail self codec.CodecError.Eof
+    else
+      do
+      let i1 ← core.slice.Slice.len data
+      let b ← codec.fits i1 «end»
+      if b
+      then ok self
+      else codec.BitReader.fail self codec.CodecError.Eof
+  match self1.error with
+  | core.option.Option.None => ok (true, self1)
+  | core.option.Option.Some _ => ok (false, self1)
+
+/-- [simplicity_core::codec::{simplicity_core::codec::BitReader}::read]: loop body 0:
+    Source: 'crates/core/src/codec.rs', lines 93:8-102:9
+    Visibility: public -/
+@[rust_loop_body]
+def codec.BitReader.read_loop.body
+  (data : Slice Std.U8) (i : Std.U64) (width : Std.U32) (v : Std.U32) :
+  RustM (ControlFlow (Std.U64 × Std.U32 × Std.U32) (codec.BitReader ×
+    Std.U32))
+  := do
+  if width > 0#u32
+  then
+    let width1 ← width - 1#u32
+    let i1 ← i >>> 3#u32
+    let i2 ← lift (UScalar.cast .Usize i1)
+    let i3 ← core.slice.Slice.len data
+    if i2 >= i3
+    then
+      let self ←
+        codec.BitReader.fail { pos := i, error := core.option.Option.None }
+          codec.CodecError.Eof
+      ok (done (self, v))
+    else
+      let i4 ← lift (UScalar.cast .U64 i2)
+      if i4 != i1
+      then
+        let self ←
+          codec.BitReader.fail { pos := i, error := core.option.Option.None }
+            codec.CodecError.Eof
+        ok (done (self, v))
+      else
+        if i = core.num.U64.MAX
+        then
+          let self ←
+            codec.BitReader.fail { pos := i, error := core.option.Option.None }
+              codec.CodecError.Eof
+          ok (done (self, v))
+        else
+          let i5 ← v <<< 1#u32
+          let i6 ← Slice.index_usize data i2
+          let i7 ← codec.mask i
+          let i8 ← lift (i6 &&& i7)
+          let i9 ← lift (UScalar.cast_fromBool .U32 (i8 != 0#u8))
+          let v1 ← lift (i5 ||| i9)
+          let i10 ← core.num.U64.wrapping_add i 1#u64
+          ok (cont (i10, width1, v1))
+  else ok (done ({ pos := i, error := core.option.Option.None }, v))
+
+/-- [simplicity_core::codec::{simplicity_core::codec::BitReader}::read]: loop 0:
+    Source: 'crates/core/src/codec.rs', lines 93:8-102:9
+    Visibility: public -/
+@[rust_loop]
+def codec.BitReader.read_loop
+  (i : Std.U64) (data : Slice Std.U8) (width : Std.U32) (v : Std.U32) :
+  RustM (codec.BitReader × Std.U32)
+  := do
+  loop
+    (fun (i1, width1, v1) => codec.BitReader.read_loop.body data i1 width1 v1)
+    (i, width, v)
+
+/-- [simplicity_core::codec::{simplicity_core::codec::BitReader}::read]:
+    Source: 'crates/core/src/codec.rs', lines 85:4-107:5
+    Visibility: public -/
+def codec.BitReader.read
+  (self : codec.BitReader) (data : Slice Std.U8) (width : Std.U32) :
+  RustM ((core.result.Result Std.U32 codec.CodecError) × codec.BitReader)
+  := do
+  let self1 ←
+    if width > 32#u32
+    then codec.BitReader.fail self codec.CodecError.Range
+    else ok self
+  match self1.error with
+  | core.option.Option.None =>
+    let (self2, v) ← codec.BitReader.read_loop self1.pos data width 0#u32
+    match self2.error with
+    | core.option.Option.None => ok (core.result.Result.Ok v, self2)
+    | core.option.Option.Some e => ok (core.result.Result.Err e, self2)
+  | core.option.Option.Some e => ok (core.result.Result.Err e, self1)
+
+/-- [simplicity_core::codec::{simplicity_core::codec::BitReader}::bits]:
+    Source: 'crates/core/src/codec.rs', lines 109:4-114:5 -/
+def codec.BitReader.bits
+  (self : codec.BitReader) (data : Slice Std.U8) (width : Std.U32) :
+  RustM (Std.U32 × codec.BitReader)
+  := do
+  let (r, self1) ← codec.BitReader.read self data width
+  match r with
+  | core.result.Result.Ok v => ok (v, self1)
+  | core.result.Result.Err _ => ok (0#u32, self1)
+
+/-- [simplicity_core::codec::{simplicity_core::codec::BitReader}::close]:
+    Source: 'crates/core/src/codec.rs', lines 116:4-137:5
+    Visibility: public -/
+def codec.BitReader.close
+  (self : codec.BitReader) (data : Slice Std.U8) :
+  RustM (core.result.Result Unit codec.CodecError)
+  := do
+  match self.error with
+  | core.option.Option.None =>
+    let i ← core.slice.Slice.len data
+    let b ← codec.fits i self.pos
+    if b
+    then
+      let i1 ← core.num.U64.MAX - 8#u64
+      if self.pos <= i1
+      then
+        let i2 ← core.num.U64.wrapping_add self.pos 8#u64
+        let b1 ← codec.fits i i2
+        if b1
+        then ok (core.result.Result.Err codec.CodecError.TrailingBytes)
+        else
+          let i3 ← lift (UScalar.cast .U32 self.pos)
+          let i4 ← core.num.U32.wrapping_sub 0#u32 i3
+          let pad ← lift (i4 &&& 7#u32)
+          let (r, _) ← codec.BitReader.read self data pad
+          match r with
+          | core.result.Result.Ok bits =>
+            if bits = 0#u32
+            then ok (core.result.Result.Ok ())
+            else ok (core.result.Result.Err codec.CodecError.Padding)
+          | core.result.Result.Err e => ok (core.result.Result.Err e)
+      else
+        let i2 ← lift (UScalar.cast .U32 self.pos)
+        let i3 ← core.num.U32.wrapping_sub 0#u32 i2
+        let pad ← lift (i3 &&& 7#u32)
+        let (r, _) ← codec.BitReader.read self data pad
+        match r with
+        | core.result.Result.Ok bits =>
+          if bits = 0#u32
+          then ok (core.result.Result.Ok ())
+          else ok (core.result.Result.Err codec.CodecError.Padding)
+        | core.result.Result.Err e => ok (core.result.Result.Err e)
+    else ok (core.result.Result.Err codec.CodecError.Eof)
+  | core.option.Option.Some e => ok (core.result.Result.Err e)
+
+/-- [simplicity_core::codec::{simplicity_core::codec::BitWriter}::new]:
+    Source: 'crates/core/src/codec.rs', lines 141:4-143:5
+    Visibility: public -/
+def codec.BitWriter.new (pos : Std.U64) : RustM codec.BitWriter := do
+  ok { pos, full := false }
+
+/-- [simplicity_core::codec::{simplicity_core::codec::BitWriter}::put]: loop body 0:
+    Source: 'crates/core/src/codec.rs', lines 150:8-161:9 -/
+@[rust_loop_body]
+def codec.BitWriter.put_loop.body
+  (v : Std.U32) (i : Std.U64) (data : Slice Std.U8) (width : Std.U32) :
+  RustM (ControlFlow (Std.U64 × (Slice Std.U8) × Std.U32) (Std.U64 × Bool ×
+    (Slice Std.U8)))
+  := do
+  if width > 0#u32
+  then
+    let width1 ← width - 1#u32
+    let i1 ← i >>> 3#u32
+    let i2 ← lift (UScalar.cast .Usize i1)
+    let i3 ← core.slice.Slice.len data
+    if i2 >= i3
+    then ok (done (i, true, data))
+    else
+      let i4 ← lift (UScalar.cast .U64 i2)
+      if i4 != i1
+      then ok (done (i, true, data))
+      else
+        if i = core.num.U64.MAX
+        then ok (done (i, true, data))
+        else
+          let m ← codec.mask i
+          let i5 ← lift (width1 &&& 31#u32)
+          let i6 ← v >>> i5
+          let i7 ← lift (i6 &&& 1#u32)
+          let b ← if i7 = 0#u32
+                    then ok 0#u8
+                    else ok m
+          let i8 ← Slice.index_usize data i2
+          let i9 ← lift (~~~ m)
+          let i10 ← lift (i8 &&& i9)
+          let i11 ← lift (i10 ||| b)
+          let s ← Slice.update data i2 i11
+          let i12 ← core.num.U64.wrapping_add i 1#u64
+          ok (cont (i12, s, width1))
+  else ok (done (i, false, data))
+
+/-- [simplicity_core::codec::{simplicity_core::codec::BitWriter}::put]: loop 0:
+    Source: 'crates/core/src/codec.rs', lines 150:8-161:9 -/
+@[rust_loop]
+def codec.BitWriter.put_loop
+  (i : Std.U64) (data : Slice Std.U8) (v : Std.U32) (width : Std.U32) :
+  RustM (Std.U64 × Bool × (Slice Std.U8))
+  := do
+  loop
+    (fun (i1, data1, width1) => codec.BitWriter.put_loop.body v i1 data1
+      width1)
+    (i, data, width)
+
+/-- [simplicity_core::codec::{simplicity_core::codec::BitWriter}::put]:
+    Source: 'crates/core/src/codec.rs', lines 145:4-162:5 -/
+def codec.BitWriter.put
+  (self : codec.BitWriter) (data : Slice Std.U8) (v : Std.U32)
+  (width : Std.U32) :
+  RustM (codec.BitWriter × (Slice Std.U8))
+  := do
+  if self.full
+  then ok (self, data)
+  else
+    if width > 32#u32
+    then ok ({ self with full := true }, data)
+    else
+      let (i, b, data1) ← codec.BitWriter.put_loop self.pos data v width
+      ok ({ pos := i, full := b }, data1)
+
+/-- [simplicity_core::codec::{simplicity_core::codec::BitWriter}::write]:
+    Source: 'crates/core/src/codec.rs', lines 164:4-174:5
+    Visibility: public -/
+def codec.BitWriter.write
+  (self : codec.BitWriter) (data : Slice Std.U8) (v : Std.U32)
+  (width : Std.U32) :
+  RustM ((core.result.Result Unit codec.CodecError) × codec.BitWriter ×
+    (Slice Std.U8))
+  := do
+  if width > 32#u32
+  then ok (core.result.Result.Err codec.CodecError.Range, self, data)
+  else
+    let (self1, data1) ← codec.BitWriter.put self data v width
+    if self1.full
+    then ok (core.result.Result.Err codec.CodecError.Workspace, self1, data1)
+    else ok (core.result.Result.Ok (), self1, data1)
+
+/-- [simplicity_core::codec::{simplicity_core::codec::BitWriter}::finish]:
+    Source: 'crates/core/src/codec.rs', lines 177:4-185:5
+    Visibility: public -/
+def codec.BitWriter.finish
+  (self : codec.BitWriter) (data : Slice Std.U8) :
+  RustM ((core.result.Result Std.U64 codec.CodecError) × (Slice Std.U8))
+  := do
+  let i ← lift (UScalar.cast .U32 self.pos)
+  let i1 ← core.num.U32.wrapping_sub 0#u32 i
+  let i2 ← lift (i1 &&& 7#u32)
+  let (self1, data1) ← codec.BitWriter.put self data 0#u32 i2
+  if self1.full
+  then ok (core.result.Result.Err codec.CodecError.Workspace, data1)
+  else
+    let i3 ← core.slice.Slice.len data1
+    let b ← codec.fits i3 self1.pos
+    if b
+    then ok (core.result.Result.Ok self.pos, data1)
+    else ok (core.result.Result.Err codec.CodecError.Workspace, data1)
+
+/-- [simplicity_core::codec::suffix]:
+    Source: 'crates/core/src/codec.rs', lines 189:0-196:1 -/
+def codec.suffix
+  (r : codec.BitReader) (data : Slice Std.U8) (n : Std.U32) (limit : Std.U32) :
+  RustM (Std.U32 × codec.BitReader)
+  := do
+  if n > limit
+  then let r1 ← codec.BitReader.fail r codec.CodecError.Range
+       ok (0#u32, r1)
+  else
+    let i ← lift (n &&& 31#u32)
+    let i1 ← 1#u32 <<< i
+    let (i2, r1) ← codec.BitReader.bits r data n
+    let i3 ← lift (i1 ||| i2)
+    ok (i3, r1)
+
+/-- [simplicity_core::codec::natural]:
+    Source: 'crates/core/src/codec.rs', lines 198:0-217:1 -/
+def codec.natural
+  (r : codec.BitReader) (data : Slice Std.U8) :
+  RustM (Std.U32 × codec.BitReader)
+  := do
+  let (i, r1) ← codec.BitReader.bits r data 1#u32
+  if i = 0#u32
+  then ok (1#u32, r1)
+  else
+    let (i1, r2) ← codec.BitReader.bits r1 data 1#u32
+    if i1 != 0#u32
+    then
+      let (i2, r3) ← codec.BitReader.bits r2 data 1#u32
+      if i2 != 0#u32
+      then
+        let (i3, r4) ← codec.BitReader.bits r3 data 1#u32
+        if i3 != 0#u32
+        then
+          let (i4, r5) ← codec.BitReader.bits r4 data 1#u32
+          if i4 != 0#u32
+          then
+            let r6 ← codec.BitReader.fail r5 codec.CodecError.Range
+            ok (0#u32, r6)
+          else
+            let (n, r6) ← codec.suffix r5 data 1#u32 1#u32
+            let (n1, r7) ← codec.suffix r6 data n 3#u32
+            let (n2, r8) ← codec.suffix r7 data n1 15#u32
+            codec.suffix r8 data n2 30#u32
+        else
+          let (n, r5) ← codec.suffix r4 data 1#u32 3#u32
+          let (n1, r6) ← codec.suffix r5 data n 15#u32
+          codec.suffix r6 data n1 30#u32
+      else
+        let (n, r4) ← codec.suffix r3 data 1#u32 15#u32
+        codec.suffix r4 data n 30#u32
+    else codec.suffix r2 data 1#u32 30#u32
+
+/-- [simplicity_core::codec::decode_natural]:
+    Source: 'crates/core/src/codec.rs', lines 219:0-225:1
+    Visibility: public -/
+def codec.decode_natural
+  (r : codec.BitReader) (data : Slice Std.U8) :
+  RustM ((core.result.Result Std.U32 codec.CodecError) × codec.BitReader)
+  := do
+  let (n, r1) ← codec.natural r data
+  match r1.error with
+  | core.option.Option.None => ok (core.result.Result.Ok n, r1)
+  | core.option.Option.Some e => ok (core.result.Result.Err e, r1)
+
+/-- [simplicity_core::codec::log2]: loop body 0:
+    Source: 'crates/core/src/codec.rs', lines 229:4-235:5 -/
+@[rust_loop_body]
+def codec.log2_loop.body
+  (n : Std.U32) (left : Std.U32) :
+  RustM (ControlFlow (Std.U32 × Std.U32) Std.U32)
+  := do
+  if left > 0#u32
+  then
+    if n < 2#u32
+    then ok (done left)
+    else
+      let n1 ← n >>> 1#u32
+      let left1 ← left - 1#u32
+      ok (cont (n1, left1))
+  else ok (done left)
+
+/-- [simplicity_core::codec::log2]: loop 0:
+    Source: 'crates/core/src/codec.rs', lines 229:4-235:5 -/
+@[rust_loop]
+def codec.log2_loop (n : Std.U32) (left : Std.U32) : RustM Std.U32 := do
+  loop
+    (fun (n1, left1) => codec.log2_loop.body n1 left1)
+    (n, left)
+
+/-- [simplicity_core::codec::log2]:
+    Source: 'crates/core/src/codec.rs', lines 227:0-237:1 -/
+def codec.log2 (n : Std.U32) : RustM Std.U32 := do
+  let left ← codec.log2_loop n 31#u32
+  core.num.U32.wrapping_sub 31#u32 left
+
+/-- [simplicity_core::codec::emit_nat]:
+    Source: 'crates/core/src/codec.rs', lines 239:0-261:1 -/
+def codec.emit_nat
+  (w : codec.BitWriter) (data : Slice Std.U8) (n : Std.U32) :
+  RustM (codec.BitWriter × (Slice Std.U8))
+  := do
+  let a ← codec.log2 n
+  let b ← codec.log2 a
+  let c ← codec.log2 b
+  let d ← codec.log2 c
+  let (w1, data1) ←
+    if a != 0#u32
+    then codec.BitWriter.put w data 1#u32 1#u32
+    else ok (w, data)
+  let (w2, data2) ←
+    if b != 0#u32
+    then codec.BitWriter.put w1 data1 1#u32 1#u32
+    else ok (w1, data1)
+  let (w3, data3) ←
+    if c != 0#u32
+    then codec.BitWriter.put w2 data2 1#u32 1#u32
+    else ok (w2, data2)
+  let (w4, data4) ←
+    if d != 0#u32
+    then codec.BitWriter.put w3 data3 1#u32 1#u32
+    else ok (w3, data3)
+  let (w5, data5) ← codec.BitWriter.put w4 data4 0#u32 1#u32
+  let (w6, data6) ← codec.BitWriter.put w5 data5 c d
+  let (w7, data7) ← codec.BitWriter.put w6 data6 b c
+  let (w8, data8) ← codec.BitWriter.put w7 data7 a b
+  codec.BitWriter.put w8 data8 n a
+
+/-- [simplicity_core::codec::encode_natural]:
+    Source: 'crates/core/src/codec.rs', lines 263:0-273:1
+    Visibility: public -/
+def codec.encode_natural
+  (w : codec.BitWriter) (data : Slice Std.U8) (n : Std.U32) :
+  RustM ((core.result.Result Unit codec.CodecError) × codec.BitWriter ×
+    (Slice Std.U8))
+  := do
+  if n = 0#u32
+  then ok (core.result.Result.Err codec.CodecError.Range, w, data)
+  else
+    if n > 2147483647#u32
+    then ok (core.result.Result.Err codec.CodecError.Range, w, data)
+    else
+      let (w1, data1) ← codec.emit_nat w data n
+      if w1.full
+      then ok (core.result.Result.Err codec.CodecError.Workspace, w1, data1)
+      else ok (core.result.Result.Ok (), w1, data1)
+
+/-- [simplicity_core::codec::PATHS]
+    Source: 'crates/core/src/codec.rs', lines 279:0-326:2 -/
+@[global_simps, irreducible]
+def codec.PATHS : Array Std.U32 368#usize :=
+  Array.make 368#usize [
+    136314880#u32, 138444938#u32, 138510475#u32, 138543244#u32, 138576013#u32,
+    138608782#u32, 140542095#u32, 140607632#u32, 140640401#u32, 140673170#u32,
+    140705939#u32, 142639237#u32, 142704774#u32, 142737543#u32, 142770312#u32,
+    142803081#u32, 144736364#u32, 144801901#u32, 144834670#u32, 144867332#u32,
+    144900207#u32, 146833520#u32, 146899057#u32, 146931826#u32, 146964485#u32,
+    146997363#u32, 148930676#u32, 148996213#u32, 149028982#u32, 149061638#u32,
+    149094519#u32, 151027832#u32, 151093369#u32, 151126138#u32, 151158792#u32,
+    151191675#u32, 153124988#u32, 153190525#u32, 153223294#u32, 153256063#u32,
+    153288832#u32, 155222145#u32, 155287682#u32, 155320451#u32, 155353095#u32,
+    155385988#u32, 157319320#u32, 157384857#u32, 157417626#u32, 157450395#u32,
+    157483164#u32, 159482004#u32, 159514773#u32, 159547542#u32, 159580311#u32,
+    161513574#u32, 161579111#u32, 161611880#u32, 161644547#u32, 161677417#u32,
+    161743157#u32, 163612317#u32, 163612832#u32, 163613348#u32, 163613865#u32,
+    163644574#u32, 163645089#u32, 163645605#u32, 163646122#u32, 163676831#u32,
+    163677346#u32, 163677862#u32, 163678379#u32, 163709603#u32, 163710119#u32,
+    163710636#u32, 163742376#u32, 163742893#u32, 163775150#u32, 165709487#u32,
+    165710002#u32, 165710518#u32, 165711035#u32, 165741744#u32, 165742259#u32,
+    165742775#u32, 165743292#u32, 165774001#u32, 165774516#u32, 165775032#u32,
+    165775549#u32, 165806773#u32, 165807289#u32, 165807806#u32, 165839546#u32,
+    165840063#u32, 165872320#u32, 167806657#u32, 167807172#u32, 167807688#u32,
+    167808205#u32, 167838914#u32, 167839429#u32, 167839945#u32, 167840462#u32,
+    167871171#u32, 167871686#u32, 167872202#u32, 167872719#u32, 167903943#u32,
+    167904459#u32, 167904976#u32, 167936716#u32, 167937233#u32, 167969490#u32,
+    169903827#u32, 169904342#u32, 169904858#u32, 169905375#u32, 169936084#u32,
+    169936599#u32, 169937115#u32, 169937632#u32, 169968341#u32, 169968856#u32,
+    169969372#u32, 169969889#u32, 170001113#u32, 170001629#u32, 170002146#u32,
+    170033886#u32, 170034403#u32, 170066660#u32, 172000997#u32, 172001510#u32,
+    172002023#u32, 172002536#u32, 172098281#u32, 172098794#u32, 172099307#u32,
+    172131052#u32, 172131565#u32, 172163822#u32, 174098159#u32, 174098672#u32,
+    174099185#u32, 174099698#u32, 174195443#u32, 174195956#u32, 174196469#u32,
+    174228214#u32, 174228727#u32, 174260984#u32, 176195341#u32, 176195854#u32,
+    176196367#u32, 176196880#u32, 176292625#u32, 176293138#u32, 176293651#u32,
+    176325396#u32, 176325909#u32, 176358166#u32, 178292473#u32, 178292986#u32,
+    178293499#u32, 178294012#u32, 178389757#u32, 178390270#u32, 178390783#u32,
+    178422528#u32, 178423041#u32, 178455298#u32, 180389635#u32, 180390148#u32,
+    180390661#u32, 180391174#u32, 180486919#u32, 180487432#u32, 180487945#u32,
+    180519690#u32, 180520203#u32, 180552460#u32, 182584087#u32, 182584600#u32,
+    182585113#u32, 182616858#u32, 182617371#u32, 182649628#u32, 184647969#u32,
+    184680738#u32, 184713507#u32, 184746276#u32, 186745129#u32, 186777898#u32,
+    186810667#u32, 186843436#u32, 188842269#u32, 188875038#u32, 188907807#u32,
+    188940576#u32, 190939429#u32, 190972198#u32, 191004967#u32, 191037736#u32,
+    193036589#u32, 193069358#u32, 193102127#u32, 193134896#u32, 195133745#u32,
+    195166514#u32, 195199283#u32, 195232052#u32, 270630981#u32, 270663750#u32,
+    270696519#u32, 270729288#u32, 272728078#u32, 272760847#u32, 272793602#u32,
+    272826384#u32, 274825227#u32, 274857996#u32, 274890753#u32, 274923533#u32,
+    276922425#u32, 276955194#u32, 276987963#u32, 277020732#u32, 279019573#u32,
+    279052342#u32, 279085111#u32, 279117880#u32, 283213845#u32, 283246614#u32,
+    283279383#u32, 283312152#u32, 285310993#u32, 285343762#u32, 285376531#u32,
+    285409300#u32, 287408177#u32, 287440946#u32, 287473715#u32, 287506484#u32,
+    289505345#u32, 289538114#u32, 289570883#u32, 289603652#u32, 291602493#u32,
+    291635262#u32, 291668031#u32, 291700800#u32, 293699613#u32, 293732382#u32,
+    293765151#u32, 293797920#u32, 295796761#u32, 295829530#u32, 295862299#u32,
+    295895068#u32, 297893961#u32, 297926730#u32, 297959499#u32, 297992268#u32,
+    299991117#u32, 300023886#u32, 300056655#u32, 300089424#u32, 302088273#u32,
+    302121042#u32, 302153811#u32, 302186580#u32, 304185429#u32, 304218198#u32,
+    304250967#u32, 304283736#u32, 306282585#u32, 306315354#u32, 306348123#u32,
+    306380892#u32, 308379741#u32, 308412510#u32, 308445279#u32, 308478048#u32,
+    310476897#u32, 310509666#u32, 310542435#u32, 310575204#u32, 312672357#u32,
+    314671137#u32, 314703906#u32, 314736675#u32, 314769444#u32, 316768293#u32,
+    316801062#u32, 316833831#u32, 316866600#u32, 318865449#u32, 318898218#u32,
+    318930987#u32, 318963756#u32, 320962605#u32, 320995374#u32, 321028143#u32,
+    321060912#u32, 404783114#u32, 404815881#u32, 404849463#u32, 404849976#u32,
+    404850489#u32, 404851002#u32, 404851515#u32, 404852028#u32, 404852541#u32,
+    404853054#u32, 404853567#u32, 404854080#u32, 404881729#u32, 404914498#u32,
+    404947254#u32, 539001197#u32, 541065574#u32, 543195500#u32, 545292651#u32,
+    547357031#u32, 549454184#u32, 551551318#u32, 553648472#u32, 555745625#u32,
+    557842778#u32, 559939931#u32, 562037084#u32, 564134237#u32, 566231390#u32,
+    568328535#u32, 570425695#u32, 572522848#u32, 574620001#u32, 576717154#u32,
+    578814307#u32, 580911460#u32, 583008613#u32, 585105742#u32, 587202895#u32,
+    589300048#u32, 591397201#u32, 593494354#u32, 595591507#u32, 597688660#u32,
+    599785813#u32, 610271556#u32, 612368709#u32, 614465862#u32, 616563015#u32,
+    618660168#u32, 620757321#u32, 622854474#u32, 624951627#u32, 627048780#u32,
+    629145933#u32, 633340266#u32, 635437417#u32, 673186159#u32, 675283310#u32,
+    941621354#u32, 943718507#u32, 945815875#u32
+    ]
+
+/-- [simplicity_core::codec::BY_ID]
+    Source: 'crates/core/src/codec.rs', lines 329:0-353:2 -/
+@[global_simps, irreducible]
+def codec.BY_ID : Array Std.U16 368#usize :=
+  Array.make 368#usize [
+    0#u16, 223#u16, 219#u16, 58#u16, 19#u16, 24#u16, 29#u16, 44#u16, 34#u16,
+    307#u16, 306#u16, 221#u16, 222#u16, 224#u16, 217#u16, 218#u16, 220#u16,
+    237#u16, 238#u16, 239#u16, 240#u16, 233#u16, 234#u16, 235#u16, 236#u16,
+    257#u16, 258#u16, 259#u16, 260#u16, 253#u16, 254#u16, 255#u16, 256#u16,
+    290#u16, 291#u16, 292#u16, 293#u16, 294#u16, 295#u16, 296#u16, 297#u16,
+    298#u16, 299#u16, 300#u16, 301#u16, 302#u16, 303#u16, 304#u16, 305#u16,
+    241#u16, 242#u16, 243#u16, 244#u16, 229#u16, 230#u16, 231#u16, 232#u16,
+    225#u16, 226#u16, 227#u16, 228#u16, 249#u16, 250#u16, 251#u16, 252#u16,
+    245#u16, 246#u16, 247#u16, 248#u16, 213#u16, 214#u16, 215#u16, 216#u16,
+    261#u16, 262#u16, 263#u16, 264#u16, 265#u16, 266#u16, 267#u16, 268#u16,
+    269#u16, 270#u16, 271#u16, 272#u16, 273#u16, 274#u16, 275#u16, 276#u16,
+    277#u16, 278#u16, 279#u16, 280#u16, 281#u16, 282#u16, 283#u16, 284#u16,
+    285#u16, 286#u16, 287#u16, 288#u16, 289#u16, 55#u16, 56#u16, 57#u16,
+    59#u16, 365#u16, 366#u16, 16#u16, 17#u16, 18#u16, 20#u16, 21#u16, 22#u16,
+    23#u16, 25#u16, 26#u16, 27#u16, 28#u16, 30#u16, 31#u16, 32#u16, 33#u16,
+    35#u16, 36#u16, 37#u16, 38#u16, 39#u16, 40#u16, 41#u16, 42#u16, 43#u16,
+    45#u16, 11#u16, 12#u16, 13#u16, 14#u16, 15#u16, 1#u16, 2#u16, 3#u16, 4#u16,
+    5#u16, 6#u16, 7#u16, 8#u16, 9#u16, 10#u16, 51#u16, 52#u16, 53#u16, 54#u16,
+    46#u16, 47#u16, 48#u16, 49#u16, 50#u16, 61#u16, 65#u16, 69#u16, 62#u16,
+    66#u16, 70#u16, 73#u16, 63#u16, 67#u16, 71#u16, 74#u16, 76#u16, 64#u16,
+    68#u16, 72#u16, 75#u16, 77#u16, 78#u16, 79#u16, 83#u16, 87#u16, 80#u16,
+    84#u16, 88#u16, 91#u16, 81#u16, 85#u16, 89#u16, 92#u16, 94#u16, 82#u16,
+    86#u16, 90#u16, 93#u16, 95#u16, 96#u16, 97#u16, 101#u16, 105#u16, 98#u16,
+    102#u16, 106#u16, 109#u16, 99#u16, 103#u16, 107#u16, 110#u16, 112#u16,
+    100#u16, 104#u16, 108#u16, 111#u16, 113#u16, 114#u16, 115#u16, 119#u16,
+    123#u16, 116#u16, 120#u16, 124#u16, 127#u16, 117#u16, 121#u16, 125#u16,
+    128#u16, 130#u16, 118#u16, 122#u16, 126#u16, 129#u16, 131#u16, 132#u16,
+    133#u16, 134#u16, 135#u16, 136#u16, 137#u16, 138#u16, 139#u16, 140#u16,
+    141#u16, 142#u16, 143#u16, 144#u16, 145#u16, 146#u16, 147#u16, 148#u16,
+    149#u16, 150#u16, 151#u16, 152#u16, 163#u16, 164#u16, 165#u16, 166#u16,
+    167#u16, 168#u16, 169#u16, 170#u16, 171#u16, 172#u16, 173#u16, 174#u16,
+    175#u16, 176#u16, 177#u16, 178#u16, 179#u16, 180#u16, 181#u16, 182#u16,
+    153#u16, 154#u16, 155#u16, 156#u16, 157#u16, 158#u16, 159#u16, 160#u16,
+    161#u16, 162#u16, 183#u16, 184#u16, 185#u16, 186#u16, 187#u16, 188#u16,
+    197#u16, 198#u16, 199#u16, 200#u16, 189#u16, 190#u16, 191#u16, 192#u16,
+    201#u16, 202#u16, 203#u16, 204#u16, 193#u16, 194#u16, 195#u16, 196#u16,
+    205#u16, 206#u16, 207#u16, 208#u16, 209#u16, 210#u16, 211#u16, 212#u16,
+    60#u16, 320#u16, 308#u16, 309#u16, 310#u16, 311#u16, 312#u16, 313#u16,
+    314#u16, 315#u16, 316#u16, 317#u16, 318#u16, 319#u16, 367#u16, 351#u16,
+    352#u16, 353#u16, 354#u16, 355#u16, 356#u16, 357#u16, 358#u16, 359#u16,
+    360#u16, 343#u16, 344#u16, 345#u16, 346#u16, 347#u16, 348#u16, 349#u16,
+    350#u16, 327#u16, 335#u16, 328#u16, 329#u16, 330#u16, 331#u16, 332#u16,
+    333#u16, 334#u16, 336#u16, 337#u16, 338#u16, 339#u16, 340#u16, 341#u16,
+    342#u16, 322#u16, 325#u16, 326#u16, 362#u16, 361#u16, 324#u16, 323#u16,
+    321#u16, 364#u16, 363#u16
+    ]
+
+/-- [simplicity_core::codec::path_at]:
+    Source: 'crates/core/src/codec.rs', lines 355:0-361:1 -/
+def codec.path_at (i : Std.U32) : RustM Std.U32 := do
+  let i1 ← lift (UScalar.cast .Usize i)
+  let s ← lift (Array.to_slice codec.PATHS)
+  let i2 ← core.slice.Slice.len s
+  if i1 < i2
+  then let i3 ← lift (UScalar.cast .Usize i)
+       Array.index_usize codec.PATHS i3
+  else ok core.num.U32.MAX
+
+/-- [simplicity_core::codec::lower_bound]: loop body 0:
+    Source: 'crates/core/src/codec.rs', lines 367:4-378:5 -/
+@[rust_loop_body]
+def codec.lower_bound_loop.body
+  («prefix» : Std.U32) (lo : Std.U32) (hi : Std.U32) (steps : Std.U32) :
+  RustM (ControlFlow (Std.U32 × Std.U32 × Std.U32) Std.U32)
+  := do
+  if steps > 0#u32
+  then
+    let steps1 ← steps - 1#u32
+    if lo >= hi
+    then ok (done lo)
+    else
+      let i ← core.num.U32.wrapping_add lo hi
+      let mid ← i >>> 1#u32
+      let i1 ← codec.path_at mid
+      if i1 < «prefix»
+      then
+        let lo1 ← core.num.U32.wrapping_add mid 1#u32
+        ok (cont (lo1, hi, steps1))
+      else ok (cont (lo, mid, steps1))
+  else ok (done lo)
+
+/-- [simplicity_core::codec::lower_bound]: loop 0:
+    Source: 'crates/core/src/codec.rs', lines 367:4-378:5 -/
+@[rust_loop]
+def codec.lower_bound_loop
+  («prefix» : Std.U32) (lo : Std.U32) (hi : Std.U32) (steps : Std.U32) :
+  RustM Std.U32
+  := do
+  loop
+    (fun (lo1, hi1, steps1) => codec.lower_bound_loop.body «prefix» lo1 hi1
+      steps1)
+    (lo, hi, steps)
+
+/-- [simplicity_core::codec::lower_bound]:
+    Source: 'crates/core/src/codec.rs', lines 363:0-380:1 -/
+def codec.lower_bound («prefix» : Std.U32) : RustM Std.U32 := do
+  let lo ← codec.lower_bound_loop «prefix» 0#u32 368#u32 9#u32
+  codec.path_at lo
+
+/-- [simplicity_core::codec::decode_core_jet_code]: loop body 0:
+    Source: 'crates/core/src/codec.rs', lines 395:4-413:5
+    Visibility: public -/
+@[rust_loop_body]
+def codec.decode_core_jet_code_loop.body
+  (data : Slice Std.U8) (r : codec.BitReader) («prefix» : Std.U32)
+  (depth : Std.U32) :
+  RustM (ControlFlow (codec.BitReader × Std.U32 × Std.U32) (codec.BitReader
+    × Std.U32))
+  := do
+  if depth > 0#u32
+  then
+    let depth1 ← depth - 1#u32
+    let (n, r1) ← codec.natural r data
+    if n > 63#u32
+    then
+      let r2 ← codec.BitReader.fail r1 codec.CodecError.Jet
+      ok (done (r2, 0#u32))
+    else
+      if depth1 = 3#u32
+      then
+        if n > 7#u32
+        then
+          let r2 ← codec.BitReader.fail r1 codec.CodecError.Jet
+          ok (done (r2, 0#u32))
+        else
+          let i ← core.num.U32.wrapping_mul depth1 6#u32
+          let i1 ← core.num.U32.wrapping_add i 9#u32
+          let shift ← lift (i1 &&& 31#u32)
+          let i2 ← n <<< shift
+          let prefix1 ← lift («prefix» ||| i2)
+          let row ← codec.lower_bound prefix1
+          let i3 ← row >>> shift
+          let i4 ← prefix1 >>> shift
+          if i3 != i4
+          then
+            let r2 ← codec.BitReader.fail r1 codec.CodecError.Jet
+            ok (done (r2, 0#u32))
+          else
+            let i5 ← lift (~~~ 511#u32)
+            let i6 ← lift (row &&& i5)
+            if i6 = prefix1
+            then let id ← lift (row &&& 511#u32)
+                 ok (done (r1, id))
+            else ok (cont (r1, prefix1, depth1))
+      else
+        let i ← core.num.U32.wrapping_mul depth1 6#u32
+        let i1 ← core.num.U32.wrapping_add i 9#u32
+        let shift ← lift (i1 &&& 31#u32)
+        let i2 ← n <<< shift
+        let prefix1 ← lift («prefix» ||| i2)
+        let row ← codec.lower_bound prefix1
+        let i3 ← row >>> shift
+        let i4 ← prefix1 >>> shift
+        if i3 != i4
+        then
+          let r2 ← codec.BitReader.fail r1 codec.CodecError.Jet
+          ok (done (r2, 0#u32))
+        else
+          let i5 ← lift (~~~ 511#u32)
+          let i6 ← lift (row &&& i5)
+          if i6 = prefix1
+          then let id ← lift (row &&& 511#u32)
+               ok (done (r1, id))
+          else ok (cont (r1, prefix1, depth1))
+  else ok (done (r, 0#u32))
+
+/-- [simplicity_core::codec::decode_core_jet_code]: loop 0:
+    Source: 'crates/core/src/codec.rs', lines 395:4-413:5
+    Visibility: public -/
+@[rust_loop]
+def codec.decode_core_jet_code_loop
+  (r : codec.BitReader) (data : Slice Std.U8) («prefix» : Std.U32)
+  (depth : Std.U32) :
+  RustM (codec.BitReader × Std.U32)
+  := do
+  loop
+    (fun (r1, prefix1, depth1) => codec.decode_core_jet_code_loop.body data r1
+      prefix1 depth1)
+    (r, «prefix», depth)
+
+/-- [simplicity_core::codec::decode_core_jet_code]:
+    Source: 'crates/core/src/codec.rs', lines 384:0-418:1
+    Visibility: public -/
+def codec.decode_core_jet_code
+  (r : codec.BitReader) (data : Slice Std.U8) (leading_zero : Bool) :
+  RustM ((core.result.Result Std.U32 codec.CodecError) × codec.BitReader)
+  := do
+  let r1 ←
+    if leading_zero
+    then
+      do
+      let (i, r2) ← codec.BitReader.bits r data 1#u32
+      if i != 0#u32
+      then codec.BitReader.fail r2 codec.CodecError.Jet
+      else ok r2
+    else ok r
+  let (r2, id) ← codec.decode_core_jet_code_loop r1 data 0#u32 4#u32
+  match r2.error with
+  | core.option.Option.None => ok (core.result.Result.Ok id, r2)
+  | core.option.Option.Some e => ok (core.result.Result.Err e, r2)
+
+/-- [simplicity_core::codec::encode_core_jet_code]: loop body 0:
+    Source: 'crates/core/src/codec.rs', lines 434:4-441:5
+    Visibility: public -/
+@[rust_loop_body]
+def codec.encode_core_jet_code_loop.body
+  (row : Std.U32) (w : codec.BitWriter) (data : Slice Std.U8) (depth : Std.U32)
+  :
+  RustM (ControlFlow (codec.BitWriter × (Slice Std.U8) × Std.U32)
+    (codec.BitWriter × (Slice Std.U8)))
+  := do
+  if depth > 0#u32
+  then
+    let depth1 ← depth - 1#u32
+    let i ← core.num.U32.wrapping_mul depth1 6#u32
+    let i1 ← core.num.U32.wrapping_add i 9#u32
+    let i2 ← lift (i1 &&& 31#u32)
+    let i3 ← row >>> i2
+    let n ← lift (i3 &&& 63#u32)
+    if n = 0#u32
+    then ok (done (w, data))
+    else
+      let (w1, data1) ← codec.emit_nat w data n
+      ok (cont (w1, data1, depth1))
+  else ok (done (w, data))
+
+/-- [simplicity_core::codec::encode_core_jet_code]: loop 0:
+    Source: 'crates/core/src/codec.rs', lines 434:4-441:5
+    Visibility: public -/
+@[rust_loop]
+def codec.encode_core_jet_code_loop
+  (w : codec.BitWriter) (data : Slice Std.U8) (row : Std.U32) (depth : Std.U32)
+  :
+  RustM (codec.BitWriter × (Slice Std.U8))
+  := do
+  loop
+    (fun (w1, data1, depth1) => codec.encode_core_jet_code_loop.body row w1
+      data1 depth1)
+    (w, data, depth)
+
+/-- [simplicity_core::codec::encode_core_jet_code]:
+    Source: 'crates/core/src/codec.rs', lines 420:0-447:1
+    Visibility: public -/
+def codec.encode_core_jet_code
+  (w : codec.BitWriter) (data : Slice Std.U8) (leading_zero : Bool)
+  (id : Std.U32) :
+  RustM ((core.result.Result Unit codec.CodecError) × codec.BitWriter ×
+    (Slice Std.U8))
+  := do
+  let i ← lift (UScalar.cast .Usize id)
+  let s ← lift (Array.to_slice codec.BY_ID)
+  let i1 ← core.slice.Slice.len s
+  if i >= i1
+  then ok (core.result.Result.Err codec.CodecError.Jet, w, data)
+  else
+    let i2 ← lift (UScalar.cast .Usize id)
+    let i3 ← Array.index_usize codec.BY_ID i2
+    let i4 ← lift (UScalar.cast .U32 i3)
+    let row ← codec.path_at i4
+    let (w1, data1) ←
+      if leading_zero
+      then codec.BitWriter.put w data 0#u32 1#u32
+      else ok (w, data)
+    let (w2, data2) ← codec.encode_core_jet_code_loop w1 data1 row 4#u32
+    if w2.full
+    then ok (core.result.Result.Err codec.CodecError.Workspace, w2, data2)
+    else ok (core.result.Result.Ok (), w2, data2)
+
+/-- [simplicity_core::codec::COMP]
+    Source: 'crates/core/src/codec.rs', lines 450:0-450:24
+    Visibility: public -/
+@[global_simps, irreducible] def codec.COMP : Std.U32 := 0#u32
+
+/-- [simplicity_core::codec::CASE]
+    Source: 'crates/core/src/codec.rs', lines 451:0-451:24
+    Visibility: public -/
+@[global_simps, irreducible] def codec.CASE : Std.U32 := 1#u32
+
+/-- [simplicity_core::codec::PAIR]
+    Source: 'crates/core/src/codec.rs', lines 452:0-452:24
+    Visibility: public -/
+@[global_simps, irreducible] def codec.PAIR : Std.U32 := 2#u32
+
+/-- [simplicity_core::codec::DISCONNECT]
+    Source: 'crates/core/src/codec.rs', lines 453:0-453:30
+    Visibility: public -/
+@[global_simps, irreducible] def codec.DISCONNECT : Std.U32 := 3#u32
+
+/-- [simplicity_core::codec::INJL]
+    Source: 'crates/core/src/codec.rs', lines 454:0-454:24
+    Visibility: public -/
+@[global_simps, irreducible] def codec.INJL : Std.U32 := 4#u32
+
+/-- [simplicity_core::codec::INJR]
+    Source: 'crates/core/src/codec.rs', lines 455:0-455:24
+    Visibility: public -/
+@[global_simps, irreducible] def codec.INJR : Std.U32 := 5#u32
+
+/-- [simplicity_core::codec::TAKE]
+    Source: 'crates/core/src/codec.rs', lines 456:0-456:24
+    Visibility: public -/
+@[global_simps, irreducible] def codec.TAKE : Std.U32 := 6#u32
+
+/-- [simplicity_core::codec::DROP]
+    Source: 'crates/core/src/codec.rs', lines 457:0-457:24
+    Visibility: public -/
+@[global_simps, irreducible] def codec.DROP : Std.U32 := 7#u32
+
+/-- [simplicity_core::codec::IDEN]
+    Source: 'crates/core/src/codec.rs', lines 458:0-458:24
+    Visibility: public -/
+@[global_simps, irreducible] def codec.IDEN : Std.U32 := 8#u32
+
+/-- [simplicity_core::codec::UNIT]
+    Source: 'crates/core/src/codec.rs', lines 459:0-459:24
+    Visibility: public -/
+@[global_simps, irreducible] def codec.UNIT : Std.U32 := 9#u32
+
+/-- [simplicity_core::codec::FAIL]
+    Source: 'crates/core/src/codec.rs', lines 460:0-460:25
+    Visibility: public -/
+@[global_simps, irreducible] def codec.FAIL : Std.U32 := 10#u32
+
+/-- [simplicity_core::codec::HIDDEN]
+    Source: 'crates/core/src/codec.rs', lines 461:0-461:27
+    Visibility: public -/
+@[global_simps, irreducible] def codec.HIDDEN : Std.U32 := 12#u32
+
+/-- [simplicity_core::codec::WITNESS]
+    Source: 'crates/core/src/codec.rs', lines 462:0-462:28
+    Visibility: public -/
+@[global_simps, irreducible] def codec.WITNESS : Std.U32 := 14#u32
+
+/-- [simplicity_core::codec::WORD]
+    Source: 'crates/core/src/codec.rs', lines 463:0-463:25
+    Visibility: public -/
+@[global_simps, irreducible] def codec.WORD : Std.U32 := 16#u32
+
+/-- [simplicity_core::codec::JET]
+    Source: 'crates/core/src/codec.rs', lines 464:0-464:24
+    Visibility: public -/
+@[global_simps, irreducible] def codec.JET : Std.U32 := 24#u32
+
+/-- [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::Mode}::clone]:
+    Source: 'crates/core/src/codec.rs', lines 466:9-466:14
+    Visibility: public -/
+def codec.Mode.Insts.CoreCloneClone.clone
+  (self : codec.Mode) : RustM codec.Mode := do
   ok self
 
-/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::Ctx8Op}]
-    Source: 'crates/core/src/jets/catalog.rs', lines 119:9-119:14 -/
+/-- Trait implementation: [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::Mode}]
+    Source: 'crates/core/src/codec.rs', lines 466:9-466:14 -/
 @[reducible]
-impl_def jets.catalog.Ctx8Op.Insts.CoreCloneClone : core.clone.Clone
-  jets.catalog.Ctx8Op := {
-  clone := jets.catalog.Ctx8Op.Insts.CoreCloneClone.clone
+impl_def codec.Mode.Insts.CoreCloneClone : core.clone.Clone codec.Mode := {
+  clone := codec.Mode.Insts.CoreCloneClone.clone
   clone_from := core.clone.Clone.clone_from.default
-    jets.catalog.Ctx8Op.Insts.CoreCloneClone
+    codec.Mode.Insts.CoreCloneClone
 }
 
-/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::marker::Copy for simplicity_core::jets::catalog::Ctx8Op}]
-    Source: 'crates/core/src/jets/catalog.rs', lines 119:16-119:20 -/
+/-- Trait implementation: [simplicity_core::codec::{impl core::marker::Copy for simplicity_core::codec::Mode}]
+    Source: 'crates/core/src/codec.rs', lines 466:16-466:20 -/
 @[reducible]
-def jets.catalog.Ctx8Op.Insts.CoreMarkerCopy : core.marker.Copy
-  jets.catalog.Ctx8Op := {
-  cloneCloneInst := jets.catalog.Ctx8Op.Insts.CoreCloneClone
+def codec.Mode.Insts.CoreMarkerCopy : core.marker.Copy codec.Mode := {
+  cloneCloneInst := codec.Mode.Insts.CoreCloneClone
 }
 
-/-- [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::WindowOp}::clone]:
-    Source: 'crates/core/src/jets/catalog.rs', lines 128:9-128:14
+/-- [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::WireNode}::clone]:
+    Source: 'crates/core/src/codec.rs', lines 475:9-475:14
     Visibility: public -/
-def jets.catalog.WindowOp.Insts.CoreCloneClone.clone
-  (self : jets.catalog.WindowOp) : RustM jets.catalog.WindowOp := do
+def codec.WireNode.Insts.CoreCloneClone.clone
+  (self : codec.WireNode) : RustM codec.WireNode := do
   ok self
 
-/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::WindowOp}]
-    Source: 'crates/core/src/jets/catalog.rs', lines 128:9-128:14 -/
+/-- Trait implementation: [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::WireNode}]
+    Source: 'crates/core/src/codec.rs', lines 475:9-475:14 -/
 @[reducible]
-impl_def jets.catalog.WindowOp.Insts.CoreCloneClone : core.clone.Clone
-  jets.catalog.WindowOp := {
-  clone := jets.catalog.WindowOp.Insts.CoreCloneClone.clone
+impl_def codec.WireNode.Insts.CoreCloneClone : core.clone.Clone codec.WireNode
+  := {
+  clone := codec.WireNode.Insts.CoreCloneClone.clone
   clone_from := core.clone.Clone.clone_from.default
-    jets.catalog.WindowOp.Insts.CoreCloneClone
+    codec.WireNode.Insts.CoreCloneClone
 }
 
-/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::marker::Copy for simplicity_core::jets::catalog::WindowOp}]
-    Source: 'crates/core/src/jets/catalog.rs', lines 128:16-128:20 -/
+/-- Trait implementation: [simplicity_core::codec::{impl core::marker::Copy for simplicity_core::codec::WireNode}]
+    Source: 'crates/core/src/codec.rs', lines 475:16-475:20 -/
 @[reducible]
-def jets.catalog.WindowOp.Insts.CoreMarkerCopy : core.marker.Copy
-  jets.catalog.WindowOp := {
-  cloneCloneInst := jets.catalog.WindowOp.Insts.CoreCloneClone
+def codec.WireNode.Insts.CoreMarkerCopy : core.marker.Copy codec.WireNode := {
+  cloneCloneInst := codec.WireNode.Insts.CoreCloneClone
 }
 
-/-- [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::ShiftOp}::clone]:
-    Source: 'crates/core/src/jets/catalog.rs', lines 140:9-140:14
+/-- [simplicity_core::codec::EMPTY_WIRE]
+    Source: 'crates/core/src/codec.rs', lines 483:0-487:2
     Visibility: public -/
-def jets.catalog.ShiftOp.Insts.CoreCloneClone.clone
-  (self : jets.catalog.ShiftOp) : RustM jets.catalog.ShiftOp := do
+@[global_simps, irreducible]
+def codec.EMPTY_WIRE : codec.WireNode :=
+  { tag := codec.UNIT, left := 0#u32, right := 0#u32 }
+
+/-- [simplicity_core::codec::digest]: loop body 0:
+    Source: 'crates/core/src/codec.rs', lines 492:4-498:5 -/
+@[rust_loop_body]
+def codec.digest_loop.body
+  (data : Slice Std.U8) (r : codec.BitReader) (d : Array Std.U8 32#usize)
+  (left : Std.U32) :
+  RustM (ControlFlow (codec.BitReader × (Array Std.U8 32#usize) × Std.U32)
+    (codec.BitReader × (Array Std.U8 32#usize)))
+  := do
+  if left > 0#u32
+  then
+    let left1 ← left - 1#u32
+    let i ← core.num.U32.wrapping_sub 31#u32 left1
+    let i1 ← lift (UScalar.cast .Usize i)
+    if i1 < 32#usize
+    then
+      let (i2, r1) ← codec.BitReader.bits r data 8#u32
+      let i3 ← lift (UScalar.cast .U8 i2)
+      let a ← Array.update d i1 i3
+      ok (cont (r1, a, left1))
+    else ok (cont (r, d, left1))
+  else ok (done (r, d))
+
+/-- [simplicity_core::codec::digest]: loop 0:
+    Source: 'crates/core/src/codec.rs', lines 492:4-498:5 -/
+@[rust_loop]
+def codec.digest_loop
+  (r : codec.BitReader) (data : Slice Std.U8) (d : Array Std.U8 32#usize)
+  (left : Std.U32) :
+  RustM (codec.BitReader × (Array Std.U8 32#usize))
+  := do
+  loop
+    (fun (r1, d1, left1) => codec.digest_loop.body data r1 d1 left1)
+    (r, d, left)
+
+/-- [simplicity_core::codec::digest]:
+    Source: 'crates/core/src/codec.rs', lines 489:0-503:1 -/
+def codec.digest
+  (r : codec.BitReader) (data : Slice Std.U8) :
+  RustM ((core.result.Result (Array Std.U8 32#usize) codec.CodecError) ×
+    codec.BitReader)
+  := do
+  let d := Array.repeat 32#usize 0#u8
+  let (r1, d1) ← codec.digest_loop r data d 32#u32
+  match r1.error with
+  | core.option.Option.None => ok (core.result.Result.Ok d1, r1)
+  | core.option.Option.Some e => ok (core.result.Result.Err e, r1)
+
+/-- [simplicity_core::codec::child]:
+    Source: 'crates/core/src/codec.rs', lines 505:0-511:1 -/
+def codec.child
+  (r : codec.BitReader) (data : Slice Std.U8) (i : Std.U32) :
+  RustM (Std.U32 × codec.BitReader)
+  := do
+  let (d, r1) ← codec.natural r data
+  let r2 ←
+    if d > i
+    then codec.BitReader.fail r1 codec.CodecError.Child
+    else ok r1
+  let i1 ← core.num.U32.wrapping_sub i d
+  ok (i1, r2)
+
+/-- [simplicity_core::codec::read_tag]:
+    Source: 'crates/core/src/codec.rs', lines 513:0-522:1 -/
+def codec.read_tag
+  (r : codec.BitReader) (data : Slice Std.U8) :
+  RustM (Std.U32 × codec.BitReader)
+  := do
+  let (i, r1) ← codec.BitReader.bits r data 2#u32
+  let tag ← i <<< 3#u32
+  if tag < codec.WORD
+  then
+    let (i1, r2) ← codec.BitReader.bits r1 data 2#u32
+    let i2 ← i1 <<< 1#u32
+    let tag1 ← lift (tag ||| i2)
+    if tag1 < codec.HIDDEN
+    then
+      let (i3, r3) ← codec.BitReader.bits r2 data 1#u32
+      let tag2 ← lift (tag1 ||| i3)
+      ok (tag2, r3)
+    else ok (tag1, r2)
+  else ok (tag, r1)
+
+/-- [simplicity_core::codec::decode_record]:
+    Source: 'crates/core/src/codec.rs', lines 524:0-586:1 -/
+def codec.decode_record
+  (r : codec.BitReader) (data : Slice Std.U8) (mode : codec.Mode)
+  (network : Bool) (i : Std.U32) (hidden : Slice (Array Std.U8 32#usize))
+  (used : Std.U32) :
+  RustM ((core.result.Result codec.WireNode codec.CodecError) ×
+    codec.BitReader × (Slice (Array Std.U8 32#usize)) × Std.U32)
+  := do
+  let (tag, r1) ← codec.read_tag r data
+  if 0#u32 <= tag
+  then
+    if tag <= 7#u32
+    then
+      let (left, r2) ← codec.child r1 data i
+      let (r3, right) ←
+        if tag <= codec.DISCONNECT
+        then do
+             let (right1, r4) ← codec.child r2 data i
+             ok (r4, right1)
+        else ok (r2, 0#u32)
+      match r3.error with
+      | core.option.Option.None =>
+        ok (core.result.Result.Ok { tag, left, right }, r3, hidden, used)
+      | core.option.Option.Some e =>
+        ok (core.result.Result.Err e, r3, hidden, used)
+    else
+      match tag with
+      | 24#uscalar =>
+        let (r2, r3) ← codec.decode_core_jet_code r1 data network
+        match r2 with
+        | core.result.Result.Ok id =>
+          match r3.error with
+          | core.option.Option.None =>
+            ok (core.result.Result.Ok
+              { tag := 24#u32, left := id, right := 0#u32 }, r3, hidden, used)
+          | core.option.Option.Some e =>
+            ok (core.result.Result.Err e, r3, hidden, used)
+        | core.result.Result.Err e =>
+          ok (core.result.Result.Err e, r3, hidden, used)
+      | 12#uscalar =>
+        let (r2, r3) ← codec.digest r1 data
+        match r2 with
+        | core.result.Result.Ok d =>
+          let i1 ← lift (UScalar.cast .Usize used)
+          let i2 ← core.slice.Slice.len hidden
+          if i1 < i2
+          then
+            let i3 ← lift (UScalar.cast .Usize used)
+            let (_, index_mut_back) ← Slice.index_mut_usize hidden i3
+            let used1 ← core.num.U32.wrapping_add used 1#u32
+            match r3.error with
+            | core.option.Option.None =>
+              let hidden1 := index_mut_back d
+              ok (core.result.Result.Ok
+                { tag := 12#u32, left := used, right := 0#u32 }, r3, hidden1,
+                used1)
+            | core.option.Option.Some e =>
+              let hidden1 := index_mut_back d
+              ok (core.result.Result.Err e, r3, hidden1, used1)
+          else
+            ok (core.result.Result.Err codec.CodecError.Workspace, r3, hidden,
+              used)
+        | core.result.Result.Err e =>
+          ok (core.result.Result.Err e, r3, hidden, used)
+      | 16#uscalar =>
+        let (r2, right, width) ←
+          if 16#u32 = codec.FAIL
+          then
+            do
+            let br ←
+              match mode with
+              | codec.Mode.Redeem =>
+                codec.BitReader.fail r1 codec.CodecError.FailCode
+              | codec.Mode.Expression => ok r1
+            ok (br, 0#u32, 512#u32)
+          else
+            do
+            let (i1, r3) ← codec.natural r1 data
+            let right1 ← core.num.U32.wrapping_sub i1 1#u32
+            let r4 ←
+              if right1 >= 32#u32
+              then codec.BitReader.fail r3 codec.CodecError.Range
+              else ok r3
+            let i2 ← lift (right1 &&& 31#u32)
+            let width1 ← 1#u32 <<< i2
+            ok (r4, right1, width1)
+        let (b, r3) ← codec.BitReader.reserve r2 width data
+        let (r4, left) ←
+          if b
+          then
+            do
+            let left1 ← lift (UScalar.cast .U32 r3.pos)
+            let i1 ← lift (UScalar.cast .U64 width)
+            let i2 ← core.num.U64.wrapping_add r3.pos i1
+            let i3 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+            let br ←
+              if i2 > i3
+              then
+                codec.BitReader.fail { r3 with pos := i2 }
+                  codec.CodecError.Offset
+              else ok { r3 with pos := i2 }
+            ok (br, left1)
+          else ok (r3, 0#u32)
+        match r4.error with
+        | core.option.Option.None =>
+          ok (core.result.Result.Ok { tag := 16#u32, left, right }, r4, hidden,
+            used)
+        | core.option.Option.Some e =>
+          ok (core.result.Result.Err e, r4, hidden, used)
+      | 10#uscalar =>
+        let (r2, right, width) ←
+          if 10#u32 = codec.FAIL
+          then
+            do
+            let br ←
+              match mode with
+              | codec.Mode.Redeem =>
+                codec.BitReader.fail r1 codec.CodecError.FailCode
+              | codec.Mode.Expression => ok r1
+            ok (br, 0#u32, 512#u32)
+          else
+            do
+            let (i1, r3) ← codec.natural r1 data
+            let right1 ← core.num.U32.wrapping_sub i1 1#u32
+            let r4 ←
+              if right1 >= 32#u32
+              then codec.BitReader.fail r3 codec.CodecError.Range
+              else ok r3
+            let i2 ← lift (right1 &&& 31#u32)
+            let width1 ← 1#u32 <<< i2
+            ok (r4, right1, width1)
+        let (b, r3) ← codec.BitReader.reserve r2 width data
+        let (r4, left) ←
+          if b
+          then
+            do
+            let left1 ← lift (UScalar.cast .U32 r3.pos)
+            let i1 ← lift (UScalar.cast .U64 width)
+            let i2 ← core.num.U64.wrapping_add r3.pos i1
+            let i3 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+            let br ←
+              if i2 > i3
+              then
+                codec.BitReader.fail { r3 with pos := i2 }
+                  codec.CodecError.Offset
+              else ok { r3 with pos := i2 }
+            ok (br, left1)
+          else ok (r3, 0#u32)
+        match r4.error with
+        | core.option.Option.None =>
+          ok (core.result.Result.Ok { tag := 10#u32, left, right }, r4, hidden,
+            used)
+        | core.option.Option.Some e =>
+          ok (core.result.Result.Err e, r4, hidden, used)
+      | 11#uscalar =>
+        let r2 ← codec.BitReader.fail r1 codec.CodecError.Reserved
+        match r2.error with
+        | core.option.Option.None =>
+          ok (core.result.Result.Ok
+            { tag := 11#u32, left := 0#u32, right := 0#u32 }, r2, hidden, used)
+        | core.option.Option.Some e =>
+          ok (core.result.Result.Err e, r2, hidden, used)
+      | _ =>
+        match r1.error with
+        | core.option.Option.None =>
+          ok (core.result.Result.Ok { tag, left := 0#u32, right := 0#u32 }, r1,
+            hidden, used)
+        | core.option.Option.Some e =>
+          ok (core.result.Result.Err e, r1, hidden, used)
+  else
+    match tag with
+    | 24#uscalar =>
+      let (r2, r3) ← codec.decode_core_jet_code r1 data network
+      match r2 with
+      | core.result.Result.Ok id =>
+        match r3.error with
+        | core.option.Option.None =>
+          ok (core.result.Result.Ok
+            { tag := 24#u32, left := id, right := 0#u32 }, r3, hidden, used)
+        | core.option.Option.Some e =>
+          ok (core.result.Result.Err e, r3, hidden, used)
+      | core.result.Result.Err e =>
+        ok (core.result.Result.Err e, r3, hidden, used)
+    | 12#uscalar =>
+      let (r2, r3) ← codec.digest r1 data
+      match r2 with
+      | core.result.Result.Ok d =>
+        let i1 ← lift (UScalar.cast .Usize used)
+        let i2 ← core.slice.Slice.len hidden
+        if i1 < i2
+        then
+          let i3 ← lift (UScalar.cast .Usize used)
+          let (_, index_mut_back) ← Slice.index_mut_usize hidden i3
+          let used1 ← core.num.U32.wrapping_add used 1#u32
+          match r3.error with
+          | core.option.Option.None =>
+            let hidden1 := index_mut_back d
+            ok (core.result.Result.Ok
+              { tag := 12#u32, left := used, right := 0#u32 }, r3, hidden1,
+              used1)
+          | core.option.Option.Some e =>
+            let hidden1 := index_mut_back d
+            ok (core.result.Result.Err e, r3, hidden1, used1)
+        else
+          ok (core.result.Result.Err codec.CodecError.Workspace, r3, hidden,
+            used)
+      | core.result.Result.Err e =>
+        ok (core.result.Result.Err e, r3, hidden, used)
+    | 16#uscalar =>
+      let (r2, right, width) ←
+        if 16#u32 = codec.FAIL
+        then
+          do
+          let br ←
+            match mode with
+            | codec.Mode.Redeem =>
+              codec.BitReader.fail r1 codec.CodecError.FailCode
+            | codec.Mode.Expression => ok r1
+          ok (br, 0#u32, 512#u32)
+        else
+          do
+          let (i1, r3) ← codec.natural r1 data
+          let right1 ← core.num.U32.wrapping_sub i1 1#u32
+          let r4 ←
+            if right1 >= 32#u32
+            then codec.BitReader.fail r3 codec.CodecError.Range
+            else ok r3
+          let i2 ← lift (right1 &&& 31#u32)
+          let width1 ← 1#u32 <<< i2
+          ok (r4, right1, width1)
+      let (b, r3) ← codec.BitReader.reserve r2 width data
+      let (r4, left) ←
+        if b
+        then
+          do
+          let left1 ← lift (UScalar.cast .U32 r3.pos)
+          let i1 ← lift (UScalar.cast .U64 width)
+          let i2 ← core.num.U64.wrapping_add r3.pos i1
+          let i3 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+          let br ←
+            if i2 > i3
+            then
+              codec.BitReader.fail { r3 with pos := i2 }
+                codec.CodecError.Offset
+            else ok { r3 with pos := i2 }
+          ok (br, left1)
+        else ok (r3, 0#u32)
+      match r4.error with
+      | core.option.Option.None =>
+        ok (core.result.Result.Ok { tag := 16#u32, left, right }, r4, hidden,
+          used)
+      | core.option.Option.Some e =>
+        ok (core.result.Result.Err e, r4, hidden, used)
+    | 10#uscalar =>
+      let (r2, right, width) ←
+        if 10#u32 = codec.FAIL
+        then
+          do
+          let br ←
+            match mode with
+            | codec.Mode.Redeem =>
+              codec.BitReader.fail r1 codec.CodecError.FailCode
+            | codec.Mode.Expression => ok r1
+          ok (br, 0#u32, 512#u32)
+        else
+          do
+          let (i1, r3) ← codec.natural r1 data
+          let right1 ← core.num.U32.wrapping_sub i1 1#u32
+          let r4 ←
+            if right1 >= 32#u32
+            then codec.BitReader.fail r3 codec.CodecError.Range
+            else ok r3
+          let i2 ← lift (right1 &&& 31#u32)
+          let width1 ← 1#u32 <<< i2
+          ok (r4, right1, width1)
+      let (b, r3) ← codec.BitReader.reserve r2 width data
+      let (r4, left) ←
+        if b
+        then
+          do
+          let left1 ← lift (UScalar.cast .U32 r3.pos)
+          let i1 ← lift (UScalar.cast .U64 width)
+          let i2 ← core.num.U64.wrapping_add r3.pos i1
+          let i3 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+          let br ←
+            if i2 > i3
+            then
+              codec.BitReader.fail { r3 with pos := i2 }
+                codec.CodecError.Offset
+            else ok { r3 with pos := i2 }
+          ok (br, left1)
+        else ok (r3, 0#u32)
+      match r4.error with
+      | core.option.Option.None =>
+        ok (core.result.Result.Ok { tag := 10#u32, left, right }, r4, hidden,
+          used)
+      | core.option.Option.Some e =>
+        ok (core.result.Result.Err e, r4, hidden, used)
+    | 11#uscalar =>
+      let r2 ← codec.BitReader.fail r1 codec.CodecError.Reserved
+      match r2.error with
+      | core.option.Option.None =>
+        ok (core.result.Result.Ok
+          { tag := 11#u32, left := 0#u32, right := 0#u32 }, r2, hidden, used)
+      | core.option.Option.Some e =>
+        ok (core.result.Result.Err e, r2, hidden, used)
+    | _ =>
+      match r1.error with
+      | core.option.Option.None =>
+        ok (core.result.Result.Ok { tag, left := 0#u32, right := 0#u32 }, r1,
+          hidden, used)
+      | core.option.Option.Some e =>
+        ok (core.result.Result.Err e, r1, hidden, used)
+
+/-- [simplicity_core::codec::check_edges]:
+    Source: 'crates/core/src/codec.rs', lines 588:0-608:1 -/
+def codec.check_edges
+  (wire : Slice codec.WireNode) (i : Std.U32) (n : codec.WireNode) :
+  RustM (core.result.Result Unit codec.CodecError)
+  := do
+  if n.tag >= codec.IDEN
+  then ok (core.result.Result.Ok ())
+  else
+    if n.left >= i
+    then ok (core.result.Result.Err codec.CodecError.Child)
+    else
+      let i1 ← lift (UScalar.cast .Usize n.left)
+      let i2 ← core.slice.Slice.len wire
+      if i1 >= i2
+      then ok (core.result.Result.Err codec.CodecError.Child)
+      else
+        let i3 ← lift (UScalar.cast .Usize n.left)
+        let wn ← Slice.index_usize wire i3
+        if n.tag <= codec.DISCONNECT
+        then
+          if n.right >= i
+          then ok (core.result.Result.Err codec.CodecError.Child)
+          else
+            let i4 ← lift (UScalar.cast .Usize n.right)
+            if i4 >= i2
+            then ok (core.result.Result.Err codec.CodecError.Child)
+            else
+              let i5 ← lift (UScalar.cast .Usize n.right)
+              let wn1 ← Slice.index_usize wire i5
+              if wn.tag = codec.HIDDEN
+              then
+                if n.tag != codec.CASE
+                then ok (core.result.Result.Err codec.CodecError.Hidden)
+                else
+                  if true = (wn1.tag = codec.HIDDEN)
+                  then ok (core.result.Result.Err codec.CodecError.Hidden)
+                  else ok (core.result.Result.Ok ())
+              else
+                if wn1.tag = codec.HIDDEN
+                then
+                  if n.tag != codec.CASE
+                  then ok (core.result.Result.Err codec.CodecError.Hidden)
+                  else
+                    if false = true
+                    then ok (core.result.Result.Err codec.CodecError.Hidden)
+                    else ok (core.result.Result.Ok ())
+                else ok (core.result.Result.Ok ())
+        else
+          if wn.tag = codec.HIDDEN
+          then
+            if n.tag != codec.CASE
+            then ok (core.result.Result.Err codec.CodecError.Hidden)
+            else
+              if true = false
+              then ok (core.result.Result.Err codec.CodecError.Hidden)
+              else ok (core.result.Result.Ok ())
+          else ok (core.result.Result.Ok ())
+
+/-- [simplicity_core::codec::canonical]: loop body 0:
+    Source: 'crates/core/src/codec.rs', lines 635:4-675:5 -/
+@[rust_loop_body]
+def codec.canonical_loop.body
+  (wire : Slice codec.WireNode) (count : Std.U32) (stack : Slice Std.U32)
+  (sp : Std.U32) (next : Std.U32) (steps : Std.U32) :
+  RustM (ControlFlow ((Slice Std.U32) × Std.U32 × Std.U32 × Std.U32)
+    ((core.result.Result Unit codec.CodecError) × (Slice Std.U32)))
+  := do
+  if steps > 0#u32
+  then
+    let steps1 ← steps - 1#u32
+    let i ← core.num.U32.wrapping_sub sp 1#u32
+    let top ← lift (UScalar.cast .Usize i)
+    let i1 ← core.slice.Slice.len stack
+    if top >= i1
+    then ok (done (core.result.Result.Err codec.CodecError.Order, stack))
+    else
+      let frame ← Slice.index_usize stack top
+      let i2 ← frame >>> 2#u32
+      let i3 ← lift (UScalar.cast .Usize i2)
+      let i4 ← core.slice.Slice.len wire
+      if i3 >= i4
+      then ok (done (core.result.Result.Err codec.CodecError.Order, stack))
+      else
+        let i5 ← lift (UScalar.cast .Usize i2)
+        let n ← Slice.index_usize wire i5
+        let edge ← lift (frame &&& 3#u32)
+        if edge = 0#u32
+        then
+          if n.tag < codec.IDEN
+          then
+            let i6 ← core.num.U32.wrapping_add frame 1#u32
+            let (_, index_mut_back) ← Slice.index_mut_usize stack top
+            let c ← if edge = 0#u32
+                      then ok n.left
+                      else ok n.right
+            if c >= i2
+            then
+              let s := index_mut_back i6
+              ok (done (core.result.Result.Err codec.CodecError.Child, s))
+            else
+              if c >= next
+              then
+                let i7 ← lift (UScalar.cast .Usize sp)
+                let stack1 := index_mut_back i6
+                let i8 ← core.slice.Slice.len stack1
+                if i7 >= i8
+                then
+                  ok (done (core.result.Result.Err codec.CodecError.Order,
+                    stack1))
+                else
+                  let i9 ← lift (UScalar.cast .Usize sp)
+                  let i10 ← c <<< 2#u32
+                  let s ← Slice.update stack1 i9 i10
+                  let sp1 ← core.num.U32.wrapping_add sp 1#u32
+                  ok (cont (s, sp1, next, steps1))
+              else let s := index_mut_back i6
+                   ok (cont (s, sp, next, steps1))
+          else
+            if edge = 1#u32
+            then
+              if n.tag <= codec.DISCONNECT
+              then
+                let i6 ← core.num.U32.wrapping_add frame 1#u32
+                let (_, index_mut_back) ← Slice.index_mut_usize stack top
+                let c ← if edge = 0#u32
+                          then ok n.left
+                          else ok n.right
+                if c >= i2
+                then
+                  let s := index_mut_back i6
+                  ok (done (core.result.Result.Err codec.CodecError.Child, s))
+                else
+                  if c >= next
+                  then
+                    let i7 ← lift (UScalar.cast .Usize sp)
+                    let stack1 := index_mut_back i6
+                    let i8 ← core.slice.Slice.len stack1
+                    if i7 >= i8
+                    then
+                      ok (done (core.result.Result.Err codec.CodecError.Order,
+                        stack1))
+                    else
+                      let i9 ← lift (UScalar.cast .Usize sp)
+                      let i10 ← c <<< 2#u32
+                      let s ← Slice.update stack1 i9 i10
+                      let sp1 ← core.num.U32.wrapping_add sp 1#u32
+                      ok (cont (s, sp1, next, steps1))
+                  else
+                    let s := index_mut_back i6
+                    ok (cont (s, sp, next, steps1))
+              else
+                if i2 != next
+                then
+                  ok (done (core.result.Result.Err codec.CodecError.Order,
+                    stack))
+                else
+                  let next1 ← core.num.U32.wrapping_add next 1#u32
+                  if i = 0#u32
+                  then
+                    if next1 = count
+                    then ok (done (core.result.Result.Ok (), stack))
+                    else
+                      ok (done (core.result.Result.Err codec.CodecError.Order,
+                        stack))
+                  else ok (cont (stack, i, next1, steps1))
+            else
+              if i2 != next
+              then
+                ok (done (core.result.Result.Err codec.CodecError.Order,
+                  stack))
+              else
+                let next1 ← core.num.U32.wrapping_add next 1#u32
+                if i = 0#u32
+                then
+                  if next1 = count
+                  then ok (done (core.result.Result.Ok (), stack))
+                  else
+                    ok (done (core.result.Result.Err codec.CodecError.Order,
+                      stack))
+                else ok (cont (stack, i, next1, steps1))
+        else
+          if edge = 1#u32
+          then
+            if n.tag <= codec.DISCONNECT
+            then
+              let i6 ← core.num.U32.wrapping_add frame 1#u32
+              let (_, index_mut_back) ← Slice.index_mut_usize stack top
+              let c ← if edge = 0#u32
+                        then ok n.left
+                        else ok n.right
+              if c >= i2
+              then
+                let s := index_mut_back i6
+                ok (done (core.result.Result.Err codec.CodecError.Child, s))
+              else
+                if c >= next
+                then
+                  let i7 ← lift (UScalar.cast .Usize sp)
+                  let stack1 := index_mut_back i6
+                  let i8 ← core.slice.Slice.len stack1
+                  if i7 >= i8
+                  then
+                    ok (done (core.result.Result.Err codec.CodecError.Order,
+                      stack1))
+                  else
+                    let i9 ← lift (UScalar.cast .Usize sp)
+                    let i10 ← c <<< 2#u32
+                    let s ← Slice.update stack1 i9 i10
+                    let sp1 ← core.num.U32.wrapping_add sp 1#u32
+                    ok (cont (s, sp1, next, steps1))
+                else let s := index_mut_back i6
+                     ok (cont (s, sp, next, steps1))
+            else
+              if i2 != next
+              then
+                ok (done (core.result.Result.Err codec.CodecError.Order,
+                  stack))
+              else
+                let next1 ← core.num.U32.wrapping_add next 1#u32
+                if i = 0#u32
+                then
+                  if next1 = count
+                  then ok (done (core.result.Result.Ok (), stack))
+                  else
+                    ok (done (core.result.Result.Err codec.CodecError.Order,
+                      stack))
+                else ok (cont (stack, i, next1, steps1))
+          else
+            if i2 != next
+            then
+              ok (done (core.result.Result.Err codec.CodecError.Order, stack))
+            else
+              let next1 ← core.num.U32.wrapping_add next 1#u32
+              if i = 0#u32
+              then
+                if next1 = count
+                then ok (done (core.result.Result.Ok (), stack))
+                else
+                  ok (done (core.result.Result.Err codec.CodecError.Order,
+                    stack))
+              else ok (cont (stack, i, next1, steps1))
+  else ok (done (core.result.Result.Err codec.CodecError.Order, stack))
+
+/-- [simplicity_core::codec::canonical]: loop 0:
+    Source: 'crates/core/src/codec.rs', lines 635:4-675:5 -/
+@[rust_loop]
+def codec.canonical_loop
+  (wire : Slice codec.WireNode) (count : Std.U32) (stack : Slice Std.U32)
+  (sp : Std.U32) (next : Std.U32) (steps : Std.U32) :
+  RustM ((core.result.Result Unit codec.CodecError) × (Slice Std.U32))
+  := do
+  loop
+    (fun (stack1, sp1, next1, steps1) => codec.canonical_loop.body wire count
+      stack1 sp1 next1 steps1)
+    (stack, sp, next, steps)
+
+/-- [simplicity_core::codec::canonical]:
+    Source: 'crates/core/src/codec.rs', lines 612:0-677:1 -/
+def codec.canonical
+  (wire : Slice codec.WireNode) (count : Std.U32) (stack : Slice Std.U32) :
+  RustM ((core.result.Result Unit codec.CodecError) × (Slice Std.U32))
+  := do
+  if count = 0#u32
+  then ok (core.result.Result.Err codec.CodecError.Range, stack)
+  else
+    if count > codec.DAG_LEN_MAX
+    then ok (core.result.Result.Err codec.CodecError.Range, stack)
+    else
+      let i ← lift (UScalar.cast .Usize count)
+      let i1 ← core.slice.Slice.len wire
+      if i > i1
+      then ok (core.result.Result.Err codec.CodecError.Workspace, stack)
+      else
+        let i2 ← lift (UScalar.cast .Usize count)
+        let i3 ← core.slice.Slice.len stack
+        if i2 > i3
+        then ok (core.result.Result.Err codec.CodecError.Workspace, stack)
+        else
+          let b ← core.slice.Slice.is_empty stack
+          if b
+          then ok (core.result.Result.Err codec.CodecError.Workspace, stack)
+          else
+            let root ← core.num.U32.wrapping_sub count 1#u32
+            let i4 ← lift (UScalar.cast .Usize root)
+            if i4 >= i1
+            then ok (core.result.Result.Err codec.CodecError.Workspace, stack)
+            else
+              let i5 ← lift (UScalar.cast .Usize root)
+              let wn ← Slice.index_usize wire i5
+              if wn.tag = codec.HIDDEN
+              then ok (core.result.Result.Err codec.CodecError.Hidden, stack)
+              else
+                let i6 ← root <<< 2#u32
+                let s ← Slice.update stack 0#usize i6
+                let steps ← core.num.U32.wrapping_mul count 3#u32
+                codec.canonical_loop wire count s 1#u32 0#u32 steps
+
+/-- [simplicity_core::codec::decode_wire_dag]: loop body 0:
+    Source: 'crates/core/src/codec.rs', lines 705:4-724:5
+    Visibility: public -/
+@[rust_loop_body]
+def codec.decode_wire_dag_loop.body
+  (data : Slice Std.U8) (mode : codec.Mode) (leading_zero : Bool)
+  (count : Std.U32) (wire : Slice codec.WireNode)
+  (hidden : Slice (Array Std.U8 32#usize)) (r : codec.BitReader)
+  (left : Std.U32) (used : Std.U32) :
+  RustM (ControlFlow ((Slice codec.WireNode) × (Slice (Array Std.U8 32#usize))
+    × codec.BitReader × Std.U32 × Std.U32) ((Slice codec.WireNode) × (Slice
+    (Array Std.U8 32#usize)) × codec.BitReader × Std.U32))
+  := do
+  if left > 0#u32
+  then
+    let i ← core.num.U32.wrapping_sub count left
+    let left1 ← left - 1#u32
+    let (r1, r2, hidden1, used1) ←
+      codec.decode_record r data mode leading_zero i hidden used
+    match r1 with
+    | core.result.Result.Ok n =>
+      let r3 ← codec.check_edges wire i n
+      match r3 with
+      | core.result.Result.Ok _ =>
+        let i1 ← lift (UScalar.cast .Usize i)
+        let i2 ← core.slice.Slice.len wire
+        if i1 >= i2
+        then
+          let r4 ← codec.BitReader.fail r2 codec.CodecError.Workspace
+          ok (done (wire, hidden1, r4, used1))
+        else
+          let i3 ← lift (UScalar.cast .Usize i)
+          let s ← Slice.update wire i3 n
+          ok (cont (s, hidden1, r2, left1, used1))
+      | core.result.Result.Err e =>
+        let r4 ← codec.BitReader.fail r2 e
+        ok (done (wire, hidden1, r4, used1))
+    | core.result.Result.Err e =>
+      let r3 ← codec.BitReader.fail r2 e
+      ok (done (wire, hidden1, r3, used1))
+  else ok (done (wire, hidden, r, used))
+
+/-- [simplicity_core::codec::decode_wire_dag]: loop 0:
+    Source: 'crates/core/src/codec.rs', lines 705:4-724:5
+    Visibility: public -/
+@[rust_loop]
+def codec.decode_wire_dag_loop
+  (data : Slice Std.U8) (mode : codec.Mode) (leading_zero : Bool)
+  (wire : Slice codec.WireNode) (hidden : Slice (Array Std.U8 32#usize))
+  (r : codec.BitReader) (count : Std.U32) (left : Std.U32) (used : Std.U32) :
+  RustM ((Slice codec.WireNode) × (Slice (Array Std.U8 32#usize)) ×
+    codec.BitReader × Std.U32)
+  := do
+  loop
+    (fun (wire1, hidden1, r1, left1, used1) => codec.decode_wire_dag_loop.body
+      data mode leading_zero count wire1 hidden1 r1 left1 used1)
+    (wire, hidden, r, left, used)
+
+/-- [simplicity_core::codec::decode_wire_dag]:
+    Source: 'crates/core/src/codec.rs', lines 681:0-735:1
+    Visibility: public -/
+def codec.decode_wire_dag
+  (data : Slice Std.U8) (mode : codec.Mode) (leading_zero : Bool)
+  (wire : Slice codec.WireNode) (hidden : Slice (Array Std.U8 32#usize))
+  (stack : Slice Std.U32) :
+  RustM ((core.result.Result (Std.U32 × Std.U32) codec.CodecError) × (Slice
+    codec.WireNode) × (Slice (Array Std.U8 32#usize)) × (Slice Std.U32))
+  := do
+  let r ← codec.BitReader.new 0#u64
+  let (r1, r2) ← codec.decode_natural r data
+  match r1 with
+  | core.result.Result.Ok n =>
+    if n = 0#u32
+    then
+      ok (core.result.Result.Err codec.CodecError.Range, wire, hidden, stack)
+    else
+      if n > codec.DAG_LEN_MAX
+      then
+        ok (core.result.Result.Err codec.CodecError.Range, wire, hidden, stack)
+      else
+        let i ← core.num.U32.wrapping_mul n 2#u32
+        let (b, r3) ← codec.BitReader.reserve r2 i data
+        if b
+        then
+          let i1 ← lift (UScalar.cast .Usize n)
+          let i2 ← core.slice.Slice.len wire
+          if i1 > i2
+          then
+            ok (core.result.Result.Err codec.CodecError.Workspace, wire,
+              hidden, stack)
+          else
+            let i3 ← lift (UScalar.cast .Usize n)
+            let i4 ← core.slice.Slice.len stack
+            if i3 > i4
+            then
+              ok (core.result.Result.Err codec.CodecError.Workspace, wire,
+                hidden, stack)
+            else
+              let (wire1, hidden1, r4, used) ←
+                codec.decode_wire_dag_loop data mode leading_zero wire hidden
+                  r3 n n 0#u32
+              match r4.error with
+              | core.option.Option.None =>
+                let (r5, stack1) ← codec.canonical wire1 n stack
+                match r5 with
+                | core.result.Result.Ok _ =>
+                  let r6 ← codec.BitReader.close r4 data
+                  match r6 with
+                  | core.result.Result.Ok _ =>
+                    ok (core.result.Result.Ok (n, used), wire1, hidden1,
+                      stack1)
+                  | core.result.Result.Err e =>
+                    ok (core.result.Result.Err e, wire1, hidden1, stack1)
+                | core.result.Result.Err e =>
+                  ok (core.result.Result.Err e, wire1, hidden1, stack1)
+              | core.option.Option.Some e =>
+                ok (core.result.Result.Err e, wire1, hidden1, stack)
+        else
+          ok (core.result.Result.Err codec.CodecError.Eof, wire, hidden, stack)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, wire, hidden, stack)
+
+/-- [simplicity_core::codec::copy_span]: loop body 0:
+    Source: 'crates/core/src/codec.rs', lines 748:4-754:5 -/
+@[rust_loop_body]
+def codec.copy_span_loop.body
+  (data : Slice Std.U8) (w : codec.BitWriter) (out : Slice Std.U8)
+  (width : Std.U32) (r : codec.BitReader) :
+  RustM (ControlFlow (codec.BitWriter × (Slice Std.U8) × Std.U32 ×
+    codec.BitReader) (codec.BitWriter × (Slice Std.U8)))
+  := do
+  if width > 0#u32
+  then
+    let width1 ← width - 1#u32
+    let (i, r1) ← codec.BitReader.bits r data 1#u32
+    let (w1, out1) ← codec.BitWriter.put w out i 1#u32
+    if w1.full
+    then ok (done (w1, out1))
+    else ok (cont (w1, out1, width1, r1))
+  else ok (done (w, out))
+
+/-- [simplicity_core::codec::copy_span]: loop 0:
+    Source: 'crates/core/src/codec.rs', lines 748:4-754:5 -/
+@[rust_loop]
+def codec.copy_span_loop
+  (w : codec.BitWriter) (out : Slice Std.U8) (data : Slice Std.U8)
+  (width : Std.U32) (r : codec.BitReader) :
+  RustM (codec.BitWriter × (Slice Std.U8))
+  := do
+  loop
+    (fun (w1, out1, width1, r1) => codec.copy_span_loop.body data w1 out1
+      width1 r1)
+    (w, out, width, r)
+
+/-- [simplicity_core::codec::copy_span]:
+    Source: 'crates/core/src/codec.rs', lines 737:0-760:1 -/
+def codec.copy_span
+  (w : codec.BitWriter) (out : Slice Std.U8) (data : Slice Std.U8)
+  (pos : Std.U32) (width : Std.U32) :
+  RustM ((core.result.Result Unit codec.CodecError) × codec.BitWriter ×
+    (Slice Std.U8))
+  := do
+  let i ← lift (UScalar.cast .U64 pos)
+  let r ← codec.BitReader.new i
+  let (b, r1) ← codec.BitReader.reserve r width data
+  if b
+  then
+    let (w1, out1) ← codec.copy_span_loop w out data width r1
+    if w1.full
+    then ok (core.result.Result.Err codec.CodecError.Workspace, w1, out1)
+    else ok (core.result.Result.Ok (), w1, out1)
+  else ok (core.result.Result.Err codec.CodecError.Eof, w, out)
+
+/-- [simplicity_core::codec::encode_record]:
+    Source: 'crates/core/src/codec.rs', lines 763:0-817:1 -/
+def codec.encode_record
+  (w : codec.BitWriter) (out : Slice Std.U8) (data : Slice Std.U8)
+  (hidden : Slice (Array Std.U8 32#usize)) (mode : codec.Mode) (network : Bool)
+  (i : Std.U32) (n : codec.WireNode) :
+  RustM ((core.result.Result Unit codec.CodecError) × codec.BitWriter ×
+    (Slice Std.U8))
+  := do
+  if 0#u32 <= n.tag
+  then
+    if n.tag <= 9#u32
+    then
+      let (w1, out1) ← codec.BitWriter.put w out n.tag 5#u32
+      let (w2, out2) ←
+        if n.tag < codec.IDEN
+        then
+          do
+          let i1 ← core.num.U32.wrapping_sub i n.left
+          codec.emit_nat w1 out1 i1
+        else ok (w1, out1)
+      let (w3, out3) ←
+        if n.tag <= codec.DISCONNECT
+        then
+          do
+          let i1 ← core.num.U32.wrapping_sub i n.right
+          codec.emit_nat w2 out2 i1
+        else ok (w2, out2)
+      if w3.full
+      then ok (core.result.Result.Err codec.CodecError.Workspace, w3, out3)
+      else ok (core.result.Result.Ok (), w3, out3)
+    else
+      match n.tag with
+      | 12#uscalar =>
+        let i1 ← lift (UScalar.cast .Usize n.left)
+        let i2 ← core.slice.Slice.len hidden
+        if i1 >= i2
+        then ok (core.result.Result.Err codec.CodecError.Workspace, w, out)
+        else
+          let (w1, out1) ← codec.BitWriter.put w out 6#u32 4#u32
+          let i3 ← lift (UScalar.cast .Usize n.left)
+          let a ← Slice.index_usize hidden i3
+          let s ← lift (Array.to_slice a)
+          codec.copy_span w1 out1 s 0#u32 256#u32
+      | 14#uscalar =>
+        let (w1, out1) ← codec.BitWriter.put w out 7#u32 4#u32
+        if w1.full
+        then ok (core.result.Result.Err codec.CodecError.Workspace, w1, out1)
+        else ok (core.result.Result.Ok (), w1, out1)
+      | 24#uscalar =>
+        let (w1, out1) ← codec.BitWriter.put w out 3#u32 2#u32
+        codec.encode_core_jet_code w1 out1 network n.left
+      | 16#uscalar =>
+        if n.right >= 32#u32
+        then ok (core.result.Result.Err codec.CodecError.Range, w, out)
+        else
+          let (w1, out1) ← codec.BitWriter.put w out 2#u32 2#u32
+          let i1 ← core.num.U32.wrapping_add n.right 1#u32
+          let (w2, out2) ← codec.emit_nat w1 out1 i1
+          let i2 ← lift (n.right &&& 31#u32)
+          let i3 ← 1#u32 <<< i2
+          codec.copy_span w2 out2 data n.left i3
+      | 10#uscalar =>
+        match mode with
+        | codec.Mode.Redeem =>
+          ok (core.result.Result.Err codec.CodecError.FailCode, w, out)
+        | codec.Mode.Expression =>
+          let (w1, out1) ← codec.BitWriter.put w out codec.FAIL 5#u32
+          codec.copy_span w1 out1 data n.left 512#u32
+      | _ => ok (core.result.Result.Err codec.CodecError.Reserved, w, out)
+  else
+    match n.tag with
+    | 12#uscalar =>
+      let i1 ← lift (UScalar.cast .Usize n.left)
+      let i2 ← core.slice.Slice.len hidden
+      if i1 >= i2
+      then ok (core.result.Result.Err codec.CodecError.Workspace, w, out)
+      else
+        let (w1, out1) ← codec.BitWriter.put w out 6#u32 4#u32
+        let i3 ← lift (UScalar.cast .Usize n.left)
+        let a ← Slice.index_usize hidden i3
+        let s ← lift (Array.to_slice a)
+        codec.copy_span w1 out1 s 0#u32 256#u32
+    | 14#uscalar =>
+      let (w1, out1) ← codec.BitWriter.put w out 7#u32 4#u32
+      if w1.full
+      then ok (core.result.Result.Err codec.CodecError.Workspace, w1, out1)
+      else ok (core.result.Result.Ok (), w1, out1)
+    | 24#uscalar =>
+      let (w1, out1) ← codec.BitWriter.put w out 3#u32 2#u32
+      codec.encode_core_jet_code w1 out1 network n.left
+    | 16#uscalar =>
+      if n.right >= 32#u32
+      then ok (core.result.Result.Err codec.CodecError.Range, w, out)
+      else
+        let (w1, out1) ← codec.BitWriter.put w out 2#u32 2#u32
+        let i1 ← core.num.U32.wrapping_add n.right 1#u32
+        let (w2, out2) ← codec.emit_nat w1 out1 i1
+        let i2 ← lift (n.right &&& 31#u32)
+        let i3 ← 1#u32 <<< i2
+        codec.copy_span w2 out2 data n.left i3
+    | 10#uscalar =>
+      match mode with
+      | codec.Mode.Redeem =>
+        ok (core.result.Result.Err codec.CodecError.FailCode, w, out)
+      | codec.Mode.Expression =>
+        let (w1, out1) ← codec.BitWriter.put w out codec.FAIL 5#u32
+        codec.copy_span w1 out1 data n.left 512#u32
+    | _ => ok (core.result.Result.Err codec.CodecError.Reserved, w, out)
+
+/-- [simplicity_core::codec::encode_wire_dag]: loop body 0:
+    Source: 'crates/core/src/codec.rs', lines 840:4-856:5
+    Visibility: public -/
+@[rust_loop_body]
+def codec.encode_wire_dag_loop.body
+  (wire : Slice codec.WireNode) (hidden : Slice (Array Std.U8 32#usize))
+  (data : Slice Std.U8) (mode : codec.Mode) (leading_zero : Bool)
+  (count : Std.U32) (out : Slice Std.U8) (w : codec.BitWriter) (left : Std.U32)
+  :
+  RustM (ControlFlow ((Slice Std.U8) × codec.BitWriter × Std.U32) ((Slice
+    Std.U8) × codec.BitWriter × (core.result.Result Unit codec.CodecError)))
+  := do
+  if left > 0#u32
+  then
+    let i ← core.num.U32.wrapping_sub count left
+    let left1 ← left - 1#u32
+    let i1 ← lift (UScalar.cast .Usize i)
+    let i2 ← core.slice.Slice.len wire
+    if i1 >= i2
+    then ok (done (out, w, core.result.Result.Err codec.CodecError.Workspace))
+    else
+      let i3 ← lift (UScalar.cast .Usize i)
+      let n ← Slice.index_usize wire i3
+      let status ← codec.check_edges wire i n
+      match status with
+      | core.result.Result.Ok _ =>
+        let (status1, w1, out1) ←
+          codec.encode_record w out data hidden mode leading_zero i n
+        match status1 with
+        | core.result.Result.Ok _ => ok (cont (out1, w1, left1))
+        | core.result.Result.Err _ => ok (done (out1, w1, status1))
+      | core.result.Result.Err _ => ok (done (out, w, status))
+  else ok (done (out, w, core.result.Result.Ok ()))
+
+/-- [simplicity_core::codec::encode_wire_dag]: loop 0:
+    Source: 'crates/core/src/codec.rs', lines 840:4-856:5
+    Visibility: public -/
+@[rust_loop]
+def codec.encode_wire_dag_loop
+  (wire : Slice codec.WireNode) (hidden : Slice (Array Std.U8 32#usize))
+  (data : Slice Std.U8) (mode : codec.Mode) (leading_zero : Bool)
+  (out : Slice Std.U8) (count : Std.U32) (w : codec.BitWriter) (left : Std.U32)
+  :
+  RustM ((Slice Std.U8) × codec.BitWriter × (core.result.Result Unit
+    codec.CodecError))
+  := do
+  loop
+    (fun (out1, w1, left1) => codec.encode_wire_dag_loop.body wire hidden data
+      mode leading_zero count out1 w1 left1)
+    (out, w, left)
+
+/-- [simplicity_core::codec::encode_wire_dag]:
+    Source: 'crates/core/src/codec.rs', lines 820:0-861:1
+    Visibility: public -/
+def codec.encode_wire_dag
+  (wire : Slice codec.WireNode) (hidden : Slice (Array Std.U8 32#usize))
+  (data : Slice Std.U8) (mode : codec.Mode) (leading_zero : Bool)
+  (stack : Slice Std.U32) (out : Slice Std.U8) :
+  RustM ((core.result.Result Std.U64 codec.CodecError) × (Slice Std.U32) ×
+    (Slice Std.U8))
+  := do
+  let i ← core.slice.Slice.len wire
+  let i1 ← lift (UScalar.cast .Usize codec.DAG_LEN_MAX)
+  if i > i1
+  then ok (core.result.Result.Err codec.CodecError.Range, stack, out)
+  else
+    let count ← lift (UScalar.cast .U32 i)
+    let (r, stack1) ← codec.canonical wire count stack
+    match r with
+    | core.result.Result.Ok _ =>
+      let w ← codec.BitWriter.new 0#u64
+      let (w1, out1) ← codec.emit_nat w out count
+      let (out2, w2, status) ←
+        codec.encode_wire_dag_loop wire hidden data mode leading_zero out1
+          count w1 count
+      match status with
+      | core.result.Result.Ok _ =>
+        let (r1, out3) ← codec.BitWriter.finish w2 out2
+        ok (r1, stack1, out3)
+      | core.result.Result.Err e => ok (core.result.Result.Err e, stack1, out2)
+    | core.result.Result.Err e => ok (core.result.Result.Err e, stack1, out)
+
+/-- [simplicity_core::sha256::compress_half]:
+    Source: 'crates/core/src/sha256.rs', lines 182:0-184:1
+    Visibility: public -/
+def sha256.compress_half
+  (iv : Array Std.U32 8#usize) (right : Array Std.U8 32#usize) :
+  RustM (Array Std.U32 8#usize)
+  := do
+  let a := Array.repeat 32#usize 0#u8
+  sha256.compress_2x32 iv a right
+
+/-- [simplicity_core::merkle::IDENTITY_IV]
+    Source: 'crates/core/src/merkle.rs', lines 106:0-108:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.IDENTITY_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    207339982#u32, 3371254149#u32, 238239272#u32, 3925983322#u32,
+    3326274352#u32, 3030280492#u32, 1454449339#u32, 1766442445#u32
+    ]
+
+/-- [simplicity_core::merkle::ihr_finalize]:
+    Source: 'crates/core/src/merkle.rs', lines 303:0-305:1
+    Visibility: public -/
+def merkle.ihr_finalize
+  (imr : Array Std.U8 32#usize) (a : Array Std.U8 32#usize)
+  (b : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a1 ← sha256.compress_half merkle.IDENTITY_IV imr
+  let a2 ← sha256.compress_2x32 a1 a b
+  sha256.state_to_bytes a2
+
+/-- [simplicity_core::sha256::compress_weight_then_32]: loop body 0:
+    Source: 'crates/core/src/sha256.rs', lines 193:4-196:5
+    Visibility: public -/
+@[rust_loop_body]
+def sha256.compress_weight_then_32_loop.body
+  (wb : Array Std.U8 8#usize) (left : Array Std.U8 32#usize) (i : Std.Usize) :
+  RustM (ControlFlow ((Array Std.U8 32#usize) × Std.Usize) (Array Std.U8
+    32#usize))
+  := do
+  if i < 8#usize
+  then
+    let i1 ← Array.index_usize wb i
+    let i2 ← 24#usize + i
+    let a ← Array.update left i2 i1
+    let i3 ← i + 1#usize
+    ok (cont (a, i3))
+  else ok (done left)
+
+/-- [simplicity_core::sha256::compress_weight_then_32]: loop 0:
+    Source: 'crates/core/src/sha256.rs', lines 193:4-196:5
+    Visibility: public -/
+@[rust_loop]
+def sha256.compress_weight_then_32_loop
+  (wb : Array Std.U8 8#usize) (left : Array Std.U8 32#usize) (i : Std.Usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  loop
+    (fun (left1, i1) => sha256.compress_weight_then_32_loop.body wb left1 i1)
+    (left, i)
+
+/-- [simplicity_core::sha256::compress_weight_then_32]:
+    Source: 'crates/core/src/sha256.rs', lines 189:0-198:1
+    Visibility: public -/
+def sha256.compress_weight_then_32
+  (iv : Array Std.U32 8#usize) (weight : Std.U64)
+  (right : Array Std.U8 32#usize) :
+  RustM (Array Std.U32 8#usize)
+  := do
+  let wb ← core.num.U64.to_be_bytes weight
+  let left := Array.repeat 32#usize 0#u8
+  let left1 ← sha256.compress_weight_then_32_loop wb left 0#usize
+  sha256.compress_2x32 iv left1 right
+
+/-- [simplicity_core::merkle::CMR_JET_IV]
+    Source: 'crates/core/src/merkle.rs', lines 100:0-102:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.CMR_JET_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    2503142952#u32, 3452594654#u32, 3365970456#u32, 3080446818#u32,
+    4148219567#u32, 1686050227#u32, 2330825064#u32, 373264923#u32
+    ]
+
+/-- [simplicity_core::merkle::cmr_jet]:
+    Source: 'crates/core/src/merkle.rs', lines 284:0-286:1
+    Visibility: public -/
+def merkle.cmr_jet
+  (weight_milli : Std.U64) (ihr : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a ← sha256.compress_weight_then_32 merkle.CMR_JET_IV weight_milli ihr
+  sha256.state_to_bytes a
+
+/-- [simplicity_core::merkle::CMR_PAIR_IV]
+    Source: 'crates/core/src/merkle.rs', lines 80:0-82:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.CMR_PAIR_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    2103340460#u32, 363938442#u32, 220597396#u32, 702277769#u32,
+    1704194847#u32, 1887840238#u32, 1974632174#u32, 4258287621#u32
+    ]
+
+/-- [simplicity_core::merkle::cmr_pair]:
+    Source: 'crates/core/src/merkle.rs', lines 259:0-261:1
+    Visibility: public -/
+def merkle.cmr_pair
+  (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a ← sha256.compress_2x32 merkle.CMR_PAIR_IV left right
+  sha256.state_to_bytes a
+
+/-- [simplicity_core::merkle::CMR_INJR_IV]
+    Source: 'crates/core/src/merkle.rs', lines 55:0-57:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.CMR_INJR_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    3608149454#u32, 2541189965#u32, 4264689055#u32, 4124055462#u32,
+    811433670#u32, 234074559#u32, 1831200790#u32, 870241471#u32
+    ]
+
+/-- [simplicity_core::merkle::cmr_injr]:
+    Source: 'crates/core/src/merkle.rs', lines 229:0-231:1
+    Visibility: public -/
+def merkle.cmr_injr
+  (child : Array Std.U8 32#usize) : RustM (Array Std.U8 32#usize) := do
+  let a ← sha256.compress_half merkle.CMR_INJR_IV child
+  sha256.state_to_bytes a
+
+/-- [simplicity_core::merkle::CMR_INJL_IV]
+    Source: 'crates/core/src/merkle.rs', lines 50:0-52:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.CMR_INJL_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    1424563480#u32, 3640139629#u32, 696695640#u32, 1201296619#u32,
+    1661900067#u32, 3063867475#u32, 696307797#u32, 1478053653#u32
+    ]
+
+/-- [simplicity_core::merkle::cmr_injl]:
+    Source: 'crates/core/src/merkle.rs', lines 223:0-225:1
+    Visibility: public -/
+def merkle.cmr_injl
+  (child : Array Std.U8 32#usize) : RustM (Array Std.U8 32#usize) := do
+  let a ← sha256.compress_half merkle.CMR_INJL_IV child
+  sha256.state_to_bytes a
+
+/-- [simplicity_core::merkle::CMR_UNIT_IV]
+    Source: 'crates/core/src/merkle.rs', lines 40:0-42:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.CMR_UNIT_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    3288993830#u32, 1064580788#u32, 369806319#u32, 473365412#u32,
+    3192755679#u32, 404395658#u32, 4272643756#u32, 612032503#u32
+    ]
+
+/-- [simplicity_core::merkle::cmr_unit]:
+    Source: 'crates/core/src/merkle.rs', lines 211:0-213:1
+    Visibility: public -/
+def merkle.cmr_unit : RustM (Array Std.U8 32#usize) := do
+  sha256.state_to_bytes merkle.CMR_UNIT_IV
+
+/-- [simplicity_core::merkle::TMR_PROD_IV]
+    Source: 'crates/core/src/merkle.rs', lines 34:0-36:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.TMR_PROD_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    2929273406#u32, 3765517302#u32, 425540524#u32, 452265383#u32,
+    700534087#u32, 2505634006#u32, 697708791#u32, 4204211960#u32
+    ]
+
+/-- [simplicity_core::merkle::tmr_prod]:
+    Source: 'crates/core/src/merkle.rs', lines 205:0-207:1
+    Visibility: public -/
+def merkle.tmr_prod
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a1 ← sha256.compress_2x32 merkle.TMR_PROD_IV a b
+  sha256.state_to_bytes a1
+
+/-- [simplicity_core::merkle::TMR_SUM_IV]
+    Source: 'crates/core/src/merkle.rs', lines 29:0-31:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.TMR_SUM_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    2450324867#u32, 3482762034#u32, 1930901007#u32, 1832572768#u32,
+    518982166#u32, 3713209452#u32, 777904991#u32, 1374653860#u32
+    ]
+
+/-- [simplicity_core::merkle::tmr_sum]:
+    Source: 'crates/core/src/merkle.rs', lines 199:0-201:1
+    Visibility: public -/
+def merkle.tmr_sum
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a1 ← sha256.compress_2x32 merkle.TMR_SUM_IV a b
+  sha256.state_to_bytes a1
+
+/-- [simplicity_core::merkle::TMR_UNIT_IV]
+    Source: 'crates/core/src/merkle.rs', lines 24:0-26:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.TMR_UNIT_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    1353944279#u32, 1685454729#u32, 690523132#u32, 3503939342#u32,
+    1243880458#u32, 1460164394#u32, 3529775402#u32, 1340505070#u32
+    ]
+
+/-- [simplicity_core::merkle::tmr_unit]:
+    Source: 'crates/core/src/merkle.rs', lines 193:0-195:1
+    Visibility: public -/
+def merkle.tmr_unit : RustM (Array Std.U8 32#usize) := do
+  sha256.state_to_bytes merkle.TMR_UNIT_IV
+
+/-- [simplicity_core::codec::word_cmr]: loop body 1:
+    Source: 'crates/core/src/codec.rs', lines 885:8-895:9
+    Visibility: public -/
+@[rust_loop_body]
+def codec.word_cmr_loop0_loop0.body
+  (tree : Array (Array Std.U8 32#usize) 32#usize) (i : Std.U32)
+  (h : Array Std.U8 32#usize) (levels : Std.U32) :
+  RustM (ControlFlow (Std.U32 × (Array Std.U8 32#usize) × Std.U32) ((Array
+    Std.U8 32#usize) × Std.U32))
+  := do
+  if levels > 0#u32
+  then
+    let i1 ← lift (i &&& 1#u32)
+    if i1 = 0#u32
+    then ok (done (h, levels))
+    else
+      let levels1 ← levels - 1#u32
+      let i2 ← core.num.U32.wrapping_sub 30#u32 levels1
+      let k ← lift (UScalar.cast .Usize i2)
+      let h1 ←
+        if k < 32#usize
+        then do
+             let a ← Array.index_usize tree k
+             merkle.cmr_pair a h
+        else ok h
+      let i3 ← i >>> 1#u32
+      ok (cont (i3, h1, levels1))
+  else ok (done (h, levels))
+
+/-- [simplicity_core::codec::word_cmr]: loop 1:
+    Source: 'crates/core/src/codec.rs', lines 885:8-895:9
+    Visibility: public -/
+@[rust_loop]
+def codec.word_cmr_loop0_loop0
+  (tree : Array (Array Std.U8 32#usize) 32#usize) (i : Std.U32)
+  (h : Array Std.U8 32#usize) (levels : Std.U32) :
+  RustM ((Array Std.U8 32#usize) × Std.U32)
+  := do
+  loop
+    (fun (i1, h1, levels1) => codec.word_cmr_loop0_loop0.body tree i1 h1
+      levels1)
+    (i, h, levels)
+
+/-- [simplicity_core::codec::word_cmr]: loop body 0:
+    Source: 'crates/core/src/codec.rs', lines 880:4-900:5
+    Visibility: public -/
+@[rust_loop_body]
+def codec.word_cmr_loop0.body
+  (word_bits : Slice Std.U8) (width : Std.U32) (zero : Array Std.U8 32#usize)
+  (one : Array Std.U8 32#usize) (r : codec.BitReader)
+  (tree : Array (Array Std.U8 32#usize) 32#usize) (left : Std.U32) :
+  RustM (ControlFlow (codec.BitReader × (Array (Array Std.U8 32#usize)
+    32#usize) × Std.U32) (Array (Array Std.U8 32#usize) 32#usize))
+  := do
+  if left > 0#u32
+  then
+    let i ← core.num.U32.wrapping_sub width left
+    let left1 ← left - 1#u32
+    let (i1, r1) ← codec.BitReader.bits r word_bits 1#u32
+    let h ← if i1 = 0#u32
+              then ok zero
+              else ok one
+    let (h1, levels) ← codec.word_cmr_loop0_loop0 tree i h 31#u32
+    let i2 ← core.num.U32.wrapping_sub 31#u32 levels
+    let j ← lift (UScalar.cast .Usize i2)
+    if j < 32#usize
+    then let a ← Array.update tree j h1
+         ok (cont (r1, a, left1))
+    else ok (cont (r1, tree, left1))
+  else ok (done tree)
+
+/-- [simplicity_core::codec::word_cmr]: loop 0:
+    Source: 'crates/core/src/codec.rs', lines 880:4-900:5
+    Visibility: public -/
+@[rust_loop]
+def codec.word_cmr_loop0
+  (word_bits : Slice Std.U8) (width : Std.U32) (r : codec.BitReader)
+  (zero : Array Std.U8 32#usize) (one : Array Std.U8 32#usize)
+  (tree : Array (Array Std.U8 32#usize) 32#usize) (left : Std.U32) :
+  RustM (Array (Array Std.U8 32#usize) 32#usize)
+  := do
+  loop
+    (fun (r1, tree1, left1) => codec.word_cmr_loop0.body word_bits width zero
+      one r1 tree1 left1)
+    (r, tree, left)
+
+/-- [simplicity_core::codec::word_cmr]: loop body 2:
+    Source: 'crates/core/src/codec.rs', lines 902:4-905:5
+    Visibility: public -/
+@[rust_loop_body]
+def codec.word_cmr_loop1.body
+  (t : Array Std.U8 32#usize) (depth : Std.U32) :
+  RustM (ControlFlow ((Array Std.U8 32#usize) × Std.U32) (Array Std.U8
+    32#usize))
+  := do
+  if depth > 0#u32
+  then
+    let depth1 ← depth - 1#u32
+    let t1 ← merkle.tmr_prod t t
+    ok (cont (t1, depth1))
+  else ok (done t)
+
+/-- [simplicity_core::codec::word_cmr]: loop 2:
+    Source: 'crates/core/src/codec.rs', lines 902:4-905:5
+    Visibility: public -/
+@[rust_loop]
+def codec.word_cmr_loop1
+  (t : Array Std.U8 32#usize) (depth : Std.U32) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  loop
+    (fun (t1, depth1) => codec.word_cmr_loop1.body t1 depth1)
+    (t, depth)
+
+/-- [simplicity_core::codec::word_cmr]:
+    Source: 'crates/core/src/codec.rs', lines 865:0-911:1
+    Visibility: public -/
+def codec.word_cmr
+  (n : Std.U32) (word_bits : Slice Std.U8) (bit_off : Std.U32) :
+  RustM (core.result.Result (Array Std.U8 32#usize) codec.CodecError)
+  := do
+  if n >= 32#u32
+  then ok (core.result.Result.Err codec.CodecError.Range)
+  else
+    let i ← lift (n &&& 31#u32)
+    let width ← 1#u32 <<< i
+    let i1 ← lift (UScalar.cast .U64 bit_off)
+    let r ← codec.BitReader.new i1
+    let (b, r1) ← codec.BitReader.reserve r width word_bits
+    if b
+    then
+      let u ← merkle.tmr_unit
+      let t ← merkle.tmr_sum u u
+      let a ← merkle.cmr_unit
+      let zero ← merkle.cmr_injl a
+      let one ← merkle.cmr_injr a
+      let a1 := Array.repeat 32#usize 0#u8
+      let tree := Array.repeat 32#usize a1
+      let tree1 ← codec.word_cmr_loop0 word_bits width r1 zero one tree width
+      let t1 ← codec.word_cmr_loop1 t n
+      let i2 ← lift (n &&& 31#u32)
+      let i3 ← lift (UScalar.cast .Usize i2)
+      let s ← Array.index_usize tree1 i3
+      let i4 ← lift (UScalar.cast .U64 width)
+      let a2 ← merkle.ihr_finalize s u t1
+      let a3 ← merkle.cmr_jet i4 a2
+      ok (core.result.Result.Ok a3)
+    else ok (core.result.Result.Err codec.CodecError.Eof)
+
+/-- [simplicity_core::codec::{simplicity_core::codec::BitHash}::push]:
+    Source: 'crates/core/src/codec.rs', lines 922:4-932:5 -/
+def codec.BitHash.push
+  (self : codec.BitHash) (bit : Std.U32) : RustM codec.BitHash := do
+  let i ← self.len >>> 3#u32
+  let i1 ← lift (i &&& 63#u32)
+  let i2 ← lift (UScalar.cast .Usize i1)
+  let a ←
+    if bit != 0#u32
+    then
+      if i2 < 64#usize
+      then
+        do
+        let i3 ← lift (UScalar.cast .U64 self.len)
+        let i4 ← codec.mask i3
+        let i5 ← Array.index_usize self.block i2
+        let i6 ← lift (i5 ||| i4)
+        Array.update self.block i2 i6
+      else ok self.block
+    else ok self.block
+  let i3 ← core.num.U32.wrapping_add self.len 1#u32
+  let i4 ← lift (i3 &&& 511#u32)
+  if i4 = 0#u32
+  then
+    let a1 ← sha256.compress self.state a
+    let a2 := Array.repeat 64#usize 0#u8
+    ok { state := a1, block := a2, len := i3 }
+  else ok { self with block := a, len := i3 }
+
+/-- [simplicity_core::codec::{simplicity_core::codec::BitHash}::finish]:
+    Source: 'crates/core/src/codec.rs', lines 934:4-947:5 -/
+def codec.BitHash.finish
+  (self : codec.BitHash) : RustM (Array Std.U8 32#usize) := do
+  let self1 ← codec.BitHash.push self 1#u32
+  let i ← lift (self.len &&& 511#u32)
+  let self2 ←
+    if i >= 448#u32
+    then
+      do
+      let i1 ← lift (self.len &&& 511#u32)
+      if i1 != 511#u32
+      then
+        let a ← sha256.compress self1.state self1.block
+        let a1 := Array.repeat 64#usize 0#u8
+        ok { self1 with state := a, block := a1 }
+      else ok self1
+    else ok self1
+  let b ← core.num.U32.to_be_bytes self.len
+  let i1 ← Array.index_usize b 0#usize
+  let a ← Array.update self2.block 60#usize i1
+  let i2 ← Array.index_usize b 1#usize
+  let a1 ← Array.update a 61#usize i2
+  let i3 ← Array.index_usize b 2#usize
+  let a2 ← Array.update a1 62#usize i3
+  let i4 ← Array.index_usize b 3#usize
+  let a3 ← Array.update a2 63#usize i4
+  let a4 ← sha256.compress self2.state a3
+  sha256.state_to_bytes a4
+
+/-- [simplicity_core::types::TY_UNIT]
+    Source: 'crates/core/src/types.rs', lines 27:0-27:27
+    Visibility: public -/
+@[global_simps, irreducible] def types.TY_UNIT : Std.U32 := 0#u32
+
+/-- [simplicity_core::codec::hash_compact_value_and_materialize]: loop body 1:
+    Source: 'crates/core/src/codec.rs', lines 1047:16-1050:17
+    Visibility: public -/
+@[rust_loop_body]
+def codec.hash_compact_value_and_materialize_loop0_loop0.body
+  (w : codec.BitWriter) (witness_bits : Slice Std.U8) (pad : Std.U32) :
+  RustM (ControlFlow (codec.BitWriter × (Slice Std.U8) × Std.U32)
+    (codec.BitWriter × (Slice Std.U8)))
+  := do
+  if pad > 0#u32
+  then
+    let pad1 ← pad - 1#u32
+    let (w1, witness_bits1) ← codec.BitWriter.put w witness_bits 0#u32 1#u32
+    ok (cont (w1, witness_bits1, pad1))
+  else ok (done (w, witness_bits))
+
+/-- [simplicity_core::codec::hash_compact_value_and_materialize]: loop 1:
+    Source: 'crates/core/src/codec.rs', lines 1047:16-1050:17
+    Visibility: public -/
+@[rust_loop]
+def codec.hash_compact_value_and_materialize_loop0_loop0
+  (w : codec.BitWriter) (witness_bits : Slice Std.U8) (pad : Std.U32) :
+  RustM (codec.BitWriter × (Slice Std.U8))
+  := do
+  loop
+    (fun (w1, witness_bits1, pad1) =>
+      codec.hash_compact_value_and_materialize_loop0_loop0.body w1
+      witness_bits1 pad1)
+    (w, witness_bits, pad)
+
+/-- [simplicity_core::codec::hash_compact_value_and_materialize]: loop body 0:
+    Source: 'crates/core/src/codec.rs', lines 988:4-1055:5
+    Visibility: public -/
+@[rust_loop_body]
+def codec.hash_compact_value_and_materialize_loop0.body
+  (compact : Slice Std.U8) (tys : Slice types.TyEntry) (r : codec.BitReader)
+  (stack : Slice Std.U32) (w : codec.BitWriter) (witness_bits : Slice Std.U8)
+  (h : codec.BitHash) (cur : Std.U32) (sp : Std.U32) (steps : Std.U64) :
+  RustM (ControlFlow (codec.BitReader × (Slice Std.U32) × codec.BitWriter ×
+    (Slice Std.U8) × codec.BitHash × Std.U32 × Std.U32 × Std.U64)
+    (codec.BitReader × (Slice Std.U32) × codec.BitWriter × (Slice Std.U8) ×
+    codec.BitHash × Bool))
+  := do
+  if steps > 0#u64
+  then
+    let steps1 ← steps - 1#u64
+    let i ← lift (UScalar.cast .Usize cur)
+    let i1 ← core.slice.Slice.len tys
+    if i >= i1
+    then ok (done (r, stack, w, witness_bits, h, false))
+    else
+      let i2 ← lift (UScalar.cast .Usize cur)
+      let t ← Slice.index_usize tys i2
+      if t.bit_width = 0#u32
+      then
+        if t.tag != types.TY_UNIT
+        then
+          if t.tag != types.TY_PROD
+          then ok (done (r, stack, w, witness_bits, h, false))
+          else
+            if sp = 0#u32
+            then ok (done (r, stack, w, witness_bits, h, true))
+            else
+              let sp1 ← core.num.U32.wrapping_sub sp 1#u32
+              let i3 ← lift (UScalar.cast .Usize sp1)
+              let i4 ← core.slice.Slice.len stack
+              if i3 >= i4
+              then ok (done (r, stack, w, witness_bits, h, false))
+              else
+                let i5 ← lift (UScalar.cast .Usize sp1)
+                let cur1 ← Slice.index_usize stack i5
+                ok (cont (r, stack, w, witness_bits, h, cur1, sp1, steps1))
+        else
+          if sp = 0#u32
+          then ok (done (r, stack, w, witness_bits, h, true))
+          else
+            let sp1 ← core.num.U32.wrapping_sub sp 1#u32
+            let i3 ← lift (UScalar.cast .Usize sp1)
+            let i4 ← core.slice.Slice.len stack
+            if i3 >= i4
+            then ok (done (r, stack, w, witness_bits, h, false))
+            else
+              let i5 ← lift (UScalar.cast .Usize sp1)
+              let cur1 ← Slice.index_usize stack i5
+              ok (cont (r, stack, w, witness_bits, h, cur1, sp1, steps1))
+      else
+        if t.left >= cur
+        then ok (done (r, stack, w, witness_bits, h, false))
+        else
+          if t.right >= cur
+          then ok (done (r, stack, w, witness_bits, h, false))
+          else
+            let i3 ← lift (UScalar.cast .Usize t.left)
+            if i3 >= i1
+            then ok (done (r, stack, w, witness_bits, h, false))
+            else
+              let i4 ← lift (UScalar.cast .Usize t.right)
+              if i4 >= i1
+              then ok (done (r, stack, w, witness_bits, h, false))
+              else
+                let i5 ← lift (UScalar.cast .Usize t.left)
+                let te ← Slice.index_usize tys i5
+                let i6 ← lift (UScalar.cast .Usize t.right)
+                let te1 ← Slice.index_usize tys i6
+                if t.tag = types.TY_PROD
+                then
+                  if te.bit_width > t.bit_width
+                  then ok (done (r, stack, w, witness_bits, h, false))
+                  else
+                    let i7 ←
+                      core.num.U32.wrapping_sub t.bit_width te.bit_width
+                    if te1.bit_width != i7
+                    then ok (done (r, stack, w, witness_bits, h, false))
+                    else
+                      if te.bit_width = 0#u32
+                      then
+                        ok (cont (r, stack, w, witness_bits, h, t.right, sp,
+                          steps1))
+                      else
+                        if te1.bit_width != 0#u32
+                        then
+                          let i8 ← lift (UScalar.cast .Usize sp)
+                          let i9 ← core.slice.Slice.len stack
+                          if i8 >= i9
+                          then
+                            let r1 ←
+                              codec.BitReader.fail r codec.CodecError.Workspace
+                            ok (done (r1, stack, w, witness_bits, h, false))
+                          else
+                            let i10 ← lift (UScalar.cast .Usize sp)
+                            let s ← Slice.update stack i10 t.right
+                            let sp1 ← core.num.U32.wrapping_add sp 1#u32
+                            ok (cont (r, s, w, witness_bits, h, t.left, sp1,
+                              steps1))
+                        else
+                          ok (cont (r, stack, w, witness_bits, h, t.left, sp,
+                            steps1))
+                else
+                  if t.tag = types.TY_SUM
+                  then
+                    let m ←
+                      if te.bit_width > te1.bit_width
+                      then ok te.bit_width
+                      else ok te1.bit_width
+                    let i7 ← core.num.U32.wrapping_sub t.bit_width 1#u32
+                    if m != i7
+                    then ok (done (r, stack, w, witness_bits, h, false))
+                    else
+                      let (bit, r1) ← codec.BitReader.bits r compact 1#u32
+                      match r1.error with
+                      | core.option.Option.None =>
+                        let h1 ← codec.BitHash.push h bit
+                        let (w1, witness_bits1) ←
+                          codec.BitWriter.put w witness_bits bit 1#u32
+                        let cur1 ←
+                          if bit = 0#u32
+                          then ok t.left
+                          else ok t.right
+                        let a ←
+                          if bit = 0#u32
+                          then ok te.bit_width
+                          else ok te1.bit_width
+                        let pad ← core.num.U32.wrapping_sub m a
+                        let (w2, witness_bits2) ←
+                          codec.hash_compact_value_and_materialize_loop0_loop0
+                            w1 witness_bits1 pad
+                        ok (cont (r1, stack, w2, witness_bits2, h1, cur1, sp,
+                          steps1))
+                      | core.option.Option.Some _ =>
+                        ok (done (r1, stack, w, witness_bits, h, false))
+                  else ok (done (r, stack, w, witness_bits, h, false))
+  else ok (done (r, stack, w, witness_bits, h, false))
+
+/-- [simplicity_core::codec::hash_compact_value_and_materialize]: loop 0:
+    Source: 'crates/core/src/codec.rs', lines 988:4-1055:5
+    Visibility: public -/
+@[rust_loop]
+def codec.hash_compact_value_and_materialize_loop0
+  (r : codec.BitReader) (compact : Slice Std.U8) (tys : Slice types.TyEntry)
+  (stack : Slice Std.U32) (w : codec.BitWriter) (witness_bits : Slice Std.U8)
+  (h : codec.BitHash) (cur : Std.U32) (sp : Std.U32) (steps : Std.U64) :
+  RustM (codec.BitReader × (Slice Std.U32) × codec.BitWriter × (Slice
+    Std.U8) × codec.BitHash × Bool)
+  := do
+  loop
+    (fun (r1, stack1, w1, witness_bits1, h1, cur1, sp1, steps1) =>
+      codec.hash_compact_value_and_materialize_loop0.body compact tys r1 stack1
+      w1 witness_bits1 h1 cur1 sp1 steps1)
+    (r, stack, w, witness_bits, h, cur, sp, steps)
+
+/-- [simplicity_core::codec::hash_compact_value_and_materialize]:
+    Source: 'crates/core/src/codec.rs', lines 953:0-1066:1
+    Visibility: public -/
+def codec.hash_compact_value_and_materialize
+  (r : codec.BitReader) (compact : Slice Std.U8) (tys : Slice types.TyEntry)
+  (ty : Std.U32) (stack : Slice Std.U32) (w : codec.BitWriter)
+  (witness_bits : Slice Std.U8) :
+  RustM ((core.result.Result (Array Std.U8 32#usize) codec.CodecError) ×
+    codec.BitReader × (Slice Std.U32) × codec.BitWriter × (Slice Std.U8))
+  := do
+  let i ← lift (UScalar.cast .Usize ty)
+  let i1 ← core.slice.Slice.len tys
+  if i >= i1
+  then
+    ok (core.result.Result.Err codec.CodecError.Type, r, stack, w,
+      witness_bits)
+  else
+    let i2 ← lift (UScalar.cast .Usize ty)
+    let te ← Slice.index_usize tys i2
+    if te.bit_width > codec.MAX_WITNESS_CELLS
+    then
+      ok (core.result.Result.Err codec.CodecError.WitnessWidth, r, stack, w,
+        witness_bits)
+    else
+      let i3 ← lift (UScalar.cast .U64 te.bit_width)
+      let «end» ← core.num.U64.wrapping_add w.pos i3
+      if «end» < w.pos
+      then
+        ok (core.result.Result.Err codec.CodecError.Offset, r, stack, w,
+          witness_bits)
+      else
+        let i4 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+        if «end» > i4
+        then
+          ok (core.result.Result.Err codec.CodecError.Offset, r, stack, w,
+            witness_bits)
+        else
+          let i5 ← core.slice.Slice.len witness_bits
+          let b ← codec.fits i5 «end»
+          if b
+          then
+            let a := Array.repeat 64#usize 0#u8
+            let i6 ← lift (UScalar.cast .U64 te.bit_width)
+            let i7 ← core.num.U64.wrapping_mul 2#u64 i6
+            let i8 ← core.num.U64.wrapping_add i7 1#u64
+            let i9 ← lift (UScalar.cast .U64 ty)
+            let i10 ← core.num.U64.wrapping_add i9 1#u64
+            let steps ← core.num.U64.wrapping_mul i8 i10
+            let (r1, stack1, w1, witness_bits1, h, done1) ←
+              codec.hash_compact_value_and_materialize_loop0 r compact tys
+                stack w witness_bits
+                { state := sha256.IV, block := a, len := 0#u32 } ty 0#u32 steps
+            match r1.error with
+            | core.option.Option.None =>
+              if w1.full
+              then
+                ok (core.result.Result.Err codec.CodecError.Workspace, r1,
+                  stack1, w1, witness_bits1)
+              else
+                if done1
+                then
+                  if w1.pos != «end»
+                  then
+                    ok (core.result.Result.Err codec.CodecError.Type, r1,
+                      stack1, w1, witness_bits1)
+                  else
+                    let a1 ← codec.BitHash.finish h
+                    ok (core.result.Result.Ok a1, r1, stack1, w1,
+                      witness_bits1)
+                else
+                  ok (core.result.Result.Err codec.CodecError.Type, r1, stack1,
+                    w1, witness_bits1)
+            | core.option.Option.Some e =>
+              ok (core.result.Result.Err e, r1, stack1, w1, witness_bits1)
+          else
+            ok (core.result.Result.Err codec.CodecError.Workspace, r, stack, w,
+              witness_bits)
+
+/-- [simplicity_core::infer::{impl core::clone::Clone for simplicity_core::infer::InferError}::clone]:
+    Source: 'crates/core/src/infer.rs', lines 20:9-20:14
+    Visibility: public -/
+def infer.InferError.Insts.CoreCloneClone.clone
+  (self : infer.InferError) : RustM infer.InferError := do
   ok self
 
-/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::ShiftOp}]
-    Source: 'crates/core/src/jets/catalog.rs', lines 140:9-140:14 -/
+/-- Trait implementation: [simplicity_core::infer::{impl core::clone::Clone for simplicity_core::infer::InferError}]
+    Source: 'crates/core/src/infer.rs', lines 20:9-20:14 -/
 @[reducible]
-impl_def jets.catalog.ShiftOp.Insts.CoreCloneClone : core.clone.Clone
-  jets.catalog.ShiftOp := {
-  clone := jets.catalog.ShiftOp.Insts.CoreCloneClone.clone
+impl_def infer.InferError.Insts.CoreCloneClone : core.clone.Clone
+  infer.InferError := {
+  clone := infer.InferError.Insts.CoreCloneClone.clone
   clone_from := core.clone.Clone.clone_from.default
-    jets.catalog.ShiftOp.Insts.CoreCloneClone
+    infer.InferError.Insts.CoreCloneClone
 }
 
-/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::marker::Copy for simplicity_core::jets::catalog::ShiftOp}]
-    Source: 'crates/core/src/jets/catalog.rs', lines 140:16-140:20 -/
+/-- Trait implementation: [simplicity_core::infer::{impl core::marker::Copy for simplicity_core::infer::InferError}]
+    Source: 'crates/core/src/infer.rs', lines 20:16-20:20 -/
 @[reducible]
-def jets.catalog.ShiftOp.Insts.CoreMarkerCopy : core.marker.Copy
-  jets.catalog.ShiftOp := {
-  cloneCloneInst := jets.catalog.ShiftOp.Insts.CoreCloneClone
+def infer.InferError.Insts.CoreMarkerCopy : core.marker.Copy infer.InferError
+  := {
+  cloneCloneInst := infer.InferError.Insts.CoreCloneClone
 }
 
-/-- [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::TyShape}::clone]:
-    Source: 'crates/core/src/jets/catalog.rs', lines 151:9-151:14
+/-- [simplicity_core::infer::FREE]
+    Source: 'crates/core/src/infer.rs', lines 33:0-33:20 -/
+@[global_simps, irreducible] def infer.FREE : Std.U32 := 3#u32
+
+/-- [simplicity_core::infer::WHITE]
+    Source: 'crates/core/src/infer.rs', lines 34:0-34:28 -/
+@[global_simps, irreducible] def infer.WHITE : Std.U32 := core.num.U32.MAX
+
+/-- [simplicity_core::infer::GRAY]
+    Source: 'crates/core/src/infer.rs', lines 35:0-35:31 -/
+@[global_simps, irreducible]
+def infer.GRAY : RustM Std.U32 := core.num.U32.MAX - 1#u32
+
+/-- [simplicity_core::infer::SHAPE_BASE]
+    Source: 'crates/core/src/infer.rs', lines 36:0-36:27 -/
+@[global_simps, irreducible] def infer.SHAPE_BASE : Std.U32 := 51#u32
+
+/-- [simplicity_core::infer::PREDEFINED]
+    Source: 'crates/core/src/infer.rs', lines 38:0-38:32
     Visibility: public -/
-def jets.catalog.TyShape.Insts.CoreCloneClone.clone
-  (self : jets.catalog.TyShape) : RustM jets.catalog.TyShape := do
+@[global_simps, irreducible] def infer.PREDEFINED : Std.U32 := 141#u32
+
+/-- [simplicity_core::infer::{impl core::clone::Clone for simplicity_core::infer::Var}::clone]:
+    Source: 'crates/core/src/infer.rs', lines 42:9-42:14
+    Visibility: public -/
+def infer.Var.Insts.CoreCloneClone.clone
+  (self : infer.Var) : RustM infer.Var := do
   ok self
 
-/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::TyShape}]
-    Source: 'crates/core/src/jets/catalog.rs', lines 151:9-151:14 -/
+/-- Trait implementation: [simplicity_core::infer::{impl core::clone::Clone for simplicity_core::infer::Var}]
+    Source: 'crates/core/src/infer.rs', lines 42:9-42:14 -/
 @[reducible]
-impl_def jets.catalog.TyShape.Insts.CoreCloneClone : core.clone.Clone
-  jets.catalog.TyShape := {
-  clone := jets.catalog.TyShape.Insts.CoreCloneClone.clone
+impl_def infer.Var.Insts.CoreCloneClone : core.clone.Clone infer.Var := {
+  clone := infer.Var.Insts.CoreCloneClone.clone
   clone_from := core.clone.Clone.clone_from.default
-    jets.catalog.TyShape.Insts.CoreCloneClone
+    infer.Var.Insts.CoreCloneClone
 }
 
-/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::marker::Copy for simplicity_core::jets::catalog::TyShape}]
-    Source: 'crates/core/src/jets/catalog.rs', lines 151:16-151:20 -/
+/-- Trait implementation: [simplicity_core::infer::{impl core::marker::Copy for simplicity_core::infer::Var}]
+    Source: 'crates/core/src/infer.rs', lines 42:16-42:20 -/
 @[reducible]
-def jets.catalog.TyShape.Insts.CoreMarkerCopy : core.marker.Copy
-  jets.catalog.TyShape := {
-  cloneCloneInst := jets.catalog.TyShape.Insts.CoreCloneClone
+def infer.Var.Insts.CoreMarkerCopy : core.marker.Copy infer.Var := {
+  cloneCloneInst := infer.Var.Insts.CoreCloneClone
 }
+
+/-- [simplicity_core::infer::EMPTY_VAR]
+    Source: 'crates/core/src/infer.rs', lines 52:0-59:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def infer.EMPTY_VAR : infer.Var :=
+  {
+    parent := 0#u32,
+    rank := 0#u32,
+    kind := infer.FREE,
+    a := 0#u32,
+    b := 0#u32,
+    mark := infer.WHITE
+  }
+
+/-- [simplicity_core::infer::get]:
+    Source: 'crates/core/src/infer.rs', lines 61:0-67:1 -/
+def infer.get (vars : Slice infer.Var) (i : Std.U32) : RustM infer.Var := do
+  let i1 ← lift (UScalar.cast .Usize i)
+  let i2 ← core.slice.Slice.len vars
+  if i1 < i2
+  then let i3 ← lift (UScalar.cast .Usize i)
+       Slice.index_usize vars i3
+  else ok infer.EMPTY_VAR
+
+/-- [simplicity_core::infer::set]:
+    Source: 'crates/core/src/infer.rs', lines 69:0-73:1 -/
+def infer.set
+  (vars : Slice infer.Var) (i : Std.U32) (v : infer.Var) :
+  RustM (Slice infer.Var)
+  := do
+  let i1 ← lift (UScalar.cast .Usize i)
+  let i2 ← core.slice.Slice.len vars
+  if i1 < i2
+  then let i3 ← lift (UScalar.cast .Usize i)
+       Slice.update vars i3 v
+  else ok vars
+
+/-- [simplicity_core::infer::init]:
+    Source: 'crates/core/src/infer.rs', lines 75:0-88:1 -/
+def infer.init
+  (vars : Slice infer.Var) (i : Std.U32) (kind : Std.U32) (a : Std.U32)
+  (b : Std.U32) :
+  RustM (Slice infer.Var)
+  := do
+  infer.set vars i
+    { parent := i, rank := 0#u32, kind, a, b, mark := infer.WHITE }
+
+/-- [simplicity_core::infer::find]: loop body 0:
+    Source: 'crates/core/src/infer.rs', lines 162:4-171:5 -/
+@[rust_loop_body]
+def infer.find_loop.body
+  (vars : Slice infer.Var) (x : Std.U32) (levels : Std.U32) :
+  RustM (ControlFlow ((Slice infer.Var) × Std.U32 × Std.U32) (Std.U32 ×
+    (Slice infer.Var)))
+  := do
+  if levels > 0#u32
+  then
+    let levels1 ← levels - 1#u32
+    let v ← infer.get vars x
+    if v.parent = x
+    then ok (done (x, vars))
+    else
+      let v1 ← infer.get vars v.parent
+      let vars1 ← infer.set vars x { v with parent := v1.parent }
+      ok (cont (vars1, v1.parent, levels1))
+  else ok (done (x, vars))
+
+/-- [simplicity_core::infer::find]: loop 0:
+    Source: 'crates/core/src/infer.rs', lines 162:4-171:5 -/
+@[rust_loop]
+def infer.find_loop
+  (vars : Slice infer.Var) (x : Std.U32) (levels : Std.U32) :
+  RustM (Std.U32 × (Slice infer.Var))
+  := do
+  loop
+    (fun (vars1, x1, levels1) => infer.find_loop.body vars1 x1 levels1)
+    (vars, x, levels)
+
+/-- [simplicity_core::infer::find]:
+    Source: 'crates/core/src/infer.rs', lines 160:0-173:1 -/
+@[reducible]
+def infer.find
+  (vars : Slice infer.Var) (x : Std.U32) :
+  RustM (Std.U32 × (Slice infer.Var))
+  := do
+  infer.find_loop vars x 32#u32
+
+/-- [simplicity_core::infer::alias]:
+    Source: 'crates/core/src/infer.rs', lines 90:0-100:1 -/
+def infer.alias
+  (vars : Slice infer.Var) (i : Std.U32) (p : Std.U32) :
+  RustM (Slice infer.Var)
+  := do
+  let (parent, vars1) ← infer.find vars p
+  infer.set vars1 i { infer.EMPTY_VAR with parent }
+
+/-- [simplicity_core::infer::seed_shape]:
+    Source: 'crates/core/src/infer.rs', lines 102:0-123:1 -/
+def infer.seed_shape
+  (vars : Slice infer.Var) (i : Std.U32) (shape : jets.catalog.TyShape) :
+  RustM (Slice infer.Var)
+  := do
+  match shape with
+  | jets.catalog.TyShape.Unit => infer.alias vars i 0#u32
+  | jets.catalog.TyShape.Word exp =>
+    let i1 ← core.num.U32.wrapping_add exp 1#u32
+    infer.alias vars i i1
+  | jets.catalog.TyShape.Buffer511 => infer.alias vars i 49#u32
+  | jets.catalog.TyShape.Ctx8 => infer.init vars i types.TY_PROD 46#u32 50#u32
+  | jets.catalog.TyShape.Prod a b =>
+    let i1 ← lift (UScalar.cast .U32 a)
+    let i2 ← core.num.U32.wrapping_add infer.SHAPE_BASE i1
+    let i3 ← lift (UScalar.cast .U32 b)
+    let i4 ← core.num.U32.wrapping_add infer.SHAPE_BASE i3
+    infer.init vars i types.TY_PROD i2 i4
+  | jets.catalog.TyShape.Sum a b =>
+    let i1 ← lift (UScalar.cast .U32 a)
+    let i2 ← core.num.U32.wrapping_add infer.SHAPE_BASE i1
+    let i3 ← lift (UScalar.cast .U32 b)
+    let i4 ← core.num.U32.wrapping_add infer.SHAPE_BASE i3
+    infer.init vars i types.TY_SUM i2 i4
 
 /-- [simplicity_core::jets::catalog::SHAPES]
     Source: 'crates/core/src/jets/catalog.rs', lines 162:0-256:2 -/
@@ -9586,2186 +12365,3234 @@ def jets.catalog.SHAPES : Array jets.catalog.TyShape 90#usize :=
     87#u16 82#u16, jets.catalog.TyShape.Prod 14#u16 9#u16
     ]
 
-/-- [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::CoreJetDesc}::clone]:
-    Source: 'crates/core/src/jets/catalog.rs', lines 258:9-258:14
+/-- [simplicity_core::infer::seed]: loop body 0:
+    Source: 'crates/core/src/infer.rs', lines 132:4-137:5 -/
+@[rust_loop_body]
+def infer.seed_loop0.body
+  (vars : Slice infer.Var) (left : Std.U32) :
+  RustM (ControlFlow ((Slice infer.Var) × Std.U32) (Slice infer.Var))
+  := do
+  if left > 0#u32
+  then
+    let left1 ← left - 1#u32
+    let i ← core.num.U32.wrapping_sub 32#u32 left1
+    let half ← core.num.U32.wrapping_sub i 1#u32
+    let vars1 ← infer.init vars i types.TY_PROD half half
+    ok (cont (vars1, left1))
+  else ok (done vars)
+
+/-- [simplicity_core::infer::seed]: loop 0:
+    Source: 'crates/core/src/infer.rs', lines 132:4-137:5 -/
+@[rust_loop]
+def infer.seed_loop0
+  (vars : Slice infer.Var) (left : Std.U32) : RustM (Slice infer.Var) := do
+  loop
+    (fun (vars1, left1) => infer.seed_loop0.body vars1 left1)
+    (vars, left)
+
+/-- [simplicity_core::infer::seed]: loop body 1:
+    Source: 'crates/core/src/infer.rs', lines 140:4-147:5 -/
+@[rust_loop_body]
+def infer.seed_loop1.body
+  (vars : Slice infer.Var) (n : Std.U32) :
+  RustM (ControlFlow ((Slice infer.Var) × Std.U32) (Slice infer.Var))
+  := do
+  if n > 0#u32
+  then
+    let n1 ← n - 1#u32
+    let opt ← core.num.U32.wrapping_sub 41#u32 n1
+    let buf ← core.num.U32.wrapping_sub 49#u32 n1
+    let tail ←
+      if buf = 42#u32
+      then ok 33#u32
+      else core.num.U32.wrapping_sub buf 1#u32
+    let i ← core.num.U32.wrapping_sub opt 29#u32
+    let vars1 ← infer.init vars opt types.TY_SUM 0#u32 i
+    let vars2 ← infer.init vars1 buf types.TY_PROD opt tail
+    ok (cont (vars2, n1))
+  else ok (done vars)
+
+/-- [simplicity_core::infer::seed]: loop 1:
+    Source: 'crates/core/src/infer.rs', lines 140:4-147:5 -/
+@[rust_loop]
+def infer.seed_loop1
+  (vars : Slice infer.Var) (n : Std.U32) : RustM (Slice infer.Var) := do
+  loop
+    (fun (vars1, n1) => infer.seed_loop1.body vars1 n1)
+    (vars, n)
+
+/-- [simplicity_core::infer::seed]: loop body 2:
+    Source: 'crates/core/src/infer.rs', lines 150:10-152:43 -/
+@[rust_loop_body]
+def infer.seed_loop2.body
+  (vars : Slice infer.Var) (rem : Std.U32) :
+  RustM (ControlFlow ((Slice infer.Var) × Std.U32) (Slice infer.Var))
+  := do
+  if rem > 0#u32
+  then
+    let rem1 ← rem - 1#u32
+    let i ← core.num.U32.wrapping_add infer.SHAPE_BASE rem1
+    let i1 ← lift (UScalar.cast .Usize rem1)
+    let s ← lift (Array.to_slice jets.catalog.SHAPES)
+    let i2 ← core.slice.Slice.len s
+    if i1 < i2
+    then
+      let i3 ← lift (UScalar.cast .Usize rem1)
+      let ts ← Array.index_usize jets.catalog.SHAPES i3
+      let vars1 ← infer.seed_shape vars i ts
+      ok (cont (vars1, rem1))
+    else ok (cont (vars, rem1))
+  else ok (done vars)
+
+/-- [simplicity_core::infer::seed]: loop 2:
+    Source: 'crates/core/src/infer.rs', lines 150:10-152:43 -/
+@[rust_loop]
+def infer.seed_loop2
+  (vars : Slice infer.Var) (rem : Std.U32) : RustM (Slice infer.Var) := do
+  loop
+    (fun (vars1, rem1) => infer.seed_loop2.body vars1 rem1)
+    (vars, rem)
+
+/-- [simplicity_core::infer::seed]:
+    Source: 'crates/core/src/infer.rs', lines 128:0-157:1 -/
+def infer.seed (vars : Slice infer.Var) : RustM (Slice infer.Var) := do
+  let vars1 ← infer.init vars 0#u32 types.TY_UNIT 0#u32 0#u32
+  let vars2 ← infer.init vars1 1#u32 types.TY_SUM 0#u32 0#u32
+  let vars3 ← infer.seed_loop0 vars2 31#u32
+  let vars4 ← infer.init vars3 33#u32 types.TY_SUM 0#u32 4#u32
+  let vars5 ← infer.seed_loop1 vars4 8#u32
+  let vars6 ← infer.init vars5 50#u32 types.TY_PROD 7#u32 9#u32
+  let s ← lift (Array.to_slice jets.catalog.SHAPES)
+  let i ← core.slice.Slice.len s
+  let rem ← lift (UScalar.cast .U32 i)
+  infer.seed_loop2 vars6 rem
+
+/-- [simplicity_core::infer::link]:
+    Source: 'crates/core/src/infer.rs', lines 175:0-188:1 -/
+def infer.link
+  (vars : Slice infer.Var) (winner : infer.Var) (loser : infer.Var) :
+  RustM (Slice infer.Var)
+  := do
+  let vars1 ←
+    infer.set vars loser.parent { loser with parent := winner.parent }
+  let i ←
+    if winner.rank = loser.rank
+    then core.num.U32.wrapping_add winner.rank 1#u32
+    else ok winner.rank
+  let (i1, i2, i3) ←
+    if winner.kind = infer.FREE
+    then ok (loser.kind, loser.a, loser.b)
+    else ok (winner.kind, winner.a, winner.b)
+  infer.set vars1 winner.parent
+    { winner with rank := i, kind := i1, a := i2, b := i3 }
+
+/-- [simplicity_core::infer::merge]:
+    Source: 'crates/core/src/infer.rs', lines 192:0-228:1 -/
+def infer.merge
+  (vars : Slice infer.Var) (x : Std.U32) (y : Std.U32) (kind : Std.U32)
+  (b : Std.U32) :
+  RustM ((core.result.Result (core.option.Option (infer.Var × infer.Var))
+    infer.InferError) × (Slice infer.Var))
+  := do
+  let (i, vars1) ← infer.find vars x
+  let l ← infer.get vars1 i
+  if kind = infer.FREE
+  then
+    let (j, vars2) ← infer.find vars1 y
+    if i = j
+    then ok (core.result.Result.Ok core.option.Option.None, vars2)
+    else
+      let r ← infer.get vars2 j
+      let (r1, bound) ←
+        if l.kind != infer.FREE
+        then ok (r, r.kind != infer.FREE)
+        else ok (r, false)
+      if bound
+      then
+        if l.kind != r1.kind
+        then ok (core.result.Result.Err infer.InferError.Mismatch, vars2)
+        else
+          let vars3 ←
+            if kind = infer.FREE
+            then
+              if l.rank < r1.rank
+              then infer.link vars2 r1 l
+              else infer.link vars2 l r1
+            else if l.kind = infer.FREE
+                 then infer.set vars2 i r1
+                 else ok vars2
+          if l.kind != types.TY_UNIT
+          then
+            ok (core.result.Result.Ok (core.option.Option.Some (l, r1)), vars3)
+          else ok (core.result.Result.Ok core.option.Option.None, vars3)
+      else
+        let vars3 ←
+          if kind = infer.FREE
+          then
+            if l.rank < r1.rank
+            then infer.link vars2 r1 l
+            else infer.link vars2 l r1
+          else if l.kind = infer.FREE
+               then infer.set vars2 i r1
+               else ok vars2
+        ok (core.result.Result.Ok core.option.Option.None, vars3)
+  else
+    let bound ←
+      if l.kind != infer.FREE
+      then ok (kind != infer.FREE)
+      else ok false
+    if bound
+    then
+      if l.kind != kind
+      then ok (core.result.Result.Err infer.InferError.Mismatch, vars1)
+      else
+        let vars2 ←
+          if kind = infer.FREE
+          then
+            if l.rank < l.rank
+            then infer.link vars1 { l with kind, a := y, b } l
+            else infer.link vars1 l { l with kind, a := y, b }
+          else
+            if l.kind = infer.FREE
+            then infer.set vars1 i { l with kind, a := y, b }
+            else ok vars1
+        if l.kind != types.TY_UNIT
+        then
+          ok (core.result.Result.Ok (core.option.Option.Some (l,
+            { l with kind, a := y, b })), vars2)
+        else ok (core.result.Result.Ok core.option.Option.None, vars2)
+    else
+      let vars2 ←
+        if kind = infer.FREE
+        then
+          if l.rank < l.rank
+          then infer.link vars1 { l with kind, a := y, b } l
+          else infer.link vars1 l { l with kind, a := y, b }
+        else
+          if l.kind = infer.FREE
+          then infer.set vars1 i { l with kind, a := y, b }
+          else ok vars1
+      ok (core.result.Result.Ok core.option.Option.None, vars2)
+
+/-- [simplicity_core::infer::equation]: loop body 0:
+    Source: 'crates/core/src/infer.rs', lines 243:4-277:5 -/
+@[rust_loop_body]
+def infer.equation_loop.body
+  (b : Std.U32) (vars : Slice infer.Var) (work : Slice Std.U32) (x : Std.U32)
+  (y : Std.U32) (kind : Std.U32) (steps : Std.U32) (sp : Std.U32) :
+  RustM (ControlFlow ((Slice infer.Var) × (Slice Std.U32) × Std.U32 ×
+    Std.U32 × Std.U32 × Std.U32 × Std.U32) ((core.result.Result Unit
+    infer.InferError) × (Slice infer.Var) × (Slice Std.U32)))
+  := do
+  if steps > 0#u32
+  then
+    let steps1 ← steps - 1#u32
+    let (eq, vars1) ← infer.merge vars x y kind b
+    match eq with
+    | core.result.Result.Ok o =>
+      match o with
+      | core.option.Option.None =>
+        if sp = 0#u32
+        then ok (done (core.result.Result.Ok (), vars1, work))
+        else
+          let sp1 ← core.num.U32.wrapping_sub sp 2#u32
+          let j ← core.num.U32.wrapping_add sp1 1#u32
+          let i ← lift (UScalar.cast .Usize sp1)
+          let i1 ← core.slice.Slice.len work
+          if i >= i1
+          then
+            ok (done (core.result.Result.Err infer.InferError.Workspace, vars1,
+              work))
+          else
+            let i2 ← lift (UScalar.cast .Usize j)
+            if i2 >= i1
+            then
+              ok (done (core.result.Result.Err infer.InferError.Workspace,
+                vars1, work))
+            else
+              let i3 ← lift (UScalar.cast .Usize sp1)
+              let x1 ← Slice.index_usize work i3
+              let i4 ← lift (UScalar.cast .Usize j)
+              let y1 ← Slice.index_usize work i4
+              ok (cont (vars1, work, x1, y1, infer.FREE, steps1, sp1))
+      | core.option.Option.Some p =>
+        let (l, r) := p
+        let j ← core.num.U32.wrapping_add sp 1#u32
+        let i ← lift (UScalar.cast .Usize sp)
+        let i1 ← core.slice.Slice.len work
+        if i >= i1
+        then
+          ok (done (core.result.Result.Err infer.InferError.Workspace, vars1,
+            work))
+        else
+          let i2 ← lift (UScalar.cast .Usize j)
+          if i2 >= i1
+          then
+            ok (done (core.result.Result.Err infer.InferError.Workspace, vars1,
+              work))
+          else
+            let i3 ← lift (UScalar.cast .Usize sp)
+            let work1 ← Slice.update work i3 l.b
+            let i4 ← lift (UScalar.cast .Usize j)
+            let s ← Slice.update work1 i4 r.b
+            let sp1 ← core.num.U32.wrapping_add sp 2#u32
+            ok (cont (vars1, s, l.a, r.a, infer.FREE, steps1, sp1))
+    | core.result.Result.Err e =>
+      ok (done (core.result.Result.Err e, vars1, work))
+  else
+    ok (done (core.result.Result.Err infer.InferError.Workspace, vars, work))
+
+/-- [simplicity_core::infer::equation]: loop 0:
+    Source: 'crates/core/src/infer.rs', lines 243:4-277:5 -/
+@[rust_loop]
+def infer.equation_loop
+  (vars : Slice infer.Var) (work : Slice Std.U32) (x : Std.U32) (y : Std.U32)
+  (kind : Std.U32) (b : Std.U32) (steps : Std.U32) (sp : Std.U32) :
+  RustM ((core.result.Result Unit infer.InferError) × (Slice infer.Var) ×
+    (Slice Std.U32))
+  := do
+  loop
+    (fun (vars1, work1, x1, y1, kind1, steps1, sp1) => infer.equation_loop.body
+      b vars1 work1 x1 y1 kind1 steps1 sp1)
+    (vars, work, x, y, kind, steps, sp)
+
+/-- [simplicity_core::infer::equation]:
+    Source: 'crates/core/src/infer.rs', lines 230:0-279:1 -/
+def infer.equation
+  (vars : Slice infer.Var) (work : Slice Std.U32) (x : Std.U32) (y : Std.U32)
+  (kind : Std.U32) (b : Std.U32) :
+  RustM ((core.result.Result Unit infer.InferError) × (Slice infer.Var) ×
+    (Slice Std.U32))
+  := do
+  let i ← core.slice.Slice.len vars
+  let i1 ← lift (UScalar.cast .U32 i)
+  let i2 ← core.num.U32.wrapping_mul i1 2#u32
+  let steps ← core.num.U32.wrapping_add i2 3#u32
+  infer.equation_loop vars work x y kind b steps 0#u32
+
+/-- [simplicity_core::infer::src]:
+    Source: 'crates/core/src/infer.rs', lines 282:0-284:1 -/
+def infer.src (i : Std.U32) : RustM Std.U32 := do
+  let i1 ← core.num.U32.wrapping_mul i 6#u32
+  core.num.U32.wrapping_add infer.PREDEFINED i1
+
+/-- [simplicity_core::infer::tgt]:
+    Source: 'crates/core/src/infer.rs', lines 285:0-287:1 -/
+def infer.tgt (i : Std.U32) : RustM Std.U32 := do
+  let i1 ← infer.src i
+  core.num.U32.wrapping_add i1 1#u32
+
+/-- [simplicity_core::infer::constrain]:
+    Source: 'crates/core/src/infer.rs', lines 289:0-400:1 -/
+def infer.constrain
+  (vars : Slice infer.Var) (work : Slice Std.U32) (wire : Slice codec.WireNode)
+  (i : Std.U32) (n : codec.WireNode) :
+  RustM ((core.result.Result Unit infer.InferError) × (Slice infer.Var) ×
+    (Slice Std.U32))
+  := do
+  let s ← infer.src i
+  let t ← infer.tgt i
+  let a ← core.num.U32.wrapping_add s 2#u32
+  let b ← core.num.U32.wrapping_add s 3#u32
+  let c ← core.num.U32.wrapping_add s 4#u32
+  let ab ← core.num.U32.wrapping_add s 5#u32
+  let ls ← infer.src n.left
+  let lt ← infer.tgt n.left
+  let rs ← infer.src n.right
+  let rt ← infer.tgt n.right
+  match n.tag with
+  | 8#uscalar =>
+    let vars1 ← infer.init vars s infer.FREE 0#u32 0#u32
+    let vars2 ← infer.alias vars1 t s
+    ok (core.result.Result.Ok (), vars2, work)
+  | 9#uscalar =>
+    let vars1 ← infer.init vars s infer.FREE 0#u32 0#u32
+    let vars2 ← infer.alias vars1 t 0#u32
+    ok (core.result.Result.Ok (), vars2, work)
+  | 14#uscalar =>
+    let vars1 ← infer.init vars s infer.FREE 0#u32 0#u32
+    let vars2 ← infer.init vars1 t infer.FREE 0#u32 0#u32
+    ok (core.result.Result.Ok (), vars2, work)
+  | 10#uscalar =>
+    let vars1 ← infer.init vars s infer.FREE 0#u32 0#u32
+    let vars2 ← infer.init vars1 t infer.FREE 0#u32 0#u32
+    ok (core.result.Result.Ok (), vars2, work)
+  | 12#uscalar =>
+    let vars1 ← infer.init vars s infer.FREE 0#u32 0#u32
+    let vars2 ← infer.init vars1 t infer.FREE 0#u32 0#u32
+    ok (core.result.Result.Ok (), vars2, work)
+  | 16#uscalar =>
+    if n.right >= 32#u32
+    then
+      ok (core.result.Result.Err (infer.InferError.Program
+        codec.CodecError.Range), vars, work)
+    else
+      let vars1 ← infer.alias vars s 0#u32
+      let i1 ← core.num.U32.wrapping_add n.right 1#u32
+      let vars2 ← infer.alias vars1 t i1
+      ok (core.result.Result.Ok (), vars2, work)
+  | 24#uscalar =>
+    let i1 ← lift (UScalar.cast .Usize n.left)
+    let s1 ← lift (Array.to_slice jets.catalog.DESCS)
+    let i2 ← core.slice.Slice.len s1
+    if i1 >= i2
+    then
+      ok (core.result.Result.Err (infer.InferError.Program
+        codec.CodecError.Jet), vars, work)
+    else
+      let i3 ← lift (UScalar.cast .Usize n.left)
+      let d ← Array.index_usize jets.catalog.DESCS i3
+      let i4 ← lift (UScalar.cast .U32 d.src)
+      let i5 ← core.num.U32.wrapping_add infer.SHAPE_BASE i4
+      let vars1 ← infer.alias vars s i5
+      let i6 ← lift (UScalar.cast .U32 d.tgt)
+      let i7 ← core.num.U32.wrapping_add infer.SHAPE_BASE i6
+      let vars2 ← infer.alias vars1 t i7
+      ok (core.result.Result.Ok (), vars2, work)
+  | 4#uscalar =>
+    let vars1 ← infer.alias vars s ls
+    let vars2 ← infer.init vars1 a infer.FREE 0#u32 0#u32
+    if 4#u32 = codec.INJL
+    then
+      let vars3 ← infer.init vars2 t types.TY_SUM lt a
+      ok (core.result.Result.Ok (), vars3, work)
+    else
+      let vars3 ← infer.init vars2 t types.TY_SUM a lt
+      ok (core.result.Result.Ok (), vars3, work)
+  | 5#uscalar =>
+    let vars1 ← infer.alias vars s ls
+    let vars2 ← infer.init vars1 a infer.FREE 0#u32 0#u32
+    if 5#u32 = codec.INJL
+    then
+      let vars3 ← infer.init vars2 t types.TY_SUM lt a
+      ok (core.result.Result.Ok (), vars3, work)
+    else
+      let vars3 ← infer.init vars2 t types.TY_SUM a lt
+      ok (core.result.Result.Ok (), vars3, work)
+  | 6#uscalar =>
+    let vars1 ← infer.alias vars t lt
+    let vars2 ← infer.init vars1 a infer.FREE 0#u32 0#u32
+    if 6#u32 = codec.TAKE
+    then
+      let vars3 ← infer.init vars2 s types.TY_PROD ls a
+      ok (core.result.Result.Ok (), vars3, work)
+    else
+      let vars3 ← infer.init vars2 s types.TY_PROD a ls
+      ok (core.result.Result.Ok (), vars3, work)
+  | 7#uscalar =>
+    let vars1 ← infer.alias vars t lt
+    let vars2 ← infer.init vars1 a infer.FREE 0#u32 0#u32
+    if 7#u32 = codec.TAKE
+    then
+      let vars3 ← infer.init vars2 s types.TY_PROD ls a
+      ok (core.result.Result.Ok (), vars3, work)
+    else
+      let vars3 ← infer.init vars2 s types.TY_PROD a ls
+      ok (core.result.Result.Ok (), vars3, work)
+  | 0#uscalar =>
+    let (r, vars1, work1) ← infer.equation vars work lt rs infer.FREE 0#u32
+    match r with
+    | core.result.Result.Ok _ =>
+      let vars2 ← infer.alias vars1 s ls
+      let vars3 ← infer.alias vars2 t rt
+      ok (core.result.Result.Ok (), vars3, work1)
+    | core.result.Result.Err _ => ok (r, vars1, work1)
+  | 2#uscalar =>
+    let (r, vars1, work1) ← infer.equation vars work ls rs infer.FREE 0#u32
+    match r with
+    | core.result.Result.Ok _ =>
+      let vars2 ← infer.alias vars1 s ls
+      let vars3 ← infer.init vars2 t types.TY_PROD lt rt
+      ok (core.result.Result.Ok (), vars3, work1)
+    | core.result.Result.Err _ => ok (r, vars1, work1)
+  | 3#uscalar =>
+    let vars1 ← infer.init vars a infer.FREE 0#u32 0#u32
+    let vars2 ← infer.init vars1 s infer.FREE 0#u32 0#u32
+    let vars3 ← infer.init vars2 t types.TY_PROD a rt
+    let (r, vars4, work1) ←
+      infer.equation vars3 work ls 9#u32 types.TY_PROD s
+    match r with
+    | core.result.Result.Ok _ =>
+      let (r1, vars5, work2) ←
+        infer.equation vars4 work1 lt a types.TY_PROD rs
+      match r1 with
+      | core.result.Result.Ok _ => ok (core.result.Result.Ok (), vars5, work2)
+      | core.result.Result.Err _ => ok (r1, vars5, work2)
+    | core.result.Result.Err _ => ok (r, vars4, work1)
+  | 1#uscalar =>
+    let i1 ← lift (UScalar.cast .Usize n.left)
+    let i2 ← core.slice.Slice.len wire
+    if i1 >= i2
+    then ok (core.result.Result.Err infer.InferError.Workspace, vars, work)
+    else
+      let i3 ← lift (UScalar.cast .Usize n.right)
+      if i3 >= i2
+      then ok (core.result.Result.Err infer.InferError.Workspace, vars, work)
+      else
+        let vars1 ← infer.init vars a infer.FREE 0#u32 0#u32
+        let vars2 ← infer.init vars1 b infer.FREE 0#u32 0#u32
+        let vars3 ← infer.init vars2 c infer.FREE 0#u32 0#u32
+        let vars4 ← infer.init vars3 ab types.TY_SUM a b
+        let vars5 ← infer.init vars4 s types.TY_PROD ab c
+        let vars6 ← infer.init vars5 t infer.FREE 0#u32 0#u32
+        let i4 ← lift (UScalar.cast .Usize n.left)
+        let wn ← Slice.index_usize wire i4
+        if wn.tag != codec.HIDDEN
+        then
+          let (r, vars7, work1) ←
+            infer.equation vars6 work ls a types.TY_PROD c
+          match r with
+          | core.result.Result.Ok _ =>
+            let (r1, vars8, work2) ←
+              infer.equation vars7 work1 lt t infer.FREE 0#u32
+            match r1 with
+            | core.result.Result.Ok _ =>
+              let i5 ← lift (UScalar.cast .Usize n.right)
+              let wn1 ← Slice.index_usize wire i5
+              if wn1.tag != codec.HIDDEN
+              then
+                let (r2, vars9, work3) ←
+                  infer.equation vars8 work2 rs b types.TY_PROD c
+                match r2 with
+                | core.result.Result.Ok _ =>
+                  let (r3, vars10, work4) ←
+                    infer.equation vars9 work3 rt t infer.FREE 0#u32
+                  match r3 with
+                  | core.result.Result.Ok _ =>
+                    ok (core.result.Result.Ok (), vars10, work4)
+                  | core.result.Result.Err _ => ok (r3, vars10, work4)
+                | core.result.Result.Err _ => ok (r2, vars9, work3)
+              else ok (core.result.Result.Ok (), vars8, work2)
+            | core.result.Result.Err _ => ok (r1, vars8, work2)
+          | core.result.Result.Err _ => ok (r, vars7, work1)
+        else
+          let i5 ← lift (UScalar.cast .Usize n.right)
+          let wn1 ← Slice.index_usize wire i5
+          if wn1.tag != codec.HIDDEN
+          then
+            let (r, vars7, work1) ←
+              infer.equation vars6 work rs b types.TY_PROD c
+            match r with
+            | core.result.Result.Ok _ =>
+              let (r1, vars8, work2) ←
+                infer.equation vars7 work1 rt t infer.FREE 0#u32
+              match r1 with
+              | core.result.Result.Ok _ =>
+                ok (core.result.Result.Ok (), vars8, work2)
+              | core.result.Result.Err _ => ok (r1, vars8, work2)
+            | core.result.Result.Err _ => ok (r, vars7, work1)
+          else ok (core.result.Result.Ok (), vars6, work)
+  | _ =>
+    ok (core.result.Result.Err (infer.InferError.Program
+      codec.CodecError.Reserved), vars, work)
+
+/-- [simplicity_core::infer::LEAF]
+    Source: 'crates/core/src/infer.rs', lines 404:0-404:26 -/
+@[global_simps, irreducible] def infer.LEAF : RustM Std.U32 := 1#u32 <<< 31#i32
+
+/-- [simplicity_core::infer::{impl core::clone::Clone for simplicity_core::infer::Branch}::clone]:
+    Source: 'crates/core/src/infer.rs', lines 405:9-405:14
     Visibility: public -/
-def jets.catalog.CoreJetDesc.Insts.CoreCloneClone.clone
-  (self : jets.catalog.CoreJetDesc) : RustM jets.catalog.CoreJetDesc := do
+def infer.Branch.Insts.CoreCloneClone.clone
+  (self : infer.Branch) : RustM infer.Branch := do
   ok self
 
-/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::CoreJetDesc}]
-    Source: 'crates/core/src/jets/catalog.rs', lines 258:9-258:14 -/
+/-- Trait implementation: [simplicity_core::infer::{impl core::clone::Clone for simplicity_core::infer::Branch}]
+    Source: 'crates/core/src/infer.rs', lines 405:9-405:14 -/
 @[reducible]
-impl_def jets.catalog.CoreJetDesc.Insts.CoreCloneClone : core.clone.Clone
-  jets.catalog.CoreJetDesc := {
-  clone := jets.catalog.CoreJetDesc.Insts.CoreCloneClone.clone
+impl_def infer.Branch.Insts.CoreCloneClone : core.clone.Clone infer.Branch := {
+  clone := infer.Branch.Insts.CoreCloneClone.clone
   clone_from := core.clone.Clone.clone_from.default
-    jets.catalog.CoreJetDesc.Insts.CoreCloneClone
+    infer.Branch.Insts.CoreCloneClone
 }
 
-/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::marker::Copy for simplicity_core::jets::catalog::CoreJetDesc}]
-    Source: 'crates/core/src/jets/catalog.rs', lines 258:16-258:20 -/
+/-- Trait implementation: [simplicity_core::infer::{impl core::marker::Copy for simplicity_core::infer::Branch}]
+    Source: 'crates/core/src/infer.rs', lines 405:16-405:20 -/
 @[reducible]
-def jets.catalog.CoreJetDesc.Insts.CoreMarkerCopy : core.marker.Copy
-  jets.catalog.CoreJetDesc := {
-  cloneCloneInst := jets.catalog.CoreJetDesc.Insts.CoreCloneClone
+def infer.Branch.Insts.CoreMarkerCopy : core.marker.Copy infer.Branch := {
+  cloneCloneInst := infer.Branch.Insts.CoreCloneClone
 }
 
-/-- [simplicity_core::jets::catalog::JET_VERIFY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_VERIFY : Std.U32 := 0#u32
-
-/-- [simplicity_core::jets::catalog::JET_ADD_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_ADD_32 : Std.U32 := 1#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_ADD_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_ADD_32 : Std.U32 := 2#u32
-
-/-- [simplicity_core::jets::catalog::JET_EQ_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_EQ_32 : Std.U32 := 3#u32
-
-/-- [simplicity_core::jets::catalog::JET_AND_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_AND_32 : Std.U32 := 4#u32
-
-/-- [simplicity_core::jets::catalog::JET_OR_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_OR_32 : Std.U32 := 5#u32
-
-/-- [simplicity_core::jets::catalog::JET_XOR_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_XOR_32 : Std.U32 := 6#u32
-
-/-- [simplicity_core::jets::catalog::JET_CH_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_CH_32 : Std.U32 := 7#u32
-
-/-- [simplicity_core::jets::catalog::JET_MAJ_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_MAJ_32 : Std.U32 := 8#u32
-
-/-- [simplicity_core::jets::catalog::JET_SHA_256_IV]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_SHA_256_IV : Std.U32 := 9#u32
-
-/-- [simplicity_core::jets::catalog::JET_SHA_256_BLOCK]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_SHA_256_BLOCK : Std.U32 := 10#u32
-
-/-- [simplicity_core::jets::catalog::JET_ADD_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_ADD_8 : Std.U32 := 11#u32
-
-/-- [simplicity_core::jets::catalog::JET_ADD_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_ADD_16 : Std.U32 := 12#u32
-
-/-- [simplicity_core::jets::catalog::JET_ADD_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_ADD_64 : Std.U32 := 13#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_ADD_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_ADD_8 : Std.U32 := 14#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_ADD_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_ADD_16 : Std.U32 := 15#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_ADD_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_ADD_64 : Std.U32 := 16#u32
-
-/-- [simplicity_core::jets::catalog::JET_SUBTRACT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_SUBTRACT_8 : Std.U32 := 17#u32
-
-/-- [simplicity_core::jets::catalog::JET_SUBTRACT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_SUBTRACT_16 : Std.U32 := 18#u32
-
-/-- [simplicity_core::jets::catalog::JET_SUBTRACT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_SUBTRACT_32 : Std.U32 := 19#u32
-
-/-- [simplicity_core::jets::catalog::JET_SUBTRACT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_SUBTRACT_64 : Std.U32 := 20#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_SUBTRACT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_SUBTRACT_8 : Std.U32 := 21#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_SUBTRACT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_SUBTRACT_16 : Std.U32 := 22#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_SUBTRACT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_SUBTRACT_32 : Std.U32 := 23#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_SUBTRACT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_SUBTRACT_64 : Std.U32 := 24#u32
-
-/-- [simplicity_core::jets::catalog::JET_MULTIPLY_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_MULTIPLY_8 : Std.U32 := 25#u32
-
-/-- [simplicity_core::jets::catalog::JET_MULTIPLY_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_MULTIPLY_16 : Std.U32 := 26#u32
-
-/-- [simplicity_core::jets::catalog::JET_MULTIPLY_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_MULTIPLY_32 : Std.U32 := 27#u32
-
-/-- [simplicity_core::jets::catalog::JET_MULTIPLY_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_MULTIPLY_64 : Std.U32 := 28#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_MULTIPLY_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_MULTIPLY_8 : Std.U32 := 29#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_MULTIPLY_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_MULTIPLY_16 : Std.U32 := 30#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_MULTIPLY_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_MULTIPLY_32 : Std.U32 := 31#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_MULTIPLY_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_MULTIPLY_64 : Std.U32 := 32#u32
-
-/-- [simplicity_core::jets::catalog::JET_DIV_MOD_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_DIV_MOD_8 : Std.U32 := 33#u32
-
-/-- [simplicity_core::jets::catalog::JET_DIV_MOD_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_DIV_MOD_16 : Std.U32 := 34#u32
-
-/-- [simplicity_core::jets::catalog::JET_DIV_MOD_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_DIV_MOD_32 : Std.U32 := 35#u32
-
-/-- [simplicity_core::jets::catalog::JET_DIV_MOD_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_DIV_MOD_64 : Std.U32 := 36#u32
-
-/-- [simplicity_core::jets::catalog::JET_DIVIDE_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_DIVIDE_8 : Std.U32 := 37#u32
-
-/-- [simplicity_core::jets::catalog::JET_DIVIDE_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_DIVIDE_16 : Std.U32 := 38#u32
-
-/-- [simplicity_core::jets::catalog::JET_DIVIDE_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_DIVIDE_32 : Std.U32 := 39#u32
-
-/-- [simplicity_core::jets::catalog::JET_DIVIDE_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_DIVIDE_64 : Std.U32 := 40#u32
-
-/-- [simplicity_core::jets::catalog::JET_MODULO_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_MODULO_8 : Std.U32 := 41#u32
-
-/-- [simplicity_core::jets::catalog::JET_MODULO_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_MODULO_16 : Std.U32 := 42#u32
-
-/-- [simplicity_core::jets::catalog::JET_MODULO_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_MODULO_32 : Std.U32 := 43#u32
-
-/-- [simplicity_core::jets::catalog::JET_MODULO_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_MODULO_64 : Std.U32 := 44#u32
-
-/-- [simplicity_core::jets::catalog::JET_DIVIDES_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_DIVIDES_8 : Std.U32 := 45#u32
-
-/-- [simplicity_core::jets::catalog::JET_DIVIDES_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_DIVIDES_16 : Std.U32 := 46#u32
-
-/-- [simplicity_core::jets::catalog::JET_DIVIDES_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_DIVIDES_32 : Std.U32 := 47#u32
-
-/-- [simplicity_core::jets::catalog::JET_DIVIDES_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_DIVIDES_64 : Std.U32 := 48#u32
-
-/-- [simplicity_core::jets::catalog::JET_NEGATE_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_NEGATE_8 : Std.U32 := 49#u32
-
-/-- [simplicity_core::jets::catalog::JET_NEGATE_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_NEGATE_16 : Std.U32 := 50#u32
-
-/-- [simplicity_core::jets::catalog::JET_NEGATE_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_NEGATE_32 : Std.U32 := 51#u32
-
-/-- [simplicity_core::jets::catalog::JET_NEGATE_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_NEGATE_64 : Std.U32 := 52#u32
-
-/-- [simplicity_core::jets::catalog::JET_INCREMENT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_INCREMENT_8 : Std.U32 := 53#u32
-
-/-- [simplicity_core::jets::catalog::JET_INCREMENT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_INCREMENT_16 : Std.U32 := 54#u32
-
-/-- [simplicity_core::jets::catalog::JET_INCREMENT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_INCREMENT_32 : Std.U32 := 55#u32
-
-/-- [simplicity_core::jets::catalog::JET_INCREMENT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_INCREMENT_64 : Std.U32 := 56#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_INCREMENT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_INCREMENT_8 : Std.U32 := 57#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_INCREMENT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_INCREMENT_16 : Std.U32 := 58#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_INCREMENT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_INCREMENT_32 : Std.U32 := 59#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_INCREMENT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_INCREMENT_64 : Std.U32 := 60#u32
-
-/-- [simplicity_core::jets::catalog::JET_DECREMENT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_DECREMENT_8 : Std.U32 := 61#u32
-
-/-- [simplicity_core::jets::catalog::JET_DECREMENT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_DECREMENT_16 : Std.U32 := 62#u32
-
-/-- [simplicity_core::jets::catalog::JET_DECREMENT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_DECREMENT_32 : Std.U32 := 63#u32
-
-/-- [simplicity_core::jets::catalog::JET_DECREMENT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_DECREMENT_64 : Std.U32 := 64#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_DECREMENT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_DECREMENT_8 : Std.U32 := 65#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_DECREMENT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_DECREMENT_16 : Std.U32 := 66#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_DECREMENT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_DECREMENT_32 : Std.U32 := 67#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_DECREMENT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_DECREMENT_64 : Std.U32 := 68#u32
-
-/-- [simplicity_core::jets::catalog::JET_ONE_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_ONE_8 : Std.U32 := 69#u32
-
-/-- [simplicity_core::jets::catalog::JET_ONE_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_ONE_16 : Std.U32 := 70#u32
-
-/-- [simplicity_core::jets::catalog::JET_ONE_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_ONE_32 : Std.U32 := 71#u32
-
-/-- [simplicity_core::jets::catalog::JET_ONE_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_ONE_64 : Std.U32 := 72#u32
-
-/-- [simplicity_core::jets::catalog::JET_IS_ZERO_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_IS_ZERO_8 : Std.U32 := 73#u32
-
-/-- [simplicity_core::jets::catalog::JET_IS_ZERO_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_IS_ZERO_16 : Std.U32 := 74#u32
-
-/-- [simplicity_core::jets::catalog::JET_IS_ZERO_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_IS_ZERO_32 : Std.U32 := 75#u32
-
-/-- [simplicity_core::jets::catalog::JET_IS_ZERO_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_IS_ZERO_64 : Std.U32 := 76#u32
-
-/-- [simplicity_core::jets::catalog::JET_IS_ONE_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_IS_ONE_8 : Std.U32 := 77#u32
-
-/-- [simplicity_core::jets::catalog::JET_IS_ONE_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_IS_ONE_16 : Std.U32 := 78#u32
-
-/-- [simplicity_core::jets::catalog::JET_IS_ONE_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_IS_ONE_32 : Std.U32 := 79#u32
-
-/-- [simplicity_core::jets::catalog::JET_IS_ONE_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_IS_ONE_64 : Std.U32 := 80#u32
-
-/-- [simplicity_core::jets::catalog::JET_LE_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_LE_8 : Std.U32 := 81#u32
-
-/-- [simplicity_core::jets::catalog::JET_LE_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_LE_16 : Std.U32 := 82#u32
-
-/-- [simplicity_core::jets::catalog::JET_LE_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_LE_32 : Std.U32 := 83#u32
-
-/-- [simplicity_core::jets::catalog::JET_LE_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_LE_64 : Std.U32 := 84#u32
-
-/-- [simplicity_core::jets::catalog::JET_LT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_LT_8 : Std.U32 := 85#u32
-
-/-- [simplicity_core::jets::catalog::JET_LT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_LT_16 : Std.U32 := 86#u32
-
-/-- [simplicity_core::jets::catalog::JET_LT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_LT_32 : Std.U32 := 87#u32
-
-/-- [simplicity_core::jets::catalog::JET_LT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_LT_64 : Std.U32 := 88#u32
-
-/-- [simplicity_core::jets::catalog::JET_MIN_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_MIN_8 : Std.U32 := 89#u32
-
-/-- [simplicity_core::jets::catalog::JET_MIN_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_MIN_16 : Std.U32 := 90#u32
-
-/-- [simplicity_core::jets::catalog::JET_MIN_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_MIN_32 : Std.U32 := 91#u32
-
-/-- [simplicity_core::jets::catalog::JET_MIN_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_MIN_64 : Std.U32 := 92#u32
-
-/-- [simplicity_core::jets::catalog::JET_MAX_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_MAX_8 : Std.U32 := 93#u32
-
-/-- [simplicity_core::jets::catalog::JET_MAX_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_MAX_16 : Std.U32 := 94#u32
-
-/-- [simplicity_core::jets::catalog::JET_MAX_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_MAX_32 : Std.U32 := 95#u32
-
-/-- [simplicity_core::jets::catalog::JET_MAX_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_MAX_64 : Std.U32 := 96#u32
-
-/-- [simplicity_core::jets::catalog::JET_MEDIAN_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_MEDIAN_8 : Std.U32 := 97#u32
-
-/-- [simplicity_core::jets::catalog::JET_MEDIAN_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_MEDIAN_16 : Std.U32 := 98#u32
-
-/-- [simplicity_core::jets::catalog::JET_MEDIAN_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_MEDIAN_32 : Std.U32 := 99#u32
-
-/-- [simplicity_core::jets::catalog::JET_MEDIAN_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_MEDIAN_64 : Std.U32 := 100#u32
-
-/-- [simplicity_core::jets::catalog::JET_DIV_MOD_128_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_DIV_MOD_128_64 : Std.U32 := 101#u32
-
-/-- [simplicity_core::jets::catalog::JET_EQ_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_EQ_1 : Std.U32 := 102#u32
-
-/-- [simplicity_core::jets::catalog::JET_EQ_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_EQ_8 : Std.U32 := 103#u32
-
-/-- [simplicity_core::jets::catalog::JET_EQ_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_EQ_16 : Std.U32 := 104#u32
-
-/-- [simplicity_core::jets::catalog::JET_EQ_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_EQ_64 : Std.U32 := 105#u32
-
-/-- [simplicity_core::jets::catalog::JET_PARSE_LOCK]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_PARSE_LOCK : Std.U32 := 106#u32
-
-/-- [simplicity_core::jets::catalog::JET_PARSE_SEQUENCE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_PARSE_SEQUENCE : Std.U32 := 107#u32
-
-/-- [simplicity_core::jets::catalog::JET_AND_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_AND_1 : Std.U32 := 108#u32
-
-/-- [simplicity_core::jets::catalog::JET_AND_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_AND_8 : Std.U32 := 109#u32
-
-/-- [simplicity_core::jets::catalog::JET_AND_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_AND_16 : Std.U32 := 110#u32
-
-/-- [simplicity_core::jets::catalog::JET_AND_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_AND_64 : Std.U32 := 111#u32
-
-/-- [simplicity_core::jets::catalog::JET_OR_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_OR_1 : Std.U32 := 112#u32
-
-/-- [simplicity_core::jets::catalog::JET_OR_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_OR_8 : Std.U32 := 113#u32
-
-/-- [simplicity_core::jets::catalog::JET_OR_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_OR_16 : Std.U32 := 114#u32
-
-/-- [simplicity_core::jets::catalog::JET_OR_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_OR_64 : Std.U32 := 115#u32
-
-/-- [simplicity_core::jets::catalog::JET_XOR_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_XOR_1 : Std.U32 := 116#u32
-
-/-- [simplicity_core::jets::catalog::JET_XOR_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_XOR_8 : Std.U32 := 117#u32
-
-/-- [simplicity_core::jets::catalog::JET_XOR_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_XOR_16 : Std.U32 := 118#u32
-
-/-- [simplicity_core::jets::catalog::JET_XOR_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_XOR_64 : Std.U32 := 119#u32
-
-/-- [simplicity_core::jets::catalog::JET_MAJ_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_MAJ_1 : Std.U32 := 120#u32
-
-/-- [simplicity_core::jets::catalog::JET_MAJ_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_MAJ_8 : Std.U32 := 121#u32
-
-/-- [simplicity_core::jets::catalog::JET_MAJ_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_MAJ_16 : Std.U32 := 122#u32
-
-/-- [simplicity_core::jets::catalog::JET_MAJ_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_MAJ_64 : Std.U32 := 123#u32
-
-/-- [simplicity_core::jets::catalog::JET_XOR_XOR_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_XOR_XOR_1 : Std.U32 := 124#u32
-
-/-- [simplicity_core::jets::catalog::JET_XOR_XOR_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_XOR_XOR_8 : Std.U32 := 125#u32
-
-/-- [simplicity_core::jets::catalog::JET_XOR_XOR_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_XOR_XOR_16 : Std.U32 := 126#u32
-
-/-- [simplicity_core::jets::catalog::JET_XOR_XOR_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_XOR_XOR_32 : Std.U32 := 127#u32
-
-/-- [simplicity_core::jets::catalog::JET_XOR_XOR_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_XOR_XOR_64 : Std.U32 := 128#u32
-
-/-- [simplicity_core::jets::catalog::JET_CH_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_CH_1 : Std.U32 := 129#u32
-
-/-- [simplicity_core::jets::catalog::JET_CH_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_CH_8 : Std.U32 := 130#u32
-
-/-- [simplicity_core::jets::catalog::JET_CH_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_CH_16 : Std.U32 := 131#u32
-
-/-- [simplicity_core::jets::catalog::JET_CH_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_CH_64 : Std.U32 := 132#u32
-
-/-- [simplicity_core::jets::catalog::JET_COMPLEMENT_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_COMPLEMENT_1 : Std.U32 := 133#u32
-
-/-- [simplicity_core::jets::catalog::JET_COMPLEMENT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_COMPLEMENT_8 : Std.U32 := 134#u32
-
-/-- [simplicity_core::jets::catalog::JET_COMPLEMENT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_COMPLEMENT_16 : Std.U32 := 135#u32
-
-/-- [simplicity_core::jets::catalog::JET_COMPLEMENT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_COMPLEMENT_32 : Std.U32 := 136#u32
-
-/-- [simplicity_core::jets::catalog::JET_COMPLEMENT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_COMPLEMENT_64 : Std.U32 := 137#u32
-
-/-- [simplicity_core::jets::catalog::JET_LOW_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_LOW_1 : Std.U32 := 138#u32
-
-/-- [simplicity_core::jets::catalog::JET_LOW_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_LOW_8 : Std.U32 := 139#u32
-
-/-- [simplicity_core::jets::catalog::JET_LOW_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_LOW_16 : Std.U32 := 140#u32
-
-/-- [simplicity_core::jets::catalog::JET_LOW_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_LOW_32 : Std.U32 := 141#u32
-
-/-- [simplicity_core::jets::catalog::JET_LOW_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_LOW_64 : Std.U32 := 142#u32
-
-/-- [simplicity_core::jets::catalog::JET_HIGH_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_HIGH_1 : Std.U32 := 143#u32
-
-/-- [simplicity_core::jets::catalog::JET_HIGH_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_HIGH_8 : Std.U32 := 144#u32
-
-/-- [simplicity_core::jets::catalog::JET_HIGH_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_HIGH_16 : Std.U32 := 145#u32
-
-/-- [simplicity_core::jets::catalog::JET_HIGH_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_HIGH_32 : Std.U32 := 146#u32
-
-/-- [simplicity_core::jets::catalog::JET_HIGH_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_HIGH_64 : Std.U32 := 147#u32
-
-/-- [simplicity_core::jets::catalog::JET_ALL_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_ALL_8 : Std.U32 := 148#u32
-
-/-- [simplicity_core::jets::catalog::JET_ALL_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_ALL_16 : Std.U32 := 149#u32
-
-/-- [simplicity_core::jets::catalog::JET_ALL_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_ALL_32 : Std.U32 := 150#u32
-
-/-- [simplicity_core::jets::catalog::JET_ALL_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_ALL_64 : Std.U32 := 151#u32
-
-/-- [simplicity_core::jets::catalog::JET_SOME_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_SOME_1 : Std.U32 := 152#u32
-
-/-- [simplicity_core::jets::catalog::JET_SOME_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_SOME_8 : Std.U32 := 153#u32
-
-/-- [simplicity_core::jets::catalog::JET_SOME_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_SOME_16 : Std.U32 := 154#u32
-
-/-- [simplicity_core::jets::catalog::JET_SOME_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_SOME_32 : Std.U32 := 155#u32
-
-/-- [simplicity_core::jets::catalog::JET_SOME_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_SOME_64 : Std.U32 := 156#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_8_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_LEFT_SHIFT_8_1 : Std.U32 := 157#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_8_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_LEFT_SHIFT_8_2 : Std.U32 := 158#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_8_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_LEFT_SHIFT_8_4 : Std.U32 := 159#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_16_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_LEFT_SHIFT_16_1 : Std.U32 := 160#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_16_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_LEFT_SHIFT_16_2 : Std.U32 := 161#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_16_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_LEFT_SHIFT_16_4 : Std.U32 := 162#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_16_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_LEFT_SHIFT_16_8 : Std.U32 := 163#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_32_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_LEFT_SHIFT_32_1 : Std.U32 := 164#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_32_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_LEFT_SHIFT_32_2 : Std.U32 := 165#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_32_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_LEFT_SHIFT_32_4 : Std.U32 := 166#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_32_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_LEFT_SHIFT_32_8 : Std.U32 := 167#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_32_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_LEFT_SHIFT_32_16 : Std.U32 := 168#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_64_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_LEFT_SHIFT_64_1 : Std.U32 := 169#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_64_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_LEFT_SHIFT_64_2 : Std.U32 := 170#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_64_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_LEFT_SHIFT_64_4 : Std.U32 := 171#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_64_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_LEFT_SHIFT_64_8 : Std.U32 := 172#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_64_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_LEFT_SHIFT_64_16 : Std.U32 := 173#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_64_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_LEFT_SHIFT_64_32 : Std.U32 := 174#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_8_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_RIGHT_SHIFT_8_1 : Std.U32 := 175#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_8_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_RIGHT_SHIFT_8_2 : Std.U32 := 176#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_8_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_RIGHT_SHIFT_8_4 : Std.U32 := 177#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_16_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_RIGHT_SHIFT_16_1 : Std.U32 := 178#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_16_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_RIGHT_SHIFT_16_2 : Std.U32 := 179#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_16_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_RIGHT_SHIFT_16_4 : Std.U32 := 180#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_16_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_RIGHT_SHIFT_16_8 : Std.U32 := 181#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_32_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_RIGHT_SHIFT_32_1 : Std.U32 := 182#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_32_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_RIGHT_SHIFT_32_2 : Std.U32 := 183#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_32_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_RIGHT_SHIFT_32_4 : Std.U32 := 184#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_32_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_RIGHT_SHIFT_32_8 : Std.U32 := 185#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_32_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_RIGHT_SHIFT_32_16 : Std.U32 := 186#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_64_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_RIGHT_SHIFT_64_1 : Std.U32 := 187#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_64_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_RIGHT_SHIFT_64_2 : Std.U32 := 188#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_64_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_RIGHT_SHIFT_64_4 : Std.U32 := 189#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_64_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_RIGHT_SHIFT_64_8 : Std.U32 := 190#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_64_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_RIGHT_SHIFT_64_16 : Std.U32 := 191#u32
-
-/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_64_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FULL_RIGHT_SHIFT_64_32 : Std.U32 := 192#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFTMOST_8_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFTMOST_8_1 : Std.U32 := 193#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFTMOST_8_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFTMOST_8_2 : Std.U32 := 194#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFTMOST_8_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFTMOST_8_4 : Std.U32 := 195#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFTMOST_16_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFTMOST_16_1 : Std.U32 := 196#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFTMOST_16_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFTMOST_16_2 : Std.U32 := 197#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFTMOST_16_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFTMOST_16_4 : Std.U32 := 198#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFTMOST_16_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFTMOST_16_8 : Std.U32 := 199#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFTMOST_32_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFTMOST_32_1 : Std.U32 := 200#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFTMOST_32_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFTMOST_32_2 : Std.U32 := 201#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFTMOST_32_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFTMOST_32_4 : Std.U32 := 202#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFTMOST_32_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFTMOST_32_8 : Std.U32 := 203#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFTMOST_32_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFTMOST_32_16 : Std.U32 := 204#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFTMOST_64_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFTMOST_64_1 : Std.U32 := 205#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFTMOST_64_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFTMOST_64_2 : Std.U32 := 206#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFTMOST_64_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFTMOST_64_4 : Std.U32 := 207#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFTMOST_64_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFTMOST_64_8 : Std.U32 := 208#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFTMOST_64_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFTMOST_64_16 : Std.U32 := 209#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFTMOST_64_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFTMOST_64_32 : Std.U32 := 210#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_8_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHTMOST_8_1 : Std.U32 := 211#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_8_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHTMOST_8_2 : Std.U32 := 212#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_8_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHTMOST_8_4 : Std.U32 := 213#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_16_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHTMOST_16_1 : Std.U32 := 214#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_16_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHTMOST_16_2 : Std.U32 := 215#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_16_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHTMOST_16_4 : Std.U32 := 216#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_16_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHTMOST_16_8 : Std.U32 := 217#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_32_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHTMOST_32_1 : Std.U32 := 218#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_32_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHTMOST_32_2 : Std.U32 := 219#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_32_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHTMOST_32_4 : Std.U32 := 220#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_32_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHTMOST_32_8 : Std.U32 := 221#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_32_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHTMOST_32_16 : Std.U32 := 222#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_64_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHTMOST_64_1 : Std.U32 := 223#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_64_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHTMOST_64_2 : Std.U32 := 224#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_64_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHTMOST_64_4 : Std.U32 := 225#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_64_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHTMOST_64_8 : Std.U32 := 226#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_64_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHTMOST_64_16 : Std.U32 := 227#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_64_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHTMOST_64_32 : Std.U32 := 228#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_LOW_1_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_PAD_LOW_1_8 : Std.U32 := 229#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_LOW_1_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_PAD_LOW_1_16 : Std.U32 := 230#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_LOW_1_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_PAD_LOW_1_32 : Std.U32 := 231#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_LOW_1_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_PAD_LOW_1_64 : Std.U32 := 232#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_LOW_8_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_PAD_LOW_8_16 : Std.U32 := 233#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_LOW_8_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_PAD_LOW_8_32 : Std.U32 := 234#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_LOW_8_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_PAD_LOW_8_64 : Std.U32 := 235#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_LOW_16_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_PAD_LOW_16_32 : Std.U32 := 236#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_LOW_16_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_PAD_LOW_16_64 : Std.U32 := 237#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_LOW_32_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_PAD_LOW_32_64 : Std.U32 := 238#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_HIGH_1_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_PAD_HIGH_1_8 : Std.U32 := 239#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_HIGH_1_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_PAD_HIGH_1_16 : Std.U32 := 240#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_HIGH_1_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_PAD_HIGH_1_32 : Std.U32 := 241#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_HIGH_1_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_PAD_HIGH_1_64 : Std.U32 := 242#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_HIGH_8_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_PAD_HIGH_8_16 : Std.U32 := 243#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_HIGH_8_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_PAD_HIGH_8_32 : Std.U32 := 244#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_HIGH_8_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_PAD_HIGH_8_64 : Std.U32 := 245#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_HIGH_16_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_PAD_HIGH_16_32 : Std.U32 := 246#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_HIGH_16_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_PAD_HIGH_16_64 : Std.U32 := 247#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_HIGH_32_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_PAD_HIGH_32_64 : Std.U32 := 248#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_LOW_1_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_PAD_LOW_1_8 : Std.U32 := 249#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_LOW_1_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_PAD_LOW_1_16 : Std.U32 := 250#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_LOW_1_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_PAD_LOW_1_32 : Std.U32 := 251#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_LOW_1_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_PAD_LOW_1_64 : Std.U32 := 252#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_LOW_8_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_PAD_LOW_8_16 : Std.U32 := 253#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_LOW_8_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_PAD_LOW_8_32 : Std.U32 := 254#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_LOW_8_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_PAD_LOW_8_64 : Std.U32 := 255#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_LOW_16_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_PAD_LOW_16_32 : Std.U32 := 256#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_LOW_16_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_PAD_LOW_16_64 : Std.U32 := 257#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_LOW_32_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_PAD_LOW_32_64 : Std.U32 := 258#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_HIGH_1_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_PAD_HIGH_1_8 : Std.U32 := 259#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_HIGH_1_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_PAD_HIGH_1_16 : Std.U32 := 260#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_HIGH_1_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_PAD_HIGH_1_32 : Std.U32 := 261#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_HIGH_1_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_PAD_HIGH_1_64 : Std.U32 := 262#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_HIGH_8_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_PAD_HIGH_8_16 : Std.U32 := 263#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_HIGH_8_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_PAD_HIGH_8_32 : Std.U32 := 264#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_HIGH_8_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_PAD_HIGH_8_64 : Std.U32 := 265#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_HIGH_16_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_PAD_HIGH_16_32 : Std.U32 := 266#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_HIGH_16_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_PAD_HIGH_16_64 : Std.U32 := 267#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_HIGH_32_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_PAD_HIGH_32_64 : Std.U32 := 268#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_EXTEND_1_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_EXTEND_1_8 : Std.U32 := 269#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_EXTEND_1_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_EXTEND_1_16 : Std.U32 := 270#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_EXTEND_1_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_EXTEND_1_32 : Std.U32 := 271#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_EXTEND_1_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_EXTEND_1_64 : Std.U32 := 272#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_EXTEND_8_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_EXTEND_8_16 : Std.U32 := 273#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_EXTEND_8_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_EXTEND_8_32 : Std.U32 := 274#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_EXTEND_8_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_EXTEND_8_64 : Std.U32 := 275#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_EXTEND_16_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_EXTEND_16_32 : Std.U32 := 276#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_EXTEND_16_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_EXTEND_16_64 : Std.U32 := 277#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_EXTEND_32_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_EXTEND_32_64 : Std.U32 := 278#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_EXTEND_8_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_EXTEND_8_16 : Std.U32 := 279#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_EXTEND_8_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_EXTEND_8_32 : Std.U32 := 280#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_EXTEND_8_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_EXTEND_8_64 : Std.U32 := 281#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_EXTEND_16_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_EXTEND_16_32 : Std.U32 := 282#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_EXTEND_16_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_EXTEND_16_64 : Std.U32 := 283#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_EXTEND_32_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_EXTEND_32_64 : Std.U32 := 284#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_SHIFT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_SHIFT_8 : Std.U32 := 285#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_SHIFT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_SHIFT_16 : Std.U32 := 286#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_SHIFT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_SHIFT_32 : Std.U32 := 287#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_SHIFT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_SHIFT_64 : Std.U32 := 288#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_SHIFT_WITH_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_SHIFT_WITH_8 : Std.U32 := 289#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_SHIFT_WITH_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_SHIFT_WITH_16 : Std.U32 := 290#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_SHIFT_WITH_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_SHIFT_WITH_32 : Std.U32 := 291#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_SHIFT_WITH_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_SHIFT_WITH_64 : Std.U32 := 292#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_SHIFT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_SHIFT_8 : Std.U32 := 293#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_SHIFT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_SHIFT_16 : Std.U32 := 294#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_SHIFT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_SHIFT_32 : Std.U32 := 295#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_SHIFT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_SHIFT_64 : Std.U32 := 296#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_SHIFT_WITH_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_SHIFT_WITH_8 : Std.U32 := 297#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_SHIFT_WITH_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_SHIFT_WITH_16 : Std.U32 := 298#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_SHIFT_WITH_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_SHIFT_WITH_32 : Std.U32 := 299#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_SHIFT_WITH_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_SHIFT_WITH_64 : Std.U32 := 300#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_ROTATE_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_ROTATE_8 : Std.U32 := 301#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_ROTATE_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_ROTATE_16 : Std.U32 := 302#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_ROTATE_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_ROTATE_32 : Std.U32 := 303#u32
-
-/-- [simplicity_core::jets::catalog::JET_LEFT_ROTATE_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LEFT_ROTATE_64 : Std.U32 := 304#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_ROTATE_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_ROTATE_8 : Std.U32 := 305#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_ROTATE_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_ROTATE_16 : Std.U32 := 306#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_ROTATE_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_ROTATE_32 : Std.U32 := 307#u32
-
-/-- [simplicity_core::jets::catalog::JET_RIGHT_ROTATE_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_RIGHT_ROTATE_64 : Std.U32 := 308#u32
-
-/-- [simplicity_core::jets::catalog::JET_EQ_256]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_EQ_256 : Std.U32 := 309#u32
-
-/-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_INIT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_SHA_256_CTX_8_INIT : Std.U32 := 310#u32
-
-/-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_SHA_256_CTX_8_ADD_1 : Std.U32 := 311#u32
-
-/-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_SHA_256_CTX_8_ADD_2 : Std.U32 := 312#u32
-
-/-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_SHA_256_CTX_8_ADD_4 : Std.U32 := 313#u32
-
-/-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_SHA_256_CTX_8_ADD_8 : Std.U32 := 314#u32
-
-/-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_SHA_256_CTX_8_ADD_16 : Std.U32 := 315#u32
-
-/-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_SHA_256_CTX_8_ADD_32 : Std.U32 := 316#u32
-
-/-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_SHA_256_CTX_8_ADD_64 : Std.U32 := 317#u32
-
-/-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_128]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_SHA_256_CTX_8_ADD_128 : Std.U32 := 318#u32
-
-/-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_256]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_SHA_256_CTX_8_ADD_256 : Std.U32 := 319#u32
-
-/-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_512]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_SHA_256_CTX_8_ADD_512 : Std.U32 := 320#u32
-
-/-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_BUFFER_511]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_SHA_256_CTX_8_ADD_BUFFER_511 : Std.U32 := 321#u32
-
-/-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_FINALIZE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_SHA_256_CTX_8_FINALIZE : Std.U32 := 322#u32
-
-/-- [simplicity_core::jets::catalog::JET_TAPDATA_INIT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_TAPDATA_INIT : Std.U32 := 323#u32
-
-/-- [simplicity_core::jets::catalog::JET_FE_NORMALIZE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FE_NORMALIZE : Std.U32 := 324#u32
-
-/-- [simplicity_core::jets::catalog::JET_FE_NEGATE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FE_NEGATE : Std.U32 := 325#u32
-
-/-- [simplicity_core::jets::catalog::JET_FE_ADD]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_FE_ADD : Std.U32 := 326#u32
-
-/-- [simplicity_core::jets::catalog::JET_FE_SQUARE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FE_SQUARE : Std.U32 := 327#u32
-
-/-- [simplicity_core::jets::catalog::JET_FE_MULTIPLY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FE_MULTIPLY : Std.U32 := 328#u32
-
-/-- [simplicity_core::jets::catalog::JET_FE_MULTIPLY_BETA]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FE_MULTIPLY_BETA : Std.U32 := 329#u32
-
-/-- [simplicity_core::jets::catalog::JET_FE_INVERT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FE_INVERT : Std.U32 := 330#u32
-
-/-- [simplicity_core::jets::catalog::JET_FE_SQUARE_ROOT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FE_SQUARE_ROOT : Std.U32 := 331#u32
-
-/-- [simplicity_core::jets::catalog::JET_FE_IS_ZERO]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FE_IS_ZERO : Std.U32 := 332#u32
-
-/-- [simplicity_core::jets::catalog::JET_FE_IS_ODD]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_FE_IS_ODD : Std.U32 := 333#u32
-
-/-- [simplicity_core::jets::catalog::JET_SCALAR_NORMALIZE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_SCALAR_NORMALIZE : Std.U32 := 334#u32
-
-/-- [simplicity_core::jets::catalog::JET_SCALAR_NEGATE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_SCALAR_NEGATE : Std.U32 := 335#u32
-
-/-- [simplicity_core::jets::catalog::JET_SCALAR_ADD]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_SCALAR_ADD : Std.U32 := 336#u32
-
-/-- [simplicity_core::jets::catalog::JET_SCALAR_SQUARE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_SCALAR_SQUARE : Std.U32 := 337#u32
-
-/-- [simplicity_core::jets::catalog::JET_SCALAR_MULTIPLY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_SCALAR_MULTIPLY : Std.U32 := 338#u32
-
-/-- [simplicity_core::jets::catalog::JET_SCALAR_MULTIPLY_LAMBDA]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_SCALAR_MULTIPLY_LAMBDA : Std.U32 := 339#u32
-
-/-- [simplicity_core::jets::catalog::JET_SCALAR_INVERT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_SCALAR_INVERT : Std.U32 := 340#u32
-
-/-- [simplicity_core::jets::catalog::JET_SCALAR_IS_ZERO]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_SCALAR_IS_ZERO : Std.U32 := 341#u32
-
-/-- [simplicity_core::jets::catalog::JET_GEJ_INFINITY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_GEJ_INFINITY : Std.U32 := 342#u32
-
-/-- [simplicity_core::jets::catalog::JET_GEJ_RESCALE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_GEJ_RESCALE : Std.U32 := 343#u32
-
-/-- [simplicity_core::jets::catalog::JET_GEJ_NORMALIZE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_GEJ_NORMALIZE : Std.U32 := 344#u32
-
-/-- [simplicity_core::jets::catalog::JET_GEJ_NEGATE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_GEJ_NEGATE : Std.U32 := 345#u32
-
-/-- [simplicity_core::jets::catalog::JET_GE_NEGATE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_GE_NEGATE : Std.U32 := 346#u32
-
-/-- [simplicity_core::jets::catalog::JET_GEJ_DOUBLE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_GEJ_DOUBLE : Std.U32 := 347#u32
-
-/-- [simplicity_core::jets::catalog::JET_GEJ_ADD]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_GEJ_ADD : Std.U32 := 348#u32
-
-/-- [simplicity_core::jets::catalog::JET_GEJ_GE_ADD_EX]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_GEJ_GE_ADD_EX : Std.U32 := 349#u32
-
-/-- [simplicity_core::jets::catalog::JET_GEJ_GE_ADD]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_GEJ_GE_ADD : Std.U32 := 350#u32
-
-/-- [simplicity_core::jets::catalog::JET_GEJ_IS_INFINITY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_GEJ_IS_INFINITY : Std.U32 := 351#u32
-
-/-- [simplicity_core::jets::catalog::JET_GEJ_EQUIV]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_GEJ_EQUIV : Std.U32 := 352#u32
-
-/-- [simplicity_core::jets::catalog::JET_GEJ_GE_EQUIV]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_GEJ_GE_EQUIV : Std.U32 := 353#u32
-
-/-- [simplicity_core::jets::catalog::JET_GEJ_X_EQUIV]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_GEJ_X_EQUIV : Std.U32 := 354#u32
-
-/-- [simplicity_core::jets::catalog::JET_GEJ_Y_IS_ODD]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_GEJ_Y_IS_ODD : Std.U32 := 355#u32
-
-/-- [simplicity_core::jets::catalog::JET_GEJ_IS_ON_CURVE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_GEJ_IS_ON_CURVE : Std.U32 := 356#u32
-
-/-- [simplicity_core::jets::catalog::JET_GE_IS_ON_CURVE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_GE_IS_ON_CURVE : Std.U32 := 357#u32
-
-/-- [simplicity_core::jets::catalog::JET_DECOMPRESS]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_DECOMPRESS : Std.U32 := 358#u32
-
-/-- [simplicity_core::jets::catalog::JET_SCALE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_SCALE : Std.U32 := 359#u32
-
-/-- [simplicity_core::jets::catalog::JET_GENERATE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_GENERATE : Std.U32 := 360#u32
-
-/-- [simplicity_core::jets::catalog::JET_SWU]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible] def jets.catalog.JET_SWU : Std.U32 := 361#u32
-
-/-- [simplicity_core::jets::catalog::JET_HASH_TO_CURVE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_HASH_TO_CURVE : Std.U32 := 362#u32
-
-/-- [simplicity_core::jets::catalog::JET_LINEAR_COMBINATION_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LINEAR_COMBINATION_1 : Std.U32 := 363#u32
-
-/-- [simplicity_core::jets::catalog::JET_LINEAR_VERIFY_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_LINEAR_VERIFY_1 : Std.U32 := 364#u32
-
-/-- [simplicity_core::jets::catalog::JET_POINT_VERIFY_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_POINT_VERIFY_1 : Std.U32 := 365#u32
-
-/-- [simplicity_core::jets::catalog::JET_BIP_0340_VERIFY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_BIP_0340_VERIFY : Std.U32 := 366#u32
-
-/-- [simplicity_core::jets::catalog::JET_CHECK_SIG_VERIFY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.JET_CHECK_SIG_VERIFY : Std.U32 := 367#u32
-
-/-- [simplicity_core::jets::catalog::CORE_JET_COSTS]
-    Source: 'crates/core/src/jets/catalog.rs', lines 280:8-280:71
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.catalog.CORE_JET_COSTS : Array Std.U32 368#usize :=
-  Array.make 368#usize [
-    44#u32, 92#u32, 96#u32, 74#u32, 77#u32, 80#u32, 77#u32, 69#u32, 73#u32,
-    92#u32, 765#u32, 97#u32, 80#u32, 105#u32, 131#u32, 106#u32, 93#u32, 96#u32,
-    93#u32, 87#u32, 125#u32, 106#u32, 99#u32, 92#u32, 109#u32, 79#u32, 79#u32,
-    78#u32, 72#u32, 95#u32, 99#u32, 87#u32, 103#u32, 91#u32, 92#u32, 90#u32,
-    82#u32, 85#u32, 85#u32, 82#u32, 81#u32, 85#u32, 85#u32, 81#u32, 71#u32,
-    73#u32, 84#u32, 80#u32, 67#u32, 69#u32, 69#u32, 56#u32, 56#u32, 69#u32,
-    56#u32, 73#u32, 64#u32, 73#u32, 70#u32, 57#u32, 68#u32, 77#u32, 58#u32,
-    57#u32, 79#u32, 68#u32, 60#u32, 71#u32, 71#u32, 46#u32, 45#u32, 45#u32,
-    45#u32, 59#u32, 52#u32, 58#u32, 68#u32, 47#u32, 64#u32, 64#u32, 66#u32,
-    93#u32, 83#u32, 99#u32, 79#u32, 86#u32, 83#u32, 89#u32, 71#u32, 78#u32,
-    83#u32, 96#u32, 82#u32, 79#u32, 80#u32, 70#u32, 75#u32, 77#u32, 80#u32,
-    77#u32, 89#u32, 169#u32, 63#u32, 76#u32, 68#u32, 82#u32, 82#u32, 93#u32,
-    77#u32, 98#u32, 83#u32, 78#u32, 56#u32, 81#u32, 78#u32, 71#u32, 60#u32,
-    80#u32, 73#u32, 68#u32, 54#u32, 64#u32, 85#u32, 79#u32, 50#u32, 86#u32,
-    82#u32, 82#u32, 80#u32, 50#u32, 86#u32, 83#u32, 78#u32, 51#u32, 62#u32,
-    86#u32, 58#u32, 64#u32, 40#u32, 45#u32, 60#u32, 52#u32, 50#u32, 42#u32,
-    59#u32, 50#u32, 64#u32, 52#u32, 50#u32, 60#u32, 62#u32, 63#u32, 60#u32,
-    57#u32, 52#u32, 49#u32, 62#u32, 60#u32, 64#u32, 72#u32, 76#u32, 59#u32,
-    68#u32, 68#u32, 58#u32, 73#u32, 59#u32, 60#u32, 52#u32, 74#u32, 70#u32,
-    66#u32, 68#u32, 69#u32, 73#u32, 59#u32, 49#u32, 51#u32, 55#u32, 60#u32,
-    64#u32, 55#u32, 49#u32, 66#u32, 49#u32, 66#u32, 48#u32, 60#u32, 76#u32,
-    56#u32, 68#u32, 73#u32, 73#u32, 54#u32, 71#u32, 65#u32, 68#u32, 58#u32,
-    51#u32, 62#u32, 53#u32, 62#u32, 61#u32, 60#u32, 63#u32, 65#u32, 61#u32,
-    80#u32, 54#u32, 62#u32, 77#u32, 65#u32, 63#u32, 56#u32, 70#u32, 65#u32,
-    72#u32, 69#u32, 70#u32, 74#u32, 57#u32, 55#u32, 56#u32, 61#u32, 65#u32,
-    57#u32, 49#u32, 63#u32, 64#u32, 48#u32, 59#u32, 47#u32, 46#u32, 56#u32,
-    75#u32, 116#u32, 65#u32, 68#u32, 62#u32, 73#u32, 106#u32, 220#u32, 302#u32,
-    65#u32, 105#u32, 113#u32, 71#u32, 82#u32, 69#u32, 48#u32, 60#u32, 47#u32,
-    57#u32, 62#u32, 69#u32, 98#u32, 62#u32, 98#u32, 74#u32, 73#u32, 114#u32,
-    220#u32, 313#u32, 75#u32, 81#u32, 118#u32, 66#u32, 81#u32, 62#u32, 46#u32,
-    50#u32, 48#u32, 49#u32, 58#u32, 86#u32, 98#u32, 72#u32, 69#u32, 69#u32,
-    63#u32, 69#u32, 141#u32, 73#u32, 70#u32, 62#u32, 72#u32, 109#u32, 79#u32,
-    70#u32, 104#u32, 72#u32, 87#u32, 97#u32, 63#u32, 60#u32, 69#u32, 68#u32,
-    71#u32, 83#u32, 78#u32, 72#u32, 66#u32, 88#u32, 62#u32, 68#u32, 72#u32,
-    67#u32, 77#u32, 64#u32, 188#u32, 123#u32, 664#u32, 674#u32, 656#u32,
-    694#u32, 781#u32, 928#u32, 1220#u32, 1778#u32, 2894#u32, 5161#u32,
-    5137#u32, 833#u32, 1233#u32, 656#u32, 541#u32, 777#u32, 570#u32, 813#u32,
-    607#u32, 3237#u32, 10162#u32, 277#u32, 313#u32, 500#u32, 516#u32, 778#u32,
-    571#u32, 793#u32, 567#u32, 3178#u32, 271#u32, 765#u32, 2011#u32, 4184#u32,
-    1549#u32, 1071#u32, 1862#u32, 3000#u32, 2860#u32, 2609#u32, 701#u32,
-    2376#u32, 1823#u32, 1103#u32, 3702#u32, 1039#u32, 688#u32, 10495#u32,
-    73548#u32, 49851#u32, 32780#u32, 69844#u32, 85743#u32, 43579#u32,
-    41394#u32, 49421#u32, 50000#u32
+/-- [simplicity_core::infer::EMPTY_BRANCH]
+    Source: 'crates/core/src/infer.rs', lines 411:0-415:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def infer.EMPTY_BRANCH : infer.Branch :=
+  { bit := 0#u32, zero := 0#u32, one := 0#u32 }
+
+/-- [simplicity_core::infer::key_bit]:
+    Source: 'crates/core/src/infer.rs', lines 417:0-425:1 -/
+def infer.key_bit
+  (kind : Std.U32) (a : Std.U32) (b : Std.U32) (bit : Std.U32) :
+  RustM Std.U32
+  := do
+  if bit = 64#u32
+  then ok (kind &&& 1#u32)
+  else
+    if bit >= 32#u32
+    then let i ← lift (bit &&& 31#u32)
+         let i1 ← a >>> i
+         ok (i1 &&& 1#u32)
+    else let i ← lift (bit &&& 31#u32)
+         let i1 ← b >>> i
+         ok (i1 &&& 1#u32)
+
+/-- [simplicity_core::infer::descend]: loop body 0:
+    Source: 'crates/core/src/infer.rs', lines 432:4-447:5 -/
+@[rust_loop_body]
+def infer.descend_loop.body
+  (parent : Std.U32) (tree : Slice infer.Branch) (kind : Std.U32) (a : Std.U32)
+  (b : Std.U32) (stop : Std.U32) (edge : Std.U32) (parent1 : Std.U32)
+  (steps : Std.U32) :
+  RustM (ControlFlow (Std.U32 × Std.U32 × Std.U32) (Std.U32 × Std.U32))
+  := do
+  if steps > 0#u32
+  then
+    let steps1 ← steps - 1#u32
+    if edge >= parent
+    then ok (done (parent1, edge))
+    else
+      let i ← lift (UScalar.cast .Usize edge)
+      let i1 ← core.slice.Slice.len tree
+      if i >= i1
+      then ok (done (parent1, edge))
+      else
+        let i2 ← lift (UScalar.cast .Usize edge)
+        let node1 ← Slice.index_usize tree i2
+        if node1.bit < stop
+        then ok (done (parent1, edge))
+        else
+          let i3 ← infer.key_bit kind a b node1.bit
+          if i3 = 0#u32
+          then ok (cont (node1.zero, edge, steps1))
+          else ok (cont (node1.one, edge, steps1))
+  else ok (done (parent1, edge))
+
+/-- [simplicity_core::infer::descend]: loop 0:
+    Source: 'crates/core/src/infer.rs', lines 432:4-447:5 -/
+@[rust_loop]
+def infer.descend_loop
+  (parent : Std.U32) (tree : Slice infer.Branch) (kind : Std.U32) (a : Std.U32)
+  (b : Std.U32) (stop : Std.U32) (edge : Std.U32) (parent1 : Std.U32)
+  (steps : Std.U32) :
+  RustM (Std.U32 × Std.U32)
+  := do
+  loop
+    (fun (edge1, parent2, steps1) => infer.descend_loop.body parent tree kind a
+      b stop edge1 parent2 steps1)
+    (edge, parent1, steps)
+
+/-- [simplicity_core::infer::descend]:
+    Source: 'crates/core/src/infer.rs', lines 428:0-449:1 -/
+def infer.descend
+  (tree : Slice infer.Branch) (root : Std.U32) (kind : Std.U32) (a : Std.U32)
+  (b : Std.U32) (stop : Std.U32) :
+  RustM (Std.U32 × Std.U32)
+  := do
+  let parent ← infer.LEAF
+  infer.descend_loop parent tree kind a b stop root parent 65#u32
+
+/-- [simplicity_core::types::store]:
+    Source: 'crates/core/src/types.rs', lines 109:0-124:1 -/
+def types.store
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (len : Std.Usize) (entry : types.TyEntry) (tmr : Array Std.U8 32#usize) :
+  RustM ((core.result.Result Std.U32 types.TyError) × (Slice types.TyEntry) ×
+    (Slice (Array Std.U8 32#usize)) × Std.Usize)
+  := do
+  let i ← core.slice.Slice.len tys
+  if len >= i
+  then
+    ok (core.result.Result.Err types.TyError.CapacityExceeded, tys, tmrs, len)
+  else
+    let i1 ← core.slice.Slice.len tmrs
+    if len >= i1
+    then
+      ok (core.result.Result.Err types.TyError.CapacityExceeded, tys, tmrs,
+        len)
+    else
+      let i2 ← lift (UScalar.cast .Usize core.num.U32.MAX)
+      if len > i2
+      then
+        ok (core.result.Result.Err types.TyError.CapacityExceeded, tys, tmrs,
+          len)
+      else
+        let tys1 ← Slice.update tys len entry
+        let tmrs1 ← Slice.update tmrs len tmr
+        let len1 ← len + 1#usize
+        let i3 ← lift (UScalar.cast .U32 len)
+        ok (core.result.Result.Ok i3, tys1, tmrs1, len1)
+
+/-- [simplicity_core::types::push_node]:
+    Source: 'crates/core/src/types.rs', lines 199:0-216:1 -/
+def types.push_node
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (len : Std.Usize) (entry : types.TyEntry) :
+  RustM ((core.result.Result Std.U32 types.TyError) × (Slice types.TyEntry) ×
+    (Slice (Array Std.U8 32#usize)) × Std.Usize)
+  := do
+  let l ← lift (UScalar.cast .Usize entry.left)
+  let r ← lift (UScalar.cast .Usize entry.right)
+  let i ← core.slice.Slice.len tmrs
+  if l >= i
+  then
+    ok (core.result.Result.Err types.TyError.CapacityExceeded, tys, tmrs, len)
+  else
+    if r >= i
+    then
+      ok (core.result.Result.Err types.TyError.CapacityExceeded, tys, tmrs,
+        len)
+    else
+      let tmr ←
+        if entry.tag = types.TY_SUM
+        then
+          do
+          let a ← Slice.index_usize tmrs l
+          let a1 ← Slice.index_usize tmrs r
+          merkle.tmr_sum a a1
+        else
+          do
+          let a ← Slice.index_usize tmrs l
+          let a1 ← Slice.index_usize tmrs r
+          merkle.tmr_prod a a1
+      types.store tys tmrs len entry tmr
+
+/-- [simplicity_core::types::get]:
+    Source: 'crates/core/src/types.rs', lines 81:0-93:1 -/
+def types.get
+  (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32)
+  (err : types.TyError) :
+  RustM (core.result.Result types.TyEntry types.TyError)
+  := do
+  let i ← lift (UScalar.cast .Usize idx)
+  let i1 ← core.slice.Slice.len tys
+  if len > i1
+  then ok (core.result.Result.Err types.TyError.OutOfBounds)
+  else
+    if i >= len
+    then ok (core.result.Result.Err err)
+    else
+      if i >= i1
+      then ok (core.result.Result.Err types.TyError.OutOfBounds)
+      else let te ← Slice.index_usize tys i
+           ok (core.result.Result.Ok te)
+
+/-- [simplicity_core::types::child_widths]:
+    Source: 'crates/core/src/types.rs', lines 96:0-106:1 -/
+def types.child_widths
+  (tys : Slice types.TyEntry) (len : Std.Usize) (left : Std.U32)
+  (right : Std.U32) :
+  RustM (core.result.Result (Std.U32 × Std.U32) types.TyError)
+  := do
+  let r ← types.get tys len left types.TyError.InvalidChild
+  match r with
+  | core.result.Result.Ok e =>
+    let r1 ← types.get tys len right types.TyError.InvalidChild
+    match r1 with
+    | core.result.Result.Ok e1 =>
+      ok (core.result.Result.Ok (e.bit_width, e1.bit_width))
+    | core.result.Result.Err e1 => ok (core.result.Result.Err e1)
+  | core.result.Result.Err e => ok (core.result.Result.Err e)
+
+/-- [simplicity_core::types::MAX_CELLS]
+    Source: 'crates/core/src/types.rs', lines 36:0-36:39
+    Visibility: public -/
+@[global_simps, irreducible] def types.MAX_CELLS : Std.U32 := 2147483647#u32
+
+/-- [simplicity_core::types::ty_prod_entry]:
+    Source: 'crates/core/src/types.rs', lines 164:0-187:1
+    Visibility: public -/
+def types.ty_prod_entry
+  (tys : Slice types.TyEntry) (len : Std.Usize) (left : Std.U32)
+  (right : Std.U32) :
+  RustM (core.result.Result types.TyEntry types.TyError)
+  := do
+  let r ← types.child_widths tys len left right
+  match r with
+  | core.result.Result.Ok w =>
+    let (lw, rw) := w
+    let o ← core.num.U32.checked_add lw rw
+    match o with
+    | core.option.Option.None =>
+      ok (core.result.Result.Err types.TyError.BitWidthOverflow)
+    | core.option.Option.Some w1 =>
+      if w1 > types.MAX_CELLS
+      then ok (core.result.Result.Err types.TyError.BitWidthOverflow)
+      else
+        ok (core.result.Result.Ok
+          { tag := types.TY_PROD, left, right, bit_width := w1 })
+  | core.result.Result.Err e => ok (core.result.Result.Err e)
+
+/-- [simplicity_core::types::ty_push_prod]:
+    Source: 'crates/core/src/types.rs', lines 233:0-244:1
+    Visibility: public -/
+def types.ty_push_prod
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (len : Std.Usize) (left : Std.U32) (right : Std.U32) :
+  RustM ((core.result.Result Std.U32 types.TyError) × (Slice types.TyEntry) ×
+    (Slice (Array Std.U8 32#usize)) × Std.Usize)
+  := do
+  let r ← types.ty_prod_entry tys len left right
+  match r with
+  | core.result.Result.Ok e => types.push_node tys tmrs len e
+  | core.result.Result.Err e => ok (core.result.Result.Err e, tys, tmrs, len)
+
+/-- [simplicity_core::types::max]:
+    Source: 'crates/core/src/types.rs', lines 75:0-77:1 -/
+def types.max (a : Std.U32) (b : Std.U32) : RustM Std.U32 := do
+  if a > b
+  then ok a
+  else ok b
+
+/-- [simplicity_core::types::ty_sum_entry]:
+    Source: 'crates/core/src/types.rs', lines 138:0-161:1
+    Visibility: public -/
+def types.ty_sum_entry
+  (tys : Slice types.TyEntry) (len : Std.Usize) (left : Std.U32)
+  (right : Std.U32) :
+  RustM (core.result.Result types.TyEntry types.TyError)
+  := do
+  let r ← types.child_widths tys len left right
+  match r with
+  | core.result.Result.Ok w =>
+    let (lw, rw) := w
+    let i ← types.max lw rw
+    let o ← core.num.U32.checked_add i 1#u32
+    match o with
+    | core.option.Option.None =>
+      ok (core.result.Result.Err types.TyError.BitWidthOverflow)
+    | core.option.Option.Some w1 =>
+      if w1 > types.MAX_CELLS
+      then ok (core.result.Result.Err types.TyError.BitWidthOverflow)
+      else
+        ok (core.result.Result.Ok
+          { tag := types.TY_SUM, left, right, bit_width := w1 })
+  | core.result.Result.Err e => ok (core.result.Result.Err e)
+
+/-- [simplicity_core::types::ty_push_sum]:
+    Source: 'crates/core/src/types.rs', lines 219:0-230:1
+    Visibility: public -/
+def types.ty_push_sum
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (len : Std.Usize) (left : Std.U32) (right : Std.U32) :
+  RustM ((core.result.Result Std.U32 types.TyError) × (Slice types.TyEntry) ×
+    (Slice (Array Std.U8 32#usize)) × Std.Usize)
+  := do
+  let r ← types.ty_sum_entry tys len left right
+  match r with
+  | core.result.Result.Ok e => types.push_node tys tmrs len e
+  | core.result.Result.Err e => ok (core.result.Result.Err e, tys, tmrs, len)
+
+/-- [simplicity_core::infer::intern]:
+    Source: 'crates/core/src/infer.rs', lines 451:0-515:1 -/
+def infer.intern
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (len : Std.Usize) (tree : Slice infer.Branch) (root : Std.U32)
+  (kind : Std.U32) (a : Std.U32) (b : Std.U32) :
+  RustM ((core.result.Result Std.U32 infer.InferError) × (Slice types.TyEntry)
+    × (Slice (Array Std.U8 32#usize)) × Std.Usize × (Slice infer.Branch) ×
+    Std.U32)
+  := do
+  if len > 1#usize
+  then
+    let (_, leaf) ← infer.descend tree root kind a b 0#u32
+    let i ← infer.LEAF
+    let i1 ← lift (~~~ i)
+    let idx ← lift (leaf &&& i1)
+    if leaf < i
+    then
+      ok (core.result.Result.Err infer.InferError.Workspace, tys, tmrs, len,
+        tree, root)
+    else
+      let i2 ← lift (UScalar.cast .Usize idx)
+      let i3 ← core.slice.Slice.len tys
+      if i2 >= i3
+      then
+        ok (core.result.Result.Err infer.InferError.Workspace, tys, tmrs, len,
+          tree, root)
+      else
+        let i4 ← lift (UScalar.cast .Usize idx)
+        let e ← Slice.index_usize tys i4
+        if kind != e.tag
+        then
+          let (tys1, tmrs1, len1, new) ←
+            if kind = types.TY_SUM
+            then
+              do
+              let (new1, tys2, tmrs2, len2) ←
+                types.ty_push_sum tys tmrs len a b
+              ok (tys2, tmrs2, len2, new1)
+            else
+              do
+              let (new1, tys2, tmrs2, len2) ←
+                types.ty_push_prod tys tmrs len a b
+              ok (tys2, tmrs2, len2, new1)
+          match new with
+          | core.result.Result.Ok id =>
+            if id = 1#u32
+            then
+              let root1 ← lift (i ||| id)
+              ok (core.result.Result.Ok id, tys1, tmrs1, len1, tree, root1)
+            else
+              let k ← core.num.U32.wrapping_sub id 2#u32
+              let i5 ← lift (UScalar.cast .Usize k)
+              let i6 ← core.slice.Slice.len tree
+              if i5 >= i6
+              then
+                ok (core.result.Result.Err infer.InferError.Workspace, tys1,
+                  tmrs1, len1, tree, root)
+              else
+                let i7 ← core.num.U32.wrapping_add 64#u32 1#u32
+                let (p, old) ← infer.descend tree root kind a b i7
+                let i8 ← infer.key_bit kind a b 64#u32
+                let (zero, one) ←
+                  if i8 = 0#u32
+                  then do
+                       let i9 ← lift (i ||| id)
+                       ok (i9, old)
+                  else do
+                       let i9 ← lift (i ||| id)
+                       ok (old, i9)
+                let i9 ← lift (UScalar.cast .Usize k)
+                let (_, index_mut_back) ← Slice.index_mut_usize tree i9
+                if p = i
+                then
+                  let tree1 := index_mut_back { bit := 64#u32, zero, one }
+                  ok (core.result.Result.Ok id, tys1, tmrs1, len1, tree1, k)
+                else
+                  let i10 ← lift (UScalar.cast .Usize p)
+                  let tree1 := index_mut_back { bit := 64#u32, zero, one }
+                  let i11 ← core.slice.Slice.len tree1
+                  if i10 < i11
+                  then
+                    let i12 ← lift (UScalar.cast .Usize p)
+                    let link ← Slice.index_usize tree1 i12
+                    let (i13, i14) ←
+                      if link.zero = old
+                      then ok (k, link.one)
+                      else ok (link.zero, k)
+                    let i15 ← lift (UScalar.cast .Usize p)
+                    let tree2 ←
+                      Slice.update tree1 i15
+                        { link with zero := i13, one := i14 }
+                    ok (core.result.Result.Ok id, tys1, tmrs1, len1, tree2,
+                      root)
+                  else
+                    ok (core.result.Result.Ok id, tys1, tmrs1, len1, tree1,
+                      root)
+          | core.result.Result.Err e1 =>
+            ok (core.result.Result.Err (infer.InferError.Type e1), tys1, tmrs1,
+              len1, tree, root)
+        else
+          if a != e.left
+          then
+            let i5 ← lift (a ^^^ e.left)
+            let i6 ← codec.log2 i5
+            let bit ← core.num.U32.wrapping_add 32#u32 i6
+            let (tys1, tmrs1, len1, new) ←
+              if kind = types.TY_SUM
+              then
+                do
+                let (new1, tys2, tmrs2, len2) ←
+                  types.ty_push_sum tys tmrs len a b
+                ok (tys2, tmrs2, len2, new1)
+              else
+                do
+                let (new1, tys2, tmrs2, len2) ←
+                  types.ty_push_prod tys tmrs len a b
+                ok (tys2, tmrs2, len2, new1)
+            match new with
+            | core.result.Result.Ok id =>
+              if id = 1#u32
+              then
+                let root1 ← lift (i ||| id)
+                ok (core.result.Result.Ok id, tys1, tmrs1, len1, tree, root1)
+              else
+                let k ← core.num.U32.wrapping_sub id 2#u32
+                let i7 ← lift (UScalar.cast .Usize k)
+                let i8 ← core.slice.Slice.len tree
+                if i7 >= i8
+                then
+                  ok (core.result.Result.Err infer.InferError.Workspace, tys1,
+                    tmrs1, len1, tree, root)
+                else
+                  let i9 ← core.num.U32.wrapping_add bit 1#u32
+                  let (p, old) ← infer.descend tree root kind a b i9
+                  let i10 ← infer.key_bit kind a b bit
+                  let (zero, one) ←
+                    if i10 = 0#u32
+                    then do
+                         let i11 ← lift (i ||| id)
+                         ok (i11, old)
+                    else do
+                         let i11 ← lift (i ||| id)
+                         ok (old, i11)
+                  let i11 ← lift (UScalar.cast .Usize k)
+                  let (_, index_mut_back) ← Slice.index_mut_usize tree i11
+                  if p = i
+                  then
+                    let tree1 := index_mut_back { bit, zero, one }
+                    ok (core.result.Result.Ok id, tys1, tmrs1, len1, tree1, k)
+                  else
+                    let i12 ← lift (UScalar.cast .Usize p)
+                    let tree1 := index_mut_back { bit, zero, one }
+                    let i13 ← core.slice.Slice.len tree1
+                    if i12 < i13
+                    then
+                      let i14 ← lift (UScalar.cast .Usize p)
+                      let link ← Slice.index_usize tree1 i14
+                      let (i15, i16) ←
+                        if link.zero = old
+                        then ok (k, link.one)
+                        else ok (link.zero, k)
+                      let i17 ← lift (UScalar.cast .Usize p)
+                      let tree2 ←
+                        Slice.update tree1 i17
+                          { link with zero := i15, one := i16 }
+                      ok (core.result.Result.Ok id, tys1, tmrs1, len1, tree2,
+                        root)
+                    else
+                      ok (core.result.Result.Ok id, tys1, tmrs1, len1, tree1,
+                        root)
+            | core.result.Result.Err e1 =>
+              ok (core.result.Result.Err (infer.InferError.Type e1), tys1,
+                tmrs1, len1, tree, root)
+          else
+            if b != e.right
+            then
+              let i5 ← lift (b ^^^ e.right)
+              let bit ← codec.log2 i5
+              let (tys1, tmrs1, len1, new) ←
+                if kind = types.TY_SUM
+                then
+                  do
+                  let (new1, tys2, tmrs2, len2) ←
+                    types.ty_push_sum tys tmrs len a b
+                  ok (tys2, tmrs2, len2, new1)
+                else
+                  do
+                  let (new1, tys2, tmrs2, len2) ←
+                    types.ty_push_prod tys tmrs len a b
+                  ok (tys2, tmrs2, len2, new1)
+              match new with
+              | core.result.Result.Ok id =>
+                if id = 1#u32
+                then
+                  let root1 ← lift (i ||| id)
+                  ok (core.result.Result.Ok id, tys1, tmrs1, len1, tree, root1)
+                else
+                  let k ← core.num.U32.wrapping_sub id 2#u32
+                  let i6 ← lift (UScalar.cast .Usize k)
+                  let i7 ← core.slice.Slice.len tree
+                  if i6 >= i7
+                  then
+                    ok (core.result.Result.Err infer.InferError.Workspace,
+                      tys1, tmrs1, len1, tree, root)
+                  else
+                    let i8 ← core.num.U32.wrapping_add bit 1#u32
+                    let (p, old) ← infer.descend tree root kind a b i8
+                    let i9 ← infer.key_bit kind a b bit
+                    let (zero, one) ←
+                      if i9 = 0#u32
+                      then do
+                           let i10 ← lift (i ||| id)
+                           ok (i10, old)
+                      else do
+                           let i10 ← lift (i ||| id)
+                           ok (old, i10)
+                    let i10 ← lift (UScalar.cast .Usize k)
+                    let (_, index_mut_back) ← Slice.index_mut_usize tree i10
+                    if p = i
+                    then
+                      let tree1 := index_mut_back { bit, zero, one }
+                      ok (core.result.Result.Ok id, tys1, tmrs1, len1, tree1,
+                        k)
+                    else
+                      let i11 ← lift (UScalar.cast .Usize p)
+                      let tree1 := index_mut_back { bit, zero, one }
+                      let i12 ← core.slice.Slice.len tree1
+                      if i11 < i12
+                      then
+                        let i13 ← lift (UScalar.cast .Usize p)
+                        let link ← Slice.index_usize tree1 i13
+                        let (i14, i15) ←
+                          if link.zero = old
+                          then ok (k, link.one)
+                          else ok (link.zero, k)
+                        let i16 ← lift (UScalar.cast .Usize p)
+                        let tree2 ←
+                          Slice.update tree1 i16
+                            { link with zero := i14, one := i15 }
+                        ok (core.result.Result.Ok id, tys1, tmrs1, len1, tree2,
+                          root)
+                      else
+                        ok (core.result.Result.Ok id, tys1, tmrs1, len1, tree1,
+                          root)
+              | core.result.Result.Err e1 =>
+                ok (core.result.Result.Err (infer.InferError.Type e1), tys1,
+                  tmrs1, len1, tree, root)
+            else ok (core.result.Result.Ok idx, tys, tmrs, len, tree, root)
+  else
+    let (tys1, tmrs1, len1, new) ←
+      if kind = types.TY_SUM
+      then
+        do
+        let (new1, tys2, tmrs2, len2) ← types.ty_push_sum tys tmrs len a b
+        ok (tys2, tmrs2, len2, new1)
+      else
+        do
+        let (new1, tys2, tmrs2, len2) ← types.ty_push_prod tys tmrs len a b
+        ok (tys2, tmrs2, len2, new1)
+    match new with
+    | core.result.Result.Ok id =>
+      if id = 1#u32
+      then
+        let i ← infer.LEAF
+        let root1 ← lift (i ||| id)
+        ok (core.result.Result.Ok id, tys1, tmrs1, len1, tree, root1)
+      else
+        let k ← core.num.U32.wrapping_sub id 2#u32
+        let i ← lift (UScalar.cast .Usize k)
+        let i1 ← core.slice.Slice.len tree
+        if i >= i1
+        then
+          ok (core.result.Result.Err infer.InferError.Workspace, tys1, tmrs1,
+            len1, tree, root)
+        else
+          let i2 ← core.num.U32.wrapping_add 0#u32 1#u32
+          let (p, old) ← infer.descend tree root kind a b i2
+          let i3 ← infer.key_bit kind a b 0#u32
+          let (zero, one) ←
+            if i3 = 0#u32
+            then
+              do
+              let i4 ← infer.LEAF
+              let i5 ← lift (i4 ||| id)
+              ok (i5, old)
+            else
+              do
+              let i4 ← infer.LEAF
+              let i5 ← lift (i4 ||| id)
+              ok (old, i5)
+          let i4 ← lift (UScalar.cast .Usize k)
+          let (_, index_mut_back) ← Slice.index_mut_usize tree i4
+          let i5 ← infer.LEAF
+          if p = i5
+          then
+            let tree1 := index_mut_back { bit := 0#u32, zero, one }
+            ok (core.result.Result.Ok id, tys1, tmrs1, len1, tree1, k)
+          else
+            let i6 ← lift (UScalar.cast .Usize p)
+            let tree1 := index_mut_back { bit := 0#u32, zero, one }
+            let i7 ← core.slice.Slice.len tree1
+            if i6 < i7
+            then
+              let i8 ← lift (UScalar.cast .Usize p)
+              let link ← Slice.index_usize tree1 i8
+              let (i9, i10) ←
+                if link.zero = old
+                then ok (k, link.one)
+                else ok (link.zero, k)
+              let i11 ← lift (UScalar.cast .Usize p)
+              let tree2 ←
+                Slice.update tree1 i11 { link with zero := i9, one := i10 }
+              ok (core.result.Result.Ok id, tys1, tmrs1, len1, tree2, root)
+            else ok (core.result.Result.Ok id, tys1, tmrs1, len1, tree1, root)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err (infer.InferError.Type e), tys1, tmrs1, len1,
+        tree, root)
+
+/-- [simplicity_core::infer::visit]:
+    Source: 'crates/core/src/infer.rs', lines 518:0-556:1 -/
+def infer.visit
+  (vars : Slice infer.Var) (tys : Slice types.TyEntry)
+  (tmrs : Slice (Array Std.U8 32#usize)) (len : Std.Usize)
+  (tree : Slice infer.Branch) (root : Std.U32) (x : Std.U32) :
+  RustM ((core.result.Result Std.U32 infer.InferError) × (Slice infer.Var) ×
+    (Slice types.TyEntry) × (Slice (Array Std.U8 32#usize)) × Std.Usize ×
+    (Slice infer.Branch) × Std.U32)
+  := do
+  let v ← infer.get vars x
+  let i ← infer.GRAY
+  if v.mark < i
+  then ok (core.result.Result.Ok infer.WHITE, vars, tys, tmrs, len, tree, root)
+  else
+    if v.kind = infer.FREE
+    then
+      let vars1 ← infer.set vars x { v with mark := 0#u32 }
+      ok (core.result.Result.Ok infer.WHITE, vars1, tys, tmrs, len, tree, root)
+    else
+      if v.kind = types.TY_UNIT
+      then
+        let vars1 ← infer.set vars x { v with mark := 0#u32 }
+        ok (core.result.Result.Ok infer.WHITE, vars1, tys, tmrs, len, tree,
+          root)
+      else
+        let vars1 ← infer.set vars x { v with mark := i }
+        let (l, vars2) ← infer.find vars1 v.a
+        let (r, vars3) ← infer.find vars2 v.b
+        let v1 ← infer.get vars3 l
+        let v2 ← infer.get vars3 r
+        if v1.mark = i
+        then
+          ok (core.result.Result.Err infer.InferError.Occurs, vars3, tys, tmrs,
+            len, tree, root)
+        else
+          if v2.mark = i
+          then
+            ok (core.result.Result.Err infer.InferError.Occurs, vars3, tys,
+              tmrs, len, tree, root)
+          else
+            if v1.mark = infer.WHITE
+            then
+              ok (core.result.Result.Ok l, vars3, tys, tmrs, len, tree, root)
+            else
+              if v2.mark = infer.WHITE
+              then
+                ok (core.result.Result.Ok r, vars3, tys, tmrs, len, tree, root)
+              else
+                let (r1, tys1, tmrs1, len1, tree1, root1) ←
+                  infer.intern tys tmrs len tree root v.kind v1.mark v2.mark
+                match r1 with
+                | core.result.Result.Ok id =>
+                  let vars4 ← infer.set vars3 x { v with mark := id }
+                  ok (core.result.Result.Ok infer.WHITE, vars4, tys1, tmrs1,
+                    len1, tree1, root1)
+                | core.result.Result.Err _ =>
+                  ok (r1, vars3, tys1, tmrs1, len1, tree1, root1)
+
+/-- [simplicity_core::infer::freeze]: loop body 0:
+    Source: 'crates/core/src/infer.rs', lines 577:4-608:5 -/
+@[rust_loop_body]
+def infer.freeze_loop.body
+  (start : Std.U32) (vars : Slice infer.Var) (work : Slice Std.U32)
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (len : Std.Usize) (tree : Slice infer.Branch) (root : Std.U32) (sp : Std.U32)
+  (steps : Std.U32) :
+  RustM (ControlFlow ((Slice infer.Var) × (Slice Std.U32) × (Slice
+    types.TyEntry) × (Slice (Array Std.U8 32#usize)) × Std.Usize × (Slice
+    infer.Branch) × Std.U32 × Std.U32 × Std.U32) ((core.result.Result Unit
+    infer.InferError) × (Slice infer.Var) × (Slice Std.U32) × (Slice
+    types.TyEntry) × (Slice (Array Std.U8 32#usize)) × Std.Usize × (Slice
+    infer.Branch) × Std.U32))
+  := do
+  if steps > 0#u32
+  then
+    let steps1 ← steps - 1#u32
+    let i ← core.num.U32.wrapping_sub sp 1#u32
+    let top ← lift (UScalar.cast .Usize i)
+    let i1 ← core.slice.Slice.len work
+    if top >= i1
+    then
+      ok (done (core.result.Result.Err infer.InferError.Workspace, vars, work,
+        tys, tmrs, len, tree, root))
+    else
+      let x ← Slice.index_usize work top
+      let (r, vars1, tys1, tmrs1, len1, tree1, root1) ←
+        infer.visit vars tys tmrs len tree root x
+      match r with
+      | core.result.Result.Ok child =>
+        if child != infer.WHITE
+        then
+          let i2 ← lift (UScalar.cast .Usize sp)
+          if i2 >= i1
+          then
+            ok (done (core.result.Result.Err infer.InferError.Workspace, vars1,
+              work, tys1, tmrs1, len1, tree1, root1))
+          else
+            let i3 ← lift (UScalar.cast .Usize sp)
+            let s ← Slice.update work i3 child
+            let sp1 ← core.num.U32.wrapping_add sp 1#u32
+            ok (cont (vars1, s, tys1, tmrs1, len1, tree1, root1, sp1, steps1))
+        else
+          if i = 0#u32
+          then
+            let original ← infer.get vars1 start
+            let v ← infer.get vars1 x
+            let vars2 ←
+              infer.set vars1 start { original with mark := v.mark }
+            ok (done (core.result.Result.Ok (), vars2, work, tys1, tmrs1, len1,
+              tree1, root1))
+          else
+            ok (cont (vars1, work, tys1, tmrs1, len1, tree1, root1, i, steps1))
+      | core.result.Result.Err e =>
+        ok (done (core.result.Result.Err e, vars1, work, tys1, tmrs1, len1,
+          tree1, root1))
+  else
+    ok (done (core.result.Result.Err infer.InferError.Workspace, vars, work,
+      tys, tmrs, len, tree, root))
+
+/-- [simplicity_core::infer::freeze]: loop 0:
+    Source: 'crates/core/src/infer.rs', lines 577:4-608:5 -/
+@[rust_loop]
+def infer.freeze_loop
+  (vars : Slice infer.Var) (work : Slice Std.U32) (tys : Slice types.TyEntry)
+  (tmrs : Slice (Array Std.U8 32#usize)) (len : Std.Usize)
+  (tree : Slice infer.Branch) (root : Std.U32) (start : Std.U32) (sp : Std.U32)
+  (steps : Std.U32) :
+  RustM ((core.result.Result Unit infer.InferError) × (Slice infer.Var) ×
+    (Slice Std.U32) × (Slice types.TyEntry) × (Slice (Array Std.U8 32#usize))
+    × Std.Usize × (Slice infer.Branch) × Std.U32)
+  := do
+  loop
+    (fun (vars1, work1, tys1, tmrs1, len1, tree1, root1, sp1, steps1) =>
+      infer.freeze_loop.body start vars1 work1 tys1 tmrs1 len1 tree1 root1 sp1
+      steps1)
+    (vars, work, tys, tmrs, len, tree, root, sp, steps)
+
+/-- [simplicity_core::infer::freeze]:
+    Source: 'crates/core/src/infer.rs', lines 560:0-610:1 -/
+def infer.freeze
+  (vars : Slice infer.Var) (work : Slice Std.U32) (tys : Slice types.TyEntry)
+  (tmrs : Slice (Array Std.U8 32#usize)) (len : Std.Usize)
+  (tree : Slice infer.Branch) (root : Std.U32) (start : Std.U32) :
+  RustM ((core.result.Result Unit infer.InferError) × (Slice infer.Var) ×
+    (Slice Std.U32) × (Slice types.TyEntry) × (Slice (Array Std.U8 32#usize))
+    × Std.Usize × (Slice infer.Branch) × Std.U32)
+  := do
+  let b ← core.slice.Slice.is_empty work
+  if b
+  then
+    ok (core.result.Result.Err infer.InferError.Workspace, vars, work, tys,
+      tmrs, len, tree, root)
+  else
+    let (i, vars1) ← infer.find vars start
+    let s ← Slice.update work 0#usize i
+    let i1 ← core.slice.Slice.len vars1
+    let i2 ← lift (UScalar.cast .U32 i1)
+    let i3 ← core.num.U32.wrapping_mul i2 3#u32
+    let steps ← core.num.U32.wrapping_add i3 1#u32
+    infer.freeze_loop vars1 s tys tmrs len tree root start 1#u32 steps
+
+/-- [simplicity_core::types::ty_unit_entry]:
+    Source: 'crates/core/src/types.rs', lines 128:0-135:1
+    Visibility: public -/
+def types.ty_unit_entry : RustM types.TyEntry := do
+  ok
+    { tag := types.TY_UNIT, left := 0#u32, right := 0#u32, bit_width := 0#u32 }
+
+/-- [simplicity_core::types::ty_push_unit]:
+    Source: 'crates/core/src/types.rs', lines 190:0-196:1
+    Visibility: public -/
+def types.ty_push_unit
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (len : Std.Usize) :
+  RustM ((core.result.Result Std.U32 types.TyError) × (Slice types.TyEntry) ×
+    (Slice (Array Std.U8 32#usize)) × Std.Usize)
+  := do
+  let te ← types.ty_unit_entry
+  let a ← merkle.tmr_unit
+  types.store tys tmrs len te a
+
+/-- [simplicity_core::infer::infer_types]: loop body 0:
+    Source: 'crates/core/src/infer.rs', lines 637:4-653:5
+    Visibility: public -/
+@[rust_loop_body]
+def infer.infer_types_loop0.body
+  (wire : Slice codec.WireNode) (count : Std.U32) (vars : Slice infer.Var)
+  (work : Slice Std.U32) (left : Std.U32) :
+  RustM (ControlFlow ((Slice infer.Var) × (Slice Std.U32) × Std.U32) ((Slice
+    infer.Var) × (Slice Std.U32) × (core.result.Result Unit
+    infer.InferError)))
+  := do
+  if left > 0#u32
+  then
+    let i ← core.num.U32.wrapping_sub count left
+    let left1 ← left - 1#u32
+    let i1 ← lift (UScalar.cast .Usize i)
+    let i2 ← core.slice.Slice.len wire
+    if i1 >= i2
+    then
+      ok (done (vars, work, core.result.Result.Err infer.InferError.Workspace))
+    else
+      let i3 ← lift (UScalar.cast .Usize i)
+      let n ← Slice.index_usize wire i3
+      let r ← codec.check_edges wire i n
+      match r with
+      | core.result.Result.Ok _ =>
+        let (status, vars1, work1) ← infer.constrain vars work wire i n
+        match status with
+        | core.result.Result.Ok _ => ok (cont (vars1, work1, left1))
+        | core.result.Result.Err _ => ok (done (vars1, work1, status))
+      | core.result.Result.Err e =>
+        ok (done (vars, work, core.result.Result.Err (infer.InferError.Program
+          e)))
+  else ok (done (vars, work, core.result.Result.Ok ()))
+
+/-- [simplicity_core::infer::infer_types]: loop 0:
+    Source: 'crates/core/src/infer.rs', lines 637:4-653:5
+    Visibility: public -/
+@[rust_loop]
+def infer.infer_types_loop0
+  (wire : Slice codec.WireNode) (count : Std.U32) (vars : Slice infer.Var)
+  (work : Slice Std.U32) (left : Std.U32) :
+  RustM ((Slice infer.Var) × (Slice Std.U32) × (core.result.Result Unit
+    infer.InferError))
+  := do
+  loop
+    (fun (vars1, work1, left1) => infer.infer_types_loop0.body wire count vars1
+      work1 left1)
+    (vars, work, left)
+
+/-- [simplicity_core::infer::infer_types]: loop body 1:
+    Source: 'crates/core/src/infer.rs', lines 664:4-672:5
+    Visibility: public -/
+@[rust_loop_body]
+def infer.infer_types_loop1.body
+  (endpoints : Std.U32) (vars : Slice infer.Var) (work : Slice Std.U32)
+  (tree : Slice infer.Branch) (tys : Slice types.TyEntry)
+  (tmrs : Slice (Array Std.U8 32#usize)) (len : Std.Usize) (root : Std.U32)
+  (rest : Std.U32) :
+  RustM (ControlFlow ((Slice infer.Var) × (Slice Std.U32) × (Slice
+    infer.Branch) × (Slice types.TyEntry) × (Slice (Array Std.U8 32#usize))
+    × Std.Usize × Std.U32 × Std.U32) ((Slice infer.Var) × (Slice Std.U32)
+    × (Slice infer.Branch) × (Slice types.TyEntry) × (Slice (Array Std.U8
+    32#usize)) × (core.result.Result Unit infer.InferError) × Std.Usize))
+  := do
+  if rest > 0#u32
+  then
+    let j ← core.num.U32.wrapping_sub endpoints rest
+    let rest1 ← rest - 1#u32
+    let i ← j >>> 1#u32
+    let i1 ← infer.src i
+    let i2 ← lift (j &&& 1#u32)
+    let x ← core.num.U32.wrapping_add i1 i2
+    let (status, vars1, work1, tys1, tmrs1, len1, tree1, root1) ←
+      infer.freeze vars work tys tmrs len tree root x
+    match status with
+    | core.result.Result.Ok _ =>
+      ok (cont (vars1, work1, tree1, tys1, tmrs1, len1, root1, rest1))
+    | core.result.Result.Err _ =>
+      ok (done (vars1, work1, tree1, tys1, tmrs1, status, len1))
+  else ok (done (vars, work, tree, tys, tmrs, core.result.Result.Ok (), len))
+
+/-- [simplicity_core::infer::infer_types]: loop 1:
+    Source: 'crates/core/src/infer.rs', lines 664:4-672:5
+    Visibility: public -/
+@[rust_loop]
+def infer.infer_types_loop1
+  (vars : Slice infer.Var) (work : Slice Std.U32) (tree : Slice infer.Branch)
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (len : Std.Usize) (root : Std.U32) (endpoints : Std.U32) (rest : Std.U32) :
+  RustM ((Slice infer.Var) × (Slice Std.U32) × (Slice infer.Branch) × (Slice
+    types.TyEntry) × (Slice (Array Std.U8 32#usize)) × (core.result.Result
+    Unit infer.InferError) × Std.Usize)
+  := do
+  loop
+    (fun (vars1, work1, tree1, tys1, tmrs1, len1, root1, rest1) =>
+      infer.infer_types_loop1.body endpoints vars1 work1 tree1 tys1 tmrs1 len1
+      root1 rest1)
+    (vars, work, tree, tys, tmrs, len, root, rest)
+
+/-- [simplicity_core::infer::infer_types]:
+    Source: 'crates/core/src/infer.rs', lines 616:0-677:1
+    Visibility: public -/
+def infer.infer_types
+  (wire : Slice codec.WireNode) (count : Std.U32) (vars : Slice infer.Var)
+  (work : Slice Std.U32) (tree : Slice infer.Branch)
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize)) :
+  RustM ((core.result.Result Std.Usize infer.InferError) × (Slice infer.Var)
+    × (Slice Std.U32) × (Slice infer.Branch) × (Slice types.TyEntry) ×
+    (Slice (Array Std.U8 32#usize)))
+  := do
+  if count = 0#u32
+  then
+    ok (core.result.Result.Err (infer.InferError.Program
+      codec.CodecError.Range), vars, work, tree, tys, tmrs)
+  else
+    if count > codec.DAG_LEN_MAX
+    then
+      ok (core.result.Result.Err (infer.InferError.Program
+        codec.CodecError.Range), vars, work, tree, tys, tmrs)
+    else
+      let i ← infer.src count
+      let i1 ← lift (UScalar.cast .Usize i)
+      let i2 ← core.slice.Slice.len vars
+      if i1 > i2
+      then
+        ok (core.result.Result.Err infer.InferError.Workspace, vars, work,
+          tree, tys, tmrs)
+      else
+        let i3 ← lift (UScalar.cast .Usize count)
+        let i4 ← core.slice.Slice.len wire
+        if i3 > i4
+        then
+          ok (core.result.Result.Err infer.InferError.Workspace, vars, work,
+            tree, tys, tmrs)
+        else
+          let (r, work1) ← codec.canonical wire count work
+          match r with
+          | core.result.Result.Ok _ =>
+            let vars1 ← infer.seed vars
+            let (vars2, work2, status) ←
+              infer.infer_types_loop0 wire count vars1 work1 count
+            match status with
+            | core.result.Result.Ok _ =>
+              let (r1, tys1, tmrs1, len) ←
+                types.ty_push_unit tys tmrs 0#usize
+              match r1 with
+              | core.result.Result.Ok _ =>
+                let root ← infer.LEAF
+                let endpoints ← core.num.U32.wrapping_mul count 2#u32
+                let (vars3, work3, tree1, tys2, tmrs2, status1, len1) ←
+                  infer.infer_types_loop1 vars2 work2 tree tys1 tmrs1 len root
+                    endpoints endpoints
+                match status1 with
+                | core.result.Result.Ok _ =>
+                  ok (core.result.Result.Ok len1, vars3, work3, tree1, tys2,
+                    tmrs2)
+                | core.result.Result.Err e =>
+                  ok (core.result.Result.Err e, vars3, work3, tree1, tys2,
+                    tmrs2)
+              | core.result.Result.Err e =>
+                ok (core.result.Result.Err (infer.InferError.Type e), vars2,
+                  work2, tree, tys1, tmrs1)
+            | core.result.Result.Err e =>
+              ok (core.result.Result.Err e, vars2, work2, tree, tys, tmrs)
+          | core.result.Result.Err e =>
+            ok (core.result.Result.Err (infer.InferError.Program e), vars,
+              work1, tree, tys, tmrs)
+
+/-- [simplicity_core::infer::arrow]:
+    Source: 'crates/core/src/infer.rs', lines 680:0-691:1
+    Visibility: public -/
+def infer.arrow
+  (vars : Slice infer.Var) (i : Std.U32) :
+  RustM (core.result.Result (Std.U32 × Std.U32) infer.InferError)
+  := do
+  if i >= codec.DAG_LEN_MAX
+  then ok (core.result.Result.Err infer.InferError.Workspace)
+  else
+    let i1 ← infer.tgt i
+    let i2 ← lift (UScalar.cast .Usize i1)
+    let i3 ← core.slice.Slice.len vars
+    if i2 >= i3
+    then ok (core.result.Result.Err infer.InferError.Workspace)
+    else
+      let i4 ← infer.src i
+      let v ← infer.get vars i4
+      let v1 ← infer.get vars i1
+      let i5 ← infer.GRAY
+      if v.mark >= i5
+      then ok (core.result.Result.Err infer.InferError.Workspace)
+      else
+        if v1.mark >= i5
+        then ok (core.result.Result.Err infer.InferError.Workspace)
+        else ok (core.result.Result.Ok (v.mark, v1.mark))
+
+/-- [simplicity_core::infer::live]:
+    Source: 'crates/core/src/infer.rs', lines 693:0-699:1 -/
+def infer.live (map : Slice Std.U32) (i : Std.U32) : RustM Std.U32 := do
+  let i1 ← lift (UScalar.cast .Usize i)
+  let i2 ← core.slice.Slice.len map
+  if i1 < i2
+  then let i3 ← lift (UScalar.cast .Usize i)
+       Slice.index_usize map i3
+  else ok core.num.U32.MAX
+
+/-- [simplicity_core::node::store_node]:
+    Source: 'crates/core/src/node.rs', lines 345:0-360:1 -/
+def node.store_node
+  (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (node1 : node.Node) (r : node.NodeRoots) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let i ← core.slice.Slice.len nodes
+  if node_len >= i
+  then
+    ok (core.result.Result.Err node.NodeError.CapacityExceeded, nodes, roots,
+      node_len)
+  else
+    let i1 ← core.slice.Slice.len roots
+    if node_len >= i1
+    then
+      ok (core.result.Result.Err node.NodeError.CapacityExceeded, nodes, roots,
+        node_len)
+    else
+      let i2 ← lift (UScalar.cast .Usize core.num.U32.MAX)
+      if node_len > i2
+      then
+        ok (core.result.Result.Err node.NodeError.CapacityExceeded, nodes,
+          roots, node_len)
+      else
+        let nodes1 ← Slice.update nodes node_len node1
+        let roots1 ← Slice.update roots node_len r
+        let node_len1 ← node_len + 1#usize
+        let i3 ← lift (UScalar.cast .U32 node_len)
+        ok (core.result.Result.Ok i3, nodes1, roots1, node_len1)
+
+/-- [simplicity_core::node::mk_roots]:
+    Source: 'crates/core/src/node.rs', lines 335:0-342:1 -/
+def node.mk_roots
+  (cmr : Array Std.U8 32#usize) (imr : Array Std.U8 32#usize)
+  (amr : Array Std.U8 32#usize) (a : Array Std.U8 32#usize)
+  (b : Array Std.U8 32#usize) :
+  RustM node.NodeRoots
+  := do
+  let a1 ← merkle.ihr_finalize imr a b
+  ok { cmr, imr, ihr := a1, amr }
+
+/-- [simplicity_core::node::mk_node]:
+    Source: 'crates/core/src/node.rs', lines 320:0-331:1 -/
+def node.mk_node
+  (op : Std.U32) (left : Std.U32) (right : Std.U32) (src_ty : Std.U32)
+  (tgt_ty : Std.U32) (aux0 : Std.U32) :
+  RustM node.Node
+  := do
+  ok { op, left, right, src_ty, tgt_ty, aux0, aux1 := 0#u32, aux2 := 0#u32 }
+
+/-- [simplicity_core::node::ty_tmrs]:
+    Source: 'crates/core/src/node.rs', lines 174:0-192:1 -/
+def node.ty_tmrs
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (x : Std.U32) (y : Std.U32) :
+  RustM (core.result.Result ((Array Std.U8 32#usize) × (Array Std.U8
+    32#usize)) node.NodeError)
+  := do
+  let i ← lift (UScalar.cast .Usize x)
+  let j ← lift (UScalar.cast .Usize y)
+  let i1 ← core.slice.Slice.len tys
+  if ty_len > i1
+  then ok (core.result.Result.Err node.NodeError.OutOfBounds)
+  else
+    let i2 ← core.slice.Slice.len tmrs
+    if ty_len > i2
+    then ok (core.result.Result.Err node.NodeError.OutOfBounds)
+    else
+      if i >= ty_len
+      then ok (core.result.Result.Err node.NodeError.InvalidType)
+      else
+        if j >= ty_len
+        then ok (core.result.Result.Err node.NodeError.InvalidType)
+        else
+          if i >= i2
+          then ok (core.result.Result.Err node.NodeError.OutOfBounds)
+          else
+            if j >= i2
+            then ok (core.result.Result.Err node.NodeError.OutOfBounds)
+            else
+              let a ← Slice.index_usize tmrs i
+              let a1 ← Slice.index_usize tmrs j
+              ok (core.result.Result.Ok (a, a1))
+
+/-- [simplicity_core::node::node_push_jet]:
+    Source: 'crates/core/src/node.rs', lines 894:0-913:1
+    Visibility: public -/
+def node.node_push_jet
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (src_ty : Std.U32) (tgt_ty : Std.U32)
+  (jet_id : Std.U32) (jet_cmr : Array Std.U8 32#usize) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.ty_tmrs tys tmrs ty_len src_ty tgt_ty
+  match r with
+  | core.result.Result.Ok t =>
+    let (ta, tb) := t
+    let r1 ← node.mk_roots jet_cmr jet_cmr jet_cmr ta tb
+    let node1 ← node.mk_node node.OP_JET 0#u32 0#u32 src_ty tgt_ty jet_id
+    node.store_node nodes roots node_len node1 r1
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
+/-- [simplicity_core::node::ty_entry]:
+    Source: 'crates/core/src/node.rs', lines 158:0-170:1 -/
+def node.ty_entry
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
+  RustM (core.result.Result types.TyEntry node.NodeError)
+  := do
+  let i ← lift (UScalar.cast .Usize idx)
+  let i1 ← core.slice.Slice.len tys
+  if ty_len > i1
+  then ok (core.result.Result.Err node.NodeError.OutOfBounds)
+  else
+    if i >= ty_len
+    then ok (core.result.Result.Err node.NodeError.InvalidType)
+    else
+      if i >= i1
+      then ok (core.result.Result.Err node.NodeError.OutOfBounds)
+      else let te ← Slice.index_usize tys i
+           ok (core.result.Result.Ok te)
+
+/-- [simplicity_core::node::ty_is_unit]:
+    Source: 'crates/core/src/node.rs', lines 269:0-274:1 -/
+def node.ty_is_unit
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
+  RustM Bool
+  := do
+  let r ← node.ty_entry tys ty_len idx
+  match r with
+  | core.result.Result.Ok e => ok (e.tag = types.TY_UNIT)
+  | core.result.Result.Err _ => ok false
+
+/-- [simplicity_core::node::ty_split]:
+    Source: 'crates/core/src/node.rs', lines 226:0-238:1 -/
+def node.ty_split
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32)
+  (tag : Std.U32) (err : node.NodeError) :
+  RustM (core.result.Result (Std.U32 × Std.U32) node.NodeError)
+  := do
+  let r ← node.ty_entry tys ty_len idx
+  match r with
+  | core.result.Result.Ok e =>
+    if e.tag = tag
+    then ok (core.result.Result.Ok (e.left, e.right))
+    else ok (core.result.Result.Err err)
+  | core.result.Result.Err e => ok (core.result.Result.Err e)
+
+/-- [simplicity_core::node::ty_is_word]: loop body 0:
+    Source: 'crates/core/src/node.rs', lines 281:4-296:1 -/
+@[rust_loop_body]
+def node.ty_is_word_loop.body
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (n : Std.U32)
+  (cur : Std.U32) (i : Std.U32) :
+  RustM (ControlFlow (Std.U32 × Std.U32) Bool)
+  := do
+  if i < n
+  then
+    let r ← node.ty_entry tys ty_len cur
+    match r with
+    | core.result.Result.Ok e =>
+      if e.tag != types.TY_PROD
+      then ok (done false)
+      else
+        if e.left != e.right
+        then ok (done false)
+        else let i1 ← i + 1#u32
+             ok (cont (e.left, i1))
+    | core.result.Result.Err _ => ok (done false)
+  else
+    let r ←
+      node.ty_split tys ty_len cur types.TY_SUM node.NodeError.InvalidType
+    match r with
+    | core.result.Result.Ok p =>
+      let (l, r1) := p
+      let b ← node.ty_is_unit tys ty_len l
+      if b
+      then let b1 ← node.ty_is_unit tys ty_len r1
+           ok (done b1)
+      else ok (done false)
+    | core.result.Result.Err _ => ok (done false)
+
+/-- [simplicity_core::node::ty_is_word]: loop 0:
+    Source: 'crates/core/src/node.rs', lines 281:4-296:1 -/
+@[rust_loop]
+def node.ty_is_word_loop
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (n : Std.U32)
+  (cur : Std.U32) (i : Std.U32) :
+  RustM Bool
+  := do
+  loop
+    (fun (cur1, i1) => node.ty_is_word_loop.body tys ty_len n cur1 i1)
+    (cur, i)
+
+/-- [simplicity_core::node::ty_is_word]:
+    Source: 'crates/core/src/node.rs', lines 278:0-296:1 -/
+@[reducible]
+def node.ty_is_word
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32)
+  (n : Std.U32) :
+  RustM Bool
+  := do
+  node.ty_is_word_loop tys ty_len n idx 0#u32
+
+/-- [simplicity_core::node::node_push_word]:
+    Source: 'crates/core/src/node.rs', lines 863:0-886:1
+    Visibility: public -/
+def node.node_push_word
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (unit_ty : Std.U32) (word_ty : Std.U32) (n : Std.U32)
+  (bit_offset : Std.U32) (word_cmr : Array Std.U8 32#usize) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.ty_tmrs tys tmrs ty_len unit_ty word_ty
+  match r with
+  | core.result.Result.Ok t =>
+    let (tu, tw) := t
+    if n >= 32#u32
+    then
+      ok (core.result.Result.Err node.NodeError.InvalidType, nodes, roots,
+        node_len)
+    else
+      let b ← node.ty_is_unit tys ty_len unit_ty
+      if b
+      then
+        let b1 ← node.ty_is_word tys ty_len word_ty n
+        if b1
+        then
+          let r1 ← node.mk_roots word_cmr word_cmr word_cmr tu tw
+          let node1 ←
+            node.mk_node node.OP_WORD bit_offset 0#u32 unit_ty word_ty n
+          node.store_node nodes roots node_len node1 r1
+        else
+          ok (core.result.Result.Err node.NodeError.InvalidType, nodes, roots,
+            node_len)
+      else
+        ok (core.result.Result.Err node.NodeError.InvalidType, nodes, roots,
+          node_len)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
+/-- [simplicity_core::merkle::AMR_FAIL_IV]
+    Source: 'crates/core/src/merkle.rs', lines 187:0-189:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.AMR_FAIL_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    916249897#u32, 1070959237#u32, 2777692175#u32, 304119320#u32,
+    268569913#u32, 474403243#u32, 3199341102#u32, 2734511596#u32
     ]
+
+/-- [simplicity_core::merkle::amr_fail]:
+    Source: 'crates/core/src/merkle.rs', lines 435:0-437:1
+    Visibility: public -/
+def merkle.amr_fail
+  (h1 : Array Std.U8 32#usize) (h2 : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a ← sha256.compress_2x32 merkle.AMR_FAIL_IV h1 h2
+  sha256.state_to_bytes a
+
+/-- [simplicity_core::merkle::CMR_FAIL_IV]
+    Source: 'crates/core/src/merkle.rs', lines 95:0-97:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.CMR_FAIL_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    579060097#u32, 2657693590#u32, 2248054080#u32, 1992627836#u32,
+    62777292#u32, 3668639838#u32, 1429606958#u32, 418849658#u32
+    ]
+
+/-- [simplicity_core::merkle::cmr_fail]:
+    Source: 'crates/core/src/merkle.rs', lines 277:0-279:1
+    Visibility: public -/
+def merkle.cmr_fail
+  (h1 : Array Std.U8 32#usize) (h2 : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a ← sha256.compress_2x32 merkle.CMR_FAIL_IV h1 h2
+  sha256.state_to_bytes a
+
+/-- [simplicity_core::node::node_push_fail]:
+    Source: 'crates/core/src/node.rs', lines 837:0-857:1
+    Visibility: public -/
+def node.node_push_fail
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (src_ty : Std.U32) (tgt_ty : Std.U32)
+  (h1 : Array Std.U8 32#usize) (h2 : Array Std.U8 32#usize) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.ty_tmrs tys tmrs ty_len src_ty tgt_ty
+  match r with
+  | core.result.Result.Ok t =>
+    let (ta, tb) := t
+    let imr ← merkle.cmr_fail h1 h2
+    let a ← merkle.amr_fail h1 h2
+    let r1 ← node.mk_roots imr imr a ta tb
+    let node1 ← node.mk_node node.OP_FAIL 0#u32 0#u32 src_ty tgt_ty 0#u32
+    node.store_node nodes roots node_len node1 r1
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
+/-- [simplicity_core::merkle::AMR_WITNESS_IV]
+    Source: 'crates/core/src/merkle.rs', lines 182:0-184:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.AMR_WITNESS_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    1808146635#u32, 1392053347#u32, 251185165#u32, 1600720308#u32,
+    3918727888#u32, 4201673014#u32, 1532793824#u32, 958125974#u32
+    ]
+
+/-- [simplicity_core::merkle::amr_witness]:
+    Source: 'crates/core/src/merkle.rs', lines 428:0-431:1
+    Visibility: public -/
+def merkle.amr_witness
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
+  (value_hash : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let s ← sha256.compress_half merkle.AMR_WITNESS_IV a
+  let a1 ← sha256.compress_2x32 s b value_hash
+  sha256.state_to_bytes a1
+
+/-- [simplicity_core::merkle::IMR_WITNESS_IV]
+    Source: 'crates/core/src/merkle.rs', lines 116:0-118:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.IMR_WITNESS_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    3409444720#u32, 29765012#u32, 1112512639#u32, 807646046#u32, 819074851#u32,
+    2519166857#u32, 3500083114#u32, 1739989398#u32
+    ]
+
+/-- [simplicity_core::merkle::imr_witness]:
+    Source: 'crates/core/src/merkle.rs', lines 297:0-299:1
+    Visibility: public -/
+def merkle.imr_witness
+  (value_hash : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a ← sha256.compress_2x32 merkle.IMR_WITNESS_IV value_hash b
+  sha256.state_to_bytes a
+
+/-- [simplicity_core::merkle::CMR_WITNESS_IV]
+    Source: 'crates/core/src/merkle.rs', lines 90:0-92:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.CMR_WITNESS_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    2700905963#u32, 3598280983#u32, 3362486189#u32, 3984778950#u32,
+    373917850#u32, 3908234597#u32, 3044753834#u32, 2643518325#u32
+    ]
+
+/-- [simplicity_core::merkle::cmr_witness]:
+    Source: 'crates/core/src/merkle.rs', lines 271:0-273:1
+    Visibility: public -/
+def merkle.cmr_witness : RustM (Array Std.U8 32#usize) := do
+  sha256.state_to_bytes merkle.CMR_WITNESS_IV
+
+/-- [simplicity_core::node::node_push_witness]:
+    Source: 'crates/core/src/node.rs', lines 806:0-833:1
+    Visibility: public -/
+def node.node_push_witness
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (src_ty : Std.U32) (tgt_ty : Std.U32)
+  (val_offset : Std.U32) (val_len : Std.U32)
+  (value_hash : Array Std.U8 32#usize) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.ty_tmrs tys tmrs ty_len src_ty tgt_ty
+  match r with
+  | core.result.Result.Ok t =>
+    let (ta, tb) := t
+    let imr ← merkle.imr_witness value_hash tb
+    let a ← merkle.cmr_witness
+    let a1 ← merkle.amr_witness ta tb value_hash
+    let r1 ← node.mk_roots a imr a1 ta tb
+    let node1 ←
+      node.mk_node node.OP_WITNESS val_offset val_len src_ty tgt_ty 0#u32
+    node.store_node nodes roots node_len node1 r1
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
+/-- [simplicity_core::node::child]:
+    Source: 'crates/core/src/node.rs', lines 300:0-317:1 -/
+def node.child
+  (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (idx : Std.U32) :
+  RustM (core.result.Result (node.Node × node.NodeRoots) node.NodeError)
+  := do
+  let i ← lift (UScalar.cast .Usize idx)
+  let i1 ← core.slice.Slice.len nodes
+  if node_len > i1
+  then ok (core.result.Result.Err node.NodeError.OutOfBounds)
+  else
+    let i2 ← core.slice.Slice.len roots
+    if node_len > i2
+    then ok (core.result.Result.Err node.NodeError.OutOfBounds)
+    else
+      if i >= node_len
+      then ok (core.result.Result.Err node.NodeError.InvalidChild)
+      else
+        if i >= i1
+        then ok (core.result.Result.Err node.NodeError.OutOfBounds)
+        else
+          if i >= i2
+          then ok (core.result.Result.Err node.NodeError.OutOfBounds)
+          else
+            let n ← Slice.index_usize nodes i
+            let nr ← Slice.index_usize roots i
+            ok (core.result.Result.Ok (n, nr))
+
+/-- [simplicity_core::node::ty_expect_prod]:
+    Source: 'crates/core/src/node.rs', lines 242:0-254:1 -/
+def node.ty_expect_prod
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32)
+  (left : Std.U32) (right : Std.U32) :
+  RustM (core.result.Result Unit node.NodeError)
+  := do
+  let r ←
+    node.ty_split tys ty_len idx types.TY_PROD node.NodeError.TypeMismatch
+  match r with
+  | core.result.Result.Ok p =>
+    let (l, r1) := p
+    if l = left
+    then
+      if r1 = right
+      then ok (core.result.Result.Ok ())
+      else ok (core.result.Result.Err node.NodeError.TypeMismatch)
+    else ok (core.result.Result.Err node.NodeError.TypeMismatch)
+  | core.result.Result.Err e => ok (core.result.Result.Err e)
+
+/-- [simplicity_core::node::tmrs_abcd]:
+    Source: 'crates/core/src/node.rs', lines 200:0-222:1 -/
+def node.tmrs_abcd
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (a : Std.U32) (b : Std.U32) (c : Std.U32) (d : Std.U32)
+  (p : Std.U32) :
+  RustM (core.result.Result ((Array Std.U8 32#usize) × (Array Std.U8 32#usize)
+    × (Array Std.U8 32#usize) × (Array Std.U8 32#usize) × (Array Std.U8
+    32#usize)) node.NodeError)
+  := do
+  let r ← node.ty_tmrs tys tmrs ty_len a b
+  match r with
+  | core.result.Result.Ok t =>
+    let (ta, tb) := t
+    let r1 ← node.ty_tmrs tys tmrs ty_len c d
+    match r1 with
+    | core.result.Result.Ok t1 =>
+      let (tc, td) := t1
+      let r2 ← node.ty_tmrs tys tmrs ty_len p p
+      match r2 with
+      | core.result.Result.Ok p1 =>
+        let (tp, _) := p1
+        ok (core.result.Result.Ok (ta, tb, tc, td, tp))
+      | core.result.Result.Err e => ok (core.result.Result.Err e)
+    | core.result.Result.Err e => ok (core.result.Result.Err e)
+  | core.result.Result.Err e => ok (core.result.Result.Err e)
+
+/-- [simplicity_core::merkle::AMR_DISCONNECT_IV]
+    Source: 'crates/core/src/merkle.rs', lines 177:0-179:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.AMR_DISCONNECT_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    669760682#u32, 1515420709#u32, 3636151104#u32, 935014399#u32,
+    1804080437#u32, 1130261856#u32, 2784517328#u32, 4032454983#u32
+    ]
+
+/-- [simplicity_core::merkle::amr_disconnect]:
+    Source: 'crates/core/src/merkle.rs', lines 414:0-424:1
+    Visibility: public -/
+def merkle.amr_disconnect
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
+  (c : Array Std.U8 32#usize) (d : Array Std.U8 32#usize)
+  (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a1 ← sha256.compress_2x32 merkle.AMR_DISCONNECT_IV a b
+  let s ← sha256.compress_2x32 a1 c d
+  let a2 ← sha256.compress_2x32 s left right
+  sha256.state_to_bytes a2
+
+/-- [simplicity_core::merkle::IMR_DISCONNECT_IV]
+    Source: 'crates/core/src/merkle.rs', lines 111:0-113:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.IMR_DISCONNECT_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    1320655199#u32, 3051218384#u32, 2247389317#u32, 3449109782#u32,
+    2220102125#u32, 3330925178#u32, 4190363298#u32, 4212270549#u32
+    ]
+
+/-- [simplicity_core::merkle::imr_disconnect]:
+    Source: 'crates/core/src/merkle.rs', lines 290:0-292:1
+    Visibility: public -/
+def merkle.imr_disconnect
+  (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a ← sha256.compress_2x32 merkle.IMR_DISCONNECT_IV left right
+  sha256.state_to_bytes a
+
+/-- [simplicity_core::merkle::CMR_DISCONNECT_IV]
+    Source: 'crates/core/src/merkle.rs', lines 85:0-87:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.CMR_DISCONNECT_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    892570459#u32, 2171866221#u32, 1742479011#u32, 3358713024#u32,
+    2950194185#u32, 3154432221#u32, 1126479833#u32, 3582194923#u32
+    ]
+
+/-- [simplicity_core::merkle::cmr_disconnect]:
+    Source: 'crates/core/src/merkle.rs', lines 265:0-267:1
+    Visibility: public -/
+def merkle.cmr_disconnect
+  (left : Array Std.U8 32#usize) : RustM (Array Std.U8 32#usize) := do
+  let a ← sha256.compress_half merkle.CMR_DISCONNECT_IV left
+  sha256.state_to_bytes a
+
+/-- [simplicity_core::node::node_push_disconnect]:
+    Source: 'crates/core/src/node.rs', lines 755:0-801:1
+    Visibility: public -/
+def node.node_push_disconnect
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (s : Std.U32) (t : Std.U32) (prod_bd : Std.U32) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.child nodes roots node_len s
+  match r with
+  | core.result.Result.Ok c =>
+    let (ns, rs) := c
+    let r1 ← node.child nodes roots node_len t
+    match r1 with
+    | core.result.Result.Ok c1 =>
+      let (nt, rt) := c1
+      let r2 ←
+        node.ty_split tys ty_len prod_bd types.TY_PROD
+          node.NodeError.InvalidType
+      match r2 with
+      | core.result.Result.Ok bd =>
+        let (b, d) := bd
+        let r3 ←
+          node.ty_split tys ty_len ns.src_ty types.TY_PROD
+            node.NodeError.TypeMismatch
+        match r3 with
+        | core.result.Result.Ok wa =>
+          let (w, a) := wa
+          let b1 ← node.ty_is_word tys ty_len w 8#u32
+          if b1
+          then
+            let r4 ← node.ty_expect_prod tys ty_len ns.tgt_ty b nt.src_ty
+            match r4 with
+            | core.result.Result.Ok _ =>
+              if d != nt.tgt_ty
+              then
+                ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes,
+                  roots, node_len)
+              else
+                let r5 ←
+                  node.tmrs_abcd tys tmrs ty_len a b nt.src_ty d prod_bd
+                match r5 with
+                | core.result.Result.Ok t1 =>
+                  let (ta, tb, tc, td, tp) := t1
+                  let imr ← merkle.imr_disconnect rs.imr rt.imr
+                  let amr ← merkle.amr_disconnect ta tb tc td rs.amr rt.amr
+                  let a1 ← merkle.cmr_disconnect rs.cmr
+                  let r6 ← node.mk_roots a1 imr amr ta tp
+                  let node1 ←
+                    node.mk_node node.OP_DISCONNECT s t a prod_bd 0#u32
+                  node.store_node nodes roots node_len node1 r6
+                | core.result.Result.Err e =>
+                  ok (core.result.Result.Err e, nodes, roots, node_len)
+            | core.result.Result.Err e =>
+              ok (core.result.Result.Err e, nodes, roots, node_len)
+          else
+            ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes,
+              roots, node_len)
+        | core.result.Result.Err e =>
+          ok (core.result.Result.Err e, nodes, roots, node_len)
+      | core.result.Result.Err e =>
+        ok (core.result.Result.Err e, nodes, roots, node_len)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err e, nodes, roots, node_len)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
+/-- [simplicity_core::merkle::AMR_PAIR_IV]
+    Source: 'crates/core/src/merkle.rs', lines 172:0-174:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.AMR_PAIR_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    2039919551#u32, 2785228403#u32, 622174500#u32, 1063992355#u32,
+    1811877552#u32, 1714391773#u32, 1420758168#u32, 3523075495#u32
+    ]
+
+/-- [simplicity_core::merkle::amr_pair]:
+    Source: 'crates/core/src/merkle.rs', lines 400:0-409:1
+    Visibility: public -/
+def merkle.amr_pair
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
+  (c : Array Std.U8 32#usize) (left : Array Std.U8 32#usize)
+  (right : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a1 ← sha256.compress_half merkle.AMR_PAIR_IV a
+  let s ← sha256.compress_2x32 a1 b c
+  let a2 ← sha256.compress_2x32 s left right
+  sha256.state_to_bytes a2
+
+/-- [simplicity_core::node::node_push_pair]:
+    Source: 'crates/core/src/node.rs', lines 711:0-750:1
+    Visibility: public -/
+def node.node_push_pair
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (s : Std.U32) (t : Std.U32) (prod_bc : Std.U32) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.child nodes roots node_len s
+  match r with
+  | core.result.Result.Ok c =>
+    let (ns, rs) := c
+    let r1 ← node.child nodes roots node_len t
+    match r1 with
+    | core.result.Result.Ok c1 =>
+      let (nt, rt) := c1
+      let r2 ←
+        node.ty_split tys ty_len prod_bc types.TY_PROD
+          node.NodeError.InvalidType
+      match r2 with
+      | core.result.Result.Ok bc =>
+        let (b, c2) := bc
+        if ns.src_ty != nt.src_ty
+        then
+          ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes, roots,
+            node_len)
+        else
+          if b != ns.tgt_ty
+          then
+            ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes,
+              roots, node_len)
+          else
+            if c2 != nt.tgt_ty
+            then
+              ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes,
+                roots, node_len)
+            else
+              let r3 ← node.ty_tmrs tys tmrs ty_len ns.src_ty prod_bc
+              match r3 with
+              | core.result.Result.Ok t1 =>
+                let (ta, tp) := t1
+                let r4 ← node.ty_tmrs tys tmrs ty_len b c2
+                match r4 with
+                | core.result.Result.Ok t2 =>
+                  let (tb, tc) := t2
+                  let imr ← merkle.cmr_pair rs.imr rt.imr
+                  let amr ← merkle.amr_pair ta tb tc rs.amr rt.amr
+                  let a ← merkle.cmr_pair rs.cmr rt.cmr
+                  let r5 ← node.mk_roots a imr amr ta tp
+                  let node1 ←
+                    node.mk_node node.OP_PAIR s t ns.src_ty prod_bc 0#u32
+                  node.store_node nodes roots node_len node1 r5
+                | core.result.Result.Err e =>
+                  ok (core.result.Result.Err e, nodes, roots, node_len)
+              | core.result.Result.Err e =>
+                ok (core.result.Result.Err e, nodes, roots, node_len)
+      | core.result.Result.Err e =>
+        ok (core.result.Result.Err e, nodes, roots, node_len)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err e, nodes, roots, node_len)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
+/-- [simplicity_core::node::ty_case_split]:
+    Source: 'crates/core/src/node.rs', lines 257:0-266:1 -/
+def node.ty_case_split
+  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
+  RustM (core.result.Result (Std.U32 × Std.U32 × Std.U32) node.NodeError)
+  := do
+  let r ←
+    node.ty_split tys ty_len idx types.TY_PROD node.NodeError.InvalidType
+  match r with
+  | core.result.Result.Ok lr =>
+    let (ab, c) := lr
+    let r1 ←
+      node.ty_split tys ty_len ab types.TY_SUM node.NodeError.InvalidType
+    match r1 with
+    | core.result.Result.Ok p =>
+      let (a, b) := p
+      ok (core.result.Result.Ok (a, b, c))
+    | core.result.Result.Err e => ok (core.result.Result.Err e)
+  | core.result.Result.Err e => ok (core.result.Result.Err e)
+
+/-- [simplicity_core::merkle::AMR_ASSERTR_IV]
+    Source: 'crates/core/src/merkle.rs', lines 167:0-169:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.AMR_ASSERTR_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    3321810332#u32, 2915134074#u32, 147792218#u32, 3881320694#u32,
+    3523602346#u32, 670498802#u32, 1811553899#u32, 974092026#u32
+    ]
+
+/-- [simplicity_core::merkle::amr_assertr]:
+    Source: 'crates/core/src/merkle.rs', lines 386:0-396:1
+    Visibility: public -/
+def merkle.amr_assertr
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
+  (c : Array Std.U8 32#usize) (d : Array Std.U8 32#usize)
+  (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a1 ← sha256.compress_2x32 merkle.AMR_ASSERTR_IV a b
+  let s ← sha256.compress_2x32 a1 c d
+  let a2 ← sha256.compress_2x32 s left right
+  sha256.state_to_bytes a2
+
+/-- [simplicity_core::merkle::CMR_CASE_IV]
+    Source: 'crates/core/src/merkle.rs', lines 75:0-77:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.CMR_CASE_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    694037101#u32, 3368406617#u32, 3840790505#u32, 3034117988#u32,
+    322610513#u32, 1272180363#u32, 1266019471#u32, 1307248830#u32
+    ]
+
+/-- [simplicity_core::merkle::cmr_case]:
+    Source: 'crates/core/src/merkle.rs', lines 253:0-255:1
+    Visibility: public -/
+def merkle.cmr_case
+  (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a ← sha256.compress_2x32 merkle.CMR_CASE_IV left right
+  sha256.state_to_bytes a
+
+/-- [simplicity_core::node::node_push_assertr]:
+    Source: 'crates/core/src/node.rs', lines 675:0-707:1
+    Visibility: public -/
+def node.node_push_assertr
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (cmr_l : Array Std.U8 32#usize) (t : Std.U32)
+  (prod_ab_c : Std.U32) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.child nodes roots node_len t
+  match r with
+  | core.result.Result.Ok c =>
+    let (nt, rt) := c
+    let r1 ← node.ty_case_split tys ty_len prod_ab_c
+    match r1 with
+    | core.result.Result.Ok abc =>
+      let (a, b, c1) := abc
+      let r2 ← node.ty_expect_prod tys ty_len nt.src_ty b c1
+      match r2 with
+      | core.result.Result.Ok _ =>
+        let r3 ← node.tmrs_abcd tys tmrs ty_len a b c1 nt.tgt_ty prod_ab_c
+        match r3 with
+        | core.result.Result.Ok t1 =>
+          let (ta, tb, tc, td, tp) := t1
+          let imr ← merkle.cmr_case cmr_l rt.imr
+          let amr ← merkle.amr_assertr ta tb tc td cmr_l rt.amr
+          let a1 ← merkle.cmr_case cmr_l rt.cmr
+          let r4 ← node.mk_roots a1 imr amr tp td
+          let node1 ←
+            node.mk_node node.OP_ASSERTR 0#u32 t prod_ab_c nt.tgt_ty 0#u32
+          node.store_node nodes roots node_len node1 r4
+        | core.result.Result.Err e =>
+          ok (core.result.Result.Err e, nodes, roots, node_len)
+      | core.result.Result.Err e =>
+        ok (core.result.Result.Err e, nodes, roots, node_len)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err e, nodes, roots, node_len)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
+/-- [simplicity_core::merkle::AMR_ASSERTL_IV]
+    Source: 'crates/core/src/merkle.rs', lines 162:0-164:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.AMR_ASSERTL_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    3588085569#u32, 3609715232#u32, 894873848#u32, 3125772240#u32,
+    3029306815#u32, 2055570567#u32, 2611718358#u32, 3970581487#u32
+    ]
+
+/-- [simplicity_core::merkle::amr_assertl]:
+    Source: 'crates/core/src/merkle.rs', lines 372:0-382:1
+    Visibility: public -/
+def merkle.amr_assertl
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
+  (c : Array Std.U8 32#usize) (d : Array Std.U8 32#usize)
+  (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a1 ← sha256.compress_2x32 merkle.AMR_ASSERTL_IV a b
+  let s ← sha256.compress_2x32 a1 c d
+  let a2 ← sha256.compress_2x32 s left right
+  sha256.state_to_bytes a2
+
+/-- [simplicity_core::node::node_push_assertl]:
+    Source: 'crates/core/src/node.rs', lines 639:0-671:1
+    Visibility: public -/
+def node.node_push_assertl
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (s : Std.U32) (cmr_r : Array Std.U8 32#usize)
+  (prod_ab_c : Std.U32) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.child nodes roots node_len s
+  match r with
+  | core.result.Result.Ok c =>
+    let (ns, rs) := c
+    let r1 ← node.ty_case_split tys ty_len prod_ab_c
+    match r1 with
+    | core.result.Result.Ok abc =>
+      let (a, b, c1) := abc
+      let r2 ← node.ty_expect_prod tys ty_len ns.src_ty a c1
+      match r2 with
+      | core.result.Result.Ok _ =>
+        let r3 ← node.tmrs_abcd tys tmrs ty_len a b c1 ns.tgt_ty prod_ab_c
+        match r3 with
+        | core.result.Result.Ok t =>
+          let (ta, tb, tc, td, tp) := t
+          let imr ← merkle.cmr_case rs.imr cmr_r
+          let amr ← merkle.amr_assertl ta tb tc td rs.amr cmr_r
+          let a1 ← merkle.cmr_case rs.cmr cmr_r
+          let r4 ← node.mk_roots a1 imr amr tp td
+          let node1 ←
+            node.mk_node node.OP_ASSERTL s 0#u32 prod_ab_c ns.tgt_ty 0#u32
+          node.store_node nodes roots node_len node1 r4
+        | core.result.Result.Err e =>
+          ok (core.result.Result.Err e, nodes, roots, node_len)
+      | core.result.Result.Err e =>
+        ok (core.result.Result.Err e, nodes, roots, node_len)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err e, nodes, roots, node_len)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
+/-- [simplicity_core::merkle::AMR_CASE_IV]
+    Source: 'crates/core/src/merkle.rs', lines 157:0-159:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.AMR_CASE_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    1498944761#u32, 3771238836#u32, 2222635549#u32, 1373720068#u32,
+    2408920139#u32, 709042321#u32, 4162573240#u32, 921449732#u32
+    ]
+
+/-- [simplicity_core::merkle::amr_case]:
+    Source: 'crates/core/src/merkle.rs', lines 358:0-368:1
+    Visibility: public -/
+def merkle.amr_case
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
+  (c : Array Std.U8 32#usize) (d : Array Std.U8 32#usize)
+  (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a1 ← sha256.compress_2x32 merkle.AMR_CASE_IV a b
+  let s ← sha256.compress_2x32 a1 c d
+  let a2 ← sha256.compress_2x32 s left right
+  sha256.state_to_bytes a2
+
+/-- [simplicity_core::node::node_push_case]:
+    Source: 'crates/core/src/node.rs', lines 593:0-635:1
+    Visibility: public -/
+def node.node_push_case
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (s : Std.U32) (t : Std.U32) (prod_ab_c : Std.U32) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.child nodes roots node_len s
+  match r with
+  | core.result.Result.Ok c =>
+    let (ns, rs) := c
+    let r1 ← node.child nodes roots node_len t
+    match r1 with
+    | core.result.Result.Ok c1 =>
+      let (nt, rt) := c1
+      let r2 ← node.ty_case_split tys ty_len prod_ab_c
+      match r2 with
+      | core.result.Result.Ok abc =>
+        let (a, b, c2) := abc
+        let r3 ← node.ty_expect_prod tys ty_len ns.src_ty a c2
+        match r3 with
+        | core.result.Result.Ok _ =>
+          let r4 ← node.ty_expect_prod tys ty_len nt.src_ty b c2
+          match r4 with
+          | core.result.Result.Ok _ =>
+            if ns.tgt_ty != nt.tgt_ty
+            then
+              ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes,
+                roots, node_len)
+            else
+              let r5 ←
+                node.tmrs_abcd tys tmrs ty_len a b c2 ns.tgt_ty prod_ab_c
+              match r5 with
+              | core.result.Result.Ok t1 =>
+                let (ta, tb, tc, td, tp) := t1
+                let imr ← merkle.cmr_case rs.imr rt.imr
+                let amr ← merkle.amr_case ta tb tc td rs.amr rt.amr
+                let a1 ← merkle.cmr_case rs.cmr rt.cmr
+                let r6 ← node.mk_roots a1 imr amr tp td
+                let node1 ←
+                  node.mk_node node.OP_CASE s t prod_ab_c ns.tgt_ty 0#u32
+                node.store_node nodes roots node_len node1 r6
+              | core.result.Result.Err e =>
+                ok (core.result.Result.Err e, nodes, roots, node_len)
+          | core.result.Result.Err e =>
+            ok (core.result.Result.Err e, nodes, roots, node_len)
+        | core.result.Result.Err e =>
+          ok (core.result.Result.Err e, nodes, roots, node_len)
+      | core.result.Result.Err e =>
+        ok (core.result.Result.Err e, nodes, roots, node_len)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err e, nodes, roots, node_len)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
+/-- [simplicity_core::merkle::AMR_COMP_IV]
+    Source: 'crates/core/src/merkle.rs', lines 152:0-154:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.AMR_COMP_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    1937756243#u32, 148243712#u32, 1004441266#u32, 171676567#u32,
+    3252333285#u32, 1138271460#u32, 4277094456#u32, 1988465540#u32
+    ]
+
+/-- [simplicity_core::merkle::amr_comp]:
+    Source: 'crates/core/src/merkle.rs', lines 345:0-354:1
+    Visibility: public -/
+def merkle.amr_comp
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
+  (c : Array Std.U8 32#usize) (left : Array Std.U8 32#usize)
+  (right : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a1 ← sha256.compress_half merkle.AMR_COMP_IV a
+  let s ← sha256.compress_2x32 a1 b c
+  let a2 ← sha256.compress_2x32 s left right
+  sha256.state_to_bytes a2
+
+/-- [simplicity_core::merkle::CMR_COMP_IV]
+    Source: 'crates/core/src/merkle.rs', lines 70:0-72:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.CMR_COMP_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    1475093410#u32, 2759298561#u32, 1487282554#u32, 3929995074#u32,
+    2342555794#u32, 1941533690#u32, 338864423#u32, 2218693242#u32
+    ]
+
+/-- [simplicity_core::merkle::cmr_comp]:
+    Source: 'crates/core/src/merkle.rs', lines 247:0-249:1
+    Visibility: public -/
+def merkle.cmr_comp
+  (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a ← sha256.compress_2x32 merkle.CMR_COMP_IV left right
+  sha256.state_to_bytes a
+
+/-- [simplicity_core::node::node_push_comp]:
+    Source: 'crates/core/src/node.rs', lines 555:0-589:1
+    Visibility: public -/
+def node.node_push_comp
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (s : Std.U32) (t : Std.U32) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.child nodes roots node_len s
+  match r with
+  | core.result.Result.Ok c =>
+    let (ns, rs) := c
+    let r1 ← node.child nodes roots node_len t
+    match r1 with
+    | core.result.Result.Ok c1 =>
+      let (nt, rt) := c1
+      if ns.tgt_ty != nt.src_ty
+      then
+        ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes, roots,
+          node_len)
+      else
+        let r2 ← node.ty_tmrs tys tmrs ty_len ns.src_ty nt.tgt_ty
+        match r2 with
+        | core.result.Result.Ok t1 =>
+          let (ta, tc) := t1
+          let r3 ← node.ty_tmrs tys tmrs ty_len ns.tgt_ty ns.tgt_ty
+          match r3 with
+          | core.result.Result.Ok t2 =>
+            let (tb, _) := t2
+            let imr ← merkle.cmr_comp rs.imr rt.imr
+            let amr ← merkle.amr_comp ta tb tc rs.amr rt.amr
+            let a ← merkle.cmr_comp rs.cmr rt.cmr
+            let r4 ← node.mk_roots a imr amr ta tc
+            let node1 ←
+              node.mk_node node.OP_COMP s t ns.src_ty nt.tgt_ty 0#u32
+            node.store_node nodes roots node_len node1 r4
+          | core.result.Result.Err e =>
+            ok (core.result.Result.Err e, nodes, roots, node_len)
+        | core.result.Result.Err e =>
+          ok (core.result.Result.Err e, nodes, roots, node_len)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err e, nodes, roots, node_len)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
+/-- [simplicity_core::merkle::AMR_DROP_IV]
+    Source: 'crates/core/src/merkle.rs', lines 147:0-149:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.AMR_DROP_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    993170347#u32, 3167336923#u32, 3787288739#u32, 828324095#u32,
+    637926192#u32, 3810475246#u32, 2066029192#u32, 834754185#u32
+    ]
+
+/-- [simplicity_core::merkle::amr_drop]:
+    Source: 'crates/core/src/merkle.rs', lines 339:0-341:1
+    Visibility: public -/
+def merkle.amr_drop
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
+  (c : Array Std.U8 32#usize) (child : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a1 ← sha256.compress_2x32 merkle.AMR_DROP_IV a b
+  let a2 ← sha256.compress_2x32 a1 c child
+  sha256.state_to_bytes a2
+
+/-- [simplicity_core::merkle::CMR_DROP_IV]
+    Source: 'crates/core/src/merkle.rs', lines 65:0-67:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.CMR_DROP_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    2318437688#u32, 2702418528#u32, 3032945754#u32, 3183813197#u32,
+    3949990777#u32, 1494092940#u32, 948308907#u32, 309438632#u32
+    ]
+
+/-- [simplicity_core::merkle::cmr_drop]:
+    Source: 'crates/core/src/merkle.rs', lines 241:0-243:1
+    Visibility: public -/
+def merkle.cmr_drop
+  (child : Array Std.U8 32#usize) : RustM (Array Std.U8 32#usize) := do
+  let a ← sha256.compress_half merkle.CMR_DROP_IV child
+  sha256.state_to_bytes a
+
+/-- [simplicity_core::node::node_push_drop]:
+    Source: 'crates/core/src/node.rs', lines 518:0-552:1
+    Visibility: public -/
+def node.node_push_drop
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (t : Std.U32) (prod_ty : Std.U32) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.child nodes roots node_len t
+  match r with
+  | core.result.Result.Ok c =>
+    let (nt, rt) := c
+    let r1 ←
+      node.ty_split tys ty_len prod_ty types.TY_PROD node.NodeError.InvalidType
+    match r1 with
+    | core.result.Result.Ok ab =>
+      let (a, b) := ab
+      if b != nt.src_ty
+      then
+        ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes, roots,
+          node_len)
+      else
+        let r2 ← node.ty_tmrs tys tmrs ty_len prod_ty nt.tgt_ty
+        match r2 with
+        | core.result.Result.Ok t1 =>
+          let (tp, tc) := t1
+          let r3 ← node.ty_tmrs tys tmrs ty_len a b
+          match r3 with
+          | core.result.Result.Ok t2 =>
+            let (ta, tb) := t2
+            let imr ← merkle.cmr_drop rt.imr
+            let amr ← merkle.amr_drop ta tb tc rt.amr
+            let a1 ← merkle.cmr_drop rt.cmr
+            let r4 ← node.mk_roots a1 imr amr tp tc
+            let node1 ←
+              node.mk_node node.OP_DROP t 0#u32 prod_ty nt.tgt_ty 0#u32
+            node.store_node nodes roots node_len node1 r4
+          | core.result.Result.Err e =>
+            ok (core.result.Result.Err e, nodes, roots, node_len)
+        | core.result.Result.Err e =>
+          ok (core.result.Result.Err e, nodes, roots, node_len)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err e, nodes, roots, node_len)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
+/-- [simplicity_core::merkle::AMR_TAKE_IV]
+    Source: 'crates/core/src/merkle.rs', lines 142:0-144:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.AMR_TAKE_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    1098228020#u32, 3870609755#u32, 3028993410#u32, 3653010338#u32,
+    2491729900#u32, 654331391#u32, 2494227659#u32, 1569157046#u32
+    ]
+
+/-- [simplicity_core::merkle::amr_take]:
+    Source: 'crates/core/src/merkle.rs', lines 333:0-335:1
+    Visibility: public -/
+def merkle.amr_take
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
+  (c : Array Std.U8 32#usize) (child : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a1 ← sha256.compress_2x32 merkle.AMR_TAKE_IV a b
+  let a2 ← sha256.compress_2x32 a1 c child
+  sha256.state_to_bytes a2
+
+/-- [simplicity_core::merkle::CMR_TAKE_IV]
+    Source: 'crates/core/src/merkle.rs', lines 60:0-62:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.CMR_TAKE_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    1348452481#u32, 3048876749#u32, 156264387#u32, 3753437714#u32,
+    1872846165#u32, 3407945322#u32, 3979667665#u32, 3816485114#u32
+    ]
+
+/-- [simplicity_core::merkle::cmr_take]:
+    Source: 'crates/core/src/merkle.rs', lines 235:0-237:1
+    Visibility: public -/
+def merkle.cmr_take
+  (child : Array Std.U8 32#usize) : RustM (Array Std.U8 32#usize) := do
+  let a ← sha256.compress_half merkle.CMR_TAKE_IV child
+  sha256.state_to_bytes a
+
+/-- [simplicity_core::node::node_push_take]:
+    Source: 'crates/core/src/node.rs', lines 481:0-515:1
+    Visibility: public -/
+def node.node_push_take
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (t : Std.U32) (prod_ty : Std.U32) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.child nodes roots node_len t
+  match r with
+  | core.result.Result.Ok c =>
+    let (nt, rt) := c
+    let r1 ←
+      node.ty_split tys ty_len prod_ty types.TY_PROD node.NodeError.InvalidType
+    match r1 with
+    | core.result.Result.Ok ab =>
+      let (a, b) := ab
+      if a != nt.src_ty
+      then
+        ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes, roots,
+          node_len)
+      else
+        let r2 ← node.ty_tmrs tys tmrs ty_len prod_ty nt.tgt_ty
+        match r2 with
+        | core.result.Result.Ok t1 =>
+          let (tp, tc) := t1
+          let r3 ← node.ty_tmrs tys tmrs ty_len a b
+          match r3 with
+          | core.result.Result.Ok t2 =>
+            let (ta, tb) := t2
+            let imr ← merkle.cmr_take rt.imr
+            let amr ← merkle.amr_take ta tb tc rt.amr
+            let a1 ← merkle.cmr_take rt.cmr
+            let r4 ← node.mk_roots a1 imr amr tp tc
+            let node1 ←
+              node.mk_node node.OP_TAKE t 0#u32 prod_ty nt.tgt_ty 0#u32
+            node.store_node nodes roots node_len node1 r4
+          | core.result.Result.Err e =>
+            ok (core.result.Result.Err e, nodes, roots, node_len)
+        | core.result.Result.Err e =>
+          ok (core.result.Result.Err e, nodes, roots, node_len)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err e, nodes, roots, node_len)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
+/-- [simplicity_core::merkle::AMR_INJR_IV]
+    Source: 'crates/core/src/merkle.rs', lines 137:0-139:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.AMR_INJR_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    2064740028#u32, 1066442479#u32, 327653489#u32, 2575584145#u32,
+    3167174700#u32, 607175813#u32, 695587983#u32, 1225544826#u32
+    ]
+
+/-- [simplicity_core::merkle::amr_injr]:
+    Source: 'crates/core/src/merkle.rs', lines 327:0-329:1
+    Visibility: public -/
+def merkle.amr_injr
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
+  (c : Array Std.U8 32#usize) (child : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a1 ← sha256.compress_2x32 merkle.AMR_INJR_IV a b
+  let a2 ← sha256.compress_2x32 a1 c child
+  sha256.state_to_bytes a2
+
+/-- [simplicity_core::node::node_push_injr]:
+    Source: 'crates/core/src/node.rs', lines 444:0-478:1
+    Visibility: public -/
+def node.node_push_injr
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (t : Std.U32) (sum_ty : Std.U32) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.child nodes roots node_len t
+  match r with
+  | core.result.Result.Ok c =>
+    let (nt, rt) := c
+    let r1 ←
+      node.ty_split tys ty_len sum_ty types.TY_SUM node.NodeError.InvalidType
+    match r1 with
+    | core.result.Result.Ok bc =>
+      let (b, c1) := bc
+      if c1 != nt.tgt_ty
+      then
+        ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes, roots,
+          node_len)
+      else
+        let r2 ← node.ty_tmrs tys tmrs ty_len nt.src_ty sum_ty
+        match r2 with
+        | core.result.Result.Ok t1 =>
+          let (ta, ts) := t1
+          let r3 ← node.ty_tmrs tys tmrs ty_len b c1
+          match r3 with
+          | core.result.Result.Ok t2 =>
+            let (tb, tc) := t2
+            let imr ← merkle.cmr_injr rt.imr
+            let amr ← merkle.amr_injr ta tb tc rt.amr
+            let a ← merkle.cmr_injr rt.cmr
+            let r4 ← node.mk_roots a imr amr ta ts
+            let node1 ←
+              node.mk_node node.OP_INJR t 0#u32 nt.src_ty sum_ty 0#u32
+            node.store_node nodes roots node_len node1 r4
+          | core.result.Result.Err e =>
+            ok (core.result.Result.Err e, nodes, roots, node_len)
+        | core.result.Result.Err e =>
+          ok (core.result.Result.Err e, nodes, roots, node_len)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err e, nodes, roots, node_len)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
+/-- [simplicity_core::merkle::AMR_INJL_IV]
+    Source: 'crates/core/src/merkle.rs', lines 132:0-134:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.AMR_INJL_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    3133891414#u32, 1770052780#u32, 1163468634#u32, 4010643924#u32,
+    2661597664#u32, 120265955#u32, 3709891873#u32, 3387611144#u32
+    ]
+
+/-- [simplicity_core::merkle::amr_injl]:
+    Source: 'crates/core/src/merkle.rs', lines 321:0-323:1
+    Visibility: public -/
+def merkle.amr_injl
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
+  (c : Array Std.U8 32#usize) (child : Array Std.U8 32#usize) :
+  RustM (Array Std.U8 32#usize)
+  := do
+  let a1 ← sha256.compress_2x32 merkle.AMR_INJL_IV a b
+  let a2 ← sha256.compress_2x32 a1 c child
+  sha256.state_to_bytes a2
+
+/-- [simplicity_core::node::node_push_injl]:
+    Source: 'crates/core/src/node.rs', lines 407:0-441:1
+    Visibility: public -/
+def node.node_push_injl
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (t : Std.U32) (sum_ty : Std.U32) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.child nodes roots node_len t
+  match r with
+  | core.result.Result.Ok c =>
+    let (nt, rt) := c
+    let r1 ←
+      node.ty_split tys ty_len sum_ty types.TY_SUM node.NodeError.InvalidType
+    match r1 with
+    | core.result.Result.Ok bc =>
+      let (b, c1) := bc
+      if b != nt.tgt_ty
+      then
+        ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes, roots,
+          node_len)
+      else
+        let r2 ← node.ty_tmrs tys tmrs ty_len nt.src_ty sum_ty
+        match r2 with
+        | core.result.Result.Ok t1 =>
+          let (ta, ts) := t1
+          let r3 ← node.ty_tmrs tys tmrs ty_len b c1
+          match r3 with
+          | core.result.Result.Ok t2 =>
+            let (tb, tc) := t2
+            let imr ← merkle.cmr_injl rt.imr
+            let amr ← merkle.amr_injl ta tb tc rt.amr
+            let a ← merkle.cmr_injl rt.cmr
+            let r4 ← node.mk_roots a imr amr ta ts
+            let node1 ←
+              node.mk_node node.OP_INJL t 0#u32 nt.src_ty sum_ty 0#u32
+            node.store_node nodes roots node_len node1 r4
+          | core.result.Result.Err e =>
+            ok (core.result.Result.Err e, nodes, roots, node_len)
+        | core.result.Result.Err e =>
+          ok (core.result.Result.Err e, nodes, roots, node_len)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err e, nodes, roots, node_len)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
+/-- [simplicity_core::merkle::AMR_UNIT_IV]
+    Source: 'crates/core/src/merkle.rs', lines 122:0-124:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.AMR_UNIT_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    3690915716#u32, 995696271#u32, 2095351260#u32, 3050728396#u32,
+    597182480#u32, 3177964842#u32, 2809048875#u32, 634078243#u32
+    ]
+
+/-- [simplicity_core::merkle::amr_unit]:
+    Source: 'crates/core/src/merkle.rs', lines 315:0-317:1
+    Visibility: public -/
+def merkle.amr_unit
+  (a : Array Std.U8 32#usize) : RustM (Array Std.U8 32#usize) := do
+  let a1 ← sha256.compress_half merkle.AMR_UNIT_IV a
+  sha256.state_to_bytes a1
+
+/-- [simplicity_core::node::node_push_unit]:
+    Source: 'crates/core/src/node.rs', lines 383:0-404:1
+    Visibility: public -/
+def node.node_push_unit
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (a : Std.U32) (unit_ty : Std.U32) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.ty_tmrs tys tmrs ty_len a unit_ty
+  match r with
+  | core.result.Result.Ok t =>
+    let (ta, tu) := t
+    let b ← node.ty_is_unit tys ty_len unit_ty
+    if b
+    then
+      let imr ← merkle.cmr_unit
+      let a1 ← merkle.amr_unit ta
+      let r1 ← node.mk_roots imr imr a1 ta tu
+      let node1 ← node.mk_node node.OP_UNIT 0#u32 0#u32 a unit_ty 0#u32
+      node.store_node nodes roots node_len node1 r1
+    else
+      ok (core.result.Result.Err node.NodeError.InvalidType, nodes, roots,
+        node_len)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
+/-- [simplicity_core::merkle::AMR_IDEN_IV]
+    Source: 'crates/core/src/merkle.rs', lines 127:0-129:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.AMR_IDEN_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    1159686284#u32, 1095801192#u32, 982333095#u32, 163201609#u32,
+    3873371931#u32, 891925697#u32, 4075083107#u32, 2236912047#u32
+    ]
+
+/-- [simplicity_core::merkle::amr_iden]:
+    Source: 'crates/core/src/merkle.rs', lines 309:0-311:1
+    Visibility: public -/
+def merkle.amr_iden
+  (a : Array Std.U8 32#usize) : RustM (Array Std.U8 32#usize) := do
+  let a1 ← sha256.compress_half merkle.AMR_IDEN_IV a
+  sha256.state_to_bytes a1
+
+/-- [simplicity_core::merkle::CMR_IDEN_IV]
+    Source: 'crates/core/src/merkle.rs', lines 45:0-47:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.CMR_IDEN_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    1410996841#u32, 3175861210#u32, 2134126862#u32, 813233958#u32,
+    1144070907#u32, 3424433462#u32, 209216748#u32, 221395648#u32
+    ]
+
+/-- [simplicity_core::merkle::cmr_iden]:
+    Source: 'crates/core/src/merkle.rs', lines 217:0-219:1
+    Visibility: public -/
+def merkle.cmr_iden : RustM (Array Std.U8 32#usize) := do
+  sha256.state_to_bytes merkle.CMR_IDEN_IV
+
+/-- [simplicity_core::node::node_push_iden]:
+    Source: 'crates/core/src/node.rs', lines 363:0-380:1
+    Visibility: public -/
+def node.node_push_iden
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (node_len : Std.Usize) (a : Std.U32) :
+  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let r ← node.ty_tmrs tys tmrs ty_len a a
+  match r with
+  | core.result.Result.Ok t =>
+    let (ta, _) := t
+    let imr ← merkle.cmr_iden
+    let a1 ← merkle.amr_iden ta
+    let r1 ← node.mk_roots imr imr a1 ta ta
+    let node1 ← node.mk_node node.OP_IDEN 0#u32 0#u32 a a 0#u32
+    node.store_node nodes roots node_len node1 r1
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err e, nodes, roots, node_len)
+
+/-- [simplicity_core::jets::core::matches_buffer]: loop body 0:
+    Source: 'crates/core/src/jets/core.rs', lines 76:4-100:1 -/
+@[rust_loop_body]
+def jets.core.matches_buffer_loop.body
+  (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (exp : Std.U32)
+  :
+  RustM (ControlFlow (Std.U32 × Std.U32) Bool)
+  := do
+  if exp > 3#u32
+  then
+    let r ←
+      node.ty_split tys len idx types.TY_PROD node.NodeError.InvalidType
+    match r with
+    | core.result.Result.Ok p =>
+      let (l, r1) := p
+      let r2 ←
+        node.ty_split tys len l types.TY_SUM node.NodeError.InvalidType
+      match r2 with
+      | core.result.Result.Ok pair =>
+        let (unit, word) := pair
+        let b ← node.ty_is_unit tys len unit
+        if b
+        then
+          let b1 ← node.ty_is_word tys len word exp
+          if b1
+          then
+            if exp <= 3#u32
+            then ok (done true)
+            else let exp1 ← exp - 1#u32
+                 ok (cont (r1, exp1))
+          else ok (done false)
+        else ok (done false)
+      | core.result.Result.Err _ => ok (done false)
+    | core.result.Result.Err _ => ok (done false)
+  else
+    let r ← node.ty_split tys len idx types.TY_SUM node.NodeError.InvalidType
+    match r with
+    | core.result.Result.Ok pair =>
+      let (unit, word) := pair
+      let b ← node.ty_is_unit tys len unit
+      if b
+      then
+        let b1 ← node.ty_is_word tys len word exp
+        if b1
+        then
+          if exp <= 3#u32
+          then ok (done true)
+          else let exp1 ← exp - 1#u32
+               ok (cont (idx, exp1))
+        else ok (done false)
+      else ok (done false)
+    | core.result.Result.Err _ => ok (done false)
+
+/-- [simplicity_core::jets::core::matches_buffer]: loop 0:
+    Source: 'crates/core/src/jets/core.rs', lines 76:4-100:1 -/
+@[rust_loop]
+def jets.core.matches_buffer_loop
+  (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (exp : Std.U32)
+  :
+  RustM Bool
+  := do
+  loop
+    (fun (idx1, exp1) => jets.core.matches_buffer_loop.body tys len idx1 exp1)
+    (idx, exp)
+
+/-- [simplicity_core::jets::core::matches_buffer]:
+    Source: 'crates/core/src/jets/core.rs', lines 75:0-100:1 -/
+@[reducible]
+def jets.core.matches_buffer
+  (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (exp : Std.U32)
+  :
+  RustM Bool
+  := do
+  jets.core.matches_buffer_loop tys len idx exp
+
+/-- [simplicity_core::jets::core::matches_ctx8]:
+    Source: 'crates/core/src/jets/core.rs', lines 102:0-114:1 -/
+def jets.core.matches_ctx8
+  (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) :
+  RustM Bool
+  := do
+  let r ← node.ty_split tys len idx types.TY_PROD node.NodeError.InvalidType
+  match r with
+  | core.result.Result.Ok pair =>
+    let (buf, rest) := pair
+    let r1 ←
+      node.ty_split tys len rest types.TY_PROD node.NodeError.InvalidType
+    match r1 with
+    | core.result.Result.Ok pair1 =>
+      let (blocks, h) := pair1
+      let b ← jets.core.matches_buffer tys len buf 8#u32
+      if b
+      then
+        let b1 ← node.ty_is_word tys len blocks 6#u32
+        if b1
+        then node.ty_is_word tys len h 8#u32
+        else ok false
+      else ok false
+    | core.result.Result.Err _ => ok false
+  | core.result.Result.Err _ => ok false
+
+/-- [simplicity_core::jets::core::shape]:
+    Source: 'crates/core/src/jets/core.rs', lines 64:0-71:1 -/
+def jets.core.shape
+  (id : Std.U16) : RustM (core.option.Option jets.catalog.TyShape) := do
+  let i ← lift (UScalar.cast .Usize id)
+  let s ← lift (Array.to_slice jets.catalog.SHAPES)
+  let i1 ← core.slice.Slice.len s
+  if i < i1
+  then
+    let ts ← Array.index_usize jets.catalog.SHAPES i
+    ok (core.option.Option.Some ts)
+  else ok core.option.Option.None
+
+/-- [simplicity_core::jets::core::matches_leaf]:
+    Source: 'crates/core/src/jets/core.rs', lines 116:0-124:1 -/
+def jets.core.matches_leaf
+  (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (id : Std.U16)
+  :
+  RustM Bool
+  := do
+  let o ← jets.core.shape id
+  match o with
+  | core.option.Option.None => ok false
+  | core.option.Option.Some ts =>
+    match ts with
+    | jets.catalog.TyShape.Unit => node.ty_is_unit tys len idx
+    | jets.catalog.TyShape.Word n => node.ty_is_word tys len idx n
+    | jets.catalog.TyShape.Buffer511 =>
+      jets.core.matches_buffer tys len idx 11#u32
+    | jets.catalog.TyShape.Ctx8 => jets.core.matches_ctx8 tys len idx
+    | jets.catalog.TyShape.Prod _ _ => ok false
+    | jets.catalog.TyShape.Sum _ _ => ok false
+
+/-- [simplicity_core::jets::core::matches_right]:
+    Source: 'crates/core/src/jets/core.rs', lines 127:0-137:1 -/
+def jets.core.matches_right
+  (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (id : Std.U16)
+  :
+  RustM Bool
+  := do
+  let o ← jets.core.shape id
+  match o with
+  | core.option.Option.None => jets.core.matches_leaf tys len idx id
+  | core.option.Option.Some ts =>
+    match ts with
+    | jets.catalog.TyShape.Unit => jets.core.matches_leaf tys len idx id
+    | jets.catalog.TyShape.Word _ => jets.core.matches_leaf tys len idx id
+    | jets.catalog.TyShape.Buffer511 => jets.core.matches_leaf tys len idx id
+    | jets.catalog.TyShape.Ctx8 => jets.core.matches_leaf tys len idx id
+    | jets.catalog.TyShape.Prod l r =>
+      let r1 ←
+        node.ty_split tys len idx types.TY_PROD node.NodeError.InvalidType
+      match r1 with
+      | core.result.Result.Ok p =>
+        let (l1, r2) := p
+        let b ← jets.core.matches_leaf tys len l1 l
+        if b
+        then jets.core.matches_leaf tys len r2 r
+        else ok false
+      | core.result.Result.Err _ => ok false
+    | jets.catalog.TyShape.Sum l r =>
+      let r1 ←
+        node.ty_split tys len idx types.TY_SUM node.NodeError.InvalidType
+      match r1 with
+      | core.result.Result.Ok p =>
+        let (l1, r2) := p
+        let b ← jets.core.matches_leaf tys len l1 l
+        if b
+        then jets.core.matches_leaf tys len r2 r
+        else ok false
+      | core.result.Result.Err _ => ok false
+
+/-- [simplicity_core::jets::core::matches_type]: loop body 0:
+    Source: 'crates/core/src/jets/core.rs', lines 143:4-162:1 -/
+@[rust_loop_body]
+def jets.core.matches_type_loop.body
+  (tys : Slice types.TyEntry) (len : Std.Usize) (key : Std.U16) (cur : Std.U32)
+  :
+  RustM (ControlFlow (Std.U16 × Std.U32) Bool)
+  := do
+  let o ← jets.core.shape key
+  match o with
+  | core.option.Option.None =>
+    let b ← jets.core.matches_leaf tys len cur key
+    ok (done b)
+  | core.option.Option.Some ts =>
+    match ts with
+    | jets.catalog.TyShape.Unit =>
+      let b ← jets.core.matches_leaf tys len cur key
+      ok (done b)
+    | jets.catalog.TyShape.Word _ =>
+      let b ← jets.core.matches_leaf tys len cur key
+      ok (done b)
+    | jets.catalog.TyShape.Buffer511 =>
+      let b ← jets.core.matches_leaf tys len cur key
+      ok (done b)
+    | jets.catalog.TyShape.Ctx8 =>
+      let b ← jets.core.matches_leaf tys len cur key
+      ok (done b)
+    | jets.catalog.TyShape.Prod l r =>
+      if l >= key
+      then ok (done false)
+      else
+        let r1 ←
+          node.ty_split tys len cur types.TY_PROD node.NodeError.InvalidType
+        match r1 with
+        | core.result.Result.Ok pair =>
+          let (l1, r2) := pair
+          let b ← jets.core.matches_right tys len r2 r
+          if b
+          then ok (cont (l, l1))
+          else ok (done false)
+        | core.result.Result.Err _ => ok (done false)
+    | jets.catalog.TyShape.Sum l r =>
+      if l >= key
+      then ok (done false)
+      else
+        let r1 ←
+          node.ty_split tys len cur types.TY_SUM node.NodeError.InvalidType
+        match r1 with
+        | core.result.Result.Ok pair =>
+          let (l1, r2) := pair
+          let b ← jets.core.matches_right tys len r2 r
+          if b
+          then ok (cont (l, l1))
+          else ok (done false)
+        | core.result.Result.Err _ => ok (done false)
+
+/-- [simplicity_core::jets::core::matches_type]: loop 0:
+    Source: 'crates/core/src/jets/core.rs', lines 143:4-162:1 -/
+@[rust_loop]
+def jets.core.matches_type_loop
+  (key : Std.U16) (tys : Slice types.TyEntry) (len : Std.Usize) (cur : Std.U32)
+  :
+  RustM Bool
+  := do
+  loop
+    (fun (key1, cur1) => jets.core.matches_type_loop.body tys len key1 cur1)
+    (key, cur)
+
+/-- [simplicity_core::jets::core::matches_type]:
+    Source: 'crates/core/src/jets/core.rs', lines 140:0-162:1 -/
+@[reducible]
+def jets.core.matches_type
+  (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (id : Std.U16)
+  :
+  RustM Bool
+  := do
+  jets.core.matches_type_loop id tys len idx
 
 /-- [simplicity_core::jets::catalog::cmr::JET_CHECK_SIG_VERIFY]
     Source: 'crates/core/src/jets/catalog.rs', lines 1035:4-1035:229 -/
@@ -16068,528 +19895,6 @@ def jets.catalog.CORE_JET_CMRS : Array (Array Std.U8 32#usize) 368#usize :=
     jets.catalog.cmr.JET_BIP_0340_VERIFY, jets.catalog.cmr.JET_CHECK_SIG_VERIFY
     ]
 
-/-- [simplicity_core::jets::core::core_jet_cost]:
-    Source: 'crates/core/src/jets/core.rs', lines 42:0-47:1
-    Visibility: public -/
-def jets.core.core_jet_cost
-  (jet_id : Std.U32) : RustM (core.result.Result Std.U32 jets.JetError) := do
-  let r ← jets.core.core_index jet_id
-  match r with
-  | core.result.Result.Ok i =>
-    let i1 ← Array.index_usize jets.catalog.CORE_JET_COSTS i
-    ok (core.result.Result.Ok i1)
-  | core.result.Result.Err e => ok (core.result.Result.Err e)
-
-/-- [simplicity_core::jets::core::core_jet_cmr]:
-    Source: 'crates/core/src/jets/core.rs', lines 50:0-55:1
-    Visibility: public -/
-def jets.core.core_jet_cmr
-  (jet_id : Std.U32) :
-  RustM (core.result.Result (Array Std.U8 32#usize) jets.JetError)
-  := do
-  let r ← jets.core.core_index jet_id
-  match r with
-  | core.result.Result.Ok i =>
-    let a ← Array.index_usize jets.catalog.CORE_JET_CMRS i
-    ok (core.result.Result.Ok a)
-  | core.result.Result.Err e => ok (core.result.Result.Err e)
-
-/-- [simplicity_core::jets::core::shape]:
-    Source: 'crates/core/src/jets/core.rs', lines 64:0-71:1 -/
-def jets.core.shape
-  (id : Std.U16) : RustM (core.option.Option jets.catalog.TyShape) := do
-  let i ← lift (UScalar.cast .Usize id)
-  let s ← lift (Array.to_slice jets.catalog.SHAPES)
-  let i1 ← core.slice.Slice.len s
-  if i < i1
-  then
-    let ts ← Array.index_usize jets.catalog.SHAPES i
-    ok (core.option.Option.Some ts)
-  else ok core.option.Option.None
-
-/-- [simplicity_core::types::TY_UNIT]
-    Source: 'crates/core/src/types.rs', lines 27:0-27:27
-    Visibility: public -/
-@[global_simps, irreducible] def types.TY_UNIT : Std.U32 := 0#u32
-
-/-- [simplicity_core::node::ty_entry]:
-    Source: 'crates/core/src/node.rs', lines 158:0-170:1 -/
-def node.ty_entry
-  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
-  RustM (core.result.Result types.TyEntry node.NodeError)
-  := do
-  let i ← lift (UScalar.cast .Usize idx)
-  let i1 ← core.slice.Slice.len tys
-  if ty_len > i1
-  then ok (core.result.Result.Err node.NodeError.OutOfBounds)
-  else
-    if i >= ty_len
-    then ok (core.result.Result.Err node.NodeError.InvalidType)
-    else
-      if i >= i1
-      then ok (core.result.Result.Err node.NodeError.OutOfBounds)
-      else let te ← Slice.index_usize tys i
-           ok (core.result.Result.Ok te)
-
-/-- [simplicity_core::node::ty_is_unit]:
-    Source: 'crates/core/src/node.rs', lines 269:0-274:1 -/
-def node.ty_is_unit
-  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
-  RustM Bool
-  := do
-  let r ← node.ty_entry tys ty_len idx
-  match r with
-  | core.result.Result.Ok e => ok (e.tag = types.TY_UNIT)
-  | core.result.Result.Err _ => ok false
-
-/-- [simplicity_core::node::ty_split]:
-    Source: 'crates/core/src/node.rs', lines 226:0-238:1 -/
-def node.ty_split
-  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32)
-  (tag : Std.U32) (err : node.NodeError) :
-  RustM (core.result.Result (Std.U32 × Std.U32) node.NodeError)
-  := do
-  let r ← node.ty_entry tys ty_len idx
-  match r with
-  | core.result.Result.Ok e =>
-    if e.tag = tag
-    then ok (core.result.Result.Ok (e.left, e.right))
-    else ok (core.result.Result.Err err)
-  | core.result.Result.Err e => ok (core.result.Result.Err e)
-
-/-- [simplicity_core::node::ty_is_word]: loop body 0:
-    Source: 'crates/core/src/node.rs', lines 281:4-296:1 -/
-@[rust_loop_body]
-def node.ty_is_word_loop.body
-  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (n : Std.U32)
-  (cur : Std.U32) (i : Std.U32) :
-  RustM (ControlFlow (Std.U32 × Std.U32) Bool)
-  := do
-  if i < n
-  then
-    let r ← node.ty_entry tys ty_len cur
-    match r with
-    | core.result.Result.Ok e =>
-      if e.tag != types.TY_PROD
-      then ok (done false)
-      else
-        if e.left != e.right
-        then ok (done false)
-        else let i1 ← i + 1#u32
-             ok (cont (e.left, i1))
-    | core.result.Result.Err _ => ok (done false)
-  else
-    let r ←
-      node.ty_split tys ty_len cur types.TY_SUM node.NodeError.InvalidType
-    match r with
-    | core.result.Result.Ok p =>
-      let (l, r1) := p
-      let b ← node.ty_is_unit tys ty_len l
-      if b
-      then let b1 ← node.ty_is_unit tys ty_len r1
-           ok (done b1)
-      else ok (done false)
-    | core.result.Result.Err _ => ok (done false)
-
-/-- [simplicity_core::node::ty_is_word]: loop 0:
-    Source: 'crates/core/src/node.rs', lines 281:4-296:1 -/
-@[rust_loop]
-def node.ty_is_word_loop
-  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (n : Std.U32)
-  (cur : Std.U32) (i : Std.U32) :
-  RustM Bool
-  := do
-  loop
-    (fun (cur1, i1) => node.ty_is_word_loop.body tys ty_len n cur1 i1)
-    (cur, i)
-
-/-- [simplicity_core::node::ty_is_word]:
-    Source: 'crates/core/src/node.rs', lines 278:0-296:1 -/
-@[reducible]
-def node.ty_is_word
-  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32)
-  (n : Std.U32) :
-  RustM Bool
-  := do
-  node.ty_is_word_loop tys ty_len n idx 0#u32
-
-/-- [simplicity_core::jets::core::matches_buffer]: loop body 0:
-    Source: 'crates/core/src/jets/core.rs', lines 76:4-100:1 -/
-@[rust_loop_body]
-def jets.core.matches_buffer_loop.body
-  (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (exp : Std.U32)
-  :
-  RustM (ControlFlow (Std.U32 × Std.U32) Bool)
-  := do
-  if exp > 3#u32
-  then
-    let r ←
-      node.ty_split tys len idx types.TY_PROD node.NodeError.InvalidType
-    match r with
-    | core.result.Result.Ok p =>
-      let (l, r1) := p
-      let r2 ←
-        node.ty_split tys len l types.TY_SUM node.NodeError.InvalidType
-      match r2 with
-      | core.result.Result.Ok pair =>
-        let (unit, word) := pair
-        let b ← node.ty_is_unit tys len unit
-        if b
-        then
-          let b1 ← node.ty_is_word tys len word exp
-          if b1
-          then
-            if exp <= 3#u32
-            then ok (done true)
-            else let exp1 ← exp - 1#u32
-                 ok (cont (r1, exp1))
-          else ok (done false)
-        else ok (done false)
-      | core.result.Result.Err _ => ok (done false)
-    | core.result.Result.Err _ => ok (done false)
-  else
-    let r ← node.ty_split tys len idx types.TY_SUM node.NodeError.InvalidType
-    match r with
-    | core.result.Result.Ok pair =>
-      let (unit, word) := pair
-      let b ← node.ty_is_unit tys len unit
-      if b
-      then
-        let b1 ← node.ty_is_word tys len word exp
-        if b1
-        then
-          if exp <= 3#u32
-          then ok (done true)
-          else let exp1 ← exp - 1#u32
-               ok (cont (idx, exp1))
-        else ok (done false)
-      else ok (done false)
-    | core.result.Result.Err _ => ok (done false)
-
-/-- [simplicity_core::jets::core::matches_buffer]: loop 0:
-    Source: 'crates/core/src/jets/core.rs', lines 76:4-100:1 -/
-@[rust_loop]
-def jets.core.matches_buffer_loop
-  (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (exp : Std.U32)
-  :
-  RustM Bool
-  := do
-  loop
-    (fun (idx1, exp1) => jets.core.matches_buffer_loop.body tys len idx1 exp1)
-    (idx, exp)
-
-/-- [simplicity_core::jets::core::matches_buffer]:
-    Source: 'crates/core/src/jets/core.rs', lines 75:0-100:1 -/
-@[reducible]
-def jets.core.matches_buffer
-  (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (exp : Std.U32)
-  :
-  RustM Bool
-  := do
-  jets.core.matches_buffer_loop tys len idx exp
-
-/-- [simplicity_core::jets::core::matches_ctx8]:
-    Source: 'crates/core/src/jets/core.rs', lines 102:0-114:1 -/
-def jets.core.matches_ctx8
-  (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) :
-  RustM Bool
-  := do
-  let r ← node.ty_split tys len idx types.TY_PROD node.NodeError.InvalidType
-  match r with
-  | core.result.Result.Ok pair =>
-    let (buf, rest) := pair
-    let r1 ←
-      node.ty_split tys len rest types.TY_PROD node.NodeError.InvalidType
-    match r1 with
-    | core.result.Result.Ok pair1 =>
-      let (blocks, h) := pair1
-      let b ← jets.core.matches_buffer tys len buf 8#u32
-      if b
-      then
-        let b1 ← node.ty_is_word tys len blocks 6#u32
-        if b1
-        then node.ty_is_word tys len h 8#u32
-        else ok false
-      else ok false
-    | core.result.Result.Err _ => ok false
-  | core.result.Result.Err _ => ok false
-
-/-- [simplicity_core::jets::core::matches_leaf]:
-    Source: 'crates/core/src/jets/core.rs', lines 116:0-124:1 -/
-def jets.core.matches_leaf
-  (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (id : Std.U16)
-  :
-  RustM Bool
-  := do
-  let o ← jets.core.shape id
-  match o with
-  | core.option.Option.None => ok false
-  | core.option.Option.Some ts =>
-    match ts with
-    | jets.catalog.TyShape.Unit => node.ty_is_unit tys len idx
-    | jets.catalog.TyShape.Word n => node.ty_is_word tys len idx n
-    | jets.catalog.TyShape.Buffer511 =>
-      jets.core.matches_buffer tys len idx 11#u32
-    | jets.catalog.TyShape.Ctx8 => jets.core.matches_ctx8 tys len idx
-    | jets.catalog.TyShape.Prod _ _ => ok false
-    | jets.catalog.TyShape.Sum _ _ => ok false
-
-/-- [simplicity_core::jets::core::matches_right]:
-    Source: 'crates/core/src/jets/core.rs', lines 127:0-137:1 -/
-def jets.core.matches_right
-  (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (id : Std.U16)
-  :
-  RustM Bool
-  := do
-  let o ← jets.core.shape id
-  match o with
-  | core.option.Option.None => jets.core.matches_leaf tys len idx id
-  | core.option.Option.Some ts =>
-    match ts with
-    | jets.catalog.TyShape.Unit => jets.core.matches_leaf tys len idx id
-    | jets.catalog.TyShape.Word _ => jets.core.matches_leaf tys len idx id
-    | jets.catalog.TyShape.Buffer511 => jets.core.matches_leaf tys len idx id
-    | jets.catalog.TyShape.Ctx8 => jets.core.matches_leaf tys len idx id
-    | jets.catalog.TyShape.Prod l r =>
-      let r1 ←
-        node.ty_split tys len idx types.TY_PROD node.NodeError.InvalidType
-      match r1 with
-      | core.result.Result.Ok p =>
-        let (l1, r2) := p
-        let b ← jets.core.matches_leaf tys len l1 l
-        if b
-        then jets.core.matches_leaf tys len r2 r
-        else ok false
-      | core.result.Result.Err _ => ok false
-    | jets.catalog.TyShape.Sum l r =>
-      let r1 ←
-        node.ty_split tys len idx types.TY_SUM node.NodeError.InvalidType
-      match r1 with
-      | core.result.Result.Ok p =>
-        let (l1, r2) := p
-        let b ← jets.core.matches_leaf tys len l1 l
-        if b
-        then jets.core.matches_leaf tys len r2 r
-        else ok false
-      | core.result.Result.Err _ => ok false
-
-/-- [simplicity_core::jets::core::matches_type]: loop body 0:
-    Source: 'crates/core/src/jets/core.rs', lines 143:4-162:1 -/
-@[rust_loop_body]
-def jets.core.matches_type_loop.body
-  (tys : Slice types.TyEntry) (len : Std.Usize) (key : Std.U16) (cur : Std.U32)
-  :
-  RustM (ControlFlow (Std.U16 × Std.U32) Bool)
-  := do
-  let o ← jets.core.shape key
-  match o with
-  | core.option.Option.None =>
-    let b ← jets.core.matches_leaf tys len cur key
-    ok (done b)
-  | core.option.Option.Some ts =>
-    match ts with
-    | jets.catalog.TyShape.Unit =>
-      let b ← jets.core.matches_leaf tys len cur key
-      ok (done b)
-    | jets.catalog.TyShape.Word _ =>
-      let b ← jets.core.matches_leaf tys len cur key
-      ok (done b)
-    | jets.catalog.TyShape.Buffer511 =>
-      let b ← jets.core.matches_leaf tys len cur key
-      ok (done b)
-    | jets.catalog.TyShape.Ctx8 =>
-      let b ← jets.core.matches_leaf tys len cur key
-      ok (done b)
-    | jets.catalog.TyShape.Prod l r =>
-      if l >= key
-      then ok (done false)
-      else
-        let r1 ←
-          node.ty_split tys len cur types.TY_PROD node.NodeError.InvalidType
-        match r1 with
-        | core.result.Result.Ok pair =>
-          let (l1, r2) := pair
-          let b ← jets.core.matches_right tys len r2 r
-          if b
-          then ok (cont (l, l1))
-          else ok (done false)
-        | core.result.Result.Err _ => ok (done false)
-    | jets.catalog.TyShape.Sum l r =>
-      if l >= key
-      then ok (done false)
-      else
-        let r1 ←
-          node.ty_split tys len cur types.TY_SUM node.NodeError.InvalidType
-        match r1 with
-        | core.result.Result.Ok pair =>
-          let (l1, r2) := pair
-          let b ← jets.core.matches_right tys len r2 r
-          if b
-          then ok (cont (l, l1))
-          else ok (done false)
-        | core.result.Result.Err _ => ok (done false)
-
-/-- [simplicity_core::jets::core::matches_type]: loop 0:
-    Source: 'crates/core/src/jets/core.rs', lines 143:4-162:1 -/
-@[rust_loop]
-def jets.core.matches_type_loop
-  (key : Std.U16) (tys : Slice types.TyEntry) (len : Std.Usize) (cur : Std.U32)
-  :
-  RustM Bool
-  := do
-  loop
-    (fun (key1, cur1) => jets.core.matches_type_loop.body tys len key1 cur1)
-    (key, cur)
-
-/-- [simplicity_core::jets::core::matches_type]:
-    Source: 'crates/core/src/jets/core.rs', lines 140:0-162:1 -/
-@[reducible]
-def jets.core.matches_type
-  (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (id : Std.U16)
-  :
-  RustM Bool
-  := do
-  jets.core.matches_type_loop id tys len idx
-
-/-- [simplicity_core::node::store_node]:
-    Source: 'crates/core/src/node.rs', lines 345:0-360:1 -/
-def node.store_node
-  (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
-  (node_len : Std.Usize) (node1 : node.Node) (r : node.NodeRoots) :
-  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
-    (Slice node.NodeRoots) × Std.Usize)
-  := do
-  let i ← core.slice.Slice.len nodes
-  if node_len >= i
-  then
-    ok (core.result.Result.Err node.NodeError.CapacityExceeded, nodes, roots,
-      node_len)
-  else
-    let i1 ← core.slice.Slice.len roots
-    if node_len >= i1
-    then
-      ok (core.result.Result.Err node.NodeError.CapacityExceeded, nodes, roots,
-        node_len)
-    else
-      let i2 ← lift (UScalar.cast .Usize core.num.U32.MAX)
-      if node_len > i2
-      then
-        ok (core.result.Result.Err node.NodeError.CapacityExceeded, nodes,
-          roots, node_len)
-      else
-        let nodes1 ← Slice.update nodes node_len node1
-        let roots1 ← Slice.update roots node_len r
-        let node_len1 ← node_len + 1#usize
-        let i3 ← lift (UScalar.cast .U32 node_len)
-        ok (core.result.Result.Ok i3, nodes1, roots1, node_len1)
-
-/-- [simplicity_core::sha256::compress_half]:
-    Source: 'crates/core/src/sha256.rs', lines 182:0-184:1
-    Visibility: public -/
-def sha256.compress_half
-  (iv : Array Std.U32 8#usize) (right : Array Std.U8 32#usize) :
-  RustM (Array Std.U32 8#usize)
-  := do
-  let a := Array.repeat 32#usize 0#u8
-  sha256.compress_2x32 iv a right
-
-/-- [simplicity_core::merkle::IDENTITY_IV]
-    Source: 'crates/core/src/merkle.rs', lines 106:0-108:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.IDENTITY_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    207339982#u32, 3371254149#u32, 238239272#u32, 3925983322#u32,
-    3326274352#u32, 3030280492#u32, 1454449339#u32, 1766442445#u32
-    ]
-
-/-- [simplicity_core::merkle::ihr_finalize]:
-    Source: 'crates/core/src/merkle.rs', lines 303:0-305:1
-    Visibility: public -/
-def merkle.ihr_finalize
-  (imr : Array Std.U8 32#usize) (a : Array Std.U8 32#usize)
-  (b : Array Std.U8 32#usize) :
-  RustM (Array Std.U8 32#usize)
-  := do
-  let a1 ← sha256.compress_half merkle.IDENTITY_IV imr
-  let a2 ← sha256.compress_2x32 a1 a b
-  sha256.state_to_bytes a2
-
-/-- [simplicity_core::node::mk_roots]:
-    Source: 'crates/core/src/node.rs', lines 335:0-342:1 -/
-def node.mk_roots
-  (cmr : Array Std.U8 32#usize) (imr : Array Std.U8 32#usize)
-  (amr : Array Std.U8 32#usize) (a : Array Std.U8 32#usize)
-  (b : Array Std.U8 32#usize) :
-  RustM node.NodeRoots
-  := do
-  let a1 ← merkle.ihr_finalize imr a b
-  ok { cmr, imr, ihr := a1, amr }
-
-/-- [simplicity_core::node::mk_node]:
-    Source: 'crates/core/src/node.rs', lines 320:0-331:1 -/
-def node.mk_node
-  (op : Std.U32) (left : Std.U32) (right : Std.U32) (src_ty : Std.U32)
-  (tgt_ty : Std.U32) (aux0 : Std.U32) :
-  RustM node.Node
-  := do
-  ok { op, left, right, src_ty, tgt_ty, aux0, aux1 := 0#u32, aux2 := 0#u32 }
-
-/-- [simplicity_core::node::ty_tmrs]:
-    Source: 'crates/core/src/node.rs', lines 174:0-192:1 -/
-def node.ty_tmrs
-  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
-  (ty_len : Std.Usize) (x : Std.U32) (y : Std.U32) :
-  RustM (core.result.Result ((Array Std.U8 32#usize) × (Array Std.U8
-    32#usize)) node.NodeError)
-  := do
-  let i ← lift (UScalar.cast .Usize x)
-  let j ← lift (UScalar.cast .Usize y)
-  let i1 ← core.slice.Slice.len tys
-  if ty_len > i1
-  then ok (core.result.Result.Err node.NodeError.OutOfBounds)
-  else
-    let i2 ← core.slice.Slice.len tmrs
-    if ty_len > i2
-    then ok (core.result.Result.Err node.NodeError.OutOfBounds)
-    else
-      if i >= ty_len
-      then ok (core.result.Result.Err node.NodeError.InvalidType)
-      else
-        if j >= ty_len
-        then ok (core.result.Result.Err node.NodeError.InvalidType)
-        else
-          if i >= i2
-          then ok (core.result.Result.Err node.NodeError.OutOfBounds)
-          else
-            if j >= i2
-            then ok (core.result.Result.Err node.NodeError.OutOfBounds)
-            else
-              let a ← Slice.index_usize tmrs i
-              let a1 ← Slice.index_usize tmrs j
-              ok (core.result.Result.Ok (a, a1))
-
-/-- [simplicity_core::node::node_push_jet]:
-    Source: 'crates/core/src/node.rs', lines 894:0-913:1
-    Visibility: public -/
-def node.node_push_jet
-  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
-  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
-  (node_len : Std.Usize) (src_ty : Std.U32) (tgt_ty : Std.U32)
-  (jet_id : Std.U32) (jet_cmr : Array Std.U8 32#usize) :
-  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
-    (Slice node.NodeRoots) × Std.Usize)
-  := do
-  let r ← node.ty_tmrs tys tmrs ty_len src_ty tgt_ty
-  match r with
-  | core.result.Result.Ok t =>
-    let (ta, tb) := t
-    let r1 ← node.mk_roots jet_cmr jet_cmr jet_cmr ta tb
-    let node1 ← node.mk_node node.OP_JET 0#u32 0#u32 src_ty tgt_ty jet_id
-    node.store_node nodes roots node_len node1 r1
-  | core.result.Result.Err e =>
-    ok (core.result.Result.Err e, nodes, roots, node_len)
-
 /-- [simplicity_core::jets::core::node_push_core_jet]:
     Source: 'crates/core/src/jets/core.rs', lines 171:0-205:1
     Visibility: public -/
@@ -16623,6 +19928,3371 @@ def jets.core.node_push_core_jet
   | core.result.Result.Err _ =>
     ok (core.result.Result.Err node.NodeError.InvalidType, nodes, roots,
       node_len)
+
+/-- [simplicity_core::infer::append]:
+    Source: 'crates/core/src/infer.rs', lines 701:0-813:1 -/
+def infer.append
+  (n : codec.WireNode) (s : Std.U32) (t : Std.U32)
+  (wire : Slice codec.WireNode) (hidden : Slice (Array Std.U8 32#usize))
+  (network_cmrs : Slice (Array Std.U8 32#usize)) (map : Slice Std.U32)
+  (program : Slice Std.U8) (compact : Slice Std.U8) (r : codec.BitReader)
+  (w : codec.BitWriter) (witness_bits : Slice Std.U8) (work : Slice Std.U32)
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (used : Std.Usize) :
+  RustM ((core.result.Result Std.U32 infer.InferError) × codec.BitReader ×
+    codec.BitWriter × (Slice Std.U8) × (Slice Std.U32) × (Slice node.Node)
+    × (Slice node.NodeRoots) × Std.Usize)
+  := do
+  let l ← infer.live map n.left
+  let j ← infer.live map n.right
+  match n.tag with
+  | 8#uscalar =>
+    let (result, nodes1, roots1, used1) ←
+      node.node_push_iden tys tmrs len nodes roots used s
+    match result with
+    | core.result.Result.Ok id =>
+      ok (core.result.Result.Ok id, r, w, witness_bits, work, nodes1, roots1,
+        used1)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err (infer.InferError.Node e), r, w, witness_bits,
+        work, nodes1, roots1, used1)
+  | 9#uscalar =>
+    let (result, nodes1, roots1, used1) ←
+      node.node_push_unit tys tmrs len nodes roots used s t
+    match result with
+    | core.result.Result.Ok id =>
+      ok (core.result.Result.Ok id, r, w, witness_bits, work, nodes1, roots1,
+        used1)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err (infer.InferError.Node e), r, w, witness_bits,
+        work, nodes1, roots1, used1)
+  | 4#uscalar =>
+    let (result, nodes1, roots1, used1) ←
+      node.node_push_injl tys tmrs len nodes roots used l t
+    match result with
+    | core.result.Result.Ok id =>
+      ok (core.result.Result.Ok id, r, w, witness_bits, work, nodes1, roots1,
+        used1)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err (infer.InferError.Node e), r, w, witness_bits,
+        work, nodes1, roots1, used1)
+  | 5#uscalar =>
+    let (result, nodes1, roots1, used1) ←
+      node.node_push_injr tys tmrs len nodes roots used l t
+    match result with
+    | core.result.Result.Ok id =>
+      ok (core.result.Result.Ok id, r, w, witness_bits, work, nodes1, roots1,
+        used1)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err (infer.InferError.Node e), r, w, witness_bits,
+        work, nodes1, roots1, used1)
+  | 6#uscalar =>
+    let (result, nodes1, roots1, used1) ←
+      node.node_push_take tys tmrs len nodes roots used l s
+    match result with
+    | core.result.Result.Ok id =>
+      ok (core.result.Result.Ok id, r, w, witness_bits, work, nodes1, roots1,
+        used1)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err (infer.InferError.Node e), r, w, witness_bits,
+        work, nodes1, roots1, used1)
+  | 7#uscalar =>
+    let (result, nodes1, roots1, used1) ←
+      node.node_push_drop tys tmrs len nodes roots used l s
+    match result with
+    | core.result.Result.Ok id =>
+      ok (core.result.Result.Ok id, r, w, witness_bits, work, nodes1, roots1,
+        used1)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err (infer.InferError.Node e), r, w, witness_bits,
+        work, nodes1, roots1, used1)
+  | 2#uscalar =>
+    let (result, nodes1, roots1, used1) ←
+      node.node_push_pair tys tmrs len nodes roots used l j t
+    match result with
+    | core.result.Result.Ok id =>
+      ok (core.result.Result.Ok id, r, w, witness_bits, work, nodes1, roots1,
+        used1)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err (infer.InferError.Node e), r, w, witness_bits,
+        work, nodes1, roots1, used1)
+  | 0#uscalar =>
+    let (result, nodes1, roots1, used1) ←
+      node.node_push_comp tys tmrs len nodes roots used l j
+    match result with
+    | core.result.Result.Ok id =>
+      ok (core.result.Result.Ok id, r, w, witness_bits, work, nodes1, roots1,
+        used1)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err (infer.InferError.Node e), r, w, witness_bits,
+        work, nodes1, roots1, used1)
+  | 3#uscalar =>
+    let (result, nodes1, roots1, used1) ←
+      node.node_push_disconnect tys tmrs len nodes roots used l j t
+    match result with
+    | core.result.Result.Ok id =>
+      ok (core.result.Result.Ok id, r, w, witness_bits, work, nodes1, roots1,
+        used1)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err (infer.InferError.Node e), r, w, witness_bits,
+        work, nodes1, roots1, used1)
+  | 1#uscalar =>
+    let i ← lift (UScalar.cast .Usize n.left)
+    let i1 ← core.slice.Slice.len wire
+    if i >= i1
+    then
+      ok (core.result.Result.Err infer.InferError.Workspace, r, w,
+        witness_bits, work, nodes, roots, used)
+    else
+      let i2 ← lift (UScalar.cast .Usize n.right)
+      if i2 >= i1
+      then
+        ok (core.result.Result.Err infer.InferError.Workspace, r, w,
+          witness_bits, work, nodes, roots, used)
+      else
+        let i3 ← lift (UScalar.cast .Usize n.left)
+        let a ← Slice.index_usize wire i3
+        let i4 ← lift (UScalar.cast .Usize n.right)
+        let b ← Slice.index_usize wire i4
+        if a.tag = codec.HIDDEN
+        then
+          let i5 ← lift (UScalar.cast .Usize a.left)
+          let i6 ← core.slice.Slice.len hidden
+          if i5 >= i6
+          then
+            ok (core.result.Result.Err infer.InferError.Workspace, r, w,
+              witness_bits, work, nodes, roots, used)
+          else
+            let i7 ← lift (UScalar.cast .Usize a.left)
+            let a1 ← Slice.index_usize hidden i7
+            let (result, nodes1, roots1, used1) ←
+              node.node_push_assertr tys tmrs len nodes roots used a1 j s
+            match result with
+            | core.result.Result.Ok id =>
+              ok (core.result.Result.Ok id, r, w, witness_bits, work, nodes1,
+                roots1, used1)
+            | core.result.Result.Err e =>
+              ok (core.result.Result.Err (infer.InferError.Node e), r, w,
+                witness_bits, work, nodes1, roots1, used1)
+        else
+          if b.tag = codec.HIDDEN
+          then
+            let i5 ← lift (UScalar.cast .Usize b.left)
+            let i6 ← core.slice.Slice.len hidden
+            if i5 >= i6
+            then
+              ok (core.result.Result.Err infer.InferError.Workspace, r, w,
+                witness_bits, work, nodes, roots, used)
+            else
+              let i7 ← lift (UScalar.cast .Usize b.left)
+              let a1 ← Slice.index_usize hidden i7
+              let (result, nodes1, roots1, used1) ←
+                node.node_push_assertl tys tmrs len nodes roots used l a1 s
+              match result with
+              | core.result.Result.Ok id =>
+                ok (core.result.Result.Ok id, r, w, witness_bits, work, nodes1,
+                  roots1, used1)
+              | core.result.Result.Err e =>
+                ok (core.result.Result.Err (infer.InferError.Node e), r, w,
+                  witness_bits, work, nodes1, roots1, used1)
+          else
+            let (result, nodes1, roots1, used1) ←
+              node.node_push_case tys tmrs len nodes roots used l j s
+            match result with
+            | core.result.Result.Ok id =>
+              ok (core.result.Result.Ok id, r, w, witness_bits, work, nodes1,
+                roots1, used1)
+            | core.result.Result.Err e =>
+              ok (core.result.Result.Err (infer.InferError.Node e), r, w,
+                witness_bits, work, nodes1, roots1, used1)
+  | 24#uscalar =>
+    let b ← core.slice.Slice.is_empty network_cmrs
+    if b
+    then
+      let (result, nodes1, roots1, used1) ←
+        jets.core.node_push_core_jet tys tmrs len nodes roots used s t n.left
+      match result with
+      | core.result.Result.Ok id =>
+        ok (core.result.Result.Ok id, r, w, witness_bits, work, nodes1, roots1,
+          used1)
+      | core.result.Result.Err e =>
+        ok (core.result.Result.Err (infer.InferError.Node e), r, w,
+          witness_bits, work, nodes1, roots1, used1)
+    else
+      let i ← lift (UScalar.cast .Usize n.left)
+      let i1 ← core.slice.Slice.len network_cmrs
+      if i >= i1
+      then
+        ok (core.result.Result.Err (infer.InferError.Program
+          codec.CodecError.Jet), r, w, witness_bits, work, nodes, roots, used)
+      else
+        let i2 ← lift (UScalar.cast .Usize n.left)
+        let a ← Slice.index_usize network_cmrs i2
+        let (result, nodes1, roots1, used1) ←
+          node.node_push_jet tys tmrs len nodes roots used s t n.left a
+        match result with
+        | core.result.Result.Ok id =>
+          ok (core.result.Result.Ok id, r, w, witness_bits, work, nodes1,
+            roots1, used1)
+        | core.result.Result.Err e =>
+          ok (core.result.Result.Err (infer.InferError.Node e), r, w,
+            witness_bits, work, nodes1, roots1, used1)
+  | 16#uscalar =>
+    let r1 ← codec.word_cmr n.right program n.left
+    match r1 with
+    | core.result.Result.Ok h =>
+      let (result, nodes1, roots1, used1) ←
+        node.node_push_word tys tmrs len nodes roots used s t n.right n.left h
+      match result with
+      | core.result.Result.Ok id =>
+        ok (core.result.Result.Ok id, r, w, witness_bits, work, nodes1, roots1,
+          used1)
+      | core.result.Result.Err e =>
+        ok (core.result.Result.Err (infer.InferError.Node e), r, w,
+          witness_bits, work, nodes1, roots1, used1)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err (infer.InferError.Program e), r, w,
+        witness_bits, work, nodes, roots, used)
+  | 14#uscalar =>
+    let offset ← lift (UScalar.cast .U32 w.pos)
+    let (r1, r2, work1, w1, witness_bits1) ←
+      codec.hash_compact_value_and_materialize r compact tys t work w
+        witness_bits
+    match r1 with
+    | core.result.Result.Ok h =>
+      let i ← lift (UScalar.cast .U32 w1.pos)
+      let width ← core.num.U32.wrapping_sub i offset
+      let (result, nodes1, roots1, used1) ←
+        node.node_push_witness tys tmrs len nodes roots used s t offset width h
+      match result with
+      | core.result.Result.Ok id =>
+        ok (core.result.Result.Ok id, r2, w1, witness_bits1, work1, nodes1,
+          roots1, used1)
+      | core.result.Result.Err e =>
+        ok (core.result.Result.Err (infer.InferError.Node e), r2, w1,
+          witness_bits1, work1, nodes1, roots1, used1)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err (infer.InferError.Witness e), r2, w1,
+        witness_bits1, work1, nodes, roots, used)
+  | 10#uscalar =>
+    let i ← lift (UScalar.cast .U64 n.left)
+    let entropy ← codec.BitReader.new i
+    let (r1, entropy1) ← codec.digest entropy program
+    match r1 with
+    | core.result.Result.Ok h =>
+      let (r2, _) ← codec.digest entropy1 program
+      match r2 with
+      | core.result.Result.Ok h1 =>
+        let (result, nodes1, roots1, used1) ←
+          node.node_push_fail tys tmrs len nodes roots used s t h h1
+        match result with
+        | core.result.Result.Ok id =>
+          ok (core.result.Result.Ok id, r, w, witness_bits, work, nodes1,
+            roots1, used1)
+        | core.result.Result.Err e =>
+          ok (core.result.Result.Err (infer.InferError.Node e), r, w,
+            witness_bits, work, nodes1, roots1, used1)
+      | core.result.Result.Err e =>
+        ok (core.result.Result.Err (infer.InferError.Program e), r, w,
+          witness_bits, work, nodes, roots, used)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err (infer.InferError.Program e), r, w,
+        witness_bits, work, nodes, roots, used)
+  | _ =>
+    ok (core.result.Result.Err (infer.InferError.Program
+      codec.CodecError.Reserved), r, w, witness_bits, work, nodes, roots, used)
+
+/-- [simplicity_core::infer::{impl core::clone::Clone for simplicity_core::infer::Lengths}::clone]:
+    Source: 'crates/core/src/infer.rs', lines 815:9-815:14
+    Visibility: public -/
+def infer.Lengths.Insts.CoreCloneClone.clone
+  (self : infer.Lengths) : RustM infer.Lengths := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::infer::{impl core::clone::Clone for simplicity_core::infer::Lengths}]
+    Source: 'crates/core/src/infer.rs', lines 815:9-815:14 -/
+@[reducible]
+impl_def infer.Lengths.Insts.CoreCloneClone : core.clone.Clone infer.Lengths
+  := {
+  clone := infer.Lengths.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    infer.Lengths.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::infer::{impl core::marker::Copy for simplicity_core::infer::Lengths}]
+    Source: 'crates/core/src/infer.rs', lines 815:16-815:20 -/
+@[reducible]
+def infer.Lengths.Insts.CoreMarkerCopy : core.marker.Copy infer.Lengths := {
+  cloneCloneInst := infer.Lengths.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::infer::infer_and_build_arena]: loop body 0:
+    Source: 'crates/core/src/infer.rs', lines 869:4-914:5
+    Visibility: public -/
+@[rust_loop_body]
+def infer.infer_and_build_arena_loop0.body
+  (wire : Slice codec.WireNode) (count : Std.U32)
+  (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
+  (compact : Slice Std.U8) (network_cmrs : Slice (Array Std.U8 32#usize))
+  (vars : Slice infer.Var) (tys : Slice types.TyEntry)
+  (tmrs : Slice (Array Std.U8 32#usize)) (len : Std.Usize)
+  (work : Slice Std.U32) (map : Slice Std.U32) (nodes : Slice node.Node)
+  (roots : Slice node.NodeRoots) (witness_bits : Slice Std.U8)
+  (used : Std.Usize) (r : codec.BitReader) (w : codec.BitWriter)
+  (left : Std.U32) :
+  RustM (ControlFlow ((Slice Std.U32) × (Slice Std.U32) × (Slice node.Node)
+    × (Slice node.NodeRoots) × (Slice Std.U8) × Std.Usize × codec.BitReader
+    × codec.BitWriter × Std.U32) ((Slice Std.U32) × (Slice Std.U32) ×
+    (Slice node.Node) × (Slice node.NodeRoots) × (Slice Std.U8) × Std.Usize
+    × codec.BitReader × codec.BitWriter × (core.result.Result Unit
+    infer.InferError)))
+  := do
+  if left > 0#u32
+  then
+    let i ← core.num.U32.wrapping_sub count left
+    let left1 ← left - 1#u32
+    let i1 ← lift (UScalar.cast .Usize i)
+    let i2 ← core.slice.Slice.len wire
+    if i1 >= i2
+    then
+      ok (done (work, map, nodes, roots, witness_bits, used, r, w,
+        core.result.Result.Err infer.InferError.Workspace))
+    else
+      let i3 ← lift (UScalar.cast .Usize i)
+      let i4 ← core.slice.Slice.len map
+      if i3 >= i4
+      then
+        ok (done (work, map, nodes, roots, witness_bits, used, r, w,
+          core.result.Result.Err infer.InferError.Workspace))
+      else
+        let i5 ← lift (UScalar.cast .Usize i)
+        let n ← Slice.index_usize wire i5
+        if n.tag = codec.HIDDEN
+        then
+          let i6 ← lift (UScalar.cast .Usize i)
+          let s ← Slice.update map i6 core.num.U32.MAX
+          ok (cont (work, s, nodes, roots, witness_bits, used, r, w, left1))
+        else
+          if n.tag = codec.FAIL
+          then
+            ok (done (work, map, nodes, roots, witness_bits, used, r, w,
+              core.result.Result.Err (infer.InferError.Program
+              codec.CodecError.FailCode)))
+          else
+            let i6 ← infer.src i
+            let v ← infer.get vars i6
+            let i7 ← infer.tgt i
+            let v1 ← infer.get vars i7
+            let (r1, r2, w1, witness_bits1, work1, nodes1, roots1, used1) ←
+              infer.append n v.mark v1.mark wire hidden network_cmrs map
+                program compact r w witness_bits work tys tmrs len nodes roots
+                used
+            match r1 with
+            | core.result.Result.Ok id =>
+              let i8 ← lift (UScalar.cast .Usize i)
+              let s ← Slice.update map i8 id
+              ok (cont (work1, s, nodes1, roots1, witness_bits1, used1, r2, w1,
+                left1))
+            | core.result.Result.Err e =>
+              ok (done (work1, map, nodes1, roots1, witness_bits1, used1, r2,
+                w1, core.result.Result.Err e))
+  else
+    ok (done (work, map, nodes, roots, witness_bits, used, r, w,
+      core.result.Result.Ok ()))
+
+/-- [simplicity_core::infer::infer_and_build_arena]: loop 0:
+    Source: 'crates/core/src/infer.rs', lines 869:4-914:5
+    Visibility: public -/
+@[rust_loop]
+def infer.infer_and_build_arena_loop0
+  (wire : Slice codec.WireNode) (count : Std.U32)
+  (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
+  (compact : Slice Std.U8) (network_cmrs : Slice (Array Std.U8 32#usize))
+  (vars : Slice infer.Var) (work : Slice Std.U32) (map : Slice Std.U32)
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (witness_bits : Slice Std.U8) (len : Std.Usize) (used : Std.Usize)
+  (r : codec.BitReader) (w : codec.BitWriter) (left : Std.U32) :
+  RustM ((Slice Std.U32) × (Slice Std.U32) × (Slice node.Node) × (Slice
+    node.NodeRoots) × (Slice Std.U8) × Std.Usize × codec.BitReader ×
+    codec.BitWriter × (core.result.Result Unit infer.InferError))
+  := do
+  loop
+    (fun (work1, map1, nodes1, roots1, witness_bits1, used1, r1, w1, left1) =>
+      infer.infer_and_build_arena_loop0.body wire count hidden program compact
+      network_cmrs vars tys tmrs len work1 map1 nodes1 roots1 witness_bits1
+      used1 r1 w1 left1)
+    (work, map, nodes, roots, witness_bits, used, r, w, left)
+
+/-- [simplicity_core::infer::infer_and_build_arena]: loop body 1:
+    Source: 'crates/core/src/infer.rs', lines 869:4-914:5
+    Visibility: public -/
+@[rust_loop_body]
+def infer.infer_and_build_arena_loop1.body
+  (wire : Slice codec.WireNode) (count : Std.U32)
+  (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
+  (compact : Slice Std.U8) (network_cmrs : Slice (Array Std.U8 32#usize))
+  (vars : Slice infer.Var) (tys : Slice types.TyEntry)
+  (tmrs : Slice (Array Std.U8 32#usize)) (len : Std.Usize)
+  (work : Slice Std.U32) (map : Slice Std.U32) (nodes : Slice node.Node)
+  (roots : Slice node.NodeRoots) (witness_bits : Slice Std.U8)
+  (used : Std.Usize) (r : codec.BitReader) (w : codec.BitWriter)
+  (left : Std.U32) :
+  RustM (ControlFlow ((Slice Std.U32) × (Slice Std.U32) × (Slice node.Node)
+    × (Slice node.NodeRoots) × (Slice Std.U8) × Std.Usize × codec.BitReader
+    × codec.BitWriter × Std.U32) ((Slice Std.U32) × (Slice Std.U32) ×
+    (Slice node.Node) × (Slice node.NodeRoots) × (Slice Std.U8) × Std.Usize
+    × codec.BitReader × codec.BitWriter × (core.result.Result Unit
+    infer.InferError)))
+  := do
+  if left > 0#u32
+  then
+    let i ← core.num.U32.wrapping_sub count left
+    let left1 ← left - 1#u32
+    let i1 ← lift (UScalar.cast .Usize i)
+    let i2 ← core.slice.Slice.len wire
+    if i1 >= i2
+    then
+      ok (done (work, map, nodes, roots, witness_bits, used, r, w,
+        core.result.Result.Err infer.InferError.Workspace))
+    else
+      let i3 ← lift (UScalar.cast .Usize i)
+      let i4 ← core.slice.Slice.len map
+      if i3 >= i4
+      then
+        ok (done (work, map, nodes, roots, witness_bits, used, r, w,
+          core.result.Result.Err infer.InferError.Workspace))
+      else
+        let i5 ← lift (UScalar.cast .Usize i)
+        let n ← Slice.index_usize wire i5
+        if n.tag = codec.HIDDEN
+        then
+          let i6 ← lift (UScalar.cast .Usize i)
+          let s ← Slice.update map i6 core.num.U32.MAX
+          ok (cont (work, s, nodes, roots, witness_bits, used, r, w, left1))
+        else
+          if n.tag = codec.FAIL
+          then
+            let i6 ← infer.src i
+            let v ← infer.get vars i6
+            let i7 ← infer.tgt i
+            let v1 ← infer.get vars i7
+            let (r1, r2, w1, witness_bits1, work1, nodes1, roots1, used1) ←
+              infer.append n v.mark v1.mark wire hidden network_cmrs map
+                program compact r w witness_bits work tys tmrs len nodes roots
+                used
+            match r1 with
+            | core.result.Result.Ok id =>
+              let i8 ← lift (UScalar.cast .Usize i)
+              let s ← Slice.update map i8 id
+              ok (cont (work1, s, nodes1, roots1, witness_bits1, used1, r2, w1,
+                left1))
+            | core.result.Result.Err e =>
+              ok (done (work1, map, nodes1, roots1, witness_bits1, used1, r2,
+                w1, core.result.Result.Err e))
+          else
+            let i6 ← infer.src i
+            let v ← infer.get vars i6
+            let i7 ← infer.tgt i
+            let v1 ← infer.get vars i7
+            let (r1, r2, w1, witness_bits1, work1, nodes1, roots1, used1) ←
+              infer.append n v.mark v1.mark wire hidden network_cmrs map
+                program compact r w witness_bits work tys tmrs len nodes roots
+                used
+            match r1 with
+            | core.result.Result.Ok id =>
+              let i8 ← lift (UScalar.cast .Usize i)
+              let s ← Slice.update map i8 id
+              ok (cont (work1, s, nodes1, roots1, witness_bits1, used1, r2, w1,
+                left1))
+            | core.result.Result.Err e =>
+              ok (done (work1, map, nodes1, roots1, witness_bits1, used1, r2,
+                w1, core.result.Result.Err e))
+  else
+    ok (done (work, map, nodes, roots, witness_bits, used, r, w,
+      core.result.Result.Ok ()))
+
+/-- [simplicity_core::infer::infer_and_build_arena]: loop 1:
+    Source: 'crates/core/src/infer.rs', lines 869:4-914:5
+    Visibility: public -/
+@[rust_loop]
+def infer.infer_and_build_arena_loop1
+  (wire : Slice codec.WireNode) (count : Std.U32)
+  (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
+  (compact : Slice Std.U8) (network_cmrs : Slice (Array Std.U8 32#usize))
+  (vars : Slice infer.Var) (work : Slice Std.U32) (map : Slice Std.U32)
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (witness_bits : Slice Std.U8) (len : Std.Usize) (used : Std.Usize)
+  (r : codec.BitReader) (w : codec.BitWriter) (left : Std.U32) :
+  RustM ((Slice Std.U32) × (Slice Std.U32) × (Slice node.Node) × (Slice
+    node.NodeRoots) × (Slice Std.U8) × Std.Usize × codec.BitReader ×
+    codec.BitWriter × (core.result.Result Unit infer.InferError))
+  := do
+  loop
+    (fun (work1, map1, nodes1, roots1, witness_bits1, used1, r1, w1, left1) =>
+      infer.infer_and_build_arena_loop1.body wire count hidden program compact
+      network_cmrs vars tys tmrs len work1 map1 nodes1 roots1 witness_bits1
+      used1 r1 w1 left1)
+    (work, map, nodes, roots, witness_bits, used, r, w, left)
+
+/-- [simplicity_core::infer::infer_and_build_arena]: loop body 2:
+    Source: 'crates/core/src/infer.rs', lines 869:4-914:5
+    Visibility: public -/
+@[rust_loop_body]
+def infer.infer_and_build_arena_loop2.body
+  (wire : Slice codec.WireNode) (count : Std.U32)
+  (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
+  (compact : Slice Std.U8) (network_cmrs : Slice (Array Std.U8 32#usize))
+  (vars : Slice infer.Var) (tys : Slice types.TyEntry)
+  (tmrs : Slice (Array Std.U8 32#usize)) (len : Std.Usize)
+  (work : Slice Std.U32) (map : Slice Std.U32) (nodes : Slice node.Node)
+  (roots : Slice node.NodeRoots) (witness_bits : Slice Std.U8)
+  (used : Std.Usize) (r : codec.BitReader) (w : codec.BitWriter)
+  (left : Std.U32) :
+  RustM (ControlFlow ((Slice Std.U32) × (Slice Std.U32) × (Slice node.Node)
+    × (Slice node.NodeRoots) × (Slice Std.U8) × Std.Usize × codec.BitReader
+    × codec.BitWriter × Std.U32) ((Slice Std.U32) × (Slice Std.U32) ×
+    (Slice node.Node) × (Slice node.NodeRoots) × (Slice Std.U8) × Std.Usize
+    × codec.BitReader × codec.BitWriter × (core.result.Result Unit
+    infer.InferError)))
+  := do
+  if left > 0#u32
+  then
+    let i ← core.num.U32.wrapping_sub count left
+    let left1 ← left - 1#u32
+    let i1 ← lift (UScalar.cast .Usize i)
+    let i2 ← core.slice.Slice.len wire
+    if i1 >= i2
+    then
+      ok (done (work, map, nodes, roots, witness_bits, used, r, w,
+        core.result.Result.Err infer.InferError.Workspace))
+    else
+      let i3 ← lift (UScalar.cast .Usize i)
+      let i4 ← core.slice.Slice.len map
+      if i3 >= i4
+      then
+        ok (done (work, map, nodes, roots, witness_bits, used, r, w,
+          core.result.Result.Err infer.InferError.Workspace))
+      else
+        let i5 ← lift (UScalar.cast .Usize i)
+        let n ← Slice.index_usize wire i5
+        if n.tag = codec.HIDDEN
+        then
+          let i6 ← lift (UScalar.cast .Usize i)
+          let s ← Slice.update map i6 core.num.U32.MAX
+          ok (cont (work, s, nodes, roots, witness_bits, used, r, w, left1))
+        else
+          if n.tag = codec.FAIL
+          then
+            ok (done (work, map, nodes, roots, witness_bits, used, r, w,
+              core.result.Result.Err (infer.InferError.Program
+              codec.CodecError.FailCode)))
+          else
+            let i6 ← infer.src i
+            let v ← infer.get vars i6
+            let i7 ← infer.tgt i
+            let v1 ← infer.get vars i7
+            let (r1, r2, w1, witness_bits1, work1, nodes1, roots1, used1) ←
+              infer.append n v.mark v1.mark wire hidden network_cmrs map
+                program compact r w witness_bits work tys tmrs len nodes roots
+                used
+            match r1 with
+            | core.result.Result.Ok id =>
+              let i8 ← lift (UScalar.cast .Usize i)
+              let s ← Slice.update map i8 id
+              ok (cont (work1, s, nodes1, roots1, witness_bits1, used1, r2, w1,
+                left1))
+            | core.result.Result.Err e =>
+              ok (done (work1, map, nodes1, roots1, witness_bits1, used1, r2,
+                w1, core.result.Result.Err e))
+  else
+    ok (done (work, map, nodes, roots, witness_bits, used, r, w,
+      core.result.Result.Ok ()))
+
+/-- [simplicity_core::infer::infer_and_build_arena]: loop 2:
+    Source: 'crates/core/src/infer.rs', lines 869:4-914:5
+    Visibility: public -/
+@[rust_loop]
+def infer.infer_and_build_arena_loop2
+  (wire : Slice codec.WireNode) (count : Std.U32)
+  (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
+  (compact : Slice Std.U8) (network_cmrs : Slice (Array Std.U8 32#usize))
+  (vars : Slice infer.Var) (work : Slice Std.U32) (map : Slice Std.U32)
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (witness_bits : Slice Std.U8) (len : Std.Usize) (used : Std.Usize)
+  (r : codec.BitReader) (w : codec.BitWriter) (left : Std.U32) :
+  RustM ((Slice Std.U32) × (Slice Std.U32) × (Slice node.Node) × (Slice
+    node.NodeRoots) × (Slice Std.U8) × Std.Usize × codec.BitReader ×
+    codec.BitWriter × (core.result.Result Unit infer.InferError))
+  := do
+  loop
+    (fun (work1, map1, nodes1, roots1, witness_bits1, used1, r1, w1, left1) =>
+      infer.infer_and_build_arena_loop2.body wire count hidden program compact
+      network_cmrs vars tys tmrs len work1 map1 nodes1 roots1 witness_bits1
+      used1 r1 w1 left1)
+    (work, map, nodes, roots, witness_bits, used, r, w, left)
+
+/-- [simplicity_core::infer::infer_and_build_arena]: loop body 3:
+    Source: 'crates/core/src/infer.rs', lines 869:4-914:5
+    Visibility: public -/
+@[rust_loop_body]
+def infer.infer_and_build_arena_loop3.body
+  (wire : Slice codec.WireNode) (count : Std.U32)
+  (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
+  (compact : Slice Std.U8) (network_cmrs : Slice (Array Std.U8 32#usize))
+  (vars : Slice infer.Var) (tys : Slice types.TyEntry)
+  (tmrs : Slice (Array Std.U8 32#usize)) (len : Std.Usize)
+  (work : Slice Std.U32) (map : Slice Std.U32) (nodes : Slice node.Node)
+  (roots : Slice node.NodeRoots) (witness_bits : Slice Std.U8)
+  (used : Std.Usize) (r : codec.BitReader) (w : codec.BitWriter)
+  (left : Std.U32) :
+  RustM (ControlFlow ((Slice Std.U32) × (Slice Std.U32) × (Slice node.Node)
+    × (Slice node.NodeRoots) × (Slice Std.U8) × Std.Usize × codec.BitReader
+    × codec.BitWriter × Std.U32) ((Slice Std.U32) × (Slice Std.U32) ×
+    (Slice node.Node) × (Slice node.NodeRoots) × (Slice Std.U8) × Std.Usize
+    × codec.BitReader × codec.BitWriter × (core.result.Result Unit
+    infer.InferError)))
+  := do
+  if left > 0#u32
+  then
+    let i ← core.num.U32.wrapping_sub count left
+    let left1 ← left - 1#u32
+    let i1 ← lift (UScalar.cast .Usize i)
+    let i2 ← core.slice.Slice.len wire
+    if i1 >= i2
+    then
+      ok (done (work, map, nodes, roots, witness_bits, used, r, w,
+        core.result.Result.Err infer.InferError.Workspace))
+    else
+      let i3 ← lift (UScalar.cast .Usize i)
+      let i4 ← core.slice.Slice.len map
+      if i3 >= i4
+      then
+        ok (done (work, map, nodes, roots, witness_bits, used, r, w,
+          core.result.Result.Err infer.InferError.Workspace))
+      else
+        let i5 ← lift (UScalar.cast .Usize i)
+        let n ← Slice.index_usize wire i5
+        if n.tag = codec.HIDDEN
+        then
+          let i6 ← lift (UScalar.cast .Usize i)
+          let s ← Slice.update map i6 core.num.U32.MAX
+          ok (cont (work, s, nodes, roots, witness_bits, used, r, w, left1))
+        else
+          if n.tag = codec.FAIL
+          then
+            let i6 ← infer.src i
+            let v ← infer.get vars i6
+            let i7 ← infer.tgt i
+            let v1 ← infer.get vars i7
+            let (r1, r2, w1, witness_bits1, work1, nodes1, roots1, used1) ←
+              infer.append n v.mark v1.mark wire hidden network_cmrs map
+                program compact r w witness_bits work tys tmrs len nodes roots
+                used
+            match r1 with
+            | core.result.Result.Ok id =>
+              let i8 ← lift (UScalar.cast .Usize i)
+              let s ← Slice.update map i8 id
+              ok (cont (work1, s, nodes1, roots1, witness_bits1, used1, r2, w1,
+                left1))
+            | core.result.Result.Err e =>
+              ok (done (work1, map, nodes1, roots1, witness_bits1, used1, r2,
+                w1, core.result.Result.Err e))
+          else
+            let i6 ← infer.src i
+            let v ← infer.get vars i6
+            let i7 ← infer.tgt i
+            let v1 ← infer.get vars i7
+            let (r1, r2, w1, witness_bits1, work1, nodes1, roots1, used1) ←
+              infer.append n v.mark v1.mark wire hidden network_cmrs map
+                program compact r w witness_bits work tys tmrs len nodes roots
+                used
+            match r1 with
+            | core.result.Result.Ok id =>
+              let i8 ← lift (UScalar.cast .Usize i)
+              let s ← Slice.update map i8 id
+              ok (cont (work1, s, nodes1, roots1, witness_bits1, used1, r2, w1,
+                left1))
+            | core.result.Result.Err e =>
+              ok (done (work1, map, nodes1, roots1, witness_bits1, used1, r2,
+                w1, core.result.Result.Err e))
+  else
+    ok (done (work, map, nodes, roots, witness_bits, used, r, w,
+      core.result.Result.Ok ()))
+
+/-- [simplicity_core::infer::infer_and_build_arena]: loop 3:
+    Source: 'crates/core/src/infer.rs', lines 869:4-914:5
+    Visibility: public -/
+@[rust_loop]
+def infer.infer_and_build_arena_loop3
+  (wire : Slice codec.WireNode) (count : Std.U32)
+  (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
+  (compact : Slice Std.U8) (network_cmrs : Slice (Array Std.U8 32#usize))
+  (vars : Slice infer.Var) (work : Slice Std.U32) (map : Slice Std.U32)
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (witness_bits : Slice Std.U8) (len : Std.Usize) (used : Std.Usize)
+  (r : codec.BitReader) (w : codec.BitWriter) (left : Std.U32) :
+  RustM ((Slice Std.U32) × (Slice Std.U32) × (Slice node.Node) × (Slice
+    node.NodeRoots) × (Slice Std.U8) × Std.Usize × codec.BitReader ×
+    codec.BitWriter × (core.result.Result Unit infer.InferError))
+  := do
+  loop
+    (fun (work1, map1, nodes1, roots1, witness_bits1, used1, r1, w1, left1) =>
+      infer.infer_and_build_arena_loop3.body wire count hidden program compact
+      network_cmrs vars tys tmrs len work1 map1 nodes1 roots1 witness_bits1
+      used1 r1 w1 left1)
+    (work, map, nodes, roots, witness_bits, used, r, w, left)
+
+/-- [simplicity_core::infer::infer_and_build_arena]:
+    Source: 'crates/core/src/infer.rs', lines 833:0-927:1
+    Visibility: public -/
+def infer.infer_and_build_arena
+  (wire : Slice codec.WireNode) (count : Std.U32)
+  (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
+  (compact : Slice Std.U8) (mode : codec.Mode)
+  (network_cmrs : Slice (Array Std.U8 32#usize)) (vars : Slice infer.Var)
+  (work : Slice Std.U32) (tree : Slice infer.Branch) (map : Slice Std.U32)
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (witness_bits : Slice Std.U8) :
+  RustM ((core.result.Result infer.Lengths infer.InferError) × (Slice
+    infer.Var) × (Slice Std.U32) × (Slice infer.Branch) × (Slice Std.U32) ×
+    (Slice types.TyEntry) × (Slice (Array Std.U8 32#usize)) × (Slice
+    node.Node) × (Slice node.NodeRoots) × (Slice Std.U8))
+  := do
+  let b ← core.slice.Slice.is_empty network_cmrs
+  if b
+  then
+    let (r, vars1, work1, tree1, tys1, tmrs1) ←
+      infer.infer_types wire count vars work tree tys tmrs
+    match r with
+    | core.result.Result.Ok n =>
+      match mode with
+      | codec.Mode.Redeem =>
+        let root ← core.num.U32.wrapping_sub count 1#u32
+        let i ← infer.src root
+        let v ← infer.get vars1 i
+        if v.mark != 0#u32
+        then
+          ok (core.result.Result.Err infer.InferError.NotProgram, vars1, work1,
+            tree1, map, tys1, tmrs1, nodes, roots, witness_bits)
+        else
+          let i1 ← infer.tgt root
+          let v1 ← infer.get vars1 i1
+          if v1.mark != 0#u32
+          then
+            ok (core.result.Result.Err infer.InferError.NotProgram, vars1,
+              work1, tree1, map, tys1, tmrs1, nodes, roots, witness_bits)
+          else
+            let r1 ← codec.BitReader.new 0#u64
+            let w ← codec.BitWriter.new 0#u64
+            let (work2, map1, nodes1, roots1, witness_bits1, used, r2, w1,
+              status) ←
+              infer.infer_and_build_arena_loop0 wire count hidden program
+                compact network_cmrs vars1 work1 map tys1 tmrs1 nodes roots
+                witness_bits n 0#usize r1 w count
+            match status with
+            | core.result.Result.Ok _ =>
+              let r3 ← codec.BitReader.close r2 compact
+              match r3 with
+              | core.result.Result.Ok _ =>
+                let i2 ← lift (UScalar.cast .U32 w1.pos)
+                ok (core.result.Result.Ok
+                  {
+                    wire := count,
+                    types := n,
+                    nodes := used,
+                    witness_bits := i2
+                  }, vars1, work2, tree1, map1, tys1, tmrs1, nodes1, roots1,
+                  witness_bits1)
+              | core.result.Result.Err e =>
+                ok (core.result.Result.Err (infer.InferError.Witness e), vars1,
+                  work2, tree1, map1, tys1, tmrs1, nodes1, roots1,
+                  witness_bits1)
+            | core.result.Result.Err e =>
+              ok (core.result.Result.Err e, vars1, work2, tree1, map1, tys1,
+                tmrs1, nodes1, roots1, witness_bits1)
+      | codec.Mode.Expression =>
+        let r1 ← codec.BitReader.new 0#u64
+        let w ← codec.BitWriter.new 0#u64
+        let (work2, map1, nodes1, roots1, witness_bits1, used, r2, w1, status)
+          ←
+          infer.infer_and_build_arena_loop1 wire count hidden program compact
+            network_cmrs vars1 work1 map tys1 tmrs1 nodes roots witness_bits n
+            0#usize r1 w count
+        match status with
+        | core.result.Result.Ok _ =>
+          let r3 ← codec.BitReader.close r2 compact
+          match r3 with
+          | core.result.Result.Ok _ =>
+            let i ← lift (UScalar.cast .U32 w1.pos)
+            ok (core.result.Result.Ok
+              { wire := count, types := n, nodes := used, witness_bits := i },
+              vars1, work2, tree1, map1, tys1, tmrs1, nodes1, roots1,
+              witness_bits1)
+          | core.result.Result.Err e =>
+            ok (core.result.Result.Err (infer.InferError.Witness e), vars1,
+              work2, tree1, map1, tys1, tmrs1, nodes1, roots1, witness_bits1)
+        | core.result.Result.Err e =>
+          ok (core.result.Result.Err e, vars1, work2, tree1, map1, tys1, tmrs1,
+            nodes1, roots1, witness_bits1)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err e, vars1, work1, tree1, map, tys1, tmrs1,
+        nodes, roots, witness_bits)
+  else
+    let i ← core.slice.Slice.len network_cmrs
+    let s ← lift (Array.to_slice jets.catalog.DESCS)
+    let i1 ← core.slice.Slice.len s
+    if i != i1
+    then
+      ok (core.result.Result.Err (infer.InferError.Program
+        codec.CodecError.Jet), vars, work, tree, map, tys, tmrs, nodes, roots,
+        witness_bits)
+    else
+      let (r, vars1, work1, tree1, tys1, tmrs1) ←
+        infer.infer_types wire count vars work tree tys tmrs
+      match r with
+      | core.result.Result.Ok n =>
+        match mode with
+        | codec.Mode.Redeem =>
+          let root ← core.num.U32.wrapping_sub count 1#u32
+          let i2 ← infer.src root
+          let v ← infer.get vars1 i2
+          if v.mark != 0#u32
+          then
+            ok (core.result.Result.Err infer.InferError.NotProgram, vars1,
+              work1, tree1, map, tys1, tmrs1, nodes, roots, witness_bits)
+          else
+            let i3 ← infer.tgt root
+            let v1 ← infer.get vars1 i3
+            if v1.mark != 0#u32
+            then
+              ok (core.result.Result.Err infer.InferError.NotProgram, vars1,
+                work1, tree1, map, tys1, tmrs1, nodes, roots, witness_bits)
+            else
+              let r1 ← codec.BitReader.new 0#u64
+              let w ← codec.BitWriter.new 0#u64
+              let (work2, map1, nodes1, roots1, witness_bits1, used, r2, w1,
+                status) ←
+                infer.infer_and_build_arena_loop2 wire count hidden program
+                  compact network_cmrs vars1 work1 map tys1 tmrs1 nodes roots
+                  witness_bits n 0#usize r1 w count
+              match status with
+              | core.result.Result.Ok _ =>
+                let r3 ← codec.BitReader.close r2 compact
+                match r3 with
+                | core.result.Result.Ok _ =>
+                  let i4 ← lift (UScalar.cast .U32 w1.pos)
+                  ok (core.result.Result.Ok
+                    {
+                      wire := count,
+                      types := n,
+                      nodes := used,
+                      witness_bits := i4
+                    }, vars1, work2, tree1, map1, tys1, tmrs1, nodes1, roots1,
+                    witness_bits1)
+                | core.result.Result.Err e =>
+                  ok (core.result.Result.Err (infer.InferError.Witness e),
+                    vars1, work2, tree1, map1, tys1, tmrs1, nodes1, roots1,
+                    witness_bits1)
+              | core.result.Result.Err e =>
+                ok (core.result.Result.Err e, vars1, work2, tree1, map1, tys1,
+                  tmrs1, nodes1, roots1, witness_bits1)
+        | codec.Mode.Expression =>
+          let r1 ← codec.BitReader.new 0#u64
+          let w ← codec.BitWriter.new 0#u64
+          let (work2, map1, nodes1, roots1, witness_bits1, used, r2, w1,
+            status) ←
+            infer.infer_and_build_arena_loop3 wire count hidden program compact
+              network_cmrs vars1 work1 map tys1 tmrs1 nodes roots witness_bits
+              n 0#usize r1 w count
+          match status with
+          | core.result.Result.Ok _ =>
+            let r3 ← codec.BitReader.close r2 compact
+            match r3 with
+            | core.result.Result.Ok _ =>
+              let i2 ← lift (UScalar.cast .U32 w1.pos)
+              ok (core.result.Result.Ok
+                { wire := count, types := n, nodes := used, witness_bits := i2
+                }, vars1, work2, tree1, map1, tys1, tmrs1, nodes1, roots1,
+                witness_bits1)
+            | core.result.Result.Err e =>
+              ok (core.result.Result.Err (infer.InferError.Witness e), vars1,
+                work2, tree1, map1, tys1, tmrs1, nodes1, roots1, witness_bits1)
+          | core.result.Result.Err e =>
+            ok (core.result.Result.Err e, vars1, work2, tree1, map1, tys1,
+              tmrs1, nodes1, roots1, witness_bits1)
+      | core.result.Result.Err e =>
+        ok (core.result.Result.Err e, vars1, work1, tree1, map, tys1, tmrs1,
+          nodes, roots, witness_bits)
+
+/-- [simplicity_core::infer::decode_and_build_arena]:
+    Source: 'crates/core/src/infer.rs', lines 933:0-976:1
+    Visibility: public -/
+def infer.decode_and_build_arena
+  (program : Slice Std.U8) (compact : Slice Std.U8) (mode : codec.Mode)
+  (leading_zero : Bool) (network_cmrs : Slice (Array Std.U8 32#usize))
+  (wire : Slice codec.WireNode) (hidden : Slice (Array Std.U8 32#usize))
+  (vars : Slice infer.Var) (work : Slice Std.U32) (tree : Slice infer.Branch)
+  (map : Slice Std.U32) (tys : Slice types.TyEntry)
+  (tmrs : Slice (Array Std.U8 32#usize)) (nodes : Slice node.Node)
+  (roots : Slice node.NodeRoots) (witness_bits : Slice Std.U8) :
+  RustM ((core.result.Result infer.Lengths infer.InferError) × (Slice
+    codec.WireNode) × (Slice (Array Std.U8 32#usize)) × (Slice infer.Var) ×
+    (Slice Std.U32) × (Slice infer.Branch) × (Slice Std.U32) × (Slice
+    types.TyEntry) × (Slice (Array Std.U8 32#usize)) × (Slice node.Node) ×
+    (Slice node.NodeRoots) × (Slice Std.U8))
+  := do
+  if leading_zero
+  then
+    let (r, wire1, hidden1, map1) ←
+      codec.decode_wire_dag program mode true wire hidden map
+    match r with
+    | core.result.Result.Ok p =>
+      let (n, _) := p
+      let (r1, vars1, work1, tree1, map2, tys1, tmrs1, nodes1, roots1,
+        witness_bits1) ←
+        infer.infer_and_build_arena wire1 n hidden1 program compact mode
+          network_cmrs vars work tree map1 tys tmrs nodes roots witness_bits
+      ok (r1, wire1, hidden1, vars1, work1, tree1, map2, tys1, tmrs1, nodes1,
+        roots1, witness_bits1)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err (infer.InferError.Program e), wire1, hidden1,
+        vars, work, tree, map1, tys, tmrs, nodes, roots, witness_bits)
+  else
+    let b ← core.slice.Slice.is_empty network_cmrs
+    if b
+    then
+      let (r, wire1, hidden1, map1) ←
+        codec.decode_wire_dag program mode false wire hidden map
+      match r with
+      | core.result.Result.Ok p =>
+        let (n, _) := p
+        let (r1, vars1, work1, tree1, map2, tys1, tmrs1, nodes1, roots1,
+          witness_bits1) ←
+          infer.infer_and_build_arena wire1 n hidden1 program compact mode
+            network_cmrs vars work tree map1 tys tmrs nodes roots witness_bits
+        ok (r1, wire1, hidden1, vars1, work1, tree1, map2, tys1, tmrs1, nodes1,
+          roots1, witness_bits1)
+      | core.result.Result.Err e =>
+        ok (core.result.Result.Err (infer.InferError.Program e), wire1,
+          hidden1, vars, work, tree, map1, tys, tmrs, nodes, roots,
+          witness_bits)
+    else
+      ok (core.result.Result.Err (infer.InferError.Program
+        codec.CodecError.Jet), wire, hidden, vars, work, tree, map, tys, tmrs,
+        nodes, roots, witness_bits)
+
+/-- [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::WordOp}::clone]:
+    Source: 'crates/core/src/jets/catalog.rs', lines 11:9-11:14
+    Visibility: public -/
+def jets.catalog.WordOp.Insts.CoreCloneClone.clone
+  (self : jets.catalog.WordOp) : RustM jets.catalog.WordOp := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::WordOp}]
+    Source: 'crates/core/src/jets/catalog.rs', lines 11:9-11:14 -/
+@[reducible]
+impl_def jets.catalog.WordOp.Insts.CoreCloneClone : core.clone.Clone
+  jets.catalog.WordOp := {
+  clone := jets.catalog.WordOp.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    jets.catalog.WordOp.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::marker::Copy for simplicity_core::jets::catalog::WordOp}]
+    Source: 'crates/core/src/jets/catalog.rs', lines 11:16-11:20 -/
+@[reducible]
+def jets.catalog.WordOp.Insts.CoreMarkerCopy : core.marker.Copy
+  jets.catalog.WordOp := {
+  cloneCloneInst := jets.catalog.WordOp.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::Op}::clone]:
+    Source: 'crates/core/src/jets/catalog.rs', lines 53:9-53:14
+    Visibility: public -/
+def jets.catalog.Op.Insts.CoreCloneClone.clone
+  (self : jets.catalog.Op) : RustM jets.catalog.Op := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::Op}]
+    Source: 'crates/core/src/jets/catalog.rs', lines 53:9-53:14 -/
+@[reducible]
+impl_def jets.catalog.Op.Insts.CoreCloneClone : core.clone.Clone
+  jets.catalog.Op := {
+  clone := jets.catalog.Op.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    jets.catalog.Op.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::marker::Copy for simplicity_core::jets::catalog::Op}]
+    Source: 'crates/core/src/jets/catalog.rs', lines 53:16-53:20 -/
+@[reducible]
+def jets.catalog.Op.Insts.CoreMarkerCopy : core.marker.Copy jets.catalog.Op
+  := {
+  cloneCloneInst := jets.catalog.Op.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::CurveOp}::clone]:
+    Source: 'crates/core/src/jets/catalog.rs', lines 67:9-67:14
+    Visibility: public -/
+def jets.catalog.CurveOp.Insts.CoreCloneClone.clone
+  (self : jets.catalog.CurveOp) : RustM jets.catalog.CurveOp := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::CurveOp}]
+    Source: 'crates/core/src/jets/catalog.rs', lines 67:9-67:14 -/
+@[reducible]
+impl_def jets.catalog.CurveOp.Insts.CoreCloneClone : core.clone.Clone
+  jets.catalog.CurveOp := {
+  clone := jets.catalog.CurveOp.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    jets.catalog.CurveOp.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::marker::Copy for simplicity_core::jets::catalog::CurveOp}]
+    Source: 'crates/core/src/jets/catalog.rs', lines 67:16-67:20 -/
+@[reducible]
+def jets.catalog.CurveOp.Insts.CoreMarkerCopy : core.marker.Copy
+  jets.catalog.CurveOp := {
+  cloneCloneInst := jets.catalog.CurveOp.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::SecpOp}::clone]:
+    Source: 'crates/core/src/jets/catalog.rs', lines 97:9-97:14
+    Visibility: public -/
+def jets.catalog.SecpOp.Insts.CoreCloneClone.clone
+  (self : jets.catalog.SecpOp) : RustM jets.catalog.SecpOp := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::SecpOp}]
+    Source: 'crates/core/src/jets/catalog.rs', lines 97:9-97:14 -/
+@[reducible]
+impl_def jets.catalog.SecpOp.Insts.CoreCloneClone : core.clone.Clone
+  jets.catalog.SecpOp := {
+  clone := jets.catalog.SecpOp.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    jets.catalog.SecpOp.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::marker::Copy for simplicity_core::jets::catalog::SecpOp}]
+    Source: 'crates/core/src/jets/catalog.rs', lines 97:16-97:20 -/
+@[reducible]
+def jets.catalog.SecpOp.Insts.CoreMarkerCopy : core.marker.Copy
+  jets.catalog.SecpOp := {
+  cloneCloneInst := jets.catalog.SecpOp.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::Ctx8Op}::clone]:
+    Source: 'crates/core/src/jets/catalog.rs', lines 119:9-119:14
+    Visibility: public -/
+def jets.catalog.Ctx8Op.Insts.CoreCloneClone.clone
+  (self : jets.catalog.Ctx8Op) : RustM jets.catalog.Ctx8Op := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::Ctx8Op}]
+    Source: 'crates/core/src/jets/catalog.rs', lines 119:9-119:14 -/
+@[reducible]
+impl_def jets.catalog.Ctx8Op.Insts.CoreCloneClone : core.clone.Clone
+  jets.catalog.Ctx8Op := {
+  clone := jets.catalog.Ctx8Op.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    jets.catalog.Ctx8Op.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::marker::Copy for simplicity_core::jets::catalog::Ctx8Op}]
+    Source: 'crates/core/src/jets/catalog.rs', lines 119:16-119:20 -/
+@[reducible]
+def jets.catalog.Ctx8Op.Insts.CoreMarkerCopy : core.marker.Copy
+  jets.catalog.Ctx8Op := {
+  cloneCloneInst := jets.catalog.Ctx8Op.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::WindowOp}::clone]:
+    Source: 'crates/core/src/jets/catalog.rs', lines 128:9-128:14
+    Visibility: public -/
+def jets.catalog.WindowOp.Insts.CoreCloneClone.clone
+  (self : jets.catalog.WindowOp) : RustM jets.catalog.WindowOp := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::WindowOp}]
+    Source: 'crates/core/src/jets/catalog.rs', lines 128:9-128:14 -/
+@[reducible]
+impl_def jets.catalog.WindowOp.Insts.CoreCloneClone : core.clone.Clone
+  jets.catalog.WindowOp := {
+  clone := jets.catalog.WindowOp.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    jets.catalog.WindowOp.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::marker::Copy for simplicity_core::jets::catalog::WindowOp}]
+    Source: 'crates/core/src/jets/catalog.rs', lines 128:16-128:20 -/
+@[reducible]
+def jets.catalog.WindowOp.Insts.CoreMarkerCopy : core.marker.Copy
+  jets.catalog.WindowOp := {
+  cloneCloneInst := jets.catalog.WindowOp.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::ShiftOp}::clone]:
+    Source: 'crates/core/src/jets/catalog.rs', lines 140:9-140:14
+    Visibility: public -/
+def jets.catalog.ShiftOp.Insts.CoreCloneClone.clone
+  (self : jets.catalog.ShiftOp) : RustM jets.catalog.ShiftOp := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::ShiftOp}]
+    Source: 'crates/core/src/jets/catalog.rs', lines 140:9-140:14 -/
+@[reducible]
+impl_def jets.catalog.ShiftOp.Insts.CoreCloneClone : core.clone.Clone
+  jets.catalog.ShiftOp := {
+  clone := jets.catalog.ShiftOp.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    jets.catalog.ShiftOp.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::marker::Copy for simplicity_core::jets::catalog::ShiftOp}]
+    Source: 'crates/core/src/jets/catalog.rs', lines 140:16-140:20 -/
+@[reducible]
+def jets.catalog.ShiftOp.Insts.CoreMarkerCopy : core.marker.Copy
+  jets.catalog.ShiftOp := {
+  cloneCloneInst := jets.catalog.ShiftOp.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::TyShape}::clone]:
+    Source: 'crates/core/src/jets/catalog.rs', lines 151:9-151:14
+    Visibility: public -/
+def jets.catalog.TyShape.Insts.CoreCloneClone.clone
+  (self : jets.catalog.TyShape) : RustM jets.catalog.TyShape := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::TyShape}]
+    Source: 'crates/core/src/jets/catalog.rs', lines 151:9-151:14 -/
+@[reducible]
+impl_def jets.catalog.TyShape.Insts.CoreCloneClone : core.clone.Clone
+  jets.catalog.TyShape := {
+  clone := jets.catalog.TyShape.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    jets.catalog.TyShape.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::marker::Copy for simplicity_core::jets::catalog::TyShape}]
+    Source: 'crates/core/src/jets/catalog.rs', lines 151:16-151:20 -/
+@[reducible]
+def jets.catalog.TyShape.Insts.CoreMarkerCopy : core.marker.Copy
+  jets.catalog.TyShape := {
+  cloneCloneInst := jets.catalog.TyShape.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::CoreJetDesc}::clone]:
+    Source: 'crates/core/src/jets/catalog.rs', lines 258:9-258:14
+    Visibility: public -/
+def jets.catalog.CoreJetDesc.Insts.CoreCloneClone.clone
+  (self : jets.catalog.CoreJetDesc) : RustM jets.catalog.CoreJetDesc := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::CoreJetDesc}]
+    Source: 'crates/core/src/jets/catalog.rs', lines 258:9-258:14 -/
+@[reducible]
+impl_def jets.catalog.CoreJetDesc.Insts.CoreCloneClone : core.clone.Clone
+  jets.catalog.CoreJetDesc := {
+  clone := jets.catalog.CoreJetDesc.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    jets.catalog.CoreJetDesc.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::jets::catalog::{impl core::marker::Copy for simplicity_core::jets::catalog::CoreJetDesc}]
+    Source: 'crates/core/src/jets/catalog.rs', lines 258:16-258:20 -/
+@[reducible]
+def jets.catalog.CoreJetDesc.Insts.CoreMarkerCopy : core.marker.Copy
+  jets.catalog.CoreJetDesc := {
+  cloneCloneInst := jets.catalog.CoreJetDesc.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::jets::catalog::JET_VERIFY]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_VERIFY : Std.U32 := 0#u32
+
+/-- [simplicity_core::jets::catalog::JET_ADD_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_ADD_32 : Std.U32 := 1#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_ADD_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_ADD_32 : Std.U32 := 2#u32
+
+/-- [simplicity_core::jets::catalog::JET_EQ_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_EQ_32 : Std.U32 := 3#u32
+
+/-- [simplicity_core::jets::catalog::JET_AND_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_AND_32 : Std.U32 := 4#u32
+
+/-- [simplicity_core::jets::catalog::JET_OR_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_OR_32 : Std.U32 := 5#u32
+
+/-- [simplicity_core::jets::catalog::JET_XOR_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_XOR_32 : Std.U32 := 6#u32
+
+/-- [simplicity_core::jets::catalog::JET_CH_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_CH_32 : Std.U32 := 7#u32
+
+/-- [simplicity_core::jets::catalog::JET_MAJ_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_MAJ_32 : Std.U32 := 8#u32
+
+/-- [simplicity_core::jets::catalog::JET_SHA_256_IV]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_SHA_256_IV : Std.U32 := 9#u32
+
+/-- [simplicity_core::jets::catalog::JET_SHA_256_BLOCK]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_SHA_256_BLOCK : Std.U32 := 10#u32
+
+/-- [simplicity_core::jets::catalog::JET_ADD_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_ADD_8 : Std.U32 := 11#u32
+
+/-- [simplicity_core::jets::catalog::JET_ADD_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_ADD_16 : Std.U32 := 12#u32
+
+/-- [simplicity_core::jets::catalog::JET_ADD_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_ADD_64 : Std.U32 := 13#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_ADD_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_ADD_8 : Std.U32 := 14#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_ADD_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_ADD_16 : Std.U32 := 15#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_ADD_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_ADD_64 : Std.U32 := 16#u32
+
+/-- [simplicity_core::jets::catalog::JET_SUBTRACT_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_SUBTRACT_8 : Std.U32 := 17#u32
+
+/-- [simplicity_core::jets::catalog::JET_SUBTRACT_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_SUBTRACT_16 : Std.U32 := 18#u32
+
+/-- [simplicity_core::jets::catalog::JET_SUBTRACT_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_SUBTRACT_32 : Std.U32 := 19#u32
+
+/-- [simplicity_core::jets::catalog::JET_SUBTRACT_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_SUBTRACT_64 : Std.U32 := 20#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_SUBTRACT_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_SUBTRACT_8 : Std.U32 := 21#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_SUBTRACT_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_SUBTRACT_16 : Std.U32 := 22#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_SUBTRACT_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_SUBTRACT_32 : Std.U32 := 23#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_SUBTRACT_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_SUBTRACT_64 : Std.U32 := 24#u32
+
+/-- [simplicity_core::jets::catalog::JET_MULTIPLY_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_MULTIPLY_8 : Std.U32 := 25#u32
+
+/-- [simplicity_core::jets::catalog::JET_MULTIPLY_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_MULTIPLY_16 : Std.U32 := 26#u32
+
+/-- [simplicity_core::jets::catalog::JET_MULTIPLY_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_MULTIPLY_32 : Std.U32 := 27#u32
+
+/-- [simplicity_core::jets::catalog::JET_MULTIPLY_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_MULTIPLY_64 : Std.U32 := 28#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_MULTIPLY_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_MULTIPLY_8 : Std.U32 := 29#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_MULTIPLY_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_MULTIPLY_16 : Std.U32 := 30#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_MULTIPLY_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_MULTIPLY_32 : Std.U32 := 31#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_MULTIPLY_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_MULTIPLY_64 : Std.U32 := 32#u32
+
+/-- [simplicity_core::jets::catalog::JET_DIV_MOD_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_DIV_MOD_8 : Std.U32 := 33#u32
+
+/-- [simplicity_core::jets::catalog::JET_DIV_MOD_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_DIV_MOD_16 : Std.U32 := 34#u32
+
+/-- [simplicity_core::jets::catalog::JET_DIV_MOD_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_DIV_MOD_32 : Std.U32 := 35#u32
+
+/-- [simplicity_core::jets::catalog::JET_DIV_MOD_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_DIV_MOD_64 : Std.U32 := 36#u32
+
+/-- [simplicity_core::jets::catalog::JET_DIVIDE_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_DIVIDE_8 : Std.U32 := 37#u32
+
+/-- [simplicity_core::jets::catalog::JET_DIVIDE_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_DIVIDE_16 : Std.U32 := 38#u32
+
+/-- [simplicity_core::jets::catalog::JET_DIVIDE_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_DIVIDE_32 : Std.U32 := 39#u32
+
+/-- [simplicity_core::jets::catalog::JET_DIVIDE_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_DIVIDE_64 : Std.U32 := 40#u32
+
+/-- [simplicity_core::jets::catalog::JET_MODULO_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_MODULO_8 : Std.U32 := 41#u32
+
+/-- [simplicity_core::jets::catalog::JET_MODULO_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_MODULO_16 : Std.U32 := 42#u32
+
+/-- [simplicity_core::jets::catalog::JET_MODULO_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_MODULO_32 : Std.U32 := 43#u32
+
+/-- [simplicity_core::jets::catalog::JET_MODULO_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_MODULO_64 : Std.U32 := 44#u32
+
+/-- [simplicity_core::jets::catalog::JET_DIVIDES_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_DIVIDES_8 : Std.U32 := 45#u32
+
+/-- [simplicity_core::jets::catalog::JET_DIVIDES_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_DIVIDES_16 : Std.U32 := 46#u32
+
+/-- [simplicity_core::jets::catalog::JET_DIVIDES_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_DIVIDES_32 : Std.U32 := 47#u32
+
+/-- [simplicity_core::jets::catalog::JET_DIVIDES_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_DIVIDES_64 : Std.U32 := 48#u32
+
+/-- [simplicity_core::jets::catalog::JET_NEGATE_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_NEGATE_8 : Std.U32 := 49#u32
+
+/-- [simplicity_core::jets::catalog::JET_NEGATE_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_NEGATE_16 : Std.U32 := 50#u32
+
+/-- [simplicity_core::jets::catalog::JET_NEGATE_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_NEGATE_32 : Std.U32 := 51#u32
+
+/-- [simplicity_core::jets::catalog::JET_NEGATE_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_NEGATE_64 : Std.U32 := 52#u32
+
+/-- [simplicity_core::jets::catalog::JET_INCREMENT_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_INCREMENT_8 : Std.U32 := 53#u32
+
+/-- [simplicity_core::jets::catalog::JET_INCREMENT_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_INCREMENT_16 : Std.U32 := 54#u32
+
+/-- [simplicity_core::jets::catalog::JET_INCREMENT_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_INCREMENT_32 : Std.U32 := 55#u32
+
+/-- [simplicity_core::jets::catalog::JET_INCREMENT_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_INCREMENT_64 : Std.U32 := 56#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_INCREMENT_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_INCREMENT_8 : Std.U32 := 57#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_INCREMENT_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_INCREMENT_16 : Std.U32 := 58#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_INCREMENT_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_INCREMENT_32 : Std.U32 := 59#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_INCREMENT_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_INCREMENT_64 : Std.U32 := 60#u32
+
+/-- [simplicity_core::jets::catalog::JET_DECREMENT_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_DECREMENT_8 : Std.U32 := 61#u32
+
+/-- [simplicity_core::jets::catalog::JET_DECREMENT_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_DECREMENT_16 : Std.U32 := 62#u32
+
+/-- [simplicity_core::jets::catalog::JET_DECREMENT_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_DECREMENT_32 : Std.U32 := 63#u32
+
+/-- [simplicity_core::jets::catalog::JET_DECREMENT_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_DECREMENT_64 : Std.U32 := 64#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_DECREMENT_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_DECREMENT_8 : Std.U32 := 65#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_DECREMENT_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_DECREMENT_16 : Std.U32 := 66#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_DECREMENT_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_DECREMENT_32 : Std.U32 := 67#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_DECREMENT_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_DECREMENT_64 : Std.U32 := 68#u32
+
+/-- [simplicity_core::jets::catalog::JET_ONE_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_ONE_8 : Std.U32 := 69#u32
+
+/-- [simplicity_core::jets::catalog::JET_ONE_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_ONE_16 : Std.U32 := 70#u32
+
+/-- [simplicity_core::jets::catalog::JET_ONE_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_ONE_32 : Std.U32 := 71#u32
+
+/-- [simplicity_core::jets::catalog::JET_ONE_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_ONE_64 : Std.U32 := 72#u32
+
+/-- [simplicity_core::jets::catalog::JET_IS_ZERO_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_IS_ZERO_8 : Std.U32 := 73#u32
+
+/-- [simplicity_core::jets::catalog::JET_IS_ZERO_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_IS_ZERO_16 : Std.U32 := 74#u32
+
+/-- [simplicity_core::jets::catalog::JET_IS_ZERO_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_IS_ZERO_32 : Std.U32 := 75#u32
+
+/-- [simplicity_core::jets::catalog::JET_IS_ZERO_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_IS_ZERO_64 : Std.U32 := 76#u32
+
+/-- [simplicity_core::jets::catalog::JET_IS_ONE_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_IS_ONE_8 : Std.U32 := 77#u32
+
+/-- [simplicity_core::jets::catalog::JET_IS_ONE_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_IS_ONE_16 : Std.U32 := 78#u32
+
+/-- [simplicity_core::jets::catalog::JET_IS_ONE_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_IS_ONE_32 : Std.U32 := 79#u32
+
+/-- [simplicity_core::jets::catalog::JET_IS_ONE_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_IS_ONE_64 : Std.U32 := 80#u32
+
+/-- [simplicity_core::jets::catalog::JET_LE_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_LE_8 : Std.U32 := 81#u32
+
+/-- [simplicity_core::jets::catalog::JET_LE_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_LE_16 : Std.U32 := 82#u32
+
+/-- [simplicity_core::jets::catalog::JET_LE_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_LE_32 : Std.U32 := 83#u32
+
+/-- [simplicity_core::jets::catalog::JET_LE_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_LE_64 : Std.U32 := 84#u32
+
+/-- [simplicity_core::jets::catalog::JET_LT_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_LT_8 : Std.U32 := 85#u32
+
+/-- [simplicity_core::jets::catalog::JET_LT_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_LT_16 : Std.U32 := 86#u32
+
+/-- [simplicity_core::jets::catalog::JET_LT_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_LT_32 : Std.U32 := 87#u32
+
+/-- [simplicity_core::jets::catalog::JET_LT_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_LT_64 : Std.U32 := 88#u32
+
+/-- [simplicity_core::jets::catalog::JET_MIN_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_MIN_8 : Std.U32 := 89#u32
+
+/-- [simplicity_core::jets::catalog::JET_MIN_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_MIN_16 : Std.U32 := 90#u32
+
+/-- [simplicity_core::jets::catalog::JET_MIN_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_MIN_32 : Std.U32 := 91#u32
+
+/-- [simplicity_core::jets::catalog::JET_MIN_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_MIN_64 : Std.U32 := 92#u32
+
+/-- [simplicity_core::jets::catalog::JET_MAX_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_MAX_8 : Std.U32 := 93#u32
+
+/-- [simplicity_core::jets::catalog::JET_MAX_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_MAX_16 : Std.U32 := 94#u32
+
+/-- [simplicity_core::jets::catalog::JET_MAX_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_MAX_32 : Std.U32 := 95#u32
+
+/-- [simplicity_core::jets::catalog::JET_MAX_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_MAX_64 : Std.U32 := 96#u32
+
+/-- [simplicity_core::jets::catalog::JET_MEDIAN_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_MEDIAN_8 : Std.U32 := 97#u32
+
+/-- [simplicity_core::jets::catalog::JET_MEDIAN_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_MEDIAN_16 : Std.U32 := 98#u32
+
+/-- [simplicity_core::jets::catalog::JET_MEDIAN_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_MEDIAN_32 : Std.U32 := 99#u32
+
+/-- [simplicity_core::jets::catalog::JET_MEDIAN_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_MEDIAN_64 : Std.U32 := 100#u32
+
+/-- [simplicity_core::jets::catalog::JET_DIV_MOD_128_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_DIV_MOD_128_64 : Std.U32 := 101#u32
+
+/-- [simplicity_core::jets::catalog::JET_EQ_1]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_EQ_1 : Std.U32 := 102#u32
+
+/-- [simplicity_core::jets::catalog::JET_EQ_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_EQ_8 : Std.U32 := 103#u32
+
+/-- [simplicity_core::jets::catalog::JET_EQ_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_EQ_16 : Std.U32 := 104#u32
+
+/-- [simplicity_core::jets::catalog::JET_EQ_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_EQ_64 : Std.U32 := 105#u32
+
+/-- [simplicity_core::jets::catalog::JET_PARSE_LOCK]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_PARSE_LOCK : Std.U32 := 106#u32
+
+/-- [simplicity_core::jets::catalog::JET_PARSE_SEQUENCE]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_PARSE_SEQUENCE : Std.U32 := 107#u32
+
+/-- [simplicity_core::jets::catalog::JET_AND_1]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_AND_1 : Std.U32 := 108#u32
+
+/-- [simplicity_core::jets::catalog::JET_AND_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_AND_8 : Std.U32 := 109#u32
+
+/-- [simplicity_core::jets::catalog::JET_AND_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_AND_16 : Std.U32 := 110#u32
+
+/-- [simplicity_core::jets::catalog::JET_AND_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_AND_64 : Std.U32 := 111#u32
+
+/-- [simplicity_core::jets::catalog::JET_OR_1]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_OR_1 : Std.U32 := 112#u32
+
+/-- [simplicity_core::jets::catalog::JET_OR_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_OR_8 : Std.U32 := 113#u32
+
+/-- [simplicity_core::jets::catalog::JET_OR_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_OR_16 : Std.U32 := 114#u32
+
+/-- [simplicity_core::jets::catalog::JET_OR_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_OR_64 : Std.U32 := 115#u32
+
+/-- [simplicity_core::jets::catalog::JET_XOR_1]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_XOR_1 : Std.U32 := 116#u32
+
+/-- [simplicity_core::jets::catalog::JET_XOR_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_XOR_8 : Std.U32 := 117#u32
+
+/-- [simplicity_core::jets::catalog::JET_XOR_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_XOR_16 : Std.U32 := 118#u32
+
+/-- [simplicity_core::jets::catalog::JET_XOR_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_XOR_64 : Std.U32 := 119#u32
+
+/-- [simplicity_core::jets::catalog::JET_MAJ_1]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_MAJ_1 : Std.U32 := 120#u32
+
+/-- [simplicity_core::jets::catalog::JET_MAJ_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_MAJ_8 : Std.U32 := 121#u32
+
+/-- [simplicity_core::jets::catalog::JET_MAJ_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_MAJ_16 : Std.U32 := 122#u32
+
+/-- [simplicity_core::jets::catalog::JET_MAJ_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_MAJ_64 : Std.U32 := 123#u32
+
+/-- [simplicity_core::jets::catalog::JET_XOR_XOR_1]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_XOR_XOR_1 : Std.U32 := 124#u32
+
+/-- [simplicity_core::jets::catalog::JET_XOR_XOR_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_XOR_XOR_8 : Std.U32 := 125#u32
+
+/-- [simplicity_core::jets::catalog::JET_XOR_XOR_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_XOR_XOR_16 : Std.U32 := 126#u32
+
+/-- [simplicity_core::jets::catalog::JET_XOR_XOR_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_XOR_XOR_32 : Std.U32 := 127#u32
+
+/-- [simplicity_core::jets::catalog::JET_XOR_XOR_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_XOR_XOR_64 : Std.U32 := 128#u32
+
+/-- [simplicity_core::jets::catalog::JET_CH_1]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_CH_1 : Std.U32 := 129#u32
+
+/-- [simplicity_core::jets::catalog::JET_CH_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_CH_8 : Std.U32 := 130#u32
+
+/-- [simplicity_core::jets::catalog::JET_CH_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_CH_16 : Std.U32 := 131#u32
+
+/-- [simplicity_core::jets::catalog::JET_CH_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_CH_64 : Std.U32 := 132#u32
+
+/-- [simplicity_core::jets::catalog::JET_COMPLEMENT_1]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_COMPLEMENT_1 : Std.U32 := 133#u32
+
+/-- [simplicity_core::jets::catalog::JET_COMPLEMENT_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_COMPLEMENT_8 : Std.U32 := 134#u32
+
+/-- [simplicity_core::jets::catalog::JET_COMPLEMENT_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_COMPLEMENT_16 : Std.U32 := 135#u32
+
+/-- [simplicity_core::jets::catalog::JET_COMPLEMENT_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_COMPLEMENT_32 : Std.U32 := 136#u32
+
+/-- [simplicity_core::jets::catalog::JET_COMPLEMENT_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_COMPLEMENT_64 : Std.U32 := 137#u32
+
+/-- [simplicity_core::jets::catalog::JET_LOW_1]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_LOW_1 : Std.U32 := 138#u32
+
+/-- [simplicity_core::jets::catalog::JET_LOW_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_LOW_8 : Std.U32 := 139#u32
+
+/-- [simplicity_core::jets::catalog::JET_LOW_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_LOW_16 : Std.U32 := 140#u32
+
+/-- [simplicity_core::jets::catalog::JET_LOW_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_LOW_32 : Std.U32 := 141#u32
+
+/-- [simplicity_core::jets::catalog::JET_LOW_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_LOW_64 : Std.U32 := 142#u32
+
+/-- [simplicity_core::jets::catalog::JET_HIGH_1]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_HIGH_1 : Std.U32 := 143#u32
+
+/-- [simplicity_core::jets::catalog::JET_HIGH_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_HIGH_8 : Std.U32 := 144#u32
+
+/-- [simplicity_core::jets::catalog::JET_HIGH_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_HIGH_16 : Std.U32 := 145#u32
+
+/-- [simplicity_core::jets::catalog::JET_HIGH_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_HIGH_32 : Std.U32 := 146#u32
+
+/-- [simplicity_core::jets::catalog::JET_HIGH_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_HIGH_64 : Std.U32 := 147#u32
+
+/-- [simplicity_core::jets::catalog::JET_ALL_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_ALL_8 : Std.U32 := 148#u32
+
+/-- [simplicity_core::jets::catalog::JET_ALL_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_ALL_16 : Std.U32 := 149#u32
+
+/-- [simplicity_core::jets::catalog::JET_ALL_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_ALL_32 : Std.U32 := 150#u32
+
+/-- [simplicity_core::jets::catalog::JET_ALL_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_ALL_64 : Std.U32 := 151#u32
+
+/-- [simplicity_core::jets::catalog::JET_SOME_1]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_SOME_1 : Std.U32 := 152#u32
+
+/-- [simplicity_core::jets::catalog::JET_SOME_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_SOME_8 : Std.U32 := 153#u32
+
+/-- [simplicity_core::jets::catalog::JET_SOME_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_SOME_16 : Std.U32 := 154#u32
+
+/-- [simplicity_core::jets::catalog::JET_SOME_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_SOME_32 : Std.U32 := 155#u32
+
+/-- [simplicity_core::jets::catalog::JET_SOME_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_SOME_64 : Std.U32 := 156#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_8_1]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_LEFT_SHIFT_8_1 : Std.U32 := 157#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_8_2]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_LEFT_SHIFT_8_2 : Std.U32 := 158#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_8_4]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_LEFT_SHIFT_8_4 : Std.U32 := 159#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_16_1]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_LEFT_SHIFT_16_1 : Std.U32 := 160#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_16_2]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_LEFT_SHIFT_16_2 : Std.U32 := 161#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_16_4]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_LEFT_SHIFT_16_4 : Std.U32 := 162#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_16_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_LEFT_SHIFT_16_8 : Std.U32 := 163#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_32_1]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_LEFT_SHIFT_32_1 : Std.U32 := 164#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_32_2]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_LEFT_SHIFT_32_2 : Std.U32 := 165#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_32_4]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_LEFT_SHIFT_32_4 : Std.U32 := 166#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_32_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_LEFT_SHIFT_32_8 : Std.U32 := 167#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_32_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_LEFT_SHIFT_32_16 : Std.U32 := 168#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_64_1]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_LEFT_SHIFT_64_1 : Std.U32 := 169#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_64_2]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_LEFT_SHIFT_64_2 : Std.U32 := 170#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_64_4]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_LEFT_SHIFT_64_4 : Std.U32 := 171#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_64_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_LEFT_SHIFT_64_8 : Std.U32 := 172#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_64_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_LEFT_SHIFT_64_16 : Std.U32 := 173#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_64_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_LEFT_SHIFT_64_32 : Std.U32 := 174#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_8_1]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_RIGHT_SHIFT_8_1 : Std.U32 := 175#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_8_2]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_RIGHT_SHIFT_8_2 : Std.U32 := 176#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_8_4]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_RIGHT_SHIFT_8_4 : Std.U32 := 177#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_16_1]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_RIGHT_SHIFT_16_1 : Std.U32 := 178#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_16_2]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_RIGHT_SHIFT_16_2 : Std.U32 := 179#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_16_4]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_RIGHT_SHIFT_16_4 : Std.U32 := 180#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_16_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_RIGHT_SHIFT_16_8 : Std.U32 := 181#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_32_1]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_RIGHT_SHIFT_32_1 : Std.U32 := 182#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_32_2]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_RIGHT_SHIFT_32_2 : Std.U32 := 183#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_32_4]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_RIGHT_SHIFT_32_4 : Std.U32 := 184#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_32_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_RIGHT_SHIFT_32_8 : Std.U32 := 185#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_32_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_RIGHT_SHIFT_32_16 : Std.U32 := 186#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_64_1]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_RIGHT_SHIFT_64_1 : Std.U32 := 187#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_64_2]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_RIGHT_SHIFT_64_2 : Std.U32 := 188#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_64_4]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_RIGHT_SHIFT_64_4 : Std.U32 := 189#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_64_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_RIGHT_SHIFT_64_8 : Std.U32 := 190#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_64_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_RIGHT_SHIFT_64_16 : Std.U32 := 191#u32
+
+/-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_64_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FULL_RIGHT_SHIFT_64_32 : Std.U32 := 192#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFTMOST_8_1]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFTMOST_8_1 : Std.U32 := 193#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFTMOST_8_2]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFTMOST_8_2 : Std.U32 := 194#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFTMOST_8_4]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFTMOST_8_4 : Std.U32 := 195#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFTMOST_16_1]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFTMOST_16_1 : Std.U32 := 196#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFTMOST_16_2]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFTMOST_16_2 : Std.U32 := 197#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFTMOST_16_4]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFTMOST_16_4 : Std.U32 := 198#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFTMOST_16_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFTMOST_16_8 : Std.U32 := 199#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFTMOST_32_1]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFTMOST_32_1 : Std.U32 := 200#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFTMOST_32_2]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFTMOST_32_2 : Std.U32 := 201#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFTMOST_32_4]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFTMOST_32_4 : Std.U32 := 202#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFTMOST_32_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFTMOST_32_8 : Std.U32 := 203#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFTMOST_32_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFTMOST_32_16 : Std.U32 := 204#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFTMOST_64_1]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFTMOST_64_1 : Std.U32 := 205#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFTMOST_64_2]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFTMOST_64_2 : Std.U32 := 206#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFTMOST_64_4]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFTMOST_64_4 : Std.U32 := 207#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFTMOST_64_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFTMOST_64_8 : Std.U32 := 208#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFTMOST_64_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFTMOST_64_16 : Std.U32 := 209#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFTMOST_64_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFTMOST_64_32 : Std.U32 := 210#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_8_1]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHTMOST_8_1 : Std.U32 := 211#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_8_2]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHTMOST_8_2 : Std.U32 := 212#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_8_4]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHTMOST_8_4 : Std.U32 := 213#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_16_1]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHTMOST_16_1 : Std.U32 := 214#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_16_2]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHTMOST_16_2 : Std.U32 := 215#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_16_4]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHTMOST_16_4 : Std.U32 := 216#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_16_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHTMOST_16_8 : Std.U32 := 217#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_32_1]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHTMOST_32_1 : Std.U32 := 218#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_32_2]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHTMOST_32_2 : Std.U32 := 219#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_32_4]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHTMOST_32_4 : Std.U32 := 220#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_32_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHTMOST_32_8 : Std.U32 := 221#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_32_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHTMOST_32_16 : Std.U32 := 222#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_64_1]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHTMOST_64_1 : Std.U32 := 223#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_64_2]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHTMOST_64_2 : Std.U32 := 224#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_64_4]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHTMOST_64_4 : Std.U32 := 225#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_64_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHTMOST_64_8 : Std.U32 := 226#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_64_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHTMOST_64_16 : Std.U32 := 227#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHTMOST_64_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHTMOST_64_32 : Std.U32 := 228#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_LOW_1_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_PAD_LOW_1_8 : Std.U32 := 229#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_LOW_1_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_PAD_LOW_1_16 : Std.U32 := 230#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_LOW_1_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_PAD_LOW_1_32 : Std.U32 := 231#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_LOW_1_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_PAD_LOW_1_64 : Std.U32 := 232#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_LOW_8_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_PAD_LOW_8_16 : Std.U32 := 233#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_LOW_8_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_PAD_LOW_8_32 : Std.U32 := 234#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_LOW_8_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_PAD_LOW_8_64 : Std.U32 := 235#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_LOW_16_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_PAD_LOW_16_32 : Std.U32 := 236#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_LOW_16_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_PAD_LOW_16_64 : Std.U32 := 237#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_LOW_32_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_PAD_LOW_32_64 : Std.U32 := 238#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_HIGH_1_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_PAD_HIGH_1_8 : Std.U32 := 239#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_HIGH_1_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_PAD_HIGH_1_16 : Std.U32 := 240#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_HIGH_1_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_PAD_HIGH_1_32 : Std.U32 := 241#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_HIGH_1_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_PAD_HIGH_1_64 : Std.U32 := 242#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_HIGH_8_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_PAD_HIGH_8_16 : Std.U32 := 243#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_HIGH_8_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_PAD_HIGH_8_32 : Std.U32 := 244#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_HIGH_8_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_PAD_HIGH_8_64 : Std.U32 := 245#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_HIGH_16_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_PAD_HIGH_16_32 : Std.U32 := 246#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_HIGH_16_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_PAD_HIGH_16_64 : Std.U32 := 247#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_PAD_HIGH_32_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_PAD_HIGH_32_64 : Std.U32 := 248#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_LOW_1_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_PAD_LOW_1_8 : Std.U32 := 249#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_LOW_1_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_PAD_LOW_1_16 : Std.U32 := 250#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_LOW_1_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_PAD_LOW_1_32 : Std.U32 := 251#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_LOW_1_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_PAD_LOW_1_64 : Std.U32 := 252#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_LOW_8_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_PAD_LOW_8_16 : Std.U32 := 253#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_LOW_8_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_PAD_LOW_8_32 : Std.U32 := 254#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_LOW_8_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_PAD_LOW_8_64 : Std.U32 := 255#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_LOW_16_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_PAD_LOW_16_32 : Std.U32 := 256#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_LOW_16_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_PAD_LOW_16_64 : Std.U32 := 257#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_LOW_32_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_PAD_LOW_32_64 : Std.U32 := 258#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_HIGH_1_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_PAD_HIGH_1_8 : Std.U32 := 259#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_HIGH_1_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_PAD_HIGH_1_16 : Std.U32 := 260#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_HIGH_1_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_PAD_HIGH_1_32 : Std.U32 := 261#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_HIGH_1_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_PAD_HIGH_1_64 : Std.U32 := 262#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_HIGH_8_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_PAD_HIGH_8_16 : Std.U32 := 263#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_HIGH_8_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_PAD_HIGH_8_32 : Std.U32 := 264#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_HIGH_8_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_PAD_HIGH_8_64 : Std.U32 := 265#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_HIGH_16_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_PAD_HIGH_16_32 : Std.U32 := 266#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_HIGH_16_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_PAD_HIGH_16_64 : Std.U32 := 267#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_HIGH_32_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_PAD_HIGH_32_64 : Std.U32 := 268#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_EXTEND_1_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_EXTEND_1_8 : Std.U32 := 269#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_EXTEND_1_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_EXTEND_1_16 : Std.U32 := 270#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_EXTEND_1_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_EXTEND_1_32 : Std.U32 := 271#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_EXTEND_1_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_EXTEND_1_64 : Std.U32 := 272#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_EXTEND_8_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_EXTEND_8_16 : Std.U32 := 273#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_EXTEND_8_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_EXTEND_8_32 : Std.U32 := 274#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_EXTEND_8_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_EXTEND_8_64 : Std.U32 := 275#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_EXTEND_16_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_EXTEND_16_32 : Std.U32 := 276#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_EXTEND_16_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_EXTEND_16_64 : Std.U32 := 277#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_EXTEND_32_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_EXTEND_32_64 : Std.U32 := 278#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_EXTEND_8_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_EXTEND_8_16 : Std.U32 := 279#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_EXTEND_8_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_EXTEND_8_32 : Std.U32 := 280#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_EXTEND_8_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_EXTEND_8_64 : Std.U32 := 281#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_EXTEND_16_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_EXTEND_16_32 : Std.U32 := 282#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_EXTEND_16_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_EXTEND_16_64 : Std.U32 := 283#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_EXTEND_32_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_EXTEND_32_64 : Std.U32 := 284#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_SHIFT_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_SHIFT_8 : Std.U32 := 285#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_SHIFT_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_SHIFT_16 : Std.U32 := 286#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_SHIFT_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_SHIFT_32 : Std.U32 := 287#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_SHIFT_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_SHIFT_64 : Std.U32 := 288#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_SHIFT_WITH_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_SHIFT_WITH_8 : Std.U32 := 289#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_SHIFT_WITH_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_SHIFT_WITH_16 : Std.U32 := 290#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_SHIFT_WITH_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_SHIFT_WITH_32 : Std.U32 := 291#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_SHIFT_WITH_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_SHIFT_WITH_64 : Std.U32 := 292#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_SHIFT_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_SHIFT_8 : Std.U32 := 293#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_SHIFT_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_SHIFT_16 : Std.U32 := 294#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_SHIFT_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_SHIFT_32 : Std.U32 := 295#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_SHIFT_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_SHIFT_64 : Std.U32 := 296#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_SHIFT_WITH_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_SHIFT_WITH_8 : Std.U32 := 297#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_SHIFT_WITH_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_SHIFT_WITH_16 : Std.U32 := 298#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_SHIFT_WITH_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_SHIFT_WITH_32 : Std.U32 := 299#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_SHIFT_WITH_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_SHIFT_WITH_64 : Std.U32 := 300#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_ROTATE_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_ROTATE_8 : Std.U32 := 301#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_ROTATE_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_ROTATE_16 : Std.U32 := 302#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_ROTATE_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_ROTATE_32 : Std.U32 := 303#u32
+
+/-- [simplicity_core::jets::catalog::JET_LEFT_ROTATE_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LEFT_ROTATE_64 : Std.U32 := 304#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_ROTATE_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_ROTATE_8 : Std.U32 := 305#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_ROTATE_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_ROTATE_16 : Std.U32 := 306#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_ROTATE_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_ROTATE_32 : Std.U32 := 307#u32
+
+/-- [simplicity_core::jets::catalog::JET_RIGHT_ROTATE_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_RIGHT_ROTATE_64 : Std.U32 := 308#u32
+
+/-- [simplicity_core::jets::catalog::JET_EQ_256]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_EQ_256 : Std.U32 := 309#u32
+
+/-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_INIT]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_SHA_256_CTX_8_INIT : Std.U32 := 310#u32
+
+/-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_1]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_SHA_256_CTX_8_ADD_1 : Std.U32 := 311#u32
+
+/-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_2]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_SHA_256_CTX_8_ADD_2 : Std.U32 := 312#u32
+
+/-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_4]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_SHA_256_CTX_8_ADD_4 : Std.U32 := 313#u32
+
+/-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_8]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_SHA_256_CTX_8_ADD_8 : Std.U32 := 314#u32
+
+/-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_16]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_SHA_256_CTX_8_ADD_16 : Std.U32 := 315#u32
+
+/-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_32]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_SHA_256_CTX_8_ADD_32 : Std.U32 := 316#u32
+
+/-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_64]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_SHA_256_CTX_8_ADD_64 : Std.U32 := 317#u32
+
+/-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_128]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_SHA_256_CTX_8_ADD_128 : Std.U32 := 318#u32
+
+/-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_256]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_SHA_256_CTX_8_ADD_256 : Std.U32 := 319#u32
+
+/-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_512]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_SHA_256_CTX_8_ADD_512 : Std.U32 := 320#u32
+
+/-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_BUFFER_511]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_SHA_256_CTX_8_ADD_BUFFER_511 : Std.U32 := 321#u32
+
+/-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_FINALIZE]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_SHA_256_CTX_8_FINALIZE : Std.U32 := 322#u32
+
+/-- [simplicity_core::jets::catalog::JET_TAPDATA_INIT]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_TAPDATA_INIT : Std.U32 := 323#u32
+
+/-- [simplicity_core::jets::catalog::JET_FE_NORMALIZE]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FE_NORMALIZE : Std.U32 := 324#u32
+
+/-- [simplicity_core::jets::catalog::JET_FE_NEGATE]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FE_NEGATE : Std.U32 := 325#u32
+
+/-- [simplicity_core::jets::catalog::JET_FE_ADD]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_FE_ADD : Std.U32 := 326#u32
+
+/-- [simplicity_core::jets::catalog::JET_FE_SQUARE]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FE_SQUARE : Std.U32 := 327#u32
+
+/-- [simplicity_core::jets::catalog::JET_FE_MULTIPLY]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FE_MULTIPLY : Std.U32 := 328#u32
+
+/-- [simplicity_core::jets::catalog::JET_FE_MULTIPLY_BETA]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FE_MULTIPLY_BETA : Std.U32 := 329#u32
+
+/-- [simplicity_core::jets::catalog::JET_FE_INVERT]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FE_INVERT : Std.U32 := 330#u32
+
+/-- [simplicity_core::jets::catalog::JET_FE_SQUARE_ROOT]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FE_SQUARE_ROOT : Std.U32 := 331#u32
+
+/-- [simplicity_core::jets::catalog::JET_FE_IS_ZERO]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FE_IS_ZERO : Std.U32 := 332#u32
+
+/-- [simplicity_core::jets::catalog::JET_FE_IS_ODD]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_FE_IS_ODD : Std.U32 := 333#u32
+
+/-- [simplicity_core::jets::catalog::JET_SCALAR_NORMALIZE]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_SCALAR_NORMALIZE : Std.U32 := 334#u32
+
+/-- [simplicity_core::jets::catalog::JET_SCALAR_NEGATE]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_SCALAR_NEGATE : Std.U32 := 335#u32
+
+/-- [simplicity_core::jets::catalog::JET_SCALAR_ADD]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_SCALAR_ADD : Std.U32 := 336#u32
+
+/-- [simplicity_core::jets::catalog::JET_SCALAR_SQUARE]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_SCALAR_SQUARE : Std.U32 := 337#u32
+
+/-- [simplicity_core::jets::catalog::JET_SCALAR_MULTIPLY]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_SCALAR_MULTIPLY : Std.U32 := 338#u32
+
+/-- [simplicity_core::jets::catalog::JET_SCALAR_MULTIPLY_LAMBDA]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_SCALAR_MULTIPLY_LAMBDA : Std.U32 := 339#u32
+
+/-- [simplicity_core::jets::catalog::JET_SCALAR_INVERT]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_SCALAR_INVERT : Std.U32 := 340#u32
+
+/-- [simplicity_core::jets::catalog::JET_SCALAR_IS_ZERO]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_SCALAR_IS_ZERO : Std.U32 := 341#u32
+
+/-- [simplicity_core::jets::catalog::JET_GEJ_INFINITY]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_GEJ_INFINITY : Std.U32 := 342#u32
+
+/-- [simplicity_core::jets::catalog::JET_GEJ_RESCALE]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_GEJ_RESCALE : Std.U32 := 343#u32
+
+/-- [simplicity_core::jets::catalog::JET_GEJ_NORMALIZE]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_GEJ_NORMALIZE : Std.U32 := 344#u32
+
+/-- [simplicity_core::jets::catalog::JET_GEJ_NEGATE]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_GEJ_NEGATE : Std.U32 := 345#u32
+
+/-- [simplicity_core::jets::catalog::JET_GE_NEGATE]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_GE_NEGATE : Std.U32 := 346#u32
+
+/-- [simplicity_core::jets::catalog::JET_GEJ_DOUBLE]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_GEJ_DOUBLE : Std.U32 := 347#u32
+
+/-- [simplicity_core::jets::catalog::JET_GEJ_ADD]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_GEJ_ADD : Std.U32 := 348#u32
+
+/-- [simplicity_core::jets::catalog::JET_GEJ_GE_ADD_EX]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_GEJ_GE_ADD_EX : Std.U32 := 349#u32
+
+/-- [simplicity_core::jets::catalog::JET_GEJ_GE_ADD]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_GEJ_GE_ADD : Std.U32 := 350#u32
+
+/-- [simplicity_core::jets::catalog::JET_GEJ_IS_INFINITY]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_GEJ_IS_INFINITY : Std.U32 := 351#u32
+
+/-- [simplicity_core::jets::catalog::JET_GEJ_EQUIV]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_GEJ_EQUIV : Std.U32 := 352#u32
+
+/-- [simplicity_core::jets::catalog::JET_GEJ_GE_EQUIV]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_GEJ_GE_EQUIV : Std.U32 := 353#u32
+
+/-- [simplicity_core::jets::catalog::JET_GEJ_X_EQUIV]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_GEJ_X_EQUIV : Std.U32 := 354#u32
+
+/-- [simplicity_core::jets::catalog::JET_GEJ_Y_IS_ODD]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_GEJ_Y_IS_ODD : Std.U32 := 355#u32
+
+/-- [simplicity_core::jets::catalog::JET_GEJ_IS_ON_CURVE]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_GEJ_IS_ON_CURVE : Std.U32 := 356#u32
+
+/-- [simplicity_core::jets::catalog::JET_GE_IS_ON_CURVE]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_GE_IS_ON_CURVE : Std.U32 := 357#u32
+
+/-- [simplicity_core::jets::catalog::JET_DECOMPRESS]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_DECOMPRESS : Std.U32 := 358#u32
+
+/-- [simplicity_core::jets::catalog::JET_SCALE]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_SCALE : Std.U32 := 359#u32
+
+/-- [simplicity_core::jets::catalog::JET_GENERATE]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_GENERATE : Std.U32 := 360#u32
+
+/-- [simplicity_core::jets::catalog::JET_SWU]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible] def jets.catalog.JET_SWU : Std.U32 := 361#u32
+
+/-- [simplicity_core::jets::catalog::JET_HASH_TO_CURVE]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_HASH_TO_CURVE : Std.U32 := 362#u32
+
+/-- [simplicity_core::jets::catalog::JET_LINEAR_COMBINATION_1]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LINEAR_COMBINATION_1 : Std.U32 := 363#u32
+
+/-- [simplicity_core::jets::catalog::JET_LINEAR_VERIFY_1]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_LINEAR_VERIFY_1 : Std.U32 := 364#u32
+
+/-- [simplicity_core::jets::catalog::JET_POINT_VERIFY_1]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_POINT_VERIFY_1 : Std.U32 := 365#u32
+
+/-- [simplicity_core::jets::catalog::JET_BIP_0340_VERIFY]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_BIP_0340_VERIFY : Std.U32 := 366#u32
+
+/-- [simplicity_core::jets::catalog::JET_CHECK_SIG_VERIFY]
+    Source: 'crates/core/src/jets/catalog.rs', lines 271:10-271:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.JET_CHECK_SIG_VERIFY : Std.U32 := 367#u32
+
+/-- [simplicity_core::jets::catalog::CORE_JET_COSTS]
+    Source: 'crates/core/src/jets/catalog.rs', lines 280:8-280:71
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.catalog.CORE_JET_COSTS : Array Std.U32 368#usize :=
+  Array.make 368#usize [
+    44#u32, 92#u32, 96#u32, 74#u32, 77#u32, 80#u32, 77#u32, 69#u32, 73#u32,
+    92#u32, 765#u32, 97#u32, 80#u32, 105#u32, 131#u32, 106#u32, 93#u32, 96#u32,
+    93#u32, 87#u32, 125#u32, 106#u32, 99#u32, 92#u32, 109#u32, 79#u32, 79#u32,
+    78#u32, 72#u32, 95#u32, 99#u32, 87#u32, 103#u32, 91#u32, 92#u32, 90#u32,
+    82#u32, 85#u32, 85#u32, 82#u32, 81#u32, 85#u32, 85#u32, 81#u32, 71#u32,
+    73#u32, 84#u32, 80#u32, 67#u32, 69#u32, 69#u32, 56#u32, 56#u32, 69#u32,
+    56#u32, 73#u32, 64#u32, 73#u32, 70#u32, 57#u32, 68#u32, 77#u32, 58#u32,
+    57#u32, 79#u32, 68#u32, 60#u32, 71#u32, 71#u32, 46#u32, 45#u32, 45#u32,
+    45#u32, 59#u32, 52#u32, 58#u32, 68#u32, 47#u32, 64#u32, 64#u32, 66#u32,
+    93#u32, 83#u32, 99#u32, 79#u32, 86#u32, 83#u32, 89#u32, 71#u32, 78#u32,
+    83#u32, 96#u32, 82#u32, 79#u32, 80#u32, 70#u32, 75#u32, 77#u32, 80#u32,
+    77#u32, 89#u32, 169#u32, 63#u32, 76#u32, 68#u32, 82#u32, 82#u32, 93#u32,
+    77#u32, 98#u32, 83#u32, 78#u32, 56#u32, 81#u32, 78#u32, 71#u32, 60#u32,
+    80#u32, 73#u32, 68#u32, 54#u32, 64#u32, 85#u32, 79#u32, 50#u32, 86#u32,
+    82#u32, 82#u32, 80#u32, 50#u32, 86#u32, 83#u32, 78#u32, 51#u32, 62#u32,
+    86#u32, 58#u32, 64#u32, 40#u32, 45#u32, 60#u32, 52#u32, 50#u32, 42#u32,
+    59#u32, 50#u32, 64#u32, 52#u32, 50#u32, 60#u32, 62#u32, 63#u32, 60#u32,
+    57#u32, 52#u32, 49#u32, 62#u32, 60#u32, 64#u32, 72#u32, 76#u32, 59#u32,
+    68#u32, 68#u32, 58#u32, 73#u32, 59#u32, 60#u32, 52#u32, 74#u32, 70#u32,
+    66#u32, 68#u32, 69#u32, 73#u32, 59#u32, 49#u32, 51#u32, 55#u32, 60#u32,
+    64#u32, 55#u32, 49#u32, 66#u32, 49#u32, 66#u32, 48#u32, 60#u32, 76#u32,
+    56#u32, 68#u32, 73#u32, 73#u32, 54#u32, 71#u32, 65#u32, 68#u32, 58#u32,
+    51#u32, 62#u32, 53#u32, 62#u32, 61#u32, 60#u32, 63#u32, 65#u32, 61#u32,
+    80#u32, 54#u32, 62#u32, 77#u32, 65#u32, 63#u32, 56#u32, 70#u32, 65#u32,
+    72#u32, 69#u32, 70#u32, 74#u32, 57#u32, 55#u32, 56#u32, 61#u32, 65#u32,
+    57#u32, 49#u32, 63#u32, 64#u32, 48#u32, 59#u32, 47#u32, 46#u32, 56#u32,
+    75#u32, 116#u32, 65#u32, 68#u32, 62#u32, 73#u32, 106#u32, 220#u32, 302#u32,
+    65#u32, 105#u32, 113#u32, 71#u32, 82#u32, 69#u32, 48#u32, 60#u32, 47#u32,
+    57#u32, 62#u32, 69#u32, 98#u32, 62#u32, 98#u32, 74#u32, 73#u32, 114#u32,
+    220#u32, 313#u32, 75#u32, 81#u32, 118#u32, 66#u32, 81#u32, 62#u32, 46#u32,
+    50#u32, 48#u32, 49#u32, 58#u32, 86#u32, 98#u32, 72#u32, 69#u32, 69#u32,
+    63#u32, 69#u32, 141#u32, 73#u32, 70#u32, 62#u32, 72#u32, 109#u32, 79#u32,
+    70#u32, 104#u32, 72#u32, 87#u32, 97#u32, 63#u32, 60#u32, 69#u32, 68#u32,
+    71#u32, 83#u32, 78#u32, 72#u32, 66#u32, 88#u32, 62#u32, 68#u32, 72#u32,
+    67#u32, 77#u32, 64#u32, 188#u32, 123#u32, 664#u32, 674#u32, 656#u32,
+    694#u32, 781#u32, 928#u32, 1220#u32, 1778#u32, 2894#u32, 5161#u32,
+    5137#u32, 833#u32, 1233#u32, 656#u32, 541#u32, 777#u32, 570#u32, 813#u32,
+    607#u32, 3237#u32, 10162#u32, 277#u32, 313#u32, 500#u32, 516#u32, 778#u32,
+    571#u32, 793#u32, 567#u32, 3178#u32, 271#u32, 765#u32, 2011#u32, 4184#u32,
+    1549#u32, 1071#u32, 1862#u32, 3000#u32, 2860#u32, 2609#u32, 701#u32,
+    2376#u32, 1823#u32, 1103#u32, 3702#u32, 1039#u32, 688#u32, 10495#u32,
+    73548#u32, 49851#u32, 32780#u32, 69844#u32, 85743#u32, 43579#u32,
+    41394#u32, 49421#u32, 50000#u32
+    ]
+
+/-- [simplicity_core::jets::core::core_jet_cost]:
+    Source: 'crates/core/src/jets/core.rs', lines 42:0-47:1
+    Visibility: public -/
+def jets.core.core_jet_cost
+  (jet_id : Std.U32) : RustM (core.result.Result Std.U32 jets.JetError) := do
+  let r ← jets.core.core_index jet_id
+  match r with
+  | core.result.Result.Ok i =>
+    let i1 ← Array.index_usize jets.catalog.CORE_JET_COSTS i
+    ok (core.result.Result.Ok i1)
+  | core.result.Result.Err e => ok (core.result.Result.Err e)
+
+/-- [simplicity_core::jets::core::core_jet_cmr]:
+    Source: 'crates/core/src/jets/core.rs', lines 50:0-55:1
+    Visibility: public -/
+def jets.core.core_jet_cmr
+  (jet_id : Std.U32) :
+  RustM (core.result.Result (Array Std.U8 32#usize) jets.JetError)
+  := do
+  let r ← jets.core.core_index jet_id
+  match r with
+  | core.result.Result.Ok i =>
+    let a ← Array.index_usize jets.catalog.CORE_JET_CMRS i
+    ok (core.result.Result.Ok a)
+  | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::jets::core::add_carries]:
     Source: 'crates/core/src/jets/core.rs', lines 208:0-210:1 -/
@@ -16744,693 +23414,6 @@ def jets.secp256k1_curve.Jacobian.Insts.CoreMarkerCopy : core.marker.Copy
   cloneCloneInst := jets.secp256k1_curve.Jacobian.Insts.CoreCloneClone
 }
 
-/-- [simplicity_core::merkle::TMR_UNIT_IV]
-    Source: 'crates/core/src/merkle.rs', lines 24:0-26:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.TMR_UNIT_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    1353944279#u32, 1685454729#u32, 690523132#u32, 3503939342#u32,
-    1243880458#u32, 1460164394#u32, 3529775402#u32, 1340505070#u32
-    ]
-
-/-- [simplicity_core::merkle::TMR_SUM_IV]
-    Source: 'crates/core/src/merkle.rs', lines 29:0-31:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.TMR_SUM_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    2450324867#u32, 3482762034#u32, 1930901007#u32, 1832572768#u32,
-    518982166#u32, 3713209452#u32, 777904991#u32, 1374653860#u32
-    ]
-
-/-- [simplicity_core::merkle::TMR_PROD_IV]
-    Source: 'crates/core/src/merkle.rs', lines 34:0-36:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.TMR_PROD_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    2929273406#u32, 3765517302#u32, 425540524#u32, 452265383#u32,
-    700534087#u32, 2505634006#u32, 697708791#u32, 4204211960#u32
-    ]
-
-/-- [simplicity_core::merkle::CMR_UNIT_IV]
-    Source: 'crates/core/src/merkle.rs', lines 40:0-42:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.CMR_UNIT_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    3288993830#u32, 1064580788#u32, 369806319#u32, 473365412#u32,
-    3192755679#u32, 404395658#u32, 4272643756#u32, 612032503#u32
-    ]
-
-/-- [simplicity_core::merkle::CMR_IDEN_IV]
-    Source: 'crates/core/src/merkle.rs', lines 45:0-47:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.CMR_IDEN_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    1410996841#u32, 3175861210#u32, 2134126862#u32, 813233958#u32,
-    1144070907#u32, 3424433462#u32, 209216748#u32, 221395648#u32
-    ]
-
-/-- [simplicity_core::merkle::CMR_INJL_IV]
-    Source: 'crates/core/src/merkle.rs', lines 50:0-52:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.CMR_INJL_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    1424563480#u32, 3640139629#u32, 696695640#u32, 1201296619#u32,
-    1661900067#u32, 3063867475#u32, 696307797#u32, 1478053653#u32
-    ]
-
-/-- [simplicity_core::merkle::CMR_INJR_IV]
-    Source: 'crates/core/src/merkle.rs', lines 55:0-57:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.CMR_INJR_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    3608149454#u32, 2541189965#u32, 4264689055#u32, 4124055462#u32,
-    811433670#u32, 234074559#u32, 1831200790#u32, 870241471#u32
-    ]
-
-/-- [simplicity_core::merkle::CMR_TAKE_IV]
-    Source: 'crates/core/src/merkle.rs', lines 60:0-62:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.CMR_TAKE_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    1348452481#u32, 3048876749#u32, 156264387#u32, 3753437714#u32,
-    1872846165#u32, 3407945322#u32, 3979667665#u32, 3816485114#u32
-    ]
-
-/-- [simplicity_core::merkle::CMR_DROP_IV]
-    Source: 'crates/core/src/merkle.rs', lines 65:0-67:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.CMR_DROP_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    2318437688#u32, 2702418528#u32, 3032945754#u32, 3183813197#u32,
-    3949990777#u32, 1494092940#u32, 948308907#u32, 309438632#u32
-    ]
-
-/-- [simplicity_core::merkle::CMR_COMP_IV]
-    Source: 'crates/core/src/merkle.rs', lines 70:0-72:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.CMR_COMP_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    1475093410#u32, 2759298561#u32, 1487282554#u32, 3929995074#u32,
-    2342555794#u32, 1941533690#u32, 338864423#u32, 2218693242#u32
-    ]
-
-/-- [simplicity_core::merkle::CMR_CASE_IV]
-    Source: 'crates/core/src/merkle.rs', lines 75:0-77:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.CMR_CASE_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    694037101#u32, 3368406617#u32, 3840790505#u32, 3034117988#u32,
-    322610513#u32, 1272180363#u32, 1266019471#u32, 1307248830#u32
-    ]
-
-/-- [simplicity_core::merkle::CMR_PAIR_IV]
-    Source: 'crates/core/src/merkle.rs', lines 80:0-82:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.CMR_PAIR_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    2103340460#u32, 363938442#u32, 220597396#u32, 702277769#u32,
-    1704194847#u32, 1887840238#u32, 1974632174#u32, 4258287621#u32
-    ]
-
-/-- [simplicity_core::merkle::CMR_DISCONNECT_IV]
-    Source: 'crates/core/src/merkle.rs', lines 85:0-87:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.CMR_DISCONNECT_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    892570459#u32, 2171866221#u32, 1742479011#u32, 3358713024#u32,
-    2950194185#u32, 3154432221#u32, 1126479833#u32, 3582194923#u32
-    ]
-
-/-- [simplicity_core::merkle::CMR_WITNESS_IV]
-    Source: 'crates/core/src/merkle.rs', lines 90:0-92:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.CMR_WITNESS_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    2700905963#u32, 3598280983#u32, 3362486189#u32, 3984778950#u32,
-    373917850#u32, 3908234597#u32, 3044753834#u32, 2643518325#u32
-    ]
-
-/-- [simplicity_core::merkle::CMR_FAIL_IV]
-    Source: 'crates/core/src/merkle.rs', lines 95:0-97:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.CMR_FAIL_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    579060097#u32, 2657693590#u32, 2248054080#u32, 1992627836#u32,
-    62777292#u32, 3668639838#u32, 1429606958#u32, 418849658#u32
-    ]
-
-/-- [simplicity_core::merkle::CMR_JET_IV]
-    Source: 'crates/core/src/merkle.rs', lines 100:0-102:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.CMR_JET_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    2503142952#u32, 3452594654#u32, 3365970456#u32, 3080446818#u32,
-    4148219567#u32, 1686050227#u32, 2330825064#u32, 373264923#u32
-    ]
-
-/-- [simplicity_core::merkle::IMR_DISCONNECT_IV]
-    Source: 'crates/core/src/merkle.rs', lines 111:0-113:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.IMR_DISCONNECT_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    1320655199#u32, 3051218384#u32, 2247389317#u32, 3449109782#u32,
-    2220102125#u32, 3330925178#u32, 4190363298#u32, 4212270549#u32
-    ]
-
-/-- [simplicity_core::merkle::IMR_WITNESS_IV]
-    Source: 'crates/core/src/merkle.rs', lines 116:0-118:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.IMR_WITNESS_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    3409444720#u32, 29765012#u32, 1112512639#u32, 807646046#u32, 819074851#u32,
-    2519166857#u32, 3500083114#u32, 1739989398#u32
-    ]
-
-/-- [simplicity_core::merkle::AMR_UNIT_IV]
-    Source: 'crates/core/src/merkle.rs', lines 122:0-124:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.AMR_UNIT_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    3690915716#u32, 995696271#u32, 2095351260#u32, 3050728396#u32,
-    597182480#u32, 3177964842#u32, 2809048875#u32, 634078243#u32
-    ]
-
-/-- [simplicity_core::merkle::AMR_IDEN_IV]
-    Source: 'crates/core/src/merkle.rs', lines 127:0-129:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.AMR_IDEN_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    1159686284#u32, 1095801192#u32, 982333095#u32, 163201609#u32,
-    3873371931#u32, 891925697#u32, 4075083107#u32, 2236912047#u32
-    ]
-
-/-- [simplicity_core::merkle::AMR_INJL_IV]
-    Source: 'crates/core/src/merkle.rs', lines 132:0-134:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.AMR_INJL_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    3133891414#u32, 1770052780#u32, 1163468634#u32, 4010643924#u32,
-    2661597664#u32, 120265955#u32, 3709891873#u32, 3387611144#u32
-    ]
-
-/-- [simplicity_core::merkle::AMR_INJR_IV]
-    Source: 'crates/core/src/merkle.rs', lines 137:0-139:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.AMR_INJR_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    2064740028#u32, 1066442479#u32, 327653489#u32, 2575584145#u32,
-    3167174700#u32, 607175813#u32, 695587983#u32, 1225544826#u32
-    ]
-
-/-- [simplicity_core::merkle::AMR_TAKE_IV]
-    Source: 'crates/core/src/merkle.rs', lines 142:0-144:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.AMR_TAKE_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    1098228020#u32, 3870609755#u32, 3028993410#u32, 3653010338#u32,
-    2491729900#u32, 654331391#u32, 2494227659#u32, 1569157046#u32
-    ]
-
-/-- [simplicity_core::merkle::AMR_DROP_IV]
-    Source: 'crates/core/src/merkle.rs', lines 147:0-149:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.AMR_DROP_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    993170347#u32, 3167336923#u32, 3787288739#u32, 828324095#u32,
-    637926192#u32, 3810475246#u32, 2066029192#u32, 834754185#u32
-    ]
-
-/-- [simplicity_core::merkle::AMR_COMP_IV]
-    Source: 'crates/core/src/merkle.rs', lines 152:0-154:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.AMR_COMP_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    1937756243#u32, 148243712#u32, 1004441266#u32, 171676567#u32,
-    3252333285#u32, 1138271460#u32, 4277094456#u32, 1988465540#u32
-    ]
-
-/-- [simplicity_core::merkle::AMR_CASE_IV]
-    Source: 'crates/core/src/merkle.rs', lines 157:0-159:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.AMR_CASE_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    1498944761#u32, 3771238836#u32, 2222635549#u32, 1373720068#u32,
-    2408920139#u32, 709042321#u32, 4162573240#u32, 921449732#u32
-    ]
-
-/-- [simplicity_core::merkle::AMR_ASSERTL_IV]
-    Source: 'crates/core/src/merkle.rs', lines 162:0-164:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.AMR_ASSERTL_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    3588085569#u32, 3609715232#u32, 894873848#u32, 3125772240#u32,
-    3029306815#u32, 2055570567#u32, 2611718358#u32, 3970581487#u32
-    ]
-
-/-- [simplicity_core::merkle::AMR_ASSERTR_IV]
-    Source: 'crates/core/src/merkle.rs', lines 167:0-169:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.AMR_ASSERTR_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    3321810332#u32, 2915134074#u32, 147792218#u32, 3881320694#u32,
-    3523602346#u32, 670498802#u32, 1811553899#u32, 974092026#u32
-    ]
-
-/-- [simplicity_core::merkle::AMR_PAIR_IV]
-    Source: 'crates/core/src/merkle.rs', lines 172:0-174:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.AMR_PAIR_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    2039919551#u32, 2785228403#u32, 622174500#u32, 1063992355#u32,
-    1811877552#u32, 1714391773#u32, 1420758168#u32, 3523075495#u32
-    ]
-
-/-- [simplicity_core::merkle::AMR_DISCONNECT_IV]
-    Source: 'crates/core/src/merkle.rs', lines 177:0-179:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.AMR_DISCONNECT_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    669760682#u32, 1515420709#u32, 3636151104#u32, 935014399#u32,
-    1804080437#u32, 1130261856#u32, 2784517328#u32, 4032454983#u32
-    ]
-
-/-- [simplicity_core::merkle::AMR_WITNESS_IV]
-    Source: 'crates/core/src/merkle.rs', lines 182:0-184:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.AMR_WITNESS_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    1808146635#u32, 1392053347#u32, 251185165#u32, 1600720308#u32,
-    3918727888#u32, 4201673014#u32, 1532793824#u32, 958125974#u32
-    ]
-
-/-- [simplicity_core::merkle::AMR_FAIL_IV]
-    Source: 'crates/core/src/merkle.rs', lines 187:0-189:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def merkle.AMR_FAIL_IV : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    916249897#u32, 1070959237#u32, 2777692175#u32, 304119320#u32,
-    268569913#u32, 474403243#u32, 3199341102#u32, 2734511596#u32
-    ]
-
-/-- [simplicity_core::merkle::tmr_unit]:
-    Source: 'crates/core/src/merkle.rs', lines 193:0-195:1
-    Visibility: public -/
-def merkle.tmr_unit : RustM (Array Std.U8 32#usize) := do
-  sha256.state_to_bytes merkle.TMR_UNIT_IV
-
-/-- [simplicity_core::merkle::tmr_sum]:
-    Source: 'crates/core/src/merkle.rs', lines 199:0-201:1
-    Visibility: public -/
-def merkle.tmr_sum
-  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) :
-  RustM (Array Std.U8 32#usize)
-  := do
-  let a1 ← sha256.compress_2x32 merkle.TMR_SUM_IV a b
-  sha256.state_to_bytes a1
-
-/-- [simplicity_core::merkle::tmr_prod]:
-    Source: 'crates/core/src/merkle.rs', lines 205:0-207:1
-    Visibility: public -/
-def merkle.tmr_prod
-  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) :
-  RustM (Array Std.U8 32#usize)
-  := do
-  let a1 ← sha256.compress_2x32 merkle.TMR_PROD_IV a b
-  sha256.state_to_bytes a1
-
-/-- [simplicity_core::merkle::cmr_unit]:
-    Source: 'crates/core/src/merkle.rs', lines 211:0-213:1
-    Visibility: public -/
-def merkle.cmr_unit : RustM (Array Std.U8 32#usize) := do
-  sha256.state_to_bytes merkle.CMR_UNIT_IV
-
-/-- [simplicity_core::merkle::cmr_iden]:
-    Source: 'crates/core/src/merkle.rs', lines 217:0-219:1
-    Visibility: public -/
-def merkle.cmr_iden : RustM (Array Std.U8 32#usize) := do
-  sha256.state_to_bytes merkle.CMR_IDEN_IV
-
-/-- [simplicity_core::merkle::cmr_injl]:
-    Source: 'crates/core/src/merkle.rs', lines 223:0-225:1
-    Visibility: public -/
-def merkle.cmr_injl
-  (child : Array Std.U8 32#usize) : RustM (Array Std.U8 32#usize) := do
-  let a ← sha256.compress_half merkle.CMR_INJL_IV child
-  sha256.state_to_bytes a
-
-/-- [simplicity_core::merkle::cmr_injr]:
-    Source: 'crates/core/src/merkle.rs', lines 229:0-231:1
-    Visibility: public -/
-def merkle.cmr_injr
-  (child : Array Std.U8 32#usize) : RustM (Array Std.U8 32#usize) := do
-  let a ← sha256.compress_half merkle.CMR_INJR_IV child
-  sha256.state_to_bytes a
-
-/-- [simplicity_core::merkle::cmr_take]:
-    Source: 'crates/core/src/merkle.rs', lines 235:0-237:1
-    Visibility: public -/
-def merkle.cmr_take
-  (child : Array Std.U8 32#usize) : RustM (Array Std.U8 32#usize) := do
-  let a ← sha256.compress_half merkle.CMR_TAKE_IV child
-  sha256.state_to_bytes a
-
-/-- [simplicity_core::merkle::cmr_drop]:
-    Source: 'crates/core/src/merkle.rs', lines 241:0-243:1
-    Visibility: public -/
-def merkle.cmr_drop
-  (child : Array Std.U8 32#usize) : RustM (Array Std.U8 32#usize) := do
-  let a ← sha256.compress_half merkle.CMR_DROP_IV child
-  sha256.state_to_bytes a
-
-/-- [simplicity_core::merkle::cmr_comp]:
-    Source: 'crates/core/src/merkle.rs', lines 247:0-249:1
-    Visibility: public -/
-def merkle.cmr_comp
-  (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize) :
-  RustM (Array Std.U8 32#usize)
-  := do
-  let a ← sha256.compress_2x32 merkle.CMR_COMP_IV left right
-  sha256.state_to_bytes a
-
-/-- [simplicity_core::merkle::cmr_case]:
-    Source: 'crates/core/src/merkle.rs', lines 253:0-255:1
-    Visibility: public -/
-def merkle.cmr_case
-  (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize) :
-  RustM (Array Std.U8 32#usize)
-  := do
-  let a ← sha256.compress_2x32 merkle.CMR_CASE_IV left right
-  sha256.state_to_bytes a
-
-/-- [simplicity_core::merkle::cmr_pair]:
-    Source: 'crates/core/src/merkle.rs', lines 259:0-261:1
-    Visibility: public -/
-def merkle.cmr_pair
-  (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize) :
-  RustM (Array Std.U8 32#usize)
-  := do
-  let a ← sha256.compress_2x32 merkle.CMR_PAIR_IV left right
-  sha256.state_to_bytes a
-
-/-- [simplicity_core::merkle::cmr_disconnect]:
-    Source: 'crates/core/src/merkle.rs', lines 265:0-267:1
-    Visibility: public -/
-def merkle.cmr_disconnect
-  (left : Array Std.U8 32#usize) : RustM (Array Std.U8 32#usize) := do
-  let a ← sha256.compress_half merkle.CMR_DISCONNECT_IV left
-  sha256.state_to_bytes a
-
-/-- [simplicity_core::merkle::cmr_witness]:
-    Source: 'crates/core/src/merkle.rs', lines 271:0-273:1
-    Visibility: public -/
-def merkle.cmr_witness : RustM (Array Std.U8 32#usize) := do
-  sha256.state_to_bytes merkle.CMR_WITNESS_IV
-
-/-- [simplicity_core::merkle::cmr_fail]:
-    Source: 'crates/core/src/merkle.rs', lines 277:0-279:1
-    Visibility: public -/
-def merkle.cmr_fail
-  (h1 : Array Std.U8 32#usize) (h2 : Array Std.U8 32#usize) :
-  RustM (Array Std.U8 32#usize)
-  := do
-  let a ← sha256.compress_2x32 merkle.CMR_FAIL_IV h1 h2
-  sha256.state_to_bytes a
-
-/-- [simplicity_core::sha256::compress_weight_then_32]: loop body 0:
-    Source: 'crates/core/src/sha256.rs', lines 193:4-196:5
-    Visibility: public -/
-@[rust_loop_body]
-def sha256.compress_weight_then_32_loop.body
-  (wb : Array Std.U8 8#usize) (left : Array Std.U8 32#usize) (i : Std.Usize) :
-  RustM (ControlFlow ((Array Std.U8 32#usize) × Std.Usize) (Array Std.U8
-    32#usize))
-  := do
-  if i < 8#usize
-  then
-    let i1 ← Array.index_usize wb i
-    let i2 ← 24#usize + i
-    let a ← Array.update left i2 i1
-    let i3 ← i + 1#usize
-    ok (cont (a, i3))
-  else ok (done left)
-
-/-- [simplicity_core::sha256::compress_weight_then_32]: loop 0:
-    Source: 'crates/core/src/sha256.rs', lines 193:4-196:5
-    Visibility: public -/
-@[rust_loop]
-def sha256.compress_weight_then_32_loop
-  (wb : Array Std.U8 8#usize) (left : Array Std.U8 32#usize) (i : Std.Usize) :
-  RustM (Array Std.U8 32#usize)
-  := do
-  loop
-    (fun (left1, i1) => sha256.compress_weight_then_32_loop.body wb left1 i1)
-    (left, i)
-
-/-- [simplicity_core::sha256::compress_weight_then_32]:
-    Source: 'crates/core/src/sha256.rs', lines 189:0-198:1
-    Visibility: public -/
-def sha256.compress_weight_then_32
-  (iv : Array Std.U32 8#usize) (weight : Std.U64)
-  (right : Array Std.U8 32#usize) :
-  RustM (Array Std.U32 8#usize)
-  := do
-  let wb ← core.num.U64.to_be_bytes weight
-  let left := Array.repeat 32#usize 0#u8
-  let left1 ← sha256.compress_weight_then_32_loop wb left 0#usize
-  sha256.compress_2x32 iv left1 right
-
-/-- [simplicity_core::merkle::cmr_jet]:
-    Source: 'crates/core/src/merkle.rs', lines 284:0-286:1
-    Visibility: public -/
-def merkle.cmr_jet
-  (weight_milli : Std.U64) (ihr : Array Std.U8 32#usize) :
-  RustM (Array Std.U8 32#usize)
-  := do
-  let a ← sha256.compress_weight_then_32 merkle.CMR_JET_IV weight_milli ihr
-  sha256.state_to_bytes a
-
-/-- [simplicity_core::merkle::imr_disconnect]:
-    Source: 'crates/core/src/merkle.rs', lines 290:0-292:1
-    Visibility: public -/
-def merkle.imr_disconnect
-  (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize) :
-  RustM (Array Std.U8 32#usize)
-  := do
-  let a ← sha256.compress_2x32 merkle.IMR_DISCONNECT_IV left right
-  sha256.state_to_bytes a
-
-/-- [simplicity_core::merkle::imr_witness]:
-    Source: 'crates/core/src/merkle.rs', lines 297:0-299:1
-    Visibility: public -/
-def merkle.imr_witness
-  (value_hash : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) :
-  RustM (Array Std.U8 32#usize)
-  := do
-  let a ← sha256.compress_2x32 merkle.IMR_WITNESS_IV value_hash b
-  sha256.state_to_bytes a
-
-/-- [simplicity_core::merkle::amr_iden]:
-    Source: 'crates/core/src/merkle.rs', lines 309:0-311:1
-    Visibility: public -/
-def merkle.amr_iden
-  (a : Array Std.U8 32#usize) : RustM (Array Std.U8 32#usize) := do
-  let a1 ← sha256.compress_half merkle.AMR_IDEN_IV a
-  sha256.state_to_bytes a1
-
-/-- [simplicity_core::merkle::amr_unit]:
-    Source: 'crates/core/src/merkle.rs', lines 315:0-317:1
-    Visibility: public -/
-def merkle.amr_unit
-  (a : Array Std.U8 32#usize) : RustM (Array Std.U8 32#usize) := do
-  let a1 ← sha256.compress_half merkle.AMR_UNIT_IV a
-  sha256.state_to_bytes a1
-
-/-- [simplicity_core::merkle::amr_injl]:
-    Source: 'crates/core/src/merkle.rs', lines 321:0-323:1
-    Visibility: public -/
-def merkle.amr_injl
-  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
-  (c : Array Std.U8 32#usize) (child : Array Std.U8 32#usize) :
-  RustM (Array Std.U8 32#usize)
-  := do
-  let a1 ← sha256.compress_2x32 merkle.AMR_INJL_IV a b
-  let a2 ← sha256.compress_2x32 a1 c child
-  sha256.state_to_bytes a2
-
-/-- [simplicity_core::merkle::amr_injr]:
-    Source: 'crates/core/src/merkle.rs', lines 327:0-329:1
-    Visibility: public -/
-def merkle.amr_injr
-  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
-  (c : Array Std.U8 32#usize) (child : Array Std.U8 32#usize) :
-  RustM (Array Std.U8 32#usize)
-  := do
-  let a1 ← sha256.compress_2x32 merkle.AMR_INJR_IV a b
-  let a2 ← sha256.compress_2x32 a1 c child
-  sha256.state_to_bytes a2
-
-/-- [simplicity_core::merkle::amr_take]:
-    Source: 'crates/core/src/merkle.rs', lines 333:0-335:1
-    Visibility: public -/
-def merkle.amr_take
-  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
-  (c : Array Std.U8 32#usize) (child : Array Std.U8 32#usize) :
-  RustM (Array Std.U8 32#usize)
-  := do
-  let a1 ← sha256.compress_2x32 merkle.AMR_TAKE_IV a b
-  let a2 ← sha256.compress_2x32 a1 c child
-  sha256.state_to_bytes a2
-
-/-- [simplicity_core::merkle::amr_drop]:
-    Source: 'crates/core/src/merkle.rs', lines 339:0-341:1
-    Visibility: public -/
-def merkle.amr_drop
-  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
-  (c : Array Std.U8 32#usize) (child : Array Std.U8 32#usize) :
-  RustM (Array Std.U8 32#usize)
-  := do
-  let a1 ← sha256.compress_2x32 merkle.AMR_DROP_IV a b
-  let a2 ← sha256.compress_2x32 a1 c child
-  sha256.state_to_bytes a2
-
-/-- [simplicity_core::merkle::amr_comp]:
-    Source: 'crates/core/src/merkle.rs', lines 345:0-354:1
-    Visibility: public -/
-def merkle.amr_comp
-  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
-  (c : Array Std.U8 32#usize) (left : Array Std.U8 32#usize)
-  (right : Array Std.U8 32#usize) :
-  RustM (Array Std.U8 32#usize)
-  := do
-  let a1 ← sha256.compress_half merkle.AMR_COMP_IV a
-  let s ← sha256.compress_2x32 a1 b c
-  let a2 ← sha256.compress_2x32 s left right
-  sha256.state_to_bytes a2
-
-/-- [simplicity_core::merkle::amr_case]:
-    Source: 'crates/core/src/merkle.rs', lines 358:0-368:1
-    Visibility: public -/
-def merkle.amr_case
-  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
-  (c : Array Std.U8 32#usize) (d : Array Std.U8 32#usize)
-  (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize) :
-  RustM (Array Std.U8 32#usize)
-  := do
-  let a1 ← sha256.compress_2x32 merkle.AMR_CASE_IV a b
-  let s ← sha256.compress_2x32 a1 c d
-  let a2 ← sha256.compress_2x32 s left right
-  sha256.state_to_bytes a2
-
-/-- [simplicity_core::merkle::amr_assertl]:
-    Source: 'crates/core/src/merkle.rs', lines 372:0-382:1
-    Visibility: public -/
-def merkle.amr_assertl
-  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
-  (c : Array Std.U8 32#usize) (d : Array Std.U8 32#usize)
-  (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize) :
-  RustM (Array Std.U8 32#usize)
-  := do
-  let a1 ← sha256.compress_2x32 merkle.AMR_ASSERTL_IV a b
-  let s ← sha256.compress_2x32 a1 c d
-  let a2 ← sha256.compress_2x32 s left right
-  sha256.state_to_bytes a2
-
-/-- [simplicity_core::merkle::amr_assertr]:
-    Source: 'crates/core/src/merkle.rs', lines 386:0-396:1
-    Visibility: public -/
-def merkle.amr_assertr
-  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
-  (c : Array Std.U8 32#usize) (d : Array Std.U8 32#usize)
-  (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize) :
-  RustM (Array Std.U8 32#usize)
-  := do
-  let a1 ← sha256.compress_2x32 merkle.AMR_ASSERTR_IV a b
-  let s ← sha256.compress_2x32 a1 c d
-  let a2 ← sha256.compress_2x32 s left right
-  sha256.state_to_bytes a2
-
-/-- [simplicity_core::merkle::amr_pair]:
-    Source: 'crates/core/src/merkle.rs', lines 400:0-409:1
-    Visibility: public -/
-def merkle.amr_pair
-  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
-  (c : Array Std.U8 32#usize) (left : Array Std.U8 32#usize)
-  (right : Array Std.U8 32#usize) :
-  RustM (Array Std.U8 32#usize)
-  := do
-  let a1 ← sha256.compress_half merkle.AMR_PAIR_IV a
-  let s ← sha256.compress_2x32 a1 b c
-  let a2 ← sha256.compress_2x32 s left right
-  sha256.state_to_bytes a2
-
-/-- [simplicity_core::merkle::amr_disconnect]:
-    Source: 'crates/core/src/merkle.rs', lines 414:0-424:1
-    Visibility: public -/
-def merkle.amr_disconnect
-  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
-  (c : Array Std.U8 32#usize) (d : Array Std.U8 32#usize)
-  (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize) :
-  RustM (Array Std.U8 32#usize)
-  := do
-  let a1 ← sha256.compress_2x32 merkle.AMR_DISCONNECT_IV a b
-  let s ← sha256.compress_2x32 a1 c d
-  let a2 ← sha256.compress_2x32 s left right
-  sha256.state_to_bytes a2
-
-/-- [simplicity_core::merkle::amr_witness]:
-    Source: 'crates/core/src/merkle.rs', lines 428:0-431:1
-    Visibility: public -/
-def merkle.amr_witness
-  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
-  (value_hash : Array Std.U8 32#usize) :
-  RustM (Array Std.U8 32#usize)
-  := do
-  let s ← sha256.compress_half merkle.AMR_WITNESS_IV a
-  let a1 ← sha256.compress_2x32 s b value_hash
-  sha256.state_to_bytes a1
-
-/-- [simplicity_core::merkle::amr_fail]:
-    Source: 'crates/core/src/merkle.rs', lines 435:0-437:1
-    Visibility: public -/
-def merkle.amr_fail
-  (h1 : Array Std.U8 32#usize) (h2 : Array Std.U8 32#usize) :
-  RustM (Array Std.U8 32#usize)
-  := do
-  let a ← sha256.compress_2x32 merkle.AMR_FAIL_IV h1 h2
-  sha256.state_to_bytes a
-
 /-- [simplicity_core::node::{impl core::clone::Clone for simplicity_core::node::Node}::clone]:
     Source: 'crates/core/src/node.rs', lines 97:9-97:14
     Visibility: public -/
@@ -17502,755 +23485,6 @@ def node.NodeError.Insts.CoreMarkerCopy : core.marker.Copy node.NodeError := {
   cloneCloneInst := node.NodeError.Insts.CoreCloneClone
 }
 
-/-- [simplicity_core::node::tmrs_abcd]:
-    Source: 'crates/core/src/node.rs', lines 200:0-222:1 -/
-def node.tmrs_abcd
-  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
-  (ty_len : Std.Usize) (a : Std.U32) (b : Std.U32) (c : Std.U32) (d : Std.U32)
-  (p : Std.U32) :
-  RustM (core.result.Result ((Array Std.U8 32#usize) × (Array Std.U8 32#usize)
-    × (Array Std.U8 32#usize) × (Array Std.U8 32#usize) × (Array Std.U8
-    32#usize)) node.NodeError)
-  := do
-  let r ← node.ty_tmrs tys tmrs ty_len a b
-  match r with
-  | core.result.Result.Ok t =>
-    let (ta, tb) := t
-    let r1 ← node.ty_tmrs tys tmrs ty_len c d
-    match r1 with
-    | core.result.Result.Ok t1 =>
-      let (tc, td) := t1
-      let r2 ← node.ty_tmrs tys tmrs ty_len p p
-      match r2 with
-      | core.result.Result.Ok p1 =>
-        let (tp, _) := p1
-        ok (core.result.Result.Ok (ta, tb, tc, td, tp))
-      | core.result.Result.Err e => ok (core.result.Result.Err e)
-    | core.result.Result.Err e => ok (core.result.Result.Err e)
-  | core.result.Result.Err e => ok (core.result.Result.Err e)
-
-/-- [simplicity_core::node::ty_expect_prod]:
-    Source: 'crates/core/src/node.rs', lines 242:0-254:1 -/
-def node.ty_expect_prod
-  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32)
-  (left : Std.U32) (right : Std.U32) :
-  RustM (core.result.Result Unit node.NodeError)
-  := do
-  let r ←
-    node.ty_split tys ty_len idx types.TY_PROD node.NodeError.TypeMismatch
-  match r with
-  | core.result.Result.Ok p =>
-    let (l, r1) := p
-    if l = left
-    then
-      if r1 = right
-      then ok (core.result.Result.Ok ())
-      else ok (core.result.Result.Err node.NodeError.TypeMismatch)
-    else ok (core.result.Result.Err node.NodeError.TypeMismatch)
-  | core.result.Result.Err e => ok (core.result.Result.Err e)
-
-/-- [simplicity_core::node::ty_case_split]:
-    Source: 'crates/core/src/node.rs', lines 257:0-266:1 -/
-def node.ty_case_split
-  (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
-  RustM (core.result.Result (Std.U32 × Std.U32 × Std.U32) node.NodeError)
-  := do
-  let r ←
-    node.ty_split tys ty_len idx types.TY_PROD node.NodeError.InvalidType
-  match r with
-  | core.result.Result.Ok lr =>
-    let (ab, c) := lr
-    let r1 ←
-      node.ty_split tys ty_len ab types.TY_SUM node.NodeError.InvalidType
-    match r1 with
-    | core.result.Result.Ok p =>
-      let (a, b) := p
-      ok (core.result.Result.Ok (a, b, c))
-    | core.result.Result.Err e => ok (core.result.Result.Err e)
-  | core.result.Result.Err e => ok (core.result.Result.Err e)
-
-/-- [simplicity_core::node::child]:
-    Source: 'crates/core/src/node.rs', lines 300:0-317:1 -/
-def node.child
-  (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
-  (node_len : Std.Usize) (idx : Std.U32) :
-  RustM (core.result.Result (node.Node × node.NodeRoots) node.NodeError)
-  := do
-  let i ← lift (UScalar.cast .Usize idx)
-  let i1 ← core.slice.Slice.len nodes
-  if node_len > i1
-  then ok (core.result.Result.Err node.NodeError.OutOfBounds)
-  else
-    let i2 ← core.slice.Slice.len roots
-    if node_len > i2
-    then ok (core.result.Result.Err node.NodeError.OutOfBounds)
-    else
-      if i >= node_len
-      then ok (core.result.Result.Err node.NodeError.InvalidChild)
-      else
-        if i >= i1
-        then ok (core.result.Result.Err node.NodeError.OutOfBounds)
-        else
-          if i >= i2
-          then ok (core.result.Result.Err node.NodeError.OutOfBounds)
-          else
-            let n ← Slice.index_usize nodes i
-            let nr ← Slice.index_usize roots i
-            ok (core.result.Result.Ok (n, nr))
-
-/-- [simplicity_core::node::node_push_iden]:
-    Source: 'crates/core/src/node.rs', lines 363:0-380:1
-    Visibility: public -/
-def node.node_push_iden
-  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
-  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
-  (node_len : Std.Usize) (a : Std.U32) :
-  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
-    (Slice node.NodeRoots) × Std.Usize)
-  := do
-  let r ← node.ty_tmrs tys tmrs ty_len a a
-  match r with
-  | core.result.Result.Ok t =>
-    let (ta, _) := t
-    let imr ← merkle.cmr_iden
-    let a1 ← merkle.amr_iden ta
-    let r1 ← node.mk_roots imr imr a1 ta ta
-    let node1 ← node.mk_node node.OP_IDEN 0#u32 0#u32 a a 0#u32
-    node.store_node nodes roots node_len node1 r1
-  | core.result.Result.Err e =>
-    ok (core.result.Result.Err e, nodes, roots, node_len)
-
-/-- [simplicity_core::node::node_push_unit]:
-    Source: 'crates/core/src/node.rs', lines 383:0-404:1
-    Visibility: public -/
-def node.node_push_unit
-  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
-  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
-  (node_len : Std.Usize) (a : Std.U32) (unit_ty : Std.U32) :
-  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
-    (Slice node.NodeRoots) × Std.Usize)
-  := do
-  let r ← node.ty_tmrs tys tmrs ty_len a unit_ty
-  match r with
-  | core.result.Result.Ok t =>
-    let (ta, tu) := t
-    let b ← node.ty_is_unit tys ty_len unit_ty
-    if b
-    then
-      let imr ← merkle.cmr_unit
-      let a1 ← merkle.amr_unit ta
-      let r1 ← node.mk_roots imr imr a1 ta tu
-      let node1 ← node.mk_node node.OP_UNIT 0#u32 0#u32 a unit_ty 0#u32
-      node.store_node nodes roots node_len node1 r1
-    else
-      ok (core.result.Result.Err node.NodeError.InvalidType, nodes, roots,
-        node_len)
-  | core.result.Result.Err e =>
-    ok (core.result.Result.Err e, nodes, roots, node_len)
-
-/-- [simplicity_core::node::node_push_injl]:
-    Source: 'crates/core/src/node.rs', lines 407:0-441:1
-    Visibility: public -/
-def node.node_push_injl
-  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
-  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
-  (node_len : Std.Usize) (t : Std.U32) (sum_ty : Std.U32) :
-  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
-    (Slice node.NodeRoots) × Std.Usize)
-  := do
-  let r ← node.child nodes roots node_len t
-  match r with
-  | core.result.Result.Ok c =>
-    let (nt, rt) := c
-    let r1 ←
-      node.ty_split tys ty_len sum_ty types.TY_SUM node.NodeError.InvalidType
-    match r1 with
-    | core.result.Result.Ok bc =>
-      let (b, c1) := bc
-      if b != nt.tgt_ty
-      then
-        ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes, roots,
-          node_len)
-      else
-        let r2 ← node.ty_tmrs tys tmrs ty_len nt.src_ty sum_ty
-        match r2 with
-        | core.result.Result.Ok t1 =>
-          let (ta, ts) := t1
-          let r3 ← node.ty_tmrs tys tmrs ty_len b c1
-          match r3 with
-          | core.result.Result.Ok t2 =>
-            let (tb, tc) := t2
-            let imr ← merkle.cmr_injl rt.imr
-            let amr ← merkle.amr_injl ta tb tc rt.amr
-            let a ← merkle.cmr_injl rt.cmr
-            let r4 ← node.mk_roots a imr amr ta ts
-            let node1 ←
-              node.mk_node node.OP_INJL t 0#u32 nt.src_ty sum_ty 0#u32
-            node.store_node nodes roots node_len node1 r4
-          | core.result.Result.Err e =>
-            ok (core.result.Result.Err e, nodes, roots, node_len)
-        | core.result.Result.Err e =>
-          ok (core.result.Result.Err e, nodes, roots, node_len)
-    | core.result.Result.Err e =>
-      ok (core.result.Result.Err e, nodes, roots, node_len)
-  | core.result.Result.Err e =>
-    ok (core.result.Result.Err e, nodes, roots, node_len)
-
-/-- [simplicity_core::node::node_push_injr]:
-    Source: 'crates/core/src/node.rs', lines 444:0-478:1
-    Visibility: public -/
-def node.node_push_injr
-  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
-  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
-  (node_len : Std.Usize) (t : Std.U32) (sum_ty : Std.U32) :
-  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
-    (Slice node.NodeRoots) × Std.Usize)
-  := do
-  let r ← node.child nodes roots node_len t
-  match r with
-  | core.result.Result.Ok c =>
-    let (nt, rt) := c
-    let r1 ←
-      node.ty_split tys ty_len sum_ty types.TY_SUM node.NodeError.InvalidType
-    match r1 with
-    | core.result.Result.Ok bc =>
-      let (b, c1) := bc
-      if c1 != nt.tgt_ty
-      then
-        ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes, roots,
-          node_len)
-      else
-        let r2 ← node.ty_tmrs tys tmrs ty_len nt.src_ty sum_ty
-        match r2 with
-        | core.result.Result.Ok t1 =>
-          let (ta, ts) := t1
-          let r3 ← node.ty_tmrs tys tmrs ty_len b c1
-          match r3 with
-          | core.result.Result.Ok t2 =>
-            let (tb, tc) := t2
-            let imr ← merkle.cmr_injr rt.imr
-            let amr ← merkle.amr_injr ta tb tc rt.amr
-            let a ← merkle.cmr_injr rt.cmr
-            let r4 ← node.mk_roots a imr amr ta ts
-            let node1 ←
-              node.mk_node node.OP_INJR t 0#u32 nt.src_ty sum_ty 0#u32
-            node.store_node nodes roots node_len node1 r4
-          | core.result.Result.Err e =>
-            ok (core.result.Result.Err e, nodes, roots, node_len)
-        | core.result.Result.Err e =>
-          ok (core.result.Result.Err e, nodes, roots, node_len)
-    | core.result.Result.Err e =>
-      ok (core.result.Result.Err e, nodes, roots, node_len)
-  | core.result.Result.Err e =>
-    ok (core.result.Result.Err e, nodes, roots, node_len)
-
-/-- [simplicity_core::node::node_push_take]:
-    Source: 'crates/core/src/node.rs', lines 481:0-515:1
-    Visibility: public -/
-def node.node_push_take
-  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
-  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
-  (node_len : Std.Usize) (t : Std.U32) (prod_ty : Std.U32) :
-  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
-    (Slice node.NodeRoots) × Std.Usize)
-  := do
-  let r ← node.child nodes roots node_len t
-  match r with
-  | core.result.Result.Ok c =>
-    let (nt, rt) := c
-    let r1 ←
-      node.ty_split tys ty_len prod_ty types.TY_PROD node.NodeError.InvalidType
-    match r1 with
-    | core.result.Result.Ok ab =>
-      let (a, b) := ab
-      if a != nt.src_ty
-      then
-        ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes, roots,
-          node_len)
-      else
-        let r2 ← node.ty_tmrs tys tmrs ty_len prod_ty nt.tgt_ty
-        match r2 with
-        | core.result.Result.Ok t1 =>
-          let (tp, tc) := t1
-          let r3 ← node.ty_tmrs tys tmrs ty_len a b
-          match r3 with
-          | core.result.Result.Ok t2 =>
-            let (ta, tb) := t2
-            let imr ← merkle.cmr_take rt.imr
-            let amr ← merkle.amr_take ta tb tc rt.amr
-            let a1 ← merkle.cmr_take rt.cmr
-            let r4 ← node.mk_roots a1 imr amr tp tc
-            let node1 ←
-              node.mk_node node.OP_TAKE t 0#u32 prod_ty nt.tgt_ty 0#u32
-            node.store_node nodes roots node_len node1 r4
-          | core.result.Result.Err e =>
-            ok (core.result.Result.Err e, nodes, roots, node_len)
-        | core.result.Result.Err e =>
-          ok (core.result.Result.Err e, nodes, roots, node_len)
-    | core.result.Result.Err e =>
-      ok (core.result.Result.Err e, nodes, roots, node_len)
-  | core.result.Result.Err e =>
-    ok (core.result.Result.Err e, nodes, roots, node_len)
-
-/-- [simplicity_core::node::node_push_drop]:
-    Source: 'crates/core/src/node.rs', lines 518:0-552:1
-    Visibility: public -/
-def node.node_push_drop
-  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
-  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
-  (node_len : Std.Usize) (t : Std.U32) (prod_ty : Std.U32) :
-  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
-    (Slice node.NodeRoots) × Std.Usize)
-  := do
-  let r ← node.child nodes roots node_len t
-  match r with
-  | core.result.Result.Ok c =>
-    let (nt, rt) := c
-    let r1 ←
-      node.ty_split tys ty_len prod_ty types.TY_PROD node.NodeError.InvalidType
-    match r1 with
-    | core.result.Result.Ok ab =>
-      let (a, b) := ab
-      if b != nt.src_ty
-      then
-        ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes, roots,
-          node_len)
-      else
-        let r2 ← node.ty_tmrs tys tmrs ty_len prod_ty nt.tgt_ty
-        match r2 with
-        | core.result.Result.Ok t1 =>
-          let (tp, tc) := t1
-          let r3 ← node.ty_tmrs tys tmrs ty_len a b
-          match r3 with
-          | core.result.Result.Ok t2 =>
-            let (ta, tb) := t2
-            let imr ← merkle.cmr_drop rt.imr
-            let amr ← merkle.amr_drop ta tb tc rt.amr
-            let a1 ← merkle.cmr_drop rt.cmr
-            let r4 ← node.mk_roots a1 imr amr tp tc
-            let node1 ←
-              node.mk_node node.OP_DROP t 0#u32 prod_ty nt.tgt_ty 0#u32
-            node.store_node nodes roots node_len node1 r4
-          | core.result.Result.Err e =>
-            ok (core.result.Result.Err e, nodes, roots, node_len)
-        | core.result.Result.Err e =>
-          ok (core.result.Result.Err e, nodes, roots, node_len)
-    | core.result.Result.Err e =>
-      ok (core.result.Result.Err e, nodes, roots, node_len)
-  | core.result.Result.Err e =>
-    ok (core.result.Result.Err e, nodes, roots, node_len)
-
-/-- [simplicity_core::node::node_push_comp]:
-    Source: 'crates/core/src/node.rs', lines 555:0-589:1
-    Visibility: public -/
-def node.node_push_comp
-  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
-  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
-  (node_len : Std.Usize) (s : Std.U32) (t : Std.U32) :
-  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
-    (Slice node.NodeRoots) × Std.Usize)
-  := do
-  let r ← node.child nodes roots node_len s
-  match r with
-  | core.result.Result.Ok c =>
-    let (ns, rs) := c
-    let r1 ← node.child nodes roots node_len t
-    match r1 with
-    | core.result.Result.Ok c1 =>
-      let (nt, rt) := c1
-      if ns.tgt_ty != nt.src_ty
-      then
-        ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes, roots,
-          node_len)
-      else
-        let r2 ← node.ty_tmrs tys tmrs ty_len ns.src_ty nt.tgt_ty
-        match r2 with
-        | core.result.Result.Ok t1 =>
-          let (ta, tc) := t1
-          let r3 ← node.ty_tmrs tys tmrs ty_len ns.tgt_ty ns.tgt_ty
-          match r3 with
-          | core.result.Result.Ok t2 =>
-            let (tb, _) := t2
-            let imr ← merkle.cmr_comp rs.imr rt.imr
-            let amr ← merkle.amr_comp ta tb tc rs.amr rt.amr
-            let a ← merkle.cmr_comp rs.cmr rt.cmr
-            let r4 ← node.mk_roots a imr amr ta tc
-            let node1 ←
-              node.mk_node node.OP_COMP s t ns.src_ty nt.tgt_ty 0#u32
-            node.store_node nodes roots node_len node1 r4
-          | core.result.Result.Err e =>
-            ok (core.result.Result.Err e, nodes, roots, node_len)
-        | core.result.Result.Err e =>
-          ok (core.result.Result.Err e, nodes, roots, node_len)
-    | core.result.Result.Err e =>
-      ok (core.result.Result.Err e, nodes, roots, node_len)
-  | core.result.Result.Err e =>
-    ok (core.result.Result.Err e, nodes, roots, node_len)
-
-/-- [simplicity_core::node::node_push_case]:
-    Source: 'crates/core/src/node.rs', lines 593:0-635:1
-    Visibility: public -/
-def node.node_push_case
-  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
-  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
-  (node_len : Std.Usize) (s : Std.U32) (t : Std.U32) (prod_ab_c : Std.U32) :
-  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
-    (Slice node.NodeRoots) × Std.Usize)
-  := do
-  let r ← node.child nodes roots node_len s
-  match r with
-  | core.result.Result.Ok c =>
-    let (ns, rs) := c
-    let r1 ← node.child nodes roots node_len t
-    match r1 with
-    | core.result.Result.Ok c1 =>
-      let (nt, rt) := c1
-      let r2 ← node.ty_case_split tys ty_len prod_ab_c
-      match r2 with
-      | core.result.Result.Ok abc =>
-        let (a, b, c2) := abc
-        let r3 ← node.ty_expect_prod tys ty_len ns.src_ty a c2
-        match r3 with
-        | core.result.Result.Ok _ =>
-          let r4 ← node.ty_expect_prod tys ty_len nt.src_ty b c2
-          match r4 with
-          | core.result.Result.Ok _ =>
-            if ns.tgt_ty != nt.tgt_ty
-            then
-              ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes,
-                roots, node_len)
-            else
-              let r5 ←
-                node.tmrs_abcd tys tmrs ty_len a b c2 ns.tgt_ty prod_ab_c
-              match r5 with
-              | core.result.Result.Ok t1 =>
-                let (ta, tb, tc, td, tp) := t1
-                let imr ← merkle.cmr_case rs.imr rt.imr
-                let amr ← merkle.amr_case ta tb tc td rs.amr rt.amr
-                let a1 ← merkle.cmr_case rs.cmr rt.cmr
-                let r6 ← node.mk_roots a1 imr amr tp td
-                let node1 ←
-                  node.mk_node node.OP_CASE s t prod_ab_c ns.tgt_ty 0#u32
-                node.store_node nodes roots node_len node1 r6
-              | core.result.Result.Err e =>
-                ok (core.result.Result.Err e, nodes, roots, node_len)
-          | core.result.Result.Err e =>
-            ok (core.result.Result.Err e, nodes, roots, node_len)
-        | core.result.Result.Err e =>
-          ok (core.result.Result.Err e, nodes, roots, node_len)
-      | core.result.Result.Err e =>
-        ok (core.result.Result.Err e, nodes, roots, node_len)
-    | core.result.Result.Err e =>
-      ok (core.result.Result.Err e, nodes, roots, node_len)
-  | core.result.Result.Err e =>
-    ok (core.result.Result.Err e, nodes, roots, node_len)
-
-/-- [simplicity_core::node::node_push_assertl]:
-    Source: 'crates/core/src/node.rs', lines 639:0-671:1
-    Visibility: public -/
-def node.node_push_assertl
-  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
-  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
-  (node_len : Std.Usize) (s : Std.U32) (cmr_r : Array Std.U8 32#usize)
-  (prod_ab_c : Std.U32) :
-  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
-    (Slice node.NodeRoots) × Std.Usize)
-  := do
-  let r ← node.child nodes roots node_len s
-  match r with
-  | core.result.Result.Ok c =>
-    let (ns, rs) := c
-    let r1 ← node.ty_case_split tys ty_len prod_ab_c
-    match r1 with
-    | core.result.Result.Ok abc =>
-      let (a, b, c1) := abc
-      let r2 ← node.ty_expect_prod tys ty_len ns.src_ty a c1
-      match r2 with
-      | core.result.Result.Ok _ =>
-        let r3 ← node.tmrs_abcd tys tmrs ty_len a b c1 ns.tgt_ty prod_ab_c
-        match r3 with
-        | core.result.Result.Ok t =>
-          let (ta, tb, tc, td, tp) := t
-          let imr ← merkle.cmr_case rs.imr cmr_r
-          let amr ← merkle.amr_assertl ta tb tc td rs.amr cmr_r
-          let a1 ← merkle.cmr_case rs.cmr cmr_r
-          let r4 ← node.mk_roots a1 imr amr tp td
-          let node1 ←
-            node.mk_node node.OP_ASSERTL s 0#u32 prod_ab_c ns.tgt_ty 0#u32
-          node.store_node nodes roots node_len node1 r4
-        | core.result.Result.Err e =>
-          ok (core.result.Result.Err e, nodes, roots, node_len)
-      | core.result.Result.Err e =>
-        ok (core.result.Result.Err e, nodes, roots, node_len)
-    | core.result.Result.Err e =>
-      ok (core.result.Result.Err e, nodes, roots, node_len)
-  | core.result.Result.Err e =>
-    ok (core.result.Result.Err e, nodes, roots, node_len)
-
-/-- [simplicity_core::node::node_push_assertr]:
-    Source: 'crates/core/src/node.rs', lines 675:0-707:1
-    Visibility: public -/
-def node.node_push_assertr
-  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
-  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
-  (node_len : Std.Usize) (cmr_l : Array Std.U8 32#usize) (t : Std.U32)
-  (prod_ab_c : Std.U32) :
-  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
-    (Slice node.NodeRoots) × Std.Usize)
-  := do
-  let r ← node.child nodes roots node_len t
-  match r with
-  | core.result.Result.Ok c =>
-    let (nt, rt) := c
-    let r1 ← node.ty_case_split tys ty_len prod_ab_c
-    match r1 with
-    | core.result.Result.Ok abc =>
-      let (a, b, c1) := abc
-      let r2 ← node.ty_expect_prod tys ty_len nt.src_ty b c1
-      match r2 with
-      | core.result.Result.Ok _ =>
-        let r3 ← node.tmrs_abcd tys tmrs ty_len a b c1 nt.tgt_ty prod_ab_c
-        match r3 with
-        | core.result.Result.Ok t1 =>
-          let (ta, tb, tc, td, tp) := t1
-          let imr ← merkle.cmr_case cmr_l rt.imr
-          let amr ← merkle.amr_assertr ta tb tc td cmr_l rt.amr
-          let a1 ← merkle.cmr_case cmr_l rt.cmr
-          let r4 ← node.mk_roots a1 imr amr tp td
-          let node1 ←
-            node.mk_node node.OP_ASSERTR 0#u32 t prod_ab_c nt.tgt_ty 0#u32
-          node.store_node nodes roots node_len node1 r4
-        | core.result.Result.Err e =>
-          ok (core.result.Result.Err e, nodes, roots, node_len)
-      | core.result.Result.Err e =>
-        ok (core.result.Result.Err e, nodes, roots, node_len)
-    | core.result.Result.Err e =>
-      ok (core.result.Result.Err e, nodes, roots, node_len)
-  | core.result.Result.Err e =>
-    ok (core.result.Result.Err e, nodes, roots, node_len)
-
-/-- [simplicity_core::node::node_push_pair]:
-    Source: 'crates/core/src/node.rs', lines 711:0-750:1
-    Visibility: public -/
-def node.node_push_pair
-  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
-  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
-  (node_len : Std.Usize) (s : Std.U32) (t : Std.U32) (prod_bc : Std.U32) :
-  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
-    (Slice node.NodeRoots) × Std.Usize)
-  := do
-  let r ← node.child nodes roots node_len s
-  match r with
-  | core.result.Result.Ok c =>
-    let (ns, rs) := c
-    let r1 ← node.child nodes roots node_len t
-    match r1 with
-    | core.result.Result.Ok c1 =>
-      let (nt, rt) := c1
-      let r2 ←
-        node.ty_split tys ty_len prod_bc types.TY_PROD
-          node.NodeError.InvalidType
-      match r2 with
-      | core.result.Result.Ok bc =>
-        let (b, c2) := bc
-        if ns.src_ty != nt.src_ty
-        then
-          ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes, roots,
-            node_len)
-        else
-          if b != ns.tgt_ty
-          then
-            ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes,
-              roots, node_len)
-          else
-            if c2 != nt.tgt_ty
-            then
-              ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes,
-                roots, node_len)
-            else
-              let r3 ← node.ty_tmrs tys tmrs ty_len ns.src_ty prod_bc
-              match r3 with
-              | core.result.Result.Ok t1 =>
-                let (ta, tp) := t1
-                let r4 ← node.ty_tmrs tys tmrs ty_len b c2
-                match r4 with
-                | core.result.Result.Ok t2 =>
-                  let (tb, tc) := t2
-                  let imr ← merkle.cmr_pair rs.imr rt.imr
-                  let amr ← merkle.amr_pair ta tb tc rs.amr rt.amr
-                  let a ← merkle.cmr_pair rs.cmr rt.cmr
-                  let r5 ← node.mk_roots a imr amr ta tp
-                  let node1 ←
-                    node.mk_node node.OP_PAIR s t ns.src_ty prod_bc 0#u32
-                  node.store_node nodes roots node_len node1 r5
-                | core.result.Result.Err e =>
-                  ok (core.result.Result.Err e, nodes, roots, node_len)
-              | core.result.Result.Err e =>
-                ok (core.result.Result.Err e, nodes, roots, node_len)
-      | core.result.Result.Err e =>
-        ok (core.result.Result.Err e, nodes, roots, node_len)
-    | core.result.Result.Err e =>
-      ok (core.result.Result.Err e, nodes, roots, node_len)
-  | core.result.Result.Err e =>
-    ok (core.result.Result.Err e, nodes, roots, node_len)
-
-/-- [simplicity_core::node::node_push_disconnect]:
-    Source: 'crates/core/src/node.rs', lines 755:0-801:1
-    Visibility: public -/
-def node.node_push_disconnect
-  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
-  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
-  (node_len : Std.Usize) (s : Std.U32) (t : Std.U32) (prod_bd : Std.U32) :
-  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
-    (Slice node.NodeRoots) × Std.Usize)
-  := do
-  let r ← node.child nodes roots node_len s
-  match r with
-  | core.result.Result.Ok c =>
-    let (ns, rs) := c
-    let r1 ← node.child nodes roots node_len t
-    match r1 with
-    | core.result.Result.Ok c1 =>
-      let (nt, rt) := c1
-      let r2 ←
-        node.ty_split tys ty_len prod_bd types.TY_PROD
-          node.NodeError.InvalidType
-      match r2 with
-      | core.result.Result.Ok bd =>
-        let (b, d) := bd
-        let r3 ←
-          node.ty_split tys ty_len ns.src_ty types.TY_PROD
-            node.NodeError.TypeMismatch
-        match r3 with
-        | core.result.Result.Ok wa =>
-          let (w, a) := wa
-          let b1 ← node.ty_is_word tys ty_len w 8#u32
-          if b1
-          then
-            let r4 ← node.ty_expect_prod tys ty_len ns.tgt_ty b nt.src_ty
-            match r4 with
-            | core.result.Result.Ok _ =>
-              if d != nt.tgt_ty
-              then
-                ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes,
-                  roots, node_len)
-              else
-                let r5 ←
-                  node.tmrs_abcd tys tmrs ty_len a b nt.src_ty d prod_bd
-                match r5 with
-                | core.result.Result.Ok t1 =>
-                  let (ta, tb, tc, td, tp) := t1
-                  let imr ← merkle.imr_disconnect rs.imr rt.imr
-                  let amr ← merkle.amr_disconnect ta tb tc td rs.amr rt.amr
-                  let a1 ← merkle.cmr_disconnect rs.cmr
-                  let r6 ← node.mk_roots a1 imr amr ta tp
-                  let node1 ←
-                    node.mk_node node.OP_DISCONNECT s t a prod_bd 0#u32
-                  node.store_node nodes roots node_len node1 r6
-                | core.result.Result.Err e =>
-                  ok (core.result.Result.Err e, nodes, roots, node_len)
-            | core.result.Result.Err e =>
-              ok (core.result.Result.Err e, nodes, roots, node_len)
-          else
-            ok (core.result.Result.Err node.NodeError.TypeMismatch, nodes,
-              roots, node_len)
-        | core.result.Result.Err e =>
-          ok (core.result.Result.Err e, nodes, roots, node_len)
-      | core.result.Result.Err e =>
-        ok (core.result.Result.Err e, nodes, roots, node_len)
-    | core.result.Result.Err e =>
-      ok (core.result.Result.Err e, nodes, roots, node_len)
-  | core.result.Result.Err e =>
-    ok (core.result.Result.Err e, nodes, roots, node_len)
-
-/-- [simplicity_core::node::node_push_witness]:
-    Source: 'crates/core/src/node.rs', lines 806:0-833:1
-    Visibility: public -/
-def node.node_push_witness
-  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
-  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
-  (node_len : Std.Usize) (src_ty : Std.U32) (tgt_ty : Std.U32)
-  (val_offset : Std.U32) (val_len : Std.U32)
-  (value_hash : Array Std.U8 32#usize) :
-  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
-    (Slice node.NodeRoots) × Std.Usize)
-  := do
-  let r ← node.ty_tmrs tys tmrs ty_len src_ty tgt_ty
-  match r with
-  | core.result.Result.Ok t =>
-    let (ta, tb) := t
-    let imr ← merkle.imr_witness value_hash tb
-    let a ← merkle.cmr_witness
-    let a1 ← merkle.amr_witness ta tb value_hash
-    let r1 ← node.mk_roots a imr a1 ta tb
-    let node1 ←
-      node.mk_node node.OP_WITNESS val_offset val_len src_ty tgt_ty 0#u32
-    node.store_node nodes roots node_len node1 r1
-  | core.result.Result.Err e =>
-    ok (core.result.Result.Err e, nodes, roots, node_len)
-
-/-- [simplicity_core::node::node_push_fail]:
-    Source: 'crates/core/src/node.rs', lines 837:0-857:1
-    Visibility: public -/
-def node.node_push_fail
-  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
-  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
-  (node_len : Std.Usize) (src_ty : Std.U32) (tgt_ty : Std.U32)
-  (h1 : Array Std.U8 32#usize) (h2 : Array Std.U8 32#usize) :
-  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
-    (Slice node.NodeRoots) × Std.Usize)
-  := do
-  let r ← node.ty_tmrs tys tmrs ty_len src_ty tgt_ty
-  match r with
-  | core.result.Result.Ok t =>
-    let (ta, tb) := t
-    let imr ← merkle.cmr_fail h1 h2
-    let a ← merkle.amr_fail h1 h2
-    let r1 ← node.mk_roots imr imr a ta tb
-    let node1 ← node.mk_node node.OP_FAIL 0#u32 0#u32 src_ty tgt_ty 0#u32
-    node.store_node nodes roots node_len node1 r1
-  | core.result.Result.Err e =>
-    ok (core.result.Result.Err e, nodes, roots, node_len)
-
-/-- [simplicity_core::node::node_push_word]:
-    Source: 'crates/core/src/node.rs', lines 863:0-886:1
-    Visibility: public -/
-def node.node_push_word
-  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
-  (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
-  (node_len : Std.Usize) (unit_ty : Std.U32) (word_ty : Std.U32) (n : Std.U32)
-  (bit_offset : Std.U32) (word_cmr : Array Std.U8 32#usize) :
-  RustM ((core.result.Result Std.U32 node.NodeError) × (Slice node.Node) ×
-    (Slice node.NodeRoots) × Std.Usize)
-  := do
-  let r ← node.ty_tmrs tys tmrs ty_len unit_ty word_ty
-  match r with
-  | core.result.Result.Ok t =>
-    let (tu, tw) := t
-    if n >= 32#u32
-    then
-      ok (core.result.Result.Err node.NodeError.InvalidType, nodes, roots,
-        node_len)
-    else
-      let b ← node.ty_is_unit tys ty_len unit_ty
-      if b
-      then
-        let b1 ← node.ty_is_word tys ty_len word_ty n
-        if b1
-        then
-          let r1 ← node.mk_roots word_cmr word_cmr word_cmr tu tw
-          let node1 ←
-            node.mk_node node.OP_WORD bit_offset 0#u32 unit_ty word_ty n
-          node.store_node nodes roots node_len node1 r1
-        else
-          ok (core.result.Result.Err node.NodeError.InvalidType, nodes, roots,
-            node_len)
-      else
-        ok (core.result.Result.Err node.NodeError.InvalidType, nodes, roots,
-          node_len)
-  | core.result.Result.Err e =>
-    ok (core.result.Result.Err e, nodes, roots, node_len)
-
 /-- [simplicity_core::sha256::bytes_to_state]: loop body 0:
     Source: 'crates/core/src/sha256.rs', lines 159:4-163:5
     Visibility: public -/
@@ -18298,11 +23532,6 @@ def sha256.bytes_to_state
   (bytes : Array Std.U8 32#usize) : RustM (Array Std.U32 8#usize) := do
   let out := Array.repeat 8#usize 0#u32
   sha256.bytes_to_state_loop bytes out 0#usize
-
-/-- [simplicity_core::types::MAX_CELLS]
-    Source: 'crates/core/src/types.rs', lines 36:0-36:39
-    Visibility: public -/
-@[global_simps, irreducible] def types.MAX_CELLS : Std.U32 := 2147483647#u32
 
 /-- [simplicity_core::types::{impl core::clone::Clone for simplicity_core::types::TyEntry}::clone]:
     Source: 'crates/core/src/types.rs', lines 41:9-41:14
@@ -18423,212 +23652,6 @@ impl_def types.TyError.Insts.CoreCmpPartialEqTyError : core.cmp.PartialEq
 def types.TyError.Insts.CoreCmpEq : core.cmp.Eq types.TyError := {
   PartialEqInst := types.TyError.Insts.CoreCmpPartialEqTyError
 }
-
-/-- [simplicity_core::types::max]:
-    Source: 'crates/core/src/types.rs', lines 75:0-77:1 -/
-def types.max (a : Std.U32) (b : Std.U32) : RustM Std.U32 := do
-  if a > b
-  then ok a
-  else ok b
-
-/-- [simplicity_core::types::get]:
-    Source: 'crates/core/src/types.rs', lines 81:0-93:1 -/
-def types.get
-  (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32)
-  (err : types.TyError) :
-  RustM (core.result.Result types.TyEntry types.TyError)
-  := do
-  let i ← lift (UScalar.cast .Usize idx)
-  let i1 ← core.slice.Slice.len tys
-  if len > i1
-  then ok (core.result.Result.Err types.TyError.OutOfBounds)
-  else
-    if i >= len
-    then ok (core.result.Result.Err err)
-    else
-      if i >= i1
-      then ok (core.result.Result.Err types.TyError.OutOfBounds)
-      else let te ← Slice.index_usize tys i
-           ok (core.result.Result.Ok te)
-
-/-- [simplicity_core::types::child_widths]:
-    Source: 'crates/core/src/types.rs', lines 96:0-106:1 -/
-def types.child_widths
-  (tys : Slice types.TyEntry) (len : Std.Usize) (left : Std.U32)
-  (right : Std.U32) :
-  RustM (core.result.Result (Std.U32 × Std.U32) types.TyError)
-  := do
-  let r ← types.get tys len left types.TyError.InvalidChild
-  match r with
-  | core.result.Result.Ok e =>
-    let r1 ← types.get tys len right types.TyError.InvalidChild
-    match r1 with
-    | core.result.Result.Ok e1 =>
-      ok (core.result.Result.Ok (e.bit_width, e1.bit_width))
-    | core.result.Result.Err e1 => ok (core.result.Result.Err e1)
-  | core.result.Result.Err e => ok (core.result.Result.Err e)
-
-/-- [simplicity_core::types::store]:
-    Source: 'crates/core/src/types.rs', lines 109:0-124:1 -/
-def types.store
-  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
-  (len : Std.Usize) (entry : types.TyEntry) (tmr : Array Std.U8 32#usize) :
-  RustM ((core.result.Result Std.U32 types.TyError) × (Slice types.TyEntry) ×
-    (Slice (Array Std.U8 32#usize)) × Std.Usize)
-  := do
-  let i ← core.slice.Slice.len tys
-  if len >= i
-  then
-    ok (core.result.Result.Err types.TyError.CapacityExceeded, tys, tmrs, len)
-  else
-    let i1 ← core.slice.Slice.len tmrs
-    if len >= i1
-    then
-      ok (core.result.Result.Err types.TyError.CapacityExceeded, tys, tmrs,
-        len)
-    else
-      let i2 ← lift (UScalar.cast .Usize core.num.U32.MAX)
-      if len > i2
-      then
-        ok (core.result.Result.Err types.TyError.CapacityExceeded, tys, tmrs,
-          len)
-      else
-        let tys1 ← Slice.update tys len entry
-        let tmrs1 ← Slice.update tmrs len tmr
-        let len1 ← len + 1#usize
-        let i3 ← lift (UScalar.cast .U32 len)
-        ok (core.result.Result.Ok i3, tys1, tmrs1, len1)
-
-/-- [simplicity_core::types::ty_unit_entry]:
-    Source: 'crates/core/src/types.rs', lines 128:0-135:1
-    Visibility: public -/
-def types.ty_unit_entry : RustM types.TyEntry := do
-  ok
-    { tag := types.TY_UNIT, left := 0#u32, right := 0#u32, bit_width := 0#u32 }
-
-/-- [simplicity_core::types::ty_sum_entry]:
-    Source: 'crates/core/src/types.rs', lines 138:0-161:1
-    Visibility: public -/
-def types.ty_sum_entry
-  (tys : Slice types.TyEntry) (len : Std.Usize) (left : Std.U32)
-  (right : Std.U32) :
-  RustM (core.result.Result types.TyEntry types.TyError)
-  := do
-  let r ← types.child_widths tys len left right
-  match r with
-  | core.result.Result.Ok w =>
-    let (lw, rw) := w
-    let i ← types.max lw rw
-    let o ← core.num.U32.checked_add i 1#u32
-    match o with
-    | core.option.Option.None =>
-      ok (core.result.Result.Err types.TyError.BitWidthOverflow)
-    | core.option.Option.Some w1 =>
-      if w1 > types.MAX_CELLS
-      then ok (core.result.Result.Err types.TyError.BitWidthOverflow)
-      else
-        ok (core.result.Result.Ok
-          { tag := types.TY_SUM, left, right, bit_width := w1 })
-  | core.result.Result.Err e => ok (core.result.Result.Err e)
-
-/-- [simplicity_core::types::ty_prod_entry]:
-    Source: 'crates/core/src/types.rs', lines 164:0-187:1
-    Visibility: public -/
-def types.ty_prod_entry
-  (tys : Slice types.TyEntry) (len : Std.Usize) (left : Std.U32)
-  (right : Std.U32) :
-  RustM (core.result.Result types.TyEntry types.TyError)
-  := do
-  let r ← types.child_widths tys len left right
-  match r with
-  | core.result.Result.Ok w =>
-    let (lw, rw) := w
-    let o ← core.num.U32.checked_add lw rw
-    match o with
-    | core.option.Option.None =>
-      ok (core.result.Result.Err types.TyError.BitWidthOverflow)
-    | core.option.Option.Some w1 =>
-      if w1 > types.MAX_CELLS
-      then ok (core.result.Result.Err types.TyError.BitWidthOverflow)
-      else
-        ok (core.result.Result.Ok
-          { tag := types.TY_PROD, left, right, bit_width := w1 })
-  | core.result.Result.Err e => ok (core.result.Result.Err e)
-
-/-- [simplicity_core::types::ty_push_unit]:
-    Source: 'crates/core/src/types.rs', lines 190:0-196:1
-    Visibility: public -/
-def types.ty_push_unit
-  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
-  (len : Std.Usize) :
-  RustM ((core.result.Result Std.U32 types.TyError) × (Slice types.TyEntry) ×
-    (Slice (Array Std.U8 32#usize)) × Std.Usize)
-  := do
-  let te ← types.ty_unit_entry
-  let a ← merkle.tmr_unit
-  types.store tys tmrs len te a
-
-/-- [simplicity_core::types::push_node]:
-    Source: 'crates/core/src/types.rs', lines 199:0-216:1 -/
-def types.push_node
-  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
-  (len : Std.Usize) (entry : types.TyEntry) :
-  RustM ((core.result.Result Std.U32 types.TyError) × (Slice types.TyEntry) ×
-    (Slice (Array Std.U8 32#usize)) × Std.Usize)
-  := do
-  let l ← lift (UScalar.cast .Usize entry.left)
-  let r ← lift (UScalar.cast .Usize entry.right)
-  let i ← core.slice.Slice.len tmrs
-  if l >= i
-  then
-    ok (core.result.Result.Err types.TyError.CapacityExceeded, tys, tmrs, len)
-  else
-    if r >= i
-    then
-      ok (core.result.Result.Err types.TyError.CapacityExceeded, tys, tmrs,
-        len)
-    else
-      let tmr ←
-        if entry.tag = types.TY_SUM
-        then
-          do
-          let a ← Slice.index_usize tmrs l
-          let a1 ← Slice.index_usize tmrs r
-          merkle.tmr_sum a a1
-        else
-          do
-          let a ← Slice.index_usize tmrs l
-          let a1 ← Slice.index_usize tmrs r
-          merkle.tmr_prod a a1
-      types.store tys tmrs len entry tmr
-
-/-- [simplicity_core::types::ty_push_sum]:
-    Source: 'crates/core/src/types.rs', lines 219:0-230:1
-    Visibility: public -/
-def types.ty_push_sum
-  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
-  (len : Std.Usize) (left : Std.U32) (right : Std.U32) :
-  RustM ((core.result.Result Std.U32 types.TyError) × (Slice types.TyEntry) ×
-    (Slice (Array Std.U8 32#usize)) × Std.Usize)
-  := do
-  let r ← types.ty_sum_entry tys len left right
-  match r with
-  | core.result.Result.Ok e => types.push_node tys tmrs len e
-  | core.result.Result.Err e => ok (core.result.Result.Err e, tys, tmrs, len)
-
-/-- [simplicity_core::types::ty_push_prod]:
-    Source: 'crates/core/src/types.rs', lines 233:0-244:1
-    Visibility: public -/
-def types.ty_push_prod
-  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
-  (len : Std.Usize) (left : Std.U32) (right : Std.U32) :
-  RustM ((core.result.Result Std.U32 types.TyError) × (Slice types.TyEntry) ×
-    (Slice (Array Std.U8 32#usize)) × Std.Usize)
-  := do
-  let r ← types.ty_prod_entry tys len left right
-  match r with
-  | core.result.Result.Ok e => types.push_node tys tmrs len e
-  | core.result.Result.Err e => ok (core.result.Result.Err e, tys, tmrs, len)
 
 /-- [simplicity_core::types::ty_bit_width]:
     Source: 'crates/core/src/types.rs', lines 247:0-253:1

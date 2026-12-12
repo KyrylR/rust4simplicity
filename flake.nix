@@ -18,6 +18,8 @@
         "simplicity_core::analysis"
         "simplicity_core::bit_machine"
         "simplicity_core::jets"
+        "simplicity_core::codec"
+        "simplicity_core::infer"
       ];
       extractionArgs = pkgs.lib.escapeShellArgs (
         pkgs.lib.concatMap (root: [ "--start-from" root ]) extractionRoots
