@@ -4,62 +4,46 @@ import SimplicityCore.Verification.JetsCells
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
 open RustM
-open SimplicityCore.Verification.Common
-open SimplicityCore.Verification.Sha256
+open SimplicityCore.Verification.Common SimplicityCore.Verification.Sha256
 
 namespace SimplicityCore.Verification.Jets.Secp
 
 open simplicity_core
 
+local macro "loop_triv " fn:ident body:ident " | " m:term " ; " tac:tacticSeq : tactic =>
+  `(tactic|
+    (unfold $fn
+     apply loop.spec_decr_nat (measure := $m) (inv := fun _ => True)
+     · intro x _; repeat' casesm Prod _ _
+       unfold $body; ($tac:tacticSeq)
+     · trivial))
+
 section Arith
 
 open jets.secp256k1_arith
-
 private abbrev U := Array Std.U32 8#usize
 private abbrev Wide := Array Std.U32 16#usize
 
 @[scoped step] theorem reverse_words_total (x : U) : reverse_words x ⦃ fun _ => True ⦄ := by unfold reverse_words; step*
 @[local step] theorem pick_total (bit : Std.U32) (x y : U) : pick bit x y ⦃ fun _ => True ⦄ := by
-  unfold pick; rw [u32_wrap_sub, bind_tc_ok]; unfold pick_loop
-  apply loop.spec_decr_nat (measure := fun (_, i) => 8 - i.val) (inv := fun _ => True)
-  · rintro ⟨_, _⟩ _; unfold pick_loop.body; step*
-  · trivial
+  unfold pick; rw [u32_wrap_sub, bind_tc_ok]; loop_triv pick_loop pick_loop.body | (fun (_, i) => 8 - i.val); step*
 @[local step] theorem add_total (x y : U) : add x y ⦃ fun _ => True ⦄ := by
-  unfold add add_loop
-  apply loop.spec_decr_nat (measure := fun (_, _, i) => 8 - i.val) (inv := fun _ => True)
-  · rintro ⟨_, _, _⟩ _; unfold add_loop.body; step*
-  · trivial
+  unfold add; loop_triv add_loop add_loop.body | (fun (_, _, i) => 8 - i.val); step*
 @[local step] private theorem equal_loop_total (x y : U) : equal_loop x y 0#u32 0#usize ⦃ fun _ => True ⦄ := by
-  unfold equal_loop
-  apply loop.spec_decr_nat (measure := fun (_, i) => 8 - i.val) (inv := fun _ => True)
-  · rintro ⟨_, _⟩ _; unfold equal_loop.body; step*
-  · trivial
+  loop_triv equal_loop equal_loop.body | (fun (_, i) => 8 - i.val); step*
 @[scoped step] theorem equal_total (x y : U) : equal x y ⦃ fun _ => True ⦄ := by unfold equal; step*
 @[local step] private theorem sub_loop_total (x y : U) : sub_loop x y ZERO 0#u32 0#usize ⦃ fun _ => True ⦄ := by
-  unfold sub_loop
-  apply loop.spec_decr_nat (measure := fun (_, _, i) => 8 - i.val) (inv := fun _ => True)
-  · rintro ⟨_, _, _⟩ _; unfold sub_loop.body; simp only [u64_wrap_sub, bind_tc_ok]; step*
-  · trivial
+  loop_triv sub_loop sub_loop.body | (fun (_, _, i) => 8 - i.val); simp only [u64_wrap_sub, bind_tc_ok]; step*
 @[scoped step] theorem sub_total (x y m : U) : sub x y m ⦃ fun _ => True ⦄ := by unfold sub; step*
 @[local step] theorem reduce_total (x : U) (top : Std.U32) (c : U) : reduce x top c ⦃ fun _ => True ⦄ := by unfold reduce; step*
 @[local step] theorem add_mod_total (x y c : U) : add_mod x y c ⦃ fun _ => True ⦄ := by unfold add_mod; step*
 @[local step] private theorem mac_seed_total (seed : U) (t : Wide) : mac_loop0 seed t 0#usize ⦃ fun _ => True ⦄ := by
-  unfold mac_loop0
-  apply loop.spec_decr_nat (measure := fun (_, i) => 8 - i.val) (inv := fun _ => True)
-  · rintro ⟨_, _⟩ _; unfold mac_loop0.body; step*
-  · trivial
+  loop_triv mac_loop0 mac_loop0.body | (fun (_, i) => 8 - i.val); step*
 @[local step] private theorem mac_inner_total (a b : U) (t : Wide) (i : Std.Usize) (hi : i.val < 8) :
     mac_loop1_loop0 a b t i 0#u32 0#usize ⦃ fun _ => True ⦄ := by
-  unfold mac_loop1_loop0
-  apply loop.spec_decr_nat (measure := fun (_, _, j) => 8 - j.val) (inv := fun _ => True)
-  · rintro ⟨_, _, _⟩ _; unfold mac_loop1_loop0.body; step*
-  · trivial
-@[local step] private theorem mac_rows_total (a b : U) (rows : Std.Usize) (t : Wide) :
-    mac_loop1 a b rows t 0#usize ⦃ fun _ => True ⦄ := by
-  unfold mac_loop1
-  apply loop.spec_decr_nat (measure := fun (_, i) => 8 - i.val) (inv := fun _ => True)
-  · rintro ⟨_, _⟩ _; unfold mac_loop1.body; step*
-  · trivial
+  loop_triv mac_loop1_loop0 mac_loop1_loop0.body | (fun (_, _, j) => 8 - j.val); step*
+@[local step] private theorem mac_rows_total (a b : U) (rows : Std.Usize) (t : Wide) : mac_loop1 a b rows t 0#usize ⦃ fun _ => True ⦄ := by
+  loop_triv mac_loop1 mac_loop1.body | (fun (_, i) => 8 - i.val); step*
 @[local step] theorem mac_total (seed a b : U) (rows : Std.Usize) : mac seed a b rows ⦃ fun _ => True ⦄ := by unfold mac; step*
 @[scoped step] theorem mul_wide_total (x y : U) : mul_wide x y ⦃ fun _ => True ⦄ := mac_total _ _ _ _
 @[local step] theorem lo_total (t : Wide) : lo t ⦃ fun _ => True ⦄ := by unfold lo; step*
@@ -91,16 +75,15 @@ private abbrev Wide := Array Std.U32 16#usize
 @[local step] theorem scalar_invert_total (x : U) : scalar_invert x ⦃ fun _ => True ⦄ := pow_mod_total x N_MINUS_TWO CN 5#usize
 @[local step] theorem scalar_is_zero_total (x : U) : scalar_is_zero x ⦃ fun _ => True ⦄ := by unfold scalar_is_zero; step*
 
-@[scoped step] theorem write_bit_wp (c : Slice Std.U8) (w : Std.U32) (b : Std.U8) :
-    jets.write_bit c w b ⦃ fun _ => True ⦄ := WP.exists_imp_spec (let ⟨_, _, h⟩ := write_bit_total c w b; ⟨_, h, trivial⟩)
-@[scoped step] theorem write_word_wp (c : Slice Std.U8) (w : Std.U32) (x : U) :
-    jets.write_u32s_8 c w x ⦃ fun _ => True ⦄ := WP.exists_imp_spec (let ⟨_, _, h⟩ := write_u32s_8_total c w x; ⟨_, h, trivial⟩)
-@[scoped step] theorem read_word_wp (c : Slice Std.U8) (r : Std.U32) :
-    jets.read_u32s_8 c r ⦃ fun _ => True ⦄ := WP.exists_imp_spec (let ⟨_, h⟩ := read_u32s_8_total c r; ⟨_, h, trivial⟩)
+@[scoped step] theorem write_bit_wp (c : Slice Std.U8) (w : Std.U32) (b : Std.U8) : jets.write_bit c w b ⦃ fun _ => True ⦄ :=
+  WP.exists_imp_spec (let ⟨_, _, h⟩ := write_bit_total c w b; ⟨_, h, trivial⟩)
+@[scoped step] theorem write_word_wp (c : Slice Std.U8) (w : Std.U32) (x : U) : jets.write_u32s_8 c w x ⦃ fun _ => True ⦄ :=
+  WP.exists_imp_spec (let ⟨_, _, h⟩ := write_u32s_8_total c w x; ⟨_, h, trivial⟩)
+@[scoped step] theorem read_word_wp (c : Slice Std.U8) (r : Std.U32) : jets.read_u32s_8 c r ⦃ fun _ => True ⦄ :=
+  WP.exists_imp_spec (let ⟨_, h⟩ := read_u32s_8_total c r; ⟨_, h, trivial⟩)
 @[local step] theorem write_result_total op (x y : U) c w : write_result op x y c w ⦃ fun _ => True ⦄ := by unfold write_result; step*
 
-theorem exec_secp_total (op : jets.catalog.SecpOp) (bits : Std.U32) (cells : Slice Std.U8)
-    (r w : Std.U32) : ∃ p, exec_secp op bits cells r w = ok p :=
+theorem exec_secp_total (op : jets.catalog.SecpOp) (bits : Std.U32) (cells : Slice Std.U8) (r w : Std.U32) : ∃ p, exec_secp op bits cells r w = ok p :=
   let ⟨_, he, _⟩ := WP.spec_imp_exists (show exec_secp op bits cells r w ⦃ fun _ => True ⦄ by unfold exec_secp; step*); ⟨_, he⟩
 
 end Arith
@@ -108,7 +91,6 @@ end Arith
 section Curve
 
 open jets.secp256k1_curve
-
 private abbrev LimbArray := Array Std.U32 8#usize
 private abbrev Point := LimbArray × LimbArray
 private abbrev Table := Array Point 8#usize
@@ -117,10 +99,7 @@ private abbrev Digits := Array Digit 129#usize
 private abbrev Block := Array Std.U8 64#usize
 
 local macro "curve_steps" : tactic =>
-  `(tactic| (step* <;> repeat' (
-    (first | split | casesm Jacobian, Prod _ _) <;>
-    (try simp only [bind_tc_ok, uncurry]) <;> step*)))
-
+  `(tactic| (step* <;> repeat' ((first | split | casesm Jacobian, Prod _ _) <;> (try simp only [bind_tc_ok, uncurry]) <;> step*)))
 local macro "curve_total " n:ident xs:ident* " => " fn:ident : command =>
   `(@[local step] theorem $n $xs* : $fn $xs* ⦃ fun _ => True ⦄ := by unfold $fn; curve_steps)
 
@@ -140,24 +119,15 @@ curve_total equiv_total a b => equiv
 curve_total rounded_product_total k g => rounded_product
 curve_total split_lambda_total k => split_lambda
 
-@[local step] private theorem wnaf_loop_total (gen sign : Bool) (s : LimbArray)
-    (radix : Std.U32) (out : Digits) (hr : 0 < radix.val) :
+@[local step] private theorem wnaf_loop_total (gen sign : Bool) (s : LimbArray) (radix : Std.U32) (out : Digits) (hr : 0 < radix.val) :
     wnaf_loop gen sign s radix out 0#u32 0#usize ⦃ fun _ => True ⦄ := by
-  unfold wnaf_loop
-  apply loop.spec_decr_nat (measure := fun (_, _, i) => 129 - i.val) (inv := fun _ => True)
-  · rintro ⟨_, _, _⟩ _; unfold wnaf_loop.body; simp only [u32_wrap_add, u32_wrap_sub, bind_tc_ok]; curve_steps <;> scalar_tac
-  · trivial
+  loop_triv wnaf_loop wnaf_loop.body | (fun (_, _, i) => 129 - i.val); simp only [u32_wrap_add, u32_wrap_sub, bind_tc_ok]; curve_steps <;> scalar_tac
 curve_total wnaf_total k gen => wnaf
 
-@[local step] private theorem odd_multiples_loop0_total (d p : Point) (z : LimbArray)
-    (t : Table) (rs : Array LimbArray 8#usize) :
+@[local step] private theorem odd_multiples_loop0_total (d p : Point) (z : LimbArray) (t : Table) (rs : Array LimbArray 8#usize) :
     odd_multiples_loop0 d p z t rs 1#usize ⦃ fun _ => True ⦄ := by
-  unfold odd_multiples_loop0
-  apply loop.spec_decr_nat (measure := fun (_, _, _, _, i) => 8 - i.val) (inv := fun _ => True)
-  · rintro ⟨_, _, _, _, _⟩ _; unfold odd_multiples_loop0.body; curve_steps
-  · trivial
-@[local step] private theorem odd_multiples_loop1_total (t : Table)
-    (rs : Array LimbArray 8#usize) (c : LimbArray) :
+  loop_triv odd_multiples_loop0 odd_multiples_loop0.body | (fun (_, _, _, _, i) => 8 - i.val); curve_steps
+@[local step] private theorem odd_multiples_loop1_total (t : Table) (rs : Array LimbArray 8#usize) (c : LimbArray) :
     odd_multiples_loop1 t rs c 7#usize ⦃ fun _ => True ⦄ := by
   unfold odd_multiples_loop1
   apply loop.spec_decr_nat (measure := fun (_, _, i) => i.val) (inv := fun (_, _, i) => i.val < 8)
@@ -174,8 +144,7 @@ curve_total add_digit_total r d t lam => add_digit
   · dsimp only; decide
 curve_total add_generator_total r d p z => add_generator
 
-@[local step] private theorem ecmult_loop_total (t : Table) (z : LimbArray)
-    (a b g h : Digits) (r : Jacobian) :
+@[local step] private theorem ecmult_loop_total (t : Table) (z : LimbArray) (a b g h : Digits) (r : Jacobian) :
     ecmult_loop t z a b g h r 129#usize ⦃ fun _ => True ⦄ := by
   unfold ecmult_loop
   apply loop.spec_decr_nat (measure := fun (_, i) => i.val) (inv := fun (_, i) => i.val ≤ 129)
@@ -184,10 +153,10 @@ curve_total add_generator_total r d p z => add_generator
 curve_total ecmult_total k a g => ecmult
 curve_total linear_verify_total k a g b => linear_verify
 
-@[local step] private theorem finalize_wp (s : LimbArray) (b : Block) (n : Std.U64) :
-    sha256.finalize s b n ⦃ fun _ => True ⦄ := WP.exists_imp_spec (let ⟨_, h⟩ := finalize_total s b n; ⟨_, h, trivial⟩)
-@[local step] private theorem tag_wp (tag : Slice Std.U8) :
-    sha256.bip340_tag tag ⦃ fun _ => True ⦄ := WP.exists_imp_spec (let ⟨_, h, _⟩ := bip340_tag_refines tag; ⟨_, h, trivial⟩)
+@[local step] private theorem finalize_wp (s : LimbArray) (b : Block) (n : Std.U64) : sha256.finalize s b n ⦃ fun _ => True ⦄ :=
+  WP.exists_imp_spec (let ⟨_, h⟩ := finalize_total s b n; ⟨_, h, trivial⟩)
+@[local step] private theorem tag_wp (tag : Slice Std.U8) : sha256.bip340_tag tag ⦃ fun _ => True ⦄ :=
+  WP.exists_imp_spec (let ⟨_, h, _⟩ := bip340_tag_refines tag; ⟨_, h, trivial⟩)
 
 curve_total bytes_total x => bytes
 curve_total swu_total t => swu
@@ -195,34 +164,25 @@ curve_total map_hashes_total a b => map_hashes
 
 @[local step] private theorem generation_hash_loop0_total (p : Array Std.U8 16#usize) (b : Block) :
     generation_hash_loop0 p b 0#usize ⦃ fun _ => True ⦄ := by
-  unfold generation_hash_loop0
-  apply loop.spec_decr_nat (measure := fun (_, i) => 16 - i.val) (inv := fun _ => True)
-  · rintro ⟨_, _⟩ _; unfold generation_hash_loop0.body; step*
-  · trivial
+  loop_triv generation_hash_loop0 generation_hash_loop0.body | (fun (_, i) => 16 - i.val); step*
 @[local step] private theorem generation_hash_loop1_total (k : Array Std.U8 32#usize) (b : Block) :
     generation_hash_loop1 k b 0#usize ⦃ fun _ => True ⦄ := by
-  unfold generation_hash_loop1
-  apply loop.spec_decr_nat (measure := fun (_, i) => 32 - i.val) (inv := fun _ => True)
-  · rintro ⟨_, _⟩ _; unfold generation_hash_loop1.body; step*
-  · trivial
+  loop_triv generation_hash_loop1 generation_hash_loop1.body | (fun (_, i) => 32 - i.val); step*
 curve_total generation_hash_total p k => generation_hash
 curve_total hash_to_curve_total k => hash_to_curve
 
 @[local step] private theorem challenge_loop_total (m : Array Std.U8 32#usize) (b : Block) :
     challenge_loop m b 0#usize ⦃ fun _ => True ⦄ := by
-  unfold challenge_loop
-  apply loop.spec_decr_nat (measure := fun (_, i) => 32 - i.val) (inv := fun _ => True)
-  · rintro ⟨_, _⟩ _; unfold challenge_loop.body; step*
-  · trivial
+  loop_triv challenge_loop challenge_loop.body | (fun (_, i) => 32 - i.val); step*
 curve_total challenge_total r pk m => challenge
 curve_total signature_hash_total m => signature_hash
 curve_total bip_0340_verify_total pk m r s => bip_0340_verify
 
-@[local step] private theorem read_bit_wp (c : Slice Std.U8) (r : Std.U32) :
-    jets.read_bit c r ⦃ fun _ => True ⦄ := WP.exists_imp_spec (let ⟨_, h⟩ := read_bit_total c r; ⟨_, h, trivial⟩)
+@[local step] private theorem read_bit_wp (c : Slice Std.U8) (r : Std.U32) : jets.read_bit c r ⦃ fun _ => True ⦄ :=
+  WP.exists_imp_spec (let ⟨_, h⟩ := read_bit_total c r; ⟨_, h, trivial⟩)
 set_option maxRecDepth 2048 in
-@[local step] private theorem read_block_wp (c : Slice Std.U8) (r : Std.U32) :
-    jets.read_bytes_64 c r ⦃ fun _ => True ⦄ := WP.exists_imp_spec (let ⟨_, h⟩ := read_bytes_64_total c r; ⟨_, h, trivial⟩)
+@[local step] private theorem read_block_wp (c : Slice Std.U8) (r : Std.U32) : jets.read_bytes_64 c r ⦃ fun _ => True ⦄ :=
+  WP.exists_imp_spec (let ⟨_, h⟩ := read_bytes_64_total c r; ⟨_, h, trivial⟩)
 
 curve_total raw_total c r => raw
 curve_total field_total c r => field
@@ -236,8 +196,7 @@ curve_total verify_total b => verify
 
 set_option maxRecDepth 2048 in
 set_option maxHeartbeats 1200000 in
-theorem exec_curve_total (cells : Slice Std.U8) (r w : Std.U32) (op : jets.catalog.CurveOp) :
-    ∃ p, exec_curve op cells r w = ok p :=
+theorem exec_curve_total (cells : Slice Std.U8) (r w : Std.U32) (op : jets.catalog.CurveOp) : ∃ p, exec_curve op cells r w = ok p :=
   let ⟨_, he, _⟩ := WP.spec_imp_exists (show exec_curve op cells r w ⦃ fun _ => True ⦄ by unfold exec_curve; curve_steps); ⟨_, he⟩
 
 end Curve
