@@ -701,3 +701,41 @@ bin-cosim tests="200": bin-setup
 # Build the annotated paper and print its PDF path without creating a result symlink.
 paper:
     nix build --no-update-lock-file .#paper --no-link --print-out-paths
+
+# Validate paper/doc links and verify deterministic, warning-free PDF compilation.
+paper-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    python3 docs/paper/check_links.py
+    hash_file() {
+        if command -v sha256sum >/dev/null 2>&1; then
+            sha256sum "$1" | awk '{print $1}'
+        else
+            shasum -a 256 "$1" | awk '{print $1}'
+        fi
+    }
+    first=$(nix build --no-update-lock-file .#paper --no-link --print-out-paths)
+    sha1=$(hash_file "$first")
+    rebuild_log=$(mktemp)
+    trap 'rm -f "$rebuild_log"' EXIT
+    if ! second=$(nix build --no-update-lock-file .#paper --no-link --print-out-paths --rebuild -L 2>"$rebuild_log"); then
+        cat "$rebuild_log" >&2
+        exit 1
+    fi
+    sha2=$(hash_file "$second")
+    if [ "$first" != "$second" ] || [ "$sha1" != "$sha2" ]; then
+        echo "error: non-deterministic paper build ($sha1 != $sha2)" >&2
+        exit 1
+    fi
+    if grep -q 'simplicity\.pdf>' "$rebuild_log"; then
+        grep 'simplicity\.pdf>' "$rebuild_log" >&2
+        echo "error: Typst emitted diagnostics during paper build" >&2
+        exit 1
+    fi
+    build_log=$(PAGER=cat nix log "$second" 2>/dev/null || true)
+    if [ -n "$build_log" ]; then
+        printf '%s\n' "$build_log" >&2
+        echo "error: Typst emitted diagnostics in Nix build log" >&2
+        exit 1
+    fi
+    printf 'paper ok: %s  %s\n' "$sha2" "$second"

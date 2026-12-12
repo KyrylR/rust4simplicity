@@ -11,6 +11,8 @@ For a worked example, follow the [five-minute audit](../../formal/README.md#five
 Run `just paper` from the repository root on Apple Silicon macOS. It prints the path to the
 PDF in the Nix store. With Nix alone, run `nix build --no-update-lock-file .#paper --no-link --print-out-paths`.
 Add `--rebuild` to the Nix command to recompile and check the result against the stored output.
+Run `just paper-check` to validate all Lean declaration links, excerpts, and Markdown links
+with [`check_links.py`](check_links.py) and verify a deterministic, warning-free rebuild.
 
 The flake pins Typst 0.15.1 and JuliaMono 0.63.2. Compilation uses no external Typst packages
 or system fonts. Appendix A reads [Ty.lean](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Ty.lean)
