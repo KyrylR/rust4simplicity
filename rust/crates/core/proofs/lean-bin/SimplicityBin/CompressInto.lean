@@ -222,8 +222,8 @@ theorem prehalf_body (s0 sf : ArmState) (h_s0_pc : r .PC s0 = entry_compress_hal
   all_goals simp only [memory_rules] at *
   all_goals simp (config := {maxSteps := 10000000, decide := true}) only [
     read_write_off_off, read_write_off_base, read_write_base_off, read_write_base_base,
-    read_write_sep hR, read_write_sep_a hR, 
-    rdn_wr_sep hIV, rdn_wr_sep_a hIV, rdn_wr_sep_b hIV, 
+    read_write_sep hR, read_write_sep_a hR,
+    rdn_wr_sep hIV, rdn_wr_sep_a hIV, rdn_wr_sep_b hIV,
     rdn_wr_disj hF, rdn_wr_disj_b hF,
     rd4_wr8_lo hF, rd4_wr8_hi hF, ldp_lo hIV.ha, ldp_lo_a hIV.ha, ldp_hi hIV.ha, ldp_hi_a hIV.ha,
     read_bytes_write_bytes_self,

@@ -27,7 +27,7 @@ index a3f710b..c0a13d6 100644
 +  | [sf:1, op21:2, 100111, N:1, o0:1, Rm:5, imms:6, Rn:5, Rd:5] =>
 +    DPI (Extract {sf, op21, N, o0, Rm, imms, Rn, Rd})
    | _ => none
- 
+
  /--
 diff --git a/Arm/Decode/DPI.lean b/Arm/Decode/DPI.lean
 index 0372da8..4b6f406 100644
@@ -36,7 +36,7 @@ index 0372da8..4b6f406 100644
 @@ -85,6 +85,23 @@ instance : ToString Move_wide_imm_cls where toString a := toString (repr a)
  def Move_wide_imm_cls.toBitVec32 (x : Move_wide_imm_cls) : BitVec 32 :=
    x.sf ++ x.opc ++ x._fixed ++ x.hw ++ x.imm16 ++ x.Rd
- 
+
 +structure Extract_cls where
 +  sf     : BitVec 1                -- [31:31]
 +  op21   : BitVec 2                -- [30:29]
@@ -64,7 +64,7 @@ index 0372da8..4b6f406 100644
 +  | Extract :
 +    Extract_cls → DataProcImmInst
  deriving DecidableEq, Repr
- 
+
  instance : ToString DataProcImmInst where toString a := toString (repr a)
 diff --git a/Arm/Exec.lean b/Arm/Exec.lean
 index 765a419..5317673 100644
@@ -76,7 +76,7 @@ index 765a419..5317673 100644
      DPI.exec_move_wide_imm i s
 +  | DPI (DataProcImmInst.Extract i) =>
 +    DPI.exec_extract i s
- 
+
    | BR (BranchInst.Compare_branch i) =>
      BR.exec_compare_branch i s
 diff --git a/Arm/Insts/DPI/Extract.lean b/Arm/Insts/DPI/Extract.lean
@@ -163,7 +163,7 @@ index 2298ad8..620d045 100644
  import Arm.Insts.DPI.Move_wide_imm
 +import Arm.Insts.DPI.Extract
  import Arm.Insts.CosimM
- 
+
  /-- List of functions to generate random instructions of the
 @@ -16,4 +17,5 @@ def DPI.rand : List (Cosim.CosimM (Option (BitVec 32))) :=
    DPI.Add_sub_imm_cls.rand ++

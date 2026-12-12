@@ -882,4 +882,3 @@ theorem compress_pre_satisfiable (H : Hash256) (block : Fin 64 â†’ BitVec 8) : â
       Hash256.wordToBytes_roundtrip]
 
 end SimplicityBin.SHA256
-

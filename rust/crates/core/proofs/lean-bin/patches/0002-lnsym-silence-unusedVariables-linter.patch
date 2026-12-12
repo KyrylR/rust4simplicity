@@ -19,6 +19,6 @@ index 534648d..121e112 100644
 +  -- hypotheses; silencing it keeps every proof body identical to upstream while
 +  -- letting downstream packages build with `lake build --wfail`.
 +  leanOptions := #[⟨`linter.unusedSimpArgs, false⟩, ⟨`linter.unusedVariables, false⟩]
- 
+
  lean_lib «Arm» where
    -- add library configuration options here

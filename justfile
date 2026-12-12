@@ -11,6 +11,8 @@ bin_dir := "rust/crates/core/proofs/lean-bin"
 bin_target := "aarch64-unknown-none-softfloat"
 bin_elf := "rust/target/bin-abi/simplicity-bin-abi.elf"
 bin_program := bin_dir / "SimplicityBin/Program/Sha256.lean"
+# Once the pin is verified, tell Lake this checkout carries local patches.
+bin_local_lnsym := '{"version":"1.3.0","packages":[{"name":"lnsym","type":"path","dir":".lake/packages/lnsym","inherited":false}]}'
 
 check:
     cargo fmt {{ cargo_args }} --all -- --check
@@ -325,9 +327,13 @@ bin-setup:
     #!/usr/bin/env bash
     set -euo pipefail
     cd {{ bin_dir }}
-    lake env true
     pkg=.lake/packages/lnsym
     pinned=$(python3 -I -c 'import json, sys; print(next(p["rev"] for p in json.load(sys.stdin)["packages"] if p["name"] == "lnsym"))' < lake-manifest.json)
+    if [ -d "$pkg/.git" ] && [ "$(git -C "$pkg" rev-parse HEAD)" = "$pinned" ]; then
+        lake --packages=<(echo '{{ bin_local_lnsym }}') env true
+    else
+        lake env true
+    fi
     if [ "$(git -C "$pkg" rev-parse HEAD)" != "$pinned" ]; then
         echo "error: $pkg is not at the pinned revision $pinned" >&2
         exit 1
@@ -336,7 +342,7 @@ bin-setup:
     git -C "$pkg" clean -fdq -e /.lake
     for p in patches/*.patch; do
         git -C "$pkg" apply --whitespace=nowarn "$PWD/$p"
-        echo "applied $p to lnsym@${pinned:0:12} (Lake reports this as local changes)"
+        echo "applied $p to lnsym@${pinned:0:12}"
     done
 
 # Track B gate: ELF sync, zero-warning build, kernel replay, instruction audit, kernel axiom audit.
@@ -345,14 +351,22 @@ bin-check: bin-sync bin-setup
     set -euo pipefail
     cd {{ bin_dir }}
 
-    lake build --wfail
+    patched_lake() {
+        lake --packages=<(echo '{{ bin_local_lnsym }}') "$@"
+    }
+    patched_lake build --wfail
     # Re-check every SimplicityBin.* and Spec declaration with the kernel from its .olean,
     # independently of the elaborator that produced it (catches skipped kernel checks).
-    lake env leanchecker --verbose SimplicityBin SimplicityCore.Spec
+    patched_lake env leanchecker --verbose SimplicityBin SimplicityCore.Spec
     # `Tools.Cosim` only runs in `bin-cosim`, on an AArch64 host; type-check it here.
-    lake build --wfail Tools.Audit Tools.Cosim
-    lake build audit
-    lake exe audit
+    patched_lake build --wfail Tools.Audit Tools.Cosim
+    # The audit runs on this host. Nix's macOS minimum predates Lean's bundled libraries.
+    if [[ "$OSTYPE" == darwin* ]]; then
+        MACOSX_DEPLOYMENT_TARGET=$(sw_vers -productVersion)
+        export MACOSX_DEPLOYMENT_TARGET
+    fi
+    patched_lake build --wfail audit
+    patched_lake exe audit
 
     # Kernel-level audit of every constant from SimplicityBin.* and the shared Spec:
     #   - no axioms or opaque definitions
@@ -363,12 +377,29 @@ bin-check: bin-sync bin-setup
     expected_mods=$(find SimplicityBin -name '*.lean' | sort | sed 's/\.lean$//; s|/|.|g')
     audit_code=$(cat <<'LEAN'
     import SimplicityBin
-    open Lean Elab Command in
+    open Lean Elab Command
+
+    -- Read dependencies from the checked expressions, including theorem and opaque bodies.
+    private def dependencies (info : ConstantInfo) : Array Name := Id.run do
+      let mut deps := info.type.getUsedConstants
+      if let some value := info.value? (allowOpaque := true) then
+        deps := deps ++ value.getUsedConstants
+      match info with
+      | .inductInfo i => deps := deps ++ i.all.toArray ++ i.ctors.toArray
+      | .ctorInfo c => deps := deps.push c.induct
+      | .recInfo r =>
+        deps := deps ++ r.all.toArray
+        for rule in r.rules do
+          deps := (deps.push rule.ctor) ++ rule.rhs.getUsedConstants
+      | _ => pure ()
+      return deps
+
     run_cmd do
-      let env ← getEnv
+      let env := (← getEnv).setExporting false
+      let kernel := env.toKernelEnv
       let allowed : List Name := [``propext, ``Classical.choice, ``Quot.sound]
-      let mut audited := 0
-      for (c, info) in env.constants.toList do
+      let mut roots := []
+      for (c, info) in kernel.constants.toList do
         let some idx := env.getModuleIdxFor? c | continue
         let m := env.header.moduleNames[idx.toNat]!
         unless (`SimplicityBin).isPrefixOf m || (`SimplicityCore.Spec).isPrefixOf m do continue
@@ -376,11 +407,36 @@ bin-check: bin-sync bin-setup
           throwError "{m}: forbidden axiom {c}"
         if info matches .opaqueInfo _ then
           throwError "{m}: forbidden opaque {c}"
-        for a in ← collectAxioms c do
-          unless allowed.contains a do
-            throwError "{m}: {c} depends on forbidden axiom {a}"
-        audited := audited + 1
-      IO.println s!"kernel audit passed: {audited} constants"
+        roots := c :: roots
+
+      -- Visit each declaration once. Keep reverse edges for the per-theorem reports.
+      let mut seen : Std.HashSet Name := {}
+      let mut users : Std.HashMap Name (List Name) := {}
+      let mut todo := roots
+      while let c :: rest := todo do
+        todo := rest
+        if seen.contains c then continue
+        seen := seen.insert c
+        let some info := kernel.find? c | throwError "missing declaration {c}"
+        if info matches .axiomInfo _ then
+          unless allowed.contains c do
+            throwError "forbidden reachable axiom {c}"
+        for dep in dependencies info do
+          users := users.alter dep fun cs => some (c :: cs.getD [])
+          todo := dep :: todo
+
+      let mut dependents : Array (Name × Std.HashSet Name) := #[]
+      for a in allowed do
+        let mut reached : Std.HashSet Name := {}
+        todo := [a]
+        while let c :: rest := todo do
+          todo := rest
+          if reached.contains c then continue
+          reached := reached.insert c
+          todo := users.getD c [] ++ todo
+        dependents := dependents.push (a, reached)
+      let axioms := allowed.filter seen.contains
+      IO.println s!"kernel audit passed: {roots.length} constants, {seen.size} reachable declarations, axioms {axioms} ⊆ {allowed}"
       for c in [``SimplicityBin.SHA256.ch_machine_code_correct,
                 ``SimplicityBin.SHA256.maj_machine_code_correct,
                 ``SimplicityBin.SHA256.bsig0_machine_code_correct,
@@ -533,15 +589,16 @@ bin-check: bin-sync bin-setup
                 ``SimplicityBin.Secp256k1Add.r4s_gej_equiv_pre_satisfiable,
                 ``SimplicityBin.Secp256k1Add.r4s_gej_ge_equiv_pre_satisfiable,
                 ``SimplicityBin.Secp256k1Add.all_branches] do
-        unless env.contains c do
+        unless seen.contains c do
           throwError "missing Track B theorem {c}"
-        IO.println s!"{c}: {← collectAxioms c}"
+        let used := dependents.filterMap fun (a, cs) => if cs.contains c then some a else none
+        IO.println s!"{c}: {used}"
       for m in env.header.moduleNames do
         if (`SimplicityBin).isPrefixOf m then
           IO.println s!"IMPORTED:{m}"
     LEAN
     )
-    audit_out=$(printf '%s\n' "$audit_code" | lake env lean --stdin 2>&1) || {
+    audit_out=$(printf '%s\n' "$audit_code" | patched_lake env lean --stdin 2>&1) || {
         printf '%s\n' "$audit_out" >&2
         exit 1
     }
