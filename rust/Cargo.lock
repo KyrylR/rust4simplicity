@@ -397,6 +397,24 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
+name = "rust4simplicity"
+version = "0.10.0"
+dependencies = [
+ "bitcoin",
+ "bitcoin_hashes 1.2.0",
+ "byteorder",
+ "elements",
+ "getrandom",
+ "ghost-cell",
+ "hex-conservative 1.3.0",
+ "logos",
+ "miniscript",
+ "serde",
+ "serde_json",
+ "simplicity-core",
+]
+
+[[package]]
 name = "rustc_version"
 version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -513,24 +531,6 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 [[package]]
 name = "simplicity-core"
 version = "0.1.0"
-
-[[package]]
-name = "simplicity-lang"
-version = "0.10.0"
-dependencies = [
- "bitcoin",
- "bitcoin_hashes 1.2.0",
- "byteorder",
- "elements",
- "getrandom",
- "ghost-cell",
- "hex-conservative 1.3.0",
- "logos",
- "miniscript",
- "serde",
- "serde_json",
- "simplicity-core",
-]
 
 [[package]]
 name = "slab"

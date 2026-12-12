@@ -1,8 +1,9 @@
 # rust4simplicity
 
-Dependency-free, `no_std`, `unsafe`-free Rust implementation of
-[Simplicity](https://simplicity-lang.org/), formally verified in Lean 4 against
-a single pure-`Init` mathematical specification (`SimplicityCore/Spec/`).
+The [`rust4simplicity`](rust/crates/simplicity) crate provides a safe Rust API
+for [Simplicity](https://simplicity-lang.org/). Its dependency-free, `no_std`
+engine, [`simplicity-core`](rust/crates/core), is formally verified in Lean 4
+against a single pure-`Init` mathematical specification (`SimplicityCore/Spec/`).
 
 ## Verification Tracks
 
@@ -28,7 +29,7 @@ push.
 | Path | Contents |
 | --- | --- |
 | `rust/crates/core` | `simplicity-core`: `no_std`, zero-dep, `unsafe`-free Rust (`sha256`, `merkle`, `types`, `node`, `analysis`, `jets`, `bit_machine`, `codec`, `infer`, `admission`, `prune`) |
-| `rust/crates/simplicity` | `simplicity-lang` 0.10.0 (import as `simplicity`), a safe Rust API for programs, jets, execution and policy backed by `simplicity-core`. The API layer is outside the extraction boundary. |
+| `rust/crates/simplicity` | `rust4simplicity` 0.10.0 (import as `simplicity`), a safe Rust API for programs, jets, execution and policy. The API layer is outside the extraction boundary. |
 | `rust/crates/core/proofs/lean` | Lean 4 project: pure-`Init` `Spec/`, generated `Extraction/`, handwritten `Verification/` |
 | `flake.nix` | Dev shell and the `hax-lean` extraction wrapper |
 | `formal/README.md` | Toolchain pins, Track A vs. Track B TCB boundaries, and deliberate arithmetic hardenings |
@@ -89,6 +90,9 @@ analysis, bit_machine, jets, jets::tx, jets::bitcoin, jets::elements, codec,
 infer, admission, prune}`.
 
 ## Usage
+
+Add `rust4simplicity = "0.10.0"` to `[dependencies]` and keep imports such as
+`use simplicity::BitMachine;`. Both crates support Rust 1.88 or later.
 
 On Apple Silicon macOS with Nix:
 

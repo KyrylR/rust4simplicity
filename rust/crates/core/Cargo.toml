@@ -1,12 +1,19 @@
 [package]
+# Hax derives the SimplicityCore Lean namespace from the package name.
 name = "simplicity-core"
 version.workspace = true
 edition.workspace = true
-publish.workspace = true
+rust-version.workspace = true
+publish = true
 license.workspace = true
-description = "Pure-Rust core of rust4simplicity, extracted to Lean 4 with Hax and Aeneas"
+repository.workspace = true
+description = "Dependency-free Simplicity interpreter and jets verified in Lean 4"
+keywords = ["simplicity", "bitcoin", "elements", "no-std", "formal-verification"]
+categories = ["no-std", "no-std::no-alloc", "cryptography::cryptocurrencies"]
+include = ["/src/**", "/README.md", "/LICENSES/*.txt"]
 
-[dependencies]
+[lib]
+name = "simplicity_core"
 
 [lints.rust]
 unsafe_code = "forbid"
