@@ -46,8 +46,7 @@ private theorem Reports.empty (m : Bytes) : Reports m m (fun _ _ => False) :=
 
 private theorem Reports.append {m n o : Bytes} {e f : Events}
     (a : Reports m n e) (b : Reports n o f) : Reports m o (fun i j => e i j ∨ f i j) := by
-  obtain ⟨h,p⟩ := a
-  obtain ⟨k,q⟩ := b
+  obtain ⟨h,p⟩ := a; obtain ⟨k,q⟩ := b
   exact ⟨k.trans h,fun i hi j => (q i (by rwa [h]) j).trans
     ((or_congr_left (p i hi j)).trans or_assoc)⟩
 
@@ -59,8 +58,8 @@ theorem Reports.exactly {e : Events} (h : Reports m m' e)
     (zero : ∀ i (hi : i < m.length), m.val[i] = 0#u8) (i : Nat) (hi : i < m.length) (j : Nat) :
     (m'.val[i]?.getD 0#u8).val.testBit j = true ↔ e i j := by
   obtain ⟨len,bits⟩ := h
-  have hi' : i < m'.length := len ▸ hi
-  rw [List.getElem?_eq_getElem hi',Option.getD_some,bits i hi,zero i hi]
+  rw [List.getElem?_eq_getElem (by change i < m'.length; rw [len]; exact hi),
+    Option.getD_some,bits i hi,zero i hi]
   simp only [show (0#u8).val = 0 from rfl,Nat.zero_testBit,Bool.false_eq_true,false_or]
 
 theorem check_coverage_on_trace {e : Events} (h : Reports m m' e)
@@ -71,57 +70,45 @@ theorem check_coverage_on_trace {e : Events} (h : Reports m m' e)
         ((ns.val[i]?).map node.Node.op = some node.OP_CASE → e i 1 ∧ e i 2) := by
   rw [Admission.check_coverage_refines,Admission.Coverage,and_iff_right hn,
     and_iff_right (hm.trans h.choose.ge)]
-  unfold Simplicity.Admission.CheckAll Simplicity.Admission.covered
-  apply forall_congr'
-  intro i
-  apply forall_congr'
-  intro hi
-  simp only [h.exactly zero i (hi.trans_le hm)]
+  exact forall_congr' fun i => forall_congr' fun hi => by
+    simp only [Simplicity.Admission.covered,
+      h.exactly zero i (hi.trans_le hm)]
 
 theorem record_visit_refines (run : bit_machine.record_visit ns idx c rf len m = ok m') :
     Reports m m' (visit ns idx c rf len) := by
   simp only [bit_machine.record_visit,lift,slice_len_ok,bind_tc_ok,ge_iff_le,UScalar.le_equiv,
     Slice.len_val,U32.cast_Usize_val_eq] at run
   split at run
-  · rename_i hm
-    cases run
-    exact ⟨rfl,fun i hi j => by simp [visit,show i ≠ idx.val by omega]⟩
+  · rename_i hm; cases run; exact ⟨rfl,fun i hi j => by simp [visit,show i ≠ idx.val by omega]⟩
   rename_i hm
   split at run
-  · rename_i hn
-    cases run
-    exact ⟨rfl,fun i hi j => by simp [visit,List.getElem?_eq_none hn]⟩
+  · rename_i hn; cases run; exact ⟨rfl,fun i hi j => by simp [visit,List.getElem?_eq_none hn]⟩
   rename_i hn
-  have hi := Nat.lt_of_not_ge hn
-  have hv := Nat.lt_of_not_ge hm
-  have hx := U32.cast_Usize_val_eq idx
+  have hi := Nat.lt_of_not_ge hn; have hv := Nat.lt_of_not_ge hm; have hx := U32.cast_Usize_val_eq idx
   simp only [slice_index_eq ns hx hi,slice_index_eq m hx hv,bind_tc_ok] at run
   obtain ⟨v,ev,run⟩ := bind_success run
   have vf : v.val = flags ns.val[idx.val] c rf len := by
     unfold flags
     split at ev <;> rename_i h <;> simp only [h,↓reduceIte]
-    · obtain ⟨r,hr⟩ := top_total rf len
-      rw [hr,bind_tc_ok] at ev
-      rw [hr]
+    · obtain ⟨r,hr⟩ := top_total rf len; simp only [hr,bind_tc_ok] at ev ⊢
       cases r with
-      | Err _ => cases ev; unfold admission.VISIT_EXEC; rfl
+      | Err _ => cases ev; dsimp only; unfold admission.VISIT_EXEC; decide
       | Ok f =>
-        obtain ⟨z,hz⟩ := get_bit_total c f.cursor
-        simp only [hz,bind_tc_ok] at ev ⊢
+        obtain ⟨z,hz⟩ := get_bit_total c f.cursor; simp only [hz,bind_tc_ok] at ev ⊢
         cases z with
-        | Err _ => cases ev; unfold admission.VISIT_EXEC; rfl
+        | Err _ => cases ev; dsimp only; unfold admission.VISIT_EXEC; decide
         | Ok bit =>
           dsimp only at ev ⊢
           split at ev <;> rename_i hb <;> simp only [hb,↓reduceIte,bind_tc_ok] at ev ⊢ <;>
-            cases ev <;> simp only [admission.VISIT_EXEC,admission.VISIT_LEFT,admission.VISIT_RIGHT] <;> rfl
-    · cases ev; unfold admission.VISIT_EXEC; rfl
-  rw [slice_update_ok m _ _ (hx.symm ▸ hv)] at run
-  cases run
+            cases ev
+          · unfold admission.VISIT_EXEC admission.VISIT_LEFT; decide
+          · unfold admission.VISIT_EXEC admission.VISIT_RIGHT; decide
+    · cases ev; unfold admission.VISIT_EXEC; decide
+  rw [slice_update_ok m _ _ (hx.symm ▸ hv)] at run; cases run
   refine ⟨Slice.set_length ..,fun i _ j => ?_⟩
   simp only [visit,Slice.set_val_eq,hx,List.getElem?_eq_getElem hi,Option.some.injEq,exists_eq_left']
   by_cases h : i = idx.val
-  · subst i
-    simp [UScalar.val_or,vf,Nat.testBit_or]
+  · subst i; simp [UScalar.val_or,vf,Nat.testBit_or]
   · simp [h,Ne.symm h]
 
 abbrev Status := core.result.Result Unit ExecError
@@ -180,65 +167,53 @@ theorem tracked_loop_trace {wf : Frames} {cs : Stack} {regs : Regs} {n : Std.U32
     rw [bit_machine.run_tracked_loop,loop.eq_1] at run
     simp only [bit_machine.run_tracked_loop.body.eq_def profile _ _ _ _ _ _ _ c rf wf cs m regs n] at run
     by_cases hs : regs.stack_len > 0#u32
-    case neg =>
-      rw [if_neg hs] at run
-      cases run
-      refine ⟨_,.stop ?_,?_⟩
-      · simp [driver,bit_machine.run_loop.body,hs]
-      · simp only [observed,hs,↓reduceIte]; exact Reports.empty _
-    rw [if_pos hs] at run
-    by_cases hn : n = 0#u32
-    · rw [if_pos hn] at run
-      cases run
-      refine ⟨_,.stop ?_,?_⟩
-      · simp only [driver,bit_machine.run_loop.body,hs,hn,↓reduceIte]
-      · simp only [observed,hs,hn,↓reduceIte]; exact Reports.empty _
-    have pos : 0 < n.val := Nat.pos_of_ne_zero (fun he => hn (UScalar.eq_of_val_eq he))
-    obtain ⟨k,hk,vk⟩ := u32_sub_ok (x := n) (y := 1#u32) pos
-    obtain ⟨i,hi,vi⟩ := u32_sub_ok (x := regs.stack_len) (y := 1#u32) hs
-    change i.val = regs.stack_len.val-1 at vi
-    change k.val = n.val-1 at vk
-    simp only [hn,↓reduceIte,hk,hi,bind_tc_ok,lift,slice_len_ok,ge_iff_le,
-      UScalar.le_equiv,U32.cast_Usize_val_eq,Slice.len_val] at run
-    by_cases h : cs.length ≤ i.val
-    · rw [if_pos h] at run
-      cases run
-      refine ⟨_,.stop ?_,?_⟩
-      · simp only [driver,bit_machine.run_loop.body,hs,hn,↓reduceIte,hk,hi,bind_tc_ok,
-          lift,slice_len_ok,ge_iff_le,UScalar.le_equiv,U32.cast_Usize_val_eq,Slice.len_val,h]
-      · simp only [observed,hs,hn,↓reduceIte,← vi,List.getElem?_eq_none h]
-        exact Reports.empty _
-    have hit := Nat.lt_of_not_ge h
-    have atStep := slice_index_eq cs (U32.cast_Usize_val_eq i) hit
-    let s := cs.val[i.val]
-    have obs : observed nodes (c,rf,wf,cs,regs,n) = dispatch nodes c rf regs.read_len s := by
-      simp only [observed,hs,hn,↓reduceIte,← vi,List.getElem?_eq_getElem hit,s]
-    obtain ⟨mid,hm,_⟩ := WP.spec_imp_exists (record_visit_total nodes s.arg c rf regs.read_len m)
-    let m1 := if s.tag = bit_machine.STEP_GOTO then mid else m
-    have ev : (if s.tag = bit_machine.STEP_GOTO then
-        bit_machine.record_visit nodes s.arg c rf regs.read_len m else ok m) = ok m1 := by
-      unfold m1; split <;> first | exact hm | rfl
-    clear_value m1
-    have reports := dispatch_refines s ev
-    rw [← obs] at reports
-    obtain ⟨r,d,a,b,t,g,step⟩ := exec_step_total profile tys tl nodes roots nl wit word c rf wf cs
-      { regs with stack_len := i } s
-    dsimp only [s] at ev step
-    simp only [h,↓reduceIte,atStep,bind_tc_ok,ev,step,Std.uncurry] at run
-    cases r with
-    | Err _ =>
-      cases run
-      refine ⟨_,.stop ?_,reports⟩
-      simp only [driver,bit_machine.run_loop.body,hs,hn,↓reduceIte,hk,hi,bind_tc_ok,
-        lift,slice_len_ok,ge_iff_le,UScalar.le_equiv,U32.cast_Usize_val_eq,Slice.len_val,h,
-        atStep,step,Std.uncurry]
-    | Ok _ =>
-      obtain ⟨e,trace,rest⟩ := ih k (show k.val < n.val by omega) (c := d) (rf := a)
-        (wf := b) (cs := t) (m := m1) (regs := g) run
-      refine ⟨_,.next ?_ trace,reports.append rest⟩
-      simp only [driver,bit_machine.run_loop.body,hs,hn,↓reduceIte,hk,hi,bind_tc_ok,
-        lift,slice_len_ok,ge_iff_le,UScalar.le_equiv,U32.cast_Usize_val_eq,Slice.len_val,h,
-        atStep,step,Std.uncurry]
+    · rw [if_pos hs] at run
+      by_cases hn : n = 0#u32
+      · rw [if_pos hn] at run; cases run
+        exact ⟨_,.stop (by simp only [driver,bit_machine.run_loop.body,hs,hn,↓reduceIte]),
+          by simp only [observed,hs,hn,↓reduceIte]; exact Reports.empty _⟩
+      have hn_pos : 0 < n.val := Nat.pos_of_ne_zero fun he => hn (UScalar.eq_of_val_eq he)
+      obtain ⟨k,hk,vk⟩ := u32_sub_ok (x := n) (y := 1#u32) hn_pos
+      obtain ⟨i,hi,vi⟩ := u32_sub_ok (x := regs.stack_len) (y := 1#u32) hs
+      change i.val = regs.stack_len.val - 1 at vi; change k.val = n.val - 1 at vk
+      simp only [hn,↓reduceIte,hk,hi,bind_tc_ok,lift,slice_len_ok,ge_iff_le,
+        UScalar.le_equiv,U32.cast_Usize_val_eq,Slice.len_val] at run
+      by_cases h : cs.length ≤ i.val
+      · rw [if_pos h] at run; cases run
+        exact ⟨_,.stop (by simp only [driver,bit_machine.run_loop.body,hs,hn,↓reduceIte,hk,hi,
+            bind_tc_ok,lift,slice_len_ok,ge_iff_le,UScalar.le_equiv,U32.cast_Usize_val_eq,Slice.len_val,h]),
+          by simp only [observed,hs,hn,↓reduceIte,← vi,List.getElem?_eq_none h]; exact Reports.empty _⟩
+      have hit := Nat.lt_of_not_ge h
+      have atStep := slice_index_eq cs (U32.cast_Usize_val_eq i) hit
+      let s := cs.val[i.val]
+      have obs : observed nodes (c,rf,wf,cs,regs,n) = dispatch nodes c rf regs.read_len s := by
+        simp only [observed,hs,hn,↓reduceIte,← vi,List.getElem?_eq_getElem hit,s]
+      obtain ⟨mid,hm,_⟩ := WP.spec_imp_exists (record_visit_total nodes s.arg c rf regs.read_len m)
+      let m1 := if s.tag = bit_machine.STEP_GOTO then mid else m
+      have ev : (if s.tag = bit_machine.STEP_GOTO then
+          bit_machine.record_visit nodes s.arg c rf regs.read_len m else ok m) = ok m1 := by
+        unfold m1; split <;> first | exact hm | rfl
+      clear_value m1
+      have reports := obs ▸ dispatch_refines s ev
+      obtain ⟨r,d,a,b,t,g,step⟩ := exec_step_total profile tys tl nodes roots nl wit word c rf wf cs
+        { regs with stack_len := i } s
+      dsimp only [s] at ev step
+      simp only [h,↓reduceIte,atStep,bind_tc_ok,ev,step,Std.uncurry] at run
+      cases r with
+      | Err e =>
+        cases run
+        exact ⟨_,.stop (by simp only [driver,bit_machine.run_loop.body,hs,hn,↓reduceIte,hk,hi,bind_tc_ok,
+          lift,slice_len_ok,ge_iff_le,UScalar.le_equiv,U32.cast_Usize_val_eq,Slice.len_val,h,
+          atStep,step,Std.uncurry]),reports⟩
+      | Ok _ =>
+        obtain ⟨e,trace,rest⟩ := ih k (show k.val < n.val by omega)
+          (c := d) (rf := a) (wf := b) (cs := t) (m := m1) (regs := g) run
+        exact ⟨_,.next (by simp only [driver,bit_machine.run_loop.body,hs,hn,↓reduceIte,hk,hi,bind_tc_ok,
+          lift,slice_len_ok,ge_iff_le,UScalar.le_equiv,U32.cast_Usize_val_eq,Slice.len_val,h,
+          atStep,step,Std.uncurry]) trace,reports.append rest⟩
+    · rw [if_neg hs] at run; cases run
+      exact ⟨_,.stop (by simp [driver,bit_machine.run_loop.body,hs]),
+        by simp only [observed,hs,↓reduceIte]; exact Reports.empty _⟩
 
 /-- A successful trace starts with the root on the stack and one frame in
 each direction. The widths are read from the actual input arena. -/
@@ -257,9 +232,14 @@ def Executed (root : Std.U32) (cells : Bytes) (reads writes : Frames) (calls : S
 
 local macro "reject_if " run:ident c:term : tactic => `(tactic| (
   by_cases bad : $c
-  · rw [if_pos bad] at $run ⊢
-    cases ($run); exact ⟨rfl,fun _ h => nomatch h⟩
+  · rw [if_pos bad] at $run ⊢; cases ($run); exact ⟨rfl,fun _ h => nomatch h⟩
   rw [if_neg bad] at $run ⊢))
+
+local macro "step_res " run:ident v:ident h:ident : tactic => `(tactic| (
+  obtain ⟨($v | _),$h,$run⟩ := bind_success $run
+  swap
+  · rw [$h:term,bind_tc_ok]; dsimp only at $run ⊢; cases ($run); exact ⟨rfl,fun _ h => nomatch h⟩
+  rw [$h:term,bind_tc_ok]; dsimp only at $run ⊢))
 
 /-- Erasure preserves errors as well as successes and every workspace.
 The extra capacity check in the tracked driver is essential. -/
@@ -280,59 +260,37 @@ theorem run_tracked_erases (root : Std.U32) (cells : Bytes) (reads writes : Fram
   reject_if run nl > Slice.len nodes
   reject_if run nl > Slice.len roots
   reject_if run UScalar.cast .Usize root ≥ nl
-  obtain ⟨nd,hnd,run⟩ := bind_success run
-  rw [hnd,bind_tc_ok]
-  cases nd with
-  | Err _ => cases run; exact ⟨rfl,fun _ h => nomatch h⟩
-  | Ok nd =>
+  step_res run nd hnd; step_res run src hs; step_res run tgt ht
+  obtain ⟨io,hi,run⟩ := bind_success run; rw [hi,bind_tc_ok]
+  cases io with
+  | none => cases run; exact ⟨rfl,fun _ h => nomatch h⟩
+  | some io =>
     dsimp only at run ⊢
-    obtain ⟨src,hs,run⟩ := bind_success run
-    rw [hs,bind_tc_ok]
-    cases src with
-    | Err _ => cases run; exact ⟨rfl,fun _ h => nomatch h⟩
-    | Ok src =>
-      dsimp only at run ⊢
-      obtain ⟨tgt,ht,run⟩ := bind_success run
-      rw [ht,bind_tc_ok]
-      cases tgt with
-      | Err _ => cases run; exact ⟨rfl,fun _ h => nomatch h⟩
-      | Ok tgt =>
-        dsimp only at run ⊢
-        obtain ⟨io,hi,run⟩ := bind_success run
-        rw [hi,bind_tc_ok]
-        cases io with
-        | none => cases run; exact ⟨rfl,fun _ h => nomatch h⟩
-        | some io =>
-          dsimp only at run ⊢
-          obtain ⟨fit,hf,run⟩ := bind_success run
-          rw [hf,bind_tc_ok]
-          cases fit
-          · cases run; exact ⟨rfl,fun _ h => nomatch h⟩
-          simp only [↓reduceIte] at run ⊢
-          reject_if run Slice.len reads < 2#usize
-          reject_if run Slice.len writes < 2#usize
-          obtain ⟨empty,he,run⟩ := bind_success run
-          rw [he,bind_tc_ok]
-          reject_if run empty = true
-          obtain ⟨a,ha,run⟩ := bind_success run
-          obtain ⟨b,hb,run⟩ := bind_success run
-          obtain ⟨t,hc,run⟩ := bind_success run
-          obtain ⟨⟨d,x,y,u,m1,g,r⟩,hl,run⟩ := bind_success run
-          obtain ⟨e,tr,obs⟩ := tracked_loop_trace profile tys tl nodes roots nl wit word hl
-          have plain : bit_machine.run_loop profile tys tl nodes roots nl wit word cells a b t
-              ⟨io,1#u32,1#u32,1#u32⟩ fuel = ok (d,x,y,u,g,r) := tr.erase
-          have seen : Executed profile tys tl nodes roots nl wit word root cells reads writes
-              calls fuel before m1 := ⟨_,_,_,_,_,_,_,_,_,hnd,hs,ht,hi,ha,hb,hc,tr,obs⟩
-          simp only [ha,hb,hc,plain,bind_tc_ok,Std.uncurry] at run ⊢
-          cases r <;> dsimp only at run ⊢
-          all_goals repeat' first
-            | (cases run; exact ⟨rfl,fun _ _ => seen⟩)
-            | (split at run <;> rename_i h <;> simp only [h,Bool.false_eq_true,↓reduceIte])
-            | (obtain ⟨v,hv,run⟩ := bind_success run; rw [hv,bind_tc_ok]; cases v <;> dsimp only at run ⊢)
+    obtain ⟨fit,hf,run⟩ := bind_success run; rw [hf,bind_tc_ok]
+    cases fit
+    · cases run; exact ⟨rfl,fun _ h => nomatch h⟩
+    simp only [↓reduceIte] at run ⊢
+    reject_if run Slice.len reads < 2#usize
+    reject_if run Slice.len writes < 2#usize
+    obtain ⟨empty,he,run⟩ := bind_success run; rw [he,bind_tc_ok]
+    reject_if run empty = true
+    obtain ⟨a,ha,run⟩ := bind_success run; obtain ⟨b,hb,run⟩ := bind_success run
+    obtain ⟨t,hc,run⟩ := bind_success run
+    obtain ⟨⟨d,x,y,u,m1,g,r⟩,hl,run⟩ := bind_success run
+    obtain ⟨e,tr,obs⟩ := tracked_loop_trace profile tys tl nodes roots nl wit word hl
+    have plain : bit_machine.run_loop profile tys tl nodes roots nl wit word cells a b t
+        ⟨io,1#u32,1#u32,1#u32⟩ fuel = ok (d,x,y,u,g,r) := tr.erase
+    have seen : Executed profile tys tl nodes roots nl wit word root cells reads writes
+        calls fuel before m1 := ⟨_,_,_,_,_,_,_,_,_,hnd,hs,ht,hi,ha,hb,hc,tr,obs⟩
+    simp only [ha,hb,hc,plain,bind_tc_ok,Std.uncurry] at run ⊢
+    cases r <;> dsimp only at run ⊢
+    all_goals repeat' first
+      | (cases run; exact ⟨rfl,fun _ _ => seen⟩)
+      | (split at run <;> (rename_i h; first | rw [if_pos h] | rw [if_neg h]))
+      | (obtain ⟨v,hv,run⟩ := bind_success run; rw [hv,bind_tc_ok]; cases v <;> dsimp only at run ⊢)
 
 theorem exec_into_tracked_erases (root : Std.U32) (cells : Bytes) (reads writes : Frames)
-    (calls : Stack) (fuel : Std.U32) (before : Bytes)
-    {res c' a' b' t' after}
+    (calls : Stack) (fuel : Std.U32) (before : Bytes) {res c' a' b' t' after}
     (cap : nl.val ≤ before.length)
     (run : bit_machine.exec_into_tracked tys tl nodes roots nl root wit word cells reads writes
       calls fuel before = ok (res,c',a',b',t',after)) :
@@ -342,10 +300,9 @@ theorem exec_into_tracked_erases (root : Std.U32) (cells : Bytes) (reads writes 
       calls fuel before after) :=
   run_tracked_erases .Core _ _ _ _ _ _ _ _ _ _ _ _ _ _ cap run
 
-theorem exec_into_bitcoin_tracked_erases (btc : jets.bitcoin.BitcoinRun) (root : Std.U32) (cells : Bytes) (reads writes : Frames)
-    (calls : Stack) (fuel : Std.U32) (before : Bytes)
-    {res c' a' b' t' after}
-    (cap : nl.val ≤ before.length)
+theorem exec_into_bitcoin_tracked_erases (btc : jets.bitcoin.BitcoinRun) (root : Std.U32)
+    (cells : Bytes) (reads writes : Frames) (calls : Stack) (fuel : Std.U32) (before : Bytes)
+    {res c' a' b' t' after} (cap : nl.val ≤ before.length)
     (run : bit_machine.exec_into_bitcoin_tracked tys tl nodes roots nl root wit word cells reads writes
       calls fuel before btc = ok (res,c',a',b',t',after)) :
     bit_machine.exec_into_bitcoin tys tl nodes roots nl root wit word cells reads writes calls fuel btc =
@@ -354,10 +311,9 @@ theorem exec_into_bitcoin_tracked_erases (btc : jets.bitcoin.BitcoinRun) (root :
       calls fuel before after) :=
   run_tracked_erases (.Bitcoin btc) _ _ _ _ _ _ _ _ _ _ _ _ _ _ cap run
 
-theorem exec_into_elements_tracked_erases (elm : jets.elements.ElementsRun) (root : Std.U32) (cells : Bytes) (reads writes : Frames)
-    (calls : Stack) (fuel : Std.U32) (before : Bytes)
-    {res c' a' b' t' after}
-    (cap : nl.val ≤ before.length)
+theorem exec_into_elements_tracked_erases (elm : jets.elements.ElementsRun) (root : Std.U32)
+    (cells : Bytes) (reads writes : Frames) (calls : Stack) (fuel : Std.U32) (before : Bytes)
+    {res c' a' b' t' after} (cap : nl.val ≤ before.length)
     (run : bit_machine.exec_into_elements_tracked tys tl nodes roots nl root wit word cells reads writes
       calls fuel before elm = ok (res,c',a',b',t',after)) :
     bit_machine.exec_into_elements tys tl nodes roots nl root wit word cells reads writes calls fuel elm =

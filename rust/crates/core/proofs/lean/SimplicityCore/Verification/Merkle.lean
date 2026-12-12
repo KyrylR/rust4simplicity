@@ -184,243 +184,110 @@ private theorem chain_2x32_2x32_2x32 {iv : Array Std.U32 8#usize} {ivS : Simplic
 /-! ### BIP-340 IV constant refinements (34) -/
 
 -- TMR (3)
-theorem tmr_unit_iv_refines : toHash256 merkle.TMR_UNIT_IV = Simplicity.Merkle.tmrUnitIv := by
-  unfold toHash256 merkle.TMR_UNIT_IV Simplicity.Merkle.tmrUnitIv; decide +kernel
-theorem tmr_sum_iv_refines : toHash256 merkle.TMR_SUM_IV = Simplicity.Merkle.tmrSumIv := by
-  unfold toHash256 merkle.TMR_SUM_IV Simplicity.Merkle.tmrSumIv; decide +kernel
-theorem tmr_prod_iv_refines : toHash256 merkle.TMR_PROD_IV = Simplicity.Merkle.tmrProdIv := by
-  unfold toHash256 merkle.TMR_PROD_IV Simplicity.Merkle.tmrProdIv; decide +kernel
+theorem tmr_unit_iv_refines : toHash256 merkle.TMR_UNIT_IV = Simplicity.Merkle.tmrUnitIv := by decide +kernel
+theorem tmr_sum_iv_refines : toHash256 merkle.TMR_SUM_IV = Simplicity.Merkle.tmrSumIv := by decide +kernel
+theorem tmr_prod_iv_refines : toHash256 merkle.TMR_PROD_IV = Simplicity.Merkle.tmrProdIv := by decide +kernel
 
 -- CMR (13)
-theorem cmr_unit_iv_refines : toHash256 merkle.CMR_UNIT_IV = Simplicity.Merkle.cmrUnitIv := by
-  unfold toHash256 merkle.CMR_UNIT_IV Simplicity.Merkle.cmrUnitIv; decide +kernel
-theorem cmr_iden_iv_refines : toHash256 merkle.CMR_IDEN_IV = Simplicity.Merkle.cmrIdenIv := by
-  unfold toHash256 merkle.CMR_IDEN_IV Simplicity.Merkle.cmrIdenIv; decide +kernel
-theorem cmr_injl_iv_refines : toHash256 merkle.CMR_INJL_IV = Simplicity.Merkle.cmrInjlIv := by
-  unfold toHash256 merkle.CMR_INJL_IV Simplicity.Merkle.cmrInjlIv; decide +kernel
-theorem cmr_injr_iv_refines : toHash256 merkle.CMR_INJR_IV = Simplicity.Merkle.cmrInjrIv := by
-  unfold toHash256 merkle.CMR_INJR_IV Simplicity.Merkle.cmrInjrIv; decide +kernel
-theorem cmr_take_iv_refines : toHash256 merkle.CMR_TAKE_IV = Simplicity.Merkle.cmrTakeIv := by
-  unfold toHash256 merkle.CMR_TAKE_IV Simplicity.Merkle.cmrTakeIv; decide +kernel
-theorem cmr_drop_iv_refines : toHash256 merkle.CMR_DROP_IV = Simplicity.Merkle.cmrDropIv := by
-  unfold toHash256 merkle.CMR_DROP_IV Simplicity.Merkle.cmrDropIv; decide +kernel
-theorem cmr_comp_iv_refines : toHash256 merkle.CMR_COMP_IV = Simplicity.Merkle.cmrCompIv := by
-  unfold toHash256 merkle.CMR_COMP_IV Simplicity.Merkle.cmrCompIv; decide +kernel
-theorem cmr_case_iv_refines : toHash256 merkle.CMR_CASE_IV = Simplicity.Merkle.cmrCaseIv := by
-  unfold toHash256 merkle.CMR_CASE_IV Simplicity.Merkle.cmrCaseIv; decide +kernel
-theorem cmr_pair_iv_refines : toHash256 merkle.CMR_PAIR_IV = Simplicity.Merkle.cmrPairIv := by
-  unfold toHash256 merkle.CMR_PAIR_IV Simplicity.Merkle.cmrPairIv; decide +kernel
-theorem cmr_disconnect_iv_refines :
-    toHash256 merkle.CMR_DISCONNECT_IV = Simplicity.Merkle.cmrDisconnectIv := by
-  unfold toHash256 merkle.CMR_DISCONNECT_IV Simplicity.Merkle.cmrDisconnectIv; decide +kernel
-theorem cmr_witness_iv_refines :
-    toHash256 merkle.CMR_WITNESS_IV = Simplicity.Merkle.cmrWitnessIv := by
-  unfold toHash256 merkle.CMR_WITNESS_IV Simplicity.Merkle.cmrWitnessIv; decide +kernel
-theorem cmr_fail_iv_refines : toHash256 merkle.CMR_FAIL_IV = Simplicity.Merkle.cmrFailIv := by
-  unfold toHash256 merkle.CMR_FAIL_IV Simplicity.Merkle.cmrFailIv; decide +kernel
-theorem cmr_jet_iv_refines : toHash256 merkle.CMR_JET_IV = Simplicity.Merkle.cmrJetIv := by
-  unfold toHash256 merkle.CMR_JET_IV Simplicity.Merkle.cmrJetIv; decide +kernel
+theorem cmr_unit_iv_refines : toHash256 merkle.CMR_UNIT_IV = Simplicity.Merkle.cmrUnitIv := by decide +kernel
+theorem cmr_iden_iv_refines : toHash256 merkle.CMR_IDEN_IV = Simplicity.Merkle.cmrIdenIv := by decide +kernel
+theorem cmr_injl_iv_refines : toHash256 merkle.CMR_INJL_IV = Simplicity.Merkle.cmrInjlIv := by decide +kernel
+theorem cmr_injr_iv_refines : toHash256 merkle.CMR_INJR_IV = Simplicity.Merkle.cmrInjrIv := by decide +kernel
+theorem cmr_take_iv_refines : toHash256 merkle.CMR_TAKE_IV = Simplicity.Merkle.cmrTakeIv := by decide +kernel
+theorem cmr_drop_iv_refines : toHash256 merkle.CMR_DROP_IV = Simplicity.Merkle.cmrDropIv := by decide +kernel
+theorem cmr_comp_iv_refines : toHash256 merkle.CMR_COMP_IV = Simplicity.Merkle.cmrCompIv := by decide +kernel
+theorem cmr_case_iv_refines : toHash256 merkle.CMR_CASE_IV = Simplicity.Merkle.cmrCaseIv := by decide +kernel
+theorem cmr_pair_iv_refines : toHash256 merkle.CMR_PAIR_IV = Simplicity.Merkle.cmrPairIv := by decide +kernel
+theorem cmr_disconnect_iv_refines : toHash256 merkle.CMR_DISCONNECT_IV = Simplicity.Merkle.cmrDisconnectIv := by decide +kernel
+theorem cmr_witness_iv_refines : toHash256 merkle.CMR_WITNESS_IV = Simplicity.Merkle.cmrWitnessIv := by decide +kernel
+theorem cmr_fail_iv_refines : toHash256 merkle.CMR_FAIL_IV = Simplicity.Merkle.cmrFailIv := by decide +kernel
+theorem cmr_jet_iv_refines : toHash256 merkle.CMR_JET_IV = Simplicity.Merkle.cmrJetIv := by decide +kernel
 
 -- IMR / IHR and hidden IVs (4)
-theorem hidden_iv_refines : toHash256 merkle.HIDDEN_IV = Simplicity.Merkle.hiddenIv := by
-  unfold toHash256 merkle.HIDDEN_IV Simplicity.Merkle.hiddenIv; decide +kernel
+theorem hidden_iv_refines : toHash256 merkle.HIDDEN_IV = Simplicity.Merkle.hiddenIv := by decide +kernel
 
-theorem identity_iv_refines : toHash256 merkle.IDENTITY_IV = Simplicity.Merkle.identityIv := by
-  unfold toHash256 merkle.IDENTITY_IV Simplicity.Merkle.identityIv; decide +kernel
-theorem imr_disconnect_iv_refines :
-    toHash256 merkle.IMR_DISCONNECT_IV = Simplicity.Merkle.imrDisconnectIv := by
-  unfold toHash256 merkle.IMR_DISCONNECT_IV Simplicity.Merkle.imrDisconnectIv; decide +kernel
-theorem imr_witness_iv_refines :
-    toHash256 merkle.IMR_WITNESS_IV = Simplicity.Merkle.imrWitnessIv := by
-  unfold toHash256 merkle.IMR_WITNESS_IV Simplicity.Merkle.imrWitnessIv; decide +kernel
+theorem identity_iv_refines : toHash256 merkle.IDENTITY_IV = Simplicity.Merkle.identityIv := by decide +kernel
+theorem imr_disconnect_iv_refines : toHash256 merkle.IMR_DISCONNECT_IV = Simplicity.Merkle.imrDisconnectIv := by decide +kernel
+theorem imr_witness_iv_refines : toHash256 merkle.IMR_WITNESS_IV = Simplicity.Merkle.imrWitnessIv := by decide +kernel
 
 -- AMR (14)
-theorem amr_unit_iv_refines : toHash256 merkle.AMR_UNIT_IV = Simplicity.Merkle.amrUnitIv := by
-  unfold toHash256 merkle.AMR_UNIT_IV Simplicity.Merkle.amrUnitIv; decide +kernel
-theorem amr_iden_iv_refines : toHash256 merkle.AMR_IDEN_IV = Simplicity.Merkle.amrIdenIv := by
-  unfold toHash256 merkle.AMR_IDEN_IV Simplicity.Merkle.amrIdenIv; decide +kernel
-theorem amr_injl_iv_refines : toHash256 merkle.AMR_INJL_IV = Simplicity.Merkle.amrInjlIv := by
-  unfold toHash256 merkle.AMR_INJL_IV Simplicity.Merkle.amrInjlIv; decide +kernel
-theorem amr_injr_iv_refines : toHash256 merkle.AMR_INJR_IV = Simplicity.Merkle.amrInjrIv := by
-  unfold toHash256 merkle.AMR_INJR_IV Simplicity.Merkle.amrInjrIv; decide +kernel
-theorem amr_take_iv_refines : toHash256 merkle.AMR_TAKE_IV = Simplicity.Merkle.amrTakeIv := by
-  unfold toHash256 merkle.AMR_TAKE_IV Simplicity.Merkle.amrTakeIv; decide +kernel
-theorem amr_drop_iv_refines : toHash256 merkle.AMR_DROP_IV = Simplicity.Merkle.amrDropIv := by
-  unfold toHash256 merkle.AMR_DROP_IV Simplicity.Merkle.amrDropIv; decide +kernel
-theorem amr_comp_iv_refines : toHash256 merkle.AMR_COMP_IV = Simplicity.Merkle.amrCompIv := by
-  unfold toHash256 merkle.AMR_COMP_IV Simplicity.Merkle.amrCompIv; decide +kernel
-theorem amr_case_iv_refines : toHash256 merkle.AMR_CASE_IV = Simplicity.Merkle.amrCaseIv := by
-  unfold toHash256 merkle.AMR_CASE_IV Simplicity.Merkle.amrCaseIv; decide +kernel
-theorem amr_assertl_iv_refines :
-    toHash256 merkle.AMR_ASSERTL_IV = Simplicity.Merkle.amrAssertlIv := by
-  unfold toHash256 merkle.AMR_ASSERTL_IV Simplicity.Merkle.amrAssertlIv; decide +kernel
-theorem amr_assertr_iv_refines :
-    toHash256 merkle.AMR_ASSERTR_IV = Simplicity.Merkle.amrAssertrIv := by
-  unfold toHash256 merkle.AMR_ASSERTR_IV Simplicity.Merkle.amrAssertrIv; decide +kernel
-theorem amr_pair_iv_refines : toHash256 merkle.AMR_PAIR_IV = Simplicity.Merkle.amrPairIv := by
-  unfold toHash256 merkle.AMR_PAIR_IV Simplicity.Merkle.amrPairIv; decide +kernel
-theorem amr_disconnect_iv_refines :
-    toHash256 merkle.AMR_DISCONNECT_IV = Simplicity.Merkle.amrDisconnectIv := by
-  unfold toHash256 merkle.AMR_DISCONNECT_IV Simplicity.Merkle.amrDisconnectIv; decide +kernel
-theorem amr_witness_iv_refines :
-    toHash256 merkle.AMR_WITNESS_IV = Simplicity.Merkle.amrWitnessIv := by
-  unfold toHash256 merkle.AMR_WITNESS_IV Simplicity.Merkle.amrWitnessIv; decide +kernel
-theorem amr_fail_iv_refines : toHash256 merkle.AMR_FAIL_IV = Simplicity.Merkle.amrFailIv := by
-  unfold toHash256 merkle.AMR_FAIL_IV Simplicity.Merkle.amrFailIv; decide +kernel
+theorem amr_unit_iv_refines : toHash256 merkle.AMR_UNIT_IV = Simplicity.Merkle.amrUnitIv := by decide +kernel
+theorem amr_iden_iv_refines : toHash256 merkle.AMR_IDEN_IV = Simplicity.Merkle.amrIdenIv := by decide +kernel
+theorem amr_injl_iv_refines : toHash256 merkle.AMR_INJL_IV = Simplicity.Merkle.amrInjlIv := by decide +kernel
+theorem amr_injr_iv_refines : toHash256 merkle.AMR_INJR_IV = Simplicity.Merkle.amrInjrIv := by decide +kernel
+theorem amr_take_iv_refines : toHash256 merkle.AMR_TAKE_IV = Simplicity.Merkle.amrTakeIv := by decide +kernel
+theorem amr_drop_iv_refines : toHash256 merkle.AMR_DROP_IV = Simplicity.Merkle.amrDropIv := by decide +kernel
+theorem amr_comp_iv_refines : toHash256 merkle.AMR_COMP_IV = Simplicity.Merkle.amrCompIv := by decide +kernel
+theorem amr_case_iv_refines : toHash256 merkle.AMR_CASE_IV = Simplicity.Merkle.amrCaseIv := by decide +kernel
+theorem amr_assertl_iv_refines : toHash256 merkle.AMR_ASSERTL_IV = Simplicity.Merkle.amrAssertlIv := by decide +kernel
+theorem amr_assertr_iv_refines : toHash256 merkle.AMR_ASSERTR_IV = Simplicity.Merkle.amrAssertrIv := by decide +kernel
+theorem amr_pair_iv_refines : toHash256 merkle.AMR_PAIR_IV = Simplicity.Merkle.amrPairIv := by decide +kernel
+theorem amr_disconnect_iv_refines : toHash256 merkle.AMR_DISCONNECT_IV = Simplicity.Merkle.amrDisconnectIv := by decide +kernel
+theorem amr_witness_iv_refines : toHash256 merkle.AMR_WITNESS_IV = Simplicity.Merkle.amrWitnessIv := by decide +kernel
+theorem amr_fail_iv_refines : toHash256 merkle.AMR_FAIL_IV = Simplicity.Merkle.amrFailIv := by decide +kernel
+
+-- Each constructor has the same byte equality in its existential and step specifications.
+-- Supply both public names, the two constructors and the matching compression chain.
+local macro "root_refinement " ref:ident spec:ident f:ident g:ident
+    chain:ident iv:ident "(" args:ident* ")" : command => do
+  let hashes ← args.mapM fun x => `(bytesToHash256 $x)
+  `(section
+    theorem $ref $[($args : Array Std.U8 32#usize)]* :
+        ∃ out, $f $args* = ok out ∧ toBytesList out = ($g $hashes*).toBytes :=
+      $chain $iv $args*
+    @[step] theorem $spec $[($args : Array Std.U8 32#usize)]* :
+        $f $args* ⦃ out => toBytesList out = ($g $hashes*).toBytes ⦄ :=
+      WP.exists_imp_spec ($ref $args*)
+    end)
 
 /-! ### TMR constructor refinements (3) -/
 
-theorem tmr_unit_refines :
-    ∃ out, merkle.tmr_unit = ok out ∧ toBytesList out = Simplicity.Merkle.tmrUnit.toBytes :=
-  chain_id tmr_unit_iv_refines
+root_refinement tmr_unit_refines tmr_unit_spec merkle.tmr_unit Simplicity.Merkle.tmrUnit
+  chain_id tmr_unit_iv_refines ()
 
-@[step] theorem tmr_unit_spec :
-    merkle.tmr_unit ⦃ out => toBytesList out = Simplicity.Merkle.tmrUnit.toBytes ⦄ :=
-  WP.exists_imp_spec tmr_unit_refines
+root_refinement tmr_sum_refines tmr_sum_spec merkle.tmr_sum Simplicity.Merkle.tmrSum
+  chain_2x32 tmr_sum_iv_refines (a b)
 
-theorem tmr_sum_refines (a b : Array Std.U8 32#usize) :
-    ∃ out, merkle.tmr_sum a b = ok out ∧
-      toBytesList out = (Simplicity.Merkle.tmrSum (bytesToHash256 a) (bytesToHash256 b)).toBytes :=
-  chain_2x32 tmr_sum_iv_refines a b
-
-@[step] theorem tmr_sum_spec (a b : Array Std.U8 32#usize) :
-    merkle.tmr_sum a b ⦃ out =>
-      toBytesList out = (Simplicity.Merkle.tmrSum (bytesToHash256 a) (bytesToHash256 b)).toBytes ⦄ :=
-  WP.exists_imp_spec (tmr_sum_refines a b)
-
-theorem tmr_prod_refines (a b : Array Std.U8 32#usize) :
-    ∃ out, merkle.tmr_prod a b = ok out ∧
-      toBytesList out = (Simplicity.Merkle.tmrProd (bytesToHash256 a) (bytesToHash256 b)).toBytes :=
-  chain_2x32 tmr_prod_iv_refines a b
-
-@[step] theorem tmr_prod_spec (a b : Array Std.U8 32#usize) :
-    merkle.tmr_prod a b ⦃ out =>
-      toBytesList out = (Simplicity.Merkle.tmrProd (bytesToHash256 a) (bytesToHash256 b)).toBytes ⦄ :=
-  WP.exists_imp_spec (tmr_prod_refines a b)
+root_refinement tmr_prod_refines tmr_prod_spec merkle.tmr_prod Simplicity.Merkle.tmrProd
+  chain_2x32 tmr_prod_iv_refines (a b)
 
 /-! ### CMR constructor refinements (13) -/
 
-theorem cmr_unit_refines :
-    ∃ out, merkle.cmr_unit = ok out ∧ toBytesList out = Simplicity.Merkle.cmrUnit.toBytes :=
-  chain_id cmr_unit_iv_refines
+root_refinement cmr_unit_refines cmr_unit_spec merkle.cmr_unit Simplicity.Merkle.cmrUnit
+  chain_id cmr_unit_iv_refines ()
 
-@[step] theorem cmr_unit_spec :
-    merkle.cmr_unit ⦃ out => toBytesList out = Simplicity.Merkle.cmrUnit.toBytes ⦄ :=
-  WP.exists_imp_spec cmr_unit_refines
+root_refinement cmr_iden_refines cmr_iden_spec merkle.cmr_iden Simplicity.Merkle.cmrIden
+  chain_id cmr_iden_iv_refines ()
 
-theorem cmr_iden_refines :
-    ∃ out, merkle.cmr_iden = ok out ∧ toBytesList out = Simplicity.Merkle.cmrIden.toBytes :=
-  chain_id cmr_iden_iv_refines
+root_refinement cmr_injl_refines cmr_injl_spec merkle.cmr_injl Simplicity.Merkle.cmrInjl
+  chain_half cmr_injl_iv_refines (child)
 
-@[step] theorem cmr_iden_spec :
-    merkle.cmr_iden ⦃ out => toBytesList out = Simplicity.Merkle.cmrIden.toBytes ⦄ :=
-  WP.exists_imp_spec cmr_iden_refines
+root_refinement cmr_injr_refines cmr_injr_spec merkle.cmr_injr Simplicity.Merkle.cmrInjr
+  chain_half cmr_injr_iv_refines (child)
 
-theorem cmr_injl_refines (child : Array Std.U8 32#usize) :
-    ∃ out, merkle.cmr_injl child = ok out ∧
-      toBytesList out = (Simplicity.Merkle.cmrInjl (bytesToHash256 child)).toBytes :=
-  chain_half cmr_injl_iv_refines child
+root_refinement cmr_take_refines cmr_take_spec merkle.cmr_take Simplicity.Merkle.cmrTake
+  chain_half cmr_take_iv_refines (child)
 
-@[step] theorem cmr_injl_spec (child : Array Std.U8 32#usize) :
-    merkle.cmr_injl child ⦃ out =>
-      toBytesList out = (Simplicity.Merkle.cmrInjl (bytesToHash256 child)).toBytes ⦄ :=
-  WP.exists_imp_spec (cmr_injl_refines child)
+root_refinement cmr_drop_refines cmr_drop_spec merkle.cmr_drop Simplicity.Merkle.cmrDrop
+  chain_half cmr_drop_iv_refines (child)
 
-theorem cmr_injr_refines (child : Array Std.U8 32#usize) :
-    ∃ out, merkle.cmr_injr child = ok out ∧
-      toBytesList out = (Simplicity.Merkle.cmrInjr (bytesToHash256 child)).toBytes :=
-  chain_half cmr_injr_iv_refines child
+root_refinement cmr_comp_refines cmr_comp_spec merkle.cmr_comp Simplicity.Merkle.cmrComp
+  chain_2x32 cmr_comp_iv_refines (left right)
 
-@[step] theorem cmr_injr_spec (child : Array Std.U8 32#usize) :
-    merkle.cmr_injr child ⦃ out =>
-      toBytesList out = (Simplicity.Merkle.cmrInjr (bytesToHash256 child)).toBytes ⦄ :=
-  WP.exists_imp_spec (cmr_injr_refines child)
+root_refinement cmr_case_refines cmr_case_spec merkle.cmr_case Simplicity.Merkle.cmrCase
+  chain_2x32 cmr_case_iv_refines (left right)
 
-theorem cmr_take_refines (child : Array Std.U8 32#usize) :
-    ∃ out, merkle.cmr_take child = ok out ∧
-      toBytesList out = (Simplicity.Merkle.cmrTake (bytesToHash256 child)).toBytes :=
-  chain_half cmr_take_iv_refines child
+root_refinement cmr_pair_refines cmr_pair_spec merkle.cmr_pair Simplicity.Merkle.cmrPair
+  chain_2x32 cmr_pair_iv_refines (left right)
 
-@[step] theorem cmr_take_spec (child : Array Std.U8 32#usize) :
-    merkle.cmr_take child ⦃ out =>
-      toBytesList out = (Simplicity.Merkle.cmrTake (bytesToHash256 child)).toBytes ⦄ :=
-  WP.exists_imp_spec (cmr_take_refines child)
+root_refinement cmr_disconnect_refines cmr_disconnect_spec merkle.cmr_disconnect Simplicity.Merkle.cmrDisconnect
+  chain_half cmr_disconnect_iv_refines (left)
 
-theorem cmr_drop_refines (child : Array Std.U8 32#usize) :
-    ∃ out, merkle.cmr_drop child = ok out ∧
-      toBytesList out = (Simplicity.Merkle.cmrDrop (bytesToHash256 child)).toBytes :=
-  chain_half cmr_drop_iv_refines child
+root_refinement cmr_witness_refines cmr_witness_spec merkle.cmr_witness Simplicity.Merkle.cmrWitness
+  chain_id cmr_witness_iv_refines ()
 
-@[step] theorem cmr_drop_spec (child : Array Std.U8 32#usize) :
-    merkle.cmr_drop child ⦃ out =>
-      toBytesList out = (Simplicity.Merkle.cmrDrop (bytesToHash256 child)).toBytes ⦄ :=
-  WP.exists_imp_spec (cmr_drop_refines child)
-
-theorem cmr_comp_refines (left right : Array Std.U8 32#usize) :
-    ∃ out, merkle.cmr_comp left right = ok out ∧
-      toBytesList out =
-        (Simplicity.Merkle.cmrComp (bytesToHash256 left) (bytesToHash256 right)).toBytes :=
-  chain_2x32 cmr_comp_iv_refines left right
-
-@[step] theorem cmr_comp_spec (left right : Array Std.U8 32#usize) :
-    merkle.cmr_comp left right ⦃ out =>
-      toBytesList out =
-        (Simplicity.Merkle.cmrComp (bytesToHash256 left) (bytesToHash256 right)).toBytes ⦄ :=
-  WP.exists_imp_spec (cmr_comp_refines left right)
-
-theorem cmr_case_refines (left right : Array Std.U8 32#usize) :
-    ∃ out, merkle.cmr_case left right = ok out ∧
-      toBytesList out =
-        (Simplicity.Merkle.cmrCase (bytesToHash256 left) (bytesToHash256 right)).toBytes :=
-  chain_2x32 cmr_case_iv_refines left right
-
-@[step] theorem cmr_case_spec (left right : Array Std.U8 32#usize) :
-    merkle.cmr_case left right ⦃ out =>
-      toBytesList out =
-        (Simplicity.Merkle.cmrCase (bytesToHash256 left) (bytesToHash256 right)).toBytes ⦄ :=
-  WP.exists_imp_spec (cmr_case_refines left right)
-
-theorem cmr_pair_refines (left right : Array Std.U8 32#usize) :
-    ∃ out, merkle.cmr_pair left right = ok out ∧
-      toBytesList out =
-        (Simplicity.Merkle.cmrPair (bytesToHash256 left) (bytesToHash256 right)).toBytes :=
-  chain_2x32 cmr_pair_iv_refines left right
-
-@[step] theorem cmr_pair_spec (left right : Array Std.U8 32#usize) :
-    merkle.cmr_pair left right ⦃ out =>
-      toBytesList out =
-        (Simplicity.Merkle.cmrPair (bytesToHash256 left) (bytesToHash256 right)).toBytes ⦄ :=
-  WP.exists_imp_spec (cmr_pair_refines left right)
-
-theorem cmr_disconnect_refines (left : Array Std.U8 32#usize) :
-    ∃ out, merkle.cmr_disconnect left = ok out ∧
-      toBytesList out = (Simplicity.Merkle.cmrDisconnect (bytesToHash256 left)).toBytes :=
-  chain_half cmr_disconnect_iv_refines left
-
-@[step] theorem cmr_disconnect_spec (left : Array Std.U8 32#usize) :
-    merkle.cmr_disconnect left ⦃ out =>
-      toBytesList out = (Simplicity.Merkle.cmrDisconnect (bytesToHash256 left)).toBytes ⦄ :=
-  WP.exists_imp_spec (cmr_disconnect_refines left)
-
-theorem cmr_witness_refines :
-    ∃ out, merkle.cmr_witness = ok out ∧ toBytesList out = Simplicity.Merkle.cmrWitness.toBytes :=
-  chain_id cmr_witness_iv_refines
-
-@[step] theorem cmr_witness_spec :
-    merkle.cmr_witness ⦃ out => toBytesList out = Simplicity.Merkle.cmrWitness.toBytes ⦄ :=
-  WP.exists_imp_spec cmr_witness_refines
-
-theorem cmr_fail_refines (h1 h2 : Array Std.U8 32#usize) :
-    ∃ out, merkle.cmr_fail h1 h2 = ok out ∧
-      toBytesList out =
-        (Simplicity.Merkle.cmrFail (bytesToHash256 h1) (bytesToHash256 h2)).toBytes :=
-  chain_2x32 cmr_fail_iv_refines h1 h2
-
-@[step] theorem cmr_fail_spec (h1 h2 : Array Std.U8 32#usize) :
-    merkle.cmr_fail h1 h2 ⦃ out =>
-      toBytesList out =
-        (Simplicity.Merkle.cmrFail (bytesToHash256 h1) (bytesToHash256 h2)).toBytes ⦄ :=
-  WP.exists_imp_spec (cmr_fail_refines h1 h2)
+root_refinement cmr_fail_refines cmr_fail_spec merkle.cmr_fail Simplicity.Merkle.cmrFail
+  chain_2x32 cmr_fail_iv_refines (h1 h2)
 
 theorem cmr_jet_refines (weight_milli : Std.U64) (ihr : Array Std.U8 32#usize) :
     ∃ out, merkle.cmr_jet weight_milli ihr = ok out ∧
@@ -436,252 +303,60 @@ theorem cmr_jet_refines (weight_milli : Std.U64) (ihr : Array Std.U8 32#usize) :
 
 /-! ### IMR / IHR and hidden identity refinements (4) -/
 
-theorem imr_disconnect_refines (left right : Array Std.U8 32#usize) :
-    ∃ out, merkle.imr_disconnect left right = ok out ∧
-      toBytesList out =
-        (Simplicity.Merkle.imrDisconnect (bytesToHash256 left) (bytesToHash256 right)).toBytes :=
-  chain_2x32 imr_disconnect_iv_refines left right
+root_refinement imr_disconnect_refines imr_disconnect_spec merkle.imr_disconnect Simplicity.Merkle.imrDisconnect
+  chain_2x32 imr_disconnect_iv_refines (left right)
 
-@[step] theorem imr_disconnect_spec (left right : Array Std.U8 32#usize) :
-    merkle.imr_disconnect left right ⦃ out =>
-      toBytesList out =
-        (Simplicity.Merkle.imrDisconnect (bytesToHash256 left) (bytesToHash256 right)).toBytes ⦄ :=
-  WP.exists_imp_spec (imr_disconnect_refines left right)
+root_refinement imr_witness_refines imr_witness_spec merkle.imr_witness Simplicity.Merkle.imrWitness
+  chain_2x32 imr_witness_iv_refines (value_hash b)
 
-theorem imr_witness_refines (value_hash b : Array Std.U8 32#usize) :
-    ∃ out, merkle.imr_witness value_hash b = ok out ∧
-      toBytesList out =
-        (Simplicity.Merkle.imrWitness (bytesToHash256 value_hash) (bytesToHash256 b)).toBytes :=
-  chain_2x32 imr_witness_iv_refines value_hash b
+root_refinement hidden_identity_hash_refines hidden_identity_hash_spec merkle.hidden_identity_hash Simplicity.Merkle.hiddenIdentityHash
+  chain_half hidden_iv_refines (cmr)
 
-@[step] theorem imr_witness_spec (value_hash b : Array Std.U8 32#usize) :
-    merkle.imr_witness value_hash b ⦃ out =>
-      toBytesList out =
-        (Simplicity.Merkle.imrWitness (bytesToHash256 value_hash) (bytesToHash256 b)).toBytes ⦄ :=
-  WP.exists_imp_spec (imr_witness_refines value_hash b)
-
-theorem hidden_identity_hash_refines (cmr : Array Std.U8 32#usize) :
-    ∃ out, merkle.hidden_identity_hash cmr = ok out ∧
-      toBytesList out = (Simplicity.Merkle.hiddenIdentityHash (bytesToHash256 cmr)).toBytes :=
-  chain_half hidden_iv_refines cmr
-
-@[step] theorem hidden_identity_hash_spec (cmr : Array Std.U8 32#usize) :
-    merkle.hidden_identity_hash cmr ⦃ out =>
-      toBytesList out = (Simplicity.Merkle.hiddenIdentityHash (bytesToHash256 cmr)).toBytes ⦄ :=
-  WP.exists_imp_spec (hidden_identity_hash_refines cmr)
-
-theorem ihr_finalize_refines (imr a b : Array Std.U8 32#usize) :
-    ∃ out, merkle.ihr_finalize imr a b = ok out ∧
-      toBytesList out =
-        (Simplicity.Merkle.ihrFinalize
-          (bytesToHash256 imr) (bytesToHash256 a) (bytesToHash256 b)).toBytes :=
-  chain_half_2x32 identity_iv_refines imr a b
-
-@[step] theorem ihr_finalize_spec (imr a b : Array Std.U8 32#usize) :
-    merkle.ihr_finalize imr a b ⦃ out =>
-      toBytesList out =
-        (Simplicity.Merkle.ihrFinalize
-          (bytesToHash256 imr) (bytesToHash256 a) (bytesToHash256 b)).toBytes ⦄ :=
-  WP.exists_imp_spec (ihr_finalize_refines imr a b)
+root_refinement ihr_finalize_refines ihr_finalize_spec merkle.ihr_finalize Simplicity.Merkle.ihrFinalize
+  chain_half_2x32 identity_iv_refines (imr a b)
 
 /-! ### AMR constructor refinements (14) -/
 
-theorem amr_iden_refines (a : Array Std.U8 32#usize) :
-    ∃ out, merkle.amr_iden a = ok out ∧
-      toBytesList out = (Simplicity.Merkle.amrIden (bytesToHash256 a)).toBytes :=
-  chain_half amr_iden_iv_refines a
+root_refinement amr_iden_refines amr_iden_spec merkle.amr_iden Simplicity.Merkle.amrIden
+  chain_half amr_iden_iv_refines (a)
 
-@[step] theorem amr_iden_spec (a : Array Std.U8 32#usize) :
-    merkle.amr_iden a ⦃ out =>
-      toBytesList out = (Simplicity.Merkle.amrIden (bytesToHash256 a)).toBytes ⦄ :=
-  WP.exists_imp_spec (amr_iden_refines a)
+root_refinement amr_unit_refines amr_unit_spec merkle.amr_unit Simplicity.Merkle.amrUnit
+  chain_half amr_unit_iv_refines (a)
 
-theorem amr_unit_refines (a : Array Std.U8 32#usize) :
-    ∃ out, merkle.amr_unit a = ok out ∧
-      toBytesList out = (Simplicity.Merkle.amrUnit (bytesToHash256 a)).toBytes :=
-  chain_half amr_unit_iv_refines a
+root_refinement amr_injl_refines amr_injl_spec merkle.amr_injl Simplicity.Merkle.amrInjl
+  chain_2x32_2x32 amr_injl_iv_refines (a b c child)
 
-@[step] theorem amr_unit_spec (a : Array Std.U8 32#usize) :
-    merkle.amr_unit a ⦃ out =>
-      toBytesList out = (Simplicity.Merkle.amrUnit (bytesToHash256 a)).toBytes ⦄ :=
-  WP.exists_imp_spec (amr_unit_refines a)
+root_refinement amr_injr_refines amr_injr_spec merkle.amr_injr Simplicity.Merkle.amrInjr
+  chain_2x32_2x32 amr_injr_iv_refines (a b c child)
 
-theorem amr_injl_refines (a b c child : Array Std.U8 32#usize) :
-    ∃ out, merkle.amr_injl a b c child = ok out ∧
-      toBytesList out =
-        (Simplicity.Merkle.amrInjl
-          (bytesToHash256 a) (bytesToHash256 b) (bytesToHash256 c) (bytesToHash256 child)).toBytes :=
-  chain_2x32_2x32 amr_injl_iv_refines a b c child
+root_refinement amr_take_refines amr_take_spec merkle.amr_take Simplicity.Merkle.amrTake
+  chain_2x32_2x32 amr_take_iv_refines (a b c child)
 
-@[step] theorem amr_injl_spec (a b c child : Array Std.U8 32#usize) :
-    merkle.amr_injl a b c child ⦃ out =>
-      toBytesList out =
-        (Simplicity.Merkle.amrInjl
-          (bytesToHash256 a) (bytesToHash256 b) (bytesToHash256 c) (bytesToHash256 child)).toBytes ⦄ :=
-  WP.exists_imp_spec (amr_injl_refines a b c child)
+root_refinement amr_drop_refines amr_drop_spec merkle.amr_drop Simplicity.Merkle.amrDrop
+  chain_2x32_2x32 amr_drop_iv_refines (a b c child)
 
-theorem amr_injr_refines (a b c child : Array Std.U8 32#usize) :
-    ∃ out, merkle.amr_injr a b c child = ok out ∧
-      toBytesList out =
-        (Simplicity.Merkle.amrInjr
-          (bytesToHash256 a) (bytesToHash256 b) (bytesToHash256 c) (bytesToHash256 child)).toBytes :=
-  chain_2x32_2x32 amr_injr_iv_refines a b c child
+root_refinement amr_comp_refines amr_comp_spec merkle.amr_comp Simplicity.Merkle.amrComp
+  chain_half_2x32_2x32 amr_comp_iv_refines (a b c left right)
 
-@[step] theorem amr_injr_spec (a b c child : Array Std.U8 32#usize) :
-    merkle.amr_injr a b c child ⦃ out =>
-      toBytesList out =
-        (Simplicity.Merkle.amrInjr
-          (bytesToHash256 a) (bytesToHash256 b) (bytesToHash256 c) (bytesToHash256 child)).toBytes ⦄ :=
-  WP.exists_imp_spec (amr_injr_refines a b c child)
+root_refinement amr_case_refines amr_case_spec merkle.amr_case Simplicity.Merkle.amrCase
+  chain_2x32_2x32_2x32 amr_case_iv_refines (a b c d left right)
 
-theorem amr_take_refines (a b c child : Array Std.U8 32#usize) :
-    ∃ out, merkle.amr_take a b c child = ok out ∧
-      toBytesList out =
-        (Simplicity.Merkle.amrTake
-          (bytesToHash256 a) (bytesToHash256 b) (bytesToHash256 c) (bytesToHash256 child)).toBytes :=
-  chain_2x32_2x32 amr_take_iv_refines a b c child
+root_refinement amr_assertl_refines amr_assertl_spec merkle.amr_assertl Simplicity.Merkle.amrAssertl
+  chain_2x32_2x32_2x32 amr_assertl_iv_refines (a b c d left right)
 
-@[step] theorem amr_take_spec (a b c child : Array Std.U8 32#usize) :
-    merkle.amr_take a b c child ⦃ out =>
-      toBytesList out =
-        (Simplicity.Merkle.amrTake
-          (bytesToHash256 a) (bytesToHash256 b) (bytesToHash256 c) (bytesToHash256 child)).toBytes ⦄ :=
-  WP.exists_imp_spec (amr_take_refines a b c child)
+root_refinement amr_assertr_refines amr_assertr_spec merkle.amr_assertr Simplicity.Merkle.amrAssertr
+  chain_2x32_2x32_2x32 amr_assertr_iv_refines (a b c d left right)
 
-theorem amr_drop_refines (a b c child : Array Std.U8 32#usize) :
-    ∃ out, merkle.amr_drop a b c child = ok out ∧
-      toBytesList out =
-        (Simplicity.Merkle.amrDrop
-          (bytesToHash256 a) (bytesToHash256 b) (bytesToHash256 c) (bytesToHash256 child)).toBytes :=
-  chain_2x32_2x32 amr_drop_iv_refines a b c child
+root_refinement amr_pair_refines amr_pair_spec merkle.amr_pair Simplicity.Merkle.amrPair
+  chain_half_2x32_2x32 amr_pair_iv_refines (a b c left right)
 
-@[step] theorem amr_drop_spec (a b c child : Array Std.U8 32#usize) :
-    merkle.amr_drop a b c child ⦃ out =>
-      toBytesList out =
-        (Simplicity.Merkle.amrDrop
-          (bytesToHash256 a) (bytesToHash256 b) (bytesToHash256 c) (bytesToHash256 child)).toBytes ⦄ :=
-  WP.exists_imp_spec (amr_drop_refines a b c child)
+root_refinement amr_disconnect_refines amr_disconnect_spec merkle.amr_disconnect Simplicity.Merkle.amrDisconnect
+  chain_2x32_2x32_2x32 amr_disconnect_iv_refines (a b c d left right)
 
-theorem amr_comp_refines (a b c left right : Array Std.U8 32#usize) :
-    ∃ out, merkle.amr_comp a b c left right = ok out ∧
-      toBytesList out =
-        (Simplicity.Merkle.amrComp
-          (bytesToHash256 a) (bytesToHash256 b) (bytesToHash256 c)
-          (bytesToHash256 left) (bytesToHash256 right)).toBytes :=
-  chain_half_2x32_2x32 amr_comp_iv_refines a b c left right
+root_refinement amr_witness_refines amr_witness_spec merkle.amr_witness Simplicity.Merkle.amrWitness
+  chain_half_2x32 amr_witness_iv_refines (a b value_hash)
 
-@[step] theorem amr_comp_spec (a b c left right : Array Std.U8 32#usize) :
-    merkle.amr_comp a b c left right ⦃ out =>
-      toBytesList out =
-        (Simplicity.Merkle.amrComp
-          (bytesToHash256 a) (bytesToHash256 b) (bytesToHash256 c)
-          (bytesToHash256 left) (bytesToHash256 right)).toBytes ⦄ :=
-  WP.exists_imp_spec (amr_comp_refines a b c left right)
-
-theorem amr_case_refines (a b c d left right : Array Std.U8 32#usize) :
-    ∃ out, merkle.amr_case a b c d left right = ok out ∧
-      toBytesList out =
-        (Simplicity.Merkle.amrCase
-          (bytesToHash256 a) (bytesToHash256 b) (bytesToHash256 c) (bytesToHash256 d)
-          (bytesToHash256 left) (bytesToHash256 right)).toBytes :=
-  chain_2x32_2x32_2x32 amr_case_iv_refines a b c d left right
-
-@[step] theorem amr_case_spec (a b c d left right : Array Std.U8 32#usize) :
-    merkle.amr_case a b c d left right ⦃ out =>
-      toBytesList out =
-        (Simplicity.Merkle.amrCase
-          (bytesToHash256 a) (bytesToHash256 b) (bytesToHash256 c) (bytesToHash256 d)
-          (bytesToHash256 left) (bytesToHash256 right)).toBytes ⦄ :=
-  WP.exists_imp_spec (amr_case_refines a b c d left right)
-
-theorem amr_assertl_refines (a b c d left right : Array Std.U8 32#usize) :
-    ∃ out, merkle.amr_assertl a b c d left right = ok out ∧
-      toBytesList out =
-        (Simplicity.Merkle.amrAssertl
-          (bytesToHash256 a) (bytesToHash256 b) (bytesToHash256 c) (bytesToHash256 d)
-          (bytesToHash256 left) (bytesToHash256 right)).toBytes :=
-  chain_2x32_2x32_2x32 amr_assertl_iv_refines a b c d left right
-
-@[step] theorem amr_assertl_spec (a b c d left right : Array Std.U8 32#usize) :
-    merkle.amr_assertl a b c d left right ⦃ out =>
-      toBytesList out =
-        (Simplicity.Merkle.amrAssertl
-          (bytesToHash256 a) (bytesToHash256 b) (bytesToHash256 c) (bytesToHash256 d)
-          (bytesToHash256 left) (bytesToHash256 right)).toBytes ⦄ :=
-  WP.exists_imp_spec (amr_assertl_refines a b c d left right)
-
-theorem amr_assertr_refines (a b c d left right : Array Std.U8 32#usize) :
-    ∃ out, merkle.amr_assertr a b c d left right = ok out ∧
-      toBytesList out =
-        (Simplicity.Merkle.amrAssertr
-          (bytesToHash256 a) (bytesToHash256 b) (bytesToHash256 c) (bytesToHash256 d)
-          (bytesToHash256 left) (bytesToHash256 right)).toBytes :=
-  chain_2x32_2x32_2x32 amr_assertr_iv_refines a b c d left right
-
-@[step] theorem amr_assertr_spec (a b c d left right : Array Std.U8 32#usize) :
-    merkle.amr_assertr a b c d left right ⦃ out =>
-      toBytesList out =
-        (Simplicity.Merkle.amrAssertr
-          (bytesToHash256 a) (bytesToHash256 b) (bytesToHash256 c) (bytesToHash256 d)
-          (bytesToHash256 left) (bytesToHash256 right)).toBytes ⦄ :=
-  WP.exists_imp_spec (amr_assertr_refines a b c d left right)
-
-theorem amr_pair_refines (a b c left right : Array Std.U8 32#usize) :
-    ∃ out, merkle.amr_pair a b c left right = ok out ∧
-      toBytesList out =
-        (Simplicity.Merkle.amrPair
-          (bytesToHash256 a) (bytesToHash256 b) (bytesToHash256 c)
-          (bytesToHash256 left) (bytesToHash256 right)).toBytes :=
-  chain_half_2x32_2x32 amr_pair_iv_refines a b c left right
-
-@[step] theorem amr_pair_spec (a b c left right : Array Std.U8 32#usize) :
-    merkle.amr_pair a b c left right ⦃ out =>
-      toBytesList out =
-        (Simplicity.Merkle.amrPair
-          (bytesToHash256 a) (bytesToHash256 b) (bytesToHash256 c)
-          (bytesToHash256 left) (bytesToHash256 right)).toBytes ⦄ :=
-  WP.exists_imp_spec (amr_pair_refines a b c left right)
-
-theorem amr_disconnect_refines (a b c d left right : Array Std.U8 32#usize) :
-    ∃ out, merkle.amr_disconnect a b c d left right = ok out ∧
-      toBytesList out =
-        (Simplicity.Merkle.amrDisconnect
-          (bytesToHash256 a) (bytesToHash256 b) (bytesToHash256 c) (bytesToHash256 d)
-          (bytesToHash256 left) (bytesToHash256 right)).toBytes :=
-  chain_2x32_2x32_2x32 amr_disconnect_iv_refines a b c d left right
-
-@[step] theorem amr_disconnect_spec (a b c d left right : Array Std.U8 32#usize) :
-    merkle.amr_disconnect a b c d left right ⦃ out =>
-      toBytesList out =
-        (Simplicity.Merkle.amrDisconnect
-          (bytesToHash256 a) (bytesToHash256 b) (bytesToHash256 c) (bytesToHash256 d)
-          (bytesToHash256 left) (bytesToHash256 right)).toBytes ⦄ :=
-  WP.exists_imp_spec (amr_disconnect_refines a b c d left right)
-
-theorem amr_witness_refines (a b value_hash : Array Std.U8 32#usize) :
-    ∃ out, merkle.amr_witness a b value_hash = ok out ∧
-      toBytesList out =
-        (Simplicity.Merkle.amrWitness
-          (bytesToHash256 a) (bytesToHash256 b) (bytesToHash256 value_hash)).toBytes :=
-  chain_half_2x32 amr_witness_iv_refines a b value_hash
-
-@[step] theorem amr_witness_spec (a b value_hash : Array Std.U8 32#usize) :
-    merkle.amr_witness a b value_hash ⦃ out =>
-      toBytesList out =
-        (Simplicity.Merkle.amrWitness
-          (bytesToHash256 a) (bytesToHash256 b) (bytesToHash256 value_hash)).toBytes ⦄ :=
-  WP.exists_imp_spec (amr_witness_refines a b value_hash)
-
-theorem amr_fail_refines (h1 h2 : Array Std.U8 32#usize) :
-    ∃ out, merkle.amr_fail h1 h2 = ok out ∧
-      toBytesList out =
-        (Simplicity.Merkle.amrFail (bytesToHash256 h1) (bytesToHash256 h2)).toBytes :=
-  chain_2x32 amr_fail_iv_refines h1 h2
-
-@[step] theorem amr_fail_spec (h1 h2 : Array Std.U8 32#usize) :
-    merkle.amr_fail h1 h2 ⦃ out =>
-      toBytesList out =
-        (Simplicity.Merkle.amrFail (bytesToHash256 h1) (bytesToHash256 h2)).toBytes ⦄ :=
-  WP.exists_imp_spec (amr_fail_refines h1 h2)
+root_refinement amr_fail_refines amr_fail_spec merkle.amr_fail Simplicity.Merkle.amrFail
+  chain_2x32 amr_fail_iv_refines (h1 h2)
 
 end SimplicityCore.Verification.Merkle
