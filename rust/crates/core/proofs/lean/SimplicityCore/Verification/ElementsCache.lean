@@ -61,44 +61,57 @@ theorem append_blinding_refines (h : Rep s c) (x : jets.elements.Issuance) :
   · rw [append_bytes]; exact WP.spec_bind (append_hash h1 _) fun _ h2 => append_hash h2 _
   · exact (WP.spec_ok _).mpr h1
 
-local macro "sbind" e:term : tactic => `(tactic| (apply WP.spec_bind $e; intro _))
-
 theorem input_hash_refines (i : ElementsInputView) :
     input_hash i ⦃ fun a => bytesToHash256 a = inputHash (input i) ⦄ := by
   obtain ⟨_, ex, hx⟩ := to_be_bytes_bv i.base.sequence
   simp only [input_hash, lift, bind_tc_ok, ex, inputHash, digest, append_bytes]
-  sbind stream_refines; intro h; sbind append_point_refines h _; intro h1
-  sbind append_array h1 _; intro h2; rw [hx] at h2; sbind append_opt_refines h2 _; exact finish_refines
+  sbind stream_refines => _ h
+  sbind append_point_refines h _ => _ h1
+  sbind append_array h1 _ => _ h2; rw [hx] at h2
+  sbind append_opt_refines h2 _ => _ h3
+  exact finish_refines h3
 
 theorem input_utxo_hash_refines (i : ElementsInputView) :
     input_utxo_hash i ⦃ fun a => bytesToHash256 a = inputUtxoHash (input i) ⦄ := by
   simp only [input_utxo_hash, lift, bind_tc_ok, inputUtxoHash, digest, append_bytes]
-  sbind stream_refines; intro h; sbind append_value_refines h _ _; intro h1; sbind append_hash h1 _; exact finish_refines
+  sbind stream_refines => _ h
+  sbind append_value_refines h _ _ => _ h1
+  sbind append_hash h1 _ => _ h2
+  exact finish_refines h2
 
 theorem issuance_hash_refines (i : jets.elements.Issuance) :
     issuance_hash i ⦃ fun a => bytesToHash256 a = issuanceHash (issue i) ⦄ := by
   simp only [issuance_hash, issuanceHash, digest, append_bytes]
-  sbind stream_refines; intro h; sbind append_issued_refines h _ _ _; intro h1
-  sbind append_issued_refines h1 _ _ _; intro h2; sbind append_proofs_refines h2 _; intro h3
-  sbind append_blinding_refines h3 _; exact finish_refines
+  sbind stream_refines => _ h
+  sbind append_issued_refines h _ _ _ => _ h1
+  sbind append_issued_refines h1 _ _ _ => _ h2
+  sbind append_proofs_refines h2 _ => _ h3
+  sbind append_blinding_refines h3 _ => _ h4
+  exact finish_refines h4
 
 theorem output_hash_refines (ds : Slice jets.elements.Datum) (o : ElementsOutputView) :
     output_hash o ⦃ fun a => bytesToHash256 a = outputHash (output ds o) ⦄ := by
   simp only [output_hash, lift, bind_tc_ok, outputHash, digest, append_bytes]
-  sbind stream_refines; intro h; sbind append_value_refines h _ _; intro h1
-  sbind append_conf_refines h1 _ _; intro h2; sbind append_hash h2 _; intro h3
-  sbind append_hash h3 _; exact finish_refines
+  sbind stream_refines => _ h
+  sbind append_value_refines h _ _ => _ h1
+  sbind append_conf_refines h1 _ _ => _ h2
+  sbind append_hash h2 _ => _ h3
+  sbind append_hash h3 _ => _ h4
+  exact finish_refines h4
 
 theorem four_refines (a b c d : Hash) :
     jets.elements.four a b c d ⦃ fun x => bytesToHash256 x = Simplicity.Elements.four
       (bytesToHash256 a) (bytesToHash256 b) (bytesToHash256 c) (bytesToHash256 d) ⦄ := by
   simp only [jets.elements.four, lift, bind_tc_ok, Simplicity.Elements.four, digest, append_bytes]
-  sbind stream_refines; intro h; sbind append_hash h _; intro h1; sbind append_hash h1 _; intro h2
-  sbind append_hash h2 _; intro h3; sbind append_hash h3 _; exact finish_refines
+  sbind stream_refines => _ h
+  sbind append_hash h _ => _ h1
+  sbind append_hash h1 _ => _ h2
+  sbind append_hash h2 _ => _ h3
+  sbind append_hash h3 _ => _ h4
+  exact finish_refines h4
 end
 
 section -- Stream hashing
-local macro "sbind" e:term : tactic => `(tactic| (apply WP.spec_bind $e; intro _))
 
 private theorem final_step (x : Std.U32) (z : Bool) :
     (if x != core.num.U32.MAX then ok false else ok z) = ok (z && x.bv == 0xffffffff) := by
@@ -154,9 +167,13 @@ theorem hash_inputs_refines (rows : Slice ElementsInputView) (v : Std.U32) :
       · obtain ⟨ha, hb, hc, hd, he, hf, hz, hd₀, ht⟩ := h
         obtain ⟨j, ej, vj⟩ := usize_succ_of_index rows i lt; obtain ⟨x, ex, hx⟩ := to_be_bytes_bv rows.val[i.val].base.sequence
         simp only [slice_index_usize_ok rows i lt, lift, bind_tc_ok, ej, ex, final_step, relative_step, uncurry]
-        sbind append_point_refines ha _; intro h1; sbind append_array hb _; intro h2
-        sbind append_opt_refines hc _; intro h3; sbind append_hash hd _; intro h4
-        sbind append_hash he _; intro h5; sbind append_value_refines hf _ _; intro h6; rw [hx] at h2
+        sbind append_point_refines ha _ => _ h1
+        sbind append_array hb _ => _ h2
+        sbind append_opt_refines hc _ => _ h3
+        sbind append_hash hd _ => _ h4
+        sbind append_hash he _ => _ h5
+        sbind append_value_refines hf _ _ => _ h6
+        rw [hx] at h2
         simp only [WP.spec_ok, InputsRep, vj, List.take_succ_eq_append_getElem lt, List.map_append, List.map_singleton,
           List.flatMap_append, List.flatMap_singleton, append_bytes, List.foldl_append, List.foldl_cons, List.foldl_nil,
           List.all_append, List.all_cons, List.all_nil, Bool.and_true, hz, hd₀, ht]
@@ -192,8 +209,10 @@ theorem hash_issuances_refines (rows : Slice ElementsInputView) :
       split <;> rename_i lt
       · obtain ⟨ha, hb, hc, hd⟩ := h; obtain ⟨j, ej, vj⟩ := usize_succ_of_index rows i lt
         simp only [slice_index_usize_ok rows i lt, bind_tc_ok, ej]
-        sbind append_issued_refines ha _ _ _; intro h1; sbind append_issued_refines hb _ _ _; intro h2
-        sbind append_proofs_refines hc _; intro h3; sbind append_blinding_refines hd _; intro h4
+        sbind append_issued_refines ha _ _ _ => _ h1
+        sbind append_issued_refines hb _ _ _ => _ h2
+        sbind append_proofs_refines hc _ => _ h3
+        sbind append_blinding_refines hd _ => _ h4
         simp only [WP.spec_ok, IssuancesRep, vj, List.take_succ_eq_append_getElem lt, List.map_append,
           List.map_singleton, List.flatMap_append, List.flatMap_singleton, append_bytes]
         exact ⟨⟨h1, h2, h3, h4⟩, by omega⟩
@@ -227,8 +246,11 @@ theorem hash_outputs_refines (ds : Slice jets.elements.Datum) (rows : Slice Elem
       split <;> rename_i lt
       · obtain ⟨ha, hb, hc, hd, he⟩ := h; obtain ⟨j, ej, vj⟩ := usize_succ_of_index rows i lt
         simp only [slice_index_usize_ok rows i lt, lift, bind_tc_ok, ej]
-        sbind append_value_refines ha _ _; intro h1; sbind append_conf_refines hb _ _; intro h2
-        sbind append_hash hc _; intro h3; sbind append_hash hd _; intro h4; sbind append_hash he _; intro h5
+        sbind append_value_refines ha _ _ => _ h1
+        sbind append_conf_refines hb _ _ => _ h2
+        sbind append_hash hc _ => _ h3
+        sbind append_hash hd _ => _ h4
+        sbind append_hash he _ => _ h5
         simp only [WP.spec_ok, OutputsRep, vj, List.take_succ_eq_append_getElem lt, List.map_append,
           List.map_singleton, List.flatMap_append, List.flatMap_singleton, append_bytes]
         exact ⟨⟨h1, h2, h3, h4, h5⟩, by omega⟩
@@ -474,7 +496,6 @@ theorem output_preserved {a g : Data} {n : Nat} (p : g.val.take n = a.val.take n
 end
 
 section -- Cache and run preparation
-local macro "sbind" e:term : tactic => `(tactic| (apply WP.spec_bind $e; intro _))
 
 def InputReady (i : ElementsInputView) := ∃ b p a v r, input i = prepareInput b p a v r
 def OutputReady (ds : Data) (o : ElementsOutputView) :=
@@ -573,12 +594,22 @@ theorem prepare_elements_cache_refines (t : ElementsTxView) (f : Fees) (h : Rows
     obtain ⟨cap, table⟩ := fees
     obtain ⟨_, ev, hv⟩ := to_be_bytes_bv t.header.version; obtain ⟨_, el, hl⟩ := to_be_bytes_bv t.header.lock_time
     simp only [uncurry, ev, el, bind_tc_ok]
-    sbind hash_inputs_refines _ _; intro hi; sbind hash_issuances_refines _; intro hj; sbind hash_outputs_refines t.data _; intro ho
-    sbind triple_refines _ _ _; intro ins; sbind pair_refines _ _; intro utxos
-    sbind four_refines _ _ _ _; intro iss; sbind four_refines _ _ _ _; intro outs
-    sbind stream_refines; intro init; sbind append_array init _; intro h1; sbind append_array h1 _; intro h2
-    sbind append_hash h2 _; intro h3; sbind append_hash h3 _; intro h4; sbind append_hash h4 _; intro h5
-    sbind append_hash h5 _; intro h6; sbind append_hash h6 _; intro h7; sbind finish_refines h7; intro ht
+    sbind hash_inputs_refines _ _ => _ hi
+    sbind hash_issuances_refines _ => _ hj
+    sbind hash_outputs_refines t.data _ => _ ho
+    sbind triple_refines _ _ _ => _ ins
+    sbind pair_refines _ _ => _ utxos
+    sbind four_refines _ _ _ _ => _ iss
+    sbind four_refines _ _ _ _ => _ outs
+    sbind stream_refines => _ init
+    sbind append_array init _ => _ h1
+    sbind append_array h1 _ => _ h2
+    sbind append_hash h2 _ => _ h3
+    sbind append_hash h3 _ => _ h4
+    sbind append_hash h4 _ => _ h5
+    sbind append_hash h5 _ => _ h6
+    sbind append_hash h6 _ => _ h7
+    sbind finish_refines h7 => _ ht
     refine (WP.spec_ok _).mpr ⟨rfl, rfl, h, ⟨by change t.inputs.length < 2^32; omega, by change t.outputs.length < 2^32; omega⟩, ?_, cap, table⟩
     simp only [cacheView, transaction, prepareCache, header, ← hi, ← hj, ← ho, txHash, digest,
       append_bytes, ht, hv, hl, ins, utxos, iss, outs, viewInputs, viewIssuances, viewOutputs]
@@ -598,11 +629,15 @@ theorem prepare_elements_run_refines {c : ElementsCache} (hc : PreparedElementsW
   split; · exact (WP.spec_ok _).mpr ⟨rfl, Or.inl ‹_›⟩
   rename_i hi; split; · exact (WP.spec_ok _).mpr ⟨rfl, Or.inr ‹_›⟩
   rename_i hp
-  sbind compute_tap_cache_refines _ _; intro ht; rw [leaf_tag] at ht
-  sbind stream_refines; intro init; sbind append_hash init _; intro h1; sbind append_hash h1 _; intro h2
-  sbind append_hash h2 _; intro h3; sbind append_hash h3 _; intro h4
+  sbind compute_tap_cache_refines _ _ => _ ht; rw [leaf_tag] at ht
+  sbind stream_refines => _ init
+  sbind append_hash init _ => _ h1
+  sbind append_hash h1 _ => _ h2
+  sbind append_hash h2 _ => _ h3
+  sbind append_hash h3 _ => _ h4
   obtain ⟨b, eb, hb⟩ := to_be_bytes_bv ix; rw [eb, bind_tc_ok]
-  sbind append_array h4 b; intro h5; sbind finish_refines h5; intro h6
+  sbind append_array h4 b => _ h5
+  sbind finish_refines h5 => _ h6
   refine (WP.spec_ok _).mpr ⟨rfl, rfl, rfl, rfl, hc, Nat.lt_of_not_le hi, Nat.le_of_not_lt hp, ?_⟩
   simp only [runView, run, h6, ← ht, sigAllHash, digest, append_bytes, hb, cacheView, tapCache]
 end

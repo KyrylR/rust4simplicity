@@ -15,7 +15,7 @@ use std::sync::Arc;
 use std::{error, fmt};
 
 use crate::arena::Arena;
-use crate::dag::{InternalSharing, SharingTracker};
+use crate::dag::InternalSharing;
 #[cfg(feature = "bitcoin")]
 use crate::jet;
 use crate::jet::{JetEnvironment, JetFailed, Run};
@@ -121,14 +121,7 @@ impl BitMachine {
         program: &RedeemNode,
         env: &JE,
     ) -> Result<Value, ExecutionError> {
-        self.execute(
-            program,
-            env,
-            &mut NoTracker,
-            false,
-            InternalSharing::default(),
-        )
-        .map(|(value, _)| value)
+        self.execute(program, env, &mut NoTracker, false)
     }
 
     /// Execute the given `program` on the Bit Machine, using the given environment and tracker.
@@ -144,31 +137,43 @@ impl BitMachine {
         env: &JE,
         tracker: &mut T,
     ) -> Result<Value, ExecutionError> {
-        self.execute(program, env, tracker, true, InternalSharing::default())
-            .map(|(value, _)| value)
+        self.execute(program, env, tracker, true)
     }
 
-    // A case and its pruned assertion can share an IHR. Execute the original
-    // graph for callers and the wire representatives when building a prune mask.
-    pub(crate) fn execute<'a, JE: JetEnvironment, T: ExecTracker>(
-        &mut self,
-        program: &'a RedeemNode,
-        env: &JE,
-        tracker: &mut T,
-        tracked: bool,
-        sharing: impl SharingTracker<&'a RedeemNode>,
-    ) -> Result<(Value, Arena<'a>), ExecutionError> {
+    pub(crate) fn check_ready(&self, program: &RedeemNode) -> Result<(), ExecutionError> {
         if self.source_ty != program.arrow().source
             || (self.input_width == 0) != self.source_ty.is_empty()
         {
             return Err(ExecutionError::InputWrongType(self.source_ty.clone()));
         }
         LimitError::check_program(program)?;
-        let arena = Arena::new::<JE::Jet>(program, sharing)?;
-        let value = env.with_run(|run| {
+        Ok(())
+    }
+
+    fn execute<JE: JetEnvironment, T: ExecTracker>(
+        &mut self,
+        program: &RedeemNode,
+        env: &JE,
+        tracker: &mut T,
+        tracked: bool,
+    ) -> Result<Value, ExecutionError> {
+        self.check_ready(program)?;
+        let arena = Arena::new::<JE::Jet>(program, InternalSharing::default())?;
+        self.execute_arena(program, &arena, env, tracker, tracked)
+    }
+
+    pub(crate) fn execute_arena<JE: JetEnvironment, T: ExecTracker>(
+        &mut self,
+        program: &RedeemNode,
+        arena: &Arena<'_>,
+        env: &JE,
+        tracker: &mut T,
+        tracked: bool,
+    ) -> Result<Value, ExecutionError> {
+        env.with_run(|run| {
             if tracker.needs_frames() {
                 return self.trace(
-                    &arena,
+                    arena,
                     &run,
                     tracker,
                     &mut [],
@@ -176,7 +181,7 @@ impl BitMachine {
                 );
             }
             let mut mask = vec![0; if tracked { arena.nodes.len() } else { 0 }];
-            let result = self.run_arena(&arena, &run, &mut mask);
+            let result = self.run_arena(arena, &run, &mut mask);
             for (&node, mut flags) in arena.source.iter().zip(mask) {
                 // Core records directions for cases only. An assertion which
                 // reached its child has exactly one possible direction.
@@ -190,8 +195,7 @@ impl BitMachine {
                 tracker.visits(node, flags);
             }
             result
-        })??;
-        Ok((value, arena))
+        })?
     }
 
     fn run_arena(

@@ -1,4 +1,5 @@
-/- Shared facts about extracted scalar arithmetic, storage and discriminants. -/
+/- Shared totality foundation, `WP`/`IsOk`/`sbind` combinators, scalar arithmetic,
+storage indexing, and discriminant facts for Track A verification. -/
 import SimplicityCore.Extraction
 
 open CoreModels Aeneas
@@ -8,6 +9,100 @@ open RustM
 namespace SimplicityCore.Verification.Common
 
 open simplicity_core
+
+/-! ### Shared totality and monadic stepping foundation -/
+
+theorem wp_of_ok {α : Type} {m : RustM α} {x : α} (h : m = ok x) : m ⦃ fun _ => True ⦄ :=
+  WP.exists_imp_spec ⟨x, h, trivial⟩
+
+theorem wp_of_exists {α : Type} {m : RustM α} (h : ∃ x, m = ok x) : m ⦃ fun _ => True ⦄ :=
+  let ⟨_, hx⟩ := h; wp_of_ok hx
+
+theorem wp_of_exists2 {α β : Type} {m : RustM (α × β)} (h : ∃ a b, m = ok (a, b)) :
+    m ⦃ fun _ => True ⦄ :=
+  let ⟨_, _, hx⟩ := h; wp_of_ok hx
+
+theorem exists_of_wp {α : Type} {m : RustM α} (h : m ⦃ fun _ => True ⦄) : ∃ x, m = ok x :=
+  let ⟨_, hx, _⟩ := WP.spec_imp_exists h; ⟨_, hx⟩
+
+theorem exists2_of_wp {α β : Type} {m : RustM (α × β)} (h : m ⦃ fun _ => True ⦄) :
+    ∃ a b, m = ok (a, b) :=
+  let ⟨⟨_, _⟩, hx, _⟩ := WP.spec_imp_exists h; ⟨_, _, hx⟩
+
+/-- Forget intermediate values at a bind; checked Rust `Err` values are ordinary continuations. -/
+theorem bind_total {α β : Type} {m : RustM α} {k : α → RustM β} {Q : WP.Post β}
+    (h : m ⦃ fun _ => True ⦄) (next : ∀ x, k x ⦃ Q ⦄) :
+    (m >>= k) ⦃ Q ⦄ := by
+  obtain ⟨x, hx, _⟩ := WP.spec_imp_exists h
+  rw [hx, bind_tc_ok]; exact next x
+
+theorem branch {α : Type} {Q : WP.Post α} {c : Prop} [Decidable c] {l r : RustM α}
+    (yes : c → l ⦃ Q ⦄) (no : ¬ c → r ⦃ Q ⦄) :
+    (if c then l else r) ⦃ Q ⦄ := by
+  split <;> simp_all
+
+theorem bind_success {α β : Type} {m : RustM α} {k : α → RustM β} {y : β}
+    (h : (m >>= k) = ok y) : ∃ x, m = ok x ∧ k x = ok y := by
+  cases m with
+  | ok x => exact ⟨x, rfl, h⟩
+  | fail | div => cases h
+
+theorem guard_passed {α : Type} {c : Prop} [Decidable c] {x y z : α}
+    (h : (if c then x else y) = z) (ne : x ≠ z) : ¬ c ∧ y = z := by
+  split at h <;> first | exact (ne h).elim | exact ⟨by assumption, h⟩
+
+abbrev IsOk {α : Type} (m : RustM α) : Prop := ∃ x, m = ok x
+
+theorem isOk_bind {α β : Type} {m : RustM α} {f : α → RustM β}
+    (hm : IsOk m) (hf : ∀ x, IsOk (f x)) : IsOk (m >>= f) := by
+  rcases hm with ⟨x, hx⟩; rw [hx, bind_tc_ok]; exact hf x
+
+theorem isOk_ite {α : Type} {c : Prop} [Decidable c] {a b : RustM α}
+    (ha : c → IsOk a) (hb : ¬ c → IsOk b) : IsOk (if c then a else b) := by
+  by_cases h : c <;> simp [h, ha, hb]
+
+theorem isOk_ite_l {α : Type} {c : Prop} [Decidable c] {x : α} {b : RustM α}
+    (hb : ¬ c → IsOk b) : IsOk (if c then ok x else b) :=
+  isOk_ite (fun _ => ⟨x, rfl⟩) hb
+
+theorem isOk_ite_r {α : Type} {c : Prop} [Decidable c] {a : RustM α} {x : α}
+    (ha : c → IsOk a) : IsOk (if c then a else ok x) :=
+  isOk_ite ha (fun _ => ⟨x, rfl⟩)
+
+theorem isOk_of_spec {α : Type} {m : RustM α} {p : α → Prop}
+    (h : ∃ x, m = ok x ∧ p x) : IsOk m :=
+  let ⟨x, hx, _⟩ := h; ⟨x, hx⟩
+
+/-- Apply `WP.spec_bind` to a refinement hypothesis and introduce the bound value and postcondition. -/
+macro "sbind " h:term " => " x:rcasesPat hx:rcasesPat : tactic =>
+  `(tactic| (apply WP.spec_bind ($h); rintro $x $hx))
+
+/-! ### Shared slice/array abbreviations and scalar helpers -/
+
+abbrev Digest := Array Std.U8 32#usize
+abbrev Digests := Slice Digest
+abbrev Order := Slice Std.U32
+abbrev Wire := Slice codec.WireNode
+abbrev Roots := Slice node.NodeRoots
+
+def u32 (n : Nat) : Std.U32 := ⟨BitVec.ofNat 32 n⟩
+def u64 (n : Nat) : Std.U64 := ⟨BitVec.ofNat 64 n⟩
+
+theorem val32 {n : Nat} (h : n < 2^32) : (u32 n).val = n := Nat.mod_eq_of_lt h
+theorem val64 {n : Nat} (h : n < 2^64) : (u64 n).val = n := Nat.mod_eq_of_lt h
+
+theorem eq32 {x : Std.U32} {n : Nat} (h : x.val = n) : x = u32 n := by
+  subst n; exact UScalar.eq_of_val_eq (val32 x.hBounds).symm
+
+theorem positive32 {n : Nat} (h : n + 1 < 2^32) : u32 (n + 1) > 0#u32 := by
+  change 0 < (u32 _).val; rw [val32 h]; omega
+
+theorem masked_lt (x : Std.U32) (m : Std.U32) : (x &&& m).val ≤ m.val := by
+  change (x.bv &&& m.bv).toNat ≤ m.bv.toNat
+  rw [BitVec.toNat_and]; exact Nat.and_le_right
+
+theorem and31 {x : Std.U32} (h : x.val < 32) : x &&& 31#u32 = x :=
+  UScalar.eq_of_val_eq (by rw [UScalar.val_and]; exact Nat.and_two_pow_sub_one_of_lt_two_pow (n := 5) h)
 
 theorem u32_max_eq : U32.max = 4294967295 := by simp [U32.max, U32.numBits]
 
@@ -94,6 +189,44 @@ theorem u32_wrap_add (x y : Std.U32) :
 
 theorem u32_wrap_sub (x y : Std.U32) :
     core.num.U32.wrapping_sub x y = ok ⟨x.bv - y.bv⟩ := rfl
+
+theorem u32_wrap_mul (x y : Std.U32) :
+    core.num.U32.wrapping_mul x y = ok ⟨x.bv * y.bv⟩ := rfl
+
+theorem u32_shr_ok (x s : Std.U32) (hs : s.val < 32) :
+    (x >>> s) = ok ⟨x.bv.ushiftRight s.val⟩ := by
+  show UScalar.shiftRight_UScalar _ s = _
+  unfold UScalar.shiftRight_UScalar UScalar.shiftRight; simp [UScalarTy.numBits, hs]
+
+theorem shl32 (x s : Std.U32) (h : s.val < 32) : (x <<< s) = ok ⟨x.bv.shiftLeft s.val⟩ := by
+  show UScalar.shiftLeft_UScalar _ _ = _
+  unfold UScalar.shiftLeft_UScalar UScalar.shiftLeft; simp [UScalarTy.numBits, h]
+
+theorem shr32 {x k : Std.U32} (h : k.val < 32) : (x >>> k) = ok (u32 (x.val >>> k.val)) := by
+  rw [u32_shr_ok x k h,
+    eq32 (x := ⟨x.bv.ushiftRight k.val⟩) (n := x.val >>> k.val) (BitVec.toNat_ushiftRight ..)]
+
+theorem dec32 {n : Nat} (h' : n + 1 < 2^32) : (u32 (n + 1) - 1#u32) = ok (u32 n) := by
+  obtain ⟨x, hx, hv⟩ := u32_sub_ok (x := u32 (n + 1)) (y := 1#u32)
+    (by rw [val32 h']; exact Nat.le_add_left _ _)
+  rw [hx, eq32 (x := x) (n := n) (by rw [hv, val32 h']; rfl)]
+
+theorem add32 (x y : Std.U32) : core.num.U32.wrapping_add x y = ok (u32 (x.val + y.val)) := by
+  rw [u32_wrap_add]; exact congrArg ok (UScalar.eq_of_val_eq (BitVec.toNat_add ..))
+
+theorem inc32 (x : Std.U32) : core.num.U32.wrapping_add x 1#u32 = ok (u32 (x.val + 1)) :=
+  add32 x 1#u32
+
+theorem sub32 {x y : Std.U32} (h : y.val ≤ x.val) :
+    core.num.U32.wrapping_sub x y = ok (u32 (x.val - y.val)) := by
+  rw [u32_wrap_sub]; refine congrArg ok (eq32 ?_); change (x.bv - y.bv).toNat = _
+  rw [BitVec.toNat_sub, UScalar.bv_toNat, UScalar.bv_toNat]; have : x.val < 2^32 := x.hBounds
+  change (2^32 - _ + _) % 2^32 = _; omega
+
+theorem pow32 {n : Std.U32} (h : n.val < 32) : (1#u32 <<< n) = ok (u32 (2^n.val)) := by
+  rw [shl32 _ _ h]; refine congrArg ok (eq32 ?_); change (1#32 <<< n.val).toNat = _
+  rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; change 1 * 2^n.val % 2^32 = _
+  rw [Nat.one_mul, Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide) h)]
 
 theorem usize_add_ok {x y : Std.Usize} (h : x.val + y.val ≤ Usize.max) :
     ∃ z, (x + y) = ok z ∧ z.val = x.val + y.val :=

@@ -229,14 +229,8 @@ impl RedeemNode {
         prog: &mut BitWriter<&mut dyn io::Write>,
         witness: &mut BitWriter<&mut dyn io::Write>,
     ) -> io::Result<usize> {
-        let program_bits = encode::encode_program(self, prog)?;
-        prog.flush_all()?;
-        let witness_bits = encode::encode_witness(
-            self.post_order_iter::<MaxSharing<Redeem>>()
-                .into_witnesses(),
-            witness,
-        )?;
-        witness.flush_all()?;
+        let (program_bits, witness_bits) =
+            encode::encode_program_with_witness(self, prog, witness)?;
         Ok(program_bits + witness_bits)
     }
 

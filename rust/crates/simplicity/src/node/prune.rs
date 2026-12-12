@@ -3,9 +3,10 @@
 //! Pruning of redeem programs (see [`RedeemNode::prune`]).
 
 use super::{Inner, RedeemNode};
+use crate::arena::Arena;
 use crate::bit_machine::{ExecutionError, PruneTracker};
 use crate::jet::JetEnvironment;
-use crate::{BitIter, BitMachine, decode, encode, types};
+use crate::{BitIter, BitMachine, decode, types};
 use simplicity_core::{admission, codec, prune};
 use std::sync::Arc;
 
@@ -16,15 +17,11 @@ pub(super) fn prune<JE: JetEnvironment, T: PruneTracker>(
 ) -> Result<Arc<RedeemNode>, ExecutionError> {
     use ExecutionError::PruningFailed;
     let mut machine = BitMachine::for_program(program)?;
-    let (_, a) = machine.execute(
-        program,
-        env,
-        tracker,
-        true,
-        crate::dag::MaxSharing::<super::Redeem>::default(),
-    )?;
-
-    let wire = encode::Wire::from_program(program).map_err(|_| PruningFailed)?;
+    machine.check_ready(program)?;
+    // A case and its pruned assertion can share an IHR. Build the wire table and
+    // execute its maximally-shared representatives in one traversal.
+    let (wire, a) = Arena::from_wire::<JE::Jet>(program)?;
+    machine.execute_arena(program, &a, env, tracker, true)?;
     let mask: Vec<_> = a
         .source
         .iter()

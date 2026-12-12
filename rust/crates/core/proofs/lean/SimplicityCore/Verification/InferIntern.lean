@@ -1,6 +1,8 @@
 import SimplicityCore.Verification.InferTrie
 import SimplicityCore.Verification.CodecWire
 
+/-! Type-variable interning and unification-table invariants over the Patricia trie. -/
+
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
 open RustM ControlFlow

@@ -1,6 +1,8 @@
 import SimplicityCore.Verification.JetsSecp256k1Arith
 import SimplicityCore.Verification.Secp256k1Arith
 
+/-! Refinement of secp256k1 point decompression, group addition, and SWU map-to-curve operations. -/
+
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
 open RustM

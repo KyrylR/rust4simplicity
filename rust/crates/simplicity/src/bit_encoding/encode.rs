@@ -74,7 +74,10 @@ pub fn encode_program<N: node::Marker>(
     program: &node::Node<N>,
     w: &mut BitWriter<&mut dyn io::Write>,
 ) -> io::Result<usize> {
-    let wire = Wire::from_program(program)?;
+    encode_wire(&Wire::from_program(program)?, w)
+}
+
+pub(crate) fn encode_wire(wire: &Wire, w: &mut BitWriter<&mut dyn io::Write>) -> io::Result<usize> {
     let mut bytes = vec![0; wire.data.len() + wire.hidden.len() * 32 + wire.rows.len() * 2 + 8];
     let len = loop {
         match codec::encode_profile(
@@ -101,6 +104,32 @@ pub fn encode_program<N: node::Marker>(
     Ok(len)
 }
 
+pub(crate) fn encode_program_with_witness<N: node::Marker<Witness = Value>>(
+    program: &node::Node<N>,
+    prog: &mut BitWriter<&mut dyn io::Write>,
+    witness: &mut BitWriter<&mut dyn io::Write>,
+) -> io::Result<(usize, usize)> {
+    let mut witnesses = Vec::new();
+    let wire = Wire::from_program_with(program, invalid_wire, |p, _, _| {
+        if let Inner::Witness(v) = p.inner() {
+            witnesses.push(v);
+        }
+        Ok(())
+    })?;
+    let program_bits = encode_wire(&wire, prog)?;
+    prog.flush_all()?;
+    let witness_bits = encode_witness(witnesses.into_iter(), witness)?;
+    witness.flush_all()?;
+    Ok((program_bits, witness_bits))
+}
+
+fn invalid_wire() -> io::Error {
+    io::Error::new(
+        io::ErrorKind::InvalidInput,
+        "invalid jet family or wire size",
+    )
+}
+
 pub(crate) struct Wire {
     pub rows: Vec<WireNode>,
     pub hidden: Vec<[u8; 32]>,
@@ -112,15 +141,19 @@ pub(crate) struct Wire {
 
 impl Wire {
     pub fn from_program<N: node::Marker>(program: &node::Node<N>) -> io::Result<Self> {
+        Self::from_program_with(program, invalid_wire, |_, _, _| Ok(()))
+    }
+
+    /// Traverse the program once in wire post-order, emitting each visible node
+    /// with its live child indices in exact [`crate::dag::MaxSharing`] order.
+    pub fn from_program_with<'a, N: node::Marker, E>(
+        program: &'a node::Node<N>,
+        invalid: impl Fn() -> E,
+        mut on_node: impl FnMut(&'a node::Node<N>, u32, u32) -> Result<(), E>,
+    ) -> Result<Self, E> {
         let (mut rows, mut hidden, mut data, mut live, mut disconnects) =
             (vec![], vec![], vec![], vec![], vec![]);
         let mut profile = None;
-        let invalid = || {
-            io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "invalid jet family or wire size",
-            )
-        };
         for item in EncodeNode::Node(program).post_order_iter::<EncodeSharing<N>>() {
             let mut left = item.left_index.unwrap_or(0) as u32;
             let mut right = item.right_index.unwrap_or(0) as u32;
@@ -132,6 +165,11 @@ impl Wire {
                     codec::HIDDEN
                 }
                 EncodeNode::Node(p) => {
+                    let live_child = |idx: Option<usize>| match idx {
+                        Some(i) if live[i] != u32::MAX => live[i],
+                        _ => 0,
+                    };
+                    on_node(p, live_child(item.left_index), live_child(item.right_index))?;
                     live.push((rows.len() - hidden.len()) as u32);
                     match p.inner() {
                         Inner::Iden => codec::IDEN,
@@ -172,7 +210,7 @@ impl Wire {
                                 .len()
                                 .checked_mul(8)
                                 .and_then(|n| n.try_into().ok())
-                                .ok_or_else(invalid)?;
+                                .ok_or_else(&invalid)?;
                             data.extend(entropy.as_ref());
                             codec::FAIL
                         }

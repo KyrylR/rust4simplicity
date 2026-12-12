@@ -1,3 +1,4 @@
 import SimplicityCore.Spec
 import SimplicityCore.Extraction
+import SimplicityCore.Verification.Common
 import SimplicityCore.Verification.ProofObligations

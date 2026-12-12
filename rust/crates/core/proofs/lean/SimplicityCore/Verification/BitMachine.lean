@@ -54,12 +54,6 @@ private theorem loop_done {α β : Type} {body : α → RustM (ControlFlow α β
   conv => lhs; rw [loop.eq_def]
   rw [h]
 
-private abbrev IsOk {α : Type} (m : RustM α) : Prop := ∃ x, m = ok x
-
-private theorem isOk_bind {α β : Type} {m : RustM α} {f : α → RustM β}
-    (hm : IsOk m) (hf : ∀ x, IsOk (f x)) : IsOk (m >>= f) := by
-  rcases hm with ⟨x, hx⟩; rw [hx, bind_tc_ok]; exact hf x
-
 private theorem u32_ne_of_val_ne {a b : Std.U32} (h : a.val ≠ b.val) : a ≠ b :=
   fun heq => h (congrArg UScalar.val heq)
 
@@ -245,7 +239,9 @@ private theorem copyWith_refines (read : Slice Std.U8 → Slice Std.U8)
       by_cases hsf : e.val ≤ 8 * (read cells).length
       · by_cases hdf : e1.val ≤ 8 * cells.length
         · simp only [hsf, hdf, decide_true, ↓reduceIte]
-          have hspec : loop (fun (c, s, d) => bit_machine.copy_from_buf_loop.body (read c) e e1 c s d) (cells, src, dst) ⦃ fun (res, cells') =>
+          have hspec :
+              loop (fun (c, s, d) => bit_machine.copy_from_buf_loop.body (read c) e e1 c s d)
+                (cells, src, dst) ⦃ fun (res, cells') =>
               res = core.result.Result.Ok () ∧ cells'.length = cells.length ∧
               (∀ k, k < len.val → bitAt cells' (dst.val + k) = bitAt (read cells) (src.val + k)) ∧
               (∀ q, ¬ (dst.val ≤ q ∧ q < dst.val + len.val) → bitAt cells' q = bitAt cells q) ⦄ := by
@@ -501,6 +497,7 @@ theorem coreJetCosts_wf :
 
 /-! ### 3. State refinement (`RefinesState`) -/
 
+/-- Alignment between a concrete read frame descriptor and `Simplicity.BitMachine.ReadFrame`. -/
 structure ReadFrameMatches (cells : Slice Std.U8) (f : bit_machine.Frame)
     (rf : Simplicity.BitMachine.ReadFrame) : Prop where
   cursor_eq : f.start.val + rf.prevData.length = f.cursor.val
@@ -508,6 +505,7 @@ structure ReadFrameMatches (cells : Slice Std.U8) (f : bit_machine.Frame)
   pad_zero : f._pad = 0#u32
   cells_match : CellsMatch cells f.start.val (rf.prevData.reverse ++ rf.nextData)
 
+/-- Alignment between a concrete write frame descriptor and `Simplicity.BitMachine.WriteFrame`. -/
 structure WriteFrameMatches (cells : Slice Std.U8) (f : bit_machine.Frame)
     (wf : Simplicity.BitMachine.WriteFrame) : Prop where
   cursor_eq : f.start.val + wf.writeData.length = f.cursor.val
@@ -551,6 +549,7 @@ theorem WriteFrameMatches.congr_cells {cells cells' : Slice Std.U8} {f : bit_mac
   ⟨h.cursor_eq, h.end_eq, h.pad_zero, h.cells_match.congr_range fun k hk => by
     rw [List.length_reverse] at hk; have := h.cursor_eq; exact heq (f.start.val + k) (by omega) (by omega)⟩
 
+/-- Full BitMachine state refinement: frame stacks, cursors, cell top, and frame disjointness. -/
 structure RefinesState
     (cells : Slice Std.U8) (read_frames write_frames : Slice bit_machine.Frame)
     (regs : bit_machine.Regs) (s : Simplicity.BitMachine.RunState) : Prop where
@@ -617,14 +616,20 @@ private theorem RefinesState.advance_write
     (hn : written.length ≤ s.activeWriteFrame.writeEmpty)
     (hlen' : cells'.length = cells.length)
     (c : Std.U32) (idx : Std.Usize) (hidx : idx.val = regs.write_len.val - 1)
-    (hc : c.val = (wf.val[regs.write_len.val - 1]'(show regs.write_len.val - 1 < wf.length by have := h.write_len_eq; have := h.write_len_le; omega)).cursor.val + written.length)
+    (hc : c.val =
+      (wf.val[regs.write_len.val - 1]'(show regs.write_len.val - 1 < wf.length by
+        have := h.write_len_eq; have := h.write_len_le; omega)).cursor.val + written.length)
     (hmatch : CellsMatch cells'
-      (wf.val[regs.write_len.val - 1]'(show regs.write_len.val - 1 < wf.length by have := h.write_len_eq; have := h.write_len_le; omega)).cursor.val written)
+      (wf.val[regs.write_len.val - 1]'(show regs.write_len.val - 1 < wf.length by
+        have := h.write_len_eq; have := h.write_len_le; omega)).cursor.val written)
     (hpres : ∀ q,
-      ¬ ((wf.val[regs.write_len.val - 1]'(show regs.write_len.val - 1 < wf.length by have := h.write_len_eq; have := h.write_len_le; omega)).cursor.val ≤ q ∧
-         q < (wf.val[regs.write_len.val - 1]'(show regs.write_len.val - 1 < wf.length by have := h.write_len_eq; have := h.write_len_le; omega)).cursor.val + written.length) →
+      ¬ ((wf.val[regs.write_len.val - 1]'(show regs.write_len.val - 1 < wf.length by
+            have := h.write_len_eq; have := h.write_len_le; omega)).cursor.val ≤ q ∧
+         q < (wf.val[regs.write_len.val - 1]'(show regs.write_len.val - 1 < wf.length by
+            have := h.write_len_eq; have := h.write_len_le; omega)).cursor.val + written.length) →
       bitAt cells' q = bitAt cells q) :
-    let w := wf.val[regs.write_len.val - 1]'(show regs.write_len.val - 1 < wf.length by have := h.write_len_eq; have := h.write_len_le; omega)
+    let w := wf.val[regs.write_len.val - 1]'(show regs.write_len.val - 1 < wf.length by
+      have := h.write_len_eq; have := h.write_len_le; omega)
     RefinesState cells' rf (wf.set idx { w with cursor := c, _pad := 0#u32 }) regs
       { s with activeWriteFrame :=
           ⟨written.reverse ++ s.activeWriteFrame.writeData,
@@ -684,8 +689,11 @@ private theorem RefinesState.move_read_cursor
     (hrev : rfNew.prevData.reverse ++ rfNew.nextData = s.activeReadFrame.prevData.reverse ++ s.activeReadFrame.nextData)
     (hsize : Simplicity.BitMachine.readSize rfNew = Simplicity.BitMachine.readSize s.activeReadFrame)
     (c : Std.U32) (idx : Std.Usize) (hidx : idx.val = regs.read_len.val - 1)
-    (hc : c.val = (rf.val[regs.read_len.val - 1]'(show regs.read_len.val - 1 < rf.length by have := h.read_len_eq; have := h.read_len_le; omega)).start.val + rfNew.prevData.length) :
-    let r := rf.val[regs.read_len.val - 1]'(show regs.read_len.val - 1 < rf.length by have := h.read_len_eq; have := h.read_len_le; omega)
+    (hc : c.val =
+      (rf.val[regs.read_len.val - 1]'(show regs.read_len.val - 1 < rf.length by
+        have := h.read_len_eq; have := h.read_len_le; omega)).start.val + rfNew.prevData.length) :
+    let r := rf.val[regs.read_len.val - 1]'(show regs.read_len.val - 1 < rf.length by
+      have := h.read_len_eq; have := h.read_len_le; omega)
     RefinesState cells (rf.set idx { r with cursor := c, _pad := 0#u32 }) wf regs
       { s with activeReadFrame := rfNew } := by
   have hr_pos : 1 ≤ regs.read_len.val := by have := h.read_len_eq; omega
@@ -959,7 +967,7 @@ private theorem isOk_of_res6 {α β γ δ ε ζ : Type} {m : RustM (α × β × 
 
 private theorem isOk_spec {m : RustM α} {P : α → Prop}
     (h : ∃ x, m = ok x ∧ P x) : IsOk m :=
-  let ⟨x, hx, _⟩ := h; ⟨x, hx⟩
+  isOk_of_spec h
 
 private theorem isOk_pair {m : RustM (α × β)} (h : ∃ x y, m = ok (x, y)) : IsOk m :=
   let ⟨x, y, hxy⟩ := h; ⟨(x, y), hxy⟩
@@ -970,18 +978,6 @@ private theorem push_isOk (cs : Slice bit_machine.CallStep) (rg : bit_machine.Re
 
 private theorem jet_error_isOk (e : jets.JetError) : IsOk (bit_machine.jet_error e) := by
   unfold bit_machine.jet_error; cases e <;> exact ⟨_, rfl⟩
-
-private theorem isOk_ite {α : Type} {c : Prop} [Decidable c] {a b : RustM α}
-    (ha : c → IsOk a) (hb : ¬ c → IsOk b) : IsOk (if c then a else b) := by
-  by_cases h : c <;> simp [h, ha, hb]
-
-private theorem isOk_ite_l {α : Type} {c : Prop} [Decidable c] {x : α} {b : RustM α}
-    (hb : ¬ c → IsOk b) : IsOk (if c then ok x else b) :=
-  isOk_ite (fun _ => ⟨x, rfl⟩) hb
-
-private theorem isOk_ite_r {α : Type} {c : Prop} [Decidable c] {a : RustM α} {x : α}
-    (ha : c → IsOk a) : IsOk (if c then a else ok x) :=
-  isOk_ite ha (fun _ => ⟨x, rfl⟩)
 
 local macro "bind_res " e:term " as " p:rcasesPat : tactic =>
   `(tactic| (apply isOk_bind $e; rintro ($p | _); swap; exact ⟨_, rfl⟩; try dsimp only))
@@ -1275,7 +1271,8 @@ private theorem run_loop_isOk (env : bit_machine.Environment)
           · have hlt : (UScalar.cast .Usize i).val < cst.length := by
               have : ¬ ((Slice.len cst).val ≤ (UScalar.cast .Usize i).val) := hge; rw [Slice.len_val] at this; omega
             obtain ⟨res, c1, rf1, wf1, cs1, rg1, hst⟩ :=
-              exec_step_total env tys tl nodes roots nl wb wdb c rfr wfr cst { rg with stack_len := i } (cst.val[(UScalar.cast .Usize i).val]'hlt)
+              exec_step_total env tys tl nodes roots nl wb wdb c rfr wfr cst
+                { rg with stack_len := i } (cst.val[(UScalar.cast .Usize i).val]'hlt)
             simp only [hge, ↓reduceIte, slice_index_usize_ok cst _ hlt, hst, bind_tc_ok, uncurry]
             cases res with
             | Ok _ => exact ⟨.cont (c1, rf1, wf1, cs1, rg1, r1), rfl, trivial, by dsimp only; omega⟩
@@ -1310,9 +1307,11 @@ theorem run_total (env : bit_machine.Environment)
   rw [core.slice.Slice.is_empty, slice_len_ok, bind_tc_ok]
   apply isOk_ite_l; intro hcs
   have h0rf : (0#usize).val < rf.length := by
-    have : ¬ ((Slice.len rf).val < (2#usize).val) := hrf; rw [Slice.len_val] at this; change ¬ (rf.length < 2) at this; change 0 < rf.length; omega
+    have : ¬ ((Slice.len rf).val < (2#usize).val) := hrf
+    rw [Slice.len_val] at this; change ¬ (rf.length < 2) at this; change 0 < rf.length; omega
   have h0wf : (0#usize).val < wf.length := by
-    have : ¬ ((Slice.len wf).val < (2#usize).val) := hwf; rw [Slice.len_val] at this; change ¬ (wf.length < 2) at this; change 0 < wf.length; omega
+    have : ¬ ((Slice.len wf).val < (2#usize).val) := hwf
+    rw [Slice.len_val] at this; change ¬ (wf.length < 2) at this; change 0 < wf.length; omega
   have h0cs : (0#usize).val < cs.length := by
     have hne : Slice.len cs ≠ 0#usize := fun h => hcs (by rw [h]; decide)
     have : (Slice.len cs).val ≠ 0 := fun h => hne (UScalar.eq_of_val_eq h)
@@ -1378,14 +1377,17 @@ include hst
 
 -- The write instructions advance the active cursor and preserve all
 -- cells outside the written interval.
-private abbrev WriteResult (hst : RefinesState cells rf wf regs s) (run : RustM (core.result.Result Unit bit_machine.ExecError ×
-    Slice Std.U8 × Slice bit_machine.Frame)) (n : Nat) (after : Simplicity.BitMachine.RunState) : Prop :=
-    let w := wf.val[regs.write_len.val - 1]'(show regs.write_len.val - 1 < wf.length by have := hst.write_len_eq; have := hst.write_len_le; omega)
-    ∃ (cells' : Slice Std.U8) (idx : Std.Usize) (c : Std.U32),
-      idx.val = regs.write_len.val - 1 ∧ c.val = w.cursor.val + n ∧ cells'.length = cells.length ∧
-      run = ok (core.result.Result.Ok (), cells', wf.set idx { w with cursor := c, _pad := 0#u32 }) ∧
-      RefinesState cells' rf (wf.set idx { w with cursor := c, _pad := 0#u32 }) regs after ∧
-      (∀ q, ¬ (w.cursor.val ≤ q ∧ q < w.cursor.val + n) → bitAt cells' q = bitAt cells q)
+private abbrev WriteResult (hst : RefinesState cells rf wf regs s)
+    (run : RustM (core.result.Result Unit bit_machine.ExecError ×
+      Slice Std.U8 × Slice bit_machine.Frame))
+    (n : Nat) (after : Simplicity.BitMachine.RunState) : Prop :=
+  let w := wf.val[regs.write_len.val - 1]'(show regs.write_len.val - 1 < wf.length by
+    have := hst.write_len_eq; have := hst.write_len_le; omega)
+  ∃ (cells' : Slice Std.U8) (idx : Std.Usize) (c : Std.U32),
+    idx.val = regs.write_len.val - 1 ∧ c.val = w.cursor.val + n ∧ cells'.length = cells.length ∧
+    run = ok (core.result.Result.Ok (), cells', wf.set idx { w with cursor := c, _pad := 0#u32 }) ∧
+    RefinesState cells' rf (wf.set idx { w with cursor := c, _pad := 0#u32 }) regs after ∧
+    (∀ q, ¬ (w.cursor.val ≤ q ∧ q < w.cursor.val + n) → bitAt cells' q = bitAt cells q)
 
 local macro "active_write " frame:ident pos:ident matchesF:ident top:ident : tactic =>
   `(tactic| (
@@ -1414,13 +1416,16 @@ private theorem write_bit_refines_exec (b : Bool)
     refine ⟨c1, idx, c, hidx, hcv, hl1,
       by simp [htop, hr1, hr2, with_cursor_eq, hset], ?_, fun q hq => hbo q (by omega)⟩
     have hcm := CellsMatch.singleton c1 w.cursor.val b (by rw [hbs]; cases b <;> rfl)
-    simpa only [List.reverse_cons, List.reverse_nil, List.nil_append, List.singleton_append, List.length_singleton] using
-      hst.advance_write [some b] hempty hl1 c idx hidx hcv hcm (fun q hq => hbo q (by change ¬ (w.cursor.val ≤ q ∧ q < w.cursor.val + 1) at hq; omega))
+    simpa only [List.reverse_cons, List.reverse_nil, List.nil_append, List.singleton_append,
+      List.length_singleton] using
+      hst.advance_write [some b] hempty hl1 c idx hidx hcv hcm
+        (fun q hq => hbo q (by change ¬ (w.cursor.val ≤ q ∧ q < w.cursor.val + 1) at hq; omega))
   · cases hexec
 
 private theorem skip_refines_exec (n : Std.U32)
     (hexec : Simplicity.BitMachine.exec (.skip n.val) s = .running s') :
-    let w := wf.val[regs.write_len.val - 1]'(show regs.write_len.val - 1 < wf.length by have := hst.write_len_eq; have := hst.write_len_le; omega)
+    let w := wf.val[regs.write_len.val - 1]'(show regs.write_len.val - 1 < wf.length by
+      have := hst.write_len_eq; have := hst.write_len_le; omega)
     ∃ (idx : Std.Usize) (c : Std.U32),
       idx.val = regs.write_len.val - 1 ∧ c.val = w.cursor.val + n.val ∧
       bit_machine.skip wf regs n =
@@ -1502,7 +1507,8 @@ private theorem write_buf_refines_exec
 
 private theorem fwd_refines_exec (n : Std.U32)
     (hexec : Simplicity.BitMachine.exec (.fwd n.val) s = .running s') :
-    let r := rf.val[regs.read_len.val - 1]'(show regs.read_len.val - 1 < rf.length by have := hst.read_len_eq; have := hst.read_len_le; omega)
+    let r := rf.val[regs.read_len.val - 1]'(show regs.read_len.val - 1 < rf.length by
+      have := hst.read_len_eq; have := hst.read_len_le; omega)
     ∃ (idx : Std.Usize) (c : Std.U32),
       idx.val = regs.read_len.val - 1 ∧ c.val = r.cursor.val + n.val ∧
       bit_machine.fwd rf regs n =
@@ -1524,7 +1530,8 @@ private theorem fwd_refines_exec (n : Std.U32)
 
 private theorem back_refines_exec (n : Std.U32)
     (hexec : Simplicity.BitMachine.exec (.bwd n.val) s = .running s') :
-    let r := rf.val[regs.read_len.val - 1]'(show regs.read_len.val - 1 < rf.length by have := hst.read_len_eq; have := hst.read_len_le; omega)
+    let r := rf.val[regs.read_len.val - 1]'(show regs.read_len.val - 1 < rf.length by
+      have := hst.read_len_eq; have := hst.read_len_le; omega)
     ∃ (idx : Std.Usize) (c : Std.U32),
       idx.val = regs.read_len.val - 1 ∧ c.val = r.cursor.val - n.val ∧
       bit_machine.back rf regs n =
@@ -1600,8 +1607,11 @@ private theorem new_frame_refines_exec (n : Std.U32)
       inactive_writes := fun j hj => by
         dsimp only at hj ⊢; rw [slice_set_get, if_neg (by omega)]
         by_cases ht : j = regs.write_len.val - 1
-        · subst ht; simpa only [show l.val - 2 - (regs.write_len.val - 1) = 0 by omega, List.getElem_cons_zero] using hst.active_write
-        · simpa only [show l.val - 2 - j = (regs.write_len.val - 2 - j) + 1 by omega, List.getElem_cons_succ] using hst.inactive_writes j (by omega)
+        · subst ht
+          simpa only [show l.val - 2 - (regs.write_len.val - 1) = 0 by omega,
+            List.getElem_cons_zero] using hst.active_write
+        · simpa only [show l.val - 2 - j = (regs.write_len.val - 2 - j) + 1 by omega,
+            List.getElem_cons_succ] using hst.inactive_writes j (by omega)
       read_end_le := fun j hj => by dsimp only; exact Nat.le_trans (hst.read_end_le j hj) (by omega)
       write_end_le := fun j hj => by
         dsimp only at hj ⊢; rw [slice_set_get]; split
@@ -1622,7 +1632,8 @@ private theorem new_frame_refines_exec (n : Std.U32)
 private theorem move_frame_refines_exec
     (hrf_cap : regs.read_len.val < rf.length) (hr_u32 : regs.read_len.val + 1 ≤ U32.max)
     (hexec : Simplicity.BitMachine.exec .moveFrame s = .running s') :
-    let w := wf.val[regs.write_len.val - 1]'(show regs.write_len.val - 1 < wf.length by have := hst.write_len_eq; have := hst.write_len_le; omega)
+    let w := wf.val[regs.write_len.val - 1]'(show regs.write_len.val - 1 < wf.length by
+      have := hst.write_len_eq; have := hst.write_len_le; omega)
     ∃ (idx : Std.Usize) (l i1 : Std.U32),
       idx.val = regs.read_len.val ∧ l.val = regs.read_len.val + 1 ∧ i1.val = regs.write_len.val - 1 ∧
       let rNew : bit_machine.Frame := { w with cursor := w.start, _pad := 0#u32 }
@@ -1667,12 +1678,19 @@ private theorem move_frame_refines_exec
       inactive_reads := fun j hj => by
         dsimp only at hj ⊢; rw [slice_set_get, if_neg (by omega)]
         by_cases ht : j = regs.read_len.val - 1
-        · subst ht; simpa only [show l.val - 2 - (regs.read_len.val - 1) = 0 by omega, List.getElem_cons_zero] using hst.active_read
-        · simpa only [show l.val - 2 - j = (regs.read_len.val - 2 - j) + 1 by omega, List.getElem_cons_succ] using hst.inactive_reads j (by omega)
+        · subst ht
+          simpa only [show l.val - 2 - (regs.read_len.val - 1) = 0 by omega,
+            List.getElem_cons_zero] using hst.active_read
+        · simpa only [show l.val - 2 - j = (regs.read_len.val - 2 - j) + 1 by omega,
+            List.getElem_cons_succ] using hst.inactive_reads j (by omega)
       active_write := by
-        dsimp only; simpa only [show regs.write_len.val - 2 - (i1.val - 1) = 0 by omega, List.getElem_cons_zero] using hst.inactive_writes (i1.val - 1) (by omega)
+        dsimp only
+        simpa only [show regs.write_len.val - 2 - (i1.val - 1) = 0 by omega,
+          List.getElem_cons_zero] using hst.inactive_writes (i1.val - 1) (by omega)
       inactive_writes := fun j hj => by
-        dsimp only at hj ⊢; simpa only [show regs.write_len.val - 2 - j = (i1.val - 2 - j) + 1 by omega, List.getElem_cons_succ] using hst.inactive_writes j (by omega)
+        dsimp only at hj ⊢
+        simpa only [show regs.write_len.val - 2 - j = (i1.val - 2 - j) + 1 by omega,
+          List.getElem_cons_succ] using hst.inactive_writes j (by omega)
       read_end_le := fun j hj => by
         dsimp only at hj ⊢; rw [slice_set_get]; split
         · exact hst.write_end_le (regs.write_len.val - 1) (by omega)
@@ -1692,14 +1710,19 @@ private theorem move_frame_refines_exec
 
 private theorem drop_frame_refines_exec
     (hexec : Simplicity.BitMachine.exec .dropFrame s = .running s')
-    (hr_end : (rf.val[regs.read_len.val - 1]'(show regs.read_len.val - 1 < rf.length by have := hst.read_len_eq; have := hst.read_len_le; omega)).«end» = regs.cell_top)
+    (hr_end :
+      (rf.val[regs.read_len.val - 1]'(show regs.read_len.val - 1 < rf.length by
+        have := hst.read_len_eq; have := hst.read_len_le; omega)).«end» = regs.cell_top)
     (hrem_r : ∀ (j : Nat) (hj : j < regs.read_len.val - 1),
       (rf.val[j]'(show j < rf.length by have := hst.read_len_le; omega)).«end».val ≤
-        (rf.val[regs.read_len.val - 1]'(show regs.read_len.val - 1 < rf.length by have := hst.read_len_eq; have := hst.read_len_le; omega)).start.val)
+        (rf.val[regs.read_len.val - 1]'(show regs.read_len.val - 1 < rf.length by
+          have := hst.read_len_eq; have := hst.read_len_le; omega)).start.val)
     (hrem_w : ∀ (j : Nat) (hj : j < regs.write_len.val),
       (wf.val[j]'(show j < wf.length by have := hst.write_len_le; omega)).«end».val ≤
-        (rf.val[regs.read_len.val - 1]'(show regs.read_len.val - 1 < rf.length by have := hst.read_len_eq; have := hst.read_len_le; omega)).start.val) :
-    let r := rf.val[regs.read_len.val - 1]'(show regs.read_len.val - 1 < rf.length by have := hst.read_len_eq; have := hst.read_len_le; omega)
+        (rf.val[regs.read_len.val - 1]'(show regs.read_len.val - 1 < rf.length by
+          have := hst.read_len_eq; have := hst.read_len_le; omega)).start.val) :
+    let r := rf.val[regs.read_len.val - 1]'(show regs.read_len.val - 1 < rf.length by
+      have := hst.read_len_eq; have := hst.read_len_le; omega)
     ∃ i : Std.U32, i.val = regs.read_len.val - 1 ∧
       bit_machine.drop_frame rf regs = ok (core.result.Result.Ok (), { regs with cell_top := r.start, read_len := i }) ∧
       RefinesState cells rf wf { regs with cell_top := r.start, read_len := i } s' := by
@@ -1715,8 +1738,11 @@ private theorem drop_frame_refines_exec
   have hnl2 : ¬ (r.start > r.«end») := by show ¬ (r.«end».val < r.start.val); have := hr_m.size_eq; omega
   obtain ⟨i, hi, hiv⟩ := u32_sub_ok (x := regs.read_len) (y := 1#u32) (by change 1 ≤ regs.read_len.val; omega)
   change i.val = regs.read_len.val - 1 at hiv
-  refine ⟨i, hiv, by simp only [hnl, ↓reduceIte, htop, bind_tc_ok, hre, bne_self_eq_false, Bool.false_eq_true, show ¬ (r.start > regs.cell_top) by rwa [← hre], hi], ?_⟩
-  have hc := Simplicity.BitMachine.exec_dropFrame_cells (s := ⟨arf' :: irf', arf, awf, iwf⟩) (s' := ⟨irf', arf', awf, iwf⟩) rfl
+  refine ⟨i, hiv, ?_, ?_⟩
+  · simp only [hnl, ↓reduceIte, htop, bind_tc_ok, hre, bne_self_eq_false, Bool.false_eq_true,
+      show ¬ (r.start > regs.cell_top) by rwa [← hre], hi]
+  have hc := Simplicity.BitMachine.exec_dropFrame_cells
+    (s := ⟨arf' :: irf', arf, awf, iwf⟩) (s' := ⟨irf', arf', awf, iwf⟩) rfl
   dsimp only at hc
   refine
     { read_len_eq := by dsimp only; have := hst.read_len_eq; simp at this; omega
@@ -1725,8 +1751,14 @@ private theorem drop_frame_refines_exec
       write_len_le := hst.write_len_le
       cell_top_eq := by dsimp only; have := hr_m.size_eq; dsimp only at this; have := hst.cell_top_eq; omega
       cell_top_le := by dsimp only; have := hr_m.size_eq; have := hst.cell_top_le; omega
-      active_read := by dsimp only; simpa only [show regs.read_len.val - 2 - (i.val - 1) = 0 by omega, List.getElem_cons_zero] using hst.inactive_reads (i.val - 1) (by omega)
-      inactive_reads := fun j hj => by dsimp only at hj ⊢; simpa only [show regs.read_len.val - 2 - j = (i.val - 2 - j) + 1 by omega, List.getElem_cons_succ] using hst.inactive_reads j (by omega)
+      active_read := by
+        dsimp only
+        simpa only [show regs.read_len.val - 2 - (i.val - 1) = 0 by omega,
+          List.getElem_cons_zero] using hst.inactive_reads (i.val - 1) (by omega)
+      inactive_reads := fun j hj => by
+        dsimp only at hj ⊢
+        simpa only [show regs.read_len.val - 2 - j = (i.val - 2 - j) + 1 by omega,
+          List.getElem_cons_succ] using hst.inactive_reads j (by omega)
       active_write := hst.active_write, inactive_writes := hst.inactive_writes
       read_end_le := fun j hj => by dsimp only at hj ⊢; exact hrem_r j (by omega)
       write_end_le := hrem_w
@@ -1993,18 +2025,31 @@ private theorem exec_step_tag_copy_fwd {tys tl nodes roots nl wb wdb cells c1 rf
 /-- Single-step write leaf (`iden`, `witness`, `word`, succeeding `jet`) produces `RunPost`. -/
 private theorem runPost_of_write_step
     {tys tl nodes roots nl wb wdb cells c1 rf wf cs regs rem s s' idx cw1 iP P n}
-    (hst : RefinesState cells rf wf regs s) (hst1 : RefinesState c1 rf (wf.set idx { wf.val[regs.write_len.val - 1]'(by have := hst.write_len_eq; have := hst.write_len_le; somega) with cursor := cw1, _pad := 0#u32 }) { regs with stack_len := iP } s')
+    (hst : RefinesState cells rf wf regs s)
+    (hst1 : RefinesState c1 rf
+      (wf.set idx { wf.val[regs.write_len.val - 1]'(by
+        have := hst.write_len_eq; have := hst.write_len_le; somega) with
+          cursor := cw1, _pad := 0#u32 })
+      { regs with stack_len := iP } s')
     (hidx : idx.val = regs.write_len.val - 1)
-    (hcw1 : cw1.val = (wf.val[regs.write_len.val - 1]'(by have := hst.write_len_eq; have := hst.write_len_le; somega)).cursor.val + n)
+    (hcw1 : cw1.val = (wf.val[regs.write_len.val - 1]'(by
+      have := hst.write_len_eq; have := hst.write_len_le; somega)).cursor.val + n)
     (hclen : c1.length = cells.length)
-    (hpres : ∀ q, ¬ ((wf.val[regs.write_len.val - 1]'(by have := hst.write_len_eq; have := hst.write_len_le; somega)).cursor.val ≤ q ∧
-        q < (wf.val[regs.write_len.val - 1]'(by have := hst.write_len_eq; have := hst.write_len_le; somega)).cursor.val + n) →
+    (hpres : ∀ q,
+      ¬ ((wf.val[regs.write_len.val - 1]'(by
+            have := hst.write_len_eq; have := hst.write_len_le; somega)).cursor.val ≤ q ∧
+         q < (wf.val[regs.write_len.val - 1]'(by
+            have := hst.write_len_eq; have := hst.write_len_le; somega)).cursor.val + n) →
       bitAt c1 q = bitAt cells q)
     (hsl : regs.stack_len.val = P + 1) (hPlt : P < cs.length) (hfuel : 1 ≤ rem.val)
     (hiP : iP.val = P)
     (hstep : bit_machine.exec_step profile tys tl nodes roots nl wb wdb
         cells rf wf cs { regs with stack_len := iP } (cs.val[P]'hPlt) =
-      ok (core.result.Result.Ok (), c1, rf, wf.set idx { wf.val[regs.write_len.val - 1]'(by have := hst.write_len_eq; have := hst.write_len_le; somega) with cursor := cw1, _pad := 0#u32 }, cs, { regs with stack_len := iP })) :
+      ok (core.result.Result.Ok (), c1, rf,
+        wf.set idx { wf.val[regs.write_len.val - 1]'(by
+          have := hst.write_len_eq; have := hst.write_len_le; somega) with
+            cursor := cw1, _pad := 0#u32 },
+        cs, { regs with stack_len := iP })) :
     LoopRefinesOutcome profile tys tl nodes roots nl wb wdb cells rf wf cs regs rem s hst P 1 (by omega) (.running s') := by
   obtain ⟨rem1, hrem1v, hloop⟩ := exec_into_loop_step (res := .Ok ()) hsl hPlt hfuel iP hiP hstep
   exact ⟨c1, rf, _, cs, _, rem1, cw1,
@@ -2019,22 +2064,31 @@ private theorem runPost_of_write_step
 private theorem exec_bump_tail
     {tys tl nodes roots nl wb wdb cells rf wf cs cs1 regs rem rem1 n s s₁ p idxR cr1 P steps childSteps}
     (hst : RefinesState cells rf wf regs s)
-    (hst1 : RefinesState cells (rf.set idxR { rf.val[regs.read_len.val - 1]'(by have := hst.read_len_eq; have := hst.read_len_le; somega) with cursor := cr1, _pad := 0#u32 }) wf { regs with stack_len := l2 } s₁)
+    (hst1 : RefinesState cells
+      (rf.set idxR { rf.val[regs.read_len.val - 1]'(by
+        have := hst.read_len_eq; have := hst.read_len_le; somega) with
+          cursor := cr1, _pad := 0#u32 })
+      wf { regs with stack_len := l2 } s₁)
     (hidxR : idxR.val = regs.read_len.val - 1)
-    (hcr1 : cr1.val = (rf.val[regs.read_len.val - 1]'(by have := hst.read_len_eq; have := hst.read_len_le; somega)).cursor.val + n.val)
+    (hcr1 : cr1.val = (rf.val[regs.read_len.val - 1]'(by
+      have := hst.read_len_eq; have := hst.read_len_le; somega)).cursor.val + n.val)
     (hPle : P ≤ cs.length) (hcs1l : cs1.length = cs.length) (hP1 : P < cs1.length)
     (hpref : ∀ k (hk : k < P), cs1.val[k]'(by somega) = cs.val[k]'(by somega))
     (hback : cs1.val[P]'hP1 = { tag := bit_machine.STEP_BACK, arg := n })
     (hrem1v : rem1.val = rem.val - 1) (hsteps : 2 + childSteps ≤ steps) (hfuel : 2 + childSteps ≤ rem.val)
     (hloop1 : bit_machine.run_loop profile tys tl nodes roots nl wb wdb cells rf wf cs regs rem =
       bit_machine.run_loop profile tys tl nodes roots nl wb wdb cells
-        (rf.set idxR { rf.val[regs.read_len.val - 1]'(by have := hst.read_len_eq; have := hst.read_len_le; somega) with cursor := cr1, _pad := 0#u32 })
+        (rf.set idxR { rf.val[regs.read_len.val - 1]'(by
+          have := hst.read_len_eq; have := hst.read_len_le; somega) with
+            cursor := cr1, _pad := 0#u32 })
         wf cs1 { regs with stack_len := l2 } rem1)
     (hfwd : Simplicity.BitMachine.exec (.fwd n.val) s = .running s₁)
     (hnc : Simplicity.BitMachine.exec (Simplicity.BitMachine.bump n.val p) s ≠ .crashed)
     (hchild : Simplicity.BitMachine.exec p s₁ ≠ .crashed →
       LoopRefinesOutcome profile tys tl nodes roots nl wb wdb cells
-        (rf.set idxR { rf.val[regs.read_len.val - 1]'(by have := hst.read_len_eq; have := hst.read_len_le; somega) with cursor := cr1, _pad := 0#u32 })
+        (rf.set idxR { rf.val[regs.read_len.val - 1]'(by
+          have := hst.read_len_eq; have := hst.read_len_le; somega) with
+            cursor := cr1, _pad := 0#u32 })
         wf cs1 { regs with stack_len := l2 } rem1 s₁ hst1 (P + 1) childSteps (by omega)
         (Simplicity.BitMachine.exec p s₁)) :
     LoopRefinesOutcome profile tys tl nodes roots nl wb wdb cells rf wf cs regs rem s hst P steps hPle
@@ -2047,7 +2101,9 @@ private theorem exec_bump_tail
   cases hp : Simplicity.BitMachine.exec p s₁ with
   | crashed => exact False.elim (hnc (by simp [Simplicity.BitMachine.exec, hp]))
   | aborted =>
-    have hr := hchild (by rw [hp]; simp); rw [hp] at hr; rw [show Simplicity.BitMachine.exec (.seq p (.bwd n.val)) s₁ = .aborted by simp [Simplicity.BitMachine.exec, hp]]
+    have hr := hchild (by rw [hp]; simp); rw [hp] at hr
+    rw [show Simplicity.BitMachine.exec (.seq p (.bwd n.val)) s₁ = .aborted by
+      simp [Simplicity.BitMachine.exec, hp]]
     obtain ⟨c', rf', wf', cs', rg', e, hl, he⟩ := hr; exact ⟨c', rf', wf', cs', rg', e, hloop1.trans hl, he⟩
   | running s₂ =>
     have hr := hchild (by rw [hp]; simp); rw [hp] at hr
@@ -2057,12 +2113,20 @@ private theorem exec_bump_tail
     have hP2 : P < cs₂.length := by have := h2.cslen; omega
     obtain ⟨iP, hiP⟩ := stack_index rg₂.stack_len P h2.sl
     obtain ⟨idxB, cr3, hidxB, hcr3, hbk, hst3⟩ := back_refines_exec (h2.refines.with_stack_len iP) n hbwd
-    have hstep : bit_machine.exec_step profile tys tl nodes roots nl wb wdb c₂ rf₂ wf₂ cs₂ { rg₂ with stack_len := iP } (cs₂.val[P]'hP2) =
-        ok (core.result.Result.Ok (), c₂, rf₂.set idxB { rf₂.val[rg₂.read_len.val - 1]'(by have := h2.refines.read_len_eq; have := h2.refines.read_len_le; somega) with cursor := cr3, _pad := 0#u32 }, wf₂, cs₂, { rg₂ with stack_len := iP }) := by
+    have hstep : bit_machine.exec_step profile tys tl nodes roots nl wb wdb
+        c₂ rf₂ wf₂ cs₂ { rg₂ with stack_len := iP } (cs₂.val[P]'hP2) =
+        ok (core.result.Result.Ok (), c₂,
+          rf₂.set idxB { rf₂.val[rg₂.read_len.val - 1]'(by
+            have := h2.refines.read_len_eq; have := h2.refines.read_len_le; somega) with
+              cursor := cr3, _pad := 0#u32 },
+          wf₂, cs₂, { rg₂ with stack_len := iP }) := by
       rw [h2.cs_eq P (by omega), hback]; exact exec_step_tag_back hbk
-    obtain ⟨rem₃, hrem3v, hloop3⟩ := exec_into_loop_step (res := .Ok ()) (rem := rem₂) h2.sl hP2 (by have := h2.rem_ge; omega) iP hiP hstep
-    have hr2_top : rf₂.val[rg₂.read_len.val - 1]'(by have := h2.refines.read_len_eq; have := h2.refines.read_len_le; somega) =
-        { rf.val[regs.read_len.val - 1]'(by have := hst.read_len_le; somega) with cursor := cr1, _pad := 0#u32 } := by
+    obtain ⟨rem₃, hrem3v, hloop3⟩ :=
+      exec_into_loop_step (res := .Ok ()) (rem := rem₂) h2.sl hP2 (by have := h2.rem_ge; omega) iP hiP hstep
+    have hr2_top : rf₂.val[rg₂.read_len.val - 1]'(by
+          have := h2.refines.read_len_eq; have := h2.refines.read_len_le; somega) =
+        { rf.val[regs.read_len.val - 1]'(by have := hst.read_len_le; somega) with
+            cursor := cr1, _pad := 0#u32 } := by
       have h := h2.rf_eq (regs.read_len.val - 1) (by dsimp only; omega)
       rw [slice_set_get, if_pos hidxR] at h
       simpa only [h2.rl] using h
@@ -2178,16 +2242,26 @@ private theorem exec_case_unified
         obtain ⟨n, rfl, hnv⟩ := hos; have hneq : n.val = 1 + padN := by change n.val = pad.val + 1 at hnv; omega
         obtain ⟨idxR, cr1, hidxR, hcr1, hfwd, hst1⟩ :=
           fwd_refines_exec (hst.with_stack_len iP) n (by rw [hneq]; exact hfwd_abs)
-        obtain ⟨l1, i0, hl1, hi0, hp1⟩ := push_ok (cs := cs) (regs := { regs with stack_len := iP }) bit_machine.STEP_BACK n (by dsimp only; omega) (by dsimp only; omega)
-        obtain ⟨l2, i1, hl2, hi1, hp2⟩ := push_ok (cs := cs.set i0 { tag := bit_machine.STEP_BACK, arg := n }) (regs := { regs with stack_len := l1 }) bit_machine.STEP_GOTO childIdx
-          (by dsimp only at hl1 ⊢; rw [Slice.set_length]; omega) (by dsimp only at hl1 ⊢; omega)
+        obtain ⟨l1, i0, hl1, hi0, hp1⟩ :=
+          push_ok (cs := cs) (regs := { regs with stack_len := iP })
+            bit_machine.STEP_BACK n (by dsimp only; omega) (by dsimp only; omega)
+        obtain ⟨l2, i1, hl2, hi1, hp2⟩ :=
+          push_ok (cs := cs.set i0 { tag := bit_machine.STEP_BACK, arg := n })
+            (regs := { regs with stack_len := l1 }) bit_machine.STEP_GOTO childIdx
+            (by dsimp only at hl1 ⊢; rw [Slice.set_length]; omega) (by dsimp only at hl1 ⊢; omega)
         have hcase_ok : bit_machine.exec_case tys tl nd cells rf cs { regs with stack_len := iP } =
             ok (core.result.Result.Ok (), rf.set idxR { r₀ with cursor := cr1, _pad := 0#u32 },
-              (cs.set i0 { tag := bit_machine.STEP_BACK, arg := n }).set i1 { tag := bit_machine.STEP_GOTO, arg := childIdx },
+              (cs.set i0 { tag := bit_machine.STEP_BACK, arg := n }).set i1
+                { tag := bit_machine.STEP_GOTO, arg := childIdx },
               { regs with stack_len := l2 }) := by
           unfold bit_machine.exec_case
-          cases bit <;> (simp only [Bool.false_eq_true, ↓reduceIte] at hcond; rcases hcond with ⟨hne, rfl, rfl⟩; simp [hsp_prod, hsp_pads, htop, hnl, hget, h10, hne, ho, hfwd, hp1, hp2, r₀])
-        obtain ⟨rem1, hrem1v, hloop1⟩ := exec_into_loop_step (res := .Ok ()) (rem := rem) hsl hPlt (by omega) iP hiP (by rw [hstep_case, hcase_ok, bind_tc_ok]; rfl)
+          cases bit <;> (
+            simp only [Bool.false_eq_true, ↓reduceIte] at hcond
+            rcases hcond with ⟨hne, rfl, rfl⟩
+            simp [hsp_prod, hsp_pads, htop, hnl, hget, h10, hne, ho, hfwd, hp1, hp2, r₀])
+        obtain ⟨rem1, hrem1v, hloop1⟩ :=
+          exec_into_loop_step (res := .Ok ()) (rem := rem) hsl hPlt (by omega) iP hiP
+            (by rw [hstep_case, hcase_ok, bind_tc_ok]; rfl)
         rw [← hneq] at hnc' ⊢
         refine exec_bump_tail (childSteps := childSteps) hst (hst1.with_stack_len l2) hidxR hcr1 (by omega)
           (by rw [Slice.set_length, Slice.set_length]) (by rw [Slice.set_length, Slice.set_length]; omega)
@@ -2266,10 +2340,17 @@ private theorem exec_disconnect_setup
        bit_machine.run_loop profile tys ty_len nodes roots node_len witness_bits word_bits cells rf wf cs regs rem =
          bit_machine.run_loop profile tys ty_len nodes roots node_len witness_bits word_bits c2 rf1 wf4 cs6 rg3 rem1 ∧
        RefinesState c2 rf1 wf4 rg3 s₅) ∧
-      (∀ (h : regs.read_len.val < rf1.val.length), rf1.val[regs.read_len.val]'h = { start := regs.cell_top, cursor := regs.cell_top, «end» := e1, _pad := 0#u32 }) ∧
-      (∀ k (hk : k < regs.read_len.val), rf1.val[k]'(by rw [slice_val_length, hrf1l]; have := hst.read_len_le; omega) = rf.val[k]'(by have := hst.read_len_le; somega)) ∧
-      (∀ (h : regs.write_len.val < wf4.val.length), wf4.val[regs.write_len.val]'h = { start := e1, cursor := e1, «end» := e2, _pad := 0#u32 }) ∧
-      (∀ k (hk : k < regs.write_len.val), wf4.val[k]'(by rw [slice_val_length, hwf4l]; have := hst.write_len_le; omega) = wf.val[k]'(by have := hst.write_len_le; somega)) ∧
+      (∀ (h : regs.read_len.val < rf1.val.length),
+        rf1.val[regs.read_len.val]'h =
+          { start := regs.cell_top, cursor := regs.cell_top, «end» := e1, _pad := 0#u32 }) ∧
+      (∀ k (hk : k < regs.read_len.val),
+        rf1.val[k]'(by rw [slice_val_length, hrf1l]; have := hst.read_len_le; omega) =
+          rf.val[k]'(by have := hst.read_len_le; somega)) ∧
+      (∀ (h : regs.write_len.val < wf4.val.length),
+        wf4.val[regs.write_len.val]'h = { start := e1, cursor := e1, «end» := e2, _pad := 0#u32 }) ∧
+      (∀ k (hk : k < regs.write_len.val),
+        wf4.val[k]'(by rw [slice_val_length, hwf4l]; have := hst.write_len_le; omega) =
+          wf.val[k]'(by have := hst.write_len_le; somega)) ∧
       (∀ k (hk : k < P), cs6.val[k]'(by somega) = cs.val[k]'(by somega)) ∧
       cs6.val[P]'(by somega) = { tag := bit_machine.STEP_DROP_FRAME, arg := 0#u32 } ∧
       cs6.val[P + 1]'(by somega) = { tag := bit_machine.STEP_DROP_FRAME, arg := 0#u32 } ∧
@@ -2353,19 +2434,33 @@ private theorem exec_disconnect_setup
   have hst5' : RefinesState c2 rf1 wf4 { regs with cell_top := e2, read_len := lr1, write_len := lw2, stack_len := iP } s₅ := by
     rw [show s₅ = _ by simp [Simplicity.BitMachine.exec] at he5; exact he5.symm, ← hw2_eq]; exact hst5
   let rg3 := { regs with cell_top := e2, read_len := lr1, write_len := lw2, stack_len := iP }
-  obtain ⟨l1, cs1, hcs1l, hl1, hp1, hcs1_o, hcs1_n⟩ := push_step (cs := cs) (regs := rg3) bit_machine.STEP_DROP_FRAME 0#u32 (by dsimp only [rg3]; omega) (by dsimp only [rg3]; omega)
-  obtain ⟨l2, cs2, hcs2l, hl2, hp2, hcs2_o, hcs2_n⟩ := push_step (cs := cs1) (regs := { rg3 with stack_len := l1 }) bit_machine.STEP_DROP_FRAME 0#u32 (by dsimp only [rg3] at hl1 ⊢; omega) (by dsimp only [rg3] at hl1 ⊢; omega)
-  obtain ⟨l3, cs3, hcs3l, hl3, hp3, hcs3_o, hcs3_n⟩ := push_step (cs := cs2) (regs := { rg3 with stack_len := l2 }) bit_machine.STEP_GOTO nd.right (by dsimp only [rg3] at hl1 hl2 ⊢; omega) (by dsimp only [rg3] at hl1 hl2 ⊢; omega)
-  obtain ⟨l4, cs4, hcs4l, hl4, hp4, hcs4_o, hcs4_n⟩ := push_step (cs := cs3) (regs := { rg3 with stack_len := l3 }) bit_machine.STEP_COPY_FWD w3 (by dsimp only [rg3] at hl1 hl2 hl3 ⊢; omega) (by dsimp only [rg3] at hl1 hl2 hl3 ⊢; omega)
-  obtain ⟨l5, cs5, hcs5l, hl5, hp5, hcs5_o, hcs5_n⟩ := push_step (cs := cs4) (regs := { rg3 with stack_len := l4 }) bit_machine.STEP_MOVE_FRAME 0#u32 (by dsimp only [rg3] at hl1 hl2 hl3 hl4 ⊢; omega) (by dsimp only [rg3] at hl1 hl2 hl3 hl4 ⊢; omega)
-  obtain ⟨l6, cs6, hcs6l, hl6, hp6, hcs6_o, hcs6_n⟩ := push_step (cs := cs5) (regs := { rg3 with stack_len := l5 }) bit_machine.STEP_GOTO nd.left (by dsimp only [rg3] at hl1 hl2 hl3 hl4 hl5 ⊢; omega) (by dsimp only [rg3] at hl1 hl2 hl3 hl4 hl5 ⊢; omega)
+  obtain ⟨l1, cs1, hcs1l, hl1, hp1, hcs1_o, hcs1_n⟩ :=
+    push_step (cs := cs) (regs := rg3) bit_machine.STEP_DROP_FRAME 0#u32
+      (by dsimp only [rg3]; omega) (by dsimp only [rg3]; omega)
+  obtain ⟨l2, cs2, hcs2l, hl2, hp2, hcs2_o, hcs2_n⟩ :=
+    push_step (cs := cs1) (regs := { rg3 with stack_len := l1 }) bit_machine.STEP_DROP_FRAME 0#u32
+      (by dsimp only [rg3] at hl1 ⊢; omega) (by dsimp only [rg3] at hl1 ⊢; omega)
+  obtain ⟨l3, cs3, hcs3l, hl3, hp3, hcs3_o, hcs3_n⟩ :=
+    push_step (cs := cs2) (regs := { rg3 with stack_len := l2 }) bit_machine.STEP_GOTO nd.right
+      (by dsimp only [rg3] at hl1 hl2 ⊢; omega) (by dsimp only [rg3] at hl1 hl2 ⊢; omega)
+  obtain ⟨l4, cs4, hcs4l, hl4, hp4, hcs4_o, hcs4_n⟩ :=
+    push_step (cs := cs3) (regs := { rg3 with stack_len := l3 }) bit_machine.STEP_COPY_FWD w3
+      (by dsimp only [rg3] at hl1 hl2 hl3 ⊢; omega) (by dsimp only [rg3] at hl1 hl2 hl3 ⊢; omega)
+  obtain ⟨l5, cs5, hcs5l, hl5, hp5, hcs5_o, hcs5_n⟩ :=
+    push_step (cs := cs4) (regs := { rg3 with stack_len := l4 }) bit_machine.STEP_MOVE_FRAME 0#u32
+      (by dsimp only [rg3] at hl1 hl2 hl3 hl4 ⊢; omega) (by dsimp only [rg3] at hl1 hl2 hl3 hl4 ⊢; omega)
+  obtain ⟨l6, cs6, hcs6l, hl6, hp6, hcs6_o, hcs6_n⟩ :=
+    push_step (cs := cs5) (regs := { rg3 with stack_len := l5 }) bit_machine.STEP_GOTO nd.left
+      (by dsimp only [rg3] at hl1 hl2 hl3 hl4 hl5 ⊢; omega) (by dsimp only [rg3] at hl1 hl2 hl3 hl4 hl5 ⊢; omega)
   dsimp only [rg3] at hl1 hl2 hl3 hl4 hl5 hl6 hcs1_o hcs1_n hcs2_o hcs2_n hcs3_o hcs3_n hcs4_o hcs4_n hcs5_o hcs5_n hcs6_o hcs6_n
   have hcs6l' : cs6.length = cs.length := by omega
   have hlen_c2 : Slice.len c2 = Slice.len cells := UScalar.eq_of_val_eq (by simp only [Slice.len_val]; omega)
   have hlen_rf1 : Slice.len rf1 = Slice.len rf := UScalar.eq_of_val_eq (by simp only [Slice.len_val, hrf1l])
   rw [hlen_c2, hlen_rf1] at hnf2
-  have hng1 : ¬ (UScalar.cast .Usize nd.right ≥ node_len) := by show ¬ (node_len.val ≤ _); rw [U32.cast_Usize_val_eq]; omega
-  have hng2 : ¬ (UScalar.cast .Usize nd.right ≥ Slice.len roots) := by show ¬ ((Slice.len roots).val ≤ _); rw [Slice.len_val, U32.cast_Usize_val_eq]; omega
+  have hng1 : ¬ (UScalar.cast .Usize nd.right ≥ node_len) := by
+    show ¬ (node_len.val ≤ _); rw [U32.cast_Usize_val_eq]; omega
+  have hng2 : ¬ (UScalar.cast .Usize nd.right ≥ Slice.len roots) := by
+    show ¬ ((Slice.len roots).val ≤ _); rw [Slice.len_val, U32.cast_Usize_val_eq]; omega
   have hstep1 : bit_machine.exec_step profile tys ty_len nodes roots node_len witness_bits word_bits
       cells rf wf cs { regs with stack_len := iP } (cs.val[P]'hPlt) =
       ok (core.result.Result.Ok (), c2, rf1, wf4, cs6, { rg3 with stack_len := l6 }) := by
@@ -2379,10 +2474,21 @@ private theorem exec_disconnect_setup
   refine ⟨c2, rf1, wf4, cs6, e1, e2, lr1, lw2, l6, rem1, hrf1l, hwf4l, hcs6l', hcl2.trans hcl1,
     by omega, by omega, hlr1, by omega, by omega, hrem1v,
     ⟨hloop1, hst5'.with_stack_len l6⟩, fun _ => hrf1_new, hrf1_old, fun _ => hwf4_new, hwf4_old,
-    fun k hk => by rw [hcs6_o k (by omega) (by omega), hcs5_o k (by omega) (by omega), hcs4_o k (by omega) (by omega), hcs3_o k (by omega) (by omega), hcs2_o k (by omega) (by omega), hcs1_o k (by omega) (by omega)],
-    by rw [hcs6_o P (by omega) (by omega), hcs5_o P (by omega) (by omega), hcs4_o P (by omega) (by omega), hcs3_o P (by omega) (by omega), hcs2_o P (by omega) (by omega)]; simpa only [hiP] using hcs1_n,
-    by rw [hcs6_o (P + 1) (by omega) (by omega), hcs5_o (P + 1) (by omega) (by omega), hcs4_o (P + 1) (by omega) (by omega), hcs3_o (P + 1) (by omega) (by omega)]; simpa only [hl1, hiP] using hcs2_n,
-    by rw [hcs6_o (P + 2) (by omega) (by omega), hcs5_o (P + 2) (by omega) (by omega), hcs4_o (P + 2) (by omega) (by omega)]; simpa only [hl2, hl1, hiP] using hcs3_n,
+    fun k hk => by
+      rw [hcs6_o k (by omega) (by omega), hcs5_o k (by omega) (by omega), hcs4_o k (by omega) (by omega),
+        hcs3_o k (by omega) (by omega), hcs2_o k (by omega) (by omega), hcs1_o k (by omega) (by omega)],
+    by
+      rw [hcs6_o P (by omega) (by omega), hcs5_o P (by omega) (by omega), hcs4_o P (by omega) (by omega),
+        hcs3_o P (by omega) (by omega), hcs2_o P (by omega) (by omega)]
+      simpa only [hiP] using hcs1_n,
+    by
+      rw [hcs6_o (P + 1) (by omega) (by omega), hcs5_o (P + 1) (by omega) (by omega),
+        hcs4_o (P + 1) (by omega) (by omega), hcs3_o (P + 1) (by omega) (by omega)]
+      simpa only [hl1, hiP] using hcs2_n,
+    by
+      rw [hcs6_o (P + 2) (by omega) (by omega), hcs5_o (P + 2) (by omega) (by omega),
+        hcs4_o (P + 2) (by omega) (by omega)]
+      simpa only [hl2, hl1, hiP] using hcs3_n,
     by rw [hcs6_o (P + 3) (by omega) (by omega), hcs5_o (P + 3) (by omega) (by omega)]; simpa only [hl3, hl2, hl1, hiP] using hcs4_n,
     by rw [hcs6_o (P + 4) (by omega) (by omega)]; simpa only [hl4, hl3, hl2, hl1, hiP] using hcs5_n,
     by simpa only [hl5, hl4, hl3, hl2, hl1, hiP] using hcs6_n,
@@ -2413,9 +2519,13 @@ private theorem exec_disconnect_tail
         c2 rf1 wf4 cs6 { regs with cell_top := e2, read_len := lr1, write_len := lw2, stack_len := l6 } rem1)
     (hst5 : RefinesState c2 rf1 wf4 { regs with cell_top := e2, read_len := lr1, write_len := lw2, stack_len := l6 } s₅)
     (hrf1_new : ∀ h, rf1.val[regs.read_len.val]'h = { start := regs.cell_top, cursor := regs.cell_top, «end» := e1, _pad := 0#u32 })
-    (hrf1_old : ∀ k (hk : k < regs.read_len.val), rf1.val[k]'(by rw [slice_val_length, hrf1l]; have := hst.read_len_le; omega) = rf.val[k]'(by have := hst.read_len_le; somega))
+    (hrf1_old : ∀ k (hk : k < regs.read_len.val),
+      rf1.val[k]'(by rw [slice_val_length, hrf1l]; have := hst.read_len_le; omega) =
+        rf.val[k]'(by have := hst.read_len_le; somega))
     (hwf4_new : ∀ h, wf4.val[regs.write_len.val]'h = { start := e1, cursor := e1, «end» := e2, _pad := 0#u32 })
-    (hwf4_old : ∀ k (hk : k < regs.write_len.val), wf4.val[k]'(by rw [slice_val_length, hwf4l]; have := hst.write_len_le; omega) = wf.val[k]'(by have := hst.write_len_le; somega))
+    (hwf4_old : ∀ k (hk : k < regs.write_len.val),
+      wf4.val[k]'(by rw [slice_val_length, hwf4l]; have := hst.write_len_le; omega) =
+        wf.val[k]'(by have := hst.write_len_le; somega))
     (hcs6_old : ∀ k (hk : k < P), cs6.val[k]'(by somega) = cs.val[k]'(by somega))
     (hcs6_0 : cs6.val[P]'(by somega) = { tag := bit_machine.STEP_DROP_FRAME, arg := 0#u32 })
     (hcs6_1 : cs6.val[P + 1]'(by somega) = { tag := bit_machine.STEP_DROP_FRAME, arg := 0#u32 })
@@ -2480,7 +2590,8 @@ private theorem exec_disconnect_tail
         c_s rf_s wf_s cs_s { rg_s with stack_len := iP4 } (cs_s.val[P + 4]'hP4_lt) =
         ok (core.result.Result.Ok (), c_s, rf_m, wf_s, cs_s, { rg_s with read_len := lr2, write_len := iw2, stack_len := iP4 }) := by
       rw [hs.cs_eq (P + 4) (by omega), hcs6_4]; exact exec_step_tag_move hmv2_ok
-    obtain ⟨rem_m, hrem_mv, hloop_m⟩ := exec_into_loop_step (res := .Ok ()) (rem := rem_s) hs.sl hP4_lt (by have := hs.rem_ge; omega) iP4 hiP4 hstep_mv
+    obtain ⟨rem_m, hrem_mv, hloop_m⟩ := exec_into_loop_step (res := .Ok ()) (rem := rem_s) hs.sl hP4_lt
+      (by have := hs.rem_ge; omega) iP4 hiP4 hstep_mv
     -- Step: COPY_FWD w3
     obtain ⟨s₈, hcp2, heq7, hnc⟩ := exec_prim_seq (prim_ne_aborted_copy B_bs s₇) hnc; rw [heq7]
     obtain ⟨s₉, hfwd2, heq8, hnc⟩ := exec_prim_seq (prim_ne_aborted_fwd B_bs s₈) hnc; rw [heq8]
@@ -2511,7 +2622,8 @@ private theorem exec_disconnect_tail
         c_s rf_m wf_s cs_s rg_cf (cs_s.val[P + 3]'hP3_lt) =
         ok (core.result.Result.Ok (), c_cf, rf_cf, wf_cf, cs_s, rg_cf) := by
       rw [hs.cs_eq (P + 3) (by omega), hcs6_3]; exact exec_step_tag_copy_fwd hcp2_ok hfwd2_ok
-    obtain ⟨rem_cf, hrem_cfv, hloop_cf⟩ := exec_into_loop_step (res := .Ok ()) (regs := rg_m) (rem := rem_m) hiP4 hP3_lt (by have := hs.rem_ge; omega) iP3 hiP3 hstep_cf
+    obtain ⟨rem_cf, hrem_cfv, hloop_cf⟩ := exec_into_loop_step (res := .Ok ()) (regs := rg_m) (rem := rem_m) hiP4 hP3_lt
+      (by have := hs.rem_ge; omega) iP3 hiP3 hstep_cf
     -- Run child t (p2)
     have hres2 := hih_t c_cf rf_cf wf_cf cs_s rg_cf rem_cf s₉ hst9
       (by rw [hcl_cf, hs.clen, hcl2]) hrf_cfl hwf_cfl (by rw [hs.cslen, hcs6l])
@@ -2558,7 +2670,8 @@ private theorem exec_disconnect_tail
           wf.val[regs.write_len.val - 1]'(by have := hst.write_len_le; somega) := by
         have hiw2' : iw2.val - 1 = regs.write_len.val - 1 := by omega
         simpa only [hiw2'] using hwf_s_orig (regs.write_len.val - 1) (by omega)
-      have hwf_cf_top : wf_cf.val[rg_cf.write_len.val - 1]'(by rw [slice_val_length, hwf_cfl]; dsimp only [rg_cf, rg_m]; have := hst.write_len_le; omega) =
+      have hwf_cf_top : wf_cf.val[rg_cf.write_len.val - 1]'(by
+          rw [slice_val_length, hwf_cfl]; dsimp only [rg_cf, rg_m]; have := hst.write_len_le; omega) =
           { wf.val[regs.write_len.val - 1]'(by have := hst.write_len_le; somega) with cursor := cw_cf, _pad := 0#u32 } := by
         dsimp only [rg_cf, rg_m]; simp only [hiw2_eq, hwf_cf_new]; rw [hwf_s_orig (regs.write_len.val - 1) (by omega)]
       have hwf_t_top : wf_t.val[regs.write_len.val - 1]'(by rw [slice_val_length, hwf_t_len]; have := hst.write_len_le; omega) =
@@ -2570,7 +2683,8 @@ private theorem exec_disconnect_tail
             wf.val[j]'(by have := hst.write_len_le; somega) := fun j hj => by
         rw [ht.wf_old j (by dsimp only [rg_cf, rg_m]; omega), hwf_cf_old j hj, hwf_s_orig j (by omega)]
       have hwf_t_end : ∀ j (hj : j < regs.write_len.val),
-          (wf_t.val[j]'(by rw [slice_val_length, hwf_t_len]; have := hst.write_len_le; omega)).«end».val ≤ regs.cell_top.val := fun j hj => by
+          (wf_t.val[j]'(by rw [slice_val_length, hwf_t_len]; have := hst.write_len_le; omega)).«end».val ≤
+            regs.cell_top.val := fun j hj => by
         by_cases hl : j = regs.write_len.val - 1
         · subst hl; rw [hwf_t_top]; exact hst.write_end_le _ (by omega)
         · rw [hwf_t_old j (by omega)]; exact hst.write_end_le j hj
@@ -2587,13 +2701,16 @@ private theorem exec_disconnect_tail
           · subst hjR; rw [hrf_t_R]
           · have hjl : j < regs.read_len.val := by rw [ht.rl] at hj; dsimp only [rg_cf, rg_m] at hj; omega
             rw [hrf_t_orig j hjl]; have := hst.read_end_le j hjl; omega)
-        (fun j hj => by dsimp only at hj ⊢; rw [htop_d1]; dsimp only; have := hwf_t_end j (by rw [ht.wl] at hj; dsimp only [rg_cf, rg_m] at hj; omega); omega)
+        (fun j hj => by
+          dsimp only at hj ⊢; rw [htop_d1]; dsimp only
+          have := hwf_t_end j (by rw [ht.wl] at hj; dsimp only [rg_cf, rg_m] at hj; omega); omega)
       have hstep_d1 : bit_machine.exec_step profile tys ty_len nodes roots node_len witness_bits word_bits
           c_t rf_t wf_t cs_t { rg_t with stack_len := iP1 } (cs_t.val[P + 1]'hP1_ltt) =
           ok (core.result.Result.Ok (), c_t, rf_t, wf_t, cs_t, { rg_t with cell_top := e1, read_len := ir1, stack_len := iP1 }) := by
         rw [ht.cs_eq (P + 1) (by omega), hs.cs_eq (P + 1) (by omega), hcs6_1]
         simpa only [htop_d1] using exec_step_tag_drop hd1_ok
-      obtain ⟨rem_d1, hrem_d1v, hloop_d1⟩ := exec_into_loop_step (res := .Ok ()) (rem := rem_t) ht.sl hP1_ltt (by have := ht.rem_ge; have := hs.rem_ge; omega) iP1 hiP1 hstep_d1
+      obtain ⟨rem_d1, hrem_d1v, hloop_d1⟩ := exec_into_loop_step (res := .Ok ()) (rem := rem_t) ht.sl hP1_ltt
+        (by have := ht.rem_ge; have := hs.rem_ge; omega) iP1 hiP1 hstep_d1
       let rg_d1 := { rg_t with cell_top := e1, read_len := ir1, stack_len := iP1 }
       obtain ⟨iP0, hiP0⟩ := stack_index iP1 P hiP1
       have htop_d2 : rf_t.val[ir1.val - 1]'(by rw [slice_val_length, hrf_t_len, hir1, ht.rl]; dsimp only [rg_cf, rg_m]; omega) =
@@ -2608,7 +2725,8 @@ private theorem exec_disconnect_tail
         (fun j hj => by dsimp only at hj ⊢; rw [htop_d2]; exact hwf_t_end j (by rw [ht.wl] at hj; dsimp only [rg_cf, rg_m] at hj; omega))
       have hstep_d2 : bit_machine.exec_step profile tys ty_len nodes roots node_len witness_bits word_bits
           c_t rf_t wf_t cs_t { rg_d1 with stack_len := iP0 } (cs_t.val[P]'(by somega)) =
-          ok (core.result.Result.Ok (), c_t, rf_t, wf_t, cs_t, { rg_d1 with cell_top := regs.cell_top, read_len := ir2, stack_len := iP0 }) := by
+          ok (core.result.Result.Ok (), c_t, rf_t, wf_t, cs_t,
+            { rg_d1 with cell_top := regs.cell_top, read_len := ir2, stack_len := iP0 }) := by
         rw [ht.cs_eq P (by omega), hs.cs_eq P (by omega), hcs6_0]
         simpa only [htop_d2] using exec_step_tag_drop hd2_ok
       have hht_ge := ht.rem_ge; have hhs_ge := hs.rem_ge; have hht_le := ht.rem_le; have hhs_le := hs.rem_le
@@ -2631,7 +2749,9 @@ private theorem exec_disconnect_tail
           rf_eq := hrf_t_orig, wf_old := hwf_t_old, wf_top := hwf_t_top, cw_ge := by clear * - hcw_cf_eq hcw_t_ge; omega
           cs_eq := fun k hk => by rw [ht.cs_eq k (by clear * - hk; omega), hs.cs_eq k (by clear * - hk; omega), hcs6_old k hk]
           pres := fun q hq1 hq2 => by
-            rw [ht.pres q (by dsimp only [rg_cf, rg_m]; rw [hs.ct]; dsimp only; clear * - hq1 he1v he2v; omega) (by rw [hwf_cf_top]; dsimp only; clear * - hq2 hcw_cf_eq; omega),
+            rw [ht.pres q
+                (by dsimp only [rg_cf, rg_m]; rw [hs.ct]; dsimp only; clear * - hq1 he1v he2v; omega)
+                (by rw [hwf_cf_top]; dsimp only; clear * - hq2 hcw_cf_eq; omega),
               hpr_cf q (by rw [hwf_s_orig_top]; clear * - hq2 hcw_cf_eq hcw_t_ge; omega),
               hs.pres q (by dsimp only; clear * - hq1 he1v he2v; omega) (by
                 have hiw : lw2.val - 1 = regs.write_len.val := by clear * - hlw2; omega
@@ -2745,8 +2865,11 @@ private theorem exec_into_loop_goto_refines_translate
         bit_machine.STEP_GOTO nd.left (by dsimp only; omega) (by dsimp only; omega)
       have h10 : (1#u8 : Std.U8) ≠ 0#u8 := by decide
       simp only [Bool.false_eq_true, ↓reduceIte] at hwb
-      obtain ⟨rem1, hrem1v, hloop1⟩ := exec_into_loop_step (res := .Ok ()) (cells := cells) (rf := rf) (wf := wf) (rem := rem) hsl hPlt (by omega) iP hiP
-        (by dispatch_node hstep_node hna hop; unfold bit_machine.exec_inj; simp [hsp, hwb, h10, hsk_ok, hp1]; exact ⟨rfl, rfl, rfl, rfl, rfl⟩)
+      obtain ⟨rem1, hrem1v, hloop1⟩ := exec_into_loop_step (res := .Ok ()) (cells := cells) (rf := rf) (wf := wf)
+        (rem := rem) hsl hPlt (by omega) iP hiP
+        (by
+          dispatch_node hstep_node hna hop; unfold bit_machine.exec_inj
+          simp [hsp, hwb, h10, hsk_ok, hp1]; exact ⟨rfl, rfl, rfl, rfl, rfl⟩)
       have hst2' := hst2.with_stack_len l1
       have hres := ih nd.left.val hlt (Nat.lt_trans hlt hi) nd.left rfl c1 rf _ (cs.set i0 { tag := bit_machine.STEP_GOTO, arg := nd.left })
         { regs with stack_len := l1 } rem1 s₂ P hst2' (by dsimp only at hl1s ⊢; omega) (by rw [Slice.set_length]; omega)
@@ -2785,10 +2908,12 @@ private theorem exec_into_loop_goto_refines_translate
       bit_machine.STEP_GOTO nd.left (by dsimp only; omega) (by dsimp only; omega)
     have hstep : bit_machine.exec_step profile tys ty_len nodes roots node_len witness_bits word_bits
         cells rf wf cs { regs with stack_len := iP } (cs.val[P]'hPlt) =
-        ok (core.result.Result.Ok (), cells, rf, wf, cs.set i0 { tag := bit_machine.STEP_GOTO, arg := nd.left }, { regs with stack_len := l1 }) := by
+        ok (core.result.Result.Ok (), cells, rf, wf,
+          cs.set i0 { tag := bit_machine.STEP_GOTO, arg := nd.left }, { regs with stack_len := l1 }) := by
       dispatch_node hstep_node hna hop; simp [hp1]
     obtain ⟨rem1, hrem1v, hloop1⟩ := exec_into_loop_step (res := .Ok ()) (rem := rem) hsl hPlt (by omega) iP hiP hstep
-    have hres := ih nd.left.val hlt (Nat.lt_trans hlt hi) nd.left rfl cells rf wf (cs.set i0 { tag := bit_machine.STEP_GOTO, arg := nd.left })
+    have hres := ih nd.left.val hlt (Nat.lt_trans hlt hi) nd.left rfl cells rf wf
+      (cs.set i0 { tag := bit_machine.STEP_GOTO, arg := nd.left })
       { regs with stack_len := l1 } rem1 s P (hst.with_stack_len l1) (by dsimp only at hl1 ⊢; omega) (by rw [Slice.set_length]; omega)
       (by rw [slice_set_get, if_pos (by dsimp only at hi0; omega)]) hcc hcf (by rw [Slice.set_length]; exact hcs) (by omega) hnc
     cases hout : Simplicity.BitMachine.exec (Simplicity.BitMachine.translate js env (denote ⟨nd.left.val, Nat.lt_trans hlt hi⟩)) s with
@@ -2816,12 +2941,16 @@ private theorem exec_into_loop_goto_refines_translate
     obtain ⟨idxR, cr1, hidxR, hcr1, hfwd, hst1⟩ := fwd_refines_exec hstP wA (by rw [hwA_eq]; exact hfwd_abs)
     obtain ⟨l1, i0, hl1, hi0, hp1⟩ := push_ok (cs := cs) (regs := { regs with stack_len := iP })
       bit_machine.STEP_BACK wA (by dsimp only; omega) (by dsimp only; omega)
-    obtain ⟨l2, i1, hl2, hi1, hp2⟩ := push_ok (cs := cs.set i0 { tag := bit_machine.STEP_BACK, arg := wA }) (regs := { regs with stack_len := l1 })
-      bit_machine.STEP_GOTO nd.left (by dsimp only at hl1 ⊢; rw [Slice.set_length]; omega) (by dsimp only at hl1 ⊢; omega)
-    obtain ⟨rem1, hrem1v, hloop1⟩ := exec_into_loop_step (res := .Ok ()) (cells := cells) (rf := rf) (wf := wf) (rem := rem) hsl hPlt (by omega) iP hiP
+    obtain ⟨l2, i1, hl2, hi1, hp2⟩ :=
+      push_ok (cs := cs.set i0 { tag := bit_machine.STEP_BACK, arg := wA }) (regs := { regs with stack_len := l1 })
+        bit_machine.STEP_GOTO nd.left (by dsimp only at hl1 ⊢; rw [Slice.set_length]; omega) (by dsimp only at hl1 ⊢; omega)
+    obtain ⟨rem1, hrem1v, hloop1⟩ := exec_into_loop_step (res := .Ok ()) (cells := cells) (rf := rf) (wf := wf)
+      (rem := rem) hsl hPlt (by omega) iP hiP
       (by dispatch_node hstep_node hna hop; unfold bit_machine.exec_drop; simp [hsp, hwA, hfwd, hp1, hp2]; exact ⟨rfl, rfl, rfl, rfl, rfl⟩)
     rw [← hwA_eq] at hnc ⊢
-    let rf1 := rf.set idxR { rf.val[regs.read_len.val - 1]'(by have := hst.read_len_eq; have := hst.read_len_le; somega) with cursor := cr1, _pad := 0#u32 }
+    let rf1 := rf.set idxR
+      { rf.val[regs.read_len.val - 1]'(by have := hst.read_len_eq; have := hst.read_len_le; somega) with
+        cursor := cr1, _pad := 0#u32 }
     let cs2 := (cs.set i0 { tag := bit_machine.STEP_BACK, arg := wA }).set i1 { tag := bit_machine.STEP_GOTO, arg := nd.left }
     refine exec_bump_tail (childSteps := execSteps (denote ⟨nd.left.val, Nat.lt_trans hlt hi⟩))
       hst (hst1.with_stack_len l2) hidxR hcr1 (by omega)
@@ -2858,10 +2987,18 @@ private theorem exec_into_loop_goto_refines_translate
     rw [hwf1] at hnf hst1
     simp only [show regs.write_len.val = lw.val - 1 by omega] at hwf1_top
     let rg1 := { regs with cell_top := e, write_len := lw, stack_len := iP }
-    obtain ⟨l1, cs1, hcs1l, hl1, hp1, hcs1_o, hcs1_n⟩ := push_step (cs := cs) (regs := rg1) bit_machine.STEP_DROP_FRAME 0#u32 (by dsimp only [rg1]; omega) (by dsimp only [rg1]; omega)
-    obtain ⟨l2, cs2, hcs2l, hl2, hp2, hcs2_o, hcs2_n⟩ := push_step (cs := cs1) (regs := { rg1 with stack_len := l1 }) bit_machine.STEP_GOTO nd.right (by dsimp only [rg1] at hl1 ⊢; omega) (by dsimp only [rg1] at hl1 ⊢; omega)
-    obtain ⟨l3, cs3, hcs3l, hl3, hp3, hcs3_o, hcs3_n⟩ := push_step (cs := cs2) (regs := { rg1 with stack_len := l2 }) bit_machine.STEP_MOVE_FRAME 0#u32 (by dsimp only [rg1] at hl1 hl2 ⊢; omega) (by dsimp only [rg1] at hl1 hl2 ⊢; omega)
-    obtain ⟨l4, cs4, hcs4l, hl4, hp4, hcs4_o, hcs4_n⟩ := push_step (cs := cs3) (regs := { rg1 with stack_len := l3 }) bit_machine.STEP_GOTO nd.left (by dsimp only [rg1] at hl1 hl2 hl3 ⊢; omega) (by dsimp only [rg1] at hl1 hl2 hl3 ⊢; omega)
+    obtain ⟨l1, cs1, hcs1l, hl1, hp1, hcs1_o, hcs1_n⟩ :=
+      push_step (cs := cs) (regs := rg1) bit_machine.STEP_DROP_FRAME 0#u32
+        (by dsimp only [rg1]; omega) (by dsimp only [rg1]; omega)
+    obtain ⟨l2, cs2, hcs2l, hl2, hp2, hcs2_o, hcs2_n⟩ :=
+      push_step (cs := cs1) (regs := { rg1 with stack_len := l1 }) bit_machine.STEP_GOTO nd.right
+        (by dsimp only [rg1] at hl1 ⊢; omega) (by dsimp only [rg1] at hl1 ⊢; omega)
+    obtain ⟨l3, cs3, hcs3l, hl3, hp3, hcs3_o, hcs3_n⟩ :=
+      push_step (cs := cs2) (regs := { rg1 with stack_len := l2 }) bit_machine.STEP_MOVE_FRAME 0#u32
+        (by dsimp only [rg1] at hl1 hl2 ⊢; omega) (by dsimp only [rg1] at hl1 hl2 ⊢; omega)
+    obtain ⟨l4, cs4, hcs4l, hl4, hp4, hcs4_o, hcs4_n⟩ :=
+      push_step (cs := cs3) (regs := { rg1 with stack_len := l3 }) bit_machine.STEP_GOTO nd.left
+        (by dsimp only [rg1] at hl1 hl2 hl3 ⊢; omega) (by dsimp only [rg1] at hl1 hl2 hl3 ⊢; omega)
     dsimp only [rg1] at hl1 hl2 hl3 hl4 hcs1_o hcs1_n hcs2_o hcs2_n hcs3_o hcs3_n hcs4_o hcs4_n
     have hcs4l' : cs4.length = cs.length := by omega
     have hstep1 : bit_machine.exec_step profile tys ty_len nodes roots node_len witness_bits word_bits
@@ -2880,8 +3017,12 @@ private theorem exec_into_loop_goto_refines_translate
         cs4.val[P + 1]'(by somega) = { tag := bit_machine.STEP_GOTO, arg := nd.right } ∧
         cs4.val[P + 2]'(by somega) = { tag := bit_machine.STEP_MOVE_FRAME, arg := 0#u32 } ∧
         cs4.val[P + 3]'(by somega) = { tag := bit_machine.STEP_GOTO, arg := nd.left } :=
-      ⟨fun k hk => by rw [hcs4_o k (by omega) (by omega), hcs3_o k (by omega) (by omega), hcs2_o k (by omega) (by omega), hcs1_o k (by omega) (by omega)],
-       by rw [hcs4_o P (by omega) (by omega), hcs3_o P (by omega) (by omega), hcs2_o P (by omega) (by omega)]; simpa only [hiP] using hcs1_n,
+      ⟨fun k hk => by
+         rw [hcs4_o k (by omega) (by omega), hcs3_o k (by omega) (by omega),
+           hcs2_o k (by omega) (by omega), hcs1_o k (by omega) (by omega)],
+       by
+         rw [hcs4_o P (by omega) (by omega), hcs3_o P (by omega) (by omega), hcs2_o P (by omega) (by omega)]
+         simpa only [hiP] using hcs1_n,
        by rw [hcs4_o (P + 1) (by omega) (by omega), hcs3_o (P + 1) (by omega) (by omega)]; simpa only [hl1, hiP] using hcs2_n,
        by rw [hcs4_o (P + 2) (by omega) (by omega)]; simpa only [hl2, hl1, hiP] using hcs3_n,
        by simpa only [hl3, hl2, hl1, hiP] using hcs4_n⟩
@@ -2919,12 +3060,15 @@ private theorem exec_into_loop_goto_refines_translate
           c2 rf2 wf2 cs2' { rg2 with stack_len := iP2 } (cs2'.val[P + 2]'hP2_lt) =
           ok (core.result.Result.Ok (), c2, rf3, wf2, cs2', { rg2 with read_len := lr, write_len := iw, stack_len := iP2 }) := by
         rw [h2.cs_eq (P + 2) (by omega), hcs4_at.2.2.2.1]; exact exec_step_tag_move hmv_ok
-      obtain ⟨rem3, hrem3v, hloop3⟩ := exec_into_loop_step (res := .Ok ()) (rem := rem2) h2.sl hP2_lt (by have := h2.rem_ge; omega) iP2 hiP2 hstep2
+      obtain ⟨rem3, hrem3v, hloop3⟩ := exec_into_loop_step (res := .Ok ()) (rem := rem2) h2.sl hP2_lt
+        (by have := h2.rem_ge; omega) iP2 hiP2 hstep2
       let rg3 := { rg2 with read_len := lr, write_len := iw, stack_len := iP2 }
       have hwf2_len : wf2.length = wf.length := by rw [h2.wflen, hwf1l]
       have hres2 := ih nd.right.val ht_lt hti nd.right rfl c2 rf3 wf2 cs2' rg3 rem3 s₃ (P + 1) hst3
         hiP2 (by have := h2.cslen; omega) (by rw [h2.cs_eq (P + 1) (by omega)]; exact hcs4_at.2.2.1)
-        (by rw [← hst3.cell_top_eq]; dsimp only [rg3]; rw [h2.ct]; dsimp only [rg1, B]; rw [hev, hwBeq, hst.cell_top_eq, h2.clen]; dsimp only [B]; omega)
+        (by
+          rw [← hst3.cell_top_eq]; dsimp only [rg3]; rw [h2.ct]; dsimp only [rg1, B]
+          rw [hev, hwBeq, hst.cell_top_eq, h2.clen]; dsimp only [B]; omega)
         (by rw [← hst3.frames_eq, hrf3l, hwf2_len]; dsimp only [rg3]; rw [hlr, hiw, h2.rl, h2.wl]; dsimp only [rg1]; rw [hlw]; omega)
         (by rw [h2.cslen, hcs4l']; omega) (by have := h2.rem_ge; omega) (fun hc => hnc (by simp [Simplicity.BitMachine.exec, hc]))
       cases hp2_res : Simplicity.BitMachine.exec (Simplicity.BitMachine.translate js env (denote ⟨nd.right.val, hti⟩)) s₃ with
@@ -2958,7 +3102,8 @@ private theorem exec_into_loop_goto_refines_translate
           (by rw [hrf4_top]; dsimp only; rw [h4.ct]; dsimp only [rg3]; rw [h2.ct])
           (fun j hj => by
             dsimp only at hj ⊢; rw [hrf4_top]
-            have hjo : j < regs.read_len.val := by rw [h4.rl] at hj; dsimp only [rg3] at hj; rw [hlr, h2.rl] at hj; dsimp only [rg1] at hj; omega
+            have hjo : j < regs.read_len.val := by
+              rw [h4.rl] at hj; dsimp only [rg3] at hj; rw [hlr, h2.rl] at hj; dsimp only [rg1] at hj; omega
             rw [h4.rf_eq j (by dsimp only [rg3]; rw [hlr, h2.rl]; dsimp only [rg1]; omega), hrf3_old j hjo]
             exact hst.read_end_le j hjo)
           (fun j hj => by
@@ -2970,10 +3115,12 @@ private theorem exec_into_loop_goto_refines_translate
             · rw [h4.wf_old j (by omega), hwf2_orig j hjo]; exact hst.write_end_le j hjo)
         have hstep3 : bit_machine.exec_step profile tys ty_len nodes roots node_len witness_bits word_bits
             c4 rf4 wf4 cs4' { rg4 with stack_len := iP0 } (cs4'.val[P]'hP_lt4) =
-            ok (core.result.Result.Ok (), c4, rf4, wf4, cs4', { rg4 with cell_top := regs.cell_top, read_len := ir, stack_len := iP0 }) := by
+            ok (core.result.Result.Ok (), c4, rf4, wf4, cs4',
+              { rg4 with cell_top := regs.cell_top, read_len := ir, stack_len := iP0 }) := by
           rw [h4.cs_eq P (by omega), h2.cs_eq P (by omega), hcs4_at.2.1]
           simpa only [hrf4_top] using exec_step_tag_drop hdrop_ok
-        obtain ⟨rem5, hrem5v, hloop5⟩ := exec_into_loop_step (res := .Ok ()) (rem := rem4) h4.sl hP_lt4 (by have := h4.rem_ge; have := h2.rem_ge; omega) iP0 hiP0 hstep3
+        obtain ⟨rem5, hrem5v, hloop5⟩ := exec_into_loop_step (res := .Ok ()) (rem := rem4) h4.sl hP_lt4
+          (by have := h4.rem_ge; have := h2.rem_ge; omega) iP0 hiP0 hstep3
         have hw0_eq : wf2.val[rg3.write_len.val - 1]'(by rw [slice_val_length, hwf2_len]; have := hst.write_len_le; omega) =
             wf.val[regs.write_len.val - 1]'(by have := hst.write_len_le; somega) := by
           simpa only [hwl3_eq] using hwf2_orig (regs.write_len.val - 1) (by omega)
@@ -3045,8 +3192,9 @@ private theorem exec_into_loop_goto_refines_translate
     have hmpos_s := maxStack_pos (denote ⟨nd.left.val, hsi⟩)
     obtain ⟨l1, i0, hl1, hi0, hp1⟩ := push_ok (cs := cs) (regs := { regs with stack_len := iP })
       bit_machine.STEP_GOTO nd.right (by dsimp only; omega) (by dsimp only; omega)
-    obtain ⟨l2, i1, hl2, hi1, hp2⟩ := push_ok (cs := cs.set i0 { tag := bit_machine.STEP_GOTO, arg := nd.right }) (regs := { regs with stack_len := l1 })
-      bit_machine.STEP_GOTO nd.left (by dsimp only at hl1 ⊢; rw [Slice.set_length]; omega) (by dsimp only at hl1 ⊢; omega)
+    obtain ⟨l2, i1, hl2, hi1, hp2⟩ :=
+      push_ok (cs := cs.set i0 { tag := bit_machine.STEP_GOTO, arg := nd.right }) (regs := { regs with stack_len := l1 })
+        bit_machine.STEP_GOTO nd.left (by dsimp only at hl1 ⊢; rw [Slice.set_length]; omega) (by dsimp only at hl1 ⊢; omega)
     let cs2 := (cs.set i0 { tag := bit_machine.STEP_GOTO, arg := nd.right }).set i1 { tag := bit_machine.STEP_GOTO, arg := nd.left }
     have hcs2l : cs2.length = cs.length := by simp only [cs2, Slice.set_length]
     have hstep : bit_machine.exec_step profile tys ty_len nodes roots node_len witness_bits word_bits
@@ -3068,7 +3216,9 @@ private theorem exec_into_loop_goto_refines_translate
       obtain ⟨c1, rf1, wf1, cs_s, rg_s, rem_s, cw1, h1⟩ := hres
       have hres2 := ih nd.right.val ht_lt hti nd.right rfl c1 rf1 wf1 cs_s rg_s rem_s s₁ P h1.refines h1.sl
         (by have := h1.cslen; omega)
-        (by rw [h1.cs_eq P (by omega), slice_set_get, if_neg (by dsimp only at hl1 hi1; omega), slice_set_get, if_pos (by dsimp only at hi0; omega)])
+        (by
+          rw [h1.cs_eq P (by omega), slice_set_get, if_neg (by dsimp only at hl1 hi1; omega),
+            slice_set_get, if_pos (by dsimp only at hi0; omega)])
         (by rw [← h1.refines.cell_top_eq, h1.ct, hst.cell_top_eq, h1.clen]; omega)
         (by rw [← h1.refines.frames_eq, h1.rl, h1.wl, hst.frames_eq, h1.rflen, h1.wflen]; omega)
         (by rw [h1.cslen, hcs2l]; omega) (by have := h1.rem_ge; omega) hnc
@@ -3080,9 +3230,14 @@ private theorem exec_into_loop_goto_refines_translate
       | running s₂ =>
         rw [hp2_res] at hres2; obtain ⟨c2, rf2, wf2, cs_t, rg_t, rem_t, cw2, h2⟩ := hres2
         have h1wl : rg_s.write_len = regs.write_len := h1.wl
-        have h1cw : (wf.val[regs.write_len.val - 1]'(by have := hst.write_len_eq; have := hst.write_len_le; somega)).cursor.val ≤ cw1.val := h1.cw_ge
-        have htop1 : wf1.val[rg_s.write_len.val - 1]'(by rw [slice_val_length, h1.wflen, h1wl]; have := hst.write_len_eq; have := hst.write_len_le; omega) =
-            { wf.val[regs.write_len.val - 1]'(by have := hst.write_len_eq; have := hst.write_len_le; somega) with cursor := cw1, _pad := 0#u32 } := by
+        have h1cw :
+            (wf.val[regs.write_len.val - 1]'(by have := hst.write_len_eq; have := hst.write_len_le; somega)).cursor.val ≤
+              cw1.val := h1.cw_ge
+        have htop1 :
+            wf1.val[rg_s.write_len.val - 1]'(by
+              rw [slice_val_length, h1.wflen, h1wl]; have := hst.write_len_eq; have := hst.write_len_le; omega) =
+            { wf.val[regs.write_len.val - 1]'(by have := hst.write_len_eq; have := hst.write_len_le; somega) with
+              cursor := cw1, _pad := 0#u32 } := by
           simpa only [h1wl] using h1.wf_top
         have hcw2_ge : cw1.val ≤ cw2.val := by have h := h2.cw_ge; rw [htop1] at h; exact h
         refine ⟨c2, rf2, wf2, cs_t, rg_t, rem_t, cw2,
@@ -3114,7 +3269,8 @@ private theorem exec_into_loop_goto_refines_translate
       simp only [Simplicity.Ty.bitSize, Simplicity.Ty.word_bitSize]] at hcc
     have hsi := Nat.lt_trans hs_lt hi; have hti := Nat.lt_trans ht_lt hi
     have hmpos_s := maxStack_pos (denote ⟨nd.left.val, hsi⟩)
-    set cmrCells := Simplicity.BitMachine.encode ((Simplicity.Ty.wordEquiv 8).invFun (Simplicity.Merkle.cmr js.toJetRoot (denote ⟨nd.right.val, hti⟩)).toBitVec)
+    set cmrCells := Simplicity.BitMachine.encode
+      ((Simplicity.Ty.wordEquiv 8).invFun (Simplicity.Merkle.cmr js.toJetRoot (denote ⟨nd.right.val, hti⟩)).toBitVec)
     rw [exec_disconnect_peel] at hnc ⊢
     -- Peel 5 abstract setup steps
     obtain ⟨s₁, he1, heq1, hnc⟩ := exec_prim_seq (prim_ne_aborted_newFrame _ s) hnc; rw [heq1]
@@ -3375,7 +3531,9 @@ theorem exec_into_refines_eval
           Simplicity.BitMachine.localBegin, Simplicity.BitMachine.setFrame,
           show (1#u32).val - 1 = 0 from rfl, hsR_0, List.append_nil] using
           (⟨rfl, by change 0 + (Simplicity.BitMachine.encode a).length = w.val; omega,
-            rfl, by simpa only [fR0, List.reverse_nil, List.nil_append, show (0#u32).val = 0 from rfl] using hcells_in⟩ : ReadFrameMatches cells fR0 ⟨[], Simplicity.BitMachine.encode a⟩)
+            rfl, by
+              simpa only [fR0, List.reverse_nil, List.nil_append, show (0#u32).val = 0 from rfl] using hcells_in⟩ :
+            ReadFrameMatches cells fR0 ⟨[], Simplicity.BitMachine.encode a⟩)
       inactive_reads := fun _ h => by change _ < 0 at h; omega
       active_write := by
         simpa only [regs0, s0, Simplicity.BitMachine.fillContext, Simplicity.BitMachine.emptyCtx,
@@ -3392,12 +3550,15 @@ theorem exec_into_refines_eval
         left; rw [hsR_0, hsW_0] }
   have htc := Simplicity.BitMachine.translate_correct js env (denote root) a Simplicity.BitMachine.emptyCtx
   have hno_crash : Simplicity.BitMachine.exec (Simplicity.BitMachine.translate js env (denote root)) s0 ≠ .crashed := by
-    change Simplicity.BitMachine.exec _ (Simplicity.BitMachine.fillContext _ _) ≠ _; rw [htc]; cases Simplicity.eval js env (denote root) a <;> simp
+    change Simplicity.BitMachine.exec _ (Simplicity.BitMachine.fillContext _ _) ≠ _
+    rw [htc]; cases Simplicity.eval js env (denote root) a <;> simp
   have hloop_res := exec_into_loop_goto_refines_translate hjets hwf hpay root_idx.val hroot root_idx rfl
     cells sR sW sCS regs0 max_steps s0 0 hst0 rfl (by dsimp only [sCS]; rw [Slice.set_length]; omega) hsCS_0
     (by rw [hs0_cells]; omega)
-    (by dsimp only [sR, sW]; simp only [s0, Simplicity.BitMachine.fillContext, Simplicity.BitMachine.emptyCtx, Simplicity.BitMachine.localBegin,
-          Simplicity.BitMachine.runStateFrames, List.length_nil, Slice.set_length]; omega)
+    (by
+      dsimp only [sR, sW]
+      simp only [s0, Simplicity.BitMachine.fillContext, Simplicity.BitMachine.emptyCtx, Simplicity.BitMachine.localBegin,
+        Simplicity.BitMachine.runStateFrames, List.length_nil, Slice.set_length]; omega)
     (by dsimp only [sCS]; rw [Slice.set_length, Nat.zero_add]; exact hcap_stack) hfuel hno_crash
   have hrun_eq : bit_machine.run profile tys ty_len nodes roots node_len root_idx witness_bits word_bits
       cells read_frames write_frames call_stack max_steps =
@@ -3417,13 +3578,23 @@ theorem exec_into_refines_eval
               | core.result.Result.Err _ => ok (r3, c1, rf1, wf1, cs1)
           | core.result.Result.Err e => ok (core.result.Result.Err e, c1, rf1, wf1, cs1)) := by
     unfold bit_machine.run; dsimp only [sR, sW, sCS, fR0, fW0, csStep0, regs0]
-    have h1 : ¬ (ty_len > Slice.len tys) := by show ¬ ((Slice.len tys).val < _); rw [Slice.len_val]; exact Nat.not_lt_of_ge hwf.wf_ty.len_le_tys
-    have h2 : ¬ (node_len > Slice.len nodes) := by show ¬ ((Slice.len nodes).val < _); rw [Slice.len_val]; exact Nat.not_lt_of_ge hwf.len_le_nodes
-    have h3 : ¬ (node_len > Slice.len roots) := by show ¬ ((Slice.len roots).val < _); rw [Slice.len_val]; exact Nat.not_lt_of_ge hwf.len_le_roots
-    have h4 : ¬ (UScalar.cast .Usize root_idx ≥ node_len) := by show ¬ (node_len.val ≤ _); rw [U32.cast_Usize_val_eq]; omega
-    have h5 : ¬ (Slice.len read_frames < 2#usize) := by show ¬ ((Slice.len read_frames).val < (2#usize).val); rw [Slice.len_val]; change ¬ (read_frames.length < 2); omega
-    have h6 : ¬ (Slice.len write_frames < 2#usize) := by show ¬ ((Slice.len write_frames).val < (2#usize).val); rw [Slice.len_val]; change ¬ (write_frames.length < 2); omega
-    have h7 : Slice.len call_stack ≠ 0#usize := fun h => by have := congrArg UScalar.val h; rw [Slice.len_val] at this; change call_stack.length = 0 at this; omega
+    have h1 : ¬ (ty_len > Slice.len tys) := by
+      show ¬ ((Slice.len tys).val < _); rw [Slice.len_val]; exact Nat.not_lt_of_ge hwf.wf_ty.len_le_tys
+    have h2 : ¬ (node_len > Slice.len nodes) := by
+      show ¬ ((Slice.len nodes).val < _); rw [Slice.len_val]; exact Nat.not_lt_of_ge hwf.len_le_nodes
+    have h3 : ¬ (node_len > Slice.len roots) := by
+      show ¬ ((Slice.len roots).val < _); rw [Slice.len_val]; exact Nat.not_lt_of_ge hwf.len_le_roots
+    have h4 : ¬ (UScalar.cast .Usize root_idx ≥ node_len) := by
+      show ¬ (node_len.val ≤ _); rw [U32.cast_Usize_val_eq]; omega
+    have h5 : ¬ (Slice.len read_frames < 2#usize) := by
+      show ¬ ((Slice.len read_frames).val < (2#usize).val); rw [Slice.len_val]
+      change ¬ (read_frames.length < 2); omega
+    have h6 : ¬ (Slice.len write_frames < 2#usize) := by
+      show ¬ ((Slice.len write_frames).val < (2#usize).val); rw [Slice.len_val]
+      change ¬ (write_frames.length < 2); omega
+    have h7 : Slice.len call_stack ≠ 0#usize := fun h => by
+      have := congrArg UScalar.val h; rw [Slice.len_val] at this
+      change call_stack.length = 0 at this; omega
     simp only [slice_len_ok, bind_tc_ok, h1, h2, h3, ↓reduceIte, lift, h4, hna, hw, hw1, ho, bits_fit_refines,
       show decide (w2.val ≤ 8 * (Slice.len cells).val) = true by rw [Slice.len_val]; exact decide_eq_true (by omega),
       h5, h6, core.slice.Slice.is_empty, h7, decide_false, Bool.false_eq_true,
@@ -3432,18 +3603,22 @@ theorem exec_into_refines_eval
       slice_update_ok call_stack 0#usize _ (by change 0 < call_stack.length; omega)]; rfl
   cases heval : Simplicity.eval js env (denote ⟨root_idx.val, hroot⟩) a with
   | none =>
-    rw [show Simplicity.BitMachine.exec _ s0 = .aborted by change Simplicity.BitMachine.exec _ (Simplicity.BitMachine.fillContext _ _) = _; rw [htc, heval]] at hloop_res
+    rw [show Simplicity.BitMachine.exec _ s0 = .aborted by
+      change Simplicity.BitMachine.exec _ (Simplicity.BitMachine.fillContext _ _) = _; rw [htc, heval]] at hloop_res
     obtain ⟨c', rf', wf', cs', rg', e, hl, he⟩ := hloop_res
     exact ⟨core.result.Result.Err e, c', rf', wf', cs', by rw [hrun_eq, hl, bind_tc_ok]; rfl,
       he.imp (fun h => by rw [h]) (fun h => h.imp (fun h => by rw [h]) (fun h => by rw [h]))⟩
   | some b =>
-    rw [show Simplicity.BitMachine.exec _ s0 = .running (Simplicity.BitMachine.fillContext Simplicity.BitMachine.emptyCtx (Simplicity.BitMachine.localEnd a b)) by
+    rw [show Simplicity.BitMachine.exec _ s0 =
+        .running (Simplicity.BitMachine.fillContext Simplicity.BitMachine.emptyCtx (Simplicity.BitMachine.localEnd a b)) by
       change Simplicity.BitMachine.exec _ (Simplicity.BitMachine.fillContext _ _) = _; rw [htc, heval]] at hloop_res
     obtain ⟨c', rf', wf', cs', rg', rem', cw', hp⟩ := hloop_res
     have hloop_ok := hp.loop_eq.trans (exec_into_loop_done_empty hp.sl)
     have htop := top_ok (frames := wf') (len := rg'.write_len) (by rw [hp.wl]; exact Nat.le_refl 1)
       (by rw [hp.wl, hp.wflen]; dsimp only [sW]; rw [Slice.set_length]; change 1 ≤ write_frames.length; omega)
-    set outFrame := wf'.val[rg'.write_len.val - 1]'(by rw [hp.wl, slice_val_length, hp.wflen]; dsimp only [sW]; rw [Slice.set_length]; change 0 < write_frames.length; omega)
+    set outFrame := wf'.val[rg'.write_len.val - 1]'(by
+      rw [hp.wl, slice_val_length, hp.wflen]; dsimp only [sW]; rw [Slice.set_length]
+      change 0 < write_frames.length; omega)
     have hout : outFrame = { start := w, cursor := cw', «end» := w2, _pad := 0#u32 } := by
       dsimp only [outFrame]; have h := hp.wf_top
       simp only [show regs0.write_len.val - 1 = 0 from rfl, hsW_0] at h
@@ -3451,7 +3626,8 @@ theorem exec_into_refines_eval
     have haw := hp.refines.active_write
     simp only [Simplicity.BitMachine.fillContext, Simplicity.BitMachine.emptyCtx, Simplicity.BitMachine.localEnd,
       Simplicity.BitMachine.fullWriteFrame] at haw
-    have hce : outFrame.cursor = outFrame.«end» := (u32_eq_iff _ _).mpr (by have := haw.end_eq; dsimp only at this; change outFrame.cursor.val + (0 + 0) = _ at this; omega)
+    have hce : outFrame.cursor = outFrame.«end» := (u32_eq_iff _ _).mpr (by
+      have := haw.end_eq; dsimp only at this; change outFrame.cursor.val + (0 + 0) = _ at this; omega)
     have hcm : CellsMatch c' A.bitSize (Simplicity.BitMachine.encode b) := by
       have h := haw.cells_match; dsimp only at h
       change CellsMatch c' outFrame.start.val ((Simplicity.BitMachine.encode b).reverse ++ []).reverse at h
@@ -3462,9 +3638,12 @@ theorem exec_into_refines_eval
       hp.rflen.trans (Slice.set_length _ _ _), hp.wflen.trans (Slice.set_length _ _ _),
       hp.cslen.trans (Slice.set_length _ _ _), hcm,
       fun q hq => hp.pres q (by change q < A.bitSize at hq; change q < w2.val; omega)
-        (by have hwcur : (sW.val[regs0.write_len.val - 1]'(by dsimp only [regs0, sW]; rw [slice_val_length, Slice.set_length]; change 0 < write_frames.length; omega)).cursor.val = A.bitSize := by
-              simp only [show regs0.write_len.val - 1 = 0 from rfl, hsW_0]; exact hweq
-            change q < A.bitSize at hq; omega)⟩
+        (by
+          have hwcur : (sW.val[regs0.write_len.val - 1]'(by
+              dsimp only [regs0, sW]; rw [slice_val_length, Slice.set_length]
+              change 0 < write_frames.length; omega)).cursor.val = A.bitSize := by
+            simp only [show regs0.write_len.val - 1 = 0 from rfl, hsW_0]; exact hweq
+          change q < A.bitSize at hq; omega)⟩
     rw [hrun_eq, hloop_ok, bind_tc_ok]; dsimp only [uncurry]; rw [htop]
     simp only [hp.rl, hp.wl, regs0, hce, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte, bind_tc_ok]
 
@@ -3629,9 +3808,17 @@ theorem exec_into_refines_eval_nonvacuous :
     let aIn : (tyDen1 (src1 r0)).Sem := hA.symm ▸ ()
     obtain ⟨res, c', rf', wf', cs', hexec, hm⟩ := exec_into_refines_eval (CoreJetCompatible.empty ()) hwfNd1 hpay
       0#u32 hroot0 emp rf0 rf0 cs0 1#u32 aIn
-      (fun _ hk => by have : (Simplicity.BitMachine.encode aIn).length = 0 := (Simplicity.BitMachine.encode_length aIn).trans (by rw [hA]; rfl); omega)
-      (by rw [hden_eq, totalCells_castTerm]; simp [Simplicity.StaticAnalysis.totalCells, Simplicity.StaticAnalysis.extraCells, Simplicity.Ty.bitSize])
-      (by rw [hden_eq, totalFrames_castTerm]; simp [Simplicity.StaticAnalysis.totalFrames, Simplicity.StaticAnalysis.ioExtraFrames, Simplicity.StaticAnalysis.extraFrames, rf0, doubleSlice, Slice.length, u32_max_eq])
+      (fun _ hk => by
+        have : (Simplicity.BitMachine.encode aIn).length = 0 :=
+          (Simplicity.BitMachine.encode_length aIn).trans (by rw [hA]; rfl)
+        omega)
+      (by
+        rw [hden_eq, totalCells_castTerm]
+        simp [Simplicity.StaticAnalysis.totalCells, Simplicity.StaticAnalysis.extraCells, Simplicity.Ty.bitSize])
+      (by
+        rw [hden_eq, totalFrames_castTerm]
+        simp [Simplicity.StaticAnalysis.totalFrames, Simplicity.StaticAnalysis.ioExtraFrames,
+          Simplicity.StaticAnalysis.extraFrames, rf0, doubleSlice, Slice.length, u32_max_eq])
       (by rw [hden_eq, maxStack_castTerm]; simp [maxStack, cs0, singletonSlice, Slice.length, u32_max_eq])
       (by rw [hden_eq, execSteps_castTerm]; simp [execSteps])
     have hev : ∃ b, Simplicity.eval (Simplicity.JetSem.empty (Env := Unit)) () (den1 r0) aIn = some b := by
@@ -3687,7 +3874,8 @@ theorem exec_into_refines_eval_coreJet_nonvacuous :
       ⟨_, hwf2, fun _ => by simp [extendDenote, hty1v, htd1],
         fun _ => by simp [extendDenote, hty1v, htd1, Simplicity.Ty.word, Simplicity.Ty.two]⟩
     obtain ⟨resNd, nodes1, roots1, nodeLen1, _, hsn⟩ :=
-      node_push_core_jet_refines tyLen2 0#usize (WfNodeArena.empty Simplicity.CoreJet.jetRoot coreJetId hwf2' nodes0 roots0) 1#u32 0#u32 0#u32
+      node_push_core_jet_refines tyLen2 0#usize
+        (WfNodeArena.empty Simplicity.CoreJet.jetRoot coreJetId hwf2' nodes0 roots0) 1#u32 0#u32 0#u32
     cases resNd with
     | Err _ =>
       have hu : (0#u32).val < tyLen2.val := by change 0 < tyLen2.val; omega
@@ -3705,7 +3893,8 @@ theorem exec_into_refines_eval_coreJet_nonvacuous :
       have htgt_r0 : td2 (tgt1 r0) = .unit := (congrArg td2 hti).trans (htd2_0 htgt0)
       have hden_eq : den1 r0 = castTerm hsrc_r0.symm htgt_r0.symm (.jet Simplicity.CoreJet.verify) := by
         have hv : ∀ {A B} (j : Simplicity.CoreJet A B), j.id = 0 →
-            HEq (.jet j : Simplicity.Term Simplicity.CoreJet A B) (.jet Simplicity.CoreJet.verify : Simplicity.Term Simplicity.CoreJet _ _) := by
+            HEq (.jet j : Simplicity.Term Simplicity.CoreJet A B)
+              (.jet Simplicity.CoreJet.verify : Simplicity.Term Simplicity.CoreJet _ _) := by
           intro A B j; cases j with
           | scalar op => exact fun h => ((Simplicity.CoreJet.scalarId_bounds op).1.ne' h).elim
           | window op => cases op <;> simp [Simplicity.CoreJet.windowId]
@@ -3722,19 +3911,24 @@ theorem exec_into_refines_eval_coreJet_nonvacuous :
         exact ⟨by rw [extraCells_castTerm]; simp [Simplicity.StaticAnalysis.extraCells],
           by rw [extraFrames_castTerm]; simp [Simplicity.StaticAnalysis.extraFrames],
           by rw [maxStack_castTerm]; simp [maxStack, u32_max_eq]⟩
-      obtain ⟨bounds', hcomp, hbl', hbp⟩ := compute_bounds_into_ok_of_fit hwfNd1 coreJetCosts_wf bounds0 (by change nodeLen1.val ≤ 1; omega) hfit
+      obtain ⟨bounds', hcomp, hbl', hbp⟩ :=
+        compute_bounds_into_ok_of_fit hwfNd1 coreJetCosts_wf bounds0 (by change nodeLen1.val ≤ 1; omega) hfit
       have hblt : (0#u32).val < bounds'.val.length := by have : bounds0.length = 1 := rfl; change _ < bounds'.length; omega
       set bRoot := bounds'.val[(0#u32).val]'hblt; have hbref := hbp r0
       obtain ⟨res_tc, htc_r, htc_s⟩ := total_cells_refines hwfNd1 r0 hbref
       have htcv : Simplicity.StaticAnalysis.totalCells (den1 r0) = 1 := by
-        rw [hden_eq, totalCells_castTerm]; simp [Simplicity.StaticAnalysis.totalCells, Simplicity.StaticAnalysis.extraCells, Simplicity.Ty.word, Simplicity.Ty.two, Simplicity.Ty.bitSize]
+        rw [hden_eq, totalCells_castTerm]
+        simp [Simplicity.StaticAnalysis.totalCells, Simplicity.StaticAnalysis.extraCells,
+          Simplicity.Ty.word, Simplicity.Ty.two, Simplicity.Ty.bitSize]
       cases res_tc with
       | Err _ => exfalso; have := htc_s.2; rw [htcv, u32_max_eq] at this; omega
       | Ok tc =>
         obtain ⟨htc_v, _⟩ := htc_s
         obtain ⟨res_tf, htf_r, htf_s⟩ := total_frames_refines hbref
         have htfv : Simplicity.StaticAnalysis.totalFrames (den1 r0) = 2 := by
-          rw [hden_eq, totalFrames_castTerm]; simp [Simplicity.StaticAnalysis.totalFrames, Simplicity.StaticAnalysis.ioExtraFrames, Simplicity.StaticAnalysis.extraFrames]
+          rw [hden_eq, totalFrames_castTerm]
+          simp [Simplicity.StaticAnalysis.totalFrames, Simplicity.StaticAnalysis.ioExtraFrames,
+            Simplicity.StaticAnalysis.extraFrames]
         cases res_tf with
         | Err _ => exfalso; have := htf_s.2; rw [htfv, u32_max_eq] at this; omega
         | Ok tf =>
@@ -3744,8 +3938,10 @@ theorem exec_into_refines_eval_coreJet_nonvacuous :
             have hcb : Simplicity.StaticAnalysis.costBound Simplicity.CoreJet.jetCost (.jet Simplicity.CoreJet.verify) = 144 := by decide
             rw [hcb, u32_max_eq] at hc; exact hc
           have hmsv : bRoot.max_stack.val = 1 := by have hm := hbref.max_stack; rw [hden_eq, maxStack_castTerm] at hm; exact hm
-          have hev_cast : ∀ {A B : Simplicity.Ty} (hA : Simplicity.Ty.word 0 = A) (hB : Simplicity.Ty.unit = B) (x : (Simplicity.Ty.word 0).Sem),
-              Simplicity.eval Simplicity.CoreJet.jetSem () (castTerm hA hB (.jet Simplicity.CoreJet.verify)) (cast (congrArg Simplicity.Ty.Sem hA) x) =
+          have hev_cast : ∀ {A B : Simplicity.Ty} (hA : Simplicity.Ty.word 0 = A) (hB : Simplicity.Ty.unit = B)
+              (x : (Simplicity.Ty.word 0).Sem),
+              Simplicity.eval Simplicity.CoreJet.jetSem () (castTerm hA hB (.jet Simplicity.CoreJet.verify))
+                (cast (congrArg Simplicity.Ty.Sem hA) x) =
               (Simplicity.CoreJet.verify.eval x).map (fun y => cast (congrArg Simplicity.Ty.Sem hB) y) := by
             intro A B hA hB x; subst hA; subst hB; simp [castTerm, Simplicity.CoreJet.jetSem, cast_eq]; rfl
           have hcm_bit : ∀ (buf : Slice Std.U8) (b : Bool) (v : (Simplicity.Ty.word 0).Sem),
@@ -3757,7 +3953,11 @@ theorem exec_into_refines_eval_coreJet_nonvacuous :
             0#u32 hroot0 (Array.to_slice jets.catalog.CORE_JET_COSTS) coreJetCosts_wf bounds0 bounds' (by change nodeLen1.val ≤ 1; omega)
             hcomp bRoot (List.getElem?_eq_getElem hblt) tc tf htc_r htf_r cellsOk rf0 rf0 cs0 8#u32
             (cast (congrArg Simplicity.Ty.Sem hsrc_r0.symm) (Sum.inr () : (Simplicity.Ty.word 0).Sem))
-            (hcm_bit cellsOk true (Sum.inr ()) rfl (by simp only [bitAt, dif_pos (show 0 / 8 < cellsOk.length from Nat.zero_lt_succ _)]; show (0x80#u8).bv.getLsbD 7 = true; decide) hsrc_r0.symm)
+            (hcm_bit cellsOk true (Sum.inr ()) rfl
+              (by
+                simp only [bitAt, dif_pos (show 0 / 8 < cellsOk.length from Nat.zero_lt_succ _)]
+                show (0x80#u8).bv.getLsbD 7 = true; decide)
+              hsrc_r0.symm)
             (by change tc.val ≤ 8 * 1; omega) (by change tf.val ≤ min 2 2; omega)
             (by change bRoot.max_stack.val ≤ 1; omega) (by rw [hcv, u32_max_eq]; omega) (by rw [hcv]; decide)
           rw [hden_eq, hev_cast] at hm1; dsimp only [Simplicity.CoreJet.eval, Option.map] at hm1
@@ -3773,7 +3973,11 @@ theorem exec_into_refines_eval_coreJet_nonvacuous :
             0#u32 hroot0 (Array.to_slice jets.catalog.CORE_JET_COSTS) coreJetCosts_wf bounds0 bounds' (by change nodeLen1.val ≤ 1; omega)
             hcomp bRoot (List.getElem?_eq_getElem hblt) tc tf htc_r htf_r cellsFail rf0 rf0 cs0 8#u32
             (cast (congrArg Simplicity.Ty.Sem hsrc_r0.symm) (Sum.inl () : (Simplicity.Ty.word 0).Sem))
-            (hcm_bit cellsFail false (Sum.inl ()) rfl (by simp only [bitAt, dif_pos (show 0 / 8 < cellsFail.length from Nat.zero_lt_succ _)]; show (0x00#u8).bv.getLsbD 7 = false; decide) hsrc_r0.symm)
+            (hcm_bit cellsFail false (Sum.inl ()) rfl
+              (by
+                simp only [bitAt, dif_pos (show 0 / 8 < cellsFail.length from Nat.zero_lt_succ _)]
+                show (0x00#u8).bv.getLsbD 7 = false; decide)
+              hsrc_r0.symm)
             (by change tc.val ≤ 8 * 1; omega) (by change tf.val ≤ min 2 2; omega)
             (by change bRoot.max_stack.val ≤ 1; omega) (by rw [hcv, u32_max_eq]; omega) (by rw [hcv]; decide)
           rw [hden_eq, hev_cast] at hm2; dsimp only [Simplicity.CoreJet.eval, Option.map] at hm2

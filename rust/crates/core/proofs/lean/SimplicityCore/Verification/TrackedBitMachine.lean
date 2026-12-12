@@ -1,6 +1,8 @@
 import SimplicityCore.Verification.Consensus
 import SimplicityCore.Verification.CodecWire
 
+/-! Refinement of branch-tracked Bit Machine execution for witness pruning and replay. -/
+
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
 open RustM ControlFlow

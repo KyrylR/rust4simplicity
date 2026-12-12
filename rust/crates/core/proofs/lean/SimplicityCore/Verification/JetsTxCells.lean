@@ -1,5 +1,7 @@
 import SimplicityCore.Verification.JetsTx
 
+/-! Cell-buffer read/write refinement lemmas for Bitcoin and Elements transaction jets. -/
+
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
 open RustM

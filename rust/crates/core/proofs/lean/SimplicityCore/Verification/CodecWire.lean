@@ -14,19 +14,13 @@ namespace SimplicityCore.Verification.Codec
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 4096
 
-abbrev Wire := Slice codec.WireNode
+export SimplicityCore.Verification.Common (Wire bind_success)
 
 def record (n : codec.WireNode) : WireNode := ⟨n.tag.val,n.left.val,n.right.val⟩
 
 def WordSpan (program : Bytes) (n : codec.WireNode) : Prop :=
   n.tag = codec.WORD → n.right.val < 32 ∧
     n.left.val + 2^n.right.val ≤ 8 * program.length ∧ n.left.val + 2^n.right.val ≤ U32.max
-
-theorem bind_success {α β : Type} {m : RustM α} {k : α → RustM β} {y : β}
-    (h : (m >>= k) = ok y) : ∃ x, m = ok x ∧ k x = ok y := by
-  cases m with
-  | ok x => exact ⟨x,rfl,h⟩
-  | fail | div => cases h
 
 def WordSpans (program : Bytes) (wire : Slice codec.WireNode) (count : Nat) :=
   ∀ i (hi : i < wire.length), i < count → WordSpan program (wire.val[i]'hi)

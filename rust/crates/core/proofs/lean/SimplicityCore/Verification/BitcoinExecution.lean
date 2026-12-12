@@ -21,7 +21,6 @@ set_option maxHeartbeats 2500000
 set_option maxRecDepth 4096
 
 section -- Cache preparation
-local macro "sbind" e:term : tactic => `(tactic| (apply WP.spec_bind $e; intro _))
 
 def input (x : BitcoinInputView) : BitcoinInput := ⟨baseInput x.base, x.value.bv⟩
 def output (x : BitcoinOutputView) : BitcoinOutput := ⟨x.value.bv, bytesToHash256 x.script_hash⟩
@@ -73,9 +72,13 @@ private theorem input_loop (rows : Slice BitcoinInputView) {init} (hi : Rep ctx8
       obtain ⟨x, ex, hx⟩ := to_be_bytes_bv rows.val[i.val].base.sequence
       obtain ⟨y, ey, hy⟩ := u64_to_be_bytes_bv rows.val[i.val].value
       simp only [slice_index_usize_ok rows i lt, lift, bind_tc_ok, ex, ey, ej, u64_wrap_add, final_step]
-      sbind append_outpoint_refines ha _ _; intro h1; sbind append_array hb _; intro h2
-      sbind append_opt_refines hc _; intro h3; sbind append_hash hd _; intro h4
-      sbind append_hash he _; intro h5; sbind append_array hf _; intro h6; rw [hx] at h2; rw [hy] at h6
+      sbind append_outpoint_refines ha _ _ => _ h1
+      sbind append_array hb _ => _ h2
+      sbind append_opt_refines hc _ => _ h3
+      sbind append_hash hd _ => _ h4
+      sbind append_hash he _ => _ h5
+      sbind append_array hf _ => _ h6
+      rw [hx] at h2; rw [hy] at h6
       simp only [WP.spec_ok, InputsRep, vj, List.take_succ_eq_append_getElem lt, List.map_append, List.map_singleton,
         List.flatMap_append, List.flatMap_singleton, append_bytes, List.foldl_append, List.foldl_cons, List.foldl_nil,
         List.all_append, List.all_cons, List.all_nil, Bool.and_true, hn, hz]
@@ -99,7 +102,9 @@ private theorem output_loop (rows : Slice BitcoinOutputView) {init} (hi : Rep ct
     · obtain ⟨ha, hb, hn⟩ := h; obtain ⟨j, ej, vj⟩ := usize_succ_of_index rows i lt
       obtain ⟨y, ey, hy⟩ := u64_to_be_bytes_bv rows.val[i.val].value
       simp only [slice_index_usize_ok rows i lt, lift, bind_tc_ok, ey, ej, u64_wrap_add]
-      sbind append_hash ha _; intro h1; sbind append_array hb _; intro h2; rw [hy] at h2
+      sbind append_hash ha _ => _ h1
+      sbind append_array hb _ => _ h2
+      rw [hy] at h2
       simp only [WP.spec_ok, OutputsRep, vj, List.take_succ_eq_append_getElem lt, List.map_append, List.map_singleton,
         List.flatMap_append, List.flatMap_singleton, append_bytes, List.foldl_append, List.foldl_cons, List.foldl_nil, hn]
       exact ⟨⟨h1, h2, rfl⟩, by omega⟩
@@ -118,9 +123,15 @@ theorem prepare_bitcoin_cache_refines (tx : BitcoinTxView) :
   obtain ⟨_, ev, hv⟩ := to_be_bytes_bv tx.header.version; obtain ⟨_, el, hl⟩ := to_be_bytes_bv tx.header.lock_time
   simp only [prepare_bitcoin_cache, hash_inputs, hash_outputs, start, ein, eout, bind_tc_ok,
     uncurry, e1, e2, e3, e4, e5, e6, e7, e8, lift, ev, el, u64_wrap_sub]
-  sbind triple_refines _ _ _; intro ins; sbind pair_refines _ _; intro utxos; sbind pair_refines _ _; intro outs
-  sbind append_array hi _; intro p1; sbind append_array p1 _; intro p2; sbind append_hash p2 _; intro p3
-  sbind append_hash p3 _; intro p4; sbind append_hash p4 _; intro p5; sbind finish_refines p5; intro htx
+  sbind triple_refines _ _ _ => _ ins
+  sbind pair_refines _ _ => _ utxos
+  sbind pair_refines _ _ => _ outs
+  sbind append_array hi _ => _ p1
+  sbind append_array p1 _ => _ p2
+  sbind append_hash p2 _ => _ p3
+  sbind append_hash p3 _ => _ p4
+  sbind append_hash p4 _ => _ p5
+  sbind finish_refines p5 => _ htx
   simp only [WP.spec_ok, PreparedBitcoinWf, cacheView, prepareCache, transaction, txHash, header,
     hashRows, append_bytes, htx, hv, hl, ins, utxos, outs, h1, h2, h3, h4, h5, h6, h7, h8, hn, hz, hm, and_self]
 
@@ -128,14 +139,20 @@ theorem input_hash_refines (b : jets.tx.BaseInputView) :
     input_hash b ⦃ fun a => bytesToHash256 a = inputHash (baseInput b) ⦄ := by
   obtain ⟨_, ex, hx⟩ := to_be_bytes_bv b.sequence
   simp only [input_hash, lift, bind_tc_ok, ex, inputHash, baseInput, append_bytes, ← hx]
-  sbind stream_refines; intro h; sbind append_outpoint_refines h _ _; intro h1
-  sbind append_array h1 _; intro h2; sbind append_opt_refines h2 _; exact finish_refines
+  sbind stream_refines => _ h
+  sbind append_outpoint_refines h _ _ => _ h1
+  sbind append_array h1 _ => _ h2
+  sbind append_opt_refines h2 _ => _ h3
+  exact finish_refines h3
 
 theorem output_hash_refines (v : Std.U64) (s : Hash) :
     output_hash v s ⦃ fun a => bytesToHash256 a = outputHash v.bv (bytesToHash256 s) ⦄ := by
   obtain ⟨_, ex, hx⟩ := u64_to_be_bytes_bv v
   simp only [output_hash, lift, bind_tc_ok, ex, outputHash, append_bytes, ← hx]
-  sbind stream_refines; intro h; sbind append_array h _; intro h1; sbind append_hash h1 _; exact finish_refines
+  sbind stream_refines => _ h
+  sbind append_array h _ => _ h1
+  sbind append_hash h1 _ => _ h2
+  exact finish_refines h2
 
 theorem leaf_tag : toHash256 TAPLEAF_MIDSTATE = leafTag := by decide +kernel
 theorem branch_tag : toHash256 TAPBRANCH_MIDSTATE = Simplicity.Bitcoin.branchTag := by decide +kernel
@@ -214,10 +231,13 @@ theorem cache_run_refines {c : BitcoinCache} (hc : PreparedBitcoinWf c) (t : jet
   simp only [BitcoinCache.run, lift, slice_len_ok, bind_tc_ok, ge_iff_le, gt_iff_lt,
     UScalar.lt_equiv, UScalar.le_equiv, U32.cast_Usize_val_eq, Slice.len_val, Slice.length, mx, show (128#usize).val = 128 from rfl]
   repeat' (split; · exact (WP.spec_ok _).mpr ⟨rfl, by simp only [valid, transaction, tapView, List.length_map, UScalar.bv_toNat]; omega⟩)
-  sbind compute_tap_cache_refines _ _; intro ht; rw [leaf_tag] at ht
-  sbind stream_refines; intro hi; sbind append_hash hi _; intro h1; sbind append_hash h1 _; intro h2
+  sbind compute_tap_cache_refines _ _ => _ ht; rw [leaf_tag] at ht
+  sbind stream_refines => _ hi
+  sbind append_hash hi _ => _ h1
+  sbind append_hash h1 _ => _ h2
   obtain ⟨b, eb, hb⟩ := to_be_bytes_bv ix; rw [eb, bind_tc_ok]
-  sbind append_array h2 b; intro h3; sbind finish_refines h3; intro h4
+  sbind append_array h2 b => _ h3
+  sbind finish_refines h3 => _ h4
   refine (WP.spec_ok _).mpr ⟨rfl, rfl, rfl, rfl, hc, ?_, ?_⟩
   · simp only [valid, transaction, tapView, List.length_map, UScalar.bv_toNat]; omega
   · simp only [runView, run, h4, ← ht, sigAllHash, append_bytes, hb, cacheView, tapCache]

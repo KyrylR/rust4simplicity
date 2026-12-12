@@ -7,11 +7,36 @@
 mod transaction;
 #[cfg(feature = "bitcoin")]
 pub mod bitcoin;
-pub mod core;
 #[cfg(feature = "elements")]
 pub mod elements;
 mod init;
 pub mod type_name;
+
+pub mod core {
+    use super::{JetEnvironment, JetFailed, Run, init::core::Core};
+
+    /// Type alias for the Core jet environment.
+    #[derive(Default, Debug)]
+    pub struct CoreEnv {
+        _inner: (),
+    }
+
+    impl CoreEnv {
+        pub fn new() -> Self {
+            Self::default()
+        }
+    }
+
+    impl JetEnvironment for CoreEnv {
+        type Jet = Core;
+    }
+
+    impl super::Environment for CoreEnv {
+        fn with_run<R>(&self, f: impl FnOnce(Run<'_>) -> R) -> Result<R, JetFailed> {
+            Ok(f(Run::Core(self)))
+        }
+    }
+}
 
 pub use self::core::CoreEnv;
 #[cfg(feature = "bitcoin")]

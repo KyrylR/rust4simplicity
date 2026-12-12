@@ -16,16 +16,10 @@ set_option maxHeartbeats 1000000
 set_option maxRecDepth 4096
 
 section -- Bit cursors
+export SimplicityCore.Verification.Common
+  (Digest u32 u64 val32 val64 eq32 dec32 shl32 shr32 positive32 and31 add32 inc32 sub32 pow32)
+
 abbrev Bytes := Slice Std.U8
-
-def u32 (n : Nat) : Std.U32 := ⟨BitVec.ofNat 32 n⟩
-def u64 (n : Nat) : Std.U64 := ⟨BitVec.ofNat 64 n⟩
-
-theorem val32 {n : Nat} (h : n < 2^32) : (u32 n).val = n := Nat.mod_eq_of_lt h
-theorem val64 {n : Nat} (h : n < 2^64) : (u64 n).val = n := Nat.mod_eq_of_lt h
-
-theorem eq32 {x : Std.U32} {n : Nat} (h : x.val = n) : x = u32 n := by
-  subst n; exact UScalar.eq_of_val_eq (val32 x.hBounds).symm
 
 def reader (p : Nat) : codec.BitReader := ⟨u64 p, .None⟩
 def writer (p : Nat) : codec.BitWriter := ⟨u64 p, false⟩
@@ -82,10 +76,6 @@ private theorem address (h : Room d p (n+1)) :
     UScalar.eq_of_val_eq (by rw [UScalar.cast_val_eq, hi, hdiv]; exact Nat.mod_eq_of_lt (by change p / 8 < 2^64; omega)),
     fun he => by have : (u64 p).val = 18446744073709551615 := (by rw [he]; decide); omega⟩
 
-theorem dec32 {n : Nat} (h' : n + 1 < 2^32) : (u32 (n+1) - 1#u32) = ok (u32 n) := by
-  obtain ⟨x, hx, hv⟩ := u32_sub_ok (x := u32 (n+1)) (y := 1#u32) (by rw [val32 h']; exact Nat.le_add_left _ _)
-  rw [hx, eq32 (x := x) (n := n) (by rw [hv, val32 h']; rfl)]
-
 private theorem advance (p : Nat) : core.num.U64.wrapping_add (u64 p) 1#u64 = ok (u64 (p+1)) := by
   rw [u64_wrap_add]; congr 2; exact (BitVec.ofNat_add p 1).symm
 
@@ -99,9 +89,6 @@ private theorem masked (x : Std.U8) (p : Nat) : (x &&& mask p != 0#u8) = x.bv.ge
   rw [show BitVec.ofNat 8 x.bv.toNat = x.bv from BitVec.eq_of_toNat_eq (Nat.mod_eq_of_lt x.hBounds)] at he
   rw [← he]; exact decide_eq_true_iff.symm
 
-theorem shl32 (x s : Std.U32) (h : s.val < 32) : (x <<< s) = ok ⟨x.bv.shiftLeft s.val⟩ := by
-  show UScalar.shiftLeft_UScalar _ _ = _; unfold UScalar.shiftLeft_UScalar UScalar.shiftLeft; simp [UScalarTy.numBits, h]
-
 private theorem push_bit {v k : Nat} (hv : v < 2^32) :
     (⟨(u32 (v / 2^(k+1))).bv.shiftLeft (1#u32).val⟩ : Std.U32) ||| UScalar.cast_fromBool .U32 (v.testBit k) = u32 (v / 2^k) := by
   have h : (UScalar.cast_fromBool .U32 (v.testBit k)).val = v / 2^k % 2 := by
@@ -114,8 +101,6 @@ private theorem push_bit {v k : Nat} (hv : v < 2^32) :
   have hlt := lt_of_le_of_lt (Nat.div_le_self v (2^k)) hv
   change (2 * (v / 2^k / 2)) % 2^32 ||| v / 2^k % 2 = _
   rw [Nat.mod_eq_of_lt (by omega), ← Nat.two_pow_add_eq_or_of_lt (i := 1) (by omega)]; exact Nat.div_add_mod _ _
-
-theorem positive32 (h : n+1 < 2^32) : u32 (n+1) > 0#u32 := by change 0 < (u32 _).val; rw [val32 h]; omega
 
 private theorem read_loop {v : Nat} (hv : v < 2^32) (hn : n ≤ 32) (h : Reads d p (field v n)) :
     codec.BitReader.read_loop (u64 p) d (u32 n) (u32 (v / 2^n)) = ok (reader (p+n), u32 v) := by
@@ -147,9 +132,6 @@ theorem read_field {v : Nat} (hn : n ≤ 32) (hv : v < 2^n) (h : Reads d p (fiel
 
 theorem bits_field {v : Nat} (hn : n ≤ 32) (hv : v < 2^n) (h : Reads d p (field v n)) :
     codec.BitReader.bits (reader p) d (u32 n) = ok (u32 v, reader (p+n)) := by rw [codec.BitReader.bits, read_field hn hv h]; rfl
-
-theorem and31 {x : Std.U32} (h : x.val < 32) : x &&& 31#u32 = x :=
-  UScalar.eq_of_val_eq (by rw [UScalar.val_and]; exact Nat.and_two_pow_sub_one_of_lt_two_pow (n := 5) h)
 
 private theorem output_bit (v : Std.U32) (n p : Nat) (hn : n < 32) :
     (if ((⟨v.bv.ushiftRight (u32 n).val⟩ : Std.U32) &&& 1#u32) = 0#u32 then ok 0#u8 else ok (mask p)) =
@@ -285,19 +267,6 @@ theorem decode_natural_refines (hv : 1 ≤ v) (hu : v ≤ 2^31 - 1) (h : Reads d
     codec.decode_natural (reader p) d = ok (.Ok (u32 v), reader (p+(encodeNatural v).length)) := by
   rw [codec.decode_natural, natural_refines hv hu h]; rfl
 
-theorem shr32 {x k : Std.U32} (h : k.val < 32) : (x >>> k) = ok (u32 (x.val >>> k.val)) := by
-  rw [u32_shr_ok x k h, eq32 (x := ⟨x.bv.ushiftRight k.val⟩) (n := x.val >>> k.val) (BitVec.toNat_ushiftRight ..)]
-
-theorem add32 (x y : Std.U32) : core.num.U32.wrapping_add x y = ok (u32 (x.val+y.val)) := by
-  rw [u32_wrap_add]; exact congrArg ok (UScalar.eq_of_val_eq (BitVec.toNat_add ..))
-
-theorem inc32 (x : Std.U32) : core.num.U32.wrapping_add x 1#u32 = ok (u32 (x.val+1)) := add32 x 1#u32
-
-theorem sub32 {x y : Std.U32} (h : y.val ≤ x.val) : core.num.U32.wrapping_sub x y = ok (u32 (x.val-y.val)) := by
-  rw [u32_wrap_sub]; refine congrArg ok (eq32 ?_); change (x.bv - y.bv).toNat = _
-  rw [BitVec.toNat_sub, UScalar.bv_toNat, UScalar.bv_toNat]; have : x.val < 2^32 := x.hBounds
-  change (2^32 - _ + _) % 2^32 = _; omega
-
 private theorem log_loop (x : Std.U32) (hl : n ≤ 31) (hb : x.val.log2 ≤ n) :
     codec.log2_loop x (u32 n) = ok (u32 (n - x.val.log2)) := by
   induction n generalizing x with
@@ -421,7 +390,6 @@ theorem reserve_ok {d : Bytes} {p : Nat} {w : Std.U32} (h : Room d p w.val) :
   simp only [codec.BitReader.reserve, reader, lift, bind_tc_ok, u64_wrap_add, hle, ↓reduceIte, slice_len_ok,
     fits_ok (n := Slice.len d) (p := ⟨(u64 p).bv + (UScalar.cast .U64 w).bv⟩) (by rw [he, Slice.len_val]; exact ha)]
 
-abbrev Digest := Array Std.U8 32#usize
 private abbrev Tree := Array Digest 32#usize
 private def slot (t : Tree) (k : Nat) : Hash256 := bytesToHash256 (t.val[k]?.getD (Array.repeat 32#usize 0#u8))
 
@@ -560,11 +528,6 @@ private theorem stream_word {k : Nat} (w : BitVec (2^k)) (t : Tree) (hk : k < 32
 
 theorem cast64 (x : Std.U32) : UScalar.cast .U64 x = u64 x.val :=
   UScalar.eq_of_val_eq (by rw [U32.cast_U64_val_eq, val64 (lt_trans x.hBounds (by decide))])
-
-theorem pow32 {n : Std.U32} (h : n.val < 32) : (1#u32 <<< n) = ok (u32 (2^n.val)) := by
-  rw [shl32 _ _ h]; refine congrArg ok (eq32 ?_); change (1#32 <<< n.val).toNat = _
-  rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; change 1 * 2^n.val % 2^32 = _
-  rw [Nat.one_mul, Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide) h)]
 
 /-- All 32 exponents, including 31. The bit offset need not be byte aligned. -/
 theorem word_cmr_refines (n pos : Std.U32) (w : BitVec (2^n.val))

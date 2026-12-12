@@ -2,6 +2,8 @@ import SimplicityCore.Spec.Admission
 import SimplicityCore.Verification.Admission
 import SimplicityCore.Verification.CodecWord
 
+/-! Consensus-layer admission verification for program weight, cost limits, and word payloads. -/
+
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
 open RustM ControlFlow

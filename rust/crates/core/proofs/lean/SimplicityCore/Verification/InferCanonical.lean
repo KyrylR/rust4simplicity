@@ -1,5 +1,7 @@
 import SimplicityCore.Verification.InferIntern
 
+/-! Canonical type-arena construction and TMR uniqueness over interned type variables. -/
+
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
 open RustM ControlFlow

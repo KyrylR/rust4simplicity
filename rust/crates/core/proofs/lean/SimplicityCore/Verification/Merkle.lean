@@ -90,7 +90,8 @@ local macro "prove_root " f:ident g:ident iv:ident : tactic =>
     simp only [*, $iv:term]))
 
 -- Names follow the extracted snake_case and specification camelCase.
--- Hidden and identity use a different stem for their IVs.
+-- All 33 digest-only constructors share this uniform refinement schema;
+-- `cmr_jet` takes a `Std.U64` weight argument and is proved explicitly below.
 local macro "root_refinement " stem:ident pureFn:ident "(" args:ident* ")"
     alt:(ident)? : command => do
   let mk := fun (n : Lean.Ident) (suffix : String) =>
@@ -104,16 +105,13 @@ local macro "root_refinement " stem:ident pureFn:ident "(" args:ident* ")"
   let g := Lean.mkIdent (`Simplicity.Merkle ++ pureFn.getId)
   let rustIv := Lean.mkIdent (`merkle ++ Lean.Name.mkSimple (ivName.getId.toString.toUpper ++ "_IV"))
   let pureIv := Lean.mkIdent (`Simplicity.Merkle ++ ivPure.getId.appendAfter "Iv")
-  let tys ← args.mapM fun (x : Lean.Ident) =>
-    if x.getId == `weight_milli then `(Std.U64) else `(Array Std.U8 32#usize)
-  let hashes ← args.mapM fun (x : Lean.Ident) =>
-    if x.getId == `weight_milli then `(($x).bv) else `(bytesToHash256 $x)
+  let hashes ← args.mapM fun (x : Lean.Ident) => `(bytesToHash256 $x)
   `(section
     theorem $iv : toHash256 $rustIv = $pureIv := by decide +kernel
-    theorem $ref $[($args : $tys)]* :
+    theorem $ref $[($args : Array Std.U8 32#usize)]* :
         ∃ out, $f $args* = ok out ∧ toBytesList out = ($g $hashes*).toBytes := by
       prove_root $f $g $iv
-    @[step] theorem $spec $[($args : $tys)]* :
+    @[step] theorem $spec $[($args : Array Std.U8 32#usize)]* :
         $f $args* ⦃ out => toBytesList out = ($g $hashes*).toBytes ⦄ :=
       WP.exists_imp_spec ($ref $args*)
     end)
@@ -134,7 +132,18 @@ root_refinement cmr_pair cmrPair (left right)
 root_refinement cmr_disconnect cmrDisconnect (left)
 root_refinement cmr_witness cmrWitness ()
 root_refinement cmr_fail cmrFail (h1 h2)
-root_refinement cmr_jet cmrJet (weight_milli ihr)
+theorem cmr_jet_iv_refines : toHash256 merkle.CMR_JET_IV = Simplicity.Merkle.cmrJetIv := by
+  decide +kernel
+
+theorem cmr_jet_refines (weight_milli : Std.U64) (ihr : Array Std.U8 32#usize) :
+    ∃ out, merkle.cmr_jet weight_milli ihr = ok out ∧
+      toBytesList out = (Simplicity.Merkle.cmrJet weight_milli.bv (bytesToHash256 ihr)).toBytes := by
+  prove_root merkle.cmr_jet Simplicity.Merkle.cmrJet cmr_jet_iv_refines
+
+@[step] theorem cmr_jet_spec (weight_milli : Std.U64) (ihr : Array Std.U8 32#usize) :
+    merkle.cmr_jet weight_milli ihr ⦃ out =>
+      toBytesList out = (Simplicity.Merkle.cmrJet weight_milli.bv (bytesToHash256 ihr)).toBytes ⦄ :=
+  WP.exists_imp_spec (cmr_jet_refines weight_milli ihr)
 
 root_refinement imr_disconnect imrDisconnect (left right)
 root_refinement imr_witness imrWitness (value_hash b)

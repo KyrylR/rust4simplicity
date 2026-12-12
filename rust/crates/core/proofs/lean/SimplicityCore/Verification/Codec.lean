@@ -14,30 +14,8 @@ namespace SimplicityCore.Verification.Codec
 set_option maxHeartbeats 2700000
 set_option maxRecDepth 4096
 
-theorem wp_of_ok {α : Type} {m : RustM α} {x : α} (h : m = ok x) : m ⦃ fun _ => True ⦄ :=
-  WP.exists_imp_spec ⟨x, h, trivial⟩
-
-theorem wp_of_exists {α : Type} {m : RustM α} (h : ∃ x, m = ok x) : m ⦃ fun _ => True ⦄ :=
-  let ⟨_, hx⟩ := h; wp_of_ok hx
-
--- Forget intermediate values at a bind. In particular, a checked Rust
--- error is an ordinary continuation value, never a failure of RustM.
-theorem bind_total {α β : Type} {m : RustM α} {k : α → RustM β} {Q : WP.Post β}
-    (h : m ⦃ fun _ => True ⦄) (next : ∀ x, k x ⦃ Q ⦄) :
-    (m >>= k) ⦃ Q ⦄ := by
-  obtain ⟨x, hx, _⟩ := WP.spec_imp_exists h
-  rw [hx, bind_tc_ok]; exact next x
-
-theorem masked_lt (x : Std.U32) (m : Std.U32) : (x &&& m).val ≤ m.val := by
-  change (x.bv &&& m.bv).toNat ≤ m.bv.toNat
-  rw [BitVec.toNat_and]; exact Nat.and_le_right
-
-theorem u32_wrap_mul (x y : Std.U32) :
-    core.num.U32.wrapping_mul x y = ok ⟨x.bv * y.bv⟩ := rfl
-
-theorem branch {α : Type} {Q : WP.Post α} {c : Prop} [Decidable c] {l r : RustM α}
-    (yes : c → l ⦃ Q ⦄) (no : ¬ c → r ⦃ Q ⦄) :
-    (if c then l else r) ⦃ Q ⦄ := by split <;> simp_all
+export SimplicityCore.Verification.Common
+  (wp_of_ok wp_of_exists bind_total masked_lt u32_wrap_mul branch)
 
 macro "wire_steps" : tactic => `(tactic|
   (repeat' first

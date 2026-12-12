@@ -121,6 +121,58 @@ fn node_roots(p: &RedeemNode) -> NodeRoots {
 }
 
 impl<'a> Arena<'a> {
+    fn push_node<J: jet::Jet>(
+        &mut self,
+        types: &mut Types,
+        p: &'a RedeemNode,
+        left: u32,
+        right: u32,
+    ) -> Result<(), ExecutionError> {
+        let mut n = Node {
+            left,
+            right,
+            src_ty: types.insert(&p.arrow().source),
+            tgt_ty: types.insert(&p.arrow().target),
+            ..BLANK_NODE
+        };
+        n.op = match p.inner() {
+            Inner::Iden => OP_IDEN,
+            Inner::Unit => OP_UNIT,
+            Inner::InjL(_) => OP_INJL,
+            Inner::InjR(_) => OP_INJR,
+            Inner::Take(_) => OP_TAKE,
+            Inner::Drop(_) => OP_DROP,
+            Inner::Comp(..) => OP_COMP,
+            Inner::Case(..) => OP_CASE,
+            Inner::AssertL(..) => OP_ASSERTL,
+            Inner::AssertR(..) => OP_ASSERTR,
+            Inner::Pair(..) => OP_PAIR,
+            Inner::Disconnect(..) => OP_DISCONNECT,
+            Inner::Fail(_) => OP_FAIL,
+            Inner::Word(word) => {
+                n.left = append(&mut self.words, word.as_value())?;
+                n.aux0 = word.n() as u32;
+                OP_WORD
+            }
+            Inner::Witness(v) => {
+                n.left = append(&mut self.bits, v)?;
+                n.right = v.padded_len() as u32;
+                OP_WITNESS
+            }
+            Inner::Jet(j) => {
+                if !j.as_any().is::<J>() {
+                    return Err(ExecutionError::JetTypeMismatch);
+                }
+                n.aux0 = jet::identify(j.as_ref())?.1;
+                OP_JET
+            }
+        };
+        self.nodes.push(n);
+        self.roots.push(node_roots(p));
+        self.source.push(p);
+        Ok(())
+    }
+
     pub fn new<J: jet::Jet>(
         program: &'a RedeemNode,
         sharing: impl SharingTracker<&'a RedeemNode>,
@@ -128,55 +180,32 @@ impl<'a> Arena<'a> {
         let mut types = Types::default();
         let mut a = Self::default();
         for item in program.post_order_iter_with_tracker(sharing) {
-            let p = item.node;
-            let mut n = Node {
-                left: item.left_index.unwrap_or(0) as u32,
-                right: item.right_index.unwrap_or(0) as u32,
-                src_ty: types.insert(&p.arrow().source),
-                tgt_ty: types.insert(&p.arrow().target),
-                ..BLANK_NODE
-            };
-            n.op = match p.inner() {
-                Inner::Iden => OP_IDEN,
-                Inner::Unit => OP_UNIT,
-                Inner::InjL(_) => OP_INJL,
-                Inner::InjR(_) => OP_INJR,
-                Inner::Take(_) => OP_TAKE,
-                Inner::Drop(_) => OP_DROP,
-                Inner::Comp(..) => OP_COMP,
-                Inner::Case(..) => OP_CASE,
-                Inner::AssertL(..) => OP_ASSERTL,
-                Inner::AssertR(..) => {
-                    n.right = std::mem::take(&mut n.left);
-                    OP_ASSERTR
-                }
-                Inner::Pair(..) => OP_PAIR,
-                Inner::Disconnect(..) => OP_DISCONNECT,
-                Inner::Fail(_) => OP_FAIL,
-                Inner::Word(word) => {
-                    n.left = append(&mut a.words, word.as_value())?;
-                    n.aux0 = word.n() as u32;
-                    OP_WORD
-                }
-                Inner::Witness(v) => {
-                    n.left = append(&mut a.bits, v)?;
-                    n.right = v.padded_len() as u32;
-                    OP_WITNESS
-                }
-                Inner::Jet(j) => {
-                    if !j.as_any().is::<J>() {
-                        return Err(ExecutionError::JetTypeMismatch);
-                    }
-                    n.aux0 = jet::identify(j.as_ref())?.1;
-                    OP_JET
-                }
-            };
-            a.nodes.push(n);
-            a.roots.push(node_roots(p));
-            a.source.push(p);
+            let (mut left, mut right) = (
+                item.left_index.unwrap_or(0) as u32,
+                item.right_index.unwrap_or(0) as u32,
+            );
+            if matches!(item.node.inner(), Inner::AssertR(..)) {
+                right = std::mem::take(&mut left);
+            }
+            a.push_node::<J>(&mut types, item.node, left, right)?;
         }
         a.types = types.rows;
         Ok(a)
+    }
+
+    /// Build both the wire table and the maximally-shared arena in one traversal.
+    pub fn from_wire<J: jet::Jet>(
+        program: &'a RedeemNode,
+    ) -> Result<(crate::encode::Wire, Self), ExecutionError> {
+        let mut types = Types::default();
+        let mut a = Self::default();
+        let wire = crate::encode::Wire::from_program_with(
+            program,
+            || ExecutionError::PruningFailed,
+            |p, left, right| a.push_node::<J>(&mut types, p, left, right),
+        )?;
+        a.types = types.rows;
+        Ok((wire, a))
     }
 
     /// Re-infer the wire program at the spend boundary so core checks roots and concrete types.
@@ -184,18 +213,24 @@ impl<'a> Arena<'a> {
     pub fn spend<J: jet::Jet>(program: &'a RedeemNode) -> Result<Self, crate::SpendError> {
         use crate::SpendError::InvalidProgram;
         use simplicity_core::{codec, infer};
-        let wire = crate::encode::Wire::from_program(program).map_err(|_| InvalidProgram)?;
+        let mut source = Vec::new();
+        let wire = crate::encode::Wire::from_program_with(
+            program,
+            || InvalidProgram,
+            |p, _, _| {
+                source
+                    .try_reserve(1)
+                    .map_err(|_| crate::SpendError::ExecMemory)?;
+                source.push(p);
+                Ok(())
+            },
+        )?;
         let n = wire.rows.len();
         if n > codec::DAG_LEN_MAX as usize {
             return Err(InvalidProgram);
         }
-        let mut source = Vec::new();
-        source
-            .try_reserve_exact(n)
-            .map_err(|_| crate::SpendError::ExecMemory)?;
         let mut witness_width = 0;
-        for item in program.post_order_iter::<crate::dag::MaxSharing<_>>() {
-            let p = item.node;
+        for &p in &source {
             match p.inner() {
                 Inner::Jet(j) if !j.as_any().is::<J>() => {
                     return Err(crate::SpendError::Execution(
@@ -208,7 +243,6 @@ impl<'a> Arena<'a> {
                 }
                 _ => {}
             }
-            source.push(p);
         }
         let witnesses = source.iter().filter_map(|p| match p.inner() {
             Inner::Witness(v) => Some(v),
@@ -316,4 +350,68 @@ fn witness_width_checks_before_allocation() {
         scratch(0u64, usize::MAX),
         Err(crate::SpendError::ExecMemory)
     ));
+}
+
+#[test]
+fn from_wire_matches_max_sharing_arena() {
+    use crate::node::{
+        ConstructNode, CoreConstructible as _, DisconnectConstructible as _,
+        WitnessConstructible as _,
+    };
+    use crate::{Cmr, FailEntropy, dag::MaxSharing, value::Word};
+    use std::sync::Arc;
+
+    type N<'b> = Arc<ConstructNode<'b>>;
+    let prog = crate::types::Context::with_context(|ctx| {
+        let u = N::unit(&ctx);
+        let w = N::const_word(&ctx, Word::u32(7));
+        let wit = N::witness(&ctx, Some(Value::u32(9)));
+        let fail = N::fail(&ctx, FailEntropy::ZERO);
+        let add = N::comp(
+            &N::pair(&w, &wit).unwrap(),
+            &N::jet(&ctx, &jet::Core::Add32),
+        )
+        .unwrap();
+        let al = N::assertl(&N::take(&u), Cmr::from_byte_array([1; 32])).unwrap();
+        let ar = N::assertr(Cmr::from_byte_array([2; 32]), &N::drop_(&u)).unwrap();
+        let disc =
+            N::disconnect(&N::pair(&N::unit(&ctx), &N::unit(&ctx)).unwrap(), &Some(u)).unwrap();
+        let branches = N::pair(
+            &N::comp(
+                &N::pair(&N::injl(&N::unit(&ctx)), &N::unit(&ctx)).unwrap(),
+                &al,
+            )
+            .unwrap(),
+            &N::comp(
+                &N::pair(&N::injr(&N::unit(&ctx)), &N::unit(&ctx)).unwrap(),
+                &ar,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let top = N::pair(
+            &N::pair(&add, &branches).unwrap(),
+            &N::pair(&disc, &fail).unwrap(),
+        )
+        .unwrap();
+        N::comp(&top, &N::unit(&ctx))
+            .unwrap()
+            .finalize_unpruned()
+            .unwrap()
+    });
+    let (_, by_wire) = Arena::from_wire::<jet::Core>(&prog).unwrap();
+    let by_max = Arena::new::<jet::Core>(&prog, MaxSharing::default()).unwrap();
+    assert_eq!(by_wire.types, by_max.types);
+    assert_eq!(by_wire.nodes, by_max.nodes);
+    assert_eq!(by_wire.roots, by_max.roots);
+    assert_eq!(by_wire.bits, by_max.bits);
+    assert_eq!(by_wire.words, by_max.words);
+    assert_eq!(by_wire.source.len(), by_max.source.len());
+    assert!(
+        by_wire
+            .source
+            .iter()
+            .zip(&by_max.source)
+            .all(|(a, b)| a.ihr() == b.ihr())
+    );
 }

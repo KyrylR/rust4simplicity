@@ -539,14 +539,11 @@ impl<N: Marker<Witness = Value>> Node<N> {
         prog: &mut dyn io::Write,
         witness: &mut dyn io::Write,
     ) -> io::Result<(usize, usize)> {
-        let program_bits = self.encode_without_witness(prog)?;
-        let mut witness = BitWriter::new(witness);
-        let witness_bits = encode::encode_witness(
-            self.post_order_iter::<MaxSharing<N>>().into_witnesses(),
-            &mut witness,
-        )?;
-        witness.flush_all()?;
-        Ok((program_bits, witness_bits))
+        encode::encode_program_with_witness(
+            self,
+            &mut BitWriter::new(prog),
+            &mut BitWriter::new(witness),
+        )
     }
 
     /// Encode the program and witness data to byte vectors.

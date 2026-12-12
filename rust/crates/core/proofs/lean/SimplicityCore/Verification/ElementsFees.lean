@@ -16,9 +16,6 @@ namespace SimplicityCore.Verification.Elements
 set_option maxHeartbeats 1500000
 set_option maxRecDepth 4096
 
-local macro "sbind " h:term " => " x:rcasesPat hx:rcasesPat : tactic =>
-  `(tactic| (apply WP.spec_bind ($h); rintro $x $hx))
-
 section -- Input normalization and issuance hashing
 def confidential : jets.elements.Confidential → Simplicity.Elements.Confidential
   | .None => .absent | .Explicit x => .explicit (bytesToHash256 x) | .Blinded b x => .blinded b (bytesToHash256 x)

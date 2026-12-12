@@ -1,14 +1,17 @@
+/- Wire identity collection and maximal-sharing decision soundness and completeness. -/
 import SimplicityCore.Spec.Admission
 import SimplicityCore.Verification.RadixPass
-import SimplicityCore.Verification.Infer
+import SimplicityCore.Verification.Merkle
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
 open RustM ControlFlow
-open SimplicityCore.Verification.Common SimplicityCore.Verification.Codec
+open SimplicityCore.Verification.Common
 open simplicity_core
 
 namespace SimplicityCore.Verification.Radix
+
+export SimplicityCore.Verification.Common (Roots)
 
 set_option maxHeartbeats 2000000
 set_option maxRecDepth 4096
@@ -171,8 +174,6 @@ end
 open Simplicity.Admission
 open SimplicityCore.Verification.Sha256 SimplicityCore.Verification.Merkle
 
-abbrev Roots := Slice node.NodeRoots
-
 def source (wire : Wire) (hidden : Digests) (map : Order) (roots : Roots) (i : Nat) : Option Identity := do
   let n ← wire.val[i]?
   if n.tag = codec.HIDDEN then let h ← hidden.val[n.left.val]?; return .hidden (bytesToHash256 h)
@@ -265,33 +266,53 @@ theorem check_wire_sharing_refines {work work' : Order} {out : Digests} {s : cor
   obtain ⟨_, er', v⟩ := WP.spec_imp_exists (check_maximal_sharing_into_refines xs a b)
   rw [er, ok.injEq] at er'; subst_vars; exact collected_verdict hx c v
 
+private theorem split_at_mut_ok {α : Type} (a : Slice α) (h : n.val ≤ a.length) :
+    ∃ head tail back,
+      core.slice.Slice.split_at_mut a (UScalar.cast .Usize n) = ok ((head, tail), back) ∧
+      head.length = n.val ∧ tail.length = a.length - n.val := by
+  have hcast : (UScalar.cast .Usize n).val ≤ a.length := by rwa [U32.cast_Usize_val_eq]
+  simp only [core.slice.Slice.split_at_mut, rust_primitives.slice.slice_split_at_mut,
+    Aeneas.Std.core.slice.Slice.split_at_mut, hcast, ↓reduceDIte, bind_tc_ok, Std.uncurry]
+  exact ⟨_, _, _, rfl,
+    by simp only [Slice.length, List.splitAt_eq, List.length_take, U32.cast_Usize_val_eq,
+      Nat.min_eq_left h],
+    by simp only [Slice.length, List.splitAt_eq, List.length_drop, U32.cast_Usize_val_eq]⟩
+
 /-- The extracted entry point is called `check_wire_sharing`. The workspace
 splits into two disjoint order slices. Every referenced identity must exist. -/
 theorem verify_wire_sharing_into_iff {work : Order} {ids : Fin n.val → Identity}
     (valid : Identities wire hidden map roots ids) (size : n.val ≤ codec.DAG_LEN_MAX.val)
-    (space : n.val ≤ buf.length) (room : 2*n.val ≤ work.length) :
-    infer.check_wire_sharing wire n hidden map roots buf work ⦃ fun (s, _, _) => ExactVerdict (MaximalSharing ids) s ⦄ := by
-  obtain ⟨⟨s, out, rest⟩, run, _⟩ := WP.spec_imp_exists (SimplicityCore.Verification.Infer.check_wire_sharing_total wire n hidden map roots buf work)
-  refine WP.exists_imp_spec ⟨_, run, ?_⟩
-  simp only [infer.check_wire_sharing, lift, bind_tc_ok, slice_len_ok, gt_iff_lt, UScalar.lt_equiv, Slice.len_val,
-    U32.cast_Usize_val_eq, not_lt.mpr space, not_lt.mpr (show n.val ≤ work.length by omega), ↓reduceIte] at run
-  obtain ⟨⟨⟨head, tail⟩, back⟩, esp, run⟩ := bind_success run
-  obtain ⟨⟨res, xs⟩, ec, run⟩ := bind_success run
-  obtain ⟨_, ec', h⟩ := WP.spec_imp_exists (collect (split_len space esp).1 wire hidden map roots)
-  rw [ec, ok.injEq] at ec'; subst_vars
+    (space : n.val ≤ buf.length) (room : 2 * n.val ≤ work.length) :
+    infer.check_wire_sharing wire n hidden map roots buf work
+      ⦃ fun (s, _, _) => ExactVerdict (MaximalSharing ids) s ⦄ := by
+  obtain ⟨head, tail, back, esp, hhead, _⟩ := split_at_mut_ok (n := n) buf space
+  obtain ⟨⟨res, xs⟩, ec, h⟩ := WP.spec_imp_exists (collect hhead wire hidden map roots)
   rcases h with ⟨_, i, hi, e⟩ | ⟨rfl, hx, c⟩
-  · have v := valid ⟨i, hi⟩; rw [show source wire hidden map roots i = _ from v] at e; contradiction
-  obtain ⟨⟨⟨a, b⟩, bk⟩, es, run⟩ := bind_success run; obtain ⟨ha, hb⟩ := split_len (show n.val ≤ work.length by omega) es
-  obtain ⟨⟨r', u', v'⟩, er', run⟩ := bind_success run
-  obtain ⟨⟨r, u, v⟩, er, q⟩ := WP.spec_imp_exists (check_maximal_sharing_into_iff (a := a) (b := b) (xs := xs)
-    (hx.trans_le size) (hx.trans_le ha.ge) (by omega))
-  rw [er, ok.injEq, Prod.mk.injEq, Prod.mk.injEq] at er'; rcases er' with ⟨rfl, rfl, rfl⟩; cases run
+  · have v := valid ⟨i, hi⟩
+    rw [show source wire hidden map roots i = _ from v] at e
+    contradiction
+  obtain ⟨a, b, bk, es, ha, hb⟩ :=
+    split_at_mut_ok (n := n) work (show n.val ≤ work.length by omega)
+  obtain ⟨⟨r, u, v⟩, er, q⟩ := WP.spec_imp_exists
+    (check_maximal_sharing_into_iff (a := a) (b := b) (xs := xs)
+      (hx.trans_le size) (hx.trans_le ha.ge) (by omega))
   have eq (i : Fin n.val) : bytesToHash256 (atIndex xs (i.cast hx.symm)) = (ids i).digest := by
-    obtain ⟨id, d, es, ed, hd⟩ := c i.val i.isLt; rw [valid i, Option.some.injEq] at es
-    rw [List.getElem?_eq_getElem (i.isLt.trans_eq hx.symm), Option.some.injEq] at ed; rw [es, ← hd, ← ed]; rfl
+    obtain ⟨id, d, es, ed, hd⟩ := c i.val i.isLt
+    rw [valid i, Option.some.injEq] at es
+    rw [List.getElem?_eq_getElem (i.isLt.trans_eq hx.symm), Option.some.injEq] at ed
+    rw [es, ← hd, ← ed]; rfl
   have iff : MaximalSharing ids ↔ PairwiseDistinct xs :=
-    ⟨fun h i j ne e => h (i.cast hx) (j.cast hx) (fun g => ne (Fin.ext (Fin.mk.inj g))) (by rw [← eq, ← eq]; exact congrArg bytesToHash256 e),
-     fun h i j ne e => h (i.cast hx.symm) (j.cast hx.symm) (fun g => ne (Fin.ext (Fin.mk.inj g))) (injective (by rw [eq, eq, e]))⟩
-  rw [propext iff]; exact q
+    ⟨fun h i j ne e => h (i.cast hx) (j.cast hx)
+        (fun g => ne (Fin.ext (Fin.mk.inj g)))
+        (by rw [← eq, ← eq]; exact congrArg bytesToHash256 e),
+     fun h i j ne e => h (i.cast hx.symm) (j.cast hx.symm)
+        (fun g => ne (Fin.ext (Fin.mk.inj g)))
+        (injective (by rw [eq, eq, e]))⟩
+  refine WP.exists_imp_spec ⟨(r, back (xs, tail), bk (u, v)), ?_, ?_⟩
+  · simp only [infer.check_wire_sharing, lift, bind_tc_ok, slice_len_ok, gt_iff_lt,
+      UScalar.lt_equiv, Slice.len_val, U32.cast_Usize_val_eq,
+      not_lt.mpr space, not_lt.mpr (show n.val ≤ work.length by omega), ↓reduceIte,
+      esp, Std.uncurry, ec, es, er]
+  · rw [propext iff]; exact q
 
 end SimplicityCore.Verification.Radix

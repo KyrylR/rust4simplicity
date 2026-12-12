@@ -1,6 +1,8 @@
 import SimplicityCore.Verification.Secp256k1Group
 import SimplicityCore.Verification.Secp256k1Recode
 
+/-! Strauss multi-scalar multiplication invariants and odd-multiple table correctness for secp256k1. -/
+
 open Simplicity Simplicity.Secp
 namespace SimplicityCore.Verification.Jets.Secp
 local instance : Fact secpP.Prime := ⟨secpP_prime⟩

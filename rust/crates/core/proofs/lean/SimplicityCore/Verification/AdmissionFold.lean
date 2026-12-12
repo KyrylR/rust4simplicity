@@ -1,5 +1,7 @@
 import SimplicityCore.Verification.Consensus
 
+/-! Folded admission invariants tying consensus checks to per-node cost and execution bounds. -/
+
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
 open RustM ControlFlow

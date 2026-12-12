@@ -15,17 +15,6 @@ namespace SimplicityCore.Verification.Jets
 open simplicity_core jets.catalog
 open Simplicity (CoreJet Ty)
 
-private theorem wp_of_ok {α : Type} {m : RustM α} {x : α} (h : m = ok x) : m ⦃ fun _ => True ⦄ := WP.exists_imp_spec ⟨x, h, trivial⟩
-private theorem wp_of_ex {α : Type} {m : RustM α} (h : ∃ x, m = ok x) : m ⦃ fun _ => True ⦄ := let ⟨_, hx⟩ := h; wp_of_ok hx
-private theorem wp_of_ex2 {α β : Type} {m : RustM (α × β)} (h : ∃ a b, m = ok (a, b)) : m ⦃ fun _ => True ⦄ := let ⟨_, _, hx⟩ := h; wp_of_ok hx
-private theorem ex_of_wp {α : Type} {m : RustM α} (h : m ⦃ fun _ => True ⦄) : ∃ x, m = ok x := let ⟨_, hx, _⟩ := WP.spec_imp_exists h; ⟨_, hx⟩
-private theorem ex2_of_wp {α β : Type} {m : RustM (α × β)} (h : m ⦃ fun _ => True ⦄) : ∃ a b, m = ok (a, b) := let ⟨⟨_, _⟩, hx, _⟩ := WP.spec_imp_exists h; ⟨_, _, hx⟩
-private theorem bind_tot {α β : Type} {m : RustM α} {k : α → RustM β} {Q : WP.Post β}
-    (h : m ⦃ fun _ => True ⦄) (next : ∀ x, k x ⦃ Q ⦄) : (m >>= k) ⦃ Q ⦄ := by
-  obtain ⟨x, hx, _⟩ := WP.spec_imp_exists h; rw [hx, bind_tc_ok]; exact next x
-private theorem branch_tot {α : Type} {Q : WP.Post α} {c : Prop} [Decidable c] {l r : RustM α}
-    (yes : c → l ⦃ Q ⦄) (no : ¬ c → r ⦃ Q ⦄) : (if c then l else r) ⦃ Q ⦄ := by split <;> simp_all
-
 local macro "jet_steps" : tactic => `(tactic|
   (repeat' first
     | trivial
@@ -33,14 +22,14 @@ local macro "jet_steps" : tactic => `(tactic|
         u32_wrap_add, u32_wrap_sub, u64_wrap_add, u64_wrap_sub, u64_wrap_mul,
         Array.to_slice_mut, range_fits_refines]
     | step
-    | (with_reducible apply branch_tot <;> intro)
+    | (with_reducible apply branch <;> intro)
     | split | casesm core.result.Result _ _ | casesm core.option.Option _
-    | (with_reducible apply bind_tot <;> [skip; intro])
+    | (with_reducible apply bind_total <;> [skip; intro])
     | casesm Prod _ _ | solve | scalar_tac | omega))
 
 local macro "jet_total " n:ident wp:ident xs:ident* " => " fn:ident " by " proof:tacticSeq : command => do
   let rule ← `(@[local step] private theorem $wp $xs* : $fn $xs* ⦃ fun _ => True ⦄ := by $proof)
-  let result ← `(theorem $n $xs* : ∃ x, $fn $xs* = ok x := ex_of_wp ($wp $xs*))
+  let result ← `(theorem $n $xs* : ∃ x, $fn $xs* = ok x := exists_of_wp ($wp $xs*))
   return ⟨Lean.mkNullNode #[rule.raw, result.raw]⟩
 
 local macro "jet_total " n:ident wp:ident xs:ident* " => " fn:ident : command =>
@@ -192,9 +181,9 @@ theorem shape_eq (key : Std.U16) : jets.core.shape key = ok (shapeAt key) := by
   · rw [List.getElem?_eq_none (Nat.le_of_not_gt ‹_›)]
 
 @[local step] private theorem shape_wp k : jets.core.shape k ⦃ fun _ => True ⦄ := wp_of_ok (shape_eq k)
-@[local step] private theorem ty_split_wp t l i tag e : node.ty_split t l i tag e ⦃ fun _ => True ⦄ := wp_of_ex (ty_split_total t l i tag e)
-@[local step] private theorem ty_is_unit_wp t l i : node.ty_is_unit t l i ⦃ fun _ => True ⦄ := wp_of_ex (ty_is_unit_total t l i)
-@[local step] private theorem ty_is_word_wp t l i n : node.ty_is_word t l i n ⦃ fun _ => True ⦄ := wp_of_ex (ty_is_word_total t l i n)
+@[local step] private theorem ty_split_wp t l i tag e : node.ty_split t l i tag e ⦃ fun _ => True ⦄ := wp_of_exists (ty_split_total t l i tag e)
+@[local step] private theorem ty_is_unit_wp t l i : node.ty_is_unit t l i ⦃ fun _ => True ⦄ := wp_of_exists (ty_is_unit_total t l i)
+@[local step] private theorem ty_is_word_wp t l i n : node.ty_is_word t l i n ⦃ fun _ => True ⦄ := wp_of_exists (ty_is_word_total t l i n)
 
 theorem shape_total (key : Std.U16) : ∃ t, jets.core.shape key = ok t := ⟨_, shape_eq key⟩
 
@@ -208,7 +197,7 @@ jet_total matches_right_total matches_right_wp tys len idx key => jets.core.matc
   unfold jets.core.matches_right; jet_steps; all_goals (casesm TyShape <;> jet_steps)
 
 theorem matches_type_total (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (key : Std.U16) :
-    ∃ b, jets.core.matches_type tys len idx key = ok b := ex_of_wp <| by
+    ∃ b, jets.core.matches_type tys len idx key = ok b := exists_of_wp <| by
   unfold jets.core.matches_type jets.core.matches_type_loop
   apply loop.spec_decr_nat (measure := fun (k, _) => k.val) (inv := fun _ => True)
   · rintro ⟨_, _⟩ _; unfold jets.core.matches_type_loop.body; dsimp only; jet_steps; all_goals (casesm TyShape <;> jet_steps)
@@ -533,13 +522,13 @@ end CoreNodes
 
 set_option maxRecDepth 2048
 
-@[local step] private theorem read_bit_wp c r : jets.read_bit c r ⦃ fun _ => True ⦄ := wp_of_ex (read_bit_total c r)
-@[local step] private theorem read_u32_wp c r : jets.read_u32 c r ⦃ fun _ => True ⦄ := wp_of_ex (read_u32_total c r)
-@[local step] private theorem read_u32s_8_wp c r : jets.read_u32s_8 c r ⦃ fun _ => True ⦄ := wp_of_ex (read_u32s_8_total c r)
-@[local step] private theorem read_bytes_64_wp c r : jets.read_bytes_64 c r ⦃ fun _ => True ⦄ := wp_of_ex (read_bytes_64_total c r)
-@[local step] private theorem write_bit_wp c w b : jets.write_bit c w b ⦃ fun _ => True ⦄ := wp_of_ex2 (write_bit_total c w b)
-@[local step] private theorem write_u32_wp c w v : jets.write_u32 c w v ⦃ fun _ => True ⦄ := wp_of_ex2 (write_u32_total c w v)
-@[local step] private theorem write_u32s_8_wp c w v : jets.write_u32s_8 c w v ⦃ fun _ => True ⦄ := wp_of_ex2 (write_u32s_8_total c w v)
+@[local step] private theorem read_bit_wp c r : jets.read_bit c r ⦃ fun _ => True ⦄ := wp_of_exists (read_bit_total c r)
+@[local step] private theorem read_u32_wp c r : jets.read_u32 c r ⦃ fun _ => True ⦄ := wp_of_exists (read_u32_total c r)
+@[local step] private theorem read_u32s_8_wp c r : jets.read_u32s_8 c r ⦃ fun _ => True ⦄ := wp_of_exists (read_u32s_8_total c r)
+@[local step] private theorem read_bytes_64_wp c r : jets.read_bytes_64 c r ⦃ fun _ => True ⦄ := wp_of_exists (read_bytes_64_total c r)
+@[local step] private theorem write_bit_wp c w b : jets.write_bit c w b ⦃ fun _ => True ⦄ := wp_of_exists2 (write_bit_total c w b)
+@[local step] private theorem write_u32_wp c w v : jets.write_u32 c w v ⦃ fun _ => True ⦄ := wp_of_exists2 (write_u32_total c w v)
+@[local step] private theorem write_u32s_8_wp c w v : jets.write_u32s_8 c w v ⦃ fun _ => True ⦄ := wp_of_exists2 (write_u32s_8_total c w v)
 @[local step] private theorem read_be_wp c r w (hw : w.val ≤ 32) : jets.read_be c r w ⦃ fun _ => True ⦄ :=
   let ⟨_, h, _⟩ := read_be_refines c r w hw; wp_of_ok h
 
@@ -579,7 +568,7 @@ jet_total exec_word_jet_total exec_word_jet_wp op w n buf r dst => exec_word_jet
 
 open jets.ctx8
 
-@[local step] private theorem finalize_wp s b n : sha256.finalize s b n ⦃ fun _ => True ⦄ := wp_of_ex (finalize_total s b n)
+@[local step] private theorem finalize_wp s b n : sha256.finalize s b n ⦃ fun _ => True ⦄ := wp_of_exists (finalize_total s b n)
 @[local step] private theorem bip340_tag_wp t : sha256.bip340_tag t ⦃ fun _ => True ⦄ := let ⟨_, h, _⟩ := bip340_tag_refines t; wp_of_ok h
 
 jet_total add_n_loop_total add_n_loop_wp s b c cells pos n => add_n_loop by
@@ -608,8 +597,8 @@ jet_total copy_total copy_wp src r dst w n => jets.window.copy by exact copy_loo
 jet_total layout_total layout_wp op n m buf r => layout by induction op <;> unfold layout <;> jet_steps
 jet_total exec_window_total exec_window_wp op n m buf r w => exec_window
 jet_total shift_total shift_wp op width count x fill => jets.window.shift by
-  unfold jets.window.shift; apply branch_tot; · intro _; exact wp_of_ok rfl
-  intro hn; apply branch_tot; · intro _; exact wp_of_ok rfl
+  unfold jets.window.shift; apply branch; · intro _; exact wp_of_ok rfl
+  intro hn; apply branch; · intro _; exact wp_of_ok rfl
   intro hw; have hw' : width.val ≤ 64 := Nat.le_of_not_gt hw
   have hp : 0 < width.val := Nat.pos_of_ne_zero fun h => hn ((u32_eq_iff _ _).mpr h)
   induction op <;> jet_steps
@@ -757,20 +746,20 @@ theorem exec_core_jet_refines {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B)
 
 /-! ### Unconditional `exec_core_jet_total` -/
 
-@[local step] private theorem core_in_wp id : jets.core.core_jet_in_bits id ⦃ fun _ => True ⦄ := wp_of_ex (core_jet_in_bits_total id)
-@[local step] private theorem core_out_wp id : jets.core.core_jet_out_bits id ⦃ fun _ => True ⦄ := wp_of_ex (core_jet_out_bits_total id)
-@[local step] private theorem desc_wp id : jets.core.descriptor id ⦃ fun _ => True ⦄ := wp_of_ex (descriptor_total id)
+@[local step] private theorem core_in_wp id : jets.core.core_jet_in_bits id ⦃ fun _ => True ⦄ := wp_of_exists (core_jet_in_bits_total id)
+@[local step] private theorem core_out_wp id : jets.core.core_jet_out_bits id ⦃ fun _ => True ⦄ := wp_of_exists (core_jet_out_bits_total id)
+@[local step] private theorem desc_wp id : jets.core.descriptor id ⦃ fun _ => True ⦄ := wp_of_exists (descriptor_total id)
 @[local step] private theorem checked_add_wp a b : core.num.U32.checked_add a b ⦃ fun _ => True ⦄ := let ⟨_, h, _⟩ := u32_checked_add_spec a b; wp_of_ok h
-@[local step] private theorem sha_block_wp h b : jets.core.jet_sha_256_block h b ⦃ fun _ => True ⦄ := wp_of_ex (jet_sha_256_block_total h b)
-@[local step] private theorem secp_wp op n c r w : jets.secp256k1_arith.exec_secp op n c r w ⦃ fun _ => True ⦄ := wp_of_ex (Secp.exec_secp_total op n c r w)
-@[local step] private theorem curve_wp op c r w : jets.secp256k1_curve.exec_curve op c r w ⦃ fun _ => True ⦄ := wp_of_ex (Secp.exec_curve_total c r w op)
+@[local step] private theorem sha_block_wp h b : jets.core.jet_sha_256_block h b ⦃ fun _ => True ⦄ := wp_of_exists (jet_sha_256_block_total h b)
+@[local step] private theorem secp_wp op n c r w : jets.secp256k1_arith.exec_secp op n c r w ⦃ fun _ => True ⦄ := wp_of_exists (Secp.exec_secp_total op n c r w)
+@[local step] private theorem curve_wp op c r w : jets.secp256k1_curve.exec_curve op c r w ⦃ fun _ => True ⦄ := wp_of_exists (Secp.exec_curve_total c r w op)
 @[local step] private theorem exec_sha_256_block_wp c r w : jets.core.exec_sha_256_block c r w ⦃ fun _ => True ⦄ := by unfold jets.core.exec_sha_256_block; jet_steps
-@[local step] private theorem exec_sha_256_iv_wp c w : jets.core.exec_sha_256_iv c w ⦃ fun _ => True ⦄ := wp_of_ex2 (write_u32s_8_total _ _ _)
+@[local step] private theorem exec_sha_256_iv_wp c w : jets.core.exec_sha_256_iv c w ⦃ fun _ => True ⦄ := wp_of_exists2 (write_u32s_8_total _ _ _)
 theorem exec_sha_256_iv_total c w : ∃ res cells', jets.core.exec_sha_256_iv c w = ok (res, cells') := write_u32s_8_total _ _ _
 jet_total exec_verify_total exec_verify_wp c r => jets.core.exec_verify
 
 theorem exec_core_jet_total (jet_id : Std.U32) (cells : Slice Std.U8) (r_cursor w_cursor : Std.U32) :
-    ∃ res cells', jets.core.exec_core_jet jet_id cells r_cursor w_cursor = ok (res, cells') := ex2_of_wp <| by
+    ∃ res cells', jets.core.exec_core_jet jet_id cells r_cursor w_cursor = ok (res, cells') := exists2_of_wp <| by
   unfold jets.core.exec_core_jet; jet_steps
 
 end SimplicityCore.Verification.Jets

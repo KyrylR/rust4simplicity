@@ -1,13 +1,15 @@
+/- Stable radix-sort pass over 32-byte digests for maximal-sharing checks. -/
 import SimplicityCore.Verification.Common
-import SimplicityCore.Verification.CodecEncode
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
 open RustM ControlFlow
-open SimplicityCore.Verification.Common SimplicityCore.Verification.Codec
+open SimplicityCore.Verification.Common
 open simplicity_core
 
 namespace SimplicityCore.Verification.Radix
+
+export SimplicityCore.Verification.Common (Digest Digests Order)
 
 set_option maxHeartbeats 2000000
 set_option maxRecDepth 4096
@@ -64,8 +66,6 @@ noncomputable def scatter : Equiv.Perm (Fin n) :=
     have h₁ := (stable d (i := i) (j := j)).not.mp (not_lt.mpr h.ge)
     have h₂ := (stable d (i := j) (j := i)).not.mp (not_lt.mpr h.le); omega)
 
-abbrev Digest := Array Std.U8 32#usize
-abbrev Digests := Slice Digest
 def atIndex (xs : Digests) (i : Fin xs.length) : Digest := xs.val[i.val]
 def digit (xs : Digests) (b : Fin 32) (i : Fin xs.length) : Nat := ((atIndex xs i).val[b.val]'(by rw [Array.length_eq]; exact b.isLt)).val
 
@@ -89,7 +89,6 @@ end
 /-! ### Histogram, prefix sums and scatter -/
 
 abbrev Ends := Array Std.U32 256#usize
-abbrev Order := Slice Std.U32
 def slot (e : Ends) (k : Nat) (h : k < 256) := (e.val[k]'(by rw [Array.length_eq]; exact h)).val
 
 private theorem write (e : Ends) (k : Std.Usize) (x : Std.U32) (j : Nat) (h : j < 256) :

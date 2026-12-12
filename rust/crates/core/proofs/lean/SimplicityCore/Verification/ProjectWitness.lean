@@ -1,6 +1,6 @@
+/- Soundness of witness value projection across pruned wire types. -/
 import SimplicityCore.Spec.Prune
 import SimplicityCore.Verification.Prune
-import SimplicityCore.Verification.CodecEncode
 import SimplicityCore.Verification.CodecValue
 
 open CoreModels Aeneas

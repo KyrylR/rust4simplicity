@@ -15,15 +15,11 @@ open simplicity_core
 
 /-! ### 1. Scalar & array helpers -/
 
-private theorem u32_shl_ok (x s : Std.U32) (hs : s.val < 32) :
-    (x <<< s) = ok ⟨x.bv.shiftLeft s.val⟩ := by
-  show UScalar.shiftLeft_UScalar _ s = _; unfold UScalar.shiftLeft_UScalar UScalar.shiftLeft
-  simp [UScalarTy.numBits, hs]
+export SimplicityCore.Verification.Common (u32_shr_ok)
 
-theorem u32_shr_ok (x s : Std.U32) (hs : s.val < 32) :
-    (x >>> s) = ok ⟨x.bv.ushiftRight s.val⟩ := by
-  show UScalar.shiftRight_UScalar _ s = _; unfold UScalar.shiftRight_UScalar UScalar.shiftRight
-  simp [UScalarTy.numBits, hs]
+private theorem u32_shl_ok (x s : Std.U32) (hs : s.val < 32) :
+    (x <<< s) = ok ⟨x.bv.shiftLeft s.val⟩ :=
+  shl32 x s hs
 
 theorem wrapping_add_no_wrap {x y : Std.U32} (h : x.val + y.val ≤ U32.max) :
     ∃ z, core.num.U32.wrapping_add x y = ok z ∧ z.val = x.val + y.val := by

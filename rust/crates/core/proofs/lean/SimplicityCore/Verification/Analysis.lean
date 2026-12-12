@@ -465,16 +465,6 @@ theorem total_frames_refines
   · rw [if_pos hle] at hspec; obtain ⟨tf, rfl, htf⟩ := hspec; exact ⟨_, hres, htf, hle⟩
   · rw [if_neg hle] at hspec; subst hspec; exact ⟨_, hres, rfl, by omega⟩
 
-private def IsOk (m : RustM α) : Prop := ∃ x, m = ok x
-
-private theorem isOk_ite {c : Prop} [Decidable c] {a b : RustM α}
-    (ha : c → IsOk a) (hb : ¬ c → IsOk b) : IsOk (if c then a else b) := by
-  by_cases h : c <;> simp [h, ha, hb]
-
-private theorem isOk_bind {m : RustM α} {f : α → RustM β}
-    (hm : IsOk m) (hf : ∀ x, IsOk (f x)) : IsOk (m >>= f) := by
-  obtain ⟨x, hx⟩ := hm; obtain ⟨y, hy⟩ := hf x; exact ⟨y, by rw [hx, bind_tc_ok, hy]⟩
-
 theorem total_cells_total
     (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nd : node.Node) (b : analysis.NodeBounds) :
     ∃ res, analysis.total_cells tys ty_len nd b = ok res := by
@@ -532,10 +522,6 @@ theorem total_cells_refines
     exact ⟨_, rfl, rfl, by simp only [Simplicity.StaticAnalysis.totalCells, ← hw_bs, ← hw1_bs]; omega⟩
 
 /-! ### 4. `node_bounds_step` -/
-
-private theorem isOk_of_spec {m : RustM α} {p : α → Prop}
-    (h : ∃ r, m = ok r ∧ p r) : IsOk m :=
-  let ⟨r, hr, _⟩ := h; ⟨r, hr⟩
 
 set_option maxHeartbeats 1600000 in
 theorem node_bounds_step_total
