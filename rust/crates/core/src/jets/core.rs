@@ -6,7 +6,8 @@
 
 pub use super::catalog::*;
 use super::{
-    JetError, ctx8, range_fits, read_bit, read_bytes_64, read_u32s_8, window, word, write_u32s_8,
+    JetError, ctx8, range_fits, read_bit, read_bytes_64, read_u32s_8, secp256k1_arith, window,
+    word, write_u32s_8,
 };
 use crate::node::{self, Node, NodeError, NodeRoots};
 use crate::sha256;
@@ -330,6 +331,7 @@ pub fn exec_core_jet(
         Op::Window(op) => window::exec_window(op, in_bits, out_bits, cells, r_cursor, w_cursor),
         Op::Shift(op) => window::exec_shift(op, desc.width, cells, r_cursor, w_cursor),
         Op::Ctx8(op) => ctx8::exec_ctx8(op, cells, r_cursor, w_cursor),
+        Op::Secp(op) => secp256k1_arith::exec_secp(op, in_bits, cells, r_cursor, w_cursor),
         Op::Eq256 => window::exec_eq_256(cells, r_cursor, w_cursor),
     };
     match res {
@@ -400,7 +402,7 @@ mod tests {
     fn checked_core_jet_arrows() {
         let mut a = Arena::new();
         let t = jet_tys(&mut a);
-        assert_eq!(t.arrows.len(), 324);
+        assert_eq!(t.arrows.len(), 342);
         for (id, (src, tgt)) in t.arrows.into_iter().enumerate() {
             assert_eq!(a.tys[src as usize].bit_width, CORE_JET_IN_BITS[id]);
             assert_eq!(a.tys[tgt as usize].bit_width, CORE_JET_OUT_BITS[id]);
@@ -439,11 +441,13 @@ mod tests {
         let count_first = a.prod(w8, bit_word);
         let w16 = a.word(4);
         let duration = a.prod(t.two, w16);
+        let reversed_root = a.sum(t.w256, a.one);
         let fake_sequence = a.sum(a.one, duration);
         for (src, tgt, id) in [
             (wide_first, wide_first, JET_FULL_LEFT_SHIFT_64_32),
             (narrow_first, narrow_first, JET_FULL_RIGHT_SHIFT_64_32),
             (count_first, t.w32, JET_LEFT_SHIFT_WITH_32),
+            (t.w256, reversed_root, JET_FE_SQUARE_ROOT),
             (t.w512, fake_bit, JET_EQ_256),
             (t.w32, fake_sequence, JET_PARSE_SEQUENCE),
             (t.w32, t.arrows[JET_ADD_32 as usize].1, JET_PARSE_LOCK),
@@ -913,5 +917,111 @@ mod tests {
             Err(JetError::Failed)
         );
         assert_eq!(cells, before);
+    }
+
+    const FIELD: &str = "fffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2f";
+    const ORDER: &str = "fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141";
+
+    // All offsets used here stay within the low byte.
+    fn offset(mut x: [u8; 32], delta: i8) -> Vec<u8> {
+        x[31] = x[31].checked_add_signed(delta).unwrap();
+        bits(&x)
+    }
+
+    #[test]
+    fn secp256k1_arithmetic() {
+        let zero = bits(&[0; 32]);
+        let one = offset([0; 32], 1);
+        let two = offset([0; 32], 2);
+        let max = bits(&[0xff; 32]);
+        for (modulus, ops, residue, square, factor, half) in [
+            (
+                FIELD,
+                [
+                    JET_FE_NORMALIZE,
+                    JET_FE_NEGATE,
+                    JET_FE_ADD,
+                    JET_FE_SQUARE,
+                    JET_FE_MULTIPLY,
+                    JET_FE_MULTIPLY_BETA,
+                    JET_FE_INVERT,
+                    JET_FE_IS_ZERO,
+                ],
+                "00000000000000000000000000000000000000000000000000000001000003d0",
+                "000000000000000000000000000000000000000000000001000007a0000e8900",
+                "7ae96a2b657c07106e64479eac3434e99cf0497512f58995c1396c28719501ee",
+                "7fffffffffffffffffffffffffffffffffffffffffffffffffffffff7ffffe18",
+            ),
+            (
+                ORDER,
+                [
+                    JET_SCALAR_NORMALIZE,
+                    JET_SCALAR_NEGATE,
+                    JET_SCALAR_ADD,
+                    JET_SCALAR_SQUARE,
+                    JET_SCALAR_MULTIPLY,
+                    JET_SCALAR_MULTIPLY_LAMBDA,
+                    JET_SCALAR_INVERT,
+                    JET_SCALAR_IS_ZERO,
+                ],
+                "000000000000000000000000000000014551231950b75fc4402da1732fc9bebe",
+                "9d671cd581c69bc5e697f5e45bcd07c3e972508f6d0e38f00911af2e084453c3",
+                "5363ad4cc05c30e0a5261c028812645a122e22ea20816678df02967c1b23bd72",
+                "7fffffffffffffffffffffffffffffff5d576e7357a4501ddfe92f46681b20a1",
+            ),
+        ] {
+            let [norm, neg, add, sq, mul, scale, inv, is_zero] = ops;
+            let m = hex32(modulus);
+            let minus_one = offset(m, -1);
+            let plus_one = offset(m, 1);
+            for (r, w) in [(0, 0), (7, 3), (3, 11), (5, 261), (7, 529)] {
+                let jet = |id, input: &[u8]| run(id, input, r, w).unwrap();
+                for x in [&zero, &bits(&m)] {
+                    assert_eq!(jet(norm, x), zero);
+                    assert_eq!(jet(neg, x), zero);
+                    assert_eq!(jet(inv, x), zero);
+                    assert_eq!(jet(is_zero, x), [1]);
+                }
+                assert_eq!(jet(is_zero, &plus_one), [0]);
+                assert_eq!(jet(norm, &plus_one), one);
+                assert_eq!(jet(norm, &max), bits(&hex32(residue)));
+                assert_eq!(jet(neg, &plus_one), minus_one);
+                assert_eq!(jet(add, &cat(&minus_one, &minus_one)), offset(m, -2));
+                assert_eq!(jet(add, &cat(&minus_one, &plus_one)), zero);
+                assert_eq!(jet(sq, &max), bits(&hex32(square)));
+                assert_eq!(jet(mul, &cat(&max, &max)), bits(&hex32(square)));
+                assert_eq!(jet(mul, &cat(&minus_one, &minus_one)), one);
+                assert_eq!(jet(mul, &cat(&two, &minus_one)), offset(m, -2));
+                assert_eq!(jet(inv, &two), bits(&hex32(half)));
+                let k = jet(scale, &plus_one);
+                assert_eq!(k, bits(&hex32(factor)));
+                assert_eq!(jet(scale, &jet(scale, &k)), one);
+            }
+        }
+    }
+
+    #[test]
+    fn field_square_root_and_parity() {
+        let p = hex32(FIELD);
+        let small = |x| offset([0; 32], x);
+        for (x, y) in [
+            (small(0), small(0)),
+            (bits(&p), small(0)),
+            (small(1), small(1)),
+            (offset(p, 1), small(1)),
+            (small(4), small(2)),
+            (small(9), offset(p, -3)),
+        ] {
+            for (r, w) in [(1, 1), (5, 3), (3, 7)] {
+                assert_eq!(run(JET_FE_SQUARE_ROOT, &x, r, w), Ok(cat(&[1], &y)));
+            }
+        }
+        // With w + 1 = r, the entire left payload must retain the input.
+        for x in [small(3), small(7), offset(p, -1)] {
+            assert_eq!(run(JET_FE_SQUARE_ROOT, &x, 6, 5), Ok(cat(&[0], &x)));
+        }
+        for (x, odd) in [(bits(&p), 0), (offset(p, 1), 1), (bits(&[0xff; 32]), 0)] {
+            assert_eq!(run(JET_FE_IS_ODD, &x, 7, 7), Ok(vec![odd]));
+        }
     }
 }

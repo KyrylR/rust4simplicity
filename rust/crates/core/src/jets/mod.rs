@@ -30,6 +30,7 @@
 pub mod catalog;
 pub mod core;
 mod ctx8;
+mod secp256k1_arith;
 mod window;
 pub mod word;
 

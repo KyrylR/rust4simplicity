@@ -43,10 +43,12 @@ the typed Core jet catalog and its semantics
 
 Track A verifies SHA-256 hashing, including `hash_bytes` and
 `bip340_tag`, and Bit Machine execution of all 16 combinators. Lean proves
-panic freedom and functional refinement for **324 of 368 Core jets** (IDs
-0 through 323), covering every Core jet outside secp256k1. The checked
-constructor `jets::core::node_push_core_jet` validates the structural arrow
-and selects the CMR by ID. For direct jet execution (`exec_core_jet`), input
+panic freedom for **342 of 368 Core jets** (IDs 0 through 341) and
+functional refinement for the first 324 (IDs 0 through 323). The 18
+secp256k1 field and scalar jets share an eight-limb arithmetic kernel.
+Their functional refinement is pending. The checked constructor
+`jets::core::node_push_core_jet` validates the structural arrow and selects
+the CMR by ID. For direct jet execution (`exec_core_jet`), input
 and output ranges may overlap, successful execution preserves every bit
 outside the output, and a false assertion or an overflowing streaming
 SHA-256 counter leaves the entire buffer unchanged.

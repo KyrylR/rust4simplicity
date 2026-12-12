@@ -85,7 +85,11 @@ complementary verification tracks:
   `Spec/`. This covers SHA-256 (including `hash_bytes` and `bip340_tag`),
   Merkle roots, arenas, static analysis, all 16 Bit Machine combinators and
   **324 of 368 Core jets** (IDs 0 through 323), all non-secp256k1 jets.
-  Panic freedom includes malformed contexts and type arenas.
+  Panic freedom covers **342 jets**, including malformed contexts and
+  type arenas. For IDs 324 through 341, `Verification/Secp256k1Arith.lean`
+  proves totality of the shared limb arithmetic and frame adapters.
+  `Verification/Jets.lean` checks the structural arrows and dispatch.
+  Functional refinement of these 18 field and scalar jets remains open.
   For streaming SHA-256 and `tapdata_init` (IDs 310 through 323), one
   parameterized addition proof covers all ten fixed widths from 1 to 512
   bytes. The same byte loop handles present chunks in both buffer formats.
