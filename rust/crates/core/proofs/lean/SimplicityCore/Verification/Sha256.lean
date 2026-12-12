@@ -223,14 +223,11 @@ private theorem expand_schedule_loop1_spec (words : List (BitVec 32)) (hwords : 
       have hws_len : ws.length = t.val := by simp only [ws, expandScheduleAux_length, hwords]; omega
       have hget (idx : Nat) (hidx : idx < t.val) :
           (w.val[idx]'(by have : w.val.length = 64 := w.property; omega)).bv = ws.getD idx 0#32 := by
-        have hidx_ws : idx < ws.length := by omega
-        have h1 : ((toWordsList w).take t.val)[idx]'(by simp; omega) = ws[idx]'hidx_ws := by simp [htake]
-        simp only [List.getElem_take, toWordsList, List.getElem_map] at h1
-        rw [h1, List.getD, List.getElem?_eq_getElem hidx_ws, Option.getD_some]
+        rw [← htake, List.getD, List.getElem?_eq_getElem (by simp; omega)]
+        simp only [Option.getD_some, List.getElem_take, toWordsList, List.getElem_map]
       rw [a_post, t1_post, toWordsList_set, list_take_succ_set _ _ _ (by simp; omega), htake,
         show t.val + 1 - 16 = (t.val - 16) + 1 by omega, expandScheduleAux, scheduleStep, hws_len]
-      congr 2; simp only [*, hget (t.val - 2) (by omega), hget (t.val - 7) (by omega),
-        hget (t.val - 15) (by omega), hget (t.val - 16) (by omega)]; rfl
+      congr 2; simp (disch := omega) only [*]; rfl
     · simp only [hlt, ↓reduceIte, WP.spec_ok]; have ht_eq : t.val = 64 := by simp at hlt; omega
       rw [ht_eq] at htake; simpa [expandSchedule, List.take_of_length_le] using htake
   · refine ⟨by decide, by decide, ?_⟩; simpa [expandScheduleAux] using hinit
@@ -324,13 +321,11 @@ private theorem state_to_bytes_loop_spec (state : HashState) (out : HashBytes) :
       have hb_list : [(b.val[0]'(by simp [b.property])).bv, (b.val[1]'(by simp [b.property])).bv,
           (b.val[2]'(by simp [b.property])).bv, (b.val[3]'(by simp [b.property])).bv] = toBytesList b := by
         obtain ⟨l, hl⟩ := b; match l, hl with | [_, _, _, _], _ => rfl
-      rw [a_post, out3_post, out2_post, out1_post, i9_post,
-        toBytesList_set, toBytesList_set, toBytesList_set, toBytesList_set,
-        show 4 * (i.val + 1) = i8.val + 1 by omega, list_take_succ_set _ _ _ (by simp; omega),
-        show i8.val = i6.val + 1 by omega, list_take_succ_set _ _ _ (by simp; omega),
-        show i6.val = i4.val + 1 by omega, list_take_succ_set _ _ _ (by simp; omega),
-        show i4.val = j.val + 1 by omega, list_take_succ_set _ _ _ (by simp; omega),
-        show j.val = 4 * i.val by omega, htake,
+      simp only [a_post, out3_post, out2_post, out1_post, i9_post, toBytesList_set,
+        show 4 * (i.val + 1) = j.val + 1 + 1 + 1 + 1 by omega, show i8.val = j.val + 1 + 1 + 1 by omega,
+        show i6.val = j.val + 1 + 1 by omega, show i4.val = j.val + 1 by omega]
+      simp (disch := simp; omega) only [list_take_succ_set]
+      rw [show j.val = 4 * i.val by omega, htake,
         List.take_succ_eq_append_getElem (by simp; omega), List.flatMap_append,
         List.flatMap_cons, List.flatMap_nil, List.append_nil]
       simp only [List.append_assoc, List.cons_append, List.nil_append, toWordsList, List.getElem_map, *]
@@ -375,13 +370,9 @@ private theorem compress_2x32_loop_spec (left right : HashBytes) (block : Block)
     · have hi_lt : i.val < 32 := hlt; simp only [hlt, ↓reduceIte]; step*
       refine ⟨⟨by omega, ?_⟩, by omega⟩
       intro k hk; simp only [a_post, block1_post, toBytesList_set, List.getElem_set]
-      constructor
-      · rw [if_neg (by omega)]; by_cases hki : i.val = k
-        · subst hki; simp only [↓reduceIte, toBytesList, List.getElem_map, *]
-        · rw [if_neg hki]; exact (hres k (by omega)).1
-      · by_cases hki : i.val = k
-        · subst hki; rw [if_pos (by omega)]; simp only [toBytesList, List.getElem_map, *]
-        · rw [if_neg (by omega), if_neg (by omega)]; exact (hres k (by omega)).2
+      by_cases hki : i.val = k
+      · subst k; simp only [and_self, if_neg (by omega : ¬ 32 + i.val = i.val), ↓reduceIte, toBytesList, List.getElem_map, *]
+      · split_ifs <;> first | omega | exact hres k (by omega)
     · simp only [hlt, ↓reduceIte, WP.spec_ok]; have hi_eq : i.val = 32 := by simp at hlt; omega
       apply List.ext_getElem (by simp); intro k hk _; by_cases hk32 : k < 32
       · rw [List.getElem_append_left (by simp; omega)]; exact (hres k (by omega)).1
@@ -442,8 +433,7 @@ private theorem write_be64_spec {n : Std.Usize} (start : Std.Usize) (hn : n.val 
       simp only [h, ↓reduceIte]; step as ⟨_, x, hx⟩; step as ⟨pos, hpos⟩
       step as ⟨buf', hb⟩; step as ⟨j, hj⟩; refine ⟨by omega, ?_, by omega⟩
       rw [hb, toBytesList_set, hj, ← Nat.add_assoc, ← hpos,
-          List.take_succ_eq_append_getElem (by simp; omega), List.take_set_of_le (Nat.le_refl _),
-          List.getElem_set_self, hpos, hp, List.take_succ_eq_append_getElem (by simp; omega), List.append_assoc]
+          list_take_succ_set _ _ _ (by simp; omega), hpos, hp, List.take_succ_eq_append_getElem (by simp; omega), List.append_assoc]
       simp only [toBytesList, List.getElem_map, hx]
     · have he : i.val = 8 := by simp at h; omega
       simp only [h, ↓reduceIte, WP.spec_ok]

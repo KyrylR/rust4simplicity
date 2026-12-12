@@ -141,13 +141,13 @@ theorem Trace.erase {body : Body} {s z e} (h : Trace ns body s z e) : loop body 
   | stop h => rw [loop.eq_1,h]
   | next h _ ih => rw [loop.eq_1,h]; exact ih
 
-private theorem dispatch_refines (s : CallStep)
-    (h : (if s.tag = bit_machine.STEP_GOTO then bit_machine.record_visit ns s.arg c rf len m
-      else ok m) = ok m') : Reports m m' (dispatch ns c rf len s) := by
-  unfold dispatch
-  split at h <;> rename_i ht <;> simp only [ht,↓reduceIte]
-  · exact record_visit_refines h
-  · cases h; exact Reports.empty _
+private theorem dispatch_refines (s : CallStep) (m : Bytes) :
+    ∃ m', (if s.tag = bit_machine.STEP_GOTO then bit_machine.record_visit ns s.arg c rf len m
+      else ok m) = ok m' ∧ Reports m m' (dispatch ns c rf len s) := by
+  unfold dispatch; split
+  · obtain ⟨m', h, _⟩ := WP.spec_imp_exists (record_visit_total ns s.arg c rf len m)
+    exact ⟨m', h, record_visit_refines h⟩
+  · exact ⟨m, rfl, Reports.empty _⟩
 
 variable (profile : bit_machine.Environment) (tys : Slice types.TyEntry) (tl : Std.Usize) (nodes : Slice node.Node)
   (roots : Slice node.NodeRoots) (nl : Std.Usize) (wit word : Bytes)
@@ -188,29 +188,26 @@ theorem tracked_loop_trace {wf : Frames} {cs : Stack} {regs : Regs} {n : Std.U32
       let s := cs.val[i.val]
       have obs : observed nodes (c,rf,wf,cs,regs,n) = dispatch nodes c rf regs.read_len s := by
         simp only [observed,hs,hn,↓reduceIte,← vi,List.getElem?_eq_getElem hit,s]
-      obtain ⟨mid,hm,_⟩ := WP.spec_imp_exists (record_visit_total nodes s.arg c rf regs.read_len m)
-      let m1 := if s.tag = bit_machine.STEP_GOTO then mid else m
-      have ev : (if s.tag = bit_machine.STEP_GOTO then
-          bit_machine.record_visit nodes s.arg c rf regs.read_len m else ok m) = ok m1 := by
-        unfold m1; split <;> first | exact hm | rfl
-      clear_value m1
-      have reports := obs ▸ dispatch_refines s ev
+      obtain ⟨m1,ev,reports⟩ := dispatch_refines (ns := nodes) (c := c) (rf := rf) (len := regs.read_len) s m
+      rw [← obs] at reports
       obtain ⟨r,d,a,b,t,g,step⟩ := exec_step_total profile tys tl nodes roots nl wit word c rf wf cs
         { regs with stack_len := i } s
       dsimp only [s] at ev step
       simp only [h,↓reduceIte,atStep,bind_tc_ok,ev,step,Std.uncurry] at run
-      cases r with
-      | Err e =>
-        cases run
-        exact ⟨_,.stop (by simp only [driver,bit_machine.run_loop.body,hs,hn,↓reduceIte,hk,hi,bind_tc_ok,
+      have plain : driver profile tys tl nodes roots nl wit word (c,rf,wf,cs,regs,n) =
+          ok (match r with
+            | .Err e => .done (d,a,b,t,g,.Err e)
+            | .Ok _ => .cont (d,a,b,t,g,k)) := by
+        simp only [driver,bit_machine.run_loop.body,hs,hn,↓reduceIte,hk,hi,bind_tc_ok,
           lift,slice_len_ok,ge_iff_le,UScalar.le_equiv,U32.cast_Usize_val_eq,Slice.len_val,h,
-          atStep,step,Std.uncurry]),reports⟩
+          atStep,step,Std.uncurry]
+        cases r <;> rfl
+      cases r with
+      | Err e => cases run; exact ⟨_,.stop plain,reports⟩
       | Ok _ =>
         obtain ⟨e,trace,rest⟩ := ih k (show k.val < n.val by omega)
           (c := d) (rf := a) (wf := b) (cs := t) (m := m1) (regs := g) run
-        exact ⟨_,.next (by simp only [driver,bit_machine.run_loop.body,hs,hn,↓reduceIte,hk,hi,bind_tc_ok,
-          lift,slice_len_ok,ge_iff_le,UScalar.le_equiv,U32.cast_Usize_val_eq,Slice.len_val,h,
-          atStep,step,Std.uncurry]) trace,reports.append rest⟩
+        exact ⟨_,.next plain trace,reports.append rest⟩
     · rw [if_neg hs] at run; cases run
       exact ⟨_,.stop (by simp [driver,bit_machine.run_loop.body,hs]),
         by simp only [observed,hs,↓reduceIte]; exact Reports.empty _⟩
@@ -241,12 +238,18 @@ local macro "step_res " run:ident v:ident h:ident : tactic => `(tactic| (
   · rw [$h:term,bind_tc_ok]; dsimp only at $run ⊢; cases ($run); exact ⟨rfl,fun _ h => nomatch h⟩
   rw [$h:term,bind_tc_ok]; dsimp only at $run ⊢))
 
+section Erasure
+
+variable (btc : jets.bitcoin.BitcoinRun) (elm : jets.elements.ElementsRun)
+    (root : Std.U32) (cells : Bytes) (reads writes : Frames) (calls : Stack)
+    (fuel : Std.U32) (before : Bytes) {res : core.result.Result Frame ExecError}
+    {c' : Slice Std.U8} {a' b' : Slice Frame} {t' : Slice CallStep} {after : Slice Std.U8}
+    (cap : nl.val ≤ before.length)
+include cap
+
 /-- Erasure preserves errors as well as successes and every workspace.
 The extra capacity check in the tracked driver is essential. -/
-theorem run_tracked_erases (root : Std.U32) (cells : Bytes) (reads writes : Frames)
-    (calls : Stack) (fuel : Std.U32) (before : Bytes)
-    {res c' a' b' t' after}
-    (cap : nl.val ≤ before.length)
+theorem run_tracked_erases
     (run : bit_machine.run_tracked profile tys tl nodes roots nl root wit word cells reads writes
       calls fuel before = ok (res,c',a',b',t',after)) :
     bit_machine.run profile tys tl nodes roots nl root wit word cells reads writes calls fuel =
@@ -289,37 +292,24 @@ theorem run_tracked_erases (root : Std.U32) (cells : Bytes) (reads writes : Fram
       | (split at run <;> (rename_i h; first | rw [if_pos h] | rw [if_neg h]))
       | (obtain ⟨v,hv,run⟩ := bind_success run; rw [hv,bind_tc_ok]; cases v <;> dsimp only at run ⊢)
 
-theorem exec_into_tracked_erases (root : Std.U32) (cells : Bytes) (reads writes : Frames)
-    (calls : Stack) (fuel : Std.U32) (before : Bytes) {res c' a' b' t' after}
-    (cap : nl.val ≤ before.length)
-    (run : bit_machine.exec_into_tracked tys tl nodes roots nl root wit word cells reads writes
-      calls fuel before = ok (res,c',a',b',t',after)) :
-    bit_machine.exec_into tys tl nodes roots nl root wit word cells reads writes calls fuel =
-      ok (res,c',a',b',t') ∧
-    (∀ f, res = .Ok f → Executed .Core tys tl nodes roots nl wit word root cells reads writes
-      calls fuel before after) :=
-  run_tracked_erases .Core _ _ _ _ _ _ _ _ _ _ _ _ _ _ cap run
+-- The three public entry points specialize the same erasure result.
+local macro "erasure " thm:ident tracked:ident plain:ident
+    "(" env:ident* ")" profileArg:term : command => do
+  let run := Lean.mkIdent `run
+  `(theorem $thm
+      ($run : $tracked tys tl nodes roots nl root wit word cells reads writes calls fuel before $env* =
+        ok (res,c',a',b',t',after)) :
+      $plain tys tl nodes roots nl root wit word cells reads writes calls fuel $env* = ok (res,c',a',b',t') ∧
+      (∀ f, res = .Ok f → Executed $profileArg tys tl nodes roots nl wit word root cells reads writes
+        calls fuel before after) :=
+    run_tracked_erases $profileArg _ _ _ _ _ _ _ _ _ _ _ _ _ _ cap $run)
 
-theorem exec_into_bitcoin_tracked_erases (btc : jets.bitcoin.BitcoinRun) (root : Std.U32)
-    (cells : Bytes) (reads writes : Frames) (calls : Stack) (fuel : Std.U32) (before : Bytes)
-    {res c' a' b' t' after} (cap : nl.val ≤ before.length)
-    (run : bit_machine.exec_into_bitcoin_tracked tys tl nodes roots nl root wit word cells reads writes
-      calls fuel before btc = ok (res,c',a',b',t',after)) :
-    bit_machine.exec_into_bitcoin tys tl nodes roots nl root wit word cells reads writes calls fuel btc =
-      ok (res,c',a',b',t') ∧
-    (∀ f, res = .Ok f → Executed (.Bitcoin btc) tys tl nodes roots nl wit word root cells reads writes
-      calls fuel before after) :=
-  run_tracked_erases (.Bitcoin btc) _ _ _ _ _ _ _ _ _ _ _ _ _ _ cap run
+erasure exec_into_tracked_erases bit_machine.exec_into_tracked bit_machine.exec_into () .Core
+erasure exec_into_bitcoin_tracked_erases bit_machine.exec_into_bitcoin_tracked
+  bit_machine.exec_into_bitcoin (btc) (.Bitcoin btc)
+erasure exec_into_elements_tracked_erases bit_machine.exec_into_elements_tracked
+  bit_machine.exec_into_elements (elm) (.Elements elm)
 
-theorem exec_into_elements_tracked_erases (elm : jets.elements.ElementsRun) (root : Std.U32)
-    (cells : Bytes) (reads writes : Frames) (calls : Stack) (fuel : Std.U32) (before : Bytes)
-    {res c' a' b' t' after} (cap : nl.val ≤ before.length)
-    (run : bit_machine.exec_into_elements_tracked tys tl nodes roots nl root wit word cells reads writes
-      calls fuel before elm = ok (res,c',a',b',t',after)) :
-    bit_machine.exec_into_elements tys tl nodes roots nl root wit word cells reads writes calls fuel elm =
-      ok (res,c',a',b',t') ∧
-    (∀ f, res = .Ok f → Executed (.Elements elm) tys tl nodes roots nl wit word root cells reads writes
-      calls fuel before after) :=
-  run_tracked_erases (.Elements elm) _ _ _ _ _ _ _ _ _ _ _ _ _ _ cap run
+end Erasure
 
 end SimplicityCore.Verification.BitMachine
