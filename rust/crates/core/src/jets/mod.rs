@@ -233,6 +233,17 @@ pub mod secp256k1 {
 
     pub use super::secp256k1_curve::abi::*;
 
+    // Addressable operands for the linked multipliers. The jet constants are
+    // private to the arithmetic module and have no stable address in the ELF.
+    pub static BETA: U = [
+        0x719501ee, 0xc1396c28, 0x12f58995, 0x9cf04975, 0xac3434e9, 0x6e64479e, 0x657c0710,
+        0x7ae96a2b,
+    ];
+    pub static LAMBDA: U = [
+        0x1b23bd72, 0xdf02967c, 0x20816678, 0x122e22ea, 0x8812645a, 0xa5261c02, 0xc05c30e0,
+        0x5363ad4c,
+    ];
+
     pub const FE_NORMALIZE: fn(U) -> U = secp256k1_arith::fe_normalize;
     pub const FE_NEGATE: fn(U) -> U = secp256k1_arith::fe_negate;
     pub const FE_ADD: fn(U, U) -> U = secp256k1_arith::fe_add;
@@ -243,6 +254,7 @@ pub mod secp256k1 {
     pub const SCALAR_NORMALIZE: fn(U) -> U = secp256k1_arith::scalar_normalize;
     pub const SCALAR_NEGATE: fn(U) -> U = secp256k1_arith::scalar_negate;
     pub const SCALAR_ADD: fn(U, U) -> U = secp256k1_arith::scalar_add;
+    pub const SCALAR_MULTIPLY: fn(U, U) -> U = secp256k1_arith::scalar_multiply;
     pub const SCALAR_IS_ZERO: fn(U) -> bool = secp256k1_arith::scalar_is_zero;
 }
 

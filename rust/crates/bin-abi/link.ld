@@ -28,10 +28,16 @@ SECTIONS {
     *(.text._RNvNt*15simplicity_core8analysis11total_cells)
     *(.text.r4s_fe_add) *(.text.r4s_fe_is_odd) *(.text.r4s_fe_is_zero)
     *(.text.r4s_fe_negate) *(.text.r4s_fe_normalize)
-    *(SORT_BY_NAME(.text.r4s_scalar_*))
+    *(.text.r4s_scalar_add) *(.text.r4s_scalar_is_zero)
+    *(.text.r4s_scalar_negate) *(.text.r4s_scalar_normalize)
     *(.text.r4s_fe_multiply) *(.text.r4s_fe_square)
     *(.text.r4s_ge_is_on_curve) *(.text.r4s_gej_double)
     *(.text.r4s_gej_is_infinity) *(.text.r4s_gej_negate)
+    *(.text.r4s_gej_add) *(.text.r4s_gej_add_ge)
+    *(.text.r4s_gej_equiv) *(.text.r4s_gej_ge_equiv)
+    *(.text.r4s_fe_multiply_beta) *(.text.r4s_scalar_multiply)
+    *(.text.r4s_scalar_square) *(.text.r4s_scalar_multiply_lambda)
+    *(.text.r4s_gej_rescale)
     *(.text .text.*)
   } :text
   . = 0x20000;
@@ -39,6 +45,8 @@ SECTIONS {
   .rodata : {
     *(.rodata..Lanon.*) *(.rodata.*6merkle*2IV)
     *(.rodata.*3abi12THREE_HALVES) *(.rodata.*3abi7CURVE_B)
+    *(.rodata.*3abi10FIELD_ZERO) *(.rodata.*3abi9FIELD_ONE)
+    *(.rodata.*9secp256k14BETA) *(.rodata.*9secp256k16LAMBDA)
     *(.rodata .rodata.*)
   } :rodata
   /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) *(.ARM.*) *(.debug*) }

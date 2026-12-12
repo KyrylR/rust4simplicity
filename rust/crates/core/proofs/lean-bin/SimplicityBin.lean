@@ -5,3 +5,5 @@ import SimplicityBin.CoreJets
 import SimplicityBin.Types
 import SimplicityBin.BitMachinePrims
 import SimplicityBin.Secp256k1Add
+import SimplicityBin.Secp256k1ScalarMul
+import SimplicityBin.Secp256k1Rescale

@@ -2,7 +2,7 @@
 """Emit (or check) `SimplicityBin/Program/Sha256.lean` from the linked `bin-abi` ELF.
 
 Despite its historical filename, `SimplicityBin/Program/Sha256.lean` holds the
-complete linked Track B ELF image (all 54 exported `r4s_*` wrappers and 5 internal
+complete linked Track B ELF image (all 59 exported `r4s_*` wrappers and 6 internal
 `simplicity_core` functions in `.text`, plus `.rodata`).
 
 Instruction words are read from the raw bytes of the ELF's `.text` section and
@@ -21,7 +21,7 @@ sections are only of the four types `SHT_NULL` (index 0), `SHT_PROGBITS`,
 (and as `SHT_PROGBITS` sections), at their `link.ld` addresses and on disjoint
 pages. `.text` must be `SHT_PROGBITS` with flags exactly
 `SHF_ALLOC | SHF_EXECINSTR`, and `.rodata` `SHT_PROGBITS` with flags exactly
-`SHF_ALLOC` (so neither is ever `SHF_WRITE`, and `.rodata` is not executable).
+`SHF_ALLOC | SHF_MERGE` (so neither is ever `SHF_WRITE`, and `.rodata` is not executable).
 Their extents are emitted as `text_base`, `text_size`, `rodata_base` and
 `rodata_size`, so no proof hard-codes them. The loader view must agree: exactly two
 `PT_LOAD`s, one flagged exactly `PF_R | PF_X` that maps `.text` byte for byte at
@@ -117,6 +117,11 @@ TEXT_FUNCTIONS = [
     "r4s_gej_add_ge",
     "r4s_gej_equiv",
     "r4s_gej_ge_equiv",
+    "r4s_fe_multiply_beta",
+    "r4s_scalar_multiply",
+    "r4s_scalar_square",
+    "r4s_scalar_multiply_lambda",
+    "r4s_gej_rescale",
 ]
 # `simplicity_core` functions the wrappers call, proved over `text_program`: demangled name
 # -> (v0 mangled name, any crate hashes; Lean name of its `entry_*`). Nothing else (in
@@ -133,6 +138,8 @@ CORE_FUNCTIONS = {
         (rf"_RNvNt{_H}15simplicity_core5types11ty_pad_left", "ty_pad_left"),
     "simplicity_core::types::ty_pad_right":
         (rf"_RNvNt{_H}15simplicity_core5types12ty_pad_right", "ty_pad_right"),
+    "simplicity_core::jets::secp256k1_arith::scalar_multiply":
+        (rf"_RNvNtNt{_H}15simplicity_core4jets15secp256k1_arith15scalar_multiply", "scalar_multiply"),
     "simplicity_core::analysis::total_cells":
         (rf"_RNvNt{_H}15simplicity_core8analysis11total_cells", "total_cells"),
 }
@@ -149,6 +156,11 @@ RODATA_OBJECTS.update({
          name.lower(), 32)
     for name in ("CURVE_B", "THREE_HALVES", "FIELD_ZERO", "FIELD_ONE")
 })
+RODATA_OBJECTS.update({
+    f"simplicity_core::jets::secp256k1::{name}":
+        (rf"_RNvNtNt{_H}15simplicity_core4jets9secp256k1{len(name)}{name}", name.lower(), 32)
+    for name in ("BETA", "LAMBDA")
+})
 NAMESPACE = "SimplicityBin.Program.Sha256"
 TEXT_BASE = 0x10000  # `crates/bin-abi/link.ld`
 RODATA_BASE = 0x20000  # `crates/bin-abi/link.ld`
@@ -163,7 +175,7 @@ SHT_NOBITS = 8
 # (relocations), `SHT_DYNAMIC`/`SHT_DYNSYM` (dynamic linking) or `SHT_NOBITS` (`.bss`).
 ALLOWED_SECTION_TYPES = {SHT_NULL: "SHT_NULL", SHT_PROGBITS: "SHT_PROGBITS",
                          SHT_SYMTAB: "SHT_SYMTAB", SHT_STRTAB: "SHT_STRTAB"}
-SHF_WRITE, SHF_ALLOC, SHF_EXECINSTR = 0x1, 0x2, 0x4
+SHF_WRITE, SHF_ALLOC, SHF_EXECINSTR, SHF_MERGE = 0x1, 0x2, 0x4, 0x10
 PT_LOAD, PT_GNU_STACK = 1, 0x6474E551
 PF_X, PF_W, PF_R = 0x1, 0x2, 0x4
 STT_NOTYPE, STT_OBJECT, STT_FUNC, STT_FILE = 0, 1, 2, 4
@@ -264,8 +276,10 @@ def check_sections(sections):
     # Exactly ALLOC|EXECINSTR: in particular not SHF_WRITE, so the proved code is immutable.
     text = allocated_section(sections, ".text", TEXT_BASE, SHF_ALLOC | SHF_EXECINSTR,
                              "SHF_ALLOC|SHF_EXECINSTR")
-    # Exactly ALLOC: neither SHF_WRITE (the constants are immutable) nor SHF_EXECINSTR.
-    rodata = allocated_section(sections, ".rodata", RODATA_BASE, SHF_ALLOC, "SHF_ALLOC")
+    # The scalar reduction constant comes from .rodata.cst32, carrying SHF_MERGE.
+    # Still require exact flags and a read-only, non-executable PT_LOAD.
+    rodata = allocated_section(sections, ".rodata", RODATA_BASE, SHF_ALLOC | SHF_MERGE,
+                               "SHF_ALLOC|SHF_MERGE")
     if RODATA_BASE % PAGE or not text["addr"] + text["size"] <= RODATA_BASE:
         fail(f".text [{text['addr']:#x}, {text['addr'] + text['size']:#x}) must end before the "
              f"page-aligned .rodata at {RODATA_BASE:#x}")
@@ -418,7 +432,7 @@ def render(text, text_bytes, rodata, rodata_bytes, funcs, objects, asm):
         "`SHT_NULL`, `SHT_PROGBITS`, `SHT_SYMTAB` and `SHT_STRTAB` (so no relocations and no",
         "dynamic sections), and exactly two allocated sections, each mapped byte for byte",
         "by its own `PT_LOAD`: `.text` (`SHT_PROGBITS`, flags exactly `ALLOC|EXECINSTR`;",
-        "segment flags exactly `R|X`) and `.rodata` (`SHT_PROGBITS`, flags exactly `ALLOC`;",
+        "segment flags exactly `R|X`) and `.rodata` (`SHT_PROGBITS`, flags exactly `ALLOC|MERGE`;",
         "segment flags exactly `R`). The exported `r4s_*` functions and the allowlisted",
         "`simplicity_core` functions they call tile `.text` exactly (`*`: proved over",
         "`text_program`, the whole `.text`; the others over their own `def_program`):",

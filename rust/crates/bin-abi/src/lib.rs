@@ -617,6 +617,46 @@ pub extern "C" fn r4s_gej_ge_equiv(a: &[Fe; 3], b: &[Fe; 2]) -> u32 {
     ))
 }
 
+/// Multiply a field element by the secp256k1 endomorphism constant β.
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_fe_multiply_beta(x: &Fe, out: &mut Fe) {
+    r4s_fe_multiply(x, &secp::BETA, out)
+}
+
+/// Multiply two 256-bit integers modulo the secp256k1 group order.
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn r4s_scalar_multiply(x: &Fe, y: &Fe, out: &mut Fe) {
+    // Copy each limb across the by-value Rust ABI so the soft-float build
+    // stays self-contained (an aggregate assignment calls memcpy).
+    let copy = |a: &Fe| [a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7]];
+    *out = copy(&secp::SCALAR_MULTIPLY(copy(x), copy(y)));
+}
+
+/// Square a scalar using the linked multiplier.
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_scalar_square(x: &Fe, out: &mut Fe) {
+    r4s_scalar_multiply(x, x, out)
+}
+
+/// Multiply a scalar by the secp256k1 endomorphism eigenvalue λ.
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_scalar_multiply_lambda(x: &Fe, out: &mut Fe) {
+    r4s_scalar_multiply(x, &secp::LAMBDA, out)
+}
+
+/// Rescale a Jacobian point by c, including its observable coordinates at infinity.
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_gej_rescale(a: &[Fe; 3], c: &Fe, out: &mut [Fe; 3]) {
+    let mut square = [0; 8];
+    let mut cube = [0; 8];
+    r4s_fe_square(c, &mut square);
+    r4s_fe_multiply(&square, c, &mut cube);
+    r4s_fe_multiply(&a[0], &square, &mut out[0]);
+    r4s_fe_multiply(&a[1], &cube, &mut out[1]);
+    r4s_fe_multiply(&a[2], c, &mut out[2]);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -707,22 +747,59 @@ mod tests {
         assert_eq!(out, [0; 8]);
     }
 
+    // The jet reads big-endian frames, the ABI takes least significant limbs first.
+    fn frame(point: &[Fe]) -> Vec<u8> {
+        let mut bytes = vec![0; point.len() * 32];
+        for (dst, word) in bytes
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .zip(point.iter().flat_map(|a| a.iter().rev()))
+        {
+            *dst = word.to_be_bytes();
+        }
+        bytes
+    }
+
+    #[test]
+    fn scalar_products_and_endomorphisms_match_core_jets() {
+        let n = [
+            0xd0364141, 0xbfd25e8c, 0xaf48a03b, 0xbaaedce6, 0xfffffffe, 0xffffffff, 0xffffffff,
+            0xffffffff,
+        ];
+        let mut nm1 = n;
+        nm1[0] -= 1;
+        let one = [1, 0, 0, 0, 0, 0, 0, 0];
+        let operands = [[0; 8], one, nm1, n, [u32::MAX; 8], secp::LAMBDA];
+        let mut out = [0; 8];
+        for x in operands {
+            for y in operands {
+                r4s_scalar_multiply(&x, &y, &mut out);
+                let mut cells = frame(&[x, y]);
+                assert_eq!(
+                    jet::exec_core_jet(jet::JET_SCALAR_MULTIPLY, &mut cells, 0, 0),
+                    Ok(256)
+                );
+                assert_eq!(frame(&[out]), cells[..32]);
+            }
+            let unary: [(_, extern "C" fn(&Fe, &mut Fe)); 3] = [
+                (jet::JET_FE_MULTIPLY_BETA, r4s_fe_multiply_beta),
+                (jet::JET_SCALAR_SQUARE, r4s_scalar_square),
+                (jet::JET_SCALAR_MULTIPLY_LAMBDA, r4s_scalar_multiply_lambda),
+            ];
+            for (id, op) in unary {
+                op(&x, &mut out);
+                let mut cells = frame(&[x]);
+                assert_eq!(jet::exec_core_jet(id, &mut cells, 0, 0), Ok(256));
+                assert_eq!(frame(&[out]), cells);
+            }
+        }
+        r4s_scalar_square(&nm1, &mut out);
+        assert_eq!(out, one);
+    }
+
     #[test]
     fn curve_exports_match_core_jets() {
-        // The jet reads big-endian frames, the ABI takes least significant limbs first.
-        fn frame(point: &[Fe]) -> Vec<u8> {
-            let mut bytes = vec![0; point.len() * 32];
-            for (dst, word) in bytes
-                .as_chunks_mut::<4>()
-                .0
-                .iter_mut()
-                .zip(point.iter().flat_map(|a| a.iter().rev()))
-            {
-                *dst = word.to_be_bytes();
-            }
-            bytes
-        }
-
         let gx = [
             0x16f81798, 0x59f2815b, 0x2dce28d9, 0x029bfcdb, 0xce870b07, 0x55a06295, 0xf9dcbbac,
             0x79be667e,
@@ -755,6 +832,16 @@ mod tests {
                 let mut cells = frame(&a);
                 assert_eq!(jet::exec_core_jet(id, &mut cells, 0, 0), Ok(1));
                 assert_eq!(bit, u32::from(cells[0] >> 7));
+            }
+            for c in [zero, one, p, max, gx] {
+                let mut scaled = [max; 3];
+                r4s_gej_rescale(&a, &c, &mut scaled);
+                let mut cells = frame(&[a[0], a[1], a[2], c]);
+                assert_eq!(
+                    jet::exec_core_jet(jet::JET_GEJ_RESCALE, &mut cells, 0, 0),
+                    Ok(768)
+                );
+                assert_eq!(frame(&scaled), cells[..96]);
             }
             let mut neg = [max; 3];
             let mut dbl = [max; 3];

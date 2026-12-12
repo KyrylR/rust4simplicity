@@ -9,7 +9,7 @@ The ELF is an AArch64 `ET_EXEC` with no undefined symbols, whose sections are on
 `SHT_NULL`, `SHT_PROGBITS`, `SHT_SYMTAB` and `SHT_STRTAB` (so no relocations and no
 dynamic sections), and exactly two allocated sections, each mapped byte for byte
 by its own `PT_LOAD`: `.text` (`SHT_PROGBITS`, flags exactly `ALLOC|EXECINSTR`;
-segment flags exactly `R|X`) and `.rodata` (`SHT_PROGBITS`, flags exactly `ALLOC`;
+segment flags exactly `R|X`) and `.rodata` (`SHT_PROGBITS`, flags exactly `ALLOC|MERGE`;
 segment flags exactly `R`). The exported `r4s_*` functions and the allowlisted
 `simplicity_core` functions they call tile `.text` exactly (`*`: proved over
 `text_program`, the whole `.text`; the others over their own `def_program`):
@@ -73,6 +73,12 @@ segment flags exactly `R`). The exported `r4s_*` functions and the allowlisted
   [0x12798, 0x12804) * r4s_gej_add_ge
   [0x12804, 0x12868) * r4s_gej_equiv
   [0x12868, 0x128cc) * r4s_gej_ge_equiv
+  [0x128cc, 0x128dc) * r4s_fe_multiply_beta
+  [0x128dc, 0x12964) * r4s_scalar_multiply
+  [0x12964, 0x12970) * r4s_scalar_square
+  [0x12970, 0x12980) * r4s_scalar_multiply_lambda
+  [0x12980, 0x12a00) * r4s_gej_rescale
+  [0x12a00, 0x12d74) * simplicity_core::jets::secp256k1_arith::scalar_multiply
 
 The allowlisted `static` objects in `.rodata`:
 
@@ -86,9 +92,11 @@ The allowlisted `static` objects in `.rodata`:
   [0x201e0, 0x20200)   simplicity_core::jets::secp256k1_curve::abi::CURVE_B
   [0x20200, 0x20220)   simplicity_core::jets::secp256k1_curve::abi::FIELD_ZERO
   [0x20220, 0x20240)   simplicity_core::jets::secp256k1_curve::abi::FIELD_ONE
+  [0x20240, 0x20260)   simplicity_core::jets::secp256k1::BETA
+  [0x20260, 0x20280)   simplicity_core::jets::secp256k1::LAMBDA
 
-.text: [0x10000, 0x128cc), 10444 bytes, SHA-256 b5ad6a37367461d096e8774696b35e7fba8fe114d83228856270f674e5e58d44
-.rodata: [0x20000, 0x20240), 576 bytes, SHA-256 f90432f1bd61581c44f34298e4acc14853ebb0b3173a906bc88ba09ad278e44c
+.text: [0x10000, 0x12d74), 11636 bytes, SHA-256 f36fe2f7c05abf2a3e2d978cdbe7678a7a60b32592392d34220b6b86bdd3a205
+.rodata: [0x20000, 0x202a0), 672 bytes, SHA-256 43779863cfd0f3eaa2280d63f4ce116bab4555520482dc5f529918b7883b2d28
 -/
 import Arm.Exec
 import Tactics.StepThms
@@ -871,7 +879,7 @@ def scalar_is_zero_program : Program :=
 #genStepEqTheorems scalar_is_zero_program
 
 set_option maxRecDepth 100000 in
-/-- The whole `.text`: 2611 instructions at `[0x10000, 0x128cc)`, one function after another. -/
+/-- The whole `.text`: 2909 instructions at `[0x10000, 0x12d74)`, one function after another. -/
 def text_program : Program :=
   def_program
   -- r4s_sha256_bsig0
@@ -3543,7 +3551,311 @@ def text_program : Program :=
    (0x128bc#64, 0xa94f4ff4#32),  -- ldp x20, x19, [sp, #0xf0]
    (0x128c0#64, 0xf94073fe#32),  -- ldr x30, [sp, #0xe0]
    (0x128c4#64, 0x910403ff#32),  -- add sp, sp, #0x100
-   (0x128c8#64, 0xd65f03c0#32)]  -- ret
+   (0x128c8#64, 0xd65f03c0#32),  -- ret
+  -- r4s_fe_multiply_beta
+   (0x128cc#64, 0xaa0103e2#32),  -- mov x2, x1
+   (0x128d0#64, 0xd503201f#32),  -- nop
+   (0x128d4#64, 0x1006cb61#32),  -- adr x1, 0x20240 <simplicity_core::jets::secp256k1::BETA>
+   (0x128d8#64, 0x17fffcc4#32),  -- b 0x11be8 <r4s_fe_multiply>
+  -- r4s_scalar_multiply
+   (0x128dc#64, 0xd101c3ff#32),  -- sub sp, sp, #0x70
+   (0x128e0#64, 0xa9064ffe#32),  -- stp x30, x19, [sp, #0x60]
+   (0x128e4#64, 0x29402408#32),  -- ldp w8, w9, [x0]
+   (0x128e8#64, 0xaa0203f3#32),  -- mov x19, x2
+   (0x128ec#64, 0x290427e8#32),  -- stp w8, w9, [sp, #0x20]
+   (0x128f0#64, 0x29412808#32),  -- ldp w8, w10, [x0, #0x8]
+   (0x128f4#64, 0x29052be8#32),  -- stp w8, w10, [sp, #0x28]
+   (0x128f8#64, 0x29422408#32),  -- ldp w8, w9, [x0, #0x10]
+   (0x128fc#64, 0x290627e8#32),  -- stp w8, w9, [sp, #0x30]
+   (0x12900#64, 0x29432808#32),  -- ldp w8, w10, [x0, #0x18]
+   (0x12904#64, 0x910083e0#32),  -- add x0, sp, #0x20
+   (0x12908#64, 0x29072be8#32),  -- stp w8, w10, [sp, #0x38]
+   (0x1290c#64, 0x29402029#32),  -- ldp w9, w8, [x1]
+   (0x12910#64, 0x290823e9#32),  -- stp w9, w8, [sp, #0x40]
+   (0x12914#64, 0x29412829#32),  -- ldp w9, w10, [x1, #0x8]
+   (0x12918#64, 0x29092be9#32),  -- stp w9, w10, [sp, #0x48]
+   (0x1291c#64, 0x29422428#32),  -- ldp w8, w9, [x1, #0x10]
+   (0x12920#64, 0x290a27e8#32),  -- stp w8, w9, [sp, #0x50]
+   (0x12924#64, 0x29432828#32),  -- ldp w8, w10, [x1, #0x18]
+   (0x12928#64, 0x910103e1#32),  -- add x1, sp, #0x40
+   (0x1292c#64, 0x290b2be8#32),  -- stp w8, w10, [sp, #0x58]
+   (0x12930#64, 0x910003e8#32),  -- mov x8, sp
+   (0x12934#64, 0x94000033#32),  -- bl 0x12a00 <simplicity_core::jets::secp256k1_arith::scalar_multiply>
+   (0x12938#64, 0x294027e8#32),  -- ldp w8, w9, [sp]
+   (0x1293c#64, 0x29002668#32),  -- stp w8, w9, [x19]
+   (0x12940#64, 0x29412be8#32),  -- ldp w8, w10, [sp, #0x8]
+   (0x12944#64, 0x29012a68#32),  -- stp w8, w10, [x19, #0x8]
+   (0x12948#64, 0x294227e8#32),  -- ldp w8, w9, [sp, #0x10]
+   (0x1294c#64, 0x29022668#32),  -- stp w8, w9, [x19, #0x10]
+   (0x12950#64, 0x29432be8#32),  -- ldp w8, w10, [sp, #0x18]
+   (0x12954#64, 0x29032a68#32),  -- stp w8, w10, [x19, #0x18]
+   (0x12958#64, 0xa9464ffe#32),  -- ldp x30, x19, [sp, #0x60]
+   (0x1295c#64, 0x9101c3ff#32),  -- add sp, sp, #0x70
+   (0x12960#64, 0xd65f03c0#32),  -- ret
+  -- r4s_scalar_square
+   (0x12964#64, 0xaa0103e2#32),  -- mov x2, x1
+   (0x12968#64, 0xaa0003e1#32),  -- mov x1, x0
+   (0x1296c#64, 0x17ffffdc#32),  -- b 0x128dc <r4s_scalar_multiply>
+  -- r4s_scalar_multiply_lambda
+   (0x12970#64, 0xaa0103e2#32),  -- mov x2, x1
+   (0x12974#64, 0xd503201f#32),  -- nop
+   (0x12978#64, 0x1006c741#32),  -- adr x1, 0x20260 <simplicity_core::jets::secp256k1::LAMBDA>
+   (0x1297c#64, 0x17ffffd8#32),  -- b 0x128dc <r4s_scalar_multiply>
+  -- r4s_gej_rescale
+   (0x12980#64, 0xd10183ff#32),  -- sub sp, sp, #0x60
+   (0x12984#64, 0xa90457fe#32),  -- stp x30, x21, [sp, #0x40]
+   (0x12988#64, 0xa9054ff4#32),  -- stp x20, x19, [sp, #0x50]
+   (0x1298c#64, 0xaa0103f4#32),  -- mov x20, x1
+   (0x12990#64, 0xaa0003f5#32),  -- mov x21, x0
+   (0x12994#64, 0x910003e1#32),  -- mov x1, sp
+   (0x12998#64, 0xaa1403e0#32),  -- mov x0, x20
+   (0x1299c#64, 0xaa0203f3#32),  -- mov x19, x2
+   (0x129a0#64, 0xa9017fff#32),  -- stp xzr, xzr, [sp, #0x10]
+   (0x129a4#64, 0xa9007fff#32),  -- stp xzr, xzr, [sp]
+   (0x129a8#64, 0xa9037fff#32),  -- stp xzr, xzr, [sp, #0x30]
+   (0x129ac#64, 0xa9027fff#32),  -- stp xzr, xzr, [sp, #0x20]
+   (0x129b0#64, 0x97fffd50#32),  -- bl 0x11ef0 <r4s_fe_square>
+   (0x129b4#64, 0x910003e0#32),  -- mov x0, sp
+   (0x129b8#64, 0x910083e2#32),  -- add x2, sp, #0x20
+   (0x129bc#64, 0xaa1403e1#32),  -- mov x1, x20
+   (0x129c0#64, 0x97fffc8a#32),  -- bl 0x11be8 <r4s_fe_multiply>
+   (0x129c4#64, 0x910003e1#32),  -- mov x1, sp
+   (0x129c8#64, 0xaa1503e0#32),  -- mov x0, x21
+   (0x129cc#64, 0xaa1303e2#32),  -- mov x2, x19
+   (0x129d0#64, 0x97fffc86#32),  -- bl 0x11be8 <r4s_fe_multiply>
+   (0x129d4#64, 0x910082a0#32),  -- add x0, x21, #0x20
+   (0x129d8#64, 0x910083e1#32),  -- add x1, sp, #0x20
+   (0x129dc#64, 0x91008262#32),  -- add x2, x19, #0x20
+   (0x129e0#64, 0x97fffc82#32),  -- bl 0x11be8 <r4s_fe_multiply>
+   (0x129e4#64, 0x910102a0#32),  -- add x0, x21, #0x40
+   (0x129e8#64, 0x91010262#32),  -- add x2, x19, #0x40
+   (0x129ec#64, 0xaa1403e1#32),  -- mov x1, x20
+   (0x129f0#64, 0xa9454ff4#32),  -- ldp x20, x19, [sp, #0x50]
+   (0x129f4#64, 0xa94457fe#32),  -- ldp x30, x21, [sp, #0x40]
+   (0x129f8#64, 0x910183ff#32),  -- add sp, sp, #0x60
+   (0x129fc#64, 0x17fffc7b#32),  -- b 0x11be8 <r4s_fe_multiply>
+  -- simplicity_core::jets::secp256k1_arith::scalar_multiply
+   (0x12a00#64, 0xd10383ff#32),  -- sub sp, sp, #0xe0
+   (0x12a04#64, 0xa90c57f6#32),  -- stp x22, x21, [sp, #0xc0]
+   (0x12a08#64, 0xa90d4ff4#32),  -- stp x20, x19, [sp, #0xd0]
+   (0x12a0c#64, 0x29412c0a#32),  -- ldp w10, w11, [x0, #0x8]
+   (0x12a10#64, 0x2942340c#32),  -- ldp w12, w13, [x0, #0x10]
+   (0x12a14#64, 0x29433c0e#32),  -- ldp w14, w15, [x0, #0x18]
+   (0x12a18#64, 0x29404011#32),  -- ldp w17, w16, [x0]
+   (0x12a1c#64, 0xaa1f03e9#32),  -- mov x9, xzr
+   (0x12a20#64, 0x910003e0#32),  -- mov x0, sp
+   (0x12a24#64, 0xa9037fff#32),  -- stp xzr, xzr, [sp, #0x30]
+   (0x12a28#64, 0xa9027fff#32),  -- stp xzr, xzr, [sp, #0x20]
+   (0x12a2c#64, 0xa9017fff#32),  -- stp xzr, xzr, [sp, #0x10]
+   (0x12a30#64, 0xa9007fff#32),  -- stp xzr, xzr, [sp]
+   (0x12a34#64, 0xb8696823#32),  -- ldr w3, [x1, x9]
+   (0x12a38#64, 0x8b090002#32),  -- add x2, x0, x9
+   (0x12a3c#64, 0x91001129#32),  -- add x9, x9, #0x4
+   (0x12a40#64, 0x29401444#32),  -- ldp w4, w5, [x2]
+   (0x12a44#64, 0x9bb11064#32),  -- umaddl x4, w3, w17, x4
+   (0x12a48#64, 0xf100813f#32),  -- cmp x9, #0x20
+   (0x12a4c#64, 0x29411c46#32),  -- ldp w6, w7, [x2, #0x8]
+   (0x12a50#64, 0x29425053#32),  -- ldp w19, w20, [x2, #0x10]
+   (0x12a54#64, 0x8b4480a5#32),  -- add x5, x5, x4, lsr #32
+   (0x12a58#64, 0x9bb01465#32),  -- umaddl x5, w3, w16, x5
+   (0x12a5c#64, 0x29435855#32),  -- ldp w21, w22, [x2, #0x18]
+   (0x12a60#64, 0x8b4580c6#32),  -- add x6, x6, x5, lsr #32
+   (0x12a64#64, 0x29001444#32),  -- stp w4, w5, [x2]
+   (0x12a68#64, 0x9baa1866#32),  -- umaddl x6, w3, w10, x6
+   (0x12a6c#64, 0x8b4680e7#32),  -- add x7, x7, x6, lsr #32
+   (0x12a70#64, 0x9bab1c67#32),  -- umaddl x7, w3, w11, x7
+   (0x12a74#64, 0x8b478273#32),  -- add x19, x19, x7, lsr #32
+   (0x12a78#64, 0x29011c46#32),  -- stp w6, w7, [x2, #0x8]
+   (0x12a7c#64, 0x9bac4c73#32),  -- umaddl x19, w3, w12, x19
+   (0x12a80#64, 0x8b538294#32),  -- add x20, x20, x19, lsr #32
+   (0x12a84#64, 0x9bad5074#32),  -- umaddl x20, w3, w13, x20
+   (0x12a88#64, 0x8b5482b5#32),  -- add x21, x21, x20, lsr #32
+   (0x12a8c#64, 0x29025053#32),  -- stp w19, w20, [x2, #0x10]
+   (0x12a90#64, 0x9bae5475#32),  -- umaddl x21, w3, w14, x21
+   (0x12a94#64, 0x8b5582c4#32),  -- add x4, x22, x21, lsr #32
+   (0x12a98#64, 0x9baf1063#32),  -- umaddl x3, w3, w15, x4
+   (0x12a9c#64, 0xd360fc64#32),  -- lsr x4, x3, #32
+   (0x12aa0#64, 0x29030c55#32),  -- stp w21, w3, [x2, #0x18]
+   (0x12aa4#64, 0xb9002044#32),  -- str w4, [x2, #0x20]
+   (0x12aa8#64, 0x54fffc61#32),  -- b.ne 0x12a34 <simplicity_core::jets::secp256k1_arith::scalar_multiply+0x34>
+   (0x12aac#64, 0x29402fe9#32),  -- ldp w9, w11, [sp]
+   (0x12ab0#64, 0x294143ed#32),  -- ldp w13, w16, [sp, #0x8]
+   (0x12ab4#64, 0x294203f1#32),  -- ldp w17, w0, [sp, #0x10]
+   (0x12ab8#64, 0x29433fe2#32),  -- ldp w2, w15, [sp, #0x18]
+   (0x12abc#64, 0x29082fe9#32),  -- stp w9, w11, [sp, #0x40]
+   (0x12ac0#64, 0xaa1f03ea#32),  -- mov x10, xzr
+   (0x12ac4#64, 0xd0000069#32),  -- adrp x9, 0x20000
+   (0x12ac8#64, 0x910a0129#32),  -- add x9, x9, #0x280
+   (0x12acc#64, 0x290943ed#32),  -- stp w13, w16, [sp, #0x48]
+   (0x12ad0#64, 0x294433eb#32),  -- ldp w11, w12, [sp, #0x20]
+   (0x12ad4#64, 0x29453bed#32),  -- ldp w13, w14, [sp, #0x28]
+   (0x12ad8#64, 0x290a03f1#32),  -- stp w17, w0, [sp, #0x50]
+   (0x12adc#64, 0x294647f0#32),  -- ldp w16, w17, [sp, #0x30]
+   (0x12ae0#64, 0x294707e0#32),  -- ldp w0, w1, [sp, #0x38]
+   (0x12ae4#64, 0x290b3fe2#32),  -- stp w2, w15, [sp, #0x58]
+   (0x12ae8#64, 0x910103e2#32),  -- add x2, sp, #0x40
+   (0x12aec#64, 0x290c7fff#32),  -- stp wzr, wzr, [sp, #0x60]
+   (0x12af0#64, 0x290d7fff#32),  -- stp wzr, wzr, [sp, #0x68]
+   (0x12af4#64, 0x290e7fff#32),  -- stp wzr, wzr, [sp, #0x70]
+   (0x12af8#64, 0x290f7fff#32),  -- stp wzr, wzr, [sp, #0x78]
+   (0x12afc#64, 0xb86a6924#32),  -- ldr w4, [x9, x10]
+   (0x12b00#64, 0x8b0a0043#32),  -- add x3, x2, x10
+   (0x12b04#64, 0x9100114a#32),  -- add x10, x10, #0x4
+   (0x12b08#64, 0x29401865#32),  -- ldp w5, w6, [x3]
+   (0x12b0c#64, 0x9bab1485#32),  -- umaddl x5, w4, w11, x5
+   (0x12b10#64, 0xb9401876#32),  -- ldr w22, [x3, #0x18]
+   (0x12b14#64, 0xf100515f#32),  -- cmp x10, #0x14
+   (0x12b18#64, 0x29414c67#32),  -- ldp w7, w19, [x3, #0x8]
+   (0x12b1c#64, 0x29425474#32),  -- ldp w20, w21, [x3, #0x10]
+   (0x12b20#64, 0x8b4580c6#32),  -- add x6, x6, x5, lsr #32
+   (0x12b24#64, 0x9bac1886#32),  -- umaddl x6, w4, w12, x6
+   (0x12b28#64, 0x8b4680e7#32),  -- add x7, x7, x6, lsr #32
+   (0x12b2c#64, 0x29001865#32),  -- stp w5, w6, [x3]
+   (0x12b30#64, 0x9bad1c87#32),  -- umaddl x7, w4, w13, x7
+   (0x12b34#64, 0x8b478273#32),  -- add x19, x19, x7, lsr #32
+   (0x12b38#64, 0x9bae4c93#32),  -- umaddl x19, w4, w14, x19
+   (0x12b3c#64, 0x8b538294#32),  -- add x20, x20, x19, lsr #32
+   (0x12b40#64, 0x29014c67#32),  -- stp w7, w19, [x3, #0x8]
+   (0x12b44#64, 0x9bb05094#32),  -- umaddl x20, w4, w16, x20
+   (0x12b48#64, 0x8b5482b5#32),  -- add x21, x21, x20, lsr #32
+   (0x12b4c#64, 0x9bb15495#32),  -- umaddl x21, w4, w17, x21
+   (0x12b50#64, 0x8b5582d6#32),  -- add x22, x22, x21, lsr #32
+   (0x12b54#64, 0x29025474#32),  -- stp w20, w21, [x3, #0x10]
+   (0x12b58#64, 0x9ba05896#32),  -- umaddl x22, w4, w0, x22
+   (0x12b5c#64, 0x8b5681ef#32),  -- add x15, x15, x22, lsr #32
+   (0x12b60#64, 0x9ba13c84#32),  -- umaddl x4, w4, w1, x15
+   (0x12b64#64, 0xd360fc8f#32),  -- lsr x15, x4, #32
+   (0x12b68#64, 0x29031076#32),  -- stp w22, w4, [x3, #0x18]
+   (0x12b6c#64, 0xb900206f#32),  -- str w15, [x3, #0x20]
+   (0x12b70#64, 0x54fffc61#32),  -- b.ne 0x12afc <simplicity_core::jets::secp256k1_arith::scalar_multiply+0xfc>
+   (0x12b74#64, 0x294833eb#32),  -- ldp w11, w12, [sp, #0x40]
+   (0x12b78#64, 0x29493bed#32),  -- ldp w13, w14, [sp, #0x48]
+   (0x12b7c#64, 0x294a03f0#32),  -- ldp w16, w0, [sp, #0x50]
+   (0x12b80#64, 0x294b3fe2#32),  -- ldp w2, w15, [sp, #0x58]
+   (0x12b84#64, 0x291033eb#32),  -- stp w11, w12, [sp, #0x80]
+   (0x12b88#64, 0xaa1f03ea#32),  -- mov x10, xzr
+   (0x12b8c#64, 0x29113bed#32),  -- stp w13, w14, [sp, #0x88]
+   (0x12b90#64, 0x294c33eb#32),  -- ldp w11, w12, [sp, #0x60]
+   (0x12b94#64, 0x294d3bed#32),  -- ldp w13, w14, [sp, #0x68]
+   (0x12b98#64, 0x291203f0#32),  -- stp w16, w0, [sp, #0x90]
+   (0x12b9c#64, 0x294e47f0#32),  -- ldp w16, w17, [sp, #0x70]
+   (0x12ba0#64, 0x294f07e0#32),  -- ldp w0, w1, [sp, #0x78]
+   (0x12ba4#64, 0x29133fe2#32),  -- stp w2, w15, [sp, #0x98]
+   (0x12ba8#64, 0x910203e2#32),  -- add x2, sp, #0x80
+   (0x12bac#64, 0x29147fff#32),  -- stp wzr, wzr, [sp, #0xa0]
+   (0x12bb0#64, 0x29157fff#32),  -- stp wzr, wzr, [sp, #0xa8]
+   (0x12bb4#64, 0x29167fff#32),  -- stp wzr, wzr, [sp, #0xb0]
+   (0x12bb8#64, 0x29177fff#32),  -- stp wzr, wzr, [sp, #0xb8]
+   (0x12bbc#64, 0xb86a6924#32),  -- ldr w4, [x9, x10]
+   (0x12bc0#64, 0x8b0a0043#32),  -- add x3, x2, x10
+   (0x12bc4#64, 0x9100114a#32),  -- add x10, x10, #0x4
+   (0x12bc8#64, 0x29401865#32),  -- ldp w5, w6, [x3]
+   (0x12bcc#64, 0x9bab1485#32),  -- umaddl x5, w4, w11, x5
+   (0x12bd0#64, 0xb9401876#32),  -- ldr w22, [x3, #0x18]
+   (0x12bd4#64, 0xf100515f#32),  -- cmp x10, #0x14
+   (0x12bd8#64, 0x29414c67#32),  -- ldp w7, w19, [x3, #0x8]
+   (0x12bdc#64, 0x29425474#32),  -- ldp w20, w21, [x3, #0x10]
+   (0x12be0#64, 0x8b4580c6#32),  -- add x6, x6, x5, lsr #32
+   (0x12be4#64, 0x9bac1886#32),  -- umaddl x6, w4, w12, x6
+   (0x12be8#64, 0x8b4680e7#32),  -- add x7, x7, x6, lsr #32
+   (0x12bec#64, 0x29001865#32),  -- stp w5, w6, [x3]
+   (0x12bf0#64, 0x9bad1c87#32),  -- umaddl x7, w4, w13, x7
+   (0x12bf4#64, 0x8b478273#32),  -- add x19, x19, x7, lsr #32
+   (0x12bf8#64, 0x9bae4c93#32),  -- umaddl x19, w4, w14, x19
+   (0x12bfc#64, 0x8b538294#32),  -- add x20, x20, x19, lsr #32
+   (0x12c00#64, 0x29014c67#32),  -- stp w7, w19, [x3, #0x8]
+   (0x12c04#64, 0x9bb05094#32),  -- umaddl x20, w4, w16, x20
+   (0x12c08#64, 0x8b5482b5#32),  -- add x21, x21, x20, lsr #32
+   (0x12c0c#64, 0x9bb15495#32),  -- umaddl x21, w4, w17, x21
+   (0x12c10#64, 0x8b5582d6#32),  -- add x22, x22, x21, lsr #32
+   (0x12c14#64, 0x29025474#32),  -- stp w20, w21, [x3, #0x10]
+   (0x12c18#64, 0x9ba05896#32),  -- umaddl x22, w4, w0, x22
+   (0x12c1c#64, 0x8b5681ef#32),  -- add x15, x15, x22, lsr #32
+   (0x12c20#64, 0x9ba13c84#32),  -- umaddl x4, w4, w1, x15
+   (0x12c24#64, 0xd360fc8f#32),  -- lsr x15, x4, #32
+   (0x12c28#64, 0x29031076#32),  -- stp w22, w4, [x3, #0x18]
+   (0x12c2c#64, 0xb900206f#32),  -- str w15, [x3, #0x20]
+   (0x12c30#64, 0x54fffc61#32),  -- b.ne 0x12bbc <simplicity_core::jets::secp256k1_arith::scalar_multiply+0x1bc>
+   (0x12c34#64, 0xb940a3ea#32),  -- ldr w10, [sp, #0xa0]
+   (0x12c38#64, 0x5297d7eb#32),  -- mov w11, #0xbebf // =48831
+   (0x12c3c#64, 0x52942e6d#32),  -- mov w13, #0xa173 // =41331
+   (0x12c40#64, 0x72a5f92b#32),  -- movk w11, #0x2fc9, lsl #16
+   (0x12c44#64, 0x72a805ad#32),  -- movk w13, #0x402d, lsl #16
+   (0x12c48#64, 0x528bf891#32),  -- mov w17, #0x5fc4 // =24516
+   (0x12c4c#64, 0x295033e9#32),  -- ldp w9, w12, [sp, #0x80]
+   (0x12c50#64, 0x9bab2549#32),  -- umaddl x9, w10, w11, x9
+   (0x12c54#64, 0x72aa16f1#32),  -- movk w17, #0x50b7, lsl #16
+   (0x12c58#64, 0x52846320#32),  -- mov w0, #0x2319 // =8985
+   (0x12c5c#64, 0x295143ef#32),  -- ldp w15, w16, [sp, #0x88]
+   (0x12c60#64, 0x72a8aa20#32),  -- movk w0, #0x4551, lsl #16
+   (0x12c64#64, 0xa94c57f6#32),  -- ldp x22, x21, [sp, #0xc0]
+   (0x12c68#64, 0x8b29416b#32),  -- add x11, x11, w9, uxtw
+   (0x12c6c#64, 0x8b49818c#32),  -- add x12, x12, x9, lsr #32
+   (0x12c70#64, 0x9bad314c#32),  -- umaddl x12, w10, w13, x12
+   (0x12c74#64, 0xd360fd6e#32),  -- lsr x14, x11, #32
+   (0x12c78#64, 0x29520be1#32),  -- ldp w1, w2, [sp, #0x90]
+   (0x12c7c#64, 0x8b2c41ce#32),  -- add x14, x14, w12, uxtw
+   (0x12c80#64, 0x8b4c81ef#32),  -- add x15, x15, x12, lsr #32
+   (0x12c84#64, 0x9bb13d4f#32),  -- umaddl x15, w10, w17, x15
+   (0x12c88#64, 0x8b0d01cd#32),  -- add x13, x14, x13
+   (0x12c8c#64, 0xd360fdae#32),  -- lsr x14, x13, #32
+   (0x12c90#64, 0x8b4f8210#32),  -- add x16, x16, x15, lsr #32
+   (0x12c94#64, 0x8b2f41ce#32),  -- add x14, x14, w15, uxtw
+   (0x12c98#64, 0x9ba04150#32),  -- umaddl x16, w10, w0, x16
+   (0x12c9c#64, 0x295313e3#32),  -- ldp w3, w4, [sp, #0x98]
+   (0x12ca0#64, 0x8b1101ce#32),  -- add x14, x14, x17
+   (0x12ca4#64, 0xd360fdd1#32),  -- lsr x17, x14, #32
+   (0x12ca8#64, 0x8b508021#32),  -- add x1, x1, x16, lsr #32
+   (0x12cac#64, 0x8b304231#32),  -- add x17, x17, w16, uxtw
+   (0x12cb0#64, 0x8b0a002a#32),  -- add x10, x1, x10
+   (0x12cb4#64, 0x8b4a8041#32),  -- add x1, x2, x10, lsr #32
+   (0x12cb8#64, 0x8b000231#32),  -- add x17, x17, x0
+   (0x12cbc#64, 0xd360fe20#32),  -- lsr x0, x17, #32
+   (0x12cc0#64, 0x8b418063#32),  -- add x3, x3, x1, lsr #32
+   (0x12cc4#64, 0x8b2a4000#32),  -- add x0, x0, w10, uxtw
+   (0x12cc8#64, 0x8b438084#32),  -- add x4, x4, x3, lsr #32
+   (0x12ccc#64, 0x91000400#32),  -- add x0, x0, #0x1
+   (0x12cd0#64, 0xd360fc02#32),  -- lsr x2, x0, #32
+   (0x12cd4#64, 0x8b214042#32),  -- add x2, x2, w1, uxtw
+   (0x12cd8#64, 0xd360fc45#32),  -- lsr x5, x2, #32
+   (0x12cdc#64, 0x8b2340a5#32),  -- add x5, x5, w3, uxtw
+   (0x12ce0#64, 0xd360fca6#32),  -- lsr x6, x5, #32
+   (0x12ce4#64, 0x8b2440c6#32),  -- add x6, x6, w4, uxtw
+   (0x12ce8#64, 0xaa060087#32),  -- orr x7, x4, x6
+   (0x12cec#64, 0xd360fce7#32),  -- lsr x7, x7, #32
+   (0x12cf0#64, 0x4b0703f3#32),  -- neg w19, w7
+   (0x12cf4#64, 0x510004e7#32),  -- sub w7, w7, #0x1
+   (0x12cf8#64, 0x0a13016b#32),  -- and w11, w11, w19
+   (0x12cfc#64, 0x0a0900e9#32),  -- and w9, w7, w9
+   (0x12d00#64, 0x0a1301ad#32),  -- and w13, w13, w19
+   (0x12d04#64, 0x0a0c00ec#32),  -- and w12, w7, w12
+   (0x12d08#64, 0x2a0b0129#32),  -- orr w9, w9, w11
+   (0x12d0c#64, 0x0a1301ce#32),  -- and w14, w14, w19
+   (0x12d10#64, 0x2a0d018c#32),  -- orr w12, w12, w13
+   (0x12d14#64, 0x0a0f00ef#32),  -- and w15, w7, w15
+   (0x12d18#64, 0x0a130231#32),  -- and w17, w17, w19
+   (0x12d1c#64, 0x0a1000f0#32),  -- and w16, w7, w16
+   (0x12d20#64, 0x0a130000#32),  -- and w0, w0, w19
+   (0x12d24#64, 0x0a0a00ea#32),  -- and w10, w7, w10
+   (0x12d28#64, 0x0a13004b#32),  -- and w11, w2, w19
+   (0x12d2c#64, 0x29003109#32),  -- stp w9, w12, [x8]
+   (0x12d30#64, 0x0a0100e9#32),  -- and w9, w7, w1
+   (0x12d34#64, 0x2a0e01ed#32),  -- orr w13, w15, w14
+   (0x12d38#64, 0x2a11020e#32),  -- orr w14, w16, w17
+   (0x12d3c#64, 0x2a00014a#32),  -- orr w10, w10, w0
+   (0x12d40#64, 0x2a0b0129#32),  -- orr w9, w9, w11
+   (0x12d44#64, 0x0a1300ac#32),  -- and w12, w5, w19
+   (0x12d48#64, 0x2901390d#32),  -- stp w13, w14, [x8, #0x8]
+   (0x12d4c#64, 0x0a0300ed#32),  -- and w13, w7, w3
+   (0x12d50#64, 0x0a1300ce#32),  -- and w14, w6, w19
+   (0x12d54#64, 0x2902250a#32),  -- stp w10, w9, [x8, #0x10]
+   (0x12d58#64, 0x0a0400ea#32),  -- and w10, w7, w4
+   (0x12d5c#64, 0xa94d4ff4#32),  -- ldp x20, x19, [sp, #0xd0]
+   (0x12d60#64, 0x2a0c01ab#32),  -- orr w11, w13, w12
+   (0x12d64#64, 0x2a0e0149#32),  -- orr w9, w10, w14
+   (0x12d68#64, 0x2903250b#32),  -- stp w11, w9, [x8, #0x18]
+   (0x12d6c#64, 0x910383ff#32),  -- add sp, sp, #0xe0
+   (0x12d70#64, 0xd65f03c0#32)]  -- ret
 
 set_option maxHeartbeats 800000 in
 #genStepEqTheorems text_program
@@ -3552,13 +3864,13 @@ set_option maxHeartbeats 800000 in
 def text_base : BitVec 64 := 0x10000#64
 
 /-- Size of `.text` in bytes. -/
-def text_size : Nat := 0x28cc
+def text_size : Nat := 0x2d74
 
 /-- Linked address of `.rodata`. -/
 def rodata_base : BitVec 64 := 0x20000#64
 
 /-- Size of `.rodata` in bytes (the length of `rodata`). -/
-def rodata_size : Nat := 0x240
+def rodata_size : Nat := 0x2a0
 
 /-- Linked entry address of `r4s_sha256_bsig0`. -/
 def entry_r4s_sha256_bsig0 : BitVec 64 := 0x10000#64
@@ -3737,6 +4049,24 @@ def entry_r4s_gej_equiv : BitVec 64 := 0x12804#64
 /-- Linked entry address of `r4s_gej_ge_equiv`. -/
 def entry_r4s_gej_ge_equiv : BitVec 64 := 0x12868#64
 
+/-- Linked entry address of `r4s_fe_multiply_beta`. -/
+def entry_r4s_fe_multiply_beta : BitVec 64 := 0x128cc#64
+
+/-- Linked entry address of `r4s_scalar_multiply`. -/
+def entry_r4s_scalar_multiply : BitVec 64 := 0x128dc#64
+
+/-- Linked entry address of `r4s_scalar_square`. -/
+def entry_r4s_scalar_square : BitVec 64 := 0x12964#64
+
+/-- Linked entry address of `r4s_scalar_multiply_lambda`. -/
+def entry_r4s_scalar_multiply_lambda : BitVec 64 := 0x12970#64
+
+/-- Linked entry address of `r4s_gej_rescale`. -/
+def entry_r4s_gej_rescale : BitVec 64 := 0x12980#64
+
+/-- Linked entry address of `simplicity_core::jets::secp256k1_arith::scalar_multiply`. -/
+def entry_scalar_multiply : BitVec 64 := 0x12a00#64
+
 /-- Linked address of the 32-byte `simplicity_core::merkle::tmr_sum_into::IV` in `.rodata`. -/
 def iv_tmr_sum : BitVec 64 := 0x20100#64
 
@@ -3767,7 +4097,13 @@ def field_zero : BitVec 64 := 0x20200#64
 /-- Linked address of the 32-byte `simplicity_core::jets::secp256k1_curve::abi::FIELD_ONE` in `.rodata`. -/
 def field_one : BitVec 64 := 0x20220#64
 
-/-- The 576 bytes of `.rodata`, in address order from `rodata_base`
+/-- Linked address of the 32-byte `simplicity_core::jets::secp256k1::BETA` in `.rodata`. -/
+def beta : BitVec 64 := 0x20240#64
+
+/-- Linked address of the 32-byte `simplicity_core::jets::secp256k1::LAMBDA` in `.rodata`. -/
+def lambda : BitVec 64 := 0x20260#64
+
+/-- The 672 bytes of `.rodata`, in address order from `rodata_base`
 (comments: the little-endian `u32` at each row's address). -/
 def rodata : List (BitVec 8) :=
   [0x98#8, 0x2f#8, 0x8a#8, 0x42#8,  -- 0x20000: 0x428a2f98
@@ -3913,7 +4249,31 @@ def rodata : List (BitVec 8) :=
    0x00#8, 0x00#8, 0x00#8, 0x00#8,  -- 0x20230: 0x00000000
    0x00#8, 0x00#8, 0x00#8, 0x00#8,  -- 0x20234: 0x00000000
    0x00#8, 0x00#8, 0x00#8, 0x00#8,  -- 0x20238: 0x00000000
-   0x00#8, 0x00#8, 0x00#8, 0x00#8]  -- 0x2023c: 0x00000000
+   0x00#8, 0x00#8, 0x00#8, 0x00#8,  -- 0x2023c: 0x00000000
+   0xee#8, 0x01#8, 0x95#8, 0x71#8,  -- 0x20240: 0x719501ee
+   0x28#8, 0x6c#8, 0x39#8, 0xc1#8,  -- 0x20244: 0xc1396c28
+   0x95#8, 0x89#8, 0xf5#8, 0x12#8,  -- 0x20248: 0x12f58995
+   0x75#8, 0x49#8, 0xf0#8, 0x9c#8,  -- 0x2024c: 0x9cf04975
+   0xe9#8, 0x34#8, 0x34#8, 0xac#8,  -- 0x20250: 0xac3434e9
+   0x9e#8, 0x47#8, 0x64#8, 0x6e#8,  -- 0x20254: 0x6e64479e
+   0x10#8, 0x07#8, 0x7c#8, 0x65#8,  -- 0x20258: 0x657c0710
+   0x2b#8, 0x6a#8, 0xe9#8, 0x7a#8,  -- 0x2025c: 0x7ae96a2b
+   0x72#8, 0xbd#8, 0x23#8, 0x1b#8,  -- 0x20260: 0x1b23bd72
+   0x7c#8, 0x96#8, 0x02#8, 0xdf#8,  -- 0x20264: 0xdf02967c
+   0x78#8, 0x66#8, 0x81#8, 0x20#8,  -- 0x20268: 0x20816678
+   0xea#8, 0x22#8, 0x2e#8, 0x12#8,  -- 0x2026c: 0x122e22ea
+   0x5a#8, 0x64#8, 0x12#8, 0x88#8,  -- 0x20270: 0x8812645a
+   0x02#8, 0x1c#8, 0x26#8, 0xa5#8,  -- 0x20274: 0xa5261c02
+   0xe0#8, 0x30#8, 0x5c#8, 0xc0#8,  -- 0x20278: 0xc05c30e0
+   0x4c#8, 0xad#8, 0x63#8, 0x53#8,  -- 0x2027c: 0x5363ad4c
+   0xbf#8, 0xbe#8, 0xc9#8, 0x2f#8,  -- 0x20280: 0x2fc9bebf
+   0x73#8, 0xa1#8, 0x2d#8, 0x40#8,  -- 0x20284: 0x402da173
+   0xc4#8, 0x5f#8, 0xb7#8, 0x50#8,  -- 0x20288: 0x50b75fc4
+   0x19#8, 0x23#8, 0x51#8, 0x45#8,  -- 0x2028c: 0x45512319
+   0x01#8, 0x00#8, 0x00#8, 0x00#8,  -- 0x20290: 0x00000001
+   0x00#8, 0x00#8, 0x00#8, 0x00#8,  -- 0x20294: 0x00000000
+   0x00#8, 0x00#8, 0x00#8, 0x00#8,  -- 0x20298: 0x00000000
+   0x00#8, 0x00#8, 0x00#8, 0x00#8]  -- 0x2029c: 0x00000000
 
 /-- Every program, for `Tools/Audit.lean`. -/
 def programs : List (String × Program) :=
@@ -4002,10 +4362,16 @@ def all : List (String × BitVec 64 × Program) :=
    ("r4s_gej_add_ge", entry_r4s_gej_add_ge, text_program),
    ("r4s_gej_equiv", entry_r4s_gej_equiv, text_program),
    ("r4s_gej_ge_equiv", entry_r4s_gej_ge_equiv, text_program),
+   ("r4s_fe_multiply_beta", entry_r4s_fe_multiply_beta, text_program),
+   ("r4s_scalar_multiply", entry_r4s_scalar_multiply, text_program),
+   ("r4s_scalar_square", entry_r4s_scalar_square, text_program),
+   ("r4s_scalar_multiply_lambda", entry_r4s_scalar_multiply_lambda, text_program),
+   ("r4s_gej_rescale", entry_r4s_gej_rescale, text_program),
    ("simplicity_core::sha256::compress_2x32_into::<simplicity_bin_abi::Linked>", entry_compress_2x32_into, text_program),
    ("simplicity_core::sha256::compress_half_into::<simplicity_bin_abi::Linked>", entry_compress_half_into, text_program),
    ("simplicity_core::types::ty_pad_left", entry_ty_pad_left, text_program),
    ("simplicity_core::types::ty_pad_right", entry_ty_pad_right, text_program),
+   ("simplicity_core::jets::secp256k1_arith::scalar_multiply", entry_scalar_multiply, text_program),
    ("simplicity_core::analysis::total_cells", entry_total_cells, text_program)]
 
 end SimplicityBin.Program.Sha256
