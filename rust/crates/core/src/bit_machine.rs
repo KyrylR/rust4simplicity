@@ -308,30 +308,17 @@ fn write_bit(
     regs: &Regs,
     bit: u8,
 ) -> Result<(), ExecError> {
-    let w = match top(write_frames, regs.write_len) {
-        Ok(f) => f,
-        Err(e) => return Err(e),
-    };
-    let c = match advance(w, 1) {
-        Ok(c) => c,
-        Err(e) => return Err(e),
-    };
-    if let Err(e) = set_bit(cells, w.cursor, bit) {
-        return Err(e);
-    }
+    let w = checked!(f: top(write_frames, regs.write_len));
+    let c = checked!(c: advance(w, 1));
+    checked!(set_bit(cells, w.cursor, bit));
     set_top(write_frames, regs.write_len, with_cursor(w, c))
 }
 
 /// Advances the write cursor by `n` without writing.
 fn skip(write_frames: &mut [Frame], regs: &Regs, n: u32) -> Result<(), ExecError> {
-    let w = match top(write_frames, regs.write_len) {
-        Ok(f) => f,
-        Err(e) => return Err(e),
-    };
-    match advance(w, n) {
-        Ok(c) => set_top(write_frames, regs.write_len, with_cursor(w, c)),
-        Err(e) => Err(e),
-    }
+    let w = checked!(f: top(write_frames, regs.write_len));
+    let c = checked!(c: advance(w, n));
+    set_top(write_frames, regs.write_len, with_cursor(w, c))
 }
 
 /// Copies `n` cells from the read cursor to the write cursor and advances the
@@ -343,24 +330,11 @@ fn copy(
     regs: &Regs,
     n: u32,
 ) -> Result<(), ExecError> {
-    let r = match top(read_frames, regs.read_len) {
-        Ok(f) => f,
-        Err(e) => return Err(e),
-    };
-    let w = match top(write_frames, regs.write_len) {
-        Ok(f) => f,
-        Err(e) => return Err(e),
-    };
-    if let Err(e) = advance(r, n) {
-        return Err(e);
-    }
-    let c = match advance(w, n) {
-        Ok(c) => c,
-        Err(e) => return Err(e),
-    };
-    if let Err(e) = copy_bits(cells, r.cursor, w.cursor, n) {
-        return Err(e);
-    }
+    let r = checked!(f: top(read_frames, regs.read_len));
+    let w = checked!(f: top(write_frames, regs.write_len));
+    checked!(advance(r, n));
+    let c = checked!(c: advance(w, n));
+    checked!(copy_bits(cells, r.cursor, w.cursor, n));
     set_top(write_frames, regs.write_len, with_cursor(w, c))
 }
 
@@ -374,38 +348,22 @@ fn write_buf(
     off: u32,
     n: u32,
 ) -> Result<(), ExecError> {
-    let w = match top(write_frames, regs.write_len) {
-        Ok(f) => f,
-        Err(e) => return Err(e),
-    };
-    let c = match advance(w, n) {
-        Ok(c) => c,
-        Err(e) => return Err(e),
-    };
-    if let Err(e) = copy_from_buf(cells, w.cursor, buf, off, n) {
-        return Err(e);
-    }
+    let w = checked!(f: top(write_frames, regs.write_len));
+    let c = checked!(c: advance(w, n));
+    checked!(copy_from_buf(cells, w.cursor, buf, off, n));
     set_top(write_frames, regs.write_len, with_cursor(w, c))
 }
 
 /// Advances the read cursor by `n`.
 fn fwd(read_frames: &mut [Frame], regs: &Regs, n: u32) -> Result<(), ExecError> {
-    let r = match top(read_frames, regs.read_len) {
-        Ok(f) => f,
-        Err(e) => return Err(e),
-    };
-    match advance(r, n) {
-        Ok(c) => set_top(read_frames, regs.read_len, with_cursor(r, c)),
-        Err(e) => Err(e),
-    }
+    let r = checked!(f: top(read_frames, regs.read_len));
+    let c = checked!(c: advance(r, n));
+    set_top(read_frames, regs.read_len, with_cursor(r, c))
 }
 
 /// Moves the read cursor back by `n`.
 fn back(read_frames: &mut [Frame], regs: &Regs, n: u32) -> Result<(), ExecError> {
-    let r = match top(read_frames, regs.read_len) {
-        Ok(f) => f,
-        Err(e) => return Err(e),
-    };
+    let r = checked!(f: top(read_frames, regs.read_len));
     match r.cursor.checked_sub(n) {
         Some(c) => {
             if c < r.start {
@@ -442,10 +400,7 @@ fn new_frame(
     if !bits_fit(cells_len, end) {
         return Err(ExecError::OutOfBounds);
     }
-    let write_len = match inc(regs.write_len) {
-        Ok(l) => l,
-        Err(e) => return Err(e),
-    };
+    let write_len = checked!(l: inc(regs.write_len));
     if w >= write_frames.len() {
         return Err(ExecError::OutOfBounds);
     }
@@ -470,17 +425,11 @@ fn move_frame(
     if regs.write_len < 2 {
         return Err(ExecError::FrameOrder);
     }
-    let w = match top(write_frames, regs.write_len) {
-        Ok(f) => f,
-        Err(e) => return Err(e),
-    };
+    let w = checked!(f: top(write_frames, regs.write_len));
     if w.cursor != w.end {
         return Err(ExecError::FrameOrder);
     }
-    let read_len = match inc(regs.read_len) {
-        Ok(l) => l,
-        Err(e) => return Err(e),
-    };
+    let read_len = checked!(l: inc(regs.read_len));
     let r = regs.read_len as usize;
     if r >= read_frames.len() {
         return Err(ExecError::OutOfBounds);
@@ -497,10 +446,7 @@ fn drop_frame(read_frames: &[Frame], regs: &mut Regs) -> Result<(), ExecError> {
     if regs.read_len < 2 {
         return Err(ExecError::FrameOrder);
     }
-    let r = match top(read_frames, regs.read_len) {
-        Ok(f) => f,
-        Err(e) => return Err(e),
-    };
+    let r = checked!(f: top(read_frames, regs.read_len));
     if r.end != regs.cell_top || r.start > r.end {
         return Err(ExecError::FrameOrder);
     }
@@ -511,10 +457,7 @@ fn drop_frame(read_frames: &[Frame], regs: &mut Regs) -> Result<(), ExecError> {
 
 /// Pushes the call step `(tag, arg)`.
 fn push(call_stack: &mut [CallStep], regs: &mut Regs, tag: u32, arg: u32) -> Result<(), ExecError> {
-    let stack_len = match inc(regs.stack_len) {
-        Ok(l) => l,
-        Err(e) => return Err(e),
-    };
+    let stack_len = checked!(l: inc(regs.stack_len));
     let i = regs.stack_len as usize;
     if i >= call_stack.len() {
         return Err(ExecError::OutOfBounds);
@@ -550,40 +493,25 @@ fn ty_at(tys: &[TyEntry], ty_len: usize, idx: u32) -> Result<TyEntry, ExecError>
 
 /// Bit width of `tys[idx]`.
 fn ty_width(tys: &[TyEntry], ty_len: usize, idx: u32) -> Result<u32, ExecError> {
-    match ty_at(tys, ty_len, idx) {
-        Ok(e) => Ok(e.bit_width),
-        Err(e) => Err(e),
-    }
+    let e = checked!(e: ty_at(tys, ty_len, idx));
+    Ok(e.bit_width)
 }
 
 /// Children `(left, right)` of `tys[idx]`, which must have tag `tag`.
 fn ty_split(tys: &[TyEntry], ty_len: usize, idx: u32, tag: u32) -> Result<(u32, u32), ExecError> {
-    match ty_at(tys, ty_len, idx) {
-        Ok(e) => {
-            if e.tag == tag {
-                Ok((e.left, e.right))
-            } else {
-                Err(ExecError::InvalidNode)
-            }
-        }
-        Err(e) => Err(e),
+    let e = checked!(e: ty_at(tys, ty_len, idx));
+    if e.tag == tag {
+        Ok((e.left, e.right))
+    } else {
+        Err(ExecError::InvalidNode)
     }
 }
 
 /// Paddings `(padL A B, padR A B)` of the sum `tys[idx] = A + B`.
 fn sum_pads(tys: &[TyEntry], ty_len: usize, idx: u32) -> Result<(u32, u32), ExecError> {
-    let (a, b) = match ty_split(tys, ty_len, idx, TY_SUM) {
-        Ok(ab) => ab,
-        Err(e) => return Err(e),
-    };
-    let aw = match ty_width(tys, ty_len, a) {
-        Ok(w) => w,
-        Err(e) => return Err(e),
-    };
-    let bw = match ty_width(tys, ty_len, b) {
-        Ok(w) => w,
-        Err(e) => return Err(e),
-    };
+    let (a, b) = checked!(ab: ty_split(tys, ty_len, idx, TY_SUM));
+    let aw = checked!(w: ty_width(tys, ty_len, a));
+    let bw = checked!(w: ty_width(tys, ty_len, b));
     let m = max(aw, bw);
     Ok((m - aw, m - bw))
 }
@@ -600,17 +528,10 @@ fn exec_inj(
     regs: &mut Regs,
     bit: u8,
 ) -> Result<(), ExecError> {
-    let (pad_l, pad_r) = match sum_pads(tys, ty_len, node.tgt_ty) {
-        Ok(p) => p,
-        Err(e) => return Err(e),
-    };
-    if let Err(e) = write_bit(cells, write_frames, regs, bit) {
-        return Err(e);
-    }
+    let (pad_l, pad_r) = checked!(p: sum_pads(tys, ty_len, node.tgt_ty));
+    checked!(write_bit(cells, write_frames, regs, bit));
     let pad = if bit == 0 { pad_l } else { pad_r };
-    if let Err(e) = skip(write_frames, regs, pad) {
-        return Err(e);
-    }
+    checked!(skip(write_frames, regs, pad));
     push(call_stack, regs, STEP_GOTO, node.left)
 }
 
@@ -623,20 +544,10 @@ fn exec_drop(
     call_stack: &mut [CallStep],
     regs: &mut Regs,
 ) -> Result<(), ExecError> {
-    let (a, _) = match ty_split(tys, ty_len, node.src_ty, TY_PROD) {
-        Ok(ab) => ab,
-        Err(e) => return Err(e),
-    };
-    let aw = match ty_width(tys, ty_len, a) {
-        Ok(w) => w,
-        Err(e) => return Err(e),
-    };
-    if let Err(e) = fwd(read_frames, regs, aw) {
-        return Err(e);
-    }
-    if let Err(e) = push(call_stack, regs, STEP_BACK, aw) {
-        return Err(e);
-    }
+    let (a, _) = checked!(ab: ty_split(tys, ty_len, node.src_ty, TY_PROD));
+    let aw = checked!(w: ty_width(tys, ty_len, a));
+    checked!(fwd(read_frames, regs, aw));
+    checked!(push(call_stack, regs, STEP_BACK, aw));
     push(call_stack, regs, STEP_GOTO, node.left)
 }
 
@@ -654,26 +565,12 @@ fn exec_comp(
     call_stack: &mut [CallStep],
     regs: &mut Regs,
 ) -> Result<(), ExecError> {
-    let s = match node_at(nodes, node_len, node.left) {
-        Ok(n) => n,
-        Err(e) => return Err(e),
-    };
-    let mid = match ty_width(tys, ty_len, s.tgt_ty) {
-        Ok(w) => w,
-        Err(e) => return Err(e),
-    };
-    if let Err(e) = new_frame(cells_len, read_cap, write_frames, regs, mid) {
-        return Err(e);
-    }
-    if let Err(e) = push(call_stack, regs, STEP_DROP_FRAME, 0) {
-        return Err(e);
-    }
-    if let Err(e) = push(call_stack, regs, STEP_GOTO, node.right) {
-        return Err(e);
-    }
-    if let Err(e) = push(call_stack, regs, STEP_MOVE_FRAME, 0) {
-        return Err(e);
-    }
+    let s = checked!(n: node_at(nodes, node_len, node.left));
+    let mid = checked!(w: ty_width(tys, ty_len, s.tgt_ty));
+    checked!(new_frame(cells_len, read_cap, write_frames, regs, mid));
+    checked!(push(call_stack, regs, STEP_DROP_FRAME, 0));
+    checked!(push(call_stack, regs, STEP_GOTO, node.right));
+    checked!(push(call_stack, regs, STEP_MOVE_FRAME, 0));
     push(call_stack, regs, STEP_GOTO, node.left)
 }
 
@@ -688,25 +585,13 @@ fn exec_case(
     call_stack: &mut [CallStep],
     regs: &mut Regs,
 ) -> Result<(), ExecError> {
-    let (ab, _) = match ty_split(tys, ty_len, node.src_ty, TY_PROD) {
-        Ok(p) => p,
-        Err(e) => return Err(e),
-    };
-    let (pad_l, pad_r) = match sum_pads(tys, ty_len, ab) {
-        Ok(p) => p,
-        Err(e) => return Err(e),
-    };
-    let r = match top(read_frames, regs.read_len) {
-        Ok(f) => f,
-        Err(e) => return Err(e),
-    };
+    let (ab, _) = checked!(p: ty_split(tys, ty_len, node.src_ty, TY_PROD));
+    let (pad_l, pad_r) = checked!(p: sum_pads(tys, ty_len, ab));
+    let r = checked!(f: top(read_frames, regs.read_len));
     if r.cursor >= r.end {
         return Err(ExecError::OutOfBounds);
     }
-    let bit = match get_bit(cells, r.cursor) {
-        Ok(b) => b,
-        Err(e) => return Err(e),
-    };
+    let bit = checked!(b: get_bit(cells, r.cursor));
     let (pad, next) = if bit == 0 {
         if node.op == OP_ASSERTR {
             return Err(ExecError::AssertFailed);
@@ -722,12 +607,8 @@ fn exec_case(
         Some(n) => n,
         None => return Err(ExecError::OutOfBounds),
     };
-    if let Err(e) = fwd(read_frames, regs, n) {
-        return Err(e);
-    }
-    if let Err(e) = push(call_stack, regs, STEP_BACK, n) {
-        return Err(e);
-    }
+    checked!(fwd(read_frames, regs, n));
+    checked!(push(call_stack, regs, STEP_BACK, n));
     push(call_stack, regs, STEP_GOTO, next)
 }
 
@@ -747,10 +628,7 @@ fn exec_disconnect(
     call_stack: &mut [CallStep],
     regs: &mut Regs,
 ) -> Result<(), ExecError> {
-    let s = match node_at(nodes, node_len, node.left) {
-        Ok(n) => n,
-        Err(e) => return Err(e),
-    };
+    let s = checked!(n: node_at(nodes, node_len, node.left));
     let t = node.right as usize;
     if t >= node_len {
         return Err(ExecError::InvalidNode);
@@ -758,27 +636,13 @@ fn exec_disconnect(
     if t >= roots.len() {
         return Err(ExecError::OutOfBounds);
     }
+
     let cmr = roots[t].cmr;
-    let src_w = match ty_width(tys, ty_len, s.src_ty) {
-        Ok(w) => w,
-        Err(e) => return Err(e),
-    };
-    let a_w = match ty_width(tys, ty_len, node.src_ty) {
-        Ok(w) => w,
-        Err(e) => return Err(e),
-    };
-    let (b, _) = match ty_split(tys, ty_len, s.tgt_ty, TY_PROD) {
-        Ok(p) => p,
-        Err(e) => return Err(e),
-    };
-    let tgt_w = match ty_width(tys, ty_len, s.tgt_ty) {
-        Ok(w) => w,
-        Err(e) => return Err(e),
-    };
-    let b_w = match ty_width(tys, ty_len, b) {
-        Ok(w) => w,
-        Err(e) => return Err(e),
-    };
+    let src_w = checked!(w: ty_width(tys, ty_len, s.src_ty));
+    let a_w = checked!(w: ty_width(tys, ty_len, node.src_ty));
+    let (b, _) = checked!(p: ty_split(tys, ty_len, s.tgt_ty, TY_PROD));
+    let tgt_w = checked!(w: ty_width(tys, ty_len, s.tgt_ty));
+    let b_w = checked!(w: ty_width(tys, ty_len, b));
     match a_w.checked_add(256) {
         Some(w) => {
             if w != src_w {
@@ -787,37 +651,21 @@ fn exec_disconnect(
         }
         None => return Err(ExecError::InvalidNode),
     }
+
+    // Feed s the commitment of t followed by the input.
     let read_cap = read_frames.len();
-    if let Err(e) = new_frame(cells.len(), read_cap, write_frames, regs, src_w) {
-        return Err(e);
-    }
-    if let Err(e) = write_buf(cells, write_frames, regs, &cmr, 0, 256) {
-        return Err(e);
-    }
-    if let Err(e) = copy(cells, read_frames, write_frames, regs, a_w) {
-        return Err(e);
-    }
-    if let Err(e) = move_frame(read_frames, write_frames, regs) {
-        return Err(e);
-    }
-    if let Err(e) = new_frame(cells.len(), read_cap, write_frames, regs, tgt_w) {
-        return Err(e);
-    }
-    if let Err(e) = push(call_stack, regs, STEP_DROP_FRAME, 0) {
-        return Err(e);
-    }
-    if let Err(e) = push(call_stack, regs, STEP_DROP_FRAME, 0) {
-        return Err(e);
-    }
-    if let Err(e) = push(call_stack, regs, STEP_GOTO, node.right) {
-        return Err(e);
-    }
-    if let Err(e) = push(call_stack, regs, STEP_COPY_FWD, b_w) {
-        return Err(e);
-    }
-    if let Err(e) = push(call_stack, regs, STEP_MOVE_FRAME, 0) {
-        return Err(e);
-    }
+    checked!(new_frame(cells.len(), read_cap, write_frames, regs, src_w));
+    checked!(write_buf(cells, write_frames, regs, &cmr, 0, 256));
+    checked!(copy(cells, read_frames, write_frames, regs, a_w));
+    checked!(move_frame(read_frames, write_frames, regs));
+    checked!(new_frame(cells.len(), read_cap, write_frames, regs, tgt_w));
+
+    // Push in reverse so s runs first, followed by the copy of B and the call to t.
+    checked!(push(call_stack, regs, STEP_DROP_FRAME, 0));
+    checked!(push(call_stack, regs, STEP_DROP_FRAME, 0));
+    checked!(push(call_stack, regs, STEP_GOTO, node.right));
+    checked!(push(call_stack, regs, STEP_COPY_FWD, b_w));
+    checked!(push(call_stack, regs, STEP_MOVE_FRAME, 0));
     push(call_stack, regs, STEP_GOTO, node.left)
 }
 
@@ -875,43 +723,19 @@ fn exec_jet(
     write_frames: &mut [Frame],
     regs: &Regs,
 ) -> Result<(), ExecError> {
-    let in_bits = match input_width(env, node.aux0) {
-        Ok(n) => n,
-        Err(e) => return Err(jet_error(e)),
-    };
-    let out_bits = match output_width(env, node.aux0) {
-        Ok(n) => n,
-        Err(e) => return Err(jet_error(e)),
-    };
-    let src_w = match ty_width(tys, ty_len, node.src_ty) {
-        Ok(w) => w,
-        Err(e) => return Err(e),
-    };
-    let tgt_w = match ty_width(tys, ty_len, node.tgt_ty) {
-        Ok(w) => w,
-        Err(e) => return Err(e),
-    };
+    let in_bits = checked!(n: input_width(env, node.aux0), jet_error);
+    let out_bits = checked!(n: output_width(env, node.aux0), jet_error);
+    let src_w = checked!(w: ty_width(tys, ty_len, node.src_ty));
+    let tgt_w = checked!(w: ty_width(tys, ty_len, node.tgt_ty));
     if src_w != in_bits || tgt_w != out_bits {
         return Err(ExecError::InvalidNode);
     }
-    let r = match top(read_frames, regs.read_len) {
-        Ok(f) => f,
-        Err(e) => return Err(e),
-    };
-    let w = match top(write_frames, regs.write_len) {
-        Ok(f) => f,
-        Err(e) => return Err(e),
-    };
-    if let Err(e) = advance(r, in_bits) {
-        return Err(e);
-    }
-    let c = match advance(w, out_bits) {
-        Ok(c) => c,
-        Err(e) => return Err(e),
-    };
-    if let Err(e) = dispatch(env, node.aux0, cells, r.cursor, w.cursor) {
-        return Err(jet_error(e));
-    }
+
+    let r = checked!(f: top(read_frames, regs.read_len));
+    let w = checked!(f: top(write_frames, regs.write_len));
+    checked!(advance(r, in_bits));
+    let c = checked!(c: advance(w, out_bits));
+    checked!(_: dispatch(env, node.aux0, cells, r.cursor, w.cursor), jet_error);
     set_top(write_frames, regs.write_len, with_cursor(w, c))
 }
 
@@ -933,18 +757,13 @@ fn exec_node(
     regs: &mut Regs,
     idx: u32,
 ) -> Result<(), ExecError> {
-    let node = match node_at(nodes, node_len, idx) {
-        Ok(n) => n,
-        Err(e) => return Err(e),
-    };
+    let node = checked!(n: node_at(nodes, node_len, idx));
     let op = node.op;
     if op == OP_UNIT {
         Ok(())
     } else if op == OP_IDEN {
-        match ty_width(tys, ty_len, node.src_ty) {
-            Ok(w) => copy(cells, read_frames, write_frames, regs, w),
-            Err(e) => Err(e),
-        }
+        let w = checked!(w: ty_width(tys, ty_len, node.src_ty));
+        copy(cells, read_frames, write_frames, regs, w)
     } else if op == OP_INJL {
         exec_inj(tys, ty_len, node, cells, write_frames, call_stack, regs, 0)
     } else if op == OP_INJR {
@@ -969,9 +788,7 @@ fn exec_node(
     } else if op == OP_CASE || op == OP_ASSERTL || op == OP_ASSERTR {
         exec_case(tys, ty_len, node, cells, read_frames, call_stack, regs)
     } else if op == OP_PAIR {
-        if let Err(e) = push(call_stack, regs, STEP_GOTO, node.right) {
-            return Err(e);
-        }
+        checked!(push(call_stack, regs, STEP_GOTO, node.right));
         push(call_stack, regs, STEP_GOTO, node.left)
     } else if op == OP_DISCONNECT {
         exec_disconnect(
@@ -988,10 +805,7 @@ fn exec_node(
             regs,
         )
     } else if op == OP_WITNESS || op == OP_WORD {
-        let w = match ty_width(tys, ty_len, node.tgt_ty) {
-            Ok(w) => w,
-            Err(e) => return Err(e),
-        };
+        let w = checked!(w: ty_width(tys, ty_len, node.tgt_ty));
         if op == OP_WITNESS {
             if node.right != w {
                 return Err(ExecError::InvalidNode);
@@ -1057,9 +871,7 @@ fn exec_step(
     } else if step.tag == STEP_DROP_FRAME {
         drop_frame(read_frames, regs)
     } else if step.tag == STEP_COPY_FWD {
-        if let Err(e) = copy(cells, read_frames, write_frames, regs, step.arg) {
-            return Err(e);
-        }
+        checked!(copy(cells, read_frames, write_frames, regs, step.arg));
         fwd(read_frames, regs, step.arg)
     } else if step.tag == STEP_BACK {
         back(read_frames, regs, step.arg)
@@ -1135,18 +947,9 @@ macro_rules! driver {
                     return Err(ExecError::OutOfBounds);
                 }
             )?
-            let root = match node_at(nodes, node_len, root_idx) {
-                Ok(n) => n,
-                Err(e) => return Err(e),
-            };
-            let src_w = match ty_width(tys, ty_len, root.src_ty) {
-                Ok(w) => w,
-                Err(e) => return Err(e),
-            };
-            let tgt_w = match ty_width(tys, ty_len, root.tgt_ty) {
-                Ok(w) => w,
-                Err(e) => return Err(e),
-            };
+            let root = checked!(n: node_at(nodes, node_len, root_idx));
+            let src_w = checked!(w: ty_width(tys, ty_len, root.src_ty));
+            let tgt_w = checked!(w: ty_width(tys, ty_len, root.tgt_ty));
             let io = match src_w.checked_add(tgt_w) {
                 Some(w) => w,
                 None => return Err(ExecError::OutOfBounds),
@@ -1224,24 +1027,18 @@ macro_rules! driver {
                     break;
                 }
             }
-            if let Err(e) = res {
-                return Err(e);
-            }
+            checked!(res);
             if regs.read_len != 1 {
                 return Err(ExecError::FrameOrder);
             }
             if regs.write_len != 1 {
                 return Err(ExecError::FrameOrder);
             }
-            match top(write_frames, regs.write_len) {
-                Ok(out) => {
-                    if out.cursor != out.end {
-                        return Err(ExecError::FrameOrder);
-                    }
-                    Ok(out)
-                }
-                Err(e) => Err(e),
+            let out = checked!(out: top(write_frames, regs.write_len));
+            if out.cursor != out.end {
+                return Err(ExecError::FrameOrder);
             }
+            Ok(out)
         }
     };
 }

@@ -9,6 +9,41 @@
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 
+// Propagate errors without extracting Try or FromResidual. The optional name
+// before the colon keeps the Ok binder stable in Lean. Use _ to discard
+// a mapped call's result. A comma maps the error and => replaces it.
+macro_rules! checked {
+    ($ok:ident: $call:expr) => {
+        match $call {
+            Ok($ok) => $ok,
+            Err(e) => return Err(e),
+        }
+    };
+    (_: $call:expr, $map:path) => {
+        if let Err(e) = $call {
+            return Err($map(e));
+        }
+    };
+    ($ok:ident: $call:expr, $map:path) => {
+        match $call {
+            Ok($ok) => $ok,
+            Err(e) => return Err($map(e)),
+        }
+    };
+    ($ok:ident: $call:expr => $error:expr) => {
+        match $call {
+            Ok($ok) => $ok,
+            Err(_) => return Err($error),
+        }
+    };
+    ($call:expr $(, $map:path)?) => {
+        checked!(value: $call $(, $map)?)
+    };
+    ($call:expr => $error:expr) => {
+        checked!(value: $call => $error)
+    };
+}
+
 pub mod admission;
 pub mod analysis;
 pub mod bit_machine;

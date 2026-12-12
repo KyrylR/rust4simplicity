@@ -207,18 +207,10 @@ fn tmrs_abcd(
     d: u32,
     p: u32,
 ) -> Result<TmrsAbcd, NodeError> {
-    let (ta, tb) = match ty_tmrs(tys, tmrs, ty_len, a, b) {
-        Ok(t) => t,
-        Err(e) => return Err(e),
-    };
-    let (tc, td) = match ty_tmrs(tys, tmrs, ty_len, c, d) {
-        Ok(t) => t,
-        Err(e) => return Err(e),
-    };
-    match ty_tmrs(tys, tmrs, ty_len, p, p) {
-        Ok((tp, _)) => Ok((ta, tb, tc, td, tp)),
-        Err(e) => Err(e),
-    }
+    let (ta, tb) = checked!(t: ty_tmrs(tys, tmrs, ty_len, a, b));
+    let (tc, td) = checked!(t: ty_tmrs(tys, tmrs, ty_len, c, d));
+    let (tp, _) = checked!(p: ty_tmrs(tys, tmrs, ty_len, p, p));
+    Ok((ta, tb, tc, td, tp))
 }
 
 /// Children `(left, right)` of `tys[idx]` if its tag is `tag`, otherwise
@@ -255,14 +247,9 @@ fn ty_expect_prod(
 
 /// `(A, B, C)` of `tys[idx] = (A + B) × C`, otherwise `InvalidType`.
 fn ty_case_split(tys: &[TyEntry], ty_len: usize, idx: u32) -> Result<(u32, u32, u32), NodeError> {
-    let (ab, c) = match ty_split(tys, ty_len, idx, TY_PROD, NodeError::InvalidType) {
-        Ok(lr) => lr,
-        Err(e) => return Err(e),
-    };
-    match ty_split(tys, ty_len, ab, TY_SUM, NodeError::InvalidType) {
-        Ok((a, b)) => Ok((a, b, c)),
-        Err(e) => Err(e),
-    }
+    let (ab, c) = checked!(lr: ty_split(tys, ty_len, idx, TY_PROD, NodeError::InvalidType));
+    let (a, b) = checked!(p: ty_split(tys, ty_len, ab, TY_SUM, NodeError::InvalidType));
+    Ok((a, b, c))
 }
 
 /// Whether `tys[idx]` is the unit type `1`.
@@ -369,10 +356,7 @@ pub fn node_push_iden(
     node_len: &mut usize,
     a: u32,
 ) -> Result<u32, NodeError> {
-    let (ta, _) = match ty_tmrs(tys, tmrs, ty_len, a, a) {
-        Ok(t) => t,
-        Err(e) => return Err(e),
-    };
+    let (ta, _) = checked!(t: ty_tmrs(tys, tmrs, ty_len, a, a));
     let imr = cmr_iden();
     let r = mk_roots(imr, imr, amr_iden(&ta), &ta, &ta);
     let node = mk_node(OP_IDEN, 0, 0, a, a, 0);
@@ -390,10 +374,7 @@ pub fn node_push_unit(
     a: u32,
     unit_ty: u32,
 ) -> Result<u32, NodeError> {
-    let (ta, tu) = match ty_tmrs(tys, tmrs, ty_len, a, unit_ty) {
-        Ok(t) => t,
-        Err(e) => return Err(e),
-    };
+    let (ta, tu) = checked!(t: ty_tmrs(tys, tmrs, ty_len, a, unit_ty));
     if !ty_is_unit(tys, ty_len, unit_ty) {
         return Err(NodeError::InvalidType);
     }
@@ -414,25 +395,13 @@ pub fn node_push_injl(
     t: u32,
     sum_ty: u32,
 ) -> Result<u32, NodeError> {
-    let (nt, rt) = match child(nodes, roots, *node_len, t) {
-        Ok(c) => c,
-        Err(e) => return Err(e),
-    };
-    let (b, c) = match ty_split(tys, ty_len, sum_ty, TY_SUM, NodeError::InvalidType) {
-        Ok(bc) => bc,
-        Err(e) => return Err(e),
-    };
+    let (nt, rt) = checked!(c: child(nodes, roots, *node_len, t));
+    let (b, c) = checked!(bc: ty_split(tys, ty_len, sum_ty, TY_SUM, NodeError::InvalidType));
     if b != nt.tgt_ty {
         return Err(NodeError::TypeMismatch);
     }
-    let (ta, ts) = match ty_tmrs(tys, tmrs, ty_len, nt.src_ty, sum_ty) {
-        Ok(t) => t,
-        Err(e) => return Err(e),
-    };
-    let (tb, tc) = match ty_tmrs(tys, tmrs, ty_len, b, c) {
-        Ok(t) => t,
-        Err(e) => return Err(e),
-    };
+    let (ta, ts) = checked!(t: ty_tmrs(tys, tmrs, ty_len, nt.src_ty, sum_ty));
+    let (tb, tc) = checked!(t: ty_tmrs(tys, tmrs, ty_len, b, c));
     let imr = cmr_injl(&rt.imr);
     let amr = amr_injl(&ta, &tb, &tc, &rt.amr);
     let r = mk_roots(cmr_injl(&rt.cmr), imr, amr, &ta, &ts);
@@ -451,25 +420,13 @@ pub fn node_push_injr(
     t: u32,
     sum_ty: u32,
 ) -> Result<u32, NodeError> {
-    let (nt, rt) = match child(nodes, roots, *node_len, t) {
-        Ok(c) => c,
-        Err(e) => return Err(e),
-    };
-    let (b, c) = match ty_split(tys, ty_len, sum_ty, TY_SUM, NodeError::InvalidType) {
-        Ok(bc) => bc,
-        Err(e) => return Err(e),
-    };
+    let (nt, rt) = checked!(c: child(nodes, roots, *node_len, t));
+    let (b, c) = checked!(bc: ty_split(tys, ty_len, sum_ty, TY_SUM, NodeError::InvalidType));
     if c != nt.tgt_ty {
         return Err(NodeError::TypeMismatch);
     }
-    let (ta, ts) = match ty_tmrs(tys, tmrs, ty_len, nt.src_ty, sum_ty) {
-        Ok(t) => t,
-        Err(e) => return Err(e),
-    };
-    let (tb, tc) = match ty_tmrs(tys, tmrs, ty_len, b, c) {
-        Ok(t) => t,
-        Err(e) => return Err(e),
-    };
+    let (ta, ts) = checked!(t: ty_tmrs(tys, tmrs, ty_len, nt.src_ty, sum_ty));
+    let (tb, tc) = checked!(t: ty_tmrs(tys, tmrs, ty_len, b, c));
     let imr = cmr_injr(&rt.imr);
     let amr = amr_injr(&ta, &tb, &tc, &rt.amr);
     let r = mk_roots(cmr_injr(&rt.cmr), imr, amr, &ta, &ts);
@@ -488,25 +445,13 @@ pub fn node_push_take(
     t: u32,
     prod_ty: u32,
 ) -> Result<u32, NodeError> {
-    let (nt, rt) = match child(nodes, roots, *node_len, t) {
-        Ok(c) => c,
-        Err(e) => return Err(e),
-    };
-    let (a, b) = match ty_split(tys, ty_len, prod_ty, TY_PROD, NodeError::InvalidType) {
-        Ok(ab) => ab,
-        Err(e) => return Err(e),
-    };
+    let (nt, rt) = checked!(c: child(nodes, roots, *node_len, t));
+    let (a, b) = checked!(ab: ty_split(tys, ty_len, prod_ty, TY_PROD, NodeError::InvalidType));
     if a != nt.src_ty {
         return Err(NodeError::TypeMismatch);
     }
-    let (tp, tc) = match ty_tmrs(tys, tmrs, ty_len, prod_ty, nt.tgt_ty) {
-        Ok(t) => t,
-        Err(e) => return Err(e),
-    };
-    let (ta, tb) = match ty_tmrs(tys, tmrs, ty_len, a, b) {
-        Ok(t) => t,
-        Err(e) => return Err(e),
-    };
+    let (tp, tc) = checked!(t: ty_tmrs(tys, tmrs, ty_len, prod_ty, nt.tgt_ty));
+    let (ta, tb) = checked!(t: ty_tmrs(tys, tmrs, ty_len, a, b));
     let imr = cmr_take(&rt.imr);
     let amr = amr_take(&ta, &tb, &tc, &rt.amr);
     let r = mk_roots(cmr_take(&rt.cmr), imr, amr, &tp, &tc);
@@ -525,25 +470,13 @@ pub fn node_push_drop(
     t: u32,
     prod_ty: u32,
 ) -> Result<u32, NodeError> {
-    let (nt, rt) = match child(nodes, roots, *node_len, t) {
-        Ok(c) => c,
-        Err(e) => return Err(e),
-    };
-    let (a, b) = match ty_split(tys, ty_len, prod_ty, TY_PROD, NodeError::InvalidType) {
-        Ok(ab) => ab,
-        Err(e) => return Err(e),
-    };
+    let (nt, rt) = checked!(c: child(nodes, roots, *node_len, t));
+    let (a, b) = checked!(ab: ty_split(tys, ty_len, prod_ty, TY_PROD, NodeError::InvalidType));
     if b != nt.src_ty {
         return Err(NodeError::TypeMismatch);
     }
-    let (tp, tc) = match ty_tmrs(tys, tmrs, ty_len, prod_ty, nt.tgt_ty) {
-        Ok(t) => t,
-        Err(e) => return Err(e),
-    };
-    let (ta, tb) = match ty_tmrs(tys, tmrs, ty_len, a, b) {
-        Ok(t) => t,
-        Err(e) => return Err(e),
-    };
+    let (tp, tc) = checked!(t: ty_tmrs(tys, tmrs, ty_len, prod_ty, nt.tgt_ty));
+    let (ta, tb) = checked!(t: ty_tmrs(tys, tmrs, ty_len, a, b));
     let imr = cmr_drop(&rt.imr);
     let amr = amr_drop(&ta, &tb, &tc, &rt.amr);
     let r = mk_roots(cmr_drop(&rt.cmr), imr, amr, &tp, &tc);
@@ -562,25 +495,13 @@ pub fn node_push_comp(
     s: u32,
     t: u32,
 ) -> Result<u32, NodeError> {
-    let (ns, rs) = match child(nodes, roots, *node_len, s) {
-        Ok(c) => c,
-        Err(e) => return Err(e),
-    };
-    let (nt, rt) = match child(nodes, roots, *node_len, t) {
-        Ok(c) => c,
-        Err(e) => return Err(e),
-    };
+    let (ns, rs) = checked!(c: child(nodes, roots, *node_len, s));
+    let (nt, rt) = checked!(c: child(nodes, roots, *node_len, t));
     if ns.tgt_ty != nt.src_ty {
         return Err(NodeError::TypeMismatch);
     }
-    let (ta, tc) = match ty_tmrs(tys, tmrs, ty_len, ns.src_ty, nt.tgt_ty) {
-        Ok(t) => t,
-        Err(e) => return Err(e),
-    };
-    let (tb, _) = match ty_tmrs(tys, tmrs, ty_len, ns.tgt_ty, ns.tgt_ty) {
-        Ok(t) => t,
-        Err(e) => return Err(e),
-    };
+    let (ta, tc) = checked!(t: ty_tmrs(tys, tmrs, ty_len, ns.src_ty, nt.tgt_ty));
+    let (tb, _) = checked!(t: ty_tmrs(tys, tmrs, ty_len, ns.tgt_ty, ns.tgt_ty));
     let imr = cmr_comp(&rs.imr, &rt.imr);
     let amr = amr_comp(&ta, &tb, &tc, &rs.amr, &rt.amr);
     let r = mk_roots(cmr_comp(&rs.cmr, &rt.cmr), imr, amr, &ta, &tc);
@@ -601,32 +522,16 @@ pub fn node_push_case(
     t: u32,
     prod_ab_c: u32,
 ) -> Result<u32, NodeError> {
-    let (ns, rs) = match child(nodes, roots, *node_len, s) {
-        Ok(c) => c,
-        Err(e) => return Err(e),
-    };
-    let (nt, rt) = match child(nodes, roots, *node_len, t) {
-        Ok(c) => c,
-        Err(e) => return Err(e),
-    };
-    let (a, b, c) = match ty_case_split(tys, ty_len, prod_ab_c) {
-        Ok(abc) => abc,
-        Err(e) => return Err(e),
-    };
-    if let Err(e) = ty_expect_prod(tys, ty_len, ns.src_ty, a, c) {
-        return Err(e);
-    }
-    if let Err(e) = ty_expect_prod(tys, ty_len, nt.src_ty, b, c) {
-        return Err(e);
-    }
+    let (ns, rs) = checked!(c: child(nodes, roots, *node_len, s));
+    let (nt, rt) = checked!(c: child(nodes, roots, *node_len, t));
+    let (a, b, c) = checked!(abc: ty_case_split(tys, ty_len, prod_ab_c));
+    checked!(ty_expect_prod(tys, ty_len, ns.src_ty, a, c));
+    checked!(ty_expect_prod(tys, ty_len, nt.src_ty, b, c));
     if ns.tgt_ty != nt.tgt_ty {
         return Err(NodeError::TypeMismatch);
     }
     let d = ns.tgt_ty;
-    let (ta, tb, tc, td, tp) = match tmrs_abcd(tys, tmrs, ty_len, a, b, c, d, prod_ab_c) {
-        Ok(t) => t,
-        Err(e) => return Err(e),
-    };
+    let (ta, tb, tc, td, tp) = checked!(t: tmrs_abcd(tys, tmrs, ty_len, a, b, c, d, prod_ab_c));
     let imr = cmr_case(&rs.imr, &rt.imr);
     let amr = amr_case(&ta, &tb, &tc, &td, &rs.amr, &rt.amr);
     let r = mk_roots(cmr_case(&rs.cmr, &rt.cmr), imr, amr, &tp, &td);
@@ -647,22 +552,11 @@ pub fn node_push_assertl(
     cmr_r: &[u8; 32],
     prod_ab_c: u32,
 ) -> Result<u32, NodeError> {
-    let (ns, rs) = match child(nodes, roots, *node_len, s) {
-        Ok(c) => c,
-        Err(e) => return Err(e),
-    };
-    let (a, b, c) = match ty_case_split(tys, ty_len, prod_ab_c) {
-        Ok(abc) => abc,
-        Err(e) => return Err(e),
-    };
-    if let Err(e) = ty_expect_prod(tys, ty_len, ns.src_ty, a, c) {
-        return Err(e);
-    }
+    let (ns, rs) = checked!(c: child(nodes, roots, *node_len, s));
+    let (a, b, c) = checked!(abc: ty_case_split(tys, ty_len, prod_ab_c));
+    checked!(ty_expect_prod(tys, ty_len, ns.src_ty, a, c));
     let d = ns.tgt_ty;
-    let (ta, tb, tc, td, tp) = match tmrs_abcd(tys, tmrs, ty_len, a, b, c, d, prod_ab_c) {
-        Ok(t) => t,
-        Err(e) => return Err(e),
-    };
+    let (ta, tb, tc, td, tp) = checked!(t: tmrs_abcd(tys, tmrs, ty_len, a, b, c, d, prod_ab_c));
     let imr = cmr_case(&rs.imr, cmr_r);
     let amr = amr_assertl(&ta, &tb, &tc, &td, &rs.amr, cmr_r);
     let r = mk_roots(cmr_case(&rs.cmr, cmr_r), imr, amr, &tp, &td);
@@ -683,22 +577,11 @@ pub fn node_push_assertr(
     t: u32,
     prod_ab_c: u32,
 ) -> Result<u32, NodeError> {
-    let (nt, rt) = match child(nodes, roots, *node_len, t) {
-        Ok(c) => c,
-        Err(e) => return Err(e),
-    };
-    let (a, b, c) = match ty_case_split(tys, ty_len, prod_ab_c) {
-        Ok(abc) => abc,
-        Err(e) => return Err(e),
-    };
-    if let Err(e) = ty_expect_prod(tys, ty_len, nt.src_ty, b, c) {
-        return Err(e);
-    }
+    let (nt, rt) = checked!(c: child(nodes, roots, *node_len, t));
+    let (a, b, c) = checked!(abc: ty_case_split(tys, ty_len, prod_ab_c));
+    checked!(ty_expect_prod(tys, ty_len, nt.src_ty, b, c));
     let d = nt.tgt_ty;
-    let (ta, tb, tc, td, tp) = match tmrs_abcd(tys, tmrs, ty_len, a, b, c, d, prod_ab_c) {
-        Ok(t) => t,
-        Err(e) => return Err(e),
-    };
+    let (ta, tb, tc, td, tp) = checked!(t: tmrs_abcd(tys, tmrs, ty_len, a, b, c, d, prod_ab_c));
     let imr = cmr_case(cmr_l, &rt.imr);
     let amr = amr_assertr(&ta, &tb, &tc, &td, cmr_l, &rt.amr);
     let r = mk_roots(cmr_case(cmr_l, &rt.cmr), imr, amr, &tp, &td);
@@ -719,29 +602,14 @@ pub fn node_push_pair(
     t: u32,
     prod_bc: u32,
 ) -> Result<u32, NodeError> {
-    let (ns, rs) = match child(nodes, roots, *node_len, s) {
-        Ok(c) => c,
-        Err(e) => return Err(e),
-    };
-    let (nt, rt) = match child(nodes, roots, *node_len, t) {
-        Ok(c) => c,
-        Err(e) => return Err(e),
-    };
-    let (b, c) = match ty_split(tys, ty_len, prod_bc, TY_PROD, NodeError::InvalidType) {
-        Ok(bc) => bc,
-        Err(e) => return Err(e),
-    };
+    let (ns, rs) = checked!(c: child(nodes, roots, *node_len, s));
+    let (nt, rt) = checked!(c: child(nodes, roots, *node_len, t));
+    let (b, c) = checked!(bc: ty_split(tys, ty_len, prod_bc, TY_PROD, NodeError::InvalidType));
     if ns.src_ty != nt.src_ty || b != ns.tgt_ty || c != nt.tgt_ty {
         return Err(NodeError::TypeMismatch);
     }
-    let (ta, tp) = match ty_tmrs(tys, tmrs, ty_len, ns.src_ty, prod_bc) {
-        Ok(t) => t,
-        Err(e) => return Err(e),
-    };
-    let (tb, tc) = match ty_tmrs(tys, tmrs, ty_len, b, c) {
-        Ok(t) => t,
-        Err(e) => return Err(e),
-    };
+    let (ta, tp) = checked!(t: ty_tmrs(tys, tmrs, ty_len, ns.src_ty, prod_bc));
+    let (tb, tc) = checked!(t: ty_tmrs(tys, tmrs, ty_len, b, c));
     let imr = cmr_pair(&rs.imr, &rt.imr);
     let amr = amr_pair(&ta, &tb, &tc, &rs.amr, &rt.amr);
     let r = mk_roots(cmr_pair(&rs.cmr, &rt.cmr), imr, amr, &ta, &tp);
@@ -763,36 +631,19 @@ pub fn node_push_disconnect(
     t: u32,
     prod_bd: u32,
 ) -> Result<u32, NodeError> {
-    let (ns, rs) = match child(nodes, roots, *node_len, s) {
-        Ok(c) => c,
-        Err(e) => return Err(e),
-    };
-    let (nt, rt) = match child(nodes, roots, *node_len, t) {
-        Ok(c) => c,
-        Err(e) => return Err(e),
-    };
-    let (b, d) = match ty_split(tys, ty_len, prod_bd, TY_PROD, NodeError::InvalidType) {
-        Ok(bd) => bd,
-        Err(e) => return Err(e),
-    };
-    let (w, a) = match ty_split(tys, ty_len, ns.src_ty, TY_PROD, NodeError::TypeMismatch) {
-        Ok(wa) => wa,
-        Err(e) => return Err(e),
-    };
+    let (ns, rs) = checked!(c: child(nodes, roots, *node_len, s));
+    let (nt, rt) = checked!(c: child(nodes, roots, *node_len, t));
+    let (b, d) = checked!(bd: ty_split(tys, ty_len, prod_bd, TY_PROD, NodeError::InvalidType));
+    let (w, a) = checked!(wa: ty_split(tys, ty_len, ns.src_ty, TY_PROD, NodeError::TypeMismatch));
     if !ty_is_word(tys, ty_len, w, 8) {
         return Err(NodeError::TypeMismatch);
     }
     let c = nt.src_ty;
-    if let Err(e) = ty_expect_prod(tys, ty_len, ns.tgt_ty, b, c) {
-        return Err(e);
-    }
+    checked!(ty_expect_prod(tys, ty_len, ns.tgt_ty, b, c));
     if d != nt.tgt_ty {
         return Err(NodeError::TypeMismatch);
     }
-    let (ta, tb, tc, td, tp) = match tmrs_abcd(tys, tmrs, ty_len, a, b, c, d, prod_bd) {
-        Ok(t) => t,
-        Err(e) => return Err(e),
-    };
+    let (ta, tb, tc, td, tp) = checked!(t: tmrs_abcd(tys, tmrs, ty_len, a, b, c, d, prod_bd));
     let imr = imr_disconnect(&rs.imr, &rt.imr);
     let amr = amr_disconnect(&ta, &tb, &tc, &td, &rs.amr, &rt.amr);
     let r = mk_roots(cmr_disconnect(&rs.cmr), imr, amr, &ta, &tp);
@@ -816,10 +667,7 @@ pub fn node_push_witness(
     val_len: u32,
     value_hash: &[u8; 32],
 ) -> Result<u32, NodeError> {
-    let (ta, tb) = match ty_tmrs(tys, tmrs, ty_len, src_ty, tgt_ty) {
-        Ok(t) => t,
-        Err(e) => return Err(e),
-    };
+    let (ta, tb) = checked!(t: ty_tmrs(tys, tmrs, ty_len, src_ty, tgt_ty));
     let imr = imr_witness(value_hash, &tb);
     let r = mk_roots(
         cmr_witness(),
@@ -846,10 +694,7 @@ pub fn node_push_fail(
     h1: &[u8; 32],
     h2: &[u8; 32],
 ) -> Result<u32, NodeError> {
-    let (ta, tb) = match ty_tmrs(tys, tmrs, ty_len, src_ty, tgt_ty) {
-        Ok(t) => t,
-        Err(e) => return Err(e),
-    };
+    let (ta, tb) = checked!(t: ty_tmrs(tys, tmrs, ty_len, src_ty, tgt_ty));
     let imr = cmr_fail(h1, h2);
     let r = mk_roots(imr, imr, amr_fail(h1, h2), &ta, &tb);
     let node = mk_node(OP_FAIL, 0, 0, src_ty, tgt_ty, 0);
@@ -873,10 +718,7 @@ pub fn node_push_word(
     bit_offset: u32,
     word_cmr: &[u8; 32],
 ) -> Result<u32, NodeError> {
-    let (tu, tw) = match ty_tmrs(tys, tmrs, ty_len, unit_ty, word_ty) {
-        Ok(t) => t,
-        Err(e) => return Err(e),
-    };
+    let (tu, tw) = checked!(t: ty_tmrs(tys, tmrs, ty_len, unit_ty, word_ty));
     if n >= 32 || !ty_is_unit(tys, ty_len, unit_ty) || !ty_is_word(tys, ty_len, word_ty, n) {
         return Err(NodeError::InvalidType);
     }
@@ -903,10 +745,7 @@ pub fn node_push_jet(
     jet_id: u32,
     jet_cmr: &[u8; 32],
 ) -> Result<u32, NodeError> {
-    let (ta, tb) = match ty_tmrs(tys, tmrs, ty_len, src_ty, tgt_ty) {
-        Ok(t) => t,
-        Err(e) => return Err(e),
-    };
+    let (ta, tb) = checked!(t: ty_tmrs(tys, tmrs, ty_len, src_ty, tgt_ty));
     let r = mk_roots(*jet_cmr, *jet_cmr, *jet_cmr, &ta, &tb);
     let node = mk_node(OP_JET, 0, 0, src_ty, tgt_ty, jet_id);
     store_node(nodes, roots, node_len, node, r)

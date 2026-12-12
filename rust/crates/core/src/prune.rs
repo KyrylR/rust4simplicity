@@ -197,10 +197,7 @@ fn share_row(
     }
     nodes[id] = live;
     wire[i as usize] = n;
-    let rep = match intern(keys, root, roots[id].ihr, i) {
-        Ok(v) => v,
-        Err(e) => return Err(e),
-    };
+    let rep = checked!(v: intern(keys, root, roots[id].ihr, i));
     let j = index(map, rep) as usize;
     if j >= roots.len() {
         return Err(Workspace);
@@ -372,10 +369,7 @@ fn emit_hidden(
     count: &mut u32,
     cmr: [u8; 32],
 ) -> Result<u32, PruneError> {
-    let id = match intern(keys, root, cmr, *count) {
-        Ok(v) => v,
-        Err(e) => return Err(e),
-    };
+    let id = checked!(v: intern(keys, root, cmr, *count));
     if id != *count {
         return Ok(id);
     }
@@ -424,20 +418,11 @@ fn walk(
             return Err(Workspace);
         }
         let child = wire[c as usize];
-        let drop = match hide(wire, map, mask, p.old, p.edge) {
-            Ok(v) => v,
-            Err(e) => return Err(e),
-        };
+        let drop = checked!(v: hide(wire, map, mask, p.old, p.edge));
         let mut id = index(old_to_new, c);
         if drop {
-            let cmr = match digest(child, c, hidden, map, roots) {
-                Ok(v) => v,
-                Err(e) => return Err(e),
-            };
-            id = match emit_hidden(keys, root, out, cmrs, count, cmr) {
-                Ok(v) => v,
-                Err(e) => return Err(e),
-            };
+            let cmr = checked!(v: digest(child, c, hidden, map, roots));
+            id = checked!(v: emit_hidden(keys, root, out, cmrs, count, cmr));
             if child.tag == codec::HIDDEN {
                 if c as usize >= old_to_new.len() {
                     return Err(Workspace);
@@ -468,24 +453,15 @@ fn walk(
         if n.tag == codec::WITNESS {
             n.left = index(map, p.old);
         }
-        let old = match digest(n, p.old, hidden, map, roots) {
-            Ok(v) => v,
-            Err(e) => return Err(e),
-        };
-        let h = match commitment(n, old, cmrs) {
-            Ok(v) => v,
-            Err(e) => return Err(e),
-        };
+        let old = checked!(v: digest(n, p.old, hidden, map, roots));
+        let h = checked!(v: commitment(n, old, cmrs));
         if difference(&old, &h) != 256 {
             return Err(PruningFailed);
         }
         if p.old as usize >= old_to_new.len() {
             return Err(Workspace);
         }
-        match emit(out, cmrs, count, n, h) {
-            Ok(id) => old_to_new[p.old as usize] = id,
-            Err(e) => return Err(e),
-        }
+        old_to_new[p.old as usize] = checked!(id: emit(out, cmrs, count, n, h));
         *sp = sp.wrapping_sub(1);
     }
     Ok(())
@@ -558,9 +534,7 @@ pub fn prune_wire_dag_into(
             break;
         }
     }
-    if let Err(e) = status {
-        return Err(e);
-    }
+    checked!(status);
     if sp == 0 {
         Ok(count)
     } else {
@@ -878,9 +852,7 @@ fn witnesses(
             }
         }
     }
-    if let Err(e) = status {
-        return Err(e);
-    }
+    checked!(status);
     match w.finish(out) {
         Ok(n) => Ok(n),
         Err(_) => Err(Workspace),
@@ -999,43 +971,21 @@ fn rebuild(
     out: &mut [WireNode],
     cmrs: &mut [[u8; 32]],
 ) -> Result<(u32, NodeRoots), PruneError> {
-    let len = match infer::assemble(
-        wire,
-        count,
-        hidden,
-        program,
-        compact,
-        Mode::Redeem,
-        network,
-        vars,
-        work,
-        tree,
-        map,
-        tys,
-        tmrs,
-        nodes,
-        roots,
-        padded,
-    ) {
-        Ok(v) => v,
-        Err(e) => return Err(PruneError::Inference(e)),
-    };
+    let len = checked!(v: infer::assemble(
+        wire, count, hidden, program, compact, Mode::Redeem, network,
+        vars, work, tree, map, tys, tmrs, nodes, roots, padded,
+    ), PruneError::Inference);
     let last = len.nodes.wrapping_sub(1);
     if last >= roots.len() {
         return Err(PruningFailed);
     }
     let expected = roots[last];
-    let root = match share(wire, count, map, nodes, roots, work, keys) {
-        Ok(i) => i,
-        Err(e) => return Err(e),
-    };
+    let root = checked!(i: share(wire, count, map, nodes, roots, work, keys));
     fill(mask, VISIT_LEFT | VISIT_RIGHT);
-    match prune_wire_dag_into(
+    let n = checked!(n: prune_wire_dag_into(
         wire, root, hidden, map, roots, mask, stack, work, keys, out, cmrs,
-    ) {
-        Ok(n) => Ok((n, expected)),
-        Err(e) => Err(e),
-    }
+    ));
+    Ok((n, expected))
 }
 
 // Replay through the same strict entry points available to the caller.
@@ -1106,132 +1056,59 @@ fn prune_program_into(
         Ok((n, _)) => n,
         Err(e) => return Err(PruneError::Inference(InferError::Program(e))),
     };
-    let len = match infer::assemble(
-        wire,
-        count,
-        hidden,
-        program,
-        compact,
-        Mode::Redeem,
-        network,
-        vars,
-        work,
-        tree,
-        map,
-        tys,
-        tmrs,
-        nodes,
-        roots,
-        padded,
-    ) {
-        Ok(v) => v,
-        Err(e) => return Err(PruneError::Inference(e)),
-    };
+    let len = checked!(v: infer::assemble(
+        wire, count, hidden, program, compact, Mode::Redeem, network,
+        vars, work, tree, map, tys, tmrs, nodes, roots, padded,
+    ), PruneError::Inference);
     let last = len.nodes.wrapping_sub(1);
     if last >= roots.len() {
         return Err(PruningFailed);
     }
     let original = roots[last].cmr;
-    let root = match share(wire, len.wire, map, nodes, roots, work, keys) {
-        Ok(i) => i,
-        Err(e) => return Err(e),
-    };
-    if let Err(e) = run(
-        env,
-        len,
-        index(map, root),
-        tys,
-        nodes,
-        roots,
-        padded,
-        program,
-        cells,
-        reads,
-        writes,
-        calls,
-        fuel,
-        mask,
-    ) {
-        return Err(PruneError::Execution(e));
-    }
-    let count = match prune_wire_dag_into(
+
+    // Run the shared program to record which branches were taken.
+    let root = checked!(i: share(wire, len.wire, map, nodes, roots, work, keys));
+    checked!(_: run(
+        env, len, index(map, root), tys, nodes, roots, padded, program,
+        cells, reads, writes, calls, fuel, mask,
+    ), PruneError::Execution);
+
+    // Re-infer the retained DAG and project its witnesses onto the fresh types.
+    let count = checked!(n: prune_wire_dag_into(
         wire, root, hidden, map, roots, mask, stack, work, keys, retained, cmrs,
-    ) {
-        Ok(n) => n,
-        Err(e) => return Err(e),
-    };
-    if let Err(e) = infer::infer_types_for(profile, retained, count, vars, work, tree, fresh, tmrs)
-    {
-        return Err(PruneError::Inference(e));
-    }
-    let size = match witnesses(
-        retained,
-        count,
-        vars,
-        tys,
-        nodes,
-        padded,
-        fresh,
-        work,
-        witness_out,
-    ) {
-        Ok(n) => bytes(n),
-        Err(e) => return Err(e),
-    };
+    ));
+    checked!(_: infer::infer_types_for(
+        profile, retained, count, vars, work, tree, fresh, tmrs,
+    ), PruneError::Inference);
+    let size = bytes(checked!(n: witnesses(
+        retained, count, vars, tys, nodes, padded, fresh, work, witness_out,
+    )));
     if size > witness_out.len() {
         return Err(Workspace);
     }
-    let (n, expected) = match rebuild(
-        retained,
-        count,
-        cmrs,
-        program,
-        &witness_out[..size],
-        network,
-        vars,
-        work,
-        tree,
-        map,
-        fresh,
-        tmrs,
-        nodes,
-        roots,
-        padded,
-        keys,
-        stack,
-        mask,
-        wire,
-        hidden,
-    ) {
-        Ok(v) => v,
-        Err(e) => return Err(e),
-    };
+
+    // Rebuild sharing after projection, preserving the original commitment.
+    let (n, expected) = checked!(v: rebuild(
+        retained, count, cmrs, program, &witness_out[..size], network,
+        vars, work, tree, map, fresh, tmrs, nodes, roots, padded,
+        keys, stack, mask, wire, hidden,
+    ));
     if difference(&expected.cmr, &original) != 256 {
         return Err(PruningFailed);
     }
-    if let Err(e) = infer::infer_types_for(profile, wire, n, vars, work, tree, tys, tmrs) {
-        return Err(PruneError::Inference(e));
-    }
-    let witness_bits = match witnesses(wire, n, vars, fresh, nodes, padded, tys, work, witness_out)
-    {
-        Ok(v) => v,
-        Err(e) => return Err(e),
-    };
+    checked!(_: infer::infer_types_for(
+        profile, wire, n, vars, work, tree, tys, tmrs,
+    ), PruneError::Inference);
+    let witness_bits = checked!(v: witnesses(
+        wire, n, vars, fresh, nodes, padded, tys, work, witness_out,
+    ));
     if n as usize > wire.len() {
         return Err(Workspace);
     }
-    let program_bits = match codec::encode_profile(
-        &wire[..n as usize],
-        hidden,
-        program,
-        Mode::Redeem,
-        profile,
-        work,
-        program_out,
-    ) {
-        Ok(v) => v,
-        Err(_) => return Err(Workspace),
-    };
+
+    let program_bits = checked!(v: codec::encode_profile(
+        &wire[..n as usize], hidden, program, Mode::Redeem, profile, work, program_out,
+    ) => Workspace);
     let p = bytes(program_bits);
     let w = bytes(witness_bits);
     if p > program_out.len() {
@@ -1240,27 +1117,13 @@ fn prune_program_into(
     if w > witness_out.len() {
         return Err(Workspace);
     }
+
+    // Replay the encoded program and check its roots and branch coverage.
     let encoded = &program_out[..p];
-    let decoded = match strict(
-        encoded,
-        &witness_out[..w],
-        profile,
-        network,
-        wire,
-        hidden,
-        vars,
-        work,
-        tree,
-        map,
-        tys,
-        tmrs,
-        nodes,
-        roots,
-        padded,
-    ) {
-        Ok(v) => v,
-        Err(_) => return Err(PruningFailed),
-    };
+    let decoded = checked!(v: strict(
+        encoded, &witness_out[..w], profile, network, wire, hidden,
+        vars, work, tree, map, tys, tmrs, nodes, roots, padded,
+    ) => PruningFailed);
     let i = decoded.nodes.wrapping_sub(1);
     if i >= roots.len() {
         return Err(PruningFailed);
@@ -1272,15 +1135,11 @@ fn prune_program_into(
     if difference(&actual.ihr, &expected.ihr) != 256 {
         return Err(PruningFailed);
     }
-    if let Err(_) = run(
-        env, decoded, i as u32, tys, nodes, roots, padded, encoded, cells, reads, writes, calls,
-        fuel, mask,
-    ) {
-        return Err(PruningFailed);
-    }
-    if let Err(_) = check_coverage(nodes, decoded.nodes, mask) {
-        return Err(PruningFailed);
-    }
+    checked!(run(
+        env, decoded, i as u32, tys, nodes, roots, padded, encoded,
+        cells, reads, writes, calls, fuel, mask,
+    ) => PruningFailed);
+    checked!(check_coverage(nodes, decoded.nodes, mask) => PruningFailed);
     Ok(Pruned {
         program_bits,
         witness_bits,

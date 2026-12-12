@@ -10,13 +10,8 @@ use super::{JetError, read_be, read_bit, read_u32s_8, write_bit};
 fn copy(src: &[u8], r: u32, dst: &mut [u8], w: u32, n: u32) -> Result<(), JetError> {
     let mut i = 0;
     while i < n {
-        let bit = match read_bit(src, r.wrapping_add(i)) {
-            Ok(b) => b,
-            Err(e) => return Err(e),
-        };
-        if let Err(e) = write_bit(dst, w.wrapping_add(i), bit) {
-            return Err(e);
-        }
+        let bit = checked!(b: read_bit(src, r.wrapping_add(i)));
+        checked!(write_bit(dst, w.wrapping_add(i), bit));
         i += 1;
     }
     Ok(())
@@ -42,10 +37,7 @@ fn layout(
         LeftExtend | RightExtend => {
             let left = matches!(op, LeftExtend);
             let edge = if left { 0 } else { input.wrapping_sub(1) };
-            let bit = match read_bit(cells, r.wrapping_add(edge)) {
-                Ok(b) => b,
-                Err(e) => return Err(e),
-            };
+            let bit = checked!(b: read_bit(cells, r.wrapping_add(edge)));
             (
                 if left { pad } else { 0 },
                 0,
@@ -63,14 +55,9 @@ pub(super) fn exec_window(
     r: u32,
     w: u32,
 ) -> Result<(), JetError> {
-    let (start, skip, fill) = match layout(op, input, output, cells, r) {
-        Ok(params) => params,
-        Err(e) => return Err(e),
-    };
+    let (start, skip, fill) = checked!(params: layout(op, input, output, cells, r));
     let mut buf = [fill; 12];
-    if let Err(e) = copy(cells, r, &mut buf, start, input) {
-        return Err(e);
-    }
+    checked!(copy(cells, r, &mut buf, start, input));
     copy(&buf, skip, cells, w, output)
 }
 
@@ -116,34 +103,20 @@ pub(super) fn exec_shift(
 ) -> Result<(), JetError> {
     // shift_with takes the fill bit first, then the count and the word.
     let (fill, pos) = if matches!(op, ShiftOp::LeftWith | ShiftOp::RightWith) {
-        match read_bit(cells, r) {
-            Ok(b) => (b == 1, r.wrapping_add(1)),
-            Err(e) => return Err(e),
-        }
+        let b = checked!(b: read_bit(cells, r));
+        (b == 1, r.wrapping_add(1))
     } else {
         (false, r)
     };
     let bits = if width <= 16 { 4 } else { 8 };
-    let count = match read_be(cells, pos, bits) {
-        Ok(k) => k,
-        Err(e) => return Err(e),
-    };
-    let x = match read_uint(cells, pos.wrapping_add(bits), width) {
-        Ok(v) => v,
-        Err(e) => return Err(e),
-    };
+    let count = checked!(k: read_be(cells, pos, bits));
+    let x = checked!(v: read_uint(cells, pos.wrapping_add(bits), width));
     write_uint(cells, w, width, shift(op, width, count, x, fill))
 }
 
 pub(super) fn exec_eq_256(cells: &mut [u8], r: u32, w: u32) -> Result<(), JetError> {
-    let x = match read_u32s_8(cells, r) {
-        Ok(v) => v,
-        Err(e) => return Err(e),
-    };
-    let y = match read_u32s_8(cells, r.wrapping_add(256)) {
-        Ok(v) => v,
-        Err(e) => return Err(e),
-    };
+    let x = checked!(v: read_u32s_8(cells, r));
+    let y = checked!(v: read_u32s_8(cells, r.wrapping_add(256)));
     let mut diff = 0;
     let mut i = 0;
     while i < 8 {

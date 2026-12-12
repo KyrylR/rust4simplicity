@@ -399,9 +399,7 @@ fn write_input(id: u32, cells: &mut [u8], w: u32, row: &BitcoinInputView) -> Res
             tx::write_hash(cells, w, &output_hash(row.value, &b.spent_script_hash))
         }
         JET_INPUT_PREV_OUTPOINT | JET_CURRENT_PREV_OUTPOINT => {
-            if let Err(e) = tx::write_hash(cells, w, &b.prev_txid) {
-                return Err(e);
-            }
+            checked!(tx::write_hash(cells, w, &b.prev_txid));
             write_u32(cells, w.wrapping_add(256), b.vout)
         }
         JET_INPUT_VALUE | JET_CURRENT_VALUE => write_uint(cells, w, 64, row.value),
@@ -425,9 +423,7 @@ fn indexed(id: u32, cells: &mut [u8], w: u32, run: &BitcoinRun, i: usize) -> Res
             if i >= run.tap.path.len() {
                 return write_bit(cells, w, 0);
             }
-            if let Err(e) = write_bit(cells, w, 1) {
-                return Err(e);
-            }
+            checked!(write_bit(cells, w, 1));
             tx::write_hash(cells, p, &run.tap.path[i])
         }
         JET_OUTPUT_VALUE | JET_OUTPUT_SCRIPT_HASH | JET_OUTPUT_HASH => {
@@ -435,9 +431,7 @@ fn indexed(id: u32, cells: &mut [u8], w: u32, run: &BitcoinRun, i: usize) -> Res
                 return write_bit(cells, w, 0);
             }
             let o = tx.outputs[i];
-            if let Err(e) = write_bit(cells, w, 1) {
-                return Err(e);
-            }
+            checked!(write_bit(cells, w, 1));
             match id {
                 JET_OUTPUT_VALUE => write_uint(cells, p, 64, o.value),
                 JET_OUTPUT_SCRIPT_HASH => tx::write_hash(cells, p, &o.script_hash),
@@ -448,9 +442,7 @@ fn indexed(id: u32, cells: &mut [u8], w: u32, run: &BitcoinRun, i: usize) -> Res
             if i >= tx.inputs.len() {
                 return write_bit(cells, w, 0);
             }
-            if let Err(e) = write_bit(cells, w, 1) {
-                return Err(e);
-            }
+            checked!(write_bit(cells, w, 1));
             write_input(id, cells, p, &tx.inputs[i])
         }
     }
@@ -483,17 +475,11 @@ fn cached_hash(id: u32, run: &BitcoinRun) -> Result<Hash, JetError> {
 }
 
 fn tap_builder(id: u32, cells: &[u8], r: u32) -> Result<Hash, JetError> {
-    let a = match tx::read_hash(cells, r) {
-        Ok(h) => h,
-        Err(e) => return Err(e),
-    };
+    let a = checked!(h: tx::read_hash(cells, r));
     if id == JET_BUILD_TAPLEAF_SIMPLICITY {
         return Ok(tx::build_tapleaf_simplicity(&TAPLEAF_MIDSTATE, &a));
     }
-    let b = match tx::read_hash(cells, r.wrapping_add(256)) {
-        Ok(h) => h,
-        Err(e) => return Err(e),
-    };
+    let b = checked!(h: tx::read_hash(cells, r.wrapping_add(256)));
     if id == JET_BUILD_TAPBRANCH {
         Ok(tx::build_tapbranch(&TAPBRANCH_MIDSTATE, &a, &b))
     } else {
@@ -548,16 +534,12 @@ fn execute(
         return tx::annex_hash(cells, r, w);
     }
     if in_group(id, JET_BUILD_TAPLEAF_SIMPLICITY, JET_BUILD_TAPTWEAK) {
-        return match tap_builder(id, cells, r) {
-            Ok(h) => tx::write_hash(cells, w, &h),
-            Err(e) => Err(e),
-        };
+        let h = checked!(h: tap_builder(id, cells, r));
+        return tx::write_hash(cells, w, &h);
     }
     if in_group(id, JET_CHECK_LOCK_HEIGHT, JET_CHECK_LOCK_DURATION) {
-        return match read_uint(cells, r, d.input) {
-            Ok(x) => scalar(id, cells, w, x as u32, run),
-            Err(e) => Err(e),
-        };
+        let x = checked!(x: read_uint(cells, r, d.input));
+        return scalar(id, cells, w, x as u32, run);
     }
     if in_group(id, JET_TX_LOCK_HEIGHT, JET_TX_IS_FINAL)
         || in_group(id, JET_CURRENT_INDEX, JET_FEE)
@@ -569,15 +551,11 @@ fn execute(
         return scalar(id, cells, w, 0, run);
     }
     if d.input != 0 {
-        match read_uint(cells, r, d.input) {
-            Ok(x) => indexed(id, cells, w, run, x as usize),
-            Err(e) => Err(e),
-        }
+        let x = checked!(x: read_uint(cells, r, d.input));
+        indexed(id, cells, w, run, x as usize)
     } else {
-        match cached_hash(id, run) {
-            Ok(h) => tx::write_hash(cells, w, &h),
-            Err(e) => Err(e),
-        }
+        let h = checked!(h: cached_hash(id, run));
+        tx::write_hash(cells, w, &h)
     }
 }
 
@@ -637,17 +615,12 @@ pub fn exec_bitcoin_jet(
     if id < core::CORE_JET_COUNT as u32 {
         return core::exec_core_jet(id, cells, r, w);
     }
-    let d = match extension(id) {
-        Ok(d) => d,
-        Err(e) => return Err(e),
-    };
+    let d = checked!(d: extension(id));
     if !range_fits(cells.len(), r, d.input) || !range_fits(cells.len(), w, d.output) {
         return Err(JetError::OutOfBounds);
     }
-    match execute(id, d, cells, r, w, run) {
-        Ok(()) => Ok(d.output),
-        Err(e) => Err(e),
-    }
+    checked!(execute(id, d, cells, r, w, run));
+    Ok(d.output)
 }
 
 #[cfg(test)]

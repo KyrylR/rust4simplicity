@@ -15,20 +15,13 @@ pub fn read_uint(cells: &[u8], pos: u32, width: u32) -> Result<u64, JetError> {
         return Err(JetError::Unsupported);
     }
     if width == 64 {
-        let hi = match read_u32(cells, pos) {
-            Ok(x) => x,
-            Err(e) => return Err(e),
-        };
+        let hi = checked!(x: read_u32(cells, pos));
         // A successful read checked pos + 32.
-        return match read_u32(cells, pos.wrapping_add(32)) {
-            Ok(lo) => Ok(((hi as u64) << 32u32) | lo as u64),
-            Err(e) => Err(e),
-        };
+        let lo = checked!(lo: read_u32(cells, pos.wrapping_add(32)));
+        return Ok(((hi as u64) << 32u32) | lo as u64);
     }
-    match read_be(cells, pos, width) {
-        Ok(x) => Ok(x as u64),
-        Err(e) => Err(e),
-    }
+    let x = checked!(x: read_be(cells, pos, width));
+    Ok(x as u64)
 }
 
 /// Write the low `width` bits big-endian. Check the entire range before writing.
@@ -231,34 +224,23 @@ fn read_words(
     if bits == 0 {
         return Ok((0, 0, 0, 0));
     }
-    let x = match read_uint(cells, r, width) {
-        Ok(v) => v,
-        Err(e) => return Err(e),
-    };
+    let x = checked!(v: read_uint(cells, r, width));
     if bits == width {
         return Ok((x, 0, 0, 0));
     }
     let r1 = r.wrapping_add(width);
-    let y = match read_uint(cells, r1, width) {
-        Ok(v) => v,
-        Err(e) => return Err(e),
-    };
+    let y = checked!(v: read_uint(cells, r1, width));
     let pair = width.wrapping_add(width);
     if bits == pair {
         return Ok((x, y, 0, 0));
     }
     let r2 = r1.wrapping_add(width);
-    let z = match read_uint(cells, r2, width) {
-        Ok(v) => v,
-        Err(e) => return Err(e),
-    };
+    let z = checked!(v: read_uint(cells, r2, width));
     if bits == pair.wrapping_add(width) {
         return Ok((x, y, z, 0));
     }
-    match read_uint(cells, r2.wrapping_add(width), width) {
-        Ok(t) => Ok((x, y, z, t)),
-        Err(e) => Err(e),
-    }
+    let t = checked!(t: read_uint(cells, r2.wrapping_add(width), width));
+    Ok((x, y, z, t))
 }
 
 fn bit_of(b: bool) -> u8 {
@@ -266,9 +248,7 @@ fn bit_of(b: bool) -> u8 {
 }
 
 fn write_tagged(cells: &mut [u8], w: u32, width: u32, tag: bool, val: u64) -> Result<(), JetError> {
-    if let Err(e) = write_bit(cells, w, bit_of(tag)) {
-        return Err(e);
-    }
+    checked!(write_bit(cells, w, bit_of(tag)));
     write_uint(cells, w.wrapping_add(1), width, val)
 }
 
@@ -278,15 +258,11 @@ fn write_output(cells: &mut [u8], w: u32, width: u32, output: Output) -> Result<
         Output::Word(x) => write_uint(cells, w, width, x),
         Output::Tagged(b, x) => write_tagged(cells, w, width, b, x),
         Output::Pair(x, y) => {
-            if let Err(e) = write_uint(cells, w, width, x) {
-                return Err(e);
-            }
+            checked!(write_uint(cells, w, width, x));
             write_uint(cells, w.wrapping_add(width), width, y)
         }
         Output::Sequence(b, x) => {
-            if let Err(e) = write_bit(cells, w, 1) {
-                return Err(e);
-            }
+            checked!(write_bit(cells, w, 1));
             write_tagged(cells, w.wrapping_add(1), 16, b, x)
         }
         // The other 17 cells are padding, including when the ranges overlap.
@@ -309,17 +285,12 @@ pub(super) fn exec_word_jet(
     w: u32,
 ) -> Result<(), JetError> {
     let (carry, start, n) = if has_carry(op) {
-        match read_bit(cells, r) {
-            Ok(b) => (b == 1, r.wrapping_add(1), bits.wrapping_sub(1)),
-            Err(e) => return Err(e),
-        }
+        let b = checked!(b: read_bit(cells, r));
+        (b == 1, r.wrapping_add(1), bits.wrapping_sub(1))
     } else {
         (false, r, bits)
     };
-    let words = match read_words(cells, start, width, n) {
-        Ok(v) => v,
-        Err(e) => return Err(e),
-    };
+    let words = checked!(v: read_words(cells, start, width, n));
     write_output(cells, w, width, eval(op, width, carry, words))
 }
 

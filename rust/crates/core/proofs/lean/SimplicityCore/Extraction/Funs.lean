@@ -12241,7 +12241,7 @@ def analysis.child
         ok (core.result.Result.Ok (n, nb))
 
 /-- [simplicity_core::analysis::unary]:
-    Source: 'crates/core/src/analysis.rs', lines 185:0-195:1 -/
+    Source: 'crates/core/src/analysis.rs', lines 185:0-193:1 -/
 def analysis.unary
   (t : analysis.NodeBounds) (stack : Std.U32) :
   RustM (core.result.Result analysis.NodeBounds analysis.AnalysisError)
@@ -12254,7 +12254,7 @@ def analysis.unary
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::analysis::comp]:
-    Source: 'crates/core/src/analysis.rs', lines 198:0-221:1 -/
+    Source: 'crates/core/src/analysis.rs', lines 196:0-207:1 -/
 def analysis.comp
   (s : analysis.NodeBounds) (t : analysis.NodeBounds) (mid : Std.U32) :
   RustM (core.result.Result analysis.NodeBounds analysis.AnalysisError)
@@ -12284,7 +12284,7 @@ def analysis.comp
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::analysis::case]:
-    Source: 'crates/core/src/analysis.rs', lines 224:0-234:1 -/
+    Source: 'crates/core/src/analysis.rs', lines 210:0-218:1 -/
 def analysis.case
   (s : analysis.NodeBounds) (t : analysis.NodeBounds) :
   RustM (core.result.Result analysis.NodeBounds analysis.AnalysisError)
@@ -12302,7 +12302,7 @@ def analysis.case
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::analysis::pair]:
-    Source: 'crates/core/src/analysis.rs', lines 237:0-247:1 -/
+    Source: 'crates/core/src/analysis.rs', lines 221:0-229:1 -/
 def analysis.pair
   (s : analysis.NodeBounds) (t : analysis.NodeBounds) :
   RustM (core.result.Result analysis.NodeBounds analysis.AnalysisError)
@@ -12319,7 +12319,7 @@ def analysis.pair
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::analysis::disconnect]:
-    Source: 'crates/core/src/analysis.rs', lines 251:0-288:1 -/
+    Source: 'crates/core/src/analysis.rs', lines 233:0-255:1 -/
 def analysis.disconnect
   (s : analysis.NodeBounds) (t : analysis.NodeBounds) (src : Std.U32)
   (tgt : Std.U32) (b : Std.U32) :
@@ -12411,7 +12411,7 @@ def analysis.disconnect
 @[global_simps, irreducible] def node.OP_IDEN : Std.U32 := 0#u32
 
 /-- [simplicity_core::analysis::node_bounds_step]:
-    Source: 'crates/core/src/analysis.rs', lines 292:0-383:1
+    Source: 'crates/core/src/analysis.rs', lines 259:0-323:1
     Visibility: public -/
 def analysis.node_bounds_step
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
@@ -12764,7 +12764,7 @@ def analysis.node_bounds_step
                                       analysis.AnalysisError.InvalidOp)
 
 /-- [simplicity_core::analysis::compute_bounds_into]: loop body 0:
-    Source: 'crates/core/src/analysis.rs', lines 401:4-416:5
+    Source: 'crates/core/src/analysis.rs', lines 341:4-356:5
     Visibility: public -/
 @[rust_loop_body]
 def analysis.compute_bounds_into_loop.body
@@ -12793,7 +12793,7 @@ def analysis.compute_bounds_into_loop.body
   else ok (done (core.result.Result.Ok (), bounds))
 
 /-- [simplicity_core::analysis::compute_bounds_into]: loop 0:
-    Source: 'crates/core/src/analysis.rs', lines 401:4-416:5
+    Source: 'crates/core/src/analysis.rs', lines 341:4-356:5
     Visibility: public -/
 @[rust_loop]
 def analysis.compute_bounds_into_loop
@@ -12809,7 +12809,7 @@ def analysis.compute_bounds_into_loop
     (bounds, i)
 
 /-- [simplicity_core::analysis::compute_bounds_into]:
-    Source: 'crates/core/src/analysis.rs', lines 388:0-418:1
+    Source: 'crates/core/src/analysis.rs', lines 328:0-358:1
     Visibility: public -/
 def analysis.compute_bounds_into
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
@@ -12835,7 +12835,7 @@ def analysis.compute_bounds_into
           bounds 0#usize
 
 /-- [simplicity_core::analysis::total_cells]:
-    Source: 'crates/core/src/analysis.rs', lines 422:0-440:1
+    Source: 'crates/core/src/analysis.rs', lines 362:0-380:1
     Visibility: public -/
 def analysis.total_cells
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (node1 : node.Node)
@@ -12856,7 +12856,7 @@ def analysis.total_cells
   | core.result.Result.Err _ => ok r
 
 /-- [simplicity_core::analysis::total_frames]:
-    Source: 'crates/core/src/analysis.rs', lines 444:0-446:1
+    Source: 'crates/core/src/analysis.rs', lines 384:0-386:1
     Visibility: public -/
 def analysis.total_frames
   (b : analysis.NodeBounds) :
@@ -12865,7 +12865,7 @@ def analysis.total_frames
   analysis.add analysis.IO_EXTRA_FRAMES b.extra_frames
 
 /-- [simplicity_core::analysis::is_consensus_cost_valid]:
-    Source: 'crates/core/src/analysis.rs', lines 450:0-452:1
+    Source: 'crates/core/src/analysis.rs', lines 390:0-392:1
     Visibility: public -/
 def analysis.is_consensus_cost_valid (cost : Std.U32) : RustM Bool := do
   ok (cost <= analysis.CONSENSUS_MAX_COST)
@@ -13318,7 +13318,7 @@ def bit_machine.with_cursor
   ok { f with cursor, _pad := 0#u32 }
 
 /-- [simplicity_core::bit_machine::write_bit]:
-    Source: 'crates/core/src/bit_machine.rs', lines 305:0-323:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 305:0-315:1 -/
 def bit_machine.write_bit
   (cells : Slice Std.U8) (write_frames : Slice bit_machine.Frame)
   (regs : bit_machine.Regs) (bit : Std.U8) :
@@ -13345,7 +13345,7 @@ def bit_machine.write_bit
     ok (core.result.Result.Err e, cells, write_frames)
 
 /-- [simplicity_core::bit_machine::skip]:
-    Source: 'crates/core/src/bit_machine.rs', lines 326:0-335:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 318:0-322:1 -/
 def bit_machine.skip
   (write_frames : Slice bit_machine.Frame) (regs : bit_machine.Regs)
   (n : Std.U32) :
@@ -13364,7 +13364,7 @@ def bit_machine.skip
   | core.result.Result.Err e => ok (core.result.Result.Err e, write_frames)
 
 /-- [simplicity_core::bit_machine::copy]:
-    Source: 'crates/core/src/bit_machine.rs', lines 339:0-365:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 326:0-339:1 -/
 def bit_machine.copy
   (cells : Slice Std.U8) (read_frames : Slice bit_machine.Frame)
   (write_frames : Slice bit_machine.Frame) (regs : bit_machine.Regs)
@@ -13402,7 +13402,7 @@ def bit_machine.copy
     ok (core.result.Result.Err e, cells, write_frames)
 
 /-- [simplicity_core::bit_machine::write_buf]:
-    Source: 'crates/core/src/bit_machine.rs', lines 369:0-389:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 343:0-355:1 -/
 def bit_machine.write_buf
   (cells : Slice Std.U8) (write_frames : Slice bit_machine.Frame)
   (regs : bit_machine.Regs) (buf : Slice Std.U8) (off : Std.U32) (n : Std.U32)
@@ -13430,7 +13430,7 @@ def bit_machine.write_buf
     ok (core.result.Result.Err e, cells, write_frames)
 
 /-- [simplicity_core::bit_machine::fwd]:
-    Source: 'crates/core/src/bit_machine.rs', lines 392:0-401:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 358:0-362:1 -/
 def bit_machine.fwd
   (read_frames : Slice bit_machine.Frame) (regs : bit_machine.Regs)
   (n : Std.U32) :
@@ -13449,7 +13449,7 @@ def bit_machine.fwd
   | core.result.Result.Err e => ok (core.result.Result.Err e, read_frames)
 
 /-- [simplicity_core::bit_machine::back]:
-    Source: 'crates/core/src/bit_machine.rs', lines 404:0-419:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 365:0-377:1 -/
 def bit_machine.back
   (read_frames : Slice bit_machine.Frame) (regs : bit_machine.Regs)
   (n : Std.U32) :
@@ -13475,7 +13475,7 @@ def bit_machine.back
   | core.result.Result.Err e => ok (core.result.Result.Err e, read_frames)
 
 /-- [simplicity_core::bit_machine::new_frame]:
-    Source: 'crates/core/src/bit_machine.rs', lines 422:0-461:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 380:0-416:1 -/
 def bit_machine.new_frame
   (cells_len : Std.Usize) (read_cap : Std.Usize)
   (write_frames : Slice bit_machine.Frame) (regs : bit_machine.Regs)
@@ -13534,7 +13534,7 @@ def bit_machine.new_frame
             write_frames, regs)
 
 /-- [simplicity_core::bit_machine::move_frame]:
-    Source: 'crates/core/src/bit_machine.rs', lines 465:0-492:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 420:0-441:1 -/
 def bit_machine.move_frame
   (read_frames : Slice bit_machine.Frame)
   (write_frames : Slice bit_machine.Frame) (regs : bit_machine.Regs) :
@@ -13575,7 +13575,7 @@ def bit_machine.move_frame
       ok (core.result.Result.Err e, read_frames, regs)
 
 /-- [simplicity_core::bit_machine::drop_frame]:
-    Source: 'crates/core/src/bit_machine.rs', lines 496:0-510:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 445:0-456:1 -/
 def bit_machine.drop_frame
   (read_frames : Slice bit_machine.Frame) (regs : bit_machine.Regs) :
   RustM ((core.result.Result Unit bit_machine.ExecError) × bit_machine.Regs)
@@ -13598,7 +13598,7 @@ def bit_machine.drop_frame
     | core.result.Result.Err e => ok (core.result.Result.Err e, regs)
 
 /-- [simplicity_core::bit_machine::push]:
-    Source: 'crates/core/src/bit_machine.rs', lines 513:0-525:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 459:0-468:1 -/
 def bit_machine.push
   (call_stack : Slice bit_machine.CallStep) (regs : bit_machine.Regs)
   (tag : Std.U32) (arg : Std.U32) :
@@ -13621,7 +13621,7 @@ def bit_machine.push
   | core.result.Result.Err e => ok (core.result.Result.Err e, call_stack, regs)
 
 /-- [simplicity_core::bit_machine::node_at]:
-    Source: 'crates/core/src/bit_machine.rs', lines 528:0-537:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 471:0-480:1 -/
 def bit_machine.node_at
   (nodes : Slice node.Node) (node_len : Std.Usize) (idx : Std.U32) :
   RustM (core.result.Result node.Node bit_machine.ExecError)
@@ -13637,7 +13637,7 @@ def bit_machine.node_at
          ok (core.result.Result.Ok n)
 
 /-- [simplicity_core::bit_machine::ty_at]:
-    Source: 'crates/core/src/bit_machine.rs', lines 540:0-549:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 483:0-492:1 -/
 def bit_machine.ty_at
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
   RustM (core.result.Result types.TyEntry bit_machine.ExecError)
@@ -13653,7 +13653,7 @@ def bit_machine.ty_at
          ok (core.result.Result.Ok te)
 
 /-- [simplicity_core::bit_machine::ty_width]:
-    Source: 'crates/core/src/bit_machine.rs', lines 552:0-557:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 495:0-498:1 -/
 def bit_machine.ty_width
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
   RustM (core.result.Result Std.U32 bit_machine.ExecError)
@@ -13664,7 +13664,7 @@ def bit_machine.ty_width
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::bit_machine::ty_split]:
-    Source: 'crates/core/src/bit_machine.rs', lines 560:0-571:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 501:0-508:1 -/
 def bit_machine.ty_split
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32)
   (tag : Std.U32) :
@@ -13684,7 +13684,7 @@ def bit_machine.ty_split
 @[global_simps, irreducible] def types.TY_SUM : Std.U32 := 1#u32
 
 /-- [simplicity_core::bit_machine::sum_pads]:
-    Source: 'crates/core/src/bit_machine.rs', lines 574:0-589:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 511:0-517:1 -/
 def bit_machine.sum_pads
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
   RustM (core.result.Result (Std.U32 × Std.U32) bit_machine.ExecError)
@@ -13708,7 +13708,7 @@ def bit_machine.sum_pads
   | core.result.Result.Err _ => ok r
 
 /-- [simplicity_core::bit_machine::exec_inj]:
-    Source: 'crates/core/src/bit_machine.rs', lines 593:0-615:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 521:0-536:1 -/
 def bit_machine.exec_inj
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (node1 : node.Node)
   (cells : Slice Std.U8) (write_frames : Slice bit_machine.Frame)
@@ -13743,7 +13743,7 @@ def bit_machine.exec_inj
     ok (core.result.Result.Err e, cells, write_frames, call_stack, regs)
 
 /-- [simplicity_core::bit_machine::exec_drop]:
-    Source: 'crates/core/src/bit_machine.rs', lines 618:0-641:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 539:0-552:1 -/
 def bit_machine.exec_drop
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (node1 : node.Node)
   (read_frames : Slice bit_machine.Frame)
@@ -13776,7 +13776,7 @@ def bit_machine.exec_drop
     ok (core.result.Result.Err e, read_frames, call_stack, regs)
 
 /-- [simplicity_core::bit_machine::exec_comp]:
-    Source: 'crates/core/src/bit_machine.rs', lines 645:0-678:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 556:0-575:1 -/
 def bit_machine.exec_comp
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
   (node_len : Std.Usize) (node1 : node.Node) (cells_len : Std.Usize)
@@ -13826,7 +13826,7 @@ def bit_machine.exec_comp
     ok (core.result.Result.Err e, write_frames, call_stack, regs)
 
 /-- [simplicity_core::bit_machine::exec_case]:
-    Source: 'crates/core/src/bit_machine.rs', lines 682:0-732:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 579:0-613:1 -/
 def bit_machine.exec_case
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (node1 : node.Node)
   (cells : Slice Std.U8) (read_frames : Slice bit_machine.Frame)
@@ -13918,7 +13918,7 @@ def bit_machine.exec_case
     ok (core.result.Result.Err e, read_frames, call_stack, regs)
 
 /-- [simplicity_core::bit_machine::exec_disconnect]:
-    Source: 'crates/core/src/bit_machine.rs', lines 737:0-822:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 618:0-670:1 -/
 def bit_machine.exec_disconnect
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
   (roots : Slice node.NodeRoots) (node_len : Std.Usize) (node1 : node.Node)
@@ -14082,7 +14082,7 @@ def bit_machine.exec_disconnect
       regs)
 
 /-- [simplicity_core::bit_machine::jet_error]:
-    Source: 'crates/core/src/bit_machine.rs', lines 825:0-831:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 673:0-679:1 -/
 def bit_machine.jet_error
   (e : jets.JetError) : RustM bit_machine.ExecError := do
   match e with
@@ -14091,14 +14091,14 @@ def bit_machine.jet_error
   | jets.JetError.Unsupported => ok bit_machine.ExecError.UnsupportedJet
 
 /-- [simplicity_core::bit_machine::{impl core::clone::Clone for simplicity_core::bit_machine::Environment<'a>}::clone]:
-    Source: 'crates/core/src/bit_machine.rs', lines 834:9-834:14
+    Source: 'crates/core/src/bit_machine.rs', lines 682:9-682:14
     Visibility: public -/
 def bit_machine.Environment.Insts.CoreCloneClone.clone
   (self : bit_machine.Environment) : RustM bit_machine.Environment := do
   ok self
 
 /-- Trait implementation: [simplicity_core::bit_machine::{impl core::clone::Clone for simplicity_core::bit_machine::Environment<'a>}]
-    Source: 'crates/core/src/bit_machine.rs', lines 834:9-834:14 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 682:9-682:14 -/
 @[reducible]
 impl_def bit_machine.Environment.Insts.CoreCloneClone : core.clone.Clone
   bit_machine.Environment := {
@@ -14108,7 +14108,7 @@ impl_def bit_machine.Environment.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [simplicity_core::bit_machine::{impl core::marker::Copy for simplicity_core::bit_machine::Environment<'a>}]
-    Source: 'crates/core/src/bit_machine.rs', lines 834:16-834:20 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 682:16-682:20 -/
 @[reducible]
 def bit_machine.Environment.Insts.CoreMarkerCopy : core.marker.Copy
   bit_machine.Environment := {
@@ -14291,7 +14291,7 @@ def jets.catalog.CORE_JET_IN_BITS : Array Std.U32 368#usize :=
     ]
 
 /-- [simplicity_core::jets::core::core_jet_in_bits]:
-    Source: 'crates/core/src/jets/core.rs', lines 26:0-31:1
+    Source: 'crates/core/src/jets/core.rs', lines 26:0-29:1
     Visibility: public -/
 def jets.core.core_jet_in_bits
   (jet_id : Std.U32) : RustM (core.result.Result Std.U32 jets.JetError) := do
@@ -14333,7 +14333,7 @@ def jets.catalog.network_in_bits
     | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::jets::elements::elements_jet_in_bits]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1435:0-1437:1
+    Source: 'crates/core/src/jets/elements.rs', lines 1422:0-1424:1
     Visibility: public -/
 def jets.elements.elements_jet_in_bits
   (id : Std.U32) : RustM (core.result.Result Std.U32 jets.JetError) := do
@@ -14408,7 +14408,7 @@ def jets.catalog.bitcoin.EXTENSIONS : Array jets.catalog.Extension 60#usize :=
     ]
 
 /-- [simplicity_core::jets::bitcoin::bitcoin_jet_in_bits]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 620:0-622:1
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 598:0-600:1
     Visibility: public -/
 def jets.bitcoin.bitcoin_jet_in_bits
   (id : Std.U32) : RustM (core.result.Result Std.U32 jets.JetError) := do
@@ -14416,7 +14416,7 @@ def jets.bitcoin.bitcoin_jet_in_bits
   jets.catalog.network_in_bits s id
 
 /-- [simplicity_core::bit_machine::input_width]:
-    Source: 'crates/core/src/bit_machine.rs', lines 841:0-847:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 689:0-695:1 -/
 def bit_machine.input_width
   (env : bit_machine.Environment) (id : Std.U32) :
   RustM (core.result.Result Std.U32 jets.JetError)
@@ -14475,7 +14475,7 @@ def jets.catalog.CORE_JET_OUT_BITS : Array Std.U32 368#usize :=
     ]
 
 /-- [simplicity_core::jets::core::core_jet_out_bits]:
-    Source: 'crates/core/src/jets/core.rs', lines 34:0-39:1
+    Source: 'crates/core/src/jets/core.rs', lines 32:0-35:1
     Visibility: public -/
 def jets.core.core_jet_out_bits
   (jet_id : Std.U32) : RustM (core.result.Result Std.U32 jets.JetError) := do
@@ -14502,7 +14502,7 @@ def jets.catalog.network_out_bits
     | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::jets::elements::elements_jet_out_bits]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1439:0-1441:1
+    Source: 'crates/core/src/jets/elements.rs', lines 1426:0-1428:1
     Visibility: public -/
 def jets.elements.elements_jet_out_bits
   (id : Std.U32) : RustM (core.result.Result Std.U32 jets.JetError) := do
@@ -14510,7 +14510,7 @@ def jets.elements.elements_jet_out_bits
   jets.catalog.network_out_bits s id
 
 /-- [simplicity_core::jets::bitcoin::bitcoin_jet_out_bits]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 624:0-626:1
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 602:0-604:1
     Visibility: public -/
 def jets.bitcoin.bitcoin_jet_out_bits
   (id : Std.U32) : RustM (core.result.Result Std.U32 jets.JetError) := do
@@ -14518,7 +14518,7 @@ def jets.bitcoin.bitcoin_jet_out_bits
   jets.catalog.network_out_bits s id
 
 /-- [simplicity_core::bit_machine::output_width]:
-    Source: 'crates/core/src/bit_machine.rs', lines 849:0-855:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 697:0-703:1 -/
 def bit_machine.output_width
   (env : bit_machine.Environment) (id : Std.U32) :
   RustM (core.result.Result Std.U32 jets.JetError)
@@ -14539,7 +14539,7 @@ def jets.range_fits
   | core.option.Option.Some «end» => jets.bits_fit len «end»
 
 /-- [simplicity_core::jets::elements::extension]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1431:0-1433:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1418:0-1420:1 -/
 def jets.elements.extension
   (id : Std.U32) :
   RustM (core.result.Result jets.catalog.Extension jets.JetError)
@@ -14611,7 +14611,7 @@ def jets.write_u32
     else ok (core.result.Result.Err jets.JetError.OutOfBounds, cells)
 
 /-- [simplicity_core::jets::word::write_uint]: loop body 0:
-    Source: 'crates/core/src/jets/word.rs', lines 48:4-55:5
+    Source: 'crates/core/src/jets/word.rs', lines 41:4-48:5
     Visibility: public -/
 @[rust_loop_body]
 def jets.word.write_uint_loop.body
@@ -14633,7 +14633,7 @@ def jets.word.write_uint_loop.body
   else ok (done (core.result.Result.Ok (), cells))
 
 /-- [simplicity_core::jets::word::write_uint]: loop 0:
-    Source: 'crates/core/src/jets/word.rs', lines 48:4-55:5
+    Source: 'crates/core/src/jets/word.rs', lines 41:4-48:5
     Visibility: public -/
 @[rust_loop]
 def jets.word.write_uint_loop
@@ -14646,7 +14646,7 @@ def jets.word.write_uint_loop
     (cells, left, v)
 
 /-- [simplicity_core::jets::word::write_uint]:
-    Source: 'crates/core/src/jets/word.rs', lines 35:0-57:1
+    Source: 'crates/core/src/jets/word.rs', lines 28:0-50:1
     Visibility: public -/
 def jets.word.write_uint
   (cells : Slice Std.U8) (pos : Std.U32) (width : Std.U32) (val : Std.U64) :
@@ -14729,7 +14729,7 @@ def jets.read_u32
   jets.read_be cells pos 32#u32
 
 /-- [simplicity_core::jets::word::read_uint]:
-    Source: 'crates/core/src/jets/word.rs', lines 13:0-32:1
+    Source: 'crates/core/src/jets/word.rs', lines 13:0-25:1
     Visibility: public -/
 def jets.word.read_uint
   (cells : Slice Std.U8) (pos : Std.U32) (width : Std.U32) :
@@ -14812,7 +14812,7 @@ def jets.write_u32s_8
   else ok (core.result.Result.Err jets.JetError.OutOfBounds, cells)
 
 /-- [simplicity_core::jets::ctx8::write_chunk]: loop body 0:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 97:4-107:1 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 83:10-85:55 -/
 @[rust_loop_body]
 def jets.ctx8.write_chunk_loop.body
   (block : Array Std.U8 64#usize) (cells : Slice Std.U8) (pos : Std.U32)
@@ -14837,7 +14837,7 @@ def jets.ctx8.write_chunk_loop.body
   else ok (done (core.result.Result.Ok (), cells))
 
 /-- [simplicity_core::jets::ctx8::write_chunk]: loop 0:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 97:4-107:1 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 83:10-85:55 -/
 @[rust_loop]
 def jets.ctx8.write_chunk_loop
   (cells : Slice Std.U8) (pos : Std.U32) (block : Array Std.U8 64#usize)
@@ -14850,7 +14850,7 @@ def jets.ctx8.write_chunk_loop
     (cells, pos, off, n)
 
 /-- [simplicity_core::jets::ctx8::write_chunk]:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 90:0-107:1 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 76:0-91:1 -/
 @[reducible]
 def jets.ctx8.write_chunk
   (cells : Slice Std.U8) (pos : Std.U32) (block : Array Std.U8 64#usize)
@@ -14860,7 +14860,7 @@ def jets.ctx8.write_chunk
   jets.ctx8.write_chunk_loop cells pos block off n
 
 /-- [simplicity_core::jets::ctx8::write_ctx8]: loop body 0:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 113:4-132:1 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 97:4-108:58 -/
 @[rust_loop_body]
 def jets.ctx8.write_ctx8_loop.body
   (ctx : jets.ctx8.Sha256Ctx8) (cells : Slice Std.U8) (pos : Std.U32)
@@ -14910,7 +14910,7 @@ def jets.ctx8.write_ctx8_loop.body
     | core.result.Result.Err _ => ok (done (r, cells1))
 
 /-- [simplicity_core::jets::ctx8::write_ctx8]: loop 0:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 113:4-132:1 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 97:4-108:58 -/
 @[rust_loop]
 def jets.ctx8.write_ctx8_loop
   (cells : Slice Std.U8) (ctx : jets.ctx8.Sha256Ctx8) (pos : Std.U32)
@@ -14923,7 +14923,7 @@ def jets.ctx8.write_ctx8_loop
     (cells, pos, off, chunk)
 
 /-- [simplicity_core::jets::ctx8::write_ctx8]:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 109:0-132:1 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 93:0-110:1 -/
 @[reducible]
 def jets.ctx8.write_ctx8
   (cells : Slice Std.U8) (w : Std.U32) (ctx : jets.ctx8.Sha256Ctx8) :
@@ -14932,7 +14932,7 @@ def jets.ctx8.write_ctx8
   jets.ctx8.write_ctx8_loop cells ctx w 0#u32 32#u32
 
 /-- [simplicity_core::jets::tx::publish_ctx8]:
-    Source: 'crates/core/src/jets/tx.rs', lines 274:0-280:1 -/
+    Source: 'crates/core/src/jets/tx.rs', lines 270:0-276:1 -/
 def jets.tx.publish_ctx8
   (cells : Slice Std.U8) (w : Std.U32) (ctx : jets.ctx8.Sha256Ctx8) :
   RustM ((core.result.Result Unit jets.JetError) × (Slice Std.U8))
@@ -15047,7 +15047,7 @@ def jets.read_u32s_8
   else ok (core.result.Result.Err jets.JetError.OutOfBounds)
 
 /-- [simplicity_core::jets::tx::read_hash]:
-    Source: 'crates/core/src/jets/tx.rs', lines 252:0-257:1 -/
+    Source: 'crates/core/src/jets/tx.rs', lines 252:0-255:1 -/
 def jets.tx.read_hash
   (cells : Slice Std.U8) (r : Std.U32) :
   RustM (core.result.Result (Array Std.U8 32#usize) jets.JetError)
@@ -15401,7 +15401,7 @@ def jets.tx.append_opt
     jets.tx.ctx8_append_bytes ctx s
 
 /-- [simplicity_core::jets::ctx8::add_n]: loop body 0:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 24:4-40:1 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 24:10-25:53 -/
 @[rust_loop_body]
 def jets.ctx8.add_n_loop.body
   (cells : Slice Std.U8) (a : Array Std.U32 8#usize)
@@ -15438,7 +15438,7 @@ def jets.ctx8.add_n_loop.body
   else ok (done (core.result.Result.Ok (), a, a1, i))
 
 /-- [simplicity_core::jets::ctx8::add_n]: loop 0:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 24:4-40:1 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 24:10-25:53 -/
 @[rust_loop]
 def jets.ctx8.add_n_loop
   (a : Array Std.U32 8#usize) (a1 : Array Std.U8 64#usize) (i : Std.U64)
@@ -15452,7 +15452,7 @@ def jets.ctx8.add_n_loop
     (a, a1, i, pos, n)
 
 /-- [simplicity_core::jets::ctx8::add_n]:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 19:0-40:1 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 19:0-37:1 -/
 def jets.ctx8.add_n
   (ctx : jets.ctx8.Sha256Ctx8) (cells : Slice Std.U8) (pos : Std.U32)
   (n : Std.U32) :
@@ -15469,7 +15469,7 @@ def jets.ctx8.add_n
     ok (r, { h := a, block := a1, bytes := i3 })
 
 /-- [simplicity_core::jets::ctx8::add_buffer]: loop body 0:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 50:4-65:1 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 47:4-59:1 -/
 @[rust_loop_body]
 def jets.ctx8.add_buffer_loop.body
   (cells : Slice Std.U8) (ctx : jets.ctx8.Sha256Ctx8) (pos : Std.U32)
@@ -15502,7 +15502,7 @@ def jets.ctx8.add_buffer_loop.body
   else ok (done (core.result.Result.Ok (), ctx))
 
 /-- [simplicity_core::jets::ctx8::add_buffer]: loop 0:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 50:4-65:1 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 47:4-59:1 -/
 @[rust_loop]
 def jets.ctx8.add_buffer_loop
   (ctx : jets.ctx8.Sha256Ctx8) (cells : Slice Std.U8) (pos : Std.U32)
@@ -15515,7 +15515,7 @@ def jets.ctx8.add_buffer_loop
     (ctx, pos, chunk)
 
 /-- [simplicity_core::jets::ctx8::add_buffer]:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 44:0-65:1 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 41:0-59:1 -/
 @[reducible]
 def jets.ctx8.add_buffer
   (ctx : jets.ctx8.Sha256Ctx8) (cells : Slice Std.U8) (pos : Std.U32)
@@ -15525,7 +15525,7 @@ def jets.ctx8.add_buffer
   jets.ctx8.add_buffer_loop ctx cells pos chunk
 
 /-- [simplicity_core::jets::ctx8::read_ctx8]:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 67:0-88:1 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 61:0-74:1 -/
 def jets.ctx8.read_ctx8
   (cells : Slice Std.U8) (r : Std.U32) :
   RustM (core.result.Result jets.ctx8.Sha256Ctx8 jets.JetError)
@@ -15554,7 +15554,7 @@ def jets.ctx8.read_ctx8
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::jets::tx::annex_hash]:
-    Source: 'crates/core/src/jets/tx.rs', lines 282:0-301:1 -/
+    Source: 'crates/core/src/jets/tx.rs', lines 278:0-288:1 -/
 def jets.tx.annex_hash
   (cells : Slice Std.U8) (r : Std.U32) (w : Std.U32) :
   RustM ((core.result.Result Unit jets.JetError) × (Slice Std.U8))
@@ -15631,7 +15631,7 @@ def sha256.bytes_to_state
   sha256.bytes_to_state_loop bytes out 0#usize
 
 /-- [simplicity_core::jets::tx::write_hash]:
-    Source: 'crates/core/src/jets/tx.rs', lines 259:0-261:1 -/
+    Source: 'crates/core/src/jets/tx.rs', lines 257:0-259:1 -/
 def jets.tx.write_hash
   (cells : Slice Std.U8) (w : Std.U32) (hash : Array Std.U8 32#usize) :
   RustM ((core.result.Result Unit jets.JetError) × (Slice Std.U8))
@@ -15651,7 +15651,7 @@ def jets.elements.LBTC_ASSET : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::elements::cached_hash]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1292:0-1326:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1278:0-1312:1 -/
 def jets.elements.cached_hash
   (id : Std.U32) (run : jets.elements.ElementsRun) :
   RustM (core.result.Result (Array Std.U8 32#usize) jets.JetError)
@@ -15741,7 +15741,7 @@ def jets.tx.check_lock_height
   jets.tx.check_lock x i
 
 /-- [simplicity_core::jets::elements::scalar]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1263:0-1290:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1249:0-1276:1 -/
 def jets.elements.scalar
   (id : Std.U32) (cells : Slice Std.U8) (w : Std.U32) (x : Std.U32)
   (run : jets.elements.ElementsRun) :
@@ -15800,7 +15800,7 @@ def jets.elements.scalar
   | _ => ok (core.result.Result.Err jets.JetError.Unsupported, cells)
 
 /-- [simplicity_core::jets::elements::write_pair]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1074:0-1077:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1060:0-1063:1 -/
 def jets.elements.write_pair
   (cells : Slice Std.U8) (w : Std.U32) (n : Std.U8) :
   RustM ((core.result.Result Unit jets.JetError) × (Slice Std.U8))
@@ -15814,7 +15814,7 @@ def jets.elements.write_pair
   | core.result.Result.Err _ => ok (r, cells1)
 
 /-- [simplicity_core::jets::elements::write_conf]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1079:0-1096:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1065:0-1082:1 -/
 def jets.elements.write_conf
   (cells : Slice Std.U8) (w : Std.U32) (conf : jets.elements.Confidential) :
   RustM ((core.result.Result Unit jets.JetError) × (Slice Std.U8))
@@ -15845,7 +15845,7 @@ def jets.elements.write_conf
     | core.result.Result.Err _ => ok (r, cells1)
 
 /-- [simplicity_core::jets::elements::write_amount]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1098:0-1107:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1084:0-1093:1 -/
 def jets.elements.write_amount
   (cells : Slice Std.U8) (w : Std.U32) (amt : jets.elements.Amount) :
   RustM ((core.result.Result Unit jets.JetError) × (Slice Std.U8))
@@ -15864,7 +15864,7 @@ def jets.elements.write_amount
     jets.elements.write_conf cells w (jets.elements.Confidential.Blinded odd x)
 
 /-- [simplicity_core::jets::elements::write_value]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1109:0-1112:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1095:0-1098:1 -/
 def jets.elements.write_value
   (cells : Slice Std.U8) (w : Std.U32) (asset : jets.elements.Confidential)
   (amt : jets.elements.Amount) :
@@ -16038,7 +16038,7 @@ def jets.elements.explicit_asset
   | jets.elements.Confidential.Blinded _ _ => ok false
 
 /-- [simplicity_core::jets::elements::write_output]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1201:0-1222:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1187:0-1208:1 -/
 def jets.elements.write_output
   (id : Std.U32) (cells : Slice Std.U8) (w : Std.U32)
   (o : jets.elements.ElementsOutputView) :
@@ -16085,7 +16085,7 @@ def jets.elements.write_output
   | _ => ok (core.result.Result.Err jets.JetError.Unsupported, cells)
 
 /-- [simplicity_core::jets::elements::write_datum]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1166:0-1199:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1152:0-1185:1 -/
 def jets.elements.write_datum
   (cells : Slice Std.U8) (w : Std.U32) (o : jets.elements.ElementsOutputView)
   (data : Slice jets.elements.Datum) (j : Std.Usize) :
@@ -16156,7 +16156,7 @@ def jets.elements.write_datum
   else jets.write_bit cells w 0#u8
 
 /-- [simplicity_core::jets::tx::write_opt]:
-    Source: 'crates/core/src/jets/tx.rs', lines 263:0-272:1 -/
+    Source: 'crates/core/src/jets/tx.rs', lines 261:0-268:1 -/
 def jets.tx.write_opt
   (cells : Slice Std.U8) (w : Std.U32) (hash : jets.tx.OptHash) :
   RustM ((core.result.Result Unit jets.JetError) × (Slice Std.U8))
@@ -16228,7 +16228,7 @@ def jets.elements.issuance_hash
   jets.tx.finish ctx4
 
 /-- [simplicity_core::jets::elements::write_issuance]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1114:0-1142:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1100:0-1128:1 -/
 def jets.elements.write_issuance
   (id : Std.U32) (cells : Slice Std.U8) (w : Std.U32)
   (x : jets.elements.Issuance) :
@@ -16316,7 +16316,7 @@ def jets.elements.input_hash
   jets.tx.finish ctx3
 
 /-- [simplicity_core::jets::elements::write_input]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1144:0-1162:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1130:0-1148:1 -/
 def jets.elements.write_input
   (id : Std.U32) (cells : Slice Std.U8) (w : Std.U32)
   (row : jets.elements.ElementsInputView) :
@@ -16352,7 +16352,7 @@ def jets.elements.write_input
 def jets.catalog.elements.JET_OUTPUT_NULL_DATUM : Std.U32 := 431#u32
 
 /-- [simplicity_core::jets::elements::indexed]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1224:0-1261:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1210:0-1247:1 -/
 def jets.elements.indexed
   (id : Std.U32) (cells : Slice Std.U8) (w : Std.U32)
   (run : jets.elements.ElementsRun) (i : Std.Usize) (j : Std.Usize) :
@@ -17977,7 +17977,7 @@ def jets.elements.TAPLEAF_MIDSTATE : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::jets::elements::build_hash]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1049:0-1072:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1035:0-1058:1 -/
 def jets.elements.build_hash
   (id : Std.U32) (cells : Slice Std.U8) (r : Std.U32) :
   RustM (core.result.Result (Array Std.U8 32#usize) jets.JetError)
@@ -18031,7 +18031,7 @@ def jets.elements.build_hash
   | core.result.Result.Err _ => ok r1
 
 /-- [simplicity_core::jets::elements::read_amount]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1006:0-1017:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 992:0-1003:1 -/
 def jets.elements.read_amount
   (cells : Slice Std.U8) (r : Std.U32) :
   RustM (core.result.Result jets.elements.Amount jets.JetError)
@@ -18063,7 +18063,7 @@ def jets.elements.read_amount
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::jets::elements::read_conf]:
-    Source: 'crates/core/src/jets/elements.rs', lines 995:0-1004:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 981:0-990:1 -/
 def jets.elements.read_conf
   (cells : Slice Std.U8) (r : Std.U32) :
   RustM (core.result.Result jets.elements.Confidential jets.JetError)
@@ -18091,7 +18091,7 @@ def jets.elements.read_conf
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::jets::elements::update_context]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1019:0-1047:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1005:0-1033:1 -/
 def jets.elements.update_context
   (id : Std.U32) (cells : Slice Std.U8) (r : Std.U32) (w : Std.U32) :
   RustM ((core.result.Result Unit jets.JetError) × (Slice Std.U8))
@@ -18341,7 +18341,7 @@ def jets.catalog.in_group
   else ok false
 
 /-- [simplicity_core::jets::elements::execute]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1328:0-1397:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1315:0-1384:1 -/
 def jets.elements.execute
   (id : Std.U32) (d : jets.catalog.Extension) (cells : Slice Std.U8)
   (r : Std.U32) (w : Std.U32) (run : jets.elements.ElementsRun) :
@@ -18474,7 +18474,7 @@ def jets.elements.execute
                               ok (core.result.Result.Err e, cells)
 
 /-- [simplicity_core::jets::word::has_carry]:
-    Source: 'crates/core/src/jets/word.rs', lines 297:0-300:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 273:0-276:1 -/
 def jets.word.has_carry (op : jets.catalog.WordOp) : RustM Bool := do
   match op with
   | jets.catalog.WordOp.Add => ok false
@@ -18517,14 +18517,14 @@ def jets.word.has_carry (op : jets.catalog.WordOp) : RustM Bool := do
   | jets.catalog.WordOp.Some => ok false
 
 /-- [simplicity_core::jets::word::bit_of]:
-    Source: 'crates/core/src/jets/word.rs', lines 264:0-266:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 246:0-248:1 -/
 def jets.word.bit_of (b : Bool) : RustM Std.U8 := do
   if b
   then ok 1#u8
   else ok 0#u8
 
 /-- [simplicity_core::jets::word::write_tagged]:
-    Source: 'crates/core/src/jets/word.rs', lines 268:0-273:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 250:0-253:1 -/
 def jets.word.write_tagged
   (cells : Slice Std.U8) (w : Std.U32) (width : Std.U32) (tag : Bool)
   (val : Std.U64) :
@@ -18539,7 +18539,7 @@ def jets.word.write_tagged
   | core.result.Result.Err _ => ok (r, cells1)
 
 /-- [simplicity_core::jets::word::write_output]:
-    Source: 'crates/core/src/jets/word.rs', lines 275:0-295:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 255:0-271:1 -/
 def jets.word.write_output
   (cells : Slice Std.U8) (w : Std.U32) (width : Std.U32)
   (output : jets.word.Output) :
@@ -18568,7 +18568,7 @@ def jets.word.write_output
   | jets.word.Output.Disabled => jets.write_bit cells w 0#u8
 
 /-- [simplicity_core::jets::word::read_words]:
-    Source: 'crates/core/src/jets/word.rs', lines 225:0-262:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 218:0-244:1 -/
 def jets.word.read_words
   (cells : Slice Std.U8) (r : Std.U32) (width : Std.U32) (bits : Std.U32) :
   RustM (core.result.Result (Std.U64 × Std.U64 × Std.U64 × Std.U64)
@@ -18610,7 +18610,7 @@ def jets.word.read_words
     | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::jets::word::mul_u64_wide]:
-    Source: 'crates/core/src/jets/word.rs', lines 69:0-81:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 62:0-74:1 -/
 def jets.word.mul_u64_wide
   (x : Std.U64) (y : Std.U64) : RustM (Std.U64 × Std.U64) := do
   let a ← x >>> 32#u32
@@ -18635,7 +18635,7 @@ def jets.word.mul_u64_wide
   ok (hi, i10)
 
 /-- [simplicity_core::jets::word::multiply]:
-    Source: 'crates/core/src/jets/word.rs', lines 153:0-165:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 146:0-158:1 -/
 def jets.word.multiply
   (width : Std.U32) (x : Std.U64) (y : Std.U64) (z : Std.U64) (t : Std.U64) :
   RustM jets.word.Output
@@ -18662,12 +18662,12 @@ def jets.word.multiply
     ok (jets.word.Output.Pair i2 p)
 
 /-- [simplicity_core::jets::word::less]:
-    Source: 'crates/core/src/jets/word.rs', lines 135:0-137:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 128:0-130:1 -/
 def jets.word.less (x : Std.U64) (y : Std.U64) : RustM Bool := do
   ok (x < y)
 
 /-- [simplicity_core::jets::word::subtract]:
-    Source: 'crates/core/src/jets/word.rs', lines 146:0-151:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 139:0-144:1 -/
 def jets.word.subtract
   (x : Std.U64) (y : Std.U64) (borrow : Bool) : RustM jets.word.Output := do
   let s ← core.num.U64.wrapping_sub x y
@@ -18681,7 +18681,7 @@ def jets.word.subtract
   ok (jets.word.Output.Tagged b1 i)
 
 /-- [simplicity_core::jets::word::add]:
-    Source: 'crates/core/src/jets/word.rs', lines 139:0-144:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 132:0-137:1 -/
 def jets.word.add
   (mask : Std.U64) (x : Std.U64) (y : Std.U64) (carry : Bool) :
   RustM jets.word.Output
@@ -18701,21 +18701,21 @@ def jets.word.add
   ok (jets.word.Output.Tagged b i1)
 
 /-- [simplicity_core::jets::word::max]:
-    Source: 'crates/core/src/jets/word.rs', lines 120:0-122:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 113:0-115:1 -/
 def jets.word.max (x : Std.U64) (y : Std.U64) : RustM Std.U64 := do
   if x < y
   then ok y
   else ok x
 
 /-- [simplicity_core::jets::word::min]:
-    Source: 'crates/core/src/jets/word.rs', lines 116:0-118:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 109:0-111:1 -/
 def jets.word.min (x : Std.U64) (y : Std.U64) : RustM Std.U64 := do
   if x < y
   then ok x
   else ok y
 
 /-- [simplicity_core::jets::word::div_mod]:
-    Source: 'crates/core/src/jets/word.rs', lines 112:0-114:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 105:0-107:1 -/
 def jets.word.div_mod
   (x : Std.U64) (y : Std.U64) : RustM (Std.U64 × Std.U64) := do
   if y = 0#u64
@@ -18725,7 +18725,7 @@ def jets.word.div_mod
        ok (i, i1)
 
 /-- [simplicity_core::jets::word::div_mod_128_64]: loop body 0:
-    Source: 'crates/core/src/jets/word.rs', lines 95:4-104:5 -/
+    Source: 'crates/core/src/jets/word.rs', lines 88:4-97:5 -/
 @[rust_loop_body]
 def jets.word.div_mod_128_64_loop.body
   (d : Std.U64) (r : Std.U64) (q : Std.U64) (left : Std.U32) :
@@ -18758,7 +18758,7 @@ def jets.word.div_mod_128_64_loop.body
   else ok (done (q, r))
 
 /-- [simplicity_core::jets::word::div_mod_128_64]: loop 0:
-    Source: 'crates/core/src/jets/word.rs', lines 95:4-104:5 -/
+    Source: 'crates/core/src/jets/word.rs', lines 88:4-97:5 -/
 @[rust_loop]
 def jets.word.div_mod_128_64_loop
   (d : Std.U64) (r : Std.U64) (q : Std.U64) (left : Std.U32) :
@@ -18769,7 +18769,7 @@ def jets.word.div_mod_128_64_loop
     (r, q, left)
 
 /-- [simplicity_core::jets::word::div_mod_128_64]:
-    Source: 'crates/core/src/jets/word.rs', lines 85:0-106:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 78:0-99:1 -/
 def jets.word.div_mod_128_64
   (hi : Std.U64) (lo : Std.U64) (d : Std.U64) :
   RustM (Std.U64 × Std.U64)
@@ -18782,7 +18782,7 @@ def jets.word.div_mod_128_64
     else jets.word.div_mod_128_64_loop d hi lo 64#u32
 
 /-- [simplicity_core::jets::word::width_mask]:
-    Source: 'crates/core/src/jets/word.rs', lines 59:0-65:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 52:0-58:1 -/
 def jets.word.width_mask (width : Std.U32) : RustM Std.U64 := do
   if width >= 64#u32
   then ok core.num.U64.MAX
@@ -18790,7 +18790,7 @@ def jets.word.width_mask (width : Std.U32) : RustM Std.U64 := do
        core.num.U64.wrapping_sub i 1#u64
 
 /-- [simplicity_core::jets::word::eval]:
-    Source: 'crates/core/src/jets/word.rs', lines 167:0-221:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 160:0-214:1 -/
 def jets.word.eval
   (op : jets.catalog.WordOp) (width : Std.U32) (carry : Bool)
   (words : (Std.U64 × Std.U64 × Std.U64 × Std.U64)) :
@@ -18888,7 +18888,7 @@ def jets.word.eval
   | jets.catalog.WordOp.Some => ok (jets.word.Output.Bit (x != 0#u64))
 
 /-- [simplicity_core::jets::word::exec_word_jet]:
-    Source: 'crates/core/src/jets/word.rs', lines 303:0-324:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 279:0-295:1 -/
 def jets.word.exec_word_jet
   (op : jets.catalog.WordOp) (width : Std.U32) (bits : Std.U32)
   (cells : Slice Std.U8) (r : Std.U32) (w : Std.U32) :
@@ -18918,7 +18918,7 @@ def jets.word.exec_word_jet
     | core.result.Result.Err e => ok (core.result.Result.Err e, cells)
 
 /-- [simplicity_core::jets::window::exec_eq_256]: loop body 0:
-    Source: 'crates/core/src/jets/window.rs', lines 149:4-152:5 -/
+    Source: 'crates/core/src/jets/window.rs', lines 122:4-125:5 -/
 @[rust_loop_body]
 def jets.window.exec_eq_256_loop.body
   (x : Array Std.U32 8#usize) (y : Array Std.U32 8#usize) (diff : Std.U32)
@@ -18936,7 +18936,7 @@ def jets.window.exec_eq_256_loop.body
   else ok (done diff)
 
 /-- [simplicity_core::jets::window::exec_eq_256]: loop 0:
-    Source: 'crates/core/src/jets/window.rs', lines 149:4-152:5 -/
+    Source: 'crates/core/src/jets/window.rs', lines 122:4-125:5 -/
 @[rust_loop]
 def jets.window.exec_eq_256_loop
   (x : Array Std.U32 8#usize) (y : Array Std.U32 8#usize) (diff : Std.U32)
@@ -18948,7 +18948,7 @@ def jets.window.exec_eq_256_loop
     (diff, i)
 
 /-- [simplicity_core::jets::window::exec_eq_256]:
-    Source: 'crates/core/src/jets/window.rs', lines 138:0-154:1 -/
+    Source: 'crates/core/src/jets/window.rs', lines 117:0-127:1 -/
 def jets.window.exec_eq_256
   (cells : Slice Std.U8) (r : Std.U32) (w : Std.U32) :
   RustM ((core.result.Result Unit jets.JetError) × (Slice Std.U8))
@@ -18968,7 +18968,7 @@ def jets.window.exec_eq_256
   | core.result.Result.Err e => ok (core.result.Result.Err e, cells)
 
 /-- [simplicity_core::jets::window::shift]:
-    Source: 'crates/core/src/jets/window.rs', lines 79:0-108:1 -/
+    Source: 'crates/core/src/jets/window.rs', lines 66:0-95:1 -/
 def jets.window.shift
   (op : jets.catalog.ShiftOp) (width : Std.U32) (count : Std.U32) (x : Std.U64)
   (fill : Bool) :
@@ -19033,7 +19033,7 @@ def jets.window.shift
           ok (shifted ^^^ x1)
 
 /-- [simplicity_core::jets::window::exec_shift]:
-    Source: 'crates/core/src/jets/window.rs', lines 110:0-136:1 -/
+    Source: 'crates/core/src/jets/window.rs', lines 97:0-115:1 -/
 def jets.window.exec_shift
   (op : jets.catalog.ShiftOp) (width : Std.U32) (cells : Slice Std.U8)
   (r : Std.U32) (w : Std.U32) :
@@ -19085,7 +19085,7 @@ def jets.window.exec_shift
     | core.result.Result.Err e => ok (core.result.Result.Err e, cells)
 
 /-- [simplicity_core::jets::window::layout]:
-    Source: 'crates/core/src/jets/window.rs', lines 27:0-56:1 -/
+    Source: 'crates/core/src/jets/window.rs', lines 22:0-48:1 -/
 def jets.window.layout
   (op : jets.catalog.WindowOp) (input : Std.U32) (output : Std.U32)
   (cells : Slice Std.U8) (r : Std.U32) :
@@ -19127,7 +19127,7 @@ def jets.window.layout
     | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::jets::window::copy]: loop body 0:
-    Source: 'crates/core/src/jets/window.rs', lines 12:4-23:1 -/
+    Source: 'crates/core/src/jets/window.rs', lines 12:4-18:1 -/
 @[rust_loop_body]
 def jets.window.copy_loop.body
   (src : Slice Std.U8) (r : Std.U32) (w : Std.U32) (n : Std.U32)
@@ -19151,7 +19151,7 @@ def jets.window.copy_loop.body
   else ok (done (core.result.Result.Ok (), dst))
 
 /-- [simplicity_core::jets::window::copy]: loop 0:
-    Source: 'crates/core/src/jets/window.rs', lines 12:4-23:1 -/
+    Source: 'crates/core/src/jets/window.rs', lines 12:4-18:1 -/
 @[rust_loop]
 def jets.window.copy_loop
   (src : Slice Std.U8) (r : Std.U32) (dst : Slice Std.U8) (w : Std.U32)
@@ -19163,7 +19163,7 @@ def jets.window.copy_loop
     (dst, i)
 
 /-- [simplicity_core::jets::window::copy]:
-    Source: 'crates/core/src/jets/window.rs', lines 10:0-23:1 -/
+    Source: 'crates/core/src/jets/window.rs', lines 10:0-18:1 -/
 @[reducible]
 def jets.window.copy
   (src : Slice Std.U8) (r : Std.U32) (dst : Slice Std.U8) (w : Std.U32)
@@ -19173,7 +19173,7 @@ def jets.window.copy
   jets.window.copy_loop src r dst w n 0#u32
 
 /-- [simplicity_core::jets::window::exec_window]:
-    Source: 'crates/core/src/jets/window.rs', lines 58:0-75:1 -/
+    Source: 'crates/core/src/jets/window.rs', lines 50:0-62:1 -/
 def jets.window.exec_window
   (op : jets.catalog.WindowOp) (input : Std.U32) (output : Std.U32)
   (cells : Slice Std.U8) (r : Std.U32) (w : Std.U32) :
@@ -19195,7 +19195,7 @@ def jets.window.exec_window
   | core.result.Result.Err e => ok (core.result.Result.Err e, cells)
 
 /-- [simplicity_core::jets::secp256k1_curve::verify]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 462:0-464:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 452:0-454:1 -/
 def jets.secp256k1_curve.verify
   (valid : Bool) : RustM (core.result.Result Unit jets.JetError) := do
   if valid
@@ -19203,7 +19203,7 @@ def jets.secp256k1_curve.verify
   else ok (core.result.Result.Err jets.JetError.Failed)
 
 /-- [simplicity_core::jets::secp256k1_curve::write_affine]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 442:0-445:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 432:0-435:1 -/
 def jets.secp256k1_curve.write_affine
   (cells : Slice Std.U8) (w : Std.U32)
   (p : ((Array Std.U32 8#usize) × (Array Std.U32 8#usize))) :
@@ -19220,7 +19220,7 @@ def jets.secp256k1_curve.write_affine
   | core.result.Result.Err _ => ok (r, cells1)
 
 /-- [simplicity_core::jets::secp256k1_curve::write_jacobian]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 457:0-460:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 447:0-450:1 -/
 def jets.secp256k1_curve.write_jacobian
   (cells : Slice Std.U8) (w : Std.U32) (j : jets.secp256k1_curve.Jacobian) :
   RustM ((core.result.Result Unit jets.JetError) × (Slice Std.U8))
@@ -19235,7 +19235,7 @@ def jets.secp256k1_curve.write_jacobian
   | core.result.Result.Err _ => ok (r, cells1)
 
 /-- [simplicity_core::jets::secp256k1_curve::write_optional]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 447:0-455:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 437:0-445:1 -/
 def jets.secp256k1_curve.write_optional
   (cells : Slice Std.U8) (w : Std.U32)
   (point : core.option.Option ((Array Std.U32 8#usize) × (Array Std.U32
@@ -19253,7 +19253,7 @@ def jets.secp256k1_curve.write_optional
     | core.result.Result.Err _ => ok (r, cells1)
 
 /-- [simplicity_core::jets::secp256k1_curve::raw]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 415:0-417:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 405:0-407:1 -/
 def jets.secp256k1_curve.raw
   (cells : Slice Std.U8) (r : Std.U32) :
   RustM (core.result.Result (Array Std.U32 8#usize) jets.JetError)
@@ -19266,7 +19266,7 @@ def jets.secp256k1_curve.raw
   | core.result.Result.Err _ => ok r1
 
 /-- [simplicity_core::jets::secp256k1_curve::field]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 419:0-421:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 409:0-411:1 -/
 def jets.secp256k1_curve.field
   (cells : Slice Std.U8) (r : Std.U32) :
   RustM (core.result.Result (Array Std.U32 8#usize) jets.JetError)
@@ -19279,7 +19279,7 @@ def jets.secp256k1_curve.field
   | core.result.Result.Err _ => ok r1
 
 /-- [simplicity_core::jets::secp256k1_curve::compressed]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 437:0-440:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 427:0-430:1 -/
 def jets.secp256k1_curve.compressed
   (cells : Slice Std.U8) (r : Std.U32) :
   RustM (core.result.Result (core.option.Option ((Array Std.U32 8#usize) ×
@@ -19298,7 +19298,7 @@ def jets.secp256k1_curve.compressed
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::jets::secp256k1_curve::affine]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 423:0-428:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 413:0-418:1 -/
 def jets.secp256k1_curve.affine
   (cells : Slice Std.U8) (r : Std.U32) :
   RustM (core.result.Result ((Array Std.U32 8#usize) × (Array Std.U32
@@ -19316,7 +19316,7 @@ def jets.secp256k1_curve.affine
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::jets::secp256k1_curve::jacobian]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 430:0-435:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 420:0-425:1 -/
 def jets.secp256k1_curve.jacobian
   (cells : Slice Std.U8) (r : Std.U32) :
   RustM (core.result.Result jets.secp256k1_curve.Jacobian jets.JetError)
@@ -19739,7 +19739,7 @@ def jets.read_bytes_64
   else ok (core.result.Result.Err jets.JetError.OutOfBounds)
 
 /-- [simplicity_core::jets::secp256k1_curve::exec_curve]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 468:0-594:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 458:0-584:1 -/
 def jets.secp256k1_curve.exec_curve
   (op : jets.catalog.CurveOp) (cells : Slice Std.U8) (r : Std.U32)
   (w : Std.U32) :
@@ -20250,7 +20250,7 @@ def jets.secp256k1_arith.exec_secp
   | core.result.Result.Err e => ok (core.result.Result.Err e, cells)
 
 /-- [simplicity_core::jets::ctx8::exec_ctx8]:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 134:0-164:1 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 112:0-137:1 -/
 def jets.ctx8.exec_ctx8
   (op : jets.catalog.Ctx8Op) (cells : Slice Std.U8) (r : Std.U32) (w : Std.U32)
   :
@@ -20299,7 +20299,7 @@ def jets.ctx8.exec_ctx8
     jets.ctx8.write_ctx8 cells w { h := a, block := a1, bytes := 64#u64 }
 
 /-- [simplicity_core::jets::core::jet_sha_256_block]:
-    Source: 'crates/core/src/jets/core.rs', lines 372:0-374:1
+    Source: 'crates/core/src/jets/core.rs', lines 359:0-361:1
     Visibility: public -/
 def jets.core.jet_sha_256_block
   (h : Array Std.U32 8#usize) (block : Array Std.U8 64#usize) :
@@ -20308,7 +20308,7 @@ def jets.core.jet_sha_256_block
   sha256.compress h block
 
 /-- [simplicity_core::jets::core::exec_sha_256_block]:
-    Source: 'crates/core/src/jets/core.rs', lines 395:0-409:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 382:0-390:1 -/
 def jets.core.exec_sha_256_block
   (cells : Slice Std.U8) (r : Std.U32) (w : Std.U32) :
   RustM ((core.result.Result Unit jets.JetError) × (Slice Std.U8))
@@ -20330,7 +20330,7 @@ def jets.core.exec_sha_256_block
     | core.result.Result.Err e => ok (core.result.Result.Err e, cells)
 
 /-- [simplicity_core::jets::core::exec_sha_256_iv]:
-    Source: 'crates/core/src/jets/core.rs', lines 390:0-392:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 377:0-379:1 -/
 def jets.core.exec_sha_256_iv
   (cells : Slice Std.U8) (w : Std.U32) :
   RustM ((core.result.Result Unit jets.JetError) × (Slice Std.U8))
@@ -20338,7 +20338,7 @@ def jets.core.exec_sha_256_iv
   jets.write_u32s_8 cells w sha256.IV
 
 /-- [simplicity_core::jets::core::exec_verify]:
-    Source: 'crates/core/src/jets/core.rs', lines 377:0-388:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 364:0-375:1 -/
 def jets.core.exec_verify
   (cells : Slice Std.U8) (r : Std.U32) :
   RustM (core.result.Result Unit jets.JetError)
@@ -22558,7 +22558,7 @@ def jets.catalog.DESCS : Array jets.catalog.CoreJetDesc 368#usize :=
     ]
 
 /-- [simplicity_core::jets::core::descriptor]:
-    Source: 'crates/core/src/jets/core.rs', lines 57:0-62:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 49:0-52:1 -/
 def jets.core.descriptor
   (jet_id : Std.U32) :
   RustM (core.result.Result jets.catalog.CoreJetDesc jets.JetError)
@@ -22571,7 +22571,7 @@ def jets.core.descriptor
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::jets::core::exec_core_jet]:
-    Source: 'crates/core/src/jets/core.rs', lines 419:0-459:1
+    Source: 'crates/core/src/jets/core.rs', lines 400:0-429:1
     Visibility: public -/
 def jets.core.exec_core_jet
   (jet_id : Std.U32) (cells : Slice Std.U8) (r_cursor : Std.U32)
@@ -22654,7 +22654,7 @@ def jets.core.exec_core_jet
   | core.result.Result.Err _ => ok (r, cells)
 
 /-- [simplicity_core::jets::elements::exec_elements_jet]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1445:0-1466:1
+    Source: 'crates/core/src/jets/elements.rs', lines 1432:0-1448:1
     Visibility: public -/
 def jets.elements.exec_elements_jet
   (id : Std.U32) (cells : Slice Std.U8) (r : Std.U32) (w : Std.U32)
@@ -22685,7 +22685,7 @@ def jets.elements.exec_elements_jet
     | core.result.Result.Err e => ok (core.result.Result.Err e, cells)
 
 /-- [simplicity_core::jets::bitcoin::extension]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 616:0-618:1 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 594:0-596:1 -/
 def jets.bitcoin.extension
   (id : Std.U32) :
   RustM (core.result.Result jets.catalog.Extension jets.JetError)
@@ -22694,7 +22694,7 @@ def jets.bitcoin.extension
   jets.catalog.extension_at s id
 
 /-- [simplicity_core::jets::tx::outpoint_hash]:
-    Source: 'crates/core/src/jets/tx.rs', lines 303:0-318:1 -/
+    Source: 'crates/core/src/jets/tx.rs', lines 290:0-296:1 -/
 def jets.tx.outpoint_hash
   (cells : Slice Std.U8) (r : Std.U32) (w : Std.U32) :
   RustM ((core.result.Result Unit jets.JetError) × (Slice Std.U8))
@@ -22833,7 +22833,7 @@ def jets.bitcoin.input_hash
   jets.tx.finish ctx3
 
 /-- [simplicity_core::jets::bitcoin::write_input]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 394:0-418:1 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 394:0-416:1 -/
 def jets.bitcoin.write_input
   (id : Std.U32) (cells : Slice Std.U8) (w : Std.U32)
   (row : jets.bitcoin.BitcoinInputView) :
@@ -22890,7 +22890,7 @@ def jets.bitcoin.relative
   else ok 0#u32
 
 /-- [simplicity_core::jets::bitcoin::scalar]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 504:0-534:1 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 490:0-520:1 -/
 def jets.bitcoin.scalar
   (id : Std.U32) (cells : Slice Std.U8) (w : Std.U32) (x : Std.U32)
   (run : jets.bitcoin.BitcoinRun) :
@@ -23004,7 +23004,7 @@ def jets.bitcoin.TAPLEAF_MIDSTATE : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::jets::bitcoin::tap_builder]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 485:0-502:1 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 477:0-488:1 -/
 def jets.bitcoin.tap_builder
   (id : Std.U32) (cells : Slice Std.U8) (r : Std.U32) :
   RustM (core.result.Result (Array Std.U8 32#usize) jets.JetError)
@@ -23032,7 +23032,7 @@ def jets.bitcoin.tap_builder
   | core.result.Result.Err _ => ok r1
 
 /-- [simplicity_core::jets::bitcoin::cached_hash]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 459:0-483:1 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 451:0-475:1 -/
 def jets.bitcoin.cached_hash
   (id : Std.U32) (run : jets.bitcoin.BitcoinRun) :
   RustM (core.result.Result (Array Std.U8 32#usize) jets.JetError)
@@ -23060,7 +23060,7 @@ def jets.bitcoin.cached_hash
   | _ => ok (core.result.Result.Err jets.JetError.Unsupported)
 
 /-- [simplicity_core::jets::bitcoin::indexed]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 420:0-457:1 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 418:0-449:1 -/
 def jets.bitcoin.indexed
   (id : Std.U32) (cells : Slice Std.U8) (w : Std.U32)
   (run : jets.bitcoin.BitcoinRun) (i : Std.Usize) :
@@ -23124,7 +23124,7 @@ def jets.bitcoin.indexed
       | core.result.Result.Err _ => ok (r, cells1)
 
 /-- [simplicity_core::jets::bitcoin::execute]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 536:0-582:1 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 522:0-560:1 -/
 def jets.bitcoin.execute
   (id : Std.U32) (d : jets.catalog.Extension) (cells : Slice Std.U8)
   (r : Std.U32) (w : Std.U32) (run : jets.bitcoin.BitcoinRun) :
@@ -23205,7 +23205,7 @@ def jets.bitcoin.execute
                           ok (core.result.Result.Err e, cells)
 
 /-- [simplicity_core::jets::bitcoin::exec_bitcoin_jet]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 630:0-651:1
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 608:0-624:1
     Visibility: public -/
 def jets.bitcoin.exec_bitcoin_jet
   (id : Std.U32) (cells : Slice Std.U8) (r : Std.U32) (w : Std.U32)
@@ -23236,7 +23236,7 @@ def jets.bitcoin.exec_bitcoin_jet
     | core.result.Result.Err e => ok (core.result.Result.Err e, cells)
 
 /-- [simplicity_core::bit_machine::dispatch]:
-    Source: 'crates/core/src/bit_machine.rs', lines 857:0-863:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 705:0-711:1 -/
 def bit_machine.dispatch
   (env : bit_machine.Environment) (id : Std.U32) (cells : Slice Std.U8)
   (r : Std.U32) (w : Std.U32) :
@@ -23250,7 +23250,7 @@ def bit_machine.dispatch
     jets.elements.exec_elements_jet id cells r w er
 
 /-- [simplicity_core::bit_machine::exec_jet]:
-    Source: 'crates/core/src/bit_machine.rs', lines 868:0-916:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 716:0-740:1 -/
 def bit_machine.exec_jet
   (env : bit_machine.Environment) (tys : Slice types.TyEntry)
   (ty_len : Std.Usize) (node1 : node.Node) (cells : Slice Std.U8)
@@ -23325,7 +23325,7 @@ def bit_machine.exec_jet
     ok (core.result.Result.Err ee, cells, write_frames)
 
 /-- [simplicity_core::bit_machine::exec_node]:
-    Source: 'crates/core/src/bit_machine.rs', lines 920:0-1019:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 744:0-833:1 -/
 def bit_machine.exec_node
   (env : bit_machine.Environment) (tys : Slice types.TyEntry)
   (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
@@ -23526,7 +23526,7 @@ def bit_machine.exec_node
       regs)
 
 /-- [simplicity_core::bit_machine::exec_step]:
-    Source: 'crates/core/src/bit_machine.rs', lines 1022:0-1069:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 836:0-881:1 -/
 def bit_machine.exec_step
   (env : bit_machine.Environment) (tys : Slice types.TyEntry)
   (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
@@ -23578,7 +23578,7 @@ def bit_machine.exec_step
               cells, read_frames, write_frames, call_stack, regs)
 
 /-- [simplicity_core::bit_machine::record_visit]:
-    Source: 'crates/core/src/bit_machine.rs', lines 1074:0-1098:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 886:0-910:1 -/
 def bit_machine.record_visit
   (nodes : Slice node.Node) (idx : Std.U32) (cells : Slice Std.U8)
   (reads : Slice bit_machine.Frame) (len : Std.U32) (mask : Slice Std.U8) :
@@ -23617,7 +23617,7 @@ def bit_machine.record_visit
       Slice.update mask i i4
 
 /-- [simplicity_core::bit_machine::run]: loop body 0:
-    Source: 'crates/core/src/bit_machine.rs', lines 1190:12-1226:13 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 993:12-1029:13 -/
 @[rust_loop_body]
 def bit_machine.run_loop.body
   (env : bit_machine.Environment) (tys : Slice types.TyEntry)
@@ -23668,7 +23668,7 @@ def bit_machine.run_loop.body
       core.result.Result.Ok ()))
 
 /-- [simplicity_core::bit_machine::run]: loop 0:
-    Source: 'crates/core/src/bit_machine.rs', lines 1190:12-1226:13 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 993:12-1029:13 -/
 @[rust_loop]
 def bit_machine.run_loop
   (env : bit_machine.Environment) (tys : Slice types.TyEntry)
@@ -23691,7 +23691,7 @@ def bit_machine.run_loop
     (cells, read_frames, write_frames, call_stack, regs, remaining)
 
 /-- [simplicity_core::bit_machine::run]:
-    Source: 'crates/core/src/bit_machine.rs', lines 1104:8-1245:9 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 916:8-1042:9 -/
 def bit_machine.run
   (env : bit_machine.Environment) (tys : Slice types.TyEntry)
   (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
@@ -23845,7 +23845,7 @@ def bit_machine.run
               call_stack)
 
 /-- [simplicity_core::bit_machine::run_tracked]: loop body 0:
-    Source: 'crates/core/src/bit_machine.rs', lines 1190:12-1226:13 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 993:12-1029:13 -/
 @[rust_loop_body]
 def bit_machine.run_tracked_loop.body
   (env : bit_machine.Environment) (tys : Slice types.TyEntry)
@@ -23903,7 +23903,7 @@ def bit_machine.run_tracked_loop.body
       core.result.Result.Ok ()))
 
 /-- [simplicity_core::bit_machine::run_tracked]: loop 0:
-    Source: 'crates/core/src/bit_machine.rs', lines 1190:12-1226:13 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 993:12-1029:13 -/
 @[rust_loop]
 def bit_machine.run_tracked_loop
   (env : bit_machine.Environment) (tys : Slice types.TyEntry)
@@ -23926,7 +23926,7 @@ def bit_machine.run_tracked_loop
     (cells, read_frames, write_frames, call_stack, visit_mask, regs, remaining)
 
 /-- [simplicity_core::bit_machine::run_tracked]:
-    Source: 'crates/core/src/bit_machine.rs', lines 1104:8-1245:9 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 916:8-1042:9 -/
 def bit_machine.run_tracked
   (env : bit_machine.Environment) (tys : Slice types.TyEntry)
   (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
@@ -24098,7 +24098,7 @@ def bit_machine.run_tracked
                 call_stack, visit_mask)
 
 /-- [simplicity_core::bit_machine::exec_into]:
-    Source: 'crates/core/src/bit_machine.rs', lines 1255:8-1277:9
+    Source: 'crates/core/src/bit_machine.rs', lines 1052:8-1074:9
     Visibility: public -/
 def bit_machine.exec_into
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
@@ -24116,7 +24116,7 @@ def bit_machine.exec_into
     max_steps
 
 /-- [simplicity_core::bit_machine::exec_into_tracked]:
-    Source: 'crates/core/src/bit_machine.rs', lines 1255:8-1277:9
+    Source: 'crates/core/src/bit_machine.rs', lines 1052:8-1074:9
     Visibility: public -/
 def bit_machine.exec_into_tracked
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
@@ -24135,7 +24135,7 @@ def bit_machine.exec_into_tracked
     call_stack max_steps visit_mask
 
 /-- [simplicity_core::bit_machine::exec_into_bitcoin]:
-    Source: 'crates/core/src/bit_machine.rs', lines 1255:8-1277:9
+    Source: 'crates/core/src/bit_machine.rs', lines 1052:8-1074:9
     Visibility: public -/
 def bit_machine.exec_into_bitcoin
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
@@ -24154,7 +24154,7 @@ def bit_machine.exec_into_bitcoin
     write_frames call_stack max_steps
 
 /-- [simplicity_core::bit_machine::exec_into_bitcoin_tracked]:
-    Source: 'crates/core/src/bit_machine.rs', lines 1255:8-1277:9
+    Source: 'crates/core/src/bit_machine.rs', lines 1052:8-1074:9
     Visibility: public -/
 def bit_machine.exec_into_bitcoin_tracked
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
@@ -24173,7 +24173,7 @@ def bit_machine.exec_into_bitcoin_tracked
     write_frames call_stack max_steps visit_mask
 
 /-- [simplicity_core::bit_machine::exec_into_elements]:
-    Source: 'crates/core/src/bit_machine.rs', lines 1255:8-1277:9
+    Source: 'crates/core/src/bit_machine.rs', lines 1052:8-1074:9
     Visibility: public -/
 def bit_machine.exec_into_elements
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
@@ -24192,7 +24192,7 @@ def bit_machine.exec_into_elements
     write_frames call_stack max_steps
 
 /-- [simplicity_core::bit_machine::exec_into_elements_tracked]:
-    Source: 'crates/core/src/bit_machine.rs', lines 1255:8-1277:9
+    Source: 'crates/core/src/bit_machine.rs', lines 1052:8-1074:9
     Visibility: public -/
 def bit_machine.exec_into_elements_tracked
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
@@ -24441,7 +24441,7 @@ def codec.BitReader.bits
   | core.result.Result.Err _ => ok (0#u32, self1)
 
 /-- [simplicity_core::codec::{simplicity_core::codec::BitReader}::close]:
-    Source: 'crates/core/src/codec.rs', lines 116:4-137:5
+    Source: 'crates/core/src/codec.rs', lines 116:4-133:5
     Visibility: public -/
 def codec.BitReader.close
   (self : codec.BitReader) (data : Slice Std.U8) :
@@ -24486,13 +24486,13 @@ def codec.BitReader.close
   | core.option.Option.Some e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::codec::{simplicity_core::codec::BitWriter}::new]:
-    Source: 'crates/core/src/codec.rs', lines 141:4-143:5
+    Source: 'crates/core/src/codec.rs', lines 137:4-139:5
     Visibility: public -/
 def codec.BitWriter.new (pos : Std.U64) : RustM codec.BitWriter := do
   ok { pos, full := false }
 
 /-- [simplicity_core::codec::{simplicity_core::codec::BitWriter}::put]: loop body 0:
-    Source: 'crates/core/src/codec.rs', lines 150:8-161:9 -/
+    Source: 'crates/core/src/codec.rs', lines 146:8-157:9 -/
 @[rust_loop_body]
 def codec.BitWriter.put_loop.body
   (v : Std.U32) (i : Std.U64) (data : Slice Std.U8) (width : Std.U32) :
@@ -24532,7 +24532,7 @@ def codec.BitWriter.put_loop.body
   else ok (done (i, false, data))
 
 /-- [simplicity_core::codec::{simplicity_core::codec::BitWriter}::put]: loop 0:
-    Source: 'crates/core/src/codec.rs', lines 150:8-161:9 -/
+    Source: 'crates/core/src/codec.rs', lines 146:8-157:9 -/
 @[rust_loop]
 def codec.BitWriter.put_loop
   (i : Std.U64) (data : Slice Std.U8) (v : Std.U32) (width : Std.U32) :
@@ -24544,7 +24544,7 @@ def codec.BitWriter.put_loop
     (i, data, width)
 
 /-- [simplicity_core::codec::{simplicity_core::codec::BitWriter}::put]:
-    Source: 'crates/core/src/codec.rs', lines 145:4-162:5 -/
+    Source: 'crates/core/src/codec.rs', lines 141:4-158:5 -/
 def codec.BitWriter.put
   (self : codec.BitWriter) (data : Slice Std.U8) (v : Std.U32)
   (width : Std.U32) :
@@ -24560,7 +24560,7 @@ def codec.BitWriter.put
       ok ({ pos := i, full := b }, data1)
 
 /-- [simplicity_core::codec::{simplicity_core::codec::BitWriter}::write]:
-    Source: 'crates/core/src/codec.rs', lines 164:4-174:5
+    Source: 'crates/core/src/codec.rs', lines 160:4-170:5
     Visibility: public -/
 def codec.BitWriter.write
   (self : codec.BitWriter) (data : Slice Std.U8) (v : Std.U32)
@@ -24577,7 +24577,7 @@ def codec.BitWriter.write
     else ok (core.result.Result.Ok (), self1, data1)
 
 /-- [simplicity_core::codec::{simplicity_core::codec::BitWriter}::finish]:
-    Source: 'crates/core/src/codec.rs', lines 177:4-185:5
+    Source: 'crates/core/src/codec.rs', lines 173:4-181:5
     Visibility: public -/
 def codec.BitWriter.finish
   (self : codec.BitWriter) (data : Slice Std.U8) :
@@ -24597,7 +24597,7 @@ def codec.BitWriter.finish
     else ok (core.result.Result.Err codec.CodecError.Workspace, data1)
 
 /-- [simplicity_core::codec::suffix]:
-    Source: 'crates/core/src/codec.rs', lines 189:0-196:1 -/
+    Source: 'crates/core/src/codec.rs', lines 185:0-192:1 -/
 def codec.suffix
   (r : codec.BitReader) (data : Slice Std.U8) (n : Std.U32) (limit : Std.U32) :
   RustM (Std.U32 × codec.BitReader)
@@ -24613,7 +24613,7 @@ def codec.suffix
     ok (i3, r1)
 
 /-- [simplicity_core::codec::natural]:
-    Source: 'crates/core/src/codec.rs', lines 198:0-217:1 -/
+    Source: 'crates/core/src/codec.rs', lines 194:0-213:1 -/
 def codec.natural
   (r : codec.BitReader) (data : Slice Std.U8) :
   RustM (Std.U32 × codec.BitReader)
@@ -24651,7 +24651,7 @@ def codec.natural
     else codec.suffix r2 data 1#u32 30#u32
 
 /-- [simplicity_core::codec::decode_natural]:
-    Source: 'crates/core/src/codec.rs', lines 219:0-225:1
+    Source: 'crates/core/src/codec.rs', lines 215:0-221:1
     Visibility: public -/
 def codec.decode_natural
   (r : codec.BitReader) (data : Slice Std.U8) :
@@ -24663,7 +24663,7 @@ def codec.decode_natural
   | core.option.Option.Some e => ok (core.result.Result.Err e, r1)
 
 /-- [simplicity_core::codec::log2]: loop body 0:
-    Source: 'crates/core/src/codec.rs', lines 229:4-235:5 -/
+    Source: 'crates/core/src/codec.rs', lines 225:4-231:5 -/
 @[rust_loop_body]
 def codec.log2_loop.body
   (n : Std.U32) (left : Std.U32) :
@@ -24680,7 +24680,7 @@ def codec.log2_loop.body
   else ok (done left)
 
 /-- [simplicity_core::codec::log2]: loop 0:
-    Source: 'crates/core/src/codec.rs', lines 229:4-235:5 -/
+    Source: 'crates/core/src/codec.rs', lines 225:4-231:5 -/
 @[rust_loop]
 def codec.log2_loop (n : Std.U32) (left : Std.U32) : RustM Std.U32 := do
   loop
@@ -24688,13 +24688,13 @@ def codec.log2_loop (n : Std.U32) (left : Std.U32) : RustM Std.U32 := do
     (n, left)
 
 /-- [simplicity_core::codec::log2]:
-    Source: 'crates/core/src/codec.rs', lines 227:0-237:1 -/
+    Source: 'crates/core/src/codec.rs', lines 223:0-233:1 -/
 def codec.log2 (n : Std.U32) : RustM Std.U32 := do
   let left ← codec.log2_loop n 31#u32
   core.num.U32.wrapping_sub 31#u32 left
 
 /-- [simplicity_core::codec::emit_nat]:
-    Source: 'crates/core/src/codec.rs', lines 239:0-261:1 -/
+    Source: 'crates/core/src/codec.rs', lines 235:0-257:1 -/
 def codec.emit_nat
   (w : codec.BitWriter) (data : Slice Std.U8) (n : Std.U32) :
   RustM (codec.BitWriter × (Slice Std.U8))
@@ -24726,7 +24726,7 @@ def codec.emit_nat
   codec.BitWriter.put w8 data8 n a
 
 /-- [simplicity_core::codec::encode_natural]:
-    Source: 'crates/core/src/codec.rs', lines 263:0-273:1
+    Source: 'crates/core/src/codec.rs', lines 259:0-269:1
     Visibility: public -/
 def codec.encode_natural
   (w : codec.BitWriter) (data : Slice Std.U8) (n : Std.U32) :
@@ -24745,7 +24745,7 @@ def codec.encode_natural
       else ok (core.result.Result.Ok (), w1, data1)
 
 /-- [simplicity_core::codec::PATHS]
-    Source: 'crates/core/src/codec.rs', lines 279:0-326:2 -/
+    Source: 'crates/core/src/codec.rs', lines 275:0-322:2 -/
 @[global_simps, irreducible]
 def codec.PATHS : Array Std.U32 368#usize :=
   Array.make 368#usize [
@@ -24826,7 +24826,7 @@ def codec.PATHS : Array Std.U32 368#usize :=
     ]
 
 /-- [simplicity_core::codec::BY_ID]
-    Source: 'crates/core/src/codec.rs', lines 329:0-353:2 -/
+    Source: 'crates/core/src/codec.rs', lines 325:0-349:2 -/
 @[global_simps, irreducible]
 def codec.BY_ID : Array Std.U16 368#usize :=
   Array.make 368#usize [
@@ -24878,7 +24878,7 @@ def codec.BY_ID : Array Std.U16 368#usize :=
     ]
 
 /-- [simplicity_core::codec::path_at]:
-    Source: 'crates/core/src/codec.rs', lines 355:0-361:1 -/
+    Source: 'crates/core/src/codec.rs', lines 351:0-357:1 -/
 def codec.path_at (i : Std.U32) : RustM Std.U32 := do
   let i1 ← lift (UScalar.cast .Usize i)
   let s ← lift (Array.to_slice codec.PATHS)
@@ -24889,7 +24889,7 @@ def codec.path_at (i : Std.U32) : RustM Std.U32 := do
   else ok core.num.U32.MAX
 
 /-- [simplicity_core::codec::lower_bound]: loop body 0:
-    Source: 'crates/core/src/codec.rs', lines 367:4-378:5 -/
+    Source: 'crates/core/src/codec.rs', lines 363:4-374:5 -/
 @[rust_loop_body]
 def codec.lower_bound_loop.body
   («prefix» : Std.U32) (lo : Std.U32) (hi : Std.U32) (steps : Std.U32) :
@@ -24912,7 +24912,7 @@ def codec.lower_bound_loop.body
   else ok (done lo)
 
 /-- [simplicity_core::codec::lower_bound]: loop 0:
-    Source: 'crates/core/src/codec.rs', lines 367:4-378:5 -/
+    Source: 'crates/core/src/codec.rs', lines 363:4-374:5 -/
 @[rust_loop]
 def codec.lower_bound_loop
   («prefix» : Std.U32) (lo : Std.U32) (hi : Std.U32) (steps : Std.U32) :
@@ -24924,13 +24924,13 @@ def codec.lower_bound_loop
     (lo, hi, steps)
 
 /-- [simplicity_core::codec::lower_bound]:
-    Source: 'crates/core/src/codec.rs', lines 363:0-380:1 -/
+    Source: 'crates/core/src/codec.rs', lines 359:0-376:1 -/
 def codec.lower_bound («prefix» : Std.U32) : RustM Std.U32 := do
   let lo ← codec.lower_bound_loop «prefix» 0#u32 368#u32 9#u32
   codec.path_at lo
 
 /-- [simplicity_core::codec::decode_core_jet_code]: loop body 0:
-    Source: 'crates/core/src/codec.rs', lines 395:4-413:5
+    Source: 'crates/core/src/codec.rs', lines 391:4-409:5
     Visibility: public -/
 @[rust_loop_body]
 def codec.decode_core_jet_code_loop.body
@@ -24997,7 +24997,7 @@ def codec.decode_core_jet_code_loop.body
   else ok (done (r, 0#u32))
 
 /-- [simplicity_core::codec::decode_core_jet_code]: loop 0:
-    Source: 'crates/core/src/codec.rs', lines 395:4-413:5
+    Source: 'crates/core/src/codec.rs', lines 391:4-409:5
     Visibility: public -/
 @[rust_loop]
 def codec.decode_core_jet_code_loop
@@ -25011,7 +25011,7 @@ def codec.decode_core_jet_code_loop
     (r, «prefix», depth)
 
 /-- [simplicity_core::codec::decode_core_jet_code]:
-    Source: 'crates/core/src/codec.rs', lines 384:0-418:1
+    Source: 'crates/core/src/codec.rs', lines 380:0-414:1
     Visibility: public -/
 def codec.decode_core_jet_code
   (r : codec.BitReader) (data : Slice Std.U8) (leading_zero : Bool) :
@@ -25032,7 +25032,7 @@ def codec.decode_core_jet_code
   | core.option.Option.Some e => ok (core.result.Result.Err e, r2)
 
 /-- [simplicity_core::codec::encode_core_jet_code]: loop body 0:
-    Source: 'crates/core/src/codec.rs', lines 434:4-441:5
+    Source: 'crates/core/src/codec.rs', lines 430:4-437:5
     Visibility: public -/
 @[rust_loop_body]
 def codec.encode_core_jet_code_loop.body
@@ -25057,7 +25057,7 @@ def codec.encode_core_jet_code_loop.body
   else ok (done (w, data))
 
 /-- [simplicity_core::codec::encode_core_jet_code]: loop 0:
-    Source: 'crates/core/src/codec.rs', lines 434:4-441:5
+    Source: 'crates/core/src/codec.rs', lines 430:4-437:5
     Visibility: public -/
 @[rust_loop]
 def codec.encode_core_jet_code_loop
@@ -25071,7 +25071,7 @@ def codec.encode_core_jet_code_loop
     (w, data, depth)
 
 /-- [simplicity_core::codec::encode_core_jet_code]:
-    Source: 'crates/core/src/codec.rs', lines 420:0-447:1
+    Source: 'crates/core/src/codec.rs', lines 416:0-443:1
     Visibility: public -/
 def codec.encode_core_jet_code
   (w : codec.BitWriter) (data : Slice Std.U8) (leading_zero : Bool)
@@ -25099,14 +25099,14 @@ def codec.encode_core_jet_code
     else ok (core.result.Result.Ok (), w2, data2)
 
 /-- [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::Profile}::clone]:
-    Source: 'crates/core/src/codec.rs', lines 451:9-451:14
+    Source: 'crates/core/src/codec.rs', lines 447:9-447:14
     Visibility: public -/
 def codec.Profile.Insts.CoreCloneClone.clone
   (self : codec.Profile) : RustM codec.Profile := do
   ok self
 
 /-- Trait implementation: [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::Profile}]
-    Source: 'crates/core/src/codec.rs', lines 451:9-451:14 -/
+    Source: 'crates/core/src/codec.rs', lines 447:9-447:14 -/
 @[reducible]
 impl_def codec.Profile.Insts.CoreCloneClone : core.clone.Clone codec.Profile
   := {
@@ -25116,7 +25116,7 @@ impl_def codec.Profile.Insts.CoreCloneClone : core.clone.Clone codec.Profile
 }
 
 /-- Trait implementation: [simplicity_core::codec::{impl core::marker::Copy for simplicity_core::codec::Profile}]
-    Source: 'crates/core/src/codec.rs', lines 451:16-451:20 -/
+    Source: 'crates/core/src/codec.rs', lines 447:16-447:20 -/
 @[reducible]
 def codec.Profile.Insts.CoreMarkerCopy : core.marker.Copy codec.Profile := {
   cloneCloneInst := codec.Profile.Insts.CoreCloneClone
@@ -25165,7 +25165,7 @@ def jets.catalog.elements.JET_SIG_ALL_HASH : Std.U32 := 368#u32
 def jets.bitcoin.BITCOIN_JET_COUNT : Std.Usize := 428#usize
 
 /-- [simplicity_core::codec::network_chapters]:
-    Source: 'crates/core/src/codec.rs', lines 459:0-480:1 -/
+    Source: 'crates/core/src/codec.rs', lines 455:0-476:1 -/
 def codec.network_chapters
   (elements : Bool) :
   RustM (Std.U32 × Std.U32 × Std.U32 × Std.U32 × Std.U32)
@@ -25184,7 +25184,7 @@ def codec.network_chapters
       jets.catalog.bitcoin.JET_SCRIPT_CMR, «end», «end»)
 
 /-- [simplicity_core::codec::encode_network_code]:
-    Source: 'crates/core/src/codec.rs', lines 482:0-512:1 -/
+    Source: 'crates/core/src/codec.rs', lines 478:0-508:1 -/
 def codec.encode_network_code
   (w : codec.BitWriter) (data : Slice Std.U8) (id : Std.U32) (elements : Bool)
   :
@@ -25218,7 +25218,7 @@ def codec.encode_network_code
       else ok (core.result.Result.Ok (), w3, data3)
 
 /-- [simplicity_core::codec::network_code]:
-    Source: 'crates/core/src/codec.rs', lines 514:0-537:1 -/
+    Source: 'crates/core/src/codec.rs', lines 510:0-533:1 -/
 def codec.network_code
   (r : codec.BitReader) (data : Slice Std.U8) (elements : Bool) :
   RustM ((core.result.Result Std.U32 codec.CodecError) × codec.BitReader)
@@ -25274,7 +25274,7 @@ def codec.network_code
     | _ => ok (core.result.Result.Err codec.CodecError.Jet, r3)
 
 /-- [simplicity_core::codec::compare_code]: loop body 0:
-    Source: 'crates/core/src/codec.rs', lines 555:4-566:5 -/
+    Source: 'crates/core/src/codec.rs', lines 551:4-562:5 -/
 @[rust_loop_body]
 def codec.compare_code_loop.body
   (data : Slice Std.U8) (buf : Array Std.U8 4#usize) (a : codec.BitReader)
@@ -25297,7 +25297,7 @@ def codec.compare_code_loop.body
   else ok (done (left, false))
 
 /-- [simplicity_core::codec::compare_code]: loop 0:
-    Source: 'crates/core/src/codec.rs', lines 555:4-566:5 -/
+    Source: 'crates/core/src/codec.rs', lines 551:4-562:5 -/
 @[rust_loop]
 def codec.compare_code_loop
   (data : Slice Std.U8) (buf : Array Std.U8 4#usize) (a : codec.BitReader)
@@ -25309,7 +25309,7 @@ def codec.compare_code_loop
     (a, b, left)
 
 /-- [simplicity_core::codec::compare_code]:
-    Source: 'crates/core/src/codec.rs', lines 542:0-568:1 -/
+    Source: 'crates/core/src/codec.rs', lines 538:0-564:1 -/
 def codec.compare_code
   (data : Slice Std.U8) (start : Std.U64) (rank : Std.U32) (elements : Bool) :
   RustM (Std.U32 × Bool)
@@ -25332,7 +25332,7 @@ def codec.compare_code
   ok (i, less)
 
 /-- [simplicity_core::codec::reject_network_code]: loop body 0:
-    Source: 'crates/core/src/codec.rs', lines 580:4-595:5 -/
+    Source: 'crates/core/src/codec.rs', lines 576:4-591:5 -/
 @[rust_loop_body]
 def codec.reject_network_code_loop.body
   (data : Slice Std.U8) (start : Std.U64) (elements : Bool) (lo : Std.U32)
@@ -25359,7 +25359,7 @@ def codec.reject_network_code_loop.body
   else ok (done best)
 
 /-- [simplicity_core::codec::reject_network_code]: loop 0:
-    Source: 'crates/core/src/codec.rs', lines 580:4-595:5 -/
+    Source: 'crates/core/src/codec.rs', lines 576:4-591:5 -/
 @[rust_loop]
 def codec.reject_network_code_loop
   (data : Slice Std.U8) (start : Std.U64) (elements : Bool) (lo : Std.U32)
@@ -25372,7 +25372,7 @@ def codec.reject_network_code_loop
     (lo, hi, steps, best)
 
 /-- [simplicity_core::codec::reject_network_code]:
-    Source: 'crates/core/src/codec.rs', lines 570:0-603:1 -/
+    Source: 'crates/core/src/codec.rs', lines 566:0-599:1 -/
 def codec.reject_network_code
   (r : codec.BitReader) (data : Slice Std.U8) (start : Std.U64)
   (elements : Bool) :
@@ -25391,7 +25391,7 @@ def codec.reject_network_code
   | core.option.Option.Some e => ok (core.result.Result.Err e, r3)
 
 /-- [simplicity_core::codec::decode_network_code]:
-    Source: 'crates/core/src/codec.rs', lines 605:0-614:1 -/
+    Source: 'crates/core/src/codec.rs', lines 601:0-610:1 -/
 def codec.decode_network_code
   (r : codec.BitReader) (data : Slice Std.U8) (elements : Bool) :
   RustM ((core.result.Result Std.U32 codec.CodecError) × codec.BitReader)
@@ -25406,7 +25406,7 @@ def codec.decode_network_code
   | core.option.Option.Some e => ok (core.result.Result.Err e, r)
 
 /-- [simplicity_core::codec::encode_bitcoin_jet_code]:
-    Source: 'crates/core/src/codec.rs', lines 617:0-623:1
+    Source: 'crates/core/src/codec.rs', lines 613:0-619:1
     Visibility: public -/
 def codec.encode_bitcoin_jet_code
   (w : codec.BitWriter) (data : Slice Std.U8) (id : Std.U32) :
@@ -25416,7 +25416,7 @@ def codec.encode_bitcoin_jet_code
   codec.encode_network_code w data id false
 
 /-- [simplicity_core::codec::decode_bitcoin_jet_code]:
-    Source: 'crates/core/src/codec.rs', lines 625:0-627:1
+    Source: 'crates/core/src/codec.rs', lines 621:0-623:1
     Visibility: public -/
 def codec.decode_bitcoin_jet_code
   (r : codec.BitReader) (data : Slice Std.U8) :
@@ -25425,7 +25425,7 @@ def codec.decode_bitcoin_jet_code
   codec.decode_network_code r data false
 
 /-- [simplicity_core::codec::encode_elements_jet_code]:
-    Source: 'crates/core/src/codec.rs', lines 630:0-636:1
+    Source: 'crates/core/src/codec.rs', lines 626:0-632:1
     Visibility: public -/
 def codec.encode_elements_jet_code
   (w : codec.BitWriter) (data : Slice Std.U8) (id : Std.U32) :
@@ -25435,7 +25435,7 @@ def codec.encode_elements_jet_code
   codec.encode_network_code w data id true
 
 /-- [simplicity_core::codec::decode_elements_jet_code]:
-    Source: 'crates/core/src/codec.rs', lines 638:0-640:1
+    Source: 'crates/core/src/codec.rs', lines 634:0-636:1
     Visibility: public -/
 def codec.decode_elements_jet_code
   (r : codec.BitReader) (data : Slice Std.U8) :
@@ -25444,7 +25444,7 @@ def codec.decode_elements_jet_code
   codec.decode_network_code r data true
 
 /-- [simplicity_core::codec::decode_jet]:
-    Source: 'crates/core/src/codec.rs', lines 642:0-648:1 -/
+    Source: 'crates/core/src/codec.rs', lines 638:0-644:1 -/
 def codec.decode_jet
   (r : codec.BitReader) (data : Slice Std.U8) (profile : codec.Profile) :
   RustM ((core.result.Result Std.U32 codec.CodecError) × codec.BitReader)
@@ -25455,7 +25455,7 @@ def codec.decode_jet
   | codec.Profile.Elements => codec.decode_elements_jet_code r data
 
 /-- [simplicity_core::codec::encode_jet]:
-    Source: 'crates/core/src/codec.rs', lines 650:0-661:1 -/
+    Source: 'crates/core/src/codec.rs', lines 646:0-657:1 -/
 def codec.encode_jet
   (w : codec.BitWriter) (out : Slice Std.U8) (profile : codec.Profile)
   (id : Std.U32) :
@@ -25468,89 +25468,89 @@ def codec.encode_jet
   | codec.Profile.Elements => codec.encode_elements_jet_code w out id
 
 /-- [simplicity_core::codec::COMP]
-    Source: 'crates/core/src/codec.rs', lines 664:0-664:24
+    Source: 'crates/core/src/codec.rs', lines 660:0-660:24
     Visibility: public -/
 @[global_simps, irreducible] def codec.COMP : Std.U32 := 0#u32
 
 /-- [simplicity_core::codec::CASE]
-    Source: 'crates/core/src/codec.rs', lines 665:0-665:24
+    Source: 'crates/core/src/codec.rs', lines 661:0-661:24
     Visibility: public -/
 @[global_simps, irreducible] def codec.CASE : Std.U32 := 1#u32
 
 /-- [simplicity_core::codec::PAIR]
-    Source: 'crates/core/src/codec.rs', lines 666:0-666:24
+    Source: 'crates/core/src/codec.rs', lines 662:0-662:24
     Visibility: public -/
 @[global_simps, irreducible] def codec.PAIR : Std.U32 := 2#u32
 
 /-- [simplicity_core::codec::DISCONNECT]
-    Source: 'crates/core/src/codec.rs', lines 667:0-667:30
+    Source: 'crates/core/src/codec.rs', lines 663:0-663:30
     Visibility: public -/
 @[global_simps, irreducible] def codec.DISCONNECT : Std.U32 := 3#u32
 
 /-- [simplicity_core::codec::INJL]
-    Source: 'crates/core/src/codec.rs', lines 668:0-668:24
+    Source: 'crates/core/src/codec.rs', lines 664:0-664:24
     Visibility: public -/
 @[global_simps, irreducible] def codec.INJL : Std.U32 := 4#u32
 
 /-- [simplicity_core::codec::INJR]
-    Source: 'crates/core/src/codec.rs', lines 669:0-669:24
+    Source: 'crates/core/src/codec.rs', lines 665:0-665:24
     Visibility: public -/
 @[global_simps, irreducible] def codec.INJR : Std.U32 := 5#u32
 
 /-- [simplicity_core::codec::TAKE]
-    Source: 'crates/core/src/codec.rs', lines 670:0-670:24
+    Source: 'crates/core/src/codec.rs', lines 666:0-666:24
     Visibility: public -/
 @[global_simps, irreducible] def codec.TAKE : Std.U32 := 6#u32
 
 /-- [simplicity_core::codec::DROP]
-    Source: 'crates/core/src/codec.rs', lines 671:0-671:24
+    Source: 'crates/core/src/codec.rs', lines 667:0-667:24
     Visibility: public -/
 @[global_simps, irreducible] def codec.DROP : Std.U32 := 7#u32
 
 /-- [simplicity_core::codec::IDEN]
-    Source: 'crates/core/src/codec.rs', lines 672:0-672:24
+    Source: 'crates/core/src/codec.rs', lines 668:0-668:24
     Visibility: public -/
 @[global_simps, irreducible] def codec.IDEN : Std.U32 := 8#u32
 
 /-- [simplicity_core::codec::UNIT]
-    Source: 'crates/core/src/codec.rs', lines 673:0-673:24
+    Source: 'crates/core/src/codec.rs', lines 669:0-669:24
     Visibility: public -/
 @[global_simps, irreducible] def codec.UNIT : Std.U32 := 9#u32
 
 /-- [simplicity_core::codec::FAIL]
-    Source: 'crates/core/src/codec.rs', lines 674:0-674:25
+    Source: 'crates/core/src/codec.rs', lines 670:0-670:25
     Visibility: public -/
 @[global_simps, irreducible] def codec.FAIL : Std.U32 := 10#u32
 
 /-- [simplicity_core::codec::HIDDEN]
-    Source: 'crates/core/src/codec.rs', lines 675:0-675:27
+    Source: 'crates/core/src/codec.rs', lines 671:0-671:27
     Visibility: public -/
 @[global_simps, irreducible] def codec.HIDDEN : Std.U32 := 12#u32
 
 /-- [simplicity_core::codec::WITNESS]
-    Source: 'crates/core/src/codec.rs', lines 676:0-676:28
+    Source: 'crates/core/src/codec.rs', lines 672:0-672:28
     Visibility: public -/
 @[global_simps, irreducible] def codec.WITNESS : Std.U32 := 14#u32
 
 /-- [simplicity_core::codec::WORD]
-    Source: 'crates/core/src/codec.rs', lines 677:0-677:25
+    Source: 'crates/core/src/codec.rs', lines 673:0-673:25
     Visibility: public -/
 @[global_simps, irreducible] def codec.WORD : Std.U32 := 16#u32
 
 /-- [simplicity_core::codec::JET]
-    Source: 'crates/core/src/codec.rs', lines 678:0-678:24
+    Source: 'crates/core/src/codec.rs', lines 674:0-674:24
     Visibility: public -/
 @[global_simps, irreducible] def codec.JET : Std.U32 := 24#u32
 
 /-- [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::Mode}::clone]:
-    Source: 'crates/core/src/codec.rs', lines 680:9-680:14
+    Source: 'crates/core/src/codec.rs', lines 676:9-676:14
     Visibility: public -/
 def codec.Mode.Insts.CoreCloneClone.clone
   (self : codec.Mode) : RustM codec.Mode := do
   ok self
 
 /-- Trait implementation: [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::Mode}]
-    Source: 'crates/core/src/codec.rs', lines 680:9-680:14 -/
+    Source: 'crates/core/src/codec.rs', lines 676:9-676:14 -/
 @[reducible]
 impl_def codec.Mode.Insts.CoreCloneClone : core.clone.Clone codec.Mode := {
   clone := codec.Mode.Insts.CoreCloneClone.clone
@@ -25559,21 +25559,21 @@ impl_def codec.Mode.Insts.CoreCloneClone : core.clone.Clone codec.Mode := {
 }
 
 /-- Trait implementation: [simplicity_core::codec::{impl core::marker::Copy for simplicity_core::codec::Mode}]
-    Source: 'crates/core/src/codec.rs', lines 680:16-680:20 -/
+    Source: 'crates/core/src/codec.rs', lines 676:16-676:20 -/
 @[reducible]
 def codec.Mode.Insts.CoreMarkerCopy : core.marker.Copy codec.Mode := {
   cloneCloneInst := codec.Mode.Insts.CoreCloneClone
 }
 
 /-- [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::WireNode}::clone]:
-    Source: 'crates/core/src/codec.rs', lines 689:9-689:14
+    Source: 'crates/core/src/codec.rs', lines 685:9-685:14
     Visibility: public -/
 def codec.WireNode.Insts.CoreCloneClone.clone
   (self : codec.WireNode) : RustM codec.WireNode := do
   ok self
 
 /-- Trait implementation: [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::WireNode}]
-    Source: 'crates/core/src/codec.rs', lines 689:9-689:14 -/
+    Source: 'crates/core/src/codec.rs', lines 685:9-685:14 -/
 @[reducible]
 impl_def codec.WireNode.Insts.CoreCloneClone : core.clone.Clone codec.WireNode
   := {
@@ -25583,21 +25583,21 @@ impl_def codec.WireNode.Insts.CoreCloneClone : core.clone.Clone codec.WireNode
 }
 
 /-- Trait implementation: [simplicity_core::codec::{impl core::marker::Copy for simplicity_core::codec::WireNode}]
-    Source: 'crates/core/src/codec.rs', lines 689:16-689:20 -/
+    Source: 'crates/core/src/codec.rs', lines 685:16-685:20 -/
 @[reducible]
 def codec.WireNode.Insts.CoreMarkerCopy : core.marker.Copy codec.WireNode := {
   cloneCloneInst := codec.WireNode.Insts.CoreCloneClone
 }
 
 /-- [simplicity_core::codec::EMPTY_WIRE]
-    Source: 'crates/core/src/codec.rs', lines 697:0-701:2
+    Source: 'crates/core/src/codec.rs', lines 693:0-697:2
     Visibility: public -/
 @[global_simps, irreducible]
 def codec.EMPTY_WIRE : codec.WireNode :=
   { tag := codec.UNIT, left := 0#u32, right := 0#u32 }
 
 /-- [simplicity_core::codec::digest]: loop body 0:
-    Source: 'crates/core/src/codec.rs', lines 706:4-712:5 -/
+    Source: 'crates/core/src/codec.rs', lines 702:4-708:5 -/
 @[rust_loop_body]
 def codec.digest_loop.body
   (data : Slice Std.U8) (r : codec.BitReader) (d : Array Std.U8 32#usize)
@@ -25620,7 +25620,7 @@ def codec.digest_loop.body
   else ok (done (r, d))
 
 /-- [simplicity_core::codec::digest]: loop 0:
-    Source: 'crates/core/src/codec.rs', lines 706:4-712:5 -/
+    Source: 'crates/core/src/codec.rs', lines 702:4-708:5 -/
 @[rust_loop]
 def codec.digest_loop
   (r : codec.BitReader) (data : Slice Std.U8) (d : Array Std.U8 32#usize)
@@ -25632,7 +25632,7 @@ def codec.digest_loop
     (r, d, left)
 
 /-- [simplicity_core::codec::digest]:
-    Source: 'crates/core/src/codec.rs', lines 703:0-717:1 -/
+    Source: 'crates/core/src/codec.rs', lines 699:0-713:1 -/
 def codec.digest
   (r : codec.BitReader) (data : Slice Std.U8) :
   RustM ((core.result.Result (Array Std.U8 32#usize) codec.CodecError) ×
@@ -25645,7 +25645,7 @@ def codec.digest
   | core.option.Option.Some e => ok (core.result.Result.Err e, r1)
 
 /-- [simplicity_core::codec::child]:
-    Source: 'crates/core/src/codec.rs', lines 719:0-725:1 -/
+    Source: 'crates/core/src/codec.rs', lines 715:0-721:1 -/
 def codec.child
   (r : codec.BitReader) (data : Slice Std.U8) (i : Std.U32) :
   RustM (Std.U32 × codec.BitReader)
@@ -25659,7 +25659,7 @@ def codec.child
   ok (i1, r2)
 
 /-- [simplicity_core::codec::read_tag]:
-    Source: 'crates/core/src/codec.rs', lines 727:0-736:1 -/
+    Source: 'crates/core/src/codec.rs', lines 723:0-732:1 -/
 def codec.read_tag
   (r : codec.BitReader) (data : Slice Std.U8) :
   RustM (Std.U32 × codec.BitReader)
@@ -25680,7 +25680,7 @@ def codec.read_tag
   else ok (tag, r1)
 
 /-- [simplicity_core::codec::decode_record]:
-    Source: 'crates/core/src/codec.rs', lines 738:0-800:1 -/
+    Source: 'crates/core/src/codec.rs', lines 734:0-793:1 -/
 def codec.decode_record
   (r : codec.BitReader) (data : Slice Std.U8) (mode : codec.Mode)
   (network : codec.Profile) (i : Std.U32)
@@ -25849,7 +25849,7 @@ def codec.decode_record
         ok (core.result.Result.Err e, r1, hidden, used)
 
 /-- [simplicity_core::codec::check_edges]:
-    Source: 'crates/core/src/codec.rs', lines 802:0-822:1 -/
+    Source: 'crates/core/src/codec.rs', lines 795:0-815:1 -/
 def codec.check_edges
   (wire : Slice codec.WireNode) (i : Std.U32) (n : codec.WireNode) :
   RustM (core.result.Result Unit codec.CodecError)
@@ -25908,7 +25908,7 @@ def codec.check_edges
           else ok (core.result.Result.Ok ())
 
 /-- [simplicity_core::codec::canonical]: loop body 0:
-    Source: 'crates/core/src/codec.rs', lines 849:4-889:5 -/
+    Source: 'crates/core/src/codec.rs', lines 842:4-882:5 -/
 @[rust_loop_body]
 def codec.canonical_loop.body
   (wire : Slice codec.WireNode) (count : Std.U32) (stack : Slice Std.U32)
@@ -26093,7 +26093,7 @@ def codec.canonical_loop.body
   else ok (done (core.result.Result.Err codec.CodecError.Order, stack))
 
 /-- [simplicity_core::codec::canonical]: loop 0:
-    Source: 'crates/core/src/codec.rs', lines 849:4-889:5 -/
+    Source: 'crates/core/src/codec.rs', lines 842:4-882:5 -/
 @[rust_loop]
 def codec.canonical_loop
   (wire : Slice codec.WireNode) (count : Std.U32) (stack : Slice Std.U32)
@@ -26106,7 +26106,7 @@ def codec.canonical_loop
     (stack, sp, next, steps)
 
 /-- [simplicity_core::codec::canonical]:
-    Source: 'crates/core/src/codec.rs', lines 826:0-891:1 -/
+    Source: 'crates/core/src/codec.rs', lines 819:0-884:1 -/
 def codec.canonical
   (wire : Slice codec.WireNode) (count : Std.U32) (stack : Slice Std.U32) :
   RustM ((core.result.Result Unit codec.CodecError) × (Slice Std.U32))
@@ -26147,7 +26147,7 @@ def codec.canonical
                 codec.canonical_loop wire count s 1#u32 0#u32 steps
 
 /-- [simplicity_core::codec::decode_profile]: loop body 0:
-    Source: 'crates/core/src/codec.rs', lines 930:4-949:5
+    Source: 'crates/core/src/codec.rs', lines 920:4-939:5
     Visibility: public -/
 @[rust_loop_body]
 def codec.decode_profile_loop.body
@@ -26189,7 +26189,7 @@ def codec.decode_profile_loop.body
   else ok (done (wire, hidden, r, used))
 
 /-- [simplicity_core::codec::decode_profile]: loop 0:
-    Source: 'crates/core/src/codec.rs', lines 930:4-949:5
+    Source: 'crates/core/src/codec.rs', lines 920:4-939:5
     Visibility: public -/
 @[rust_loop]
 def codec.decode_profile_loop
@@ -26205,7 +26205,7 @@ def codec.decode_profile_loop
     (wire, hidden, r, left, used)
 
 /-- [simplicity_core::codec::decode_profile]:
-    Source: 'crates/core/src/codec.rs', lines 906:0-960:1
+    Source: 'crates/core/src/codec.rs', lines 899:0-946:1
     Visibility: public -/
 def codec.decode_profile
   (data : Slice Std.U8) (mode : codec.Mode) (profile : codec.Profile)
@@ -26269,7 +26269,7 @@ def codec.decode_profile
     ok (core.result.Result.Err e, wire, hidden, stack)
 
 /-- [simplicity_core::codec::decode_wire_dag]:
-    Source: 'crates/core/src/codec.rs', lines 895:0-904:1
+    Source: 'crates/core/src/codec.rs', lines 888:0-897:1
     Visibility: public -/
 def codec.decode_wire_dag
   (data : Slice Std.U8) (mode : codec.Mode) (leading_zero : Bool)
@@ -26282,7 +26282,7 @@ def codec.decode_wire_dag
     stack
 
 /-- [simplicity_core::codec::copy_span]: loop body 0:
-    Source: 'crates/core/src/codec.rs', lines 973:4-979:5 -/
+    Source: 'crates/core/src/codec.rs', lines 959:4-965:5 -/
 @[rust_loop_body]
 def codec.copy_span_loop.body
   (data : Slice Std.U8) (w : codec.BitWriter) (out : Slice Std.U8)
@@ -26301,7 +26301,7 @@ def codec.copy_span_loop.body
   else ok (done (w, out))
 
 /-- [simplicity_core::codec::copy_span]: loop 0:
-    Source: 'crates/core/src/codec.rs', lines 973:4-979:5 -/
+    Source: 'crates/core/src/codec.rs', lines 959:4-965:5 -/
 @[rust_loop]
 def codec.copy_span_loop
   (w : codec.BitWriter) (out : Slice Std.U8) (data : Slice Std.U8)
@@ -26314,7 +26314,7 @@ def codec.copy_span_loop
     (w, out, width, r)
 
 /-- [simplicity_core::codec::copy_span]:
-    Source: 'crates/core/src/codec.rs', lines 962:0-985:1 -/
+    Source: 'crates/core/src/codec.rs', lines 948:0-971:1 -/
 def codec.copy_span
   (w : codec.BitWriter) (out : Slice Std.U8) (data : Slice Std.U8)
   (pos : Std.U32) (width : Std.U32) :
@@ -26333,7 +26333,7 @@ def codec.copy_span
   else ok (core.result.Result.Err codec.CodecError.Eof, w, out)
 
 /-- [simplicity_core::codec::encode_record]:
-    Source: 'crates/core/src/codec.rs', lines 988:0-1042:1 -/
+    Source: 'crates/core/src/codec.rs', lines 974:0-1028:1 -/
 def codec.encode_record
   (w : codec.BitWriter) (out : Slice Std.U8) (data : Slice Std.U8)
   (hidden : Slice (Array Std.U8 32#usize)) (mode : codec.Mode)
@@ -26443,7 +26443,7 @@ def codec.encode_record
     | _ => ok (core.result.Result.Err codec.CodecError.Reserved, w, out)
 
 /-- [simplicity_core::codec::encode_profile]: loop body 0:
-    Source: 'crates/core/src/codec.rs', lines 1085:4-1101:5
+    Source: 'crates/core/src/codec.rs', lines 1069:4-1085:5
     Visibility: public -/
 @[rust_loop_body]
 def codec.encode_profile_loop.body
@@ -26477,7 +26477,7 @@ def codec.encode_profile_loop.body
   else ok (done (out, w, core.result.Result.Ok ()))
 
 /-- [simplicity_core::codec::encode_profile]: loop 0:
-    Source: 'crates/core/src/codec.rs', lines 1085:4-1101:5
+    Source: 'crates/core/src/codec.rs', lines 1069:4-1085:5
     Visibility: public -/
 @[rust_loop]
 def codec.encode_profile_loop
@@ -26494,7 +26494,7 @@ def codec.encode_profile_loop
     (out, w, left)
 
 /-- [simplicity_core::codec::encode_profile]:
-    Source: 'crates/core/src/codec.rs', lines 1065:0-1106:1
+    Source: 'crates/core/src/codec.rs', lines 1051:0-1088:1
     Visibility: public -/
 def codec.encode_profile
   (wire : Slice codec.WireNode) (hidden : Slice (Array Std.U8 32#usize))
@@ -26525,7 +26525,7 @@ def codec.encode_profile
     | core.result.Result.Err e => ok (core.result.Result.Err e, stack1, out)
 
 /-- [simplicity_core::codec::encode_wire_dag]:
-    Source: 'crates/core/src/codec.rs', lines 1045:0-1063:1
+    Source: 'crates/core/src/codec.rs', lines 1031:0-1049:1
     Visibility: public -/
 def codec.encode_wire_dag
   (wire : Slice codec.WireNode) (hidden : Slice (Array Std.U8 32#usize))
@@ -26761,7 +26761,7 @@ def merkle.tmr_unit : RustM (Array Std.U8 32#usize) := do
   sha256.state_to_bytes merkle.TMR_UNIT_IV
 
 /-- [simplicity_core::codec::word_cmr]: loop body 1:
-    Source: 'crates/core/src/codec.rs', lines 1130:8-1140:9
+    Source: 'crates/core/src/codec.rs', lines 1112:8-1122:9
     Visibility: public -/
 @[rust_loop_body]
 def codec.word_cmr_loop0_loop0.body
@@ -26790,7 +26790,7 @@ def codec.word_cmr_loop0_loop0.body
   else ok (done (h, levels))
 
 /-- [simplicity_core::codec::word_cmr]: loop 1:
-    Source: 'crates/core/src/codec.rs', lines 1130:8-1140:9
+    Source: 'crates/core/src/codec.rs', lines 1112:8-1122:9
     Visibility: public -/
 @[rust_loop]
 def codec.word_cmr_loop0_loop0
@@ -26804,7 +26804,7 @@ def codec.word_cmr_loop0_loop0
     (i, h, levels)
 
 /-- [simplicity_core::codec::word_cmr]: loop body 0:
-    Source: 'crates/core/src/codec.rs', lines 1125:4-1145:5
+    Source: 'crates/core/src/codec.rs', lines 1107:4-1127:5
     Visibility: public -/
 @[rust_loop_body]
 def codec.word_cmr_loop0.body
@@ -26832,7 +26832,7 @@ def codec.word_cmr_loop0.body
   else ok (done tree)
 
 /-- [simplicity_core::codec::word_cmr]: loop 0:
-    Source: 'crates/core/src/codec.rs', lines 1125:4-1145:5
+    Source: 'crates/core/src/codec.rs', lines 1107:4-1127:5
     Visibility: public -/
 @[rust_loop]
 def codec.word_cmr_loop0
@@ -26847,7 +26847,7 @@ def codec.word_cmr_loop0
     (r, tree, left)
 
 /-- [simplicity_core::codec::word_cmr]: loop body 2:
-    Source: 'crates/core/src/codec.rs', lines 1147:4-1150:5
+    Source: 'crates/core/src/codec.rs', lines 1129:4-1132:5
     Visibility: public -/
 @[rust_loop_body]
 def codec.word_cmr_loop1.body
@@ -26863,7 +26863,7 @@ def codec.word_cmr_loop1.body
   else ok (done t)
 
 /-- [simplicity_core::codec::word_cmr]: loop 2:
-    Source: 'crates/core/src/codec.rs', lines 1147:4-1150:5
+    Source: 'crates/core/src/codec.rs', lines 1129:4-1132:5
     Visibility: public -/
 @[rust_loop]
 def codec.word_cmr_loop1
@@ -26875,7 +26875,7 @@ def codec.word_cmr_loop1
     (t, depth)
 
 /-- [simplicity_core::codec::word_cmr]:
-    Source: 'crates/core/src/codec.rs', lines 1110:0-1156:1
+    Source: 'crates/core/src/codec.rs', lines 1092:0-1138:1
     Visibility: public -/
 def codec.word_cmr
   (n : Std.U32) (word_bits : Slice Std.U8) (bit_off : Std.U32) :
@@ -26910,7 +26910,7 @@ def codec.word_cmr
     else ok (core.result.Result.Err codec.CodecError.Eof)
 
 /-- [simplicity_core::codec::{simplicity_core::codec::BitHash}::push]:
-    Source: 'crates/core/src/codec.rs', lines 1167:4-1177:5 -/
+    Source: 'crates/core/src/codec.rs', lines 1149:4-1159:5 -/
 def codec.BitHash.push
   (self : codec.BitHash) (bit : Std.U32) : RustM codec.BitHash := do
   let i ← self.len >>> 3#u32
@@ -26939,7 +26939,7 @@ def codec.BitHash.push
   else ok { self with block := a, len := i3 }
 
 /-- [simplicity_core::codec::{simplicity_core::codec::BitHash}::finish]:
-    Source: 'crates/core/src/codec.rs', lines 1179:4-1192:5 -/
+    Source: 'crates/core/src/codec.rs', lines 1161:4-1174:5 -/
 def codec.BitHash.finish
   (self : codec.BitHash) : RustM (Array Std.U8 32#usize) := do
   let self1 ← codec.BitHash.push self 1#u32
@@ -26974,7 +26974,7 @@ def codec.BitHash.finish
 @[global_simps, irreducible] def types.TY_UNIT : Std.U32 := 0#u32
 
 /-- [simplicity_core::codec::hash_compact_value_and_materialize]: loop body 1:
-    Source: 'crates/core/src/codec.rs', lines 1292:16-1295:17
+    Source: 'crates/core/src/codec.rs', lines 1274:16-1277:17
     Visibility: public -/
 @[rust_loop_body]
 def codec.hash_compact_value_and_materialize_loop0_loop0.body
@@ -26990,7 +26990,7 @@ def codec.hash_compact_value_and_materialize_loop0_loop0.body
   else ok (done (w, witness_bits))
 
 /-- [simplicity_core::codec::hash_compact_value_and_materialize]: loop 1:
-    Source: 'crates/core/src/codec.rs', lines 1292:16-1295:17
+    Source: 'crates/core/src/codec.rs', lines 1274:16-1277:17
     Visibility: public -/
 @[rust_loop]
 def codec.hash_compact_value_and_materialize_loop0_loop0
@@ -27004,7 +27004,7 @@ def codec.hash_compact_value_and_materialize_loop0_loop0
     (w, witness_bits, pad)
 
 /-- [simplicity_core::codec::hash_compact_value_and_materialize]: loop body 0:
-    Source: 'crates/core/src/codec.rs', lines 1233:4-1300:5
+    Source: 'crates/core/src/codec.rs', lines 1215:4-1282:5
     Visibility: public -/
 @[rust_loop_body]
 def codec.hash_compact_value_and_materialize_loop0.body
@@ -27147,7 +27147,7 @@ def codec.hash_compact_value_and_materialize_loop0.body
   else ok (done (r, stack, w, witness_bits, h, false))
 
 /-- [simplicity_core::codec::hash_compact_value_and_materialize]: loop 0:
-    Source: 'crates/core/src/codec.rs', lines 1233:4-1300:5
+    Source: 'crates/core/src/codec.rs', lines 1215:4-1282:5
     Visibility: public -/
 @[rust_loop]
 def codec.hash_compact_value_and_materialize_loop0
@@ -27164,7 +27164,7 @@ def codec.hash_compact_value_and_materialize_loop0
     (r, stack, w, witness_bits, h, cur, sp, steps)
 
 /-- [simplicity_core::codec::hash_compact_value_and_materialize]:
-    Source: 'crates/core/src/codec.rs', lines 1198:0-1311:1
+    Source: 'crates/core/src/codec.rs', lines 1180:0-1293:1
     Visibility: public -/
 def codec.hash_compact_value_and_materialize
   (r : codec.BitReader) (compact : Slice Std.U8) (tys : Slice types.TyEntry)
@@ -27951,7 +27951,7 @@ def infer.extension
         codec.CodecError.Jet))
 
 /-- [simplicity_core::infer::constrain]:
-    Source: 'crates/core/src/infer.rs', lines 384:0-502:1 -/
+    Source: 'crates/core/src/infer.rs', lines 384:0-497:1 -/
 def infer.constrain
   (profile : codec.Profile) (vars : Slice infer.Var) (work : Slice Std.U32)
   (wire : Slice codec.WireNode) (i : Std.U32) (n : codec.WireNode) :
@@ -28160,18 +28160,18 @@ def infer.constrain
       codec.CodecError.Reserved), vars, work)
 
 /-- [simplicity_core::infer::LEAF]
-    Source: 'crates/core/src/infer.rs', lines 506:0-506:26 -/
+    Source: 'crates/core/src/infer.rs', lines 501:0-501:26 -/
 @[global_simps, irreducible] def infer.LEAF : RustM Std.U32 := 1#u32 <<< 31#i32
 
 /-- [simplicity_core::infer::{impl core::clone::Clone for simplicity_core::infer::Branch}::clone]:
-    Source: 'crates/core/src/infer.rs', lines 507:9-507:14
+    Source: 'crates/core/src/infer.rs', lines 502:9-502:14
     Visibility: public -/
 def infer.Branch.Insts.CoreCloneClone.clone
   (self : infer.Branch) : RustM infer.Branch := do
   ok self
 
 /-- Trait implementation: [simplicity_core::infer::{impl core::clone::Clone for simplicity_core::infer::Branch}]
-    Source: 'crates/core/src/infer.rs', lines 507:9-507:14 -/
+    Source: 'crates/core/src/infer.rs', lines 502:9-502:14 -/
 @[reducible]
 impl_def infer.Branch.Insts.CoreCloneClone : core.clone.Clone infer.Branch := {
   clone := infer.Branch.Insts.CoreCloneClone.clone
@@ -28180,21 +28180,21 @@ impl_def infer.Branch.Insts.CoreCloneClone : core.clone.Clone infer.Branch := {
 }
 
 /-- Trait implementation: [simplicity_core::infer::{impl core::marker::Copy for simplicity_core::infer::Branch}]
-    Source: 'crates/core/src/infer.rs', lines 507:16-507:20 -/
+    Source: 'crates/core/src/infer.rs', lines 502:16-502:20 -/
 @[reducible]
 def infer.Branch.Insts.CoreMarkerCopy : core.marker.Copy infer.Branch := {
   cloneCloneInst := infer.Branch.Insts.CoreCloneClone
 }
 
 /-- [simplicity_core::infer::EMPTY_BRANCH]
-    Source: 'crates/core/src/infer.rs', lines 513:0-517:2
+    Source: 'crates/core/src/infer.rs', lines 508:0-512:2
     Visibility: public -/
 @[global_simps, irreducible]
 def infer.EMPTY_BRANCH : infer.Branch :=
   { bit := 0#u32, zero := 0#u32, one := 0#u32 }
 
 /-- [simplicity_core::infer::key_bit]:
-    Source: 'crates/core/src/infer.rs', lines 519:0-527:1 -/
+    Source: 'crates/core/src/infer.rs', lines 514:0-522:1 -/
 def infer.key_bit
   (kind : Std.U32) (a : Std.U32) (b : Std.U32) (bit : Std.U32) :
   RustM Std.U32
@@ -28211,7 +28211,7 @@ def infer.key_bit
          ok (i1 &&& 1#u32)
 
 /-- [simplicity_core::infer::descend]: loop body 0:
-    Source: 'crates/core/src/infer.rs', lines 534:4-549:5 -/
+    Source: 'crates/core/src/infer.rs', lines 529:4-544:5 -/
 @[rust_loop_body]
 def infer.descend_loop.body
   (parent : Std.U32) (tree : Slice infer.Branch) (kind : Std.U32) (a : Std.U32)
@@ -28242,7 +28242,7 @@ def infer.descend_loop.body
   else ok (done (parent1, edge))
 
 /-- [simplicity_core::infer::descend]: loop 0:
-    Source: 'crates/core/src/infer.rs', lines 534:4-549:5 -/
+    Source: 'crates/core/src/infer.rs', lines 529:4-544:5 -/
 @[rust_loop]
 def infer.descend_loop
   (parent : Std.U32) (tree : Slice infer.Branch) (kind : Std.U32) (a : Std.U32)
@@ -28256,7 +28256,7 @@ def infer.descend_loop
     (edge, parent1, steps)
 
 /-- [simplicity_core::infer::descend]:
-    Source: 'crates/core/src/infer.rs', lines 530:0-551:1 -/
+    Source: 'crates/core/src/infer.rs', lines 525:0-546:1 -/
 def infer.descend
   (tree : Slice infer.Branch) (root : Std.U32) (kind : Std.U32) (a : Std.U32)
   (b : Std.U32) (stop : Std.U32) :
@@ -28457,7 +28457,7 @@ def types.ty_push_sum
   | core.result.Result.Err e => ok (core.result.Result.Err e, tys, tmrs, len)
 
 /-- [simplicity_core::infer::add_row]:
-    Source: 'crates/core/src/infer.rs', lines 585:0-632:1 -/
+    Source: 'crates/core/src/infer.rs', lines 580:0-624:1 -/
 def infer.add_row
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
   (len : Std.Usize) (tree : Slice infer.Branch) (root : Std.U32)
@@ -28536,7 +28536,7 @@ def infer.add_row
       tree, root)
 
 /-- [simplicity_core::infer::intern]:
-    Source: 'crates/core/src/infer.rs', lines 553:0-582:1 -/
+    Source: 'crates/core/src/infer.rs', lines 548:0-577:1 -/
 def infer.intern
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
   (len : Std.Usize) (tree : Slice infer.Branch) (root : Std.U32)
@@ -28584,7 +28584,7 @@ def infer.intern
   else infer.add_row tys tmrs len tree root kind a b 0#u32
 
 /-- [simplicity_core::infer::visit]:
-    Source: 'crates/core/src/infer.rs', lines 635:0-673:1 -/
+    Source: 'crates/core/src/infer.rs', lines 627:0-662:1 -/
 def infer.visit
   (vars : Slice infer.Var) (tys : Slice types.TyEntry)
   (tmrs : Slice (Array Std.U8 32#usize)) (len : Std.Usize)
@@ -28643,7 +28643,7 @@ def infer.visit
                   ok (r1, vars3, tys1, tmrs1, len1, tree1, root1)
 
 /-- [simplicity_core::infer::freeze]: loop body 0:
-    Source: 'crates/core/src/infer.rs', lines 694:4-725:5 -/
+    Source: 'crates/core/src/infer.rs', lines 683:4-714:5 -/
 @[rust_loop_body]
 def infer.freeze_loop.body
   (start : Std.U32) (vars : Slice infer.Var) (work : Slice Std.U32)
@@ -28704,7 +28704,7 @@ def infer.freeze_loop.body
       tys, tmrs, len, tree, root))
 
 /-- [simplicity_core::infer::freeze]: loop 0:
-    Source: 'crates/core/src/infer.rs', lines 694:4-725:5 -/
+    Source: 'crates/core/src/infer.rs', lines 683:4-714:5 -/
 @[rust_loop]
 def infer.freeze_loop
   (vars : Slice infer.Var) (work : Slice Std.U32) (tys : Slice types.TyEntry)
@@ -28722,7 +28722,7 @@ def infer.freeze_loop
     (vars, work, tys, tmrs, len, tree, root, sp, steps)
 
 /-- [simplicity_core::infer::freeze]:
-    Source: 'crates/core/src/infer.rs', lines 677:0-727:1 -/
+    Source: 'crates/core/src/infer.rs', lines 666:0-716:1 -/
 def infer.freeze
   (vars : Slice infer.Var) (work : Slice Std.U32) (tys : Slice types.TyEntry)
   (tmrs : Slice (Array Std.U8 32#usize)) (len : Std.Usize)
@@ -28766,7 +28766,7 @@ def types.ty_push_unit
   types.store tys tmrs len te a
 
 /-- [simplicity_core::infer::infer_types_for]: loop body 0:
-    Source: 'crates/core/src/infer.rs', lines 780:4-796:5
+    Source: 'crates/core/src/infer.rs', lines 767:4-783:5
     Visibility: public -/
 @[rust_loop_body]
 def infer.infer_types_for_loop0.body
@@ -28802,7 +28802,7 @@ def infer.infer_types_for_loop0.body
   else ok (done (vars, work, core.result.Result.Ok ()))
 
 /-- [simplicity_core::infer::infer_types_for]: loop 0:
-    Source: 'crates/core/src/infer.rs', lines 780:4-796:5
+    Source: 'crates/core/src/infer.rs', lines 767:4-783:5
     Visibility: public -/
 @[rust_loop]
 def infer.infer_types_for_loop0
@@ -28817,7 +28817,7 @@ def infer.infer_types_for_loop0
     (vars, work, left)
 
 /-- [simplicity_core::infer::infer_types_for]: loop body 1:
-    Source: 'crates/core/src/infer.rs', lines 807:4-815:5
+    Source: 'crates/core/src/infer.rs', lines 790:4-798:5
     Visibility: public -/
 @[rust_loop_body]
 def infer.infer_types_for_loop1.body
@@ -28849,7 +28849,7 @@ def infer.infer_types_for_loop1.body
   else ok (done (vars, work, tree, tys, tmrs, core.result.Result.Ok (), len))
 
 /-- [simplicity_core::infer::infer_types_for]: loop 1:
-    Source: 'crates/core/src/infer.rs', lines 807:4-815:5
+    Source: 'crates/core/src/infer.rs', lines 790:4-798:5
     Visibility: public -/
 @[rust_loop]
 def infer.infer_types_for_loop1
@@ -28867,7 +28867,7 @@ def infer.infer_types_for_loop1
     (vars, work, tree, tys, tmrs, len, root, rest)
 
 /-- [simplicity_core::infer::infer_types_for]:
-    Source: 'crates/core/src/infer.rs', lines 758:0-820:1
+    Source: 'crates/core/src/infer.rs', lines 747:0-801:1
     Visibility: public -/
 def infer.infer_types_for
   (profile : codec.Profile) (wire : Slice codec.WireNode) (count : Std.U32)
@@ -28936,7 +28936,7 @@ def infer.infer_types_for
               work1, tree, tys, tmrs)
 
 /-- [simplicity_core::infer::infer_types]:
-    Source: 'crates/core/src/infer.rs', lines 736:0-755:1
+    Source: 'crates/core/src/infer.rs', lines 725:0-744:1
     Visibility: public -/
 def infer.infer_types
   (wire : Slice codec.WireNode) (count : Std.U32) (vars : Slice infer.Var)
@@ -28950,7 +28950,7 @@ def infer.infer_types
     tys tmrs
 
 /-- [simplicity_core::infer::arrow]:
-    Source: 'crates/core/src/infer.rs', lines 823:0-834:1
+    Source: 'crates/core/src/infer.rs', lines 804:0-815:1
     Visibility: public -/
 def infer.arrow
   (vars : Slice infer.Var) (i : Std.U32) :
@@ -28977,7 +28977,7 @@ def infer.arrow
         else ok (core.result.Result.Ok (v.mark, v1.mark))
 
 /-- [simplicity_core::infer::live]:
-    Source: 'crates/core/src/infer.rs', lines 836:0-842:1 -/
+    Source: 'crates/core/src/infer.rs', lines 817:0-823:1 -/
 def infer.live (map : Slice Std.U32) (i : Std.U32) : RustM Std.U32 := do
   let i1 ← lift (UScalar.cast .Usize i)
   let i2 ← core.slice.Slice.len map
@@ -28987,7 +28987,7 @@ def infer.live (map : Slice Std.U32) (i : Std.U32) : RustM Std.U32 := do
   else ok core.num.U32.MAX
 
 /-- [simplicity_core::node::store_node]:
-    Source: 'crates/core/src/node.rs', lines 345:0-360:1 -/
+    Source: 'crates/core/src/node.rs', lines 332:0-347:1 -/
 def node.store_node
   (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
   (node_len : Std.Usize) (node1 : node.Node) (r : node.NodeRoots) :
@@ -29019,7 +29019,7 @@ def node.store_node
         ok (core.result.Result.Ok i3, nodes1, roots1, node_len1)
 
 /-- [simplicity_core::node::mk_roots]:
-    Source: 'crates/core/src/node.rs', lines 335:0-342:1 -/
+    Source: 'crates/core/src/node.rs', lines 322:0-329:1 -/
 def node.mk_roots
   (cmr : Array Std.U8 32#usize) (imr : Array Std.U8 32#usize)
   (amr : Array Std.U8 32#usize) (a : Array Std.U8 32#usize)
@@ -29030,7 +29030,7 @@ def node.mk_roots
   ok { cmr, imr, ihr := a1, amr }
 
 /-- [simplicity_core::node::mk_node]:
-    Source: 'crates/core/src/node.rs', lines 320:0-331:1 -/
+    Source: 'crates/core/src/node.rs', lines 307:0-318:1 -/
 def node.mk_node
   (op : Std.U32) (left : Std.U32) (right : Std.U32) (src_ty : Std.U32)
   (tgt_ty : Std.U32) (aux0 : Std.U32) :
@@ -29058,7 +29058,7 @@ def node.ty_entry
            ok (core.result.Result.Ok te)
 
 /-- [simplicity_core::node::ty_is_unit]:
-    Source: 'crates/core/src/node.rs', lines 269:0-274:1 -/
+    Source: 'crates/core/src/node.rs', lines 256:0-261:1 -/
 def node.ty_is_unit
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
   RustM Bool
@@ -29069,7 +29069,7 @@ def node.ty_is_unit
   | core.result.Result.Err _ => ok false
 
 /-- [simplicity_core::node::ty_split]:
-    Source: 'crates/core/src/node.rs', lines 226:0-238:1 -/
+    Source: 'crates/core/src/node.rs', lines 218:0-230:1 -/
 def node.ty_split
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32)
   (tag : Std.U32) (err : node.NodeError) :
@@ -29084,7 +29084,7 @@ def node.ty_split
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::node::ty_is_word]: loop body 0:
-    Source: 'crates/core/src/node.rs', lines 281:4-296:1 -/
+    Source: 'crates/core/src/node.rs', lines 268:4-283:1 -/
 @[rust_loop_body]
 def node.ty_is_word_loop.body
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (n : Std.U32)
@@ -29118,7 +29118,7 @@ def node.ty_is_word_loop.body
     | core.result.Result.Err _ => ok (done false)
 
 /-- [simplicity_core::node::ty_is_word]: loop 0:
-    Source: 'crates/core/src/node.rs', lines 281:4-296:1 -/
+    Source: 'crates/core/src/node.rs', lines 268:4-283:1 -/
 @[rust_loop]
 def node.ty_is_word_loop
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (n : Std.U32)
@@ -29130,7 +29130,7 @@ def node.ty_is_word_loop
     (cur, i)
 
 /-- [simplicity_core::node::ty_is_word]:
-    Source: 'crates/core/src/node.rs', lines 278:0-296:1 -/
+    Source: 'crates/core/src/node.rs', lines 265:0-283:1 -/
 @[reducible]
 def node.ty_is_word
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32)
@@ -29174,7 +29174,7 @@ def node.ty_tmrs
               ok (core.result.Result.Ok (a, a1))
 
 /-- [simplicity_core::node::node_push_word]:
-    Source: 'crates/core/src/node.rs', lines 863:0-886:1
+    Source: 'crates/core/src/node.rs', lines 708:0-728:1
     Visibility: public -/
 def node.node_push_word
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -29253,7 +29253,7 @@ def merkle.cmr_fail
   sha256.state_to_bytes a
 
 /-- [simplicity_core::node::node_push_fail]:
-    Source: 'crates/core/src/node.rs', lines 837:0-857:1
+    Source: 'crates/core/src/node.rs', lines 685:0-702:1
     Visibility: public -/
 def node.node_push_fail
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -29334,7 +29334,7 @@ def merkle.cmr_witness : RustM (Array Std.U8 32#usize) := do
   sha256.state_to_bytes merkle.CMR_WITNESS_IV
 
 /-- [simplicity_core::node::node_push_witness]:
-    Source: 'crates/core/src/node.rs', lines 806:0-833:1
+    Source: 'crates/core/src/node.rs', lines 657:0-681:1
     Visibility: public -/
 def node.node_push_witness
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -29360,7 +29360,7 @@ def node.node_push_witness
     ok (core.result.Result.Err e, nodes, roots, node_len)
 
 /-- [simplicity_core::node::child]:
-    Source: 'crates/core/src/node.rs', lines 300:0-317:1 -/
+    Source: 'crates/core/src/node.rs', lines 287:0-304:1 -/
 def node.child
   (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
   (node_len : Std.Usize) (idx : Std.U32) :
@@ -29389,7 +29389,7 @@ def node.child
             ok (core.result.Result.Ok (n, nr))
 
 /-- [simplicity_core::node::ty_expect_prod]:
-    Source: 'crates/core/src/node.rs', lines 242:0-254:1 -/
+    Source: 'crates/core/src/node.rs', lines 234:0-246:1 -/
 def node.ty_expect_prod
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32)
   (left : Std.U32) (right : Std.U32) :
@@ -29409,7 +29409,7 @@ def node.ty_expect_prod
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::node::tmrs_abcd]:
-    Source: 'crates/core/src/node.rs', lines 200:0-222:1 -/
+    Source: 'crates/core/src/node.rs', lines 200:0-214:1 -/
 def node.tmrs_abcd
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
   (ty_len : Std.Usize) (a : Std.U32) (b : Std.U32) (c : Std.U32) (d : Std.U32)
@@ -29498,7 +29498,7 @@ def merkle.cmr_disconnect
   sha256.state_to_bytes a
 
 /-- [simplicity_core::node::node_push_disconnect]:
-    Source: 'crates/core/src/node.rs', lines 755:0-801:1
+    Source: 'crates/core/src/node.rs', lines 623:0-652:1
     Visibility: public -/
 def node.node_push_disconnect
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -29591,7 +29591,7 @@ def merkle.amr_pair
   sha256.state_to_bytes a2
 
 /-- [simplicity_core::node::node_push_pair]:
-    Source: 'crates/core/src/node.rs', lines 711:0-750:1
+    Source: 'crates/core/src/node.rs', lines 594:0-618:1
     Visibility: public -/
 def node.node_push_pair
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -29656,7 +29656,7 @@ def node.node_push_pair
     ok (core.result.Result.Err e, nodes, roots, node_len)
 
 /-- [simplicity_core::node::ty_case_split]:
-    Source: 'crates/core/src/node.rs', lines 257:0-266:1 -/
+    Source: 'crates/core/src/node.rs', lines 249:0-253:1 -/
 def node.ty_case_split
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
   RustM (core.result.Result (Std.U32 × Std.U32 × Std.U32) node.NodeError)
@@ -29720,7 +29720,7 @@ def merkle.cmr_case
   sha256.state_to_bytes a
 
 /-- [simplicity_core::node::node_push_assertr]:
-    Source: 'crates/core/src/node.rs', lines 675:0-707:1
+    Source: 'crates/core/src/node.rs', lines 569:0-590:1
     Visibility: public -/
 def node.node_push_assertr
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -29786,7 +29786,7 @@ def merkle.amr_assertl
   sha256.state_to_bytes a2
 
 /-- [simplicity_core::node::node_push_assertl]:
-    Source: 'crates/core/src/node.rs', lines 639:0-671:1
+    Source: 'crates/core/src/node.rs', lines 544:0-565:1
     Visibility: public -/
 def node.node_push_assertl
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -29852,7 +29852,7 @@ def merkle.amr_case
   sha256.state_to_bytes a2
 
 /-- [simplicity_core::node::node_push_case]:
-    Source: 'crates/core/src/node.rs', lines 593:0-635:1
+    Source: 'crates/core/src/node.rs', lines 514:0-540:1
     Visibility: public -/
 def node.node_push_case
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -29954,7 +29954,7 @@ def merkle.cmr_comp
   sha256.state_to_bytes a
 
 /-- [simplicity_core::node::node_push_comp]:
-    Source: 'crates/core/src/node.rs', lines 555:0-589:1
+    Source: 'crates/core/src/node.rs', lines 488:0-510:1
     Visibility: public -/
 def node.node_push_comp
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -30041,7 +30041,7 @@ def merkle.cmr_drop
   sha256.state_to_bytes a
 
 /-- [simplicity_core::node::node_push_drop]:
-    Source: 'crates/core/src/node.rs', lines 518:0-552:1
+    Source: 'crates/core/src/node.rs', lines 463:0-485:1
     Visibility: public -/
 def node.node_push_drop
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -30129,7 +30129,7 @@ def merkle.cmr_take
   sha256.state_to_bytes a
 
 /-- [simplicity_core::node::node_push_take]:
-    Source: 'crates/core/src/node.rs', lines 481:0-515:1
+    Source: 'crates/core/src/node.rs', lines 438:0-460:1
     Visibility: public -/
 def node.node_push_take
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -30199,7 +30199,7 @@ def merkle.amr_injr
   sha256.state_to_bytes a2
 
 /-- [simplicity_core::node::node_push_injr]:
-    Source: 'crates/core/src/node.rs', lines 444:0-478:1
+    Source: 'crates/core/src/node.rs', lines 413:0-435:1
     Visibility: public -/
 def node.node_push_injr
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -30269,7 +30269,7 @@ def merkle.amr_injl
   sha256.state_to_bytes a2
 
 /-- [simplicity_core::node::node_push_injl]:
-    Source: 'crates/core/src/node.rs', lines 407:0-441:1
+    Source: 'crates/core/src/node.rs', lines 388:0-410:1
     Visibility: public -/
 def node.node_push_injl
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -30335,7 +30335,7 @@ def merkle.amr_unit
   sha256.state_to_bytes a1
 
 /-- [simplicity_core::node::node_push_unit]:
-    Source: 'crates/core/src/node.rs', lines 383:0-404:1
+    Source: 'crates/core/src/node.rs', lines 367:0-385:1
     Visibility: public -/
 def node.node_push_unit
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -30397,7 +30397,7 @@ def merkle.cmr_iden : RustM (Array Std.U8 32#usize) := do
   sha256.state_to_bytes merkle.CMR_IDEN_IV
 
 /-- [simplicity_core::node::node_push_iden]:
-    Source: 'crates/core/src/node.rs', lines 363:0-380:1
+    Source: 'crates/core/src/node.rs', lines 350:0-364:1
     Visibility: public -/
 def node.node_push_iden
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -30419,7 +30419,7 @@ def node.node_push_iden
     ok (core.result.Result.Err e, nodes, roots, node_len)
 
 /-- [simplicity_core::node::node_push_jet]:
-    Source: 'crates/core/src/node.rs', lines 894:0-913:1
+    Source: 'crates/core/src/node.rs', lines 736:0-752:1
     Visibility: public -/
 def node.node_push_jet
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -30440,7 +30440,7 @@ def node.node_push_jet
     ok (core.result.Result.Err e, nodes, roots, node_len)
 
 /-- [simplicity_core::jets::core::network_arrow]:
-    Source: 'crates/core/src/jets/core.rs', lines 223:0-234:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 213:0-224:1 -/
 def jets.core.network_arrow
   (extensions : Slice jets.catalog.Extension) (i : Std.Usize) :
   RustM (core.option.Option (Std.U16 × Std.U16))
@@ -30459,7 +30459,7 @@ def jets.core.network_arrow
       ok (core.option.Option.Some (d.src, d.tgt))
 
 /-- [simplicity_core::jets::core::network_branch]:
-    Source: 'crates/core/src/jets/core.rs', lines 167:0-199:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 157:0-189:1 -/
 def jets.core.network_branch
   (key : Std.U16) :
   RustM (core.option.Option (Bool × Std.U16 × Std.U16))
@@ -30495,7 +30495,7 @@ def jets.core.network_branch
   | _ => ok core.option.Option.None
 
 /-- [simplicity_core::jets::core::matches_buffer]: loop body 0:
-    Source: 'crates/core/src/jets/core.rs', lines 76:4-100:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 66:4-90:1 -/
 @[rust_loop_body]
 def jets.core.matches_buffer_loop.body
   (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (exp : Std.U32)
@@ -30548,7 +30548,7 @@ def jets.core.matches_buffer_loop.body
     | core.result.Result.Err _ => ok (done false)
 
 /-- [simplicity_core::jets::core::matches_buffer]: loop 0:
-    Source: 'crates/core/src/jets/core.rs', lines 76:4-100:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 66:4-90:1 -/
 @[rust_loop]
 def jets.core.matches_buffer_loop
   (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (exp : Std.U32)
@@ -30560,7 +30560,7 @@ def jets.core.matches_buffer_loop
     (idx, exp)
 
 /-- [simplicity_core::jets::core::matches_buffer]:
-    Source: 'crates/core/src/jets/core.rs', lines 75:0-100:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 65:0-90:1 -/
 @[reducible]
 def jets.core.matches_buffer
   (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (exp : Std.U32)
@@ -30570,7 +30570,7 @@ def jets.core.matches_buffer
   jets.core.matches_buffer_loop tys len idx exp
 
 /-- [simplicity_core::jets::core::matches_ctx8]:
-    Source: 'crates/core/src/jets/core.rs', lines 102:0-114:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 92:0-104:1 -/
 def jets.core.matches_ctx8
   (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) :
   RustM Bool
@@ -30596,7 +30596,7 @@ def jets.core.matches_ctx8
   | core.result.Result.Err _ => ok false
 
 /-- [simplicity_core::jets::core::shape]:
-    Source: 'crates/core/src/jets/core.rs', lines 64:0-71:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 54:0-61:1 -/
 def jets.core.shape
   (id : Std.U16) : RustM (core.option.Option jets.catalog.TyShape) := do
   let i ← lift (UScalar.cast .Usize id)
@@ -30609,7 +30609,7 @@ def jets.core.shape
   else ok core.option.Option.None
 
 /-- [simplicity_core::jets::core::matches_leaf]:
-    Source: 'crates/core/src/jets/core.rs', lines 116:0-124:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 106:0-114:1 -/
 def jets.core.matches_leaf
   (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (id : Std.U16)
   :
@@ -30629,7 +30629,7 @@ def jets.core.matches_leaf
     | jets.catalog.TyShape.Sum _ _ => ok false
 
 /-- [simplicity_core::jets::core::matches_right]:
-    Source: 'crates/core/src/jets/core.rs', lines 127:0-137:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 117:0-127:1 -/
 def jets.core.matches_right
   (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (id : Std.U16)
   :
@@ -30668,7 +30668,7 @@ def jets.core.matches_right
       | core.result.Result.Err _ => ok false
 
 /-- [simplicity_core::jets::core::matches_type]: loop body 0:
-    Source: 'crates/core/src/jets/core.rs', lines 143:4-162:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 133:4-152:1 -/
 @[rust_loop_body]
 def jets.core.matches_type_loop.body
   (tys : Slice types.TyEntry) (len : Std.Usize) (key : Std.U16) (cur : Std.U32)
@@ -30724,7 +30724,7 @@ def jets.core.matches_type_loop.body
         | core.result.Result.Err _ => ok (done false)
 
 /-- [simplicity_core::jets::core::matches_type]: loop 0:
-    Source: 'crates/core/src/jets/core.rs', lines 143:4-162:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 133:4-152:1 -/
 @[rust_loop]
 def jets.core.matches_type_loop
   (key : Std.U16) (tys : Slice types.TyEntry) (len : Std.Usize) (cur : Std.U32)
@@ -30736,7 +30736,7 @@ def jets.core.matches_type_loop
     (key, cur)
 
 /-- [simplicity_core::jets::core::matches_type]:
-    Source: 'crates/core/src/jets/core.rs', lines 140:0-162:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 130:0-152:1 -/
 @[reducible]
 def jets.core.matches_type
   (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (id : Std.U16)
@@ -30746,7 +30746,7 @@ def jets.core.matches_type
   jets.core.matches_type_loop id tys len idx
 
 /-- [simplicity_core::jets::core::matches_network_1]:
-    Source: 'crates/core/src/jets/core.rs', lines 205:8-215:9 -/
+    Source: 'crates/core/src/jets/core.rs', lines 195:8-205:9 -/
 def jets.core.matches_network_1
   (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (key : Std.U16)
   :
@@ -30771,7 +30771,7 @@ def jets.core.matches_network_1
     | core.result.Result.Err _ => ok false
 
 /-- [simplicity_core::jets::core::matches_network_2]:
-    Source: 'crates/core/src/jets/core.rs', lines 205:8-215:9 -/
+    Source: 'crates/core/src/jets/core.rs', lines 195:8-205:9 -/
 def jets.core.matches_network_2
   (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (key : Std.U16)
   :
@@ -30796,7 +30796,7 @@ def jets.core.matches_network_2
     | core.result.Result.Err _ => ok false
 
 /-- [simplicity_core::jets::core::matches_network_3]:
-    Source: 'crates/core/src/jets/core.rs', lines 205:8-215:9 -/
+    Source: 'crates/core/src/jets/core.rs', lines 195:8-205:9 -/
 def jets.core.matches_network_3
   (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (key : Std.U16)
   :
@@ -30821,7 +30821,7 @@ def jets.core.matches_network_3
     | core.result.Result.Err _ => ok false
 
 /-- [simplicity_core::jets::core::matches_network_type]:
-    Source: 'crates/core/src/jets/core.rs', lines 205:8-215:9 -/
+    Source: 'crates/core/src/jets/core.rs', lines 195:8-205:9 -/
 def jets.core.matches_network_type
   (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (key : Std.U16)
   :
@@ -30846,7 +30846,7 @@ def jets.core.matches_network_type
     | core.result.Result.Err _ => ok false
 
 /-- [simplicity_core::jets::core::node_push_network_jet]:
-    Source: 'crates/core/src/jets/core.rs', lines 237:0-267:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 227:0-257:1 -/
 def jets.core.node_push_network_jet
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
   (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
@@ -30887,7 +30887,7 @@ def jets.core.node_push_network_jet
           node_len)
 
 /-- [simplicity_core::jets::elements::node_push_elements_jet]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1405:0-1429:1
+    Source: 'crates/core/src/jets/elements.rs', lines 1392:0-1416:1
     Visibility: public -/
 def jets.elements.node_push_elements_jet
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -30903,7 +30903,7 @@ def jets.elements.node_push_elements_jet
     tgt_ty jet_id s s1
 
 /-- [simplicity_core::jets::core::node_push_core_jet]:
-    Source: 'crates/core/src/jets/core.rs', lines 276:0-310:1
+    Source: 'crates/core/src/jets/core.rs', lines 266:0-297:1
     Visibility: public -/
 def jets.core.node_push_core_jet
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -30937,7 +30937,7 @@ def jets.core.node_push_core_jet
       node_len)
 
 /-- [simplicity_core::jets::bitcoin::node_push_bitcoin_jet]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 590:0-614:1
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 568:0-592:1
     Visibility: public -/
 def jets.bitcoin.node_push_bitcoin_jet
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -30953,7 +30953,7 @@ def jets.bitcoin.node_push_bitcoin_jet
     tgt_ty jet_id s s1
 
 /-- [simplicity_core::infer::append]:
-    Source: 'crates/core/src/infer.rs', lines 844:0-953:1 -/
+    Source: 'crates/core/src/infer.rs', lines 825:0-916:1 -/
 def infer.append
   (n : codec.WireNode) (s : Std.U32) (t : Std.U32)
   (wire : Slice codec.WireNode) (hidden : Slice (Array Std.U8 32#usize))
@@ -31226,14 +31226,14 @@ def infer.append
       codec.CodecError.Reserved), r, w, witness_bits, work, nodes, roots, used)
 
 /-- [simplicity_core::infer::{impl core::clone::Clone for simplicity_core::infer::Lengths}::clone]:
-    Source: 'crates/core/src/infer.rs', lines 955:9-955:14
+    Source: 'crates/core/src/infer.rs', lines 918:9-918:14
     Visibility: public -/
 def infer.Lengths.Insts.CoreCloneClone.clone
   (self : infer.Lengths) : RustM infer.Lengths := do
   ok self
 
 /-- Trait implementation: [simplicity_core::infer::{impl core::clone::Clone for simplicity_core::infer::Lengths}]
-    Source: 'crates/core/src/infer.rs', lines 955:9-955:14 -/
+    Source: 'crates/core/src/infer.rs', lines 918:9-918:14 -/
 @[reducible]
 impl_def infer.Lengths.Insts.CoreCloneClone : core.clone.Clone infer.Lengths
   := {
@@ -31243,7 +31243,7 @@ impl_def infer.Lengths.Insts.CoreCloneClone : core.clone.Clone infer.Lengths
 }
 
 /-- Trait implementation: [simplicity_core::infer::{impl core::marker::Copy for simplicity_core::infer::Lengths}]
-    Source: 'crates/core/src/infer.rs', lines 955:16-955:20 -/
+    Source: 'crates/core/src/infer.rs', lines 918:16-918:20 -/
 @[reducible]
 def infer.Lengths.Insts.CoreMarkerCopy : core.marker.Copy infer.Lengths := {
   cloneCloneInst := infer.Lengths.Insts.CoreCloneClone
@@ -31268,7 +31268,7 @@ def merkle.hidden_identity_hash
   sha256.state_to_bytes a
 
 /-- [simplicity_core::infer::collect_wire_identities_into]: loop body 0:
-    Source: 'crates/core/src/infer.rs', lines 976:4-1006:5
+    Source: 'crates/core/src/infer.rs', lines 939:4-969:5
     Visibility: public -/
 @[rust_loop_body]
 def infer.collect_wire_identities_into_loop.body
@@ -31328,7 +31328,7 @@ def infer.collect_wire_identities_into_loop.body
   else ok (done (core.result.Result.Ok (), identities))
 
 /-- [simplicity_core::infer::collect_wire_identities_into]: loop 0:
-    Source: 'crates/core/src/infer.rs', lines 976:4-1006:5
+    Source: 'crates/core/src/infer.rs', lines 939:4-969:5
     Visibility: public -/
 @[rust_loop]
 def infer.collect_wire_identities_into_loop
@@ -31344,7 +31344,7 @@ def infer.collect_wire_identities_into_loop
     (identities, left)
 
 /-- [simplicity_core::infer::collect_wire_identities_into]:
-    Source: 'crates/core/src/infer.rs', lines 966:0-1008:1
+    Source: 'crates/core/src/infer.rs', lines 929:0-971:1
     Visibility: public -/
 def infer.collect_wire_identities_into
   (wire : Slice codec.WireNode) (count : Std.U32)
@@ -31358,7 +31358,7 @@ def infer.collect_wire_identities_into
     identities left
 
 /-- [simplicity_core::infer::radix_pass]: loop body 0:
-    Source: 'crates/core/src/infer.rs', lines 1021:4-1027:5 -/
+    Source: 'crates/core/src/infer.rs', lines 984:4-990:5 -/
 @[rust_loop_body]
 def infer.radix_pass_loop0.body
   (identities : Slice (Array Std.U8 32#usize)) (b : Std.Usize)
@@ -31383,7 +31383,7 @@ def infer.radix_pass_loop0.body
   else ok (done ends)
 
 /-- [simplicity_core::infer::radix_pass]: loop 0:
-    Source: 'crates/core/src/infer.rs', lines 1021:4-1027:5 -/
+    Source: 'crates/core/src/infer.rs', lines 984:4-990:5 -/
 @[rust_loop]
 def infer.radix_pass_loop0
   (identities : Slice (Array Std.U8 32#usize)) (b : Std.Usize)
@@ -31396,7 +31396,7 @@ def infer.radix_pass_loop0
     (ends, left)
 
 /-- [simplicity_core::infer::radix_pass]: loop body 1:
-    Source: 'crates/core/src/infer.rs', lines 1030:4-1035:5 -/
+    Source: 'crates/core/src/infer.rs', lines 993:4-998:5 -/
 @[rust_loop_body]
 def infer.radix_pass_loop1.body
   (ends : Array Std.U32 256#usize) (buckets : Std.U32) (sum : Std.U32) :
@@ -31416,7 +31416,7 @@ def infer.radix_pass_loop1.body
   else ok (done ends)
 
 /-- [simplicity_core::infer::radix_pass]: loop 1:
-    Source: 'crates/core/src/infer.rs', lines 1030:4-1035:5 -/
+    Source: 'crates/core/src/infer.rs', lines 993:4-998:5 -/
 @[rust_loop]
 def infer.radix_pass_loop1
   (ends : Array Std.U32 256#usize) (buckets : Std.U32) (sum : Std.U32) :
@@ -31428,7 +31428,7 @@ def infer.radix_pass_loop1
     (ends, buckets, sum)
 
 /-- [simplicity_core::infer::radix_pass]: loop body 2:
-    Source: 'crates/core/src/infer.rs', lines 1038:4-1057:5 -/
+    Source: 'crates/core/src/infer.rs', lines 1001:4-1020:5 -/
 @[rust_loop_body]
 def infer.radix_pass_loop2.body
   (identities : Slice (Array Std.U8 32#usize)) (input : Slice Std.U32)
@@ -31471,7 +31471,7 @@ def infer.radix_pass_loop2.body
   else ok (done (core.result.Result.Ok (), output))
 
 /-- [simplicity_core::infer::radix_pass]: loop 2:
-    Source: 'crates/core/src/infer.rs', lines 1038:4-1057:5 -/
+    Source: 'crates/core/src/infer.rs', lines 1001:4-1020:5 -/
 @[rust_loop]
 def infer.radix_pass_loop2
   (identities : Slice (Array Std.U8 32#usize)) (input : Slice Std.U32)
@@ -31485,7 +31485,7 @@ def infer.radix_pass_loop2
     (output, ends, rest)
 
 /-- [simplicity_core::infer::radix_pass]:
-    Source: 'crates/core/src/infer.rs', lines 1012:0-1059:1 -/
+    Source: 'crates/core/src/infer.rs', lines 975:0-1022:1 -/
 def infer.radix_pass
   (identities : Slice (Array Std.U8 32#usize)) (input : Slice Std.U32)
   (output : Slice Std.U32) (byte : Std.U32) :
@@ -31501,7 +31501,7 @@ def infer.radix_pass
   infer.radix_pass_loop2 identities input output b ends2 rest
 
 /-- [simplicity_core::infer::check_maximal_sharing_into]: loop body 0:
-    Source: 'crates/core/src/infer.rs', lines 1074:4-1081:5
+    Source: 'crates/core/src/infer.rs', lines 1037:4-1044:5
     Visibility: public -/
 @[rust_loop_body]
 def infer.check_maximal_sharing_into_loop0.body
@@ -31522,7 +31522,7 @@ def infer.check_maximal_sharing_into_loop0.body
   else ok (done (order_a, core.result.Result.Ok ()))
 
 /-- [simplicity_core::infer::check_maximal_sharing_into]: loop 0:
-    Source: 'crates/core/src/infer.rs', lines 1074:4-1081:5
+    Source: 'crates/core/src/infer.rs', lines 1037:4-1044:5
     Visibility: public -/
 @[rust_loop]
 def infer.check_maximal_sharing_into_loop0
@@ -31535,7 +31535,7 @@ def infer.check_maximal_sharing_into_loop0
     (order_a, left)
 
 /-- [simplicity_core::infer::check_maximal_sharing_into]: loop body 1:
-    Source: 'crates/core/src/infer.rs', lines 1086:4-1097:5
+    Source: 'crates/core/src/infer.rs', lines 1047:4-1058:5
     Visibility: public -/
 @[rust_loop_body]
 def infer.check_maximal_sharing_into_loop1.body
@@ -31561,7 +31561,7 @@ def infer.check_maximal_sharing_into_loop1.body
   else ok (done (order_a, order_b, core.result.Result.Ok ()))
 
 /-- [simplicity_core::infer::check_maximal_sharing_into]: loop 1:
-    Source: 'crates/core/src/infer.rs', lines 1086:4-1097:5
+    Source: 'crates/core/src/infer.rs', lines 1047:4-1058:5
     Visibility: public -/
 @[rust_loop]
 def infer.check_maximal_sharing_into_loop1
@@ -31577,7 +31577,7 @@ def infer.check_maximal_sharing_into_loop1
     (order_a, order_b, pairs)
 
 /-- [simplicity_core::infer::check_maximal_sharing_into]: loop body 2:
-    Source: 'crates/core/src/infer.rs', lines 1103:4-1122:5
+    Source: 'crates/core/src/infer.rs', lines 1062:4-1081:5
     Visibility: public -/
 @[rust_loop_body]
 def infer.check_maximal_sharing_into_loop2.body
@@ -31615,7 +31615,7 @@ def infer.check_maximal_sharing_into_loop2.body
   else ok (done (core.result.Result.Ok ()))
 
 /-- [simplicity_core::infer::check_maximal_sharing_into]: loop 2:
-    Source: 'crates/core/src/infer.rs', lines 1103:4-1122:5
+    Source: 'crates/core/src/infer.rs', lines 1062:4-1081:5
     Visibility: public -/
 @[rust_loop]
 def infer.check_maximal_sharing_into_loop2
@@ -31629,7 +31629,7 @@ def infer.check_maximal_sharing_into_loop2
     (rest, previous)
 
 /-- [simplicity_core::infer::check_maximal_sharing_into]:
-    Source: 'crates/core/src/infer.rs', lines 1064:0-1124:1
+    Source: 'crates/core/src/infer.rs', lines 1027:0-1083:1
     Visibility: public -/
 def infer.check_maximal_sharing_into
   (identities : Slice (Array Std.U8 32#usize)) (order_a : Slice Std.U32)
@@ -31661,7 +31661,7 @@ def infer.check_maximal_sharing_into
     | core.result.Result.Err _ => ok (status, order_a1, order_b)
 
 /-- [simplicity_core::infer::check_wire_sharing]:
-    Source: 'crates/core/src/infer.rs', lines 1126:0-1148:1 -/
+    Source: 'crates/core/src/infer.rs', lines 1085:0-1107:1 -/
 def infer.check_wire_sharing
   (wire : Slice codec.WireNode) (count : Std.U32)
   (hidden : Slice (Array Std.U8 32#usize)) (map : Slice Std.U32)
@@ -31697,7 +31697,7 @@ def infer.check_wire_sharing
         ok (r, scratch1, work)
 
 /-- [simplicity_core::infer::valid_catalog]:
-    Source: 'crates/core/src/infer.rs', lines 1213:0-1221:1 -/
+    Source: 'crates/core/src/infer.rs', lines 1155:0-1163:1 -/
 def infer.valid_catalog
   (cmrs : Slice (Array Std.U8 32#usize)) : RustM Bool := do
   let b ← core.slice.Slice.is_empty cmrs
@@ -31715,7 +31715,7 @@ def infer.valid_catalog
       else ok (i = jets.elements.ELEMENTS_JET_COUNT)
 
 /-- [simplicity_core::infer::assemble]: loop body 0:
-    Source: 'crates/core/src/infer.rs', lines 1268:4-1313:5 -/
+    Source: 'crates/core/src/infer.rs', lines 1207:4-1252:5 -/
 @[rust_loop_body]
 def infer.assemble_loop0.body
   (wire : Slice codec.WireNode) (count : Std.U32)
@@ -31788,7 +31788,7 @@ def infer.assemble_loop0.body
       core.result.Result.Ok ()))
 
 /-- [simplicity_core::infer::assemble]: loop 0:
-    Source: 'crates/core/src/infer.rs', lines 1268:4-1313:5 -/
+    Source: 'crates/core/src/infer.rs', lines 1207:4-1252:5 -/
 @[rust_loop]
 def infer.assemble_loop0
   (wire : Slice codec.WireNode) (count : Std.U32)
@@ -31811,7 +31811,7 @@ def infer.assemble_loop0
     (work, map, nodes, roots, witness_bits, used, r, w, left)
 
 /-- [simplicity_core::infer::assemble]: loop body 1:
-    Source: 'crates/core/src/infer.rs', lines 1268:4-1313:5 -/
+    Source: 'crates/core/src/infer.rs', lines 1207:4-1252:5 -/
 @[rust_loop_body]
 def infer.assemble_loop1.body
   (wire : Slice codec.WireNode) (count : Std.U32)
@@ -31898,7 +31898,7 @@ def infer.assemble_loop1.body
       core.result.Result.Ok ()))
 
 /-- [simplicity_core::infer::assemble]: loop 1:
-    Source: 'crates/core/src/infer.rs', lines 1268:4-1313:5 -/
+    Source: 'crates/core/src/infer.rs', lines 1207:4-1252:5 -/
 @[rust_loop]
 def infer.assemble_loop1
   (wire : Slice codec.WireNode) (count : Std.U32)
@@ -31921,7 +31921,7 @@ def infer.assemble_loop1
     (work, map, nodes, roots, witness_bits, used, r, w, left)
 
 /-- [simplicity_core::infer::assemble]:
-    Source: 'crates/core/src/infer.rs', lines 1224:0-1326:1 -/
+    Source: 'crates/core/src/infer.rs', lines 1166:0-1261:1 -/
 def infer.assemble
   (wire : Slice codec.WireNode) (count : Std.U32)
   (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
@@ -32028,7 +32028,7 @@ def infer.assemble
       vars, work, tree, map, tys, tmrs, nodes, roots, witness_bits)
 
 /-- [simplicity_core::infer::infer_and_build_arena]:
-    Source: 'crates/core/src/infer.rs', lines 1162:0-1211:1
+    Source: 'crates/core/src/infer.rs', lines 1121:0-1153:1
     Visibility: public -/
 def infer.infer_and_build_arena
   (wire : Slice codec.WireNode) (count : Std.U32)
@@ -32079,7 +32079,7 @@ def infer.infer_and_build_arena
       witness_bits1)
 
 /-- [simplicity_core::infer::decode_for_assembly]:
-    Source: 'crates/core/src/infer.rs', lines 1328:0-1341:1 -/
+    Source: 'crates/core/src/infer.rs', lines 1263:0-1276:1 -/
 def infer.decode_for_assembly
   (program : Slice Std.U8) (mode : codec.Mode) (leading_zero : Bool)
   (network_cmrs : Slice (Array Std.U8 32#usize)) (wire : Slice codec.WireNode)
@@ -32096,7 +32096,7 @@ def infer.decode_for_assembly
     else ok (core.result.Result.Err codec.CodecError.Jet, wire, hidden, map)
 
 /-- [simplicity_core::infer::decode_and_build_arena]:
-    Source: 'crates/core/src/infer.rs', lines 1347:0-1388:1
+    Source: 'crates/core/src/infer.rs', lines 1282:0-1323:1
     Visibility: public -/
 def infer.decode_and_build_arena
   (program : Slice Std.U8) (compact : Slice Std.U8) (mode : codec.Mode)
@@ -32129,7 +32129,7 @@ def infer.decode_and_build_arena
       vars, work, tree, map1, tys, tmrs, nodes, roots, witness_bits)
 
 /-- [simplicity_core::infer::assemble_bitcoin_program_into]:
-    Source: 'crates/core/src/infer.rs', lines 1394:0-1433:1
+    Source: 'crates/core/src/infer.rs', lines 1329:0-1368:1
     Visibility: public -/
 def infer.assemble_bitcoin_program_into
   (program : Slice Std.U8) (compact : Slice Std.U8) (mode : codec.Mode)
@@ -32161,7 +32161,7 @@ def infer.assemble_bitcoin_program_into
       vars, work, tree, map1, tys, tmrs, nodes, roots, witness_bits)
 
 /-- [simplicity_core::infer::assemble_elements_program_into]:
-    Source: 'crates/core/src/infer.rs', lines 1439:0-1478:1
+    Source: 'crates/core/src/infer.rs', lines 1374:0-1413:1
     Visibility: public -/
 def infer.assemble_elements_program_into
   (program : Slice Std.U8) (compact : Slice Std.U8) (mode : codec.Mode)
@@ -35839,7 +35839,7 @@ def jets.catalog.JET_BIP_0340_VERIFY : Std.U32 := 366#u32
 def jets.catalog.JET_CHECK_SIG_VERIFY : Std.U32 := 367#u32
 
 /-- [simplicity_core::jets::core::core_jet_cost]:
-    Source: 'crates/core/src/jets/core.rs', lines 42:0-47:1
+    Source: 'crates/core/src/jets/core.rs', lines 38:0-41:1
     Visibility: public -/
 def jets.core.core_jet_cost
   (jet_id : Std.U32) : RustM (core.result.Result Std.U32 jets.JetError) := do
@@ -35851,7 +35851,7 @@ def jets.core.core_jet_cost
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::jets::core::core_jet_cmr]:
-    Source: 'crates/core/src/jets/core.rs', lines 50:0-55:1
+    Source: 'crates/core/src/jets/core.rs', lines 44:0-47:1
     Visibility: public -/
 def jets.core.core_jet_cmr
   (jet_id : Std.U32) :
@@ -35865,13 +35865,13 @@ def jets.core.core_jet_cmr
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::jets::core::add_carries]:
-    Source: 'crates/core/src/jets/core.rs', lines 313:0-315:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 300:0-302:1 -/
 def jets.core.add_carries (x : Std.U32) (y : Std.U32) : RustM Bool := do
   let i ← core.num.U32.MAX - y
   ok (i < x)
 
 /-- [simplicity_core::jets::core::jet_add_32]:
-    Source: 'crates/core/src/jets/core.rs', lines 319:0-321:1
+    Source: 'crates/core/src/jets/core.rs', lines 306:0-308:1
     Visibility: public -/
 def jets.core.jet_add_32
   (x : Std.U32) (y : Std.U32) : RustM (Bool × Std.U32) := do
@@ -35880,7 +35880,7 @@ def jets.core.jet_add_32
   ok (b, i)
 
 /-- [simplicity_core::jets::core::jet_full_add_32]:
-    Source: 'crates/core/src/jets/core.rs', lines 326:0-330:1
+    Source: 'crates/core/src/jets/core.rs', lines 313:0-317:1
     Visibility: public -/
 def jets.core.jet_full_add_32
   (c : Bool) (x : Std.U32) (y : Std.U32) : RustM (Bool × Std.U32) := do
@@ -35896,38 +35896,38 @@ def jets.core.jet_full_add_32
   ok (b1, i)
 
 /-- [simplicity_core::jets::core::jet_eq_32]:
-    Source: 'crates/core/src/jets/core.rs', lines 334:0-336:1
+    Source: 'crates/core/src/jets/core.rs', lines 321:0-323:1
     Visibility: public -/
 def jets.core.jet_eq_32 (x : Std.U32) (y : Std.U32) : RustM Bool := do
   ok (x = y)
 
 /-- [simplicity_core::jets::core::jet_and_32]:
-    Source: 'crates/core/src/jets/core.rs', lines 340:0-342:1
+    Source: 'crates/core/src/jets/core.rs', lines 327:0-329:1
     Visibility: public -/
 def jets.core.jet_and_32 (x : Std.U32) (y : Std.U32) : RustM Std.U32 := do
   ok (x &&& y)
 
 /-- [simplicity_core::jets::core::jet_or_32]:
-    Source: 'crates/core/src/jets/core.rs', lines 346:0-348:1
+    Source: 'crates/core/src/jets/core.rs', lines 333:0-335:1
     Visibility: public -/
 def jets.core.jet_or_32 (x : Std.U32) (y : Std.U32) : RustM Std.U32 := do
   ok (x ||| y)
 
 /-- [simplicity_core::jets::core::jet_xor_32]:
-    Source: 'crates/core/src/jets/core.rs', lines 352:0-354:1
+    Source: 'crates/core/src/jets/core.rs', lines 339:0-341:1
     Visibility: public -/
 def jets.core.jet_xor_32 (x : Std.U32) (y : Std.U32) : RustM Std.U32 := do
   ok (x ^^^ y)
 
 /-- [simplicity_core::jets::core::jet_ch_32]:
-    Source: 'crates/core/src/jets/core.rs', lines 359:0-361:1
+    Source: 'crates/core/src/jets/core.rs', lines 346:0-348:1
     Visibility: public -/
 def jets.core.jet_ch_32
   (x : Std.U32) (y : Std.U32) (z : Std.U32) : RustM Std.U32 := do
   sha256.ch x y z
 
 /-- [simplicity_core::jets::core::jet_maj_32]:
-    Source: 'crates/core/src/jets/core.rs', lines 365:0-367:1
+    Source: 'crates/core/src/jets/core.rs', lines 352:0-354:1
     Visibility: public -/
 def jets.core.jet_maj_32
   (x : Std.U32) (y : Std.U32) (z : Std.U32) : RustM Std.U32 := do
@@ -37124,7 +37124,7 @@ def jets.elements.output_ranges_fit
   jets.elements.output_ranges_fit_loop outputs len left
 
 /-- [simplicity_core::jets::elements::prepare_elements_cache]:
-    Source: 'crates/core/src/jets/elements.rs', lines 901:0-953:1
+    Source: 'crates/core/src/jets/elements.rs', lines 901:0-950:1
     Visibility: public -/
 def jets.elements.prepare_elements_cache
   (tx : jets.elements.ElementsTxView) (fees : Slice jets.elements.Fee) :
@@ -37196,7 +37196,7 @@ def jets.elements.prepare_elements_cache
       else ok (core.result.Result.Err jets.JetError.OutOfBounds, fees)
 
 /-- [simplicity_core::jets::elements::{simplicity_core::jets::elements::ElementsCache<'a>}::run]:
-    Source: 'crates/core/src/jets/elements.rs', lines 957:4-981:5
+    Source: 'crates/core/src/jets/elements.rs', lines 954:4-978:5
     Visibility: public -/
 def jets.elements.ElementsCache.run
   (self : jets.elements.ElementsCache) (tap : jets.tx.TapView)
@@ -37878,7 +37878,7 @@ def prune.index (map : Slice Std.U32) (i : Std.U32) : RustM Std.U32 := do
   else ok prune.NONE
 
 /-- [simplicity_core::prune::share_row]:
-    Source: 'crates/core/src/prune.rs', lines 159:0-212:1 -/
+    Source: 'crates/core/src/prune.rs', lines 159:0-209:1 -/
 def prune.share_row
   (wire : Slice codec.WireNode) (map : Slice Std.U32) (nodes : Slice node.Node)
   (roots : Slice node.NodeRoots) (first : Slice Std.U32)
@@ -37971,7 +37971,7 @@ def prune.share_row
             ok (r, wire1, nodes1, keys1, root1)
 
 /-- [simplicity_core::prune::share]: loop body 0:
-    Source: 'crates/core/src/prune.rs', lines 226:4-238:5 -/
+    Source: 'crates/core/src/prune.rs', lines 223:4-235:5 -/
 @[rust_loop_body]
 def prune.share_loop.body
   (count : Std.U32) (map : Slice Std.U32) (roots : Slice node.NodeRoots)
@@ -38007,7 +38007,7 @@ def prune.share_loop.body
   else ok (done (result, wire, nodes, first, keys))
 
 /-- [simplicity_core::prune::share]: loop 0:
-    Source: 'crates/core/src/prune.rs', lines 226:4-238:5 -/
+    Source: 'crates/core/src/prune.rs', lines 223:4-235:5 -/
 @[rust_loop]
 def prune.share_loop
   (wire : Slice codec.WireNode) (count : Std.U32) (map : Slice Std.U32)
@@ -38025,7 +38025,7 @@ def prune.share_loop
     (wire, nodes, first, keys, root, left, result)
 
 /-- [simplicity_core::prune::share]:
-    Source: 'crates/core/src/prune.rs', lines 214:0-240:1 -/
+    Source: 'crates/core/src/prune.rs', lines 211:0-237:1 -/
 @[reducible]
 def prune.share
   (wire : Slice codec.WireNode) (count : Std.U32) (map : Slice Std.U32)
@@ -38039,14 +38039,14 @@ def prune.share
     (core.result.Result.Err prune.PruneError.PruningFailed)
 
 /-- [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Pending}::clone]:
-    Source: 'crates/core/src/prune.rs', lines 243:9-243:14
+    Source: 'crates/core/src/prune.rs', lines 240:9-240:14
     Visibility: public -/
 def prune.Pending.Insts.CoreCloneClone.clone
   (self : prune.Pending) : RustM prune.Pending := do
   ok self
 
 /-- Trait implementation: [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Pending}]
-    Source: 'crates/core/src/prune.rs', lines 243:9-243:14 -/
+    Source: 'crates/core/src/prune.rs', lines 240:9-240:14 -/
 @[reducible]
 impl_def prune.Pending.Insts.CoreCloneClone : core.clone.Clone prune.Pending
   := {
@@ -38056,21 +38056,21 @@ impl_def prune.Pending.Insts.CoreCloneClone : core.clone.Clone prune.Pending
 }
 
 /-- Trait implementation: [simplicity_core::prune::{impl core::marker::Copy for simplicity_core::prune::Pending}]
-    Source: 'crates/core/src/prune.rs', lines 243:16-243:20 -/
+    Source: 'crates/core/src/prune.rs', lines 240:16-240:20 -/
 @[reducible]
 def prune.Pending.Insts.CoreMarkerCopy : core.marker.Copy prune.Pending := {
   cloneCloneInst := prune.Pending.Insts.CoreCloneClone
 }
 
 /-- [simplicity_core::prune::EMPTY_PENDING]
-    Source: 'crates/core/src/prune.rs', lines 249:0-253:2
+    Source: 'crates/core/src/prune.rs', lines 246:0-250:2
     Visibility: public -/
 @[global_simps, irreducible]
 def prune.EMPTY_PENDING : prune.Pending :=
   { old := 0#u32, edge := 0#u32, record := codec.EMPTY_WIRE }
 
 /-- [simplicity_core::prune::digest]:
-    Source: 'crates/core/src/prune.rs', lines 255:0-274:1 -/
+    Source: 'crates/core/src/prune.rs', lines 252:0-271:1 -/
 def prune.digest
   (n : codec.WireNode) (i : Std.U32) (hidden : Slice (Array Std.U8 32#usize))
   (map : Slice Std.U32) (roots : Slice node.NodeRoots) :
@@ -38096,7 +38096,7 @@ def prune.digest
          ok (core.result.Result.Ok nr.cmr)
 
 /-- [simplicity_core::prune::hide]:
-    Source: 'crates/core/src/prune.rs', lines 276:0-311:1 -/
+    Source: 'crates/core/src/prune.rs', lines 273:0-308:1 -/
 def prune.hide
   (wire : Slice codec.WireNode) (map : Slice Std.U32) (mask : Slice Std.U8)
   (i : Std.U32) (edge : Std.U32) :
@@ -38157,7 +38157,7 @@ def prune.hide
                   ok (core.result.Result.Ok (i12 = 0#u8))
 
 /-- [simplicity_core::prune::commitment]:
-    Source: 'crates/core/src/prune.rs', lines 314:0-342:1 -/
+    Source: 'crates/core/src/prune.rs', lines 311:0-339:1 -/
 def prune.commitment
   (n : codec.WireNode) (original : Array Std.U8 32#usize)
   (cmrs : Slice (Array Std.U8 32#usize)) :
@@ -38205,7 +38205,7 @@ def prune.commitment
           | _ => ok (core.result.Result.Err prune.PruneError.PruningFailed)
 
 /-- [simplicity_core::prune::emit]:
-    Source: 'crates/core/src/prune.rs', lines 344:0-365:1 -/
+    Source: 'crates/core/src/prune.rs', lines 341:0-362:1 -/
 def prune.emit
   (out : Slice codec.WireNode) (cmrs : Slice (Array Std.U8 32#usize))
   (count : Std.U32) (n : codec.WireNode) (cmr : Array Std.U8 32#usize) :
@@ -38238,7 +38238,7 @@ def prune.emit
         ok (core.result.Result.Ok count, out1, cmrs1, count1)
 
 /-- [simplicity_core::prune::emit_hidden]:
-    Source: 'crates/core/src/prune.rs', lines 367:0-393:1 -/
+    Source: 'crates/core/src/prune.rs', lines 364:0-387:1 -/
 def prune.emit_hidden
   (keys : Slice prune.Key) (root : Std.U32) (out : Slice codec.WireNode)
   (cmrs : Slice (Array Std.U8 32#usize)) (count : Std.U32)
@@ -38260,7 +38260,7 @@ def prune.emit_hidden
   | core.result.Result.Err _ => ok (r, keys1, root1, out, cmrs, count)
 
 /-- [simplicity_core::prune::walk]:
-    Source: 'crates/core/src/prune.rs', lines 395:0-492:1 -/
+    Source: 'crates/core/src/prune.rs', lines 389:0-468:1 -/
 def prune.walk
   (wire : Slice codec.WireNode) (hidden : Slice (Array Std.U8 32#usize))
   (map : Slice Std.U32) (roots : Slice node.NodeRoots) (mask : Slice Std.U8)
@@ -38515,7 +38515,7 @@ def prune.walk
             cmrs, count)
 
 /-- [simplicity_core::prune::prune_wire_dag_into]: loop body 0:
-    Source: 'crates/core/src/prune.rs', lines 536:4-541:5
+    Source: 'crates/core/src/prune.rs', lines 512:4-517:5
     Visibility: public -/
 @[rust_loop_body]
 def prune.prune_wire_dag_into_loop0.body
@@ -38536,7 +38536,7 @@ def prune.prune_wire_dag_into_loop0.body
   else ok (done old_to_new)
 
 /-- [simplicity_core::prune::prune_wire_dag_into]: loop 0:
-    Source: 'crates/core/src/prune.rs', lines 536:4-541:5
+    Source: 'crates/core/src/prune.rs', lines 512:4-517:5
     Visibility: public -/
 @[rust_loop]
 def prune.prune_wire_dag_into_loop0
@@ -38547,7 +38547,7 @@ def prune.prune_wire_dag_into_loop0
     (old_to_new, left)
 
 /-- [simplicity_core::prune::prune_wire_dag_into]: loop body 1:
-    Source: 'crates/core/src/prune.rs', lines 548:4-560:5
+    Source: 'crates/core/src/prune.rs', lines 524:4-536:5
     Visibility: public -/
 @[rust_loop_body]
 def prune.prune_wire_dag_into_loop1.body
@@ -38587,7 +38587,7 @@ def prune.prune_wire_dag_into_loop1.body
       core.result.Result.Ok ()))
 
 /-- [simplicity_core::prune::prune_wire_dag_into]: loop 1:
-    Source: 'crates/core/src/prune.rs', lines 548:4-560:5
+    Source: 'crates/core/src/prune.rs', lines 524:4-536:5
     Visibility: public -/
 @[rust_loop]
 def prune.prune_wire_dag_into_loop1
@@ -38608,7 +38608,7 @@ def prune.prune_wire_dag_into_loop1
     (stack, old_to_new, keys, out, cmrs, sp, root, count, fuel)
 
 /-- [simplicity_core::prune::prune_wire_dag_into]:
-    Source: 'crates/core/src/prune.rs', lines 500:0-569:1
+    Source: 'crates/core/src/prune.rs', lines 476:0-543:1
     Visibility: public -/
 def prune.prune_wire_dag_into
   (wire : Slice codec.WireNode) (root_idx : Std.U32)
@@ -38679,7 +38679,7 @@ def prune.prune_wire_dag_into
                 cmrs1)
 
 /-- [simplicity_core::prune::empty_shape]: loop body 0:
-    Source: 'crates/core/src/prune.rs', lines 601:4-606:5 -/
+    Source: 'crates/core/src/prune.rs', lines 575:4-580:5 -/
 @[rust_loop_body]
 def prune.empty_shape_loop0.body
   (base : Std.U32) (stack : Slice Std.U32) (left : Std.U64) :
@@ -38700,7 +38700,7 @@ def prune.empty_shape_loop0.body
   else ok (done stack)
 
 /-- [simplicity_core::prune::empty_shape]: loop 0:
-    Source: 'crates/core/src/prune.rs', lines 601:4-606:5 -/
+    Source: 'crates/core/src/prune.rs', lines 575:4-580:5 -/
 @[rust_loop]
 def prune.empty_shape_loop0
   (stack : Slice Std.U32) (base : Std.U32) (left : Std.U64) :
@@ -38711,7 +38711,7 @@ def prune.empty_shape_loop0
     (stack, left)
 
 /-- [simplicity_core::prune::empty_shape]: loop body 1:
-    Source: 'crates/core/src/prune.rs', lines 612:4-689:5 -/
+    Source: 'crates/core/src/prune.rs', lines 586:4-663:5 -/
 @[rust_loop_body]
 def prune.empty_shape_loop1.body
   (old : Slice types.TyEntry) (new : Slice types.TyEntry) (base : Std.U32)
@@ -38948,7 +38948,7 @@ def prune.empty_shape_loop1.body
   else ok (done (core.result.Result.Err prune.PruneError.PruningFailed, stack))
 
 /-- [simplicity_core::prune::empty_shape]: loop 1:
-    Source: 'crates/core/src/prune.rs', lines 612:4-689:5 -/
+    Source: 'crates/core/src/prune.rs', lines 586:4-663:5 -/
 @[rust_loop]
 def prune.empty_shape_loop1
   (old : Slice types.TyEntry) (new : Slice types.TyEntry)
@@ -38964,7 +38964,7 @@ def prune.empty_shape_loop1
     (stack, dense, a, b, parent, steps)
 
 /-- [simplicity_core::prune::empty_shape]:
-    Source: 'crates/core/src/prune.rs', lines 577:0-691:1 -/
+    Source: 'crates/core/src/prune.rs', lines 551:0-665:1 -/
 def prune.empty_shape
   (old : Slice types.TyEntry) (start : Std.U32) (new : Slice types.TyEntry)
   (target : Std.U32) (stack : Slice Std.U32) (base : Std.U32) :
@@ -39006,7 +39006,7 @@ def prune.empty_shape
           target prune.NONE steps
 
 /-- [simplicity_core::prune::project]: loop body 0:
-    Source: 'crates/core/src/prune.rs', lines 722:4-812:5 -/
+    Source: 'crates/core/src/prune.rs', lines 696:4-786:5 -/
 @[rust_loop_body]
 def prune.project_loop.body
   (old : Slice types.TyEntry) (new : Slice types.TyEntry) (data : Slice Std.U8)
@@ -39333,7 +39333,7 @@ def prune.project_loop.body
       writer, out, stack))
 
 /-- [simplicity_core::prune::project]: loop 0:
-    Source: 'crates/core/src/prune.rs', lines 722:4-812:5 -/
+    Source: 'crates/core/src/prune.rs', lines 696:4-786:5 -/
 @[rust_loop]
 def prune.project_loop
   (old : Slice types.TyEntry) (new : Slice types.TyEntry) (padded : Bool)
@@ -39350,7 +39350,7 @@ def prune.project_loop
     (padded, reader, writer, out, stack, steps, sp, a, b)
 
 /-- [simplicity_core::prune::project]:
-    Source: 'crates/core/src/prune.rs', lines 695:0-814:1 -/
+    Source: 'crates/core/src/prune.rs', lines 669:0-788:1 -/
 def prune.project
   (old : Slice types.TyEntry) (old_ty : Std.U32) (new : Slice types.TyEntry)
   (new_ty : Std.U32) (padded : Bool) (reader : codec.BitReader)
@@ -39383,7 +39383,7 @@ def prune.project
         0#u32 old_ty new_ty
 
 /-- [simplicity_core::prune::project_witness_value_into]:
-    Source: 'crates/core/src/prune.rs', lines 821:0-835:1
+    Source: 'crates/core/src/prune.rs', lines 795:0-809:1
     Visibility: public -/
 def prune.project_witness_value_into
   (old : Slice types.TyEntry) (old_ty : Std.U32) (new : Slice types.TyEntry)
@@ -39395,7 +39395,7 @@ def prune.project_witness_value_into
   prune.project old old_ty new new_ty false reader compact writer out stack
 
 /-- [simplicity_core::prune::witnesses]: loop body 0:
-    Source: 'crates/core/src/prune.rs', lines 851:4-880:5 -/
+    Source: 'crates/core/src/prune.rs', lines 825:4-854:5 -/
 @[rust_loop_body]
 def prune.witnesses_loop.body
   (wire : Slice codec.WireNode) (count : Std.U32) (vars : Slice infer.Var)
@@ -39448,7 +39448,7 @@ def prune.witnesses_loop.body
   else ok (done (work, out, w, core.result.Result.Ok ()))
 
 /-- [simplicity_core::prune::witnesses]: loop 0:
-    Source: 'crates/core/src/prune.rs', lines 851:4-880:5 -/
+    Source: 'crates/core/src/prune.rs', lines 825:4-854:5 -/
 @[rust_loop]
 def prune.witnesses_loop
   (wire : Slice codec.WireNode) (count : Std.U32) (vars : Slice infer.Var)
@@ -39464,7 +39464,7 @@ def prune.witnesses_loop
     (work, out, w, left)
 
 /-- [simplicity_core::prune::witnesses]:
-    Source: 'crates/core/src/prune.rs', lines 837:0-888:1 -/
+    Source: 'crates/core/src/prune.rs', lines 811:0-860:1 -/
 def prune.witnesses
   (wire : Slice codec.WireNode) (count : Std.U32) (vars : Slice infer.Var)
   (old : Slice types.TyEntry) (nodes : Slice node.Node) (padded : Slice Std.U8)
@@ -39485,7 +39485,7 @@ def prune.witnesses
   | core.result.Result.Err e => ok (core.result.Result.Err e, work1, out1)
 
 /-- [simplicity_core::prune::fill]: loop body 0:
-    Source: 'crates/core/src/prune.rs', lines 892:4-897:5 -/
+    Source: 'crates/core/src/prune.rs', lines 864:4-869:5 -/
 @[rust_loop_body]
 def prune.fill_loop.body
   (value : Std.U8) (mask : Slice Std.U8) (left : Std.Usize) :
@@ -39502,7 +39502,7 @@ def prune.fill_loop.body
   else ok (done mask)
 
 /-- [simplicity_core::prune::fill]: loop 0:
-    Source: 'crates/core/src/prune.rs', lines 892:4-897:5 -/
+    Source: 'crates/core/src/prune.rs', lines 864:4-869:5 -/
 @[rust_loop]
 def prune.fill_loop
   (mask : Slice Std.U8) (value : Std.U8) (left : Std.Usize) :
@@ -39513,21 +39513,21 @@ def prune.fill_loop
     (mask, left)
 
 /-- [simplicity_core::prune::fill]:
-    Source: 'crates/core/src/prune.rs', lines 890:0-898:1 -/
+    Source: 'crates/core/src/prune.rs', lines 862:0-870:1 -/
 def prune.fill
   (mask : Slice Std.U8) (value : Std.U8) : RustM (Slice Std.U8) := do
   let left ← core.slice.Slice.len mask
   prune.fill_loop mask value left
 
 /-- [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Run<'a>}::clone]:
-    Source: 'crates/core/src/prune.rs', lines 901:9-901:14
+    Source: 'crates/core/src/prune.rs', lines 873:9-873:14
     Visibility: public -/
 def prune.Run.Insts.CoreCloneClone.clone
   (self : prune.Run) : RustM prune.Run := do
   ok self
 
 /-- Trait implementation: [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Run<'a>}]
-    Source: 'crates/core/src/prune.rs', lines 901:9-901:14 -/
+    Source: 'crates/core/src/prune.rs', lines 873:9-873:14 -/
 @[reducible]
 impl_def prune.Run.Insts.CoreCloneClone : core.clone.Clone prune.Run := {
   clone := prune.Run.Insts.CoreCloneClone.clone
@@ -39536,14 +39536,14 @@ impl_def prune.Run.Insts.CoreCloneClone : core.clone.Clone prune.Run := {
 }
 
 /-- Trait implementation: [simplicity_core::prune::{impl core::marker::Copy for simplicity_core::prune::Run<'a>}]
-    Source: 'crates/core/src/prune.rs', lines 901:16-901:20 -/
+    Source: 'crates/core/src/prune.rs', lines 873:16-873:20 -/
 @[reducible]
 def prune.Run.Insts.CoreMarkerCopy : core.marker.Copy prune.Run := {
   cloneCloneInst := prune.Run.Insts.CoreCloneClone
 }
 
 /-- [simplicity_core::prune::profile]:
-    Source: 'crates/core/src/prune.rs', lines 908:0-914:1 -/
+    Source: 'crates/core/src/prune.rs', lines 880:0-886:1 -/
 def prune.profile (env : prune.Run) : RustM codec.Profile := do
   match env with
   | prune.Run.Core zero => ok (codec.Profile.Core zero)
@@ -39551,7 +39551,7 @@ def prune.profile (env : prune.Run) : RustM codec.Profile := do
   | prune.Run.Elements _ => ok codec.Profile.Elements
 
 /-- [simplicity_core::prune::decode]:
-    Source: 'crates/core/src/prune.rs', lines 916:0-930:1 -/
+    Source: 'crates/core/src/prune.rs', lines 888:0-902:1 -/
 def prune.decode
   (program : Slice Std.U8) (profile : codec.Profile)
   (network : Slice (Array Std.U8 32#usize)) (wire : Slice codec.WireNode)
@@ -39571,7 +39571,7 @@ def prune.decode
       hidden map
 
 /-- [simplicity_core::prune::run]:
-    Source: 'crates/core/src/prune.rs', lines 932:0-962:1 -/
+    Source: 'crates/core/src/prune.rs', lines 904:0-934:1 -/
 def prune.run
   (env : prune.Run) (lengths : infer.Lengths) (root : Std.U32)
   (tys : Slice types.TyEntry) (nodes : Slice node.Node)
@@ -39596,7 +39596,7 @@ def prune.run
       lengths.nodes root padded program cells reads writes calls fuel mask1 er
 
 /-- [simplicity_core::prune::bytes]:
-    Source: 'crates/core/src/prune.rs', lines 964:0-966:1 -/
+    Source: 'crates/core/src/prune.rs', lines 936:0-938:1 -/
 def prune.bytes (bits : Std.U64) : RustM Std.Usize := do
   let i ← bits >>> 3#u32
   let i1 ← lift (bits &&& 7#u64)
@@ -39605,14 +39605,14 @@ def prune.bytes (bits : Std.U64) : RustM Std.Usize := do
   ok (UScalar.cast .Usize i3)
 
 /-- [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Pruned}::clone]:
-    Source: 'crates/core/src/prune.rs', lines 969:9-969:14
+    Source: 'crates/core/src/prune.rs', lines 941:9-941:14
     Visibility: public -/
 def prune.Pruned.Insts.CoreCloneClone.clone
   (self : prune.Pruned) : RustM prune.Pruned := do
   ok self
 
 /-- Trait implementation: [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Pruned}]
-    Source: 'crates/core/src/prune.rs', lines 969:9-969:14 -/
+    Source: 'crates/core/src/prune.rs', lines 941:9-941:14 -/
 @[reducible]
 impl_def prune.Pruned.Insts.CoreCloneClone : core.clone.Clone prune.Pruned := {
   clone := prune.Pruned.Insts.CoreCloneClone.clone
@@ -39621,14 +39621,14 @@ impl_def prune.Pruned.Insts.CoreCloneClone : core.clone.Clone prune.Pruned := {
 }
 
 /-- Trait implementation: [simplicity_core::prune::{impl core::marker::Copy for simplicity_core::prune::Pruned}]
-    Source: 'crates/core/src/prune.rs', lines 969:16-969:20 -/
+    Source: 'crates/core/src/prune.rs', lines 941:16-941:20 -/
 @[reducible]
 def prune.Pruned.Insts.CoreMarkerCopy : core.marker.Copy prune.Pruned := {
   cloneCloneInst := prune.Pruned.Insts.CoreCloneClone
 }
 
 /-- [simplicity_core::prune::rebuild]:
-    Source: 'crates/core/src/prune.rs', lines 980:0-1039:1 -/
+    Source: 'crates/core/src/prune.rs', lines 952:0-989:1 -/
 def prune.rebuild
   (wire : Slice codec.WireNode) (count : Std.U32)
   (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
@@ -39686,7 +39686,7 @@ def prune.rebuild
       mask, out, cmrs)
 
 /-- [simplicity_core::prune::strict]:
-    Source: 'crates/core/src/prune.rs', lines 1042:0-1072:1 -/
+    Source: 'crates/core/src/prune.rs', lines 992:0-1022:1 -/
 def prune.strict
   (program : Slice Std.U8) (compact : Slice Std.U8) (profile : codec.Profile)
   (network : Slice (Array Std.U8 32#usize)) (wire : Slice codec.WireNode)
@@ -39713,7 +39713,7 @@ def prune.strict
       hidden vars work tree map tys tmrs nodes roots padded
 
 /-- [simplicity_core::prune::prune_program_into]:
-    Source: 'crates/core/src/prune.rs', lines 1074:0-1290:1 -/
+    Source: 'crates/core/src/prune.rs', lines 1024:0-1149:1 -/
 def prune.prune_program_into
   (program : Slice Std.U8) (compact : Slice Std.U8) (env : prune.Run)
   (network : Slice (Array Std.U8 32#usize)) (wire : Slice codec.WireNode)
@@ -40056,7 +40056,7 @@ def prune.prune_program_into
       stack, retained, cmrs, fresh, program_out, witness_out)
 
 /-- [simplicity_core::prune::prune_core_program_into]:
-    Source: 'crates/core/src/prune.rs', lines 1295:8-1329:9
+    Source: 'crates/core/src/prune.rs', lines 1154:8-1188:9
     Visibility: public -/
 def prune.prune_core_program_into
   (program : Slice Std.U8) (compact : Slice Std.U8) (leading_zero : Bool)
@@ -40088,7 +40088,7 @@ def prune.prune_core_program_into
     witness_out
 
 /-- [simplicity_core::prune::prune_bitcoin_program_into]:
-    Source: 'crates/core/src/prune.rs', lines 1295:8-1329:9
+    Source: 'crates/core/src/prune.rs', lines 1154:8-1188:9
     Visibility: public -/
 def prune.prune_bitcoin_program_into
   (program : Slice Std.U8) (compact : Slice Std.U8)
@@ -40120,7 +40120,7 @@ def prune.prune_bitcoin_program_into
     calls fuel mask keys stack retained cmrs fresh program_out witness_out
 
 /-- [simplicity_core::prune::prune_elements_program_into]:
-    Source: 'crates/core/src/prune.rs', lines 1295:8-1329:9
+    Source: 'crates/core/src/prune.rs', lines 1154:8-1188:9
     Visibility: public -/
 def prune.prune_elements_program_into
   (program : Slice Std.U8) (compact : Slice Std.U8)

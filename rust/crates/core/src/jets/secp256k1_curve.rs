@@ -402,16 +402,6 @@ fn linear_verify(k: U, a: Affine, g: U, b: Affine) -> bool {
         && equiv(ecmult(k, Jacobian(a, ONE), g), Jacobian(b, ONE))
 }
 
-// Explicit error propagation keeps Try and FromResidual out of extraction.
-macro_rules! checked {
-    ($e:expr) => {
-        match $e {
-            Ok(value) => value,
-            Err(e) => return Err(e),
-        }
-    };
-}
-
 fn raw(cells: &[u8], r: u32) -> Result<U, JetError> {
     Ok(reverse_words(checked!(read_u32s_8(cells, r))))
 }

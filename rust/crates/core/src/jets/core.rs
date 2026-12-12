@@ -24,41 +24,31 @@ fn core_index(jet_id: u32) -> Result<usize, JetError> {
 
 /// Source bit width of core jet `jet_id`.
 pub fn core_jet_in_bits(jet_id: u32) -> Result<u32, JetError> {
-    match core_index(jet_id) {
-        Ok(i) => Ok(CORE_JET_IN_BITS[i]),
-        Err(e) => Err(e),
-    }
+    let i = checked!(i: core_index(jet_id));
+    Ok(CORE_JET_IN_BITS[i])
 }
 
 /// Target bit width of core jet `jet_id`.
 pub fn core_jet_out_bits(jet_id: u32) -> Result<u32, JetError> {
-    match core_index(jet_id) {
-        Ok(i) => Ok(CORE_JET_OUT_BITS[i]),
-        Err(e) => Err(e),
-    }
+    let i = checked!(i: core_index(jet_id));
+    Ok(CORE_JET_OUT_BITS[i])
 }
 
 /// Cost of core jet `jet_id` in milliweight.
 pub fn core_jet_cost(jet_id: u32) -> Result<u32, JetError> {
-    match core_index(jet_id) {
-        Ok(i) => Ok(CORE_JET_COSTS[i]),
-        Err(e) => Err(e),
-    }
+    let i = checked!(i: core_index(jet_id));
+    Ok(CORE_JET_COSTS[i])
 }
 
 /// CMR of core jet `jet_id`.
 pub fn core_jet_cmr(jet_id: u32) -> Result<[u8; 32], JetError> {
-    match core_index(jet_id) {
-        Ok(i) => Ok(CORE_JET_CMRS[i]),
-        Err(e) => Err(e),
-    }
+    let i = checked!(i: core_index(jet_id));
+    Ok(CORE_JET_CMRS[i])
 }
 
 fn descriptor(jet_id: u32) -> Result<CoreJetDesc, JetError> {
-    match core_index(jet_id) {
-        Ok(i) => Ok(DESCS[i]),
-        Err(e) => Err(e),
-    }
+    let i = checked!(i: core_index(jet_id));
+    Ok(DESCS[i])
 }
 
 fn shape(id: u16) -> Option<TyShape> {
@@ -284,10 +274,7 @@ pub fn node_push_core_jet(
     tgt_ty: u32,
     jet_id: u32,
 ) -> Result<u32, NodeError> {
-    let i = match core_index(jet_id) {
-        Ok(i) => i,
-        Err(_) => return Err(NodeError::InvalidType),
-    };
+    let i = checked!(i: core_index(jet_id) => NodeError::InvalidType);
     let desc = DESCS[i];
     if !matches_type(tys, ty_len, src_ty, desc.src) {
         return Err(NodeError::InvalidType);
@@ -397,14 +384,8 @@ fn exec_sha_256_block(cells: &mut [u8], r: u32, w: u32) -> Result<(), JetError> 
         Some(p) => p,
         None => return Err(JetError::OutOfBounds),
     };
-    let h = match read_u32s_8(cells, r) {
-        Ok(h) => h,
-        Err(e) => return Err(e),
-    };
-    let block = match read_bytes_64(cells, r1) {
-        Ok(b) => b,
-        Err(e) => return Err(e),
-    };
+    let h = checked!(h: read_u32s_8(cells, r));
+    let block = checked!(b: read_bytes_64(cells, r1));
     write_u32s_8(cells, w, jet_sha_256_block(h, &block))
 }
 
@@ -422,24 +403,15 @@ pub fn exec_core_jet(
     r_cursor: u32,
     w_cursor: u32,
 ) -> Result<u32, JetError> {
-    let in_bits = match core_jet_in_bits(jet_id) {
-        Ok(n) => n,
-        Err(e) => return Err(e),
-    };
-    let out_bits = match core_jet_out_bits(jet_id) {
-        Ok(n) => n,
-        Err(e) => return Err(e),
-    };
+    let in_bits = checked!(n: core_jet_in_bits(jet_id));
+    let out_bits = checked!(n: core_jet_out_bits(jet_id));
     if !range_fits(cells.len(), r_cursor, in_bits) {
         return Err(JetError::OutOfBounds);
     }
     if !range_fits(cells.len(), w_cursor, out_bits) {
         return Err(JetError::OutOfBounds);
     }
-    let desc = match descriptor(jet_id) {
-        Ok(d) => d,
-        Err(e) => return Err(e),
-    };
+    let desc = checked!(d: descriptor(jet_id));
     let res = match desc.op {
         Op::Verify => exec_verify(cells, r_cursor),
         Op::Sha256Iv => exec_sha_256_iv(cells, w_cursor),
@@ -452,10 +424,8 @@ pub fn exec_core_jet(
         Op::Curve(op) => secp256k1_curve::exec_curve(op, cells, r_cursor, w_cursor),
         Op::Eq256 => window::exec_eq_256(cells, r_cursor, w_cursor),
     };
-    match res {
-        Ok(()) => Ok(out_bits),
-        Err(e) => Err(e),
-    }
+    checked!(res);
+    Ok(out_bits)
 }
 
 /// Run the same `verify` check as [`exec_core_jet`] on one input cell.

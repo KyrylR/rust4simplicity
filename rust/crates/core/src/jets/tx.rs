@@ -250,10 +250,8 @@ pub fn check_lock_time(x: u32, lock: u32, is_final: bool) -> Result<(), JetError
 }
 
 pub(super) fn read_hash(cells: &[u8], r: u32) -> Result<Hash, JetError> {
-    match read_u32s_8(cells, r) {
-        Ok(h) => Ok(state_to_bytes(h)),
-        Err(e) => Err(e),
-    }
+    let h = checked!(h: read_u32s_8(cells, r));
+    Ok(state_to_bytes(h))
 }
 
 pub(super) fn write_hash(cells: &mut [u8], w: u32, hash: &Hash) -> Result<(), JetError> {
@@ -261,9 +259,7 @@ pub(super) fn write_hash(cells: &mut [u8], w: u32, hash: &Hash) -> Result<(), Je
 }
 
 pub(super) fn write_opt(cells: &mut [u8], w: u32, hash: &OptHash) -> Result<(), JetError> {
-    if let Err(e) = write_bit(cells, w, hash.present as u8) {
-        return Err(e);
-    }
+    checked!(write_bit(cells, w, hash.present as u8));
     if hash.present {
         write_hash(cells, w.wrapping_add(1), &hash.digest)
     } else {
@@ -280,19 +276,10 @@ pub(super) fn publish_ctx8(cells: &mut [u8], w: u32, ctx: &Sha256Ctx8) -> Result
 }
 
 pub(super) fn annex_hash(cells: &mut [u8], r: u32, w: u32) -> Result<(), JetError> {
-    let mut ctx = match read_ctx8(cells, r) {
-        Ok(v) => v,
-        Err(e) => return Err(e),
-    };
-    let present = match read_bit(cells, r.wrapping_add(830)) {
-        Ok(v) => v != 0,
-        Err(e) => return Err(e),
-    };
+    let mut ctx = checked!(v: read_ctx8(cells, r));
+    let present = checked!(v: read_bit(cells, r.wrapping_add(830))) != 0;
     let digest = if present {
-        match read_hash(cells, r.wrapping_add(831)) {
-            Ok(h) => h,
-            Err(e) => return Err(e),
-        }
+        checked!(h: read_hash(cells, r.wrapping_add(831)))
     } else {
         [0; 32]
     };
@@ -301,18 +288,9 @@ pub(super) fn annex_hash(cells: &mut [u8], r: u32, w: u32) -> Result<(), JetErro
 }
 
 pub(super) fn outpoint_hash(cells: &mut [u8], r: u32, w: u32) -> Result<(), JetError> {
-    let mut ctx = match read_ctx8(cells, r) {
-        Ok(v) => v,
-        Err(e) => return Err(e),
-    };
-    let txid = match read_hash(cells, r.wrapping_add(830)) {
-        Ok(h) => h,
-        Err(e) => return Err(e),
-    };
-    let vout = match super::read_u32(cells, r.wrapping_add(1086)) {
-        Ok(v) => v,
-        Err(e) => return Err(e),
-    };
+    let mut ctx = checked!(v: read_ctx8(cells, r));
+    let txid = checked!(h: read_hash(cells, r.wrapping_add(830)));
+    let vout = checked!(v: super::read_u32(cells, r.wrapping_add(1086)));
     append_outpoint(&mut ctx, &txid, vout);
     publish_ctx8(cells, w, &ctx)
 }

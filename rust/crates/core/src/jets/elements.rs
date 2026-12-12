@@ -908,10 +908,7 @@ pub fn prepare_elements_cache<'a>(
     if !output_ranges_fit(tx.outputs, tx.data.len()) {
         return Err(JetError::OutOfBounds);
     }
-    let num_fees = match prepare_fees(tx.outputs, fees) {
-        Ok(n) => n,
-        Err(e) => return Err(e),
-    };
+    let num_fees = checked!(n: prepare_fees(tx.outputs, fees));
     let inputs = hash_inputs(tx.inputs, tx.header.version);
     let issuances = hash_issuances(tx.inputs);
     let outputs = hash_outputs(tx.outputs);
@@ -979,17 +976,6 @@ impl<'a> ElementsCache<'a> {
             sig_all_hash: finish(ctx),
         })
     }
-}
-
-// Every call to execute has already checked both complete cell ranges.
-// Propagate errors explicitly so all reads precede any overlapping write.
-macro_rules! checked {
-    ($call:expr) => {
-        match $call {
-            Ok(value) => value,
-            Err(e) => return Err(e),
-        }
-    };
 }
 
 fn read_conf(cells: &[u8], r: u32) -> Result<Confidential, JetError> {
@@ -1325,6 +1311,7 @@ fn cached_hash(id: u32, run: &ElementsRun) -> Result<Hash, JetError> {
     })
 }
 
+// Both cell ranges are checked by the caller. Read inputs before overlapping writes.
 fn execute(
     id: u32,
     d: Extension,
@@ -1452,17 +1439,12 @@ pub fn exec_elements_jet(
     if id < core::CORE_JET_COUNT as u32 {
         return core::exec_core_jet(id, cells, r, w);
     }
-    let d = match extension(id) {
-        Ok(d) => d,
-        Err(e) => return Err(e),
-    };
+    let d = checked!(d: extension(id));
     if !range_fits(cells.len(), r, d.input) || !range_fits(cells.len(), w, d.output) {
         return Err(JetError::OutOfBounds);
     }
-    match execute(id, d, cells, r, w, run) {
-        Ok(()) => Ok(d.output),
-        Err(e) => Err(e),
-    }
+    checked!(execute(id, d, cells, r, w, run));
+    Ok(d.output)
 }
 
 #[cfg(test)]

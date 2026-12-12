@@ -124,15 +124,11 @@ impl BitReader {
             return Err(CodecError::TrailingBytes);
         }
         let pad = 0u32.wrapping_sub(self.pos as u32) & 7;
-        match self.read(data, pad) {
-            Ok(bits) => {
-                if bits == 0 {
-                    Ok(())
-                } else {
-                    Err(CodecError::Padding)
-                }
-            }
-            Err(e) => Err(e),
+        let bits = checked!(bits: self.read(data, pad));
+        if bits == 0 {
+            Ok(())
+        } else {
+            Err(CodecError::Padding)
         }
     }
 }
@@ -754,10 +750,7 @@ fn decode_record(
                 right = child(r, data, i);
             }
         }
-        JET => match decode_jet(r, data, network) {
-            Ok(id) => left = id,
-            Err(e) => return Err(e),
-        },
+        JET => left = checked!(id: decode_jet(r, data, network)),
         HIDDEN => {
             left = *used;
             match digest(r, data) {
@@ -912,10 +905,7 @@ pub fn decode_profile(
     stack: &mut [u32],
 ) -> Result<(u32, u32), CodecError> {
     let mut r = BitReader::new(0);
-    let count = match decode_natural(&mut r, data) {
-        Ok(n) => n,
-        Err(e) => return Err(e),
-    };
+    let count = checked!(n: decode_natural(&mut r, data));
     if count == 0 || count > DAG_LEN_MAX {
         return Err(CodecError::Range);
     }
@@ -950,13 +940,9 @@ pub fn decode_profile(
     if let Some(e) = r.error {
         return Err(e);
     }
-    if let Err(e) = canonical(wire, count, stack) {
-        return Err(e);
-    }
-    match r.close(data) {
-        Ok(()) => Ok((count, used)),
-        Err(e) => Err(e),
-    }
+    checked!(canonical(wire, count, stack));
+    checked!(r.close(data));
+    Ok((count, used))
 }
 
 fn copy_span(
@@ -1075,9 +1061,7 @@ pub fn encode_profile(
         return Err(CodecError::Range);
     }
     let count = wire.len() as u32;
-    if let Err(e) = canonical(wire, count, stack) {
-        return Err(e);
-    }
+    checked!(canonical(wire, count, stack));
     let mut w = BitWriter::new(0);
     emit_nat(&mut w, out, count);
     let mut left = count;
@@ -1099,10 +1083,8 @@ pub fn encode_profile(
             break;
         }
     }
-    match status {
-        Ok(()) => w.finish(out),
-        Err(e) => Err(e),
-    }
+    checked!(status);
+    w.finish(out)
 }
 
 /// Balanced scribe tree, maintaining one subtree per occupied binary digit

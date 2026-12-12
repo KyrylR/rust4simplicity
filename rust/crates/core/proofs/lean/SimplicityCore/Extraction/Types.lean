@@ -91,7 +91,7 @@ structure node.NodeRoots where
   amr : Array Std.U8 32#usize
 
 /-- [simplicity_core::codec::Profile]
-    Source: 'crates/core/src/codec.rs', lines 452:0-456:1
+    Source: 'crates/core/src/codec.rs', lines 448:0-452:1
     Visibility: public -/
 @[discriminant isize]
 inductive codec.Profile where
@@ -404,7 +404,7 @@ structure jets.bitcoin.BitcoinRun where
   sig_all_hash : Array Std.U8 32#usize
 
 /-- [simplicity_core::bit_machine::Environment]
-    Source: 'crates/core/src/bit_machine.rs', lines 835:0-839:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 683:0-687:1 -/
 @[discriminant isize]
 inductive bit_machine.Environment where
 | Core : bit_machine.Environment
@@ -475,7 +475,7 @@ inductive jets.catalog.WordOp where
 | Some : jets.catalog.WordOp
 
 /-- [simplicity_core::jets::word::Output]
-    Source: 'crates/core/src/jets/word.rs', lines 125:0-132:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 118:0-125:1 -/
 @[discriminant isize]
 inductive jets.word.Output where
 | Bit : Bool → jets.word.Output
@@ -631,7 +631,7 @@ structure codec.BitWriter where
   full : Bool
 
 /-- [simplicity_core::codec::Mode]
-    Source: 'crates/core/src/codec.rs', lines 682:0-685:1
+    Source: 'crates/core/src/codec.rs', lines 678:0-681:1
     Visibility: public -/
 @[discriminant isize]
 inductive codec.Mode where
@@ -639,7 +639,7 @@ inductive codec.Mode where
 | Expression : codec.Mode
 
 /-- [simplicity_core::codec::WireNode]
-    Source: 'crates/core/src/codec.rs', lines 691:0-695:1
+    Source: 'crates/core/src/codec.rs', lines 687:0-691:1
     Visibility: public -/
 structure codec.WireNode where
   tag : Std.U32
@@ -647,7 +647,7 @@ structure codec.WireNode where
   right : Std.U32
 
 /-- [simplicity_core::codec::BitHash]
-    Source: 'crates/core/src/codec.rs', lines 1160:0-1164:1 -/
+    Source: 'crates/core/src/codec.rs', lines 1142:0-1146:1 -/
 structure codec.BitHash where
   state : Array Std.U32 8#usize
   block : Array Std.U8 64#usize
@@ -714,7 +714,7 @@ inductive jets.catalog.TyShape where
 | Sum : Std.U16 → Std.U16 → jets.catalog.TyShape
 
 /-- [simplicity_core::infer::Branch]
-    Source: 'crates/core/src/infer.rs', lines 508:0-512:1
+    Source: 'crates/core/src/infer.rs', lines 503:0-507:1
     Visibility: public -/
 structure infer.Branch where
   bit : Std.U32
@@ -722,7 +722,7 @@ structure infer.Branch where
   one : Std.U32
 
 /-- [simplicity_core::infer::Lengths]
-    Source: 'crates/core/src/infer.rs', lines 957:0-962:1
+    Source: 'crates/core/src/infer.rs', lines 920:0-925:1
     Visibility: public -/
 structure infer.Lengths where
   wire : Std.U32
@@ -774,7 +774,7 @@ structure prune.Key where
   one : Std.U32
 
 /-- [simplicity_core::prune::Pending]
-    Source: 'crates/core/src/prune.rs', lines 244:0-248:1
+    Source: 'crates/core/src/prune.rs', lines 241:0-245:1
     Visibility: public -/
 structure prune.Pending where
   old : Std.U32
@@ -782,7 +782,7 @@ structure prune.Pending where
   record : codec.WireNode
 
 /-- [simplicity_core::prune::Run]
-    Source: 'crates/core/src/prune.rs', lines 902:0-906:1 -/
+    Source: 'crates/core/src/prune.rs', lines 874:0-878:1 -/
 @[discriminant isize]
 inductive prune.Run where
 | Core : Bool → prune.Run
@@ -790,7 +790,7 @@ inductive prune.Run where
 | Elements : jets.elements.ElementsRun → prune.Run
 
 /-- [simplicity_core::prune::Pruned]
-    Source: 'crates/core/src/prune.rs', lines 971:0-976:1
+    Source: 'crates/core/src/prune.rs', lines 943:0-948:1
     Visibility: public -/
 structure prune.Pruned where
   program_bits : Std.U64

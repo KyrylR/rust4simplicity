@@ -22,10 +22,7 @@ fn add_n(ctx: &mut Sha256Ctx8, cells: &[u8], mut pos: u32, mut n: u32) -> Result
         return Err(JetError::Failed);
     }
     while n > 0 {
-        let byte = match read_be(cells, pos, 8) {
-            Ok(x) => x as u8,
-            Err(e) => return Err(e),
-        };
+        let byte = checked!(x: read_be(cells, pos, 8)) as u8;
         let offset = (ctx.bytes % 64) as usize;
         ctx.block[offset] = byte;
         ctx.bytes = ctx.bytes.wrapping_add(1);
@@ -48,10 +45,7 @@ fn add_buffer(
     mut chunk: u32,
 ) -> Result<(), JetError> {
     while chunk > 0 {
-        let tag = match read_bit(cells, pos) {
-            Ok(x) => x,
-            Err(e) => return Err(e),
-        };
+        let tag = checked!(x: read_bit(cells, pos));
         pos = pos.wrapping_add(1);
         if tag != 0
             && let Err(e) = add_n(ctx, cells, pos, chunk)
@@ -65,26 +59,18 @@ fn add_buffer(
 }
 
 pub(super) fn read_ctx8(cells: &[u8], r: u32) -> Result<Sha256Ctx8, JetError> {
-    let blocks = match read_uint(cells, r.wrapping_add(510), 64) {
-        Ok(x) => x,
-        Err(e) => return Err(e),
-    };
+    let blocks = checked!(x: read_uint(cells, r.wrapping_add(510), 64));
     if blocks >= 1 << 55 {
         return Err(JetError::Failed);
     }
-    let h = match read_u32s_8(cells, r.wrapping_add(574)) {
-        Ok(x) => x,
-        Err(e) => return Err(e),
-    };
+    let h = checked!(x: read_u32s_8(cells, r.wrapping_add(574)));
     let mut ctx = Sha256Ctx8 {
         h,
         block: [0; 64],
         bytes: blocks << 6u32,
     };
-    match add_buffer(&mut ctx, cells, r, 32) {
-        Ok(()) => Ok(ctx),
-        Err(e) => Err(e),
-    }
+    checked!(add_buffer(&mut ctx, cells, r, 32));
+    Ok(ctx)
 }
 
 fn write_chunk(
@@ -96,9 +82,7 @@ fn write_chunk(
 ) -> Result<(), JetError> {
     while n > 0 {
         let byte = block[(off % 64) as usize];
-        if let Err(e) = write_uint(cells, pos, 8, byte as u64) {
-            return Err(e);
-        }
+        checked!(write_uint(cells, pos, 8, byte as u64));
         pos = pos.wrapping_add(8);
         off = off.wrapping_add(1);
         n -= 1;
@@ -112,22 +96,16 @@ pub(super) fn write_ctx8(cells: &mut [u8], w: u32, ctx: &Sha256Ctx8) -> Result<(
     let mut chunk = 32u32;
     while chunk > 0 {
         let present = ctx.bytes & (chunk as u64) != 0;
-        if let Err(e) = write_bit(cells, pos, if present { 1 } else { 0 }) {
-            return Err(e);
-        }
+        checked!(write_bit(cells, pos, if present { 1 } else { 0 }));
         pos = pos.wrapping_add(1);
         if present {
-            if let Err(e) = write_chunk(cells, pos, &ctx.block, off, chunk) {
-                return Err(e);
-            }
+            checked!(write_chunk(cells, pos, &ctx.block, off, chunk));
             off = off.wrapping_add(chunk);
         }
         pos = pos.wrapping_add(chunk << 3u32);
         chunk /= 2;
     }
-    if let Err(e) = write_uint(cells, pos, 64, ctx.bytes >> 6u32) {
-        return Err(e);
-    }
+    checked!(write_uint(cells, pos, 64, ctx.bytes >> 6u32));
     write_u32s_8(cells, pos.wrapping_add(64), ctx.h)
 }
 
@@ -144,19 +122,14 @@ pub(super) fn exec_ctx8(op: Ctx8Op, cells: &mut [u8], r: u32, w: u32) -> Result<
             bytes: 64,
         },
         _ => {
-            let mut ctx = match read_ctx8(cells, r) {
-                Ok(x) => x,
-                Err(e) => return Err(e),
-            };
+            let mut ctx = checked!(x: read_ctx8(cells, r));
             let pos = r.wrapping_add(830);
             let res = match op {
                 Ctx8Op::Add(n) => add_n(&mut ctx, cells, pos, n),
                 Ctx8Op::AddBuffer511 => add_buffer(&mut ctx, cells, pos, 256),
                 _ => return write_u32s_8(cells, w, sha256::finalize(ctx.h, ctx.block, ctx.bytes)),
             };
-            if let Err(e) = res {
-                return Err(e);
-            }
+            checked!(res);
             ctx
         }
     };

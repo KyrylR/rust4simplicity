@@ -183,35 +183,21 @@ fn child(
 /// Bounds of `injl t`, `injr t`, `take t` (`stack = 0`), and `drop t`,
 /// `assertl t _`, `assertr _ t` (`stack = 1`).
 fn unary(t: NodeBounds, stack: u32) -> Result<NodeBounds, AnalysisError> {
-    match add(stack, t.max_stack) {
-        Ok(max_stack) => Ok(NodeBounds {
-            extra_cells: t.extra_cells,
-            extra_frames: t.extra_frames,
-            cost: cost1(t.cost),
-            max_stack,
-        }),
-        Err(e) => Err(e),
-    }
+    let max_stack = checked!(max_stack: add(stack, t.max_stack));
+    Ok(NodeBounds {
+        extra_cells: t.extra_cells,
+        extra_frames: t.extra_frames,
+        cost: cost1(t.cost),
+        max_stack,
+    })
 }
 
 /// Bounds of `comp s t` with intermediate type width `mid`.
 fn comp(s: NodeBounds, t: NodeBounds, mid: u32) -> Result<NodeBounds, AnalysisError> {
-    let extra_cells = match add(mid, max(s.extra_cells, t.extra_cells)) {
-        Ok(v) => v,
-        Err(e) => return Err(e),
-    };
-    let extra_frames = match add(1, max(s.extra_frames, t.extra_frames)) {
-        Ok(v) => v,
-        Err(e) => return Err(e),
-    };
-    let ls = match add(3, s.max_stack) {
-        Ok(v) => v,
-        Err(e) => return Err(e),
-    };
-    let rs = match add(1, t.max_stack) {
-        Ok(v) => v,
-        Err(e) => return Err(e),
-    };
+    let extra_cells = checked!(v: add(mid, max(s.extra_cells, t.extra_cells)));
+    let extra_frames = checked!(v: add(1, max(s.extra_frames, t.extra_frames)));
+    let ls = checked!(v: add(3, s.max_stack));
+    let rs = checked!(v: add(1, t.max_stack));
     Ok(NodeBounds {
         extra_cells,
         extra_frames,
@@ -222,28 +208,24 @@ fn comp(s: NodeBounds, t: NodeBounds, mid: u32) -> Result<NodeBounds, AnalysisEr
 
 /// Bounds of `case s t`.
 fn case(s: NodeBounds, t: NodeBounds) -> Result<NodeBounds, AnalysisError> {
-    match add(1, max(s.max_stack, t.max_stack)) {
-        Ok(max_stack) => Ok(NodeBounds {
-            extra_cells: max(s.extra_cells, t.extra_cells),
-            extra_frames: max(s.extra_frames, t.extra_frames),
-            cost: cost1(max(s.cost, t.cost)),
-            max_stack,
-        }),
-        Err(e) => Err(e),
-    }
+    let max_stack = checked!(max_stack: add(1, max(s.max_stack, t.max_stack)));
+    Ok(NodeBounds {
+        extra_cells: max(s.extra_cells, t.extra_cells),
+        extra_frames: max(s.extra_frames, t.extra_frames),
+        cost: cost1(max(s.cost, t.cost)),
+        max_stack,
+    })
 }
 
 /// Bounds of `pair s t`.
 fn pair(s: NodeBounds, t: NodeBounds) -> Result<NodeBounds, AnalysisError> {
-    match add(1, s.max_stack) {
-        Ok(ls) => Ok(NodeBounds {
-            extra_cells: max(s.extra_cells, t.extra_cells),
-            extra_frames: max(s.extra_frames, t.extra_frames),
-            cost: cost2(s.cost, t.cost),
-            max_stack: max(ls, t.max_stack),
-        }),
-        Err(e) => Err(e),
-    }
+    let ls = checked!(ls: add(1, s.max_stack));
+    Ok(NodeBounds {
+        extra_cells: max(s.extra_cells, t.extra_cells),
+        extra_frames: max(s.extra_frames, t.extra_frames),
+        cost: cost2(s.cost, t.cost),
+        max_stack: max(ls, t.max_stack),
+    })
 }
 
 /// Bounds of `disconnect s t : A ⊢ B × D` with `s : 2^256 × A ⊢ B × C`, where
@@ -255,26 +237,11 @@ fn disconnect(
     tgt: u32,
     b: u32,
 ) -> Result<NodeBounds, AnalysisError> {
-    let io = match add(src, tgt) {
-        Ok(v) => v,
-        Err(e) => return Err(e),
-    };
-    let extra_cells = match add(io, max(s.extra_cells, t.extra_cells)) {
-        Ok(v) => v,
-        Err(e) => return Err(e),
-    };
-    let extra_frames = match add(2, max(s.extra_frames, t.extra_frames)) {
-        Ok(v) => v,
-        Err(e) => return Err(e),
-    };
-    let ls = match add(5, s.max_stack) {
-        Ok(v) => v,
-        Err(e) => return Err(e),
-    };
-    let rs = match add(2, t.max_stack) {
-        Ok(v) => v,
-        Err(e) => return Err(e),
-    };
+    let io = checked!(v: add(src, tgt));
+    let extra_cells = checked!(v: add(io, max(s.extra_cells, t.extra_cells)));
+    let extra_frames = checked!(v: add(2, max(s.extra_frames, t.extra_frames)));
+    let ls = checked!(v: add(5, s.max_stack));
+    let rs = checked!(v: add(2, t.max_stack));
     let cost = cost3(src, src, tgt)
         .saturating_add(b)
         .saturating_add(s.cost)
@@ -303,74 +270,47 @@ pub fn node_bounds_step(
     let node = nodes[i];
     let op = node.op;
     if op == OP_IDEN {
-        match ty_width(tys, ty_len, node.src_ty) {
-            Ok(w) => Ok(leaf(0, cost1(w))),
-            Err(e) => Err(e),
-        }
+        let w = checked!(w: ty_width(tys, ty_len, node.src_ty));
+        Ok(leaf(0, cost1(w)))
     } else if op == OP_UNIT {
         Ok(leaf(0, COST_OVERHEAD))
     } else if op == OP_INJL || op == OP_INJR || op == OP_TAKE {
-        match child(nodes, bounds, i, node.left) {
-            Ok((_, t)) => unary(t, 0),
-            Err(e) => Err(e),
-        }
+        let (_, t) = checked!(p: child(nodes, bounds, i, node.left));
+        unary(t, 0)
     } else if op == OP_DROP || op == OP_ASSERTL {
-        match child(nodes, bounds, i, node.left) {
-            Ok((_, t)) => unary(t, 1),
-            Err(e) => Err(e),
-        }
+        let (_, t) = checked!(p: child(nodes, bounds, i, node.left));
+        unary(t, 1)
     } else if op == OP_ASSERTR {
-        match child(nodes, bounds, i, node.right) {
-            Ok((_, t)) => unary(t, 1),
-            Err(e) => Err(e),
-        }
+        let (_, t) = checked!(p: child(nodes, bounds, i, node.right));
+        unary(t, 1)
     } else if op == OP_COMP || op == OP_CASE || op == OP_PAIR || op == OP_DISCONNECT {
-        let (ls, s) = match child(nodes, bounds, i, node.left) {
-            Ok(c) => c,
-            Err(e) => return Err(e),
-        };
-        let (_, t) = match child(nodes, bounds, i, node.right) {
-            Ok(c) => c,
-            Err(e) => return Err(e),
-        };
+        let (ls, s) = checked!(c: child(nodes, bounds, i, node.left));
+        let (_, t) = checked!(c: child(nodes, bounds, i, node.right));
+
         if op == OP_COMP {
-            match ty_width(tys, ty_len, ls.tgt_ty) {
-                Ok(mid) => comp(s, t, mid),
-                Err(e) => Err(e),
-            }
+            let mid = checked!(mid: ty_width(tys, ty_len, ls.tgt_ty));
+            comp(s, t, mid)
         } else if op == OP_CASE {
             case(s, t)
         } else if op == OP_PAIR {
             pair(s, t)
         } else {
-            let src = match ty_width(tys, ty_len, ls.src_ty) {
-                Ok(w) => w,
-                Err(e) => return Err(e),
-            };
-            let tgt = match ty_entry(tys, ty_len, ls.tgt_ty) {
-                Ok(e) => e,
-                Err(e) => return Err(e),
-            };
+            let src = checked!(w: ty_width(tys, ty_len, ls.src_ty));
+            let tgt = checked!(e: ty_entry(tys, ty_len, ls.tgt_ty));
             if tgt.tag != TY_PROD {
                 return Err(AnalysisError::InvalidType);
             }
-            match ty_width(tys, ty_len, tgt.left) {
-                Ok(b) => disconnect(s, t, src, tgt.bit_width, b),
-                Err(e) => Err(e),
-            }
+            let b = checked!(b: ty_width(tys, ty_len, tgt.left));
+            disconnect(s, t, src, tgt.bit_width, b)
         }
     } else if op == OP_WITNESS {
-        match ty_width(tys, ty_len, node.tgt_ty) {
-            Ok(w) => Ok(leaf(w, cost1(w))),
-            Err(e) => Err(e),
-        }
+        let w = checked!(w: ty_width(tys, ty_len, node.tgt_ty));
+        Ok(leaf(w, cost1(w)))
     } else if op == OP_FAIL {
         Ok(leaf(0, 0))
     } else if op == OP_WORD {
-        match ty_width(tys, ty_len, node.tgt_ty) {
-            Ok(w) => Ok(leaf(0, cost1(w))),
-            Err(e) => Err(e),
-        }
+        let w = checked!(w: ty_width(tys, ty_len, node.tgt_ty));
+        Ok(leaf(0, cost1(w)))
     } else if op == OP_JET {
         let j = node.aux0 as usize;
         if j >= jet_costs.len() {

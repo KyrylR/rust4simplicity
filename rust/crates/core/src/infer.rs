@@ -403,9 +403,7 @@ fn constrain(
     let rt = tgt(r);
     macro_rules! require {
         ($x:expr,$y:expr,$kind:expr,$b:expr) => {
-            if let Err(e) = equation(vars, work, $x, $y, $kind, $b) {
-                return Err(e);
-            }
+            checked!(equation(vars, work, $x, $y, $kind, $b));
         };
     }
     match n.tag {
@@ -434,10 +432,7 @@ fn constrain(
                 alias(vars, s, SHAPE_BASE.wrapping_add(d.src as u32));
                 alias(vars, t, SHAPE_BASE.wrapping_add(d.tgt as u32));
             } else {
-                let d = match extension(profile, l) {
-                    Ok(d) => d,
-                    Err(e) => return Err(e),
-                };
+                let d = checked!(d: extension(profile, l));
                 bind_shape(vars, s, a, d.src);
                 bind_shape(vars, t, a, d.tgt);
             }
@@ -598,10 +593,7 @@ fn add_row(
     } else {
         ty_push_prod(tys, tmrs, len, a, b)
     };
-    let id = match new {
-        Ok(id) => id,
-        Err(e) => return Err(InferError::Type(e)),
-    };
+    let id = checked!(id: new, InferError::Type);
     if id == 1 {
         *root = LEAF | id;
     } else {
@@ -663,10 +655,7 @@ fn visit(
         if b == WHITE {
             return Ok(r);
         }
-        v.mark = match intern(tys, tmrs, len, tree, root, v.kind, a, b) {
-            Ok(id) => id,
-            Err(e) => return Err(e),
-        };
+        v.mark = checked!(id: intern(tys, tmrs, len, tree, root, v.kind, a, b));
     }
     set(vars, x, v);
     Ok(WHITE)
@@ -771,9 +760,7 @@ pub fn infer_types_for(
     if src(count) as usize > vars.len() || count as usize > wire.len() {
         return Err(InferError::Workspace);
     }
-    if let Err(e) = codec::canonical(wire, count, work) {
-        return Err(InferError::Program(e));
-    }
+    checked!(codec::canonical(wire, count, work), InferError::Program);
     seed(vars);
     let mut left = count;
     let mut status = Ok(());
@@ -794,13 +781,9 @@ pub fn infer_types_for(
             break;
         }
     }
-    if let Err(e) = status {
-        return Err(e);
-    }
+    checked!(status);
     let mut len = 0;
-    if let Err(e) = ty_push_unit(tys, tmrs, &mut len) {
-        return Err(InferError::Type(e));
-    }
+    checked!(_: ty_push_unit(tys, tmrs, &mut len), InferError::Type);
     let mut root = LEAF;
     let endpoints = count.wrapping_mul(2);
     let mut rest = endpoints;
@@ -813,10 +796,8 @@ pub fn infer_types_for(
             break;
         }
     }
-    match status {
-        Ok(()) => Ok(len),
-        Err(e) => Err(e),
-    }
+    checked!(status);
+    Ok(len)
 }
 
 /// Source and target in the canonical arena after successful inference.
@@ -909,39 +890,21 @@ fn append(
             }
         }
         codec::WORD => {
-            let h = match codec::word_cmr(n.right, program, n.left) {
-                Ok(h) => h,
-                Err(e) => return Err(InferError::Program(e)),
-            };
+            let h = checked!(h: codec::word_cmr(n.right, program, n.left), InferError::Program);
             push!(node_push_word, s, t, n.right, n.left, &h)
         }
         codec::WITNESS => {
             let offset = w.pos as u32;
-            let h = match codec::hash_compact_value_and_materialize(
-                r,
-                compact,
-                tys,
-                t,
-                work,
-                w,
-                witness_bits,
-            ) {
-                Ok(h) => h,
-                Err(e) => return Err(InferError::Witness(e)),
-            };
+            let h = checked!(h: codec::hash_compact_value_and_materialize(
+                r, compact, tys, t, work, w, witness_bits,
+            ), InferError::Witness);
             let width = (w.pos as u32).wrapping_sub(offset);
             push!(node_push_witness, s, t, offset, width, &h)
         }
         codec::FAIL => {
             let mut entropy = BitReader::new(n.left as u64);
-            let a = match codec::digest(&mut entropy, program) {
-                Ok(h) => h,
-                Err(e) => return Err(InferError::Program(e)),
-            };
-            let b = match codec::digest(&mut entropy, program) {
-                Ok(h) => h,
-                Err(e) => return Err(InferError::Program(e)),
-            };
+            let a = checked!(h: codec::digest(&mut entropy, program), InferError::Program);
+            let b = checked!(h: codec::digest(&mut entropy, program), InferError::Program);
             push!(node_push_fail, s, t, &a, &b)
         }
         _ => return Err(InferError::Program(CodecError::Reserved)),
@@ -1079,9 +1042,7 @@ pub fn check_maximal_sharing_into(
         }
         order_a[left] = left as u32;
     }
-    if let Err(e) = status {
-        return Err(e);
-    }
+    checked!(status);
     let mut pairs = 16u32;
     while pairs > 0 {
         pairs -= 1;
@@ -1095,9 +1056,7 @@ pub fn check_maximal_sharing_into(
             break;
         }
     }
-    if let Err(e) = status {
-        return Err(e);
-    }
+    checked!(status);
     let mut rest = identities.len();
     let mut previous = None;
     while rest > 0 {
@@ -1140,9 +1099,9 @@ fn check_wire_sharing(
         return Err(InferError::Workspace);
     }
     let (identities, _) = scratch.split_at_mut(n);
-    if let Err(e) = collect_wire_identities_into(wire, count, hidden, map, roots, identities) {
-        return Err(e);
-    }
+    checked!(collect_wire_identities_into(
+        wire, count, hidden, map, roots, identities
+    ));
     let (a, b) = work.split_at_mut(n);
     check_maximal_sharing_into(identities, a, b)
 }
@@ -1177,35 +1136,18 @@ pub fn infer_and_build_arena(
     roots: &mut [NodeRoots],
     witness_bits: &mut [u8],
 ) -> Result<Lengths, InferError> {
-    let sizes = match assemble(
-        wire,
-        count,
-        hidden,
-        program,
-        compact,
-        mode,
-        network_cmrs,
-        vars,
-        work,
-        tree,
-        map,
-        tys,
-        tmrs,
-        nodes,
-        roots,
-        witness_bits,
-    ) {
-        Ok(v) => v,
-        Err(e) => return Err(e),
-    };
+    let sizes = checked!(v: assemble(
+        wire, count, hidden, program, compact, mode, network_cmrs,
+        vars, work, tree, map, tys, tmrs, nodes, roots, witness_bits,
+    ));
     if let codec::Mode::Redeem = mode {
         if sizes.types > tmrs.len() {
             return Err(InferError::Workspace);
         }
         let (_, scratch) = tmrs.split_at_mut(sizes.types);
-        if let Err(e) = check_wire_sharing(wire, count, hidden, map, roots, scratch, work) {
-            return Err(e);
-        }
+        checked!(check_wire_sharing(
+            wire, count, hidden, map, roots, scratch, work
+        ));
     }
     Ok(sizes)
 }
@@ -1250,10 +1192,7 @@ pub(crate) fn assemble(
     } else {
         codec::Profile::Core(false)
     };
-    let len = match infer_types_for(profile, wire, count, vars, work, tree, tys, tmrs) {
-        Ok(n) => n,
-        Err(e) => return Err(e),
-    };
+    let len = checked!(n: infer_types_for(profile, wire, count, vars, work, tree, tys, tmrs));
     if let codec::Mode::Redeem = mode {
         let root = count.wrapping_sub(1);
         if get(vars, src(root)).mark != 0 || get(vars, tgt(root)).mark != 0 {
@@ -1311,12 +1250,8 @@ pub(crate) fn assemble(
             }
         }
     }
-    if let Err(e) = status {
-        return Err(e);
-    }
-    if let Err(e) = r.close(compact) {
-        return Err(InferError::Witness(e));
-    }
+    checked!(status);
+    checked!(r.close(compact), InferError::Witness);
     Ok(Lengths {
         wire: count,
         types: len,
