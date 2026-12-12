@@ -1,6 +1,6 @@
+/- Elements jet execution refinement and BitMachine compatibility. -/
 import SimplicityCore.Verification.BitMachine
-import SimplicityCore.Verification.ElementsFields
-import SimplicityCore.Verification.ElementsContext
+import SimplicityCore.Verification.ElementsCells
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -61,38 +61,16 @@ theorem execute_refines {A B} (j : ElementsJet A B) (ext : 368 ≤ j.id)
       scriptCmr | internalKey | genesisBlockHash | transactionId =>
     have en : n = 0#u32 := UScalar.eq_of_val_eq hd
     subst n
-  case sigAllHash => exact write_hash_refines env.sig_all_hash hw
-  case txHash => exact write_hash_refines env.cache.tx_hash hw
-  case tapEnvHash => exact write_hash_refines env.tap_cache.tap_env_hash hw
-  case outputsHash => exact write_hash_refines env.cache.outputs_hash hw
-  case inputsHash => exact write_hash_refines env.cache.inputs_hash hw
-  case issuancesHash => exact write_hash_refines env.cache.issuances_hash hw
-  case inputUtxosHash => exact write_hash_refines env.cache.input_utxos_hash hw
-  case outputAmountsHash => exact write_hash_refines env.cache.outputs.amounts hw
-  case outputScriptsHash => exact write_hash_refines env.cache.outputs.scripts hw
-  case outputNoncesHash => exact write_hash_refines env.cache.outputs.nonces hw
-  case outputRangeProofsHash => exact write_hash_refines env.cache.outputs.ranges hw
-  case outputSurjectionProofsHash => exact write_hash_refines env.cache.outputs.surjections hw
-  case inputOutpointsHash => exact write_hash_refines env.cache.inputs.outpoints hw
-  case inputSequencesHash => exact write_hash_refines env.cache.inputs.sequences hw
-  case inputAnnexesHash => exact write_hash_refines env.cache.inputs.annexes hw
-  case inputScriptSigsHash => exact write_hash_refines env.cache.inputs.script_sigs hw
-  case issuanceAssetAmountsHash => exact write_hash_refines env.cache.issuances.assets hw
-  case issuanceTokenAmountsHash => exact write_hash_refines env.cache.issuances.tokens hw
-  case issuanceRangeProofsHash => exact write_hash_refines env.cache.issuances.proofs hw
-  case issuanceBlindingEntropyHash => exact write_hash_refines env.cache.issuances.blinding hw
-  case inputAmountsHash => exact write_hash_refines env.cache.inputs.amounts hw
-  case inputScriptsHash => exact write_hash_refines env.cache.inputs.scripts hw
-  case tapleafHash => exact write_hash_refines env.tap_cache.tapleaf_hash hw
-  case tappathHash => exact write_hash_refines env.tap_cache.tappath_hash hw
   case lbtcAsset =>
-    have out := write_hash_refines LBTC_ASSET hw
-    rw [lbtc_asset] at out
-    exact out
-  case scriptCmr => exact write_hash_refines env.tap.script_cmr hw
-  case internalKey => exact write_hash_refines env.tap.internal_key hw
-  case genesisBlockHash => exact write_hash_refines env.genesis hw
-  case transactionId => exact write_hash_refines env.cache.tx.header.txid hw
+    have out := write_hash_refines LBTC_ASSET hw; rw [lbtc_asset] at out; exact out
+  case sigAllHash | txHash | tapEnvHash | outputsHash | inputsHash | issuancesHash |
+      inputUtxosHash | outputAmountsHash | outputScriptsHash | outputNoncesHash |
+      outputRangeProofsHash | outputSurjectionProofsHash | inputOutpointsHash |
+      inputSequencesHash | inputAnnexesHash | inputScriptSigsHash | issuanceAssetAmountsHash |
+      issuanceTokenAmountsHash | issuanceRangeProofsHash | issuanceBlindingEntropyHash |
+      inputAmountsHash | inputScriptsHash | tapleafHash | tappathHash |
+      scriptCmr | internalKey | genesisBlockHash | transactionId =>
+    exact write_hash_refines _ hw
   case outpointHash => exact point_context x.1 x.2.1 x.2.2.1 x.2.2.2 hr hw hin
   case assetAmountHash => exact value_context x.1 x.2.1 x.2.2 hr hw hin
   case nonceHash => exact nonce_context x.1 x.2 hr hw hin
@@ -127,33 +105,22 @@ theorem execute_refines {A B} (j : ElementsJet A B) (ext : 368 ≤ j.id)
     cases z with
     | Ok z => rw [show _ = some _ from hz]; exact write_hash_refines z hw
     | Err e => obtain ⟨he,rfl⟩ := hz; rw [he]; rfl
-  case calculateAsset =>
-    obtain ⟨a,ea,ha⟩ := read_hash_refines (x := x) hr hin
-    obtain ⟨z,ez,hz⟩ := WP.spec_imp_exists (identifier_refines a 0#u8)
-    rw [ha] at hz
+  case' calculateAsset =>
     change JetResult c w (writeTap c w (build_hash 417#u32 c r)) _
-    simp only [writeTap,build_hash,ea,u32_wrap_add,bind_tc_ok,ez,ElementsJet.eval]
-    have out := write_hash_refines z hw
-    rw [hz] at out
-    exact out
-  case calculateExplicitToken =>
-    obtain ⟨a,ea,ha⟩ := read_hash_refines (x := x) hr hin
-    obtain ⟨z,ez,hz⟩ := WP.spec_imp_exists (identifier_refines a 1#u8)
-    rw [ha] at hz
+    let tag := 0#u8
+  case' calculateExplicitToken =>
     change JetResult c w (writeTap c w (build_hash 418#u32 c r)) _
-    simp only [writeTap,build_hash,ea,u32_wrap_add,bind_tc_ok,ez,ElementsJet.eval]
-    have out := write_hash_refines z hw
-    rw [hz] at out
-    exact out
-  case calculateConfidentialToken =>
-    obtain ⟨a,ea,ha⟩ := read_hash_refines (x := x) hr hin
-    obtain ⟨z,ez,hz⟩ := WP.spec_imp_exists (identifier_refines a 2#u8)
-    rw [ha] at hz
+    let tag := 1#u8
+  case' calculateConfidentialToken =>
     change JetResult c w (writeTap c w (build_hash 419#u32 c r)) _
+    let tag := 2#u8
+  case calculateAsset | calculateExplicitToken | calculateConfidentialToken =>
+    obtain ⟨a,ea,ha⟩ := read_hash_refines (x := x) hr hin
+    obtain ⟨z,ez,hz⟩ := WP.spec_imp_exists (identifier_refines a tag)
+    dsimp only [tag] at ez hz
+    rw [ha] at hz
     simp only [writeTap,build_hash,ea,u32_wrap_add,bind_tc_ok,ez,ElementsJet.eval]
-    have out := write_hash_refines z hw
-    rw [hz] at out
-    exact out
+    have out := write_hash_refines z hw; rw [hz] at out; exact out
   case' checkLockHeight =>
     change JetResult c w (withWord c r n (fun y => scalar 403#u32 c w (UScalar.cast .U32 y) env)) _
   case' checkLockTime =>
@@ -281,21 +248,18 @@ theorem execute_refines {A B} (j : ElementsJet A B) (ext : 368 ≤ j.id)
   case' tappath =>
     change JetResult c w (withWord c r 8#u32 (fun y => indexed 467#u32 c w env (UScalar.cast .Usize y) 0#usize)) _
   all_goals simp only [ElementsJet.eval,cur,Option.map_some,current_eq _ hv]
-  case currentPegin => exact write_opt_refines _ hw
+  case currentPegin | currentAnnexHash => exact write_opt_refines _ hw
   case currentPrevOutpoint => exact write_outpoint _ hw
   case currentAsset => exact write_conf_refines _ hw
   case currentAmount => exact write_value_refines _ _ ready.1 hw
-  case currentScriptHash => exact write_hash_refines _ hw
   case currentSequence => exact write32 _ hw
-  case currentAnnexHash => exact write_opt_refines _ hw
-  case currentScriptSigHash => exact write_hash_refines _ hw
   case currentReissuanceBlinding => exact blinding_nonce _ hw
   case currentNewIssuanceContract => exact issuance_contract _ hw
   case currentReissuanceEntropy => exact reissuance_entropy _ hw
   case currentIssuanceAssetAmount => exact issued_asset _ ready.2.1 hw
   case currentIssuanceTokenAmount => exact issued_token _ ready.2.2 hw
-  case currentIssuanceAssetProof => exact write_hash_refines _ hw
-  case currentIssuanceTokenProof => exact write_hash_refines _ hw
+  case currentScriptHash | currentScriptSigHash | currentIssuanceAssetProof | currentIssuanceTokenProof =>
+    exact write_hash_refines _ hw
   all_goals
     first | rw [withWord_eq .w32 x rfl hr hin] | rw [withWord_eq .w8 x rfl hr hin]
     simp only [runView,cacheView,transaction,tapView,JetResult]
@@ -322,26 +286,20 @@ theorem execute_refines {A B} (j : ElementsJet A B) (ext : 368 ≤ j.id)
   case outputAsset => exact write_conf_refines _ hp
   case outputAmount => exact write_value_refines _ _ (output_amount (h.prepared.rows.outputs _ (List.getElem_mem hh))) hp
   case outputNonce => exact write_nonce_refines env.cache.tx.data _ hp
-  case outputScriptHash => exact write_hash_refines _ hp
   case outputIsFee => exact write_fee_refines env.cache.tx.data _ hp
-  case outputSurjectionProof => exact write_hash_refines _ hp
-  case outputRangeProof => exact write_hash_refines _ hp
-  case inputPegin => exact write_opt_refines _ hp
+  case inputPegin | inputAnnexHash => exact write_opt_refines _ hp
   case inputPrevOutpoint => exact write_outpoint _ hp
   case inputAsset => exact write_conf_refines _ hp
   case inputAmount => exact write_value_refines _ _ (input_amounts (h.prepared.rows.inputs _ (List.getElem_mem hh))).1 hp
-  case inputScriptHash => exact write_hash_refines _ hp
   case inputSequence => exact write32 _ hp
-  case inputAnnexHash => exact write_opt_refines _ hp
-  case inputScriptSigHash => exact write_hash_refines _ hp
   case reissuanceBlinding => exact blinding_nonce _ hp
   case newIssuanceContract => exact issuance_contract _ hp
   case reissuanceEntropy => exact reissuance_entropy _ hp
   case issuanceAssetAmount => exact issued_asset _ (input_amounts (h.prepared.rows.inputs _ (List.getElem_mem hh))).2.1 hp
   case issuanceTokenAmount => exact issued_token _ (input_amounts (h.prepared.rows.inputs _ (List.getElem_mem hh))).2.2 hp
-  case issuanceAssetProof => exact write_hash_refines _ hp
-  case issuanceTokenProof => exact write_hash_refines _ hp
-  case tappath => exact write_hash_refines _ hp
+  case outputScriptHash | outputSurjectionProof | outputRangeProof | inputScriptHash |
+      inputScriptSigHash | issuanceAssetProof | issuanceTokenProof | tappath =>
+    exact write_hash_refines _ hp
 
 /-- Dispatch reads the original cells, even when the ranges overlap. A failed
 jet leaves the entire buffer untouched. -/
@@ -375,3 +333,75 @@ theorem exec_elements_jet_refines {elm : ElementsRun} (h : ElementsRunWf elm)
     exact ⟨_,_,rfl,⟨_,rfl,ho⟩,hl,hb,hp⟩
 
 end SimplicityCore.Verification.Elements
+
+namespace SimplicityCore.Verification.BitMachine
+
+open SimplicityCore.Verification.Analysis SimplicityCore.Verification.Node SimplicityCore.Verification.Elements
+
+set_option maxRecDepth 4096
+
+theorem elementsJetCompatible {elm : ElementsRun} (h : ElementsRunWf elm) :
+    JetCompatible (.Elements elm) ElementsJet.jetSem (runView elm) elementsJetId where
+  in_bits j := (elements_widths j).1
+  out_bits j := (elements_widths j).2
+  exec j := exec_elements_jet_refines h j
+
+/-- The same single-loop simulation covers all combinators and both catalog branches. -/
+theorem exec_into_elements_refines_eval {elm : ElementsRun} (h : ElementsRunWf elm)
+    {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
+    {ty_len : Std.Usize} {tyDenote : Fin ty_len.val → Simplicity.Ty}
+    {nodes : Slice node.Node} {roots : Slice node.NodeRoots} {node_len : Std.Usize}
+    {srcIdx tgtIdx : Fin node_len.val → Fin ty_len.val}
+    {denote : (i : Fin node_len.val) →
+      Simplicity.Term ElementsJet (tyDenote (srcIdx i)) (tyDenote (tgtIdx i))}
+    (hwf : WfNodeArena ElementsJet.jetRoot elementsJetId
+      tys tmrs ty_len.val tyDenote nodes roots node_len.val srcIdx tgtIdx denote)
+    {witness_bits word_bits : Slice Std.U8}
+    (hpay : PayloadsWf tyDenote nodes node_len.val srcIdx tgtIdx denote
+      witness_bits word_bits)
+    (root_idx : Std.U32) (hroot : root_idx.val < node_len.val)
+    (cells : Slice Std.U8) (read_frames write_frames : Slice bit_machine.Frame)
+    (call_stack : Slice bit_machine.CallStep) (max_steps : Std.U32)
+    (a : (tyDenote (srcIdx ⟨root_idx.val, hroot⟩)).Sem)
+    (hcells_in : CellsMatch cells 0 (Simplicity.BitMachine.encode a))
+    (hcap_cells :
+      Simplicity.StaticAnalysis.totalCells (denote ⟨root_idx.val, hroot⟩) ≤
+        min (8 * cells.length) U32.max)
+    (hcap_frames :
+      Simplicity.StaticAnalysis.totalFrames (denote ⟨root_idx.val, hroot⟩) ≤
+        min (min read_frames.length write_frames.length) U32.max)
+    (hcap_stack :
+      maxStack (denote ⟨root_idx.val, hroot⟩) ≤ min call_stack.length U32.max)
+    (hfuel : execSteps (denote ⟨root_idx.val, hroot⟩) ≤ max_steps.val) :
+    ∃ res cells' rf' wf' cs',
+      bit_machine.exec_into_elements tys ty_len nodes roots node_len root_idx witness_bits word_bits
+        cells read_frames write_frames call_stack max_steps elm =
+        ok (res, cells', rf', wf', cs') ∧
+      match Simplicity.eval ElementsJet.jetSem (runView elm) (denote ⟨root_idx.val, hroot⟩) a with
+      | some b =>
+          ∃ outFrame,
+            res = core.result.Result.Ok outFrame ∧
+            outFrame.start.val = (tyDenote (srcIdx ⟨root_idx.val, hroot⟩)).bitSize ∧
+            outFrame.cursor.val =
+              (tyDenote (srcIdx ⟨root_idx.val, hroot⟩)).bitSize +
+              (tyDenote (tgtIdx ⟨root_idx.val, hroot⟩)).bitSize ∧
+            outFrame.«end».val =
+              (tyDenote (srcIdx ⟨root_idx.val, hroot⟩)).bitSize +
+              (tyDenote (tgtIdx ⟨root_idx.val, hroot⟩)).bitSize ∧
+            outFrame._pad = 0#u32 ∧
+            cells'.length = cells.length ∧
+            rf'.length = read_frames.length ∧
+            wf'.length = write_frames.length ∧
+            cs'.length = call_stack.length ∧
+            CellsMatch cells' (tyDenote (srcIdx ⟨root_idx.val, hroot⟩)).bitSize
+              (Simplicity.BitMachine.encode b) ∧
+            (∀ q, q < (tyDenote (srcIdx ⟨root_idx.val, hroot⟩)).bitSize →
+              bitAt cells' q = bitAt cells q)
+      | none =>
+          res = core.result.Result.Err bit_machine.ExecError.AssertFailed ∨
+          res = core.result.Result.Err bit_machine.ExecError.FailNode ∨
+          res = core.result.Result.Err bit_machine.ExecError.JetFailed :=
+  exec_into_refines_eval (elementsJetCompatible h) hwf hpay root_idx hroot cells read_frames
+    write_frames call_stack max_steps a hcells_in hcap_cells hcap_frames hcap_stack hfuel
+
+end SimplicityCore.Verification.BitMachine

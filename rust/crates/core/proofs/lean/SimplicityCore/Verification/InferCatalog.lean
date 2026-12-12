@@ -1,7 +1,6 @@
 /- Checked network pushes bind the inferred endpoints, executable ID and
 commitment to a single typed catalog entry. -/
-import SimplicityCore.Verification.BitcoinCatalog
-import SimplicityCore.Verification.ElementsCatalog
+import SimplicityCore.Verification.NetworkJets
 import SimplicityCore.Verification.InferCanonical
 
 open CoreModels Aeneas

@@ -1,5 +1,5 @@
 import SimplicityCore.Verification.JetsSecp256k1Arith
-import SimplicityCore.Verification.Secp256k1Curve
+import SimplicityCore.Verification.Secp256k1Arith
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc

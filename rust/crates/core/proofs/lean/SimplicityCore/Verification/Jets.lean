@@ -18,6 +18,38 @@ open simplicity_core
 open Simplicity (CoreJet Ty)
 open jets.catalog
 
+private theorem wp_of_ok {α : Type} {m : RustM α} {x : α} (h : m = ok x) : m ⦃ fun _ => True ⦄ :=
+  WP.exists_imp_spec ⟨x, h, trivial⟩
+private theorem wp_of_ex {α : Type} {m : RustM α} (h : ∃ x, m = ok x) : m ⦃ fun _ => True ⦄ :=
+  let ⟨_, hx⟩ := h; wp_of_ok hx
+private theorem wp_of_ex2 {α β : Type} {m : RustM (α × β)} (h : ∃ a b, m = ok (a, b)) : m ⦃ fun _ => True ⦄ :=
+  let ⟨_, _, hx⟩ := h; wp_of_ok hx
+private theorem ex_of_wp {α : Type} {m : RustM α} (h : m ⦃ fun _ => True ⦄) : ∃ x, m = ok x :=
+  let ⟨_, hx, _⟩ := WP.spec_imp_exists h; ⟨_, hx⟩
+private theorem ex2_of_wp {α β : Type} {m : RustM (α × β)} (h : m ⦃ fun _ => True ⦄) : ∃ a b, m = ok (a, b) :=
+  let ⟨⟨_, _⟩, hx, _⟩ := WP.spec_imp_exists h; ⟨_, _, hx⟩
+private theorem bind_tot {α β : Type} {m : RustM α} {k : α → RustM β} {Q : WP.Post β}
+    (h : m ⦃ fun _ => True ⦄) (next : ∀ x, k x ⦃ Q ⦄) : (m >>= k) ⦃ Q ⦄ := by
+  obtain ⟨x, hx, _⟩ := WP.spec_imp_exists h; rw [hx, bind_tc_ok]; exact next x
+private theorem branch_tot {α : Type} {Q : WP.Post α} {c : Prop} [Decidable c] {l r : RustM α}
+    (yes : c → l ⦃ Q ⦄) (no : ¬ c → r ⦃ Q ⦄) : (if c then l else r) ⦃ Q ⦄ := by split <;> simp_all
+
+local macro "jet_steps" : tactic => `(tactic|
+  (repeat' first
+    | trivial
+    | simp only [lift, bind_tc_ok, slice_len_ok, Std.uncurry, WP.spec_ok, true_and,
+        u32_wrap_add, u32_wrap_sub, u64_wrap_add, u64_wrap_sub, u64_wrap_mul,
+        Array.to_slice_mut, range_fits_refines]
+    | step
+    | (with_reducible apply branch_tot <;> intro)
+    | split
+    | casesm core.result.Result _ _
+    | casesm core.option.Option _
+    | (with_reducible apply bind_tot <;> [skip; intro])
+    | casesm Prod _ _
+    | solve | scalar_tac
+    | omega))
+
 /-! ### Catalog lookup -/
 
 private def valueAt (t : Array Std.U32 368#usize) (i : Fin CoreJet.count) :=
@@ -226,124 +258,44 @@ theorem shape_eq (key : Std.U16) : jets.core.shape key = ok (shapeAt key) := by
   · rename_i hi
     rw [List.getElem?_eq_none (Nat.le_of_not_gt hi)]
 
-theorem shape_total (key : Std.U16) : ∃ t, jets.core.shape key = ok t :=
-  ⟨_, shape_eq key⟩
+@[local step] private theorem shape_wp k : jets.core.shape k ⦃ fun _ => True ⦄ := wp_of_ok (shape_eq k)
+@[local step] private theorem ty_split_wp t l i tag e : node.ty_split t l i tag e ⦃ fun _ => True ⦄ := wp_of_ex (ty_split_total t l i tag e)
+@[local step] private theorem ty_is_unit_wp t l i : node.ty_is_unit t l i ⦃ fun _ => True ⦄ := wp_of_ex (ty_is_unit_total t l i)
+@[local step] private theorem ty_is_word_wp t l i n : node.ty_is_word t l i n ⦃ fun _ => True ⦄ := wp_of_ex (ty_is_word_total t l i n)
 
-theorem matches_buffer_total (tys : Slice types.TyEntry) (len : Std.Usize)
-    (idx exp : Std.U32) : ∃ b, jets.core.matches_buffer tys len idx exp = ok b := by
-  have h : jets.core.matches_buffer tys len idx exp ⦃ fun _ => True ⦄ := by
-    unfold jets.core.matches_buffer jets.core.matches_buffer_loop
-    apply loop.spec_decr_nat (measure := fun (_, n) => n.val) (inv := fun _ => True)
-    · rintro ⟨i, n⟩ _
-      unfold jets.core.matches_buffer_loop.body
-      dsimp only [uncurry]
-      split
-      case' isTrue =>
-        obtain ⟨p, hp⟩ := ty_split_total tys len i types.TY_PROD node.NodeError.InvalidType
-        rw [hp, bind_tc_ok]
-        rcases p with ⟨l, r⟩ | _
-        case Err => simp
-        dsimp only [uncurry]
-        let head := l
-      case' isFalse => let head := i
-      all_goals
-        obtain ⟨q, hq⟩ := ty_split_total tys len head types.TY_SUM node.NodeError.InvalidType
-        rw [hq, bind_tc_ok]
-        rcases q with ⟨u, w⟩ | _
-        case Err => simp
-        obtain ⟨a, ha⟩ := ty_is_unit_total tys len u
-        obtain ⟨b, hb⟩ := ty_is_word_total tys len w n
-        cases a <;> cases b <;> simp [ha, hb]
-        split
-        · simp
-        · rename_i hn
-          obtain ⟨k, hk, he⟩ := u32_sub_ok (x := n) (y := 1#u32) (by change 1 ≤ n.val; omega)
-          change k.val = n.val - 1 at he
-          simp [hk]; omega
-    · trivial
-  obtain ⟨_, he, _⟩ := WP.spec_imp_exists h
-  exact ⟨_, he⟩
+theorem shape_total (key : Std.U16) : ∃ t, jets.core.shape key = ok t := ⟨_, shape_eq key⟩
 
-theorem matches_ctx8_total (tys : Slice types.TyEntry) (len : Std.Usize)
-    (idx : Std.U32) : ∃ b, jets.core.matches_ctx8 tys len idx = ok b := by
-  unfold jets.core.matches_ctx8
-  obtain ⟨p, hp⟩ := ty_split_total tys len idx types.TY_PROD node.NodeError.InvalidType
-  rw [hp, bind_tc_ok]
-  rcases p with ⟨buf, rest⟩ | _
-  case Err => exact ⟨_, rfl⟩
-  obtain ⟨q, hq⟩ := ty_split_total tys len rest types.TY_PROD node.NodeError.InvalidType
-  dsimp only [uncurry]; rw [hq, bind_tc_ok]
-  rcases q with ⟨blocks, state⟩ | _
-  case Err => exact ⟨_, rfl⟩
-  obtain ⟨a, ha⟩ := matches_buffer_total tys len buf 8#u32
-  obtain ⟨b, hb⟩ := ty_is_word_total tys len blocks 6#u32
-  obtain ⟨_, hc⟩ := ty_is_word_total tys len state 8#u32
-  cases a <;> cases b <;> simp [ha, hb, hc]
+@[local step] private theorem matches_buffer_wp tys len idx exp :
+    jets.core.matches_buffer tys len idx exp ⦃ fun _ => True ⦄ := by
+  unfold jets.core.matches_buffer jets.core.matches_buffer_loop
+  apply loop.spec_decr_nat (measure := fun (_, n) => n.val) (inv := fun _ => True)
+  · rintro ⟨_, _⟩ _; unfold jets.core.matches_buffer_loop.body; dsimp only; jet_steps
+  · trivial
+theorem matches_buffer_total tys len idx exp : ∃ b, jets.core.matches_buffer tys len idx exp = ok b :=
+  ex_of_wp (matches_buffer_wp tys len idx exp)
 
-theorem matches_leaf_total (tys : Slice types.TyEntry) (len : Std.Usize)
-    (idx : Std.U32) (key : Std.U16) :
-    ∃ b, jets.core.matches_leaf tys len idx key = ok b := by
-  obtain ⟨t, ht⟩ := shape_total key
-  simp only [jets.core.matches_leaf, ht, bind_tc_ok]
-  cases t with
-  | none => exact ⟨_, rfl⟩
-  | some t =>
-    cases t with
-    | Unit => exact ty_is_unit_total _ _ _
-    | Word n => exact ty_is_word_total _ _ _ n
-    | Ctx8 => exact matches_ctx8_total _ _ _
-    | Buffer511 => exact matches_buffer_total _ _ _ _
-    | _ => exact ⟨_, rfl⟩
+@[local step] private theorem matches_ctx8_wp tys len idx : jets.core.matches_ctx8 tys len idx ⦃ fun _ => True ⦄ := by
+  unfold jets.core.matches_ctx8; jet_steps
+theorem matches_ctx8_total tys len idx : ∃ b, jets.core.matches_ctx8 tys len idx = ok b :=
+  ex_of_wp (matches_ctx8_wp tys len idx)
 
-theorem matches_right_total (tys : Slice types.TyEntry) (len : Std.Usize)
-    (idx : Std.U32) (key : Std.U16) :
-    ∃ b, jets.core.matches_right tys len idx key = ok b := by
-  obtain ⟨t, ht⟩ := shape_total key
-  simp only [jets.core.matches_right, ht, bind_tc_ok]
-  rcases t with _ | t
-  · exact matches_leaf_total _ _ _ _
-  cases t with
-  | Prod a b | Sum a b =>
-    dsimp only
-    obtain ⟨p, hp⟩ := ty_split_total tys len idx types.TY_PROD node.NodeError.InvalidType
-    obtain ⟨q, hq⟩ := ty_split_total tys len idx types.TY_SUM node.NodeError.InvalidType
-    first | rw [hp, bind_tc_ok] | (rw [hq, bind_tc_ok]; clear hp p; rename' q => p)
-    rcases p with ⟨l, r⟩ | _
-    · obtain ⟨v, hv⟩ := matches_leaf_total tys len l a
-      obtain ⟨u, hu⟩ := matches_leaf_total tys len r b
-      cases v <;> simp [hv, hu]
-    · exact ⟨_, rfl⟩
-  | _ => exact matches_leaf_total _ _ _ _
+@[local step] private theorem matches_leaf_wp tys len idx key : jets.core.matches_leaf tys len idx key ⦃ fun _ => True ⦄ := by
+  unfold jets.core.matches_leaf; jet_steps; all_goals (casesm jets.catalog.TyShape <;> jet_steps)
+theorem matches_leaf_total tys len idx key : ∃ b, jets.core.matches_leaf tys len idx key = ok b :=
+  ex_of_wp (matches_leaf_wp tys len idx key)
 
-theorem matches_type_total (tys : Slice types.TyEntry) (len : Std.Usize)
-    (idx : Std.U32) (key : Std.U16) :
-    ∃ b, jets.core.matches_type tys len idx key = ok b := by
-  have hspec : jets.core.matches_type tys len idx key ⦃ fun _ => True ⦄ := by
-    unfold jets.core.matches_type jets.core.matches_type_loop
-    apply loop.spec_decr_nat (measure := fun (k, _) => k.val) (inv := fun _ => True)
-    · rintro ⟨k, i⟩ _
-      obtain ⟨t, ht⟩ := shape_total k
-      obtain ⟨_, hl⟩ := matches_leaf_total tys len i k
-      simp only [jets.core.matches_type_loop.body, ht, bind_tc_ok]
-      rcases t with _ | t
-      · simp [hl]
-      cases t with
-      | Unit | Word _ | Ctx8 | Buffer511 => simp [hl]
-      | Prod a b | Sum a b =>
-        dsimp only
-        split
-        · simp
-        · rename_i hlt
-          obtain ⟨p, hp⟩ := ty_split_total tys len i types.TY_PROD node.NodeError.InvalidType
-          obtain ⟨q, hq⟩ := ty_split_total tys len i types.TY_SUM node.NodeError.InvalidType
-          first | rw [hp, bind_tc_ok] | (rw [hq, bind_tc_ok]; clear hp p; rename' q => p)
-          rcases p with ⟨l, r⟩ | _
-          · obtain ⟨v, hv⟩ := matches_right_total tys len r b
-            cases v <;> simp [hv]; exact Nat.lt_of_not_ge hlt
-          · simp
-    · trivial
-  obtain ⟨b, hb, _⟩ := WP.spec_imp_exists hspec
-  exact ⟨b, hb⟩
+@[local step] private theorem matches_right_wp tys len idx key : jets.core.matches_right tys len idx key ⦃ fun _ => True ⦄ := by
+  unfold jets.core.matches_right; jet_steps; all_goals (casesm jets.catalog.TyShape <;> jet_steps)
+theorem matches_right_total tys len idx key : ∃ b, jets.core.matches_right tys len idx key = ok b :=
+  ex_of_wp (matches_right_wp tys len idx key)
+
+theorem matches_type_total (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (key : Std.U16) :
+    ∃ b, jets.core.matches_type tys len idx key = ok b := ex_of_wp <| by
+  unfold jets.core.matches_type jets.core.matches_type_loop
+  apply loop.spec_decr_nat (measure := fun (k, _) => k.val) (inv := fun _ => True)
+  · rintro ⟨_, _⟩ _; unfold jets.core.matches_type_loop.body; dsimp only; jet_steps
+    all_goals (casesm jets.catalog.TyShape <;> jet_steps)
+  · trivial
 
 /-- Preserve the distinction between a word (whose halves must be shared)
 and a pair, even when their denotations are definitionally equal. -/
@@ -852,566 +804,146 @@ theorem node_push_core_jet_refines (ty_len node_len : Std.Usize)
 
 end CoreNodes
 
-/-! ### Panic freedom of the scalar kernels and cell codec -/
+/-! ### Panic freedom of the scalar kernels, streaming SHA-256, and window jets -/
 
-section Word
+set_option maxRecDepth 2048
 
-open jets.word jets.catalog
+@[local step] private theorem read_bit_wp c r : jets.read_bit c r ⦃ fun _ => True ⦄ := wp_of_ex (read_bit_total c r)
+@[local step] private theorem read_u32_wp c r : jets.read_u32 c r ⦃ fun _ => True ⦄ := wp_of_ex (read_u32_total c r)
+@[local step] private theorem read_u32s_8_wp c r : jets.read_u32s_8 c r ⦃ fun _ => True ⦄ := wp_of_ex (read_u32s_8_total c r)
+@[local step] private theorem read_bytes_64_wp c r : jets.read_bytes_64 c r ⦃ fun _ => True ⦄ := wp_of_ex (read_bytes_64_total c r)
+@[local step] private theorem write_bit_wp c w b : jets.write_bit c w b ⦃ fun _ => True ⦄ := wp_of_ex2 (write_bit_total c w b)
+@[local step] private theorem write_u32_wp c w v : jets.write_u32 c w v ⦃ fun _ => True ⦄ := wp_of_ex2 (write_u32_total c w v)
+@[local step] private theorem write_u32s_8_wp c w v : jets.write_u32s_8 c w v ⦃ fun _ => True ⦄ := wp_of_ex2 (write_u32s_8_total c w v)
+@[local step] private theorem read_be_wp c r w (hw : w.val ≤ 32) : jets.read_be c r w ⦃ fun _ => True ⦄ :=
+  let ⟨_, h, _⟩ := read_be_refines c r w hw; wp_of_ok h
+
+/-- Keep the step rule local and export the corresponding existence theorem. -/
+local macro "jet_total " n:ident wp:ident xs:ident* " => " fn:ident " by " proof:tacticSeq : command => do
+  let rule ← `(@[local step] private theorem $wp $xs* : $fn $xs* ⦃ fun _ => True ⦄ := by $proof)
+  let result ← `(theorem $n $xs* : ∃ x, $fn $xs* = ok x := ex_of_wp ($wp $xs*))
+  return ⟨Lean.mkNullNode #[rule.raw, result.raw]⟩
+
+local macro "jet_total " n:ident wp:ident xs:ident* " => " fn:ident : command =>
+  `(jet_total $n $wp $xs* => $fn by unfold $fn; jet_steps)
+
+local macro "jet_loop " bd:ident " decreasing " m:term : tactic =>
+  `(tactic| (
+    apply loop.spec_decr_nat (measure := $m) (inv := fun _ => True)
+    · intro _ _; casesm* Prod _ _; unfold $bd; dsimp only; jet_steps
+    · trivial))
+
+open jets.word
 
 theorem valid_width_total (w : Std.U32) :
     ∃ b, valid_width w = ok b ∧ (b = true → w = 64#u32 ∨ w.val ≤ 32) := by
-  unfold valid_width
-  split <;> exact ⟨_, rfl, by first | decide | simp⟩
+  unfold valid_width; split <;> exact ⟨_, rfl, by first | decide | simp⟩
 
-theorem read_uint_total (cells : Slice Std.U8) (r w : Std.U32) :
-    ∃ v, read_uint cells r w = ok v := by
-  obtain ⟨b, hb, hw⟩ := valid_width_total w
-  unfold read_uint; rw [hb, bind_tc_ok]
-  split
-  · rename_i h
-    split
-    · obtain ⟨v, hv⟩ := read_u32_total cells r
-      rw [hv, bind_tc_ok]
-      cases v with
-      | Err _ => exact ⟨_, rfl⟩
-      | Ok hi =>
-        obtain ⟨v, hv⟩ := read_u32_total cells ⟨r.bv + (32#u32).bv⟩
-        simp only [u32_wrap_add, hv, bind_tc_ok]
-        cases v <;> exact ⟨_, rfl⟩
-    · rename_i hne
-      obtain ⟨v, hv, _⟩ := read_be_refines cells r w ((hw h).resolve_left hne)
-      rw [hv, bind_tc_ok]; cases v <;> exact ⟨_, rfl⟩
-  · exact ⟨_, rfl⟩
+@[local step] private theorem valid_width_wp (w : Std.U32) :
+    valid_width w ⦃ fun b => b = true → w = 64#u32 ∨ w.val ≤ 32 ⦄ :=
+  let ⟨b, hb, h⟩ := valid_width_total w; WP.exists_imp_spec ⟨b, hb, h⟩
 
-theorem read_words_total (cells : Slice Std.U8) (r w n : Std.U32) :
-    ∃ v, read_words cells r w n = ok v := by
-  unfold read_words
-  simp only [u32_wrap_add, bind_tc_ok]
-  let a : Std.U32 := ⟨r.bv + w.bv⟩
-  let b : Std.U32 := ⟨a.bv + w.bv⟩
-  obtain ⟨x, hx⟩ := read_uint_total cells r w
-  obtain ⟨y, hy⟩ := read_uint_total cells a w
-  obtain ⟨z, hz⟩ := read_uint_total cells b w
-  obtain ⟨t, ht⟩ := read_uint_total cells ⟨b.bv + w.bv⟩ w
-  unfold b a at *
-  simp only [hx, hy, hz, ht, bind_tc_ok]
-  split_ifs <;> repeat' first | exact ⟨_, rfl⟩ | split
+jet_total read_uint_total read_uint_wp c r w => read_uint
+jet_total read_words_total read_words_wp c r w n => read_words
+jet_total write_uint_loop_total write_uint_loop_wp c p l v => write_uint_loop by
+  unfold write_uint_loop
+  jet_loop write_uint_loop.body decreasing fun (_, n, _) => n.val
 
-theorem write_uint_loop_total (cells : Slice Std.U8) (pos left : Std.U32) (v : Std.U64) :
-    ∃ p, write_uint_loop cells pos left v = ok p := by
-  have hspec : write_uint_loop cells pos left v ⦃ fun _ => True ⦄ := by
-    unfold write_uint_loop
-    apply loop.spec_decr_nat (measure := fun (_, n, _) => n.val) (inv := fun _ => True)
-    · rintro ⟨buf, n, x⟩ _
-      unfold write_uint_loop.body
-      dsimp only
-      split
-      · rename_i hn
-        obtain ⟨k, hk, he⟩ := u32_sub_ok (x := n) (y := 1#u32) hn
-        obtain ⟨res, out, hout⟩ := write_bit_total buf ⟨pos.bv + k.bv⟩ (UScalar.cast .U8 x)
-        simp only [hk, u32_wrap_add, lift, hout, bind_tc_ok]
-        cases res <;> simp [u64_shr_ok x 1#u32 (by decide)]
-        change k.val = n.val - 1 at he
-        change 0 < n.val at hn
-        omega
-      · simp
-    · trivial
-  obtain ⟨_, h, _⟩ := WP.spec_imp_exists hspec; exact ⟨_, h⟩
+jet_total write_uint_total write_uint_wp c p w v => write_uint
+jet_total width_mask_total width_mask_wp w => width_mask
+jet_total mul_u64_wide_total mul_u64_wide_wp x y => mul_u64_wide by exact wp_of_ok rfl
+jet_total multiply_total multiply_wp w x y z t => multiply
+jet_total less_total less_wp x y => less by exact wp_of_ok rfl
+jet_total add_total add_wp m x y c => jets.word.add
+jet_total subtract_total subtract_wp x y c => subtract
+jet_total min_total min_wp x y => jets.word.min
+jet_total max_total max_wp x y => jets.word.max
+jet_total div_mod_total div_mod_wp x y => div_mod by
+  let ⟨_, _, h, _⟩ := div_mod_refines x y; exact wp_of_ok h
 
-theorem write_uint_total (cells : Slice Std.U8) (pos w : Std.U32) (v : Std.U64) :
-    ∃ p, write_uint cells pos w v = ok p := by
-  obtain ⟨b, hb, _⟩ := valid_width_total w
-  obtain ⟨_, _, hu⟩ := write_u32_total cells pos (UScalar.cast .U32 v)
-  obtain ⟨_, hl⟩ := write_uint_loop_total cells pos w v
-  simp only [write_uint, hb, slice_len_ok, range_fits_refines, bind_tc_ok, lift, hu, hl]
-  split_ifs <;> exact ⟨_, rfl⟩
+jet_total div_mod_128_64_loop_total div_mod_128_64_loop_wp d r q n => div_mod_128_64_loop by
+  unfold div_mod_128_64_loop
+  jet_loop div_mod_128_64_loop.body decreasing fun (_, _, left) => left.val
 
-theorem width_mask_total (w : Std.U32) : ∃ v, width_mask w = ok v := by
-  unfold width_mask; split
-  · exact ⟨_, rfl⟩
-  · rename_i h
-    rw [u64_shl_ok _ w (Nat.lt_of_not_ge h), bind_tc_ok, u64_wrap_sub]; exact ⟨_, rfl⟩
+jet_total div_mod_128_64_total div_mod_128_64_wp hi lo d => div_mod_128_64
+jet_total eval_total eval_wp op w c words => jets.word.eval by
+  rcases words with ⟨x, y, z, t⟩; unfold jets.word.eval; step
+  induction op <;> dsimp only <;> first | exact wp_of_ok rfl | jet_steps
 
-theorem mul_u64_wide_total (x y : Std.U64) : ∃ p, mul_u64_wide x y = ok p := ⟨_, rfl⟩
+jet_total bit_of_total bit_of_wp b => bit_of by induction b <;> exact wp_of_ok rfl
+jet_total write_tagged_total write_tagged_wp buf pos w b v => write_tagged
+jet_total write_output_total write_output_wp buf pos w o => write_output by
+  induction o <;> unfold write_output <;> jet_steps
 
-theorem multiply_total (w : Std.U32) (x y z t : Std.U64) : ∃ p, multiply w x y z t = ok p := by
-  unfold multiply
-  split
-  · obtain ⟨⟨hi, lo⟩, h⟩ := mul_u64_wide_total x y
-    simp only [h, bind_tc_ok, u64_wrap_add, uncurry]
-    split_ifs <;> exact ⟨_, rfl⟩
-  · rename_i h
-    simp only [u64_wrap_mul, u64_wrap_add, bind_tc_ok, u64_shr_ok _ w (Nat.lt_of_not_ge h)]
-    exact ⟨_, rfl⟩
-
-theorem less_total (x y : Std.U64) : ∃ b, less x y = ok b := ⟨_, rfl⟩
-
-theorem add_total (mask x y : Std.U64) (c : Bool) : ∃ o, jets.word.add mask x y c = ok o := by
-  simp only [jets.word.add, u64_wrap_add, u64_wrap_sub, bind_tc_ok, less]
-  split_ifs <;> exact ⟨_, rfl⟩
-
-theorem subtract_total (x y : Std.U64) (c : Bool) : ∃ o, subtract x y c = ok o := by
-  simp only [subtract, u64_wrap_sub, bind_tc_ok, less]
-  split_ifs <;> exact ⟨_, rfl⟩
-
-theorem min_total (x y : Std.U64) : ∃ z, jets.word.min x y = ok z := by
-  unfold jets.word.min; split <;> exact ⟨_, rfl⟩
-
-theorem max_total (x y : Std.U64) : ∃ z, jets.word.max x y = ok z := by
-  unfold jets.word.max; split <;> exact ⟨_, rfl⟩
-
-theorem div_mod_total (x y : Std.U64) : ∃ p, div_mod x y = ok p := by
-  obtain ⟨q, r, h, _⟩ := div_mod_refines x y
-  exact ⟨(q, r), h⟩
-
-theorem div_mod_128_64_loop_total (d r q : Std.U64) (n : Std.U32) :
-    ∃ p, div_mod_128_64_loop d r q n = ok p := by
-  have hspec : div_mod_128_64_loop d r q n ⦃ fun _ => True ⦄ := by
-    unfold div_mod_128_64_loop
-    apply loop.spec_decr_nat (measure := fun (_, _, left) => left.val) (inv := fun _ => True)
-    · rintro ⟨x, y, left⟩ _
-      unfold div_mod_128_64_loop.body
-      dsimp only
-      split
-      · rename_i hn
-        obtain ⟨k, hk, he⟩ := u32_sub_ok (x := left) (y := 1#u32) hn
-        have hlt : k.val < left.val := by
-          change k.val = left.val - 1 at he; change 0 < left.val at hn; omega
-        simp only [u64_shr_ok _ 63#u32 (by decide), u64_shl_ok _ 1#u32 (by decide),
-          u64_wrap_sub, bind_tc_ok, lift, hk]
-        split_ifs <;> simp [hlt]
-      · simp
-    · trivial
-  obtain ⟨_, h, _⟩ := WP.spec_imp_exists hspec; exact ⟨_, h⟩
-
-theorem div_mod_128_64_total (hi lo d : Std.U64) :
-    ∃ p, div_mod_128_64 hi lo d = ok p := by
-  unfold div_mod_128_64
-  split_ifs <;> first | exact ⟨_, rfl⟩ | exact div_mod_128_64_loop_total _ _ _ _
-
-theorem eval_total (op : WordOp) (w : Std.U32) (c : Bool) (words : Std.U64 × Std.U64 × Std.U64 × Std.U64) :
-    ∃ o, jets.word.eval op w c words = ok o := by
-  rcases words with ⟨x, y, z, t⟩
-  obtain ⟨mask, hm⟩ := width_mask_total w
-  obtain ⟨⟨_, _⟩, hd⟩ := div_mod_total x y
-  obtain ⟨⟨_, _⟩, hd'⟩ := div_mod_total y x
-  obtain ⟨⟨_, _⟩, hw⟩ := div_mod_128_64_total x y z
-  obtain ⟨a, ha⟩ := min_total x y
-  obtain ⟨b, hb⟩ := max_total x y
-  obtain ⟨d, hd''⟩ := min_total b z
-  obtain ⟨_, he⟩ := max_total a d
-  simp only [jets.word.eval, hm, bind_tc_ok, hd, hd', hw, ha, hb, hd'', he, uncurry]
-  cases op <;> first
-    | exact ⟨_, rfl⟩
-    | exact add_total _ _ _ _
-    | exact subtract_total _ _ _
-    | exact multiply_total _ _ _ _ _
-    | (dsimp only; split <;> exact ⟨_, rfl⟩)
-
-private theorem bit_of_eq (b : Bool) : bit_of b = ok (if b then 1#u8 else 0#u8) := by
-  cases b <;> rfl
-
-theorem bit_of_total (b : Bool) : ∃ v, bit_of b = ok v := ⟨_, bit_of_eq b⟩
-
-theorem write_tagged_total (buf : Slice Std.U8) (pos w : Std.U32) (b : Bool) (v : Std.U64) :
-    ∃ p, write_tagged buf pos w b v = ok p := by
-  obtain ⟨r, buf', hr⟩ := write_bit_total buf pos (if b then 1#u8 else 0#u8)
-  simp only [write_tagged, bit_of_eq, hr, bind_tc_ok, u32_wrap_add]
-  cases r with
-  | Ok _ => exact write_uint_total _ _ _ _
-  | Err _ => exact ⟨_, rfl⟩
-
-theorem write_output_total (buf : Slice Std.U8) (pos w : Std.U32) (o : Output) :
-    ∃ p, write_output buf pos w o = ok p := by
-  cases o with
-  | Word _ => exact write_uint_total _ _ _ _
-  | Tagged _ _ => exact write_tagged_total _ _ _ _ _
-  | Bit b =>
-    obtain ⟨v, hv⟩ := bit_of_total b
-    obtain ⟨_, _, h⟩ := write_bit_total buf pos v
-    simp only [write_output, hv, bind_tc_ok]; exact ⟨_, h⟩
-  | Pair x y =>
-    obtain ⟨⟨r, _⟩, h⟩ := write_uint_total buf pos w x
-    simp only [write_output, h, bind_tc_ok, uncurry, u32_wrap_add]
-    cases r <;> first | exact ⟨_, rfl⟩ | exact write_uint_total _ _ _ _
-  | Sequence b x =>
-    obtain ⟨r, _, h⟩ := write_bit_total buf pos 1#u8
-    simp only [write_output, h, bind_tc_ok, uncurry, u32_wrap_add]
-    cases r <;> first | exact ⟨_, rfl⟩ | exact write_tagged_total _ _ _ _ _
-  | Disabled =>
-    obtain ⟨_, _, h⟩ := write_bit_total buf pos 0#u8; exact ⟨_, h⟩
-
-theorem has_carry_total (op : WordOp) : ∃ b, has_carry op = ok b := by
-  cases op <;> exact ⟨_, rfl⟩
-
-theorem exec_word_jet_total (op : WordOp) (w n : Std.U32)
-    (buf : Slice Std.U8) (r dst : Std.U32) :
-    ∃ p, exec_word_jet op w n buf r dst = ok p := by
-  have run (start bits : Std.U32) (c : Bool) :
-      ∃ p, (do
-        let args ← read_words buf start w bits
-        match args with
-        | core.result.Result.Ok v =>
-          let out ← jets.word.eval op w c v
-          write_output buf dst w out
-        | core.result.Result.Err e => ok (core.result.Result.Err e, buf)) = ok p := by
-    obtain ⟨res, h⟩ := read_words_total buf start w bits
-    rw [h, bind_tc_ok]
-    cases res with
-    | Err _ => exact ⟨_, rfl⟩
-    | Ok v =>
-      obtain ⟨_, hv⟩ := eval_total op w c v
-      simp only [hv, bind_tc_ok]; exact write_output_total _ _ _ _
-  obtain ⟨b, hb⟩ := has_carry_total op
-  unfold exec_word_jet; rw [hb, bind_tc_ok]; split
-  · obtain ⟨v, hv⟩ := read_bit_total buf r
-    simp only [hv, bind_tc_ok, u32_wrap_add, u32_wrap_sub]
-    cases v with
-    | Err _ => exact ⟨_, rfl⟩
-    | Ok x => exact run _ _ (decide (x = 1#u8))
-  · exact run _ _ false
-
-end Word
-
-/-! ### Panic freedom of the streaming SHA-256 jets -/
-
-section Ctx8
+jet_total has_carry_total has_carry_wp op => has_carry by induction op <;> exact wp_of_ok rfl
+jet_total exec_word_jet_total exec_word_jet_wp op w n buf r dst => exec_word_jet
 
 open jets.ctx8
 
-private theorem total_of_spec {α : Type} {f : RustM α} (h : f ⦃ fun _ => True ⦄) :
-    ∃ v, f = ok v :=
-  let ⟨_, he, _⟩ := WP.spec_imp_exists h; ⟨_, he⟩
+@[local step] private theorem finalize_wp s b n : sha256.finalize s b n ⦃ fun _ => True ⦄ := wp_of_ex (finalize_total s b n)
+@[local step] private theorem bip340_tag_wp t : sha256.bip340_tag t ⦃ fun _ => True ⦄ := let ⟨_, h, _⟩ := bip340_tag_refines t; wp_of_ok h
 
-theorem add_n_loop_total (s : Array Std.U32 8#usize) (b : Array Std.U8 64#usize)
-    (count : Std.U64) (cells : Slice Std.U8) (pos n : Std.U32) :
-    ∃ p, add_n_loop s b count cells pos n = ok p := by
-  apply total_of_spec
+jet_total add_n_loop_total add_n_loop_wp s b c cells pos n => add_n_loop by
   unfold add_n_loop
   apply loop.spec_decr_nat (measure := fun (_, _, _, _, k) => k.val) (inv := fun _ => True)
-  · rintro ⟨h, block, len, r, k⟩ _
-    unfold add_n_loop.body
-    dsimp only
-    split
-    case isFalse => simp
-    obtain ⟨v, hv, _⟩ := read_be_refines cells r 8#u32 (by decide)
-    rw [hv, bind_tc_ok]
-    cases v with
-    | Err _ => simp
-    | Ok byte =>
-      dsimp only
-      rw [show lift (UScalar.cast .U8 byte) = ok _ from rfl, bind_tc_ok, ← bind_assoc]
-      apply WP.spec_bind (block_index len)
-      intro off hoff
-      unfold Array.index_mut_usize
-      step
-      simp only [u64_wrap_add, bind_tc_ok]
-      obtain ⟨j, hj, he⟩ := u32_sub_ok (x := k) (y := 1#u32) ‹k > 0#u32›
-      change j.val = k.val - 1 at he
-      have hk : 0 < k.val := ‹k > 0#u32›
-      split
-      case' isTrue => step
-      all_goals
-        simp [hj, u32_wrap_add]; omega
+  · rintro ⟨h, block, len, r, k⟩ _; unfold add_n_loop.body; dsimp only; jet_steps
+    rw [UScalar.cast_val_eq, Array.length, Array.length_eq]
+    exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) (by change _ < 64; omega)
   · trivial
 
-theorem add_n_total (ctx : Sha256Ctx8) (cells : Slice Std.U8) (pos n : Std.U32) :
-    ∃ p, add_n ctx cells pos n = ok p := by
-  obtain ⟨⟨_, _, _, _⟩, h⟩ := add_n_loop_total ctx.h ctx.block ctx.bytes cells pos n
-  have hs : (1#u64 <<< 61#i32) = ok (2305843009213693952#u64) := rfl
-  simp only [add_n, lift, u64_wrap_add, hs, h, bind_tc_ok]
-  split <;> exact ⟨_, rfl⟩
+jet_total add_n_total add_n_wp ctx cells pos n => add_n by
+  have hs : (1#u64 <<< 61#i32) = ok 2305843009213693952#u64 := rfl
+  unfold add_n; rw [hs]; jet_steps
 
-private theorem chunk_step (n : Std.U32) (hn : n > 0#u32) :
-    ∃ width half, (n <<< 3#u32) = ok width ∧ (n / 2#u32) = ok half ∧ half.val < n.val := by
-  obtain ⟨k, hk, he⟩ := u32_div_ok n (y := 2#u32) (by decide)
-  refine ⟨⟨n.bv.shiftLeft 3⟩, k, rfl, hk, ?_⟩
-  change k.val = n.val / 2 at he
-  change 0 < n.val at hn
-  omega
-
-theorem add_buffer_total (ctx : Sha256Ctx8) (cells : Slice Std.U8) (pos chunk : Std.U32) :
-    ∃ p, add_buffer ctx cells pos chunk = ok p := by
-  apply total_of_spec
+jet_total add_buffer_total add_buffer_wp ctx cells pos chunk => add_buffer by
   unfold add_buffer add_buffer_loop
-  apply loop.spec_decr_nat (measure := fun (_, _, n) => n.val) (inv := fun _ => True)
-  · rintro ⟨c, r, n⟩ _
-    unfold add_buffer_loop.body
-    dsimp only
-    split
-    case isFalse => simp
-    obtain ⟨_, _, hw, hd, hlt⟩ := chunk_step n ‹_›
-    obtain ⟨tag, ht⟩ := read_bit_total cells r
-    obtain ⟨⟨res, _⟩, ha⟩ := add_n_total c cells ⟨r.bv + (1#u32).bv⟩ n
-    cases tag <;> simp only [ht, u32_wrap_add, bind_tc_ok]
-    · simp only [ha, bind_tc_ok, uncurry]
-      split <;> cases res <;> simp [hw, hd, hlt]
-    · simp
-  · trivial
+  jet_loop add_buffer_loop.body decreasing fun (_, _, n) => n.val
 
-theorem read_ctx8_total (cells : Slice Std.U8) (r : Std.U32) :
-    ∃ res, read_ctx8 cells r = ok res := by
-  obtain ⟨v, hv⟩ := read_uint_total cells ⟨r.bv + (510#u32).bv⟩ 64#u32
-  obtain ⟨h, hh⟩ := read_u32s_8_total cells ⟨r.bv + (574#u32).bv⟩
-  have hs : (1#u64 <<< 55#i32) = ok (36028797018963968#u64) := rfl
-  simp only [read_ctx8, u32_wrap_add, hv, hs, hh, bind_tc_ok]
-  rcases v with blocks | _
-  case Err => exact ⟨_, rfl⟩
-  dsimp only
-  split
-  · exact ⟨_, rfl⟩
-  rcases h with state | _
-  case Err => exact ⟨_, rfl⟩
-  obtain ⟨⟨res, _⟩, ha⟩ := add_buffer_total
-    ⟨state, Array.repeat 64#usize 0#u8, ⟨blocks.bv.shiftLeft (6#u32).val⟩⟩ cells r 32#u32
-  simp only [u64_shl_ok _ 6#u32 (by decide), ha, bind_tc_ok, uncurry]
-  cases res <;> exact ⟨_, rfl⟩
+jet_total read_ctx8_total read_ctx8_wp cells r => read_ctx8 by
+  have hs : (1#u64 <<< 55#i32) = ok 36028797018963968#u64 := rfl
+  unfold read_ctx8; simp only [hs]; jet_steps
 
-theorem write_chunk_total (cells : Slice Std.U8) (pos : Std.U32) (block : Array Std.U8 64#usize)
-    (off n : Std.U32) : ∃ p, write_chunk cells pos block off n = ok p := by
-  apply total_of_spec
+jet_total write_chunk_total write_chunk_wp cells pos block off n => write_chunk by
   unfold write_chunk write_chunk_loop
-  apply loop.spec_decr_nat (measure := fun (_, _, _, k) => k.val) (inv := fun _ => True)
-  · rintro ⟨buf, w, i, k⟩ _
-    unfold write_chunk_loop.body
-    dsimp only
-    split
-    case isFalse => simp
-    rename_i hk
-    obtain ⟨j, hj, he⟩ := u32_sub_ok (x := k) (y := 1#u32) hk
-    change 0 < k.val at hk
-    change j.val = k.val - 1 at he
-    step as ⟨idx, hidx⟩
-    simp only [lift, bind_tc_ok]
-    step as ⟨_, byte, _⟩
-    obtain ⟨⟨res, _⟩, hw⟩ := write_uint_total buf w 8#u32 (UScalar.cast .U64 byte)
-    cases res <;> simp [hw, u32_wrap_add, hj]
-    omega
-  · trivial
+  jet_loop write_chunk_loop.body decreasing fun (_, _, _, k) => k.val
 
-theorem write_ctx8_total (cells : Slice Std.U8) (w : Std.U32) (ctx : Sha256Ctx8) :
-    ∃ p, write_ctx8 cells w ctx = ok p := by
-  apply total_of_spec
+jet_total write_ctx8_total write_ctx8_wp cells w ctx => write_ctx8 by
   unfold write_ctx8 write_ctx8_loop
-  apply loop.spec_decr_nat (measure := fun (_, _, _, n) => n.val) (inv := fun _ => True)
-  · rintro ⟨buf, pos, off, n⟩ _
-    simp only [write_ctx8_loop.body, lift, bind_tc_ok]
-    split
-    · obtain ⟨_, _, hw, hd, hlt⟩ := chunk_step n ‹_›
-      obtain ⟨yes, next, hy⟩ := write_bit_total buf pos 1#u8
-      obtain ⟨no, _, hn⟩ := write_bit_total buf pos 0#u8
-      obtain ⟨⟨res, _⟩, hc⟩ := write_chunk_total next ⟨pos.bv + (1#u32).bv⟩ ctx.block off n
-      split
-      · cases yes <;> simp only [hy, u32_wrap_add, bind_tc_ok, uncurry, hc]
-        · cases res <;> simp [hw, hd, hlt]
-        · simp
-      · cases no <;> simp [hn, hw, hd, hlt, u32_wrap_add]
-    · simp only [u64_shr_ok _ 6#u32 (by decide), bind_tc_ok]
-      obtain ⟨⟨res, next⟩, hc⟩ := write_uint_total buf pos 64#u32
-        ⟨ctx.bytes.bv.ushiftRight (6#u32).val⟩
-      obtain ⟨_, _, hh⟩ := write_u32s_8_total next ⟨pos.bv + (64#u32).bv⟩ ctx.h
-      cases res <;> simp only [hc, u32_wrap_add, bind_tc_ok, uncurry, hh] <;> simp
-  · trivial
+  jet_loop write_ctx8_loop.body decreasing fun (_, _, _, n) => n.val
 
-private theorem write_after_add_total (cells : Slice Std.U8) (w : Std.U32)
-    {add : RustM (core.result.Result Unit jets.JetError × Sha256Ctx8)} (h : ∃ p, add = ok p) :
-    ∃ p, (do
-      let (res, ctx) ← add
-      match res with
-      | .Ok _ => write_ctx8 cells w ctx
-      | .Err _ => ok (res, cells)) = ok p := by
-  obtain ⟨⟨res, _⟩, he⟩ := h
-  cases res <;> rw [he, bind_tc_ok]
-  · exact write_ctx8_total _ _ _
-  · exact ⟨_, rfl⟩
-
-theorem exec_ctx8_total (op : Ctx8Op) (cells : Slice Std.U8) (r w : Std.U32) :
-    ∃ p, exec_ctx8 op cells r w = ok p := by
-  obtain ⟨v, hv⟩ := read_ctx8_total cells r
-  cases op with
-  | Init => exact write_ctx8_total _ _ _
-  | TapdataInit =>
-    simp only [exec_ctx8, lift, bind_tc_ok]
-    apply total_of_spec
-    apply WP.spec_bind (WP.exists_imp_spec (bip340_tag_refines _))
-    intro state _
-    obtain ⟨_, h⟩ := write_ctx8_total cells w ⟨state, Array.repeat 64#usize 0#u8, 64#u64⟩
-    simp [h]
-  | Add n | AddBuffer511 | Finalize =>
-    simp only [exec_ctx8, hv, bind_tc_ok, u32_wrap_add]
-    rcases v with c | _
-    case Err => exact ⟨_, rfl⟩
-    dsimp only
-    first
-    | exact write_after_add_total cells w (add_n_total _ _ _ _)
-    | exact write_after_add_total cells w (add_buffer_total _ _ _ _)
-    | obtain ⟨out, hf⟩ := finalize_total c.h c.block c.bytes
-      obtain ⟨_, _, hw⟩ := write_u32s_8_total cells w out
-      rw [hf, bind_tc_ok]
-      exact ⟨_, hw⟩
-
-end Ctx8
-
-/-! ### Panic freedom of bit windows, shifts and wide equality -/
-
-section Window
+jet_total exec_ctx8_total exec_ctx8_wp op cells r w => exec_ctx8 by
+  induction op <;> unfold exec_ctx8 <;> jet_steps
 
 open jets.window
 
-theorem copy_loop_total (src : Slice Std.U8) (r : Std.U32) (dst : Slice Std.U8)
-    (w n i : Std.U32) : ∃ p, copy_loop src r dst w n i = ok p := by
-  have hspec : copy_loop src r dst w n i ⦃ fun _ => True ⦄ := by
-    unfold copy_loop
-    apply loop.spec_decr_nat (measure := fun (_, j) => n.val - j.val) (inv := fun _ => True)
-    · rintro ⟨buf, j⟩ _
-      unfold copy_loop.body
-      dsimp only
-      split
-      · rename_i hj
-        obtain ⟨next, hn, he⟩ := u32_succ_of_lt hj
-        obtain ⟨bit, hb⟩ := read_bit_total src ⟨r.bv + j.bv⟩
-        simp only [u32_wrap_add, hb, bind_tc_ok]
-        cases bit with
-        | Err _ => simp
-        | Ok b =>
-          obtain ⟨res, _, hw⟩ := write_bit_total buf ⟨w.bv + j.bv⟩ b
-          simp only [hw, bind_tc_ok, uncurry]
-          cases res <;> simp [hn]
-          change j.val < n.val at hj
-          omega
-      · simp
-    · trivial
-  obtain ⟨_, h, _⟩ := WP.spec_imp_exists hspec; exact ⟨_, h⟩
+jet_total copy_loop_total copy_loop_wp src r dst w n i => copy_loop by
+  unfold copy_loop
+  jet_loop copy_loop.body decreasing fun (_, j) => n.val - j.val
 
-theorem copy_total (src : Slice Std.U8) (r : Std.U32) (dst : Slice Std.U8) (w n : Std.U32) :
-    ∃ p, jets.window.copy src r dst w n = ok p :=
-  copy_loop_total src r dst w n 0#u32
+jet_total copy_total copy_wp src r dst w n => jets.window.copy by exact copy_loop_wp src r dst w n 0#u32
+jet_total layout_total layout_wp op n m buf r => layout by
+  induction op <;> unfold layout <;> jet_steps
 
-theorem layout_total (op : WindowOp) (n m : Std.U32) (buf : Slice Std.U8) (r : Std.U32) :
-    ∃ p, layout op n m buf r = ok p := by
-  cases op <;> simp only [layout, u32_wrap_sub, u32_wrap_add, bind_tc_ok] <;> try exact ⟨_, rfl⟩
-  all_goals
-    rw [read_bit_refines]
-    split <;> simp only [bind_tc_ok] <;> first | exact ⟨_, rfl⟩ | split <;> exact ⟨_, rfl⟩
-
-theorem exec_window_total (op : WindowOp) (n m : Std.U32) (buf : Slice Std.U8) (r w : Std.U32) :
-    ∃ p, exec_window op n m buf r w = ok p := by
-  obtain ⟨params, hp⟩ := layout_total op n m buf r
-  unfold exec_window; rw [hp, bind_tc_ok]
-  rcases params with ⟨start, skip, fill⟩ | _
-  · obtain ⟨⟨res, _⟩, h⟩ := copy_total buf r (Array.to_slice (Array.repeat 12#usize fill)) start n
-    simp only [lift, Array.to_slice_mut, bind_tc_ok, uncurry, h]
-    cases res <;> first | exact ⟨_, rfl⟩ | exact copy_total _ _ _ _ _
-  · exact ⟨_, rfl⟩
-
-theorem shift_total (op : ShiftOp) (width count : Std.U32) (x : Std.U64) (fill : Bool) :
-    ∃ v, jets.window.shift op width count x fill = ok v := by
+jet_total exec_window_total exec_window_wp op n m buf r w => exec_window
+jet_total shift_total shift_wp op width count x fill => jets.window.shift by
   unfold jets.window.shift
-  split
-  · exact ⟨_, rfl⟩
-  rename_i hn
-  split
-  · exact ⟨_, rfl⟩
-  rename_i hw
+  apply branch_tot; · intro _; exact wp_of_ok rfl
+  intro hn; apply branch_tot; · intro _; exact wp_of_ok rfl
+  intro hw
   have hw' : width.val ≤ 64 := Nat.le_of_not_gt hw
   have hp : 0 < width.val := Nat.pos_of_ne_zero (fun h => hn ((u32_eq_iff _ _).mpr h))
-  obtain ⟨k, hk, hkval⟩ := u32_rem_ok count hp
-  have hlt : k.val < width.val := hkval.trans_lt (Nat.mod_lt _ hp)
-  obtain ⟨d, hd, _⟩ := u32_sub_ok hlt.le
-  obtain ⟨s, hs, hval⟩ := u32_rem_ok d (y := 64#u32) (by decide)
-  have hs64 : s.val < 64 := hval.trans_lt (Nat.mod_lt _ (by decide))
-  have hk64 := Nat.lt_of_lt_of_le hlt hw'
-  obtain ⟨mask, hm⟩ := width_mask_total width
-  cases op <;> simp only [bind_tc_ok, Bool.false_eq_true, ↓reduceIte, hk, hd, hs,
-    u64_shl_ok x k hk64, u64_shr_ok x k hk64, u64_shl_ok x s hs64, u64_shr_ok x s hs64, hm]
-  all_goals
-    first
-    | split <;> exact ⟨_, rfl⟩
-    | cases fill <;> simp only [Bool.false_eq_true, ↓reduceIte, bind_tc_ok, lift] <;> split
-      all_goals
-        first
-        | exact ⟨_, rfl⟩
-        | have hc : count.val < 64 := Nat.lt_of_lt_of_le (Nat.lt_of_not_ge ‹¬count ≥ width›) hw'
-          simp only [u64_shl_ok _ count hc, u64_shr_ok _ count hc, bind_tc_ok]
-          exact ⟨_, rfl⟩
+  induction op <;> jet_steps
 
-theorem exec_shift_total (op : ShiftOp) (width : Std.U32) (buf : Slice Std.U8) (r w : Std.U32) :
-    ∃ p, exec_shift op width buf r w = ok p := by
-  have run (pos : Std.U32) (fill : Bool) :
-      ∃ p, (do
-        let bits ← if width ≤ 16#u32 then ok 4#u32 else ok 8#u32
-        let amt ← jets.read_be buf pos bits
-        match amt with
-        | core.result.Result.Ok k =>
-          let start ← core.num.U32.wrapping_add pos bits
-          let arg ← jets.word.read_uint buf start width
-          match arg with
-          | core.result.Result.Ok v =>
-            let out ← jets.window.shift op width k v fill
-            jets.word.write_uint buf w width out
-          | core.result.Result.Err e => ok (core.result.Result.Err e, buf)
-        | core.result.Result.Err e => ok (core.result.Result.Err e, buf)) = ok p := by
-    let bits := if width ≤ 16#u32 then 4#u32 else 8#u32
-    have hb : (if width ≤ 16#u32 then ok 4#u32 else ok 8#u32) = ok bits := by
-      unfold bits; split <;> rfl
-    obtain ⟨a, ha, _⟩ := read_be_refines buf pos bits (by unfold bits; split <;> decide)
-    obtain ⟨b, h⟩ := read_uint_total buf ⟨pos.bv + bits.bv⟩ width
-    simp only [hb, ha, u32_wrap_add, h, bind_tc_ok]
-    cases a with
-    | Err _ => exact ⟨_, rfl⟩
-    | Ok k =>
-      cases b with
-      | Err _ => exact ⟨_, rfl⟩
-      | Ok v =>
-        obtain ⟨_, hv⟩ := shift_total op width k v fill
-        simp only [hv, bind_tc_ok]; exact write_uint_total _ _ _ _
-  cases op <;> simp only [exec_shift, bind_tc_ok, Bool.false_eq_true, ↓reduceIte] <;>
-    try exact run r false
-  all_goals
-    obtain ⟨b, h⟩ := read_bit_total buf r
-    rw [h, bind_tc_ok]
-    cases b with
-    | Err _ => exact ⟨_, rfl⟩
-    | Ok v =>
-      simp only [u32_wrap_add, bind_tc_ok]
-      exact run _ (decide (v = 1#u8))
+jet_total exec_shift_total exec_shift_wp op width buf r w => exec_shift by
+  induction op <;> unfold exec_shift <;> jet_steps
 
-theorem exec_eq_256_loop_total (x y : Array Std.U32 8#usize) (diff : Std.U32) (i : Std.Usize) :
-    ∃ v, exec_eq_256_loop x y diff i = ok v := by
-  have hspec : exec_eq_256_loop x y diff i ⦃ fun _ => True ⦄ := by
-    unfold exec_eq_256_loop
-    apply loop.spec_decr_nat (measure := fun (_, j) => 8 - j.val) (inv := fun _ => True)
-    · rintro ⟨d, j⟩ _
-      unfold exec_eq_256_loop.body
-      dsimp only
-      split
-      · rename_i hj
-        have hlt : j.val < 8 := hj
-        obtain ⟨next, hn, he⟩ := usize_add_ok (x := j) (y := 1#usize)
-          (usize_small_le_max (by change j.val + 1 ≤ 4294967295; omega))
-        change next.val = j.val + 1 at he
-        simp only [array_index_eq x j hj, array_index_eq y j hj, hn, lift, bind_tc_ok, WP.spec_ok]
-        exact ⟨trivial, by omega⟩
-      · simp
-    · trivial
-  obtain ⟨_, h, _⟩ := WP.spec_imp_exists hspec; exact ⟨_, h⟩
+jet_total exec_eq_256_loop_total exec_eq_256_loop_wp x y diff i => exec_eq_256_loop by
+  unfold exec_eq_256_loop
+  jet_loop exec_eq_256_loop.body decreasing fun (_, j) => 8 - j.val
 
-theorem exec_eq_256_total (buf : Slice Std.U8) (r w : Std.U32) :
-    ∃ p, exec_eq_256 buf r w = ok p := by
-  obtain ⟨a, ha⟩ := read_u32s_8_total buf r
-  obtain ⟨b, hb⟩ := read_u32s_8_total buf ⟨r.bv + (256#u32).bv⟩
-  simp only [exec_eq_256, ha, hb, u32_wrap_add, bind_tc_ok]
-  rcases a with x | _
-  · rcases b with y | _
-    · obtain ⟨_, hd⟩ := exec_eq_256_loop_total x y 0#u32 0#usize
-      simp only [hd, bind_tc_ok]
-      split <;> exact let ⟨_, _, h⟩ := write_bit_total _ _ _; ⟨_, h⟩
-    · exact ⟨_, rfl⟩
-  · exact ⟨_, rfl⟩
+jet_total exec_eq_256_total exec_eq_256_wp buf r w => exec_eq_256
 
-end Window
-
-/-! ### 6. Pure leaf jet functions: refinement and panic-freedom -/
+/-! ### Refinement and panic freedom of leaf jets -/
 
 private theorem add_carries_refines (x y : Std.U32) :
     jets.core.add_carries x y = ok (decide (2 ^ 32 ≤ x.bv.toNat + y.bv.toNat)) := by
@@ -1499,9 +1031,7 @@ theorem jet_sha_256_block_total (h : Array Std.U32 8#usize) (block : Array Std.U
     ∃ res, jets.core.jet_sha_256_block h block = ok res :=
   let ⟨r, hr, _⟩ := jet_sha_256_block_refines h block; ⟨r, hr⟩
 
-/-! ### 7. Composite I/O helpers & headline `exec_core_jet_refines` -/
-
-open jets.word
+/-! ### Composite I/O and core jet execution -/
 
 private theorem dispatch_result {B : Ty} {cells : Slice Std.U8} {w : Std.U32}
     {act : RustM (core.result.Result Unit jets.JetError × Slice Std.U8)}
@@ -1570,33 +1100,21 @@ theorem exec_core_jet_refines {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B)
       simp only [hbit, ↓reduceIte, Simplicity.CoreJet.eval]
       exact ⟨_, cells, rfl, rfl, rfl, CellsMatch.nil _ _, fun _ _ => rfl⟩
   | scalar op =>
-    have he := exec_word_jet_refines op a
-      (UScalar.ofNat _ (coreJet_inBits_cMax (.scalar op))) rfl hr hw hin
-    dsimp only at he
-    obtain ⟨buf, hrun, hlen, hcm, hframe⟩ := he
-    simp only [hrun, bind_tc_ok]
-    exact ⟨_, buf, rfl, rfl, hlen, hcm, hframe⟩
+    exact dispatch_result (value := some _)
+      (exec_word_jet_refines op a (UScalar.ofNat _ (coreJet_inBits_cMax (.scalar op))) rfl hr hw hin) _
   | window op =>
-    obtain ⟨buf, hrun, hlen, hcm, hframe⟩ := exec_window_refines op a
-      (UScalar.ofNat _ (coreJet_inBits_cMax (.window op)))
-      (UScalar.ofNat _ (coreJet_outBits_cMax (.window op))) rfl rfl hr hw hin
-    simp only [hrun, bind_tc_ok]
-    exact ⟨_, buf, rfl, rfl, hlen, hcm, hframe⟩
+    exact dispatch_result (value := some _)
+      (exec_window_refines op a (UScalar.ofNat _ (coreJet_inBits_cMax (.window op)))
+        (UScalar.ofNat _ (coreJet_outBits_cMax (.window op))) rfl rfl hr hw hin) _
   | shift op v =>
-    obtain ⟨buf, hrun, hlen, hcm, hframe⟩ := exec_shift_refines op v a hr hw hin
-    simp only [hrun, bind_tc_ok]
-    exact ⟨_, buf, rfl, rfl, hlen, hcm, hframe⟩
+    exact dispatch_result (value := some _) (exec_shift_refines op v a hr hw hin) _
   | curve op => exact dispatch_result (Secp.exec_curve_refines op a hr hw hin) _
   | secp op =>
-    obtain ⟨buf, hrun, hlen, hcm, hframe⟩ := Secp.exec_secp_refines op a
-      (UScalar.ofNat _ (coreJet_inBits_cMax (.secp op))) rfl hr hw hin
-    simp only [hrun, bind_tc_ok]
-    exact ⟨_, buf, rfl, rfl, hlen, hcm, hframe⟩
+    exact dispatch_result (value := some _)
+      (Secp.exec_secp_refines op a (UScalar.ofNat _ (coreJet_inBits_cMax (.secp op))) rfl hr hw hin) _
   | eq256 =>
     rcases a with ⟨x, y⟩
-    obtain ⟨buf, hrun, hlen, hcm, hframe⟩ := exec_eq_256_refines x y hr hw hin
-    simp only [hrun, bind_tc_ok]
-    exact ⟨_, buf, rfl, rfl, hlen, hcm, hframe⟩
+    exact dispatch_result (value := some _) (exec_eq_256_refines x y hr hw hin) _
   | sha256Ctx8Init =>
     cases a
     exact dispatch_result (exec_ctx8_init_refines r hw) _
@@ -1642,111 +1160,27 @@ theorem exec_core_jet_refines {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B)
     rw [hout_eq, hh_eq, hb_eq, ← Simplicity.SHA256.compress2x32_eq_compressBytes] at hcm
     exact ⟨_, cells', rfl, rfl, hlen, hcm, hpres⟩
 
-/-! ### 8. Unconditional `exec_core_jet_total` -/
+/-! ### Unconditional `exec_core_jet_total` -/
 
-private theorem exec_sha_256_block_total (cells : Slice Std.U8) (r w : Std.U32) :
-    ∃ res cells', jets.core.exec_sha_256_block cells r w = ok (res, cells') := by
-  unfold jets.core.exec_sha_256_block
-  obtain ⟨o, ho, _⟩ := u32_checked_add_spec r 256#u32; rw [ho, bind_tc_ok]
-  cases o with
-  | none => exact ⟨_, _, rfl⟩
-  | some p =>
-    dsimp only; obtain ⟨rh, hrh⟩ := read_u32s_8_total cells r; rw [hrh, bind_tc_ok]
-    cases rh with
-    | Err _ => exact ⟨_, _, rfl⟩
-    | Ok h =>
-      dsimp only; obtain ⟨rb, hrb⟩ := read_bytes_64_total cells p; rw [hrb, bind_tc_ok]
-      cases rb with
-      | Err _ => exact ⟨_, _, rfl⟩
-      | Ok b =>
-        dsimp only; obtain ⟨a, ha⟩ := jet_sha_256_block_total h b; rw [ha, bind_tc_ok]
-        exact write_u32s_8_total cells w a
+@[local step] private theorem core_in_wp id : jets.core.core_jet_in_bits id ⦃ fun _ => True ⦄ := wp_of_ex (core_jet_in_bits_total id)
+@[local step] private theorem core_out_wp id : jets.core.core_jet_out_bits id ⦃ fun _ => True ⦄ := wp_of_ex (core_jet_out_bits_total id)
+@[local step] private theorem desc_wp id : jets.core.descriptor id ⦃ fun _ => True ⦄ := wp_of_ex (descriptor_total id)
+@[local step] private theorem checked_add_wp a b : core.num.U32.checked_add a b ⦃ fun _ => True ⦄ := let ⟨_, h, _⟩ := u32_checked_add_spec a b; wp_of_ok h
+@[local step] private theorem sha_block_wp h b : jets.core.jet_sha_256_block h b ⦃ fun _ => True ⦄ := wp_of_ex (jet_sha_256_block_total h b)
+@[local step] private theorem secp_wp op n c r w : jets.secp256k1_arith.exec_secp op n c r w ⦃ fun _ => True ⦄ := wp_of_ex (Secp.exec_secp_total op n c r w)
+@[local step] private theorem curve_wp op c r w : jets.secp256k1_curve.exec_curve op c r w ⦃ fun _ => True ⦄ := wp_of_ex (Secp.exec_curve_total c r w op)
 
-theorem exec_sha_256_iv_total (cells : Slice Std.U8) (w : Std.U32) :
-    ∃ res cells', jets.core.exec_sha_256_iv cells w = ok (res, cells') :=
-  write_u32s_8_total _ _ _
-
-theorem exec_verify_total (cells : Slice Std.U8) (r : Std.U32) :
-    ∃ res, jets.core.exec_verify cells r = ok res := by
-  obtain ⟨v, hv⟩ := read_bit_total cells r
-  unfold jets.core.exec_verify; rw [hv, bind_tc_ok]
-  cases v with
-  | Err _ => exact ⟨_, rfl⟩
-  | Ok b => by_cases h : b = 0#u8 <;> simp [h]
-
-private theorem bind_dispatch_total {m : RustM ((Slice Std.U8) × core.result.Result Unit jets.JetError)}
-    {r1 : core.result.Result Std.U32 jets.JetError}
-    (hm : ∃ p, m = ok p) :
-    ∃ res cells', (do
-      let (cells1, res) ← m
-      match res with
-      | core.result.Result.Ok _ => ok (r1, cells1)
-      | core.result.Result.Err e => ok (core.result.Result.Err e, cells1)) = ok (res, cells') := by
-  obtain ⟨⟨c, r⟩, hm⟩ := hm; rw [hm, bind_tc_ok]; cases r <;> exact ⟨_, _, rfl⟩
+@[local step] private theorem exec_sha_256_block_wp c r w : jets.core.exec_sha_256_block c r w ⦃ fun _ => True ⦄ := by
+  unfold jets.core.exec_sha_256_block; jet_steps
+@[local step] private theorem exec_sha_256_iv_wp c w : jets.core.exec_sha_256_iv c w ⦃ fun _ => True ⦄ := wp_of_ex2 (write_u32s_8_total _ _ _)
+theorem exec_sha_256_iv_total c w : ∃ res cells', jets.core.exec_sha_256_iv c w = ok (res, cells') := write_u32s_8_total _ _ _
+@[local step] private theorem exec_verify_wp c r : jets.core.exec_verify c r ⦃ fun _ => True ⦄ := by unfold jets.core.exec_verify; jet_steps
+theorem exec_verify_total c r : ∃ res, jets.core.exec_verify c r = ok res := ex_of_wp (exec_verify_wp c r)
 
 /-- `exec_core_jet` never panics on any inputs (including unknown jet ids and
 out-of-bounds cursors). -/
 theorem exec_core_jet_total (jet_id : Std.U32) (cells : Slice Std.U8) (r_cursor w_cursor : Std.U32) :
-    ∃ res cells', jets.core.exec_core_jet jet_id cells r_cursor w_cursor = ok (res, cells') := by
-  unfold jets.core.exec_core_jet
-  obtain ⟨r, hr⟩ := core_jet_in_bits_total jet_id; rw [hr, bind_tc_ok]
-  cases r with
-  | Err _ => exact ⟨_, _, rfl⟩
-  | Ok n =>
-    dsimp only; obtain ⟨r1, hr1⟩ := core_jet_out_bits_total jet_id; rw [hr1, bind_tc_ok]
-    cases r1 with
-    | Err _ => exact ⟨_, _, rfl⟩
-    | Ok n1 =>
-      simp only [slice_len_ok, range_fits_refines, Slice.len_val, bind_tc_ok]
-      by_cases h1 : decide (r_cursor.val + n.val ≤ min (8 * cells.length) U32.max) = true
-      · rw [if_pos h1]
-        by_cases h2 : decide (w_cursor.val + n1.val ≤ min (8 * cells.length) U32.max) = true
-        · rw [if_pos h2]
-          obtain ⟨d, hd⟩ := descriptor_total jet_id
-          rw [hd, bind_tc_ok]
-          cases d with
-          | Err _ => exact ⟨_, _, rfl⟩
-          | Ok d =>
-            dsimp only
-            refine bind_dispatch_total ?_
-            cases d.op with
-            | Verify =>
-              obtain ⟨_, h⟩ := exec_verify_total cells r_cursor
-              rw [h, bind_tc_ok]; exact ⟨_, rfl⟩
-            | Sha256Iv =>
-              obtain ⟨_, _, h⟩ := exec_sha_256_iv_total cells w_cursor
-              rw [h, bind_tc_ok]; exact ⟨_, rfl⟩
-            | Sha256Block =>
-              obtain ⟨_, _, h⟩ := exec_sha_256_block_total cells r_cursor w_cursor
-              rw [h, bind_tc_ok]; exact ⟨_, rfl⟩
-            | Word op =>
-              dsimp only
-              obtain ⟨⟨_, _⟩, h⟩ := exec_word_jet_total op d.width n cells r_cursor w_cursor
-              rw [h, bind_tc_ok]; exact ⟨_, rfl⟩
-            | Window op =>
-              dsimp only
-              obtain ⟨⟨_, _⟩, h⟩ := exec_window_total op n n1 cells r_cursor w_cursor
-              rw [h, bind_tc_ok]; exact ⟨_, rfl⟩
-            | Shift op =>
-              dsimp only
-              obtain ⟨⟨_, _⟩, h⟩ := exec_shift_total op d.width cells r_cursor w_cursor
-              rw [h, bind_tc_ok]; exact ⟨_, rfl⟩
-            | Ctx8 op =>
-              dsimp only
-              obtain ⟨⟨_, _⟩, h⟩ := exec_ctx8_total op cells r_cursor w_cursor
-              rw [h, bind_tc_ok]; exact ⟨_, rfl⟩
-            | Curve op =>
-              dsimp only
-              obtain ⟨⟨_, _⟩, h⟩ := Secp.exec_curve_total cells r_cursor w_cursor op
-              rw [h, bind_tc_ok]; exact ⟨_, rfl⟩
-            | Secp op =>
-              dsimp only
-              obtain ⟨⟨_, _⟩, h⟩ := Secp.exec_secp_total op n cells r_cursor w_cursor
-              rw [h, bind_tc_ok]; exact ⟨_, rfl⟩
-            | Eq256 =>
-              obtain ⟨⟨_, _⟩, h⟩ := exec_eq_256_total cells r_cursor w_cursor
-              rw [h, bind_tc_ok]; exact ⟨_, rfl⟩
-        · rw [if_neg h2]; exact ⟨_, _, rfl⟩
-      · rw [if_neg h1]; exact ⟨_, _, rfl⟩
+    ∃ res cells', jets.core.exec_core_jet jet_id cells r_cursor w_cursor = ok (res, cells') := ex2_of_wp <| by
+  unfold jets.core.exec_core_jet; jet_steps
 
 end SimplicityCore.Verification.Jets

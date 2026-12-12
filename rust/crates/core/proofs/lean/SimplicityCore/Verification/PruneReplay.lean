@@ -1,7 +1,7 @@
 import SimplicityCore.Verification.WireSharing
 import SimplicityCore.Verification.TrackedBitMachine
 import SimplicityCore.Verification.AdmissionFold
-import SimplicityCore.Verification.CodecOrder
+import SimplicityCore.Verification.CodecEncode
 import SimplicityCore.Verification.InferBuild
 
 open CoreModels Aeneas

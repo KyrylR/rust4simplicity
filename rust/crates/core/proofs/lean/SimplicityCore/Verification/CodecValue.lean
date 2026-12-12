@@ -1,6 +1,6 @@
 /- Refinement of the compact witness traversal. A pending stack describes
 a sequence of semantic values, with one compact and one padded stream. -/
-import SimplicityCore.Verification.CodecHash
+import SimplicityCore.Verification.CodecSpan
 import SimplicityCore.Verification.Types
 
 open CoreModels Aeneas

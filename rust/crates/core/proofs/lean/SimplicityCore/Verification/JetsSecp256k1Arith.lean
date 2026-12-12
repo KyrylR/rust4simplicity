@@ -52,10 +52,11 @@ private theorem factor_mem (fs : List Factor) {q : Nat} (hq : q.Prime)
     exact List.mem_cons.mpr (hd.imp (fun h => Subtype.ext
       ((Nat.prime_dvd_prime_iff_eq hq a.property).mp h)) ih)
 
-private theorem pratt (m a : Nat) (fs : List Factor)
+private def pratt (m a : Nat) (fs : List Factor)
     (check : 1 < m ∧ m - 1 = (fs.map Subtype.val).prod ∧
       powMod m a (m.log2 + 1) (m - 1) = 1 ∧
-      fs.all (fun q => powMod m a (m.log2 + 1) ((m - 1) / q.val) != 1) = true) : m.Prime := by
+      fs.all (fun q => powMod m a (m.log2 + 1) ((m - 1) / q.val) != 1) = true := by decide +kernel) : Factor := by
+  refine ⟨m, ?_⟩
   obtain ⟨hm, hprod, hpow, hall⟩ := check
   have test (e : Nat) (he : e ≤ m) : (a : ZMod m) ^ e = 1 ↔ powMod m a (m.log2 + 1) e = 1 := by
     rw [powMod_eq _ _ _ _ (lt_of_le_of_lt he Nat.lt_log2_self), ← Nat.cast_pow,
@@ -70,93 +71,51 @@ private theorem pratt (m a : Nat) (fs : List Factor)
 
 private def leaf (q : Nat) (h : Nat.Prime q := by norm_num) : Factor := ⟨q, h⟩
 
-private def q13441 : Factor :=
-  ⟨13441, pratt _ 11
-    [leaf 2, leaf 2, leaf 2, leaf 2, leaf 2, leaf 2, leaf 2, leaf 3, leaf 5, leaf 7] (by decide +kernel)⟩
-private def q96557 : Factor := ⟨96557, pratt _ 2 [leaf 2, leaf 2, leaf 101, leaf 239] (by decide +kernel)⟩
-private def q20113 : Factor :=
-  ⟨20113, pratt _ 10
-    [leaf 2, leaf 2, leaf 2, leaf 2, leaf 3, leaf 419] (by decide +kernel)⟩
-private def q12067 : Factor :=
-  ⟨1206781, pratt _ 10
-    [leaf 2, leaf 2, leaf 3, leaf 5, q20113] (by decide +kernel)⟩
-private def q72406 : Factor := ⟨7240687, pratt _ 3 [leaf 2, leaf 3, q12067] (by decide +kernel)⟩
-private def q41201 : Factor :=
-  ⟨41201, pratt _ 3
-    [leaf 2, leaf 2, leaf 2, leaf 2, leaf 5, leaf 5, leaf 103] (by decide +kernel)⟩
-private def q10759 : Factor :=
-  ⟨107590001, pratt _ 3
-    [leaf 2, leaf 2, leaf 2, leaf 2, leaf 5, leaf 5, leaf 5, leaf 5, leaf 7, leaf 29, leaf 53]
-    (by decide +kernel)⟩
-private def q25551 : Factor :=
-  ⟨255515944373312847190720520512484175977, pratt _ 3
-    [leaf 2, leaf 2, leaf 2, leaf 7, leaf 7, leaf 11, leaf 1627, leaf 2657, leaf 4423,
-     q41201, q96557, q72406, q10759] (by decide +kernel)⟩
-private def q24809 : Factor :=
-  ⟨24809, pratt _ 6
-    [leaf 2, leaf 2, leaf 2, leaf 7, leaf 443] (by decide +kernel)⟩
-private def q13331 : Factor :=
-  ⟨13331831, pratt _ 13
-    [leaf 2, leaf 5, leaf 971, leaf 1373] (by decide +kernel)⟩
-private def q17337 : Factor :=
-  ⟨173378833005251801, pratt _ 6
-    [leaf 2, leaf 2, leaf 2, leaf 5, leaf 5, leaf 2621, q24809, q13331] (by decide +kernel)⟩
-private def q22149 : Factor :=
-  ⟨22149492674086928081353, pratt _ 5
-    [leaf 2, leaf 2, leaf 2, leaf 3, leaf 5323, q17337] (by decide +kernel)⟩
-private def q13289 : Factor :=
-  ⟨132896956044521568488119, pratt _ 6
-    [leaf 2, leaf 3, q22149] (by decide +kernel)⟩
-private def q20511 : Factor :=
-  ⟨205115282021455665897114700593932402728804164701536103180137503955397371, pratt _ 10
-    [leaf 2, leaf 3, leaf 5, leaf 29, leaf 29, leaf 31, leaf 7723, q13289, q25551] (by decide +kernel)⟩
+private def q13441 := pratt 13441 11
+  [leaf 2, leaf 2, leaf 2, leaf 2, leaf 2, leaf 2, leaf 2, leaf 3, leaf 5, leaf 7]
+private def q96557 := pratt 96557 2 [leaf 2, leaf 2, leaf 101, leaf 239]
+private def q20113 := pratt 20113 10 [leaf 2, leaf 2, leaf 2, leaf 2, leaf 3, leaf 419]
+private def q12067 := pratt 1206781 10 [leaf 2, leaf 2, leaf 3, leaf 5, q20113]
+private def q72406 := pratt 7240687 3 [leaf 2, leaf 3, q12067]
+private def q41201 := pratt 41201 3 [leaf 2, leaf 2, leaf 2, leaf 2, leaf 5, leaf 5, leaf 103]
+private def q10759 := pratt 107590001 3
+  [leaf 2, leaf 2, leaf 2, leaf 2, leaf 5, leaf 5, leaf 5, leaf 5, leaf 7, leaf 29, leaf 53]
+private def q25551 := pratt 255515944373312847190720520512484175977 3
+  [leaf 2, leaf 2, leaf 2, leaf 7, leaf 7, leaf 11, leaf 1627, leaf 2657, leaf 4423,
+     q41201, q96557, q72406, q10759]
+private def q24809 := pratt 24809 6 [leaf 2, leaf 2, leaf 2, leaf 7, leaf 443]
+private def q13331 := pratt 13331831 13 [leaf 2, leaf 5, leaf 971, leaf 1373]
+private def q17337 := pratt 173378833005251801 6
+  [leaf 2, leaf 2, leaf 2, leaf 5, leaf 5, leaf 2621, q24809, q13331]
+private def q22149 := pratt 22149492674086928081353 5 [leaf 2, leaf 2, leaf 2, leaf 3, leaf 5323, q17337]
+private def q13289 := pratt 132896956044521568488119 6 [leaf 2, leaf 3, q22149]
+private def q20511 := pratt 205115282021455665897114700593932402728804164701536103180137503955397371 10
+  [leaf 2, leaf 3, leaf 5, leaf 29, leaf 29, leaf 31, leaf 7723, q13289, q25551]
 
 theorem secpP_prime : Nat.Prime secpP :=
-  pratt _ 3 [leaf 2, leaf 3, leaf 7, q13441, q20511] (by decide +kernel)
+  (pratt secpP 3 [leaf 2, leaf 3, leaf 7, q13441, q20511]).property
 
-private def q44706 : Factor :=
-  ⟨44706919, pratt _ 6
-    [leaf 2, leaf 3, leaf 797, leaf 9349] (by decide +kernel)⟩
-private def q12023 : Factor :=
-  ⟨120233, pratt _ 3
-    [leaf 2, leaf 2, leaf 2, leaf 7, leaf 19, leaf 113] (by decide +kernel)⟩
-private def q17472 : Factor :=
-  ⟨174723607534414371449, pratt _ 3
-    [leaf 2, leaf 2, leaf 2, leaf 17, leaf 59, leaf 4051, q12023, q44706] (by decide +kernel)⟩
-private def q46816 : Factor :=
-  ⟨4681609, pratt _ 23
-    [leaf 2, leaf 2, leaf 2, leaf 3, leaf 97, leaf 2011] (by decide +kernel)⟩
-private def q16699 : Factor :=
-  ⟨16699, pratt _ 3
-    [leaf 2, leaf 3, leaf 11, leaf 11, leaf 23] (by decide +kernel)⟩
-private def q85831 : Factor := ⟨85831, pratt _ 3 [leaf 2, leaf 3, leaf 5, leaf 2861] (by decide +kernel)⟩
-private def q10736 : Factor :=
-  ⟨107361793816595537, pratt _ 3
-    [leaf 2, leaf 2, leaf 2, leaf 2, q16699, q85831, q46816] (by decide +kernel)⟩
-private def q30587 : Factor :=
-  ⟨305873, pratt _ 3
-    [leaf 2, leaf 2, leaf 2, leaf 2, leaf 7, leaf 2731] (by decide +kernel)⟩
-private def q16277 : Factor :=
-  ⟨1627771, pratt _ 3
-    [leaf 2, leaf 3, leaf 5, leaf 29, leaf 1871] (by decide +kernel)⟩
-private def q29715 : Factor :=
-  ⟨297159362677, pratt _ 2
-    [leaf 2, leaf 2, leaf 3, leaf 3, leaf 11, leaf 461, q16277] (by decide +kernel)⟩
-private def q28181 : Factor := ⟨28181, pratt _ 2 [leaf 2, leaf 2, leaf 5, leaf 1409] (by decide +kernel)⟩
-private def q54535 : Factor :=
-  ⟨545358713, pratt _ 5
-    [leaf 2, leaf 2, leaf 2, leaf 41, leaf 59, q28181] (by decide +kernel)⟩
-private def q29047 : Factor :=
-  ⟨29047611873442575647497758179, pratt _ 2
-    [leaf 2, leaf 293, q30587, q54535, q29715] (by decide +kernel)⟩
-private def q34194 : Factor :=
-  ⟨341948486974166000522343609283189, pratt _ 2
-    [leaf 2, leaf 2, leaf 3, leaf 3, leaf 3, leaf 109, q29047] (by decide +kernel)⟩
+private def q44706 := pratt 44706919 6 [leaf 2, leaf 3, leaf 797, leaf 9349]
+private def q12023 := pratt 120233 3 [leaf 2, leaf 2, leaf 2, leaf 7, leaf 19, leaf 113]
+private def q17472 := pratt 174723607534414371449 3
+  [leaf 2, leaf 2, leaf 2, leaf 17, leaf 59, leaf 4051, q12023, q44706]
+private def q46816 := pratt 4681609 23 [leaf 2, leaf 2, leaf 2, leaf 3, leaf 97, leaf 2011]
+private def q16699 := pratt 16699 3 [leaf 2, leaf 3, leaf 11, leaf 11, leaf 23]
+private def q85831 := pratt 85831 3 [leaf 2, leaf 3, leaf 5, leaf 2861]
+private def q10736 := pratt 107361793816595537 3 [leaf 2, leaf 2, leaf 2, leaf 2, q16699, q85831, q46816]
+private def q30587 := pratt 305873 3 [leaf 2, leaf 2, leaf 2, leaf 2, leaf 7, leaf 2731]
+private def q16277 := pratt 1627771 3 [leaf 2, leaf 3, leaf 5, leaf 29, leaf 1871]
+private def q29715 := pratt 297159362677 2 [leaf 2, leaf 2, leaf 3, leaf 3, leaf 11, leaf 461, q16277]
+private def q28181 := pratt 28181 2 [leaf 2, leaf 2, leaf 5, leaf 1409]
+private def q54535 := pratt 545358713 5 [leaf 2, leaf 2, leaf 2, leaf 41, leaf 59, q28181]
+private def q29047 := pratt 29047611873442575647497758179 2 [leaf 2, leaf 293, q30587, q54535, q29715]
+private def q34194 := pratt 341948486974166000522343609283189 2
+  [leaf 2, leaf 2, leaf 3, leaf 3, leaf 3, leaf 109, q29047]
 
 theorem secpN_prime : Nat.Prime secpN :=
-  pratt _ 7
+  (pratt secpN 7
     [leaf 2, leaf 2, leaf 2, leaf 2, leaf 2, leaf 2, leaf 3, leaf 149, leaf 631,
-     q10736, q17472, q34194] (by decide +kernel)
+     q10736, q17472, q34194]).property
 
 /-! ### Field laws on canonical representatives -/
 

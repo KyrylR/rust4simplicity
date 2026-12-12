@@ -1,7 +1,4 @@
-/- The four variable kinds are closed under path compression, union
-and constraint generation. This invariant does not constrain marks,
-ranks, child indices or the initial contents of the work stack. -/
-import SimplicityCore.Verification.InferTypes
+import SimplicityCore.Verification.InferIntern
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -16,6 +13,79 @@ namespace SimplicityCore.Verification.Infer
 
 set_option maxHeartbeats 4000000
 set_option maxRecDepth 4096
+
+/-! ### Type arena preservation through the solver -/
+
+section
+
+open Patricia
+
+variable {tys : Slice types.TyEntry} {tmrs : Slice Digest} {len : Std.Usize}
+  {tree : Slice infer.Branch} {root : Std.U32} {vars : Slice infer.Var} {work : Slice Std.U32}
+
+attribute [local step] intern_preserves
+
+@[local step] theorem visit_preserves (h : HasTypes tys tmrs len) (x : Std.U32) :
+    infer.visit vars tys tmrs len tree root x
+      ⦃ fun (_,_,ys,ms,l,_,_) => HasTypes ys ms l ∧ ys.length = tys.length ⦄ := by
+  unfold infer.visit
+  wire_steps
+
+@[local step] theorem freeze_loop_preserves (h : HasTypes tys tmrs len) (start sp steps : Std.U32) :
+    infer.freeze_loop vars work tys tmrs len tree root start sp steps
+      ⦃ fun (_,_,_,ys,ms,l,_,_) => HasTypes ys ms l ∧ ys.length = tys.length ⦄ := by
+  unfold infer.freeze_loop
+  apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, _, _, _, n) => n.val)
+    (inv := fun (_,_,ys,ms,l,_,_,_,_) => HasTypes ys ms l ∧ ys.length = tys.length)
+  · rintro ⟨vs,ws,ys,ms,l,tr,rt,k,n⟩ ⟨hw,hcap⟩
+    unfold infer.freeze_loop.body
+    dsimp only at hw hcap ⊢
+    wire_steps
+  · exact ⟨h,rfl⟩
+
+@[local step] theorem freeze_preserves (h : HasTypes tys tmrs len) (start : Std.U32) :
+    infer.freeze vars work tys tmrs len tree root start
+      ⦃ fun (_,_,_,ys,ms,l,_,_) => HasTypes ys ms l ∧ ys.length = tys.length ⦄ := by
+  unfold infer.freeze
+  wire_steps
+
+@[local step] theorem endpoints_preserve (h : HasTypes tys tmrs len) (endpoints rest : Std.U32) :
+    infer.infer_types_for_loop1 vars work tree tys tmrs len root endpoints rest
+      ⦃ fun (_,_,_,ys,ms,_,l) => HasTypes ys ms l ∧ ys.length = tys.length ⦄ := by
+  unfold infer.infer_types_for_loop1
+  apply loop.spec_decr_nat (measure := fun (_,_,_,_,_,_,_,n) => n.val)
+    (inv := fun (_,_,_,ys,ms,l,_,_) => HasTypes ys ms l ∧ ys.length = tys.length)
+  · rintro ⟨vs,ws,tr,ys,ms,l,rt,n⟩ ⟨hw,hcap⟩
+    unfold infer.infer_types_for_loop1.body
+    dsimp only at hw hcap ⊢
+    wire_steps
+  · exact ⟨h,rfl⟩
+
+/-- The solver returns an arena in topological order with exact bit widths
+and type Merkle roots. Scratch buffers and the initial type slots are arbitrary. -/
+theorem infer_types_refines (profile : codec.Profile) (wire : Slice codec.WireNode) (count : Std.U32) :
+    infer.infer_types_for profile wire count vars work tree tys tmrs
+      ⦃ fun (res,_,_,_,ys,ms) =>
+          match res with
+          | .Ok l => HasTypes ys ms l ∧ ys.length = tys.length
+          | .Err _ => True ⦄ := by
+  have empty : WfTyArena tys tmrs (0#usize).val (fun _ => .unit) :=
+    ⟨Nat.zero_le _,Nat.zero_le _,fun i => (Nat.not_lt_zero _ i.isLt).elim⟩
+  obtain ⟨res,ys,ms,l,he,hy,_,h⟩ := ty_push_unit_refines _ _ _ _ empty
+  unfold infer.infer_types_for
+  simp only [he,bind_tc_ok,Std.uncurry]
+  cases res with
+  | Err _ => wire_steps
+  | Ok _ =>
+    obtain ⟨_,_,_,_,_,_,hw⟩ := h
+    have ht : HasTypes ys ms l := ⟨_,hw⟩
+    wire_steps
+
+end
+
+/-! ### The four variable kinds are closed under path compression, union
+and constraint generation. This invariant does not constrain marks,
+ranks, child indices or the initial contents of the work stack. -/
 
 def Kinds (vs : Slice infer.Var) :=
   ∀ j (h : j < vs.length), (vs.val[j]'h).kind.val ≤ 3
@@ -81,35 +151,20 @@ macro "kind_steps" : tactic => `(tactic|
     infer.seed_shape vs i sh ⦃ Kinds ⦄ := by
   induction sh <;> unfold infer.seed_shape <;> kind_steps
 
-@[local step] private theorem seed0_kind (h : Kinds vs) (n : Std.U32) :
-    infer.seed_loop0 vs n ⦃ Kinds ⦄ := by
-  unfold infer.seed_loop0
-  apply loop.spec_decr_nat (measure := fun (_,k) => k.val) (inv := fun p => Kinds p.1)
-  · rintro ⟨vars,k⟩ hv
-    unfold infer.seed_loop0.body
-    dsimp only at hv ⊢
-    kind_steps
-  · exact h
+local macro "seed_kinds " nm:ident " => " fn:ident bd:ident : command =>
+  `(@[local step] private theorem $nm {xs : Slice infer.Var} (h : Kinds xs) (n : Std.U32) :
+      $fn xs n ⦃ Kinds ⦄ := by
+    unfold $fn
+    apply loop.spec_decr_nat (measure := fun (_,k) => k.val) (inv := fun p => Kinds p.1)
+    · rintro ⟨vars,k⟩ hv
+      unfold $bd
+      dsimp only at hv ⊢
+      kind_steps
+    · exact h)
 
-@[local step] private theorem seed1_kind (h : Kinds vs) (n : Std.U32) :
-    infer.seed_loop1 vs n ⦃ Kinds ⦄ := by
-  unfold infer.seed_loop1
-  apply loop.spec_decr_nat (measure := fun (_,k) => k.val) (inv := fun p => Kinds p.1)
-  · rintro ⟨vars,k⟩ hv
-    unfold infer.seed_loop1.body
-    dsimp only at hv ⊢
-    kind_steps
-  · exact h
-
-@[local step] private theorem seed2_kind (h : Kinds vs) (n : Std.U32) :
-    infer.seed_loop2 vs n ⦃ Kinds ⦄ := by
-  unfold infer.seed_loop2
-  apply loop.spec_decr_nat (measure := fun (_,k) => k.val) (inv := fun p => Kinds p.1)
-  · rintro ⟨vars,k⟩ hv
-    unfold infer.seed_loop2.body
-    dsimp only at hv ⊢
-    kind_steps
-  · exact h
+seed_kinds seed0_kind => infer.seed_loop0 infer.seed_loop0.body
+seed_kinds seed1_kind => infer.seed_loop1 infer.seed_loop1.body
+seed_kinds seed2_kind => infer.seed_loop2 infer.seed_loop2.body
 
 @[local step] theorem seed_kind (h : Kinds vs) : infer.seed vs ⦃ Kinds ⦄ := by
   unfold infer.seed; kind_steps

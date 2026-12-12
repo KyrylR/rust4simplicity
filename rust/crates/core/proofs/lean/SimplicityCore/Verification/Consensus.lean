@@ -1,6 +1,6 @@
 import SimplicityCore.Spec.Admission
 import SimplicityCore.Verification.Admission
-import SimplicityCore.Verification.CodecNatural
+import SimplicityCore.Verification.CodecWord
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc

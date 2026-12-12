@@ -1,6 +1,6 @@
 /- Live arena construction for the checked jet catalogs. -/
 import SimplicityCore.Verification.InferAppend
-import SimplicityCore.Verification.CodecOrder
+import SimplicityCore.Verification.CodecEncode
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
