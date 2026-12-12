@@ -28,6 +28,7 @@ push.
 | Path | Contents |
 | --- | --- |
 | `rust/crates/core` | `simplicity-core`: `no_std`, zero-dep, `unsafe`-free Rust (`sha256`, `merkle`, `types`, `node`, `analysis`, `jets`, `bit_machine`, `codec`, `infer`, `admission`, `prune`) |
+| `rust/crates/simplicity` | `simplicity-lang` 0.10.0 (import as `simplicity`), a safe Rust API for programs, jets, execution and policy backed by `simplicity-core`. The API layer is outside the extraction boundary. |
 | `rust/crates/core/proofs/lean` | Lean 4 project: pure-`Init` `Spec/`, generated `Extraction/`, handwritten `Verification/` |
 | `flake.nix` | Dev shell and the `hax-lean` extraction wrapper |
 | `formal/README.md` | Toolchain pins, Track A vs. Track B TCB boundaries, and deliberate arithmetic hardenings |

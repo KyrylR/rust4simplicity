@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+
+[package]
+name = "simplicity-lang"
+version = "0.10.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Pure-Rust Simplicity library backed by verified simplicity-core"
+
+[lib]
+name = "simplicity"
+
+[features]
+default = ["elements"]
+bitcoin = ["dep:bitcoin"]
+elements = ["dep:elements", "bitcoin", "dep:bitcoin-miniscript"]
+base64 = ["bitcoin/base64"]
+serde = ["dep:serde", "bitcoin/serde", "elements/serde"]
+human_encoding = ["dep:logos"]
+test-utils = []
+
+[dependencies]
+simplicity-core = { path = "../core" }
+bitcoin = { version = "0.32.4", optional = true }
+bitcoin-miniscript = { package = "miniscript", version = "12.0.0", optional = true }
+byteorder = "1.3"
+elements = { version = "0.27.0", optional = true, default-features = false }
+ghost-cell = { version = "0.2.6", default-features = false }
+hashes = { package = "bitcoin_hashes", version = "1.2.0" }
+hex = { package = "hex-conservative", version = "1.2.0" }
+logos = { version = "0.15", optional = true }
+serde = { version = "1.0.103", features = ["derive"], optional = true }
+
+[target.wasm32-unknown-unknown.dependencies]
+getrandom = { version = "0.2", features = ["js"] }
+
+[build-dependencies]
+simplicity-core = { path = "../core" }
+
+[dev-dependencies]
+serde_json = "1.0"
+
+[lints.rust]
+unsafe_code = "forbid"
