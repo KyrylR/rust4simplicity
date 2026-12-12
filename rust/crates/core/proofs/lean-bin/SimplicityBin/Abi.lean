@@ -183,6 +183,10 @@ theorem args_witness (program : Program) (entry a0 a1 a2 a3 : BitVec 64) (m : Me
 
 /-! ## Shared tactic macros -/
 
+/-- Export a specialization with exactly the remaining binders of its proof. -/
+macro "specialize_theorem " name:ident " := " proof:term : command =>
+  `(theorem $name : type_of% ($proof) := $proof)
+
 /-- Close a `REGS_UNCHANGED_EXCEPT` / `∀ f, f ∉ L → r f sf = r f s0` goal via `sym_aggregate`. -/
 macro "sym_regs" "[" ls:Lean.Parser.Tactic.simpLemma,* "]" : tactic =>
   `(tactic| (

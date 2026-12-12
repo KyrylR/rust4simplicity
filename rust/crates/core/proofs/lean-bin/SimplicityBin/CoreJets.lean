@@ -323,9 +323,7 @@ private theorem block_prologue (s0 sf : ArmState) (h_s0_pc : r .PC s0 = entry_r4
     (h_s0_program : s0.program = text_program) (h_s0_err : r .ERR s0 = .None)
     (h_s0_sp_aligned : CheckSPAlignment s0)
     (hH : mem_separate' (r (.GPR 0#5) s0) 32 (r (.GPR 2#5) s0) 32)
-    (hB : mem_separate' (r (.GPR 1#5) s0) 64 (r (.GPR 2#5) s0) 32)
     (hHF : mem_separate' (r (.GPR 0#5) s0) 32 (r (.GPR 31#5) s0 - 16#64) 16)
-    (hBF : mem_separate' (r (.GPR 1#5) s0) 64 (r (.GPR 31#5) s0 - 16#64) 16)
     (hFO : mem_separate' (r (.GPR 31#5) s0 - 16#64) 16 (r (.GPR 2#5) s0) 32)
     (h_run : sf = run 11 s0) :
     r .PC sf = entry_r4s_sha256_compress ∧ r .ERR sf = .None ∧ sf.program = text_program ∧
@@ -333,20 +331,18 @@ private theorem block_prologue (s0 sf : ArmState) (h_s0_pc : r .PC s0 = entry_r4
     r (.GPR 31#5) sf = r (.GPR 31#5) s0 - 16#64 ∧ r (.GPR 30#5) sf = blockReturn ∧
     (∀ f, f ∉ [.GPR 0#5, .GPR 8#5, .GPR 9#5, .GPR 10#5, .GPR 30#5, .GPR 31#5, .PC] → r f sf = r f s0) ∧
     state_at (r (.GPR 2#5) s0) sf = state_at (r (.GPR 0#5) s0) s0 ∧
-    hash_at (r (.GPR 1#5) s0) sf = hash_at (r (.GPR 1#5) s0) s0 ∧
-    hash_at (r (.GPR 1#5) s0 + 32#64) sf = hash_at (r (.GPR 1#5) s0 + 32#64) s0 ∧
     read_mem_bytes 8 (r (.GPR 31#5) s0 - 16#64) sf = r (.GPR 30#5) s0 ∧
     (∀ n a, mem_separate' a n (r (.GPR 2#5) s0) 32 →
       mem_separate' a n (r (.GPR 31#5) s0 - 16#64) 16 →
       read_mem_bytes n a sf = read_mem_bytes n a s0) := by
   simp only [entry_r4s_jet_sha_256_block] at h_s0_pc
-  simp only [state_at, hash_at, be32_at, Hash256.mk.injEq, BitVec.add_assoc, BitVec.reduceAdd,
+  simp only [state_at, Hash256.mk.injEq, BitVec.reduceAdd,
     blockReturn, entry_r4s_jet_sha_256_block, entry_r4s_sha256_compress]
-  simp only [sub16] at hHF hBF hFO ⊢
+  simp only [sub16] at hHF hFO ⊢
   have hHa := hH.ha; have hHb := hH.hb
   sym_n 11
   case h_s1_sp_aligned => exact sp_aligned_add h_s0_sp_aligned _ (by decide)
-  refine ⟨?regs, ?state, ?left, ?right, ?saved, ?mem⟩
+  refine ⟨?regs, ?state, ?saved, ?mem⟩
   case regs => sym_regs
   case mem =>
     intro n a hsep hframe
@@ -354,8 +350,7 @@ private theorem block_prologue (s0 sf : ArmState) (h_s0_pc : r .PC s0 = entry_r4
   all_goals
     mem_simp [rdn_wr_sep hH, rdn_wr_sep_b hH, rdn_wr_disj hHb, rdn_wr_disj_a hHb,
       rdn_wr_sep_b hHF, rdn_wr_sep_ab hHF, rdn_wr_sep_a hFO, rdn_wr_sep_ab hFO,
-      read_write_sep hB, read_write_sep_a hB, read_write_sep_b hB, read_write_sep_ab hB,
-      read_write_sep_b hBF, read_write_sep_ab hBF, read_bytes_write_bytes_self,
+      read_bytes_write_bytes_self,
       rd4_wr8_lo hHb, rd4_wr8_lo_a hHb, rd4_wr8_hi hHb, rd4_wr8_hi_a hHb,
       ldp_lo hHa, ldp_lo_a hHa, ldp_hi hHa, ldp_hi_a hHa, BitVec.reduceAdd]
 
@@ -405,9 +400,9 @@ theorem r4s_jet_sha_256_block_correct (s0 sf : ArmState) (h_pre : BlockPre s0)
   have hSt : mem_separate' (r (.GPR 31#5) s0 - 176#64) 176 text_base text_size := hsep.get 2 3
   have hSr : mem_separate' (r (.GPR 31#5) s0 - 176#64) 176 rodata_base rodata_size := hsep.get 2 4
   simp only [text_base, text_size, rodata_base, rodata_size] at hOR hSt hSr
-  obtain ⟨h1pc, h1err, h1prog, h1spa, h1x0, h1sp, h1lr, h1regs, h1state, h1left, h1right, h1saved, h1mem⟩ :=
-    block_prologue s0 (run 11 s0) hpc hprog herr hspa hHO (by mem_omega with [hOB])
-      (by mem_omega with [hHF]) (by mem_omega with [hBS]) (by mem_omega with [hOS]) rfl
+  obtain ⟨h1pc, h1err, h1prog, h1spa, h1x0, h1sp, h1lr, h1regs, h1state, h1saved, h1mem⟩ :=
+    block_prologue s0 (run 11 s0) hpc hprog herr hspa hHO
+      (by mem_omega with [hHF]) (by mem_omega with [hOS]) rfl
   generalize run 11 s0 = s1 at *
   have h1x1 : r (.GPR 1#5) s1 = r (.GPR 1#5) s0 := h1regs _ (by decide)
   have hcpre : CompressPre s1 := by
@@ -421,9 +416,12 @@ theorem r4s_jet_sha_256_block_correct (s0 sf : ArmState) (h_pre : BlockPre s0)
         | exact hOB | exact hOR | exact hsep.get 0 3 | exact hsep.get 1 3
         | exact hsep.get 1 4 | exact hsep.get 3 4
         | ((try simp only [text_base, text_size, rodata_base, rodata_size]); mem_omega with [hOS, hBS, hSt, hSr])
+  have block : block_at (r (.GPR 1#5) s0) s1 = block_at (r (.GPR 1#5) s0) s0 := by
+    rw [block_at_eq, block_at_eq]
+    congr 1 <;> apply hash_at_congr <;> intro i hi <;> apply h1mem <;> sep_omega hOB hBS
   have hc := compress_machine_code_correct s1 (run 3586 s1) hcpre rfl
   have hcprog := compress_program_preserved s1 hcpre
-  simp only [BitVec.ofNat_eq_ofNat, h1x0, h1x1, h1sp, h1state, block_at_eq, h1left, h1right] at hc
+  simp only [BitVec.ofNat_eq_ofNat, h1x0, h1x1, h1sp, h1state, block, block_at_eq] at hc
   obtain ⟨hc_err, hc_state, -, hc_pc, hc_regs, hc_mem⟩ := hc
   generalize run 3586 s1 = s2 at hc_err hc_state hc_pc hc_regs hc_mem hcprog ⊢
   have h2sp : r (.GPR 31#5) s2 = r (.GPR 31#5) s0 - 16#64 := (hc_regs _ (by decide)).trans h1sp
@@ -468,37 +466,14 @@ theorem r4s_jet_verify_pre_satisfiable (x : BitVec 32) :
   obtain ⟨s0, he, h0, -, -⟩ := words_witness jet_verify_program entry_r4s_jet_verify x 0#32 0#32
   exact ⟨s0, he, h0⟩
 
-theorem r4s_jet_add_32_pre_satisfiable (x y : BitVec 32) :
-    ∃ s0, Entry jet_add_32_program entry_r4s_jet_add_32 s0 ∧ w32 0 s0 = x ∧ w32 1 s0 = y :=
-  words2_witness jet_add_32_program entry_r4s_jet_add_32 x y
-
-theorem r4s_jet_eq_32_pre_satisfiable (x y : BitVec 32) :
-    ∃ s0, Entry jet_eq_32_program entry_r4s_jet_eq_32 s0 ∧ w32 0 s0 = x ∧ w32 1 s0 = y :=
-  words2_witness jet_eq_32_program entry_r4s_jet_eq_32 x y
-
-theorem r4s_jet_and_32_pre_satisfiable (x y : BitVec 32) :
-    ∃ s0, Entry jet_and_32_program entry_r4s_jet_and_32 s0 ∧ w32 0 s0 = x ∧ w32 1 s0 = y :=
-  words2_witness jet_and_32_program entry_r4s_jet_and_32 x y
-
-theorem r4s_jet_or_32_pre_satisfiable (x y : BitVec 32) :
-    ∃ s0, Entry jet_or_32_program entry_r4s_jet_or_32 s0 ∧ w32 0 s0 = x ∧ w32 1 s0 = y :=
-  words2_witness jet_or_32_program entry_r4s_jet_or_32 x y
-
-theorem r4s_jet_xor_32_pre_satisfiable (x y : BitVec 32) :
-    ∃ s0, Entry jet_xor_32_program entry_r4s_jet_xor_32 s0 ∧ w32 0 s0 = x ∧ w32 1 s0 = y :=
-  words2_witness jet_xor_32_program entry_r4s_jet_xor_32 x y
-
-theorem r4s_jet_full_add_32_pre_satisfiable (x y z : BitVec 32) :
-    ∃ s0, Entry jet_full_add_32_program entry_r4s_jet_full_add_32 s0 ∧ w32 0 s0 = x ∧ w32 1 s0 = y ∧ w32 2 s0 = z :=
-  words_witness jet_full_add_32_program entry_r4s_jet_full_add_32 x y z
-
-theorem r4s_jet_ch_32_pre_satisfiable (x y z : BitVec 32) :
-    ∃ s0, Entry jet_ch_32_program entry_r4s_jet_ch_32 s0 ∧ w32 0 s0 = x ∧ w32 1 s0 = y ∧ w32 2 s0 = z :=
-  words_witness jet_ch_32_program entry_r4s_jet_ch_32 x y z
-
-theorem r4s_jet_maj_32_pre_satisfiable (x y z : BitVec 32) :
-    ∃ s0, Entry jet_maj_32_program entry_r4s_jet_maj_32 s0 ∧ w32 0 s0 = x ∧ w32 1 s0 = y ∧ w32 2 s0 = z :=
-  words_witness jet_maj_32_program entry_r4s_jet_maj_32 x y z
+specialize_theorem r4s_jet_add_32_pre_satisfiable := words2_witness jet_add_32_program entry_r4s_jet_add_32
+specialize_theorem r4s_jet_eq_32_pre_satisfiable := words2_witness jet_eq_32_program entry_r4s_jet_eq_32
+specialize_theorem r4s_jet_and_32_pre_satisfiable := words2_witness jet_and_32_program entry_r4s_jet_and_32
+specialize_theorem r4s_jet_or_32_pre_satisfiable := words2_witness jet_or_32_program entry_r4s_jet_or_32
+specialize_theorem r4s_jet_xor_32_pre_satisfiable := words2_witness jet_xor_32_program entry_r4s_jet_xor_32
+specialize_theorem r4s_jet_full_add_32_pre_satisfiable := words_witness jet_full_add_32_program entry_r4s_jet_full_add_32
+specialize_theorem r4s_jet_ch_32_pre_satisfiable := words_witness jet_ch_32_program entry_r4s_jet_ch_32
+specialize_theorem r4s_jet_maj_32_pre_satisfiable := words_witness jet_maj_32_program entry_r4s_jet_maj_32
 
 theorem r4s_jet_sha_256_iv_pre_satisfiable (out : BitVec 64) (h : out.toNat + 32 ≤ 2 ^ 64) :
     ∃ s0, Entry jet_sha_256_iv_program entry_r4s_jet_sha_256_iv s0 ∧ r (.GPR 0) s0 = out ∧

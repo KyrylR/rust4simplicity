@@ -30,35 +30,47 @@ def N : Limbs := ⟨0xd0364141, 0xbfd25e8c, 0xaf48a03b, 0xbaaedce6, 0xfffffffe, 
 def CP : Limbs := ⟨977, 1, 0, 0, 0, 0, 0, 0⟩
 def CN : Limbs := ⟨0x2fc9bebf, 0x402da173, 0x50b75fc4, 0x45512319, 1, 0, 0, 0⟩
 
-def plus (x y : Limbs) : Limbs × BitVec 64 :=
-  let a := setWidth 64 x.a + setWidth 64 y.a
-  let b := setWidth 64 x.b + (a >>> 32) + setWidth 64 y.b
-  let c := setWidth 64 x.c + (b >>> 32) + setWidth 64 y.c
-  let d := setWidth 64 x.d + (c >>> 32) + setWidth 64 y.d
-  let e := setWidth 64 x.e + (d >>> 32) + setWidth 64 y.e
-  let f := setWidth 64 x.f + (e >>> 32) + setWidth 64 y.f
-  let g := setWidth 64 x.g + (f >>> 32) + setWidth 64 y.g
-  let h := setWidth 64 x.h + (g >>> 32) + setWidth 64 y.h
+/-- Add a row of widened limbs, propagating the high word to the next column. -/
+def addRow (x y : Limbs) (k : BitVec 32) : Limbs × BitVec 64 :=
+  let term := fun v : BitVec 32 => setWidth 64 k * setWidth 64 v
+  let a := setWidth 64 x.a + term y.a
+  let b := setWidth 64 x.b + (a >>> 32) + term y.b
+  let c := setWidth 64 x.c + (b >>> 32) + term y.c
+  let d := setWidth 64 x.d + (c >>> 32) + term y.d
+  let e := setWidth 64 x.e + (d >>> 32) + term y.e
+  let f := setWidth 64 x.f + (e >>> 32) + term y.f
+  let g := setWidth 64 x.g + (f >>> 32) + term y.g
+  let h := setWidth 64 x.h + (g >>> 32) + term y.h
   (⟨setWidth 32 a, setWidth 32 b, setWidth 32 c, setWidth 32 d,
     setWidth 32 e, setWidth 32 f, setWidth 32 g, setWidth 32 h⟩, h >>> 32)
 
-private theorem limb_add (x y : BitVec 32) (t : BitVec 64) (ht : t.toNat ≤ 1) :
-    let z := setWidth 64 x + t + setWidth 64 y
-    (z >>> 32).toNat ≤ 1 ∧
-    (setWidth 32 z).toNat + 2^32 * (z >>> 32).toNat = x.toNat + t.toNat + y.toNat := by
-  have := x.isLt; have := y.isLt
-  simp only [toNat_setWidth, toNat_add, toNat_ushiftRight, Nat.shiftRight_eq_div_pow, Nat.reducePow] at *
+private theorem column (s x d : BitVec 32) (t : BitVec 64) (ht : t.toNat ≤ d.toNat) :
+    let z := setWidth 64 s + t + setWidth 64 d * setWidth 64 x
+    (z >>> 32).toNat ≤ d.toNat ∧
+    (setWidth 32 z).toNat + 2^32 * (z >>> 32).toNat = s.toNat + t.toNat + d.toNat * x.toNat := by
+  have := s.isLt; have hx := x.isLt; have hd := d.isLt
+  have hm := Nat.mul_le_mul (show d.toNat ≤ 2^32 - 1 by omega) (show x.toNat ≤ 2^32 - 1 by omega)
+  have hxmul := Nat.mul_le_mul_left d.toNat (show x.toNat ≤ 2^32 - 1 by omega)
+  simp only [toNat_setWidth, toNat_add, toNat_mul, toNat_ushiftRight, Nat.shiftRight_eq_div_pow,
+    Nat.mod_eq_of_lt (show x.toNat < 2^64 by omega), Nat.mod_eq_of_lt (show d.toNat < 2^64 by omega)]
   omega
+
+theorem addRow_val (x y : Limbs) (k : BitVec 32) :
+    (addRow x y k).2.toNat ≤ k.toNat ∧
+    val (addRow x y k).1 + 2^256 * (addRow x y k).2.toNat = val x + k.toNat * val y := by
+  have ha := column x.a y.a k 0#64 (Nat.zero_le _)
+  simp only [BitVec.add_zero, toNat_zero, Nat.add_zero] at ha
+  have hb := column x.b y.b k _ ha.1; have hc := column x.c y.c k _ hb.1
+  have hd := column x.d y.d k _ hc.1; have he := column x.e y.e k _ hd.1
+  have hf := column x.f y.f k _ he.1; have hg := column x.g y.g k _ hf.1
+  have hh := column x.h y.h k _ hg.1
+  refine ⟨hh.1, ?_⟩; simp only [val, addRow, Nat.mul_add, ← Nat.mul_assoc]; omega
+
+def plus (x y : Limbs) := addRow x y 1#32
 
 theorem plus_val (x y : Limbs) :
     (plus x y).2.toNat ≤ 1 ∧ val (plus x y).1 + 2^256 * (plus x y).2.toNat = val x + val y := by
-  have ha := limb_add x.a y.a 0#64 (by decide)
-  simp only [BitVec.add_zero, toNat_ofNat, Nat.zero_mod, Nat.add_zero] at ha
-  have hb := limb_add x.b y.b _ ha.1; have hc := limb_add x.c y.c _ hb.1
-  have hd := limb_add x.d y.d _ hc.1; have he := limb_add x.e y.e _ hd.1
-  have hf := limb_add x.f y.f _ he.1; have hg := limb_add x.g y.g _ hf.1
-  have hh := limb_add x.h y.h _ hg.1
-  refine ⟨hh.1, ?_⟩; simp only [val, plus]; omega
+  simpa only [plus, show (1#32).toNat = 1 from rfl, Nat.one_mul] using addRow_val x y 1#32
 
 def blend (t x y : BitVec 32) := (x &&& (t - 1#32)) ||| (y &&& (0#32 - t))
 
@@ -192,7 +204,7 @@ private theorem negate_words (p x : Limbs) (hp : p.h = -1) :
   by_cases h : t = 0#64
   · subst t; simp only [↓reduceIte]
     exact congrArg (Limbs.mk d.a d.b d.c d.d d.e d.f d.g) (ht.trans rfl)
-  · simp only [h, ↓reduceIte, plus, hp, ht, top_adjust,
+  · simp only [h, ↓reduceIte, plus, addRow, BitVec.reduceSetWidth, BitVec.one_mul, hp, ht, top_adjust,
       BitVec.add_comm (setWidth 64 p.a) (setWidth 64 d.a)]
 
 /-! ## Instructions and buffer layout -/
@@ -470,7 +482,7 @@ local macro "prove_norm " e:ident n:num c:ident : tactic => `(tactic|
     mem_simp [load_stores ho.hb, rdn_wr_sep_b hx, rdn_wr_sep_ab hx,
       ldp_lo hx.ha, ldp_lo_a hx.ha, ldp_hi hx.ha, ldp_hi_a hx.ha,
       BitVec.reduceAdd, BitVec.not_not, high_word]
-    simp only [load, norm, reduce, select, blend, plus, $c:ident, BitVec.or_zero,
+    simp only [load, norm, reduce, select, blend, plus, addRow, BitVec.one_mul, $c:ident, BitVec.or_zero,
       BitVec.reduceSetWidth, BitVec.add_zero, BitVec.add_assoc]
     rfl))
 
@@ -486,7 +498,7 @@ local macro "prove_neg " e:ident n:num p:ident c:ident : tactic => `(tactic|
     rw [negate_words $p _ (by rfl)]
     set_option backward.isDefEq.respectTransparency false in
     simp (config := {maxSteps := 1000000}) only [arm_shift, BitVec.append_zero_width, asr63, adds_zero, mux,
-      carry_first, load, norm, reduce, select, blend, plus, $c:ident, minus, $p:ident, BitVec.or_zero,
+      carry_first, load, norm, reduce, select, blend, plus, addRow, BitVec.one_mul, $c:ident, minus, $p:ident, BitVec.or_zero,
       BitVec.add_zero, BitVec.reduceSetWidth, BitVec.reduceNeg]
     rfl))
 
@@ -502,7 +514,7 @@ local macro "prove_add " e:ident n:num c:ident "[" extra:Lean.Parser.Tactic.simp
       BitVec.reduceAdd, BitVec.not_not, high_word, ext_and, ext_or, lsr32]
     set_option backward.isDefEq.respectTransparency false in
     simp (config := {maxSteps := 1000000}) only [arm_shift, Types.sw32_sw64, BitVec.append_zero_width,
-      adc_pair, high_or, swap_mask, carry_first, load, norm, reduce, select, blend, plus, $c:ident, addMod,
+      adc_pair, high_or, swap_mask, carry_first, load, norm, reduce, select, blend, plus, addRow, BitVec.one_mul, $c:ident, addMod,
       BitVec.or_zero, BitVec.add_zero, BitVec.reduceSetWidth, low_add]
     rfl))
 
@@ -513,17 +525,18 @@ local macro "prove_is_zero " e:ident n:num c:ident : tactic => `(tactic| (
   sym_n $n:num
   refine ⟨by sym_regs [volatile], ?_⟩
   mem_simp [ldp_lo hx, ldp_lo_a hx, ldp_hi hx, ldp_hi_a hx, BitVec.reduceAdd, BitVec.not_not, high_word, cset_zero]
-  simp only [load, norm, reduce, select, blend, plus, $c:ident, zeroBit, BitVec.or_zero,
+  simp only [load, norm, reduce, select, blend, plus, addRow, BitVec.one_mul, $c:ident, zeroBit, BitVec.or_zero,
     BitVec.reduceSetWidth, BitVec.add_zero, BitVec.or_assoc]; rfl))
 
-set_option maxHeartbeats 0 in
+section
+set_option maxHeartbeats 0
+
 theorem r4s_fe_normalize_correct (s0 sf : ArmState)
     (hp : WritePre text_program entry_r4s_fe_normalize 1 16 s0) (h_run : sf = run 47 s0) :
     WordResult s0 sf 1 16 (feNorm (arg s0 0)) (SecpJet.eval .feNormalize (SecpJet.write (arg s0 0))) :=
   word_result (z := norm CP (load (r (.GPR 0) s0) s0.mem))
     (by prove_norm entry_r4s_fe_normalize 47 CP) (norm_val cp_val p_large _) (by simp only [SecpJet.eval, read_arg])
 
-set_option maxHeartbeats 0 in
 theorem r4s_fe_negate_correct (s0 sf : ArmState)
     (hp : WritePre text_program entry_r4s_fe_negate 1 32 s0) (h_run : sf = run 109 s0) :
     WordResult s0 sf 1 32 (feNeg (arg s0 0)) (SecpJet.eval .feNegate (SecpJet.write (arg s0 0))) :=
@@ -531,7 +544,6 @@ theorem r4s_fe_negate_correct (s0 sf : ArmState)
     (by prove_neg entry_r4s_fe_negate 109 P CP)
     (neg_val cp_val p_large (p := P) (by decide +kernel) _) (by simp only [SecpJet.eval, read_arg])
 
-set_option maxHeartbeats 0 in
 theorem r4s_fe_add_correct (s0 sf : ArmState)
     (hp : WritePre text_program entry_r4s_fe_add 2 160 s0)
     (hy : mem_separate' (r (.GPR 1) s0) 32 (stack s0 160) 160) (h_run : sf = run 171 s0) :
@@ -540,7 +552,6 @@ theorem r4s_fe_add_correct (s0 sf : ArmState)
   word_result (z := addMod CP (load (r (.GPR 0) s0) s0.mem) (load (r (.GPR 1) s0) s0.mem))
     (by prove_add entry_r4s_fe_add 171 CP [BitVec.reduceAdd]) (addMod_val cp_val p_large _ _) (by simp only [SecpJet.eval, read_arg])
 
-set_option maxHeartbeats 0 in
 theorem r4s_fe_is_zero_correct (s0 sf : ArmState)
     (hp : Entry text_program entry_r4s_fe_is_zero s0)
     (hx : mem_legal' (r (.GPR 0) s0) 32) (h_run : sf = run 50 s0) :
@@ -549,7 +560,6 @@ theorem r4s_fe_is_zero_correct (s0 sf : ArmState)
     (by prove_is_zero entry_r4s_fe_is_zero 50 CP)
     (by rw [zeroBit_val, norm_val cp_val p_large]; rfl) (by simp only [SecpJet.eval, read_arg])
 
-set_option maxHeartbeats 0 in
 theorem r4s_fe_is_odd_correct (s0 sf : ArmState)
     (hp : Entry fe_is_odd_program entry_r4s_fe_is_odd s0)
     (hx : mem_legal' (r (.GPR 0) s0) 32) (h_run : sf = run 20 s0) :
@@ -563,17 +573,15 @@ theorem r4s_fe_is_odd_correct (s0 sf : ArmState)
   mem_simp [ldp_lo hx, ldp_lo_a hx, ldp_hi hx, ldp_hi_a hx, BitVec.reduceAdd, lsr32, cmp64_zero, low_rotate]
   have h := parity (load (r (.GPR 0#5) s0) s0.mem).a (plus (load (r (.GPR 0#5) s0) s0.mem) CP).1.a _
     (plus_val (load (r (.GPR 0#5) s0) s0.mem) CP).1
-  simp only [load, norm, reduce, select, plus, CP, BitVec.or_zero, BitVec.reduceSetWidth, BitVec.add_zero] at h ⊢
+  simp only [load, norm, reduce, select, plus, addRow, BitVec.one_mul, CP, BitVec.or_zero, BitVec.reduceSetWidth, BitVec.add_zero] at h ⊢
   exact h
 
-set_option maxHeartbeats 0 in
 theorem r4s_scalar_normalize_correct (s0 sf : ArmState)
     (hp : WritePre scalar_normalize_program entry_r4s_scalar_normalize 1 16 s0) (h_run : sf = run 58 s0) :
     WordResult s0 sf 1 16 (scNorm (arg s0 0)) (SecpJet.eval .scalarNormalize (SecpJet.write (arg s0 0))) :=
   word_result (z := norm CN (load (r (.GPR 0) s0) s0.mem))
     (by prove_norm entry_r4s_scalar_normalize 58 CN) (norm_val cn_val n_large _) (by simp only [SecpJet.eval, read_arg])
 
-set_option maxHeartbeats 0 in
 theorem r4s_scalar_negate_correct (s0 sf : ArmState)
     (hp : WritePre scalar_negate_program entry_r4s_scalar_negate 1 32 s0) (h_run : sf = run 127 s0) :
     WordResult s0 sf 1 32 (scNeg (arg s0 0)) (SecpJet.eval .scalarNegate (SecpJet.write (arg s0 0))) :=
@@ -581,7 +589,6 @@ theorem r4s_scalar_negate_correct (s0 sf : ArmState)
     (by prove_neg entry_r4s_scalar_negate 127 N CN)
     (neg_val cn_val n_large (p := N) (by decide +kernel) _) (by simp only [SecpJet.eval, read_arg])
 
-set_option maxHeartbeats 0 in
 theorem r4s_scalar_add_correct (s0 sf : ArmState)
     (hp : WritePre scalar_add_program entry_r4s_scalar_add 2 176 s0)
     (hy : mem_separate' (r (.GPR 1) s0) 32 (stack s0 176) 176) (h_run : sf = run 196 s0) :
@@ -591,7 +598,6 @@ theorem r4s_scalar_add_correct (s0 sf : ArmState)
     (by prove_add entry_r4s_scalar_add 196 CN [stack_lo ho.ha, stack_hi ho.ha, BitVec.reduceAdd]) (addMod_val cn_val n_large _ _)
     (by simp only [SecpJet.eval, read_arg])
 
-set_option maxHeartbeats 0 in
 theorem r4s_scalar_is_zero_correct (s0 sf : ArmState)
     (hp : Entry scalar_is_zero_program entry_r4s_scalar_is_zero s0)
     (hx : mem_legal' (r (.GPR 0) s0) 32) (h_run : sf = run 61 s0) :
@@ -599,6 +605,8 @@ theorem r4s_scalar_is_zero_correct (s0 sf : ArmState)
   bit_result (z := zeroBit (norm CN (load (r (.GPR 0) s0) s0.mem)))
     (by prove_is_zero entry_r4s_scalar_is_zero 61 CN)
     (by rw [zeroBit_val, norm_val cn_val n_large]; rfl) (by simp only [SecpJet.eval, read_arg])
+
+end
 
 /-! ## Realizing arbitrary inputs in a legal entry state -/
 
@@ -669,42 +677,23 @@ private theorem pred_witness (program : Program) (entry : BitVec 64) (x : Limbs)
   obtain ⟨s, he, h0, _, _, _, hx, _⟩ := input_state program entry rodataMem x x
   exact ⟨s, he, by rw [h0]; simp [mem_legal'.iff_omega], hx⟩
 
-theorem r4s_fe_normalize_pre_satisfiable (x : Limbs) :
-    ∃ s, WritePre text_program entry_r4s_fe_normalize 1 16 s ∧ load (r (.GPR 0) s) s.mem = x :=
-  write_witness _ _ 16 (by decide) x
-
-theorem r4s_fe_negate_pre_satisfiable (x : Limbs) :
-    ∃ s, WritePre text_program entry_r4s_fe_negate 1 32 s ∧ load (r (.GPR 0) s) s.mem = x :=
-  write_witness _ _ 32 (by decide) x
-
-theorem r4s_fe_add_pre_satisfiable (x y : Limbs) :
-    ∃ s, WritePre text_program entry_r4s_fe_add 2 160 s ∧ mem_separate' (r (.GPR 1) s) 32 (stack s 160) 160 ∧
-      load (r (.GPR 0) s) s.mem = x ∧ load (r (.GPR 1) s) s.mem = y :=
-  add_witness _ _ 160 (by decide) x y
-
-theorem r4s_fe_is_zero_pre_satisfiable (x : Limbs) :
-    ∃ s, Entry text_program entry_r4s_fe_is_zero s ∧ mem_legal' (r (.GPR 0) s) 32 ∧ load (r (.GPR 0) s) s.mem = x :=
-  pred_witness _ _ x
-
-theorem r4s_fe_is_odd_pre_satisfiable (x : Limbs) :
-    ∃ s, Entry fe_is_odd_program entry_r4s_fe_is_odd s ∧ mem_legal' (r (.GPR 0) s) 32 ∧ load (r (.GPR 0) s) s.mem = x :=
-  pred_witness _ _ x
-
-theorem r4s_scalar_normalize_pre_satisfiable (x : Limbs) :
-    ∃ s, WritePre scalar_normalize_program entry_r4s_scalar_normalize 1 16 s ∧ load (r (.GPR 0) s) s.mem = x :=
-  write_witness _ _ 16 (by decide) x
-
-theorem r4s_scalar_negate_pre_satisfiable (x : Limbs) :
-    ∃ s, WritePre scalar_negate_program entry_r4s_scalar_negate 1 32 s ∧ load (r (.GPR 0) s) s.mem = x :=
-  write_witness _ _ 32 (by decide) x
-
-theorem r4s_scalar_add_pre_satisfiable (x y : Limbs) :
-    ∃ s, WritePre scalar_add_program entry_r4s_scalar_add 2 176 s ∧ mem_separate' (r (.GPR 1) s) 32 (stack s 176) 176 ∧
-      load (r (.GPR 0) s) s.mem = x ∧ load (r (.GPR 1) s) s.mem = y :=
-  add_witness _ _ 176 (by decide) x y
-
-theorem r4s_scalar_is_zero_pre_satisfiable (x : Limbs) :
-    ∃ s, Entry scalar_is_zero_program entry_r4s_scalar_is_zero s ∧ mem_legal' (r (.GPR 0) s) 32 ∧ load (r (.GPR 0) s) s.mem = x :=
-  pred_witness _ _ x
+specialize_theorem r4s_fe_normalize_pre_satisfiable :=
+  write_witness text_program entry_r4s_fe_normalize 16 (by decide)
+specialize_theorem r4s_fe_negate_pre_satisfiable :=
+  write_witness text_program entry_r4s_fe_negate 32 (by decide)
+specialize_theorem r4s_fe_add_pre_satisfiable :=
+  add_witness text_program entry_r4s_fe_add 160 (by decide)
+specialize_theorem r4s_fe_is_zero_pre_satisfiable :=
+  pred_witness text_program entry_r4s_fe_is_zero
+specialize_theorem r4s_fe_is_odd_pre_satisfiable :=
+  pred_witness fe_is_odd_program entry_r4s_fe_is_odd
+specialize_theorem r4s_scalar_normalize_pre_satisfiable :=
+  write_witness scalar_normalize_program entry_r4s_scalar_normalize 16 (by decide)
+specialize_theorem r4s_scalar_negate_pre_satisfiable :=
+  write_witness scalar_negate_program entry_r4s_scalar_negate 32 (by decide)
+specialize_theorem r4s_scalar_add_pre_satisfiable :=
+  add_witness scalar_add_program entry_r4s_scalar_add 176 (by decide)
+specialize_theorem r4s_scalar_is_zero_pre_satisfiable :=
+  pred_witness scalar_is_zero_program entry_r4s_scalar_is_zero
 
 end SimplicityBin.Secp256k1Arith

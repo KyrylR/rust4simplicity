@@ -128,80 +128,48 @@ private theorem compose_tail6 {entry iv : BitVec 64} {o : Nat} {H : Hash256} {s0
     state_at_of_mem_eq hmem, hash_at_of_mem_eq hmem] at h
   exact h.of_prefix (fun f hf => hregs f (not_mem_of_subset (by decide) hf)) hmem
 
+set_option hygiene false in
+local macro "forward_hash " entry:ident target:ident steps:num proof:ident : tactic => `(tactic| (
+  have hpfx : r .PC (run 1 s0) = $target ∧ r .ERR (run 1 s0) = .None ∧
+      (run 1 s0).program = text_program ∧ (∀ f, f ∉ [.PC] → r f (run 1 s0) = r f s0) ∧
+      (run 1 s0).mem = s0.mem := by prove_pfx $entry 1
+  obtain ⟨hpc, herr, hprog, hregs, hmem⟩ := hpfx
+  have arg (i : BitVec 5) : r (.GPR i) (run 1 s0) = r (.GPR i) s0 := hregs _ (by simp)
+  have h := $proof (run 1 s0) (run $steps (run 1 s0))
+    (h_pre.of_prefix hpc herr hprog (arg 31) hmem (arg _) fun a ha => by
+      simp only [arg] at ha; exact Or.inl ha) rfl
+  simp only [arg, state_at_of_mem_eq hmem, hash_at_of_mem_eq hmem, ← run_plus] at h
+  rw [h_run]
+  exact h.of_prefix (fun f hf => hregs f (not_mem_of_subset (by decide) hf)) hmem))
+
 theorem r4s_compress_2x32_correct (s0 sf : ArmState)
     (h_pre : HashPre entry_r4s_compress_2x32 272 [r (.GPR 0) s0, r (.GPR 1) s0, r (.GPR 2) s0]
       (r (.GPR 3) s0) s0) (h_run : sf = run 3800 s0) :
     HashPost 272 (r (.GPR 3) s0) (SHA256.compress2x32 (state_at (r (.GPR 0) s0) s0)
       (hash_at (r (.GPR 1) s0) s0) (hash_at (r (.GPR 2) s0) s0)) s0 sf := by
-  have hpfx : r .PC (run 1 s0) = entry_compress_2x32_into ∧ r .ERR (run 1 s0) = .None ∧
-      (run 1 s0).program = text_program ∧ (∀ f, f ∉ [.PC] → r f (run 1 s0) = r f s0) ∧
-      (run 1 s0).mem = s0.mem := by prove_pfx entry_r4s_compress_2x32 1
-  have hsplit : run 3800 s0 = run 3799 (run 1 s0) := by rw [← run_plus]
-  rw [h_run, hsplit]
-  obtain ⟨hpc, herr, hprog, hregs, hmem⟩ := hpfx
-  have e0 : r (.GPR 0#5) (run 1 s0) = r (.GPR 0#5) s0 := hregs _ (by decide)
-  have e1 : r (.GPR 1#5) (run 1 s0) = r (.GPR 1#5) s0 := hregs _ (by decide)
-  have e2 : r (.GPR 2#5) (run 1 s0) = r (.GPR 2#5) s0 := hregs _ (by decide)
-  have e3 : r (.GPR 3#5) (run 1 s0) = r (.GPR 3#5) s0 := hregs _ (by decide)
-  have hpre : HashPre entry_compress_2x32_into 272
-      [r (.GPR 0) (run 1 s0), r (.GPR 1) (run 1 s0), r (.GPR 2) (run 1 s0)]
-      (r (.GPR 3) (run 1 s0)) (run 1 s0) :=
-    h_pre.of_prefix hpc herr hprog (hregs _ (by decide)) hmem e3 fun a ha => by
-      simp only [BitVec.ofNat_eq_ofNat, e0, e1, e2] at ha; exact Or.inl ha
-  have h := compress_2x32_into_correct _ _ hpre rfl
-  simp only [BitVec.ofNat_eq_ofNat, e0, e1, e2, e3, state_at_of_mem_eq hmem,
-    hash_at_of_mem_eq hmem] at h
-  exact h.of_prefix (fun f hf => hregs f (not_mem_of_subset (by decide) hf)) hmem
+  forward_hash entry_r4s_compress_2x32 entry_compress_2x32_into 3799 compress_2x32_into_correct
 
 theorem r4s_compress_half_correct (s0 sf : ArmState)
     (h_pre : HashPre entry_r4s_compress_half 272 [r (.GPR 0) s0, r (.GPR 1) s0] (r (.GPR 2) s0) s0)
     (h_run : sf = run 3738 s0) :
     HashPost 272 (r (.GPR 2) s0)
       (SHA256.compressHalf (state_at (r (.GPR 0) s0) s0) (hash_at (r (.GPR 1) s0) s0)) s0 sf := by
-  have hpfx : r .PC (run 1 s0) = entry_compress_half_into ∧ r .ERR (run 1 s0) = .None ∧
-      (run 1 s0).program = text_program ∧ (∀ f, f ∉ [.PC] → r f (run 1 s0) = r f s0) ∧
-      (run 1 s0).mem = s0.mem := by prove_pfx entry_r4s_compress_half 1
-  have hsplit : run 3738 s0 = run 3737 (run 1 s0) := by rw [← run_plus]
-  rw [h_run, hsplit]
-  obtain ⟨hpc, herr, hprog, hregs, hmem⟩ := hpfx
-  have e0 : r (.GPR 0#5) (run 1 s0) = r (.GPR 0#5) s0 := hregs _ (by decide)
-  have e1 : r (.GPR 1#5) (run 1 s0) = r (.GPR 1#5) s0 := hregs _ (by decide)
-  have e2 : r (.GPR 2#5) (run 1 s0) = r (.GPR 2#5) s0 := hregs _ (by decide)
-  have hpre : HashPre entry_compress_half_into 272
-      [r (.GPR 0) (run 1 s0), r (.GPR 1) (run 1 s0)] (r (.GPR 2) (run 1 s0)) (run 1 s0) :=
-    h_pre.of_prefix hpc herr hprog (hregs _ (by decide)) hmem e2 fun a ha => by
-      simp only [BitVec.ofNat_eq_ofNat, e0, e1] at ha; exact Or.inl ha
-  have h := compress_half_into_correct _ _ hpre rfl
-  simp only [BitVec.ofNat_eq_ofNat, e0, e1, e2, state_at_of_mem_eq hmem,
-    hash_at_of_mem_eq hmem] at h
-  exact h.of_prefix (fun f hf => hregs f (not_mem_of_subset (by decide) hf)) hmem
+  forward_hash entry_r4s_compress_half entry_compress_half_into 3737 compress_half_into_correct
 
-theorem r4s_tmr_sum_correct (s0 sf : ArmState)
-    (h_pre : HashPre entry_r4s_tmr_sum 272 [r (.GPR 0) s0, r (.GPR 1) s0] (r (.GPR 2) s0) s0)
-    (h_run : sf = run 3805 s0) :
-    HashPost 272 (r (.GPR 2) s0)
-      (Merkle.tmrSum (hash_at (r (.GPR 0) s0) s0) (hash_at (r (.GPR 1) s0) s0)) s0 sf := by
-  refine compose_tail6 (iv := iv_tmr_sum) (o := 256) h_pre h_run (by decide) (by decide)
-    (by decide +kernel) ⟨by decide, by decide⟩ ?_
-  prove_pfx entry_r4s_tmr_sum 6
+set_option hygiene false in
+local macro "binary_hash " name:ident entry:ident ctor:ident iv:ident offset:num : command =>
+  `(theorem $name (s0 sf : ArmState)
+        (h_pre : HashPre $entry 272 [r (.GPR 0) s0, r (.GPR 1) s0] (r (.GPR 2) s0) s0)
+        (h_run : sf = run 3805 s0) :
+        HashPost 272 (r (.GPR 2) s0)
+          ($ctor (hash_at (r (.GPR 0) s0) s0) (hash_at (r (.GPR 1) s0) s0)) s0 sf := by
+      refine compose_tail6 (iv := $iv) (o := $offset) h_pre h_run (by decide) (by decide)
+        (by decide +kernel) ⟨by decide, by decide⟩ ?_
+      prove_pfx $entry 6)
 
-theorem r4s_tmr_prod_correct (s0 sf : ArmState)
-    (h_pre : HashPre entry_r4s_tmr_prod 272 [r (.GPR 0) s0, r (.GPR 1) s0] (r (.GPR 2) s0) s0)
-    (h_run : sf = run 3805 s0) :
-    HashPost 272 (r (.GPR 2) s0)
-      (Merkle.tmrProd (hash_at (r (.GPR 0) s0) s0) (hash_at (r (.GPR 1) s0) s0)) s0 sf := by
-  refine compose_tail6 (iv := iv_tmr_prod) (o := 384) h_pre h_run (by decide) (by decide)
-    (by decide +kernel) ⟨by decide, by decide⟩ ?_
-  prove_pfx entry_r4s_tmr_prod 6
-
-theorem r4s_cmr_comp_correct (s0 sf : ArmState)
-    (h_pre : HashPre entry_r4s_cmr_comp 272 [r (.GPR 0) s0, r (.GPR 1) s0] (r (.GPR 2) s0) s0)
-    (h_run : sf = run 3805 s0) :
-    HashPost 272 (r (.GPR 2) s0)
-      (Merkle.cmrComp (hash_at (r (.GPR 0) s0) s0) (hash_at (r (.GPR 1) s0) s0)) s0 sf := by
-  refine compose_tail6 (iv := iv_cmr_comp) (o := 320) h_pre h_run (by decide) (by decide)
-    (by decide +kernel) ⟨by decide, by decide⟩ ?_
-  prove_pfx entry_r4s_cmr_comp 6
+binary_hash r4s_tmr_sum_correct entry_r4s_tmr_sum Merkle.tmrSum iv_tmr_sum 256
+binary_hash r4s_tmr_prod_correct entry_r4s_tmr_prod Merkle.tmrProd iv_tmr_prod 384
+binary_hash r4s_cmr_comp_correct entry_r4s_cmr_comp Merkle.cmrComp iv_cmr_comp 320
 
 theorem r4s_cmr_injl_correct (s0 sf : ArmState)
     (h_pre : HashPre entry_r4s_cmr_injl 272 [r (.GPR 0) s0] (r (.GPR 1) s0) s0)
@@ -246,7 +214,7 @@ private theorem rev_bytes (b0 b1 b2 b3 : BitVec 8) (h₀ h₁ h₂ h₃ h₄) :
   all_goals simp
   all_goals repeat (first | rfl | (rw [BitVec.getElem_append]; simp only [Nat.reduceLT, Nat.reduceSub, ↓reduceDIte]))
 
-private theorem hash_at_congr {s' s : ArmState} {A : BitVec 64}
+theorem hash_at_congr {s' s : ArmState} {A : BitVec 64}
     (h : ∀ k < 32, read_mem_bytes 1 (A + BitVec.ofNat 64 k) s' =
       read_mem_bytes 1 (A + BitVec.ofNat 64 k) s) : hash_at A s' = hash_at A s := by
   have h0 := h 0 (by decide); simp only [BitVec.add_zero] at h0
@@ -271,60 +239,43 @@ local macro "prove_mid " e:ident "[" ex:Lean.Parser.Tactic.simpLemma,* "]" : tac
   simp only [BitVec.reduceAdd] at h_s0_pc
   simp only [hash_at, be32_at, state_at, BitVec.add_assoc, BitVec.reduceAdd]
   sym_n 21
-  refine ⟨?regs, ?state, ?mem⟩
-  case regs => sym_regs [mid_clobbers]
-  case mem => intro n a hsep; mem_simp [rdn_wr_sep_a hsep, Nat.le_refl]
+  refine ⟨?_, ?_, ?_⟩
+  · sym_regs [mid_clobbers]
+  rotate_left 1
+  · intro n a hsep; mem_simp [rdn_wr_sep_a hsep, Nat.le_refl]
   all_goals
     mem_simp [rdn_wr_disj hF, rd4_wr8_lo hF, rd4_wr8_hi hF, ldp_lo hF, ldp_hi hF, $ex,*,
       BitVec.reduceAdd, read_bytes_4, BitVec.add_assoc, rev_bytes]))
 
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 100000 in
-private theorem ihr_mid (s0 sf : ArmState) (h_s0_pc : r .PC s0 = entry_r4s_ihr_finalize + 44#64)
-    (h_s0_program : s0.program = text_program) (h_s0_err : r .ERR s0 = .None)
-    (h_s0_sp_aligned : CheckSPAlignment s0) (hF : mem_legal' (r (.GPR 31#5) s0) 64)
-    (h_run : sf = run 21 s0) :
+-- All three transitions reverse a digest into the next compression state.
+private def MerkleStage (pc lr : BitVec 64) (span : Nat) (left right : BitVec 5)
+    (src iv out : ArmState → BitVec 64) : Prop :=
+  ∀ (s0 sf : ArmState), r .PC s0 = pc → s0.program = text_program → r .ERR s0 = .None →
+    CheckSPAlignment s0 → mem_legal' (r (.GPR 31#5) s0) span → sf = run 21 s0 →
     r .PC sf = entry_compress_2x32_into ∧ r .ERR sf = .None ∧ sf.program = text_program ∧
-    r (.GPR 0#5) sf = r (.GPR 31#5) s0 + 32#64 ∧ r (.GPR 1#5) sf = r (.GPR 21#5) s0 ∧
-    r (.GPR 2#5) sf = r (.GPR 20#5) s0 ∧ r (.GPR 3#5) sf = r (.GPR 19#5) s0 ∧
-    r (.GPR 30#5) sf = entry_r4s_ihr_finalize + 128#64 ∧
-    (∀ f, f ∉ mid_clobbers → r f sf = r f s0) ∧
-    state_at (r (.GPR 31#5) s0 + 32#64) sf = hash_at (r (.GPR 31#5) s0) s0 ∧
-    (∀ n a, mem_separate' a n (r (.GPR 31#5) s0) 64 →
-      read_mem_bytes n a sf = read_mem_bytes n a s0) := by
-  prove_mid entry_r4s_ihr_finalize [ldp_lo_a hF, ldp_hi_a hF]
+    r (.GPR 0#5) sf = iv s0 ∧ r (.GPR 1#5) sf = r (.GPR left) s0 ∧
+    r (.GPR 2#5) sf = r (.GPR right) s0 ∧ r (.GPR 3#5) sf = out s0 ∧ r (.GPR 30#5) sf = lr ∧
+    (∀ f, f ∉ mid_clobbers → r f sf = r f s0) ∧ state_at (iv s0) sf = hash_at (src s0) s0 ∧
+    ∀ n a, mem_separate' a n (r (.GPR 31#5) s0) span → read_mem_bytes n a sf = read_mem_bytes n a s0
 
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 100000 in
-private theorem amr_mid1 (s0 sf : ArmState) (h_s0_pc : r .PC s0 = entry_r4s_amr_comp + 56#64)
-    (h_s0_program : s0.program = text_program) (h_s0_err : r .ERR s0 = .None)
-    (h_s0_sp_aligned : CheckSPAlignment s0) (hF : mem_legal' (r (.GPR 31#5) s0) 96)
-    (h_run : sf = run 21 s0) :
-    r .PC sf = entry_compress_2x32_into ∧ r .ERR sf = .None ∧ sf.program = text_program ∧
-    r (.GPR 0#5) sf = r (.GPR 31#5) s0 + 64#64 ∧ r (.GPR 1#5) sf = r (.GPR 23#5) s0 ∧
-    r (.GPR 2#5) sf = r (.GPR 22#5) s0 ∧ r (.GPR 3#5) sf = r (.GPR 31#5) s0 + 32#64 ∧
-    r (.GPR 30#5) sf = entry_r4s_amr_comp + 140#64 ∧
-    (∀ f, f ∉ mid_clobbers → r f sf = r f s0) ∧
-    state_at (r (.GPR 31#5) s0 + 64#64) sf = hash_at (r (.GPR 31#5) s0) s0 ∧
-    (∀ n a, mem_separate' a n (r (.GPR 31#5) s0) 96 →
-      read_mem_bytes n a sf = read_mem_bytes n a s0) := by
-  prove_mid entry_r4s_amr_comp [ldp_lo_a hF, ldp_hi_a hF]
+section
+set_option maxHeartbeats 0
+set_option maxRecDepth 100000
 
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 100000 in
-private theorem amr_mid2 (s0 sf : ArmState) (h_s0_pc : r .PC s0 = entry_r4s_amr_comp + 140#64)
-    (h_s0_program : s0.program = text_program) (h_s0_err : r .ERR s0 = .None)
-    (h_s0_sp_aligned : CheckSPAlignment s0) (hF : mem_legal' (r (.GPR 31#5) s0) 96)
-    (h_run : sf = run 21 s0) :
-    r .PC sf = entry_compress_2x32_into ∧ r .ERR sf = .None ∧ sf.program = text_program ∧
-    r (.GPR 0#5) sf = r (.GPR 31#5) s0 + 64#64 ∧ r (.GPR 1#5) sf = r (.GPR 21#5) s0 ∧
-    r (.GPR 2#5) sf = r (.GPR 20#5) s0 ∧ r (.GPR 3#5) sf = r (.GPR 19#5) s0 ∧
-    r (.GPR 30#5) sf = entry_r4s_amr_comp + 224#64 ∧
-    (∀ f, f ∉ mid_clobbers → r f sf = r f s0) ∧
-    state_at (r (.GPR 31#5) s0 + 64#64) sf = hash_at (r (.GPR 31#5) s0 + 32#64) s0 ∧
-    (∀ n a, mem_separate' a n (r (.GPR 31#5) s0) 96 →
-      read_mem_bytes n a sf = read_mem_bytes n a s0) := by
-  prove_mid entry_r4s_amr_comp [BitVec.add_assoc]
+private theorem stages :
+    MerkleStage (entry_r4s_ihr_finalize + 44#64) (entry_r4s_ihr_finalize + 128#64) 64 21 20
+      (r (.GPR 31)) (fun s => r (.GPR 31) s + 32#64) (r (.GPR 19)) ∧
+    MerkleStage (entry_r4s_amr_comp + 56#64) (entry_r4s_amr_comp + 140#64) 96 23 22
+      (r (.GPR 31)) (fun s => r (.GPR 31) s + 64#64) (fun s => r (.GPR 31) s + 32#64) ∧
+    MerkleStage (entry_r4s_amr_comp + 140#64) (entry_r4s_amr_comp + 224#64) 96 21 20
+      (fun s => r (.GPR 31) s + 32#64) (fun s => r (.GPR 31) s + 64#64) (r (.GPR 19)) := by
+  refine ⟨?_, ?_, ?_⟩
+  all_goals
+    intro s0 sf h_s0_pc h_s0_program h_s0_err h_s0_sp_aligned hF h_run
+    simp only [BitVec.ofNat_eq_ofNat]
+  · prove_mid entry_r4s_ihr_finalize [ldp_lo_a hF, ldp_hi_a hF]
+  · prove_mid entry_r4s_amr_comp [ldp_lo_a hF, ldp_hi_a hF]
+  · prove_mid entry_r4s_amr_comp [BitVec.add_assoc]
 
 private abbrev ihr_pro_clobbers : List StateField :=
   [.GPR 0#5, .GPR 1#5, .GPR 2#5, .GPR 19#5, .GPR 20#5, .GPR 21#5, .GPR 30#5, .GPR 31#5, .PC]
@@ -335,8 +286,6 @@ private abbrev ihr_epi_clobbers : List StateField :=
 private abbrev amr_epi_clobbers : List StateField :=
   [.GPR 19#5, .GPR 20#5, .GPR 21#5, .GPR 22#5, .GPR 23#5, .GPR 30#5, .GPR 31#5, .PC]
 
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 100000 in
 private theorem ihr_pro (s0 sf : ArmState) (h_s0_pc : r .PC s0 = entry_r4s_ihr_finalize)
     (h_s0_program : s0.program = text_program) (h_s0_err : r .ERR s0 = .None)
     (h_s0_sp_aligned : CheckSPAlignment s0)
@@ -360,8 +309,6 @@ private theorem ihr_pro (s0 sf : ArmState) (h_s0_pc : r .PC s0 = entry_r4s_ihr_f
   case mem => intro n a hsep; mem_simp [rdn_wr_sep_a hsep, Nat.le_refl]
   case s1 => mem_simp [rdn_wr_disj hF, read_bytes_write_bytes_self, Nat.le_refl, true_or]
 
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 100000 in
 private theorem amr_pro (s0 sf : ArmState) (h_s0_pc : r .PC s0 = entry_r4s_amr_comp)
     (h_s0_program : s0.program = text_program) (h_s0_err : r .ERR s0 = .None)
     (h_s0_sp_aligned : CheckSPAlignment s0)
@@ -388,7 +335,6 @@ private theorem amr_pro (s0 sf : ArmState) (h_s0_pc : r .PC s0 = entry_r4s_amr_c
   all_goals
     mem_simp [rdn_wr_disj hF, read_bytes_write_bytes_self, Nat.le_refl, true_or]
 
-set_option maxHeartbeats 0 in
 private theorem ihr_epi (s0 sf : ArmState) (x19v x20v x21v x30v : BitVec 64)
     (h_s0_pc : r .PC s0 = entry_r4s_ihr_finalize + 128#64)
     (h_s0_program : s0.program = text_program) (h_s0_err : r .ERR s0 = .None)
@@ -407,7 +353,6 @@ private theorem ihr_epi (s0 sf : ArmState) (x19v x20v x21v x30v : BitVec 64)
   simp only [h80, h64, extractLsb'_append_lo64, extractLsb'_append_hi64, true_and]
   sym_regs [ihr_epi_clobbers]
 
-set_option maxHeartbeats 0 in
 private theorem amr_epi (s0 sf : ArmState) (x19v x20v x21v x22v x23v x30v : BitVec 64)
     (h_s0_pc : r .PC s0 = entry_r4s_amr_comp + 224#64)
     (h_s0_program : s0.program = text_program) (h_s0_err : r .ERR s0 = .None)
@@ -444,7 +389,34 @@ private theorem frame_hash {s0 s : ArmState} {N : Nat}
     hash_at A s = hash_at A s0 :=
   hash_at_congr fun _ hk => hf 1 _ (sep_byte hA hk)
 
-set_option maxHeartbeats 0 in
+-- Each internal call uses the same 272-byte child frame and the caller's loaded image.
+set_option hygiene false in
+local macro "merkle_frame " out:term:max sp:term:max size:num : tactic => `(tactic| (
+  have hOS : mem_separate' (r (.GPR $out) s0) 32 (r (.GPR 31#5) s0 - $sp) $size := hw0.get 0 1
+  have htr : mem_separate' text_base text_size rodata_base rodata_size := hw0.get 2 3
+  have hSt : mem_separate' (r (.GPR 31#5) s0 - $sp) $size text_base text_size := hw0.get 1 2
+  have hSr : mem_separate' (r (.GPR 31#5) s0 - $sp) $size rodata_base rodata_size := hw0.get 1 3
+  have hOt : mem_separate' (r (.GPR $out) s0) 32 text_base text_size := hw0.get 0 2
+  have hOr : mem_separate' (r (.GPR $out) s0) 32 rodata_base rodata_size := hw0.get 0 3
+  have hSr' := hSr; simp only [text_base, text_size, rodata_base, rodata_size] at hSt hSr hOt hOr))
+
+set_option hygiene false in
+local macro "merkle_call " name:ident " := " proof:ident s:ident n:num
+    "(" pc:ident pg:ident align:term:max err:ident rod:term:max ")"
+    "[" out:Lean.Parser.Tactic.simpLemma "," sp:Lean.Parser.Tactic.simpLemma "," regs:Lean.Parser.Tactic.simpLemma,* "]"
+    "using" "[" hs:ident* "]" : tactic => `(tactic| (
+  have $name := $proof $s (run $n $s)
+    ⟨⟨$pc, $pg, $align, $err⟩, $rod, by
+      simp only [BitVec.ofNat_eq_ofNat, $out, $sp]
+      apply pairwiseSeparate_four <;> dsimp only
+      all_goals first | exact htr |
+        ((try simp only [text_base, text_size, rodata_base, rodata_size]); sep_omega hOS hSt hSr hOt hOr),
+      by simp only [BitVec.ofNat_eq_ofNat, List.mem_cons, List.not_mem_nil, or_false,
+           forall_eq_or_imp, forall_eq, $out, $sp, $regs,*]
+         repeat' apply And.intro
+         all_goals sep_omega hOS $hs*⟩ rfl
+  simp only [BitVec.ofNat_eq_ofNat, $out, $regs,*] at $name:ident))
+
 theorem r4s_ihr_finalize_correct (s0 sf : ArmState)
     (h_pre : HashPre entry_r4s_ihr_finalize 368 [r (.GPR 0) s0, r (.GPR 1) s0, r (.GPR 2) s0]
       (r (.GPR 3) s0) s0) (h_run : sf = run 7572 s0) :
@@ -457,13 +429,7 @@ theorem r4s_ihr_finalize_correct (s0 sf : ArmState)
   simp only [BitVec.ofNat_eq_ofNat, List.mem_cons, List.not_mem_nil, or_false,
     forall_eq_or_imp, forall_eq] at hrd0 hw0
   obtain ⟨⟨-, hI_s⟩, ⟨hS_o, hS_s⟩, ⟨hT_o, hT_s⟩⟩ := hrd0
-  have hOS : mem_separate' (r (.GPR 3#5) s0) 32 (r (.GPR 31#5) s0 - 368#64) 368 := hw0.get 0 1
-  have htr : mem_separate' text_base text_size rodata_base rodata_size := hw0.get 2 3
-  have hSt : mem_separate' (r (.GPR 31#5) s0 - 368#64) 368 text_base text_size := hw0.get 1 2
-  have hSr : mem_separate' (r (.GPR 31#5) s0 - 368#64) 368 rodata_base rodata_size := hw0.get 1 3
-  have hOt : mem_separate' (r (.GPR 3#5) s0) 32 text_base text_size := hw0.get 0 2
-  have hOr : mem_separate' (r (.GPR 3#5) s0) 32 rodata_base rodata_size := hw0.get 0 3
-  have hSr' := hSr; simp only [text_base, text_size, rodata_base, rodata_size] at hSt hSr hOt hOr
+  merkle_frame 3#5 368#64 368
   have hFA : mem_separate' (r (.GPR 31#5) s0 - 96#64) 32 (r (.GPR 31#5) s0 - 96#64 - 272#64) 272 := by sep_omega hOS
   have hOF : mem_separate' (r (.GPR 3#5) s0) 32 (r (.GPR 31#5) s0 - 96#64 - 272#64) 272 := by sep_omega hOS
   obtain ⟨a_pc, a_err, a_prog, a_spa, a_sp, a_x0, a_x2, a_x1, a_x19, a_x20, a_x21, a_x30, a_regs,
@@ -473,22 +439,17 @@ theorem r4s_ihr_finalize_correct (s0 sf : ArmState)
       read_mem_bytes n a sA = read_mem_bytes n a s0 := fun n a h => a_mem n a (by sep_omega h hOS)
   have hSA : r (.GPR 31#5) sA - 272#64 = r (.GPR 31#5) s0 - 96#64 - 272#64 := by rw [a_sp]
   have hrodA := frame_rodata hrod0 hSr' fA
-  have hB := compress_half_into_correct sA (run 3737 sA)
-    ⟨⟨a_pc, a_prog, a_spa, a_err⟩, hrodA, by
-      simp only [BitVec.ofNat_eq_ofNat, a_x2, a_sp]
-      apply pairwiseSeparate_four <;> dsimp only
-      all_goals first | exact htr | ((try simp only [text_base, text_size, rodata_base, rodata_size]); sep_omega hOS hSt hSr),
-      by simp only [BitVec.ofNat_eq_ofNat, List.mem_cons, List.not_mem_nil, or_false,
-          forall_eq_or_imp, forall_eq, a_x0, a_x1, a_x2, a_sp, iv_ihr_finalize]
-         refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩⟩; all_goals sep_omega hOS hSr hI_s⟩ rfl
-  simp only [BitVec.ofNat_eq_ofNat, a_x0, a_x1, a_x2] at hB
+  merkle_call hB := compress_half_into_correct sA 3737
+    (a_pc a_prog a_spa a_err hrodA)
+    [a_x2, a_sp, a_x0, a_x1, iv_ihr_finalize] using [hSr hI_s]
   generalize run 3737 sA = sB at *
   have b_sp : r (.GPR 31#5) sB = r (.GPR 31#5) s0 - 96#64 := (hB.regs _ (by decide)).trans a_sp
   have b_x19 : r (.GPR 19#5) sB = r (.GPR 3#5) s0 := (hB.regs _ (by decide)).trans a_x19
   have b_x20 : r (.GPR 20#5) sB = r (.GPR 2#5) s0 := (hB.regs _ (by decide)).trans a_x20
   have b_x21 : r (.GPR 21#5) sB = r (.GPR 1#5) s0 := (hB.regs _ (by decide)).trans a_x21
   obtain ⟨c_pc, c_err, c_prog, c_x0, c_x1, c_x2, c_x3, c_x30, c_regs, c_state, c_mem⟩ :=
-    ihr_mid sB (run 21 sB) (hB.pc.trans a_x30) hB.program hB.err hB.sp_aligned (by rw [b_sp]; sep_omega hOS) rfl
+    stages.1 sB (run 21 sB) (hB.pc.trans a_x30) hB.program hB.err hB.sp_aligned (by rw [b_sp]; sep_omega hOS) rfl
+  simp only [BitVec.ofNat_eq_ofNat] at c_x0 c_x1 c_x2 c_x3 c_state
   rw [b_sp] at c_x0 c_state c_mem; rw [b_x19] at c_x3; rw [b_x20] at c_x2; rw [b_x21] at c_x1
   generalize run 21 sB = sC at *
   have c_sp : r (.GPR 31#5) sC = r (.GPR 31#5) s0 - 96#64 := (c_regs _ (by decide)).trans b_sp
@@ -496,15 +457,9 @@ theorem r4s_ihr_finalize_correct (s0 sf : ArmState)
   have fC : ∀ n a, mem_separate' a n (r (.GPR 31#5) s0 - 368#64) 368 →
       read_mem_bytes n a sC = read_mem_bytes n a s0 := fun n a h => by
     rw [c_mem n a (by sep_omega h hOS), hB.read_eq' hSA hFA (by sep_omega h hOS) (by sep_omega h hOS), fA n a h]
-  have hD := compress_2x32_into_correct sC (run 3799 sC)
-    ⟨⟨c_pc, c_prog, sp_aligned_of_sp (c_regs _ (by decide)) hB.sp_aligned, c_err⟩, frame_rodata hrod0 hSr' fC, by
-      simp only [BitVec.ofNat_eq_ofNat, c_x3, c_sp]
-      apply pairwiseSeparate_four <;> dsimp only
-      all_goals first | exact htr | ((try simp only [text_base, text_size, rodata_base, rodata_size]); sep_omega hOS hSt hSr hOt hOr),
-      by simp only [BitVec.ofNat_eq_ofNat, List.mem_cons, List.not_mem_nil, or_false,
-          forall_eq_or_imp, forall_eq, c_x0, c_x1, c_x2, c_x3, c_sp]
-         refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩, ⟨?_, ?_⟩⟩; all_goals sep_omega hOS hS_o hS_s hT_o hT_s⟩ rfl
-  simp only [BitVec.ofNat_eq_ofNat, c_x0, c_x1, c_x2, c_x3] at hD
+  merkle_call hD := compress_2x32_into_correct sC 3799
+    (c_pc c_prog (sp_aligned_of_sp (c_regs _ (by decide)) hB.sp_aligned) c_err (frame_rodata hrod0 hSr' fC))
+    [c_x3, c_sp, c_x0, c_x1, c_x2] using [hS_o hS_s hT_o hT_s]
   generalize run 3799 sC = sD at *
   have d_sp : r (.GPR 31#5) sD = r (.GPR 31#5) s0 - 96#64 := (hD.regs _ (by decide)).trans c_sp
   have hsaved : ∀ o : BitVec 64, 64 ≤ o.toNat → o.toNat + 16 ≤ 96 →
@@ -538,7 +493,6 @@ theorem r4s_ihr_finalize_correct (s0 sf : ArmState)
     have ha1 : mem_separate' a n (r (.GPR 31#5) s0 - 368#64) 368 := hsep.get 0 2
     rw [read_mem_bytes_of_mem_eq e_mem, hD.read_eq' hSC hOF ha0 (by sep_omega ha1 hOS), fC n a ha1]
 
-set_option maxHeartbeats 0 in
 theorem r4s_amr_comp_correct (s0 sf : ArmState)
     (h_pre : HashPre entry_r4s_amr_comp 416 [r (.GPR 0) s0, r (.GPR 1) s0, r (.GPR 2) s0, r (.GPR 3) s0,
       r (.GPR 4) s0] (r (.GPR 5) s0) s0) (h_run : sf = run 11396 s0) :
@@ -552,13 +506,7 @@ theorem r4s_amr_comp_correct (s0 sf : ArmState)
   simp only [BitVec.ofNat_eq_ofNat, List.mem_cons, List.not_mem_nil, or_false,
     forall_eq_or_imp, forall_eq] at hrd0 hw0
   obtain ⟨⟨-, hA_s⟩, ⟨-, hB_s⟩, ⟨-, hC_s⟩, ⟨hL_o, hL_s⟩, ⟨hR_o, hR_s⟩⟩ := hrd0
-  have hOS : mem_separate' (r (.GPR 5#5) s0) 32 (r (.GPR 31#5) s0 - 416#64) 416 := hw0.get 0 1
-  have htr : mem_separate' text_base text_size rodata_base rodata_size := hw0.get 2 3
-  have hSt : mem_separate' (r (.GPR 31#5) s0 - 416#64) 416 text_base text_size := hw0.get 1 2
-  have hSr : mem_separate' (r (.GPR 31#5) s0 - 416#64) 416 rodata_base rodata_size := hw0.get 1 3
-  have hOt : mem_separate' (r (.GPR 5#5) s0) 32 text_base text_size := hw0.get 0 2
-  have hOr : mem_separate' (r (.GPR 5#5) s0) 32 rodata_base rodata_size := hw0.get 0 3
-  have hSr' := hSr; simp only [text_base, text_size, rodata_base, rodata_size] at hSt hSr hOt hOr
+  merkle_frame 5#5 416#64 416
   have hFA : mem_separate' (r (.GPR 31#5) s0 - 144#64) 32 (r (.GPR 31#5) s0 - 144#64 - 272#64) 272 := by sep_omega hOS
   have hFD : mem_separate' (r (.GPR 31#5) s0 - 144#64 + 32#64) 32 (r (.GPR 31#5) s0 - 144#64 - 272#64) 272 := by sep_omega hOS
   have hOF : mem_separate' (r (.GPR 5#5) s0) 32 (r (.GPR 31#5) s0 - 144#64 - 272#64) 272 := by sep_omega hOS
@@ -570,15 +518,9 @@ theorem r4s_amr_comp_correct (s0 sf : ArmState)
       read_mem_bytes n a sA = read_mem_bytes n a s0 := fun n a h => a_mem n a (by sep_omega h hOS)
   have hSA : r (.GPR 31#5) sA - 272#64 = r (.GPR 31#5) s0 - 144#64 - 272#64 := by rw [a_sp]
   have hrodA := frame_rodata hrod0 hSr' fA
-  have hB := compress_half_into_correct sA (run 3737 sA)
-    ⟨⟨a_pc, a_prog, a_spa, a_err⟩, hrodA, by
-      simp only [BitVec.ofNat_eq_ofNat, a_x2, a_sp]
-      apply pairwiseSeparate_four <;> dsimp only
-      all_goals first | exact htr | ((try simp only [text_base, text_size, rodata_base, rodata_size]); sep_omega hOS hSt hSr),
-      by simp only [BitVec.ofNat_eq_ofNat, List.mem_cons, List.not_mem_nil, or_false,
-          forall_eq_or_imp, forall_eq, a_x0, a_x1, a_x2, a_sp, iv_amr_comp]
-         refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩⟩; all_goals sep_omega hOS hSr hA_s⟩ rfl
-  simp only [BitVec.ofNat_eq_ofNat, a_x0, a_x1, a_x2] at hB
+  merkle_call hB := compress_half_into_correct sA 3737
+    (a_pc a_prog a_spa a_err hrodA)
+    [a_x2, a_sp, a_x0, a_x1, iv_amr_comp] using [hSr hA_s]
   generalize run 3737 sA = sB at *
   have fB : ∀ n a, mem_separate' a n (r (.GPR 31#5) s0 - 416#64) 416 →
       read_mem_bytes n a sB = read_mem_bytes n a s0 := fun n a h => by
@@ -590,7 +532,8 @@ theorem r4s_amr_comp_correct (s0 sf : ArmState)
   have b_x22 : r (.GPR 22#5) sB = r (.GPR 2#5) s0 := (hB.regs _ (by decide)).trans a_x22
   have b_x23 : r (.GPR 23#5) sB = r (.GPR 1#5) s0 := (hB.regs _ (by decide)).trans a_x23
   obtain ⟨c_pc, c_err, c_prog, c_x0, c_x1, c_x2, c_x3, c_x30, c_regs, c_state, c_mem⟩ :=
-    amr_mid1 sB (run 21 sB) (hB.pc.trans a_x30) hB.program hB.err hB.sp_aligned (by rw [b_sp]; sep_omega hOS) rfl
+    stages.2.1 sB (run 21 sB) (hB.pc.trans a_x30) hB.program hB.err hB.sp_aligned (by rw [b_sp]; sep_omega hOS) rfl
+  simp only [BitVec.ofNat_eq_ofNat] at c_x0 c_x1 c_x2 c_x3 c_state
   rw [b_sp] at c_x0 c_x3 c_state c_mem; rw [b_x23] at c_x1; rw [b_x22] at c_x2
   generalize run 21 sB = sC at *
   have c_sp : r (.GPR 31#5) sC = r (.GPR 31#5) s0 - 144#64 := (c_regs _ (by decide)).trans b_sp
@@ -598,15 +541,9 @@ theorem r4s_amr_comp_correct (s0 sf : ArmState)
   have fC : ∀ n a, mem_separate' a n (r (.GPR 31#5) s0 - 416#64) 416 →
       read_mem_bytes n a sC = read_mem_bytes n a s0 := fun n a h => by
     rw [c_mem n a (by sep_omega h hOS), fB n a h]
-  have hD := compress_2x32_into_correct sC (run 3799 sC)
-    ⟨⟨c_pc, c_prog, sp_aligned_of_sp (c_regs _ (by decide)) hB.sp_aligned, c_err⟩, frame_rodata hrod0 hSr' fC, by
-      simp only [BitVec.ofNat_eq_ofNat, c_x3, c_sp]
-      apply pairwiseSeparate_four <;> dsimp only
-      all_goals first | exact htr | ((try simp only [text_base, text_size, rodata_base, rodata_size]); sep_omega hOS hSt hSr),
-      by simp only [BitVec.ofNat_eq_ofNat, List.mem_cons, List.not_mem_nil, or_false,
-          forall_eq_or_imp, forall_eq, c_x0, c_x1, c_x2, c_x3, c_sp]
-         refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩, ⟨?_, ?_⟩⟩; all_goals sep_omega hOS hB_s hC_s⟩ rfl
-  simp only [BitVec.ofNat_eq_ofNat, c_x0, c_x1, c_x2, c_x3] at hD
+  merkle_call hD := compress_2x32_into_correct sC 3799
+    (c_pc c_prog (sp_aligned_of_sp (c_regs _ (by decide)) hB.sp_aligned) c_err (frame_rodata hrod0 hSr' fC))
+    [c_x3, c_sp, c_x0, c_x1, c_x2] using [hB_s hC_s]
   generalize run 3799 sC = sD at *
   have fD : ∀ n a, mem_separate' a n (r (.GPR 31#5) s0 - 416#64) 416 →
       read_mem_bytes n a sD = read_mem_bytes n a s0 := fun n a h => by
@@ -616,7 +553,8 @@ theorem r4s_amr_comp_correct (s0 sf : ArmState)
   have d_x20 : r (.GPR 20#5) sD = r (.GPR 4#5) s0 := ((hD.regs _ (by decide)).trans (c_regs _ (by decide))).trans b_x20
   have d_x21 : r (.GPR 21#5) sD = r (.GPR 3#5) s0 := ((hD.regs _ (by decide)).trans (c_regs _ (by decide))).trans b_x21
   obtain ⟨e_pc, e_err, e_prog, e_x0, e_x1, e_x2, e_x3, e_x30, e_regs, e_state, e_mem⟩ :=
-    amr_mid2 sD (run 21 sD) (hD.pc.trans c_x30) hD.program hD.err hD.sp_aligned (by rw [d_sp]; sep_omega hOS) rfl
+    stages.2.2 sD (run 21 sD) (hD.pc.trans c_x30) hD.program hD.err hD.sp_aligned (by rw [d_sp]; sep_omega hOS) rfl
+  simp only [BitVec.ofNat_eq_ofNat] at e_x0 e_x1 e_x2 e_x3 e_state
   rw [d_sp] at e_x0 e_state e_mem; rw [d_x21] at e_x1; rw [d_x20] at e_x2; rw [d_x19] at e_x3
   generalize run 21 sD = sE at *
   have e_sp : r (.GPR 31#5) sE = r (.GPR 31#5) s0 - 144#64 := (e_regs _ (by decide)).trans d_sp
@@ -624,15 +562,9 @@ theorem r4s_amr_comp_correct (s0 sf : ArmState)
   have fE : ∀ n a, mem_separate' a n (r (.GPR 31#5) s0 - 416#64) 416 →
       read_mem_bytes n a sE = read_mem_bytes n a s0 := fun n a h => by
     rw [e_mem n a (by sep_omega h hOS), fD n a h]
-  have hG := compress_2x32_into_correct sE (run 3799 sE)
-    ⟨⟨e_pc, e_prog, sp_aligned_of_sp (e_regs _ (by decide)) hD.sp_aligned, e_err⟩, frame_rodata hrod0 hSr' fE, by
-      simp only [BitVec.ofNat_eq_ofNat, e_x3, e_sp]
-      apply pairwiseSeparate_four <;> dsimp only
-      all_goals first | exact htr | ((try simp only [text_base, text_size, rodata_base, rodata_size]); sep_omega hOS hSt hSr hOt hOr),
-      by simp only [BitVec.ofNat_eq_ofNat, List.mem_cons, List.not_mem_nil, or_false,
-          forall_eq_or_imp, forall_eq, e_x0, e_x1, e_x2, e_x3, e_sp]
-         refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩, ⟨?_, ?_⟩⟩; all_goals sep_omega hOS hL_o hL_s hR_o hR_s⟩ rfl
-  simp only [BitVec.ofNat_eq_ofNat, e_x0, e_x1, e_x2, e_x3] at hG
+  merkle_call hG := compress_2x32_into_correct sE 3799
+    (e_pc e_prog (sp_aligned_of_sp (e_regs _ (by decide)) hD.sp_aligned) e_err (frame_rodata hrod0 hSr' fE))
+    [e_x3, e_sp, e_x0, e_x1, e_x2] using [hL_o hL_s hR_o hR_s]
   generalize run 3799 sE = sG at *
   have g_sp : r (.GPR 31#5) sG = r (.GPR 31#5) s0 - 144#64 := (hG.regs _ (by decide)).trans e_sp
   have hsaved : ∀ o : BitVec 64, 96 ≤ o.toNat → o.toNat + 16 ≤ 144 →
@@ -670,6 +602,8 @@ theorem r4s_amr_comp_correct (s0 sf : ArmState)
     have ha0 : mem_separate' a n (r (.GPR 5#5) s0) 32 := hsep.get 0 1
     have ha1 : mem_separate' a n (r (.GPR 31#5) s0 - 416#64) 416 := hsep.get 0 2
     rw [read_mem_bytes_of_mem_eq z_mem, hG.read_eq' hSE hOF ha0 (by sep_omega ha1 hOS), fE n a ha1]
+
+end
 
 /-! ## `Spec` corollaries -/
 
@@ -778,75 +712,50 @@ theorem hashes_witness (entry : BitVec 64) (le0 : Bool) (hs : Nat → Hash256) :
       Hash256.wordToBytes_roundtrip]
   all_goals rfl
 
-local macro "close_hash_pre" "[" xs:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic| (
-  · simp only [$xs,*]
-    simp [Memory.Region.pairwiseSeparate, Memory.Region.separate, mem_separate'.iff_omega,
+-- The same register assignment serves every arity. Only the IV uses little-endian encoding.
+local macro "hash_witness " entry:ident le:term:max "[" xs:term,* "]" : tactic => `(tactic| (
+  obtain ⟨s, he, hrod, x0, x1, x2, x3, x4, x5, sp, -, h0, iv, h1, h2, h3, h4⟩ :=
+    hashes_witness $entry $le fun k => [$xs,*].getD k Hash256.zero
+  refine ⟨s, ⟨he, hrod, ?_, ?_⟩, ?_⟩
+  all_goals simp only [x0, x1, x2, x3, x4, x5, sp]
+  · simp [Memory.Region.pairwiseSeparate, Memory.Region.separate, mem_separate'.iff_omega,
       text_base, text_size, rodata_base, rodata_size]
-  · simp only [$xs,*]; simp [mem_separate'.iff_omega]))
+  · simp [mem_separate'.iff_omega]
+  · simp only [h0, iv, h1, h2, h3, h4, true_implies, true_and] <;> repeat' first | rfl | apply And.intro))
 
 theorem r4s_compress_2x32_pre_satisfiable (iv left right : Hash256) : ∃ s0 : ArmState,
     HashPre entry_r4s_compress_2x32 272 [r (.GPR 0) s0, r (.GPR 1) s0, r (.GPR 2) s0] (r (.GPR 3) s0) s0 ∧
     state_at (r (.GPR 0) s0) s0 = iv ∧ hash_at (r (.GPR 1) s0) s0 = left ∧ hash_at (r (.GPR 2) s0) s0 = right := by
-  obtain ⟨s0, he, hrod, x0, x1, x2, x3, -, -, sp, -, -, s0h, h1, h2, -, -⟩ :=
-    hashes_witness entry_r4s_compress_2x32 true fun k => [iv, left, right].getD k Hash256.zero
-  refine ⟨s0, ⟨he, hrod, ?_, ?_⟩, by rw [x0]; exact s0h rfl, by rw [x1]; exact h1, by rw [x2]; exact h2⟩
-  close_hash_pre [x0, x1, x2, x3, sp]
+  hash_witness entry_r4s_compress_2x32 true [iv, left, right]
 
 theorem r4s_compress_half_pre_satisfiable (iv right : Hash256) : ∃ s0 : ArmState,
     HashPre entry_r4s_compress_half 272 [r (.GPR 0) s0, r (.GPR 1) s0] (r (.GPR 2) s0) s0 ∧
     state_at (r (.GPR 0) s0) s0 = iv ∧ hash_at (r (.GPR 1) s0) s0 = right := by
-  obtain ⟨s0, he, hrod, x0, x1, x2, -, -, -, sp, -, -, s0h, h1, -, -, -⟩ :=
-    hashes_witness entry_r4s_compress_half true fun k => [iv, right].getD k Hash256.zero
-  refine ⟨s0, ⟨he, hrod, ?_, ?_⟩, by rw [x0]; exact s0h rfl, by rw [x1]; exact h1⟩
-  close_hash_pre [x0, x1, x2, sp]
+  hash_witness entry_r4s_compress_half true [iv, right]
 
 private theorem two_hash_pre_sat (entry : BitVec 64) (a b : Hash256) : ∃ s0 : ArmState,
     HashPre entry 272 [r (.GPR 0) s0, r (.GPR 1) s0] (r (.GPR 2) s0) s0 ∧
     hash_at (r (.GPR 0) s0) s0 = a ∧ hash_at (r (.GPR 1) s0) s0 = b := by
-  obtain ⟨s0, he, hrod, x0, x1, x2, -, -, -, sp, -, h0, -, h1, -, -, -⟩ :=
-    hashes_witness entry false fun k => [a, b].getD k Hash256.zero
-  refine ⟨s0, ⟨he, hrod, ?_, ?_⟩, by rw [x0]; exact h0 rfl, by rw [x1]; exact h1⟩
-  close_hash_pre [x0, x1, x2, sp]
+  hash_witness entry false [a, b]
 
-theorem r4s_tmr_sum_pre_satisfiable (a b : Hash256) : ∃ s0 : ArmState,
-    HashPre entry_r4s_tmr_sum 272 [r (.GPR 0) s0, r (.GPR 1) s0] (r (.GPR 2) s0) s0 ∧
-    hash_at (r (.GPR 0) s0) s0 = a ∧ hash_at (r (.GPR 1) s0) s0 = b :=
-  two_hash_pre_sat entry_r4s_tmr_sum a b
-
-theorem r4s_tmr_prod_pre_satisfiable (a b : Hash256) : ∃ s0 : ArmState,
-    HashPre entry_r4s_tmr_prod 272 [r (.GPR 0) s0, r (.GPR 1) s0] (r (.GPR 2) s0) s0 ∧
-    hash_at (r (.GPR 0) s0) s0 = a ∧ hash_at (r (.GPR 1) s0) s0 = b :=
-  two_hash_pre_sat entry_r4s_tmr_prod a b
-
-theorem r4s_cmr_comp_pre_satisfiable (left right : Hash256) : ∃ s0 : ArmState,
-    HashPre entry_r4s_cmr_comp 272 [r (.GPR 0) s0, r (.GPR 1) s0] (r (.GPR 2) s0) s0 ∧
-    hash_at (r (.GPR 0) s0) s0 = left ∧ hash_at (r (.GPR 1) s0) s0 = right :=
-  two_hash_pre_sat entry_r4s_cmr_comp left right
+specialize_theorem r4s_tmr_sum_pre_satisfiable := two_hash_pre_sat entry_r4s_tmr_sum
+specialize_theorem r4s_tmr_prod_pre_satisfiable := two_hash_pre_sat entry_r4s_tmr_prod
+specialize_theorem r4s_cmr_comp_pre_satisfiable := two_hash_pre_sat entry_r4s_cmr_comp
 
 theorem r4s_cmr_injl_pre_satisfiable (child : Hash256) : ∃ s0 : ArmState,
     HashPre entry_r4s_cmr_injl 272 [r (.GPR 0) s0] (r (.GPR 1) s0) s0 ∧
     hash_at (r (.GPR 0) s0) s0 = child := by
-  obtain ⟨s0, he, hrod, x0, x1, -, -, -, -, sp, -, h0, -, -, -, -, -⟩ :=
-    hashes_witness entry_r4s_cmr_injl false fun k => [child].getD k Hash256.zero
-  refine ⟨s0, ⟨he, hrod, ?_, ?_⟩, by rw [x0]; exact h0 rfl⟩
-  close_hash_pre [x0, x1, sp]
+  hash_witness entry_r4s_cmr_injl false [child]
 
 theorem r4s_ihr_finalize_pre_satisfiable (imr src tgt : Hash256) : ∃ s0 : ArmState,
     HashPre entry_r4s_ihr_finalize 368 [r (.GPR 0) s0, r (.GPR 1) s0, r (.GPR 2) s0] (r (.GPR 3) s0) s0 ∧
     hash_at (r (.GPR 0) s0) s0 = imr ∧ hash_at (r (.GPR 1) s0) s0 = src ∧ hash_at (r (.GPR 2) s0) s0 = tgt := by
-  obtain ⟨s0, he, hrod, x0, x1, x2, x3, -, -, sp, -, h0, -, h1, h2, -, -⟩ :=
-    hashes_witness entry_r4s_ihr_finalize false fun k => [imr, src, tgt].getD k Hash256.zero
-  refine ⟨s0, ⟨he, hrod, ?_, ?_⟩, by rw [x0]; exact h0 rfl, by rw [x1]; exact h1, by rw [x2]; exact h2⟩
-  close_hash_pre [x0, x1, x2, x3, sp]
+  hash_witness entry_r4s_ihr_finalize false [imr, src, tgt]
 
 theorem r4s_amr_comp_pre_satisfiable (a b c left right : Hash256) : ∃ s0 : ArmState,
     HashPre entry_r4s_amr_comp 416 [r (.GPR 0) s0, r (.GPR 1) s0, r (.GPR 2) s0, r (.GPR 3) s0, r (.GPR 4) s0] (r (.GPR 5) s0) s0 ∧
     hash_at (r (.GPR 0) s0) s0 = a ∧ hash_at (r (.GPR 1) s0) s0 = b ∧ hash_at (r (.GPR 2) s0) s0 = c ∧
     hash_at (r (.GPR 3) s0) s0 = left ∧ hash_at (r (.GPR 4) s0) s0 = right := by
-  obtain ⟨s0, he, hrod, x0, x1, x2, x3, x4, x5, sp, -, h0, -, h1, h2, h3, h4⟩ :=
-    hashes_witness entry_r4s_amr_comp false fun k => [a, b, c, left, right].getD k Hash256.zero
-  refine ⟨s0, ⟨he, hrod, ?_, ?_⟩, by rw [x0]; exact h0 rfl, by rw [x1]; exact h1, by rw [x2]; exact h2,
-    by rw [x3]; exact h3, by rw [x4]; exact h4⟩
-  close_hash_pre [x0, x1, x2, x3, x4, x5, sp]
+  hash_witness entry_r4s_amr_comp false [a, b, c, left, right]
 
 end SimplicityBin.SHA256

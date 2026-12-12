@@ -18,46 +18,15 @@ set_option maxHeartbeats 800000
 def zero : Limbs := ⟨0, 0, 0, 0, 0, 0, 0, 0⟩
 
 def mac (s x : Limbs) (digit : BitVec 32) : Limbs × BitVec 64 :=
-  let k := setWidth 64 digit
-  let a := setWidth 64 s.a + k * setWidth 64 x.a
-  let b := setWidth 64 s.b + (a >>> 32) + k * setWidth 64 x.b
-  let c := setWidth 64 s.c + (b >>> 32) + k * setWidth 64 x.c
-  let d := setWidth 64 s.d + (c >>> 32) + k * setWidth 64 x.d
-  let e := setWidth 64 s.e + (d >>> 32) + k * setWidth 64 x.e
-  let f := setWidth 64 s.f + (e >>> 32) + k * setWidth 64 x.f
-  let g := setWidth 64 s.g + (f >>> 32) + k * setWidth 64 x.g
-  let h := setWidth 64 s.h + (g >>> 32) + k * setWidth 64 x.h
-  (⟨setWidth 32 a, setWidth 32 b, setWidth 32 c, setWidth 32 d,
-    setWidth 32 e, setWidth 32 f, setWidth 32 g, setWidth 32 h⟩, h >>> 32)
-
-private theorem column (s x d : BitVec 32) (t : BitVec 64) (ht : t.toNat < 2^32) :
-    let z := setWidth 64 s + t + setWidth 64 d * setWidth 64 x
-    (z >>> 32).toNat < 2^32 ∧
-    (setWidth 32 z).toNat + 2^32 * (z >>> 32).toNat = s.toNat + t.toNat + d.toNat * x.toNat := by
-  have := s.isLt; have hx := x.isLt; have hd := d.isLt
-  have hm := Nat.mul_le_mul (show d.toNat ≤ 2^32 - 1 by omega) (show x.toNat ≤ 2^32 - 1 by omega)
-  simp only [toNat_setWidth, toNat_add, toNat_mul, toNat_ushiftRight, Nat.shiftRight_eq_div_pow,
-    Nat.mod_eq_of_lt (show x.toNat < 2^64 by omega), Nat.mod_eq_of_lt (show d.toNat < 2^64 by omega)]
-  omega
-
-private theorem mac_val (s x : Limbs) (d : BitVec 32) :
-    (mac s x d).2.toNat < 2^32 ∧
-    val (mac s x d).1 + 2^256 * (mac s x d).2.toNat = val s + d.toNat * val x := by
-  have ha := column s.a x.a d 0#64 (by decide)
-  simp only [BitVec.add_zero, toNat_zero, Nat.add_zero] at ha
-  have hb := column s.b x.b d _ ha.1; have hc := column s.c x.c d _ hb.1
-  have hd := column s.d x.d d _ hc.1; have he := column s.e x.e d _ hd.1
-  have hf := column s.f x.f d _ he.1; have hg := column s.g x.g d _ hf.1
-  have hh := column s.h x.h d _ hg.1
-  refine ⟨hh.1, ?_⟩; simp only [val, mac, Nat.mul_add, ← Nat.mul_assoc]; omega
+  addRow s x digit
 
 def shift (z : Limbs × BitVec 64) : Limbs :=
   ⟨z.1.b, z.1.c, z.1.d, z.1.e, z.1.f, z.1.g, z.1.h, setWidth 32 z.2⟩
 
 private theorem row_val (s x : Limbs) (d : BitVec 32) :
     (mac s x d).1.a.toNat + 2^32 * val (shift (mac s x d)) = val s + d.toNat * val x := by
-  obtain ⟨ht, hv⟩ := mac_val s x d; rw [← hv]
-  simp only [shift, val, toNat_setWidth, Nat.mod_eq_of_lt ht]; omega
+  obtain ⟨ht, hv⟩ := addRow_val s x d; unfold mac; rw [← hv]
+  simp only [shift, val, toNat_setWidth, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt ht d.isLt)]; omega
 
 def wide (x y : Limbs) : Limbs × Limbs :=
   let a := mac zero x y.a; let b := mac (shift a) x y.b; let c := mac (shift b) x y.c
@@ -75,12 +44,9 @@ private theorem wide_val (x y : Limbs) :
   have he := row_val (shift d) x y.e; have hf := row_val (shift e) x y.f
   have hg := row_val (shift f) x y.g; have hh := row_val (shift g) x y.h
   have hz : val zero = 0 := rfl
-  have hp : val x * val y = y.a.toNat * val x + y.b.toNat * val x * 2^32 +
-      y.c.toNat * val x * 2^64 + y.d.toNat * val x * 2^96 + y.e.toNat * val x * 2^128 +
-      y.f.toNat * val x * 2^160 + y.g.toNat * val x * 2^192 + y.h.toNat * val x * 2^224 := by
-    rw [Nat.mul_comm, val]; simp only [Nat.add_mul, Nat.mul_right_comm _ (2^_) (val x)]
+  conv => rhs; rw [Nat.mul_comm, val]; simp only [Nat.add_mul, Nat.mul_right_comm _ (2^_) (val x)]
   change val ⟨a.1.a, b.1.a, c.1.a, d.1.a, e.1.a, f.1.a, g.1.a, h.1.a⟩ + 2^256 * val (shift h) = _
-  rw [hp, val]; simp only [a, b, c, d, e, f, g, h] at *; omega
+  rw [val]; simp only [a, b, c, d, e, f, g, h] at *; omega
 
 /-! ## Pseudo-Mersenne reduction -/
 
@@ -126,8 +92,8 @@ private theorem last_val (l : Limbs) (k : BitVec 64) (hk : k.toNat ≤ 1) :
   have he : setWidth 64 (setWidth 32 k) = k := by
     apply BitVec.eq_of_toNat_eq; simp only [toNat_setWidth]; omega
   have hr : lastRow l k = mac l CP (setWidth 32 k) := by
-    simp only [lastRow, mac, CP, he, BitVec.reduceSetWidth, BitVec.mul_one, BitVec.mul_zero, BitVec.add_zero]
-  rw [hr, (mac_val _ _ _).2, show val CP = 4294968273 by rfl, toNat_setWidth]; omega
+    simp only [lastRow, mac, addRow, CP, he, BitVec.reduceSetWidth, BitVec.mul_one, BitVec.mul_zero, BitVec.add_zero]
+  rw [hr, mac, (addRow_val _ _ _).2, show val CP = 4294968273 by rfl, toNat_setWidth]; omega
 
 def finish (l h : Limbs) : Limbs :=
   let u := fold l h; let v := fold u.1 (splitTop u.2); let w := lastRow v.1 v.2
@@ -203,7 +169,7 @@ theorem bodies : BodyProof mul ∧ BodyProof sqr := by
     simp only [memory_rules] at *
     refine ⟨by sym_regs [scratch, volatile], ?_⟩
     set_option backward.isDefEq.respectTransparency false in
-    mem_simp [writeRow, mac, load, ldp_lo ha, ldp_lo_a ha, ldp_hi ha, ldp_hi_a ha, arm_shift,
+    mem_simp [writeRow, mac, addRow, load, ldp_lo ha, ldp_lo_a ha, ldp_hi ha, ldp_hi_a ha, arm_shift,
       BitVec.reduceAdd, BitVec.append_zero_width, high_word]
     rfl
 
@@ -422,7 +388,7 @@ private theorem shift_plus (z : Limbs × BitVec 64) (y : Limbs) :
       let h := (g >>> 32) + setWidth 64 (setWidth 32 z.2) + setWidth 64 y.h
       (⟨setWidth 32 a, setWidth 32 b, setWidth 32 c, setWidth 32 d,
         setWidth 32 e, setWidth 32 f, setWidth 32 g, setWidth 32 h⟩, h >>> 32) := by
-  simp only [plus, shift]
+  simp only [plus, addRow, BitVec.reduceSetWidth, BitVec.one_mul, shift]
   rw [BitVec.add_comm (setWidth 64 z.1.b), BitVec.add_comm (setWidth 64 (setWidth 32 z.2))]
 
 private theorem reduce_top (c x : Limbs) (top : BitVec 64) :
@@ -460,7 +426,7 @@ theorem tails : Tail mul ∧ Tail sqr := by
     set_option backward.isDefEq.respectTransparency false in
     simp (config := {maxSteps := 1000000}) only [arm_shift, low_rotate, high_ext,
       high_addr, BitVec.reduceAdd, BitVec.append_zero_width, high_or, swap_mask,
-      carry_first, load, mac, splitTop, lastRow, join_parts, select, blend, plus, CP,
+      carry_first, load, mac, splitTop, lastRow, join_parts, select, blend, plus, addRow, BitVec.one_mul, CP,
       BitVec.add_zero, BitVec.mul_zero, BitVec.reduceSetWidth, BitVec.ofNat_eq_ofNat]
     simp only [mul_const, mul_first]; rfl
 

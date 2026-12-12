@@ -9,45 +9,22 @@ namespace SimplicityBin.Secp256k1Add
 
 open BitVec Simplicity SimplicityBin.Program.Sha256 SimplicityBin.Secp256k1Arith
 open SimplicityBin.SHA256
-open Secp256k1Curve (Addr reg off word affine point normGe normGej input Op bit field
+open Secp256k1Curve (Caller Addr reg off word affine point normGe normGej input Op bit field
   slice apart separate_sub sub_word bit_read decode_ge decode_gej read_word
   put put_loads put_frame rodata_mem_loaded literal_rodata)
 
 set_option maxRecDepth 8192
 set_option maxHeartbeats 800000
 
-inductive Kind | add | mixed | equiv (mixed : Bool) deriving DecidableEq
-inductive Block | lhs | rhs | out | work | ro | code deriving DecidableEq
+open Secp256k1Curve.Calls
 
-def Kind.pc : Kind → Addr
-  | .add => entry_r4s_gej_add | .mixed => entry_r4s_gej_add_ge
-  | .equiv false => entry_r4s_gej_equiv | .equiv true => entry_r4s_gej_ge_equiv
+abbrev Kind := Mode false
+abbrev Pre (k : Kind) := Secp256k1Curve.Calls.Pre k
+abbrev Frame (k : Kind) := Secp256k1Curve.Calls.Frame k
+abbrev Outside (k : Kind) := Secp256k1Curve.Calls.Outside k
+private theorem binary_dest (k : Kind) : k.dest = 2 := rfl
 
 def writer (b : Bool) : Kind := if b then .mixed else .add
-def Kind.rhs : Kind → Nat | .mixed | .equiv true => 64 | _ => 96
-def Kind.out : Kind → Nat | .equiv _ => 0 | _ => 128
-def Kind.locals : Kind → Nat | .add => 768 | .mixed => 96 | .equiv _ => 224
-def Kind.saves : Kind → Nat | .equiv _ => 32 | _ => 48
-def Kind.child : Kind → Nat | .add => 544 | .mixed => 1360 | .equiv false => 1360 | .equiv true => 1504
-def Kind.depth (k : Kind) := k.child + k.locals + k.saves
-
-def size (k : Kind) : Block → Nat
-  | .lhs => 96 | .rhs => k.rhs | .out => k.out | .work => k.depth | .ro => rodata_size | .code => text_size
-def base (k : Kind) (e : ArmState) : Block → Addr
-  | .lhs => reg 0 e | .rhs => reg 1 e | .out => reg 2 e
-  | .work => stack e k.depth | .ro => rodata_base | .code => text_base
-
-structure Pre (k : Kind) (e : ArmState) : Prop extends Entry text_program k.pc e where
-  image : RodataLoaded e
-  legal : ∀ a, mem_legal' (base k e a) (size k a)
-  sep : ∀ a b, a ≠ b → 0 < size k a → 0 < size k b →
-    mem_separate' (base k e a) (size k a) (base k e b) (size k b)
-
-def Outside (k : Kind) (e : ArmState) (p : Addr) (n : Nat) :=
-  mem_separate' p n (stack e k.depth) k.depth ∧ (0 < k.out → mem_separate' p n (reg 2 e) k.out)
-
-def Frame (k : Kind) (e s : ArmState) :=
-  ∀ n p, Outside k e p n → Memory.read_bytes n p s.mem = Memory.read_bytes n p e.mem
 
 structure Post (k : Kind) (e s : ArmState) : Prop where
   returns : Returns e s
@@ -64,101 +41,17 @@ private theorem Kind.each {motive : Kind → Prop} (k : Kind)
     (eqJJ : motive (.equiv false)) (eqJA : motive (.equiv true)) : motive k := by
   cases k with | add => exact add | mixed => exact mixed | equiv b => cases b <;> assumption
 
-private theorem positive (k : Kind) : 0 < k.child ∧ 0 < k.saves ∧ 0 < k.depth ∧ 0 < k.rhs := by
-  cases k using Kind.each <;> decide
-
-private theorem Pre.outside (hp : Pre k e) (a : Block) (hw : a ≠ .work) (ho : a ≠ .out)
-    (hn : 0 < size k a) : Outside k e (base k e a) (size k a) :=
-  ⟨hp.sep a .work hw hn (positive k).2.2.1, hp.sep a .out ho hn⟩
-
 private theorem post (hp : Pre k e) (hr : Returns e s) (hf : Frame k e s) : Post k e s := by
   refine ⟨hr, hf, ?_, ?_, ?_, ?_⟩
   all_goals simp only [memory_rules]
   · exact hf _ _ (hp.outside .code (by decide) (by decide) (by simp [size, text_size]))
   · exact hf _ _ (hp.outside .ro (by decide) (by decide) (by simp [size, rodata_size]))
-  · exact hf _ _ (hp.outside .lhs (by decide) (by decide) (by simp [size]))
-  · exact hf _ _ (hp.outside .rhs (by decide) (by decide) (positive k).2.2.2)
+  · exact hf _ _ (hp.outside .lhs (by decide) (by decide) (by simp [size, Mode.left]))
+  · exact hf _ _ (hp.outside .rhs (by decide) (by decide) (by cases k using Kind.each <;> decide))
 
-/-! ## Byte ranges, call frames, and field call sites -/
+variable {x y d : Place} {m : Values} {op : Op}
 
-private abbrev Place := Block × Nat
-private def addr (k : Kind) (e : ArmState) (x : Place) := base k e x.1 + off x.2
-private def Fits (k : Kind) (x : Place) (n : Nat) := 0 < n ∧ x.2 + n ≤ size k x.1
-private def Apart (x : Place) (n : Nat) (y : Place) (l : Nat) :=
-  x.1 ≠ y.1 ∨ x.2 + n ≤ y.2 ∨ y.2 + l ≤ x.2
-private instance (k : Kind) (x : Place) (n : Nat) : Decidable (Fits k x n) := by unfold Fits; infer_instance
-private instance (x : Place) (n : Nat) (y : Place) (l : Nat) : Decidable (Apart x n y l) := by unfold Apart; infer_instance
-
-variable {x y d : Place}
-
-private theorem Pre.sub (hp : Pre k e) (hx : Fits k x n) :
-    mem_subset' (addr k e x) n (base k e x.1) (size k x.1) := slice (hp.legal _) _ _ hx.1 hx.2
-
-private theorem Pre.distinct (hp : Pre k e) (hx : Fits k x n) (hy : Fits k y l) (h : Apart x n y l) :
-    mem_separate' (addr k e x) n (addr k e y) l := by
-  obtain ⟨hn, hi⟩ := hx; obtain ⟨hl, hj⟩ := hy
-  by_cases he : x.1 = y.1
-  · unfold addr; rw [he] at hi ⊢; exact apart (hp.legal _) _ _ _ _ hn hl hi hj (h.resolve_left (fun hn => hn he))
-  · exact (hp.sep _ _ he (by omega) (by omega)).of_subset'_of_subset' (hp.sub ⟨hn, hi⟩) (hp.sub ⟨hl, hj⟩)
-
-private abbrev a (i : Nat) : Place := (.lhs, 32*i)
-private abbrev b (i : Nat) : Place := (.rhs, 32*i)
-private abbrev out (i : Nat) : Place := (.out, 32*i)
-private abbrev lit (i : Nat) : Place := (.ro, 32*i)
-private abbrev tmp (k : Kind) (i : Nat) : Place := (.work, k.child + 32*i)
-private abbrev saves (k : Kind) : Place := (.work, k.child + k.locals)
-private abbrev below : Place := (.work, 0)
-private def sp (k : Kind) (e : ArmState) := stack e k.depth + off k.child
-private def saved (k : Kind) (e : ArmState) := addr k e (saves k)
-
-private theorem sp_eq (k : Kind) (e : ArmState) : sp k e = reg 31 e - off (k.locals + k.saves) := by
-  cases k using Kind.each
-  all_goals simp only [sp, stack, Kind.depth, Kind.child, Kind.locals, Kind.saves, reg, off,
-    BitVec.sub_eq_add_neg, BitVec.add_assoc] <;> rfl
-
-private theorem saved_eq (k : Kind) (e : ArmState) : saved k e = sp k e + off k.locals := by
-  simp only [saved, addr, base, sp, off, BitVec.ofNat_add, BitVec.add_assoc]
-
-private theorem child_eq (h : reg 31 s = sp k e) (hn : n ≤ k.child) :
-    stack s n = addr k e (.work, k.child - n) := by
-  change reg 31 s - off n = stack e k.depth + off (k.child - n)
-  have he : off (k.child - n) + off n = off k.child := by rw [off, off, ← BitVec.ofNat_add, Nat.sub_add_cancel hn]
-  rw [h, sp, ← he, ← BitVec.add_assoc, BitVec.add_sub_cancel]
-
-private theorem fit_save (k : Kind) : Fits k (saves k) k.saves := ⟨(positive k).2.1, Nat.le_refl _⟩
-private theorem fit_below (k : Kind) : Fits k below k.child := ⟨(positive k).1, by simp [size, Kind.depth]; omega⟩
-
-private theorem Outside.write (h : Outside k e p n) (hp : Pre k e) (hd : Fits k d l)
-    (hw : d.1 = .work ∨ d.1 = .out) : mem_separate' p n (addr k e d) l := by
-  apply separate_sub _ (hp.sub hd)
-  rcases hw with he | he
-  · rw [he]; exact h.1
-  · obtain ⟨hl, hi⟩ := hd; rw [he, size] at hi; rw [he]; exact h.2 (by omega)
-
-private theorem Frame.image (hf : Frame k e s) (hp : Pre k e) : RodataLoaded s := fun i hi => by
-  have sub := slice (hp.legal .ro) i 1 (by decide) hi
-  have h := hp.outside .ro (by decide) (by decide) (by simp [size, rodata_size])
-  exact (hf _ _ ⟨mem_separate'_of_mem_separate'_of_mem_subset' h.1 sub,
-    fun ho => mem_separate'_of_mem_separate'_of_mem_subset' (h.2 ho) sub⟩).trans (hp.image i hi)
-
-private def spill (k : Kind) (e : ArmState) : Memory :=
-  let p := saved k e
-  let m := Memory.write_bytes 8 p (if k = .add then reg 29 e else reg 30 e) e.mem
-  let m := match k with
-    | .add => Memory.write_bytes 16 (p + 16#64) (reg 21 e ++ reg 30 e) m
-    | .mixed => Memory.write_bytes 16 (p + 16#64) (reg 21 e ++ reg 22 e) m
-    | .equiv _ => m
-  Memory.write_bytes 16 (p + off (k.saves - 16)) (reg 19 e ++ reg 20 e) m
-
-private def Saved (k : Kind) (e : ArmState) (m : Memory) :=
-  ∀ n p, mem_subset' p n (saved k e) k.saves → Memory.read_bytes n p m = Memory.read_bytes n p (spill k e)
-
-private theorem spill_other (h : mem_separate' p n (saved k e) k.saves) :
-    Memory.read_bytes n p (spill k e) = Memory.read_bytes n p e.mem := by
-  cases k <;> simp only [Kind.saves] at h <;>
-    mem_simp [spill, Kind.saves, off, rdn_wr_sep_ab h, rdn_wr_sep_a h, Nat.le_refl, Nat.reduceSub]
-
-private theorem Saved.read (hs : Saved k e s.mem) (hp : Pre k e) :
+private theorem read_saved (hs : Saved k e s.mem) (hp : Pre k e) :
     Memory.read_bytes 8 (saved k e) s.mem = (if k = .add then reg 29 e else reg 30 e) ∧
     Memory.read_bytes 16 (saved k e + off (k.saves - 16)) s.mem = reg 19 e ++ reg 20 e ∧
     (match k with
@@ -169,204 +62,11 @@ private theorem Saved.read (hs : Saved k e s.mem) (hp : Pre k e) :
   have h0 := hs _ _ (slice hl 0 8 (by decide) (by cases k using Kind.each <;> decide))
   have h1 := hs _ _ (slice hl 16 16 (by decide) (by cases k using Kind.each <;> decide))
   have h2 := hs _ _ (slice hl (k.saves - 16) 16 (by decide) (by cases k using Kind.each <;> decide))
-  cases k <;> simp only [Kind.saves] at hl <;>
-    simp (config := {decide := true}) only [Kind.saves, off, Nat.reduceSub, BitVec.ofNat_eq_ofNat,
+  cases k <;> simp only [Mode.saves] at hl <;>
+    simp (config := {decide := true}) only [Mode.saves, off, Nat.reduceSub, BitVec.ofNat_eq_ofNat,
       BitVec.add_zero, spill, rdn_wr_disj_a hl, rdn_wr_disj hl, read_bytes_write_bytes_self,
       BitVec.toNat_ofNat, Nat.reducePow, Nat.reduceMod, Nat.reduceAdd, Nat.reduceLeDiff] at h0 h1 h2 ⊢ <;>
     exact ⟨h0, h2, by first | exact h1 | trivial⟩
-
-private def changed (k : Kind) :=
-  [StateField.GPR 19, .GPR 20, .GPR 30, .GPR 31] ++
-    (match k with | .add => [.GPR 21] | .mixed => [.GPR 21, .GPR 22] | .equiv _ => []) ++ volatile
-
-private def Preserve (s t : ArmState) := ∀ f, f ∉ StateField.GPR 30 :: volatile → r f t = r f s
-
-private structure Ctx (k : Kind) (e s : ArmState) (pc : Addr) : Prop where
-  entry : Entry text_program pc s
-  sp : reg 31 s = Secp256k1Add.sp k e
-  regs : ∀ f, f ∉ changed k → r f s = r f e
-  save : Saved k e s.mem
-  frame : Frame k e s
-
-private theorem start (hp : Pre k e) (he : r .PC s = pc ∧ r .ERR s = .None ∧ s.program = e.program ∧
-    reg 31 s = sp k e ∧ s.mem = spill k e ∧ (∀ f, f ∉ changed k → r f s = r f e)) : Ctx k e s pc := by
-  obtain ⟨hpc, err, pg, hsp, hm, regs⟩ := he
-  refine ⟨⟨hpc, pg.trans hp.program, ?_, err⟩, hsp, regs, by rw [hm]; intro _ _ _; rfl,
-    fun n p ho => by rw [hm]; exact spill_other (separate_sub ho.1 (hp.sub (fit_save k)))⟩
-  simp only [CheckSPAlignment, read_gpr, BitVec.setWidth_eq]
-  rw [show r (.GPR 31#5) s = _ from hsp, sp_eq]
-  exact sp_aligned_sub hp.sp_aligned _ (by cases k using Kind.each <;> decide)
-
-private def Change (k : Kind) (e : ArmState) (d : Place) (l : Nat) (m m' : Memory) :=
-  ∀ n p, mem_separate' p n (addr k e d) l → mem_separate' p n (addr k e below) k.child →
-    Memory.read_bytes n p m' = Memory.read_bytes n p m
-
-private def Writable (k : Kind) (d : Place) (l : Nat) :=
-  Fits k d l ∧ (d.1 = .work ∨ d.1 = .out) ∧ Apart d l (saves k) k.saves
-
-private theorem Ctx.next (hs : Ctx k e s pc) {pc' : Addr}
-    (he : Entry text_program pc' t) (hr : Preserve s t)
-    (hsave : ∀ n p, mem_subset' p n (saved k e) k.saves → Memory.read_bytes n p t.mem = Memory.read_bytes n p s.mem)
-    (hf : ∀ n p, Outside k e p n → Memory.read_bytes n p t.mem = Memory.read_bytes n p s.mem) : Ctx k e t pc' :=
-  ⟨he, (hr _ (by decide)).trans hs.sp,
-   fun f h => (hr f (not_mem_of_subset (by cases k using Kind.each <;> decide) h)).trans (hs.regs f h),
-   fun n p h => (hsave n p h).trans (hs.save n p h), fun n p h => (hf n p h).trans (hs.frame n p h)⟩
-
-private theorem Ctx.call (hs : Ctx k e s pc) (hp : Pre k e) (hu : Entry text_program p u)
-    (hr : Preserve s u) (ht : Returns u t) (hc : Change k e d l s.mem t.mem) (hw : Writable k d l) :
-    Ctx k e t (reg 30 u) := by
-  obtain ⟨err, hpc, pg, regs⟩ := ht
-  exact hs.next ⟨hpc, pg.trans hu.program, sp_aligned_of_sp (regs _ (by decide)) hu.sp_aligned, err⟩
-    (fun f h => (regs f (fun hh => h (.tail _ hh))).trans (hr f h))
-    (fun n p h => hc _ _ (mem_separate'_of_mem_separate'_of_mem_subset' (hp.distinct hw.1 (fit_save _) hw.2.2).symm h)
-      (mem_separate'_of_mem_separate'_of_mem_subset' (hp.distinct (fit_save _) (fit_below _) (.inr (.inr (by simp)))) h))
-    (fun n p h => hc _ _ (h.write hp hw.1 hw.2.1) (separate_sub h.1 (hp.sub (fit_below _))))
-
-private theorem entry_of (hs : Entry text_program pc s) (hpc : r .PC t = p) (herr : r .ERR t = .None)
-    (pg : t.program = s.program) (hr : Preserve s t) : Entry text_program p t :=
-  ⟨hpc, pg.trans hs.program, sp_aligned_of_sp (hr _ (by decide)) hs.sp_aligned, herr⟩
-
-private abbrev Values := Place → Nat
-private def initial (k : Kind) (e : ArmState) : Values := fun x => word e.mem (addr k e x)
-private def set (m : Values) (op : Op) (x y d : Place) : Values := fun i => if i = d then op.eval (m x) (m y) else m i
-
-private def Valid (k : Kind) (x : Place) := Fits k x 32 ∧
-  (x.1 = .work → k.child ≤ x.2 ∧ x.2 + 32 ≤ k.child + k.locals) ∧ x.2 % 32 = (if x.1 = .work then k.child % 32 else 0)
-
-private structure Pins (k : Kind) (e s : ArmState) : Prop where
-  dest : reg 19 s = reg 2 e
-  left : reg (if k = .mixed then 21 else 20) s = reg 0 e
-  right : reg (if k = .mixed then 20 else 21) s = reg 1 e
-  temp : k = .mixed → reg 22 s = sp k e
-
-private structure Live (k : Kind) (e s : ArmState) (pc : Addr) (m : Values) : Prop extends Ctx k e s pc where
-  pins : Pins k e s
-  slots : ∀ x, Valid k x → word s.mem (addr k e x) = m x
-
-variable {m : Values} {op : Op}
-
-private theorem Pins.move (h : Pins k e s) (hr : Preserve s t) : Pins k e t :=
-  ⟨(hr _ (by decide)).trans h.dest, (hr _ (by split <;> decide)).trans h.left,
-    (hr _ (by split <;> decide)).trans h.right, fun he => (hr _ (by decide)).trans (h.temp he)⟩
-
-private theorem Valid.distinct (hx : Valid k x) (hy : Valid k y) (hne : x ≠ y) : Apart x 32 y 32 := by
-  by_cases h : x.1 = y.1
-  · have hne' : x.2 ≠ y.2 := fun he => hne (Prod.ext h he)
-    have hi := hx.2.2; rw [h] at hi; have := hy.2.2; right; omega
-  · exact .inl h
-
-private theorem Valid.child (hx : Valid k x) (hn : n ≤ k.child) : Apart x 32 (.work, k.child - n) n := by
-  by_cases he : x.1 = .work
-  · have := (hx.2.1 he).1; exact .inr (.inr (by simp; omega))
-  · exact .inl he
-
-private theorem Valid.save (hx : Valid k x) : Apart x 32 (saves k) k.saves := by
-  by_cases he : x.1 = .work
-  · exact .inr (.inl (hx.2.1 he).2)
-  · exact .inl he
-
-private theorem Change.keep {m₁ m₂ : Memory} (hc : Change k e d 32 m₁ m₂) (hp : Pre k e)
-    (hx : Valid k x) (hd : Valid k d) (hne : x ≠ d) : word m₂ (addr k e x) = word m₁ (addr k e x) :=
-  sub_word (hp.sub hx.1).ha (hc _ _ (hp.distinct hx.1 hd.1 (hx.distinct hd hne))
-    (hp.distinct hx.1 (fit_below _) (by simpa only [Nat.sub_self] using hx.child (Nat.le_refl k.child))))
-
-private theorem live (hs : Ctx k e s pc) (hp : Pre k e) (h : Pins k e s) (hm : s.mem = spill k e) :
-    Live k e s pc (initial k e) :=
-  ⟨hs, h, fun i hi => by rw [hm]; exact sub_word (hp.sub hi.1).ha (spill_other (hp.distinct hi.1 (fit_save _) hi.save))⟩
-
-private def working (k : Kind) (s : ArmState) (x : Place) : Addr :=
-  match x.1 with
-  | .lhs => reg (if k = .mixed then 21 else 20) s + off x.2
-  | .rhs => reg (if k = .mixed then 20 else 21) s + off x.2
-  | .out => reg 19 s + off x.2
-  | .work => reg (if k = .mixed then 22 else 31) s + off (x.2 - k.child)
-  | .ro => rodata_base + off x.2 | .code => text_base + off x.2
-
-private theorem Live.address (h : Live k e s pc m) (hx : Valid k x) : working k s x = addr k e x := by
-  unfold working; cases he : x.1 <;> simp only [h.pins.dest, h.pins.left, h.pins.right, addr, he, base]
-  have hsp : reg (if k = .mixed then 22 else 31) s = sp k e := by
-    by_cases hm : k = .mixed
-    · rw [ite_eq_left hm]; exact h.pins.temp hm
-    · rw [ite_eq_right hm]; exact h.sp
-  rw [hsp, sp, BitVec.add_assoc, off, off, ← BitVec.ofNat_add, Nat.add_sub_of_le (hx.2.1 he).1]
-
-private def initDest (op : Op) (d : Place) (p : Addr) (m : Memory) :=
-  if op.spill = 96 ∧ d.1 = .work then
-    if d.2 ≥ Kind.add.child + 512 then
-      Memory.write_bytes 8 p 0#64 <| Memory.write_bytes 8 (p + 8#64) 0#64 <|
-      Memory.write_bytes 8 (p + 16#64) 0#64 <| Memory.write_bytes 8 (p + 24#64) 0#64 m
-    else Secp256k1Curve.clear p m
-  else m
-
-private theorem init_change (op : Op) (k : Kind) (e : ArmState) (d : Place) (m : Memory) :
-    Change k e d 32 m (initDest op d (addr k e d) m) := fun n p h _ => by
-  unfold initDest; split
-  · split <;> mem_simp [Secp256k1Curve.clear, rdn_wr_sep_ab h, rdn_wr_sep_a h, Nat.le_refl]
-  · rfl
-
-private def Site (k : Kind) (pc : Addr) (n : Nat) (op : Op) (x y d : Place) : Prop :=
-  ∀ s0 sf, Entry text_program pc s0 → sf = run n s0 →
-    r .PC sf = op.pc ∧ r .ERR sf = .None ∧ sf.program = s0.program ∧
-    reg 30 sf = pc + off (4*n) ∧ reg 0 sf = working k s0 x ∧
-    reg op.rhs sf = working k s0 y ∧ reg op.out sf = working k s0 d ∧
-    sf.mem = initDest op d (working k s0 d) s0.mem ∧ Preserve s0 sf
-
-private def Safe (k : Kind) (op : Op) (x y d : Place) :=
-  Valid k x ∧ Valid k y ∧ Valid k d ∧ (d.1 = .work ∨ d.1 = .out) ∧ x ≠ d ∧ y ≠ d ∧ op.spill ≤ k.child
-private instance (k : Kind) (op : Op) (x y d : Place) : Decidable (Safe k op x y d) := by
-  unfold Safe Valid; infer_instance
-
-private theorem Live.advance (hs : Live k e s pc m) (hp : Pre k e)
-    (he : Entry text_program op.pc u) (hr : Preserve s u)
-    (hx : reg 0 u = addr k e x) (hy : reg op.rhs u = addr k e y)
-    (hd : reg op.out u = addr k e d) (hm : Change k e d 32 s.mem u.mem)
-    (ht : t = run op.steps u) (safe : Safe k op x y d := by decide) :
-    Live k e t (reg 30 u) (set m op x y d) := by
-  obtain ⟨vx, vy, vd, hw, nx, ny, le⟩ := safe
-  have pos : 0 < op.spill := by cases op <;> decide
-  have hc := child_eq ((hr _ (by decide)).trans hs.sp) le
-  have sep {i : Place} (hi : Valid k i) : mem_separate' (addr k e i) 32 (stack u op.spill) op.spill := by
-    rw [hc]; exact hp.distinct hi.1 ⟨pos, by simp only [size, Kind.depth]; omega⟩ (hi.child le)
-  have dest : mem_separate' (stack u op.spill) op.spill (reg op.out u) 32 := by rw [hd]; exact (sep vd).symm
-  obtain ⟨ret, hf, hv⟩ := field op ⟨he, by change mem_separate' (reg 0 u) _ _ _; rw [hx]; exact sep vx, dest⟩
-    (by rw [hy]; exact sep vy) ht
-  have eff : Change k e d 32 s.mem t.mem := fun n p ho hb => by
-    have ho' : mem_separate' p n (reg op.out u) 32 := by rw [hd]; exact ho
-    have hb' : mem_separate' p n (stack u op.spill) op.spill := by
-      rw [hc]; change mem_separate' _ _ (stack e k.depth + 0#64) _ at hb; rw [BitVec.add_zero] at hb
-      exact separate_sub hb (slice hb.hb _ _ pos (by omega))
-    have h := hf n p (pairwiseSeparate_three ho' hb' dest.symm); simp only [memory_rules] at h
-    exact h.trans (hm _ _ ho hb)
-  refine ⟨hs.toCtx.call hp he hr ret eff ⟨vd.1, hw, vd.save⟩,
-    hs.pins.move (fun f h => (ret.2.2.2 f (fun hh => h (.tail _ hh))).trans (hr f h)), fun i vi => ?_⟩
-  unfold set; split
-  · rename_i hi; subst i
-    change word t.mem (reg op.out u) = op.eval (word u.mem (reg 0 u)) (word u.mem (reg op.rhs u)) at hv
-    rw [hd, hx, hy, hm.keep hp vx vd nx, hm.keep hp vy vd ny, hs.slots x vx, hs.slots y vy] at hv; exact hv
-  · rename_i hi; exact (eff.keep hp vi vd hi).trans (hs.slots i vi)
-
-private def Stage (k : Kind) (e : ArmState) (n : Nat) (pc : Addr) (m : Values) := Live k e (run n e) pc m
-
-private theorem Stage.call (hs : Stage k e l pc m) (hp : Pre k e) (site : Site k pc n op x y d)
-    (safe : Safe k op x y d := by decide) :
-    Stage k e (l+n+op.steps) (pc + off (4*n)) (set m op x y d) := by
-  unfold Stage at *; rw [run_plus, run_plus l]
-  obtain ⟨hpc, herr, pg, lr, hx, hy, hd, hm, regs⟩ := site _ _ hs.entry rfl
-  rw [hs.address safe.1] at hx; rw [hs.address safe.2.1] at hy; rw [hs.address safe.2.2.1] at hd hm; rw [← lr]
-  exact hs.advance hp (entry_of hs.entry hpc herr pg regs) regs hx hy hd
-    (by rw [hm]; exact init_change _ _ _ _ _) rfl safe
-
-set_option hygiene false in
-local macro "step_call " h:ident n:num op:term:max x:term:max y:term:max d:term:max : tactic => `(tactic|
-  replace $h := Stage.call $h hp (n := $n) (op := $op) (x := $x) (y := $y) (d := $d) (by
-    intro s0 sf hp' h_run; obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := hp'
-    simp (config := {decide := true}) only [reg, read_pc, read_err, working, off, Op.rhs, Op.out,
-      Op.pc, Op.spill, and_true, and_false, initDest, Secp256k1Curve.clear, tmp, Kind.child, a, b, lit, out,
-      BitVec.ofNat_eq_ofNat, Nat.reduceAdd, Nat.reduceSub, Nat.reduceMul, BitVec.reduceAdd] at h_s0_pc h_s0_err ⊢
-    sym_n $n:num
-    try simp only [memory_rules] at *
-    try simp only [BitVec.add_assoc, BitVec.reduceAdd, true_and]
-    sym_regs [Preserve, changed, volatile]))
 
 /-! ## Entry, conditional transfers, and tails -/
 
@@ -375,9 +75,9 @@ private def Start (k : Kind) (s t : ArmState) (pc : Addr) :=
   reg 31 t = sp k s ∧ t.mem = spill k s ∧ (∀ f, f ∉ changed k → r f t = r f s)
 
 local macro "unfold_start" : tactic => `(tactic|
-  simp (config := {decide := true}) only [Start, reg, read_pc, read_err, Kind.pc,
+  simp (config := {decide := true}) only [Start, reg, read_pc, read_err, Mode.pc,
     entry_r4s_gej_add, entry_r4s_gej_add_ge, entry_r4s_gej_equiv, entry_r4s_gej_ge_equiv,
-    spill, saved_eq, sp_eq, Kind.saves, Kind.locals, off, BitVec.ofNat_eq_ofNat,
+    spill, saved_eq, sp_eq, Mode.saves, Mode.locals, off, BitVec.ofNat_eq_ofNat,
     Nat.reduceAdd, Nat.reduceSub] at *)
 
 local macro "finish_start" : tactic => `(tactic| (
@@ -401,26 +101,6 @@ private theorem mixed_start (s0 sf : ArmState) (hp : Entry text_program entry_r4
   case h_s1_sp_aligned => exact sp_aligned_sub h_s0_sp_aligned _ (by decide)
   finish_start
 
-private theorem zero (hp : Pre k e) (hs : Live k e s pc m) (he : Entry text_program entry_r4s_fe_is_zero u)
-    (hr : Preserve s u) (hm : u.mem = s.mem) (hx : reg 0 u = addr k e x) (ht : t = run 50 u) (vx : Valid k x) :
-    Live k e t (reg 30 u) m ∧ reg 0 t = bit (feIsZero (m x)) := by
-  obtain ⟨⟨err, ret, pg, regs⟩, mem, hv, _⟩ :=
-    r4s_fe_is_zero_correct u t he (by change mem_legal' (reg 0 u) _; rw [hx]; exact (hp.sub vx.1).ha) ht
-  have same := mem.trans hm; have keep : Preserve s t := fun f h => (regs f (fun hh => h (.tail _ hh))).trans (hr f h)
-  refine ⟨⟨hs.toCtx.next ⟨ret, pg.trans he.program, sp_aligned_of_sp (regs _ (by decide)) he.sp_aligned, err⟩
-      keep (by intros; rw [same]) (by intros; rw [same]), hs.pins.move keep, by rw [same]; exact hs.slots⟩, ?_⟩
-  change reg 0 t = bit (feIsZero (word u.mem (reg 0 u))) at hv; rw [hx, hm, hs.slots x vx] at hv; exact hv
-
-private theorem Live.jump (hs : Live k e s pc m) (p : Addr) : Live k e (w .PC p s) p m := by
-  have hr : Preserve s (w .PC p s) := fun f hf => by
-    have hn : f ≠ .PC := fun he => hf (by rw [he]; decide)
-    simp only [state_simp_rules, hn, ne_eq, not_false_eq_true]
-  have he := entry_of (t := w .PC p s) (p := p) hs.entry (by simp [state_simp_rules])
-    (by simpa [state_simp_rules] using hs.entry.err) (by simp [state_simp_rules]) hr
-  refine ⟨hs.toCtx.next he hr ?_ ?_, hs.pins.move hr, ?_⟩
-  all_goals simp only [state_simp_rules, implies_true]
-  exact hs.slots
-
 private def Test (pc : Addr) (x : Place) :=
   ∀ s0 sf, Entry text_program pc s0 → sf = run 2 s0 →
     r .PC sf = entry_r4s_fe_is_zero ∧ r .ERR sf = .None ∧ sf.program = s0.program ∧
@@ -430,7 +110,7 @@ private theorem tests : Test 0x124b0 (b 2) ∧ Test 0x12608 (tmp .add 8) ∧ Tes
   refine ⟨?_, ?_, ?_⟩
   all_goals
     intro s0 sf hp h_run; obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := hp
-    simp (config := {decide := true}) only [reg, read_pc, read_err, working, off, Kind.child,
+    simp (config := {decide := true}) only [reg, read_pc, read_err, working, Mode.rightReg, Mode.workReg, off, Mode.child,
       BitVec.ofNat_eq_ofNat, Nat.reduceAdd, Nat.reduceSub, Nat.reduceMul] at h_s0_pc h_s0_err ⊢
     sym_n 2; sym_regs [Preserve, changed, volatile]
 
@@ -452,14 +132,14 @@ private theorem branches : Branch 0x1247c 0x12480 0x124b0 ∧ Branch 0x124b8 0x1
 private theorem Stage.test {yes no : Addr} (hs : Stage .add e n pc m) (hp : Pre .add e)
     (h : Test pc x) (hb : Branch (pc + 8#64) yes no) (vx : Valid .add x) :
     Stage .add e (n+53) (if feIsZero (m x) then yes else no) m := by
-  unfold Stage at *; obtain ⟨hpc, err, pg, lr, hx, hm, hr⟩ := h _ _ hs.entry rfl; rw [hs.address vx] at hx
+  unfold Stage at *; obtain ⟨hpc, err, pg, lr, hx, hm, hr⟩ := h _ _ hs.entry rfl; rw [hs.address vx trivial] at hx
   obtain ⟨hc, hv⟩ := zero hp hs (entry_of hs.entry hpc err pg hr) hr hm hx rfl vx; rw [lr] at hc
   rw [show n+53 = n+2+50+1 by omega, run_plus, run_plus _ 50, run_plus n, hb _ _ hc.entry hv]; exact hc.jump _
 
 private theorem first (hp : Pre .add e) :
     Stage .add e 60 (if feIsZero (initial .add e (a 2)) then 0x12480 else 0x124b0) (initial .add e) := by
   obtain ⟨he, h19, h20, h21, lr, hx⟩ := add_start e _ hp.toEntry rfl
-  have hs := live (start hp he) hp ⟨h19, h20, h21, by simp⟩ he.2.2.2.2.1
+  have hs := live (start hp he) hp ⟨h19, h20, h21⟩ he.2.2.2.2.1
   obtain ⟨hc, hv⟩ := zero (x := a 2) hp hs hs.entry (fun _ _ => rfl) rfl hx rfl (by unfold Valid; decide)
   rw [lr] at hc; unfold Stage; rw [show 60 = 9+50+1 by rfl, run_plus, run_plus 9, branches.1 _ _ hc.entry hv]
   exact hc.jump _
@@ -493,10 +173,10 @@ set_option hygiene false in
 local macro "check_tail " n:num : tactic => `(tactic| (
   intro e s0 sf hp hs pins h_run
   obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := hs.entry
-  obtain ⟨h19, h20, h21, _⟩ := pins; change reg 20 s0 = reg 0 e at h20; change reg 21 s0 = reg 1 e at h21
-  have sv := hs.save.read hp; have sp0 := hs.sp
-  simp (config := {decide := true}) only [show Kind.add ≠ Kind.mixed by decide, Pop, reg, read_pc, read_err, saved_eq, ← sp0,
-    addr, base, Op.rhs, Op.out, Op.pc, Kind.saves, Kind.locals, off, BitVec.ofNat_eq_ofNat,
+  obtain ⟨h19, h20, h21⟩ := pins; change reg 20 s0 = reg 0 e at h20; change reg 21 s0 = reg 1 e at h21
+  have sv := read_saved hs.save hp; have sp0 := hs.sp
+  simp (config := {decide := true}) only [show Mode.add ≠ Mode.mixed by decide, Pop, reg, read_pc, read_err, saved_eq, ← sp0,
+    addr, base, binary_dest, Op.rhs, Op.out, Op.pc, Mode.saves, Mode.locals, off, BitVec.ofNat_eq_ofNat,
     Nat.reduceAdd, Nat.reduceSub, Nat.reduceMul, BitVec.add_zero, ↓reduceIte] at h_s0_pc h_s0_err h19 h20 h21 sv ⊢
   sym_n $n:num
   all_goals first | exact sp_aligned_add (by assumption) _ (by decide) | skip
@@ -516,52 +196,24 @@ def result (e t : ArmState) : Nat × Gej := (word t.mem (reg 2 e), point (reg 2 
 private def pack (m : Values) : Nat × Gej := (m (out 0), ((m (out 1), m (out 2)), m (out 3)))
 
 private theorem pack_result (e t : ArmState) : result e t = pack (fun i => word t.mem (addr .add e i)) := by
-  simp only [result, point, affine, pack, addr, base, off, BitVec.ofNat_eq_ofNat, Nat.reduceMul,
+  simp only [result, point, affine, pack, addr, base, binary_dest, off, BitVec.ofNat_eq_ofNat, Nat.reduceMul,
     BitVec.add_assoc, BitVec.reduceAdd, BitVec.add_zero]
 
 private theorem tail (hp : Pre .add e) (hs : Ctx .add e s pc) (pins : Pins .add e s)
     (site : Tail pc n op x y d) (slots : ∀ i, Valid .add i → word s.mem (addr .add e i) = m i)
     (hr : t = run op.steps (run n s)) (safe : Safe .add op x y d := by decide)
     (sx : x.1 ≠ .work := by decide) (sy : y.1 ≠ .work := by decide) (sw : d.1 ≠ .work := by decide) :
-    Post .add e t ∧ result e t = pack (set m op x y d) := by
+    Post .add e t ∧ result e t = pack (updateSlot m op x y d) := by
   obtain ⟨pop, hm, hx, hy, hd⟩ := site e s _ hp hs pins rfl
-  obtain ⟨hpc, err, pg, regs⟩ := pop.restore hs hp; obtain ⟨vx, vy, vd, hw, _, _, le⟩ := safe
-  generalize run n s = u at hm hx hy hd hpc err pg regs hr
-  have sub : mem_subset' (stack u op.spill) op.spill (stack e Kind.add.depth) Kind.add.depth := by
-    have he : reg 31 u = reg 31 e := regs _ (by decide)
-    change mem_subset' (reg 31 u - off op.spill) _ _ _
-    rw [he, show reg 31 e - off op.spill = stack e Kind.add.depth + off (Kind.add.depth - op.spill) by
-      change reg 31 e - _ = reg 31 e - off Kind.add.depth + _
-      have hh : off (Kind.add.depth - op.spill) + off op.spill = off Kind.add.depth := by
-        rw [off, off, ← BitVec.ofNat_add, Nat.sub_add_cancel (by unfold Kind.depth; omega)]
-      rw [← hh, BitVec.add_comm (off (Kind.add.depth - op.spill)), ← BitVec.sub_sub, BitVec.sub_add_cancel]]
-    exact slice (hp.legal .work) _ _ (by cases op <;> decide) (by simp only [size, Kind.depth]; omega)
-  have sep {i : Place} (vi : Valid .add i) (hi : i.1 ≠ .work) :
-      mem_separate' (addr .add e i) 32 (stack u op.spill) op.spill :=
-    (hp.sep _ .work hi (by have := vi.1.2; omega) (by decide)).of_subset'_of_subset' (hp.sub vi.1) sub
-  have dest : mem_separate' (stack u op.spill) op.spill (reg op.out u) 32 := by rw [hd]; exact (sep vd sw).symm
-  have he : Entry text_program op.pc u := ⟨hpc, pg.trans hp.program, sp_aligned_of_sp (regs _ (by decide)) hp.sp_aligned, err⟩
-  obtain ⟨⟨herr, ret, pr, rr⟩, hf, hv⟩ :=
-    field op ⟨he, by change mem_separate' (reg 0 u) _ _ _; rw [hx]; exact sep vx sx, dest⟩ (by rw [hy]; exact sep vy sy) hr
-  have same (n p) (h1 : mem_separate' p n (addr .add e d) 32) (h2 : mem_separate' p n (stack u op.spill) op.spill) :
-      Memory.read_bytes n p t.mem = Memory.read_bytes n p s.mem := by
-    rw [← hd] at h1; have h := hf n p (pairwiseSeparate_three h1 h2 dest.symm); simp only [memory_rules, hm] at h; exact h
-  change word t.mem (reg op.out u) = op.eval (word u.mem (reg 0 u)) (word u.mem (reg op.rhs u)) at hv
-  rw [hd, hx, hy, hm, slots x vx, slots y vy] at hv
-  have final (i : Nat) (vi : Valid .add (out i)) : word t.mem (addr .add e (out i)) = set m op x y d (out i) := by
-    unfold set; split
-    · rename_i hi; rw [hi]; exact hv
-    · rename_i hi; exact (sub_word (hp.sub vi.1).ha (same _ _ (hp.distinct vi.1 vd.1 (vi.distinct vd hi))
-        (sep vi (by simp)))).trans (slots _ vi)
-  refine ⟨post hp ⟨herr, ret.trans (regs _ (by decide)), pr.trans pg, fun f h => (rr f h).trans (regs f h)⟩
-    (fun n p ho => (same _ _ (ho.write hp vd.1 hw) (separate_sub ho.1 sub)).trans (hs.frame n p ho)), ?_⟩
+  obtain ⟨ret, hf, final⟩ := finish hp hs (pop.restore hs hp) hm hx hy hd slots hr safe sx sy sw
+  refine ⟨post hp ret hf, ?_⟩
   rw [pack_result, pack, pack, final 0 (by unfold Valid; decide), final 1 (by unfold Valid; decide),
     final 2 (by unfold Valid; decide), final 3 (by unfold Valid; decide)]
 
 private theorem Stage.finish (hs : Stage .add e l pc m) (hp : Pre .add e) (site : Tail pc n op x y d)
     (safe : Safe .add op x y d := by decide) (sx : x.1 ≠ .work := by decide)
     (sy : y.1 ≠ .work := by decide) (sd : d.1 ≠ .work := by decide) :
-    Post .add e (run (l+n+op.steps) e) ∧ result e (run (l+n+op.steps) e) = pack (set m op x y d) := by
+    Post .add e (run (l+n+op.steps) e) ∧ result e (run (l+n+op.steps) e) = pack (updateSlot m op x y d) := by
   rw [run_plus, run_plus l]; exact tail hp hs.toCtx hs.pins site hs.slots rfl safe sx sy sd
 
 /-! ## Nested point operations and doubling branch -/
@@ -602,13 +254,13 @@ private theorem binary_pre {c : Kind} (hp : Pre k e) (he : Entry text_program c.
     (hd : reg 2 u = addr k e d) (depth : c.depth = k.child) (hl : Layout k (size c) (binary x y d)) : Pre c u := by
   have bot : stack u c.depth = addr k e below := by rw [depth, child_eq hsp (Nat.le_refl _), Nat.sub_self]
   have eq (i) : base c u i = addr k e (binary x y d i) := by
-    cases i <;> simp only [base, binary, hx, hy, hd, bot, addr, show off 0 = 0#64 by rfl, BitVec.add_zero]
+    cases i <;> simp only [base, binary_dest, binary, hx, hy, hd, bot, addr, show off 0 = 0#64 by rfl, BitVec.add_zero]
   exact ⟨he, hf.image hp, (nested hp hl eq).1, (nested hp hl eq).2⟩
 
 private theorem binary_change {c : Kind} (hf : Frame c u t) (hsp : reg 31 u = sp k e)
     (hd : reg 2 u = addr k e d) (depth : c.depth = k.child) (ho : c.out = 128) :
     Change k e d 128 u.mem t.mem := fun n p h hb =>
-  hf n p ⟨by rw [depth, child_eq hsp (Nat.le_refl _), Nat.sub_self]; exact hb, fun _ => by rw [hd, ho]; exact h⟩
+  hf n p ⟨by rw [depth, child_eq hsp (Nat.le_refl _), Nat.sub_self]; exact hb, fun _ => by rw [binary_dest, hd, ho]; exact h⟩
 
 private theorem Frame.word_eq (hf : Frame k e s) (hp : Pre k e) (hx : Fits k x 32)
     (hw : x.1 ≠ .work) (ho : x.1 ≠ .out) : word s.mem (addr k e x) = initial k e x := by
@@ -640,8 +292,8 @@ private theorem double_call (hp : Pre .add e) (hs : Live .add e s 0x12620 m)
   generalize run 3 s = u at hr hpc err pg lr hx hd hm keep
   have he := entry_of hs.entry hpc err pg keep
   have hsp := (keep _ (by decide : StateField.GPR 31 ∉ StateField.GPR 30 :: volatile)).trans hs.sp
-  have ha : reg 0 u = reg 0 e := hx.trans hs.pins.left; rw [hs.pins.dest] at hd
-  have hf : Frame .add e u := by unfold Frame; rw [hm]; exact hs.frame
+  have ha : reg 0 u = reg 0 e := hx.trans hs.pins.2.1; rw [hs.pins.1] at hd
+  have hf : Frame .add e u := by unfold Frame Secp256k1Curve.Calls.Frame; rw [hm]; exact hs.frame
   have hu := unary_pre (c := .dbl) (d := out 1) hp he hf hsp ha hd (by decide) (by layout)
   have hi := hf.left hp ha
   have steps : Secp256k1Curve.doubleSteps u = 4260 := by
@@ -707,32 +359,32 @@ private theorem steps_norm (p q : Gej) : steps (normGej p) (normGej q) = steps p
 
 private theorem field_zero (hp : Pre k e) : initial k e (lit 16) = 0 := (literal_rodata hp.image 512 (by decide)).trans (by decide +kernel)
 private theorem field_one (hp : Pre k e) : initial k e (lit 17) = 1 := (literal_rodata hp.image 544 (by decide)).trans (by decide +kernel)
-private theorem lhs (k : Kind) (e : ArmState) : initial k e (a 0) = word e.mem (reg 0 e) := by change word _ (reg 0 e + 0#64) = _; rw [BitVec.add_zero]
-private theorem rhs (k : Kind) (e : ArmState) : initial k e (b 0) = word e.mem (reg 1 e) := by change word _ (reg 1 e + 0#64) = _; rw [BitVec.add_zero]
+private theorem rhs (k : Kind) (e : ArmState) : initial k e (b 0) = word e.mem (reg 1 e) := by
+  change word _ (reg 1 e + 0#64) = _; rw [BitVec.add_zero]
 
 private theorem add_left (hp : Pre .add e) (hs : Stage .add e 60 0x12480 (initial .add e)) :
     Post .add e (run 266 e) ∧ result e (run 266 e) = (0, normGej (second e)) := by
-  step_call hs 4 .norm (lit 16) (lit 16) (out 0)
-  step_call hs 3 .norm (b 0) (b 0) (out 1)
-  step_call hs 3 .norm (b 1) (b 1) (out 2)
-  have r := hs.finish hp tails.1
-  simp (config := {decide := true}) only [pack, set, Op.eval, ↓reduceIte, rhs, field_zero hp] at r; exact r
+  step_call hs hp 4 .norm (lit 16) (lit 16) (out 0)
+  step_call hs hp 3 .norm (b 0) (b 0) (out 1)
+  step_call hs hp 3 .norm (b 1) (b 1) (out 2)
+  have r := Stage.finish hs hp tails.1
+  simp (config := {decide := true}) only [pack, updateSlot, Op.eval, ↓reduceIte, rhs, field_zero hp] at r; exact r
 
 private theorem add_right (hp : Pre .add e) (hs : Stage .add e 113 0x124bc (initial .add e)) :
     Post .add e (run 318 e) ∧ result e (run 318 e) = (1, normGej (input e)) := by
-  step_call hs 4 .norm (lit 17) (lit 17) (out 0)
-  step_call hs 3 .norm (a 0) (a 0) (out 1)
-  step_call hs 3 .norm (a 1) (a 1) (out 2)
-  have r := hs.finish hp tails.2.1
-  simp (config := {decide := true}) only [pack, set, Op.eval, ↓reduceIte, lhs, field_one hp] at r; exact r
+  step_call hs hp 4 .norm (lit 17) (lit 17) (out 0)
+  step_call hs hp 3 .norm (a 0) (a 0) (out 1)
+  step_call hs hp 3 .norm (a 1) (a 1) (out 2)
+  have r := Stage.finish hs hp tails.2.1
+  simp (config := {decide := true}) only [pack, updateSlot, Op.eval, ↓reduceIte, first_word, field_one hp] at r; exact r
 
 private theorem cancel (hp : Pre .add e) (hs : Stage .add e 4077 0x12764 m) (hzero : m (lit 16) = 0) :
     Post .add e (run 4283 e) ∧ result e (run 4283 e) = (0, Secp.gejInfinity) := by
-  step_call hs 4 .norm (lit 16) (lit 16) (out 0)
-  step_call hs 3 .norm (out 0) (out 0) (out 1)
-  step_call hs 3 .norm (out 0) (out 0) (out 2)
-  have r := hs.finish hp tails.2.2.1
-  simp (config := {decide := true}) only [pack, set, Op.eval, ↓reduceIte, hzero] at r; exact r
+  step_call hs hp 4 .norm (lit 16) (lit 16) (out 0)
+  step_call hs hp 3 .norm (out 0) (out 0) (out 1)
+  step_call hs hp 3 .norm (out 0) (out 0) (out 2)
+  have r := Stage.finish hs hp tails.2.2.1
+  simp (config := {decide := true}) only [pack, updateSlot, Op.eval, ↓reduceIte, hzero] at r; exact r
 
 private theorem same (hp : Pre .add e) (hs : Stage .add e 4077 0x12620 m) (hn : feIsZero (input e).2 = false) :
     Post .add e (run 8395 e) ∧ result e (run 8395 e) = (feNorm (input e).1.2, Secp.gejDouble (normGej (input e))) := by
@@ -740,8 +392,8 @@ private theorem same (hp : Pre .add e) (hs : Stage .add e 4077 0x12620 m) (hn : 
   have res := tail (m := fun i => word (run 4260 (run 3 (run 4077 e))).mem (addr .add e i))
     hp hc pins tails.2.2.2.2 (fun _ _ => rfl) rfl
   simp only [← run_plus, Op.steps, Nat.reduceAdd] at hv hc res
-  have hi := hc.frame.word_eq hp (x := a 1) (by decide) (by decide) (by decide)
-  simp (config := {decide := true}) only [pack, set, Op.eval, ↓reduceIte, hi] at res
+  have hi := Frame.word_eq hc.frame hp (x := a 1) (by decide) (by decide) (by decide)
+  simp (config := {decide := true}) only [pack, updateSlot, Op.eval, ↓reduceIte, hi] at res
   rw [← hv]; simp only [point, affine, BitVec.add_assoc, BitVec.reduceAdd]; exact res
 
 private def Scaled (e : ArmState) (m : Values) : Prop :=
@@ -752,20 +404,20 @@ private def Scaled (e : ArmState) (m : Values) : Prop :=
 set_option maxHeartbeats 0 in
 private theorem scale_inputs (hp : Pre .add e) (hs : Stage .add e 113 0x12500 (initial .add e)) :
     ∃ m, Stage .add e 3971 0x12608 m ∧ Scaled e m := by
-  step_call hs 5 .sq (b 2) (b 2) (tmp .add 3)
-  step_call hs 8 .mul (a 0) (tmp .add 3) (tmp .add 18)
-  step_call hs 8 .mul (tmp .add 3) (b 2) (tmp .add 17)
-  step_call hs 8 .mul (a 1) (tmp .add 17) (tmp .add 16)
-  step_call hs 5 .sq (a 2) (a 2) (tmp .add 2)
-  step_call hs 6 .mul (b 0) (tmp .add 2) (tmp .add 15)
-  step_call hs 6 .mul (tmp .add 2) (a 2) (tmp .add 14)
-  step_call hs 6 .mul (b 1) (tmp .add 14) (tmp .add 13)
-  step_call hs 3 .neg (tmp .add 18) (tmp .add 18) (tmp .add 23)
-  step_call hs 4 .add (tmp .add 15) (tmp .add 23) (tmp .add 8)
-  step_call hs 3 .neg (tmp .add 13) (tmp .add 13) (tmp .add 22)
-  step_call hs 4 .add (tmp .add 16) (tmp .add 22) (tmp .add 7)
+  step_call hs hp 5 .sq (b 2) (b 2) (tmp .add 3)
+  step_call hs hp 8 .mul (a 0) (tmp .add 3) (tmp .add 18)
+  step_call hs hp 8 .mul (tmp .add 3) (b 2) (tmp .add 17)
+  step_call hs hp 8 .mul (a 1) (tmp .add 17) (tmp .add 16)
+  step_call hs hp 5 .sq (a 2) (a 2) (tmp .add 2)
+  step_call hs hp 6 .mul (b 0) (tmp .add 2) (tmp .add 15)
+  step_call hs hp 6 .mul (tmp .add 2) (a 2) (tmp .add 14)
+  step_call hs hp 6 .mul (b 1) (tmp .add 14) (tmp .add 13)
+  step_call hs hp 3 .neg (tmp .add 18) (tmp .add 18) (tmp .add 23)
+  step_call hs hp 4 .add (tmp .add 15) (tmp .add 23) (tmp .add 8)
+  step_call hs hp 3 .neg (tmp .add 13) (tmp .add 13) (tmp .add 22)
+  step_call hs hp 4 .add (tmp .add 16) (tmp .add 22) (tmp .add 7)
   refine ⟨_, hs, ?_⟩
-  simp (config := {decide := true}) only [Scaled, set, Op.eval, ↓reduceIte, lhs, rhs, field_zero hp]
+  simp (config := {decide := true}) only [Scaled, updateSlot, Op.eval, ↓reduceIte, first_word, rhs, field_zero hp]
   exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, trivial⟩
 
 set_option maxHeartbeats 0 in
@@ -773,23 +425,23 @@ private theorem distinct (hp : Pre .add e) (hs : Stage .add e 4024 0x12638 m) (h
     Post .add e (run 8513 e) ∧ result e (run 8513 e) =
       general (cross (input e).1 (second e).2) (hDiff (input e) (second e))
         (iDiff (input e) (second e)) (input e).2 (second e).2 := by
-  step_call hs 5 .sq (tmp .add 8) (tmp .add 8) (tmp .add 1)
-  step_call hs 6 .mul (tmp .add 1) (tmp .add 8) (tmp .add 12)
-  step_call hs 6 .mul (tmp .add 18) (tmp .add 1) (tmp .add 11)
-  step_call hs 5 .sq (tmp .add 7) (tmp .add 7) (tmp .add 0)
-  step_call hs 4 .add (tmp .add 11) (tmp .add 11) (tmp .add 6)
-  step_call hs 4 .add (tmp .add 12) (tmp .add 6) (tmp .add 5)
-  step_call hs 3 .neg (tmp .add 5) (tmp .add 5) (tmp .add 21)
-  step_call hs 4 .add (tmp .add 0) (tmp .add 21) (out 1)
-  step_call hs 3 .neg (tmp .add 11) (tmp .add 11) (tmp .add 20)
-  step_call hs 4 .add (out 1) (tmp .add 20) (tmp .add 4)
-  step_call hs 6 .mul (tmp .add 4) (tmp .add 7) (tmp .add 10)
-  step_call hs 6 .mul (tmp .add 16) (tmp .add 12) (tmp .add 9)
-  step_call hs 3 .neg (tmp .add 9) (tmp .add 9) (tmp .add 19)
-  step_call hs 4 .add (tmp .add 10) (tmp .add 19) (out 2)
-  step_call hs 4 .mul (tmp .add 8) (b 2) (out 0)
-  have r := hs.finish hp tails.2.2.2.1; obtain ⟨hh, hi, hu, hv, hz, hw, _⟩ := hm
-  simp (config := {decide := true}) only [pack, set, Op.eval, ↓reduceIte, hh, hi, hu, hv, hz, hw] at r; exact r
+  step_call hs hp 5 .sq (tmp .add 8) (tmp .add 8) (tmp .add 1)
+  step_call hs hp 6 .mul (tmp .add 1) (tmp .add 8) (tmp .add 12)
+  step_call hs hp 6 .mul (tmp .add 18) (tmp .add 1) (tmp .add 11)
+  step_call hs hp 5 .sq (tmp .add 7) (tmp .add 7) (tmp .add 0)
+  step_call hs hp 4 .add (tmp .add 11) (tmp .add 11) (tmp .add 6)
+  step_call hs hp 4 .add (tmp .add 12) (tmp .add 6) (tmp .add 5)
+  step_call hs hp 3 .neg (tmp .add 5) (tmp .add 5) (tmp .add 21)
+  step_call hs hp 4 .add (tmp .add 0) (tmp .add 21) (out 1)
+  step_call hs hp 3 .neg (tmp .add 11) (tmp .add 11) (tmp .add 20)
+  step_call hs hp 4 .add (out 1) (tmp .add 20) (tmp .add 4)
+  step_call hs hp 6 .mul (tmp .add 4) (tmp .add 7) (tmp .add 10)
+  step_call hs hp 6 .mul (tmp .add 16) (tmp .add 12) (tmp .add 9)
+  step_call hs hp 3 .neg (tmp .add 9) (tmp .add 9) (tmp .add 19)
+  step_call hs hp 4 .add (tmp .add 10) (tmp .add 19) (out 2)
+  step_call hs hp 4 .mul (tmp .add 8) (b 2) (out 0)
+  have r := Stage.finish hs hp tails.2.2.2.1; obtain ⟨hh, hi, hu, hv, hz, hw, _⟩ := hm
+  simp (config := {decide := true}) only [pack, updateSlot, Op.eval, ↓reduceIte, hh, hi, hu, hv, hz, hw] at r; exact r
 
 private theorem sum_correct (hp : Pre .add e) (hr : t = run (steps (input e) (second e)) e) :
     Post .add e t ∧ result e t = Secp.addEx (normGej (input e)) (normGej (second e)) := by
@@ -797,15 +449,15 @@ private theorem sum_correct (hp : Pre .add e) (hr : t = run (steps (input e) (se
   have ha := first hp; change Stage .add e 60 (if feIsZero (input e).2 then 0x12480 else 0x124b0) _ at ha
   cases hz : feIsZero (input e).2 <;> simp only [hz, Bool.false_eq_true, ↓reduceIte] at ha ⊢
   case true => exact add_left hp ha
-  have hb := ha.test hp tests.1 branches.2.1 (by unfold Valid; decide)
+  have hb := Stage.test ha hp tests.1 branches.2.1 (by unfold Valid; decide)
   change Stage .add e 113 (if feIsZero (second e).2 then 0x124bc else 0x12500) _ at hb
   cases hw : feIsZero (second e).2 <;> simp only [hw, Bool.false_eq_true, ↓reduceIte] at hb ⊢
   case true => exact add_right hp hb
   obtain ⟨m, hs, hm⟩ := scale_inputs hp hb
-  have hh := hs.test hp tests.2.1 branches.2.2.1 (by unfold Valid; decide); rw [hm.1] at hh
+  have hh := Stage.test hs hp tests.2.1 branches.2.2.1 (by unfold Valid; decide); rw [hm.1] at hh
   cases he : feIsZero (hDiff (input e) (second e)) <;> simp only [he, Bool.false_eq_true, ↓reduceIte] at hh ⊢
   case false => exact distinct hp hh hm
-  have hi := hh.test hp tests.2.2 branches.2.2.2 (by unfold Valid; decide); rw [hm.2.1] at hi
+  have hi := Stage.test hh hp tests.2.2 branches.2.2.2 (by unfold Valid; decide); rw [hm.2.1] at hi
   cases hy : feIsZero (iDiff (input e) (second e)) <;> simp only [hy, Bool.false_eq_true, ↓reduceIte] at hi ⊢
   · exact cancel hp hi hm.2.2.2.2.2.2
   · exact same hp hi hz
@@ -837,15 +489,15 @@ private theorem mixed_inputs (hp : Pre .mixed e) :
     ∃ m, Stage .mixed e 159 0x127e0 m ∧ m (tmp .mixed 0) = feNorm (affineRhs e).1 ∧
       m (tmp .mixed 1) = feNorm (affineRhs e).2 ∧ m (tmp .mixed 2) = 1 := by
   obtain ⟨he, h19, h20, h21, h22, lr, hx, hd⟩ := mixed_start e _ hp.toEntry rfl
-  have hs := live (start hp he) hp ⟨h19, h21, h20, fun _ => h22⟩ he.2.2.2.2.1
+  have hs := live (start hp he) hp ⟨h19, h21, h20, h22⟩ he.2.2.2.2.1
   have x : reg 0 (run 11 e) = addr .mixed e (b 0) := by change _ = reg 1 e + 0#64; rw [BitVec.add_zero, hx]
   have h := hs.advance (op := .norm) (x := b 0) (y := b 0) (d := tmp .mixed 0)
     hp hs.entry (fun _ _ => rfl) x x hd (fun _ _ _ _ => rfl) rfl
   rw [lr, ← run_plus] at h; have h1 : Stage .mixed e 58 0x127c4 _ := h
-  step_call h1 3 .norm (b 1) (b 1) (tmp .mixed 1)
-  step_call h1 4 .norm (lit 17) (lit 17) (tmp .mixed 2)
+  step_call h1 hp 3 .norm (b 1) (b 1) (tmp .mixed 1)
+  step_call h1 hp 4 .norm (lit 17) (lit 17) (tmp .mixed 2)
   refine ⟨_, h1, ?_⟩
-  simp (config := {decide := true}) only [set, Op.eval, ↓reduceIte, rhs, field_one hp]; exact ⟨rfl, rfl, trivial⟩
+  simp (config := {decide := true}) only [updateSlot, Op.eval, ↓reduceIte, rhs, field_one hp]; exact ⟨rfl, rfl, trivial⟩
 
 private theorem norm_point (p : Gej) : normGej (normGej p) = normGej p := by simp only [normGej, normGe, norm_norm]
 
@@ -864,8 +516,8 @@ private theorem mixed_correct (hp : Pre .mixed e) (hr : t = run (steps (input e)
     generalize run 4 (run 159 e) = u at hpc err pg lr hx hy hd hm keep ⊢
     have he := entry_of hs.entry hpc err pg keep
     have hsp := (keep _ (by decide : StateField.GPR 31 ∉ StateField.GPR 30 :: volatile)).trans hs.sp
-    have ha : reg 0 u = reg 0 e := hx.trans hs.pins.left; rw [hs.pins.dest] at hd; rw [hs.sp] at hy
-    have hf : Frame .mixed e u := by unfold Frame; rw [hm]; exact hs.frame
+    have ha : reg 0 u = reg 0 e := hx.trans hs.pins.2.1; rw [hs.pins.1] at hd; rw [hs.sp] at hy
+    have hf : Frame .mixed e u := by unfold Frame Secp256k1Curve.Calls.Frame; rw [hm]; exact hs.frame
     have hu := binary_pre (c := .add) (x := a 0) (y := tmp .mixed 0) (d := out 0) hp he hf hsp
       (by change _ = reg 0 e + 0#64; rw [ha, BitVec.add_zero]) hy
       (by change _ = reg 2 e + 0#64; rw [hd, BitVec.add_zero]) (by decide) (by layout)
@@ -875,7 +527,7 @@ private theorem mixed_correct (hp : Pre .mixed e) (hr : t = run (steps (input e)
       have w0 := (hs.slots _ (by unfold Valid; decide : Valid .mixed (tmp .mixed 0))).trans h0
       have w1 := (hs.slots _ (by unfold Valid; decide : Valid .mixed (tmp .mixed 1))).trans h1
       have w2 := (hs.slots _ (by unfold Valid; decide : Valid .mixed (tmp .mixed 2))).trans h2
-      simp only [sp, BitVec.add_assoc, off, BitVec.ofNat_eq_ofNat, Kind.child, BitVec.reduceAdd]
+      simp only [sp, BitVec.add_assoc, off, BitVec.ofNat_eq_ofNat, Mode.child, BitVec.reduceAdd]
       exact Prod.ext (Prod.ext w0 w1) w2
     have hn : steps (input u) (second u) = steps (input e) (lift e) := by
       rw [hi, hj, ← steps_norm (input e) (normGej _), norm_point, steps_norm]
@@ -890,16 +542,16 @@ private theorem mixed_correct (hp : Pre .mixed e) (hr : t = run (steps (input e)
     run_plus, run_plus _ (steps _ _), run_plus 159] at hr
   have mexit : ∀ s0 sf, Ctx .mixed e s0 0x127f0 → sf = run 5 s0 → Pop .mixed e s0 sf (reg 30 e) ∧ sf.mem = s0.mem := by
     intro s0 sf hc' h_run; obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := hc'.entry
-    have sv := hc'.save.read hp
-    simp (config := {decide := true}) only [Pop, reg, read_pc, read_err, saved_eq, ← hc'.sp, Kind.saves,
-      Kind.locals, off, BitVec.ofNat_eq_ofNat, Nat.reduceAdd, Nat.reduceSub, BitVec.add_assoc,
+    have sv := read_saved hc'.save hp
+    simp (config := {decide := true}) only [Pop, reg, read_pc, read_err, saved_eq, ← hc'.sp, Mode.saves,
+      Mode.locals, off, BitVec.ofNat_eq_ofNat, Nat.reduceAdd, Nat.reduceSub, BitVec.add_assoc,
       BitVec.reduceAdd, ↓reduceIte] at h_s0_pc h_s0_err sv ⊢
     sym_n 5; case h_s4_sp_aligned => exact sp_aligned_add h_s3_sp_aligned _ (by decide)
     obtain ⟨hl, hk, hj⟩ := sv
     simp only [memory_rules, hl, hk, hj, extractLsb'_append_lo64, extractLsb'_append_hi64, true_and]
     sym_regs [Preserve, changed, volatile]
   obtain ⟨pop, hm'⟩ := mexit _ _ hc hr; obtain ⟨hpc', err', pg', regs'⟩ := pop.restore hc hp
-  exact ⟨post hp ⟨err', hpc', pg', regs'⟩ (by unfold Frame; rw [hm']; exact hc.frame), by rw [result, hm']; exact hv⟩
+  exact ⟨post hp ⟨err', hpc', pg', regs'⟩ (by unfold Frame Secp256k1Curve.Calls.Frame; rw [hm']; exact hc.frame), by rw [result, hm']; exact hv⟩
 
 private theorem refine_mixed (p : gejTy.Sem) (q : geTy.Sem) (v : Nat × Gej)
     (h : v = Secp.gejGeAddEx (CurveJet.jacobian p) (CurveJet.affine q)) :
@@ -925,7 +577,7 @@ private def afterNeg (mix : Bool) : Addr := if mix then 0x12880 else 0x1281c
 private def afterSum (mix : Bool) : Addr := if mix then 0x128b4 else 0x12850
 private def afterZero (mix : Bool) : Addr := if mix then 0x128bc else 0x12858
 
-private theorem equiv_start (mix : Bool) (s0 sf : ArmState) (hp : Entry text_program (Kind.equiv mix).pc s0)
+private theorem equiv_start (mix : Bool) (s0 sf : ArmState) (hp : Entry text_program (Mode.equiv mix).pc s0)
     (h_run : sf = run 6 s0) :
     Start (.equiv mix) s0 sf entry_r4s_gej_negate ∧ reg 19 sf = reg 1 s0 ∧
     reg 30 sf = afterNeg mix ∧ reg 0 sf = reg 0 s0 ∧ reg 1 sf = sp (.equiv mix) s0 := by
@@ -966,9 +618,9 @@ private theorem equiv_test (mix : Bool) (s0 sf : ArmState) (hp : Entry text_prog
 private theorem equiv_exit (s0 sf : ArmState) (hp : Pre (.equiv mix) e)
     (hs : Ctx (.equiv mix) e s0 (afterZero mix)) (h_run : sf = run 4 s0) :
     Pop (.equiv mix) e s0 sf (reg 30 e) ∧ sf.mem = s0.mem ∧ reg 0 sf = reg 0 s0 := by
-  obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := hs.entry; have sv := hs.save.read hp
+  obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := hs.entry; have sv := read_saved hs.save hp
   cases mix <;> simp (config := {decide := true}) only [afterZero, Pop, reg, read_pc, read_err, saved_eq, ← hs.sp,
-    Kind.saves, Kind.locals, off, BitVec.ofNat_eq_ofNat, Nat.reduceAdd, Nat.reduceSub, BitVec.add_assoc,
+    Mode.saves, Mode.locals, off, BitVec.ofNat_eq_ofNat, Nat.reduceAdd, Nat.reduceSub, BitVec.add_assoc,
     BitVec.reduceAdd, ↓reduceIte] at h_s0_pc h_s0_err sv ⊢
   all_goals
     sym_n 4; case h_s3_sp_aligned => exact sp_aligned_add h_s2_sp_aligned _ (by decide)
@@ -999,7 +651,7 @@ private theorem equiv_neg (hp : Pre (.equiv mix) e) (hr : s = run 224 e) :
   obtain ⟨post, hv, _⟩ := Secp256k1Curve.r4s_gej_negate_correct u s hu hr
   have hc := unary_change (d := tmp (.equiv mix) 0) post.frame hs.sp hd (by cases mix <;> decide) (by decide)
   have h := hs.call hp hs.entry (fun _ _ => rfl) post.returns hc (by unfold Writable; cases mix <;> decide)
-  rw [lr] at h; rw [Secp256k1Curve.output, hd, hs.frame.left hp hx] at hv
+  rw [lr] at h; rw [Secp256k1Curve.output, hd, Frame.left hs.frame hp hx] at hv
   exact ⟨h, (post.returns.2.2.2 _ (by decide)).trans h19, hv⟩
 
 private theorem tmp_eq (k : Kind) (e : ArmState) (i : Nat) : addr k e (tmp k i) = sp k e + off (32*i) := by
@@ -1031,7 +683,7 @@ private theorem equiv_prepare (hp : Pre (.equiv mix) e) (hs : Ctx (.equiv mix) e
   have eq (i : Nat) (hi : i < 3) : word u.mem (addr (.equiv mix) e (tmp (.equiv mix) i)) =
       word s.mem (addr (.equiv mix) e (tmp (.equiv mix) i)) := by
     have va : Fits (.equiv mix) (tmp (.equiv mix) i) 32 :=
-      ⟨by decide, by change _ + 32*i + 32 ≤ _; simp only [size, Kind.depth, Kind.locals]; omega⟩
+      ⟨by decide, by change _ + 32*i + 32 ≤ _; simp only [size, Mode.depth, Mode.locals]; omega⟩
     exact sub_word (hp.sub va).ha (same _ _ (hp.distinct va hw (.inr (.inl (by change _ + 32*i + 32 ≤ _ + 32*3; omega)))))
   simp only [tmp_eq, off, BitVec.ofNat_eq_ofNat] at eq
   have h0 := eq 0 (by decide); rw [show BitVec.ofNat 64 (32*0) = 0#64 by rfl, BitVec.add_zero] at h0
@@ -1106,7 +758,7 @@ private theorem equiv_correct (hp : Pre (.equiv mix) e) (hr : t = run (equivStep
   rw [equivSteps, show ∀ n : Nat, n+293 = 224+13+n+2+50+4 by intro n; omega, run_plus,
     run_plus _ 50, run_plus (224+13+_) 2, run_plus (224+13), run_plus 224] at hr
   obtain ⟨pop, hm, hx⟩ := equiv_exit _ _ hp hs hr; obtain ⟨hpc, err, pg, regs⟩ := pop.restore hs hp
-  exact ⟨post hp ⟨err, hpc, pg, regs⟩ (by unfold Frame; rw [hm]; exact hs.frame), hx.trans hv⟩
+  exact ⟨post hp ⟨err, hpc, pg, regs⟩ (by unfold Frame Secp256k1Curve.Calls.Frame; rw [hm]; exact hs.frame), hx.trans hv⟩
 
 private theorem refine_equiv (p q : gejTy.Sem) :
     CoreJet.eval (.curve .gejEquiv) (pair p q) =
@@ -1150,8 +802,8 @@ private theorem witness (k : Kind) (x y z u v w : Limbs) :
       have sub := slice (p := rodata_base) (n := rodata_size) (by decide) i 1 (by decide) hi
       rw [hm, put_frame (mem_separate'_of_mem_separate'_of_mem_subset' (by decide) sub),
         put_frame (mem_separate'_of_mem_separate'_of_mem_subset' (by decide) sub)],
-    fun i => by cases i <;> simp only [base, reg, stack, h0, h1, h2, hsp] <;> cases k using Kind.each <;> decide,
-    fun i j => by cases i <;> cases j <;> simp only [base, reg, stack, h0, h1, h2, hsp] <;> cases k using Kind.each <;> decide⟩,
+    fun i => by cases i <;> simp only [base, binary_dest, reg, stack, h0, h1, h2, hsp] <;> cases k using Kind.each <;> decide,
+    fun i j => by cases i <;> cases j <;> simp only [base, binary_dest, reg, stack, h0, h1, h2, hsp] <;> cases k using Kind.each <;> decide⟩,
     ?_, ?_⟩
   · have h := put_read (p := 0x30000#64) (by decide) x y z (put 0x40000#64 u v w rodataMem)
     simp only [memory_rules] at hm; simp only [input, reg, h0, word, point, affine, load, hm] at h ⊢; exact h
@@ -1160,19 +812,14 @@ private theorem witness (k : Kind) (x y z u v w : Limbs) :
       sub_word hp.ha (by simp only [memory_rules] at hm; rw [hm, put_frame hp])
     rw [second, reg, h1, point, affine, same _ (by decide), same _ (by decide), same _ (by decide)]; exact h
 
-theorem r4s_gej_add_pre_satisfiable (x y z u v w : Limbs) :
-    ∃ e, Pre .add e ∧ input e = triple x y z ∧ second e = triple u v w := witness _ x y z u v w
+private theorem affine_witness (k : Kind) (x y z u v : Limbs) :
+    ∃ e, Pre k e ∧ input e = triple x y z ∧ affineRhs e = (val u, val v) := by
+  obtain ⟨e, hp, ha, hb⟩ := witness k x y z u v z; exact ⟨e, hp, ha, congrArg Prod.fst hb⟩
 
-theorem r4s_gej_add_ge_pre_satisfiable (x y z u v : Limbs) :
-    ∃ e, Pre .mixed e ∧ input e = triple x y z ∧ affineRhs e = (val u, val v) := by
-  obtain ⟨e, hp, ha, hb⟩ := witness .mixed x y z u v z; exact ⟨e, hp, ha, congrArg Prod.fst hb⟩
-
-theorem r4s_gej_equiv_pre_satisfiable (x y z u v w : Limbs) :
-    ∃ e, Pre (.equiv false) e ∧ input e = triple x y z ∧ second e = triple u v w := witness _ x y z u v w
-
-theorem r4s_gej_ge_equiv_pre_satisfiable (x y z u v : Limbs) :
-    ∃ e, Pre (.equiv true) e ∧ input e = triple x y z ∧ affineRhs e = (val u, val v) := by
-  obtain ⟨e, hp, ha, hb⟩ := witness (.equiv true) x y z u v z; exact ⟨e, hp, ha, congrArg Prod.fst hb⟩
+specialize_theorem r4s_gej_add_pre_satisfiable := witness .add
+specialize_theorem r4s_gej_add_ge_pre_satisfiable := affine_witness .mixed
+specialize_theorem r4s_gej_equiv_pre_satisfiable := witness (.equiv false)
+specialize_theorem r4s_gej_ge_equiv_pre_satisfiable := affine_witness (.equiv true)
 
 private def inner (k : Kind) (p q : Gej) :=
   steps (match k with | .equiv _ => Secp.gejNegate (normGej p) | _ => p) (if k.rhs = 64 then (q.1, 1) else q)

@@ -96,13 +96,10 @@ private theorem Frame.of_regs {e s s' : ArmState} (h : Frame e s)
     fun n addr hsep => by simpa only [memory_rules, hmem] using hmem0 n addr hsep⟩
 
 private theorem Frame.w_pc {e s : ArmState} (h : Frame e s) (v : BitVec 64) : Frame e (w .PC v s) := by
-  obtain ⟨hprog, herr, halign, hsp, hregs, hsaved, hmem⟩ := h
-  refine ⟨by rw [w_program, hprog], by rw [r_of_w_different (by decide), herr],
-    by rw [CheckSPAlignment_w_different_eq (by decide)]; exact halign,
-    by rw [r_of_w_different (by decide), hsp], fun f hf => ?_,
-    by simpa only [read_mem_bytes_of_w] using hsaved,
-    fun n addr hsep => by rw [read_mem_bytes_of_w]; exact hmem n addr hsep⟩
-  rw [r_of_w_different, hregs f hf]; rintro rfl; exact hf (by decide)
+  refine h.of_regs (by rw [w_program]; exact h.program) (by rw [r_of_w_different (by decide)]; exact h.err)
+    (by rw [CheckSPAlignment_w_different_eq (by decide)]; exact h.sp_aligned)
+    (by rw [r_of_w_different (by decide)]) (fun f hf => ?_) (by simp [state_simp_rules])
+  rw [r_of_w_different]; rintro rfl; exact hf (by decide)
 
 /-! ## Prologue and Loop 1 -/
 
@@ -211,12 +208,11 @@ private theorem loop1_iter {e s : ArmState} (he : CompressPre e) {i : Nat} (hi :
   · subst hji; rw [ring_slot_same, hfr.be32 (he.separate.get 1 2) j hi]
   · rw [ring_slot_other _ _ hF j i (by omega) hi hji]; exact hring j (by omega)
 
-private theorem loop1_all {e s : ArmState} (he : CompressPre e) (h : Loop1At e s 0) :
-    ∀ n ≤ 16, Loop1At e (run (13 * n) s) n
-  | 0, _ => h
-  | n + 1, hn => by
-    rw [show 13 * (n + 1) = 13 * n + 13 by omega, run_plus]
-    exact loop1_iter he (by omega) (loop1_all he h n (by omega))
+private theorem run_loop {s : ArmState} {steps count : Nat} (inv : ArmState → Nat → Prop)
+    (start : inv s 0) (next : ∀ {i t}, i < count → inv t i → inv (run steps t) (i+1)) :
+    ∀ i ≤ count, inv (run (steps * i) s) i
+  | 0, _ => start
+  | i + 1, hi => by rw [Nat.mul_succ, run_plus]; exact next hi (run_loop inv start next i (by omega))
 
 /-! ## Middle and Loop 2 -/
 
@@ -379,13 +375,12 @@ private theorem loop2_iter {e s : ArmState} (he : CompressPre e) {t : Nat} (ht :
   · rw [read_mem_bytes_of_w]; simp only [memory_rules, bmem] at hring ⊢
     rw [ring_store _ _ hF t _ R hring j hj]; rfl
 
-private theorem loop2_all {e s : ArmState} (he : CompressPre e) {H : Hash256} {R : Nat → BitVec 32}
+private theorem rounds {e s : ArmState} (he : CompressPre e) {H : Hash256} {R : Nat → BitVec 32}
     (h : Loop2At e s 0 H R) :
-    ∀ n ≤ 64, Loop2At e (run (52 * n) s) n (ringLoop n H R).1 (ringLoop n H R).2
-  | 0, _ => h
-  | n + 1, hn => by
-    rw [show 52 * (n + 1) = 52 * n + 52 by omega, run_plus]
-    exact loop2_iter he (by omega) (loop2_all he h n (by omega))
+    Loop2At e (run (52 * 64) s) 64 (ringLoop 64 H R).1 (ringLoop 64 H R).2 :=
+  run_loop (steps := 52) (count := 64)
+    (fun t i => Loop2At e t i (ringLoop i H R).1 (ringLoop i H R).2)
+    h (fun ht h => loop2_iter he ht h) 64 (by decide)
 
 /-! ## Epilogue and full call -/
 
@@ -446,15 +441,14 @@ private theorem compress_full (s0 sf : ArmState) (h_pre : CompressPre s0)
     read_mem_bytes 32 (r (.GPR 0) s0) sf =
       le_bytes (SHA256.compress (state_at (r (.GPR 0) s0) s0) (block_at (r (.GPR 1) s0) s0)) ∧
     read_pc sf = r (.GPR 30) s0 ∧
-    REGS_UNCHANGED_EXCEPT [.GPR 1, .GPR 2, .GPR 3, .GPR 4, .GPR 5, .GPR 6, .GPR 7, .GPR 8,
-      .GPR 9, .GPR 10, .GPR 11, .GPR 12, .GPR 13, .GPR 14, .GPR 15, .GPR 16, .GPR 17,
-      .FLAG .N, .FLAG .Z, .FLAG .C, .FLAG .V, .PC] (sf, s0) ∧
+    (∀ f, f ∉ compress_clobbers → r f sf = r f s0) ∧
     MEM_UNCHANGED_EXCEPT [(r (.GPR 0) s0, 32), (r (.GPR 31) s0 - 160#64, 160)] (sf, s0) := by
   have hsplit : run 3586 s0 = run 20 (run (52 * 64) (run 16 (run (13 * 16) (run 14 s0)))) := by
     rw [← run_plus, ← run_plus, ← run_plus, ← run_plus]
   rw [hsplit] at h_run; subst h_run
-  have h4 := loop2_all h_pre (middle h_pre (loop1_all h_pre (prologue s0 _ h_pre rfl) 16
-    (by decide))) 64 (by decide)
+  have loaded := run_loop (steps := 13) (count := 16) (Loop1At s0)
+    (prologue s0 _ h_pre rfl) (fun hi h => loop1_iter h_pre hi h) 16 (by decide)
+  have h4 := rounds h_pre (middle h_pre loaded)
   generalize run (52 * 64) (run 16 (run (13 * 16) (run 14 s0))) = s at h4 ⊢
   obtain ⟨hfr, hpc, -, -, -, hh0, hst, h16, -⟩ := h4
   obtain ⟨herr, hprog, hpc', h19, h20, h21, h22, h23, h24, h25, h26, h27, h28, h29, h30, hsp,
@@ -474,9 +468,7 @@ private theorem compress_full (s0 sf : ArmState) (h_pre : CompressPre s0)
       (S.w5 + H.w5) (S.w6 + H.w6) (S.w7 + H.w7)
     simp only [SimplicityBin.SHA256.state_at, memory_rules, hmem, epi_mem, r0, r1, r2, r3, r4, r5,
       r6, r7, SHA256.addState]
-    simp only [BitVec.add_comm S.w0, BitVec.add_comm S.w1, BitVec.add_comm S.w2,
-      BitVec.add_comm S.w3, BitVec.add_comm S.w4, BitVec.add_comm S.w5, BitVec.add_comm S.w6,
-      BitVec.add_comm S.w7]
+    simp only [BitVec.add_comm]
   refine ⟨hprog, herr, hout, ?_, hpc', fun f hf => ?_, fun n addr hsep => ?_⟩
   · simp only [BitVec.ofNat_eq_ofNat]
     rw [← hout]; simp only [memory_rules, le_bytes, SimplicityBin.SHA256.state_at]
@@ -500,9 +492,7 @@ theorem compress_machine_code_correct (s0 sf : ArmState) (h_pre : CompressPre s0
     read_mem_bytes 32 (r (.GPR 0) s0) sf =
       le_bytes (SHA256.compress (state_at (r (.GPR 0) s0) s0) (block_at (r (.GPR 1) s0) s0)) ∧
     read_pc sf = r (.GPR 30) s0 ∧
-    REGS_UNCHANGED_EXCEPT [.GPR 1, .GPR 2, .GPR 3, .GPR 4, .GPR 5, .GPR 6, .GPR 7, .GPR 8,
-      .GPR 9, .GPR 10, .GPR 11, .GPR 12, .GPR 13, .GPR 14, .GPR 15, .GPR 16, .GPR 17,
-      .FLAG .N, .FLAG .Z, .FLAG .C, .FLAG .V, .PC] (sf, s0) ∧
+    (∀ f, f ∉ compress_clobbers → r f sf = r f s0) ∧
     MEM_UNCHANGED_EXCEPT [(r (.GPR 0) s0, 32), (r (.GPR 31) s0 - 160#64, 160)] (sf, s0) :=
   (compress_full s0 sf h_pre h_run).2
 
