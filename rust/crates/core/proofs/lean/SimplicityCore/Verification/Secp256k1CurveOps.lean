@@ -56,7 +56,8 @@ theorem on_curve_refines (a : Jacobian) : on_curve a = ok (gejIsOnCurve (xyz a))
   · step*; simp only [*, halves_val, and_self]
 
 @[scoped step] theorem normalize_spec (a : Jacobian) : jets.secp256k1_curve.normalize a ⦃ fun p => optXY p = gejNormalize (xyz a) ⦄ := by
-  rcases a with ⟨p, z⟩; unfold jets.secp256k1_curve.normalize; simp only [uncurry, equal_refines, zero_val, bind_tc_ok, gejNormalize, gejIsInfinity, xyz]
+  rcases a with ⟨p, z⟩; unfold jets.secp256k1_curve.normalize
+  simp only [uncurry, equal_refines, zero_val, bind_tc_ok, gejNormalize, gejIsInfinity, xyz]
   split <;> step* <;> simp only [*, optXY]
 
 theorem decompress_spec (odd : Bool) (x : Limbs) : decompress odd x ⦃ fun p => optXY p = Simplicity.Secp.liftX odd (limbsVal x) ⦄ := by

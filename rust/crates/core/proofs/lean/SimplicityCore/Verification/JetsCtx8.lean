@@ -24,7 +24,8 @@ private def byteCells (xs : Bytes) := xs.flatMap fun x => encode ((Ty.wordEquiv 
 private theorem byteCells_length (xs : Bytes) : (byteCells xs).length = 8 * xs.length := by
   induction xs with
   | nil => rfl
-  | cons _ _ ih => rw [byteCells, List.flatMap_cons, List.length_append, encode_length, Ty.word_bitSize]; unfold byteCells at ih; rw [ih, List.length_cons]; omega
+  | cons _ _ ih => rw [byteCells, List.flatMap_cons, List.length_append, encode_length, Ty.word_bitSize]; unfold byteCells at ih; rw [ih,
+      List.length_cons]; omega
 
 private theorem encode_word (k : Nat) (x : (byteWord k).Sem) : encode x = byteCells (wordBytes k x) := by
   induction k with
@@ -172,7 +173,8 @@ private theorem add_buffer_refines (k : Nat) (xs : Bytes) (hx : xs.length < 2^k)
     obtain ⟨width, q, half, hw, hq, hd, hq', hd'⟩ := advance k p n hn (by omega)
     have hc := hin.append_left; have ht := hin.append_right
     have hlen : (chunkCells k xs).length = 1 + 8 * 2^k := by
-      unfold chunkCells; split <;> simp only [List.length_append, List.length_singleton, byteCells_length, List.length_take, List.length_replicate]; omega
+      unfold chunkCells
+      split <;> simp only [List.length_append, List.length_singleton, byteCells_length, List.length_take, List.length_replicate]; omega
     rw [hlen, ← Nat.add_assoc, ← hp', ← hq'] at ht
     have hi := fun {c t} (m : Matches c t) =>
       ih (remaining k xs) (by rw [remaining_length _ _ hx]; exact Nat.mod_lt _ (Nat.two_pow_pos _)) half hd' m (by omega) ht
@@ -187,8 +189,10 @@ private theorem add_buffer_refines (k : Nat) (xs : Bytes) (hx : xs.length < 2^k)
       have he := Simplicity.ctx8Add_append s (xs.take (2^k)) (xs.drop (2^k)); rw [List.take_append_drop] at he
       rw [he]; simp only [remaining, if_pos h] at hi
       cases ht' : ctx8Add s (xs.take (2^k)) <;> rw [ht'] at ha
-      · obtain ⟨_, he⟩ := ha; simp only [hbit, ↓reduceIte, show ((1#u8 : Std.U8) != 0#u8) = true by decide, he, bind_tc_ok, uncurry]; exact ⟨_, rfl⟩
-      · obtain ⟨_, he, m⟩ := ha; simp only [hbit, ↓reduceIte, show ((1#u8 : Std.U8) != 0#u8) = true by decide, he, bind_tc_ok, uncurry, Option.bind_some]; exact hi m
+      · obtain ⟨_, he⟩ := ha; simp only [hbit, ↓reduceIte, show ((1#u8 : Std.U8) != 0#u8) = true by decide, he, bind_tc_ok, uncurry]
+        exact ⟨_, rfl⟩
+      · obtain ⟨_, he, m⟩ := ha
+        simp only [hbit, ↓reduceIte, show ((1#u8 : Std.U8) != 0#u8) = true by decide, he, bind_tc_ok, uncurry, Option.bind_some]; exact hi m
     · rename_i h; have hbit := hc 0 (by simp) false rfl; simp only [Nat.add_zero] at hbit
       simp only [remaining, if_neg h] at hi
       simp only [hbit, Bool.false_eq_true, ↓reduceIte, show ((0#u8 : Std.U8) != 0#u8) = false by decide]; exact hi hm
@@ -207,7 +211,8 @@ theorem read_ctx8_refines (x : ctx8Ty.Sem)
   have hh := ht.append_right; rw [encode_length, Ty.word_bitSize, show p.val + 2^6 = q.val by omega] at hh
   obtain ⟨state, he, hd⟩ := read_u32s_8_of_match (r := q) (by omega) hh
   let n : Std.U64 := ⟨(Ty.wordEquiv 6).toFun blocks⟩
-  have hw : jets.word.read_uint cells p 64#u32 = ok (.Ok n) := read_uint_refines .w64 blocks (r := p) (by change p.val + 64 ≤ _; omega) ht.append_left
+  have hw : jets.word.read_uint cells p 64#u32 = ok (.Ok n) :=
+    read_uint_refines .w64 blocks (r := p) (by change p.val + 64 ≤ _; omega) ht.append_left
   have h55 : (1#u64 <<< 55#i32) = ok (36028797018963968#u64) := rfl
   simp only [read_ctx8, hp, hw, h55, hq, he, bind_tc_ok, ctx8Decode]
   by_cases h : n ≥ 36028797018963968#u64
@@ -243,7 +248,8 @@ private theorem write_chunk_refines (block : Array Std.U8 64#usize) (off n : Std
     ∃ dst, write_chunk cells w block off n = ok (core.result.Result.Ok (), dst) ∧
       Written cells dst w.val (8 * xs.length) (byteCells xs) := by
   induction xs generalizing cells w off n with
-  | nil => have hz : n = 0#u32 := UScalar.eq_of_val_eq hn; unfold write_chunk write_chunk_loop; rw [loop.eq_def, hz]; exact ⟨cells, rfl, rfl, .nil _ _, fun _ _ => rfl⟩
+  | nil => have hz : n = 0#u32 := UScalar.eq_of_val_eq hn; unfold write_chunk write_chunk_loop; rw [loop.eq_def,
+      hz]; exact ⟨cells, rfl, rfl, .nil _ _, fun _ _ => rfl⟩
   | cons x xs ih =>
     rw [List.length_cons] at hn hw hx
     have hlen := congrArg List.length hx; simp only [List.length_take, List.length_drop, toBytesList_length, List.length_cons] at hlen
@@ -257,7 +263,8 @@ private theorem write_chunk_refines (block : Array Std.U8 64#usize) (off n : Std
     have hb := congrArg (fun l => l[0]?) hx
     simp only [List.getElem?_take_of_lt (Nat.zero_lt_succ _), List.getElem?_drop, Nat.add_zero, toBytesList,
       List.getElem?_map, ← hc, List.getElem?_eq_getElem hidx, Option.map_some, List.getElem?_cons_zero, Option.some.injEq] at hb
-    obtain ⟨mid, hmid, hl, hm, hf⟩ := write_uint_refines .w8 (UScalar.cast .U64 y) (cells := cells) (w := w) (by change w.val + 8 ≤ _; omega)
+    obtain ⟨mid, hmid, hl, hm,
+      hf⟩ := write_uint_refines .w8 (UScalar.cast .U64 y) (cells := cells) (w := w) (by change w.val + 8 ≤ _; omega)
     rw [show width .w8 = 8#u32 by rfl] at hmid
     change CellsMatch mid w.val (encode ((Ty.wordEquiv 3).invFun ((UScalar.cast .U64 y).bv.setWidth 8))) at hm
     rw [show (UScalar.cast .U64 y).bv.setWidth 8 = x by change (y.bv.setWidth 64).setWidth 8 = _; simpa using (show y.bv = x from hb)] at hm
@@ -342,12 +349,14 @@ private theorem write_buffer (k : Nat) (off n : Std.U32) (hn : n.val = chunkSize
       have hbound : off.val + 2^k ≤ s.pending.length := by rw [hx, List.length_drop] at h; have := Nat.two_pow_pos k; omega
       obtain ⟨j, hj, hj'⟩ := wrapping_add_no_wrap (x := off) (y := n) (by have := hm.valid.1; rw [u32_max_eq]; omega)
       obtain ⟨mid', he', hb⟩ := write_chunk_refines (cells := mid) (w := p) ctx.block off n (xs.take (2^k)) (by omega) (by
-        rw [ht, hm.block, List.drop_append_of_le_length (by omega), hx, List.take_append_of_le_length (by rw [List.length_drop]; omega)]) (by omega)
+        rw [ht, hm.block,
+            List.drop_append_of_le_length (by omega), hx, List.take_append_of_le_length (by rw [List.length_drop]; omega)]) (by omega)
       rw [ht] at hb; have hl' := hb.len
       obtain ⟨dst, hr, hw'⟩ := ih (cells := mid') (w := q) j half hd' (remaining k xs)
         (by rw [remaining, if_pos h, hx, List.drop_drop, hj', hn]) hrem (by rwa [hl', hl])
       change jets.write_bit cells w 1#u8 = _ at he; simp only [he, he', hj, bind_tc_ok, uncurry]
-      exact ⟨dst, hr, (Written.append ⟨hl, hc, hf⟩ hb hp' rfl).append hw' (by omega) (by rw [List.length_append, byteCells_length, ht]; rfl)⟩
+      exact ⟨dst, hr,
+        (Written.append ⟨hl, hc, hf⟩ hb hp' rfl).append hw' (by omega) (by rw [List.length_append, byteCells_length, ht]; rfl)⟩
     · simp only [if_neg h]
       obtain ⟨mid, he, hl, hc, hf⟩ := write_bit_of_bool (cells := cells) (w := w) false (by omega)
       obtain ⟨dst, hr, hw'⟩ := ih (cells := mid) (w := q) off half hd' (remaining k xs)

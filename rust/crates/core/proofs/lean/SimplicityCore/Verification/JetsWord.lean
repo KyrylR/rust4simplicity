@@ -30,7 +30,8 @@ private theorem mask_eq (v : BitWidth) : width_mask (width v) = ok (widen (v := 
 inductive OutputMatches (v : BitWidth) : Output → {B : Ty} → B.Sem → Prop where
   | bit (b : Bool) : OutputMatches v (.Bit b) (Simplicity.CoreJet.ofBit b)
   | word (x : Std.U64) : OutputMatches v (.Word x) (v.write (x.bv.setWidth v.bits))
-  | tagged (b : Bool) (x : Std.U64) : OutputMatches v (.Tagged b x) (B := v.tagged) (Simplicity.CoreJet.ofBit b, v.write (x.bv.setWidth v.bits))
+  | tagged (b : Bool) (x : Std.U64) : OutputMatches v (.Tagged b x) (B := v.tagged) (Simplicity.CoreJet.ofBit b,
+    v.write (x.bv.setWidth v.bits))
   | pair (x y : Std.U64) : OutputMatches v (.Pair x y) (B := v.pair) (v.write (x.bv.setWidth v.bits), v.write (y.bv.setWidth v.bits))
   | lock (b : Bool) (x : Std.U64) (hv : v = .w32) : OutputMatches v (.Tagged b x) (B := lockTy)
       (if b then .inr (BitWidth.w32.write (x.bv.setWidth 32)) else .inl (BitWidth.w32.write (x.bv.setWidth 32)))
@@ -51,10 +52,12 @@ private theorem pair_result (x y : Std.U64) {hi lo : Nat} (hx : x.val = hi) (hy 
     BitVec.eq_of_toNat_eq (by rw [BitVec.toNat_setWidth, UScalar.bv_toNat, hy, BitVec.toNat_ofNat])
   subst hi; unfold WordJet.limbs; rw [← UScalar.bv_toNat x, BitVec.ofNat_toNat, ← h]; exact ⟨_, rfl, .pair x y⟩
 
-theorem add_refines (x y : v.Vec) (c : Bool) : Computes v (jets.word.add (widen (v := v) (~~~0)) (widen x) (widen y) c) (WordJet.sum v c x y) := by
+theorem add_refines (x y : v.Vec) (c : Bool) :
+    Computes v (jets.word.add (widen (v := v) (~~~0)) (widen x) (widen y) c) (WordJet.sum v c x y) := by
   let a := widen x; let b := widen y; let k : Std.U64 := ⟨BitVec.ofNat _ c.toNat⟩
   have hc : (if c then ok 1#u64 else ok 0#u64) = ok k := by cases c <;> rfl
-  have hf : ((⟨(widen (v := v) (~~~0)).bv - b.bv⟩ : Std.U64) < a ∨ (⟨(widen (v := v) (~~~0)).bv - k.bv⟩ : Std.U64) < (⟨a.bv + b.bv⟩ : Std.U64)) ↔
+  have hf : ((⟨(widen (v := v) (~~~0)).bv - b.bv⟩ : Std.U64) < a ∨
+      (⟨(widen (v := v) (~~~0)).bv - k.bv⟩ : Std.U64) < (⟨a.bv + b.bv⟩ : Std.U64)) ↔
       2^v.bits ≤ x.toNat + y.toNat + c.toNat := by
     have hx := x.isLt; have hy := y.isLt; have hv : 2^v.bits ≤ 2^64 := Nat.pow_le_pow_right (by decide) (bits_le v)
     have h1 : 1 < 2^v.bits := by cases v <;> decide
@@ -63,13 +66,15 @@ theorem add_refines (x y : v.Vec) (c : Bool) : Computes v (jets.word.add (widen 
     have hk : k.val = c.toNat % 2^64 := rfl
     simp only [UScalar.lt_equiv, u64_sub_val, u64_add_val, hm, widen_val, a, b, hk]; omega
   have h : (a.bv + b.bv + k.bv).setWidth v.bits = x + y + BitVec.ofNat _ c.toNat := by
-    simp only [a, b, BitVec.setWidth_add _ _ (bits_le v), narrow_widen, show k.bv.setWidth v.bits = BitVec.ofNat _ c.toNat from BitVec.setWidth_ofNat_of_le (bits_le v) _]
+    simp only [a, b, BitVec.setWidth_add _ _ (bits_le v), narrow_widen,
+        show k.bv.setWidth v.bits = BitVec.ofNat _ c.toNat from BitVec.setWidth_ofNat_of_le (bits_le v) _]
   simp only [jets.word.add, u64_wrap_add, u64_wrap_sub, hc, bind_tc_ok, less, WordJet.sum]
   dsimp only [a, b] at hf h; simp only [← hf, ← h]
   split <;> rename_i ht <;> simp only [bind_tc_ok, ht, true_or, false_or, decide_true] <;> exact ⟨_, rfl, .tagged _ _⟩
 
 private theorem narrow_sub (a b : BitVec 64) : (a - b).setWidth v.bits = a.setWidth v.bits - b.setWidth v.bits := by
-  simp only [BitVec.sub_eq_add_neg, BitVec.neg_eq_not_add, BitVec.setWidth_add _ _ (bits_le v), BitVec.setWidth_not (bits_le v), BitVec.setWidth_ofNat_of_le (bits_le v)]
+  simp only [BitVec.sub_eq_add_neg, BitVec.neg_eq_not_add, BitVec.setWidth_add _ _ (bits_le v), BitVec.setWidth_not (bits_le v),
+      BitVec.setWidth_ofNat_of_le (bits_le v)]
 
 theorem subtract_refines (x y : v.Vec) (c : Bool) : Computes v (subtract (widen x) (widen y) c) (WordJet.difference v c x y) := by
   let a := widen x; let b := widen y; let k : Std.U64 := ⟨BitVec.ofNat _ c.toNat⟩
@@ -79,7 +84,8 @@ theorem subtract_refines (x y : v.Vec) (c : Bool) : Computes v (subtract (widen 
     have hk : k.val = c.toNat % 2^64 := rfl
     simp only [UScalar.lt_equiv, u64_sub_val, widen_val, hk] at hx hy ⊢; omega
   have h : (a.bv - b.bv - k.bv).setWidth v.bits = x - y - BitVec.ofNat _ c.toNat := by
-    simp only [a, b, narrow_sub, narrow_widen, show k.bv.setWidth v.bits = BitVec.ofNat _ c.toNat from BitVec.setWidth_ofNat_of_le (bits_le v) _]
+    simp only [a, b, narrow_sub, narrow_widen,
+        show k.bv.setWidth v.bits = BitVec.ofNat _ c.toNat from BitVec.setWidth_ofNat_of_le (bits_le v) _]
   simp only [subtract, u64_wrap_sub, hc, bind_tc_ok, less, WordJet.difference]
   dsimp only [a, b] at h; simp only [← hf, ← h]
   split <;> rename_i ht <;> simp only [bind_tc_ok, ht, true_or, false_or, decide_true] <;> exact ⟨_, rfl, .tagged _ _⟩
@@ -98,11 +104,13 @@ private theorem carry_add (x y : Std.U64) :
   · rename_i h; change r.val < x.val at h; exact ⟨_, rfl, by change _ = 1 * 2^64 + r.val; omega⟩
   · rename_i h; change ¬r.val < x.val at h; exact ⟨_, rfl, by change _ = 0 * 2^64 + r.val; omega⟩
 
-theorem multiply_refines (x y z t : v.Vec) : Computes v (multiply (width v) (widen x) (widen y) (widen z) (widen t)) (WordJet.product v x y z t) := by
+theorem multiply_refines (x y z t : v.Vec) :
+    Computes v (multiply (width v) (widen x) (widen y) (widen z) (widen t)) (WordJet.product v x y z t) := by
   by_cases h : v = .w64
   · subst v; obtain ⟨hi, lo, hp, he⟩ := mul_u64_wide_refines (widen x) (widen y)
     obtain ⟨c, hc, hc'⟩ := carry_add lo (widen z); obtain ⟨d, hd, hd'⟩ := carry_add ⟨lo.bv + (widen z).bv⟩ (widen t)
-    simp only [show width .w64 = 64#u32 from rfl, multiply, le_refl, ↓reduceIte, hp, bind_tc_ok, uncurry, u64_wrap_add, hc, hd, WordJet.product]
+    simp only [show width .w64 = 64#u32 from rfl, multiply, le_refl, ↓reduceIte, hp, bind_tc_ok, uncurry, u64_wrap_add, hc, hd,
+        WordJet.product]
     have bound := product_bound _ _ _ _ (2^64) (widen x).hBounds (widen y).hBounds (widen z).hBounds (widen t).hBounds
     have hlt : (⟨lo.bv + (widen z).bv + (widen t).bv⟩ : Std.U64).val < 2^64 := UScalar.hBounds _
     simp only [u64_add_val, widen_val] at hc' hd' he bound hlt
@@ -114,10 +122,12 @@ theorem multiply_refines (x y z t : v.Vec) : Computes v (multiply (width v) (wid
     let p : Std.U64 := ⟨(widen x).bv * (widen y).bv + (widen z).bv + (widen t).bv⟩
     have hp : p.val = x.toNat*y.toNat + z.toNat + t.toNat := by
       have h32 : 2^v.bits ≤ 2^32 := Nat.pow_le_pow_right (by decide) hv
-      have hb := product_bound x.toNat y.toNat z.toNat t.toNat (2^32) (x.isLt.trans_le h32) (y.isLt.trans_le h32) (z.isLt.trans_le h32) (t.isLt.trans_le h32)
+      have hb := product_bound x.toNat y.toNat z.toNat t.toNat (2^32) (x.isLt.trans_le h32) (y.isLt.trans_le h32) (z.isLt.trans_le h32)
+        (t.isLt.trans_le h32)
       change ((widen x).bv * (widen y).bv + (widen z).bv + (widen t).bv).toNat = _
       simp only [BitVec.toNat_add, BitVec.toNat_mul, UScalar.bv_toNat, widen_val, Nat.mod_add_mod]; exact Nat.mod_eq_of_lt hb
-    exact pair_result _ _ (by change (p.bv >>> v.bits).toNat = _; rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, UScalar.bv_toNat, hp])
+    exact pair_result _ _ (by
+        change (p.bv >>> v.bits).toNat = _; rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, UScalar.bv_toNat, hp])
       (congrArg (· % 2^v.bits) hp)
 
 theorem div_mod_refines (x y : Std.U64) : ∃ q r, div_mod x y = ok (q, r) ∧ q.val = x.val / y.val ∧ r.val = x.val % y.val := by
@@ -134,7 +144,8 @@ private theorem max_eq (x y : v.Vec) : jets.word.max (widen x) (widen y) = ok (w
   simp only [jets.word.max, WordJet.larger, UScalar.lt_equiv, widen_val]; split <;> rfl
 private theorem widen_eq (x y : v.Vec) : decide (widen x = widen y) = (x == y) := by
   rw [Bool.eq_iff_iff]; simp only [decide_eq_true_eq, beq_iff_eq, UScalar.eq_equiv, widen_val, BitVec.toNat_eq]
-private theorem bit_result {a b : Bool} (h : a = b) : Computes v (ok (.Bit a)) (Simplicity.CoreJet.ofBit b) := by subst b; exact ⟨_, rfl, .bit _⟩
+private theorem bit_result {a b : Bool} (h : a = b) : Computes v (ok (.Bit a)) (Simplicity.CoreJet.ofBit b) := by
+  subst b; exact ⟨_, rfl, .bit _⟩
 
 private theorem sequence_flag (x : BitWidth.w32.Vec) : (widen (v := .w32) x &&& 4194304#u64 != 0#u64) = x.getLsbD 22 := by
   rw [Bool.eq_iff_iff, bne_iff_ne, Ne, UScalar.eq_equiv]
@@ -182,15 +193,19 @@ def wordOp : {w : BitWidth} → {i : Inputs} → {B : Ty} → WordJet w i B → 
   | _, _, _, .some _ => .Some
 
 theorem parse_lock_refines (x : BitWidth.w32.Vec) (y z t : BitWidth.w32.Vec) (c : Bool) :
-    Computes .w32 (jets.word.eval .ParseLock (width .w32) c (widenArgs (v := .w32) (x, y, z, t))) (WordJet.parseLock.eval c (x, y, z, t)) := by
+    Computes .w32 (jets.word.eval .ParseLock (width .w32) c (widenArgs (v := .w32) (x, y, z, t)))
+      (WordJet.parseLock.eval c (x, y, z, t)) := by
   simp only [jets.word.eval, widenArgs, uncurry, mask_eq, bind_tc_ok, WordJet.eval]
-  have ht : decide (widen (v := .w32) x ≥ 500000000#u64) = decide (x.toNat ≥ 500000000) := by simp only [ge_iff_le, UScalar.le_equiv, widen_val]; rfl
+  have ht : decide (widen (v := .w32) x ≥ 500000000#u64) = decide (x.toNat ≥ 500000000) := by
+    simp only [ge_iff_le, UScalar.le_equiv, widen_val]; rfl
   refine ⟨_, rfl, ?_⟩; have h := OutputMatches.lock (v := .w32) (decide (x.toNat ≥ 500000000)) (widen (v := .w32) x) rfl
   erw [ht]; simpa only [decide_eq_true_eq, show (widen (v := .w32) x).bv.setWidth 32 = x from narrow_widen (v := .w32) x] using h
 
 theorem parse_sequence_refines (x y z t : BitWidth.w32.Vec) (c : Bool) :
-    Computes .w32 (jets.word.eval .ParseSequence (width .w32) c (widenArgs (v := .w32) (x, y, z, t))) (WordJet.parseSequence.eval c (x, y, z, t)) := by
-  simp only [jets.word.eval, widenArgs, uncurry, mask_eq, bind_tc_ok, WordJet.eval, lift, ge_iff_le, UScalar.le_equiv, widen_val, sequence_flag, show (2147483648#u64).val = 2^31 from rfl]
+    Computes .w32 (jets.word.eval .ParseSequence (width .w32) c (widenArgs (v := .w32) (x, y, z, t)))
+      (WordJet.parseSequence.eval c (x, y, z, t)) := by
+  simp only [jets.word.eval, widenArgs, uncurry, mask_eq, bind_tc_ok, WordJet.eval, lift, ge_iff_le, UScalar.le_equiv, widen_val,
+      sequence_flag, show (2147483648#u64).val = 2^31 from rfl]
   split; · exact ⟨_, rfl, .disabled⟩
   · rw [← BitVec.setWidth_setWidth_of_le x (by decide : 16 ≤ 64)]; exact ⟨_, rfl, .sequence _ _⟩
 
@@ -200,7 +215,8 @@ theorem eval_refines {i B} (op : WordJet v i B) (c : Bool) (args : Operands v) :
   rcases args with ⟨x, y, z, t⟩; cases op
   case parseLock => exact parse_lock_refines _ _ _ _ _
   case parseSequence => exact parse_sequence_refines _ _ _ _ _
-  all_goals dsimp only [widenArgs]; simp only [wordOp, jets.word.eval, uncurry, mask_eq, bind_tc_ok, lift, WordJet.eval, less, min_eq, max_eq]
+  all_goals dsimp only [widenArgs]; simp only [wordOp, jets.word.eval, uncurry, mask_eq, bind_tc_ok, lift, WordJet.eval, less, min_eq,
+              max_eq]
   case add | fullAdd => exact add_refines x y c
   case subtract | fullSubtract => exact subtract_refines x y c
   case multiply | fullMultiply => exact multiply_refines x y z t
@@ -229,6 +245,7 @@ theorem eval_refines {i B} (op : WordJet v i B) (c : Bool) (args : Operands v) :
   case low => exact word_result _ (BitVec.setWidth_ofNat_of_le (bits_le v) 0)
   case one w => exact word_result _ (BitVec.setWidth_ofNat_of_le (bits_le w.bit) 1)
   all_goals exact word_result _ (by simp only [UScalar.bv_and, UScalar.bv_xor, UScalar.bv_not, UScalar.bv_or,
-    BitVec.setWidth_and, BitVec.setWidth_or, BitVec.setWidth_xor, BitVec.setWidth_not (show v.bits ≤ UScalarTy.U64.numBits from bits_le v), narrow_widen])
+    BitVec.setWidth_and, BitVec.setWidth_or, BitVec.setWidth_xor, BitVec.setWidth_not (show v.bits ≤ UScalarTy.U64.numBits from bits_le v),
+    narrow_widen])
 
 end SimplicityCore.Verification.Jets

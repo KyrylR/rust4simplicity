@@ -83,7 +83,8 @@ private abbrev Wide := Array Std.U32 16#usize
   WP.exists_imp_spec (let ⟨_, h⟩ := read_u32s_8_total c r; ⟨_, h, trivial⟩)
 @[local step] theorem write_result_total op (x y : U) c w : write_result op x y c w ⦃ fun _ => True ⦄ := by unfold write_result; step*
 
-theorem exec_secp_total (op : jets.catalog.SecpOp) (bits : Std.U32) (cells : Slice Std.U8) (r w : Std.U32) : ∃ p, exec_secp op bits cells r w = ok p :=
+theorem exec_secp_total (op : jets.catalog.SecpOp) (bits : Std.U32) (cells : Slice Std.U8) (r w : Std.U32) :
+    ∃ p, exec_secp op bits cells r w = ok p :=
   let ⟨_, he, _⟩ := WP.spec_imp_exists (show exec_secp op bits cells r w ⦃ fun _ => True ⦄ by unfold exec_secp; step*); ⟨_, he⟩
 
 end Arith
@@ -121,7 +122,9 @@ curve_total split_lambda_total k => split_lambda
 
 @[local step] private theorem wnaf_loop_total (gen sign : Bool) (s : LimbArray) (radix : Std.U32) (out : Digits) (hr : 0 < radix.val) :
     wnaf_loop gen sign s radix out 0#u32 0#usize ⦃ fun _ => True ⦄ := by
-  loop_triv wnaf_loop wnaf_loop.body | (fun (_, _, i) => 129 - i.val); simp only [u32_wrap_add, u32_wrap_sub, bind_tc_ok]; curve_steps <;> scalar_tac
+  loop_triv wnaf_loop wnaf_loop.body | (fun (_, _, i) => 129 - i.val) ;
+    simp only [u32_wrap_add, u32_wrap_sub, bind_tc_ok]
+    curve_steps <;> scalar_tac
 curve_total wnaf_total k gen => wnaf
 
 @[local step] private theorem odd_multiples_loop0_total (d p : Point) (z : LimbArray) (t : Table) (rs : Array LimbArray 8#usize) :

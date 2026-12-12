@@ -6,7 +6,7 @@ import SimplicityCore.Spec.Ty
 import SimplicityCore.Spec.Term
 import SimplicityCore.Spec.StaticAnalysis
 import SimplicityCore.Verification.Types
-import SimplicityCore.Verification.Node
+import SimplicityCore.Verification.NodeArena
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -864,8 +864,10 @@ theorem compute_bounds_into_refines
       | core.result.Result.Err e =>
           e = analysis.AnalysisError.Overflow ∧
           ∃ (i : Fin node_len.val), ¬ BoundsFitU32 (denote i) := by
-  have h1 : ¬ (ty_len > Slice.len tys) := by show ¬ ((Slice.len tys).val < _); rw [Slice.len_val]; exact Nat.not_lt_of_ge hwf.wf_ty.len_le_tys
-  have h2 : ¬ (node_len > Slice.len nodes) := by show ¬ ((Slice.len nodes).val < _); rw [Slice.len_val]; exact Nat.not_lt_of_ge hwf.len_le_nodes
+  have h1 : ¬ (ty_len > Slice.len tys) := by
+    show ¬ ((Slice.len tys).val < _); rw [Slice.len_val]; exact Nat.not_lt_of_ge hwf.wf_ty.len_le_tys
+  have h2 : ¬ (node_len > Slice.len nodes) := by
+    show ¬ ((Slice.len nodes).val < _); rw [Slice.len_val]; exact Nat.not_lt_of_ge hwf.len_le_nodes
   have h3 : ¬ (node_len > Slice.len bounds) := by show ¬ ((Slice.len bounds).val < _); rw [Slice.len_val]; exact Nat.not_lt_of_ge hbounds
   have hspec :
       analysis.compute_bounds_into_loop tys ty_len nodes node_len jet_costs bounds 0#usize

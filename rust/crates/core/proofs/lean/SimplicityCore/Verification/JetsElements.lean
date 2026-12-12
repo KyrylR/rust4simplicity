@@ -36,12 +36,17 @@ set_option maxRecDepth 4096
 @[scoped step] theorem write_u32_wp_total c p v : jets.write_u32 c p v ⦃ fun _ => True ⦄ := wp2 (write_u32_total c p v)
 @[local step] private theorem write_u32s_8_wp_total c p w : jets.write_u32s_8 c p w ⦃ fun _ => True ⦄ := wp2 (write_u32s_8_total c p w)
 @[scoped step] theorem read_uint_wp_total c p w : jets.word.read_uint c p w ⦃ fun _ => True ⦄ := wp_of_exists (read_uint_total c p w)
-@[scoped step] theorem write_uint_wp_total c p w v : jets.word.write_uint c p w v ⦃ fun _ => True ⦄ := wp_of_exists (write_uint_total c p w v)
+@[scoped step] theorem write_uint_wp_total c p w v : jets.word.write_uint c p w v ⦃ fun _ => True ⦄ :=
+  wp_of_exists (write_uint_total c p w v)
 @[scoped step] theorem read_ctx8_wp_total c r : jets.ctx8.read_ctx8 c r ⦃ fun _ => True ⦄ := wp_of_exists (read_ctx8_total c r)
-@[local step] private theorem write_ctx8_wp_total c w ctx : jets.ctx8.write_ctx8 c w ctx ⦃ fun _ => True ⦄ := wp_of_exists (write_ctx8_total c w ctx)
-@[scoped step] theorem core_jet_in_bits_wp_total id : jets.core.core_jet_in_bits id ⦃ fun _ => True ⦄ := wp_of_exists (core_jet_in_bits_total id)
-@[scoped step] theorem core_jet_out_bits_wp_total id : jets.core.core_jet_out_bits id ⦃ fun _ => True ⦄ := wp_of_exists (core_jet_out_bits_total id)
-@[scoped step] theorem exec_core_jet_wp_total id c r w : jets.core.exec_core_jet id c r w ⦃ fun _ => True ⦄ := wp2 (exec_core_jet_total id c r w)
+@[local step] private theorem write_ctx8_wp_total c w ctx : jets.ctx8.write_ctx8 c w ctx ⦃ fun _ => True ⦄ :=
+  wp_of_exists (write_ctx8_total c w ctx)
+@[scoped step] theorem core_jet_in_bits_wp_total id : jets.core.core_jet_in_bits id ⦃ fun _ => True ⦄ :=
+  wp_of_exists (core_jet_in_bits_total id)
+@[scoped step] theorem core_jet_out_bits_wp_total id : jets.core.core_jet_out_bits id ⦃ fun _ => True ⦄ :=
+  wp_of_exists (core_jet_out_bits_total id)
+@[scoped step] theorem exec_core_jet_wp_total id c r w : jets.core.exec_core_jet id c r w ⦃ fun _ => True ⦄ :=
+  wp2 (exec_core_jet_total id c r w)
 
 clone_total Environment.Insts.CoreCloneClone.clone_total => bit_machine.Environment.Insts.CoreCloneClone.clone
 wire_total extension_at_total rows id => jets.catalog.extension_at
@@ -96,9 +101,11 @@ clone_total Extension.Insts.CoreCloneClone.clone_total => jets.catalog.Extension
 clone_total BitcoinInputView.Insts.CoreCloneClone.clone_total => jets.bitcoin.BitcoinInputView.Insts.CoreCloneClone.clone
 clone_total BitcoinOutputView.Insts.CoreCloneClone.clone_total => jets.bitcoin.BitcoinOutputView.Insts.CoreCloneClone.clone
 clone_total BitcoinTxView.Insts.CoreCloneClone.clone_total => jets.bitcoin.BitcoinTxView.Insts.CoreCloneClone.clone
-wire_loop hash_inputs_loop_total rows a b c d e f g h i => jets.bitcoin.hash_inputs_loop jets.bitcoin.hash_inputs_loop.body | (fun (_, _, _, _, _, _, _, _, n) => rows.length - n.val)
+wire_loop hash_inputs_loop_total rows a b c d e f g h i => jets.bitcoin.hash_inputs_loop jets.bitcoin.hash_inputs_loop.body
+  | (fun (_, _, _, _, _, _, _, _, n) => rows.length - n.val)
 wire_total hash_inputs_total a => jets.bitcoin.hash_inputs
-wire_loop hash_outputs_loop_total rows a b c i => jets.bitcoin.hash_outputs_loop jets.bitcoin.hash_outputs_loop.body | (fun (_, _, _, n) => rows.length - n.val)
+wire_loop hash_outputs_loop_total rows a b c i => jets.bitcoin.hash_outputs_loop jets.bitcoin.hash_outputs_loop.body
+  | (fun (_, _, _, n) => rows.length - n.val)
 wire_total hash_outputs_total a => jets.bitcoin.hash_outputs
 wire_total triple_total a b c => jets.tx.triple
 wire_total pair_total a b => jets.tx.pair
@@ -120,7 +127,8 @@ clone_total TapView.Insts.CoreCloneClone.clone_total => jets.tx.TapView.Insts.Co
 clone_total TapCache.Insts.CoreCloneClone.clone_total => jets.tx.TapCache.Insts.CoreCloneClone.clone
 wire_loop copy_hash_loop_total a b c i => jets.tx.copy_hash_loop jets.tx.copy_hash_loop.body | (fun (_, n) => 32 - n.val)
 wire_total copy_hash_total a b => jets.tx.copy_hash
-wire_loop parse_control_block_loop_total a b depth i => jets.tx.parse_control_block_loop jets.tx.parse_control_block_loop.body | (fun (_, n) => depth.val - n.val)
+wire_loop parse_control_block_loop_total a b depth i => jets.tx.parse_control_block_loop jets.tx.parse_control_block_loop.body
+  | (fun (_, n) => depth.val - n.val)
 wire_total parse_control_block_total a b => jets.tx.parse_control_block
 
 end SimplicityCore.Verification.Bitcoin
@@ -221,17 +229,22 @@ wire_total sift_total a b c => jets.elements.sift
 wire_loop sort_fees_loop0_total a b c => jets.elements.sort_fees_loop0 jets.elements.sort_fees_loop0.body | (fun (_, n) => n.val)
 wire_loop sort_fees_loop1_total a b => jets.elements.sort_fees_loop1 jets.elements.sort_fees_loop1.body | (fun (_, n) => n.val)
 wire_total sort_fees_total a b => jets.elements.sort_fees
-wire_loop aggregate_loop_total a count b c => jets.elements.aggregate_loop jets.elements.aggregate_loop.body | (fun (_, _, n) => count.val - n.val)
+wire_loop aggregate_loop_total a count b c => jets.elements.aggregate_loop jets.elements.aggregate_loop.body
+  | (fun (_, _, n) => count.val - n.val)
 wire_total aggregate_total a b => jets.elements.aggregate
 wire_total fee_row_total a => jets.elements.fee_row
-wire_loop prepare_fees_loop_total outputs a b c => jets.elements.prepare_fees_loop jets.elements.prepare_fees_loop.body | (fun (_, _, n) => outputs.length - n.val)
+wire_loop prepare_fees_loop_total outputs a b c => jets.elements.prepare_fees_loop jets.elements.prepare_fees_loop.body
+  | (fun (_, _, n) => outputs.length - n.val)
 wire_total prepare_fees_total a b => jets.elements.prepare_fees
 clone_total ElementsTxView.Insts.CoreCloneClone.clone_total => jets.elements.ElementsTxView.Insts.CoreCloneClone.clone
-wire_loop hash_inputs_loop_total rows a b c d e f g h i j k => jets.elements.hash_inputs_loop jets.elements.hash_inputs_loop.body | (fun (_, _, _, _, _, _, _, _, _, n) => rows.length - n.val)
+wire_loop hash_inputs_loop_total rows a b c d e f g h i j k => jets.elements.hash_inputs_loop jets.elements.hash_inputs_loop.body
+  | (fun (_, _, _, _, _, _, _, _, _, n) => rows.length - n.val)
 wire_total hash_inputs_total a b => jets.elements.hash_inputs
-wire_loop hash_issuances_loop_total rows a b c d e => jets.elements.hash_issuances_loop jets.elements.hash_issuances_loop.body | (fun (_, _, _, _, n) => rows.length - n.val)
+wire_loop hash_issuances_loop_total rows a b c d e => jets.elements.hash_issuances_loop jets.elements.hash_issuances_loop.body
+  | (fun (_, _, _, _, n) => rows.length - n.val)
 wire_total hash_issuances_total a => jets.elements.hash_issuances
-wire_loop hash_outputs_loop_total rows a b c d e f => jets.elements.hash_outputs_loop jets.elements.hash_outputs_loop.body | (fun (_, _, _, _, _, n) => rows.length - n.val)
+wire_loop hash_outputs_loop_total rows a b c d e f => jets.elements.hash_outputs_loop jets.elements.hash_outputs_loop.body
+  | (fun (_, _, _, _, _, n) => rows.length - n.val)
 wire_total hash_outputs_total a => jets.elements.hash_outputs
 wire_total four_total a b c d => jets.elements.four
 wire_total output_ranges_fit_total outputs len => jets.elements.output_ranges_fit by

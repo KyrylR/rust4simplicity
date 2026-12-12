@@ -89,17 +89,20 @@ theorem Rep.affine {p : Ge} (hp : Reduced p) (h : geIsOnCurve p) : Rep 1 (p, 1) 
 
 theorem Rep.z_iff (r : Rep c a P) : a.2 = 0 ↔ P = 0 := by
   have he := congrArg Option.isNone r.eq; simp only [project, cast_zero r.bound, transform, Option.isNone_map] at he
-  split at he <;> cases P <;> simp_all only [coords, Option.isNone_none, Option.isNone_some, Bool.false_eq_true, reduceCtorEq, Point.zero_def]
+  split at he <;> cases P <;> simp_all only [coords, Option.isNone_none, Option.isNone_some, Bool.false_eq_true, reduceCtorEq,
+      Point.zero_def]
 
 theorem Rep.z_ne (r : Rep c a P) (hp : P ≠ 0) : (a.2 : F) ≠ 0 := (cast_zero r.bound).not.mpr (r.z_iff.not.mpr hp)
 
-private theorem dbl_bound (a : Gej) : (gejDouble a).2 < secpP := by unfold gejDouble; split <;> first | exact secpP_prime.pos | exact reduced_norm _
+private theorem dbl_bound (a : Gej) : (gejDouble a).2 < secpP := by
+  unfold gejDouble; split <;> first | exact secpP_prime.pos | exact reduced_norm _
 
 theorem Rep.dbl (r : Rep c a P) : Rep c (gejDouble a) (P+P) := by
   have he : project (gejDouble a) = transform (c^2) (c^3) (coords (P+P)) := by
     rw [gejDouble_correct r.bound, r.eq, coords_add, transform_add _ _ (pow_ne_zero _ r.nz) (pow_ne_zero _ r.nz) (by ring)]
   refine ⟨r.nz, double_reduced a, dbl_bound _, fun hz => ?_, he⟩
-  have h : P+P = 0 := by rw [project, if_pos ((cast_zero (dbl_bound _)).mpr hz)] at he; generalize P+P = Q at he ⊢; cases Q <;> first | rfl | cases he
+  have h : P+P = 0 := by
+    rw [project, if_pos ((cast_zero (dbl_bound _)).mpr hz)] at he; generalize P+P = Q at he ⊢; cases Q <;> first | rfl | cases he
   simp [gejDouble, gejIsInfinity, r.z_iff.mpr (double_eq_zero P h), gejInfinity]
 
 private theorem sum_valid (r : Rep c a P) (s : Rep c b Q) :
@@ -117,11 +120,13 @@ private theorem sum_valid (r : Rep c a P) (s : Rep c b Q) :
 theorem Rep.add (r : Rep c a P) (s : Rep c b Q) : Rep c (gejAdd a b) (P+Q) :=
   let hv := sum_valid r s
   ⟨r.nz, add_reduced r.red s.red, hv.1, hv.2, by
-    rw [gejAdd_correct r.red s.red r.bound s.bound, r.eq, s.eq, coords_add, transform_add _ _ (pow_ne_zero _ r.nz) (pow_ne_zero _ r.nz) (by ring)]⟩
+    rw [gejAdd_correct r.red s.red r.bound s.bound, r.eq, s.eq, coords_add,
+        transform_add _ _ (pow_ne_zero _ r.nz) (pow_ne_zero _ r.nz) (by ring)]⟩
 
 theorem Rep.mixed {p : Ge} (r : Rep c a P) (s : Rep c (p, 1) Q) : Rep c (gejGeAdd a p) (P+Q) := r.add s
 theorem Rep.neg (r : Rep c a P) : Rep c (gejNegate a) (-P) :=
-  ⟨r.nz, r.red.neg, r.bound, fun h => by rw [gejNegate, r.inf h]; rfl, by rw [gejNegate_correct, r.eq, coords_neg]; cases coords P <;> simp [transform]⟩
+  ⟨r.nz, r.red.neg, r.bound,
+    fun h => by rw [gejNegate, r.inf h]; rfl, by rw [gejNegate_correct, r.eq, coords_neg]; cases coords P <;> simp [transform]⟩
 
 theorem Rep.on_curve (r : Rep 1 a P) : gejIsOnCurve a := by
   by_cases hz : a.2 = 0; · rw [gej_iff, r.inf hz, hz]; simp
@@ -199,15 +204,18 @@ theorem mul_ne {m : Nat} (hp : P ≠ 0) (hm : m ≠ 0) (hlt : m < secpN) : m •
 private theorem spans (P : EC) : ∃ k : Nat, k • generator = P := by
   letI := Fintype.ofFinite EC; let f : Fin secpN → EC := fun k => k.val • generator
   have inj : Function.Injective f := fun i j h => by
-    have he := nsmul_eq_nsmul_iff_modEq.mp h; rw [generator_order, Nat.ModEq, Nat.mod_eq_of_lt i.isLt, Nat.mod_eq_of_lt j.isLt] at he; exact Fin.ext he
-  obtain ⟨k, hk⟩ := ((Fintype.bijective_iff_injective_and_card f).mpr ⟨inj, by rw [Fintype.card_fin, ← Nat.card_eq_fintype_card, curve_order]⟩).2 P
+    have he := nsmul_eq_nsmul_iff_modEq.mp h; rw [generator_order, Nat.ModEq, Nat.mod_eq_of_lt i.isLt, Nat.mod_eq_of_lt j.isLt] at he
+    exact Fin.ext he
+  obtain ⟨k,
+    hk⟩ := ((Fintype.bijective_iff_injective_and_card f).mpr ⟨inj, by rw [Fintype.card_fin, ← Nat.card_eq_fintype_card, curve_order]⟩).2 P
   exact ⟨k, hk⟩
 
 theorem lambda_eq (P : EC) : coords (secpLambda • P) = transform secpBeta 1 (coords P) := by
   obtain ⟨k, rfl⟩ := spans P
   induction k with
   | zero => simp [zero_nsmul, transform]
-  | succ k ih => rw [succ_nsmul, nsmul_add, coords_add, ih, lambda_gen, coords_add, transform_add _ _ (by decide +kernel) one_ne_zero (by decide +kernel)]
+  | succ k ih => rw [succ_nsmul, nsmul_add, coords_add, ih, lambda_gen, coords_add,
+      transform_add _ _ (by decide +kernel) one_ne_zero (by decide +kernel)]
 
 /-- The consensus map clears both coordinates if the summands cancel. -/
 theorem mapHashes_result {u v : Nat} {p : Ge} (h : mapHashes u v = some p) : p = (0, 0) ∨ geIsOnCurve p := by

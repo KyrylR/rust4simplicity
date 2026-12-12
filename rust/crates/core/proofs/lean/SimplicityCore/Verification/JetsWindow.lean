@@ -68,9 +68,11 @@ private theorem snapshot {op : WindowOp} {n m start skip : Std.U32} {b : Bool} {
   obtain ⟨mid, he, hlen, hb, hf⟩ := copy_refines cells a.to_slice r start n hr
     (by change start.val + n.val ≤ min 96 U32.max; rw [u32_max_eq]; omega)
   change mid.length = 12 at hlen
-  have back : (a.from_slice mid).to_slice = mid := by unfold Array.from_slice; rw [dif_pos (show mid.val.length = (12#usize).val from hlen)]; rfl
+  have back : (a.from_slice mid).to_slice = mid := by
+    unfold Array.from_slice; rw [dif_pos (show mid.val.length = (12#usize).val from hlen)]; rfl
   obtain ⟨out, he', hlen', hb', hf'⟩ := copy_refines mid cells skip w m (by rw [hlen, u32_max_eq]; omega) hw
-  refine ⟨out, by simp only [exec_window, hl, Array.to_slice_mut, lift, bind_tc_ok, uncurry, he, back, he', a], hlen', post out fun k hk => ?_, hf'⟩
+  refine ⟨out,
+    by simp only [exec_window, hl, Array.to_slice_mut, lift, bind_tc_ok, uncurry, he, back, he', a], hlen', post out fun k hk => ?_, hf'⟩
   rw [hb' k hk]; split
   · rw [← hb _ (by omega), show start.val + (skip.val + k - start.val) = skip.val + k by omega]
   · rw [hf _ (by omega)]; exact filled b _ (by omega)
@@ -152,7 +154,8 @@ private theorem pad_refines (m n : Nat) (left : Bool) (fill : Option Bool) (x : 
       have hb := read_bit_refines cells p; rw [if_pos (by omega), he] at hb
       cases left <;> cases h : edge <;> simp only [h, off, Bool.false_eq_true, ↓reduceIte] at hp hb ⊢ <;>
         simp only [jets.window.layout, padOp, u32_wrap_sub, hp, hb, bind_tc_ok] <;> rfl
-  refine snapshot hr hw hl (by rw [hs]; split <;> omega) (by change 0 + o.val ≤ 96; omega) fun out hb => (cellsMatch_word_iff ..).mpr fun k hk => ?_
+  refine snapshot hr hw hl (by rw [hs]; split <;> omega) (by change 0 + o.val ≤ 96; omega) fun out hb =>
+    (cellsMatch_word_iff ..).mpr fun k hk => ?_
   rw [hb k (by omega), hs, show (0#u32).val = 0 by rfl, zero_add]
   cases left <;> simp only [Bool.false_eq_true, ↓reduceIte, BitVec.getLsbD_setWidth,
     decide_eq_true (show 2^n - 1 - k < 2^n by omega), Bool.true_and, BitVec.getLsbD_append] <;> split
@@ -202,9 +205,11 @@ theorem shift_refines (op : ShiftJet) (v : BitWidth) (count : Std.U32) (x : v.Ve
   have hv := bits_le v; have hp : 0 < (width v).val := by cases v <;> decide
   have hn : width v ≠ 0#u32 := fun h => (Nat.ne_of_gt hp) (congrArg UScalar.val h)
   have hw : ¬ width v > 64#u32 := Nat.not_lt_of_ge hv
-  have hm : (if b then jets.word.width_mask (width v) else ok 0#u64) = ok (widen (v := v) (BitVec.fill v.bits b)) := by cases b <;> cases v <;> rfl
+  have hm : (if b then jets.word.width_mask (width v) else ok 0#u64) = ok (widen (v := v) (BitVec.fill v.bits b)) := by
+    cases b <;> cases v <;> rfl
   obtain ⟨k, hk, hkv⟩ := u32_rem_ok count hp; have hlt : k.val < v.bits := hkv.trans_lt (Nat.mod_lt _ hp); rw [width_val] at hkv
-  cases op <;> simp only [shiftOp, jets.window.shift, if_neg hn, if_neg hw, bind_tc_ok, Bool.false_eq_true, ↓reduceIte, hk, hm, lift, ShiftJet.apply]
+  cases op <;> simp only [shiftOp, jets.window.shift, if_neg hn, if_neg hw, bind_tc_ok, Bool.false_eq_true, ↓reduceIte, hk, hm, lift,
+      ShiftJet.apply]
   case leftRotate | rightRotate =>
     split
     · rename_i h; have hz : count.val % v.bits = 0 := hkv.symm.trans (congrArg UScalar.val h)
@@ -219,13 +224,15 @@ theorem shift_refines (op : ShiftJet) (v : BitWidth) (count : Std.U32) (x : v.Ve
       simp only [hd, hs, bind_tc_ok, u64_shl_ok _ k (by omega), u64_shr_ok _ k (by omega),
         u64_shl_ok _ s (by omega), u64_shr_ok _ s (by omega)]
       refine ⟨_, rfl, ?_⟩
-      simp only [UScalar.bv_or, BitVec.setWidth_or, widen, BitVec.rotateLeft_def, BitVec.rotateRight_def, hsv, hkv, BitVec.shiftLeft_eq, BitVec.ushiftRight_eq]
+      simp only [UScalar.bv_or, BitVec.setWidth_or, widen, BitVec.rotateLeft_def, BitVec.rotateRight_def, hsv, hkv, BitVec.shiftLeft_eq,
+          BitVec.ushiftRight_eq]
       congr 1 <;> first | exact narrow_left x _ | exact narrow_right x _
   all_goals
     split
     · refine ⟨_, rfl, ?_⟩
       simp only [widen, BitVec.setWidth_setWidth_of_le _ hv, BitVec.setWidth_eq,
-        BitVec.shiftLeft_eq_zero (show v.bits ≤ count.val from ‹_›), BitVec.ushiftRight_eq_zero (show v.bits ≤ count.val from ‹_›), BitVec.zero_xor]
+        BitVec.shiftLeft_eq_zero (show v.bits ≤ count.val from ‹_›), BitVec.ushiftRight_eq_zero (show v.bits ≤ count.val from ‹_›),
+        BitVec.zero_xor]
     · have hlt' : count.val < 64 := Nat.lt_of_lt_of_le (Nat.lt_of_not_ge ‹_›) hv
       simp only [u64_shl_ok _ count hlt', u64_shr_ok _ count hlt', bind_tc_ok]; refine ⟨_, rfl, ?_⟩
       simp only [UScalar.bv_xor, widen, ← BitVec.setWidth_xor (k := 64), BitVec.setWidth_xor (k := v.bits),
@@ -261,7 +268,8 @@ theorem exec_shift_refines (op : ShiftJet) (v : WordWidth) (a : (ShiftJet.input 
           let start ← core.num.U32.wrapping_add pos bits
           let arg ← jets.word.read_uint cells start (width v.bit)
           match arg with
-          | core.result.Result.Ok x => let out ← jets.window.shift (shiftOp op) (width v.bit) k x b; jets.word.write_uint cells w (width v.bit) out
+          | core.result.Result.Ok x =>
+            let out ← jets.window.shift (shiftOp op) (width v.bit) k x b; jets.word.write_uint cells w (width v.bit) out
           | core.result.Result.Err e => ok (core.result.Result.Err e, cells)
         | core.result.Result.Err e => ok (core.result.Result.Err e, cells)) v.bit.bits
         (encode (v.bit.write (op.apply b ((Ty.wordEquiv (countExp v)).toFun a.1).toNat (v.bit.read a.2)))) := by

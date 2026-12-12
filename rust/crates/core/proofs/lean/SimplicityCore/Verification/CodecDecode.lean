@@ -97,7 +97,8 @@ theorem decode_record_tag {mode profile i hidden used node hidden' used'}
     | Err _ => cases run
     | Ok id =>
       dsimp only [Std.uncurry] at run; split at run <;> cases run; obtain ⟨j, hj, _⟩ := decode_jet_sound he; rw [hj]
-      exact .inr (.inr (.inr (.inr ⟨rfl, by change (u32 j.val).val < _; rw [val32 (lt_trans j.isLt (by cases profile <;> simp only [jetCount] <;> decide))]; exact j.isLt⟩)))
+      exact .inr (.inr (.inr (.inr ⟨rfl, by change (u32 j.val).val < _; rw [val32 (lt_trans j.isLt (by
+          cases profile <;> simp only [jetCount] <;> decide))]; exact j.isLt⟩)))
   · obtain ⟨⟨res, _⟩, _, run⟩ := bind_success run; cases res with
     | Err _ => cases run
     | Ok _ =>
@@ -261,7 +262,8 @@ private theorem short_record (ha : a ≤ 7#u32) (ht : t.error = .None → Consum
   split at hr <;> rename_i hy
   · obtain ⟨⟨q, z⟩, hq, hr⟩ := bind_success hr; cases hr
     obtain ⟨y, he, hb⟩ := child_consumed hq hs; obtain ⟨x, hx, hc⟩ := child_consumed hl hb.clean
-    refine ⟨_, (ht hc.clean).append (hc.append hb), by simp only [List.length_append, field_length]; have := nat_size x; have := nat_size y; omega, fun w hw => ⟨hw, ?_⟩⟩
+    refine ⟨_, (ht hc.clean).append (hc.append hb),
+      by simp only [List.length_append, field_length]; have := nat_size x; have := nat_size y; omega, fun w hw => ⟨hw, ?_⟩⟩
     simp only [codec.encode_record, show 0#u32 ≤ a from Nat.zero_le _, h9, h8, hy, ↓reduceIte, hx, he, bind_tc_ok]
     exact (emit_field a (n := 5) (by decide)).thenOk ((emit_nat_refines x).thenOk (emit_nat_refines y).checked)
   · cases hr; obtain ⟨x, hx, hc⟩ := child_consumed hl hs
@@ -284,7 +286,8 @@ private theorem span_consumed {b : Bool} (hres : codec.BitReader.reserve r width
   rename_i hoff; cases hend; obtain ⟨_, rfl, hfit, hv⟩ := reserve_sound hres hs
   rw [gt_iff_lt, UScalar.lt_equiv, U32.cast_U64_val_eq, u32_max_val, hv] at hoff
   have hlt : t.pos.val + width.val < 2^32 := by omega
-  have hl : (UScalar.cast .U32 t.pos).val = t.pos.val := by rw [UScalar.cast_val_eq]; exact Nat.mod_eq_of_lt (by change t.pos.val < 2^32; omega)
+  have hl : (UScalar.cast .U32 t.pos).val = t.pos.val := by
+    rw [UScalar.cast_val_eq]; exact Nat.mod_eq_of_lt (by change t.pos.val < 2^32; omega)
   let xs := List.ofFn fun j : Fin width.val => bitAt d (t.pos.val + j.val)
   have hlen : xs.length = width.val := List.length_ofFn
   have hreads : Reads d t.pos.val xs := ⟨by rw [hlen]; exact ⟨hfit, by omega⟩, fun j hj => by simp [xs]⟩
@@ -301,7 +304,8 @@ private theorem hidden_record {a : Digest} (hc : Consumes d r (tagBits 12) t)
   · have hget := hz u.val (by omega)
     rw [Slice.set_val_eq, List.getElem?_set, U32.cast_Usize_val_eq, if_pos rfl, if_pos hi] at hget
     obtain ⟨hj, he⟩ := List.getElem?_eq_some_iff.mp hget
-    have hge : ¬ UScalar.cast .Usize u ≥ Slice.len z := by rw [ge_iff_le, UScalar.le_equiv, U32.cast_Usize_val_eq, Slice.len_val]; exact Nat.not_le_of_lt hj
+    have hge : ¬ UScalar.cast .Usize u ≥ Slice.len z := by
+      rw [ge_iff_le, UScalar.le_equiv, U32.cast_Usize_val_eq, Slice.len_val]; exact Nat.not_le_of_lt hj
     simp only [codec.encode_record, if_pos (show 0#u32 ≤ 12#u32 by decide), if_neg (show ¬12#u32 ≤ 9#u32 by decide),
       lift, slice_len_ok, hge, ↓reduceIte, bind_tc_ok, slice_index_eq z (U32.cast_Usize_val_eq u) hj, he]
     exact (emit_field 6#u32 (n := 4) (by decide)).thenOk (emit_digest a)
@@ -343,8 +347,10 @@ theorem record_replay (hu : u.val < U32.max)
       rw [sub32 (show (1#u32).val ≤ x.val from hp), ok.injEq] at hy; rw [← hy, u32_wrap_add]; congr 2
       change BitVec.ofNat 32 (x.val - 1) + BitVec.ofNat 32 1 = _
       rw [← BitVec.ofNat_add, Nat.sub_add_cancel hp]; exact congrArg UScalar.bv (eq32 (x := x) rfl).symm
-    refine ⟨by omega, _, (ht hn.clean).append (hn.append hc), tagged_size (by rw [List.length_append]; have := nat_size x; omega), fun z hz => ⟨hz, ?_⟩⟩
-    simp only [codec.encode_record, if_pos (show 0#u32 ≤ 16#u32 by decide), if_neg (show ¬16#u32 ≤ 9#u32 by decide), h32, ↓reduceIte, hinc, bind_tc_ok, lift, hwidth]
+    refine ⟨by omega, _, (ht hn.clean).append (hn.append hc), tagged_size (by
+        rw [List.length_append]; have := nat_size x; omega), fun z hz => ⟨hz, ?_⟩⟩
+    simp only [codec.encode_record,
+        if_pos (show 0#u32 ≤ 16#u32 by decide), if_neg (show ¬16#u32 ≤ 9#u32 by decide), h32, ↓reduceIte, hinc, bind_tc_ok, lift, hwidth]
     exact (emit_field 2#u32 (n := 2) (by decide)).thenOk ((emit_nat_refines x).thenOk hcopy)
   · simp only [if_pos (show 10#u32 = codec.FAIL by unfold codec.FAIL; rfl)] at run
     obtain ⟨⟨rr, right, width⟩, hw, run⟩ := bind_success run; obtain ⟨⟨b, t'⟩, hres, run⟩ := bind_success run
@@ -397,7 +403,8 @@ theorem Matched.advance (h : Matched d out r.pos.val) (hc : Consumes d r xs s) (
 private theorem recheck (h : Agrees w z i.val) (he : codec.check_edges w i n = ok (.Ok ())) :
     codec.check_edges z i n = ok (.Ok ()) := by
   have child (c : Std.U32) (hc : ¬ c ≥ i) (hw : ¬ UScalar.cast .Usize c ≥ Slice.len w) :
-      ¬ UScalar.cast .Usize c ≥ Slice.len z ∧ Slice.index_usize w (UScalar.cast .Usize c) = Slice.index_usize z (UScalar.cast .Usize c) := by
+      ¬ UScalar.cast .Usize c ≥ Slice.len z ∧
+        Slice.index_usize w (UScalar.cast .Usize c) = Slice.index_usize z (UScalar.cast .Usize c) := by
     rw [ge_iff_le, UScalar.le_equiv, U32.cast_Usize_val_eq, Slice.len_val] at hw ⊢
     have hi : c.val < w.length := Nat.lt_of_not_ge hw
     have hh := h c.val (Nat.lt_of_not_ge hc); rw [List.getElem?_eq_getElem hi] at hh
@@ -433,13 +440,16 @@ theorem ReplayRows.step {mode net count left u u' w' h h' h1 t idx next}
   refine ⟨by rw [hs.pos] at size; omega, hpre, fun z hz => ?_⟩
   obtain ⟨hz', rest⟩ := tail z hz; let k := count.val - left.val
   have hk : k < 2^32 := by have : count.val < 2^32 := count.hBounds; unfold k; omega
-  have hag : Agrees w z k := fun j hj => by rw [hz' _ (by unfold k at hj; omega), Slice.set_val_eq, List.getElem?_set, if_neg (show idx.val ≠ j by unfold k at hj; omega)]
+  have hag : Agrees w z k := fun j hj => by
+    rw [hz' _ (by unfold k at hj; omega), Slice.set_val_eq, List.getElem?_set, if_neg (show idx.val ≠ j by unfold k at hj; omega)]
   refine ⟨hag, fun out ho => ?_⟩
   have hget := hz' k (by unfold k; omega); rw [Slice.set_val_eq, List.getElem?_set, if_pos hidx, if_pos hw] at hget
   obtain ⟨hi, hni⟩ := List.getElem?_eq_some_iff.mp hget
-  have hge : ¬ UScalar.cast .Usize (u32 k) ≥ Slice.len z := by rw [ge_iff_le, UScalar.le_equiv, U32.cast_Usize_val_eq, Slice.len_val, val32 hk]; exact Nat.not_le_of_lt hi
+  have hge : ¬ UScalar.cast .Usize (u32 k) ≥ Slice.len z := by
+    rw [ge_iff_le, UScalar.le_equiv, U32.cast_Usize_val_eq, Slice.len_val, val32 hk]; exact Nat.not_le_of_lt hi
   have hed := recheck (z := z) (by rw [val32 hk]; exact hag) hc
-  have hget' : Slice.index_usize z (UScalar.cast .Usize (u32 k)) = ok n := by rw [slice_index_eq z ((U32.cast_Usize_val_eq _).trans (val32 hk)) hi, hni]
+  have hget' : Slice.index_usize z (UScalar.cast .Usize (u32 k)) = ok n := by
+    rw [slice_index_eq z ((U32.cast_Usize_val_eq _).trans (val32 hk)) hi, hni]
   obtain ⟨e, hem, hw'⟩ := emit out _ (ho.room hs); obtain ⟨b, hb, hm⟩ := rest e (ho.advance hs hw')
   dsimp only at hem; rw [← hs.pos] at hem; refine ⟨b, ?_, hm⟩
   rw [codec.encode_profile_loop, loop.eq_1]; unfold k at hget' hge
@@ -454,7 +464,8 @@ variable {d : Bytes} {wire wire' : Wire} {mode : codec.Mode} {network : codec.Pr
 
 private theorem decode_rows (hle : left.val ≤ count.val) (hmax : count.val ≤ U32.max)
     (hu : used.val ≤ count.val - left.val) (h : Checked network d wire (count.val - left.val))
-    (run : codec.decode_profile_loop d mode network wire hidden r count left used = ok (wire', hidden', r', used')) (hr : r'.error = .None) :
+    (run : codec.decode_profile_loop d mode network wire hidden r count left used = ok (wire', hidden', r', used'))
+      (hr : r'.error = .None) :
     Checked network d wire' count.val ∧ ReplayRows d mode network count left used wire wire' hidden hidden' r r' := by
   induction left using WellFounded.induction (measure (fun x : Std.U32 => x.val)).wf generalizing wire hidden r used with
   | h left ih =>
@@ -466,11 +477,13 @@ private theorem decode_rows (hle : left.val ≤ count.val) (hmax : count.val ≤
       simp only [codec.decode_profile_loop.body.eq_def d mode network count wire hidden r left used,
         show left > 0#u32 from hn, ↓reduceIte, sub32 hle, he, bind_tc_ok, hd, Std.uncurry] at run
       cases res with
-      | Err err => obtain ⟨_, hf, _⟩ := WP.spec_imp_exists (BitReader.fail_total r1 err); simp only [hf, bind_tc_ok] at run; cases run; exact (fail_error hf hr).elim
+      | Err err => obtain ⟨_, hf, _⟩ := WP.spec_imp_exists (BitReader.fail_total r1 err); simp only [hf,
+          bind_tc_ok] at run; cases run; exact (fail_error hf hr).elim
       | Ok n =>
         obtain ⟨res, hc, _⟩ := WP.spec_imp_exists (check_edges_total wire (u32 i) n); unfold i at hc; simp only [hc, bind_tc_ok] at run
         cases res with
-        | Err err => obtain ⟨_, hf, _⟩ := WP.spec_imp_exists (BitReader.fail_total r1 err); simp only [hf, bind_tc_ok] at run; cases run; exact (fail_error hf hr).elim
+        | Err err => obtain ⟨_, hf, _⟩ := WP.spec_imp_exists (BitReader.fail_total r1 err); simp only [hf,
+            bind_tc_ok] at run; cases run; exact (fail_error hf hr).elim
         | Ok _ =>
           simp only [lift, bind_tc_ok, slice_len_ok] at run; let idx := UScalar.cast .Usize (u32 i)
           have hidx : idx.val = i := (U32.cast_Usize_val_eq _).trans (val32 hi)
@@ -486,8 +499,10 @@ private theorem decode_rows (hle : left.val ≤ count.val) (hmax : count.val ≤
           exact ⟨h1, ReplayRows.step hle hn he hv hidx hw hp hc h2⟩
     · simp only [codec.decode_profile_loop.body.eq_def d mode network count wire hidden r left used, hn, ↓reduceIte] at run
       cases run; change ¬ 0 < left.val at hn; rw [show count.val - left.val = count.val by omega] at h
-      refine ⟨h, Nat.le_add_right .., fun _ _ => rfl, fun z hz => ⟨by rwa [show count.val - left.val = count.val by omega], fun out ho => ⟨out, ?_, ho⟩⟩⟩
-      rw [codec.encode_profile_loop, loop.eq_1]; simp only [codec.encode_profile_loop.body.eq_def _ _ _ _ _ _ _ _ left, if_neg (show ¬left > 0#u32 from hn)]
+      refine ⟨h, Nat.le_add_right .., fun _ _ => rfl,
+        fun z hz => ⟨by rwa [show count.val - left.val = count.val by omega], fun out ho => ⟨out, ?_, ho⟩⟩⟩
+      rw [codec.encode_profile_loop, loop.eq_1]
+      simp only [codec.encode_profile_loop.body.eq_def _ _ _ _ _ _ _ _ left, if_neg (show ¬left > 0#u32 from hn)]
 
 theorem decoded_rows
     (run : codec.decode_profile d mode network wire hidden stack = ok (.Ok (count, used), wire', hidden', stack')) :
@@ -520,11 +535,13 @@ theorem decoded_rows
         exact ⟨h.1, hc, _, _, hn, h.2, hclose⟩
     · cases run
 
-theorem decode_profile_checked (run : codec.decode_profile d mode network wire hidden stack = ok (.Ok (count, used), wire', hidden', stack')) :
+theorem decode_profile_checked
+    (run : codec.decode_profile d mode network wire hidden stack = ok (.Ok (count, used), wire', hidden', stack')) :
     Checked network d wire' count.val ∧ codec.canonical wire' count stack = ok (.Ok (), stack') :=
   ⟨(decoded_rows run).1, (decoded_rows run).2.1⟩
 
-theorem decode_wire_dag_checked {net : Bool} (run : codec.decode_wire_dag d mode net wire hidden stack = ok (.Ok (count, used), wire', hidden', stack')) :
+theorem decode_wire_dag_checked {net : Bool}
+    (run : codec.decode_wire_dag d mode net wire hidden stack = ok (.Ok (count, used), wire', hidden', stack')) :
     Checked (.Core net) d wire' count.val ∧ codec.canonical wire' count stack = ok (.Ok (), stack') :=
   decode_profile_checked (network := .Core net) run
 end

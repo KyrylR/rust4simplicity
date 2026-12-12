@@ -33,12 +33,15 @@ theorem cast_inv (x : Nat) (hx : (x : F) ≠ 0) : (feInv x : F) = (x : F)⁻¹ :
   rw [ZMod.natCast_mod, Nat.cast_mul, Nat.cast_one] at h; exact (inv_eq_of_mul_eq_one_right h).symm
 
 theorem gej_iff (a : Gej) : gejIsOnCurve a = true ↔ (a.1.2 : F)^2 = (a.1.1 : F)^3 + 7*(a.2 : F)^6 := by
-  rw [gejIsOnCurve, beq_iff_eq, ← cast_inj (x := feSqr a.1.2) (y := feAdd (cube a.1.1) (feMul 7 (feSqr (cube a.2)))) (reduced_norm _) (reduced_norm _)]
+  rw [gejIsOnCurve, beq_iff_eq,
+      ← cast_inj (x := feSqr a.1.2) (y := feAdd (cube a.1.1) (feMul 7 (feSqr (cube a.2)))) (reduced_norm _) (reduced_norm _)]
   simp only [cast_sqr, cast_add, cast_cube, cast_mul, Nat.cast_ofNat, ← pow_mul]
 
 theorem ge_iff (p : Ge) : geIsOnCurve p = true ↔ (p.2 : F)^2 = (p.1 : F)^3 + 7 := by rw [geIsOnCurve, gej_iff]; simp
-theorem geNegate_on_curve {p : Ge} (h : geIsOnCurve p) : geIsOnCurve (geNegate p) := by simpa only [ge_iff, geNegate, cast_neg, neg_sq] using h
-theorem gejNegate_on_curve {a : Gej} (h : gejIsOnCurve a) : gejIsOnCurve (gejNegate a) := by simpa only [gej_iff, gejNegate, geNegate, cast_neg, neg_sq] using h
+theorem geNegate_on_curve {p : Ge} (h : geIsOnCurve p) : geIsOnCurve (geNegate p) := by
+  simpa only [ge_iff, geNegate, cast_neg, neg_sq] using h
+theorem gejNegate_on_curve {a : Gej} (h : gejIsOnCurve a) : gejIsOnCurve (gejNegate a) := by
+  simpa only [gej_iff, gejNegate, geNegate, cast_neg, neg_sq] using h
 
 theorem scaleX (p : Ge) (c : Nat) : ((scaleXY p c).1 : F) = (p.1 : F) * (c : F)^2 := by
   unfold scaleXY; split
@@ -124,8 +127,10 @@ private theorem swu_square (t : Nat) :
   rw [ew] at hw
   have ht : (t : F) ≠ 0 := fun e => hv (by rw [ev, e]; ring)
   have h3 : (3 : F) ≠ 0 := by decide +kernel
-  have ea : (a : F) = (swuD : F) + (negC : F)*(t : F)^2 / ((t : F)^2+8) := by simp only [a, j, cast_add, cast_mul, cast_inv _ hj, u, cast_sqr, ew]; field_simp
-  have ec : (c : F) = 1 - ((t : F)^2+8)^2 / (3*(t : F)^2) := by simp only [c, j, cast_add, Nat.cast_one, cast_mul, cast_cube, cast_inv _ hj, ew, ev]; field_simp; ring
+  have ea : (a : F) = (swuD : F) + (negC : F)*(t : F)^2 / ((t : F)^2+8) := by
+    simp only [a, j, cast_add, cast_mul, cast_inv _ hj, u, cast_sqr, ew]; field_simp
+  have ec : (c : F) = 1 - ((t : F)^2+8)^2 / (3*(t : F)^2) := by
+    simp only [c, j, cast_add, Nat.cast_one, cast_mul, cast_cube, cast_inv _ hj, ew, ev]; field_simp; ring
   have eb : (b : F) = -((a : F)+1) := by simp [b]
   rw [cast_rhs, ec, swu_product _ _ _ _ _ ht hw hn hd ea eb]; rw [cast_rhs, cast_rhs] at h
   exact h.mul (IsSquare.sq _)

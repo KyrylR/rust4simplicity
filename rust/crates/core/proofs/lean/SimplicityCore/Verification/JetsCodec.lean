@@ -160,7 +160,8 @@ theorem write_output_refines {B : Ty} {out : Output} {b : B.Sem} (h : OutputMatc
   | word x => simp only [Ty.word_bitSize] at hw ⊢; exact write_uint_refines v x hw
   | tagged b x => simp only [BitWidth.tagged, BitWidth.word, Ty.bitSize, Ty.word_bitSize] at hw ⊢; exact tagged v b x hw
   | pair x y =>
-    have hsz : v.pair.bitSize = v.bits + v.bits := by change (Ty.prod v.word v.word).bitSize = _; rw [Ty.bitSize, BitWidth.word, Ty.word_bitSize]
+    have hsz : v.pair.bitSize = v.bits + v.bits := by
+      change (Ty.prod v.word v.word).bitSize = _; rw [Ty.bitSize, BitWidth.word, Ty.word_bitSize]
     rw [hsz] at hw ⊢
     exact write_two (fun buf p => write_uint buf p (width v) x) (fun buf p => write_uint buf p (width v) y)
       (width v) hw (by simp only [encode_length, Ty.word_bitSize, width_val])
@@ -194,7 +195,8 @@ private theorem layout (v : BitWidth) (i : Inputs) (a : (i.ty v).Sem) :
     encode a = (if leading i then [some c] else []) ++ xs.flatMap encode ∧ (leading i = false → c = false) := by
   have bit (b : (Ty.word 0).Sem) : encode b = [some (CoreJet.toBit b)] := by cases b <;> rfl
   have pair (x y : v.word.Sem) : encode (A := v.pair) (x, y) = encode x ++ encode y := rfl
-  have len : v.pair.bitSize = v.bits + v.bits := by change (Ty.prod v.word v.word).bitSize = _; rw [Ty.bitSize, BitWidth.word, Ty.word_bitSize]
+  have len : v.pair.bitSize = v.bits + v.bits := by
+    change (Ty.prod v.word v.word).bitSize = _; rw [Ty.bitSize, BitWidth.word, Ty.word_bitSize]
   cases i
   case nullary => cases a; exact ⟨by simp [fields], rfl, by simp [Inputs.ty, fields, leading], rfl, by simp⟩
   case' quad => rcases a with ⟨⟨x, y⟩, z, t⟩

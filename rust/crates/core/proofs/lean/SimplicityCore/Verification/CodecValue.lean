@@ -41,7 +41,8 @@ private inductive Values : List Ty → List Bool → List Bool → Prop where
 
 private theorem empty_value (A : Ty) (hw : A.bitSize = 0) : ∃ v : A.Sem, compactEncode v = [] ∧ padded v = [] := by
   have hv (T : Ty) : Nonempty T.Sem := by
-    induction T with | unit => exact ⟨()⟩ | sum _ _ ih _ => exact ⟨.inl (Classical.choice ih)⟩ | prod _ _ ih jh => exact ⟨(Classical.choice ih, Classical.choice jh)⟩
+    induction T with | unit => exact ⟨()⟩ | sum _ _ ih _ => exact ⟨.inl (Classical.choice ih)⟩ | prod _ _ ih jh =>
+      exact ⟨(Classical.choice ih, Classical.choice jh)⟩
   let v := Classical.choice (hv A)
   exact ⟨v, List.eq_nil_of_length_eq_zero (Nat.eq_zero_of_le_zero ((compactEncode_length v).trans hw.le)),
     List.eq_nil_of_length_eq_zero (by rw [padded_length, hw])⟩
@@ -51,7 +52,8 @@ private theorem Values.empty {ts xs ys A} (ha : Ty.bitSize A = 0) (h : Values ts
 
 private theorem Values.pair {ts xs ys A B} (h : Values (A::B::ts) xs ys) : Values (.prod A B :: ts) xs ys := by
   cases h with | cons a ha => cases ha with | cons b hb =>
-    simpa only [padded, encode, List.map_append, compactEncode, Simplicity.Merkle.compactBits, List.append_assoc] using Values.cons (A := .prod A B) (a, b) hb
+    simpa only [padded, encode, List.map_append, compactEncode, Simplicity.Merkle.compactBits,
+        List.append_assoc] using Values.cons (A := .prod A B) (a, b) hb
 
 private theorem Values.sum {ts xs ys A B} (bit : Bool) (h : Values ((if bit then B else A)::ts) xs ys) :
     Values (.sum A B :: ts) (bit::xs) ((bit :: List.replicate (max A.bitSize B.bitSize - (if bit then B else A).bitSize) false) ++ ys) := by
@@ -196,18 +198,21 @@ private theorem traversal (hwf : WfTyArena tys tmrs len τ) (steps : Std.U64) (c
           by_cases h : t.tag = types.TY_UNIT
           · simp only [h, bne_self_eq_false, Bool.false_eq_true, show u32 0 = 0#u32 from rfl, ↓reduceIte, ok.injEq, Prod.mk.injEq] at run
             exact ⟨run.1.symm, run.2.2.1.symm, run.2.2.2.1.symm, run.2.2.2.2.1.symm⟩
-          · simp only [htp h, bne_self_eq_false, Bool.false_eq_true, show u32 0 = 0#u32 from rfl, ↓reduceIte, ok.injEq, Prod.mk.injEq, ite_self] at run
+          · simp only [htp h, bne_self_eq_false, Bool.false_eq_true, show u32 0 = 0#u32 from rfl, ↓reduceIte, ok.injEq, Prod.mk.injEq,
+                ite_self] at run
             exact ⟨run.1.symm, run.2.2.1.symm, run.2.2.2.1.symm, run.2.2.2.2.1.symm⟩
         obtain ⟨rfl, rfl, rfl, rfl⟩ := hr'
         exact ⟨[], [], .empty hzero .nil, ⟨hr, fun _ hj => by cases hj⟩, Writes.nil hw, rfl, rfl, by rw [List.append_nil]; exact hb⟩
       | @push k ts i hi hidx hs =>
         obtain ⟨hsub, hle, hpop⟩ := pop hidx (by omega)
         have hk' : u32 (k+1) ≠ 0#u32 := ne_of_gt (positive32 (by omega)); have hi' : (u32 i.val).val = i.val := val32 (by omega)
-        have hrec := ih (s := s) (k := k) (p := p) (b := b) (q := q) (u32 i.val) (by rw [hi']; exact i.isLt) (by rw [hi']; exact hi) hs hr hb
+        have hrec :=
+          ih (s := s) (k := k) (p := p) (b := b) (q := q) (u32 i.val) (by rw [hi']; exact i.isLt) (by rw [hi']; exact hi) hs hr hb
         simp only [hi', Fin.eta] at hrec; apply ResultOf.map (f := Values.empty hzero); apply hrec hw hl
         by_cases h : t.tag = types.TY_UNIT
         · simp only [h, bne_self_eq_false, Bool.false_eq_true, hk', ↓reduceIte, hsub, hpop, hle, bind_tc_ok] at run; exact run
-        · simp only [htp h, bne_iff_ne, Ne.symm ty_unit_ne_prod, ne_eq, not_true_eq_false, hk', ↓reduceIte, hsub, hpop, hle, bind_tc_ok] at run; exact run
+        · simp only [htp h, bne_iff_ne, Ne.symm ty_unit_ne_prod, ne_eq, not_true_eq_false, hk', ↓reduceIte, hsub, hpop, hle,
+              bind_tc_ok] at run; exact run
     · obtain ⟨hleft, hright, shape⟩ : ∃ (hl : t.left.val < cur.val) (hr : t.right.val < cur.val),
           let A := τ ⟨t.left.val, by omega⟩; let B := τ ⟨t.right.val, by omega⟩
           (t.tag = types.TY_SUM ∧ τ ⟨cur.val, hc⟩ = .sum A B) ∨ (t.tag = types.TY_PROD ∧ τ ⟨cur.val, hc⟩ = .prod A B) := by
@@ -232,21 +237,27 @@ private theorem traversal (hwf : WfTyArena tys tmrs len τ) (steps : Std.U64) (c
           have hchild : child.val < cur.val := by unfold child; split <;> assumption
           have hty : τ ⟨child.val, hchild.trans hc⟩ = (if bit then τ j else τ i) := by cases bit <;> rfl
           let n := skipCount (τ i) (τ j) bit
-          have hsize : 1+n+(if bit then τ j else τ i).bitSize = t.bit_width.val := by rw [ht, Ty.bitSize]; unfold n skipCount i j; split <;> omega
+          have hsize : 1+n+(if bit then τ j else τ i).bitSize = t.bit_width.val := by
+            rw [ht, Ty.bitSize]; unfold n skipCount i j; split <;> omega
           rw [← ht] at hl hw; unfold Room at hw
           obtain ⟨h', hpush, hbuf⟩ := hb.push bit (by omega)
           obtain ⟨buf, hput, hwrite⟩ := emit_bit bit b q (by change Room b q 1; unfold Room; constructor <;> omega)
-          obtain ⟨buf', hpad, hw'⟩ := pad n (by omega) buf (q+1) (by rw [List.length_replicate]; unfold Room; rw [hwrite.len]; constructor <;> omega)
+          obtain ⟨buf', hpad,
+            hw'⟩ := pad n (by omega) buf (q+1) (by rw [List.length_replicate]; unfold Room; rw [hwrite.len]; constructor <;> omega)
           dsimp only at hput hpad; rw [List.length_replicate] at hpad
           have hsel : (if u32 bit.toNat = 0#u32 then ok t.left else ok t.right) = ok child := by cases bit <;> rfl
-          have hx : (if u32 bit.toNat = 0#u32 then ok a.bit_width else ok c.bit_width) = ok (if bit then c.bit_width else a.bit_width) := by cases bit <;> rfl
+          have hx : (if u32 bit.toNat = 0#u32 then ok a.bit_width else ok c.bit_width) = ok (if bit then c.bit_width else a.bit_width) := by
+            cases bit <;> rfl
           unfold n at hpad
           simp only [tag, ty_sum_ne_prod, ↓reduceIte, hm, hm', bind_tc_ok, bne_self_eq_false, Bool.false_eq_true,
-            hread, Std.uncurry, show (reader (p+1)).error = .None from rfl, hpush, hput, List.length_singleton, hsel, hx, hskip, hpad] at run
+            hread, Std.uncurry, show (reader (p+1)).error = .None from rfl, hpush, hput, List.length_singleton, hsel, hx, hskip,
+            hpad] at run
           have hrec := ih child (hchild.trans hc) (by omega) hp hbit.room hbuf (q := q+1+n) (b := buf'); rw [hty] at hrec
-          exact ResultOf.sum hbit (hwrite.append hw') (hrec (by unfold Room; rw [hw'.len, hwrite.len]; constructor <;> omega) (by rw [List.length_append, List.length_singleton]; omega) run)
+          exact ResultOf.sum hbit (hwrite.append hw') (hrec (by unfold Room; rw [hw'.len, hwrite.len]; constructor <;> omega) (by
+              rw [List.length_append, List.length_singleton]; omega) run)
         · obtain ⟨m, hm, hm', _⟩ := skip_sum _ _ _ (τ i) (τ j) false ha hc' ht
-          simp only [tag, ty_sum_ne_prod, ↓reduceIte, hm, hm', bind_tc_ok, bne_self_eq_false, Bool.false_eq_true, hread, Std.uncurry, herr] at run; cases run
+          simp only [tag, ty_sum_ne_prod, ↓reduceIte, hm, hm', bind_tc_ok, bne_self_eq_false, Bool.false_eq_true, hread, Std.uncurry,
+              herr] at run; cases run
       · rw [Ty.bitSize] at ht hw hl
         have hle : ¬ a.bit_width > t.bit_width := by change ¬ a.bit_width.val > t.bit_width.val; omega
         have hsub : core.num.U32.wrapping_sub t.bit_width a.bit_width = ok c.bit_width := by
@@ -254,21 +265,26 @@ private theorem traversal (hwf : WfTyArena tys tmrs len τ) (steps : Std.U64) (c
         simp only [tag, hle, hsub, bind_tc_ok, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte] at run; unfold Room at hw
         by_cases hza : a.bit_width = 0#u32
         · have h0 : (τ i).bitSize = 0 := ha.symm.trans (congrArg UScalar.val hza); simp only [hza, ↓reduceIte] at run
-          exact ResultOf.map (ih t.right hR (by omega) hp hr hb (by unfold Room; constructor <;> omega) (by omega) run) (fun h => .pair (.empty h0 h))
+          exact ResultOf.map (ih t.right hR (by omega) hp hr hb (by unfold Room; constructor <;> omega) (by
+              omega) run) (fun h => .pair (.empty h0 h))
         simp only [hza, ↓reduceIte, bne_iff_ne] at run
         by_cases hzc : c.bit_width = 0#u32
         · have h0 : (τ j).bitSize = 0 := hc'.symm.trans (congrArg UScalar.val hzc); rw [if_neg (not_not.mpr hzc)] at run
-          exact ResultOf.map (ih t.left hL (by omega) hp hr hb (by unfold Room; constructor <;> omega) (by omega) run) (Values.empty_right h0)
+          exact ResultOf.map (ih t.left hL (by omega) hp hr hb (by unfold Room; constructor <;> omega) (by
+              omega) run) (Values.empty_right h0)
         rw [if_pos hzc] at run; let idx := UScalar.cast .Usize (u32 k)
         have hv : idx.val = k := (U32.cast_Usize_val_eq _).trans (val32 (by omega))
         by_cases hfull : UScalar.cast .Usize (u32 k) ≥ Slice.len s
         · simp only [hfull, ↓reduceIte, codec.BitReader.fail, reader, bind_tc_ok] at run; cases run
         have hidx : idx.val < s.length := by change ¬ (Slice.len s).val ≤ idx.val at hfull; rw [Slice.len_val] at hfull; omega
-        have hadd : core.num.U32.wrapping_add (u32 k) 1#u32 = ok (u32 (k+1)) := by rw [u32_wrap_add]; congr 2; exact (BitVec.ofNat_add k 1).symm
+        have hadd : core.num.U32.wrapping_add (u32 k) 1#u32 = ok (u32 (k+1)) := by
+          rw [u32_wrap_add]; congr 2; exact (BitVec.ofNat_add k 1).symm
         simp only [hfull, ↓reduceIte, slice_update_ok s (UScalar.cast .Usize (u32 k)) t.right hidx, hadd, bind_tc_ok] at run
         have hp' : Pending τ (s.set idx t.right) (k+1) (τ j :: ts) :=
-          .push j (by dsimp [j]; omega) (by rw [Slice.set_val_eq, hv, List.getElem?_set_self (by change k < s.length; omega)]; exact congrArg some (eq32 rfl)) (hp.set idx t.right hv.ge)
-        exact ResultOf.map (ih t.left hL (by omega) hp' hr hb (by rw [size_cons]; unfold j; unfold Room; constructor <;> omega) (by rw [size_cons]; unfold j; omega) run) Values.pair
+          .push j (by dsimp [j]; omega) (by rw [Slice.set_val_eq, hv, List.getElem?_set_self (by
+              change k < s.length; omega)]; exact congrArg some (eq32 rfl)) (hp.set idx t.right hv.ge)
+        exact ResultOf.map (ih t.left hL (by omega) hp' hr hb (by rw [size_cons]; unfold j; unfold Room; constructor <;> omega) (by
+            rw [size_cons]; unfold j; omega) run) Values.pair
 
 /-- A successful pass consumes exactly one compact value. The hash and
 the padded cells belong to that same value, and other bits are preserved. -/
@@ -297,7 +313,8 @@ theorem hash_compact_value_and_materialize_refines {ty : Std.U32} {digest : Dige
   obtain ⟨fit, hfit, _⟩ := WP.spec_imp_exists (fits_total (Slice.len b) z)
   rw [hfit] at run; simp only [bind_tc_ok] at run; cases fit; · cases run
   have hroom := fits_iff.mp hfit; rw [hz, Slice.len_val] at hroom
-  have hw : Room b q ((τ ⟨ty.val, ht⟩).bitSize + size []) := by change Room b q ((τ ⟨ty.val, ht⟩).bitSize + 0); unfold Room; constructor <;> omega
+  have hw : Room b q ((τ ⟨ty.val, ht⟩).bitSize + size []) := by
+    change Room b q ((τ ⟨ty.val, ht⟩).bitSize + 0); unfold Room; constructor <;> omega
   rw [gt_iff_lt, UScalar.lt_equiv, show codec.MAX_WITNESS_CELLS.val = 5242880 by unfold codec.MAX_WITNESS_CELLS; decide] at hmax
   simp only [↓reduceIte, u64_wrap_add, u64_wrap_mul, bind_tc_ok] at run
   generalize hloop : codec.hash_compact_value_and_materialize_loop0 _ _ _ _ _ _ _ _ _ _ = res at run

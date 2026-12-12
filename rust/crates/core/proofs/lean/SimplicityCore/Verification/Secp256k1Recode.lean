@@ -18,7 +18,8 @@ private theorem rounded_error {k g : Nat} (hk : k < secpN) (hg : g < 2^256) :
   rw [show x / 2^383 % 2 = x / 2^383 - 2 * (x / 2^384) by rw [Nat.mod_eq_sub_div_mul, Nat.div_div_eq_div_mul, mul_comm]; rfl]
   norm_num at hx ⊢; omega
 
-private theorem short_of_cast {k : Nat} (hk : k < secpN) (x : ℤ) (he : (k : Scalar) = x) (lo : -(2^128 : ℤ) < x) (hi : x < 2^128) : Short k := by
+private theorem short_of_cast {k : Nat} (hk : k < secpN) (x : ℤ) (he : (k : Scalar) = x) (lo : -(2^128 : ℤ) < x) (hi : x < 2^128) :
+    Short k := by
   have h : (k : ℤ) ≡ x [ZMOD (secpN : ℤ)] := (ZMod.intCast_eq_intCast_iff _ _ _).mp (by simpa using he)
   rw [Int.ModEq, Int.emod_eq_of_lt (by omega) (by omega)] at h; refine ⟨hk, ?_⟩; unfold secpN at *
   by_cases hn : 0 ≤ x
@@ -51,9 +52,11 @@ theorem split_correct {k : Nat} (hk : k < secpN) :
     unfold v; rw [sc_cast, Nat.cast_sub h, Nat.cast_add, ZMod.natCast_self, add_zero]
     unfold scMulLambda scMul; rw [sc_cast, Nat.cast_mul]
   have hw : (w : Scalar) = (c : Scalar)*b₁ - (d : Scalar)*a₁ := by
-    unfold w scAdd scMul; rw [sc_cast, Nat.cast_add, sc_cast, sc_cast, Nat.cast_mul, Nat.cast_mul, Nat.cast_sub (by decide), ZMod.natCast_self]; ring
+    unfold w scAdd scMul
+    rw [sc_cast, Nat.cast_add, sc_cast, sc_cast, Nat.cast_mul, Nat.cast_mul, Nat.cast_sub (by decide), ZMod.natCast_self]; ring
   obtain ⟨al, au, bl, bu⟩ := close_lattice hk
-  refine ⟨short_of_cast (sc_bound _) _ ?_ al au, short_of_cast (sc_bound _) _ (by rw [hw]; push_cast; rfl) bl bu, by rw [hv, sub_add_cancel]⟩
+  refine ⟨short_of_cast (sc_bound _) _ ?_ al au,
+    short_of_cast (sc_bound _) _ (by rw [hw]; push_cast; rfl) bl bu, by rw [hv, sub_add_cancel]⟩
   rw [hv, hw, sub_mul, mul_assoc, mul_assoc, show (b₁ : Scalar)*secpLambda = a₁ by decide +kernel,
     show (a₁ : Scalar)*secpLambda = -a₂ by decide +kernel]
   push_cast; dsimp [c, d]; ring
@@ -71,7 +74,8 @@ theorem read_set {α : Type} (l : List α) (a b : α) {i : Nat} (hi : i < l.leng
 private theorem digits_set {out : List Digit} {i : Nat} (hi : i < 129) (h : Blank out i) (d : Digit) :
     digitsVal (out.set i d) 129 = digitsVal out 129 + 2^i * digitVal d := by
   have hl : i < out.length := h.1 ▸ hi
-  rw [add_comm, ← sub_eq_iff_eq_add, digitsVal, digitsVal, ← Finset.sum_sub_distrib, Finset.sum_eq_single_of_mem i (Finset.mem_range.mpr hi)]
+  rw [add_comm, ← sub_eq_iff_eq_add, digitsVal, digitsVal, ← Finset.sum_sub_distrib,
+      Finset.sum_eq_single_of_mem i (Finset.mem_range.mpr hi)]
   · rw [read_set _ _ _ hl, if_pos rfl, show digitVal (out.getD i (0, false)) = 0 by rw [digitVal, h.2 i le_rfl]; simp, mul_zero, sub_zero]
   · intro j _ hj; rw [read_set _ _ _ hl, if_neg hj.symm, sub_self]
 
@@ -105,7 +109,9 @@ private theorem recode_correct (gen neg : Bool) {s : Nat} (hs : s < 2^128) (out 
       have hw : 0 < width gen := by cases gen <;> decide
       have hl : i < out.length := ho.1 ▸ hi
       have he : 129 ≤ i + width gen → high.toNat = 0 := fun hi' => small <| (Nat.div_lt_iff_lt_mul (by positivity)).mpr <|
-        hs.trans_le (by rw [show 2 ^ width gen / 2 = 2 ^ (width gen - 1) by cases gen <;> decide, ← pow_add]; exact Nat.pow_le_pow_right (by decide) (by omega))
+        hs.trans_le (by
+          rw [show 2 ^ width gen / 2 = 2 ^ (width gen - 1) by cases gen <;> decide, ← pow_add]
+          exact Nat.pow_le_pow_right (by decide) (by omega))
       obtain ⟨v, e⟩ := recode_correct gen neg hs (out.set i d) high.toNat (i + width gen) (by cases high <;> decide) he
         ⟨by rw [List.length_set, ho.1], fun j hj => by rw [read_set _ _ _ hl, if_neg (by omega)]; exact ho.2 _ (by omega)⟩
         (fun j hj => by rw [read_set _ _ _ hl]; split <;> first | exact fit | exact hv j hj)
@@ -130,7 +136,8 @@ theorem wnaf_correct (gen : Bool) {k : Nat} (hk : Short k) : ValidDigits gen (wn
   obtain ⟨v, e⟩ := recode_correct gen neg h.1 (List.replicate 129 (0, false)) 0 0 (by decide) (fun _ => rfl)
     ⟨by simp, fun j _ => by rw [blank_get]⟩ (fun j _ => by rw [blank_get]; unfold Fits; cases gen <;> decide)
   change digitsVal (wnaf k gen) 129 = _ at e
-  refine ⟨v, ?_⟩; rw [e, show digitsVal (List.replicate 129 (0, false)) 129 = 0 from Finset.sum_eq_zero fun i _ => by rw [blank_get]; simp [digitVal]]
+  refine ⟨v, ?_⟩
+  rw [e, show digitsVal (List.replicate 129 (0, false)) 129 = 0 from Finset.sum_eq_zero fun i _ => by rw [blank_get]; simp [digitVal]]
   simpa using h.2
 
 set_option maxRecDepth 2048 in

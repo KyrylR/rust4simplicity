@@ -40,7 +40,8 @@ private theorem fill (b : Block) (xs : List Bool) (h : xs.length < 512)
   rw [show (xs ++ [true]) ++ List.replicate (511-xs.length) false = (unpack b).set xs.length true by
     rw [hb, List.set_append_right _ _ le_rfl, Nat.sub_self, show 512-xs.length=511-xs.length+1 by omega, List.replicate_succ]; simp]
   apply List.ext_getElem?; intro j
-  rw [List.getElem?_set, hb, List.length_append, List.length_replicate, ← hb, unpack, unpack, toBytesList_set, unpack_get, unpack_get, List.getElem?_set]
+  rw [List.getElem?_set, hb, List.length_append, List.length_replicate, ← hb, unpack, unpack, toBytesList_set, unpack_get, unpack_get,
+      List.getElem?_set]
   have hlen : i.val < (toBytesList b).length := by rw [toBytesList_length]; change i.val < 64; omega
   rw [if_pos hlen]; by_cases he : i.val = j/8
   · rw [if_pos he, ← he, List.getElem?_eq_getElem hlen, Option.map_some, Option.map_some]
@@ -107,7 +108,8 @@ theorem Buffered.push (hbuf : Buffered bits h) (bit : Bool) (hl : bits.length+1 
   · rename_i he; have hz := congrArg UScalar.val he; rw [low9, hn] at hz; change (bits.length+1)%512 = 0 at hz
     rw [show 511-xs.length = 0 by omega, List.replicate_zero, List.append_nil] at hf
     obtain ⟨s, hs, hs'⟩ := compress_refines h.state b; rw [hs, bind_tc_ok]
-    refine ⟨_, rfl, by rw [List.length_append]; exact hn, [], by rw [List.length_append]; exact hz.symm, unpack_empty, fun more suffix => ?_⟩
+    refine ⟨_, rfl,
+      by rw [List.length_append]; exact hn, [], by rw [List.length_append]; exact hz.symm, unpack_empty, fun more suffix => ?_⟩
     rw [hm, ← hf, unpack, bitsToBytes_flatMap_append, List.append_assoc, absorb_block _ _ _ (by simp), hs', List.nil_append]
   · rename_i he
     have hz : (bits.length+1)%512 ≠ 0 := fun e => he (UScalar.eq_of_val_eq (by rw [low9, hn, e]; rfl))
@@ -166,7 +168,8 @@ private theorem finish_padding (n : Std.U32) (hn : n.val = bits.length) (hb : Bu
       absorb (toHash256 f.state) ((toBytesList f.block).take 60 ++ Simplicity.Hash256.wordToBytes n.bv) := by
   obtain ⟨_, xs, hx, hb, ha⟩ := hb; rw [List.length_append, List.length_singleton] at hx
   let r := 7 - bits.length % 8; let ys := bitsToBytes (xs ++ List.replicate r false)
-  have hy : ys.length = (xs.length + (7 - bits.length % 8))/8 := by unfold ys r; rw [bitsToBytes_length, List.length_append, List.length_replicate]
+  have hy : ys.length = (xs.length + (7 - bits.length % 8))/8 := by
+    unfold ys r; rw [bitsToBytes_length, List.length_append, List.length_replicate]
   have hblock := pad_block h.block xs r (by unfold r; omega) (by unfold r; omega) hb
   have he : hashBits bits = absorb (toHash256 h.state)
       (ys ++ List.replicate ((119-bits.length/8%64)%64+4) 0#8 ++ Simplicity.Hash256.wordToBytes n.bv) := by
@@ -197,7 +200,8 @@ private theorem trailer (a : Block) (b : Array Std.U8 4#usize) :
   simp (disch := decide) only [array_index_eq, array_update_eq, bind_tc_ok, WP.spec_ok, toBytesList_set]
   apply List.ext_getElem (by simp); intro j hj _
   by_cases h : j < 60
-  · rw [List.getElem_append_left (by simp; exact h), List.getElem_take]; simp only [List.getElem_set]; split_ifs <;> first | rfl | scalar_tac
+  · rw [List.getElem_append_left (by simp; exact h), List.getElem_take]; simp only [List.getElem_set]
+    split_ifs <;> first | rfl | scalar_tac
   · have hj' : j < 64 := by simpa using hj
     rw [List.getElem_append_right (by simp; omega)]; simp only [List.getElem_set, List.length_take, toBytesList_length]
     rcases (show j = 60 ∨ j = 61 ∨ j = 62 ∨ j = 63 by omega) with rfl | rfl | rfl | rfl <;> simp [toBytesList]
@@ -241,7 +245,8 @@ private theorem copy_loop (h : Reads d p xs) (hx : xs.length < 2^32) :
   | cons b xs ih =>
     obtain ⟨hb, ht⟩ := Reads.split (xs := [b]) (ys := xs) h; intro out q room
     obtain ⟨e, he, hw⟩ := (emit_bit b).seq (ih ht (by simp only [List.length_cons] at hx; omega)) out q room
-    obtain ⟨z, hz, _⟩ := emit_bit b out q (by simp only [Room, List.length_cons] at room; exact ⟨by change q+1 ≤ 8*out.length; omega, by change q+1 < 2^64; omega⟩)
+    obtain ⟨z, hz, _⟩ := emit_bit b out q (by simp only [Room, List.length_cons] at room; exact ⟨by change q+1 ≤ 8*out.length; omega, by
+        change q+1 < 2^64; omega⟩)
     dsimp only at hz he ⊢; rw [hz, bind_tc_ok] at he; refine ⟨e, ?_, hw⟩
     rw [codec.copy_span_loop, loop.eq_1]
     simp only [List.length_cons, codec.copy_span_loop.body.eq_def d (writer q) out _ (reader p),
@@ -251,7 +256,8 @@ theorem copy_span_refines {pos width : Std.U32} (h : Reads d pos.val xs) (hx : x
     EmitsOk xs (fun w o => codec.copy_span w o d pos width) := by
   intro out q room; obtain ⟨e, he, hw⟩ := copy_loop h (hx ▸ width.hBounds) out q room
   have hr := reserve_ok (w := width) (by rw [← hx]; exact h.room : Room d pos.val width.val)
-  have hp : UScalar.cast .U64 pos = u64 pos.val := UScalar.eq_of_val_eq ((U32.cast_U64_val_eq _).trans (val64 (lt_trans pos.hBounds (by decide))).symm)
+  have hp : UScalar.cast .U64 pos = u64 pos.val :=
+    UScalar.eq_of_val_eq ((U32.cast_U64_val_eq _).trans (val64 (lt_trans pos.hBounds (by decide))).symm)
   dsimp only at he ⊢; rw [hx, ← eq32 (x := width) rfl] at he
   refine ⟨e, ?_, hw⟩
   simp only [codec.copy_span, lift, bind_tc_ok, hp, show codec.BitReader.new (u64 pos.val) = ok (reader pos.val) from rfl,
@@ -265,7 +271,8 @@ theorem digest_length (a : Digest) : (digestBits a).length = 256 := by
 
 theorem emit_digest (a : Digest) : EmitsOk (digestBits a) (fun w out => codec.copy_span w out a.to_slice 0#u32 256#u32) := by
   apply copy_span_refines _ (digest_length a)
-  refine ⟨by rw [digest_length]; change Room a.to_slice 0 256; simp only [Room, Array.to_slice, Slice.length, a.property]; constructor <;> decide,
+  refine ⟨by
+      rw [digest_length]; change Room a.to_slice 0 256; simp only [Room, Array.to_slice, Slice.length, a.property]; constructor <;> decide,
     fun i hi => ?_⟩
   have hh := unpack_get (toBytesList a) i; change (digestBits a)[i]? = _ at hh; rw [List.getElem?_eq_getElem hi] at hh
   rw [digest_length] at hi; have hv : i/8 < a.val.length := by rw [a.property]; change i/8 < 32; omega
@@ -298,9 +305,11 @@ private theorem digest_loop {a b : Digest} (hk : k ≤ 32) (run : codec.digest_l
       change x.val < 256 at hu
       have h' := (by decide +kernel : ∀ v : Fin 256, byteToBits (UScalar.cast .U8 (u32 v.val)).bv = field v.val 8) ⟨_, hu⟩
       dsimp only at h'; rwa [← eq32 (x := x) rfl] at h'
-    refine ⟨hc.clean, fun j hj => by rw [hpre j (by omega), toBytesList_set, List.getElem?_set, if_neg (show i.val ≠ j by omega)], fun _ => ?_⟩
+    refine ⟨hc.clean,
+      fun j hj => by rw [hpre j (by omega), toBytesList_set, List.getElem?_set, if_neg (show i.val ≠ j by omega)], fun _ => ?_⟩
     have hget := hpre (31-k) (by omega); have hj : 31-k < (toBytesList b).length := by rw [toBytesList_length]; change 31-k < 32; omega
-    rw [toBytesList_set, List.getElem?_set, if_pos hv, if_pos (by rw [toBytesList_length]; exact hi), List.getElem?_eq_getElem hj, Option.some.injEq] at hget
+    rw [toBytesList_set, List.getElem?_set, if_pos hv,
+        if_pos (by rw [toBytesList_length]; exact hi), List.getElem?_eq_getElem hj, Option.some.injEq] at hget
     rw [show 32-(k+1) = 31-k by omega, List.drop_eq_getElem_cons hj, hget, List.flatMap_cons, he, show 31-k+1 = 32-k by omega]
     exact hc.append (hh (fun _ => hc.pos.trans_le hc.reads.room.1))
 

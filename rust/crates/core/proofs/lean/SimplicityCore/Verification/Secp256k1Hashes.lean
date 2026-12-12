@@ -42,7 +42,8 @@ private theorem copy_spec {n : Std.Usize} (xs : Array Std.U8 n) (off : Std.Usize
       unfold filled at hc ⊢
       rw [toBytesList_set, hc, ← len, fill_byte _ _ (len.trans_lt h64), ej,
         List.take_succ_eq_append_getElem (by rw [toBytesList_length]; exact hi), ← List.append_assoc]
-      simp only [toBytesList, List.getElem_map, List.length_append, List.length_singleton, show ∀ m : Nat, 64 - (m+1) = 63 - m by intro; omega]
+      simp only [toBytesList, List.getElem_map, List.length_append, List.length_singleton, show ∀ m : Nat,
+          64 - (m+1) = 63 - m by intro; omega]
     · rename_i hi; rw [WP.spec_ok]
       rwa [List.take_of_length_le (show (toBytesList xs).length ≤ i.val by rw [toBytesList_length]; exact le_of_not_gt hi)] at hc
   · simpa only [show (0#usize).val = 0 from rfl, List.take_zero, List.append_nil] using hb
@@ -61,16 +62,19 @@ private theorem generation_spec (pre : Array Std.U8 16#usize) (key : Bytes32) :
   obtain ⟨c, hc, ec⟩ := WP.spec_imp_exists second
   have len : (toBytesList pre ++ toBytesList key).length = 48 := by rw [List.length_append, toBytesList_length, toBytesList_length]; rfl
   obtain ⟨s, hs, es⟩ := finalize_refines sha256.IV c 48#u64 _ len ec; obtain ⟨x, hx, ex, _⟩ := reverse_refines s
-  rw [generation_hash, hb, bind_tc_ok, hc, bind_tc_ok, hs, bind_tc_ok, hx, WP.spec_ok, ex, es, iv_refines, SHA256.hashBytes, SHA256.padMessage, len]; rfl
+  rw [generation_hash, hb, bind_tc_ok, hc, bind_tc_ok, hs, bind_tc_ok, hx, WP.spec_ok, ex, es, iv_refines, SHA256.hashBytes,
+      SHA256.padMessage, len]; rfl
 
 theorem signature_spec (m : Block64) : signature_hash m ⦃ fun h => limbsVal h = signatureHash (toBytesList m) ⦄ := by
   simp only [signature_hash, lift, bind_tc_ok]; apply WP.spec_bind (WP.exists_imp_spec (bip340_tag_refines _)); intro iv hiv
   obtain ⟨s, hs, es⟩ := compress_refines iv m
   obtain ⟨u, hu, eu⟩ := finalize_refines s (Array.repeat 64#usize 0#u8) 128#u64 [] rfl (by rw [toBytesList_repeat]; rfl)
   obtain ⟨v, hv, ev, _⟩ := reverse_refines u
-  rw [hs, bind_tc_ok, hu, bind_tc_ok, hv, WP.spec_ok, ev, eu, es, hiv, signatureHash, SHA256.taggedHash, toBytesList_length, SHA256.absorb_block _ _ _ (toBytesList_length m)]; rfl
+  rw [hs, bind_tc_ok, hu, bind_tc_ok, hv, WP.spec_ok, ev, eu, es, hiv, signatureHash, SHA256.taggedHash, toBytesList_length,
+      SHA256.absorb_block _ _ _ (toBytesList_length m)]; rfl
 
-theorem challenge_spec (r pk m : Limbs) : challenge r pk m ⦃ fun h => limbsVal h = Simplicity.Secp.challenge (limbsVal r) (limbsVal pk) (limbsVal m) ⦄ := by
+theorem challenge_spec (r pk m : Limbs) : challenge r pk m ⦃ fun h =>
+  limbsVal h = Simplicity.Secp.challenge (limbsVal r) (limbsVal pk) (limbsVal m) ⦄ := by
   simp only [challenge, lift, bind_tc_ok]; apply WP.spec_bind (WP.exists_imp_spec (bip340_tag_refines _)); intro iv hiv
   obtain ⟨a, ha, ea⟩ := bytes_spec r; obtain ⟨b, hb, eb⟩ := bytes_spec pk; obtain ⟨c, hc, ec⟩ := bytes_spec m
   obtain ⟨s, hs, es⟩ := compress_2x32_bytes_refines iv a b
@@ -83,9 +87,11 @@ theorem challenge_spec (r pk m : Limbs) : challenge r pk m ⦃ fun h => limbsVal
     ev, eu, es, hiv, ea, eb, ec, Simplicity.Secp.challenge, SHA256.taggedHash, List.append_assoc (be _ ++ be _),
     SHA256.absorb_block _ (be (limbsVal r) ++ be (limbsVal pk)) _ (by rw [List.length_append]; rfl)]; rfl
 
-theorem bip_refines (pk m r s : Limbs) : bip_0340_verify pk m r s = ok (bip0340Verify (limbsVal pk) (limbsVal m) (limbsVal r) (limbsVal s)) := by
+theorem bip_refines (pk m r s : Limbs) :
+    bip_0340_verify pk m r s = ok (bip0340Verify (limbsVal pk) (limbsVal m) (limbsVal r) (limbsVal s)) := by
   obtain ⟨p, hp, ep⟩ := normalize fieldMod pk; obtain ⟨x, hx, ex⟩ := normalize fieldMod r; obtain ⟨y, hy, ey⟩ := normalize scalarMod s
-  simp only [bip_0340_verify, fe_normalize, scalar_normalize, hp, hx, hy, bind_tc_ok, equal_refines, ep, ex, ey, bip0340Verify, feNorm, scNorm]
+  simp only [bip_0340_verify, fe_normalize, scalar_normalize, hp, hx, hy, bind_tc_ok, equal_refines, ep, ex, ey, bip0340Verify, feNorm,
+      scNorm]
   split; case isFalse => rename_i h; simp only [Bool.eq_false_iff.mpr h, Bool.false_and]
   rename_i hpk; split; case isFalse => rename_i h; simp only [Bool.eq_false_iff.mpr h, Bool.false_and, Bool.and_false]
   rename_i hr; split; case isFalse => rename_i h; simp only [Bool.eq_false_iff.mpr h, Bool.false_and, Bool.and_false]
@@ -110,7 +116,8 @@ theorem swu_spec (t : Limbs) : swu t ⦃ fun p => Reduced (xy p) ∧ xy p = Simp
   step as ⟨u, eu⟩; step as ⟨w, ew⟩; step as ⟨d, ed⟩; step as ⟨f, ef⟩; step as ⟨v, ev⟩; step as ⟨m, em⟩; step as ⟨j, ej⟩
   step as ⟨k, ek⟩; step as ⟨l, el⟩; step as ⟨s, es⟩; step as ⟨a, ea⟩; step as ⟨n, en⟩; step as ⟨b, eb⟩; step as ⟨x, ex⟩; step as ⟨r, er⟩
   obtain ⟨o, ho, eo⟩ := root_spec r
-  have ea' : limbsVal a = feAdd swuD (feMul (feMul negC (feSqr (limbsVal t))) (feMul (limbsVal v) (limbsVal j))) := by rw [ea, es, el, ek, eu]; with_unfolding_all rfl
+  have ea' : limbsVal a = feAdd swuD (feMul (feMul negC (feSqr (limbsVal t))) (feMul (limbsVal v) (limbsVal j))) := by
+    rw [ea, es, el, ek, eu]; with_unfolding_all rfl
   have ew' : limbsVal w = feAdd (feSqr (limbsVal t)) 8 := by rw [ew, eu]; rfl
   have er' : limbsVal r = rhs (limbsVal a) := by rw [er, ex, seven_val]; rfl
   have ar : limbsVal a < secpP := ea ▸ reduced_norm _; have br : limbsVal b < secpP := eb ▸ reduced_norm _

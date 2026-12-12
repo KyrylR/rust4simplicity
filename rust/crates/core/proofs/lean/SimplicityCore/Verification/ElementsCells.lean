@@ -182,10 +182,12 @@ private theorem plus_one {p q : Std.U32} (h : p.val + 1 ≤ U32.max) (e : core.n
   obtain ⟨_, eq, v⟩ := wrapping_add_no_wrap (x := p) (y := 1#u32) h; rw [e] at eq; cases eq; exact v
 
 private theorem write_datum_refines (ds : Data) (o : ElementsOutputView) (j : Std.Usize) (ho : OutputReady ds o) (hw : Fits c w 261) :
-    Fills c w (write_datum c w o ds j) (optional (fun xs : List Simplicity.Elements.Datum => optional datumValue xs[j.val]?) (output ds o).data) := by
+    Fills c w (write_datum c w o ds j)
+      (optional (fun xs : List Simplicity.Elements.Datum => optional datumValue xs[j.val]?) (output ds o).data) := by
   by_cases hn : o.null_data = true
   · simp only [output, hn, ↓reduceIte, write_datum]
-    obtain ⟨d, p, ed, ep, hp, next⟩ := write_some (optional datumValue (((ds.val.drop o.start.val).take o.count.val).map instruction)[j.val]?) hw
+    obtain ⟨d, p, ed, ep, hp,
+      next⟩ := write_some (optional datumValue (((ds.val.drop o.start.val).take o.count.val).map instruction)[j.val]?) hw
     apply next; have bound := ho.1; change o.start.val + o.count.val ≤ ds.val.length at bound
     simp only [ed, uncurry, bind_tc_ok, ge_iff_le, UScalar.le_equiv, ep]
     by_cases hj : o.count.val ≤ j.val
@@ -199,7 +201,8 @@ private theorem write_datum_refines (ds : Data) (o : ElementsOutputView) (j : St
       rw [List.getElem?_eq_getElem (by simp only [List.length_map, List.length_take, List.length_drop]; omega),
         List.getElem_map, List.getElem_take, List.getElem_drop]; simp only [vx]
     rw [lookup]; obtain ⟨e, q, ee, eq, hq, step⟩ := write_some (datumValue (instruction ds.val[ix.val])) hp
-    apply step; simp only [ex, bind_tc_ok, if_neg hj, slice_len_ok, Slice.len_val, if_neg (not_le.mpr hx), ee, uncurry, slice_index_usize_ok ds ix hx]
+    apply step
+    simp only [ex, bind_tc_ok, if_neg hj, slice_len_ok, Slice.len_val, if_neg (not_le.mpr hx), ee, uncurry, slice_index_usize_ok ds ix hx]
     have vp := plus_one (by unfold Fits at hw; omega) ep
     have hpay := payload_refines ds.val[ix.val] w q ((plus_one (by unfold Fits at hw; omega) eq).trans (by omega)) hq
     simp only [payload, ge_iff_le, UScalar.le_equiv] at hpay; exact hpay
@@ -209,9 +212,11 @@ theorem indexed_datum (h : ElementsRunWf env) (i j : Std.Usize) (hw : Fits c w 2
     Fills c w (indexed 431#u32 c w env i j)
       (optional (fun xs : List Simplicity.Elements.Datum => optional datumValue xs[j.val]?)
         ((env.cache.tx.outputs.val.map (output env.cache.tx.data))[i.val]?.bind Output.data)) := by
-  simp (config := { decide := true }) only [indexed, u32_wrap_add, bind_tc_ok, JET_OUTPUT_NULL_DATUM, slice_len_ok, ge_iff_le, UScalar.le_equiv, Slice.len_val, List.getElem?_map]
+  simp (config := { decide := true }) only [indexed, u32_wrap_add, bind_tc_ok, JET_OUTPUT_NULL_DATUM, slice_len_ok, ge_iff_le,
+      UScalar.le_equiv, Slice.len_val, List.getElem?_map]
   by_cases hi : i.val < env.cache.tx.outputs.length
-  · simp only [if_neg (not_le.mpr hi), slice_index_usize_ok _ _ hi, bind_tc_ok, List.getElem?_eq_getElem hi, Option.map_some, Option.bind_some]
+  · simp only [if_neg (not_le.mpr hi), slice_index_usize_ok _ _ hi, bind_tc_ok, List.getElem?_eq_getElem hi, Option.map_some,
+        Option.bind_some]
     exact write_datum_refines _ _ _ (h.prepared.rows.outputs _ (List.getElem_mem _)) hw
   · simp only [if_pos (Nat.le_of_not_lt hi), List.getElem?_eq_none (Nat.le_of_not_lt hi)]; exact write_none hw
 end
@@ -235,7 +240,8 @@ private theorem blinded {b : (Ty.word 0).Sem} {x : (Ty.word 8).Sem}
   obtain ⟨a, ea, ha⟩ := read_hash_refines (r := q) (by unfold Fits; omega) tail
   have parity : ∀ t : Bool, ((if t then 1#u8 else 0#u8) != 0#u8) = t := by intro t; cases t <;> decide
   refine ⟨a, ?_, ?_, ha⟩ <;> simp only [read_conf, read_amount, read_bit_refines, if_pos (show r.val < 8 * c.length by omega),
-    if_pos (show p.val < 8 * c.length by omega), bind_tc_ok, ep, eq, ea, bit, tag, parity, Bool.false_eq_true, ↓reduceIte, show (0#u8 != 0#u8) = false by decide]
+    if_pos (show p.val < 8 * c.length by
+        omega), bind_tc_ok, ep, eq, ea, bit, tag, parity, Bool.false_eq_true, ↓reduceIte, show (0#u8 != 0#u8) = false by decide]
 
 private theorem read_conf_refines (x : confTy.Sem) (hr : Fits c r 258) (hin : CellsMatch c r.val (encode x)) :
     ∃ a, read_conf c r = ok (.Ok a) ∧ confidential a = readConf x := by
@@ -266,7 +272,8 @@ private theorem read_amount_refines (x : amountTy.Sem) (hr : Fits c r 258) (hin 
     have tail := hin.append_right; rw [show r.val + (some true :: List.replicate 193 none).length = p.val from vp.symm] at tail
     have en := read_uint_refines .w64 n (r := p) (by change p.val + 64 ≤ _; omega) tail
     refine ⟨.Explicit (widen (BitWidth.w64.read n)), ?_, congrArg Simplicity.Elements.Amount.explicit (BitVec.eq_of_toNat_eq (widen_val _))⟩
-    simp only [read_amount, read_bit_refines, if_pos (show r.val < 8 * c.length by omega), bind_tc_ok, ep, tag, ↓reduceIte, show (1#u8 != 0#u8) = true by decide]
+    simp only [read_amount, read_bit_refines,
+        if_pos (show r.val < 8 * c.length by omega), bind_tc_ok, ep, tag, ↓reduceIte, show (1#u8 != 0#u8) = true by decide]
     rw [show 64#u32 = width .w64 from rfl, en, bind_tc_ok]
 
 private theorem word_at (c : Cells) (k n : Nat) : ∃ x : (Ty.word n).Sem, CellsMatch c k (encode x) := by
@@ -313,7 +320,8 @@ theorem point_context (x : ctx8Ty.Sem) (a : (opt (.word 8)).Sem) (t : (Ty.word 8
   obtain ⟨k, ek, hk⟩ := WP.spec_imp_exists (append_outpoint_refines hz t' n); rw [← append_bytes, hd, ht, hn] at hk
   simp only [ec, ep, eb, es, ed, eq, et, eu, en, ez, ek, bind_tc_ok, Option.bind_some]
   refine publish hc.valid ?_ hk hw
-  cases readOptHash a <;> simp only [optBytes, outpointBytes, List.length_append, List.length_cons, List.length_nil, Hash256.toBytes_length, Hash256.wordToBytes] <;> decide
+  cases readOptHash a <;> simp only [optBytes, outpointBytes, List.length_append, List.length_cons, List.length_nil, Hash256.toBytes_length,
+      Hash256.wordToBytes] <;> decide
 
 theorem value_context (x : ctx8Ty.Sem) (a : confTy.Sem) (v : amountTy.Sem)
     (hr : Fits c r 1346) (hw : Fits c w 830) (hin : CellsMatch c r.val (encode x ++ (encode a ++ encode v))) :
@@ -330,7 +338,8 @@ theorem value_context (x : ctx8Ty.Sem) (a : confTy.Sem) (v : amountTy.Sem)
   obtain ⟨z, ez, hz⟩ := WP.spec_imp_exists (append_value_refines (start hc) a' v'); rw [ha, hv] at hz
   simp only [ec, ep, ea, eq, ev, ez, bind_tc_ok, Option.bind_some]
   refine publish hc.valid ?_ hz hw
-  cases readConf a <;> cases readAmount v <;> simp [valueBytes, amountBytes, confBytes, Hash256.toBytes_length, Simplicity.SHA256.u64ToBeBytes]
+  cases readConf a <;> cases readAmount v <;> simp [valueBytes, amountBytes, confBytes, Hash256.toBytes_length,
+      Simplicity.SHA256.u64ToBeBytes]
 
 theorem nonce_context (x : ctx8Ty.Sem) (a : (opt confTy).Sem)
     (hr : Fits c r 1089) (hw : Fits c w 830) (hin : CellsMatch c r.val (encode x ++ encode a)) :
@@ -371,7 +380,8 @@ private theorem tagged_refines {B : Ty} (present : Bool) (x : B.Sem) (k : Cells 
     Fills c w (tagged present c w k) (ElementsJet.whenPresent present x) := by
   cases present
   · exact write_none hw
-  · obtain ⟨d, p, ed, ep, hp, next⟩ := write_some x hw; simp only [tagged, ↓reduceIte, ed, uncurry, bind_tc_ok, ep]; exact next _ (hk _ _ hp)
+  · obtain ⟨d, p, ed, ep, hp, next⟩ := write_some x hw; simp only [tagged, ↓reduceIte, ed, uncurry, bind_tc_ok, ep]
+    exact next _ (hk _ _ hp)
 
 private theorem tagged_hash (p : Bool) (h : Hash) (hw : Fits c w 257) :
     Fills c w (tagged p c w fun d q => jets.tx.write_hash d q h) (ElementsJet.whenPresent p (CoreJet.ofHash256 (bytesToHash256 h))) :=
@@ -386,25 +396,33 @@ theorem issuance_flag (x : jets.elements.Issuance) (hw : Fits c w 2) :
   tagged_refines x.present _ (fun d p => jets.write_bit d p (UScalar.cast_fromBool .U8 x.reissue)) hw (fun _ _ => writeBool _)
 
 theorem issuance_asset (x : jets.elements.Issuance) (hw : Fits c w 257) :
-    Fills c w (write_issuance 413#u32 c w x) (ElementsJet.whenPresent x.present (CoreJet.ofHash256 (issue x).assetId)) := tagged_hash x.present x.asset_id hw
+    Fills c w (write_issuance 413#u32 c w x) (ElementsJet.whenPresent x.present (CoreJet.ofHash256 (issue x).assetId)) :=
+      tagged_hash x.present x.asset_id hw
 theorem issuance_token (x : jets.elements.Issuance) (hw : Fits c w 257) :
-    Fills c w (write_issuance 414#u32 c w x) (ElementsJet.whenPresent x.present (CoreJet.ofHash256 (issue x).tokenId)) := tagged_hash x.present x.token_id hw
+    Fills c w (write_issuance 414#u32 c w x) (ElementsJet.whenPresent x.present (CoreJet.ofHash256 (issue x).tokenId)) :=
+      tagged_hash x.present x.token_id hw
 theorem issuance_entropy (x : jets.elements.Issuance) (hw : Fits c w 257) :
-    Fills c w (write_issuance 415#u32 c w x) (ElementsJet.whenPresent x.present (CoreJet.ofHash256 (issue x).entropy)) := tagged_hash x.present x.entropy hw
+    Fills c w (write_issuance 415#u32 c w x) (ElementsJet.whenPresent x.present (CoreJet.ofHash256 (issue x).entropy)) :=
+      tagged_hash x.present x.entropy hw
 theorem blinding_nonce (x : jets.elements.Issuance) (hw : Fits c w 257) :
-    Fills c w (write_issuance 459#u32 c w x) (ElementsJet.whenPresent x.reissue (CoreJet.ofHash256 (issue x).nonce)) := tagged_hash x.reissue x.nonce hw
+    Fills c w (write_issuance 459#u32 c w x) (ElementsJet.whenPresent x.reissue (CoreJet.ofHash256 (issue x).nonce)) :=
+      tagged_hash x.reissue x.nonce hw
 
 theorem issuance_contract (x : jets.elements.Issuance) (hw : Fits c w 257) :
     Fills c w (write_issuance 460#u32 c w x) (ElementsJet.whenPresent (x.present && !x.reissue) (CoreJet.ofHash256 (issue x).field)) := by
-  have present : (if x.present then ok (decide (¬ x.reissue = true)) else ok false) = ok (x.present && !x.reissue) := by cases x.present <;> cases x.reissue <;> rfl
+  have present : (if x.present then ok (decide (¬ x.reissue = true)) else ok false) = ok (x.present && !x.reissue) := by
+    cases x.present <;> cases x.reissue <;> rfl
   simp only [write_issuance, present]; exact tagged_hash _ x.field hw
 
 theorem reissuance_entropy (x : jets.elements.Issuance) (hw : Fits c w 257) :
-    Fills c w (write_issuance 461#u32 c w x) (ElementsJet.whenPresent x.reissue (CoreJet.ofHash256 (issue x).field)) := tagged_hash x.reissue x.field hw
+    Fills c w (write_issuance 461#u32 c w x) (ElementsJet.whenPresent x.reissue (CoreJet.ofHash256 (issue x).field)) :=
+      tagged_hash x.reissue x.field hw
 theorem issued_asset (x : jets.elements.Issuance) (hv : x.asset ≠ .None) (hw : Fits c w 259) :
-    Fills c w (write_issuance 462#u32 c w x) (ElementsJet.whenPresent x.present (amount (issue x).asset)) := tagged_amt x.present x.asset hv hw
+    Fills c w (write_issuance 462#u32 c w x) (ElementsJet.whenPresent x.present (amount (issue x).asset)) :=
+      tagged_amt x.present x.asset hv hw
 theorem issued_token (x : jets.elements.Issuance) (hv : x.token ≠ .None) (hw : Fits c w 259) :
-    Fills c w (write_issuance 463#u32 c w x) (ElementsJet.whenPresent x.present (amount (issue x).token)) := tagged_amt x.present x.token hv hw
+    Fills c w (write_issuance 463#u32 c w x) (ElementsJet.whenPresent x.present (amount (issue x).token)) :=
+      tagged_amt x.present x.token hv hw
 
 theorem datum_result (d : jets.catalog.Extension) (h : ElementsRunWf env)
     (x y : (Ty.word 5).Sem) (hr : Fits c r 64) (hw : Fits c w 261) (hin : CellsMatch c r.val (encode x ++ encode y)) :

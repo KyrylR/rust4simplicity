@@ -78,11 +78,13 @@ private theorem read_window (s : Limbs) (i : Std.Usize) (hi : i.val < 129) :
   obtain ⟨l, hl, el⟩ := usize_add_ok (x := j) (y := 1#usize) (usize_small_le_max (by change j.val + 1 ≤ _; omega))
   change l.val = j.val + 1 at el
   have sh (v : Std.U64) : v >>> k = ok ⟨v.bv.ushiftRight k.val⟩ := by
-    show UScalar.shiftRight_UScalar _ k = _; unfold UScalar.shiftRight_UScalar UScalar.shiftRight; simp [UScalarTy.numBits, show k.val < 64 by omega]
+    show UScalar.shiftRight_UScalar _ k = _; unfold UScalar.shiftRight_UScalar UScalar.shiftRight; simp [UScalarTy.numBits,
+        show k.val < 64 by omega]
   simp only [hj, hk, hl, lift, bind_tc_ok, index_digit s j (by change j.val < 8; omega),
     index_digit s l (by change l.val < 8; omega), u64_shl_ok _ 32#u32 (by decide), sh]
   refine ⟨_, rfl, ?_⟩; rw [shr_val]; change (join (digit s j.val) (digit s l.val)).val / 2^k.val % 2^32 = _
-  rw [join_val, el, digit_val s (show j.val < 8 by omega), digit_val s (show j.val+1 < 8 by omega), pow_succ _ j.val, ← Nat.div_div_eq_div_mul]
+  rw [join_val, el,
+      digit_val s (show j.val < 8 by omega), digit_val s (show j.val+1 < 8 by omega), pow_succ _ j.val, ← Nat.div_div_eq_div_mul]
   have pair (x : Nat) : x % 2^32 + 2^32 * (x / 2^32 % 2^32) = x % 2^64 := by omega
   change (low s 8 / (2^32)^j.val % 2^32 + 2^32 * (low s 8 / (2^32)^j.val / 2^32 % 2^32)) / 2^k.val % 2^32 = _
   rw [pair, ← Nat.mod_mul_right_div_self,
@@ -107,10 +109,12 @@ private theorem recode_spec (gen neg : Bool) (s : Limbs) (rad : Std.U32) (hr : r
         obtain ⟨m, hm, em⟩ := u32_sub_ok (x := rad) (y := 1#u32) (by change 1 ≤ _; omega)
         obtain ⟨l, hl, el⟩ := u32_div_ok rad (y := 2#u32) (by decide); change l.val = rad.val / 2 at el
         have mask : (bits &&& m).val = bits.val % 2^width gen := by
-          change (bits.bv &&& m.bv).toNat = _; rw [BitVec.toNat_and, UScalar.bv_toNat, UScalar.bv_toNat, show m.val = 2^width gen - 1 by rw [em, hr]; rfl]
+          change (bits.bv &&& m.bv).toNat = _
+          rw [BitVec.toNat_and, UScalar.bv_toNat, UScalar.bv_toNat, show m.val = 2^width gen - 1 by rw [em, hr]; rfl]
           exact Nat.and_two_pow_sub_one_eq_mod _ _
         rw [eb, Nat.mod_mod_of_dvd _ (pow_dvd_pow 2 (by cases gen <;> decide : width gen ≤ 32))] at mask
-        obtain ⟨w, hw, ew⟩ := wrapping_add_no_wrap (x := bits &&& m) (y := carry) (by rw [mask, ← hr, u32_max_eq]; rcases hr' with h' | h' <;> rw [h'] <;> omega)
+        obtain ⟨w, hw, ew⟩ := wrapping_add_no_wrap (x := bits &&& m) (y := carry) (by
+            rw [mask, ← hr, u32_max_eq]; rcases hr' with h' | h' <;> rw [h'] <;> omega)
         rw [mask] at ew; simp only [hm, hw, hl, bind_tc_ok]
         have le : w.val ≤ rad.val := by rw [ew, ← hr]; rcases hr' with h' | h' <;> rw [h'] <;> omega
         let skip := if gen then 15#usize else 5#usize
@@ -118,13 +122,16 @@ private theorem recode_spec (gen neg : Bool) (s : Limbs) (rad : Std.U32) (hr : r
         have ws : width gen = 5 ∨ width gen = 15 := by cases gen <;> decide
         obtain ⟨j, hj, ej⟩ := usize_add_ok (x := i) (y := skip) (usize_small_le_max (by omega))
         have hs : (if gen then ok 15#usize else ok 5#usize) = ok skip := by cases gen <;> rfl
-        have cast (x : Std.U32) (hx : x.val < 2^16) : (UScalar.cast .U16 x).val = x.val := (BitVec.toNat_setWidth _ _).trans (Nat.mod_eq_of_lt hx)
-        have subval : (⟨rad.bv - w.bv⟩ : Std.U32).val = rad.val - w.val := by change (rad.bv - w.bv).toNat = _; rw [BitVec.toNat_sub, UScalar.bv_toNat, UScalar.bv_toNat]; omega
+        have cast (x : Std.U32) (hx : x.val < 2^16) : (UScalar.cast .U16 x).val = x.val :=
+          (BitVec.toNat_setWidth _ _).trans (Nat.mod_eq_of_lt hx)
+        have subval : (⟨rad.bv - w.bv⟩ : Std.U32).val = rad.val - w.val := by
+          change (rad.bv - w.bv).toNat = _; rw [BitVec.toNat_sub, UScalar.bv_toNat, UScalar.bv_toNat]; omega
         have ge : w ≥ l ↔ w.val ≥ rad.val / 2 := by change l.val ≤ _ ↔ _; rw [el]
         dsimp only at ih; rw [← ew, ← hr] at ih; simp only [← ge] at ih
         split <;> rename_i high
         · simp only [u32_wrap_sub, bind_tc_ok, uncurry, array_update_eq out i _ hi, hs, hj, WP.spec_ok, decide_eq_true high,
-            Array.set_val_eq, List.map_set, digitPair, cast _ (show (⟨rad.bv - w.bv⟩ : Std.U32).val < 2^16 by rw [subval]; omega), subval, ej, es]
+            Array.set_val_eq, List.map_set, digitPair, cast _ (show (⟨rad.bv - w.bv⟩ : Std.U32).val < 2^16 by
+                rw [subval]; omega), subval, ej, es]
           simp only [decide_eq_true high, ↓reduceIte] at ih; exact ⟨⟨by decide, ih⟩, by omega⟩
         · simp only [bind_tc_ok, uncurry, array_update_eq out i _ hi, hs, hj, WP.spec_ok, decide_eq_false high,
             Array.set_val_eq, List.map_set, digitPair, cast w (by omega), ej, es]

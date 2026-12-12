@@ -181,7 +181,8 @@ theorem shape_eq (key : Std.U16) : jets.core.shape key = ok (shapeAt key) := by
   · rw [List.getElem?_eq_none (Nat.le_of_not_gt ‹_›)]
 
 @[local step] private theorem shape_wp k : jets.core.shape k ⦃ fun _ => True ⦄ := wp_of_ok (shape_eq k)
-@[local step] private theorem ty_split_wp t l i tag e : node.ty_split t l i tag e ⦃ fun _ => True ⦄ := wp_of_exists (ty_split_total t l i tag e)
+@[local step] private theorem ty_split_wp t l i tag e : node.ty_split t l i tag e ⦃ fun _ => True ⦄ :=
+  wp_of_exists (ty_split_total t l i tag e)
 @[local step] private theorem ty_is_unit_wp t l i : node.ty_is_unit t l i ⦃ fun _ => True ⦄ := wp_of_exists (ty_is_unit_total t l i)
 @[local step] private theorem ty_is_word_wp t l i n : node.ty_is_word t l i n ⦃ fun _ => True ⦄ := wp_of_exists (ty_is_word_total t l i n)
 
@@ -312,7 +313,8 @@ def IsJetType (wf : WfTyArena tys tmrs ty_len.val d) (idx : Std.U32) : JetType �
   | .Branch s a b => ∃ l r, IsTyTag tys ty_len.val wf.len_le_tys idx (branchTag s) l r ∧ IsJetType wf l a ∧ IsJetType wf r b
 
 theorem split_shape (wf : WfTyArena tys tmrs ty_len.val d) (idx : Std.U32) (s : Bool) (a b : JetType) :
-    (∃ e, node.ty_split tys ty_len idx (branchTag s) node.NodeError.InvalidType = ok (core.result.Result.Err e) ∧ ¬IsJetType wf idx (.Branch s a b)) ∨
+    (∃ e, node.ty_split tys ty_len idx (branchTag s) node.NodeError.InvalidType = ok (core.result.Result.Err e) ∧
+        ¬IsJetType wf idx (.Branch s a b)) ∨
     ∃ l r, node.ty_split tys ty_len idx (branchTag s) node.NodeError.InvalidType = ok (core.result.Result.Ok (l, r)) ∧
       (IsJetType wf idx (.Branch s a b) ↔ IsJetType wf l a ∧ IsJetType wf r b) := by
   obtain ⟨res, he, hs⟩ := ty_split_wf wf idx (branchTag s) node.NodeError.InvalidType
@@ -349,7 +351,8 @@ private theorem buffer_iff (wf : WfTyArena tys tmrs ty_len.val d) (idx exp : Std
     obtain ⟨a, hu, hu'⟩ := ty_is_unit_wf wf u; obtain ⟨b, hw, hw', _⟩ := ty_is_word_refines wf w exp
     have hih : jets.core.matches_buffer tys ty_len r next = ok true ↔ IsJetType wf r (bufferShape k) := ih r next (by omega)
     rw [hq']; simp only [← hih, IsJetType, ← hu', ← hw']
-    cases a <;> cases b <;> simp only [hq, hu, hw, bind_tc_ok, Bool.false_eq_true, ↓reduceIte, if_neg (not_le_of_gt hg), he, ok.injEq, false_and, true_and]; rfl
+    cases a <;> cases b <;> simp only [hq, hu, hw, bind_tc_ok, Bool.false_eq_true, ↓reduceIte, if_neg (not_le_of_gt hg), he, ok.injEq,
+        false_and, true_and]; rfl
 
 private theorem ctx8_iff (wf : WfTyArena tys tmrs ty_len.val d) (idx : Std.U32) :
     jets.core.matches_ctx8 tys ty_len idx = ok true ↔ IsJetType wf idx ctx8Shape := by
@@ -366,18 +369,23 @@ private theorem ctx8_iff (wf : WfTyArena tys tmrs ty_len.val d) (idx : Std.U32) 
   cases a <;> cases b <;> simp only [hq, hb, hc, bind_tc_ok, Bool.false_eq_true, ↓reduceIte, ok.injEq, false_and, true_and]
 
 private theorem leaf_iff (wf : WfTyArena tys tmrs ty_len.val d) (idx : Std.U32) {k : Std.U16} {t : JetType} (rep : leafAt k = some t) :
-    ∃ b, jets.core.matches_leaf tys ty_len idx k = ok b ∧ jets.core.matches_type tys ty_len idx k = ok b ∧ (b = true ↔ IsJetType wf idx t) := by
+    ∃ b, jets.core.matches_leaf tys ty_len idx k = ok b ∧ jets.core.matches_type tys ty_len idx k = ok b ∧
+      (b = true ↔ IsJetType wf idx t) := by
   unfold jets.core.matches_type jets.core.matches_type_loop; rw [loop.eq_def]; unfold leafAt at rep; split at rep
   · cases rep; obtain ⟨b, hb, hs⟩ := ty_is_unit_wf wf idx
-    refine ⟨b, ?_, ?_, hs⟩ <;> simp only [jets.core.matches_type_loop.body, shape_eq, ‹shapeAt k = _›, bind_tc_ok, jets.core.matches_leaf, hb]
+    refine ⟨b, ?_, ?_, hs⟩ <;> simp only [jets.core.matches_type_loop.body, shape_eq, ‹shapeAt k = _›, bind_tc_ok, jets.core.matches_leaf,
+        hb]
   · cases rep; obtain ⟨b, hb, hs, _⟩ := ty_is_word_refines wf idx ‹_›
-    refine ⟨b, ?_, ?_, hs⟩ <;> simp only [jets.core.matches_type_loop.body, shape_eq, ‹shapeAt k = _›, bind_tc_ok, jets.core.matches_leaf, hb]
+    refine ⟨b, ?_, ?_, hs⟩ <;> simp only [jets.core.matches_type_loop.body, shape_eq, ‹shapeAt k = _›, bind_tc_ok, jets.core.matches_leaf,
+        hb]
   · cases rep; obtain ⟨b, hb⟩ := matches_buffer_total tys ty_len idx 11#u32
     have h := buffer_iff wf idx 11#u32 8 rfl; rw [hb, ok.injEq] at h
-    refine ⟨b, ?_, ?_, h⟩ <;> simp only [jets.core.matches_type_loop.body, shape_eq, ‹shapeAt k = _›, bind_tc_ok, jets.core.matches_leaf, hb]
+    refine ⟨b, ?_, ?_, h⟩ <;> simp only [jets.core.matches_type_loop.body, shape_eq, ‹shapeAt k = _›, bind_tc_ok, jets.core.matches_leaf,
+        hb]
   · cases rep; obtain ⟨b, hb⟩ := matches_ctx8_total tys ty_len idx
     have h := ctx8_iff wf idx; rw [hb, ok.injEq] at h
-    refine ⟨b, ?_, ?_, h⟩ <;> simp only [jets.core.matches_type_loop.body, shape_eq, ‹shapeAt k = _›, bind_tc_ok, jets.core.matches_leaf, hb]
+    refine ⟨b, ?_, ?_, h⟩ <;> simp only [jets.core.matches_type_loop.body, shape_eq, ‹shapeAt k = _›, bind_tc_ok, jets.core.matches_leaf,
+        hb]
   · contradiction
 
 private theorem right_iff (wf : WfTyArena tys tmrs ty_len.val d) (idx : Std.U32) {k : Std.U16} {t : JetType} (rep : rightAt k = some t) :
@@ -500,7 +508,8 @@ theorem node_push_core_jet_refines (ty_len node_len : Std.Usize)
   obtain ⟨ha, hb⟩ := arrows ⟨id.val, hi⟩; unfold Represents at rs rt
   simp only [rs, rt, Option.map_some, Option.some.injEq] at ha hb
   obtain ⟨hsrc, hsa⟩ := hs.denote; obtain ⟨htgt, htb⟩ := ht.denote
-  obtain ⟨j, hj⟩ : ∃ j : CoreJet (d ⟨src.val, hsrc⟩) (d ⟨tgt.val, htgt⟩), j.id = id.val := by rw [hsa, htb, ha, hb]; exact ⟨_, CoreJet.entry_id id.val hi⟩
+  obtain ⟨j, hj⟩ : ∃ j : CoreJet (d ⟨src.val, hsrc⟩) (d ⟨tgt.val, htgt⟩), j.id = id.val := by
+    rw [hsa, htb, ha, hb]; exact ⟨_, CoreJet.entry_id id.val hi⟩
   have hc : toBytesList (cmrAt id.val hi) = j.cmr.toBytes := by simpa only [cmrAt, hj] using core_jet_cmrs_getElem j
   obtain ⟨res, ns, rs, n, hp, hp'⟩ := node_push_jet_refines ty_len node_len wf src tgt id (cmrAt id.val hi)
     (fun _ _ => j) (fun _ _ => hc) (fun _ _ => UScalar.eq_of_val_eq ((coreJetId_val j).trans hj).symm)
@@ -636,11 +645,13 @@ theorem jet_full_add_32_refines (c : Bool) (x y : Std.U32) :
   have ht_eq : t = ⟨x.bv + y.bv + if c then 1#32 else 0#32⟩ := by cases t; exact congrArg UScalar.mk (by simpa [hsbv, hz_bv] using htbv)
   simp only [jets.core.jet_full_add_32, hz, hs, add_carries_refines, bind_tc_ok]
   by_cases h1 : 2 ^ 32 ≤ x.bv.toNat + y.bv.toNat
-  · simp only [decide_eq_true h1, ↓reduceIte, bind_tc_ok, ht, ht_eq, decide_eq_true (by omega : 2 ^ 32 ≤ x.bv.toNat + y.bv.toNat + if c then 1 else 0)]
+  · simp only [decide_eq_true h1, ↓reduceIte, bind_tc_ok, ht, ht_eq,
+        decide_eq_true (by omega : 2 ^ 32 ≤ x.bv.toNat + y.bv.toNat + if c then 1 else 0)]
   · simp only [decide_eq_false h1, Bool.false_eq_true, ↓reduceIte, bind_tc_ok, ht, ht_eq,
       hsbv, BitVec.toNat_add, Nat.mod_eq_of_lt (Nat.lt_of_not_ge h1), hz_nat]
 
-theorem jet_full_add_32_total (c : Bool) (x y : Std.U32) : ∃ res, jets.core.jet_full_add_32 c x y = ok res := ⟨_, jet_full_add_32_refines c x y⟩
+theorem jet_full_add_32_total (c : Bool) (x y : Std.U32) : ∃ res, jets.core.jet_full_add_32 c x y = ok res := ⟨_,
+  jet_full_add_32_refines c x y⟩
 theorem jet_eq_32_refines (x y : Std.U32) : jets.core.jet_eq_32 x y = ok (x.bv == y.bv) := by
   unfold jets.core.jet_eq_32; congr 1; rcases x with ⟨xb⟩; rcases y with ⟨yb⟩; by_cases h : xb = yb <;> simp [h]
 theorem jet_eq_32_total (x y : Std.U32) : ∃ res, jets.core.jet_eq_32 x y = ok res := ⟨_, rfl⟩
@@ -650,22 +661,28 @@ theorem jet_or_32_refines (x y : Std.U32) : jets.core.jet_or_32 x y = ok ⟨x.bv
 theorem jet_or_32_total (x y : Std.U32) : ∃ res, jets.core.jet_or_32 x y = ok res := ⟨_, rfl⟩
 theorem jet_xor_32_refines (x y : Std.U32) : jets.core.jet_xor_32 x y = ok ⟨x.bv ^^^ y.bv⟩ := rfl
 theorem jet_xor_32_total (x y : Std.U32) : ∃ res, jets.core.jet_xor_32 x y = ok res := ⟨_, rfl⟩
-theorem jet_ch_32_refines (x y z : Std.U32) : ∃ r, jets.core.jet_ch_32 x y z = ok r ∧ r.bv = Simplicity.SHA256.ch x.bv y.bv z.bv := ch_refines x y z
+theorem jet_ch_32_refines (x y z : Std.U32) : ∃ r, jets.core.jet_ch_32 x y z = ok r ∧ r.bv = Simplicity.SHA256.ch x.bv y.bv z.bv :=
+  ch_refines x y z
 theorem jet_ch_32_total (x y z : Std.U32) : ∃ res, jets.core.jet_ch_32 x y z = ok res := let ⟨r, hr, _⟩ := ch_refines x y z; ⟨r, hr⟩
-theorem jet_maj_32_refines (x y z : Std.U32) : ∃ r, jets.core.jet_maj_32 x y z = ok r ∧ r.bv = Simplicity.SHA256.maj x.bv y.bv z.bv := maj_refines x y z
+theorem jet_maj_32_refines (x y z : Std.U32) : ∃ r, jets.core.jet_maj_32 x y z = ok r ∧ r.bv = Simplicity.SHA256.maj x.bv y.bv z.bv :=
+  maj_refines x y z
 theorem jet_maj_32_total (x y z : Std.U32) : ∃ res, jets.core.jet_maj_32 x y z = ok res := let ⟨r, hr, _⟩ := maj_refines x y z; ⟨r, hr⟩
 theorem jet_sha_256_block_refines (h : Array Std.U32 8#usize) (block : Array Std.U8 64#usize) :
-    ∃ r, jets.core.jet_sha_256_block h block = ok r ∧ toHash256 r = Simplicity.SHA256.compressBytes (toHash256 h) (toBytesList block) := compress_refines h block
+    ∃ r, jets.core.jet_sha_256_block h block = ok r ∧ toHash256 r = Simplicity.SHA256.compressBytes (toHash256 h) (toBytesList block) :=
+      compress_refines h block
 theorem jet_sha_256_block_total (h : Array Std.U32 8#usize) (block : Array Std.U8 64#usize) :
     ∃ res, jets.core.jet_sha_256_block h block = ok res := let ⟨r, hr, _⟩ := compress_refines h block; ⟨r, hr⟩
 
 /-! ### Composite I/O and core jet execution -/
 
 private theorem dispatch_result {B : Ty} {cells : Slice Std.U8} {w : Std.U32}
-    {act : RustM (core.result.Result Unit jets.JetError × Slice Std.U8)} {value : Option B.Sem} (h : JetResult cells w act value) (bits : Std.U32) :
+    {act : RustM (core.result.Result Unit jets.JetError × Slice Std.U8)} {value : Option B.Sem} (h : JetResult cells w act value)
+      (bits : Std.U32) :
     ∃ res cells', (do
         let (buf, result) ← (do let (result, buf) ← act; ok (buf, result))
-        match result with | .Ok _ => ok (core.result.Result.Ok bits, buf) | .Err e => ok (core.result.Result.Err e, buf)) = ok (res, cells') ∧
+        match result with
+        | .Ok _ => ok (core.result.Result.Ok bits, buf)
+        | .Err e => ok (core.result.Result.Err e, buf)) = ok (res, cells') ∧
       match (generalizing := false) value with
       | none => res = core.result.Result.Err jets.JetError.Failed ∧ cells' = cells
       | some b => res = core.result.Result.Ok bits ∧ cells'.length = cells.length ∧
@@ -697,7 +714,8 @@ theorem exec_core_jet_refines {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B)
   have hout_val : outBits.val = B.bitSize := rfl
   obtain ⟨hop, hwidth⟩ := Prod.mk.inj (descriptor_op j)
   have hc_in := core_jet_in_bits_refines j; change jets.core.core_jet_in_bits (coreJetId j) = ok (core.result.Result.Ok inBits) at hc_in
-  have hc_out := core_jet_out_bits_refines j; change jets.core.core_jet_out_bits (coreJetId j) = ok (core.result.Result.Ok outBits) at hc_out
+  have hc_out := core_jet_out_bits_refines j
+  change jets.core.core_jet_out_bits (coreJetId j) = ok (core.result.Result.Ok outBits) at hc_out
   simp only [jets.core.exec_core_jet, hc_in, hc_out, slice_len_ok,
     range_fits_refines, Slice.len_val, hin_val, hout_val, decide_eq_true hr, decide_eq_true hw,
     descriptor_refines j, hop, hwidth, bind_tc_ok, ↓reduceIte]
@@ -713,7 +731,8 @@ theorem exec_core_jet_refines {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B)
     · exact ⟨_, cells, rfl, rfl, rfl, .nil _ _, fun _ _ => rfl⟩
   | scalar op => exact dispatch_result (value := some _) (exec_word_jet_refines op a inBits hin_val (by rwa [hin_val]) hw hin) outBits
   | window op =>
-    have h := exec_window_refines (cells := cells) (r := r) (w := w) op a inBits outBits hin_val hout_val (by rwa [hin_val]) (by rwa [hout_val]) hin
+    have h :=
+      exec_window_refines (cells := cells) (r := r) (w := w) op a inBits outBits hin_val hout_val (by rwa [hin_val]) (by rwa [hout_val]) hin
     rw [hout_val] at h; exact dispatch_result (value := some _) h outBits
   | shift op v =>
     dsimp only [Simplicity.CoreJet.eval]
@@ -749,12 +768,18 @@ theorem exec_core_jet_refines {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B)
 @[local step] private theorem core_in_wp id : jets.core.core_jet_in_bits id ⦃ fun _ => True ⦄ := wp_of_exists (core_jet_in_bits_total id)
 @[local step] private theorem core_out_wp id : jets.core.core_jet_out_bits id ⦃ fun _ => True ⦄ := wp_of_exists (core_jet_out_bits_total id)
 @[local step] private theorem desc_wp id : jets.core.descriptor id ⦃ fun _ => True ⦄ := wp_of_exists (descriptor_total id)
-@[local step] private theorem checked_add_wp a b : core.num.U32.checked_add a b ⦃ fun _ => True ⦄ := let ⟨_, h, _⟩ := u32_checked_add_spec a b; wp_of_ok h
-@[local step] private theorem sha_block_wp h b : jets.core.jet_sha_256_block h b ⦃ fun _ => True ⦄ := wp_of_exists (jet_sha_256_block_total h b)
-@[local step] private theorem secp_wp op n c r w : jets.secp256k1_arith.exec_secp op n c r w ⦃ fun _ => True ⦄ := wp_of_exists (Secp.exec_secp_total op n c r w)
-@[local step] private theorem curve_wp op c r w : jets.secp256k1_curve.exec_curve op c r w ⦃ fun _ => True ⦄ := wp_of_exists (Secp.exec_curve_total c r w op)
-@[local step] private theorem exec_sha_256_block_wp c r w : jets.core.exec_sha_256_block c r w ⦃ fun _ => True ⦄ := by unfold jets.core.exec_sha_256_block; jet_steps
-@[local step] private theorem exec_sha_256_iv_wp c w : jets.core.exec_sha_256_iv c w ⦃ fun _ => True ⦄ := wp_of_exists2 (write_u32s_8_total _ _ _)
+@[local step] private theorem checked_add_wp a b : core.num.U32.checked_add a b ⦃ fun _ => True ⦄ :=
+  let ⟨_, h, _⟩ := u32_checked_add_spec a b; wp_of_ok h
+@[local step] private theorem sha_block_wp h b : jets.core.jet_sha_256_block h b ⦃ fun _ => True ⦄ :=
+  wp_of_exists (jet_sha_256_block_total h b)
+@[local step] private theorem secp_wp op n c r w : jets.secp256k1_arith.exec_secp op n c r w ⦃ fun _ => True ⦄ :=
+  wp_of_exists (Secp.exec_secp_total op n c r w)
+@[local step] private theorem curve_wp op c r w : jets.secp256k1_curve.exec_curve op c r w ⦃ fun _ => True ⦄ :=
+  wp_of_exists (Secp.exec_curve_total c r w op)
+@[local step] private theorem exec_sha_256_block_wp c r w : jets.core.exec_sha_256_block c r w ⦃ fun _ => True ⦄ := by
+  unfold jets.core.exec_sha_256_block; jet_steps
+@[local step] private theorem exec_sha_256_iv_wp c w : jets.core.exec_sha_256_iv c w ⦃ fun _ => True ⦄ :=
+  wp_of_exists2 (write_u32s_8_total _ _ _)
 theorem exec_sha_256_iv_total c w : ∃ res cells', jets.core.exec_sha_256_iv c w = ok (res, cells') := write_u32s_8_total _ _ _
 jet_total exec_verify_total exec_verify_wp c r => jets.core.exec_verify
 

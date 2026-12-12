@@ -119,7 +119,8 @@ private theorem scan {a : Order} (ha : Ordered xs a 0) :
       let u : Fin xs.length := ⟨_, hi⟩; obtain ⟨hr, v, ev, vv⟩ := Entry.read (i := i) (p u)
       have hv := (U32.cast_Usize_val_eq v).trans vv; have hv' := hv.trans_lt (σ u).isLt
       have read : Slice.index_usize xs (UScalar.cast .Usize v) = ok (f u) := slice_index_eq xs hv (σ u).isLt
-      simp only [ei, slice_len_ok, bind_tc_ok, ge_iff_le, UScalar.le_equiv, Slice.len_val, not_le.mpr hr, ev, lift, not_le.mpr hv', read, ↓reduceIte]
+      simp only [ei, slice_len_ok, bind_tc_ok, ge_iff_le, UScalar.le_equiv, Slice.len_val, not_le.mpr hr, ev, lift, not_le.mpr hv', read,
+          ↓reduceIte]
       have next (d : nd i.val) : (nd i.val ∧ ∃ j, i.val = j.val ∧ f u = f j) ∧ i.val < n.val := ⟨⟨d, u, rfl, rfl⟩, by omega⟩
       cases prev with
       | none => dsimp only at h; exact (WP.spec_ok _).mpr (next (fun _ _ _ _ => by omega))
@@ -143,7 +144,8 @@ private theorem scan {a : Order} (ha : Ordered xs a 0) :
 private theorem check (xs : Digests) (a b : Order) :
     infer.check_maximal_sharing_into xs a b ⦃ fun (s, _, _) => Verdict xs s ∧
       (xs.length ≤ codec.DAG_LEN_MAX.val → xs.length ≤ a.length → xs.length ≤ b.length → ExactVerdict (PairwiseDistinct xs) s) ⦄ := by
-  simp only [infer.check_maximal_sharing_into, slice_len_ok, bind_tc_ok, lift, gt_iff_lt, UScalar.lt_equiv, U32.cast_Usize_val_eq, Slice.len_val]
+  simp only [infer.check_maximal_sharing_into, slice_len_ok, bind_tc_ok, lift, gt_iff_lt, UScalar.lt_equiv, U32.cast_Usize_val_eq,
+      Slice.len_val]
   split; · rename_i h; exact (WP.spec_ok _).mpr ⟨⟨by simp, by simp⟩, fun le => absurd h (not_lt.mpr le)⟩
   rename_i hn; have small : xs.length < 2^32 := (Nat.le_of_not_gt hn).trans_lt codec.DAG_LEN_MAX.hBounds
   apply WP.spec_bind (init small a); rintro ⟨u, s⟩ h
@@ -268,7 +270,8 @@ theorem check_wire_sharing_refines {work work' : Order} {out : Digests} {s : cor
     (run : infer.check_wire_sharing wire n hidden map roots buf work = ok (s, out, work')) (tested : s ≠ .Err .Workspace) :
     ∃ ids : Fin n.val → Identity, Identities wire hidden map roots ids ∧
       (s = .Ok () → MaximalSharing ids) ∧ (s = .Err .SharingNotMaximal → ∃ i j, i ≠ j ∧ (ids i).digest = (ids j).digest) := by
-  simp only [infer.check_wire_sharing, lift, bind_tc_ok, slice_len_ok, gt_iff_lt, UScalar.lt_equiv, Slice.len_val, U32.cast_Usize_val_eq] at run
+  simp only [infer.check_wire_sharing, lift, bind_tc_ok, slice_len_ok, gt_iff_lt, UScalar.lt_equiv, Slice.len_val,
+      U32.cast_Usize_val_eq] at run
   split at run; · cases run; exact (tested rfl).elim
   rename_i hb; split at run; · cases run; exact (tested rfl).elim
   obtain ⟨⟨⟨head, tail⟩, back⟩, esp, run⟩ := bind_success run

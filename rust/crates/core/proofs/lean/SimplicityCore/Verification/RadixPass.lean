@@ -54,7 +54,8 @@ theorem stable {i j : Fin n} : pos d i < pos d j ↔ d i < d j ∨ (d i = d j �
   have f : ∀ a b, d a < d b ∨ (d a = d b ∧ a < b) → pos d a < pos d b := fun a b h => by
     change base d (d a) + freq d (d a) a.val < base d (d b) + freq d (d b) b.val
     rcases h with h | ⟨h, h'⟩
-    · exact (upper d a).trans_le ((Finset.sum_le_sum fun _ _ => by split_ifs <;> omega : base d (d a+1) ≤ base d (d b)).trans (Nat.le_add_right _ _))
+    · exact (upper d a).trans_le ((Finset.sum_le_sum fun _ _ => by
+          split_ifs <;> omega : base d (d a+1) ≤ base d (d b)).trans (Nat.le_add_right _ _))
     · have h₂ := freq_mono d (d a) (Nat.succ_le_of_lt (Fin.lt_def.mp h'))
       rw [freq_next d _ a, if_pos rfl] at h₂; rw [← h]; omega
   refine ⟨fun h => ?_, f i j⟩; by_contra hn
@@ -111,9 +112,11 @@ private theorem read_digit (i : Fin xs.length) :
 
 include small bt in
 private theorem histogram :
-    infer.radix_pass_loop0 xs b (Array.repeat 256#usize 0#u32) (Slice.len xs) ⦃ fun e => ∀ k h, slot e k h = freq (digit xs t) k xs.length ⦄ := by
+    infer.radix_pass_loop0 xs b (Array.repeat 256#usize 0#u32) (Slice.len xs) ⦃ fun e =>
+      ∀ k h, slot e k h = freq (digit xs t) k xs.length ⦄ := by
   let d := digit xs t; unfold infer.radix_pass_loop0
-  apply loop.spec_decr_nat (measure := fun (_, n) => n.val) (inv := fun (e, n) => n.val ≤ xs.length ∧ ∀ k h, slot e k h + freq d k n.val = freq d k xs.length)
+  apply loop.spec_decr_nat (measure := fun (_, n) => n.val) (inv := fun (e, n) => n.val ≤ xs.length ∧ ∀ k h,
+    slot e k h + freq d k n.val = freq d k xs.length)
   · rintro ⟨e, n⟩ ⟨hn, p⟩; unfold infer.radix_pass_loop0.body; dsimp only; split
     · rename_i hp; obtain ⟨i, ei, vi⟩ := pred_usize (n := n) hp; have hi : i.val < xs.length := by omega
       let a : Fin xs.length := ⟨_, hi⟩; obtain ⟨x, ex, vx, hx⟩ := read_digit bt a; let k := UScalar.cast .Usize x
@@ -129,19 +132,22 @@ private theorem histogram :
       · rw [if_neg eq]; rw [if_neg (kd ▸ eq), add_zero] at q; exact q
     · rename_i hp; change ¬ 0 < n.val at hp; simp only [WP.spec_ok]
       exact fun j hj => by simpa [show n.val = 0 by omega, freq, d] using p j hj
-  · exact ⟨by rw [Slice.len_val], fun _ _ => by simp only [slot, Array.repeat_val, List.getElem_replicate, Slice.len_val]; exact Nat.zero_add _⟩
+  · exact ⟨by rw [Slice.len_val], fun _ _ => by
+        simp only [slot, Array.repeat_val, List.getElem_replicate, Slice.len_val]; exact Nat.zero_add _⟩
 
 include small in
 private theorem accum {e : Ends} (d : Fin xs.length → Nat) (p : ∀ k h, slot e k h = freq d k xs.length) :
     infer.radix_pass_loop1 e 256#u32 0#u32 ⦃ fun a => ∀ k h, slot a k h = base d (k+1) ⦄ := by
   unfold infer.radix_pass_loop1
   apply loop.spec_decr_nat (measure := fun (_, n, _) => n.val)
-    (inv := fun (a, n, s) => n.val ≤ 256 ∧ s.val = base d (256-n.val) ∧ ∀ k h, slot a k h = if k < 256-n.val then base d (k+1) else freq d k xs.length)
+    (inv := fun (a, n, s) => n.val ≤ 256 ∧ s.val = base d (256-n.val) ∧ ∀ k h,
+      slot a k h = if k < 256-n.val then base d (k+1) else freq d k xs.length)
   · rintro ⟨a, n, s⟩ ⟨hn, hs, q⟩; unfold infer.radix_pass_loop1.body; dsimp only; split
     · rename_i hp; change 0 < n.val at hp; obtain ⟨m, em, vm⟩ := u32_sub_ok (x := n) (y := 1#u32) hp; change m.val = n.val-1 at vm
       let r := u32 ((255#u32).val-m.val)
       have vr : r.val = 256-n.val := by change (u32 (255-m.val)).val = _; rw [val32 (by omega)]; omega
-      have mask : r &&& 255#u32 = r := UScalar.eq_of_val_eq (by rw [UScalar.val_and]; exact Nat.and_two_pow_sub_one_of_lt_two_pow (n := 8) (by change r.val < 256; omega))
+      have mask : r &&& 255#u32 = r :=
+        UScalar.eq_of_val_eq (by rw [UScalar.val_and]; exact Nat.and_two_pow_sub_one_of_lt_two_pow (n := 8) (by change r.val < 256; omega))
       let k := UScalar.cast .Usize r; have vk : k.val = 256-n.val := (U32.cast_Usize_val_eq _).trans vr; have hk : k.val < 256 := by omega
       unfold r at mask; unfold k r at hk
       simp only [em, bind_tc_ok, sub32 (x := 255#u32) (y := m) (by change m.val ≤ 255; omega),
@@ -153,7 +159,8 @@ private theorem accum {e : Ends} (d : Fin xs.length → Nat) (p : ∀ k h, slot 
       · rename_i eq; change k.val = j at eq; rw [if_pos (by omega), show j+1 = 256-m.val by omega]; exact hv
       · rename_i ne; change ¬ k.val = j at ne; split_ifs <;> first | rfl | omega
     · rename_i hp; change ¬ 0 < n.val at hp; exact (WP.spec_ok _).mpr fun j hj => by rw [q, if_pos (by omega)]
-  · exact ⟨by decide, by change 0 = base d 0; simp [base], fun k _ => by change _ = if k < 0 then _ else _; simp only [Nat.not_lt_zero, ↓reduceIte, p]⟩
+  · exact ⟨by decide, by change 0 = base d 0; simp [base], fun k _ => by
+        change _ = if k < 0 then _ else _; simp only [Nat.not_lt_zero, ↓reduceIte, p]⟩
 
 def Entry (a : Order) (i j : Nat) : Prop := ∃ v : Std.U32, a.val[i]? = some v ∧ v.val = j
 

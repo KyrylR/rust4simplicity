@@ -34,7 +34,8 @@ theorem Consumes.append (a : Consumes d r xs s) (b : Consumes d s ys t) :
   · by_cases h : i < xs.length
     · rw [List.getElem_append_left h, a.reads.bits i h]
     · rw [List.length_append] at hi
-      rw [List.getElem_append_right (by omega), ← b.reads.bits, a.pos, show r.pos.val + xs.length + (i - xs.length) = r.pos.val + i by omega]
+      rw [List.getElem_append_right (by omega), ← b.reads.bits, a.pos, show r.pos.val + xs.length + (i - xs.length) = r.pos.val + i by
+          omega]
 
 theorem clean_reader (h : r.error = .None) : reader r.pos.val = r := by
   cases r with | mk p e =>
@@ -134,7 +135,8 @@ private theorem suffix_consumed (hb : cap ≤ 30)
   have h2 : y < 2^(n.val + 1) := by rw [Nat.pow_succ]; unfold y; omega
   have h3 : y < 2^31 := h2.trans_le (Nat.pow_le_pow_right (by decide) (by omega))
   have h4 : y ≥ 2 := by unfold y; omega
-  have hy : y.log2 = n.val := Nat.le_antisymm (Nat.le_of_lt_succ ((Nat.log2_lt (by omega)).2 h2)) ((Nat.le_log2 (by omega)).2 (Nat.le_add_right ..))
+  have hy : y.log2 = n.val :=
+    Nat.le_antisymm (Nat.le_of_lt_succ ((Nat.log2_lt (by omega)).2 h2)) ((Nat.le_log2 (by omega)).2 (Nat.le_add_right ..))
   have hf : field y n.val = field v.val n.val := by
     suffices ∀ k, k ≤ n.val → field y k = field v.val k from this _ le_rfl
     intro k hk; induction k with
@@ -465,7 +467,8 @@ private theorem path_consumed {r s : codec.BitReader} {a id : Std.U32} (hk : k �
     · have hk' : 0 < k := Nat.pos_of_ne_zero (by rintro rfl; exact hrow (last_label ha' he))
       obtain ⟨i, bs, hi, hb, hc⟩ := ih (by omega) hk' ha' hx
       obtain ⟨hpos, _, hh⟩ := natural_consumed hn hb.clean
-      refine ⟨i, _, hi, hh.append hb, by simpa only [had hpos, List.flatMap_append, List.flatMap_cons, List.flatMap_nil, List.append_nil, List.append_assoc] using hc⟩
+      refine ⟨i, _, hi, hh.append hb,
+        by simpa only [had hpos, List.flatMap_append, List.flatMap_cons, List.flatMap_nil, List.append_nil, List.append_assoc] using hc⟩
 
 theorem decode_core_jet_code_sound {r s : codec.BitReader} {id : Std.U32} {network : Bool}
     (he : codec.decode_core_jet_code r d network = ok (.Ok id, s)) :
@@ -634,7 +637,8 @@ private theorem net_code_sound (e : Bool) (he : codec.network_code r d e = ok (.
          dsimp only [elementsChapter, bitcoinChapter]
          split_ifs <;> first | exact ⟨e', by omega, by omega, Prod.ext rfl (by dsimp; omega)⟩ | omega)
   obtain ⟨rfl, lo, hi, eq⟩ := hx; refine ⟨⟨id.val, hi⟩, eq32 rfl, ?_⟩
-  have lower : 368 ≤ (netChapter e id.val).2 := by cases e <;> (dsimp only [netChapter, elementsChapter, bitcoinChapter]; split_ifs <;> decide)
+  have lower : 368 ≤ (netChapter e id.val).2 := by
+    cases e <;> (dsimp only [netChapter, elementsChapter, bitcoinChapter]; split_ifs <;> decide)
   rw [eq] at lower; simp only [net_code_eq, Simplicity.CoreJet.count, dif_neg (Nat.not_lt.mpr lo), eq]
   rwa [show id.val - (id.val + 1 - n.val) + 1 = n.val by omega]
 

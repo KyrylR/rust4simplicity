@@ -111,7 +111,8 @@ private theorem fields_refines (b : jets.tx.BaseInputView) (p r : Bool) (f : Has
       (bytesToHash256 e, value t, bytesToHash256 i, bytesToHash256 j) =
         issuanceFields (baseInput b) p r (bytesToHash256 f) (value a) (value k) ⦄ := by
   simp only [issuance_fields, issuanceFields, blind, bind_tc_ok]; split
-  · rw [show (if isBlinded (value a) then ok 2#u8 else ok 1#u8 : RustM _) = ok (if isBlinded (value a) then 2#u8 else 1#u8) by split <;> rfl, bind_tc_ok]
+  · rw [show (if isBlinded (value a) then ok 2#u8 else ok 1#u8 : RustM _) = ok (if isBlinded (value a) then 2#u8 else 1#u8) by
+        split <;> rfl, bind_tc_ok]
     split
     · sbind identifier_refines _ _ => _ h; sbind identifier_refines _ _ => _ h'; simp only [WP.spec_ok, h, h']; split <;> rfl
     · obtain ⟨v, ev, hv⟩ := normalized k; simp only [ev, bind_tc_ok]
@@ -392,7 +393,8 @@ private theorem weight_step (k : Hash256) (xs : Rows) (x : Simplicity.Elements.F
 
 private theorem Compact.push {xs ys} (h : Compact xs ys) (x : Simplicity.Elements.Fee)
     (lt : ∀ y ∈ ys, key y.1 < key x.1) : Compact (xs ++ [x]) (ys ++ [x]) := by
-  refine ⟨by simpa only [List.pairwise_append, List.pairwise_singleton, true_and, List.mem_singleton, forall_eq] using And.intro h.sorted lt,
+  refine ⟨by
+      simpa only [List.pairwise_append, List.pairwise_singleton, true_and, List.mem_singleton, forall_eq] using And.intro h.sorted lt,
     fun k => by simp only [List.map_append, List.mem_append, h.support], fun y hy => ?_⟩
   rw [weight_step]; rcases List.mem_append.mp hy with hy | hy
   · rw [if_neg (fun e => (lt y hy).ne (congrArg key e.symm)), add_zero, h.totals y hy]
@@ -443,7 +445,8 @@ private theorem aggregate_ok (f : Fees) (n : Std.Usize) (hn : n.val ≤ f.length
     aggregate f n ⦃ fun (u, g) => u.val ≤ g.length ∧ Compact (live f n.val) (live g u.val) ⦄ := by
   unfold aggregate aggregate_loop
   apply loop.spec_decr_nat (measure := fun (_, _, i) => n.val - i.val)
-    (inv := fun (g, u, i) => g.length = f.length ∧ u.val ≤ i.val ∧ i.val ≤ n.val ∧ Remains f g i.val ∧ Compact (live f i.val) (live g u.val))
+    (inv := fun (g, u, i) => g.length = f.length ∧ u.val ≤ i.val ∧ i.val ≤ n.val ∧ Remains f g i.val ∧
+        Compact (live f i.val) (live g u.val))
   · rintro ⟨g, u, i⟩ ⟨len, ui, ine, rem, h⟩
     simp only [aggregate_loop.body, slice_len_ok, bind_tc_ok, ge_iff_le, UScalar.lt_equiv, UScalar.le_equiv, Slice.len_val]; split
     case isFalse => rw [show n.val = i.val by omega, WP.spec_ok]; exact ⟨by change u.val ≤ g.length; omega, h⟩

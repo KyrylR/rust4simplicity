@@ -568,12 +568,14 @@ theorem write_u32s_8_refines (cells : Slice Std.U8) (pos : Std.U32) (words : Arr
   · simp only [decide_eq_true hok, ↓reduceIte]
     have hloop : jets.write_u32s_8_loop cells words 0#usize pos ⦃ fun (res, c') =>
         res = .Ok () ∧ c'.length = cells.length ∧
-        (∀ m (hm : m < 8) k, k < 32 → bitAt c' (pos.val + 32 * m + k) = (words.val[m]'(by rw [words.property]; exact hm)).bv.getLsbD (31 - k)) ∧
+        (∀ m (hm : m < 8) k, k < 32 → bitAt c' (pos.val + 32 * m + k) = (words.val[m]'(by
+            rw [words.property]; exact hm)).bv.getLsbD (31 - k)) ∧
         (∀ q, (q < pos.val ∨ pos.val + 256 ≤ q) → bitAt c' q = bitAt cells q) ⦄ := by
       unfold jets.write_u32s_8_loop
       apply loop.spec_decr_nat (measure := fun (_, i, _) => 8 - i.val)
         (inv := fun (c, i, p) => i.val ≤ 8 ∧ p.val = pos.val + 32 * i.val ∧ c.length = cells.length ∧
-          (∀ m (hm : m < 8), m < i.val → ∀ k, k < 32 → bitAt c (pos.val + 32 * m + k) = (words.val[m]'(by rw [words.property]; exact hm)).bv.getLsbD (31 - k)) ∧
+          (∀ m (hm : m < 8), m < i.val → ∀ k, k < 32 → bitAt c (pos.val + 32 * m + k) = (words.val[m]'(by
+              rw [words.property]; exact hm)).bv.getLsbD (31 - k)) ∧
           (∀ q, (q < pos.val ∨ pos.val + 32 * i.val ≤ q) → bitAt c q = bitAt cells q))
       · rintro ⟨c, i, p⟩ ⟨hile, hpeq, hlen, hwr, hpr⟩; unfold jets.write_u32s_8_loop.body
         by_cases hi : i < 8#usize
@@ -584,7 +586,8 @@ theorem write_u32s_8_refines (cells : Slice Std.U8) (pos : Std.U32) (words : Arr
           obtain ⟨i1, hi1, hiv⟩ := usize_add_ok (x := i) (y := 1#usize) (usize_small_le_max (by change i.val + 1 ≤ 4294967295; omega))
           change p1.val = p.val + 32 at hpv; change i1.val = i.val + 1 at hiv
           simp only [hi, ↓reduceIte, array_index_eq words i hilt, hwu, hp, hi1, bind_tc_ok, uncurry, WP.spec_ok]
-          refine ⟨⟨by omega, by omega, hl1.trans hlen, fun m hm hmi k hk => ?_, fun q hq => by rw [hp1 q (by omega), hpr q (by omega)]⟩, by omega⟩
+          refine ⟨⟨by omega, by omega, hl1.trans hlen, fun m hm hmi k hk => ?_, fun q hq => by rw [hp1 q (by omega), hpr q (by omega)]⟩, by
+              omega⟩
           by_cases hmeq : m = i.val
           · subst hmeq; rw [← hpeq]; exact hb1 k hk
           · rw [hp1 _ (by omega)]; exact hwr m hm (by omega) k hk

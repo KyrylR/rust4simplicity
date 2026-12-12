@@ -23,7 +23,8 @@ abbrev State := Array Std.U32 8#usize
 def header (h : HeaderView) : Header := ⟨h.version.bv, h.lock_time.bv, bytesToHash256 h.txid⟩
 def optHash (a : OptHash) := if a.present then some (bytesToHash256 a.digest) else none
 def baseInput (b : BaseInputView) : BaseInput :=
-  ⟨bytesToHash256 b.prev_txid, b.vout.bv, b.sequence.bv, bytesToHash256 b.script_sig_hash, optHash b.annex_hash, bytesToHash256 b.spent_script_hash⟩
+  ⟨bytesToHash256 b.prev_txid, b.vout.bv, b.sequence.bv, bytesToHash256 b.script_sig_hash, optHash b.annex_hash,
+    bytesToHash256 b.spent_script_hash⟩
 def tapView (t : jets.tx.TapView) : Simplicity.Tx.TapView :=
   ⟨t.leaf_version.bv, bytesToHash256 t.internal_key, bytesToHash256 t.script_cmr, t.path.val.map bytesToHash256⟩
 def tapCache (t : jets.tx.TapCache) : Simplicity.Tx.TapCache :=
@@ -63,11 +64,14 @@ theorem ctx8_append_bytes_refines (h : Rep s c) (data : Slice Std.U8) :
       let off : Std.Usize := UScalar.cast .Usize (a.bytes &&& 63#u64)
       have he : off.val = t.pending.length := by
         unfold off; rw [UScalar.cast_val_eq, UScalar.val_and, show (63#u64).val = 2^6-1 from rfl, Nat.and_two_pow_sub_one_eq_mod,
-          Nat.mod_eq_of_lt (show a.bytes.val % 2^6 < 2^UScalarTy.Usize.numBits by cases System.Platform.numBits_eq <;> simp [UScalarTy.numBits, *] <;> omega)]
+          Nat.mod_eq_of_lt (show a.bytes.val % 2^6 < 2^UScalarTy.Usize.numBits by
+              cases System.Platform.numBits_eq <;> simp [UScalarTy.numBits, *] <;> omega)]
         exact ha.offset
       have ht : t.pending.length = t.bytes % 64 := ha.off
-      have hc : (a.bytes.bv + (1#u64).bv).toNat = (t.bytes + 1) % 2^64 := by rw [BitVec.toNat_add, UScalar.bv_toNat, ha.count, Nat.mod_add_mod]; rfl
-      obtain ⟨⟨_, back⟩, ei, hb⟩ := WP.spec_imp_exists (show Array.index_mut_usize a.block off ⦃ fun (_, back) => back = a.block.set off ⦄ from by
+      have hc : (a.bytes.bv + (1#u64).bv).toNat = (t.bytes + 1) % 2^64 := by
+        rw [BitVec.toNat_add, UScalar.bv_toNat, ha.count, Nat.mod_add_mod]; rfl
+      obtain ⟨⟨_, back⟩, ei,
+        hb⟩ := WP.spec_imp_exists (show Array.index_mut_usize a.block off ⦃ fun (_, back) => back = a.block.set off ⦄ from by
         have hoff : off.val < a.block.val.length := by rw [Array.length_eq]; change off.val < 64; omega
         unfold Array.index_mut_usize; step)
       dsimp only at hb; subst back; let x := data.val[i.val]
@@ -80,7 +84,8 @@ theorem ctx8_append_bytes_refines (h : Rep s c) (data : Slice Std.U8) :
       · have h63 : t.pending.length = 63 := he.symm.trans (congrArg UScalar.val hf)
         obtain ⟨out, eo, ho⟩ := compress_refines a.h (a.block.set off x); unfold off x at eo; unfold off at hf
         simp only [if_pos hf, eo, bind_tc_ok, uncurry, WP.spec_ok, next, Ctx8State.push, if_pos h63]
-        exact ⟨⟨by change 0 = (t.bytes+1)%64; omega, by simp only [ho, ha.hash, fill, h63, Nat.sub_self, List.replicate_zero, List.append_nil],
+        exact ⟨⟨by change 0 = (t.bytes+1)%64; omega, by
+            simp only [ho, ha.hash, fill, h63, Nat.sub_self, List.replicate_zero, List.append_nil],
           hc, by rw [toBytesList_repeat]; rfl⟩, by omega⟩
       · have h63 : t.pending.length ≠ 63 := fun e => hf (UScalar.eq_of_val_eq (he.trans e)); unfold off at hf
         simp only [if_neg hf, bind_tc_ok, uncurry, WP.spec_ok, next, Ctx8State.push, if_neg h63]
@@ -88,24 +93,28 @@ theorem ctx8_append_bytes_refines (h : Rep s c) (data : Slice Std.U8) :
     · rename_i hi; rw [List.take_of_length_le (Nat.le_of_not_lt hi)] at ha; exact (WP.spec_ok _).mpr ha
   · exact h
 
-theorem append_array {n} (h : Rep s c) (a : Array Std.U8 n) : ctx8_append_bytes c (Array.to_slice a) ⦃ Rep (ctx8AppendBytes s (toBytesList a)) ⦄ :=
+theorem append_array {n} (h : Rep s c) (a : Array Std.U8 n) :
+    ctx8_append_bytes c (Array.to_slice a) ⦃ Rep (ctx8AppendBytes s (toBytesList a)) ⦄ :=
   ctx8_append_bytes_refines h _
 
-theorem append_hash (h : Rep s c) (a : Hash) : ctx8_append_bytes c (Array.to_slice a) ⦃ Rep (ctx8AppendBytes s (bytesToHash256 a).toBytes) ⦄ := by
+theorem append_hash (h : Rep s c) (a : Hash) :
+    ctx8_append_bytes c (Array.to_slice a) ⦃ Rep (ctx8AppendBytes s (bytesToHash256 a).toBytes) ⦄ := by
   rw [bytesToHash256_toBytes]; exact append_array h a
 
 theorem finish_refines (h : Rep s c) : finish c ⦃ fun a => bytesToHash256 a = ctx8Finalize s ⦄ := by
   obtain ⟨out, eo, ho⟩ := finalize_refines c.h c.block c.bytes _ h.offset.symm h.block
   obtain ⟨a, ea, ha⟩ := state_to_bytes_refines out
   have pad : SHA256.padding c.bytes.val = SHA256.padding s.bytes := by
-    unfold SHA256.padding; rw [h.offset, h.off, h.count, show BitVec.ofNat 64 (s.bytes % 2^64 * 8) = BitVec.ofNat 64 (s.bytes * 8) from BitVec.eq_of_toNat_eq (Nat.mod_mul_mod ..)]
+    unfold SHA256.padding; rw [h.offset, h.off, h.count,
+        show BitVec.ofNat 64 (s.bytes % 2^64 * 8) = BitVec.ofNat 64 (s.bytes * 8) from BitVec.eq_of_toNat_eq (Nat.mod_mul_mod ..)]
   rw [h.hash, pad] at ho
   exact WP.exists_imp_spec ⟨a, by rw [finish, eo, bind_tc_ok, ea], (bytesToHash256_of_toBytesList ha).trans ho⟩
 
 theorem append_opt_refines (h : Rep s c) (x : OptHash) : append_opt c x ⦃ Rep (ctx8AppendBytes s (optBytes (optHash x))) ⦄ := by
   simp only [append_opt, optHash, lift, bind_tc_ok]; split
   · apply WP.spec_bind (append_array h _); intro _ h'
-    rw [optBytes, show (1 : BitVec 8) :: (bytesToHash256 x.digest).toBytes = [1] ++ (bytesToHash256 x.digest).toBytes from rfl, append_bytes]
+    rw [optBytes, show (1 : BitVec 8) :: (bytesToHash256 x.digest).toBytes = [1] ++ (bytesToHash256 x.digest).toBytes from rfl,
+        append_bytes]
     exact append_hash h' x.digest
   · exact append_array h _
 
@@ -115,7 +124,8 @@ theorem append_outpoint_refines (h : Rep s c) (a : Hash) (v : Std.U32) :
   simp only [append_outpoint, lift, bind_tc_ok, eb, outpointBytes, append_bytes, ← hb]
   exact WP.spec_bind (append_hash h _) fun _ h' => append_array h' _
 
-theorem pair_refines (a b : Hash) : jets.tx.pair a b ⦃ fun x => bytesToHash256 x = Simplicity.Tx.pair (bytesToHash256 a) (bytesToHash256 b) ⦄ := by
+theorem pair_refines (a b : Hash) : jets.tx.pair a b ⦃ fun x =>
+  bytesToHash256 x = Simplicity.Tx.pair (bytesToHash256 a) (bytesToHash256 b) ⦄ := by
   obtain ⟨out, eo, ho⟩ := compress_2x32_refines sha256.IV a b _ _ (bytesToHash256_toBytes a).symm (bytesToHash256_toBytes b).symm
   have h := finish_refines (empty_rep out 64#u64 rfl); rw [ho, iv_refines] at h; rw [jets.tx.pair, eo, bind_tc_ok]; exact h
 
@@ -141,7 +151,8 @@ theorem build_tapleaf_simplicity_refines (tag : State) (a : Hash) :
     build_tapleaf_simplicity tag a ⦃ fun x => bytesToHash256 x = buildTapleafSimplicity (toHash256 tag) (bytesToHash256 a) ⦄ :=
   leaf_refines tag 190#u8 a
 
-theorem path_hash_refines (rows : Slice Hash) : path_hash rows ⦃ fun x => bytesToHash256 x = tappathHash (rows.val.map bytesToHash256) ⦄ := by
+theorem path_hash_refines (rows : Slice Hash) : path_hash rows ⦃ fun x =>
+  bytesToHash256 x = tappathHash (rows.val.map bytesToHash256) ⦄ := by
   unfold path_hash; refine WP.spec_bind stream_refines fun init hi => ?_
   suffices path_hash_loop rows init 0#usize ⦃ Rep (ctx8AppendBytes ctx8Init ((rows.val.map bytesToHash256).flatMap Hash256.toBytes)) ⦄ from
     WP.spec_bind this fun _ h => finish_refines h
@@ -153,7 +164,8 @@ theorem path_hash_refines (rows : Slice Hash) : path_hash rows ⦃ fun x => byte
     · rename_i h; obtain ⟨j, ej, vj⟩ := usize_succ_of_index rows i h
       simp only [slice_index_usize_ok rows i h, lift, bind_tc_ok, ej]
       refine WP.spec_bind (append_hash ha _) fun _ hb => ?_
-      simp only [WP.spec_ok, vj, List.take_succ_eq_append_getElem h, List.map_append, List.map_singleton, List.flatMap_append, List.flatMap_singleton, append_bytes]
+      simp only [WP.spec_ok, vj, List.take_succ_eq_append_getElem h, List.map_append, List.map_singleton, List.flatMap_append,
+          List.flatMap_singleton, append_bytes]
       exact ⟨hb, by omega⟩
     · rename_i h; rw [List.take_of_length_le (Nat.le_of_not_lt h)] at ha; exact (WP.spec_ok _).mpr ha
   · exact hi
@@ -161,12 +173,14 @@ theorem path_hash_refines (rows : Slice Hash) : path_hash rows ⦃ fun x => byte
 theorem compute_tap_cache_refines (t : jets.tx.TapView) (tag : State) :
     compute_tap_cache t tag ⦃ fun a => tapCache a = computeTapCache (toHash256 tag) (tapView t) ⦄ := by
   unfold compute_tap_cache
-  exact WP.spec_bind (leaf_refines _ _ _) fun _ ha => WP.spec_bind (path_hash_refines _) fun _ hb => WP.spec_bind (triple_refines _ _ _) fun _ hx => by
+  exact WP.spec_bind (leaf_refines _ _ _) fun _ ha => WP.spec_bind (path_hash_refines _) fun _ hb =>
+    WP.spec_bind (triple_refines _ _ _) fun _ hx => by
     simp only [WP.spec_ok, tapCache, computeTapCache, tapView, tapEnvHash, hx, ha, hb]
 
 private theorem compare_loop_refines (a b : Hash) (i : Std.Usize) :
     jets.tx.compare_loop a b i ⦃ fun z =>
-      (z < 0#i8 ↔ lexLess ((toBytesList a).drop i.val) ((toBytesList b).drop i.val)) ∧ (z = 0#i8 ↔ a.val.drop i.val = b.val.drop i.val) ⦄ := by
+      (z < 0#i8 ↔ lexLess ((toBytesList a).drop i.val) ((toBytesList b).drop i.val)) ∧
+        (z = 0#i8 ↔ a.val.drop i.val = b.val.drop i.val) ⦄ := by
   induction i using WellFounded.induction (measure (fun i : Std.Usize => 32-i.val)).wf with
   | h i ih =>
     rw [jets.tx.compare_loop, loop.eq_1]; simp only [jets.tx.compare_loop.body.eq_def a b i]
@@ -179,7 +193,8 @@ private theorem compare_loop_refines (a b : Hash) (i : Std.Usize) :
       by_cases e : a.val[i.val] = b.val[i.val]
       · obtain ⟨j, ej, vj⟩ := usize_add_ok (x := i) (y := 1#usize) (usize_small_le_max (by change i.val+1 ≤ 4294967295; omega))
         change j.val = i.val + 1 at vj; have q := ih j (show 32-j.val < 32-i.val by omega)
-        simp only [toBytesList, ← List.map_drop, vj] at q; simp only [e, ne_eq, not_true_eq_false, ↓reduceIte, ej, bind_tc_ok, true_and]; exact q
+        simp only [toBytesList, ← List.map_drop, vj] at q; simp only [e, ne_eq, not_true_eq_false, ↓reduceIte, ej, bind_tc_ok, true_and]
+        exact q
       · have ne : a.val[i.val].bv ≠ b.val[i.val].bv := fun he => e (UScalar.eq_of_val_eq (congrArg BitVec.toNat he))
         rw [if_pos e, if_neg ne]; simp only [e, false_and, decide_eq_true_eq]
         by_cases lt : a.val[i.val] < b.val[i.val]
@@ -187,7 +202,8 @@ private theorem compare_loop_refines (a b : Hash) (i : Std.Usize) :
         · rw [if_neg lt]; exact (WP.spec_ok _).mpr ⟨iff_of_false (by decide) lt, iff_of_false (by decide) id⟩
     · rw [if_neg hi]; have ha : a.val.length ≤ i.val := by rw [Array.length_eq]; exact Nat.le_of_not_lt hi
       have hb : b.val.length ≤ i.val := by rw [Array.length_eq]; exact Nat.le_of_not_lt hi
-      simp only [WP.spec_ok, toBytesList, ← List.map_drop, List.drop_eq_nil_of_le ha, List.drop_eq_nil_of_le hb, List.map_nil, lexLess]; decide
+      simp only [WP.spec_ok, toBytesList, ← List.map_drop, List.drop_eq_nil_of_le ha, List.drop_eq_nil_of_le hb, List.map_nil, lexLess]
+      decide
 
 theorem compare_refines (a b : Hash) : jets.tx.compare a b ⦃ fun z =>
     (z < 0#i8 ↔ lexLess (bytesToHash256 a).toBytes (bytesToHash256 b).toBytes) ∧ (z = 0#i8 ↔ a = b) ⦄ := by
@@ -208,12 +224,14 @@ def HashResult (x : Option Hash256) (r : core.result.Result Hash jets.JetError) 
 theorem bytes_state (a : Hash) : ∃ t, sha256.bytes_to_state a = ok t ∧ toHash256 t = bytesToHash256 a :=
   let ⟨t, et, ht⟩ := bytes_to_state_refines a; ⟨t, et, hash256_toBytes_injective (ht.trans (bytesToHash256_toBytes a).symm)⟩
 
-theorem tweak_add_refines (a b : Hash) : jets.secp256k1_curve.tweak_add a b ⦃ HashResult (tweakAdd (bytesToHash256 a) (bytesToHash256 b)) ⦄ := by
+theorem tweak_add_refines (a b : Hash) :
+    jets.secp256k1_curve.tweak_add a b ⦃ HashResult (tweakAdd (bytesToHash256 a) (bytesToHash256 b)) ⦄ := by
   obtain ⟨k, ek, hk⟩ := bytes_state a; obtain ⟨d, ed, hd⟩ := bytes_state b
   obtain ⟨x, ex, hx, _⟩ := reverse_refines k; obtain ⟨t, et, ht, _⟩ := reverse_refines d
   obtain ⟨p, hp, ep⟩ := normalize fieldMod x; obtain ⟨q, hq, eq⟩ := normalize scalarMod t
   rw [hk] at hx; rw [hd] at ht
-  simp only [jets.secp256k1_curve.tweak_add, ek, ed, ex, et, bind_tc_ok, fe_normalize, scalar_normalize, hp, hq, equal_refines, ep, eq, tweakAdd, ← hx, ← ht, feNorm, scNorm]
+  simp only [jets.secp256k1_curve.tweak_add, ek, ed, ex, et, bind_tc_ok, fe_normalize, scalar_normalize, hp, hq, equal_refines, ep, eq,
+      tweakAdd, ← hx, ← ht, feNorm, scNorm]
   split; case isFalse => rename_i h; simp only [Bool.eq_false_iff.mpr h, Bool.false_and, WP.spec_ok]; exact ⟨rfl, rfl⟩
   rename_i hpk; split; case isFalse => rename_i h; simp only [Bool.eq_false_iff.mpr h, Bool.and_false, WP.spec_ok]; exact ⟨rfl, rfl⟩
   rename_i hs; obtain ⟨o, ho, eo⟩ := WP.spec_imp_exists (decompress_spec false x)
@@ -225,7 +243,8 @@ theorem tweak_add_refines (a b : Hash) : jets.secp256k1_curve.tweak_add a b ⦃ 
   rw [show (guard True : Option Unit) = some () from rfl]
   have cut {α β : Type} (u : α) (f : α → Option β) : (some u >>= f) = f u := rfl
   rw [cut, cut, ← er]; rcases r with _ | ⟨u, v⟩; · exact (WP.spec_ok _).mpr ⟨rfl, rfl⟩
-  obtain ⟨z, ez, hz⟩ := bytes_spec u; simp only [uncurry, ez, bind_tc_ok, WP.spec_ok, HashResult]; rw [bytesToHash256_of_toBytesList hz]; rfl
+  obtain ⟨z, ez, hz⟩ := bytes_spec u; simp only [uncurry, ez, bind_tc_ok, WP.spec_ok, HashResult]; rw [bytesToHash256_of_toBytesList hz]
+  rfl
 
 theorem build_taptweak_refines (tag : State) (a b : Hash) :
     build_taptweak tag a b ⦃ HashResult (buildTaptweak (toHash256 tag) (bytesToHash256 a) (bytesToHash256 b)) ⦄ := by

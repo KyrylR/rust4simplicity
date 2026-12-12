@@ -29,7 +29,8 @@ private theorem fold_cast {A A' B B'} (p : A = A') (q : B = B') (t : Term J A B)
     fold bits.val jc (castTerm p q t) = fold bits.val jc t := by cases p; cases q; rfl
 
 private theorem fetch {i : Std.Usize} {x : Std.U32} (hi : x.val < i.val) (hr : i.val ≤ rows.length) (p : Bool) :
-    admission.child rows i (UScalar.cast .Usize x) p = ok (.Ok (if p then rows.val[x.val]'(hi.trans_le hr) else admission.HIDDEN_BOUNDS)) := by
+    admission.child rows i (UScalar.cast .Usize x) p = ok
+      (.Ok (if p then rows.val[x.val]'(hi.trans_le hr) else admission.HIDDEN_BOUNDS)) := by
   cases p; · rfl
   simp only [admission.child, ge_iff_le, UScalar.le_equiv, U32.cast_Usize_val_eq, slice_len_ok, bind_tc_ok, Slice.len_val,
     not_le.mpr hi, not_le.mpr (hi.trans_le hr), ↓reduceIte, slice_index_eq rows (U32.cast_Usize_val_eq _) (hi.trans_le hr)]
@@ -121,13 +122,16 @@ private theorem fold_loop (bits : Std.U32) (room : ns.length ≤ rows.length) :
       have hi' := hi.trans_le ho
       obtain ⟨k, ek, vk, _⟩ := WP.spec_imp_exists (UScalar.sub_bv_spec (x := n) (y := 1#usize) hp); change k.val = n.val - 1 at vk
       obtain ⟨hs, ht, _, _, op, _⟩ := hw.entry_wf ⟨_, hi⟩
-      obtain ⟨v, ev, hv⟩ := step_refines (bits := bits) hw hj hi hi'.le (fun j hj => (p ⟨j, hj.trans hi⟩ (vi ▸ hj)).1) rfl hs ht (live ⟨_, hi⟩) op
-      simp only [slice_len_ok, bind_tc_ok, ei, ek, ge_iff_le, UScalar.le_equiv, Slice.len_val, not_le.mpr hi', ↓reduceIte, ev, slice_update_ok out i v hi', WP.spec_ok]
+      obtain ⟨v, ev,
+        hv⟩ := step_refines (bits := bits) hw hj hi hi'.le (fun j hj => (p ⟨j, hj.trans hi⟩ (vi ▸ hj)).1) rfl hs ht (live ⟨_, hi⟩) op
+      simp only [slice_len_ok, bind_tc_ok, ei, ek, ge_iff_le, UScalar.le_equiv, Slice.len_val, not_le.mpr hi', ↓reduceIte, ev,
+          slice_update_ok out i v hi', WP.spec_ok]
       refine ⟨⟨by omega, by rw [Slice.set_length]; exact ho, fun ⟨j, hj⟩ hj' => ?_⟩, by omega⟩
       change j < ns.length - k.val at hj'; by_cases e : j = i.val
       · subst j; simp only [Slice.set_val_eq, List.getElem_set_self, hv, implies_true, and_self]
       · simp only [Slice.set_val_eq, List.getElem_set_ne (Ne.symm e)]; exact ⟨(p ⟨j, hj⟩ (by dsimp only; omega)).1, by omega⟩
-    · rename_i hz; rw [Nat.eq_zero_of_not_pos (show ¬ 0 < n.val from hz), Nat.sub_zero] at p; exact (WP.spec_ok _).mpr ⟨ho, fun i => p i i.isLt⟩
+    · rename_i hz; rw [Nat.eq_zero_of_not_pos (show ¬ 0 < n.val from hz), Nat.sub_zero] at p
+      exact (WP.spec_ok _).mpr ⟨ho, fun i => p i i.isLt⟩
   · dsimp only; rw [Slice.len_val]; exact ⟨le_rfl, room, fun _ _ => by omega⟩
 
 include hw hj live in

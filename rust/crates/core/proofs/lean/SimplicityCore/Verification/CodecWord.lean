@@ -328,7 +328,8 @@ theorem emit_nat_refines (x : Std.U32) : Emits (encodeNatural x.val) (fun w d =>
   have hb : b ≤ 31 := (Nat.log2_le_self _).trans ha
   have hc : c ≤ 31 := (Nat.log2_le_self _).trans hb
   have ht : t ≤ 31 := (Nat.log2_le_self _).trans hc
-  have ea : (u32 a).val = a := val32 (by omega); have eb : (u32 b).val = b := val32 (by omega); have ec : (u32 c).val = c := val32 (by omega)
+  have ea : (u32 a).val = a := val32 (by omega); have eb : (u32 b).val = b := val32 (by omega)
+  have ec : (u32 c).val = c := val32 (by omega)
   have h := (emit_flag ha).seq ((emit_flag hb).seq ((emit_flag hc).seq ((emit_flag ht).seq
     ((emit_bit false).seq ((emit_field (u32 c) (n := t) (by omega)).seq
     ((emit_field (u32 b) (n := c) (by omega)).seq ((emit_field (u32 a) (n := b) (by omega)).seq (emit_field x (n := a) (by omega)))))))))
@@ -469,7 +470,8 @@ private theorem run_bit (t : Tree) {b : Nat} (hb : b < width) (hw : width ≤ 2^
   have hsub : core.num.U32.wrapping_sub (u32 width) (u32 (left+1)) = ok (u32 b) := by
     rw [sub32 (by rw [val32 hsmall, val32 (by omega)]; omega), val32 hsmall, val32 (by omega), show width-(left+1) = b by omega]
   have hix : core.num.U32.wrapping_sub 31#u32 (u32 (31-j)) = ok (u32 j) := by
-    rw [sub32 (by rw [val32 (by omega)]; change 31-j ≤ 31; omega), val32 (by omega), show (31#u32).val = 31 from rfl, Nat.sub_sub_self (by omega)]
+    rw [sub32 (by rw [val32 (by omega)]; change 31-j ≤ 31; omega), val32 (by omega), show (31#u32).val = 31 from rfl, Nat.sub_sub_self (by
+        omega)]
   have hsel : (if u32 bit.toNat = 0#u32 then ok z else ok o) = ok a := by cases bit <;> rfl
   have hlt : ix j < 32#usize := by rw [UScalar.lt_equiv, ix_val hj]; exact hj
   have ht := array_update_eq t _ v hlt; unfold ix at hlt ht; unfold carry at hc; rw [show u32 31 = 31#u32 from rfl] at hc
@@ -497,7 +499,8 @@ private theorem run_block (room : Room d off width) (hw : width ≤ 2^31)
     have hw' : 2^(k+1) = 2^k + 2^k := by rw [Nat.pow_succ, Nat.mul_two]
     obtain ⟨u, h1, a⟩ := ih (2*i) (w.extractLsb' (2^k) (2^k)) t
       (by rw [← hp]; exact le_trans (Nat.add_le_add_left (by rw [hw']; exact Nat.le_add_right _ _) _) hb)
-      (fun j hj => by rw [← hp, hr _ (by rw [hw']; omega), BitVec.getLsbD_extractLsb', decide_eq_true (by omega), Bool.true_and]; congr 1; rw [hw']; omega)
+      (fun j hj => by rw [← hp, hr _ (by rw [hw']; omega), BitVec.getLsbD_extractLsb', decide_eq_true (by
+          omega), Bool.true_and]; congr 1; rw [hw']; omega)
     obtain ⟨out, h2, b⟩ := ih (2*i+1) (w.extractLsb' 0 (2^k)) u (by rw [hq, Nat.add_assoc, ← hw']; exact hb)
       (fun j hj => by rw [hq, show off+(i*2^(k+1)+2^k)+j = off+i*2^(k+1)+(2^k+j) by omega, hr _ (by rw [hw']; omega),
         BitVec.getLsbD_extractLsb', decide_eq_true (by omega), Bool.true_and]; congr 1; rw [hw']; omega)

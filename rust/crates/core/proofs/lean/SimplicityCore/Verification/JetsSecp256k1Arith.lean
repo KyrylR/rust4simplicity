@@ -67,7 +67,8 @@ private def q13331 := pratt 13331831 13 [2,5,971,1373]
 private def q17337 := pratt 173378833005251801 6 [2,2,2,5,5,2621] [q24809,q13331]
 private def q22149 := pratt 22149492674086928081353 5 [2,2,2,3,5323] [q17337]
 private def q13289 := pratt 132896956044521568488119 6 [2,3] [q22149]
-private def q20511 := pratt 205115282021455665897114700593932402728804164701536103180137503955397371 10 [2,3,5,29,29,31,7723] [q13289,q25551]
+private def q20511 :=
+  pratt 205115282021455665897114700593932402728804164701536103180137503955397371 10 [2,3,5,29,29,31,7723] [q13289,q25551]
 theorem secpP_prime : Nat.Prime secpP := (pratt secpP 3 [2,3,7] [q13441,q20511]).property
 
 private def q44706 := pratt 44706919 6 [2,3,797,9349]
@@ -392,7 +393,9 @@ theorem mac_refines (seed a b : U) (rows : Std.Usize) (hr : rows.val ≤ 8) :
         obtain ⟨j, hj, jv⟩ := next i (by omega)
         simp only [hz, bind_tc_ok, hk, array_update_eq _ k _ hklt, hj]
         apply (WP.spec_ok (ControlFlow.cont (z.set k c, j))).mpr; simp only [jv]
-        refine ⟨⟨by omega, ?_, fun l hl hb => by rw [digit_set _ _ _ _ hklt, if_neg (by omega), hkeep _ (by omega)]; exact tail _ (by omega) hb⟩, by omega⟩
+        refine ⟨⟨by omega, ?_, fun l hl hb => by
+          rw [digit_set _ _ _ _ hklt, if_neg (by omega), hkeep _ (by omega)]
+          exact tail _ (by omega) hb⟩, by omega⟩
         rw [show i.val + 1 + 8 = k.val + 1 by omega, low_set _ _ _ hklt, kv, hcol, ih, low]; ring
       · rename_i hl; change ¬i.val < rows.val at hl; exact (WP.spec_ok _).mpr (done (by omega))
     · rename_i hi; change ¬i.val < 8 at hi; exact (WP.spec_ok _).mpr (done (by omega))
@@ -536,7 +539,8 @@ theorem pow_mod_refines (M : Modulus m c rows) (x e : U) :
       rw [show i.val = j.val + 1 by omega, pow_succ, ← Nat.div_div_eq_div_mul] at ih
       rw [bit, apply_ite limbsVal, ep, es, ih]; exact advance _ _ _
     · rename_i h; change ¬0 < i.val at h; rw [show i.val = 0 by omega, pow_zero, Nat.div_one] at ih; exact (WP.spec_ok _).mpr ih
-  · exact ⟨by decide, by rw [one_val, Nat.div_eq_of_lt (show limbsVal e < 2^(256#usize).val from bound e), pow_zero, Nat.mod_eq_of_lt M.large]⟩
+  · exact ⟨by decide, by
+        rw [one_val, Nat.div_eq_of_lt (show limbsVal e < 2^(256#usize).val from bound e), pow_zero, Nat.mod_eq_of_lt M.large]⟩
 
 /-! ### Canonical operations -/
 

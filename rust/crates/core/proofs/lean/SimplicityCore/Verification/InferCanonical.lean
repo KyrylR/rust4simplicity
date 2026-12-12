@@ -27,20 +27,25 @@ attribute [local step] intern_preserves
   unfold infer.visit; wire_steps
 
 @[local step] theorem freeze_loop_preserves (h : HasTypes tys tmrs len) (start sp steps : Std.U32) :
-    infer.freeze_loop vars work tys tmrs len tree root start sp steps ⦃ fun (_, _, _, ys, ms, l, _, _) => HasTypes ys ms l ∧ ys.length = tys.length ⦄ := by
+    infer.freeze_loop vars work tys tmrs len tree root start sp steps ⦃ fun (_, _, _, ys, ms, l, _, _) =>
+      HasTypes ys ms l ∧ ys.length = tys.length ⦄ := by
   unfold infer.freeze_loop
-  apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, _, _, _, n) => n.val) (inv := fun (_, _, ys, ms, l, _, _, _, _) => HasTypes ys ms l ∧ ys.length = tys.length)
+  apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, _, _, _, n) => n.val)
+    (inv := fun (_, _, ys, ms, l, _, _, _, _) => HasTypes ys ms l ∧ ys.length = tys.length)
   · rintro ⟨_, _, _, _, _, _, _, _, _⟩ ⟨hw, hcap⟩; unfold infer.freeze_loop.body; dsimp only at hw hcap ⊢; wire_steps
   · exact ⟨h, rfl⟩
 
 @[local step] theorem freeze_preserves (h : HasTypes tys tmrs len) (start : Std.U32) :
-    infer.freeze vars work tys tmrs len tree root start ⦃ fun (_, _, _, ys, ms, l, _, _) => HasTypes ys ms l ∧ ys.length = tys.length ⦄ := by
+    infer.freeze vars work tys tmrs len tree root start ⦃ fun (_, _, _, ys, ms, l, _, _) =>
+      HasTypes ys ms l ∧ ys.length = tys.length ⦄ := by
   unfold infer.freeze; wire_steps
 
 @[local step] theorem endpoints_preserve (h : HasTypes tys tmrs len) (endpoints rest : Std.U32) :
-    infer.infer_types_for_loop1 vars work tree tys tmrs len root endpoints rest ⦃ fun (_, _, _, ys, ms, _, l) => HasTypes ys ms l ∧ ys.length = tys.length ⦄ := by
+    infer.infer_types_for_loop1 vars work tree tys tmrs len root endpoints rest ⦃ fun (_, _, _, ys, ms, _, l) =>
+      HasTypes ys ms l ∧ ys.length = tys.length ⦄ := by
   unfold infer.infer_types_for_loop1
-  apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, _, _, n) => n.val) (inv := fun (_, _, _, ys, ms, l, _, _) => HasTypes ys ms l ∧ ys.length = tys.length)
+  apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, _, _, n) => n.val) (inv := fun (_, _, _, ys, ms, l, _, _) => HasTypes ys ms l ∧
+      ys.length = tys.length)
   · rintro ⟨_, _, _, _, _, _, _, _⟩ ⟨hw, hcap⟩; unfold infer.infer_types_for_loop1.body; dsimp only at hw hcap ⊢; wire_steps
   · exact ⟨h, rfl⟩
 
@@ -57,7 +62,8 @@ end
 
 def Kinds (vs : Slice infer.Var) := ∀ j (h : j < vs.length), (vs.val[j]'h).kind.val ≤ 3
 
-theorem kinds_empty (n : Nat) (h : n ≤ Usize.max) : Kinds ⟨List.replicate n infer.EMPTY_VAR, by rwa [List.length_replicate]⟩ := fun j hj => by
+theorem kinds_empty (n : Nat) (h : n ≤ Usize.max) : Kinds ⟨List.replicate n infer.EMPTY_VAR,
+  by rwa [List.length_replicate]⟩ := fun j hj => by
   simp only [List.getElem_replicate, infer.EMPTY_VAR, infer.FREE]; decide
 
 variable {vs : Slice infer.Var} {ws : Slice Std.U32} {wire : Slice codec.WireNode} {k : Std.U32}
@@ -76,7 +82,8 @@ variable {vs : Slice infer.Var} {ws : Slice Std.U32} {wire : Slice codec.WireNod
 
 macro "kind_steps" : tactic => `(tactic| (wire_steps <;> first | assumption | (simp only [global_simps, infer.EMPTY_VAR] <;> decide)))
 
-@[local step] theorem init_kind (h : Kinds vs) (i a b : Std.U32) (hk : k.val ≤ 3) : infer.init vs i k a b ⦃ Kinds ⦄ := by unfold infer.init; kind_steps
+@[local step] theorem init_kind (h : Kinds vs) (i a b : Std.U32) (hk : k.val ≤ 3) : infer.init vs i k a b ⦃ Kinds ⦄ := by
+  unfold infer.init; kind_steps
 
 @[local step] theorem find_loop_kind (h : Kinds vs) (x levels : Std.U32) : infer.find_loop vs x levels ⦃ fun p => Kinds p.2 ⦄ := by
   unfold infer.find_loop; apply loop.spec_decr_nat (measure := fun (_, _, n) => n.val) (inv := fun p => Kinds p.1)
@@ -141,8 +148,10 @@ open Patricia
 variable {tys : Slice types.TyEntry} {tmrs : Slice Digest} {len : Std.Usize}
   {tree : Slice infer.Branch} {root : Std.U32} {vars : Slice infer.Var} {work : Slice Std.U32}
 
-@[local step] private theorem intern_step (h : Canon tys tmrs len tree root) (k a b : Std.U32) (hk : k.val ≤ 3) (hf : k ≠ infer.FREE) (hu : k ≠ types.TY_UNIT) :
-    infer.intern tys tmrs len tree root k a b ⦃ fun (res, ys, ms, l, tr, rt) => match res with | .Ok _ => Canon ys ms l tr rt | .Err _ => True ⦄ := by
+@[local step] private theorem intern_step (h : Canon tys tmrs len tree root) (k a b : Std.U32) (hk : k.val ≤ 3) (hf : k ≠ infer.FREE)
+    (hu : k ≠ types.TY_UNIT) :
+    infer.intern tys tmrs len tree root k a b
+      ⦃ fun (res, ys, ms, l, tr, rt) => match res with | .Ok _ => Canon ys ms l tr rt | .Err _ => True ⦄ := by
   have hb : Key.Binary ⟨k, a, b⟩ := by
     have h0 : k.val ≠ 0 := fun he => hu (UScalar.eq_of_val_eq (by unfold types.TY_UNIT; exact he))
     have h3 : k.val ≠ 3 := fun he => hf (UScalar.eq_of_val_eq (by unfold infer.FREE; exact he))
@@ -154,32 +163,43 @@ variable {tys : Slice types.TyEntry} {tmrs : Slice Digest} {len : Std.Usize}
   rw [he, WP.spec_ok]; cases res with | Err _ => trivial | Ok _ => exact intern_canonical h hb he
 
 @[local step] private theorem visit_canon (hv : Kinds vars) (h : Canon tys tmrs len tree root) (x : Std.U32) :
-    infer.visit vars tys tmrs len tree root x ⦃ fun (res, vs, ys, ms, l, tr, rt) => match res with | .Ok _ => Kinds vs ∧ Canon ys ms l tr rt | .Err _ => True ⦄ := by
+    infer.visit vars tys tmrs len tree root x
+      ⦃ fun (res, vs, ys, ms, l, tr, rt) => match res with | .Ok _ => Kinds vs ∧ Canon ys ms l tr rt | .Err _ => True ⦄ := by
   unfold infer.visit; wire_steps
 
 @[local step] private theorem freeze_loop_canon (hv : Kinds vars) (h : Canon tys tmrs len tree root) (start sp steps : Std.U32) :
-    infer.freeze_loop vars work tys tmrs len tree root start sp steps ⦃ fun (res, vs, _, ys, ms, l, tr, rt) => match res with | .Ok _ => Kinds vs ∧ Canon ys ms l tr rt | .Err _ => True ⦄ := by
+    infer.freeze_loop vars work tys tmrs len tree root start sp steps
+      ⦃ fun (res, vs, _, ys, ms, l, tr, rt) => match res with | .Ok _ => Kinds vs ∧ Canon ys ms l tr rt | .Err _ => True ⦄ := by
   unfold infer.freeze_loop
-  apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, _, _, _, n) => n.val) (inv := fun (vs, _, ys, ms, l, tr, rt, _, _) => Kinds vs ∧ Canon ys ms l tr rt)
+  apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, _, _, _, n) => n.val) (inv := fun (vs, _, ys, ms, l, tr, rt, _, _) => Kinds vs ∧
+      Canon ys ms l tr rt)
   · rintro ⟨_, _, _, _, _, _, _, _, _⟩ ⟨hv, h⟩; unfold infer.freeze_loop.body; dsimp only at hv h ⊢; wire_steps
   · exact ⟨hv, h⟩
 
 @[local step] private theorem freeze_canon (hv : Kinds vars) (h : Canon tys tmrs len tree root) (start : Std.U32) :
-    infer.freeze vars work tys tmrs len tree root start ⦃ fun (res, vs, _, ys, ms, l, tr, rt) => match res with | .Ok _ => Kinds vs ∧ Canon ys ms l tr rt | .Err _ => True ⦄ := by
+    infer.freeze vars work tys tmrs len tree root start
+      ⦃ fun (res, vs, _, ys, ms, l, tr, rt) => match res with | .Ok _ => Kinds vs ∧ Canon ys ms l tr rt | .Err _ => True ⦄ := by
   unfold infer.freeze; wire_steps
 
 @[local step] private theorem endpoints_canon (hv : Kinds vars) (h : Canon tys tmrs len tree root) (endpoints rest : Std.U32) :
     infer.infer_types_for_loop1 vars work tree tys tmrs len root endpoints rest
-      ⦃ fun (_, _, _, ys, ms, res, l) => match res with | .Ok _ => ∃ τ, WfTyArena ys ms l.val τ ∧ (l.val ≤ 2^31 → Function.Injective τ) | .Err _ => True ⦄ := by
+      ⦃ fun (_, _, _, ys, ms, res, l) =>
+        match res with
+        | .Ok _ => ∃ τ, WfTyArena ys ms l.val τ ∧ (l.val ≤ 2^31 → Function.Injective τ)
+        | .Err _ => True ⦄ := by
   unfold infer.infer_types_for_loop1
-  apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, _, _, n) => n.val) (inv := fun (vs, _, tr, ys, ms, l, rt, _) => Kinds vs ∧ Canon ys ms l tr rt)
+  apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, _, _, n) => n.val) (inv := fun (vs, _, tr, ys, ms, l, rt, _) => Kinds vs ∧
+      Canon ys ms l tr rt)
   · rintro ⟨_, _, _, _, _, _, _, _⟩ ⟨hv, h⟩; unfold infer.infer_types_for_loop1.body; dsimp only at hv h ⊢
     wire_steps; obtain ⟨τ, hw⟩ := h.1; exact ⟨τ, hw, fun hs => tyDenote_injective hw ((h.2 hs).canonical hw hs)⟩
   · exact ⟨hv, h⟩
 
 theorem infer_types_canonical (profile : codec.Profile) (hv : Kinds vars) (wire : Slice codec.WireNode) (count : Std.U32) :
     infer.infer_types_for profile wire count vars work tree tys tmrs
-      ⦃ fun (res, _, _, _, ys, ms) => match res with | .Ok l => ∃ τ, WfTyArena ys ms l.val τ ∧ (l.val ≤ 2^31 → Function.Injective τ) | .Err _ => True ⦄ := by
+      ⦃ fun (res, _, _, _, ys, ms) =>
+        match res with
+        | .Ok l => ∃ τ, WfTyArena ys ms l.val τ ∧ (l.val ≤ 2^31 → Function.Injective τ)
+        | .Err _ => True ⦄ := by
   obtain ⟨res, ys, ms, l, he, _, _, h⟩ := ty_push_unit_refines _ _ _ _
     (⟨Nat.zero_le _, Nat.zero_le _, fun i => (Nat.not_lt_zero _ i.isLt).elim⟩ : WfTyArena tys tmrs (0#usize).val (fun _ => .unit))
   unfold infer.infer_types_for; simp only [he, bind_tc_ok, Std.uncurry, marker_eq]

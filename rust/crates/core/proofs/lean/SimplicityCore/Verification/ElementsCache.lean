@@ -131,7 +131,9 @@ private theorem relative_step (v : Std.U32) (i : ElementsInputView) (d t : Std.U
       else ok (d, t) else ok (d, t)) =
       ok (⟨relativeStep v.bv false d.bv (input i)⟩, ⟨relativeStep v.bv true t.bv (input i)⟩) := by
   have flag (x : Std.U32) : (x &&& 4194304#u32 != 0#u32) = (x.bv &&& 4194304 != 0) :=
-    Bool.eq_iff_iff.mpr <| by simp only [bne_iff_ne, Ne]; exact not_congr ⟨congrArg UScalar.bv, fun h => UScalar.eq_of_val_eq (congrArg BitVec.toNat h)⟩
+    Bool.eq_iff_iff.mpr <| by
+      simp only [bne_iff_ne, Ne]
+      exact not_congr ⟨congrArg UScalar.bv, fun h => UScalar.eq_of_val_eq (congrArg BitVec.toNat h)⟩
   have sh : (1#u32 <<< 22#i32) = ok 4194304#u32 := rfl
   have ge : v ≥ 2#u32 ↔ v.bv ≥ 2 := Iff.rfl
   have lt : i.base.sequence < 2147483648#u32 ↔ i.base.sequence.bv < 2147483648 := Iff.rfl
@@ -162,7 +164,8 @@ theorem hash_inputs_refines (rows : Slice ElementsInputView) (v : Std.U32) :
     apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, _, _, _, _, i) => rows.length - i.val)
       (inv := fun (a, b, c, d, e, f, z, d₀, t, i) => InputsRep v ((rows.val.take i.val).map input) a b c d e f z d₀ t)
     · rintro ⟨a, b, c, d, e, f, z, d₀, t, i⟩ h; dsimp only at h
-      simp only [hash_inputs_loop.body, slice_len_ok, bind_tc_ok, show i < rows.len ↔ i.val < rows.length by rw [UScalar.lt_equiv, Slice.len_val]]
+      simp only [hash_inputs_loop.body, slice_len_ok, bind_tc_ok,
+          show i < rows.len ↔ i.val < rows.length by rw [UScalar.lt_equiv, Slice.len_val]]
       split <;> rename_i lt
       · obtain ⟨ha, hb, hc, hd, he, hf, hz, hd₀, ht⟩ := h
         obtain ⟨j, ej, vj⟩ := usize_succ_of_index rows i lt; obtain ⟨x, ex, hx⟩ := to_be_bytes_bv rows.val[i.val].base.sequence
@@ -221,7 +224,8 @@ theorem hash_issuances_refines (rows : Slice ElementsInputView) :
   obtain ⟨⟨a, b, c, d⟩, el, ha, hb, hc, hd⟩ := WP.spec_imp_exists loop_ok
   obtain ⟨_, ea, ra⟩ := WP.spec_imp_exists (finish_refines ha); obtain ⟨_, eb, rb⟩ := WP.spec_imp_exists (finish_refines hb)
   obtain ⟨_, ec, rc⟩ := WP.spec_imp_exists (finish_refines hc); obtain ⟨_, ed, rd⟩ := WP.spec_imp_exists (finish_refines hd)
-  simp only [hash_issuances, start, el, bind_tc_ok, uncurry, ea, eb, ec, ed, WP.spec_ok, viewIssuances, hashIssuances, hashRows, ra, rb, rc, rd]
+  simp only [hash_issuances, start, el, bind_tc_ok, uncurry, ea, eb, ec, ed, WP.spec_ok, viewIssuances, hashIssuances, hashRows, ra, rb, rc,
+      rd]
 
 def viewOutputs (x : jets.elements.Outputs) : Simplicity.Elements.Outputs :=
   ⟨bytesToHash256 x.amounts, bytesToHash256 x.nonces, bytesToHash256 x.scripts, bytesToHash256 x.ranges, bytesToHash256 x.surjections⟩
@@ -260,7 +264,8 @@ theorem hash_outputs_refines (ds : Slice jets.elements.Datum) (rows : Slice Elem
   obtain ⟨_, ea, ra⟩ := WP.spec_imp_exists (finish_refines ha); obtain ⟨_, eb, rb⟩ := WP.spec_imp_exists (finish_refines hb)
   obtain ⟨_, ec, rc⟩ := WP.spec_imp_exists (finish_refines hc); obtain ⟨_, ed, rd⟩ := WP.spec_imp_exists (finish_refines hd)
   obtain ⟨_, ee, re⟩ := WP.spec_imp_exists (finish_refines he)
-  simp only [hash_outputs, start, el, bind_tc_ok, uncurry, ea, eb, ec, ed, ee, WP.spec_ok, viewOutputs, hashOutputs, hashRows, ra, rb, rc, rd, re]
+  simp only [hash_outputs, start, el, bind_tc_ok, uncurry, ea, eb, ec, ed, ee, WP.spec_ok, viewOutputs, hashOutputs, hashRows, ra, rb, rc,
+      rd, re]
 end
 
 section -- Null-data parsing
@@ -288,22 +293,30 @@ private theorem push_length_refines (s : Script) (p : Std.Usize) (o : Std.U8) :
     push_length s p o ⦃ LengthResult s p o ⦄ := by
   simp only [push_length, lift, bind_tc_ok, slice_len_ok]
   by_cases a : o < 76#u8
-  · have ha : o.bv < 76 := a; simp only [a, ↓reduceIte, WP.spec_ok, LengthResult, pushLength, ha, U8.cast_Usize_val_eq, UScalar.bv_toNat]; rfl
+  · have ha : o.bv < 76 := a; simp only [a, ↓reduceIte, WP.spec_ok, LengthResult, pushLength, ha, U8.cast_Usize_val_eq, UScalar.bv_toNat]
+    rfl
   have ha : ¬o.bv < 76 := a; rw [if_neg a]
   split; · rename_i b; have hb : o.bv > 96 := b; simp only [WP.spec_ok, LengthResult, pushLength, ha, hb, ↓reduceIte]; rfl
   rename_i b; have hb : ¬o.bv > 96 := b
   split; · rename_i c; have hc : o.bv ≥ 79 := c; simp only [WP.spec_ok, LengthResult, pushLength, ha, hb, hc, ↓reduceIte]; rfl
   rename_i c; have hc : ¬o.bv ≥ 79 := c; simp only [ge_iff_le, UScalar.le_equiv, Slice.len_val]
-  split; · rename_i he; simp only [WP.spec_ok, LengthResult, pushLength, ha, hb, hc, ↓reduceIte, bytes, List.getElem?_map, List.getElem?_eq_none he]; rfl
-  rename_i h; have hp := Nat.lt_of_not_le h; obtain ⟨q, eq, vq⟩ := size_add p 1#usize (hp.trans_le s.length_ineq); change q.val = p.val + 1 at vq
+  split
+  · rename_i he
+    simp only [WP.spec_ok, LengthResult, pushLength, ha, hb, hc, ↓reduceIte, bytes, List.getElem?_map, List.getElem?_eq_none he]; rfl
+  rename_i h; have hp := Nat.lt_of_not_le h; obtain ⟨q, eq, vq⟩ := size_add p 1#usize (hp.trans_le s.length_ineq)
+  change q.val = p.val + 1 at vq
   simp only [slice_index_usize_ok s p hp, eq, bind_tc_ok]
   by_cases d : o.bv < 77
   · have od : ¬(77#u8).val ≤ o.val := Nat.not_le_of_lt d
     have ne : o ≠ 78#u8 := fun e => by subst o; exact absurd d (by decide)
-    simp only [od, ne, ↓reduceIte, WP.spec_ok, LengthResult, pushLength, ha, hb, hc, d, bytes, List.getElem?_map, List.getElem?_eq_getElem hp, vq, U8.cast_Usize_val_eq]; rfl
+    simp only [od, ne, ↓reduceIte, WP.spec_ok, LengthResult, pushLength, ha, hb, hc, d, bytes, List.getElem?_map,
+        List.getElem?_eq_getElem hp, vq, U8.cast_Usize_val_eq]; rfl
   rw [if_pos (show (77#u8).val ≤ o.val from Nat.le_of_not_lt d)]
-  split; · rename_i he; simp only [WP.spec_ok, LengthResult, pushLength, ha, hb, hc, d, ↓reduceIte, bytes, List.getElem?_map, List.getElem?_eq_getElem hp, ← vq, List.getElem?_eq_none he]; rfl
-  rename_i hq; have hq' := Nat.lt_of_not_le hq; obtain ⟨t, et, vt⟩ := size_add q 1#usize (hq'.trans_le s.length_ineq); change t.val = q.val + 1 at vt
+  split
+  · rename_i he; simp only [WP.spec_ok, LengthResult, pushLength, ha, hb, hc, d, ↓reduceIte, bytes, List.getElem?_map,
+        List.getElem?_eq_getElem hp, ← vq, List.getElem?_eq_none he]; rfl
+  rename_i hq; have hq' := Nat.lt_of_not_le hq; obtain ⟨t, et, vt⟩ := size_add q 1#usize (hq'.trans_le s.length_ineq)
+  change t.val = q.val + 1 at vt
   have t2 : p.val + 2 = t.val := by omega
   obtain ⟨y, ey, vy⟩ := shift s.val[q.val] 8#u32 (by decide)
   simp only [slice_index_usize_ok s q hq', ey, et, bind_tc_ok]
@@ -315,13 +328,15 @@ private theorem push_length_refines (s : Script) (p : Std.Usize) (o : Std.U8) :
   rename_i e; have oe : ¬o.bv ≠ 78 := by rw [e]; decide
   split; · rename_i he; simp only [WP.spec_ok, LengthResult, pushLength, ha, hb, hc, d, oe, ↓reduceIte, bytes, List.getElem?_map,
     List.getElem?_eq_getElem hp, ← vq, List.getElem?_eq_getElem hq', t2, List.getElem?_eq_none he]; rfl
-  rename_i ht; have ht' := Nat.lt_of_not_le ht; obtain ⟨u, eu, vu⟩ := size_add t 1#usize (ht'.trans_le s.length_ineq); change u.val = t.val + 1 at vu
+  rename_i ht; have ht' := Nat.lt_of_not_le ht; obtain ⟨u, eu, vu⟩ := size_add t 1#usize (ht'.trans_le s.length_ineq)
+  change u.val = t.val + 1 at vu
   have u3 : p.val + 3 = u.val := by omega
   obtain ⟨z, ez, vz⟩ := shift s.val[t.val] 16#u32 (by decide)
   simp only [slice_index_usize_ok s t ht', ez, eu, bind_tc_ok]
   split; · rename_i he; simp only [WP.spec_ok, LengthResult, pushLength, ha, hb, hc, d, oe, ↓reduceIte, bytes, List.getElem?_map,
     List.getElem?_eq_getElem hp, ← vq, List.getElem?_eq_getElem hq', t2, List.getElem?_eq_getElem ht', u3, List.getElem?_eq_none he]; rfl
-  rename_i hu; have hu' := Nat.lt_of_not_le hu; obtain ⟨v, ev, vv⟩ := size_add u 1#usize (hu'.trans_le s.length_ineq); change v.val = u.val + 1 at vv
+  rename_i hu; have hu' := Nat.lt_of_not_le hu; obtain ⟨v, ev, vv⟩ := size_add u 1#usize (hu'.trans_le s.length_ineq)
+  change v.val = u.val + 1 at vv
   obtain ⟨w, ew, vw⟩ := shift s.val[u.val] 24#u32 (by decide)
   simp only [slice_index_usize_ok s u hu', ew, ev, bind_tc_ok, WP.spec_ok, LengthResult, pushLength, ha, hb, hc, d, oe, ↓reduceIte,
     bytes, List.getElem?_map, List.getElem?_eq_getElem hp, ← vq, List.getElem?_eq_getElem hq', t2, List.getElem?_eq_getElem ht',
@@ -350,18 +365,22 @@ private theorem parse_datum_refines (s : Script) (p : Std.Usize) (hp : p.val < s
     parse_datum s p ⦃ Parsed s p ⦄ := by
   obtain ⟨q, eq, hq⟩ := size_add p 1#usize (hp.trans_le s.length_ineq); change q.val = p.val + 1 at hq
   have e : (bytes s)[p.val]? = some s.val[p.val].bv := by rw [bytes, List.getElem?_map, List.getElem?_eq_getElem hp]; rfl
-  simp only [parse_datum, slice_len_ok, bind_tc_ok, ge_iff_le, UScalar.le_equiv, Slice.len_val, not_le.mpr hp, ↓reduceIte, slice_index_usize_ok s p hp, eq]
+  simp only [parse_datum, slice_len_ok, bind_tc_ok, ge_iff_le, UScalar.le_equiv, Slice.len_val, not_le.mpr hp, ↓reduceIte,
+      slice_index_usize_ok s p hp, eq]
   refine WP.spec_bind (push_length_refines _ _ _) fun r hr => ?_
   cases r with
   | none => dsimp only [LengthResult] at hr; simp only [WP.spec_ok, Parsed, parseDatum, e, ← hq, hr, Bind.bind, Option.bind]
   | some pair =>
     obtain ⟨i, n⟩ := pair; dsimp only [LengthResult] at hr; have len : (bytes s).length = s.length := List.length_map _
     simp only [uncurry, gt_iff_lt, UScalar.lt_equiv, Slice.len_val]
-    split; · rename_i h; simp only [WP.spec_ok, Parsed, parseDatum, e, ← hq, hr, Bind.bind, Option.bind, len, not_le.mpr h, false_and, ↓reduceIte]
+    split
+    · rename_i h; simp only [WP.spec_ok, Parsed, parseDatum, e, ← hq, hr, Bind.bind, Option.bind, len, not_le.mpr h, false_and, ↓reduceIte]
     rename_i h; obtain ⟨_, tail, es, _, ht⟩ := split_at s i (Nat.le_of_not_lt h)
     have tl : tail.length = s.length - i.val := by rw [Slice.length, ht, List.length_drop]
     simp only [es, bind_tc_ok, uncurry, tl]
-    split; · rename_i hn; simp only [WP.spec_ok, Parsed, parseDatum, e, ← hq, hr, Bind.bind, Option.bind, len, not_le.mpr hn, and_false, ↓reduceIte]
+    split
+    · rename_i hn
+      simp only [WP.spec_ok, Parsed, parseDatum, e, ← hq, hr, Bind.bind, Option.bind, len, not_le.mpr hn, and_false, ↓reduceIte]
     rename_i hn; obtain ⟨buf, _, eb, hb, _⟩ := split_at tail n (by omega)
     have max : s.length ≤ Usize.max := s.length_ineq; obtain ⟨v, ev, vv⟩ := size_add i n (by omega)
     simp only [eb, bind_tc_ok, uncurry, ev]
@@ -393,9 +412,11 @@ private theorem save {a b : Data} {base n : Std.Usize} {xs} (h : Saved a b base.
       refine ⟨by rw [Slice.set_length, h.len],
         by simpa only [Slice.set, Slice.setAtNat, List.take_set_of_le (show base.val ≤ i.val by omega)] using h.prior, cnt, fun _ => ?_⟩
       have before := h.stored (by omega)
-      rw [List.take_drop, ← Nat.add_assoc, ← vi, List.take_succ_eq_append_getElem (show i.val < (b.set i d).val.length by rw [← Slice.length, Slice.set_length]; exact room)]
+      rw [List.take_drop, ← Nat.add_assoc, ← vi,
+          List.take_succ_eq_append_getElem (show i.val < (b.set i d).val.length by rw [← Slice.length, Slice.set_length]; exact room)]
       simp only [Slice.set, Slice.setAtNat, List.take_set_of_le (le_refl _), List.getElem_set, ↓reduceIte]
-      rw [List.drop_append_of_le_length (by rw [List.length_take, min_eq_left room.le]; omega), List.map_append, List.map_singleton, vi, ← List.take_drop, before]
+      rw [List.drop_append_of_le_length (by
+          rw [List.length_take, min_eq_left room.le]; omega), List.map_append, List.map_singleton, vi, ← List.take_drop, before]
     · exact (WP.spec_ok _).mpr ⟨h.len, h.prior, cnt, by intro; omega⟩
   · have bound : n.val ≤ Usize.max := by scalar_tac
     have max : b.length ≤ Usize.max := b.length_ineq
@@ -411,11 +432,13 @@ private theorem parser (s : Script) (a : Data) (b : Std.Usize) :
     parse_null_data_loop s a b 1#usize 0#usize ⦃ DataResult a b.val (parseData (bytes s) s.length 1) ⦄ := by
   unfold parse_null_data_loop
   apply loop.spec_decr_nat (measure := fun (_, _, n) => s.length - n.val)
-    (inv := fun (g, p, n) => ∃ xs, Saved a g b.val n.val xs ∧ parseData (bytes s) s.length 1 = (parseData (bytes s) (s.length - n.val) p.val).map (xs ++ ·))
+    (inv := fun (g, p, n) => ∃ xs,
+      Saved a g b.val n.val xs ∧ parseData (bytes s) s.length 1 = (parseData (bytes s) (s.length - n.val) p.val).map (xs ++ ·))
   · rintro ⟨g, p, n⟩ ⟨xs, h, e⟩
     simp only [parse_null_data_loop.body, slice_len_ok, bind_tc_ok, UScalar.lt_equiv, ge_iff_le, UScalar.le_equiv, Slice.len_val]
     split
-    case isFalse => rename_i stop; rw [Nat.sub_eq_zero_of_le (Nat.le_of_not_lt stop), parseData, Option.map_some, List.append_nil] at e; exact (WP.spec_ok _).mpr ⟨xs, e, h⟩
+    case isFalse => rename_i stop; rw [Nat.sub_eq_zero_of_le (Nat.le_of_not_lt stop), parseData, Option.map_some,
+        List.append_nil] at e; exact (WP.spec_ok _).mpr ⟨xs, e, h⟩
     rename_i lt; obtain ⟨m, em, vm⟩ := usize_succ_of_index s n lt
     rw [show s.length - n.val = s.length - m.val + 1 by omega, parseData, show (bytes s).length = s.length from List.length_map _] at e
     split; · rename_i stop; rw [if_pos stop, Option.map_some, List.append_nil] at e; exact (WP.spec_ok _).mpr ⟨xs, e, h⟩
@@ -431,11 +454,14 @@ private theorem parser (s : Script) (a : Data) (b : Std.Usize) :
       simp only [uncurry, em, ei, bind_tc_ok, ez, WP.spec_ok]
       refine ⟨⟨_, vm.symm ▸ hz, ?_⟩, by omega⟩
       rw [e]; dsimp only [Bind.bind, Option.bind]; cases parseData (bytes s) (s.length - m.val) q.val <;> simp [List.append_assoc]
-  · exact ⟨[], ⟨rfl, rfl, rfl, by simp⟩, by simp only [show (0#usize).val = 0 from rfl, show (1#usize).val = 1 from rfl, Nat.sub_zero, List.nil_append, Option.map_id_fun', id_eq]⟩
+  · exact ⟨[], ⟨rfl, rfl, rfl, by simp⟩, by
+      simp only [show (0#usize).val = 0 from rfl, show (1#usize).val = 1 from rfl,
+        Nat.sub_zero, List.nil_append, Option.map_id_fun', id_eq]⟩
 
 theorem empty_script (s : Script) : core.slice.Slice.is_empty s = ok (bytes s).isEmpty := by
   simp only [core.slice.Slice.is_empty, slice_len_ok, bind_tc_ok]; congr 1
-  exact Bool.eq_iff_iff.mpr <| by rw [decide_eq_true_eq, UScalar.eq_equiv, Slice.len_val, List.isEmpty_iff_length_eq_zero, bytes, List.length_map]; rfl
+  exact Bool.eq_iff_iff.mpr <| by
+    rw [decide_eq_true_eq, UScalar.eq_equiv, Slice.len_val, List.isEmpty_iff_length_eq_zero, bytes, List.length_map]; rfl
 
 private theorem parse_null_data_refines (s : Script) (a : Data) (b : Std.Usize) :
     parse_null_data s a b ⦃ DataResult a b.val (nullData (bytes s)) ⦄ := by
@@ -449,12 +475,14 @@ private theorem parse_null_data_refines (s : Script) (a : Data) (b : Std.Usize) 
   simp only [slice_index_usize_ok s 0#usize pos, bind_tc_ok, bne_iff_ne, first, Option.some.injEq]
   split
   · rename_i ne; rw [if_neg (show s.val[0].bv ≠ 106 from mt (u8_eq_iff _ _).mpr ne)]; exact (WP.spec_ok _).mpr ⟨rfl, rfl, rfl, rfl, by simp⟩
-  · rename_i eq; rw [if_pos (show s.val[0].bv = 106 from (u8_eq_iff _ _).mp (not_not.mp eq)), show (bytes s).length = s.length from List.length_map _]
+  · rename_i eq
+    rw [if_pos (show s.val[0].bv = 106 from (u8_eq_iff _ _).mp (not_not.mp eq)), show (bytes s).length = s.length from List.length_map _]
     exact parser s a b
 
 theorem explicit_asset_eq (a : jets.elements.Confidential) : explicit_asset a = ok (explicitAsset (confidential a)) := by cases a <;> rfl
 theorem explicit_amount_eq (v : jets.elements.Amount) : explicit_amount v = ok (explicitAmount (value v)) := by cases v <;> rfl
-private theorem blinded_asset_eq (a : jets.elements.Confidential) : blinded_asset a = ok (blindedAsset (confidential a)) := by cases a <;> rfl
+private theorem blinded_asset_eq (a : jets.elements.Confidential) : blinded_asset a = ok (blindedAsset (confidential a)) := by
+  cases a <;> rfl
 
 /-- The used prefix survives even if a later script is malformed. The caller
 only needs space for complete, valid null-data scripts. -/
@@ -485,7 +513,8 @@ theorem prepare_output_refines (a : jets.elements.Confidential) (v : jets.elemen
   have bound : b.val + n.val ≤ g.length := by have := h.len; omega
   obtain ⟨u, eu, vu⟩ := size_add b n (bound.trans g.length_ineq); obtain ⟨w, ew, vw⟩ := normalized v
   simp only [eu, ew, empty_script, explicit_asset_eq, explicit_amount_eq, blind, blinded_asset_eq, bind_tc_ok]
-  refine WP.spec_bind (hash_bytes _) fun _ hs => WP.spec_bind (proof_refines _ _) fun _ hr => WP.spec_bind (proof_refines _ _) fun _ hp => ?_
+  refine WP.spec_bind (hash_bytes _) fun _ hs => WP.spec_bind (proof_refines _ _) fun _ hr => WP.spec_bind (proof_refines _ _) fun _ hp =>
+    ?_
   simp only [WP.spec_ok, output, prepareOutput, h.stored bound, vu, vw, ex]
   exact ⟨h.len, h.prior, trivial, bound, trivial, by rw [hs, hr, hp]; rfl⟩
 
@@ -520,7 +549,8 @@ structure RowsWf (tx : ElementsTxView) : Prop where
   inputs : ∀ i ∈ tx.inputs.val, InputReady i
   outputs : ∀ o ∈ tx.outputs.val, OutputReady tx.data o
 
-private theorem normal (a : Simplicity.Elements.Amount) : Simplicity.Elements.normalize a ≠ .absent := by cases a <;> simp [Simplicity.Elements.normalize]
+private theorem normal (a : Simplicity.Elements.Amount) : Simplicity.Elements.normalize a ≠ .absent := by
+  cases a <;> simp [Simplicity.Elements.normalize]
 
 theorem input_amounts {i : ElementsInputView} (h : InputReady i) :
     i.amount ≠ .None ∧ i.issuance.asset ≠ .None ∧ i.issuance.token ≠ .None := by
@@ -566,7 +596,8 @@ theorem output_ranges_fit_refines (os : Slice ElementsOutputView) (len : Std.Usi
       obtain ⟨k, ek, vk⟩ := size_dec n pos; have hk : k.val < os.length := by omega
       simp only [ek, bind_tc_ok, slice_index_usize_ok os k hk, gt_iff_lt, UScalar.lt_equiv]
       split; · exact (WP.spec_ok _).mpr ⟨fun he => (by cases he), fun h => by have := h _ hk; omega⟩
-      rename_i fits; obtain ⟨d, ed, vd, _⟩ := WP.spec_imp_exists (UScalar.sub_bv_spec (x := len) (y := os.val[k.val].start) (Nat.le_of_not_lt fits))
+      rename_i fits
+      obtain ⟨d, ed, vd, _⟩ := WP.spec_imp_exists (UScalar.sub_bv_spec (x := len) (y := os.val[k.val].start) (Nat.le_of_not_lt fits))
       simp only [ed, bind_tc_ok]
       split; · exact (WP.spec_ok _).mpr ⟨fun he => (by cases he), fun h => by have := h _ hk; omega⟩
       refine (WP.spec_ok _).mpr ⟨⟨hk.le, fun i hi h => ?_⟩, by omega⟩
@@ -581,7 +612,8 @@ theorem prepare_elements_cache_refines (t : ElementsTxView) (f : Fees) (h : Rows
       | .Err e => (e = .Failed ∧ (2^32 ≤ t.inputs.length ∨ 2^32 ≤ t.outputs.length)) ∨
           (e = .OutOfBounds ∧ f.length < (feeRows (transaction t).outputs).length)
       | .Ok c => c.tx = t ∧ c.fees = g ∧ PreparedElementsWf c ⦄ := by
-  simp only [prepare_elements_cache, lift, slice_len_ok, bind_tc_ok, gt_iff_lt, UScalar.lt_equiv, U32.cast_Usize_val_eq, Slice.len_val, u32_max_val]
+  simp only [prepare_elements_cache, lift, slice_len_ok, bind_tc_ok, gt_iff_lt, UScalar.lt_equiv, U32.cast_Usize_val_eq, Slice.len_val,
+      u32_max_val]
   split; · exact (WP.spec_ok _).mpr (.inl ⟨rfl, Or.inl (by omega)⟩)
   split; · exact (WP.spec_ok _).mpr (.inl ⟨rfl, Or.inr (by omega)⟩)
   obtain ⟨b, eb, hb⟩ := WP.spec_imp_exists (output_ranges_fit_refines t.outputs t.data.len)
@@ -610,7 +642,8 @@ theorem prepare_elements_cache_refines (t : ElementsTxView) (f : Fees) (h : Rows
     sbind append_hash h5 _ => _ h6
     sbind append_hash h6 _ => _ h7
     sbind finish_refines h7 => _ ht
-    refine (WP.spec_ok _).mpr ⟨rfl, rfl, h, ⟨by change t.inputs.length < 2^32; omega, by change t.outputs.length < 2^32; omega⟩, ?_, cap, table⟩
+    refine (WP.spec_ok _).mpr ⟨rfl, rfl, h,
+      ⟨by change t.inputs.length < 2^32; omega, by change t.outputs.length < 2^32; omega⟩, ?_, cap, table⟩
     simp only [cacheView, transaction, prepareCache, header, ← hi, ← hj, ← ho, txHash, digest,
       append_bytes, ht, hv, hl, ins, utxos, iss, outs, viewInputs, viewIssuances, viewOutputs]
 

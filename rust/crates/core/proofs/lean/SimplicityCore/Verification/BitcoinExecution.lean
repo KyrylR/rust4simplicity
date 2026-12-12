@@ -184,7 +184,10 @@ private theorem rows_eq {α : Type} {a b : Slice α} (len : a.length = b.length)
     · have hb := ha.trans_eq len; obtain ⟨res, er, h⟩ := WP.spec_imp_exists (step i ha hb); rw [er, WP.spec_ok]
       cases res with
       | done z => obtain ⟨rfl, ne⟩ := h; exact ⟨by simp, fun e => by subst b; contradiction⟩
-      | cont j => obtain ⟨vj, hj⟩ := h; simp only [vj, List.take_succ_eq_append_getElem ha, List.take_succ_eq_append_getElem hb, eq, hj, true_and]; omega
+      | cont j =>
+          obtain ⟨vj, hj⟩ := h
+          simp only [vj, List.take_succ_eq_append_getElem ha, List.take_succ_eq_append_getElem hb, eq, hj, true_and]
+          omega
     · rw [stop _ (Nat.le_of_not_gt ha), WP.spec_ok]
       rw [List.take_of_length_le (Nat.le_of_not_gt ha), List.take_of_length_le (len.symm.trans_le (Nat.le_of_not_gt ha))] at eq
       exact ⟨fun _ => Subtype.ext eq, fun _ => rfl⟩
@@ -275,7 +278,9 @@ private theorem relative_refines (v s : Std.U32) (b : Bool) :
     by_cases hs : s < 2147483648#u32
     · rw [if_pos hs]; have hs' : s.bv < 2147483648 := hs; simp only [hv', hs', true_and]
       have eq : (s &&& 4194304#u32 != 0#u32) = (s.bv &&& 4194304 != 0) :=
-        Bool.eq_iff_iff.mpr <| by rw [bne_iff_ne, bne_iff_ne]; exact not_congr ⟨congrArg UScalar.bv, fun h => UScalar.eq_of_val_eq (congrArg BitVec.toNat h)⟩
+        Bool.eq_iff_iff.mpr <| by
+          rw [bne_iff_ne, bne_iff_ne]
+          exact not_congr ⟨congrArg UScalar.bv, fun h => UScalar.eq_of_val_eq (congrArg BitVec.toNat h)⟩
       rw [eq]; split <;> rfl
     · rw [if_neg hs, if_neg (fun h => hs h.1.2)]; rfl
   · rw [if_neg hv, if_neg (fun h => hv h.1.1)]; rfl
@@ -328,18 +333,21 @@ theorem execute_refines {A B} (j : BitcoinJet A B) (ext : 368 ≤ j.id)
       if_neg (show 391#u32 ≠ JET_BUILD_TAPBRANCH by decide +kernel), ez, BitcoinJet.eval]
     cases z with | Ok z => rw [show _ = some _ from hz]; exact write_hash_refines z hw | Err _ => obtain ⟨he, rfl⟩ := hz; rw [he]; rfl
   case checkLockHeight | checkLockTime | checkLockDistance | checkLockDuration =>
-    simp (config := { decide := true }) only [jets.catalog.in_group, bind_tc_ok, ↓reduceIte, bitcoinJetId, BitcoinJet.id, BitcoinJet.ctorIdx, Nat.reduceAdd, UScalar.ofNat]
+    simp (config := { decide := true }) only [jets.catalog.in_group, bind_tc_ok, ↓reduceIte, bitcoinJetId, BitcoinJet.id,
+        BitcoinJet.ctorIdx, Nat.reduceAdd, UScalar.ofNat]
     first
       | (have en : n = width .w32 := UScalar.eq_of_val_eq hd; subst n; rw [read_uint_refines .w32 x hr hin])
       | (have en : n = width .w16 := UScalar.eq_of_val_eq hd; subst n; rw [read_uint_refines .w16 x hr hin])
     simp only [scalar, lift, slice_len_ok, bind_tc_ok, ge_iff_le, UScalar.le_equiv, U32.cast_Usize_val_eq,
       Slice.len_val, if_neg (Nat.not_le_of_lt hv), slice_index_eq _ (U32.cast_Usize_val_eq _) hv,
-      check_lock_height_refines, check_lock_time_refines, relative_refines, check_lock_refines, BitcoinJet.eval, cur, Option.bind_some, narrow]
+      check_lock_height_refines, check_lock_time_refines, relative_refines, check_lock_refines, BitcoinJet.eval, cur, Option.bind_some,
+      narrow]
     exact lock _
   case' txLockHeight | txLockTime | txLockDistance | txLockDuration | txIsFinal | currentIndex | numInputs | numOutputs |
       lockTime | fee | totalOutputValue | currentPrevOutpoint | currentValue | currentScriptHash | currentScriptSigHash |
       currentSequence | currentAnnexHash | totalInputValue | tapleafVersion | version =>
-    simp (config := { decide := true }) only [jets.catalog.in_group, bind_tc_ok, ↓reduceIte, bitcoinJetId, BitcoinJet.id, BitcoinJet.ctorIdx, Nat.reduceAdd, UScalar.ofNat]
+    simp (config := { decide := true }) only [jets.catalog.in_group, bind_tc_ok, ↓reduceIte, bitcoinJetId, BitcoinJet.id,
+        BitcoinJet.ctorIdx, Nat.reduceAdd, UScalar.ofNat]
     simp only [scalar, lift, slice_len_ok, bind_tc_ok, ge_iff_le, UScalar.le_equiv, U32.cast_Usize_val_eq,
       Slice.len_val, if_neg (Nat.not_le_of_lt hv), slice_index_eq _ (U32.cast_Usize_val_eq _) hv,
       tx_lock_height_refines, tx_lock_time_refines, relative_refines, BitcoinJet.eval, cur, Option.map_some]
@@ -356,13 +364,15 @@ theorem execute_refines {A B} (j : BitcoinJet A B) (ext : 368 ≤ j.id)
     have h8 := write_small .w8 env.tap.leaf_version (by decide) hw
     rwa [show env.tap.leaf_version.bv.setWidth BitWidth.w8.bits = env.tap.leaf_version.bv from BitVec.setWidth_eq ..] at h8
   all_goals
-    simp only [bitcoinJetId, BitcoinJet.id, BitcoinJet.ctorIdx, Nat.reduceAdd, BitcoinJet.eval, runView, cacheView, transaction, tapView, JetResult]
+    simp only [bitcoinJetId, BitcoinJet.id, BitcoinJet.ctorIdx, Nat.reduceAdd, BitcoinJet.eval, runView, cacheView, transaction, tapView,
+        JetResult]
     first | rw [show (CoreJet.toU32 x).toNat = _ from (index_val .w32 (BitWidth.w32.read x) (by decide)).symm]
           | rw [← index_val .w8 (BitWidth.w8.read x) (by decide)]
     apply write_indexed _ _ _ _ _ hw
     · intro miss; simp only [indexed, u32_wrap_add, bind_tc_ok, slice_len_ok, ge_iff_le, UScalar.le_equiv, Slice.len_val, if_pos miss]; rfl
     intro hh d p ed ep hp
-    simp only [indexed, ep, bind_tc_ok, slice_len_ok, ge_iff_le, UScalar.le_equiv, Slice.len_val, if_neg (Nat.not_le_of_lt hh), ed, uncurry, slice_index_usize_ok _ _ hh]
+    simp only [indexed, ep, bind_tc_ok, slice_len_ok, ge_iff_le, UScalar.le_equiv, Slice.len_val, if_neg (Nat.not_le_of_lt hh), ed, uncurry,
+        slice_index_usize_ok _ _ hh]
   case inputValue | outputValue => exact write64 _ hp
   case inputScriptHash | inputScriptSigHash | outputScriptHash | tappath => exact write_hash_refines _ hp
   case inputPrevOutpoint => exact write_outpoint _ hp
@@ -412,7 +422,8 @@ theorem exec_into_bitcoin_refines_eval {btc : BitcoinRun} (h : BitcoinRunWf btc)
     (a : (tyDenote (srcIdx ⟨root_idx.val, hroot⟩)).Sem)
     (hcells_in : CellsMatch cells 0 (Simplicity.BitMachine.encode a))
     (hcap_cells : Simplicity.StaticAnalysis.totalCells (denote ⟨root_idx.val, hroot⟩) ≤ min (8 * cells.length) U32.max)
-    (hcap_frames : Simplicity.StaticAnalysis.totalFrames (denote ⟨root_idx.val, hroot⟩) ≤ min (min read_frames.length write_frames.length) U32.max)
+    (hcap_frames : Simplicity.StaticAnalysis.totalFrames (denote ⟨root_idx.val, hroot⟩) ≤
+      min (min read_frames.length write_frames.length) U32.max)
     (hcap_stack : maxStack (denote ⟨root_idx.val, hroot⟩) ≤ min call_stack.length U32.max)
     (hfuel : execSteps (denote ⟨root_idx.val, hroot⟩) ≤ max_steps.val) :
     ∃ res cells' rf' wf' cs',

@@ -53,7 +53,8 @@ theorem write_some {B : Ty} (b : B.Sem) (hw : Fits c w (1+B.bitSize)) :
   unfold Fits at hw
   obtain ⟨d, he, hl, hb, hp⟩ := write_bit_of_bool (w := w) (cells := c) true (by omega)
   obtain ⟨p, ep, vp⟩ := wrapping_add_no_wrap (x := w) (y := 1#u32) (by change w.val+1 ≤ _; omega); change p.val = w.val+1 at vp
-  refine ⟨d, p, he, ep, by unfold Fits; omega, fun act ⟨e, ee, le, be, pe⟩ => ⟨e, ee, le.trans hl, ?_, fun i hi => by simp only [Ty.bitSize] at hi; rw [pe _ (by omega), hp _ (by omega)]⟩⟩
+  refine ⟨d, p, he, ep, by unfold Fits; omega, fun act ⟨e, ee, le, be, pe⟩ => ⟨e, ee, le.trans hl, ?_, fun i hi => by
+      simp only [Ty.bitSize] at hi; rw [pe _ (by omega), hp _ (by omega)]⟩⟩
   simp only [encode, Ty.padR, Ty.bitSize, Nat.zero_max, Nat.sub_self, List.replicate_zero, List.cons_append, List.nil_append]
   change CellsMatch d w.val [some true] at hb
   exact CellsMatch.append (hb.congr_range fun i hi => pe _ (by simp at hi; omega)) (vp ▸ be)
@@ -61,7 +62,9 @@ theorem write_some {B : Ty} (b : B.Sem) (hw : Fits c w (1+B.bitSize)) :
 theorem write_opt_refines (a : OptHash) (hw : Fits c w 257) : Fills c w (write_opt c w a) (optional CoreJet.ofHash256 (optHash a)) := by
   rcases a with ⟨_ | _, x⟩
   · obtain ⟨d, he, h⟩ := write_none (B := .word 8) hw
-    exact ⟨d, by simp only [write_opt, lift, bind_tc_ok, show UScalar.cast_fromBool .U8 false = 0#u8 from rfl, he, uncurry, Bool.false_eq_true, ↓reduceIte], h⟩
+    exact ⟨d, by
+      simp only [write_opt, lift, bind_tc_ok, show UScalar.cast_fromBool .U8 false = 0#u8 from rfl,
+        he, uncurry, Bool.false_eq_true, ↓reduceIte], h⟩
   · obtain ⟨d, p, he, ep, hp, next⟩ := write_some (CoreJet.ofHash256 (bytesToHash256 x)) hw
     simp only [write_opt, lift, bind_tc_ok, show UScalar.cast_fromBool .U8 true = 1#u8 from rfl, he, uncurry, ↓reduceIte, ep]
     exact next _ (write_hash_refines x hp)
@@ -84,13 +87,16 @@ theorem write_outpoint (x : BaseInputView) (hw : Fits c w 288) :
 
 /-- Indexed rows use a tag followed by the payload, or a single absent tag.
 The row can be fetched on either side of the tag write. -/
-theorem write_indexed {α β : Type} {B : Ty} (rows : Slice α) (view : α → β) (f : β → B.Sem) (i : Std.Usize) (act : Action) (hw : Fits c w (1+B.bitSize))
+theorem write_indexed {α β : Type} {B : Ty} (rows : Slice α) (view : α → β) (f : β →
+    B.Sem) (i : Std.Usize) (act : Action) (hw : Fits c w (1+B.bitSize))
     (miss : rows.length ≤ i.val → act = jets.write_bit c w 0#u8)
-    (hit : ∀ (h : i.val < rows.length) d p, jets.write_bit c w 1#u8 = ok (.Ok (), d) → core.num.U32.wrapping_add w 1#u32 = ok p → Fits d p B.bitSize →
+    (hit : ∀ (h : i.val < rows.length) d p,
+      jets.write_bit c w 1#u8 = ok (.Ok (), d) → core.num.U32.wrapping_add w 1#u32 = ok p → Fits d p B.bitSize →
       Fills d p act (f (view rows.val[i.val]))) :
     Fills c w act (optional f ((rows.val.map view)[i.val]?)) := by
   rw [List.getElem?_map]; by_cases h : i.val < rows.length
-  · rw [List.getElem?_eq_getElem h]; obtain ⟨d, p, ed, ep, hp, next⟩ := write_some (f (view rows.val[i.val])) hw; exact next _ (hit h d p ed ep hp)
+  · rw [List.getElem?_eq_getElem h]; obtain ⟨d, p, ed, ep, hp, next⟩ := write_some (f (view rows.val[i.val])) hw
+    exact next _ (hit h d p ed ep hp)
   · rw [List.getElem?_eq_none (Nat.le_of_not_lt h), miss (Nat.le_of_not_lt h)]; exact write_none hw
 
 theorem start {s : Ctx8State} {ctx : Sha256Ctx8} (h : Matches ctx s) : Rep s ctx :=
@@ -101,13 +107,15 @@ theorem publish {s : Ctx8State} {ctx : Sha256Ctx8} (hs : s.Valid) {xs : Ctx8.Byt
     JetResult c w (publish_ctx8 c w ctx) ((ctx8Add s xs).map ctx8Encode) := by
   have hb := hs.2; have hc : ctx.bytes.val = (ctx8AppendBytes s xs).bytes :=
     h.count.trans (Nat.mod_eq_of_lt (by rw [ctx8AppendBytes, Ctx8State.fold_bytes]; omega))
-  have hp : JetResult c w (publish_ctx8 c w ctx) (if (ctx8AppendBytes s xs).bytes < 2^61 then some (ctx8Encode (ctx8AppendBytes s xs)) else none) := by
+  have hp : JetResult c w (publish_ctx8 c w ctx)
+    (if (ctx8AppendBytes s xs).bytes < 2^61 then some (ctx8Encode (ctx8AppendBytes s xs)) else none) := by
     have hs : (1#u64 <<< 61#i32) = ok (2305843009213693952#u64) := rfl
     simp only [publish_ctx8, hs, bind_tc_ok, ge_iff_le, UScalar.le_equiv, hc]
     rw [show (2305843009213693952#u64).val = 2^61 by rfl]
     by_cases big : 2^61 ≤ (ctx8AppendBytes s xs).bytes
     · rw [if_pos big, if_neg (not_lt.mpr big)]; rfl
-    · rw [if_neg big, if_pos (Nat.lt_of_not_ge big)]; exact write_ctx8_refines (ctx := ctx) (s := _) ⟨⟨h.off, Nat.lt_of_not_ge big⟩, h.hash, hc, h.block⟩ hw
+    · rw [if_neg big, if_pos (Nat.lt_of_not_ge big)]
+      exact write_ctx8_refines (ctx := ctx) (s := _) ⟨⟨h.off, Nat.lt_of_not_ge big⟩, h.hash, hc, h.block⟩ hw
   rw [ctx8AppendBytes, Ctx8State.fold_bytes] at hp; unfold ctx8Add; split <;> rename_i hg <;> simp only [hg, ↓reduceIte] at hp <;> exact hp
 
 theorem read32 {v : (Ty.word 5).Sem} (hr : Fits c r 32) (bits : CellsMatch c r.val (encode v)) :
@@ -169,10 +177,12 @@ theorem narrow (v : BitWidth) (x : v.Vec) : (UScalar.cast .U32 (widen x)).bv = x
 theorem write_small (v : BitWidth) {t : UScalarTy} (x : UScalar t) (h : v.bits ≤ 64) (hw : Fits c w v.bits) :
     Fills c w (jets.word.write_uint c w (width v) (UScalar.cast .U64 x)) (v.write (x.bv.setWidth v.bits)) := by
   have e : (UScalar.cast .U64 x).bv.setWidth v.bits = x.bv.setWidth v.bits :=
-    BitVec.eq_of_toNat_eq (by simp only [BitVec.toNat_setWidth, UScalar.bv_toNat, UScalar.cast_val_eq]; exact Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow _ h))
+    BitVec.eq_of_toNat_eq (by
+        simp only [BitVec.toNat_setWidth, UScalar.bv_toNat, UScalar.cast_val_eq]; exact Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow _ h))
   have g := write_uint_refines v (UScalar.cast .U64 x) hw; rw [e] at g; cases v <;> exact g
 
-theorem write_count {α} (s : Slice α) (hw : Fits c w 32) : Fills c w (jets.write_u32 c w (UScalar.cast .U32 s.len)) (CoreJet.ofU32 (BitVec.ofNat 32 s.length)) := by
+theorem write_count {α} (s : Slice α) (hw : Fits c w 32) :
+    Fills c w (jets.write_u32 c w (UScalar.cast .U32 s.len)) (CoreJet.ofU32 (BitVec.ofNat 32 s.length)) := by
   rw [← show (UScalar.cast .U32 s.len).bv = BitVec.ofNat 32 s.length from
     BitVec.eq_of_toNat_eq (by rw [UScalar.bv_toNat, UScalar.cast_val_eq, Slice.len_val]; exact (BitVec.toNat_ofNat _ _).symm)]
   exact write32 _ hw

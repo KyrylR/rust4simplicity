@@ -1,6 +1,6 @@
 /- Totality of the consensus fold, coverage and tracked execution. -/
 import SimplicityCore.Verification.Codec
-import SimplicityCore.Verification.BitMachine
+import SimplicityCore.Verification.BitMachineSteps
 import SimplicityCore.Verification.JetsTx
 
 open CoreModels Aeneas
@@ -32,7 +32,8 @@ wire_total space_total a b c d e f => admission.space
 wire_total combine_total a b c d e f g => admission.combine
 wire_total child_total a b c d => admission.child
 wire_total step_total a b c d e f => admission.step
-wire_loop consensus_bounds_into_loop_total a b c d e f g => admission.consensus_bounds_into_loop admission.consensus_bounds_into_loop.body | (fun (_, n, _) => n.val)
+wire_loop consensus_bounds_into_loop_total a b c d e f g => admission.consensus_bounds_into_loop admission.consensus_bounds_into_loop.body
+  | (fun (_, n, _) => n.val)
 wire_total consensus_bounds_into_total a b c d e => admission.consensus_bounds_into
 
 abbrev Commitments := Slice (Array Std.U8 32#usize)
@@ -147,7 +148,8 @@ set_option maxRecDepth 4096
   let ⟨_, h, _⟩ := u32_checked_add_spec a b; wp_of_ok h
 
 wire_total record_visit_total a b c d e f => bit_machine.record_visit
-wire_loop run_tracked_loop_total a b c d e f g h i j k l m n o => bit_machine.run_tracked_loop bit_machine.run_tracked_loop.body | (fun (_, _, _, _, _, _, n) => n.val)
+wire_loop run_tracked_loop_total a b c d e f g h i j k l m n o => bit_machine.run_tracked_loop bit_machine.run_tracked_loop.body
+  | (fun (_, _, _, _, _, _, n) => n.val)
 wire_total run_tracked_total a b c d e f g h i j k l m n o => bit_machine.run_tracked by
   unfold bit_machine.run_tracked; wire_steps; all_goals casesm core.option.Option _ <;> wire_steps
 wire_total exec_into_tracked_total a b c d e f g h i j k l m n => bit_machine.exec_into_tracked

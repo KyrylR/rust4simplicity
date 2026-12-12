@@ -104,13 +104,15 @@ wire_total visit_total a b c d e f g => infer.visit
 wire_loop freeze_loop_total a b c d e f g h i j => infer.freeze_loop infer.freeze_loop.body | (fun (_, _, _, _, _, _, _, _, n) => n.val)
 wire_total freeze_total a b c d e f g h => infer.freeze
 wire_loop infer_types_for_loop0_total a b c d e f => infer.infer_types_for_loop0 infer.infer_types_for_loop0.body | (fun (_, _, n) => n.val)
-wire_loop infer_types_for_loop1_total a b c d e f g h i => infer.infer_types_for_loop1 infer.infer_types_for_loop1.body | (fun (_, _, _, _, _, _, _, n) => n.val)
+wire_loop infer_types_for_loop1_total a b c d e f g h i => infer.infer_types_for_loop1 infer.infer_types_for_loop1.body
+  | (fun (_, _, _, _, _, _, _, n) => n.val)
 wire_total infer_types_for_total a b c d e f g h => infer.infer_types_for
 wire_total infer_types_total a b c d e f g => infer.infer_types
 wire_total arrow_total a b => infer.arrow
 wire_total live_total a b => infer.live
 wire_total append_total a b c d e f g h i j k l m n o p q r s => infer.append
-wire_loop collect_wire_identities_into_loop_total a b c d e f => infer.collect_wire_identities_into_loop infer.collect_wire_identities_into_loop.body | (fun (_, n) => n.val)
+wire_loop collect_wire_identities_into_loop_total a b c d e f =>
+  infer.collect_wire_identities_into_loop infer.collect_wire_identities_into_loop.body | (fun (_, n) => n.val)
 wire_total collect_wire_identities_into_total a b c d e f => infer.collect_wire_identities_into
 
 @[step] theorem radix_pass_loop0_total identities b ends left (hb : b.val < 32) :
@@ -133,8 +135,10 @@ wire_loop radix_pass_loop1_total a b c => infer.radix_pass_loop1 infer.radix_pas
 wire_total radix_pass_total a b c d => infer.radix_pass by
   unfold infer.radix_pass; wire_steps
   all_goals (rw [U32.cast_Usize_val_eq]; exact Nat.lt_of_le_of_lt (masked_lt _ _) (by decide))
-wire_loop check_maximal_sharing_into_loop0_total a b => infer.check_maximal_sharing_into_loop0 infer.check_maximal_sharing_into_loop0.body | (fun (_, n) => n.val)
-wire_loop check_maximal_sharing_into_loop1_total a b c d => infer.check_maximal_sharing_into_loop1 infer.check_maximal_sharing_into_loop1.body | (fun (_, _, n) => n.val)
+wire_loop check_maximal_sharing_into_loop0_total a b => infer.check_maximal_sharing_into_loop0 infer.check_maximal_sharing_into_loop0.body
+  | (fun (_, n) => n.val)
+wire_loop check_maximal_sharing_into_loop1_total a b c d =>
+  infer.check_maximal_sharing_into_loop1 infer.check_maximal_sharing_into_loop1.body | (fun (_, _, n) => n.val)
 
 @[local step] private theorem digest_eq_total (a b : Array Std.U8 32#usize) :
     core.Array.Insts.CoreCmpPartialEqArray.eq core.U8.Insts.CoreCmpPartialEqU8 a b ⦃ fun _ => True ⦄ := by
@@ -144,7 +148,8 @@ wire_loop check_maximal_sharing_into_loop1_total a b c d => infer.check_maximal_
     simp only [rust_primitives.slice.array_index, core.U8.Insts.CoreCmpPartialEqU8]; wire_steps
   · trivial
 
-wire_loop check_maximal_sharing_into_loop2_total a b c d => infer.check_maximal_sharing_into_loop2 infer.check_maximal_sharing_into_loop2.body
+wire_loop check_maximal_sharing_into_loop2_total a b c d =>
+  infer.check_maximal_sharing_into_loop2 infer.check_maximal_sharing_into_loop2.body
   | (fun (n, _) => n.val) then (all_goals casesm* core.option.Option _ <;> wire_steps)
 wire_total check_maximal_sharing_into_total a b c => infer.check_maximal_sharing_into
 
@@ -155,8 +160,10 @@ wire_total check_maximal_sharing_into_total a b c => infer.check_maximal_sharing
     Aeneas.Std.core.slice.Slice.split_at_mut, hn, ↓reduceDIte, bind_tc_ok, Std.uncurry, WP.spec_ok]
 
 wire_total check_wire_sharing_total a b c d e f g => infer.check_wire_sharing
-wire_loop assemble_loop0_total a b c d e f g h i j k l m n o p q r s => infer.assemble_loop0 infer.assemble_loop0.body | (fun (_, _, _, _, _, _, _, _, n) => n.val)
-wire_loop assemble_loop1_total a b c d e f g h i j k l m n o p q r s => infer.assemble_loop1 infer.assemble_loop1.body | (fun (_, _, _, _, _, _, _, _, n) => n.val)
+wire_loop assemble_loop0_total a b c d e f g h i j k l m n o p q r s => infer.assemble_loop0 infer.assemble_loop0.body
+  | (fun (_, _, _, _, _, _, _, _, n) => n.val)
+wire_loop assemble_loop1_total a b c d e f g h i j k l m n o p q r s => infer.assemble_loop1 infer.assemble_loop1.body
+  | (fun (_, _, _, _, _, _, _, _, n) => n.val)
 wire_total valid_catalog_total a => infer.valid_catalog
 wire_total assemble_total a b c d e f g h i j k l m n o p => infer.assemble
 wire_total infer_and_build_arena_total a b c d e f g h i j k l m n o p => infer.infer_and_build_arena
