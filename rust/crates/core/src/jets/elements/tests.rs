@@ -458,6 +458,12 @@ fn null_data_pushes_and_nested_options() {
         assert!(!invalid.null_data);
     }
     assert_eq!(used, 97);
+    for outputs in [[all], [empty]] {
+        assert!(matches!(
+            prepare_elements_cache(&view(&[], &outputs, &data[..used - 1]), &mut []),
+            Err(JetError::OutOfBounds)
+        ));
+    }
     let outputs = [all, empty, invalid];
     let inputs = [input(0)];
     let cache = prepare_elements_cache(&view(&inputs, &outputs, &data), &mut []).unwrap();

@@ -312,6 +312,48 @@ pub fn consensus_bounds_into(
     })
 }
 
+fn jet_roots_match(nodes: &[Node], roots: &[NodeRoots], cmrs: &[[u8; 32]]) -> bool {
+    if roots.len() != nodes.len() {
+        return false;
+    }
+    let mut left = nodes.len();
+    while left > 0 {
+        left -= 1;
+        let n = nodes[left];
+        if n.op == OP_JET {
+            let id = n.aux0 as usize;
+            if id >= cmrs.len() || crate::jets::tx::compare(&roots[left].cmr, &cmrs[id]) != 0 {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// Price a live arena with the selected profile's costs. Each jet must
+/// have that profile's catalog commitment at its executable ID. A mismatch
+/// returns [`AdmissionError::InvalidDag`] before any scratch rows are written.
+pub fn consensus_bounds_profile_into(
+    profile: crate::codec::Profile,
+    tys: &[TyEntry],
+    nodes: &[Node],
+    roots: &[NodeRoots],
+    uword_bit: u32,
+    rows: &mut [Bounds],
+) -> Result<Totals, AdmissionError> {
+    use crate::codec::Profile;
+    use crate::jets::{bitcoin, core, elements};
+    let (costs, cmrs): (&[u32], &[[u8; 32]]) = match profile {
+        Profile::Core(_) => (&core::CORE_JET_COSTS, &core::CORE_JET_CMRS),
+        Profile::Bitcoin => (&bitcoin::BITCOIN_JET_COSTS, &bitcoin::BITCOIN_JET_CMRS),
+        Profile::Elements => (&elements::ELEMENTS_JET_COSTS, &elements::ELEMENTS_JET_CMRS),
+    };
+    if !jet_roots_match(nodes, roots, cmrs) {
+        return Err(AdmissionError::InvalidDag);
+    }
+    consensus_bounds_into(tys, nodes, costs, uword_bit, rows)
+}
+
 fn milliweight(wu: u64) -> u64 {
     let capped = if wu > BUDGET_MAX { BUDGET_MAX } else { wu };
     capped.wrapping_mul(1000)
@@ -382,6 +424,99 @@ mod tests {
         .unwrap();
         assert_eq!(total.cost, a.bounds(&[])[a.node_len - 1].cost);
         (rows, total)
+    }
+
+    #[test]
+    fn admission_binds_verify_to_its_profile() {
+        use crate::codec::{self, Profile};
+        use crate::infer::{self, assemble_bitcoin_program_into, assemble_elements_program_into};
+
+        for elements in [false, true] {
+            let mut a = Arena::new();
+            let assemble = if elements {
+                assemble_elements_program_into
+            } else {
+                assemble_bitcoin_program_into
+            };
+            let sizes = assemble(
+                &[0xaf, 0x80, 0x40],
+                &[0x80],
+                codec::Mode::Redeem,
+                &mut [codec::EMPTY_WIRE; 3],
+                &mut [],
+                &mut [infer::EMPTY_VAR; 160],
+                &mut [0; 322],
+                &mut [infer::EMPTY_BRANCH; 160],
+                &mut [0; 3],
+                &mut a.tys,
+                &mut a.tmrs,
+                &mut a.nodes,
+                &mut a.roots,
+                &mut [0],
+            )
+            .unwrap();
+            let nodes = &a.nodes[..sizes.nodes];
+            let roots = &a.roots[..sizes.nodes];
+            for bits in [16, 64] {
+                let price = |profile, roots: &[NodeRoots]| {
+                    consensus_bounds_profile_into(
+                        profile,
+                        &a.tys[..sizes.types],
+                        nodes,
+                        roots,
+                        bits,
+                        &mut [HIDDEN_BOUNDS; 3],
+                    )
+                    .map(|total| total.cost)
+                };
+                let invalid = Err(AdmissionError::InvalidDag);
+                assert_eq!(
+                    price(Profile::Elements, roots),
+                    if elements { Ok(359) } else { invalid }
+                );
+                for profile in [Profile::Bitcoin, Profile::Core(true), Profile::Core(false)] {
+                    assert_eq!(
+                        price(profile, roots),
+                        if elements { invalid } else { Ok(346) }
+                    );
+                }
+                assert_eq!(price(Profile::Bitcoin, &roots[..2]), invalid);
+                assert_eq!(price(Profile::Elements, &roots[..2]), invalid);
+            }
+        }
+    }
+
+    #[test]
+    fn admission_checks_nonzero_jet_ids_before_pricing() {
+        use crate::codec::Profile;
+        use crate::jets::core::JET_ADD_32;
+        let mut a = Arena::new();
+        let word = a.word(5);
+        let bit = a.word(0);
+        let src = a.prod(word, word);
+        let tgt = a.prod(bit, word);
+        a.core_jet(src, tgt, JET_ADD_32);
+        let mut rows = [HIDDEN_BOUNDS];
+        let price = |nodes: &[Node], rows: &mut [Bounds]| {
+            consensus_bounds_profile_into(
+                Profile::Core(false),
+                &a.tys,
+                nodes,
+                &a.roots[..1],
+                64,
+                rows,
+            )
+        };
+        assert!(price(&a.nodes[..1], &mut rows).is_ok());
+        let saved = rows;
+        for id in [0, u32::MAX] {
+            a.nodes[0].aux0 = id;
+            assert_eq!(
+                price(&a.nodes[..1], &mut rows),
+                Err(AdmissionError::InvalidDag)
+            );
+            assert_eq!(rows, saved);
+        }
     }
 
     #[test]

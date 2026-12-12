@@ -11,10 +11,10 @@
 
 use crate::codec::{self, BitReader, BitWriter, CodecError, WireNode};
 use crate::jets::{
-    bitcoin::{self, BITCOIN_JET_CMRS, BITCOIN_JET_COUNT},
+    bitcoin::{self, BITCOIN_JET_CMRS, BITCOIN_JET_COUNT, node_push_bitcoin_jet},
     catalog::{DESCS, SHAPES, TyShape},
     core::node_push_core_jet,
-    elements::{self, ELEMENTS_JET_CMRS, ELEMENTS_JET_COUNT},
+    elements::{self, ELEMENTS_JET_CMRS, ELEMENTS_JET_COUNT, node_push_elements_jet},
 };
 use crate::node::*;
 use crate::types::*;
@@ -711,7 +711,10 @@ fn freeze(
     status
 }
 
-/// Infer Core arrows, default free leaves to Unit and return the number
+/// Infer Core-only arrows (368 jets). For Bitcoin or Elements, use
+/// [infer_types_for] with the same profile used for decoding.
+///
+/// Default free leaves to Unit and return the number
 /// of canonical entries. For N records use V = 6N + PREDEFINED
 /// variables, 2V+2 scratch words, V branch rows and V+1 type/TMR slots
 /// as conservative bounds. Only the actual stack and type sizes are used.
@@ -882,15 +885,12 @@ fn append(
             }
         }
         codec::JET => {
-            if network_cmrs.is_empty() {
-                push!(node_push_core_jet, s, t, n.left)
+            if network_cmrs.len() == ELEMENTS_JET_COUNT {
+                push!(node_push_elements_jet, s, t, n.left)
+            } else if network_cmrs.len() == BITCOIN_JET_COUNT {
+                push!(node_push_bitcoin_jet, s, t, n.left)
             } else {
-                // Inherited arrows are unchanged. The network owns the
-                // commitment and cost tables, indexed by the same Core IDs.
-                if n.left as usize >= network_cmrs.len() {
-                    return Err(InferError::Program(CodecError::Jet));
-                }
-                push!(node_push_jet, s, t, n.left, &network_cmrs[n.left as usize])
+                push!(node_push_core_jet, s, t, n.left)
             }
         }
         codec::WORD => {
@@ -1140,11 +1140,10 @@ fn check_wire_sharing(
 /// Map, nodes and roots need at most count rows each. Hidden map entries
 /// are u32::MAX. The last live entry is the root.
 ///
-/// An empty network_cmrs selects the checked built-in Core catalog. For
-/// inherited jets with different commitments, supply a trusted table in
-/// Core ID order. Bitcoin uses 428 entries and Elements uses 471.
-/// Supply matching costs to compute_bounds_into.
-/// Never derive this table from untrusted program or witness bytes.
+/// The length of `network_cmrs` selects the built-in catalog. Use an empty
+/// slice or 368 entries for Core, 428 for Bitcoin and 471 for Elements.
+/// Jet commitments always come from the selected catalog. Supply matching
+/// costs to compute_bounds_into.
 pub fn infer_and_build_arena(
     wire: &[WireNode],
     count: u32,
@@ -1374,8 +1373,9 @@ pub fn decode_and_build_arena(
 }
 
 /// Decode and type a Bitcoin program. Redeem mode enforces a unit arrow,
-/// complete witness consumption and maximal sharing. Use BITCOIN_JET_COSTS
-/// with the returned live prefix for consensus admission.
+/// complete witness consumption and maximal sharing. Pass the live nodes and
+/// roots to [crate::admission::consensus_bounds_profile_into] with
+/// [codec::Profile::Bitcoin].
 pub fn assemble_bitcoin_program_into(
     program: &[u8],
     compact: &[u8],
@@ -1418,8 +1418,9 @@ pub fn assemble_bitcoin_program_into(
 }
 
 /// Decode and type an Elements program. Redeem mode enforces a unit arrow,
-/// complete witness consumption and maximal sharing. Use ELEMENTS_JET_COSTS
-/// with the returned live prefix for consensus admission.
+/// complete witness consumption and maximal sharing. Pass the live nodes and
+/// roots to [crate::admission::consensus_bounds_profile_into] with
+/// [codec::Profile::Elements].
 pub fn assemble_elements_program_into(
     program: &[u8],
     compact: &[u8],
@@ -1554,6 +1555,52 @@ mod tests {
         let root = (a.node_len - 1) as u32;
         assert_eq!(a.run(root, &[], &bits, p), expected);
         a.roots[root as usize]
+    }
+
+    #[test]
+    fn checked_network_jets_reject_wrong_shapes_without_writing() {
+        let mut a = Arena::new();
+        let hash = a.word(8);
+        let index = a.word(5);
+        let outpoint = a.prod(hash, index);
+        let reversed = a.prod(index, hash);
+        let empty = a.prod(a.one, a.one);
+        let saved = (a.nodes[0], a.roots[0]);
+        for elements in [false, true] {
+            let push = if elements {
+                node_push_elements_jet
+            } else {
+                node_push_bitcoin_jet
+            };
+            let id = if elements {
+                elements::JET_CURRENT_PREV_OUTPOINT
+            } else {
+                bitcoin::JET_CURRENT_PREV_OUTPOINT
+            };
+            for (s, t, jet) in [
+                (empty, outpoint, id),
+                (a.one, reversed, id),
+                (a.one, outpoint, u32::MAX),
+                (a.one, a.one, 0),
+            ] {
+                assert_eq!(
+                    push(
+                        &a.tys,
+                        &a.tmrs,
+                        a.ty_len,
+                        &mut a.nodes,
+                        &mut a.roots,
+                        &mut a.node_len,
+                        s,
+                        t,
+                        jet
+                    ),
+                    Err(NodeError::InvalidType)
+                );
+                assert_eq!(a.node_len, 0);
+                assert_eq!((a.nodes[0], a.roots[0]), saved);
+            }
+        }
     }
 
     #[test]

@@ -223,7 +223,7 @@ local macro "plain_push " push:ident " using " spec:term " at " run:ident " as "
 theorem append_preserves {n : codec.WireNode} {s t : Std.U32} {wire hidden network map work}
     {idx : Std.U32} {ns' rs' used' r' w' buf' work'}
     (hn : WordSpan program n)
-    (table : cat.table network) (check : cat.accepts tys n s t)
+    (table : cat.table network)
     (h : Ready cat tys tmrs τ compact program ns rs used r w buf)
     (run : infer.append n s t wire hidden network map program compact r w buf work tys tmrs len
       ns rs used = ok (.Ok idx,r',w',buf',work',ns',rs',used')) :
@@ -261,30 +261,26 @@ theorem append_preserves {n : codec.WireNode} {s t : Std.U32} {wire hidden netwo
       obtain ⟨x,_,run⟩ := bind_success run
       plain_push h using node_push_assertl_refines len used wf l x s at run as ⟨_,_,_,_,_,_,_,h⟩
     plain_push h using node_push_case_refines len used wf l j s at run as ⟨_,_,_,_,_,_,_,_,_,_,h⟩
-  · rename_i tag
-    cases cat with
+  · cases cat with
     | core =>
       change core.slice.Slice.is_empty network = ok true at table
-      simp only [table,bind_tc_ok,↓reduceIte] at run
+      simp only [core.slice.Slice.is_empty,slice_len_ok,bind_tc_ok,UScalar.eq_equiv,
+        Slice.len_val,ok.injEq,decide_eq_true_eq] at table
+      simp only [slice_len_ok,bind_tc_ok,UScalar.eq_equiv,Slice.len_val,table,
+        jets.elements.ELEMENTS_JET_COUNT,jets.bitcoin.BITCOIN_JET_COUNT] at run
       plain_push h using node_push_core_jet_refines len used wf s t n.left at run as ⟨_,_,_,_,_,h⟩
     | bitcoin =>
       change network = bitcoinTable at table
       subst network
-      have hc := check (by unfold codec.JET; exact tag)
-      obtain ⟨hi,jet,root,id⟩ := checked_jet wf.wf_ty hc
-      simp only [bitcoinTable_live,bind_tc_ok,Bool.false_eq_true,↓reduceIte,lift,
-        slice_len_ok,ge_iff_le,UScalar.le_equiv,Slice.len_val,U32.cast_Usize_val_eq,
-        if_neg (Nat.not_le_of_lt hi),slice_index_eq _ (U32.cast_Usize_val_eq _) hi] at run
-      plain_push h using node_push_jet_refines len used wf s t n.left _ jet root id at run as ⟨_,_,h⟩
+      simp only [slice_len_ok,bind_tc_ok,UScalar.eq_equiv,Slice.len_val,bitcoinTable_size,
+        jets.elements.ELEMENTS_JET_COUNT,jets.bitcoin.BITCOIN_JET_COUNT] at run
+      plain_push h using node_push_bitcoin_jet_refines len used wf s t n.left at run as ⟨_,_,_,_,h⟩
     | elements =>
       change network = elementsTable at table
       subst network
-      have hc := check (by unfold codec.JET; exact tag)
-      obtain ⟨hi,jet,root,id⟩ := checked_elements_jet wf.wf_ty hc
-      simp only [elementsTable_live,bind_tc_ok,Bool.false_eq_true,↓reduceIte,lift,
-        slice_len_ok,ge_iff_le,UScalar.le_equiv,Slice.len_val,U32.cast_Usize_val_eq,
-        if_neg (Nat.not_le_of_lt hi),slice_index_eq _ (U32.cast_Usize_val_eq _) hi] at run
-      plain_push h using node_push_jet_refines len used wf s t n.left _ jet root id at run as ⟨_,_,h⟩
+      simp only [slice_len_ok,bind_tc_ok,UScalar.eq_equiv,Slice.len_val,elementsTable_size,
+        jets.elements.ELEMENTS_JET_COUNT] at run
+      plain_push h using node_push_elements_jet_refines len used wf s t n.left at run as ⟨_,_,_,_,h⟩
   · rename_i tag
     obtain ⟨hwidth,hfit,hoff⟩ := hn (by unfold codec.WORD; exact tag)
     obtain ⟨bits,he⟩ := wordAt program n.left.val n.right.val

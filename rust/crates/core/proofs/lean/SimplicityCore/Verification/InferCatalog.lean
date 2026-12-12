@@ -1,6 +1,5 @@
-/- The empty catalog selects the checked Core push. A network catalog
-supplies opaque CMRs to the generic push. Check its two inferred endpoints
-against the structural arrow, independently of widths and hash equality. -/
+/- Checked network pushes bind the inferred endpoints, executable ID and
+commitment to a single typed catalog entry. -/
 import SimplicityCore.Verification.BitcoinCatalog
 import SimplicityCore.Verification.ElementsCatalog
 import SimplicityCore.Verification.InferCanonical
@@ -13,6 +12,7 @@ open SimplicityCore.Verification.Jets SimplicityCore.Verification.Types
 open SimplicityCore.Verification.Codec SimplicityCore.Verification.Bitcoin
 open Simplicity (Ty CoreJet BitcoinJet ElementsJet)
 open SimplicityCore.Verification.Elements (elementsJetId)
+open SimplicityCore.Verification.Node
 open simplicity_core
 
 namespace SimplicityCore.Verification.Infer
@@ -50,132 +50,94 @@ theorem bitcoinTable_size : bitcoinTable.length = 428 := by
   change jets.catalog.bitcoin.BITCOIN_JET_CMRS.val.length = _
   rw [jets.catalog.bitcoin.BITCOIN_JET_CMRS.property]; rfl
 
-theorem bitcoinTable_live : core.slice.Slice.is_empty bitcoinTable = ok false := by
-  simp only [core.slice.Slice.is_empty,slice_len_ok,bind_tc_ok,
-    UScalar.eq_equiv,Slice.len_val,bitcoinTable_size]
-  rfl
-
 theorem elementsTable_size : elementsTable.length = 471 := by
   change jets.catalog.elements.ELEMENTS_JET_CMRS.val.length = _
   rw [jets.catalog.elements.ELEMENTS_JET_CMRS.property]; rfl
 
-theorem elementsTable_live : core.slice.Slice.is_empty elementsTable = ok false := by
-  simp only [core.slice.Slice.is_empty,slice_len_ok,bind_tc_ok,
-    UScalar.eq_equiv,Slice.len_val,elementsTable_size]
-  rfl
 
-def hasType (ys : Slice types.TyEntry) : Ty → Nat → Bool
-  | .unit, i => ys.val[i]?.any fun e => e.tag == types.TY_UNIT
-  | .sum a b, i => ys.val[i]?.any fun e =>
-      e.tag == types.TY_SUM && hasType ys a e.left.val && hasType ys b e.right.val
-  | .prod a b, i => ys.val[i]?.any fun e =>
-      e.tag == types.TY_PROD && hasType ys a e.left.val && hasType ys b e.right.val
+set_option maxRecDepth 4096
 
-theorem hasType_sound {ys ms n} {τ : Fin n → Ty} (h : WfTyArena ys ms n τ)
-    (a : Ty) (i : Fin n) (he : hasType ys a i.val = true) : τ i = a := by
-  induction a generalizing i <;>
-    simp only [hasType,List.getElem?_eq_getElem (i.isLt.trans_le h.len_le_tys),Option.any_some,
-      Bool.and_eq_true,beq_iff_eq] at he
-  · rcases (h.entry_wf i).2.2.2 with ⟨_,e⟩ | ⟨_,_,t,_⟩ | ⟨_,_,t,_⟩
-    · exact e
-    · exact absurd (he.symm.trans t) ty_unit_ne_sum
-    · exact absurd (he.symm.trans t) ty_unit_ne_prod
-  · rename_i a b ia ib
-    obtain ⟨_,_,e⟩ := wfTy_sum_of_tag h i he.1.1
-    rw [e,ia _ he.1.2,ib _ he.2]
-  · rename_i a b ia ib
-    obtain ⟨_,_,e⟩ := wfTy_prod_of_tag h i he.1.1
-    rw [e,ia _ he.1.2,ib _ he.2]
+variable {ys : Slice types.TyEntry} {ms : Slice Digest} {ns : Slice node.Node}
+  {rs : Slice node.NodeRoots} {len used : Std.Usize} {d : Fin len.val → Ty}
+  {si ti : Fin used.val → Fin len.val} {cat : Catalog}
+  {terms : ∀ i, Simplicity.Term cat.J (d (si i)) (d (ti i))}
 
-def checkArrow (ys : Slice types.TyEntry) (id s t : Std.U32) : Bool :=
-  if hi : id.val < BitcoinJet.count then
-    let e := BitcoinJet.entry id.val hi
-    hasType ys e.src s.val && hasType ys e.tgt t.val
-  else false
+/-- Success appends the typed jet at the requested ID. Failure leaves the
+original arena and its well-formedness proof intact. -/
+def CheckedPush
+    (_wf : WfNodeArena cat.root cat.id ys ms len.val d ns rs used.val si ti terms)
+    (s t id : Std.U32) (call : RustM (core.result.Result Std.U32 node.NodeError ×
+      Slice node.Node × Slice node.NodeRoots × Std.Usize)) : Prop :=
+  ∃ res ns' rs' n, call = ok (res,ns',rs',n) ∧
+    match res with
+    | .Ok idx =>
+      ∃ (hs : s.val < len.val) (ht : t.val < len.val) (j : cat.J (d ⟨_,hs⟩) (d ⟨_,ht⟩)),
+        id = cat.id j ∧
+        PushOk cat.root cat.id ys ms len.val d ns rs used.val si ti terms idx ns' rs' n
+          { op := node.OP_JET, left := 0#u32, right := 0#u32, src_ty := s, tgt_ty := t,
+            aux0 := id, aux1 := 0#u32, aux2 := 0#u32 }
+          ⟨_,hs⟩ ⟨_,ht⟩ (.jet j)
+    | .Err _ => PushErr cat.root cat.id ys ms len.val d ns rs used si ti terms ns' rs' n
 
-def checkElementsArrow (ys : Slice types.TyEntry) (id s t : Std.U32) : Bool :=
-  if hi : id.val < ElementsJet.count then
-    let e := ElementsJet.entry id.val hi
-    hasType ys e.src s.val && hasType ys e.tgt t.val
-  else false
+private theorem checked_push
+    (wf : WfNodeArena cat.root cat.id ys ms len.val d ns rs used.val si ti terms)
+    (s t id : Std.U32) (ext : Slice jets.catalog.Extension) (cmrs : Slice Digest)
+    (row : ∀ hi : id.val < cmrs.length, ∃ (A B : Ty) (j : cat.J A B),
+      networkArrow ext id.val = (some A,some B) ∧ id = cat.id j ∧
+      toBytesList (cmrs.val[id.val]'hi) = (cat.root.cmr j).toBytes) :
+    CheckedPush wf s t id (jets.core.node_push_network_jet ys ms len ns rs used s t id ext cmrs) := by
+  rcases network_push_cases ys ms len ns rs used s t id ext cmrs with
+    he | ⟨hi,a,b,ea,hs,ht,he⟩
+  · exact ⟨_,_,_,_,he,PushErr.of_hwf wf⟩
+  obtain ⟨A,B,j,ha,hid,hcmr⟩ := row hi
+  simp only [networkArrow,ea,Prod.mk.injEq] at ha
+  obtain ⟨hsrc,rfl⟩ := network_type_sound wf.wf_ty ha.1 hs
+  obtain ⟨htgt,rfl⟩ := network_type_sound wf.wf_ty ha.2 ht
+  obtain ⟨res,_,_,_,e,post⟩ := node_push_jet_refines len used wf s t id (cmrs.val[id.val]'hi)
+    (fun _ _ => j) (fun _ _ => hcmr) (fun _ _ => hid)
+  refine ⟨res,_,_,_,he.trans e,?_⟩
+  cases res with
+  | Err _ => exact post.2
+  | Ok _ => exact ⟨hsrc,htgt,j,hid,post.choose_spec.choose_spec⟩
 
-def Catalog.accepts (cat : Catalog) (ys : Slice types.TyEntry) (n : codec.WireNode)
-    (s t : Std.U32) : Prop :=
-  match cat with
-  | .core => True
-  | .bitcoin => n.tag = codec.JET → checkArrow ys n.left s t = true
-  | .elements => n.tag = codec.JET → checkElementsArrow ys n.left s t = true
+theorem node_push_bitcoin_jet_refines (len used : Std.Usize)
+    {d : Fin len.val → Ty} {si ti : Fin used.val → Fin len.val}
+    {terms : ∀ i, Simplicity.Term BitcoinJet (d (si i)) (d (ti i))}
+    (wf : WfNodeArena BitcoinJet.jetRoot bitcoinJetId ys ms len.val d ns rs used.val si ti terms)
+    (s t id : Std.U32) :
+    CheckedPush (cat := .bitcoin) wf s t id
+      (jets.bitcoin.node_push_bitcoin_jet ys ms len ns rs used s t id) := by
+  apply checked_push (cat := .bitcoin) wf s t id jets.catalog.bitcoin.EXTENSIONS.to_slice bitcoinTable
+  intro hi
+  have h : id.val < BitcoinJet.count := by rw [bitcoinTable_size] at hi; exact hi
+  let e := BitcoinJet.entry id.val h
+  refine ⟨e.src,e.tgt,e.jet,?_,UScalar.eq_of_val_eq (BitcoinJet.entry_id _ _).symm,?_⟩
+  · have ar := Bitcoin.catalog_arrows ⟨id.val,h⟩
+    unfold Bitcoin.arrow at ar
+    exact ar
+  · change _ = (Simplicity.Hash256.ofBitVec
+      (BitcoinJet.entry (BitcoinJet.entry id.val h).jet.id _).root).toBytes
+    simp only [BitcoinJet.entry_id]
+    exact (Bitcoin.catalog_commitments ⟨_,h⟩).2
 
-/-- Finite check on the returned wire, variable marks and type entries.
-No constraints on unused scratch, intermediate unifiers or execution. -/
-def ArrowChecks (cat : Catalog) (wire : Wire) (count : Nat) (vs : Slice infer.Var)
-    (ys : Slice types.TyEntry) : Prop :=
-  ∀ i (hi : i < wire.length), i < count → ∀ src tgt a b,
-    infer.src (u32 i) = ok src → infer.tgt (u32 i) = ok tgt →
-    infer.get vs src = ok a → infer.get vs tgt = ok b →
-    cat.accepts ys wire.val[i] a.mark b.mark
-
-theorem core_checks {wire count vs ys} : ArrowChecks .core wire count vs ys := by
-  unfold ArrowChecks; intros; exact trivial
-
-theorem checked_jet {ys ms n} {τ : Fin n → Ty} (h : WfTyArena ys ms n τ)
-    {id s t : Std.U32} (hc : checkArrow ys id s t = true) :
-    ∃ (hi : id.val < bitcoinTable.length)
-      (j : ∀ (hs : s.val < n) (ht : t.val < n), BitcoinJet (τ ⟨_,hs⟩) (τ ⟨_,ht⟩)),
-      (∀ hs ht, toBytesList (bitcoinTable.val[id.val]'hi) =
-        (BitcoinJet.jetRoot.cmr (j hs ht)).toBytes) ∧
-      ∀ hs ht, id = bitcoinJetId (j hs ht) := by
-  unfold checkArrow at hc
-  split at hc
-  · rename_i hi
-    obtain ⟨ha,hb⟩ := Bool.and_eq_true_iff.mp hc
-    let e := BitcoinJet.entry id.val hi
-    have cmr : toBytesList (bitcoinTable.val[id.val]'(by change id.val < bitcoinTable.length; rw [bitcoinTable_size]; exact hi)) =
-        (BitcoinJet.jetRoot.cmr e.jet).toBytes := by
-      change _ = (Simplicity.Hash256.ofBitVec
-        (BitcoinJet.entry (BitcoinJet.entry id.val hi).jet.id _).root).toBytes
-      simp only [BitcoinJet.entry_id]
-      exact (catalog_commitments ⟨_,hi⟩).2
-    have hid : id = bitcoinJetId e.jet := UScalar.eq_of_val_eq (BitcoinJet.entry_id _ _).symm
-    have pack (A B : Ty) (ha : A = e.src) (hb : B = e.tgt) :
-        ∃ j : BitcoinJet A B, BitcoinJet.jetRoot.cmr j = BitcoinJet.jetRoot.cmr e.jet ∧
-          id = bitcoinJetId j := by
-      subst A B; exact ⟨e.jet,rfl,hid⟩
-    have jets (hs : s.val < n) (ht : t.val < n) :=
-      pack _ _ (hasType_sound h e.src ⟨_,hs⟩ ha) (hasType_sound h e.tgt ⟨_,ht⟩ hb)
-    refine ⟨by rw [bitcoinTable_size]; exact hi,fun hs ht => (jets hs ht).choose,?_,?_⟩
-    · intro hs ht; rw [(jets hs ht).choose_spec.1]; exact cmr
-    · exact fun hs ht => (jets hs ht).choose_spec.2
-  · contradiction
-
-theorem checked_elements_jet {ys ms n} {τ : Fin n → Ty} (h : WfTyArena ys ms n τ)
-    {id s t : Std.U32} (hc : checkElementsArrow ys id s t = true) :
-    ∃ (hi : id.val < elementsTable.length)
-      (j : ∀ (hs : s.val < n) (ht : t.val < n), ElementsJet (τ ⟨_,hs⟩) (τ ⟨_,ht⟩)),
-      (∀ hs ht, toBytesList (elementsTable.val[id.val]'hi) =
-        (ElementsJet.jetRoot.cmr (j hs ht)).toBytes) ∧
-      ∀ hs ht, id = elementsJetId (j hs ht) := by
-  unfold checkElementsArrow at hc
-  split at hc
-  · rename_i hi
-    obtain ⟨ha,hb⟩ := Bool.and_eq_true_iff.mp hc
-    let e := ElementsJet.entry id.val hi
-    have cmr : toBytesList (elementsTable.val[id.val]'(by change id.val < elementsTable.length; rw [elementsTable_size]; exact hi)) =
-        (ElementsJet.jetRoot.cmr e.jet).toBytes := by
-      change _ = (Simplicity.Hash256.ofBitVec
-        (ElementsJet.entry (ElementsJet.entry id.val hi).jet.id _).root).toBytes
-      simp only [ElementsJet.entry_id]
-      exact (Elements.catalog_commitments ⟨_,hi⟩).2
-    have hid : id = elementsJetId e.jet := UScalar.eq_of_val_eq (ElementsJet.entry_id _ _).symm
-    have pack (A B : Ty) (ha : A = e.src) (hb : B = e.tgt) :
-        ∃ j : ElementsJet A B, ElementsJet.jetRoot.cmr j = ElementsJet.jetRoot.cmr e.jet ∧
-          id = elementsJetId j := by
-      subst A B; exact ⟨e.jet,rfl,hid⟩
-    have jets (hs : s.val < n) (ht : t.val < n) :=
-      pack _ _ (hasType_sound h e.src ⟨_,hs⟩ ha) (hasType_sound h e.tgt ⟨_,ht⟩ hb)
-    refine ⟨by rw [elementsTable_size]; exact hi,fun hs ht => (jets hs ht).choose,?_,?_⟩
-    · intro hs ht; rw [(jets hs ht).choose_spec.1]; exact cmr
-    · exact fun hs ht => (jets hs ht).choose_spec.2
-  · contradiction
+theorem node_push_elements_jet_refines (len used : Std.Usize)
+    {d : Fin len.val → Ty} {si ti : Fin used.val → Fin len.val}
+    {terms : ∀ i, Simplicity.Term ElementsJet (d (si i)) (d (ti i))}
+    (wf : WfNodeArena ElementsJet.jetRoot elementsJetId ys ms len.val d ns rs used.val si ti terms)
+    (s t id : Std.U32) :
+    CheckedPush (cat := .elements) wf s t id
+      (jets.elements.node_push_elements_jet ys ms len ns rs used s t id) := by
+  apply checked_push (cat := .elements) wf s t id jets.catalog.elements.EXTENSIONS.to_slice elementsTable
+  intro hi
+  have h : id.val < ElementsJet.count := by rw [elementsTable_size] at hi; exact hi
+  let e := ElementsJet.entry id.val h
+  refine ⟨e.src,e.tgt,e.jet,?_,UScalar.eq_of_val_eq (ElementsJet.entry_id _ _).symm,?_⟩
+  · have ar := Elements.catalog_arrows ⟨id.val,h⟩
+    unfold Elements.arrow at ar
+    exact ar
+  · change _ = (Simplicity.Hash256.ofBitVec
+      (ElementsJet.entry (ElementsJet.entry id.val h).jet.id _).root).toBytes
+    simp only [ElementsJet.entry_id]
+    exact (Elements.catalog_commitments ⟨_,h⟩).2
 
 end SimplicityCore.Verification.Infer

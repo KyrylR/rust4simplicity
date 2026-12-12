@@ -2,6 +2,7 @@
    the wire-to-live fold and maximal sharing, including exhausted workspaces. -/
 import SimplicityCore.Verification.Codec
 import SimplicityCore.Verification.JetsElements
+import SimplicityCore.Verification.NetworkJets
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -35,15 +36,6 @@ set_option maxRecDepth 4096
     (len : Std.Usize) :
     types.ty_push_unit tys tmrs len ⦃ fun _ => True ⦄ := by
   obtain ⟨_, _, _, _, h⟩ := Types.ty_push_unit_total tys tmrs len
-  exact WP.exists_imp_spec ⟨_, h, trivial⟩
-
-@[step] private theorem node_push_jet_spec
-    (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
-    (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
-    (node_len : Std.Usize) (src_ty : Std.U32) (tgt_ty : Std.U32)
-    (jet_id : Std.U32) (jet_cmr : Array Std.U8 32#usize) :
-    node.node_push_jet tys tmrs ty_len nodes roots node_len src_ty tgt_ty jet_id jet_cmr ⦃ fun _ => True ⦄ := by
-  obtain ⟨_, _, _, _, h, _⟩ := Node.node_push_jet_total tys tmrs ty_len nodes roots node_len src_ty tgt_ty jet_id jet_cmr
   exact WP.exists_imp_spec ⟨_, h, trivial⟩
 
 @[step] private theorem node_push_word_spec

@@ -1,5 +1,5 @@
 import SimplicityCore.Spec.Jets.Elements
-import SimplicityCore.Verification.Jets
+import SimplicityCore.Verification.NetworkJets
 import SimplicityCore.Verification.Analysis
 import SimplicityCore.Verification.CodecNatural
 
@@ -33,39 +33,8 @@ def extDesc (i : ElementsId) :=
   EXTENSIONS.val[i.val-368]'(by
     rw [EXTENSIONS.property]; have h : i.val < 471 := i.isLt; change i.val-368 < 103; omega)
 
-/-- The additional shapes in infer::bind_shape. Lower codes are shared. -/
-def shape (k : Std.U16) : Option Ty :=
-  match k.val with
-  | 90 => some outpointTy
-  | 91 => some (opt outpointTy)
-  | 92 => some (opt (.word 5))
-  | 93 => some (opt (.word 6))
-  | 94 => some (opt (opt (.word 8)))
-  | 95 => some (.prod ctx8Ty (opt (.word 8)))
-  | 96 => some (.prod ctx8Ty outpointTy)
-  | 97 => some (opt (.word 0))
-  | 98 => some (opt (opt (.word 0)))
-  | 99 => some confTy
-  | 100 => some (opt confTy)
-  | 101 => some (opt (opt confTy))
-  | 102 => some (opt amountTy)
-  | 103 => some (opt (opt amountTy))
-  | 104 => some valueTy
-  | 105 => some (opt valueTy)
-  | 106 => some (opt (opt datumTy))
-  | 107 => some (.prod outpointTy (.word 8))
-  | 108 => some (.prod ctx8Ty (.prod (opt (.word 8)) outpointTy))
-  | 109 => some (.prod ctx8Ty valueTy)
-  | 110 => some (.prod ctx8Ty (opt confTy))
-  | _ => (treeAt 3 k).map jetTy
-
 def arrow (i : ElementsId) :=
-  if h : i.val < 368 then
-    let d := descAt i.val h
-    (shape d.src,shape d.tgt)
-  else
-    let d := extDesc i
-    (shape d.src,shape d.tgt)
+  networkArrow EXTENSIONS.to_slice i.val
 
 theorem catalog_arrows (i : ElementsId) :
     let e := ElementsJet.entry i.val i.isLt

@@ -194,7 +194,7 @@ pub fn build_tapleaf_simplicity(tag: &[u32; 8], cmr: &Hash) -> Hash {
     leaf(tag, 0xbe, cmr)
 }
 
-pub(super) fn compare(a: &Hash, b: &Hash) -> i8 {
+pub(crate) fn compare(a: &Hash, b: &Hash) -> i8 {
     let mut i = 0;
     while i < 32 {
         if a[i] != b[i] {

@@ -493,7 +493,7 @@ theorem curve_arrows (i : Fin 26) :
 variable {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
   {ty_len : Std.Usize} {d : Fin ty_len.val → Ty}
 
-private def branchTag (s : Bool) := if s then types.TY_SUM else types.TY_PROD
+def branchTag (s : Bool) := if s then types.TY_SUM else types.TY_PROD
 
 def IsJetType (wf : WfTyArena tys tmrs ty_len.val d) (idx : Std.U32) : JetType → Prop
   | .Unit => ∃ h : idx.val < ty_len.val, d ⟨idx.val, h⟩ = .unit
@@ -501,7 +501,7 @@ def IsJetType (wf : WfTyArena tys tmrs ty_len.val d) (idx : Std.U32) : JetType �
   | .Branch s a b => ∃ l r, IsTyTag tys ty_len.val wf.len_le_tys idx (branchTag s) l r ∧
       IsJetType wf l a ∧ IsJetType wf r b
 
-private theorem split_shape (wf : WfTyArena tys tmrs ty_len.val d) (idx : Std.U32)
+theorem split_shape (wf : WfTyArena tys tmrs ty_len.val d) (idx : Std.U32)
     (s : Bool) (a b : JetType) :
     (∃ e, node.ty_split tys ty_len idx (branchTag s) node.NodeError.InvalidType =
       ok (core.result.Result.Err e) ∧ ¬IsJetType wf idx (.Branch s a b)) ∨
@@ -707,7 +707,7 @@ theorem ty_matches_shape (wf : WfTyArena tys tmrs ty_len.val d) (idx : Std.U32)
     · obtain ⟨_, _, he, hs⟩ := leaf_iff wf idx rep
       rwa [he, ok.injEq]
 
-private theorem IsJetType.denote {wf : WfTyArena tys tmrs ty_len.val d} {idx : Std.U32}
+theorem IsJetType.denote {wf : WfTyArena tys tmrs ty_len.val d} {idx : Std.U32}
     {t : JetType} (ht : IsJetType wf idx t) :
     ∃ h : idx.val < ty_len.val, d ⟨idx.val, h⟩ = jetTy t := by
   induction t generalizing idx with

@@ -102,21 +102,26 @@ verify-hygiene:
         fi
     fi
 
-    # 2b. Every Spec/** leaf must be in the import closure of SimplicityCore.Spec
-    #     so no Spec module can bypass Spec.lean's isolation guard.
-    if [ -d SimplicityCore/Spec ]; then
+    # 2b. Inspect the built Spec in a fresh environment, excluding the checker's
+    #     own Lean imports. Every Spec leaf must be reachable from the root.
+    if [ ! -d SimplicityCore/Spec ]; then
+        echo "error: missing SimplicityCore/Spec" >&2
+        status=1
+    else
         expected_spec=$(
             find SimplicityCore/Spec -name '*.lean' | sort \
             | sed 's/\.lean$//; s|/|.|g'
         )
         spec_audit=$(cat <<'LEAN'
-    import SimplicityCore.Spec
+    import Lean
     open Lean Elab Command in
     run_cmd do
-      for m in (← getEnv).header.moduleNames do
-        let s := m.toString
-        if s.startsWith "SimplicityCore.Spec." then
-          IO.println s!"SPEC:{s}"
+      let specEnv ← Lean.importModules #[{ module := `SimplicityCore.Spec }] {}
+      for m in specEnv.header.moduleNames do
+        if (`SimplicityCore.Spec).isPrefixOf m then
+          IO.println s!"SPEC:{m}"
+        else unless (`Init).isPrefixOf m do
+          throwError "Spec must not depend on {m}"
     LEAN
         )
         if ! spec_out=$(printf '%s\n' "$spec_audit" | lake env lean --stdin 2>&1); then

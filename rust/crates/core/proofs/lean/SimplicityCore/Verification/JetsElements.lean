@@ -601,6 +601,17 @@ open scoped SimplicityCore.Verification.Bitcoin
   unfold jets.elements.four
   wire_steps
 
+@[step] theorem output_ranges_fit_total
+    (outputs : Slice jets.elements.ElementsOutputView) (len : Std.Usize) :
+    jets.elements.output_ranges_fit outputs len ⦃ fun _ => True ⦄ := by
+  rw [jets.elements.output_ranges_fit, slice_len_ok, bind_tc_ok]
+  unfold jets.elements.output_ranges_fit_loop
+  apply loop.spec_decr_nat (measure := fun n => n.val) (inv := fun n => n.val ≤ outputs.length)
+  · intro n hn
+    unfold jets.elements.output_ranges_fit_loop.body
+    wire_steps
+  · exact (Slice.len_val _).le
+
 @[step] theorem prepare_elements_cache_total
     (tx : jets.elements.ElementsTxView) (fees : Slice jets.elements.Fee) :
     jets.elements.prepare_elements_cache tx fees ⦃ fun _ => True ⦄ := by

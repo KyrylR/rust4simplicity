@@ -97,6 +97,39 @@ structure ElementsRunWf (r : ElementsRun) : Prop where
   path : r.tap.path.length ≤ 128
   computed : runView r = run (cacheView r.cache) (tapView r.tap) (bytesToHash256 r.genesis) r.ix.bv
 
+theorem output_ranges_fit_refines (os : Slice ElementsOutputView) (len : Std.Usize) :
+    output_ranges_fit os len ⦃ fun b => b = true ↔
+      ∀ i (hi : i < os.length), os.val[i].start.val + os.val[i].count.val ≤ len.val ⦄ := by
+  rw [output_ranges_fit,slice_len_ok,bind_tc_ok,output_ranges_fit_loop]
+  apply loop.spec_decr_nat (measure := fun n => n.val)
+    (inv := fun n => n.val ≤ os.length ∧ ∀ i (hi : i < os.length), n.val ≤ i →
+      os.val[i].start.val + os.val[i].count.val ≤ len.val)
+  · rintro n ⟨hn,prev⟩
+    unfold output_ranges_fit_loop.body
+    split
+    · rename_i pos
+      change 0 < n.val at pos
+      obtain ⟨k,ek,vk⟩ := size_dec n pos
+      have hk : k.val < os.length := by omega
+      simp only [ek,bind_tc_ok,slice_index_usize_ok os k hk,gt_iff_lt,UScalar.lt_equiv]
+      split
+      · exact (WP.spec_ok _).mpr ⟨(by intro he; cases he),fun h => by have := h _ hk; omega⟩
+      rename_i fits
+      obtain ⟨d,ed,vd,_⟩ := WP.spec_imp_exists (UScalar.sub_bv_spec (x := len) (y := os.val[k.val].start) (Nat.le_of_not_lt fits))
+      simp only [ed,bind_tc_ok]
+      split
+      · exact (WP.spec_ok _).mpr ⟨(by intro he; cases he),fun h => by have := h _ hk; omega⟩
+      refine (WP.spec_ok _).mpr ⟨⟨hk.le,?_⟩,by omega⟩
+      intro i hi h
+      rcases h.eq_or_lt with rfl | lt
+      · omega
+      · exact prev _ hi (by omega)
+    · rename_i stop
+      change ¬ 0 < n.val at stop
+      exact (WP.spec_ok _).mpr ⟨fun _ i hi => prev i hi (by omega),fun _ => rfl⟩
+  · simp only [Slice.len_val]
+    exact ⟨le_rfl,fun _ hi h => False.elim (Nat.not_le_of_lt hi h)⟩
+
 theorem prepare_elements_cache_refines (t : ElementsTxView) (f : Fees) (h : RowsWf t) :
     prepare_elements_cache t f ⦃ fun (res,g) => match res with
       | .Err e => (e = .Failed ∧ (2^32 ≤ t.inputs.length ∨ 2^32 ≤ t.outputs.length)) ∨
@@ -108,6 +141,11 @@ theorem prepare_elements_cache_refines (t : ElementsTxView) (f : Fees) (h : Rows
   · exact (WP.spec_ok _).mpr (.inl ⟨rfl,Or.inl (by omega)⟩)
   split
   · exact (WP.spec_ok _).mpr (.inl ⟨rfl,Or.inr (by omega)⟩)
+  obtain ⟨b,eb,hb⟩ := WP.spec_imp_exists (output_ranges_fit_refines t.outputs t.data.len)
+  have valid : b = true := hb.mpr fun i hi => by
+    rw [Slice.len_val]
+    exact (h.outputs _ (List.getElem_mem hi)).1
+  simp only [eb,valid,bind_tc_ok,↓reduceIte]
   apply WP.spec_bind (prepare_fees_refines t.data _ _)
   rintro ⟨res,g⟩ fees
   cases res with

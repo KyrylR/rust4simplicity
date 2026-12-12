@@ -1,5 +1,5 @@
 import SimplicityCore.Spec.Jets.Bitcoin
-import SimplicityCore.Verification.Jets
+import SimplicityCore.Verification.NetworkJets
 import SimplicityCore.Verification.Analysis
 import SimplicityCore.Verification.CodecNatural
 
@@ -31,25 +31,8 @@ def extDesc (i : BitcoinId) :=
   EXTENSIONS.val[i.val-368]'(by
     rw [EXTENSIONS.property]; have h : i.val < 428 := i.isLt; change i.val-368 < 60; omega)
 
-/-- The seven extra shapes in infer::bind_shape. Lower codes are shared. -/
-def shape (k : Std.U16) : Option Ty :=
-  match k.val with
-  | 90 => some Simplicity.Tx.outpointTy
-  | 91 => some (.sum .unit Simplicity.Tx.outpointTy)
-  | 92 => some (.sum .unit (.word 5))
-  | 93 => some (.sum .unit (.word 6))
-  | 94 => some (.sum .unit (.sum .unit (.word 8)))
-  | 95 => some (.prod Simplicity.ctx8Ty (.sum .unit (.word 8)))
-  | 96 => some (.prod Simplicity.ctx8Ty Simplicity.Tx.outpointTy)
-  | _ => (treeAt 3 k).map jetTy
-
 def arrow (i : BitcoinId) :=
-  if h : i.val < 368 then
-    let d := descAt i.val h
-    (shape d.src,shape d.tgt)
-  else
-    let d := extDesc i
-    (shape d.src,shape d.tgt)
+  networkArrow EXTENSIONS.to_slice i.val
 
 theorem catalog_arrows (i : BitcoinId) :
     let e := BitcoinJet.entry i.val i.isLt

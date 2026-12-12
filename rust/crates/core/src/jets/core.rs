@@ -161,6 +161,111 @@ fn matches_type(tys: &[TyEntry], len: usize, idx: u32, id: u16) -> bool {
     }
 }
 
+// Extension endpoints are small trees over Core shapes. Codes 90..110
+// are shared with infer::bind_shape. The remaining codes name internal
+// branches of the amount, datum and outpoint types.
+fn network_branch(key: u16) -> Option<(bool, u16, u16)> {
+    let branch = match key {
+        90 => (false, 8, 5),
+        91 => (true, 10, 90),
+        92 => (true, 10, 5),
+        93 => (true, 10, 6),
+        94 => (true, 10, 75),
+        95 => (false, 63, 75),
+        96 => (false, 63, 90),
+        97 => (true, 10, 0),
+        98 => (true, 10, 97),
+        99 => (true, 82, 8),
+        100 => (true, 10, 99),
+        101 => (true, 10, 100),
+        102 => (true, 10, 111),
+        103 => (true, 10, 102),
+        104 => (false, 99, 111),
+        105 => (true, 10, 104),
+        106 => (true, 10, 112),
+        107 => (false, 90, 8),
+        108 => (false, 63, 116),
+        109 => (false, 63, 104),
+        110 => (false, 63, 100),
+        111 => (true, 82, 6),
+        112 => (true, 10, 113),
+        113 => (true, 114, 115),
+        114 => (false, 1, 8),
+        115 => (true, 0, 2),
+        116 => (false, 75, 90),
+        _ => return None,
+    };
+    Some(branch)
+}
+
+// Unroll the four branch levels of output_null_datum. The depth is
+// bounded by the catalog even for cyclic or otherwise malformed arenas.
+macro_rules! network_matcher {
+    ($name:ident, $child:ident) => {
+        fn $name(tys: &[TyEntry], len: usize, idx: u32, key: u16) -> bool {
+            let (sum, a, b) = match network_branch(key) {
+                Some(branch) => branch,
+                None => return matches_type(tys, len, idx, key),
+            };
+            let tag = if sum { TY_SUM } else { TY_PROD };
+            match node::ty_split(tys, len, idx, tag, NodeError::InvalidType) {
+                Ok((l, r)) => $child(tys, len, l, a) && $child(tys, len, r, b),
+                Err(_) => false,
+            }
+        }
+    };
+}
+network_matcher!(matches_network_1, matches_type);
+network_matcher!(matches_network_2, matches_network_1);
+network_matcher!(matches_network_3, matches_network_2);
+network_matcher!(matches_network_type, matches_network_3);
+
+fn network_arrow(extensions: &[Extension], i: usize) -> Option<(u16, u16)> {
+    if i < CORE_JET_COUNT {
+        let d = DESCS[i];
+        return Some((d.src, d.tgt));
+    }
+    let j = i - CORE_JET_COUNT;
+    if j >= extensions.len() {
+        return None;
+    }
+    let d = extensions[j];
+    Some((d.src, d.tgt))
+}
+
+#[allow(clippy::too_many_arguments, reason = "flat arenas and profile tables")]
+pub(super) fn node_push_network_jet(
+    tys: &[TyEntry],
+    tmrs: &[[u8; 32]],
+    ty_len: usize,
+    nodes: &mut [Node],
+    roots: &mut [NodeRoots],
+    node_len: &mut usize,
+    src_ty: u32,
+    tgt_ty: u32,
+    jet_id: u32,
+    extensions: &[Extension],
+    cmrs: &[[u8; 32]],
+) -> Result<u32, NodeError> {
+    let i = jet_id as usize;
+    if i >= cmrs.len() {
+        return Err(NodeError::InvalidType);
+    }
+    let (src, tgt) = match network_arrow(extensions, i) {
+        Some(arrow) => arrow,
+        None => return Err(NodeError::InvalidType),
+    };
+    if !matches_network_type(tys, ty_len, src_ty, src) {
+        return Err(NodeError::InvalidType);
+    }
+    if !matches_network_type(tys, ty_len, tgt_ty, tgt) {
+        return Err(NodeError::InvalidType);
+    }
+    node::node_push_jet(
+        tys, tmrs, ty_len, nodes, roots, node_len, src_ty, tgt_ty, jet_id, &cmrs[i],
+    )
+}
+
 /// Appends a core jet with its catalog CMR. Checks the exact arrow, including
 /// shared word halves as in [`crate::types::ty_push_word`]. An unknown ID or
 /// a mismatched type returns [`NodeError::InvalidType`] before any write.

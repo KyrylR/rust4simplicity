@@ -77,7 +77,7 @@ private theorem Mapping.write {k : Nat} {j : Std.Usize} {id : Std.U32}
       exact ⟨h.1,h.2.1.trans_le shape.2.1,h.2.2⟩
 
 @[local step] private theorem append_step (n : codec.WireNode) (s t : Std.U32)
-    (hn : WordSpan program n) (table : cat.table network) (check : cat.accepts tys n s t)
+    (hn : WordSpan program n) (table : cat.table network)
     (h : Ready cat tys tmrs τ compact program ns rs used r w buf) :
     infer.append n s t wire hidden network map program compact r w buf work tys tmrs len ns rs used
       ⦃ fun (res,r',w',buf',_,ns',rs',used') =>
@@ -88,7 +88,7 @@ private theorem Mapping.write {k : Nat} {j : Std.Usize} {id : Std.U32}
     (append_total n s t wire hidden network map program compact r w buf work tys tmrs len ns rs used)
   rw [he,WP.spec_ok]
   cases res with
-  | Ok _ => exact append_preserves hn table check h he
+  | Ok _ => exact append_preserves hn table h he
   | Err _ => trivial
 
 theorem build_loop (redeem : Bool) (hsp : WordSpans program wire count.val)
@@ -99,21 +99,10 @@ theorem build_loop (redeem : Bool) (hsp : WordSpans program wire count.val)
       (reader 0) (writer 0) count
       ⦃ fun (_,m,ns',rs',buf',used',r',w',res) =>
           match res with
-          | .Ok _ => ArrowChecks cat wire count.val vars tys →
+          | .Ok _ =>
               Ready cat tys tmrs τ compact program ns' rs' used' r' w' buf' ∧
               Mapping wire m ns' count.val used'.val
           | .Err _ => True ⦄ := by
-  by_cases check : ArrowChecks cat wire count.val vars tys
-  case neg =>
-    split
-    · obtain ⟨⟨_,_,_,_,_,_,_,_,e⟩,he,_⟩ := WP.spec_imp_exists
-        (assemble_loop0_total wire count hidden program compact network vars work map tys tmrs
-          ns rs buf len 0#usize (reader 0) (writer 0) count)
-      rw [he,WP.spec_ok]; cases e <;> simp [check]
-    · obtain ⟨⟨_,_,_,_,_,_,_,_,e⟩,he,_⟩ := WP.spec_imp_exists
-        (assemble_loop1_total wire count hidden program compact network vars work map tys tmrs
-          ns rs buf len 0#usize (reader 0) (writer 0) count)
-      rw [he,WP.spec_ok]; cases e <;> simp [check]
   split <;>
     first | unfold infer.assemble_loop0 | unfold infer.assemble_loop1
   all_goals
@@ -163,7 +152,7 @@ theorem build_loop (redeem : Bool) (hsp : WordSpans program wire count.val)
         obtain ⟨b,hb,_⟩ := WP.spec_imp_exists (get_total vars tgt)
         obtain ⟨⟨res,_,_,_,_,_,_,_⟩,hr,post⟩ := WP.spec_imp_exists
           (append_step (wire := wire) (hidden := hidden) (map := m) (work := ws)
-            _ a.mark b.mark span table (check _ hi (by omega) _ _ _ _ hs ht ha hb) h)
+            _ a.mark b.mark span table h)
         simp only [hs,ht,ha,hb,bind_tc_ok,hr,Std.uncurry]
         split_ifs
         all_goals first
@@ -178,7 +167,7 @@ theorem build_loop (redeem : Bool) (hsp : WordSpans program wire count.val)
                by omega⟩)
       · rename_i hz
         rw [Nat.eq_zero_of_not_pos (show ¬ 0 < n.val from hz),Nat.sub_zero] at mp
-        exact (WP.spec_ok _).mpr (fun _ => ⟨h,mp⟩)
+        exact (WP.spec_ok _).mpr ⟨h,mp⟩
     · refine ⟨le_rfl,Ready.initial ht,?_⟩
       rw [Nat.sub_self]
       exact ⟨rfl,fun i hi => by omega⟩
@@ -191,10 +180,10 @@ private theorem assemble_sound {mode : codec.Mode} {tree : Slice infer.Branch}
     (table : cat.table network)
     (run : infer.assemble wire count hidden program compact mode network vars work tree
       map tys tmrs ns rs buf = ok (.Ok sizes,vs,ws,tr,m,ys,ms,ns',rs',buf')) :
-    sizes.wire = count ∧ (ArrowChecks cat wire count.val vs ys →
+    sizes.wire = count ∧
       AssembledFor cat (Kinds vars ∧ (tys.length ≤ 2^31 ∨ sizes.types.val ≤ 2^31))
         ys ms sizes.types ns' rs' sizes.nodes buf' program compact ∧
-      Mapping wire m ns' count.val sizes.nodes.val) := by
+      Mapping wire m ns' count.val sizes.nodes.val := by
   let profile := if Slice.len network = jets.elements.ELEMENTS_JET_COUNT then codec.Profile.Elements
     else if Slice.len network = jets.bitcoin.BITCOIN_JET_COUNT then .Bitcoin else .Core false
   have hp : (if Slice.len network = jets.elements.ELEMENTS_JET_COUNT then ok codec.Profile.Elements
@@ -223,7 +212,7 @@ private theorem assemble_sound {mode : codec.Mode} {tree : Slice infer.Branch}
       simp only [hl,bind_tc_ok,Std.uncurry] at run
       cases status <;> dsimp only at post run
       all_goals repeat' first
-        | solve | cases run; exact ⟨rfl,fun check => ⟨Ready.finish (fun h => inj h.1 h.2) (post check).1,(post check).2⟩⟩
+        | solve | cases run; exact ⟨rfl,Ready.finish (fun h => inj h.1 h.2) post.1,post.2⟩
         | solve | cases run
         | split at run
         | obtain ⟨_,_,run⟩ := bind_success run
@@ -256,10 +245,10 @@ theorem infer_and_build_arena_sound {mode : codec.Mode} {tree : Slice infer.Bran
     (table : cat.table network)
     (run : infer.infer_and_build_arena wire count hidden program compact mode network vars work tree
       map tys tmrs ns rs buf = ok (.Ok sizes,vs,ws,tr,m,ys,ms,ns',rs',buf')) :
-    sizes.wire = count ∧ (ArrowChecks cat wire count.val vs ys →
+    sizes.wire = count ∧
       AssembledFor cat (Kinds vars ∧ (tys.length ≤ 2^31 ∨ sizes.types.val ≤ 2^31))
         ys ms sizes.types ns' rs' sizes.nodes buf' program compact ∧
-      Mapping wire m ns' count.val sizes.nodes.val) := by
+      Mapping wire m ns' count.val sizes.nodes.val := by
   unfold infer.infer_and_build_arena at run
   obtain ⟨⟨res,_,_,_,_,_,_,_,_,_⟩,ha,run⟩ := bind_success run
   cases res with
@@ -278,8 +267,8 @@ theorem infer_and_build_arena_sound {mode : codec.Mode} {tree : Slice infer.Bran
       | Err _ => cases run
       | Ok _ =>
         cases run
-        refine ⟨result.1,fun check => ?_⟩
-        obtain ⟨⟨τ,si,ti,terms,wf,hp,hu⟩,rest⟩ := result.2 check
+        refine ⟨result.1,?_⟩
+        obtain ⟨⟨τ,si,ti,terms,wf,hp,hu⟩,rest⟩ := result.2
         exact ⟨⟨τ,si,ti,terms,{wf with wf_ty := scratch_preserves_tmrs scratch wf.wf_ty hs},hp,hu⟩,rest⟩
 
 /-- No type, node, hash, offset, or payload assumption on the input bytes.
@@ -304,7 +293,7 @@ theorem decode_and_build_arena_sound {mode : codec.Mode} {leadingZero : Bool}
       cases run
       obtain ⟨valid,spans⟩ := decode_wire_dag_sound he
       obtain ⟨eq,build⟩ := infer_and_build_arena_sound (cat := .core) spans hcore hb
-      obtain ⟨built,mp⟩ := build core_checks
+      obtain ⟨built,mp⟩ := build
       rw [eq]
       exact ⟨built,mp,valid,(canonical_sound (decode_wire_dag_checked he).2).2.2.1⟩)
 

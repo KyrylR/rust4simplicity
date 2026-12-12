@@ -65,9 +65,10 @@ Wherever upstream's arithmetic stays in range, the two agree.
 
 `rust/crates/core/proofs/lean/SimplicityCore/` holds:
 
-- `Spec/`: pure mathematical Simplicity specification (`Ty`, `Digest`, `Term`,
-  `SHA256`, ...), isolated from `Aeneas`/`Hax`/`CoreModels`/`Extraction` by
-  an import-closure guard in `Spec.lean`. Leaf crypto specs
+- `SimplicityCore.Spec` and every module under `Spec/` depend only on
+  `Init` and each other. `just verify-hygiene` loads the root in a fresh
+  environment and checks this closure and the reachability of every leaf.
+  Leaf crypto specs
   (`Digest`, `SHA256`, `Jets/Secp256k1Arith`, `Jets/Secp256k1Curve`)
   depend only on Lean core (`Init`/`BitVec`) so they stay portable across Lean
   versions.
@@ -120,9 +121,9 @@ The following results in `Verification/` connect these definitions to Rust.
 - `assemble_bitcoin_program_into_sound` in `BitcoinAssembly.lean` and
   `assemble_elements_program_into_sound` in `ElementsAssembly.lean` prove
   canonical wire order and byte-for-byte replay on success in either mode.
-  When `checkBitcoinArrows` or `checkElementsArrows` confirms both inferred
-  endpoints of each jet against its catalog types (`InferCatalog.lean`),
-  the result also gives a typed arena and compact witness assignment.
+  Assembly checks both endpoints of every jet against the selected catalog
+  before appending its CMR. Success alone establishes the typed arena and
+  compact witness assignment, with no separate endpoint premise.
   Execution agrees with `Simplicity.eval` for a well-formed run under the
   same input and resource conditions as Core.
 
@@ -135,6 +136,8 @@ The following results in `Verification/` connect these definitions to Rust.
   same for `check_wire_sharing` on live IHRs and domain-separated hidden
   CMRs. Both checks return `SharingNotMaximal` exactly when a digest repeats.
   Neither assumes collision resistance.
+- `consensus_bounds_profile_into_refines` checks the live root count and
+  every jet ID and CMR before using the selected profile's cost table.
 - `consensus_bounds_into_refines` covers every row of a well-typed live
   slice without fail nodes, with a valid word width, length and workspace.
   It tracks both tail-call states for cells, UWORDs and frames.

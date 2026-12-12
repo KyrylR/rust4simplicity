@@ -14,7 +14,9 @@ use super::{
     word::{read_uint, write_uint},
     write_bit, write_u32,
 };
+use crate::node::{Node, NodeError, NodeRoots};
 use crate::sha256::{self, hash_bytes};
+use crate::types::TyEntry;
 
 pub const ELEMENTS_JET_COUNT: usize = 471;
 
@@ -1024,6 +1026,10 @@ fn total_fee(fees: &[Fee], count: usize, asset: &Hash) -> u64 {
     0
 }
 
+/// Every output must refer to its original instructions in `data`. Prepare
+/// all outputs with [prepare_output] using one buffer and a shared cursor.
+/// Cache construction checks each range but cannot detect substitution of
+/// a different buffer of the same length.
 #[derive(Clone, Copy)]
 pub struct ElementsTxView<'a> {
     pub header: HeaderView,
@@ -1247,6 +1253,18 @@ fn four(a: &Hash, b: &Hash, c: &Hash, d: &Hash) -> Hash {
     finish(ctx)
 }
 
+fn output_ranges_fit(outputs: &[ElementsOutputView], len: usize) -> bool {
+    let mut left = outputs.len();
+    while left > 0 {
+        left -= 1;
+        let o = outputs[left];
+        if o.start > len || o.count > len - o.start {
+            return false;
+        }
+    }
+    true
+}
+
 /// Bind the transaction and its digest cache. Supply one fee slot per raw
 /// fee output, including duplicate asset IDs. The sorted prefix stays
 /// borrowed by the cache for logarithmic lookups.
@@ -1256,6 +1274,9 @@ pub fn prepare_elements_cache<'a>(
 ) -> Result<ElementsCache<'a>, JetError> {
     if tx.inputs.len() > u32::MAX as usize || tx.outputs.len() > u32::MAX as usize {
         return Err(JetError::Failed);
+    }
+    if !output_ranges_fit(tx.outputs, tx.data.len()) {
+        return Err(JetError::OutOfBounds);
     }
     let num_fees = match prepare_fees(tx.outputs, fees) {
         Ok(n) => n,
@@ -1731,6 +1752,38 @@ fn execute(
             }
         }
     }
+}
+
+/// Check the exact Elements arrow and append its catalog commitment.
+/// Unknown IDs and type mismatches return [`NodeError::InvalidType`] before any write.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "same flat arenas as node_push_jet"
+)]
+pub fn node_push_elements_jet(
+    tys: &[TyEntry],
+    tmrs: &[Hash],
+    ty_len: usize,
+    nodes: &mut [Node],
+    roots: &mut [NodeRoots],
+    node_len: &mut usize,
+    src_ty: u32,
+    tgt_ty: u32,
+    jet_id: u32,
+) -> Result<u32, NodeError> {
+    core::node_push_network_jet(
+        tys,
+        tmrs,
+        ty_len,
+        nodes,
+        roots,
+        node_len,
+        src_ty,
+        tgt_ty,
+        jet_id,
+        &EXTENSIONS,
+        &ELEMENTS_JET_CMRS,
+    )
 }
 
 pub(crate) fn extension(id: u32) -> Result<Extension, JetError> {

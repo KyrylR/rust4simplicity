@@ -10,6 +10,8 @@ use super::{
     word::{read_uint, write_uint},
     write_bit, write_u32,
 };
+use crate::node::{Node, NodeError, NodeRoots};
+use crate::types::TyEntry;
 
 // SHA-256 midstates after the doubled BIP340 tag digest.
 const TAPLEAF_MIDSTATE: [u32; 8] = [
@@ -581,6 +583,38 @@ fn execute(
             Err(e) => Err(e),
         },
     }
+}
+
+/// Check the exact Bitcoin arrow and append its catalog commitment.
+/// Unknown IDs and type mismatches return [`NodeError::InvalidType`] before any write.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "same flat arenas as node_push_jet"
+)]
+pub fn node_push_bitcoin_jet(
+    tys: &[TyEntry],
+    tmrs: &[Hash],
+    ty_len: usize,
+    nodes: &mut [Node],
+    roots: &mut [NodeRoots],
+    node_len: &mut usize,
+    src_ty: u32,
+    tgt_ty: u32,
+    jet_id: u32,
+) -> Result<u32, NodeError> {
+    core::node_push_network_jet(
+        tys,
+        tmrs,
+        ty_len,
+        nodes,
+        roots,
+        node_len,
+        src_ty,
+        tgt_ty,
+        jet_id,
+        &EXTENSIONS,
+        &BITCOIN_JET_CMRS,
+    )
 }
 
 pub(crate) fn extension(id: u32) -> Result<Extension, JetError> {
