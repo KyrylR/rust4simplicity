@@ -61,6 +61,22 @@
         '';
       };
     in {
+      packages.${system}.paper = pkgs.runCommand "simplicity.pdf" {
+        src = pkgs.lib.fileset.toSource {
+          root = ./.;
+          fileset = pkgs.lib.fileset.unions [
+            ./docs/paper/simplicity.typ
+            ./rust/crates/core/proofs/lean/SimplicityCore/Spec/Ty.lean
+            ./rust/crates/core/proofs/lean/SimplicityCore/Spec/Term.lean
+          ];
+        };
+        TYPST_FONT_PATHS = "${pkgs.julia-mono}/share/fonts/truetype";
+      } ''
+        cd "$src"
+        ${pkgs.typst}/bin/typst compile --root . --ignore-system-fonts \
+          --creation-timestamp 0 docs/paper/simplicity.typ "$out"
+      '';
+
       devShells.${system}.default = pkgs.mkShell {
         packages = [ extract hax pkgs.rustup pkgs.elan pkgs.just pkgs.git pkgs.python3 ];
 

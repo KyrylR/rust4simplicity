@@ -4,6 +4,23 @@ Track A checks the Rust source of `simplicity-core`. Track B checks selected fun
 linked AArch64 binary. Both prove agreement with the same Lean specification, which also
 builds on its own.
 
+## Five-minute auditor walkthrough
+
+1. **Read the claim (1 minute).** Open the [theorem index](../docs/paper/README.md#theorem-index)
+   or build the PDF with `just paper`. Theorem C.2 bounds cell usage throughout execution
+   with tail composition optimization.
+2. **Check the hypotheses (2 minutes).** In [`tco_cellBound_correct`](../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper/TailBounds.lean#L95),
+   find the core restriction `t.IsCore`, the initial two frames and the arbitrary visited state
+   `u`. Compare [`tcoTotalCells`](../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper/TailBounds.lean#L18)
+   with Figure 5. It adds the input and output widths to the larger temporary bound.
+3. **Trace the boundary (2 minutes).** [`tcoTotalCells_admission`](../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper/TailBounds.lean#L114)
+   relates admission accounting to the clipped bound. This arithmetic result leaves the
+   [high-level spend evaluator](../rust/crates/simplicity/src/bit_machine/trace.rs) outside both tracks.
+   Compare the [trust assumptions](#2-trusted-computing-base) before applying a result to an implementation.
+
+For independent kernel replay, run `just spec-check` after [local setup](#6-reproducing-and-auditing-locally).
+Allow extra time for first-time downloads and compilation.
+
 ## 1. Packages and source layout
 
 Paths beginning with `proofs/` are relative to [`rust/crates/core`](../rust/crates/core).

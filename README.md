@@ -27,6 +27,9 @@ Keep existing `use simplicity::...` imports. Start with the
 
 ## Verification
 
+Build the [annotated Simplicity paper](docs/paper/README.md) with `just paper`.
+The [five-minute audit](formal/README.md#five-minute-auditor-walkthrough) follows a space bound from the paper to Lean.
+
 Both tracks use the same [Lean specification](rust/crates/core/proofs/lean/SimplicityCore/Spec).
 The [formal guide](formal/README.md#2-trusted-computing-base) explains what each proof assumes.
 

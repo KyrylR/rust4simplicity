@@ -675,3 +675,7 @@ bin-cosim tests="200": bin-setup
     .lake/build/bin/lnsym --num-tests {{ tests }}
     ../../build/bin/cosim
     git clean -fdqX Arm/Insts/Cosim/tests
+
+# Build the annotated paper and print its PDF path without creating a result symlink.
+paper:
+    nix build --no-update-lock-file .#paper --no-link --print-out-paths
