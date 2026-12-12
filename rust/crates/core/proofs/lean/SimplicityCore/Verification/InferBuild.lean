@@ -210,8 +210,10 @@ private theorem assemble_sound {mode : codec.Mode} {tree : Slice infer.Branch} {
         | split at run
         | obtain ⟨_, _, run⟩ := bind_success run
 
-private theorem scratch_preserves_tmrs {head tail : Slice Digest} {back : Slice Digest × Slice Digest → Slice Digest}
-    (scratch : Slice Digest) (h : WfTyArena tys tmrs len.val τ) (hs : core.slice.Slice.split_at_mut tmrs len = ok ((head, tail), back)) :
+private theorem scratch_preserves_tmrs {head tail : Slice Digest}
+    {back : Slice Digest × Slice Digest → Slice Digest} (scratch : Slice Digest)
+    (h : WfTyArena tys tmrs len.val τ)
+    (hs : core.slice.Slice.split_at_mut tmrs len = ok ((head, tail), back)) :
     WfTyArena tys (back (head, scratch)) len.val τ := by
   simp only [core.slice.Slice.split_at_mut, rust_primitives.slice.slice_split_at_mut,
     Aeneas.Std.core.slice.Slice.split_at_mut, h.len_le_tmrs, ↓reduceDIte, bind_tc_ok, Std.uncurry] at hs
@@ -283,20 +285,20 @@ theorem coreNetwork_empty : core.slice.Slice.is_empty coreNetwork = ok true := b
   rw [decide_eq_true (UScalar.eq_of_val_eq (by rw [Slice.len_val]; rfl))]
 
 def varCapacity (n : Nat) := 6 * min n 8000000 + 141
+
+private theorem varCapacity_le (n : Nat) : varCapacity n + 1 ≤ 2^31 := by
+  unfold varCapacity
+  omega
+
 def initialVars (n : Nat) : Slice infer.Var :=
-  ⟨List.replicate (varCapacity n) infer.EMPTY_VAR,
-    by
-      rw [List.length_replicate]
-      apply usize_small_le_max
-      unfold varCapacity
-      omega⟩
+  ⟨List.replicate (varCapacity n) infer.EMPTY_VAR, by
+    rw [List.length_replicate]
+    exact usize_small_le_max (by have := varCapacity_le n; omega)⟩
+
 def initialTypes (n : Nat) : Slice types.TyEntry :=
-  ⟨List.replicate (varCapacity n + 1) ⟨0#u32, 0#u32, 0#u32, 0#u32⟩,
-    by
-      rw [List.length_replicate]
-      apply usize_small_le_max
-      unfold varCapacity
-      omega⟩
+  ⟨List.replicate (varCapacity n + 1) ⟨0#u32, 0#u32, 0#u32, 0#u32⟩, by
+    rw [List.length_replicate]
+    exact usize_small_le_max (by have := varCapacity_le n; omega)⟩
 
 theorem decode_core_arena_sound {mode : codec.Mode} {leadingZero : Bool} {n : Nat} {tree : Slice infer.Branch}
     {sizes : infer.Lengths} {wire' hidden' vs ws tr m ys ms ns' rs' buf'}
@@ -307,9 +309,7 @@ theorem decode_core_arena_sound {mode : codec.Mode} {leadingZero : Bool} {n : Na
       WfNodeArena CoreJet.jetRoot coreJetId ys ms sizes.types.val τ ns' rs' sizes.nodes.val si ti terms ∧
       PayloadsWf τ ns' sizes.nodes.val si ti terms buf' program := by
   obtain ⟨⟨τ, si, ti, terms, hw, hp, hu, _⟩, _⟩ := decode_and_build_arena_sound coreNetwork_empty run
-  have cap : varCapacity n + 1 ≤ 2^31 := by
-    unfold varCapacity
-    omega
+  have cap := varCapacity_le n
   have kinds := kinds_empty (varCapacity n) (usize_small_le_max (by omega))
   refine ⟨τ, si, ti, terms, hw.wf_ty, hu ⟨kinds, .inl ?_⟩, hw, hp⟩
   change (List.replicate (varCapacity n + 1) _).length ≤ _
@@ -318,7 +318,8 @@ theorem decode_core_arena_sound {mode : codec.Mode} {leadingZero : Bool} {n : Na
 open SimplicityCore.Verification.BitMachine
 
 def RootMapping (wire : Wire) (m : Slice Std.U32) (ns : Slice node.Node) (n used : Nat) :=
-  ∃ w root nd, wire.val[n-1]? = some w ∧ m.val[n-1]? = some root ∧ root.val + 1 = used ∧ ns.val[root.val]? = some nd ∧ w.tag = wireTag nd.op
+  ∃ w root nd, wire.val[n-1]? = some w ∧ m.val[n-1]? = some root ∧
+    root.val + 1 = used ∧ ns.val[root.val]? = some nd ∧ w.tag = wireTag nd.op
 
 theorem Mapping.root {n k jets : Nat} (mp : Mapping wire map ns n k) (valid : Simplicity.Codec.ValidWireDag (records wire n) jets)
     (hw : n ≤ wire.length) :
@@ -349,7 +350,8 @@ def TypedRootFor (cat : Catalog) (wire : Wire) (map : Slice Std.U32) (n : Nat) (
     id.val+1 = m ∧ ns.val[id.val]? = some nd ∧ w.tag = wireTag nd.op ∧ rs.val[id.val]? = some rt ∧
     NodeOpWf cat.id τ id.val (fun k hk => si ⟨k, hk.trans h⟩) (fun k hk => ti ⟨k, hk.trans h⟩) (fun k hk => terms ⟨k,
         hk.trans h⟩) nd (si ⟨_, h⟩) (ti ⟨_, h⟩) (terms ⟨_, h⟩) ∧
-    toBytesList rt.cmr = (Simplicity.Merkle.cmr cat.root (terms ⟨_, h⟩)).toBytes ∧ (∃ p, Assignment compact p (fun i => segment (terms i)))
+    toBytesList rt.cmr = (Simplicity.Merkle.cmr cat.root (terms ⟨_, h⟩)).toBytes ∧
+    (∃ p, Assignment compact p (fun i => segment (terms i)))
 
 abbrev TypedRoot := TypedRootFor .core
 
@@ -362,8 +364,8 @@ theorem typed_root {n : Nat} (hw : WfNodeArena cat.root cat.id tys tmrs len.val 
   rw [List.getElem?_eq_getElem hn, Option.some.injEq] at en
   subst nd
   obtain ⟨_, _, _, _, op, cmr, _⟩ := hw.entry_wf ⟨_, hi⟩
-  exact ⟨w, id, _, _, hi, ew, ei, last, List.getElem?_eq_getElem hn, tag, List.getElem?_eq_getElem (hi.trans_le hw.len_le_roots), op, cmr,
-    assignment⟩
+  exact ⟨w, id, _, _, hi, ew, ei, last, List.getElem?_eq_getElem hn, tag,
+    List.getElem?_eq_getElem (hi.trans_le hw.len_le_roots), op, cmr, assignment⟩
 
 def Executes (cat : Catalog) {Env : Type} (profile : bit_machine.Environment) (js : Simplicity.JetSem cat.J Env) (env : Env)
     (costs : Slice Std.U32) (sizes : infer.Lengths) (wire' : Wire) (m : Slice Std.U32) (ys : Slice types.TyEntry)
@@ -371,15 +373,18 @@ def Executes (cat : Catalog) {Env : Type} (profile : bit_machine.Environment) (j
   ∃ τ si ti terms, WfNodeArena cat.root cat.id ys ms sizes.types.val τ ns' rs' sizes.nodes.val si ti terms ∧
     0 < sizes.nodes.val ∧ Mapping wire' m ns' sizes.wire.val sizes.nodes.val ∧ RootMapping wire' m ns' sizes.wire.val sizes.nodes.val ∧
     TypedRootFor cat wire' m sizes.wire.val ns' rs' compact τ si ti terms ∧ PayloadsWf τ ns' sizes.nodes.val si ti terms buf' program ∧
-    ∀ (root : Std.U32) (hi : root.val < sizes.nodes.val) (bounds bs : Slice analysis.NodeBounds) (b : analysis.NodeBounds) (tc tf : Std.U32)
+    ∀ (root : Std.U32) (hi : root.val < sizes.nodes.val) (bounds bs : Slice analysis.NodeBounds)
+      (b : analysis.NodeBounds) (tc tf : Std.U32)
       (cells : Bytes) (rf wf : Slice bit_machine.Frame) (cs : Slice bit_machine.CallStep) (steps : Std.U32)
         (a : (τ (si ⟨root.val, hi⟩)).Sem),
     sizes.nodes.val ≤ bounds.length → analysis.compute_bounds_into ys sizes.types ns' sizes.nodes costs bounds = ok (.Ok (), bs) →
     bs.val[root.val]? = some b → (∃ nd, ns'.val[root.val]? = some nd ∧ analysis.total_cells ys sizes.types nd b = ok (.Ok tc)) →
-    analysis.total_frames b = ok (.Ok tf) → CellsMatch cells 0 (encode a) → tc.val ≤ 8*cells.length → tf.val ≤ min rf.length wf.length →
+    analysis.total_frames b = ok (.Ok tf) → CellsMatch cells 0 (encode a) →
+    tc.val ≤ 8*cells.length → tf.val ≤ min rf.length wf.length →
     b.max_stack.val ≤ cs.length → b.cost.val < U32.max → b.cost.val / 20 + 1 ≤ steps.val →
     ∃ res cells' rf' wf' cs',
-    bit_machine.run profile ys sizes.types ns' rs' sizes.nodes root buf' program cells rf wf cs steps = ok (res, cells', rf', wf', cs') ∧
+    bit_machine.run profile ys sizes.types ns' rs' sizes.nodes root buf' program cells rf wf cs steps =
+      ok (res, cells', rf', wf', cs') ∧
       match Simplicity.eval js env (terms ⟨root.val, hi⟩) a with
       | some v => ∃ f, res = core.result.Result.Ok f ∧ f.start.val = (τ (si ⟨root.val, hi⟩)).bitSize ∧
           f.cursor.val = f.start.val + (τ (ti ⟨root.val, hi⟩)).bitSize ∧ CellsMatch cells' f.start.val (encode v)
@@ -391,7 +396,8 @@ theorem assembled_exec {Env : Type} {profile : bit_machine.Environment} {js : Si
     {wire' m ys ms ns' rs' buf' canonical limit} (compat : JetCompatible profile js env cat.id) (roots : js.toJetRoot = cat.root)
     (cost_ok : SimplicityCore.Verification.Analysis.JetCostsWf cat.id jc costs)
     (built : AssembledFor cat canonical ys ms sizes.types ns' rs' sizes.nodes buf' program compact)
-    (mp : Mapping wire' m ns' sizes.wire.val sizes.nodes.val) (valid : Simplicity.Codec.ValidWireDag (records wire' sizes.wire.val) limit)
+    (mp : Mapping wire' m ns' sizes.wire.val sizes.nodes.val)
+    (valid : Simplicity.Codec.ValidWireDag (records wire' sizes.wire.val) limit)
     (le : sizes.wire.val ≤ wire'.length) : Executes cat profile js env costs sizes wire' m ys ms ns' rs' buf' program compact := by
   obtain ⟨τ, si, ti, terms, hw, hp, _, assignment⟩ := built
   obtain ⟨pos, root⟩ := mp.root valid le
@@ -409,9 +415,11 @@ theorem assembled_exec {Env : Type} {profile : bit_machine.Environment} {js : Si
 
 theorem decode_core_exec_sound {mode : codec.Mode} {leadingZero : Bool} {tree : Slice infer.Branch}
     {sizes : infer.Lengths} {wire' hidden' vs ws tr m ys ms ns' rs' buf'}
-    (run : infer.decode_and_build_arena program compact mode leadingZero coreNetwork wire hidden vars work tree map tys tmrs ns rs buf =
+    (run : infer.decode_and_build_arena program compact mode leadingZero coreNetwork wire hidden
+      vars work tree map tys tmrs ns rs buf =
       ok (.Ok sizes, wire', hidden', vs, ws, tr, m, ys, ms, ns', rs', buf')) :
-    Executes .core .Core CoreJet.jetSem () (Array.to_slice jets.catalog.CORE_JET_COSTS) sizes wire' m ys ms ns' rs' buf' program compact :=
+    Executes .core .Core CoreJet.jetSem () (Array.to_slice jets.catalog.CORE_JET_COSTS)
+      sizes wire' m ys ms ns' rs' buf' program compact :=
   let ⟨built, mp, valid, le⟩ := decode_and_build_arena_sound coreNetwork_empty run
   assembled_exec CoreJetCompatible.coreJet rfl coreJetCosts_wf built mp valid le
 

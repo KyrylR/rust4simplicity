@@ -212,7 +212,7 @@ private theorem checked_root {α : Type} {out : α} {bad : RustM α}
       else
         let root ← Slice.index_usize roots i
         next i root) = ok out)
-    (fail : bad ≠ ok out) :
+    (fail : bad ≠ ok out := by intro h; cases h) :
     ∃ i root, core.num.Usize.wrapping_sub n 1#usize = ok i ∧
       Slice.index_usize roots i = ok root ∧ next i root = ok out := by
   obtain ⟨i, last, run⟩ := bind_success run
@@ -225,7 +225,7 @@ private theorem checked_digest {α : Type} {out : α} {bad next : RustM α} {a b
     (run : (do
       let d ← prune.difference a b
       if d != 256#u32 then bad else next) = ok out)
-    (fail : bad ≠ ok out) : prune.difference a b = ok 256#u32 ∧ next = ok out := by
+    (fail : bad ≠ ok out := by intro h; cases h) : prune.difference a b = ok 256#u32 ∧ next = ok out := by
   obtain ⟨d, diff, run⟩ := bind_success run
   obtain ⟨same, run⟩ := guard_passed run fail
   simp only [bne_iff_ne, not_not] at same
@@ -258,7 +258,8 @@ private theorem encoded_of_rebuild {α : Type} {out : α} {po wo : Bytes} {pb wb
         let wit ← core.Slice.Insts.CoreOpsIndexIndex.index
           (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice Std.U8) wo { «end» := w }
         check prog wit) = ok out)
-    (hp : badProgram ≠ ok out) (hw : badWitness ≠ ok out) :
+    (hp : badProgram ≠ ok out := by intro h; cases h)
+    (hw : badWitness ≠ ok out := by intro h; cases h) :
     ∃ prog wit, Encoded po pb prog ∧ Encoded wo wb wit ∧ check prog wit = ok out := by
   obtain ⟨p, ep, run⟩ := bind_success run
   obtain ⟨w, ew, run⟩ := bind_success run
@@ -304,32 +305,29 @@ private theorem prune_program_into_sound {prof}
   ok_bind decode at run
   ok_bind assemble at run
   simp only [slice_len_ok, bind_tc_ok, lift] at run
-  obtain ⟨_, _, index, lookup, run⟩ := checked_root run (by intro h; cases h)
+  obtain ⟨_, _, index, lookup, run⟩ := checked_root run
   have original := original_of_decode_assemble decode assemble index lookup
 
-  -- Trace the shared program and project its retained witnesses.
-  ok_bind shared at run
-  obtain ⟨_, rootIndex, run⟩ := bind_success run
+  -- Share, trace, project retained witnesses, rebuild, and re-encode.
+  ok_bind _ at run
+  obtain ⟨_, _, run⟩ := bind_success run
   repeat ok_bind _ at run
-  obtain ⟨_, size, run⟩ := bind_success run
+  obtain ⟨_, _, run⟩ := bind_success run
   ok_guard _ at run
-  obtain ⟨_, projected, run⟩ := bind_success run
+  obtain ⟨_, _, run⟩ := bind_success run
+  ok_bind _ at run
+  obtain ⟨_, run⟩ := checked_digest run
+  repeat ok_bind _ at run
+  ok_guard _ at run
+  obtain ⟨_, _, run⟩ := bind_success run
+  ok_bind _ at run
 
-  -- Rebuild checks the original commitment before the final encoding.
-  ok_bind rebuilt at run
-  obtain ⟨_, run⟩ := checked_digest run (by intro h; cases h)
-  repeat ok_bind _ at run
-  ok_guard _ at run
-  obtain ⟨_, slice, run⟩ := bind_success run
-  ok_bind encoded at run
+  -- Truncate to encoded prefixes, strictly re-decode, check roots, and replay.
   obtain ⟨prog, wit, program, witness, run⟩ := encoded_of_rebuild run
-    (by intro h; cases h)
-    (by intro h; cases h)
-
   ok_bind strict at run
-  obtain ⟨_, _, hi, actual, run⟩ := checked_root run (by intro h; cases h)
-  obtain ⟨cmr, run⟩ := checked_digest run (by intro h; cases h)
-  obtain ⟨_, run⟩ := checked_digest run (by intro h; cases h)
+  obtain ⟨_, _, hi, actual, run⟩ := checked_root run
+  obtain ⟨cmr, run⟩ := checked_digest run
+  obtain ⟨_, run⟩ := checked_digest run
   ok_bind play at run
   obtain ⟨status, covered, run⟩ := bind_success run
   cases status <;> cases run
