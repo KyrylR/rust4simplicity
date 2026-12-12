@@ -197,23 +197,23 @@ set_option maxRecDepth 4096
 
 @[step] theorem set_total
     (vars : Slice infer.Var) (i : Std.U32) (v : infer.Var) :
-    infer.set vars i v ⦃ fun _ => True ⦄ := by
+    infer.set vars i v ⦃ fun vs => vs.length = vars.length ⦄ := by
   unfold infer.set
   wire_steps
 
 @[step] theorem init_total
     (vars : Slice infer.Var) (i : Std.U32) (kind : Std.U32) (a : Std.U32)
     (b : Std.U32) :
-    infer.init vars i kind a b ⦃ fun _ => True ⦄ := by
+    infer.init vars i kind a b ⦃ fun vs => vs.length = vars.length ⦄ := by
   unfold infer.init
   wire_steps
 
 @[step] theorem find_loop_total
     (vars : Slice infer.Var) (x : Std.U32) (levels : Std.U32) :
-    infer.find_loop vars x levels ⦃ fun _ => True ⦄ := by
+    infer.find_loop vars x levels ⦃ fun vs => vs.2.length = vars.length ⦄ := by
   unfold infer.find_loop
-  apply loop.spec_decr_nat (measure := fun (_, _, n) => n.val) (inv := fun _ => True)
-  · rintro ⟨vars, x, levels⟩ _
+  apply loop.spec_decr_nat (measure := fun (_, _, n) => n.val) (inv := fun x => x.1.length = vars.length)
+  · rintro ⟨vars, x, levels⟩ hlen
     unfold infer.find_loop.body
     dsimp only
     wire_steps
@@ -221,27 +221,27 @@ set_option maxRecDepth 4096
 
 @[step] theorem find_total
     (vars : Slice infer.Var) (x : Std.U32) :
-    infer.find vars x ⦃ fun _ => True ⦄ := by
+    infer.find vars x ⦃ fun vs => vs.2.length = vars.length ⦄ := by
   unfold infer.find
   wire_steps
 
 @[step] theorem alias_total
     (vars : Slice infer.Var) (i : Std.U32) (p : Std.U32) :
-    infer.alias vars i p ⦃ fun _ => True ⦄ := by
+    infer.alias vars i p ⦃ fun vs => vs.length = vars.length ⦄ := by
   unfold infer.alias
   wire_steps
 
 @[step] theorem seed_shape_total
     (vars : Slice infer.Var) (i : Std.U32) (sh : jets.catalog.TyShape) :
-    infer.seed_shape vars i sh ⦃ fun _ => True ⦄ := by
+    infer.seed_shape vars i sh ⦃ fun vs => vs.length = vars.length ⦄ := by
   induction sh <;> unfold infer.seed_shape <;> wire_steps
 
 @[step] theorem seed_loop0_total
     (vars : Slice infer.Var) (left : Std.U32) :
-    infer.seed_loop0 vars left ⦃ fun _ => True ⦄ := by
+    infer.seed_loop0 vars left ⦃ fun vs => vs.length = vars.length ⦄ := by
   unfold infer.seed_loop0
-  apply loop.spec_decr_nat (measure := fun (_, n) => n.val) (inv := fun _ => True)
-  · rintro ⟨vars, left⟩ _
+  apply loop.spec_decr_nat (measure := fun (_, n) => n.val) (inv := fun x => x.1.length = vars.length)
+  · rintro ⟨vars, left⟩ hlen
     unfold infer.seed_loop0.body
     dsimp only
     wire_steps
@@ -249,10 +249,10 @@ set_option maxRecDepth 4096
 
 @[step] theorem seed_loop1_total
     (vars : Slice infer.Var) (n : Std.U32) :
-    infer.seed_loop1 vars n ⦃ fun _ => True ⦄ := by
+    infer.seed_loop1 vars n ⦃ fun vs => vs.length = vars.length ⦄ := by
   unfold infer.seed_loop1
-  apply loop.spec_decr_nat (measure := fun (_, n) => n.val) (inv := fun _ => True)
-  · rintro ⟨vars, n⟩ _
+  apply loop.spec_decr_nat (measure := fun (_, n) => n.val) (inv := fun x => x.1.length = vars.length)
+  · rintro ⟨vars, n⟩ hlen
     unfold infer.seed_loop1.body
     dsimp only
     wire_steps
@@ -260,10 +260,10 @@ set_option maxRecDepth 4096
 
 @[step] theorem seed_loop2_total
     (vars : Slice infer.Var) (rem : Std.U32) :
-    infer.seed_loop2 vars rem ⦃ fun _ => True ⦄ := by
+    infer.seed_loop2 vars rem ⦃ fun vs => vs.length = vars.length ⦄ := by
   unfold infer.seed_loop2
-  apply loop.spec_decr_nat (measure := fun (_, n) => n.val) (inv := fun _ => True)
-  · rintro ⟨vars, rem⟩ _
+  apply loop.spec_decr_nat (measure := fun (_, n) => n.val) (inv := fun x => x.1.length = vars.length)
+  · rintro ⟨vars, rem⟩ hlen
     unfold infer.seed_loop2.body
     dsimp only
     wire_steps
@@ -271,7 +271,7 @@ set_option maxRecDepth 4096
 
 @[step] theorem seed_total
     (vars : Slice infer.Var) :
-    infer.seed vars ⦃ fun _ => True ⦄ := by
+    infer.seed vars ⦃ fun vs => vs.length = vars.length ⦄ := by
   unfold infer.seed
   wire_steps
 

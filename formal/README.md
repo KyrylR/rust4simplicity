@@ -76,6 +76,43 @@ Wherever upstream's arithmetic stays in range, the two agree.
   definitions live here; it is currently header-only.
 - `Verification/`: handwritten proofs. hax never touches it.
 
+## Wire programs and execution
+
+`Spec/Codec.lean` uses only the shared specification and Lean core. Its
+roundtrips preserve arbitrary trailing bits for positive naturals up to
+`2^31 - 1`, all 368 Core jet codes with either selector, and compact values.
+Removing undefined padding cells from `BitMachine.encode` gives exactly the
+bit string consumed by `Merkle.valueHash`.
+
+The following results in `Verification/` connect these definitions to Rust.
+
+- `decode_wire_dag_sound` and `encode_wire_dag_sound` prove topological
+  order, hidden-child restrictions and first-visit, left-first DFS postorder.
+  `wire_dag_roundtrip` replays the live prefix into any equal-sized buffer
+  and recovers every byte. The record limit bounds the 64-bit cursor even
+  when the caller supplies a larger input slice.
+- `word_cmr_refines` proves the word commitment for unaligned spans.
+  `hash_compact_value_and_materialize_refines` relates the same decoded
+  witness to its compact hash and padded cells in one pass.
+- `decode_core_arena_sound` covers expression and redemption modes with an
+  empty network commitment table. For a capacity of N records (at most
+  8,000,000), use V = 6N + 141 empty variables and V + 1 type slots.
+  A successful call establishes `WfTyArena`, injective type denotation,
+  `WfNodeArena` and `PayloadsWf`. The Patricia index compares structural
+  keys, so uniqueness is independent of hash collisions.
+- `decode_and_build_arena_sound` allows arbitrary scratch data. Typing and
+  payload validity hold unconditionally on success. The uniqueness clause
+  uses valid initial variable kinds and a type capacity or live count at
+  most `2^31` because the high pointer bit marks leaves. This is soundness
+  of the inferred concrete types. It does not establish a most-general
+  substitution theorem.
+- `decode_core_exec_sound` connects successful Core assembly to
+  `Simplicity.eval` for any live root, with the encoded input, successful
+  bounds checks, enough memory and fuel, and unsaturated cost.
+  `InferIdentity.lean` proves the concrete chain for `0x20` with no
+  premises. It decodes the identity, infers Unit at both ends, computes
+  cost 100 and executes with six steps of fuel.
+
 ## Verification tracks and TCB boundaries
 
 `SimplicityCore/Spec/` serves as the shared mathematical contract for two

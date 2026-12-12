@@ -357,7 +357,7 @@ private theorem packByte_byteToBits (b : BitVec 8) :
   have hb : BitVec.ofNat 8 b.toNat = b := BitVec.eq_of_toNat_eq (by simp)
   simpa only [hb] using h b.toNat b.isLt
 
-private theorem bitsToBytes_flatMap_append (bs : List (BitVec 8)) (tail : List Bool) :
+theorem bitsToBytes_flatMap_append (bs : List (BitVec 8)) (tail : List Bool) :
     bitsToBytes (bs.flatMap byteToBits ++ tail) = bs ++ bitsToBytes tail := by
   induction bs with
   | nil => rfl

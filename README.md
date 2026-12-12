@@ -27,7 +27,7 @@ push.
 
 | Path | Contents |
 | --- | --- |
-| `rust/crates/core` | `simplicity-core`: `no_std`, zero-dep, `unsafe`-free Rust (`sha256`, `merkle`, `types`, `node`, `analysis`, `jets`, `bit_machine`) |
+| `rust/crates/core` | `simplicity-core`: `no_std`, zero-dep, `unsafe`-free Rust (`sha256`, `merkle`, `types`, `node`, `analysis`, `jets`, `bit_machine`, `codec`, `infer`) |
 | `rust/crates/core/proofs/lean` | Lean 4 project: pure-`Init` `Spec/`, generated `Extraction/`, handwritten `Verification/` |
 | `flake.nix` | Dev shell and the `hax-lean` extraction wrapper |
 | `formal/README.md` | Toolchain pins, Track A vs. Track B TCB boundaries, and deliberate arithmetic hardenings |
@@ -40,12 +40,20 @@ operational semantics & 16-combinator translation soundness (`BitMachine`,
 `Translate`), static cell/frame/cost bounds soundness (`StaticAnalysis`), and
 the typed Core jet catalog and its semantics
 (`Jets/Core`, `Jets/Word`, `Jets/Window`, `Jets/Ctx8`, `Jets/Secp256k1Arith`
-and `Jets/Secp256k1Curve`).
+and `Jets/Secp256k1Curve`). The shared `Codec` specification defines positive
+integers, prefix-free jet codes, compact values and canonical wire DAGs.
 
 **368 / 368 Core jets (100%) are formally verified through the Bit Machine.**
 Track A proves panic freedom and functional refinement of every Core jet
 (IDs 0 through 367) against the typed specification. It also verifies SHA-256
 hashing, including `hash_bytes` and `bip340_tag`, and all 16 combinators.
+
+Track A proves that re-encoding a successfully decoded DAG reproduces the
+input bytes, including padding. Both Core jet selectors are covered. With
+the standard Core workspace, successful assembly gives a typed node arena,
+unique type indices and the exact witness and word payloads required by
+the Bit Machine. The [proof guide](formal/README.md#wire-programs-and-execution)
+describes the execution conditions and a complete one-byte example.
 
 For secp256k1, Lean proves that decompression returns the requested parity,
 the SWU map always lands on the curve, and the exact Strauss schedule
@@ -61,7 +69,7 @@ the CMR by ID. For direct jet execution (`exec_core_jet`), input
 and output ranges may overlap, successful execution preserves every bit
 outside the output, and failures leave the entire buffer unchanged.
 The extraction roots are `simplicity_core::{sha256, merkle, types, node,
-analysis, bit_machine, jets}`.
+analysis, bit_machine, jets, codec, infer}`.
 
 ## Usage
 

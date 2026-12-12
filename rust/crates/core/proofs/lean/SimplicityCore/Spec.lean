@@ -14,6 +14,7 @@ import SimplicityCore.Spec.Jets.Ctx8
 import SimplicityCore.Spec.Jets.Secp256k1Arith
 import SimplicityCore.Spec.Jets.Secp256k1Curve
 import SimplicityCore.Spec.Jets.Core
+import SimplicityCore.Spec.Codec
 
 -- Elaboration-time import-closure guard: `SimplicityCore.Spec` must remain a pure
 -- Lean-core mathematical specification with no dependency on Mathlib or
