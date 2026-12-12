@@ -133,6 +133,20 @@ local macro "step_set_bit " pc:ident pg:ident err:ident hr:ident
   step_range set_bit_program [0x10d68-0x10db4] using $pc $pg $err at $hr
     [lsr3, cmp_hi, div8_toNat, $ls,*])
 
+local macro "reg_out_exit " hr:ident err:ident : tactic => `(tactic| (
+  all_goals subst $hr:ident
+  case regs => close_w_regs
+  case mem =>
+    intro n a hsep; have h := hsep.get 0 1
+    simp only [List.getElem_cons_zero, List.getElem_cons_succ] at h
+    simp only [read_mem_bytes_of_w, rd_wr_sep h]
+  all_goals simp (config := {decide := true}) only [state_simp_rules, $err:ident]))
+
+local macro "reg_nomem_exit " hr:ident err:ident : tactic => `(tactic| (
+  subst $hr:ident
+  refine ⟨?_, ?_, ?_, by close_w_regs, fun _ _ => by simp only [read_mem_bytes_of_w]⟩
+  all_goals simp (config := {decide := true}) only [state_simp_rules, $err:ident]))
+
 theorem r4s_get_bit_ok (s0 sf : ArmState) (h_entry : Entry get_bit_program entry_r4s_get_bit s0)
     (h_pos : (w32 2#5 s0).toNat / 8 < (r (.GPR 1#5) s0).toNat) (h_run : sf = run 13 s0) :
     read_err sf = .None ∧ r (.GPR 0#5) sf = 0#64 ∧
@@ -169,12 +183,7 @@ theorem r4s_get_bit_ok (s0 sf : ArmState) (h_entry : Entry get_bit_program entry
   case spec =>
     intro cs b hcs hb; obtain ⟨hk, -⟩ := List.getElem?_eq_some_iff.mp hb
     have := hcs _ hk b hb; rw [Nat.zero_add] at this; rw [hout, this]
-  all_goals subst h_run
-  case regs => close_w_regs
-  case mem =>
-    intro n a hsep; have h : mem_separate' a n (r (.GPR 3#5) s0) 4 := hsep.get 0 1
-    simp only [read_mem_bytes_of_w, rd_wr_sep h]
-  all_goals simp (config := {decide := true}) only [state_simp_rules, herr]
+  reg_out_exit h_run herr
 
 theorem r4s_get_bit_oob (s0 sf : ArmState) (h_entry : Entry get_bit_program entry_r4s_get_bit s0)
     (h_oob : (r (.GPR 1#5) s0).toNat ≤ (w32 2#5 s0).toNat / 8) (h_run : sf = run 6 s0) :
@@ -186,9 +195,7 @@ theorem r4s_get_bit_oob (s0 sf : ArmState) (h_entry : Entry get_bit_program entr
   simp only [read_pc, read_err, entry_r4s_get_bit] at hpc herr
   have hn : ¬ (setWidth 32 (r (.GPR 2#5) s0)).toNat / 8 < (r (.GPR 1#5) s0).toNat := by
     simp only [w32] at h_oob; omega
-  step_get_bit hpc hprog herr h_run [hn]; subst h_run
-  refine ⟨?_, ?_, ?_, by close_w_regs, fun _ _ => by simp only [read_mem_bytes_of_w]⟩
-  all_goals simp (config := {decide := true}) only [state_simp_rules, herr]
+  step_get_bit hpc hprog herr h_run [hn]; reg_nomem_exit h_run herr
 
 theorem r4s_set_bit_ok (s0 sf : ArmState) (h_entry : Entry set_bit_program entry_r4s_set_bit s0)
     (h_pos : (w32 2#5 s0).toNat / 8 < (r (.GPR 1#5) s0).toNat) (h_run : sf = run 18 s0) :
@@ -237,14 +244,7 @@ theorem r4s_set_bit_ok (s0 sf : ArmState) (h_entry : Entry set_bit_program entry
       rw [ite_eq_left rfl]; exact hb
     · rw [List.getElem?_set_ne (Ne.symm hkp)] at hb; rw [ite_eq_right hkp]
       simpa only [Nat.zero_add] using hcs k hk b hb
-  all_goals subst h_run
-  case regs => close_w_regs
-  case mem =>
-    intro n a hsep
-    have h : mem_separate' a n (r (.GPR 0#5) s0 +
-        BitVec.ofNat 64 ((setWidth 32 (r (.GPR 2#5) s0)).toNat / 8)) 1 := hsep.get 0 1
-    simp only [read_mem_bytes_of_w, rd_wr_sep h]
-  all_goals simp (config := {decide := true}) only [state_simp_rules, herr]
+  reg_out_exit h_run herr
 
 theorem r4s_set_bit_oob (s0 sf : ArmState) (h_entry : Entry set_bit_program entry_r4s_set_bit s0)
     (h_oob : (r (.GPR 1#5) s0).toNat ≤ (w32 2#5 s0).toNat / 8) (h_run : sf = run 6 s0) :
@@ -256,9 +256,7 @@ theorem r4s_set_bit_oob (s0 sf : ArmState) (h_entry : Entry set_bit_program entr
   simp only [read_pc, read_err, entry_r4s_set_bit] at hpc herr
   have hn : ¬ (setWidth 32 (r (.GPR 2#5) s0)).toNat / 8 < (r (.GPR 1#5) s0).toNat := by
     simp only [w32] at h_oob; omega
-  step_set_bit hpc hprog herr h_run [hn]; subst h_run
-  refine ⟨?_, ?_, ?_, by close_w_regs, fun _ _ => by simp only [read_mem_bytes_of_w]⟩
-  all_goals simp (config := {decide := true}) only [state_simp_rules, herr]
+  step_set_bit hpc hprog herr h_run [hn]; reg_nomem_exit h_run herr
 
 /-! ## `r4s_is_consensus_cost_valid` and `r4s_total_frames` -/
 
@@ -319,12 +317,7 @@ theorem r4s_total_frames_ok (s0 sf : ArmState)
     rw [h_run]; simp only [read_mem_bytes_of_w, read_mem_bytes_write_mem_bytes_self (by decide : 4 ≤ 2 ^ 64),
       BitVec.toNat_add, BitVec.toNat_ofNat]; omega
   refine ⟨?_, ?_, hout, fun t ht => by rw [hout, ht, totalFrames, ioExtraFrames, Nat.add_comm], ?_, ?regs, ?mem⟩
-  all_goals subst h_run
-  case regs => close_w_regs
-  case mem =>
-    intro n a hsep; have h : mem_separate' a n (r (.GPR 1#5) s0) 4 := hsep.get 0 1
-    simp only [read_mem_bytes_of_w, rd_wr_sep h]
-  all_goals simp (config := {decide := true}) only [state_simp_rules, herr]
+  reg_out_exit h_run herr
 
 theorem r4s_total_frames_overflow (s0 sf : ArmState)
     (h_entry : Entry total_frames_program entry_r4s_total_frames s0)
@@ -492,21 +485,13 @@ theorem r4s_total_cells_ok (s0 sf : ArmState) (A B : Ty) (h_pre : TotalCellsPre 
       A.bitSize + B.bitSize + (read_mem_bytes 4 (r (.GPR 4#5) s0) s0).toNat := by
     rw [h_run]; simp (config := {decide := true}) only [state_simp_rules, pack_ok_val]
     rw [BitVec.toNat_add, BitVec.toNat_add, hA', hB']; omega
-  refine ⟨⟨?_, ?_, ?_, ?sp, ?regs⟩, ?_, hval, fun t ht => by rw [hval, ht, totalCells], ?mem⟩
-  all_goals
-    subst h_run
-    obtain ⟨_, hprog, hsp, herr⟩ := h_pre.toEntry
-    simp only [read_err] at herr
-  case regs => stack_regs
-  case sp =>
-    refine CheckSPAlignment_of_r_sp_eq ?_ hsp
-    simp (config := {decide := true}) only [state_simp_rules, sp_restore]
+  refine ⟨by subst h_run; stack_post h_pre, by subst h_run; simp (config := {decide := true}) only [state_simp_rules],
+    hval, fun t ht => by rw [hval, ht, totalCells], ?mem⟩
   case mem =>
-    intro n a hsep
+    subst h_run; intro n a hsep
     have h1 : mem_separate' a n (r (.GPR 5#5) s0) 4 := hsep.get 0 1
     have h2 : mem_separate' a n (r (.GPR 31#5) s0 - 16#64) 16 := hsep.get 0 2
     rw [sub16] at h2; simp only [read_mem_bytes_of_w, rd_wr_sep h1, rd_wr_sep h2]
-  all_goals simp (config := {decide := true}) only [state_simp_rules, herr, hprog, extractLsb'_append_lo64]
 
 theorem r4s_total_cells_oob (s0 sf : ArmState) (h_pre : TotalCellsPre s0)
     (h_oob : (r (.GPR 1#5) s0).toNat < (r (.GPR 2#5) s0).toNat) (h_run : sf = run 20 s0) :
@@ -647,17 +632,9 @@ theorem r4s_total_frames_overflow_pre_satisfiable (extra : BitVec 32) (h : 42949
       extraFramesAt (r (.GPR 0#5) s) s = extra ∧ 4294967293 < (extraFramesAt (r (.GPR 0#5) s) s).toNat := by
   obtain ⟨s, he, hv⟩ := frames_witness extra; exact ⟨s, he, hv, by rw [hv]; exact h⟩
 
-def totalsState (s : ArmState) (src tgt extra : BitVec 32) : ArmState :=
-  w (.GPR 5#5) 0x200000010#64 <| write_mem_bytes 4 0x200000000#64 extra <|
-    write_mem_bytes 4 0x180000010#64 tgt <| write_mem_bytes 4 0x18000000c#64 src s
-
-private theorem totals_read (s : ArmState) (src tgt extra : BitVec 32) (a : BitVec 64)
-    (ha : a.toNat < 6442450944 - 4) :
-    read_mem_bytes 4 a (totalsState s src tgt extra) = read_mem_bytes 4 a s := by
-  have h : ∀ b : BitVec 64, 6442450944 ≤ b.toNat → b.toNat + 4 ≤ 2 ^ 64 → mem_separate' a 4 b 4 :=
-    fun b hb hc => by rw [mem_separate'.iff_omega]; omega
-  simp only [totalsState, read_mem_bytes_of_w, rd_wr_sep (h 0x200000000#64 (by decide) (by decide)),
-    rd_wr_sep (h 0x180000010#64 (by decide) (by decide)), rd_wr_sep (h 0x18000000c#64 (by decide) (by decide))]
+def totalsMem (E : List (Nat × Nat × Nat × Nat)) (src tgt extra : BitVec 32) : Memory :=
+  Memory.write_bytes 4 0x200000000#64 extra <|
+    Memory.write_bytes 4 0x180000010#64 tgt <| Memory.write_bytes 4 0x18000000c#64 src (arenaMem E)
 
 private theorem totals_witness (E : List (Nat × Nat × Nat × Nat)) (capacity len : BitVec 64)
     (hl : len.toNat ≤ capacity.toNat → len.toNat < 2 ^ 28) (src tgt extra : BitVec 32) :
@@ -665,26 +642,30 @@ private theorem totals_witness (E : List (Nat × Nat × Nat × Nat)) (capacity l
       TotalCellsPre s' ∧ r (.GPR 0#5) s' = 0x30000#64 ∧ r (.GPR 1#5) s' = capacity ∧
       r (.GPR 2#5) s' = len ∧ nodeSrc (r (.GPR 3#5) s') s' = src ∧
       nodeTgt (r (.GPR 3#5) s') s' = tgt ∧ extraCellsAt (r (.GPR 4#5) s') s' = extra := by
-  obtain ⟨s, ⟨hpc, hprog, hsp, herr⟩, x0, x1, x2, x3, x4, sp, hm⟩ :=
-    ty_witness entry_r4s_total_cells capacity len 0x180000000#64 E
-  refine ⟨totalsState s src tgt extra, fun a ha => (totals_read s src tgt extra a ha).trans (hm a), ?_⟩
-  simp only [read_pc, read_err] at hpc herr
-  simp (config := {decide := true}) only [totalsState, nodeSrc, nodeTgt, extraCellsAt,
-    r_of_w_different, r_of_write_mem_bytes, read_mem_bytes_of_w, x0, x1, x2, x3, x4,
-    read_mem_bytes_write_mem_bytes_self (by decide : 4 ≤ 2 ^ 64), BitVec.reduceAdd,
-    rd_wr_sep (by decide +kernel : mem_separate' 0x18000000c#64 4 0x200000000#64 4),
-    rd_wr_sep (by decide +kernel : mem_separate' 0x180000010#64 4 0x200000000#64 4),
-    rd_wr_sep (by decide +kernel : mem_separate' 0x18000000c#64 4 0x180000010#64 4), and_true]
-  refine ⟨⟨by simp (config := {decide := true}) only [read_pc, r_of_w_different, r_of_write_mem_bytes, hpc],
-      by simp only [w_program, write_mem_bytes_program, hprog],
-      CheckSPAlignment_of_r_sp_eq (by simp (config := {decide := true}) only [r_of_w_different, r_of_write_mem_bytes]) hsp,
-      by simp (config := {decide := true}) only [read_err, r_of_w_different, r_of_write_mem_bytes, herr]⟩,
-    ?_, ?_, ?_, ?_⟩
+  obtain ⟨s, he, x0, x1, x2, x3, x4, x5, sp, -, hm⟩ :=
+    args6_witness text_program entry_r4s_total_cells 0x30000#64 capacity len
+      0x180000000#64 0x200000000#64 0x200000010#64 0x300000000#64 (by decide)
+      (totalsMem E src tgt extra)
+  simp only [BitVec.ofNat_eq_ofNat] at x0 x1 x2 x3 x4 x5 sp
+  have hsep_low : ∀ a : BitVec 64, a.toNat < 6442450944 - 4 →
+      ∀ b : BitVec 64, 6442450944 ≤ b.toNat → b.toNat + 4 ≤ 2 ^ 64 → mem_separate' a 4 b 4 :=
+    fun a ha b hb hc => by rw [mem_separate'.iff_omega]; omega
+  refine ⟨s, fun a ha => by
+      rw [hm, totalsMem,
+        Memory.read_bytes_write_bytes_eq_read_bytes_of_mem_separate' (hsep_low a ha _ (by decide) (by decide)),
+        Memory.read_bytes_write_bytes_eq_read_bytes_of_mem_separate' (hsep_low a ha _ (by decide) (by decide)),
+        Memory.read_bytes_write_bytes_eq_read_bytes_of_mem_separate' (hsep_low a ha _ (by decide) (by decide))],
+    ⟨he, ?_, ?_, ?_, ?_⟩, x0, x1, x2, ?_, ?_, ?_⟩
+  · intro hcap; rw [x1, x2] at hcap; have := hl hcap; simp only [x0, x2, sp]; sep_omega
+  · simp only [x3, sp, mem_separate'.iff_omega]; decide
+  · simp only [x4, sp, mem_separate'.iff_omega]; decide
+  · simp only [x5, sp, mem_separate'.iff_omega]; decide
   all_goals
-    simp (config := {decide := true}) only [r_of_w_same, r_of_w_different, r_of_write_mem_bytes,
-      x0, x1, x2, x3, x4, sp, mem_separate'.iff_omega, BitVec.reduceSub, BitVec.toNat_ofNat,
-      Nat.reducePow, Nat.reduceMod]
-  simp only [true_and, or_false]; intro hcap; have := hl hcap; omega
+    simp only [nodeSrc, nodeTgt, extraCellsAt, x3, x4, hm, totalsMem, BitVec.reduceAdd,
+      read_bytes_write_bytes_self (by decide : 4 ≤ 2 ^ 64),
+      Memory.read_bytes_write_bytes_eq_read_bytes_of_mem_separate' (by decide +kernel : mem_separate' 0x18000000c#64 4 0x200000000#64 4),
+      Memory.read_bytes_write_bytes_eq_read_bytes_of_mem_separate' (by decide +kernel : mem_separate' 0x180000010#64 4 0x200000000#64 4),
+      Memory.read_bytes_write_bytes_eq_read_bytes_of_mem_separate' (by decide +kernel : mem_separate' 0x18000000c#64 4 0x180000010#64 4)]
 
 structure TypedTotals (A B : Ty) (extra : BitVec 32) (s : ArmState) : Prop extends
     TotalCellsPre s where

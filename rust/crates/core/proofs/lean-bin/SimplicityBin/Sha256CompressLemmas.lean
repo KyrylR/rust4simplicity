@@ -1,4 +1,5 @@
-import SimplicityBin.Sha256Round
+import SimplicityCore.Spec.SHA256
+import SimplicityBin.ByteMem
 
 /-! # Schedule ring and context-free lemmas for `r4s_sha256_compress`
 
@@ -106,14 +107,6 @@ theorem idx_add32 (t c : Nat) (ht : t < 64) (hc : c < 16) :
 
 /-! ## Instruction bridges -/
 
-theorem ssig0_32 (x : BitVec 32) :
-    extractLsb' 7 32 (x ++ x) ^^^ x.rotateRight 18 ^^^ x.ushiftRight 3 = SHA256.ssig0 x := by
-  simp only [SHA256.ssig0, SHA256.rotr, extr_self_eq_rotateRight _ _ (by decide : 7 < 32)]; rfl
-
-theorem ssig1_32 (x : BitVec 32) :
-    extractLsb' 17 32 (x ++ x) ^^^ x.rotateRight 19 ^^^ x.ushiftRight 10 = SHA256.ssig1 x := by
-  simp only [SHA256.ssig1, SHA256.rotr, extr_self_eq_rotateRight _ _ (by decide : 17 < 32)]; rfl
-
 theorem rev_gather (b0 b1 b2 b3 : BitVec 8) (h₀ h₁ h₂ h₃ h₄) :
     rev_vector 32 32 8
         (setWidth 32 b0 ||| setWidth 32 b1 <<< 8 ||| setWidth 32 b3 <<< 24 |||
@@ -132,10 +125,7 @@ theorem rev_gather (b0 b1 b2 b3 : BitVec 8) (h₀ h₁ h₂ h₃ h₄) :
         Bool.not_false, Bool.or_false, Bool.false_or, ite_true, ite_false, Nat.zero_add,
         BitVec.getLsbD_of_ge]
 
-theorem rodata_words :
-    ∀ t : Fin 64, rodata.getD (4 * t.val + 3) 0#8 ++ rodata.getD (4 * t.val + 2) 0#8 ++
-        rodata.getD (4 * t.val + 1) 0#8 ++ rodata.getD (4 * t.val) 0#8 = SHA256.k t.val := by
-  decide
+theorem rodata_words : ∀ t : Fin 64, rodataWord (4 * t.val) = SHA256.k t.val := by decide
 
 /-! ## Epilogue stores and the 160-byte stack frame -/
 

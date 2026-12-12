@@ -309,8 +309,38 @@ theorem Ctx.call (hs : Ctx k e s pc) (hp : Pre k e) (hu : Entry text_program p u
   exact hs.next ⟨hpc, pg.trans hu.program, sp_aligned_of_sp (regs _ (by decide)) hu.sp_aligned, err⟩
     (fun f h => (regs f (fun hh => h (.tail _ hh))).trans (hr f h))
     (fun n p h => hc _ _ (mem_separate'_of_mem_separate'_of_mem_subset' (hp.distinct hw.1 (fit_save _) hw.2.2).symm h)
-      (mem_separate'_of_mem_separate'_of_mem_subset' (hp.distinct (fit_save _) (fit_below _) (.inr (.inr (by simp [Mode.child, PointLayout.savedOffset])))) h))
+      (mem_separate'_of_mem_separate'_of_mem_subset'
+        (hp.distinct (fit_save _) (fit_below _) (.inr (.inr (by simp [Mode.child, PointLayout.savedOffset])))) h))
     (fun n p h => hc _ _ (h.write hp hw.1 hw.2.1) (separate_sub h.1 (hp.sub (fit_below _))))
+
+def popRegs {v : Bool} (k : Mode v) : List StateField :=
+  match k with
+  | .single _ | .add => .GPR 29 :: changed k
+  | .mixed | .equiv _ => changed k
+
+def Pop {v : Bool} (k : Mode v) (e s t : ArmState) (pc : Addr) : Prop :=
+  r .PC t = pc ∧ r .ERR t = .None ∧ t.program = s.program ∧
+  reg 31 t = reg 31 s + off (k.layout.locals + k.layout.saves) ∧ reg 30 t = reg 30 e ∧
+  reg 19 t = reg 19 e ∧ reg 20 t = reg 20 e ∧
+  (match k with
+   | .single _ => reg 29 t = reg 29 e
+   | .add => reg 21 t = reg 21 e ∧ reg 29 t = reg 29 e
+   | .mixed => reg 21 t = reg 21 e ∧ reg 22 t = reg 22 e
+   | .equiv _ => True) ∧
+  (∀ f, f ∉ popRegs k → r f t = r f s)
+
+theorem Pop.restore {v : Bool} {k : Mode v} (h : Pop k e s t p) (hs : Ctx k e s pc) (hp : Pre k e) :
+    Restored e t p := by
+  obtain ⟨hpc, err, pg, hsp, h30, h19, h20, more, hr⟩ := h
+  rw [hs.sp, sp_eq, BitVec.sub_add_cancel] at hsp
+  refine ⟨hpc, err, pg.trans (hs.entry.program.trans hp.program.symm), fun f hf => ?_⟩
+  by_cases hh : f ∈ popRegs k
+  · cases k <;> simp [popRegs, changed, hf] at hh more
+    · rcases hh with rfl | rfl | rfl | rfl | rfl <;> assumption
+    · obtain ⟨h21, h29⟩ := more; rcases hh with rfl | rfl | rfl | rfl | rfl | rfl <;> assumption
+    · obtain ⟨h21, h22⟩ := more; rcases hh with rfl | rfl | rfl | rfl | rfl | rfl <;> assumption
+    · rcases hh with rfl | rfl | rfl | rfl <;> assumption
+  · exact (hr f hh).trans (hs.regs f (fun hn => hh (by cases k <;> first | exact .tail _ hn | exact hn)))
 
 theorem entry_of (hs : Entry text_program pc s) (hpc : r .PC t = p) (herr : r .ERR t = .None)
     (pg : t.program = s.program) (hr : Preserve s t) : Entry text_program p t :=
@@ -418,7 +448,7 @@ theorem Live.address (h : Live k e s pc m) (hx : Valid k x) (active : k.active) 
 
 def initDest (_k : Mode unary) (op : Op) (d : Place) (p : Addr) (m : Memory) :=
   if op.spill = 96 ∧ (unary = true ∨ d.1 = .work) then
-    if unary = false ∧ d.2 ≥ Mode.add.child + 512 then
+    if unary = false ∧ d.2 ≥ Mode.add.child + 32 * 16 then
       Memory.write_bytes 8 p 0#64 <| Memory.write_bytes 8 (p + 8#64) 0#64 <|
       Memory.write_bytes 8 (p + 16#64) 0#64 <| Memory.write_bytes 8 (p + 24#64) 0#64 m
     else Secp256k1Curve.clear p m

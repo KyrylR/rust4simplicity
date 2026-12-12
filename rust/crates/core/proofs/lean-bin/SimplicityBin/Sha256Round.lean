@@ -23,14 +23,6 @@ theorem ch_add (e f g : BitVec 32) : (f &&& e) + (g &&& ~~~e) = SHA256.ch e f g 
     simp only [BitVec.getLsbD_and, BitVec.getLsbD_not, hi]
     cases e.getLsbD i <;> cases f.getLsbD i <;> cases g.getLsbD i <;> simp
 
-theorem bsig0_32 (a : BitVec 32) :
-    extractLsb' 2 32 (a ++ a) ^^^ a.rotateRight 13 ^^^ a.rotateRight 22 = SHA256.bsig0 a := by
-  simp only [SHA256.bsig0, SHA256.rotr, extr_self_eq_rotateRight _ _ (by decide : 2 < 32)]
-
-theorem bsig1_32 (e : BitVec 32) :
-    extractLsb' 6 32 (e ++ e) ^^^ e.rotateRight 11 ^^^ e.rotateRight 25 = SHA256.bsig1 e := by
-  simp only [SHA256.bsig1, SHA256.rotr, extr_self_eq_rotateRight _ _ (by decide : 6 < 32)]
-
 theorem round_machine_code_correct (s0 sf : ArmState)
     (h_entry : RoundEntry s0) (h_run : sf = run 29 s0) :
     read_err sf = .None ∧

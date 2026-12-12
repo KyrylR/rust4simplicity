@@ -376,12 +376,7 @@ private theorem cset_zero (x : BitVec 32) :
 
 private theorem cmp64_zero (x : BitVec 64) :
     (AddWithCarry x 18446744073709551615#64 1#1).snd.z = 1#1 ↔ x = 0#64 := by
-  rw [awc64_z]; have := x.isLt
-  constructor
-  · intro h; split at h
-    · apply BitVec.eq_of_toNat_eq; simp only [toNat_ofNat, Nat.reducePow, Nat.reduceMod] at *; omega
-    · exact absurd h (by decide)
-  · rintro rfl; decide
+  rw [awc_z_eq x 18446744073709551615#64 0 (by decide), ← BitVec.toNat_inj]; rfl
 
 private theorem parity (a b : BitVec 32) (k : BitVec 64) (hk : k.toNat ≤ 1) :
     setWidth 64 (if k = 0#64 then a &&& 1#32 else 0#32) |||

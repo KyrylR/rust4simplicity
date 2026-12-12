@@ -42,6 +42,22 @@ theorem extr_self_eq_rotateRight (x : BitVec 32) (n : Nat) (h : n < 32) :
   · simp [h1, show i < 32 - n by omega]
   · simp only [h1, show ¬ i < 32 - n by omega, ite_false]; congr 1; omega
 
+theorem bsig0_32 (a : BitVec 32) :
+    extractLsb' 2 32 (a ++ a) ^^^ a.rotateRight 13 ^^^ a.rotateRight 22 = SHA256.bsig0 a := by
+  simp only [SHA256.bsig0, SHA256.rotr, extr_self_eq_rotateRight _ _ (by decide : 2 < 32)]
+
+theorem bsig1_32 (e : BitVec 32) :
+    extractLsb' 6 32 (e ++ e) ^^^ e.rotateRight 11 ^^^ e.rotateRight 25 = SHA256.bsig1 e := by
+  simp only [SHA256.bsig1, SHA256.rotr, extr_self_eq_rotateRight _ _ (by decide : 6 < 32)]
+
+theorem ssig0_32 (x : BitVec 32) :
+    extractLsb' 7 32 (x ++ x) ^^^ x.rotateRight 18 ^^^ x.ushiftRight 3 = SHA256.ssig0 x := by
+  simp only [SHA256.ssig0, SHA256.rotr, extr_self_eq_rotateRight _ _ (by decide : 7 < 32)]; rfl
+
+theorem ssig1_32 (x : BitVec 32) :
+    extractLsb' 17 32 (x ++ x) ^^^ x.rotateRight 19 ^^^ x.ushiftRight 10 = SHA256.ssig1 x := by
+  simp only [SHA256.ssig1, SHA256.rotr, extr_self_eq_rotateRight _ _ (by decide : 17 < 32)]; rfl
+
 local macro "prove_leaf " he:ident hr:ident e:ident n:num tac:tactic : tactic => `(tactic| (
   step_leaf $he $hr $e $n
   refine ⟨?value, ?regs⟩
@@ -71,32 +87,28 @@ theorem bsig0_machine_code_correct (s0 sf : ArmState)
     read_err sf = .None ∧ r (.GPR 0) sf = setWidth 64 (SHA256.bsig0 (w32 0 s0)) ∧
     read_pc sf = r (.GPR 30) s0 ∧ REGS_UNCHANGED_EXCEPT [.GPR 0, .GPR 8, .PC] (sf, s0) ∧
     MEM_UNCHANGED_EXCEPT [] (sf, s0) := by
-  prove_leaf h_entry h_run entry_r4s_sha256_bsig0 4
-    (simp only [SHA256.bsig0, SHA256.rotr, BitVec.setWidth_xor, extr_self_eq_rotateRight _ 2 (by decide)])
+  prove_leaf h_entry h_run entry_r4s_sha256_bsig0 4 (rw [← bsig0_32, BitVec.setWidth_xor, BitVec.setWidth_xor])
 
 theorem bsig1_machine_code_correct (s0 sf : ArmState)
     (h_entry : Entry bsig1_program entry_r4s_sha256_bsig1 s0) (h_run : sf = run 4 s0) :
     read_err sf = .None ∧ r (.GPR 0) sf = setWidth 64 (SHA256.bsig1 (w32 0 s0)) ∧
     read_pc sf = r (.GPR 30) s0 ∧ REGS_UNCHANGED_EXCEPT [.GPR 0, .GPR 8, .PC] (sf, s0) ∧
     MEM_UNCHANGED_EXCEPT [] (sf, s0) := by
-  prove_leaf h_entry h_run entry_r4s_sha256_bsig1 4
-    (simp only [SHA256.bsig1, SHA256.rotr, BitVec.setWidth_xor, extr_self_eq_rotateRight _ 6 (by decide)])
+  prove_leaf h_entry h_run entry_r4s_sha256_bsig1 4 (rw [← bsig1_32, BitVec.setWidth_xor, BitVec.setWidth_xor])
 
 theorem ssig0_machine_code_correct (s0 sf : ArmState)
     (h_entry : Entry ssig0_program entry_r4s_sha256_ssig0 s0) (h_run : sf = run 4 s0) :
     read_err sf = .None ∧ r (.GPR 0) sf = setWidth 64 (SHA256.ssig0 (w32 0 s0)) ∧
     read_pc sf = r (.GPR 30) s0 ∧ REGS_UNCHANGED_EXCEPT [.GPR 0, .GPR 8, .PC] (sf, s0) ∧
     MEM_UNCHANGED_EXCEPT [] (sf, s0) := by
-  prove_leaf h_entry h_run entry_r4s_sha256_ssig0 4
-    (simp only [SHA256.ssig0, SHA256.rotr, BitVec.setWidth_xor, extr_self_eq_rotateRight _ 7 (by decide)]; rfl)
+  prove_leaf h_entry h_run entry_r4s_sha256_ssig0 4 (rw [← ssig0_32, BitVec.setWidth_xor, BitVec.setWidth_xor])
 
 theorem ssig1_machine_code_correct (s0 sf : ArmState)
     (h_entry : Entry ssig1_program entry_r4s_sha256_ssig1 s0) (h_run : sf = run 4 s0) :
     read_err sf = .None ∧ r (.GPR 0) sf = setWidth 64 (SHA256.ssig1 (w32 0 s0)) ∧
     read_pc sf = r (.GPR 30) s0 ∧ REGS_UNCHANGED_EXCEPT [.GPR 0, .GPR 8, .PC] (sf, s0) ∧
     MEM_UNCHANGED_EXCEPT [] (sf, s0) := by
-  prove_leaf h_entry h_run entry_r4s_sha256_ssig1 4
-    (simp only [SHA256.ssig1, SHA256.rotr, BitVec.setWidth_xor, extr_self_eq_rotateRight _ 17 (by decide)]; rfl)
+  prove_leaf h_entry h_run entry_r4s_sha256_ssig1 4 (rw [← ssig1_32, BitVec.setWidth_xor, BitVec.setWidth_xor])
 
 theorem ch_pre_satisfiable : ∃ s0, Entry ch_program entry_r4s_sha256_ch s0 := Entry.satisfiable _ _
 theorem maj_pre_satisfiable : ∃ s0, Entry maj_program entry_r4s_sha256_maj s0 := Entry.satisfiable _ _

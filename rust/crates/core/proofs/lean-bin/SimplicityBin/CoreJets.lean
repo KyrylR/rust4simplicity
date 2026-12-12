@@ -1,4 +1,4 @@
-import SimplicityBin.CompressInto
+import SimplicityBin.Sha256Compress
 import SimplicityCore.Spec.Jets.Core
 
 /-! # Eleven linked Core jet exports
@@ -32,15 +32,7 @@ private theorem carryWordSem_carryWord (c : Bool) (v : BitVec 32) :
   cases c <;> simp only [carryWordSem, carryWord, extractLsb'_append_lo, extractLsb'_append_hi] <;> rfl
 
 private theorem cmp_reg_eq (x y : BitVec 32) : (AddWithCarry x (~~~y) 1#1).snd.z = 1#1 ↔ x = y := by
-  have hx := x.isLt; have hy := y.isLt
-  rw [awc32_z, BitVec.toNat_not]; simp only [Nat.reducePow] at hx hy ⊢
-  constructor
-  · intro h; split at h
-    · exact BitVec.eq_of_toNat_eq (by omega)
-    · exact absurd h (by decide)
-  · rintro rfl; split
-    · rfl
-    · omega
+  rw [awc_z_eq x (~~~y) y.toNat (by have := y.isLt; rw [BitVec.toNat_not]; omega), BitVec.toNat_inj]
 
 private theorem append_toNat (v b : BitVec 32) : (v ++ b).toNat = v.toNat * 2 ^ 32 + b.toNat := by
   rw [BitVec.toNat_append, ← Nat.shiftLeft_add_eq_or_of_lt b.isLt, Nat.shiftLeft_eq]
@@ -413,14 +405,8 @@ theorem r4s_jet_sha_256_block_correct (s0 sf : ArmState) (h_pre : BlockPre s0)
   rw [← compress2x32_eq] at hc_state
   rw [h2sp, BitVec.sub_add_cancel] at hsp3
   rw [state_at_of_mem_eq hmem3, hc_state]
-  refine ⟨herr3, hret, rfl, by simp only [CoreJet.eval, toHash256_ofHash256], hpc3, ?_, ?_⟩
-  · intro f hf
-    by_cases hs : f ∈ [StateField.GPR 30#5, .GPR 31#5]
-    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
-      rcases hs with rfl | rfl <;> assumption
-    · have hf' : f ∉ hash_clobbers ++ [.GPR 30#5, .GPR 31#5] := fun h => (List.mem_append.1 h).elim hf hs
-      rw [hregs3 f (not_mem_of_subset (by decide) hf'), hc_regs f (not_mem_of_subset (by decide) hf'),
-        h1regs f (not_mem_of_subset (by decide) hf')]
+  refine ⟨herr3, hret, rfl, by simp only [CoreJet.eval, toHash256_ofHash256], hpc3,
+    by close_saved_regs hash_clobbers [.GPR 30#5, .GPR 31#5] via [hregs3, hc_regs, h1regs], ?_⟩
   · intro n a hs
     have ha0 : mem_separate' a n (r (.GPR 2#5) s0) 32 := hs.get 0 1
     have ha1 : mem_separate' a n (r (.GPR 31#5) s0 - 176#64) 176 := hs.get 0 2
@@ -458,26 +444,16 @@ theorem r4s_jet_sha_256_iv_pre_satisfiable (out : BitVec 64) (h : out.toNat + 32
 theorem r4s_jet_sha_256_block_pre_satisfiable (H L R : Hash256) : ∃ s0 : ArmState,
     BlockPre s0 ∧ state_at (r (.GPR 0) s0) s0 = H ∧ hash_at (r (.GPR 1) s0) s0 = L ∧
       hash_at (r (.GPR 1) s0 + 32#64) s0 = R := by
-  obtain ⟨s0, ⟨hpc, hprog, -, herr⟩, hrod, x0, x1, -, -, -, -, sp, -, -, s0h, h1, h2, -, -⟩ :=
-    hashes_witness entry_r4s_jet_sha_256_block true fun k => [H, L, R].getD k Hash256.zero
-  let s1 := w (.GPR 2#5) 0x30060#64 s0
-  have hmem : ∀ n a, read_mem_bytes n a s1 = read_mem_bytes n a s0 := fun _ _ => by simp only [s1, read_mem_bytes_of_w]
-  have hr : ∀ i : BitVec 5, i ≠ 2#5 → r (.GPR i) s1 = r (.GPR i) s0 := fun _ hi => r_of_w_different (hi <| StateField.GPR.inj ·)
-  have y0 : r (.GPR 0#5) s1 = 0x30000#64 := (hr _ (by decide)).trans x0
-  have y1 : r (.GPR 1#5) s1 = 0x30020#64 := (hr _ (by decide)).trans x1
-  have y2 : r (.GPR 2#5) s1 = 0x30060#64 := by simp only [s1, r_of_w_same]
-  have ysp : r (.GPR 31#5) s1 = 0x50000#64 := (hr _ (by decide)).trans sp
-  refine ⟨s1, ⟨⟨(r_of_w_different (by simp)).trans hpc, by simp only [s1, w_program, hprog],
-      by simp only [CheckSPAlignment, Aligned, read_gpr, ysp]; decide,
-      (r_of_w_different (by simp)).trans herr⟩,
-      fun i hi => (hmem 1 _).trans (hrod i hi),
-      by simp only [BitVec.ofNat_eq_ofNat, y1, y2, ysp]
-         simp [Memory.Region.pairwiseSeparate, Memory.Region.separate, mem_separate'.iff_omega,
-           text_base, text_size, rodata_base, rodata_size],
-      by simp only [BitVec.ofNat_eq_ofNat, y0, y2]; simp [mem_separate'.iff_omega],
-      by simp only [BitVec.ofNat_eq_ofNat, y0, ysp]; simp [mem_separate'.iff_omega]⟩,
-    by simp only [BitVec.ofNat_eq_ofNat, y0, state_at, hmem]; exact s0h rfl,
-    by simp only [BitVec.ofNat_eq_ofNat, y1, hash_at, be32_at, hmem]; exact h1,
-    by simp only [BitVec.ofNat_eq_ofNat, y1, hash_at, be32_at, hmem, BitVec.reduceAdd]; exact h2⟩
+  obtain ⟨s0, he, x0, x1, x2, -, -, sp, -, hmem⟩ :=
+    args5_witness text_program entry_r4s_jet_sha_256_block 0x30000#64 0x30020#64 0x30060#64
+      0#64 0#64 0x50000#64 (by decide) (hashesMem true fun k => [H, L, R].getD k Hash256.zero)
+  obtain ⟨hrod, -, s0h, h1, h2, -, -⟩ := hashesMem_spec hmem
+  refine ⟨s0, ⟨he, hrod, ?_, ?_, ?_⟩, by rw [x0]; exact s0h rfl, by rw [x1]; exact h1,
+    by rw [x1]; exact h2⟩
+  · simp only [x1, x2, sp]
+    simp [Memory.Region.pairwiseSeparate, Memory.Region.separate, mem_separate'.iff_omega,
+      text_base, text_size, rodata_base, rodata_size]
+  · simp only [x0, x2]; simp [mem_separate'.iff_omega]
+  · simp only [x0, sp]; simp [mem_separate'.iff_omega]
 
 end SimplicityBin.CoreJets

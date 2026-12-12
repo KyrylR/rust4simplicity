@@ -1,4 +1,5 @@
 import SimplicityCore.Spec
+import SimplicityBin.Sha256Round
 import SimplicityBin.Merkle
 import SimplicityBin.CoreJets
 import SimplicityBin.Types

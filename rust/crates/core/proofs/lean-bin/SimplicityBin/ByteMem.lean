@@ -328,6 +328,20 @@ def RodataLoaded (s : ArmState) : Prop :=
 def rodataMem : Memory := fun a =>
   if (a - rodata_base).toNat < rodata_size then rodata.getD (a - rodata_base).toNat 0#8 else 0#8
 
+theorem rodataMem_at (i : Nat) (hi : i < rodata_size) :
+    rodataMem (rodata_base + BitVec.ofNat 64 i) = rodata.getD i 0#8 := by
+  have hsub : rodata_base + BitVec.ofNat 64 i - rodata_base = BitVec.ofNat 64 i := by
+    rw [BitVec.add_comm, BitVec.add_sub_cancel]
+  have hnat : (BitVec.ofNat 64 i).toNat = i := by
+    simp only [BitVec.toNat_ofNat, rodata_size] at hi ⊢; omega
+  simp only [rodataMem, hsub, hnat, hi, ↓reduceIte]
+
+theorem rodataLoaded_of_mem {s : ArmState}
+    (h : ∀ i < rodata_size, read_mem_bytes 1 (rodata_base + BitVec.ofNat 64 i) s =
+      Memory.read_bytes 1 (rodata_base + BitVec.ofNat 64 i) rodataMem) :
+    RodataLoaded s := fun i hi => by
+  rw [h i hi, Memory.read_bytes_one_eq]; exact rodataMem_at i hi
+
 def rodataWord (o : Nat) : BitVec 32 :=
   rodata.getD (o + 3) 0#8 ++ rodata.getD (o + 2) 0#8 ++ rodata.getD (o + 1) 0#8 ++ rodata.getD o 0#8
 

@@ -183,21 +183,6 @@ theorem r4s_cmr_injl_correct (s0 sf : ArmState)
 
 /-! ## `r4s_ihr_finalize` and `r4s_amr_comp`: segments -/
 
-private theorem rev_bytes (b0 b1 b2 b3 : BitVec 8) (h₀ h₁ h₂ h₃ h₄) :
-    rev_vector 32 32 8 (b3 ++ b2 ++ b1 ++ b0) h₀ h₁ h₂ h₃ h₄ = b0 ++ b1 ++ b2 ++ b3 := by
-  unfold rev_vector
-  simp (disch := decide) only [↓reduceDIte, rev_elems_step, rev_elems_base]
-  apply BitVec.eq_of_getLsbD_eq; intro i hi
-  simp only [BitVec.getLsbD_cast, BitVec.getLsbD_append, BitVec.getLsbD_setWidth]
-  rcases i with _|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|i
-  all_goals first
-    | omega
-    | simp (config := {decide := true}) (disch := decide) only [Nat.reduceAdd, Nat.reduceSub,
-        decide_true, decide_false, Bool.true_and, Bool.false_and, Bool.and_false,
-        ite_true, ite_false, Nat.zero_add, BitVec.getLsbD_of_ge]
-  all_goals simp
-  all_goals repeat (first | rfl | (rw [BitVec.getElem_append]; simp only [Nat.reduceLT, Nat.reduceSub, ↓reduceDIte]))
-
 private theorem HashPost.read_eq' {stack : Nat} {out S : BitVec 64} {H : Hash256} {s0 sf : ArmState}
     (h : HashPost stack out H s0 sf) (hS : r (.GPR 31#5) s0 - BitVec.ofNat 64 stack = S)
     (hos : mem_separate' out 32 S stack) {n : Nat} {a : BitVec 64}
@@ -451,20 +436,13 @@ theorem r4s_ihr_finalize_correct (s0 sf : ArmState)
       (by rw [d_sp, hsaved 64#64 (by decide) (by decide)]; exact a_s64) rfl
   generalize run 4 sD = sE at *
   have e_sp' : r (.GPR 31#5) sE = r (.GPR 31#5) s0 := by rw [e_sp, d_sp, BitVec.sub_add_cancel]
-  refine ⟨e_err, e_pc, e_prog, sp_aligned_of_sp e_sp' hspa0, ?_, ?_, ?_⟩
+  refine ⟨e_err, e_pc, e_prog, sp_aligned_of_sp e_sp' hspa0, ?_,
+    by close_saved_regs hash_clobbers [.GPR 19#5, .GPR 20#5, .GPR 21#5, .GPR 30#5, .GPR 31#5]
+      via [e_regs, hD.regs, c_regs, hB.regs, a_regs], ?_⟩
   · simp only [BitVec.ofNat_eq_ofNat]
     rw [hash_at_of_mem_eq e_mem, hD.hash, c_state, hB.hash,
       rodata_iv (o := 416) (H := Merkle.identityIv) sA hrodA (by decide) (by decide) (by decide +kernel),
       frame_hash fA hI_s, frame_hash fC hS_s, frame_hash fC hT_s]; rfl
-  · intro f hf
-    by_cases hs : f ∈ [.GPR 19#5, .GPR 20#5, .GPR 21#5, .GPR 30#5, .GPR 31#5]
-    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
-      rcases hs with rfl | rfl | rfl | rfl | rfl <;> assumption
-    · have hf' : f ∉ hash_clobbers ++ [.GPR 19#5, .GPR 20#5, .GPR 21#5, .GPR 30#5, .GPR 31#5] :=
-        fun h => (List.mem_append.1 h).elim hf hs
-      rw [e_regs f (not_mem_of_subset (by decide) hf'), hD.regs f (not_mem_of_subset (by decide) hf'),
-        c_regs f (not_mem_of_subset (by decide) hf'), hB.regs f (not_mem_of_subset (by decide) hf'),
-        a_regs f (not_mem_of_subset (by decide) hf')]
   · intro n a hsep
     have ha0 : mem_separate' a n (r (.GPR 3#5) s0) 32 := hsep.get 0 1
     have ha1 : mem_separate' a n (r (.GPR 31#5) s0 - 368#64) 368 := hsep.get 0 2
@@ -564,22 +542,13 @@ theorem r4s_amr_comp_correct (s0 sf : ArmState)
       (by rw [g_sp, hsaved 96#64 (by decide) (by decide)]; exact a_s96) rfl
   generalize run 5 sG = sZ at *
   have z_sp' : r (.GPR 31#5) sZ = r (.GPR 31#5) s0 := by rw [z_sp, g_sp, BitVec.sub_add_cancel]
-  refine ⟨z_err, z_pc, z_prog, sp_aligned_of_sp z_sp' hspa0, ?_, ?_, ?_⟩
+  refine ⟨z_err, z_pc, z_prog, sp_aligned_of_sp z_sp' hspa0, ?_,
+    by close_saved_regs hash_clobbers [.GPR 19#5, .GPR 20#5, .GPR 21#5, .GPR 22#5, .GPR 23#5, .GPR 30#5, .GPR 31#5]
+      via [z_regs, hG.regs, e_regs, hD.regs, c_regs, hB.regs, a_regs], ?_⟩
   · simp only [BitVec.ofNat_eq_ofNat]
     rw [hash_at_of_mem_eq z_mem, hG.hash, e_state, hD.hash, c_state, hB.hash,
       rodata_iv (o := 288) (H := Merkle.amrCompIv) sA hrodA (by decide) (by decide) (by decide +kernel),
       frame_hash fA hA_s, frame_hash fC hB_s, frame_hash fC hC_s, frame_hash fE hL_s, frame_hash fE hR_s]; rfl
-  · intro f hf
-    by_cases hs : f ∈ [.GPR 19#5, .GPR 20#5, .GPR 21#5, .GPR 22#5, .GPR 23#5, .GPR 30#5, .GPR 31#5]
-    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
-      rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> assumption
-    · have hf' : f ∉ hash_clobbers ++
-          [.GPR 19#5, .GPR 20#5, .GPR 21#5, .GPR 22#5, .GPR 23#5, .GPR 30#5, .GPR 31#5] :=
-        fun h => (List.mem_append.1 h).elim hf hs
-      rw [z_regs f (not_mem_of_subset (by decide) hf'), hG.regs f (not_mem_of_subset (by decide) hf'),
-        e_regs f (not_mem_of_subset (by decide) hf'), hD.regs f (not_mem_of_subset (by decide) hf'),
-        c_regs f (not_mem_of_subset (by decide) hf'), hB.regs f (not_mem_of_subset (by decide) hf'),
-        a_regs f (not_mem_of_subset (by decide) hf')]
   · intro n a hsep
     have ha0 : mem_separate' a n (r (.GPR 5#5) s0) 32 := hsep.get 0 1
     have ha1 : mem_separate' a n (r (.GPR 31#5) s0 - 416#64) 416 := hsep.get 0 2

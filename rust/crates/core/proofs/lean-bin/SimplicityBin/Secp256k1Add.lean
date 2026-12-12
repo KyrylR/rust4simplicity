@@ -146,26 +146,6 @@ private theorem first (hp : Pre .add e) :
   rw [lr] at hc; unfold Stage; rw [show 60 = 9+50+1 by rfl, run_plus, run_plus 9, branches.1 _ _ hc.entry hv]
   exact hc.jump _
 
-private def Pop (k : Kind) (e s t : ArmState) (pc : Addr) :=
-  r .PC t = pc ∧ r .ERR t = .None ∧ t.program = s.program ∧
-  reg 31 t = reg 31 s + off (k.layout.locals + k.layout.saves) ∧ reg 30 t = reg 30 e ∧
-  reg 19 t = reg 19 e ∧ reg 20 t = reg 20 e ∧
-  (match k with
-   | .add => reg 21 t = reg 21 e ∧ reg 29 t = reg 29 e
-   | .mixed => reg 21 t = reg 21 e ∧ reg 22 t = reg 22 e | .equiv _ => True) ∧
-  (∀ f, f ∉ (if k = .add then StateField.GPR 29 :: changed k else changed k) → r f t = r f s)
-
-private theorem Pop.restore (h : Pop k e s t p) (hs : Ctx k e s pc) (hp : Pre k e) :
-    Secp256k1Curve.Restored e t p := by
-  obtain ⟨hpc, err, pg, hsp, h30, h19, h20, more, hr⟩ := h; rw [hs.sp, sp_eq, BitVec.sub_add_cancel] at hsp
-  refine ⟨hpc, err, pg.trans (hs.entry.program.trans hp.program.symm), fun f hf => ?_⟩
-  by_cases hh : f ∈ (if k = .add then StateField.GPR 29 :: changed k else changed k)
-  · cases k <;> simp [changed, hf] at hh more
-    · obtain ⟨h21, h29⟩ := more; rcases hh with rfl | rfl | rfl | rfl | rfl | rfl <;> assumption
-    · obtain ⟨h21, h22⟩ := more; rcases hh with rfl | rfl | rfl | rfl | rfl | rfl <;> assumption
-    · rcases hh with rfl | rfl | rfl | rfl <;> assumption
-  · exact (hr f hh).trans (hs.regs f (fun hn => by apply hh; split; exact .tail _ hn; exact hn))
-
 private def Tail (pc : Addr) (n : Nat) (op : Op) (x y d : Place) :=
   ∀ e s0 sf, Pre .add e → Ctx .add e s0 pc → Pins .add e s0 → sf = run n s0 →
     Pop .add e s0 sf op.pc ∧ sf.mem = s0.mem ∧ reg 0 sf = addr .add e x ∧
@@ -184,7 +164,7 @@ local macro "check_tail " start:ident n:num : tactic => `(tactic| (
   obtain ⟨hl, hk, hj⟩ := sv
   simp only [memory_rules, BitVec.add_assoc, BitVec.reduceAdd, hl, hk, hj,
     extractLsb'_append_lo64, extractLsb'_append_hi64, true_and] at *
-  sym_regs [Preserve, changed, volatile]
+  sym_regs [Preserve, popRegs, changed, volatile]
   simp only [extractLsb'_append_lo64, extractLsb'_append_hi64, true_and]))
 
 private theorem tails :
@@ -544,14 +524,17 @@ private theorem mixed_correct (hp : Pre .mixed e) (hr : t = run (steps (input e)
   have mexit : ∀ s0 sf, Ctx .mixed e s0 0x127f0 → sf = run 5 s0 → Pop .mixed e s0 sf (reg 30 e) ∧ sf.mem = s0.mem := by
     intro s0 sf hc' h_run; obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := hc'.entry
     have sv := read_saved hc'.save hp
-    simp (config := {decide := true}) only [Pop, reg, read_pc, read_err, saved_eq, ← hc'.sp, Mode.layout, off, BitVec.ofNat_eq_ofNat, Nat.reduceAdd, Nat.reduceSub, BitVec.add_assoc,
+    simp (config := {decide := true}) only [Pop, reg, read_pc, read_err, saved_eq, ← hc'.sp,
+      Mode.layout, off, BitVec.ofNat_eq_ofNat, Nat.reduceAdd, Nat.reduceSub, BitVec.add_assoc,
       BitVec.reduceAdd, ↓reduceIte] at h_s0_pc h_s0_err sv ⊢
     sym_n 5; case h_s4_sp_aligned => exact sp_aligned_add h_s3_sp_aligned _ (by decide)
     obtain ⟨hl, hk, hj⟩ := sv
     simp only [memory_rules, hl, hk, hj, extractLsb'_append_lo64, extractLsb'_append_hi64, true_and]
-    sym_regs [Preserve, changed, volatile]
+    sym_regs [Preserve, popRegs, changed, volatile]
   obtain ⟨pop, hm'⟩ := mexit _ _ hc hr; obtain ⟨hpc', err', pg', regs'⟩ := pop.restore hc hp
-  exact ⟨post hp ⟨err', hpc', pg', regs'⟩ (by unfold Frame Secp256k1Curve.Calls.Frame; rw [hm']; exact hc.frame), by rw [result, hm']; exact hv⟩
+  exact ⟨post hp ⟨err', hpc', pg', regs'⟩
+    (by unfold Frame Secp256k1Curve.Calls.Frame; rw [hm']; exact hc.frame),
+    by rw [result, hm']; exact hv⟩
 
 private theorem refine_mixed (p : gejTy.Sem) (q : geTy.Sem) (v : Nat × Gej)
     (h : v = Secp.gejGeAddEx (CurveJet.jacobian p) (CurveJet.affine q)) :
@@ -626,7 +609,7 @@ private theorem equiv_exit (s0 sf : ArmState) (hp : Pre (.equiv mix) e)
     sym_n 4; case h_s3_sp_aligned => exact sp_aligned_add h_s2_sp_aligned _ (by decide)
     obtain ⟨hl, hk, _⟩ := sv
     simp only [memory_rules, hl, hk, extractLsb'_append_lo64, extractLsb'_append_hi64, true_and]
-    sym_regs [Preserve, changed, volatile]
+    sym_regs [Preserve, popRegs, changed, volatile]
 
 def rightPoint (mix : Bool) (e : ArmState) : Gej := if mix then lift e else second e
 def negated (e : ArmState) := Secp.gejNegate (normGej (input e))
@@ -683,7 +666,9 @@ private theorem equiv_prepare (hp : Pre (.equiv mix) e) (hs : Ctx (.equiv mix) e
   have eq (i : Nat) (hi : i < 3) : word u.mem (addr (.equiv mix) e (tmp (.equiv mix) i)) =
       word s.mem (addr (.equiv mix) e (tmp (.equiv mix) i)) := by
     have va : Fits (.equiv mix) (tmp (.equiv mix) i) 32 :=
-      ⟨by decide, by change _ + 32*i + 32 ≤ _; simp only [size, Mode.depth, PointLayout.depth, PointLayout.savedOffset, Mode.child, Mode.layout]; omega⟩
+      ⟨by decide, by
+        change _ + 32*i + 32 ≤ _
+        simp only [size, Mode.depth, PointLayout.depth, PointLayout.savedOffset, Mode.child, Mode.layout]; omega⟩
     exact sub_word (hp.sub va).ha (same _ _ (hp.distinct va hw (.inr (.inl (by change _ + 32*i + 32 ≤ _ + 32*3; omega)))))
   simp only [tmp_eq, off, BitVec.ofNat_eq_ofNat] at eq
   have h0 := eq 0 (by decide); rw [show BitVec.ofNat 64 (32*0) = 0#64 by rfl, BitVec.add_zero] at h0
@@ -760,30 +745,19 @@ private theorem equiv_correct (hp : Pre (.equiv mix) e) (hr : t = run (equivStep
   obtain ⟨pop, hm, hx⟩ := equiv_exit _ _ hp hs hr; obtain ⟨hpc, err, pg, regs⟩ := pop.restore hs hp
   exact ⟨post hp ⟨err, hpc, pg, regs⟩ (by unfold Frame Secp256k1Curve.Calls.Frame; rw [hm]; exact hs.frame), hx.trans hv⟩
 
-private theorem refine_equiv (p q : gejTy.Sem) :
-    CoreJet.eval (.curve .gejEquiv) (pair p q) =
-      some (CoreJet.ofBit (Secp.gejEquiv (CurveJet.jacobian p) (CurveJet.jacobian q))) := by
-  simp only [pair, CoreJet.eval, CurveJet.eval]; rfl
-
-private theorem refine_ge_equiv (p : gejTy.Sem) (q : geTy.Sem) :
-    CoreJet.eval (.curve .gejGeEquiv) (pair p q) =
-      some (CoreJet.ofBit (Secp.gejGeEquiv (CurveJet.jacobian p) (CurveJet.affine q))) := by
-  simp only [pair, CoreJet.eval, CurveJet.eval]; rfl
-
 theorem r4s_gej_equiv_correct (e t : ArmState) (hp : Pre (.equiv false) e) (hr : t = run (equivSteps false e) e) :
     Post (.equiv false) e t ∧ reg 0 t = bit (Secp.gejEquiv (normGej (input e)) (normGej (second e))) ∧
     CoreJet.eval (.curve .gejEquiv) (pair (CurveJet.putGej (input e)) (CurveJet.putGej (second e))) =
       some (CoreJet.ofBit (reg 0 t != 0#64)) := by
   obtain ⟨post, hv⟩ := equiv_correct hp hr; simp only [rightPoint, Bool.false_eq_true, ↓reduceIte] at hv
-  exact ⟨post, hv, by rw [refine_equiv, decode_gej, decode_second, hv, bit_read]⟩
+  exact ⟨post, hv, by simp only [pair, CoreJet.eval, CurveJet.eval, decode_gej, decode_second, hv, bit_read]; rfl⟩
 
 theorem r4s_gej_ge_equiv_correct (e t : ArmState) (hp : Pre (.equiv true) e) (hr : t = run (equivSteps true e) e) :
     Post (.equiv true) e t ∧ reg 0 t = bit (Secp.gejGeEquiv (normGej (input e)) (normGe (affineRhs e))) ∧
     CoreJet.eval (.curve .gejGeEquiv) (pair (CurveJet.putGej (input e)) (CurveJet.putGe (affineRhs e))) =
       some (CoreJet.ofBit (reg 0 t != 0#64)) := by
   obtain ⟨post, hv⟩ := equiv_correct hp hr; simp only [rightPoint, lift, ↓reduceIte] at hv
-  have eq : reg 0 t = bit (Secp.gejGeEquiv (normGej (input e)) (normGe (affineRhs e))) := hv
-  exact ⟨post, eq, by rw [refine_ge_equiv, decode_gej, eq, bit_read, affineRhs, decode_ge]⟩
+  exact ⟨post, hv, by simp only [pair, CoreJet.eval, CurveJet.eval, decode_gej, affineRhs, decode_ge, hv, bit_read]; rfl⟩
 
 /-! ## Arbitrary-limb and branch-reachability witnesses -/
 
@@ -803,7 +777,9 @@ private theorem witness (k : Kind) (x y z u v w : Limbs) :
       rw [hm, put_frame (mem_separate'_of_mem_separate'_of_mem_subset' (by decide) sub),
         put_frame (mem_separate'_of_mem_separate'_of_mem_subset' (by decide) sub)],
     fun i => by cases i <;> simp only [base, binary_dest, reg, stack, h0, h1, h2, hsp] <;> cases k using Kind.each <;> decide,
-    fun i j => by cases i <;> cases j <;> simp only [base, binary_dest, reg, stack, h0, h1, h2, hsp] <;> cases k using Kind.each <;> decide⟩,
+    fun i j => by
+      cases i <;> cases j <;> simp only [base, binary_dest, reg, stack, h0, h1, h2, hsp] <;>
+        cases k using Kind.each <;> decide⟩,
     ?_, ?_⟩
   · have h := put_read (p := 0x30000#64) (by decide) x y z (put 0x40000#64 u v w rodataMem)
     simp only [memory_rules] at hm; simp only [input, reg, h0, word, point, affine, load, hm] at h ⊢; exact h

@@ -108,32 +108,33 @@ theorem cmp_z (n c : Nat) (y : BitVec 64) (hy : y.toNat + c + 1 = 2 ^ 64) (hn : 
   rw [awc_z, BitVec.toNat_ofNat, show (1#1).toNat = 1 by rfl, Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega)]
   split <;> split <;> first | rfl | omega
 
+theorem awc_z_eq {n : Nat} (x z : BitVec n) (c : Nat) (hz : z.toNat + c + 1 = 2 ^ n) :
+    (AddWithCarry x z 1#1).snd.z = 1#1 ↔ x.toNat = c := by
+  have hx := x.isLt; rw [awc_z, show (1#1).toNat = 1 by rfl]
+  by_cases hM : 2 ^ n ≤ x.toNat + z.toNat + 1
+  · rw [Nat.mod_eq_sub_mod hM, Nat.mod_eq_of_lt (by omega)]; split <;> simp <;> omega
+  · rw [Nat.mod_eq_of_lt (by omega)]; split <;> simp <;> omega
+
+private theorem awc_hi {n : Nat} (x z : BitVec n) (c : Nat) (hz : z.toNat + c + 1 = 2 ^ n) :
+    ((AddWithCarry x z 1#1).snd.c = 1#1 ∧ (AddWithCarry x z 1#1).snd.z = 0#1) ↔ c < x.toNat := by
+  have hx := x.isLt; rw [awc_c, awc_z, show (1#1).toNat = 1 by rfl]
+  by_cases hM : 2 ^ n ≤ x.toNat + z.toNat + 1
+  · rw [Nat.mod_eq_sub_mod hM, Nat.mod_eq_of_lt (by omega)]
+    simp only [hM, ↓reduceIte, true_and]; split <;> simp <;> omega
+  · simp only [hM, ↓reduceIte, show (0#1 = 1#1) ↔ False by decide, false_and, false_iff]; omega
+
 theorem cmp_hi (x y : BitVec 64) :
     ((AddWithCarry x (~~~y) 1#1).snd.c = 1#1 ∧ (AddWithCarry x (~~~y) 1#1).snd.z = 0#1) ↔
-      y.toNat < x.toNat := by
-  have hx := x.isLt; have hy := y.isLt
-  rw [awc64_c, awc64_z, BitVec.toNat_not]; simp only [Nat.reducePow] at hx hy ⊢
-  constructor
-  · rintro ⟨hc, hz⟩
-    split at hc <;> split at hz <;> first | omega | exact absurd hc (by decide) | exact absurd hz (by decide)
-  · intro h; refine ⟨?_, ?_⟩ <;> split <;> first | rfl | omega
+      y.toNat < x.toNat :=
+  awc_hi x (~~~y) y.toNat (by have := y.isLt; rw [BitVec.toNat_not]; omega)
 
 theorem cmp_imm_hi (v z : BitVec 32) (c : Nat) (hz : z.toNat + c + 1 = 2 ^ 32) :
-    ((AddWithCarry v z 1#1).snd.c = 1#1 ∧ (AddWithCarry v z 1#1).snd.z = 0#1) ↔ c < v.toNat := by
-  have hv := v.isLt
-  rw [awc32_c, awc32_z]; simp only [Nat.reducePow] at hv hz ⊢
-  constructor
-  · rintro ⟨hc, hz'⟩
-    split at hc <;> split at hz' <;> first | omega | exact absurd hc (by decide) | exact absurd hz' (by decide)
-  · intro h; refine ⟨?_, ?_⟩ <;> split <;> first | rfl | omega
+    ((AddWithCarry v z 1#1).snd.c = 1#1 ∧ (AddWithCarry v z 1#1).snd.z = 0#1) ↔ c < v.toNat :=
+  awc_hi v z c hz
 
 theorem cmp_imm_eq (v z : BitVec 32) (c : Nat) (hz : z.toNat + c + 1 = 2 ^ 32) :
-    (AddWithCarry v z 1#1).snd.z = 1#1 ↔ v.toNat = c := by
-  have hv := v.isLt
-  rw [awc32_z]; simp only [Nat.reducePow] at hv hz ⊢
-  constructor
-  · intro h; split at h <;> first | omega | exact absurd h (by decide)
-  · intro h; split <;> first | rfl | omega
+    (AddWithCarry v z 1#1).snd.z = 1#1 ↔ v.toNat = c :=
+  awc_z_eq v z c hz
 
 theorem subs_c (a b : BitVec 32) : (AddWithCarry a (~~~b) 1#1).snd.c = 1#1 ↔ b.toNat ≤ a.toNat := by
   have ha := a.isLt; have hb := b.isLt
@@ -176,19 +177,17 @@ theorem sub16 (x : BitVec 64) : x - 16#64 = x + 18446744073709551600#64 := by rw
 theorem sp_restore (x : BitVec 64) : x + 18446744073709551600#64 + 16#64 = x := by
   simp only [BitVec.add_assoc, BitVec.reduceAdd, BitVec.add_zero]
 
-theorem aligned_sub_const (x c : BitVec 64) (hx : Aligned x 4) (hc : c.toNat % 16 = 0) :
-    Aligned (x - c) 4 := by
-  simp only [Aligned, BitVec.zero_eq] at *
-  have hx' := congrArg BitVec.toNat hx
-  apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.extractLsb'_toNat, BitVec.toNat_sub, BitVec.toNat_ofNat] at *; omega
-
 theorem aligned_add_const (x c : BitVec 64) (hx : Aligned x 4) (hc : c.toNat % 16 = 0) :
     Aligned (x + c) 4 := by
   simp only [Aligned, BitVec.zero_eq] at *
   have hx' := congrArg BitVec.toNat hx
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.extractLsb'_toNat, BitVec.toNat_add, BitVec.toNat_ofNat] at *; omega
+
+theorem aligned_sub_const (x c : BitVec 64) (hx : Aligned x 4) (hc : c.toNat % 16 = 0) :
+    Aligned (x - c) 4 := by
+  rw [BitVec.sub_eq_add_neg]
+  exact aligned_add_const x (-c) hx (by rw [BitVec.toNat_neg]; omega)
 
 theorem sp_aligned_sub {s : ArmState} (h : CheckSPAlignment s) (c : BitVec 64)
     (hc : c.toNat % 16 = 0) : Aligned (r (.GPR 31#5) s - c) 4 := by
@@ -236,10 +235,32 @@ theorem pairwiseSeparate_five {a b c d e : Memory.Region}
 
 /-! ## Generic register/memory entry witness -/
 
-/-- Witness registers with `x0`–`x4`, `sp`, `x30 = 0x100000`, `pc = entry`. -/
-def argsRegs5 (program : Program) (entry a0 a1 a2 a3 a4 sp : BitVec 64) : ArmState :=
-  w (.GPR 30#5) 0x100000#64 <| w (.GPR 31#5) sp <| w (.GPR 4#5) a4 <| w (.GPR 3#5) a3 <|
-    w (.GPR 2#5) a2 <| w (.GPR 1#5) a1 <| w (.GPR 0#5) a0 <| entryState program entry
+/-- Witness registers with `x0`–`x5`, `sp`, `x30 = 0x100000`, `pc = entry`. -/
+def argsRegs6 (program : Program) (entry a0 a1 a2 a3 a4 a5 sp : BitVec 64) : ArmState :=
+  w (.GPR 30#5) 0x100000#64 <| w (.GPR 31#5) sp <| w (.GPR 5#5) a5 <| w (.GPR 4#5) a4 <|
+    w (.GPR 3#5) a3 <| w (.GPR 2#5) a2 <| w (.GPR 1#5) a1 <| w (.GPR 0#5) a0 <|
+      entryState program entry
+
+/-- An entry state with arbitrary `x0`–`x5`, aligned `sp`, `x30 = 0x100000`, and memory `m`. -/
+theorem args6_witness (program : Program) (entry a0 a1 a2 a3 a4 a5 sp : BitVec 64)
+    (hsp : Aligned sp 4) (m : Memory) :
+    ∃ s0 : ArmState, Entry program entry s0 ∧
+      r (.GPR 0) s0 = a0 ∧ r (.GPR 1) s0 = a1 ∧ r (.GPR 2) s0 = a2 ∧ r (.GPR 3) s0 = a3 ∧
+      r (.GPR 4) s0 = a4 ∧ r (.GPR 5) s0 = a5 ∧ r (.GPR 31) s0 = sp ∧ r (.GPR 30) s0 = 0x100000#64 ∧
+      ∀ n a, read_mem_bytes n a s0 = Memory.read_bytes n a m := by
+  let s0 : ArmState := { argsRegs6 program entry a0 a1 a2 a3 a4 a5 sp with mem := m }
+  have hr : ∀ f, r f s0 = r f (argsRegs6 program entry a0 a1 a2 a3 a4 a5 sp) := fun f => by
+    cases f <;> with_unfolding_all rfl
+  refine ⟨s0, ⟨(hr .PC).trans (by with_unfolding_all rfl),
+      by simp [s0, argsRegs6, entryState, state_simp_rules, set_program], ?_,
+      (hr .ERR).trans (by with_unfolding_all rfl)⟩,
+    (hr _).trans (by with_unfolding_all rfl), (hr _).trans (by with_unfolding_all rfl),
+    (hr _).trans (by with_unfolding_all rfl), (hr _).trans (by with_unfolding_all rfl),
+    (hr _).trans (by with_unfolding_all rfl), (hr _).trans (by with_unfolding_all rfl),
+    (hr _).trans (by with_unfolding_all rfl), (hr _).trans (by with_unfolding_all rfl),
+    fun n a => by simp only [s0, memory_rules]⟩
+  have sp' : r (.GPR 31#5) s0 = sp := (hr _).trans (by with_unfolding_all rfl)
+  simp only [CheckSPAlignment, read_gpr, BitVec.setWidth_eq, sp']; exact hsp
 
 /-- An entry state with arbitrary `x0`–`x4`, aligned `sp`, `x30 = 0x100000`, and memory `m`. -/
 theorem args5_witness (program : Program) (entry a0 a1 a2 a3 a4 sp : BitVec 64)
@@ -248,18 +269,9 @@ theorem args5_witness (program : Program) (entry a0 a1 a2 a3 a4 sp : BitVec 64)
       r (.GPR 0) s0 = a0 ∧ r (.GPR 1) s0 = a1 ∧ r (.GPR 2) s0 = a2 ∧ r (.GPR 3) s0 = a3 ∧
       r (.GPR 4) s0 = a4 ∧ r (.GPR 31) s0 = sp ∧ r (.GPR 30) s0 = 0x100000#64 ∧
       ∀ n a, read_mem_bytes n a s0 = Memory.read_bytes n a m := by
-  let s0 : ArmState := { argsRegs5 program entry a0 a1 a2 a3 a4 sp with mem := m }
-  have hr : ∀ f, r f s0 = r f (argsRegs5 program entry a0 a1 a2 a3 a4 sp) := fun f => by
-    cases f <;> with_unfolding_all rfl
-  refine ⟨s0, ⟨(hr .PC).trans (by with_unfolding_all rfl),
-      by simp [s0, argsRegs5, entryState, state_simp_rules, set_program], ?_,
-      (hr .ERR).trans (by with_unfolding_all rfl)⟩,
-    (hr _).trans (by with_unfolding_all rfl), (hr _).trans (by with_unfolding_all rfl),
-    (hr _).trans (by with_unfolding_all rfl), (hr _).trans (by with_unfolding_all rfl),
-    (hr _).trans (by with_unfolding_all rfl), (hr _).trans (by with_unfolding_all rfl),
-    (hr _).trans (by with_unfolding_all rfl), fun n a => by simp only [s0, memory_rules]⟩
-  have sp' : r (.GPR 31#5) s0 = sp := (hr _).trans (by with_unfolding_all rfl)
-  simp only [CheckSPAlignment, read_gpr, BitVec.setWidth_eq, sp']; exact hsp
+  obtain ⟨s0, he, h0, h1, h2, h3, h4, -, hsp, h30, hm⟩ :=
+    args6_witness program entry a0 a1 a2 a3 a4 0#64 sp hsp m
+  exact ⟨s0, he, h0, h1, h2, h3, h4, hsp, h30, hm⟩
 
 /-- An entry state with `x0`–`x3`, `sp = 0x300000000`, and memory `m`. -/
 theorem args_witness (program : Program) (entry a0 a1 a2 a3 : BitVec 64) (m : Memory) :
@@ -294,6 +306,25 @@ macro "sym_regs" : tactic =>
     simp only [List.cons_append, List.nil_append, List.mem_cons, _root_.not_or, and_imp,
       List.not_mem_nil, not_false_eq_true, true_implies] at *
     sym_aggregate))
+
+syntax "rw_preserved " ident " [" term,* "]" : tactic
+macro_rules
+  | `(tactic| rw_preserved $_ []) => `(tactic| skip)
+  | `(tactic| rw_preserved $hf [$h]) => `(tactic| rw [$h _ (not_mem_of_subset (by decide) $hf)])
+  | `(tactic| rw_preserved $hf [$h, $hs,*]) =>
+    `(tactic| (rw [$h _ (not_mem_of_subset (by decide) $hf)]; rw_preserved $hf [$hs,*]))
+
+/-- Close `∀ f, f ∉ clob → r f sf = r f s0` when saved registers are restored by hypotheses
+and all remaining registers are preserved through the segment hypotheses `hs`. -/
+macro "close_saved_regs " clob:term:max "[" sv:term,* "]" "via" "[" hs:term,* "]" : tactic =>
+  `(tactic| (
+    intro f hf
+    by_cases hsv : f ∈ ([$sv,*] : List StateField)
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hsv
+      repeat' (rcases hsv with h | hsv)
+      all_goals (try subst h); (try subst hsv); assumption
+    · have hf' : f ∉ $clob ++ [$sv,*] := fun h => (List.mem_append.1 h).elim hf hsv
+      rw_preserved hf' [$hs,*]))
 
 /-- Close a `REGS_UNCHANGED_EXCEPT` goal on a `w`/`write_mem_bytes` chain. -/
 macro "close_w_regs" : tactic =>

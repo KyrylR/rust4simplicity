@@ -35,8 +35,12 @@ private theorem ok_val (v : BitVec 32) :
     Bool.true_and, Bool.and_true, Bool.not_false, ite_true, ite_false]
 
 private theorem oob_code : setWidth 64 ((setWidth 32 (257#64)).rotateRight 8) &&& 4278190335#64 &&& 255#64 = 1#64 := by decide +kernel
-private theorem invalid_tag_code : setWidth 64 ((setWidth 32 (513#64)).rotateRight 8) &&& 4278190335#64 &&& 255#64 = 2#64 := by decide +kernel
-private theorem invalid_child_code : setWidth 64 ((setWidth 32 (769#64)).rotateRight 8) &&& 4278190335#64 &&& 255#64 = 3#64 := by decide +kernel
+private theorem invalid_tag_code :
+    setWidth 64 ((setWidth 32 (513#64)).rotateRight 8) &&& 4278190335#64 &&& 255#64 = 2#64 := by
+  decide +kernel
+private theorem invalid_child_code :
+    setWidth 64 ((setWidth 32 (769#64)).rotateRight 8) &&& 4278190335#64 &&& 255#64 = 3#64 := by
+  decide +kernel
 private theorem not_sum_code : setWidth 64 ((setWidth 32 (1281#64)).rotateRight 8) &&& 4278190335#64 &&& 255#64 = 5#64 := by decide +kernel
 
 private theorem csel_sub (x y : Nat) (hx : x < 2 ^ 32) (hy : y < 2 ^ 32) :
@@ -78,7 +82,8 @@ theorem TyAt.bitSize_lt {tys : BitVec 64} {len : Nat} {s : ArmState} {i : Nat} :
   | .unit, _ => by simp only [Ty.bitSize]; decide
   | .sum _ _, h | .prod _ _, h => h.2.2.1
 
-theorem TyAt.width {tys : BitVec 64} {len : Nat} {s : ArmState} {i : Nat} : ∀ {A : Ty}, TyAt tys len s i A → tyWidth tys i s = BitVec.ofNat 32 A.bitSize
+theorem TyAt.width {tys : BitVec 64} {len : Nat} {s : ArmState} {i : Nat} :
+    ∀ {A : Ty}, TyAt tys len s i A → tyWidth tys i s = BitVec.ofNat 32 A.bitSize
   | .unit, h => h.2.2
   | .sum _ _, h | .prod _ _, h => h.2.2.2.1
 
@@ -156,36 +161,34 @@ private theorem TyPre.out_sep {entry : BitVec 64} {s : ArmState}
     mem_separate' (r (.GPR 4#5) s) 4 (r (.GPR 31#5) s + 18446744073709551600#64) 16 := by
   rw [← sub16]; exact h.writes.get 0 1
 
-macro "stack_err_exit " s:ident pre:ident hout:term:max : tactic => `(tactic| (
+macro "stack_post " pre:ident : tactic => `(tactic| (
   obtain ⟨_, hprog, hsp, herr⟩ := ($pre).toEntry
   simp only [read_err] at herr
-  refine ⟨⟨?_, ?_, ?_, ?sp, ?regs⟩, ?_, ?value, ?mem⟩
+  refine ⟨?_, ?_, ?_, ?sp, ?regs⟩
   case sp =>
     refine CheckSPAlignment_of_r_sp_eq ?_ hsp
     simp (config := {decide := true}) only [state_simp_rules, sp_restore]
   case regs => stack_regs
+  all_goals simp (config := {decide := true}) only [state_simp_rules, herr, hprog, extractLsb'_append_lo64]))
+
+macro "stack_err_exit " s:ident pre:ident hout:term:max : tactic => `(tactic| (
+  refine ⟨by stack_post $pre, ?_, ?value, ?mem⟩
   case value => simp only [read_mem_bytes_of_w, rd_wr_sep $hout]
   case mem =>
     intro n a hsep
     have h2 : mem_separate' a n (r (.GPR 31#5) $s - 16#64) 16 := hsep.get 0 1
     rw [sub16] at h2; simp only [read_mem_bytes_of_w, rd_wr_sep h2]
-  all_goals simp (config := {decide := true}) only [state_simp_rules, herr, hprog, extractLsb'_append_lo64]))
+  simp (config := {decide := true}) only [state_simp_rules]))
 
 local macro "ty_pad_ok_exit " s:ident pre:ident tac:tactic : tactic => `(tactic| (
-  obtain ⟨_, hprog, hsp, herr⟩ := ($pre).toEntry
-  simp only [read_err] at herr
-  refine ⟨⟨?_, ?_, ?_, ?sp, ?regs⟩, ?_, ?value, ?mem⟩
-  case sp =>
-    refine CheckSPAlignment_of_r_sp_eq ?_ hsp
-    simp (config := {decide := true}) only [state_simp_rules, sp_restore]
-  case regs => stack_regs
+  refine ⟨by stack_post $pre, ?_, ?value, ?mem⟩
   case value => simp (config := {decide := true}) only [state_simp_rules]; $tac
   case mem =>
     intro n a hsep
     have h1 : mem_separate' a n (r (.GPR 4#5) $s) 4 := hsep.get 0 1
     have h2 : mem_separate' a n (r (.GPR 31#5) $s - 16#64) 16 := hsep.get 0 2
     rw [sub16] at h2; simp only [read_mem_bytes_of_w, rd_wr_sep h1, rd_wr_sep h2]
-  all_goals simp (config := {decide := true}) only [state_simp_rules, herr, hprog]))
+  simp (config := {decide := true}) only [state_simp_rules]))
 
 /-! ## `r4s_ty_bit_width` -/
 
@@ -505,6 +508,11 @@ theorem r4s_ty_bit_width_pre_satisfiable (A : Ty) (hA : A.bitSize < 2 ^ 32)
   obtain ⟨s0, he, -, x1, x2, -, -, h⟩ := ty_witness_tyAt entry_r4s_ty_bit_width A hA hn
   exact ⟨s0, ⟨he, List.pairwise_singleton _ _⟩, by omega, h⟩
 
+private theorem tyPre_frame {entry : BitVec 64} {s0 : ArmState} (he : Entry text_program entry s0)
+    (x4 : r (.GPR 4#5) s0 = 0x200000000#64) (sp : r (.GPR 31#5) s0 = 0x300000000#64) :
+    TyPre entry [(r (.GPR 31#5) s0 - 16#64, 16)] s0 :=
+  ⟨he, by simp only [x4, sp]; simp [Memory.Region.pairwiseSeparate, Memory.Region.separate, mem_separate'.iff_omega]⟩
+
 private theorem ty_pad_pre_sat (entry : BitVec 64) (A B : Ty) (hA : (Ty.sum A B).bitSize < 2 ^ 32)
     (hn : nodes (.sum A B) < 2 ^ 28) : ∃ s0 : ArmState,
       TyPre entry [(r (.GPR 31#5) s0 - 16#64, 16)] s0 ∧
@@ -512,8 +520,7 @@ private theorem ty_pad_pre_sat (entry : BitVec 64) (A B : Ty) (hA : (Ty.sum A B)
       mem_separate' (r (.GPR 0#5) s0) (16 * (r (.GPR 2#5) s0).toNat) (r (.GPR 31#5) s0 - 16#64) 16 ∧
       TyAt (r (.GPR 0#5) s0) (r (.GPR 2#5) s0).toNat s0 (w32 3#5 s0).toNat (.sum A B) := by
   obtain ⟨s0, he, x0, x1, x2, x4, sp, h⟩ := ty_witness_tyAt entry _ hA hn
-  refine ⟨s0, ⟨he, by simp only [x4, sp]; simp [Memory.Region.pairwiseSeparate, Memory.Region.separate, mem_separate'.iff_omega]⟩,
-    by omega, by rw [x0, x2, sp]; sep_omega, h⟩
+  refine ⟨s0, tyPre_frame he x4 sp, by omega, by rw [x0, x2, sp]; sep_omega, h⟩
 
 private theorem ty_oob_pre_sat (entry : BitVec 64) (tys_len len idx : Nat)
     (h1 : tys_len < 2 ^ 64) (h2 : len < 2 ^ 64) (h3 : idx < 2 ^ 32) : ∃ s0 : ArmState,
@@ -521,9 +528,7 @@ private theorem ty_oob_pre_sat (entry : BitVec 64) (tys_len len idx : Nat)
       (r (.GPR 1#5) s0).toNat = tys_len ∧ (r (.GPR 2#5) s0).toNat = len ∧ (w32 3#5 s0).toNat = idx := by
   obtain ⟨s0, he, -, x1, x2, x3, x4, sp, -⟩ :=
     ty_witness entry (BitVec.ofNat 64 tys_len) (BitVec.ofNat 64 len) (BitVec.ofNat 64 idx) []
-  exact ⟨s0,
-    ⟨he, by simp only [x4, sp]; simp [Memory.Region.pairwiseSeparate, Memory.Region.separate, mem_separate'.iff_omega]⟩,
-    ⟨he, List.pairwise_singleton _ _⟩,
+  exact ⟨s0, tyPre_frame he x4 sp, ⟨he, List.pairwise_singleton _ _⟩,
     by rw [x1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h1],
     by rw [x2, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h2],
     by rw [w32, x3, BitVec.toNat_setWidth, BitVec.toNat_ofNat]; omega⟩
@@ -553,9 +558,7 @@ private theorem ty_entry_witness (entry : BitVec 64) (tag left right : Nat) : �
   obtain ⟨hT, hL, hR, -⟩ := arenaMem_field [(tag, left, right, 0)] (by simp) 0 (by simp) (s := s0) (fun a _ => hmem a)
   simp only [List.getD_cons_zero, field] at hT hL hR
   have hi : (w32 3#5 s0).toNat = 0 := by rw [w32, x3]; decide
-  exact ⟨s0,
-    ⟨he, by simp only [x4, sp]; simp [Memory.Region.pairwiseSeparate, Memory.Region.separate, mem_separate'.iff_omega]⟩,
-    ⟨he, List.pairwise_singleton _ _⟩, by rw [x1, x2]; decide,
+  exact ⟨s0, tyPre_frame he x4 sp, ⟨he, List.pairwise_singleton _ _⟩, by rw [x1, x2]; decide,
     by rw [x0, x2, sp, mem_separate'.iff_omega]; decide,
     by rw [hi, x2]; decide, by rw [x2]; decide, by rw [hi, x0, hT],
     by rw [hi, x0, hL], by rw [hi, x0, hR]⟩
