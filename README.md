@@ -1,104 +1,65 @@
 # rust4simplicity
 
-Safe Rust implementation of [Simplicity](https://simplicity-lang.org/) built on a
-Lean 4-verified, `no_std`, zero-dependency, `unsafe`-free core engine.
+Build, encode, prune, and run [Simplicity](https://simplicity-lang.org/) programs in safe Rust.
+Choose a crate based on how you want to manage memory and interact with transactions.
 
-- **`rust4simplicity` `0.10.0`** (imported as `simplicity`) — safe Rust API for constructing,
-  encoding, pruning, and executing Simplicity programs, policies, and Bitcoin/Elements transactions.
-  The high-level API — including its tail-call spend evaluator
-  ([`trace.rs`](rust/crates/simplicity/src/bit_machine/trace.rs)) — is outside the Lean extraction
-  boundary.
-- **`simplicity-core` `0.1.0`** (imported as `simplicity_core`) — `no_std`, zero-allocation engine
-  formally verified against a single pure-`Init` Lean 4 specification. Authoritative extraction
-  roots live in [`flake.nix`](flake.nix).
+| Crate | Import as | Use it for |
+| --- | --- | --- |
+| [`rust4simplicity` 0.10.0](rust/crates/simplicity/README.md) | `simplicity` | High-level program construction, policies, and Bitcoin and Elements environments |
+| [`simplicity-core` 0.1.0](rust/crates/core/README.md) | `simplicity_core` | A dependency-free, `no_std` engine that uses caller-provided storage |
 
-## Quick Start
+Both crates forbid unsafe Rust. Lean 4 proofs cover the extracted core and selected AArch64
+functions. The high-level API, including the [tail-call spend evaluator](rust/crates/simplicity/src/bit_machine/trace.rs),
+is outside the proofs.
 
-Add `rust4simplicity` to `Cargo.toml` (Rust 1.88+):
+## Quick start
+
+With Rust 1.88 or later, add this dependency to `Cargo.toml`.
 
 ```toml
 [dependencies]
 rust4simplicity = "0.10.0"
 ```
 
-Keep existing `simplicity` imports (e.g. `use simplicity::BitMachine;`). See
-[`rust/crates/simplicity/README.md`](rust/crates/simplicity/README.md) for compatibility notes,
-feature flags, and `BitMachine::exec` vs. `verify_spend`.
+Keep existing `use simplicity::...` imports. Start with the
+[one-byte example](rust/crates/simplicity/README.md#quick-example) or see
+[when to use `verify_spend`](rust/crates/simplicity/README.md#execution-and-spend-verification).
 
-## Verification Tracks
+## Verification
 
-All proofs share one pure-`Init` specification (`SimplicityCore/Spec/`). `just verify-hygiene`
-checks in a fresh Lean environment that `SimplicityCore.Spec` reaches every Spec module and imports
-only Spec and `Init`.
+Both tracks use the same [Lean specification](rust/crates/core/proofs/lean/SimplicityCore/Spec).
+The [formal guide](formal/README.md#2-trusted-computing-base) explains what each proof assumes.
 
-- **Standalone Spec** ([`rust/crates/core/proofs/spec`](rust/crates/core/proofs/spec)) —
-  zero-dependency Lean 4 (`v4.31.0`) package exposing `SimplicityCore.Spec` directly for downstream
-  consumers (e.g. `simplicity2lean`) without Aeneas, Hax, Mathlib, or LNSym.
-- **Track A (source)** ([`rust/crates/core/proofs/lean`](rust/crates/core/proofs/lean)) —
-  extracts `simplicity-core` via [Hax](https://github.com/cryspen/hax),
-  [Charon](https://github.com/AeneasVerif/charon), and
-  [Aeneas](https://github.com/AeneasVerif/aeneas) into Lean 4 (`v4.31.0`) and proves panic freedom
-  and functional refinement.
-- **Track B (AArch64 binary)** ([`rust/crates/core/proofs/lean-bin`](rust/crates/core/proofs/lean-bin)) —
-  links [`rust/crates/bin-abi`](rust/crates/bin-abi) for `aarch64-unknown-none-softfloat` into a
-  relocation-free ELF and proves **54 exported `r4s_*` + 5 internal `simplicity_core` functions**
-  (2,611 instructions) with [LNSym](https://github.com/leanprover/LNSym), Lean 4 (`v4.35.0`), and
-  `leanchecker`, removing `rustc`, LLVM, Charon, and Aeneas from the TCB of those symbols.
-
-### Verified Scope
-
-- **Core engine & jets (Track A):** SHA-256 (`hash_bytes`, `bip340_tag`), all 16 Bit Machine
-  combinators, static bounds, `node_push_core_jet`, and **368/368 Core, 428/428 Bitcoin (+60), and
-  471/471 Elements (+103) jets (100%)** — permitting overlapping/unaligned buffers, preserving
-  untouched bits, and leaving memory unchanged on failure.
-- **Merkle roots:** **TMR** commits to a type; **CMR** commits to program structure (hiding witness
-  values and `disconnect` right children); **IMR** adds witness values, witness target types, and
-  `disconnect` right children; **IHR** finalizes IMR with source/target TMRs for maximal-sharing
-  deduplication; and **AMR** commits to every node's combinator, full type annotations, and witness
-  values.
-- **Cryptography:** secp256k1 field and scalar arithmetic with kernel-checked Pratt primality
-  certificates for `p` and `n`, Fermat inversion, canonical square roots, SWU curve membership,
-  Strauss multi-scalar multiplication, and BIP-340 / `check_sig_verify` soundness.
-- **Codecs, inference, admission, and pruning:** byte-exact wire roundtrips and program assembly
-  for Core, Bitcoin, and Elements; exact 32-pass maximal-sharing check; consensus tail-call bound
-  arithmetic and visit-tracking erasure; and verified full-program pruning for **Core** programs
-  (`prune_core_program_into`, alongside generic wire/witness helpers).
-
-See [`formal/README.md`](formal/README.md) for TCB boundaries, theorem details, arithmetic
-hardenings, and Track B symbol coverage.
-
-## Layout
-
-| Path | Contents |
+| Package | What it checks |
 | --- | --- |
-| [`rust/crates/core`](rust/crates/core) | `simplicity-core` `0.1.0`: `no_std`, zero-dep, `unsafe`-free Rust engine |
-| [`rust/crates/simplicity`](rust/crates/simplicity) | `rust4simplicity` `0.10.0` (import as `simplicity`): safe Rust API (outside extraction) |
-| [`rust/crates/core/proofs/spec`](rust/crates/core/proofs/spec) | Standalone zero-dependency Lake package for `SimplicityCore.Spec` |
-| [`rust/crates/core/proofs/lean`](rust/crates/core/proofs/lean) | Track A Lake project: `Spec/`, generated `Extraction/`, handwritten `Verification/` |
-| [`rust/crates/bin-abi`](rust/crates/bin-abi) | C-ABI wrappers linked into Track B's bare-metal AArch64 ELF |
-| [`rust/crates/core/proofs/lean-bin`](rust/crates/core/proofs/lean-bin) | Track B Lake project: LNSym AArch64 machine-code proofs |
-| [`flake.nix`](flake.nix) | Nix dev shell, `hax-lean` wrapper, and authoritative extraction root list |
-| [`formal/README.md`](formal/README.md) | Architecture, TCB comparison, theorem boundaries, and audit guide |
+| [Standalone Spec](rust/crates/core/proofs/spec) | Builds and replays `SimplicityCore.Spec` with Lean 4.31 and only `Init`. Downstream projects can use it without extraction tools or proof libraries. |
+| [Track A](rust/crates/core/proofs/lean) | Proves panic freedom and agreement with the specification for Rust extracted via Hax, Charon, and Aeneas. [`flake.nix`](flake.nix) lists the extraction roots. |
+| [Track B](rust/crates/core/proofs/lean-bin) | Uses LNSym and Lean 4.35 to verify 54 exported and 5 internal functions in the linked [AArch64 binary](rust/crates/bin-abi). These proofs cover 2,611 instructions independently of the Rust compiler and extractors. |
 
-## Usage
+### Track A coverage
 
-On Apple Silicon macOS with Nix (CI runs `check` and `bin-check` on PRs and `main`):
+- All 16 Bit Machine combinators and all jets in each profile, including the 368 Core jets
+  shared by Bitcoin (428 total) and Elements (471 total).
+- SHA-256, the five Merkle roots (TMR, CMR, IMR, IHR, AMR), secp256k1 arithmetic, and BIP-340
+  signature verification.
+- Wire codecs, type inference, program assembly, static bounds, maximal sharing, consensus
+  admission, and visit tracking. Full-program pruning covers the Core profile.
+
+## Local checks
+
+Run these commands from the repository root on Apple Silicon macOS with Nix.
+CI runs the Track A and Track B checks independently on pull requests and pushes to `main`.
 
 ```sh
-nix develop --command just check       # Track A: rust-check, lean, spec-check, verify-hygiene
-nix develop --command just spec-check  # Standalone pure-Init Spec build + leanchecker replay
-nix develop --command just bin-check   # Track B: link ELF, bin-sync, LNSym proofs, audit
-nix develop --command just lean        # Track A: re-extract and build Lean only
-nix develop --command just bin-cosim   # Track B (AArch64 host): co-simulate LNSym patches
+nix develop --command just check       # Rust, Track A, standalone Spec, and proof audits
+nix develop --command just bin-check   # Relink the ELF, verify its bytes, and check Track B
+nix develop --command just spec-check  # Build and replay the standalone Spec alone
 ```
 
-`just verify-hygiene` checks for Aeneas errors, runs a Lean kernel audit over every constant in
-`SimplicityCore` (forbidding `axiom`, `opaque`, `sorryAx`, `unsafe`/`partial`, `native_decide`,
-`bv_decide`, `decide +native`, `debug.skipKernelTC`, and any axiom outside `[propext,
-Classical.choice, Quot.sound]`), enforces `Spec/` isolation, checks for orphan `.lean` modules, and
-replays `SimplicityCore` through external `leanchecker`.
+See the [audit commands](formal/README.md#6-reproducing-and-auditing-locally) for extraction,
+kernel replay, and hardware co-simulation.
 
 ## License
 
-Licensed under either of [Apache-2.0](LICENSES/Apache-2.0.txt) or
-[MIT](LICENSES/MIT.txt), at your option.
+Choose [Apache-2.0](LICENSES/Apache-2.0.txt) or [MIT](LICENSES/MIT.txt).
+See the [crate license notes](rust/crates/simplicity/README.md#license) for upstream code and fixtures.
