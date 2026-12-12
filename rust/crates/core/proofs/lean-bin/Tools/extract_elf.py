@@ -109,6 +109,10 @@ TEXT_FUNCTIONS = [
     "r4s_gej_negate",
     "r4s_ge_is_on_curve",
     "r4s_gej_double",
+    "r4s_gej_add",
+    "r4s_gej_add_ge",
+    "r4s_gej_equiv",
+    "r4s_gej_ge_equiv",
 ]
 # `simplicity_core` functions the forwarders call, proved over `text_program`: demangled name
 # -> (v0 mangled name, any crate hashes; Lean name of its `entry_*`). Nothing else (in
@@ -139,7 +143,7 @@ RODATA_OBJECTS.update({
     f"simplicity_core::jets::secp256k1_curve::abi::{name}":
         (rf"_RNvNtNtNt{_H}15simplicity_core4jets15secp256k1_curve3abi{len(name)}{name}",
          name.lower(), 32)
-    for name in ("CURVE_B", "THREE_HALVES")
+    for name in ("CURVE_B", "THREE_HALVES", "FIELD_ZERO", "FIELD_ONE")
 })
 NAMESPACE = "SimplicityBin.Program.Sha256"
 TEXT_BASE = 0x10000  # `crates/bin-abi/link.ld`
@@ -464,7 +468,7 @@ def render(text, text_bytes, rodata, rodata_bytes, funcs, objects, asm):
             close = "]" if last else ","
             lines.append(f"{open_}({addr:#x}#64, {word:#010x}#32){close}  -- {asm[addr]}")
     # Looking up late instructions in the whole linked program exceeds the default budget.
-    lines += ["", "set_option maxHeartbeats 500000 in", "#genStepEqTheorems text_program", ""]
+    lines += ["", "set_option maxHeartbeats 800000 in", "#genStepEqTheorems text_program", ""]
     lines.append("/-- Linked address of `.text`. -/")
     lines.append(f"def text_base : BitVec 64 := {text['addr']:#x}#64")
     lines.append("")

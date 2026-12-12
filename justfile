@@ -300,6 +300,8 @@ bin-build:
     fi
     "$tools/llvm-nm" -n --defined-only {{ bin_elf }} | grep ' T '
 
+alias bin-gen := bin-extract
+
 # Regenerate the committed Lean program from the linked ELF.
 bin-extract: bin-build
     #!/usr/bin/env bash
@@ -521,7 +523,16 @@ bin-check: bin-sync bin-setup
                 ``SimplicityBin.Secp256k1Curve.r4s_gej_is_infinity_pre_satisfiable,
                 ``SimplicityBin.Secp256k1Curve.r4s_gej_negate_pre_satisfiable,
                 ``SimplicityBin.Secp256k1Curve.r4s_ge_is_on_curve_pre_satisfiable,
-                ``SimplicityBin.Secp256k1Curve.r4s_gej_double_pre_satisfiable] do
+                ``SimplicityBin.Secp256k1Curve.r4s_gej_double_pre_satisfiable,
+                ``SimplicityBin.Secp256k1Add.r4s_gej_add_correct,
+                ``SimplicityBin.Secp256k1Add.r4s_gej_add_ge_correct,
+                ``SimplicityBin.Secp256k1Add.r4s_gej_equiv_correct,
+                ``SimplicityBin.Secp256k1Add.r4s_gej_ge_equiv_correct,
+                ``SimplicityBin.Secp256k1Add.r4s_gej_add_pre_satisfiable,
+                ``SimplicityBin.Secp256k1Add.r4s_gej_add_ge_pre_satisfiable,
+                ``SimplicityBin.Secp256k1Add.r4s_gej_equiv_pre_satisfiable,
+                ``SimplicityBin.Secp256k1Add.r4s_gej_ge_equiv_pre_satisfiable,
+                ``SimplicityBin.Secp256k1Add.all_branches] do
         unless env.contains c do
           throwError "missing Track B theorem {c}"
         IO.println s!"{c}: {← collectAxioms c}"

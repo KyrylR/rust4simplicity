@@ -250,14 +250,15 @@ complementary verification tracks:
   `CoreModels`, `rustc`, and LLVM from the TCB of every proved symbol. It
   covers `sha256`, the `merkle` root constructors, `types` width and padding
   arithmetic, eleven core jet exports, the cell accessors, the analysis
-  totals, eleven secp256k1 field and scalar primitives and four curve jets.
+  totals, eleven secp256k1 field and scalar primitives and eight curve exports.
   The full analysis traversal and `bit_machine::exec_into` remain outside
   the binary proofs.
   - `rust/crates/bin-abi/`: a `no_std` crate of logic-free `extern "C"`
     forwarders (`r4s_*`) over `simplicity-core`. Its `Linked` instance of
     `sha256::Compress` makes `simplicity-core`'s in-place hash helpers reach
-    the proved `r4s_sha256_compress` by `bl`. Its `secp256k1::Field` implementation
-    likewise routes the curve formulas through the proved field exports.
+    the proved `r4s_sha256_compress` by `bl`. Its `secp256k1::Field` and
+    `secp256k1::Curve` implementations route the shared curve formulas
+    through the proved field and point exports.
     The ABI crate is outside the extraction roots.
   - `just bin-build`: builds it as a `staticlib` for
     `aarch64-unknown-none-softfloat` with the pinned nightly and
@@ -312,16 +313,16 @@ complementary verification tracks:
     matched by mangled name)
     tile `.text` exactly. Every other symbol is allowlisted by type too:
     `STT_FILE`, the local `$x`/`$d` mapping symbols (`$x` only in `.text`),
-    the six Merkle IVs and two curve constants (`STT_OBJECT`, 32 bytes each,
+    the six Merkle IVs and four curve constants (`STT_OBJECT`, 32 bytes each,
     word-aligned in `.rodata`). Any other symbol, including an `STT_NOTYPE` or
     `STT_GNU_IFUNC` function, fails the extraction. It emits each function's
     entry and each static object's address as a named constant (`entry_r4s_*`,
     `entry_compress_2x32_into`, …, `iv_tmr_sum`, …), which the theorems use
     instead of literal addresses. Standalone leaves get one `Program` each.
-    Callers and their callees use `text_program`, all of `.text` (2,326 instructions),
+    Callers and their callees use `text_program`, all of `.text` (2,611 instructions),
     so a `bl` lands in the same program. It copies the raw bytes of
     `.rodata` (the SHA-256 round constants `K`, six Merkle IVs, the field
-    representative of 3/2 and the curve coefficient 7) as `rodata` at
+    representatives of 0, 1 and 3/2, and the curve coefficient 7) as `rodata` at
     `rodata_base`. Preconditions use the generated section extents
     `text_base`, `text_size` and `rodata_size`. Section
     types are an allowlist: only `SHT_NULL` (section 0), `SHT_PROGBITS`,
@@ -530,11 +531,36 @@ complementary verification tracks:
     | `r4s_gej_double` | 92 | 74 for Z ≡ 0, otherwise 4,260 | 544 |
 
     The proofs track live coordinates, temporary field values and saved
-    registers across each `bl` and tail call. They check both curve constants
-    against the linked bytes. Doubling at infinity also refines the constant
+    registers across each `bl` and tail call. They check 3/2 and 7 against the
+    linked bytes. Doubling at infinity also refines the constant
     `gejInfinity` jet. All paths preserve the input, both image regions,
     `x18`–`x30`, `sp`, vector registers and memory outside the stack bound
     and any output. Each contract has a witness for arbitrary input limbs.
+  - `SimplicityBin/Secp256k1Add.lean` proves addition and equivalence for
+    arbitrary coordinate limbs, including unreduced and off-curve inputs.
+    The input pointers in `x0` and `x1` address disjoint points. Both writers
+    store the Z ratio followed by X, Y and Z through `x2`. The proof matches
+    all four words to `Secp.addEx` and the triple to the typed `gejAdd` jet.
+    Mixed addition lifts the affine point to Z = 1 and calls the same writer.
+    It refines both `gejGeAddEx` and `gejGeAdd`. The predicates return the
+    `gejEquiv` or `gejGeEquiv` bit in `x0` by testing the Z of −P + Q.
+
+    The step counts include all calls. Columns describe the branch in the
+    inner addition, so for equivalence the left operand is −P. An affine
+    right operand cannot take the right-infinity branch.
+
+    | Export | Instructions | Left ∞ | Right ∞ | Double | Cancel | General | Stack bound (bytes) |
+    | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+    | `r4s_gej_add` | 208 | 266 | 318 | 8,395 | 4,283 | 8,513 | 1,360 |
+    | `r4s_gej_add_ge` | 27 | 434 | — | 8,563 | 4,451 | 8,681 | 1,504 |
+    | `r4s_gej_equiv` | 25 | 559 | 611 | 8,688 | 4,576 | 8,806 | 1,616 |
+    | `r4s_gej_ge_equiv` | 25 | 727 | — | 8,856 | 4,744 | 8,974 | 1,760 |
+
+    The proofs check the linked field constants 0 and 1 and compose the
+    field, doubling, negation and addition contracts. They preserve the
+    inputs, both image regions, `x18`–`x30`, `sp`, vector registers and all
+    memory outside the stack bound and any output. Each entry has a witness
+    for arbitrary input limbs. `all_branches` exhibits each reachable path.
   - `just bin-check`: `bin-sync`, then patches LNSym idempotently, runs `lake
     build --wfail`, and replays every `SimplicityBin.*` and `Spec` declaration
     through the kernel from its `.olean` with `lake env leanchecker`. It builds
@@ -591,7 +617,7 @@ complementary verification tracks:
   existing `jets::secp256k1_arith` functions. Bare-metal inlining keeps the
   array operations in the leaf bodies without calls to memory routines.
   In `jets/secp256k1_curve.rs` the extracted jets and the linked ABI share
-  formula macros. Only the ABI instantiation uses the field-call trait.
+  formula macros. Only the ABI instantiation uses the field and curve traits.
   The store threshold keeps the 96-byte infinity result inline as twelve
   paired stores.
 

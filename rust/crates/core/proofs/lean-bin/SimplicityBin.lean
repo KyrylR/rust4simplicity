@@ -17,3 +17,4 @@ import SimplicityBin.BitMachinePrims
 import SimplicityBin.Secp256k1Arith
 import SimplicityBin.Secp256k1Mul
 import SimplicityBin.Secp256k1Curve
+import SimplicityBin.Secp256k1Add

@@ -45,8 +45,8 @@ fn scale_xy((x, y): Affine, c: U) -> Affine {
     if equal(c, ONE) {
         return (x, y);
     }
-    let c2 = sq(c);
-    (mul(x, c2), mul(y, mul(c2, c)))
+    // Scale the two numerators by the square and cube, respectively.
+    formula::scale!(x, y, c, sq, mul)
 }
 
 fn normalize(Jacobian(xy, z): Jacobian) -> Option<Affine> {
@@ -78,30 +78,30 @@ fn double(Jacobian((x, y), z): Jacobian) -> Jacobian {
 fn add_ex(a: Jacobian, b: Jacobian) -> (U, Jacobian) {
     let Jacobian(left, z1) = a;
     let Jacobian(right, z2) = b;
-    if equal(z1, ZERO) {
-        return (ZERO, b);
+    formula::add_ex! {
+        // The two scale factors cross over. This gives both points the
+        // denominator z1 * z2 without taking either inverse.
+        z1, z2;
+        scale_xy(left, z2),
+        scale_xy(right, z1);
+        (equal, sub, sq, mul, add);
+
+        // Preserve all coordinates of the other operand, including
+        // noncanonical representations of infinity.
+        (ZERO, b),
+        (ONE, a);
+
+        // Equal scaled X coordinates. Doubling keeps the original
+        // left scale, while cancellation clears every coordinate.
+        (left.1, double(a)),
+        (ZERO, INFINITY);
+
+        // General addition. Supply the final operations separately so
+        // the linked implementation can write each coordinate in place.
+        // X is also used in Y, and the ratio is used in Z.
+        (sub, sub, mul, mul);
+        Jacobian
     }
-    if equal(z2, ZERO) {
-        return (ONE, a);
-    }
-    let (u, s) = scale_xy(left, z2);
-    let (v, t) = scale_xy(right, z1);
-    let h = sub(v, u, P);
-    let i = sub(s, t, P);
-    if equal(h, ZERO) {
-        return if equal(i, ZERO) {
-            (left.1, double(a))
-        } else {
-            (ZERO, INFINITY)
-        };
-    }
-    let h2 = sq(h);
-    let h3 = mul(h2, h);
-    let q = mul(u, h2);
-    let x = sub(sq(i), add(h3, add(q, q)), P);
-    let y = sub(mul(sub(x, q, P), i), mul(s, h3), P);
-    let ratio = mul(h, z2);
-    (ratio, Jacobian((x, y), mul(z1, ratio)))
 }
 
 fn mixed_add(a: Jacobian, b: Affine) -> Jacobian {
@@ -109,8 +109,8 @@ fn mixed_add(a: Jacobian, b: Affine) -> Jacobian {
 }
 
 fn equiv(Jacobian(xy, z): Jacobian, b: Jacobian) -> bool {
-    let (_, Jacobian(_, sum_z)) = add_ex(Jacobian(negate(xy), z), b);
-    equal(sum_z, ZERO)
+    let neg = Jacobian(negate(xy), z);
+    formula::equiv!(neg, b, add_ex, (_, Jacobian(_, sum_z)), sum_z, equal)
 }
 
 // Round k*g / 2^384 to the nearest integer, including the carry at bit 383.
@@ -636,13 +636,55 @@ mod formula {
             )
         }};
     }
-    pub(super) use {double, negate, on_curve, three_halves};
+    macro_rules! scale {
+        ($x:expr, $y:expr, $c:expr, $sq:path, $mul:path) => {{
+            let c2 = $sq($c);
+            ($mul($x, c2), $mul($y, $mul(c2, $c)))
+        }};
+    }
+    macro_rules! add_ex {
+        ($z1:expr, $z2:expr; $left:expr, $right:expr;
+         ($eq:path, $sub:path, $sq:path, $mul:path, $add:path);
+         $first:expr, $second:expr; $same:expr, $opposite:expr;
+         ($write_x:path, $write_y:path, $write_r:path, $write_z:path);
+         $point:path) => {{
+            if $eq($z1, ZERO) {
+                return $first;
+            }
+            if $eq($z2, ZERO) {
+                return $second;
+            }
+            let (u, s) = $left;
+            let (v, t) = $right;
+            let h = $sub(v, u, P);
+            let i = $sub(s, t, P);
+            if $eq(h, ZERO) {
+                return if $eq(i, ZERO) { $same } else { $opposite };
+            }
+            let h2 = $sq(h);
+            let h3 = $mul(h2, h);
+            let q = $mul(u, h2);
+            let x = $write_x($sq(i), $add(h3, $add(q, q)), P);
+            let y = $write_y($mul($sub(x, q, P), i), $mul(s, h3), P);
+            let ratio = $write_r(h, $z2);
+            (ratio, $point((x, y), $write_z($z1, ratio)))
+        }};
+    }
+    macro_rules! equiv {
+        ($neg:expr, $b:expr, $add:path, $result:pat, $z:expr, $eq:path) => {{
+            let $result = $add($neg, $b);
+            $eq($z, ZERO)
+        }};
+    }
+    pub(super) use {add_ex, double, equiv, negate, on_curve, scale, three_halves};
 }
 
 #[cfg(not(hax))]
 pub mod abi {
     use super::*;
 
+    static FIELD_ZERO: U = ZERO;
+    static FIELD_ONE: U = ONE;
     static CURVE_B: U = SEVEN;
     static THREE_HALVES: U = formula::three_halves!();
 
@@ -701,5 +743,84 @@ pub mod abi {
             (F::mul, F::sq, F::add, F::neg);
             (write_x, write_y, write_z, done)
         }
+    }
+
+    pub trait Curve: Field {
+        fn double(a: &[U; 3], out: &mut [U; 3]);
+        fn negate(a: &[U; 3], out: &mut [U; 3]);
+        fn sum(a: &[U; 3], b: &[U; 3], out: &mut [U; 4]);
+        fn mixed(a: &[U; 3], b: &[U; 2], out: &mut [U; 4]);
+    }
+
+    #[inline(always)]
+    fn copy<F: Field>(r: &U, b: &[U; 3], out: &mut [U; 4]) {
+        F::normalize(r, &mut out[0]);
+        F::normalize(&b[0], &mut out[1]);
+        F::normalize(&b[1], &mut out[2]);
+        F::normalize(&b[2], &mut out[3]);
+    }
+
+    #[inline(always)]
+    pub fn gej_add<F: Curve>(a: &[U; 3], b: &[U; 3], out: &mut [U; 4]) {
+        let zero = |x, _| F::is_zero(&x);
+        let sub = |x, y, _| F::add(x, F::neg(y));
+        let [r, x, y, z] = out;
+        let mut write_x = |a, b, _| {
+            F::add_into(&a, &F::neg(b), x);
+            *x
+        };
+        let mut write_y = |a, b, _| F::add_into(&a, &F::neg(b), y);
+        let write_r = |a, b| {
+            let ratio = r;
+            F::mul_into(&a, &b, ratio);
+            &*ratio
+        };
+        let mut write_z = |a, b| F::mul_into(&a, b, z);
+        let done = |_, _| ();
+        let _ = formula::add_ex! {
+            a[2], b[2];
+            // Multiplication reduces the coordinates even at scale one.
+            formula::scale!(a[0], a[1], b[2], F::sq, F::mul),
+            formula::scale!(b[0], b[1], a[2], F::sq, F::mul);
+            (zero, sub, F::sq, F::mul, F::add);
+            copy::<F>(&FIELD_ZERO, b, out), copy::<F>(&FIELD_ONE, a, out);
+            {
+                let [ratio, point @ ..] = out;
+                F::double(a, point);
+                F::normalize(&a[1], ratio);
+            },
+            {
+                let [ratio, x, y, z] = out;
+                F::normalize(&FIELD_ZERO, ratio);
+                F::normalize(ratio, x);
+                F::normalize(ratio, y);
+                F::normalize(ratio, z);
+            };
+            (write_x, write_y, write_r, write_z);
+            done
+        };
+    }
+
+    #[inline(always)]
+    pub fn gej_add_ge<F: Curve>(a: &[U; 3], b: &[U; 2], out: &mut [U; 4]) {
+        let mut q = [ZERO; 3];
+        F::normalize(&b[0], &mut q[0]);
+        F::normalize(&b[1], &mut q[1]);
+        F::normalize(&FIELD_ONE, &mut q[2]);
+        F::sum(a, &q, out);
+    }
+
+    #[inline(always)]
+    pub fn gej_equiv<F: Curve, const N: usize>(
+        a: &[U; 3],
+        b: &[U; N],
+        sum: fn(&[U; 3], &[U; N], &mut [U; 4]),
+    ) -> bool {
+        let mut neg = [ZERO; 3];
+        F::negate(a, &mut neg);
+        let mut out = [ZERO; 4];
+        let mut add = |x, y| sum(x, y, &mut out);
+        let zero = |x, _| F::is_zero(x);
+        formula::equiv!(&neg, b, add, (), &out[3], zero)
     }
 }

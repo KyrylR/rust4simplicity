@@ -1233,7 +1233,7 @@ index 15ef22f..5b6c10d 100644
 +----------------------------------------------------------------------
 +
 +/-- A random `size` and `opc` of a load or store that `supported_reg_imm`
-+admits, for a GPR (`SIMD? = false`) or a SIMD&FP register (`SIMD? = true`). -/
++accepts, for a GPR (`SIMD? = false`) or a SIMD&FP register (`SIMD? = true`). -/
 +partial def supported_reg_imm.rand (SIMD? : Bool) :
 +  Cosim.CosimM (BitVec 2 × BitVec 2) := do
 +  let size ← BitVec.rand 2

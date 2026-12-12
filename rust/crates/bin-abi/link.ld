@@ -30,10 +30,16 @@ SECTIONS {
     *(.text.r4s_fe_negate) *(.text.r4s_fe_normalize)
     *(SORT_BY_NAME(.text.r4s_scalar_*))
     *(.text.r4s_fe_multiply) *(.text.r4s_fe_square)
+    *(.text.r4s_ge_is_on_curve) *(.text.r4s_gej_double)
+    *(.text.r4s_gej_is_infinity) *(.text.r4s_gej_negate)
     *(.text .text.*)
   } :text
   . = 0x20000;
   /* The SHA-256 `K` table (an anonymous constant) first in `.rodata`. */
-  .rodata : { *(.rodata..Lanon.*) *(.rodata.*6merkle*2IV) *(.rodata .rodata.*) } :rodata
+  .rodata : {
+    *(.rodata..Lanon.*) *(.rodata.*6merkle*2IV)
+    *(.rodata.*3abi12THREE_HALVES) *(.rodata.*3abi7CURVE_B)
+    *(.rodata .rodata.*)
+  } :rodata
   /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) *(.ARM.*) *(.debug*) }
 }

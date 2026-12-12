@@ -543,6 +543,7 @@ pub extern "C" fn r4s_gej_is_infinity(a: &[[u32; 8]; 3]) -> u32 {
 
 /// Negate a Jacobian point, reducing all three coordinates.
 #[unsafe(no_mangle)]
+#[inline(never)]
 pub extern "C" fn r4s_gej_negate(a: &[[u32; 8]; 3], out: &mut [[u32; 8]; 3]) {
     secp::gej_negate::<Linked>(a, out)
 }
@@ -555,8 +556,65 @@ pub extern "C" fn r4s_ge_is_on_curve(a: &[[u32; 8]; 2]) -> u32 {
 
 /// Double a Jacobian point in the jet's observable coordinate system.
 #[unsafe(no_mangle)]
+#[inline(never)]
 pub extern "C" fn r4s_gej_double(a: &[[u32; 8]; 3], out: &mut [[u32; 8]; 3]) {
     secp::gej_double::<Linked>(a, out)
+}
+
+impl secp::Curve for Linked {
+    #[inline(always)]
+    fn double(a: &[Fe; 3], out: &mut [Fe; 3]) {
+        r4s_gej_double(a, out)
+    }
+
+    #[inline(always)]
+    fn negate(a: &[Fe; 3], out: &mut [Fe; 3]) {
+        r4s_gej_negate(a, out)
+    }
+
+    #[inline(always)]
+    fn sum(a: &[Fe; 3], b: &[Fe; 3], out: &mut [Fe; 4]) {
+        r4s_gej_add(a, b, out)
+    }
+
+    #[inline(always)]
+    fn mixed(a: &[Fe; 3], b: &[Fe; 2], out: &mut [Fe; 4]) {
+        r4s_gej_add_ge(a, b, out)
+    }
+}
+
+/// Add two Jacobian points. The output is the Z ratio followed by X, Y, Z.
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn r4s_gej_add(a: &[Fe; 3], b: &[Fe; 3], out: &mut [Fe; 4]) {
+    secp::gej_add::<Linked>(a, b, out)
+}
+
+/// Add an affine point. The output is the Z ratio followed by X, Y, Z.
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn r4s_gej_add_ge(a: &[Fe; 3], b: &[Fe; 2], out: &mut [Fe; 4]) {
+    secp::gej_add_ge::<Linked>(a, b, out)
+}
+
+/// Test Jacobian equivalence, returning zero or one.
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_gej_equiv(a: &[Fe; 3], b: &[Fe; 3]) -> u32 {
+    u32::from(secp::gej_equiv::<Linked, 3>(
+        a,
+        b,
+        <Linked as secp::Curve>::sum,
+    ))
+}
+
+/// Test Jacobian-affine equivalence, returning zero or one.
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_gej_ge_equiv(a: &[Fe; 3], b: &[Fe; 2]) -> u32 {
+    u32::from(secp::gej_equiv::<Linked, 2>(
+        a,
+        b,
+        <Linked as secp::Curve>::mixed,
+    ))
 }
 
 #[cfg(test)]
@@ -652,8 +710,8 @@ mod tests {
     #[test]
     fn curve_exports_match_core_jets() {
         // The jet reads big-endian frames, the ABI takes least significant limbs first.
-        fn frame(point: &[[u32; 8]; 3]) -> [u8; 96] {
-            let mut bytes = [0; 96];
+        fn frame(point: &[Fe]) -> Vec<u8> {
+            let mut bytes = vec![0; point.len() * 32];
             for (dst, word) in bytes
                 .as_chunks_mut::<4>()
                 .0
@@ -706,6 +764,60 @@ mod tests {
                 let mut cells = frame(&a);
                 assert_eq!(jet::exec_core_jet(id, &mut cells, 0, 0), Ok(768));
                 assert_eq!(frame(&out), cells);
+            }
+        }
+
+        let mut minus_g = [zero; 3];
+        let g = [gx, gy, one];
+        r4s_gej_negate(&g, &mut minus_g);
+        let mut twice_g = [zero; 3];
+        r4s_gej_double(&g, &mut twice_g);
+        let two = [2, 0, 0, 0, 0, 0, 0, 0];
+        let mut scaled = [zero, zero, two];
+        r4s_fe_multiply(&gx, &[4, 0, 0, 0, 0, 0, 0, 0], &mut scaled[0]);
+        r4s_fe_multiply(&gy, &[8, 0, 0, 0, 0, 0, 0, 0], &mut scaled[1]);
+        let mut p1 = p;
+        p1[0] += 1;
+        for (a, b) in [
+            ([max, gy, p], g),
+            (g, [max, gy, p]),
+            ([one, gy, p], [max, gx, zero]),
+            (g, g),
+            (g, minus_g),
+            (scaled, g),
+            (g, scaled),
+            (scaled, minus_g),
+            (twice_g, g),
+            (g, twice_g),
+            ([max; 3], [p1, max, p1]),
+            ([p1, p, p1], [one, zero, one]),
+        ] {
+            let q = [b[0], b[1]];
+            let input = [frame(&a), frame(&b)].concat();
+            let mut full = [max; 4];
+            let mut mixed = [max; 4];
+            r4s_gej_add(&a, &b, &mut full);
+            r4s_gej_add_ge(&a, &q, &mut mixed);
+            for (id, len, expected) in [
+                (jet::JET_GEJ_ADD, 192, &full[1..]),
+                (jet::JET_GEJ_GE_ADD, 160, &mixed[1..]),
+                (jet::JET_GEJ_GE_ADD_EX, 160, &mixed[..]),
+            ] {
+                let mut cells = input[..len].to_vec();
+                let bits = (expected.len() * 256) as u32;
+                assert_eq!(jet::exec_core_jet(id, &mut cells, 0, 0), Ok(bits));
+                assert_eq!(frame(expected), &cells[..expected.len() * 32]);
+            }
+            for (id, len, bit) in [
+                (jet::JET_GEJ_EQUIV, 192, r4s_gej_equiv(&a, &b)),
+                (jet::JET_GEJ_GE_EQUIV, 160, r4s_gej_ge_equiv(&a, &q)),
+            ] {
+                let mut cells = input[..len].to_vec();
+                assert_eq!(jet::exec_core_jet(id, &mut cells, 0, 0), Ok(1));
+                assert_eq!(bit, u32::from(cells[0] >> 7));
+            }
+            if b[2] == one {
+                assert_eq!(full, mixed);
             }
         }
     }
