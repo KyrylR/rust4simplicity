@@ -77,7 +77,7 @@ pub fn encode_program<N: node::Marker>(
     encode_wire(&Wire::from_program(program)?, w)
 }
 
-pub(crate) fn encode_wire(wire: &Wire, w: &mut BitWriter<&mut dyn io::Write>) -> io::Result<usize> {
+fn encode_wire(wire: &Wire, w: &mut BitWriter<&mut dyn io::Write>) -> io::Result<usize> {
     let mut bytes = vec![0; wire.data.len() + wire.hidden.len() * 32 + wire.rows.len() * 2 + 8];
     let len = loop {
         match codec::encode_profile(

@@ -22,6 +22,7 @@ pub(super) fn prune<JE: JetEnvironment, T: PruneTracker>(
     // execute its maximally-shared representatives in one traversal.
     let (wire, a) = Arena::from_wire::<JE::Jet>(program)?;
     machine.execute_arena(program, &a, env, tracker, true)?;
+    let wire = wire.ok_or(PruningFailed)?;
     let mask: Vec<_> = a
         .source
         .iter()

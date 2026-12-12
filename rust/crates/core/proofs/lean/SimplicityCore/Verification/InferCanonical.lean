@@ -99,8 +99,15 @@ seed_kinds seed1_kind => infer.seed_loop1 infer.seed_loop1.body
 seed_kinds seed2_kind => infer.seed_loop2 infer.seed_loop2.body
 
 @[local step] theorem seed_kind (h : Kinds vs) : infer.seed vs ⦃ Kinds ⦄ := by unfold infer.seed; kind_steps
-@[local step] private theorem link_kind (h : Kinds vs) (a b : infer.Var) (ha : a.kind.val ≤ 3) (hb : b.kind.val ≤ 3) : infer.link vs a b ⦃ Kinds ⦄ := by unfold infer.link; kind_steps
-@[local step] private theorem merge_kind (h : Kinds vs) (x y b : Std.U32) (hk : k.val ≤ 3) : infer.merge vs x y k b ⦃ fun p => Kinds p.2 ⦄ := by unfold infer.merge; kind_steps
+
+@[local step] private theorem link_kind (h : Kinds vs) (a b : infer.Var)
+    (ha : a.kind.val ≤ 3) (hb : b.kind.val ≤ 3) :
+    infer.link vs a b ⦃ Kinds ⦄ := by
+  unfold infer.link; kind_steps
+
+@[local step] private theorem merge_kind (h : Kinds vs) (x y b : Std.U32) (hk : k.val ≤ 3) :
+    infer.merge vs x y k b ⦃ fun p => Kinds p.2 ⦄ := by
+  unfold infer.merge; kind_steps
 
 @[local step] private theorem equation_loop_kind (h : Kinds vs) (x y b steps sp : Std.U32) (hk : k.val ≤ 3) :
     infer.equation_loop vs ws x y k b steps sp ⦃ fun p => Kinds p.2.1 ⦄ := by
@@ -111,9 +118,17 @@ seed_kinds seed2_kind => infer.seed_loop2 infer.seed_loop2.body
     all_goals exact ⟨by assumption, by unfold infer.FREE; decide, by omega⟩
   · exact ⟨h, hk⟩
 
-@[local step] private theorem equation_kind (h : Kinds vs) (x y b : Std.U32) (hk : k.val ≤ 3) : infer.equation vs ws x y k b ⦃ fun p => Kinds p.2.1 ⦄ := by unfold infer.equation; wire_steps
-@[local step] private theorem bind_shape_kind (h : Kinds vs) (dst tmp : Std.U32) (shape : Std.U16) : infer.bind_shape vs dst tmp shape ⦃ Kinds ⦄ := by rcases shape with ⟨_⟩; unfold infer.bind_shape; kind_steps
-@[local step] private theorem constrain_kind (profile : codec.Profile) (h : Kinds vs) (i : Std.U32) (n : codec.WireNode) : infer.constrain profile vs ws wire i n ⦃ fun p => Kinds p.2.1 ⦄ := by unfold infer.constrain; kind_steps
+@[local step] private theorem equation_kind (h : Kinds vs) (x y b : Std.U32) (hk : k.val ≤ 3) :
+    infer.equation vs ws x y k b ⦃ fun p => Kinds p.2.1 ⦄ := by
+  unfold infer.equation; wire_steps
+
+@[local step] private theorem bind_shape_kind (h : Kinds vs) (dst tmp : Std.U32) (shape : Std.U16) :
+    infer.bind_shape vs dst tmp shape ⦃ Kinds ⦄ := by
+  rcases shape with ⟨_⟩; unfold infer.bind_shape; kind_steps
+
+@[local step] private theorem constrain_kind (profile : codec.Profile) (h : Kinds vs) (i : Std.U32) (n : codec.WireNode) :
+    infer.constrain profile vs ws wire i n ⦃ fun p => Kinds p.2.1 ⦄ := by
+  unfold infer.constrain; kind_steps
 
 @[local step] theorem constraints_kind (profile : codec.Profile) (h : Kinds vs) (count left : Std.U32) :
     infer.infer_types_for_loop0 profile wire count vs ws left ⦃ fun p => Kinds p.1 ⦄ := by

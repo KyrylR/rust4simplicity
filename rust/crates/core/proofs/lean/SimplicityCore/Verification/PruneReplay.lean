@@ -1,9 +1,7 @@
 /- End-to-end replay, CMR preservation, and coverage soundness for pruned programs. -/
 import SimplicityCore.Verification.WireSharing
 import SimplicityCore.Verification.TrackedBitMachine
-import SimplicityCore.Verification.AdmissionFold
 import SimplicityCore.Verification.CodecDecode
-import SimplicityCore.Verification.InferBuild
 import SimplicityCore.Verification.Prune
 
 open CoreModels Aeneas

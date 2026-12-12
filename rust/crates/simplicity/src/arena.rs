@@ -196,16 +196,28 @@ impl<'a> Arena<'a> {
     /// Build both the wire table and the maximally-shared arena in one traversal.
     pub fn from_wire<J: jet::Jet>(
         program: &'a RedeemNode,
-    ) -> Result<(crate::encode::Wire, Self), ExecutionError> {
+    ) -> Result<(Option<crate::encode::Wire>, Self), ExecutionError> {
         let mut types = Types::default();
         let mut a = Self::default();
-        let wire = crate::encode::Wire::from_program_with(
+        let wire = match crate::encode::Wire::from_program_with(
             program,
             || ExecutionError::PruningFailed,
             |p, left, right| a.push_node::<J>(&mut types, p, left, right),
-        )?;
+        ) {
+            Ok(wire) => wire,
+            // Fail entropy shares the wire's word buffer. Its offsets can overflow
+            // even when the arena fits. Execution errors still take precedence.
+            Err(ExecutionError::PruningFailed) => {
+                drop((types, a));
+                return Ok((
+                    None,
+                    Self::new::<J>(program, crate::dag::MaxSharing::default())?,
+                ));
+            }
+            Err(e) => return Err(e),
+        };
         a.types = types.rows;
-        Ok((wire, a))
+        Ok((Some(wire), a))
     }
 
     /// Re-infer the wire program at the spend boundary so core checks roots and concrete types.
@@ -213,15 +225,22 @@ impl<'a> Arena<'a> {
     pub fn spend<J: jet::Jet>(program: &'a RedeemNode) -> Result<Self, crate::SpendError> {
         use crate::SpendError::InvalidProgram;
         use simplicity_core::{codec, infer};
-        let mut source = Vec::new();
+        let mut source = Some(Vec::new());
         let wire = crate::encode::Wire::from_program_with(
             program,
             || InvalidProgram,
             |p, _, _| {
-                source
-                    .try_reserve(1)
-                    .map_err(|_| crate::SpendError::ExecMemory)?;
-                source.push(p);
+                // Wire validity and the DAG limit take precedence over allocation errors.
+                if let Some(nodes) = &mut source {
+                    if nodes.len() == codec::DAG_LEN_MAX as usize {
+                        return Err(InvalidProgram);
+                    }
+                    if nodes.try_reserve(1).is_ok() {
+                        nodes.push(p);
+                    } else {
+                        source = None;
+                    }
+                }
                 Ok(())
             },
         )?;
@@ -229,6 +248,7 @@ impl<'a> Arena<'a> {
         if n > codec::DAG_LEN_MAX as usize {
             return Err(InvalidProgram);
         }
+        let source = source.ok_or(crate::SpendError::ExecMemory)?;
         let mut witness_width = 0;
         for &p in &source {
             match p.inner() {
@@ -352,8 +372,55 @@ fn witness_width_checks_before_allocation() {
     ));
 }
 
+#[cfg(feature = "bitcoin")]
 #[test]
-fn from_wire_matches_max_sharing_arena() {
+fn mixed_jet_error_precedence() {
+    use crate::node::{ConstructNode, CoreConstructible as _, redeem_data};
+    use crate::types::{Context, FinalArrow};
+    use std::sync::Arc;
+
+    // Construct each family separately because type inference rejects mixed jets.
+    let jet = |j: &dyn jet::Jet| {
+        Context::with_context(|ctx| {
+            Arc::<ConstructNode>::jet(&ctx, j)
+                .finalize_unpruned()
+                .unwrap()
+        })
+    };
+    let inner = Inner::Comp(jet(&jet::Core::Complement1), jet(&jet::Bitcoin::Verify));
+    let arrow = FinalArrow {
+        source: Final::u1(),
+        target: Final::unit(),
+    };
+    let data = redeem_data(arrow, inner.as_ref());
+    let program = RedeemNode::from_parts(inner, data);
+    assert!(matches!(
+        Arena::spend::<jet::Core>(&program),
+        Err(crate::SpendError::InvalidProgram)
+    ));
+    assert!(matches!(
+        Arena::from_wire::<jet::Core>(&program),
+        Err(ExecutionError::JetTypeMismatch)
+    ));
+}
+
+#[cfg(feature = "bitcoin")]
+#[test]
+fn spend_rechecks_cached_roots() {
+    let arrow = crate::types::FinalArrow {
+        source: Final::unit(),
+        target: Final::unit(),
+    };
+    let data = crate::node::redeem_data(arrow, Inner::Iden);
+    let program = RedeemNode::from_parts(Inner::Unit, data);
+    assert!(matches!(
+        Arena::spend::<jet::Bitcoin>(&program),
+        Err(crate::SpendError::InvalidProgram)
+    ));
+}
+
+#[test]
+fn wire_matches_max_sharing_arena_and_two_pass_encoding() {
     use crate::node::{
         ConstructNode, CoreConstructible as _, DisconnectConstructible as _,
         WitnessConstructible as _,
@@ -372,10 +439,14 @@ fn from_wire_matches_max_sharing_arena() {
             &N::jet(&ctx, &jet::Core::Add32),
         )
         .unwrap();
-        let al = N::assertl(&N::take(&u), Cmr::from_byte_array([1; 32])).unwrap();
-        let ar = N::assertr(Cmr::from_byte_array([2; 32]), &N::drop_(&u)).unwrap();
-        let disc =
-            N::disconnect(&N::pair(&N::unit(&ctx), &N::unit(&ctx)).unwrap(), &Some(u)).unwrap();
+        let hidden = Cmr::from_byte_array([1; 32]);
+        let al = N::assertl(&N::take(&u), hidden).unwrap();
+        let ar = N::assertr(hidden, &N::drop_(&u)).unwrap();
+        let disc = N::disconnect(
+            &N::pair(&N::unit(&ctx), &N::unit(&ctx)).unwrap(),
+            &Some(u.clone()),
+        )
+        .unwrap();
         let branches = N::pair(
             &N::comp(
                 &N::pair(&N::injl(&N::unit(&ctx)), &N::unit(&ctx)).unwrap(),
@@ -394,12 +465,18 @@ fn from_wire_matches_max_sharing_arena() {
             &N::pair(&disc, &fail).unwrap(),
         )
         .unwrap();
-        N::comp(&top, &N::unit(&ctx))
+        let bit = N::witness(&ctx, Some(Value::u1(1)));
+        let check = N::comp(&bit, &N::jet(&ctx, &jet::Core::Verify)).unwrap();
+        let case = N::case(&N::drop_(&N::iden(&ctx)), &N::drop_(&u)).unwrap();
+        let input = N::pair(&N::injl(&u), &check).unwrap();
+        let tail = N::pair(&N::comp(&input, &case).unwrap(), &wit).unwrap();
+        N::comp(&N::pair(&top, &tail).unwrap(), &N::unit(&ctx))
             .unwrap()
             .finalize_unpruned()
             .unwrap()
     });
-    let (_, by_wire) = Arena::from_wire::<jet::Core>(&prog).unwrap();
+    let (wire, by_wire) = Arena::from_wire::<jet::Core>(&prog).unwrap();
+    assert_eq!(wire.unwrap().hidden.len(), 1);
     let by_max = Arena::new::<jet::Core>(&prog, MaxSharing::default()).unwrap();
     assert_eq!(by_wire.types, by_max.types);
     assert_eq!(by_wire.nodes, by_max.nodes);
@@ -414,4 +491,23 @@ fn from_wire_matches_max_sharing_arena() {
             .zip(&by_max.source)
             .all(|(a, b)| a.ihr() == b.ihr())
     );
+
+    let (mut program, mut witness) = (Vec::new(), Vec::new());
+    let program_bits = prog.encode_without_witness(&mut program).unwrap();
+    let expected_witness = crate::write_to_vec(|w| {
+        crate::encode::encode_witness(
+            prog.as_ref()
+                .post_order_iter::<MaxSharing<_>>()
+                .into_witnesses(),
+            w,
+        )
+    });
+    let mut combined = Vec::new();
+    let lengths = prog
+        .encode_with_witness(&mut combined, &mut witness)
+        .unwrap();
+    assert_eq!(lengths, (program_bits, 33));
+    assert_eq!(combined, program);
+    assert_eq!(witness, expected_witness);
+    assert_eq!(witness, [0, 0, 0, 9, 0x80]);
 }

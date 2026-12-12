@@ -185,8 +185,12 @@ theorem coreNetwork_empty : core.slice.Slice.is_empty coreNetwork = ok true := b
   simp only [core.slice.Slice.is_empty, slice_len_ok, bind_tc_ok]; rw [decide_eq_true (UScalar.eq_of_val_eq (by rw [Slice.len_val]; rfl))]
 
 def varCapacity (n : Nat) := 6 * min n 8000000 + 141
-def initialVars (n : Nat) : Slice infer.Var := ⟨List.replicate (varCapacity n) infer.EMPTY_VAR, by rw [List.length_replicate]; apply usize_small_le_max; unfold varCapacity; omega⟩
-def initialTypes (n : Nat) : Slice types.TyEntry := ⟨List.replicate (varCapacity n + 1) ⟨0#u32, 0#u32, 0#u32, 0#u32⟩, by rw [List.length_replicate]; apply usize_small_le_max; unfold varCapacity; omega⟩
+def initialVars (n : Nat) : Slice infer.Var :=
+  ⟨List.replicate (varCapacity n) infer.EMPTY_VAR,
+    by rw [List.length_replicate]; apply usize_small_le_max; unfold varCapacity; omega⟩
+def initialTypes (n : Nat) : Slice types.TyEntry :=
+  ⟨List.replicate (varCapacity n + 1) ⟨0#u32, 0#u32, 0#u32, 0#u32⟩,
+    by rw [List.length_replicate]; apply usize_small_le_max; unfold varCapacity; omega⟩
 
 theorem decode_core_arena_sound {mode : codec.Mode} {leadingZero : Bool} {n : Nat} {tree : Slice infer.Branch}
     {sizes : infer.Lengths} {wire' hidden' vs ws tr m ys ms ns' rs' buf'}
@@ -209,7 +213,13 @@ theorem Mapping.root {n k jets : Nat} (mp : Mapping wire map ns n k) (valid : Si
   have pos := valid.count.1; have live := valid.root; rw [records_length hw] at pos live
   cases n with | zero => omega | succ n =>
     obtain ⟨w, id, he, hm, h⟩ := mp.entry n (Nat.lt_succ_self _)
-    have ht : w.tag ≠ codec.HIDDEN := fun eq => live ⟨record w, by simp only [records, List.getElem?_map, Nat.add_sub_cancel, List.getElem?_take_of_lt (Nat.lt_succ_self n), he, Option.map_some], by rw [record, eq, codec.HIDDEN]; rfl⟩
+    have ht : w.tag ≠ codec.HIDDEN := by
+      intro eq
+      apply live
+      refine ⟨record w, ?_, ?_⟩
+      · simp only [records, List.getElem?_map, Nat.add_sub_cancel,
+          List.getElem?_take_of_lt (Nat.lt_succ_self n), he, Option.map_some]
+      · rw [record, eq, codec.HIDDEN]; rfl
     rw [if_neg ht] at h; obtain ⟨idx, lt, nd, hn, tag⟩ := h
     exact ⟨Nat.zero_lt_of_lt lt, w, id, nd, he, hm, by simp only [mp.size, rank, he, Option.map_some, Option.some.injEq, ht, ↓reduceIte, idx], hn, tag⟩
 

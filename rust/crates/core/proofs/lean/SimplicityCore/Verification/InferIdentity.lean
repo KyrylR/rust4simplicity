@@ -1,5 +1,7 @@
 /- A nonempty program that crosses every interface, starting at byte 0x20. -/
-import SimplicityCore.Verification.InferBuild
+import SimplicityCore.Verification.BitMachine
+import SimplicityCore.Verification.CodecDecode
+import SimplicityCore.Verification.Infer
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc

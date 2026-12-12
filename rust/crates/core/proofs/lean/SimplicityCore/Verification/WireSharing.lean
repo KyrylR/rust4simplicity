@@ -202,18 +202,32 @@ private theorem collect (len : buf.length = n.val) (wire : Wire) (hidden : Diges
         · exact ⟨id, d, hs, List.getElem?_set_self hi, hd⟩
         · rw [List.getElem?_set_ne lt.ne]; exact q j hj (by omega)
       simp only [ei, slice_len_ok, bind_tc_ok, ge_iff_le, UScalar.le_equiv, Slice.len_val, not_le.mpr hi, ↓reduceIte]
-      split; · rename_i missing; exact (WP.spec_ok _).mpr (.inl ⟨rfl, i.val, by omega, by simp [source, List.getElem?_eq_none missing]⟩)
+      split
+      · rename_i missing
+        exact (WP.spec_ok _).mpr (.inl ⟨rfl, i.val, by omega, by
+          simp [source, List.getElem?_eq_none missing]⟩)
       rename_i hw; have hw' := Nat.lt_of_not_ge hw; simp only [slice_index_usize_ok wire i hw', bind_tc_ok, lift, U32.cast_Usize_val_eq]
       split
-      · rename_i tag; split; · rename_i missing; exact (WP.spec_ok _).mpr (.inl ⟨rfl, i.val, by omega, by simp [source, List.getElem?_eq_getElem hw', tag, List.getElem?_eq_none missing]⟩)
+      · rename_i tag
+        split
+        · rename_i missing
+          exact (WP.spec_ok _).mpr (.inl ⟨rfl, i.val, by omega, by
+            simp [source, List.getElem?_eq_getElem hw', tag, List.getElem?_eq_none missing]⟩)
         rename_i hh; have hh' := Nat.lt_of_not_ge hh
         obtain ⟨d, ed, hd⟩ := hidden_identity_hash_refines (hidden.val[wire.val[i.val].left.val]'hh')
         simp only [slice_index_eq hidden (U32.cast_Usize_val_eq _) hh', ed, bind_tc_ok, slice_update_ok o i d hi, WP.spec_ok]
         exact next d (.hidden (bytesToHash256 (hidden.val[wire.val[i.val].left.val]'hh')))
           (by simp [src, source, List.getElem?_eq_getElem hw', tag, List.getElem?_eq_getElem hh']) (bytesToHash256_of_toBytesList hd)
-      · rename_i tag; split; · rename_i missing; exact (WP.spec_ok _).mpr (.inl ⟨rfl, i.val, by omega, by simp [source, List.getElem?_eq_getElem hw', tag, List.getElem?_eq_none missing]⟩)
+      · rename_i tag
+        split
+        · rename_i missing
+          exact (WP.spec_ok _).mpr (.inl ⟨rfl, i.val, by omega, by
+            simp [source, List.getElem?_eq_getElem hw', tag, List.getElem?_eq_none missing]⟩)
         rename_i hm; have hm' := Nat.lt_of_not_ge hm; simp only [slice_index_usize_ok map i hm', bind_tc_ok]
-        split; · rename_i missing; exact (WP.spec_ok _).mpr (.inl ⟨rfl, i.val, by omega, by simp [source, List.getElem?_eq_getElem hw', tag, List.getElem?_eq_getElem hm', List.getElem?_eq_none missing]⟩)
+        split
+        · rename_i missing
+          exact (WP.spec_ok _).mpr (.inl ⟨rfl, i.val, by omega, by
+            simp [source, List.getElem?_eq_getElem hw', tag, List.getElem?_eq_getElem hm', List.getElem?_eq_none missing]⟩)
         rename_i hr; have hr' := Nat.lt_of_not_ge hr
         simp only [slice_index_eq roots (U32.cast_Usize_val_eq _) hr', bind_tc_ok, slice_update_ok o i _ hi, WP.spec_ok]
         exact next _ (.live (bytesToHash256 (roots.val[map.val[i.val].val]'hr').ihr))
