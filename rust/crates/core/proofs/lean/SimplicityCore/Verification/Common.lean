@@ -55,7 +55,9 @@ abbrev IsOk {α : Type} (m : RustM α) : Prop := ∃ x, m = ok x
 
 theorem isOk_bind {α β : Type} {m : RustM α} {f : α → RustM β}
     (hm : IsOk m) (hf : ∀ x, IsOk (f x)) : IsOk (m >>= f) := by
-  rcases hm with ⟨x, hx⟩; rw [hx, bind_tc_ok]; exact hf x
+  rcases hm with ⟨x, hx⟩
+  rw [hx, bind_tc_ok]
+  exact hf x
 
 theorem isOk_ite {α : Type} {c : Prop} [Decidable c] {a b : RustM α}
     (ha : c → IsOk a) (hb : ¬ c → IsOk b) : IsOk (if c then a else b) := by
@@ -95,7 +97,9 @@ theorem eq32 {x : Std.U32} {n : Nat} (h : x.val = n) : x = u32 n := by
   subst n; exact UScalar.eq_of_val_eq (val32 x.hBounds).symm
 
 theorem positive32 {n : Nat} (h : n + 1 < 2^32) : u32 (n + 1) > 0#u32 := by
-  change 0 < (u32 _).val; rw [val32 h]; omega
+  change 0 < (u32 _).val
+  rw [val32 h]
+  omega
 
 theorem masked_lt (x : Std.U32) (m : Std.U32) : (x &&& m).val ≤ m.val := by
   change (x.bv &&& m.bv).toNat ≤ m.bv.toNat
@@ -107,16 +111,21 @@ theorem and31 {x : Std.U32} (h : x.val < 32) : x &&& 31#u32 = x :=
 theorem u32_max_eq : U32.max = 4294967295 := by simp [U32.max, U32.numBits]
 
 theorem u32_val_le_max (x : Std.U32) : x.val ≤ U32.max := by
-  have := x.hBounds; change x.val < 2 ^ 32 at this; rw [u32_max_eq]; omega
+  rw [u32_max_eq]
+  exact Nat.le_of_lt_succ x.hBounds
 
 theorem u32_max_val : core.num.U32.MAX.val = 4294967295 := by
   unfold core.num.U32.MAX; decide
 
 theorem u32_eq_iff (a b : Std.U32) : a = b ↔ a.val = b.val := by
-  cases a; cases b; simp [UScalar.val, BitVec.toNat_eq]
+  cases a
+  cases b
+  simp [UScalar.val, BitVec.toNat_eq]
 
 theorem u8_eq_iff (a b : Std.U8) : a = b ↔ a.bv = b.bv := by
-  cases a; cases b; simp
+  cases a
+  cases b
+  simp
 
 theorem slice_len_ok {α : Type} (s : Slice α) :
     core.slice.Slice.len s = ok (Slice.len s) := rfl
@@ -141,7 +150,9 @@ theorem u32_checked_add_spec (x y : Std.U32) :
     change (x.bv + y.bv).toNat = x.val + y.val
     rw [BitVec.toNat_add]; exact Nat.mod_eq_of_lt hlt
   · have hyes : BitVec.uaddOverflow x.bv y.bv = true := by
-      rw [hov, decide_eq_true_eq]; rw [u32_max_eq] at hle; omega
+      rw [hov, decide_eq_true_eq]
+      rw [u32_max_eq] at hle
+      omega
     simp only [hyes, ↓reduceIte, hle]
     exact ⟨core.option.Option.None, rfl, rfl⟩
 
@@ -219,12 +230,16 @@ theorem inc32 (x : Std.U32) : core.num.U32.wrapping_add x 1#u32 = ok (u32 (x.val
 
 theorem sub32 {x y : Std.U32} (h : y.val ≤ x.val) :
     core.num.U32.wrapping_sub x y = ok (u32 (x.val - y.val)) := by
-  rw [u32_wrap_sub]; refine congrArg ok (eq32 ?_); change (x.bv - y.bv).toNat = _
+  rw [u32_wrap_sub]
+  refine congrArg ok (eq32 ?_)
+  change (x.bv - y.bv).toNat = _
   rw [BitVec.toNat_sub, UScalar.bv_toNat, UScalar.bv_toNat]; have : x.val < 2^32 := x.hBounds
   change (2^32 - _ + _) % 2^32 = _; omega
 
 theorem pow32 {n : Std.U32} (h : n.val < 32) : (1#u32 <<< n) = ok (u32 (2^n.val)) := by
-  rw [shl32 _ _ h]; refine congrArg ok (eq32 ?_); change (1#32 <<< n.val).toNat = _
+  rw [shl32 _ _ h]
+  refine congrArg ok (eq32 ?_)
+  change (1#32 <<< n.val).toNat = _
   rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; change 1 * 2^n.val % 2^32 = _
   rw [Nat.one_mul, Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide) h)]
 
@@ -254,6 +269,11 @@ theorem array_update_eq {α : Type} {n : Std.Usize} (a : Array α n) (i : Std.Us
   have hlt : i.val < a.val.length := by rw [Array.length_eq]; exact hi
   simp only [Array.update, Array.getElem?_Usize_eq, List.getElem?_eq_getElem hlt]; rfl
 
+/-- The workspace guard used before indexing or updating a Rust slice. -/
+theorem slice_in_bounds {α : Type} {s : Slice α} {i : Std.Usize} :
+    (¬ i ≥ Slice.len s) ↔ i.val < s.length := by
+  rw [ge_iff_le, UScalar.le_equiv, Slice.len_val, Nat.not_le]
+
 theorem slice_index_usize_ok {α : Type} (s : Slice α) (i : Std.Usize)
     (h : i.val < s.length) :
     Slice.index_usize s i = ok (s.val[i.val]'h) := by
@@ -273,13 +293,16 @@ theorem ty_unit_val : types.TY_UNIT.val = 0 := by unfold types.TY_UNIT; decide
 theorem ty_sum_val : types.TY_SUM.val = 1 := by unfold types.TY_SUM; decide
 theorem ty_prod_val : types.TY_PROD.val = 2 := by unfold types.TY_PROD; decide
 theorem ty_unit_ne_sum : types.TY_UNIT ≠ types.TY_SUM := by
-  intro h; have := congrArg UScalar.val h; rw [ty_unit_val, ty_sum_val] at this; omega
+  rw [Ne, u32_eq_iff, ty_unit_val, ty_sum_val]
+  decide
 
 theorem ty_unit_ne_prod : types.TY_UNIT ≠ types.TY_PROD := by
-  intro h; have := congrArg UScalar.val h; rw [ty_unit_val, ty_prod_val] at this; omega
+  rw [Ne, u32_eq_iff, ty_unit_val, ty_prod_val]
+  decide
 
 theorem ty_sum_ne_prod : types.TY_SUM ≠ types.TY_PROD := by
-  intro h; have := congrArg UScalar.val h; rw [ty_sum_val, ty_prod_val] at this; omega
+  rw [Ne, u32_eq_iff, ty_sum_val, ty_prod_val]
+  decide
 
 theorem op_iden_val : node.OP_IDEN.val = 0 := by unfold node.OP_IDEN; decide
 theorem op_unit_val : node.OP_UNIT.val = 1 := by unfold node.OP_UNIT; decide

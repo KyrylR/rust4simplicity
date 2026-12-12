@@ -40,20 +40,28 @@ private theorem Mapping.write {k : Nat} {j : Std.Usize} {id : Std.U32} {n : code
     (step : if n.tag = codec.HIDDEN then id = core.num.U32.MAX ∧ used' = used ∧ ns' = ns else Added n id used used' ns ns') :
     Mapping wire (map.set j id) ns' (k+1) used'.val := by
   have shape : used'.val = rank wire (k+1) ∧ used.val ≤ used'.val ∧ ∀ i, i < used.val → ns'.val[i]? = ns.val[i]? := by
-    simp only [rank, hn, Option.map_some, Option.some.injEq]; split at step
-    · rename_i h; rw [if_pos h, step.2.1, step.2.2]; exact ⟨m.size, le_rfl, fun _ _ => rfl⟩
-    · rename_i h; rw [if_neg h, step.size]; exact ⟨by rw [m.size], Nat.le_succ _, step.old⟩
-  refine ⟨shape.1, fun i hi => ?_⟩; rw [Slice.set_val_eq, hj]
+    simp only [rank, hn, Option.map_some, Option.some.injEq]
+    split at step
+    · rename_i h
+      rw [if_pos h, step.2.1, step.2.2]
+      exact ⟨m.size, le_rfl, fun _ _ => rfl⟩
+    · rename_i h
+      rw [if_neg h, step.size]; exact ⟨by rw [m.size], Nat.le_succ _, step.old⟩
+  refine ⟨shape.1, fun i hi => ?_⟩
+  rw [Slice.set_val_eq, hj]
   by_cases e : i = k
-  · subst i; refine ⟨n, id, hn, List.getElem?_set_self hm, ?_⟩
+  · subst i
+    refine ⟨n, id, hn, List.getElem?_set_self hm, ?_⟩
     split at step <;> rename_i h <;> simp only [h, ↓reduceIte]
     · exact step.1
-    · rw [step.index, step.size]; exact ⟨m.size, Nat.lt_succ_self _, step.last⟩
+    · rw [step.index, step.size]
+      exact ⟨m.size, Nat.lt_succ_self _, step.last⟩
   · obtain ⟨x, y, hx, hy, h⟩ := m.entry i (by omega)
     refine ⟨x, y, hx, by rwa [List.getElem?_set_ne (Ne.symm e)], ?_⟩
     split at h <;> rename_i ht <;> simp only [ht, ↓reduceIte]
     · exact h
-    · rw [shape.2.2 _ h.2.1]; exact ⟨h.1, h.2.1.trans_le shape.2.1, h.2.2⟩
+    · rw [shape.2.2 _ h.2.1]
+      exact ⟨h.1, h.2.1.trans_le shape.2.1, h.2.2⟩
 
 @[local step] private theorem append_step (n : codec.WireNode) (s t : Std.U32) (hn : WordSpan program n)
     (table : cat.table network) (h : Ready cat tys tmrs τ compact program ns rs used r w buf) :
@@ -63,7 +71,40 @@ private theorem Mapping.write {k : Nat} {j : Std.Usize} {id : Std.U32} {n : code
         | .Err _ => True ⦄ := by
   obtain ⟨⟨res, _, _, _, _, _, _, _⟩, he, _⟩ := WP.spec_imp_exists
     (append_total n s t wire hidden network map program compact r w buf work tys tmrs len ns rs used)
-  rw [he, WP.spec_ok]; cases res with | Ok _ => exact append_preserves hn table h he | Err _ => trivial
+  rw [he, WP.spec_ok]
+  cases res with
+  | Ok _ => exact append_preserves hn table h he
+  | Err _ => trivial
+
+/-- Both workspace checks refer to the next unprocessed wire record. -/
+private theorem checked_position {left : Std.U32} (spans : WordSpans program wire count.val)
+    (pos : 0 < left.val) (le : left.val ≤ count.val)
+    (hw : ¬ UScalar.cast .Usize (u32 (count.val - left.val)) ≥ Slice.len wire)
+    (hm : ¬ UScalar.cast .Usize (u32 (count.val - left.val)) ≥ Slice.len map) :
+    let i := count.val - left.val
+    let j := UScalar.cast .Usize (u32 i)
+    ∃ hi : i < wire.length, j.val = i ∧ j.val < map.length ∧ WordSpan program (wire.val[i]'hi) := by
+  have bound : count.val < 2^32 := count.hBounds
+  have hj := (U32.cast_Usize_val_eq _).trans (val32 (n := count.val - left.val) (by omega))
+  have hi := hj.symm.trans_lt (slice_in_bounds.mp hw)
+  exact ⟨hi, hj, slice_in_bounds.mp hm, spans _ hi (by omega)⟩
+
+/-- Hidden rows keep the arena unchanged. Live rows carry the postcondition of
+`append`. In either case exactly one mapping entry is committed. -/
+private theorem Mapping.advance {left next : Std.U32} {j : Std.Usize} {n : codec.WireNode} {id : Std.U32}
+    {ns' rs' used' r' w' buf'}
+    (mp : Mapping wire map ns (count.val - left.val) used.val)
+    (pos : 0 < left.val) (le : left.val ≤ count.val) (dec : next.val = left.val - 1)
+    (hj : j.val = count.val - left.val) (hm : j.val < map.length)
+    (hn : wire.val[count.val - left.val]? = some n)
+    (ready : Ready cat tys tmrs τ compact program ns' rs' used' r' w' buf')
+    (step : if n.tag = codec.HIDDEN then id = core.num.U32.MAX ∧ used' = used ∧ ns' = ns
+            else Added n id used used' ns ns') :
+    (next.val ≤ count.val ∧ Ready cat tys tmrs τ compact program ns' rs' used' r' w' buf' ∧
+      Mapping wire (map.set j id) ns' (count.val - next.val) used'.val) ∧ next.val < left.val := by
+  have advance : count.val - next.val = count.val - left.val + 1 := by omega
+  rw [advance]
+  exact ⟨⟨by omega, ready, mp.write hj (hj ▸ hm) hn step⟩, by omega⟩
 
 theorem build_loop (redeem : Bool) (hsp : WordSpans program wire count.val) (table : cat.table network)
     (ht : WfTyArena tys tmrs len.val τ) :
@@ -75,40 +116,61 @@ theorem build_loop (redeem : Bool) (hsp : WordSpans program wire count.val) (tab
   split <;> first | unfold infer.assemble_loop0 | unfold infer.assemble_loop1
   all_goals
     apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, _, _, _, n) => n.val)
-      (inv := fun (_, m, ns, rs, buf, used, r, w, n) => n.val ≤ count.val ∧ Ready cat tys tmrs τ compact program ns rs used r w buf ∧
-          Mapping wire m ns (count.val-n.val) used.val)
+      (inv := fun (_, m, ns, rs, buf, used, r, w, n) =>
+        n.val ≤ count.val ∧ Ready cat tys tmrs τ compact program ns rs used r w buf ∧
+          Mapping wire m ns (count.val - n.val) used.val)
     · rintro ⟨ws, m, ns, rs, buf, u, r, w, n⟩ ⟨hle, h, mp⟩
       first | unfold infer.assemble_loop0.body | unfold infer.assemble_loop1.body
-      dsimp only; split
-      · rename_i hn; obtain ⟨k, hk, hk'⟩ := u32_sub_ok (x := n) (y := 1#u32) hn; change k.val = n.val - 1 at hk'; change 0 < n.val at hn
-        have hv : (u32 (count.val-n.val)).val = count.val-n.val := val32 (by have : count.val < 2^32 := count.hBounds; omega)
+      dsimp only
+      split
+      · rename_i hn
+        obtain ⟨k, hk, dec⟩ := u32_sub_ok (x := n) (y := 1#u32) hn
+        change k.val = n.val - 1 at dec
+        change 0 < n.val at hn
         simp only [sub32 hle, hk, bind_tc_ok, lift, slice_len_ok]
-        split; · exact (WP.spec_ok _).mpr trivial
-        rename_i hw; rw [ge_iff_le, UScalar.le_equiv, Slice.len_val, U32.cast_Usize_val_eq, hv] at hw
-        have hi := Nat.lt_of_not_ge hw; have span := hsp _ hi (by omega)
-        simp only [slice_index_eq wire ((U32.cast_Usize_val_eq _).trans hv) hi, bind_tc_ok]
-        split; · exact (WP.spec_ok _).mpr trivial
-        rename_i hmap; let j := UScalar.cast .Usize (u32 (count.val-n.val))
-        have hj : j.val = count.val-n.val := (U32.cast_Usize_val_eq _).trans hv
-        have hm : j.val < m.length := by rw [ge_iff_le, UScalar.le_equiv, Slice.len_val] at hmap; exact Nat.lt_of_not_ge hmap
-        have he := List.getElem?_eq_getElem (l := wire.val) hi; have eq : count.val-k.val = count.val-n.val+1 := by omega
         split
-        · rename_i tag; rw [slice_update_ok m j _ hm, bind_tc_ok, WP.spec_ok]; dsimp only; rw [eq]
-          exact ⟨⟨by omega, h, mp.write hj (hj ▸ hm) he (by rw [if_pos tag]; exact ⟨rfl, rfl, rfl⟩)⟩, by omega⟩
+        · exact (WP.spec_ok _).mpr trivial
+        rename_i hw
+        split
+        · exact (WP.spec_ok _).mpr trivial
+        rename_i hmap
+        let i := u32 (count.val - n.val)
+        let j := UScalar.cast .Usize i
+        obtain ⟨hi, hj, hm, span⟩ := checked_position hsp hn hle hw hmap
+        have row := List.getElem?_eq_getElem (l := wire.val) hi
+        rw [slice_index_eq wire hj hi, bind_tc_ok]
+        split
+        · rename_i tag
+          rw [slice_update_ok m j _ hm, bind_tc_ok, WP.spec_ok]
+          apply mp.advance hn hle dec hj hm row h
+          rw [if_pos tag]
+          exact ⟨rfl, rfl, rfl⟩
         rename_i live
-        obtain ⟨src, hs, _⟩ := WP.spec_imp_exists (src_total (u32 (count.val-n.val)))
-        obtain ⟨tgt, ht, _⟩ := WP.spec_imp_exists (tgt_total (u32 (count.val-n.val)))
-        obtain ⟨a, ha, _⟩ := WP.spec_imp_exists (get_total vars src); obtain ⟨b, hb, _⟩ := WP.spec_imp_exists (get_total vars tgt)
+        obtain ⟨src, hs, _⟩ := WP.spec_imp_exists (src_total i)
+        obtain ⟨tgt, ht, _⟩ := WP.spec_imp_exists (tgt_total i)
+        obtain ⟨a, ha, _⟩ := WP.spec_imp_exists (get_total vars src)
+        obtain ⟨b, hb, _⟩ := WP.spec_imp_exists (get_total vars tgt)
         obtain ⟨⟨res, _, _, _, _, _, _, _⟩, hr, post⟩ := WP.spec_imp_exists
           (append_step (wire := wire) (hidden := hidden) (map := m) (work := ws) _ a.mark b.mark span table h)
-        simp only [hs, ht, ha, hb, bind_tc_ok, hr, Std.uncurry]; split_ifs
+        unfold i at hs ht
+        simp only [hs, ht, ha, hb, bind_tc_ok, hr, Std.uncurry]
+        split_ifs
         all_goals first
           | exact (WP.spec_ok _).mpr trivial
-          | (cases res; case Err => exact (WP.spec_ok _).mpr trivial
-             dsimp only; rw [slice_update_ok m j _ hm, bind_tc_ok, WP.spec_ok]; dsimp only at post ⊢; rw [eq]
-             exact ⟨⟨by omega, post.1, mp.write hj (hj ▸ hm) he (by rw [if_neg live]; exact post.2)⟩, by omega⟩)
-      · rename_i hz; rw [Nat.eq_zero_of_not_pos (show ¬ 0 < n.val from hz), Nat.sub_zero] at mp; exact (WP.spec_ok _).mpr ⟨h, mp⟩
-    · refine ⟨le_rfl, Ready.initial ht, ?_⟩; rw [Nat.sub_self]; exact ⟨rfl, fun _ hi => by omega⟩
+          | cases res with
+            | Err _ => exact (WP.spec_ok _).mpr trivial
+            | Ok id =>
+              dsimp only at post ⊢
+              rw [slice_update_ok m j id hm, bind_tc_ok, WP.spec_ok]
+              apply mp.advance hn hle dec hj hm row post.1
+              rw [if_neg live]
+              exact post.2
+      · rename_i hz
+        rw [Nat.eq_zero_of_not_pos (show ¬ 0 < n.val from hz), Nat.sub_zero] at mp
+        exact (WP.spec_ok _).mpr ⟨h, mp⟩
+    · refine ⟨le_rfl, Ready.initial ht, ?_⟩
+      rw [Nat.sub_self]
+      exact ⟨rfl, fun _ hi => by omega⟩
 
 private theorem assemble_sound {mode : codec.Mode} {tree : Slice infer.Branch} {sizes : infer.Lengths}
     {vs ws tr m ys ms ns' rs' buf'} (hsp : WordSpans program wire count.val) (table : cat.table network)
@@ -121,21 +183,27 @@ private theorem assemble_sound {mode : codec.Mode} {tree : Slice infer.Branch} {
     else if Slice.len network = jets.bitcoin.BITCOIN_JET_COUNT then .Bitcoin else .Core false
   have hp : (if Slice.len network = jets.elements.ELEMENTS_JET_COUNT then ok codec.Profile.Elements
       else if Slice.len network = jets.bitcoin.BITCOIN_JET_COUNT then ok .Bitcoin else ok (.Core false)) = (ok profile : RustM _) := by
-        unfold profile; split_ifs <;> rfl
+        unfold profile
+        split_ifs <;> rfl
   obtain ⟨⟨res, v1, ws1, tr1, ys1, ms1⟩, he, ht⟩ := WP.spec_imp_exists
     (infer_types_sound profile (vars := vars) (work := work) (tree := tree) (tys := tys) (tmrs := tmrs) wire count)
   obtain ⟨valid, hv, _⟩ := WP.spec_imp_exists (valid_catalog_total network)
   simp only [infer.assemble, hv, slice_len_ok, hp, bind_tc_ok, he, Std.uncurry,
     show codec.BitReader.new 0#u64 = ok (reader 0) from rfl, show codec.BitWriter.new 0#u64 = ok (writer 0) from rfl] at run
-  cases valid; · cases run
-  simp only [↓reduceIte] at run; cases res with | Err _ => cases run | Ok l =>
+  cases valid
+  · cases run
+  simp only [↓reduceIte] at run
+  cases res with
+  | Err _ => cases run
+  | Ok l =>
     obtain ⟨τ, wf, inj⟩ := ht
     obtain ⟨⟨_, _, _, _, _, _, _, _, status⟩, hl, post⟩ := WP.spec_imp_exists
       (build_loop (hidden := hidden) (vars := v1) (work := ws1) (map := map) (compact := compact) (ns := ns) (rs := rs) (buf := buf)
         (match mode with | .Redeem => true | .Expression => false) hsp table wf)
     cases mode <;> simp only [Bool.false_eq_true, ↓reduceIte] at hl
     all_goals
-      simp only [hl, bind_tc_ok, Std.uncurry] at run; cases status <;> dsimp only at post run
+      simp only [hl, bind_tc_ok, Std.uncurry] at run
+      cases status <;> dsimp only at post run
       all_goals repeat' first
         | solve | cases run; exact ⟨rfl, Ready.finish (fun h => inj h.1 h.2) post.1, post.2⟩
         | solve | cases run
@@ -147,10 +215,14 @@ private theorem scratch_preserves_tmrs {head tail : Slice Digest} {back : Slice 
     WfTyArena tys (back (head, scratch)) len.val τ := by
   simp only [core.slice.Slice.split_at_mut, rust_primitives.slice.slice_split_at_mut,
     Aeneas.Std.core.slice.Slice.split_at_mut, h.len_le_tmrs, ↓reduceDIte, bind_tc_ok, Std.uncurry] at hs
-  cases hs; dsimp only; split
+  cases hs
+  dsimp only
+  split
   · have hl : (tmrs.val.splitAt len.val).1.length = len.val := by rw [List.splitAt_eq, List.length_take, Nat.min_eq_left h.len_le_tmrs]
     refine ⟨h.len_le_tys, by simp only [Slice.length, List.length_append, hl]; omega, fun i => ?_⟩
-    dsimp only; rw [List.getElem_append_left (by rw [hl]; exact i.isLt)]; simpa only [List.splitAt_eq, List.getElem_take] using h.entry_wf i
+    dsimp only
+    rw [List.getElem_append_left (by rw [hl]; exact i.isLt)]
+    simpa only [List.splitAt_eq, List.getElem_take] using h.entry_wf i
   · exact h
 
 theorem infer_and_build_arena_sound {mode : codec.Mode} {tree : Slice infer.Branch} {sizes : infer.Lengths}
@@ -160,14 +232,27 @@ theorem infer_and_build_arena_sound {mode : codec.Mode} {tree : Slice infer.Bran
     sizes.wire = count ∧ AssembledFor cat (Kinds vars ∧
         (tys.length ≤ 2^31 ∨ sizes.types.val ≤ 2^31)) ys ms sizes.types ns' rs' sizes.nodes buf' program compact ∧
       Mapping wire m ns' count.val sizes.nodes.val := by
-  unfold infer.infer_and_build_arena at run; obtain ⟨⟨res, _, _, _, _, _, _, _, _, _⟩, ha, run⟩ := bind_success run
-  cases res with | Err _ => cases run | Ok sz =>
+  unfold infer.infer_and_build_arena at run
+  obtain ⟨⟨res, _, _, _, _, _, _, _, _, _⟩, ha, run⟩ := bind_success run
+  cases res with
+  | Err _ => cases run
+  | Ok sz =>
     have result := assemble_sound hsp table ha
-    cases mode with | Expression => cases run; exact result | Redeem =>
-      simp only [Std.uncurry, slice_len_ok, bind_tc_ok] at run; split at run; · cases run
-      obtain ⟨⟨⟨_, _⟩, _⟩, hs, run⟩ := bind_success run; obtain ⟨⟨res, scratch, _⟩, _, run⟩ := bind_success run
-      cases res with | Err _ => cases run | Ok _ =>
-        cases run; obtain ⟨⟨τ, si, ti, terms, wf, hp, hu⟩, rest⟩ := result.2
+    cases mode with
+    | Expression =>
+      cases run
+      exact result
+    | Redeem =>
+      simp only [Std.uncurry, slice_len_ok, bind_tc_ok] at run
+      split at run
+      · cases run
+      obtain ⟨⟨⟨_, _⟩, _⟩, hs, run⟩ := bind_success run
+      obtain ⟨⟨res, scratch, _⟩, _, run⟩ := bind_success run
+      cases res with
+      | Err _ => cases run
+      | Ok _ =>
+        cases run
+        obtain ⟨⟨τ, si, ti, terms, wf, hp, hu⟩, rest⟩ := result.2
         exact ⟨result.1, ⟨τ, si, ti, terms, {wf with wf_ty := scratch_preserves_tmrs scratch wf.wf_ty hs}, hp, hu⟩, rest⟩
 
 theorem decode_and_build_arena_sound {mode : codec.Mode} {leadingZero : Bool} {tree : Slice infer.Branch}
@@ -180,24 +265,38 @@ theorem decode_and_build_arena_sound {mode : codec.Mode} {leadingZero : Bool} {t
   simp only [infer.decode_and_build_arena, infer.decode_for_assembly, hcore, bind_tc_ok, ↓reduceIte] at run
   split at run <;> (
     obtain ⟨⟨res, _, _, _⟩, he, run⟩ := bind_success run
-    cases res with | Err _ => cases run | Ok pair =>
-      obtain ⟨n, u⟩ := pair; obtain ⟨⟨_, _, _, _, _, _, _, _, _, _⟩, hb, run⟩ := bind_success run; cases run
+    cases res with
+    | Err _ => cases run
+    | Ok pair =>
+      obtain ⟨n, u⟩ := pair
+      obtain ⟨⟨_, _, _, _, _, _, _, _, _, _⟩, hb, run⟩ := bind_success run
+      cases run
       obtain ⟨valid, spans⟩ := decode_wire_dag_sound he
       obtain ⟨eq, built, mp⟩ := infer_and_build_arena_sound (cat := .core) spans hcore hb
-      rw [eq]; exact ⟨built, mp, valid, (canonical_sound (decode_wire_dag_checked he).2).2.2.1⟩)
+      rw [eq]
+      exact ⟨built, mp, valid, (canonical_sound (decode_wire_dag_checked he).2).2.2.1⟩)
 
 def coreNetwork : Slice Digest := ⟨[], Nat.zero_le _⟩
 
 theorem coreNetwork_empty : core.slice.Slice.is_empty coreNetwork = ok true := by
-  simp only [core.slice.Slice.is_empty, slice_len_ok, bind_tc_ok]; rw [decide_eq_true (UScalar.eq_of_val_eq (by rw [Slice.len_val]; rfl))]
+  simp only [core.slice.Slice.is_empty, slice_len_ok, bind_tc_ok]
+  rw [decide_eq_true (UScalar.eq_of_val_eq (by rw [Slice.len_val]; rfl))]
 
 def varCapacity (n : Nat) := 6 * min n 8000000 + 141
 def initialVars (n : Nat) : Slice infer.Var :=
   ⟨List.replicate (varCapacity n) infer.EMPTY_VAR,
-    by rw [List.length_replicate]; apply usize_small_le_max; unfold varCapacity; omega⟩
+    by
+      rw [List.length_replicate]
+      apply usize_small_le_max
+      unfold varCapacity
+      omega⟩
 def initialTypes (n : Nat) : Slice types.TyEntry :=
   ⟨List.replicate (varCapacity n + 1) ⟨0#u32, 0#u32, 0#u32, 0#u32⟩,
-    by rw [List.length_replicate]; apply usize_small_le_max; unfold varCapacity; omega⟩
+    by
+      rw [List.length_replicate]
+      apply usize_small_le_max
+      unfold varCapacity
+      omega⟩
 
 theorem decode_core_arena_sound {mode : codec.Mode} {leadingZero : Bool} {n : Nat} {tree : Slice infer.Branch}
     {sizes : infer.Lengths} {wire' hidden' vs ws tr m ys ms ns' rs' buf'}
@@ -208,8 +307,13 @@ theorem decode_core_arena_sound {mode : codec.Mode} {leadingZero : Bool} {n : Na
       WfNodeArena CoreJet.jetRoot coreJetId ys ms sizes.types.val τ ns' rs' sizes.nodes.val si ti terms ∧
       PayloadsWf τ ns' sizes.nodes.val si ti terms buf' program := by
   obtain ⟨⟨τ, si, ti, terms, hw, hp, hu, _⟩, _⟩ := decode_and_build_arena_sound coreNetwork_empty run
-  exact ⟨τ, si, ti, terms, hw.wf_ty, hu ⟨kinds_empty _ (usize_small_le_max (by unfold varCapacity; omega)),
-    .inl (by change (List.replicate (varCapacity n + 1) _).length ≤ _; rw [List.length_replicate]; unfold varCapacity; omega)⟩, hw, hp⟩
+  have cap : varCapacity n + 1 ≤ 2^31 := by
+    unfold varCapacity
+    omega
+  have kinds := kinds_empty (varCapacity n) (usize_small_le_max (by omega))
+  refine ⟨τ, si, ti, terms, hw.wf_ty, hu ⟨kinds, .inl ?_⟩, hw, hp⟩
+  change (List.replicate (varCapacity n + 1) _).length ≤ _
+  rwa [List.length_replicate]
 
 open SimplicityCore.Verification.BitMachine
 
@@ -219,7 +323,9 @@ def RootMapping (wire : Wire) (m : Slice Std.U32) (ns : Slice node.Node) (n used
 theorem Mapping.root {n k jets : Nat} (mp : Mapping wire map ns n k) (valid : Simplicity.Codec.ValidWireDag (records wire n) jets)
     (hw : n ≤ wire.length) :
     0 < k ∧ RootMapping wire map ns n k := by
-  have pos := valid.count.1; have live := valid.root; rw [records_length hw] at pos live
+  have pos := valid.count.1
+  have live := valid.root
+  rw [records_length hw] at pos live
   cases n with | zero => omega | succ n =>
     obtain ⟨w, id, he, hm, h⟩ := mp.entry n (Nat.lt_succ_self _)
     have ht : w.tag ≠ codec.HIDDEN := by
@@ -228,8 +334,10 @@ theorem Mapping.root {n k jets : Nat} (mp : Mapping wire map ns n k) (valid : Si
       refine ⟨record w, ?_, ?_⟩
       · simp only [records, List.getElem?_map, Nat.add_sub_cancel,
           List.getElem?_take_of_lt (Nat.lt_succ_self n), he, Option.map_some]
-      · rw [record, eq, codec.HIDDEN]; rfl
-    rw [if_neg ht] at h; obtain ⟨idx, lt, nd, hn, tag⟩ := h
+      · rw [record, eq, codec.HIDDEN]
+        rfl
+    rw [if_neg ht] at h
+    obtain ⟨idx, lt, nd, hn, tag⟩ := h
     exact ⟨Nat.zero_lt_of_lt lt, w, id, nd, he, hm,
       by simp only [mp.size, rank, he, Option.map_some, Option.some.injEq, ht, ↓reduceIte, idx], hn, tag⟩
 
@@ -248,8 +356,11 @@ abbrev TypedRoot := TypedRootFor .core
 theorem typed_root {n : Nat} (hw : WfNodeArena cat.root cat.id tys tmrs len.val τ ns rs used.val si ti terms)
     (root : RootMapping wire map ns n used.val) (assignment : ∃ p, Assignment compact p (fun i => segment (terms i))) :
     TypedRootFor cat wire map n ns rs compact τ si ti terms := by
-  obtain ⟨w, id, nd, ew, ei, last, en, tag⟩ := root; have hi : id.val < used.val := by omega
-  have hn := hi.trans_le hw.len_le_nodes; rw [List.getElem?_eq_getElem hn, Option.some.injEq] at en; subst nd
+  obtain ⟨w, id, nd, ew, ei, last, en, tag⟩ := root
+  have hi : id.val < used.val := by omega
+  have hn := hi.trans_le hw.len_le_nodes
+  rw [List.getElem?_eq_getElem hn, Option.some.injEq] at en
+  subst nd
   obtain ⟨_, _, _, _, op, cmr, _⟩ := hw.entry_wf ⟨_, hi⟩
   exact ⟨w, id, _, _, hi, ew, ei, last, List.getElem?_eq_getElem hn, tag, List.getElem?_eq_getElem (hi.trans_le hw.len_le_roots), op, cmr,
     assignment⟩
@@ -282,14 +393,18 @@ theorem assembled_exec {Env : Type} {profile : bit_machine.Environment} {js : Si
     (built : AssembledFor cat canonical ys ms sizes.types ns' rs' sizes.nodes buf' program compact)
     (mp : Mapping wire' m ns' sizes.wire.val sizes.nodes.val) (valid : Simplicity.Codec.ValidWireDag (records wire' sizes.wire.val) limit)
     (le : sizes.wire.val ≤ wire'.length) : Executes cat profile js env costs sizes wire' m ys ms ns' rs' buf' program compact := by
-  obtain ⟨τ, si, ti, terms, hw, hp, _, assignment⟩ := built; obtain ⟨pos, root⟩ := mp.root valid le
+  obtain ⟨τ, si, ti, terms, hw, hp, _, assignment⟩ := built
+  obtain ⟨pos, root⟩ := mp.root valid le
   refine ⟨τ, si, ti, terms, hw, pos, mp, root, typed_root hw root assignment, hp, ?_⟩
   rintro root hi bounds bs b tc tf cells rf wf cs steps a hlen hc hb ⟨nd, hn, htc⟩ htf ha hz hf hs hu hsteps
-  rw [List.getElem?_eq_getElem (hi.trans_le hw.len_le_nodes), Option.some.injEq] at hn; subst nd
+  rw [List.getElem?_eq_getElem (hi.trans_le hw.len_le_nodes), Option.some.injEq] at hn
+  subst nd
   obtain ⟨res, cells', rf', wf', cs', he, post⟩ := exec_into_with_computed_bounds_of_cost compat (by rw [roots]; exact hw) hp root hi
     _ cost_ok bounds bs hlen hc b hb tc tf htc htf cells rf wf cs steps a ha hz hf hs hu hsteps
-  refine ⟨_, _, _, _, _, he, ?_⟩; split at post <;> rename_i hv <;> rw [hv]
-  · obtain ⟨f, hr, hstart, hcursor, _, _, _, _, _, _, hm, _⟩ := post; exact ⟨f, hr, hstart, by rwa [hstart], by rwa [hstart]⟩
+  refine ⟨_, _, _, _, _, he, ?_⟩
+  split at post <;> rename_i hv <;> rw [hv]
+  · obtain ⟨f, hr, hstart, hcursor, _, _, _, _, _, _, hm, _⟩ := post
+    exact ⟨f, hr, hstart, by rwa [hstart], by rwa [hstart]⟩
   · exact post
 
 theorem decode_core_exec_sound {mode : codec.Mode} {leadingZero : Bool} {tree : Slice infer.Branch}
