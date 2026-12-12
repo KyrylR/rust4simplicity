@@ -26,7 +26,7 @@ fn cube(x: U) -> U {
 }
 
 fn on_curve(Jacobian((x, y), z): Jacobian) -> bool {
-    equal(sq(y), add(cube(x), mul(SEVEN, sq(cube(z)))))
+    formula::on_curve!(x, y, mul(SEVEN, sq(cube(z))), sq, cube, add, equal)
 }
 
 fn decompress(odd: bool, x: U) -> Option<Affine> {
@@ -37,7 +37,7 @@ fn decompress(odd: bool, x: U) -> Option<Affine> {
 }
 
 fn negate((x, y): Affine) -> Affine {
-    (x, neg(y))
+    formula::negate!(x, y, neg)
 }
 
 fn scale_xy((x, y): Affine, c: U) -> Affine {
@@ -61,16 +61,16 @@ fn double(Jacobian((x, y), z): Jacobian) -> Jacobian {
     if equal(z, ZERO) {
         return INFINITY;
     }
-    // (p + 3)/2. A finite input with y = 0 retains its computed x' and y'.
-    const THREE_HALVES: U = [
-        0x7ffffe19, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff,
-        0x7fffffff,
-    ];
-    let l = mul(THREE_HALVES, sq(x));
-    let s = sq(y);
-    let t = neg(mul(x, s));
-    let u = add(sq(l), add(t, t));
-    Jacobian((u, neg(add(mul(l, add(u, t)), sq(s)))), mul(y, z))
+    // A finite input with y = 0 retains its computed x' and y'.
+    const THREE_HALVES: U = formula::three_halves! {
+        // The integer (p + 3)/2 represents 3/2 in the field, so the
+        // tangent calculation needs no division.
+    };
+    formula::double! {
+        (x, y, z), THREE_HALVES;
+        (mul, sq, add, neg);
+        (add, neg, mul, Jacobian)
+    }
 }
 
 // Return the Z ratio first, as in gej_ge_add_ex. The order of the infinity
@@ -599,4 +599,107 @@ fn exceptional_generation_hashes() {
     assert_eq!(map_hashes(P, ZERO), Err(JetError::Failed));
     assert_eq!(map_hashes(ZERO, P), Err(JetError::Failed));
     assert_eq!(map_hashes(ONE, neg(ONE)), Ok((ZERO, ZERO)));
+}
+
+// Both the monomorphic jet and the linked ABI instantiate the same formulas.
+// The latter passes each field result directly to the next call by address.
+mod formula {
+    macro_rules! three_halves {
+        () => {
+            [
+                0x7ffffe19, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff,
+                0x7fffffff,
+            ]
+        };
+    }
+    macro_rules! negate {
+        ($x:expr, $y:expr, $neg:path) => {
+            ($x, $neg($y))
+        };
+    }
+    macro_rules! on_curve {
+        ($x:expr, $y:expr, $b:expr, $sq:path, $cube:path, $add:path, $equal:path) => {
+            $equal($sq($y), $add($cube($x), $b))
+        };
+    }
+    macro_rules! double {
+        (($x:expr, $y:expr, $z:expr), $half:expr;
+         ($mul:path, $sq:path, $add:path, $neg:path);
+         ($write_x:path, $write_y:path, $write_z:path, $point:path)) => {{
+            let l = $mul($half, $sq($x));
+            let s = $sq($y);
+            let t = $neg($mul($x, s));
+            let u = $write_x($sq(l), $add(t, t));
+            $point(
+                (u, $write_y($add($mul(l, $add(u, t)), $sq(s)))),
+                $write_z($y, $z),
+            )
+        }};
+    }
+    pub(super) use {double, negate, on_curve, three_halves};
+}
+
+#[cfg(not(hax))]
+pub mod abi {
+    use super::*;
+
+    static CURVE_B: U = SEVEN;
+    static THREE_HALVES: U = formula::three_halves!();
+
+    pub trait Field {
+        fn normalize(x: &U, out: &mut U);
+        fn add(x: U, y: U) -> U;
+        fn mul(x: U, y: U) -> U;
+        fn sq(x: U) -> U;
+        fn neg(x: U) -> U;
+        fn add_into(x: &U, y: &U, out: &mut U);
+        fn mul_into(x: &U, y: &U, out: &mut U);
+        fn neg_into(x: &U, out: &mut U);
+        fn is_zero(x: &U) -> bool;
+    }
+
+    #[inline(always)]
+    pub fn gej_is_infinity<F: Field>(a: &[U; 3]) -> bool {
+        F::is_zero(&a[2])
+    }
+
+    #[inline(always)]
+    pub fn gej_negate<F: Field>(a: &[U; 3], out: &mut [U; 3]) {
+        let mut neg = |y| F::neg_into(y, &mut out[1]);
+        let (x, ()) = formula::negate!(&a[0], &a[1], neg);
+        F::normalize(x, &mut out[0]);
+        F::normalize(&a[2], &mut out[2]);
+    }
+
+    #[inline(always)]
+    pub fn ge_is_on_curve<F: Field>(a: &[U; 2]) -> bool {
+        let mut x = ZERO;
+        let mut y = ZERO;
+        F::normalize(&a[0], &mut x);
+        F::normalize(&a[1], &mut y);
+        let cube = |x| F::mul(F::sq(x), x);
+        let equal = |u, v| F::is_zero(&F::add(u, F::neg(v)));
+        formula::on_curve!(x, y, CURVE_B, F::sq, cube, F::add, equal)
+    }
+
+    #[inline(always)]
+    pub fn gej_double<F: Field>(a: &[U; 3], out: &mut [U; 3]) {
+        if gej_is_infinity::<F>(a) {
+            *out = [ZERO; 3];
+            return;
+        }
+        let [x, y, z] = out;
+        let mut write_x = |a, b| {
+            F::add_into(&a, &b, x);
+            *x
+        };
+        let mut write_y = |a| F::neg_into(&a, y);
+        let mut write_z = |a, b| F::mul_into(&a, &b, z);
+        let done = |_, _| ();
+        formula::double! {
+            (a[0], a[1], a[2]), THREE_HALVES;
+            (F::mul, F::sq, F::add, F::neg);
+            (write_x, write_y, write_z, done)
+        }
+    }
 }

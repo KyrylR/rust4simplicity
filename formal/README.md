@@ -250,17 +250,20 @@ complementary verification tracks:
   `CoreModels`, `rustc`, and LLVM from the TCB of every proved symbol. It
   covers `sha256`, the `merkle` root constructors, `types` width and padding
   arithmetic, eleven core jet exports, the cell accessors, the analysis
-  totals and eleven secp256k1 field and scalar primitives. The full analysis
-  traversal and `bit_machine::exec_into` remain outside the binary proofs.
+  totals, eleven secp256k1 field and scalar primitives and four curve jets.
+  The full analysis traversal and `bit_machine::exec_into` remain outside
+  the binary proofs.
   - `rust/crates/bin-abi/`: a `no_std` crate of logic-free `extern "C"`
     forwarders (`r4s_*`) over `simplicity-core`. Its `Linked` instance of
     `sha256::Compress` makes `simplicity-core`'s in-place hash helpers reach
-    the proved `r4s_sha256_compress` by `bl`. It is not an extraction root.
+    the proved `r4s_sha256_compress` by `bl`. Its `secp256k1::Field` implementation
+    likewise routes the curve formulas through the proved field exports.
+    The ABI crate is outside the extraction roots.
   - `just bin-build`: builds it as a `staticlib` for
     `aarch64-unknown-none-softfloat` with the pinned nightly and
     `-C opt-level=2 -Cjump-tables=no -C panic=abort -C codegen-units=1
-    -C llvm-args=-aarch64-br-merging-base-cost=-1 -Z merge-functions=disabled
-    -Z fixed-x18 -D warnings`,
+    -C llvm-args=-aarch64-br-merging-base-cost=-1 -C llvm-args=-max-store-memset=24
+    -Z merge-functions=disabled -Z fixed-x18 -D warnings`,
     then links it with the toolchain's `rust-lld` and `link.ld` (`.text` at
     `0x10000` with the `r4s_sha256_*` functions first, `.rodata` on its own
     page at `0x20000` with the `K` table first, each in its own `PT_LOAD`)
@@ -309,20 +312,18 @@ complementary verification tracks:
     matched by mangled name)
     tile `.text` exactly. Every other symbol is allowlisted by type too:
     `STT_FILE`, the local `$x`/`$d` mapping symbols (`$x` only in `.text`),
-    and the six Merkle IV objects (`STT_OBJECT`, 32 bytes, word-aligned, in
-    `.rodata`); any other symbol, including an `STT_NOTYPE` or
+    the six Merkle IVs and two curve constants (`STT_OBJECT`, 32 bytes each,
+    word-aligned in `.rodata`). Any other symbol, including an `STT_NOTYPE` or
     `STT_GNU_IFUNC` function, fails the extraction. It emits each function's
-    entry and each IV's address as a named constant (`entry_r4s_*`,
+    entry and each static object's address as a named constant (`entry_r4s_*`,
     `entry_compress_2x32_into`, …, `iv_tmr_sum`, …), which the theorems use
-    instead of literal addresses. The
-    leaf forwarders get one `Program` each; everything that calls or is
-    called is proved over `text_program`, all of `.text` (2,174 instructions),
+    instead of literal addresses. Standalone leaves get one `Program` each.
+    Callers and their callees use `text_program`, all of `.text` (2,326 instructions),
     so a `bl` lands in the same program. It copies the raw bytes of
-    `.rodata` (the SHA-256 round constants `K` and the six Merkle IVs, which
-    the `*_into` constructors keep in `static`s so they link into `.rodata`
-    proper) there too, as `rodata` at `rodata_base`, and
-    the section extents as `text_base`, `text_size` and `rodata_size`, which
-    the preconditions use instead of literal addresses and sizes. Section
+    `.rodata` (the SHA-256 round constants `K`, six Merkle IVs, the field
+    representative of 3/2 and the curve coefficient 7) as `rodata` at
+    `rodata_base`. Preconditions use the generated section extents
+    `text_base`, `text_size` and `rodata_size`. Section
     types are an allowlist: only `SHT_NULL` (section 0), `SHT_PROGBITS`,
     `SHT_SYMTAB` and `SHT_STRTAB`, so no relocation, dynamic or `SHT_NOBITS`
     section can appear. It checks the loader view too. `.text` and `.rodata`
@@ -515,6 +516,25 @@ complementary verification tracks:
     frames. This covers the input bytes, both image regions, `x18`–`x30`,
     `sp`, all vector registers and return to the entry link register.
     The witnesses accept arbitrary initial image bytes.
+  - `SimplicityBin/Secp256k1Curve.lean` proves the four linked curve operations
+    against `Secp` and typed `CoreJet.eval` on arbitrary coordinate limbs.
+    Each input in `x0` points to consecutive 32-byte little-endian coordinates
+    (X, Y and, for Jacobian points, Z). Predicates return zero or one in
+    `x0`. Writers store the exact Jacobian triple through `x1`.
+
+    | Export | Linked instructions | Steps including field calls | Stack bound (bytes) |
+    | --- | ---: | ---: | ---: |
+    | `r4s_gej_is_infinity` | 2 | 52 | 0 |
+    | `r4s_gej_negate` | 15 | 218 | 64 |
+    | `r4s_ge_is_on_curve` | 43 | 1,850 | 448 |
+    | `r4s_gej_double` | 92 | 74 for Z ≡ 0, otherwise 4,260 | 544 |
+
+    The proofs track live coordinates, temporary field values and saved
+    registers across each `bl` and tail call. They check both curve constants
+    against the linked bytes. Doubling at infinity also refines the constant
+    `gejInfinity` jet. All paths preserve the input, both image regions,
+    `x18`–`x30`, `sp`, vector registers and memory outside the stack bound
+    and any output. Each contract has a witness for arbitrary input limbs.
   - `just bin-check`: `bin-sync`, then patches LNSym idempotently, runs `lake
     build --wfail`, and replays every `SimplicityBin.*` and `Spec` declaration
     through the kernel from its `.olean` with `lake env leanchecker`. It builds
@@ -570,6 +590,10 @@ complementary verification tracks:
   The eleven function pointers in `jets::secp256k1` refer directly to the
   existing `jets::secp256k1_arith` functions. Bare-metal inlining keeps the
   array operations in the leaf bodies without calls to memory routines.
+  In `jets/secp256k1_curve.rs` the extracted jets and the linked ABI share
+  formula macros. Only the ABI instantiation uses the field-call trait.
+  The store threshold keeps the 96-byte infinity result inline as twelve
+  paired stores.
 
 After changing only handwritten Lean, `lake build --wfail` in the Lean project is
 enough. A successful build checks the proofs against the extracted model; it is

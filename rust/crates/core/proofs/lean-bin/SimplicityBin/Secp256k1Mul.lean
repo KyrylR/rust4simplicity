@@ -248,8 +248,8 @@ structure Code where
   src : BitVec 5
   out : BitVec 5
 
-def mul : Code := ⟨fe_multiply_program, entry_r4s_fe_multiply, 0x11c1c, 0x11c90, 0x11c94, 1, 2⟩
-def sqr : Code := ⟨fe_square_program, entry_r4s_fe_square, 0x11f24, 0x11f98, 0x11f9c, 0, 1⟩
+def mul : Code := ⟨text_program, entry_r4s_fe_multiply, 0x11c1c, 0x11c90, 0x11c94, 1, 2⟩
+def sqr : Code := ⟨text_program, entry_r4s_fe_square, 0x11f24, 0x11f98, 0x11f9c, 0, 1⟩
 
 def addr (s : ArmState) := r (.GPR 17) s + r (.GPR 8) s
 
@@ -397,8 +397,8 @@ def Branch (c : Code) : Prop :=
     run 1 s = if decide (r (.FLAG .Z) s = 1#1) = false then w .PC c.loop s else w .PC c.tail s
 
 theorem branches : Branch mul ∧ Branch sqr :=
-  ⟨fun _ hp hc he => fe_multiply_program.stepi_eq_0x11c90 hp hc he,
-   fun _ hp hc he => fe_square_program.stepi_eq_0x11f98 hp hc he⟩
+  ⟨fun _ hp hc he => text_program.stepi_eq_0x11c90 hp hc he,
+   fun _ hp hc he => text_program.stepi_eq_0x11f98 hp hc he⟩
 
 structure Kernel (c : Code) : Prop where
   start : Prologue c
@@ -682,7 +682,7 @@ theorem result_val (x y : Limbs) :
 /-- From arbitrary 256-bit operands to the canonical field product. The
 two read-only inputs may alias. The output and stack are outside the image. -/
 theorem r4s_fe_multiply_correct (s sf : ArmState)
-    (hp : WritePre fe_multiply_program entry_r4s_fe_multiply 2 96 s)
+    (hp : WritePre text_program entry_r4s_fe_multiply 2 96 s)
     (he : Exclusive s 2 96) (hrun : sf = run 404 s) :
     WordResult s sf 2 96 (feMul (arg s 0) (arg s 1))
       (SecpJet.eval .feMultiply (SecpJet.write (arg s 0), SecpJet.write (arg s 1))) ∧
@@ -698,7 +698,7 @@ theorem r4s_fe_multiply_correct (s sf : ArmState)
 /-- The square uses the same operand for both factors, with its own linked
 instruction stream and ABI. -/
 theorem r4s_fe_square_correct (s sf : ArmState)
-    (hp : WritePre fe_square_program entry_r4s_fe_square 1 96 s)
+    (hp : WritePre text_program entry_r4s_fe_square 1 96 s)
     (he : Exclusive s 1 96) (hrun : sf = run 404 s) :
     WordResult s sf 1 96 (feSqr (arg s 0))
       (SecpJet.eval .feSquare (SecpJet.write (arg s 0))) ∧ Preserved s sf 1 := by
@@ -710,20 +710,20 @@ theorem r4s_fe_square_correct (s sf : ArmState)
   simp only [SecpJet.eval, read_arg]
 
 theorem r4s_fe_multiply_pre_satisfiable (x y : Limbs) (base : Memory := rodataMem) :
-    ∃ s, WritePre fe_multiply_program entry_r4s_fe_multiply 2 96 s ∧ Exclusive s 2 96 ∧
+    ∃ s, WritePre text_program entry_r4s_fe_multiply 2 96 s ∧ Exclusive s 2 96 ∧
       load (r (.GPR 0) s) s.mem = x ∧ load (r (.GPR 1) s) s.mem = y ∧
       read_mem_bytes text_size text_base s = Memory.read_bytes text_size text_base base ∧
       read_mem_bytes rodata_size rodata_base s = Memory.read_bytes rodata_size rodata_base base := by
-  obtain ⟨s, _, _, h⟩ := exclusive_pre_satisfiable fe_multiply_program entry_r4s_fe_multiply
+  obtain ⟨s, _, _, h⟩ := exclusive_pre_satisfiable text_program entry_r4s_fe_multiply
     96 (by decide) base x y
   exact ⟨s, h⟩
 
 theorem r4s_fe_square_pre_satisfiable (x : Limbs) (base : Memory := rodataMem) :
-    ∃ s, WritePre fe_square_program entry_r4s_fe_square 1 96 s ∧ Exclusive s 1 96 ∧
+    ∃ s, WritePre text_program entry_r4s_fe_square 1 96 s ∧ Exclusive s 1 96 ∧
       load (r (.GPR 0) s) s.mem = x ∧
       read_mem_bytes text_size text_base s = Memory.read_bytes text_size text_base base ∧
       read_mem_bytes rodata_size rodata_base s = Memory.read_bytes rodata_size rodata_base base := by
-  obtain ⟨s, hp, he, _, _, hx, _, hi⟩ := exclusive_pre_satisfiable fe_square_program
+  obtain ⟨s, hp, he, _, _, hx, _, hi⟩ := exclusive_pre_satisfiable text_program
     entry_r4s_fe_square 96 (by decide) base x x
   exact ⟨s, hp, he, hx, hi⟩
 

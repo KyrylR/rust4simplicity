@@ -34,6 +34,6 @@ SECTIONS {
   } :text
   . = 0x20000;
   /* The SHA-256 `K` table (an anonymous constant) first in `.rodata`. */
-  .rodata : { *(.rodata..Lanon.*) *(.rodata .rodata.*) } :rodata
+  .rodata : { *(.rodata..Lanon.*) *(.rodata.*6merkle*2IV) *(.rodata .rodata.*) } :rodata
   /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) *(.ARM.*) *(.debug*) }
 }

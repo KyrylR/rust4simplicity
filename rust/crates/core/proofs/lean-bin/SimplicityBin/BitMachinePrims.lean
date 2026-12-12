@@ -38,7 +38,7 @@ open BitVec Simplicity Simplicity.StaticAnalysis SimplicityBin.Program.Sha256
   SimplicityBin.Types SimplicityBin.CoreJets
 
 /- In this file only, read back stores through the kernel-checked `ByteMem` lemmas instead
-of LNSym's, whose proofs use `bv_decide`. -/
+of the corresponding LNSym lemmas, which rely on an external solver. -/
 attribute [-state_simp_rules] read_mem_bytes_of_write_mem_bytes_same
   Memory.read_bytes_write_bytes_same
 attribute [-memory_rules] read_mem_bytes_of_write_mem_bytes_same

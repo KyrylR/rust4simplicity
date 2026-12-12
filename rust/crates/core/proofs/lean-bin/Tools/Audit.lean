@@ -44,23 +44,28 @@ def main : IO UInt32 := do
       IO.eprintln s!"FAIL missing .text word at 0x{pc.toHex}"
       failures := failures + 1
   let mut secpLeaves := 0
-  for (sym, entry, program) in SimplicityBin.Program.Sha256.all do
+  let functions := SimplicityBin.Program.Sha256.all
+  for (sym, entry, program) in functions do
     if program.find? entry |>.isNone then
       IO.eprintln s!"FAIL {sym}: entry {entry.toHex} is not in its program"
       failures := failures + 1
     if sym.startsWith "r4s_fe_" || sym.startsWith "r4s_scalar_" then
       secpLeaves := secpLeaves + 1
-      for i in [0:program.size] do
+      -- Some field leaves now share the complete program with their callers.
+      let next := functions.foldl (fun a f => if entry < f.2.1 then min a f.2.1 else a)
+        (text_base + BitVec.ofNat 64 text_size)
+      let count := (next - entry).toNat / 4
+      for i in [0:count] do
         let pc := entry + BitVec.ofNat 64 (4 * i)
         let word := program.find? pc
         -- RET X30 must appear exactly once, in the last slot.
-        if word.isNone || ((word == some 0xd65f03c0#32) != (i + 1 == program.size)) then
+        if word.isNone || ((word == some 0xd65f03c0#32) != (i + 1 == count)) then
           IO.eprintln s!"FAIL {sym}: unexpected instruction boundary at 0x{pc.toHex}"
           failures := failures + 1
-      if (sym == "r4s_fe_multiply" || sym == "r4s_fe_square") && program.size != 194 then
+      if (sym == "r4s_fe_multiply" || sym == "r4s_fe_square") && count != 194 then
         IO.eprintln s!"FAIL {sym}: expected 194 instructions"
         failures := failures + 1
-      IO.println s!"{sym}: {program.size} instructions"
+      IO.println s!"{sym}: {count} instructions"
   unless secpLeaves == 11 do
     IO.eprintln s!"FAIL expected eleven secp256k1 leaves, found {secpLeaves}"
     failures := failures + 1

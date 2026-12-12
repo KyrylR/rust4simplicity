@@ -408,36 +408,42 @@ pub unsafe extern "C" fn r4s_total_cells(
 
 /// [`secp::FE_NORMALIZE`] on little-endian limbs.
 #[unsafe(no_mangle)]
+#[inline(never)]
 pub extern "C" fn r4s_fe_normalize(x: &[u32; 8], out: &mut [u32; 8]) {
     *out = secp::FE_NORMALIZE(*x);
 }
 
 /// [`secp::FE_NEGATE`] on little-endian limbs.
 #[unsafe(no_mangle)]
+#[inline(never)]
 pub extern "C" fn r4s_fe_negate(x: &[u32; 8], out: &mut [u32; 8]) {
     *out = secp::FE_NEGATE(*x);
 }
 
 /// [`secp::FE_ADD`] on little-endian limbs.
 #[unsafe(no_mangle)]
+#[inline(never)]
 pub extern "C" fn r4s_fe_add(x: &[u32; 8], y: &[u32; 8], out: &mut [u32; 8]) {
     *out = secp::FE_ADD(*x, *y);
 }
 
 /// [`secp::FE_MULTIPLY`] on little-endian limbs.
 #[unsafe(no_mangle)]
+#[inline(never)]
 pub extern "C" fn r4s_fe_multiply(x: &[u32; 8], y: &[u32; 8], out: &mut [u32; 8]) {
     *out = secp::FE_MULTIPLY(*x, *y);
 }
 
 /// [`secp::FE_SQUARE`] on little-endian limbs.
 #[unsafe(no_mangle)]
+#[inline(never)]
 pub extern "C" fn r4s_fe_square(x: &[u32; 8], out: &mut [u32; 8]) {
     *out = secp::FE_SQUARE(*x);
 }
 
 /// [`secp::FE_IS_ZERO`] on little-endian limbs, returning zero or one.
 #[unsafe(no_mangle)]
+#[inline(never)]
 pub extern "C" fn r4s_fe_is_zero(x: &[u32; 8]) -> u32 {
     u32::from(secp::FE_IS_ZERO(*x))
 }
@@ -470,6 +476,87 @@ pub extern "C" fn r4s_scalar_add(x: &[u32; 8], y: &[u32; 8], out: &mut [u32; 8])
 #[unsafe(no_mangle)]
 pub extern "C" fn r4s_scalar_is_zero(x: &[u32; 8]) -> u32 {
     u32::from(secp::SCALAR_IS_ZERO(*x))
+}
+
+type Fe = [u32; 8];
+
+impl secp::Field for Linked {
+    #[inline(always)]
+    fn normalize(x: &Fe, out: &mut Fe) {
+        r4s_fe_normalize(x, out)
+    }
+
+    #[inline(always)]
+    fn add_into(x: &Fe, y: &Fe, out: &mut Fe) {
+        r4s_fe_add(x, y, out)
+    }
+
+    #[inline(always)]
+    fn mul_into(x: &Fe, y: &Fe, out: &mut Fe) {
+        r4s_fe_multiply(x, y, out)
+    }
+
+    #[inline(always)]
+    fn neg_into(x: &Fe, out: &mut Fe) {
+        r4s_fe_negate(x, out)
+    }
+
+    #[inline(always)]
+    fn is_zero(x: &Fe) -> bool {
+        r4s_fe_is_zero(x) != 0
+    }
+
+    #[inline(always)]
+    fn sq(x: Fe) -> Fe {
+        let mut out = [0; 8];
+        r4s_fe_square(&x, &mut out);
+        out
+    }
+
+    #[inline(always)]
+    fn mul(x: Fe, y: Fe) -> Fe {
+        let mut out = [0; 8];
+        r4s_fe_multiply(&x, &y, &mut out);
+        out
+    }
+
+    #[inline(always)]
+    fn add(x: Fe, y: Fe) -> Fe {
+        let mut out = [0; 8];
+        r4s_fe_add(&x, &y, &mut out);
+        out
+    }
+
+    #[inline(always)]
+    fn neg(x: Fe) -> Fe {
+        let mut out = [0; 8];
+        r4s_fe_negate(&x, &mut out);
+        out
+    }
+}
+
+/// Test whether the Jacobian Z coordinate reduces to zero.
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_gej_is_infinity(a: &[[u32; 8]; 3]) -> u32 {
+    u32::from(secp::gej_is_infinity::<Linked>(a))
+}
+
+/// Negate a Jacobian point, reducing all three coordinates.
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_gej_negate(a: &[[u32; 8]; 3], out: &mut [[u32; 8]; 3]) {
+    secp::gej_negate::<Linked>(a, out)
+}
+
+/// Test the affine curve equation, returning zero or one.
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_ge_is_on_curve(a: &[[u32; 8]; 2]) -> u32 {
+    u32::from(secp::ge_is_on_curve::<Linked>(a))
+}
+
+/// Double a Jacobian point in the jet's observable coordinate system.
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_gej_double(a: &[[u32; 8]; 3], out: &mut [[u32; 8]; 3]) {
+    secp::gej_double::<Linked>(a, out)
 }
 
 #[cfg(test)]
@@ -560,6 +647,67 @@ mod tests {
         assert_eq!(out, [0x226a, 9, 0, 0, 0, 0, 1 << 31, 0x1e9]);
         r4s_fe_multiply(&x, &[0; 8], &mut out);
         assert_eq!(out, [0; 8]);
+    }
+
+    #[test]
+    fn curve_exports_match_core_jets() {
+        // The jet reads big-endian frames, the ABI takes least significant limbs first.
+        fn frame(point: &[[u32; 8]; 3]) -> [u8; 96] {
+            let mut bytes = [0; 96];
+            for (dst, word) in bytes
+                .as_chunks_mut::<4>()
+                .0
+                .iter_mut()
+                .zip(point.iter().flat_map(|a| a.iter().rev()))
+            {
+                *dst = word.to_be_bytes();
+            }
+            bytes
+        }
+
+        let gx = [
+            0x16f81798, 0x59f2815b, 0x2dce28d9, 0x029bfcdb, 0xce870b07, 0x55a06295, 0xf9dcbbac,
+            0x79be667e,
+        ];
+        let gy = [
+            0xfb10d4b8, 0x9c47d08f, 0xa6855419, 0xfd17b448, 0x0e1108a8, 0x5da4fbfc, 0x26a3c465,
+            0x483ada77,
+        ];
+        let p = [
+            0xfffffc2f, 0xfffffffe, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff,
+            0xffffffff,
+        ];
+        let zero = [0; 8];
+        let one = [1, 0, 0, 0, 0, 0, 0, 0];
+        let max = [u32::MAX; 8];
+        assert_eq!(r4s_ge_is_on_curve(&[gx, gy]), 1);
+        assert_eq!(r4s_ge_is_on_curve(&[gx, zero]), 0);
+        for a in [
+            [gx, gy, one],
+            [gx, gy, zero],
+            [max, gy, p],
+            [gx, zero, one],
+            [p, max, gy],
+            [max; 3],
+        ] {
+            for (id, bit) in [
+                (jet::JET_GEJ_IS_INFINITY, r4s_gej_is_infinity(&a)),
+                (jet::JET_GE_IS_ON_CURVE, r4s_ge_is_on_curve(&[a[0], a[1]])),
+            ] {
+                let mut cells = frame(&a);
+                assert_eq!(jet::exec_core_jet(id, &mut cells, 0, 0), Ok(1));
+                assert_eq!(bit, u32::from(cells[0] >> 7));
+            }
+            let mut neg = [max; 3];
+            let mut dbl = [max; 3];
+            r4s_gej_negate(&a, &mut neg);
+            r4s_gej_double(&a, &mut dbl);
+            for (id, out) in [(jet::JET_GEJ_NEGATE, neg), (jet::JET_GEJ_DOUBLE, dbl)] {
+                let mut cells = frame(&a);
+                assert_eq!(jet::exec_core_jet(id, &mut cells, 0, 0), Ok(768));
+                assert_eq!(frame(&out), cells);
+            }
+        }
     }
 
     #[test]

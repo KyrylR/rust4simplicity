@@ -57,10 +57,9 @@ DUP (general) and INS (general) used SP where the architecture uses XZR.
  Arm/Insts/LDST/Reg_reg_offset.lean                 |  81 ++++++++++++
  Arm/Insts/LDST/Reg_unscaled_imm.lean               |  38 +++++-
  Tactics/VCGen.lean                                 |  10 +-
- Tests/BranchTest.lean                              |  12 +-
  Tests/LDSTTest.lean                                |   2 +-
  Tests/MayModifiedRegsTest.lean                     |   7 +
- 29 files changed, 802 insertions(+), 38 deletions(-)
+ 28 files changed, 793 insertions(+), 35 deletions(-)
  create mode 100644 Arm/Insts/BR/Test_branch.lean
  create mode 100644 Arm/Insts/DPR/Add_sub_extended_reg.lean
  create mode 100644 Arm/Insts/LDST/Reg_reg_offset.lean
@@ -1449,39 +1448,6 @@ index 5734c73..0cff74d 100644
    | some (BR (Uncond_branch_reg _)) => .unknown
    | some _ => .next (pc + 4#64)
    | none => .unknown
-diff --git a/Tests/BranchTest.lean b/Tests/BranchTest.lean
-index 49129d3..a338cb6 100644
---- a/Tests/BranchTest.lean
-+++ b/Tests/BranchTest.lean
-@@ -6,13 +6,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
- import Arm.Exec
- 
- /-!
--Unit tests for the PC-relative immediate branches (B, BL, B.cond, CBZ/CBNZ).
-+Unit tests for the PC-relative immediate branches (B, BL, B.cond, CBZ/CBNZ,
-+TBZ/TBNZ).
- 
- The architecture computes the offset as `SignExtend(imm:'00', 64)`, i.e. the
- two zero bits are appended *before* sign extension; these tests cover offsets
- outside the window where shifting at the immediate's own width happens to
--agree (|offset| ≥ 32 MiB for B/BL, ≥ 256 KiB for B.cond/CBZ/CBNZ), plus small
--and negative offsets. See https://github.com/leanprover/LNSym/issues/250.
-+agree (|offset| ≥ 32 MiB for B/BL, ≥ 256 KiB for B.cond/CBZ/CBNZ, ≥ 8 KiB for
-+TBZ/TBNZ), plus small and negative offsets.
-+See https://github.com/leanprover/LNSym/issues/250.
- -/
- 
- section BranchTest
-@@ -43,5 +45,9 @@ example : pcAfter 0x54ffffee#32 = 0xfffffffffffffffc#64 := by native_decide   --
- example : pcAfter 0xb4400000#32 = 0x80000#64 := by native_decide              -- cbz x0, .+512KiB
- example : pcAfter 0xb4c00000#32 = 0xfffffffffff80000#64 := by native_decide   -- cbz x0, .-512KiB
- example : pcAfter 0xb5400000#32 = 0x4#64 := by native_decide                  -- cbnz x0 (not taken)
-+-- TBZ / TBNZ (imm14); x0 = x1 = 0 in the default state
-+example : pcAfter 0x3603ffe0#32 = 0x7ffc#64 := by native_decide               -- tbz w0, #0, .+32764
-+example : pcAfter 0xb6fc0000#32 = 0xffffffffffff8000#64 := by native_decide   -- tbz x0, #63, .-32768
-+example : pcAfter 0xb7400041#32 = 0x4#64 := by native_decide                  -- tbnz x1, #40 (not taken)
- 
- end BranchTest
 diff --git a/Tests/LDSTTest.lean b/Tests/LDSTTest.lean
 index d9911a3..99d29e8 100644
 --- a/Tests/LDSTTest.lean

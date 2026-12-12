@@ -280,7 +280,8 @@ bin-build:
     # conditional branches into `ccmp`, which LNSym does not model. Disabling function
     # merging keeps every export its own code: identical bodies (`r4s_jet_ch_32` and
     # `r4s_sha256_ch`) would otherwise become aliases and move proved functions.
-    RUSTFLAGS="-C opt-level=2 -Cjump-tables=no -C panic=abort -C codegen-units=1 -C llvm-args=-aarch64-br-merging-base-cost=-1 -Z merge-functions=disabled -Z fixed-x18 -C unsafe-allow-abi-mismatch=fixed-x18 -D warnings" \
+    # Allow 24 scalar stores so clearing the 96-byte Jacobian infinity result stays inline.
+    RUSTFLAGS="-C opt-level=2 -Cjump-tables=no -C panic=abort -C codegen-units=1 -C llvm-args=-aarch64-br-merging-base-cost=-1 -C llvm-args=-max-store-memset=24 -Z merge-functions=disabled -Z fixed-x18 -C unsafe-allow-abi-mismatch=fixed-x18 -D warnings" \
         cargo rustc {{ cargo_args }} -p simplicity-bin-abi --release --locked \
         --target {{ bin_target }} --crate-type staticlib
 
@@ -512,7 +513,15 @@ bin-check: bin-sync bin-setup
                 ``SimplicityBin.Secp256k1Mul.r4s_fe_multiply_correct,
                 ``SimplicityBin.Secp256k1Mul.r4s_fe_square_correct,
                 ``SimplicityBin.Secp256k1Mul.r4s_fe_multiply_pre_satisfiable,
-                ``SimplicityBin.Secp256k1Mul.r4s_fe_square_pre_satisfiable] do
+                ``SimplicityBin.Secp256k1Mul.r4s_fe_square_pre_satisfiable,
+                ``SimplicityBin.Secp256k1Curve.r4s_gej_is_infinity_correct,
+                ``SimplicityBin.Secp256k1Curve.r4s_gej_negate_correct,
+                ``SimplicityBin.Secp256k1Curve.r4s_ge_is_on_curve_correct,
+                ``SimplicityBin.Secp256k1Curve.r4s_gej_double_correct,
+                ``SimplicityBin.Secp256k1Curve.r4s_gej_is_infinity_pre_satisfiable,
+                ``SimplicityBin.Secp256k1Curve.r4s_gej_negate_pre_satisfiable,
+                ``SimplicityBin.Secp256k1Curve.r4s_ge_is_on_curve_pre_satisfiable,
+                ``SimplicityBin.Secp256k1Curve.r4s_gej_double_pre_satisfiable] do
         unless env.contains c do
           throwError "missing Track B theorem {c}"
         IO.println s!"{c}: {← collectAxioms c}"

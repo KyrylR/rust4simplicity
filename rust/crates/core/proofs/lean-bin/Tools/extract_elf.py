@@ -2,8 +2,8 @@
 """Emit (or check) `SimplicityBin/Program/Sha256.lean` from the linked `bin-abi` ELF.
 
 Instruction words are read from the raw bytes of the ELF's `.text` section and
-placed at the symbols' linked virtual addresses; the bytes of `.rodata` (the
-SHA-256 round constants) are copied verbatim with their linked base address.
+placed at the symbols' linked virtual addresses. The bytes of `.rodata` (SHA-256
+round constants, Merkle IVs and curve constants) retain their linked base address.
 `llvm-objdump` output is used only for the `--` comments, after checking that
 its words agree with the bytes, and for two defence-in-depth lints: no word may
 name the platform register x18 (`just bin-build` passes `-Z fixed-x18`; the
@@ -29,17 +29,17 @@ the file before it is read.
 The function symbols must be exactly the exported `r4s_*` forwarders listed below
 and the allowlisted `simplicity_core` functions they call (matched by their v0
 mangled names, whatever the crate hashes), and together they must tile `.text`
-exactly. Leaf forwarders get a `def_program` of their own words; every function
+exactly. Standalone leaves get a `def_program` of their own words. Every function
 that calls, or is called by, other proved code is proved over `text_program`, the
 whole `.text`, so a caller's `bl` composes with the callee's theorem directly.
 
 Every other symbol is an allowlist too: `STT_FILE` symbols, the AArch64 mapping
 symbols (`$x` only in `.text`, `$d` only in `.rodata` or absolute; so no data is
-interleaved with code), and the allowlisted `static` IV objects of
-`simplicity_core::merkle`, which must lie inside `.rodata`. Any other symbol type
+interleaved with code), and the allowlisted `static` Merkle IVs and curve constants
+of `simplicity_core`, which must lie inside `.rodata`. Any other symbol type
 (`STT_NOTYPE` labels, `STT_SECTION`, `STT_TLS`, `STT_GNU_IFUNC`, unknown `STT_OBJECT`s,
-...) fails the extraction. Each function's entry is emitted as `entry_<name>` and each
-IV's address as `iv_<name>`, so theorem statements name them instead of literals.
+...) fails the extraction. The generated table names each function entry and
+read-only object address for use in the proofs.
 
     extract_elf.py --elf r4s.elf --objdump llvm-objdump --out Program/Sha256.lean [--check]
 
@@ -77,12 +77,6 @@ FUNCTIONS = {
     "r4s_set_bit": "set_bit",
     "r4s_is_consensus_cost_valid": "is_consensus_cost_valid",
     "r4s_total_frames": "total_frames",
-    "r4s_fe_normalize": "fe_normalize",
-    "r4s_fe_negate": "fe_negate",
-    "r4s_fe_add": "fe_add",
-    "r4s_fe_multiply": "fe_multiply",
-    "r4s_fe_square": "fe_square",
-    "r4s_fe_is_zero": "fe_is_zero",
     "r4s_fe_is_odd": "fe_is_odd",
     "r4s_scalar_normalize": "scalar_normalize",
     "r4s_scalar_negate": "scalar_negate",
@@ -105,6 +99,16 @@ TEXT_FUNCTIONS = [
     "r4s_ty_pad_right",
     "r4s_jet_sha_256_block",
     "r4s_total_cells",
+    "r4s_fe_add",
+    "r4s_fe_negate",
+    "r4s_fe_normalize",
+    "r4s_fe_multiply",
+    "r4s_fe_square",
+    "r4s_fe_is_zero",
+    "r4s_gej_is_infinity",
+    "r4s_gej_negate",
+    "r4s_ge_is_on_curve",
+    "r4s_gej_double",
 ]
 # `simplicity_core` functions the forwarders call, proved over `text_program`: demangled name
 # -> (v0 mangled name, any crate hashes; Lean name of its `entry_*`). Nothing else (in
@@ -125,12 +129,18 @@ CORE_FUNCTIONS = {
         (rf"_RNvNt{_H}15simplicity_core8analysis11total_cells", "total_cells"),
 }
 # `static` objects the proved code reads, all in `.rodata`: demangled name -> (v0 mangled
-# name, Lean name of its `iv_*`, size in bytes). No other `STT_OBJECT` may appear.
-IV_OBJECTS = {
+# name, Lean name of its address, size in bytes). No other `STT_OBJECT` may appear.
+RODATA_OBJECTS = {
     f"simplicity_core::merkle::{f}_into::IV":
-        (rf"_RNvNvNt{_H}15simplicity_core6merkle{len(f) + 5}{f}_into2IV", f, 32)
+        (rf"_RNvNvNt{_H}15simplicity_core6merkle{len(f) + 5}{f}_into2IV", f"iv_{f}", 32)
     for f in ("tmr_sum", "tmr_prod", "cmr_comp", "cmr_injl", "ihr_finalize", "amr_comp")
 }
+RODATA_OBJECTS.update({
+    f"simplicity_core::jets::secp256k1_curve::abi::{name}":
+        (rf"_RNvNtNtNt{_H}15simplicity_core4jets15secp256k1_curve3abi{len(name)}{name}",
+         name.lower(), 32)
+    for name in ("CURVE_B", "THREE_HALVES")
+})
 NAMESPACE = "SimplicityBin.Program.Sha256"
 TEXT_BASE = 0x10000  # `crates/bin-abi/link.ld`
 RODATA_BASE = 0x20000  # `crates/bin-abi/link.ld`
@@ -315,9 +325,9 @@ def read_symbols(data, sections):
 
 def check_other_symbols(syms, sections, text, rodata):
     """Every symbol that is not `STT_FUNC` must be allowlisted: `STT_FILE`, a mapping
-    symbol, or a listed IV object inside `.rodata`. Returns the IV objects."""
+    symbol, or a listed read-only object inside `.rodata`. Returns the read-only objects."""
     text_idx, rodata_idx = sections.index(text), sections.index(rodata)
-    ivs = []
+    objects = []
     for s in syms:
         what = f"symbol {s['name']!r} (type {s['type']}, section {s['shndx']:#x})"
         if s["type"] == STT_FUNC:
@@ -336,23 +346,23 @@ def check_other_symbols(syms, sections, text, rodata):
                 fail(f"{what}: $d (data) outside .rodata, e.g. interleaved with .text")
             continue
         if s["type"] == STT_OBJECT:
-            hits = [d for d, (pat, _, _) in IV_OBJECTS.items() if re.fullmatch(pat, s["name"])]
+            hits = [d for d, (pat, _, _) in RODATA_OBJECTS.items() if re.fullmatch(pat, s["name"])]
             if len(hits) != 1:
-                fail(f"{what}: not an allowlisted IV object")
-            _, lean, size = IV_OBJECTS[hits[0]]
+                fail(f"{what}: not an allowlisted read-only object")
+            _, lean, size = RODATA_OBJECTS[hits[0]]
             lo, hi = s["value"], s["value"] + s["size"]
             if (s["shndx"] != rodata_idx or s["size"] != size or lo % 4
                     or not rodata["addr"] <= lo < hi <= rodata["addr"] + rodata["size"]):
                 fail(f"{what}: [{lo:#x}, {hi:#x}) is not a {size}-byte, word-aligned object "
                      "inside .rodata")
-            ivs.append(dict(s, name=hits[0], lean=lean))
+            objects.append(dict(s, name=hits[0], lean=lean))
             continue
         fail(f"{what}: symbol type {s['type']} is not allowed (only STT_FUNC, STT_FILE, "
-             "mapping symbols and the allowlisted IV objects)")
-    found = sorted(iv["name"] for iv in ivs)
-    if found != sorted(IV_OBJECTS):
-        fail(f"IV objects {found} != expected {sorted(IV_OBJECTS)}")
-    return sorted(ivs, key=lambda iv: iv["value"])
+             "mapping symbols and the allowlisted read-only objects)")
+    found = sorted(obj["name"] for obj in objects)
+    if found != sorted(RODATA_OBJECTS):
+        fail(f"read-only objects {found} != expected {sorted(RODATA_OBJECTS)}")
+    return sorted(objects, key=lambda obj: obj["value"])
 
 
 def objdump_comments(objdump, elf, words):
@@ -387,7 +397,7 @@ def entry_name(name):
     return "entry_" + (CORE_FUNCTIONS[name][1] if name in CORE_FUNCTIONS else name)
 
 
-def render(text, text_bytes, rodata, rodata_bytes, funcs, ivs, asm):
+def render(text, text_bytes, rodata, rodata_bytes, funcs, objects, asm):
     lines = [
         "/-",
         "GENERATED by `Tools/extract_elf.py` from the ELF that `just bin-build` links. DO NOT EDIT.",
@@ -410,8 +420,8 @@ def render(text, text_bytes, rodata, rodata_bytes, funcs, ivs, asm):
         mark = " " if f["name"] in FUNCTIONS else "*"
         lines.append(f"  [{f['value']:#x}, {f['value'] + f['size']:#x}) {mark} {f['name']}")
     lines += ["", "The allowlisted `static` objects in `.rodata`:", ""]
-    for iv in ivs:
-        lines.append(f"  [{iv['value']:#x}, {iv['value'] + iv['size']:#x})   {iv['name']}")
+    for obj in objects:
+        lines.append(f"  [{obj['value']:#x}, {obj['value'] + obj['size']:#x})   {obj['name']}")
     lines += [
         "",
         f".text: [{text['addr']:#x}, {text['addr'] + text['size']:#x}), {text['size']} bytes, "
@@ -471,9 +481,9 @@ def render(text, text_bytes, rodata, rodata_bytes, funcs, ivs, asm):
         lines.append(f"/-- Linked entry address of `{f['name']}`. -/")
         lines.append(f"def {entry_name(f['name'])} : BitVec 64 := {f['value']:#x}#64")
         lines.append("")
-    for iv in ivs:
-        lines.append(f"/-- Linked address of the {iv['size']}-byte `{iv['name']}` in `.rodata`. -/")
-        lines.append(f"def iv_{iv['lean']} : BitVec 64 := {iv['value']:#x}#64")
+    for obj in objects:
+        lines.append(f"/-- Linked address of the {obj['size']}-byte `{obj['name']}` in `.rodata`. -/")
+        lines.append(f"def {obj['lean']} : BitVec 64 := {obj['value']:#x}#64")
         lines.append("")
     lines.append(f"/-- The {len(rodata_bytes)} bytes of `.rodata`, in address order from `rodata_base`")
     lines.append("(comments: the little-endian `u32` at each row's address). -/")
@@ -524,7 +534,7 @@ def main():
     text_bytes = span(data, text["off"], text["size"], ".text")
     rodata_bytes = span(data, rodata["off"], rodata["size"], ".rodata")
     syms = read_symbols(data, sections)
-    ivs = check_other_symbols(syms, sections, text, rodata)
+    objects = check_other_symbols(syms, sections, text, rodata)
 
     text_idx = sections.index(text)
     exports = list(FUNCTIONS) + TEXT_FUNCTIONS
@@ -566,7 +576,7 @@ def main():
     asm = objdump_comments(args.objdump, args.elf, {a: w for f in funcs for a, w in f["words"]})
     order = exports + list(CORE_FUNCTIONS)
     funcs.sort(key=lambda f: order.index(f["name"]))
-    rendered = render(text, text_bytes, rodata, rodata_bytes, funcs, ivs, asm)
+    rendered = render(text, text_bytes, rodata, rodata_bytes, funcs, objects, asm)
 
     if args.check:
         try:
@@ -578,7 +588,7 @@ def main():
             fail(f"{args.out} is out of sync with {args.elf}; run `just bin-extract`")
         print(f"extract_elf: {args.out} matches {args.elf} "
               f"({sum(len(f['words']) for f in funcs)} words in {len(funcs)} functions, "
-              f"{len(rodata_bytes)} .rodata bytes, {len(ivs)} IV objects)")
+              f"{len(rodata_bytes)} .rodata bytes, {len(objects)} read-only objects)")
     else:
         with open(args.out, "w", encoding="utf-8") as fh:
             fh.write(rendered)

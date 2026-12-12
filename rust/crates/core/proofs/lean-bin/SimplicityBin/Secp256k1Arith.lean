@@ -506,7 +506,7 @@ theorem parity (a b : BitVec 32) (k : BitVec 64) (hk : k.toNat ≤ 1) :
 
 set_option maxHeartbeats 0 in
 private theorem fe_normalize_run (s0 sf : ArmState)
-    (hpre : WritePre fe_normalize_program entry_r4s_fe_normalize 1 16 s0)
+    (hpre : WritePre text_program entry_r4s_fe_normalize 1 16 s0)
     (h_run : sf = run 47 s0) :
     Stores s0 sf 1 16 (norm CP (load (r (.GPR 0) s0) s0.mem)) := by
   obtain ⟨⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩, hx, ho⟩ := hpre
@@ -578,7 +578,7 @@ private theorem scalar_normalize_run (s0 sf : ArmState)
 In the final simplification of each negate and add, unfold it to match UXTW. -/
 set_option maxHeartbeats 0 in
 private theorem fe_negate_run (s0 sf : ArmState)
-    (hpre : WritePre fe_negate_program entry_r4s_fe_negate 1 32 s0)
+    (hpre : WritePre text_program entry_r4s_fe_negate 1 32 s0)
     (h_run : sf = run 109 s0) :
     Stores s0 sf 1 32 (negate P (norm CP (load (r (.GPR 0) s0) s0.mem))) := by
   obtain ⟨⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩, hx, ho⟩ := hpre
@@ -656,7 +656,7 @@ private theorem scalar_negate_run (s0 sf : ArmState)
 
 set_option maxHeartbeats 0 in
 private theorem fe_add_run (s0 sf : ArmState)
-    (hpre : WritePre fe_add_program entry_r4s_fe_add 2 160 s0)
+    (hpre : WritePre text_program entry_r4s_fe_add 2 160 s0)
     (hy : mem_separate' (r (.GPR 1) s0) 32 (stack s0 160) 160)
     (h_run : sf = run 171 s0) :
     Stores s0 sf 2 160 (addMod CP (load (r (.GPR 0) s0) s0.mem) (load (r (.GPR 1) s0) s0.mem)) := by
@@ -737,7 +737,7 @@ private theorem scalar_add_run (s0 sf : ArmState)
 
 set_option maxHeartbeats 0 in
 private theorem fe_is_zero_run (s0 sf : ArmState)
-    (h_entry : Entry fe_is_zero_program entry_r4s_fe_is_zero s0)
+    (h_entry : Entry text_program entry_r4s_fe_is_zero s0)
     (hx : mem_legal' (r (.GPR 0) s0) 32) (h_run : sf = run 50 s0) :
     Returns s0 sf ∧ sf.mem = s0.mem ∧ r (.GPR 0) sf = zeroBit (norm CP (load (r (.GPR 0) s0) s0.mem)) := by
   obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := h_entry
@@ -883,7 +883,7 @@ private theorem bit_result {s sf : ArmState} {expected : Bool} {z : BitVec 64}
   cases expected <;> rfl
 
 theorem r4s_fe_normalize_correct (s sf : ArmState)
-    (hp : WritePre fe_normalize_program entry_r4s_fe_normalize 1 16 s)
+    (hp : WritePre text_program entry_r4s_fe_normalize 1 16 s)
     (hrun : sf = run 47 s) :
     WordResult s sf 1 16 (feNorm (arg s 0))
       (SecpJet.eval .feNormalize (SecpJet.write (arg s 0))) := by
@@ -892,7 +892,7 @@ theorem r4s_fe_normalize_correct (s sf : ArmState)
   · simp only [SecpJet.eval, read_arg]
 
 theorem r4s_fe_negate_correct (s sf : ArmState)
-    (hp : WritePre fe_negate_program entry_r4s_fe_negate 1 32 s)
+    (hp : WritePre text_program entry_r4s_fe_negate 1 32 s)
     (hrun : sf = run 109 s) :
     WordResult s sf 1 32 (feNeg (arg s 0))
       (SecpJet.eval .feNegate (SecpJet.write (arg s 0))) := by
@@ -901,7 +901,7 @@ theorem r4s_fe_negate_correct (s sf : ArmState)
   · simp only [SecpJet.eval, read_arg]
 
 theorem r4s_fe_add_correct (s sf : ArmState)
-    (hp : WritePre fe_add_program entry_r4s_fe_add 2 160 s)
+    (hp : WritePre text_program entry_r4s_fe_add 2 160 s)
     (hy : mem_separate' (r (.GPR 1) s) 32 (stack s 160) 160)
     (hrun : sf = run 171 s) :
     WordResult s sf 2 160 (feAdd (arg s 0) (arg s 1))
@@ -911,7 +911,7 @@ theorem r4s_fe_add_correct (s sf : ArmState)
   · simp only [SecpJet.eval, read_arg]
 
 theorem r4s_fe_is_zero_correct (s sf : ArmState)
-    (hp : Entry fe_is_zero_program entry_r4s_fe_is_zero s)
+    (hp : Entry text_program entry_r4s_fe_is_zero s)
     (hx : mem_legal' (r (.GPR 0) s) 32)
     (hrun : sf = run 50 s) :
     BitResult s sf (feIsZero (arg s 0))
@@ -973,12 +973,12 @@ theorem r4s_scalar_is_zero_correct (s sf : ArmState)
 
 /-! ## Realizing arbitrary inputs in a legal entry state -/
 
-private def store (a : BitVec 64) (x : Limbs) (m : Memory) : Memory :=
+def store (a : BitVec 64) (x : Limbs) (m : Memory) : Memory :=
   Memory.write_bytes 8 (a + 24#64) (x.h ++ x.g)
     (Memory.write_bytes 8 (a + 16#64) (x.f ++ x.e)
       (Memory.write_bytes 8 (a + 8#64) (x.d ++ x.c) (Memory.write_bytes 8 a (x.b ++ x.a) m)))
 
-private theorem load_other {a b : BitVec 64} (h : mem_separate' a 32 b 32) (x : Limbs) (m : Memory) :
+theorem load_other {a b : BitVec 64} (h : mem_separate' a 32 b 32) (x : Limbs) (m : Memory) :
     load a (store b x m) = load a m := by
   simp (config := {decide := true}) only [load, store, rdn_wr_sep h, rdn_wr_sep_a h, rdn_wr_sep_b h,
     rdn_wr_sep_ab h, BitVec.toNat_ofNat, Nat.reducePow, Nat.reduceMod, Nat.reduceAdd, Nat.reduceLeDiff]
@@ -1061,23 +1061,23 @@ private theorem pred_witness (program : Program) (entry : BitVec 64) (x : Limbs)
   exact ⟨s, he, by rw [h0]; simp [mem_legal'.iff_omega], hx⟩
 
 theorem r4s_fe_normalize_pre_satisfiable (x : Limbs) :
-    ∃ s, WritePre fe_normalize_program entry_r4s_fe_normalize 1 16 s ∧
+    ∃ s, WritePre text_program entry_r4s_fe_normalize 1 16 s ∧
       load (r (.GPR 0) s) s.mem = x :=
   write_witness _ _ 16 (by decide) x
 
 theorem r4s_fe_negate_pre_satisfiable (x : Limbs) :
-    ∃ s, WritePre fe_negate_program entry_r4s_fe_negate 1 32 s ∧
+    ∃ s, WritePre text_program entry_r4s_fe_negate 1 32 s ∧
       load (r (.GPR 0) s) s.mem = x :=
   write_witness _ _ 32 (by decide) x
 
 theorem r4s_fe_add_pre_satisfiable (x y : Limbs) :
-    ∃ s, WritePre fe_add_program entry_r4s_fe_add 2 160 s ∧
+    ∃ s, WritePre text_program entry_r4s_fe_add 2 160 s ∧
       mem_separate' (r (.GPR 1) s) 32 (stack s 160) 160 ∧
       load (r (.GPR 0) s) s.mem = x ∧ load (r (.GPR 1) s) s.mem = y :=
   add_witness _ _ 160 (by decide) x y
 
 theorem r4s_fe_is_zero_pre_satisfiable (x : Limbs) :
-    ∃ s, Entry fe_is_zero_program entry_r4s_fe_is_zero s ∧
+    ∃ s, Entry text_program entry_r4s_fe_is_zero s ∧
       mem_legal' (r (.GPR 0) s) 32 ∧
       load (r (.GPR 0) s) s.mem = x :=
   pred_witness _ _ x

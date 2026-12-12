@@ -212,11 +212,11 @@ theorem ldp_hi_a {A : BitVec 64} {na : Nat} (hA : mem_legal' A na) (m : Memory) 
   read8_hi m A (by have := hA.omega_def; simp only [mem_legal']; omega)
 
 
-/-! ## Read-back of a store, without `bv_decide`
+/-! ## Kernel-checked read-back of a store
 
 LNSym's `Memory.read_bytes_write_bytes_same` and its `ArmState` form
 `read_mem_bytes_of_write_mem_bytes_same` (both `state_simp_rules`) rest on
-`mem_separate_contiguous_regions`, which LNSym proves with `bv_decide`. These restate
+`mem_separate_contiguous_regions`, whose proof uses an external solver. These restate
 them, with the same side condition, over `read_write_bytes` instead. -/
 
 /-- `Memory.read_bytes_write_bytes_same`, kernel-checked. -/

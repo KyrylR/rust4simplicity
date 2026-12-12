@@ -231,6 +231,8 @@ pub fn read_bytes_64(cells: &[u8], pos: u32) -> Result<[u8; 64], JetError> {
 pub mod secp256k1 {
     use super::secp256k1_arith::{self, U};
 
+    pub use super::secp256k1_curve::abi::*;
+
     pub const FE_NORMALIZE: fn(U) -> U = secp256k1_arith::fe_normalize;
     pub const FE_NEGATE: fn(U) -> U = secp256k1_arith::fe_negate;
     pub const FE_ADD: fn(U, U) -> U = secp256k1_arith::fe_add;
