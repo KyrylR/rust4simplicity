@@ -101,7 +101,8 @@ private theorem compose_tail6 {entry iv : BitVec 64} {o : Nat} {H : Hash256} {s0
     state_at_of_mem_eq hmem, hash_at_of_mem_eq hmem] at h
   exact h.of_prefix (fun f hf => hregs f (not_mem_of_subset (by decide) hf)) hmem
 
-local macro "forward_hash " s:ident pre:ident hr:ident entry:ident target:ident steps:num proof:ident : tactic => `(tactic| (
+local macro "forward_hash " s:ident pre:ident hr:ident entry:ident
+    target:ident steps:num proof:ident : tactic => `(tactic| (
   have hpfx : r .PC (run 1 $s) = $target ∧ r .ERR (run 1 $s) = .None ∧
       (run 1 $s).program = text_program ∧ (∀ f, f ∉ [.PC] → r f (run 1 $s) = r f $s) ∧
       (run 1 $s).mem = ($s).mem := by prove_pfx $s $pre $hr $entry 1
@@ -190,9 +191,6 @@ private theorem HashPost.read_eq' {stack : Nat} {out S : BitVec 64} {H : Hash256
     read_mem_bytes n a sf = read_mem_bytes n a s0 := by
   subst hS; exact h.mem n a (pairwiseSeparate_three h1 h2 hos)
 
-private theorem sep_byte {A R : BitVec 64} {m k : Nat} (h : mem_separate' A 32 R m) (hk : k < 32) :
-    mem_separate' (A + BitVec.ofNat 64 k) 1 R m := by sep_omega h
-
 private abbrev mid_clobbers : List StateField :=
   [.GPR 0#5, .GPR 1#5, .GPR 2#5, .GPR 3#5, .GPR 8#5, .GPR 9#5, .GPR 10#5, .GPR 11#5, .GPR 30#5, .PC]
 
@@ -242,10 +240,12 @@ private abbrev ihr_pro_clobbers : List StateField :=
   [.GPR 0#5, .GPR 1#5, .GPR 2#5, .GPR 19#5, .GPR 20#5, .GPR 21#5, .GPR 30#5, .GPR 31#5, .PC]
 private abbrev amr_pro_clobbers : List StateField :=
   [.GPR 0#5, .GPR 1#5, .GPR 2#5, .GPR 19#5, .GPR 20#5, .GPR 21#5, .GPR 22#5, .GPR 23#5, .GPR 30#5, .GPR 31#5, .PC]
-private abbrev ihr_epi_clobbers : List StateField :=
-  [.GPR 19#5, .GPR 20#5, .GPR 21#5, .GPR 30#5, .GPR 31#5, .PC]
-private abbrev amr_epi_clobbers : List StateField :=
-  [.GPR 19#5, .GPR 20#5, .GPR 21#5, .GPR 22#5, .GPR 23#5, .GPR 30#5, .GPR 31#5, .PC]
+private abbrev ihr_saved : List StateField :=
+  [.GPR 19#5, .GPR 20#5, .GPR 21#5, .GPR 30#5]
+private abbrev amr_saved : List StateField :=
+  [.GPR 19#5, .GPR 20#5, .GPR 21#5, .GPR 22#5, .GPR 23#5, .GPR 30#5]
+private abbrev ihr_epi_clobbers : List StateField := .GPR 31#5 :: .PC :: ihr_saved
+private abbrev amr_epi_clobbers : List StateField := .GPR 31#5 :: .PC :: amr_saved
 
 private theorem ihr_pro (s0 sf : ArmState) (h_s0_pc : r .PC s0 = entry_r4s_ihr_finalize)
     (h_s0_program : s0.program = text_program) (h_s0_err : r .ERR s0 = .None)
@@ -293,48 +293,47 @@ private theorem amr_pro (s0 sf : ArmState) (h_s0_pc : r .PC s0 = entry_r4s_amr_c
   refine ⟨?regs, ?s1, ?s2, ?mem⟩
   case regs => sym_regs [amr_pro_clobbers]
   case mem => intro n a hsep; mem_simp [rdn_wr_sep_a hsep, Nat.le_refl]
-  all_goals
-    mem_simp [rdn_wr_disj hF, read_bytes_write_bytes_self, Nat.le_refl, true_or]
+  all_goals mem_simp [rdn_wr_disj hF, read_bytes_write_bytes_self, Nat.le_refl, true_or]
 
-private theorem ihr_epi (s0 sf : ArmState) (x19v x20v x21v x30v : BitVec 64)
+local macro "prove_epi " pc:ident "(" entry:Lean.Parser.Tactic.simpLemma ")"
+    "(" saved:Lean.Parser.Tactic.simpLemma ")" "(" clob:Lean.Parser.Tactic.simpLemma ")"
+    n:num sz:term:max "[" hs:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic| (
+  simp only [$entry, BitVec.reduceAdd] at $pc:ident
+  simp only [memory_rules] at *
+  simp only [$saved, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
+  sym_n $n:num
+  all_goals first | exact sp_aligned_add (by assumption) $sz (by decide) | skip
+  simp only [$hs,*, extractLsb'_append_lo64, extractLsb'_append_hi64, true_and]
+  sym_regs [$clob, $saved]))
+
+private theorem ihr_epi (e s0 sf : ArmState)
     (h_s0_pc : r .PC s0 = entry_r4s_ihr_finalize + 128#64)
     (h_s0_program : s0.program = text_program) (h_s0_err : r .ERR s0 = .None)
     (h_s0_sp_aligned : CheckSPAlignment s0)
-    (h80 : read_mem_bytes 16 (r (.GPR 31#5) s0 + 80#64) s0 = x19v ++ x20v)
-    (h64 : read_mem_bytes 16 (r (.GPR 31#5) s0 + 64#64) s0 = x21v ++ x30v)
+    (h80 : read_mem_bytes 16 (r (.GPR 31#5) s0 + 80#64) s0 = r (.GPR 19#5) e ++ r (.GPR 20#5) e)
+    (h64 : read_mem_bytes 16 (r (.GPR 31#5) s0 + 64#64) s0 = r (.GPR 21#5) e ++ r (.GPR 30#5) e)
     (h_run : sf = run 4 s0) :
-    r .PC sf = x30v ∧ r .ERR sf = .None ∧ sf.program = text_program ∧
-    r (.GPR 31#5) sf = r (.GPR 31#5) s0 + 96#64 ∧ r (.GPR 19#5) sf = x19v ∧
-    r (.GPR 20#5) sf = x20v ∧ r (.GPR 21#5) sf = x21v ∧ r (.GPR 30#5) sf = x30v ∧
-    (∀ f, f ∉ ihr_epi_clobbers → r f sf = r f s0) ∧ sf.mem = s0.mem := by
-  simp only [entry_r4s_ihr_finalize, BitVec.reduceAdd] at h_s0_pc
-  simp only [memory_rules] at h80 h64
-  sym_n 4
-  case h_s3_sp_aligned => exact sp_aligned_add h_s2_sp_aligned 96#64 (by decide)
-  simp only [h80, h64, extractLsb'_append_lo64, extractLsb'_append_hi64, true_and]
-  sym_regs [ihr_epi_clobbers]
+    r .PC sf = r (.GPR 30#5) e ∧ r .ERR sf = .None ∧ sf.program = text_program ∧
+    r (.GPR 31#5) sf = r (.GPR 31#5) s0 + 96#64 ∧
+    (∀ f ∈ ihr_saved, r f sf = r f e) ∧ (∀ f, f ∉ ihr_epi_clobbers → r f sf = r f s0) ∧
+    sf.mem = s0.mem := by
+  prove_epi h_s0_pc (entry_r4s_ihr_finalize) (ihr_saved) (ihr_epi_clobbers) 4 96#64 [h80, h64]
 
-private theorem amr_epi (s0 sf : ArmState) (x19v x20v x21v x22v x23v x30v : BitVec 64)
+private theorem amr_epi (e s0 sf : ArmState)
     (h_s0_pc : r .PC s0 = entry_r4s_amr_comp + 224#64)
     (h_s0_program : s0.program = text_program) (h_s0_err : r .ERR s0 = .None)
     (h_s0_sp_aligned : CheckSPAlignment s0)
-    (h128 : read_mem_bytes 16 (r (.GPR 31#5) s0 + 128#64) s0 = x19v ++ x20v)
-    (h112 : read_mem_bytes 16 (r (.GPR 31#5) s0 + 112#64) s0 = x21v ++ x22v)
-    (h96 : read_mem_bytes 16 (r (.GPR 31#5) s0 + 96#64) s0 = x23v ++ x30v)
+    (h128 : read_mem_bytes 16 (r (.GPR 31#5) s0 + 128#64) s0 = r (.GPR 19#5) e ++ r (.GPR 20#5) e)
+    (h112 : read_mem_bytes 16 (r (.GPR 31#5) s0 + 112#64) s0 = r (.GPR 21#5) e ++ r (.GPR 22#5) e)
+    (h96 : read_mem_bytes 16 (r (.GPR 31#5) s0 + 96#64) s0 = r (.GPR 23#5) e ++ r (.GPR 30#5) e)
     (h_run : sf = run 5 s0) :
-    r .PC sf = x30v ∧ r .ERR sf = .None ∧ sf.program = text_program ∧
-    r (.GPR 31#5) sf = r (.GPR 31#5) s0 + 144#64 ∧ r (.GPR 19#5) sf = x19v ∧
-    r (.GPR 20#5) sf = x20v ∧ r (.GPR 21#5) sf = x21v ∧ r (.GPR 22#5) sf = x22v ∧
-    r (.GPR 23#5) sf = x23v ∧ r (.GPR 30#5) sf = x30v ∧
-    (∀ f, f ∉ amr_epi_clobbers → r f sf = r f s0) ∧ sf.mem = s0.mem := by
-  simp only [entry_r4s_amr_comp, BitVec.reduceAdd] at h_s0_pc
-  simp only [memory_rules] at h128 h112 h96
-  sym_n 5
-  case h_s4_sp_aligned => exact sp_aligned_add h_s3_sp_aligned 144#64 (by decide)
-  simp only [h128, h112, h96, extractLsb'_append_lo64, extractLsb'_append_hi64, true_and]
-  sym_regs [amr_epi_clobbers]
+    r .PC sf = r (.GPR 30#5) e ∧ r .ERR sf = .None ∧ sf.program = text_program ∧
+    r (.GPR 31#5) sf = r (.GPR 31#5) s0 + 144#64 ∧
+    (∀ f ∈ amr_saved, r f sf = r f e) ∧ (∀ f, f ∉ amr_epi_clobbers → r f sf = r f s0) ∧
+    sf.mem = s0.mem := by
+  prove_epi h_s0_pc (entry_r4s_amr_comp) (amr_saved) (amr_epi_clobbers) 5 144#64 [h128, h112, h96]
 
-/-! ## `r4s_ihr_finalize` and `r4s_amr_comp`: composition -/
+/-! ## `r4s_ihr_finalize` and `r4s_amr_comp`: stage composition -/
 
 private theorem frame_rodata {s0 s : ArmState} {N : Nat} (hrod : RodataLoaded s0)
     (hSr : mem_separate' (r (.GPR 31#5) s0 - BitVec.ofNat 64 N) N rodata_base rodata_size)
@@ -348,32 +347,256 @@ private theorem frame_hash {s0 s : ArmState} {N : Nat}
       read_mem_bytes n a s = read_mem_bytes n a s0) {A : BitVec 64}
     (hA : mem_separate' A 32 (r (.GPR 31#5) s0 - BitVec.ofNat 64 N) N) :
     hash_at A s = hash_at A s0 :=
-  hash_at_congr fun _ hk => hf 1 _ (sep_byte hA hk)
+  hash_at_congr fun _ hk => hf 1 _ (by sep_omega hA)
 
--- Each internal call uses the same 272-byte child frame and the caller's loaded image.
-private theorem frame_seps {out sp : BitVec 64} {size : Nat}
-    (hw : Memory.Region.pairwiseSeparate
-      [(out, 32), (sp, size), (text_base, text_size), (rodata_base, rodata_size)]) :
-    mem_separate' out 32 sp size ∧ mem_separate' text_base text_size rodata_base rodata_size ∧
-    mem_separate' sp size text_base text_size ∧ mem_separate' sp size rodata_base rodata_size ∧
-    mem_separate' out 32 text_base text_size ∧ mem_separate' out 32 rodata_base rodata_size :=
-  ⟨hw.get 0 1, hw.get 2 3, hw.get 1 2, hw.get 1 3, hw.get 0 2, hw.get 0 3⟩
+private abbrev stackBase (s0 : ArmState) (loc : Nat) : BitVec 64 :=
+  r (.GPR 31#5) s0 - BitVec.ofNat 64 (loc + 272)
 
-local macro "merkle_call " name:ident " := " proof:ident s:ident n:num
-    "(" pc:ident pg:ident align:term:max err:ident rod:term:max ")"
-    "[" out:Lean.Parser.Tactic.simpLemma "," sp:Lean.Parser.Tactic.simpLemma "," regs:Lean.Parser.Tactic.simpLemma,* "]"
-    "using" tr:ident "[" frame:ident* "]" "[" hs:ident* "]" : tactic => `(tactic| (
-  have $name := $proof $s (run $n $s)
-    ⟨⟨$pc, $pg, $align, $err⟩, $rod, by
-      simp only [BitVec.ofNat_eq_ofNat, $out, $sp]
-      apply pairwiseSeparate_four <;> dsimp only
-      all_goals first | exact $tr |
-        ((try simp only [text_base, text_size, rodata_base, rodata_size]); sep_omega $frame*),
-      by simp only [BitVec.ofNat_eq_ofNat, List.mem_cons, List.not_mem_nil, or_false,
-           forall_eq_or_imp, forall_eq, $out, $sp, $regs,*]
-         repeat' apply And.intro
-         all_goals sep_omega $hs*⟩ rfl
-  simp only [BitVec.ofNat_eq_ofNat, $out, $regs,*] at $name:ident))
+private theorem frame_eq (s0 : ArmState) (loc : Nat) :
+    r (.GPR 31#5) s0 - BitVec.ofNat 64 loc = stackBase s0 loc + 272#64 := by
+  rw [stackBase, BitVec.ofNat_add, ← BitVec.sub_sub, BitVec.sub_add_cancel]
+
+local syntax "stack_sep" (ppSpace colGt ident)* : tactic
+local macro_rules
+  | `(tactic| stack_sep $hs*) => `(tactic| (
+      simp only [mem_separate'.iff_omega, mem_legal'.iff_omega, BitVec.toNat_add,
+        BitVec.toNat_ofNat, Nat.reducePow, Nat.reduceMod] at $hs* ⊢
+      omega))
+
+/-- Invariant threaded across the internal `compress_*_into` calls of `r4s_ihr_finalize`
+and `r4s_amr_comp`: `sp = S + 272`, callee-saved registers match `sA`, saved stack slots
+`[S + 272 + span .. S + 272 + loc)` match `sA`, and memory outside the stack (plus `out`
+once `wroteOut = true`) matches `s0`. -/
+private structure StageInv (loc span : Nat) (out : BitVec 64) (wroteOut : Bool)
+    (s0 sA s : ArmState) (pc : BitVec 64) : Prop where
+  pc_eq : r .PC s = pc
+  err : r .ERR s = .None
+  program : s.program = text_program
+  sp_aligned : CheckSPAlignment s
+  sp : r (.GPR 31#5) s = stackBase s0 loc + 272#64
+  regs : ∀ f, f ∉ .GPR 30#5 :: hash_clobbers → r f s = r f sA
+  saved : ∀ o : Nat, span ≤ o → o + 16 ≤ loc →
+    read_mem_bytes 16 (stackBase s0 loc + 272#64 + BitVec.ofNat 64 o) s =
+      read_mem_bytes 16 (stackBase s0 loc + 272#64 + BitVec.ofNat 64 o) sA
+  frame : ∀ n a, (wroteOut = true → mem_separate' a n out 32) →
+    mem_separate' a n (stackBase s0 loc) (loc + 272) →
+    read_mem_bytes n a s = read_mem_bytes n a s0
+
+private theorem StageInv.of_pro {loc span : Nat} {out pc : BitVec 64} {s0 sA : ArmState}
+    (hpc : r .PC sA = pc) (herr : r .ERR sA = .None) (hprog : sA.program = text_program)
+    (hspa : CheckSPAlignment sA) (hsp : r (.GPR 31#5) sA = r (.GPR 31#5) s0 - BitVec.ofNat 64 loc)
+    (hmem : ∀ n a, mem_separate' a n (r (.GPR 31#5) s0 - BitVec.ofNat 64 loc) loc →
+      read_mem_bytes n a sA = read_mem_bytes n a s0)
+    (hOS : mem_separate' out 32 (stackBase s0 loc) (loc + 272)) :
+    StageInv loc span out false s0 sA sA pc :=
+  ⟨hpc, herr, hprog, hspa, hsp.trans (frame_eq s0 loc), fun _ _ => rfl, fun _ _ _ => rfl,
+   fun n a _ h => hmem n a (by rw [frame_eq]; stack_sep h hOS)⟩
+
+private theorem StageInv.of_call {loc span : Nat} {out dst lr pc : BitVec 64} {wroteOut : Bool}
+    {H : Hash256} {s0 sA sC sD : ArmState}
+    (hinv : StageInv loc span out false s0 sA sC pc)
+    (hOS : mem_separate' out 32 (stackBase s0 loc) (loc + 272))
+    (hcall : HashPost 272 dst H sC sD) (hlr : r (.GPR 30#5) sC = lr)
+    (hdst_stack : mem_separate' dst 32 (stackBase s0 loc) 272)
+    (hdst_saved : ∀ o : Nat, span ≤ o → o + 16 ≤ loc →
+      mem_separate' (stackBase s0 loc + 272#64 + BitVec.ofNat 64 o) 16 dst 32)
+    (hdst_out : ∀ n a, (wroteOut = true → mem_separate' a n out 32) →
+      mem_separate' a n (stackBase s0 loc) (loc + 272) → mem_separate' a n dst 32) :
+    StageInv loc span out wroteOut s0 sA sD lr := by
+  have hSC : r (.GPR 31#5) sC - 272#64 = stackBase s0 loc := by rw [hinv.sp, BitVec.add_sub_cancel]
+  exact ⟨hcall.pc.trans hlr, hcall.err, hcall.program, hcall.sp_aligned,
+    (hcall.regs _ (by decide)).trans hinv.sp,
+    fun f hf => (hcall.regs f (not_mem_of_subset (by decide) hf)).trans (hinv.regs f hf),
+    fun o ho1 ho2 => by
+      rw [hcall.read_eq' hSC hdst_stack (hdst_saved o ho1 ho2) (by stack_sep hOS)]
+      exact hinv.saved o ho1 ho2,
+    fun n a ho ha' => by
+      rw [hcall.read_eq' hSC hdst_stack (hdst_out n a ho ha') (by stack_sep ha')]
+      exact hinv.frame n a (by simp) ha'⟩
+
+private theorem StageInv.saved_at {loc span : Nat} {out pc : BitVec 64} {wroteOut : Bool}
+    {s0 sA s : ArmState} (hinv : StageInv loc span out wroteOut s0 sA s pc)
+    {v : BitVec 128} (o : Nat)
+    (hA : read_mem_bytes 16 (r (.GPR 31#5) s0 - BitVec.ofNat 64 loc + BitVec.ofNat 64 o) sA = v)
+    (ho1 : span ≤ o := by decide) (ho2 : o + 16 ≤ loc := by decide) :
+    read_mem_bytes 16 (r (.GPR 31#5) s + BitVec.ofNat 64 o) s = v := by
+  rw [hinv.sp, hinv.saved o ho1 ho2, ← frame_eq]
+  exact hA
+
+private theorem StageInv.finish {loc span : Nat} {out pc : BitVec 64} {H : Hash256}
+    {savedRegs epiClob proClob : List StateField} {s0 sA sG sZ : ArmState}
+    (hinv : StageInv loc span out true s0 sA sG pc) (hspa0 : CheckSPAlignment s0)
+    (he_pc : r .PC sZ = r (.GPR 30#5) s0) (he_err : r .ERR sZ = .None)
+    (he_prog : sZ.program = text_program)
+    (he_sp : r (.GPR 31#5) sZ = r (.GPR 31#5) sG + BitVec.ofNat 64 loc)
+    (he_saved : ∀ f ∈ savedRegs, r f sZ = r f s0)
+    (he_regs : ∀ f, f ∉ epiClob → r f sZ = r f sG) (ha_regs : ∀ f, f ∉ proClob → r f sA = r f s0)
+    (he_mem : sZ.mem = sG.mem) (hhash : hash_at out sG = H)
+    (hsub_epi : ∀ x ∈ epiClob, x ∈ hash_clobbers ++ .GPR 31#5 :: savedRegs := by decide)
+    (hsub_mid : ∀ x ∈ .GPR 30#5 :: hash_clobbers, x ∈ hash_clobbers ++ .GPR 31#5 :: savedRegs := by decide)
+    (hsub_pro : ∀ x ∈ proClob, x ∈ hash_clobbers ++ .GPR 31#5 :: savedRegs := by decide) :
+    HashPost (loc + 272) out H s0 sZ := by
+  have hsp' : r (.GPR 31#5) sZ = r (.GPR 31#5) s0 := by
+    rw [he_sp, hinv.sp, ← frame_eq, BitVec.sub_add_cancel]
+  refine ⟨he_err, he_pc, he_prog, sp_aligned_of_sp hsp' hspa0,
+    (hash_at_of_mem_eq he_mem out).trans hhash,
+    regs_preserved_of_saved (saved := .GPR 31#5 :: savedRegs)
+      (fun f hf => (List.mem_cons.1 hf).elim (fun h => h ▸ hsp') (he_saved f))
+      (fun f hf =>
+        (he_regs f (not_mem_of_subset hsub_epi hf)).trans
+          ((hinv.regs f (not_mem_of_subset hsub_mid hf)).trans
+            (ha_regs f (not_mem_of_subset hsub_pro hf)))),
+    fun n a hsep => (read_mem_bytes_of_mem_eq he_mem n a).trans
+      (hinv.frame n a (fun _ => hsep.get 0 1) (hsep.get 0 2))⟩
+
+/-- Run the initial `compress_half_into` call (3737 steps), writing the first digest at `S + 272`. -/
+private theorem stage_half {entry iv arg out ret : BitVec 64} {loc span o : Nat}
+    {ins : List (BitVec 64)} {Hiv : Hash256} {s0 sA : ArmState}
+    (h_pre : HashPre entry (loc + 272) ins out s0)
+    (hinv : StageInv loc span out false s0 sA sA entry_compress_half_into)
+    (hx0 : r (.GPR 0#5) sA = iv) (hx1 : r (.GPR 1#5) sA = arg)
+    (hx2 : r (.GPR 2#5) sA = r (.GPR 31#5) s0 - BitVec.ofNat 64 loc) (hlr : r (.GPR 30#5) sA = ret)
+    (ha : iv = rodata_base + BitVec.ofNat 64 o) (ho : o + 32 ≤ rodata_size)
+    (hH : rodataHash o = Hiv) (harg : mem_separate' arg 32 (stackBase s0 loc) (loc + 272))
+    (hspan : 32 ≤ span := by decide) (hloc : span ≤ loc := by decide) :
+    StageInv loc span out false s0 sA (run 3737 sA) ret ∧
+    hash_at (stackBase s0 loc + 272#64) (run 3737 sA) = SHA256.compressHalf Hiv (hash_at arg s0) := by
+  have hOS : mem_separate' out 32 (stackBase s0 loc) (loc + 272) := h_pre.writes.get 0 1
+  have hSt : mem_separate' (stackBase s0 loc) (loc + 272) text_base text_size := h_pre.writes.get 1 2
+  have hSr : mem_separate' (stackBase s0 loc) (loc + 272) rodata_base rodata_size := h_pre.writes.get 1 3
+  have hx2' : r (.GPR 2#5) sA = stackBase s0 loc + 272#64 := hx2.trans (frame_eq s0 loc)
+  have hrodA := frame_rodata h_pre.rodata_loaded hSr fun n a h => hinv.frame n a (by simp) h
+  have hspA : r (.GPR 31) sA - BitVec.ofNat 64 272 = stackBase s0 loc := by
+    rw [show r (.GPR 31) sA = stackBase s0 loc + 272#64 from hinv.sp, BitVec.ofNat_eq_ofNat, BitVec.add_sub_cancel]
+  have hcall := compress_half_into_correct sA (run 3737 sA)
+    ⟨⟨hinv.pc_eq, hinv.program, hinv.sp_aligned, hinv.err⟩, hrodA, by
+      rw [hspA, show r (.GPR 2) sA = stackBase s0 loc + 272#64 from hx2']
+      exact pairwiseSeparate_four (by stack_sep hOS) (by stack_sep hSt) (by stack_sep hSr)
+        (by stack_sep hSt) (by stack_sep hSr) (h_pre.writes.get 2 3),
+     by
+      simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
+      rw [hspA, show r (.GPR 0) sA = iv from hx0, show r (.GPR 1) sA = arg from hx1,
+        show r (.GPR 2) sA = stackBase s0 loc + 272#64 from hx2', ha]
+      exact ⟨⟨by stack_sep hSr, by stack_sep hSr⟩, by stack_sep harg, by stack_sep harg⟩⟩ rfl
+  simp only [BitVec.ofNat_eq_ofNat, hx0, hx1, hx2'] at hcall
+  refine ⟨hinv.of_call hOS hcall hlr (by stack_sep hOS) (fun _ _ _ => by stack_sep hOS)
+    (fun _ _ _ ha' => by stack_sep ha'), ?_⟩
+  rw [hcall.hash, rodata_iv sA hrodA ha ho hH, frame_hash (fun n a h => hinv.frame n a (by simp) h) harg]
+
+private def stageDst (loc : Nat) (out : BitVec 64) (s0 : ArmState) : Option Nat → BitVec 64
+  | some o => stackBase s0 loc + 272#64 + BitVec.ofNat 64 o
+  | none => out
+
+private def stageDstFn : Option Nat → ArmState → BitVec 64
+  | some o => fun t => r (.GPR 31) t + BitVec.ofNat 64 o
+  | none => r (.GPR 19)
+
+/-- Run a 21-step `MerkleStage` reversal followed by `compress_2x32_into` (3799 steps),
+writing either to a local stack slot (`some dstOff`) or to the caller's output buffer (`none`). -/
+private theorem stage_2x32 {entry pc lr out left right : BitVec 64}
+    {loc span ivOff : Nat} {lreg rreg : BitVec 5} {ins : List (BitVec 64)}
+    {srcFn : ArmState → BitVec 64} {s0 sA s : ArmState} (dst : Option Nat)
+    (h_pre : HashPre entry (loc + 272) ins out s0)
+    (hstage : MerkleStage pc lr span lreg rreg srcFn
+      (fun t => r (.GPR 31) t + BitVec.ofNat 64 ivOff) (stageDstFn dst))
+    (hinv : StageInv loc span out false s0 sA s pc)
+    (hl : r (.GPR lreg) sA = left) (hr : r (.GPR rreg) sA = right)
+    (hl_s : mem_separate' left 32 (stackBase s0 loc) (loc + 272))
+    (hr_s : mem_separate' right 32 (stackBase s0 loc) (loc + 272))
+    (hdst : match dst with
+      | some o => o + 32 ≤ span ∧ (o + 32 ≤ ivOff ∨ ivOff + 32 ≤ o)
+      | none => r (.GPR 19#5) sA = out ∧ mem_separate' left 32 out 32 ∧
+          mem_separate' right 32 out 32)
+    (hl_cs : .GPR lreg ∉ .GPR 30#5 :: hash_clobbers := by decide)
+    (hr_cs : .GPR rreg ∉ .GPR 30#5 :: hash_clobbers := by decide)
+    (hiv_span : ivOff + 32 ≤ span := by decide) (hloc : span ≤ loc := by decide) :
+    StageInv loc span out dst.isNone s0 sA (run 3799 (run 21 s)) lr ∧
+    hash_at (stageDst loc out s0 dst) (run 3799 (run 21 s)) =
+      SHA256.compress2x32 (hash_at (srcFn s) s) (hash_at left s0) (hash_at right s0) := by
+  have hOS : mem_separate' out 32 (stackBase s0 loc) (loc + 272) := h_pre.writes.get 0 1
+  have hSt : mem_separate' (stackBase s0 loc) (loc + 272) text_base text_size := h_pre.writes.get 1 2
+  have hSr : mem_separate' (stackBase s0 loc) (loc + 272) rodata_base rodata_size := h_pre.writes.get 1 3
+  have hOt : mem_separate' out 32 text_base text_size := h_pre.writes.get 0 2
+  have hOr : mem_separate' out 32 rodata_base rodata_size := h_pre.writes.get 0 3
+  obtain ⟨c_pc, c_err, c_prog, c_x0, c_x1, c_x2, c_x3, c_x30, c_regs, c_state, c_mem⟩ :=
+    hstage s (run 21 s) hinv.pc_eq hinv.program hinv.err hinv.sp_aligned
+      (by rw [hinv.sp]; stack_sep hOS) rfl
+  simp only [BitVec.ofNat_eq_ofNat] at c_x0 c_x1 c_x2 c_x3 c_state
+  rw [hinv.sp] at c_x0 c_state c_mem
+  rw [(hinv.regs _ hl_cs).trans hl] at c_x1
+  rw [(hinv.regs _ hr_cs).trans hr] at c_x2
+  have hdst_eq : stageDstFn dst s = stageDst loc out s0 dst := by
+    cases dst with
+    | some _ => simp only [stageDstFn, stageDst, BitVec.ofNat_eq_ofNat, hinv.sp]
+    | none => exact (hinv.regs (.GPR 19#5) (by decide)).trans hdst.1
+  rw [hdst_eq] at c_x3
+  generalize run 21 s = sC at *
+  have hinvC : StageInv loc span out false s0 sA sC entry_compress_2x32_into :=
+    ⟨c_pc, c_err, c_prog, sp_aligned_of_sp (c_regs _ (by decide)) hinv.sp_aligned,
+     (c_regs _ (by decide)).trans hinv.sp,
+     fun f hf => (c_regs f (not_mem_of_subset (by decide) hf)).trans (hinv.regs f hf),
+     fun o ho1 ho2 => by rw [c_mem 16 _ (by stack_sep hOS)]; exact hinv.saved o ho1 ho2,
+     fun n a _ h => by rw [c_mem n a (by stack_sep h hOS)]; exact hinv.frame n a (by simp) h⟩
+  have hspC : r (.GPR 31) sC - BitVec.ofNat 64 272 = stackBase s0 loc := by
+    rw [show r (.GPR 31) sC = stackBase s0 loc + 272#64 from hinvC.sp, BitVec.ofNat_eq_ofNat, BitVec.add_sub_cancel]
+  have hcall := compress_2x32_into_correct sC (run 3799 sC)
+    ⟨⟨hinvC.pc_eq, hinvC.program, hinvC.sp_aligned, hinvC.err⟩,
+     frame_rodata h_pre.rodata_loaded hSr (fun n a h => hinvC.frame n a (by simp) h), by
+      rw [hspC, show r (.GPR 3) sC = stageDst loc out s0 dst from c_x3]
+      refine pairwiseSeparate_four ?_ ?_ ?_ (by stack_sep hSt) (by stack_sep hSr) (h_pre.writes.get 2 3)
+      all_goals cases dst with
+      | some o =>
+        obtain ⟨_, _⟩ := hdst
+        simp only [stageDst]
+        stack_sep hOS hSt hSr
+      | none =>
+        simp only [stageDst]
+        first | exact hOt | exact hOr | stack_sep hOS,
+     by
+      simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
+      rw [hspC, show r (.GPR 0) sC = stackBase s0 loc + 272#64 + BitVec.ofNat 64 ivOff from c_x0,
+        show r (.GPR 1) sC = left from c_x1, show r (.GPR 2) sC = right from c_x2,
+        show r (.GPR 3) sC = stageDst loc out s0 dst from c_x3]
+      cases dst with
+      | some o =>
+        obtain ⟨_, _⟩ := hdst
+        simp only [stageDst]
+        exact ⟨⟨by stack_sep hOS, by stack_sep hOS⟩, ⟨by stack_sep hl_s, by stack_sep hl_s⟩,
+          ⟨by stack_sep hr_s, by stack_sep hr_s⟩⟩
+      | none =>
+        obtain ⟨_, hl_o, hr_o⟩ := hdst
+        simp only [stageDst]
+        exact ⟨⟨by stack_sep hOS, by stack_sep hOS⟩, ⟨hl_o, by stack_sep hl_s⟩,
+          ⟨hr_o, by stack_sep hr_s⟩⟩⟩ rfl
+  simp only [BitVec.ofNat_eq_ofNat, c_x0, c_x1, c_x2, c_x3] at hcall
+  refine ⟨hinvC.of_call hOS hcall c_x30
+    (by
+      cases dst with
+      | some o =>
+        obtain ⟨_, _⟩ := hdst
+        simp only [stageDst]
+        stack_sep hOS
+      | none =>
+        simp only [stageDst]
+        stack_sep hOS)
+    (fun o ho1 ho2 => by
+      cases dst with
+      | some d =>
+        obtain ⟨_, _⟩ := hdst
+        simp only [stageDst]
+        stack_sep hOS
+      | none =>
+        simp only [stageDst]
+        stack_sep hOS)
+    (fun n a ho ha' => by
+      cases dst with
+      | some d =>
+        obtain ⟨_, _⟩ := hdst
+        simp only [stageDst]
+        stack_sep ha' hOS
+      | none => exact ho rfl), ?_⟩
+  rw [hcall.hash, c_state, frame_hash (fun n a h => hinvC.frame n a (by simp) h) hl_s,
+    frame_hash (fun n a h => hinvC.frame n a (by simp) h) hr_s]
 
 theorem r4s_ihr_finalize_correct (s0 sf : ArmState)
     (h_pre : HashPre entry_r4s_ihr_finalize 368 [r (.GPR 0) s0, r (.GPR 1) s0, r (.GPR 2) s0]
@@ -382,71 +605,32 @@ theorem r4s_ihr_finalize_correct (s0 sf : ArmState)
       (Merkle.ihrFinalize (hash_at (r (.GPR 0) s0) s0) (hash_at (r (.GPR 1) s0) s0)
         (hash_at (r (.GPR 2) s0) s0)) s0 sf := by
   rw [show run 7572 s0 = run 4 (run 3799 (run 21 (run 3737 (run 11 s0)))) by
-    rw [← run_plus, ← run_plus, ← run_plus, ← run_plus]] at h_run; subst h_run
-  obtain ⟨⟨hpc0, hprog0, hspa0, herr0⟩, hrod0, hw0, hrd0⟩ := h_pre
-  simp only [BitVec.ofNat_eq_ofNat, List.mem_cons, List.not_mem_nil, or_false,
-    forall_eq_or_imp, forall_eq] at hrd0 hw0
-  obtain ⟨⟨-, hI_s⟩, ⟨hS_o, hS_s⟩, ⟨hT_o, hT_s⟩⟩ := hrd0
-  obtain ⟨hOS, htr, hSt, hSr, hOt, hOr⟩ := frame_seps hw0
-  have hSr' := hSr
-  simp only [text_base, text_size, rodata_base, rodata_size] at hSt hSr hOt hOr
-  have hFA : mem_separate' (r (.GPR 31#5) s0 - 96#64) 32 (r (.GPR 31#5) s0 - 96#64 - 272#64) 272 := by sep_omega hOS
-  have hOF : mem_separate' (r (.GPR 3#5) s0) 32 (r (.GPR 31#5) s0 - 96#64 - 272#64) 272 := by sep_omega hOS
+    rw [← run_plus, ← run_plus, ← run_plus, ← run_plus]] at h_run
+  subst h_run
+  obtain ⟨⟨-, hI_s⟩, ⟨hS_o, hS_s⟩, ⟨hT_o, hT_s⟩⟩ := by
+    simpa only [BitVec.ofNat_eq_ofNat, List.mem_cons, List.not_mem_nil, or_false,
+      forall_eq_or_imp, forall_eq] using h_pre.reads
+  have hOS : mem_separate' (r (.GPR 3#5) s0) 32 (stackBase s0 96) 368 := h_pre.writes.get 0 1
+  -- Prologue (11 steps): allocate 96-byte local frame and save x19..x21, x30.
   obtain ⟨a_pc, a_err, a_prog, a_spa, a_sp, a_x0, a_x2, a_x1, a_x19, a_x20, a_x21, a_x30, a_regs,
-      a_s64, a_s80, a_mem⟩ := ihr_pro s0 (run 11 s0) hpc0 hprog0 herr0 hspa0 (by sep_omega hOS) rfl
+      a_s64, a_s80, a_mem⟩ :=
+    ihr_pro s0 (run 11 s0) h_pre.pc h_pre.program h_pre.err h_pre.sp_aligned (by sep_omega hOS) rfl
   generalize run 11 s0 = sA at *
-  have fA : ∀ n a, mem_separate' a n (r (.GPR 31#5) s0 - 368#64) 368 →
-      read_mem_bytes n a sA = read_mem_bytes n a s0 := fun n a h => a_mem n a (by sep_omega h hOS)
-  have hSA : r (.GPR 31#5) sA - 272#64 = r (.GPR 31#5) s0 - 96#64 - 272#64 := by rw [a_sp]
-  have hrodA := frame_rodata hrod0 hSr' fA
-  merkle_call hB := compress_half_into_correct sA 3737
-    (a_pc a_prog a_spa a_err hrodA)
-    [a_x2, a_sp, a_x0, a_x1, iv_ihr_finalize]
-    using htr [hOS hSt hSr hOt hOr] [hOS hSr hI_s]
-  generalize run 3737 sA = sB at *
-  have b_sp : r (.GPR 31#5) sB = r (.GPR 31#5) s0 - 96#64 := (hB.regs _ (by decide)).trans a_sp
-  have b_x19 : r (.GPR 19#5) sB = r (.GPR 3#5) s0 := (hB.regs _ (by decide)).trans a_x19
-  have b_x20 : r (.GPR 20#5) sB = r (.GPR 2#5) s0 := (hB.regs _ (by decide)).trans a_x20
-  have b_x21 : r (.GPR 21#5) sB = r (.GPR 1#5) s0 := (hB.regs _ (by decide)).trans a_x21
-  obtain ⟨c_pc, c_err, c_prog, c_x0, c_x1, c_x2, c_x3, c_x30, c_regs, c_state, c_mem⟩ :=
-    stages.1 sB (run 21 sB) (hB.pc.trans a_x30) hB.program hB.err hB.sp_aligned (by rw [b_sp]; sep_omega hOS) rfl
-  simp only [BitVec.ofNat_eq_ofNat] at c_x0 c_x1 c_x2 c_x3 c_state
-  rw [b_sp] at c_x0 c_state c_mem; rw [b_x19] at c_x3; rw [b_x20] at c_x2; rw [b_x21] at c_x1
-  generalize run 21 sB = sC at *
-  have c_sp : r (.GPR 31#5) sC = r (.GPR 31#5) s0 - 96#64 := (c_regs _ (by decide)).trans b_sp
-  have hSC : r (.GPR 31#5) sC - 272#64 = r (.GPR 31#5) s0 - 96#64 - 272#64 := by rw [c_sp]
-  have fC : ∀ n a, mem_separate' a n (r (.GPR 31#5) s0 - 368#64) 368 →
-      read_mem_bytes n a sC = read_mem_bytes n a s0 := fun n a h => by
-    rw [c_mem n a (by sep_omega h hOS), hB.read_eq' hSA hFA (by sep_omega h hOS) (by sep_omega h hOS), fA n a h]
-  merkle_call hD := compress_2x32_into_correct sC 3799
-    (c_pc c_prog (sp_aligned_of_sp (c_regs _ (by decide)) hB.sp_aligned) c_err (frame_rodata hrod0 hSr' fC))
-    [c_x3, c_sp, c_x0, c_x1, c_x2]
-    using htr [hOS hSt hSr hOt hOr] [hOS hS_o hS_s hT_o hT_s]
-  generalize run 3799 sC = sD at *
-  have d_sp : r (.GPR 31#5) sD = r (.GPR 31#5) s0 - 96#64 := (hD.regs _ (by decide)).trans c_sp
-  have hsaved : ∀ o : BitVec 64, 64 ≤ o.toNat → o.toNat + 16 ≤ 96 →
-      read_mem_bytes 16 (r (.GPR 31#5) s0 - 96#64 + o) sD =
-        read_mem_bytes 16 (r (.GPR 31#5) s0 - 96#64 + o) sA := fun o ho1 ho2 => by
-    rw [hD.read_eq' hSC hOF (by sep_omega hOS) (by sep_omega hOS), c_mem 16 _ (by sep_omega hOS),
-      hB.read_eq' hSA hFA (by sep_omega hOS) (by sep_omega hOS)]
-  obtain ⟨e_pc, e_err, e_prog, e_sp, e_x19, e_x20, e_x21, e_x30, e_regs, e_mem⟩ :=
-    ihr_epi sD (run 4 sD) (r (.GPR 19#5) s0) (r (.GPR 20#5) s0) (r (.GPR 21#5) s0)
-      (r (.GPR 30#5) s0) (hD.pc.trans c_x30) hD.program hD.err hD.sp_aligned
-      (by rw [d_sp, hsaved 80#64 (by decide) (by decide)]; exact a_s80)
-      (by rw [d_sp, hsaved 64#64 (by decide) (by decide)]; exact a_s64) rfl
-  generalize run 4 sD = sE at *
-  have e_sp' : r (.GPR 31#5) sE = r (.GPR 31#5) s0 := by rw [e_sp, d_sp, BitVec.sub_add_cancel]
-  refine ⟨e_err, e_pc, e_prog, sp_aligned_of_sp e_sp' hspa0, ?_,
-    by close_saved_regs hash_clobbers [.GPR 19#5, .GPR 20#5, .GPR 21#5, .GPR 30#5, .GPR 31#5]
-      via [e_regs, hD.regs, c_regs, hB.regs, a_regs], ?_⟩
-  · simp only [BitVec.ofNat_eq_ofNat]
-    rw [hash_at_of_mem_eq e_mem, hD.hash, c_state, hB.hash,
-      rodata_iv (o := 416) (H := Merkle.identityIv) sA hrodA (by decide) (by decide) (by decide +kernel),
-      frame_hash fA hI_s, frame_hash fC hS_s, frame_hash fC hT_s]; rfl
-  · intro n a hsep
-    have ha0 : mem_separate' a n (r (.GPR 3#5) s0) 32 := hsep.get 0 1
-    have ha1 : mem_separate' a n (r (.GPR 31#5) s0 - 368#64) 368 := hsep.get 0 2
-    rw [read_mem_bytes_of_mem_eq e_mem, hD.read_eq' hSC hOF ha0 (by sep_omega ha1 hOS), fC n a ha1]
+  have hA : StageInv 96 64 (r (.GPR 3#5) s0) false s0 sA sA entry_compress_half_into :=
+    StageInv.of_pro a_pc a_err a_prog a_spa a_sp a_mem hOS
+  -- Compression 1 (3737 steps): H1 = compressHalf identityIv imr -> F[0..32).
+  obtain ⟨hB, hH1⟩ := stage_half h_pre hA a_x0 a_x1 a_x2 a_x30
+    (o := 416) (Hiv := Merkle.identityIv) (by decide) (by decide) (by decide +kernel) hI_s
+  -- Compression 2 (21 + 3799 steps): H2 = compress2x32 H1 src tgt -> out.
+  obtain ⟨hD, hH2⟩ := stage_2x32 none h_pre stages.1 hB a_x21 a_x20 hS_s hT_s ⟨a_x19, hS_o, hT_o⟩
+  -- Epilogue (4 steps): restore x19..x21, x30 and return.
+  obtain ⟨e_pc, e_err, e_prog, e_sp, e_saved, e_regs, e_mem⟩ :=
+    ihr_epi s0 _ (run 4 _) hD.pc_eq hD.program hD.err hD.sp_aligned
+      (hD.saved_at 80 a_s80) (hD.saved_at 64 a_s64) rfl
+  refine hD.finish h_pre.sp_aligned e_pc e_err e_prog e_sp e_saved e_regs a_regs e_mem ?_
+  simp only [stageDst, BitVec.ofNat_eq_ofNat, hB.sp] at hH2 ⊢
+  rw [hH2, hH1]
+  rfl
 
 theorem r4s_amr_comp_correct (s0 sf : ArmState)
     (h_pre : HashPre entry_r4s_amr_comp 416 [r (.GPR 0) s0, r (.GPR 1) s0, r (.GPR 2) s0, r (.GPR 3) s0,
@@ -456,103 +640,35 @@ theorem r4s_amr_comp_correct (s0 sf : ArmState)
         (hash_at (r (.GPR 2) s0) s0) (hash_at (r (.GPR 3) s0) s0) (hash_at (r (.GPR 4) s0) s0))
       s0 sf := by
   rw [show run 11396 s0 = run 5 (run 3799 (run 21 (run 3799 (run 21 (run 3737 (run 14 s0)))))) by
-    rw [← run_plus, ← run_plus, ← run_plus, ← run_plus, ← run_plus, ← run_plus]] at h_run; subst h_run
-  obtain ⟨⟨hpc0, hprog0, hspa0, herr0⟩, hrod0, hw0, hrd0⟩ := h_pre
-  simp only [BitVec.ofNat_eq_ofNat, List.mem_cons, List.not_mem_nil, or_false,
-    forall_eq_or_imp, forall_eq] at hrd0 hw0
-  obtain ⟨⟨-, hA_s⟩, ⟨-, hB_s⟩, ⟨-, hC_s⟩, ⟨hL_o, hL_s⟩, ⟨hR_o, hR_s⟩⟩ := hrd0
-  obtain ⟨hOS, htr, hSt, hSr, hOt, hOr⟩ := frame_seps hw0
-  have hSr' := hSr
-  simp only [text_base, text_size, rodata_base, rodata_size] at hSt hSr hOt hOr
-  have hFA : mem_separate' (r (.GPR 31#5) s0 - 144#64) 32 (r (.GPR 31#5) s0 - 144#64 - 272#64) 272 := by sep_omega hOS
-  have hFD : mem_separate' (r (.GPR 31#5) s0 - 144#64 + 32#64) 32 (r (.GPR 31#5) s0 - 144#64 - 272#64) 272 := by sep_omega hOS
-  have hOF : mem_separate' (r (.GPR 5#5) s0) 32 (r (.GPR 31#5) s0 - 144#64 - 272#64) 272 := by sep_omega hOS
+    rw [← run_plus, ← run_plus, ← run_plus, ← run_plus, ← run_plus, ← run_plus]] at h_run
+  subst h_run
+  obtain ⟨⟨-, hA_s⟩, ⟨-, hB_s⟩, ⟨-, hC_s⟩, ⟨hL_o, hL_s⟩, ⟨hR_o, hR_s⟩⟩ := by
+    simpa only [BitVec.ofNat_eq_ofNat, List.mem_cons, List.not_mem_nil, or_false,
+      forall_eq_or_imp, forall_eq] using h_pre.reads
+  have hOS : mem_separate' (r (.GPR 5#5) s0) 32 (stackBase s0 144) 416 := h_pre.writes.get 0 1
+  -- Prologue (14 steps): allocate 144-byte local frame and save x19..x23, x30.
   obtain ⟨a_pc, a_err, a_prog, a_spa, a_sp, a_x0, a_x2, a_x1, a_x19, a_x20, a_x21, a_x22, a_x23,
       a_x30, a_regs, a_s96, a_s112, a_s128, a_mem⟩ :=
-    amr_pro s0 (run 14 s0) hpc0 hprog0 herr0 hspa0 (by sep_omega hOS) rfl
+    amr_pro s0 (run 14 s0) h_pre.pc h_pre.program h_pre.err h_pre.sp_aligned (by sep_omega hOS) rfl
   generalize run 14 s0 = sA at *
-  have fA : ∀ n a, mem_separate' a n (r (.GPR 31#5) s0 - 416#64) 416 →
-      read_mem_bytes n a sA = read_mem_bytes n a s0 := fun n a h => a_mem n a (by sep_omega h hOS)
-  have hSA : r (.GPR 31#5) sA - 272#64 = r (.GPR 31#5) s0 - 144#64 - 272#64 := by rw [a_sp]
-  have hrodA := frame_rodata hrod0 hSr' fA
-  merkle_call hB := compress_half_into_correct sA 3737
-    (a_pc a_prog a_spa a_err hrodA)
-    [a_x2, a_sp, a_x0, a_x1, iv_amr_comp]
-    using htr [hOS hSt hSr hOt hOr] [hOS hSr hA_s]
-  generalize run 3737 sA = sB at *
-  have fB : ∀ n a, mem_separate' a n (r (.GPR 31#5) s0 - 416#64) 416 →
-      read_mem_bytes n a sB = read_mem_bytes n a s0 := fun n a h => by
-    rw [hB.read_eq' hSA hFA (by sep_omega h hOS) (by sep_omega h hOS), fA n a h]
-  have b_sp : r (.GPR 31#5) sB = r (.GPR 31#5) s0 - 144#64 := (hB.regs _ (by decide)).trans a_sp
-  have b_x19 : r (.GPR 19#5) sB = r (.GPR 5#5) s0 := (hB.regs _ (by decide)).trans a_x19
-  have b_x20 : r (.GPR 20#5) sB = r (.GPR 4#5) s0 := (hB.regs _ (by decide)).trans a_x20
-  have b_x21 : r (.GPR 21#5) sB = r (.GPR 3#5) s0 := (hB.regs _ (by decide)).trans a_x21
-  have b_x22 : r (.GPR 22#5) sB = r (.GPR 2#5) s0 := (hB.regs _ (by decide)).trans a_x22
-  have b_x23 : r (.GPR 23#5) sB = r (.GPR 1#5) s0 := (hB.regs _ (by decide)).trans a_x23
-  obtain ⟨c_pc, c_err, c_prog, c_x0, c_x1, c_x2, c_x3, c_x30, c_regs, c_state, c_mem⟩ :=
-    stages.2.1 sB (run 21 sB) (hB.pc.trans a_x30) hB.program hB.err hB.sp_aligned (by rw [b_sp]; sep_omega hOS) rfl
-  simp only [BitVec.ofNat_eq_ofNat] at c_x0 c_x1 c_x2 c_x3 c_state
-  rw [b_sp] at c_x0 c_x3 c_state c_mem; rw [b_x23] at c_x1; rw [b_x22] at c_x2
-  generalize run 21 sB = sC at *
-  have c_sp : r (.GPR 31#5) sC = r (.GPR 31#5) s0 - 144#64 := (c_regs _ (by decide)).trans b_sp
-  have hSC : r (.GPR 31#5) sC - 272#64 = r (.GPR 31#5) s0 - 144#64 - 272#64 := by rw [c_sp]
-  have fC : ∀ n a, mem_separate' a n (r (.GPR 31#5) s0 - 416#64) 416 →
-      read_mem_bytes n a sC = read_mem_bytes n a s0 := fun n a h => by
-    rw [c_mem n a (by sep_omega h hOS), fB n a h]
-  merkle_call hD := compress_2x32_into_correct sC 3799
-    (c_pc c_prog (sp_aligned_of_sp (c_regs _ (by decide)) hB.sp_aligned) c_err (frame_rodata hrod0 hSr' fC))
-    [c_x3, c_sp, c_x0, c_x1, c_x2]
-    using htr [hOS hSt hSr hOt hOr] [hOS hB_s hC_s]
-  generalize run 3799 sC = sD at *
-  have fD : ∀ n a, mem_separate' a n (r (.GPR 31#5) s0 - 416#64) 416 →
-      read_mem_bytes n a sD = read_mem_bytes n a s0 := fun n a h => by
-    rw [hD.read_eq' hSC hFD (by sep_omega h hOS) (by sep_omega h hOS), fC n a h]
-  have d_sp : r (.GPR 31#5) sD = r (.GPR 31#5) s0 - 144#64 := (hD.regs _ (by decide)).trans c_sp
-  have d_x19 : r (.GPR 19#5) sD = r (.GPR 5#5) s0 := ((hD.regs _ (by decide)).trans (c_regs _ (by decide))).trans b_x19
-  have d_x20 : r (.GPR 20#5) sD = r (.GPR 4#5) s0 := ((hD.regs _ (by decide)).trans (c_regs _ (by decide))).trans b_x20
-  have d_x21 : r (.GPR 21#5) sD = r (.GPR 3#5) s0 := ((hD.regs _ (by decide)).trans (c_regs _ (by decide))).trans b_x21
-  obtain ⟨e_pc, e_err, e_prog, e_x0, e_x1, e_x2, e_x3, e_x30, e_regs, e_state, e_mem⟩ :=
-    stages.2.2 sD (run 21 sD) (hD.pc.trans c_x30) hD.program hD.err hD.sp_aligned (by rw [d_sp]; sep_omega hOS) rfl
-  simp only [BitVec.ofNat_eq_ofNat] at e_x0 e_x1 e_x2 e_x3 e_state
-  rw [d_sp] at e_x0 e_state e_mem; rw [d_x21] at e_x1; rw [d_x20] at e_x2; rw [d_x19] at e_x3
-  generalize run 21 sD = sE at *
-  have e_sp : r (.GPR 31#5) sE = r (.GPR 31#5) s0 - 144#64 := (e_regs _ (by decide)).trans d_sp
-  have hSE : r (.GPR 31#5) sE - 272#64 = r (.GPR 31#5) s0 - 144#64 - 272#64 := by rw [e_sp]
-  have fE : ∀ n a, mem_separate' a n (r (.GPR 31#5) s0 - 416#64) 416 →
-      read_mem_bytes n a sE = read_mem_bytes n a s0 := fun n a h => by
-    rw [e_mem n a (by sep_omega h hOS), fD n a h]
-  merkle_call hG := compress_2x32_into_correct sE 3799
-    (e_pc e_prog (sp_aligned_of_sp (e_regs _ (by decide)) hD.sp_aligned) e_err (frame_rodata hrod0 hSr' fE))
-    [e_x3, e_sp, e_x0, e_x1, e_x2]
-    using htr [hOS hSt hSr hOt hOr] [hOS hL_o hL_s hR_o hR_s]
-  generalize run 3799 sE = sG at *
-  have g_sp : r (.GPR 31#5) sG = r (.GPR 31#5) s0 - 144#64 := (hG.regs _ (by decide)).trans e_sp
-  have hsaved : ∀ o : BitVec 64, 96 ≤ o.toNat → o.toNat + 16 ≤ 144 →
-      read_mem_bytes 16 (r (.GPR 31#5) s0 - 144#64 + o) sG =
-        read_mem_bytes 16 (r (.GPR 31#5) s0 - 144#64 + o) sA := fun o ho1 ho2 => by
-    rw [hG.read_eq' hSE hOF (by sep_omega hOS) (by sep_omega hOS), e_mem 16 _ (by sep_omega hOS),
-      hD.read_eq' hSC hFD (by sep_omega hOS) (by sep_omega hOS), c_mem 16 _ (by sep_omega hOS),
-      hB.read_eq' hSA hFA (by sep_omega hOS) (by sep_omega hOS)]
-  obtain ⟨z_pc, z_err, z_prog, z_sp, z_x19, z_x20, z_x21, z_x22, z_x23, z_x30, z_regs, z_mem⟩ :=
-    amr_epi sG (run 5 sG) (r (.GPR 19#5) s0) (r (.GPR 20#5) s0) (r (.GPR 21#5) s0)
-      (r (.GPR 22#5) s0) (r (.GPR 23#5) s0) (r (.GPR 30#5) s0) (hG.pc.trans e_x30) hG.program
-      hG.err hG.sp_aligned
-      (by rw [g_sp, hsaved 128#64 (by decide) (by decide)]; exact a_s128)
-      (by rw [g_sp, hsaved 112#64 (by decide) (by decide)]; exact a_s112)
-      (by rw [g_sp, hsaved 96#64 (by decide) (by decide)]; exact a_s96) rfl
-  generalize run 5 sG = sZ at *
-  have z_sp' : r (.GPR 31#5) sZ = r (.GPR 31#5) s0 := by rw [z_sp, g_sp, BitVec.sub_add_cancel]
-  refine ⟨z_err, z_pc, z_prog, sp_aligned_of_sp z_sp' hspa0, ?_,
-    by close_saved_regs hash_clobbers [.GPR 19#5, .GPR 20#5, .GPR 21#5, .GPR 22#5, .GPR 23#5, .GPR 30#5, .GPR 31#5]
-      via [z_regs, hG.regs, e_regs, hD.regs, c_regs, hB.regs, a_regs], ?_⟩
-  · simp only [BitVec.ofNat_eq_ofNat]
-    rw [hash_at_of_mem_eq z_mem, hG.hash, e_state, hD.hash, c_state, hB.hash,
-      rodata_iv (o := 288) (H := Merkle.amrCompIv) sA hrodA (by decide) (by decide) (by decide +kernel),
-      frame_hash fA hA_s, frame_hash fC hB_s, frame_hash fC hC_s, frame_hash fE hL_s, frame_hash fE hR_s]; rfl
-  · intro n a hsep
-    have ha0 : mem_separate' a n (r (.GPR 5#5) s0) 32 := hsep.get 0 1
-    have ha1 : mem_separate' a n (r (.GPR 31#5) s0 - 416#64) 416 := hsep.get 0 2
-    rw [read_mem_bytes_of_mem_eq z_mem, hG.read_eq' hSE hOF ha0 (by sep_omega ha1 hOS), fE n a ha1]
+  have hA : StageInv 144 96 (r (.GPR 5#5) s0) false s0 sA sA entry_compress_half_into :=
+    StageInv.of_pro a_pc a_err a_prog a_spa a_sp a_mem hOS
+  -- Compression 1 (3737 steps): H1 = compressHalf amrCompIv A -> F[0..32).
+  obtain ⟨hB, hH1⟩ := stage_half h_pre hA a_x0 a_x1 a_x2 a_x30
+    (o := 288) (Hiv := Merkle.amrCompIv) (by decide) (by decide) (by decide +kernel) hA_s
+  -- Compression 2 (21 + 3799 steps): H2 = compress2x32 H1 B C -> F[32..64).
+  obtain ⟨hD, hH2⟩ := stage_2x32 (some 32) h_pre stages.2.1 hB a_x23 a_x22 hB_s hC_s
+    ⟨by decide, by decide⟩
+  -- Compression 3 (21 + 3799 steps): H3 = compress2x32 H2 L R -> out.
+  obtain ⟨hG, hH3⟩ := stage_2x32 none h_pre stages.2.2 hD a_x21 a_x20 hL_s hR_s ⟨a_x19, hL_o, hR_o⟩
+  -- Epilogue (5 steps): restore x19..x23, x30 and return.
+  obtain ⟨z_pc, z_err, z_prog, z_sp, z_saved, z_regs, z_mem⟩ :=
+    amr_epi s0 _ (run 5 _) hG.pc_eq hG.program hG.err hG.sp_aligned
+      (hG.saved_at 128 a_s128) (hG.saved_at 112 a_s112) (hG.saved_at 96 a_s96) rfl
+  refine hG.finish h_pre.sp_aligned z_pc z_err z_prog z_sp z_saved z_regs a_regs z_mem ?_
+  simp only [stageDst, BitVec.ofNat_eq_ofNat, hB.sp, hD.sp] at hH2 hH3 ⊢
+  rw [hH3, hH2, hH1]
+  rfl
 
 end
 
@@ -652,7 +768,8 @@ theorem r4s_ihr_finalize_pre_satisfiable (imr src tgt : Hash256) : ∃ s0 : ArmS
   hash_witness entry_r4s_ihr_finalize false [imr, src, tgt]
 
 theorem r4s_amr_comp_pre_satisfiable (a b c left right : Hash256) : ∃ s0 : ArmState,
-    HashPre entry_r4s_amr_comp 416 [r (.GPR 0) s0, r (.GPR 1) s0, r (.GPR 2) s0, r (.GPR 3) s0, r (.GPR 4) s0] (r (.GPR 5) s0) s0 ∧
+    HashPre entry_r4s_amr_comp 416
+      [r (.GPR 0) s0, r (.GPR 1) s0, r (.GPR 2) s0, r (.GPR 3) s0, r (.GPR 4) s0] (r (.GPR 5) s0) s0 ∧
     hash_at (r (.GPR 0) s0) s0 = a ∧ hash_at (r (.GPR 1) s0) s0 = b ∧ hash_at (r (.GPR 2) s0) s0 = c ∧
     hash_at (r (.GPR 3) s0) s0 = left ∧ hash_at (r (.GPR 4) s0) s0 = right := by
   hash_witness entry_r4s_amr_comp false [a, b, c, left, right]

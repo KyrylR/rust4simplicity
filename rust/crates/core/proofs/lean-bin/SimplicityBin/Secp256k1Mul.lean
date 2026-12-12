@@ -25,28 +25,52 @@ def shift (z : Limbs × BitVec 64) : Limbs :=
 
 theorem row_val (s x : Limbs) (d : BitVec 32) :
     (mac s x d).1.a.toNat + 2^32 * val (shift (mac s x d)) = val s + d.toNat * val x := by
-  obtain ⟨ht, hv⟩ := addRow_val s x d; unfold mac; rw [← hv]
-  simp only [shift, val, toNat_setWidth, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt ht d.isLt)]; omega
+  obtain ⟨ht, hv⟩ := addRow_val s x d
+  unfold mac
+  rw [← hv]
+  simp only [shift, val, toNat_setWidth, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt ht d.isLt)]
+  omega
+
+def limbAt (y : Limbs) : Nat → BitVec 32
+  | 0 => y.a | 1 => y.b | 2 => y.c | 3 => y.d
+  | 4 => y.e | 5 => y.f | 6 => y.g | _ => y.h
+
+/-- High 256-bit window after `n` passes of schoolbook multiplication. -/
+def wideRow (x y : Limbs) : Nat → Limbs
+  | 0 => zero
+  | i + 1 => shift (mac (wideRow x y i) x (limbAt y i))
+
+/-- Low 32-bit output digit emitted at pass `i`. -/
+def wideDigit (x y : Limbs) (i : Nat) : BitVec 32 :=
+  (mac (wideRow x y i) x (limbAt y i)).1.a
 
 def wide (x y : Limbs) : Limbs × Limbs :=
-  let a := mac zero x y.a; let b := mac (shift a) x y.b; let c := mac (shift b) x y.c
-  let d := mac (shift c) x y.d; let e := mac (shift d) x y.e; let f := mac (shift e) x y.f
-  let g := mac (shift f) x y.g; let h := mac (shift g) x y.h
-  (⟨a.1.a, b.1.a, c.1.a, d.1.a, e.1.a, f.1.a, g.1.a, h.1.a⟩, shift h)
+  (⟨wideDigit x y 0, wideDigit x y 1, wideDigit x y 2, wideDigit x y 3,
+    wideDigit x y 4, wideDigit x y 5, wideDigit x y 6, wideDigit x y 7⟩, wideRow x y 8)
+
+private def lowVal (d : Nat → BitVec 32) : Nat → Nat
+  | 0 => 0
+  | i + 1 => lowVal d i + 2 ^ (32 * i) * (d i).toNat
+
+private theorem wideRow_val (x y : Limbs) :
+    ∀ n, lowVal (wideDigit x y) n + 2 ^ (32 * n) * val (wideRow x y n) =
+      lowVal (limbAt y) n * val x
+  | 0 => by simp [wideRow, lowVal, zero, val]
+  | i + 1 => by
+    have ih := wideRow_val x y i
+    have hrow := row_val (wideRow x y i) x (limbAt y i)
+    have hpow : 2 ^ (32 * (i + 1)) = 2 ^ (32 * i) * 2 ^ 32 := by rw [Nat.mul_add, Nat.pow_add]
+    simp only [lowVal, wideRow, wideDigit]
+    rw [hpow, Nat.mul_assoc, Nat.add_assoc, ← Nat.mul_add, hrow, Nat.mul_add,
+      ← Nat.add_assoc, ih, Nat.add_mul, Nat.mul_assoc]
 
 private theorem wide_val (x y : Limbs) :
     val (wide x y).1 + 2^256 * val (wide x y).2 = val x * val y := by
-  let a := mac zero x y.a; let b := mac (shift a) x y.b; let c := mac (shift b) x y.c
-  let d := mac (shift c) x y.d; let e := mac (shift d) x y.e; let f := mac (shift e) x y.f
-  let g := mac (shift f) x y.g; let h := mac (shift g) x y.h
-  have ha := row_val zero x y.a; have hb := row_val (shift a) x y.b
-  have hc := row_val (shift b) x y.c; have hd := row_val (shift c) x y.d
-  have he := row_val (shift d) x y.e; have hf := row_val (shift e) x y.f
-  have hg := row_val (shift f) x y.g; have hh := row_val (shift g) x y.h
-  have hz : val zero = 0 := rfl
-  conv => rhs; rw [Nat.mul_comm, val]; simp only [Nat.add_mul, Nat.mul_right_comm _ (2^_) (val x)]
-  change val ⟨a.1.a, b.1.a, c.1.a, d.1.a, e.1.a, f.1.a, g.1.a, h.1.a⟩ + 2^256 * val (shift h) = _
-  rw [val]; simp only [a, b, c, d, e, f, g, h] at *; omega
+  have h8 := wideRow_val x y 8
+  have hlo : lowVal (wideDigit x y) 8 = val (wide x y).1 := by simp only [lowVal, wide, val]; omega
+  have hy : lowVal (limbAt y) 8 = val y := by simp only [lowVal, limbAt, val]; omega
+  rw [hlo, hy, Nat.mul_comm (val y)] at h8
+  exact h8
 
 /-! ## Pseudo-Mersenne reduction -/
 
@@ -90,13 +114,18 @@ private def lastRow (l : Limbs) (k : BitVec 64) : Limbs × BitVec 64 :=
 private theorem last_val (l : Limbs) (k : BitVec 64) (hk : k.toNat ≤ 1) :
     val (lastRow l k).1 + 2^256 * (lastRow l k).2.toNat = val l + 4294968273 * k.toNat := by
   have he : setWidth 64 (setWidth 32 k) = k := by
-    apply BitVec.eq_of_toNat_eq; simp only [toNat_setWidth]; omega
+    apply BitVec.eq_of_toNat_eq
+    simp only [toNat_setWidth]
+    omega
   have hr : lastRow l k = mac l CP (setWidth 32 k) := by
     simp only [lastRow, mac, addRow, CP, he, BitVec.reduceSetWidth, BitVec.mul_one, BitVec.mul_zero, BitVec.add_zero]
-  rw [hr, mac, (addRow_val _ _ _).2, show val CP = 4294968273 by rfl, toNat_setWidth]; omega
+  rw [hr, mac, (addRow_val _ _ _).2, show val CP = 4294968273 by rfl, toNat_setWidth]
+  omega
 
 def finish (l h : Limbs) : Limbs :=
-  let u := fold l h; let v := fold u.1 (splitTop u.2); let w := lastRow v.1 v.2
+  let u := fold l h
+  let v := fold u.1 (splitTop u.2)
+  let w := lastRow v.1 v.2
   reduce CP w.1 w.2
 
 private theorem fold_mod (l h : Nat) : (l + 4294968273 * h) % secpP = (l + 2^256 * h) % secpP := by
@@ -104,11 +133,16 @@ private theorem fold_mod (l h : Nat) : (l + 4294968273 * h) % secpP = (l + 2^256
   rw [he, Nat.add_mul, ← Nat.add_assoc, Nat.add_mul_mod_self_left]
 
 private theorem finish_val (l h : Limbs) : val (finish l h) = (val l + 2^256 * val h) % secpP := by
-  let u := fold l h; let v := fold u.1 (splitTop u.2); let w := lastRow v.1 v.2
+  let u := fold l h
+  let v := fold u.1 (splitTop u.2)
+  let w := lastRow v.1 v.2
   have hu : val u.1 + 2^256 * u.2.toNat = val l + 4294968273 * val h := fold_val _ _
   have hv : val v.1 + 2^256 * v.2.toNat = val u.1 + 4294968273 * u.2.toNat := by
     rw [← split_val u.2]; exact fold_val _ _
-  have := val_lt l; have := val_lt h; have := val_lt u.1; have := val_lt v.1
+  have hl := val_lt l
+  have hh := val_lt h
+  have hu1 := val_lt u.1
+  have hv1 := val_lt v.1
   have h₁ : u.2.toNat ≤ 4294968273 := by omega
   have h₂ : v.2.toNat ≤ 1 := by omega
   have hw : val w.1 + 2^256 * w.2.toNat = val v.1 + 4294968273 * v.2.toNat := last_val _ _ h₂
@@ -207,13 +241,14 @@ theorem prologues : Prologue mul ∧ Prologue sqr := by
 private theorem zero_read {a : BitVec 64} (ha : mem_legal' a 16) (m : Memory)
     (i : BitVec 64) (hi : i.toNat + 4 ≤ 16) :
     Memory.read_bytes 4 (a + i) (Memory.write_bytes 16 a 0#128 m) = 0#32 := by
-  have h : mem_subset' (a + i) 4 a 16 := by have := ha.omega_def; constructor <;> (try simp only [mem_legal']) <;> bv_omega
-  rw [Memory.read_bytes_write_bytes_eq_of_mem_subset' h]; simp [BitVec.extractLsBytes]
+  have h : mem_subset' (a + i) 4 a 16 := mem_subset'.of_omega (by have := ha.omega_def; bv_omega)
+  rw [Memory.read_bytes_write_bytes_eq_of_mem_subset' h]
+  simp [BitVec.extractLsBytes]
 
 theorem zero_load {p : BitVec 64} {n : Nat} (hp : mem_legal' p n) (hn : 32 ≤ n := by decide)
     (m : Memory) :
     load p (Memory.write_bytes 16 p 0#128 (Memory.write_bytes 16 (p + 16#64) 0#128 m)) = zero := by
-  have h32 : mem_legal' p 32 := by have := hp.omega_def; apply mem_legal'.of_omega; omega
+  have h32 : mem_legal' p 32 := mem_legal'.of_omega (by have := hp.omega_def; omega)
   have h0 : mem_legal' p 16 := by mem_omega
   have h1 : mem_legal' (p + 16#64) 16 := by mem_omega
   have hz {a : BitVec 64} (ha : mem_legal' a 16) (mem : Memory) :
@@ -278,43 +313,53 @@ structure Frame (c : Code) (e s : ArmState) : Prop where
   saved : Saved e s.mem
   outside : Outside e s.mem
 
-private structure Loop (c : Code) (e s : ArmState) (i : Nat) (x seed : Limbs)
-    (digits : Nat → BitVec 32) : Prop extends Frame c e s where
+private structure Loop (c : Code) (e s : ArmState) (i : Nat) (x y : Limbs) : Prop
+    extends Frame c e s where
   pc : r .PC s = if i < 8 then c.loop else c.tail
   src : r (.GPR c.src) s = r (.GPR c.src) e
   base : r (.GPR 17) s = frameBase e
   index : r (.GPR 8) s = off i
   lhs : left s = x
-  window : load (frameBase e + off i) s.mem = seed
-  prefixWords : ∀ j < i, Memory.read_bytes 4 (frameBase e + off j) s.mem = digits j
+  window : load (frameBase e + off i) s.mem = wideRow x y i
+  prefixWords : ∀ j < i, Memory.read_bytes 4 (frameBase e + off j) s.mem = wideDigit x y j
 
 variable {c : Code} {e s : ArmState}
 
 private theorem Frame.align (hp : WritePre c.pg c.entry c.out 96 e) (h : Frame c e s) : CheckSPAlignment s := by
   simp only [CheckSPAlignment, read_gpr, BitVec.setWidth_eq]
-  rw [show r (.GPR 31#5) s = frameBase e from h.sp]; exact sp_aligned_sub hp.sp_aligned 96#64 (by decide)
+  rw [show r (.GPR 31#5) s = frameBase e from h.sp]
+  exact sp_aligned_sub hp.sp_aligned 96#64 (by decide)
 
-private theorem start_loop (k : Kernel c) (hp : WritePre c.pg c.entry c.out 96 e) :
-    Loop c e (run 13 e) 0 (load (r (.GPR 0) e) e.mem) zero (fun _ => 0) := by
+private theorem start_loop (k : Kernel c) (hp : WritePre c.pg c.entry c.out 96 e) (y : Limbs) :
+    Loop c e (run 13 e) 0 (load (r (.GPR 0) e) e.mem) y := by
   obtain ⟨pc, err, pg, sp, out, src, base, idx, lhs, regs, hm⟩ := k.start e _ hp rfl
   obtain ⟨hs, hf⟩ := initial_frame e hp.x.hb
   refine ⟨⟨pg.trans hp.program, err, sp, out, regs, hm.symm ▸ hs, hm.symm ▸ hf⟩, pc, src, base, idx, lhs, ?_, by simp⟩
   rw [hm, show off 0 = 0#64 by rfl, BitVec.add_zero, initial_zero e hp.x.hb]
+  rfl
+
+private theorem limbAt_load (a : BitVec 64) (m : Memory) {i : Nat} (hi : i < 8) :
+    Memory.read_bytes 4 (a + off i) m = limbAt (load a m) i := by
+  match i with
+  | 0 => rw [show off 0 = 0#64 by rfl, BitVec.add_zero]; rfl
+  | 1 | 2 | 3 | 4 | 5 | 6 | 7 => rfl
+  | _ + 8 => omega
 
 private theorem loop_step (k : Kernel c) (hp : WritePre c.pg c.entry c.out 96 e)
     (hy : mem_separate' (r (.GPR c.src) e) 32 (frameBase e) 96)
-    {i : Nat} (hi : i < 8) {x seed : Limbs} {digits : Nat → BitVec 32}
-    (l : Loop c e s i x seed digits) (d : BitVec 32)
-    (hd : Memory.read_bytes 4 (r (.GPR c.src) e + off i) e.mem = d) :
-    let z := mac seed x d
-    Loop c e (run 30 s) (i + 1) x (shift z) (fun j => if j = i then z.1.a else digits j) := by
-  intro z
-  have hf : mem_legal' (frameBase e) 96 := hp.x.hb; have hn := off_nat (Nat.le_of_lt hi)
-  have ha : mem_legal' (frameBase e + off i) 36 := by have := hf.omega_def; simp only [mem_legal']; bv_omega
+    {i : Nat} (hi : i < 8) {x : Limbs} (l : Loop c e s i x (load (r (.GPR c.src) e) e.mem)) :
+    Loop c e (run 30 s) (i + 1) x (load (r (.GPR c.src) e) e.mem) := by
+  let y := load (r (.GPR c.src) e) e.mem
+  let z := mac (wideRow x y i) x (limbAt y i)
+  have hf : mem_legal' (frameBase e) 96 := hp.x.hb
+  have hn := off_nat (Nat.le_of_lt hi)
+  have ha : mem_legal' (frameBase e + off i) 36 :=
+    mem_legal'.of_omega (by have := hf.omega_def; bv_omega)
   have he : Entry c.pg c.loop s := ⟨l.pc.trans (ite_eq_left hi), l.prog, l.toFrame.align hp, l.err⟩
   have had : addr s = frameBase e + off i := by rw [addr, l.base, l.index]
   have hb := k.body s _ he (had.symm ▸ ha) rfl
-  rw [show 30 = 29 + 1 by rfl, run_plus]; generalize run 29 s = t at hb ⊢
+  rw [show 30 = 29 + 1 by rfl, run_plus]
+  generalize run 29 s = t at hb ⊢
   obtain ⟨pc, err, pg, sp, out, src, base, lhs, idx, flag, regs, hm⟩ := hb
   rw [l.index, off_next, off, cmp_z _ 32 _ (by decide) (by omega)] at flag
   rw [k.branch _ (pg.trans l.prog) pc err]
@@ -324,11 +369,15 @@ private theorem loop_step (k : Kernel c) (hp : WritePre c.pg c.entry c.out 96 e)
     · simp [flag, hi', show 4 * (i + 1) ≠ 32 by omega]
     · simp [flag, hi', show 4 * (i + 1) = 32 by omega]
   rw [hpc]
-  have hy' : mem_separate' (r (.GPR c.src) e + off i) 4 (frameBase e) 96 := by
-    have := hy.omega_def; constructor <;> (try simp only [mem_legal']) <;> bv_omega
-  rw [had, l.window, l.lhs, l.src, l.index, l.outside _ _ hy', hd] at hm
+  have hy' : mem_separate' (r (.GPR c.src) e + off i) 4 (frameBase e) 96 :=
+    mem_separate'.of_omega (by have := hy.omega_def; bv_omega)
+  rw [had, l.window, l.lhs, l.src, l.index, l.outside _ _ hy', limbAt_load _ _ hi] at hm
   have mem : (w .PC (if i + 1 < 8 then c.loop else c.tail) t).mem = writeRow (frameBase e + off i) z s.mem := by
     simpa only [memory_rules] using hm
+  have slot_sep (o : BitVec 64) (len : Nat) (h1 : o.toNat + len ≤ 96)
+      (h2 : o.toNat + len ≤ 4 * i ∨ 4 * i + 36 ≤ o.toNat) (h3 : 0 < len := by omega) :
+      mem_separate' (frameBase e + o) len (frameBase e + off i) 36 :=
+    mem_separate'.of_omega (by have := hf.omega_def; bv_omega)
   refine ⟨⟨by rw [w_program, pg, l.prog], by rw [r_of_w_different (by decide), err],
     by rw [r_of_w_different (by decide), sp, l.sp], by rw [r_of_w_different (by simp), out, l.out],
     fun f h => by rw [r_of_w_different (by rintro rfl; exact h (by decide)), regs f h, l.regs f h],
@@ -337,23 +386,20 @@ private theorem loop_step (k : Kernel c) (hp : WritePre c.pg c.entry c.out 96 e)
     by rw [r_of_w_different (by decide), idx, l.index, off_next],
     by rw [← l.lhs, ← lhs]; simp only [left, w32, state_simp_rules, minimal_theory],
     by rw [mem, ← off_next, ← BitVec.add_assoc]; exact (row_read ha z _).2, ?_⟩
-  · have ht := hf.omega_def
-    have h64 : mem_separate' (frameBase e + 64#64) 16 (frameBase e + off i) 36 := by
-      constructor <;> (try simp only [mem_legal']) <;> bv_omega
-    have h80 : mem_separate' (frameBase e + 80#64) 16 (frameBase e + off i) 36 := by
-      constructor <;> (try simp only [mem_legal']) <;> bv_omega
-    rw [Saved, mem, row_frame h64, row_frame h80]; exact l.saved
-  · intro n a hs; have ht := hs.omega_def
-    have hs' : mem_separate' a n (frameBase e + off i) 36 := by
-      constructor <;> (try simp only [mem_legal']) <;> bv_omega
+  · rw [Saved, mem, row_frame (slot_sep 64#64 16 (by decide) (by bv_omega)),
+      row_frame (slot_sep 80#64 16 (by decide) (by bv_omega))]
+    exact l.saved
+  · intro n a hs
+    have hs' : mem_separate' a n (frameBase e + off i) 36 :=
+      mem_separate'.of_omega (by have := hs.omega_def; bv_omega)
     rw [mem, row_frame hs', l.outside _ _ hs]
-  · intro j hj; rw [mem]
+  · intro j hj
+    rw [mem]
     by_cases heq : j = i
-    · subst j; rw [ite_eq_left rfl]; exact (row_read ha z _).1
-    · have hj' := off_nat (show j ≤ 8 by omega); have ht := hf.omega_def
-      have hs : mem_separate' (frameBase e + off j) 4 (frameBase e + off i) 36 := by
-        constructor <;> (try simp only [mem_legal']) <;> bv_omega
-      rw [ite_eq_right heq, row_frame hs, l.prefixWords _ (by omega)]
+    · subst j
+      exact (row_read ha z _).1
+    · have hj' := off_nat (show j ≤ 8 by omega)
+      rw [row_frame (slot_sep (off j) 4 (by omega) (by omega)), l.prefixWords _ (by omega)]
 
 private theorem product (k : Kernel c) (hp : WritePre c.pg c.entry c.out 96 e)
     (hy : mem_separate' (r (.GPR c.src) e) 32 (frameBase e) 96) :
@@ -361,22 +407,24 @@ private theorem product (k : Kernel c) (hp : WritePre c.pg c.entry c.out 96 e)
     Frame c e s ∧ r .PC s = c.tail ∧
       (load (frameBase e) s.mem, load (frameBase e + 32#64) s.mem) =
         wide (load (r (.GPR 0) e) e.mem) (load (r (.GPR c.src) e) e.mem) := by
-  let y := load (r (.GPR c.src) e) e.mem
-  have h1 := loop_step k hp hy (by decide) (start_loop k hp) y.a (by rw [show off 0 = 0#64 by rfl, BitVec.add_zero]; rfl)
-  have h8 := loop_step k hp hy (by decide) (loop_step k hp hy (by decide) (loop_step k hp hy (by decide)
-    (loop_step k hp hy (by decide) (loop_step k hp hy (by decide) (loop_step k hp hy (by decide)
-      (loop_step k hp hy (by decide) h1 y.b rfl) y.c rfl) y.d rfl) y.e rfl) y.f rfl) y.g rfl) y.h rfl
+  have h8 := run_loop (steps := 30) (count := 8)
+    (fun s i => Loop c e s i (load (r (.GPR 0) e) e.mem) (load (r (.GPR c.src) e) e.mem))
+    (start_loop k hp _) (fun hi h => loop_step k hp hy hi h) 8 (by decide)
   dsimp only
-  rw [show 253 = 13 + 30 + 30 + 30 + 30 + 30 + 30 + 30 + 30 by rfl,
-    run_plus, run_plus, run_plus, run_plus, run_plus, run_plus, run_plus, run_plus]
+  rw [show 253 = 13 + 30 * 8 by rfl, run_plus]
   refine ⟨h8.toFrame, h8.pc, Prod.ext ?_ h8.window⟩
-  have ha := h8.prefixWords 0 (by decide); rw [show off 0 = 0#64 by rfl, BitVec.add_zero] at ha
+  have hdig (i : Nat) (hi : i < 8) := h8.prefixWords i hi
+  have ha := hdig 0 (by decide)
+  rw [show off 0 = 0#64 by rfl, BitVec.add_zero] at ha
   simp only [wide, load, Limbs.mk.injEq]
-  exact ⟨ha, h8.prefixWords 1 (by decide), h8.prefixWords 2 (by decide), h8.prefixWords 3 (by decide),
-    h8.prefixWords 4 (by decide), h8.prefixWords 5 (by decide), h8.prefixWords 6 (by decide), h8.prefixWords 7 (by decide)⟩
+  exact ⟨ha, hdig 1 (by decide), hdig 2 (by decide), hdig 3 (by decide),
+    hdig 4 (by decide), hdig 5 (by decide), hdig 6 (by decide), hdig 7 (by decide)⟩
 
 private theorem high_ext (v : BitVec 64) : setWidth 64 (setWidth 32 (v >>> 32)) = v >>> 32 := by
-  have := v.isLt; apply BitVec.eq_of_toNat_eq; simp only [toNat_setWidth, toNat_ushiftRight, Nat.shiftRight_eq_div_pow]; omega
+  have := v.isLt
+  apply BitVec.eq_of_toNat_eq
+  simp only [toNat_setWidth, toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
+  omega
 
 private theorem high_addr (a i : BitVec 64) : a + 32#64 + i = a + (32#64 + i) := BitVec.add_assoc _ _ _
 private theorem mul_const (x : BitVec 64) : 977#64 * x = x * 977#64 := BitVec.mul_comm _ _

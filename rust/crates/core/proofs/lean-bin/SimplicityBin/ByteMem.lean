@@ -47,25 +47,33 @@ theorem read_bytes_32 (m : Memory) (a : BitVec 64) (h : mem_legal' a 32) :
 
 private theorem toNat_add4_sub (a : BitVec 64) (h : mem_legal' a 8) :
     (a + 4#64).toNat - a.toNat = 4 := by
-  have := mem_legal'_def h; simp only [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
+  have := mem_legal'_def h
+  simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
+  omega
 
 theorem read4_write8_lo (mem : Memory) (a : BitVec 64) (h : mem_legal' a 8) (hi lo : BitVec 32) :
     Memory.read_bytes 4 a (Memory.write_bytes 8 a (hi ++ lo) mem) = lo := by
-  simp_mem; simp only [Nat.sub_self, BitVec.extractLsBytes]; exact extractLsb'_append_lo hi lo
+  simp_mem
+  simp only [Nat.sub_self, BitVec.extractLsBytes]
+  exact extractLsb'_append_lo hi lo
 
 theorem read4_write8_hi (mem : Memory) (a : BitVec 64) (h : mem_legal' a 8) (hi lo : BitVec 32) :
     Memory.read_bytes 4 (a + 4#64) (Memory.write_bytes 8 a (hi ++ lo) mem) = hi := by
-  simp_mem; simp only [toNat_add4_sub a h, BitVec.extractLsBytes]; exact extractLsb'_append_hi hi lo
+  simp_mem
+  simp only [toNat_add4_sub a h, BitVec.extractLsBytes]
+  exact extractLsb'_append_hi hi lo
 
 theorem read8_lo (mem : Memory) (a : BitVec 64) (h : mem_legal' a 8) :
     extractLsb' 0 32 (Memory.read_bytes 8 a mem) = Memory.read_bytes 4 a mem := by
   generalize hv : Memory.read_bytes 8 a mem = v
-  simp_mem; simp only [Nat.sub_self, BitVec.extractLsBytes]
+  simp_mem
+  simp only [Nat.sub_self, BitVec.extractLsBytes]
 
 theorem read8_hi (mem : Memory) (a : BitVec 64) (h : mem_legal' a 8) :
     extractLsb' 32 32 (Memory.read_bytes 8 a mem) = Memory.read_bytes 4 (a + 4#64) mem := by
   generalize hv : Memory.read_bytes 8 a mem = v
-  simp_mem; simp only [toNat_add4_sub a h, BitVec.extractLsBytes]
+  simp_mem
+  simp only [toNat_add4_sub a h, BitVec.extractLsBytes]
 
 /-! ## Byte-granular read-over-write rules -/
 
@@ -77,7 +85,9 @@ theorem read_write_bytes (m : Memory) (n : Nat) (hn : n < 2 ^ 64) (a b : BitVec 
   induction n generalizing b m with
   | zero => simp [Memory.write_bytes]
   | succ n ih =>
-    rw [Memory.write_bytes_succ]; simp only; rw [ih _ (by omega)]
+    rw [Memory.write_bytes_succ]
+    simp only
+    rw [ih _ (by omega)]
     by_cases hab : a = b
     · subst hab
       have h1 : (a - (a + 1#64)).toNat = 2 ^ 64 - 1 := by
@@ -133,16 +143,27 @@ theorem read_write_sep_a {A B : BitVec 64} {na nb : Nat} (h : mem_separate' A na
     Memory.read A (Memory.write_bytes n (B + j) v m) = Memory.read A m := by
   simpa only [BitVec.add_zero] using read_write_sep h m n 0#64 j hna hj v
 
+private theorem legal_sub {A : BitVec 64} {na : Nat} (hA : mem_legal' A na)
+    (i : BitVec 64) {k : Nat} (hi : i.toNat + k ≤ na) : mem_legal' (A + i) k :=
+  mem_legal'.of_omega (by have := hA.omega_def; bv_omega)
+
+private theorem legal_prefix {A : BitVec 64} {na k : Nat} (hA : mem_legal' A na) (hk : k ≤ na) :
+    mem_legal' A k :=
+  mem_legal'.of_omega (by have := hA.omega_def; omega)
+
+private theorem zero_off_le {k n : Nat} (h : k ≤ n) : (0#64).toNat + k ≤ n := by
+  simpa only [BitVec.toNat_zero, Nat.zero_add] using h
+
 theorem read_write_sep_b {A B : BitVec 64} {na nb : Nat} (h : mem_separate' A na B nb)
     (m : Memory) (n : Nat) (i : BitVec 64) (hi : i.toNat < na) (hn : n ≤ nb)
     (v : BitVec (n * 8)) :
     Memory.read (A + i) (Memory.write_bytes n B v m) = Memory.read (A + i) m := by
-  simpa only [BitVec.add_zero] using read_write_sep h m n i 0#64 hi (by simp; omega) v
+  simpa only [BitVec.add_zero] using read_write_sep h m n i 0#64 hi (zero_off_le hn) v
 
 theorem read_write_sep_ab {A B : BitVec 64} {na nb : Nat} (h : mem_separate' A na B nb)
     (m : Memory) (n : Nat) (hna : 0 < na) (hn : n ≤ nb) (v : BitVec (n * 8)) :
     Memory.read A (Memory.write_bytes n B v m) = Memory.read A m := by
-  simpa only [BitVec.add_zero] using read_write_sep h m n 0#64 0#64 hna (by simp; omega) v
+  simpa only [BitVec.add_zero] using read_write_sep h m n 0#64 0#64 hna (zero_off_le hn) v
 
 /-! ## Multi-byte reads -/
 
@@ -156,84 +177,88 @@ theorem rdn_wr_sep {A B : BitVec 64} {na nb : Nat} (h : mem_separate' A na B nb)
     (m : Memory) (k n : Nat) (i j : BitVec 64) (hi : i.toNat + k ≤ na) (hj : j.toNat + n ≤ nb)
     (v : BitVec (n * 8)) :
     Memory.read_bytes k (A + i) (Memory.write_bytes n (B + j) v m) = Memory.read_bytes k (A + i) m :=
-  Memory.read_bytes_write_bytes_eq_read_bytes_of_mem_separate' (by
-    have := h.omega_def; constructor <;> (try simp only [mem_legal']) <;> bv_omega) v
+  Memory.read_bytes_write_bytes_eq_read_bytes_of_mem_separate'
+    (mem_separate'.of_omega (by have := h.omega_def; bv_omega)) v
 
 theorem rdn_wr_sep_a {A B : BitVec 64} {na nb : Nat} (h : mem_separate' A na B nb)
     (m : Memory) (k n : Nat) (j : BitVec 64) (hi : k ≤ na) (hj : j.toNat + n ≤ nb)
     (v : BitVec (n * 8)) :
     Memory.read_bytes k A (Memory.write_bytes n (B + j) v m) = Memory.read_bytes k A m := by
-  simpa only [BitVec.add_zero] using rdn_wr_sep h m k n 0#64 j (by simp; omega) hj v
+  simpa only [BitVec.add_zero] using rdn_wr_sep h m k n 0#64 j (zero_off_le hi) hj v
 
 theorem rdn_wr_sep_b {A B : BitVec 64} {na nb : Nat} (h : mem_separate' A na B nb)
     (m : Memory) (k n : Nat) (i : BitVec 64) (hi : i.toNat + k ≤ na) (hj : n ≤ nb)
     (v : BitVec (n * 8)) :
     Memory.read_bytes k (A + i) (Memory.write_bytes n B v m) = Memory.read_bytes k (A + i) m := by
-  simpa only [BitVec.add_zero] using rdn_wr_sep h m k n i 0#64 hi (by simp; omega) v
+  simpa only [BitVec.add_zero] using rdn_wr_sep h m k n i 0#64 hi (zero_off_le hj) v
 
 theorem rdn_wr_sep_ab {A B : BitVec 64} {na nb : Nat} (h : mem_separate' A na B nb)
     (m : Memory) (k n : Nat) (hi : k ≤ na) (hj : n ≤ nb) (v : BitVec (n * 8)) :
     Memory.read_bytes k A (Memory.write_bytes n B v m) = Memory.read_bytes k A m := by
-  simpa only [BitVec.add_zero] using rdn_wr_sep h m k n 0#64 0#64 (by simp; omega) (by simp; omega) v
+  simpa only [BitVec.add_zero] using
+    rdn_wr_sep h m k n 0#64 0#64 (zero_off_le hi) (zero_off_le hj) v
 
 theorem rdn_wr_disj {F : BitVec 64} {nf : Nat} (hF : mem_legal' F nf) (m : Memory) (k n : Nat)
     (i j : BitVec 64) (hi : i.toNat + k ≤ nf) (hj : j.toNat + n ≤ nf)
     (hd : i.toNat + k ≤ j.toNat ∨ j.toNat + n ≤ i.toNat) (v : BitVec (n * 8)) :
     Memory.read_bytes k (F + i) (Memory.write_bytes n (F + j) v m) = Memory.read_bytes k (F + i) m :=
-  Memory.read_bytes_write_bytes_eq_read_bytes_of_mem_separate' (by
-    have := hF.omega_def; constructor <;> (try simp only [mem_legal']) <;> bv_omega) v
+  Memory.read_bytes_write_bytes_eq_read_bytes_of_mem_separate'
+    (mem_separate'.of_omega (by have := hF.omega_def; bv_omega)) v
 
 theorem rdn_wr_disj_a {F : BitVec 64} {nf : Nat} (hF : mem_legal' F nf) (m : Memory) (k n : Nat)
     (j : BitVec 64) (hi : k ≤ nf) (hj : j.toNat + n ≤ nf) (hd : k ≤ j.toNat)
     (v : BitVec (n * 8)) :
     Memory.read_bytes k F (Memory.write_bytes n (F + j) v m) = Memory.read_bytes k F m := by
-  simpa only [BitVec.add_zero] using rdn_wr_disj hF m k n 0#64 j (by simp; omega) hj (by simp; omega) v
+  simpa only [BitVec.add_zero] using
+    rdn_wr_disj hF m k n 0#64 j (zero_off_le hi) hj (Or.inl (zero_off_le hd)) v
 
 theorem rdn_wr_disj_b {F : BitVec 64} {nf : Nat} (hF : mem_legal' F nf) (m : Memory) (k n : Nat)
     (i : BitVec 64) (hi : i.toNat + k ≤ nf) (hj : n ≤ nf) (hd : n ≤ i.toNat)
     (v : BitVec (n * 8)) :
     Memory.read_bytes k (F + i) (Memory.write_bytes n F v m) = Memory.read_bytes k (F + i) m := by
-  simpa only [BitVec.add_zero] using rdn_wr_disj hF m k n i 0#64 hi (by simp; omega) (by simp; omega) v
+  simpa only [BitVec.add_zero] using
+    rdn_wr_disj hF m k n i 0#64 hi (zero_off_le hj) (Or.inr (zero_off_le hd)) v
 
 theorem rd4_wr8_lo {F : BitVec 64} {nf : Nat} (hF : mem_legal' F nf) (m : Memory)
     (j : BitVec 64) (hj : j.toNat + 8 ≤ nf) (hi lo : BitVec 32) :
     Memory.read_bytes 4 (F + j) (Memory.write_bytes 8 (F + j) (hi ++ lo) m) = lo :=
-  read4_write8_lo m (F + j) (by have := hF.omega_def; simp only [mem_legal']; bv_omega) hi lo
+  read4_write8_lo m (F + j) (legal_sub hF j hj) hi lo
 
 theorem rd4_wr8_lo_a {F : BitVec 64} {nf : Nat} (hF : mem_legal' F nf) (m : Memory)
     (hj : 8 ≤ nf) (hi lo : BitVec 32) :
     Memory.read_bytes 4 F (Memory.write_bytes 8 F (hi ++ lo) m) = lo :=
-  read4_write8_lo m F (by have := hF.omega_def; simp only [mem_legal']; omega) hi lo
+  read4_write8_lo m F (legal_prefix hF hj) hi lo
 
 theorem rd4_wr8_hi {F : BitVec 64} {nf : Nat} (hF : mem_legal' F nf) (m : Memory)
     (i j : BitVec 64) (hij : i = j + 4#64) (hj : j.toNat + 8 ≤ nf) (hi lo : BitVec 32) :
     Memory.read_bytes 4 (F + i) (Memory.write_bytes 8 (F + j) (hi ++ lo) m) = hi := by
   rw [hij, ← BitVec.add_assoc]
-  exact read4_write8_hi m (F + j) (by have := hF.omega_def; simp only [mem_legal']; bv_omega) hi lo
+  exact read4_write8_hi m (F + j) (legal_sub hF j hj) hi lo
 
 theorem rd4_wr8_hi_a {F : BitVec 64} {nf : Nat} (hF : mem_legal' F nf) (m : Memory)
     (i : BitVec 64) (hij : i = 4#64) (hj : 8 ≤ nf) (hi lo : BitVec 32) :
     Memory.read_bytes 4 (F + i) (Memory.write_bytes 8 F (hi ++ lo) m) = hi := by
-  rw [hij]; exact read4_write8_hi m F (by have := hF.omega_def; simp only [mem_legal']; omega) hi lo
+  rw [hij]
+  exact read4_write8_hi m F (legal_prefix hF hj) hi lo
 
 theorem ldp_lo {A : BitVec 64} {na : Nat} (hA : mem_legal' A na) (m : Memory) (i : BitVec 64)
     (hi : i.toNat + 8 ≤ na) :
     extractLsb' 0 32 (Memory.read_bytes 8 (A + i) m) = Memory.read_bytes 4 (A + i) m :=
-  read8_lo m (A + i) (by have := hA.omega_def; simp only [mem_legal']; bv_omega)
+  read8_lo m (A + i) (legal_sub hA i hi)
 
 theorem ldp_lo_a {A : BitVec 64} {na : Nat} (hA : mem_legal' A na) (m : Memory) (hi : 8 ≤ na) :
     extractLsb' 0 32 (Memory.read_bytes 8 A m) = Memory.read_bytes 4 A m :=
-  read8_lo m A (by have := hA.omega_def; simp only [mem_legal']; omega)
+  read8_lo m A (legal_prefix hA hi)
 
 theorem ldp_hi {A : BitVec 64} {na : Nat} (hA : mem_legal' A na) (m : Memory) (i : BitVec 64)
     (hi : i.toNat + 8 ≤ na) :
     extractLsb' 32 32 (Memory.read_bytes 8 (A + i) m) = Memory.read_bytes 4 (A + (i + 4#64)) m := by
   rw [← BitVec.add_assoc]
-  exact read8_hi m (A + i) (by have := hA.omega_def; simp only [mem_legal']; bv_omega)
+  exact read8_hi m (A + i) (legal_sub hA i hi)
 
 theorem ldp_hi_a {A : BitVec 64} {na : Nat} (hA : mem_legal' A na) (m : Memory) (hi : 8 ≤ na) :
     extractLsb' 32 32 (Memory.read_bytes 8 A m) = Memory.read_bytes 4 (A + 4#64) m :=
-  read8_hi m A (by have := hA.omega_def; simp only [mem_legal']; omega)
+  read8_hi m A (legal_prefix hA hi)
 
 /-! ## Kernel-checked read-back of a store -/
 
@@ -242,7 +267,10 @@ theorem read_bytes_write_bytes_self {n : Nat} {addr : BitVec 64} {v : BitVec (n 
     {mem : Memory} (hn1 : n ≤ 2 ^ 64) :
     Memory.read_bytes n addr (Memory.write_bytes n addr v mem) = v := by
   induction n generalizing addr mem with
-  | zero => apply BitVec.eq_of_getLsbD_eq; intro i hi; omega
+  | zero =>
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    omega
   | succ n ih =>
     simp only [Memory.read_bytes, Memory.write_bytes]
     rw [ih (by omega), read_write_bytes _ n (by omega)]
@@ -353,8 +381,12 @@ theorem rodata_word_at (s : ArmState) (h : RodataLoaded s) (o : Nat) (ho : o + 4
     read_mem_bytes 4 (rodata_base + BitVec.ofNat 64 o) s = rodataWord o := by
   have hb : ∀ c < 4, Memory.read (rodata_base + BitVec.ofNat 64 (o + c)) s.mem =
       rodata.getD (o + c) 0#8 := fun c hc => by simpa only [memory_rules] using h (o + c) (by omega)
-  simp only [memory_rules]; rw [read_bytes_4]; simp only [BitVec.add_assoc, ← BitVec.ofNat_add]
-  rw [hb 3 (by omega), hb 2 (by omega), hb 1 (by omega), show o = o + 0 from rfl, hb 0 (by omega)]; rfl
+  simp only [memory_rules]
+  rw [read_bytes_4]
+  simp only [BitVec.add_assoc, ← BitVec.ofNat_add]
+  rw [hb 3 (by omega), hb 2 (by omega), hb 1 (by omega),
+    show o = o + 0 from rfl, hb 0 (by omega)]
+  rfl
 
 theorem rodata_state_at (s : ArmState) (h : RodataLoaded s) (o : Nat)
     (ho : o + 32 ≤ rodata_size) : state_at (rodata_base + BitVec.ofNat 64 o) s = rodataHash o := by

@@ -56,7 +56,9 @@ theorem extractLsb'_append_hi64 (hi lo : BitVec 64) : extractLsb' 64 64 (hi ++ l
 private theorem awc_sum {n : Nat} (x z : BitVec n) (c : BitVec 1) :
     (setWidth (n + 1) x + setWidth (n + 1) z + setWidth (n + 1) c).toNat =
       x.toNat + z.toNat + c.toNat := by
-  have hx := x.isLt; have hz := z.isLt; have hc := c.isLt
+  have hx := x.isLt
+  have hz := z.isLt
+  have hc := c.isLt
   have hp : 2 ^ (n + 1) = 2 * 2 ^ n := by rw [Nat.pow_succ, Nat.mul_comm]
   simp only [BitVec.toNat_add, BitVec.toNat_setWidth, hp]
   rw [Nat.mod_eq_of_lt (show x.toNat < _ by omega), Nat.mod_eq_of_lt (show z.toNat < _ by omega),
@@ -66,7 +68,9 @@ private theorem awc_sum {n : Nat} (x z : BitVec n) (c : BitVec 1) :
 
 theorem awc_c {n : Nat} (x z : BitVec n) (c : BitVec 1) :
     (AddWithCarry x z c).snd.c = if 2 ^ n ≤ x.toNat + z.toNat + c.toNat then 1#1 else 0#1 := by
-  have hx := x.isLt; have hz := z.isLt; have hc := c.isLt
+  have hx := x.isLt
+  have hz := z.isLt
+  have hc := c.isLt
   have h1 := awc_sum x z c
   have hp : 2 ^ (n + 1) = 2 * 2 ^ n := by rw [Nat.pow_succ, Nat.mul_comm]
   have h2 : (setWidth (n + 1) (setWidth n (setWidth (n + 1) x + setWidth (n + 1) z +
@@ -102,31 +106,44 @@ theorem awc32_c (x z : BitVec 32) :
 theorem awc32_z (x z : BitVec 32) :
     (AddWithCarry x z 1#1).snd.z = if (x.toNat + z.toNat + 1) % 2 ^ 32 = 0 then 1#1 else 0#1 := awc_z x z 1#1
 
+private theorem awc_mod_zero {n : Nat} (x z : BitVec n) (c : Nat) (hz : z.toNat + c + 1 = 2 ^ n) :
+    (x.toNat + z.toNat + 1) % 2 ^ n = 0 ↔ x.toNat = c := by
+  have hx := x.isLt
+  by_cases hM : 2 ^ n ≤ x.toNat + z.toNat + 1
+  · rw [Nat.mod_eq_sub_mod hM, Nat.mod_eq_of_lt (by omega)]
+    omega
+  · rw [Nat.mod_eq_of_lt (by omega)]
+    omega
+
 theorem cmp_z (n c : Nat) (y : BitVec 64) (hy : y.toNat + c + 1 = 2 ^ 64) (hn : n ≤ c) :
     (AddWithCarry (BitVec.ofNat 64 n) y 1#1).snd.z = if n = c then 1#1 else 0#1 := by
   have hy' := y.isLt
-  rw [awc_z, BitVec.toNat_ofNat, show (1#1).toNat = 1 by rfl, Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega)]
-  split <;> split <;> first | rfl | omega
+  have hn' : (BitVec.ofNat 64 n).toNat = n := Nat.mod_eq_of_lt (by omega)
+  simp only [awc_z, show (1#1).toNat = 1 by rfl, awc_mod_zero (BitVec.ofNat 64 n) y c hy]
+  simp only [hn']
 
 theorem awc_z_eq {n : Nat} (x z : BitVec n) (c : Nat) (hz : z.toNat + c + 1 = 2 ^ n) :
     (AddWithCarry x z 1#1).snd.z = 1#1 ↔ x.toNat = c := by
-  have hx := x.isLt; rw [awc_z, show (1#1).toNat = 1 by rfl]
-  by_cases hM : 2 ^ n ≤ x.toNat + z.toNat + 1
-  · rw [Nat.mod_eq_sub_mod hM, Nat.mod_eq_of_lt (by omega)]; split <;> simp <;> omega
-  · rw [Nat.mod_eq_of_lt (by omega)]; split <;> simp <;> omega
+  simp only [awc_z, show (1#1).toNat = 1 by rfl, awc_mod_zero x z c hz]
+  by_cases h : x.toNat = c <;> simp [h]
 
 private theorem awc_hi {n : Nat} (x z : BitVec n) (c : Nat) (hz : z.toNat + c + 1 = 2 ^ n) :
     ((AddWithCarry x z 1#1).snd.c = 1#1 ∧ (AddWithCarry x z 1#1).snd.z = 0#1) ↔ c < x.toNat := by
-  have hx := x.isLt; rw [awc_c, awc_z, show (1#1).toNat = 1 by rfl]
-  by_cases hM : 2 ^ n ≤ x.toNat + z.toNat + 1
-  · rw [Nat.mod_eq_sub_mod hM, Nat.mod_eq_of_lt (by omega)]
-    simp only [hM, ↓reduceIte, true_and]; split <;> simp <;> omega
-  · simp only [hM, ↓reduceIte, show (0#1 = 1#1) ↔ False by decide, false_and, false_iff]; omega
+  have hx := x.isLt
+  simp only [awc_c, awc_z, show (1#1).toNat = 1 by rfl, awc_mod_zero x z c hz]
+  by_cases hlt : c < x.toNat
+  · simp [hlt, show 2 ^ n ≤ x.toNat + z.toNat + 1 by omega, show x.toNat ≠ c by omega]
+  · by_cases hxc : x.toNat = c
+    · simp [hxc]
+    · simp [hlt, show ¬ 2 ^ n ≤ x.toNat + z.toNat + 1 by omega]
 
 theorem cmp_hi (x y : BitVec 64) :
     ((AddWithCarry x (~~~y) 1#1).snd.c = 1#1 ∧ (AddWithCarry x (~~~y) 1#1).snd.z = 0#1) ↔
-      y.toNat < x.toNat :=
-  awc_hi x (~~~y) y.toNat (by have := y.isLt; rw [BitVec.toNat_not]; omega)
+      y.toNat < x.toNat := by
+  apply awc_hi x (~~~y) y.toNat
+  have := y.isLt
+  rw [BitVec.toNat_not]
+  omega
 
 theorem cmp_imm_hi (v z : BitVec 32) (c : Nat) (hz : z.toNat + c + 1 = 2 ^ 32) :
     ((AddWithCarry v z 1#1).snd.c = 1#1 ∧ (AddWithCarry v z 1#1).snd.z = 0#1) ↔ c < v.toNat :=
@@ -137,11 +154,13 @@ theorem cmp_imm_eq (v z : BitVec 32) (c : Nat) (hz : z.toNat + c + 1 = 2 ^ 32) :
   awc_z_eq v z c hz
 
 theorem subs_c (a b : BitVec 32) : (AddWithCarry a (~~~b) 1#1).snd.c = 1#1 ↔ b.toNat ≤ a.toNat := by
-  have ha := a.isLt; have hb := b.isLt
-  rw [awc32_c, BitVec.toNat_not]; simp only [Nat.reducePow] at ha hb ⊢
-  constructor
-  · intro h; split at h <;> first | omega | exact absurd h (by decide)
-  · intro h; split <;> first | rfl | omega
+  have ha := a.isLt
+  have hb := b.isLt
+  rw [awc32_c, BitVec.toNat_not]
+  simp only [Nat.reducePow] at ha hb ⊢
+  by_cases h : b.toNat ≤ a.toNat
+  · simp [h, show 4294967296 ≤ a.toNat + (4294967296 - 1 - b.toNat) + 1 by omega]
+  · simp [h, show ¬ 4294967296 ≤ a.toNat + (4294967296 - 1 - b.toNat) + 1 by omega]
 
 theorem awc32_c0 (x z : BitVec 32) :
     (AddWithCarry x z 0#1).snd.c = if 2 ^ 32 ≤ x.toNat + z.toNat then 1#1 else 0#1 := by
@@ -149,9 +168,8 @@ theorem awc32_c0 (x z : BitVec 32) :
 
 theorem adds_c (x y : BitVec 32) :
     (AddWithCarry x y 0#1).snd.c = 1#1 ↔ 2 ^ 32 ≤ x.toNat + y.toNat := by
-  rw [awc32_c0]; split <;> rename_i h
-  · simp only [h]
-  · simp only [h, iff_false]; decide
+  rw [awc32_c0]
+  by_cases h : 2 ^ 32 ≤ x.toNat + y.toNat <;> simp [h]
 
 theorem cmp_zero (v : BitVec 32) : (AddWithCarry v 4294967295#32 1#1).snd.z = 1#1 ↔ v = 0#32 := by
   rw [cmp_imm_eq v 4294967295#32 0 (by decide), ← BitVec.toNat_inj, BitVec.toNat_ofNat]
@@ -159,10 +177,14 @@ theorem cmp_zero (v : BitVec 32) : (AddWithCarry v 4294967295#32 1#1).snd.z = 1#
 /-! ## Moves, shifts and masks -/
 
 theorem sw32_sw64 (v : BitVec 32) : setWidth 32 (setWidth 64 v) = v := by
-  apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_setWidth, Nat.reducePow]; omega
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_setWidth, Nat.reducePow]
+  omega
 
 theorem toNat_sw64 (v : BitVec 32) : (setWidth 64 v).toNat = v.toNat := by
-  have := v.isLt; simp only [BitVec.toNat_setWidth, Nat.reducePow] at this ⊢; omega
+  have := v.isLt
+  simp only [BitVec.toNat_setWidth, Nat.reducePow] at this ⊢
+  omega
 
 theorem sw64_lsl4 (v : BitVec 32) : setWidth 64 v <<< 4 = BitVec.ofNat 64 (16 * v.toNat) := by
   have := v.isLt; apply BitVec.eq_of_toNat_eq
@@ -288,6 +310,28 @@ theorem words_witness (program : Program) (entry : BitVec 64) (x y z : BitVec 32
     args_witness program entry (setWidth 64 x) (setWidth 64 y) (setWidth 64 z) 0#64 fun _ => 0#8
   exact ⟨s0, he, by rw [w32, h0, sw32_sw64], by rw [w32, h1, sw32_sw64], by rw [w32, h2, sw32_sw64]⟩
 
+/-! ## Loop induction and register-preservation combinators -/
+
+/-- Run a fixed-step loop body `count` times, advancing an invariant `inv s i`. -/
+theorem run_loop {s : ArmState} {steps count : Nat} (inv : ArmState → Nat → Prop)
+    (start : inv s 0) (next : ∀ {i t}, i < count → inv t i → inv (run steps t) (i + 1)) :
+    ∀ i ≤ count, inv (run (steps * i) s) i
+  | 0, _ => start
+  | i + 1, hi => by
+    rw [Nat.mul_succ, run_plus]
+    exact next hi (run_loop inv start next i (by omega))
+
+/-- Combine restoration of callee-saved registers with preservation of all remaining
+non-clobbered registers. -/
+theorem regs_preserved_of_saved {clob saved : List StateField} {s0 sf : ArmState}
+    (hsaved : ∀ f ∈ saved, r f sf = r f s0)
+    (hrest : ∀ f, f ∉ clob ++ saved → r f sf = r f s0) :
+    ∀ f, f ∉ clob → r f sf = r f s0 := by
+  intro f hf
+  by_cases h : f ∈ saved
+  · exact hsaved f h
+  · exact hrest f fun hm => (List.mem_append.1 hm).elim hf h
+
 /-! ## Shared tactic macros -/
 
 /-- Export a specialization with exactly the remaining binders of its proof. -/
@@ -318,13 +362,15 @@ macro_rules
 and all remaining registers are preserved through the segment hypotheses `hs`. -/
 macro "close_saved_regs " clob:term:max "[" sv:term,* "]" "via" "[" hs:term,* "]" : tactic =>
   `(tactic| (
-    intro f hf
-    by_cases hsv : f ∈ ([$sv,*] : List StateField)
+    refine regs_preserved_of_saved (clob := $clob) (saved := [$sv,*])
+      (fun f hsv => ?_) (fun f hf' => ?_)
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hsv
       repeat' (rcases hsv with h | hsv)
-      all_goals (try subst h); (try subst hsv); assumption
-    · have hf' : f ∉ $clob ++ [$sv,*] := fun h => (List.mem_append.1 h).elim hf hsv
-      rw_preserved hf' [$hs,*]))
+      all_goals
+        try subst h
+        try subst hsv
+        assumption
+    · rw_preserved hf' [$hs,*]))
 
 /-- Close a `REGS_UNCHANGED_EXCEPT` goal on a `w`/`write_mem_bytes` chain. -/
 macro "close_w_regs" : tactic =>
