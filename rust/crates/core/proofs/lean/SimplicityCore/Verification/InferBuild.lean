@@ -195,13 +195,18 @@ private theorem assemble_sound {mode : codec.Mode} {tree : Slice infer.Branch}
       AssembledFor cat (Kinds vars ∧ (tys.length ≤ 2^31 ∨ sizes.types.val ≤ 2^31))
         ys ms sizes.types ns' rs' sizes.nodes buf' program compact ∧
       Mapping wire m ns' count.val sizes.nodes.val) := by
+  let profile := if Slice.len network = jets.elements.ELEMENTS_JET_COUNT then codec.Profile.Elements
+    else if Slice.len network = jets.bitcoin.BITCOIN_JET_COUNT then .Bitcoin else .Core false
+  have hp : (if Slice.len network = jets.elements.ELEMENTS_JET_COUNT then ok codec.Profile.Elements
+      else if Slice.len network = jets.bitcoin.BITCOIN_JET_COUNT then ok .Bitcoin else ok (.Core false))
+      = (ok profile : RustM _) := by unfold profile; split_ifs <;> rfl
   obtain ⟨⟨res,v1,ws1,tr1,ys1,ms1⟩,he,ht⟩ := WP.spec_imp_exists
-    (infer_types_sound (vars := vars) (work := work) (tree := tree)
+    (infer_types_sound profile (vars := vars) (work := work) (tree := tree)
       (tys := tys) (tmrs := tmrs) wire count)
   have hr : codec.BitReader.new 0#u64 = ok (reader 0) := rfl
   have hw : codec.BitWriter.new 0#u64 = ok (writer 0) := rfl
   obtain ⟨valid,hv,_⟩ := WP.spec_imp_exists (valid_catalog_total network)
-  simp only [infer.assemble,hv,bind_tc_ok,he,Std.uncurry,hr,hw] at run
+  simp only [infer.assemble,hv,slice_len_ok,hp,bind_tc_ok,he,Std.uncurry,hr,hw] at run
   cases valid
   · cases run
   simp only [↓reduceIte] at run

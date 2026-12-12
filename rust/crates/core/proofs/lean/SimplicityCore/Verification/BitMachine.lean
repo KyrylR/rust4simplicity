@@ -32,7 +32,7 @@ import SimplicityCore.Verification.Merkle
 import SimplicityCore.Verification.Types
 import SimplicityCore.Verification.Node
 import SimplicityCore.Verification.Analysis
-import SimplicityCore.Verification.JetsBitcoin
+import SimplicityCore.Verification.JetsElements
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -3364,6 +3364,19 @@ theorem exec_into_bitcoin_total
           cells rf wf cs max_steps bitcoin =
         ok (res, cells', rf', wf', cs') := by
   exact run_total (.Bitcoin bitcoin) tys ty_len nodes roots node_len root_idx witness_bits word_bits cells rf wf cs max_steps
+
+theorem exec_into_elements_total
+    (tys : Slice types.TyEntry) (ty_len : Std.Usize)
+    (nodes : Slice node.Node) (roots : Slice node.NodeRoots) (node_len : Std.Usize)
+    (root_idx : Std.U32)
+    (witness_bits word_bits cells : Slice Std.U8)
+    (rf wf : Slice bit_machine.Frame) (cs : Slice bit_machine.CallStep)
+    (max_steps : Std.U32) (elements : jets.elements.ElementsRun) :
+    ∃ res cells' rf' wf' cs',
+      bit_machine.exec_into_elements tys ty_len nodes roots node_len root_idx witness_bits word_bits
+          cells rf wf cs max_steps elements =
+        ok (res, cells', rf', wf', cs') := by
+  exact run_total (.Elements elements) tys ty_len nodes roots node_len root_idx witness_bits word_bits cells rf wf cs max_steps
 
 /-! ## Section 7: Compositional Loop Refinement (`exec_into_loop` vs `Spec/Translate.lean`) -/
 

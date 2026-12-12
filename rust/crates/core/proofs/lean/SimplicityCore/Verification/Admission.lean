@@ -255,4 +255,16 @@ set_option maxRecDepth 4096
   unfold bit_machine.exec_into_bitcoin_tracked
   wire_steps
 
+@[step] theorem exec_into_elements_tracked_total
+    (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
+    (roots : Slice node.NodeRoots) (node_len : Std.Usize) (root_idx : Std.U32)
+    (witness_bits : Slice Std.U8) (word_bits : Slice Std.U8)
+    (cells : Slice Std.U8) (read_frames : Slice bit_machine.Frame)
+    (write_frames : Slice bit_machine.Frame)
+    (call_stack : Slice bit_machine.CallStep) (max_steps : Std.U32)
+    (visit_mask : Slice Std.U8) (elements : jets.elements.ElementsRun) :
+    bit_machine.exec_into_elements_tracked tys ty_len nodes roots node_len root_idx witness_bits word_bits cells read_frames write_frames call_stack max_steps visit_mask elements ⦃ fun _ => True ⦄ := by
+  unfold bit_machine.exec_into_elements_tracked
+  wire_steps
+
 end SimplicityCore.Verification.BitMachine

@@ -116,7 +116,7 @@ private def writeTap (c : Cells) (w : Std.U32)
   | .Err e => ok (.Err e,c)
 
 theorem execute_refines {A B} (j : BitcoinJet A B) (ext : 368 ≤ j.id)
-    (d : Extension) (hd : d.input.val = A.bitSize) (h : BitcoinRunWf env) (x : A.Sem)
+    (d : jets.catalog.Extension) (hd : d.input.val = A.bitSize) (h : BitcoinRunWf env) (x : A.Sem)
     (hr : Fits c r A.bitSize) (hw : Fits c w B.bitSize) (hin : CellsMatch c r.val (encode x)) :
     JetResult c w (execute (bitcoinJetId j) d c r w env) (BitcoinJet.eval (runView env) j x) := by
   have hv : env.ix.val < env.cache.tx.inputs.length := by

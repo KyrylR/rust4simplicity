@@ -305,6 +305,24 @@ macro "wire_steps" : tactic => `(tactic|
   rcases ch with ⟨v⟩
   split <;> cases he : r₃.error <;> wire_steps
 
+@[step] theorem encode_elements_jet_code_total
+    (w : codec.BitWriter) (data : Slice Std.U8) (id : Std.U32) :
+    codec.encode_elements_jet_code w data id ⦃ fun _ => True ⦄ := by
+  unfold codec.encode_elements_jet_code
+  wire_steps
+
+@[step] theorem elements_code_total
+    (r : codec.BitReader) (data : Slice Std.U8) :
+    codec.elements_code r data ⦃ fun _ => True ⦄ := by
+  obtain ⟨⟨i,r₁⟩,hi,_⟩ := WP.spec_imp_exists (BitReader.bits_total r data 1#u32)
+  obtain ⟨⟨ch,r₂⟩,hc,_⟩ := WP.spec_imp_exists (natural_total r₁ data)
+  obtain ⟨⟨n,r₃⟩,hn,_⟩ := WP.spec_imp_exists (natural_total r₂ data)
+  simp only [codec.elements_code,hi,hc,hn,bind_tc_ok,Std.uncurry]
+  split
+  · exact decode_core_jet_code_total _ _ _
+  rcases ch with ⟨v⟩
+  split <;> cases he : r₃.error <;> wire_steps
+
 @[step] theorem compare_code_loop_total
     (data : Slice Std.U8) (buf : Array Std.U8 4#usize) (a : codec.BitReader)
     (b : codec.BitReader) (left : Std.U32) :
@@ -318,27 +336,27 @@ macro "wire_steps" : tactic => `(tactic|
   · trivial
 
 @[step] theorem compare_code_total
-    (data : Slice Std.U8) (start : Std.U64) (rank : Std.U32) :
-    codec.compare_code data start rank ⦃ fun _ => True ⦄ := by
+    (data : Slice Std.U8) (start : Std.U64) (rank : Std.U32) (elements : Bool) :
+    codec.compare_code data start rank elements ⦃ fun _ => True ⦄ := by
   unfold codec.compare_code
   wire_steps
 
-@[step] theorem reject_bitcoin_code_loop_total
-    (data : Slice Std.U8) (start : Std.U64) (lo : Std.U32) (hi : Std.U32)
+@[step] theorem reject_network_code_loop_total
+    (data : Slice Std.U8) (start : Std.U64) (elements : Bool) (lo : Std.U32) (hi : Std.U32)
     (steps : Std.U32) (best : Std.U32) :
-    codec.reject_bitcoin_code_loop data start lo hi steps best ⦃ fun _ => True ⦄ := by
-  unfold codec.reject_bitcoin_code_loop
+    codec.reject_network_code_loop data start elements lo hi steps best ⦃ fun _ => True ⦄ := by
+  unfold codec.reject_network_code_loop
   apply loop.spec_decr_nat (measure := fun (_, _, n, _) => n.val) (inv := fun _ => True)
   · rintro ⟨lo, hi, steps, best⟩ _
-    unfold codec.reject_bitcoin_code_loop.body
+    unfold codec.reject_network_code_loop.body
     dsimp only
     wire_steps
   · trivial
 
-@[step] theorem reject_bitcoin_code_total
-    (r : codec.BitReader) (data : Slice Std.U8) (start : Std.U64) :
-    codec.reject_bitcoin_code r data start ⦃ fun _ => True ⦄ := by
-  unfold codec.reject_bitcoin_code
+@[step] theorem reject_network_code_total
+    (r : codec.BitReader) (data : Slice Std.U8) (start : Std.U64) (elements : Bool) :
+    codec.reject_network_code r data start elements ⦃ fun _ => True ⦄ := by
+  unfold codec.reject_network_code
   wire_steps
 
 @[step] theorem decode_bitcoin_jet_code_total
@@ -347,12 +365,18 @@ macro "wire_steps" : tactic => `(tactic|
   unfold codec.decode_bitcoin_jet_code
   wire_steps
 
+@[step] theorem decode_elements_jet_code_total
+    (r : codec.BitReader) (data : Slice Std.U8) :
+    codec.decode_elements_jet_code r data ⦃ fun _ => True ⦄ := by
+  unfold codec.decode_elements_jet_code
+  wire_steps
+
 @[step] theorem decode_jet_total
     (r : codec.BitReader) (data : Slice Std.U8) (profile : codec.Profile) :
     codec.decode_jet r data profile ⦃ fun _ => True ⦄ := by
   exact codec.Profile.rec (motive := fun q => codec.decode_jet r data q ⦃ fun _ => True ⦄)
     (fun net => decode_core_jet_code_total r data net)
-    (decode_bitcoin_jet_code_total r data) profile
+    (decode_bitcoin_jet_code_total r data) (decode_elements_jet_code_total r data) profile
 
 @[step] theorem encode_jet_total
     (w : codec.BitWriter) (out : Slice Std.U8) (profile : codec.Profile)
@@ -360,7 +384,7 @@ macro "wire_steps" : tactic => `(tactic|
     codec.encode_jet w out profile id ⦃ fun _ => True ⦄ := by
   exact codec.Profile.rec (motive := fun q => codec.encode_jet w out q id ⦃ fun _ => True ⦄)
     (fun net => encode_core_jet_code_total w out net id)
-    (encode_bitcoin_jet_code_total w out id) profile
+    (encode_bitcoin_jet_code_total w out id) (encode_elements_jet_code_total w out id) profile
 
 @[step] theorem decode_record_total
     (r : codec.BitReader) (data : Slice Std.U8) (mode : codec.Mode)

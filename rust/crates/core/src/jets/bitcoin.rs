@@ -2,6 +2,7 @@
 //! Rows follow the three Bitcoin switch chapters in wire order. The first
 //! 368 entries share the Core catalog, including its commitments and costs.
 
+use super::catalog::Extension;
 pub use super::catalog::bitcoin::*;
 use super::tx::{self, BaseInputView, Hash, HeaderView, TapCache, TapView};
 use super::{
@@ -43,14 +44,6 @@ const TAPTWEAK_MIDSTATE: [u32; 8] = [
 ];
 
 pub const BITCOIN_JET_COUNT: usize = 428;
-
-#[derive(Clone, Copy)]
-pub(crate) struct Extension {
-    pub src: u16,
-    pub tgt: u16,
-    pub input: u32,
-    pub output: u32,
-}
 
 // Types 0..89 are Core shapes. The seven extra shapes are built in the
 // jet node's own inference slots, leaving Core workspace bounds unchanged.

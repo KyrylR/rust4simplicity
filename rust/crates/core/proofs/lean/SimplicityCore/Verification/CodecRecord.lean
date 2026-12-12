@@ -48,7 +48,7 @@ set_option maxRecDepth 4096 in
 private theorem jet_size (net : codec.Profile) (j : Fin (jetCount net)) :
     (jetCode net j).length ≤ 512 := by
   cases net with
-  | Bitcoin => decide +revert +kernel
+  | Bitcoin | Elements => decide +revert +kernel
   | Core net =>
     have h : ∀ i : JetId, ((path i).flatMap encodeNatural).length ≤ 511 := by decide +kernel
     have hs : (selector net).length ≤ 1 := by cases net <;> decide

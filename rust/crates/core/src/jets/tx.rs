@@ -32,6 +32,7 @@ pub struct BaseInputView {
 
 #[derive(Clone, Copy)]
 pub struct TapView<'a> {
+    /// Even consensus byte, as returned by [parse_control_block].
     pub leaf_version: u8,
     pub internal_key: Hash,
     pub script_cmr: Hash,
@@ -270,7 +271,7 @@ pub(super) fn write_opt(cells: &mut [u8], w: u32, hash: &OptHash) -> Result<(), 
     }
 }
 
-fn publish_ctx8(cells: &mut [u8], w: u32, ctx: &Sha256Ctx8) -> Result<(), JetError> {
+pub(super) fn publish_ctx8(cells: &mut [u8], w: u32, ctx: &Sha256Ctx8) -> Result<(), JetError> {
     if ctx.bytes >= 1 << 61 {
         Err(JetError::Failed)
     } else {

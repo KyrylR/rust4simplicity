@@ -11,9 +11,10 @@
 
 use crate::codec::{self, BitReader, BitWriter, CodecError, WireNode};
 use crate::jets::{
-    bitcoin::{BITCOIN_JET_CMRS, BITCOIN_JET_COUNT, extension},
+    bitcoin::{self, BITCOIN_JET_CMRS, BITCOIN_JET_COUNT},
     catalog::{DESCS, SHAPES, TyShape},
     core::node_push_core_jet,
+    elements::{self, ELEMENTS_JET_CMRS, ELEMENTS_JET_COUNT},
 };
 use crate::node::*;
 use crate::types::*;
@@ -280,7 +281,7 @@ fn equation(
     result
 }
 
-// Six slots per record. Only case needs all four fresh slots.
+// Six slots per record, including four for intermediate types.
 fn src(i: u32) -> u32 {
     PREDEFINED.wrapping_add(i.wrapping_mul(6))
 }
@@ -288,30 +289,100 @@ fn tgt(i: u32) -> u32 {
     src(i).wrapping_add(1)
 }
 
-// Options and outpoints use the existing unit, word, CTX8 and optional
-// digest shapes. At most one intermediate is needed per endpoint.
-fn bind_shape(vars: &mut [Var], dst: u32, tmp: u32, shape: u16) {
+// Each extension has at most one non-Core endpoint. Share all four local
+// slots between endpoints. Shape 106 (output_null_datum) needs all four.
+fn bind_shape(vars: &mut [Var], dst: u32, a: u32, shape: u16) {
+    let b = a.wrapping_add(1);
+    let c = a.wrapping_add(2);
+    let ab = a.wrapping_add(3);
+    let point = SHAPE_BASE.wrapping_add(82);
     let opt_hash = SHAPE_BASE.wrapping_add(75);
     let ctx = SHAPE_BASE.wrapping_add(63);
     match shape {
         90 => init(vars, dst, TY_PROD, 9, 6),
         91 => {
-            init(vars, tmp, TY_PROD, 9, 6);
-            init(vars, dst, TY_SUM, 0, tmp);
+            init(vars, a, TY_PROD, 9, 6);
+            init(vars, dst, TY_SUM, 0, a);
         }
         92 => init(vars, dst, TY_SUM, 0, 6),
         93 => init(vars, dst, TY_SUM, 0, 7),
         94 => init(vars, dst, TY_SUM, 0, opt_hash),
         95 => init(vars, dst, TY_PROD, ctx, opt_hash),
         96 => {
-            init(vars, tmp, TY_PROD, 9, 6);
-            init(vars, dst, TY_PROD, ctx, tmp);
+            init(vars, a, TY_PROD, 9, 6);
+            init(vars, dst, TY_PROD, ctx, a);
+        }
+        97 => init(vars, dst, TY_SUM, 0, 1),
+        98 => {
+            init(vars, a, TY_SUM, 0, 1);
+            init(vars, dst, TY_SUM, 0, a);
+        }
+        99 => init(vars, dst, TY_SUM, point, 9),
+        100 | 102 => {
+            init(vars, a, TY_SUM, point, if shape == 100 { 9 } else { 7 });
+            init(vars, dst, TY_SUM, 0, a);
+        }
+        101 | 103 => {
+            init(vars, a, TY_SUM, point, if shape == 101 { 9 } else { 7 });
+            init(vars, b, TY_SUM, 0, a);
+            init(vars, dst, TY_SUM, 0, b);
+        }
+        104 | 105 | 109 => {
+            init(vars, a, TY_SUM, point, 9);
+            init(vars, b, TY_SUM, point, 7);
+            if shape == 104 {
+                init(vars, dst, TY_PROD, a, b);
+            } else {
+                init(vars, c, TY_PROD, a, b);
+                if shape == 105 {
+                    init(vars, dst, TY_SUM, 0, c);
+                } else {
+                    init(vars, dst, TY_PROD, ctx, c);
+                }
+            }
+        }
+        106 => {
+            init(vars, a, TY_PROD, 2, 9);
+            init(vars, b, TY_SUM, 1, 3);
+            init(vars, c, TY_SUM, a, b);
+            init(vars, ab, TY_SUM, 0, c);
+            init(vars, dst, TY_SUM, 0, ab);
+        }
+        107 => {
+            init(vars, a, TY_PROD, 9, 6);
+            init(vars, dst, TY_PROD, a, 9);
+        }
+        108 => {
+            init(vars, a, TY_PROD, 9, 6);
+            init(vars, b, TY_PROD, opt_hash, a);
+            init(vars, dst, TY_PROD, ctx, b);
+        }
+        110 => {
+            init(vars, a, TY_SUM, point, 9);
+            init(vars, b, TY_SUM, 0, a);
+            init(vars, dst, TY_PROD, ctx, b);
         }
         _ => alias(vars, dst, SHAPE_BASE.wrapping_add(shape as u32)),
     }
 }
 
+fn extension(
+    profile: codec::Profile,
+    id: u32,
+) -> Result<crate::jets::catalog::Extension, InferError> {
+    let row = match profile {
+        codec::Profile::Core(_) => return Err(InferError::Program(CodecError::Jet)),
+        codec::Profile::Bitcoin => bitcoin::extension(id),
+        codec::Profile::Elements => elements::extension(id),
+    };
+    match row {
+        Ok(d) => Ok(d),
+        Err(_) => Err(InferError::Program(CodecError::Jet)),
+    }
+}
+
 fn constrain(
+    profile: codec::Profile,
     vars: &mut [Var],
     work: &mut [u32],
     wire: &[WireNode],
@@ -363,12 +434,12 @@ fn constrain(
                 alias(vars, s, SHAPE_BASE.wrapping_add(d.src as u32));
                 alias(vars, t, SHAPE_BASE.wrapping_add(d.tgt as u32));
             } else {
-                let d = match extension(l) {
+                let d = match extension(profile, l) {
                     Ok(d) => d,
-                    Err(_) => return Err(InferError::Program(CodecError::Jet)),
+                    Err(e) => return Err(e),
                 };
                 bind_shape(vars, s, a, d.src);
-                bind_shape(vars, t, b, d.tgt);
+                bind_shape(vars, t, a, d.tgt);
             }
         }
         codec::INJL | codec::INJR => {
@@ -640,11 +711,34 @@ fn freeze(
     status
 }
 
-/// Infer principal arrows, default free leaves to Unit and return the
-/// number of canonical entries. For N records use V = 6N + PREDEFINED
+/// Infer Core arrows, default free leaves to Unit and return the number
+/// of canonical entries. For N records use V = 6N + PREDEFINED
 /// variables, 2V+2 scratch words, V branch rows and V+1 type/TMR slots
 /// as conservative bounds. Only the actual stack and type sizes are used.
 pub fn infer_types(
+    wire: &[WireNode],
+    count: u32,
+    vars: &mut [Var],
+    work: &mut [u32],
+    tree: &mut [Branch],
+    tys: &mut [TyEntry],
+    tmrs: &mut [[u8; 32]],
+) -> Result<usize, InferError> {
+    infer_types_for(
+        codec::Profile::Core(false),
+        wire,
+        count,
+        vars,
+        work,
+        tree,
+        tys,
+        tmrs,
+    )
+}
+
+/// Infer with the decoding profile and the workspace bounds of [infer_types].
+pub fn infer_types_for(
+    profile: codec::Profile,
     wire: &[WireNode],
     count: u32,
     vars: &mut [Var],
@@ -677,7 +771,7 @@ pub fn infer_types(
             status = Err(InferError::Program(e));
             break;
         }
-        status = constrain(vars, work, wire, i, n);
+        status = constrain(profile, vars, work, wire, i, n);
         if let Err(_) = status {
             break;
         }
@@ -1048,8 +1142,8 @@ fn check_wire_sharing(
 ///
 /// An empty network_cmrs selects the checked built-in Core catalog. For
 /// inherited jets with different commitments, supply a trusted table in
-/// Core ID order. Bitcoin uses the full 428-entry table. Supply matching
-/// costs to compute_bounds_into in either case.
+/// Core ID order. Bitcoin uses 428 entries and Elements uses 471.
+/// Supply matching costs to compute_bounds_into.
 /// Never derive this table from untrusted program or witness bytes.
 pub fn infer_and_build_arena(
     wire: &[WireNode],
@@ -1109,7 +1203,7 @@ fn valid_catalog(cmrs: &[[u8; 32]]) -> bool {
     if cmrs.len() == DESCS.len() {
         return true;
     }
-    cmrs.len() == BITCOIN_JET_COUNT
+    cmrs.len() == BITCOIN_JET_COUNT || cmrs.len() == ELEMENTS_JET_COUNT
 }
 
 // Pruning must be able to merge duplicates before strict replay.
@@ -1134,7 +1228,15 @@ pub(crate) fn assemble(
     if !valid_catalog(network_cmrs) {
         return Err(InferError::Program(CodecError::Jet));
     }
-    let len = match infer_types(wire, count, vars, work, tree, tys, tmrs) {
+    // The trusted catalog fixes both the extension arrows and the roots.
+    let profile = if network_cmrs.len() == ELEMENTS_JET_COUNT {
+        codec::Profile::Elements
+    } else if network_cmrs.len() == BITCOIN_JET_COUNT {
+        codec::Profile::Bitcoin
+    } else {
+        codec::Profile::Core(false)
+    };
+    let len = match infer_types_for(profile, wire, count, vars, work, tree, tys, tmrs) {
         Ok(n) => n,
         Err(e) => return Err(e),
     };
@@ -1224,10 +1326,10 @@ pub(crate) fn decode_for_assembly(
     codec::decode_wire_dag(program, mode, leading_zero, wire, hidden, map)
 }
 
-/// Decode both streams, solve the shared constraints and populate the
-/// checked arenas. Pass program as word_bits to exec_into. For standalone
-/// Core use leading_zero=false and an empty table. For the network selector
-/// use leading_zero=true and the catalog described in [infer_and_build_arena].
+/// Decode Core jets with or without a zero selector. Use an empty catalog
+/// for standalone Core. Pass program as word_bits to exec_into. To decode
+/// extension jets, use [assemble_bitcoin_program_into] or
+/// [assemble_elements_program_into] with the corresponding profile.
 pub fn decode_and_build_arena(
     program: &[u8],
     compact: &[u8],
@@ -1303,6 +1405,50 @@ pub fn assemble_bitcoin_program_into(
         compact,
         mode,
         &BITCOIN_JET_CMRS,
+        vars,
+        work,
+        tree,
+        map,
+        tys,
+        tmrs,
+        nodes,
+        roots,
+        witness_bits,
+    )
+}
+
+/// Decode and type an Elements program. Redeem mode enforces a unit arrow,
+/// complete witness consumption and maximal sharing. Use ELEMENTS_JET_COSTS
+/// with the returned live prefix for consensus admission.
+pub fn assemble_elements_program_into(
+    program: &[u8],
+    compact: &[u8],
+    mode: codec::Mode,
+    wire: &mut [WireNode],
+    hidden: &mut [[u8; 32]],
+    vars: &mut [Var],
+    work: &mut [u32],
+    tree: &mut [Branch],
+    map: &mut [u32],
+    tys: &mut [TyEntry],
+    tmrs: &mut [[u8; 32]],
+    nodes: &mut [Node],
+    roots: &mut [NodeRoots],
+    witness_bits: &mut [u8],
+) -> Result<Lengths, InferError> {
+    let count =
+        match codec::decode_profile(program, mode, codec::Profile::Elements, wire, hidden, map) {
+            Ok((n, _)) => n,
+            Err(e) => return Err(InferError::Program(e)),
+        };
+    infer_and_build_arena(
+        wire,
+        count,
+        hidden,
+        program,
+        compact,
+        mode,
+        &ELEMENTS_JET_CMRS,
         vars,
         work,
         tree,

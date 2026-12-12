@@ -385,6 +385,35 @@ mod tests {
     }
 
     #[test]
+    fn disconnect_wire_rounds_to_thirteen_uwords() {
+        use crate::{codec, infer};
+        let program = [0xc9, 0x09, 0x20, 0x74, 0x90, 0x40];
+        let mut arena = Arena::new();
+        let sizes = infer::decode_and_build_arena(
+            &program,
+            &[],
+            codec::Mode::Redeem,
+            false,
+            &[],
+            &mut [codec::EMPTY_WIRE; 8],
+            &mut [],
+            &mut [infer::EMPTY_VAR; 192],
+            &mut [0; 386],
+            &mut [infer::EMPTY_BRANCH; 192],
+            &mut [0; 8],
+            &mut arena.tys,
+            &mut arena.tmrs,
+            &mut arena.nodes,
+            &mut arena.roots,
+            &mut [],
+        )
+        .unwrap();
+        arena.ty_len = sizes.types;
+        arena.node_len = sizes.nodes;
+        assert_eq!(fold(&arena, 64).1.uwords, 13);
+    }
+
+    #[test]
     fn right_tail_and_asymmetric_pair() {
         let mut a = Arena::new();
         let bit = a.word(0);

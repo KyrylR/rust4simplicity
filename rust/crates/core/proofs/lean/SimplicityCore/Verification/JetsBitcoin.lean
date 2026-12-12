@@ -43,19 +43,19 @@ set_option maxRecDepth 4096
     sha256.finalize s b n ⦃ fun _ => True ⦄ :=
   WP.exists_imp_spec (let ⟨_, h⟩ := finalize_total s b n; ⟨_, h, trivial⟩)
 
-@[local step] private theorem range_fits_wp_total
+@[scoped step] theorem range_fits_wp_total
     (len : Std.Usize) (pos : Std.U32) (n : Std.U32) :
     jets.range_fits len pos n ⦃ fun _ => True ⦄ := by
   obtain ⟨_, h⟩ := range_fits_total len pos n
   exact WP.exists_imp_spec ⟨_, h, trivial⟩
 
-@[local step] private theorem read_bit_wp_total
+@[scoped step] theorem read_bit_wp_total
     (cells : Slice Std.U8) (pos : Std.U32) :
     jets.read_bit cells pos ⦃ fun _ => True ⦄ := by
   obtain ⟨_, h⟩ := read_bit_total cells pos
   exact WP.exists_imp_spec ⟨_, h, trivial⟩
 
-@[local step] private theorem read_u32_wp_total
+@[scoped step] theorem read_u32_wp_total
     (cells : Slice Std.U8) (pos : Std.U32) :
     jets.read_u32 cells pos ⦃ fun _ => True ⦄ := by
   obtain ⟨_, h⟩ := read_u32_total cells pos
@@ -67,13 +67,13 @@ set_option maxRecDepth 4096
   obtain ⟨_, h⟩ := read_u32s_8_total cells pos
   exact WP.exists_imp_spec ⟨_, h, trivial⟩
 
-@[local step] private theorem write_bit_wp_total
+@[scoped step] theorem write_bit_wp_total
     (cells : Slice Std.U8) (pos : Std.U32) (bit : Std.U8) :
     jets.write_bit cells pos bit ⦃ fun _ => True ⦄ := by
   obtain ⟨_, _, h⟩ := write_bit_total cells pos bit
   exact WP.exists_imp_spec ⟨_, h, trivial⟩
 
-@[local step] private theorem write_u32_wp_total
+@[scoped step] theorem write_u32_wp_total
     (cells : Slice Std.U8) (pos : Std.U32) (val : Std.U32) :
     jets.write_u32 cells pos val ⦃ fun _ => True ⦄ := by
   obtain ⟨_, _, h⟩ := write_u32_total cells pos val
@@ -85,19 +85,19 @@ set_option maxRecDepth 4096
   obtain ⟨_, _, h⟩ := write_u32s_8_total cells pos words
   exact WP.exists_imp_spec ⟨_, h, trivial⟩
 
-@[local step] private theorem read_uint_wp_total
+@[scoped step] theorem read_uint_wp_total
     (cells : Slice Std.U8) (pos : Std.U32) (width : Std.U32) :
     jets.word.read_uint cells pos width ⦃ fun _ => True ⦄ := by
   obtain ⟨_, h⟩ := read_uint_total cells pos width
   exact WP.exists_imp_spec ⟨_, h, trivial⟩
 
-@[local step] private theorem write_uint_wp_total
+@[scoped step] theorem write_uint_wp_total
     (cells : Slice Std.U8) (pos : Std.U32) (width : Std.U32) (val : Std.U64) :
     jets.word.write_uint cells pos width val ⦃ fun _ => True ⦄ := by
   obtain ⟨_, h⟩ := write_uint_total cells pos width val
   exact WP.exists_imp_spec ⟨_, h, trivial⟩
 
-@[local step] private theorem read_ctx8_wp_total
+@[scoped step] theorem read_ctx8_wp_total
     (cells : Slice Std.U8) (r : Std.U32) :
     jets.ctx8.read_ctx8 cells r ⦃ fun _ => True ⦄ := by
   obtain ⟨_, h⟩ := read_ctx8_total cells r
@@ -109,19 +109,19 @@ set_option maxRecDepth 4096
   obtain ⟨_, h⟩ := write_ctx8_total cells w ctx
   exact WP.exists_imp_spec ⟨_, h, trivial⟩
 
-@[local step] private theorem core_jet_in_bits_wp_total
+@[scoped step] theorem core_jet_in_bits_wp_total
     (jet_id : Std.U32) :
     jets.core.core_jet_in_bits jet_id ⦃ fun _ => True ⦄ := by
   obtain ⟨_, h⟩ := core_jet_in_bits_total jet_id
   exact WP.exists_imp_spec ⟨_, h, trivial⟩
 
-@[local step] private theorem core_jet_out_bits_wp_total
+@[scoped step] theorem core_jet_out_bits_wp_total
     (jet_id : Std.U32) :
     jets.core.core_jet_out_bits jet_id ⦃ fun _ => True ⦄ := by
   obtain ⟨_, h⟩ := core_jet_out_bits_total jet_id
   exact WP.exists_imp_spec ⟨_, h, trivial⟩
 
-@[local step] private theorem exec_core_jet_wp_total
+@[scoped step] theorem exec_core_jet_wp_total
     (jet_id : Std.U32) (cells : Slice Std.U8) (r_cursor : Std.U32)
     (w_cursor : Std.U32) :
     jets.core.exec_core_jet jet_id cells r_cursor w_cursor ⦃ fun _ => True ⦄ := by
@@ -145,25 +145,11 @@ set_option maxRecDepth 4096
   unfold jets.bitcoin.bitcoin_jet_in_bits
   wire_steps
 
-@[step] theorem input_width_total
-    (env : bit_machine.Environment) (id : Std.U32) :
-    bit_machine.input_width env id ⦃ fun _ => True ⦄ := by
-  exact bit_machine.Environment.rec
-    (motive := fun e => bit_machine.input_width e id ⦃ fun _ => True ⦄)
-    (core_jet_in_bits_wp_total id) (fun _ => bitcoin_jet_in_bits_total id) env
-
 @[step] theorem bitcoin_jet_out_bits_total
     (id : Std.U32) :
     jets.bitcoin.bitcoin_jet_out_bits id ⦃ fun _ => True ⦄ := by
   unfold jets.bitcoin.bitcoin_jet_out_bits
   wire_steps
-
-@[step] theorem output_width_total
-    (env : bit_machine.Environment) (id : Std.U32) :
-    bit_machine.output_width env id ⦃ fun _ => True ⦄ := by
-  exact bit_machine.Environment.rec
-    (motive := fun e => bit_machine.output_width e id ⦃ fun _ => True ⦄)
-    (core_jet_out_bits_wp_total id) (fun _ => bitcoin_jet_out_bits_total id) env
 
 @[step] theorem publish_ctx8_total
     (cells : Slice Std.U8) (w : Std.U32) (ctx : jets.ctx8.Sha256Ctx8) :
@@ -389,7 +375,7 @@ set_option maxRecDepth 4096
   wire_steps
 
 @[step] theorem execute_total
-    (id : Std.U32) (d : jets.bitcoin.Extension) (cells : Slice Std.U8)
+    (id : Std.U32) (d : jets.catalog.Extension) (cells : Slice Std.U8)
     (r : Std.U32) (w : Std.U32) (run : jets.bitcoin.BitcoinRun) :
     jets.bitcoin.execute id d cells r w run ⦃ fun _ => True ⦄ := by
   rcases id with ⟨id⟩
@@ -403,17 +389,9 @@ set_option maxRecDepth 4096
   unfold jets.bitcoin.exec_bitcoin_jet
   wire_steps
 
-@[step] theorem dispatch_total
-    (env : bit_machine.Environment) (id : Std.U32) (cells : Slice Std.U8)
-    (r : Std.U32) (w : Std.U32) :
-    bit_machine.dispatch env id cells r w ⦃ fun _ => True ⦄ := by
-  exact bit_machine.Environment.rec
-    (motive := fun e => bit_machine.dispatch e id cells r w ⦃ fun _ => True ⦄)
-    (exec_core_jet_wp_total id cells r w) (fun run => exec_bitcoin_jet_total id cells r w run) env
-
 @[step] theorem Extension.Insts.CoreCloneClone.clone_total
-    (self : jets.bitcoin.Extension) :
-    jets.bitcoin.Extension.Insts.CoreCloneClone.clone self ⦃ fun _ => True ⦄ := by
+    (self : jets.catalog.Extension) :
+    jets.catalog.Extension.Insts.CoreCloneClone.clone self ⦃ fun _ => True ⦄ := by
   exact WP.exists_imp_spec ⟨_, rfl, trivial⟩
 
 @[step] theorem BitcoinInputView.Insts.CoreCloneClone.clone_total

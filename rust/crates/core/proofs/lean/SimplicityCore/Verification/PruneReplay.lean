@@ -184,6 +184,8 @@ private theorem wire_count {p w net wire n hidden vs ws tr m tys tmrs nodes root
   cases b <;> simp only [Bool.false_eq_true,↓reduceIte] at h
   case false => cases h
   case true =>
+    obtain ⟨_,_,h⟩ := bind_success h
+    obtain ⟨_,_,h⟩ := bind_success h
     obtain ⟨⟨r,_,_,_,_,_⟩,_,h⟩ := bind_success h
     cases r
     case Err => cases h

@@ -145,16 +145,16 @@ macro "kind_steps" : tactic => `(tactic|
   rcases shape with ⟨shape⟩
   unfold infer.bind_shape; kind_steps
 
-@[local step] private theorem constrain_kind (h : Kinds vs) (i : Std.U32) (n : codec.WireNode) :
-    infer.constrain vs ws wire i n ⦃ fun p => Kinds p.2.1 ⦄ := by
+@[local step] private theorem constrain_kind (profile : codec.Profile) (h : Kinds vs) (i : Std.U32) (n : codec.WireNode) :
+    infer.constrain profile vs ws wire i n ⦃ fun p => Kinds p.2.1 ⦄ := by
   unfold infer.constrain; kind_steps
 
-@[local step] theorem constraints_kind (h : Kinds vs) (count left : Std.U32) :
-    infer.infer_types_loop0 wire count vs ws left ⦃ fun p => Kinds p.1 ⦄ := by
-  unfold infer.infer_types_loop0
+@[local step] theorem constraints_kind (profile : codec.Profile) (h : Kinds vs) (count left : Std.U32) :
+    infer.infer_types_for_loop0 profile wire count vs ws left ⦃ fun p => Kinds p.1 ⦄ := by
+  unfold infer.infer_types_for_loop0
   apply loop.spec_decr_nat (measure := fun (_,_,n) => n.val) (inv := fun p => Kinds p.1)
   · rintro ⟨vars,w,n⟩ hv
-    unfold infer.infer_types_loop0.body
+    unfold infer.infer_types_for_loop0.body
     dsimp only at hv ⊢
     kind_steps
   · exact h
@@ -218,15 +218,15 @@ variable {tys : Slice types.TyEntry} {tmrs : Slice Digest} {len : Std.Usize}
 
 @[local step] private theorem endpoints_canon (hv : Kinds vars) (h : Canon tys tmrs len tree root)
     (endpoints rest : Std.U32) :
-    infer.infer_types_loop1 vars work tree tys tmrs len root endpoints rest
+    infer.infer_types_for_loop1 vars work tree tys tmrs len root endpoints rest
       ⦃ fun (_,_,_,ys,ms,res,l) => match res with
         | .Ok _ => ∃ τ, WfTyArena ys ms l.val τ ∧ (l.val ≤ 2^31 → Function.Injective τ)
         | .Err _ => True ⦄ := by
-  unfold infer.infer_types_loop1
+  unfold infer.infer_types_for_loop1
   apply loop.spec_decr_nat (measure := fun (_,_,_,_,_,_,_,n) => n.val)
     (inv := fun (vs,_,tr,ys,ms,l,rt,_) => Kinds vs ∧ Canon ys ms l tr rt)
   · rintro ⟨vs,ws,tr,ys,ms,l,rt,n⟩ ⟨hv,h⟩
-    unfold infer.infer_types_loop1.body
+    unfold infer.infer_types_for_loop1.body
     dsimp only at hv h ⊢
     wire_steps
     obtain ⟨τ,hw⟩ := h.1
@@ -236,15 +236,15 @@ variable {tys : Slice types.TyEntry} {tmrs : Slice Digest} {len : Std.Usize}
 /-- Successful inference from initialized variables returns a topological
 arena. For lengths representable by the Patricia leaf format each semantic
 type has a unique index. -/
-theorem infer_types_canonical (hv : Kinds vars) (wire : Slice codec.WireNode) (count : Std.U32) :
-    infer.infer_types wire count vars work tree tys tmrs
+theorem infer_types_canonical (profile : codec.Profile) (hv : Kinds vars) (wire : Slice codec.WireNode) (count : Std.U32) :
+    infer.infer_types_for profile wire count vars work tree tys tmrs
       ⦃ fun (res,_,_,_,ys,ms) => match res with
         | .Ok l => ∃ τ, WfTyArena ys ms l.val τ ∧ (l.val ≤ 2^31 → Function.Injective τ)
         | .Err _ => True ⦄ := by
   have empty : WfTyArena tys tmrs (0#usize).val (fun _ => .unit) :=
     ⟨Nat.zero_le _,Nat.zero_le _,fun i => (Nat.not_lt_zero _ i.isLt).elim⟩
   obtain ⟨res,ys,ms,l,he,_,_,h⟩ := ty_push_unit_refines _ _ _ _ empty
-  unfold infer.infer_types
+  unfold infer.infer_types_for
   simp only [he,bind_tc_ok,Std.uncurry,marker_eq]
   cases res with
   | Err _ => wire_steps
@@ -256,21 +256,21 @@ theorem infer_types_canonical (hv : Kinds vars) (wire : Slice codec.WireNode) (c
 
 /-- The type and root conclusions hold even for arbitrary scratch contents.
 The extra uniqueness conclusion uses only the two representation invariants. -/
-theorem infer_types_sound (wire : Slice codec.WireNode) (count : Std.U32) :
-    infer.infer_types wire count vars work tree tys tmrs
+theorem infer_types_sound (profile : codec.Profile) (wire : Slice codec.WireNode) (count : Std.U32) :
+    infer.infer_types_for profile wire count vars work tree tys tmrs
       ⦃ fun (res,_,_,_,ys,ms) => match res with
         | .Ok l => ∃ τ, WfTyArena ys ms l.val τ ∧
             (Kinds vars → tys.length ≤ 2^31 ∨ l.val ≤ 2^31 → Function.Injective τ)
         | .Err _ => True ⦄ := by
   obtain ⟨⟨res,_,_,_,_,_⟩,he,ht⟩ := WP.spec_imp_exists
-    (infer_types_refines (vars := vars) (tys := tys) (tmrs := tmrs) (work := work) (tree := tree) wire count)
+    (infer_types_refines profile (vars := vars) (tys := tys) (tmrs := tmrs) (work := work) (tree := tree) wire count)
   rw [he,WP.spec_ok]
   cases res with
   | Err _ => trivial
   | Ok l =>
     obtain ⟨⟨τ,wf⟩,hy⟩ := ht
     by_cases hv : Kinds vars
-    · have hh := infer_types_canonical (tys := tys) (tmrs := tmrs) (work := work) (tree := tree) hv wire count
+    · have hh := infer_types_canonical profile (tys := tys) (tmrs := tmrs) (work := work) (tree := tree) hv wire count
       rw [he,WP.spec_ok] at hh
       obtain ⟨τ',wf',inj⟩ := hh
       exact ⟨τ',wf',fun _ hs => inj (hs.elim (fun h => wf'.len_le_tys.trans (hy.le.trans h)) id)⟩

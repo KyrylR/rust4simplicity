@@ -45,6 +45,7 @@
 
 use crate::jets::bitcoin::{self, BitcoinRun};
 use crate::jets::core::{core_jet_in_bits, core_jet_out_bits, exec_core_jet};
+use crate::jets::elements::{self, ElementsRun};
 use crate::jets::{self, JetError, bits_fit};
 use crate::node::{
     Node, NodeRoots, OP_ASSERTL, OP_ASSERTR, OP_CASE, OP_COMP, OP_DISCONNECT, OP_DROP, OP_FAIL,
@@ -834,12 +835,14 @@ fn jet_error(e: JetError) -> ExecError {
 enum Environment<'a> {
     Core,
     Bitcoin(&'a BitcoinRun<'a>),
+    Elements(&'a ElementsRun<'a>),
 }
 
 fn input_width(env: Environment, id: u32) -> Result<u32, JetError> {
     match env {
         Environment::Core => core_jet_in_bits(id),
         Environment::Bitcoin(_) => bitcoin::bitcoin_jet_in_bits(id),
+        Environment::Elements(_) => elements::elements_jet_in_bits(id),
     }
 }
 
@@ -847,6 +850,7 @@ fn output_width(env: Environment, id: u32) -> Result<u32, JetError> {
     match env {
         Environment::Core => core_jet_out_bits(id),
         Environment::Bitcoin(_) => bitcoin::bitcoin_jet_out_bits(id),
+        Environment::Elements(_) => elements::elements_jet_out_bits(id),
     }
 }
 
@@ -854,6 +858,7 @@ fn dispatch(env: Environment, id: u32, cells: &mut [u8], r: u32, w: u32) -> Resu
     match env {
         Environment::Core => exec_core_jet(id, cells, r, w),
         Environment::Bitcoin(run) => bitcoin::exec_bitcoin_jet(id, cells, r, w, run),
+        Environment::Elements(run) => elements::exec_elements_jet(id, cells, r, w, run),
     }
 }
 
@@ -1245,7 +1250,7 @@ driver!(run);
 driver!(run_tracked, visit_mask);
 
 macro_rules! entry {
-    ($(#[$doc:meta])* $name:ident, $driver:ident, $env:expr $(, $mask:ident)? $(; $run:ident)?) => {
+    ($(#[$doc:meta])* $name:ident, $driver:ident, $env:expr $(, $mask:ident)? $(; $run:ident: $ty:ty)?) => {
         $(#[$doc])*
         pub fn $name(
             tys: &[TyEntry],
@@ -1262,7 +1267,7 @@ macro_rules! entry {
             call_stack: &mut [CallStep],
             max_steps: u32,
             $($mask: &mut [u8],)?
-            $($run: &BitcoinRun,)?
+            $($run: &$ty,)?
         ) -> Result<Frame, ExecError> {
             $driver(
                 $env, tys, ty_len, nodes, roots, node_len, root_idx, witness_bits,
@@ -1296,12 +1301,22 @@ exec_into_tracked, run_tracked, Environment::Core, visit_mask
 
 entry! {
 /// Execute the Bitcoin catalog with a prepared spending environment.
-exec_into_bitcoin, run, Environment::Bitcoin(bitcoin); bitcoin
+exec_into_bitcoin, run, Environment::Bitcoin(bitcoin); bitcoin: BitcoinRun
 }
 
 entry! {
 /// Like [exec_into_bitcoin], with the same visit flags as [exec_into_tracked].
-exec_into_bitcoin_tracked, run_tracked, Environment::Bitcoin(bitcoin), visit_mask; bitcoin
+exec_into_bitcoin_tracked, run_tracked, Environment::Bitcoin(bitcoin), visit_mask; bitcoin: BitcoinRun
+}
+
+entry! {
+/// Execute the Elements catalog with a prepared spending environment.
+exec_into_elements, run, Environment::Elements(elements); elements: ElementsRun
+}
+
+entry! {
+/// Like [exec_into_elements], with the same visit flags as [exec_into_tracked].
+exec_into_elements_tracked, run_tracked, Environment::Elements(elements), visit_mask; elements: ElementsRun
 }
 
 #[cfg(test)]

@@ -31,6 +31,7 @@ pub mod bitcoin;
 pub mod catalog;
 pub mod core;
 mod ctx8;
+pub mod elements;
 mod secp256k1_arith;
 mod secp256k1_curve;
 pub mod tx;

@@ -1,5 +1,5 @@
 import SimplicityCore.Spec.Jets.Bitcoin
-import SimplicityCore.Verification.CodecJetInput
+import SimplicityCore.Verification.ElementsCodec
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -218,7 +218,7 @@ theorem decode_bitcoin_jet_code_sound
     | Ok _ => cases he; exact bitcoin_code_sound hb
     | Err _ =>
       dsimp only [Std.uncurry] at he
-      unfold codec.reject_bitcoin_code at he
+      unfold codec.reject_network_code at he
       repeat' obtain ⟨_,_,he⟩ := bind_success he
       split at he <;> cases he
   · cases he
@@ -226,10 +226,12 @@ theorem decode_bitcoin_jet_code_sound
 def jetCount : codec.Profile → Nat
   | .Core _ => Simplicity.CoreJet.count
   | .Bitcoin => Simplicity.BitcoinJet.count
+  | .Elements => 471
 
 def jetCode : (p : codec.Profile) → Fin (jetCount p) → List Bool
   | .Core net => coreJetWireCode net
   | .Bitcoin => bitcoinJetCode
+  | .Elements => elementsJetCode
 
 theorem decode_jet_sound {profile : codec.Profile}
     (he : codec.decode_jet r d profile = ok (.Ok id,s)) :
@@ -237,6 +239,7 @@ theorem decode_jet_sound {profile : codec.Profile}
   cases profile with
   | Core net => exact decode_core_jet_code_sound (network := net) he
   | Bitcoin => exact decode_bitcoin_jet_code_sound he
+  | Elements => exact decode_elements_jet_code_sound he
 
 theorem encode_jet_refines (profile : codec.Profile) (i : Fin (jetCount profile))
     (room : Room d p (jetCode profile i).length) :
@@ -245,5 +248,6 @@ theorem encode_jet_refines (profile : codec.Profile) (i : Fin (jetCount profile)
   cases profile with
   | Core net => exact encode_core_jet_code_refines net i room
   | Bitcoin => exact encode_bitcoin_jet_code_refines i room
+  | Elements => exact encode_elements_jet_code_refines i room
 
 end SimplicityCore.Verification.Codec

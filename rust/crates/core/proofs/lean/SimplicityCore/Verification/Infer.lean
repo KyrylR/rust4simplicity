@@ -1,7 +1,7 @@
 /- Totality of the union-find solver, the occurs check, type interning,
    the wire-to-live fold and maximal sharing, including exhausted workspaces. -/
 import SimplicityCore.Verification.Codec
-import SimplicityCore.Verification.JetsBitcoin
+import SimplicityCore.Verification.JetsElements
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -326,10 +326,14 @@ set_option maxRecDepth 4096
   unfold infer.bind_shape
   wire_steps
 
-@[step] theorem constrain_total
+@[step] theorem extension_total (profile : codec.Profile) (id : Std.U32) :
+    infer.extension profile id ⦃ fun _ => True ⦄ := by
+  induction profile <;> unfold infer.extension <;> wire_steps
+
+@[step] theorem constrain_total (profile : codec.Profile)
     (vars : Slice infer.Var) (work : Slice Std.U32) (wire : Slice codec.WireNode)
     (i : Std.U32) (n : codec.WireNode) :
-    infer.constrain vars work wire i n ⦃ fun _ => True ⦄ := by
+    infer.constrain profile vars work wire i n ⦃ fun _ => True ⦄ := by
   unfold infer.constrain
   wire_steps
 
@@ -397,30 +401,38 @@ set_option maxRecDepth 4096
   unfold infer.freeze
   wire_steps
 
-@[step] theorem infer_types_loop0_total
+@[step] theorem infer_types_for_loop0_total (profile : codec.Profile)
     (wire : Slice codec.WireNode) (count : Std.U32) (vars : Slice infer.Var)
     (work : Slice Std.U32) (left : Std.U32) :
-    infer.infer_types_loop0 wire count vars work left ⦃ fun _ => True ⦄ := by
-  unfold infer.infer_types_loop0
+    infer.infer_types_for_loop0 profile wire count vars work left ⦃ fun _ => True ⦄ := by
+  unfold infer.infer_types_for_loop0
   apply loop.spec_decr_nat (measure := fun (_, _, n) => n.val) (inv := fun _ => True)
   · rintro ⟨vars, work, left⟩ _
-    unfold infer.infer_types_loop0.body
+    unfold infer.infer_types_for_loop0.body
     dsimp only
     wire_steps
   · trivial
 
-@[step] theorem infer_types_loop1_total
+@[step] theorem infer_types_for_loop1_total
     (vars : Slice infer.Var) (work : Slice Std.U32) (tree : Slice infer.Branch)
     (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
     (len : Std.Usize) (root : Std.U32) (endpoints : Std.U32) (rest : Std.U32) :
-    infer.infer_types_loop1 vars work tree tys tmrs len root endpoints rest ⦃ fun _ => True ⦄ := by
-  unfold infer.infer_types_loop1
+    infer.infer_types_for_loop1 vars work tree tys tmrs len root endpoints rest ⦃ fun _ => True ⦄ := by
+  unfold infer.infer_types_for_loop1
   apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, _, _, n) => n.val) (inv := fun _ => True)
   · rintro ⟨vars, work, tree, tys, tmrs, len, root, rest⟩ _
-    unfold infer.infer_types_loop1.body
+    unfold infer.infer_types_for_loop1.body
     dsimp only
     wire_steps
   · trivial
+
+@[step] theorem infer_types_for_total (profile : codec.Profile)
+    (wire : Slice codec.WireNode) (count : Std.U32) (vars : Slice infer.Var)
+    (work : Slice Std.U32) (tree : Slice infer.Branch)
+    (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize)) :
+    infer.infer_types_for profile wire count vars work tree tys tmrs ⦃ fun _ => True ⦄ := by
+  unfold infer.infer_types_for
+  wire_steps
 
 @[step] theorem infer_types_total
     (wire : Slice codec.WireNode) (count : Std.U32) (vars : Slice infer.Var)
@@ -690,6 +702,17 @@ set_option maxRecDepth 4096
     (roots : Slice node.NodeRoots) (witness_bits : Slice Std.U8) :
     infer.assemble_bitcoin_program_into program compact mode wire hidden vars work tree map tys tmrs nodes roots witness_bits ⦃ fun _ => True ⦄ := by
   unfold infer.assemble_bitcoin_program_into
+  wire_steps
+
+@[step] theorem assemble_elements_program_into_total
+    (program : Slice Std.U8) (compact : Slice Std.U8) (mode : codec.Mode)
+    (wire : Slice codec.WireNode) (hidden : Slice (Array Std.U8 32#usize))
+    (vars : Slice infer.Var) (work : Slice Std.U32) (tree : Slice infer.Branch)
+    (map : Slice Std.U32) (tys : Slice types.TyEntry)
+    (tmrs : Slice (Array Std.U8 32#usize)) (nodes : Slice node.Node)
+    (roots : Slice node.NodeRoots) (witness_bits : Slice Std.U8) :
+    infer.assemble_elements_program_into program compact mode wire hidden vars work tree map tys tmrs nodes roots witness_bits ⦃ fun _ => True ⦄ := by
+  unfold infer.assemble_elements_program_into
   wire_steps
 
 end SimplicityCore.Verification.Infer
