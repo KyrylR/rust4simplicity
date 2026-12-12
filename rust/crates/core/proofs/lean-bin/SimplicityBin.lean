@@ -1,3 +1,6 @@
 import SimplicityCore.Spec
+import SimplicityBin.Merkle
+import SimplicityBin.CoreJets
+import SimplicityBin.Types
 import SimplicityBin.BitMachinePrims
 import SimplicityBin.Secp256k1Add

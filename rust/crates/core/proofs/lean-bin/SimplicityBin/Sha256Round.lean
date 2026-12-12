@@ -11,13 +11,6 @@ namespace SimplicityBin.SHA256
 
 open BitVec Simplicity SimplicityBin.Program.Sha256
 
-/-- The `[u32; 8]` at `addr` (little-endian words, as `rustc` lays it out) as a `Hash256`. -/
-def state_at (addr : BitVec 64) (s : ArmState) : Hash256 :=
-  ⟨read_mem_bytes 4 addr s, read_mem_bytes 4 (addr + 4#64) s,
-   read_mem_bytes 4 (addr + 8#64) s, read_mem_bytes 4 (addr + 12#64) s,
-   read_mem_bytes 4 (addr + 16#64) s, read_mem_bytes 4 (addr + 20#64) s,
-   read_mem_bytes 4 (addr + 24#64) s, read_mem_bytes 4 (addr + 28#64) s⟩
-
 structure RoundEntry (s : ArmState) : Prop extends Entry round_program entry_r4s_sha256_round s where
   state_legal : mem_legal' (r (.GPR 0) s) 32
   out_legal : mem_legal' (r (.GPR 3) s) 32

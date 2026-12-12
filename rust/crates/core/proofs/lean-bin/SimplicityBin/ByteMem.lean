@@ -1,4 +1,6 @@
 import SimplicityBin.Abi
+import SimplicityBin.Program.Sha256
+import SimplicityCore.Spec.Digest
 
 /-! # Memory read/write, separation, and `ldp`/`stp` lemmas
 
@@ -13,6 +15,35 @@ open BitVec
 
 abbrev extractLsb'_append_lo32 (hi lo : BitVec 32) := extractLsb'_append_lo hi lo
 abbrev extractLsb'_append_hi32 (hi lo : BitVec 32) := extractLsb'_append_hi hi lo
+
+private theorem getLsbD_mem_congr (m : Memory) {x y : BitVec 64} {i j : Nat} (hxy : x = y)
+    (hij : i = j) : (m x).getLsbD i = (m y).getLsbD j := by
+  subst hxy hij; rfl
+
+theorem read_bytes_4 (m : Memory) (a : BitVec 64) :
+    Memory.read_bytes 4 a m =
+      Memory.read (a + 3#64) m ++ Memory.read (a + 2#64) m ++ Memory.read (a + 1#64) m ++
+        Memory.read a m := by
+  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  simp only [BitVec.getLsbD_append, Memory.getLsbD_read_bytes (show 4 ≤ 2 ^ 64 by decide),
+    Memory.getLsbD_read, Nat.reduceMul]
+  repeat' split
+  all_goals try simp (disch := omega) only [decide_eq_true, Bool.true_and]
+  all_goals exact getLsbD_mem_congr m (by bv_omega) (by omega)
+
+theorem read_bytes_32 (m : Memory) (a : BitVec 64) (h : mem_legal' a 32) :
+    Memory.read_bytes 32 a m =
+      Memory.read_bytes 4 (a + 28#64) m ++ Memory.read_bytes 4 (a + 24#64) m ++
+        Memory.read_bytes 4 (a + 20#64) m ++ Memory.read_bytes 4 (a + 16#64) m ++
+        Memory.read_bytes 4 (a + 12#64) m ++ Memory.read_bytes 4 (a + 8#64) m ++
+        Memory.read_bytes 4 (a + 4#64) m ++ Memory.read_bytes 4 a m := by
+  have ha := h.omega_def
+  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  simp only [BitVec.getLsbD_append, Memory.getLsbD_read_bytes (show 32 ≤ 2 ^ 64 by decide),
+    Memory.getLsbD_read_bytes (show 4 ≤ 2 ^ 64 by decide), Nat.reduceMul]
+  repeat' split
+  all_goals try simp (disch := omega) only [decide_eq_true, Bool.true_and]
+  all_goals exact getLsbD_mem_congr m (by bv_omega) (by omega)
 
 private theorem toNat_add4_sub (a : BitVec 64) (h : mem_legal' a 8) :
     (a + 4#64).toNat - a.toNat = 4 := by
@@ -274,4 +305,50 @@ theorem stp4_seq_frame (mem : Memory) (a : BitVec 64)
     Memory.read_bytes n addr mem := by
   close_stp4_frame hsep
 
+/-! ## Eight-word views of the linked read-only data shared by hashes and field arithmetic -/
+
+namespace SHA256
+
+open Simplicity SimplicityBin.Program.Sha256
+
+/-- The `[u32; 8]` at `addr` (little-endian words, as `rustc` lays it out) as a `Hash256`. -/
+def state_at (addr : BitVec 64) (s : ArmState) : Hash256 :=
+  ⟨read_mem_bytes 4 addr s, read_mem_bytes 4 (addr + 4#64) s,
+   read_mem_bytes 4 (addr + 8#64) s, read_mem_bytes 4 (addr + 12#64) s,
+   read_mem_bytes 4 (addr + 16#64) s, read_mem_bytes 4 (addr + 20#64) s,
+   read_mem_bytes 4 (addr + 24#64) s, read_mem_bytes 4 (addr + 28#64) s⟩
+
+theorem state_at_of_mem_eq {s1 s0 : ArmState} (h : s1.mem = s0.mem) (a : BitVec 64) :
+    state_at a s1 = state_at a s0 := by
+  simp only [state_at, read_mem_bytes_of_mem_eq h]
+
+def RodataLoaded (s : ArmState) : Prop :=
+  ∀ i < rodata_size, read_mem_bytes 1 (rodata_base + BitVec.ofNat 64 i) s = rodata.getD i 0#8
+
+def rodataMem : Memory := fun a =>
+  if (a - rodata_base).toNat < rodata_size then rodata.getD (a - rodata_base).toNat 0#8 else 0#8
+
+def rodataWord (o : Nat) : BitVec 32 :=
+  rodata.getD (o + 3) 0#8 ++ rodata.getD (o + 2) 0#8 ++ rodata.getD (o + 1) 0#8 ++ rodata.getD o 0#8
+
+def rodataHash (o : Nat) : Hash256 :=
+  ⟨rodataWord o, rodataWord (o + 4), rodataWord (o + 8), rodataWord (o + 12),
+   rodataWord (o + 16), rodataWord (o + 20), rodataWord (o + 24), rodataWord (o + 28)⟩
+
+theorem rodata_word_at (s : ArmState) (h : RodataLoaded s) (o : Nat) (ho : o + 4 ≤ rodata_size) :
+    read_mem_bytes 4 (rodata_base + BitVec.ofNat 64 o) s = rodataWord o := by
+  have hb : ∀ c < 4, Memory.read (rodata_base + BitVec.ofNat 64 (o + c)) s.mem =
+      rodata.getD (o + c) 0#8 := fun c hc => by simpa only [memory_rules] using h (o + c) (by omega)
+  simp only [memory_rules]; rw [read_bytes_4]; simp only [BitVec.add_assoc, ← BitVec.ofNat_add]
+  rw [hb 3 (by omega), hb 2 (by omega), hb 1 (by omega), show o = o + 0 from rfl, hb 0 (by omega)]; rfl
+
+theorem rodata_state_at (s : ArmState) (h : RodataLoaded s) (o : Nat)
+    (ho : o + 32 ≤ rodata_size) : state_at (rodata_base + BitVec.ofNat 64 o) s = rodataHash o := by
+  simp only [state_at, rodataHash, BitVec.add_assoc, ← BitVec.ofNat_add,
+    rodata_word_at s h o (by omega), rodata_word_at s h (o + 4) (by omega),
+    rodata_word_at s h (o + 8) (by omega), rodata_word_at s h (o + 12) (by omega),
+    rodata_word_at s h (o + 16) (by omega), rodata_word_at s h (o + 20) (by omega),
+    rodata_word_at s h (o + 24) (by omega), rodata_word_at s h (o + 28) (by omega)]
+
+end SHA256
 end SimplicityBin

@@ -1,8 +1,14 @@
-import SimplicityCore.Spec.Paper.Examples
+import SimplicityCore.Spec.Term
+import SimplicityCore.Spec.Jets.Word
 
 namespace Simplicity.Paper
 
 variable {J : Ty → Ty → Type}
+
+def notTerm : Term J .two .two := .comp (.pair .iden .unit) (.case (.injr .unit) (.injl .unit))
+theorem notTerm_isCore : (notTerm (J := J)).IsCore := ⟨⟨trivial, trivial⟩, trivial, trivial⟩
+theorem notTerm_correct (a : Ty.two.Sem) :
+    CoreJet.toBit ((notTerm (J := J)).evalCore notTerm_isCore a) = !CoreJet.toBit a := by cases a <;> rfl
 
 def toBit (a : Ty.two.Sem) : Nat := (CoreJet.toBit a).toNat
 def halfAdder : Term J (.prod .two .two) (.prod .two .two) :=

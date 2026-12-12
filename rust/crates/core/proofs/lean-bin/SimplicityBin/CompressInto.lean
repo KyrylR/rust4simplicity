@@ -17,6 +17,12 @@ def hash_at (a : BitVec 64) (s : ArmState) : Hash256 :=
   ⟨be32_at a s, be32_at (a + 4#64) s, be32_at (a + 8#64) s, be32_at (a + 12#64) s,
    be32_at (a + 16#64) s, be32_at (a + 20#64) s, be32_at (a + 24#64) s, be32_at (a + 28#64) s⟩
 
+theorem hash_at_congr {s' s : ArmState} {A : BitVec 64}
+    (h : ∀ k < 32, read_mem_bytes 1 (A + BitVec.ofNat 64 k) s' =
+      read_mem_bytes 1 (A + BitVec.ofNat 64 k) s) : hash_at A s' = hash_at A s := by
+  have h0 := h 0 (by decide); simp only [BitVec.add_zero] at h0
+  simp only [hash_at, be32_at, BitVec.add_assoc, BitVec.reduceAdd, h0]; simp (disch := decide) only [h]
+
 def blockWords (L R : Hash256) : List (BitVec 32) :=
   [L.w0, L.w1, L.w2, L.w3, L.w4, L.w5, L.w6, L.w7, R.w0, R.w1, R.w2, R.w3, R.w4, R.w5, R.w6, R.w7]
 
@@ -186,11 +192,10 @@ private theorem post_bodies :
     simp only [memory_rules] at hsv
     sym_n 71
     case h_s70_sp_aligned => exact sp_aligned_add h_s69_sp_aligned 112#64 (by decide)
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-    rotate_left 3
-    · sym_regs [post_clobbers]
-    rotate_left 1
-    · intro n a hsep
+    refine ⟨?_, ?_, ?_, ?regs, ?_, ?mem⟩
+    case regs => sym_regs [post_clobbers]
+    case mem =>
+      intro n a hsep
       mem_simp [rdn_wr_sep_a hsep, rdn_wr_sep_ab hsep, Nat.le_refl]
     all_goals mem_simp [read_write_off_off, read_write_base_off, read_write_base_base,
       rdn_wr_sep hO, rdn_wr_sep_b hO, ldp_lo hF, ldp_hi hF, hsv,
@@ -293,5 +298,59 @@ theorem compress_half_into_correct (s0 sf : ArmState)
     (prehalf_body s0 _ h_pre.pc h_pre.program h_pre.err h_pre.sp_aligned (by mem_omega with [hOS])
       (by mem_omega with [hS0]) (by mem_omega with [hS1]) rfl)
     post_bodies.2
+
+/-! ## Shared entry witness for the hash and block exports -/
+
+def hashesMem (le0 : Bool) (hs : Nat → Hash256) : Memory := fun a =>
+  if (a - 0x30000#64).toNat < 160 then
+    extractLsb' (8 * (if le0 && (a - 0x30000#64).toNat < 32 then (a - 0x30000#64).toNat % 4
+      else 3 - (a - 0x30000#64).toNat % 4)) 8
+      (hashWord (hs ((a - 0x30000#64).toNat / 32)) ((a - 0x30000#64).toNat % 32 / 4))
+  else rodataMem a
+
+def hashesRegs (entry : BitVec 64) : ArmState :=
+  w (.GPR 5) 0x300a0#64 <| argsRegs5 text_program entry 0x30000#64 0x30020#64 0x30040#64
+    0x30060#64 0x30080#64 0x50000#64
+
+theorem hashes_witness (entry : BitVec 64) (le0 : Bool) (hs : Nat → Hash256) : ∃ s0 : ArmState,
+    Entry text_program entry s0 ∧ RodataLoaded s0 ∧
+    r (.GPR 0) s0 = 0x30000#64 ∧ r (.GPR 1) s0 = 0x30020#64 ∧ r (.GPR 2) s0 = 0x30040#64 ∧
+    r (.GPR 3) s0 = 0x30060#64 ∧ r (.GPR 4) s0 = 0x30080#64 ∧ r (.GPR 5) s0 = 0x300a0#64 ∧
+    r (.GPR 31) s0 = 0x50000#64 ∧ r (.GPR 30) s0 = 0x100000#64 ∧
+    (le0 = false → hash_at 0x30000#64 s0 = hs 0) ∧ (le0 = true → state_at 0x30000#64 s0 = hs 0) ∧
+    hash_at 0x30020#64 s0 = hs 1 ∧ hash_at 0x30040#64 s0 = hs 2 ∧
+    hash_at 0x30060#64 s0 = hs 3 ∧ hash_at 0x30080#64 s0 = hs 4 := by
+  let s0 : ArmState := { hashesRegs entry with mem := hashesMem le0 hs }
+  have hr : ∀ f, r f s0 = r f (hashesRegs entry) := fun f => by cases f <;> with_unfolding_all rfl
+  have hmem : ∀ n a, read_mem_bytes n a s0 = Memory.read_bytes n a (hashesMem le0 hs) :=
+    fun n a => by simp only [s0, memory_rules]
+  refine ⟨s0, ⟨(hr .PC).trans (by with_unfolding_all rfl),
+      by simp [s0, hashesRegs, argsRegs5, entryState, state_simp_rules, set_program],
+      by have sp' : r (.GPR 31#5) s0 = 0x50000#64 := (hr _).trans (by with_unfolding_all rfl)
+         simp only [CheckSPAlignment, Aligned, read_gpr, sp']; decide,
+      (hr .ERR).trans (by with_unfolding_all rfl)⟩,
+    ?rodata, (hr _).trans (by with_unfolding_all rfl), (hr _).trans (by with_unfolding_all rfl),
+    (hr _).trans (by with_unfolding_all rfl), (hr _).trans (by with_unfolding_all rfl),
+    (hr _).trans (by with_unfolding_all rfl), (hr _).trans (by with_unfolding_all rfl),
+    (hr _).trans (by with_unfolding_all rfl), (hr _).trans (by with_unfolding_all rfl),
+    ?h0, ?s0, ?h1, ?h2, ?h3, ?h4⟩
+  case rodata =>
+    intro i hi; simp only [rodata_size] at hi; rw [hmem, Memory.read_bytes_one_eq]
+    show hashesMem le0 hs (rodata_base + BitVec.ofNat 64 i) = _
+    have h0 : ¬ (rodata_base + BitVec.ofNat 64 i - 0x30000#64).toNat < 160 := by
+      simp only [rodata_base]; bv_omega
+    have h2 : rodata_base + BitVec.ofNat 64 i - rodata_base = BitVec.ofNat 64 i := by
+      rw [BitVec.add_comm, BitVec.add_sub_cancel]
+    have h3 : (BitVec.ofNat 64 i).toNat = i := by simp only [BitVec.toNat_ofNat]; omega
+    simp only [hashesMem, rodataMem, h0, h2, h3, rodata_size, hi, ↓reduceIte]
+  all_goals try (intro hle; subst hle)
+  all_goals
+    simp only [hash_at, be32_at, state_at, hmem, read_bytes_4, Memory.read_bytes_one_eq,
+      Memory.read, read_store, hashesMem, BitVec.reduceAdd, BitVec.reduceSub,
+      BitVec.toNat_ofNat, Nat.reducePow, Nat.reduceMod, Nat.reduceDiv, Nat.reduceMul,
+      Nat.reduceLT, Nat.reduceSub, Bool.and_false, Bool.and_true,
+      decide_true, decide_false, Bool.false_eq_true, ↓reduceIte, hashWord,
+      Hash256.wordToBytes_roundtrip]
+  all_goals rfl
 
 end SimplicityBin.SHA256

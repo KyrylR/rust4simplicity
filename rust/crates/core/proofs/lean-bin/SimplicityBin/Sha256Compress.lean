@@ -23,9 +23,6 @@ def block_at (a : BitVec 64) (s : ArmState) : List (BitVec 32) :=
 def le_bytes (H : Hash256) : BitVec 256 :=
   H.w7 ++ H.w6 ++ H.w5 ++ H.w4 ++ H.w3 ++ H.w2 ++ H.w1 ++ H.w0
 
-def RodataLoaded (s : ArmState) : Prop :=
-  ∀ i < rodata_size, read_mem_bytes 1 (rodata_base + BitVec.ofNat 64 i) s = rodata.getD i 0#8
-
 structure CompressPre (s : ArmState) : Prop extends Entry text_program entry_r4s_sha256_compress s where
   rodata_loaded : RodataLoaded s
   separate : Memory.Region.pairwiseSeparate
@@ -501,9 +498,6 @@ theorem compress_program_preserved (s0 : ArmState) (h_pre : CompressPre s0) :
   (compress_full s0 _ h_pre rfl).1
 
 /-! ## Non-vacuity -/
-
-def rodataMem : Memory := fun a =>
-  if (a - rodata_base).toNat < rodata_size then rodata.getD (a - rodata_base).toNat 0#8 else 0#8
 
 def hashWord (H : Hash256) : Nat → BitVec 32
   | 0 => H.w0 | 1 => H.w1 | 2 => H.w2 | 3 => H.w3 | 4 => H.w4 | 5 => H.w5 | 6 => H.w6 | _ => H.w7

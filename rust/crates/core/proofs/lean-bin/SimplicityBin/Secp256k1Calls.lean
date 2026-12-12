@@ -1,4 +1,5 @@
 import SimplicityBin.Secp256k1Mul
+import SimplicityCore.Spec.Jets.Secp256k1Curve
 
 /-! # Stack frames and field calls shared by the linked point routines
 
@@ -21,11 +22,31 @@ def word (m : Memory) (p : Addr) := val (load p m)
 
 inductive Caller | neg | curve | dbl deriving DecidableEq
 
-def Caller.locals : Caller → Nat | .neg => 0 | .curve => 256 | .dbl => 352
-def Caller.child (c : Caller) := if c = .neg then 32 else 160
-def Caller.depth (c : Caller) := c.child + c.locals + 32
-def Caller.pc : Caller → Addr
-  | .neg => entry_r4s_gej_negate | .curve => entry_r4s_ge_is_on_curve | .dbl => entry_r4s_gej_double
+/-- Byte counts and live base registers for a point routine. The stack grows
+downwards, so the child frame starts at offset zero, below locals and saves. -/
+structure PointLayout where
+  pc : Addr
+  child : Nat
+  locals : Nat
+  saves : Nat := 32
+  left : Nat := 96
+  rhs : Nat := 0
+  out : Nat := 96
+  leftReg : BitVec 5 := 20
+  rightReg : BitVec 5 := 21
+  workReg : BitVec 5 := 31
+
+def PointLayout.savedOffset (l : PointLayout) := l.child + l.locals
+def PointLayout.depth (l : PointLayout) := l.savedOffset + l.saves
+
+def Caller.layout : Caller → PointLayout
+  | .neg => { pc := entry_r4s_gej_negate, child := 32, locals := 0 }
+  | .curve => { pc := entry_r4s_ge_is_on_curve, child := 160, locals := 256,
+                left := 64, out := 0, leftReg := 19 }
+  | .dbl => { pc := entry_r4s_gej_double, child := 160, locals := 352 }
+
+abbrev Caller.pc (c : Caller) := c.layout.pc
+abbrev Caller.depth (c : Caller) := c.layout.depth
 
 variable {e s t : ArmState}
 
@@ -54,12 +75,24 @@ theorem sub_word {m m' : Memory} {p : Addr} (h : mem_legal' p 32)
 
 inductive Op | norm | neg | add | sq | mul deriving DecidableEq
 
-def Op.pc : Op → Addr
-  | .norm => entry_r4s_fe_normalize | .neg => entry_r4s_fe_negate
-  | .add => entry_r4s_fe_add | .sq => entry_r4s_fe_square | .mul => entry_r4s_fe_multiply
-def Op.steps : Op → Nat | .norm => 47 | .neg => 109 | .add => 171 | .sq | .mul => 404
-def Op.spill : Op → Nat | .norm => 16 | .neg => 32 | .add => 160 | .sq | .mul => 96
-def Op.out : Op → BitVec 5 | .add | .mul => 2 | _ => 1
+structure FieldLayout where
+  pc : Addr
+  steps : Nat
+  spill : Nat
+  out : BitVec 5
+
+def Op.layout : Op → FieldLayout
+  | .norm => ⟨entry_r4s_fe_normalize, 47, 16, 1⟩
+  | .neg => ⟨entry_r4s_fe_negate, 109, 32, 1⟩
+  | .add => ⟨entry_r4s_fe_add, 171, 160, 2⟩
+  | .sq => ⟨entry_r4s_fe_square, 404, 96, 1⟩
+  | .mul => ⟨entry_r4s_fe_multiply, 404, 96, 2⟩
+
+abbrev Op.pc (op : Op) := op.layout.pc
+abbrev Op.steps (op : Op) := op.layout.steps
+abbrev Op.spill (op : Op) := op.layout.spill
+abbrev Op.out (op : Op) := op.layout.out
+
 def Op.eval (op : Op) (x y : Nat) : Nat :=
   match op with | .norm => feNorm x | .neg => feNeg x | .add => feAdd x y | .sq => feSqr x | .mul => feMul x y
 def Op.rhs (op : Op) : BitVec 5 := if op.out = 2 then 1 else 0
@@ -103,27 +136,26 @@ inductive Mode : Bool → Type
 variable {unary : Bool}
 inductive Block | lhs | rhs | out | work | ro | code deriving DecidableEq
 
-def Mode.pc : Mode unary → Addr
-  | .single c => c.pc
-  | .add => entry_r4s_gej_add | .mixed => entry_r4s_gej_add_ge
-  | .equiv false => entry_r4s_gej_equiv | .equiv true => entry_r4s_gej_ge_equiv
+def Mode.layout : Mode unary → PointLayout
+  | .single c => c.layout
+  | .add => { pc := entry_r4s_gej_add, child := 544, locals := 768, saves := 48, rhs := 96, out := 128 }
+  | .mixed => { pc := entry_r4s_gej_add_ge, child := 1360, locals := 96, saves := 48, rhs := 64,
+                out := 128, leftReg := 21, rightReg := 20, workReg := 22 }
+  | .equiv mix =>
+    { pc := if mix then entry_r4s_gej_ge_equiv else entry_r4s_gej_equiv
+      child := if mix then 1504 else 1360
+      locals := 224, rhs := if mix then 64 else 96, out := 0 }
 
-def Mode.rhs : Mode unary → Nat | .single _ => 0 | .mixed | .equiv true => 64 | _ => 96
-def Mode.out : Mode unary → Nat | .single c => if c = .curve then 0 else 96 | .equiv _ => 0 | _ => 128
-def Mode.locals : Mode unary → Nat | .single c => c.locals | .add => 768 | .mixed => 96 | .equiv _ => 224
-def Mode.saves : Mode unary → Nat | .single _ => 32 | .equiv _ => 32 | _ => 48
-def Mode.child : Mode unary → Nat | .single c => c.child | .add => 544 | .mixed => 1360 | .equiv false => 1360 | .equiv true => 1504
-def Mode.depth (k : Mode unary) := k.child + k.locals + k.saves
+abbrev Mode.pc (k : Mode unary) := k.layout.pc
+abbrev Mode.rhs (k : Mode unary) := k.layout.rhs
+abbrev Mode.child (k : Mode unary) := k.layout.child
+abbrev Mode.depth (k : Mode unary) := k.layout.depth
+theorem Mode.depth_eq (k : Mode unary) : k.depth = k.child + k.layout.locals + k.layout.saves := rfl
 
-def Mode.left (k : Mode unary) : Nat :=
-  if unary then match k with
-    | .single c => if c = .curve then 64 else 96
-    | _ => 96
-  else 96
 def Mode.dest (_k : Mode unary) : BitVec 5 := if unary then 1 else 2
 
 def size (k : Mode unary) : Block → Nat
-  | .lhs => k.left | .rhs => k.rhs | .out => k.out | .work => k.depth | .ro => rodata_size | .code => text_size
+  | .lhs => k.layout.left | .rhs => k.rhs | .out => k.layout.out | .work => k.depth | .ro => rodata_size | .code => text_size
 def base (k : Mode unary) (e : ArmState) : Block → Addr
   | .lhs => reg 0 e | .rhs => reg 1 e | .out => reg k.dest e
   | .work => stack e k.depth | .ro => rodata_base | .code => text_base
@@ -135,14 +167,14 @@ structure Pre (k : Mode unary) (e : ArmState) : Prop extends Entry text_program 
     mem_separate' (base k e a) (size k a) (base k e b) (size k b)
 
 def Outside (k : Mode unary) (e : ArmState) (p : Addr) (n : Nat) :=
-  mem_separate' p n (stack e k.depth) k.depth ∧ (0 < k.out → mem_separate' p n (reg k.dest e) k.out)
+  mem_separate' p n (stack e k.depth) k.depth ∧ (0 < k.layout.out → mem_separate' p n (reg k.dest e) k.layout.out)
 
 def Frame (k : Mode unary) (e s : ArmState) :=
   ∀ n p, Outside k e p n → Memory.read_bytes n p s.mem = Memory.read_bytes n p e.mem
 
 variable {k : Mode unary} {u : ArmState} {n l : Nat} {pc p : Addr}
 
-theorem positive (k : Mode unary) : 0 < k.child ∧ 0 < k.saves ∧ 0 < k.depth := by
+theorem positive (k : Mode unary) : 0 < k.child ∧ 0 < k.layout.saves ∧ 0 < k.depth := by
   cases k <;> first | decide | (rename_i v; cases v <;> decide)
 
 theorem Pre.outside (hp : Pre k e) (a : Block) (hw : a ≠ .work) (ho : a ≠ .out)
@@ -176,17 +208,17 @@ abbrev b (i : Nat) : Place := (.rhs, 32*i)
 abbrev out (i : Nat) : Place := (.out, 32*i)
 abbrev lit (i : Nat) : Place := (.ro, 32*i)
 abbrev tmp (k : Mode unary) (i : Nat) : Place := (.work, k.child + 32*i)
-abbrev saves (k : Mode unary) : Place := (.work, k.child + k.locals)
+abbrev saves (k : Mode unary) : Place := (.work, k.layout.savedOffset)
 abbrev below : Place := (.work, 0)
 def sp (k : Mode unary) (e : ArmState) := stack e k.depth + off k.child
 def saved (k : Mode unary) (e : ArmState) := addr k e (saves k)
 
-theorem sp_eq (k : Mode unary) (e : ArmState) : sp k e = reg 31 e - off (k.locals + k.saves) := by
-  unfold sp stack Mode.depth reg off
-  rw [Nat.add_assoc, Nat.add_comm k.child, BitVec.ofNat_add, ← BitVec.sub_sub, BitVec.sub_add_cancel]
+theorem sp_eq (k : Mode unary) (e : ArmState) : sp k e = reg 31 e - off (k.layout.locals + k.layout.saves) := by
+  unfold sp stack reg off
+  rw [Mode.depth_eq, Nat.add_assoc, Nat.add_comm k.child, BitVec.ofNat_add, ← BitVec.sub_sub, BitVec.sub_add_cancel]
 
-theorem saved_eq (k : Mode unary) (e : ArmState) : saved k e = sp k e + off k.locals := by
-  simp only [saved, addr, base, sp, off, BitVec.ofNat_add, BitVec.add_assoc]
+theorem saved_eq (k : Mode unary) (e : ArmState) : saved k e = sp k e + off k.layout.locals := by
+  simp only [saved, addr, base, sp, Mode.child, PointLayout.savedOffset, off, BitVec.ofNat_add, BitVec.add_assoc]
 
 theorem child_eq (h : reg 31 s = sp k e) (hn : n ≤ k.child) :
     stack s n = addr k e (.work, k.child - n) := by
@@ -194,8 +226,8 @@ theorem child_eq (h : reg 31 s = sp k e) (hn : n ≤ k.child) :
   have he : off (k.child - n) + off n = off k.child := by rw [off, off, ← BitVec.ofNat_add, Nat.sub_add_cancel hn]
   rw [h, sp, ← he, ← BitVec.add_assoc, BitVec.add_sub_cancel]
 
-theorem fit_save (k : Mode unary) : Fits k (saves k) k.saves := ⟨(positive k).2.1, Nat.le_refl _⟩
-theorem fit_below (k : Mode unary) : Fits k below k.child := ⟨(positive k).1, by simp [size, Mode.depth]; omega⟩
+theorem fit_save (k : Mode unary) : Fits k (saves k) k.layout.saves := ⟨(positive k).2.1, Nat.le_refl _⟩
+theorem fit_below (k : Mode unary) : Fits k below k.child := ⟨(positive k).1, by simp [size, Mode.depth_eq]; omega⟩
 
 theorem Outside.write (h : Outside k e p n) (hp : Pre k e) (hd : Fits k d l)
     (hw : d.1 = .work ∨ d.1 = .out) : mem_separate' p n (addr k e d) l := by
@@ -226,12 +258,12 @@ def spill {v : Bool} (k : Mode v) (e : ArmState) : Memory :=
   | .equiv _ => Memory.write_bytes 16 (p + 16#64) (reg 19 e ++ reg 20 e) <| Memory.write_bytes 8 p (reg 30 e) e.mem
 
 def Saved (k : Mode unary) (e : ArmState) (m : Memory) :=
-  ∀ n p, mem_subset' p n (saved k e) k.saves → Memory.read_bytes n p m = Memory.read_bytes n p (spill k e)
+  ∀ n p, mem_subset' p n (saved k e) k.layout.saves → Memory.read_bytes n p m = Memory.read_bytes n p (spill k e)
 
-theorem spill_other (h : mem_separate' p n (saved k e) k.saves) :
+theorem spill_other (h : mem_separate' p n (saved k e) k.layout.saves) :
     Memory.read_bytes n p (spill k e) = Memory.read_bytes n p e.mem := by
-  cases k <;> (try rename_i c; cases c) <;> simp only [Mode.saves] at h <;>
-    mem_simp [spill, Mode.saves, off, rdn_wr_sep_ab h, rdn_wr_sep_a h, Nat.le_refl, Nat.reduceSub]
+  cases k <;> (try rename_i c; cases c) <;> simp only [Mode.layout, Caller.layout] at h <;>
+    mem_simp [spill, Mode.layout, Caller.layout, off, rdn_wr_sep_ab h, rdn_wr_sep_a h, Nat.le_refl, Nat.reduceSub]
 
 def changed {v : Bool} (k : Mode v) :=
   [StateField.GPR 19, .GPR 20, .GPR 30, .GPR 31] ++
@@ -260,11 +292,11 @@ def Change (k : Mode unary) (e : ArmState) (d : Place) (l : Nat) (m m' : Memory)
     Memory.read_bytes n p m' = Memory.read_bytes n p m
 
 def Writable (k : Mode unary) (d : Place) (l : Nat) :=
-  Fits k d l ∧ (d.1 = .work ∨ d.1 = .out) ∧ Apart d l (saves k) k.saves
+  Fits k d l ∧ (d.1 = .work ∨ d.1 = .out) ∧ Apart d l (saves k) k.layout.saves
 
 theorem Ctx.next (hs : Ctx k e s pc) {pc' : Addr}
     (he : Entry text_program pc' t) (hr : Preserve s t)
-    (hsave : ∀ n p, mem_subset' p n (saved k e) k.saves → Memory.read_bytes n p t.mem = Memory.read_bytes n p s.mem)
+    (hsave : ∀ n p, mem_subset' p n (saved k e) k.layout.saves → Memory.read_bytes n p t.mem = Memory.read_bytes n p s.mem)
     (hf : ∀ n p, Outside k e p n → Memory.read_bytes n p t.mem = Memory.read_bytes n p s.mem) : Ctx k e t pc' :=
   ⟨he, (hr _ (by decide)).trans hs.sp,
    fun f h => (hr f (not_mem_of_subset (by cases k <;> first | decide | (rename_i v; cases v <;> decide)) h)).trans (hs.regs f h),
@@ -277,7 +309,7 @@ theorem Ctx.call (hs : Ctx k e s pc) (hp : Pre k e) (hu : Entry text_program p u
   exact hs.next ⟨hpc, pg.trans hu.program, sp_aligned_of_sp (regs _ (by decide)) hu.sp_aligned, err⟩
     (fun f h => (regs f (fun hh => h (.tail _ hh))).trans (hr f h))
     (fun n p h => hc _ _ (mem_separate'_of_mem_separate'_of_mem_subset' (hp.distinct hw.1 (fit_save _) hw.2.2).symm h)
-      (mem_separate'_of_mem_separate'_of_mem_subset' (hp.distinct (fit_save _) (fit_below _) (.inr (.inr (by simp)))) h))
+      (mem_separate'_of_mem_separate'_of_mem_subset' (hp.distinct (fit_save _) (fit_below _) (.inr (.inr (by simp [Mode.child, PointLayout.savedOffset])))) h))
     (fun n p h => hc _ _ (h.write hp hw.1 hw.2.1) (separate_sub h.1 (hp.sub (fit_below _))))
 
 theorem entry_of (hs : Entry text_program pc s) (hpc : r .PC t = p) (herr : r .ERR t = .None)
@@ -295,7 +327,7 @@ theorem third_word (k : Mode unary) (e : ArmState) : initial k e (a 2) = word e.
 def updateSlot (m : Values) (op : Op) (x y d : Place) : Values := fun i => if i = d then op.eval (m x) (m y) else m i
 
 def Valid (k : Mode unary) (x : Place) := Fits k x 32 ∧
-  (x.1 = .work → k.child ≤ x.2 ∧ x.2 + 32 ≤ k.child + k.locals) ∧ x.2 % 32 = (if x.1 = .work then k.child % 32 else 0)
+  (x.1 = .work → k.child ≤ x.2 ∧ x.2 + 32 ≤ k.layout.savedOffset) ∧ x.2 % 32 = (if x.1 = .work then k.child % 32 else 0)
 
 def Mode.active {v : Bool} : Mode v → Prop | .equiv _ => False | _ => True
 
@@ -328,7 +360,7 @@ theorem Valid.child (hx : Valid k x) (hn : n ≤ k.child) : Apart x 32 (.work, k
   · have := (hx.2.1 he).1; exact .inr (.inr (by simp; omega))
   · exact .inl he
 
-theorem Valid.save (hx : Valid k x) : Apart x 32 (saves k) k.saves := by
+theorem Valid.save (hx : Valid k x) : Apart x 32 (saves k) k.layout.saves := by
   by_cases he : x.1 = .work
   · exact .inr (.inl (hx.2.1 he).2)
   · exact .inl he
@@ -342,16 +374,12 @@ theorem live (hs : Ctx k e s pc) (hp : Pre k e) (h : Pins k e s) (hm : s.mem = s
     Live k e s pc (initial k e) :=
   ⟨hs, h, fun i hi => by rw [hm]; exact sub_word (hp.sub hi.1).ha (spill_other (hp.distinct hi.1 (fit_save _) hi.save))⟩
 
-def Mode.leftReg {v} : Mode v → BitVec 5 | .single .curve => 19 | .mixed => 21 | _ => 20
-def Mode.rightReg {v} : Mode v → BitVec 5 | .mixed => 20 | _ => 21
-def Mode.workReg {v} : Mode v → BitVec 5 | .mixed => 22 | _ => 31
-
 def working {v} (k : Mode v) (s : ArmState) (x : Place) : Addr :=
   match x.1 with
-  | .lhs => reg k.leftReg s + off x.2
-  | .rhs => reg k.rightReg s + off x.2
+  | .lhs => reg k.layout.leftReg s + off x.2
+  | .rhs => reg k.layout.rightReg s + off x.2
   | .out => reg 19 s + off x.2
-  | .work => reg k.workReg s + off (x.2 - k.child)
+  | .work => reg k.layout.workReg s + off (x.2 - k.child)
   | .ro => rodata_base + off x.2 | .code => text_base + off x.2
 
 theorem Live.address (h : Live k e s pc m) (hx : Valid k x) (active : k.active) :
@@ -366,7 +394,7 @@ theorem Live.address (h : Live k e s pc m) (hx : Valid k x) (active : k.active) 
     | equiv => contradiction
   · apply congrArg (· + off x.2)
     cases k with
-    | single => change _ + 32 ≤ 0 at fit; omega
+    | single c => cases c <;> change _ + 32 ≤ 0 at fit <;> omega
     | add => exact eq.2.2
     | mixed => exact eq.2.2.1
     | equiv => contradiction
@@ -378,18 +406,19 @@ theorem Live.address (h : Live k e s pc m) (hx : Valid k x) (active : k.active) 
       | neg | dbl => exact eq.1
     | add | mixed => exact eq.1
     | equiv => contradiction
-  · have hw : reg k.workReg s = sp k e := by
+  · have hw : reg k.layout.workReg s = sp k e := by
       cases k with
       | mixed => exact eq.2.2.2
-      | single | add | equiv => exact hs
-    change reg k.workReg s + off (x.2 - k.child) = stack e k.depth + off x.2
+      | single c => cases c <;> exact hs
+      | add | equiv => exact hs
+    change reg k.layout.workReg s + off (x.2 - k.child) = stack e k.depth + off x.2
     rw [hw, sp, BitVec.add_assoc, off, off, ← BitVec.ofNat_add, Nat.add_sub_of_le (hx.2.1 he).1]
   · rfl
   · rfl
 
 def initDest (_k : Mode unary) (op : Op) (d : Place) (p : Addr) (m : Memory) :=
   if op.spill = 96 ∧ (unary = true ∨ d.1 = .work) then
-    if unary = false ∧ d.2 ≥ 544 + 512 then
+    if unary = false ∧ d.2 ≥ Mode.add.child + 512 then
       Memory.write_bytes 8 p 0#64 <| Memory.write_bytes 8 (p + 8#64) 0#64 <|
       Memory.write_bytes 8 (p + 16#64) 0#64 <| Memory.write_bytes 8 (p + 24#64) 0#64 m
     else Secp256k1Curve.clear p m
@@ -423,7 +452,7 @@ theorem Live.advance (hs : Live k e s pc m) (hp : Pre k e)
   have pos : 0 < op.spill := by cases op <;> decide
   have hc := child_eq ((hr _ (by decide)).trans hs.sp) le
   have sep {i : Place} (hi : Valid k i) : mem_separate' (addr k e i) 32 (stack u op.spill) op.spill := by
-    rw [hc]; exact hp.distinct hi.1 ⟨pos, by simp only [size, Mode.depth]; omega⟩ (hi.child le)
+    rw [hc]; exact hp.distinct hi.1 ⟨pos, by simp only [size, Mode.depth_eq]; omega⟩ (hi.child le)
   have dest : mem_separate' (stack u op.spill) op.spill (reg op.out u) 32 := by rw [hd]; exact (sep vd).symm
   obtain ⟨ret, hf, hv⟩ := field op ⟨he, by change mem_separate' (reg 0 u) _ _ _; rw [hx]; exact sep vx, dest⟩
     (by rw [hy]; exact sep vy) ht
@@ -453,13 +482,14 @@ theorem Stage.call (hs : Stage k e l pc m) (hp : Pre k e) (site : Site k pc n op
   exact hs.advance hp (entry_of hs.entry hpc herr pg regs) regs hx hy hd
     (by rw [hm]; exact init_change _ _ _ _ _) rfl safe
 
-set_option hygiene false in
-macro "step_call " h:ident pre:term:max n:num op:term:max x:term:max y:term:max d:term:max : tactic => `(tactic|
+-- LNSym numbers intermediate states from the supplied initial binder (e.g. s0).
+macro "step_call " h:ident pre:term:max "from" start:ident n:num
+    op:term:max x:term:max y:term:max d:term:max : tactic => `(tactic|
   replace $h := SimplicityBin.Secp256k1Curve.Calls.Stage.call $h $pre (n := $n) (op := $op) (x := $x) (y := $y) (d := $d) (by
-    intro s0 sf hp' h_run; obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := hp'
-    simp (config := {decide := true}) only [reg, read_pc, read_err, working, Mode.leftReg, Mode.rightReg, Mode.workReg,
+    intro $start:ident sf hp' h_run; obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := hp'
+    simp (config := {decide := true}) only [reg, read_pc, read_err, working, Mode.layout, Caller.layout, Op.layout,
       off, Op.rhs, Op.out, Op.pc, Op.spill, and_true, and_false, true_or, false_or, false_and, true_and, initDest,
-      Secp256k1Curve.clear, tmp, Mode.child, Secp256k1Curve.Caller.child,
+      Secp256k1Curve.clear, tmp, Mode.child,
       Secp256k1Curve.Calls.a, Secp256k1Curve.Calls.b, lit, out,
       BitVec.ofNat_eq_ofNat, Nat.reduceAdd, Nat.reduceSub, Nat.reduceMul, BitVec.reduceAdd] at h_s0_pc h_s0_err ⊢
     sym_n $n:num
@@ -503,9 +533,9 @@ theorem finish (hp : Pre k e) (hs : Ctx k e s pc) (restore : Restored e u op.pc)
     rw [he, show reg 31 e - off op.spill = stack e k.depth + off (k.depth - op.spill) by
       change reg 31 e - _ = reg 31 e - off k.depth + _
       have hh : off (k.depth - op.spill) + off op.spill = off k.depth := by
-        rw [off, off, ← BitVec.ofNat_add, Nat.sub_add_cancel (by unfold Mode.depth; omega)]
+        rw [off, off, ← BitVec.ofNat_add, Nat.sub_add_cancel (by rw [Mode.depth_eq]; omega)]
       rw [← hh, BitVec.add_comm (off (k.depth - op.spill)), ← BitVec.sub_sub, BitVec.sub_add_cancel]]
-    exact slice (hp.legal .work) _ _ (by cases op <;> decide) (by simp only [size, Mode.depth]; omega)
+    exact slice (hp.legal .work) _ _ (by cases op <;> decide) (by simp only [size, Mode.depth_eq]; omega)
   have sep {i : Place} (vi : Valid k i) (hi : i.1 ≠ .work) :
       mem_separate' (addr k e i) 32 (stack u op.spill) op.spill :=
     (hp.sep _ .work hi (by have := vi.1.2; omega) (positive k).2.2).of_subset'_of_subset' (hp.sub vi.1) sub

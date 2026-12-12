@@ -1,3 +1,4 @@
+import SimplicityCore.Spec.Paper.Adders
 import SimplicityCore.Spec.Jets.Elements
 
 namespace Simplicity.Paper
@@ -32,11 +33,6 @@ def tyCardEquiv : (A : Ty) → Bijection A.Sem (Fin (tyCard A))
      fun i => Fin.ext <| by simp [f.right_inv, g.right_inv, Nat.div_add_mod]⟩
 
 variable {J : Ty → Ty → Type} {A B C D : Ty}
-
-def notTerm : Term J .two .two := .comp (.pair .iden .unit) (.case (.injr .unit) (.injl .unit))
-theorem notTerm_isCore : (notTerm (J := J)).IsCore := ⟨⟨trivial, trivial⟩, trivial, trivial⟩
-theorem notTerm_correct (a : Ty.two.Sem) :
-    CoreJet.toBit ((notTerm (J := J)).evalCore notTerm_isCore a) = !CoreJet.toBit a := by cases a <;> rfl
 
 /-! ## Degenerate assertions (§4.2) and reader/option semantics (§4.4) -/
 

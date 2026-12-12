@@ -1,4 +1,4 @@
-import SimplicityBin.CoreJets
+import SimplicityBin.ByteMem
 import SimplicityCore.Spec.Jets.Secp256k1Arith
 
 /-! # Linked secp256k1 field and scalar primitives
@@ -8,7 +8,7 @@ reduction identities relate each linked leaf execution to both arithmetic specs 
 
 namespace SimplicityBin.Secp256k1Arith
 
-open BitVec Simplicity SimplicityBin.Program.Sha256 SimplicityBin.CoreJets SimplicityBin.SHA256
+open BitVec Simplicity SimplicityBin.Program.Sha256 SimplicityBin.SHA256
 
 set_option maxHeartbeats 400000
 set_option maxRecDepth 8192
@@ -180,7 +180,7 @@ private theorem negate_val {p x : Limbs} (hx : val x < val p) :
 private theorem top_adjust (u : BitVec 32) (k : BitVec 64) :
     setWidth 32 (setWidth 64 (0#32 - u) + k + setWidth 64 (-1 : BitVec 32)) =
       setWidth 32 (setWidth 64 (~~~u) + k) := by
-  simp only [BitVec.setWidth_add _ _ (show 32 ≤ 64 by decide), Types.sw32_sw64,
+  simp only [BitVec.setWidth_add _ _ (show 32 ≤ 64 by decide), sw32_sw64,
     BitVec.not_eq_neg_add, BitVec.zero_add, BitVec.sub_eq_add_neg]
   rw [BitVec.add_assoc, BitVec.add_comm (setWidth 32 k), ← BitVec.add_assoc]; rfl
 
@@ -224,7 +224,7 @@ theorem load_stores {a : BitVec 64} (h : mem_legal' a 32) (m : Memory)
 
 theorem lsr32 (v : BitVec 64) :
     v.rotateRight 32 &&& 18446744073709551615#64 &&& 4294967295#64 = v >>> 32 := by
-  rw [Types.mask_all, Types.mask_lo32, and_allOnes]; apply BitVec.eq_of_getLsbD_eq; intro i hi
+  rw [mask_all, mask_lo32, and_allOnes]; apply BitVec.eq_of_getLsbD_eq; intro i hi
   simp only [getLsbD_and, getLsbD_rotateRight, getLsbD_ushiftRight, getLsbD_allOnes]
   by_cases h : 32 + i < 64
   · simp [h, show i < 32 by omega]
@@ -313,7 +313,7 @@ private theorem adc_pair (x y a b : BitVec 32) :
   split <;> simp only [toNat_ofNat, Nat.reducePow] at * <;> omega
 
 private theorem low_add (x y : BitVec 32) : setWidth 32 (setWidth 64 x + setWidth 64 y) = x + y := by
-  rw [setWidth_add _ _ (by decide), Types.sw32_sw64, Types.sw32_sw64]
+  rw [setWidth_add _ _ (by decide), sw32_sw64, sw32_sw64]
 
 theorem high_or (x y : BitVec 64) :
     setWidth 32 ((x ||| y) >>> 32) = setWidth 32 ((x >>> 32) ||| (y >>> 32)) := by
@@ -331,7 +331,7 @@ private theorem asr63 (x : BitVec 64) :
     (show BitVec 64 from replicate 64 (extractLsb' 63 1 x)) &&& 18446744073709551614#64 |||
       x.rotateRight 63 &&& 18446744073709551615#64 &&& 1#64 = 0#64 - (x >>> 63) := by
   have hr : x.rotateRight 63 &&& 18446744073709551615#64 &&& 1#64 = x >>> 63 := by
-    rw [Types.mask_all, and_allOnes, show 1#64 = allOnes 64 >>> 63 by decide]
+    rw [mask_all, and_allOnes, show 1#64 = allOnes 64 >>> 63 by decide]
     apply BitVec.eq_of_getLsbD_eq; intro i hi
     simp only [getLsbD_and, getLsbD_rotateRight, getLsbD_ushiftRight, getLsbD_allOnes]
     by_cases h : i = 0
@@ -366,7 +366,7 @@ private theorem zeroBit_val (x : Limbs) : zeroBit x = if val x == 0 then 1#64 el
 private theorem oddBit_val (x : Limbs) :
     setWidth 64 (x.a &&& 1#32) = if val x % 2 == 1 then 1#64 else 0#64 := by
   apply BitVec.eq_of_toNat_eq
-  simp only [val, beq_iff_eq, Types.toNat_sw64, toNat_and, show (1#32).toNat = 1 by rfl, Nat.and_one_is_mod]
+  simp only [val, beq_iff_eq, toNat_sw64, toNat_and, show (1#32).toNat = 1 by rfl, Nat.and_one_is_mod]
   split <;> simp only [toNat_ofNat, Nat.reducePow, Nat.reduceMod] <;> omega
 
 private theorem cset_zero (x : BitVec 32) :
@@ -376,7 +376,7 @@ private theorem cset_zero (x : BitVec 32) :
 
 private theorem cmp64_zero (x : BitVec 64) :
     (AddWithCarry x 18446744073709551615#64 1#1).snd.z = 1#1 ↔ x = 0#64 := by
-  rw [Types.awc64_z]; have := x.isLt
+  rw [awc64_z]; have := x.isLt
   constructor
   · intro h; split at h
     · apply BitVec.eq_of_toNat_eq; simp only [toNat_ofNat, Nat.reducePow, Nat.reduceMod] at *; omega
@@ -454,16 +454,15 @@ private theorem bit_result {s sf : ArmState} {expected : Bool} {z : BitVec 64}
     BitResult s sf expected jet := by
   obtain ⟨hr, hm, hz⟩ := h; refine ⟨hr, hm, hz.trans hv, ?_⟩; rw [hz, hv, ← he]; cases expected <;> rfl
 
-set_option hygiene false in
-local macro "run_store " e:ident n:num
+local macro "run_store " hp:ident e:ident n:num "with" hx:ident ho:ident hd:ident hf:ident
     "[" pre:Lean.Parser.Tactic.simpLemma,* "]"
     "[" post:Lean.Parser.Tactic.simpLemma,* "]"
     "[" frm:Lean.Parser.Tactic.simpLemma,* "]"
     body:tactic : tactic => `(tactic| (
-  obtain ⟨⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩, hx, ho⟩ := hp
+  obtain ⟨⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩, $hx:ident, $ho:ident⟩ := $hp
   apply stores_intro
-  simp only [stack, read_pc, read_err, $e:ident, h_s0_program, BitVec.ofNat_eq_ofNat, $pre,*] at hx ho h_s0_pc h_s0_err ⊢
-  try simp only [stack, BitVec.ofNat_eq_ofNat] at hy
+  simp only [stack, read_pc, read_err, $e:ident, h_s0_program, BitVec.ofNat_eq_ofNat, $pre,*]
+    at $hx:ident $ho:ident h_s0_pc h_s0_err ⊢
   sym_n $n:num
   all_goals first
     | exact sp_aligned_add (by assumption) _ (by decide)
@@ -471,12 +470,11 @@ local macro "run_store " e:ident n:num
     | skip
   simp only [memory_rules] at *
   mem_simp [$post,*, read_bytes_write_bytes_self, true_and]
-  refine ⟨by sym_regs [volatile], fun k a hdest hframe => by mem_simp [$frm,*, Nat.le_refl], ?_⟩
+  refine ⟨by sym_regs [volatile], fun k a $hd:ident $hf:ident => by mem_simp [$frm,*, Nat.le_refl], ?_⟩
   $body))
 
-set_option hygiene false in
-local macro "prove_norm " e:ident n:num c:ident : tactic => `(tactic|
-  run_store $e $n [BitVec.sub_eq_add_neg, BitVec.reduceNeg]
+local macro "prove_norm " hp:ident e:ident n:num c:ident : tactic => `(tactic|
+  run_store $hp $e $n with hx ho hdest hframe [BitVec.sub_eq_add_neg, BitVec.reduceNeg]
     [rdn_wr_sep_a ho, rdn_wr_sep_ab ho, BitVec.add_assoc, BitVec.reduceAdd, BitVec.add_zero]
     [rdn_wr_sep_a hdest, rdn_wr_sep_ab hdest, rdn_wr_sep_ab hframe] (
     mem_simp [load_stores ho.hb, rdn_wr_sep_b hx, rdn_wr_sep_ab hx,
@@ -486,9 +484,8 @@ local macro "prove_norm " e:ident n:num c:ident : tactic => `(tactic|
       BitVec.reduceSetWidth, BitVec.add_zero, BitVec.add_assoc]
     rfl))
 
-set_option hygiene false in
-local macro "prove_neg " e:ident n:num p:ident c:ident : tactic => `(tactic|
-  run_store $e $n [BitVec.sub_eq_add_neg, BitVec.reduceNeg]
+local macro "prove_neg " hp:ident e:ident n:num p:ident c:ident : tactic => `(tactic|
+  run_store $hp $e $n with hx ho hdest hframe [BitVec.sub_eq_add_neg, BitVec.reduceNeg]
     [rdn_wr_sep ho, rdn_wr_sep_a ho, rdn_wr_sep_b ho, rdn_wr_sep_ab ho, rdn_wr_disj_a ho.ha,
       extractLsb'_append_lo64, extractLsb'_append_hi64, pop32]
     [rdn_wr_sep_a hdest, rdn_wr_sep_ab hdest, rdn_wr_sep_a hframe, rdn_wr_sep_ab hframe] (
@@ -502,29 +499,29 @@ local macro "prove_neg " e:ident n:num p:ident c:ident : tactic => `(tactic|
       BitVec.add_zero, BitVec.reduceSetWidth, BitVec.reduceNeg]
     rfl))
 
-set_option hygiene false in
-local macro "prove_add " e:ident n:num c:ident "[" extra:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic|
-  run_store $e $n [BitVec.ofNat_eq_ofNat]
+local macro "prove_add " hp:ident hy:ident e:ident n:num c:ident : tactic => `(tactic| (
+  simp only [stack, BitVec.ofNat_eq_ofNat] at $hy:ident
+  run_store $hp $e $n with hx ho hdest hframe [BitVec.ofNat_eq_ofNat]
     [rdn_wr_sep ho, rdn_wr_sep_b ho, rdn_wr_disj ho.ha, extractLsb'_append_lo64,
-      extractLsb'_append_hi64, spill_lo ho.ha, spill_hi ho.ha, $extra,*]
+      extractLsb'_append_hi64, spill_lo ho.ha, spill_hi ho.ha, stack_lo ho.ha, stack_hi ho.ha, BitVec.reduceAdd]
     [rdn_wr_sep_a hdest, rdn_wr_sep_ab hdest, rdn_wr_sep_a hframe] (
     mem_simp [load_stores ho.hb, rdn_wr_sep hx, rdn_wr_sep_a hx,
       ldp_lo hx.ha, ldp_lo_a hx.ha, ldp_hi hx.ha, ldp_hi_a hx.ha,
-      rdn_wr_sep hy, rdn_wr_sep_a hy, ldp_lo hy.ha, ldp_lo_a hy.ha, ldp_hi hy.ha, ldp_hi_a hy.ha,
+      rdn_wr_sep $hy, rdn_wr_sep_a $hy, ldp_lo ($hy).ha, ldp_lo_a ($hy).ha, ldp_hi ($hy).ha, ldp_hi_a ($hy).ha,
       BitVec.reduceAdd, BitVec.not_not, high_word, ext_and, ext_or, lsr32]
     set_option backward.isDefEq.respectTransparency false in
-    simp (config := {maxSteps := 1000000}) only [arm_shift, Types.sw32_sw64, BitVec.append_zero_width,
+    simp (config := {maxSteps := 1000000}) only [arm_shift, sw32_sw64, BitVec.append_zero_width,
       adc_pair, high_or, swap_mask, carry_first, load, norm, reduce, select, blend, plus, addRow, BitVec.one_mul, $c:ident, addMod,
       BitVec.or_zero, BitVec.add_zero, BitVec.reduceSetWidth, low_add]
-    rfl))
+    rfl)))
 
-set_option hygiene false in
-local macro "prove_is_zero " e:ident n:num c:ident : tactic => `(tactic| (
-  obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := hp
-  simp only [Returns, read_pc, read_err, $e:ident, h_s0_program, BitVec.ofNat_eq_ofNat] at hx h_s0_pc h_s0_err ⊢
+local macro "prove_is_zero " hp:ident hx:ident e:ident n:num c:ident : tactic => `(tactic| (
+  obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := $hp
+  simp only [Returns, read_pc, read_err, $e:ident, h_s0_program, BitVec.ofNat_eq_ofNat] at $hx:ident h_s0_pc h_s0_err ⊢
   sym_n $n:num
   refine ⟨by sym_regs [volatile], ?_⟩
-  mem_simp [ldp_lo hx, ldp_lo_a hx, ldp_hi hx, ldp_hi_a hx, BitVec.reduceAdd, BitVec.not_not, high_word, cset_zero]
+  mem_simp [ldp_lo $hx:ident, ldp_lo_a $hx:ident, ldp_hi $hx:ident, ldp_hi_a $hx:ident,
+    BitVec.reduceAdd, BitVec.not_not, high_word, cset_zero]
   simp only [load, norm, reduce, select, blend, plus, addRow, BitVec.one_mul, $c:ident, zeroBit, BitVec.or_zero,
     BitVec.reduceSetWidth, BitVec.add_zero, BitVec.or_assoc]; rfl))
 
@@ -535,13 +532,13 @@ theorem r4s_fe_normalize_correct (s0 sf : ArmState)
     (hp : WritePre text_program entry_r4s_fe_normalize 1 16 s0) (h_run : sf = run 47 s0) :
     WordResult s0 sf 1 16 (feNorm (arg s0 0)) (SecpJet.eval .feNormalize (SecpJet.write (arg s0 0))) :=
   word_result (z := norm CP (load (r (.GPR 0) s0) s0.mem))
-    (by prove_norm entry_r4s_fe_normalize 47 CP) (norm_val cp_val p_large _) (by simp only [SecpJet.eval, read_arg])
+    (by prove_norm hp entry_r4s_fe_normalize 47 CP) (norm_val cp_val p_large _) (by simp only [SecpJet.eval, read_arg])
 
 theorem r4s_fe_negate_correct (s0 sf : ArmState)
     (hp : WritePre text_program entry_r4s_fe_negate 1 32 s0) (h_run : sf = run 109 s0) :
     WordResult s0 sf 1 32 (feNeg (arg s0 0)) (SecpJet.eval .feNegate (SecpJet.write (arg s0 0))) :=
   word_result (z := negate P (norm CP (load (r (.GPR 0) s0) s0.mem)))
-    (by prove_neg entry_r4s_fe_negate 109 P CP)
+    (by prove_neg hp entry_r4s_fe_negate 109 P CP)
     (neg_val cp_val p_large (p := P) (by decide +kernel) _) (by simp only [SecpJet.eval, read_arg])
 
 theorem r4s_fe_add_correct (s0 sf : ArmState)
@@ -550,14 +547,14 @@ theorem r4s_fe_add_correct (s0 sf : ArmState)
     WordResult s0 sf 2 160 (feAdd (arg s0 0) (arg s0 1))
       (SecpJet.eval .feAdd (SecpJet.write (arg s0 0), SecpJet.write (arg s0 1))) :=
   word_result (z := addMod CP (load (r (.GPR 0) s0) s0.mem) (load (r (.GPR 1) s0) s0.mem))
-    (by prove_add entry_r4s_fe_add 171 CP [BitVec.reduceAdd]) (addMod_val cp_val p_large _ _) (by simp only [SecpJet.eval, read_arg])
+    (by prove_add hp hy entry_r4s_fe_add 171 CP) (addMod_val cp_val p_large _ _) (by simp only [SecpJet.eval, read_arg])
 
 theorem r4s_fe_is_zero_correct (s0 sf : ArmState)
     (hp : Entry text_program entry_r4s_fe_is_zero s0)
     (hx : mem_legal' (r (.GPR 0) s0) 32) (h_run : sf = run 50 s0) :
     BitResult s0 sf (feIsZero (arg s0 0)) (SecpJet.eval .feIsZero (SecpJet.write (arg s0 0))) :=
   bit_result (z := zeroBit (norm CP (load (r (.GPR 0) s0) s0.mem)))
-    (by prove_is_zero entry_r4s_fe_is_zero 50 CP)
+    (by prove_is_zero hp hx entry_r4s_fe_is_zero 50 CP)
     (by rw [zeroBit_val, norm_val cp_val p_large]; rfl) (by simp only [SecpJet.eval, read_arg])
 
 theorem r4s_fe_is_odd_correct (s0 sf : ArmState)
@@ -580,13 +577,13 @@ theorem r4s_scalar_normalize_correct (s0 sf : ArmState)
     (hp : WritePre scalar_normalize_program entry_r4s_scalar_normalize 1 16 s0) (h_run : sf = run 58 s0) :
     WordResult s0 sf 1 16 (scNorm (arg s0 0)) (SecpJet.eval .scalarNormalize (SecpJet.write (arg s0 0))) :=
   word_result (z := norm CN (load (r (.GPR 0) s0) s0.mem))
-    (by prove_norm entry_r4s_scalar_normalize 58 CN) (norm_val cn_val n_large _) (by simp only [SecpJet.eval, read_arg])
+    (by prove_norm hp entry_r4s_scalar_normalize 58 CN) (norm_val cn_val n_large _) (by simp only [SecpJet.eval, read_arg])
 
 theorem r4s_scalar_negate_correct (s0 sf : ArmState)
     (hp : WritePre scalar_negate_program entry_r4s_scalar_negate 1 32 s0) (h_run : sf = run 127 s0) :
     WordResult s0 sf 1 32 (scNeg (arg s0 0)) (SecpJet.eval .scalarNegate (SecpJet.write (arg s0 0))) :=
   word_result (z := negate N (norm CN (load (r (.GPR 0) s0) s0.mem)))
-    (by prove_neg entry_r4s_scalar_negate 127 N CN)
+    (by prove_neg hp entry_r4s_scalar_negate 127 N CN)
     (neg_val cn_val n_large (p := N) (by decide +kernel) _) (by simp only [SecpJet.eval, read_arg])
 
 theorem r4s_scalar_add_correct (s0 sf : ArmState)
@@ -595,7 +592,7 @@ theorem r4s_scalar_add_correct (s0 sf : ArmState)
     WordResult s0 sf 2 176 (scAdd (arg s0 0) (arg s0 1))
       (SecpJet.eval .scalarAdd (SecpJet.write (arg s0 0), SecpJet.write (arg s0 1))) :=
   word_result (z := addMod CN (load (r (.GPR 0) s0) s0.mem) (load (r (.GPR 1) s0) s0.mem))
-    (by prove_add entry_r4s_scalar_add 196 CN [stack_lo ho.ha, stack_hi ho.ha, BitVec.reduceAdd]) (addMod_val cn_val n_large _ _)
+    (by prove_add hp hy entry_r4s_scalar_add 196 CN) (addMod_val cn_val n_large _ _)
     (by simp only [SecpJet.eval, read_arg])
 
 theorem r4s_scalar_is_zero_correct (s0 sf : ArmState)
@@ -603,7 +600,7 @@ theorem r4s_scalar_is_zero_correct (s0 sf : ArmState)
     (hx : mem_legal' (r (.GPR 0) s0) 32) (h_run : sf = run 61 s0) :
     BitResult s0 sf (scIsZero (arg s0 0)) (SecpJet.eval .scalarIsZero (SecpJet.write (arg s0 0))) :=
   bit_result (z := zeroBit (norm CN (load (r (.GPR 0) s0) s0.mem)))
-    (by prove_is_zero entry_r4s_scalar_is_zero 61 CN)
+    (by prove_is_zero hp hx entry_r4s_scalar_is_zero 61 CN)
     (by rw [zeroBit_val, norm_val cn_val n_large]; rfl) (by simp only [SecpJet.eval, read_arg])
 
 end

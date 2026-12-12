@@ -1,4 +1,3 @@
-import Arm.Syntax
 import SimplicityCore.Spec.SHA256
 import SimplicityBin.Abi
 import SimplicityBin.Program.Sha256
@@ -43,14 +42,11 @@ theorem extr_self_eq_rotateRight (x : BitVec 32) (n : Nat) (h : n < 32) :
   · simp [h1, show i < 32 - n by omega]
   · simp only [h1, show ¬ i < 32 - n by omega, ite_false]; congr 1; omega
 
-set_option hygiene false in
-local macro "prove_leaf " e:ident n:num tac:tactic : tactic => `(tactic| (
-  obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := h_entry
-  simp_all only [state_simp_rules, $e:ident, -h_run]
-  sym_n $n:num
-  repeat' apply And.intro
-  · $tac:tactic
-  · sym_regs))
+local macro "prove_leaf " he:ident hr:ident e:ident n:num tac:tactic : tactic => `(tactic| (
+  step_leaf $he $hr $e $n
+  refine ⟨?value, ?regs⟩
+  case value => $tac:tactic
+  case regs => sym_regs))
 
 theorem ch_machine_code_correct (s0 sf : ArmState)
     (h_entry : Entry ch_program entry_r4s_sha256_ch s0) (h_run : sf = run 4 s0) :
@@ -59,7 +55,7 @@ theorem ch_machine_code_correct (s0 sf : ArmState)
     read_pc sf = r (.GPR 30) s0 ∧
     REGS_UNCHANGED_EXCEPT [.GPR 0, .GPR 8, .GPR 9, .PC] (sf, s0) ∧
     MEM_UNCHANGED_EXCEPT [] (sf, s0) := by
-  prove_leaf entry_r4s_sha256_ch 4 (exact ch_bits _ _ _)
+  prove_leaf h_entry h_run entry_r4s_sha256_ch 4 (exact ch_bits _ _ _)
 
 theorem maj_machine_code_correct (s0 sf : ArmState)
     (h_entry : Entry maj_program entry_r4s_sha256_maj s0) (h_run : sf = run 5 s0) :
@@ -68,14 +64,14 @@ theorem maj_machine_code_correct (s0 sf : ArmState)
     read_pc sf = r (.GPR 30) s0 ∧
     REGS_UNCHANGED_EXCEPT [.GPR 0, .GPR 8, .GPR 9, .PC] (sf, s0) ∧
     MEM_UNCHANGED_EXCEPT [] (sf, s0) := by
-  prove_leaf entry_r4s_sha256_maj 5 (exact maj_bits _ _ _)
+  prove_leaf h_entry h_run entry_r4s_sha256_maj 5 (exact maj_bits _ _ _)
 
 theorem bsig0_machine_code_correct (s0 sf : ArmState)
     (h_entry : Entry bsig0_program entry_r4s_sha256_bsig0 s0) (h_run : sf = run 4 s0) :
     read_err sf = .None ∧ r (.GPR 0) sf = setWidth 64 (SHA256.bsig0 (w32 0 s0)) ∧
     read_pc sf = r (.GPR 30) s0 ∧ REGS_UNCHANGED_EXCEPT [.GPR 0, .GPR 8, .PC] (sf, s0) ∧
     MEM_UNCHANGED_EXCEPT [] (sf, s0) := by
-  prove_leaf entry_r4s_sha256_bsig0 4
+  prove_leaf h_entry h_run entry_r4s_sha256_bsig0 4
     (simp only [SHA256.bsig0, SHA256.rotr, BitVec.setWidth_xor, extr_self_eq_rotateRight _ 2 (by decide)])
 
 theorem bsig1_machine_code_correct (s0 sf : ArmState)
@@ -83,7 +79,7 @@ theorem bsig1_machine_code_correct (s0 sf : ArmState)
     read_err sf = .None ∧ r (.GPR 0) sf = setWidth 64 (SHA256.bsig1 (w32 0 s0)) ∧
     read_pc sf = r (.GPR 30) s0 ∧ REGS_UNCHANGED_EXCEPT [.GPR 0, .GPR 8, .PC] (sf, s0) ∧
     MEM_UNCHANGED_EXCEPT [] (sf, s0) := by
-  prove_leaf entry_r4s_sha256_bsig1 4
+  prove_leaf h_entry h_run entry_r4s_sha256_bsig1 4
     (simp only [SHA256.bsig1, SHA256.rotr, BitVec.setWidth_xor, extr_self_eq_rotateRight _ 6 (by decide)])
 
 theorem ssig0_machine_code_correct (s0 sf : ArmState)
@@ -91,7 +87,7 @@ theorem ssig0_machine_code_correct (s0 sf : ArmState)
     read_err sf = .None ∧ r (.GPR 0) sf = setWidth 64 (SHA256.ssig0 (w32 0 s0)) ∧
     read_pc sf = r (.GPR 30) s0 ∧ REGS_UNCHANGED_EXCEPT [.GPR 0, .GPR 8, .PC] (sf, s0) ∧
     MEM_UNCHANGED_EXCEPT [] (sf, s0) := by
-  prove_leaf entry_r4s_sha256_ssig0 4
+  prove_leaf h_entry h_run entry_r4s_sha256_ssig0 4
     (simp only [SHA256.ssig0, SHA256.rotr, BitVec.setWidth_xor, extr_self_eq_rotateRight _ 7 (by decide)]; rfl)
 
 theorem ssig1_machine_code_correct (s0 sf : ArmState)
@@ -99,7 +95,7 @@ theorem ssig1_machine_code_correct (s0 sf : ArmState)
     read_err sf = .None ∧ r (.GPR 0) sf = setWidth 64 (SHA256.ssig1 (w32 0 s0)) ∧
     read_pc sf = r (.GPR 30) s0 ∧ REGS_UNCHANGED_EXCEPT [.GPR 0, .GPR 8, .PC] (sf, s0) ∧
     MEM_UNCHANGED_EXCEPT [] (sf, s0) := by
-  prove_leaf entry_r4s_sha256_ssig1 4
+  prove_leaf h_entry h_run entry_r4s_sha256_ssig1 4
     (simp only [SHA256.ssig1, SHA256.rotr, BitVec.setWidth_xor, extr_self_eq_rotateRight _ 17 (by decide)]; rfl)
 
 theorem ch_pre_satisfiable : ∃ s0, Entry ch_program entry_r4s_sha256_ch s0 := Entry.satisfiable _ _

@@ -1,4 +1,4 @@
-import SimplicityBin.CoreJets
+import SimplicityBin.Types
 import SimplicityCore.Spec.BitMachine
 import SimplicityCore.Spec.StaticAnalysis
 
@@ -11,8 +11,7 @@ and `r4s_total_cells`. Every path is a fixed instruction sequence stepped with t
 
 namespace SimplicityBin.BitMachinePrims
 
-open BitVec Simplicity Simplicity.StaticAnalysis SimplicityBin.Program.Sha256
-  SimplicityBin.Types SimplicityBin.CoreJets
+open BitVec Simplicity Simplicity.StaticAnalysis SimplicityBin.Program.Sha256 SimplicityBin.Types
 
 attribute [-state_simp_rules] read_mem_bytes_of_write_mem_bytes_same
   Memory.read_bytes_write_bytes_same
@@ -124,14 +123,14 @@ set_option maxRecDepth 100000
 
 /-! ## `r4s_get_bit` and `r4s_set_bit` -/
 
-set_option hygiene false in
-local macro "step_get_bit" "[" ls:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic|
-  step_range get_bit_program [0x10c08-0x10c40]
+local macro "step_get_bit " pc:ident pg:ident err:ident hr:ident
+    "[" ls:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic|
+  step_range get_bit_program [0x10c08-0x10c40] using $pc $pg $err at $hr
     [lsr3, cmp_hi, div8_toNat, $ls,*])
 
-set_option hygiene false in
-local macro "step_set_bit" "[" ls:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic|
-  step_range set_bit_program [0x10d68-0x10db4]
+local macro "step_set_bit " pc:ident pg:ident err:ident hr:ident
+    "[" ls:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic|
+  step_range set_bit_program [0x10d68-0x10db4] using $pc $pg $err at $hr
     [lsr3, cmp_hi, div8_toNat, $ls,*])
 
 theorem r4s_get_bit_ok (s0 sf : ArmState) (h_entry : Entry get_bit_program entry_r4s_get_bit s0)
@@ -153,7 +152,7 @@ theorem r4s_get_bit_ok (s0 sf : ArmState) (h_entry : Entry get_bit_program entry
     MEM_UNCHANGED_EXCEPT [(r (.GPR 3#5) s0, 4)] (sf, s0) := by
   obtain ⟨hpc, hprog, -, herr⟩ := h_entry
   simp only [read_pc, read_err, entry_r4s_get_bit] at hpc herr; simp only [w32] at h_pos
-  step_get_bit [h_pos]
+  step_get_bit hpc hprog herr h_run [h_pos]
   rw (config := { transparency := .default }) [lsl0_eq] at h_run
   simp (config := {decide := true}) only [setWidth_setWidth_of_le, setWidth_and,
     BitVec.reduceSetWidth, BitVec.setWidth_eq, get_bit_val] at h_run
@@ -187,7 +186,7 @@ theorem r4s_get_bit_oob (s0 sf : ArmState) (h_entry : Entry get_bit_program entr
   simp only [read_pc, read_err, entry_r4s_get_bit] at hpc herr
   have hn : ¬ (setWidth 32 (r (.GPR 2#5) s0)).toNat / 8 < (r (.GPR 1#5) s0).toNat := by
     simp only [w32] at h_oob; omega
-  step_get_bit [hn]; subst h_run
+  step_get_bit hpc hprog herr h_run [hn]; subst h_run
   refine ⟨?_, ?_, ?_, by close_w_regs, fun _ _ => by simp only [read_mem_bytes_of_w]⟩
   all_goals simp (config := {decide := true}) only [state_simp_rules, herr]
 
@@ -211,7 +210,7 @@ theorem r4s_set_bit_ok (s0 sf : ArmState) (h_entry : Entry set_bit_program entry
     MEM_UNCHANGED_EXCEPT [(r (.GPR 0#5) s0 + BitVec.ofNat 64 ((w32 2#5 s0).toNat / 8), 1)] (sf, s0) := by
   obtain ⟨hpc, hprog, -, herr⟩ := h_entry
   simp only [read_pc, read_err, entry_r4s_set_bit] at hpc herr; simp only [w32] at h_pos ⊢
-  step_set_bit [h_pos]
+  step_set_bit hpc hprog herr h_run [h_pos]
   rw (config := { transparency := .default }) [lsl0_eq] at h_run
   simp (config := {decide := true}) only [setWidth_setWidth_of_le, setWidth_and,
     BitVec.reduceSetWidth, BitVec.setWidth_eq] at h_run
@@ -257,7 +256,7 @@ theorem r4s_set_bit_oob (s0 sf : ArmState) (h_entry : Entry set_bit_program entr
   simp only [read_pc, read_err, entry_r4s_set_bit] at hpc herr
   have hn : ¬ (setWidth 32 (r (.GPR 2#5) s0)).toNat / 8 < (r (.GPR 1#5) s0).toNat := by
     simp only [w32] at h_oob; omega
-  step_set_bit [hn]; subst h_run
+  step_set_bit hpc hprog herr h_run [hn]; subst h_run
   refine ⟨?_, ?_, ?_, by close_w_regs, fun _ _ => by simp only [read_mem_bytes_of_w]⟩
   all_goals simp (config := {decide := true}) only [state_simp_rules, herr]
 
@@ -276,7 +275,7 @@ theorem r4s_is_consensus_cost_valid_correct (s0 sf : ArmState)
     ∀ n a, read_mem_bytes n a sf = read_mem_bytes n a s0 := by
   obtain ⟨hpc, hprog, -, herr⟩ := h_entry
   simp only [read_pc, read_err, entry_r4s_is_consensus_cost_valid] at hpc herr
-  step_range is_consensus_cost_valid_program [0x10c44-0x10c54]
+  step_range is_consensus_cost_valid_program [0x10c44-0x10c54] using hpc hprog herr at h_run
     [BitVec.reduceSetWidth, BitVec.reduceAnd, BitVec.reduceOr, BitVec.reduceNot,
       cost_bits]
   have hx0 : r (.GPR 0#5) sf = (if (w32 0#5 s0).toNat ≤ 4000050000 then 1#64 else 0#64) := by
@@ -295,9 +294,9 @@ theorem r4s_is_consensus_cost_valid_correct (s0 sf : ArmState)
 /-- `b.extra_frames` of the `NodeBounds` at `b` (`#[repr(C)]`, offset 4). -/
 def extraFramesAt (b : BitVec 64) (s : ArmState) : BitVec 32 := read_mem_bytes 4 (b + 4#64) s
 
-set_option hygiene false in
-local macro "step_frames" "[" ls:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic|
-  step_range total_frames_program [0x10dec-0x10e0c]
+local macro "step_frames " pc:ident pg:ident err:ident hr:ident
+    "[" ls:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic|
+  step_range total_frames_program [0x10dec-0x10e0c] using $pc $pg $err at $hr
     [sw32_sw64, cmn3_hi, $ls,*])
 
 theorem r4s_total_frames_ok (s0 sf : ArmState)
@@ -314,7 +313,7 @@ theorem r4s_total_frames_ok (s0 sf : ArmState)
   obtain ⟨hpc, hprog, -, herr⟩ := h_entry
   simp only [read_pc, read_err, entry_r4s_total_frames] at hpc herr; simp only [extraFramesAt] at h_ok ⊢
   have hn : ¬ 4294967293 < (read_mem_bytes 4 (r (.GPR 0#5) s0 + 4#64) s0).toNat := by omega
-  step_frames [hn]
+  step_frames hpc hprog herr h_run [hn]
   have hout : (read_mem_bytes 4 (r (.GPR 1#5) s0) sf).toNat =
       (read_mem_bytes 4 (r (.GPR 0#5) s0 + 4#64) s0).toNat + 2 := by
     rw [h_run]; simp only [read_mem_bytes_of_w, read_mem_bytes_write_mem_bytes_self (by decide : 4 ≤ 2 ^ 64),
@@ -338,7 +337,7 @@ theorem r4s_total_frames_overflow (s0 sf : ArmState)
     ∀ n a, read_mem_bytes n a sf = read_mem_bytes n a s0 := by
   obtain ⟨hpc, hprog, -, herr⟩ := h_entry
   simp only [read_pc, read_err, entry_r4s_total_frames] at hpc herr; simp only [extraFramesAt] at h_ovf ⊢
-  step_frames [h_ovf]; subst h_run
+  step_frames hpc hprog herr h_run [h_ovf]; subst h_run
   refine ⟨?_, ?_, fun t ht => by rw [totalFrames, ioExtraFrames, ← ht]; omega, ?_,
     by close_w_regs, fun _ _ => by simp only [read_mem_bytes_of_w]⟩
   all_goals simp (config := {decide := true}) only [state_simp_rules, herr]
@@ -425,44 +424,22 @@ private theorem invalid_tgt_code :
       (512#64 ||| 1#64))).rotateRight 8) &&& 4278190335#64 &&& 255#64 = 2#64 := by
   decide +kernel
 
-set_option hygiene false in
-local macro "step_cells" "[" ls:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic|
-  step_range text_program [0x10db8-0x10ec8]
+local macro "step_cells " pre:ident hr:ident "[" ls:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic|
+  (obtain ⟨hpc, hprog, hsp, herr⟩ := ($pre).toEntry
+   simp only [read_pc, read_err, entry_r4s_total_cells] at hpc herr
+   have hal := sp_aligned_add hsp 18446744073709551600#64 (by decide)
+   step_range text_program [0x10db8-0x10ec8] using hpc hprog herr at $hr
     [cmp_hi, cmp_imm_hi _ 4294967293#32 2 (by decide), sw32_sw64, toNat_sw64,
       sw64_lsl4, adds_c, CheckSPAlignment_w_different_eq, CheckSPAlignment_write_mem_bytes_eq,
       CheckSPAlignment_of_w_sp, BitVec.reduceOr, pack_ok, pack_ok_tag, pack_err, ovf_tag, ovf_code,
       cells_oob_code, invalid_src_code, invalid_tgt_code,
-      hsp, hal, $ls,*])
+      hsp, hal, $ls,*]))
 
-set_option hygiene false in
-local macro "cells_err_exit" : tactic => `(tactic| (subst h_run; stack_err_exit))
-
-set_option hygiene false in
-local macro "cells_setup" : tactic => `(tactic| (
-  obtain ⟨⟨hpc, hprog, hsp, herr⟩, h_arena, h_node, h_bounds, hout⟩ := h_pre
-  simp only [read_pc, read_err, entry_r4s_total_cells] at hpc herr
-  rw [sub16] at h_arena h_node h_bounds hout
-  have hal := sp_aligned_add hsp 18446744073709551600#64 (by decide)
-  have hsp' := sp_restore (r (.GPR 31#5) s0)))
-
-set_option hygiene false in
-local macro "cells_typed_setup" : tactic => `(tactic| (
-  cells_setup
-  have h_arena := h_arena h_len
-  have hlA := h_src.lt; have hlB := h_tgt.lt; have htA := h_src.tag_le; have htB := h_tgt.tag_le
-  have hwA := h_src.width; have hwB := h_tgt.width; have hbA := h_src.bitSize_lt; have hbB := h_tgt.bitSize_lt
-  generalize hS : nodeSrc (r (.GPR 3#5) s0) s0 = sv at hlA htA hwA
-  generalize hT : nodeTgt (r (.GPR 3#5) s0) s0 = tv at hlB htB hwB
-  simp only [nodeSrc, nodeTgt, tyTag, tyWidth, entryAddr] at hS hT htA htB hwA hwB
-  have hlen : ¬ (r (.GPR 1#5) s0).toNat < (r (.GPR 2#5) s0).toNat := by omega
-  have htA' := Nat.not_lt.mpr htA; have htB' := Nat.not_lt.mpr htB
-  have sS := sub_sep h_node 12 4 (by decide); have sT := sub_sep h_node 16 4 (by decide)
-  have sE := sub_sep0 h_bounds 4 (by decide)
-  have sAt := entry_sep h_arena hlA; have sBt := entry_sep h_arena hlB
-  have sAw := field_sep h_arena hlA 12 (by decide); have sBw := field_sep h_arena hlB 12 (by decide)
-  have hA' := congrArg BitVec.toNat hwA; have hB' := congrArg BitVec.toNat hwB
-  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hbA] at hA'
-  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hbB] at hB'))
+local macro "cells_err_exit " s:ident pre:ident hr:ident : tactic => `(tactic| (
+  have hout := ($pre).out
+  rw [sub16] at hout
+  subst $hr:ident
+  stack_err_exit $s $pre hout))
 
 -- The two carry tests run in target/source order, then add the extra cells.
 private theorem carries (x y z : BitVec 32) {a b : Nat} (hx : x.toNat = a) (hy : y.toNat = b) :
@@ -470,10 +447,29 @@ private theorem carries (x y z : BitVec 32) {a b : Nat} (hx : x.toNat = a) (hy :
     (¬ 2 ^ 32 ≤ a + b → (2 ^ 32 ≤ z.toNat + (y + x).toNat ↔ 2 ^ 32 ≤ a + b + z.toNat)) := by
   rw [BitVec.toNat_add]; omega
 
-set_option hygiene false in
-local macro "step_typed" "[" ls:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic|
-  step_cells [rd_wr_sep sS, rd_wr_sep sT, rd_wr_sep sE, rd_wr_sep sAt, rd_wr_sep sBt,
-    rd_wr_sep sAw, rd_wr_sep sBw, hlen, hS, hT, hlA, hlB, htA', htB', $ls,*])
+local macro "step_typed " s:ident pre:ident len:ident src:ident tgt:ident hr:ident
+    "with" ha:ident hb:ident carry:ident "[" ls:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic| (
+  have h_arena := ($pre).arena $len
+  have h_node := ($pre).node
+  have h_bounds := ($pre).bounds
+  rw [sub16] at h_arena h_node h_bounds
+  have hlA := ($src).lt; have hlB := ($tgt).lt; have htA := ($src).tag_le; have htB := ($tgt).tag_le
+  have hwA := ($src).width; have hwB := ($tgt).width; have hbA := ($src).bitSize_lt; have hbB := ($tgt).bitSize_lt
+  generalize hS : nodeSrc (r (.GPR 3#5) $s) $s = sv at hlA htA hwA
+  generalize hT : nodeTgt (r (.GPR 3#5) $s) $s = tv at hlB htB hwB
+  simp only [nodeSrc, nodeTgt, tyTag, tyWidth, entryAddr] at hS hT htA htB hwA hwB
+  have hlen : ¬ (r (.GPR 1#5) $s).toNat < (r (.GPR 2#5) $s).toNat := by omega
+  have htA' := Nat.not_lt.mpr htA; have htB' := Nat.not_lt.mpr htB
+  have sS := sub_sep h_node 12 4 (by decide); have sT := sub_sep h_node 16 4 (by decide)
+  have sE := sub_sep0 h_bounds 4 (by decide)
+  have sAt := entry_sep h_arena hlA; have sBt := entry_sep h_arena hlB
+  have sAw := field_sep h_arena hlA 12 (by decide); have sBw := field_sep h_arena hlB 12 (by decide)
+  have $ha:ident := congrArg BitVec.toNat hwA; have $hb:ident := congrArg BitVec.toNat hwB
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hbA] at $ha:ident
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hbB] at $hb:ident
+  have $carry:ident := carries _ _ (read_mem_bytes 4 (r (.GPR 4#5) $s) $s) $ha $hb
+  step_cells $pre $hr [rd_wr_sep sS, rd_wr_sep sT, rd_wr_sep sE, rd_wr_sep sAt, rd_wr_sep sBt,
+    rd_wr_sep sAw, rd_wr_sep sBw, hlen, hS, hT, hlA, hlB, htA', htB', $ls,*]))
 
 theorem r4s_total_cells_ok (s0 sf : ArmState) (A B : Ty) (h_pre : TotalCellsPre s0)
     (h_len : (r (.GPR 2#5) s0).toNat ≤ (r (.GPR 1#5) s0).toNat)
@@ -488,22 +484,23 @@ theorem r4s_total_cells_ok (s0 sf : ArmState) (A B : Ty) (h_pre : TotalCellsPre 
       (extraCellsAt (r (.GPR 4#5) s0) s0).toNat = extraCells t →
       (read_mem_bytes 4 (r (.GPR 5#5) s0) sf).toNat = totalCells t) ∧
     MEM_UNCHANGED_EXCEPT [(r (.GPR 5#5) s0, 4), (r (.GPR 31#5) s0 - 16#64, 16)] (sf, s0) := by
-  cells_typed_setup
   simp only [extraCellsAt] at h_fit ⊢
-  have sO := hout.symm
-  have h := carries _ _ (read_mem_bytes 4 (r (.GPR 4#5) s0) s0) hA' hB'
+  have sO := h_pre.out.symm; rw [sub16] at sO
   have h1 : ¬ 2 ^ 32 ≤ A.bitSize + B.bitSize := by omega
-  step_typed [rd_wr_sep sO, h.1, h.2 h1, h1, Nat.not_le.mpr h_fit]
+  step_typed s0 h_pre h_len h_src h_tgt h_run with hA' hB' h [rd_wr_sep sO, h.1, h.2 h1, h1, Nat.not_le.mpr h_fit]
   have hval : (read_mem_bytes 4 (r (.GPR 5#5) s0) sf).toNat =
       A.bitSize + B.bitSize + (read_mem_bytes 4 (r (.GPR 4#5) s0) s0).toNat := by
     rw [h_run]; simp (config := {decide := true}) only [state_simp_rules, pack_ok_val]
     rw [BitVec.toNat_add, BitVec.toNat_add, hA', hB']; omega
   refine ⟨⟨?_, ?_, ?_, ?sp, ?regs⟩, ?_, hval, fun t ht => by rw [hval, ht, totalCells], ?mem⟩
-  all_goals subst h_run
+  all_goals
+    subst h_run
+    obtain ⟨_, hprog, hsp, herr⟩ := h_pre.toEntry
+    simp only [read_err] at herr
   case regs => stack_regs
   case sp =>
     refine CheckSPAlignment_of_r_sp_eq ?_ hsp
-    simp (config := {decide := true}) only [state_simp_rules, hsp']
+    simp (config := {decide := true}) only [state_simp_rules, sp_restore]
   case mem =>
     intro n a hsep
     have h1 : mem_separate' a n (r (.GPR 5#5) s0) 4 := hsep.get 0 1
@@ -516,9 +513,8 @@ theorem r4s_total_cells_oob (s0 sf : ArmState) (h_pre : TotalCellsPre s0)
     TotalCellsPost s0 sf ∧ r (.GPR 0#5) sf = 1#64 ∧
     read_mem_bytes 4 (r (.GPR 5#5) s0) sf = read_mem_bytes 4 (r (.GPR 5#5) s0) s0 ∧
     MEM_UNCHANGED_EXCEPT [(r (.GPR 31#5) s0 - 16#64, 16)] (sf, s0) := by
-  cells_setup
-  step_cells [h_oob]
-  cells_err_exit
+  step_cells h_pre h_run [h_oob]
+  cells_err_exit s0 h_pre h_run
 
 theorem r4s_total_cells_overflow (s0 sf : ArmState) (A B : Ty) (h_pre : TotalCellsPre s0)
     (h_len : (r (.GPR 2#5) s0).toNat ≤ (r (.GPR 1#5) s0).toNat)
@@ -532,12 +528,10 @@ theorem r4s_total_cells_overflow (s0 sf : ArmState) (A B : Ty) (h_pre : TotalCel
     read_mem_bytes 4 (r (.GPR 5#5) s0) sf = read_mem_bytes 4 (r (.GPR 5#5) s0) s0 ∧
     MEM_UNCHANGED_EXCEPT [(r (.GPR 31#5) s0 - 16#64, 16)] (sf, s0) := by
   refine ⟨fun t ht => by rw [totalCells, ← ht]; exact h_ovf, ?_⟩
-  cells_typed_setup
   simp only [extraCellsAt] at h_ovf ⊢
-  have h := carries _ _ (read_mem_bytes 4 (r (.GPR 4#5) s0) s0) hA' hB'
   split at h_run <;> rename_i h1
-  · step_typed [h.1, h1]; cells_err_exit
-  · step_typed [h.1, h.2 h1, h1, h_ovf]; cells_err_exit
+  · step_typed s0 h_pre h_len h_src h_tgt h_run with hA' hB' h [h.1, h1]; cells_err_exit s0 h_pre h_run
+  · step_typed s0 h_pre h_len h_src h_tgt h_run with hA' hB' h [h.1, h.2 h1, h1, h_ovf]; cells_err_exit s0 h_pre h_run
 
 /-- `total_cells` checks each index before reading its tag, source before target. -/
 def InvalidType (s : ArmState) (steps : Nat) : Prop :=
@@ -556,8 +550,10 @@ theorem r4s_total_cells_invalid_type (s0 sf : ArmState) (steps : Nat) (h_pre : T
     TotalCellsPost s0 sf ∧ r (.GPR 0#5) sf = 2#64 ∧
     read_mem_bytes 4 (r (.GPR 5#5) s0) sf = read_mem_bytes 4 (r (.GPR 5#5) s0) s0 ∧
     MEM_UNCHANGED_EXCEPT [(r (.GPR 31#5) s0 - 16#64, 16)] (sf, s0) := by
-  cells_setup
-  have h_arena := h_arena h_len; have hlen := Nat.not_lt.mpr h_len
+  have h_arena := h_pre.arena h_len
+  have h_node := h_pre.node
+  rw [sub16] at h_arena h_node
+  have hlen := Nat.not_lt.mpr h_len
   have sS := sub_sep h_node 12 4 (by decide); have sT := sub_sep h_node 16 4 (by decide)
   unfold InvalidType at h_bad
   generalize hS : nodeSrc (r (.GPR 3#5) s0) s0 = sv at h_bad
@@ -565,17 +561,17 @@ theorem r4s_total_cells_invalid_type (s0 sf : ArmState) (steps : Nat) (h_pre : T
   simp only [nodeSrc, nodeTgt, tyTag, entryAddr] at hS hT h_bad
   rcases h_bad with ⟨rfl, houtS⟩ | ⟨hinS, hrest⟩
   · have hbad := Nat.not_lt.mpr houtS
-    step_cells [rd_wr_sep sS, hlen, hS, hbad]; cells_err_exit
+    step_cells h_pre h_run [rd_wr_sep sS, hlen, hS, hbad]; cells_err_exit s0 h_pre h_run
   have sAt := entry_sep h_arena hinS
   rcases hrest with ⟨rfl, hbad⟩ | ⟨htag, hrest⟩
-  · step_cells [rd_wr_sep sS, rd_wr_sep sAt, hlen, hS, hinS, hbad]; cells_err_exit
+  · step_cells h_pre h_run [rd_wr_sep sS, rd_wr_sep sAt, hlen, hS, hinS, hbad]; cells_err_exit s0 h_pre h_run
   have htagS := Nat.not_lt.mpr htag
   rcases hrest with ⟨rfl, houtT⟩ | ⟨rfl, hinT, hbad⟩
   · have hbad := Nat.not_lt.mpr houtT
-    step_cells [rd_wr_sep sS, rd_wr_sep sAt, rd_wr_sep sT, hlen, hS, hT, hinS, htagS, hbad]; cells_err_exit
+    step_cells h_pre h_run [rd_wr_sep sS, rd_wr_sep sAt, rd_wr_sep sT, hlen, hS, hT, hinS, htagS, hbad]; cells_err_exit s0 h_pre h_run
   · have sBt := entry_sep h_arena hinT
-    step_cells [rd_wr_sep sS, rd_wr_sep sAt, rd_wr_sep sT, rd_wr_sep sBt, hlen, hS, hT, hinS, htagS, hinT, hbad]
-    cells_err_exit
+    step_cells h_pre h_run [rd_wr_sep sS, rd_wr_sep sAt, rd_wr_sep sT, rd_wr_sep sBt, hlen, hS, hT, hinS, htagS, hinT, hbad]
+    cells_err_exit s0 h_pre h_run
 
 end
 

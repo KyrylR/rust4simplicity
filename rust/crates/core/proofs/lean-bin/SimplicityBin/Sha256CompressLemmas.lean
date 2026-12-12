@@ -104,13 +104,7 @@ theorem idx_add32 (t c : Nat) (ht : t < 64) (hc : c < 16) :
   rw [and15_lsl2]; congr 3
   simp only [BitVec.toNat_setWidth, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.reducePow]; omega
 
-theorem cmp_z (n c : Nat) (y : BitVec 64) (hy : y.toNat + c + 1 = 2 ^ 64) (hn : n ≤ c) :
-    (AddWithCarry (BitVec.ofNat 64 n) y 1#1).snd.z = if n = c then 1#1 else 0#1 := by
-  have hy' := y.isLt
-  rw [awc_z, BitVec.toNat_ofNat, show (1#1).toNat = 1 by rfl, Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega)]
-  split <;> split <;> first | rfl | omega
-
-/-! ## Instruction bridges and multi-byte reads -/
+/-! ## Instruction bridges -/
 
 theorem ssig0_32 (x : BitVec 32) :
     extractLsb' 7 32 (x ++ x) ^^^ x.rotateRight 18 ^^^ x.ushiftRight 3 = SHA256.ssig0 x := by
@@ -137,38 +131,6 @@ theorem rev_gather (b0 b1 b2 b3 : BitVec 8) (h₀ h₁ h₂ h₃ h₄) :
         decide_false, Bool.true_and, Bool.false_and, Bool.and_true, Bool.and_false, Bool.not_true,
         Bool.not_false, Bool.or_false, Bool.false_or, ite_true, ite_false, Nat.zero_add,
         BitVec.getLsbD_of_ge]
-
-abbrev extractLsb'_append_lo64 (hi lo : BitVec 64) := extractLsb'_append_lo hi lo
-abbrev extractLsb'_append_hi64 (hi lo : BitVec 64) := extractLsb'_append_hi hi lo
-
-private theorem getLsbD_mem_congr (m : Memory) {x y : BitVec 64} {i j : Nat} (hxy : x = y)
-    (hij : i = j) : (m x).getLsbD i = (m y).getLsbD j := by
-  subst hxy hij; rfl
-
-theorem read_bytes_4 (m : Memory) (a : BitVec 64) :
-    Memory.read_bytes 4 a m =
-      Memory.read (a + 3#64) m ++ Memory.read (a + 2#64) m ++ Memory.read (a + 1#64) m ++
-        Memory.read a m := by
-  apply BitVec.eq_of_getLsbD_eq; intro i hi
-  simp only [BitVec.getLsbD_append, Memory.getLsbD_read_bytes (show 4 ≤ 2 ^ 64 by decide),
-    Memory.getLsbD_read, Nat.reduceMul]
-  repeat' split
-  all_goals try simp (disch := omega) only [decide_eq_true, Bool.true_and]
-  all_goals exact getLsbD_mem_congr m (by bv_omega) (by omega)
-
-theorem read_bytes_32 (m : Memory) (a : BitVec 64) (h : mem_legal' a 32) :
-    Memory.read_bytes 32 a m =
-      Memory.read_bytes 4 (a + 28#64) m ++ Memory.read_bytes 4 (a + 24#64) m ++
-        Memory.read_bytes 4 (a + 20#64) m ++ Memory.read_bytes 4 (a + 16#64) m ++
-        Memory.read_bytes 4 (a + 12#64) m ++ Memory.read_bytes 4 (a + 8#64) m ++
-        Memory.read_bytes 4 (a + 4#64) m ++ Memory.read_bytes 4 a m := by
-  have ha := h.omega_def
-  apply BitVec.eq_of_getLsbD_eq; intro i hi
-  simp only [BitVec.getLsbD_append, Memory.getLsbD_read_bytes (show 32 ≤ 2 ^ 64 by decide),
-    Memory.getLsbD_read_bytes (show 4 ≤ 2 ^ 64 by decide), Nat.reduceMul]
-  repeat' split
-  all_goals try simp (disch := omega) only [decide_eq_true, Bool.true_and]
-  all_goals exact getLsbD_mem_congr m (by bv_omega) (by omega)
 
 theorem rodata_words :
     ∀ t : Fin 64, rodata.getD (4 * t.val + 3) 0#8 ++ rodata.getD (4 * t.val + 2) 0#8 ++

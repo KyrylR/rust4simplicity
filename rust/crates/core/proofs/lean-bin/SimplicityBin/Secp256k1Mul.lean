@@ -8,7 +8,7 @@ the high part three times via `2^256 ≡ 2^32 + 977 (mod secpP)` and conditional
 namespace SimplicityBin.Secp256k1Mul
 
 open BitVec Simplicity SimplicityBin.Program.Sha256 SimplicityBin.Secp256k1Arith
-open SimplicityBin.CoreJets SimplicityBin.SHA256
+open SimplicityBin.SHA256
 
 set_option maxRecDepth 8192
 set_option maxHeartbeats 800000

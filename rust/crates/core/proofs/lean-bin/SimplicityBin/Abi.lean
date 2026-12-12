@@ -1,3 +1,4 @@
+import Arm.Syntax
 import Arm.Exec
 import Arm.Insts.Common
 import Arm.Memory.SeparateAutomation
@@ -86,6 +87,94 @@ theorem awc_z {n : Nat} (x z : BitVec n) (c : BitVec 1) :
     rw [BitVec.toNat_setWidth, awc_sum]
   simp only [AddWithCarry, make_pstate, BitVec.zero_eq, ← BitVec.toNat_inj, h1, BitVec.toNat_ofNat,
     Nat.zero_mod]
+
+/-! ## Flags of `cmp` and `subs` -/
+
+theorem awc64_c (x z : BitVec 64) :
+    (AddWithCarry x z 1#1).snd.c = if 2 ^ 64 ≤ x.toNat + z.toNat + 1 then 1#1 else 0#1 := awc_c x z 1#1
+
+theorem awc64_z (x z : BitVec 64) :
+    (AddWithCarry x z 1#1).snd.z = if (x.toNat + z.toNat + 1) % 2 ^ 64 = 0 then 1#1 else 0#1 := awc_z x z 1#1
+
+theorem awc32_c (x z : BitVec 32) :
+    (AddWithCarry x z 1#1).snd.c = if 2 ^ 32 ≤ x.toNat + z.toNat + 1 then 1#1 else 0#1 := awc_c x z 1#1
+
+theorem awc32_z (x z : BitVec 32) :
+    (AddWithCarry x z 1#1).snd.z = if (x.toNat + z.toNat + 1) % 2 ^ 32 = 0 then 1#1 else 0#1 := awc_z x z 1#1
+
+theorem cmp_z (n c : Nat) (y : BitVec 64) (hy : y.toNat + c + 1 = 2 ^ 64) (hn : n ≤ c) :
+    (AddWithCarry (BitVec.ofNat 64 n) y 1#1).snd.z = if n = c then 1#1 else 0#1 := by
+  have hy' := y.isLt
+  rw [awc_z, BitVec.toNat_ofNat, show (1#1).toNat = 1 by rfl, Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega)]
+  split <;> split <;> first | rfl | omega
+
+theorem cmp_hi (x y : BitVec 64) :
+    ((AddWithCarry x (~~~y) 1#1).snd.c = 1#1 ∧ (AddWithCarry x (~~~y) 1#1).snd.z = 0#1) ↔
+      y.toNat < x.toNat := by
+  have hx := x.isLt; have hy := y.isLt
+  rw [awc64_c, awc64_z, BitVec.toNat_not]; simp only [Nat.reducePow] at hx hy ⊢
+  constructor
+  · rintro ⟨hc, hz⟩
+    split at hc <;> split at hz <;> first | omega | exact absurd hc (by decide) | exact absurd hz (by decide)
+  · intro h; refine ⟨?_, ?_⟩ <;> split <;> first | rfl | omega
+
+theorem cmp_imm_hi (v z : BitVec 32) (c : Nat) (hz : z.toNat + c + 1 = 2 ^ 32) :
+    ((AddWithCarry v z 1#1).snd.c = 1#1 ∧ (AddWithCarry v z 1#1).snd.z = 0#1) ↔ c < v.toNat := by
+  have hv := v.isLt
+  rw [awc32_c, awc32_z]; simp only [Nat.reducePow] at hv hz ⊢
+  constructor
+  · rintro ⟨hc, hz'⟩
+    split at hc <;> split at hz' <;> first | omega | exact absurd hc (by decide) | exact absurd hz' (by decide)
+  · intro h; refine ⟨?_, ?_⟩ <;> split <;> first | rfl | omega
+
+theorem cmp_imm_eq (v z : BitVec 32) (c : Nat) (hz : z.toNat + c + 1 = 2 ^ 32) :
+    (AddWithCarry v z 1#1).snd.z = 1#1 ↔ v.toNat = c := by
+  have hv := v.isLt
+  rw [awc32_z]; simp only [Nat.reducePow] at hv hz ⊢
+  constructor
+  · intro h; split at h <;> first | omega | exact absurd h (by decide)
+  · intro h; split <;> first | rfl | omega
+
+theorem subs_c (a b : BitVec 32) : (AddWithCarry a (~~~b) 1#1).snd.c = 1#1 ↔ b.toNat ≤ a.toNat := by
+  have ha := a.isLt; have hb := b.isLt
+  rw [awc32_c, BitVec.toNat_not]; simp only [Nat.reducePow] at ha hb ⊢
+  constructor
+  · intro h; split at h <;> first | omega | exact absurd h (by decide)
+  · intro h; split <;> first | rfl | omega
+
+theorem awc32_c0 (x z : BitVec 32) :
+    (AddWithCarry x z 0#1).snd.c = if 2 ^ 32 ≤ x.toNat + z.toNat then 1#1 else 0#1 := by
+  simpa using awc_c x z 0#1
+
+theorem adds_c (x y : BitVec 32) :
+    (AddWithCarry x y 0#1).snd.c = 1#1 ↔ 2 ^ 32 ≤ x.toNat + y.toNat := by
+  rw [awc32_c0]; split <;> rename_i h
+  · simp only [h]
+  · simp only [h, iff_false]; decide
+
+theorem cmp_zero (v : BitVec 32) : (AddWithCarry v 4294967295#32 1#1).snd.z = 1#1 ↔ v = 0#32 := by
+  rw [cmp_imm_eq v 4294967295#32 0 (by decide), ← BitVec.toNat_inj, BitVec.toNat_ofNat]
+
+/-! ## Moves, shifts and masks -/
+
+theorem sw32_sw64 (v : BitVec 32) : setWidth 32 (setWidth 64 v) = v := by
+  apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_setWidth, Nat.reducePow]; omega
+
+theorem toNat_sw64 (v : BitVec 32) : (setWidth 64 v).toNat = v.toNat := by
+  have := v.isLt; simp only [BitVec.toNat_setWidth, Nat.reducePow] at this ⊢; omega
+
+theorem sw64_lsl4 (v : BitVec 32) : setWidth 64 v <<< 4 = BitVec.ofNat 64 (16 * v.toNat) := by
+  have := v.isLt; apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_shiftLeft, BitVec.toNat_setWidth, BitVec.toNat_ofNat, Nat.shiftLeft_eq,
+    Nat.reducePow] at this ⊢; omega
+
+theorem mask_hi32 : (18446744069414584320#64) = allOnes 64 <<< 32 := by decide +kernel
+theorem mask_all : (18446744073709551615#64) = allOnes 64 := by decide +kernel
+theorem mask_lo32 : (4294967295#64) = allOnes 64 >>> 32 := by decide +kernel
+
+theorem sub16 (x : BitVec 64) : x - 16#64 = x + 18446744073709551600#64 := by rw [BitVec.sub_eq_add_neg]; rfl
+theorem sp_restore (x : BitVec 64) : x + 18446744073709551600#64 + 16#64 = x := by
+  simp only [BitVec.add_assoc, BitVec.reduceAdd, BitVec.add_zero]
 
 theorem aligned_sub_const (x c : BitVec 64) (hx : Aligned x 4) (hc : c.toNat % 16 = 0) :
     Aligned (x - c) 4 := by
@@ -181,6 +270,12 @@ theorem args_witness (program : Program) (entry a0 a1 a2 a3 : BitVec 64) (m : Me
     args5_witness program entry a0 a1 a2 a3 0#64 0x300000000#64 (by decide) m
   exact ⟨s0, he, h0, h1, h2, h3, hsp, hm⟩
 
+theorem words_witness (program : Program) (entry : BitVec 64) (x y z : BitVec 32) :
+    ∃ s0 : ArmState, Entry program entry s0 ∧ w32 0 s0 = x ∧ w32 1 s0 = y ∧ w32 2 s0 = z := by
+  obtain ⟨s0, he, h0, h1, h2, -, -, -⟩ :=
+    args_witness program entry (setWidth 64 x) (setWidth 64 y) (setWidth 64 z) 0#64 fun _ => 0#8
+  exact ⟨s0, he, by rw [w32, h0, sw32_sw64], by rw [w32, h1, sw32_sw64], by rw [w32, h2, sw32_sw64]⟩
+
 /-! ## Shared tactic macros -/
 
 /-- Export a specialization with exactly the remaining binders of its proof. -/
@@ -219,5 +314,27 @@ macro_rules
   | `(tactic| sep_omega $hs*) =>
     `(tactic| (simp only [mem_separate'.iff_omega, mem_legal'.iff_omega, BitVec.toNat_add,
       BitVec.toNat_sub, BitVec.toNat_ofNat, Nat.reducePow, Nat.reduceMod] at $hs* ⊢; omega))
+
+/-- Step a register-only leaf from its supplied entry and run equation. -/
+macro "step_leaf " he:ident hr:ident e:ident n:num : tactic => `(tactic| (
+  obtain ⟨hpc, hprog, hsp, herr⟩ := $he
+  simp_all only [state_simp_rules, $e:ident, -$hr:ident]
+  sym_n $n:num))
+
+/-- Expand an inclusive instruction range. Resolve the program once so every
+step uses its fully qualified equation, even inside a local tactic macro. -/
+elab "step_range " prog:ident "[" lo:num "-" hi:num "]"
+    "using" pc:ident pg:ident err:ident "at" hr:ident
+    "[" ls:Lean.Parser.Tactic.simpLemma,* "]" : tactic => do
+  let program ← Lean.Elab.realizeGlobalConstNoOverloadWithInfo prog
+  let mut steps := #[]
+  for addr in [lo.getNat:hi.getNat+1:4] do
+    let hex := (BitVec.ofNat 64 addr).toHexWithoutLeadingZeroes
+    let id := Lean.mkCIdent (Lean.Name.str program ("stepi_eq_0x" ++ hex))
+    steps := steps.push (← `(Lean.Parser.Tactic.simpLemma| $id:ident))
+  Lean.Elab.Tactic.evalTactic (← `(tactic| simp (config := {maxSteps := 10000000, decide := true})
+    (disch := simp (config := {decide := true}) only [state_simp_rules, $pg:ident, $pc:ident, $err:ident]) only
+    [run_opener_general, run_opener_zero, $steps,*, state_simp_rules, decide_false, decide_true,
+      ↓reduceIte, $ls,*] at $hr:ident))
 
 end SimplicityBin
