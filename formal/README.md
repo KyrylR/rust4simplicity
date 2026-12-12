@@ -108,10 +108,41 @@ The following results in `Verification/` connect these definitions to Rust.
   substitution theorem.
 - `decode_core_exec_sound` connects successful Core assembly to
   `Simplicity.eval` for any live root, with the encoded input, successful
-  bounds checks, enough memory and fuel, and unsaturated cost.
+  bounds checks, enough memory and fuel, and unsaturated cost. The live
+  prefix is nonempty. Hidden wires map to the sentinel and each live wire
+  maps to the number of preceding live records. `TypedRoot` ties the last
+  wire to its typed operation, CMR and compact witness assignment.
   `InferIdentity.lean` proves the concrete chain for `0x20` with no
   premises. It decodes the identity, infers Unit at both ends, computes
   cost 100 and executes with six steps of fuel.
+
+## Consensus admission and pruning
+
+- `check_wire_sharing_refines` selects the live IHR or the domain-separated
+  hidden CMR for each wire. The 32 stable radix passes group equal digests.
+  Success implies pairwise distinctness. A sharing rejection supplies two
+  distinct indices with the same digest. Neither result assumes collision
+  resistance.
+- `consensus_bounds_into_refines` covers every row of a well-typed live
+  slice without fail nodes, with a valid word width, length and workspace.
+  It tracks both tail-call states for cells, UWORDs and frames.
+  `check_consensus_admission_refines` checks memory, budget and minimum
+  cost in order. `consensus_fuel` transfers the accepted cost to the
+  ordinary execution theorem.
+- `exec_into_tracked_erases` preserves the result and all machine buffers
+  given room for the visit mask. Starting from zero, `check_coverage_on_trace`
+  requires a dispatch at every live node and both branches of every case.
+- In the pure specification, pruning preserves the CMR and evaluation on
+  the recorded trace. `hide_refines` checks the extracted edge decision.
+  `prune_wire_dag_into_sound` checks the emitted root CMR against the
+  original live root. `project_witness_value_into_refines` relates compact
+  reads and writes for structurally narrowed, well-formed types on 64-bit
+  targets with fewer than 2^30 old type slots and valid starting cursors.
+- `prune_core_program_into_sound` covers the full program API. On success
+  the decoded output has the original root CMR, replays successfully and
+  passes coverage. `Strict.checked` establishes canonical wire order and
+  maximal sharing for that output. These replay checks take place after
+  wire traversal, type inference, witness projection and encoding.
 
 ## Verification tracks and TCB boundaries
 

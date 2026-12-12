@@ -175,7 +175,7 @@ theorem saturating_add_min_u32 (a b : Nat) :
     min (min a U32.max + min b U32.max) U32.max = min (a + b) U32.max := by
   omega
 
-private theorem saturating_add_u32_val (x y : Std.U32) :
+theorem saturating_add_u32_val (x y : Std.U32) :
     (UScalar.saturating_add x y).val = min (x.val + y.val) U32.max := by
   unfold UScalar.saturating_add
   simp only [UScalar.val, UScalarTy.numBits, UScalar.max, U32.max, U32.numBits,
@@ -184,7 +184,7 @@ private theorem saturating_add_u32_val (x y : Std.U32) :
   · omega
   · omega
 
-private theorem saturating_add_u32_eq (x y : Std.U32) :
+theorem saturating_add_u32_eq (x y : Std.U32) :
     core.num.U32.saturating_add x y = ok (UScalar.saturating_add x y) := rfl
 
 /-! ### Internal helper specifications (`max`, `add`, `cost1..3`, `ty_entry`, `ty_width`, `child`) -/
@@ -327,7 +327,7 @@ private theorem ty_width_wf
   rw [ty_entry_wf hwf hidx, bind_tc_ok]
   exact ⟨_, rfl, (hwf.entry_wf ⟨idx.val, hidx⟩).1⟩
 
-private theorem wfTy_prod_of_denote
+theorem wfTy_prod_of_denote
     {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
     {tyLen : Nat} {tyDenote : Fin tyLen → Simplicity.Ty}
     (hwf : WfTyArena tys tmrs tyLen tyDenote)

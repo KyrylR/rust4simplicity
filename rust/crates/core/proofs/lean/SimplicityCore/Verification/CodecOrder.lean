@@ -51,9 +51,13 @@ private theorem frame_shift {x : Std.U32} (h : x.val = i) :
   rw [BitVec.toNat_shiftLeft,Nat.shiftLeft_eq,BitVec.toNat_ofNat,UScalar.bv_toNat]
   simp only [Nat.add_zero,show 2^2 = 4 by rfl,mul_comm]
 
-theorem inc32 (x : Std.U32) : core.num.U32.wrapping_add x 1#u32 = ok (u32 (x.val+1)) := by
+theorem add32 (x y : Std.U32) :
+    core.num.U32.wrapping_add x y = ok (u32 (x.val+y.val)) := by
   rw [u32_wrap_add]
   exact congrArg ok (UScalar.eq_of_val_eq (BitVec.toNat_add ..))
+
+theorem inc32 (x : Std.U32) : core.num.U32.wrapping_add x 1#u32 = ok (u32 (x.val+1)) :=
+  add32 x 1#u32
 
 private theorem unpack_frame (hi : i < 8000000) (he : e ≤ 2) :
     (frame i e >>> 2#u32) = ok (u32 i) ∧ frame i e &&& 3#u32 = u32 e ∧

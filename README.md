@@ -27,7 +27,7 @@ push.
 
 | Path | Contents |
 | --- | --- |
-| `rust/crates/core` | `simplicity-core`: `no_std`, zero-dep, `unsafe`-free Rust (`sha256`, `merkle`, `types`, `node`, `analysis`, `jets`, `bit_machine`, `codec`, `infer`) |
+| `rust/crates/core` | `simplicity-core`: `no_std`, zero-dep, `unsafe`-free Rust (`sha256`, `merkle`, `types`, `node`, `analysis`, `jets`, `bit_machine`, `codec`, `infer`, `admission`, `prune`) |
 | `rust/crates/core/proofs/lean` | Lean 4 project: pure-`Init` `Spec/`, generated `Extraction/`, handwritten `Verification/` |
 | `flake.nix` | Dev shell and the `hax-lean` extraction wrapper |
 | `formal/README.md` | Toolchain pins, Track A vs. Track B TCB boundaries, and deliberate arithmetic hardenings |
@@ -42,6 +42,8 @@ the typed Core jet catalog and its semantics
 (`Jets/Core`, `Jets/Word`, `Jets/Window`, `Jets/Ctx8`, `Jets/Secp256k1Arith`
 and `Jets/Secp256k1Curve`). The shared `Codec` specification defines positive
 integers, prefix-free jet codes, compact values and canonical wire DAGs.
+`Admission` specifies consensus bounds, coverage and maximal sharing.
+`Prune` specifies case rewrites and structural witness projection.
 
 **368 / 368 Core jets (100%) are formally verified through the Bit Machine.**
 Track A proves panic freedom and functional refinement of every Core jet
@@ -52,7 +54,11 @@ Track A proves that re-encoding a successfully decoded DAG reproduces the
 input bytes, including padding. Both Core jet selectors are covered. With
 the standard Core workspace, successful assembly gives a typed node arena,
 unique type indices and the exact witness and word payloads required by
-the Bit Machine. The [proof guide](formal/README.md#wire-programs-and-execution)
+the Bit Machine. Lean verifies the 32-pass sharing check and the tail-call
+bounds used for consensus admission. Tracking visits preserves execution.
+Successful program pruning preserves the root CMR and produces a canonical,
+maximally shared program that replays with full coverage.
+The [proof guide](formal/README.md#wire-programs-and-execution)
 describes the execution conditions and a complete one-byte example.
 
 For secp256k1, Lean proves that decompression returns the requested parity,
@@ -69,7 +75,7 @@ the CMR by ID. For direct jet execution (`exec_core_jet`), input
 and output ranges may overlap, successful execution preserves every bit
 outside the output, and failures leave the entire buffer unchanged.
 The extraction roots are `simplicity_core::{sha256, merkle, types, node,
-analysis, bit_machine, jets, codec, infer}`.
+analysis, bit_machine, jets, codec, infer, admission, prune}`.
 
 ## Usage
 

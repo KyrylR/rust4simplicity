@@ -1,7 +1,7 @@
 /- Handwritten proofs about the extracted definitions.
 
 hax creates this file once and never modifies anything under `Verification/`.
-Per-module refinement proofs live in `Verification/{Sha256,Merkle,Types,Node,Analysis,Admission,Prune,Codec*,Infer*,Jets*,Secp256k1*,BitMachine}.lean`. -/
+Import every refinement here so the kernel audit covers the full proof tree. -/
 import SimplicityCore.Extraction
 import SimplicityCore.Verification.Sha256
 import SimplicityCore.Verification.Merkle
@@ -23,5 +23,11 @@ import SimplicityCore.Verification.Codec
 import SimplicityCore.Verification.Infer
 import SimplicityCore.Verification.CodecEncode
 import SimplicityCore.Verification.InferIdentity
+import SimplicityCore.Verification.WireSharing
 import SimplicityCore.Verification.Admission
 import SimplicityCore.Verification.Prune
+import SimplicityCore.Verification.AdmissionFold
+import SimplicityCore.Verification.TrackedBitMachine
+import SimplicityCore.Verification.PruneReplay
+import SimplicityCore.Verification.ProjectWitness
+import SimplicityCore.Verification.PruneWire
