@@ -2,8 +2,8 @@ import Arm.Cosim
 
 /-! # Directed hardware co-simulation
 
-Runs the forms that `patches/0003-lnsym-add-scalar-armv8.patch` adds to LNSym
-or fixes on the host CPU and on the model, with LNSym's co-simulation harness,
+Runs the forms that the scalar and UMADDL patches add to LNSym
+or fix on the host CPU and on the model, with LNSym's co-simulation harness,
 and compares registers, flags, SP, the data window and the next PC. Where
 LNSym's random tests sample, these cases enumerate: every `TBZ`/`TBNZ` bit,
 condition code, extend mode and shift, register 31 in each operand position,
@@ -21,6 +21,9 @@ open BitVec Cosim
 abbrev Case := Nat × List (Nat × BitVec 64)
 
 /-! Encoders, from the ARM ARM encoding diagrams rather than LNSym's. -/
+
+def umaddl (Rn Rm Ra Rd : Nat) : Nat :=
+  0x9ba00000 ||| Rm <<< 16 ||| Ra <<< 10 ||| Rn <<< 5 ||| Rd
 
 def tbz (bit op Rt : Nat) (back : Bool) : Nat :=
   (bit / 32) <<< 31 ||| 0b011011 <<< 25 ||| op <<< 24 ||| (bit % 32) <<< 19 |||
@@ -61,6 +64,14 @@ def imm9s : List Int := [0, 1, -1, 7, -8, 255, -256]
 def spImm9s : List Int := [0, 16, -16, 240, -256]
 
 def families : List (String × Array Case) := [
+  ("UMADDL/UMULL", Id.run do
+    let mut cs := #[]
+    for (Rn, Rm, Ra, Rd) in [(1, 2, 3, 4), (31, 2, 3, 4), (1, 31, 3, 4), (1, 2, 31, 4),
+                             (1, 2, 3, 31), (1, 2, 3, 3), (1, 2, 3, 1), (1, 1, 1, 1)] do
+      for v in [0#64, 1#64, 0x80000000#64, 0xdeadbeefffffffff#64, 0xffffffff00000000#64] do
+        for a in [0#64, 0x1ffffffff#64, 0xffffffffffffffff#64] do
+          cs := cs.push (umaddl Rn Rm Ra Rd, [(1, v), (2, 0xffffffff#64), (3, a)])
+    pure cs),
   ("TBZ/TBNZ", Id.run do
     let mut cs := #[]
     for bit in [0:64] do
@@ -142,6 +153,8 @@ def families : List (String × Array Case) := [
 /-- Encodings that the model must not accept: UNDEFINED, CONSTRAINED
 UNPREDICTABLE, or valid but outside the modelled subset. -/
 def rejects : List Nat := [
+  -- UMADDL with sf cleared (unallocated), UMSUBL and SMADDL (unmodelled).
+  0x1ba20c24, 0x9ba28c24, 0x9b220c24,
   -- ADD/SUB (extended register): shift > 4, `opt ≠ 0`
   addExt 1 0 0 0 3 5 1 2 3, addExt 1 0 0 0 3 6 1 2 3, addExt 0 1 1 0 3 7 1 2 3,
   addExt 1 0 0 1 3 0 1 2 3, addExt 1 0 0 2 3 0 1 2 3, addExt 1 0 0 3 3 0 1 2 3,

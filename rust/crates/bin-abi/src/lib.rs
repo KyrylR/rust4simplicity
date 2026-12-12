@@ -424,6 +424,18 @@ pub extern "C" fn r4s_fe_add(x: &[u32; 8], y: &[u32; 8], out: &mut [u32; 8]) {
     *out = secp::FE_ADD(*x, *y);
 }
 
+/// [`secp::FE_MULTIPLY`] on little-endian limbs.
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_fe_multiply(x: &[u32; 8], y: &[u32; 8], out: &mut [u32; 8]) {
+    *out = secp::FE_MULTIPLY(*x, *y);
+}
+
+/// [`secp::FE_SQUARE`] on little-endian limbs.
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_fe_square(x: &[u32; 8], out: &mut [u32; 8]) {
+    *out = secp::FE_SQUARE(*x);
+}
+
 /// [`secp::FE_IS_ZERO`] on little-endian limbs, returning zero or one.
 #[unsafe(no_mangle)]
 pub extern "C" fn r4s_fe_is_zero(x: &[u32; 8]) -> u32 {
@@ -516,6 +528,10 @@ mod tests {
         let mut pm2 = pm1;
         pm2[0] -= 1;
         assert_eq!(out, pm2);
+        r4s_fe_multiply(&p, &pm1, &mut out);
+        assert_eq!(out, [0; 8]);
+        r4s_fe_square(&pm1, &mut out);
+        assert_eq!(out, one);
         let mut nm1 = n;
         nm1[0] -= 1;
         r4s_scalar_negate(&one, &mut out);
@@ -524,6 +540,26 @@ mod tests {
         let mut nm2 = nm1;
         nm2[0] -= 1;
         assert_eq!(out, nm2);
+    }
+
+    #[test]
+    fn field_products() {
+        let mut out = [0; 8];
+        let max = [u32::MAX; 8];
+        // 2^256 - 1 reduces to 2^32 + 976. Exercise the full carry chain
+        // with coincident read-only operands and a noncanonical input.
+        let square = [976 * 976, 2 * 976, 1, 0, 0, 0, 0, 0];
+        r4s_fe_multiply(&max, &max, &mut out);
+        assert_eq!(out, square);
+        out.fill(0);
+        r4s_fe_square(&max, &mut out);
+        assert_eq!(out, square);
+        let x = [1, 0, 0, 0, 0, 0, 0, 1 << 31];
+        let y = [17, 0, 0, 0, 0, 0, 0, 1];
+        r4s_fe_multiply(&x, &y, &mut out);
+        assert_eq!(out, [0x226a, 9, 0, 0, 0, 0, 1 << 31, 0x1e9]);
+        r4s_fe_multiply(&x, &[0; 8], &mut out);
+        assert_eq!(out, [0; 8]);
     }
 
     #[test]

@@ -57,9 +57,12 @@ def main : IO UInt32 := do
         if word.isNone || ((word == some 0xd65f03c0#32) != (i + 1 == program.size)) then
           IO.eprintln s!"FAIL {sym}: unexpected instruction boundary at 0x{pc.toHex}"
           failures := failures + 1
+      if (sym == "r4s_fe_multiply" || sym == "r4s_fe_square") && program.size != 194 then
+        IO.eprintln s!"FAIL {sym}: expected 194 instructions"
+        failures := failures + 1
       IO.println s!"{sym}: {program.size} instructions"
-  unless secpLeaves == 9 do
-    IO.eprintln s!"FAIL expected nine secp256k1 leaves, found {secpLeaves}"
+  unless secpLeaves == 11 do
+    IO.eprintln s!"FAIL expected eleven secp256k1 leaves, found {secpLeaves}"
     failures := failures + 1
   for (name, program) in SimplicityBin.Program.Sha256.programs do
     for (pc, word) in program do

@@ -250,7 +250,7 @@ complementary verification tracks:
   `CoreModels`, `rustc`, and LLVM from the TCB of every proved symbol. It
   covers `sha256`, the `merkle` root constructors, `types` width and padding
   arithmetic, eleven core jet exports, the cell accessors, the analysis
-  totals and nine secp256k1 field and scalar primitives. The full analysis
+  totals and eleven secp256k1 field and scalar primitives. The full analysis
   traversal and `bit_machine::exec_into` remain outside the binary proofs.
   - `rust/crates/bin-abi/`: a `no_std` crate of logic-free `extern "C"`
     forwarders (`r4s_*`) over `simplicity-core`. Its `Linked` instance of
@@ -292,6 +292,10 @@ complementary verification tracks:
       `DUP` and `INS` (general), which use `SP` for register 31 where the
       architecture uses `XZR`/`WZR`: a change to the trusted model itself,
       confirmed on hardware.
+    - `0004` models `UMADDL` including its `UMULL` alias. It zero-extends
+      both 32-bit factors and adds their product to the 64-bit accumulator
+      modulo 2⁶⁴. Directed cases cover high input bits, overflow, register
+      overlap and register 31 in each operand position.
 
     Every patched form has random-instruction generators for LNSym's
     co-simulation against the host CPU, whose harness `0003` extends to set
@@ -312,7 +316,7 @@ complementary verification tracks:
     `entry_compress_2x32_into`, …, `iv_tmr_sum`, …), which the theorems use
     instead of literal addresses. The
     leaf forwarders get one `Program` each; everything that calls or is
-    called is proved over `text_program`, all of `.text` (1,786 instructions),
+    called is proved over `text_program`, all of `.text` (2,174 instructions),
     so a `bl` lands in the same program. It copies the raw bytes of
     `.rodata` (the SHA-256 round constants `K` and the six Merkle IVs, which
     the `*_into` constructors keep in `static`s so they link into `.rodata`
@@ -491,6 +495,26 @@ complementary verification tracks:
     absence of model errors and preservation of nonvolatile registers, including
     `sp` and `x30`. Each entry has a witness for arbitrary input limbs,
     including independently chosen operands for addition.
+  - `SimplicityBin/Secp256k1Mul.lean` proves `r4s_fe_multiply` and
+    `r4s_fe_square` against `feMul`, `feSqr` and their typed `SecpJet.eval`
+    equations for every pair of inputs or single input, including values
+    at or above the field modulus. The ABI matches field addition and
+    normalization respectively. The multiply inputs may coincide.
+
+    Each leaf has 194 linked instructions and executes 404 steps including
+    return. The 13-step prologue reserves 96 bytes, saves `x19`–`x22` and
+    clears a 64-byte product buffer. Each of eight 30-step passes commits
+    one low limb, slides the eight-limb window by four bytes and branches
+    on the public counter. The 151-step tail uses 2²⁵⁶ ≡ 2³² + 977 modulo
+    the field prime. After two folds the high part is at most one. A final
+    fold gives a value below twice the prime, so one conditional subtraction
+    suffices.
+
+    Both contracts include `Exclusive` and prove `Preserved` alongside the
+    numerical result, the typed result and the general memory and register
+    frames. This covers the input bytes, both image regions, `x18`–`x30`,
+    `sp`, all vector registers and return to the entry link register.
+    The witnesses accept arbitrary initial image bytes.
   - `just bin-check`: `bin-sync`, then patches LNSym idempotently, runs `lake
     build --wfail`, and replays every `SimplicityBin.*` and `Spec` declaration
     through the kernel from its `.olean` with `lake env leanchecker`. It builds
@@ -498,7 +522,7 @@ complementary verification tracks:
     (LNSym's decoder and executor accept every proved instruction word without
     `Unimplemented`/`Illegal`). The audit checks every linked word and
     compares each leaf program with the same addresses in `text_program`.
-    It also checks that each of the nine secp256k1 leaves occupies contiguous
+    It also checks that each of the eleven secp256k1 leaves occupies contiguous
     instruction slots from entry to a single final `ret x30`.
     It kernel-audits every constant of
     `SimplicityBin` and `Spec` against `[propext, Classical.choice,
@@ -543,7 +567,7 @@ complementary verification tracks:
   `#[cfg(test)]`, so Track A's extraction (including the source spans it
   records) and proofs are unchanged: `just extract` leaves
   `SimplicityCore/Extraction/` byte for byte as it was.
-  The nine function pointers in `jets::secp256k1` refer directly to the
+  The eleven function pointers in `jets::secp256k1` refer directly to the
   existing `jets::secp256k1_arith` functions. Bare-metal inlining keeps the
   array operations in the leaf bodies without calls to memory routines.
 

@@ -80,6 +80,8 @@ FUNCTIONS = {
     "r4s_fe_normalize": "fe_normalize",
     "r4s_fe_negate": "fe_negate",
     "r4s_fe_add": "fe_add",
+    "r4s_fe_multiply": "fe_multiply",
+    "r4s_fe_square": "fe_square",
     "r4s_fe_is_zero": "fe_is_zero",
     "r4s_fe_is_odd": "fe_is_odd",
     "r4s_scalar_normalize": "scalar_normalize",

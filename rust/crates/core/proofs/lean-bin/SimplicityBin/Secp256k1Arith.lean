@@ -806,7 +806,7 @@ private theorem fe_is_odd_run (s0 sf : ArmState)
 
 def arg (s : ArmState) (i : BitVec 5) : Nat := val (load (r (.GPR i) s) s.mem)
 
-private theorem read_arg (s : ArmState) (i : BitVec 5) :
+theorem read_arg (s : ArmState) (i : BitVec 5) :
     SecpJet.read (SecpJet.write (arg s i)) = arg s i := by
   unfold SecpJet.read SecpJet.write
   rw [(Ty.wordEquiv 8).right_inv, BitVec.toNat_ofNat]
@@ -863,7 +863,7 @@ theorem WordResult.preserved {s sf : ArmState} {out : BitVec 5} {n expected : Na
   exact ⟨frame _ _ he.text he.textStack, frame _ _ he.rodata he.rodataStack,
     frame _ _ he.x hp.x, fun ho => frame _ _ (he.y ho).1 (he.y ho).2⟩
 
-private theorem word_result {s sf : ArmState} {out : BitVec 5} {n expected : Nat} {z : Limbs}
+theorem word_result {s sf : ArmState} {out : BitVec 5} {n expected : Nat} {z : Limbs}
     {jet : (Ty.word 8).Sem} (h : Stores s sf out n z) (hv : val z = expected)
     (he : SecpJet.write expected = jet) : WordResult s sf out n expected jet := by
   obtain ⟨hr, hz, hf⟩ := h

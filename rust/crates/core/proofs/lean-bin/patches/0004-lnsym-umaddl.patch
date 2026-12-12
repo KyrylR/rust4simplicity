@@ -1,0 +1,39 @@
+Subject: [PATCH] Model unsigned multiply-add long and its UMULL alias
+
+diff --git a/Arm/Insts/DPR/Data_processing_three_source.lean b/Arm/Insts/DPR/Data_processing_three_source.lean
+index c0a5920..8d5c239 100644
+--- a/Arm/Insts/DPR/Data_processing_three_source.lean
++++ b/Arm/Insts/DPR/Data_processing_three_source.lean
+@@ -30,4 +30,14 @@ def exec_data_processing_madd
+   s
+
++-- UMADDL Xd, Wn, Wm, Xa (UMULL when Ra = 31). Each multiplicand
++-- is unsigned and 32 bits. The addition wraps at 64 bits.
++@[state_simp_rules]
++def exec_umaddl (inst : Data_processing_three_source_cls) (s : ArmState) : ArmState :=
++  let n := setWidth 64 (read_gpr_zr 32 inst.Rn s)
++  let m := setWidth 64 (read_gpr_zr 32 inst.Rm s)
++  let a := read_gpr_zr 64 inst.Ra s
++  let s := write_gpr_zr 64 inst.Rd (a + n * m) s
++  write_pc (read_pc s + 4#64) s
++
+ @[state_simp_rules]
+ def exec_data_processing_three_source
+@@ -58,5 +68,5 @@ def exec_data_processing_three_source
+     | 0b1#1, 0b00#2, 0b001#3, 0b1#1 => (false, true)  -- SMSUBL
+     | 0b1#1, 0b00#2, 0b010#3, 0b0#1 => (false, true)  -- SMULH
+-    | 0b1#1, 0b00#2, 0b101#3, 0b0#1 => (false, true)  -- UMADDL
++    | 0b1#1, 0b00#2, 0b101#3, 0b0#1 => (false, false) -- UMADDL
+     | 0b1#1, 0b00#2, 0b101#3, 0b1#1 => (false, true)  -- UMSUBL
+     | 0b1#1, 0b00#2, 0b110#3, 0b0#1 => (false, true)  -- UMULH
+@@ -70,4 +80,5 @@ def exec_data_processing_three_source
+     | 0b0#1, 0b00#2, 0b000#3, 0b0#1 => exec_data_processing_madd inst s -- MADD (32-bit)
+     | 0b1#1, 0b00#2, 0b000#3, 0b0#1 => exec_data_processing_madd inst s -- MADD (64-bit)
++    | 0b1#1, 0b00#2, 0b101#3, 0b0#1 => exec_umaddl inst s
+     | _, _, _, _ => write_err (StateError.Unimplemented s!"Unsupported {inst} encountered!") s
+
+@@ -93,3 +104,4 @@ def Data_processing_three_source_cls.rand : List (Cosim.CosimM (Option (BitVec 3
+   [ Data_processing_three_source_cls.shift.rand 0b0#1 0b00#2 0b000#3 0b0#1, -- MADD (32-bit)
+     Data_processing_three_source_cls.shift.rand 0b1#1 0b00#2 0b000#3 0b0#1, -- MADD (64-bit)
++    Data_processing_three_source_cls.shift.rand 0b1#1 0b00#2 0b101#3 0b0#1, -- UMADDL
+   ]

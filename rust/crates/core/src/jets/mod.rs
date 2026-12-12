@@ -234,6 +234,8 @@ pub mod secp256k1 {
     pub const FE_NORMALIZE: fn(U) -> U = secp256k1_arith::fe_normalize;
     pub const FE_NEGATE: fn(U) -> U = secp256k1_arith::fe_negate;
     pub const FE_ADD: fn(U, U) -> U = secp256k1_arith::fe_add;
+    pub const FE_MULTIPLY: fn(U, U) -> U = secp256k1_arith::fe_multiply;
+    pub const FE_SQUARE: fn(U) -> U = secp256k1_arith::fe_square;
     pub const FE_IS_ZERO: fn(U) -> bool = secp256k1_arith::fe_is_zero;
     pub const FE_IS_ODD: fn(U) -> bool = secp256k1_arith::fe_is_odd;
     pub const SCALAR_NORMALIZE: fn(U) -> U = secp256k1_arith::scalar_normalize;

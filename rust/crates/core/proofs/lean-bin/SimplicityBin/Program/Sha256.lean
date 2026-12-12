@@ -63,6 +63,8 @@ segment flags exactly `R`). The exported `r4s_*` functions and the allowlisted
   [0x11810, 0x11904)   r4s_scalar_is_zero
   [0x11904, 0x11b00)   r4s_scalar_negate
   [0x11b00, 0x11be8)   r4s_scalar_normalize
+  [0x11be8, 0x11ef0)   r4s_fe_multiply
+  [0x11ef0, 0x121f8)   r4s_fe_square
 
 The allowlisted `static` objects in `.rodata`:
 
@@ -73,7 +75,7 @@ The allowlisted `static` objects in `.rodata`:
   [0x20180, 0x201a0)   simplicity_core::merkle::tmr_prod_into::IV
   [0x201a0, 0x201c0)   simplicity_core::merkle::ihr_finalize_into::IV
 
-.text: [0x10000, 0x11be8), 7144 bytes, SHA-256 d1fa24a8388b0750a8e718982e2a1ea92f89ca8f797b22963b0d1cabaf094c3f
+.text: [0x10000, 0x121f8), 8696 bytes, SHA-256 918c27332a1e7b1069ebd02d2c9ea38e5d9600009b6f1ba6b37fafb7c8082299
 .rodata: [0x20000, 0x201c0), 448 bytes, SHA-256 991495639b90baa670578bfdfd1fa095083e4dd44187a31edf4a28085293a582
 -/
 import Arm.Exec
@@ -709,6 +711,406 @@ def fe_add_program : Program :=
 
 #genStepEqTheorems fe_add_program
 
+/-- `r4s_fe_multiply`: 194 instructions at `[0x11be8, 0x11ef0)`. -/
+def fe_multiply_program : Program :=
+  def_program
+  [(0x11be8#64, 0xd10183ff#32),  -- sub sp, sp, #0x60
+   (0x11bec#64, 0xa90457f6#32),  -- stp x22, x21, [sp, #0x40]
+   (0x11bf0#64, 0xa9054ff4#32),  -- stp x20, x19, [sp, #0x50]
+   (0x11bf4#64, 0x29412809#32),  -- ldp w9, w10, [x0, #0x8]
+   (0x11bf8#64, 0x2942300b#32),  -- ldp w11, w12, [x0, #0x10]
+   (0x11bfc#64, 0x2943380d#32),  -- ldp w13, w14, [x0, #0x18]
+   (0x11c00#64, 0x29403c10#32),  -- ldp w16, w15, [x0]
+   (0x11c04#64, 0xaa1f03e8#32),  -- mov x8, xzr
+   (0x11c08#64, 0x910003f1#32),  -- mov x17, sp
+   (0x11c0c#64, 0xa9037fff#32),  -- stp xzr, xzr, [sp, #0x30]
+   (0x11c10#64, 0xa9027fff#32),  -- stp xzr, xzr, [sp, #0x20]
+   (0x11c14#64, 0xa9017fff#32),  -- stp xzr, xzr, [sp, #0x10]
+   (0x11c18#64, 0xa9007fff#32),  -- stp xzr, xzr, [sp]
+   (0x11c1c#64, 0xb8686823#32),  -- ldr w3, [x1, x8]
+   (0x11c20#64, 0x8b080220#32),  -- add x0, x17, x8
+   (0x11c24#64, 0x91001108#32),  -- add x8, x8, #0x4
+   (0x11c28#64, 0x29401404#32),  -- ldp w4, w5, [x0]
+   (0x11c2c#64, 0x9bb01064#32),  -- umaddl x4, w3, w16, x4
+   (0x11c30#64, 0xf100811f#32),  -- cmp x8, #0x20
+   (0x11c34#64, 0x29411c06#32),  -- ldp w6, w7, [x0, #0x8]
+   (0x11c38#64, 0x29425013#32),  -- ldp w19, w20, [x0, #0x10]
+   (0x11c3c#64, 0x8b4480a5#32),  -- add x5, x5, x4, lsr #32
+   (0x11c40#64, 0x9baf1465#32),  -- umaddl x5, w3, w15, x5
+   (0x11c44#64, 0x29435815#32),  -- ldp w21, w22, [x0, #0x18]
+   (0x11c48#64, 0x8b4580c6#32),  -- add x6, x6, x5, lsr #32
+   (0x11c4c#64, 0x29001404#32),  -- stp w4, w5, [x0]
+   (0x11c50#64, 0x9ba91866#32),  -- umaddl x6, w3, w9, x6
+   (0x11c54#64, 0x8b4680e7#32),  -- add x7, x7, x6, lsr #32
+   (0x11c58#64, 0x9baa1c67#32),  -- umaddl x7, w3, w10, x7
+   (0x11c5c#64, 0x8b478273#32),  -- add x19, x19, x7, lsr #32
+   (0x11c60#64, 0x29011c06#32),  -- stp w6, w7, [x0, #0x8]
+   (0x11c64#64, 0x9bab4c73#32),  -- umaddl x19, w3, w11, x19
+   (0x11c68#64, 0x8b538294#32),  -- add x20, x20, x19, lsr #32
+   (0x11c6c#64, 0x9bac5074#32),  -- umaddl x20, w3, w12, x20
+   (0x11c70#64, 0x8b5482b5#32),  -- add x21, x21, x20, lsr #32
+   (0x11c74#64, 0x29025013#32),  -- stp w19, w20, [x0, #0x10]
+   (0x11c78#64, 0x9bad5475#32),  -- umaddl x21, w3, w13, x21
+   (0x11c7c#64, 0x8b5582c4#32),  -- add x4, x22, x21, lsr #32
+   (0x11c80#64, 0x9bae1063#32),  -- umaddl x3, w3, w14, x4
+   (0x11c84#64, 0xd360fc64#32),  -- lsr x4, x3, #32
+   (0x11c88#64, 0x29030c15#32),  -- stp w21, w3, [x0, #0x18]
+   (0x11c8c#64, 0xb9002004#32),  -- str w4, [x0, #0x20]
+   (0x11c90#64, 0x54fffc61#32),  -- b.ne 0x11c1c <r4s_fe_multiply+0x34>
+   (0x11c94#64, 0x294433ea#32),  -- ldp w10, w12, [sp, #0x20]
+   (0x11c98#64, 0x52807a28#32),  -- mov w8, #0x3d1 // =977
+   (0x11c9c#64, 0xa94457f6#32),  -- ldp x22, x21, [sp, #0x40]
+   (0x11ca0#64, 0x29402fe9#32),  -- ldp w9, w11, [sp]
+   (0x11ca4#64, 0x9ba82549#32),  -- umaddl x9, w10, w8, x9
+   (0x11ca8#64, 0x29413fee#32),  -- ldp w14, w15, [sp, #0x8]
+   (0x11cac#64, 0x294547ed#32),  -- ldp w13, w17, [sp, #0x28]
+   (0x11cb0#64, 0x8b49816b#32),  -- add x11, x11, x9, lsr #32
+   (0x11cb4#64, 0x9ba82d8b#32),  -- umaddl x11, w12, w8, x11
+   (0x11cb8#64, 0x8b2b4150#32),  -- add x16, x10, w11, uxtw
+   (0x11cbc#64, 0x8b4b81ca#32),  -- add x10, x14, x11, lsr #32
+   (0x11cc0#64, 0x9ba829aa#32),  -- umaddl x10, w13, w8, x10
+   (0x11cc4#64, 0xd360fe0b#32),  -- lsr x11, x16, #32
+   (0x11cc8#64, 0x8b2a416b#32),  -- add x11, x11, w10, uxtw
+   (0x11ccc#64, 0x8b4a81ea#32),  -- add x10, x15, x10, lsr #32
+   (0x11cd0#64, 0x9ba82a2e#32),  -- umaddl x14, w17, w8, x10
+   (0x11cd4#64, 0x294607ef#32),  -- ldp w15, w1, [sp, #0x30]
+   (0x11cd8#64, 0x8b0c016a#32),  -- add x10, x11, x12
+   (0x11cdc#64, 0xd360fd4b#32),  -- lsr x11, x10, #32
+   (0x11ce0#64, 0x294203ec#32),  -- ldp w12, w0, [sp, #0x10]
+   (0x11ce4#64, 0x8b2e416b#32),  -- add x11, x11, w14, uxtw
+   (0x11ce8#64, 0x8b4e818c#32),  -- add x12, x12, x14, lsr #32
+   (0x11cec#64, 0x8b0d016b#32),  -- add x11, x11, x13
+   (0x11cf0#64, 0x9ba831ec#32),  -- umaddl x12, w15, w8, x12
+   (0x11cf4#64, 0xd360fd6d#32),  -- lsr x13, x11, #32
+   (0x11cf8#64, 0x8b2c41ad#32),  -- add x13, x13, w12, uxtw
+   (0x11cfc#64, 0x8b4c800c#32),  -- add x12, x0, x12, lsr #32
+   (0x11d00#64, 0x9ba8302e#32),  -- umaddl x14, w1, w8, x12
+   (0x11d04#64, 0x29430fe0#32),  -- ldp w0, w3, [sp, #0x18]
+   (0x11d08#64, 0x8b1101ac#32),  -- add x12, x13, x17
+   (0x11d0c#64, 0xd360fd8d#32),  -- lsr x13, x12, #32
+   (0x11d10#64, 0x294713f1#32),  -- ldp w17, w4, [sp, #0x38]
+   (0x11d14#64, 0x8b2e41ad#32),  -- add x13, x13, w14, uxtw
+   (0x11d18#64, 0x8b4e800e#32),  -- add x14, x0, x14, lsr #32
+   (0x11d1c#64, 0x9ba83a2e#32),  -- umaddl x14, w17, w8, x14
+   (0x11d20#64, 0x8b0f01ad#32),  -- add x13, x13, x15
+   (0x11d24#64, 0xd360fdaf#32),  -- lsr x15, x13, #32
+   (0x11d28#64, 0x8b2e41ef#32),  -- add x15, x15, w14, uxtw
+   (0x11d2c#64, 0x8b4e806e#32),  -- add x14, x3, x14, lsr #32
+   (0x11d30#64, 0x9ba83880#32),  -- umaddl x0, w4, w8, x14
+   (0x11d34#64, 0x8b0101ef#32),  -- add x15, x15, x1
+   (0x11d38#64, 0xd360fdee#32),  -- lsr x14, x15, #32
+   (0x11d3c#64, 0x8b2041ce#32),  -- add x14, x14, w0, uxtw
+   (0x11d40#64, 0x8b1101ce#32),  -- add x14, x14, x17
+   (0x11d44#64, 0xd360fdd1#32),  -- lsr x17, x14, #32
+   (0x11d48#64, 0x8b408231#32),  -- add x17, x17, x0, lsr #32
+   (0x11d4c#64, 0x8b040220#32),  -- add x0, x17, x4
+   (0x11d50#64, 0x2a0003e1#32),  -- mov w1, w0
+   (0x11d54#64, 0x9ba87c31#32),  -- umull x17, w1, w8
+   (0x11d58#64, 0x8b294231#32),  -- add x17, x17, w9, uxtw
+   (0x11d5c#64, 0xd360fc09#32),  -- lsr x9, x0, #32
+   (0x11d60#64, 0xd360fe20#32),  -- lsr x0, x17, #32
+   (0x11d64#64, 0x8b304010#32),  -- add x16, x0, w16, uxtw
+   (0x11d68#64, 0x9ba84130#32),  -- umaddl x16, w9, w8, x16
+   (0x11d6c#64, 0xd360fe00#32),  -- lsr x0, x16, #32
+   (0x11d70#64, 0x8b304030#32),  -- add x16, x1, w16, uxtw
+   (0x11d74#64, 0x8b2a400a#32),  -- add x10, x0, w10, uxtw
+   (0x11d78#64, 0xd360fe00#32),  -- lsr x0, x16, #32
+   (0x11d7c#64, 0x8b2a4000#32),  -- add x0, x0, w10, uxtw
+   (0x11d80#64, 0xd360fd41#32),  -- lsr x1, x10, #32
+   (0x11d84#64, 0x8b09000a#32),  -- add x10, x0, x9
+   (0x11d88#64, 0x8b2b4029#32),  -- add x9, x1, w11, uxtw
+   (0x11d8c#64, 0xd360fd4b#32),  -- lsr x11, x10, #32
+   (0x11d90#64, 0xd360fd20#32),  -- lsr x0, x9, #32
+   (0x11d94#64, 0x8b29416b#32),  -- add x11, x11, w9, uxtw
+   (0x11d98#64, 0x8b2c4009#32),  -- add x9, x0, w12, uxtw
+   (0x11d9c#64, 0xd360fd6c#32),  -- lsr x12, x11, #32
+   (0x11da0#64, 0xd360fd20#32),  -- lsr x0, x9, #32
+   (0x11da4#64, 0x8b29418c#32),  -- add x12, x12, w9, uxtw
+   (0x11da8#64, 0x8b2d4009#32),  -- add x9, x0, w13, uxtw
+   (0x11dac#64, 0xd360fd8d#32),  -- lsr x13, x12, #32
+   (0x11db0#64, 0xd360fd20#32),  -- lsr x0, x9, #32
+   (0x11db4#64, 0x8b2941ad#32),  -- add x13, x13, w9, uxtw
+   (0x11db8#64, 0x8b2f4009#32),  -- add x9, x0, w15, uxtw
+   (0x11dbc#64, 0xd360fdaf#32),  -- lsr x15, x13, #32
+   (0x11dc0#64, 0xd360fd20#32),  -- lsr x0, x9, #32
+   (0x11dc4#64, 0x8b2941ef#32),  -- add x15, x15, w9, uxtw
+   (0x11dc8#64, 0x8b2e400e#32),  -- add x14, x0, w14, uxtw
+   (0x11dcc#64, 0xd360fde9#32),  -- lsr x9, x15, #32
+   (0x11dd0#64, 0x8b2e4129#32),  -- add x9, x9, w14, uxtw
+   (0x11dd4#64, 0xd360fd20#32),  -- lsr x0, x9, #32
+   (0x11dd8#64, 0x8b4e800e#32),  -- add x14, x0, x14, lsr #32
+   (0x11ddc#64, 0x9ba87dc8#32),  -- umull x8, w14, w8
+   (0x11de0#64, 0x8b314108#32),  -- add x8, x8, w17, uxtw
+   (0x11de4#64, 0xd360fd11#32),  -- lsr x17, x8, #32
+   (0x11de8#64, 0x2a0803e0#32),  -- mov w0, w8
+   (0x11dec#64, 0x910f4400#32),  -- add x0, x0, #0x3d1
+   (0x11df0#64, 0x8b304230#32),  -- add x16, x17, w16, uxtw
+   (0x11df4#64, 0xd360fc11#32),  -- lsr x17, x0, #32
+   (0x11df8#64, 0x8b0e020e#32),  -- add x14, x16, x14
+   (0x11dfc#64, 0x8b2e4230#32),  -- add x16, x17, w14, uxtw
+   (0x11e00#64, 0xd360fdd1#32),  -- lsr x17, x14, #32
+   (0x11e04#64, 0x91000610#32),  -- add x16, x16, #0x1
+   (0x11e08#64, 0x8b2a422a#32),  -- add x10, x17, w10, uxtw
+   (0x11e0c#64, 0xd360fe11#32),  -- lsr x17, x16, #32
+   (0x11e10#64, 0xd360fd41#32),  -- lsr x1, x10, #32
+   (0x11e14#64, 0x8b2a4231#32),  -- add x17, x17, w10, uxtw
+   (0x11e18#64, 0x8b2b402b#32),  -- add x11, x1, w11, uxtw
+   (0x11e1c#64, 0xd360fe21#32),  -- lsr x1, x17, #32
+   (0x11e20#64, 0xd360fd63#32),  -- lsr x3, x11, #32
+   (0x11e24#64, 0x8b2b4021#32),  -- add x1, x1, w11, uxtw
+   (0x11e28#64, 0x8b2c406c#32),  -- add x12, x3, w12, uxtw
+   (0x11e2c#64, 0xd360fc23#32),  -- lsr x3, x1, #32
+   (0x11e30#64, 0xd360fd84#32),  -- lsr x4, x12, #32
+   (0x11e34#64, 0x8b2c4063#32),  -- add x3, x3, w12, uxtw
+   (0x11e38#64, 0x8b2d408d#32),  -- add x13, x4, w13, uxtw
+   (0x11e3c#64, 0xd360fc64#32),  -- lsr x4, x3, #32
+   (0x11e40#64, 0xd360fda5#32),  -- lsr x5, x13, #32
+   (0x11e44#64, 0x8b2d4084#32),  -- add x4, x4, w13, uxtw
+   (0x11e48#64, 0x8b2f40af#32),  -- add x15, x5, w15, uxtw
+   (0x11e4c#64, 0xd360fc85#32),  -- lsr x5, x4, #32
+   (0x11e50#64, 0xd360fde6#32),  -- lsr x6, x15, #32
+   (0x11e54#64, 0x8b2f40a5#32),  -- add x5, x5, w15, uxtw
+   (0x11e58#64, 0x8b2940c9#32),  -- add x9, x6, w9, uxtw
+   (0x11e5c#64, 0xd360fca6#32),  -- lsr x6, x5, #32
+   (0x11e60#64, 0x8b2940c6#32),  -- add x6, x6, w9, uxtw
+   (0x11e64#64, 0xaa060127#32),  -- orr x7, x9, x6
+   (0x11e68#64, 0xd360fce7#32),  -- lsr x7, x7, #32
+   (0x11e6c#64, 0x4b0703f3#32),  -- neg w19, w7
+   (0x11e70#64, 0x510004e7#32),  -- sub w7, w7, #0x1
+   (0x11e74#64, 0x0a130000#32),  -- and w0, w0, w19
+   (0x11e78#64, 0x0a0800e8#32),  -- and w8, w7, w8
+   (0x11e7c#64, 0x0a130210#32),  -- and w16, w16, w19
+   (0x11e80#64, 0x0a0e00ee#32),  -- and w14, w7, w14
+   (0x11e84#64, 0x0a130231#32),  -- and w17, w17, w19
+   (0x11e88#64, 0x0a0a00ea#32),  -- and w10, w7, w10
+   (0x11e8c#64, 0x0a130021#32),  -- and w1, w1, w19
+   (0x11e90#64, 0x0a0b00eb#32),  -- and w11, w7, w11
+   (0x11e94#64, 0x2a000108#32),  -- orr w8, w8, w0
+   (0x11e98#64, 0x2a1001ce#32),  -- orr w14, w14, w16
+   (0x11e9c#64, 0x0a130063#32),  -- and w3, w3, w19
+   (0x11ea0#64, 0x0a0c00ec#32),  -- and w12, w7, w12
+   (0x11ea4#64, 0x0a130080#32),  -- and w0, w4, w19
+   (0x11ea8#64, 0x29003848#32),  -- stp w8, w14, [x2]
+   (0x11eac#64, 0x0a0d00e8#32),  -- and w8, w7, w13
+   (0x11eb0#64, 0x2a11014a#32),  -- orr w10, w10, w17
+   (0x11eb4#64, 0x2a01016b#32),  -- orr w11, w11, w1
+   (0x11eb8#64, 0x0a1300ad#32),  -- and w13, w5, w19
+   (0x11ebc#64, 0x29012c4a#32),  -- stp w10, w11, [x2, #0x8]
+   (0x11ec0#64, 0x0a0f00ea#32),  -- and w10, w7, w15
+   (0x11ec4#64, 0x2a03018c#32),  -- orr w12, w12, w3
+   (0x11ec8#64, 0x0a1300cb#32),  -- and w11, w6, w19
+   (0x11ecc#64, 0x2a000108#32),  -- orr w8, w8, w0
+   (0x11ed0#64, 0x0a0900e9#32),  -- and w9, w7, w9
+   (0x11ed4#64, 0xa9454ff4#32),  -- ldp x20, x19, [sp, #0x50]
+   (0x11ed8#64, 0x2902204c#32),  -- stp w12, w8, [x2, #0x10]
+   (0x11edc#64, 0x2a0d014a#32),  -- orr w10, w10, w13
+   (0x11ee0#64, 0x2a0b0128#32),  -- orr w8, w9, w11
+   (0x11ee4#64, 0x2903204a#32),  -- stp w10, w8, [x2, #0x18]
+   (0x11ee8#64, 0x910183ff#32),  -- add sp, sp, #0x60
+   (0x11eec#64, 0xd65f03c0#32)]  -- ret
+
+#genStepEqTheorems fe_multiply_program
+
+/-- `r4s_fe_square`: 194 instructions at `[0x11ef0, 0x121f8)`. -/
+def fe_square_program : Program :=
+  def_program
+  [(0x11ef0#64, 0xd10183ff#32),  -- sub sp, sp, #0x60
+   (0x11ef4#64, 0xa90457f6#32),  -- stp x22, x21, [sp, #0x40]
+   (0x11ef8#64, 0xa9054ff4#32),  -- stp x20, x19, [sp, #0x50]
+   (0x11efc#64, 0x29412809#32),  -- ldp w9, w10, [x0, #0x8]
+   (0x11f00#64, 0x2942300b#32),  -- ldp w11, w12, [x0, #0x10]
+   (0x11f04#64, 0x2943380d#32),  -- ldp w13, w14, [x0, #0x18]
+   (0x11f08#64, 0x29403c10#32),  -- ldp w16, w15, [x0]
+   (0x11f0c#64, 0xaa1f03e8#32),  -- mov x8, xzr
+   (0x11f10#64, 0x910003f1#32),  -- mov x17, sp
+   (0x11f14#64, 0xa9037fff#32),  -- stp xzr, xzr, [sp, #0x30]
+   (0x11f18#64, 0xa9027fff#32),  -- stp xzr, xzr, [sp, #0x20]
+   (0x11f1c#64, 0xa9017fff#32),  -- stp xzr, xzr, [sp, #0x10]
+   (0x11f20#64, 0xa9007fff#32),  -- stp xzr, xzr, [sp]
+   (0x11f24#64, 0xb8686803#32),  -- ldr w3, [x0, x8]
+   (0x11f28#64, 0x8b080222#32),  -- add x2, x17, x8
+   (0x11f2c#64, 0x91001108#32),  -- add x8, x8, #0x4
+   (0x11f30#64, 0x29401444#32),  -- ldp w4, w5, [x2]
+   (0x11f34#64, 0x9bb01064#32),  -- umaddl x4, w3, w16, x4
+   (0x11f38#64, 0xf100811f#32),  -- cmp x8, #0x20
+   (0x11f3c#64, 0x29411c46#32),  -- ldp w6, w7, [x2, #0x8]
+   (0x11f40#64, 0x29425053#32),  -- ldp w19, w20, [x2, #0x10]
+   (0x11f44#64, 0x8b4480a5#32),  -- add x5, x5, x4, lsr #32
+   (0x11f48#64, 0x9baf1465#32),  -- umaddl x5, w3, w15, x5
+   (0x11f4c#64, 0x29435855#32),  -- ldp w21, w22, [x2, #0x18]
+   (0x11f50#64, 0x8b4580c6#32),  -- add x6, x6, x5, lsr #32
+   (0x11f54#64, 0x29001444#32),  -- stp w4, w5, [x2]
+   (0x11f58#64, 0x9ba91866#32),  -- umaddl x6, w3, w9, x6
+   (0x11f5c#64, 0x8b4680e7#32),  -- add x7, x7, x6, lsr #32
+   (0x11f60#64, 0x9baa1c67#32),  -- umaddl x7, w3, w10, x7
+   (0x11f64#64, 0x8b478273#32),  -- add x19, x19, x7, lsr #32
+   (0x11f68#64, 0x29011c46#32),  -- stp w6, w7, [x2, #0x8]
+   (0x11f6c#64, 0x9bab4c73#32),  -- umaddl x19, w3, w11, x19
+   (0x11f70#64, 0x8b538294#32),  -- add x20, x20, x19, lsr #32
+   (0x11f74#64, 0x9bac5074#32),  -- umaddl x20, w3, w12, x20
+   (0x11f78#64, 0x8b5482b5#32),  -- add x21, x21, x20, lsr #32
+   (0x11f7c#64, 0x29025053#32),  -- stp w19, w20, [x2, #0x10]
+   (0x11f80#64, 0x9bad5475#32),  -- umaddl x21, w3, w13, x21
+   (0x11f84#64, 0x8b5582c4#32),  -- add x4, x22, x21, lsr #32
+   (0x11f88#64, 0x9bae1063#32),  -- umaddl x3, w3, w14, x4
+   (0x11f8c#64, 0xd360fc64#32),  -- lsr x4, x3, #32
+   (0x11f90#64, 0x29030c55#32),  -- stp w21, w3, [x2, #0x18]
+   (0x11f94#64, 0xb9002044#32),  -- str w4, [x2, #0x20]
+   (0x11f98#64, 0x54fffc61#32),  -- b.ne 0x11f24 <r4s_fe_square+0x34>
+   (0x11f9c#64, 0x294433ea#32),  -- ldp w10, w12, [sp, #0x20]
+   (0x11fa0#64, 0x52807a28#32),  -- mov w8, #0x3d1 // =977
+   (0x11fa4#64, 0xa94457f6#32),  -- ldp x22, x21, [sp, #0x40]
+   (0x11fa8#64, 0x29402fe9#32),  -- ldp w9, w11, [sp]
+   (0x11fac#64, 0x9ba82549#32),  -- umaddl x9, w10, w8, x9
+   (0x11fb0#64, 0x29413fee#32),  -- ldp w14, w15, [sp, #0x8]
+   (0x11fb4#64, 0x294547ed#32),  -- ldp w13, w17, [sp, #0x28]
+   (0x11fb8#64, 0x8b49816b#32),  -- add x11, x11, x9, lsr #32
+   (0x11fbc#64, 0x9ba82d8b#32),  -- umaddl x11, w12, w8, x11
+   (0x11fc0#64, 0x8b2b4150#32),  -- add x16, x10, w11, uxtw
+   (0x11fc4#64, 0x8b4b81ca#32),  -- add x10, x14, x11, lsr #32
+   (0x11fc8#64, 0x9ba829aa#32),  -- umaddl x10, w13, w8, x10
+   (0x11fcc#64, 0xd360fe0b#32),  -- lsr x11, x16, #32
+   (0x11fd0#64, 0x8b2a416b#32),  -- add x11, x11, w10, uxtw
+   (0x11fd4#64, 0x8b4a81ea#32),  -- add x10, x15, x10, lsr #32
+   (0x11fd8#64, 0x9ba82a2e#32),  -- umaddl x14, w17, w8, x10
+   (0x11fdc#64, 0x29460bef#32),  -- ldp w15, w2, [sp, #0x30]
+   (0x11fe0#64, 0x8b0c016a#32),  -- add x10, x11, x12
+   (0x11fe4#64, 0xd360fd4b#32),  -- lsr x11, x10, #32
+   (0x11fe8#64, 0x294203ec#32),  -- ldp w12, w0, [sp, #0x10]
+   (0x11fec#64, 0x8b2e416b#32),  -- add x11, x11, w14, uxtw
+   (0x11ff0#64, 0x8b4e818c#32),  -- add x12, x12, x14, lsr #32
+   (0x11ff4#64, 0x8b0d016b#32),  -- add x11, x11, x13
+   (0x11ff8#64, 0x9ba831ec#32),  -- umaddl x12, w15, w8, x12
+   (0x11ffc#64, 0xd360fd6d#32),  -- lsr x13, x11, #32
+   (0x12000#64, 0x8b2c41ad#32),  -- add x13, x13, w12, uxtw
+   (0x12004#64, 0x8b4c800c#32),  -- add x12, x0, x12, lsr #32
+   (0x12008#64, 0x9ba8304e#32),  -- umaddl x14, w2, w8, x12
+   (0x1200c#64, 0x29430fe0#32),  -- ldp w0, w3, [sp, #0x18]
+   (0x12010#64, 0x8b1101ac#32),  -- add x12, x13, x17
+   (0x12014#64, 0xd360fd8d#32),  -- lsr x13, x12, #32
+   (0x12018#64, 0x294713f1#32),  -- ldp w17, w4, [sp, #0x38]
+   (0x1201c#64, 0x8b2e41ad#32),  -- add x13, x13, w14, uxtw
+   (0x12020#64, 0x8b4e800e#32),  -- add x14, x0, x14, lsr #32
+   (0x12024#64, 0x9ba83a2e#32),  -- umaddl x14, w17, w8, x14
+   (0x12028#64, 0x8b0f01ad#32),  -- add x13, x13, x15
+   (0x1202c#64, 0xd360fdaf#32),  -- lsr x15, x13, #32
+   (0x12030#64, 0x8b2e41ef#32),  -- add x15, x15, w14, uxtw
+   (0x12034#64, 0x8b4e806e#32),  -- add x14, x3, x14, lsr #32
+   (0x12038#64, 0x9ba83880#32),  -- umaddl x0, w4, w8, x14
+   (0x1203c#64, 0x8b0201ef#32),  -- add x15, x15, x2
+   (0x12040#64, 0xd360fdee#32),  -- lsr x14, x15, #32
+   (0x12044#64, 0x8b2041ce#32),  -- add x14, x14, w0, uxtw
+   (0x12048#64, 0x8b1101ce#32),  -- add x14, x14, x17
+   (0x1204c#64, 0xd360fdd1#32),  -- lsr x17, x14, #32
+   (0x12050#64, 0x8b408231#32),  -- add x17, x17, x0, lsr #32
+   (0x12054#64, 0x8b040220#32),  -- add x0, x17, x4
+   (0x12058#64, 0x2a0003e2#32),  -- mov w2, w0
+   (0x1205c#64, 0x9ba87c51#32),  -- umull x17, w2, w8
+   (0x12060#64, 0x8b294231#32),  -- add x17, x17, w9, uxtw
+   (0x12064#64, 0xd360fc09#32),  -- lsr x9, x0, #32
+   (0x12068#64, 0xd360fe20#32),  -- lsr x0, x17, #32
+   (0x1206c#64, 0x8b304010#32),  -- add x16, x0, w16, uxtw
+   (0x12070#64, 0x9ba84130#32),  -- umaddl x16, w9, w8, x16
+   (0x12074#64, 0xd360fe00#32),  -- lsr x0, x16, #32
+   (0x12078#64, 0x8b304050#32),  -- add x16, x2, w16, uxtw
+   (0x1207c#64, 0x8b2a400a#32),  -- add x10, x0, w10, uxtw
+   (0x12080#64, 0xd360fe00#32),  -- lsr x0, x16, #32
+   (0x12084#64, 0x8b2a4000#32),  -- add x0, x0, w10, uxtw
+   (0x12088#64, 0xd360fd42#32),  -- lsr x2, x10, #32
+   (0x1208c#64, 0x8b09000a#32),  -- add x10, x0, x9
+   (0x12090#64, 0x8b2b4049#32),  -- add x9, x2, w11, uxtw
+   (0x12094#64, 0xd360fd4b#32),  -- lsr x11, x10, #32
+   (0x12098#64, 0xd360fd20#32),  -- lsr x0, x9, #32
+   (0x1209c#64, 0x8b29416b#32),  -- add x11, x11, w9, uxtw
+   (0x120a0#64, 0x8b2c4009#32),  -- add x9, x0, w12, uxtw
+   (0x120a4#64, 0xd360fd6c#32),  -- lsr x12, x11, #32
+   (0x120a8#64, 0xd360fd20#32),  -- lsr x0, x9, #32
+   (0x120ac#64, 0x8b29418c#32),  -- add x12, x12, w9, uxtw
+   (0x120b0#64, 0x8b2d4009#32),  -- add x9, x0, w13, uxtw
+   (0x120b4#64, 0xd360fd8d#32),  -- lsr x13, x12, #32
+   (0x120b8#64, 0xd360fd20#32),  -- lsr x0, x9, #32
+   (0x120bc#64, 0x8b2941ad#32),  -- add x13, x13, w9, uxtw
+   (0x120c0#64, 0x8b2f4009#32),  -- add x9, x0, w15, uxtw
+   (0x120c4#64, 0xd360fdaf#32),  -- lsr x15, x13, #32
+   (0x120c8#64, 0xd360fd20#32),  -- lsr x0, x9, #32
+   (0x120cc#64, 0x8b2941ef#32),  -- add x15, x15, w9, uxtw
+   (0x120d0#64, 0x8b2e400e#32),  -- add x14, x0, w14, uxtw
+   (0x120d4#64, 0xd360fde9#32),  -- lsr x9, x15, #32
+   (0x120d8#64, 0x8b2e4129#32),  -- add x9, x9, w14, uxtw
+   (0x120dc#64, 0xd360fd20#32),  -- lsr x0, x9, #32
+   (0x120e0#64, 0x8b4e800e#32),  -- add x14, x0, x14, lsr #32
+   (0x120e4#64, 0x9ba87dc8#32),  -- umull x8, w14, w8
+   (0x120e8#64, 0x8b314108#32),  -- add x8, x8, w17, uxtw
+   (0x120ec#64, 0xd360fd11#32),  -- lsr x17, x8, #32
+   (0x120f0#64, 0x2a0803e0#32),  -- mov w0, w8
+   (0x120f4#64, 0x910f4400#32),  -- add x0, x0, #0x3d1
+   (0x120f8#64, 0x8b304230#32),  -- add x16, x17, w16, uxtw
+   (0x120fc#64, 0xd360fc11#32),  -- lsr x17, x0, #32
+   (0x12100#64, 0x8b0e020e#32),  -- add x14, x16, x14
+   (0x12104#64, 0x8b2e4230#32),  -- add x16, x17, w14, uxtw
+   (0x12108#64, 0xd360fdd1#32),  -- lsr x17, x14, #32
+   (0x1210c#64, 0x91000610#32),  -- add x16, x16, #0x1
+   (0x12110#64, 0x8b2a422a#32),  -- add x10, x17, w10, uxtw
+   (0x12114#64, 0xd360fe11#32),  -- lsr x17, x16, #32
+   (0x12118#64, 0xd360fd42#32),  -- lsr x2, x10, #32
+   (0x1211c#64, 0x8b2a4231#32),  -- add x17, x17, w10, uxtw
+   (0x12120#64, 0x8b2b404b#32),  -- add x11, x2, w11, uxtw
+   (0x12124#64, 0xd360fe22#32),  -- lsr x2, x17, #32
+   (0x12128#64, 0xd360fd63#32),  -- lsr x3, x11, #32
+   (0x1212c#64, 0x8b2b4042#32),  -- add x2, x2, w11, uxtw
+   (0x12130#64, 0x8b2c406c#32),  -- add x12, x3, w12, uxtw
+   (0x12134#64, 0xd360fc43#32),  -- lsr x3, x2, #32
+   (0x12138#64, 0xd360fd84#32),  -- lsr x4, x12, #32
+   (0x1213c#64, 0x8b2c4063#32),  -- add x3, x3, w12, uxtw
+   (0x12140#64, 0x8b2d408d#32),  -- add x13, x4, w13, uxtw
+   (0x12144#64, 0xd360fc64#32),  -- lsr x4, x3, #32
+   (0x12148#64, 0xd360fda5#32),  -- lsr x5, x13, #32
+   (0x1214c#64, 0x8b2d4084#32),  -- add x4, x4, w13, uxtw
+   (0x12150#64, 0x8b2f40af#32),  -- add x15, x5, w15, uxtw
+   (0x12154#64, 0xd360fc85#32),  -- lsr x5, x4, #32
+   (0x12158#64, 0xd360fde6#32),  -- lsr x6, x15, #32
+   (0x1215c#64, 0x8b2f40a5#32),  -- add x5, x5, w15, uxtw
+   (0x12160#64, 0x8b2940c9#32),  -- add x9, x6, w9, uxtw
+   (0x12164#64, 0xd360fca6#32),  -- lsr x6, x5, #32
+   (0x12168#64, 0x8b2940c6#32),  -- add x6, x6, w9, uxtw
+   (0x1216c#64, 0xaa060127#32),  -- orr x7, x9, x6
+   (0x12170#64, 0xd360fce7#32),  -- lsr x7, x7, #32
+   (0x12174#64, 0x4b0703f3#32),  -- neg w19, w7
+   (0x12178#64, 0x510004e7#32),  -- sub w7, w7, #0x1
+   (0x1217c#64, 0x0a130000#32),  -- and w0, w0, w19
+   (0x12180#64, 0x0a0800e8#32),  -- and w8, w7, w8
+   (0x12184#64, 0x0a130210#32),  -- and w16, w16, w19
+   (0x12188#64, 0x0a0e00ee#32),  -- and w14, w7, w14
+   (0x1218c#64, 0x0a130231#32),  -- and w17, w17, w19
+   (0x12190#64, 0x0a0a00ea#32),  -- and w10, w7, w10
+   (0x12194#64, 0x0a130042#32),  -- and w2, w2, w19
+   (0x12198#64, 0x0a0b00eb#32),  -- and w11, w7, w11
+   (0x1219c#64, 0x2a000108#32),  -- orr w8, w8, w0
+   (0x121a0#64, 0x2a1001ce#32),  -- orr w14, w14, w16
+   (0x121a4#64, 0x0a130063#32),  -- and w3, w3, w19
+   (0x121a8#64, 0x0a0c00ec#32),  -- and w12, w7, w12
+   (0x121ac#64, 0x0a130080#32),  -- and w0, w4, w19
+   (0x121b0#64, 0x29003828#32),  -- stp w8, w14, [x1]
+   (0x121b4#64, 0x0a0d00e8#32),  -- and w8, w7, w13
+   (0x121b8#64, 0x2a11014a#32),  -- orr w10, w10, w17
+   (0x121bc#64, 0x2a02016b#32),  -- orr w11, w11, w2
+   (0x121c0#64, 0x0a1300ad#32),  -- and w13, w5, w19
+   (0x121c4#64, 0x29012c2a#32),  -- stp w10, w11, [x1, #0x8]
+   (0x121c8#64, 0x0a0f00ea#32),  -- and w10, w7, w15
+   (0x121cc#64, 0x2a03018c#32),  -- orr w12, w12, w3
+   (0x121d0#64, 0x0a1300cb#32),  -- and w11, w6, w19
+   (0x121d4#64, 0x2a000108#32),  -- orr w8, w8, w0
+   (0x121d8#64, 0x0a0900e9#32),  -- and w9, w7, w9
+   (0x121dc#64, 0xa9454ff4#32),  -- ldp x20, x19, [sp, #0x50]
+   (0x121e0#64, 0x2902202c#32),  -- stp w12, w8, [x1, #0x10]
+   (0x121e4#64, 0x2a0d014a#32),  -- orr w10, w10, w13
+   (0x121e8#64, 0x2a0b0128#32),  -- orr w8, w9, w11
+   (0x121ec#64, 0x2903202a#32),  -- stp w10, w8, [x1, #0x18]
+   (0x121f0#64, 0x910183ff#32),  -- add sp, sp, #0x60
+   (0x121f4#64, 0xd65f03c0#32)]  -- ret
+
+#genStepEqTheorems fe_square_program
+
 /-- `r4s_fe_is_zero`: 50 instructions at `[0x111c8, 0x11290)`. -/
 def fe_is_zero_program : Program :=
   def_program
@@ -1258,7 +1660,7 @@ def scalar_is_zero_program : Program :=
 #genStepEqTheorems scalar_is_zero_program
 
 set_option maxRecDepth 100000 in
-/-- The whole `.text`: 1786 instructions at `[0x10000, 0x11be8)`, one function after another. -/
+/-- The whole `.text`: 2174 instructions at `[0x10000, 0x121f8)`, one function after another. -/
 def text_program : Program :=
   def_program
   -- r4s_sha256_bsig0
@@ -3095,7 +3497,397 @@ def text_program : Program :=
    (0x11bd8#64, 0x2a0c0148#32),  -- orr w8, w10, w12
    (0x11bdc#64, 0x29032029#32),  -- stp w9, w8, [x1, #0x18]
    (0x11be0#64, 0xf84107f3#32),  -- ldr x19, [sp], #0x10
-   (0x11be4#64, 0xd65f03c0#32)]  -- ret
+   (0x11be4#64, 0xd65f03c0#32),  -- ret
+  -- r4s_fe_multiply
+   (0x11be8#64, 0xd10183ff#32),  -- sub sp, sp, #0x60
+   (0x11bec#64, 0xa90457f6#32),  -- stp x22, x21, [sp, #0x40]
+   (0x11bf0#64, 0xa9054ff4#32),  -- stp x20, x19, [sp, #0x50]
+   (0x11bf4#64, 0x29412809#32),  -- ldp w9, w10, [x0, #0x8]
+   (0x11bf8#64, 0x2942300b#32),  -- ldp w11, w12, [x0, #0x10]
+   (0x11bfc#64, 0x2943380d#32),  -- ldp w13, w14, [x0, #0x18]
+   (0x11c00#64, 0x29403c10#32),  -- ldp w16, w15, [x0]
+   (0x11c04#64, 0xaa1f03e8#32),  -- mov x8, xzr
+   (0x11c08#64, 0x910003f1#32),  -- mov x17, sp
+   (0x11c0c#64, 0xa9037fff#32),  -- stp xzr, xzr, [sp, #0x30]
+   (0x11c10#64, 0xa9027fff#32),  -- stp xzr, xzr, [sp, #0x20]
+   (0x11c14#64, 0xa9017fff#32),  -- stp xzr, xzr, [sp, #0x10]
+   (0x11c18#64, 0xa9007fff#32),  -- stp xzr, xzr, [sp]
+   (0x11c1c#64, 0xb8686823#32),  -- ldr w3, [x1, x8]
+   (0x11c20#64, 0x8b080220#32),  -- add x0, x17, x8
+   (0x11c24#64, 0x91001108#32),  -- add x8, x8, #0x4
+   (0x11c28#64, 0x29401404#32),  -- ldp w4, w5, [x0]
+   (0x11c2c#64, 0x9bb01064#32),  -- umaddl x4, w3, w16, x4
+   (0x11c30#64, 0xf100811f#32),  -- cmp x8, #0x20
+   (0x11c34#64, 0x29411c06#32),  -- ldp w6, w7, [x0, #0x8]
+   (0x11c38#64, 0x29425013#32),  -- ldp w19, w20, [x0, #0x10]
+   (0x11c3c#64, 0x8b4480a5#32),  -- add x5, x5, x4, lsr #32
+   (0x11c40#64, 0x9baf1465#32),  -- umaddl x5, w3, w15, x5
+   (0x11c44#64, 0x29435815#32),  -- ldp w21, w22, [x0, #0x18]
+   (0x11c48#64, 0x8b4580c6#32),  -- add x6, x6, x5, lsr #32
+   (0x11c4c#64, 0x29001404#32),  -- stp w4, w5, [x0]
+   (0x11c50#64, 0x9ba91866#32),  -- umaddl x6, w3, w9, x6
+   (0x11c54#64, 0x8b4680e7#32),  -- add x7, x7, x6, lsr #32
+   (0x11c58#64, 0x9baa1c67#32),  -- umaddl x7, w3, w10, x7
+   (0x11c5c#64, 0x8b478273#32),  -- add x19, x19, x7, lsr #32
+   (0x11c60#64, 0x29011c06#32),  -- stp w6, w7, [x0, #0x8]
+   (0x11c64#64, 0x9bab4c73#32),  -- umaddl x19, w3, w11, x19
+   (0x11c68#64, 0x8b538294#32),  -- add x20, x20, x19, lsr #32
+   (0x11c6c#64, 0x9bac5074#32),  -- umaddl x20, w3, w12, x20
+   (0x11c70#64, 0x8b5482b5#32),  -- add x21, x21, x20, lsr #32
+   (0x11c74#64, 0x29025013#32),  -- stp w19, w20, [x0, #0x10]
+   (0x11c78#64, 0x9bad5475#32),  -- umaddl x21, w3, w13, x21
+   (0x11c7c#64, 0x8b5582c4#32),  -- add x4, x22, x21, lsr #32
+   (0x11c80#64, 0x9bae1063#32),  -- umaddl x3, w3, w14, x4
+   (0x11c84#64, 0xd360fc64#32),  -- lsr x4, x3, #32
+   (0x11c88#64, 0x29030c15#32),  -- stp w21, w3, [x0, #0x18]
+   (0x11c8c#64, 0xb9002004#32),  -- str w4, [x0, #0x20]
+   (0x11c90#64, 0x54fffc61#32),  -- b.ne 0x11c1c <r4s_fe_multiply+0x34>
+   (0x11c94#64, 0x294433ea#32),  -- ldp w10, w12, [sp, #0x20]
+   (0x11c98#64, 0x52807a28#32),  -- mov w8, #0x3d1 // =977
+   (0x11c9c#64, 0xa94457f6#32),  -- ldp x22, x21, [sp, #0x40]
+   (0x11ca0#64, 0x29402fe9#32),  -- ldp w9, w11, [sp]
+   (0x11ca4#64, 0x9ba82549#32),  -- umaddl x9, w10, w8, x9
+   (0x11ca8#64, 0x29413fee#32),  -- ldp w14, w15, [sp, #0x8]
+   (0x11cac#64, 0x294547ed#32),  -- ldp w13, w17, [sp, #0x28]
+   (0x11cb0#64, 0x8b49816b#32),  -- add x11, x11, x9, lsr #32
+   (0x11cb4#64, 0x9ba82d8b#32),  -- umaddl x11, w12, w8, x11
+   (0x11cb8#64, 0x8b2b4150#32),  -- add x16, x10, w11, uxtw
+   (0x11cbc#64, 0x8b4b81ca#32),  -- add x10, x14, x11, lsr #32
+   (0x11cc0#64, 0x9ba829aa#32),  -- umaddl x10, w13, w8, x10
+   (0x11cc4#64, 0xd360fe0b#32),  -- lsr x11, x16, #32
+   (0x11cc8#64, 0x8b2a416b#32),  -- add x11, x11, w10, uxtw
+   (0x11ccc#64, 0x8b4a81ea#32),  -- add x10, x15, x10, lsr #32
+   (0x11cd0#64, 0x9ba82a2e#32),  -- umaddl x14, w17, w8, x10
+   (0x11cd4#64, 0x294607ef#32),  -- ldp w15, w1, [sp, #0x30]
+   (0x11cd8#64, 0x8b0c016a#32),  -- add x10, x11, x12
+   (0x11cdc#64, 0xd360fd4b#32),  -- lsr x11, x10, #32
+   (0x11ce0#64, 0x294203ec#32),  -- ldp w12, w0, [sp, #0x10]
+   (0x11ce4#64, 0x8b2e416b#32),  -- add x11, x11, w14, uxtw
+   (0x11ce8#64, 0x8b4e818c#32),  -- add x12, x12, x14, lsr #32
+   (0x11cec#64, 0x8b0d016b#32),  -- add x11, x11, x13
+   (0x11cf0#64, 0x9ba831ec#32),  -- umaddl x12, w15, w8, x12
+   (0x11cf4#64, 0xd360fd6d#32),  -- lsr x13, x11, #32
+   (0x11cf8#64, 0x8b2c41ad#32),  -- add x13, x13, w12, uxtw
+   (0x11cfc#64, 0x8b4c800c#32),  -- add x12, x0, x12, lsr #32
+   (0x11d00#64, 0x9ba8302e#32),  -- umaddl x14, w1, w8, x12
+   (0x11d04#64, 0x29430fe0#32),  -- ldp w0, w3, [sp, #0x18]
+   (0x11d08#64, 0x8b1101ac#32),  -- add x12, x13, x17
+   (0x11d0c#64, 0xd360fd8d#32),  -- lsr x13, x12, #32
+   (0x11d10#64, 0x294713f1#32),  -- ldp w17, w4, [sp, #0x38]
+   (0x11d14#64, 0x8b2e41ad#32),  -- add x13, x13, w14, uxtw
+   (0x11d18#64, 0x8b4e800e#32),  -- add x14, x0, x14, lsr #32
+   (0x11d1c#64, 0x9ba83a2e#32),  -- umaddl x14, w17, w8, x14
+   (0x11d20#64, 0x8b0f01ad#32),  -- add x13, x13, x15
+   (0x11d24#64, 0xd360fdaf#32),  -- lsr x15, x13, #32
+   (0x11d28#64, 0x8b2e41ef#32),  -- add x15, x15, w14, uxtw
+   (0x11d2c#64, 0x8b4e806e#32),  -- add x14, x3, x14, lsr #32
+   (0x11d30#64, 0x9ba83880#32),  -- umaddl x0, w4, w8, x14
+   (0x11d34#64, 0x8b0101ef#32),  -- add x15, x15, x1
+   (0x11d38#64, 0xd360fdee#32),  -- lsr x14, x15, #32
+   (0x11d3c#64, 0x8b2041ce#32),  -- add x14, x14, w0, uxtw
+   (0x11d40#64, 0x8b1101ce#32),  -- add x14, x14, x17
+   (0x11d44#64, 0xd360fdd1#32),  -- lsr x17, x14, #32
+   (0x11d48#64, 0x8b408231#32),  -- add x17, x17, x0, lsr #32
+   (0x11d4c#64, 0x8b040220#32),  -- add x0, x17, x4
+   (0x11d50#64, 0x2a0003e1#32),  -- mov w1, w0
+   (0x11d54#64, 0x9ba87c31#32),  -- umull x17, w1, w8
+   (0x11d58#64, 0x8b294231#32),  -- add x17, x17, w9, uxtw
+   (0x11d5c#64, 0xd360fc09#32),  -- lsr x9, x0, #32
+   (0x11d60#64, 0xd360fe20#32),  -- lsr x0, x17, #32
+   (0x11d64#64, 0x8b304010#32),  -- add x16, x0, w16, uxtw
+   (0x11d68#64, 0x9ba84130#32),  -- umaddl x16, w9, w8, x16
+   (0x11d6c#64, 0xd360fe00#32),  -- lsr x0, x16, #32
+   (0x11d70#64, 0x8b304030#32),  -- add x16, x1, w16, uxtw
+   (0x11d74#64, 0x8b2a400a#32),  -- add x10, x0, w10, uxtw
+   (0x11d78#64, 0xd360fe00#32),  -- lsr x0, x16, #32
+   (0x11d7c#64, 0x8b2a4000#32),  -- add x0, x0, w10, uxtw
+   (0x11d80#64, 0xd360fd41#32),  -- lsr x1, x10, #32
+   (0x11d84#64, 0x8b09000a#32),  -- add x10, x0, x9
+   (0x11d88#64, 0x8b2b4029#32),  -- add x9, x1, w11, uxtw
+   (0x11d8c#64, 0xd360fd4b#32),  -- lsr x11, x10, #32
+   (0x11d90#64, 0xd360fd20#32),  -- lsr x0, x9, #32
+   (0x11d94#64, 0x8b29416b#32),  -- add x11, x11, w9, uxtw
+   (0x11d98#64, 0x8b2c4009#32),  -- add x9, x0, w12, uxtw
+   (0x11d9c#64, 0xd360fd6c#32),  -- lsr x12, x11, #32
+   (0x11da0#64, 0xd360fd20#32),  -- lsr x0, x9, #32
+   (0x11da4#64, 0x8b29418c#32),  -- add x12, x12, w9, uxtw
+   (0x11da8#64, 0x8b2d4009#32),  -- add x9, x0, w13, uxtw
+   (0x11dac#64, 0xd360fd8d#32),  -- lsr x13, x12, #32
+   (0x11db0#64, 0xd360fd20#32),  -- lsr x0, x9, #32
+   (0x11db4#64, 0x8b2941ad#32),  -- add x13, x13, w9, uxtw
+   (0x11db8#64, 0x8b2f4009#32),  -- add x9, x0, w15, uxtw
+   (0x11dbc#64, 0xd360fdaf#32),  -- lsr x15, x13, #32
+   (0x11dc0#64, 0xd360fd20#32),  -- lsr x0, x9, #32
+   (0x11dc4#64, 0x8b2941ef#32),  -- add x15, x15, w9, uxtw
+   (0x11dc8#64, 0x8b2e400e#32),  -- add x14, x0, w14, uxtw
+   (0x11dcc#64, 0xd360fde9#32),  -- lsr x9, x15, #32
+   (0x11dd0#64, 0x8b2e4129#32),  -- add x9, x9, w14, uxtw
+   (0x11dd4#64, 0xd360fd20#32),  -- lsr x0, x9, #32
+   (0x11dd8#64, 0x8b4e800e#32),  -- add x14, x0, x14, lsr #32
+   (0x11ddc#64, 0x9ba87dc8#32),  -- umull x8, w14, w8
+   (0x11de0#64, 0x8b314108#32),  -- add x8, x8, w17, uxtw
+   (0x11de4#64, 0xd360fd11#32),  -- lsr x17, x8, #32
+   (0x11de8#64, 0x2a0803e0#32),  -- mov w0, w8
+   (0x11dec#64, 0x910f4400#32),  -- add x0, x0, #0x3d1
+   (0x11df0#64, 0x8b304230#32),  -- add x16, x17, w16, uxtw
+   (0x11df4#64, 0xd360fc11#32),  -- lsr x17, x0, #32
+   (0x11df8#64, 0x8b0e020e#32),  -- add x14, x16, x14
+   (0x11dfc#64, 0x8b2e4230#32),  -- add x16, x17, w14, uxtw
+   (0x11e00#64, 0xd360fdd1#32),  -- lsr x17, x14, #32
+   (0x11e04#64, 0x91000610#32),  -- add x16, x16, #0x1
+   (0x11e08#64, 0x8b2a422a#32),  -- add x10, x17, w10, uxtw
+   (0x11e0c#64, 0xd360fe11#32),  -- lsr x17, x16, #32
+   (0x11e10#64, 0xd360fd41#32),  -- lsr x1, x10, #32
+   (0x11e14#64, 0x8b2a4231#32),  -- add x17, x17, w10, uxtw
+   (0x11e18#64, 0x8b2b402b#32),  -- add x11, x1, w11, uxtw
+   (0x11e1c#64, 0xd360fe21#32),  -- lsr x1, x17, #32
+   (0x11e20#64, 0xd360fd63#32),  -- lsr x3, x11, #32
+   (0x11e24#64, 0x8b2b4021#32),  -- add x1, x1, w11, uxtw
+   (0x11e28#64, 0x8b2c406c#32),  -- add x12, x3, w12, uxtw
+   (0x11e2c#64, 0xd360fc23#32),  -- lsr x3, x1, #32
+   (0x11e30#64, 0xd360fd84#32),  -- lsr x4, x12, #32
+   (0x11e34#64, 0x8b2c4063#32),  -- add x3, x3, w12, uxtw
+   (0x11e38#64, 0x8b2d408d#32),  -- add x13, x4, w13, uxtw
+   (0x11e3c#64, 0xd360fc64#32),  -- lsr x4, x3, #32
+   (0x11e40#64, 0xd360fda5#32),  -- lsr x5, x13, #32
+   (0x11e44#64, 0x8b2d4084#32),  -- add x4, x4, w13, uxtw
+   (0x11e48#64, 0x8b2f40af#32),  -- add x15, x5, w15, uxtw
+   (0x11e4c#64, 0xd360fc85#32),  -- lsr x5, x4, #32
+   (0x11e50#64, 0xd360fde6#32),  -- lsr x6, x15, #32
+   (0x11e54#64, 0x8b2f40a5#32),  -- add x5, x5, w15, uxtw
+   (0x11e58#64, 0x8b2940c9#32),  -- add x9, x6, w9, uxtw
+   (0x11e5c#64, 0xd360fca6#32),  -- lsr x6, x5, #32
+   (0x11e60#64, 0x8b2940c6#32),  -- add x6, x6, w9, uxtw
+   (0x11e64#64, 0xaa060127#32),  -- orr x7, x9, x6
+   (0x11e68#64, 0xd360fce7#32),  -- lsr x7, x7, #32
+   (0x11e6c#64, 0x4b0703f3#32),  -- neg w19, w7
+   (0x11e70#64, 0x510004e7#32),  -- sub w7, w7, #0x1
+   (0x11e74#64, 0x0a130000#32),  -- and w0, w0, w19
+   (0x11e78#64, 0x0a0800e8#32),  -- and w8, w7, w8
+   (0x11e7c#64, 0x0a130210#32),  -- and w16, w16, w19
+   (0x11e80#64, 0x0a0e00ee#32),  -- and w14, w7, w14
+   (0x11e84#64, 0x0a130231#32),  -- and w17, w17, w19
+   (0x11e88#64, 0x0a0a00ea#32),  -- and w10, w7, w10
+   (0x11e8c#64, 0x0a130021#32),  -- and w1, w1, w19
+   (0x11e90#64, 0x0a0b00eb#32),  -- and w11, w7, w11
+   (0x11e94#64, 0x2a000108#32),  -- orr w8, w8, w0
+   (0x11e98#64, 0x2a1001ce#32),  -- orr w14, w14, w16
+   (0x11e9c#64, 0x0a130063#32),  -- and w3, w3, w19
+   (0x11ea0#64, 0x0a0c00ec#32),  -- and w12, w7, w12
+   (0x11ea4#64, 0x0a130080#32),  -- and w0, w4, w19
+   (0x11ea8#64, 0x29003848#32),  -- stp w8, w14, [x2]
+   (0x11eac#64, 0x0a0d00e8#32),  -- and w8, w7, w13
+   (0x11eb0#64, 0x2a11014a#32),  -- orr w10, w10, w17
+   (0x11eb4#64, 0x2a01016b#32),  -- orr w11, w11, w1
+   (0x11eb8#64, 0x0a1300ad#32),  -- and w13, w5, w19
+   (0x11ebc#64, 0x29012c4a#32),  -- stp w10, w11, [x2, #0x8]
+   (0x11ec0#64, 0x0a0f00ea#32),  -- and w10, w7, w15
+   (0x11ec4#64, 0x2a03018c#32),  -- orr w12, w12, w3
+   (0x11ec8#64, 0x0a1300cb#32),  -- and w11, w6, w19
+   (0x11ecc#64, 0x2a000108#32),  -- orr w8, w8, w0
+   (0x11ed0#64, 0x0a0900e9#32),  -- and w9, w7, w9
+   (0x11ed4#64, 0xa9454ff4#32),  -- ldp x20, x19, [sp, #0x50]
+   (0x11ed8#64, 0x2902204c#32),  -- stp w12, w8, [x2, #0x10]
+   (0x11edc#64, 0x2a0d014a#32),  -- orr w10, w10, w13
+   (0x11ee0#64, 0x2a0b0128#32),  -- orr w8, w9, w11
+   (0x11ee4#64, 0x2903204a#32),  -- stp w10, w8, [x2, #0x18]
+   (0x11ee8#64, 0x910183ff#32),  -- add sp, sp, #0x60
+   (0x11eec#64, 0xd65f03c0#32),  -- ret
+  -- r4s_fe_square
+   (0x11ef0#64, 0xd10183ff#32),  -- sub sp, sp, #0x60
+   (0x11ef4#64, 0xa90457f6#32),  -- stp x22, x21, [sp, #0x40]
+   (0x11ef8#64, 0xa9054ff4#32),  -- stp x20, x19, [sp, #0x50]
+   (0x11efc#64, 0x29412809#32),  -- ldp w9, w10, [x0, #0x8]
+   (0x11f00#64, 0x2942300b#32),  -- ldp w11, w12, [x0, #0x10]
+   (0x11f04#64, 0x2943380d#32),  -- ldp w13, w14, [x0, #0x18]
+   (0x11f08#64, 0x29403c10#32),  -- ldp w16, w15, [x0]
+   (0x11f0c#64, 0xaa1f03e8#32),  -- mov x8, xzr
+   (0x11f10#64, 0x910003f1#32),  -- mov x17, sp
+   (0x11f14#64, 0xa9037fff#32),  -- stp xzr, xzr, [sp, #0x30]
+   (0x11f18#64, 0xa9027fff#32),  -- stp xzr, xzr, [sp, #0x20]
+   (0x11f1c#64, 0xa9017fff#32),  -- stp xzr, xzr, [sp, #0x10]
+   (0x11f20#64, 0xa9007fff#32),  -- stp xzr, xzr, [sp]
+   (0x11f24#64, 0xb8686803#32),  -- ldr w3, [x0, x8]
+   (0x11f28#64, 0x8b080222#32),  -- add x2, x17, x8
+   (0x11f2c#64, 0x91001108#32),  -- add x8, x8, #0x4
+   (0x11f30#64, 0x29401444#32),  -- ldp w4, w5, [x2]
+   (0x11f34#64, 0x9bb01064#32),  -- umaddl x4, w3, w16, x4
+   (0x11f38#64, 0xf100811f#32),  -- cmp x8, #0x20
+   (0x11f3c#64, 0x29411c46#32),  -- ldp w6, w7, [x2, #0x8]
+   (0x11f40#64, 0x29425053#32),  -- ldp w19, w20, [x2, #0x10]
+   (0x11f44#64, 0x8b4480a5#32),  -- add x5, x5, x4, lsr #32
+   (0x11f48#64, 0x9baf1465#32),  -- umaddl x5, w3, w15, x5
+   (0x11f4c#64, 0x29435855#32),  -- ldp w21, w22, [x2, #0x18]
+   (0x11f50#64, 0x8b4580c6#32),  -- add x6, x6, x5, lsr #32
+   (0x11f54#64, 0x29001444#32),  -- stp w4, w5, [x2]
+   (0x11f58#64, 0x9ba91866#32),  -- umaddl x6, w3, w9, x6
+   (0x11f5c#64, 0x8b4680e7#32),  -- add x7, x7, x6, lsr #32
+   (0x11f60#64, 0x9baa1c67#32),  -- umaddl x7, w3, w10, x7
+   (0x11f64#64, 0x8b478273#32),  -- add x19, x19, x7, lsr #32
+   (0x11f68#64, 0x29011c46#32),  -- stp w6, w7, [x2, #0x8]
+   (0x11f6c#64, 0x9bab4c73#32),  -- umaddl x19, w3, w11, x19
+   (0x11f70#64, 0x8b538294#32),  -- add x20, x20, x19, lsr #32
+   (0x11f74#64, 0x9bac5074#32),  -- umaddl x20, w3, w12, x20
+   (0x11f78#64, 0x8b5482b5#32),  -- add x21, x21, x20, lsr #32
+   (0x11f7c#64, 0x29025053#32),  -- stp w19, w20, [x2, #0x10]
+   (0x11f80#64, 0x9bad5475#32),  -- umaddl x21, w3, w13, x21
+   (0x11f84#64, 0x8b5582c4#32),  -- add x4, x22, x21, lsr #32
+   (0x11f88#64, 0x9bae1063#32),  -- umaddl x3, w3, w14, x4
+   (0x11f8c#64, 0xd360fc64#32),  -- lsr x4, x3, #32
+   (0x11f90#64, 0x29030c55#32),  -- stp w21, w3, [x2, #0x18]
+   (0x11f94#64, 0xb9002044#32),  -- str w4, [x2, #0x20]
+   (0x11f98#64, 0x54fffc61#32),  -- b.ne 0x11f24 <r4s_fe_square+0x34>
+   (0x11f9c#64, 0x294433ea#32),  -- ldp w10, w12, [sp, #0x20]
+   (0x11fa0#64, 0x52807a28#32),  -- mov w8, #0x3d1 // =977
+   (0x11fa4#64, 0xa94457f6#32),  -- ldp x22, x21, [sp, #0x40]
+   (0x11fa8#64, 0x29402fe9#32),  -- ldp w9, w11, [sp]
+   (0x11fac#64, 0x9ba82549#32),  -- umaddl x9, w10, w8, x9
+   (0x11fb0#64, 0x29413fee#32),  -- ldp w14, w15, [sp, #0x8]
+   (0x11fb4#64, 0x294547ed#32),  -- ldp w13, w17, [sp, #0x28]
+   (0x11fb8#64, 0x8b49816b#32),  -- add x11, x11, x9, lsr #32
+   (0x11fbc#64, 0x9ba82d8b#32),  -- umaddl x11, w12, w8, x11
+   (0x11fc0#64, 0x8b2b4150#32),  -- add x16, x10, w11, uxtw
+   (0x11fc4#64, 0x8b4b81ca#32),  -- add x10, x14, x11, lsr #32
+   (0x11fc8#64, 0x9ba829aa#32),  -- umaddl x10, w13, w8, x10
+   (0x11fcc#64, 0xd360fe0b#32),  -- lsr x11, x16, #32
+   (0x11fd0#64, 0x8b2a416b#32),  -- add x11, x11, w10, uxtw
+   (0x11fd4#64, 0x8b4a81ea#32),  -- add x10, x15, x10, lsr #32
+   (0x11fd8#64, 0x9ba82a2e#32),  -- umaddl x14, w17, w8, x10
+   (0x11fdc#64, 0x29460bef#32),  -- ldp w15, w2, [sp, #0x30]
+   (0x11fe0#64, 0x8b0c016a#32),  -- add x10, x11, x12
+   (0x11fe4#64, 0xd360fd4b#32),  -- lsr x11, x10, #32
+   (0x11fe8#64, 0x294203ec#32),  -- ldp w12, w0, [sp, #0x10]
+   (0x11fec#64, 0x8b2e416b#32),  -- add x11, x11, w14, uxtw
+   (0x11ff0#64, 0x8b4e818c#32),  -- add x12, x12, x14, lsr #32
+   (0x11ff4#64, 0x8b0d016b#32),  -- add x11, x11, x13
+   (0x11ff8#64, 0x9ba831ec#32),  -- umaddl x12, w15, w8, x12
+   (0x11ffc#64, 0xd360fd6d#32),  -- lsr x13, x11, #32
+   (0x12000#64, 0x8b2c41ad#32),  -- add x13, x13, w12, uxtw
+   (0x12004#64, 0x8b4c800c#32),  -- add x12, x0, x12, lsr #32
+   (0x12008#64, 0x9ba8304e#32),  -- umaddl x14, w2, w8, x12
+   (0x1200c#64, 0x29430fe0#32),  -- ldp w0, w3, [sp, #0x18]
+   (0x12010#64, 0x8b1101ac#32),  -- add x12, x13, x17
+   (0x12014#64, 0xd360fd8d#32),  -- lsr x13, x12, #32
+   (0x12018#64, 0x294713f1#32),  -- ldp w17, w4, [sp, #0x38]
+   (0x1201c#64, 0x8b2e41ad#32),  -- add x13, x13, w14, uxtw
+   (0x12020#64, 0x8b4e800e#32),  -- add x14, x0, x14, lsr #32
+   (0x12024#64, 0x9ba83a2e#32),  -- umaddl x14, w17, w8, x14
+   (0x12028#64, 0x8b0f01ad#32),  -- add x13, x13, x15
+   (0x1202c#64, 0xd360fdaf#32),  -- lsr x15, x13, #32
+   (0x12030#64, 0x8b2e41ef#32),  -- add x15, x15, w14, uxtw
+   (0x12034#64, 0x8b4e806e#32),  -- add x14, x3, x14, lsr #32
+   (0x12038#64, 0x9ba83880#32),  -- umaddl x0, w4, w8, x14
+   (0x1203c#64, 0x8b0201ef#32),  -- add x15, x15, x2
+   (0x12040#64, 0xd360fdee#32),  -- lsr x14, x15, #32
+   (0x12044#64, 0x8b2041ce#32),  -- add x14, x14, w0, uxtw
+   (0x12048#64, 0x8b1101ce#32),  -- add x14, x14, x17
+   (0x1204c#64, 0xd360fdd1#32),  -- lsr x17, x14, #32
+   (0x12050#64, 0x8b408231#32),  -- add x17, x17, x0, lsr #32
+   (0x12054#64, 0x8b040220#32),  -- add x0, x17, x4
+   (0x12058#64, 0x2a0003e2#32),  -- mov w2, w0
+   (0x1205c#64, 0x9ba87c51#32),  -- umull x17, w2, w8
+   (0x12060#64, 0x8b294231#32),  -- add x17, x17, w9, uxtw
+   (0x12064#64, 0xd360fc09#32),  -- lsr x9, x0, #32
+   (0x12068#64, 0xd360fe20#32),  -- lsr x0, x17, #32
+   (0x1206c#64, 0x8b304010#32),  -- add x16, x0, w16, uxtw
+   (0x12070#64, 0x9ba84130#32),  -- umaddl x16, w9, w8, x16
+   (0x12074#64, 0xd360fe00#32),  -- lsr x0, x16, #32
+   (0x12078#64, 0x8b304050#32),  -- add x16, x2, w16, uxtw
+   (0x1207c#64, 0x8b2a400a#32),  -- add x10, x0, w10, uxtw
+   (0x12080#64, 0xd360fe00#32),  -- lsr x0, x16, #32
+   (0x12084#64, 0x8b2a4000#32),  -- add x0, x0, w10, uxtw
+   (0x12088#64, 0xd360fd42#32),  -- lsr x2, x10, #32
+   (0x1208c#64, 0x8b09000a#32),  -- add x10, x0, x9
+   (0x12090#64, 0x8b2b4049#32),  -- add x9, x2, w11, uxtw
+   (0x12094#64, 0xd360fd4b#32),  -- lsr x11, x10, #32
+   (0x12098#64, 0xd360fd20#32),  -- lsr x0, x9, #32
+   (0x1209c#64, 0x8b29416b#32),  -- add x11, x11, w9, uxtw
+   (0x120a0#64, 0x8b2c4009#32),  -- add x9, x0, w12, uxtw
+   (0x120a4#64, 0xd360fd6c#32),  -- lsr x12, x11, #32
+   (0x120a8#64, 0xd360fd20#32),  -- lsr x0, x9, #32
+   (0x120ac#64, 0x8b29418c#32),  -- add x12, x12, w9, uxtw
+   (0x120b0#64, 0x8b2d4009#32),  -- add x9, x0, w13, uxtw
+   (0x120b4#64, 0xd360fd8d#32),  -- lsr x13, x12, #32
+   (0x120b8#64, 0xd360fd20#32),  -- lsr x0, x9, #32
+   (0x120bc#64, 0x8b2941ad#32),  -- add x13, x13, w9, uxtw
+   (0x120c0#64, 0x8b2f4009#32),  -- add x9, x0, w15, uxtw
+   (0x120c4#64, 0xd360fdaf#32),  -- lsr x15, x13, #32
+   (0x120c8#64, 0xd360fd20#32),  -- lsr x0, x9, #32
+   (0x120cc#64, 0x8b2941ef#32),  -- add x15, x15, w9, uxtw
+   (0x120d0#64, 0x8b2e400e#32),  -- add x14, x0, w14, uxtw
+   (0x120d4#64, 0xd360fde9#32),  -- lsr x9, x15, #32
+   (0x120d8#64, 0x8b2e4129#32),  -- add x9, x9, w14, uxtw
+   (0x120dc#64, 0xd360fd20#32),  -- lsr x0, x9, #32
+   (0x120e0#64, 0x8b4e800e#32),  -- add x14, x0, x14, lsr #32
+   (0x120e4#64, 0x9ba87dc8#32),  -- umull x8, w14, w8
+   (0x120e8#64, 0x8b314108#32),  -- add x8, x8, w17, uxtw
+   (0x120ec#64, 0xd360fd11#32),  -- lsr x17, x8, #32
+   (0x120f0#64, 0x2a0803e0#32),  -- mov w0, w8
+   (0x120f4#64, 0x910f4400#32),  -- add x0, x0, #0x3d1
+   (0x120f8#64, 0x8b304230#32),  -- add x16, x17, w16, uxtw
+   (0x120fc#64, 0xd360fc11#32),  -- lsr x17, x0, #32
+   (0x12100#64, 0x8b0e020e#32),  -- add x14, x16, x14
+   (0x12104#64, 0x8b2e4230#32),  -- add x16, x17, w14, uxtw
+   (0x12108#64, 0xd360fdd1#32),  -- lsr x17, x14, #32
+   (0x1210c#64, 0x91000610#32),  -- add x16, x16, #0x1
+   (0x12110#64, 0x8b2a422a#32),  -- add x10, x17, w10, uxtw
+   (0x12114#64, 0xd360fe11#32),  -- lsr x17, x16, #32
+   (0x12118#64, 0xd360fd42#32),  -- lsr x2, x10, #32
+   (0x1211c#64, 0x8b2a4231#32),  -- add x17, x17, w10, uxtw
+   (0x12120#64, 0x8b2b404b#32),  -- add x11, x2, w11, uxtw
+   (0x12124#64, 0xd360fe22#32),  -- lsr x2, x17, #32
+   (0x12128#64, 0xd360fd63#32),  -- lsr x3, x11, #32
+   (0x1212c#64, 0x8b2b4042#32),  -- add x2, x2, w11, uxtw
+   (0x12130#64, 0x8b2c406c#32),  -- add x12, x3, w12, uxtw
+   (0x12134#64, 0xd360fc43#32),  -- lsr x3, x2, #32
+   (0x12138#64, 0xd360fd84#32),  -- lsr x4, x12, #32
+   (0x1213c#64, 0x8b2c4063#32),  -- add x3, x3, w12, uxtw
+   (0x12140#64, 0x8b2d408d#32),  -- add x13, x4, w13, uxtw
+   (0x12144#64, 0xd360fc64#32),  -- lsr x4, x3, #32
+   (0x12148#64, 0xd360fda5#32),  -- lsr x5, x13, #32
+   (0x1214c#64, 0x8b2d4084#32),  -- add x4, x4, w13, uxtw
+   (0x12150#64, 0x8b2f40af#32),  -- add x15, x5, w15, uxtw
+   (0x12154#64, 0xd360fc85#32),  -- lsr x5, x4, #32
+   (0x12158#64, 0xd360fde6#32),  -- lsr x6, x15, #32
+   (0x1215c#64, 0x8b2f40a5#32),  -- add x5, x5, w15, uxtw
+   (0x12160#64, 0x8b2940c9#32),  -- add x9, x6, w9, uxtw
+   (0x12164#64, 0xd360fca6#32),  -- lsr x6, x5, #32
+   (0x12168#64, 0x8b2940c6#32),  -- add x6, x6, w9, uxtw
+   (0x1216c#64, 0xaa060127#32),  -- orr x7, x9, x6
+   (0x12170#64, 0xd360fce7#32),  -- lsr x7, x7, #32
+   (0x12174#64, 0x4b0703f3#32),  -- neg w19, w7
+   (0x12178#64, 0x510004e7#32),  -- sub w7, w7, #0x1
+   (0x1217c#64, 0x0a130000#32),  -- and w0, w0, w19
+   (0x12180#64, 0x0a0800e8#32),  -- and w8, w7, w8
+   (0x12184#64, 0x0a130210#32),  -- and w16, w16, w19
+   (0x12188#64, 0x0a0e00ee#32),  -- and w14, w7, w14
+   (0x1218c#64, 0x0a130231#32),  -- and w17, w17, w19
+   (0x12190#64, 0x0a0a00ea#32),  -- and w10, w7, w10
+   (0x12194#64, 0x0a130042#32),  -- and w2, w2, w19
+   (0x12198#64, 0x0a0b00eb#32),  -- and w11, w7, w11
+   (0x1219c#64, 0x2a000108#32),  -- orr w8, w8, w0
+   (0x121a0#64, 0x2a1001ce#32),  -- orr w14, w14, w16
+   (0x121a4#64, 0x0a130063#32),  -- and w3, w3, w19
+   (0x121a8#64, 0x0a0c00ec#32),  -- and w12, w7, w12
+   (0x121ac#64, 0x0a130080#32),  -- and w0, w4, w19
+   (0x121b0#64, 0x29003828#32),  -- stp w8, w14, [x1]
+   (0x121b4#64, 0x0a0d00e8#32),  -- and w8, w7, w13
+   (0x121b8#64, 0x2a11014a#32),  -- orr w10, w10, w17
+   (0x121bc#64, 0x2a02016b#32),  -- orr w11, w11, w2
+   (0x121c0#64, 0x0a1300ad#32),  -- and w13, w5, w19
+   (0x121c4#64, 0x29012c2a#32),  -- stp w10, w11, [x1, #0x8]
+   (0x121c8#64, 0x0a0f00ea#32),  -- and w10, w7, w15
+   (0x121cc#64, 0x2a03018c#32),  -- orr w12, w12, w3
+   (0x121d0#64, 0x0a1300cb#32),  -- and w11, w6, w19
+   (0x121d4#64, 0x2a000108#32),  -- orr w8, w8, w0
+   (0x121d8#64, 0x0a0900e9#32),  -- and w9, w7, w9
+   (0x121dc#64, 0xa9454ff4#32),  -- ldp x20, x19, [sp, #0x50]
+   (0x121e0#64, 0x2902202c#32),  -- stp w12, w8, [x1, #0x10]
+   (0x121e4#64, 0x2a0d014a#32),  -- orr w10, w10, w13
+   (0x121e8#64, 0x2a0b0128#32),  -- orr w8, w9, w11
+   (0x121ec#64, 0x2903202a#32),  -- stp w10, w8, [x1, #0x18]
+   (0x121f0#64, 0x910183ff#32),  -- add sp, sp, #0x60
+   (0x121f4#64, 0xd65f03c0#32)]  -- ret
 
 set_option maxHeartbeats 500000 in
 #genStepEqTheorems text_program
@@ -3104,7 +3896,7 @@ set_option maxHeartbeats 500000 in
 def text_base : BitVec 64 := 0x10000#64
 
 /-- Size of `.text` in bytes. -/
-def text_size : Nat := 0x1be8
+def text_size : Nat := 0x21f8
 
 /-- Linked address of `.rodata`. -/
 def rodata_base : BitVec 64 := 0x20000#64
@@ -3258,6 +4050,12 @@ def entry_r4s_scalar_negate : BitVec 64 := 0x11904#64
 
 /-- Linked entry address of `r4s_scalar_normalize`. -/
 def entry_r4s_scalar_normalize : BitVec 64 := 0x11b00#64
+
+/-- Linked entry address of `r4s_fe_multiply`. -/
+def entry_r4s_fe_multiply : BitVec 64 := 0x11be8#64
+
+/-- Linked entry address of `r4s_fe_square`. -/
+def entry_r4s_fe_square : BitVec 64 := 0x11ef0#64
 
 /-- Linked address of the 32-byte `simplicity_core::merkle::tmr_sum_into::IV` in `.rodata`. -/
 def iv_tmr_sum : BitVec 64 := 0x20100#64
@@ -3419,6 +4217,8 @@ def programs : List (String × Program) :=
    ("fe_normalize_program", fe_normalize_program),
    ("fe_negate_program", fe_negate_program),
    ("fe_add_program", fe_add_program),
+   ("fe_multiply_program", fe_multiply_program),
+   ("fe_square_program", fe_square_program),
    ("fe_is_zero_program", fe_is_zero_program),
    ("fe_is_odd_program", fe_is_odd_program),
    ("scalar_normalize_program", scalar_normalize_program),
@@ -3454,6 +4254,8 @@ def all : List (String × BitVec 64 × Program) :=
    ("r4s_fe_normalize", entry_r4s_fe_normalize, fe_normalize_program),
    ("r4s_fe_negate", entry_r4s_fe_negate, fe_negate_program),
    ("r4s_fe_add", entry_r4s_fe_add, fe_add_program),
+   ("r4s_fe_multiply", entry_r4s_fe_multiply, fe_multiply_program),
+   ("r4s_fe_square", entry_r4s_fe_square, fe_square_program),
    ("r4s_fe_is_zero", entry_r4s_fe_is_zero, fe_is_zero_program),
    ("r4s_fe_is_odd", entry_r4s_fe_is_odd, fe_is_odd_program),
    ("r4s_scalar_normalize", entry_r4s_scalar_normalize, scalar_normalize_program),

@@ -96,17 +96,17 @@ fn add_mod(x: U, y: U, c: U) -> U {
     let (sum, top) = add(reduce(x, 0, c), reduce(y, 0, c));
     reduce(sum, top, c)
 }
-
+#[cfg_attr(target_os = "none", inline(always))]
 fn lo(t: Wide) -> U {
     [t[0], t[1], t[2], t[3], t[4], t[5], t[6], t[7]]
 }
-
+#[cfg_attr(target_os = "none", inline(always))]
 fn hi(t: Wide) -> U {
     [t[8], t[9], t[10], t[11], t[12], t[13], t[14], t[15]]
 }
-
 // seed + a * (b mod B^rows), where B = 2^32 and rows <= 8. A column
 // fits in u64 since (B-1)^2 + (B-1) + (B-1) = B^2-1.
+#[cfg_attr(target_os = "none", inline(always))]
 fn mac(seed: U, a: U, b: U, rows: usize) -> Wide {
     let mut t = [0; 16];
     let mut k = 0;
@@ -129,14 +129,14 @@ fn mac(seed: U, a: U, b: U, rows: usize) -> Wide {
     }
     t
 }
-
+#[cfg_attr(target_os = "none", inline(always))]
 pub(crate) fn mul_wide(x: U, y: U) -> Wide {
     mac(ZERO, x, y, 8)
 }
-
 // Replace L + R*H by L + c*H. After one fold H <= c and after two
 // the value is below R + c^2 < 3R. Hence one row suffices for the
 // last fold, whose result is below R + 2c < 2m for both moduli.
+#[cfg_attr(target_os = "none", inline(always))]
 fn mul_mod(x: U, y: U, c: U, rows: usize) -> U {
     let t = mul_wide(x, y);
     let u = mac(lo(t), hi(t), c, rows);
@@ -169,11 +169,11 @@ pub(crate) fn fe_negate(x: U) -> U {
 pub(crate) fn fe_add(x: U, y: U) -> U {
     add_mod(x, y, CP)
 }
-
+#[cfg_attr(target_os = "none", inline(always))]
 pub(crate) fn fe_multiply(x: U, y: U) -> U {
     mul_mod(x, y, CP, 2)
 }
-
+#[cfg_attr(target_os = "none", inline(always))]
 pub(crate) fn fe_square(x: U) -> U {
     fe_multiply(x, x)
 }

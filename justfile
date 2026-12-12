@@ -508,7 +508,11 @@ bin-check: bin-sync bin-setup
                 ``SimplicityBin.Secp256k1Arith.r4s_scalar_normalize_pre_satisfiable,
                 ``SimplicityBin.Secp256k1Arith.r4s_scalar_negate_pre_satisfiable,
                 ``SimplicityBin.Secp256k1Arith.r4s_scalar_add_pre_satisfiable,
-                ``SimplicityBin.Secp256k1Arith.r4s_scalar_is_zero_pre_satisfiable] do
+                ``SimplicityBin.Secp256k1Arith.r4s_scalar_is_zero_pre_satisfiable,
+                ``SimplicityBin.Secp256k1Mul.r4s_fe_multiply_correct,
+                ``SimplicityBin.Secp256k1Mul.r4s_fe_square_correct,
+                ``SimplicityBin.Secp256k1Mul.r4s_fe_multiply_pre_satisfiable,
+                ``SimplicityBin.Secp256k1Mul.r4s_fe_square_pre_satisfiable] do
         unless env.contains c do
           throwError "missing Track B theorem {c}"
         IO.println s!"{c}: {← collectAxioms c}"
