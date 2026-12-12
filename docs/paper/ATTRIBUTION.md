@@ -15,4 +15,4 @@ The [annotated Typst edition](simplicity.typ) adapts the [arXiv source](https://
 - Retained all 32 bibliography entries in their original order, including the four no longer cited in the adapted prose. Entry 2 retains the source's truncated title.
 - Consolidated the earlier TeX and Markdown editions into a single Typst source. Retypeset the equations, rules, figures, frame table, and footnote. Linked theorem headings and declaration names to Lean source lines, including the machine instruction transitions. Appendix A now reads its excerpts directly from the repository at compile time.
 
-See the [theorem index](README.md#theorem-index) for the correspondence checked at revision `6c52e7b`.
+See the [theorem index](README.md#theorem-index) for the Lean 4 correspondence checked against this repository revision.

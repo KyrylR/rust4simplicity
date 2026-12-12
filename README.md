@@ -37,7 +37,7 @@ The [formal guide](formal/README.md#2-trusted-computing-base) explains what each
 | --- | --- |
 | [Standalone Spec](rust/crates/core/proofs/spec) | Builds and replays `SimplicityCore.Spec` with Lean 4.31 and only `Init`, including [`Spec/Paper/`](rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper) (O'Connor's paper Theorems 2.2, B.1, C.1, C.2 and corollaries). Downstream projects can use it without extraction tools or proof libraries. |
 | [Track A](rust/crates/core/proofs/lean) | Proves panic freedom and agreement with the specification for Rust extracted via Hax, Charon, and Aeneas. [`flake.nix`](flake.nix) lists the extraction roots. |
-| [Track B](rust/crates/core/proofs/lean-bin) | Uses LNSym and Lean 4.35 to verify 54 exported and 5 internal functions in the linked [AArch64 binary](rust/crates/bin-abi). These proofs cover 2,611 instructions independently of the Rust compiler and extractors. |
+| [Track B](rust/crates/core/proofs/lean-bin) | Uses LNSym and Lean 4.35 to verify 59 exported and 6 internal functions in the linked [AArch64 binary](rust/crates/bin-abi). These proofs cover 2,909 instructions independently of the Rust compiler and extractors. |
 
 ### Track A coverage
 
@@ -46,7 +46,7 @@ The [formal guide](formal/README.md#2-trusted-computing-base) explains what each
 - SHA-256, the five Merkle roots (TMR, CMR, IMR, IHR, AMR), secp256k1 arithmetic, and BIP-340
   signature verification.
 - Wire codecs, type inference, program assembly, static bounds, maximal sharing, consensus
-  admission, and visit tracking. Full-program pruning covers the Core profile.
+  admission, visit tracking, and full-program pruning across Core, Bitcoin, and Elements.
 
 ## Local checks
 

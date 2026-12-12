@@ -167,18 +167,19 @@ valid buffers.
   recording visits preserves execution. With a zeroed mask, `check_coverage_on_trace` requires
   every node and both branches of every case to be visited.
 - **Pruning.** `hide_refines`, `prune_wire_dag_into_sound`, and
-  `project_witness_value_into_refines` cover generic operations. For **Core** programs,
-  `prune_core_program_into_sound` and `Strict.checked` establish an unchanged root CMR,
+  `project_witness_value_into_refines` cover generic operations. For **Core, Bitcoin, and
+  Elements** programs, `prune_core_program_into_sound`, `prune_bitcoin_program_into_sound`,
+  `prune_elements_program_into_sound`, and `StrictFor.checked` establish an unchanged root CMR,
   canonical maximal sharing, and full coverage on replay.
 
 ## 4. What Track B proves
 
 The historically named
 [linked program](../rust/crates/core/proofs/lean-bin/SimplicityBin/Program/Sha256.lean)
-holds the complete linked ELF image: **54 exports and 5 internal functions**. The proofs use individual programs for
-26 exports and `text_program` for the other 28 and the internal functions. Together they cover
-all 2,611 instructions in `[0x10000, 0x128cc)`. The 576 bytes of `.rodata` at `0x20000`
-hold SHA-256 round constants, six Merkle IVs, and four secp256k1 constants.
+holds the complete linked ELF image: **59 exports and 6 internal functions**. The proofs use individual programs for
+26 exports and `text_program` for the other 33 and the internal functions. Together they cover
+all 2,909 instructions in `[0x10000, 0x12d74)`. The 672 bytes of `.rodata` at `0x20000`
+hold SHA-256 round constants, six Merkle IVs, and secp256k1 constants.
 
 The table groups the [proof modules](../rust/crates/core/proofs/lean-bin/SimplicityBin) by
 exported and internal symbol counts.
@@ -190,14 +191,14 @@ exported and internal symbol counts.
 | `Types` | 3 + 2 | `ty_bit_width`, `ty_pad_left`, `ty_pad_right` on `#[repr(C)]` `TyEntry` slices (success, bad index, invalid tag, invalid child, or non-sum) |
 | `CoreJets` | 11 + 0 | `verify`, `add_32`, `full_add_32`, `eq_32`, `and/or/xor/ch/maj_32`, `sha_256_iv`, `sha_256_block` vs. `CoreJet.eval` |
 | `BitMachinePrims` | 5 + 1 | `get_bit`, `set_bit`, `is_consensus_cost_valid`, `total_frames`, `total_cells` (+ internal `analysis::total_cells`) |
-| `Secp256k1Arith`, `Secp256k1Mul` | 11 + 0 | Field `normalize/negate/add/is_zero/is_odd/multiply/square` + scalar `normalize/negate/add/is_zero` on all 256-bit inputs |
-| `Secp256k1Calls`, `Secp256k1Curve`, `Secp256k1Add` | 8 + 0 | `gej_is_infinity`, `gej_negate`, `ge_is_on_curve`, `gej_double`, `gej_add`, `gej_add_ge`, `gej_equiv`, `gej_ge_equiv` (all branches, sharing caller-frame lemmas in `Secp256k1Calls`) |
+| `Secp256k1Arith`, `Secp256k1Mul`, `Secp256k1ScalarRows`, `Secp256k1ScalarKernel`, `Secp256k1ScalarMul` | 15 + 1 | Field `normalize/negate/add/is_zero/is_odd/multiply/square/multiply_beta` + scalar `normalize/negate/add/is_zero/multiply/square/multiply_lambda` (+ internal `scalar_multiply`) on all 256-bit inputs |
+| `Secp256k1Calls`, `Secp256k1Curve`, `Secp256k1Add`, `Secp256k1Rescale` | 9 + 0 | `gej_is_infinity`, `gej_negate`, `ge_is_on_curve`, `gej_double`, `gej_add`, `gej_add_ge`, `gej_equiv`, `gej_ge_equiv`, `gej_rescale` (all branches, sharing caller-frame lemmas in `Secp256k1Calls`) |
 
 The [entry conditions](../rust/crates/core/proofs/lean-bin/SimplicityBin/Abi.lean) require the
 program at its linked address, an aligned stack, and no pending model error. Memory proofs
 also specify the required buffer sizes and separation from the stack and immutable image.
-The five internal functions are the two SHA-256 compression helpers, both type padding
-helpers, and `analysis::total_cells`.
+The six internal functions are the two SHA-256 compression helpers, both type padding
+helpers, `analysis::total_cells`, and `secp256k1_arith::scalar_multiply`.
 
 For the exported functions, the proofs establish return to `x30` without a model error, the
 specified result, register preservation, and bounds on memory writes. The `*_pre_satisfiable`
