@@ -915,7 +915,7 @@ theorem sqrt_refines (x : U) :
   rw [show limbsVal SQRT_EXP = (secpP + 1) / 4 by decide +kernel] at er
   obtain ⟨s, hs, es⟩ := mul_mod_refines fieldMod r r
   obtain ⟨a, ha, ea⟩ := normalize fieldMod x
-  unfold fe_square_root fe_square fe_multiply fe_normalize feSqrt feSqr feNorm
+  unfold fe_square_root root_power fe_square fe_multiply fe_normalize feSqrt feSqr feNorm
   simp only [hr, hs, ha, equal_refines, bind_tc_ok, es, ea, ← er]
   split <;> exact ⟨_, rfl, rfl⟩
 

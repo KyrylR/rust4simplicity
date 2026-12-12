@@ -103,7 +103,7 @@ structure bit_machine.Regs where
   stack_len : Std.U32
 
 /-- [simplicity_core::jets::JetError]
-    Source: 'crates/core/src/jets/mod.rs', lines 41:0-48:1
+    Source: 'crates/core/src/jets/mod.rs', lines 42:0-49:1
     Visibility: public -/
 @[discriminant u8 [1,2,3]]
 inductive jets.JetError where
@@ -175,7 +175,7 @@ inductive jets.word.Output where
 | Disabled : jets.word.Output
 
 /-- [simplicity_core::jets::catalog::ShiftOp]
-    Source: 'crates/core/src/jets/catalog.rs', lines 110:0-117:1 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 141:0-148:1 -/
 @[discriminant isize]
 inductive jets.catalog.ShiftOp where
 | Left : jets.catalog.ShiftOp
@@ -186,7 +186,7 @@ inductive jets.catalog.ShiftOp where
 | RotateRight : jets.catalog.ShiftOp
 
 /-- [simplicity_core::jets::catalog::WindowOp]
-    Source: 'crates/core/src/jets/catalog.rs', lines 98:0-107:1 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 129:0-138:1 -/
 @[discriminant isize]
 inductive jets.catalog.WindowOp where
 | Prefix : jets.catalog.WindowOp
@@ -198,8 +198,44 @@ inductive jets.catalog.WindowOp where
 | LeftExtend : jets.catalog.WindowOp
 | RightExtend : jets.catalog.WindowOp
 
+/-- [simplicity_core::jets::secp256k1_curve::Jacobian]
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 19:0-19:27 -/
+def jets.secp256k1_curve.Jacobian :=
+  ((Array Std.U32 8#usize) × (Array Std.U32 8#usize)) × Array Std.U32 8#usize
+
+/-- [simplicity_core::jets::catalog::CurveOp]
+    Source: 'crates/core/src/jets/catalog.rs', lines 68:0-95:1 -/
+@[discriminant isize]
+inductive jets.catalog.CurveOp where
+| GejInfinity : jets.catalog.CurveOp
+| GejRescale : jets.catalog.CurveOp
+| GejNormalize : jets.catalog.CurveOp
+| GejNegate : jets.catalog.CurveOp
+| GeNegate : jets.catalog.CurveOp
+| GejDouble : jets.catalog.CurveOp
+| GejAdd : jets.catalog.CurveOp
+| GejGeAddEx : jets.catalog.CurveOp
+| GejGeAdd : jets.catalog.CurveOp
+| GejIsInfinity : jets.catalog.CurveOp
+| GejEquiv : jets.catalog.CurveOp
+| GejGeEquiv : jets.catalog.CurveOp
+| GejXEquiv : jets.catalog.CurveOp
+| GejYIsOdd : jets.catalog.CurveOp
+| GejIsOnCurve : jets.catalog.CurveOp
+| GeIsOnCurve : jets.catalog.CurveOp
+| Decompress : jets.catalog.CurveOp
+| Scale : jets.catalog.CurveOp
+| Generate : jets.catalog.CurveOp
+| Swu : jets.catalog.CurveOp
+| HashToCurve : jets.catalog.CurveOp
+| LinearCombination1 : jets.catalog.CurveOp
+| LinearVerify1 : jets.catalog.CurveOp
+| PointVerify1 : jets.catalog.CurveOp
+| Bip0340Verify : jets.catalog.CurveOp
+| CheckSigVerify : jets.catalog.CurveOp
+
 /-- [simplicity_core::jets::catalog::SecpOp]
-    Source: 'crates/core/src/jets/catalog.rs', lines 67:0-86:1 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 98:0-117:1 -/
 @[discriminant isize]
 inductive jets.catalog.SecpOp where
 | FeNormalize : jets.catalog.SecpOp
@@ -229,7 +265,7 @@ structure jets.ctx8.Sha256Ctx8 where
   bytes : Std.U64
 
 /-- [simplicity_core::jets::catalog::Ctx8Op]
-    Source: 'crates/core/src/jets/catalog.rs', lines 89:0-95:1 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 120:0-126:1 -/
 @[discriminant isize]
 inductive jets.catalog.Ctx8Op where
 | Init : jets.catalog.Ctx8Op
@@ -239,7 +275,7 @@ inductive jets.catalog.Ctx8Op where
 | TapdataInit : jets.catalog.Ctx8Op
 
 /-- [simplicity_core::jets::catalog::Op]
-    Source: 'crates/core/src/jets/catalog.rs', lines 54:0-64:1 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 54:0-65:1 -/
 @[discriminant isize]
 inductive jets.catalog.Op where
 | Verify : jets.catalog.Op
@@ -251,9 +287,10 @@ inductive jets.catalog.Op where
 | Eq256 : jets.catalog.Op
 | Ctx8 : jets.catalog.Ctx8Op → jets.catalog.Op
 | Secp : jets.catalog.SecpOp → jets.catalog.Op
+| Curve : jets.catalog.CurveOp → jets.catalog.Op
 
 /-- [simplicity_core::jets::catalog::CoreJetDesc]
-    Source: 'crates/core/src/jets/catalog.rs', lines 214:0-219:1 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 259:0-264:1 -/
 structure jets.catalog.CoreJetDesc where
   op : jets.catalog.Op
   width : Std.U32
@@ -261,7 +298,7 @@ structure jets.catalog.CoreJetDesc where
   tgt : Std.U16
 
 /-- [simplicity_core::jets::catalog::TyShape]
-    Source: 'crates/core/src/jets/catalog.rs', lines 121:0-128:1 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 152:0-159:1 -/
 @[discriminant isize]
 inductive jets.catalog.TyShape where
 | Unit : jets.catalog.TyShape

@@ -13,7 +13,7 @@ open simplicity_core jets.secp256k1_arith
 private abbrev U := Array Std.U32 8#usize
 private abbrev Wide := Array Std.U32 16#usize
 
-@[local step] theorem reverse_words_total (x : U) : reverse_words x ⦃ fun _ => True ⦄ := by
+@[scoped step] theorem reverse_words_total (x : U) : reverse_words x ⦃ fun _ => True ⦄ := by
   unfold reverse_words
   step*
 
@@ -45,7 +45,7 @@ private abbrev Wide := Array Std.U32 16#usize
     step*
   · trivial
 
-@[local step] theorem equal_total (x y : U) : equal x y ⦃ fun _ => True ⦄ := by
+@[scoped step] theorem equal_total (x y : U) : equal x y ⦃ fun _ => True ⦄ := by
   unfold equal
   step*
 
@@ -59,7 +59,7 @@ private abbrev Wide := Array Std.U32 16#usize
     step*
   · trivial
 
-@[local step] theorem sub_total (x y m : U) : sub x y m ⦃ fun _ => True ⦄ := by
+@[scoped step] theorem sub_total (x y m : U) : sub x y m ⦃ fun _ => True ⦄ := by
   unfold sub
   step*
 
@@ -106,7 +106,7 @@ private abbrev Wide := Array Std.U32 16#usize
   unfold mac
   step*
 
-@[local step] theorem mul_wide_total (x y : U) : mul_wide x y ⦃ fun _ => True ⦄ :=
+@[scoped step] theorem mul_wide_total (x y : U) : mul_wide x y ⦃ fun _ => True ⦄ :=
   mac_total _ _ _ _
 
 @[local step] theorem lo_total (t : Wide) : lo t ⦃ fun _ => True ⦄ := by
@@ -133,32 +133,32 @@ private abbrev Wide := Array Std.U32 16#usize
 
 /-! ### Canonical field and scalar operations -/
 
-@[local step] theorem fe_normalize_total (x : U) :
+@[scoped step] theorem fe_normalize_total (x : U) :
     fe_normalize x ⦃ fun _ => True ⦄ :=
   reduce_total x 0#u32 CP
 
-@[local step] theorem fe_negate_total (x : U) :
+@[scoped step] theorem fe_negate_total (x : U) :
     fe_negate x ⦃ fun _ => True ⦄ := by
   unfold fe_negate
   step*
 
-@[local step] theorem fe_add_total (x y : U) :
+@[scoped step] theorem fe_add_total (x y : U) :
     fe_add x y ⦃ fun _ => True ⦄ :=
   add_mod_total x y CP
 
-@[local step] theorem fe_multiply_total (x y : U) :
+@[scoped step] theorem fe_multiply_total (x y : U) :
     fe_multiply x y ⦃ fun _ => True ⦄ :=
   mul_mod_total x y CP 2#usize
 
-@[local step] theorem fe_square_total (x : U) :
+@[scoped step] theorem fe_square_total (x : U) :
     fe_square x ⦃ fun _ => True ⦄ :=
   fe_multiply_total x x
 
-@[local step] theorem fe_multiply_beta_total (x : U) :
+@[scoped step] theorem fe_multiply_beta_total (x : U) :
     fe_multiply_beta x ⦃ fun _ => True ⦄ :=
   fe_multiply_total x BETA
 
-@[local step] theorem fe_invert_total (x : U) :
+@[scoped step] theorem fe_invert_total (x : U) :
     fe_invert x ⦃ fun _ => True ⦄ :=
   pow_mod_total x P_MINUS_TWO CP 2#usize
 
@@ -167,30 +167,34 @@ private abbrev Wide := Array Std.U32 16#usize
   unfold fe_is_zero
   step*
 
-@[local step] theorem fe_square_root_total (x : U) :
+@[scoped step] theorem root_power_total (x : U) :
+    root_power x ⦃ fun _ => True ⦄ :=
+  pow_mod_total x SQRT_EXP CP 2#usize
+
+@[scoped step] theorem fe_square_root_total (x : U) :
     fe_square_root x ⦃ fun _ => True ⦄ := by
   unfold fe_square_root
   step*
 
-@[local step] theorem fe_is_odd_total (x : U) :
+@[scoped step] theorem fe_is_odd_total (x : U) :
     fe_is_odd x ⦃ fun _ => True ⦄ := by
   unfold fe_is_odd
   step*
 
-@[local step] theorem scalar_normalize_total (x : U) :
+@[scoped step] theorem scalar_normalize_total (x : U) :
     scalar_normalize x ⦃ fun _ => True ⦄ :=
   reduce_total x 0#u32 CN
 
-@[local step] theorem scalar_negate_total (x : U) :
+@[scoped step] theorem scalar_negate_total (x : U) :
     scalar_negate x ⦃ fun _ => True ⦄ := by
   unfold scalar_negate
   step*
 
-@[local step] theorem scalar_add_total (x y : U) :
+@[scoped step] theorem scalar_add_total (x y : U) :
     scalar_add x y ⦃ fun _ => True ⦄ :=
   add_mod_total x y CN
 
-@[local step] theorem scalar_multiply_total (x y : U) :
+@[scoped step] theorem scalar_multiply_total (x y : U) :
     scalar_multiply x y ⦃ fun _ => True ⦄ :=
   mul_mod_total x y CN 5#usize
 
@@ -198,7 +202,7 @@ private abbrev Wide := Array Std.U32 16#usize
     scalar_square x ⦃ fun _ => True ⦄ :=
   scalar_multiply_total x x
 
-@[local step] theorem scalar_multiply_lambda_total (x : U) :
+@[scoped step] theorem scalar_multiply_lambda_total (x : U) :
     scalar_multiply_lambda x ⦃ fun _ => True ⦄ :=
   scalar_multiply_total x LAMBDA
 
@@ -213,15 +217,15 @@ private abbrev Wide := Array Std.U32 16#usize
 
 /-! ### Frame adapters, including malformed ranges -/
 
-@[local step] private theorem write_bit_wp (cells : Slice Std.U8) (w : Std.U32) (b : Std.U8) :
+@[scoped step] theorem write_bit_wp (cells : Slice Std.U8) (w : Std.U32) (b : Std.U8) :
     jets.write_bit cells w b ⦃ fun _ => True ⦄ :=
   WP.exists_imp_spec (let ⟨_, _, h⟩ := write_bit_total cells w b; ⟨_, h, trivial⟩)
 
-@[local step] private theorem write_word_wp (cells : Slice Std.U8) (w : Std.U32) (x : U) :
+@[scoped step] theorem write_word_wp (cells : Slice Std.U8) (w : Std.U32) (x : U) :
     jets.write_u32s_8 cells w x ⦃ fun _ => True ⦄ :=
   WP.exists_imp_spec (let ⟨_, _, h⟩ := write_u32s_8_total cells w x; ⟨_, h, trivial⟩)
 
-@[local step] private theorem read_word_wp (cells : Slice Std.U8) (r : Std.U32) :
+@[scoped step] theorem read_word_wp (cells : Slice Std.U8) (r : Std.U32) :
     jets.read_u32s_8 cells r ⦃ fun _ => True ⦄ :=
   WP.exists_imp_spec (let ⟨_, h⟩ := read_u32s_8_total cells r; ⟨_, h, trivial⟩)
 

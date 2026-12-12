@@ -6,8 +6,8 @@
 
 pub use super::catalog::*;
 use super::{
-    JetError, ctx8, range_fits, read_bit, read_bytes_64, read_u32s_8, secp256k1_arith, window,
-    word, write_u32s_8,
+    JetError, ctx8, range_fits, read_bit, read_bytes_64, read_u32s_8, secp256k1_arith,
+    secp256k1_curve, window, word, write_u32s_8,
 };
 use crate::node::{self, Node, NodeError, NodeRoots};
 use crate::sha256;
@@ -123,8 +123,20 @@ fn matches_leaf(tys: &[TyEntry], len: usize, idx: u32, id: u16) -> bool {
     }
 }
 
-// Every non-leaf currently has a leaf on its left. Follow the right spine,
-// checking strictly decreasing shape indices even on malformed type arenas.
+// Every right child in the catalog is either a leaf or a pair of leaves.
+fn matches_right(tys: &[TyEntry], len: usize, idx: u32, id: u16) -> bool {
+    let (tag, a, b) = match shape(id) {
+        Some(TyShape::Prod(l, r)) => (TY_PROD, l, r),
+        Some(TyShape::Sum(l, r)) => (TY_SUM, l, r),
+        _ => return matches_leaf(tys, len, idx, id),
+    };
+    match node::ty_split(tys, len, idx, tag, NodeError::InvalidType) {
+        Ok((l, r)) => matches_leaf(tys, len, l, a) && matches_leaf(tys, len, r, b),
+        Err(_) => false,
+    }
+}
+
+// Follow the left spine. The shape index decreases even for malformed arenas.
 fn matches_type(tys: &[TyEntry], len: usize, idx: u32, id: u16) -> bool {
     let mut cur = idx;
     let mut key = id;
@@ -134,18 +146,18 @@ fn matches_type(tys: &[TyEntry], len: usize, idx: u32, id: u16) -> bool {
             Some(TyShape::Sum(l, r)) => (TY_SUM, l, r),
             _ => return matches_leaf(tys, len, cur, key),
         };
-        if b >= key {
+        if a >= key {
             return false;
         }
         let (l, r) = match node::ty_split(tys, len, cur, tag, NodeError::InvalidType) {
             Ok(pair) => pair,
             Err(_) => return false,
         };
-        if !matches_leaf(tys, len, l, a) {
+        if !matches_right(tys, len, r, b) {
             return false;
         }
-        cur = r;
-        key = b;
+        cur = l;
+        key = a;
     }
 }
 
@@ -332,6 +344,7 @@ pub fn exec_core_jet(
         Op::Shift(op) => window::exec_shift(op, desc.width, cells, r_cursor, w_cursor),
         Op::Ctx8(op) => ctx8::exec_ctx8(op, cells, r_cursor, w_cursor),
         Op::Secp(op) => secp256k1_arith::exec_secp(op, in_bits, cells, r_cursor, w_cursor),
+        Op::Curve(op) => secp256k1_curve::exec_curve(op, cells, r_cursor, w_cursor),
         Op::Eq256 => window::exec_eq_256(cells, r_cursor, w_cursor),
     };
     match res {
@@ -402,7 +415,7 @@ mod tests {
     fn checked_core_jet_arrows() {
         let mut a = Arena::new();
         let t = jet_tys(&mut a);
-        assert_eq!(t.arrows.len(), 342);
+        assert_eq!(t.arrows.len(), 368);
         for (id, (src, tgt)) in t.arrows.into_iter().enumerate() {
             assert_eq!(a.tys[src as usize].bit_width, CORE_JET_IN_BITS[id]);
             assert_eq!(a.tys[tgt as usize].bit_width, CORE_JET_OUT_BITS[id]);
@@ -442,12 +455,22 @@ mod tests {
         let w16 = a.word(4);
         let duration = a.prod(t.two, w16);
         let reversed_root = a.sum(t.w256, a.one);
+        let reversed_point = a.sum(t.w512, a.one);
+        let wrong_jacobian = a.prod(t.w256, t.w512);
+        let x_first = a.prod(t.w256, t.two);
         let fake_sequence = a.sum(a.one, duration);
         for (src, tgt, id) in [
             (wide_first, wide_first, JET_FULL_LEFT_SHIFT_64_32),
             (narrow_first, narrow_first, JET_FULL_RIGHT_SHIFT_64_32),
             (count_first, t.w32, JET_LEFT_SHIFT_WITH_32),
             (t.w256, reversed_root, JET_FE_SQUARE_ROOT),
+            (a.one, wrong_jacobian, JET_GEJ_INFINITY),
+            (
+                t.arrows[JET_GEJ_NORMALIZE as usize].0,
+                reversed_point,
+                JET_GEJ_NORMALIZE,
+            ),
+            (x_first, t.arrows[JET_DECOMPRESS as usize].1, JET_DECOMPRESS),
             (t.w512, fake_bit, JET_EQ_256),
             (t.w32, fake_sequence, JET_PARSE_SEQUENCE),
             (t.w32, t.arrows[JET_ADD_32 as usize].1, JET_PARSE_LOCK),
@@ -579,7 +602,7 @@ mod tests {
         let j = jet_id as usize;
         let n_out = CORE_JET_OUT_BITS[j];
         assert_eq!(input.len() as u32, CORE_JET_IN_BITS[j], "input width");
-        let len = (r.max(w) + 768 + 256).div_ceil(8) as usize;
+        let len = (r + CORE_JET_IN_BITS[j]).max(w + n_out).div_ceil(8) as usize;
         let mut cells = vec![0xa5u8; len];
         for (k, &b) in input.iter().enumerate() {
             write_bit(&mut cells, r + k as u32, b).unwrap();
@@ -1023,5 +1046,227 @@ mod tests {
         for (x, odd) in [(bits(&p), 0), (offset(p, 1), 1), (bits(&[0xff; 32]), 0)] {
             assert_eq!(run(JET_FE_IS_ODD, &x, 7, 7), Ok(vec![odd]));
         }
+    }
+
+    const GX: &str = "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798";
+    const GY: &str = "483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8";
+
+    fn words256(words: &[&str]) -> Vec<u8> {
+        words.iter().flat_map(|s| bits(&hex32(s))).collect()
+    }
+
+    fn small(x: i8) -> Vec<u8> {
+        offset([0; 32], x)
+    }
+
+    #[test]
+    fn jacobian_coordinates_and_ratios() {
+        let (zero, one, two) = (small(0), small(1), small(2));
+        let g = words256(&[GX, GY]);
+        let gj = cat(&g, &one);
+        let minus = words256(&[
+            GX,
+            "b7c52588d95c3b9aa25b0403f1eef75702e84bb7597aabe663b82f6f04ef2777",
+        ]);
+        let dbl = words256(&[
+            "9f454b0107aa38770864610f47ea76d56da3e23fbda578b1e4750110acd96a08",
+            "6ad22b093ea5991eedebfafc97ec1b694877ec67c362707f0bfd122c37f5b80d",
+            GY,
+        ]);
+        let inf = vec![0; 768];
+        let bad = cat(&cat(&two, &small(3)), &zero);
+        let xy = cat(&two, &zero);
+        let twist = cat(&xy, &one);
+        let twist_dbl = cat(
+            &cat(
+                &small(36),
+                &words256(&["fffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffb57"]),
+            ),
+            &zero,
+        );
+        for (r, w) in [(0, 0), (7, 3), (3, 11), (5, 517)] {
+            let jet = |op, x: &[u8]| run(op, x, r, w).unwrap();
+            assert_eq!(jet(JET_GEJ_INFINITY, &[]), inf);
+            assert_eq!(jet(JET_GEJ_RESCALE, &cat(&gj, &zero)), inf);
+            let rescaled = jet(JET_GEJ_RESCALE, &cat(&gj, &two));
+            assert_eq!(jet(JET_GEJ_NORMALIZE, &rescaled), cat(&[1], &g));
+            assert_eq!(jet(JET_GEJ_NORMALIZE, &bad)[0], 0);
+            assert_eq!(jet(JET_GE_NEGATE, &g), minus);
+            assert_eq!(jet(JET_GEJ_NEGATE, &gj), cat(&minus, &one));
+            assert_eq!(jet(JET_GEJ_DOUBLE, &gj), dbl);
+            assert_eq!(jet(JET_GEJ_DOUBLE, &twist), twist_dbl);
+            assert_eq!(jet(JET_GEJ_DOUBLE, &bad), inf);
+            assert_eq!(jet(JET_GEJ_ADD, &cat(&inf, &bad)), bad);
+            assert_eq!(jet(JET_GEJ_ADD, &cat(&gj, &rescaled)), dbl);
+            for (a, b, ratio, sum) in [
+                (&bad, &g, &zero, &gj),
+                (&gj, &g, &words256(&[GY]), &dbl),
+                (&gj, &minus, &zero, &inf),
+                (&twist, &xy, &zero, &twist_dbl),
+                (
+                    &twist,
+                    &g,
+                    &offset(hex32(GX), -2),
+                    &jet(JET_GEJ_ADD, &cat(&twist, &gj)),
+                ),
+            ] {
+                let input = cat(a, b);
+                assert_eq!(jet(JET_GEJ_GE_ADD_EX, &input), cat(ratio, sum));
+                assert_eq!(&jet(JET_GEJ_GE_ADD, &input), sum);
+            }
+            assert_eq!(jet(JET_GEJ_IS_INFINITY, &bad), [1]);
+            assert_eq!(jet(JET_GEJ_EQUIV, &cat(&gj, &rescaled)), [1]);
+            assert_eq!(
+                jet(JET_GEJ_GE_EQUIV, &cat(&twist, &cat(&two, &small(4)))),
+                [1]
+            );
+            assert_eq!(jet(JET_GEJ_X_EQUIV, &cat(&g[..256], &rescaled)), [1]);
+            assert_eq!(jet(JET_GEJ_Y_IS_ODD, &jet(JET_GEJ_NEGATE, &rescaled)), [1]);
+            assert_eq!(jet(JET_GEJ_IS_ON_CURVE, &bad), [0]);
+            assert_eq!(jet(JET_GEJ_IS_ON_CURVE, &cat(&cat(&one, &one), &zero)), [1]);
+            assert_eq!(jet(JET_GE_IS_ON_CURVE, &g), [1]);
+            assert_eq!(
+                jet(JET_DECOMPRESS, &cat(&[1], &g[..256])),
+                cat(&[1], &minus)
+            );
+            assert_eq!(jet(JET_DECOMPRESS, &cat(&[0], &zero))[0], 0);
+        }
+        // Empty sums skip the entire payload, even when it aliases the input.
+        assert_eq!(
+            run(JET_GEJ_NORMALIZE, &bad, 4, 3),
+            Ok(cat(&[0], &bad[..512]))
+        );
+    }
+
+    #[test]
+    fn strauss_and_linear_assertions() {
+        let (zero, one) = (small(0), small(1));
+        let g = words256(&[GX, GY]);
+        let gj = cat(&g, &one);
+        let scaled = words256(&[
+            "2d77c168356c98be30324ed531b36cf44ac71f96e85033fb4e4c9787251b3165",
+            "7038add91438f568b05b9e9771f66174b5109d394efaee75eb2acc8612ff0601",
+            "b1ccf2342ab0b116f3833f1ba9c21c26de8c3a8141144c45a63f3941f7ea73ce",
+        ]);
+        let jet = |op, x: &[u8]| run(op, x, 5, 9);
+        assert_eq!(jet(JET_GENERATE, &one), Ok(gj.clone()));
+        assert_eq!(jet(JET_GENERATE, &words256(&[ORDER])), Ok(vec![0; 768]));
+        assert_eq!(jet(JET_SCALE, &cat(&one, &gj)), Ok(scaled));
+        let rescaled = jet(JET_GEJ_RESCALE, &cat(&gj, &small(3))).unwrap();
+        let input = cat(
+            &cat(
+                &bits(&hex32(
+                    "8000000000000000000000000000000000000000000000000000000000000000",
+                )),
+                &rescaled,
+            ),
+            &vec![1; 256],
+        );
+        assert_eq!(
+            jet(JET_LINEAR_COMBINATION_1, &input),
+            Ok(words256(&[
+                "d0fea01b35a9331f4a727d44f09e45253c184badc8f3c9cb5bf2bde29c494559",
+                "940f3137dab93ea2871a773f09757938fedf825cde1252a122b5e72f21acd3db",
+                "610b76f0d7b6fe41efeb75586023c2d35b95c33bc210a53c54155c41850e3e03",
+            ]))
+        );
+        let fail = Err(JetError::Failed);
+        for bad in [
+            cat(&vec![0; 512], &one),
+            cat(&cat(&small(2), &small(3)), &zero),
+        ] {
+            let input = cat(&zero, &bad);
+            assert_eq!(jet(JET_SCALE, &input), fail);
+            assert_eq!(jet(JET_LINEAR_COMBINATION_1, &cat(&input, &one)), fail);
+        }
+        let twice = words256(&[
+            "c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5",
+            "1ae168fea63dc339a3c58419466ceaeef7f632653266d0e1236431a950cfe52a",
+        ]);
+        let linear = |a: &[u8], b: &[u8]| cat(&cat(&one, a), &cat(&one, b));
+        assert_eq!(jet(JET_LINEAR_VERIFY_1, &linear(&g, &twice)), Ok(vec![]));
+        assert_eq!(jet(JET_LINEAR_VERIFY_1, &linear(&g, &g)), fail);
+        let point = |a: &[u8], b: &[u8]| jet(JET_POINT_VERIFY_1, &linear(a, b));
+        let key = cat(&[0], &g[..256]);
+        assert_eq!(point(&key, &cat(&[0], &twice[..256])), Ok(vec![]));
+        assert_eq!(point(&key, &cat(&[1], &twice[..256])), fail);
+        assert_eq!(point(&[0; 257], &key), fail);
+    }
+
+    #[test]
+    fn curve_maps() {
+        // First, second and third SWU candidates, then both generation hashes.
+        for (op, x, a, b) in [
+            (
+                JET_SWU,
+                0,
+                "851695d49a83f8ef919bb86153cbcb16630fb68aed0a766a3ec693d68e6afa40",
+                "4218f20ae6c646b363db68605822fb14264ca8d2587fdd6fbc750d587e76a7ee",
+            ),
+            (
+                JET_SWU,
+                1,
+                "edd1fd3e327ce90cc7a3542614289aee9682003e9cf7dcc9cf2ca9743be5aa0c",
+                "0225f529ee75acafccfc456026c5e46bf80237a33924655a16f90e88085ed52a",
+            ),
+            (
+                JET_SWU,
+                9,
+                "aee172d4ce7c5010db20a88f469598c1d7f7926fabb85cb5339f140387e6b494",
+                "380659804de81b35098c7190e3380f9d95b2ed6c6c869e85c772bc5a7bc3d9d5",
+            ),
+            (
+                JET_HASH_TO_CURVE,
+                0,
+                "eececc507afa39bcded2c67dc921115c5ebc290d85caa2eab0c61428214f5341",
+                "82bce09d1e023bb9b5b34caf60e68ff432f2c99fb465b8bdebbfb0eb52c0613f",
+            ),
+        ] {
+            assert_eq!(run(op, &small(x), 3, 7), Ok(words256(&[a, b])));
+        }
+    }
+
+    #[test]
+    fn schnorr_verification() {
+        // Official BIP-340 vectors 0 and 6 (odd R).
+        let pk = "f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9";
+        let r = "e907831f80848d1069a5371b402410364bdf1c5f8307b0084c55f1ce2dca8215";
+        let s = "25f66a4a85ea8b71e482a74f382d2ce5ebeee8fdb2172f477df4900d310536c0";
+        let z = "0000000000000000000000000000000000000000000000000000000000000000";
+        let bip = |x, m, r, s| run(JET_BIP_0340_VERIFY, &words256(&[x, m, r, s]), 7, 3);
+        let fail = Err(JetError::Failed);
+        assert_eq!(bip(pk, z, r, s), Ok(vec![]));
+        assert_eq!(
+            bip(
+                "dff1d77f2a671c5f36183726db2341be58feae1da2deced843240f7b502ba659",
+                "5e2d58d8b3bcdf1abadec7829054f90dda9805aab56c77333024b9d0a508b75c",
+                "fff97bd5755eeea420453a14355235d382f6472f8568a18b2f057a1460297556",
+                "3cc27944640ac607cd107ae10923d9ef7a73c643e166be5ebeafa34b1ac553e2",
+            ),
+            fail
+        );
+        assert_eq!(bip(FIELD, z, r, s), fail);
+        assert_eq!(bip(pk, z, FIELD, s), fail);
+        assert_eq!(bip(pk, z, r, ORDER), fail);
+        // For pk = G.x and s = challenge, sG - eP is infinity.
+        assert_eq!(
+            bip(
+                GX,
+                z,
+                z,
+                "cacf7bce81d8a36992a1cec7955e755e1d1764aadef3a09e4ee3dda38e6a12e2"
+            ),
+            fail
+        );
+        let check = |s| run(JET_CHECK_SIG_VERIFY, &words256(&[GX, z, z, GX, s]), 3, 7);
+        assert_eq!(
+            check("2abd02f7dd82b0c9fa448d74233db010ca8aa46edce75a4e6e1f31be19854040"),
+            Ok(vec![])
+        );
+        // A valid signature for plain SHA256(0^512) fails the Simplicity tag.
+        assert_eq!(
+            check("1bdf8742f1f105e5e55bc2f477f30ecc932c535cc4afc3620ea8fca3e93486fc"),
+            fail
+        );
     }
 }

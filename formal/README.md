@@ -85,9 +85,14 @@ complementary verification tracks:
   in `SimplicityCore/Verification/` that the extracted Rust crate refines
   `Spec/`. This covers SHA-256 (including `hash_bytes` and `bip340_tag`),
   Merkle roots, arenas, static analysis, all 16 Bit Machine combinators and
-  **342 of 368 Core jets** (IDs 0 through 341). Panic freedom also covers
-  malformed contexts and type arenas. For the 18 secp256k1 arithmetic jets
-  (IDs 324 through 341), `Verification/JetsSecp256k1Arith.lean` interprets
+  **342 of 368 Core jets** (IDs 0 through 341). Panic freedom covers all
+  368 jets, including malformed contexts and type arenas. For IDs 342
+  through 367, `Verification/Secp256k1Curve.lean` proves termination and
+  panic freedom of the curve, mapping and signature kernels and their
+  frame adapters. `Verification/Jets.lean` checks their structural arrows.
+  Functional refinement of these 26 jets remains open.
+  For the 18 secp256k1 arithmetic jets (IDs 324 through 341),
+  `Verification/JetsSecp256k1Arith.lean` interprets
   little-endian limbs as natural numbers and proves the carry, borrow,
   multiplication, reduction and 256-step exponentiation loops correct.
   Kernel-checked Pratt certificates establish primality of both `p` and `n`.

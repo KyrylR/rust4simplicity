@@ -1156,9 +1156,9 @@ mod tests {
         total_frames,
     };
     use crate::jets::core::{
-        CORE_JET_COSTS, CORE_JET_COUNT, JET_ADD_32, JET_AND_32, JET_CH_32, JET_EQ_32,
-        JET_FULL_ADD_32, JET_MAJ_32, JET_OR_32, JET_SHA_256_BLOCK, JET_SHA_256_IV, JET_VERIFY,
-        JET_XOR_32,
+        CORE_JET_COSTS, CORE_JET_COUNT, JET_ADD_32, JET_AND_32, JET_BIP_0340_VERIFY, JET_CH_32,
+        JET_CHECK_SIG_VERIFY, JET_EQ_32, JET_FULL_ADD_32, JET_LINEAR_VERIFY_1, JET_MAJ_32,
+        JET_OR_32, JET_POINT_VERIFY_1, JET_SHA_256_BLOCK, JET_SHA_256_IV, JET_VERIFY, JET_XOR_32,
     };
     use crate::sha256::IV;
     use crate::test_arena::{Arena, JetTys, Sizes, bits, bits_of, cells_of, jet_tys};
@@ -1696,8 +1696,15 @@ mod tests {
         );
         for id in 11..CORE_JET_COUNT {
             let n = crate::jets::core::CORE_JET_IN_BITS[id];
-            let out = run(id as u32, &vec![0; n as usize]).unwrap();
-            assert_eq!(out.len(), crate::jets::core::CORE_JET_OUT_BITS[id] as usize);
+            let out = run(id as u32, &vec![0; n as usize]);
+            match id as u32 {
+                JET_LINEAR_VERIFY_1 | JET_POINT_VERIFY_1 | JET_BIP_0340_VERIFY
+                | JET_CHECK_SIG_VERIFY => assert_eq!(out, Err(ExecError::JetFailed)),
+                _ => assert_eq!(
+                    out.unwrap().len(),
+                    crate::jets::core::CORE_JET_OUT_BITS[id] as usize
+                ),
+            }
         }
 
         // `verify`.

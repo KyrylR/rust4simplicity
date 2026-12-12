@@ -10,8 +10,8 @@ use super::{JetError, read_u32s_8, write_bit, write_u32s_8};
 pub(crate) type U = [u32; 8];
 type Wide = [u32; 16];
 
-const ZERO: U = [0; 8];
-const ONE: U = [1, 0, 0, 0, 0, 0, 0, 0];
+pub(super) const ZERO: U = [0; 8];
+pub(super) const ONE: U = [1, 0, 0, 0, 0, 0, 0, 0];
 pub(crate) const P: U = [
     0xfffffc2f, 0xfffffffe, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff,
 ];
@@ -186,10 +186,14 @@ pub(crate) fn fe_invert(x: U) -> U {
     pow_mod(x, P_MINUS_TWO, CP, 2)
 }
 
+pub(super) fn root_power(x: U) -> U {
+    pow_mod(x, SQRT_EXP, CP, 2)
+}
+
 // (p+1)/4 is even. C selects the root which is itself a square,
 // with no parity adjustment. Zero also passes the square check.
 pub(crate) fn fe_square_root(x: U) -> Option<U> {
-    let r = pow_mod(x, SQRT_EXP, CP, 2);
+    let r = root_power(x);
     if equal(fe_square(r), fe_normalize(x)) {
         Some(r)
     } else {

@@ -43,17 +43,18 @@ the typed Core jet catalog and its semantics
 
 Track A verifies SHA-256 hashing, including `hash_bytes` and
 `bip340_tag`, and Bit Machine execution of all 16 combinators. Lean proves
-panic freedom and functional refinement for **342 of 368 Core jets**
-(IDs 0 through 341). These include all 18 secp256k1 field and scalar
-arithmetic jets. Lean checks primality certificates for the field modulus
-and group order, proves Fermat inversion for both, and proves that the
-field square-root jet returns the specified root exactly for squares.
+panic freedom for **all 368 Core jets**. Functional refinement covers
+IDs 0 through 341, including all 18 secp256k1 field and scalar arithmetic
+jets. The remaining 26 curve, mapping and signature jets (IDs 342 through
+367) have checked structural arrows and await functional refinement.
+Lean checks primality certificates for the field modulus and group order,
+proves Fermat inversion for both, and proves that the field square-root
+jet returns the specified root exactly for squares.
 The checked constructor
 `jets::core::node_push_core_jet` validates the structural arrow and selects
 the CMR by ID. For direct jet execution (`exec_core_jet`), input
 and output ranges may overlap, successful execution preserves every bit
-outside the output, and a false assertion or an overflowing streaming
-SHA-256 counter leaves the entire buffer unchanged.
+outside the output, and failures leave the entire buffer unchanged.
 The extraction roots are `simplicity_core::{sha256, merkle, types, node,
 analysis, bit_machine, jets}`.
 
