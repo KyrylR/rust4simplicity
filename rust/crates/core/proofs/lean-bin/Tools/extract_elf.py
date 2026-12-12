@@ -77,6 +77,15 @@ FUNCTIONS = {
     "r4s_set_bit": "set_bit",
     "r4s_is_consensus_cost_valid": "is_consensus_cost_valid",
     "r4s_total_frames": "total_frames",
+    "r4s_fe_normalize": "fe_normalize",
+    "r4s_fe_negate": "fe_negate",
+    "r4s_fe_add": "fe_add",
+    "r4s_fe_is_zero": "fe_is_zero",
+    "r4s_fe_is_odd": "fe_is_odd",
+    "r4s_scalar_normalize": "scalar_normalize",
+    "r4s_scalar_negate": "scalar_negate",
+    "r4s_scalar_add": "scalar_add",
+    "r4s_scalar_is_zero": "scalar_is_zero",
 }
 # Exported forwarders proved over `text_program`.
 TEXT_FUNCTIONS = [

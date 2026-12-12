@@ -14,3 +14,4 @@ import SimplicityBin.Merkle
 import SimplicityBin.Types
 import SimplicityBin.CoreJets
 import SimplicityBin.BitMachinePrims
+import SimplicityBin.Secp256k1Arith

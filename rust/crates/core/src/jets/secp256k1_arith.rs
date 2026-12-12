@@ -35,7 +35,7 @@ const N_MINUS_TWO: U = [
 const SQRT_EXP: U = [
     0xbfffff0c, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0x3fffffff,
 ];
-
+#[cfg_attr(target_os = "none", inline(always))]
 fn pick(bit: u32, x: U, y: U) -> U {
     let mask = 0u32.wrapping_sub(bit);
     let mut out = ZERO;
@@ -46,7 +46,7 @@ fn pick(bit: u32, x: U, y: U) -> U {
     }
     out
 }
-
+#[cfg_attr(target_os = "none", inline(always))]
 pub(crate) fn equal(x: U, y: U) -> bool {
     let mut diff = 0;
     let mut i = 0;
@@ -56,7 +56,7 @@ pub(crate) fn equal(x: U, y: U) -> bool {
     }
     diff == 0
 }
-
+#[cfg_attr(target_os = "none", inline(always))]
 fn add(x: U, y: U) -> (U, u32) {
     let mut out = ZERO;
     let mut carry = 0u32;
@@ -69,9 +69,9 @@ fn add(x: U, y: U) -> (U, u32) {
     }
     (out, carry)
 }
-
 // For canonical x and y, add m back exactly when the subtraction borrowed.
 // Each signed difference is in [-2^32, 2^32), so bit 63 is the borrow.
+#[cfg_attr(target_os = "none", inline(always))]
 pub(crate) fn sub(x: U, y: U, m: U) -> U {
     let mut out = ZERO;
     let mut borrow = 0u32;
@@ -84,14 +84,14 @@ pub(crate) fn sub(x: U, y: U, m: U) -> U {
     }
     pick(borrow, add(out, m).0, out)
 }
-
 // R = 2^256, c = R - m. Subtract m once from top*R + x < 2m if
 // necessary. The 257th bit matters even when x + c does not carry.
+#[cfg_attr(target_os = "none", inline(always))]
 fn reduce(x: U, top: u32, c: U) -> U {
     let (t, carry) = add(x, c);
     pick(top | carry, t, x)
 }
-
+#[cfg_attr(target_os = "none", inline(always))]
 fn add_mod(x: U, y: U, c: U) -> U {
     let (sum, top) = add(reduce(x, 0, c), reduce(y, 0, c));
     reduce(sum, top, c)
@@ -157,15 +157,15 @@ fn pow_mod(x: U, exp: U, c: U, rows: usize) -> U {
     }
     r
 }
-
+#[cfg_attr(target_os = "none", inline(always))]
 pub(crate) fn fe_normalize(x: U) -> U {
     reduce(x, 0, CP)
 }
-
+#[cfg_attr(target_os = "none", inline(always))]
 pub(crate) fn fe_negate(x: U) -> U {
     sub(ZERO, fe_normalize(x), P)
 }
-
+#[cfg_attr(target_os = "none", inline(always))]
 pub(crate) fn fe_add(x: U, y: U) -> U {
     add_mod(x, y, CP)
 }
@@ -200,23 +200,23 @@ pub(crate) fn fe_square_root(x: U) -> Option<U> {
         None
     }
 }
-
+#[cfg_attr(target_os = "none", inline(always))]
 pub(crate) fn fe_is_zero(x: U) -> bool {
     equal(fe_normalize(x), ZERO)
 }
-
+#[cfg_attr(target_os = "none", inline(always))]
 pub(crate) fn fe_is_odd(x: U) -> bool {
     fe_normalize(x)[0] & 1 != 0
 }
-
+#[cfg_attr(target_os = "none", inline(always))]
 pub(crate) fn scalar_normalize(x: U) -> U {
     reduce(x, 0, CN)
 }
-
+#[cfg_attr(target_os = "none", inline(always))]
 pub(crate) fn scalar_negate(x: U) -> U {
     sub(ZERO, scalar_normalize(x), N)
 }
-
+#[cfg_attr(target_os = "none", inline(always))]
 pub(crate) fn scalar_add(x: U, y: U) -> U {
     add_mod(x, y, CN)
 }
@@ -236,7 +236,7 @@ pub(crate) fn scalar_multiply_lambda(x: U) -> U {
 pub(crate) fn scalar_invert(x: U) -> U {
     pow_mod(x, N_MINUS_TWO, CN, 5)
 }
-
+#[cfg_attr(target_os = "none", inline(always))]
 pub(crate) fn scalar_is_zero(x: U) -> bool {
     equal(scalar_normalize(x), ZERO)
 }

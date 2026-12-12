@@ -488,7 +488,27 @@ bin-check: bin-sync bin-setup
                 ``SimplicityBin.BitMachinePrims.r4s_total_cells_overflow_pre_satisfiable,
                 ``SimplicityBin.BitMachinePrims.r4s_total_cells_oob_pre_satisfiable,
                 ``SimplicityBin.BitMachinePrims.r4s_total_cells_width_overflow_pre_satisfiable,
-                ``SimplicityBin.BitMachinePrims.r4s_total_cells_invalid_type_pre_satisfiable] do
+                ``SimplicityBin.BitMachinePrims.r4s_total_cells_invalid_type_pre_satisfiable,
+                ``SimplicityBin.Secp256k1Arith.WordResult.preserved,
+                ``SimplicityBin.Secp256k1Arith.exclusive_pre_satisfiable,
+                ``SimplicityBin.Secp256k1Arith.r4s_fe_normalize_correct,
+                ``SimplicityBin.Secp256k1Arith.r4s_fe_negate_correct,
+                ``SimplicityBin.Secp256k1Arith.r4s_fe_add_correct,
+                ``SimplicityBin.Secp256k1Arith.r4s_fe_is_zero_correct,
+                ``SimplicityBin.Secp256k1Arith.r4s_fe_is_odd_correct,
+                ``SimplicityBin.Secp256k1Arith.r4s_scalar_normalize_correct,
+                ``SimplicityBin.Secp256k1Arith.r4s_scalar_negate_correct,
+                ``SimplicityBin.Secp256k1Arith.r4s_scalar_add_correct,
+                ``SimplicityBin.Secp256k1Arith.r4s_scalar_is_zero_correct,
+                ``SimplicityBin.Secp256k1Arith.r4s_fe_normalize_pre_satisfiable,
+                ``SimplicityBin.Secp256k1Arith.r4s_fe_negate_pre_satisfiable,
+                ``SimplicityBin.Secp256k1Arith.r4s_fe_add_pre_satisfiable,
+                ``SimplicityBin.Secp256k1Arith.r4s_fe_is_zero_pre_satisfiable,
+                ``SimplicityBin.Secp256k1Arith.r4s_fe_is_odd_pre_satisfiable,
+                ``SimplicityBin.Secp256k1Arith.r4s_scalar_normalize_pre_satisfiable,
+                ``SimplicityBin.Secp256k1Arith.r4s_scalar_negate_pre_satisfiable,
+                ``SimplicityBin.Secp256k1Arith.r4s_scalar_add_pre_satisfiable,
+                ``SimplicityBin.Secp256k1Arith.r4s_scalar_is_zero_pre_satisfiable] do
         unless env.contains c do
           throwError "missing Track B theorem {c}"
         IO.println s!"{c}: {← collectAxioms c}"

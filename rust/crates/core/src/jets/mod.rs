@@ -225,6 +225,23 @@ pub fn read_bytes_64(cells: &[u8], pos: u32) -> Result<[u8; 64], JetError> {
     }
 }
 
+/// Little-endian limb operations for the binary ABI. These function items
+/// expose the kernel directly without changing its visibility in extraction.
+#[cfg(not(hax))]
+pub mod secp256k1 {
+    use super::secp256k1_arith::{self, U};
+
+    pub const FE_NORMALIZE: fn(U) -> U = secp256k1_arith::fe_normalize;
+    pub const FE_NEGATE: fn(U) -> U = secp256k1_arith::fe_negate;
+    pub const FE_ADD: fn(U, U) -> U = secp256k1_arith::fe_add;
+    pub const FE_IS_ZERO: fn(U) -> bool = secp256k1_arith::fe_is_zero;
+    pub const FE_IS_ODD: fn(U) -> bool = secp256k1_arith::fe_is_odd;
+    pub const SCALAR_NORMALIZE: fn(U) -> U = secp256k1_arith::scalar_normalize;
+    pub const SCALAR_NEGATE: fn(U) -> U = secp256k1_arith::scalar_negate;
+    pub const SCALAR_ADD: fn(U, U) -> U = secp256k1_arith::scalar_add;
+    pub const SCALAR_IS_ZERO: fn(U) -> bool = secp256k1_arith::scalar_is_zero;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

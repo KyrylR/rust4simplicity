@@ -12,7 +12,8 @@ Exits non-zero if any word fails to decode or leaves `StateError` other than
 a stub of the model rather than on modelled semantics. Also checks that the
 entry of every function in `SimplicityBin.Program.Sha256.all` is a word of the
 program it is proved over. Check that the linked program covers the entire section
-and that each leaf program agrees with it at every address. -/
+and that each leaf program agrees with it at every address. The secp256k1
+leaf programs must each be contiguous from their entry through RET. -/
 
 open BitVec SimplicityBin.Program.Sha256
 
@@ -42,10 +43,24 @@ def main : IO UInt32 := do
     if (text_program.find? pc).isNone then
       IO.eprintln s!"FAIL missing .text word at 0x{pc.toHex}"
       failures := failures + 1
+  let mut secpLeaves := 0
   for (sym, entry, program) in SimplicityBin.Program.Sha256.all do
     if program.find? entry |>.isNone then
       IO.eprintln s!"FAIL {sym}: entry {entry.toHex} is not in its program"
       failures := failures + 1
+    if sym.startsWith "r4s_fe_" || sym.startsWith "r4s_scalar_" then
+      secpLeaves := secpLeaves + 1
+      for i in [0:program.size] do
+        let pc := entry + BitVec.ofNat 64 (4 * i)
+        let word := program.find? pc
+        -- RET X30 must appear exactly once, in the last slot.
+        if word.isNone || ((word == some 0xd65f03c0#32) != (i + 1 == program.size)) then
+          IO.eprintln s!"FAIL {sym}: unexpected instruction boundary at 0x{pc.toHex}"
+          failures := failures + 1
+      IO.println s!"{sym}: {program.size} instructions"
+  unless secpLeaves == 9 do
+    IO.eprintln s!"FAIL expected nine secp256k1 leaves, found {secpLeaves}"
+    failures := failures + 1
   for (name, program) in SimplicityBin.Program.Sha256.programs do
     for (pc, word) in program do
       words := words + 1

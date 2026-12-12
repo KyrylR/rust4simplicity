@@ -249,9 +249,9 @@ complementary verification tracks:
   machine code of a linked ELF refines `Spec/`, which removes Charon, Aeneas,
   `CoreModels`, `rustc`, and LLVM from the TCB of every proved symbol. It
   covers `sha256`, the `merkle` root constructors, `types` width and padding
-  arithmetic, the eleven core jets, the cell accessors and the analysis
-  totals. The full analysis traversal and `bit_machine::exec_into` remain
-  outside the binary proofs.
+  arithmetic, eleven core jet exports, the cell accessors, the analysis
+  totals and nine secp256k1 field and scalar primitives. The full analysis
+  traversal and `bit_machine::exec_into` remain outside the binary proofs.
   - `rust/crates/bin-abi/`: a `no_std` crate of logic-free `extern "C"`
     forwarders (`r4s_*`) over `simplicity-core`. Its `Linked` instance of
     `sha256::Compress` makes `simplicity-core`'s in-place hash helpers reach
@@ -312,7 +312,7 @@ complementary verification tracks:
     `entry_compress_2x32_into`, …, `iv_tmr_sum`, …), which the theorems use
     instead of literal addresses. The
     leaf forwarders get one `Program` each; everything that calls or is
-    called is proved over `text_program`, all of `.text` (947 instructions),
+    called is proved over `text_program`, all of `.text` (1,786 instructions),
     so a `bl` lands in the same program. It copies the raw bytes of
     `.rodata` (the SHA-256 round constants `K` and the six Merkle IVs, which
     the `*_into` constructors keep in `static`s so they link into `.rodata`
@@ -373,8 +373,8 @@ complementary verification tracks:
     `read_mem_bytes_of_write_mem_bytes_same` and
     `Memory.read_bytes_write_bytes_same` (`state_simp_rules`), whose LNSym
     proofs go through a `bv_decide` lemma. `CompressInto.lean`,
-    `Merkle.lean`, `Types.lean`, `CoreJets.lean` and `BitMachinePrims.lean`
-    use the kernel-checked rules.
+    `Merkle.lean`, `Types.lean`, `CoreJets.lean`, `BitMachinePrims.lean` and
+    `Secp256k1Arith.lean` use the kernel-checked rules.
   - `SimplicityBin/CompressInto.lean`: `sha256::compress_2x32_into::<Linked>`
     and `compress_half_into::<Linked>` copy the 32-byte halves into a block on
     their stack (272-byte frame), `bl r4s_sha256_compress` and serialize the
@@ -460,7 +460,37 @@ complementary verification tracks:
     index or tag (30 or 34), and `Overflow` for either addition (37 or 40).
     Neither total writes `*out` on error. The cell total uses a 16-byte
     stack frame. Witnesses cover both additions, including a 33-entry
-    shared arena whose input and output each have width 2³¹.
+    shared arena whose input and output each have width 2³¹. This exercises
+    the raw ABI beyond the Rust constructor limit of 2³¹ − 1 cells.
+  - `SimplicityBin/Secp256k1Arith.lean` proves nine linked leaf functions
+    against the numerical operations and `SecpJet.eval` in the shared
+    `Spec/Jets/Secp256k1Arith.lean`. The ABI takes eight little-endian
+    `u32` limbs per input, least significant limb first. All 256-bit inputs
+    are allowed, including values at or above the modulus. The proofs track
+    carries and borrows across the eight limbs and show that adding the
+    modulus complement and selecting by the carry gives the canonical residue.
+
+    | Operation | `r4s_fe_*` steps | `r4s_scalar_*` steps | Stack bytes (field / scalar) |
+    | --- | ---: | ---: | ---: |
+    | `normalize` | 47 | 58 | 16 / 16 |
+    | `negate` | 109 | 127 | 32 / 32 |
+    | `add` | 171 | 196 | 160 / 176 |
+    | `is_zero` | 50 | 61 | 0 / 0 |
+    | `is_odd` | 20 | — | 0 / — |
+
+    Counts include `ret`. The first input address is in `x0`. Unary word
+    operations write through `x1`. Addition takes a second input in `x1`
+    and writes through `x2`. The Rust ABI requires a distinct mutable output.
+    The machine proofs separate the spill area from all buffers and preserve
+    memory outside the output and that area. With the loader and exclusive
+    output conditions in `Exclusive`, `WordResult.preserved` gives byte equality
+    for both image regions and every input. Read-only inputs may coincide.
+    `exclusive_pre_satisfiable` realizes arbitrary operands while retaining
+    arbitrary initial image bytes. Predicates return exactly zero
+    or one in `x0` with memory unchanged. Every proof checks the return PC,
+    absence of model errors and preservation of nonvolatile registers, including
+    `sp` and `x30`. Each entry has a witness for arbitrary input limbs,
+    including independently chosen operands for addition.
   - `just bin-check`: `bin-sync`, then patches LNSym idempotently, runs `lake
     build --wfail`, and replays every `SimplicityBin.*` and `Spec` declaration
     through the kernel from its `.olean` with `lake env leanchecker`. It builds
@@ -468,6 +498,8 @@ complementary verification tracks:
     (LNSym's decoder and executor accept every proved instruction word without
     `Unimplemented`/`Illegal`). The audit checks every linked word and
     compares each leaf program with the same addresses in `text_program`.
+    It also checks that each of the nine secp256k1 leaves occupies contiguous
+    instruction slots from entry to a single final `ret x30`.
     It kernel-audits every constant of
     `SimplicityBin` and `Spec` against `[propext, Classical.choice,
     Quot.sound]` with no orphan modules, and prints the axioms of each main
@@ -505,12 +537,15 @@ complementary verification tracks:
   `sha256::compress` (with its 64-word schedule) still lowers to
   `memset`/`memcpy` libcalls and is not a `bin-abi` symbol; Track B proves
   `sha256::compress_into` instead. `compress_into`, the `Compress` trait and
-  the binary-proof helpers in `sha256.rs`, `merkle.rs` and `jets/core.rs`
-  are `#[cfg(not(hax))]`
+  the binary-proof helpers in `sha256.rs`, `merkle.rs`, `jets/core.rs` and
+  `jets/mod.rs` are `#[cfg(not(hax))]`
   and sit after every extracted function of their files, right above
   `#[cfg(test)]`, so Track A's extraction (including the source spans it
   records) and proofs are unchanged: `just extract` leaves
   `SimplicityCore/Extraction/` byte for byte as it was.
+  The nine function pointers in `jets::secp256k1` refer directly to the
+  existing `jets::secp256k1_arith` functions. Bare-metal inlining keeps the
+  array operations in the leaf bodies without calls to memory routines.
 
 After changing only handwritten Lean, `lake build --wfail` in the Lean project is
 enough. A successful build checks the proofs against the extracted model; it is

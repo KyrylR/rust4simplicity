@@ -10,7 +10,7 @@
 
 use simplicity_core::analysis::{self, NodeBounds};
 use simplicity_core::bit_machine;
-use simplicity_core::jets::core as jet;
+use simplicity_core::jets::{core as jet, secp256k1 as secp};
 use simplicity_core::node::Node;
 use simplicity_core::sha256;
 use simplicity_core::types::{self, TyEntry};
@@ -406,6 +406,60 @@ pub unsafe extern "C" fn r4s_total_cells(
     analysis_result(analysis::total_cells(tys, ty_len, *node, *b), out)
 }
 
+/// [`secp::FE_NORMALIZE`] on little-endian limbs.
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_fe_normalize(x: &[u32; 8], out: &mut [u32; 8]) {
+    *out = secp::FE_NORMALIZE(*x);
+}
+
+/// [`secp::FE_NEGATE`] on little-endian limbs.
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_fe_negate(x: &[u32; 8], out: &mut [u32; 8]) {
+    *out = secp::FE_NEGATE(*x);
+}
+
+/// [`secp::FE_ADD`] on little-endian limbs.
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_fe_add(x: &[u32; 8], y: &[u32; 8], out: &mut [u32; 8]) {
+    *out = secp::FE_ADD(*x, *y);
+}
+
+/// [`secp::FE_IS_ZERO`] on little-endian limbs, returning zero or one.
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_fe_is_zero(x: &[u32; 8]) -> u32 {
+    u32::from(secp::FE_IS_ZERO(*x))
+}
+
+/// [`secp::FE_IS_ODD`] on little-endian limbs, returning zero or one.
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_fe_is_odd(x: &[u32; 8]) -> u32 {
+    u32::from(secp::FE_IS_ODD(*x))
+}
+
+/// [`secp::SCALAR_NORMALIZE`] on little-endian limbs.
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_scalar_normalize(x: &[u32; 8], out: &mut [u32; 8]) {
+    *out = secp::SCALAR_NORMALIZE(*x);
+}
+
+/// [`secp::SCALAR_NEGATE`] on little-endian limbs.
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_scalar_negate(x: &[u32; 8], out: &mut [u32; 8]) {
+    *out = secp::SCALAR_NEGATE(*x);
+}
+
+/// [`secp::SCALAR_ADD`] on little-endian limbs.
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_scalar_add(x: &[u32; 8], y: &[u32; 8], out: &mut [u32; 8]) {
+    *out = secp::SCALAR_ADD(*x, *y);
+}
+
+/// [`secp::SCALAR_IS_ZERO`] on little-endian limbs, returning zero or one.
+#[unsafe(no_mangle)]
+pub extern "C" fn r4s_scalar_is_zero(x: &[u32; 8]) -> u32 {
+    u32::from(secp::SCALAR_IS_ZERO(*x))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -419,6 +473,57 @@ mod tests {
         assert_eq!(r4s_sha256_bsig1(x), sha256::bsig1(x));
         assert_eq!(r4s_sha256_ssig0(x), sha256::ssig0(x));
         assert_eq!(r4s_sha256_ssig1(x), sha256::ssig1(x));
+    }
+
+    #[test]
+    fn field_and_scalar_boundaries() {
+        let p = [
+            0xfffffc2f, 0xfffffffe, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff,
+            0xffffffff,
+        ];
+        let n = [
+            0xd0364141, 0xbfd25e8c, 0xaf48a03b, 0xbaaedce6, 0xfffffffe, 0xffffffff, 0xffffffff,
+            0xffffffff,
+        ];
+        let one = [1, 0, 0, 0, 0, 0, 0, 0];
+        let mut out = [u32::MAX; 8];
+        r4s_fe_normalize(&p, &mut out);
+        assert_eq!(out, [0; 8]);
+        assert_eq!(r4s_fe_is_zero(&p), 1);
+        assert_eq!(r4s_fe_is_odd(&p), 0);
+        assert_eq!(r4s_fe_is_zero(&one), 0);
+        assert_eq!(r4s_fe_is_odd(&one), 1);
+        r4s_fe_add(&p, &one, &mut out);
+        assert_eq!(out, one);
+        r4s_fe_negate(&p, &mut out);
+        assert_eq!(out, [0; 8]);
+        out = [u32::MAX; 8];
+        r4s_scalar_normalize(&n, &mut out);
+        assert_eq!(out, [0; 8]);
+        assert_eq!(r4s_scalar_is_zero(&n), 1);
+        assert_eq!(r4s_scalar_is_zero(&one), 0);
+        r4s_scalar_add(&n, &one, &mut out);
+        assert_eq!(out, one);
+        r4s_scalar_negate(&n, &mut out);
+        assert_eq!(out, [0; 8]);
+
+        // The sum of two canonical minus ones carries beyond bit 255.
+        let mut pm1 = p;
+        pm1[0] -= 1;
+        r4s_fe_negate(&one, &mut out);
+        assert_eq!(out, pm1);
+        r4s_fe_add(&pm1, &pm1, &mut out);
+        let mut pm2 = pm1;
+        pm2[0] -= 1;
+        assert_eq!(out, pm2);
+        let mut nm1 = n;
+        nm1[0] -= 1;
+        r4s_scalar_negate(&one, &mut out);
+        assert_eq!(out, nm1);
+        r4s_scalar_add(&nm1, &nm1, &mut out);
+        let mut nm2 = nm1;
+        nm2[0] -= 1;
+        assert_eq!(out, nm2);
     }
 
     #[test]

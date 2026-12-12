@@ -22,6 +22,12 @@ SECTIONS {
     *(.text.r4s_ty_bit_width) *(.text.r4s_ty_pad_left) *(.text.r4s_ty_pad_right)
     *(.text._RNvNt*15simplicity_core5types11ty_pad_left)
     *(.text._RNvNt*15simplicity_core5types12ty_pad_right)
+    *(.text.r4s_get_bit) *(.text.r4s_is_consensus_cost_valid)
+    *(SORT_BY_NAME(.text.r4s_jet_*))
+    *(.text.r4s_set_bit) *(.text.r4s_total_cells) *(.text.r4s_total_frames)
+    *(.text._RNvNt*15simplicity_core8analysis11total_cells)
+    *(SORT_BY_NAME(.text.r4s_fe_*))
+    *(SORT_BY_NAME(.text.r4s_scalar_*))
     *(.text .text.*)
   } :text
   . = 0x20000;
