@@ -19,3 +19,7 @@ import SimplicityCore.Spec.Jets.Elements
 import SimplicityCore.Spec.Codec
 import SimplicityCore.Spec.Admission
 import SimplicityCore.Spec.Prune
+import SimplicityCore.Spec.Paper.Examples
+import SimplicityCore.Spec.Paper.Adders
+import SimplicityCore.Spec.Paper.TailComposition
+import SimplicityCore.Spec.Paper.TailBounds
