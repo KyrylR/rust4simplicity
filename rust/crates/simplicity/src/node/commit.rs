@@ -164,10 +164,6 @@ impl CommitNode {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    use hex::DisplayHex;
-    use std::fmt;
-
     #[cfg(feature = "human_encoding")]
     use crate::{BitMachine, Value, human_encoding::Forest, jet::CoreEnv, node::SimpleFinalizer};
     use crate::{decode::Error, jet::Core};
@@ -177,300 +173,119 @@ mod tests {
     #[track_caller]
     fn assert_program_deserializable<J: Jet>(
         prog_str: &str,
-        prog_bytes: &[u8],
+        prog_hex: &str,
         cmr_str: &str,
         b64_str: &str,
     ) -> Arc<CommitNode> {
-        let forest = match Forest::parse::<J>(prog_str) {
-            Ok(forest) => forest,
-            Err(e) => panic!("Failed to parse program `{}`: {}", prog_str, e),
-        };
-        assert_eq!(
-            forest.roots().len(),
-            1,
-            "program `{}` has multiple roots",
-            prog_str
-        );
-        let main = match forest.roots().get("main") {
-            Some(root) => root,
-            None => panic!("Program `{}` has no main", prog_str),
-        };
-
-        let prog_hex = prog_bytes.as_hex();
-        let main_bytes = main.to_vec_without_witness();
-        assert_eq!(
-            prog_bytes,
-            main_bytes,
-            "Program string `{}` encoded to {} (expected {})",
-            prog_str,
-            main_bytes.as_hex(),
-            prog_hex,
-        );
-
-        let iter = BitIter::from(prog_bytes);
-        let prog = match CommitNode::decode::<_, J>(iter) {
-            Ok(prog) => prog,
-            Err(e) => panic!("program {} failed: {}", prog_hex, e),
-        };
-
-        assert_eq!(
-            prog.cmr().to_string(),
-            cmr_str,
-            "CMR mismatch (got {} expected {}) for program {}",
-            prog.cmr(),
-            cmr_str,
-            prog_hex,
-        );
-
-        let reser_sink = prog.to_vec_without_witness();
-        assert_eq!(
-            prog_bytes,
-            &reser_sink[..],
-            "program {} reserialized as {}",
-            prog_hex,
-            reser_sink.as_hex(),
-        );
-
+        let prog_bytes = hex::decode_to_vec(prog_hex).unwrap();
+        let forest = Forest::parse::<J>(prog_str).unwrap();
+        assert_eq!(forest.roots().len(), 1);
+        assert_eq!(forest.roots()["main"].to_vec_without_witness(), prog_bytes);
+        let prog = CommitNode::decode::<_, J>(BitIter::from(prog_bytes.as_slice())).unwrap();
+        assert_eq!(prog.cmr().to_string(), cmr_str);
+        assert_eq!(prog.to_vec_without_witness(), prog_bytes);
         #[cfg(feature = "base64")]
         {
             assert_eq!(prog.to_string(), b64_str);
             assert_eq!(prog.display().program().to_string(), b64_str);
             assert_eq!(prog, CommitNode::from_str(b64_str).unwrap());
         }
-
         prog
     }
 
-    #[track_caller]
-    fn assert_program_not_deserializable<J: Jet>(prog: &[u8], err: &dyn fmt::Display) {
-        let prog_hex = prog.as_hex();
-        let err_str = err.to_string();
-
-        let iter = BitIter::from(prog);
-        match CommitNode::decode::<_, J>(iter) {
-            Ok(prog) => panic!(
-                "Program {} succeded (expected error {}). Program parsed as:\n{:?}",
-                prog_hex, err, prog
+    #[test]
+    fn reject_invalid_commit_encodings() {
+        for (prog_hex, err) in [
+            ("a84810", Error::NotInCanonicalOrder),
+            ("c1000620", Error::NotInCanonicalOrder),
+            ("a94800", Error::NotInCanonicalOrder),
+            (
+                "36f56df77ef56df77ef56df77ef56df77ef56df77ef56df77ef56df77ef56df74e",
+                Error::HiddenNode,
             ),
-            Err(e) if e.to_string() == err_str => {} // ok
-            Err(e) => panic!(
-                "Program {} failed with error {} (expected error {})",
-                prog_hex, e, err
+            (
+                "aedbd5b7ddfbd5b7ddfbd5b7ddfbd5b7ddfbd5b7ddfbd5b7ddfbd5b7ddfbd5b7dde080",
+                Error::HiddenNode,
             ),
-        };
-    }
-
-    #[test]
-    fn canonical_order() {
-        // "main = comp unit iden", but with the iden serialized before the unit
-        // To obtain this test vector I temporarily swapped `get_left` and `get_right`
-        // in the implementation of `PostOrderIter`
-        assert_program_not_deserializable::<Core>(&[0xa8, 0x48, 0x10], &Error::NotInCanonicalOrder);
-
-        // "main = iden", but prefixed by some unused nodes, the first of which is also iden.
-        assert_program_not_deserializable::<Core>(
-            &[0xc1, 0x00, 0x06, 0x20],
-            &Error::NotInCanonicalOrder,
-        );
-    }
-
-    #[test]
-    fn hidden_node() {
-        // main = hidden deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef
-        #[rustfmt::skip]
-        let hidden = [
-            0x36, 0xf5, 0x6d, 0xf7, 0x7e, 0xf5, 0x6d, 0xf7,
-            0x7e, 0xf5, 0x6d, 0xf7, 0x7e, 0xf5, 0x6d, 0xf7,
-            0x7e, 0xf5, 0x6d, 0xf7, 0x7e, 0xf5, 0x6d, 0xf7,
-            0x7e, 0xf5, 0x6d, 0xf7, 0x7e, 0xf5, 0x6d, 0xf7,
-            78,
-        ];
-        assert_program_not_deserializable::<Core>(&hidden, &Error::HiddenNode);
-
-        // main = comp witness hidden deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef
-        let hidden = [
-            0xae, 0xdb, 0xd5, 0xb7, 0xdd, 0xfb, 0xd5, 0xb7, 0xdd, 0xfb, 0xd5, 0xb7, 0xdd, 0xfb,
-            0xd5, 0xb7, 0xdd, 0xfb, 0xd5, 0xb7, 0xdd, 0xfb, 0xd5, 0xb7, 0xdd, 0xfb, 0xd5, 0xb7,
-            0xdd, 0xfb, 0xd5, 0xb7, 0xdd, 0xe0, 0x80,
-        ];
-        assert_program_not_deserializable::<Core>(&hidden, &Error::HiddenNode);
-    }
-
-    #[test]
-    fn case_both_children_hidden() {
-        // h1 = hidden deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef
-        // main = case h1 h1
-        #[rustfmt::skip]
-        let hidden = [
-            0x8d, 0xbd, 0x5b, 0x7d, 0xdf, 0xbd, 0x5b, 0x7d,
-            0xdf, 0xbd, 0x5b, 0x7d, 0xdf, 0xbd, 0x5b, 0x7d,
-            0xdf, 0xbd, 0x5b, 0x7d, 0xdf, 0xbd, 0x5b, 0x7d,
-            0xdf, 0xbd, 0x5b, 0x7d, 0xdf, 0xbd, 0x5b, 0x7d,
-            0xde, 0x10,
-        ];
-        assert_program_not_deserializable::<Core>(&hidden, &Error::BothChildrenHidden);
-    }
-
-    #[test]
-    fn unshared_hidden() {
-        // This program has a repeated hidden node, but all other sharing is correct
-        // and the order is canonical, etc.
-        #[rustfmt::skip]
-        let hidden = [
-            0xd6, 0xe9, 0x62, 0x56, 0x62, 0xc9, 0x38, 0x8a,
-            0x44, 0x31, 0x85, 0xee, 0xc2, 0x2b, 0x91, 0x48,
-            0x87, 0xe1, 0xfd, 0x18, 0x57, 0xc2, 0x8c, 0x4a,
-            0x28, 0x44, 0x2f, 0xa8, 0x61, 0x5c, 0xa7, 0x6e,
-            0x8c, 0xf9, 0x80, 0xc2, 0x18, 0x95, 0x98, 0xb2,
-            0x4e, 0x22, 0x91, 0x0c, 0x61, 0x7b, 0xb0, 0x8a,
-            0xe4, 0x52, 0x21, 0xf8, 0x7f, 0x46, 0x15, 0xf0,
-            0xa3, 0x12, 0x8a, 0x11, 0x0b, 0xea, 0x18, 0x57,
-            0x29, 0xdb, 0xa3, 0x3e, 0x60, 0x30, 0x2c, 0x00,
-            0xd0, 0x48, 0x20,
-        ];
-        assert_program_not_deserializable::<Core>(&hidden, &Error::SharingNotMaximal);
+            (
+                "8dbd5b7ddfbd5b7ddfbd5b7ddfbd5b7ddfbd5b7ddfbd5b7ddfbd5b7ddfbd5b7dde10",
+                Error::BothChildrenHidden,
+            ),
+            (
+                "d6e9625662c9388a443185eec22b914887e1fd1857c28c4a28442fa8615ca76e8cf980c2189598b24e22910c617bb08ae45221f87f4615f0a3128a110bea185729dba33e60302c00d04820",
+                Error::SharingNotMaximal,
+            ),
+            ("dae239a310420e057188a36dc4118080", Error::SharingNotMaximal),
+            (
+                "de870408e68c41083815c6228db710460200",
+                Error::SharingNotMaximal,
+            ),
+        ] {
+            let bytes = hex::decode_to_vec(prog_hex).unwrap();
+            let got = CommitNode::decode::<_, Core>(BitIter::from(bytes)).unwrap_err();
+            assert_eq!(got.to_string(), err.to_string(), "{prog_hex}");
+        }
     }
 
     #[test]
     #[cfg(feature = "human_encoding")]
-    fn shared_witnesses() {
+    fn shared_witnesses_and_regression_177() {
         assert_program_deserializable::<Core>(
             "main := witness",
-            &[0x38],
+            "38",
             "a0fc8debd6796917c86b77aded82e6c61649889ae8f2ed65b57b41aa9d90e375",
             "OA==",
         );
-
-        #[rustfmt::skip]
-        let bad_diff1s = vec![
-            // Above program, but with both witness nodes shared (note they have
-            // the same type and CMR)
-            vec![
-                0xda, 0xe2, 0x39, 0xa3, 0x10, 0x42, 0x0e, 0x05,
-                0x71, 0x88, 0xa3, 0x6d, 0xc4, 0x11, 0x80, 0x80
-            ],
-            // Same program but with each `witness` replaced by `comp iden witness`, which
-            // is semantically the same but buries the offending witness nodes a bit to
-            // trip up naive sharing logic.
-            vec![
-                0xde, 0x87, 0x04, 0x08, 0xe6, 0x8c, 0x41, 0x08,
-                0x38, 0x15, 0xc6, 0x22, 0x8d, 0xb7, 0x10, 0x46,
-                0x02, 0x00,
-            ],
-        ];
-        for bad_diff1 in bad_diff1s {
-            assert_program_not_deserializable::<Core>(&bad_diff1, &Error::SharingNotMaximal);
-        }
-
-        #[rustfmt::skip]
-        let diff1s = vec![
+        for (src, hex_str, cmr, b64) in [
             (
-                // Sharing corrected
-                "
-                    -- Program which demands two 32-bit witnesses, the first one == the second + 1
-                    wit1 := witness : 1 -> 2^32
-                    wit2 := witness : 1 -> 2^32
-
-                    wit_diff := comp (comp (pair wit1 wit2) jet_subtract_32) (drop iden) : 1 -> 2^32
-                    diff_is_one := comp (pair wit_diff jet_one_32) jet_eq_32             : 1 -> 2
-                    main := comp diff_is_one jet_verify                                  : 1 -> 1
-                ",
-                vec![
-                    0xdc, 0xee, 0x28, 0xe6, 0x8c, 0x41, 0x08, 0x38,
-                    0x15, 0xc6, 0x22, 0x8d, 0xb7, 0x10, 0x46, 0x02,
-                    0x00,
-                ],
-                // CMR not checked against C code, since C won't give us any data without witnesses
+                "wit1 := witness : 1 -> 2^32 wit2 := witness : 1 -> 2^32 \
+                 wit_diff := comp (comp (pair wit1 wit2) jet_subtract_32) (drop iden) : 1 -> 2^32 \
+                 diff_is_one := comp (pair wit_diff jet_one_32) jet_eq_32 : 1 -> 2 \
+                 main := comp diff_is_one jet_verify : 1 -> 1",
+                "dcee28e68c41083815c6228db710460200",
                 "e7661630013b789c535146485c72001cad7eea92d04bc4135dc9c2d9e48093b7",
                 "3O4o5oxBCDgVxiKNtxBGAgA=",
             ),
-            // Same program but with each `witness` replaced by `comp iden witness`.
             (
-                "
-                    -- Program which demands two 32-bit witnesses, the first one == the second + 1
-                    wit1 := witness : 1 -> 2^32
-                    wit2 := witness : 1 -> 2^32
-                    compwit1 := comp iden wit1
-                    compwit2 := comp iden wit2
-
-                    wit_diff := comp (comp (pair compwit1 compwit2) jet_subtract_32) (drop iden)
-                    diff_is_one := comp (pair wit_diff jet_one_32) jet_eq_32             : 1 -> 2
-                    main := comp diff_is_one jet_verify                                  : 1 -> 1
-                ",
-                vec![
-                    0xe0, 0x28, 0x70, 0x43, 0x83, 0x00, 0xab, 0x9a,
-                    0x31, 0x04, 0x20, 0xe0, 0x57, 0x18, 0x8a, 0x36,
-                    0xdc, 0x41, 0x18, 0x08,
-                ],
-                // CMR not checked against C code, since C won't give us any data without witnesses
+                "wit1 := witness : 1 -> 2^32 wit2 := witness : 1 -> 2^32 \
+                 compwit1 := comp iden wit1 compwit2 := comp iden wit2 \
+                 wit_diff := comp (comp (pair compwit1 compwit2) jet_subtract_32) (drop iden) \
+                 diff_is_one := comp (pair wit_diff jet_one_32) jet_eq_32 : 1 -> 2 \
+                 main := comp diff_is_one jet_verify : 1 -> 1",
+                "e02870438300ab9a310420e057188a36dc411808",
                 "774105cb723e00ab3ac48452aa2dd3744999605393f0343eedc8c6387aa5b3c8",
                 "4ChwQ4MAq5oxBCDgVxiKNtxBGAg=",
-            )
-        ];
-
-        for (prog_str, diff1, cmr, b64) in diff1s {
-            let diff1_prog = crate::node::commit::tests::assert_program_deserializable::<Core>(
-                prog_str, &diff1, cmr, b64,
-            );
-
-            // Attempt to finalize, providing 32-bit witnesses 0, 1, ..., and then
-            // counting how many were consumed afterward.
+            ),
+        ] {
+            let prog = assert_program_deserializable::<Core>(src, hex_str, cmr, b64);
             let mut counter = 0..100;
-            let witness_iter = (&mut counter).rev().map(Value::u32);
-            let diff1_final = diff1_prog
-                .finalize(&mut SimpleFinalizer::new(witness_iter))
+            let final_prog = prog
+                .finalize(&mut SimpleFinalizer::new(
+                    (&mut counter).rev().map(Value::u32),
+                ))
                 .unwrap();
             assert_eq!(counter, 0..98);
-
-            // Execute the program to confirm that it worked
-            let mut mac =
-                BitMachine::for_program(&diff1_final).expect("program has reasonable bounds");
-            mac.exec(&diff1_final, &CoreEnv::new()).unwrap();
+            BitMachine::for_program(&final_prog)
+                .unwrap()
+                .exec(&final_prog, &CoreEnv::new())
+                .unwrap();
         }
-    }
 
-    #[test]
-    fn extra_nodes() {
-        // main = comp unit unit # but with an extra unconnected `unit` stuck on the beginning
-        // I created this unit test by hand
-        assert_program_not_deserializable::<Core>(&[0xa9, 0x48, 0x00], &Error::NotInCanonicalOrder);
-    }
-
-    #[test]
-    #[cfg(feature = "human_encoding")]
-    fn regression_177() {
-        // `case (drop iden) iden` from upstream occurs-check test. Has an infinitely sized
-        // input type. Will fail trying to unify the input type with the unit type before
-        // doing the occurs check, putting an infinitely-sized type into the error variant.
-        //
-        // The human-readable encoding will keep going and then also hit the occurs check.
-        //
-        // Check that both error types can be generated and printed in finite space/time.
-        let bad_prog = "
-            id := iden
-            main := case (drop id) id
-        ";
-        match Forest::parse::<Core>(bad_prog) {
-            Ok(_) => panic!("program should have failed"),
-            Err(set) => {
-                let mut errs_happened = (false, false);
-                for err in set.iter() {
-                    match err {
-                        crate::human_encoding::Error::TypeCheck(e @ types::Error::Bind { .. }) => {
-                            errs_happened.0 = true;
-                            e.to_string();
-                        }
-                        crate::human_encoding::Error::TypeCheck(
-                            e @ types::Error::OccursCheck { .. },
-                        ) => {
-                            errs_happened.1 = true;
-                            e.to_string();
-                        }
-                        x => panic!("unexpected error {x:?}"),
-                    }
+        let err_set = Forest::parse::<Core>("id := iden main := case (drop id) id").unwrap_err();
+        let mut seen = (false, false);
+        for err in err_set.iter() {
+            match err {
+                crate::human_encoding::Error::TypeCheck(e @ types::Error::Bind { .. }) => {
+                    seen.0 = true;
+                    let _ = e.to_string();
                 }
-                assert_eq!(errs_happened, (true, true));
+                crate::human_encoding::Error::TypeCheck(e @ types::Error::OccursCheck { .. }) => {
+                    seen.1 = true;
+                    let _ = e.to_string();
+                }
+                x => panic!("unexpected error {x:?}"),
             }
-        };
+        }
+        assert_eq!(seen, (true, true));
     }
 }

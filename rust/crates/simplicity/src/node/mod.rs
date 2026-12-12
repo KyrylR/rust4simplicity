@@ -7,7 +7,7 @@
 //! * [`CommitNode`] — finalized types, unpopulated witnesses and disconnects.
 //! * [`RedeemNode`] — finalized, pruned, with witness and disconnect payloads.
 
-use crate::dag::{Dag, DagLike, MaxSharing, PostOrderIterItem, SharingTracker};
+use crate::dag::{DagLike, MaxSharing, PostOrderIterItem, SharingTracker, drain_arc};
 use crate::encode;
 use crate::jet::Jet;
 use crate::value::Word;
@@ -466,7 +466,7 @@ impl<N: Marker> Node<N> {
         Ok(converted.pop().unwrap())
     }
 
-    pub(super) fn convert_with<S, M, E>(
+    pub(crate) fn convert_with<S, M, E>(
         &self,
         wit: impl FnMut(&PostOrderIterItem<&Self>, &N::Witness) -> Result<M::Witness, E>,
         disc: impl FnMut(
@@ -560,23 +560,9 @@ impl<N: Marker<Witness = Value>> Node<N> {
 
 impl<N: Marker> Drop for Node<N> {
     fn drop(&mut self) {
-        fn push<N: Marker>(
-            stack: &mut Vec<Arc<Node<N>>>,
-            inner: Inner<Arc<Node<N>>, N::Disconnect, N::Witness>,
-        ) {
-            match inner.into_dag() {
-                Dag::Nullary => {}
-                Dag::Unary(c) => stack.push(c),
-                Dag::Binary(l, r) => stack.extend([l, r]),
-            }
-        }
-        let mut stack = Vec::new();
-        push(&mut stack, std::mem::replace(&mut self.inner, Inner::Unit));
-        while let Some(child) = stack.pop() {
-            if let Some(mut child) = Arc::into_inner(child) {
-                push(&mut stack, std::mem::replace(&mut child.inner, Inner::Unit));
-            }
-        }
+        drain_arc(self, |n| {
+            std::mem::replace(&mut n.inner, Inner::Unit).into_dag()
+        });
     }
 }
 

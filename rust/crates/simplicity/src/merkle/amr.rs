@@ -131,46 +131,39 @@ impl Amr {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::roots;
-    use crate::jet::Core;
-    use crate::node::{ConstructNode, CoreConstructible as _};
-    use crate::types;
-    use std::sync::Arc;
-
-    #[test]
-    fn fixed_amr() {
-        types::Context::with_context(|ctx| {
-            let node = Arc::<ConstructNode>::jet(&ctx, &Core::Verify)
-                .finalize_types_non_program()
-                .unwrap();
-            assert_eq!(
-                &node.amr().unwrap().to_string(),
-                "cdca2a05e52cefa59dc7a5b0dae22098fb896e3913bfdd446b594e1f9250783e"
-            );
-        });
-    }
-
-    #[test]
-    fn ivs() {
-        super::super::check_ivs(
-            "Annotated\x1f",
-            &[
-                (roots::AMR_IDEN_IV, "iden"),
-                (roots::AMR_UNIT_IV, "unit"),
-                (roots::AMR_INJL_IV, "injl"),
-                (roots::AMR_INJR_IV, "injr"),
-                (roots::AMR_TAKE_IV, "take"),
-                (roots::AMR_DROP_IV, "drop"),
-                (roots::AMR_COMP_IV, "comp"),
-                (roots::AMR_CASE_IV, "case"),
-                (roots::AMR_ASSERTL_IV, "assertl"),
-                (roots::AMR_ASSERTR_IV, "assertr"),
-                (roots::AMR_PAIR_IV, "pair"),
-                (roots::AMR_DISCONNECT_IV, "disconnect"),
-                (roots::AMR_WITNESS_IV, "witness"),
-                (roots::AMR_FAIL_IV, "fail"),
-            ],
+#[test]
+fn fixed_amr_and_ivs() {
+    use crate::{
+        jet::Core,
+        node::{ConstructNode, CoreConstructible as _},
+        types,
+    };
+    types::Context::with_context(|ctx| {
+        let node = std::sync::Arc::<ConstructNode>::jet(&ctx, &Core::Verify)
+            .finalize_types_non_program()
+            .unwrap();
+        assert_eq!(
+            &node.amr().unwrap().to_string(),
+            "cdca2a05e52cefa59dc7a5b0dae22098fb896e3913bfdd446b594e1f9250783e"
         );
-    }
+    });
+    super::check_ivs(
+        "Annotated\x1f",
+        &[
+            (roots::AMR_IDEN_IV, "iden"),
+            (roots::AMR_UNIT_IV, "unit"),
+            (roots::AMR_INJL_IV, "injl"),
+            (roots::AMR_INJR_IV, "injr"),
+            (roots::AMR_TAKE_IV, "take"),
+            (roots::AMR_DROP_IV, "drop"),
+            (roots::AMR_COMP_IV, "comp"),
+            (roots::AMR_CASE_IV, "case"),
+            (roots::AMR_ASSERTL_IV, "assertl"),
+            (roots::AMR_ASSERTR_IV, "assertr"),
+            (roots::AMR_PAIR_IV, "pair"),
+            (roots::AMR_DISCONNECT_IV, "disconnect"),
+            (roots::AMR_WITNESS_IV, "witness"),
+            (roots::AMR_FAIL_IV, "fail"),
+        ],
+    );
 }

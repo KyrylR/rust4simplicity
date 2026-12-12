@@ -208,71 +208,46 @@ impl Clone for Box<dyn Jet> {
         (**self).dyn_clone()
     }
 }
-impl PartialEq for Box<dyn Jet> {
-    fn eq(&self, other: &Self) -> bool {
-        (**self).dyn_eq(&**other)
-    }
-}
-impl Eq for Box<dyn Jet> {}
-impl PartialOrd for Box<dyn Jet> {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-impl Ord for Box<dyn Jet> {
-    fn cmp(&self, other: &Self) -> Ordering {
-        (**self).dyn_cmp(&**other)
-    }
-}
-impl Hash for Box<dyn Jet> {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        (**self).dyn_hash(state)
-    }
-}
+impl_ord_by!(
+    Box<dyn Jet>,
+    |a, b| eq: (**a).dyn_eq(&**b),
+    cmp: (**a).dyn_cmp(&**b),
+    hash: |s, h| (**s).dyn_hash(h)
+);
 
 #[cfg(test)]
-mod tests {
-    use crate::jet::{Core, CoreEnv};
-    use crate::node::{ConstructNode, CoreConstructible as _};
-    use crate::types;
-    use crate::value::Word;
-    use crate::{BitMachine, Value};
-    use std::sync::Arc;
-
-    #[test]
-    fn test_add_jet() {
-        types::Context::with_context(|ctx| {
-            let two_words = Arc::<ConstructNode>::comp(
-                &Arc::<ConstructNode>::pair(
-                    &Arc::<ConstructNode>::const_word(&ctx, Word::u32(2)),
-                    &Arc::<ConstructNode>::const_word(&ctx, Word::u32(16)),
-                )
-                .unwrap(),
-                &Arc::<ConstructNode>::jet(&ctx, &Core::Add32),
+#[test]
+fn core_jet_execution() {
+    use crate::{
+        BitMachine, Value,
+        jet::{Core, CoreEnv},
+        node::{ConstructNode, CoreConstructible as _},
+        types,
+        value::Word,
+    };
+    type N<'b> = std::sync::Arc<ConstructNode<'b>>;
+    types::Context::with_context(|ctx| {
+        let add = N::comp(
+            &N::pair(
+                &N::const_word(&ctx, Word::u32(2)),
+                &N::const_word(&ctx, Word::u32(16)),
             )
-            .unwrap();
-            assert_eq!(
-                BitMachine::test_exec(two_words, &CoreEnv::new()).expect("executing"),
-                Value::product(
-                    Value::u1(0),       // carry bit
-                    Value::u32(2 + 16), // result
-                ),
-            );
-        });
-    }
-
-    #[test]
-    fn test_simple() {
-        types::Context::with_context(|ctx| {
-            let two_words = Arc::<ConstructNode>::pair(
-                &Arc::<ConstructNode>::const_word(&ctx, Word::u32(2)),
-                &Arc::<ConstructNode>::const_word(&ctx, Word::u16(16)),
-            )
-            .unwrap();
-            assert_eq!(
-                BitMachine::test_exec(two_words, &CoreEnv::new()).expect("executing"),
-                Value::product(Value::u32(2), Value::u16(16)),
-            );
-        });
-    }
+            .unwrap(),
+            &N::jet(&ctx, &Core::Add32),
+        )
+        .unwrap();
+        assert_eq!(
+            BitMachine::test_exec(add, &CoreEnv::new()).unwrap(),
+            Value::product(Value::u1(0), Value::u32(18))
+        );
+        let pair = N::pair(
+            &N::const_word(&ctx, Word::u32(2)),
+            &N::const_word(&ctx, Word::u16(16)),
+        )
+        .unwrap();
+        assert_eq!(
+            BitMachine::test_exec(pair, &CoreEnv::new()).unwrap(),
+            Value::product(Value::u32(2), Value::u16(16))
+        );
+    });
 }

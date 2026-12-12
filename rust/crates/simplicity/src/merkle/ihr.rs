@@ -53,32 +53,13 @@ impl Ihr {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::roots;
-
-    #[test]
-    fn ivs() {
-        super::super::check_ivs(
-            "Commitment\x1f",
-            &[
-                (roots::CMR_IDEN_IV, "iden"),
-                (roots::CMR_UNIT_IV, "unit"),
-                (roots::CMR_INJL_IV, "injl"),
-                (roots::CMR_INJR_IV, "injr"),
-                (roots::CMR_TAKE_IV, "take"),
-                (roots::CMR_DROP_IV, "drop"),
-                (roots::CMR_COMP_IV, "comp"),
-                (roots::CMR_CASE_IV, "case"),
-                (roots::CMR_PAIR_IV, "pair"),
-                (roots::CMR_FAIL_IV, "fail"),
-            ],
-        );
-        super::super::check_ivs(
-            "Identity\x1f",
-            &[
-                (roots::IMR_DISCONNECT_IV, "disconnect"),
-                (roots::IMR_WITNESS_IV, "witness"),
-            ],
-        );
-    }
+#[test]
+fn ivs() {
+    super::check_ivs(
+        "Identity\x1f",
+        &[
+            (roots::IMR_DISCONNECT_IV, "disconnect"),
+            (roots::IMR_WITNESS_IV, "witness"),
+        ],
+    );
 }

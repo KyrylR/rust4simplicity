@@ -100,11 +100,7 @@ macro_rules! impl_mr_type {
                 std::fmt::Display::fmt(&hex::DisplayHex::as_hex(self.as_ref()), f)
             }
         }
-        impl std::fmt::Display for $wrapper {
-            fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-                std::fmt::Debug::fmt(self, f)
-            }
-        }
+        impl_fmt_delegate!(Display => Debug for $wrapper);
         impl std::str::FromStr for $wrapper {
             type Err = hex::error::DecodeFixedLengthBytesError;
             fn from_str(s: &str) -> Result<Self, Self::Err> {

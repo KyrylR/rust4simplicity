@@ -2,9 +2,9 @@
 
 //! "Finalized" Incomplete Type Data for error messages.
 
-use crate::dag::{Dag, DagLike, NoSharing};
+use crate::dag::{Dag, drain_arc};
 
-use super::{MAX_DISPLAY_DEPTH, MAX_DISPLAY_LENGTH};
+use super::{TypeKind, fmt_type_dag};
 
 use std::fmt;
 use std::sync::Arc;
@@ -24,79 +24,53 @@ pub enum Incomplete {
     Final(Arc<super::Final>),
 }
 
-impl DagLike for &'_ Incomplete {
-    type Node = Incomplete;
-    fn data(&self) -> &Incomplete {
-        self
+impl_dag_like!(impl [] &'_ Incomplete => Incomplete {
+    self => self;
+    match *self {
+        Incomplete::Free(_) | Incomplete::Cycle | Incomplete::Final(_) => Dag::Nullary,
+        Incomplete::Sum(l, r) | Incomplete::Product(l, r) => Dag::Binary(l, r),
     }
-    fn as_dag_node(&self) -> Dag<Self> {
-        match *self {
-            Incomplete::Free(_) | Incomplete::Cycle | Incomplete::Final(_) => Dag::Nullary,
-            Incomplete::Sum(l, r) | Incomplete::Product(l, r) => Dag::Binary(l, r),
-        }
-    }
-}
+});
 
-impl fmt::Debug for Incomplete {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        fmt::Display::fmt(self, f)
-    }
-}
+impl_fmt_delegate!(Debug => Display for Incomplete);
 
 impl fmt::Display for Incomplete {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        let mut skip_next = false;
-        for data in self.verbose_pre_order_iter::<NoSharing>(Some(MAX_DISPLAY_DEPTH)) {
-            if data.index > MAX_DISPLAY_LENGTH {
-                return write!(f, "... [truncated type after {} nodes]", MAX_DISPLAY_LENGTH);
-            }
-            if data.depth == MAX_DISPLAY_DEPTH {
-                if data.n_children_yielded == 0 {
-                    f.write_str("...")?;
+        fmt_type_dag(self, true, f, |node, f| {
+            Ok(match node {
+                Incomplete::Free(s) => {
+                    f.write_str(s)?;
+                    TypeKind::Leaf
                 }
-                continue;
-            }
-            if std::mem::take(&mut skip_next) {
-                continue;
-            }
-            match (data.node, data.n_children_yielded) {
-                (Incomplete::Free(s), _) => f.write_str(s)?,
-                (Incomplete::Cycle, _) => f.write_str("<self-reference>")?,
-                (Incomplete::Final(fnl), _) => fnl.fmt(f)?,
-                (Incomplete::Sum(l, _), 0) if l.is_unit() => skip_next = true,
-                (Incomplete::Sum(l, _), 1) if l.is_unit() => {}
-                (Incomplete::Sum(l, _), 2) if l.is_unit() => f.write_str("?")?,
-                (Incomplete::Sum(..) | Incomplete::Product(..), 0) if data.index > 0 => {
-                    f.write_str("(")?;
+                Incomplete::Cycle => {
+                    f.write_str("<self-reference>")?;
+                    TypeKind::Leaf
                 }
-                (Incomplete::Sum(..) | Incomplete::Product(..), 2) if data.index > 0 => {
-                    f.write_str(")")?;
+                Incomplete::Final(fnl) => {
+                    fnl.fmt(f)?;
+                    TypeKind::Leaf
                 }
-                (Incomplete::Sum(..), 1) => f.write_str(" + ")?,
-                (Incomplete::Product(..), 1) => f.write_str(" × ")?,
-                _ => {}
-            }
-        }
-        Ok(())
+                Incomplete::Sum(l, _) => TypeKind::Sum {
+                    optional: l.is_unit(),
+                },
+                Incomplete::Product(..) => TypeKind::Product,
+            })
+        })
     }
 }
 
 impl Drop for Incomplete {
     fn drop(&mut self) {
-        fn detach(node: &mut Incomplete, stack: &mut Vec<Arc<Incomplete>>) {
-            if let Incomplete::Sum(l, r) | Incomplete::Product(l, r) = node {
+        drain_arc(self, |node| match node {
+            Incomplete::Sum(l, r) | Incomplete::Product(l, r) => {
                 let leaf = Arc::new(Incomplete::Cycle);
-                stack.push(std::mem::replace(l, Arc::clone(&leaf)));
-                stack.push(std::mem::replace(r, leaf));
+                Dag::Binary(
+                    std::mem::replace(l, Arc::clone(&leaf)),
+                    std::mem::replace(r, leaf),
+                )
             }
-        }
-        let mut stack = Vec::new();
-        detach(self, &mut stack);
-        while let Some(child) = stack.pop() {
-            if let Some(mut child) = Arc::into_inner(child) {
-                detach(&mut child, &mut stack);
-            }
-        }
+            _ => Dag::Nullary,
+        });
     }
 }
 

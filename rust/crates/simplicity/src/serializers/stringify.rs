@@ -39,17 +39,14 @@ mod tests {
             #[serde(with = "crate::serializers::stringify")]
             v: Value,
         }
-
-        // values taken from Value's `value_display` test
-        let value_string_pairs = [
+        for (v, want) in [
             (Value::u1(0), "0b0"),
             (Value::u1(1), "0b1"),
             (Value::u4(6), "0x6"),
-        ];
-        for (v, want) in value_string_pairs {
+        ] {
             assert_eq!(
                 serde_json::to_value(&Foo { v }).unwrap(),
-                serde_json::json!({ "v": want }),
+                serde_json::json!({ "v": want })
             );
         }
     }

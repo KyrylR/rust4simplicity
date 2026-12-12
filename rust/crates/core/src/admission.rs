@@ -410,11 +410,11 @@ pub fn check_coverage(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_arena::Arena;
+    use crate::test_arena::{Arena, assemble};
 
     fn fold(a: &Arena, bits: u32) -> (Vec<Bounds>, Totals) {
         let mut rows = vec![HIDDEN_BOUNDS; a.node_len];
-        let total = consensus_bounds_into(
+        let tot = consensus_bounds_into(
             &a.tys[..a.ty_len],
             &a.nodes[..a.node_len],
             &[],
@@ -422,79 +422,40 @@ mod tests {
             &mut rows,
         )
         .unwrap();
-        assert_eq!(total.cost, a.bounds(&[])[a.node_len - 1].cost);
-        (rows, total)
+        assert_eq!(tot.cost, a.bounds(&[])[a.node_len - 1].cost);
+        (rows, tot)
     }
 
     #[test]
-    fn admission_binds_verify_to_its_profile() {
-        use crate::codec::{self, Profile};
-        use crate::infer::{self, assemble_bitcoin_program_into, assemble_elements_program_into};
+    fn profiles_jets_and_disconnect_wire() {
+        use crate::codec::{Mode::Redeem, Profile};
+        use crate::jets::core::JET_ADD_32;
+        let inv = Err(AdmissionError::InvalidDag);
 
-        for elements in [false, true] {
-            let mut a = Arena::new();
-            let assemble = if elements {
-                assemble_elements_program_into
-            } else {
-                assemble_bitcoin_program_into
-            };
-            let sizes = assemble(
-                &[0xaf, 0x80, 0x40],
-                &[0x80],
-                codec::Mode::Redeem,
-                &mut [codec::EMPTY_WIRE; 3],
-                &mut [],
-                &mut [infer::EMPTY_VAR; 160],
-                &mut [0; 322],
-                &mut [infer::EMPTY_BRANCH; 160],
-                &mut [0; 3],
-                &mut a.tys,
-                &mut a.tmrs,
-                &mut a.nodes,
-                &mut a.roots,
-                &mut [0],
-            )
-            .unwrap();
-            let nodes = &a.nodes[..sizes.nodes];
-            let roots = &a.roots[..sizes.nodes];
+        for (el, prof) in [(false, Profile::Bitcoin), (true, Profile::Elements)] {
+            let (a, _, _) = assemble(prof, &[0xaf, 0x80, 0x40], &[0x80], Redeem).unwrap();
+            let (nodes, roots) = (&a.nodes[..a.node_len], &a.roots[..a.node_len]);
             for bits in [16, 64] {
-                let price = |profile, roots: &[NodeRoots]| {
-                    consensus_bounds_profile_into(
-                        profile,
-                        &a.tys[..sizes.types],
-                        nodes,
-                        roots,
-                        bits,
-                        &mut [HIDDEN_BOUNDS; 3],
-                    )
-                    .map(|total| total.cost)
+                let price = |p, r: &[NodeRoots]| {
+                    let mut rows = [HIDDEN_BOUNDS; 3];
+                    consensus_bounds_profile_into(p, &a.tys[..a.ty_len], nodes, r, bits, &mut rows)
+                        .map(|t| t.cost)
                 };
-                let invalid = Err(AdmissionError::InvalidDag);
                 assert_eq!(
                     price(Profile::Elements, roots),
-                    if elements { Ok(359) } else { invalid }
+                    if el { Ok(359) } else { inv }
                 );
-                for profile in [Profile::Bitcoin, Profile::Core(true), Profile::Core(false)] {
-                    assert_eq!(
-                        price(profile, roots),
-                        if elements { invalid } else { Ok(346) }
-                    );
+                for p in [Profile::Bitcoin, Profile::Core(true), Profile::Core(false)] {
+                    assert_eq!(price(p, roots), if el { inv } else { Ok(346) });
                 }
-                assert_eq!(price(Profile::Bitcoin, &roots[..2]), invalid);
-                assert_eq!(price(Profile::Elements, &roots[..2]), invalid);
+                assert_eq!(price(Profile::Bitcoin, &roots[..2]), inv);
+                assert_eq!(price(Profile::Elements, &roots[..2]), inv);
             }
         }
-    }
 
-    #[test]
-    fn admission_checks_nonzero_jet_ids_before_pricing() {
-        use crate::codec::Profile;
-        use crate::jets::core::JET_ADD_32;
         let mut a = Arena::new();
-        let word = a.word(5);
-        let bit = a.word(0);
-        let src = a.prod(word, word);
-        let tgt = a.prod(bit, word);
+        let (word, bit) = (a.word(5), a.word(0));
+        let (src, tgt) = (a.prod(word, word), a.prod(bit, word));
         a.core_jet(src, tgt, JET_ADD_32);
         let mut rows = [HIDDEN_BOUNDS];
         let price = |nodes: &[Node], rows: &mut [Bounds]| {
@@ -517,76 +478,46 @@ mod tests {
             );
             assert_eq!(rows, saved);
         }
-    }
 
-    #[test]
-    fn disconnect_wire_rounds_to_thirteen_uwords() {
-        use crate::{codec, infer};
-        let program = [0xc9, 0x09, 0x20, 0x74, 0x90, 0x40];
-        let mut arena = Arena::new();
-        let sizes = infer::decode_and_build_arena(
-            &program,
+        let (arena, _, _) = assemble(
+            Profile::Core(false),
+            &[0xc9, 0x09, 0x20, 0x74, 0x90, 0x40],
             &[],
-            codec::Mode::Redeem,
-            false,
-            &[],
-            &mut [codec::EMPTY_WIRE; 8],
-            &mut [],
-            &mut [infer::EMPTY_VAR; 192],
-            &mut [0; 386],
-            &mut [infer::EMPTY_BRANCH; 192],
-            &mut [0; 8],
-            &mut arena.tys,
-            &mut arena.tmrs,
-            &mut arena.nodes,
-            &mut arena.roots,
-            &mut [],
+            Redeem,
         )
         .unwrap();
-        arena.ty_len = sizes.types;
-        arena.node_len = sizes.nodes;
         assert_eq!(fold(&arena, 64).1.uwords, 13);
     }
 
     #[test]
-    fn right_tail_and_asymmetric_pair() {
+    fn bounds_limits_and_coverage() {
+        use AdmissionError::*;
+        let ex = |off, on| Extra { off, on };
+        let tot = |cells, uwords, frames, cost| Totals {
+            cells,
+            uwords,
+            frames,
+            cost,
+        };
+
         let mut a = Arena::new();
         let bit = a.word(0);
-        let two = a.prod(bit, bit);
-        let id = a.iden(bit);
+        let (two, id) = (a.prod(bit, bit), a.iden(bit));
         let c = a.comp(id, id);
         let tail = a.comp(id, c);
         let pair = a.pair(tail, id, two);
         let (rows, total) = fold(&a, 64);
-        let t = rows[tail as usize];
-        assert_eq!(t.cells, Extra { off: 2, on: 1 });
-        assert_eq!(t.frames, Extra { off: 2, on: 1 });
-        let p = rows[pair as usize];
-        assert_eq!(p.cells, Extra { off: 0, on: 2 });
-        assert_eq!(p.uwords, p.cells);
-        assert_eq!(p.frames, Extra { off: 2, on: 2 });
-        assert_eq!(
-            total,
-            Totals {
-                cells: 5,
-                uwords: 4,
-                frames: 4,
-                cost: 706
-            }
-        );
-    }
+        let (t, p) = (rows[tail as usize], rows[pair as usize]);
+        assert_eq!((t.cells, t.frames), (ex(2, 1), ex(2, 1)));
+        assert_eq!((p.cells, p.uwords, p.frames), (ex(0, 2), p.cells, ex(2, 2)));
+        assert_eq!(total, tot(5, 4, 4, 706));
 
-    #[test]
-    fn disconnect_counts_both_copies_and_rounds_each_frame() {
         let mut a = Arena::new();
-        let bit = a.word(0);
+        let (bit, hash) = (a.word(0), a.word(8));
         let b = a.prod(bit, bit);
         let bc = a.prod(b, bit);
-        let bd = a.prod(b, bc);
-        let hash = a.word(8);
-        let input = a.prod(hash, bit);
-        let w = a.witness(input, bc, 0, 3);
-        let id = a.iden(bit);
+        let (bd, input) = (a.prod(b, bc), a.prod(hash, bit));
+        let (w, id) = (a.witness(input, bc, 0, 3), a.iden(bit));
         let d = a.disconnect(w, id, bc);
         let root = a.disconnect(w, d, bd);
         let (rows, total) = fold(&a, 64);
@@ -594,44 +525,28 @@ mod tests {
         assert_eq!(a.bounds(&[])[w as usize].extra_cells, 3);
         assert_eq!(rows[d as usize].cost, 823);
         let r = rows[root as usize];
-        assert_eq!(r.cells, Extra { off: 260, on: 257 });
-        assert_eq!(r.uwords, Extra { off: 6, on: 5 });
-        assert_eq!(r.frames, Extra { off: 2, on: 1 });
         assert_eq!(
-            total,
-            Totals {
-                cells: 266,
-                uwords: 8,
-                frames: 4,
-                cost: 1545
-            }
+            (r.cells, r.uwords, r.frames),
+            (ex(260, 257), ex(6, 5), ex(2, 1))
         );
+        assert_eq!(total, tot(266, 8, 4, 1545));
         assert_eq!(fold(&a, 32).1.uwords, 12);
-    }
 
-    #[test]
-    fn memory_then_budget_then_open_lower_limit() {
-        use AdmissionError::*;
-        let check = |cells, cost, min, max| {
-            check_consensus_admission(
-                Totals {
-                    cells,
-                    uwords: u32::MAX,
-                    frames: u32::MAX,
-                    cost,
-                },
-                min,
-                max,
-            )
-        };
-        assert_eq!(check(CELLS_MAX + 1, 1001, 1, 1), Err(ExecMemory));
-        assert_eq!(check(CELLS_MAX, 1001, 1, 1), Err(ExecBudget));
-        assert_eq!(check(CELLS_MAX, 1000, 1, 1), Err(Overweight));
-        assert_eq!(check(CELLS_MAX, 1000, 0, 1), Ok(()));
         let k = 4_000_050_000;
-        assert_eq!(check(0, k, 4_000_049, u64::MAX), Ok(()));
-        assert_eq!(check(0, k, u64::MAX, u64::MAX), Err(Overweight));
-        assert_eq!(check(0, k + 1, u64::MAX, u64::MAX), Err(ExecBudget));
+        for (cells, cost, min, max, want) in [
+            (CELLS_MAX + 1, 1001, 1, 1, Err(ExecMemory)),
+            (CELLS_MAX, 1001, 1, 1, Err(ExecBudget)),
+            (CELLS_MAX, 1000, 1, 1, Err(Overweight)),
+            (CELLS_MAX, 1000, 0, 1, Ok(())),
+            (0, k, 4_000_049, u64::MAX, Ok(())),
+            (0, k, u64::MAX, u64::MAX, Err(Overweight)),
+            (0, k + 1, u64::MAX, u64::MAX, Err(ExecBudget)),
+        ] {
+            assert_eq!(
+                check_consensus_admission(tot(cells, u32::MAX, u32::MAX, cost), min, max),
+                want
+            );
+        }
         let mut a = Arena::new();
         let mut id = a.iden(a.one);
         for _ in 0..32 {
@@ -643,23 +558,16 @@ mod tests {
             consensus_bounds_into(&[], &[], &[], 0, &mut []),
             Err(InvalidWordSize)
         );
-    }
 
-    #[test]
-    fn coverage_checks_each_live_entry_and_each_case_direction() {
         let mut a = Arena::new();
         let bit = a.sum(a.one, a.one);
-        let src = a.prod(bit, a.one);
-        let arg = a.prod(a.one, a.one);
+        let (src, arg) = (a.prod(bit, a.one), a.prod(a.one, a.one));
         let u = a.unit(arg);
-        a.assertl(u, src);
-        a.assertr(u, src);
-        a.case(u, u, src);
-        let check = |mask: &[u8]| check_coverage(&a.nodes, a.node_len, mask);
-        assert_eq!(check(&[1, 1, 1, 7]), Ok(()));
+        let _ = (a.assertl(u, src), a.assertr(u, src), a.case(u, u, src));
+        assert_eq!(check_coverage(&a.nodes, a.node_len, &[1, 1, 1, 7]), Ok(()));
         for mask in [[0, 1, 1, 7], [1, 1, 1, 3], [1, 1, 1, 5], [1, 1, 1, 6]] {
-            assert_eq!(check(&mask), Err(AdmissionError::AntiDos));
+            assert_eq!(check_coverage(&a.nodes, a.node_len, &mask), Err(AntiDos));
         }
-        assert_eq!(check(&[]), Err(AdmissionError::Workspace));
+        assert_eq!(check_coverage(&a.nodes, a.node_len, &[]), Err(Workspace));
     }
 }

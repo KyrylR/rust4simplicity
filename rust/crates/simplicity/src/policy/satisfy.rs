@@ -2,7 +2,7 @@
 
 use crate::analysis::Cost;
 use crate::jet::elements::ElementsEnv;
-use crate::node::{ConstructNode, Hiding, RedeemNode};
+use crate::node::{ConstructNode, CoreConstructible, Hiding, RedeemNode};
 use crate::policy::{ToXOnlyPubkey, serialize};
 use crate::{Cmr, Policy, Value, types};
 
@@ -115,10 +115,8 @@ impl<Pk: ToXOnlyPubkey> Policy<Pk> {
     ) -> SatResult<'brand> {
         let ctx = satisfier.inference_context();
         match self {
-            Policy::Unsatisfiable(entropy) => {
-                serialize::unsatisfiable::<SatResult>(ctx, *entropy).hide()
-            }
-            Policy::Trivial => serialize::trivial(ctx),
+            Policy::Unsatisfiable(entropy) => SatResult::fail(ctx, *entropy).hide(),
+            Policy::Trivial => SatResult::unit(ctx),
             Policy::Key(key) => {
                 let sig = satisfier
                     .lookup_signature(key)
@@ -142,10 +140,11 @@ impl<Pk: ToXOnlyPubkey> Policy<Pk> {
                 let pre = satisfier.lookup_sha256(hash).map(Value::u256);
                 ok_if(pre.is_some(), serialize::sha256::<Pk, _, _>(ctx, hash, pre))
             }
-            Policy::And { left, right } => serialize::and(
+            Policy::And { left, right } => SatResult::comp(
                 &left.satisfy_internal(satisfier),
                 &right.satisfy_internal(satisfier),
-            ),
+            )
+            .expect("consistent types"),
             Policy::Or { left, right } => {
                 let (l, r) = (
                     left.satisfy_internal(satisfier),
@@ -169,8 +168,7 @@ impl<Pk: ToXOnlyPubkey> Policy<Pk> {
             }
             Policy::Threshold(k, subs) => {
                 let Some(k) = serialize::threshold_k(*k, subs.len()) else {
-                    return serialize::unsatisfiable::<SatResult>(ctx, crate::FailEntropy::ZERO)
-                        .hide();
+                    return SatResult::fail(ctx, crate::FailEntropy::ZERO).hide();
                 };
                 let subs_res: Vec<_> = subs.iter().map(|s| s.satisfy_internal(satisfier)).collect();
                 let costs: Vec<_> = subs_res
@@ -224,73 +222,71 @@ mod tests {
     use elements::bitcoin::key::{Keypair, XOnlyPublicKey};
     use elements::secp256k1_zkp;
     use std::collections::HashMap;
-    use std::sync::Arc;
 
-    pub struct PolicySatisfier<'a, 'brand, Pk: SimplicityKey> {
-        pub context: types::Context<'brand>,
-        pub preimages: HashMap<Pk::Sha256, Preimage32>,
-        pub signatures: HashMap<Pk, elements::SchnorrSig>,
-        pub assembly: HashMap<Cmr, Arc<ConstructNode<'brand>>>,
-        pub tx: &'a elements::Transaction,
-        pub index: usize,
+    type P = Policy<XOnlyPublicKey>;
+    fn p_and(l: P, r: P) -> P {
+        P::And {
+            left: Arc::new(l),
+            right: Arc::new(r),
+        }
+    }
+    fn p_or(l: P, r: P) -> P {
+        P::Or {
+            left: Arc::new(l),
+            right: Arc::new(r),
+        }
+    }
+
+    struct PolicySatisfier<'a, 'brand, Pk: SimplicityKey> {
+        context: types::Context<'brand>,
+        preimages: HashMap<Pk::Sha256, Preimage32>,
+        signatures: HashMap<Pk, elements::SchnorrSig>,
+        assembly: HashMap<Cmr, Arc<ConstructNode<'brand>>>,
+        tx: &'a elements::Transaction,
+        index: usize,
     }
 
     impl<'brand, Pk: ToXOnlyPubkey> Satisfier<'brand, Pk> for PolicySatisfier<'_, 'brand, Pk> {
         fn inference_context(&self) -> &types::Context<'brand> {
             &self.context
         }
-
         fn lookup_signature(&self, pk: &Pk) -> Option<elements::SchnorrSig> {
             self.signatures.get(pk).copied()
         }
-
-        fn lookup_sha256(&self, hash: &Pk::Sha256) -> Option<Preimage32> {
-            self.preimages.get(hash).copied()
+        fn lookup_sha256(&self, h: &Pk::Sha256) -> Option<Preimage32> {
+            self.preimages.get(h).copied()
         }
-
-        fn check_older(&self, sequence: elements::Sequence) -> bool {
-            let self_sequence = self.tx.input[self.index].sequence;
-            Satisfier::<Pk>::check_older(&(&self.context, self_sequence), sequence)
+        fn check_older(&self, seq: elements::Sequence) -> bool {
+            Satisfier::<Pk>::check_older(&(&self.context, self.tx.input[self.index].sequence), seq)
         }
-
-        fn check_after(&self, locktime: elements::LockTime) -> bool {
-            Satisfier::<Pk>::check_after(&(&self.context, self.tx.lock_time), locktime)
+        fn check_after(&self, lt: elements::LockTime) -> bool {
+            Satisfier::<Pk>::check_after(&(&self.context, self.tx.lock_time), lt)
         }
-
         fn lookup_asm_program(&self, cmr: Cmr) -> Option<Arc<ConstructNode<'brand>>> {
             self.assembly.get(&cmr).cloned()
         }
     }
 
-    fn get_satisfier<'tx, 'brand, T: core::borrow::Borrow<elements::Transaction>>(
-        context: types::Context<'brand>,
+    fn mk_sat<'tx, 'b, T: core::borrow::Borrow<elements::Transaction>>(
+        context: types::Context<'b>,
         env: &'tx ElementsEnv<T>,
-    ) -> PolicySatisfier<'tx, 'brand, XOnlyPublicKey> {
-        let mut preimages = HashMap::new();
-
-        for i in 0..3 {
-            let preimage = [i; 32];
-            preimages.insert(sha256::Hash::hash(&preimage), preimage);
-        }
-
+    ) -> PolicySatisfier<'tx, 'b, XOnlyPublicKey> {
+        let preimages = (0..3u8)
+            .map(|i| (sha256::Hash::hash(&[i; 32]), [i; 32]))
+            .collect();
         let secp = secp256k1_zkp::Secp256k1::new();
         let mut rng = secp256k1_zkp::rand::rngs::ThreadRng::default();
-        let mut signatures = HashMap::new();
-
-        for _ in 0..3 {
-            let keypair = Keypair::new(&secp, &mut rng);
-            let xonly = keypair.x_only_public_key().0;
-
-            let sighash = env.c_tx_env().sighash_all();
-            let msg = secp256k1_zkp::Message::from_digest(sighash.to_byte_array());
-            let sig = elements::SchnorrSig {
-                sig: keypair.sign_schnorr(msg),
-                hash_ty: elements::SchnorrSighashType::All,
-            };
-
-            signatures.insert(xonly, sig);
-        }
-
+        let msg = secp256k1_zkp::Message::from_digest(env.c_tx_env().sighash_all().to_byte_array());
+        let signatures = (0..3)
+            .map(|_| {
+                let kp = Keypair::new(&secp, &mut rng);
+                let sig = elements::SchnorrSig {
+                    sig: kp.sign_schnorr(msg),
+                    hash_ty: elements::SchnorrSighashType::All,
+                };
+                (kp.x_only_public_key().0, sig)
+            })
+            .collect();
         PolicySatisfier {
             context,
             preimages,
@@ -301,425 +297,201 @@ mod tests {
         }
     }
 
-    fn execute_successful<T: core::borrow::Borrow<elements::Transaction>>(
-        program: Arc<RedeemNode>,
-        env: &ElementsEnv<T>,
-    ) {
-        let mut mac = BitMachine::for_program(&program).unwrap();
-        assert!(mac.exec(&program, env).is_ok());
+    fn exec<T: core::borrow::Borrow<elements::Transaction>>(
+        p: &RedeemNode,
+        e: &ElementsEnv<T>,
+    ) -> bool {
+        BitMachine::for_program(p).unwrap().exec(p, e).is_ok()
     }
-
-    fn execute_unsuccessful<T: core::borrow::Borrow<elements::Transaction>>(
-        program: Arc<RedeemNode>,
-        env: &ElementsEnv<T>,
-    ) {
-        let mut mac = BitMachine::for_program(&program).unwrap();
-        assert!(mac.exec(&program, env).is_err());
+    fn wits(p: &RedeemNode) -> Vec<&Value> {
+        p.post_order_iter::<NoSharing>().into_witnesses().collect()
     }
-
-    fn to_witness(program: &RedeemNode) -> Vec<&Value> {
-        program
-            .post_order_iter::<NoSharing>()
-            .into_witnesses()
-            .collect()
+    fn pre(v: &Value) -> Preimage32 {
+        v.iter_padded()
+            .try_collect_bytes()
+            .unwrap()
+            .try_into()
+            .unwrap()
     }
 
     #[test]
-    fn malformed_fragments_are_unsatisfiable() {
-        types::Context::with_context(|ctx| {
-            let env = ElementsEnv::dummy();
-            let satisfier = get_satisfier(ctx, &env);
-            for policy in [
-                Policy::After(500_000_000),
-                Policy::After(u32::MAX),
-                Policy::Threshold(0, vec![]),
-                Policy::Threshold(2, vec![Policy::Trivial]),
-                Policy::Threshold(usize::MAX, vec![Policy::Trivial]),
-            ] {
-                assert!(matches!(
-                    policy.satisfy(&satisfier, &env),
-                    Err(SatisfierError::Unsatisfiable)
-                ));
-                assert_eq!(policy.commit().cmr(), policy.cmr());
-                assert_eq!(policy.cmr(), Cmr::fail(FailEntropy::ZERO));
-            }
-        });
-    }
-
-    #[test]
-    fn sorting_descends_into_shared_children() {
-        type P = Policy<XOnlyPublicKey>;
-        let child = |l, r| P::Or {
-            left: Arc::new(P::After(l)),
-            right: Arc::new(P::After(r)),
-        };
-        let original = Arc::new(child(1, 2));
+    fn malformed_sort_and_hidden_cmr() {
+        let orig = Arc::new(p_or(P::After(1), P::After(2)));
         let sorted = P::And {
-            left: original.clone(),
-            right: Arc::new(child(3, 4)),
+            left: orig.clone(),
+            right: Arc::new(p_or(P::After(3), P::After(4))),
         }
         .sorted();
         assert_eq!(
             sorted,
-            P::And {
-                left: Arc::new(child(4, 3)),
-                right: Arc::new(child(2, 1))
-            }
+            p_and(
+                p_or(P::After(4), P::After(3)),
+                p_or(P::After(2), P::After(1))
+            )
         );
-        assert_eq!(*original, child(1, 2));
-    }
+        assert_eq!(*orig, p_or(P::After(1), P::After(2)));
 
-    #[test]
-    fn satisfy_unsatisfiable() {
         types::Context::with_context(|ctx| {
             let env = ElementsEnv::dummy();
-            let satisfier = get_satisfier(ctx, &env);
-            let policy = Policy::Unsatisfiable(FailEntropy::ZERO);
-
-            assert!(policy.satisfy(&satisfier, &env).is_err());
-
-            let commit = policy.commit();
-            let program = commit
-                .finalize(&mut SimpleFinalizer::new(std::iter::empty()))
-                .expect("finalize");
-
-            execute_unsuccessful(program, &env);
-        });
-    }
-
-    #[test]
-    fn satisfy_trivial() {
-        types::Context::with_context(|ctx| {
-            let env = ElementsEnv::dummy();
-            let satisfier = get_satisfier(ctx, &env);
-            let policy = Policy::Trivial;
-
-            let program = policy.satisfy(&satisfier, &env).expect("satisfiable");
-            let witness = to_witness(&program);
-            assert!(witness.is_empty());
-
-            execute_successful(program, &env);
-        });
-    }
-
-    #[test]
-    fn satisfy_pk() {
-        types::Context::with_context(|ctx| {
-            let env = ElementsEnv::dummy();
-            let satisfier = get_satisfier(ctx, &env);
-            let mut it = satisfier.signatures.keys();
-            let xonly = it.next().unwrap();
-            let policy = Policy::Key(*xonly);
-
-            let program = policy.satisfy(&satisfier, &env).expect("satisfiable");
-            let witness = to_witness(&program);
-            assert_eq!(1, witness.len());
-
-            let sighash = env.c_tx_env().sighash_all();
-            let message = secp256k1_zkp::Message::from_digest(sighash.to_byte_array());
-            let signature_bytes = witness[0]
-                .iter_padded()
-                .try_collect_bytes()
-                .expect("to bytes");
-            let signature = secp256k1_zkp::schnorr::Signature::from_slice(&signature_bytes)
-                .expect("to signature");
-            assert!(signature.verify(&message, xonly).is_ok());
-
-            execute_successful(program, &env);
-        });
-    }
-
-    #[test]
-    fn satisfy_sha256() {
-        types::Context::with_context(|ctx| {
-            let env = ElementsEnv::dummy();
-            let satisfier = get_satisfier(ctx, &env);
-            let mut it = satisfier.preimages.keys();
-            let image = *it.next().unwrap();
-            let policy = Policy::Sha256(image);
-
-            let program = policy.satisfy(&satisfier, &env).expect("satisfiable");
-            let witness = to_witness(&program);
-            assert_eq!(1, witness.len());
-
-            let witness_bytes = witness[0]
-                .iter_padded()
-                .try_collect_bytes()
-                .expect("to bytes");
-            let witness_preimage =
-                Preimage32::try_from(witness_bytes.as_slice()).expect("to array");
-            let preimage = *satisfier.preimages.get(&image).unwrap();
-            assert_eq!(preimage, witness_preimage);
-
-            execute_successful(program, &env);
-        });
-    }
-
-    #[test]
-    fn satisfy_after() {
-        types::Context::with_context(|ctx| {
-            let height = Height::from_consensus(42).unwrap();
-            let env = ElementsEnv::dummy_with(
-                elements::LockTime::Blocks(height),
-                elements::Sequence::ZERO,
-            );
-            let satisfier = get_satisfier(ctx, &env);
-
-            let policy0 = Policy::After(41);
-            let program = policy0.satisfy(&satisfier, &env).expect("satisfiable");
-            let witness = to_witness(&program);
-            assert!(witness.is_empty());
-            execute_successful(program, &env);
-
-            let policy1 = Policy::After(42);
-            let program = policy1.satisfy(&satisfier, &env).expect("satisfiable");
-            let witness = to_witness(&program);
-            assert!(witness.is_empty());
-            execute_successful(program, &env);
-
-            let policy2 = Policy::After(43);
-            assert!(policy2.satisfy(&satisfier, &env).is_err(), "unsatisfiable");
-        });
-    }
-
-    #[test]
-    fn satisfy_older() {
-        types::Context::with_context(|ctx| {
-            let env = ElementsEnv::dummy_with(
-                elements::LockTime::ZERO,
-                elements::Sequence::from_consensus(42),
-            );
-            let satisfier = get_satisfier(ctx, &env);
-
-            let policy0 = Policy::Older(41);
-            let program = policy0.satisfy(&satisfier, &env).expect("satisfiable");
-            let witness = to_witness(&program);
-            assert!(witness.is_empty());
-            execute_successful(program, &env);
-
-            let policy1 = Policy::Older(42);
-            let program = policy1.satisfy(&satisfier, &env).expect("satisfiable");
-            let witness = to_witness(&program);
-            assert!(witness.is_empty());
-            execute_successful(program, &env);
-
-            let policy2 = Policy::Older(43);
-            assert!(policy2.satisfy(&satisfier, &env).is_err(), "unsatisfiable");
-        });
-    }
-
-    #[test]
-    fn satisfy_and() {
-        types::Context::with_context(|ctx| {
-            let env = ElementsEnv::dummy();
-            let satisfier = get_satisfier(ctx, &env);
-            let images: Vec<_> = satisfier.preimages.keys().copied().collect();
-            let preimages: Vec<_> = images
-                .iter()
-                .map(|x| satisfier.preimages.get(x).unwrap())
-                .collect();
-
-            // Policy 0
-
-            let policy0 = Policy::And {
-                left: Arc::new(Policy::Sha256(images[0])),
-                right: Arc::new(Policy::Sha256(images[1])),
-            };
-            let program = policy0.satisfy(&satisfier, &env).expect("satisfiable");
-            let witness = to_witness(&program);
-            assert_eq!(2, witness.len());
-
-            for i in 0..2 {
-                let preimage_bytes = witness[i]
-                    .iter_padded()
-                    .try_collect_bytes()
-                    .expect("to bytes");
-                let witness_preimage =
-                    Preimage32::try_from(preimage_bytes.as_slice()).expect("to array");
-                assert_eq!(preimages[i], &witness_preimage);
-            }
-
-            execute_successful(program, &env);
-
-            // Policy 1
-
-            let policy1 = Policy::And {
-                left: Arc::new(Policy::Sha256(sha256::Hash::from_byte_array([0; 32]))),
-                right: Arc::new(Policy::Sha256(images[1])),
-            };
-            assert!(policy1.satisfy(&satisfier, &env).is_err());
-
-            // Policy 2
-
-            let policy2 = Policy::And {
-                left: Arc::new(Policy::Sha256(images[0])),
-                right: Arc::new(Policy::Sha256(sha256::Hash::from_byte_array([0; 32]))),
-            };
-            assert!(policy2.satisfy(&satisfier, &env).is_err());
-        });
-    }
-
-    #[test]
-    fn satisfy_or() {
-        types::Context::with_context(|ctx| {
-            let env = ElementsEnv::dummy();
-            let satisfier = get_satisfier(ctx, &env);
-            let images: Vec<_> = satisfier.preimages.keys().copied().collect();
-            let preimages: Vec<_> = images.iter().map(|x| satisfier.preimages[x]).collect();
-
-            let assert_branch = |policy: &Policy<XOnlyPublicKey>, bit: bool| {
-                let program = policy.satisfy(&satisfier, &env).expect("satisfiable");
-                let witness = to_witness(&program);
-                assert_eq!(2, witness.len());
-
-                assert_eq!(Value::u1(u8::from(bit)), *witness[0]);
-                let preimage_bytes = witness[1]
-                    .iter_padded()
-                    .try_collect_bytes()
-                    .expect("to bytes");
-                let witness_preimage =
-                    Preimage32::try_from(preimage_bytes.as_slice()).expect("to array");
-                assert_eq!(preimages[usize::from(bit)], witness_preimage);
-
-                execute_successful(program, &env);
-            };
-
-            // Policy 0
-
-            let policy0 = Policy::Or {
-                left: Arc::new(Policy::Sha256(images[0])),
-                right: Arc::new(Policy::Sha256(images[1])),
-            };
-            assert_branch(&policy0, false);
-
-            // Policy 1
-
-            let policy1 = Policy::Or {
-                left: Arc::new(Policy::Sha256(images[0])),
-                right: Arc::new(Policy::Sha256(sha256::Hash::from_byte_array([1; 32]))),
-            };
-            assert_branch(&policy1, false);
-
-            // Policy 2
-
-            let policy2 = Policy::Or {
-                left: Arc::new(Policy::Sha256(sha256::Hash::from_byte_array([0; 32]))),
-                right: Arc::new(Policy::Sha256(images[1])),
-            };
-            assert_branch(&policy2, true);
-
-            // Policy 3
-
-            let policy3 = Policy::Or {
-                left: Arc::new(Policy::Sha256(sha256::Hash::from_byte_array([0; 32]))),
-                right: Arc::new(Policy::Sha256(sha256::Hash::from_byte_array([1; 32]))),
-            };
-            assert!(policy3.satisfy(&satisfier, &env).is_err());
-        });
-    }
-
-    #[test]
-    fn satisfy_thresh() {
-        types::Context::with_context(|ctx| {
-            let env = ElementsEnv::dummy();
-            let satisfier = get_satisfier(ctx, &env);
-            let images: Vec<_> = satisfier.preimages.keys().copied().collect();
-            let preimages: Vec<_> = images
-                .iter()
-                .map(|x| satisfier.preimages.get(x).unwrap())
-                .collect();
-
-            let assert_branches = |policy: &Policy<XOnlyPublicKey>, bits: &[bool]| {
-                let program = policy.satisfy(&satisfier, &env).expect("satisfiable");
-                let witness = to_witness(&program);
+            let sat = mk_sat(ctx, &env);
+            for pol in [
+                P::After(500_000_000),
+                P::After(u32::MAX),
+                P::Threshold(0, vec![]),
+                P::Threshold(2, vec![P::Trivial]),
+                P::Threshold(usize::MAX, vec![P::Trivial]),
+            ] {
+                assert!(matches!(
+                    pol.satisfy(&sat, &env),
+                    Err(SatisfierError::Unsatisfiable)
+                ));
                 assert_eq!(
-                    witness.len(),
-                    bits.len() + bits.iter().filter(|b| **b).count(),
+                    (pol.commit().cmr(), pol.cmr()),
+                    (pol.cmr(), Cmr::fail(FailEntropy::ZERO))
                 );
-
-                let mut witidx = 0;
-                for (bit_n, bit) in bits.iter().copied().enumerate() {
-                    assert_eq!(*witness[witidx], Value::u1(bit.into()));
-                    witidx += 1;
-                    if bit {
-                        let preimage_bytes = witness[witidx]
-                            .iter_padded()
-                            .try_collect_bytes()
-                            .expect("to bytes");
-                        let witness_preimage =
-                            Preimage32::try_from(preimage_bytes.as_slice()).expect("to array");
-                        assert_eq!(preimages[bit_n], &witness_preimage);
-                        witidx += 1;
-                    }
-                }
-
-                execute_successful(program, &env);
-            };
-
-            let image_from_bit = |bit: bool, j: u8| {
-                if bit {
-                    images[j as usize]
-                } else {
-                    sha256::Hash::from_byte_array([j; 32])
-                }
-            };
-
-            for &bit0 in &[true, false] {
-                let image0 = image_from_bit(bit0, 0);
-
-                for &bit1 in &[true, false] {
-                    let image1 = image_from_bit(bit1, 1);
-
-                    for &bit2 in &[true, false] {
-                        let image2 = image_from_bit(bit2, 2);
-
-                        let policy = Policy::Threshold(
-                            2,
-                            vec![
-                                Policy::Sha256(image0),
-                                Policy::Sha256(image1),
-                                Policy::Sha256(image2),
-                            ],
-                        );
-
-                        match u8::from(bit0) + u8::from(bit1) + u8::from(bit2) {
-                            3 => assert_branches(&policy, &[bit0, bit1, false]),
-                            2 => assert_branches(&policy, &[bit0, bit1, bit2]),
-                            _ => assert!(policy.satisfy(&satisfier, &env).is_err()),
-                        }
-                    }
-                }
             }
+            let img = *sat.preimages.keys().next().unwrap();
+            let or = p_or(
+                P::Sha256(sha256::Hash::from_byte_array([9; 32])),
+                P::Sha256(img),
+            );
+            assert_eq!(or.commit().cmr(), or.satisfy(&sat, &env).unwrap().cmr());
         });
     }
 
     #[test]
-    fn satisfy_hidden_branch_cmr_matches_commit() {
-        // Regression test: when a policy branch is unsatisfiable it becomes a
-        // "hidden" node during satisfaction. That hidden node flows through
-        // `drop_` (in `policy::serialize::or`) and then a `case` that becomes an
-        // assertion. The hidden node's CMR must be wrapped as it passes through
-        // the `drop_` combinator, otherwise the satisfied program's Merkle root
-        // no longer matches the committed policy's Merkle root.
+    fn satisfy_leaves_and_timelocks() {
         types::Context::with_context(|ctx| {
             let env = ElementsEnv::dummy();
-            let satisfier = get_satisfier(ctx, &env);
-            let images: Vec<_> = satisfier.preimages.keys().copied().collect();
+            let sat = mk_sat(ctx, &env);
+            let unsat = P::Unsatisfiable(FailEntropy::ZERO);
+            assert!(unsat.satisfy(&sat, &env).is_err());
+            let fin = unsat
+                .commit()
+                .finalize(&mut SimpleFinalizer::new(std::iter::empty()))
+                .unwrap();
+            assert!(!exec(&fin, &env));
 
-            // Left branch is unsatisfiable (unknown preimage) => hidden.
-            let policy = Policy::Or {
-                left: Arc::new(Policy::Sha256(sha256::Hash::from_byte_array([9; 32]))),
-                right: Arc::new(Policy::Sha256(images[0])),
-            };
+            let triv = P::Trivial.satisfy(&sat, &env).unwrap();
+            assert!(wits(&triv).is_empty() && exec(&triv, &env));
 
-            let committed_cmr = policy.commit().cmr();
-            let program = policy.satisfy(&satisfier, &env).expect("satisfiable");
-            let satisfied_cmr = program.cmr();
+            let xonly = *sat.signatures.keys().next().unwrap();
+            let pk_p = P::Key(xonly).satisfy(&sat, &env).unwrap();
+            let w = wits(&pk_p);
+            assert_eq!(w.len(), 1);
+            let msg =
+                secp256k1_zkp::Message::from_digest(env.c_tx_env().sighash_all().to_byte_array());
+            let sig = secp256k1_zkp::schnorr::Signature::from_slice(
+                &w[0].iter_padded().try_collect_bytes().unwrap(),
+            )
+            .unwrap();
+            assert!(sig.verify(&msg, &xonly).is_ok() && exec(&pk_p, &env));
 
-            assert_eq!(
-                committed_cmr, satisfied_cmr,
-                "satisfied program CMR ({satisfied_cmr}) must equal committed policy CMR ({committed_cmr})",
+            let img = *sat.preimages.keys().next().unwrap();
+            let sha_p = P::Sha256(img).satisfy(&sat, &env).unwrap();
+            let w = wits(&sha_p);
+            assert!(w.len() == 1 && pre(w[0]) == sat.preimages[&img] && exec(&sha_p, &env));
+        });
+
+        let lt_env = ElementsEnv::dummy_with(
+            elements::LockTime::Blocks(Height::from_consensus(42).unwrap()),
+            elements::Sequence::ZERO,
+        );
+        let seq_env = ElementsEnv::dummy_with(
+            elements::LockTime::ZERO,
+            elements::Sequence::from_consensus(42),
+        );
+        for (env, mk) in [
+            (lt_env, P::After as fn(u32) -> P),
+            (seq_env, |n| P::Older(n as u16)),
+        ] {
+            types::Context::with_context(|ctx| {
+                let sat = mk_sat(ctx, &env);
+                for n in [41, 42] {
+                    let p = mk(n).satisfy(&sat, &env).unwrap();
+                    assert!(wits(&p).is_empty() && exec(&p, &env));
+                }
+                assert!(mk(43).satisfy(&sat, &env).is_err());
+            });
+        }
+    }
+
+    #[test]
+    fn satisfy_and_or_thresh() {
+        types::Context::with_context(|ctx| {
+            let env = ElementsEnv::dummy();
+            let sat = mk_sat(ctx, &env);
+            let imgs: Vec<_> = sat.preimages.keys().copied().collect();
+            let pres: Vec<_> = imgs.iter().map(|x| sat.preimages[x]).collect();
+            let miss = |j| sha256::Hash::from_byte_array([j; 32]);
+
+            let p_and_ok = p_and(P::Sha256(imgs[0]), P::Sha256(imgs[1]))
+                .satisfy(&sat, &env)
+                .unwrap();
+            let w = wits(&p_and_ok);
+            assert!(
+                w.len() == 2
+                    && pre(w[0]) == pres[0]
+                    && pre(w[1]) == pres[1]
+                    && exec(&p_and_ok, &env)
             );
+            for (l, r) in [(miss(0), imgs[1]), (imgs[0], miss(0))] {
+                assert!(
+                    p_and(P::Sha256(l), P::Sha256(r))
+                        .satisfy(&sat, &env)
+                        .is_err()
+                );
+            }
+
+            for (l, r, exp) in [
+                (imgs[0], imgs[1], Some(false)),
+                (imgs[0], miss(1), Some(false)),
+                (miss(0), imgs[1], Some(true)),
+                (miss(0), miss(1), None),
+            ] {
+                let pol = p_or(P::Sha256(l), P::Sha256(r));
+                let Some(bit) = exp else {
+                    assert!(pol.satisfy(&sat, &env).is_err());
+                    continue;
+                };
+                let p = pol.satisfy(&sat, &env).unwrap();
+                let w = wits(&p);
+                assert!(
+                    w.len() == 2
+                        && *w[0] == Value::u1(bit.into())
+                        && pre(w[1]) == pres[usize::from(bit)]
+                        && exec(&p, &env)
+                );
+            }
+
+            for mask in 0u8..8 {
+                let bits = [(mask & 1) != 0, (mask & 2) != 0, (mask & 4) != 0];
+                let subs = (0..3)
+                    .map(|j| P::Sha256(if bits[j] { imgs[j] } else { miss(j as u8) }))
+                    .collect();
+                let pol = P::Threshold(2, subs);
+                let exp = match mask.count_ones() {
+                    3 => Some([bits[0], bits[1], false]),
+                    2 => Some(bits),
+                    _ => None,
+                };
+                let Some(exp) = exp else {
+                    assert!(pol.satisfy(&sat, &env).is_err());
+                    continue;
+                };
+                let p = pol.satisfy(&sat, &env).unwrap();
+                let w = wits(&p);
+                let mut k = 0;
+                for (j, bit) in exp.into_iter().enumerate() {
+                    assert_eq!(*w[k], Value::u1(bit.into()));
+                    k += 1;
+                    if bit {
+                        assert_eq!(pre(w[k]), pres[j]);
+                        k += 1;
+                    }
+                }
+                assert!(k == w.len() && exec(&p, &env));
+            }
         });
     }
 }

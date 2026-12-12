@@ -91,24 +91,12 @@ where
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::ConstructNode;
-    use crate::node::CoreConstructible;
-    use crate::types;
-    use std::sync::Arc;
-
-    #[test]
-    fn vec() {
-        types::Context::with_context(|ctx| {
-            let program = Arc::<ConstructNode>::unit(&ctx);
-            let _ = write_to_vec(|w| program.encode_without_witness(w));
-        })
-    }
-
-    #[test]
-    fn empty_vec() {
-        let vec = write_to_vec(|_| Ok(0));
-        assert!(vec.is_empty());
-    }
+#[test]
+fn write_to_vec_basic() {
+    use crate::{ConstructNode, node::CoreConstructible, types};
+    assert!(write_to_vec(|_| Ok(0)).is_empty());
+    types::Context::with_context(|ctx| {
+        let p = std::sync::Arc::<ConstructNode>::unit(&ctx);
+        let _ = write_to_vec(|w| p.encode_without_witness(w));
+    });
 }

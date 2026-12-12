@@ -1242,31 +1242,25 @@ mod tests {
     use crate::codec::*;
     use crate::infer::{EMPTY_BRANCH, EMPTY_VAR, PREDEFINED};
     use crate::jets::catalog::{CORE_JET_COSTS, JET_IS_ZERO_8, JET_VERIFY};
-    use crate::node::{OP_ASSERTL, OP_ASSERTR, OP_CASE, OP_DISCONNECT, OP_WITNESS};
-    use crate::test_arena::Arena;
+    use crate::node::{OP_ASSERTL, OP_ASSERTR, OP_CASE, OP_DISCONNECT, OP_INJL, OP_WITNESS};
+    use crate::test_arena::{Arena, ZERO_FRAME, ZERO_STEP};
     use crate::types::ty_unit_entry;
 
     fn n(tag: u32, left: u32, right: u32) -> WireNode {
         WireNode { tag, left, right }
     }
-
-    fn encode(wire: &[WireNode], hidden_hash: [u8; 32]) -> Vec<u8> {
-        let mut p = vec![0; 1024];
-        let size = encode_wire_dag(
-            wire,
-            &[hidden_hash],
-            &[],
-            Mode::Redeem,
-            false,
-            &mut vec![0; wire.len()],
-            &mut p,
-        )
-        .unwrap();
-        p.truncate(bytes(size));
+    fn wire_of(rows: &[(u32, u32, u32)]) -> Vec<WireNode> {
+        rows.iter().map(|&(t, l, r)| n(t, l, r)).collect()
+    }
+    fn encode(wire: &[WireNode], hidden: [u8; 32]) -> Vec<u8> {
+        let (mut p, mut st) = (vec![0; 1024], vec![0; wire.len()]);
+        let sz =
+            encode_wire_dag(wire, &[hidden], &[], Mode::Redeem, false, &mut st, &mut p).unwrap();
+        p.truncate(bytes(sz));
         p
     }
 
-    struct Output {
+    struct Out {
         program: Vec<u8>,
         witness: Vec<u8>,
         nodes: Vec<Node>,
@@ -1274,71 +1268,64 @@ mod tests {
         result: Pruned,
     }
 
-    fn prune(p: &[u8], w: &[u8]) -> Result<Output, PruneError> {
+    fn prune(p: &[u8], w: &[u8]) -> Result<Out, PruneError> {
         let mut a = Arena::new();
-        let count = 2 * decode_natural(&mut BitReader::new(0), p).unwrap() as usize;
-        let v = 6 * count + PREDEFINED as usize;
-        let mut program = vec![0xff; 2048];
-        let mut witness = vec![0xff; 128];
-        let mut mask = vec![0xff; count];
-        let frame = Frame {
-            start: 0,
-            cursor: 0,
-            end: 0,
-            _pad: 0,
-        };
-        let result = match prune_core_program_into(
+        let c = 2 * decode_natural(&mut BitReader::new(0), p).unwrap() as usize;
+        let v = 6 * c + PREDEFINED as usize;
+        let (mut program, mut witness, mut mask) =
+            (vec![0xff; 2048], vec![0xff; 128], vec![0xff; c]);
+        let (mut w0, mut h0, mut v0) = (vec![EMPTY_WIRE; c], vec![[0; 32]; c], vec![EMPTY_VAR; v]);
+        let (mut st, mut br, mut map) = (vec![0; 2 * v + 2], vec![EMPTY_BRANCH; v], vec![0; c]);
+        let (mut rf, mut wf, mut cs) = ([ZERO_FRAME; 64], [ZERO_FRAME; 64], [ZERO_STEP; 128]);
+        let (mut k, mut pend, mut w1) = (
+            vec![EMPTY_KEY; c],
+            vec![EMPTY_PENDING; c],
+            vec![EMPTY_WIRE; c],
+        );
+        let (mut h1, mut pt) = (vec![[0; 32]; c], vec![ty_unit_entry(); v + 1]);
+        let result = prune_core_program_into(
             p,
             w,
             false,
             &[],
-            &mut vec![EMPTY_WIRE; count],
-            &mut vec![[0; 32]; count],
-            &mut vec![EMPTY_VAR; v],
-            &mut vec![0; 2 * v + 2],
-            &mut vec![EMPTY_BRANCH; v],
-            &mut vec![0; count],
+            &mut w0,
+            &mut h0,
+            &mut v0,
+            &mut st,
+            &mut br,
+            &mut map,
             &mut a.tys,
             &mut a.tmrs,
             &mut a.nodes,
             &mut a.roots,
             &mut [0xff; 128],
             &mut [0xff; 1024],
-            &mut [frame; 64],
-            &mut [frame; 64],
-            &mut [CallStep { tag: 0, arg: 0 }; 128],
+            &mut rf,
+            &mut wf,
+            &mut cs,
             1000,
             &mut mask,
-            &mut vec![EMPTY_KEY; count],
-            &mut vec![EMPTY_PENDING; count],
-            &mut vec![EMPTY_WIRE; count],
-            &mut vec![[0; 32]; count],
-            &mut vec![ty_unit_entry(); v + 1],
+            &mut k,
+            &mut pend,
+            &mut w1,
+            &mut h1,
+            &mut pt,
             &mut program,
             &mut witness,
-        ) {
-            Ok(r) => r,
-            Err(e) => return Err(e),
-        };
+        )?;
         let len = result.decoded.nodes;
         a.nodes.truncate(len);
         mask.truncate(len);
         program.truncate(bytes(result.program_bits));
         witness.truncate(bytes(result.witness_bits));
-        let b = consensus_bounds_into(
-            &a.tys,
-            &a.nodes,
-            &CORE_JET_COSTS,
-            64,
-            &mut vec![HIDDEN_BOUNDS; len],
-        )
-        .unwrap();
+        let mut rows = vec![HIDDEN_BOUNDS; len];
+        let b = consensus_bounds_into(&a.tys, &a.nodes, &CORE_JET_COSTS, 64, &mut rows).unwrap();
         check_consensus_admission(b, 0, 4_000_050).unwrap();
         check_coverage(&a.nodes, len, &mask).unwrap();
         for i in 0..len {
             assert!(a.roots[..i].iter().all(|r| r.ihr != a.roots[i].ihr));
         }
-        Ok(Output {
+        Ok(Out {
             program,
             witness,
             nodes: a.nodes,
@@ -1348,182 +1335,190 @@ mod tests {
     }
 
     #[test]
-    fn shared_case_accumulates_both_directions() {
-        // Two calls, one per direction. The second encoding writes out
-        // the case twice. Equal IHRs must share the same visit mask.
-        for duplicate in [false, true] {
-            let mut wire = vec![
-                EMPTY_WIRE,
-                n(INJL, 0, 0),
-                n(PAIR, 1, 0),
-                EMPTY_WIRE,
-                n(CASE, 3, 3),
-                n(COMP, 2, 4),
-                n(INJR, 0, 0),
-                n(PAIR, 6, 0),
-            ];
-            let c = if duplicate {
-                wire.push(n(CASE, 3, 3));
+    fn pruning_cases_sharing_and_witnesses() {
+        for dup in [false, true] {
+            let mut w = wire_of(&[
+                (UNIT, 0, 0),
+                (INJL, 0, 0),
+                (PAIR, 1, 0),
+                (UNIT, 0, 0),
+                (CASE, 3, 3),
+                (COMP, 2, 4),
+                (INJR, 0, 0),
+                (PAIR, 6, 0),
+            ]);
+            let c = if dup {
+                w.push(n(CASE, 3, 3));
                 8
             } else {
                 4
             };
-            let i = wire.len() as u32;
-            wire.extend([n(COMP, 7, c), n(PAIR, 5, i), n(COMP, i + 1, 3)]);
-            let out = prune(&encode(&wire, [0; 32]), &[]).unwrap();
-            let flags = out
+            let i = w.len() as u32;
+            w.extend([n(COMP, 7, c), n(PAIR, 5, i), n(COMP, i + 1, 3)]);
+            let out = prune(&encode(&w, [0; 32]), &[]).unwrap();
+            let flags: Vec<_> = out
                 .nodes
                 .iter()
                 .zip(&out.mask)
-                .filter_map(|(node, f)| (node.op == OP_CASE).then_some(*f))
-                .collect::<Vec<_>>();
+                .filter_map(|(x, f)| (x.op == OP_CASE).then_some(*f))
+                .collect();
             assert_eq!(flags, [VISIT_EXEC | VISIT_LEFT | VISIT_RIGHT]);
             assert_eq!(prune(&out.program, &[]).unwrap().program, out.program);
         }
-    }
 
-    #[test]
-    fn unused_constraint_erases_witness() {
-        // Both arms share drop iden. Only the right one requires a bit.
-        let wire = [
-            n(WITNESS, 0, 0),
-            n(WITNESS, 0, 0),
-            n(PAIR, 0, 1),
-            n(IDEN, 0, 0),
-            n(DROP, 3, 0),
-            EMPTY_WIRE,
-            n(COMP, 4, 5),
-            n(JET, JET_VERIFY, 0),
-            n(COMP, 4, 7),
-            n(CASE, 6, 8),
-            n(COMP, 2, 9),
-        ];
-        let p = encode(&wire, [0; 32]);
-        let left = prune(&p, &[0x40]).unwrap();
-        assert_eq!(left.result.witness_bits, 1);
-        assert_eq!(left.witness, [0]);
-        assert!(
-            left.nodes
-                .iter()
-                .any(|n| n.op == OP_WITNESS && n.right == 0)
+        // Unused constraint erases witness
+        let w1 = wire_of(&[
+            (WITNESS, 0, 0),
+            (WITNESS, 0, 0),
+            (PAIR, 0, 1),
+            (IDEN, 0, 0),
+            (DROP, 3, 0),
+            (UNIT, 0, 0),
+            (COMP, 4, 5),
+            (JET, JET_VERIFY, 0),
+            (COMP, 4, 7),
+            (CASE, 6, 8),
+            (COMP, 2, 9),
+        ]);
+        let p = encode(&w1, [0; 32]);
+        let l = prune(&p, &[0x40]).unwrap();
+        assert_eq!((l.result.witness_bits, l.witness.as_slice()), (1, &[0][..]));
+        assert!(l.nodes.iter().any(|x| x.op == OP_WITNESS && x.right == 0));
+        assert!(l.nodes.iter().any(|x| x.op == OP_ASSERTL));
+        let r = prune(&p, &[0xc0]).unwrap();
+        assert_eq!(r.result.roots.cmr, l.result.roots.cmr);
+        assert_eq!(
+            (r.result.witness_bits, r.witness.as_slice()),
+            (1, &[0x80][..])
         );
-        assert!(left.nodes.iter().any(|n| n.op == OP_ASSERTL));
-        let right = prune(&p, &[0xc0]).unwrap();
-        assert_eq!(right.result.roots.cmr, left.result.roots.cmr);
-        assert!(right.nodes.iter().any(|n| n.op == OP_ASSERTR));
-        // Both original witnesses now represent the same true bit.
-        assert_eq!(right.result.witness_bits, 1);
-        assert_eq!(right.witness, [0x80]);
+        assert!(r.nodes.iter().any(|x| x.op == OP_ASSERTR));
         assert!(matches!(
             prune(&p, &[0x80]),
             Err(PruneError::Execution(ExecError::JetFailed))
         ));
-    }
 
-    #[test]
-    fn projection_skips_old_sum_padding_before_the_next_product_field() {
-        // (1 + 2^8) × 2. The left arm verifies the final bit, the right
-        // arm needs only the byte. The old left value has eight pad bits.
-        let wire = [
-            n(WITNESS, 0, 0),
-            n(JET, JET_VERIFY, 0),
-            n(DROP, 1, 0),
-            n(JET, JET_IS_ZERO_8, 0),
-            n(TAKE, 3, 0),
-            n(COMP, 4, 1),
-            n(CASE, 2, 5),
-            n(COMP, 0, 6),
-        ];
-        let p = encode(&wire, [0; 32]);
-        let left = prune(&p, &[0x40]).unwrap();
-        assert_eq!(left.result.witness_bits, 2);
-        assert_eq!(left.witness, [0x40]);
-        let right = prune(&p, &[0x80, 0x40]).unwrap();
-        assert_eq!(right.result.witness_bits, 9);
-        assert_eq!(right.witness, [0x80, 0]);
-        assert_eq!(left.result.roots.cmr, right.result.roots.cmr);
-    }
-
-    #[test]
-    fn equal_parent_identities_with_differently_typed_children() {
-        // Each comp (injl unit) unit has the same IHR. Only the first
-        // injection is constrained to 1 + 2 by a dead take verify.
-        let wire = [
-            EMPTY_WIRE,
-            n(INJL, 0, 0),
-            EMPTY_WIRE,
-            n(COMP, 1, 2),
-            n(INJL, 0, 0),
-            EMPTY_WIRE,
-            n(COMP, 4, 5),
-            n(PAIR, 3, 6),
-            n(PAIR, 1, 0),
-            EMPTY_WIRE,
-            n(JET, JET_VERIFY, 0),
-            n(TAKE, 10, 0),
-            n(CASE, 9, 11),
-            n(COMP, 8, 12),
-            n(PAIR, 7, 13),
-            EMPTY_WIRE,
-            n(COMP, 14, 15),
-        ];
-        let out = prune(&encode(&wire, [0; 32]), &[]).unwrap();
-        assert_eq!(
-            out.nodes
-                .iter()
-                .filter(|n| n.op == crate::node::OP_INJL)
-                .count(),
-            1
+        // Projection skips old sum padding before next product field
+        let w2 = wire_of(&[
+            (WITNESS, 0, 0),
+            (JET, JET_VERIFY, 0),
+            (DROP, 1, 0),
+            (JET, JET_IS_ZERO_8, 0),
+            (TAKE, 3, 0),
+            (COMP, 4, 1),
+            (CASE, 2, 5),
+            (COMP, 0, 6),
+        ]);
+        let p = encode(&w2, [0; 32]);
+        let (l, r) = (
+            prune(&p, &[0x40]).unwrap(),
+            prune(&p, &[0x80, 0x40]).unwrap(),
         );
+        assert_eq!(
+            (l.result.witness_bits, l.witness.as_slice()),
+            (2, &[0x40][..])
+        );
+        assert_eq!(
+            (r.result.witness_bits, r.witness.as_slice()),
+            (9, &[0x80, 0][..])
+        );
+        assert_eq!(l.result.roots.cmr, r.result.roots.cmr);
+
+        // Equal parent identities with differently typed children
+        let w3 = wire_of(&[
+            (UNIT, 0, 0),
+            (INJL, 0, 0),
+            (UNIT, 0, 0),
+            (COMP, 1, 2),
+            (INJL, 0, 0),
+            (UNIT, 0, 0),
+            (COMP, 4, 5),
+            (PAIR, 3, 6),
+            (PAIR, 1, 0),
+            (UNIT, 0, 0),
+            (JET, JET_VERIFY, 0),
+            (TAKE, 10, 0),
+            (CASE, 9, 11),
+            (COMP, 8, 12),
+            (PAIR, 7, 13),
+            (UNIT, 0, 0),
+            (COMP, 14, 15),
+        ]);
+        let out = prune(&encode(&w3, [0; 32]), &[]).unwrap();
+        assert_eq!(out.nodes.iter().filter(|x| x.op == OP_INJL).count(), 1);
         assert_eq!(prune(&out.program, &[]).unwrap().program, out.program);
-    }
 
-    #[test]
-    fn pruning_merges_duplicates_before_strict_replay() {
+        // Merges duplicates before strict replay
         assert_eq!(prune(&[0xa8, 0x40, 0x20], &[]).unwrap().program, [0x88, 0]);
-        let w = n(WITNESS, 0, 0);
-        let h = n(HIDDEN, 0, 0);
-        let case = n(CASE, 1, 2);
-        let input = [w, EMPTY_WIRE, h, case, h, n(CASE, 3, 4), n(COMP, 0, 5)];
-        let shared = [w, EMPTY_WIRE, h, case, n(CASE, 3, 2), n(COMP, 0, 4)];
-        let cmr = [0x55; 32];
-        let out = prune(&encode(&input, cmr), &[0]).unwrap();
-        assert_eq!(out.program, encode(&shared, cmr));
-        assert_eq!(out.witness, [0]);
-    }
+        let (w, h, cs, cmr) = (n(WITNESS, 0, 0), n(HIDDEN, 0, 0), n(CASE, 1, 2), [0x55; 32]);
+        let inp = [w, EMPTY_WIRE, h, cs, h, n(CASE, 3, 4), n(COMP, 0, 5)];
+        let sh = [w, EMPTY_WIRE, h, cs, n(CASE, 3, 2), n(COMP, 0, 4)];
+        let out = prune(&encode(&inp, cmr), &[0]).unwrap();
+        assert_eq!((out.program, out.witness), (encode(&sh, cmr), vec![0]));
 
-    #[test]
-    fn assertions_preserve_existing_hidden_commitments() {
+        // Assertions preserve existing hidden commitments
         for tag in [INJL, INJR] {
-            let mut wire = [
-                EMPTY_WIRE,
-                n(tag, 0, 0),
-                n(PAIR, 1, 0),
-                EMPTY_WIRE,
-                n(HIDDEN, 0, 0),
-                n(CASE, 3, 4),
-                n(COMP, 2, 5),
-            ];
+            let mut w = wire_of(&[
+                (UNIT, 0, 0),
+                (tag, 0, 0),
+                (PAIR, 1, 0),
+                (UNIT, 0, 0),
+                (HIDDEN, 0, 0),
+                (CASE, 3, 4),
+                (COMP, 2, 5),
+            ]);
             if tag == INJR {
-                wire.swap(3, 4);
+                w.swap(3, 4);
             }
-            let p = encode(&wire, [0xa5; 32]);
+            let p = encode(&w, [0xa5; 32]);
             let out = prune(&p, &[]).unwrap();
             assert_eq!(out.program, p);
             assert!(out.mask.iter().all(|f| *f == VISIT_EXEC));
         }
+
+        // Case and assertion use one representative
+        for first in [true, false] {
+            let mut w = vec![EMPTY_WIRE, n(INJL, 0, 0), n(PAIR, 1, 0), EMPTY_WIRE];
+            for asst in [first, !first] {
+                if asst {
+                    w.push(n(HIDDEN, 0, 0));
+                }
+                let i = w.len() as u32;
+                w.extend([n(CASE, 3, if asst { i - 1 } else { 3 }), n(COMP, 2, i)]);
+            }
+            w.extend([n(PAIR, if first { 6 } else { 5 }, 8), n(COMP, 9, 3)]);
+            let out = prune(&encode(&w, merkle::cmr_unit()), &[]).unwrap();
+            assert_eq!(out.nodes.iter().filter(|x| x.op == OP_ASSERTL).count(), 1);
+            assert!(out.nodes.iter().all(|x| x.op != OP_CASE));
+        }
+
+        // Disconnect keeps both children
+        let wd = wire_of(&[
+            (UNIT, 0, 0),
+            (PAIR, 0, 0),
+            (UNIT, 0, 0),
+            (DISCONNECT, 1, 2),
+            (UNIT, 0, 0),
+            (COMP, 3, 4),
+        ]);
+        let p = encode(&wd, [0; 32]);
+        let out = prune(&p, &[]).unwrap();
+        assert_eq!(
+            (out.program, out.nodes[3].op, out.mask),
+            (p, OP_DISCONNECT, vec![VISIT_EXEC; 6])
+        );
     }
 
     #[test]
-    fn retained_case_needs_a_direction_and_the_original_cmr() {
+    fn retained_case_and_projection_edges() {
         let mut a = Arena::new();
         let bit = a.sum(a.one, a.one);
-        let src = a.prod(bit, a.one);
-        let arg = a.prod(a.one, a.one);
+        let (src, arg) = (a.prod(bit, a.one), a.prod(a.one, a.one));
         let u = a.unit(arg);
         let root = a.case(u, u, src);
         let wire = [EMPTY_WIRE, n(CASE, 0, 0)];
         let check = |flags, roots: &[NodeRoots]| {
+            let (mut pend, mut map, mut k) = ([EMPTY_PENDING; 2], [0; 2], [EMPTY_KEY; 3]);
+            let (mut ow, mut oh) = ([EMPTY_WIRE; 3], [[0; 32]; 3]);
             prune_wire_dag_into(
                 &wire,
                 root,
@@ -1531,145 +1526,80 @@ mod tests {
                 &[0, 1],
                 roots,
                 &[1, flags],
-                &mut [EMPTY_PENDING; 2],
-                &mut [0; 2],
-                &mut [EMPTY_KEY; 3],
-                &mut [EMPTY_WIRE; 3],
-                &mut [[0; 32]; 3],
+                &mut pend,
+                &mut map,
+                &mut k,
+                &mut ow,
+                &mut oh,
             )
         };
         assert_eq!(check(VISIT_EXEC, &a.roots), Err(PruningFailed));
         assert_eq!(check(VISIT_EXEC | VISIT_RIGHT, &a.roots), Ok(3));
         a.roots[root as usize].cmr[0] ^= 1;
         assert_eq!(check(VISIT_EXEC | VISIT_LEFT, &a.roots), Err(PruningFailed));
-    }
 
-    #[test]
-    fn compact_projection_consumes_erased_tags_and_only_the_selected_arm() {
-        let mut a = Arena::new();
-        let bit = a.sum(a.one, a.one);
         let pair = a.prod(bit, bit);
-        let old = a.sum(pair, bit);
-        let keep_second = a.prod(a.one, bit);
-        let new = a.sum(keep_second, pair);
-        let project_one = |input, ty| {
-            let mut r = BitReader::new(0);
-            let mut w = BitWriter::new(0);
-            let mut out = [0];
-            let result = project_witness_value_into(
+        let (old, keep) = (a.sum(pair, bit), a.prod(a.one, bit));
+        let new = a.sum(keep, pair);
+        let proj = |inp, ty| {
+            let (mut r, mut w, mut out, mut st) =
+                (BitReader::new(0), BitWriter::new(0), [0], [0; 12]);
+            let res = project_witness_value_into(
                 &a.tys,
                 old,
                 &a.tys,
                 ty,
                 &mut r,
-                &[input],
+                &[inp],
                 &mut w,
                 &mut out,
-                &mut [0; 12],
+                &mut st,
             );
-            (result, r.pos, w.pos, out[0])
+            (res, r.pos, w.pos, out[0])
         };
-        assert_eq!(project_one(0x20, new), (Ok(()), 3, 2, 0x40));
-        assert_eq!(project_one(0xc0, a.one), (Ok(()), 2, 0, 0));
-        assert_eq!(project_one(0xc0, new).0, Err(PruningFailed));
-        assert_eq!(project_one(0x20, pair).0, Err(PruningFailed));
-    }
+        assert_eq!(proj(0x20, new), (Ok(()), 3, 2, 0x40));
+        assert_eq!(proj(0xc0, a.one), (Ok(()), 2, 0, 0));
+        assert_eq!(proj(0xc0, new).0, Err(PruningFailed));
+        assert_eq!(proj(0x20, pair).0, Err(PruningFailed));
 
-    #[test]
-    fn zero_width_products_still_require_compatible_shapes() {
-        let mut a = Arena::new();
-        let pair = a.prod(a.one, a.one);
-        let deeper = a.prod(pair, pair);
+        let deeper = a.prod(arg, arg);
         let mut t = deeper;
         for _ in 0..64 {
             t = a.prod(t, t);
         }
-        let check = |old, new| {
-            project_witness_value_into(
-                &a.tys,
-                old,
-                &a.tys,
-                new,
-                &mut BitReader::new(0),
-                &[],
-                &mut BitWriter::new(0),
-                &mut [],
-                &mut [0; 160],
-            )
+        let p0 = |o, n| {
+            let (mut r, mut w, mut st) = (BitReader::new(0), BitWriter::new(0), [0; 160]);
+            project_witness_value_into(&a.tys, o, &a.tys, n, &mut r, &[], &mut w, &mut [], &mut st)
         };
-        assert_eq!(check(t, t), Ok(()));
-        assert_eq!(check(deeper, pair), Ok(()));
-        assert_eq!(check(pair, deeper), Err(PruningFailed));
-    }
+        assert_eq!(
+            (p0(t, t), p0(deeper, arg), p0(arg, deeper)),
+            (Ok(()), Ok(()), Err(PruningFailed))
+        );
 
-    #[test]
-    fn zero_width_type_can_project_to_many_shared_shapes() {
-        let mut old = Arena::new();
-        let mut new = Arena::new();
-        let mut full = old.prod(old.one, old.one);
-        full = old.prod(full, full);
-        let mut a = new.prod(new.one, new.one);
-        let mut b = new.prod(a, new.one);
-        let mut c = new.prod(new.one, a);
+        let (mut oa, mut na) = (Arena::new(), Arena::new());
+        let p = oa.prod(oa.one, oa.one);
+        let mut full = oa.prod(p, p);
+        let mut x = na.prod(na.one, na.one);
+        let (mut y, mut z) = (na.prod(x, na.one), na.prod(na.one, x));
         for _ in 0..32 {
-            full = old.prod(full, full);
-            (a, b, c) = (new.prod(a, b), new.prod(a, c), new.prod(a, a));
+            full = oa.prod(full, full);
+            (x, y, z) = (na.prod(x, y), na.prod(x, z), na.prod(x, x));
         }
-        let mut work = vec![0; 2 * old.ty_len + (old.ty_len * new.ty_len).div_ceil(32)];
+        let mut work = vec![0; 2 * oa.ty_len + (oa.ty_len * na.ty_len).div_ceil(32)];
+        let (mut r, mut w) = (BitReader::new(0), BitWriter::new(0));
         assert_eq!(
             project_witness_value_into(
-                &old.tys,
+                &oa.tys,
                 full,
-                &new.tys,
-                a,
-                &mut BitReader::new(0),
+                &na.tys,
+                x,
+                &mut r,
                 &[],
-                &mut BitWriter::new(0),
+                &mut w,
                 &mut [],
-                &mut work,
+                &mut work
             ),
             Ok(())
         );
-    }
-
-    #[test]
-    fn case_and_assertion_use_one_representative() {
-        // An assertion and case can have equal IHRs without a collision.
-        for assertion_first in [true, false] {
-            let mut wire = vec![EMPTY_WIRE, n(INJL, 0, 0), n(PAIR, 1, 0), EMPTY_WIRE];
-            for assertion in [assertion_first, !assertion_first] {
-                if assertion {
-                    wire.push(n(HIDDEN, 0, 0));
-                }
-                let i = wire.len() as u32;
-                wire.push(n(CASE, 3, if assertion { i - 1 } else { 3 }));
-                wire.push(n(COMP, 2, i));
-            }
-            wire.extend([
-                n(PAIR, if assertion_first { 6 } else { 5 }, 8),
-                n(COMP, 9, 3),
-            ]);
-            let p = encode(&wire, merkle::cmr_unit());
-            let out = prune(&p, &[]).unwrap();
-            assert_eq!(out.nodes.iter().filter(|n| n.op == OP_ASSERTL).count(), 1);
-            assert!(out.nodes.iter().all(|n| n.op != OP_CASE));
-        }
-    }
-
-    #[test]
-    fn disconnect_keeps_both_children() {
-        let wire = [
-            EMPTY_WIRE,
-            n(PAIR, 0, 0),
-            EMPTY_WIRE,
-            n(DISCONNECT, 1, 2),
-            EMPTY_WIRE,
-            n(COMP, 3, 4),
-        ];
-        let p = encode(&wire, [0; 32]);
-        let out = prune(&p, &[]).unwrap();
-        assert_eq!(out.program, p);
-        assert_eq!(out.nodes[3].op, OP_DISCONNECT);
-        assert_eq!(out.mask, [VISIT_EXEC; 6]);
     }
 }

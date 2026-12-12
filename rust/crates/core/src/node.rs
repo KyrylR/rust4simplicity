@@ -917,118 +917,44 @@ mod tests {
     use super::*;
     use crate::merkle::cmr_jet;
     use crate::sha256::hash_bytes;
-    use crate::types::{ty_push_prod, ty_push_sum, ty_push_unit, ty_push_word, ty_unit_entry};
+    use crate::test_arena::{Arena, hex32};
 
-    const TY_CAP: usize = 64;
-    const NODE_CAP: usize = 32;
-
-    struct Arena {
-        tys: [TyEntry; TY_CAP],
-        tmrs: [[u8; 32]; TY_CAP],
-        ty_len: usize,
-        nodes: [Node; NODE_CAP],
-        roots: [NodeRoots; NODE_CAP],
-        node_len: usize,
-    }
-
-    /// Calls `node_push_$f` on the whole arena of `$a`.
-    macro_rules! push {
-        ($a:expr, $f:ident $(, $arg:expr)* $(,)?) => {
-            $f(
-                &$a.tys,
-                &$a.tmrs,
-                $a.ty_len,
-                &mut $a.nodes,
-                &mut $a.roots,
-                &mut $a.node_len
-                $(, $arg)*
-            )
-        };
-    }
-
-    impl Arena {
-        fn new() -> Self {
-            Arena {
-                tys: [ty_unit_entry(); TY_CAP],
-                tmrs: [[0; 32]; TY_CAP],
-                ty_len: 0,
-                nodes: [mk_node(0, 0, 0, 0, 0, 0); NODE_CAP],
-                roots: [NodeRoots {
-                    cmr: [0; 32],
-                    imr: [0; 32],
-                    ihr: [0; 32],
-                    amr: [0; 32],
-                }; NODE_CAP],
-                node_len: 0,
-            }
-        }
-        fn unit(&mut self) -> u32 {
-            ty_push_unit(&mut self.tys, &mut self.tmrs, &mut self.ty_len).unwrap()
-        }
-        fn sum(&mut self, l: u32, r: u32) -> u32 {
-            ty_push_sum(&mut self.tys, &mut self.tmrs, &mut self.ty_len, l, r).unwrap()
-        }
-        fn prod(&mut self, l: u32, r: u32) -> u32 {
-            ty_push_prod(&mut self.tys, &mut self.tmrs, &mut self.ty_len, l, r).unwrap()
-        }
-        fn word(&mut self, n: u32) -> u32 {
-            ty_push_word(&mut self.tys, &mut self.tmrs, &mut self.ty_len, n).unwrap()
-        }
-        fn tmr(&self, ty: u32) -> [u8; 32] {
-            self.tmrs[ty as usize]
-        }
-        fn node(&self, i: u32) -> Node {
-            self.nodes[i as usize]
-        }
-        fn roots(&self, i: u32) -> NodeRoots {
-            self.roots[i as usize]
-        }
-        /// Asserts that `root` is the last node, has arrow `src ⊢ tgt`, and
-        /// has CMR, AMR, and IHR `want`.
-        fn assert_program(&self, name: &str, root: u32, src: u32, tgt: u32, want: [&str; 3]) {
-            assert_eq!(root as usize + 1, self.node_len, "{name}: root is last");
-            let n = self.node(root);
-            assert_eq!((n.src_ty, n.tgt_ty), (src, tgt), "{name}: arrow");
-            let r = self.roots(root);
-            assert_eq!(r.cmr, hex32(want[0]), "{name}: CMR");
-            assert_eq!(r.amr, hex32(want[1]), "{name}: AMR");
-            assert_eq!(r.ihr, hex32(want[2]), "{name}: IHR");
-            assert_eq!(r.ihr, ihr_finalize(&r.imr, &self.tmr(src), &self.tmr(tgt)));
-        }
-    }
-
-    fn hex32(s: &str) -> [u8; 32] {
-        assert_eq!(s.len(), 64);
-        let mut out = [0u8; 32];
-        for (i, byte) in out.iter_mut().enumerate() {
-            *byte = u8::from_str_radix(&s[2 * i..2 * i + 2], 16).unwrap();
-        }
-        out
-    }
-
-    /// CMR of `Core::Verify : 2 ⊢ 1`.
     const VERIFY_CMR: &str = "cdca2a05e52cefa59dc7a5b0dae22098fb896e3913bfdd446b594e1f9250783e";
-    /// CMR of `Core::Eq32 : 2^64 ⊢ 2`.
     const EQ32_CMR: &str = "f5d6edc8b6164e125bbbef08c9e08a1e6fd492f5bdca6fdc8b5f5a6f05c5ab96";
-    /// The pruned-branch CMR in `assert_lr`.
     const DEADBEEF: &str = "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef";
 
-    // The five programs below are the consensus test vectors of
-    // `rust-simplicity/src/node/redeem.rs`; every unconstrained type variable
-    // is finalized to `1`, as `RedeemNode::decode` does.
+    macro_rules! push {
+        ($a:expr, $f:ident $(, $arg:expr)*) => {
+            $f(&$a.tys, &$a.tmrs, $a.ty_len, &mut $a.nodes, &mut $a.roots, &mut $a.node_len $(, $arg)*)
+        };
+    }
+    macro_rules! fails {
+        ($a:expr, $want:expr, $f:ident $(, $arg:expr)*) => {{
+            let before = ($a.node_len, $a.nodes.clone(), $a.roots.clone());
+            assert_eq!(push!($a, $f $(, $arg)*), Err($want));
+            assert_eq!(($a.node_len, &$a.nodes, &$a.roots), (before.0, &before.1, &before.2));
+        }};
+    }
 
-    /// `shared_grandchild`: id1 = iden; cp2 = comp id1 id1; cp3 = comp cp2 cp2;
-    /// main = comp cp3 cp2.
+    fn assert_prog(a: &Arena, root: u32, src: u32, tgt: u32, want: [&str; 3]) {
+        assert_eq!(root as usize + 1, a.node_len);
+        let (n, r) = (a.node(root), a.roots(root));
+        assert_eq!((n.src_ty, n.tgt_ty), (src, tgt));
+        assert_eq!([r.cmr, r.amr, r.ihr], want.map(hex32));
+        assert_eq!(r.ihr, ihr_finalize(&r.imr, &a.tmr(src), &a.tmr(tgt)));
+    }
+
     #[test]
-    fn shared_grandchild() {
+    fn consensus_program_vectors_and_specs() {
+        // shared_grandchild
         let mut a = Arena::new();
-        let one = a.unit();
-        let id1 = push!(a, node_push_iden, one).unwrap();
-        let cp2 = push!(a, node_push_comp, id1, id1).unwrap();
-        let cp3 = push!(a, node_push_comp, cp2, cp2).unwrap();
-        let main = push!(a, node_push_comp, cp3, cp2).unwrap();
-        a.assert_program(
-            "shared_grandchild",
+        let one = a.one;
+        let id1 = a.iden(one);
+        let cp2 = a.comp(id1, id1);
+        let cp3 = a.comp(cp2, cp2);
+        let main = a.comp(cp3, cp2);
+        assert_prog(
+            &a,
             main,
             one,
             one,
@@ -1038,98 +964,71 @@ mod tests {
                 "39b8f72bd1539de87d26673890603d6548cfc8b68571d996bdf9b1d8b557bd35",
             ],
         );
-    }
 
-    /// `assert_lr`, first program. Its encoding decodes to
-    /// input0 = pair (injl unit) (injl unit) : 1 ⊢ 2 × 2 (the upstream comment
-    /// says `pair (injl unit) unit`); asst = assertl unit h : 2 × 2 ⊢ 1;
-    /// main = comp input0 asst.
-    #[test]
-    fn assertl() {
-        let mut a = Arena::new();
-        let one = a.unit();
-        let two = a.sum(one, one);
-        let one_two = a.prod(one, two);
-        let two_two = a.prod(two, two);
-        let h = hex32(DEADBEEF);
-        let unit = push!(a, node_push_unit, one, one).unwrap();
-        let bit = push!(a, node_push_injl, unit, two).unwrap();
-        let input0 = push!(a, node_push_pair, bit, bit, two_two).unwrap();
-        let unit12 = push!(a, node_push_unit, one_two, one).unwrap();
-        let asst = push!(a, node_push_assertl, unit12, &h, two_two).unwrap();
-        let main = push!(a, node_push_comp, input0, asst).unwrap();
-        assert_eq!(
-            a.node(asst),
-            mk_node(OP_ASSERTL, unit12, 0, two_two, one, 0)
-        );
-        a.assert_program(
-            "assertl",
-            main,
-            one,
-            one,
-            [
-                "abdd773fc7a503908739b4a63198416fdd470948830cb5a6516b98fe0a3bfa85",
-                "1362ee53ae75218ed51dc4bd46cdbfa585f934ac6c6c3ff787e27dce91ccd80b",
-                "251c6778129e0f12da3f2388ab30184e815e9d9456b5931e54802a6715d9ca42",
-            ],
-        );
-    }
+        // assertl & assertr
+        for (is_right, want) in [
+            (
+                false,
+                [
+                    "abdd773fc7a503908739b4a63198416fdd470948830cb5a6516b98fe0a3bfa85",
+                    "1362ee53ae75218ed51dc4bd46cdbfa585f934ac6c6c3ff787e27dce91ccd80b",
+                    "251c6778129e0f12da3f2388ab30184e815e9d9456b5931e54802a6715d9ca42",
+                ],
+            ),
+            (
+                true,
+                [
+                    "f6c678dfb180b94567a9d524e05fbc893f6905e0e3db931ff01dc2701e783d4c",
+                    "212d4fa3dbe2b33db1e11bb6f4cc973be5de0896a3775387a06056483b8feb0f",
+                    "7a583edcc733b6bba66998110be403ac61fab2d93fc09ba3c84ab2509b538043",
+                ],
+            ),
+        ] {
+            let mut a = Arena::new();
+            let (one, h) = (a.one, hex32(DEADBEEF));
+            let two = a.sum(one, one);
+            let (one_two, two_two) = (a.prod(one, two), a.prod(two, two));
+            let unit = a.unit(one);
+            let bit = if is_right {
+                a.injr(unit, two)
+            } else {
+                a.injl(unit, two)
+            };
+            let inp = a.pair(bit, bit, two_two);
+            let u12 = a.unit(one_two);
+            let (asst, exp) = if is_right {
+                (
+                    push!(a, node_push_assertr, &h, u12, two_two).unwrap(),
+                    mk_node(OP_ASSERTR, 0, u12, two_two, one, 0),
+                )
+            } else {
+                (
+                    push!(a, node_push_assertl, u12, &h, two_two).unwrap(),
+                    mk_node(OP_ASSERTL, u12, 0, two_two, one, 0),
+                )
+            };
+            assert_eq!(a.node(asst), exp);
+            let main = a.comp(inp, asst);
+            assert_prog(&a, main, one, one, want);
+        }
 
-    /// `assert_lr`, second program: input1 = pair (injr unit) (injr unit);
-    /// asst = assertr h unit : 2 × 2 ⊢ 1; main = comp input1 asst.
-    #[test]
-    fn assertr() {
+        // disconnect
         let mut a = Arena::new();
-        let one = a.unit();
-        let two = a.sum(one, one);
-        let one_two = a.prod(one, two);
-        let two_two = a.prod(two, two);
-        let h = hex32(DEADBEEF);
-        let unit = push!(a, node_push_unit, one, one).unwrap();
-        let bit = push!(a, node_push_injr, unit, two).unwrap();
-        let input1 = push!(a, node_push_pair, bit, bit, two_two).unwrap();
-        let unit12 = push!(a, node_push_unit, one_two, one).unwrap();
-        let asst = push!(a, node_push_assertr, &h, unit12, two_two).unwrap();
-        let main = push!(a, node_push_comp, input1, asst).unwrap();
-        assert_eq!(
-            a.node(asst),
-            mk_node(OP_ASSERTR, 0, unit12, two_two, one, 0)
-        );
-        a.assert_program(
-            "assertr",
-            main,
-            one,
-            one,
-            [
-                "f6c678dfb180b94567a9d524e05fbc893f6905e0e3db931ff01dc2701e783d4c",
-                "212d4fa3dbe2b33db1e11bb6f4cc973be5de0896a3775387a06056483b8feb0f",
-                "7a583edcc733b6bba66998110be403ac61fab2d93fc09ba3c84ab2509b538043",
-            ],
-        );
-    }
-
-    /// `disconnect`, with T = 2^256 × 1: id1 = iden : T ⊢ T; pr2 = pair id1 id1;
-    /// disc3 = disconnect pr2 pr2 : 1 ⊢ T × (T × T); ut4 = unit;
-    /// main = comp disc3 ut4.
-    #[test]
-    fn disconnect() {
-        let mut a = Arena::new();
-        let one = a.unit();
-        let w8 = a.word(8);
+        let (one, w8) = (a.one, a.word(8));
         let t = a.prod(w8, one);
         let tt = a.prod(t, t);
         let t_tt = a.prod(t, tt);
-        let id1 = push!(a, node_push_iden, t).unwrap();
-        let pr2 = push!(a, node_push_pair, id1, id1, tt).unwrap();
-        let disc3 = push!(a, node_push_disconnect, pr2, pr2, t_tt).unwrap();
-        let ut4 = push!(a, node_push_unit, t_tt, one).unwrap();
-        let main = push!(a, node_push_comp, disc3, ut4).unwrap();
+        let id1 = a.iden(t);
+        let pr2 = a.pair(id1, id1, tt);
+        let disc3 = a.disconnect(pr2, pr2, t_tt);
+        let ut4 = a.unit(t_tt);
+        let main = a.comp(disc3, ut4);
         assert_eq!(
             a.node(disc3),
             mk_node(OP_DISCONNECT, pr2, pr2, one, t_tt, 0)
         );
-        a.assert_program(
-            "disconnect",
+        assert_prog(
+            &a,
             main,
             one,
             one,
@@ -1139,32 +1038,25 @@ mod tests {
                 "9cdacb48b16e108ccbd6bcbce459a64056df285c2dc6e02dca6d13c4b1530fb0",
             ],
         );
-        // The CMR commits to the left branch only; the IMR to both.
         let (rd, rp) = (a.roots(disc3), a.roots(pr2));
         assert_eq!(rd.cmr, cmr_disconnect(&rp.cmr));
         assert_eq!(rd.imr, imr_disconnect(&rp.imr, &rp.imr));
-    }
 
-    /// `decode_shared_witnesses`: wit = witness 0xdeadbeef : 1 ⊢ 2^32;
-    /// main = comp (comp (pair wit wit) jet_eq_32) jet_verify.
-    #[test]
-    fn decode_shared_witnesses() {
+        // decode_shared_witnesses
         let mut a = Arena::new();
-        let one = a.unit();
-        let two = a.sum(one, one);
-        let w32 = a.word(5);
-        let w64 = a.prod(w32, w32);
-        let value_hash = hash_bytes(&[0xde, 0xad, 0xbe, 0xef]);
-        let wit = push!(a, node_push_witness, one, w32, 0, 32, &value_hash).unwrap();
-        let pr = push!(a, node_push_pair, wit, wit, w64).unwrap();
+        let (one, w32) = (a.one, a.word(5));
+        let (two, w64) = (a.sum(one, one), a.prod(w32, w32));
+        let vh = hash_bytes(&[0xde, 0xad, 0xbe, 0xef]);
+        let wit = push!(a, node_push_witness, one, w32, 0, 32, &vh).unwrap();
+        let pr = a.pair(wit, wit, w64);
         let eq = push!(a, node_push_jet, w64, two, 1, &hex32(EQ32_CMR)).unwrap();
-        let eqw = push!(a, node_push_comp, pr, eq).unwrap();
-        let verify = push!(a, node_push_jet, two, one, 2, &hex32(VERIFY_CMR)).unwrap();
-        let main = push!(a, node_push_comp, eqw, verify).unwrap();
+        let eqw = a.comp(pr, eq);
+        let ver = push!(a, node_push_jet, two, one, 2, &hex32(VERIFY_CMR)).unwrap();
+        let main = a.comp(eqw, ver);
         assert_eq!(a.node(wit), mk_node(OP_WITNESS, 0, 32, one, w32, 0));
         assert_eq!(a.node(eq), mk_node(OP_JET, 0, 0, w64, two, 1));
-        a.assert_program(
-            "decode_shared_witnesses",
+        assert_prog(
+            &a,
             main,
             one,
             one,
@@ -1174,104 +1066,73 @@ mod tests {
                 "ce44dd4dfa9589ee67ad70fd1122421baf0b37b2b18d244702c93a9cf032dd17",
             ],
         );
-    }
 
-    /// A jet's CMR is the IHR of its specification wrapped by `cmr_jet`; checks
-    /// per-node IHRs of `take`, `assertr`, `fail`, and `injl` against upstream.
-    #[test]
-    fn jet_and_word_specifications() {
+        // Jet & word specifications + case/assertl/assertr Merkle identities
         let mut a = Arena::new();
-        let one = a.unit();
+        let one = a.one;
         let two = a.sum(one, one);
-        let two_one = a.prod(two, one);
-        let one_one = a.prod(one, one);
-
-        // `Core::Verify`: comp (pair iden unit) (assertr cmr(fail 0) (take iden)) : 2 ⊢ 1.
-        let fail = push!(a, node_push_fail, one_one, one, &[0; 32], &[0; 32]).unwrap();
-        let fail_cmr = a.roots(fail).cmr;
-        assert_eq!(fail_cmr, cmr_fail(&[0; 32], &[0; 32]));
-        assert_eq!(a.roots(fail).imr, fail_cmr);
-        assert_eq!(a.roots(fail).amr, amr_fail(&[0; 32], &[0; 32]));
-        let iden2 = push!(a, node_push_iden, two).unwrap();
-        let unit2 = push!(a, node_push_unit, two, one).unwrap();
-        let pair = push!(a, node_push_pair, iden2, unit2, two_one).unwrap();
-        let iden1 = push!(a, node_push_iden, one).unwrap();
-        let take = push!(a, node_push_take, iden1, one_one).unwrap();
-        let asst = push!(a, node_push_assertr, &fail_cmr, take, two_one).unwrap();
-        let spec = push!(a, node_push_comp, pair, asst).unwrap();
-        assert_eq!(a.node(take), mk_node(OP_TAKE, iden1, 0, one_one, one, 0));
+        let (t21, t11) = (a.prod(two, one), a.prod(one, one));
+        let (t12, t22) = (a.prod(one, two), a.prod(two, two));
+        let fail = push!(a, node_push_fail, t11, one, &[0; 32], &[0; 32]).unwrap();
+        let rf = a.roots(fail);
+        assert_eq!(rf.cmr, cmr_fail(&[0; 32], &[0; 32]));
+        assert_eq!(rf.imr, rf.cmr);
+        assert_eq!(rf.amr, amr_fail(&[0; 32], &[0; 32]));
+        let (id2, u2, id1) = (a.iden(two), a.unit(two), a.iden(one));
+        let (pr, tk) = (a.pair(id2, u2, t21), a.take(id1, t11));
+        let asst = push!(a, node_push_assertr, &rf.cmr, tk, t21).unwrap();
+        let spec = a.comp(pr, asst);
+        assert_eq!(a.node(tk), mk_node(OP_TAKE, id1, 0, t11, one, 0));
         assert_eq!(cmr_jet(44, &a.roots(spec).ihr), hex32(VERIFY_CMR));
-
-        // `Cmr::const_word(&Word::u1(0))`: the IHR of the scribe `injl unit : 1 ⊢ 2`
-        // as a weight-1 jet.
-        let unit1 = push!(a, node_push_unit, one, one).unwrap();
-        let bit0 = push!(a, node_push_injl, unit1, two).unwrap();
-        let word_cmr = cmr_jet(1, &a.roots(bit0).ihr);
+        let u1 = a.unit(one);
+        let bit0 = a.injl(u1, two);
+        let wcmr = cmr_jet(1, &a.roots(bit0).ihr);
         assert_eq!(
-            word_cmr,
+            wcmr,
             hex32("a51cfd799d0bc368f48208032fc3881953f35aa7fd2b985cb237cbad143e30d2")
         );
-
-        // `word` and `jet` nodes take their CMR as IMR and AMR, and bind it to
-        // their arrow only in the IHR (`RedeemData::new`).
-        let w = push!(a, node_push_word, one, two, 0, 7, &word_cmr).unwrap();
+        let w = push!(a, node_push_word, one, two, 0, 7, &wcmr).unwrap();
+        let wr = NodeRoots {
+            cmr: wcmr,
+            imr: wcmr,
+            ihr: ihr_finalize(&wcmr, &a.tmr(one), &a.tmr(two)),
+            amr: wcmr,
+        };
         assert_eq!(a.node(w), mk_node(OP_WORD, 7, 0, one, two, 0));
-        let want = NodeRoots {
-            cmr: word_cmr,
-            imr: word_cmr,
-            ihr: ihr_finalize(&word_cmr, &a.tmr(one), &a.tmr(two)),
-            amr: word_cmr,
+        assert_eq!(a.roots(w), wr);
+        let jcmr = hex32(VERIFY_CMR);
+        let j = push!(a, node_push_jet, two, one, 9, &jcmr).unwrap();
+        let jr = NodeRoots {
+            cmr: jcmr,
+            imr: jcmr,
+            ihr: ihr_finalize(&jcmr, &a.tmr(two), &a.tmr(one)),
+            amr: jcmr,
         };
-        assert_eq!(a.roots(w), want);
-        let jet_cmr = hex32(VERIFY_CMR);
-        let j = push!(a, node_push_jet, two, one, 9, &jet_cmr).unwrap();
-        let want = NodeRoots {
-            cmr: jet_cmr,
-            imr: jet_cmr,
-            ihr: ihr_finalize(&jet_cmr, &a.tmr(two), &a.tmr(one)),
-            amr: jet_cmr,
-        };
-        assert_eq!(a.roots(j), want);
-        assert_ne!(want.ihr, jet_cmr);
-
-        // `word 5` over a `ty_push_word` entry.
+        assert_eq!(a.roots(j), jr);
+        assert_ne!(jr.ihr, jcmr);
         let w32 = a.word(5);
-        let w = push!(a, node_push_word, one, w32, 5, 64, &[7; 32]).unwrap();
-        assert_eq!(a.node(w), mk_node(OP_WORD, 64, 0, one, w32, 5));
-    }
+        let w5 = push!(a, node_push_word, one, w32, 5, 64, &[7; 32]).unwrap();
+        assert_eq!(a.node(w5), mk_node(OP_WORD, 64, 0, one, w32, 5));
 
-    /// `drop`, `injr`, and `case` against the Merkle primitives; `case`,
-    /// `assertl`, and `assertr` share CMR and IMR but not AMR.
-    #[test]
-    fn case_and_assertions() {
-        let mut a = Arena::new();
-        let one = a.unit();
-        let two = a.sum(one, one);
-        let one_two = a.prod(one, two);
-        let two_two = a.prod(two, two);
-        let (t1, t2, t12, t22) = (a.tmr(one), a.tmr(two), a.tmr(one_two), a.tmr(two_two));
-
-        // s = drop iden : 1 × 2 ⊢ 2; t = injr (unit) ∘ ... : 1 × 2 ⊢ 2.
-        let iden = push!(a, node_push_iden, two).unwrap();
-        let s = push!(a, node_push_drop, iden, one_two).unwrap();
-        let unit = push!(a, node_push_unit, one_two, one).unwrap();
-        let t = push!(a, node_push_injr, unit, two).unwrap();
+        let (t1, t2, tm12, tm22) = (a.tmr(one), a.tmr(two), a.tmr(t12), a.tmr(t22));
+        let s = a.drop(id2, t12);
+        let u12 = a.unit(t12);
+        let t = a.injr(u12, two);
         let (rs, rt) = (a.roots(s), a.roots(t));
-        assert_eq!(a.node(s), mk_node(OP_DROP, iden, 0, one_two, two, 0));
+        assert_eq!(a.node(s), mk_node(OP_DROP, id2, 0, t12, two, 0));
         assert_eq!(rs.cmr, cmr_drop(&cmr_iden()));
         assert_eq!(rs.amr, amr_drop(&t1, &t2, &t2, &amr_iden(&t2)));
-        assert_eq!(rs.ihr, ihr_finalize(&rs.imr, &t12, &t2));
+        assert_eq!(rs.ihr, ihr_finalize(&rs.imr, &tm12, &t2));
         assert_eq!(rt.cmr, cmr_injr(&cmr_unit()));
-        assert_eq!(rt.amr, amr_injr(&t12, &t1, &t1, &amr_unit(&t12)));
-
-        let case = push!(a, node_push_case, s, t, two_two).unwrap();
-        let al = push!(a, node_push_assertl, s, &rt.cmr, two_two).unwrap();
-        let ar = push!(a, node_push_assertr, &rs.cmr, t, two_two).unwrap();
-        assert_eq!(a.node(case), mk_node(OP_CASE, s, t, two_two, two, 0));
-        let (rc, rl, rr) = (a.roots(case), a.roots(al), a.roots(ar));
+        assert_eq!(rt.amr, amr_injr(&tm12, &t1, &t1, &amr_unit(&tm12)));
+        let cs = a.case(s, t, t22);
+        let al = push!(a, node_push_assertl, s, &rt.cmr, t22).unwrap();
+        let ar = push!(a, node_push_assertr, &rs.cmr, t, t22).unwrap();
+        assert_eq!(a.node(cs), mk_node(OP_CASE, s, t, t22, two, 0));
+        let (rc, rl, rr) = (a.roots(cs), a.roots(al), a.roots(ar));
         assert_eq!(rc.cmr, cmr_case(&rs.cmr, &rt.cmr));
         assert_eq!(rc.amr, amr_case(&t1, &t1, &t2, &t2, &rs.amr, &rt.amr));
-        assert_eq!(rc.ihr, ihr_finalize(&rc.imr, &t22, &t2));
+        assert_eq!(rc.ihr, ihr_finalize(&rc.imr, &tm22, &t2));
         assert_eq!((rl.cmr, rl.imr, rl.ihr), (rc.cmr, rc.imr, rc.ihr));
         assert_eq!((rr.cmr, rr.imr, rr.ihr), (rc.cmr, rc.imr, rc.ihr));
         assert_eq!(rl.amr, amr_assertl(&t1, &t1, &t2, &t2, &rs.amr, &rt.cmr));
@@ -1280,199 +1141,144 @@ mod tests {
     }
 
     #[test]
-    fn layout() {
-        assert_eq!(core::mem::size_of::<Node>(), 32);
-        assert_eq!(core::mem::align_of::<Node>(), 4);
-        assert_eq!(core::mem::size_of::<NodeRoots>(), 128);
-        assert_eq!(core::mem::align_of::<NodeRoots>(), 1);
-        assert_eq!(core::mem::size_of::<NodeError>(), 1);
-        let codes = [
-            NodeError::OutOfBounds,
-            NodeError::InvalidChild,
-            NodeError::InvalidType,
-            NodeError::TypeMismatch,
-            NodeError::CapacityExceeded,
-        ];
-        for (code, e) in (1u8..).zip(codes) {
-            assert_eq!(e as u8, code);
+    fn layout_and_error_paths() {
+        use NodeError::*;
+        use core::mem::{align_of, size_of};
+        assert_eq!((size_of::<Node>(), align_of::<Node>()), (32, 4));
+        assert_eq!((size_of::<NodeRoots>(), align_of::<NodeRoots>()), (128, 1));
+        assert_eq!(size_of::<NodeError>(), 1);
+        for (c, e) in (1u8..).zip([
+            OutOfBounds,
+            InvalidChild,
+            InvalidType,
+            TypeMismatch,
+            CapacityExceeded,
+        ]) {
+            assert_eq!(e as u8, c);
         }
-    }
 
-    /// Asserts that `node_push_$f` fails with `$want` and leaves the arena unchanged.
-    macro_rules! fails {
-        ($a:expr, $want:expr, $f:ident $(, $arg:expr)* $(,)?) => {{
-            let before = ($a.node_len, $a.nodes, $a.roots);
-            assert_eq!(push!($a, $f $(, $arg)*), Err($want));
-            assert_eq!(($a.node_len, $a.nodes, $a.roots), before);
-        }};
-    }
-
-    #[test]
-    fn error_paths() {
         let mut a = Arena::new();
-        let one = a.unit();
+        let (one, w7, w8, w7b) = (a.one, a.word(7), a.word(8), a.word(7));
         let two = a.sum(one, one);
-        let one_two = a.prod(one, two);
-        let two_two = a.prod(two, two);
-        let w7 = a.word(7);
-        let w7_one = a.prod(w7, one);
-        let w8 = a.word(8);
-        let w8_one = a.prod(w8, one);
-        let w8_two = a.prod(w8, two);
-        // `2^128 × 2^128` with unshared halves: equal TMR to `w8`, but not `Ty.word 8`
-        // by index.
-        let w7b = a.word(7);
-        let w8_unshared = a.prod(w7, w7b);
-        assert_eq!(a.tmr(w8_unshared), a.tmr(w8));
-        let w8u_one = a.prod(w8_unshared, one);
-        let bad_ty = a.ty_len as u32;
-        let id1 = push!(a, node_push_iden, one).unwrap();
-        let id2 = push!(a, node_push_iden, two).unwrap();
-        let unit12 = push!(a, node_push_unit, one_two, one).unwrap();
-        let s8 = push!(a, node_push_iden, w8_one).unwrap();
-        let s7 = push!(a, node_push_iden, w7_one).unwrap();
-        let s8u = push!(a, node_push_iden, w8u_one).unwrap();
-        let bad_node = a.node_len as u32;
-        let h = [0; 32];
+        let (t12, t22, w7_1) = (a.prod(one, two), a.prod(two, two), a.prod(w7, one));
+        let (w8_1, w8_2, w8u) = (a.prod(w8, one), a.prod(w8, two), a.prod(w7, w7b));
+        assert_eq!(a.tmr(w8u), a.tmr(w8));
+        let (w8u_1, bad_ty, h) = (a.prod(w8u, one), a.ty_len as u32, [0; 32]);
+        let (id1, id2, u12) = (a.iden(one), a.iden(two), a.unit(t12));
+        let (s8, s7, s8u) = (a.iden(w8_1), a.iden(w7_1), a.iden(w8u_1));
+        let bad_n = a.node_len as u32;
 
-        // InvalidChild: a child index not below `node_len`.
-        let e = NodeError::InvalidChild;
-        fails!(a, e, node_push_comp, id1, bad_node);
-        fails!(a, e, node_push_comp, bad_node, id1);
-        fails!(a, e, node_push_injl, u32::MAX, two);
-        fails!(a, e, node_push_assertl, bad_node, &h, two_two);
-        fails!(a, e, node_push_assertr, &h, bad_node, two_two);
-        fails!(a, e, node_push_disconnect, s8, bad_node, w8_one);
+        fails!(a, InvalidChild, node_push_comp, id1, bad_n);
+        fails!(a, InvalidChild, node_push_comp, bad_n, id1);
+        fails!(a, InvalidChild, node_push_injl, u32::MAX, two);
+        fails!(a, InvalidChild, node_push_assertl, bad_n, &h, t22);
+        fails!(a, InvalidChild, node_push_assertr, &h, bad_n, t22);
+        fails!(a, InvalidChild, node_push_disconnect, s8, bad_n, w8_1);
 
-        // InvalidType: a type index not below `ty_len`, or a type parameter of
-        // the wrong shape.
-        let e = NodeError::InvalidType;
-        fails!(a, e, node_push_iden, bad_ty);
-        fails!(a, e, node_push_witness, one, bad_ty, 0, 0, &h);
-        fails!(a, e, node_push_fail, bad_ty, one, &h, &h);
-        fails!(a, e, node_push_jet, one, u32::MAX, 0, &h);
-        fails!(a, e, node_push_unit, one, two);
-        fails!(a, e, node_push_injl, id1, one_two);
-        fails!(a, e, node_push_injr, id1, bad_ty);
-        fails!(a, e, node_push_take, id1, two);
-        fails!(a, e, node_push_drop, id1, one);
-        fails!(a, e, node_push_case, unit12, unit12, one_two);
-        fails!(a, e, node_push_assertr, &h, unit12, two);
-        fails!(a, e, node_push_pair, id1, id1, two);
-        fails!(a, e, node_push_disconnect, s8, id1, two);
-        fails!(a, e, node_push_word, one, two, 32, 0, &h);
-        fails!(a, e, node_push_word, one, w8, 7, 0, &h);
-        fails!(a, e, node_push_word, one, w8_one, 9, 0, &h);
-        fails!(a, e, node_push_word, one, w8_unshared, 8, 0, &h);
-        fails!(a, e, node_push_word, one, one_two, 1, 0, &h);
-        fails!(a, e, node_push_word, two, two, 0, 0, &h);
+        fails!(a, InvalidType, node_push_iden, bad_ty);
+        fails!(a, InvalidType, node_push_witness, one, bad_ty, 0, 0, &h);
+        fails!(a, InvalidType, node_push_fail, bad_ty, one, &h, &h);
+        fails!(a, InvalidType, node_push_jet, one, u32::MAX, 0, &h);
+        fails!(a, InvalidType, node_push_unit, one, two);
+        fails!(a, InvalidType, node_push_injl, id1, t12);
+        fails!(a, InvalidType, node_push_injr, id1, bad_ty);
+        fails!(a, InvalidType, node_push_take, id1, two);
+        fails!(a, InvalidType, node_push_drop, id1, one);
+        fails!(a, InvalidType, node_push_case, u12, u12, t12);
+        fails!(a, InvalidType, node_push_assertr, &h, u12, two);
+        fails!(a, InvalidType, node_push_pair, id1, id1, two);
+        fails!(a, InvalidType, node_push_disconnect, s8, id1, two);
+        for (src, tgt, n) in [
+            (one, two, 32),
+            (one, w8, 7),
+            (one, w8_1, 9),
+            (one, w8u, 8),
+            (one, t12, 1),
+            (two, two, 0),
+        ] {
+            fails!(a, InvalidType, node_push_word, src, tgt, n, 0, &h);
+        }
 
-        // TypeMismatch: child arrows that do not fit the typing rule.
-        let e = NodeError::TypeMismatch;
-        fails!(a, e, node_push_comp, id1, id2);
-        fails!(a, e, node_push_injl, id2, two);
-        fails!(a, e, node_push_injr, id2, two);
-        fails!(a, e, node_push_take, id2, one_two);
-        fails!(a, e, node_push_drop, id1, one_two);
-        fails!(a, e, node_push_pair, id1, id2, two_two);
-        fails!(a, e, node_push_pair, id2, id2, one_two);
-        // `case`: `s` source not `A × C`, `t` source not `B × C`, unequal targets.
-        fails!(a, e, node_push_case, id2, unit12, two_two);
-        fails!(a, e, node_push_case, unit12, id2, two_two);
-        let drop2 = push!(a, node_push_drop, id2, one_two).unwrap();
-        fails!(a, e, node_push_case, unit12, drop2, two_two);
-        fails!(a, e, node_push_assertl, id1, &h, two_two);
-        fails!(a, e, node_push_assertr, &h, id2, two_two);
-        // `disconnect s t`: `s : 2^256 × A ⊢ B × C`, `t : C ⊢ D`, `B × D = tys[prod_bd]`.
-        fails!(a, e, node_push_disconnect, id1, id1, w8_one);
-        fails!(a, e, node_push_disconnect, s7, id1, w8_one);
-        fails!(a, e, node_push_disconnect, s8u, id1, w8_one);
-        fails!(a, e, node_push_disconnect, s8, id2, w8_one);
-        fails!(a, e, node_push_disconnect, s8, id1, two_two);
-        fails!(a, e, node_push_disconnect, s8, id1, w8_two);
-        let d = push!(a, node_push_disconnect, s8, id1, w8_one).unwrap();
-        assert_eq!(a.node(d), mk_node(OP_DISCONNECT, s8, id1, one, w8_one, 0));
+        fails!(a, TypeMismatch, node_push_comp, id1, id2);
+        fails!(a, TypeMismatch, node_push_injl, id2, two);
+        fails!(a, TypeMismatch, node_push_injr, id2, two);
+        fails!(a, TypeMismatch, node_push_take, id2, t12);
+        fails!(a, TypeMismatch, node_push_drop, id1, t12);
+        fails!(a, TypeMismatch, node_push_pair, id1, id2, t22);
+        fails!(a, TypeMismatch, node_push_pair, id2, id2, t12);
+        fails!(a, TypeMismatch, node_push_case, id2, u12, t22);
+        fails!(a, TypeMismatch, node_push_case, u12, id2, t22);
+        let d2 = a.drop(id2, t12);
+        fails!(a, TypeMismatch, node_push_case, u12, d2, t22);
+        fails!(a, TypeMismatch, node_push_assertl, id1, &h, t22);
+        fails!(a, TypeMismatch, node_push_assertr, &h, id2, t22);
+        for (s, t, bd) in [
+            (id1, id1, w8_1),
+            (s7, id1, w8_1),
+            (s8u, id1, w8_1),
+            (s8, id2, w8_1),
+            (s8, id1, t22),
+            (s8, id1, w8_2),
+        ] {
+            fails!(a, TypeMismatch, node_push_disconnect, s, t, bd);
+        }
+        let d = a.disconnect(s8, id1, w8_1);
+        assert_eq!(a.node(d), mk_node(OP_DISCONNECT, s8, id1, one, w8_1, 0));
 
-        // OutOfBounds: `ty_len` past a type slice, `node_len` past a node slice.
-        let e = Err(NodeError::OutOfBounds);
-        let len = a.node_len;
-        let mut l = len;
-        let (tys, tmrs, ty_len) = (&a.tys, &a.tmrs, a.ty_len);
-        let (nodes, roots) = (&mut a.nodes, &mut a.roots);
+        let (len, tys, tmrs, tl) = (a.node_len, &a.tys, &a.tmrs, a.ty_len);
+        let (mut l, nodes, roots) = (len, &mut a.nodes, &mut a.roots);
         assert_eq!(
-            node_push_iden(&tys[..2], tmrs, ty_len, nodes, roots, &mut l, one),
-            e
+            node_push_iden(&tys[..2], tmrs, tl, nodes, roots, &mut l, one),
+            Err(OutOfBounds)
         );
         assert_eq!(
-            node_push_iden(tys, &tmrs[..2], ty_len, nodes, roots, &mut l, one),
-            e
+            node_push_iden(tys, &tmrs[..2], tl, nodes, roots, &mut l, one),
+            Err(OutOfBounds)
         );
-        let r = node_push_comp(tys, tmrs, ty_len, &mut nodes[..1], roots, &mut l, id1, id1);
-        assert_eq!(r, e);
-        let r = node_push_pair(
-            tys,
-            tmrs,
-            ty_len,
-            nodes,
-            &mut roots[..1],
-            &mut l,
-            id1,
-            id1,
-            two,
-        );
-        assert_eq!(r, e);
-        let r = node_push_case(
-            &tys[..3],
-            tmrs,
-            ty_len,
-            nodes,
-            roots,
-            &mut l,
-            unit12,
-            unit12,
-            two_two,
-        );
-        assert_eq!(r, e);
-
-        // CapacityExceeded: no free slot in `nodes` or `roots`.
-        let e = Err(NodeError::CapacityExceeded);
         assert_eq!(
-            node_push_iden(tys, tmrs, ty_len, &mut nodes[..len], roots, &mut l, one),
-            e
+            node_push_comp(tys, tmrs, tl, &mut nodes[..1], roots, &mut l, id1, id1),
+            Err(OutOfBounds)
         );
-        let r = node_push_comp(
-            tys,
-            tmrs,
-            ty_len,
-            nodes,
-            &mut roots[..len],
-            &mut l,
-            id1,
-            id1,
+        assert_eq!(
+            node_push_pair(tys, tmrs, tl, nodes, &mut roots[..1], &mut l, id1, id1, two),
+            Err(OutOfBounds)
         );
-        assert_eq!(r, e);
-        let r = node_push_jet(
-            tys,
-            tmrs,
-            ty_len,
-            &mut nodes[..1],
-            roots,
-            &mut l,
-            one,
-            one,
-            0,
-            &h,
+        assert_eq!(
+            node_push_case(&tys[..3], tmrs, tl, nodes, roots, &mut l, u12, u12, t22),
+            Err(OutOfBounds)
         );
-        assert_eq!(r, e);
+        assert_eq!(
+            node_push_iden(tys, tmrs, tl, &mut nodes[..len], roots, &mut l, one),
+            Err(CapacityExceeded)
+        );
+        assert_eq!(
+            node_push_comp(tys, tmrs, tl, nodes, &mut roots[..len], &mut l, id1, id1),
+            Err(CapacityExceeded)
+        );
+        assert_eq!(
+            node_push_jet(
+                tys,
+                tmrs,
+                tl,
+                &mut nodes[..1],
+                roots,
+                &mut l,
+                one,
+                one,
+                0,
+                &h
+            ),
+            Err(CapacityExceeded)
+        );
         assert_eq!(l, len);
 
-        // An arena fills up exactly.
         let mut b = Arena::new();
-        let one = b.unit();
-        for i in 0..NODE_CAP {
-            assert_eq!(push!(b, node_push_iden, one), Ok(i as u32));
+        b.nodes.truncate(32);
+        b.roots.truncate(32);
+        for i in 0..32u32 {
+            assert_eq!(push!(b, node_push_iden, b.one), Ok(i));
         }
-        fails!(b, NodeError::CapacityExceeded, node_push_iden, one);
-        assert_eq!(b.node_len, NODE_CAP);
+        fails!(b, CapacityExceeded, node_push_iden, b.one);
+        assert_eq!(b.node_len, 32);
     }
 }

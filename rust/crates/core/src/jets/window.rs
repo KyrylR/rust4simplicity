@@ -159,13 +159,13 @@ mod tests {
     use crate::jets::write_bit;
     use crate::test_arena::{bits, bits_of};
 
-    /// Check every encodable count, including zero, multiples of the width
-    /// and overshifts. The reference moves individual cells in a vector.
     #[test]
     fn shift_and_rotate_counts() {
         for (i, n) in [8usize, 16, 32, 64].into_iter().enumerate() {
-            let word = bits_of(0x8045_176e_5293_b64d, n as u32);
-            let k = if n <= 16 { 4 } else { 8 };
+            let (word, k) = (
+                bits_of(0x8045_176e_5293_b64d, n as u32),
+                if n <= 16 { 4 } else { 8 },
+            );
             for count in 0..1 << k {
                 let mut input = bits_of(count as u64, k);
                 input.extend(&word);
@@ -179,8 +179,7 @@ mod tests {
                     (JET_LEFT_ROTATE_8, None, true, true),
                     (JET_RIGHT_ROTATE_8, None, false, true),
                 ] {
-                    let id = base + i as u32;
-                    let mut cells = [0xa5; 12];
+                    let (id, mut cells) = (base + i as u32, [0xa5; 12]);
                     for (p, bit) in fill.into_iter().chain(input.iter().copied()).enumerate() {
                         write_bit(&mut cells, 3 + p as u32, bit).unwrap();
                     }

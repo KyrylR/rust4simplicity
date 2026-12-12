@@ -254,58 +254,63 @@ mod tests {
     const OOB: JetError = JetError::OutOfBounds;
 
     #[test]
-    fn layout() {
+    fn layout_ranges_and_cells() {
+        use JetError::*;
         assert_eq!(::core::mem::size_of::<JetError>(), 1);
-        assert_eq!(JetError::OutOfBounds as u8, 1);
-        assert_eq!(JetError::Failed as u8, 2);
-        assert_eq!(JetError::Unsupported as u8, 3);
-    }
+        assert_eq!(
+            (OutOfBounds as u8, Failed as u8, Unsupported as u8),
+            (1, 2, 3)
+        );
+        for (len, n, ok) in [
+            (0, 0, true),
+            (0, 1, false),
+            (1, 8, true),
+            (1, 9, false),
+            (usize::MAX, u32::MAX, true),
+        ] {
+            assert_eq!(bits_fit(len, n), ok);
+        }
+        for (len, off, n, ok) in [
+            (2, 3, 13, true),
+            (2, 3, 14, false),
+            (0, 0, 0, true),
+            (1, 8, 0, true),
+            (1, 9, 0, false),
+            (usize::MAX, u32::MAX - 1, 1, true),
+            (usize::MAX, u32::MAX, 1, false),
+            (usize::MAX, 1, u32::MAX, false),
+        ] {
+            assert_eq!(range_fits(len, off, n), ok);
+        }
 
-    #[test]
-    fn ranges() {
-        assert!(bits_fit(0, 0));
-        assert!(!bits_fit(0, 1));
-        assert!(bits_fit(1, 8));
-        assert!(!bits_fit(1, 9));
-        assert!(bits_fit(usize::MAX, u32::MAX));
-        assert!(range_fits(2, 3, 13));
-        assert!(!range_fits(2, 3, 14));
-        assert!(range_fits(0, 0, 0));
-        assert!(range_fits(1, 8, 0));
-        assert!(!range_fits(1, 9, 0), "empty range past the end");
-        assert!(range_fits(usize::MAX, u32::MAX - 1, 1));
-        assert!(!range_fits(usize::MAX, u32::MAX, 1));
-        assert!(!range_fits(usize::MAX, 1, u32::MAX));
-    }
-
-    #[test]
-    fn single_cells() {
         let mut c = [0b1010_0000u8, 0x0f];
-        let got: Vec<u8> = (0..16).map(|p| read_bit(&c, p).unwrap()).collect();
-        assert_eq!(got, bits(&c), "MSB-first");
+        assert_eq!(
+            (0..16)
+                .map(|p| read_bit(&c, p).unwrap())
+                .collect::<Vec<_>>(),
+            bits(&c)
+        );
         assert_eq!(read_bit(&c, 16), Err(OOB));
         assert_eq!(read_bit(&c, u32::MAX), Err(OOB));
         assert_eq!(read_bit(&[], 0), Err(OOB));
-
-        assert_eq!(write_bit(&mut c, 1, 1), Ok(()));
-        assert_eq!(c, [0b1110_0000, 0x0f]);
-        assert_eq!(write_bit(&mut c, 0, 2), Ok(()), "only the low bit counts");
-        assert_eq!(c, [0b0110_0000, 0x0f]);
-        assert_eq!(write_bit(&mut c, 15, 0xfe), Ok(()));
-        assert_eq!(write_bit(&mut c, 8, 0xff), Ok(()));
-        assert_eq!(c, [0b0110_0000, 0x8e]);
+        for (p, v, want) in [
+            (1, 1, [0b1110_0000, 0x0f]),
+            (0, 2, [0b0110_0000, 0x0f]),
+            (15, 0xfe, [0b0110_0000, 0x0e]),
+            (8, 0xff, [0b0110_0000, 0x8e]),
+        ] {
+            assert_eq!(write_bit(&mut c, p, v), Ok(()));
+            assert_eq!(c, want);
+        }
         assert_eq!(write_bit(&mut c, 16, 1), Err(OOB));
         assert_eq!(write_bit(&mut [], 0, 1), Err(OOB));
         assert_eq!(c, [0b0110_0000, 0x8e]);
     }
 
-    /// `read_u32` and `write_u32` at every bit offset of a byte, against the
-    /// cell-by-cell encoding.
     #[test]
-    fn words_at_every_offset() {
+    fn words_arrays_and_bytes() {
         for off in 0..16u32 {
-            let v = 0x8123_45f7u32.rotate_left(off);
-            let mut c = [0xa5u8; 7];
+            let (v, mut c) = (0x8123_45f7u32.rotate_left(off), [0xa5u8; 7]);
             let before = c;
             assert_eq!(write_u32(&mut c, off, v), Ok(()));
             assert_eq!(cells_of(&c, off, off + 32), bits_of(v.into(), 32));
@@ -313,43 +318,36 @@ mod tests {
             assert_eq!(cells_of(&c, off + 32, 56), cells_of(&before, off + 32, 56));
             assert_eq!(read_u32(&c, off), Ok(v));
         }
-        let c = [0x12, 0x34, 0x56, 0x78];
-        assert_eq!(read_u32(&c, 0), Ok(0x1234_5678), "big-endian");
-        assert_eq!(read_be(&c, 4, 8), Ok(0x23));
-        assert_eq!(read_be(&c, 0, 0), Ok(0));
-        assert_eq!(read_be(&[0xff; 5], 0, 40), Ok(u32::MAX), "last 32 cells");
-    }
+        let c4 = [0x12, 0x34, 0x56, 0x78];
+        assert_eq!(read_u32(&c4, 0), Ok(0x1234_5678));
+        assert_eq!(read_be(&c4, 4, 8), Ok(0x23));
+        assert_eq!(read_be(&c4, 0, 0), Ok(0));
+        assert_eq!(read_be(&[0xff; 5], 0, 40), Ok(u32::MAX));
 
-    #[test]
-    fn words_out_of_range_write_nothing() {
         let mut c = [0x5au8; 5];
         assert_eq!(read_u32(&c, 8), Ok(0x5a5a_5a5a));
-        assert_eq!(read_u32(&c, 9), Err(OOB));
-        assert_eq!(read_u32(&c, u32::MAX - 31), Err(OOB));
-        assert_eq!(read_u32(&c, u32::MAX - 30), Err(OOB));
-        assert_eq!(read_u32(&c, u32::MAX), Err(OOB));
+        for off in [9, u32::MAX - 31, u32::MAX - 30, u32::MAX] {
+            assert_eq!(read_u32(&c, off), Err(OOB));
+        }
         assert_eq!(read_u32(&[0; 3], 0), Err(OOB));
-        assert_eq!(write_u32(&mut c, 9, 0), Err(OOB));
-        assert_eq!(write_u32(&mut c, u32::MAX - 30, 0), Err(OOB));
-        assert_eq!(write_u32(&mut c, u32::MAX, 0), Err(OOB));
+        for off in [9, u32::MAX - 30, u32::MAX] {
+            assert_eq!(write_u32(&mut c, off, 0), Err(OOB));
+        }
         assert_eq!(c, [0x5a; 5]);
         assert_eq!(write_u32(&mut c, 8, 0), Ok(()));
         assert_eq!(c, [0x5a, 0, 0, 0, 0]);
-    }
 
-    #[test]
-    fn word_arrays_and_bytes() {
-        let words = [
+        let words: [u32; 8] = [
             0x0123_4567,
             0x89ab_cdef,
             0xfedc_ba98,
             0x7654_3210,
             0xdead_beef,
-            0x0000_0001,
+            1,
             0x8000_0000,
             0xffff_ffff,
         ];
-        let be: Vec<u8> = words.iter().flat_map(|w: &u32| w.to_be_bytes()).collect();
+        let be: Vec<u8> = words.iter().flat_map(|w| w.to_be_bytes()).collect();
         for off in [0u32, 3, 8, 13] {
             let mut c = [0xc3u8; 35];
             let before = c;
@@ -362,28 +360,23 @@ mod tests {
             );
             assert_eq!(read_u32s_8(&c, off), Ok(words));
         }
-
-        let block: Vec<u8> = (0..64u8).map(|i| i.wrapping_mul(37) ^ 0x5c).collect();
+        let block: [u8; 64] = ::core::array::from_fn(|i| (i as u8).wrapping_mul(37) ^ 0x5c);
         let mut c = [0u8; 66];
         for off in [0u32, 5, 8, 15] {
             c.fill(0x99);
             for (k, &b) in bits(&block).iter().enumerate() {
                 write_bit(&mut c, off + k as u32, b).unwrap();
             }
-            assert_eq!(
-                read_bytes_64(&c, off).map(|b| b.to_vec()),
-                Ok(block.clone())
-            );
+            assert_eq!(read_bytes_64(&c, off), Ok(block));
         }
-
-        // Out of range or overflowing: nothing is written.
         let mut c = [0x3cu8; 32];
         assert_eq!(read_u32s_8(&c, 0), Ok([0x3c3c_3c3c; 8]));
-        assert_eq!(read_u32s_8(&c, 1), Err(OOB));
-        assert_eq!(read_u32s_8(&c, u32::MAX - 255), Err(OOB));
-        assert_eq!(read_u32s_8(&c, u32::MAX - 254), Err(OOB));
-        assert_eq!(write_u32s_8(&mut c, 1, words), Err(OOB));
-        assert_eq!(write_u32s_8(&mut c, u32::MAX - 200, words), Err(OOB));
+        for off in [1, u32::MAX - 255, u32::MAX - 254] {
+            assert_eq!(read_u32s_8(&c, off), Err(OOB));
+        }
+        for off in [1, u32::MAX - 200] {
+            assert_eq!(write_u32s_8(&mut c, off, words), Err(OOB));
+        }
         assert_eq!(c, [0x3c; 32]);
         assert_eq!(read_bytes_64(&[0; 64], 0), Ok([0; 64]));
         assert_eq!(read_bytes_64(&[0; 64], 1), Err(OOB));

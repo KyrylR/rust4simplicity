@@ -227,91 +227,65 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_overhead() {
+    fn cost_and_padding() {
         assert_eq!(Cost::OVERHEAD.0, engine::COST_OVERHEAD);
-    }
-
-    #[test]
-    #[cfg(feature = "bitcoin")]
-    fn cost_to_weight() {
-        let mw = Cost::from_milliweight;
-        for (cost, expected_wu) in [
-            (Cost::NEVER_EXECUTED, 0),
-            (mw(1), 1),
-            (mw(999), 1),
-            (mw(1_000), 1),
-            (mw(1_001), 2),
-            (mw(1_999), 2),
-            (mw(2_000), 2),
-            (Cost::CONSENSUS_MAX, 4_000_050),
-            (mw(4_294_967_000), 4_294_967),
-            (mw(4_294_967_001), 4_294_968),
-            (mw(u32::MAX), 4_294_968),
-        ] {
-            assert_eq!(
-                bitcoin::Weight::from(cost),
-                bitcoin::Weight::from_wu(expected_wu)
-            );
-        }
-    }
-
-    #[cfg(feature = "bitcoin")]
-    fn padding_vectors() -> Vec<(Cost, Vec<Vec<u8>>, Option<usize>)> {
-        let (empty, items_252, mw) = (51_000, (1 + 252 + 50) * 1000, Cost::from_milliweight);
-        vec![
-            (mw(0), vec![], None),
-            (mw(empty), vec![], None),
-            (mw(empty + 1), vec![], Some(1)),
-            (mw(empty + 50_000), vec![], Some(49)),
-            (mw(empty + 253_000), vec![], Some(252)),
-            (mw(empty + 254_000), vec![], Some(253)),
-            (mw(empty + 65_538_000), vec![], Some(65_535)),
-            (mw(empty + 65_539_000), vec![], Some(65_536)),
-            (mw(items_252 + 10_000), vec![vec![]; 252], Some(7)),
-            (
-                mw(8_045_103),
-                vec![vec![], vec![0; 497], vec![0; 32], vec![0; 33]],
-                Some(7_424),
-            ),
-            (Cost::CONSENSUS_MAX, vec![], Some(3_999_994)),
-        ]
-    }
-
-    #[test]
-    #[cfg(feature = "bitcoin")]
-    fn test_get_annex_padding_size() {
-        for (cost, mut witness, expected) in padding_vectors() {
-            let size = cost.get_annex_padding_size(&witness);
-            assert_eq!(size, expected, "cost {cost}");
-            let Some(size) = size else {
-                assert!(cost.is_budget_valid(&witness));
-                continue;
-            };
-            assert!(!cost.is_budget_valid(&witness));
-            witness.push(vec![0x00; size]);
-            assert!(
-                cost.is_budget_valid(&witness),
-                "{size} bytes do not cover cost {cost}"
-            );
-            if size > 1 {
-                witness.last_mut().expect("non-empty").pop();
-                assert!(
-                    !cost.is_budget_valid(&witness),
-                    "{size} bytes are not minimal for cost {cost}"
-                );
+        #[cfg(feature = "bitcoin")]
+        {
+            let mw = Cost::from_milliweight;
+            for (cost, wu) in [
+                (Cost::NEVER_EXECUTED, 0),
+                (mw(1), 1),
+                (mw(999), 1),
+                (mw(1_000), 1),
+                (mw(1_001), 2),
+                (mw(1_999), 2),
+                (mw(2_000), 2),
+                (Cost::CONSENSUS_MAX, 4_000_050),
+                (mw(4_294_967_000), 4_294_967),
+                (mw(4_294_967_001), 4_294_968),
+                (mw(u32::MAX), 4_294_968),
+            ] {
+                assert_eq!(bitcoin::Weight::from(cost), bitcoin::Weight::from_wu(wu));
             }
-        }
-    }
-
-    #[test]
-    #[cfg(feature = "elements")]
-    fn test_get_padding() {
-        for (cost, witness, expected) in padding_vectors() {
-            let annex = cost.get_padding(&witness);
-            assert_eq!(annex.as_ref().map(Vec::len), expected);
-            if let Some(annex) = annex {
-                assert_eq!(annex[0], 0x50);
-                assert!(annex[1..].iter().all(|&b| b == 0x00));
+            let (empty, items_252) = (51_000, (1 + 252 + 50) * 1000);
+            for (cost, mut witness, expected) in [
+                (mw(0), vec![], None),
+                (mw(empty), vec![], None),
+                (mw(empty + 1), vec![], Some(1)),
+                (mw(empty + 50_000), vec![], Some(49)),
+                (mw(empty + 253_000), vec![], Some(252)),
+                (mw(empty + 254_000), vec![], Some(253)),
+                (mw(empty + 65_538_000), vec![], Some(65_535)),
+                (mw(empty + 65_539_000), vec![], Some(65_536)),
+                (mw(items_252 + 10_000), vec![vec![]; 252], Some(7)),
+                (
+                    mw(8_045_103),
+                    vec![vec![], vec![0; 497], vec![0; 32], vec![0; 33]],
+                    Some(7_424),
+                ),
+                (Cost::CONSENSUS_MAX, vec![], Some(3_999_994)),
+            ] {
+                let size = cost.get_annex_padding_size(&witness);
+                assert_eq!(size, expected, "cost {cost}");
+                #[cfg(feature = "elements")]
+                {
+                    let annex = cost.get_padding(&witness);
+                    assert_eq!(annex.as_ref().map(Vec::len), expected);
+                    if let Some(a) = annex {
+                        assert!(a[0] == 0x50 && a[1..].iter().all(|&b| b == 0));
+                    }
+                }
+                let Some(size) = size else {
+                    assert!(cost.is_budget_valid(&witness));
+                    continue;
+                };
+                assert!(!cost.is_budget_valid(&witness));
+                witness.push(vec![0; size]);
+                assert!(cost.is_budget_valid(&witness));
+                if size > 1 {
+                    witness.last_mut().unwrap().pop();
+                    assert!(!cost.is_budget_valid(&witness));
+                }
             }
         }
     }

@@ -211,194 +211,101 @@ impl<'brand> WitnessConstructible<'brand, Option<Value>> for ConstructData<'bran
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Value;
-    use crate::types::Final;
+    use crate::{Value, types::Final};
+    type N<'b> = Arc<ConstructNode<'b>>;
 
     #[test]
-    fn occurs_check_error() {
+    fn occurs_checks_and_errors() {
+        let assert_occurs = |build: for<'a> fn(&types::Context<'a>) -> N<'a>| {
+            types::Context::with_context(|ctx| {
+                assert!(matches!(
+                    build(&ctx).finalize_types_non_program(),
+                    Err(types::Error::OccursCheck { .. })
+                ));
+            });
+        };
+        assert_occurs(|ctx| {
+            let id = N::iden(ctx);
+            N::disconnect(&id, &Some(Arc::clone(&id))).unwrap()
+        });
+        assert_occurs(|ctx| {
+            let id = N::iden(ctx);
+            let d = N::drop_(&N::pair(&N::injr(&id), &id).unwrap());
+            let c1 = N::case(&d, &d).unwrap();
+            let c2 = N::case(&c1, &c1).unwrap();
+            N::comp(&N::comp(&c2, &c2).unwrap(), &c1).unwrap()
+        });
+        assert_occurs(|ctx| {
+            let mut x = N::drop_(&N::witness(ctx, None));
+            for _ in 0..4 {
+                x = N::comp(&x, &x).unwrap();
+            }
+            let c5 = N::comp(&x, &x).unwrap();
+            let case = N::case(&c5, &x).unwrap();
+            let c2 = N::case(&N::drop_(&case), &case).unwrap();
+            let c6 = N::comp(&c2, &c2).unwrap();
+            let c3 = N::case(&c6, &c6).unwrap();
+            let c7 = N::comp(&c3, &c3).unwrap();
+            N::comp(&c7, &c7).unwrap()
+        });
         types::Context::with_context(|ctx| {
-            let iden = Arc::<ConstructNode>::iden(&ctx);
-            let node = Arc::<ConstructNode>::disconnect(&iden, &Some(Arc::clone(&iden))).unwrap();
-
+            let u = N::unit(&ctx);
+            let case = N::case(&u, &u).unwrap();
             assert!(matches!(
-                node.finalize_types_non_program(),
-                Err(types::Error::OccursCheck { .. }),
+                N::disconnect(&case, &Some(u)),
+                Err(types::Error::Bind { .. })
+            ));
+
+            let w0 = N::witness(&ctx, None);
+            let d2 = N::drop_(&N::iden(&ctx));
+            let t5 = N::take(&N::iden(&ctx));
+            let ca6 = N::case(&N::iden(&ctx), &t5).unwrap();
+            let ca7 = N::case(&d2, &ca6).unwrap();
+            let c10 = N::comp(&N::comp(&w0, &ca7).unwrap(), &N::unit(&ctx)).unwrap();
+            assert!(matches!(
+                c10.finalize_types(),
+                Err(types::Error::OccursCheck { .. })
             ));
         });
     }
 
     #[test]
-    fn occurs_check_2() {
+    fn scribe_and_regression_286() {
         types::Context::with_context(|ctx| {
-            // A more complicated occurs-check test that caused a deadlock in the past.
-            let iden = Arc::<ConstructNode>::iden(&ctx);
-            let injr = Arc::<ConstructNode>::injr(&iden);
-            let pair = Arc::<ConstructNode>::pair(&injr, &iden).unwrap();
-            let drop = Arc::<ConstructNode>::drop_(&pair);
+            let u = N::unit(&ctx);
+            let b0 = N::const_word(&ctx, Word::u1(0));
+            let b1 = N::const_word(&ctx, Word::u1(1));
+            for (node, val) in [
+                (Arc::clone(&u), Value::unit()),
+                (Arc::clone(&b0), Value::u1(0)),
+                (Arc::clone(&b1), Value::u1(1)),
+                (N::const_word(&ctx, Word::u2(1)), Value::u2(1)),
+                (N::injl(&b0), Value::left(Value::u1(0), Final::unit())),
+                (N::injr(&b1), Value::right(Final::unit(), Value::u1(1))),
+                (
+                    N::pair(&u, &u).unwrap(),
+                    Value::product(Value::unit(), Value::unit()),
+                ),
+            ] {
+                assert_eq!(node.cmr(), N::scribe(&ctx, &val).cmr());
+            }
 
-            let case1 = Arc::<ConstructNode>::case(&drop, &drop).unwrap();
-            let case2 = Arc::<ConstructNode>::case(&case1, &case1).unwrap();
-
-            let comp1 = Arc::<ConstructNode>::comp(&case2, &case2).unwrap();
-            let comp2 = Arc::<ConstructNode>::comp(&comp1, &case1).unwrap();
-
-            assert!(matches!(
-                comp2.finalize_types_non_program(),
-                Err(types::Error::OccursCheck { .. }),
-            ));
-        });
-    }
-
-    #[test]
-    fn occurs_check_3() {
-        types::Context::with_context(|ctx| {
-            // A similar example that caused a slightly different deadlock in the past.
-            let wit = Arc::<ConstructNode>::witness(&ctx, None);
-            let drop = Arc::<ConstructNode>::drop_(&wit);
-
-            let comp1 = Arc::<ConstructNode>::comp(&drop, &drop).unwrap();
-            let comp2 = Arc::<ConstructNode>::comp(&comp1, &comp1).unwrap();
-            let comp3 = Arc::<ConstructNode>::comp(&comp2, &comp2).unwrap();
-            let comp4 = Arc::<ConstructNode>::comp(&comp3, &comp3).unwrap();
-            let comp5 = Arc::<ConstructNode>::comp(&comp4, &comp4).unwrap();
-
-            let case = Arc::<ConstructNode>::case(&comp5, &comp4).unwrap();
-            let drop2 = Arc::<ConstructNode>::drop_(&case);
-            let case2 = Arc::<ConstructNode>::case(&drop2, &case).unwrap();
-            let comp6 = Arc::<ConstructNode>::comp(&case2, &case2).unwrap();
-            let case3 = Arc::<ConstructNode>::case(&comp6, &comp6).unwrap();
-
-            let comp7 = Arc::<ConstructNode>::comp(&case3, &case3).unwrap();
-            let comp8 = Arc::<ConstructNode>::comp(&comp7, &comp7).unwrap();
-
-            assert!(matches!(
-                comp8.finalize_types_non_program(),
-                Err(types::Error::OccursCheck { .. }),
-            ));
-        });
-    }
-
-    #[test]
-    fn type_check_error() {
-        types::Context::with_context(|ctx| {
-            let unit = Arc::<ConstructNode>::unit(&ctx);
-            let case = Arc::<ConstructNode>::case(&unit, &unit).unwrap();
-
-            assert!(matches!(
-                Arc::<ConstructNode>::disconnect(&case, &Some(unit)),
-                Err(types::Error::Bind { .. }),
-            ));
-        });
-    }
-
-    #[test]
-    fn scribe() {
-        // Ok to use same type inference context for all the below tests,
-        // since everything has concrete types and anyway we only care
-        // about CMRs, for which type inference is irrelevant.
-        types::Context::with_context(|ctx| {
-            let unit = Arc::<ConstructNode>::unit(&ctx);
-            let bit0 = Arc::<ConstructNode>::const_word(&ctx, Word::u1(0));
-            let bit1 = Arc::<ConstructNode>::const_word(&ctx, Word::u1(1));
-
-            assert_eq!(
-                unit.cmr(),
-                Arc::<ConstructNode>::scribe(&ctx, &Value::unit()).cmr()
-            );
-            assert_eq!(
-                bit0.cmr(),
-                Arc::<ConstructNode>::scribe(&ctx, &Value::u1(0)).cmr()
-            );
-            assert_eq!(
-                bit1.cmr(),
-                Arc::<ConstructNode>::scribe(&ctx, &Value::u1(1)).cmr()
-            );
-            assert_eq!(
-                Arc::<ConstructNode>::const_word(&ctx, Word::u2(1)).cmr(),
-                Arc::<ConstructNode>::scribe(&ctx, &Value::u2(1)).cmr()
-            );
-            assert_eq!(
-                Arc::<ConstructNode>::injl(&bit0).cmr(),
-                Arc::<ConstructNode>::scribe(&ctx, &Value::left(Value::u1(0), Final::unit())).cmr()
-            );
-            assert_eq!(
-                Arc::<ConstructNode>::injr(&bit1).cmr(),
-                Arc::<ConstructNode>::scribe(&ctx, &Value::right(Final::unit(), Value::u1(1)))
-                    .cmr()
-            );
-            assert_eq!(
-                Arc::<ConstructNode>::pair(&unit, &unit).unwrap().cmr(),
-                Arc::<ConstructNode>::scribe(&ctx, &Value::product(Value::unit(), Value::unit()))
-                    .cmr()
-            );
-        });
-    }
-
-    #[test]
-    fn regression_286_1() {
-        // This is the smallest pure Simplicity program I was able to find that exhibits the bad
-        // behavior seen in https://github.com/BlockstreamResearch/rust-simplicity/issues/286
-        types::Context::with_context(|ctx| {
             let cmr = Cmr::from_byte_array([0xde; 32]);
-
-            let u0 = Arc::<ConstructNode>::unit(&ctx);
-            let i1 = Arc::<ConstructNode>::injl(&u0);
-            let i2 = Arc::<ConstructNode>::injr(&i1);
-            let i3 = Arc::<ConstructNode>::injr(&i2);
-            let i4 = Arc::<ConstructNode>::injl(&i3);
-            let u5 = Arc::<ConstructNode>::unit(&ctx);
-            let i6 = Arc::<ConstructNode>::injl(&u5);
-            let i7 = Arc::<ConstructNode>::injr(&i6);
-            let p8 = Arc::<ConstructNode>::pair(&i4, &i7).unwrap();
-            let u9 = Arc::<ConstructNode>::unit(&ctx);
-            let a10 = Arc::<ConstructNode>::assertr(cmr, &u9).unwrap();
-            let u11 = Arc::<ConstructNode>::unit(&ctx);
-            let a12 = Arc::<ConstructNode>::assertr(cmr, &u11).unwrap();
-            let a13 = Arc::<ConstructNode>::assertl(&a12, cmr).unwrap();
-            let c14 = Arc::<ConstructNode>::case(&a10, &a13).unwrap();
-            let c15 = Arc::<ConstructNode>::comp(&p8, &c14).unwrap();
-
-            let finalized: Arc<CommitNode> = c15.finalize_types().unwrap();
-            let prog = finalized.to_vec_without_witness();
-            // In #286 we are encoding correctly...
+            let i4 = N::injl(&N::injr(&N::injr(&N::injl(&N::unit(&ctx)))));
+            let i7 = N::injr(&N::injl(&N::unit(&ctx)));
+            let a10 = N::assertr(cmr, &N::unit(&ctx)).unwrap();
+            let a13 = N::assertl(&N::assertr(cmr, &N::unit(&ctx)).unwrap(), cmr).unwrap();
+            let c15 = N::comp(&N::pair(&i4, &i7).unwrap(), &N::case(&a10, &a13).unwrap()).unwrap();
+            let fin = c15.finalize_types().unwrap();
+            let prog = fin.to_vec_without_witness();
             assert_eq!(
                 hex::DisplayHex::as_hex(&prog[..]).to_string(),
                 "dc920a28812b6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f243090e00b10e00680",
             );
-
-            let prog = BitIter::from(prog);
-            let decode = CommitNode::decode::<_, crate::jet::Core>(prog).unwrap();
-
-            // ...but then during decoding we read the program incorrectly and this assertion fails.
-            assert_eq!(finalized, decode);
-        });
-    }
-
-    #[test]
-    fn regression_286_2() {
-        // This one is smaller because it starts with a witness node which has a large type.
-        // This example is easier to read but cannot be serialized as a complete program.
-        // without providing the witness data, which limits its ability to share with the
-        // other libraries.
-        //
-        // It also exhibits the bug earlier than the other one -- it *should* just fail to
-        // typecheck and not be constructible. So we can't get an encoding of it.
-        types::Context::with_context(|ctx| {
-            let w0 = Arc::<ConstructNode>::witness(&ctx, None);
-            let i1 = Arc::<ConstructNode>::iden(&ctx);
-            let d2 = Arc::<ConstructNode>::drop_(&i1);
-            let i3 = Arc::<ConstructNode>::iden(&ctx);
-            let i4 = Arc::<ConstructNode>::iden(&ctx);
-            let t5 = Arc::<ConstructNode>::take(&i4);
-            let ca6 = Arc::<ConstructNode>::case(&i3, &t5).unwrap();
-            let ca7 = Arc::<ConstructNode>::case(&d2, &ca6).unwrap();
-            let c8 = Arc::<ConstructNode>::comp(&w0, &ca7).unwrap();
-            let u9 = Arc::<ConstructNode>::unit(&ctx);
-            let c10 = Arc::<ConstructNode>::comp(&c8, &u9).unwrap();
-
-            // In #286 we incorrectly succeed finalizing the types, and then encode a bad program.
-            let err = c10.finalize_types().unwrap_err();
-            assert!(matches!(err, types::Error::OccursCheck { .. }));
+            assert_eq!(
+                fin,
+                CommitNode::decode::<_, crate::jet::Core>(BitIter::from(prog)).unwrap()
+            );
         });
     }
 }

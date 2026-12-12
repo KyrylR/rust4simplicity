@@ -81,24 +81,14 @@ impl TypeName {
 }
 
 #[cfg(test)]
-mod tests {
+#[test]
+fn all_jet_tmrs() {
     use crate::jet::{Core, Jet};
-
-    #[test]
-    fn all_jet_tmrs() {
-        for jet in &Core::ALL {
-            let source_final = jet.source_ty().to_final();
-            let target_final = jet.target_ty().to_final();
-
-            assert_eq!(*source_final, jet.source_ty());
-            assert_eq!(jet.source_ty(), *source_final);
-            assert_eq!(source_final.tmr(), jet.source_ty().tmr());
-            assert_eq!(source_final.bit_width(), jet.source_ty().to_bit_width());
-
-            assert_eq!(*target_final, jet.target_ty());
-            assert_eq!(jet.target_ty(), *target_final);
-            assert_eq!(target_final.tmr(), jet.target_ty().tmr());
-            assert_eq!(target_final.bit_width(), jet.target_ty().to_bit_width());
+    for jet in &Core::ALL {
+        for tn in [jet.source_ty(), jet.target_ty()] {
+            let fin = tn.to_final();
+            assert!(*fin == tn && tn == *fin);
+            assert_eq!((fin.tmr(), fin.bit_width()), (tn.tmr(), tn.to_bit_width()));
         }
     }
 }

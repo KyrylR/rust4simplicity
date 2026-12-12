@@ -161,26 +161,35 @@ impl<'brand> Arrow<'brand> {
 
     pub fn injl(c: &Self) -> Self {
         let ctx = &c.inference_context;
-        let tgt = Type::sum(ctx, c.target.clone(), free(ctx, "injl_tgt_"));
-        Self::new(ctx, c.source.clone(), tgt)
+        Self::new(
+            ctx,
+            c.source.clone(),
+            Type::sum(ctx, c.target.clone(), free(ctx, "injl_tgt_")),
+        )
     }
-
     pub fn injr(c: &Self) -> Self {
         let ctx = &c.inference_context;
-        let tgt = Type::sum(ctx, free(ctx, "injr_tgt_"), c.target.clone());
-        Self::new(ctx, c.source.clone(), tgt)
+        Self::new(
+            ctx,
+            c.source.clone(),
+            Type::sum(ctx, free(ctx, "injr_tgt_"), c.target.clone()),
+        )
     }
-
     pub fn take(c: &Self) -> Self {
         let ctx = &c.inference_context;
-        let src = Type::product(ctx, c.source.clone(), free(ctx, "take_src_"));
-        Self::new(ctx, src, c.target.clone())
+        Self::new(
+            ctx,
+            Type::product(ctx, c.source.clone(), free(ctx, "take_src_")),
+            c.target.clone(),
+        )
     }
-
     pub fn drop_(c: &Self) -> Self {
         let ctx = &c.inference_context;
-        let src = Type::product(ctx, free(ctx, "drop_src_"), c.source.clone());
-        Self::new(ctx, src, c.target.clone())
+        Self::new(
+            ctx,
+            Type::product(ctx, free(ctx, "drop_src_"), c.source.clone()),
+            c.target.clone(),
+        )
     }
 
     pub fn comp(l: &Self, r: &Self) -> Result<Self, Error> {

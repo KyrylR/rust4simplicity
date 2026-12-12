@@ -22,32 +22,26 @@ impl ErrorSet {
     pub fn new() -> Self {
         Self::default()
     }
-
-    /// Returns the first (and presumably most important) error in the set, if it
-    /// is non-empty, along with its position.
+    /// Returns the first error in the set, if non-empty, along with its position.
     pub fn first_error(&self) -> Option<(Option<Position>, &Error)> {
         self.errors.iter().next().map(|(a, b)| (*a, &b[0]))
     }
-
     /// Return an iterator over the errors in the error set.
     pub fn iter(&self) -> impl Iterator<Item = &Error> {
         self.errors.values().flatten()
     }
-
     /// Constructs a new error set with a single error in it.
     pub fn single<P: Into<Position>, E: Into<Error>>(position: P, err: E) -> Self {
         let mut set = Self::new();
         set.add(position, err);
         set
     }
-
     /// Constructs a new error set with a single error in it.
     pub fn single_no_position<E: Into<Error>>(err: E) -> Self {
         let mut set = Self::new();
         set.add_no_position(err);
         set
     }
-
     /// Adds an error to the error set.
     pub fn add<P: Into<Position>, E: Into<Error>>(&mut self, position: P, err: E) {
         self.errors
@@ -55,22 +49,16 @@ impl ErrorSet {
             .or_default()
             .push(err.into());
     }
-
     /// Adds an error to the error set.
     pub fn add_no_position<E: Into<Error>>(&mut self, err: E) {
         self.errors.entry(None).or_default().push(err.into());
     }
-
     /// Merges another set of errors into the current set.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the two sets have different contexts attached.
     pub fn merge(&mut self, other: &Self) {
         match (&self.context, &other.context) {
             (None, Some(b)) => self.context = Some(Arc::clone(b)),
             (Some(a), Some(b)) => {
-                assert_eq!(a, b, "cannot merge error sets for different source input");
+                assert_eq!(a, b, "cannot merge error sets for different source input")
             }
             _ => {}
         }
@@ -81,14 +69,7 @@ impl ErrorSet {
                 .extend(errs.iter().cloned());
         }
     }
-
-    /// Attaches the input code to the error set, so that error messages can include
-    /// line numbers etc.
-    ///
-    /// # Panics
-    ///
-    /// Panics if it is called twice on the same error set. You should call this once
-    /// with the complete input code.
+    /// Attaches the input code to the error set, so that error messages can include line numbers.
     pub fn add_context(&mut self, s: Arc<str>) {
         assert!(
             self.context.is_none(),
@@ -96,29 +77,19 @@ impl ErrorSet {
         );
         self.context = Some(s);
     }
-
-    /// Returns a boolean indicating whether the set is empty.
+    /// Returns whether the set is empty.
     pub fn is_empty(&self) -> bool {
         self.errors.is_empty()
     }
-
-    /// Returns the number of errors currently in the set.
+    /// Returns the number of error positions currently in the set.
     pub fn len(&self) -> usize {
         self.errors.len()
     }
-
     /// Converts the error set into a result.
-    ///
-    /// If the set is empty, returns Ok with the given value. Otherwise
-    /// returns Err with itself.
     pub fn into_result<T>(self, ok: T) -> Result<T, Self> {
         self.into_result_with(|| ok)
     }
-
-    /// Converts the error set into a result.
-    ///
-    /// If the set is empty, returns Ok with the result of calling the given closure.
-    /// Otherwise returns Err with itself.
+    /// Converts the error set into a result using `okfn`.
     pub fn into_result_with<T, F: FnOnce() -> T>(self, okfn: F) -> Result<T, Self> {
         if self.is_empty() {
             Ok(okfn())
@@ -145,22 +116,21 @@ impl fmt::Display for ErrorSet {
             .into_iter()
             .flat_map(|s| s.split('\n'))
             .collect();
-
         for (pos, errs) in &self.errors {
             for err in errs {
                 match (pos, self.context.as_deref()) {
-                    (Some(pos), Some(_)) if pos.line != 0 => {
-                        let line = lines.get(pos.line - 1).copied().unwrap_or_default();
+                    (Some(p), Some(_)) if p.line != 0 => {
+                        let line = lines.get(p.line - 1).copied().unwrap_or_default();
                         writeln!(
                             f,
                             "{:5} | {line}\n      | {:>w$}\n      \\-- {err}\n",
-                            pos.line,
+                            p.line,
                             "^",
-                            w = pos.column,
+                            w = p.column
                         )?;
                     }
-                    (Some(pos), _) if pos.line == 0 => writeln!(f, "end of input: {err}")?,
-                    (Some(pos), _) => writeln!(f, "{:4}:{:2}: {err}\n", pos.line, pos.column)?,
+                    (Some(p), _) if p.line == 0 => writeln!(f, "end of input: {err}")?,
+                    (Some(p), _) => writeln!(f, "{:4}:{:2}: {err}\n", p.line, p.column)?,
                     (None, _) => writeln!(f, "Error: {err}")?,
                 }
             }
@@ -169,12 +139,7 @@ impl fmt::Display for ErrorSet {
     }
 }
 
-/// An individual error.
-///
-/// Generally this structure should not be used on its own, but only wrapped in an
-/// [`ErrorSet`]. This is because in the human-readable encoding errors it is usually
-/// possible to continue past individual errors, and the user would prefer to see as
-/// many as possible at once.
+/// An individual error in the human-readable encoding.
 #[derive(Clone, Debug)]
 pub enum Error {
     /// A number of the form 2^y was used as a type but y was not an allowed value
@@ -185,15 +150,13 @@ pub enum Error {
     EntropyInsufficient { bit_length: usize },
     /// A "fail" node was provided with more than 512 bits of entropy
     EntropyTooMuch { bit_length: usize },
-    /// When converting to a `CommitNode`, there were unfilled holes which prevent
-    /// us from knowing the whole program.
+    /// Unfilled holes prevented constructing a `CommitNode`.
     HoleAtCommitTime {
         name: Arc<str>,
         arrow_source: Arc<types::Incomplete>,
         arrow_target: Arc<types::Incomplete>,
     },
-    /// When converting to a `CommitNode`, a disconnect node had an actual node rather
-    /// than a hole.
+    /// A disconnect node had a non-hole child at commit time.
     HoleFilledAtCommitTime,
     /// An expression name was not allowed to be used as a name.
     NameIllegal(Arc<str>),
@@ -205,8 +168,7 @@ pub enum Error {
     NameRepeated(Arc<str>),
     /// Program did not have a `main` expression
     NoMain,
-    /// Parsing failed; the string (if any) is a description of the token at which
-    /// parsing failed.
+    /// Parsing failed.
     ParseFailed(Option<String>),
     /// Lexing failed
     LexFailed(String),
@@ -222,11 +184,7 @@ pub enum Error {
     WitnessDisconnectRepeated { name: Arc<str>, count: usize },
 }
 
-impl From<types::Error> for Error {
-    fn from(e: types::Error) -> Self {
-        Error::TypeCheck(e)
-    }
-}
+impl_from!(Error: types::Error => TypeCheck);
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
@@ -246,10 +204,12 @@ impl fmt::Display for Error {
                 name,
                 arrow_source: src,
                 arrow_target: tgt,
-            } => write!(
-                f,
-                "unfilled hole ?{name} at commitment time; type arrow {src} -> {tgt}"
-            ),
+            } => {
+                write!(
+                    f,
+                    "unfilled hole ?{name} at commitment time; type arrow {src} -> {tgt}"
+                )
+            }
             HoleFilledAtCommitTime => {
                 f.write_str("disconnect node has a non-hole child at commit time")
             }
@@ -265,10 +225,12 @@ impl fmt::Display for Error {
             TypeCheck(e) => fmt::Display::fmt(e, f),
             Undefined(s) => write!(f, "reference to undefined symbol `{s}`"),
             UnknownJet(s) => write!(f, "unknown jet `{s}`"),
-            WitnessDisconnectRepeated { name, count } => write!(
-                f,
-                "witness/disconnect node {name} was accessible by {count} distinct paths from the same root",
-            ),
+            WitnessDisconnectRepeated { name, count } => {
+                write!(
+                    f,
+                    "witness/disconnect node {name} was accessible by {count} distinct paths from the same root"
+                )
+            }
         }
     }
 }

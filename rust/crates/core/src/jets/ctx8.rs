@@ -173,15 +173,8 @@ mod tests {
     const DATA: u32 = R + 830;
     const MAX_BLOCKS: u64 = (1 << 55) - 1;
 
-    fn append(cells: &mut [u8], id: u32, data: &[u8]) {
-        for (i, bit) in bits(data).into_iter().enumerate() {
-            write_bit(cells, DATA + i as u32, bit).unwrap();
-        }
-        assert_eq!(exec_core_jet(id, cells, R, R), Ok(830));
-    }
-
     #[test]
-    fn streaming_and_tagged_hashes() {
+    fn streaming_overlap_and_limits() {
         let tag = sha256::hash_bytes(b"TapData");
         for init in [JET_SHA_256_CTX_8_INIT, JET_TAPDATA_INIT] {
             let mut cells = [0xff; 617];
@@ -193,13 +186,16 @@ mod tests {
             };
             assert_eq!(read_uint(&cells, R + 510, 64), Ok((msg.len() / 64) as u64));
             let mut expected = vec![1; 510];
-            for tag in [0, 257, 386, 451, 484, 501] {
-                expected[tag] = 0;
+            for t in [0, 257, 386, 451, 484, 501] {
+                expected[t] = 0;
             }
             assert_eq!(cells_of(&cells, R, R + 510), expected);
             for (i, id) in (JET_SHA_256_CTX_8_ADD_1..=JET_SHA_256_CTX_8_ADD_512).enumerate() {
                 let bytes: Vec<_> = (0..1 << i).map(|j| (j * 37 + i) as u8).collect();
-                append(&mut cells, id, &bytes);
+                for (k, bit) in bits(&bytes).into_iter().enumerate() {
+                    write_bit(&mut cells, DATA + k as u32, bit).unwrap();
+                }
+                assert_eq!(exec_core_jet(id, &mut cells, R, R), Ok(830));
                 msg.extend(bytes);
                 let mut out = cells;
                 assert_eq!(
@@ -209,11 +205,8 @@ mod tests {
                 assert_eq!(&out[..32], &sha256::hash_bytes(&msg));
             }
         }
-    }
 
-    #[test]
-    fn optional_chunks_skip_padding_and_allow_overlap() {
-        // A nonzero payload in every absent chunk, then 32 + 16 + 8 bytes.
+        // Optional chunks skip absent padding and allow output overlap.
         let mut cells = [0xff; 617];
         exec_core_jet(JET_SHA_256_CTX_8_INIT, &mut cells, 0, R).unwrap();
         let mut p = DATA;
@@ -221,7 +214,6 @@ mod tests {
             write_bit(&mut cells, p, u8::from(matches!(n, 32 | 16 | 8))).unwrap();
             p += 1 + 8 * n;
         }
-        // Output starts within the input buffer, overwriting its last tags.
         let w = p - 830;
         assert_eq!(
             exec_core_jet(JET_SHA_256_CTX_8_ADD_BUFFER_511, &mut cells, R, w),
@@ -232,10 +224,8 @@ mod tests {
             Ok(256)
         );
         assert_eq!(&cells[..32], &sha256::hash_bytes(&[0xff; 56]));
-    }
 
-    #[test]
-    fn length_limit_and_atomic_failure() {
+        // Length limit and atomic failure.
         let mut cells = [0xff; 617];
         let reject = |mut c: [u8; 617], id| {
             let before = c;
@@ -248,11 +238,9 @@ mod tests {
                 reject(cells, id);
             }
         }
-        // The first 256-byte chunk fits. The second must abort the whole jet.
         write_uint(&mut cells, R + 510, 64, MAX_BLOCKS - 4).unwrap();
         reject(cells, JET_SHA_256_CTX_8_ADD_BUFFER_511);
         write_uint(&mut cells, R + 510, 64, MAX_BLOCKS).unwrap();
-        // All tags set: 63 pending bytes, exactly one byte below the limit.
         for id in JET_SHA_256_CTX_8_ADD_1..=JET_SHA_256_CTX_8_ADD_BUFFER_511 {
             reject(cells, id);
         }
@@ -260,12 +248,11 @@ mod tests {
             exec_core_jet(JET_SHA_256_CTX_8_FINALIZE, &mut cells, R, R),
             Ok(256)
         );
-        // Vendored C digest for the all-ones block suffix and midstate.
         assert_eq!(
             read_u32s_8(&cells, R).unwrap(),
             [
                 0xa5af5cec, 0x27430258, 0x1d6ee87f, 0xfec04be2, 0xc495aa41, 0xe134a411, 0x61b2b5de,
-                0xee4580dd,
+                0xee4580dd
             ]
         );
     }

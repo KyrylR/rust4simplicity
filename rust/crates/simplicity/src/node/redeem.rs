@@ -251,853 +251,379 @@ impl RedeemNode {
 mod tests {
     use super::*;
     use crate::BitMachine;
-    #[cfg(all(feature = "elements", feature = "human_encoding"))]
+    #[cfg(feature = "human_encoding")]
     use crate::human_encoding::Forest;
-    use crate::jet::Core;
-    use crate::node::SimpleFinalizer;
-    use hex::DisplayHex;
-    use std::fmt;
-    #[cfg(all(feature = "elements", feature = "human_encoding"))]
-    use {crate::types::Final, std::collections::HashMap};
+    use crate::jet::{Core, CoreEnv};
+    use crate::node::{CoreConstructible, SimpleFinalizer};
 
     #[cfg_attr(not(feature = "base64"), allow(unused_variables))]
     #[track_caller]
-    fn assert_program_deserializable<J: Jet>(
-        prog_bytes: &[u8],
-        witness_bytes: &[u8],
-        cmr_str: &str,
-        amr_str: &str,
-        ihr_str: &str,
-        b64_str: &str,
-    ) -> Arc<RedeemNode> {
-        let prog_hex = prog_bytes.as_hex();
-        let witness_hex = witness_bytes.as_hex();
-
-        let prog = BitIter::from(prog_bytes);
-        let witness = BitIter::from(witness_bytes);
-        let prog = match RedeemNode::decode::<_, _, J>(prog, witness) {
-            Ok(prog) => prog,
-            Err(e) => panic!("program {} failed: {}", prog_hex, e),
-        };
-
-        assert_eq!(
-            prog.cmr().to_string(),
-            cmr_str,
-            "CMR mismatch (got {} expected {}) for program {}",
-            prog.cmr(),
-            cmr_str,
-            prog_hex,
-        );
-
-        assert_eq!(
-            prog.amr().to_string(),
-            amr_str,
-            "AMR mismatch (got {} expected {}) for program {}",
-            prog.amr(),
-            amr_str,
-            prog_hex,
-        );
-        assert_eq!(
-            prog.ihr().to_string(),
-            ihr_str,
-            "IHR mismatch (got {} expected {}) for program {}",
-            prog.ihr(),
-            ihr_str,
-            prog_hex,
-        );
-
-        let (reser_prog, reser_witness) = prog.to_vec_with_witness();
-        assert_eq!(
-            prog_bytes,
-            &reser_prog[..],
-            "program {} reserialized as {}",
-            prog_hex,
-            reser_prog.as_hex(),
-        );
-        assert_eq!(
-            witness_bytes,
-            &reser_witness[..],
-            "witness {} reserialized as {}",
-            witness_hex,
-            reser_witness.as_hex(),
-        );
-
+    fn check_vec<J: Jet>(prog: &str, wit: &str, cmr: &str, amr: &str, ihr: &str, b64: &str) {
+        let pb = hex::decode_to_vec(prog).unwrap();
+        let wb = hex::decode_to_vec(wit).unwrap();
+        let p =
+            RedeemNode::decode::<_, _, J>(BitIter::from(&pb[..]), BitIter::from(&wb[..])).unwrap();
+        assert_eq!(p.cmr().to_string(), cmr);
+        assert_eq!(p.amr().to_string(), amr);
+        assert_eq!(p.ihr().to_string(), ihr);
+        assert_eq!(p.to_vec_with_witness(), (pb, wb));
         #[cfg(feature = "base64")]
         {
-            let disp = prog.display();
-            assert_eq!(prog.to_string(), b64_str);
-            assert_eq!(disp.program().to_string(), b64_str);
-            assert_eq!(
-                disp.witness().to_string(),
-                witness_bytes.as_hex().to_string()
-            );
+            let d = p.display();
+            assert_eq!(p.to_string(), b64);
+            assert_eq!(d.program().to_string(), b64);
+            assert_eq!(d.witness().to_string(), wit);
         }
-
-        prog
-    }
-
-    #[track_caller]
-    fn assert_program_not_deserializable<J: Jet>(
-        prog_bytes: &[u8],
-        witness_bytes: &[u8],
-        err: &dyn fmt::Display,
-    ) {
-        let prog_hex = prog_bytes.as_hex();
-        let witness_hex = witness_bytes.as_hex();
-        let err_str = err.to_string();
-
-        let prog = BitIter::from(prog_bytes);
-        let witness = BitIter::from(witness_bytes);
-        match RedeemNode::decode::<_, _, J>(prog, witness) {
-            Ok(prog) => panic!(
-                "Program {} wit {} succeded (expected error {}). Program parsed as:\n{:?}",
-                prog_hex, witness_hex, err, prog
-            ),
-            Err(e) if e.to_string() == err_str => {} // ok
-            Err(e) => panic!(
-                "Program {} wit {} failed with error {} (expected error {})",
-                prog_hex, witness_hex, e, err
-            ),
-        };
     }
 
     #[test]
-    fn encode_shared_witnesses() {
-        // # Program code:
-        // wit1 = witness :: 1 -> 2^32
-        // wit2 = witness :: 1 -> 2^32
-        //
-        // wits_are_equal = comp (pair wit1 wit2) jet_eq_32 :: 1 -> 2
-        // main = comp wits_are_equal jet_verify            :: 1 -> 1
-        let eqwits = [0xcd, 0xdc, 0x51, 0xb6, 0xe2, 0x08, 0xc0, 0x40];
-        let iter = BitIter::from(&eqwits[..]);
-        let eqwits_prog = CommitNode::decode::<_, Core>(iter).unwrap();
-
-        let eqwits_final = eqwits_prog
+    fn redeem_encode_decode_vectors() {
+        let eq = CommitNode::decode::<_, Core>(BitIter::from(
+            [0xcd, 0xdc, 0x51, 0xb6, 0xe2, 0x08, 0xc0, 0x40].as_slice(),
+        ))
+        .unwrap();
+        let fin = eq
             .finalize(&mut SimpleFinalizer::new(std::iter::repeat(Value::u32(
-                0xDEADBEEF,
+                0xDEAD_BEEF,
             ))))
             .unwrap();
-        let output = eqwits_final.to_vec_with_witness();
-
         assert_eq!(
-            output,
+            fin.to_vec_with_witness(),
             (
-                [0xc9, 0xc4, 0x6d, 0xb8, 0x82, 0x30, 0x10].into(),
-                [0xde, 0xad, 0xbe, 0xef].into(),
-            ),
-            "output {} {}",
-            output.0.as_hex(),
-            output.1.as_hex()
+                vec![0xc9, 0xc4, 0x6d, 0xb8, 0x82, 0x30, 0x10],
+                vec![0xde, 0xad, 0xbe, 0xef]
+            )
         );
-    }
 
-    #[test]
-    fn decode_shared_witnesses() {
-        // This program is exactly the output from the `encode_shared_witnesses` test.
-        // The point of this is to make sure that our witness-unsharing logic doesn't
-        // get confused here and try to read two witnesses when there are only one.
-        assert_program_deserializable::<Core>(
-            &[0xc9, 0xc4, 0x6d, 0xb8, 0x82, 0x30, 0x10],
-            &[0xde, 0xad, 0xbe, 0xef],
-            "ee2d966aeccfba7f1f1e54bc130237a6ae575db9c1132193d513aeb14b18151a",
-            "1f98ab7a78af799dc2efd3f4288a5934f288a73502b79db581eaf7342798a415",
-            "ce44dd4dfa9589ee67ad70fd1122421baf0b37b2b18d244702c93a9cf032dd17",
-            "ycRtuIIwEA==",
+        let dec = |p: &[u8], w: &[u8]| {
+            RedeemNode::decode::<_, _, Core>(BitIter::from(p), BitIter::from(w))
+        };
+        assert_eq!(
+            dec(&[0xc1, 0x08, 0x04, 0x00], &[]).unwrap_err().to_string(),
+            DecodeError::Decode(crate::decode::Error::SharingNotMaximal).to_string()
         );
-    }
-
-    #[test]
-    fn unshared_child() {
-        // # id1 and id2 should be shared, but are not!
-        // id1 = iden          :: A -> A # cmr dbfefcfc...
-        // id2 = iden          :: A -> A # cmr dbfefcfc...
-        // cp3 = comp id1 id2  :: A -> A # cmr c1ae55b5...
-        // main = comp cp3 cp3 :: A -> A # cmr 314e2879...
-        assert_program_not_deserializable::<Core>(
-            &[0xc1, 0x08, 0x04, 0x00],
-            &[],
-            &DecodeError::Decode(crate::decode::Error::SharingNotMaximal),
-        );
-    }
-
-    #[test]
-    fn witness_consumed() {
-        // "main = unit", but with a witness attached. Found by fuzzer.
-        let prog = BitIter::from(&[0x24][..]);
-        let wit = BitIter::from(&[0x00][..]);
-        match RedeemNode::decode::<_, _, Core>(prog, wit) {
+        assert!(matches!(
+            dec(&[0x24], &[0x00]),
             Err(DecodeError::Decode(crate::decode::Error::BitIter(
-                crate::BitIterCloseError::TrailingBytes { first_byte: 0 },
-            ))) => {} // ok,
-            Err(e) => panic!("got incorrect error {e}"),
-            Ok(_) => panic!("accepted program with bad witness length"),
+                crate::BitIterCloseError::TrailingBytes { first_byte: 0 }
+            )))
+        ));
+
+        for (p, w, c, a, i, b) in [
+            (
+                "c9c46db8823010",
+                "deadbeef",
+                "ee2d966aeccfba7f1f1e54bc130237a6ae575db9c1132193d513aeb14b18151a",
+                "1f98ab7a78af799dc2efd3f4288a5934f288a73502b79db581eaf7342798a415",
+                "ce44dd4dfa9589ee67ad70fd1122421baf0b37b2b18d244702c93a9cf032dd17",
+                "ycRtuIIwEA==",
+            ),
+            (
+                "c100000100",
+                "",
+                "8a54101335ca2cf7e933d74cdb15f99becc4e540799ba5e2d19c00c9d7219e71",
+                "74e868bd640c250bc45522085158a9723fc7e277bb16a8d582c4012ebbb1f6f1",
+                "39b8f72bd1539de87d26673890603d6548cfc8b68571d996bdf9b1d8b557bd35",
+                "wQAAAQA=",
+            ),
+            (
+                "cd24084b6f56df77ef56df77ef56df77ef56df77ef56df77ef56df77ef56df77ef56df77860180",
+                "",
+                "abdd773fc7a503908739b4a63198416fdd470948830cb5a6516b98fe0a3bfa85",
+                "1362ee53ae75218ed51dc4bd46cdbfa585f934ac6c6c3ff787e27dce91ccd80b",
+                "251c6778129e0f12da3f2388ab30184e815e9d9456b5931e54802a6715d9ca42",
+                "zSQIS29W33fvVt9371bfd+9W33fvVt9371bfd+9W33fvVt93hgGA",
+            ),
+            (
+                "cd25086deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef4860180",
+                "",
+                "f6c678dfb180b94567a9d524e05fbc893f6905e0e3db931ff01dc2701e783d4c",
+                "212d4fa3dbe2b33db1e11bb6f4cc973be5de0896a3775387a06056483b8feb0f",
+                "7a583edcc733b6bba66998110be403ac61fab2d93fc09ba3c84ab2509b538043",
+                "zSUIberb7v3q2+796tvu/erb7v3q2+796tvu/erb7v3q2+70hgGA",
+            ),
+            (
+                "c502062410",
+                "",
+                "afe8f5f8bd3f64bfa51d2f29ffa22523604d9654c0d9862dbf2dc67ba097cbb2",
+                "15239708cb7b448cedc6a0b6401dce86ed74084056dd95831928860dd0c3ca67",
+                "9cdacb48b16e108ccbd6bcbce459a64056df285c2dc6e02dca6d13c4b1530fb0",
+                "xQIGJBA=",
+            ),
+        ] {
+            check_vec::<Core>(p, w, c, a, i, b);
+        }
+        #[cfg(feature = "elements")]
+        for (p, w, c, a, i, b) in [
+            (
+                "d36900000000000000000000003b78ce563f89a0ed9414f5aa28ad0d96d6795f9c63470702c0e28d8810",
+                "00000000000000000000003b78ce563f89a0ed9414f5aa28ad0d96d6795f9c63db868d45a0bc1d1901302bc87a871cf158e2bde2cfa645a895c1b45d68ea24c0",
+                "f3cd4537d7ebb201732203195b30b549b8dc0c2c6257b3a0d53bedb08ea02874",
+                "107fa80454ed0f2d95d7c18d307912b1497505b98de47198fee23b5018efa544",
+                "d52021c638ba742a90bead9b3055efd66091fb50bb131aa8b10eb7c13ef464d1",
+                "02kAAAAAAAAAAAAAADt4zlY/iaDtlBT1qiitDZbWeV+cY0cHAsDijYgQ",
+            ),
+            (
+                "c90920749040",
+                "",
+                "b689bdee289c8dd4e2e283358d187813363d441776cf826dafc27cc8a81ec441",
+                "3c68660a1afde7982ce4aa9d499ad382bc32f5f9ad894a5e915f76e66303a25b",
+                "85313720ee43ae0ee03f88b05e6d9e4494308c6897bdeb3e93b94559c3317484",
+                "yQkgdJBA",
+            ),
+            (
+                "c6d5f261140324b1862092689f0bf13aa4536a63908b06df33610c03e22779c06df20000000000000000000000000000000000000000000000000000000000000000e28d8c0400",
+                "e907831f80848d1069a5371b402410364bdf1c5f8307b0084c55f1ce2dca821525f66a4a85ea8b71e482a74f382d2ce5ebeee8fdb2172f477df4900d310536c0",
+                "8a9e97676b24be7797d9ee0bf32dd76bcd78028e973025f785eae8dc91c8a0da",
+                "ec97c8774cb6bfb381fdbbcc8d964380fb3a3b45779322624490d6231ae777a4",
+                "ad7c38b16b9129646dc89b52cff144de94a80e383c4983b53de65e3575abcf38",
+                "xtXyYRQDJLGGIJJonwvxOqRTamOQiwbfM2EMA+InecBt8gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4o2MBAA=",
+            ),
+        ] {
+            check_vec::<crate::jet::Elements>(p, w, c, a, i, b);
+        }
+    }
+
+    #[cfg(feature = "human_encoding")]
+    fn parse_unpruned<J: Jet>(s: &str, wit: &[(&str, Value)]) -> Arc<RedeemNode> {
+        let map = wit
+            .iter()
+            .map(|(k, v)| (Arc::from(*k), v.clone()))
+            .collect();
+        types::Context::with_context(|ctx| {
+            Forest::parse::<J>(s)
+                .unwrap()
+                .to_witness_node(&ctx, &map)
+                .unwrap()
+                .finalize_unpruned()
+                .unwrap()
+        })
+    }
+
+    #[test]
+    #[cfg(feature = "human_encoding")]
+    fn prune_sharing_and_hidden_witness() {
+        let env = CoreEnv::new();
+        let u = parse_unpruned::<Core>(
+            "main := comp (pair (pair (injl unit) unit) (pair (injr unit) unit)) \
+             (comp (pair (take (case unit unit)) (drop (case unit unit))) unit)",
+            &[],
+        );
+        assert!(!u.as_ref().is_shared_as::<MaxSharing<Redeem>>());
+        let p = u.prune(&env).unwrap();
+        let n_int = p.as_ref().post_order_iter::<InternalSharing>().count();
+        let n_max = p.as_ref().post_order_iter::<MaxSharing<Redeem>>().count();
+        assert_eq!(n_int, n_max);
+        assert!(p.as_ref().is_shared_as::<MaxSharing<Redeem>>());
+        assert_eq!(
+            p.prune(&env).unwrap().to_vec_with_witness(),
+            p.to_vec_with_witness()
+        );
+
+        let wit = [("wit1", Value::u1(0)), ("wit2", Value::u8(7))];
+        let hdr = "wit1 := witness : 1 -> 2 wit2 := witness : 1 -> 2^8 input := pair wit1 wit2 : 1 -> 2 * 2^8";
+        let tail = "(comp (pair iden iden) (comp jet_eq_8 jet_verify)) main := comp input (case skip read) : 1 -> 1";
+        for mid in [
+            "proj := drop iden skip := comp proj unit read := comp proj",
+            "skip := comp (drop iden) unit read := comp (drop iden)",
+        ] {
+            let u = parse_unpruned::<Core>(&format!("{hdr} {mid} {tail}"), &wit);
+            let p = u.prune(&env).unwrap();
+            assert_eq!(p.cmr(), u.cmr());
+            assert_eq!(
+                p.encode_with_witness(&mut vec![], &mut vec![]).unwrap().1,
+                1
+            );
+            let (pb, wb) = p.to_vec_with_witness();
+            let d = RedeemNode::decode::<_, _, Core>(BitIter::from(pb), BitIter::from(wb)).unwrap();
+            assert_eq!(d.ihr(), p.ihr());
         }
     }
 
     #[test]
-    fn shared_grandchild() {
-        // # This program repeats the node `cp2` three times; during iteration it will
-        // # be placed on the stack as part of the initial `comp` combinator, but by
-        // # the time we get to it, it will have already been yielded. Makes sure this
-        // # does not confuse the iteration logic and break the decoded program structure.
-        // id1 = iden
-        // cp2 = comp id1 id1
-        // cp3 = comp cp2 cp2
-        // main = comp cp3 cp2
-        assert_program_deserializable::<Core>(
-            &[0xc1, 0x00, 0x00, 0x01, 0x00],
-            &[],
-            "8a54101335ca2cf7e933d74cdb15f99becc4e540799ba5e2d19c00c9d7219e71",
-            "74e868bd640c250bc45522085158a9723fc7e277bb16a8d582c4012ebbb1f6f1",
-            "39b8f72bd1539de87d26673890603d6548cfc8b68571d996bdf9b1d8b557bd35",
-            "wQAAAQA=",
-        );
-    }
-
-    #[test]
-    #[rustfmt::skip]
-    fn assert_lr() {
-        // asst = assertl unit deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef
-        // input0 = pair (injl unit) unit
-        // main = comp input0 asst
-        assert_program_deserializable::<Core>(
-            &[
-                0xcd, 0x24, 0x08, 0x4b, 0x6f, 0x56, 0xdf, 0x77,
-                0xef, 0x56, 0xdf, 0x77, 0xef, 0x56, 0xdf, 0x77,
-                0xef, 0x56, 0xdf, 0x77, 0xef, 0x56, 0xdf, 0x77,
-                0xef, 0x56, 0xdf, 0x77, 0xef, 0x56, 0xdf, 0x77,
-                0xef, 0x56, 0xdf, 0x77, 0x86, 0x01, 0x80,
-            ],
-            &[],
-            "abdd773fc7a503908739b4a63198416fdd470948830cb5a6516b98fe0a3bfa85",
-            "1362ee53ae75218ed51dc4bd46cdbfa585f934ac6c6c3ff787e27dce91ccd80b",
-            "251c6778129e0f12da3f2388ab30184e815e9d9456b5931e54802a6715d9ca42",
-            "zSQIS29W33fvVt9371bfd+9W33fvVt9371bfd+9W33fvVt93hgGA",
-        );
-
-
-        // asst = assertr deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef unit
-        // input1 = pair (injr unit) unit
-        // main = comp input1 asst
-        assert_program_deserializable::<Core>(
-            &[
-                0xcd, 0x25, 0x08, 0x6d, 0xea, 0xdb, 0xee, 0xfd,
-                0xea, 0xdb, 0xee, 0xfd, 0xea, 0xdb, 0xee, 0xfd,
-                0xea, 0xdb, 0xee, 0xfd, 0xea, 0xdb, 0xee, 0xfd,
-                0xea, 0xdb, 0xee, 0xfd, 0xea, 0xdb, 0xee, 0xfd,
-                0xea, 0xdb, 0xee, 0xf4, 0x86, 0x01, 0x80,
-            ],
-            &[],
-            "f6c678dfb180b94567a9d524e05fbc893f6905e0e3db931ff01dc2701e783d4c",
-            "212d4fa3dbe2b33db1e11bb6f4cc973be5de0896a3775387a06056483b8feb0f",
-            "7a583edcc733b6bba66998110be403ac61fab2d93fc09ba3c84ab2509b538043",
-            "zSUIberb7v3q2+796tvu/erb7v3q2+796tvu/erb7v3q2+70hgGA",
-        );
-    }
-
-    #[test]
-    #[rustfmt::skip]
-    fn disconnect() {
-        // id1 = iden                 :: (2^256 * B) -> (2^256 * B)                       # cmr dbfefcfc...
-        // pr2 = pair id1 id1         :: (2^256 * B) -> ((2^256 * B) * (2^256 * B))       # cmr a62c628c...
-        // disc3 = disconnect pr2 pr2 :: B -> ((2^256 * B) * ((2^256 * B) * (2^256 * B))) # cmr d81d6f28...
-        // ut4 = unit                 :: ((2^256 * B) * ((2^256 * B) * (2^256 * B))) -> 1 # cmr 62274a89...
-        // main = comp disc3 ut4      :: B -> 1                                           # cmr a453360c...
-        assert_program_deserializable::<Core>(
-            &[0xc5, 0x02, 0x06, 0x24, 0x10],
-            &[],
-            "afe8f5f8bd3f64bfa51d2f29ffa22523604d9654c0d9862dbf2dc67ba097cbb2",
-            "15239708cb7b448cedc6a0b6401dce86ed74084056dd95831928860dd0c3ca67",
-            "9cdacb48b16e108ccbd6bcbce459a64056df285c2dc6e02dca6d13c4b1530fb0",
-            "xQIGJBA=",
-        );
-    }
-
-    #[test]
-    #[rustfmt::skip]
-    #[cfg(feature = "elements")]
-    fn disconnect2() {
-        // Program that Russell posted on IRC 2023-06-22 that tickled `Dag::right_child`
-        // bug that had been introduced that day. Probably not the most minimal test
-        // vector but might as well include it as it seems like an interesting program.
-        //
-        // # Witnesses
-        // wit1 = witness :: 1 -> 2^512
-        //
-        // # Constants
-        // const1 = word_jet 0x00000000000000000000003b78ce563f89a0ed9414f5aa28ad0d96d6795f9c63 :: 1 -> 2^256 # cmr a9e3dbca...
-        //
-        // # Program code
-        // id1 = iden                 :: (2^256 * 1) -> (2^256 * 1)     # cmr dbfefcfc...
-        // jt2 = jet_sig_all_hash     :: 1 -> 2^256                     # cmr 9902bc0f...
-        // disc3 = disconnect id1 jt2 :: 1 -> 2^512                     # cmr 6968f10e...
-        // pr4 = pair const1 disc3    :: 1 -> (2^256 * 2^512)           # cmr 378ad609...
-        // pr5 = pair pr4 wit1        :: 1 -> ((2^256 * 2^512) * 2^512) # cmr 0d51ff00...
-        // jt6 = jet_check_sig_verify :: ((2^256 * 2^512) * 2^512) -> 1 # cmr 297459d8...
-        //
-        // main = comp pr5 jt6        :: 1 -> 1                         # cmr 14a5e0cc...
-        assert_program_deserializable::<crate::jet::Elements>(
-            &[
-                0xd3, 0x69, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x3b, 0x78, 0xce,
-                0x56, 0x3f, 0x89, 0xa0, 0xed, 0x94, 0x14, 0xf5, 0xaa, 0x28, 0xad, 0x0d, 0x96, 0xd6, 0x79, 0x5f,
-                0x9c, 0x63, 0x47, 0x07, 0x02, 0xc0, 0xe2, 0x8d, 0x88, 0x10,
-            ],
-            &[
-                0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x3b, 0x78, 0xce, 0x56, 0x3f,
-                0x89, 0xa0, 0xed, 0x94, 0x14, 0xf5, 0xaa, 0x28, 0xad, 0x0d, 0x96, 0xd6, 0x79, 0x5f, 0x9c, 0x63,
-                0xdb, 0x86, 0x8d, 0x45, 0xa0, 0xbc, 0x1d, 0x19, 0x01, 0x30, 0x2b, 0xc8, 0x7a, 0x87, 0x1c, 0xf1,
-                0x58, 0xe2, 0xbd, 0xe2, 0xcf, 0xa6, 0x45, 0xa8, 0x95, 0xc1, 0xb4, 0x5d, 0x68, 0xea, 0x24, 0xc0,
-            ],
-            "f3cd4537d7ebb201732203195b30b549b8dc0c2c6257b3a0d53bedb08ea02874",
-            "107fa80454ed0f2d95d7c18d307912b1497505b98de47198fee23b5018efa544",
-            "d52021c638ba742a90bead9b3055efd66091fb50bb131aa8b10eb7c13ef464d1",
-            "02kAAAAAAAAAAAAAADt4zlY/iaDtlBT1qiitDZbWeV+cY0cHAsDijYgQ",
-        );
-    }
-
-    #[test]
-    #[rustfmt::skip]
-    #[cfg(feature = "elements")]
-    fn disconnect3() {
-        // Yet another disconnect-based program that hit a bug in our AMR computation
-        // (passing left arrow in place of right arrow to the AMR constructor.)
-        // # Program code
-        // id1 = iden                 :: (2^256 * 1) -> (2^256 * 1) # cmr dbfefcfc...
-        // ut2 = unit                 :: 1 -> 1                     # cmr 62274a89...
-        // jl3 = injl ut2             :: 1 -> 2                     # cmr bd0cce93...
-        // disc4 = disconnect id1 jl3 :: 1 -> (2^256 * 2)           # cmr 6968f10e...
-        // ut5 = unit                 :: (2^256 * 2) -> 1           # cmr 62274a89...
-        // main = comp disc4 ut5      :: 1 -> 1                     # cmr a8c9cc7a...
-        assert_program_deserializable::<crate::jet::Elements>(
-            &[0xc9, 0x09, 0x20, 0x74, 0x90, 0x40],
-            &[],
-            "b689bdee289c8dd4e2e283358d187813363d441776cf826dafc27cc8a81ec441",
-            "3c68660a1afde7982ce4aa9d499ad382bc32f5f9ad894a5e915f76e66303a25b",
-            "85313720ee43ae0ee03f88b05e6d9e4494308c6897bdeb3e93b94559c3317484",
-            "yQkgdJBA",
-        );
-    }
-
-    #[test]
-    #[cfg(feature = "elements")]
-    fn decode_schnorr() {
-        #[rustfmt::skip]
-        let schnorr0 = vec![
-            0xc6, 0xd5, 0xf2, 0x61, 0x14, 0x03, 0x24, 0xb1, 0x86, 0x20, 0x92, 0x68, 0x9f, 0x0b, 0xf1, 0x3a,
-            0xa4, 0x53, 0x6a, 0x63, 0x90, 0x8b, 0x06, 0xdf, 0x33, 0x61, 0x0c, 0x03, 0xe2, 0x27, 0x79, 0xc0,
-            0x6d, 0xf2, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0xe2, 0x8d, 0x8c, 0x04, 0x00,
-        ];
-        #[rustfmt::skip]
-        let schnorr0_wit = vec![
-            0xe9, 0x07, 0x83, 0x1f, 0x80, 0x84, 0x8d, 0x10, 0x69, 0xa5, 0x37, 0x1b, 0x40, 0x24, 0x10, 0x36,
-            0x4b, 0xdf, 0x1c, 0x5f, 0x83, 0x07, 0xb0, 0x08, 0x4c, 0x55, 0xf1, 0xce, 0x2d, 0xca, 0x82, 0x15,
-            0x25, 0xf6, 0x6a, 0x4a, 0x85, 0xea, 0x8b, 0x71, 0xe4, 0x82, 0xa7, 0x4f, 0x38, 0x2d, 0x2c, 0xe5,
-            0xeb, 0xee, 0xe8, 0xfd, 0xb2, 0x17, 0x2f, 0x47, 0x7d, 0xf4, 0x90, 0x0d, 0x31, 0x05, 0x36, 0xc0,
-        ];
-        assert_program_deserializable::<crate::jet::Elements>(
-            &schnorr0,
-            &schnorr0_wit,
-            "8a9e97676b24be7797d9ee0bf32dd76bcd78028e973025f785eae8dc91c8a0da",
-            "ec97c8774cb6bfb381fdbbcc8d964380fb3a3b45779322624490d6231ae777a4",
-            "ad7c38b16b9129646dc89b52cff144de94a80e383c4983b53de65e3575abcf38",
-            "xtXyYRQDJLGGIJJonwvxOqRTamOQiwbfM2EMA+InecBt8gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4o2MBAA=",
-        );
-    }
-
     #[cfg(all(feature = "elements", feature = "human_encoding"))]
-    fn assert_correct_pruning<JE: JetEnvironment>(
-        unpruned_prog: &str,
-        unpruned_wit: &HashMap<Arc<str>, Value>,
-        expected_pruned_prog: &str,
-        expected_pruned_wit: &HashMap<Arc<str>, Value>,
-        env: &JE,
-    ) {
-        let unpruned_program = types::Context::with_context(|ctx| {
-            Forest::parse::<JE::Jet>(unpruned_prog)
-                .expect("unpruned program should parse")
-                .to_witness_node(&ctx, unpruned_wit)
-                .expect("unpruned program should have main")
-                .finalize_unpruned()
-                .expect("unpruned program should finalize")
-        });
-        let expected_unpruned_program = types::Context::with_context(|ctx| {
-            Forest::parse::<JE::Jet>(expected_pruned_prog)
-                .expect("expected pruned program should parse")
-                .to_witness_node(&ctx, expected_pruned_wit)
-                .expect("expected pruned program should have main")
-                .finalize_unpruned()
-                .expect("expected pruned program should finalize")
-        });
-
-        let mut mac = BitMachine::for_program(&unpruned_program)
-            .expect("unpruned program has reasonable bounds");
-        let unpruned_output = mac
-            .exec(&unpruned_program, env)
-            .expect("unpruned program should run without failure");
-
-        let pruned_program = unpruned_program
-            .prune(env)
-            .expect("pruning should not fail if execution succeeded");
-        assert_eq!(
-            pruned_program.ihr(),
-            expected_unpruned_program.ihr(),
-            "pruning result differs from expected result"
-        );
-
-        let mut mac =
-            BitMachine::for_program(&pruned_program).expect("pruned program has reasonable bounds");
-        let pruned_output = mac
-            .exec(&pruned_program, env)
-            .expect("pruned program should run without failure");
-        assert_eq!(
-            unpruned_output, pruned_output,
-            "pruned program should return same output as unpruned program"
-        );
-    }
-
-    #[test]
-    #[cfg(feature = "human_encoding")]
-    fn prune_respects_ihr_sharing() {
-        // `case unit unit` is written out twice, so the program holds two
-        // pointer-distinct nodes with one IHR. The first is fed a left-tagged input
-        // and the second a right-tagged one, so each executes only one branch.
-        use crate::dag::{DagLike, InternalSharing, MaxSharing};
-        use crate::human_encoding::Forest;
-        use crate::jet::CoreEnv;
-        use std::collections::HashMap;
-
-        let s = "main := comp (pair (pair (injl unit) unit) (pair (injr unit) unit)) \
-                 (comp (pair (take (case unit unit)) (drop (case unit unit))) unit)";
-        let env = CoreEnv::new();
-        let unpruned = types::Context::with_context(|ctx| {
-            Forest::parse::<Core>(s)
-                .expect("program should parse")
-                .to_witness_node(&ctx, &HashMap::new())
-                .expect("program should have main")
-                .finalize_unpruned()
-                .expect("program should finalize")
-        });
-        assert!(
-            !unpruned.as_ref().is_shared_as::<MaxSharing<Redeem>>(),
-            "test setup is stale: the unpruned program is already maximally shared"
-        );
-
-        let pruned = unpruned.prune(&env).expect("pruning should succeed");
-
-        let by_pointer = pruned.as_ref().post_order_iter::<InternalSharing>().count();
-        let by_ihr = pruned
-            .as_ref()
-            .post_order_iter::<MaxSharing<Redeem>>()
-            .count();
-        assert_eq!(
-            by_pointer, by_ihr,
-            "pruned program has {} nodes but only {} distinct IHRs, so it kept \
-             branches that were only executed by an identical node elsewhere",
-            by_pointer, by_ihr,
-        );
-        assert!(pruned.as_ref().is_shared_as::<MaxSharing<Redeem>>());
-
-        // Compared by encoding, not IHR: the IHR is invariant under the hiding of
-        // case branches, so two differently pruned programs share one.
-        let twice = pruned.prune(&env).expect("pruning should succeed");
-        assert_eq!(
-            twice.to_vec_with_witness(),
-            pruned.to_vec_with_witness(),
-            "pruning was not idempotent, so the first pass left work undone"
-        );
-    }
-
-    #[test]
-    #[cfg(feature = "human_encoding")]
-    fn prune_drops_witness_read_only_by_hidden_branch() {
-        // Only the right branch of the case reads `wit2`. With `wit1` selecting the
-        // left branch, pruning hides the right branch, nothing else reads `wit2`, and
-        // a decoder expects no bits for it. Both branches contain `drop iden`, so the
-        // hidden branch must not constrain the types of the pruned program through it.
-        use crate::human_encoding::Forest;
-        use crate::jet::CoreEnv;
-        use std::collections::HashMap;
-
-        // `drop iden` is defined once, so both branches point at the same node.
-        let pointer_shared = r#"wit1 := witness : 1 -> 2
-wit2 := witness : 1 -> 2^8
-input := pair wit1 wit2 : 1 -> 2 * 2^8
-proj := drop iden
-skip_wit2 := comp proj unit
-read_wit2 := comp proj (comp (pair iden iden) (comp jet_eq_8 jet_verify))
-main := comp input (case skip_wit2 read_wit2) : 1 -> 1"#;
-        // `drop iden` is written out twice: two pointer-distinct nodes with one IHR.
-        let ihr_shared = r#"wit1 := witness : 1 -> 2
-wit2 := witness : 1 -> 2^8
-input := pair wit1 wit2 : 1 -> 2 * 2^8
-skip_wit2 := comp (drop iden) unit
-read_wit2 := comp (drop iden) (comp (pair iden iden) (comp jet_eq_8 jet_verify))
-main := comp input (case skip_wit2 read_wit2) : 1 -> 1"#;
-        let wit = HashMap::from([
-            (Arc::from("wit1"), Value::u1(0)),
-            (Arc::from("wit2"), Value::u8(7)),
-        ]);
-
-        for s in [pointer_shared, ihr_shared] {
-            let unpruned = types::Context::with_context(|ctx| {
-                Forest::parse::<Core>(s)
-                    .expect("program should parse")
-                    .to_witness_node(&ctx, &wit)
-                    .expect("program should have main")
-                    .finalize_unpruned()
-                    .expect("program should finalize")
-            });
-
-            let pruned = unpruned
-                .prune(&CoreEnv::new())
-                .expect("pruning should succeed");
-            assert_eq!(pruned.cmr(), unpruned.cmr());
-            let (_, witness_bits) = pruned
-                .encode_with_witness(&mut Vec::<u8>::new(), &mut Vec::<u8>::new())
-                .expect("Vec::write is infallible");
-            assert_eq!(witness_bits, 1, "only `wit1` should keep witness bits");
-
-            let (prog_bytes, witness_bytes) = pruned.to_vec_with_witness();
-            let decoded = RedeemNode::decode::<_, _, Core>(
-                BitIter::from(&prog_bytes[..]),
-                BitIter::from(&witness_bytes[..]),
+    fn prune_product_and_sum_types() {
+        use crate::{jet::Elements, jet::elements::ElementsEnv, types::Final};
+        let env = ElementsEnv::dummy();
+        let prod_src = |ty, proc| {
+            format!(
+                "wit1 := witness : 1 -> 2 wit2 := witness : 1 -> {ty} input := pair wit1 wit2 : 1 -> 2 * ({ty}) \
+                 process := {proc} : 2 * ({ty}) -> 2 main := comp input comp process jet_verify : 1 -> 1"
             )
-            .expect("pruned program should decode, so its witness holds no unread bits");
+        };
+        let sum_src = |ty, proc| {
+            format!(
+                "wit1 := witness : 1 -> {ty} input := pair wit1 unit : 1 -> ({ty}) * 1 \
+                 process := {proc} : ({ty}) * 1 -> 2 main := comp input comp process jet_verify : 1 -> 1"
+            )
+        };
+        let (p_full, s_full) = (
+            prod_src(
+                "2^64 * 2^64",
+                "case (drop take jet_is_zero_64) (drop drop jet_is_zero_64)",
+            ),
+            sum_src(
+                "2^64 + 2^64",
+                "case (take jet_is_zero_64) (take jet_is_zero_64)",
+            ),
+        );
+        let z = Value::u64(0);
+        let zz = Value::product(z.clone(), z.clone());
+        for (src, sw, exp, ew) in [
+            (
+                &p_full,
+                vec![("wit1", Value::u1(0)), ("wit2", zz.clone())],
+                prod_src(
+                    "2^64 * 1",
+                    "assertl (drop take jet_is_zero_64) #{drop drop jet_is_zero_64}",
+                ),
+                vec![
+                    ("wit1", Value::u1(0)),
+                    ("wit2", Value::product(z.clone(), Value::unit())),
+                ],
+            ),
+            (
+                &p_full,
+                vec![("wit1", Value::u1(1)), ("wit2", zz)],
+                prod_src(
+                    "1 * 2^64",
+                    "assertr #{drop take jet_is_zero_64} (drop drop jet_is_zero_64)",
+                ),
+                vec![
+                    ("wit1", Value::u1(1)),
+                    ("wit2", Value::product(Value::unit(), z.clone())),
+                ],
+            ),
+            (
+                &s_full,
+                vec![("wit1", Value::left(z.clone(), Final::u64()))],
+                sum_src(
+                    "2^64 + 1",
+                    "assertl (take jet_is_zero_64) #{take jet_is_zero_64}",
+                ),
+                vec![("wit1", Value::left(z.clone(), Final::unit()))],
+            ),
+            (
+                &s_full,
+                vec![("wit1", Value::right(Final::unit(), z.clone()))],
+                sum_src(
+                    "1 + 2^64",
+                    "assertr #{take jet_is_zero_64} (take jet_is_zero_64)",
+                ),
+                vec![("wit1", Value::right(Final::unit(), z))],
+            ),
+        ] {
+            let (u, e) = (
+                parse_unpruned::<Elements>(src, &sw),
+                parse_unpruned::<Elements>(&exp, &ew),
+            );
+            let o1 = BitMachine::for_program(&u).unwrap().exec(&u, &env).unwrap();
+            let p = u.prune(&env).unwrap();
+            assert_eq!(p.ihr(), e.ihr());
             assert_eq!(
-                decoded.ihr(),
-                pruned.ihr(),
-                "a decoder should infer the same types as pruning did"
+                o1,
+                BitMachine::for_program(&p).unwrap().exec(&p, &env).unwrap()
             );
         }
     }
 
     #[test]
-    #[cfg(all(feature = "elements", feature = "human_encoding"))]
-    fn prune() {
-        use crate::jet::elements::ElementsEnv;
-
-        let env = crate::jet::elements::ElementsEnv::dummy();
-
-        /*
-         * 1) Prune a product type / value
-         */
-        let unpruned_prog = r#"wit1 := witness : 1 -> 2
-wit2 := witness : 1 -> 2^64 * 2^64
-input := pair wit1 wit2 : 1 -> 2 * (2^64 * 2^64)
-process := case (drop take jet_is_zero_64) (drop drop jet_is_zero_64) : 2 * (2^64 * 2^64) -> 2
-main := comp input comp process jet_verify : 1 -> 1"#;
-
-        // 1.1) Prune right
-        let unpruned_wit = HashMap::from([
-            (Arc::from("wit1"), Value::u1(0)),
-            (
-                Arc::from("wit2"),
-                Value::product(Value::u64(0), Value::u64(0)),
-            ),
-        ]);
-        let pruned_prog = r#"wit1 := witness : 1 -> 2
-wit2 := witness : 1 -> 2^64 * 1 -- right component was pruned
-input := pair wit1 wit2 : 1 -> 2 * (2^64 * 1)
-process := assertl (drop take jet_is_zero_64) #{drop drop jet_is_zero_64} : 2 * (2^64 * 1) -> 2 -- case became assertl
-main := comp input comp process jet_verify : 1 -> 1"#;
-        let pruned_wit = HashMap::from([
-            (Arc::from("wit1"), Value::u1(0)),
-            (
-                Arc::from("wit2"),
-                Value::product(Value::u64(0), Value::unit()),
-            ),
-        ]);
-        assert_correct_pruning::<ElementsEnv<elements::Transaction>>(
-            unpruned_prog,
-            &unpruned_wit,
-            pruned_prog,
-            &pruned_wit,
-            &env,
-        );
-
-        // 1.2) Prune left
-        let unpruned_wit = HashMap::from([
-            (Arc::from("wit1"), Value::u1(1)),
-            (
-                Arc::from("wit2"),
-                Value::product(Value::u64(0), Value::u64(0)),
-            ),
-        ]);
-        let pruned_prog = r#"wit1 := witness : 1 -> 2
-wit2 := witness : 1 -> 1 * 2^64 -- left component was pruned
-input := pair wit1 wit2 : 1 -> 2 * (1 * 2^64)
-process := assertr #{drop take jet_is_zero_64} (drop drop jet_is_zero_64) : 2 * (1 * 2^64) -> 2 -- case became assertr
-main := comp input comp process jet_verify : 1 -> 1"#;
-        let pruned_wit = HashMap::from([
-            (Arc::from("wit1"), Value::u1(1)),
-            (
-                Arc::from("wit2"),
-                Value::product(Value::unit(), Value::u64(0)),
-            ),
-        ]);
-        assert_correct_pruning::<ElementsEnv<elements::Transaction>>(
-            unpruned_prog,
-            &unpruned_wit,
-            pruned_prog,
-            &pruned_wit,
-            &env,
-        );
-
-        /*
-         * 1) Prune a sum type / value
-         */
-        let prune_sum = r#"wit1 := witness : 1 -> 2^64 + 2^64
-input := pair wit1 unit : 1 -> (2^64 + 2^64) * 1
-process := case (take jet_is_zero_64) (take jet_is_zero_64) : (2^64 + 2^64) * 1 -> 2
-main := comp input comp process jet_verify : 1 -> 1"#;
-
-        // 1.1) Prune right
-        let unpruned_wit =
-            HashMap::from([(Arc::from("wit1"), Value::left(Value::u64(0), Final::u64()))]);
-        let pruned_prog = r#"wit1 := witness : 1 -> 2^64 + 1 -- right sub type became unit
-input := pair wit1 unit : 1 -> (2^64 + 1) * 1
-process := assertl (take jet_is_zero_64) #{take jet_is_zero_64} : (2^64 + 1) * 1 -> 2 -- case became assertl
-main := comp input comp process jet_verify : 1 -> 1"#;
-        let pruned_wit =
-            HashMap::from([(Arc::from("wit1"), Value::left(Value::u64(0), Final::unit()))]);
-        assert_correct_pruning::<ElementsEnv<elements::Transaction>>(
-            prune_sum,
-            &unpruned_wit,
-            pruned_prog,
-            &pruned_wit,
-            &env,
-        );
-
-        // 1.2) Prune left
-        let unpruned_wit = HashMap::from([(
-            Arc::from("wit1"),
-            Value::right(Final::unit(), Value::u64(0)),
-        )]);
-        let pruned_prog = r#"wit1 := witness : 1 -> 1 + 2^64 -- left sub type became unit
-input := pair wit1 unit : 1 -> (1 + 2^64) * 1
-process := assertr #{take jet_is_zero_64} (take jet_is_zero_64) : (1 + 2^64) * 1 -> 2 -- case became assertr
-main := comp input comp process jet_verify : 1 -> 1"#;
-        let pruned_wit = HashMap::from([(
-            Arc::from("wit1"),
-            Value::right(Final::unit(), Value::u64(0)),
-        )]);
-        assert_correct_pruning::<ElementsEnv<elements::Transaction>>(
-            prune_sum,
-            &unpruned_wit,
-            pruned_prog,
-            &pruned_wit,
-            &env,
-        );
-    }
-
-    /// Prunes `unpruned` and checks the encoding of the result as consensus does.
-    fn prune_and_check_encoding(unpruned: &RedeemNode) {
-        use crate::jet::CoreEnv;
-
-        let env = CoreEnv::new();
-        let pruned = unpruned.prune(&env).expect("pruning should succeed");
-        assert_eq!(pruned.cmr(), unpruned.cmr());
-        let (prog_bytes, witness_bytes) = pruned.to_vec_with_witness();
-        let decoded = RedeemNode::decode::<_, _, Core>(
-            BitIter::from(&prog_bytes[..]),
-            BitIter::from(&witness_bytes[..]),
-        )
-        .expect("pruned program should decode");
-        BitMachine::for_program(&decoded)
-            .expect("pruned program has reasonable bounds")
-            .exec(&decoded, &env)
-            .expect("decoded program should not reach a pruned branch");
-    }
-
-    #[test]
-    fn prune_merges_nodes_with_equal_ihrs() {
-        // `p1` and `p2` have one IHR, which does not cover the types inside them. Their
-        // case nodes have different types, and so different IHRs, and one only takes its
-        // left branch and the other only its right. An encoding has a single node for
-        // `p1` and `p2`, so its case node must keep both branches.
-        use crate::node::CoreConstructible;
-
-        type ArcNode<'brand> = Arc<ConstructNode<'brand>>;
-
-        let unpruned = types::Context::with_context(|ctx| {
-            let unit = || ArcNode::unit(&ctx);
-            let iden = || ArcNode::iden(&ctx);
-            let g1 = ArcNode::injl(&unit());
-            let g2 = ArcNode::injl(&unit());
-            let p1 = ArcNode::comp(
-                &ArcNode::pair(&iden(), &g1).unwrap(),
-                &ArcNode::case(&unit(), &unit()).unwrap(),
-            )
-            .unwrap();
-            let p2 = ArcNode::comp(
-                &ArcNode::pair(&iden(), &g2).unwrap(),
-                &ArcNode::case(&unit(), &unit()).unwrap(),
-            )
-            .unwrap();
-            // A branch which never runs makes the type of `g1` 2 -> 1 + 2.
-            let verify = ArcNode::jet(&ctx, &Core::Verify);
-            let pins_g1 = ArcNode::comp(
-                &g1,
-                &ArcNode::comp(
-                    &ArcNode::pair(&iden(), &iden()).unwrap(),
-                    &ArcNode::case(&unit(), &ArcNode::take(&verify)).unwrap(),
-                )
-                .unwrap(),
-            )
-            .unwrap();
-            ArcNode::comp(
-                &ArcNode::pair(
-                    &ArcNode::pair(
-                        &ArcNode::comp(&ArcNode::injl(&unit()), &p1).unwrap(),
-                        &ArcNode::comp(&ArcNode::injr(&unit()), &p2).unwrap(),
-                    )
-                    .unwrap(),
-                    &ArcNode::comp(&ArcNode::injl(&unit()), &pins_g1).unwrap(),
-                )
-                .unwrap(),
-                &unit(),
-            )
-            .unwrap()
-            .finalize_unpruned()
-            .expect("program should finalize")
-        });
-        prune_and_check_encoding(&unpruned);
-    }
-
-    #[test]
-    fn prune_nodes_with_equal_ihrs_and_different_children() {
-        // `p1` and `p2` have one IHR, but their children differ in type, because `a1`
-        // is also used where its target type must be 1 + 2. Pruning must keep and
-        // build the same one of them.
-        use crate::node::CoreConstructible;
-
-        type ArcNode<'brand> = Arc<ConstructNode<'brand>>;
-
-        let unpruned = types::Context::with_context(|ctx| {
-            let unit = || ArcNode::unit(&ctx);
-            let iden = || ArcNode::iden(&ctx);
-            let a1 = ArcNode::injl(&unit());
-            let p1 = ArcNode::comp(&a1, &unit()).unwrap();
-            let a2 = ArcNode::injl(&unit());
-            let p2 = ArcNode::comp(&a2, &unit()).unwrap();
-            // A branch which never runs makes the target type of `a1` 1 + 2.
-            let verify = ArcNode::jet(&ctx, &Core::Verify);
-            let pins_a1 = ArcNode::comp(
-                &a1,
-                &ArcNode::comp(
-                    &ArcNode::pair(&iden(), &iden()).unwrap(),
-                    &ArcNode::case(&unit(), &ArcNode::take(&verify)).unwrap(),
-                )
-                .unwrap(),
-            )
-            .unwrap();
-            ArcNode::comp(
-                &ArcNode::pair(&ArcNode::pair(&p1, &p2).unwrap(), &pins_a1).unwrap(),
-                &unit(),
-            )
-            .unwrap()
-            .finalize_unpruned()
-            .expect("program should finalize")
-        });
-        prune_and_check_encoding(&unpruned);
-    }
-
-    #[test]
-    fn prune_case_and_assertion_with_equal_ihrs() {
-        // A case node and an assertion with one IHR, in either order. Pruning must
-        // keep and build the same one of them.
-        use crate::node::CoreConstructible;
-
-        type ArcNode<'brand> = Arc<ConstructNode<'brand>>;
-
-        for case_first in [true, false] {
-            let unpruned = types::Context::with_context(|ctx| {
-                let unit = || ArcNode::unit(&ctx);
-                let input = ArcNode::pair(&ArcNode::injl(&unit()), &unit()).unwrap();
-                let take_unit = ArcNode::take(&unit());
-                let case =
-                    ArcNode::comp(&input, &ArcNode::case(&unit(), &take_unit).unwrap()).unwrap();
-                let assertl =
-                    ArcNode::comp(&input, &ArcNode::assertl(&unit(), take_unit.cmr()).unwrap())
-                        .unwrap();
-                let (first, second) = if case_first {
-                    (case, assertl)
-                } else {
-                    (assertl, case)
-                };
-                ArcNode::comp(&ArcNode::pair(&first, &second).unwrap(), &unit())
-                    .unwrap()
-                    .finalize_unpruned()
-                    .expect("program should finalize")
-            });
-            prune_and_check_encoding(&unpruned);
-        }
-    }
-
-    #[test]
-    fn prune_fails_rather_than_return_a_rejected_program() {
-        // A tracker which says that no right branch was taken makes pruning hide the
-        // right branch of a case node which takes it. Pruning must fail rather than
-        // return a program which consensus rejects.
+    fn prune_ihr_edge_cases_and_non_program() {
         use crate::bit_machine::{ExecTracker, FrameIter, NodeOutput};
-        use crate::jet::CoreEnv;
-        use crate::node::CoreConstructible;
+        type N<'b> = Arc<ConstructNode<'b>>;
+        let env = CoreEnv::new();
+        let check = |u: &RedeemNode| {
+            let p = u.prune(&env).unwrap();
+            assert_eq!(p.cmr(), u.cmr());
+            let (pb, wb) = p.to_vec_with_witness();
+            let d = RedeemNode::decode::<_, _, Core>(BitIter::from(pb), BitIter::from(wb)).unwrap();
+            BitMachine::for_program(&d).unwrap().exec(&d, &env).unwrap();
+        };
+        fn comp<'b>(a: &N<'b>, b: &N<'b>) -> N<'b> {
+            N::comp(a, b).unwrap()
+        }
+        fn pair<'b>(a: &N<'b>, b: &N<'b>) -> N<'b> {
+            N::pair(a, b).unwrap()
+        }
+        fn case<'b>(a: &N<'b>, b: &N<'b>) -> N<'b> {
+            N::case(a, b).unwrap()
+        }
+        fn build(f: for<'b> fn(&types::Context<'b>) -> N<'b>) -> Arc<RedeemNode> {
+            types::Context::with_context(|ctx| f(&ctx).finalize_unpruned().unwrap())
+        }
+        fn pin<'b>(ctx: &types::Context<'b>, node: &N<'b>) -> N<'b> {
+            let (u, id) = (N::unit(ctx), N::iden(ctx));
+            let body = N::case(&u, &N::take(&N::jet(ctx, &Core::Verify))).unwrap();
+            N::comp(node, &N::comp(&N::pair(&id, &id).unwrap(), &body).unwrap()).unwrap()
+        }
 
-        struct NoRightBranches(SetTracker);
+        // Equal IHRs with differing case branch coverage
+        check(&build(|ctx| {
+            let u = || N::unit(ctx);
+            let (g1, g2) = (N::injl(&u()), N::injl(&u()));
+            let mk = |g| comp(&pair(&N::iden(ctx), g), &case(&u(), &u()));
+            let b = pair(
+                &comp(&N::injl(&u()), &mk(&g1)),
+                &comp(&N::injr(&u()), &mk(&g2)),
+            );
+            comp(&pair(&b, &comp(&N::injl(&u()), &pin(ctx, &g1))), &u())
+        }));
 
-        impl ExecTracker for NoRightBranches {
-            fn visit_node(&mut self, node: &RedeemNode, input: FrameIter, output: NodeOutput) {
-                self.0.visit_node(node, input, output)
+        // Equal IHRs with differently typed children
+        check(&build(|ctx| {
+            let u = || N::unit(ctx);
+            let (a1, a2) = (N::injl(&u()), N::injl(&u()));
+            let p = pair(&comp(&a1, &u()), &comp(&a2, &u()));
+            comp(&pair(&p, &pin(ctx, &a1)), &u())
+        }));
+
+        // Case and assertion sharing one IHR in both orders
+        for case_first in [true, false] {
+            let p = types::Context::with_context(|ctx| {
+                let u = || N::unit(&ctx);
+                let inp = pair(&N::injl(&u()), &u());
+                let tu = N::take(&u());
+                let c = comp(&inp, &case(&u(), &tu));
+                let a = comp(&inp, &N::assertl(&u(), tu.cmr()).unwrap());
+                let both = if case_first {
+                    pair(&c, &a)
+                } else {
+                    pair(&a, &c)
+                };
+                comp(&both, &u()).finalize_unpruned().unwrap()
+            });
+            check(&p);
+        }
+
+        // Tracker omitting an executed branch must fail rather than return an invalid program
+        struct NoRight(SetTracker);
+        impl ExecTracker for NoRight {
+            fn visit_node(&mut self, n: &RedeemNode, i: FrameIter, o: NodeOutput) {
+                self.0.visit_node(n, i, o);
             }
         }
-
-        impl PruneTracker for NoRightBranches {
+        impl PruneTracker for NoRight {
             fn contains_left(&self, _: Ihr) -> bool {
                 true
             }
-
             fn contains_right(&self, _: Ihr) -> bool {
                 false
             }
         }
-
-        type ArcNode<'brand> = Arc<ConstructNode<'brand>>;
-
-        let unpruned = types::Context::with_context(|ctx| {
-            let unit = || ArcNode::unit(&ctx);
-            ArcNode::comp(
-                &ArcNode::pair(&ArcNode::injr(&unit()), &unit()).unwrap(),
-                &ArcNode::case(&unit(), &unit()).unwrap(),
+        let u = build(|ctx| {
+            comp(
+                &pair(&N::injr(&N::unit(ctx)), &N::unit(ctx)),
+                &case(&N::unit(ctx), &N::unit(ctx)),
             )
-            .unwrap()
-            .finalize_unpruned()
-            .expect("program should finalize")
         });
-        let mut tracker = NoRightBranches(SetTracker::default());
         assert!(matches!(
-            unpruned.prune_with_tracker(&CoreEnv::new(), &mut tracker),
+            u.prune_with_tracker(&env, &mut NoRight(SetTracker::default())),
             Err(ExecutionError::PruningFailed)
         ));
-    }
 
-    #[test]
-    fn prune_expression_which_is_not_a_program() {
-        // Pruning keeps the type of an expression which is not 1 -> 1.
-        use crate::jet::CoreEnv;
-        use crate::node::CoreConstructible;
-
-        let unpruned = types::Context::with_context(|ctx| {
-            Arc::<ConstructNode>::injl(&Arc::<ConstructNode>::unit(&ctx))
-                .finalize_unpruned()
-                .expect("expression should finalize")
-        });
-        let pruned = unpruned
-            .prune(&CoreEnv::new())
-            .expect("pruning should succeed");
-        assert_eq!(pruned.arrow().source, unpruned.arrow().source);
-        assert_eq!(pruned.arrow().target, unpruned.arrow().target);
+        // Non-program expression keeps its arrow
+        let expr = build(|ctx| N::injl(&N::unit(ctx)));
+        let pruned = expr.prune(&env).unwrap();
+        assert_eq!(pruned.arrow(), expr.arrow());
     }
 }

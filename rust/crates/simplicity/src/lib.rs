@@ -111,46 +111,6 @@ pub fn leaf_version() -> elements::taproot::LeafVersion {
     elements::taproot::LeafVersion::from_u8(0xbe).expect("constant leaf version")
 }
 
-macro_rules! define_error {
-    (
-        $(#[doc = $doc:literal])*
-        pub enum $name:ident {
-            $(
-                $(#[doc = $vdoc:literal])*
-                $(#[cfg($cfg:meta)])*
-                $variant:ident($ty:ty),
-            )*
-            $(; $(#[doc = $udoc:literal])* $uvar:ident = $umsg:literal, )*
-        }
-    ) => {
-        $(#[doc = $doc])*
-        #[non_exhaustive]
-        #[derive(Debug)]
-        pub enum $name {
-            $( $(#[doc = $vdoc])* $(#[cfg($cfg)])* $variant($ty), )*
-            $( $(#[doc = $udoc])* $uvar, )*
-        }
-
-        impl fmt::Display for $name {
-            fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-                match self {
-                    $( $(#[cfg($cfg)])* Self::$variant(e) => fmt::Display::fmt(e, f), )*
-                    $( Self::$uvar => f.write_str($umsg), )*
-                }
-            }
-        }
-
-        impl std::error::Error for $name {
-            fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-                match self {
-                    $( $(#[cfg($cfg)])* Self::$variant(e) => Some(e), )*
-                    $( Self::$uvar => None, )*
-                }
-            }
-        }
-    };
-}
-
 #[cfg(feature = "bitcoin")]
 define_error! {
     /// Failure to validate a transaction spend.
@@ -160,25 +120,18 @@ define_error! {
         ;
         /// The program does not commit to the supplied tapleaf.
         ScriptCmrMismatch = "program commitment differs from tapleaf",
-        ;
         /// The program is not a well-typed, canonically shared unit-to-unit expression.
         InvalidProgram = "invalid spend program",
-        ;
         /// The input index, UTXOs or taproot path are invalid.
         InvalidEnvironment = "invalid transaction environment",
-        ;
         /// The program requires more cells than consensus permits.
         ExecMemory = "program exceeds the consensus memory limit",
-        ;
         /// The program exceeds the available weight budget.
         ExecBudget = "program cost exceeds the spend budget",
-        ;
         /// The program cost must strictly exceed the minimum.
         Overweight = "program cost does not exceed the minimum",
-        ;
         /// At least one live node or case branch was never executed.
         AntiDos = "incomplete branch coverage",
-        ;
         /// The evaluator could not compute the required bounds.
         InvalidWorkspace = "invalid admission workspace or word size",
     }
@@ -234,7 +187,7 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
-            Error::InvalidJetName(s) => write!(f, "unknown jet `{}`", s),
+            Error::InvalidJetName(s) => write!(f, "unknown jet `{s}`"),
         }
     }
 }

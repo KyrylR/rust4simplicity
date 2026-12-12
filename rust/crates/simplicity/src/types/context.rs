@@ -10,7 +10,7 @@ use std::{fmt, mem};
 
 use ghost_cell::GhostToken;
 
-use crate::dag::{Dag, DagLike};
+use crate::dag::Dag;
 use crate::jet::Jet;
 
 use super::{Bound, CompleteBound, Error, Final, Incomplete, Type};
@@ -203,20 +203,15 @@ impl<'brand> BoundRef<'brand> {
     }
 }
 
-impl<'brand> DagLike for (&'_ Context<'brand>, BoundRef<'brand>) {
-    type Node = BoundRef<'brand>;
-    fn data(&self) -> &BoundRef<'brand> {
-        &self.1
+impl_dag_like!(impl ['brand] (&'_ Context<'brand>, BoundRef<'brand>) => BoundRef<'brand> {
+    self => &self.1;
+    let lock = self.0.lock();
+    let root = lock.find(self.1.index);
+    match lock.children(root) {
+        None => Dag::Nullary,
+        Some((l, r)) => Dag::Binary((self.0, BoundRef::new(l)), (self.0, BoundRef::new(r))),
     }
-    fn as_dag_node(&self) -> Dag<Self> {
-        let lock = self.0.lock();
-        let root = lock.find(self.1.index);
-        match lock.children(root) {
-            None => Dag::Nullary,
-            Some((l, r)) => Dag::Binary((self.0, BoundRef::new(l)), (self.0, BoundRef::new(r))),
-        }
-    }
-}
+});
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Hash)]
 pub struct OccursCheckId<'brand> {

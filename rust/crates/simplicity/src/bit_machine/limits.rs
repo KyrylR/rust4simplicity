@@ -50,30 +50,20 @@ impl fmt::Display for LimitError {
 impl error::Error for LimitError {}
 
 impl LimitError {
-    fn check_max_cells(got: usize, bound: &'static str) -> Result<(), Self> {
-        (got <= MAX_CELLS)
-            .then_some(())
-            .ok_or(Self::MaxCellsExceeded {
-                got,
-                max: MAX_CELLS,
-                bound,
-            })
-    }
-
-    fn check_max_frames(got: usize, bound: &'static str) -> Result<(), Self> {
-        (got <= MAX_FRAMES)
-            .then_some(())
-            .ok_or(Self::MaxFramesExceeded {
-                got,
-                max: MAX_FRAMES,
-                bound,
-            })
+    fn check(got: usize, max: usize, bound: &'static str, cells: bool) -> Result<(), Self> {
+        (got <= max).then_some(()).ok_or(if cells {
+            Self::MaxCellsExceeded { got, max, bound }
+        } else {
+            Self::MaxFramesExceeded { got, max, bound }
+        })
     }
 
     pub(super) fn check_program(program: &crate::RedeemNode) -> Result<(), Self> {
-        let src = program.arrow().source.bit_width();
-        let tgt = program.arrow().target.bit_width();
-        let b = program.bounds();
+        let (src, tgt, b) = (
+            program.arrow().source.bit_width(),
+            program.arrow().target.bit_width(),
+            program.bounds(),
+        );
         let io = src.saturating_add(tgt);
         for (got, bound) in [
             (src, "source type width"),
@@ -85,7 +75,7 @@ impl LimitError {
                 "source + target type widths + extra cells",
             ),
         ] {
-            Self::check_max_cells(got, bound)?;
+            Self::check(got, MAX_CELLS, bound, true)?;
         }
         for (got, bound) in [
             (b.extra_frames, "extra frames"),
@@ -95,46 +85,33 @@ impl LimitError {
                 "extra frames + fixed overhead",
             ),
         ] {
-            Self::check_max_frames(got, bound)?;
+            Self::check(got, MAX_FRAMES, bound, false)?;
         }
         Ok(())
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
+#[test]
+fn limit_overflow_and_frame_checks() {
     use crate::{Cost, NodeBounds};
-
-    #[test]
-    fn u1_width_prices_do_not_wrap() {
-        assert_eq!(Cost::of_type(usize::MAX), Cost::from_milliweight(u32::MAX));
-        assert!(!NodeBounds::iden(usize::MAX).cost.is_consensus_valid());
+    assert_eq!(Cost::of_type(usize::MAX), Cost::from_milliweight(u32::MAX));
+    assert!(!NodeBounds::iden(usize::MAX).cost.is_consensus_valid());
+    let (unit, large) = (NodeBounds::unit(), NodeBounds::witness(usize::MAX));
+    for b in [
+        NodeBounds::comp(large, unit, 1),
+        NodeBounds::disconnect(large, unit, 1, usize::MAX, 1),
+    ] {
+        assert!(LimitError::check(b.extra_cells, MAX_CELLS, "intermediate", true).is_err());
+        assert!(!b.cost.is_consensus_valid());
     }
-
-    #[test]
-    fn u2_comp_and_disconnect_propagate_overflow() {
-        let unit = NodeBounds::unit();
-        let large = NodeBounds::witness(usize::MAX);
-        for bound in [
-            NodeBounds::comp(large, unit, 1),
-            NodeBounds::disconnect(large, unit, 1, usize::MAX, 1),
-        ] {
-            assert!(LimitError::check_max_cells(bound.extra_cells, "intermediate").is_err());
-            assert!(!bound.cost.is_consensus_valid());
-        }
-    }
-
-    #[test]
-    fn u3_reports_frame_limit() {
-        assert!(matches!(
-            LimitError::check_max_frames(usize::MAX, "frames"),
-            Err(LimitError::MaxFramesExceeded {
-                got: usize::MAX,
-                max: MAX_FRAMES,
-                ..
-            })
-        ));
-        assert!(LimitError::check_max_frames(MAX_FRAMES, "frames").is_ok());
-    }
+    assert!(matches!(
+        LimitError::check(usize::MAX, MAX_FRAMES, "frames", false),
+        Err(LimitError::MaxFramesExceeded {
+            got: usize::MAX,
+            max: MAX_FRAMES,
+            ..
+        })
+    ));
+    assert!(LimitError::check(MAX_FRAMES, MAX_FRAMES, "frames", false).is_ok());
 }

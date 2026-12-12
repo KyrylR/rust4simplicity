@@ -5,7 +5,7 @@
 //! Simplicity processes data in terms of [`Value`]s,
 //! i.e., inputs, intermediate results and outputs.
 
-use crate::dag::{Dag, DagLike};
+use crate::dag::Dag;
 use crate::types::Final;
 use crate::{BitCollector, BitIter, EarlyEndOfStreamError};
 
@@ -35,52 +35,30 @@ pub struct ValueRef<'v> {
     ty: &'v Arc<Final>,
 }
 
-impl PartialEq for Value {
-    fn eq(&self, other: &Self) -> bool {
-        self.ty == other.ty && self.raw_byte_iter().eq(other.raw_byte_iter())
-    }
-}
-impl Eq for Value {}
-
-impl PartialOrd for Value {
-    fn partial_cmp(&self, other: &Self) -> Option<cmp::Ordering> {
-        Some(self.cmp(other))
-    }
-}
-impl Ord for Value {
-    fn cmp(&self, other: &Self) -> cmp::Ordering {
-        self.ty
-            .cmp(&other.ty)
-            .then_with(|| self.raw_byte_iter().cmp(other.raw_byte_iter()))
-    }
-}
-
-impl Hash for Value {
-    fn hash<H: core::hash::Hasher>(&self, h: &mut H) {
+impl_ord_by!(
+    Value,
+    |a, b| eq: a.ty == b.ty && a.raw_byte_iter().eq(b.raw_byte_iter()),
+    cmp: a.ty.cmp(&b.ty).then_with(|| a.raw_byte_iter().cmp(b.raw_byte_iter())),
+    hash: |s, h| {
         b"Simplicity\x1fValue".hash(h);
-        self.ty.hash(h);
-        for val in self.raw_byte_iter() {
+        s.ty.hash(h);
+        for val in s.raw_byte_iter() {
             val.hash(h);
         }
     }
-}
+);
 
-impl DagLike for ValueRef<'_> {
-    type Node = Self;
-    fn data(&self) -> &Self {
-        self
+impl_dag_like!(impl [] ValueRef<'_> => Self {
+    self => self;
+    if let Some((l, r)) = self.as_product() {
+        Dag::Binary(l, r)
+    } else if let Some(c) = self.as_left().or_else(|| self.as_right()) {
+        Dag::Unary(c)
+    } else {
+        assert!(self.ty.is_unit());
+        Dag::Nullary
     }
-    fn as_dag_node(&self) -> Dag<Self> {
-        if let Some((left, right)) = self.as_product() {
-            Dag::Binary(left, right)
-        } else if let Some(child) = self.as_left().or_else(|| self.as_right()) {
-            Dag::Unary(child)
-        } else {
-            assert!(self.ty.is_unit());
-            Dag::Nullary
-        }
-    }
-}
+});
 
 impl<'v> ValueRef<'v> {
     fn sub(&self, delta: usize, ty: &'v Arc<Final>) -> Self {
@@ -138,10 +116,6 @@ impl<'v> ValueRef<'v> {
     }
 
     /// Yields an iterator over the "raw bytes" of the value.
-    ///
-    /// The returned bytes match the padded bit-encoding of the value. You
-    /// may wish to call [`Self::iter_padded`] instead to obtain the bits,
-    /// but this method is more efficient in some contexts.
     pub fn raw_byte_iter(&self) -> RawByteIter<'v> {
         RawByteIter {
             value: *self,
@@ -170,12 +144,12 @@ pub struct RawByteIter<'v> {
 impl Iterator for RawByteIter<'_> {
     type Item = u8;
     fn next(&mut self) -> Option<Self::Item> {
-        let remaining = self
+        let rem = self
             .value
             .ty
             .bit_width()
             .saturating_sub(8 * self.yielded_bytes);
-        if remaining == 0 {
+        if rem == 0 {
             return None;
         }
         let idx = self.value.bit_offset / 8 + self.yielded_bytes;
@@ -188,7 +162,7 @@ impl Iterator for RawByteIter<'_> {
             let lo = self.value.inner.get(idx + 1).copied().unwrap_or(0);
             (hi << shift) | (lo >> (8 - shift))
         };
-        Some(byte & (0xff << 8usize.saturating_sub(remaining)))
+        Some(byte & (0xff << 8usize.saturating_sub(rem)))
     }
 }
 
@@ -205,8 +179,7 @@ impl Iterator for PreOrderIter<'_> {
 
 /// Right-shift a value by one bit, inserting `new_bit` at the front.
 fn right_shift_1(inner: &Arc<[u8]>, bit_offset: usize, new_bit: bool) -> (Arc<[u8]>, usize) {
-    if bit_offset > 0 {
-        let off = bit_offset - 1;
+    if let Some(off) = bit_offset.checked_sub(1) {
         let mask = 0x80u8 >> (off % 8);
         if (inner[off / 8] & mask != 0) == new_bit {
             return (Arc::clone(inner), off);
@@ -245,7 +218,6 @@ fn product(
             let mut buf = vec![0; width.div_ceil(8)];
             for (span, dst, len) in [(left, 0, l), (right, l, r)] {
                 if let Some((d, o)) = span {
-                    // Standalone values can exceed the machine's 32-bit offsets.
                     for i in 0..len {
                         let bit = (d[(o + i) / 8] >> (7 - (o + i) % 8)) & 1;
                         buf[(dst + i) / 8] |= bit << (7 - (dst + i) % 8);
@@ -365,8 +337,6 @@ impl Value {
     }
 
     /// Constructs a `Ctx8` from raw parts.
-    ///
-    /// You may want to obtain a hash engine and call [`Self::ctx8_from_hash_engine`] instead.
     pub fn ctx8(
         midstate: [u8; 32],
         bytes_hashed: u64,
@@ -487,9 +457,6 @@ impl Value {
         Self::materialize(ty, None, || bits.next()).ok_or(EarlyEndOfStreamError)
     }
 
-    // Follow only selected arms, reading tags from an existing value during
-    // projection or from the compact stream during decoding. The consensus
-    // witness limit applies to program decoding, not standalone values.
     fn materialize(
         ty: &Final,
         source: Option<ValueRef<'_>>,
@@ -502,7 +469,6 @@ impl Value {
         let mut stack = vec![(ty, source, 0usize)];
         let mut empty = std::collections::HashSet::new();
         while let Some((t, value, offset)) = stack.pop() {
-            // Projection must still check the shape of a different source type.
             let (t, value) = match (t.type_skip(), value) {
                 (Some(skip), None) => (skip.as_ref(), None),
                 (Some(skip), Some(v)) if v.ty.as_ref() == t => {
@@ -510,11 +476,9 @@ impl Value {
                 }
                 _ => (t, value),
             };
-            if t.is_unit() {
-                continue;
-            }
-            // A shared product of units may contain exponentially many leaves.
-            if t.is_empty() && value.is_none_or(|v| !empty.insert((v.ty.tmr(), t.tmr()))) {
+            if t.is_unit()
+                || (t.is_empty() && value.is_none_or(|v| !empty.insert((v.ty.tmr(), t.tmr()))))
+            {
                 continue;
             }
             if let Some((left, right)) = t.as_product() {
@@ -525,8 +489,10 @@ impl Value {
                         (Some(a), Some(b))
                     }
                 };
-                stack.push((right, b, offset.checked_add(left.bit_width())?));
-                stack.push((left, a, offset));
+                stack.extend([
+                    (right.as_ref(), b, offset.checked_add(left.bit_width())?),
+                    (left.as_ref(), a, offset),
+                ]);
             } else {
                 let (left, right) = t.as_sum()?;
                 let (tag, inner) = match value {
@@ -553,16 +519,13 @@ impl Value {
         ty: &Final,
     ) -> Result<Self, EarlyEndOfStreamError> {
         let w = ty.bit_width();
-        let mut blob = Vec::new();
-        for _ in 0..w / 8 {
-            blob.push(bits.read_u8()?);
-        }
+        let mut blob: Vec<u8> = (0..w / 8)
+            .map(|_| bits.read_u8())
+            .collect::<Result<_, _>>()?;
         if !w.is_multiple_of(8) {
-            let mut last = 0u8;
-            for i in 0..w % 8 {
-                last |= u8::from(bits.read_bit()?) << (7 - i);
-            }
-            blob.push(last);
+            blob.push(
+                (0..w % 8).try_fold(0u8, |b, i| Ok(b | (u8::from(bits.read_bit()?) << (7 - i))))?,
+            );
         }
         Ok(Self::raw(blob.into(), 0, Arc::new(ty.clone())))
     }
@@ -631,21 +594,20 @@ pub struct CompactBitsIter<'v> {
 
 impl Iterator for CompactBitsIter<'_> {
     type Item = bool;
-
     fn next(&mut self) -> Option<Self::Item> {
-        while let Some(mut value) = self.stack.pop() {
-            if let Some(skip) = value.ty.type_skip() {
-                value.ty = skip;
+        while let Some(mut v) = self.stack.pop() {
+            if let Some(skip) = v.ty.type_skip() {
+                v.ty = skip;
             }
-            if value.ty.is_empty() {
+            if v.ty.is_empty() {
                 continue;
-            } else if let Some(l) = value.as_left() {
+            } else if let Some(l) = v.as_left() {
                 self.stack.push(l);
                 return Some(false);
-            } else if let Some(r) = value.as_right() {
+            } else if let Some(r) = v.as_right() {
                 self.stack.push(r);
                 return Some(true);
-            } else if let Some((l, r)) = value.as_product() {
+            } else if let Some((l, r)) = v.as_product() {
                 self.stack.extend([r, l]);
             }
         }
@@ -661,52 +623,42 @@ pub struct Word {
 }
 
 macro_rules! word_constructors {
-    ($(
-        $(#[$meta:meta])*
-        $name:ident($arg:ident: $ty:ty) => n=$n:literal, off=$off:literal $(, max=$max:literal)?, bytes=$bytes:expr;
-    )*) => {
-        impl Value {
-            $(
-                $(#[$meta])*
-                pub fn $name($arg: $ty) -> Self {
-                    $(assert!($arg <= $max, "{} out of range for Value::{}", $arg, stringify!($name));)?
-                    Self::raw(Arc::new($bytes), $off, Final::two_two_n_fixed::<$n>())
-                }
-            )*
-        }
-
-        impl Word {
-            $(
-                $(#[$meta])*
-                pub fn $name($arg: $ty) -> Self {
-                    Self { value: Value::$name($arg), n: $n }
-                }
-            )*
-        }
+    ($($(#[$m:meta])* $name:ident($a:ident: $ty:ty) => $n:literal, $off:literal, $bytes:expr $(, max=$max:literal)?;)*) => {
+        impl Value {$(
+            $(#[$m])*
+            pub fn $name($a: $ty) -> Self {
+                $(assert!($a <= $max, "{} out of range for Value::{}", $a, stringify!($name));)?
+                Self::raw(Arc::new($bytes), $off, Final::two_two_n_fixed::<$n>())
+            }
+        )*}
+        impl Word {$(
+            $(#[$m])*
+            pub fn $name($a: $ty) -> Self { Self { value: Value::$name($a), n: $n } }
+        )*}
     };
 }
 
 word_constructors! {
     /// Create a 1-bit integer. Panics if out of range.
-    u1(value: u8) => n=0, off=7, max=1, bytes=[value];
+    u1(v: u8) => 0, 7, [v], max=1;
     /// Create a 2-bit integer. Panics if out of range.
-    u2(value: u8) => n=1, off=6, max=3, bytes=[value];
+    u2(v: u8) => 1, 6, [v], max=3;
     /// Create a 4-bit integer. Panics if out of range.
-    u4(value: u8) => n=2, off=4, max=15, bytes=[value];
+    u4(v: u8) => 2, 4, [v], max=15;
     /// Create an 8-bit integer.
-    u8(value: u8) => n=3, off=0, bytes=[value];
+    u8(v: u8) => 3, 0, [v];
     /// Create a 16-bit integer.
-    u16(bytes: u16) => n=4, off=0, bytes=bytes.to_be_bytes();
+    u16(b: u16) => 4, 0, b.to_be_bytes();
     /// Create a 32-bit integer.
-    u32(bytes: u32) => n=5, off=0, bytes=bytes.to_be_bytes();
+    u32(b: u32) => 5, 0, b.to_be_bytes();
     /// Create a 64-bit integer.
-    u64(bytes: u64) => n=6, off=0, bytes=bytes.to_be_bytes();
+    u64(b: u64) => 6, 0, b.to_be_bytes();
     /// Create a 128-bit integer.
-    u128(bytes: u128) => n=7, off=0, bytes=bytes.to_be_bytes();
+    u128(b: u128) => 7, 0, b.to_be_bytes();
     /// Create a 256-bit integer.
-    u256(bytes: [u8; 32]) => n=8, off=0, bytes=bytes;
+    u256(b: [u8; 32]) => 8, 0, b;
     /// Create a 512-bit integer.
-    u512(bytes: [u8; 64]) => n=9, off=0, bytes=bytes;
+    u512(b: [u8; 64]) => 9, 0, b;
 }
 
 impl Word {
@@ -717,28 +669,23 @@ impl Word {
             n: self.n + 1,
         })
     }
-
     /// Make a cheap copy of the word.
     pub fn shallow_clone(&self) -> Self {
         self.clone()
     }
-
     /// Access the value of the word.
     pub fn as_value(&self) -> &Value {
         &self.value
     }
-
     /// The word is of type `TWO^(2^n)`. Return `n`.
     pub fn n(&self) -> usize {
         usize::from(self.n)
     }
-
     /// Return the bit length `2^n` of the word.
     #[allow(clippy::len_without_is_empty)]
     pub fn len(&self) -> usize {
         1usize << self.n
     }
-
     /// Return an iterator over the bit encoding of the word.
     pub fn iter(&self) -> impl Iterator<Item = bool> + '_ {
         self.value.iter_compact()
@@ -760,19 +707,14 @@ impl Word {
     }
 }
 
-impl fmt::Debug for Word {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        fmt::Display::fmt(self, f)
-    }
-}
+impl_fmt_delegate!(Debug => Display for Word);
 
 impl fmt::Display for Word {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         use hex::DisplayHex;
-        if let Ok(hex) = self.iter().try_collect_bytes() {
-            write!(f, "0x{}", hex.as_hex())
-        } else {
-            fmt_bits(f, self.iter())
+        match self.iter().try_collect_bytes() {
+            Ok(hex) => write!(f, "0x{}", hex.as_hex()),
+            Err(_) => fmt_bits(f, self.iter()),
         }
     }
 }
@@ -799,8 +741,8 @@ impl fmt::Display for Buffer8Error {
 
 impl std::error::Error for Buffer8Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match *self {
-            Self::NTooLarge(ref e) => Some(e),
+        match self {
+            Self::NTooLarge(e) => Some(e),
             Self::SliceTooLarge { .. } => None,
         }
     }
@@ -816,119 +758,46 @@ mod tests {
     use Value as V;
 
     #[test]
-    fn subvalue_masks_adjacent_bits() {
+    fn subvalues_and_dirty_buffer_tags() {
         let pair = V::product(V::u1(1), V::u1(1));
         assert_eq!(pair.as_product().unwrap().0.to_value(), V::u1(1));
         let nested = V::product(V::u1(0), pair);
-        let tail = nested.as_product().unwrap().1;
-        assert_eq!(tail.as_product().unwrap().0.to_value(), V::u1(1));
+        let right = nested.as_product().unwrap().1;
+        assert_eq!(right.as_product().unwrap().0.to_value(), V::u1(1));
+
+        let prod = V::product(V::right(F::u1(), V::u1(1)), V::right(F::u1(), V::u1(0)));
+        let left = V::left(prod.as_product().unwrap().1.to_value(), F::unit());
+        assert!(left.as_left().is_some() && left.as_right().is_none());
+        assert_eq!(left.iter_padded().next(), Some(false));
+
+        let orig = V::left(prod, F::unit());
+        let pty = F::sum(F::product(F::unit(), F::sum(F::u1(), F::u1())), F::unit());
+        assert!(orig.prune(&pty).unwrap().as_left().is_some());
     }
 
     #[test]
-    fn compact_skips_empty_product_sides() {
-        let mut ty = F::sum(F::u1(), F::unit());
-        for _ in 0..100 {
-            ty = F::product(F::product(F::unit(), ty), F::unit());
-        }
-        let v = V::from_compact_bits(&mut BitIter::from(vec![0x80]), &ty).unwrap();
-        assert_eq!(v.iter_compact().collect_bits(), (vec![0x80], 1));
-        assert_eq!(v.iter_padded().collect_bits(), (vec![0x80], 2));
-    }
-
-    #[test]
-    fn value_len() {
+    fn lengths_display_types_and_zero() {
         let v = V::u4(6);
-        let (s_v, n_v) = (
-            V::some(v.shallow_clone()),
-            V::none(F::two_two_n_fixed::<2>()),
-        );
+        let (s_v, n_v) = (V::some(v.shallow_clone()), V::none(F::u4()));
         assert_eq!((v.compact_len(), v.padded_len()), (4, 4));
         assert_eq!((s_v.compact_len(), s_v.padded_len()), (5, 5));
         assert_eq!((n_v.compact_len(), n_v.padded_len()), (1, 5));
-    }
-
-    #[test]
-    fn value_display() {
-        assert_eq!(V::u1(0).to_string(), "0b0");
-        assert_eq!(V::u1(1).to_string(), "0b1");
-        assert_eq!(V::u4(6).to_string(), "0x6");
-    }
-
-    #[test]
-    fn is_of_type() {
-        for (value, typename) in [
-            (V::unit(), TypeName(b"1")),
-            (V::left(V::unit(), F::unit()), TypeName(b"+11")),
-            (V::right(F::unit(), V::unit()), TypeName(b"+11")),
-            (
-                V::left(V::unit(), F::two_two_n_fixed::<8>()),
-                TypeName(b"+1h"),
-            ),
-            (
-                V::right(F::two_two_n_fixed::<8>(), V::unit()),
-                TypeName(b"+h1"),
-            ),
-            (V::product(V::unit(), V::unit()), TypeName(b"*11")),
-            (V::u8(u8::MAX), TypeName(b"c")),
-            (V::u64(u64::MAX), TypeName(b"l")),
-        ] {
-            assert!(value.is_of_type(typename.to_final().as_ref()));
+        for (val, s) in [(V::u1(0), "0b0"), (V::u1(1), "0b1"), (V::u4(6), "0x6")] {
+            assert_eq!(val.to_string(), s);
         }
-    }
-
-    #[test]
-    fn prune_regression_1() {
-        let v = V::product(V::right(F::two_two_n_fixed::<4>(), V::u16(0)), V::u8(0));
-        let _ = format!("{v}");
-        assert_eq!(v.prune(v.ty()), Some(v));
-    }
-
-    #[test]
-    fn prune() {
-        for (v, expected) in [
-            (V::unit(), V::unit()),
-            (V::u64(42), V::unit()),
-            (
-                V::left(V::u64(42), F::u64()),
-                V::left(V::u64(42), F::unit()),
-            ),
-            (
-                V::right(F::u64(), V::u64(1337)),
-                V::right(F::unit(), V::u64(1337)),
-            ),
-            (
-                V::product(V::u64(42), V::u64(1337)),
-                V::product(V::u64(42), V::unit()),
-            ),
-            (
-                V::product(V::u64(42), V::u64(1337)),
-                V::product(V::unit(), V::u64(1337)),
-            ),
+        for (val, tn) in [
+            (V::unit(), b"1".as_slice()),
+            (V::left(V::unit(), F::unit()), b"+11"),
+            (V::right(F::unit(), V::unit()), b"+11"),
+            (V::left(V::unit(), F::u256()), b"+1h"),
+            (V::right(F::u256(), V::unit()), b"+h1"),
+            (V::product(V::unit(), V::unit()), b"*11"),
+            (V::u8(u8::MAX), b"c"),
+            (V::u64(u64::MAX), b"l"),
         ] {
-            assert_eq!(v.prune(expected.ty()), Some(expected));
+            assert!(val.is_of_type(TypeName(tn).to_final().as_ref()));
         }
-        for (v, ty) in [
-            (V::unit(), F::u1()),
-            (
-                V::product(V::unit(), V::unit()),
-                F::sum(F::unit(), F::unit()),
-            ),
-            (
-                V::left(V::unit(), F::unit()),
-                F::product(F::unit(), F::unit()),
-            ),
-            (
-                V::right(F::unit(), V::unit()),
-                F::product(F::unit(), F::unit()),
-            ),
-        ] {
-            assert_eq!(v.prune(&ty), None);
-        }
-    }
-
-    #[test]
-    fn zero_value() {
-        for (ty, expected) in [
+        for (ty, exp) in [
             (F::unit(), V::unit()),
             (F::u8(), V::u8(0)),
             (F::u64(), V::u64(0)),
@@ -942,92 +811,72 @@ mod tests {
                 V::product(V::unit(), V::unit()),
             ),
         ] {
-            assert_eq!(V::zero(&ty), expected);
+            assert_eq!(V::zero(&ty), exp);
         }
     }
 
     #[test]
-    fn compact_stream_preserves_the_next_value() {
+    fn prune() {
+        let reg = V::product(V::right(F::u16(), V::u16(0)), V::u8(0));
+        let _ = format!("{reg}");
+        assert_eq!(reg.prune(reg.ty()), Some(reg));
+        let (a, b) = (V::u64(42), V::u64(1337));
+        for (v, exp) in [
+            (V::unit(), V::unit()),
+            (a.clone(), V::unit()),
+            (V::left(a.clone(), F::u64()), V::left(a.clone(), F::unit())),
+            (
+                V::right(F::u64(), b.clone()),
+                V::right(F::unit(), b.clone()),
+            ),
+            (V::product(a.clone(), b.clone()), V::product(a, V::unit())),
+            (V::product(V::u64(42), b.clone()), V::product(V::unit(), b)),
+        ] {
+            assert_eq!(v.prune(exp.ty()), Some(exp));
+        }
+        let (uu, su) = (
+            F::product(F::unit(), F::unit()),
+            F::sum(F::unit(), F::unit()),
+        );
+        for (v, ty) in [
+            (V::unit(), F::u1()),
+            (V::product(V::unit(), V::unit()), su),
+            (V::left(V::unit(), F::unit()), uu.clone()),
+            (V::right(F::unit(), V::unit()), uu),
+        ] {
+            assert_eq!(v.prune(&ty), None);
+        }
+    }
+
+    #[test]
+    fn compact_and_padded_round_trips() {
+        let mut ty = F::sum(F::u1(), F::unit());
+        for _ in 0..100 {
+            ty = F::product(F::product(F::unit(), ty), F::unit());
+        }
+        let v = V::from_compact_bits(&mut BitIter::from(vec![0x80]), &ty).unwrap();
+        assert_eq!(v.iter_compact().collect_bits(), (vec![0x80], 1));
+        assert_eq!(v.iter_padded().collect_bits(), (vec![0x80], 2));
+
         let values = [
             V::none(F::two_two_n_fixed::<8>()),
             V::some(V::u8(0xd3)),
             V::some(V::from_byte_array([0xa5; 128])),
             V::none(F::two_two_n_fixed::<3>()),
+            V::u64(0xff00_00ff_ff00_00ff),
         ];
         let (bytes, used) = values.iter().flat_map(V::iter_compact).collect_bits();
         let mut stream = BitIter::from(bytes);
-        for value in values {
-            assert_eq!(
-                V::from_compact_bits(&mut stream, value.ty()).unwrap(),
-                value
-            );
+        for val in values {
+            assert_eq!(V::from_compact_bits(&mut stream, val.ty()).unwrap(), val);
         }
         assert_eq!(stream.n_total_read(), used);
         stream.close().unwrap();
-    }
 
-    #[test]
-    fn truncated_compact_sum_rejects_partial_byte() {
         let mut bits = BitIter::from(vec![0xff]);
         bits.next();
         assert!(V::from_compact_bits(&mut bits, &F::two_two_n_fixed::<3>().successor()).is_err());
-    }
 
-    #[test]
-    fn compact_round_trip() {
-        let v = V::u64(0xff00_00ff_ff00_00ff);
-        let (bits, _) = v.iter_compact().collect_bits();
-        assert_eq!(
-            v,
-            V::from_compact_bits(&mut BitIter::new(bits.into_iter()), &v.ty).unwrap()
-        );
-    }
-
-    #[test]
-    fn from_byte_array_preserves_bytes_and_type() {
-        fn check<const N: usize>() {
-            let bytes = std::array::from_fn(|i| (i as u8).wrapping_mul(73).wrapping_add(19));
-            let value = V::from_byte_array::<N>(bytes);
-            assert_eq!(value.raw_byte_iter().collect::<Vec<_>>(), bytes);
-            assert_eq!(value.iter_compact().collect_bits(), (bytes.to_vec(), 8 * N));
-            assert_eq!(value.ty().bit_width(), 8 * N);
-            if N > 1 {
-                let (left, right) = value.as_product().unwrap();
-                assert_eq!(left.raw_byte_iter().collect::<Vec<_>>(), bytes[..N / 2]);
-                assert_eq!(right.raw_byte_iter().collect::<Vec<_>>(), bytes[N / 2..]);
-            }
-        }
-        check::<1>();
-        check::<2>();
-        check::<32>();
-        check::<2048>();
-        assert_eq!(V::from_byte_array([0xa5]), V::u8(0xa5));
-        assert_eq!(V::from_byte_array([0x12, 0x34]), V::u16(0x1234));
-        assert_eq!(V::from_byte_array([0xa5; 32]), V::u256([0xa5; 32]));
-    }
-
-    #[test]
-    fn from_byte_array_rejects_invalid_lengths() {
-        assert!(std::panic::catch_unwind(|| V::from_byte_array([])).is_err());
-        assert!(std::panic::catch_unwind(|| V::from_byte_array([0; 3])).is_err());
-    }
-
-    #[test]
-    fn byte_array_type_cache_boundaries() {
-        let first_uncached = Tmr::TWO_TWO_N.len();
-        let mut expected = F::two_two_n(first_uncached - 1).unwrap();
-        assert!(F::two_two_n(first_uncached).is_err());
-        for n in first_uncached - 1..=first_uncached + 1 {
-            let actual = V::byte_array_type(n);
-            assert_eq!(actual, expected, "n={n}");
-            assert_eq!(actual.bit_width(), expected.bit_width(), "n={n}");
-            assert!(!actual.has_padding(), "n={n}");
-            expected = F::product(Arc::clone(&expected), expected);
-        }
-    }
-
-    #[test]
-    fn padded_round_trip() {
         for value in [
             V::unit(),
             V::u1(1),
@@ -1038,73 +887,82 @@ mod tests {
         ] {
             let (bits, len) = value.iter_padded().collect_bits();
             for offset in 0..8 {
-                let mut prefixed = vec![true; offset];
-                prefixed.extend(value.iter_padded());
-                let (bytes, _) = prefixed.into_iter().collect_bits();
+                let (bytes, _) = std::iter::repeat_n(true, offset)
+                    .chain(value.iter_padded())
+                    .collect_bits();
                 let mut iter = BitIter::byte_slice_window(&bytes, offset, offset + len);
-                let decoded = V::from_padded_bits(&mut iter, &value.ty).unwrap();
-                assert_eq!(decoded, value);
-                assert_eq!(decoded.inner.as_ref(), bits);
-                assert_eq!(iter.n_total_read(), len);
+                let dec = V::from_padded_bits(&mut iter, &value.ty).unwrap();
+                assert_eq!(
+                    (dec.clone(), dec.inner.as_ref(), iter.n_total_read()),
+                    (value.clone(), bits.as_slice(), len)
+                );
             }
             if !bits.is_empty() {
-                let mut truncated = BitIter::from(&bits[..bits.len() - 1]);
-                assert!(V::from_padded_bits(&mut truncated, &value.ty).is_err());
+                assert!(
+                    V::from_padded_bits(&mut BitIter::from(&bits[..bits.len() - 1]), &value.ty)
+                        .is_err()
+                );
             }
         }
     }
 
-    fn dirty_left_from_product() -> Value {
-        let prod = V::product(V::right(F::u1(), V::u1(1)), V::right(F::u1(), V::u1(0)));
-        V::left(prod.as_product().unwrap().1.to_value(), F::unit())
-    }
-
     #[test]
-    fn left_tag_not_corrupted_by_dirty_buffer() {
-        let left_val = dirty_left_from_product();
-        assert!(left_val.as_left().is_some());
-        assert!(left_val.as_right().is_none());
-    }
+    fn byte_arrays_and_buffer8() {
+        fn check<const N: usize>() {
+            let bytes = std::array::from_fn(|i| (i as u8).wrapping_mul(73).wrapping_add(19));
+            let val = V::from_byte_array::<N>(bytes);
+            assert_eq!(val.raw_byte_iter().collect::<Vec<_>>(), bytes);
+            assert_eq!(val.iter_compact().collect_bits(), (bytes.to_vec(), 8 * N));
+            assert_eq!(val.ty().bit_width(), 8 * N);
+            if N > 1 {
+                let (l, r) = val.as_product().unwrap();
+                assert_eq!(l.raw_byte_iter().collect::<Vec<_>>(), bytes[..N / 2]);
+                assert_eq!(r.raw_byte_iter().collect::<Vec<_>>(), bytes[N / 2..]);
+            }
+        }
+        check::<1>();
+        check::<2>();
+        check::<32>();
+        check::<2048>();
+        assert_eq!(V::from_byte_array([0xa5]), V::u8(0xa5));
+        assert_eq!(V::from_byte_array([0x12, 0x34]), V::u16(0x1234));
+        assert_eq!(V::from_byte_array([0xa5; 32]), V::u256([0xa5; 32]));
+        assert!(std::panic::catch_unwind(|| V::from_byte_array([])).is_err());
+        assert!(std::panic::catch_unwind(|| V::from_byte_array([0; 3])).is_err());
 
-    #[test]
-    fn left_tag_first_padded_bit_is_zero() {
-        assert_eq!(dirty_left_from_product().iter_padded().next(), Some(false));
-    }
+        let first = Tmr::TWO_TWO_N.len();
+        let mut exp = F::two_two_n(first - 1).unwrap();
+        assert!(F::two_two_n(first).is_err());
+        for n in first - 1..=first + 1 {
+            let act = V::byte_array_type(n);
+            assert_eq!(
+                (act.clone(), act.bit_width(), act.has_padding()),
+                (exp.clone(), exp.bit_width(), false)
+            );
+            exp = F::product(Arc::clone(&exp), exp);
+        }
 
-    #[test]
-    fn prune_does_not_corrupt_left_tag_via_shared_buffer() {
-        let original = V::left(
-            V::product(V::right(F::u1(), V::u1(1)), V::right(F::u1(), V::u1(0))),
-            F::unit(),
-        );
-        let pruned_ty = F::sum(F::product(F::unit(), F::sum(F::u1(), F::u1())), F::unit());
-        assert!(
-            original
-                .prune(&pruned_ty)
-                .expect("compatible")
-                .as_left()
-                .is_some()
-        );
-    }
-
-    #[test]
-    fn buffer8_two_n_plus_one() {
         let none = |n| V::none(F::two_two_n(n).unwrap());
         let buf = |n, b| V::buffer8_two_n_plus_one(n, b).unwrap();
-        assert_eq!(buf(0, &[]), none(3));
-        assert_eq!(buf(0, &[3]), V::some(V::u8(3)));
-        assert_eq!(buf(1, &[]), V::product(none(4), none(3)));
-        assert_eq!(buf(1, &[0x99]), V::product(none(4), V::some(V::u8(0x99))));
-        assert_eq!(
-            buf(1, &[0x12, 0x34]),
-            V::product(V::some(V::u16(0x1234)), none(3))
-        );
-        assert_eq!(
-            buf(1, &[0x12, 0x34, 0xff]),
-            V::product(V::some(V::u16(0x1234)), V::some(V::u8(0xff)))
-        );
-
-        let sample: [u8; 49] = *b"there are strange things done in the midnight sun";
+        for (n, data, exp) in [
+            (0, [].as_slice(), none(3)),
+            (0, &[3], V::some(V::u8(3))),
+            (1, &[], V::product(none(4), none(3))),
+            (1, &[0x99], V::product(none(4), V::some(V::u8(0x99)))),
+            (
+                1,
+                &[0x12, 0x34],
+                V::product(V::some(V::u16(0x1234)), none(3)),
+            ),
+            (
+                1,
+                &[0x12, 0x34, 0xff],
+                V::product(V::some(V::u16(0x1234)), V::some(V::u8(0xff))),
+            ),
+        ] {
+            assert_eq!(buf(n, data), exp);
+        }
+        let sample = *b"there are strange things done in the midnight sun";
         V::buffer8_two_n_plus_one(0, &sample).unwrap_err();
         V::buffer8_two_n_plus_one(4, &sample).unwrap_err();
         let expected = [

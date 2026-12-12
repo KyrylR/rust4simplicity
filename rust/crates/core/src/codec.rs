@@ -1313,22 +1313,22 @@ pub fn hash_compact_value_and_materialize(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_arena::hex32;
     use crate::types::{ty_push_sum, ty_push_word, ty_unit_entry};
 
-    fn hex(d: [u8; 32]) -> String {
-        d.iter().map(|b| format!("{b:02x}")).collect()
+    fn decode(data: &[u8]) -> Result<(u32, u32), CodecError> {
+        let (mut w, mut h, mut s) = ([EMPTY_WIRE; 8], [[0; 32]; 3], [0; 8]);
+        decode_wire_dag(data, Mode::Redeem, false, &mut w, &mut h, &mut s)
     }
 
     #[test]
-    fn natural_rejects_two_to_the_31() {
+    fn streams_naturals_and_jets() {
+        use CodecError::*;
+        let mut r = BitReader::new(0);
         assert_eq!(
-            decode_natural(&mut BitReader::new(0), &[0xf0, 0xf0, 0, 0, 0, 0]),
-            Err(CodecError::Range)
+            decode_natural(&mut r, &[0xf0, 0xf0, 0, 0, 0, 0]),
+            Err(Range)
         );
-    }
-
-    #[test]
-    fn streams_and_ladder() {
         for (v, bits) in [
             (1, "0"),
             (2, "100"),
@@ -1336,187 +1336,107 @@ mod tests {
             (4, "110000"),
             (5, "110001"),
         ] {
-            let mut data = [0xff];
-            let mut w = BitWriter::new(0);
+            let (mut data, mut w) = ([0xff], BitWriter::new(0));
             encode_natural(&mut w, &mut data, v).unwrap();
             assert_eq!(w.finish(&mut data), Ok(bits.len() as u64));
             assert_eq!(format!("{:08b}", data[0]), format!("{bits:0<8}"));
         }
-        for offset in 0..8 {
+        for o in 0..8 {
             for v in (1..=65536).chain([0x3fff_ffff, 0x4000_0000, 0x7fff_ffff]) {
-                let mut bytes = [0xff; 8];
-                let mut w = BitWriter::new(offset);
-                encode_natural(&mut w, &mut bytes, v).unwrap();
-                let n = w.finish(&mut bytes).unwrap();
-                let mut r = BitReader::new(offset);
-                assert_eq!(decode_natural(&mut r, &bytes), Ok(v));
-                assert_eq!(r.pos, n);
-                assert_eq!(r.close(&bytes[..n.div_ceil(8) as usize]), Ok(()));
+                let (mut b, mut w, mut r) = ([0xff; 8], BitWriter::new(o), BitReader::new(o));
+                encode_natural(&mut w, &mut b, v).unwrap();
+                let n = w.finish(&mut b).unwrap();
+                assert_eq!((decode_natural(&mut r, &b), r.pos), (Ok(v), n));
+                assert_eq!(r.close(&b[..n.div_ceil(8) as usize]), Ok(()));
             }
         }
         for v in [0, 0x8000_0000, u32::MAX] {
             assert_eq!(
                 encode_natural(&mut BitWriter::new(0), &mut [0; 8], v),
-                Err(CodecError::Range)
+                Err(Range)
             );
         }
         let mut r = BitReader::new(3);
-        assert_eq!(decode_natural(&mut r, &[0xff]), Err(CodecError::Range));
-        assert_eq!(r.pos, 8);
-        assert_eq!(
-            decode_natural(&mut BitReader::new(4), &[0xff]),
-            Err(CodecError::Eof)
-        );
-        assert_eq!(
-            BitReader::new(0).close(&[0]),
-            Err(CodecError::TrailingBytes)
-        );
-        assert_eq!(BitReader::new(1).close(&[1]), Err(CodecError::Padding));
-        assert_eq!(BitReader::new(8).read(&[0], 1), Err(CodecError::Eof));
-        assert_eq!(
-            BitWriter::new(8).write(&mut [0], 1, 1),
-            Err(CodecError::Workspace)
-        );
-    }
+        assert_eq!((decode_natural(&mut r, &[0xff]), r.pos), (Err(Range), 8));
+        assert_eq!(decode_natural(&mut BitReader::new(4), &[0xff]), Err(Eof));
+        assert_eq!(BitReader::new(0).close(&[0]), Err(TrailingBytes));
+        assert_eq!(BitReader::new(1).close(&[1]), Err(Padding));
+        assert_eq!(BitReader::new(8).read(&[0], 1), Err(Eof));
+        assert_eq!(BitWriter::new(8).write(&mut [0], 1, 1), Err(Workspace));
 
-    #[test]
-    fn jet_paths() {
-        for network in [false, true] {
+        for net in [false, true] {
             for id in 0..368 {
-                for off in 0..8 {
-                    let mut buf = [0xff; 4];
-                    let mut w = BitWriter::new(off);
-                    encode_core_jet_code(&mut w, &mut buf, network, id).unwrap();
-                    let mut r = BitReader::new(off);
-                    assert_eq!(decode_core_jet_code(&mut r, &buf, network), Ok(id));
-                    assert_eq!(r.pos, w.pos);
+                for o in 0..8 {
+                    let (mut b, mut w, mut r) = ([0xff; 4], BitWriter::new(o), BitReader::new(o));
+                    encode_core_jet_code(&mut w, &mut b, net, id).unwrap();
+                    assert_eq!(
+                        (decode_core_jet_code(&mut r, &b, net), r.pos),
+                        (Ok(id), w.pos)
+                    );
                 }
             }
         }
         assert_eq!(
             decode_core_jet_code(&mut BitReader::new(0), &[0x80], true),
-            Err(CodecError::Jet)
+            Err(Jet)
         );
         assert_eq!(
             decode_core_jet_code(&mut BitReader::new(7), &[0], false),
-            Err(CodecError::Eof)
+            Err(Eof)
         );
-    }
-
-    fn decode(data: &[u8]) -> Result<(u32, u32), CodecError> {
-        decode_wire_dag(
-            data,
-            Mode::Redeem,
-            false,
-            &mut [EMPTY_WIRE; 8],
-            &mut [[0; 32]; 3],
-            &mut [0; 8],
-        )
     }
 
     #[test]
-    fn wire_errors_and_entropy() {
-        assert_eq!(decode(&[0x24]), Ok((1, 0)));
-        assert_eq!(decode(&[0x25]), Err(CodecError::Padding));
-        assert_eq!(decode(&[0x24, 0]), Err(CodecError::TrailingBytes));
-        assert_eq!(decode(&[0x28]), Err(CodecError::FailCode));
-        assert_eq!(decode(&[0x2c]), Err(CodecError::Reserved));
-        assert_eq!(decode(&[0x10]), Err(CodecError::Child));
-        assert_eq!(decode(&[0x40]), Ok((1, 0)));
-        let mut data = [0xa5; 65];
-        data[0] = 0x2a;
-        data[64] = 0x80;
-        let mut wire = [EMPTY_WIRE];
-        let mut stack = [0];
-        let mut out = [0; 65];
-        decode_wire_dag(
-            &data,
-            Mode::Expression,
-            false,
-            &mut wire,
-            &mut [],
-            &mut stack,
-        )
-        .unwrap();
+    fn wire_errors_hidden_and_postorder() {
+        use CodecError::*;
+        for (bytes, want) in [
+            (&[0x24][..], Ok((1, 0))),
+            (&[0x25], Err(Padding)),
+            (&[0x24, 0], Err(TrailingBytes)),
+            (&[0x28], Err(FailCode)),
+            (&[0x2c], Err(Reserved)),
+            (&[0x10], Err(Child)),
+            (&[0x40], Ok((1, 0))),
+        ] {
+            assert_eq!(decode(bytes), want);
+        }
+        let (mut d, mut w, mut s, mut o) = ([0xa5; 65], [EMPTY_WIRE], [0], [0; 65]);
+        (d[0], d[64]) = (0x2a, 0x80);
+        let m = Mode::Expression;
+        decode_wire_dag(&d, m, false, &mut w, &mut [], &mut s).unwrap();
         assert_eq!(
-            encode_wire_dag(
-                &wire,
-                &[],
-                &data,
-                Mode::Expression,
-                false,
-                &mut stack,
-                &mut out
-            ),
+            encode_wire_dag(&w, &[], &d, m, false, &mut s, &mut o),
             Ok(518)
         );
-        assert_eq!(out, data);
-        for (count, error) in [
-            (DAG_LEN_MAX, CodecError::Eof),
-            (DAG_LEN_MAX + 1, CodecError::Range),
-        ] {
+        assert_eq!(o, d);
+        for (count, error) in [(DAG_LEN_MAX, Eof), (DAG_LEN_MAX + 1, Range)] {
             let mut buf = [0; 8];
             encode_natural(&mut BitWriter::new(0), &mut buf, count).unwrap();
             assert_eq!(decode(&buf), Err(error));
         }
-        for (depth, error) in [(32, CodecError::Eof), (33, CodecError::Range)] {
+        for (depth, error) in [(32, Eof), (33, Range)] {
             let mut buf = [0x40, 0, 0];
             encode_natural(&mut BitWriter::new(3), &mut buf, depth).unwrap();
             assert_eq!(decode(&buf), Err(error));
         }
-    }
 
-    #[test]
-    fn hidden_and_postorder() {
-        let leaf = EMPTY_WIRE;
-        let h = WireNode {
-            tag: HIDDEN,
-            ..leaf
-        };
-        let pair = WireNode {
-            tag: PAIR,
-            left: 0,
-            right: 1,
-        };
-        let mut stack = [0; 3];
-        assert_eq!(canonical(&[h], 1, &mut stack), Err(CodecError::Hidden));
+        let wn = |tag, left, right| WireNode { tag, left, right };
+        let (leaf, h, pair, mut stack) = (EMPTY_WIRE, wn(HIDDEN, 0, 0), wn(PAIR, 0, 1), [0; 3]);
+        assert_eq!(canonical(&[h], 1, &mut stack), Err(Hidden));
+        assert_eq!(canonical(&[leaf, leaf], 2, &mut stack), Err(Order));
         assert_eq!(
-            canonical(&[leaf, leaf], 2, &mut stack),
-            Err(CodecError::Order)
+            canonical(&[leaf, leaf, wn(PAIR, 1, 0)], 3, &mut stack),
+            Err(Order)
         );
-        assert_eq!(
-            canonical(
-                &[
-                    leaf,
-                    leaf,
-                    WireNode {
-                        left: 1,
-                        right: 0,
-                        ..pair
-                    }
-                ],
-                3,
-                &mut stack
-            ),
-            Err(CodecError::Order)
-        );
-        assert_eq!(
-            canonical(&[leaf, WireNode { right: 0, ..pair }], 2, &mut stack),
-            Ok(())
-        );
-        assert_eq!(check_edges(&[h, leaf], 2, pair), Err(CodecError::Hidden));
-        assert_eq!(
-            check_edges(&[h, h], 2, WireNode { tag: CASE, ..pair }),
-            Err(CodecError::Hidden)
-        );
-        // Check the decoder too, independently of encoder validation.
+        assert_eq!(canonical(&[leaf, wn(PAIR, 0, 0)], 2, &mut stack), Ok(()));
+        assert_eq!(check_edges(&[h, leaf], 2, pair), Err(Hidden));
+        assert_eq!(check_edges(&[h, h], 2, wn(CASE, 0, 1)), Err(Hidden));
         for (count, tags) in [
             (1, &[HIDDEN][..]),
             (2, &[HIDDEN, TAKE]),
             (3, &[HIDDEN, HIDDEN, CASE]),
         ] {
-            let mut buf = [0; 72];
-            let mut w = BitWriter::new(0);
+            let (mut buf, mut w) = ([0; 72], BitWriter::new(0));
             emit_nat(&mut w, &mut buf, count);
             for &tag in tags {
                 if tag == HIDDEN {
@@ -1530,55 +1450,51 @@ mod tests {
                     emit_nat(&mut w, &mut buf, 1);
                 }
             }
-            assert_eq!(
-                decode(&buf[..w.pos.div_ceil(8) as usize]),
-                Err(CodecError::Hidden)
-            );
+            assert_eq!(decode(&buf[..w.pos.div_ceil(8) as usize]), Err(Hidden));
         }
     }
 
     #[test]
-    fn words_and_compact_sums() {
-        assert_eq!(
-            hex(word_cmr(0, &[0], 0).unwrap()),
-            "a51cfd799d0bc368f48208032fc3881953f35aa7fd2b985cb237cbad143e30d2"
-        );
-        assert_eq!(
-            hex(word_cmr(2, &[0x05, 0], 5).unwrap()),
-            "4fbec07310c9002d6becdcebbd8432ba8673a186f3ba8be211ff17fdc3195ad4"
-        );
+    fn words_values_and_bit_hash() {
+        let (w0, w2) = (word_cmr(0, &[0], 0), word_cmr(2, &[0x05, 0], 5));
+        for (got, want) in [
+            (
+                w0,
+                "a51cfd799d0bc368f48208032fc3881953f35aa7fd2b985cb237cbad143e30d2",
+            ),
+            (
+                w2,
+                "4fbec07310c9002d6becdcebbd8432ba8673a186f3ba8be211ff17fdc3195ad4",
+            ),
+        ] {
+            assert_eq!(got, Ok(hex32(want)));
+        }
         assert_eq!(word_cmr(31, &[], 0), Err(CodecError::Eof));
         assert_eq!(word_cmr(32, &[], 0), Err(CodecError::Range));
-        let mut tys = [ty_unit_entry(); 6];
-        let mut tmrs = [[0; 32]; 6];
-        let mut len = 0;
+
+        let (mut tys, mut tmrs, mut len) = ([ty_unit_entry(); 6], [[0; 32]; 6], 0);
         let byte = ty_push_word(&mut tys, &mut tmrs, &mut len, 3).unwrap();
         let sum = ty_push_sum(&mut tys, &mut tmrs, &mut len, 0, byte).unwrap();
-        let mut r = BitReader::new(0);
-        let mut w = BitWriter::new(2);
-        let mut out = [0xff; 3];
-        let compact = [0x69, 0x40]; // 0, 1·10100101
-        let mut stack = [0; 6];
-        let h = hash_compact_value_and_materialize(
-            &mut r, &compact, &tys, sum, &mut stack, &mut w, &mut out,
-        )
-        .unwrap();
-        assert_eq!(
-            hex(h),
-            "bd4f9e98beb68c6ead3243b1b4c7fed75fa4feaab1f84795cbd8a98676a2a375"
+        let (mut r, mut w, mut out, compact, mut s) = (
+            BitReader::new(0),
+            BitWriter::new(2),
+            [0xff; 3],
+            [0x69, 0x40],
+            [0; 6],
         );
-        assert_eq!((r.pos, w.pos), (1, 11));
-        hash_compact_value_and_materialize(
-            &mut r, &compact, &tys, sum, &mut stack, &mut w, &mut out,
+        let h = hash_compact_value_and_materialize(
+            &mut r, &compact, &tys, sum, &mut s, &mut w, &mut out,
         )
         .unwrap();
-        assert_eq!((r.pos, w.pos), (10, 20));
-        assert_eq!(out, [0xc0, 0x1a, 0x5f]);
-        assert_eq!(r.close(&compact), Ok(()));
-    }
+        let want = hex32("bd4f9e98beb68c6ead3243b1b4c7fed75fa4feaab1f84795cbd8a98676a2a375");
+        assert_eq!((h, r.pos, w.pos), (want, 1, 11));
+        hash_compact_value_and_materialize(&mut r, &compact, &tys, sum, &mut s, &mut w, &mut out)
+            .unwrap();
+        assert_eq!(
+            (r.pos, w.pos, out, r.close(&compact)),
+            (10, 20, [0xc0, 0x1a, 0x5f], Ok(()))
+        );
 
-    #[test]
-    fn bit_padding_crosses_blocks() {
         for len in [0usize, 1, 7, 8, 447, 448, 511, 512, 513, 1024] {
             let mut h = BitHash {
                 state: sha256::IV,
@@ -1592,22 +1508,21 @@ mod tests {
                 padded[i / 8] |= (bit as u8) << (7 - i % 8);
             }
             if len % 8 == 0 {
-                assert_eq!(sha256::hash_bytes(&padded[..len / 8]), {
-                    let copy = BitHash {
-                        state: h.state,
-                        block: h.block,
-                        len: h.len,
-                    };
-                    copy.finish()
-                });
+                let copy = BitHash {
+                    state: h.state,
+                    block: h.block,
+                    len: h.len,
+                };
+                assert_eq!(sha256::hash_bytes(&padded[..len / 8]), copy.finish());
             }
             padded[len / 8] |= 0x80 >> (len % 8);
             let off = padded.len() - 8;
             padded[off..].copy_from_slice(&(len as u64).to_be_bytes());
-            let mut state = sha256::IV;
-            for block in padded.as_chunks::<64>().0 {
-                state = sha256::compress(state, block);
-            }
+            let state = padded
+                .as_chunks::<64>()
+                .0
+                .iter()
+                .fold(sha256::IV, sha256::compress);
             assert_eq!(h.finish(), sha256::state_to_bytes(state));
         }
     }

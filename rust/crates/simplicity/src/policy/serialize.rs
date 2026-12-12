@@ -15,37 +15,29 @@ fn pair<'b, N: CoreConstructible<'b>>(l: &N, r: &N) -> N {
     N::pair(l, r).expect("consistent types")
 }
 
-fn check_ctx<'a, 'b, N: CoreConstructible<'b>>(a: &'a N, b: &N) -> &'a types::Context<'b> {
-    assert_eq!(
-        a.inference_context(),
-        b.inference_context(),
-        "cannot compose policy fragments with different type inference contexts",
-    );
-    a.inference_context()
+fn verify_eq<'b, N: CoreConstructible<'b>>(a: &N, b: &N, eq: E) -> N {
+    let ctx = a.inference_context();
+    comp(
+        &comp(&pair(a, b), &N::jet(ctx, &eq)),
+        &N::jet(ctx, &E::Verify),
+    )
 }
 
-pub fn unsatisfiable<'b, N: CoreConstructible<'b>>(ctx: &types::Context<'b>, e: FailEntropy) -> N {
-    N::fail(ctx, e)
-}
-
-pub fn trivial<'b, N: CoreConstructible<'b>>(ctx: &types::Context<'b>) -> N {
-    N::unit(ctx)
-}
-
-pub fn key<'b, Pk, N, W>(ctx: &types::Context<'b>, key: &Pk, witness: W) -> N
+pub fn key<'b, Pk: ToXOnlyPubkey, N, W>(ctx: &types::Context<'b>, key: &Pk, witness: W) -> N
 where
-    Pk: ToXOnlyPubkey,
     N: CoreConstructible<'b> + WitnessConstructible<'b, W>,
 {
     let pk = N::const_word(ctx, Word::u256(key.to_x_only_pubkey().serialize()));
-    let pk_msg = pair(&pk, &N::jet(ctx, &E::SigAllHash));
-    let args = pair(&pk_msg, &N::witness(ctx, witness));
+    let args = pair(
+        &pair(&pk, &N::jet(ctx, &E::SigAllHash)),
+        &N::witness(ctx, witness),
+    );
     comp(&args, &N::jet(ctx, &E::Bip0340Verify))
 }
 
 pub fn after<'b, N: CoreConstructible<'b>>(ctx: &types::Context<'b>, n: u32) -> N {
     if elements::locktime::Height::from_consensus(n).is_err() {
-        return unsatisfiable(ctx, FailEntropy::ZERO);
+        return N::fail(ctx, FailEntropy::ZERO);
     }
     comp(
         &N::const_word(ctx, Word::u32(n)),
@@ -60,75 +52,38 @@ pub fn older<'b, N: CoreConstructible<'b>>(ctx: &types::Context<'b>, n: u16) -> 
     )
 }
 
-pub fn compute_sha256<'b, N: CoreConstructible<'b>>(witness256: &N) -> N {
-    let ctx = witness256.inference_context();
-    let init = pair(&N::jet(ctx, &E::Sha256Ctx8Init), witness256);
-    let added = comp(&init, &N::jet(ctx, &E::Sha256Ctx8Add32));
-    comp(&added, &N::jet(ctx, &E::Sha256Ctx8Finalize))
-}
-
-pub fn verify_bexp<'b, N: CoreConstructible<'b>>(input: &N, bexp: &N) -> N {
-    let ctx = check_ctx(input, bexp);
-    comp(&comp(input, bexp), &N::jet(ctx, &E::Verify))
-}
-
-pub fn sha256<'b, Pk, N, W>(ctx: &types::Context<'b>, hash: &Pk::Sha256, witness: W) -> N
+pub fn sha256<'b, Pk: ToXOnlyPubkey, N, W>(
+    ctx: &types::Context<'b>,
+    hash: &Pk::Sha256,
+    witness: W,
+) -> N
 where
-    Pk: ToXOnlyPubkey,
     N: CoreConstructible<'b> + WitnessConstructible<'b, W>,
 {
     use bitcoin_miniscript::bitcoin::hashes::Hash as _;
     let expected = N::const_word(ctx, Word::u256(Pk::to_sha256(hash).to_byte_array()));
-    let computed = compute_sha256(&N::witness(ctx, witness));
-    verify_bexp(&pair(&expected, &computed), &N::jet(ctx, &E::Eq256))
-}
-
-pub fn and<'b, N: CoreConstructible<'b>>(left: &N, right: &N) -> N {
-    comp(left, right)
-}
-
-pub fn selector<'b, N, W>(ctx: &types::Context<'b>, witness_bit: W) -> N
-where
-    N: CoreConstructible<'b> + WitnessConstructible<'b, W>,
-{
-    pair(&N::witness(ctx, witness_bit), &N::unit(ctx))
+    let init = pair(&N::jet(ctx, &E::Sha256Ctx8Init), &N::witness(ctx, witness));
+    let computed = comp(
+        &comp(&init, &N::jet(ctx, &E::Sha256Ctx8Add32)),
+        &N::jet(ctx, &E::Sha256Ctx8Finalize),
+    );
+    verify_eq(&expected, &computed, E::Eq256)
 }
 
 pub fn or<'b, N, W>(left: &N, right: &N, witness_bit: W) -> N
 where
     N: CoreConstructible<'b> + WitnessConstructible<'b, W>,
 {
-    let ctx = check_ctx(left, right);
-    let branch = N::case(&N::drop_(left), &N::drop_(right)).expect("consistent types");
-    comp(&selector(ctx, witness_bit), &branch)
-}
-
-/// child: 1 → 1; summand(child): 1 → 2^32
-pub fn thresh_summand<'b, N, W>(child: &N, witness_bit: W) -> N
-where
-    N: CoreConstructible<'b> + WitnessConstructible<'b, W>,
-{
-    let ctx = child.inference_context();
-    let zero = N::const_word(ctx, Word::u32(0));
-    let one = comp(child, &N::const_word(ctx, Word::u32(1)));
-    or(&zero, &one, witness_bit)
-}
-
-/// acc: 1 → 2^32, summand: 1 → 2^32; add(sum, summand): 1 → 2^32
-pub fn thresh_add<'b, N: CoreConstructible<'b>>(sum: &N, summand: &N) -> N {
-    let ctx = check_ctx(sum, summand);
-    let full = comp(&pair(sum, summand), &N::jet(ctx, &E::Add32));
-    // Discard the overflow bit.
-    // FIXME: enforce that sum of weights is less than 2^32
-    comp(&full, &N::drop_(&N::iden(ctx)))
-}
-
-/// verify(sum): 1 → 1
-pub fn thresh_verify<'b, N: CoreConstructible<'b>>(sum: &N, k: u32) -> N {
-    let ctx = sum.inference_context();
-    verify_bexp(
-        &pair(&N::const_word(ctx, Word::u32(k)), sum),
-        &N::jet(ctx, &E::Eq32),
+    let ctx = left.inference_context();
+    assert_eq!(
+        ctx,
+        right.inference_context(),
+        "cannot compose policy fragments with different type inference contexts"
+    );
+    let sel = pair(&N::witness(ctx, witness_bit), &N::unit(ctx));
+    comp(
+        &sel,
+        &N::case(&N::drop_(left), &N::drop_(right)).expect("consistent types"),
     )
 }
 
@@ -137,18 +92,36 @@ pub(super) fn threshold_k(k: usize, n: usize) -> Option<u32> {
     (n != 0 && k <= n).then_some(k)
 }
 
-pub fn threshold<'brand, N, W>(k: u32, subs: &[N], witness_bits: &[W]) -> N
+pub fn threshold<'b, N, W: Clone>(k: u32, subs: &[N], witness_bits: &[W]) -> N
 where
-    N: CoreConstructible<'brand> + WitnessConstructible<'brand, W>,
-    W: Clone,
+    N: CoreConstructible<'b> + WitnessConstructible<'b, W>,
 {
     let sum = subs
         .iter()
         .zip(witness_bits)
-        .map(|(sub, wit)| thresh_summand(sub, wit.clone()))
-        .reduce(|acc, s| thresh_add(&acc, &s))
+        .map(|(sub, wit)| {
+            let ctx = sub.inference_context();
+            let one = comp(sub, &N::const_word(ctx, Word::u32(1)));
+            or(&N::const_word(ctx, Word::u32(0)), &one, wit.clone())
+        })
+        .reduce(|acc, s| {
+            let ctx = acc.inference_context();
+            assert_eq!(
+                ctx,
+                s.inference_context(),
+                "cannot compose policy fragments with different type inference contexts"
+            );
+            comp(
+                &comp(&pair(&acc, &s), &N::jet(ctx, &E::Add32)),
+                &N::drop_(&N::iden(ctx)),
+            )
+        })
         .expect("cannot have empty threshold");
-    thresh_verify(&sum, k)
+    verify_eq(
+        &N::const_word(sum.inference_context(), Word::u32(k)),
+        &sum,
+        E::Eq32,
+    )
 }
 
 #[cfg(test)]
@@ -158,255 +131,106 @@ mod tests {
     use crate::policy::Policy;
     use crate::{BitMachine, CommitNode, FailEntropy, Value};
     use bitcoin_miniscript::bitcoin::hashes::{Hash, sha256};
-    use elements::bitcoin::key::XOnlyPublicKey;
-    use elements::locktime::Height;
-    use elements::secp256k1_zkp;
+    use elements::{bitcoin::key::XOnlyPublicKey, locktime::Height, secp256k1_zkp};
     use std::sync::Arc;
 
-    fn compile(
-        policy: Policy<XOnlyPublicKey>,
-    ) -> (Arc<CommitNode>, ElementsEnv<elements::Transaction>) {
-        let commit = policy.commit();
+    type P = Policy<XOnlyPublicKey>;
+
+    fn ok(c: &CommitNode, wit: Vec<Value>, env: &ElementsEnv<elements::Transaction>) -> bool {
+        let fin = c
+            .finalize(&mut SimpleFinalizer::new(wit.into_iter()))
+            .unwrap();
+        BitMachine::for_program(&fin)
+            .is_ok_and(|mut m| m.exec(&fin, env).is_ok_and(|o| o == Value::unit()))
+    }
+
+    #[test]
+    fn execute_policy_fragments() {
         let env = ElementsEnv::dummy();
-
-        (commit, env)
-    }
-
-    fn execute_successful(
-        commit: &CommitNode,
-        witness: Vec<Value>,
-        env: &ElementsEnv<elements::Transaction>,
-    ) -> bool {
-        let finalized = commit
-            .finalize(&mut SimpleFinalizer::new(witness.into_iter()))
-            .expect("finalize");
-        let mut mac = match BitMachine::for_program(&finalized) {
-            Ok(mac) => mac,
-            Err(_) => return false,
-        };
-
-        match mac.exec(&finalized, env) {
-            Ok(output) => output == Value::unit(),
-            Err(_) => false,
-        }
-    }
-
-    #[test]
-    fn execute_unsatisfiable() {
-        let (commit, env) = compile(Policy::Unsatisfiable(FailEntropy::ZERO));
-        assert!(!execute_successful(&commit, vec![], &env));
-    }
-
-    #[test]
-    fn execute_trivial() {
-        let (commit, env) = compile(Policy::Trivial);
-        assert!(execute_successful(&commit, vec![], &env));
-    }
-
-    #[test]
-    fn execute_pk() {
-        let env = ElementsEnv::dummy();
-
-        let sighash = env.c_tx_env().sighash_all();
-        let secp = secp256k1_zkp::Secp256k1::new();
-        let keypair = secp256k1_zkp::Keypair::new(&secp, &mut secp256k1_zkp::rand::rngs::OsRng);
-        let message = secp256k1_zkp::Message::from_digest(sighash.to_byte_array());
-        let signature = keypair.sign_schnorr(message);
-
-        let (xonly, _) = keypair.x_only_public_key();
-        let commit = Policy::Key(xonly).commit();
-
-        assert!(execute_successful(
-            &commit,
-            vec![Value::u512(signature.serialize())],
+        assert!(!ok(
+            &P::Unsatisfiable(FailEntropy::ZERO).commit(),
+            vec![],
             &env
         ));
-    }
+        assert!(ok(&P::Trivial.commit(), vec![], &env));
 
-    #[test]
-    fn execute_after() {
-        let height = Height::from_consensus(42).unwrap();
-        let env =
-            ElementsEnv::dummy_with(elements::LockTime::Blocks(height), elements::Sequence::ZERO);
+        let secp = secp256k1_zkp::Secp256k1::new();
+        let kp = secp256k1_zkp::Keypair::new(&secp, &mut secp256k1_zkp::rand::rngs::OsRng);
+        let msg = secp256k1_zkp::Message::from_digest(env.c_tx_env().sighash_all().to_byte_array());
+        let sig = kp.sign_schnorr(msg);
+        assert!(ok(
+            &P::Key(kp.x_only_public_key().0).commit(),
+            vec![Value::u512(sig.serialize())],
+            &env
+        ));
 
-        let commit = Policy::<XOnlyPublicKey>::After(41).commit();
-        assert!(execute_successful(&commit, vec![], &env));
-
-        let commit = Policy::<XOnlyPublicKey>::After(42).commit();
-        assert!(execute_successful(&commit, vec![], &env));
-
-        let commit = Policy::<XOnlyPublicKey>::After(43).commit();
-        assert!(!execute_successful(&commit, vec![], &env));
-    }
-
-    #[test]
-    fn execute_older() {
-        let env = ElementsEnv::dummy_with(
+        let h_env = ElementsEnv::dummy_with(
+            elements::LockTime::Blocks(Height::from_consensus(42).unwrap()),
+            elements::Sequence::ZERO,
+        );
+        let s_env = ElementsEnv::dummy_with(
             elements::LockTime::ZERO,
             elements::Sequence::from_consensus(42),
         );
+        for (n, pass) in [(41, true), (42, true), (43, false)] {
+            assert_eq!(ok(&P::After(n).commit(), vec![], &h_env), pass);
+            assert_eq!(ok(&P::Older(n as u16).commit(), vec![], &s_env), pass);
+        }
 
-        let commit = Policy::<XOnlyPublicKey>::Older(41).commit();
-        assert!(execute_successful(&commit, vec![], &env));
+        let (p0, p1, p2, z) = ([1; 32], [2; 32], [3; 32], [0; 32]);
+        let [h0, h1, h2] = [p0, p1, p2].map(|p| sha256::Hash::hash(&p));
+        let (u, b) = (Value::u256, Value::u1);
+        let and = |l, r| P::And {
+            left: Arc::new(l),
+            right: Arc::new(r),
+        };
+        let or = |l, r| P::Or {
+            left: Arc::new(l),
+            right: Arc::new(r),
+        };
 
-        let commit = Policy::<XOnlyPublicKey>::Older(42).commit();
-        assert!(execute_successful(&commit, vec![], &env));
-
-        let commit = Policy::<XOnlyPublicKey>::Older(43).commit();
-        assert!(!execute_successful(&commit, vec![], &env));
-    }
-
-    #[test]
-    fn execute_sha256() {
-        let preimage = [1; 32];
-        let image = sha256::Hash::hash(&preimage);
-        let (commit, env) = compile(Policy::Sha256(image));
-
-        let valid_witness = vec![Value::u256(preimage)];
-        assert!(execute_successful(&commit, valid_witness, &env));
-
-        let invalid_witness = vec![Value::u256([0; 32])];
-        assert!(!execute_successful(&commit, invalid_witness, &env));
-    }
-
-    #[test]
-    fn execute_and() {
-        let preimage0 = [1; 32];
-        let image0 = sha256::Hash::hash(&preimage0);
-        let preimage1 = [2; 32];
-        let image1 = sha256::Hash::hash(&preimage1);
-
-        let (commit, env) = compile(Policy::And {
-            left: Arc::new(Policy::Sha256(image0)),
-            right: Arc::new(Policy::Sha256(image1)),
-        });
-
-        let valid_witness = vec![Value::u256(preimage0), Value::u256(preimage1)];
-        assert!(execute_successful(&commit, valid_witness, &env));
-
-        let invalid_witness = vec![Value::u256(preimage0), Value::u256([0; 32])];
-        assert!(!execute_successful(&commit, invalid_witness, &env));
-
-        let invalid_witness = vec![Value::u256([0; 32]), Value::u256(preimage1)];
-        assert!(!execute_successful(&commit, invalid_witness, &env));
-    }
-
-    #[test]
-    fn execute_and_true() {
-        let preimage0 = [1; 32];
-        let image0 = sha256::Hash::hash(&preimage0);
-
-        let (commit, env) = compile(Policy::And {
-            left: Arc::new(Policy::Sha256(image0)),
-            right: Arc::new(Policy::Trivial),
-        });
-
-        let valid_witness = vec![Value::u256(preimage0)];
-        assert!(execute_successful(&commit, valid_witness, &env));
-
-        let invalid_witness = vec![Value::u256([0; 32])];
-        assert!(!execute_successful(&commit, invalid_witness, &env));
-    }
-
-    #[test]
-    fn execute_or() {
-        let preimage0 = [1; 32];
-        let image0 = sha256::Hash::hash(&preimage0);
-        let preimage1 = [2; 32];
-        let image1 = sha256::Hash::hash(&preimage1);
-
-        let (commit, env) = compile(Policy::Or {
-            left: Arc::new(Policy::Sha256(image0)),
-            right: Arc::new(Policy::Sha256(image1)),
-        });
-
-        let valid_witness = vec![Value::u1(0), Value::u256(preimage0), Value::u256([0; 32])];
-        assert!(execute_successful(&commit, valid_witness, &env));
-        let valid_witness = vec![Value::u1(1), Value::u256([0; 32]), Value::u256(preimage1)];
-        assert!(execute_successful(&commit, valid_witness, &env));
-
-        let invalid_witness = vec![Value::u1(0), Value::u256([0; 32]), Value::u256(preimage1)];
-        assert!(!execute_successful(&commit, invalid_witness, &env));
-        let invalid_witness = vec![Value::u1(1), Value::u256(preimage0), Value::u256([0; 32])];
-        assert!(!execute_successful(&commit, invalid_witness, &env));
-    }
-
-    #[test]
-    fn execute_threshold() {
-        let preimage0 = [1; 32];
-        let image0 = sha256::Hash::hash(&preimage0);
-        let preimage1 = [2; 32];
-        let image1 = sha256::Hash::hash(&preimage1);
-        let preimage2 = [3; 32];
-        let image2 = sha256::Hash::hash(&preimage2);
-
-        let (commit, env) = compile(Policy::Threshold(
-            2,
-            vec![
-                Policy::Sha256(image0),
-                Policy::Sha256(image1),
-                Policy::Sha256(image2),
-            ],
-        ));
-
-        let valid_witness = vec![
-            Value::u1(1),
-            Value::u256(preimage0),
-            Value::u1(1),
-            Value::u256(preimage1),
-            Value::u1(0),
-            Value::u256([0; 32]),
-        ];
-        assert!(execute_successful(&commit, valid_witness, &env));
-
-        let valid_witness = vec![
-            Value::u1(1),
-            Value::u256(preimage0),
-            Value::u1(0),
-            Value::u256([0; 32]),
-            Value::u1(1),
-            Value::u256(preimage2),
-        ];
-        assert!(execute_successful(&commit, valid_witness, &env));
-
-        let valid_witness = vec![
-            Value::u1(0),
-            Value::u256([0; 32]),
-            Value::u1(1),
-            Value::u256(preimage1),
-            Value::u1(1),
-            Value::u256(preimage2),
-        ];
-        assert!(execute_successful(&commit, valid_witness, &env));
-
-        let invalid_witness = vec![
-            Value::u1(1),
-            Value::u256(preimage0),
-            Value::u1(1),
-            Value::u256(preimage1),
-            Value::u1(1),
-            Value::u256(preimage2),
-        ];
-        assert!(!execute_successful(&commit, invalid_witness, &env));
-
-        let invalid_witness = vec![
-            Value::u1(1),
-            Value::u256(preimage1),
-            Value::u1(1),
-            Value::u256(preimage0),
-            Value::u1(0),
-            Value::u256([0; 32]),
-        ];
-        assert!(!execute_successful(&commit, invalid_witness, &env));
-
-        let invalid_witness = vec![
-            Value::u1(1),
-            Value::u256(preimage0),
-            Value::u1(0),
-            Value::u256([0; 32]),
-            Value::u1(0),
-            Value::u256([0; 32]),
-        ];
-        assert!(!execute_successful(&commit, invalid_witness, &env));
+        for (pol, cases) in [
+            (
+                P::Sha256(h0),
+                vec![(vec![u(p0)], true), (vec![u(z)], false)],
+            ),
+            (
+                and(P::Sha256(h0), P::Sha256(h1)),
+                vec![
+                    (vec![u(p0), u(p1)], true),
+                    (vec![u(p0), u(z)], false),
+                    (vec![u(z), u(p1)], false),
+                ],
+            ),
+            (
+                and(P::Sha256(h0), P::Trivial),
+                vec![(vec![u(p0)], true), (vec![u(z)], false)],
+            ),
+            (
+                or(P::Sha256(h0), P::Sha256(h1)),
+                vec![
+                    (vec![b(0), u(p0), u(z)], true),
+                    (vec![b(1), u(z), u(p1)], true),
+                    (vec![b(0), u(z), u(p1)], false),
+                    (vec![b(1), u(p0), u(z)], false),
+                ],
+            ),
+            (
+                P::Threshold(2, vec![P::Sha256(h0), P::Sha256(h1), P::Sha256(h2)]),
+                vec![
+                    (vec![b(1), u(p0), b(1), u(p1), b(0), u(z)], true),
+                    (vec![b(1), u(p0), b(0), u(z), b(1), u(p2)], true),
+                    (vec![b(0), u(z), b(1), u(p1), b(1), u(p2)], true),
+                    (vec![b(1), u(p0), b(1), u(p1), b(1), u(p2)], false),
+                    (vec![b(1), u(p1), b(1), u(p0), b(0), u(z)], false),
+                    (vec![b(1), u(p0), b(0), u(z), b(0), u(z)], false),
+                ],
+            ),
+        ] {
+            let c = pol.commit();
+            for (wit, pass) in cases {
+                assert_eq!(ok(&c, wit, &env), pass);
+            }
+        }
     }
 }

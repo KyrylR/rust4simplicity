@@ -329,53 +329,47 @@ mod tests {
     use crate::test_arena::{bits_of, cells_of};
 
     #[test]
-    fn unaligned_scalars_and_rejected_ranges() {
-        for width in [1, 8, 16, 32, 64] {
-            let mask = u64::MAX >> (64 - width);
-            assert_eq!(width_mask(width), mask);
-            for pos in 0..8 {
+    fn scalars_ranges_and_limbs() {
+        use JetError::*;
+        for w in [1, 8, 16, 32, 64] {
+            let mask = u64::MAX >> (64 - w);
+            assert_eq!(width_mask(w), mask);
+            for p in 0..8 {
                 for x in [0, 1, mask, 0x807f_01fe_0102_0304] {
                     let mut buf = [0xa5; 9];
                     let mut want = cells_of(&buf, 0, 72);
-                    want[pos as usize..(pos + width) as usize].copy_from_slice(&bits_of(x, width));
-                    assert_eq!(write_uint(&mut buf, pos, width, x), Ok(()));
+                    want[p as usize..(p + w) as usize].copy_from_slice(&bits_of(x, w));
+                    assert_eq!(write_uint(&mut buf, p, w, x), Ok(()));
+                    assert_eq!(read_uint(&buf, p, w), Ok(x & mask));
                     assert_eq!(cells_of(&buf, 0, 72), want);
-                    assert_eq!(read_uint(&buf, pos, width), Ok(x & mask));
                 }
             }
-            for pos in [73 - width, u32::MAX - width + 1] {
+            for p in [73 - w, u32::MAX - w + 1] {
                 let mut buf = [0xa5; 9];
-                assert_eq!(read_uint(&buf, pos, width), Err(JetError::OutOfBounds));
-                assert_eq!(
-                    write_uint(&mut buf, pos, width, 0),
-                    Err(JetError::OutOfBounds)
-                );
+                assert_eq!(read_uint(&buf, p, w), Err(OutOfBounds));
+                assert_eq!(write_uint(&mut buf, p, w, 0), Err(OutOfBounds));
                 assert_eq!(buf, [0xa5; 9]);
             }
         }
-        for width in [0, 2, 31, 63, 65, u32::MAX] {
+        for w in [0, 2, 31, 63, 65, u32::MAX] {
             let mut buf = [0; 9];
-            assert_eq!(read_uint(&buf, 0, width), Err(JetError::Unsupported));
-            assert_eq!(
-                write_uint(&mut buf, 0, width, 1),
-                Err(JetError::Unsupported)
-            );
+            assert_eq!(read_uint(&buf, 0, w), Err(Unsupported));
+            assert_eq!(write_uint(&mut buf, 0, w, 1), Err(Unsupported));
             assert_eq!(buf, [0; 9]);
         }
-    }
-
-    #[test]
-    fn two_limb_boundaries() {
-        let m = u64::MAX;
-        let top = 1u64 << 63;
+        let (m, top) = (u64::MAX, 1u64 << 63);
         assert_eq!(mul_u64_wide(m, m), (m - 1, 1));
         assert_eq!(mul_u64_wide(top, 2), (1, 0));
         assert_eq!(mul_u64_wide(1 << 32, 1 << 32), (1, 0));
-        assert_eq!(div_mod_128_64(0, m, top - 1), (m, m));
-        assert_eq!(div_mod_128_64(top, 0, top), (m, m));
-        assert_eq!(div_mod_128_64(m, m, 0), (m, m));
-        assert_eq!(div_mod_128_64(top - 1, m, top), (m, top - 1));
-        assert_eq!(div_mod_128_64(m - 1, m, m), (m, m - 1));
+        for (hi, lo, d, want) in [
+            (0, m, top - 1, (m, m)),
+            (top, 0, top, (m, m)),
+            (m, m, 0, (m, m)),
+            (top - 1, m, top, (m, top - 1)),
+            (m - 1, m, m, (m, m - 1)),
+        ] {
+            assert_eq!(div_mod_128_64(hi, lo, d), want);
+        }
         for d in [top, top + 1, 0xaaaa_aaaa_5555_5555, m] {
             for q in [0, 1, 2, top - 1, top, m - 1, m] {
                 let (hi, lo) = mul_u64_wide(q, d);

@@ -26,10 +26,6 @@ impl fmt::Debug for Error {
     }
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        fmt::Debug::fmt(self, f)
-    }
-}
+impl_fmt_delegate!(Display => Debug for Error);
 
 impl std::error::Error for Error {}

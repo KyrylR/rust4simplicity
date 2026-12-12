@@ -407,132 +407,79 @@ mod tests {
     use super::*;
 
     #[test]
-    fn window_ends_before_trailing_bits() {
-        let bytes = [0xff, 0xff, 0xff];
+    fn bititer_reads_and_windows() {
+        let mut e = BitIter::from([].as_slice());
+        assert_eq!(
+            (e.len(), e.next(), e.next(), e.n_total_read()),
+            (0, None, None, 0)
+        );
+        assert!(e.read_bit().is_err() && e.read_u2().is_err() && e.read_u8().is_err());
+        assert_eq!(e.read_cmr(), Err(EarlyEndOfStreamError));
+
+        let mut one = BitIter::from([0x80].as_slice());
+        assert_eq!((one.len(), one.read_bit(), one.len()), (8, Ok(true), 7));
+        assert_eq!(
+            (one.read_bit(), one.len(), one.n_total_read()),
+            (Ok(false), 6, 2)
+        );
+        assert_eq!(one.read_u8(), Err(EarlyEndOfStreamError));
+
+        let mut bits = BitIter::from([0x0f, 0xaa].as_slice());
+        let pat = 0x0faau16;
+        for i in 0..16 {
+            let b = (pat >> (15 - i)) & 1 != 0;
+            assert_eq!((bits.len(), bits.next()), (16 - i, Some(b)));
+        }
+        assert_eq!((bits.len(), bits.next(), bits.len()), (0, None, 0));
+
+        let mut by = BitIter::from([0x0f, 0xaa].as_slice());
+        assert_eq!(
+            (by.read_u8(), by.read_u8(), by.next()),
+            (Ok(0x0f), Ok(0xaa), None)
+        );
+
+        let mut reg = BitIter::from([0x34, 0x90].as_slice());
+        assert_eq!(
+            (reg.read_u2(), reg.read_u2(), reg.next()),
+            (Ok(u2::_0), Ok(u2::_3), Some(false))
+        );
+        assert_eq!(
+            (reg.read_u2(), reg.read_u2(), reg.n_total_read()),
+            (Ok(u2::_2), Ok(u2::_1), 9)
+        );
+
+        let data = [0x12, 0x23, 0x34];
+        for (start, end, bytes, rem) in [
+            (0, 24, [0x12, 0x23, 0x34].as_slice(), 0),
+            (8, 16, &[0x23], 0),
+            (4, 20, &[0x22, 0x33], 0),
+            (1, 24, &[0x24, 0x46], 7),
+            (7, 24, &[0x11, 0x9a], 1),
+        ] {
+            let mut w = BitIter::byte_slice_window(&data, start, end);
+            assert_eq!(w.len(), end - start);
+            for (i, &b) in bytes.iter().enumerate() {
+                assert_eq!(w.read_u8(), Ok(b));
+                let read = (i + 1) * 8;
+                assert_eq!((w.n_total_read(), w.len()), (read, end - start - read));
+            }
+            assert_eq!((w.read_u8(), w.len()), (Err(EarlyEndOfStreamError), rem));
+        }
+
+        let ones = [0xff; 3];
         for start in 0..=8 {
             for len in 0..=16 {
-                let mut w = BitIter::byte_slice_window(&bytes, start, start + len);
-                assert_eq!(w.len(), len);
-                assert_eq!(w.prefix(3).1, len);
-                assert_eq!(w.clone().count(), len);
+                let mut w = BitIter::byte_slice_window(&ones, start, start + len);
+                assert_eq!((w.len(), w.prefix(3).1, w.clone().count()), (len, len, len));
                 for _ in 0..len / 8 {
                     assert_eq!(w.read_u8(), Ok(0xff));
                 }
                 assert!(w.read_u8().is_err());
-                assert_eq!(w.by_ref().count(), len % 8);
-                assert_eq!(w.next(), None);
-                assert_eq!(w.close(), Ok(()));
+                assert_eq!(
+                    (w.by_ref().count(), w.next(), w.close()),
+                    (len % 8, None, Ok(()))
+                );
             }
         }
-    }
-
-    #[test]
-    fn empty_iter() {
-        let mut iter = BitIter::from([].iter().cloned());
-        assert_eq!(iter.len(), 0);
-        assert!(iter.next().is_none());
-        assert!(iter.next().is_none());
-        assert_eq!(iter.read_bit(), Err(EarlyEndOfStreamError));
-        assert_eq!(iter.read_u2(), Err(EarlyEndOfStreamError));
-        assert_eq!(iter.read_u8(), Err(EarlyEndOfStreamError));
-        assert_eq!(iter.read_cmr(), Err(EarlyEndOfStreamError));
-        assert_eq!(iter.n_total_read(), 0);
-    }
-
-    #[test]
-    fn one_bit_iter() {
-        let mut iter = BitIter::from([0x80].iter().cloned());
-        assert_eq!(iter.len(), 8);
-        assert_eq!(iter.read_bit(), Ok(true));
-        assert_eq!(iter.len(), 7);
-        assert_eq!(iter.read_bit(), Ok(false));
-        assert_eq!(iter.len(), 6);
-        assert_eq!(iter.read_u8(), Err(EarlyEndOfStreamError));
-        assert_eq!(iter.n_total_read(), 2);
-    }
-
-    #[test]
-    fn bit_by_bit() {
-        let mut iter = BitIter::from([0x0f, 0xaa].iter().cloned());
-        assert_eq!(iter.len(), 16);
-        for _ in 0..4 {
-            assert_eq!(iter.next(), Some(false));
-        }
-        assert_eq!(iter.len(), 12);
-        for _ in 0..4 {
-            assert_eq!(iter.next(), Some(true));
-        }
-        assert_eq!(iter.len(), 8);
-        for _ in 0..4 {
-            assert_eq!(iter.next(), Some(true));
-            assert_eq!(iter.next(), Some(false));
-        }
-        assert_eq!(iter.len(), 0);
-        assert_eq!(iter.next(), None);
-        assert_eq!(iter.len(), 0);
-    }
-
-    #[test]
-    fn byte_by_byte() {
-        let mut iter = BitIter::from([0x0f, 0xaa].iter().cloned());
-        assert_eq!(iter.read_u8(), Ok(0x0f));
-        assert_eq!(iter.read_u8(), Ok(0xaa));
-        assert_eq!(iter.next(), None);
-    }
-
-    #[test]
-    fn regression_1() {
-        let mut iter = BitIter::from([0x34, 0x90].iter().cloned());
-        assert_eq!(iter.read_u2(), Ok(u2::_0)); // 0011
-        assert_eq!(iter.read_u2(), Ok(u2::_3)); // 0011
-        assert_eq!(iter.next(), Some(false)); // 0
-        assert_eq!(iter.read_u2(), Ok(u2::_2)); // 10
-        assert_eq!(iter.read_u2(), Ok(u2::_1)); // 01
-        assert_eq!(iter.n_total_read(), 9);
-    }
-
-    #[test]
-    fn byte_slice_window() {
-        let data = [0x12, 0x23, 0x34];
-
-        let mut full = BitIter::byte_slice_window(&data, 0, 24);
-        assert_eq!(full.len(), 24);
-        assert_eq!(full.read_u8(), Ok(0x12));
-        assert_eq!(full.len(), 16);
-        assert_eq!(full.n_total_read(), 8);
-        assert_eq!(full.read_u8(), Ok(0x23));
-        assert_eq!(full.n_total_read(), 16);
-        assert_eq!(full.read_u8(), Ok(0x34));
-        assert_eq!(full.n_total_read(), 24);
-        assert_eq!(full.read_u8(), Err(EarlyEndOfStreamError));
-
-        let mut mid = BitIter::byte_slice_window(&data, 8, 16);
-        assert_eq!(mid.len(), 8);
-        assert_eq!(mid.read_u8(), Ok(0x23));
-        assert_eq!(mid.len(), 0);
-        assert_eq!(mid.read_u8(), Err(EarlyEndOfStreamError));
-
-        let mut offs = BitIter::byte_slice_window(&data, 4, 20);
-        assert_eq!(offs.read_u8(), Ok(0x22));
-        assert_eq!(offs.read_u8(), Ok(0x33));
-        assert_eq!(offs.read_u8(), Err(EarlyEndOfStreamError));
-
-        let mut shift1 = BitIter::byte_slice_window(&data, 1, 24);
-        assert_eq!(shift1.len(), 23);
-        assert_eq!(shift1.read_u8(), Ok(0x24));
-        assert_eq!(shift1.len(), 15);
-        assert_eq!(shift1.read_u8(), Ok(0x46));
-        assert_eq!(shift1.len(), 7);
-        assert_eq!(shift1.read_u8(), Err(EarlyEndOfStreamError));
-        assert_eq!(shift1.len(), 7);
-
-        let mut shift7 = BitIter::byte_slice_window(&data, 7, 24);
-        assert_eq!(shift7.len(), 17);
-        assert_eq!(shift7.read_u8(), Ok(0x11));
-        assert_eq!(shift7.len(), 9);
-        assert_eq!(shift7.read_u8(), Ok(0x9a));
-        assert_eq!(shift7.len(), 1);
-        assert_eq!(shift7.read_u8(), Err(EarlyEndOfStreamError));
-        assert_eq!(shift7.len(), 1);
     }
 }

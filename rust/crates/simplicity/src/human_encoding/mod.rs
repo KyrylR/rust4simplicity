@@ -233,17 +233,27 @@ impl Forest {
 
 #[cfg(test)]
 mod tests {
-    use crate::human_encoding::Forest;
-    use crate::jet::{Core, CoreEnv, JetEnvironment};
-    use crate::types;
-    use crate::{BitMachine, Value};
-    use std::collections::HashMap;
-    use std::sync::Arc;
+    use super::{Error, ErrorSet, Forest, Position};
+    use crate::{
+        BitMachine, Value,
+        jet::{Core, CoreEnv, Jet},
+        node::Inner,
+        types,
+    };
+    use std::{collections::HashMap, fmt::Write as _, sync::Arc};
+
+    fn round_trip<J: Jet>(input: &str) -> String {
+        let forest = Forest::parse::<J>(input).unwrap();
+        let text = forest.string_serialize();
+        let reparsed = Forest::parse::<J>(&text).unwrap();
+        assert_eq!(forest, reparsed, "{input}");
+        assert_eq!(text, reparsed.string_serialize(), "{input}");
+        text
+    }
 
     #[test]
-    fn error_locations_include_first_character_and_eof() {
-        use super::{Error, ErrorSet, Position};
-        for (src, pos, expected) in [
+    fn hardening_limits_errors_and_roundtrips() {
+        for (src, pos, exp) in [
             ("", Position::default(), "end of input"),
             ("", Position::new(1, 1), "could not parse"),
             ("échec", Position::new(1, 1), "échec"),
@@ -252,28 +262,23 @@ mod tests {
         ] {
             let mut err = ErrorSet::single(pos, Error::ParseFailed(None));
             err.add_context(src.into());
-            assert!(err.to_string().contains(expected));
+            assert!(err.to_string().contains(exp));
         }
-        let mut err = Forest::parse::<Core>("main :=").unwrap_err();
-        err.add_context("main :=".into());
-        assert!(err.to_string().contains("end of input"));
-    }
+        let mut eof = Forest::parse::<Core>("main :=").unwrap_err();
+        eof.add_context("main :=".into());
+        assert!(eof.to_string().contains("end of input"));
 
-    #[test]
-    fn excessive_inline_nesting_is_rejected() {
         for s in [
             format!("a := {}unit", "injl ".repeat(20_000)),
             format!("a := unit : {}1 -> 1", "(".repeat(20_000)),
             format!("a := unit : 1{} -> 1", "?".repeat(20_000)),
             format!("a := unit : 1{} -> 1", " * 1".repeat(20_000)),
         ] {
-            let err = Forest::parse::<Core>(&s).unwrap_err();
             assert!(matches!(
-                err.first_error(),
-                Some((_, super::Error::ParseFailed(Some(msg)))) if msg == "nesting limit exceeded"
+                Forest::parse::<Core>(&s).unwrap_err().first_error(),
+                Some((_, Error::ParseFailed(Some(m)))) if m == "nesting limit exceeded"
             ));
         }
-        // 129-step injl/injr chains (inline and multi-line) must parse, serialize, and reparse cleanly.
         for valid in [
             format!("a := {}unit", "injl ".repeat(129)),
             format!(
@@ -281,103 +286,73 @@ mod tests {
                 "injr ".repeat(65),
                 "injr ".repeat(64)
             ),
+            "jet := iden\na := comp (injl unit) jet\nb := comp unit jet".into(),
         ] {
-            let forest = Forest::parse::<Core>(&valid).unwrap();
-            let serialized = forest.string_serialize();
-            assert_eq!(forest, Forest::parse::<Core>(&serialized).unwrap());
+            round_trip::<Core>(&valid);
         }
-    }
 
-    #[test]
-    fn colliding_jet_identifier_roundtrips_without_keyword_collision() {
-        let src = "jet := iden\na := comp (injl unit) jet\nb := comp unit jet";
-        let forest = Forest::parse::<Core>(src).unwrap();
-        let serialized = forest.string_serialize();
-        assert_eq!(forest, Forest::parse::<Core>(&serialized).unwrap());
-    }
-
-    #[test]
-    fn shared_witness_count_saturates() {
-        use std::fmt::Write;
-        let mut input = String::from("n0 := witness\n");
+        let mut dup = String::from("n0 := witness\n");
         for n in 0..70 {
-            writeln!(input, "n{} := pair n{n} n{n}", n + 1).unwrap();
+            writeln!(dup, "n{} := pair n{n} n{n}", n + 1).unwrap();
         }
-        input.push_str("main := comp n70 unit");
-        let err = Forest::parse::<Core>(&input).unwrap_err();
+        dup.push_str("main := comp n70 unit");
         assert!(matches!(
-            err.first_error(),
+            Forest::parse::<Core>(&dup).unwrap_err().first_error(),
             Some((
                 _,
-                super::Error::WitnessDisconnectRepeated {
+                Error::WitnessDisconnectRepeated {
                     count: usize::MAX,
                     ..
                 }
             ))
         ));
-    }
 
-    #[test]
-    fn assertion_literals_keep_hidden_commitments() {
-        use crate::node::Inner;
         let hidden = crate::Cmr::from_byte_array([0xab; 32]);
-        let forest = Forest::parse::<Core>(&format!(
+        let hf = Forest::parse::<Core>(&format!(
             "l := assertl unit #{hidden} r := assertr #{hidden} unit"
         ))
         .unwrap();
-        assert!(matches!(forest.roots()["l"].inner(), Inner::AssertL(_, h) if *h == hidden));
-        assert!(matches!(forest.roots()["r"].inner(), Inner::AssertR(h, _) if *h == hidden));
-        assert_eq!(
-            forest,
-            Forest::parse::<Core>(&forest.string_serialize()).unwrap()
-        );
-    }
+        assert!(matches!(hf.roots()["l"].inner(), Inner::AssertL(_, h) if *h == hidden));
+        assert!(matches!(hf.roots()["r"].inner(), Inner::AssertR(h, _) if *h == hidden));
+        assert_eq!(hf, Forest::parse::<Core>(&hf.string_serialize()).unwrap());
 
-    #[test]
-    fn disconnect_dependencies_are_fallible() {
         for s in [
             "main := comp (disconnect iden ?main) unit",
             "main := comp (disconnect iden ?alt) unit alt := comp (disconnect iden ?main) unit",
         ] {
-            let forest = Forest::parse::<Core>(s).unwrap();
+            let f = Forest::parse::<Core>(s).unwrap();
             types::Context::with_context(|ctx| {
-                assert!(matches!(
-                    forest.try_to_witness_node(&ctx, &HashMap::new()),
-                    Err(super::Error::ParseFailed(Some(msg))) if msg.starts_with("cyclic disconnect hole")
-                ));
-                assert!(forest.to_witness_node(&ctx, &HashMap::new()).is_none());
+                assert!(
+                    matches!(f.try_to_witness_node(&ctx, &HashMap::new()), Err(Error::ParseFailed(Some(m))) if m.starts_with("cyclic disconnect hole"))
+                );
+                assert!(f.to_witness_node(&ctx, &HashMap::new()).is_none());
             });
         }
-        let forest = Forest::parse::<Core>(
+        let tf = Forest::parse::<Core>(
             "main := comp (disconnect (pair unit unit) ?alt) unit alt := jet_verify",
         )
         .unwrap();
         types::Context::with_context(|ctx| {
             assert!(matches!(
-                forest.try_to_witness_node(&ctx, &HashMap::new()),
-                Err(super::Error::TypeCheck(_))
+                tf.try_to_witness_node(&ctx, &HashMap::new()),
+                Err(Error::TypeCheck(_))
             ));
         });
-    }
 
-    #[test]
-    fn equivalent_children_are_defined_once_across_roots() {
-        let program =
-            Forest::parse::<Core>("foo := comp unit unit main := comp unit unit").unwrap();
-        let text = program.string_serialize();
-        assert_eq!(text.matches(":= unit ").count(), 1);
-        assert_eq!(text.matches(":= comp ").count(), 2);
-    }
+        let eq_text = Forest::parse::<Core>("foo := comp unit unit main := comp unit unit")
+            .unwrap()
+            .string_serialize();
+        assert_eq!(
+            (
+                eq_text.matches(":= unit ").count(),
+                eq_text.matches(":= comp ").count()
+            ),
+            (1, 2)
+        );
 
-    #[test]
-    fn shared_definitions_round_trip() {
-        fn round_trip<J: crate::jet::Jet>(input: &str) {
-            let forest = Forest::parse::<J>(input).unwrap();
-            let text = forest.string_serialize();
-            let reparsed = Forest::parse::<J>(&text).unwrap();
-            assert_eq!(forest, reparsed, "{input}");
-            assert_eq!(text, reparsed.string_serialize(), "{input}");
-        }
+        let fail_src =
+            "- := fail 0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\n";
+        assert!(round_trip::<Core>(fail_src).contains("fail 0x00010203"));
         for input in [
             "main := comp unit unit",
             "main := unit",
@@ -385,7 +360,9 @@ mod tests {
             "main := comp (disconnect iden ?disc) unit",
             "main := comp witness jet_verify",
             "- := ?h : (v + 2) * 2^2 -> 1\n",
-            "- := fail 0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\n",
+            "- := ?\na: v+2 -> v\n",
+            "- := ?h : v + (1 + w) -> 1\n",
+            "- := ?h : v + (1 + (1 + w)) -> 1\n",
             "foo := unit\nmain := unit",
             "u := unit\nmain := comp u u",
             "u := unit\nfoo := comp u u\nmain := comp u u",
@@ -410,208 +387,64 @@ mod tests {
         round_trip::<crate::jet::Bitcoin>("main := comp jet_current_value unit");
     }
 
-    fn assert_finalize_ok<JE: JetEnvironment>(
-        s: &str,
-        witness: &HashMap<Arc<str>, Value>,
-        env: &JE,
-    ) {
-        types::Context::with_context(|ctx| {
-            let program = Forest::parse::<JE::Jet>(s)
-                .expect("Failed to parse human encoding")
-                .to_witness_node(&ctx, witness)
-                .expect("Forest is missing expected root")
-                .finalize_pruned(env)
-                .expect("Failed to finalize");
-            let mut mac = BitMachine::for_program(&program).expect("program has reasonable bounds");
-            mac.exec(&program, env).expect("Failed to run program");
-        });
-    }
-
-    fn assert_finalize_err<JE: JetEnvironment>(
-        s: &str,
-        witness: &HashMap<Arc<str>, Value>,
-        env: &JE,
-        err_msg: &'static str,
-    ) {
-        types::Context::with_context(|ctx| {
-            let program = match Forest::parse::<JE::Jet>(s)
-                .expect("Failed to parse human encoding")
-                .to_witness_node(&ctx, witness)
-                .expect("Forest is missing expected root")
-                .finalize_pruned(env)
-            {
-                Ok(program) => program,
-                Err(error) => {
-                    assert_eq!(&error.to_string(), err_msg);
-                    return;
-                }
-            };
-            let mut mac = BitMachine::for_program(&program).expect("program has reasonable bounds");
-            match mac.exec(&program, env) {
-                Ok(_) => panic!("Execution is expected to fail"),
-                Err(error) => assert_eq!(&error.to_string(), err_msg),
-            }
-        });
-    }
-
     #[test]
-    fn executed_witness_with_value() {
-        let s = "
-            a := witness
-            b := witness
-            main := comp
-                comp
-                    pair a b
-                    jet_lt_8
-                jet_verify
-        ";
-
-        let a_less_than_b = HashMap::from([
-            (Arc::from("a"), Value::u8(0x00)),
-            (Arc::from("b"), Value::u8(0x01)),
-        ]);
-        assert_finalize_ok::<CoreEnv>(s, &a_less_than_b, &CoreEnv::new());
-
-        let b_greater_equal_a = HashMap::from([
-            (Arc::from("a"), Value::u8(0x01)),
-            (Arc::from("b"), Value::u8(0x01)),
-        ]);
-        assert_finalize_err::<CoreEnv>(
-            s,
-            &b_greater_equal_a,
-            &CoreEnv::new(),
-            "Jet failed during execution",
-        );
-    }
-
-    #[test]
-    fn executed_witness_without_value() {
-        let witness = HashMap::from([(Arc::from("wit1"), Value::u32(1337))]);
-        assert_finalize_err::<CoreEnv>(
-            "
-                wit1 := witness : 1 -> 2^32
-                wit2 := witness : 1 -> 2^32
-
-                wits_are_equal := comp (pair wit1 wit2) jet_eq_32 : 1 -> 2
-                main := comp wits_are_equal jet_verify            : 1 -> 1
-            ",
-            &witness,
-            &CoreEnv::new(),
-            "Jet failed during execution",
-        );
-    }
-
-    #[test]
-    fn pruned_witness_without_value() {
-        let s = "
-            wit1 := witness : 1 -> 2
-            wit2 := witness : 1 -> 2^64
-            input := pair wit1 unit : 1 -> 2 * 1
-            process := case (drop injr unit) (drop comp wit2 jet_all_64) : 2 * 1 -> 2
-            main := comp input comp process jet_verify : 1 -> 1
-        ";
-        let wit2_is_pruned = HashMap::from([(Arc::from("wit1"), Value::u1(0))]);
-        assert_finalize_ok::<CoreEnv>(s, &wit2_is_pruned, &CoreEnv::new());
-
-        let wit2_is_missing = HashMap::from([(Arc::from("wit1"), Value::u1(1))]);
-        assert_finalize_err::<CoreEnv>(
-            s,
-            &wit2_is_missing,
-            &CoreEnv::new(),
-            "Jet failed during execution",
-        );
-
-        let wit2_is_present = HashMap::from([
-            (Arc::from("wit1"), Value::u1(1)),
-            (Arc::from("wit2"), Value::u64(u64::MAX)),
-        ]);
-        assert_finalize_ok::<CoreEnv>(s, &wit2_is_present, &CoreEnv::new());
-    }
-
-    #[test]
-    fn executed_hole_with_value() {
-        let empty = HashMap::new();
-        assert_finalize_ok::<CoreEnv>(
-            "
-                id1 := iden : 2^256 * 1 -> 2^256 * 1
-                main := comp (disconnect id1 ?hole) unit
-                hole := unit
-            ",
-            &empty,
-            &CoreEnv::new(),
-        );
-    }
-
-    #[test]
-    fn executed_hole_without_value() {
-        let empty = HashMap::new();
-        assert_finalize_err::<CoreEnv>(
-            "
-                wit1 := witness
-                main := comp wit1 comp disconnect iden ?dis2 unit
-            ",
-            &empty,
-            &CoreEnv::new(),
-            "disconnect node had one child (redeem time); must have two",
-        );
-    }
-
-    #[test]
-    fn string_serialize_round_trip() {
-        // Regression test for issue #394: the type `Display` shorthand `A?`
-        // (meaning `1 + A`) was not accepted by the parser, so re-parsing
-        // serialized programs failed whenever a free type variable was
-        // resolved to unit, making the source type `1 + 2`, displayed `2?`.
-        let program = Forest::parse::<Core>("- := ?\na: v+2 -> v\n").expect("parse");
-        let reserialize = program.string_serialize();
-        let round_trip = Forest::parse::<Core>(&reserialize).unwrap_or_else(|e| {
-            panic!("serialized program should re-parse: {}\n{}", e, reserialize)
-        });
-        assert_eq!(program, round_trip);
-
-        // Same shorthand in nested and compound positions.
-        for ty in ["(v + 2) * 2^2", "v + (1 + w)", "v + (1 + (1 + w))"] {
-            let s = format!("- := ?h : {} -> 1\n", ty);
-            let program = Forest::parse::<Core>(&s).expect("parse");
-            let reserialize = program.string_serialize();
-            let round_trip = Forest::parse::<Core>(&reserialize).unwrap_or_else(|e| {
-                panic!("serialized program should re-parse: {}\n{}", e, reserialize)
+    fn witness_and_hole_execution() {
+        let run = |s: &str, wit: &[(&str, Value)], expected_err: Option<&str>| {
+            let map: HashMap<Arc<str>, Value> = wit
+                .iter()
+                .map(|(k, v)| (Arc::from(*k), v.clone()))
+                .collect();
+            let env = CoreEnv::new();
+            types::Context::with_context(|ctx| {
+                let res = Forest::parse::<Core>(s)
+                    .unwrap()
+                    .to_witness_node(&ctx, &map)
+                    .unwrap()
+                    .finalize_pruned(&env)
+                    .map_err(|e| e.to_string())
+                    .and_then(|p| {
+                        BitMachine::for_program(&p)
+                            .unwrap()
+                            .exec(&p, &env)
+                            .map_err(|e| e.to_string())
+                    });
+                assert_eq!(res.err().as_deref(), expected_err);
             });
-            assert_eq!(program, round_trip);
-        }
-
-        // Fail nodes serialize their entropy with a `0x` prefix, which the
-        // lexer requires; previously they emitted bare hex and did not re-parse.
-        let s = "- := fail 0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\n";
-        let program = Forest::parse::<Core>(s).expect("parse");
-        let reserialize = program.string_serialize();
-        assert!(
-            reserialize.contains("fail 0x00010203"),
-            "serialized program should contain 0x-prefixed entropy:\n{}",
-            reserialize,
+        };
+        let jet_err = Some("Jet failed during execution");
+        let lt = "a := witness b := witness main := comp comp pair a b jet_lt_8 jet_verify";
+        run(lt, &[("a", Value::u8(0)), ("b", Value::u8(1))], None);
+        run(lt, &[("a", Value::u8(1)), ("b", Value::u8(1))], jet_err);
+        run(
+            "wit1 := witness : 1 -> 2^32 wit2 := witness : 1 -> 2^32 \
+             wits_are_equal := comp (pair wit1 wit2) jet_eq_32 : 1 -> 2 \
+             main := comp wits_are_equal jet_verify : 1 -> 1",
+            &[("wit1", Value::u32(1337))],
+            jet_err,
         );
-        let round_trip = Forest::parse::<Core>(&reserialize).unwrap_or_else(|e| {
-            panic!("serialized program should re-parse: {}\n{}", e, reserialize)
-        });
-        assert_eq!(program, round_trip);
-    }
-
-    #[test]
-    fn witness_name_override() {
-        let s = "
-            wit1 := witness : 1 -> 2
-            wit2 := wit1 : 1 -> 2
-            main := comp wit2 jet_verify : 1 -> 1
-        ";
-        let wit1_populated = HashMap::from([(Arc::from("wit1"), Value::u1(1))]);
-        assert_finalize_err::<CoreEnv>(
-            s,
-            &wit1_populated,
-            &CoreEnv::new(),
-            "Jet failed during execution",
+        let pruned = "wit1 := witness : 1 -> 2 wit2 := witness : 1 -> 2^64 input := pair wit1 unit : 1 -> 2 * 1 \
+            process := case (drop injr unit) (drop comp wit2 jet_all_64) : 2 * 1 -> 2 \
+            main := comp input comp process jet_verify : 1 -> 1";
+        run(pruned, &[("wit1", Value::u1(0))], None);
+        run(pruned, &[("wit1", Value::u1(1))], jet_err);
+        run(
+            pruned,
+            &[("wit1", Value::u1(1)), ("wit2", Value::u64(u64::MAX))],
+            None,
         );
-
-        let wit2_populated = HashMap::from([(Arc::from("wit2"), Value::u1(1))]);
-        assert_finalize_ok::<CoreEnv>(s, &wit2_populated, &CoreEnv::new());
+        run(
+            "id1 := iden : 2^256 * 1 -> 2^256 * 1 main := comp (disconnect id1 ?hole) unit hole := unit",
+            &[],
+            None,
+        );
+        run(
+            "wit1 := witness main := comp wit1 comp disconnect iden ?dis2 unit",
+            &[],
+            Some("disconnect node had one child (redeem time); must have two"),
+        );
+        let ovr =
+            "wit1 := witness : 1 -> 2 wit2 := wit1 : 1 -> 2 main := comp wit2 jet_verify : 1 -> 1";
+        run(ovr, &[("wit1", Value::u1(1))], jet_err);
+        run(ovr, &[("wit2", Value::u1(1))], None);
     }
 }

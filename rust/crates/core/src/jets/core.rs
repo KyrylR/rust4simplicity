@@ -516,39 +516,30 @@ pub fn jet_sha_256_block_into<C: sha256::Compress>(
 mod tests {
     use super::*;
     use crate::jets::{read_u32, write_bit, write_u32};
-    use crate::test_arena::{Arena, bits, bits_of, cells_of, jet_tys};
+    use crate::test_arena::{Arena, bits, bits_of, cells_of, hex32, jet_tys};
 
     const OOB: JetError = JetError::OutOfBounds;
+    const FAIL: Result<Vec<u8>, JetError> = Err(JetError::Failed);
+    const CURSORS: [(u32, u32); 4] = [(0, 800), (3, 1101), (800, 5), (13, 1030)];
+    const FIELD: &str = "fffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2f";
+    const ORDER: &str = "fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141";
+    const GX: &str = "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798";
+    const GY: &str = "483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8";
 
-    /// `Core::cmr` of each jet, from `rust-simplicity/src/jet/init/core.rs`.
-    const CMR_HEX: [&str; 11] = [
-        "cdca2a05e52cefa59dc7a5b0dae22098fb896e3913bfdd446b594e1f9250783e",
-        "4668cd55e8d1591953327014ec64c8e7d52b86b53e11c01457eaf2c3d3cebf9f",
-        "a7afd040fcb0b2f27190781ae53a6cca00e9fe59531115c258ccb69d3be5a213",
-        "f5d6edc8b6164e125bbbef08c9e08a1e6fd492f5bdca6fdc8b5f5a6f05c5ab96",
-        "13b02c4c60ae6ea491161649acf9a47a7025af847d5f581e6f1cccfb21d3001d",
-        "3552383a57ffb48d63a0337af0dd6efab6b46c5de1720e420bdd1c82276bc9a9",
-        "d5ae2712edeaf676520fa3ba0f40bf4a1657437effbd9986d06ae81b29a4f98c",
-        "ed93bef1f66e3a75e6120602ecee6740653e7bd46e07eb77144ef1bb2c9de53d",
-        "5554349b584f5c3872c7f4f257829e2ae822d823424ceb9598f08318586a8807",
-        "12e4593751c9463b562503c140d78b3b757a1f4f16321d2862d325438538971b",
-        "4535f3e1ab9f1b757a069137e1d5b1caad8e31f78dc5fbd0734649f940a7fc96",
-    ];
-
-    fn hex32(s: &str) -> [u8; 32] {
-        let mut out = [0u8; 32];
-        for (i, b) in out.iter_mut().enumerate() {
-            *b = u8::from_str_radix(&s[2 * i..2 * i + 2], 16).unwrap();
-        }
-        out
-    }
-
-    /// The cells of `x` followed by those of `y`.
     fn cat(x: &[u8], y: &[u8]) -> Vec<u8> {
         [x, y].concat()
     }
+    fn w256(ws: &[&str]) -> Vec<u8> {
+        ws.iter().flat_map(|s| bits(&hex32(s))).collect()
+    }
+    fn offset(mut x: [u8; 32], d: i8) -> Vec<u8> {
+        x[31] = x[31].checked_add_signed(d).unwrap();
+        bits(&x)
+    }
+    fn small(x: i8) -> Vec<u8> {
+        offset([0; 32], x)
+    }
 
-    /// Pseudo-random words, including every carry boundary.
     fn sample_words() -> Vec<u32> {
         let mut v = vec![
             0,
@@ -557,8 +548,8 @@ mod tests {
             0x7fff_ffff,
             0x8000_0000,
             0x8000_0001,
-            0xffff_fffe,
-            0xffff_ffff,
+            u32::MAX - 1,
+            u32::MAX,
         ];
         let mut s = 0x2545_f491_4f6c_dd1d_u64;
         for _ in 0..24 {
@@ -570,72 +561,94 @@ mod tests {
         v
     }
 
+    fn run(jet_id: u32, input: &[u8], r: u32, w: u32) -> Result<Vec<u8>, JetError> {
+        let j = jet_id as usize;
+        let n_out = CORE_JET_OUT_BITS[j];
+        assert_eq!(input.len() as u32, CORE_JET_IN_BITS[j]);
+        let len = (r + CORE_JET_IN_BITS[j]).max(w + n_out).div_ceil(8) as usize;
+        let mut cells = vec![0xa5u8; len];
+        for (k, &b) in input.iter().enumerate() {
+            write_bit(&mut cells, r + k as u32, b).unwrap();
+        }
+        let before = cells.clone();
+        let res = exec_core_jet(jet_id, &mut cells, r, w);
+        let total = 8 * len as u32;
+        let outside = |c: &[u8]| cat(&cells_of(c, 0, w), &cells_of(c, w + n_out, total));
+        assert_eq!(outside(&cells), outside(&before));
+        match res {
+            Ok(n) => {
+                assert_eq!(n, n_out);
+                Ok(cells_of(&cells, w, w + n_out))
+            }
+            Err(e) => {
+                assert_eq!(cells, before);
+                Err(e)
+            }
+        }
+    }
+
     #[test]
-    fn checked_core_jet_arrows() {
+    fn arrows_and_metadata() {
         let mut a = Arena::new();
         let t = jet_tys(&mut a);
         assert_eq!(t.arrows.len(), 368);
         for (id, (src, tgt)) in t.arrows.into_iter().enumerate() {
             assert_eq!(a.tys[src as usize].bit_width, CORE_JET_IN_BITS[id]);
             assert_eq!(a.tys[tgt as usize].bit_width, CORE_JET_OUT_BITS[id]);
-            // A product with unit has the right size but the wrong structure.
-            let wrong_src = a.prod(a.one, src);
-            let wrong_tgt = a.prod(a.one, tgt);
-            for (s, t) in [(wrong_src, tgt), (src, wrong_tgt)] {
+            let (ws, wt) = (a.prod(a.one, src), a.prod(a.one, tgt));
+            for (s, t) in [(ws, tgt), (src, wt)] {
                 assert_eq!(a.try_core_jet(s, t, id as u32), Err(NodeError::InvalidType));
                 assert_eq!(a.node_len, id);
             }
             let j = a.core_jet(src, tgt, id as u32);
-            assert_eq!(a.node(j).aux0, id as u32);
-            assert_eq!(a.cmr(j), CORE_JET_CMRS[id]);
+            assert_eq!((a.node(j).aux0, a.cmr(j)), (id as u32, CORE_JET_CMRS[id]));
         }
 
-        // Replace an optional byte by the same-width sum with reversed arms.
         let ctx = t.arrows[JET_SHA_256_CTX_8_INIT as usize].1;
         let mut tail = a.tys[ctx as usize].left;
         for _ in 0..5 {
             tail = a.tys[tail as usize].right;
         }
-        let entry = &mut a.tys[tail as usize];
-        ::core::mem::swap(&mut entry.left, &mut entry.right);
+        let e = &mut a.tys[tail as usize];
+        ::core::mem::swap(&mut e.left, &mut e.right);
         assert_eq!(
             a.try_core_jet(ctx, t.w256, JET_SHA_256_CTX_8_FINALIZE),
             Err(NodeError::InvalidType)
         );
 
-        let wide_first = a.prod(t.w64, t.w32);
-        let narrow_first = a.prod(t.w32, t.w64);
-        let w8 = a.word(3);
-        let fake_bit = a.prod(a.one, t.two);
-        let fake_word = a.prod(a.one, t.w64);
-        let fake_carry = a.prod(fake_bit, t.w32);
-        let bit_word = a.prod(t.two, t.w32);
-        let count_first = a.prod(w8, bit_word);
-        let w16 = a.word(4);
-        let duration = a.prod(t.two, w16);
-        let reversed_root = a.sum(t.w256, a.one);
-        let reversed_point = a.sum(t.w512, a.one);
-        let wrong_jacobian = a.prod(t.w256, t.w512);
-        let x_first = a.prod(t.w256, t.two);
-        let fake_sequence = a.sum(a.one, duration);
+        let (wf, nf) = (a.prod(t.w64, t.w32), a.prod(t.w32, t.w64));
+        let (w8, w16) = (a.word(3), a.word(4));
+        let (fbit, fword) = (a.prod(a.one, t.two), a.prod(a.one, t.w64));
+        let (fcarry, bw, dur) = (
+            a.prod(fbit, t.w32),
+            a.prod(t.two, t.w32),
+            a.prod(t.two, w16),
+        );
+        let (cf, rroot, rpt) = (a.prod(w8, bw), a.sum(t.w256, a.one), a.sum(t.w512, a.one));
+        let (wjac, xf, fseq) = (
+            a.prod(t.w256, t.w512),
+            a.prod(t.w256, t.two),
+            a.sum(a.one, dur),
+        );
+        let add_tgt = t.arrows[JET_ADD_32 as usize].1;
         for (src, tgt, id) in [
-            (wide_first, wide_first, JET_FULL_LEFT_SHIFT_64_32),
-            (narrow_first, narrow_first, JET_FULL_RIGHT_SHIFT_64_32),
-            (count_first, t.w32, JET_LEFT_SHIFT_WITH_32),
-            (t.w256, reversed_root, JET_FE_SQUARE_ROOT),
-            (a.one, wrong_jacobian, JET_GEJ_INFINITY),
+            (wf, wf, JET_FULL_LEFT_SHIFT_64_32),
+            (nf, nf, JET_FULL_RIGHT_SHIFT_64_32),
+            (cf, t.w32, JET_LEFT_SHIFT_WITH_32),
+            (t.w256, rroot, JET_FE_SQUARE_ROOT),
+            (a.one, wjac, JET_GEJ_INFINITY),
             (
                 t.arrows[JET_GEJ_NORMALIZE as usize].0,
-                reversed_point,
+                rpt,
                 JET_GEJ_NORMALIZE,
             ),
-            (x_first, t.arrows[JET_DECOMPRESS as usize].1, JET_DECOMPRESS),
-            (t.w512, fake_bit, JET_EQ_256),
-            (t.w32, fake_sequence, JET_PARSE_SEQUENCE),
-            (t.w32, t.arrows[JET_ADD_32 as usize].1, JET_PARSE_LOCK),
-            (fake_bit, a.one, JET_VERIFY),
-            (fake_word, t.arrows[JET_ADD_32 as usize].1, JET_ADD_32),
-            (t.w64, fake_carry, JET_ADD_32),
+            (xf, t.arrows[JET_DECOMPRESS as usize].1, JET_DECOMPRESS),
+            (t.w512, fbit, JET_EQ_256),
+            (t.w32, fseq, JET_PARSE_SEQUENCE),
+            (t.w32, add_tgt, JET_PARSE_LOCK),
+            (fbit, a.one, JET_VERIFY),
+            (fword, add_tgt, JET_ADD_32),
+            (t.w64, fcarry, JET_ADD_32),
             (t.two, a.one, CORE_JET_COUNT as u32),
             (t.two, a.one, u32::MAX),
             (a.ty_len as u32, a.one, JET_VERIFY),
@@ -643,11 +656,8 @@ mod tests {
             assert_eq!(a.try_core_jet(src, tgt, id), Err(NodeError::InvalidType));
             assert_eq!(a.node_len, CORE_JET_COUNT);
         }
-    }
 
-    #[test]
-    fn metadata() {
-        let ids = [
+        let first11 = [
             JET_VERIFY,
             JET_ADD_32,
             JET_FULL_ADD_32,
@@ -660,13 +670,34 @@ mod tests {
             JET_SHA_256_IV,
             JET_SHA_256_BLOCK,
         ];
-        assert_eq!(ids, ::core::array::from_fn(|i| i as u32));
+        assert_eq!(first11, ::core::array::from_fn(|i| i as u32));
         assert_eq!(
             CORE_JET_COSTS[..11],
             [44, 92, 96, 74, 77, 80, 77, 69, 73, 92, 765]
         );
-        for (j, hex) in CMR_HEX.iter().enumerate() {
-            assert_eq!(CORE_JET_CMRS[j], hex32(hex), "CMR of jet {j}");
+        assert_eq!(
+            CORE_JET_IN_BITS[..11],
+            [1, 64, 65, 64, 64, 64, 64, 96, 96, 0, 768]
+        );
+        assert_eq!(
+            CORE_JET_OUT_BITS[..11],
+            [0, 33, 33, 1, 32, 32, 32, 32, 32, 256, 256]
+        );
+        let cmrs = [
+            "cdca2a05e52cefa59dc7a5b0dae22098fb896e3913bfdd446b594e1f9250783e",
+            "4668cd55e8d1591953327014ec64c8e7d52b86b53e11c01457eaf2c3d3cebf9f",
+            "a7afd040fcb0b2f27190781ae53a6cca00e9fe59531115c258ccb69d3be5a213",
+            "f5d6edc8b6164e125bbbef08c9e08a1e6fd492f5bdca6fdc8b5f5a6f05c5ab96",
+            "13b02c4c60ae6ea491161649acf9a47a7025af847d5f581e6f1cccfb21d3001d",
+            "3552383a57ffb48d63a0337af0dd6efab6b46c5de1720e420bdd1c82276bc9a9",
+            "d5ae2712edeaf676520fa3ba0f40bf4a1657437effbd9986d06ae81b29a4f98c",
+            "ed93bef1f66e3a75e6120602ecee6740653e7bd46e07eb77144ef1bb2c9de53d",
+            "5554349b584f5c3872c7f4f257829e2ae822d823424ceb9598f08318586a8807",
+            "12e4593751c9463b562503c140d78b3b757a1f4f16321d2862d325438538971b",
+            "4535f3e1ab9f1b757a069137e1d5b1caad8e31f78dc5fbd0734649f940a7fc96",
+        ];
+        for (j, h) in cmrs.iter().enumerate() {
+            assert_eq!(CORE_JET_CMRS[j], hex32(h));
         }
         for (j, id) in IDS.into_iter().enumerate() {
             assert_eq!(id as usize, j);
@@ -675,129 +706,151 @@ mod tests {
             assert_eq!(core_jet_in_bits(id), Ok(CORE_JET_IN_BITS[j]));
             assert_eq!(core_jet_out_bits(id), Ok(CORE_JET_OUT_BITS[j]));
         }
-        // `2`, `2^64`, `2 × 2^64`, `2^32 × 2^64`, `1`, `2^256 × 2^512`.
-        let ins = [1, 64, 65, 64, 64, 64, 64, 96, 96, 0, 768];
-        // `1`, `2 × 2^32`, `2`, `2^32`, `2^256`.
-        let outs = [0, 33, 33, 1, 32, 32, 32, 32, 32, 256, 256];
-        assert_eq!(CORE_JET_IN_BITS[..11], ins);
-        assert_eq!(CORE_JET_OUT_BITS[..11], outs);
         for id in [CORE_JET_COUNT as u32, CORE_JET_COUNT as u32 + 1, u32::MAX] {
-            assert_eq!(core_jet_in_bits(id), Err(JetError::Unsupported));
-            assert_eq!(core_jet_out_bits(id), Err(JetError::Unsupported));
-            assert_eq!(core_jet_cost(id), Err(JetError::Unsupported));
+            let e = Err(JetError::Unsupported);
+            assert_eq!(core_jet_in_bits(id), e);
+            assert_eq!(core_jet_out_bits(id), e);
+            assert_eq!(core_jet_cost(id), e);
             assert_eq!(core_jet_cmr(id), Err(JetError::Unsupported));
         }
     }
 
     #[test]
-    fn arithmetic() {
-        assert_eq!(jet_add_32(0, 0), (false, 0));
-        assert_eq!(jet_add_32(u32::MAX, 0), (false, u32::MAX));
-        assert_eq!(jet_add_32(u32::MAX, 1), (true, 0));
-        assert_eq!(jet_add_32(1, u32::MAX), (true, 0));
-        assert_eq!(jet_add_32(0x8000_0000, 0x7fff_ffff), (false, u32::MAX));
-        assert_eq!(jet_add_32(0x8000_0000, 0x8000_0000), (true, 0));
-        assert_eq!(jet_add_32(u32::MAX, u32::MAX), (true, u32::MAX - 1));
-
-        assert_eq!(jet_full_add_32(false, u32::MAX, 0), (false, u32::MAX));
-        assert_eq!(jet_full_add_32(true, u32::MAX, 0), (true, 0));
-        assert_eq!(jet_full_add_32(true, 0, u32::MAX), (true, 0));
-        assert_eq!(jet_full_add_32(true, 0x7fff_ffff, 0x8000_0000), (true, 0));
-        assert_eq!(
-            jet_full_add_32(true, 0x7fff_fffe, 0x8000_0000),
-            (false, u32::MAX)
-        );
-        assert_eq!(jet_full_add_32(true, u32::MAX, u32::MAX), (true, u32::MAX));
-        assert_eq!(jet_full_add_32(true, 0, 0), (false, 1));
-
+    fn arithmetic_word_and_sha256_jets() {
         let ws = sample_words();
         for &x in &ws {
             for &y in &ws {
-                let sum = u64::from(x) + u64::from(y);
-                assert_eq!(jet_add_32(x, y), (sum >> 32 == 1, sum as u32));
+                let s = u64::from(x) + u64::from(y);
+                assert_eq!(jet_add_32(x, y), (s >> 32 == 1, s as u32));
                 for c in [false, true] {
-                    let sum = sum + u64::from(c);
-                    assert_eq!(jet_full_add_32(c, x, y), (sum >> 32 == 1, sum as u32));
+                    let s = s + u64::from(c);
+                    assert_eq!(jet_full_add_32(c, x, y), (s >> 32 == 1, s as u32));
                 }
                 assert_eq!(jet_eq_32(x, y), x == y);
-                assert_eq!(jet_and_32(x, y), x & y);
-                assert_eq!(jet_or_32(x, y), x | y);
-                assert_eq!(jet_xor_32(x, y), x ^ y);
+                assert_eq!(
+                    (jet_and_32(x, y), jet_or_32(x, y), jet_xor_32(x, y)),
+                    (x & y, x | y, x ^ y)
+                );
                 let z = x.rotate_left(7) ^ y;
-                // The formulas of `CH_` and `MAJ_` in `jets.c`.
                 assert_eq!(jet_ch_32(x, y, z), (x & y) | (!x & z));
                 assert_eq!(jet_maj_32(x, y, z), (x & y) | (y & z) | (z & x));
             }
         }
-    }
+        for (c, x, y, want) in [
+            (false, u32::MAX, 0, (false, u32::MAX)),
+            (true, u32::MAX, 0, (true, 0)),
+            (true, 0, u32::MAX, (true, 0)),
+            (true, 0x7fff_ffff, 0x8000_0000, (true, 0)),
+            (true, 0x7fff_fffe, 0x8000_0000, (false, u32::MAX)),
+            (true, u32::MAX, u32::MAX, (true, u32::MAX)),
+            (true, 0, 0, (false, 1)),
+        ] {
+            assert_eq!(jet_full_add_32(c, x, y), want);
+        }
 
-    /// FIPS 180-4 §B.1: SHA-256 of `"abc"` is one compression of its padded
-    /// block from the IV.
-    #[test]
-    fn sha_256_block_of_abc() {
-        let mut block = [0u8; 64];
-        block[..3].copy_from_slice(b"abc");
-        block[3] = 0x80;
-        block[63] = 24;
+        let mut abc = [0u8; 64];
+        abc[..4].copy_from_slice(b"abc\x80");
+        abc[63] = 24;
+        let digest = hex32("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        let iv_bits: Vec<u8> = sha256::IV
+            .iter()
+            .flat_map(|&v| bits_of(v.into(), 32))
+            .collect();
+        let tap_h = hex32("59e91c0c823ad580c95cde84121a9a62117893c39c101849a5b4f2f3390197de");
+        let mut iv_out = [0u32; 8];
+        jet_sha_256_iv_into(&mut iv_out);
+        assert_eq!(iv_out, sha256::IV);
+        let (mut h, mut blk) = (sha256::IV, [0u8; 64]);
+        for round in 0..8u32 {
+            for (i, b) in blk.iter_mut().enumerate() {
+                *b = (i as u32).wrapping_mul(37).wrapping_add(round * 101) as u8;
+            }
+            let mut out = [0u32; 8];
+            jet_sha_256_block_into::<sha256::Native>(&h, &blk, &mut out);
+            assert_eq!(out, jet_sha_256_block(h, &blk));
+            h = out;
+        }
+
+        for (r, w) in CURSORS {
+            assert_eq!(run(JET_VERIFY, &[1], r, w), Ok(vec![]));
+            assert_eq!(run(JET_VERIFY, &[0], r, w), FAIL);
+            assert_eq!(run(JET_SHA_256_IV, &[], r, w), Ok(iv_bits.clone()));
+            assert_eq!(
+                run(JET_SHA_256_BLOCK, &cat(&iv_bits, &bits(&abc)), r, w),
+                Ok(bits(&digest))
+            );
+            let td = run(JET_TAPDATA_INIT, &[], r, w).unwrap();
+            assert_eq!(&td[510..574], bits_of(1, 64).as_slice());
+            assert_eq!(&td[574..], bits(&tap_h).as_slice());
+            for (&x, &y) in ws.iter().zip(ws.iter().rev()) {
+                let inp = cat(&bits_of(x.into(), 32), &bits_of(y.into(), 32));
+                let (c, s) = jet_add_32(x, y);
+                assert_eq!(
+                    run(JET_ADD_32, &inp, r, w),
+                    Ok(cat(&[c as u8], &bits_of(s.into(), 32)))
+                );
+                assert_eq!(run(JET_EQ_32, &inp, r, w), Ok(vec![(x == y) as u8]));
+                for (j, v) in [(JET_AND_32, x & y), (JET_OR_32, x | y), (JET_XOR_32, x ^ y)] {
+                    assert_eq!(run(j, &inp, r, w), Ok(bits_of(v.into(), 32)));
+                }
+                for ci in [0u8, 1] {
+                    let (c, s) = jet_full_add_32(ci == 1, x, y);
+                    let want = cat(&[c as u8], &bits_of(s.into(), 32));
+                    assert_eq!(run(JET_FULL_ADD_32, &cat(&[ci], &inp), r, w), Ok(want));
+                }
+            }
+            for k in 0..ws.len() {
+                let (x, y, z) = (ws[k], ws[(k + 5) % ws.len()], ws[(k + 11) % ws.len()]);
+                let inp = [x, y, z].map(|v| bits_of(v.into(), 32)).concat();
+                assert_eq!(
+                    run(JET_CH_32, &inp, r, w),
+                    Ok(bits_of(((x & y) | (!x & z)).into(), 32))
+                );
+                assert_eq!(
+                    run(JET_MAJ_32, &inp, r, w),
+                    Ok(bits_of(((x & y) | (y & z) | (z & x)).into(), 32))
+                );
+            }
+            assert_eq!(
+                run(JET_EQ_32, &bits_of(0xdead_beef_dead_beef, 64), r, w),
+                Ok(vec![1])
+            );
+            let (m32, z32) = (bits_of(u32::MAX.into(), 32), vec![0; 32]);
+            assert_eq!(
+                run(JET_ADD_32, &cat(&m32, &bits_of(1, 32)), r, w),
+                Ok(cat(&[1], &z32))
+            );
+            assert_eq!(
+                run(JET_FULL_ADD_32, &cat(&[1], &cat(&m32, &z32)), r, w),
+                Ok(cat(&[1], &z32))
+            );
+        }
+
+        let mut c9 = [0u8; 9];
+        write_u32(&mut c9, 3, u32::MAX).unwrap();
+        write_u32(&mut c9, 35, 1).unwrap();
+        assert_eq!(exec_core_jet(JET_ADD_32, &mut c9, 3, 4), Ok(33));
+        assert_eq!((read_bit(&c9, 4), read_u32(&c9, 5)), (Ok(1), Ok(0)));
+        let mut c97 = [0u8; 97];
+        write_u32s_8(&mut c97, 1, sha256::IV).unwrap();
+        for (k, &b) in bits(&abc).iter().enumerate() {
+            write_bit(&mut c97, 257 + k as u32, b).unwrap();
+        }
+        assert_eq!(exec_core_jet(JET_SHA_256_BLOCK, &mut c97, 1, 1), Ok(256));
         assert_eq!(
-            jet_sha_256_block(sha256::IV, &block),
-            [
-                0xba78_16bf,
-                0x8f01_cfea,
-                0x4141_40de,
-                0x5dae_2223,
-                0xb003_61a3,
-                0x9617_7a9c,
-                0xb410_ff61,
-                0xf200_15ad,
-            ]
+            read_u32s_8(&c97, 1),
+            Ok(jet_sha_256_block(sha256::IV, &abc))
         );
     }
 
-    /// Runs `jet_id` on `input` stored at cell `r` of an array of `0xa5`
-    /// bytes, writing at cell `w`, and returns the output cells. Checks the
-    /// returned width and that no cell outside the output range changes.
-    fn run(jet_id: u32, input: &[u8], r: u32, w: u32) -> Result<Vec<u8>, JetError> {
-        let j = jet_id as usize;
-        let n_out = CORE_JET_OUT_BITS[j];
-        assert_eq!(input.len() as u32, CORE_JET_IN_BITS[j], "input width");
-        let len = (r + CORE_JET_IN_BITS[j]).max(w + n_out).div_ceil(8) as usize;
-        let mut cells = vec![0xa5u8; len];
-        for (k, &b) in input.iter().enumerate() {
-            write_bit(&mut cells, r + k as u32, b).unwrap();
-        }
-        let before = cells.clone();
-        let res = exec_core_jet(jet_id, &mut cells, r, w);
-        let total = 8 * len as u32;
-        let outside = |c: &[u8]| cat(&cells_of(c, 0, w), &cells_of(c, w + n_out, total));
-        assert_eq!(
-            outside(&cells),
-            outside(&before),
-            "cells outside the output"
-        );
-        match res {
-            Ok(n) => {
-                assert_eq!(n, n_out);
-                Ok(cells_of(&cells, w, w + n_out))
-            }
-            Err(e) => {
-                assert_eq!(cells, before, "nothing written on error");
-                Err(e)
-            }
-        }
-    }
-
-    /// Cursor pairs `(r, w)`, aligned and unaligned.
-    const CURSORS: [(u32, u32); 4] = [(0, 800), (3, 1101), (800, 5), (13, 1030)];
-
     #[test]
-    fn overlapping_windows() {
+    fn windows_scalars_timelocks_and_errors() {
         for id in JET_FULL_LEFT_SHIFT_8_1..=JET_RIGHT_EXTEND_32_64 {
             let n = core_jet_in_bits(id).unwrap() as usize;
             let m = core_jet_out_bits(id).unwrap() as usize;
             for p in [0x86, 0x79] {
-                let input = bits(&[p, p ^ 0x36, 0xda, p, 1, 2, 3, 4, 5, 6, 7, 8]);
-                let x = &input[..n];
+                let inp = bits(&[p, p ^ 0x36, 0xda, p, 1, 2, 3, 4, 5, 6, 7, 8]);
+                let x = &inp[..n];
                 let pad = |b| vec![b; m - n];
                 let want = match id {
                     JET_FULL_LEFT_SHIFT_8_1..=JET_FULL_RIGHT_SHIFT_64_32 => x.to_vec(),
@@ -812,109 +865,90 @@ mod tests {
                     _ => unreachable!(),
                 };
                 for (r, w) in [(0, 0), (3, 5), (11, 3), (5, 5), (9, 120)] {
-                    assert_eq!(run(id, x, r, w).unwrap(), want, "jet {id}, r={r}, w={w}");
+                    assert_eq!(run(id, x, r, w).unwrap(), want);
                 }
             }
         }
-    }
 
-    #[test]
-    fn eq_256_reads_both_halves_before_writing() {
-        let mut input = bits(&[0x5a; 64]);
+        let mut eq_in = bits(&[0x5a; 64]);
         for i in 0..512 {
             let w = 3 + i as u32;
-            assert_eq!(run(JET_EQ_256, &input, 3, w), Ok(vec![1]));
-            input[i] ^= 1;
-            assert_eq!(run(JET_EQ_256, &input, 3, w), Ok(vec![0]));
-            input[i] ^= 1;
+            assert_eq!(run(JET_EQ_256, &eq_in, 3, w), Ok(vec![1]));
+            eq_in[i] ^= 1;
+            assert_eq!(run(JET_EQ_256, &eq_in, 3, w), Ok(vec![0]));
+            eq_in[i] ^= 1;
         }
-    }
 
-    #[test]
-    fn scalar_max_inputs() {
-        use WordOp::*;
         for (id, d) in DESCS.into_iter().enumerate() {
             let Op::Word(op) = d.op else { continue };
             let m = u64::MAX >> (64 - d.width);
             let word = |x| bits_of(x, d.width);
-            let tagged = |b, x| cat(&[b], &word(x));
+            let tag = |b, x| cat(&[b], &word(x));
             let pair = |x, y| cat(&word(x), &word(y));
-            let want = match op {
-                Add => tagged(1, m - 1),
-                FullAdd | FullSubtract | ParseLock => tagged(1, m),
-                Subtract => tagged(0, 0),
-                Multiply => pair(m - 1, 1),
-                FullMultiply | DivMod128 => pair(m, m),
-                DivMod => pair(1, 0),
-                Divide | One => word(1),
-                Modulo | Xor | Complement | Low => word(0),
-                Divides | Le | Eq | All | Some => vec![1],
-                Negate => tagged(1, 1),
-                Increment | FullIncrement => tagged(1, 0),
-                Decrement | FullDecrement => tagged(0, m - 1),
-                IsZero | IsOne | Lt => vec![0],
-                Min | Max | Median | And | Or | Ch | Maj | XorXor | High => word(m),
-                ParseSequence => cat(&[0], &[1; 17]), // skipped cells overlap the input
+            let max_want = match op {
+                WordOp::Add => tag(1, m - 1),
+                WordOp::FullAdd | WordOp::FullSubtract | WordOp::ParseLock => tag(1, m),
+                WordOp::Subtract => tag(0, 0),
+                WordOp::Multiply => pair(m - 1, 1),
+                WordOp::FullMultiply | WordOp::DivMod128 => pair(m, m),
+                WordOp::DivMod => pair(1, 0),
+                WordOp::Divide | WordOp::One => word(1),
+                WordOp::Modulo | WordOp::Xor | WordOp::Complement | WordOp::Low => word(0),
+                WordOp::Divides | WordOp::Le | WordOp::Eq | WordOp::All | WordOp::Some => vec![1],
+                WordOp::Negate => tag(1, 1),
+                WordOp::Increment | WordOp::FullIncrement => tag(1, 0),
+                WordOp::Decrement | WordOp::FullDecrement => tag(0, m - 1),
+                WordOp::IsZero | WordOp::IsOne | WordOp::Lt => vec![0],
+                WordOp::ParseSequence => cat(&[0], &[1; 17]),
+                _ => word(m),
             };
-            let input = vec![1; CORE_JET_IN_BITS[id] as usize];
-            assert_eq!(run(id as u32, &input, 3, 5), Ok(want), "jet {id}");
-        }
-    }
-
-    #[test]
-    fn unequal_operands_and_carries() {
-        use WordOp::*;
-        for (id, d) in DESCS.into_iter().enumerate() {
-            let Op::Word(op) = d.op else { continue };
-            let m = u64::MAX >> (64 - d.width);
-            let word = |x| bits_of(x, d.width);
-            let pair = |x, y| cat(&word(x), &word(y));
-            let (input, want) = match op {
-                FullSubtract => (cat(&[1], &pair(0, m)), cat(&[1], &word(0))),
-                FullIncrement | FullDecrement => (cat(&[0], &word(m)), cat(&[0], &word(m))),
-                Decrement => (word(0), cat(&[1], &word(m))),
-                FullMultiply => (cat(&pair(m, 3), &pair(2, 5)), pair(3, 4)),
-                DivMod => (pair(43, 7), pair(6, 1)),
-                DivMod128 => (cat(&pair(1, 5), &word(1 << 63)), pair(2, 5)),
-                Min => (pair(17, 3), word(3)),
-                Max => (pair(17, 3), word(17)),
-                Median => (cat(&word(17), &pair(3, 9)), word(9)),
-                Ch | XorXor => (cat(&word(0), &pair(0, m)), word(m)),
-                Maj => (cat(&word(0), &pair(0, m)), word(0)),
-                _ => continue,
+            assert_eq!(
+                run(id as u32, &vec![1; CORE_JET_IN_BITS[id] as usize], 3, 5),
+                Ok(max_want)
+            );
+            let ueq = match op {
+                WordOp::FullSubtract => Some((cat(&[1], &pair(0, m)), tag(1, 0))),
+                WordOp::FullIncrement | WordOp::FullDecrement => {
+                    Some((cat(&[0], &word(m)), tag(0, m)))
+                }
+                WordOp::Decrement => Some((word(0), tag(1, m))),
+                WordOp::FullMultiply => Some((cat(&pair(m, 3), &pair(2, 5)), pair(3, 4))),
+                WordOp::DivMod => Some((pair(43, 7), pair(6, 1))),
+                WordOp::DivMod128 => Some((cat(&pair(1, 5), &word(1 << 63)), pair(2, 5))),
+                WordOp::Min => Some((pair(17, 3), word(3))),
+                WordOp::Max => Some((pair(17, 3), word(17))),
+                WordOp::Median => Some((cat(&word(17), &pair(3, 9)), word(9))),
+                WordOp::Ch | WordOp::XorXor => Some((cat(&word(0), &pair(0, m)), word(m))),
+                WordOp::Maj => Some((cat(&word(0), &pair(0, m)), word(0))),
+                _ => None,
             };
-            assert_eq!(run(id as u32, &input, 7, 1), Ok(want), "jet {id}");
-        }
-    }
-
-    #[test]
-    fn zero_divisors() {
-        use WordOp::*;
-        for (id, d) in DESCS.into_iter().enumerate() {
-            let Op::Word(op) = d.op else { continue };
-            if !matches!(op, DivMod | Divide | Modulo | Divides) {
-                continue;
+            if let Some((inp, want)) = ueq {
+                assert_eq!(run(id as u32, &inp, 7, 1), Ok(want));
             }
-            let zero = bits_of(0, d.width);
-            for x in [0, 1, 42, u64::MAX] {
-                let n = bits_of(x, d.width);
-                let (input, want) = match op {
-                    DivMod => (cat(&n, &zero), cat(&zero, &n)),
-                    Divide => (cat(&n, &zero), zero.clone()),
-                    Modulo => (cat(&n, &zero), n),
-                    _ => (cat(&zero, &n), vec![u8::from(x == 0)]),
-                };
-                assert_eq!(run(id as u32, &input, 3, 7), Ok(want), "jet {id}");
+            if matches!(
+                op,
+                WordOp::DivMod | WordOp::Divide | WordOp::Modulo | WordOp::Divides
+            ) {
+                let z = word(0);
+                for x in [0, 1, 42, u64::MAX] {
+                    let n = word(x);
+                    let (inp, want) = match op {
+                        WordOp::DivMod => (cat(&n, &z), cat(&z, &n)),
+                        WordOp::Divide => (cat(&n, &z), z.clone()),
+                        WordOp::Modulo => (cat(&n, &z), n),
+                        _ => (cat(&z, &n), vec![u8::from(x == 0)]),
+                    };
+                    assert_eq!(run(id as u32, &inp, 3, 7), Ok(want));
+                }
             }
         }
-    }
 
-    #[test]
-    fn timelock_tags_and_padding() {
-        for x in [0, 499_999_999, 500_000_000, 0xffff_ffff] {
-            let input = bits_of(x, 32);
-            let want = cat(&[u8::from(x >= 500_000_000)], &input);
-            assert_eq!(run(JET_PARSE_LOCK, &input, 5, 5), Ok(want));
+        for x in [0, 499_999_999, 500_000_000, u32::MAX as u64] {
+            let inp = bits_of(x, 32);
+            assert_eq!(
+                run(JET_PARSE_LOCK, &inp, 5, 5),
+                Ok(cat(&[(x >= 500_000_000) as u8], &inp))
+            );
         }
         for x in [
             0,
@@ -922,158 +956,31 @@ mod tests {
             0x0040_0000,
             0x7fff_ffff,
             0x8000_0000,
-            0xffff_ffff,
+            u32::MAX as u64,
         ] {
-            let input = bits_of(x, 32);
+            let inp = bits_of(x, 32);
             let want = if x >> 31 == 1 {
-                cat(&[0], &input[1..18])
+                cat(&[0], &inp[1..18])
             } else {
-                cat(&[1, input[9]], &input[16..])
+                cat(&[1, inp[9]], &inp[16..])
             };
-            assert_eq!(run(JET_PARSE_SEQUENCE, &input, 5, 5), Ok(want));
+            assert_eq!(run(JET_PARSE_SEQUENCE, &inp, 5, 5), Ok(want));
         }
-    }
 
-    #[test]
-    fn verify() {
-        for (r, w) in CURSORS {
-            assert_eq!(run(JET_VERIFY, &[1], r, w), Ok(vec![]));
-            assert_eq!(run(JET_VERIFY, &[0], r, w), Err(JetError::Failed));
-        }
-    }
-
-    #[test]
-    fn word_pair_jets() {
-        let ws = sample_words();
-        for (r, w) in CURSORS {
-            for (&x, &y) in ws.iter().zip(ws.iter().rev()) {
-                let input = cat(&bits_of(x.into(), 32), &bits_of(y.into(), 32));
-                let (c, s) = jet_add_32(x, y);
-                let want = cat(&[u8::from(c)], &bits_of(s.into(), 32));
-                assert_eq!(run(JET_ADD_32, &input, r, w), Ok(want));
-                assert_eq!(run(JET_EQ_32, &input, r, w), Ok(vec![u8::from(x == y)]));
-                let word = |v: u32| Ok(bits_of(v.into(), 32));
-                assert_eq!(run(JET_AND_32, &input, r, w), word(x & y));
-                assert_eq!(run(JET_OR_32, &input, r, w), word(x | y));
-                assert_eq!(run(JET_XOR_32, &input, r, w), word(x ^ y));
-                for carry in [0u8, 1] {
-                    let input = cat(&[carry], &input);
-                    let (c, s) = jet_full_add_32(carry == 1, x, y);
-                    let want = cat(&[u8::from(c)], &bits_of(s.into(), 32));
-                    assert_eq!(run(JET_FULL_ADD_32, &input, r, w), Ok(want));
-                }
-            }
-            let same = bits_of(0xdead_beef_dead_beef, 64);
-            assert_eq!(run(JET_EQ_32, &same, r, w), Ok(vec![1]));
-            let max_one = cat(&bits_of(u32::MAX.into(), 32), &bits_of(1, 32));
-            assert_eq!(
-                run(JET_ADD_32, &max_one, r, w),
-                Ok(cat(&[1], &[0; 32])),
-                "carry out"
-            );
-            let max_zero = cat(&[1], &cat(&bits_of(u32::MAX.into(), 32), &[0; 32]));
-            assert_eq!(
-                run(JET_FULL_ADD_32, &max_zero, r, w),
-                Ok(cat(&[1], &[0; 32])),
-                "carry in propagates"
-            );
-        }
-    }
-
-    #[test]
-    fn word_triple_jets() {
-        let ws = sample_words();
-        for (r, w) in CURSORS {
-            for k in 0..ws.len() {
-                let (x, y, z) = (ws[k], ws[(k + 5) % ws.len()], ws[(k + 11) % ws.len()]);
-                let input = [x, y, z].map(|v| bits_of(v.into(), 32)).concat();
-                let ch = (x & y) | (!x & z);
-                let maj = (x & y) | (y & z) | (z & x);
-                assert_eq!(run(JET_CH_32, &input, r, w), Ok(bits_of(ch.into(), 32)));
-                assert_eq!(run(JET_MAJ_32, &input, r, w), Ok(bits_of(maj.into(), 32)));
-            }
-        }
-    }
-
-    #[test]
-    fn sha_256_jets() {
-        let iv_bits: Vec<u8> = sha256::IV
-            .iter()
-            .flat_map(|&v| bits_of(v.into(), 32))
-            .collect();
-        let mut block = [0u8; 64];
-        block[..3].copy_from_slice(b"abc");
-        block[3] = 0x80;
-        block[63] = 24;
-        let digest = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
-        for (r, w) in CURSORS {
-            assert_eq!(run(JET_SHA_256_IV, &[], r, w), Ok(iv_bits.clone()));
-            let input = cat(&iv_bits, &bits(&block));
-            assert_eq!(
-                run(JET_SHA_256_BLOCK, &input, r, w),
-                Ok(bits(&hex32(digest)))
-            );
-        }
-    }
-
-    #[test]
-    fn tapdata_midstate() {
-        // The tagged prefix in jets.c is one block, with no pending bytes.
-        let h = hex32("59e91c0c823ad580c95cde84121a9a62117893c39c101849a5b4f2f3390197de");
-        for (r, w) in CURSORS {
-            let out = run(JET_TAPDATA_INIT, &[], r, w).unwrap();
-            assert_eq!(out[510..574], bits_of(1, 64));
-            assert_eq!(out[574..], bits(&h));
-        }
-    }
-
-    /// The whole input is read before the output is written.
-    #[test]
-    fn overlapping_ranges() {
-        let mut cells = [0u8; 9];
-        write_u32(&mut cells, 3, 0xffff_ffff).unwrap();
-        write_u32(&mut cells, 35, 1).unwrap();
-        assert_eq!(exec_core_jet(JET_ADD_32, &mut cells, 3, 4), Ok(33));
-        assert_eq!(read_bit(&cells, 4), Ok(1));
-        assert_eq!(read_u32(&cells, 5), Ok(0));
-
-        let mut cells = [0u8; 97];
-        let mut block = [0u8; 64];
-        block[..3].copy_from_slice(b"abc");
-        block[3] = 0x80;
-        block[63] = 24;
-        write_u32s_8(&mut cells, 1, sha256::IV).unwrap();
-        for (k, &b) in bits(&block).iter().enumerate() {
-            write_bit(&mut cells, 257 + k as u32, b).unwrap();
-        }
-        assert_eq!(exec_core_jet(JET_SHA_256_BLOCK, &mut cells, 1, 1), Ok(256));
-        assert_eq!(
-            read_u32s_8(&cells, 1),
-            Ok(jet_sha_256_block(sha256::IV, &block))
-        );
-    }
-
-    #[test]
-    fn errors_write_nothing() {
         const END: u32 = 8 * 616;
         let mut cells = [0x5au8; 616];
         let before = cells;
         for j in 0..CORE_JET_COUNT as u32 {
-            let (n_in, n_out) = (CORE_JET_IN_BITS[j as usize], CORE_JET_OUT_BITS[j as usize]);
-            // Each range one cell too long, or overflowing `u32`.
-            if n_in > 0 {
-                let r = END - n_in + 1;
-                assert_eq!(exec_core_jet(j, &mut cells, r, 0), Err(OOB), "jet {j} r");
-                let r = u32::MAX - n_in + 1;
-                assert_eq!(exec_core_jet(j, &mut cells, r, 0), Err(OOB), "jet {j} r");
+            let (ni, no) = (CORE_JET_IN_BITS[j as usize], CORE_JET_OUT_BITS[j as usize]);
+            if ni > 0 {
+                assert_eq!(exec_core_jet(j, &mut cells, END - ni + 1, 0), Err(OOB));
+                assert_eq!(exec_core_jet(j, &mut cells, u32::MAX - ni + 1, 0), Err(OOB));
             }
-            if n_out > 0 {
-                let w = END - n_out + 1;
-                assert_eq!(exec_core_jet(j, &mut cells, 0, w), Err(OOB), "jet {j} w");
-                let w = u32::MAX - n_out + 1;
-                assert_eq!(exec_core_jet(j, &mut cells, 0, w), Err(OOB), "jet {j} w");
+            if no > 0 {
+                assert_eq!(exec_core_jet(j, &mut cells, 0, END - no + 1), Err(OOB));
+                assert_eq!(exec_core_jet(j, &mut cells, 0, u32::MAX - no + 1), Err(OOB));
             }
-            assert_eq!(exec_core_jet(j, &mut [], 0, 0), Err(OOB), "jet {j} empty");
+            assert_eq!(exec_core_jet(j, &mut [], 0, 0), Err(OOB));
         }
         assert_eq!(cells, before);
         for id in [CORE_JET_COUNT as u32, CORE_JET_COUNT as u32 + 1, u32::MAX] {
@@ -1082,7 +989,6 @@ mod tests {
                 Err(JetError::Unsupported)
             );
         }
-        // Zero-width ranges fit at the end of the cells, but not past it.
         assert_eq!(exec_core_jet(JET_SHA_256_IV, &mut cells, END, 0), Ok(256));
         assert_eq!(
             exec_core_jet(JET_SHA_256_IV, &mut cells, END + 1, 0),
@@ -1091,7 +997,6 @@ mod tests {
         write_bit(&mut cells, 0, 1).unwrap();
         assert_eq!(exec_core_jet(JET_VERIFY, &mut cells, 0, END), Ok(0));
         assert_eq!(exec_core_jet(JET_VERIFY, &mut cells, 0, END + 1), Err(OOB));
-        // A failing jet writes nothing either.
         write_bit(&mut cells, 0, 0).unwrap();
         let before = cells;
         assert_eq!(
@@ -1101,34 +1006,33 @@ mod tests {
         assert_eq!(cells, before);
     }
 
-    const FIELD: &str = "fffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2f";
-    const ORDER: &str = "fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141";
-
-    // All offsets used here stay within the low byte.
-    fn offset(mut x: [u8; 32], delta: i8) -> Vec<u8> {
-        x[31] = x[31].checked_add_signed(delta).unwrap();
-        bits(&x)
-    }
-
     #[test]
-    fn secp256k1_arithmetic() {
-        let zero = bits(&[0; 32]);
-        let one = offset([0; 32], 1);
-        let two = offset([0; 32], 2);
-        let max = bits(&[0xff; 32]);
-        for (modulus, ops, residue, square, factor, half) in [
+    fn secp256k1_and_schnorr() {
+        let (zero, one, two, max) = (small(0), small(1), small(2), bits(&[0xff; 32]));
+        let fe_ops = [
+            JET_FE_NORMALIZE,
+            JET_FE_NEGATE,
+            JET_FE_ADD,
+            JET_FE_SQUARE,
+            JET_FE_MULTIPLY,
+            JET_FE_MULTIPLY_BETA,
+            JET_FE_INVERT,
+            JET_FE_IS_ZERO,
+        ];
+        let sc_ops = [
+            JET_SCALAR_NORMALIZE,
+            JET_SCALAR_NEGATE,
+            JET_SCALAR_ADD,
+            JET_SCALAR_SQUARE,
+            JET_SCALAR_MULTIPLY,
+            JET_SCALAR_MULTIPLY_LAMBDA,
+            JET_SCALAR_INVERT,
+            JET_SCALAR_IS_ZERO,
+        ];
+        for (modulus, ops, res, sq_h, fac, half) in [
             (
                 FIELD,
-                [
-                    JET_FE_NORMALIZE,
-                    JET_FE_NEGATE,
-                    JET_FE_ADD,
-                    JET_FE_SQUARE,
-                    JET_FE_MULTIPLY,
-                    JET_FE_MULTIPLY_BETA,
-                    JET_FE_INVERT,
-                    JET_FE_IS_ZERO,
-                ],
+                fe_ops,
                 "00000000000000000000000000000000000000000000000000000001000003d0",
                 "000000000000000000000000000000000000000000000001000007a0000e8900",
                 "7ae96a2b657c07106e64479eac3434e99cf0497512f58995c1396c28719501ee",
@@ -1136,56 +1040,49 @@ mod tests {
             ),
             (
                 ORDER,
-                [
-                    JET_SCALAR_NORMALIZE,
-                    JET_SCALAR_NEGATE,
-                    JET_SCALAR_ADD,
-                    JET_SCALAR_SQUARE,
-                    JET_SCALAR_MULTIPLY,
-                    JET_SCALAR_MULTIPLY_LAMBDA,
-                    JET_SCALAR_INVERT,
-                    JET_SCALAR_IS_ZERO,
-                ],
+                sc_ops,
                 "000000000000000000000000000000014551231950b75fc4402da1732fc9bebe",
                 "9d671cd581c69bc5e697f5e45bcd07c3e972508f6d0e38f00911af2e084453c3",
                 "5363ad4cc05c30e0a5261c028812645a122e22ea20816678df02967c1b23bd72",
                 "7fffffffffffffffffffffffffffffff5d576e7357a4501ddfe92f46681b20a1",
             ),
         ] {
-            let [norm, neg, add, sq, mul, scale, inv, is_zero] = ops;
+            let [norm, neg, add, sq, mul, scale, inv, isz] = ops;
             let m = hex32(modulus);
-            let minus_one = offset(m, -1);
-            let plus_one = offset(m, 1);
+            let (m1, p1, m2) = (offset(m, -1), offset(m, 1), offset(m, -2));
+            let (res, sq_h, fac, half) = (
+                bits(&hex32(res)),
+                bits(&hex32(sq_h)),
+                bits(&hex32(fac)),
+                bits(&hex32(half)),
+            );
             for (r, w) in [(0, 0), (7, 3), (3, 11), (5, 261), (7, 529)] {
-                let jet = |id, input: &[u8]| run(id, input, r, w).unwrap();
+                let j = |id, inp: &[u8]| run(id, inp, r, w).unwrap();
                 for x in [&zero, &bits(&m)] {
-                    assert_eq!(jet(norm, x), zero);
-                    assert_eq!(jet(neg, x), zero);
-                    assert_eq!(jet(inv, x), zero);
-                    assert_eq!(jet(is_zero, x), [1]);
+                    assert_eq!((j(norm, x), j(neg, x)), (zero.clone(), zero.clone()));
+                    assert_eq!((j(inv, x), j(isz, x)), (zero.clone(), vec![1]));
                 }
-                assert_eq!(jet(is_zero, &plus_one), [0]);
-                assert_eq!(jet(norm, &plus_one), one);
-                assert_eq!(jet(norm, &max), bits(&hex32(residue)));
-                assert_eq!(jet(neg, &plus_one), minus_one);
-                assert_eq!(jet(add, &cat(&minus_one, &minus_one)), offset(m, -2));
-                assert_eq!(jet(add, &cat(&minus_one, &plus_one)), zero);
-                assert_eq!(jet(sq, &max), bits(&hex32(square)));
-                assert_eq!(jet(mul, &cat(&max, &max)), bits(&hex32(square)));
-                assert_eq!(jet(mul, &cat(&minus_one, &minus_one)), one);
-                assert_eq!(jet(mul, &cat(&two, &minus_one)), offset(m, -2));
-                assert_eq!(jet(inv, &two), bits(&hex32(half)));
-                let k = jet(scale, &plus_one);
-                assert_eq!(k, bits(&hex32(factor)));
-                assert_eq!(jet(scale, &jet(scale, &k)), one);
+                assert_eq!((j(isz, &p1), j(norm, &p1)), (vec![0], one.clone()));
+                assert_eq!((j(norm, &max), j(neg, &p1)), (res.clone(), m1.clone()));
+                assert_eq!(
+                    (j(add, &cat(&m1, &m1)), j(add, &cat(&m1, &p1))),
+                    (m2.clone(), zero.clone())
+                );
+                assert_eq!(
+                    (j(sq, &max), j(mul, &cat(&max, &max))),
+                    (sq_h.clone(), sq_h.clone())
+                );
+                assert_eq!(
+                    (j(mul, &cat(&m1, &m1)), j(mul, &cat(&two, &m1))),
+                    (one.clone(), m2.clone())
+                );
+                assert_eq!(j(inv, &two), half);
+                let k = j(scale, &p1);
+                assert_eq!((&k, j(scale, &j(scale, &k))), (&fac, one.clone()));
             }
         }
-    }
 
-    #[test]
-    fn field_square_root_and_parity() {
         let p = hex32(FIELD);
-        let small = |x| offset([0; 32], x);
         for (x, y) in [
             (small(0), small(0)),
             (bits(&p), small(0)),
@@ -1198,163 +1095,144 @@ mod tests {
                 assert_eq!(run(JET_FE_SQUARE_ROOT, &x, r, w), Ok(cat(&[1], &y)));
             }
         }
-        // With w + 1 = r, the entire left payload must retain the input.
         for x in [small(3), small(7), offset(p, -1)] {
             assert_eq!(run(JET_FE_SQUARE_ROOT, &x, 6, 5), Ok(cat(&[0], &x)));
         }
-        for (x, odd) in [(bits(&p), 0), (offset(p, 1), 1), (bits(&[0xff; 32]), 0)] {
+        for (x, odd) in [(bits(&p), 0), (offset(p, 1), 1), (max.clone(), 0)] {
             assert_eq!(run(JET_FE_IS_ODD, &x, 7, 7), Ok(vec![odd]));
         }
-    }
 
-    const GX: &str = "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798";
-    const GY: &str = "483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8";
-
-    fn words256(words: &[&str]) -> Vec<u8> {
-        words.iter().flat_map(|s| bits(&hex32(s))).collect()
-    }
-
-    fn small(x: i8) -> Vec<u8> {
-        offset([0; 32], x)
-    }
-
-    #[test]
-    fn jacobian_coordinates_and_ratios() {
-        let (zero, one, two) = (small(0), small(1), small(2));
-        let g = words256(&[GX, GY]);
+        let g = w256(&[GX, GY]);
         let gj = cat(&g, &one);
-        let minus = words256(&[
+        let minus = w256(&[
             GX,
             "b7c52588d95c3b9aa25b0403f1eef75702e84bb7597aabe663b82f6f04ef2777",
         ]);
-        let dbl = words256(&[
+        let dbl = w256(&[
             "9f454b0107aa38770864610f47ea76d56da3e23fbda578b1e4750110acd96a08",
             "6ad22b093ea5991eedebfafc97ec1b694877ec67c362707f0bfd122c37f5b80d",
             GY,
         ]);
-        let inf = vec![0; 768];
-        let bad = cat(&cat(&two, &small(3)), &zero);
-        let xy = cat(&two, &zero);
-        let twist = cat(&xy, &one);
-        let twist_dbl = cat(
-            &cat(
-                &small(36),
-                &words256(&["fffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffb57"]),
-            ),
-            &zero,
+        let (inf, bad, xy) = (
+            vec![0; 768],
+            cat(&cat(&two, &small(3)), &zero),
+            cat(&two, &zero),
         );
+        let twist = cat(&xy, &one);
+        let tw_y = w256(&["fffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffb57"]);
+        let twist_dbl = cat(&cat(&small(36), &tw_y), &zero);
         for (r, w) in [(0, 0), (7, 3), (3, 11), (5, 517)] {
-            let jet = |op, x: &[u8]| run(op, x, r, w).unwrap();
-            assert_eq!(jet(JET_GEJ_INFINITY, &[]), inf);
-            assert_eq!(jet(JET_GEJ_RESCALE, &cat(&gj, &zero)), inf);
-            let rescaled = jet(JET_GEJ_RESCALE, &cat(&gj, &two));
-            assert_eq!(jet(JET_GEJ_NORMALIZE, &rescaled), cat(&[1], &g));
-            assert_eq!(jet(JET_GEJ_NORMALIZE, &bad)[0], 0);
-            assert_eq!(jet(JET_GE_NEGATE, &g), minus);
-            assert_eq!(jet(JET_GEJ_NEGATE, &gj), cat(&minus, &one));
-            assert_eq!(jet(JET_GEJ_DOUBLE, &gj), dbl);
-            assert_eq!(jet(JET_GEJ_DOUBLE, &twist), twist_dbl);
-            assert_eq!(jet(JET_GEJ_DOUBLE, &bad), inf);
-            assert_eq!(jet(JET_GEJ_ADD, &cat(&inf, &bad)), bad);
-            assert_eq!(jet(JET_GEJ_ADD, &cat(&gj, &rescaled)), dbl);
+            let j = |op, x: &[u8]| run(op, x, r, w).unwrap();
+            assert_eq!(
+                (
+                    j(JET_GEJ_INFINITY, &[]),
+                    j(JET_GEJ_RESCALE, &cat(&gj, &zero))
+                ),
+                (inf.clone(), inf.clone())
+            );
+            let rescaled = j(JET_GEJ_RESCALE, &cat(&gj, &two));
+            assert_eq!(
+                (
+                    j(JET_GEJ_NORMALIZE, &rescaled),
+                    j(JET_GEJ_NORMALIZE, &bad)[0]
+                ),
+                (cat(&[1], &g), 0)
+            );
+            assert_eq!(
+                (j(JET_GE_NEGATE, &g), j(JET_GEJ_NEGATE, &gj)),
+                (minus.clone(), cat(&minus, &one))
+            );
+            assert_eq!(j(JET_GEJ_DOUBLE, &gj), dbl);
+            assert_eq!(
+                (j(JET_GEJ_DOUBLE, &twist), j(JET_GEJ_DOUBLE, &bad)),
+                (twist_dbl.clone(), inf.clone())
+            );
+            assert_eq!(
+                (
+                    j(JET_GEJ_ADD, &cat(&inf, &bad)),
+                    j(JET_GEJ_ADD, &cat(&gj, &rescaled))
+                ),
+                (bad.clone(), dbl.clone())
+            );
+            let tw_sum = j(JET_GEJ_ADD, &cat(&twist, &gj));
             for (a, b, ratio, sum) in [
                 (&bad, &g, &zero, &gj),
-                (&gj, &g, &words256(&[GY]), &dbl),
+                (&gj, &g, &w256(&[GY]), &dbl),
                 (&gj, &minus, &zero, &inf),
                 (&twist, &xy, &zero, &twist_dbl),
-                (
-                    &twist,
-                    &g,
-                    &offset(hex32(GX), -2),
-                    &jet(JET_GEJ_ADD, &cat(&twist, &gj)),
-                ),
+                (&twist, &g, &offset(hex32(GX), -2), &tw_sum),
             ] {
-                let input = cat(a, b);
-                assert_eq!(jet(JET_GEJ_GE_ADD_EX, &input), cat(ratio, sum));
-                assert_eq!(&jet(JET_GEJ_GE_ADD, &input), sum);
+                let inp = cat(a, b);
+                assert_eq!(j(JET_GEJ_GE_ADD_EX, &inp), cat(ratio, sum));
+                assert_eq!(j(JET_GEJ_GE_ADD, &inp), *sum);
             }
-            assert_eq!(jet(JET_GEJ_IS_INFINITY, &bad), [1]);
-            assert_eq!(jet(JET_GEJ_EQUIV, &cat(&gj, &rescaled)), [1]);
+            assert_eq!(j(JET_GEJ_IS_INFINITY, &bad), [1]);
+            assert_eq!(j(JET_GEJ_EQUIV, &cat(&gj, &rescaled)), [1]);
             assert_eq!(
-                jet(JET_GEJ_GE_EQUIV, &cat(&twist, &cat(&two, &small(4)))),
+                j(JET_GEJ_GE_EQUIV, &cat(&twist, &cat(&two, &small(4)))),
                 [1]
             );
-            assert_eq!(jet(JET_GEJ_X_EQUIV, &cat(&g[..256], &rescaled)), [1]);
-            assert_eq!(jet(JET_GEJ_Y_IS_ODD, &jet(JET_GEJ_NEGATE, &rescaled)), [1]);
-            assert_eq!(jet(JET_GEJ_IS_ON_CURVE, &bad), [0]);
-            assert_eq!(jet(JET_GEJ_IS_ON_CURVE, &cat(&cat(&one, &one), &zero)), [1]);
-            assert_eq!(jet(JET_GE_IS_ON_CURVE, &g), [1]);
-            assert_eq!(
-                jet(JET_DECOMPRESS, &cat(&[1], &g[..256])),
-                cat(&[1], &minus)
-            );
-            assert_eq!(jet(JET_DECOMPRESS, &cat(&[0], &zero))[0], 0);
+            assert_eq!(j(JET_GEJ_X_EQUIV, &cat(&g[..256], &rescaled)), [1]);
+            assert_eq!(j(JET_GEJ_Y_IS_ODD, &j(JET_GEJ_NEGATE, &rescaled)), [1]);
+            assert_eq!(j(JET_GEJ_IS_ON_CURVE, &bad), [0]);
+            assert_eq!(j(JET_GEJ_IS_ON_CURVE, &cat(&cat(&one, &one), &zero)), [1]);
+            assert_eq!(j(JET_GE_IS_ON_CURVE, &g), [1]);
+            assert_eq!(j(JET_DECOMPRESS, &cat(&[1], &g[..256])), cat(&[1], &minus));
+            assert_eq!(j(JET_DECOMPRESS, &cat(&[0], &zero))[0], 0);
         }
-        // Empty sums skip the entire payload, even when it aliases the input.
         assert_eq!(
             run(JET_GEJ_NORMALIZE, &bad, 4, 3),
             Ok(cat(&[0], &bad[..512]))
         );
-    }
 
-    #[test]
-    fn strauss_and_linear_assertions() {
-        let (zero, one) = (small(0), small(1));
-        let g = words256(&[GX, GY]);
-        let gj = cat(&g, &one);
-        let scaled = words256(&[
+        let jet = |op, x: &[u8]| run(op, x, 5, 9);
+        assert_eq!(
+            (jet(JET_GENERATE, &one), jet(JET_GENERATE, &w256(&[ORDER]))),
+            (Ok(gj.clone()), Ok(inf))
+        );
+        let sc_out = w256(&[
             "2d77c168356c98be30324ed531b36cf44ac71f96e85033fb4e4c9787251b3165",
             "7038add91438f568b05b9e9771f66174b5109d394efaee75eb2acc8612ff0601",
             "b1ccf2342ab0b116f3833f1ba9c21c26de8c3a8141144c45a63f3941f7ea73ce",
         ]);
-        let jet = |op, x: &[u8]| run(op, x, 5, 9);
-        assert_eq!(jet(JET_GENERATE, &one), Ok(gj.clone()));
-        assert_eq!(jet(JET_GENERATE, &words256(&[ORDER])), Ok(vec![0; 768]));
-        assert_eq!(jet(JET_SCALE, &cat(&one, &gj)), Ok(scaled));
-        let rescaled = jet(JET_GEJ_RESCALE, &cat(&gj, &small(3))).unwrap();
-        let input = cat(
-            &cat(
-                &bits(&hex32(
-                    "8000000000000000000000000000000000000000000000000000000000000000",
-                )),
-                &rescaled,
-            ),
-            &vec![1; 256],
-        );
+        assert_eq!(jet(JET_SCALE, &cat(&one, &gj)), Ok(sc_out));
+        let resc3 = jet(JET_GEJ_RESCALE, &cat(&gj, &small(3))).unwrap();
+        let msb = w256(&["8000000000000000000000000000000000000000000000000000000000000000"]);
+        let lc_out = w256(&[
+            "d0fea01b35a9331f4a727d44f09e45253c184badc8f3c9cb5bf2bde29c494559",
+            "940f3137dab93ea2871a773f09757938fedf825cde1252a122b5e72f21acd3db",
+            "610b76f0d7b6fe41efeb75586023c2d35b95c33bc210a53c54155c41850e3e03",
+        ]);
         assert_eq!(
-            jet(JET_LINEAR_COMBINATION_1, &input),
-            Ok(words256(&[
-                "d0fea01b35a9331f4a727d44f09e45253c184badc8f3c9cb5bf2bde29c494559",
-                "940f3137dab93ea2871a773f09757938fedf825cde1252a122b5e72f21acd3db",
-                "610b76f0d7b6fe41efeb75586023c2d35b95c33bc210a53c54155c41850e3e03",
-            ]))
+            jet(
+                JET_LINEAR_COMBINATION_1,
+                &cat(&cat(&msb, &resc3), &vec![1; 256])
+            ),
+            Ok(lc_out)
         );
-        let fail = Err(JetError::Failed);
-        for bad in [
-            cat(&vec![0; 512], &one),
-            cat(&cat(&small(2), &small(3)), &zero),
-        ] {
-            let input = cat(&zero, &bad);
-            assert_eq!(jet(JET_SCALE, &input), fail);
-            assert_eq!(jet(JET_LINEAR_COMBINATION_1, &cat(&input, &one)), fail);
+        for b in [cat(&vec![0; 512], &one), bad] {
+            let inp = cat(&zero, &b);
+            assert_eq!(jet(JET_SCALE, &inp), FAIL);
+            assert_eq!(jet(JET_LINEAR_COMBINATION_1, &cat(&inp, &one)), FAIL);
         }
-        let twice = words256(&[
+        let twice = w256(&[
             "c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5",
             "1ae168fea63dc339a3c58419466ceaeef7f632653266d0e1236431a950cfe52a",
         ]);
-        let linear = |a: &[u8], b: &[u8]| cat(&cat(&one, a), &cat(&one, b));
-        assert_eq!(jet(JET_LINEAR_VERIFY_1, &linear(&g, &twice)), Ok(vec![]));
-        assert_eq!(jet(JET_LINEAR_VERIFY_1, &linear(&g, &g)), fail);
-        let point = |a: &[u8], b: &[u8]| jet(JET_POINT_VERIFY_1, &linear(a, b));
+        let lin = |a: &[u8], b: &[u8]| cat(&cat(&one, a), &cat(&one, b));
+        assert_eq!(jet(JET_LINEAR_VERIFY_1, &lin(&g, &twice)), Ok(vec![]));
+        assert_eq!(jet(JET_LINEAR_VERIFY_1, &lin(&g, &g)), FAIL);
         let key = cat(&[0], &g[..256]);
-        assert_eq!(point(&key, &cat(&[0], &twice[..256])), Ok(vec![]));
-        assert_eq!(point(&key, &cat(&[1], &twice[..256])), fail);
-        assert_eq!(point(&[0; 257], &key), fail);
-    }
+        assert_eq!(
+            jet(JET_POINT_VERIFY_1, &lin(&key, &cat(&[0], &twice[..256]))),
+            Ok(vec![])
+        );
+        assert_eq!(
+            jet(JET_POINT_VERIFY_1, &lin(&key, &cat(&[1], &twice[..256]))),
+            FAIL
+        );
+        assert_eq!(jet(JET_POINT_VERIFY_1, &lin(&[0; 257], &key)), FAIL);
 
-    #[test]
-    fn curve_maps() {
-        // First, second and third SWU candidates, then both generation hashes.
         for (op, x, a, b) in [
             (
                 JET_SWU,
@@ -1381,81 +1259,51 @@ mod tests {
                 "82bce09d1e023bb9b5b34caf60e68ff432f2c99fb465b8bdebbfb0eb52c0613f",
             ),
         ] {
-            assert_eq!(run(op, &small(x), 3, 7), Ok(words256(&[a, b])));
+            assert_eq!(run(op, &small(x), 3, 7), Ok(w256(&[a, b])));
         }
-    }
 
-    #[test]
-    fn schnorr_verification() {
-        // BIP-340 vector 0.
         let pk = "f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9";
         let r = "e907831f80848d1069a5371b402410364bdf1c5f8307b0084c55f1ce2dca8215";
         let s = "25f66a4a85ea8b71e482a74f382d2ce5ebeee8fdb2172f477df4900d310536c0";
         let z = "0000000000000000000000000000000000000000000000000000000000000000";
-        let bip = |x, m, r, s| run(JET_BIP_0340_VERIFY, &words256(&[x, m, r, s]), 7, 3);
-        let fail = Err(JetError::Failed);
+        let pk2 = "dff1d77f2a671c5f36183726db2341be58feae1da2deced843240f7b502ba659";
+        let r2 = "fff97bd5755eeea420453a14355235d382f6472f8568a18b2f057a1460297556";
+        let s2 = "3cc27944640ac607cd107ae10923d9ef7a73c643e166be5ebeafa34b1ac553e2";
+        let bip = |x, m, rv, sv| run(JET_BIP_0340_VERIFY, &w256(&[x, m, rv, sv]), 7, 3);
         assert_eq!(bip(pk, z, r, s), Ok(vec![]));
-        // Simplicity schnorr6 and libsecp256k1 vector 6 share the key
-        // and signature. Only the latter isolates odd R.y at matching R.x.
-        for message in [
-            "5e2d58d8b3bcdf1abadec7829054f90dda9805aab56c77333024b9d0a508b75c",
-            "243f6a8885a308d313198a2e03707344a4093822299f31d0082efa98ec4e6c89",
-        ] {
-            assert_eq!(
-                bip(
-                    "dff1d77f2a671c5f36183726db2341be58feae1da2deced843240f7b502ba659",
-                    message,
-                    "fff97bd5755eeea420453a14355235d382f6472f8568a18b2f057a1460297556",
-                    "3cc27944640ac607cd107ae10923d9ef7a73c643e166be5ebeafa34b1ac553e2",
-                ),
-                fail
-            );
-        }
-        assert_eq!(bip(FIELD, z, r, s), fail);
-        assert_eq!(bip(pk, z, FIELD, s), fail);
-        assert_eq!(bip(pk, z, r, ORDER), fail);
-        // For pk = G.x and s = challenge, sG - eP is infinity.
-        assert_eq!(
-            bip(
+        for (x, m, rv, sv) in [
+            (
+                pk2,
+                "5e2d58d8b3bcdf1abadec7829054f90dda9805aab56c77333024b9d0a508b75c",
+                r2,
+                s2,
+            ),
+            (
+                pk2,
+                "243f6a8885a308d313198a2e03707344a4093822299f31d0082efa98ec4e6c89",
+                r2,
+                s2,
+            ),
+            (FIELD, z, r, s),
+            (pk, z, FIELD, s),
+            (pk, z, r, ORDER),
+            (
                 GX,
                 z,
                 z,
-                "cacf7bce81d8a36992a1cec7955e755e1d1764aadef3a09e4ee3dda38e6a12e2"
+                "cacf7bce81d8a36992a1cec7955e755e1d1764aadef3a09e4ee3dda38e6a12e2",
             ),
-            fail
-        );
-        let check = |s| run(JET_CHECK_SIG_VERIFY, &words256(&[GX, z, z, GX, s]), 3, 7);
+        ] {
+            assert_eq!(bip(x, m, rv, sv), FAIL);
+        }
+        let check = |sv| run(JET_CHECK_SIG_VERIFY, &w256(&[GX, z, z, GX, sv]), 3, 7);
         assert_eq!(
             check("2abd02f7dd82b0c9fa448d74233db010ca8aa46edce75a4e6e1f31be19854040"),
             Ok(vec![])
         );
-        // A valid signature for plain SHA256(0^512) fails the Simplicity tag.
         assert_eq!(
             check("1bdf8742f1f105e5e55bc2f477f30ecc932c535cc4afc3620ea8fca3e93486fc"),
-            fail
+            FAIL
         );
-    }
-
-    #[test]
-    fn sha_256_iv_into_is_iv() {
-        let mut out = [0u32; 8];
-        jet_sha_256_iv_into(&mut out);
-        assert_eq!(out, sha256::IV);
-    }
-
-    /// The in-place helper agrees with [`jet_sha_256_block`] on varied inputs.
-    #[test]
-    fn sha_256_block_into_matches() {
-        let mut h = sha256::IV;
-        let mut block = [0u8; 64];
-        for round in 0..8u32 {
-            for (i, b) in block.iter_mut().enumerate() {
-                *b = (i as u32).wrapping_mul(37).wrapping_add(round * 101) as u8;
-            }
-            let mut out = [0u32; 8];
-            jet_sha_256_block_into::<sha256::Native>(&h, &block, &mut out);
-            assert_eq!(out, jet_sha_256_block(h, &block));
-            h = out;
-        }
     }
 }

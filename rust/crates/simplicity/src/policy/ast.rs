@@ -1,26 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 //! # Abstract Policies
-//!
-//! These policies represent spending conditions in the most simplest form
-//! Policies are combination of `and`, `or` and `thresh` fragments. For example,
-//! or(pk(A),pk(B)) represents a policy that can be spend with either pk(A) or pk(B).
-//! These policies can be compiled to Simplicity and also be lifted back up from
-//! Simplicity expressions to policy.
 
 use std::sync::Arc;
 use std::{fmt, mem};
 
-use crate::node::{ConstructNode, CoreConstructible, WitnessConstructible};
+use crate::node::{ConstructNode, CoreConstructible};
 use crate::policy::serialize;
-use crate::{Cmr, CommitNode, FailEntropy, SimplicityKey, ToXOnlyPubkey, Translator, Value, types};
+use crate::{Cmr, CommitNode, FailEntropy, SimplicityKey, ToXOnlyPubkey, Translator, types};
 
 /// Policy that expresses spending conditions for Simplicity.
-///
-/// The policy can be compiled into a Simplicity program and executed on the Bit Machine,
-/// given a witness.
-///
-/// Furthermore, the policy can be normalized and is amenable to semantic analysis.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Policy<Pk: SimplicityKey> {
     /// Unsatisfiable
@@ -50,31 +39,27 @@ pub enum Policy<Pk: SimplicityKey> {
 }
 
 impl<Pk: ToXOnlyPubkey> Policy<Pk> {
-    fn serialize_no_witness<'brand, N>(&self, ctx: &types::Context<'brand>) -> N
-    where
-        N: CoreConstructible<'brand> + WitnessConstructible<'brand, Option<Value>>,
-    {
+    fn to_construct<'brand>(&self, ctx: &types::Context<'brand>) -> Arc<ConstructNode<'brand>> {
+        type N<'b> = Arc<ConstructNode<'b>>;
         match self {
-            Policy::Unsatisfiable(e) => serialize::unsatisfiable(ctx, *e),
-            Policy::Trivial => serialize::trivial(ctx),
+            Policy::Unsatisfiable(e) => N::fail(ctx, *e),
+            Policy::Trivial => N::unit(ctx),
             Policy::After(n) => serialize::after(ctx, *n),
             Policy::Older(n) => serialize::older(ctx, *n),
             Policy::Key(k) => serialize::key(ctx, k, None),
             Policy::Sha256(h) => serialize::sha256::<Pk, _, _>(ctx, h, None),
-            Policy::And { left, right } => serialize::and(
-                &left.serialize_no_witness(ctx),
-                &right.serialize_no_witness(ctx),
-            ),
-            Policy::Or { left, right } => serialize::or(
-                &left.serialize_no_witness(ctx),
-                &right.serialize_no_witness(ctx),
-                None,
-            ),
+            Policy::And { left, right } => {
+                N::comp(&left.to_construct(ctx), &right.to_construct(ctx))
+                    .expect("consistent types")
+            }
+            Policy::Or { left, right } => {
+                serialize::or(&left.to_construct(ctx), &right.to_construct(ctx), None)
+            }
             Policy::Threshold(k, subs) => {
                 let Some(k) = serialize::threshold_k(*k, subs.len()) else {
-                    return serialize::unsatisfiable(ctx, FailEntropy::ZERO);
+                    return N::fail(ctx, FailEntropy::ZERO);
                 };
-                let subs: Vec<N> = subs.iter().map(|s| s.serialize_no_witness(ctx)).collect();
+                let subs: Vec<_> = subs.iter().map(|s| s.to_construct(ctx)).collect();
                 serialize::threshold(k, &subs, &vec![None; subs.len()])
             }
         }
@@ -83,7 +68,7 @@ impl<Pk: ToXOnlyPubkey> Policy<Pk> {
     /// Return the program commitment of the policy.
     pub fn commit(&self) -> Arc<CommitNode> {
         types::Context::with_context(|ctx| {
-            self.serialize_no_witness::<Arc<ConstructNode>>(&ctx)
+            self.to_construct(&ctx)
                 .finalize_types()
                 .expect("policy has sound types")
         })
@@ -91,16 +76,12 @@ impl<Pk: ToXOnlyPubkey> Policy<Pk> {
 
     /// Return the CMR of the policy.
     pub fn cmr(&self) -> Cmr {
-        types::Context::with_context(|ctx| {
-            self.serialize_no_witness::<crate::merkle::cmr::ConstructibleCmr>(&ctx)
-                .cmr
-        })
+        types::Context::with_context(|ctx| self.to_construct(&ctx).cmr())
     }
 }
 
 impl<Pk: SimplicityKey> Policy<Pk> {
-    /// Convert a policy using one kind of public key to another
-    /// type of public key
+    /// Convert a policy using one kind of public key to another type of public key.
     pub fn translate<T, Q, E>(&self, translator: &mut T) -> Result<Policy<Q>, E>
     where
         T: Translator<Pk, Q, E>,
@@ -130,28 +111,28 @@ impl<Pk: SimplicityKey> Policy<Pk> {
         })
     }
 
-    /// Flatten out trees of `And`s and `Or`s; eliminate `Trivial` and
-    /// `Unsatisfiable`s. Does not reorder any branches; use `.sort`.
+    /// Flatten out trees of `And`s and `Or`s; eliminate `Trivial` and `Unsatisfiable`s.
     pub fn normalized(self) -> Policy<Pk> {
+        let norm = |p: Arc<Policy<Pk>>| Arc::unwrap_or_clone(p).normalized();
         match self {
             Policy::And { left, right } => match (&*left, &*right) {
                 (Policy::Unsatisfiable(e), _) | (_, Policy::Unsatisfiable(e)) => {
                     Policy::Unsatisfiable(*e)
                 }
-                (Policy::Trivial, _) => Arc::unwrap_or_clone(right).normalized(),
-                (_, Policy::Trivial) => Arc::unwrap_or_clone(left).normalized(),
+                (Policy::Trivial, _) => norm(right),
+                (_, Policy::Trivial) => norm(left),
                 _ => Policy::And {
-                    left: Arc::new(Arc::unwrap_or_clone(left).normalized()),
-                    right: Arc::new(Arc::unwrap_or_clone(right).normalized()),
+                    left: Arc::new(norm(left)),
+                    right: Arc::new(norm(right)),
                 },
             },
             Policy::Or { left, right } => match (&*left, &*right) {
                 (Policy::Trivial, _) | (_, Policy::Trivial) => Policy::Trivial,
-                (Policy::Unsatisfiable(..), _) => Arc::unwrap_or_clone(right).normalized(),
-                (_, Policy::Unsatisfiable(..)) => Arc::unwrap_or_clone(left).normalized(),
+                (Policy::Unsatisfiable(..), _) => norm(right),
+                (_, Policy::Unsatisfiable(..)) => norm(left),
                 _ => Policy::Or {
-                    left: Arc::new(Arc::unwrap_or_clone(left).normalized()),
-                    right: Arc::new(Arc::unwrap_or_clone(right).normalized()),
+                    left: Arc::new(norm(left)),
+                    right: Arc::new(norm(right)),
                 },
             },
             x => x,
@@ -159,9 +140,6 @@ impl<Pk: SimplicityKey> Policy<Pk> {
     }
 
     /// "Sort" a policy to bring it into a canonical form to allow comparisons.
-    /// Does **not** allow policies to be compared for functional equivalence;
-    /// in general this appears to require Gröbner basis techniques that are not
-    /// implemented.
     pub fn sorted(mut self) -> Policy<Pk> {
         self.sort();
         self
@@ -227,9 +205,6 @@ impl<Pk: SimplicityKey> fmt::Display for Policy<Pk> {
 }
 
 /// Iterator over the fragments of a Simplicity policy.
-///
-/// The fragments are visited in preorder:
-/// We first visit the parent, then the left subtree, then the right subtree.
 pub struct PolicyIter<'a, Pk: SimplicityKey> {
     stack: Vec<&'a Policy<Pk>>,
 }

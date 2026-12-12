@@ -27,23 +27,17 @@ impl<N: node::Marker> EncodeNode<'_, N> {
     }
 }
 
-impl<N: node::Marker> DagLike for EncodeNode<'_, N> {
-    type Node = Self;
-    fn data(&self) -> &Self {
-        self
+impl_dag_like!(impl [N: node::Marker] EncodeNode<'_, N> => Self {
+    self => self;
+    let Self::Node(node) = *self else {
+        return Dag::Nullary;
+    };
+    match node.inner() {
+        Inner::AssertL(l, r) => Dag::Binary(Self::Node(l), Self::Hidden(*r)),
+        Inner::AssertR(l, r) => Dag::Binary(Self::Hidden(*l), Self::Node(r)),
+        inner => inner.as_dag().map(Self::Node),
     }
-
-    fn as_dag_node(&self) -> Dag<Self> {
-        let Self::Node(node) = *self else {
-            return Dag::Nullary;
-        };
-        match node.inner() {
-            Inner::AssertL(l, r) => Dag::Binary(Self::Node(l), Self::Hidden(*r)),
-            Inner::AssertR(l, r) => Dag::Binary(Self::Hidden(*l), Self::Node(r)),
-            inner => inner.as_dag().map(Self::Node),
-        }
-    }
-}
+});
 
 #[derive(Clone, PartialEq, Eq, Hash)]
 enum EncodeId<N: node::Marker> {
@@ -242,22 +236,15 @@ pub fn encode_natural<W: io::Write>(n: usize, w: &mut BitWriter<W>) -> io::Resul
 }
 
 #[cfg(test)]
-mod test {
-    use super::*;
-
-    use crate::BitIter;
-
-    #[test]
-    fn encode_decode_natural() {
-        for n in 1..1000 {
-            let mut sink = Vec::<u8>::new();
-            let mut w = BitWriter::from(&mut sink);
-            encode_natural(n, &mut w).expect("encoding to vector");
-            w.flush_all().expect("flushing");
-            let m: usize = BitIter::from(sink.into_iter())
-                .read_natural(None)
-                .expect("decoding from vector");
-            assert_eq!(n, m);
-        }
+#[test]
+fn encode_decode_natural() {
+    for n in 1..1000 {
+        let sink = crate::write_to_vec(|w| encode_natural(n, w));
+        assert_eq!(
+            crate::BitIter::from(sink)
+                .read_natural::<usize>(None)
+                .unwrap(),
+            n
+        );
     }
 }

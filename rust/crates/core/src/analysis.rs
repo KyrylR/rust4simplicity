@@ -454,7 +454,7 @@ pub fn is_consensus_cost_valid(cost: u32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_arena::Arena;
+    use crate::test_arena::{Arena, ZERO_BOUNDS, ZERO_NODE};
     use crate::types::{TY_SUM, TY_UNIT};
 
     fn nb(extra_cells: u32, extra_frames: u32, cost: u32, max_stack: u32) -> NodeBounds {
@@ -465,7 +465,6 @@ mod tests {
             max_stack,
         }
     }
-
     fn raw(op: u32, left: u32, right: u32, src_ty: u32, tgt_ty: u32, aux0: u32) -> Node {
         Node {
             op,
@@ -474,11 +473,9 @@ mod tests {
             src_ty,
             tgt_ty,
             aux0,
-            aux1: 0,
-            aux2: 0,
+            ..ZERO_NODE
         }
     }
-
     fn ty(tag: u32, left: u32, right: u32, bit_width: u32) -> TyEntry {
         TyEntry {
             tag,
@@ -489,157 +486,120 @@ mod tests {
     }
 
     #[test]
-    fn layout_and_constants() {
+    fn bounds_and_vectors() {
         assert_eq!(core::mem::size_of::<NodeBounds>(), 16);
         assert_eq!(core::mem::align_of::<NodeBounds>(), 4);
         assert_eq!(core::mem::size_of::<AnalysisError>(), 1);
-        assert!(is_consensus_cost_valid(0));
-        assert!(is_consensus_cost_valid(CONSENSUS_MAX_COST));
-        assert!(!is_consensus_cost_valid(CONSENSUS_MAX_COST + 1));
-        assert!(!is_consensus_cost_valid(u32::MAX));
-    }
+        for (c, ok) in [
+            (0, true),
+            (CONSENSUS_MAX_COST, true),
+            (CONSENSUS_MAX_COST + 1, false),
+            (u32::MAX, false),
+        ] {
+            assert_eq!(is_consensus_cost_valid(c), ok);
+        }
 
-    /// One node of each of the 16 combinators, against the recurrences of
-    /// `rust-simplicity/src/analysis.rs` (plus `max_stack`).
-    #[test]
-    fn every_combinator() {
         let mut a = Arena::new();
-        let one = a.one;
-        let w2 = a.word(2);
-        let w3 = a.word(3);
-        let w5 = a.word(5);
-        let s32 = a.sum(w3, w2);
-        let p32 = a.prod(w3, w2);
-        let s12 = a.sum(one, w2);
-        let case_ty = a.prod(s12, w3);
-        let p13 = a.prod(one, w3);
-        let p23 = a.prod(w2, w3);
-        let p3u = a.prod(w3, one);
-
-        let iden3 = a.iden(w3);
-        let iden2 = a.iden(w2);
-        let unit3 = a.unit(w3);
-        let injl = a.injl(iden3, s32);
-        let injr = a.injr(iden2, s32);
-        let take = a.take(iden3, p32);
-        let drop = a.drop(iden2, p32);
-        let word3 = a.const_word(w3, 3, 0);
-        let comp = a.comp(word3, iden3);
-        let s = a.drop(iden3, p13);
-        let comp33 = a.comp(iden3, iden3);
+        let (one, w2, w3, w5) = (a.one, a.word(2), a.word(3), a.word(5));
+        let (s32, p32, s12) = (a.sum(w3, w2), a.prod(w3, w2), a.sum(one, w2));
+        let (case_ty, p13) = (a.prod(s12, w3), a.prod(one, w3));
+        let (p23, p3u) = (a.prod(w2, w3), a.prod(w3, one));
+        let (iden3, iden2, unit3) = (a.iden(w3), a.iden(w2), a.unit(w3));
+        let (injl, injr) = (a.injl(iden3, s32), a.injr(iden2, s32));
+        let (take, drop, word3) = (
+            a.take(iden3, p32),
+            a.drop(iden2, p32),
+            a.const_word(w3, 3, 0),
+        );
+        let (comp, s, comp33) = (
+            a.comp(word3, iden3),
+            a.drop(iden3, p13),
+            a.comp(iden3, iden3),
+        );
         let t = a.drop(comp33, p23);
-        let case = a.case(s, t, case_ty);
-        let assertl = a.assertl(s, case_ty);
-        let assertr = a.assertr(t, case_ty);
-        let pair = a.pair(iden3, unit3, p3u);
-        let witness = a.witness(one, w5, 0, 32);
-        let fail = a.fail(one, w5);
-        let word5 = a.const_word(w5, 5, 0);
-        let jet = a.jet(w5, w3, 1);
+        let (case, assertl, assertr) = (
+            a.case(s, t, case_ty),
+            a.assertl(s, case_ty),
+            a.assertr(t, case_ty),
+        );
+        let (pair, witness, fail) = (
+            a.pair(iden3, unit3, p3u),
+            a.witness(one, w5, 0, 32),
+            a.fail(one, w5),
+        );
+        let (word5, jet) = (a.const_word(w5, 5, 0), a.jet(w5, w3, 1));
         let b = a.bounds(&[7, 5000]);
-
-        let want = [
-            ("iden 2^8", iden3, nb(0, 0, 108, 1)),
-            ("iden 2^4", iden2, nb(0, 0, 104, 1)),
-            ("unit", unit3, nb(0, 0, 100, 1)),
-            ("injl", injl, nb(0, 0, 208, 1)),
-            ("injr", injr, nb(0, 0, 204, 1)),
-            ("take", take, nb(0, 0, 208, 1)),
-            ("drop", drop, nb(0, 0, 204, 2)),
-            ("word 2^8", word3, nb(0, 0, 108, 1)),
-            ("comp word iden", comp, nb(8, 1, 324, 4)),
-            ("drop iden", s, nb(0, 0, 208, 2)),
-            ("comp iden iden", comp33, nb(8, 1, 324, 4)),
-            ("drop comp", t, nb(8, 1, 424, 5)),
-            ("case", case, nb(8, 1, 524, 6)),
-            ("assertl", assertl, nb(0, 0, 308, 3)),
-            ("assertr", assertr, nb(8, 1, 524, 6)),
-            ("pair", pair, nb(0, 0, 308, 2)),
-            ("witness 2^32", witness, nb(32, 0, 132, 1)),
-            ("fail", fail, nb(0, 0, 0, 1)),
-            ("word 2^32", word5, nb(0, 0, 132, 1)),
-            ("jet", jet, nb(0, 0, 5100, 1)),
-        ];
-        for (name, i, want) in want {
-            assert_eq!(b[i as usize], want, "{name}");
+        for (i, want) in [
+            (iden3, nb(0, 0, 108, 1)),
+            (iden2, nb(0, 0, 104, 1)),
+            (unit3, nb(0, 0, 100, 1)),
+            (injl, nb(0, 0, 208, 1)),
+            (injr, nb(0, 0, 204, 1)),
+            (take, nb(0, 0, 208, 1)),
+            (drop, nb(0, 0, 204, 2)),
+            (word3, nb(0, 0, 108, 1)),
+            (comp, nb(8, 1, 324, 4)),
+            (s, nb(0, 0, 208, 2)),
+            (comp33, nb(8, 1, 324, 4)),
+            (t, nb(8, 1, 424, 5)),
+            (case, nb(8, 1, 524, 6)),
+            (assertl, nb(0, 0, 308, 3)),
+            (assertr, nb(8, 1, 524, 6)),
+            (pair, nb(0, 0, 308, 2)),
+            (witness, nb(32, 0, 132, 1)),
+            (fail, nb(0, 0, 0, 1)),
+            (word5, nb(0, 0, 132, 1)),
+            (jet, nb(0, 0, 5100, 1)),
+        ] {
+            assert_eq!(b[i as usize], want, "node {i}");
         }
         assert_eq!(a.node_len, b.len());
-    }
+        assert_eq!(
+            total_cells(&a.tys, a.ty_len, a.node(comp), b[comp as usize]),
+            Ok(16)
+        );
+        assert_eq!(total_frames(b[comp as usize]), Ok(3));
 
-    /// The `decide +kernel` checks at the end of `Spec/StaticAnalysis.lean`.
-    #[test]
-    fn spec_sanity_vectors() {
-        // `comp (word 3 0xa5) iden : 1 ⊢ 2^8`.
         let mut a = Arena::new();
-        let w3 = a.word(3);
-        let word = a.const_word(w3, 3, 0);
-        let iden = a.iden(w3);
-        let c = a.comp(word, iden);
-        let b = a.bounds(&[])[c as usize];
-        assert_eq!(b, nb(8, 1, 324, 4));
-        assert_eq!(total_cells(&a.tys, a.ty_len, a.node(c), b), Ok(16));
-        assert_eq!(total_frames(b), Ok(3));
-
-        // `disconnect (pair (take iden) unit) (injl unit) : 1 ⊢ 2^256 × 2`.
-        let mut a = Arena::new();
-        let one = a.one;
-        let w8 = a.word(8);
-        let two = a.sum(one, one);
-        let t_ty = a.prod(w8, one);
+        let (one, w8) = (a.one, a.word(8));
+        let (two, t_ty) = (a.sum(one, one), a.prod(w8, one));
         let iden = a.iden(w8);
-        let take = a.take(iden, t_ty);
-        let unit = a.unit(t_ty);
-        let s = a.pair(take, unit, t_ty);
-        let unit1 = a.unit(one);
-        let t = a.injl(unit1, two);
-        let bd = a.prod(w8, two);
+        let (take, unit) = (a.take(iden, t_ty), a.unit(t_ty));
+        let (s, u1) = (a.pair(take, unit, t_ty), a.unit(one));
+        let (t, bd) = (a.injl(u1, two), a.prod(w8, two));
         let d = a.disconnect(s, t, bd);
-        let all = a.bounds(&[]);
-        assert_eq!(all[s as usize], nb(0, 0, 656, 2));
-        assert_eq!(all[t as usize], nb(0, 0, 200, 1));
-        let b = all[d as usize];
-        assert_eq!(b, nb(512, 2, 1980, 7));
-        assert_eq!(total_cells(&a.tys, a.ty_len, a.node(d), b), Ok(769));
-        assert_eq!(total_frames(b), Ok(4));
-
-        // `case (drop (witness 0x5a)) (fail 0 0) : (2 × 1) ⊢ 2^8`.
-        let mut a = Arena::new();
-        let one = a.one;
-        let w3 = a.word(3);
-        let two = a.sum(one, one);
-        let p11 = a.prod(one, one);
-        let pc = a.prod(two, one);
+        let (w3, p11, pc) = (a.word(3), a.prod(one, one), a.prod(two, one));
         let w = a.witness(one, w3, 0, 8);
-        let dw = a.drop(w, p11);
-        let f = a.fail(p11, w3);
+        let (dw, f) = (a.drop(w, p11), a.fail(p11, w3));
         let c = a.case(dw, f, pc);
-        let all = a.bounds(&[]);
-        assert_eq!(all[w as usize], nb(8, 0, 108, 1));
-        assert_eq!(all[f as usize], nb(0, 0, 0, 1));
-        assert_eq!(all[c as usize], nb(8, 0, 308, 3));
-    }
-
-    /// `shared_grandchild` of `rust-simplicity/src/node/redeem.rs`.
-    #[test]
-    fn shared_grandchild() {
-        let mut a = Arena::new();
-        let one = a.one;
         let id1 = a.iden(one);
         let cp2 = a.comp(id1, id1);
         let cp3 = a.comp(cp2, cp2);
         let main = a.comp(cp3, cp2);
-        let b = a.bounds(&[]);
-        assert_eq!(b[cp2 as usize], nb(0, 1, 300, 4));
-        assert_eq!(b[cp3 as usize], nb(0, 2, 700, 7));
-        assert_eq!(b[main as usize], nb(0, 3, 1100, 10));
+        let all = a.bounds(&[]);
+        for (i, want) in [
+            (s, nb(0, 0, 656, 2)),
+            (t, nb(0, 0, 200, 1)),
+            (d, nb(512, 2, 1980, 7)),
+            (w, nb(8, 0, 108, 1)),
+            (f, nb(0, 0, 0, 1)),
+            (c, nb(8, 0, 308, 3)),
+            (cp2, nb(0, 1, 300, 4)),
+            (cp3, nb(0, 2, 700, 7)),
+            (main, nb(0, 3, 1100, 10)),
+        ] {
+            assert_eq!(all[i as usize], want);
+        }
+        assert_eq!(
+            total_cells(&a.tys, a.ty_len, a.node(d), all[d as usize]),
+            Ok(769)
+        );
+        assert_eq!(total_frames(all[d as usize]), Ok(4));
     }
 
-    /// Checked bounds fail with `Overflow` where `rust-simplicity` adds
-    /// unchecked `usize`s; costs saturate.
     #[test]
-    fn overflow_is_rejected() {
-        // A well-typed program: `extra_cells` of `comp^4 (iden 2^(2^30))` is
-        // 4 * 2^30 = 2^32.
+    fn overflow_and_errors() {
+        use AnalysisError::*;
         let mut a = Arena::new();
         let w30 = a.word(30);
         let mut c = a.iden(w30);
@@ -647,115 +607,87 @@ mod tests {
             c = a.comp(c, c);
         }
         let ok = a.bounds(&[])[c as usize];
-        assert_eq!(ok.extra_cells, 3 << 30);
-        assert_eq!(ok.cost, u32::MAX, "cost saturates");
+        assert_eq!((ok.extra_cells, ok.cost), (3 << 30, u32::MAX));
         let top = a.comp(c, c);
-        let mut out = vec![nb(0, 0, 0, 0); a.node_len];
-        assert_eq!(
-            compute_bounds_into(&a.tys, a.ty_len, &a.nodes, a.node_len, &[], &mut out),
-            Err(AnalysisError::Overflow)
-        );
-        assert_eq!(out[c as usize], ok, "earlier bounds are written");
-        assert_eq!(top as usize, a.node_len - 1);
-        assert_eq!(
-            total_cells(&a.tys, a.ty_len, a.node(c), ok),
-            Err(AnalysisError::Overflow),
-            "2^30 + 2^30 + 3 * 2^30"
-        );
+        let mut out = vec![ZERO_BOUNDS; a.node_len];
+        let res = compute_bounds_into(&a.tys, a.ty_len, &a.nodes, a.node_len, &[], &mut out);
+        assert_eq!(res, Err(Overflow));
+        assert_eq!((out[c as usize], top as usize), (ok, a.node_len - 1));
+        assert_eq!(total_cells(&a.tys, a.ty_len, a.node(c), ok), Err(Overflow));
 
-        // Raw arenas: child bounds near `u32::MAX`.
         let tys = [
             ty(TY_UNIT, 0, 0, 0),
             ty(TY_SUM, 0, 0, 1),
             ty(TY_PROD, 0, 0, u32::MAX - 1),
             ty(TY_PROD, 1, 0, u32::MAX),
         ];
-        let step = |op: u32, src: u32, tgt: u32, child: NodeBounds| {
+        let step = |op, src, tgt, child| {
             let nodes = [raw(OP_IDEN, 0, 0, src, tgt, 0), raw(op, 0, 0, src, tgt, 0)];
             node_bounds_step(&tys, tys.len(), &nodes, &[child], 1, &[])
         };
-        let big = |f: fn(&mut NodeBounds)| {
-            let mut b = nb(0, 0, 0, 1);
-            f(&mut b);
-            b
-        };
-        let of = Err(AnalysisError::Overflow);
-        let cells_max = big(|b| b.extra_cells = u32::MAX);
-        let frames_max = big(|b| b.extra_frames = u32::MAX);
-        let stack_max = big(|b| b.max_stack = u32::MAX);
-        let stack_m2 = big(|b| b.max_stack = u32::MAX - 2);
-        let cost_max = big(|b| b.cost = u32::MAX - 10);
-        // `comp`: `mid + max(cells)`, `1 + max(frames)`, `3 + stack`.
-        assert_eq!(step(OP_COMP, 0, 1, cells_max), of);
+        let (cmax, fmax) = (nb(u32::MAX, 0, 0, 1), nb(0, u32::MAX, 0, 1));
+        let (smax, sm2) = (nb(0, 0, 0, u32::MAX), nb(0, 0, 0, u32::MAX - 2));
+        let costmax = nb(0, 0, u32::MAX - 10, 1);
+        for (op, src, tgt, ch) in [
+            (OP_COMP, 0, 1, cmax),
+            (OP_COMP, 0, 0, fmax),
+            (OP_COMP, 0, 0, sm2),
+            (OP_CASE, 0, 0, smax),
+            (OP_PAIR, 0, 0, smax),
+            (OP_DROP, 0, 0, smax),
+            (OP_ASSERTL, 0, 0, smax),
+            (OP_DISCONNECT, 1, 3, nb(0, 0, 0, 1)),
+        ] {
+            assert_eq!(step(op, src, tgt, ch), Err(Overflow));
+        }
         assert_eq!(
-            step(OP_COMP, 0, 0, cells_max).map(|b| b.extra_cells),
+            step(OP_COMP, 0, 0, cmax).map(|b| b.extra_cells),
             Ok(u32::MAX)
         );
-        assert_eq!(step(OP_COMP, 0, 0, frames_max), of);
-        assert_eq!(step(OP_COMP, 0, 0, stack_m2), of);
-        // `case`, `pair`, `drop`, `assertl`: `1 + stack`.
-        assert_eq!(step(OP_CASE, 0, 0, stack_max), of);
-        assert_eq!(step(OP_PAIR, 0, 0, stack_max), of);
-        assert_eq!(step(OP_DROP, 0, 0, stack_max), of);
-        assert_eq!(step(OP_ASSERTL, 0, 0, stack_max), of);
-        // `injl`, `injr`, `take` add no stack and keep cells and frames.
-        assert_eq!(
-            step(OP_TAKE, 0, 0, stack_max).map(|b| b.max_stack),
-            Ok(u32::MAX)
-        );
-        // `disconnect`: `src + tgt + max(cells)`, `2 + max(frames)`,
-        // `5 + stack`. Left child `src_ty = 1`, `tgt_ty = 3 = 2 × 1`.
-        assert_eq!(step(OP_DISCONNECT, 1, 3, nb(0, 0, 0, 1)), of);
+        assert_eq!(step(OP_TAKE, 0, 0, smax).map(|b| b.max_stack), Ok(u32::MAX));
         let d = |child| {
             let nodes = [
                 raw(OP_IDEN, 0, 0, 1, 1, 0),
                 raw(OP_DISCONNECT, 0, 0, 0, 0, 0),
             ];
-            let tys = [ty(TY_UNIT, 0, 0, 0), ty(TY_PROD, 0, 0, 2)];
-            node_bounds_step(&tys, tys.len(), &nodes, &[child], 1, &[])
+            let dtys = [ty(TY_UNIT, 0, 0, 0), ty(TY_PROD, 0, 0, 2)];
+            node_bounds_step(&dtys, 2, &nodes, &[child], 1, &[])
         };
+        assert_eq!(d(nb(0, 0, 0, 1)), Ok(nb(4, 2, 106, 6)));
         assert_eq!(
-            d(nb(0, 0, 0, 1)),
-            Ok(nb(4, 2, 106, 6)),
-            "100 + 2 + 2 + 2 + |1|"
-        );
-        assert_eq!(
-            d(big(|b| b.extra_cells = u32::MAX - 4)).map(|b| b.extra_cells),
+            d(nb(u32::MAX - 4, 0, 0, 1)).map(|b| b.extra_cells),
             Ok(u32::MAX)
         );
-        assert_eq!(d(big(|b| b.extra_cells = u32::MAX - 3)), of);
-        assert_eq!(d(big(|b| b.extra_frames = u32::MAX - 1)), of);
-        assert_eq!(d(big(|b| b.max_stack = u32::MAX - 4)), of);
-        // Costs saturate instead of failing.
-        assert_eq!(step(OP_INJL, 0, 0, cost_max).map(|b| b.cost), Ok(u32::MAX));
-        assert_eq!(step(OP_PAIR, 0, 0, cost_max).map(|b| b.cost), Ok(u32::MAX));
+        for ch in [
+            nb(u32::MAX - 3, 0, 0, 1),
+            nb(0, u32::MAX - 1, 0, 1),
+            nb(0, 0, 0, u32::MAX - 4),
+        ] {
+            assert_eq!(d(ch), Err(Overflow));
+        }
+        for r in [
+            step(OP_INJL, 0, 0, costmax),
+            step(OP_PAIR, 0, 0, costmax),
+            step(OP_IDEN, 2, 2, nb(0, 0, 0, 1)),
+            d(costmax),
+        ] {
+            assert_eq!(r.map(|b| b.cost), Ok(u32::MAX));
+        }
+        let j = [raw(OP_JET, 0, 0, 0, 0, 0)];
         assert_eq!(
-            step(OP_IDEN, 2, 2, nb(0, 0, 0, 1)).map(|b| b.cost),
-            Ok(u32::MAX)
-        );
-        assert_eq!(d(cost_max).map(|b| b.cost), Ok(u32::MAX));
-        let nodes = [raw(OP_JET, 0, 0, 0, 0, 0)];
-        assert_eq!(
-            node_bounds_step(&tys, tys.len(), &nodes, &[], 0, &[u32::MAX]),
+            node_bounds_step(&tys, 4, &j, &[], 0, &[u32::MAX]),
             Ok(nb(0, 0, u32::MAX, 1))
         );
-
-        // Totals.
-        let of = Err(AnalysisError::Overflow);
-        let node = raw(OP_IDEN, 0, 0, 2, 1, 0);
+        let n21 = raw(OP_IDEN, 0, 0, 2, 1, 0);
+        assert_eq!(total_cells(&tys, 4, n21, nb(0, 0, 0, 1)), Ok(u32::MAX));
+        assert_eq!(total_cells(&tys, 4, n21, nb(1, 0, 0, 1)), Err(Overflow));
         assert_eq!(
-            total_cells(&tys, tys.len(), node, nb(0, 0, 0, 1)),
-            Ok(u32::MAX)
+            total_cells(&tys, 4, raw(OP_IDEN, 0, 0, 3, 1, 0), nb(0, 0, 0, 1)),
+            Err(Overflow)
         );
-        assert_eq!(total_cells(&tys, tys.len(), node, nb(1, 0, 0, 1)), of);
-        let node = raw(OP_IDEN, 0, 0, 3, 1, 0);
-        assert_eq!(total_cells(&tys, tys.len(), node, nb(0, 0, 0, 1)), of);
         assert_eq!(total_frames(nb(0, u32::MAX - 2, 0, 1)), Ok(u32::MAX));
-        assert_eq!(total_frames(nb(0, u32::MAX - 1, 0, 1)), of);
-    }
+        assert_eq!(total_frames(nb(0, u32::MAX - 1, 0, 1)), Err(Overflow));
 
-    #[test]
-    fn error_paths() {
         let tys = [
             ty(TY_UNIT, 0, 0, 0),
             ty(TY_SUM, 0, 0, 1),
@@ -763,54 +695,34 @@ mod tests {
             ty(TY_SUM, 0, 1, 2),
         ];
         let leaf = nb(0, 0, 100, 1);
-        let step = |nodes: &[Node], i: usize, bounds: &[NodeBounds], jets: &[u32]| {
-            node_bounds_step(&tys, tys.len(), nodes, bounds, i, jets)
+        let run = |ns: &[Node], i, bs: &[NodeBounds], js: &[u32]| {
+            node_bounds_step(&tys, 4, ns, bs, i, js)
         };
-        let unit = raw(OP_UNIT, 0, 0, 0, 0, 0);
-
-        // OutOfBounds: node index past `nodes`, `ty_len` past `tys`, a child
-        // without bounds.
-        assert_eq!(step(&[unit], 1, &[], &[]), Err(AnalysisError::OutOfBounds));
-        let iden = raw(OP_IDEN, 0, 0, 0, 0, 0);
+        let (unit, injl) = (raw(OP_UNIT, 0, 0, 0, 0, 0), raw(OP_INJL, 0, 0, 0, 1, 0));
+        assert_eq!(run(&[unit], 1, &[], &[]), Err(OutOfBounds));
+        let id0 = [raw(OP_IDEN, 0, 0, 0, 0, 0)];
         assert_eq!(
-            node_bounds_step(&tys, tys.len() + 1, &[iden], &[], 0, &[]),
-            Err(AnalysisError::OutOfBounds)
+            node_bounds_step(&tys, 5, &id0, &[], 0, &[]),
+            Err(OutOfBounds)
         );
-        let injl = raw(OP_INJL, 0, 0, 0, 1, 0);
-        assert_eq!(
-            step(&[unit, injl], 1, &[], &[]),
-            Err(AnalysisError::OutOfBounds)
-        );
-        assert_eq!(step(&[unit, injl], 1, &[leaf], &[]), Ok(nb(0, 0, 200, 1)));
-
-        // InvalidType: type index past `ty_len`, invalid tag, `disconnect`
-        // whose left child's target is not a product.
-        let iden = raw(OP_IDEN, 0, 0, 4, 4, 0);
-        assert_eq!(step(&[iden], 0, &[], &[]), Err(AnalysisError::InvalidType));
-        let iden = raw(OP_IDEN, 0, 0, 2, 2, 0);
-        assert_eq!(step(&[iden], 0, &[], &[]), Err(AnalysisError::InvalidType));
-        let witness = raw(OP_WITNESS, 0, 0, 0, 9, 0);
-        assert_eq!(
-            step(&[witness], 0, &[], &[]),
-            Err(AnalysisError::InvalidType)
-        );
-        let word = raw(OP_WORD, 0, 0, 0, 2, 0);
-        assert_eq!(step(&[word], 0, &[], &[]), Err(AnalysisError::InvalidType));
-        let disc = raw(OP_DISCONNECT, 0, 0, 0, 0, 0);
-        let s = raw(OP_IDEN, 0, 0, 1, 1, 0);
-        assert_eq!(
-            step(&[s, disc], 1, &[leaf], &[]),
-            Err(AnalysisError::InvalidType)
-        );
-        let comp = raw(OP_COMP, 0, 0, 0, 0, 0);
-        let s = raw(OP_IDEN, 0, 0, 0, 7, 0);
-        assert_eq!(
-            step(&[s, comp], 1, &[leaf], &[]),
-            Err(AnalysisError::InvalidType)
-        );
-
-        // InvalidChild: a child that is not before the node.
-        for (op, left, right) in [
+        assert_eq!(run(&[unit, injl], 1, &[], &[]), Err(OutOfBounds));
+        assert_eq!(run(&[unit, injl], 1, &[leaf], &[]), Ok(nb(0, 0, 200, 1)));
+        for n in [
+            raw(OP_IDEN, 0, 0, 4, 4, 0),
+            raw(OP_IDEN, 0, 0, 2, 2, 0),
+            raw(OP_WITNESS, 0, 0, 0, 9, 0),
+            raw(OP_WORD, 0, 0, 0, 2, 0),
+        ] {
+            assert_eq!(run(&[n], 0, &[], &[]), Err(InvalidType));
+        }
+        let d_bad = [
+            raw(OP_IDEN, 0, 0, 1, 1, 0),
+            raw(OP_DISCONNECT, 0, 0, 0, 0, 0),
+        ];
+        let c_bad = [raw(OP_IDEN, 0, 0, 0, 7, 0), raw(OP_COMP, 0, 0, 0, 0, 0)];
+        assert_eq!(run(&d_bad, 1, &[leaf], &[]), Err(InvalidType));
+        assert_eq!(run(&c_bad, 1, &[leaf], &[]), Err(InvalidType));
+        for (op, l, r) in [
             (OP_INJL, 1, 0),
             (OP_TAKE, 2, 0),
             (OP_DROP, 1, 0),
@@ -821,38 +733,27 @@ mod tests {
             (OP_PAIR, 0, u32::MAX),
             (OP_DISCONNECT, 1, 0),
         ] {
-            let n = raw(op, left, right, 0, 0, 0);
             assert_eq!(
-                step(&[unit, n], 1, &[leaf, leaf], &[]),
-                Err(AnalysisError::InvalidChild),
-                "op {op}"
+                run(&[unit, raw(op, l, r, 0, 0, 0)], 1, &[leaf, leaf], &[]),
+                Err(InvalidChild)
             );
         }
-
-        // InvalidOp and InvalidJet.
         for op in [16, 17, u32::MAX] {
-            let n = raw(op, 0, 0, 0, 0, 0);
-            assert_eq!(step(&[n], 0, &[], &[]), Err(AnalysisError::InvalidOp));
+            assert_eq!(run(&[raw(op, 0, 0, 0, 0, 0)], 0, &[], &[]), Err(InvalidOp));
         }
         let jet = raw(OP_JET, 0, 0, 0, 0, 2);
-        assert_eq!(
-            step(&[jet], 0, &[], &[1, 2]),
-            Err(AnalysisError::InvalidJet)
-        );
-        assert_eq!(step(&[jet], 0, &[], &[1, 2, 3]), Ok(nb(0, 0, 103, 1)));
+        assert_eq!(run(&[jet], 0, &[], &[1, 2]), Err(InvalidJet));
+        assert_eq!(run(&[jet], 0, &[], &[1, 2, 3]), Ok(nb(0, 0, 103, 1)));
 
-        // `compute_bounds_into` checks its lengths up front and stops at the
-        // first error.
         let nodes = [unit, injl, raw(16, 0, 0, 0, 0, 0)];
-        let mut out = [nb(0, 0, 0, 0); 3];
-        let oob = Err(AnalysisError::OutOfBounds);
-        assert_eq!(compute_bounds_into(&tys, 5, &nodes, 2, &[], &mut out), oob);
-        assert_eq!(compute_bounds_into(&tys, 4, &nodes, 4, &[], &mut out), oob);
-        assert_eq!(
-            compute_bounds_into(&tys, 4, &nodes, 3, &[], &mut out[..2]),
-            oob
-        );
-        assert_eq!(out, [nb(0, 0, 0, 0); 3]);
+        let mut out = [ZERO_BOUNDS; 3];
+        for (tl, nl, ol) in [(5, 2, 3), (4, 4, 3), (4, 3, 2)] {
+            assert_eq!(
+                compute_bounds_into(&tys, tl, &nodes, nl, &[], &mut out[..ol]),
+                Err(OutOfBounds)
+            );
+        }
+        assert_eq!(out, [ZERO_BOUNDS; 3]);
         assert_eq!(
             compute_bounds_into(&tys, 4, &nodes, 2, &[], &mut out),
             Ok(())
@@ -860,7 +761,7 @@ mod tests {
         assert_eq!(out[..2], [leaf, nb(0, 0, 200, 1)]);
         assert_eq!(
             compute_bounds_into(&tys, 4, &nodes, 3, &[], &mut out),
-            Err(AnalysisError::InvalidOp)
+            Err(InvalidOp)
         );
         assert_eq!(compute_bounds_into(&tys, 0, &[], 0, &[], &mut []), Ok(()));
     }

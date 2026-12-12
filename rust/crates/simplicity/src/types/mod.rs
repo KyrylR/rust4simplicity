@@ -47,10 +47,12 @@ impl fmt::Display for Error {
                 existing_bound,
                 new_bound,
                 hint,
-            } => write!(
-                f,
-                "failed to apply bound `{new_bound}` to existing bound `{existing_bound}`: {hint}"
-            ),
+            } => {
+                write!(
+                    f,
+                    "failed to apply bound `{new_bound}` to existing bound `{existing_bound}`: {hint}"
+                )
+            }
             Error::CompleteTypeMismatch { type1, type2, hint } => {
                 write!(
                     f,
@@ -169,10 +171,53 @@ impl<'brand> Type<'brand> {
     }
 
     fn fmt_bound(&self, f: &mut fmt::Formatter, debug: bool) -> fmt::Result {
-        let root = self.ctx.root_ref(self.index);
-        for data in (&self.ctx, root).verbose_pre_order_iter::<NoSharing>(Some(MAX_DISPLAY_DEPTH)) {
+        fmt_type_dag(
+            (&self.ctx, self.ctx.root_ref(self.index)),
+            true,
+            f,
+            |n, f| {
+                Ok(match n.0.get(n.1.index) {
+                    Bound::Free(s) => {
+                        f.write_str(&s)?;
+                        TypeKind::Leaf
+                    }
+                    Bound::Complete(c) => {
+                        if debug {
+                            fmt::Debug::fmt(&c, f)?;
+                        } else {
+                            fmt::Display::fmt(&c, f)?;
+                        }
+                        TypeKind::Leaf
+                    }
+                    Bound::Sum(..) => TypeKind::Sum { optional: false },
+                    Bound::Product(..) => TypeKind::Product,
+                })
+            },
+        )
+    }
+}
+
+enum TypeKind {
+    Leaf,
+    SkipSubtree,
+    Sum { optional: bool },
+    Product,
+}
+
+fn fmt_type_dag<D: DagLike + Clone>(
+    root: D,
+    bounded: bool,
+    f: &mut fmt::Formatter,
+    mut classify: impl FnMut(&D, &mut fmt::Formatter) -> Result<TypeKind, fmt::Error>,
+) -> fmt::Result {
+    const MAX_DISPLAY_DEPTH: usize = 64;
+    const MAX_DISPLAY_LENGTH: usize = 10000;
+    let mut skip_subtree: Option<usize> = None;
+    let mut skip_next = false;
+    for data in root.verbose_pre_order_iter::<NoSharing>(bounded.then_some(MAX_DISPLAY_DEPTH)) {
+        if bounded {
             if data.index > MAX_DISPLAY_LENGTH {
-                return write!(f, "... [truncated type after {} nodes]", MAX_DISPLAY_LENGTH);
+                return write!(f, "... [truncated type after {MAX_DISPLAY_LENGTH} nodes]");
             }
             if data.depth == MAX_DISPLAY_DEPTH {
                 if data.n_children_yielded == 0 {
@@ -180,23 +225,34 @@ impl<'brand> Type<'brand> {
                 }
                 continue;
             }
-            match (data.node.0.get(data.node.1.index), data.n_children_yielded) {
-                (Bound::Free(s), _) => f.write_str(&s)?,
-                (Bound::Complete(c), _) if debug => fmt::Debug::fmt(&c, f)?,
-                (Bound::Complete(c), _) => fmt::Display::fmt(&c, f)?,
-                (Bound::Sum(..) | Bound::Product(..), 0) if data.index > 0 => f.write_str("(")?,
-                (Bound::Sum(..) | Bound::Product(..), 2) if data.index > 0 => f.write_str(")")?,
-                (Bound::Sum(..), 1) => f.write_str(" + ")?,
-                (Bound::Product(..), 1) => f.write_str(" × ")?,
-                _ => {}
-            }
         }
-        Ok(())
+        if let Some(d) = skip_subtree {
+            if data.depth == d && data.is_complete {
+                skip_subtree = None;
+            }
+            continue;
+        }
+        if std::mem::take(&mut skip_next) {
+            continue;
+        }
+        let kind = classify(&data.node, f)?;
+        match (kind, data.n_children_yielded) {
+            (TypeKind::SkipSubtree, _) => skip_subtree = Some(data.depth),
+            (TypeKind::Sum { optional: true }, 0) => skip_next = true,
+            (TypeKind::Sum { optional: true }, 2) => f.write_str("?")?,
+            (TypeKind::Sum { optional: false } | TypeKind::Product, 0) if data.index > 0 => {
+                f.write_str("(")?;
+            }
+            (TypeKind::Sum { optional: false } | TypeKind::Product, 2) if data.index > 0 => {
+                f.write_str(")")?;
+            }
+            (TypeKind::Sum { optional: false }, 1) => f.write_str(" + ")?,
+            (TypeKind::Product, 1) => f.write_str(" × ")?,
+            _ => {}
+        }
     }
+    Ok(())
 }
-
-const MAX_DISPLAY_DEPTH: usize = 64;
-const MAX_DISPLAY_LENGTH: usize = 10000;
 
 impl fmt::Debug for Type<'_> {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
@@ -213,45 +269,25 @@ impl fmt::Display for Type<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
     use crate::jet::Core;
     use crate::node::{ConstructNode, CoreConstructible as _};
 
     #[test]
-    fn inference_failure() {
+    fn inference_and_jet_checks() {
         Context::with_context(|ctx| {
-            // unit: A -> 1
-            let unit = Arc::<ConstructNode>::unit(&ctx); // 1 -> 1
-
-            // Force unit to be 1->1
+            let unit = Arc::<ConstructNode>::unit(&ctx);
             Arc::<ConstructNode>::comp(&unit, &unit).unwrap();
-
-            // take unit: 1 * B -> 1
-            let take_unit = Arc::<ConstructNode>::take(&unit); // 1*1 -> 1
-
-            // Pair will try to unify 1 and 1*B
+            let take_unit = Arc::<ConstructNode>::take(&unit);
             Arc::<ConstructNode>::pair(&unit, &take_unit).unwrap_err();
-            // Trying to do it again should not work.
             Arc::<ConstructNode>::pair(&unit, &take_unit).unwrap_err();
-        });
-    }
-
-    #[test]
-    fn memory_leak() {
-        Context::with_context(|ctx| {
-            let iden = Arc::<ConstructNode>::iden(&ctx);
-            let drop = Arc::<ConstructNode>::drop_(&iden);
-            let case = Arc::<ConstructNode>::case(&iden, &drop).unwrap();
-
-            let _ = format!("{:?}", case.arrow().source);
-        });
-    }
-
-    #[test]
-    fn check_jet_same_type_ok() {
-        Context::with_context(|ctx| {
             let _ = Arc::<ConstructNode>::jet(&ctx, &Core::Add32);
             let _ = Arc::<ConstructNode>::jet(&ctx, &Core::Subtract32);
+        });
+        Context::with_context(|ctx| {
+            let iden = Arc::<ConstructNode>::iden(&ctx);
+            let case =
+                Arc::<ConstructNode>::case(&iden, &Arc::<ConstructNode>::drop_(&iden)).unwrap();
+            let _ = format!("{:?}", case.arrow().source);
         });
     }
 
@@ -259,11 +295,9 @@ mod tests {
     #[test]
     #[should_panic(expected = "mixed jet types in context")]
     fn check_jet_different_types_panics() {
-        use crate::jet::Elements;
-
         Context::with_context(|ctx| {
             let _ = Arc::<ConstructNode>::jet(&ctx, &Core::Add32);
-            let _ = Arc::<ConstructNode>::jet(&ctx, &Elements::Add32);
+            let _ = Arc::<ConstructNode>::jet(&ctx, &crate::jet::Elements::Add32);
         });
     }
 }

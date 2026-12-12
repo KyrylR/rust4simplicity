@@ -15,36 +15,36 @@ use crate::value::Word;
 use simplicity_core::codec::{self, CodecError, WireNode};
 
 use std::sync::Arc;
-use std::{error, fmt};
 
 use super::bititer::DecodeNaturalError;
 
 type ArcNode<'brand> = Arc<ConstructNode<'brand>>;
 
-/// Decoding error.
-#[non_exhaustive]
-#[derive(Debug)]
-pub enum Error {
-    /// Error closing the bitstream
-    BitIter(crate::BitIterCloseError),
-    /// Both children of a node are hidden
-    BothChildrenHidden,
-    /// Bitstream ended early
-    EndOfStream,
-    /// Hidden node occurred outside of a case combinator
-    HiddenNode,
-    /// Tried to parse a jet but the name wasn't recognized
-    InvalidJet,
-    /// Error decoding a natural number
-    Natural(DecodeNaturalError),
-    /// Program is not encoded in canonical order
-    NotInCanonicalOrder,
-    /// Program does not have maximal sharing
-    SharingNotMaximal,
-    /// A witness exceeds the maximum padded width supported by the engine
-    WitnessWidth,
-    /// Type-checking error
-    Type(crate::types::Error),
+define_error! {
+    /// Decoding error.
+    pub enum Error {
+        /// Error closing the bitstream
+        BitIter(crate::BitIterCloseError),
+        /// Error decoding a natural number
+        Natural(DecodeNaturalError),
+        /// Type-checking error
+        Type(crate::types::Error),
+        ;
+        /// Both children of a node are hidden
+        BothChildrenHidden = "both children of a case node are hidden",
+        /// Bitstream ended early
+        EndOfStream = "bitstream ended early",
+        /// Hidden node occurred outside of a case combinator
+        HiddenNode = "hidden node occurred outside of a case combinator",
+        /// Tried to parse a jet but the name wasn't recognized
+        InvalidJet = "unrecognized jet",
+        /// Program is not encoded in canonical order
+        NotInCanonicalOrder = "program not in canonical order",
+        /// Program does not have maximal sharing
+        SharingNotMaximal = "Decoded programs must have maximal sharing",
+        /// A witness exceeds the maximum padded width supported by the engine
+        WitnessWidth = "witness exceeds the cell limit",
+    }
 }
 
 impl From<crate::EarlyEndOfStreamError> for Error {
@@ -53,49 +53,12 @@ impl From<crate::EarlyEndOfStreamError> for Error {
     }
 }
 
-macro_rules! impl_from_err {
-    ($($src:ty => $var:ident),+ $(,)?) => {$(
-        impl From<$src> for Error {
-            fn from(e: $src) -> Self {
-                Error::$var(e)
-            }
-        }
-    )+};
-}
-
-impl_from_err!(
+impl_from!(
+    Error:
     crate::BitIterCloseError => BitIter,
     DecodeNaturalError => Natural,
     crate::types::Error => Type,
 );
-
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        match self {
-            Error::BitIter(e) => e.fmt(f),
-            Error::BothChildrenHidden => f.write_str("both children of a case node are hidden"),
-            Error::EndOfStream => f.write_str("bitstream ended early"),
-            Error::HiddenNode => f.write_str("hidden node occurred outside of a case combinator"),
-            Error::InvalidJet => f.write_str("unrecognized jet"),
-            Error::Natural(e) => e.fmt(f),
-            Error::NotInCanonicalOrder => f.write_str("program not in canonical order"),
-            Error::SharingNotMaximal => f.write_str("Decoded programs must have maximal sharing"),
-            Error::WitnessWidth => f.write_str("witness exceeds the cell limit"),
-            Error::Type(e) => e.fmt(f),
-        }
-    }
-}
-
-impl error::Error for Error {
-    fn source(&self) -> Option<&(dyn error::Error + 'static)> {
-        match self {
-            Error::BitIter(e) => Some(e),
-            Error::Natural(e) => Some(e),
-            Error::Type(e) => Some(e),
-            _ => None,
-        }
-    }
-}
 
 pub fn decode_expression<'brand, I: Iterator<Item = u8>, J: Jet>(
     ctx: &types::Context<'brand>,
@@ -287,158 +250,95 @@ pub(crate) fn build<'brand, J: Jet>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::BitWriter;
-    use crate::encode;
-    use crate::jet::Core;
-    use crate::node::{CommitNode, RedeemNode};
+    use crate::{
+        BitWriter, encode,
+        jet::Core,
+        node::{CommitNode, RedeemNode},
+    };
 
     #[test]
-    fn root_unit_to_unit() {
-        // main = jet_eq_32 :: 2^64 -> 2 # 7387d279
+    fn root_unit_to_unit_and_naturals() {
         let justjet = [0x6d, 0xb8, 0x80];
-        // Should be able to decode this as an expression...
-        let mut iter = BitIter::from(&justjet[..]);
         types::Context::with_context(|ctx| {
-            decode_expression::<_, Core>(&ctx, &mut iter).unwrap();
+            decode_expression::<_, Core>(&ctx, &mut BitIter::from(&justjet[..])).unwrap();
         });
-        // ...but NOT as a CommitNode
-        let iter = BitIter::from(&justjet[..]);
-        CommitNode::decode::<_, Core>(iter).unwrap_err();
-        // ...or as a RedeemNode
-        let iter = BitIter::from(&justjet[..]);
-        RedeemNode::decode::<_, _, Core>(iter, BitIter::from(&[][..])).unwrap_err();
-    }
+        CommitNode::decode::<_, Core>(BitIter::from(&justjet[..])).unwrap_err();
+        RedeemNode::decode::<_, _, Core>(BitIter::from(&justjet[..]), BitIter::from(&[][..]))
+            .unwrap_err();
 
-    #[test]
-    fn decode_fixed_natural() {
-        let tries: Vec<(usize, usize, &[u8])> = vec![
-            (1, 1, &[0b00000000]),
-            (2, 3, &[0b10000000]),
-            (3, 3, &[0b10100000]),
-            (4, 6, &[0b11_000000]),
-            (5, 6, &[0b11_000100]),
-            (6, 6, &[0b11_001000]),
-            (7, 6, &[0b11_001100]),
-            (8, 7, &[0b110_10000]),
-            (15, 7, &[0b110_11110]),
-            (16, 11, &[0b11100000, 0b00000000]),
-            // 31
-            (31, 11, &[0b11100001, 0b11100000]),
-            // 32
-            (32, 12, &[0b11100010, 0b00000000]),
-            // 2^15
-            (32768, 23, &[0b11101111, 0b00000000, 0b00000000]),
-            (65535, 23, &[0b11101111, 0b11111111, 0b11111110]),
-            (65536, 28, &[0b11110000, 0b00000000, 0b00000000, 0b00000000]),
+        for (natural, len, bitvec) in [
+            (1usize, 1, [0x00u8].as_slice()),
+            (2, 3, &[0x80]),
+            (3, 3, &[0xa0]),
+            (4, 6, &[0xc0]),
+            (5, 6, &[0xc4]),
+            (6, 6, &[0xc8]),
+            (7, 6, &[0xcc]),
+            (8, 7, &[0xd0]),
+            (15, 7, &[0xde]),
+            (16, 11, &[0xe0, 0x00]),
+            (31, 11, &[0xe1, 0xe0]),
+            (32, 12, &[0xe2, 0x00]),
+            (32768, 23, &[0xef, 0x00, 0x00]),
+            (65535, 23, &[0xef, 0xff, 0xfe]),
+            (65536, 28, &[0xf0, 0x00, 0x00, 0x00]),
             (
-                u32::MAX as usize - 1, // cast ok, in unit test
+                u32::MAX as usize - 1,
                 43,
-                &[
-                    0b11110000, 0b11111111, 0b11111111, 0b11111111, 0b11111111, 0b11000000,
-                ],
+                &[0xf0, 0xff, 0xff, 0xff, 0xff, 0xc0],
             ),
-            (
-                u32::MAX as usize, // cast ok, in unit test
-                43,
-                &[
-                    0b11110000, 0b11111111, 0b11111111, 0b11111111, 0b11111111, 0b11100000,
-                ],
-            ),
-        ];
-
-        for (natural, len, bitvec) in tries {
-            let mut iter = BitIter::new(bitvec.iter().copied());
-
-            // Truncating the iterator causes a clean failure.
-            let mut truncated = BitIter::new(bitvec.iter().copied().take(bitvec.len() - 1));
+            (u32::MAX as usize, 43, &[0xf0, 0xff, 0xff, 0xff, 0xff, 0xe0]),
+        ] {
+            let mut iter = BitIter::from(bitvec);
             assert_eq!(
-                truncated.read_natural::<usize>(None),
+                BitIter::new(bitvec[..bitvec.len() - 1].iter().copied())
+                    .read_natural::<usize>(None),
                 Err(DecodeNaturalError::EndOfStream(
                     crate::EarlyEndOfStreamError
                 )),
             );
-
-            // Test decoding under various bounds
-            assert_eq!(iter.clone().read_natural(None), Ok(natural),);
-            assert_eq!(iter.clone().read_natural::<u64>(None), Ok(natural as u64),);
-
-            assert_eq!(iter.clone().read_natural(Some(natural)), Ok(natural),);
-            assert_eq!(iter.clone().read_natural(Some(natural + 1)), Ok(natural),);
+            assert_eq!(iter.clone().read_natural(None), Ok(natural));
+            assert_eq!(iter.clone().read_natural::<u64>(None), Ok(natural as u64));
+            assert_eq!(iter.clone().read_natural(Some(natural)), Ok(natural));
+            assert_eq!(iter.clone().read_natural(Some(natural + 1)), Ok(natural));
             assert_eq!(
                 iter.clone().read_natural(Some(natural - 1)),
                 Err(DecodeNaturalError::BadIndex {
                     got: natural,
                     max: natural - 1
-                }),
+                })
             );
             assert_eq!(
                 iter.clone().read_natural(Some(0u64)),
                 Err(DecodeNaturalError::BadIndex {
                     got: natural,
                     max: 0
-                }),
+                })
             );
-
-            // Try decoding as a small type.
-            if let Ok(natural) = u16::try_from(natural) {
-                assert_eq!(iter.read_natural::<u16>(None), Ok(natural),);
-            } else {
-                assert_eq!(
-                    iter.read_natural::<u16>(None),
-                    Err(DecodeNaturalError::Overflow),
-                );
-            }
-            // Attempt to re-encode.
-            let mut sink = Vec::<u8>::new();
-
+            assert_eq!(
+                iter.read_natural::<u16>(None),
+                u16::try_from(natural).map_err(|_| DecodeNaturalError::Overflow),
+            );
+            let mut sink = Vec::new();
             let mut w = BitWriter::from(&mut sink);
-            encode::encode_natural(natural, &mut w).expect("encoding to vector");
-            w.flush_all().expect("flushing");
-            assert_eq!(w.n_total_written(), len);
-
-            assert_eq!(sink, bitvec);
+            encode::encode_natural(natural, &mut w).unwrap();
+            w.flush_all().unwrap();
+            assert_eq!((w.n_total_written(), sink.as_slice()), (len, bitvec));
         }
 
-        // Test u32::MAX + 1 separately. This should always return an overflow and
-        // never succeed or panic. Just hammer it with a bunch of different types
-        // and call patterns.
-        let iter = BitIter::new(
-            [
-                0b11110001, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000,
-            ]
-            .into_iter(),
-        );
-        assert_eq!(
-            iter.clone().read_natural::<usize>(None),
-            Err(DecodeNaturalError::Overflow),
-        );
-        assert_eq!(
-            iter.clone().read_natural::<u16>(None),
-            Err(DecodeNaturalError::Overflow),
-        );
-        assert_eq!(
-            iter.clone().read_natural::<i32>(None),
-            Err(DecodeNaturalError::Overflow),
-        );
-        assert_eq!(
-            iter.clone().read_natural::<u32>(None),
-            Err(DecodeNaturalError::Overflow),
-        );
-        assert_eq!(
-            iter.clone().read_natural::<u64>(None),
-            Err(DecodeNaturalError::Overflow),
-        );
-        assert_eq!(
-            iter.clone().read_natural(Some(0u8)),
-            Err(DecodeNaturalError::Overflow),
-        );
-        assert_eq!(
-            iter.clone().read_natural(Some(0i32)),
-            Err(DecodeNaturalError::Overflow),
-        );
-        assert_eq!(
-            iter.clone().read_natural(Some(0u32)),
-            Err(DecodeNaturalError::Overflow),
+        let over = BitIter::from([0xf1u8, 0, 0, 0, 0, 0].as_slice());
+        macro_rules! ov {
+            ($($e:expr),+) => { $(assert_eq!($e, Err(DecodeNaturalError::Overflow));)+ };
+        }
+        ov!(
+            over.clone().read_natural::<usize>(None),
+            over.clone().read_natural::<u16>(None),
+            over.clone().read_natural::<i32>(None),
+            over.clone().read_natural::<u32>(None),
+            over.clone().read_natural::<u64>(None),
+            over.clone().read_natural(Some(0u8)),
+            over.clone().read_natural(Some(0i32)),
+            over.clone().read_natural(Some(0u32))
         );
     }
 }

@@ -379,17 +379,7 @@ impl error::Error for ExecutionError {
     }
 }
 
-impl From<LimitError> for ExecutionError {
-    fn from(e: LimitError) -> Self {
-        Self::LimitExceeded(e)
-    }
-}
-
-impl From<JetFailed> for ExecutionError {
-    fn from(e: JetFailed) -> Self {
-        Self::JetFailed(e)
-    }
-}
+impl_from!(ExecutionError: LimitError => LimitExceeded, JetFailed => JetFailed);
 
 #[cfg(test)]
 mod tests {
@@ -397,62 +387,56 @@ mod tests {
     use crate::jet::CoreEnv;
 
     #[test]
-    #[cfg(feature = "human_encoding")]
-    fn set_tracker_cursor_regression() {
-        use crate::human_encoding::Forest;
-        use std::collections::HashMap;
-
+    fn regressions() {
+        #[cfg(feature = "human_encoding")]
         crate::types::Context::with_context(|ctx| {
             let s = "main := comp (pair (injl (injr unit)) unit) (case (case unit unit) unit)";
-            let program = Forest::parse::<crate::jet::Core>(s)
-                .expect("parse")
-                .to_witness_node(&ctx, &HashMap::new())
-                .expect("main root")
+            let p = crate::human_encoding::Forest::parse::<crate::jet::Core>(s)
+                .unwrap()
+                .to_witness_node(&ctx, &std::collections::HashMap::new())
+                .unwrap()
                 .finalize_pruned(&CoreEnv::new())
-                .expect("finalize and prune");
-            BitMachine::for_program(&program)
-                .expect("for_program")
-                .exec(&program, &CoreEnv::new())
-                .expect("pruned execution should succeed");
+                .unwrap();
+            BitMachine::for_program(&p)
+                .unwrap()
+                .exec(&p, &CoreEnv::new())
+                .unwrap();
         });
-    }
 
-    #[test]
-    #[cfg(feature = "elements")]
-    fn crash_regression1() {
-        let prog_bytes: &[u8] = &[0xcf, 0xe1, 0x8f, 0xb4, 0x40, 0x28, 0x87, 0x04, 0x00];
-        let prog = RedeemNode::decode::<_, _, crate::jet::Elements>(
-            BitIter::from(prog_bytes),
-            BitIter::from(&[][..]),
-        )
-        .expect("decode");
-        assert_eq!(
-            prog.cmr().to_string(),
-            "0075f5368af7b453c2f7318493df12567bc6d733cf1ebb69a08ce93e1e529956"
-        );
-        assert_eq!(
-            prog.amr().to_string(),
-            "0ac9baaee94e416c6598a271dfc18d6014f751ac300cfe69eb758c20f26c624b"
-        );
-        assert_eq!(
-            prog.ihr().to_string(),
-            "61f2cf59bfec55bb6e44cbae71c3ba225f1059f9a5679c0b42a7177daff52b5a"
-        );
-        let res = BitMachine::for_program(&prog)
-            .expect("program has reasonable bounds")
-            .exec(&prog, &crate::jet::elements::ElementsEnv::dummy());
-        assert_eq!(res.unwrap(), Value::unit());
-    }
+        #[cfg(feature = "elements")]
+        {
+            let p = RedeemNode::decode::<_, _, crate::jet::Elements>(
+                BitIter::from([0xcf, 0xe1, 0x8f, 0xb4, 0x40, 0x28, 0x87, 0x04, 0x00].as_slice()),
+                BitIter::from([].as_slice()),
+            )
+            .unwrap();
+            assert_eq!(
+                p.cmr().to_string(),
+                "0075f5368af7b453c2f7318493df12567bc6d733cf1ebb69a08ce93e1e529956"
+            );
+            assert_eq!(
+                p.amr().to_string(),
+                "0ac9baaee94e416c6598a271dfc18d6014f751ac300cfe69eb758c20f26c624b"
+            );
+            assert_eq!(
+                p.ihr().to_string(),
+                "61f2cf59bfec55bb6e44cbae71c3ba225f1059f9a5679c0b42a7177daff52b5a"
+            );
+            assert_eq!(
+                BitMachine::for_program(&p)
+                    .unwrap()
+                    .exec(&p, &crate::jet::elements::ElementsEnv::dummy())
+                    .unwrap(),
+                Value::unit()
+            );
+        }
 
-    #[test]
-    fn crash_regression2() {
         use crate::node::CoreConstructible as _;
-        type Node<'brand> = Arc<crate::ConstructNode<'brand>>;
-
+        type N<'b> = Arc<crate::ConstructNode<'b>>;
         crate::types::Context::with_context(|ctx| {
-            let mut bomb = Node::jet(&ctx, &crate::jet::Core::Ch8);
+            let mut bomb = N::jet(&ctx, &crate::jet::Core::Ch8);
             for _ in 0..100 {
-                bomb = Node::pair(&bomb, &bomb).unwrap();
+                bomb = N::pair(&bomb, &bomb).unwrap();
             }
             let _ = bomb.finalize_pruned(&CoreEnv::new());
         });

@@ -3,10 +3,12 @@
 //! Finalized (Complete) Type Data
 
 use crate::Tmr;
-use crate::dag::{Dag, DagLike, NoSharing};
+use crate::dag::{Dag, drain_arc};
+
+use super::{TypeKind, fmt_type_dag};
 
 use std::sync::{Arc, OnceLock};
-use std::{cmp, fmt, hash};
+use std::{cmp, fmt};
 
 /// A finalized type bound, whose tree is accessible without any mutex locking
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
@@ -33,46 +35,17 @@ pub struct Final {
 
 impl Drop for Final {
     fn drop(&mut self) {
-        fn detach(t: &mut Final, stack: &mut Vec<Arc<Final>>) {
-            // The shortcut is still owned through the bound.
+        drain_arc(self, |t| {
             t.type_skip = None;
-            if let CompleteBound::Sum(l, r) | CompleteBound::Product(l, r) =
-                std::mem::replace(&mut t.bound, CompleteBound::Unit)
-            {
-                stack.extend([l, r]);
+            match std::mem::replace(&mut t.bound, CompleteBound::Unit) {
+                CompleteBound::Sum(l, r) | CompleteBound::Product(l, r) => Dag::Binary(l, r),
+                CompleteBound::Unit => Dag::Nullary,
             }
-        }
-        let mut stack = Vec::new();
-        detach(self, &mut stack);
-        while let Some(child) = stack.pop() {
-            if let Some(mut t) = Arc::into_inner(child) {
-                detach(&mut t, &mut stack);
-            }
-        }
+        });
     }
 }
 
-impl PartialEq for Final {
-    fn eq(&self, other: &Self) -> bool {
-        self.tmr == other.tmr
-    }
-}
-impl Eq for Final {}
-impl PartialOrd for Final {
-    fn partial_cmp(&self, other: &Self) -> Option<cmp::Ordering> {
-        Some(self.cmp(other))
-    }
-}
-impl Ord for Final {
-    fn cmp(&self, other: &Self) -> cmp::Ordering {
-        self.tmr.cmp(&other.tmr)
-    }
-}
-impl hash::Hash for Final {
-    fn hash<H: hash::Hasher>(&self, hasher: &mut H) {
-        self.tmr.hash(hasher)
-    }
-}
+impl_ord_by!(Final, |a, b| eq: a.tmr == b.tmr, cmp: a.tmr.cmp(&b.tmr), hash: |s, h| s.tmr.hash(h));
 
 impl fmt::Debug for Final {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
@@ -86,55 +59,36 @@ impl fmt::Debug for Final {
 
 impl fmt::Display for Final {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        let mut skipping = None;
-        for data in self.verbose_pre_order_iter::<NoSharing>(None) {
-            if let Some(skip) = skipping {
-                if data.is_complete && data.node.tmr == skip {
-                    skipping = None;
-                }
-                continue;
-            }
-            if let Some(n) = data.node.as_word() {
+        fmt_type_dag(self, false, f, |node, f| {
+            if let Some(n) = node.as_word() {
                 if n == 0 {
                     f.write_str("2")?;
                 } else {
                     write!(f, "2^{}", 1u64 << n)?;
                 }
-                skipping = Some(data.node.tmr);
-                continue;
+                return Ok(TypeKind::SkipSubtree);
             }
-            match (&data.node.bound, data.n_children_yielded) {
-                (CompleteBound::Unit, _) => f.write_str("1")?,
-                (CompleteBound::Sum(l, _), 0) if l.is_unit() => skipping = Some(Tmr::unit()),
-                (CompleteBound::Sum(l, _), 1) if l.is_unit() => {}
-                (CompleteBound::Sum(l, _), 2) if l.is_unit() => f.write_str("?")?,
-                (CompleteBound::Sum(..) | CompleteBound::Product(..), 0) if data.index > 0 => {
-                    f.write_str("(")?;
+            Ok(match &node.bound {
+                CompleteBound::Unit => {
+                    f.write_str("1")?;
+                    TypeKind::Leaf
                 }
-                (CompleteBound::Sum(..) | CompleteBound::Product(..), 2) if data.index > 0 => {
-                    f.write_str(")")?;
-                }
-                (CompleteBound::Sum(..), 1) => f.write_str(" + ")?,
-                (CompleteBound::Product(..), 1) => f.write_str(" × ")?,
-                _ => {}
-            }
-        }
-        Ok(())
+                CompleteBound::Sum(l, _) => TypeKind::Sum {
+                    optional: l.is_unit(),
+                },
+                CompleteBound::Product(..) => TypeKind::Product,
+            })
+        })
     }
 }
 
-impl DagLike for &'_ Final {
-    type Node = Final;
-    fn data(&self) -> &Final {
-        self
+impl_dag_like!(impl [] &'_ Final => Final {
+    self => self;
+    match &self.bound {
+        CompleteBound::Unit => Dag::Nullary,
+        CompleteBound::Sum(l, r) | CompleteBound::Product(l, r) => Dag::Binary(l, r),
     }
-    fn as_dag_node(&self) -> Dag<Self> {
-        match &self.bound {
-            CompleteBound::Unit => Dag::Nullary,
-            CompleteBound::Sum(l, r) | CompleteBound::Product(l, r) => Dag::Binary(l, r),
-        }
-    }
-}
+});
 
 macro_rules! final_words {
     ($($name:ident => $n:expr, $doc:literal;)*) => {$(
@@ -270,7 +224,6 @@ impl Final {
     pub(crate) fn type_skip(&self) -> Option<&Arc<Self>> {
         self.type_skip.as_ref()
     }
-
     /// Accessor for the TMR
     pub fn tmr(&self) -> Tmr {
         self.tmr
@@ -351,7 +304,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn deep_product_drop() {
+    fn deep_drop_words_and_display() {
         let bit = Final::u1();
         let mut ty = Arc::clone(&bit);
         for _ in 0..20_000 {
@@ -359,39 +312,42 @@ mod tests {
         }
         assert_eq!(ty.type_skip(), Some(&bit));
         drop(ty);
-    }
 
-    #[test]
-    fn two_two_n_consistent() {
-        // This test probably does not need to be exhaustive.
-        assert_eq!(Final::two_two_n_fixed::<0>(), Final::two_two_n(0).unwrap());
-        assert_eq!(Final::two_two_n_fixed::<1>(), Final::two_two_n(1).unwrap());
-        assert_eq!(Final::two_two_n_fixed::<2>(), Final::two_two_n(2).unwrap());
-        assert_eq!(Final::two_two_n_fixed::<3>(), Final::two_two_n(3).unwrap());
-        assert_eq!(Final::two_two_n_fixed::<4>(), Final::two_two_n(4).unwrap());
-        assert_eq!(Final::two_two_n_fixed::<5>(), Final::two_two_n(5).unwrap());
-        assert_eq!(Final::two_two_n_fixed::<6>(), Final::two_two_n(6).unwrap());
-        assert_eq!(Final::two_two_n_fixed::<7>(), Final::two_two_n(7).unwrap());
-    }
-
-    #[test]
-    fn final_stringify() {
-        let ty1 = Final::two_two_n_fixed::<10>();
-        assert_eq!(ty1.to_string(), "2^1024");
-
-        let sum = Final::sum(Final::two_two_n_fixed::<5>(), Final::two_two_n(10).unwrap());
-        assert_eq!(sum.to_string(), "2^32 + 2^1024");
-
-        let prod = Final::product(
+        for (i, fixed) in [
+            Final::two_two_n_fixed::<0>(),
+            Final::two_two_n_fixed::<1>(),
+            Final::two_two_n_fixed::<2>(),
+            Final::two_two_n_fixed::<3>(),
+            Final::two_two_n_fixed::<4>(),
             Final::two_two_n_fixed::<5>(),
-            Final::two_two_n_fixed::<10>(),
-        );
-        assert_eq!(prod.to_string(), "2^32 × 2^1024");
-
-        let ty1 = Final::two_two_n_fixed::<0>();
-        assert_eq!(ty1.to_string(), "2");
-
-        let ty1 = Final::sum(Final::unit(), Final::two_two_n_fixed::<2>());
-        assert_eq!(ty1.to_string(), "2^4?");
+            Final::two_two_n_fixed::<6>(),
+            Final::two_two_n_fixed::<7>(),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            assert_eq!(fixed, Final::two_two_n(i).unwrap());
+        }
+        for (ty, expected) in [
+            (Final::two_two_n_fixed::<10>(), "2^1024"),
+            (
+                Final::sum(Final::two_two_n_fixed::<5>(), Final::two_two_n(10).unwrap()),
+                "2^32 + 2^1024",
+            ),
+            (
+                Final::product(
+                    Final::two_two_n_fixed::<5>(),
+                    Final::two_two_n_fixed::<10>(),
+                ),
+                "2^32 × 2^1024",
+            ),
+            (Final::two_two_n_fixed::<0>(), "2"),
+            (
+                Final::sum(Final::unit(), Final::two_two_n_fixed::<2>()),
+                "2^4?",
+            ),
+        ] {
+            assert_eq!(ty.to_string(), expected);
+        }
     }
 }

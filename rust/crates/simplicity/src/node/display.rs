@@ -279,19 +279,14 @@ fn shorten(s: String, max_len: usize) -> String {
 
 #[cfg(all(test, feature = "human_encoding"))]
 mod tests {
-    use crate::RedeemNode;
-    use crate::human_encoding::Forest;
-    use crate::jet::Core;
-    use crate::types;
-    use std::collections::HashMap;
-    use std::sync::Arc;
+    use crate::{RedeemNode, human_encoding::Forest, jet::Core, types};
+    use std::{collections::HashMap, sync::Arc};
 
     fn parse_program(s: &str) -> Arc<RedeemNode> {
         types::Context::with_context(|ctx| {
-            let empty_witness = HashMap::new();
             Forest::parse::<Core>(s)
                 .unwrap()
-                .to_witness_node(&ctx, &empty_witness)
+                .to_witness_node(&ctx, &HashMap::new())
                 .unwrap()
                 .finalize_unpruned()
                 .unwrap()
@@ -299,76 +294,32 @@ mod tests {
     }
 
     #[test]
-    fn display_boolean() {
-        let s = "
-            false := injl unit
-            true := injr unit
-            main := comp pair false true unit";
-        let program = parse_program(s);
-        assert_eq!("(false & true); unit", program.display_expr().to_string())
-    }
+    fn display_expr_and_dot() {
+        let bool_prog =
+            parse_program("false := injl unit true := injr unit main := comp pair false true unit");
+        assert_eq!("(false & true); unit", bool_prog.display_expr().to_string());
 
-    #[test]
-    fn display_oih() {
-        let s = "
-            oih := take drop iden
-            input := pair (pair unit unit) unit
-            output := unit
-            main := comp input (comp (pair oih (take unit)) output)";
-        let program = parse_program(s);
+        let oih_prog = parse_program(
+            "oih := take drop iden input := pair (pair unit unit) unit output := unit \
+             main := comp input (comp (pair oih (take unit)) output)",
+        );
         assert_eq!(
             "((unit & unit) & unit); ((OIH & take unit); unit)",
-            program.display_expr().to_string()
-        )
-    }
-
-    #[test]
-    fn display_as_dot() {
-        let s = "
-            oih := take drop iden
-            input := pair (pair unit unit) unit
-            output := unit
-            main := comp input (comp (pair oih (take unit)) output)";
-        let program = parse_program(s);
-        let str = program
-            .display_as_dot()
-            .to_string()
-            .replace(" ", "")
-            .replace("\n", "");
-        let expected = "
-        digraph G {
-ordering=\"out\";
-  node0[label=\"unit\"];
-  node1[label=\"unit\"];
-  node2[label=\"pair\"];
-  node2->node0;
-  node2->node1;
-  node3[label=\"unit\"];
-  node4[label=\"pair\"];
-  node4->node2;
-  node4->node3;
-  node5[label=\"iden\"];
-  node6[label=\"drop\"];
-  node6->node5;
-  node7[label=\"take\"];
-  node7->node6;
-  node8[label=\"unit\"];
-  node9[label=\"take\"];
-  node9->node8;
-  node10[label=\"pair\"];
-  node10->node7;
-  node10->node9;
-  node11[label=\"unit\"];
-  node12[label=\"comp\"];
-  node12->node10;
-  node12->node11;
-  node13[label=\"comp\"];
-  node13->node4;
-  node13->node12;
-}"
-        .replace(" ", "")
-        .replace("\n", "");
-
-        assert_eq!(str, expected);
+            oih_prog.display_expr().to_string()
+        );
+        let expected = "digraphG{ordering=\"out\";\
+            node0[label=\"unit\"];node1[label=\"unit\"];node2[label=\"pair\"];node2->node0;node2->node1;\
+            node3[label=\"unit\"];node4[label=\"pair\"];node4->node2;node4->node3;\
+            node5[label=\"iden\"];node6[label=\"drop\"];node6->node5;node7[label=\"take\"];node7->node6;\
+            node8[label=\"unit\"];node9[label=\"take\"];node9->node8;node10[label=\"pair\"];node10->node7;node10->node9;\
+            node11[label=\"unit\"];node12[label=\"comp\"];node12->node10;node12->node11;\
+            node13[label=\"comp\"];node13->node4;node13->node12;}";
+        assert_eq!(
+            oih_prog
+                .display_as_dot()
+                .to_string()
+                .replace([' ', '\n'], ""),
+            expected
+        );
     }
 }

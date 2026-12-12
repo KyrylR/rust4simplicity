@@ -48,7 +48,7 @@ mod tests {
     use std::sync::Arc;
 
     #[test]
-    fn ivs() {
+    fn tmr_vectors_and_tables() {
         super::super::check_ivs(
             "Type\x1f",
             &[
@@ -57,60 +57,45 @@ mod tests {
                 (roots::TMR_PROD_IV, "prod"),
             ],
         );
-    }
-
-    #[test]
-    fn const_powers_of_2() {
-        let n = Tmr::TWO_TWO_N.len();
+        const BIT: Tmr = Tmr::sum_unoptimized(Tmr::unit(), Tmr::unit());
+        const PAIR: Tmr = Tmr::product_unoptimized(BIT, BIT);
+        let bit = Tmr::sum(Tmr::unit(), Tmr::unit());
+        assert_eq!((bit, Tmr::product(bit, bit)), (BIT, PAIR));
+        assert_eq!(
+            (bit, Tmr::product(bit, bit)),
+            (Tmr::TWO_TWO_N[0], Tmr::TWO_TWO_N[1])
+        );
         types::Context::with_context(|ctx| {
-            let tmrs: Vec<Tmr> = types::Type::powers_of_two(&ctx, n)
+            let tmrs: Vec<_> = types::Type::powers_of_two(&ctx, Tmr::TWO_TWO_N.len())
                 .iter()
                 .filter_map(types::Type::tmr)
                 .collect();
             assert_eq!(tmrs, Tmr::TWO_TWO_N);
         });
-    }
 
-    #[test]
-    fn direct_constructors() {
-        const BIT: Tmr = Tmr::sum_unoptimized(Tmr::unit(), Tmr::unit());
-        const PAIR: Tmr = Tmr::product_unoptimized(BIT, BIT);
-        let unit = Tmr::unit();
-        let bit = Tmr::sum(unit, unit);
-        assert_eq!(bit, BIT);
-        assert_eq!(bit, Tmr::TWO_TWO_N[0]);
-
-        let dbit = Tmr::product(bit, bit);
-        assert_eq!(dbit, PAIR);
-        assert_eq!(dbit, Tmr::TWO_TWO_N[1]);
-    }
-
-    #[test]
-    fn const_buffer8() {
-        let two_8 = Final::two_two_n_fixed::<3>();
-        let mut fin = Arc::clone(&two_8).successor();
+        let mut fin = Final::two_two_n_fixed::<3>().successor();
         let mut tmr = Tmr::TWO_TWO_N[3].successor();
-
-        assert_eq!(fin, Final::buffer8_two_n_plus_one(0).unwrap());
-        assert_eq!(two_8.tmr(), Tmr::TWO_TWO_N[3]);
-        assert_eq!(fin.tmr(), tmr);
-        assert_eq!(tmr, Tmr::BUFFER8_TWO_N_PLUS_ONE[0]);
-
         assert_eq!(Tmr::BUFFER8_TWO_N_PLUS_ONE.len(), 16);
-        for n in 1..Tmr::BUFFER8_TWO_N_PLUS_ONE.len() {
-            tmr = Tmr::product(Tmr::TWO_TWO_N[n + 3].successor(), tmr);
-            fin = Final::product(Final::two_two_n(n + 3).unwrap().successor(), fin);
-            assert_eq!(fin.tmr(), tmr);
-            assert_eq!(fin, Final::buffer8_two_n_plus_one(n).unwrap());
-            assert_eq!(tmr, Tmr::BUFFER8_TWO_N_PLUS_ONE[n]);
-
+        for n in 0..Tmr::BUFFER8_TWO_N_PLUS_ONE.len() {
+            if n > 0 {
+                tmr = Tmr::product(Tmr::TWO_TWO_N[n + 3].successor(), tmr);
+                fin = Final::product(Final::two_two_n(n + 3).unwrap().successor(), fin);
+            }
+            assert_eq!(
+                (fin.tmr(), fin.clone(), tmr),
+                (
+                    tmr,
+                    Final::buffer8_two_n_plus_one(n).unwrap(),
+                    Tmr::BUFFER8_TWO_N_PLUS_ONE[n]
+                )
+            );
             if n == 5 {
-                let extra =
-                    Final::product(Final::two_two_n_fixed::<6>(), Final::two_two_n_fixed::<8>());
-                let ctx = Final::product(Arc::clone(&fin), extra);
+                let ctx = Final::product(
+                    Arc::clone(&fin),
+                    Final::product(Final::two_two_n_fixed::<6>(), Final::two_two_n_fixed::<8>()),
+                );
                 assert_eq!(ctx, crate::jet::Core::Sha256Ctx8Init.target_ty().to_final());
-                assert_eq!(ctx, Final::ctx8());
-                assert_eq!(ctx.tmr(), Tmr::CTX8);
+                assert_eq!((ctx.clone(), ctx.tmr()), (Final::ctx8(), Tmr::CTX8));
             }
         }
     }

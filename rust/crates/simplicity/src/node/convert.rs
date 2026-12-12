@@ -1,17 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 //! Node Conversion
-//!
-//! Defines the [`Converter`] trait used by [`Node::convert`] to translate cached data,
-//! witness/disconnect payloads, and optionally prune `case` branches into assertions.
 
 use crate::Value;
 use crate::dag::PostOrderIterItem;
 
-use super::{
-    Commit, CommitNode, Inner, Marker, NoDisconnect, NoWitness, Node, Redeem, RedeemData,
-    RedeemNode,
-};
+use super::{Commit, Inner, Marker, NoDisconnect, NoWitness, Node, Redeem, RedeemData, RedeemNode};
 
 use std::sync::Arc;
 
@@ -25,14 +19,6 @@ pub enum Hide {
 }
 
 /// Primary trait controlling how [`Node::convert`] transforms a DAG in post order.
-///
-/// For each node:
-/// 1. [`Self::visit_node`] is called.
-/// 2. Witness and disconnect payloads are converted via [`Self::convert_witness`] and
-///    [`Self::convert_disconnect`].
-/// 3. For `case` nodes, [`Self::prune_case`] decides whether to turn the node into
-///    `assertl` or `assertr`.
-/// 4. [`Self::convert_data`] computes the new cached data from the converted children.
 pub trait Converter<N: Marker, M: Marker> {
     /// The error type returned by methods on this trait.
     type Error;
@@ -73,53 +59,37 @@ pub trait Converter<N: Marker, M: Marker> {
     ) -> Result<M::CachedData, Self::Error>;
 }
 
+type Item<'a, N> = &'a PostOrderIterItem<&'a Node<N>>;
+type ConvInner<'a, M> =
+    Inner<&'a Arc<Node<M>>, &'a <M as Marker>::Disconnect, &'a <M as Marker>::Witness>;
+
 pub(super) struct FnConverter<FW, FD, FC>(pub FW, pub FD, pub FC);
 
-impl<N, M, E, FW, FD, FC> Converter<N, M> for FnConverter<FW, FD, FC>
+impl<N: Marker, M: Marker, E, FW, FD, FC> Converter<N, M> for FnConverter<FW, FD, FC>
 where
-    N: Marker,
-    M: Marker,
-    FW: FnMut(&PostOrderIterItem<&Node<N>>, &N::Witness) -> Result<M::Witness, E>,
-    FD: FnMut(
-        &PostOrderIterItem<&Node<N>>,
-        Option<&Arc<Node<M>>>,
-        &N::Disconnect,
-    ) -> Result<M::Disconnect, E>,
-    FC: FnMut(
-        &PostOrderIterItem<&Node<N>>,
-        Inner<&Arc<Node<M>>, &M::Disconnect, &M::Witness>,
-    ) -> Result<M::CachedData, E>,
+    FW: FnMut(Item<N>, &N::Witness) -> Result<M::Witness, E>,
+    FD: FnMut(Item<N>, Option<&Arc<Node<M>>>, &N::Disconnect) -> Result<M::Disconnect, E>,
+    FC: FnMut(Item<N>, ConvInner<M>) -> Result<M::CachedData, E>,
 {
     type Error = E;
-    fn convert_witness(
-        &mut self,
-        d: &PostOrderIterItem<&Node<N>>,
-        w: &N::Witness,
-    ) -> Result<M::Witness, E> {
+    fn convert_witness(&mut self, d: Item<N>, w: &N::Witness) -> Result<M::Witness, E> {
         (self.0)(d, w)
     }
     fn convert_disconnect(
         &mut self,
-        d: &PostOrderIterItem<&Node<N>>,
+        d: Item<N>,
         m: Option<&Arc<Node<M>>>,
         x: &N::Disconnect,
     ) -> Result<M::Disconnect, E> {
         (self.1)(d, m, x)
     }
-    fn convert_data(
-        &mut self,
-        d: &PostOrderIterItem<&Node<N>>,
-        i: Inner<&Arc<Node<M>>, &M::Disconnect, &M::Witness>,
-    ) -> Result<M::CachedData, E> {
+    fn convert_data(&mut self, d: Item<N>, i: ConvInner<M>) -> Result<M::CachedData, E> {
         (self.2)(d, i)
     }
 }
 
-/// Basic finalizer converting a [`CommitNode`] to a [`RedeemNode`] by attaching witness
+/// Basic finalizer converting a [`super::CommitNode`] to a [`RedeemNode`] by attaching witness
 /// values from an iterator (filling missing witnesses with [`Value::zero`]).
-///
-/// Does not type-check witness values and errors on disconnect nodes.
-/// **Not suitable for production use.**
 pub struct SimpleFinalizer<W: Iterator<Item = Value>> {
     iter: W,
 }
@@ -133,30 +103,24 @@ impl<W: Iterator<Item = Value>> SimpleFinalizer<W> {
 impl<W: Iterator<Item = Value>> Converter<Commit, Redeem> for SimpleFinalizer<W> {
     type Error = crate::FinalizeError;
 
-    fn convert_witness(
-        &mut self,
-        data: &PostOrderIterItem<&CommitNode>,
-        _: &NoWitness,
-    ) -> Result<Value, Self::Error> {
+    fn convert_witness(&mut self, data: Item<Commit>, _: &NoWitness) -> Result<Value, Self::Error> {
         Ok(self
             .iter
             .next()
             .unwrap_or_else(|| Value::zero(&data.node.arrow().target)))
     }
-
     fn convert_disconnect(
         &mut self,
-        _: &PostOrderIterItem<&CommitNode>,
+        _: Item<Commit>,
         _: Option<&Arc<RedeemNode>>,
         _: &NoDisconnect,
     ) -> Result<Arc<RedeemNode>, Self::Error> {
         Err(crate::FinalizeError::DisconnectRedeemTime)
     }
-
     fn convert_data(
         &mut self,
-        data: &PostOrderIterItem<&CommitNode>,
-        inner: Inner<&Arc<RedeemNode>, &Arc<RedeemNode>, &Value>,
+        data: Item<Commit>,
+        inner: ConvInner<Redeem>,
     ) -> Result<Arc<RedeemData>, Self::Error> {
         Ok(super::redeem_data(data.node.arrow().shallow_clone(), inner))
     }

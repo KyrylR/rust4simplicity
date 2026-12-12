@@ -18,18 +18,8 @@ const MAX_DEPTH: usize = 256;
 // serialized type annotations such as long injl/injr chains.
 const MAX_TYPE_CHAIN: usize = 8_192;
 
-fn check_depth(depth: usize, pos: Position) -> Result<(), ErrorSet> {
-    if depth >= MAX_DEPTH {
-        return Err(ErrorSet::single(
-            pos,
-            Error::ParseFailed(Some("nesting limit exceeded".to_owned())),
-        ));
-    }
-    Ok(())
-}
-
-fn check_chain(len: usize, pos: Position) -> Result<(), ErrorSet> {
-    if len >= MAX_TYPE_CHAIN {
+fn check_limit(n: usize, limit: usize, pos: Position) -> Result<(), ErrorSet> {
+    if n >= limit {
         return Err(ErrorSet::single(
             pos,
             Error::ParseFailed(Some("nesting limit exceeded".to_owned())),
@@ -95,8 +85,8 @@ impl Expression {
 
 impl Drop for Expression {
     fn drop(&mut self) {
-        use crate::dag::Dag;
-        super::drain(self, |expr| match expr.take_inner() {
+        use crate::dag::{Dag, drain_arc};
+        drain_arc(self, |expr| match expr.take_inner() {
             ExprInner::Reference(_) => Dag::Nullary,
             ExprInner::AssertL(l, AstCmr::Expr(r)) | ExprInner::AssertR(AstCmr::Expr(l), r) => {
                 Dag::Binary(l, r)
@@ -141,24 +131,16 @@ impl Drop for Type {
 }
 
 impl Type {
-    pub fn reify<'brand>(
-        &self,
-        ctx: &types::Context<'brand>,
-        _pos: Position,
-        _depth: usize,
-    ) -> Result<types::Type<'brand>, ErrorSet> {
-        let mut stack = vec![(self, false)];
-        let mut out = Vec::new();
+    pub fn reify<'brand>(&self, ctx: &types::Context<'brand>) -> types::Type<'brand> {
+        let (mut stack, mut out) = (vec![(self, false)], Vec::new());
         while let Some((ty, ready)) = stack.pop() {
             if ready {
-                let r = out.pop().expect("reify right");
-                let l = out.pop().expect("reify left");
-                let combined = match ty {
+                let (r, l) = (out.pop().unwrap(), out.pop().unwrap());
+                out.push(match ty {
                     Type::Product(..) => types::Type::product(ctx, l, r),
                     Type::Sum(..) => types::Type::sum(ctx, l, r),
                     _ => unreachable!(),
-                };
-                out.push(combined);
+                });
                 continue;
             }
             match ty {
@@ -169,14 +151,12 @@ impl Type {
                     out.push(types::Type::sum(ctx, u.shallow_clone(), u));
                 }
                 Type::Product(l, r) | Type::Sum(l, r) => {
-                    stack.push((ty, true));
-                    stack.push((r, false));
-                    stack.push((l, false));
+                    stack.extend([(ty, true), (r, false), (l, false)])
                 }
                 Type::TwoTwoN(n) => out.push(types::Type::two_two_n(ctx, *n as usize)),
             }
         }
-        Ok(out.pop().expect("reify root"))
+        out.pop().unwrap()
     }
 }
 
@@ -327,7 +307,7 @@ fn parse_line<J: Jet + 'static>(p: &mut Parser<'_>) -> Result<Line, ErrorSet> {
 
 fn parse_expr<J: Jet + 'static>(p: &mut Parser<'_>, depth: usize) -> Result<Expression, ErrorSet> {
     let tok = p.next_tok()?;
-    check_depth(depth, tok.position)?;
+    check_limit(depth, MAX_DEPTH, tok.position)?;
     let mut position = tok.position;
     let inner = match (tok.token, tok.slice) {
         (_, "(") => {
@@ -461,7 +441,7 @@ fn parse_type(p: &mut Parser<'_>, depth: usize) -> Result<Option<Type>, ErrorSet
         _ => None,
     } {
         chain += 1;
-        check_chain(chain, p.next_tok()?.position)?;
+        check_limit(chain, MAX_TYPE_CHAIN, p.next_tok()?.position)?;
         let rhs = parse_type_atom(p, depth)?;
         lhs = lhs.zip(rhs).map(|(l, r)| ctor(Box::new(l), Box::new(r)));
     }
@@ -470,7 +450,7 @@ fn parse_type(p: &mut Parser<'_>, depth: usize) -> Result<Option<Type>, ErrorSet
 
 fn parse_type_atom(p: &mut Parser<'_>, depth: usize) -> Result<Option<Type>, ErrorSet> {
     let tok = p.next_tok()?;
-    check_depth(depth, tok.position)?;
+    check_limit(depth, MAX_DEPTH, tok.position)?;
     let mut atom = match (tok.token, tok.slice) {
         (_, "1") => Some(Type::One),
         (_, "2") => Some(Type::Two),
@@ -497,7 +477,7 @@ fn parse_type_atom(p: &mut Parser<'_>, depth: usize) -> Result<Option<Type>, Err
     let mut opts = 0usize;
     while atom.is_some() && p.eat("?") {
         opts += 1;
-        check_chain(opts, tok.position)?;
+        check_limit(opts, MAX_TYPE_CHAIN, tok.position)?;
         atom = atom.map(|ty| Type::Sum(Box::new(Type::One), Box::new(ty)));
     }
     Ok(atom)
@@ -506,11 +486,10 @@ fn parse_type_atom(p: &mut Parser<'_>, depth: usize) -> Result<Option<Type>, Err
 #[cfg(test)]
 mod tests {
     use super::*;
-
     use crate::jet::Core;
 
     #[test]
-    fn iterative_ast_drop() {
+    fn ast_drop_vectors_and_optional_types() {
         let mut ty = Type::One;
         let mut expr = Expression {
             inner: ExprInner::Inline(node::Inner::Unit),
@@ -524,96 +503,48 @@ mod tests {
             };
         }
         drop((ty, expr));
-    }
 
-    #[test]
-    fn fixed_vectors() {
-        // Single line
-        parse_line_vector::<Core>("a := b").unwrap();
-        // Bad lex
         parse_line_vector::<Core>("?P<").unwrap_err();
-        // Witness
-        parse_line_vector::<Core>("U := witness").unwrap();
-        // Name with type
-        parse_line_vector::<Core>("U : T -> 1").unwrap();
-        parse_line_vector::<Core>("U : 2 -> 1").unwrap();
-        parse_line_vector::<Core>("U : 2^2 -> 1").unwrap();
-        parse_line_vector::<Core>("U : 2^512 -> 1").unwrap();
-        parse_line_vector::<Core>("U : (2^512) -> 1").unwrap();
-        parse_line_vector::<Core>("U : (2^512 * 2^512) -> 1").unwrap();
-        parse_line_vector::<Core>("U : 1 -> (2^512 * 2^512)").unwrap();
-        // Witness with type and expression
-        parse_line_vector::<Core>("U := witness : 1 -> 1").unwrap();
-        parse_line_vector::<Core>("U := witness : _ -> 1").unwrap();
-        parse_line_vector::<Core>("U := witness : 1 -> _").unwrap();
-        parse_line_vector::<Core>("U := witness : _ -> _").unwrap();
-        // Case with nested unit
-        parse_line_vector::<Core>("ABC := case unit injl DEF").unwrap();
-        // word hex
-        parse_line_vector::<Core>("U := const 0xabcd").unwrap();
-        // word bin
-        parse_line_vector::<Core>("U := const 0b0101001011111000").unwrap();
-
-        // asserts
-        parse_line_vector::<Core>(
+        for s in [
+            "a := b",
+            "U := witness",
+            "U : T -> 1",
+            "U : 2 -> 1",
+            "U : 2^2 -> 1",
+            "U : 2^512 -> 1",
+            "U : (2^512) -> 1",
+            "U : (2^512 * 2^512) -> 1",
+            "U : 1 -> (2^512 * 2^512)",
+            "U := witness : 1 -> 1",
+            "U := witness : _ -> 1",
+            "U := witness : 1 -> _",
+            "U := witness : _ -> _",
+            "ABC := case unit injl DEF",
+            "U := const 0xabcd",
+            "U := const 0b0101001011111000",
             "U := assertl unit #abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234",
-        )
-        .unwrap();
-        parse_line_vector::<Core>("U := assertl unit #{comp iden iden}").unwrap();
-        parse_line_vector::<Core>(
+            "U := assertl unit #{comp iden iden}",
             "U := assertr #abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234 unit",
-        )
-        .unwrap();
-        parse_line_vector::<Core>("U := assertr #{comp iden iden} unit").unwrap();
-    }
-
-    #[test]
-    fn simple_program() {
-        parse_line_vector::<Core>(
-            "
-            v2 := unit : B -> 1                -- 62274a89
-            v1 := pair v2 v2 : B -> (1 * 1)    -- 822d5a17
-        ",
-        )
-        .unwrap();
-    }
-
-    #[test]
-    fn display_optional_type() {
-        // The `?` type shorthand (see the `Display` impls for `types::Final`
-        // and `types::Incomplete`) means `1 + <type>`.
-        let lines = parse_line_vector::<Core>("U : 2? -> 1").unwrap();
-        assert_eq!(lines.len(), 1);
-        assert_eq!(
-            lines[0].arrow,
+            "U := assertr #{comp iden iden} unit",
+            "v2 := unit : B -> 1 -- 62274a89\nv1 := pair v2 v2 : B -> (1 * 1) -- 822d5a17",
+            "U := witness : v + 2? -> v",
+        ] {
+            parse_line_vector::<Core>(s).unwrap();
+        }
+        let opt = |t| Type::Sum(Box::new(Type::One), Box::new(t));
+        for (src, exp) in [
+            ("U : 2? -> 1", opt(Type::Two)),
             (
-                Some(Type::Sum(Box::new(Type::One), Box::new(Type::Two))),
-                Some(Type::One),
+                "U : 2? * 2^2 -> 1",
+                Type::Product(Box::new(opt(Type::Two)), Box::new(Type::TwoTwoN(1))),
             ),
-        );
-
-        // `?` binds tighter than `*` and `+`, mirroring the type `Display`
-        // implementations; e.g. `2? * 2^2` is `(1 + 2) * 2^2`.
-        let lines = parse_line_vector::<Core>("U : 2? * 2^2 -> 1").unwrap();
-        assert_eq!(
-            lines[0].arrow.0,
-            Some(Type::Product(
-                Box::new(Type::Sum(Box::new(Type::One), Box::new(Type::Two))),
-                Box::new(Type::TwoTwoN(1)),
-            )),
-        );
-
-        // Repeated `?` denotes nested optionals: `2??` is `1 + (1 + 2)`.
-        let lines = parse_line_vector::<Core>("U : 2?? -> 1").unwrap();
-        assert_eq!(
-            lines[0].arrow.0,
-            Some(Type::Sum(
-                Box::new(Type::One),
-                Box::new(Type::Sum(Box::new(Type::One), Box::new(Type::Two))),
-            )),
-        );
-
-        // The shorthand may also appear inside expression type ascriptions.
-        parse_line_vector::<Core>("U := witness : v + 2? -> v").unwrap();
+            ("U : 2?? -> 1", opt(opt(Type::Two))),
+        ] {
+            let lines = parse_line_vector::<Core>(src).unwrap();
+            assert_eq!(
+                (lines.len(), &lines[0].arrow),
+                (1, &(Some(exp), Some(Type::One)))
+            );
+        }
     }
 }

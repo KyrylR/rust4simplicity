@@ -4,7 +4,7 @@
 
 pub(crate) mod ast;
 
-use crate::dag::{Dag, DagLike, InternalSharing};
+use crate::dag::{Dag, DagLike, InternalSharing, drain_arc};
 use crate::jet::Jet;
 use crate::node;
 use crate::types::{self, Type};
@@ -13,16 +13,6 @@ use std::sync::Arc;
 
 use super::named_node::{NamedCommitNode, NamedConstructNode, Namer};
 use super::{Error, ErrorSet, Position, WitnessOrHole};
-
-fn drain<T>(node: &mut T, detach: impl Fn(&mut T) -> Dag<Arc<T>>) {
-    let mut stack = Vec::new();
-    detach(node).map(|c| stack.push(c));
-    while let Some(child) = stack.pop() {
-        if let Some(mut child) = Arc::into_inner(child) {
-            detach(&mut child).map(|c| stack.push(c));
-        }
-    }
-}
 
 #[derive(Default)]
 struct Unresolved<'brand> {
@@ -43,21 +33,15 @@ struct ResolvedExpression<'brand> {
     user_target_types: Arc<[Type<'brand>]>,
 }
 
-impl<'brand> DagLike for &'_ ResolvedExpression<'brand> {
-    type Node = ResolvedExpression<'brand>;
-    fn data(&self) -> &ResolvedExpression<'brand> {
-        self
+impl_dag_like!(impl ['brand] &'_ ResolvedExpression<'brand> => ResolvedExpression<'brand> {
+    self => self;
+    match &self.inner {
+        ResolvedInner::Missing(_) | ResolvedInner::NoExpr(_) => Dag::Nullary,
+        ResolvedInner::Reference(c) => Dag::Unary(c),
+        ResolvedInner::AssertL(l, r) | ResolvedInner::AssertR(l, r) => Dag::Binary(l, r),
+        ResolvedInner::Inline(inner) => inner.as_dag().map(|n| n),
     }
-
-    fn as_dag_node(&self) -> Dag<Self> {
-        match &self.inner {
-            ResolvedInner::Missing(_) | ResolvedInner::NoExpr(_) => Dag::Nullary,
-            ResolvedInner::Reference(c) => Dag::Unary(c),
-            ResolvedInner::AssertL(l, r) | ResolvedInner::AssertR(l, r) => Dag::Binary(l, r),
-            ResolvedInner::Inline(inner) => inner.as_dag().map(|n| n),
-        }
-    }
-}
+});
 
 enum ResolvedInner<'brand> {
     Missing(Arc<str>),
@@ -71,7 +55,7 @@ enum ResolvedInner<'brand> {
 impl Drop for ResolvedExpression<'_> {
     fn drop(&mut self) {
         use ResolvedInner::*;
-        drain(self, |expr| {
+        drain_arc(self, |expr| {
             match std::mem::replace(&mut expr.inner, Inline(node::Inner::Unit)) {
                 Missing(_) | NoExpr(_) => Dag::Nullary,
                 Reference(c) => Dag::Unary(c),
@@ -113,14 +97,10 @@ fn parse_inner<J: Jet>(
             }
         }
         if let Some(ty) = line.arrow.0 {
-            entry
-                .user_source_types
-                .push(ty.reify(&inference_context, line.position, 0)?);
+            entry.user_source_types.push(ty.reify(&inference_context));
         }
         if let Some(ty) = line.arrow.1 {
-            entry
-                .user_target_types
-                .push(ty.reify(&inference_context, line.position, 0)?);
+            entry.user_target_types.push(ty.reify(&inference_context));
         }
     }
 
@@ -203,7 +183,7 @@ fn parse_inner<J: Jet>(
 
     // Step 3: Convert each root DAG into NamedCommitNodes.
     let mut roots = HashMap::<Arc<str>, Arc<NamedCommitNode>>::new();
-    let mut namer = Namer::new();
+    let namer = Namer::default();
     let mut inline_names = HashMap::<Position, Arc<str>>::new();
     let mut root_names: Vec<_> = resolved_map
         .keys()
@@ -323,225 +303,130 @@ fn parse_inner<J: Jet>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{
+        BitMachine, Value,
+        dag::MaxSharing,
+        human_encoding::Forest,
+        jet::{Core, CoreEnv, JetEnvironment},
+        node::Inner,
+        value::Word,
+    };
 
-    use crate::dag::MaxSharing;
-    use crate::human_encoding::Forest;
-    use crate::jet::{Core, CoreEnv, JetEnvironment};
-    use crate::node::Inner;
-    use crate::value::Word;
-    use crate::{BitMachine, Value};
-
-    fn assert_cmr_witness<JE: JetEnvironment>(
-        s: &str,
-        cmr: &str,
-        witness: &HashMap<Arc<str>, Value>,
-        env: &JE,
-    ) {
-        match parse::<JE::Jet>(s) {
-            Ok(forest) => {
-                assert_eq!(forest.len(), 1);
-                let main = &forest["main"];
-                assert_eq!(main.cmr().to_string(), cmr);
-
-                let program = types::Context::with_context(|ctx| {
-                    main.to_construct_node(&ctx, witness, &forest)
-                        .finalize_unpruned()
-                        .expect("finalize")
-                });
-
-                let mut mac =
-                    BitMachine::for_program(&program).expect("program has reasonable bounds");
-                mac.exec(&program, env).expect("execute");
-            }
-            Err(errs) => {
-                println!("\nErrors:\n{}", errs);
-                panic!("Failed to parse program:\n{}", s);
-            }
-        }
+    fn assert_cmr_witness<JE: JetEnvironment>(s: &str, cmr: &str, wit: &[(&str, Value)], env: &JE) {
+        let forest = parse::<JE::Jet>(s).unwrap();
+        assert_eq!(forest.len(), 1);
+        let main = &forest["main"];
+        assert_eq!(main.cmr().to_string(), cmr);
+        let map = wit
+            .iter()
+            .map(|(k, v)| (Arc::from(*k), v.clone()))
+            .collect();
+        let prog = types::Context::with_context(|ctx| {
+            main.to_construct_node(&ctx, &map, &forest)
+                .finalize_unpruned()
+                .unwrap()
+        });
+        BitMachine::for_program(&prog)
+            .unwrap()
+            .exec(&prog, env)
+            .unwrap();
     }
 
-    fn error_contains<T>(res: Result<T, ErrorSet>, s: &str) {
-        match res {
-            Ok(_) => panic!("expected error, but result was Ok"),
-            Err(errs) => {
-                let e_msg = errs.to_string();
-                assert!(
-                    e_msg.contains(s),
-                    "Did not find search string {} in error string: {}",
-                    s,
-                    e_msg,
-                );
-            }
+    #[test]
+    fn parse_errors_and_programs() {
+        for (src, needle) in [
+            ("main := a", "name `a` is referred to but does not exist"),
+            (
+                "main := unit : 1 -> 2",
+                "failed to apply bound `2` to existing bound `1`",
+            ),
+            (
+                "main := pair unit unit",
+                "failed to apply bound `1 × 1` to existing bound `1`",
+            ),
+            (
+                "main := comp main unit",
+                "name `main` is referred to but does not exist",
+            ),
+            (
+                "wit1 := witness main := comp wit1 comp disconnect iden ?dis2 unit wit1 := witness dis2 := wit1",
+                "name `wit1` occured mulitple times",
+            ),
+        ] {
+            let msg = parse::<Core>(src).unwrap_err().to_string();
+            assert!(msg.contains(needle), "{needle} not in {msg}");
         }
-    }
+        assert!(
+            Forest::parse::<Core>("main := x x := unit")
+                .unwrap()
+                .string_serialize()
+                .contains("main := unit")
+        );
 
-    fn assert_const<J: Jet>(s: &str, word: Word) {
-        match parse::<J>(s) {
-            Ok(forest) => {
-                assert_eq!(forest.len(), 1);
-                let main = &forest["main"];
+        let env = CoreEnv::new();
+        assert_cmr_witness(
+            "main := unit",
+            "c40a10263f7436b4160acbef1c36fba4be4d95df181a968afeab5eac247adff7",
+            &[],
+            &env,
+        );
+        assert_cmr_witness(
+            "wit1 := witness : 1 -> 2^32 wit2 := witness : 1 -> 2^32 \
+             wits_are_equal := comp (pair wit1 wit2) jet_eq_32 : 1 -> 2 \
+             main := comp wits_are_equal jet_verify : 1 -> 1",
+            "ee2d966aeccfba7f1f1e54bc130237a6ae575db9c1132193d513aeb14b18151a",
+            &[
+                ("wit1", Value::u32(0x0001_0203)),
+                ("wit2", Value::u32(0x0001_0203)),
+            ],
+            &env,
+        );
 
-                for data in main.clone().post_order_iter::<MaxSharing<_>>() {
-                    if let Inner::Word(parsed_word) = data.node.inner() {
-                        assert_eq!(&word, parsed_word);
-                    }
+        #[cfg(feature = "elements")]
+        {
+            let dummy = crate::jet::elements::ElementsEnv::dummy();
+            assert_cmr_witness(
+                "main := unit",
+                "c40a10263f7436b4160acbef1c36fba4be4d95df181a968afeab5eac247adff7",
+                &[],
+                &dummy,
+            );
+            let sig = hex::decode_to_array("e907831f80848d1069a5371b402410364bdf1c5f8307b0084c55f1ce2dca821525f66a4a85ea8b71e482a74f382d2ce5ebeee8fdb2172f477df4900d310536c0").unwrap();
+            assert_cmr_witness(
+                "wit1 := witness : 1 -> 2^512 \
+                 const1 := const 0xf9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f90000000000000000000000000000000000000000000000000000000000000000 : 1 -> 2^512 \
+                 pr1 := pair const1 wit1 : 1 -> (2^512 * 2^512) \
+                 jt2 := jet_bip_0340_verify : (2^512 * 2^512) -> 1 \
+                 main := comp pr1 jt2 : 1 -> 1",
+                "8a9e97676b24be7797d9ee0bf32dd76bcd78028e973025f785eae8dc91c8a0da",
+                &[("wit1", Value::u512(sig))],
+                &dummy,
+            );
+        }
+
+        for (human, word) in [
+            ("0b0", Word::u1(0)),
+            ("0b1", Word::u1(1)),
+            ("0b00", Word::u2(0)),
+            ("0b11", Word::u2(3)),
+            ("0b0000", Word::u4(0)),
+            ("0b1111", Word::u4(15)),
+            ("0b00000000", Word::u8(0)),
+            ("0b11111111", Word::u8(0xff)),
+            ("0b00000001001000110100010101100111", Word::u32(0x0123_4567)),
+            ("0x0", Word::u4(0)),
+            ("0xf", Word::u4(0xf)),
+            ("0x00", Word::u8(0)),
+            ("0xff", Word::u8(0xff)),
+            ("0xdeadbeef", Word::u32(0xdead_beef)),
+        ] {
+            let forest = parse::<Core>(&format!("main := comp const {human} unit")).unwrap();
+            assert_eq!(forest.len(), 1);
+            for d in forest["main"].clone().post_order_iter::<MaxSharing<_>>() {
+                if let Inner::Word(w) = d.node.inner() {
+                    assert_eq!(&word, w);
                 }
             }
-            Err(errs) => {
-                println!("\nErrors:\n{}", errs);
-                panic!("Failed to parse program:\n{}", s);
-            }
         }
-    }
-
-    #[test]
-    fn errors() {
-        error_contains(
-            parse::<Core>("main := a"),
-            "name `a` is referred to but does not exist",
-        );
-        error_contains(
-            parse::<Core>("main := unit : 1 -> 2"),
-            "failed to apply bound `2` to existing bound `1`",
-        );
-        error_contains(
-            parse::<Core>("main := pair unit unit"),
-            "failed to apply bound `1 × 1` to existing bound `1`",
-        );
-    }
-
-    #[test]
-    fn simple_program() {
-        let empty = HashMap::new();
-        assert_cmr_witness::<CoreEnv>(
-            "main := unit",
-            "c40a10263f7436b4160acbef1c36fba4be4d95df181a968afeab5eac247adff7",
-            &empty,
-            &CoreEnv::new(),
-        );
-
-        let witness = HashMap::from([
-            (Arc::from("wit1"), Value::u32(0x00010203)),
-            (Arc::from("wit2"), Value::u32(0x00010203)),
-        ]);
-        assert_cmr_witness::<CoreEnv>(
-            "
-                wit1 := witness : 1 -> 2^32
-                wit2 := witness : 1 -> 2^32
-
-                wits_are_equal := comp (pair wit1 wit2) jet_eq_32 : 1 -> 2
-                main := comp wits_are_equal jet_verify            : 1 -> 1
-            ",
-            "ee2d966aeccfba7f1f1e54bc130237a6ae575db9c1132193d513aeb14b18151a",
-            &witness,
-            &CoreEnv::new(),
-        );
-    }
-
-    #[test]
-    fn circular_program() {
-        error_contains(
-            parse::<Core>("main := comp main unit"),
-            "name `main` is referred to but does not exist",
-        );
-    }
-
-    #[test]
-    fn preserve_name() {
-        let program = &Forest::parse::<Core>("main := x    x := unit").unwrap();
-        assert!(program.string_serialize().contains("main := unit"));
-    }
-
-    #[test]
-    #[cfg(feature = "elements")]
-    fn bip340_program() {
-        use crate::jet::elements::ElementsEnv;
-
-        let empty = HashMap::new();
-        let dummy = ElementsEnv::dummy();
-        assert_cmr_witness::<ElementsEnv<elements::Transaction>>(
-            "main := unit",
-            "c40a10263f7436b4160acbef1c36fba4be4d95df181a968afeab5eac247adff7",
-            &empty,
-            &dummy,
-        );
-
-        // See https://github.com/bitcoin/bips/blob/master/bip-0340/test-vectors.csv
-        let sig = [
-            0xe9, 0x07, 0x83, 0x1f, 0x80, 0x84, 0x8d, 0x10, 0x69, 0xa5, 0x37, 0x1b, 0x40, 0x24,
-            0x10, 0x36, 0x4b, 0xdf, 0x1c, 0x5f, 0x83, 0x07, 0xb0, 0x08, 0x4c, 0x55, 0xf1, 0xce,
-            0x2d, 0xca, 0x82, 0x15, 0x25, 0xf6, 0x6a, 0x4a, 0x85, 0xea, 0x8b, 0x71, 0xe4, 0x82,
-            0xa7, 0x4f, 0x38, 0x2d, 0x2c, 0xe5, 0xeb, 0xee, 0xe8, 0xfd, 0xb2, 0x17, 0x2f, 0x47,
-            0x7d, 0xf4, 0x90, 0x0d, 0x31, 0x05, 0x36, 0xc0,
-        ];
-
-        let signature = HashMap::from([(Arc::from("wit1"), Value::u512(sig))]);
-        assert_cmr_witness::<ElementsEnv<elements::Transaction>>(
-            "
-                -- Witnesses
-                wit1 := witness : 1 -> 2^512
-
-                -- Constants
-                const1 := const 0xf9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f90000000000000000000000000000000000000000000000000000000000000000 : 1 -> 2^512 -- ef40cb78
-
-                -- Program code
-                pr1 := pair const1 wit1    : 1 -> (2^512 * 2^512) -- 8080ed5e
-                jt2 := jet_bip_0340_verify : (2^512 * 2^512) -> 1 -- af924cbe
-
-                main := comp pr1 jt2       : 1 -> 1               -- 3f6422da
-            ",
-           "8a9e97676b24be7797d9ee0bf32dd76bcd78028e973025f785eae8dc91c8a0da",
-            &signature,
-            &dummy
-        );
-    }
-
-    #[test]
-    fn const_word() {
-        let human_words = [
-            ("0b0", Word::u1(0b0)),
-            ("0b1", Word::u1(0b1)),
-            ("0b00", Word::u2(0b00)),
-            ("0b11", Word::u2(0b11)),
-            ("0b0000", Word::u4(0b0000)),
-            ("0b1111", Word::u4(0b1111)),
-            ("0b00000000", Word::u8(0b00000000)),
-            ("0b11111111", Word::u8(0b11111111)),
-            (
-                "0b00000001001000110100010101100111",
-                Word::u32(u32::from_be_bytes([
-                    0b00000001, 0b00100011, 0b01000101, 0b01100111,
-                ])),
-            ),
-            ("0x0", Word::u4(0x0)),
-            ("0xf", Word::u4(0xf)),
-            ("0x00", Word::u8(0x00)),
-            ("0xff", Word::u8(0xff)),
-            (
-                "0xdeadbeef",
-                Word::u32(u32::from_be_bytes([0xde, 0xad, 0xbe, 0xef])),
-            ),
-        ];
-
-        for (human, word) in human_words {
-            let s = format!("main := comp const {human} unit");
-            assert_const::<Core>(s.as_str(), word);
-        }
-    }
-
-    #[test]
-    fn duplicate_witness_in_disconnected_branch() {
-        error_contains(
-            parse::<Core>(
-                "
-                wit1 := witness
-                main := comp wit1 comp disconnect iden ?dis2 unit
-
-                wit1 := witness
-                dis2 := wit1
-            ",
-            ),
-            "name `wit1` occured mulitple times",
-        );
     }
 }
