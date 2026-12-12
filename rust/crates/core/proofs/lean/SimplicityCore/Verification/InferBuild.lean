@@ -46,7 +46,7 @@ variable {wire : Slice codec.WireNode} {count : Std.U32}
 theorem build_loop (redeem : Bool) (hsp : WordSpans program wire count.val)
     (hcore : core.slice.Slice.is_empty network = ok true)
     (ht : WfTyArena tys tmrs len.val τ) :
-    (if redeem then infer.infer_and_build_arena_loop0 else infer.infer_and_build_arena_loop1)
+    (if redeem then infer.assemble_loop0 else infer.assemble_loop1)
       wire count hidden program compact network vars work map tys tmrs ns rs buf len 0#usize
       (reader 0) (writer 0) count
       ⦃ fun (_,_,ns',rs',buf',used',r',w',res) =>
@@ -54,13 +54,13 @@ theorem build_loop (redeem : Bool) (hsp : WordSpans program wire count.val)
           | .Ok _ => Ready tys tmrs τ compact program ns' rs' used' r' w' buf'
           | .Err _ => True ⦄ := by
   split <;>
-    first | unfold infer.infer_and_build_arena_loop0 | unfold infer.infer_and_build_arena_loop1
+    first | unfold infer.assemble_loop0 | unfold infer.assemble_loop1
   all_goals
     apply loop.spec_decr_nat (measure := fun (_,_,_,_,_,_,_,_,n) => n.val)
       (inv := fun (_,_,ns,rs,buf,used,r,w,n) =>
         n.val ≤ count.val ∧ Ready tys tmrs τ compact program ns rs used r w buf)
     · rintro ⟨ws,m,ns,rs,buf,u,r,w,n⟩ ⟨hle,h⟩
-      first | unfold infer.infer_and_build_arena_loop0.body | unfold infer.infer_and_build_arena_loop1.body
+      first | unfold infer.assemble_loop0.body | unfold infer.assemble_loop1.body
       dsimp only
       split
       · rename_i hn
@@ -83,11 +83,11 @@ theorem build_loop (redeem : Bool) (hsp : WordSpans program wire count.val)
 
 /-- The record-level entry point trusts word offsets. The byte decoder
 establishes this condition before it calls the builder. -/
-theorem infer_and_build_arena_sound {mode : codec.Mode} {tree : Slice infer.Branch}
+private theorem assemble_sound {mode : codec.Mode} {tree : Slice infer.Branch}
     {sizes : infer.Lengths} {vs ws tr m ys ms ns' rs' buf'}
     (hsp : WordSpans program wire count.val)
     (hcore : core.slice.Slice.is_empty network = ok true)
-    (run : infer.infer_and_build_arena wire count hidden program compact mode network vars work tree
+    (run : infer.assemble wire count hidden program compact mode network vars work tree
       map tys tmrs ns rs buf = ok (.Ok sizes,vs,ws,tr,m,ys,ms,ns',rs',buf')) :
     Assembled (Kinds vars ∧ (tys.length ≤ 2^31 ∨ sizes.types.val ≤ 2^31)) ys ms sizes.types ns' rs' sizes.nodes buf' program := by
   obtain ⟨⟨res,v1,ws1,tr1,ys1,ms1⟩,he,ht⟩ := WP.spec_imp_exists
@@ -95,7 +95,7 @@ theorem infer_and_build_arena_sound {mode : codec.Mode} {tree : Slice infer.Bran
       (tys := tys) (tmrs := tmrs) wire count)
   have hr : codec.BitReader.new 0#u64 = ok (reader 0) := rfl
   have hw : codec.BitWriter.new 0#u64 = ok (writer 0) := rfl
-  simp only [infer.infer_and_build_arena,hcore,bind_tc_ok,↓reduceIte,he,Std.uncurry,hr,hw] at run
+  simp only [infer.assemble,hcore,bind_tc_ok,↓reduceIte,he,Std.uncurry,hr,hw] at run
   cases res with
   | Err _ => cases run
   | Ok l =>
@@ -114,6 +114,56 @@ theorem infer_and_build_arena_sound {mode : codec.Mode} {tree : Slice infer.Bran
         | split at run
         | obtain ⟨_,_,run⟩ := bind_success run
 
+-- The split keeps all published type roots in the untouched first slice.
+private theorem scratch_preserves_tmrs {head tail : Slice Digest}
+    {back : Slice Digest × Slice Digest → Slice Digest} (scratch : Slice Digest)
+    (h : WfTyArena tys tmrs len.val τ)
+    (hs : core.slice.Slice.split_at_mut tmrs len = ok ((head,tail),back)) :
+    WfTyArena tys (back (head,scratch)) len.val τ := by
+  simp only [core.slice.Slice.split_at_mut, rust_primitives.slice.slice_split_at_mut,
+    Aeneas.Std.core.slice.Slice.split_at_mut, h.len_le_tmrs, ↓reduceDIte, bind_tc_ok,
+    Std.uncurry] at hs
+  cases hs
+  dsimp only
+  split
+  · have hl : (tmrs.val.splitAt len.val).1.length = len.val := by
+      rw [List.splitAt_eq, List.length_take, Nat.min_eq_left h.len_le_tmrs]
+    refine ⟨h.len_le_tys, ?_, fun i => ?_⟩
+    · simp only [Slice.length, List.length_append, hl]; omega
+    · dsimp only
+      rw [List.getElem_append_left (by rw [hl]; exact i.isLt)]
+      simpa only [List.splitAt_eq, List.getElem_take] using h.entry_wf i
+  · exact h
+
+/-- Maximal sharing only uses the unused suffix of the TMR arena. -/
+theorem infer_and_build_arena_sound {mode : codec.Mode} {tree : Slice infer.Branch}
+    {sizes : infer.Lengths} {vs ws tr m ys ms ns' rs' buf'}
+    (hsp : WordSpans program wire count.val)
+    (hcore : core.slice.Slice.is_empty network = ok true)
+    (run : infer.infer_and_build_arena wire count hidden program compact mode network vars work tree
+      map tys tmrs ns rs buf = ok (.Ok sizes,vs,ws,tr,m,ys,ms,ns',rs',buf')) :
+    Assembled (Kinds vars ∧ (tys.length ≤ 2^31 ∨ sizes.types.val ≤ 2^31)) ys ms sizes.types ns' rs' sizes.nodes buf' program := by
+  unfold infer.infer_and_build_arena at run
+  obtain ⟨⟨res,_,_,_,_,_,_,_,_,_⟩,ha,run⟩ := bind_success run
+  cases res with
+  | Err _ => cases run
+  | Ok sz =>
+    have h := assemble_sound hsp hcore ha
+    cases mode with
+    | Expression => cases run; exact h
+    | Redeem =>
+      simp only [Std.uncurry, slice_len_ok, bind_tc_ok] at run
+      split at run
+      · cases run
+      obtain ⟨⟨⟨_,_⟩,_⟩,hs,run⟩ := bind_success run
+      obtain ⟨⟨res,scratch,_⟩,_,run⟩ := bind_success run
+      cases res with
+      | Err _ => cases run
+      | Ok _ =>
+        cases run
+        obtain ⟨τ,si,ti,terms,wf,hp,hu⟩ := h
+        exact ⟨τ,si,ti,terms,{wf with wf_ty := scratch_preserves_tmrs scratch wf.wf_ty hs},hp,hu⟩
+
 /-- No type, node, hash, offset, or payload assumption on the input bytes.
 An empty commitment table selects the checked Core catalog. -/
 theorem decode_and_build_arena_sound {mode : codec.Mode} {leadingZero : Bool}
@@ -123,7 +173,7 @@ theorem decode_and_build_arena_sound {mode : codec.Mode} {leadingZero : Bool}
       vars work tree map tys tmrs ns rs buf =
       ok (.Ok sizes,wire',hidden',vs,ws,tr,m,ys,ms,ns',rs',buf')) :
     Assembled (Kinds vars ∧ (tys.length ≤ 2^31 ∨ sizes.types.val ≤ 2^31)) ys ms sizes.types ns' rs' sizes.nodes buf' program := by
-  simp only [infer.decode_and_build_arena,hcore,bind_tc_ok,↓reduceIte] at run
+  simp only [infer.decode_and_build_arena,infer.decode_for_assembly,hcore,bind_tc_ok,↓reduceIte] at run
   split at run <;> (
     obtain ⟨⟨res,_,_,_⟩,he,run⟩ := bind_success run
     cases res with

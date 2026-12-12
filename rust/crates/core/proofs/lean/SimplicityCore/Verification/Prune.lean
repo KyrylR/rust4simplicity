@@ -121,13 +121,13 @@ private theorem prefix_total {α : Type} (s : Slice α) (n : Std.Usize)
 @[step] theorem share_loop_total
     (wire : Slice codec.WireNode) (count : Std.U32) (map : Slice Std.U32)
     (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
-    (first : Slice Std.U32) (keys : Slice prune.Key) (require_unique : Bool)
+    (first : Slice Std.U32) (keys : Slice prune.Key)
     (root : Std.U32) (left : Std.U32)
     (result : core.result.Result Std.U32 prune.PruneError) :
-    prune.share_loop wire count map nodes roots first keys require_unique root left result ⦃ fun _ => True ⦄ := by
+    prune.share_loop wire count map nodes roots first keys root left result ⦃ fun _ => True ⦄ := by
   unfold prune.share_loop
-  apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, _, n, _) => n.val) (inv := fun _ => True)
-  · rintro ⟨wire, nodes, first, keys, require_unique, root, left, result⟩ _
+  apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, n, _) => n.val) (inv := fun _ => True)
+  · rintro ⟨wire, nodes, first, keys, root, left, result⟩ _
     unfold prune.share_loop.body
     dsimp only
     wire_steps
@@ -136,8 +136,8 @@ private theorem prefix_total {α : Type} (s : Slice α) (n : Std.Usize)
 @[step] theorem share_total
     (wire : Slice codec.WireNode) (count : Std.U32) (map : Slice Std.U32)
     (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
-    (first : Slice Std.U32) (keys : Slice prune.Key) (require_unique : Bool) :
-    prune.share wire count map nodes roots first keys require_unique ⦃ fun _ => True ⦄ := by
+    (first : Slice Std.U32) (keys : Slice prune.Key) :
+    prune.share wire count map nodes roots first keys ⦃ fun _ => True ⦄ := by
   unfold prune.share
   wire_steps
 

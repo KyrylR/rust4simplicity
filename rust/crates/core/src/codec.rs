@@ -1075,6 +1075,14 @@ mod tests {
     }
 
     #[test]
+    fn natural_rejects_two_to_the_31() {
+        assert_eq!(
+            decode_natural(&mut BitReader::new(0), &[0xf0, 0xf0, 0, 0, 0, 0]),
+            Err(CodecError::Range)
+        );
+    }
+
+    #[test]
     fn streams_and_ladder() {
         for (v, bits) in [
             (1, "0"),

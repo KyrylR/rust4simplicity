@@ -219,7 +219,6 @@ fn share(
     roots: &[NodeRoots],
     first: &mut [u32],
     keys: &mut [Key],
-    require_unique: bool,
 ) -> Result<u32, PruneError> {
     let mut root = NONE;
     let mut left = count;
@@ -233,13 +232,7 @@ fn share(
         }
         result = share_row(wire, map, nodes, roots, first, keys, &mut root, i);
         match result {
-            Ok(rep) => {
-                if require_unique && rep != i {
-                    result = Err(PruningFailed);
-                    break;
-                }
-                first[i as usize] = rep;
-            }
+            Ok(rep) => first[i as usize] = rep,
             Err(_) => break,
         }
     }
@@ -967,7 +960,7 @@ fn rebuild(
     out: &mut [WireNode],
     cmrs: &mut [[u8; 32]],
 ) -> Result<(u32, NodeRoots), PruneError> {
-    let len = match infer::infer_and_build_arena(
+    let len = match infer::assemble(
         wire,
         count,
         hidden,
@@ -993,7 +986,7 @@ fn rebuild(
         return Err(PruningFailed);
     }
     let expected = roots[last];
-    let root = match share(wire, count, map, nodes, roots, work, keys, false) {
+    let root = match share(wire, count, map, nodes, roots, work, keys) {
         Ok(i) => i,
         Err(e) => return Err(e),
     };
@@ -1045,14 +1038,26 @@ pub fn prune_core_program_into(
     program_out: &mut [u8],
     witness_out: &mut [u8],
 ) -> Result<Pruned, PruneError> {
-    let len = match infer::decode_and_build_arena(
+    let count = match infer::decode_for_assembly(
         program,
-        compact,
         Mode::Redeem,
         leading_zero,
         network,
         wire,
         hidden,
+        map,
+    ) {
+        Ok((n, _)) => n,
+        Err(e) => return Err(PruneError::Inference(InferError::Program(e))),
+    };
+    let len = match infer::assemble(
+        wire,
+        count,
+        hidden,
+        program,
+        compact,
+        Mode::Redeem,
+        network,
         vars,
         work,
         tree,
@@ -1071,7 +1076,7 @@ pub fn prune_core_program_into(
         return Err(PruningFailed);
     }
     let original = roots[last].cmr;
-    let root = match share(wire, len.wire, map, nodes, roots, work, keys, false) {
+    let root = match share(wire, len.wire, map, nodes, roots, work, keys) {
         Ok(i) => i,
         Err(e) => return Err(e),
     };
@@ -1178,6 +1183,7 @@ pub fn prune_core_program_into(
         return Err(Workspace);
     }
     let encoded = &program_out[..p];
+    // Strict replay checks all wire identities after fresh inference.
     let decoded = match infer::decode_and_build_arena(
         encoded,
         &witness_out[..w],
@@ -1199,11 +1205,6 @@ pub fn prune_core_program_into(
         Ok(v) => v,
         Err(_) => return Err(PruningFailed),
     };
-    // Fresh inference can expose new equalities. Never return a wire
-    // encoding with duplicate live identities, even after retyping.
-    if let Err(e) = share(wire, decoded.wire, map, nodes, roots, work, keys, true) {
-        return Err(e);
-    }
     let i = decoded.nodes.wrapping_sub(1);
     if i >= roots.len() {
         return Err(PruningFailed);
@@ -1475,6 +1476,20 @@ mod tests {
             1
         );
         assert_eq!(prune(&out.program, &[]).unwrap().program, out.program);
+    }
+
+    #[test]
+    fn pruning_merges_duplicates_before_strict_replay() {
+        assert_eq!(prune(&[0xa8, 0x40, 0x20], &[]).unwrap().program, [0x88, 0]);
+        let w = n(WITNESS, 0, 0);
+        let h = n(HIDDEN, 0, 0);
+        let case = n(CASE, 1, 2);
+        let input = [w, EMPTY_WIRE, h, case, h, n(CASE, 3, 4), n(COMP, 0, 5)];
+        let shared = [w, EMPTY_WIRE, h, case, n(CASE, 3, 2), n(COMP, 0, 4)];
+        let cmr = [0x55; 32];
+        let out = prune(&encode(&input, cmr), &[0]).unwrap();
+        assert_eq!(out.program, encode(&shared, cmr));
+        assert_eq!(out.witness, [0]);
     }
 
     #[test]

@@ -101,6 +101,11 @@ pub const CMR_JET_IV: [u32; 8] = [
     0x9532_ee28, 0xcdca_69de, 0xc8a0_a218, 0xb79b_e362, 0xf740_ceaf, 0x647f_15b3, 0x8aed_9168, 0x163f_921b,
 ];
 
+/// `Simplicity\x1fHidden`
+#[rustfmt::skip]
+pub const HIDDEN_IV: [u32; 8] = [
+    0x104d_6d85, 0x2466_c4b4, 0x18ae_e81a, 0x256f_3432, 0x00be_ad20, 0x2c95_ccd6, 0x8c1e_f894, 0x956a_16d9,
+];
 /// `Simplicity\x1fIdentity`
 #[rustfmt::skip]
 pub const IDENTITY_IV: [u32; 8] = [
@@ -298,6 +303,13 @@ pub fn imr_witness(value_hash: &[u8; 32], b: &[u8; 32]) -> [u8; 32] {
     state_to_bytes(compress_2x32(IMR_WITNESS_IV, value_hash, b))
 }
 
+/// Identity of a hidden wire record for maximal sharing. Its parent
+/// still uses the raw commitment when computing its IMR.
+#[must_use]
+pub fn hidden_identity_hash(hidden_cmr: [u8; 32]) -> [u8; 32] {
+    state_to_bytes(compress_half(HIDDEN_IV, &hidden_cmr))
+}
+
 /// IHR of a node `A ⊢ B` with IMR `imr`.
 #[must_use]
 pub fn ihr_finalize(imr: &[u8; 32], a: &[u8; 32], b: &[u8; 32]) -> [u8; 32] {
@@ -461,7 +473,7 @@ mod tests {
 
     #[test]
     fn check_all_ivs() {
-        let cases: [([u32; 8], &[u8]); 33] = [
+        let cases: [([u32; 8], &[u8]); 34] = [
             (TMR_UNIT_IV, b"Simplicity\x1fType\x1funit"),
             (TMR_SUM_IV, b"Simplicity\x1fType\x1fsum"),
             (TMR_PROD_IV, b"Simplicity\x1fType\x1fprod"),
@@ -478,6 +490,7 @@ mod tests {
             (CMR_WITNESS_IV, b"Simplicity\x1fCommitment\x1fwitness"),
             (CMR_FAIL_IV, b"Simplicity\x1fCommitment\x1ffail"),
             (CMR_JET_IV, b"Simplicity\x1fJet"),
+            (HIDDEN_IV, b"Simplicity\x1fHidden"),
             (IDENTITY_IV, b"Simplicity\x1fIdentity"),
             (IMR_DISCONNECT_IV, b"Simplicity\x1fIdentity\x1fdisconnect"),
             (IMR_WITNESS_IV, b"Simplicity\x1fIdentity\x1fwitness"),
@@ -499,6 +512,16 @@ mod tests {
         for (iv, tag) in cases {
             assert_eq!(iv, bip340_tag(tag), "{}", String::from_utf8_lossy(tag));
         }
+    }
+
+    #[test]
+    fn hidden_identity_vector() {
+        // dag.c, computeIdentityHashRoots, pass 2.
+        let cmr = hex32("804999701a927b1d6155e980196d3301b1b47d75953a220ac05fdd465e3ae881");
+        assert_eq!(
+            hidden_identity_hash(cmr),
+            hex32("2899ee5384527352f6fc7023238f710e4c470d90f4deaa771b9e224291ab88aa")
+        );
     }
 
     /// `Tmr::unit`, `Tmr::TWO_TWO_N[0..=8]`, `BUFFER8_TWO_N_PLUS_ONE[5]`, and `Tmr::CTX8`.

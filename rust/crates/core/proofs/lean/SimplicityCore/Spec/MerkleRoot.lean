@@ -7,7 +7,7 @@ namespace Simplicity
 
 namespace Merkle
 
-/-! ### BIP-340 tag initial values (33)
+/-! ### BIP-340 tag initial values (34)
 
 Each `*_Iv` is the precomputed BIP-340 tagged midstate
 `SHA256.tagBytes (SHA256.utf8Bytes "Simplicity\x1f...")`, accompanied by a
@@ -81,7 +81,11 @@ def cmrJetIv : Hash256 :=
   ⟨0x9532ee28#32, 0xcdca69de#32, 0xc8a0a218#32, 0xb79be362#32,
    0xf740ceaf#32, 0x647f15b3#32, 0x8aed9168#32, 0x163f921b#32⟩
 
--- IMR / IHR IVs (3)
+-- IMR / IHR and hidden IVs (4)
+
+def hiddenIv : Hash256 :=
+  ⟨0x104d6d85#32, 0x2466c4b4#32, 0x18aee81a#32, 0x256f3432#32,
+   0x00bead20#32, 0x2c95ccd6#32, 0x8c1ef894#32, 0x956a16d9#32⟩
 
 def identityIv : Hash256 :=
   ⟨0x0c5bc1ce#32, 0xc8f14185#32, 0x0e333e28#32, 0xea01c05a#32,
@@ -153,7 +157,7 @@ def amrFailIv : Hash256 :=
   ⟨0x369cdd29#32, 0x3fd58a85#32, 0xa590380f#32, 0x12207e18#32,
    0x10020d39#32, 0x1c46d1ab#32, 0xbeb2122e#32, 0xa2fd55ec#32⟩
 
-/-! ### Pure-kernel BIP-340 IV correctness proofs (33) -/
+/-! ### Pure-kernel BIP-340 IV correctness proofs (34) -/
 
 theorem tmrUnitIv_eq_tag :
     tmrUnitIv = SHA256.tagBytes (SHA256.utf8Bytes "Simplicity\x1fType\x1funit") := by decide +kernel
@@ -189,6 +193,8 @@ theorem cmrFailIv_eq_tag :
 theorem cmrJetIv_eq_tag :
     cmrJetIv = SHA256.tagBytes (SHA256.utf8Bytes "Simplicity\x1fJet") := by decide +kernel
 
+theorem hiddenIv_eq_tag :
+    hiddenIv = SHA256.tagBytes (SHA256.utf8Bytes "Simplicity\x1fHidden") := by decide +kernel
 theorem identityIv_eq_tag :
     identityIv = SHA256.tagBytes (SHA256.utf8Bytes "Simplicity\x1fIdentity") := by decide +kernel
 theorem imrDisconnectIv_eq_tag :
@@ -225,7 +231,7 @@ theorem amrWitnessIv_eq_tag :
 theorem amrFailIv_eq_tag :
     amrFailIv = SHA256.tagBytes (SHA256.utf8Bytes "Simplicity\x1fAnnotated\x1ffail") := by decide +kernel
 
-/-! ### Merkle node constructors (33, matching `simplicity_core::merkle` 1:1) -/
+/-! ### Merkle node constructors (34, matching `simplicity_core::merkle` 1:1) -/
 
 -- TMR (3)
 def tmrUnit : Hash256 := tmrUnitIv
@@ -248,10 +254,11 @@ def cmrFail (h1 h2 : Hash256) : Hash256 := SHA256.compress2x32 cmrFailIv h1 h2
 def cmrJet (weightMilli : BitVec 64) (ihr : Hash256) : Hash256 :=
   SHA256.compressWeightThen32 cmrJetIv weightMilli ihr
 
--- IMR / IHR (3)
+-- IMR / IHR and hidden identity (4)
 def imrDisconnect (left right : Hash256) : Hash256 := SHA256.compress2x32 imrDisconnectIv left right
 def imrWitness (valueHash tgtTmr : Hash256) : Hash256 :=
   SHA256.compress2x32 imrWitnessIv valueHash tgtTmr
+def hiddenIdentityHash (cmr : Hash256) : Hash256 := SHA256.compressHalf hiddenIv cmr
 def ihrFinalize (imr srcTmr tgtTmr : Hash256) : Hash256 :=
   SHA256.compress2x32 (SHA256.compressHalf identityIv imr) srcTmr tgtTmr
 

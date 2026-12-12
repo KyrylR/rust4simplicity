@@ -379,14 +379,14 @@ private theorem build :
           (reader 0) (writer 0) empty (one 141#u32) ys ms len nodes roots 0#usize =
           ok (.Ok idx,reader 0,writer 0,empty,one 141#u32,ns,rs,u) := by
         simp only [infer.append,iden,hlive,bind_tc_ok,hpush,Std.uncurry]; rfl
-      have hloop : infer.infer_and_build_arena_loop1 (one iden) 1#u32 empty program empty empty
+      have hloop : infer.assemble_loop1 (one iden) 1#u32 empty program empty empty
           vs (one 141#u32) scratch ys ms nodes roots empty len 0#usize (reader 0) (writer 0) 1#u32 =
           ok (one 141#u32,m,ns,rs,empty,u,reader 0,writer 0,.Ok ()) := by
         have hs : infer.src 0#u32 = ok 141#u32 := by unfold infer.src infer.PREDEFINED; rfl
         have ht : infer.tgt 0#u32 = ok 142#u32 := by rw [infer.tgt,hs]; rfl
         have hup : Slice.update scratch (UScalar.cast .Usize 0#u32) idx = ok m := update _ _ _ cast_zero
-        rw [infer.infer_and_build_arena_loop1,loop.eq_1]
-        simp only [infer.infer_and_build_arena_loop1.body.eq_def _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 1#u32,
+        rw [infer.assemble_loop1,loop.eq_1]
+        simp only [infer.assemble_loop1.body.eq_def _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 1#u32,
           if_pos (show 1#u32 > 0#u32 by decide),show (1#u32 - 1#u32) = ok 0#u32 from rfl,
           show core.num.U32.wrapping_sub 1#u32 1#u32 = ok 0#u32 from rfl,bind_tc_ok,lift,slice_len_ok,
           at_zero,show ¬ UScalar.cast .Usize 0#u32 ≥ Slice.len scratch from at_zero _,↓reduceIte,
@@ -398,8 +398,8 @@ private theorem build :
       have hcore : core.slice.Slice.is_empty (empty : Slice Digest) = ok true := by
         simp only [core.slice.Slice.is_empty,slice_len_ok,bind_tc_ok]
         rw [decide_eq_true (UScalar.eq_of_val_eq (by rw [Slice.len_val]; rfl))]
-      simp only [run,infer.decode_and_build_arena,Bool.false_eq_true,↓reduceIte,hcore,bind_tc_ok,
-        decode,Std.uncurry,infer.infer_and_build_arena,hsolve,
+      simp only [run,infer.decode_and_build_arena,infer.decode_for_assembly,Bool.false_eq_true,↓reduceIte,hcore,bind_tc_ok,
+        decode,Std.uncurry,infer.infer_and_build_arena,infer.assemble,hsolve,
         show codec.BitReader.new 0#u64 = ok (reader 0) from rfl,
         show codec.BitWriter.new 0#u64 = ok (writer 0) from rfl,hloop,hclose,lift]
       rfl

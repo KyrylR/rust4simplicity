@@ -1,8 +1,8 @@
 /- Total-correctness refinement proofs for `simplicity_core::merkle`
 against the pure-kernel specification `Simplicity.Merkle`.
 
-Proves all 33 precomputed BIP-340 IV constants and all 33 Merkle root
-constructors (`tmr_*`, `cmr_*`, `imr_*`, `ihr_finalize`, `amr_*`) terminate
+Proves all 34 precomputed BIP-340 IV constants and all 34 Merkle root
+constructors (`tmr_*`, `cmr_*`, `imr_*`, `hidden_identity_hash`, `ihr_finalize`, `amr_*`) terminate
 without panicking and match `Simplicity.Merkle` byte for byte, together with
 `@[step]` specifications for compositional downstream proofs. -/
 import SimplicityCore.Extraction
@@ -181,7 +181,7 @@ private theorem chain_2x32_2x32_2x32 {iv : Array Std.U32 8#usize} {ivS : Simplic
   obtain ⟨out, hout, hout'⟩ := state_to_bytes_refines s3
   exact ⟨out, by simp [hs1, hs2, hs3, hout], by rw [hout', hs3', hs2', hs1', hiv]⟩
 
-/-! ### BIP-340 IV constant refinements (33) -/
+/-! ### BIP-340 IV constant refinements (34) -/
 
 -- TMR (3)
 theorem tmr_unit_iv_refines : toHash256 merkle.TMR_UNIT_IV = Simplicity.Merkle.tmrUnitIv := by
@@ -221,7 +221,10 @@ theorem cmr_fail_iv_refines : toHash256 merkle.CMR_FAIL_IV = Simplicity.Merkle.c
 theorem cmr_jet_iv_refines : toHash256 merkle.CMR_JET_IV = Simplicity.Merkle.cmrJetIv := by
   unfold toHash256 merkle.CMR_JET_IV Simplicity.Merkle.cmrJetIv; decide +kernel
 
--- IMR / IHR (3)
+-- IMR / IHR and hidden IVs (4)
+theorem hidden_iv_refines : toHash256 merkle.HIDDEN_IV = Simplicity.Merkle.hiddenIv := by
+  unfold toHash256 merkle.HIDDEN_IV Simplicity.Merkle.hiddenIv; decide +kernel
+
 theorem identity_iv_refines : toHash256 merkle.IDENTITY_IV = Simplicity.Merkle.identityIv := by
   unfold toHash256 merkle.IDENTITY_IV Simplicity.Merkle.identityIv; decide +kernel
 theorem imr_disconnect_iv_refines :
@@ -431,7 +434,7 @@ theorem cmr_jet_refines (weight_milli : Std.U64) (ihr : Array Std.U8 32#usize) :
         (Simplicity.Merkle.cmrJet weight_milli.bv (bytesToHash256 ihr)).toBytes ⦄ :=
   WP.exists_imp_spec (cmr_jet_refines weight_milli ihr)
 
-/-! ### IMR / IHR constructor refinements (3) -/
+/-! ### IMR / IHR and hidden identity refinements (4) -/
 
 theorem imr_disconnect_refines (left right : Array Std.U8 32#usize) :
     ∃ out, merkle.imr_disconnect left right = ok out ∧
@@ -456,6 +459,16 @@ theorem imr_witness_refines (value_hash b : Array Std.U8 32#usize) :
       toBytesList out =
         (Simplicity.Merkle.imrWitness (bytesToHash256 value_hash) (bytesToHash256 b)).toBytes ⦄ :=
   WP.exists_imp_spec (imr_witness_refines value_hash b)
+
+theorem hidden_identity_hash_refines (cmr : Array Std.U8 32#usize) :
+    ∃ out, merkle.hidden_identity_hash cmr = ok out ∧
+      toBytesList out = (Simplicity.Merkle.hiddenIdentityHash (bytesToHash256 cmr)).toBytes :=
+  chain_half hidden_iv_refines cmr
+
+@[step] theorem hidden_identity_hash_spec (cmr : Array Std.U8 32#usize) :
+    merkle.hidden_identity_hash cmr ⦃ out =>
+      toBytesList out = (Simplicity.Merkle.hiddenIdentityHash (bytesToHash256 cmr)).toBytes ⦄ :=
+  WP.exists_imp_spec (hidden_identity_hash_refines cmr)
 
 theorem ihr_finalize_refines (imr a b : Array Std.U8 32#usize) :
     ∃ out, merkle.ihr_finalize imr a b = ok out ∧

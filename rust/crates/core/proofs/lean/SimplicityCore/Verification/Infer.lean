@@ -1,5 +1,5 @@
-/- Totality of the union-find solver, the occurs check, type interning
-   and the wire-to-live fold, including exhausted workspaces. -/
+/- Totality of the union-find solver, the occurs check, type interning,
+   the wire-to-live fold and maximal sharing, including exhausted workspaces. -/
 import SimplicityCore.Verification.Codec
 import SimplicityCore.Verification.Jets
 
@@ -448,61 +448,146 @@ set_option maxRecDepth 4096
   unfold infer.append
   wire_steps
 
-@[step] theorem infer_and_build_arena_loop0_total
-    (wire : Slice codec.WireNode) (count : Std.U32)
-    (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
-    (compact : Slice Std.U8) (network_cmrs : Slice (Array Std.U8 32#usize))
-    (vars : Slice infer.Var) (work : Slice Std.U32) (map : Slice Std.U32)
-    (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
-    (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
-    (witness_bits : Slice Std.U8) (len : Std.Usize) (used : Std.Usize)
-    (r : codec.BitReader) (w : codec.BitWriter) (left : Std.U32) :
-    infer.infer_and_build_arena_loop0 wire count hidden program compact network_cmrs vars work map tys tmrs nodes roots witness_bits len used r w left ⦃ fun _ => True ⦄ := by
-  unfold infer.infer_and_build_arena_loop0
-  apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, _, _, _, n) => n.val) (inv := fun _ => True)
-  · rintro ⟨work, map, nodes, roots, witness_bits, used, r, w, left⟩ _
-    unfold infer.infer_and_build_arena_loop0.body
+@[step] theorem collect_wire_identities_into_loop_total
+    (wire : Slice codec.WireNode) (hidden : Slice (Array Std.U8 32#usize))
+    (wire_to_live : Slice Std.U32) (roots : Slice node.NodeRoots)
+    (identities : Slice (Array Std.U8 32#usize)) (left : Std.Usize) :
+    infer.collect_wire_identities_into_loop wire hidden wire_to_live roots identities left ⦃ fun _ => True ⦄ := by
+  unfold infer.collect_wire_identities_into_loop
+  apply loop.spec_decr_nat (measure := fun (_, n) => n.val) (inv := fun _ => True)
+  · rintro ⟨identities, left⟩ _
+    unfold infer.collect_wire_identities_into_loop.body
     dsimp only
     wire_steps
   · trivial
 
-@[step] theorem infer_and_build_arena_loop1_total
+@[step] theorem collect_wire_identities_into_total
     (wire : Slice codec.WireNode) (count : Std.U32)
-    (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
-    (compact : Slice Std.U8) (network_cmrs : Slice (Array Std.U8 32#usize))
-    (vars : Slice infer.Var) (work : Slice Std.U32) (map : Slice Std.U32)
-    (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
-    (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
-    (witness_bits : Slice Std.U8) (len : Std.Usize) (used : Std.Usize)
-    (r : codec.BitReader) (w : codec.BitWriter) (left : Std.U32) :
-    infer.infer_and_build_arena_loop1 wire count hidden program compact network_cmrs vars work map tys tmrs nodes roots witness_bits len used r w left ⦃ fun _ => True ⦄ := by
-  unfold infer.infer_and_build_arena_loop1
-  apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, _, _, _, n) => n.val) (inv := fun _ => True)
-  · rintro ⟨work, map, nodes, roots, witness_bits, used, r, w, left⟩ _
-    unfold infer.infer_and_build_arena_loop1.body
+    (hidden : Slice (Array Std.U8 32#usize)) (wire_to_live : Slice Std.U32)
+    (roots : Slice node.NodeRoots) (identities : Slice (Array Std.U8 32#usize)) :
+    infer.collect_wire_identities_into wire count hidden wire_to_live roots identities ⦃ fun _ => True ⦄ := by
+  unfold infer.collect_wire_identities_into
+  wire_steps
+
+@[step] theorem radix_pass_loop0_total
+    (identities : Slice (Array Std.U8 32#usize)) (b : Std.Usize)
+    (ends : Array Std.U32 256#usize) (left : Std.Usize) (hb : b.val < 32) :
+    infer.radix_pass_loop0 identities b ends left ⦃ fun _ => True ⦄ := by
+  unfold infer.radix_pass_loop0
+  apply loop.spec_decr_nat (measure := fun (_, n) => n.val) (inv := fun _ => True)
+  · rintro ⟨ends, left⟩ _
+    unfold infer.radix_pass_loop0.body
     dsimp only
     wire_steps
   · trivial
 
-@[step] theorem infer_and_build_arena_loop2_total
-    (wire : Slice codec.WireNode) (count : Std.U32)
-    (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
-    (compact : Slice Std.U8) (network_cmrs : Slice (Array Std.U8 32#usize))
-    (vars : Slice infer.Var) (work : Slice Std.U32) (map : Slice Std.U32)
-    (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
-    (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
-    (witness_bits : Slice Std.U8) (len : Std.Usize) (used : Std.Usize)
-    (r : codec.BitReader) (w : codec.BitWriter) (left : Std.U32) :
-    infer.infer_and_build_arena_loop2 wire count hidden program compact network_cmrs vars work map tys tmrs nodes roots witness_bits len used r w left ⦃ fun _ => True ⦄ := by
-  unfold infer.infer_and_build_arena_loop2
-  apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, _, _, _, n) => n.val) (inv := fun _ => True)
-  · rintro ⟨work, map, nodes, roots, witness_bits, used, r, w, left⟩ _
-    unfold infer.infer_and_build_arena_loop2.body
+@[step] theorem radix_pass_loop1_total
+    (ends : Array Std.U32 256#usize) (buckets : Std.U32) (sum : Std.U32) :
+    infer.radix_pass_loop1 ends buckets sum ⦃ fun _ => True ⦄ := by
+  unfold infer.radix_pass_loop1
+  apply loop.spec_decr_nat (measure := fun (_, n, _) => n.val) (inv := fun _ => True)
+  · rintro ⟨ends, buckets, sum⟩ _
+    unfold infer.radix_pass_loop1.body
+    dsimp only
+    wire_steps
+    rw [U32.cast_Usize_val_eq, Array.length, ends.property]
+    exact Nat.lt_of_le_of_lt (masked_lt _ _) (by decide)
+  · trivial
+
+@[step] theorem radix_pass_loop2_total
+    (identities : Slice (Array Std.U8 32#usize)) (input : Slice Std.U32)
+    (output : Slice Std.U32) (b : Std.Usize) (ends : Array Std.U32 256#usize)
+    (rest : Std.Usize) (hb : b.val < 32) :
+    infer.radix_pass_loop2 identities input output b ends rest ⦃ fun _ => True ⦄ := by
+  unfold infer.radix_pass_loop2
+  apply loop.spec_decr_nat (measure := fun (_, _, n) => n.val) (inv := fun _ => True)
+  · rintro ⟨output, ends, rest⟩ _
+    unfold infer.radix_pass_loop2.body
     dsimp only
     wire_steps
   · trivial
 
-@[step] theorem infer_and_build_arena_loop3_total
+@[step] theorem radix_pass_total
+    (identities : Slice (Array Std.U8 32#usize)) (input : Slice Std.U32)
+    (output : Slice Std.U32) (byte : Std.U32) :
+    infer.radix_pass identities input output byte ⦃ fun _ => True ⦄ := by
+  unfold infer.radix_pass
+  wire_steps
+  all_goals
+    rw [U32.cast_Usize_val_eq]
+    exact Nat.lt_of_le_of_lt (masked_lt _ _) (by decide)
+
+@[step] theorem check_maximal_sharing_into_loop0_total
+    (order_a : Slice Std.U32) (left : Std.Usize) :
+    infer.check_maximal_sharing_into_loop0 order_a left ⦃ fun _ => True ⦄ := by
+  unfold infer.check_maximal_sharing_into_loop0
+  apply loop.spec_decr_nat (measure := fun (_, n) => n.val) (inv := fun _ => True)
+  · rintro ⟨order_a, left⟩ _
+    unfold infer.check_maximal_sharing_into_loop0.body
+    dsimp only
+    wire_steps
+  · trivial
+
+@[step] theorem check_maximal_sharing_into_loop1_total
+    (identities : Slice (Array Std.U8 32#usize)) (order_a : Slice Std.U32)
+    (order_b : Slice Std.U32) (pairs : Std.U32) :
+    infer.check_maximal_sharing_into_loop1 identities order_a order_b pairs ⦃ fun _ => True ⦄ := by
+  unfold infer.check_maximal_sharing_into_loop1
+  apply loop.spec_decr_nat (measure := fun (_, _, n) => n.val) (inv := fun _ => True)
+  · rintro ⟨order_a, order_b, pairs⟩ _
+    unfold infer.check_maximal_sharing_into_loop1.body
+    dsimp only
+    wire_steps
+  · trivial
+
+@[local step] private theorem digest_eq_total (a b : Array Std.U8 32#usize) :
+    core.Array.Insts.CoreCmpPartialEqArray.eq core.U8.Insts.CoreCmpPartialEqU8 a b
+      ⦃ fun _ => True ⦄ := by
+  unfold core.Array.Insts.CoreCmpPartialEqArray.eq core.Array.Insts.CoreCmpPartialEqArray.eq_loop
+  apply loop.spec_decr_nat (measure := fun i => 32 - i.val) (inv := fun _ => True)
+  · intro i _
+    unfold core.Array.Insts.CoreCmpPartialEqArray.eq_loop.body
+    simp only [rust_primitives.slice.array_index, core.U8.Insts.CoreCmpPartialEqU8]
+    wire_steps
+  · trivial
+
+@[step] theorem check_maximal_sharing_into_loop2_total
+    (identities : Slice (Array Std.U8 32#usize)) (order_a : Slice Std.U32)
+    (rest : Std.Usize) (previous : core.option.Option (Array Std.U8 32#usize)) :
+    infer.check_maximal_sharing_into_loop2 identities order_a rest previous ⦃ fun _ => True ⦄ := by
+  unfold infer.check_maximal_sharing_into_loop2
+  apply loop.spec_decr_nat (measure := fun (n, _) => n.val) (inv := fun _ => True)
+  · rintro ⟨rest, prev⟩ _
+    unfold infer.check_maximal_sharing_into_loop2.body
+    dsimp only
+    wire_steps
+    induction prev using _root_.Option.rec <;> wire_steps
+  · trivial
+
+@[step] theorem check_maximal_sharing_into_total
+    (identities : Slice (Array Std.U8 32#usize)) (order_a : Slice Std.U32)
+    (order_b : Slice Std.U32) :
+    infer.check_maximal_sharing_into identities order_a order_b ⦃ fun _ => True ⦄ := by
+  unfold infer.check_maximal_sharing_into
+  wire_steps
+
+@[local step] private theorem split_total {α : Type} (s : Slice α) (n : Std.Usize)
+    (h : ¬ n > Slice.len s) :
+    core.slice.Slice.split_at_mut s n ⦃ fun _ => True ⦄ := by
+  have hn : n.val ≤ s.length := by rw [← Slice.len_val]; exact le_of_not_gt h
+  simp only [core.slice.Slice.split_at_mut, rust_primitives.slice.slice_split_at_mut,
+    Aeneas.Std.core.slice.Slice.split_at_mut, hn, ↓reduceDIte, bind_tc_ok, Std.uncurry, WP.spec_ok]
+
+@[step] theorem check_wire_sharing_total
+    (wire : Slice codec.WireNode) (count : Std.U32)
+    (hidden : Slice (Array Std.U8 32#usize)) (map : Slice Std.U32)
+    (roots : Slice node.NodeRoots) (scratch : Slice (Array Std.U8 32#usize))
+    (work : Slice Std.U32) :
+    infer.check_wire_sharing wire count hidden map roots scratch work ⦃ fun _ => True ⦄ := by
+  unfold infer.check_wire_sharing
+  wire_steps
+
+@[step] theorem assemble_loop0_total
     (wire : Slice codec.WireNode) (count : Std.U32)
     (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
     (compact : Slice Std.U8) (network_cmrs : Slice (Array Std.U8 32#usize))
@@ -511,14 +596,81 @@ set_option maxRecDepth 4096
     (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
     (witness_bits : Slice Std.U8) (len : Std.Usize) (used : Std.Usize)
     (r : codec.BitReader) (w : codec.BitWriter) (left : Std.U32) :
-    infer.infer_and_build_arena_loop3 wire count hidden program compact network_cmrs vars work map tys tmrs nodes roots witness_bits len used r w left ⦃ fun _ => True ⦄ := by
-  unfold infer.infer_and_build_arena_loop3
+    infer.assemble_loop0 wire count hidden program compact network_cmrs vars work map tys tmrs nodes roots witness_bits len used r w left ⦃ fun _ => True ⦄ := by
+  unfold infer.assemble_loop0
   apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, _, _, _, n) => n.val) (inv := fun _ => True)
   · rintro ⟨work, map, nodes, roots, witness_bits, used, r, w, left⟩ _
-    unfold infer.infer_and_build_arena_loop3.body
+    unfold infer.assemble_loop0.body
     dsimp only
     wire_steps
   · trivial
+
+@[step] theorem assemble_loop1_total
+    (wire : Slice codec.WireNode) (count : Std.U32)
+    (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
+    (compact : Slice Std.U8) (network_cmrs : Slice (Array Std.U8 32#usize))
+    (vars : Slice infer.Var) (work : Slice Std.U32) (map : Slice Std.U32)
+    (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+    (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+    (witness_bits : Slice Std.U8) (len : Std.Usize) (used : Std.Usize)
+    (r : codec.BitReader) (w : codec.BitWriter) (left : Std.U32) :
+    infer.assemble_loop1 wire count hidden program compact network_cmrs vars work map tys tmrs nodes roots witness_bits len used r w left ⦃ fun _ => True ⦄ := by
+  unfold infer.assemble_loop1
+  apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, _, _, _, n) => n.val) (inv := fun _ => True)
+  · rintro ⟨work, map, nodes, roots, witness_bits, used, r, w, left⟩ _
+    unfold infer.assemble_loop1.body
+    dsimp only
+    wire_steps
+  · trivial
+
+@[step] theorem assemble_loop2_total
+    (wire : Slice codec.WireNode) (count : Std.U32)
+    (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
+    (compact : Slice Std.U8) (network_cmrs : Slice (Array Std.U8 32#usize))
+    (vars : Slice infer.Var) (work : Slice Std.U32) (map : Slice Std.U32)
+    (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+    (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+    (witness_bits : Slice Std.U8) (len : Std.Usize) (used : Std.Usize)
+    (r : codec.BitReader) (w : codec.BitWriter) (left : Std.U32) :
+    infer.assemble_loop2 wire count hidden program compact network_cmrs vars work map tys tmrs nodes roots witness_bits len used r w left ⦃ fun _ => True ⦄ := by
+  unfold infer.assemble_loop2
+  apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, _, _, _, n) => n.val) (inv := fun _ => True)
+  · rintro ⟨work, map, nodes, roots, witness_bits, used, r, w, left⟩ _
+    unfold infer.assemble_loop2.body
+    dsimp only
+    wire_steps
+  · trivial
+
+@[step] theorem assemble_loop3_total
+    (wire : Slice codec.WireNode) (count : Std.U32)
+    (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
+    (compact : Slice Std.U8) (network_cmrs : Slice (Array Std.U8 32#usize))
+    (vars : Slice infer.Var) (work : Slice Std.U32) (map : Slice Std.U32)
+    (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+    (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+    (witness_bits : Slice Std.U8) (len : Std.Usize) (used : Std.Usize)
+    (r : codec.BitReader) (w : codec.BitWriter) (left : Std.U32) :
+    infer.assemble_loop3 wire count hidden program compact network_cmrs vars work map tys tmrs nodes roots witness_bits len used r w left ⦃ fun _ => True ⦄ := by
+  unfold infer.assemble_loop3
+  apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, _, _, _, n) => n.val) (inv := fun _ => True)
+  · rintro ⟨work, map, nodes, roots, witness_bits, used, r, w, left⟩ _
+    unfold infer.assemble_loop3.body
+    dsimp only
+    wire_steps
+  · trivial
+
+@[step] theorem assemble_total
+    (wire : Slice codec.WireNode) (count : Std.U32)
+    (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
+    (compact : Slice Std.U8) (mode : codec.Mode)
+    (network_cmrs : Slice (Array Std.U8 32#usize)) (vars : Slice infer.Var)
+    (work : Slice Std.U32) (tree : Slice infer.Branch) (map : Slice Std.U32)
+    (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+    (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+    (witness_bits : Slice Std.U8) :
+    infer.assemble wire count hidden program compact mode network_cmrs vars work tree map tys tmrs nodes roots witness_bits ⦃ fun _ => True ⦄ := by
+  unfold infer.assemble
+  wire_steps
 
 @[step] theorem infer_and_build_arena_total
     (wire : Slice codec.WireNode) (count : Std.U32)
@@ -531,6 +683,14 @@ set_option maxRecDepth 4096
     (witness_bits : Slice Std.U8) :
     infer.infer_and_build_arena wire count hidden program compact mode network_cmrs vars work tree map tys tmrs nodes roots witness_bits ⦃ fun _ => True ⦄ := by
   unfold infer.infer_and_build_arena
+  wire_steps
+
+@[step] theorem decode_for_assembly_total
+    (program : Slice Std.U8) (mode : codec.Mode) (leading_zero : Bool)
+    (network_cmrs : Slice (Array Std.U8 32#usize)) (wire : Slice codec.WireNode)
+    (hidden : Slice (Array Std.U8 32#usize)) (map : Slice Std.U32) :
+    infer.decode_for_assembly program mode leading_zero network_cmrs wire hidden map ⦃ fun _ => True ⦄ := by
+  unfold infer.decode_for_assembly
   wire_steps
 
 @[step] theorem decode_and_build_arena_total

@@ -12392,7 +12392,7 @@ def sha256.compress_half
   sha256.compress_2x32 iv a right
 
 /-- [simplicity_core::merkle::IDENTITY_IV]
-    Source: 'crates/core/src/merkle.rs', lines 106:0-108:2
+    Source: 'crates/core/src/merkle.rs', lines 111:0-113:2
     Visibility: public -/
 @[global_simps, irreducible]
 def merkle.IDENTITY_IV : Array Std.U32 8#usize :=
@@ -12402,7 +12402,7 @@ def merkle.IDENTITY_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::ihr_finalize]:
-    Source: 'crates/core/src/merkle.rs', lines 303:0-305:1
+    Source: 'crates/core/src/merkle.rs', lines 315:0-317:1
     Visibility: public -/
 def merkle.ihr_finalize
   (imr : Array Std.U8 32#usize) (a : Array Std.U8 32#usize)
@@ -12467,7 +12467,7 @@ def merkle.CMR_JET_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::cmr_jet]:
-    Source: 'crates/core/src/merkle.rs', lines 284:0-286:1
+    Source: 'crates/core/src/merkle.rs', lines 289:0-291:1
     Visibility: public -/
 def merkle.cmr_jet
   (weight_milli : Std.U64) (ihr : Array Std.U8 32#usize) :
@@ -12487,7 +12487,7 @@ def merkle.CMR_PAIR_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::cmr_pair]:
-    Source: 'crates/core/src/merkle.rs', lines 259:0-261:1
+    Source: 'crates/core/src/merkle.rs', lines 264:0-266:1
     Visibility: public -/
 def merkle.cmr_pair
   (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize) :
@@ -12507,7 +12507,7 @@ def merkle.CMR_INJR_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::cmr_injr]:
-    Source: 'crates/core/src/merkle.rs', lines 229:0-231:1
+    Source: 'crates/core/src/merkle.rs', lines 234:0-236:1
     Visibility: public -/
 def merkle.cmr_injr
   (child : Array Std.U8 32#usize) : RustM (Array Std.U8 32#usize) := do
@@ -12525,7 +12525,7 @@ def merkle.CMR_INJL_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::cmr_injl]:
-    Source: 'crates/core/src/merkle.rs', lines 223:0-225:1
+    Source: 'crates/core/src/merkle.rs', lines 228:0-230:1
     Visibility: public -/
 def merkle.cmr_injl
   (child : Array Std.U8 32#usize) : RustM (Array Std.U8 32#usize) := do
@@ -12543,7 +12543,7 @@ def merkle.CMR_UNIT_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::cmr_unit]:
-    Source: 'crates/core/src/merkle.rs', lines 211:0-213:1
+    Source: 'crates/core/src/merkle.rs', lines 216:0-218:1
     Visibility: public -/
 def merkle.cmr_unit : RustM (Array Std.U8 32#usize) := do
   sha256.state_to_bytes merkle.CMR_UNIT_IV
@@ -12559,7 +12559,7 @@ def merkle.TMR_PROD_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::tmr_prod]:
-    Source: 'crates/core/src/merkle.rs', lines 205:0-207:1
+    Source: 'crates/core/src/merkle.rs', lines 210:0-212:1
     Visibility: public -/
 def merkle.tmr_prod
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) :
@@ -12579,7 +12579,7 @@ def merkle.TMR_SUM_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::tmr_sum]:
-    Source: 'crates/core/src/merkle.rs', lines 199:0-201:1
+    Source: 'crates/core/src/merkle.rs', lines 204:0-206:1
     Visibility: public -/
 def merkle.tmr_sum
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) :
@@ -12599,7 +12599,7 @@ def merkle.TMR_UNIT_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::tmr_unit]:
-    Source: 'crates/core/src/merkle.rs', lines 193:0-195:1
+    Source: 'crates/core/src/merkle.rs', lines 198:0-200:1
     Visibility: public -/
 def merkle.tmr_unit : RustM (Array Std.U8 32#usize) := do
   sha256.state_to_bytes merkle.TMR_UNIT_IV
@@ -13111,36 +13111,36 @@ def infer.InferError.Insts.CoreMarkerCopy : core.marker.Copy infer.InferError
 }
 
 /-- [simplicity_core::infer::FREE]
-    Source: 'crates/core/src/infer.rs', lines 33:0-33:20 -/
+    Source: 'crates/core/src/infer.rs', lines 34:0-34:20 -/
 @[global_simps, irreducible] def infer.FREE : Std.U32 := 3#u32
 
 /-- [simplicity_core::infer::WHITE]
-    Source: 'crates/core/src/infer.rs', lines 34:0-34:28 -/
+    Source: 'crates/core/src/infer.rs', lines 35:0-35:28 -/
 @[global_simps, irreducible] def infer.WHITE : Std.U32 := core.num.U32.MAX
 
 /-- [simplicity_core::infer::GRAY]
-    Source: 'crates/core/src/infer.rs', lines 35:0-35:31 -/
+    Source: 'crates/core/src/infer.rs', lines 36:0-36:31 -/
 @[global_simps, irreducible]
 def infer.GRAY : RustM Std.U32 := core.num.U32.MAX - 1#u32
 
 /-- [simplicity_core::infer::SHAPE_BASE]
-    Source: 'crates/core/src/infer.rs', lines 36:0-36:27 -/
+    Source: 'crates/core/src/infer.rs', lines 37:0-37:27 -/
 @[global_simps, irreducible] def infer.SHAPE_BASE : Std.U32 := 51#u32
 
 /-- [simplicity_core::infer::PREDEFINED]
-    Source: 'crates/core/src/infer.rs', lines 38:0-38:32
+    Source: 'crates/core/src/infer.rs', lines 39:0-39:32
     Visibility: public -/
 @[global_simps, irreducible] def infer.PREDEFINED : Std.U32 := 141#u32
 
 /-- [simplicity_core::infer::{impl core::clone::Clone for simplicity_core::infer::Var}::clone]:
-    Source: 'crates/core/src/infer.rs', lines 42:9-42:14
+    Source: 'crates/core/src/infer.rs', lines 43:9-43:14
     Visibility: public -/
 def infer.Var.Insts.CoreCloneClone.clone
   (self : infer.Var) : RustM infer.Var := do
   ok self
 
 /-- Trait implementation: [simplicity_core::infer::{impl core::clone::Clone for simplicity_core::infer::Var}]
-    Source: 'crates/core/src/infer.rs', lines 42:9-42:14 -/
+    Source: 'crates/core/src/infer.rs', lines 43:9-43:14 -/
 @[reducible]
 impl_def infer.Var.Insts.CoreCloneClone : core.clone.Clone infer.Var := {
   clone := infer.Var.Insts.CoreCloneClone.clone
@@ -13149,14 +13149,14 @@ impl_def infer.Var.Insts.CoreCloneClone : core.clone.Clone infer.Var := {
 }
 
 /-- Trait implementation: [simplicity_core::infer::{impl core::marker::Copy for simplicity_core::infer::Var}]
-    Source: 'crates/core/src/infer.rs', lines 42:16-42:20 -/
+    Source: 'crates/core/src/infer.rs', lines 43:16-43:20 -/
 @[reducible]
 def infer.Var.Insts.CoreMarkerCopy : core.marker.Copy infer.Var := {
   cloneCloneInst := infer.Var.Insts.CoreCloneClone
 }
 
 /-- [simplicity_core::infer::EMPTY_VAR]
-    Source: 'crates/core/src/infer.rs', lines 52:0-59:2
+    Source: 'crates/core/src/infer.rs', lines 53:0-60:2
     Visibility: public -/
 @[global_simps, irreducible]
 def infer.EMPTY_VAR : infer.Var :=
@@ -13170,7 +13170,7 @@ def infer.EMPTY_VAR : infer.Var :=
   }
 
 /-- [simplicity_core::infer::get]:
-    Source: 'crates/core/src/infer.rs', lines 61:0-67:1 -/
+    Source: 'crates/core/src/infer.rs', lines 62:0-68:1 -/
 def infer.get (vars : Slice infer.Var) (i : Std.U32) : RustM infer.Var := do
   let i1 ← lift (UScalar.cast .Usize i)
   let i2 ← core.slice.Slice.len vars
@@ -13180,7 +13180,7 @@ def infer.get (vars : Slice infer.Var) (i : Std.U32) : RustM infer.Var := do
   else ok infer.EMPTY_VAR
 
 /-- [simplicity_core::infer::set]:
-    Source: 'crates/core/src/infer.rs', lines 69:0-73:1 -/
+    Source: 'crates/core/src/infer.rs', lines 70:0-74:1 -/
 def infer.set
   (vars : Slice infer.Var) (i : Std.U32) (v : infer.Var) :
   RustM (Slice infer.Var)
@@ -13193,7 +13193,7 @@ def infer.set
   else ok vars
 
 /-- [simplicity_core::infer::init]:
-    Source: 'crates/core/src/infer.rs', lines 75:0-88:1 -/
+    Source: 'crates/core/src/infer.rs', lines 76:0-89:1 -/
 def infer.init
   (vars : Slice infer.Var) (i : Std.U32) (kind : Std.U32) (a : Std.U32)
   (b : Std.U32) :
@@ -13203,7 +13203,7 @@ def infer.init
     { parent := i, rank := 0#u32, kind, a, b, mark := infer.WHITE }
 
 /-- [simplicity_core::infer::find]: loop body 0:
-    Source: 'crates/core/src/infer.rs', lines 162:4-171:5 -/
+    Source: 'crates/core/src/infer.rs', lines 163:4-172:5 -/
 @[rust_loop_body]
 def infer.find_loop.body
   (vars : Slice infer.Var) (x : Std.U32) (levels : Std.U32) :
@@ -13223,7 +13223,7 @@ def infer.find_loop.body
   else ok (done (x, vars))
 
 /-- [simplicity_core::infer::find]: loop 0:
-    Source: 'crates/core/src/infer.rs', lines 162:4-171:5 -/
+    Source: 'crates/core/src/infer.rs', lines 163:4-172:5 -/
 @[rust_loop]
 def infer.find_loop
   (vars : Slice infer.Var) (x : Std.U32) (levels : Std.U32) :
@@ -13234,7 +13234,7 @@ def infer.find_loop
     (vars, x, levels)
 
 /-- [simplicity_core::infer::find]:
-    Source: 'crates/core/src/infer.rs', lines 160:0-173:1 -/
+    Source: 'crates/core/src/infer.rs', lines 161:0-174:1 -/
 @[reducible]
 def infer.find
   (vars : Slice infer.Var) (x : Std.U32) :
@@ -13243,7 +13243,7 @@ def infer.find
   infer.find_loop vars x 32#u32
 
 /-- [simplicity_core::infer::alias]:
-    Source: 'crates/core/src/infer.rs', lines 90:0-100:1 -/
+    Source: 'crates/core/src/infer.rs', lines 91:0-101:1 -/
 def infer.alias
   (vars : Slice infer.Var) (i : Std.U32) (p : Std.U32) :
   RustM (Slice infer.Var)
@@ -13252,7 +13252,7 @@ def infer.alias
   infer.set vars1 i { infer.EMPTY_VAR with parent }
 
 /-- [simplicity_core::infer::seed_shape]:
-    Source: 'crates/core/src/infer.rs', lines 102:0-123:1 -/
+    Source: 'crates/core/src/infer.rs', lines 103:0-124:1 -/
 def infer.seed_shape
   (vars : Slice infer.Var) (i : Std.U32) (shape : jets.catalog.TyShape) :
   RustM (Slice infer.Var)
@@ -13337,7 +13337,7 @@ def jets.catalog.SHAPES : Array jets.catalog.TyShape 90#usize :=
     ]
 
 /-- [simplicity_core::infer::seed]: loop body 0:
-    Source: 'crates/core/src/infer.rs', lines 132:4-137:5 -/
+    Source: 'crates/core/src/infer.rs', lines 133:4-138:5 -/
 @[rust_loop_body]
 def infer.seed_loop0.body
   (vars : Slice infer.Var) (left : Std.U32) :
@@ -13353,7 +13353,7 @@ def infer.seed_loop0.body
   else ok (done vars)
 
 /-- [simplicity_core::infer::seed]: loop 0:
-    Source: 'crates/core/src/infer.rs', lines 132:4-137:5 -/
+    Source: 'crates/core/src/infer.rs', lines 133:4-138:5 -/
 @[rust_loop]
 def infer.seed_loop0
   (vars : Slice infer.Var) (left : Std.U32) : RustM (Slice infer.Var) := do
@@ -13362,7 +13362,7 @@ def infer.seed_loop0
     (vars, left)
 
 /-- [simplicity_core::infer::seed]: loop body 1:
-    Source: 'crates/core/src/infer.rs', lines 140:4-147:5 -/
+    Source: 'crates/core/src/infer.rs', lines 141:4-148:5 -/
 @[rust_loop_body]
 def infer.seed_loop1.body
   (vars : Slice infer.Var) (n : Std.U32) :
@@ -13384,7 +13384,7 @@ def infer.seed_loop1.body
   else ok (done vars)
 
 /-- [simplicity_core::infer::seed]: loop 1:
-    Source: 'crates/core/src/infer.rs', lines 140:4-147:5 -/
+    Source: 'crates/core/src/infer.rs', lines 141:4-148:5 -/
 @[rust_loop]
 def infer.seed_loop1
   (vars : Slice infer.Var) (n : Std.U32) : RustM (Slice infer.Var) := do
@@ -13393,7 +13393,7 @@ def infer.seed_loop1
     (vars, n)
 
 /-- [simplicity_core::infer::seed]: loop body 2:
-    Source: 'crates/core/src/infer.rs', lines 150:10-152:43 -/
+    Source: 'crates/core/src/infer.rs', lines 151:10-153:43 -/
 @[rust_loop_body]
 def infer.seed_loop2.body
   (vars : Slice infer.Var) (rem : Std.U32) :
@@ -13416,7 +13416,7 @@ def infer.seed_loop2.body
   else ok (done vars)
 
 /-- [simplicity_core::infer::seed]: loop 2:
-    Source: 'crates/core/src/infer.rs', lines 150:10-152:43 -/
+    Source: 'crates/core/src/infer.rs', lines 151:10-153:43 -/
 @[rust_loop]
 def infer.seed_loop2
   (vars : Slice infer.Var) (rem : Std.U32) : RustM (Slice infer.Var) := do
@@ -13425,7 +13425,7 @@ def infer.seed_loop2
     (vars, rem)
 
 /-- [simplicity_core::infer::seed]:
-    Source: 'crates/core/src/infer.rs', lines 128:0-157:1 -/
+    Source: 'crates/core/src/infer.rs', lines 129:0-158:1 -/
 def infer.seed (vars : Slice infer.Var) : RustM (Slice infer.Var) := do
   let vars1 ← infer.init vars 0#u32 types.TY_UNIT 0#u32 0#u32
   let vars2 ← infer.init vars1 1#u32 types.TY_SUM 0#u32 0#u32
@@ -13439,7 +13439,7 @@ def infer.seed (vars : Slice infer.Var) : RustM (Slice infer.Var) := do
   infer.seed_loop2 vars6 rem
 
 /-- [simplicity_core::infer::link]:
-    Source: 'crates/core/src/infer.rs', lines 175:0-188:1 -/
+    Source: 'crates/core/src/infer.rs', lines 176:0-189:1 -/
 def infer.link
   (vars : Slice infer.Var) (winner : infer.Var) (loser : infer.Var) :
   RustM (Slice infer.Var)
@@ -13458,7 +13458,7 @@ def infer.link
     { winner with rank := i, kind := i1, a := i2, b := i3 }
 
 /-- [simplicity_core::infer::merge]:
-    Source: 'crates/core/src/infer.rs', lines 192:0-228:1 -/
+    Source: 'crates/core/src/infer.rs', lines 193:0-229:1 -/
 def infer.merge
   (vars : Slice infer.Var) (x : Std.U32) (y : Std.U32) (kind : Std.U32)
   (b : Std.U32) :
@@ -13546,7 +13546,7 @@ def infer.merge
       ok (core.result.Result.Ok core.option.Option.None, vars2)
 
 /-- [simplicity_core::infer::equation]: loop body 0:
-    Source: 'crates/core/src/infer.rs', lines 243:4-277:5 -/
+    Source: 'crates/core/src/infer.rs', lines 244:4-278:5 -/
 @[rust_loop_body]
 def infer.equation_loop.body
   (b : Std.U32) (vars : Slice infer.Var) (work : Slice Std.U32) (x : Std.U32)
@@ -13614,7 +13614,7 @@ def infer.equation_loop.body
     ok (done (core.result.Result.Err infer.InferError.Workspace, vars, work))
 
 /-- [simplicity_core::infer::equation]: loop 0:
-    Source: 'crates/core/src/infer.rs', lines 243:4-277:5 -/
+    Source: 'crates/core/src/infer.rs', lines 244:4-278:5 -/
 @[rust_loop]
 def infer.equation_loop
   (vars : Slice infer.Var) (work : Slice Std.U32) (x : Std.U32) (y : Std.U32)
@@ -13628,7 +13628,7 @@ def infer.equation_loop
     (vars, work, x, y, kind, steps, sp)
 
 /-- [simplicity_core::infer::equation]:
-    Source: 'crates/core/src/infer.rs', lines 230:0-279:1 -/
+    Source: 'crates/core/src/infer.rs', lines 231:0-280:1 -/
 def infer.equation
   (vars : Slice infer.Var) (work : Slice Std.U32) (x : Std.U32) (y : Std.U32)
   (kind : Std.U32) (b : Std.U32) :
@@ -13642,19 +13642,19 @@ def infer.equation
   infer.equation_loop vars work x y kind b steps 0#u32
 
 /-- [simplicity_core::infer::src]:
-    Source: 'crates/core/src/infer.rs', lines 282:0-284:1 -/
+    Source: 'crates/core/src/infer.rs', lines 283:0-285:1 -/
 def infer.src (i : Std.U32) : RustM Std.U32 := do
   let i1 ← core.num.U32.wrapping_mul i 6#u32
   core.num.U32.wrapping_add infer.PREDEFINED i1
 
 /-- [simplicity_core::infer::tgt]:
-    Source: 'crates/core/src/infer.rs', lines 285:0-287:1 -/
+    Source: 'crates/core/src/infer.rs', lines 286:0-288:1 -/
 def infer.tgt (i : Std.U32) : RustM Std.U32 := do
   let i1 ← infer.src i
   core.num.U32.wrapping_add i1 1#u32
 
 /-- [simplicity_core::infer::constrain]:
-    Source: 'crates/core/src/infer.rs', lines 289:0-400:1 -/
+    Source: 'crates/core/src/infer.rs', lines 290:0-401:1 -/
 def infer.constrain
   (vars : Slice infer.Var) (work : Slice Std.U32) (wire : Slice codec.WireNode)
   (i : Std.U32) (n : codec.WireNode) :
@@ -13858,18 +13858,18 @@ def infer.constrain
       codec.CodecError.Reserved), vars, work)
 
 /-- [simplicity_core::infer::LEAF]
-    Source: 'crates/core/src/infer.rs', lines 404:0-404:26 -/
+    Source: 'crates/core/src/infer.rs', lines 405:0-405:26 -/
 @[global_simps, irreducible] def infer.LEAF : RustM Std.U32 := 1#u32 <<< 31#i32
 
 /-- [simplicity_core::infer::{impl core::clone::Clone for simplicity_core::infer::Branch}::clone]:
-    Source: 'crates/core/src/infer.rs', lines 405:9-405:14
+    Source: 'crates/core/src/infer.rs', lines 406:9-406:14
     Visibility: public -/
 def infer.Branch.Insts.CoreCloneClone.clone
   (self : infer.Branch) : RustM infer.Branch := do
   ok self
 
 /-- Trait implementation: [simplicity_core::infer::{impl core::clone::Clone for simplicity_core::infer::Branch}]
-    Source: 'crates/core/src/infer.rs', lines 405:9-405:14 -/
+    Source: 'crates/core/src/infer.rs', lines 406:9-406:14 -/
 @[reducible]
 impl_def infer.Branch.Insts.CoreCloneClone : core.clone.Clone infer.Branch := {
   clone := infer.Branch.Insts.CoreCloneClone.clone
@@ -13878,21 +13878,21 @@ impl_def infer.Branch.Insts.CoreCloneClone : core.clone.Clone infer.Branch := {
 }
 
 /-- Trait implementation: [simplicity_core::infer::{impl core::marker::Copy for simplicity_core::infer::Branch}]
-    Source: 'crates/core/src/infer.rs', lines 405:16-405:20 -/
+    Source: 'crates/core/src/infer.rs', lines 406:16-406:20 -/
 @[reducible]
 def infer.Branch.Insts.CoreMarkerCopy : core.marker.Copy infer.Branch := {
   cloneCloneInst := infer.Branch.Insts.CoreCloneClone
 }
 
 /-- [simplicity_core::infer::EMPTY_BRANCH]
-    Source: 'crates/core/src/infer.rs', lines 411:0-415:2
+    Source: 'crates/core/src/infer.rs', lines 412:0-416:2
     Visibility: public -/
 @[global_simps, irreducible]
 def infer.EMPTY_BRANCH : infer.Branch :=
   { bit := 0#u32, zero := 0#u32, one := 0#u32 }
 
 /-- [simplicity_core::infer::key_bit]:
-    Source: 'crates/core/src/infer.rs', lines 417:0-425:1 -/
+    Source: 'crates/core/src/infer.rs', lines 418:0-426:1 -/
 def infer.key_bit
   (kind : Std.U32) (a : Std.U32) (b : Std.U32) (bit : Std.U32) :
   RustM Std.U32
@@ -13909,7 +13909,7 @@ def infer.key_bit
          ok (i1 &&& 1#u32)
 
 /-- [simplicity_core::infer::descend]: loop body 0:
-    Source: 'crates/core/src/infer.rs', lines 432:4-447:5 -/
+    Source: 'crates/core/src/infer.rs', lines 433:4-448:5 -/
 @[rust_loop_body]
 def infer.descend_loop.body
   (parent : Std.U32) (tree : Slice infer.Branch) (kind : Std.U32) (a : Std.U32)
@@ -13940,7 +13940,7 @@ def infer.descend_loop.body
   else ok (done (parent1, edge))
 
 /-- [simplicity_core::infer::descend]: loop 0:
-    Source: 'crates/core/src/infer.rs', lines 432:4-447:5 -/
+    Source: 'crates/core/src/infer.rs', lines 433:4-448:5 -/
 @[rust_loop]
 def infer.descend_loop
   (parent : Std.U32) (tree : Slice infer.Branch) (kind : Std.U32) (a : Std.U32)
@@ -13954,7 +13954,7 @@ def infer.descend_loop
     (edge, parent1, steps)
 
 /-- [simplicity_core::infer::descend]:
-    Source: 'crates/core/src/infer.rs', lines 428:0-449:1 -/
+    Source: 'crates/core/src/infer.rs', lines 429:0-450:1 -/
 def infer.descend
   (tree : Slice infer.Branch) (root : Std.U32) (kind : Std.U32) (a : Std.U32)
   (b : Std.U32) (stop : Std.U32) :
@@ -14155,7 +14155,7 @@ def types.ty_push_sum
   | core.result.Result.Err e => ok (core.result.Result.Err e, tys, tmrs, len)
 
 /-- [simplicity_core::infer::intern]:
-    Source: 'crates/core/src/infer.rs', lines 451:0-515:1 -/
+    Source: 'crates/core/src/infer.rs', lines 452:0-516:1 -/
 def infer.intern
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
   (len : Std.Usize) (tree : Slice infer.Branch) (root : Std.U32)
@@ -14474,7 +14474,7 @@ def infer.intern
         tree, root)
 
 /-- [simplicity_core::infer::visit]:
-    Source: 'crates/core/src/infer.rs', lines 518:0-556:1 -/
+    Source: 'crates/core/src/infer.rs', lines 519:0-557:1 -/
 def infer.visit
   (vars : Slice infer.Var) (tys : Slice types.TyEntry)
   (tmrs : Slice (Array Std.U8 32#usize)) (len : Std.Usize)
@@ -14533,7 +14533,7 @@ def infer.visit
                   ok (r1, vars3, tys1, tmrs1, len1, tree1, root1)
 
 /-- [simplicity_core::infer::freeze]: loop body 0:
-    Source: 'crates/core/src/infer.rs', lines 577:4-608:5 -/
+    Source: 'crates/core/src/infer.rs', lines 578:4-609:5 -/
 @[rust_loop_body]
 def infer.freeze_loop.body
   (start : Std.U32) (vars : Slice infer.Var) (work : Slice Std.U32)
@@ -14594,7 +14594,7 @@ def infer.freeze_loop.body
       tys, tmrs, len, tree, root))
 
 /-- [simplicity_core::infer::freeze]: loop 0:
-    Source: 'crates/core/src/infer.rs', lines 577:4-608:5 -/
+    Source: 'crates/core/src/infer.rs', lines 578:4-609:5 -/
 @[rust_loop]
 def infer.freeze_loop
   (vars : Slice infer.Var) (work : Slice Std.U32) (tys : Slice types.TyEntry)
@@ -14612,7 +14612,7 @@ def infer.freeze_loop
     (vars, work, tys, tmrs, len, tree, root, sp, steps)
 
 /-- [simplicity_core::infer::freeze]:
-    Source: 'crates/core/src/infer.rs', lines 560:0-610:1 -/
+    Source: 'crates/core/src/infer.rs', lines 561:0-611:1 -/
 def infer.freeze
   (vars : Slice infer.Var) (work : Slice Std.U32) (tys : Slice types.TyEntry)
   (tmrs : Slice (Array Std.U8 32#usize)) (len : Std.Usize)
@@ -14656,7 +14656,7 @@ def types.ty_push_unit
   types.store tys tmrs len te a
 
 /-- [simplicity_core::infer::infer_types]: loop body 0:
-    Source: 'crates/core/src/infer.rs', lines 637:4-653:5
+    Source: 'crates/core/src/infer.rs', lines 638:4-654:5
     Visibility: public -/
 @[rust_loop_body]
 def infer.infer_types_loop0.body
@@ -14691,7 +14691,7 @@ def infer.infer_types_loop0.body
   else ok (done (vars, work, core.result.Result.Ok ()))
 
 /-- [simplicity_core::infer::infer_types]: loop 0:
-    Source: 'crates/core/src/infer.rs', lines 637:4-653:5
+    Source: 'crates/core/src/infer.rs', lines 638:4-654:5
     Visibility: public -/
 @[rust_loop]
 def infer.infer_types_loop0
@@ -14706,7 +14706,7 @@ def infer.infer_types_loop0
     (vars, work, left)
 
 /-- [simplicity_core::infer::infer_types]: loop body 1:
-    Source: 'crates/core/src/infer.rs', lines 664:4-672:5
+    Source: 'crates/core/src/infer.rs', lines 665:4-673:5
     Visibility: public -/
 @[rust_loop_body]
 def infer.infer_types_loop1.body
@@ -14738,7 +14738,7 @@ def infer.infer_types_loop1.body
   else ok (done (vars, work, tree, tys, tmrs, core.result.Result.Ok (), len))
 
 /-- [simplicity_core::infer::infer_types]: loop 1:
-    Source: 'crates/core/src/infer.rs', lines 664:4-672:5
+    Source: 'crates/core/src/infer.rs', lines 665:4-673:5
     Visibility: public -/
 @[rust_loop]
 def infer.infer_types_loop1
@@ -14756,7 +14756,7 @@ def infer.infer_types_loop1
     (vars, work, tree, tys, tmrs, len, root, rest)
 
 /-- [simplicity_core::infer::infer_types]:
-    Source: 'crates/core/src/infer.rs', lines 616:0-677:1
+    Source: 'crates/core/src/infer.rs', lines 617:0-678:1
     Visibility: public -/
 def infer.infer_types
   (wire : Slice codec.WireNode) (count : Std.U32) (vars : Slice infer.Var)
@@ -14825,7 +14825,7 @@ def infer.infer_types
               work1, tree, tys, tmrs)
 
 /-- [simplicity_core::infer::arrow]:
-    Source: 'crates/core/src/infer.rs', lines 680:0-691:1
+    Source: 'crates/core/src/infer.rs', lines 681:0-692:1
     Visibility: public -/
 def infer.arrow
   (vars : Slice infer.Var) (i : Std.U32) :
@@ -14852,7 +14852,7 @@ def infer.arrow
         else ok (core.result.Result.Ok (v.mark, v1.mark))
 
 /-- [simplicity_core::infer::live]:
-    Source: 'crates/core/src/infer.rs', lines 693:0-699:1 -/
+    Source: 'crates/core/src/infer.rs', lines 694:0-700:1 -/
 def infer.live (map : Slice Std.U32) (i : Std.U32) : RustM Std.U32 := do
   let i1 ← lift (UScalar.cast .Usize i)
   let i2 ← core.slice.Slice.len map
@@ -15109,7 +15109,7 @@ def node.node_push_word
     ok (core.result.Result.Err e, nodes, roots, node_len)
 
 /-- [simplicity_core::merkle::AMR_FAIL_IV]
-    Source: 'crates/core/src/merkle.rs', lines 187:0-189:2
+    Source: 'crates/core/src/merkle.rs', lines 192:0-194:2
     Visibility: public -/
 @[global_simps, irreducible]
 def merkle.AMR_FAIL_IV : Array Std.U32 8#usize :=
@@ -15119,7 +15119,7 @@ def merkle.AMR_FAIL_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::amr_fail]:
-    Source: 'crates/core/src/merkle.rs', lines 435:0-437:1
+    Source: 'crates/core/src/merkle.rs', lines 447:0-449:1
     Visibility: public -/
 def merkle.amr_fail
   (h1 : Array Std.U8 32#usize) (h2 : Array Std.U8 32#usize) :
@@ -15139,7 +15139,7 @@ def merkle.CMR_FAIL_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::cmr_fail]:
-    Source: 'crates/core/src/merkle.rs', lines 277:0-279:1
+    Source: 'crates/core/src/merkle.rs', lines 282:0-284:1
     Visibility: public -/
 def merkle.cmr_fail
   (h1 : Array Std.U8 32#usize) (h2 : Array Std.U8 32#usize) :
@@ -15172,7 +15172,7 @@ def node.node_push_fail
     ok (core.result.Result.Err e, nodes, roots, node_len)
 
 /-- [simplicity_core::merkle::AMR_WITNESS_IV]
-    Source: 'crates/core/src/merkle.rs', lines 182:0-184:2
+    Source: 'crates/core/src/merkle.rs', lines 187:0-189:2
     Visibility: public -/
 @[global_simps, irreducible]
 def merkle.AMR_WITNESS_IV : Array Std.U32 8#usize :=
@@ -15182,7 +15182,7 @@ def merkle.AMR_WITNESS_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::amr_witness]:
-    Source: 'crates/core/src/merkle.rs', lines 428:0-431:1
+    Source: 'crates/core/src/merkle.rs', lines 440:0-443:1
     Visibility: public -/
 def merkle.amr_witness
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
@@ -15194,7 +15194,7 @@ def merkle.amr_witness
   sha256.state_to_bytes a1
 
 /-- [simplicity_core::merkle::IMR_WITNESS_IV]
-    Source: 'crates/core/src/merkle.rs', lines 116:0-118:2
+    Source: 'crates/core/src/merkle.rs', lines 121:0-123:2
     Visibility: public -/
 @[global_simps, irreducible]
 def merkle.IMR_WITNESS_IV : Array Std.U32 8#usize :=
@@ -15204,7 +15204,7 @@ def merkle.IMR_WITNESS_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::imr_witness]:
-    Source: 'crates/core/src/merkle.rs', lines 297:0-299:1
+    Source: 'crates/core/src/merkle.rs', lines 302:0-304:1
     Visibility: public -/
 def merkle.imr_witness
   (value_hash : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) :
@@ -15224,7 +15224,7 @@ def merkle.CMR_WITNESS_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::cmr_witness]:
-    Source: 'crates/core/src/merkle.rs', lines 271:0-273:1
+    Source: 'crates/core/src/merkle.rs', lines 276:0-278:1
     Visibility: public -/
 def merkle.cmr_witness : RustM (Array Std.U8 32#usize) := do
   sha256.state_to_bytes merkle.CMR_WITNESS_IV
@@ -15332,7 +15332,7 @@ def node.tmrs_abcd
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::merkle::AMR_DISCONNECT_IV]
-    Source: 'crates/core/src/merkle.rs', lines 177:0-179:2
+    Source: 'crates/core/src/merkle.rs', lines 182:0-184:2
     Visibility: public -/
 @[global_simps, irreducible]
 def merkle.AMR_DISCONNECT_IV : Array Std.U32 8#usize :=
@@ -15342,7 +15342,7 @@ def merkle.AMR_DISCONNECT_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::amr_disconnect]:
-    Source: 'crates/core/src/merkle.rs', lines 414:0-424:1
+    Source: 'crates/core/src/merkle.rs', lines 426:0-436:1
     Visibility: public -/
 def merkle.amr_disconnect
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
@@ -15356,7 +15356,7 @@ def merkle.amr_disconnect
   sha256.state_to_bytes a2
 
 /-- [simplicity_core::merkle::IMR_DISCONNECT_IV]
-    Source: 'crates/core/src/merkle.rs', lines 111:0-113:2
+    Source: 'crates/core/src/merkle.rs', lines 116:0-118:2
     Visibility: public -/
 @[global_simps, irreducible]
 def merkle.IMR_DISCONNECT_IV : Array Std.U32 8#usize :=
@@ -15366,7 +15366,7 @@ def merkle.IMR_DISCONNECT_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::imr_disconnect]:
-    Source: 'crates/core/src/merkle.rs', lines 290:0-292:1
+    Source: 'crates/core/src/merkle.rs', lines 295:0-297:1
     Visibility: public -/
 def merkle.imr_disconnect
   (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize) :
@@ -15386,7 +15386,7 @@ def merkle.CMR_DISCONNECT_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::cmr_disconnect]:
-    Source: 'crates/core/src/merkle.rs', lines 265:0-267:1
+    Source: 'crates/core/src/merkle.rs', lines 270:0-272:1
     Visibility: public -/
 def merkle.cmr_disconnect
   (left : Array Std.U8 32#usize) : RustM (Array Std.U8 32#usize) := do
@@ -15463,7 +15463,7 @@ def node.node_push_disconnect
     ok (core.result.Result.Err e, nodes, roots, node_len)
 
 /-- [simplicity_core::merkle::AMR_PAIR_IV]
-    Source: 'crates/core/src/merkle.rs', lines 172:0-174:2
+    Source: 'crates/core/src/merkle.rs', lines 177:0-179:2
     Visibility: public -/
 @[global_simps, irreducible]
 def merkle.AMR_PAIR_IV : Array Std.U32 8#usize :=
@@ -15473,7 +15473,7 @@ def merkle.AMR_PAIR_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::amr_pair]:
-    Source: 'crates/core/src/merkle.rs', lines 400:0-409:1
+    Source: 'crates/core/src/merkle.rs', lines 412:0-421:1
     Visibility: public -/
 def merkle.amr_pair
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
@@ -15572,7 +15572,7 @@ def node.ty_case_split
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::merkle::AMR_ASSERTR_IV]
-    Source: 'crates/core/src/merkle.rs', lines 167:0-169:2
+    Source: 'crates/core/src/merkle.rs', lines 172:0-174:2
     Visibility: public -/
 @[global_simps, irreducible]
 def merkle.AMR_ASSERTR_IV : Array Std.U32 8#usize :=
@@ -15582,7 +15582,7 @@ def merkle.AMR_ASSERTR_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::amr_assertr]:
-    Source: 'crates/core/src/merkle.rs', lines 386:0-396:1
+    Source: 'crates/core/src/merkle.rs', lines 398:0-408:1
     Visibility: public -/
 def merkle.amr_assertr
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
@@ -15606,7 +15606,7 @@ def merkle.CMR_CASE_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::cmr_case]:
-    Source: 'crates/core/src/merkle.rs', lines 253:0-255:1
+    Source: 'crates/core/src/merkle.rs', lines 258:0-260:1
     Visibility: public -/
 def merkle.cmr_case
   (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize) :
@@ -15658,7 +15658,7 @@ def node.node_push_assertr
     ok (core.result.Result.Err e, nodes, roots, node_len)
 
 /-- [simplicity_core::merkle::AMR_ASSERTL_IV]
-    Source: 'crates/core/src/merkle.rs', lines 162:0-164:2
+    Source: 'crates/core/src/merkle.rs', lines 167:0-169:2
     Visibility: public -/
 @[global_simps, irreducible]
 def merkle.AMR_ASSERTL_IV : Array Std.U32 8#usize :=
@@ -15668,7 +15668,7 @@ def merkle.AMR_ASSERTL_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::amr_assertl]:
-    Source: 'crates/core/src/merkle.rs', lines 372:0-382:1
+    Source: 'crates/core/src/merkle.rs', lines 384:0-394:1
     Visibility: public -/
 def merkle.amr_assertl
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
@@ -15724,7 +15724,7 @@ def node.node_push_assertl
     ok (core.result.Result.Err e, nodes, roots, node_len)
 
 /-- [simplicity_core::merkle::AMR_CASE_IV]
-    Source: 'crates/core/src/merkle.rs', lines 157:0-159:2
+    Source: 'crates/core/src/merkle.rs', lines 162:0-164:2
     Visibility: public -/
 @[global_simps, irreducible]
 def merkle.AMR_CASE_IV : Array Std.U32 8#usize :=
@@ -15734,7 +15734,7 @@ def merkle.AMR_CASE_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::amr_case]:
-    Source: 'crates/core/src/merkle.rs', lines 358:0-368:1
+    Source: 'crates/core/src/merkle.rs', lines 370:0-380:1
     Visibility: public -/
 def merkle.amr_case
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
@@ -15806,7 +15806,7 @@ def node.node_push_case
     ok (core.result.Result.Err e, nodes, roots, node_len)
 
 /-- [simplicity_core::merkle::AMR_COMP_IV]
-    Source: 'crates/core/src/merkle.rs', lines 152:0-154:2
+    Source: 'crates/core/src/merkle.rs', lines 157:0-159:2
     Visibility: public -/
 @[global_simps, irreducible]
 def merkle.AMR_COMP_IV : Array Std.U32 8#usize :=
@@ -15816,7 +15816,7 @@ def merkle.AMR_COMP_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::amr_comp]:
-    Source: 'crates/core/src/merkle.rs', lines 345:0-354:1
+    Source: 'crates/core/src/merkle.rs', lines 357:0-366:1
     Visibility: public -/
 def merkle.amr_comp
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
@@ -15840,7 +15840,7 @@ def merkle.CMR_COMP_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::cmr_comp]:
-    Source: 'crates/core/src/merkle.rs', lines 247:0-249:1
+    Source: 'crates/core/src/merkle.rs', lines 252:0-254:1
     Visibility: public -/
 def merkle.cmr_comp
   (left : Array Std.U8 32#usize) (right : Array Std.U8 32#usize) :
@@ -15897,7 +15897,7 @@ def node.node_push_comp
     ok (core.result.Result.Err e, nodes, roots, node_len)
 
 /-- [simplicity_core::merkle::AMR_DROP_IV]
-    Source: 'crates/core/src/merkle.rs', lines 147:0-149:2
+    Source: 'crates/core/src/merkle.rs', lines 152:0-154:2
     Visibility: public -/
 @[global_simps, irreducible]
 def merkle.AMR_DROP_IV : Array Std.U32 8#usize :=
@@ -15907,7 +15907,7 @@ def merkle.AMR_DROP_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::amr_drop]:
-    Source: 'crates/core/src/merkle.rs', lines 339:0-341:1
+    Source: 'crates/core/src/merkle.rs', lines 351:0-353:1
     Visibility: public -/
 def merkle.amr_drop
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
@@ -15929,7 +15929,7 @@ def merkle.CMR_DROP_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::cmr_drop]:
-    Source: 'crates/core/src/merkle.rs', lines 241:0-243:1
+    Source: 'crates/core/src/merkle.rs', lines 246:0-248:1
     Visibility: public -/
 def merkle.cmr_drop
   (child : Array Std.U8 32#usize) : RustM (Array Std.U8 32#usize) := do
@@ -15985,7 +15985,7 @@ def node.node_push_drop
     ok (core.result.Result.Err e, nodes, roots, node_len)
 
 /-- [simplicity_core::merkle::AMR_TAKE_IV]
-    Source: 'crates/core/src/merkle.rs', lines 142:0-144:2
+    Source: 'crates/core/src/merkle.rs', lines 147:0-149:2
     Visibility: public -/
 @[global_simps, irreducible]
 def merkle.AMR_TAKE_IV : Array Std.U32 8#usize :=
@@ -15995,7 +15995,7 @@ def merkle.AMR_TAKE_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::amr_take]:
-    Source: 'crates/core/src/merkle.rs', lines 333:0-335:1
+    Source: 'crates/core/src/merkle.rs', lines 345:0-347:1
     Visibility: public -/
 def merkle.amr_take
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
@@ -16017,7 +16017,7 @@ def merkle.CMR_TAKE_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::cmr_take]:
-    Source: 'crates/core/src/merkle.rs', lines 235:0-237:1
+    Source: 'crates/core/src/merkle.rs', lines 240:0-242:1
     Visibility: public -/
 def merkle.cmr_take
   (child : Array Std.U8 32#usize) : RustM (Array Std.U8 32#usize) := do
@@ -16073,7 +16073,7 @@ def node.node_push_take
     ok (core.result.Result.Err e, nodes, roots, node_len)
 
 /-- [simplicity_core::merkle::AMR_INJR_IV]
-    Source: 'crates/core/src/merkle.rs', lines 137:0-139:2
+    Source: 'crates/core/src/merkle.rs', lines 142:0-144:2
     Visibility: public -/
 @[global_simps, irreducible]
 def merkle.AMR_INJR_IV : Array Std.U32 8#usize :=
@@ -16083,7 +16083,7 @@ def merkle.AMR_INJR_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::amr_injr]:
-    Source: 'crates/core/src/merkle.rs', lines 327:0-329:1
+    Source: 'crates/core/src/merkle.rs', lines 339:0-341:1
     Visibility: public -/
 def merkle.amr_injr
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
@@ -16143,7 +16143,7 @@ def node.node_push_injr
     ok (core.result.Result.Err e, nodes, roots, node_len)
 
 /-- [simplicity_core::merkle::AMR_INJL_IV]
-    Source: 'crates/core/src/merkle.rs', lines 132:0-134:2
+    Source: 'crates/core/src/merkle.rs', lines 137:0-139:2
     Visibility: public -/
 @[global_simps, irreducible]
 def merkle.AMR_INJL_IV : Array Std.U32 8#usize :=
@@ -16153,7 +16153,7 @@ def merkle.AMR_INJL_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::amr_injl]:
-    Source: 'crates/core/src/merkle.rs', lines 321:0-323:1
+    Source: 'crates/core/src/merkle.rs', lines 333:0-335:1
     Visibility: public -/
 def merkle.amr_injl
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
@@ -16213,7 +16213,7 @@ def node.node_push_injl
     ok (core.result.Result.Err e, nodes, roots, node_len)
 
 /-- [simplicity_core::merkle::AMR_UNIT_IV]
-    Source: 'crates/core/src/merkle.rs', lines 122:0-124:2
+    Source: 'crates/core/src/merkle.rs', lines 127:0-129:2
     Visibility: public -/
 @[global_simps, irreducible]
 def merkle.AMR_UNIT_IV : Array Std.U32 8#usize :=
@@ -16223,7 +16223,7 @@ def merkle.AMR_UNIT_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::amr_unit]:
-    Source: 'crates/core/src/merkle.rs', lines 315:0-317:1
+    Source: 'crates/core/src/merkle.rs', lines 327:0-329:1
     Visibility: public -/
 def merkle.amr_unit
   (a : Array Std.U8 32#usize) : RustM (Array Std.U8 32#usize) := do
@@ -16259,7 +16259,7 @@ def node.node_push_unit
     ok (core.result.Result.Err e, nodes, roots, node_len)
 
 /-- [simplicity_core::merkle::AMR_IDEN_IV]
-    Source: 'crates/core/src/merkle.rs', lines 127:0-129:2
+    Source: 'crates/core/src/merkle.rs', lines 132:0-134:2
     Visibility: public -/
 @[global_simps, irreducible]
 def merkle.AMR_IDEN_IV : Array Std.U32 8#usize :=
@@ -16269,7 +16269,7 @@ def merkle.AMR_IDEN_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::amr_iden]:
-    Source: 'crates/core/src/merkle.rs', lines 309:0-311:1
+    Source: 'crates/core/src/merkle.rs', lines 321:0-323:1
     Visibility: public -/
 def merkle.amr_iden
   (a : Array Std.U8 32#usize) : RustM (Array Std.U8 32#usize) := do
@@ -16287,7 +16287,7 @@ def merkle.CMR_IDEN_IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::merkle::cmr_iden]:
-    Source: 'crates/core/src/merkle.rs', lines 217:0-219:1
+    Source: 'crates/core/src/merkle.rs', lines 222:0-224:1
     Visibility: public -/
 def merkle.cmr_iden : RustM (Array Std.U8 32#usize) := do
   sha256.state_to_bytes merkle.CMR_IDEN_IV
@@ -20901,7 +20901,7 @@ def jets.core.node_push_core_jet
       node_len)
 
 /-- [simplicity_core::infer::append]:
-    Source: 'crates/core/src/infer.rs', lines 701:0-813:1 -/
+    Source: 'crates/core/src/infer.rs', lines 702:0-814:1 -/
 def infer.append
   (n : codec.WireNode) (s : Std.U32) (t : Std.U32)
   (wire : Slice codec.WireNode) (hidden : Slice (Array Std.U8 32#usize))
@@ -21175,14 +21175,14 @@ def infer.append
       codec.CodecError.Reserved), r, w, witness_bits, work, nodes, roots, used)
 
 /-- [simplicity_core::infer::{impl core::clone::Clone for simplicity_core::infer::Lengths}::clone]:
-    Source: 'crates/core/src/infer.rs', lines 815:9-815:14
+    Source: 'crates/core/src/infer.rs', lines 816:9-816:14
     Visibility: public -/
 def infer.Lengths.Insts.CoreCloneClone.clone
   (self : infer.Lengths) : RustM infer.Lengths := do
   ok self
 
 /-- Trait implementation: [simplicity_core::infer::{impl core::clone::Clone for simplicity_core::infer::Lengths}]
-    Source: 'crates/core/src/infer.rs', lines 815:9-815:14 -/
+    Source: 'crates/core/src/infer.rs', lines 816:9-816:14 -/
 @[reducible]
 impl_def infer.Lengths.Insts.CoreCloneClone : core.clone.Clone infer.Lengths
   := {
@@ -21192,17 +21192,463 @@ impl_def infer.Lengths.Insts.CoreCloneClone : core.clone.Clone infer.Lengths
 }
 
 /-- Trait implementation: [simplicity_core::infer::{impl core::marker::Copy for simplicity_core::infer::Lengths}]
-    Source: 'crates/core/src/infer.rs', lines 815:16-815:20 -/
+    Source: 'crates/core/src/infer.rs', lines 816:16-816:20 -/
 @[reducible]
 def infer.Lengths.Insts.CoreMarkerCopy : core.marker.Copy infer.Lengths := {
   cloneCloneInst := infer.Lengths.Insts.CoreCloneClone
 }
 
-/-- [simplicity_core::infer::infer_and_build_arena]: loop body 0:
-    Source: 'crates/core/src/infer.rs', lines 869:4-914:5
+/-- [simplicity_core::merkle::HIDDEN_IV]
+    Source: 'crates/core/src/merkle.rs', lines 106:0-108:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def merkle.HIDDEN_IV : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    273509765#u32, 610714804#u32, 414115866#u32, 628044850#u32, 12496160#u32,
+    748014806#u32, 2350839956#u32, 2506757849#u32
+    ]
+
+/-- [simplicity_core::merkle::hidden_identity_hash]:
+    Source: 'crates/core/src/merkle.rs', lines 309:0-311:1
+    Visibility: public -/
+def merkle.hidden_identity_hash
+  (hidden_cmr : Array Std.U8 32#usize) : RustM (Array Std.U8 32#usize) := do
+  let a ← sha256.compress_half merkle.HIDDEN_IV hidden_cmr
+  sha256.state_to_bytes a
+
+/-- [simplicity_core::infer::collect_wire_identities_into]: loop body 0:
+    Source: 'crates/core/src/infer.rs', lines 837:4-867:5
     Visibility: public -/
 @[rust_loop_body]
-def infer.infer_and_build_arena_loop0.body
+def infer.collect_wire_identities_into_loop.body
+  (wire : Slice codec.WireNode) (hidden : Slice (Array Std.U8 32#usize))
+  (wire_to_live : Slice Std.U32) (roots : Slice node.NodeRoots)
+  (identities : Slice (Array Std.U8 32#usize)) (left : Std.Usize) :
+  RustM (ControlFlow ((Slice (Array Std.U8 32#usize)) × Std.Usize)
+    ((core.result.Result Unit infer.InferError) × (Slice (Array Std.U8
+    32#usize))))
+  := do
+  if left > 0#usize
+  then
+    let left1 ← left - 1#usize
+    let i ← core.slice.Slice.len wire
+    if left1 >= i
+    then
+      ok (done (core.result.Result.Err infer.InferError.Workspace, identities))
+    else
+      let i1 ← core.slice.Slice.len identities
+      if left1 >= i1
+      then
+        ok (done (core.result.Result.Err infer.InferError.Workspace,
+          identities))
+      else
+        let n ← Slice.index_usize wire left1
+        if n.tag = codec.HIDDEN
+        then
+          let j ← lift (UScalar.cast .Usize n.left)
+          let i2 ← core.slice.Slice.len hidden
+          if j >= i2
+          then
+            ok (done (core.result.Result.Err infer.InferError.Workspace,
+              identities))
+          else
+            let a ← Slice.index_usize hidden j
+            let a1 ← merkle.hidden_identity_hash a
+            let s ← Slice.update identities left1 a1
+            ok (cont (s, left1))
+        else
+          let i2 ← core.slice.Slice.len wire_to_live
+          if left1 >= i2
+          then
+            ok (done (core.result.Result.Err infer.InferError.Workspace,
+              identities))
+          else
+            let i3 ← Slice.index_usize wire_to_live left1
+            let j ← lift (UScalar.cast .Usize i3)
+            let i4 ← core.slice.Slice.len roots
+            if j >= i4
+            then
+              ok (done (core.result.Result.Err infer.InferError.Workspace,
+                identities))
+            else
+              let nr ← Slice.index_usize roots j
+              let s ← Slice.update identities left1 nr.ihr
+              ok (cont (s, left1))
+  else ok (done (core.result.Result.Ok (), identities))
+
+/-- [simplicity_core::infer::collect_wire_identities_into]: loop 0:
+    Source: 'crates/core/src/infer.rs', lines 837:4-867:5
+    Visibility: public -/
+@[rust_loop]
+def infer.collect_wire_identities_into_loop
+  (wire : Slice codec.WireNode) (hidden : Slice (Array Std.U8 32#usize))
+  (wire_to_live : Slice Std.U32) (roots : Slice node.NodeRoots)
+  (identities : Slice (Array Std.U8 32#usize)) (left : Std.Usize) :
+  RustM ((core.result.Result Unit infer.InferError) × (Slice (Array Std.U8
+    32#usize)))
+  := do
+  loop
+    (fun (identities1, left1) => infer.collect_wire_identities_into_loop.body
+      wire hidden wire_to_live roots identities1 left1)
+    (identities, left)
+
+/-- [simplicity_core::infer::collect_wire_identities_into]:
+    Source: 'crates/core/src/infer.rs', lines 827:0-869:1
+    Visibility: public -/
+def infer.collect_wire_identities_into
+  (wire : Slice codec.WireNode) (count : Std.U32)
+  (hidden : Slice (Array Std.U8 32#usize)) (wire_to_live : Slice Std.U32)
+  (roots : Slice node.NodeRoots) (identities : Slice (Array Std.U8 32#usize)) :
+  RustM ((core.result.Result Unit infer.InferError) × (Slice (Array Std.U8
+    32#usize)))
+  := do
+  let left ← lift (UScalar.cast .Usize count)
+  infer.collect_wire_identities_into_loop wire hidden wire_to_live roots
+    identities left
+
+/-- [simplicity_core::infer::radix_pass]: loop body 0:
+    Source: 'crates/core/src/infer.rs', lines 882:4-888:5 -/
+@[rust_loop_body]
+def infer.radix_pass_loop0.body
+  (identities : Slice (Array Std.U8 32#usize)) (b : Std.Usize)
+  (ends : Array Std.U32 256#usize) (left : Std.Usize) :
+  RustM (ControlFlow ((Array Std.U32 256#usize) × Std.Usize) (Array Std.U32
+    256#usize))
+  := do
+  if left > 0#usize
+  then
+    let left1 ← left - 1#usize
+    let i ← core.slice.Slice.len identities
+    if left1 < i
+    then
+      let a ← Slice.index_usize identities left1
+      let i1 ← Array.index_usize a b
+      let k ← lift (UScalar.cast .Usize i1)
+      let i2 ← Array.index_usize ends k
+      let i3 ← core.num.U32.wrapping_add i2 1#u32
+      let a1 ← Array.update ends k i3
+      ok (cont (a1, left1))
+    else ok (cont (ends, left1))
+  else ok (done ends)
+
+/-- [simplicity_core::infer::radix_pass]: loop 0:
+    Source: 'crates/core/src/infer.rs', lines 882:4-888:5 -/
+@[rust_loop]
+def infer.radix_pass_loop0
+  (identities : Slice (Array Std.U8 32#usize)) (b : Std.Usize)
+  (ends : Array Std.U32 256#usize) (left : Std.Usize) :
+  RustM (Array Std.U32 256#usize)
+  := do
+  loop
+    (fun (ends1, left1) => infer.radix_pass_loop0.body identities b ends1
+      left1)
+    (ends, left)
+
+/-- [simplicity_core::infer::radix_pass]: loop body 1:
+    Source: 'crates/core/src/infer.rs', lines 891:4-896:5 -/
+@[rust_loop_body]
+def infer.radix_pass_loop1.body
+  (ends : Array Std.U32 256#usize) (buckets : Std.U32) (sum : Std.U32) :
+  RustM (ControlFlow ((Array Std.U32 256#usize) × Std.U32 × Std.U32) (Array
+    Std.U32 256#usize))
+  := do
+  if buckets > 0#u32
+  then
+    let buckets1 ← buckets - 1#u32
+    let i ← core.num.U32.wrapping_sub 255#u32 buckets1
+    let i1 ← lift (i &&& 255#u32)
+    let k ← lift (UScalar.cast .Usize i1)
+    let i2 ← Array.index_usize ends k
+    let sum1 ← core.num.U32.wrapping_add sum i2
+    let a ← Array.update ends k sum1
+    ok (cont (a, buckets1, sum1))
+  else ok (done ends)
+
+/-- [simplicity_core::infer::radix_pass]: loop 1:
+    Source: 'crates/core/src/infer.rs', lines 891:4-896:5 -/
+@[rust_loop]
+def infer.radix_pass_loop1
+  (ends : Array Std.U32 256#usize) (buckets : Std.U32) (sum : Std.U32) :
+  RustM (Array Std.U32 256#usize)
+  := do
+  loop
+    (fun (ends1, buckets1, sum1) => infer.radix_pass_loop1.body ends1 buckets1
+      sum1)
+    (ends, buckets, sum)
+
+/-- [simplicity_core::infer::radix_pass]: loop body 2:
+    Source: 'crates/core/src/infer.rs', lines 899:4-918:5 -/
+@[rust_loop_body]
+def infer.radix_pass_loop2.body
+  (identities : Slice (Array Std.U8 32#usize)) (input : Slice Std.U32)
+  (b : Std.Usize) (output : Slice Std.U32) (ends : Array Std.U32 256#usize)
+  (rest : Std.Usize) :
+  RustM (ControlFlow ((Slice Std.U32) × (Array Std.U32 256#usize) ×
+    Std.Usize) ((core.result.Result Unit infer.InferError) × (Slice Std.U32)))
+  := do
+  if rest > 0#usize
+  then
+    let rest1 ← rest - 1#usize
+    let i ← core.slice.Slice.len input
+    if rest1 >= i
+    then ok (done (core.result.Result.Err infer.InferError.Workspace, output))
+    else
+      let i1 ← Slice.index_usize input rest1
+      let i2 ← lift (UScalar.cast .Usize i1)
+      let i3 ← core.slice.Slice.len identities
+      if i2 >= i3
+      then
+        ok (done (core.result.Result.Err infer.InferError.Workspace, output))
+      else
+        let a ← Slice.index_usize identities i2
+        let i4 ← Array.index_usize a b
+        let k ← lift (UScalar.cast .Usize i4)
+        let i5 ← Array.index_usize ends k
+        let pos ← core.num.U32.wrapping_sub i5 1#u32
+        let (_, index_mut_back) ← Array.index_mut_usize ends k
+        let i6 ← lift (UScalar.cast .Usize pos)
+        let i7 ← core.slice.Slice.len output
+        if i6 >= i7
+        then
+          ok (done (core.result.Result.Err infer.InferError.Workspace, output))
+        else
+          let i8 ← lift (UScalar.cast .Usize pos)
+          let i9 ← lift (UScalar.cast .U32 i2)
+          let s ← Slice.update output i8 i9
+          let a1 := index_mut_back pos
+          ok (cont (s, a1, rest1))
+  else ok (done (core.result.Result.Ok (), output))
+
+/-- [simplicity_core::infer::radix_pass]: loop 2:
+    Source: 'crates/core/src/infer.rs', lines 899:4-918:5 -/
+@[rust_loop]
+def infer.radix_pass_loop2
+  (identities : Slice (Array Std.U8 32#usize)) (input : Slice Std.U32)
+  (output : Slice Std.U32) (b : Std.Usize) (ends : Array Std.U32 256#usize)
+  (rest : Std.Usize) :
+  RustM ((core.result.Result Unit infer.InferError) × (Slice Std.U32))
+  := do
+  loop
+    (fun (output1, ends1, rest1) => infer.radix_pass_loop2.body identities
+      input b output1 ends1 rest1)
+    (output, ends, rest)
+
+/-- [simplicity_core::infer::radix_pass]:
+    Source: 'crates/core/src/infer.rs', lines 873:0-920:1 -/
+def infer.radix_pass
+  (identities : Slice (Array Std.U8 32#usize)) (input : Slice Std.U32)
+  (output : Slice Std.U32) (byte : Std.U32) :
+  RustM ((core.result.Result Unit infer.InferError) × (Slice Std.U32))
+  := do
+  let i ← lift (byte &&& 31#u32)
+  let b ← lift (UScalar.cast .Usize i)
+  let ends := Array.repeat 256#usize 0#u32
+  let left ← core.slice.Slice.len identities
+  let ends1 ← infer.radix_pass_loop0 identities b ends left
+  let ends2 ← infer.radix_pass_loop1 ends1 256#u32 0#u32
+  let rest ← core.slice.Slice.len identities
+  infer.radix_pass_loop2 identities input output b ends2 rest
+
+/-- [simplicity_core::infer::check_maximal_sharing_into]: loop body 0:
+    Source: 'crates/core/src/infer.rs', lines 935:4-942:5
+    Visibility: public -/
+@[rust_loop_body]
+def infer.check_maximal_sharing_into_loop0.body
+  (order_a : Slice Std.U32) (left : Std.Usize) :
+  RustM (ControlFlow ((Slice Std.U32) × Std.Usize) ((Slice Std.U32) ×
+    (core.result.Result Unit infer.InferError)))
+  := do
+  if left > 0#usize
+  then
+    let left1 ← left - 1#usize
+    let i ← core.slice.Slice.len order_a
+    if left1 >= i
+    then ok (done (order_a, core.result.Result.Err infer.InferError.Workspace))
+    else
+      let i1 ← lift (UScalar.cast .U32 left1)
+      let s ← Slice.update order_a left1 i1
+      ok (cont (s, left1))
+  else ok (done (order_a, core.result.Result.Ok ()))
+
+/-- [simplicity_core::infer::check_maximal_sharing_into]: loop 0:
+    Source: 'crates/core/src/infer.rs', lines 935:4-942:5
+    Visibility: public -/
+@[rust_loop]
+def infer.check_maximal_sharing_into_loop0
+  (order_a : Slice Std.U32) (left : Std.Usize) :
+  RustM ((Slice Std.U32) × (core.result.Result Unit infer.InferError))
+  := do
+  loop
+    (fun (order_a1, left1) => infer.check_maximal_sharing_into_loop0.body
+      order_a1 left1)
+    (order_a, left)
+
+/-- [simplicity_core::infer::check_maximal_sharing_into]: loop body 1:
+    Source: 'crates/core/src/infer.rs', lines 947:4-958:5
+    Visibility: public -/
+@[rust_loop_body]
+def infer.check_maximal_sharing_into_loop1.body
+  (identities : Slice (Array Std.U8 32#usize)) (order_a : Slice Std.U32)
+  (order_b : Slice Std.U32) (pairs : Std.U32) :
+  RustM (ControlFlow ((Slice Std.U32) × (Slice Std.U32) × Std.U32) ((Slice
+    Std.U32) × (Slice Std.U32) × (core.result.Result Unit infer.InferError)))
+  := do
+  if pairs > 0#u32
+  then
+    let pairs1 ← pairs - 1#u32
+    let b ← core.num.U32.wrapping_mul pairs1 2#u32
+    let i ← core.num.U32.wrapping_add b 1#u32
+    let (status, order_b1) ← infer.radix_pass identities order_a order_b i
+    match status with
+    | core.result.Result.Ok _ =>
+      let (status1, order_a1) ←
+        infer.radix_pass identities order_b1 order_a b
+      match status1 with
+      | core.result.Result.Ok _ => ok (cont (order_a1, order_b1, pairs1))
+      | core.result.Result.Err _ => ok (done (order_a1, order_b1, status1))
+    | core.result.Result.Err _ => ok (done (order_a, order_b1, status))
+  else ok (done (order_a, order_b, core.result.Result.Ok ()))
+
+/-- [simplicity_core::infer::check_maximal_sharing_into]: loop 1:
+    Source: 'crates/core/src/infer.rs', lines 947:4-958:5
+    Visibility: public -/
+@[rust_loop]
+def infer.check_maximal_sharing_into_loop1
+  (identities : Slice (Array Std.U8 32#usize)) (order_a : Slice Std.U32)
+  (order_b : Slice Std.U32) (pairs : Std.U32) :
+  RustM ((Slice Std.U32) × (Slice Std.U32) × (core.result.Result Unit
+    infer.InferError))
+  := do
+  loop
+    (fun (order_a1, order_b1, pairs1) =>
+      infer.check_maximal_sharing_into_loop1.body identities order_a1 order_b1
+      pairs1)
+    (order_a, order_b, pairs)
+
+/-- [simplicity_core::infer::check_maximal_sharing_into]: loop body 2:
+    Source: 'crates/core/src/infer.rs', lines 964:4-983:5
+    Visibility: public -/
+@[rust_loop_body]
+def infer.check_maximal_sharing_into_loop2.body
+  (identities : Slice (Array Std.U8 32#usize)) (order_a : Slice Std.U32)
+  (rest : Std.Usize) (previous : core.option.Option (Array Std.U8 32#usize)) :
+  RustM (ControlFlow (Std.Usize × (core.option.Option (Array Std.U8
+    32#usize))) (core.result.Result Unit infer.InferError))
+  := do
+  if rest > 0#usize
+  then
+    let rest1 ← rest - 1#usize
+    let i ← core.slice.Slice.len order_a
+    if rest1 >= i
+    then ok (done (core.result.Result.Err infer.InferError.Workspace))
+    else
+      let i1 ← Slice.index_usize order_a rest1
+      let i2 ← lift (UScalar.cast .Usize i1)
+      let i3 ← core.slice.Slice.len identities
+      if i2 >= i3
+      then ok (done (core.result.Result.Err infer.InferError.Workspace))
+      else
+        let current ← Slice.index_usize identities i2
+        match previous with
+        | core.option.Option.None =>
+          ok (cont (rest1, core.option.Option.Some current))
+        | core.option.Option.Some last =>
+          let b ←
+            core.Array.Insts.CoreCmpPartialEqArray.eq
+              core.U8.Insts.CoreCmpPartialEqU8 current last
+          if b
+          then
+            ok (done (core.result.Result.Err
+              infer.InferError.SharingNotMaximal))
+          else ok (cont (rest1, core.option.Option.Some current))
+  else ok (done (core.result.Result.Ok ()))
+
+/-- [simplicity_core::infer::check_maximal_sharing_into]: loop 2:
+    Source: 'crates/core/src/infer.rs', lines 964:4-983:5
+    Visibility: public -/
+@[rust_loop]
+def infer.check_maximal_sharing_into_loop2
+  (identities : Slice (Array Std.U8 32#usize)) (order_a : Slice Std.U32)
+  (rest : Std.Usize) (previous : core.option.Option (Array Std.U8 32#usize)) :
+  RustM (core.result.Result Unit infer.InferError)
+  := do
+  loop
+    (fun (rest1, previous1) => infer.check_maximal_sharing_into_loop2.body
+      identities order_a rest1 previous1)
+    (rest, previous)
+
+/-- [simplicity_core::infer::check_maximal_sharing_into]:
+    Source: 'crates/core/src/infer.rs', lines 925:0-985:1
+    Visibility: public -/
+def infer.check_maximal_sharing_into
+  (identities : Slice (Array Std.U8 32#usize)) (order_a : Slice Std.U32)
+  (order_b : Slice Std.U32) :
+  RustM ((core.result.Result Unit infer.InferError) × (Slice Std.U32) ×
+    (Slice Std.U32))
+  := do
+  let i ← core.slice.Slice.len identities
+  let i1 ← lift (UScalar.cast .Usize codec.DAG_LEN_MAX)
+  if i > i1
+  then
+    ok (core.result.Result.Err (infer.InferError.Program
+      codec.CodecError.Range), order_a, order_b)
+  else
+    let (order_a1, status) ← infer.check_maximal_sharing_into_loop0 order_a i
+    match status with
+    | core.result.Result.Ok _ =>
+      let (order_a2, order_b1, status1) ←
+        infer.check_maximal_sharing_into_loop1 identities order_a1 order_b
+          16#u32
+      match status1 with
+      | core.result.Result.Ok _ =>
+        let rest ← core.slice.Slice.len identities
+        let status2 ←
+          infer.check_maximal_sharing_into_loop2 identities order_a2 rest
+            core.option.Option.None
+        ok (status2, order_a2, order_b1)
+      | core.result.Result.Err _ => ok (status1, order_a2, order_b1)
+    | core.result.Result.Err _ => ok (status, order_a1, order_b)
+
+/-- [simplicity_core::infer::check_wire_sharing]:
+    Source: 'crates/core/src/infer.rs', lines 987:0-1009:1 -/
+def infer.check_wire_sharing
+  (wire : Slice codec.WireNode) (count : Std.U32)
+  (hidden : Slice (Array Std.U8 32#usize)) (map : Slice Std.U32)
+  (roots : Slice node.NodeRoots) (scratch : Slice (Array Std.U8 32#usize))
+  (work : Slice Std.U32) :
+  RustM ((core.result.Result Unit infer.InferError) × (Slice (Array Std.U8
+    32#usize)) × (Slice Std.U32))
+  := do
+  let n ← lift (UScalar.cast .Usize count)
+  let i ← core.slice.Slice.len scratch
+  if n > i
+  then ok (core.result.Result.Err infer.InferError.Workspace, scratch, work)
+  else
+    let i1 ← core.slice.Slice.len work
+    if n > i1
+    then ok (core.result.Result.Err infer.InferError.Workspace, scratch, work)
+    else
+      let ((identities, s), split_at_mut_back) ←
+        core.slice.Slice.split_at_mut scratch n
+      let (r, identities1) ←
+        infer.collect_wire_identities_into wire count hidden map roots
+          identities
+      match r with
+      | core.result.Result.Ok _ =>
+        let ((a, b), split_at_mut_back1) ←
+          core.slice.Slice.split_at_mut work n
+        let (r1, a1, b1) ← infer.check_maximal_sharing_into identities1 a b
+        let scratch1 := split_at_mut_back (identities1, s)
+        let work1 := split_at_mut_back1 (a1, b1)
+        ok (r1, scratch1, work1)
+      | core.result.Result.Err _ =>
+        let scratch1 := split_at_mut_back (identities1, s)
+        ok (r, scratch1, work)
+
+/-- [simplicity_core::infer::assemble]: loop body 0:
+    Source: 'crates/core/src/infer.rs', lines 1111:4-1156:5 -/
+@[rust_loop_body]
+def infer.assemble_loop0.body
   (wire : Slice codec.WireNode) (count : Std.U32)
   (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
   (compact : Slice Std.U8) (network_cmrs : Slice (Array Std.U8 32#usize))
@@ -21272,11 +21718,10 @@ def infer.infer_and_build_arena_loop0.body
     ok (done (work, map, nodes, roots, witness_bits, used, r, w,
       core.result.Result.Ok ()))
 
-/-- [simplicity_core::infer::infer_and_build_arena]: loop 0:
-    Source: 'crates/core/src/infer.rs', lines 869:4-914:5
-    Visibility: public -/
+/-- [simplicity_core::infer::assemble]: loop 0:
+    Source: 'crates/core/src/infer.rs', lines 1111:4-1156:5 -/
 @[rust_loop]
-def infer.infer_and_build_arena_loop0
+def infer.assemble_loop0
   (wire : Slice codec.WireNode) (count : Std.U32)
   (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
   (compact : Slice Std.U8) (network_cmrs : Slice (Array Std.U8 32#usize))
@@ -21291,16 +21736,15 @@ def infer.infer_and_build_arena_loop0
   := do
   loop
     (fun (work1, map1, nodes1, roots1, witness_bits1, used1, r1, w1, left1) =>
-      infer.infer_and_build_arena_loop0.body wire count hidden program compact
-      network_cmrs vars tys tmrs len work1 map1 nodes1 roots1 witness_bits1
-      used1 r1 w1 left1)
+      infer.assemble_loop0.body wire count hidden program compact network_cmrs
+      vars tys tmrs len work1 map1 nodes1 roots1 witness_bits1 used1 r1 w1
+      left1)
     (work, map, nodes, roots, witness_bits, used, r, w, left)
 
-/-- [simplicity_core::infer::infer_and_build_arena]: loop body 1:
-    Source: 'crates/core/src/infer.rs', lines 869:4-914:5
-    Visibility: public -/
+/-- [simplicity_core::infer::assemble]: loop body 1:
+    Source: 'crates/core/src/infer.rs', lines 1111:4-1156:5 -/
 @[rust_loop_body]
-def infer.infer_and_build_arena_loop1.body
+def infer.assemble_loop1.body
   (wire : Slice codec.WireNode) (count : Std.U32)
   (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
   (compact : Slice Std.U8) (network_cmrs : Slice (Array Std.U8 32#usize))
@@ -21384,11 +21828,10 @@ def infer.infer_and_build_arena_loop1.body
     ok (done (work, map, nodes, roots, witness_bits, used, r, w,
       core.result.Result.Ok ()))
 
-/-- [simplicity_core::infer::infer_and_build_arena]: loop 1:
-    Source: 'crates/core/src/infer.rs', lines 869:4-914:5
-    Visibility: public -/
+/-- [simplicity_core::infer::assemble]: loop 1:
+    Source: 'crates/core/src/infer.rs', lines 1111:4-1156:5 -/
 @[rust_loop]
-def infer.infer_and_build_arena_loop1
+def infer.assemble_loop1
   (wire : Slice codec.WireNode) (count : Std.U32)
   (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
   (compact : Slice Std.U8) (network_cmrs : Slice (Array Std.U8 32#usize))
@@ -21403,16 +21846,15 @@ def infer.infer_and_build_arena_loop1
   := do
   loop
     (fun (work1, map1, nodes1, roots1, witness_bits1, used1, r1, w1, left1) =>
-      infer.infer_and_build_arena_loop1.body wire count hidden program compact
-      network_cmrs vars tys tmrs len work1 map1 nodes1 roots1 witness_bits1
-      used1 r1 w1 left1)
+      infer.assemble_loop1.body wire count hidden program compact network_cmrs
+      vars tys tmrs len work1 map1 nodes1 roots1 witness_bits1 used1 r1 w1
+      left1)
     (work, map, nodes, roots, witness_bits, used, r, w, left)
 
-/-- [simplicity_core::infer::infer_and_build_arena]: loop body 2:
-    Source: 'crates/core/src/infer.rs', lines 869:4-914:5
-    Visibility: public -/
+/-- [simplicity_core::infer::assemble]: loop body 2:
+    Source: 'crates/core/src/infer.rs', lines 1111:4-1156:5 -/
 @[rust_loop_body]
-def infer.infer_and_build_arena_loop2.body
+def infer.assemble_loop2.body
   (wire : Slice codec.WireNode) (count : Std.U32)
   (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
   (compact : Slice Std.U8) (network_cmrs : Slice (Array Std.U8 32#usize))
@@ -21482,11 +21924,10 @@ def infer.infer_and_build_arena_loop2.body
     ok (done (work, map, nodes, roots, witness_bits, used, r, w,
       core.result.Result.Ok ()))
 
-/-- [simplicity_core::infer::infer_and_build_arena]: loop 2:
-    Source: 'crates/core/src/infer.rs', lines 869:4-914:5
-    Visibility: public -/
+/-- [simplicity_core::infer::assemble]: loop 2:
+    Source: 'crates/core/src/infer.rs', lines 1111:4-1156:5 -/
 @[rust_loop]
-def infer.infer_and_build_arena_loop2
+def infer.assemble_loop2
   (wire : Slice codec.WireNode) (count : Std.U32)
   (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
   (compact : Slice Std.U8) (network_cmrs : Slice (Array Std.U8 32#usize))
@@ -21501,16 +21942,15 @@ def infer.infer_and_build_arena_loop2
   := do
   loop
     (fun (work1, map1, nodes1, roots1, witness_bits1, used1, r1, w1, left1) =>
-      infer.infer_and_build_arena_loop2.body wire count hidden program compact
-      network_cmrs vars tys tmrs len work1 map1 nodes1 roots1 witness_bits1
-      used1 r1 w1 left1)
+      infer.assemble_loop2.body wire count hidden program compact network_cmrs
+      vars tys tmrs len work1 map1 nodes1 roots1 witness_bits1 used1 r1 w1
+      left1)
     (work, map, nodes, roots, witness_bits, used, r, w, left)
 
-/-- [simplicity_core::infer::infer_and_build_arena]: loop body 3:
-    Source: 'crates/core/src/infer.rs', lines 869:4-914:5
-    Visibility: public -/
+/-- [simplicity_core::infer::assemble]: loop body 3:
+    Source: 'crates/core/src/infer.rs', lines 1111:4-1156:5 -/
 @[rust_loop_body]
-def infer.infer_and_build_arena_loop3.body
+def infer.assemble_loop3.body
   (wire : Slice codec.WireNode) (count : Std.U32)
   (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
   (compact : Slice Std.U8) (network_cmrs : Slice (Array Std.U8 32#usize))
@@ -21594,11 +22034,10 @@ def infer.infer_and_build_arena_loop3.body
     ok (done (work, map, nodes, roots, witness_bits, used, r, w,
       core.result.Result.Ok ()))
 
-/-- [simplicity_core::infer::infer_and_build_arena]: loop 3:
-    Source: 'crates/core/src/infer.rs', lines 869:4-914:5
-    Visibility: public -/
+/-- [simplicity_core::infer::assemble]: loop 3:
+    Source: 'crates/core/src/infer.rs', lines 1111:4-1156:5 -/
 @[rust_loop]
-def infer.infer_and_build_arena_loop3
+def infer.assemble_loop3
   (wire : Slice codec.WireNode) (count : Std.U32)
   (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
   (compact : Slice Std.U8) (network_cmrs : Slice (Array Std.U8 32#usize))
@@ -21613,15 +22052,14 @@ def infer.infer_and_build_arena_loop3
   := do
   loop
     (fun (work1, map1, nodes1, roots1, witness_bits1, used1, r1, w1, left1) =>
-      infer.infer_and_build_arena_loop3.body wire count hidden program compact
-      network_cmrs vars tys tmrs len work1 map1 nodes1 roots1 witness_bits1
-      used1 r1 w1 left1)
+      infer.assemble_loop3.body wire count hidden program compact network_cmrs
+      vars tys tmrs len work1 map1 nodes1 roots1 witness_bits1 used1 r1 w1
+      left1)
     (work, map, nodes, roots, witness_bits, used, r, w, left)
 
-/-- [simplicity_core::infer::infer_and_build_arena]:
-    Source: 'crates/core/src/infer.rs', lines 833:0-927:1
-    Visibility: public -/
-def infer.infer_and_build_arena
+/-- [simplicity_core::infer::assemble]:
+    Source: 'crates/core/src/infer.rs', lines 1075:0-1169:1 -/
+def infer.assemble
   (wire : Slice codec.WireNode) (count : Std.U32)
   (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
   (compact : Slice Std.U8) (mode : codec.Mode)
@@ -21663,8 +22101,8 @@ def infer.infer_and_build_arena
             let w ← codec.BitWriter.new 0#u64
             let (work2, map1, nodes1, roots1, witness_bits1, used, r2, w1,
               status) ←
-              infer.infer_and_build_arena_loop0 wire count hidden program
-                compact network_cmrs vars1 work1 map tys1 tmrs1 nodes roots
+              infer.assemble_loop0 wire count hidden program compact
+                network_cmrs vars1 work1 map tys1 tmrs1 nodes roots
                 witness_bits n 0#usize r1 w count
             match status with
             | core.result.Result.Ok _ =>
@@ -21692,9 +22130,9 @@ def infer.infer_and_build_arena
         let w ← codec.BitWriter.new 0#u64
         let (work2, map1, nodes1, roots1, witness_bits1, used, r2, w1, status)
           ←
-          infer.infer_and_build_arena_loop1 wire count hidden program compact
-            network_cmrs vars1 work1 map tys1 tmrs1 nodes roots witness_bits n
-            0#usize r1 w count
+          infer.assemble_loop1 wire count hidden program compact network_cmrs
+            vars1 work1 map tys1 tmrs1 nodes roots witness_bits n 0#usize r1 w
+            count
         match status with
         | core.result.Result.Ok _ =>
           let r3 ← codec.BitReader.close r2 compact
@@ -21749,8 +22187,8 @@ def infer.infer_and_build_arena
               let w ← codec.BitWriter.new 0#u64
               let (work2, map1, nodes1, roots1, witness_bits1, used, r2, w1,
                 status) ←
-                infer.infer_and_build_arena_loop2 wire count hidden program
-                  compact network_cmrs vars1 work1 map tys1 tmrs1 nodes roots
+                infer.assemble_loop2 wire count hidden program compact
+                  network_cmrs vars1 work1 map tys1 tmrs1 nodes roots
                   witness_bits n 0#usize r1 w count
               match status with
               | core.result.Result.Ok _ =>
@@ -21778,9 +22216,9 @@ def infer.infer_and_build_arena
           let w ← codec.BitWriter.new 0#u64
           let (work2, map1, nodes1, roots1, witness_bits1, used, r2, w1,
             status) ←
-            infer.infer_and_build_arena_loop3 wire count hidden program compact
-              network_cmrs vars1 work1 map tys1 tmrs1 nodes roots witness_bits
-              n 0#usize r1 w count
+            infer.assemble_loop3 wire count hidden program compact network_cmrs
+              vars1 work1 map tys1 tmrs1 nodes roots witness_bits n 0#usize r1
+              w count
           match status with
           | core.result.Result.Ok _ =>
             let r3 ← codec.BitReader.close r2 compact
@@ -21801,8 +22239,76 @@ def infer.infer_and_build_arena
         ok (core.result.Result.Err e, vars1, work1, tree1, map, tys1, tmrs1,
           nodes, roots, witness_bits)
 
+/-- [simplicity_core::infer::infer_and_build_arena]:
+    Source: 'crates/core/src/infer.rs', lines 1023:0-1072:1
+    Visibility: public -/
+def infer.infer_and_build_arena
+  (wire : Slice codec.WireNode) (count : Std.U32)
+  (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
+  (compact : Slice Std.U8) (mode : codec.Mode)
+  (network_cmrs : Slice (Array Std.U8 32#usize)) (vars : Slice infer.Var)
+  (work : Slice Std.U32) (tree : Slice infer.Branch) (map : Slice Std.U32)
+  (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
+  (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
+  (witness_bits : Slice Std.U8) :
+  RustM ((core.result.Result infer.Lengths infer.InferError) × (Slice
+    infer.Var) × (Slice Std.U32) × (Slice infer.Branch) × (Slice Std.U32) ×
+    (Slice types.TyEntry) × (Slice (Array Std.U8 32#usize)) × (Slice
+    node.Node) × (Slice node.NodeRoots) × (Slice Std.U8))
+  := do
+  let (r, vars1, work1, tree1, map1, tys1, tmrs1, nodes1, roots1,
+    witness_bits1) ←
+    infer.assemble wire count hidden program compact mode network_cmrs vars
+      work tree map tys tmrs nodes roots witness_bits
+  match r with
+  | core.result.Result.Ok v =>
+    match mode with
+    | codec.Mode.Redeem =>
+      let i ← core.slice.Slice.len tmrs1
+      if v.types > i
+      then
+        ok (core.result.Result.Err infer.InferError.Workspace, vars1, work1,
+          tree1, map1, tys1, tmrs1, nodes1, roots1, witness_bits1)
+      else
+        let ((s, scratch), split_at_mut_back) ←
+          core.slice.Slice.split_at_mut tmrs1 v.types
+        let (r1, scratch1, work2) ←
+          infer.check_wire_sharing wire count hidden map1 roots1 scratch work1
+        match r1 with
+        | core.result.Result.Ok _ =>
+          let tmrs2 := split_at_mut_back (s, scratch1)
+          ok (r, vars1, work2, tree1, map1, tys1, tmrs2, nodes1, roots1,
+            witness_bits1)
+        | core.result.Result.Err e =>
+          let tmrs2 := split_at_mut_back (s, scratch1)
+          ok (core.result.Result.Err e, vars1, work2, tree1, map1, tys1, tmrs2,
+            nodes1, roots1, witness_bits1)
+    | codec.Mode.Expression =>
+      ok (r, vars1, work1, tree1, map1, tys1, tmrs1, nodes1, roots1,
+        witness_bits1)
+  | core.result.Result.Err _ =>
+    ok (r, vars1, work1, tree1, map1, tys1, tmrs1, nodes1, roots1,
+      witness_bits1)
+
+/-- [simplicity_core::infer::decode_for_assembly]:
+    Source: 'crates/core/src/infer.rs', lines 1171:0-1184:1 -/
+def infer.decode_for_assembly
+  (program : Slice Std.U8) (mode : codec.Mode) (leading_zero : Bool)
+  (network_cmrs : Slice (Array Std.U8 32#usize)) (wire : Slice codec.WireNode)
+  (hidden : Slice (Array Std.U8 32#usize)) (map : Slice Std.U32) :
+  RustM ((core.result.Result (Std.U32 × Std.U32) codec.CodecError) × (Slice
+    codec.WireNode) × (Slice (Array Std.U8 32#usize)) × (Slice Std.U32))
+  := do
+  if leading_zero
+  then codec.decode_wire_dag program mode true wire hidden map
+  else
+    let b ← core.slice.Slice.is_empty network_cmrs
+    if b
+    then codec.decode_wire_dag program mode false wire hidden map
+    else ok (core.result.Result.Err codec.CodecError.Jet, wire, hidden, map)
+
 /-- [simplicity_core::infer::decode_and_build_arena]:
-    Source: 'crates/core/src/infer.rs', lines 933:0-976:1
+    Source: 'crates/core/src/infer.rs', lines 1190:0-1231:1
     Visibility: public -/
 def infer.decode_and_build_arena
   (program : Slice Std.U8) (compact : Slice Std.U8) (mode : codec.Mode)
@@ -21818,45 +22324,21 @@ def infer.decode_and_build_arena
     types.TyEntry) × (Slice (Array Std.U8 32#usize)) × (Slice node.Node) ×
     (Slice node.NodeRoots) × (Slice Std.U8))
   := do
-  if leading_zero
-  then
-    let (r, wire1, hidden1, map1) ←
-      codec.decode_wire_dag program mode true wire hidden map
-    match r with
-    | core.result.Result.Ok p =>
-      let (n, _) := p
-      let (r1, vars1, work1, tree1, map2, tys1, tmrs1, nodes1, roots1,
-        witness_bits1) ←
-        infer.infer_and_build_arena wire1 n hidden1 program compact mode
-          network_cmrs vars work tree map1 tys tmrs nodes roots witness_bits
-      ok (r1, wire1, hidden1, vars1, work1, tree1, map2, tys1, tmrs1, nodes1,
-        roots1, witness_bits1)
-    | core.result.Result.Err e =>
-      ok (core.result.Result.Err (infer.InferError.Program e), wire1, hidden1,
-        vars, work, tree, map1, tys, tmrs, nodes, roots, witness_bits)
-  else
-    let b ← core.slice.Slice.is_empty network_cmrs
-    if b
-    then
-      let (r, wire1, hidden1, map1) ←
-        codec.decode_wire_dag program mode false wire hidden map
-      match r with
-      | core.result.Result.Ok p =>
-        let (n, _) := p
-        let (r1, vars1, work1, tree1, map2, tys1, tmrs1, nodes1, roots1,
-          witness_bits1) ←
-          infer.infer_and_build_arena wire1 n hidden1 program compact mode
-            network_cmrs vars work tree map1 tys tmrs nodes roots witness_bits
-        ok (r1, wire1, hidden1, vars1, work1, tree1, map2, tys1, tmrs1, nodes1,
-          roots1, witness_bits1)
-      | core.result.Result.Err e =>
-        ok (core.result.Result.Err (infer.InferError.Program e), wire1,
-          hidden1, vars, work, tree, map1, tys, tmrs, nodes, roots,
-          witness_bits)
-    else
-      ok (core.result.Result.Err (infer.InferError.Program
-        codec.CodecError.Jet), wire, hidden, vars, work, tree, map, tys, tmrs,
-        nodes, roots, witness_bits)
+  let (r, wire1, hidden1, map1) ←
+    infer.decode_for_assembly program mode leading_zero network_cmrs wire
+      hidden map
+  match r with
+  | core.result.Result.Ok p =>
+    let (n, _) := p
+    let (r1, vars1, work1, tree1, map2, tys1, tmrs1, nodes1, roots1,
+      witness_bits1) ←
+      infer.infer_and_build_arena wire1 n hidden1 program compact mode
+        network_cmrs vars work tree map1 tys tmrs nodes roots witness_bits
+    ok (r1, wire1, hidden1, vars1, work1, tree1, map2, tys1, tmrs1, nodes1,
+      roots1, witness_bits1)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err (infer.InferError.Program e), wire1, hidden1,
+      vars, work, tree, map1, tys, tmrs, nodes, roots, witness_bits)
 
 /-- [simplicity_core::jets::catalog::{impl core::clone::Clone for simplicity_core::jets::catalog::WordOp}::clone]:
     Source: 'crates/core/src/jets/catalog.rs', lines 11:9-11:14
@@ -24834,19 +25316,18 @@ def prune.share_row
             ok (r, wire1, nodes1, keys1, root1)
 
 /-- [simplicity_core::prune::share]: loop body 0:
-    Source: 'crates/core/src/prune.rs', lines 227:4-245:5 -/
+    Source: 'crates/core/src/prune.rs', lines 226:4-238:5 -/
 @[rust_loop_body]
 def prune.share_loop.body
   (count : Std.U32) (map : Slice Std.U32) (roots : Slice node.NodeRoots)
   (wire : Slice codec.WireNode) (nodes : Slice node.Node)
-  (first : Slice Std.U32) (keys : Slice prune.Key) (require_unique : Bool)
-  (root : Std.U32) (left : Std.U32)
-  (result : core.result.Result Std.U32 prune.PruneError) :
+  (first : Slice Std.U32) (keys : Slice prune.Key) (root : Std.U32)
+  (left : Std.U32) (result : core.result.Result Std.U32 prune.PruneError) :
   RustM (ControlFlow ((Slice codec.WireNode) × (Slice node.Node) × (Slice
-    Std.U32) × (Slice prune.Key) × Bool × Std.U32 × Std.U32 ×
-    (core.result.Result Std.U32 prune.PruneError)) ((core.result.Result Std.U32
-    prune.PruneError) × (Slice codec.WireNode) × (Slice node.Node) × (Slice
-    Std.U32) × (Slice prune.Key)))
+    Std.U32) × (Slice prune.Key) × Std.U32 × Std.U32 × (core.result.Result
+    Std.U32 prune.PruneError)) ((core.result.Result Std.U32 prune.PruneError)
+    × (Slice codec.WireNode) × (Slice node.Node) × (Slice Std.U32) × (Slice
+    prune.Key)))
   := do
   if left > 0#u32
   then
@@ -24863,66 +25344,54 @@ def prune.share_loop.body
         prune.share_row wire map nodes roots first keys root i
       match result1 with
       | core.result.Result.Ok rep =>
-        if require_unique
-        then
-          if rep != i
-          then
-            ok (done (core.result.Result.Err prune.PruneError.PruningFailed,
-              wire1, nodes1, first, keys1))
-          else
-            let i3 ← lift (UScalar.cast .Usize i)
-            let s ← Slice.update first i3 rep
-            ok (cont (wire1, nodes1, s, keys1, true, root1, left1, result1))
-        else
-          let i3 ← lift (UScalar.cast .Usize i)
-          let s ← Slice.update first i3 rep
-          ok (cont (wire1, nodes1, s, keys1, false, root1, left1, result1))
+        let i3 ← lift (UScalar.cast .Usize i)
+        let s ← Slice.update first i3 rep
+        ok (cont (wire1, nodes1, s, keys1, root1, left1, result1))
       | core.result.Result.Err _ =>
         ok (done (result1, wire1, nodes1, first, keys1))
   else ok (done (result, wire, nodes, first, keys))
 
 /-- [simplicity_core::prune::share]: loop 0:
-    Source: 'crates/core/src/prune.rs', lines 227:4-245:5 -/
+    Source: 'crates/core/src/prune.rs', lines 226:4-238:5 -/
 @[rust_loop]
 def prune.share_loop
   (wire : Slice codec.WireNode) (count : Std.U32) (map : Slice Std.U32)
   (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
-  (first : Slice Std.U32) (keys : Slice prune.Key) (require_unique : Bool)
-  (root : Std.U32) (left : Std.U32)
-  (result : core.result.Result Std.U32 prune.PruneError) :
+  (first : Slice Std.U32) (keys : Slice prune.Key) (root : Std.U32)
+  (left : Std.U32) (result : core.result.Result Std.U32 prune.PruneError) :
   RustM ((core.result.Result Std.U32 prune.PruneError) × (Slice
     codec.WireNode) × (Slice node.Node) × (Slice Std.U32) × (Slice
     prune.Key))
   := do
   loop
-    (fun (wire1, nodes1, first1, keys1, require_unique1, root1, left1, result1)
-      => prune.share_loop.body count map roots wire1 nodes1 first1 keys1
-      require_unique1 root1 left1 result1)
-    (wire, nodes, first, keys, require_unique, root, left, result)
+    (fun (wire1, nodes1, first1, keys1, root1, left1, result1) =>
+      prune.share_loop.body count map roots wire1 nodes1 first1 keys1 root1
+      left1 result1)
+    (wire, nodes, first, keys, root, left, result)
 
 /-- [simplicity_core::prune::share]:
-    Source: 'crates/core/src/prune.rs', lines 214:0-247:1 -/
+    Source: 'crates/core/src/prune.rs', lines 214:0-240:1 -/
 @[reducible]
 def prune.share
   (wire : Slice codec.WireNode) (count : Std.U32) (map : Slice Std.U32)
   (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
-  (first : Slice Std.U32) (keys : Slice prune.Key) (require_unique : Bool) :
+  (first : Slice Std.U32) (keys : Slice prune.Key) :
   RustM ((core.result.Result Std.U32 prune.PruneError) × (Slice
     codec.WireNode) × (Slice node.Node) × (Slice Std.U32) × (Slice
     prune.Key))
   := do
-  prune.share_loop wire count map nodes roots first keys require_unique
-    prune.NONE count (core.result.Result.Err prune.PruneError.PruningFailed)
+  prune.share_loop wire count map nodes roots first keys prune.NONE count
+    (core.result.Result.Err prune.PruneError.PruningFailed)
 
 /-- [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Pending}::clone]:
-    Source: 'crates/core/src/prune.rs', lines 250:9-250:14
+    Source: 'crates/core/src/prune.rs', lines 243:9-243:14
     Visibility: public -/
 def prune.Pending.Insts.CoreCloneClone.clone
   (self : prune.Pending) : RustM prune.Pending := do
   ok self
 
 /-- Trait implementation: [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Pending}]
-    Source: 'crates/core/src/prune.rs', lines 250:9-250:14 -/
+    Source: 'crates/core/src/prune.rs', lines 243:9-243:14 -/
 @[reducible]
 impl_def prune.Pending.Insts.CoreCloneClone : core.clone.Clone prune.Pending
   := {
@@ -24932,21 +25401,21 @@ impl_def prune.Pending.Insts.CoreCloneClone : core.clone.Clone prune.Pending
 }
 
 /-- Trait implementation: [simplicity_core::prune::{impl core::marker::Copy for simplicity_core::prune::Pending}]
-    Source: 'crates/core/src/prune.rs', lines 250:16-250:20 -/
+    Source: 'crates/core/src/prune.rs', lines 243:16-243:20 -/
 @[reducible]
 def prune.Pending.Insts.CoreMarkerCopy : core.marker.Copy prune.Pending := {
   cloneCloneInst := prune.Pending.Insts.CoreCloneClone
 }
 
 /-- [simplicity_core::prune::EMPTY_PENDING]
-    Source: 'crates/core/src/prune.rs', lines 256:0-260:2
+    Source: 'crates/core/src/prune.rs', lines 249:0-253:2
     Visibility: public -/
 @[global_simps, irreducible]
 def prune.EMPTY_PENDING : prune.Pending :=
   { old := 0#u32, edge := 0#u32, record := codec.EMPTY_WIRE }
 
 /-- [simplicity_core::prune::digest]:
-    Source: 'crates/core/src/prune.rs', lines 262:0-281:1 -/
+    Source: 'crates/core/src/prune.rs', lines 255:0-274:1 -/
 def prune.digest
   (n : codec.WireNode) (i : Std.U32) (hidden : Slice (Array Std.U8 32#usize))
   (map : Slice Std.U32) (roots : Slice node.NodeRoots) :
@@ -24972,7 +25441,7 @@ def prune.digest
          ok (core.result.Result.Ok nr.cmr)
 
 /-- [simplicity_core::prune::hide]:
-    Source: 'crates/core/src/prune.rs', lines 283:0-318:1 -/
+    Source: 'crates/core/src/prune.rs', lines 276:0-311:1 -/
 def prune.hide
   (wire : Slice codec.WireNode) (map : Slice Std.U32) (mask : Slice Std.U8)
   (i : Std.U32) (edge : Std.U32) :
@@ -25033,7 +25502,7 @@ def prune.hide
                   ok (core.result.Result.Ok (i12 = 0#u8))
 
 /-- [simplicity_core::prune::commitment]:
-    Source: 'crates/core/src/prune.rs', lines 321:0-349:1 -/
+    Source: 'crates/core/src/prune.rs', lines 314:0-342:1 -/
 def prune.commitment
   (n : codec.WireNode) (original : Array Std.U8 32#usize)
   (cmrs : Slice (Array Std.U8 32#usize)) :
@@ -25081,7 +25550,7 @@ def prune.commitment
           | _ => ok (core.result.Result.Err prune.PruneError.PruningFailed)
 
 /-- [simplicity_core::prune::emit]:
-    Source: 'crates/core/src/prune.rs', lines 351:0-372:1 -/
+    Source: 'crates/core/src/prune.rs', lines 344:0-365:1 -/
 def prune.emit
   (out : Slice codec.WireNode) (cmrs : Slice (Array Std.U8 32#usize))
   (count : Std.U32) (n : codec.WireNode) (cmr : Array Std.U8 32#usize) :
@@ -25114,7 +25583,7 @@ def prune.emit
         ok (core.result.Result.Ok count, out1, cmrs1, count1)
 
 /-- [simplicity_core::prune::emit_hidden]:
-    Source: 'crates/core/src/prune.rs', lines 374:0-400:1 -/
+    Source: 'crates/core/src/prune.rs', lines 367:0-393:1 -/
 def prune.emit_hidden
   (keys : Slice prune.Key) (root : Std.U32) (out : Slice codec.WireNode)
   (cmrs : Slice (Array Std.U8 32#usize)) (count : Std.U32)
@@ -25136,7 +25605,7 @@ def prune.emit_hidden
   | core.result.Result.Err _ => ok (r, keys1, root1, out, cmrs, count)
 
 /-- [simplicity_core::prune::walk]:
-    Source: 'crates/core/src/prune.rs', lines 402:0-499:1 -/
+    Source: 'crates/core/src/prune.rs', lines 395:0-492:1 -/
 def prune.walk
   (wire : Slice codec.WireNode) (hidden : Slice (Array Std.U8 32#usize))
   (map : Slice Std.U32) (roots : Slice node.NodeRoots) (mask : Slice Std.U8)
@@ -25391,7 +25860,7 @@ def prune.walk
             cmrs, count)
 
 /-- [simplicity_core::prune::prune_wire_dag_into]: loop body 0:
-    Source: 'crates/core/src/prune.rs', lines 543:4-548:5
+    Source: 'crates/core/src/prune.rs', lines 536:4-541:5
     Visibility: public -/
 @[rust_loop_body]
 def prune.prune_wire_dag_into_loop0.body
@@ -25412,7 +25881,7 @@ def prune.prune_wire_dag_into_loop0.body
   else ok (done old_to_new)
 
 /-- [simplicity_core::prune::prune_wire_dag_into]: loop 0:
-    Source: 'crates/core/src/prune.rs', lines 543:4-548:5
+    Source: 'crates/core/src/prune.rs', lines 536:4-541:5
     Visibility: public -/
 @[rust_loop]
 def prune.prune_wire_dag_into_loop0
@@ -25423,7 +25892,7 @@ def prune.prune_wire_dag_into_loop0
     (old_to_new, left)
 
 /-- [simplicity_core::prune::prune_wire_dag_into]: loop body 1:
-    Source: 'crates/core/src/prune.rs', lines 555:4-567:5
+    Source: 'crates/core/src/prune.rs', lines 548:4-560:5
     Visibility: public -/
 @[rust_loop_body]
 def prune.prune_wire_dag_into_loop1.body
@@ -25463,7 +25932,7 @@ def prune.prune_wire_dag_into_loop1.body
       core.result.Result.Ok ()))
 
 /-- [simplicity_core::prune::prune_wire_dag_into]: loop 1:
-    Source: 'crates/core/src/prune.rs', lines 555:4-567:5
+    Source: 'crates/core/src/prune.rs', lines 548:4-560:5
     Visibility: public -/
 @[rust_loop]
 def prune.prune_wire_dag_into_loop1
@@ -25484,7 +25953,7 @@ def prune.prune_wire_dag_into_loop1
     (stack, old_to_new, keys, out, cmrs, sp, root, count, fuel)
 
 /-- [simplicity_core::prune::prune_wire_dag_into]:
-    Source: 'crates/core/src/prune.rs', lines 507:0-576:1
+    Source: 'crates/core/src/prune.rs', lines 500:0-569:1
     Visibility: public -/
 def prune.prune_wire_dag_into
   (wire : Slice codec.WireNode) (root_idx : Std.U32)
@@ -25555,7 +26024,7 @@ def prune.prune_wire_dag_into
                 cmrs1)
 
 /-- [simplicity_core::prune::empty_shape]: loop body 0:
-    Source: 'crates/core/src/prune.rs', lines 608:4-613:5 -/
+    Source: 'crates/core/src/prune.rs', lines 601:4-606:5 -/
 @[rust_loop_body]
 def prune.empty_shape_loop0.body
   (base : Std.U32) (stack : Slice Std.U32) (left : Std.U64) :
@@ -25576,7 +26045,7 @@ def prune.empty_shape_loop0.body
   else ok (done stack)
 
 /-- [simplicity_core::prune::empty_shape]: loop 0:
-    Source: 'crates/core/src/prune.rs', lines 608:4-613:5 -/
+    Source: 'crates/core/src/prune.rs', lines 601:4-606:5 -/
 @[rust_loop]
 def prune.empty_shape_loop0
   (stack : Slice Std.U32) (base : Std.U32) (left : Std.U64) :
@@ -25587,7 +26056,7 @@ def prune.empty_shape_loop0
     (stack, left)
 
 /-- [simplicity_core::prune::empty_shape]: loop body 1:
-    Source: 'crates/core/src/prune.rs', lines 619:4-696:5 -/
+    Source: 'crates/core/src/prune.rs', lines 612:4-689:5 -/
 @[rust_loop_body]
 def prune.empty_shape_loop1.body
   (old : Slice types.TyEntry) (new : Slice types.TyEntry) (base : Std.U32)
@@ -25824,7 +26293,7 @@ def prune.empty_shape_loop1.body
   else ok (done (core.result.Result.Err prune.PruneError.PruningFailed, stack))
 
 /-- [simplicity_core::prune::empty_shape]: loop 1:
-    Source: 'crates/core/src/prune.rs', lines 619:4-696:5 -/
+    Source: 'crates/core/src/prune.rs', lines 612:4-689:5 -/
 @[rust_loop]
 def prune.empty_shape_loop1
   (old : Slice types.TyEntry) (new : Slice types.TyEntry)
@@ -25840,7 +26309,7 @@ def prune.empty_shape_loop1
     (stack, dense, a, b, parent, steps)
 
 /-- [simplicity_core::prune::empty_shape]:
-    Source: 'crates/core/src/prune.rs', lines 584:0-698:1 -/
+    Source: 'crates/core/src/prune.rs', lines 577:0-691:1 -/
 def prune.empty_shape
   (old : Slice types.TyEntry) (start : Std.U32) (new : Slice types.TyEntry)
   (target : Std.U32) (stack : Slice Std.U32) (base : Std.U32) :
@@ -25882,7 +26351,7 @@ def prune.empty_shape
           target prune.NONE steps
 
 /-- [simplicity_core::prune::project]: loop body 0:
-    Source: 'crates/core/src/prune.rs', lines 729:4-819:5 -/
+    Source: 'crates/core/src/prune.rs', lines 722:4-812:5 -/
 @[rust_loop_body]
 def prune.project_loop.body
   (old : Slice types.TyEntry) (new : Slice types.TyEntry) (data : Slice Std.U8)
@@ -26209,7 +26678,7 @@ def prune.project_loop.body
       writer, out, stack))
 
 /-- [simplicity_core::prune::project]: loop 0:
-    Source: 'crates/core/src/prune.rs', lines 729:4-819:5 -/
+    Source: 'crates/core/src/prune.rs', lines 722:4-812:5 -/
 @[rust_loop]
 def prune.project_loop
   (old : Slice types.TyEntry) (new : Slice types.TyEntry) (padded : Bool)
@@ -26226,7 +26695,7 @@ def prune.project_loop
     (padded, reader, writer, out, stack, steps, sp, a, b)
 
 /-- [simplicity_core::prune::project]:
-    Source: 'crates/core/src/prune.rs', lines 702:0-821:1 -/
+    Source: 'crates/core/src/prune.rs', lines 695:0-814:1 -/
 def prune.project
   (old : Slice types.TyEntry) (old_ty : Std.U32) (new : Slice types.TyEntry)
   (new_ty : Std.U32) (padded : Bool) (reader : codec.BitReader)
@@ -26259,7 +26728,7 @@ def prune.project
         0#u32 old_ty new_ty
 
 /-- [simplicity_core::prune::project_witness_value_into]:
-    Source: 'crates/core/src/prune.rs', lines 828:0-842:1
+    Source: 'crates/core/src/prune.rs', lines 821:0-835:1
     Visibility: public -/
 def prune.project_witness_value_into
   (old : Slice types.TyEntry) (old_ty : Std.U32) (new : Slice types.TyEntry)
@@ -26271,7 +26740,7 @@ def prune.project_witness_value_into
   prune.project old old_ty new new_ty false reader compact writer out stack
 
 /-- [simplicity_core::prune::witnesses]: loop body 0:
-    Source: 'crates/core/src/prune.rs', lines 858:4-887:5 -/
+    Source: 'crates/core/src/prune.rs', lines 851:4-880:5 -/
 @[rust_loop_body]
 def prune.witnesses_loop.body
   (wire : Slice codec.WireNode) (count : Std.U32) (vars : Slice infer.Var)
@@ -26324,7 +26793,7 @@ def prune.witnesses_loop.body
   else ok (done (work, out, w, core.result.Result.Ok ()))
 
 /-- [simplicity_core::prune::witnesses]: loop 0:
-    Source: 'crates/core/src/prune.rs', lines 858:4-887:5 -/
+    Source: 'crates/core/src/prune.rs', lines 851:4-880:5 -/
 @[rust_loop]
 def prune.witnesses_loop
   (wire : Slice codec.WireNode) (count : Std.U32) (vars : Slice infer.Var)
@@ -26340,7 +26809,7 @@ def prune.witnesses_loop
     (work, out, w, left)
 
 /-- [simplicity_core::prune::witnesses]:
-    Source: 'crates/core/src/prune.rs', lines 844:0-895:1 -/
+    Source: 'crates/core/src/prune.rs', lines 837:0-888:1 -/
 def prune.witnesses
   (wire : Slice codec.WireNode) (count : Std.U32) (vars : Slice infer.Var)
   (old : Slice types.TyEntry) (nodes : Slice node.Node) (padded : Slice Std.U8)
@@ -26361,7 +26830,7 @@ def prune.witnesses
   | core.result.Result.Err e => ok (core.result.Result.Err e, work1, out1)
 
 /-- [simplicity_core::prune::fill]: loop body 0:
-    Source: 'crates/core/src/prune.rs', lines 899:4-904:5 -/
+    Source: 'crates/core/src/prune.rs', lines 892:4-897:5 -/
 @[rust_loop_body]
 def prune.fill_loop.body
   (value : Std.U8) (mask : Slice Std.U8) (left : Std.Usize) :
@@ -26378,7 +26847,7 @@ def prune.fill_loop.body
   else ok (done mask)
 
 /-- [simplicity_core::prune::fill]: loop 0:
-    Source: 'crates/core/src/prune.rs', lines 899:4-904:5 -/
+    Source: 'crates/core/src/prune.rs', lines 892:4-897:5 -/
 @[rust_loop]
 def prune.fill_loop
   (mask : Slice Std.U8) (value : Std.U8) (left : Std.Usize) :
@@ -26389,14 +26858,14 @@ def prune.fill_loop
     (mask, left)
 
 /-- [simplicity_core::prune::fill]:
-    Source: 'crates/core/src/prune.rs', lines 897:0-905:1 -/
+    Source: 'crates/core/src/prune.rs', lines 890:0-898:1 -/
 def prune.fill
   (mask : Slice Std.U8) (value : Std.U8) : RustM (Slice Std.U8) := do
   let left ← core.slice.Slice.len mask
   prune.fill_loop mask value left
 
 /-- [simplicity_core::prune::run]:
-    Source: 'crates/core/src/prune.rs', lines 907:0-930:1 -/
+    Source: 'crates/core/src/prune.rs', lines 900:0-923:1 -/
 def prune.run
   (len : infer.Lengths) (root : Std.U32) (tys : Slice types.TyEntry)
   (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
@@ -26419,7 +26888,7 @@ def prune.run
       writes1, calls1, mask2)
 
 /-- [simplicity_core::prune::bytes]:
-    Source: 'crates/core/src/prune.rs', lines 932:0-934:1 -/
+    Source: 'crates/core/src/prune.rs', lines 925:0-927:1 -/
 def prune.bytes (bits : Std.U64) : RustM Std.Usize := do
   let i ← bits >>> 3#u32
   let i1 ← lift (bits &&& 7#u64)
@@ -26428,14 +26897,14 @@ def prune.bytes (bits : Std.U64) : RustM Std.Usize := do
   ok (UScalar.cast .Usize i3)
 
 /-- [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Pruned}::clone]:
-    Source: 'crates/core/src/prune.rs', lines 937:9-937:14
+    Source: 'crates/core/src/prune.rs', lines 930:9-930:14
     Visibility: public -/
 def prune.Pruned.Insts.CoreCloneClone.clone
   (self : prune.Pruned) : RustM prune.Pruned := do
   ok self
 
 /-- Trait implementation: [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Pruned}]
-    Source: 'crates/core/src/prune.rs', lines 937:9-937:14 -/
+    Source: 'crates/core/src/prune.rs', lines 930:9-930:14 -/
 @[reducible]
 impl_def prune.Pruned.Insts.CoreCloneClone : core.clone.Clone prune.Pruned := {
   clone := prune.Pruned.Insts.CoreCloneClone.clone
@@ -26444,14 +26913,14 @@ impl_def prune.Pruned.Insts.CoreCloneClone : core.clone.Clone prune.Pruned := {
 }
 
 /-- Trait implementation: [simplicity_core::prune::{impl core::marker::Copy for simplicity_core::prune::Pruned}]
-    Source: 'crates/core/src/prune.rs', lines 937:16-937:20 -/
+    Source: 'crates/core/src/prune.rs', lines 930:16-930:20 -/
 @[reducible]
 def prune.Pruned.Insts.CoreMarkerCopy : core.marker.Copy prune.Pruned := {
   cloneCloneInst := prune.Pruned.Insts.CoreCloneClone
 }
 
 /-- [simplicity_core::prune::rebuild]:
-    Source: 'crates/core/src/prune.rs', lines 948:0-1007:1 -/
+    Source: 'crates/core/src/prune.rs', lines 941:0-1000:1 -/
 def prune.rebuild
   (wire : Slice codec.WireNode) (count : Std.U32)
   (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
@@ -26470,8 +26939,8 @@ def prune.rebuild
     (Slice codec.WireNode) × (Slice (Array Std.U8 32#usize)))
   := do
   let (r, vars1, work1, tree1, map1, tys1, tmrs1, nodes1, roots1, padded1) ←
-    infer.infer_and_build_arena wire count hidden program compact
-      codec.Mode.Redeem network vars work tree map tys tmrs nodes roots padded
+    infer.assemble wire count hidden program compact codec.Mode.Redeem network
+      vars work tree map tys tmrs nodes roots padded
   match r with
   | core.result.Result.Ok v =>
     let last ← core.num.Usize.wrapping_sub v.nodes 1#usize
@@ -26484,7 +26953,7 @@ def prune.rebuild
     else
       let expected ← Slice.index_usize roots1 last
       let (r1, wire1, nodes2, work2, keys1) ←
-        prune.share wire count map1 nodes1 roots1 work1 keys false
+        prune.share wire count map1 nodes1 roots1 work1 keys
       match r1 with
       | core.result.Result.Ok i1 =>
         let i2 ← lift (admission.VISIT_LEFT ||| admission.VISIT_RIGHT)
@@ -26509,7 +26978,7 @@ def prune.rebuild
       mask, out, cmrs)
 
 /-- [simplicity_core::prune::prune_core_program_into]:
-    Source: 'crates/core/src/prune.rs', lines 1018:0-1233:1
+    Source: 'crates/core/src/prune.rs', lines 1011:0-1234:1
     Visibility: public -/
 def prune.prune_core_program_into
   (program : Slice Std.U8) (compact : Slice Std.U8) (leading_zero : Bool)
@@ -26535,156 +27004,158 @@ def prune.prune_core_program_into
     prune.Pending) × (Slice codec.WireNode) × (Slice (Array Std.U8 32#usize))
     × (Slice types.TyEntry) × (Slice Std.U8) × (Slice Std.U8))
   := do
-  let (r, wire1, hidden1, vars1, work1, tree1, map1, tys1, tmrs1, nodes1,
-    roots1, padded1) ←
-    infer.decode_and_build_arena program compact codec.Mode.Redeem leading_zero
-      network wire hidden vars work tree map tys tmrs nodes roots padded
+  let (r, wire1, hidden1, map1) ←
+    infer.decode_for_assembly program codec.Mode.Redeem leading_zero network
+      wire hidden map
   match r with
-  | core.result.Result.Ok v =>
-    let last ← core.num.Usize.wrapping_sub v.nodes 1#usize
-    let i ← core.slice.Slice.len roots1
-    if last >= i
-    then
-      ok (core.result.Result.Err prune.PruneError.PruningFailed, wire1,
-        hidden1, vars1, work1, tree1, map1, tys1, tmrs1, nodes1, roots1,
-        padded1, cells, reads, writes, calls, mask, keys, stack, retained,
-        cmrs, fresh, program_out, witness_out)
-    else
-      let nr ← Slice.index_usize roots1 last
-      let (r1, wire2, nodes2, work2, keys1) ←
-        prune.share wire1 v.wire map1 nodes1 roots1 work1 keys false
-      match r1 with
-      | core.result.Result.Ok i1 =>
-        let i2 ← prune.index map1 i1
-        let (r2, cells1, reads1, writes1, calls1, mask1) ←
-          prune.run v i2 tys1 nodes2 roots1 padded1 program cells reads writes
-            calls fuel mask
+  | core.result.Result.Ok p =>
+    let (n, _) := p
+    let (r1, vars1, work1, tree1, map2, tys1, tmrs1, nodes1, roots1, padded1)
+      ←
+      infer.assemble wire1 n hidden1 program compact codec.Mode.Redeem network
+        vars work tree map1 tys tmrs nodes roots padded
+    match r1 with
+    | core.result.Result.Ok v =>
+      let last ← core.num.Usize.wrapping_sub v.nodes 1#usize
+      let i ← core.slice.Slice.len roots1
+      if last >= i
+      then
+        ok (core.result.Result.Err prune.PruneError.PruningFailed, wire1,
+          hidden1, vars1, work1, tree1, map2, tys1, tmrs1, nodes1, roots1,
+          padded1, cells, reads, writes, calls, mask, keys, stack, retained,
+          cmrs, fresh, program_out, witness_out)
+      else
+        let nr ← Slice.index_usize roots1 last
+        let (r2, wire2, nodes2, work2, keys1) ←
+          prune.share wire1 v.wire map2 nodes1 roots1 work1 keys
         match r2 with
-        | core.result.Result.Ok _ =>
-          let (r3, stack1, work3, keys2, retained1, cmrs1) ←
-            prune.prune_wire_dag_into wire2 i1 hidden1 map1 roots1 mask1 stack
-              work2 keys1 retained cmrs
+        | core.result.Result.Ok i1 =>
+          let i2 ← prune.index map2 i1
+          let (r3, cells1, reads1, writes1, calls1, mask1) ←
+            prune.run v i2 tys1 nodes2 roots1 padded1 program cells reads
+              writes calls fuel mask
           match r3 with
-          | core.result.Result.Ok n =>
-            let (r4, vars2, work4, tree2, fresh1, tmrs2) ←
-              infer.infer_types retained1 n vars1 work3 tree1 fresh tmrs1
+          | core.result.Result.Ok _ =>
+            let (r4, stack1, work3, keys2, retained1, cmrs1) ←
+              prune.prune_wire_dag_into wire2 i1 hidden1 map2 roots1 mask1
+                stack work2 keys1 retained cmrs
             match r4 with
-            | core.result.Result.Ok _ =>
-              let (r5, work5, witness_out1) ←
-                prune.witnesses retained1 n vars2 tys1 nodes2 padded1 fresh1
-                  work4 witness_out
+            | core.result.Result.Ok n1 =>
+              let (r5, vars2, work4, tree2, fresh1, tmrs2) ←
+                infer.infer_types retained1 n1 vars1 work3 tree1 fresh tmrs1
               match r5 with
-              | core.result.Result.Ok n1 =>
-                let size ← prune.bytes n1
-                let i3 ← core.slice.Slice.len witness_out1
-                if size > i3
-                then
-                  ok (core.result.Result.Err prune.PruneError.Workspace, wire2,
-                    hidden1, vars2, work5, tree2, map1, tys1, tmrs2, nodes2,
-                    roots1, padded1, cells1, reads1, writes1, calls1, mask1,
-                    keys2, stack1, retained1, cmrs1, fresh1, program_out,
-                    witness_out1)
-                else
-                  let s ←
-                    core.Slice.Insts.CoreOpsIndexIndex.index
-                      (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
-                      Std.U8) witness_out1 { «end» := size }
-                  let (r6, retained2, vars3, work6, tree3, map2, fresh2, tmrs3,
-                    nodes3, roots2, padded2, keys3, stack2, mask2, wire3,
-                    hidden2) ←
-                    prune.rebuild retained1 n cmrs1 program s network vars2
-                      work5 tree2 map1 fresh1 tmrs2 nodes2 roots1 padded1 keys2
-                      stack1 mask1 wire2 hidden1
-                  match r6 with
-                  | core.result.Result.Ok v1 =>
-                    let (n2, expected) := v1
-                    let i4 ← prune.difference expected.cmr nr.cmr
-                    if i4 != 256#u32
-                    then
-                      ok (core.result.Result.Err
-                        prune.PruneError.PruningFailed, wire3, hidden2, vars3,
-                        work6, tree3, map2, tys1, tmrs3, nodes3, roots2,
-                        padded2, cells1, reads1, writes1, calls1, mask2, keys3,
-                        stack2, retained2, cmrs1, fresh2, program_out,
-                        witness_out1)
-                    else
-                      let (r7, vars4, work7, tree4, tys2, tmrs4) ←
-                        infer.infer_types wire3 n2 vars3 work6 tree3 tys1 tmrs3
-                      match r7 with
-                      | core.result.Result.Ok _ =>
-                        let (r8, work8, witness_out2) ←
-                          prune.witnesses wire3 n2 vars4 fresh2 nodes3 padded2
-                            tys2 work7 witness_out1
+              | core.result.Result.Ok _ =>
+                let (r6, work5, witness_out1) ←
+                  prune.witnesses retained1 n1 vars2 tys1 nodes2 padded1 fresh1
+                    work4 witness_out
+                match r6 with
+                | core.result.Result.Ok n2 =>
+                  let size ← prune.bytes n2
+                  let i3 ← core.slice.Slice.len witness_out1
+                  if size > i3
+                  then
+                    ok (core.result.Result.Err prune.PruneError.Workspace,
+                      wire2, hidden1, vars2, work5, tree2, map2, tys1, tmrs2,
+                      nodes2, roots1, padded1, cells1, reads1, writes1, calls1,
+                      mask1, keys2, stack1, retained1, cmrs1, fresh1,
+                      program_out, witness_out1)
+                  else
+                    let s ←
+                      core.Slice.Insts.CoreOpsIndexIndex.index
+                        (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+                        Std.U8) witness_out1 { «end» := size }
+                    let (r7, retained2, vars3, work6, tree3, map3, fresh2,
+                      tmrs3, nodes3, roots2, padded2, keys3, stack2, mask2,
+                      wire3, hidden2) ←
+                      prune.rebuild retained1 n1 cmrs1 program s network vars2
+                        work5 tree2 map2 fresh1 tmrs2 nodes2 roots1 padded1
+                        keys2 stack1 mask1 wire2 hidden1
+                    match r7 with
+                    | core.result.Result.Ok v1 =>
+                      let (n3, expected) := v1
+                      let i4 ← prune.difference expected.cmr nr.cmr
+                      if i4 != 256#u32
+                      then
+                        ok (core.result.Result.Err
+                          prune.PruneError.PruningFailed, wire3, hidden2,
+                          vars3, work6, tree3, map3, tys1, tmrs3, nodes3,
+                          roots2, padded2, cells1, reads1, writes1, calls1,
+                          mask2, keys3, stack2, retained2, cmrs1, fresh2,
+                          program_out, witness_out1)
+                      else
+                        let (r8, vars4, work7, tree4, tys2, tmrs4) ←
+                          infer.infer_types wire3 n3 vars3 work6 tree3 tys1
+                            tmrs3
                         match r8 with
-                        | core.result.Result.Ok v2 =>
-                          let i5 ← lift (UScalar.cast .Usize n2)
-                          let i6 ← core.slice.Slice.len wire3
-                          if i5 > i6
-                          then
-                            ok (core.result.Result.Err
-                              prune.PruneError.Workspace, wire3, hidden2,
-                              vars4, work8, tree4, map2, tys2, tmrs4, nodes3,
-                              roots2, padded2, cells1, reads1, writes1, calls1,
-                              mask2, keys3, stack2, retained2, cmrs1, fresh2,
-                              program_out, witness_out2)
-                          else
-                            let i7 ← lift (UScalar.cast .Usize n2)
-                            let s1 ←
-                              core.Slice.Insts.CoreOpsIndexIndex.index
-                                (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
-                                codec.WireNode) wire3 { «end» := i7 }
-                            let (r9, work9, program_out1) ←
-                              codec.encode_wire_dag s1 hidden2 program
-                                codec.Mode.Redeem leading_zero work8
-                                program_out
-                            match r9 with
-                            | core.result.Result.Ok v3 =>
-                              let p ← prune.bytes v3
-                              let w ← prune.bytes v2
-                              let i8 ← core.slice.Slice.len program_out1
-                              if p > i8
-                              then
-                                ok (core.result.Result.Err
-                                  prune.PruneError.Workspace, wire3, hidden2,
-                                  vars4, work9, tree4, map2, tys2, tmrs4,
-                                  nodes3, roots2, padded2, cells1, reads1,
-                                  writes1, calls1, mask2, keys3, stack2,
-                                  retained2, cmrs1, fresh2, program_out1,
-                                  witness_out2)
-                              else
-                                let i9 ← core.slice.Slice.len witness_out2
-                                if w > i9
+                        | core.result.Result.Ok _ =>
+                          let (r9, work8, witness_out2) ←
+                            prune.witnesses wire3 n3 vars4 fresh2 nodes3
+                              padded2 tys2 work7 witness_out1
+                          match r9 with
+                          | core.result.Result.Ok v2 =>
+                            let i5 ← lift (UScalar.cast .Usize n3)
+                            let i6 ← core.slice.Slice.len wire3
+                            if i5 > i6
+                            then
+                              ok (core.result.Result.Err
+                                prune.PruneError.Workspace, wire3, hidden2,
+                                vars4, work8, tree4, map3, tys2, tmrs4, nodes3,
+                                roots2, padded2, cells1, reads1, writes1,
+                                calls1, mask2, keys3, stack2, retained2, cmrs1,
+                                fresh2, program_out, witness_out2)
+                            else
+                              let i7 ← lift (UScalar.cast .Usize n3)
+                              let s1 ←
+                                core.Slice.Insts.CoreOpsIndexIndex.index
+                                  (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+                                  codec.WireNode) wire3 { «end» := i7 }
+                              let (r10, work9, program_out1) ←
+                                codec.encode_wire_dag s1 hidden2 program
+                                  codec.Mode.Redeem leading_zero work8
+                                  program_out
+                              match r10 with
+                              | core.result.Result.Ok v3 =>
+                                let p1 ← prune.bytes v3
+                                let w ← prune.bytes v2
+                                let i8 ← core.slice.Slice.len program_out1
+                                if p1 > i8
                                 then
                                   ok (core.result.Result.Err
                                     prune.PruneError.Workspace, wire3, hidden2,
-                                    vars4, work9, tree4, map2, tys2, tmrs4,
+                                    vars4, work9, tree4, map3, tys2, tmrs4,
                                     nodes3, roots2, padded2, cells1, reads1,
                                     writes1, calls1, mask2, keys3, stack2,
                                     retained2, cmrs1, fresh2, program_out1,
                                     witness_out2)
                                 else
-                                  let encoded ←
-                                    core.Slice.Insts.CoreOpsIndexIndex.index
-                                      (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
-                                      Std.U8) program_out1 { «end» := p }
-                                  let s2 ←
-                                    core.Slice.Insts.CoreOpsIndexIndex.index
-                                      (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
-                                      Std.U8) witness_out2 { «end» := w }
-                                  let (r10, wire4, hidden3, vars5, work10,
-                                    tree5, map3, tys3, tmrs5, nodes4, roots3,
-                                    padded3) ←
-                                    infer.decode_and_build_arena encoded s2
-                                      codec.Mode.Redeem leading_zero network
-                                      wire3 hidden2 vars4 work9 tree4 map2 tys2
-                                      tmrs4 nodes3 roots2 padded2
-                                  match r10 with
-                                  | core.result.Result.Ok v4 =>
-                                    let (r11, wire5, nodes5, work11, keys4) ←
-                                      prune.share wire4 v4.wire map3 nodes4
-                                        roots3 work10 keys3 true
+                                  let i9 ← core.slice.Slice.len witness_out2
+                                  if w > i9
+                                  then
+                                    ok (core.result.Result.Err
+                                      prune.PruneError.Workspace, wire3,
+                                      hidden2, vars4, work9, tree4, map3, tys2,
+                                      tmrs4, nodes3, roots2, padded2, cells1,
+                                      reads1, writes1, calls1, mask2, keys3,
+                                      stack2, retained2, cmrs1, fresh2,
+                                      program_out1, witness_out2)
+                                  else
+                                    let encoded ←
+                                      core.Slice.Insts.CoreOpsIndexIndex.index
+                                        (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+                                        Std.U8) program_out1 { «end» := p1 }
+                                    let s2 ←
+                                      core.Slice.Insts.CoreOpsIndexIndex.index
+                                        (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+                                        Std.U8) witness_out2 { «end» := w }
+                                    let (r11, wire4, hidden3, vars5, work10,
+                                      tree5, map4, tys3, tmrs5, nodes4, roots3,
+                                      padded3) ←
+                                      infer.decode_and_build_arena encoded s2
+                                        codec.Mode.Redeem leading_zero network
+                                        wire3 hidden2 vars4 work9 tree4 map3
+                                        tys2 tmrs4 nodes3 roots2 padded2
                                     match r11 with
-                                    | core.result.Result.Ok _ =>
+                                    | core.result.Result.Ok v4 =>
                                       let i10 ←
                                         core.num.Usize.wrapping_sub v4.nodes
                                           1#usize
@@ -26693,10 +27164,10 @@ def prune.prune_core_program_into
                                       then
                                         ok (core.result.Result.Err
                                           prune.PruneError.PruningFailed,
-                                          wire5, hidden3, vars5, work11, tree5,
-                                          map3, tys3, tmrs5, nodes5, roots3,
+                                          wire4, hidden3, vars5, work10, tree5,
+                                          map4, tys3, tmrs5, nodes4, roots3,
                                           padded3, cells1, reads1, writes1,
-                                          calls1, mask2, keys4, stack2,
+                                          calls1, mask2, keys3, stack2,
                                           retained2, cmrs1, fresh2,
                                           program_out1, witness_out2)
                                       else
@@ -26708,10 +27179,10 @@ def prune.prune_core_program_into
                                         then
                                           ok (core.result.Result.Err
                                             prune.PruneError.PruningFailed,
-                                            wire5, hidden3, vars5, work11,
-                                            tree5, map3, tys3, tmrs5, nodes5,
+                                            wire4, hidden3, vars5, work10,
+                                            tree5, map4, tys3, tmrs5, nodes4,
                                             roots3, padded3, cells1, reads1,
-                                            writes1, calls1, mask2, keys4,
+                                            writes1, calls1, mask2, keys3,
                                             stack2, retained2, cmrs1, fresh2,
                                             program_out1, witness_out2)
                                         else
@@ -26722,10 +27193,10 @@ def prune.prune_core_program_into
                                           then
                                             ok (core.result.Result.Err
                                               prune.PruneError.PruningFailed,
-                                              wire5, hidden3, vars5, work11,
-                                              tree5, map3, tys3, tmrs5, nodes5,
+                                              wire4, hidden3, vars5, work10,
+                                              tree5, map4, tys3, tmrs5, nodes4,
                                               roots3, padded3, cells1, reads1,
-                                              writes1, calls1, mask2, keys4,
+                                              writes1, calls1, mask2, keys3,
                                               stack2, retained2, cmrs1, fresh2,
                                               program_out1, witness_out2)
                                           else
@@ -26733,14 +27204,14 @@ def prune.prune_core_program_into
                                               lift (UScalar.cast .U32 i10)
                                             let (r12, cells2, reads2, writes2,
                                               calls2, mask3) ←
-                                              prune.run v4 i14 tys3 nodes5
+                                              prune.run v4 i14 tys3 nodes4
                                                 roots3 padded3 encoded cells1
                                                 reads1 writes1 calls1 fuel
                                                 mask2
                                             match r12 with
                                             | core.result.Result.Ok _ =>
                                               let r13 ←
-                                                admission.check_coverage nodes5
+                                                admission.check_coverage nodes4
                                                   v4.nodes mask3
                                               match r13 with
                                               | core.result.Result.Ok _ =>
@@ -26750,104 +27221,106 @@ def prune.prune_core_program_into
                                                     witness_bits := v2,
                                                     decoded := v4,
                                                     roots := actual
-                                                  }, wire5, hidden3, vars5,
-                                                  work11, tree5, map3, tys3,
-                                                  tmrs5, nodes5, roots3,
+                                                  }, wire4, hidden3, vars5,
+                                                  work10, tree5, map4, tys3,
+                                                  tmrs5, nodes4, roots3,
                                                   padded3, cells2, reads2,
                                                   writes2, calls2, mask3,
-                                                  keys4, stack2, retained2,
+                                                  keys3, stack2, retained2,
                                                   cmrs1, fresh2, program_out1,
                                                   witness_out2)
                                               | core.result.Result.Err _ =>
                                                 ok (core.result.Result.Err
                                                   prune.PruneError.PruningFailed,
-                                                  wire5, hidden3, vars5,
-                                                  work11, tree5, map3, tys3,
-                                                  tmrs5, nodes5, roots3,
+                                                  wire4, hidden3, vars5,
+                                                  work10, tree5, map4, tys3,
+                                                  tmrs5, nodes4, roots3,
                                                   padded3, cells2, reads2,
                                                   writes2, calls2, mask3,
-                                                  keys4, stack2, retained2,
+                                                  keys3, stack2, retained2,
                                                   cmrs1, fresh2, program_out1,
                                                   witness_out2)
                                             | core.result.Result.Err _ =>
                                               ok (core.result.Result.Err
                                                 prune.PruneError.PruningFailed,
-                                                wire5, hidden3, vars5, work11,
-                                                tree5, map3, tys3, tmrs5,
-                                                nodes5, roots3, padded3,
+                                                wire4, hidden3, vars5, work10,
+                                                tree5, map4, tys3, tmrs5,
+                                                nodes4, roots3, padded3,
                                                 cells2, reads2, writes2,
-                                                calls2, mask3, keys4, stack2,
+                                                calls2, mask3, keys3, stack2,
                                                 retained2, cmrs1, fresh2,
                                                 program_out1, witness_out2)
-                                    | core.result.Result.Err e =>
-                                      ok (core.result.Result.Err e, wire5,
-                                        hidden3, vars5, work11, tree5, map3,
-                                        tys3, tmrs5, nodes5, roots3, padded3,
+                                    | core.result.Result.Err _ =>
+                                      ok (core.result.Result.Err
+                                        prune.PruneError.PruningFailed, wire4,
+                                        hidden3, vars5, work10, tree5, map4,
+                                        tys3, tmrs5, nodes4, roots3, padded3,
                                         cells1, reads1, writes1, calls1, mask2,
-                                        keys4, stack2, retained2, cmrs1,
+                                        keys3, stack2, retained2, cmrs1,
                                         fresh2, program_out1, witness_out2)
-                                  | core.result.Result.Err _ =>
-                                    ok (core.result.Result.Err
-                                      prune.PruneError.PruningFailed, wire4,
-                                      hidden3, vars5, work10, tree5, map3,
-                                      tys3, tmrs5, nodes4, roots3, padded3,
-                                      cells1, reads1, writes1, calls1, mask2,
-                                      keys3, stack2, retained2, cmrs1, fresh2,
-                                      program_out1, witness_out2)
-                            | core.result.Result.Err _ =>
-                              ok (core.result.Result.Err
-                                prune.PruneError.Workspace, wire3, hidden2,
-                                vars4, work9, tree4, map2, tys2, tmrs4, nodes3,
-                                roots2, padded2, cells1, reads1, writes1,
-                                calls1, mask2, keys3, stack2, retained2, cmrs1,
-                                fresh2, program_out1, witness_out2)
+                              | core.result.Result.Err _ =>
+                                ok (core.result.Result.Err
+                                  prune.PruneError.Workspace, wire3, hidden2,
+                                  vars4, work9, tree4, map3, tys2, tmrs4,
+                                  nodes3, roots2, padded2, cells1, reads1,
+                                  writes1, calls1, mask2, keys3, stack2,
+                                  retained2, cmrs1, fresh2, program_out1,
+                                  witness_out2)
+                          | core.result.Result.Err e =>
+                            ok (core.result.Result.Err e, wire3, hidden2,
+                              vars4, work8, tree4, map3, tys2, tmrs4, nodes3,
+                              roots2, padded2, cells1, reads1, writes1, calls1,
+                              mask2, keys3, stack2, retained2, cmrs1, fresh2,
+                              program_out, witness_out2)
                         | core.result.Result.Err e =>
-                          ok (core.result.Result.Err e, wire3, hidden2, vars4,
-                            work8, tree4, map2, tys2, tmrs4, nodes3, roots2,
-                            padded2, cells1, reads1, writes1, calls1, mask2,
-                            keys3, stack2, retained2, cmrs1, fresh2,
-                            program_out, witness_out2)
-                      | core.result.Result.Err e =>
-                        ok (core.result.Result.Err (prune.PruneError.Inference
-                          e), wire3, hidden2, vars4, work7, tree4, map2, tys2,
-                          tmrs4, nodes3, roots2, padded2, cells1, reads1,
-                          writes1, calls1, mask2, keys3, stack2, retained2,
-                          cmrs1, fresh2, program_out, witness_out1)
-                  | core.result.Result.Err e =>
-                    ok (core.result.Result.Err e, wire3, hidden2, vars3, work6,
-                      tree3, map2, tys1, tmrs3, nodes3, roots2, padded2,
-                      cells1, reads1, writes1, calls1, mask2, keys3, stack2,
-                      retained2, cmrs1, fresh2, program_out, witness_out1)
+                          ok (core.result.Result.Err
+                            (prune.PruneError.Inference e), wire3, hidden2,
+                            vars4, work7, tree4, map3, tys2, tmrs4, nodes3,
+                            roots2, padded2, cells1, reads1, writes1, calls1,
+                            mask2, keys3, stack2, retained2, cmrs1, fresh2,
+                            program_out, witness_out1)
+                    | core.result.Result.Err e =>
+                      ok (core.result.Result.Err e, wire3, hidden2, vars3,
+                        work6, tree3, map3, tys1, tmrs3, nodes3, roots2,
+                        padded2, cells1, reads1, writes1, calls1, mask2, keys3,
+                        stack2, retained2, cmrs1, fresh2, program_out,
+                        witness_out1)
+                | core.result.Result.Err e =>
+                  ok (core.result.Result.Err e, wire2, hidden1, vars2, work5,
+                    tree2, map2, tys1, tmrs2, nodes2, roots1, padded1, cells1,
+                    reads1, writes1, calls1, mask1, keys2, stack1, retained1,
+                    cmrs1, fresh1, program_out, witness_out1)
               | core.result.Result.Err e =>
-                ok (core.result.Result.Err e, wire2, hidden1, vars2, work5,
-                  tree2, map1, tys1, tmrs2, nodes2, roots1, padded1, cells1,
-                  reads1, writes1, calls1, mask1, keys2, stack1, retained1,
-                  cmrs1, fresh1, program_out, witness_out1)
+                ok (core.result.Result.Err (prune.PruneError.Inference e),
+                  wire2, hidden1, vars2, work4, tree2, map2, tys1, tmrs2,
+                  nodes2, roots1, padded1, cells1, reads1, writes1, calls1,
+                  mask1, keys2, stack1, retained1, cmrs1, fresh1, program_out,
+                  witness_out)
             | core.result.Result.Err e =>
-              ok (core.result.Result.Err (prune.PruneError.Inference e), wire2,
-                hidden1, vars2, work4, tree2, map1, tys1, tmrs2, nodes2,
-                roots1, padded1, cells1, reads1, writes1, calls1, mask1, keys2,
-                stack1, retained1, cmrs1, fresh1, program_out, witness_out)
+              ok (core.result.Result.Err e, wire2, hidden1, vars1, work3,
+                tree1, map2, tys1, tmrs1, nodes2, roots1, padded1, cells1,
+                reads1, writes1, calls1, mask1, keys2, stack1, retained1,
+                cmrs1, fresh, program_out, witness_out)
           | core.result.Result.Err e =>
-            ok (core.result.Result.Err e, wire2, hidden1, vars1, work3, tree1,
-              map1, tys1, tmrs1, nodes2, roots1, padded1, cells1, reads1,
-              writes1, calls1, mask1, keys2, stack1, retained1, cmrs1, fresh,
+            ok (core.result.Result.Err e, wire2, hidden1, vars1, work2, tree1,
+              map2, tys1, tmrs1, nodes2, roots1, padded1, cells1, reads1,
+              writes1, calls1, mask1, keys1, stack, retained, cmrs, fresh,
               program_out, witness_out)
         | core.result.Result.Err e =>
           ok (core.result.Result.Err e, wire2, hidden1, vars1, work2, tree1,
-            map1, tys1, tmrs1, nodes2, roots1, padded1, cells1, reads1,
-            writes1, calls1, mask1, keys1, stack, retained, cmrs, fresh,
-            program_out, witness_out)
-      | core.result.Result.Err e =>
-        ok (core.result.Result.Err e, wire2, hidden1, vars1, work2, tree1,
-          map1, tys1, tmrs1, nodes2, roots1, padded1, cells, reads, writes,
-          calls, mask, keys1, stack, retained, cmrs, fresh, program_out,
-          witness_out)
+            map2, tys1, tmrs1, nodes2, roots1, padded1, cells, reads, writes,
+            calls, mask, keys1, stack, retained, cmrs, fresh, program_out,
+            witness_out)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err (prune.PruneError.Inference e), wire1,
+        hidden1, vars1, work1, tree1, map2, tys1, tmrs1, nodes1, roots1,
+        padded1, cells, reads, writes, calls, mask, keys, stack, retained,
+        cmrs, fresh, program_out, witness_out)
   | core.result.Result.Err e =>
-    ok (core.result.Result.Err (prune.PruneError.Inference e), wire1, hidden1,
-      vars1, work1, tree1, map1, tys1, tmrs1, nodes1, roots1, padded1, cells,
-      reads, writes, calls, mask, keys, stack, retained, cmrs, fresh,
-      program_out, witness_out)
+    ok (core.result.Result.Err (prune.PruneError.Inference
+      (infer.InferError.Program e)), wire1, hidden1, vars, work, tree, map1,
+      tys, tmrs, nodes, roots, padded, cells, reads, writes, calls, mask, keys,
+      stack, retained, cmrs, fresh, program_out, witness_out)
 
 /-- [simplicity_core::sha256::bytes_to_state]: loop body 0:
     Source: 'crates/core/src/sha256.rs', lines 159:4-163:5

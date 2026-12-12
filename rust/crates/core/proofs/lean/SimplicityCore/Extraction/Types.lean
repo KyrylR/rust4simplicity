@@ -416,7 +416,7 @@ inductive node.NodeError where
 | CapacityExceeded : node.NodeError
 
 /-- [simplicity_core::infer::InferError]
-    Source: 'crates/core/src/infer.rs', lines 22:0-31:1
+    Source: 'crates/core/src/infer.rs', lines 22:0-32:1
     Visibility: public -/
 @[discriminant isize]
 inductive infer.InferError where
@@ -424,13 +424,14 @@ inductive infer.InferError where
 | Mismatch : infer.InferError
 | Occurs : infer.InferError
 | NotProgram : infer.InferError
+| SharingNotMaximal : infer.InferError
 | Program : codec.CodecError → infer.InferError
 | Witness : codec.CodecError → infer.InferError
 | «Type» : types.TyError → infer.InferError
 | Node : node.NodeError → infer.InferError
 
 /-- [simplicity_core::infer::Var]
-    Source: 'crates/core/src/infer.rs', lines 43:0-50:1
+    Source: 'crates/core/src/infer.rs', lines 44:0-51:1
     Visibility: public -/
 structure infer.Var where
   parent : Std.U32
@@ -452,7 +453,7 @@ inductive jets.catalog.TyShape where
 | Sum : Std.U16 → Std.U16 → jets.catalog.TyShape
 
 /-- [simplicity_core::infer::Branch]
-    Source: 'crates/core/src/infer.rs', lines 406:0-410:1
+    Source: 'crates/core/src/infer.rs', lines 407:0-411:1
     Visibility: public -/
 structure infer.Branch where
   bit : Std.U32
@@ -460,7 +461,7 @@ structure infer.Branch where
   one : Std.U32
 
 /-- [simplicity_core::infer::Lengths]
-    Source: 'crates/core/src/infer.rs', lines 817:0-822:1
+    Source: 'crates/core/src/infer.rs', lines 818:0-823:1
     Visibility: public -/
 structure infer.Lengths where
   wire : Std.U32
@@ -489,7 +490,7 @@ structure prune.Key where
   one : Std.U32
 
 /-- [simplicity_core::prune::Pending]
-    Source: 'crates/core/src/prune.rs', lines 251:0-255:1
+    Source: 'crates/core/src/prune.rs', lines 244:0-248:1
     Visibility: public -/
 structure prune.Pending where
   old : Std.U32
@@ -497,7 +498,7 @@ structure prune.Pending where
   record : codec.WireNode
 
 /-- [simplicity_core::prune::Pruned]
-    Source: 'crates/core/src/prune.rs', lines 939:0-944:1
+    Source: 'crates/core/src/prune.rs', lines 932:0-937:1
     Visibility: public -/
 structure prune.Pruned where
   program_bits : Std.U64

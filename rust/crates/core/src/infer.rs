@@ -24,6 +24,7 @@ pub enum InferError {
     Mismatch,
     Occurs,
     NotProgram,
+    SharingNotMaximal,
     Program(CodecError),
     Witness(CodecError),
     Type(TyError),
@@ -821,8 +822,197 @@ pub struct Lengths {
     pub witness_bits: u32,
 }
 
+/// Write one identity per wire record in the decoded prefix. Hidden
+/// records have no live node and use their own hash domain.
+pub fn collect_wire_identities_into(
+    wire: &[WireNode],
+    count: u32,
+    hidden: &[[u8; 32]],
+    wire_to_live: &[u32],
+    roots: &[NodeRoots],
+    identities: &mut [[u8; 32]],
+) -> Result<(), InferError> {
+    let mut left = count as usize;
+    let mut status = Ok(());
+    while left > 0 {
+        left -= 1;
+        if left >= wire.len() {
+            status = Err(InferError::Workspace);
+            break;
+        }
+        if left >= identities.len() {
+            status = Err(InferError::Workspace);
+            break;
+        }
+        let n = wire[left];
+        identities[left] = if n.tag == codec::HIDDEN {
+            let j = n.left as usize;
+            if j >= hidden.len() {
+                status = Err(InferError::Workspace);
+                break;
+            }
+            crate::merkle::hidden_identity_hash(hidden[j])
+        } else {
+            if left >= wire_to_live.len() {
+                status = Err(InferError::Workspace);
+                break;
+            }
+            let j = wire_to_live[left] as usize;
+            if j >= roots.len() {
+                status = Err(InferError::Workspace);
+                break;
+            }
+            roots[j].ihr
+        };
+    }
+    status
+}
+
+// Count directly from the identity table. Scatter backwards from
+// exclusive bucket ends to preserve the order of equal digits.
+fn radix_pass(
+    identities: &[[u8; 32]],
+    input: &[u32],
+    output: &mut [u32],
+    byte: u32,
+) -> Result<(), InferError> {
+    let b = (byte & 31) as usize;
+    let mut ends = [0u32; 256];
+    let mut left = identities.len();
+    while left > 0 {
+        left -= 1;
+        if left < identities.len() {
+            let k = identities[left][b] as usize;
+            ends[k] = ends[k].wrapping_add(1);
+        }
+    }
+    let mut buckets = 256u32;
+    let mut sum = 0u32;
+    while buckets > 0 {
+        buckets -= 1;
+        let k = (255u32.wrapping_sub(buckets) & 255) as usize;
+        sum = sum.wrapping_add(ends[k]);
+        ends[k] = sum;
+    }
+    let mut rest = identities.len();
+    let mut status = Ok(());
+    while rest > 0 {
+        rest -= 1;
+        if rest >= input.len() {
+            status = Err(InferError::Workspace);
+            break;
+        }
+        let i = input[rest] as usize;
+        if i >= identities.len() {
+            status = Err(InferError::Workspace);
+            break;
+        }
+        let k = identities[i][b] as usize;
+        let pos = ends[k].wrapping_sub(1);
+        ends[k] = pos;
+        if pos as usize >= output.len() {
+            status = Err(InferError::Workspace);
+            break;
+        }
+        output[pos as usize] = i as u32;
+    }
+    status
+}
+
+/// Reject repeated identities in an exact wire prefix. Each scratch
+/// slice needs one index per record. Stable LSD passes leave the sorted
+/// permutation in `order_a` without moving the digests.
+pub fn check_maximal_sharing_into(
+    identities: &[[u8; 32]],
+    order_a: &mut [u32],
+    order_b: &mut [u32],
+) -> Result<(), InferError> {
+    if identities.len() > codec::DAG_LEN_MAX as usize {
+        return Err(InferError::Program(CodecError::Range));
+    }
+    let mut left = identities.len();
+    let mut status = Ok(());
+    while left > 0 {
+        left -= 1;
+        if left >= order_a.len() {
+            status = Err(InferError::Workspace);
+            break;
+        }
+        order_a[left] = left as u32;
+    }
+    if let Err(e) = status {
+        return Err(e);
+    }
+    let mut pairs = 16u32;
+    while pairs > 0 {
+        pairs -= 1;
+        let b = pairs.wrapping_mul(2);
+        status = radix_pass(identities, order_a, order_b, b.wrapping_add(1));
+        if let Err(_) = status {
+            break;
+        }
+        status = radix_pass(identities, order_b, order_a, b);
+        if let Err(_) = status {
+            break;
+        }
+    }
+    if let Err(e) = status {
+        return Err(e);
+    }
+    let mut rest = identities.len();
+    let mut previous = None;
+    while rest > 0 {
+        rest -= 1;
+        if rest >= order_a.len() {
+            status = Err(InferError::Workspace);
+            break;
+        }
+        let i = order_a[rest] as usize;
+        if i >= identities.len() {
+            status = Err(InferError::Workspace);
+            break;
+        }
+        let current = identities[i];
+        if let Some(last) = previous
+            && current == last
+        {
+            status = Err(InferError::SharingNotMaximal);
+            break;
+        }
+        previous = Some(current);
+    }
+    status
+}
+
+fn check_wire_sharing(
+    wire: &[WireNode],
+    count: u32,
+    hidden: &[[u8; 32]],
+    map: &[u32],
+    roots: &[NodeRoots],
+    scratch: &mut [[u8; 32]],
+    work: &mut [u32],
+) -> Result<(), InferError> {
+    let n = count as usize;
+    if n > scratch.len() {
+        return Err(InferError::Workspace);
+    }
+    if n > work.len() {
+        return Err(InferError::Workspace);
+    }
+    let (identities, _) = scratch.split_at_mut(n);
+    if let Err(e) = collect_wire_identities_into(wire, count, hidden, map, roots, identities) {
+        return Err(e);
+    }
+    let (a, b) = work.split_at_mut(n);
+    check_maximal_sharing_into(identities, a, b)
+}
+
 /// Build the live prefix from decoded records. Redeem requires a Unit to
-/// Unit root. Expressions can have other arrows and contain fail entropy.
+/// Unit root and maximal sharing after witness decoding. Expressions
+/// can have other arrows, repeated identities and fail entropy.
+/// Redeem reuses two work words and one unused TMR slot per record.
+/// The conservative bounds in [infer_types] include this scratch.
 /// Map, nodes and roots need at most count rows each. Hidden map entries
 /// are u32::MAX. The last live entry is the root.
 ///
@@ -831,6 +1021,58 @@ pub struct Lengths {
 /// Core ID order and use its matching costs in compute_bounds_into.
 /// Never derive this table from untrusted program or witness bytes.
 pub fn infer_and_build_arena(
+    wire: &[WireNode],
+    count: u32,
+    hidden: &[[u8; 32]],
+    program: &[u8],
+    compact: &[u8],
+    mode: codec::Mode,
+    network_cmrs: &[[u8; 32]],
+    vars: &mut [Var],
+    work: &mut [u32],
+    tree: &mut [Branch],
+    map: &mut [u32],
+    tys: &mut [TyEntry],
+    tmrs: &mut [[u8; 32]],
+    nodes: &mut [Node],
+    roots: &mut [NodeRoots],
+    witness_bits: &mut [u8],
+) -> Result<Lengths, InferError> {
+    let sizes = match assemble(
+        wire,
+        count,
+        hidden,
+        program,
+        compact,
+        mode,
+        network_cmrs,
+        vars,
+        work,
+        tree,
+        map,
+        tys,
+        tmrs,
+        nodes,
+        roots,
+        witness_bits,
+    ) {
+        Ok(v) => v,
+        Err(e) => return Err(e),
+    };
+    if let codec::Mode::Redeem = mode {
+        if sizes.types > tmrs.len() {
+            return Err(InferError::Workspace);
+        }
+        let (_, scratch) = tmrs.split_at_mut(sizes.types);
+        if let Err(e) = check_wire_sharing(wire, count, hidden, map, roots, scratch, work) {
+            return Err(e);
+        }
+    }
+    Ok(sizes)
+}
+
+// Pruning must be able to merge duplicates before strict replay.
+pub(crate) fn assemble(
     wire: &[WireNode],
     count: u32,
     hidden: &[[u8; 32]],
@@ -926,6 +1168,21 @@ pub fn infer_and_build_arena(
     })
 }
 
+pub(crate) fn decode_for_assembly(
+    program: &[u8],
+    mode: codec::Mode,
+    leading_zero: bool,
+    network_cmrs: &[[u8; 32]],
+    wire: &mut [WireNode],
+    hidden: &mut [[u8; 32]],
+    map: &mut [u32],
+) -> Result<(u32, u32), CodecError> {
+    if !leading_zero && !network_cmrs.is_empty() {
+        return Err(CodecError::Jet);
+    }
+    codec::decode_wire_dag(program, mode, leading_zero, wire, hidden, map)
+}
+
 /// Decode both streams, solve the shared constraints and populate the
 /// checked arenas. Pass program as word_bits to exec_into. For standalone
 /// Core use leading_zero=false and an empty table. For the network selector
@@ -948,13 +1205,11 @@ pub fn decode_and_build_arena(
     roots: &mut [NodeRoots],
     witness_bits: &mut [u8],
 ) -> Result<Lengths, InferError> {
-    if !leading_zero && !network_cmrs.is_empty() {
-        return Err(InferError::Program(CodecError::Jet));
-    }
-    let count = match codec::decode_wire_dag(program, mode, leading_zero, wire, hidden, map) {
-        Ok((n, _)) => n,
-        Err(e) => return Err(InferError::Program(e)),
-    };
+    let count =
+        match decode_for_assembly(program, mode, leading_zero, network_cmrs, wire, hidden, map) {
+            Ok((n, _)) => n,
+            Err(e) => return Err(InferError::Program(e)),
+        };
     infer_and_build_arena(
         wire,
         count,
@@ -988,10 +1243,14 @@ mod tests {
     }
 
     fn encode(wire: &[WireNode]) -> Vec<u8> {
+        encode_hidden(wire, [0x55; 32])
+    }
+
+    fn encode_hidden(wire: &[WireNode], hidden: [u8; 32]) -> Vec<u8> {
         let mut out = vec![0; wire.len() * 40];
         let bits = encode_wire_dag(
             wire,
-            &[[0x55; 32]],
+            &[hidden],
             &[0x80],
             Expression,
             false,
@@ -1118,6 +1377,99 @@ mod tests {
 
     fn hex(h: [u8; 32]) -> String {
         h.iter().map(|b| format!("{b:02x}")).collect()
+    }
+
+    #[test]
+    fn redemption_checks_sharing_after_witness_close() {
+        let duplicate = [0xa8, 0x40, 0x20];
+        let error = Some(InferError::SharingNotMaximal);
+        assert_eq!(build(&duplicate, &[], Redeem).err(), error);
+        assert!(build(&duplicate, &[], Expression).is_ok());
+        run(&[0x88, 0], &[], Ok(vec![]));
+
+        // Two witnesses of the same bit type feed a shared case.
+        let p = [0xcd, 0xd2, 0x10, 0x14, 0xe0, 0x50, 0x50];
+        for w in [0, 0xc0] {
+            assert_eq!(build(&p, &[w], Redeem).err(), error);
+        }
+        for w in [0x40, 0x80] {
+            run(&p, &[w], Ok(vec![]));
+        }
+        assert_eq!(
+            build(&p, &[1], Redeem).err(),
+            Some(InferError::Witness(CodecError::Padding))
+        );
+    }
+
+    #[test]
+    fn hidden_records_share_one_identity_space_with_live_nodes() {
+        let w = node(WITNESS, 0, 0);
+        let h = node(HIDDEN, 0, 0);
+        let case = node(CASE, 1, 2);
+        let p = encode(&[
+            w,
+            EMPTY_WIRE,
+            h,
+            case,
+            h,
+            node(CASE, 3, 4),
+            node(COMP, 0, 5),
+        ]);
+        assert_eq!(
+            build(&p, &[0], Redeem).err(),
+            Some(InferError::SharingNotMaximal)
+        );
+        let shared = [w, EMPTY_WIRE, h, case, node(CASE, 3, 2), node(COMP, 0, 4)];
+        run(&encode(&shared), &[0], Ok(vec![]));
+
+        let wire = [w, EMPTY_WIRE, h, case, node(COMP, 0, 3)];
+        let (a, _) = build(&encode(&wire), &[0], Redeem).unwrap();
+        let mut unit = a.roots[1];
+        for raw in [unit.cmr, unit.ihr] {
+            run(&encode_hidden(&wire, raw), &[0], Ok(vec![]));
+        }
+        // Inject a cross-domain collision without assuming a SHA preimage.
+        unit.ihr = crate::merkle::hidden_identity_hash(unit.cmr);
+        let mut ids = [[0; 32]; 2];
+        collect_wire_identities_into(
+            &[h, EMPTY_WIRE],
+            2,
+            &[unit.cmr],
+            &[u32::MAX, 0],
+            &[unit],
+            &mut ids,
+        )
+        .unwrap();
+        assert_eq!(ids, [unit.ihr; 2]);
+        assert_eq!(
+            check_maximal_sharing_into(&ids, &mut [0; 2], &mut [0; 2]),
+            Err(InferError::SharingNotMaximal)
+        );
+    }
+
+    #[test]
+    fn radix_order_and_capacity() {
+        let mut ids = [[0; 32]; 33];
+        for (i, id) in ids[..32].iter_mut().enumerate() {
+            id[i] = 255;
+        }
+        let mut a = [u32::MAX; 34];
+        let mut b = a;
+        check_maximal_sharing_into(&ids, &mut a, &mut b).unwrap();
+        assert_eq!(a[..33], (0..33).rev().collect::<Vec<_>>());
+        assert_eq!((a[33], b[33]), (u32::MAX, u32::MAX));
+        for (n, m) in [(32, 33), (33, 32)] {
+            assert_eq!(
+                check_maximal_sharing_into(&ids, &mut a[..n], &mut b[..m]),
+                Err(InferError::Workspace)
+            );
+        }
+        ids[32] = ids[0];
+        assert_eq!(
+            check_maximal_sharing_into(&ids, &mut a, &mut b),
+            Err(InferError::SharingNotMaximal)
+        );
+        assert_eq!(&a[31..33], &[0, 32]);
     }
 
     #[test]
