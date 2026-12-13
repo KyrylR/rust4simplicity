@@ -18,10 +18,10 @@ section
 variable {d out : Bytes} {r : codec.BitReader}
 
 private theorem matched_eq (h : Matched d out (8 * d.length)) : out = d := by
-  apply Subtype.ext; apply List.ext_getElem h.len
-  intro j hj hk
-  apply UScalar.eq_of_val_eq; apply congrArg BitVec.toNat
-  apply BitVec.eq_of_getLsbD_eq; intro k hlt
+  refine Subtype.ext (List.ext_getElem h.len fun j hj hk => ?_)
+  apply U8.bv_eq_imp_eq
+  apply BitVec.eq_of_getLsbD_eq
+  intro k hlt
   change k < 8 at hlt
   have hh := h.bits (8 * j + (7 - k)) (by change j < d.length at hk; omega)
   simpa only [bitAt, show (8 * j + (7 - k)) / 8 = j by omega, show 7 - (8 * j + (7 - k)) % 8 = k by omega,
@@ -36,7 +36,7 @@ private theorem pad_val (p : Std.U64) : (pad p).val = (8 - p.val % 8) % 8 := by
   change (2^32 - p.val % 2^32 + 0) % 2^32 % 8 = _; omega
 
 private theorem close_field (hsize : r.pos.val + 8 < 2^64) (he : codec.BitReader.close r d = ok (.Ok ())) :
-    r.pos.val + (pad r.pos).val = 8 * d.length ∧ Reads d r.pos.val (field 0 (pad r.pos).val) := by
+    r.pos.val + (pad r.pos).val = 8 * d.length ∧ Consumes d r (field 0 (pad r.pos).val) (reader (8 * d.length)) := by
   have hpad := pad_val r.pos; have hmax : (core.num.U64.MAX - 8#u64) = ok (u64 (2^64 - 9)) := rfl
   simp only [codec.BitReader.close, slice_len_ok, bind_tc_ok, hmax, lift, u32_wrap_sub] at he
   split at he; case h_2 => cases he
@@ -52,25 +52,25 @@ private theorem close_field (hsize : r.pos.val + 8 < 2^64) (he : codec.BitReader
     rw [u64_wrap_add, ok.injEq] at hp; rw [← hp]
     change (r.pos.bv + 8#64).toNat = _
     rw [BitVec.toNat_add, UScalar.bv_toNat]
-    exact Nat.mod_eq_of_lt (by change r.pos.val + 8 < 2^64; omega)
+    exact Nat.mod_eq_of_lt hsize
   have hne : 8 * d.length < r.pos.val + 8 := by
-    by_contra! h
-    rw [fits_ok (by rw [Slice.len_val, hv]; exact h)] at hh
-    cases hh
+    exact Nat.lt_of_not_ge fun h => by
+      rw [fits_ok (by rw [Slice.len_val, hv]; exact h)] at hh
+      cases hh
   obtain ⟨⟨res, t⟩, ht, he⟩ := bind_success he; cases res with
   | Err _ => cases he
   | Ok v =>
     dsimp only [Std.uncurry] at he
     split at he <;> cases he
     subst v
-    refine ⟨by omega, ?_⟩
+    refine ⟨by omega, hr, ?_, by rw [field_length, show r.pos.val + (pad r.pos).val = 8 * d.length by omega]⟩
     obtain ⟨v, hv, hh⟩ := field_exists (d := d) (p := r.pos.val) (k := (pad r.pos).val) ⟨by omega, by omega⟩
     have h := read_field (by omega) hv hh
     change r.read d (pad r.pos) = _ at ht
     rw [clean_reader hr, ← eq32 (x := pad r.pos) rfl, ht] at h
-    have hz := congrArg UScalar.val (core.result.Result.Ok.inj (congrArg Prod.fst (RustM.ok.inj h)))
-    have hv0 : v = 0 := (val32 (hv.trans_le (Nat.pow_le_pow_right (by decide) (by omega)))).symm.trans hz.symm
-    rwa [hv0] at hh
+    have hz : u32 v = 0#u32 := (core.result.Result.Ok.inj (congrArg Prod.fst (RustM.ok.inj h))).symm
+    rw [u32_eq_iff, val32 (hv.trans_le (Nat.pow_le_pow_right (by decide) (by omega)))] at hz
+    rwa [show v = 0 from hz] at hh
 
 theorem close_length (hsize : r.pos.val + 8 < 2^64) (he : codec.BitReader.close r d = ok (.Ok ())) :
     r.pos.val ≤ 8 * d.length ∧ 8 * d.length < r.pos.val + 8 := by
@@ -79,26 +79,19 @@ theorem close_length (hsize : r.pos.val + 8 < 2^64) (he : codec.BitReader.close 
 
 theorem finish_after_close (hsize : r.pos.val + 8 < 2^64) (he : codec.BitReader.close r d = ok (.Ok ()))
     (hm : Matched d out r.pos.val) : codec.BitWriter.finish (writer r.pos.val) out = ok (.Ok r.pos, d) := by
-  obtain ⟨hl, hh⟩ := close_field hsize he
-  have hsize' : 8 * d.length < 2^64 := by
-    rw [← hl]; have := pad_val r.pos
-    omega
-  let k := (pad r.pos).val
-  have hk : k < 8 := by
-    unfold k; rw [pad_val]
-    omega
+  obtain ⟨hl, hc⟩ := close_field hsize he
+  have hk : (pad r.pos).val < 8 := by rw [pad_val]; omega
   have hp : u64 r.pos.val = r.pos := UScalar.eq_of_val_eq (val64 r.pos.hBounds)
-  have hroom : Room out r.pos.val k := by
-    unfold Room k; rw [hm.len, hl]
-    exact ⟨le_rfl, hsize'⟩
-  obtain ⟨e, hput, hw⟩ := put_field 0#u32 (by omega : k ≤ 32) hroom
-  have hc : Consumes d r (field 0 k) (reader (8 * d.length)) :=
-    ⟨(by unfold codec.BitReader.close at he; split at he <;> first | assumption | cases he), hh, by rw [field_length, hl]⟩
-  have hh' := hm.advance hc hw
-  change Matched d e (u64 (8 * d.length)).val at hh'; rw [val64 hsize'] at hh'
-  have hout := matched_eq hh'; subst e
-  unfold k at hput; rw [← eq32 (x := pad r.pos) rfl, hl] at hput
-  have hf := fits_ok (n := Slice.len d) (p := u64 (8 * d.length)) (by rw [Slice.len_val, val64 hsize'])
+  have room := hm.room hc
+  rw [field_length] at room
+  obtain ⟨e, hput, hw⟩ := put_field 0#u32 (by omega) room
+  have matched := hm.advance hc hw
+  rw [hc.pos, field_length, hl] at matched
+  have hout := matched_eq matched
+  subst e
+  rw [← eq32 (x := pad r.pos) rfl, hl] at hput
+  have hf := fits_ok (n := Slice.len d) (p := u64 (8 * d.length))
+    (by rw [Slice.len_val, val64 (by omega)])
   unfold pad writer at hput; rw [hp] at hput
   simp only [codec.BitWriter.finish, writer, hp, lift, u32_wrap_sub, hput, bind_tc_ok, Std.uncurry, Bool.false_eq_true, ↓reduceIte,
       slice_len_ok, hf]
@@ -114,10 +107,8 @@ private theorem encode_tag {i n} (run : codec.encode_record r out d hidden mode 
   split at run
   · rename_i h; exact .inl (le_trans (show n.tag.val ≤ 9 from h) (by decide))
   simp only [ValidTag, record]; split at run
-  · rename_i h
-    exact .inr (.inl (by rw [h]; rfl))
-  · rename_i h
-    exact .inr (.inr (.inl (by rw [h]; rfl)))
+  · exact .inr (.inl (by rw [‹n.tag = _›]; rfl))
+  · exact .inr (.inr (.inl (by rw [‹n.tag = _›]; rfl)))
   · rename_i h; obtain ⟨⟨_, _⟩, _, run⟩ := bind_success run
     simp only [Std.uncurry, codec.encode_jet, codec.encode_core_jet_code, lift, bind_tc_ok, slice_len_ok] at run
     split at run; · cases run
@@ -142,10 +133,7 @@ private theorem encode_rows (hc : count.val = w.length) (hle : left.val ≤ coun
     obtain ⟨next, hs, hn⟩ := u32_sub_ok (x := left) (y := 1#u32) hp; change next.val = left.val - 1 at hn
     let i := count.val - left.val
     have hi : i < w.length := by unfold i; omega
-    have hi32 : i < 2^32 := by
-      have : count.val < 2^32 := count.hBounds
-      unfold i; omega
-    have hv := val32 hi32
+    have hv : (u32 i).val = i := val32 ((Nat.sub_le _ _).trans_lt count.hBounds)
     have hl : ¬ UScalar.cast .Usize (u32 i) ≥ Slice.len w := by
       rw [ge_iff_le, UScalar.le_equiv, U32.cast_Usize_val_eq, Slice.len_val, hv]; omega
     let n := w.val[i]'hi; have hg : Slice.index_usize w (UScalar.cast .Usize (u32 i)) = ok n :=
@@ -155,16 +143,16 @@ private theorem encode_rows (hc : count.val = w.length) (hle : left.val ≤ coun
     rw [codec.encode_profile_loop, loop.eq_1] at run; unfold i at hg hl he hr
     simp only [codec.encode_profile_loop.body.eq_def w hidden d mode (.Core network) count out r left,
       show left > 0#u32 from hp, ↓reduceIte, hs, sub32 hle, lift, bind_tc_ok, slice_len_ok, hl, hg, he, hr, Std.uncurry] at run
-    cases status with
-    | Err _ => cases run
-    | Ok _ => cases res with
-      | Err _ => cases run
-      | Ok _ =>
-        by_cases h : j = i
-        · subst j
-          have hcheck := @check_edges_sound w (records w count.val) (u32 i) n he; rw [hv] at hcheck
-          exact ⟨encode_tag hr, hcheck fun k hk => records_extends w count.val k (by omega)⟩
-        · exact ih next (show next.val < left.val by omega) (by omega) run j hj (by unfold i at h; omega)
+    cases status
+    case Err => cases run
+    cases res
+    case Err => cases run
+    by_cases h : j = i
+    · subst j
+      have hcheck := @check_edges_sound w (records w count.val) (u32 i) n he
+      rw [hv] at hcheck
+      exact ⟨encode_tag hr, hcheck fun k hk => records_extends w count.val k (by omega)⟩
+    · exact ih next (show next.val < left.val by omega) (by omega) run j hj (by unfold i at h; omega)
 
 theorem encode_wire_dag_sound {size}
     (run : codec.encode_wire_dag w hidden d mode network stack out = ok (.Ok size, stack', out')) :
@@ -190,10 +178,12 @@ theorem encode_wire_dag_sound {size}
         have hi := (List.getElem?_eq_some_iff.mp he).choose; rw [records_length le_rfl] at hi
         rw [records_extends w w.length i hi hi, Option.some.injEq] at he
         rw [← he]; exact rows i hi (by omega)
-      refine ⟨by rw [records_length le_rfl]; exact ⟨hp, hm⟩, by rwa [records_length le_rfl],
-        fun i n he => (per i n he).2, fun n hn => ?_, by rwa [records_length le_rfl]⟩
-      obtain ⟨i, hi, he⟩ := List.mem_iff_getElem.mp hn
-      exact (per i n ((List.getElem?_eq_getElem hi).trans (congrArg some he))).1
+      exact ⟨by rw [records_length le_rfl]; exact ⟨hp, hm⟩, by rwa [records_length le_rfl],
+        fun i n he => (per i n he).2,
+        fun n hn =>
+          let ⟨i, hi, he⟩ := List.mem_iff_getElem.mp hn
+          (per i n ((List.getElem?_eq_getElem hi).trans (congrArg some he))).1,
+        by rwa [records_length le_rfl]⟩
 
 def liveWire (w : Wire) (count : Std.U32) : Wire :=
   ⟨w.val.take count.val, by rw [List.length_take]; exact (Nat.min_le_right ..).trans w.property⟩

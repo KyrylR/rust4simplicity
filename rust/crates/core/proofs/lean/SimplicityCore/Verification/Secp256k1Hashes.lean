@@ -35,12 +35,10 @@ private theorem copy_spec {n : Std.Usize} (xs : Array Std.U8 n) (off : Std.Usize
     · rename_i hi; change i.val < n.val at hi
       obtain ⟨j, hj, ej⟩ := usize_add_ok (x := i) (y := 1#usize) (usize_small_le_max (by change i.val + 1 ≤ _; omega))
       change j.val = i.val + 1 at ej
-      have pos : ∃ k, (if off = 0#usize then ok i else off + i) = ok k ∧ k.val = off.val + i.val := by
+      obtain ⟨k, hk, ek⟩ : ∃ k, (if off = 0#usize then ok i else off + i) = ok k ∧ k.val = off.val + i.val := by
         split
-        · subst off
-          exact ⟨_, rfl, by change _ = 0 + _; omega⟩
+        · subst off; exact ⟨i, rfl, (Nat.zero_add _).symm⟩
         · exact usize_add_ok (usize_small_le_max (by omega))
-      obtain ⟨k, hk, ek⟩ := pos
       have len : (pre ++ (toBytesList xs).take i.val).length = k.val := by
         rw [List.length_append, List.length_take, toBytesList_length, Nat.min_eq_left hi.le, ek, ho]
       have h64 : k.val < 64 := by omega
@@ -60,21 +58,18 @@ theorem bytes_spec (x : Limbs) : ∃ a, bytes x = ok a ∧ toBytesList a = be (l
 
 private theorem generation_spec (pre : Array Std.U8 16#usize) (key : Bytes32) :
     generation_hash pre key ⦃ fun h => limbsVal h = (SHA256.hashBytes (toBytesList pre ++ toBytesList key)).toBitVec.toNat ⦄ := by
-  have first : generation_hash_loop0 pre (Array.repeat 64#usize 0#u8) 0#usize ⦃ fun u => filled u ([] ++ toBytesList pre) ⦄ :=
-    copy_spec pre 0#usize (Array.repeat 64#usize 0#u8) [] rfl (by decide) (by rw [filled, toBytesList_repeat]; rfl)
-  obtain ⟨b, hb, eb⟩ := WP.spec_imp_exists first
-  have second : generation_hash_loop1 key b 0#usize ⦃ fun u => filled u (toBytesList pre ++ toBytesList key) ⦄ :=
-    copy_spec key 16#usize b (toBytesList pre) (toBytesList_length pre).symm (by decide) eb
-  obtain ⟨c, hc, ec⟩ := WP.spec_imp_exists second
+  rw [generation_hash]
+  sbind copy_spec pre 0#usize _ [] rfl (by decide) (by rw [filled, toBytesList_repeat]; rfl) => b eb
+  sbind copy_spec key 16#usize b (toBytesList pre) (toBytesList_length pre).symm (by decide) eb => c ec
   have len : (toBytesList pre ++ toBytesList key).length = 48 := by
     rw [List.length_append, toBytesList_length, toBytesList_length]; rfl
   obtain ⟨s, hs, es⟩ := finalize_refines sha256.IV c 48#u64 _ len ec; obtain ⟨x, hx, ex, _⟩ := reverse_refines s
-  rw [generation_hash, hb, bind_tc_ok, hc, bind_tc_ok, hs, bind_tc_ok, hx, WP.spec_ok, ex, es, iv_refines, SHA256.hashBytes,
+  rw [hs, bind_tc_ok, hx, WP.spec_ok, ex, es, iv_refines, SHA256.hashBytes,
       SHA256.padMessage, len]; rfl
 
 theorem signature_spec (m : Block64) : signature_hash m ⦃ fun h => limbsVal h = signatureHash (toBytesList m) ⦄ := by
   simp only [signature_hash, lift, bind_tc_ok]
-  apply WP.spec_bind (WP.exists_imp_spec (bip340_tag_refines _)); intro iv hiv
+  sbind WP.exists_imp_spec (bip340_tag_refines _) => iv hiv
   obtain ⟨s, hs, es⟩ := compress_refines iv m
   obtain ⟨u, hu, eu⟩ := finalize_refines s (Array.repeat 64#usize 0#u8) 128#u64 [] rfl (by rw [toBytesList_repeat]; rfl)
   obtain ⟨v, hv, ev, _⟩ := reverse_refines u
@@ -84,17 +79,16 @@ theorem signature_spec (m : Block64) : signature_hash m ⦃ fun h => limbsVal h 
 theorem challenge_spec (r pk m : Limbs) : challenge r pk m ⦃ fun h =>
   limbsVal h = Simplicity.Secp.challenge (limbsVal r) (limbsVal pk) (limbsVal m) ⦄ := by
   simp only [challenge, lift, bind_tc_ok]
-  apply WP.spec_bind (WP.exists_imp_spec (bip340_tag_refines _)); intro iv hiv
+  sbind WP.exists_imp_spec (bip340_tag_refines _) => iv hiv
   obtain ⟨a, ha, ea⟩ := bytes_spec r
   obtain ⟨b, hb, eb⟩ := bytes_spec pk; obtain ⟨c, hc, ec⟩ := bytes_spec m
   obtain ⟨s, hs, es⟩ := compress_2x32_bytes_refines iv a b
-  have cp : challenge_loop c (Array.repeat 64#usize 0#u8) 0#usize ⦃ fun u => filled u ([] ++ toBytesList c) ⦄ :=
-    copy_spec c 0#usize (Array.repeat 64#usize 0#u8) [] rfl (by decide) (by rw [filled, toBytesList_repeat]; rfl)
-  obtain ⟨d, hd, ed⟩ := WP.spec_imp_exists cp
+  rw [ha, bind_tc_ok, hb, bind_tc_ok, hs, bind_tc_ok, hc, bind_tc_ok]
+  sbind copy_spec c 0#usize _ [] rfl (by decide) (by rw [filled, toBytesList_repeat]; rfl) => d ed
   obtain ⟨u, hu, eu⟩ := finalize_refines s d 160#u64 (toBytesList c) (by rw [toBytesList_length]; rfl) ed
   obtain ⟨v, hv, ev, _⟩ := reverse_refines u
   have hlen : (be (limbsVal r) ++ be (limbsVal pk)).length = 64 := by rw [List.length_append]; rfl
-  rw [ha, bind_tc_ok, hb, bind_tc_ok, hs, bind_tc_ok, hc, bind_tc_ok, hd, bind_tc_ok, hu, bind_tc_ok, hv, WP.spec_ok,
+  rw [hu, bind_tc_ok, hv, WP.spec_ok,
     ev, eu, es, hiv, ea, eb, ec, Simplicity.Secp.challenge, SHA256.taggedHash, List.append_assoc (be _ ++ be _),
     SHA256.absorb_block _ (be (limbsVal r) ++ be (limbsVal pk)) _ hlen]
   rfl
@@ -105,15 +99,9 @@ theorem bip_refines (pk m r s : Limbs) :
   obtain ⟨x, hx, ex⟩ := normalize fieldMod r; obtain ⟨y, hy, ey⟩ := normalize scalarMod s
   simp only [bip_0340_verify, fe_normalize, scalar_normalize, hp, hx, hy, bind_tc_ok, equal_refines, ep, ex, ey, bip0340Verify, feNorm,
       scNorm]
-  split
-  case isFalse => rename_i h; simp only [Bool.eq_false_iff.mpr h, Bool.false_and]
-  rename_i hpk
-  split
-  case isFalse => rename_i h; simp only [Bool.eq_false_iff.mpr h, Bool.false_and, Bool.and_false]
-  rename_i hr
-  split
-  case isFalse => rename_i h; simp only [Bool.eq_false_iff.mpr h, Bool.false_and, Bool.and_false]
-  rename_i hs; obtain ⟨o, ho, eo⟩ := WP.spec_imp_exists (decompress_spec false pk)
+  split_ifs with hpk hr hs
+  all_goals try simp only [Bool.eq_false_iff.mpr ‹¬_ = true›, Bool.false_and, Bool.and_false]
+  obtain ⟨o, ho, eo⟩ := WP.spec_imp_exists (decompress_spec false pk)
   simp only [hpk, hr, hs, Bool.true_and, ho, bind_tc_ok, ← eo]
   rcases o with _ | p
   · rfl
@@ -186,11 +174,10 @@ def Mapped (p : core.result.Result Aff jets.JetError) (v : Option Ge) : Prop :=
 theorem map_spec (a b : Limbs) : map_hashes a b ⦃ fun p => Mapped p (mapHashes (limbsVal a) (limbsVal b)) ⦄ := by
   obtain ⟨x, hx, ex⟩ := normalize fieldMod a; obtain ⟨y, hy, ey⟩ := normalize fieldMod b
   simp only [map_hashes, fe_normalize, hx, hy, bind_tc_ok, equal_refines, ex, ey, mapHashes, feNorm]
-  split
+  split <;> rename_i h
   case isFalse =>
-    rename_i h
     rw [Bool.eq_false_iff.mpr h]; exact (WP.spec_ok _).mpr ⟨rfl, rfl⟩
-  rename_i h; rw [h, Bool.true_and]
+  rw [h, Bool.true_and]
   split
   case isFalse => exact (WP.spec_ok _).mpr ⟨rfl, rfl⟩
   obtain ⟨p, hp, pr, ep⟩ := WP.spec_imp_exists (swu_spec a); obtain ⟨q, hq, qr, eq⟩ := WP.spec_imp_exists (swu_spec b)
@@ -200,8 +187,8 @@ theorem map_spec (a b : Limbs) : map_hashes a b ⦃ fun p => Mapped p (mapHashes
 
 theorem hash_spec (seed : Limbs) : hash_to_curve seed ⦃ fun p => Mapped p (hashToCurve (limbsVal seed)) ⦄ := by
   obtain ⟨k, hk, ek⟩ := bytes_spec seed; rw [hash_to_curve, hk, bind_tc_ok]
-  apply WP.spec_bind (generation_spec _ _); intro a ha
-  apply WP.spec_bind (generation_spec _ _); intro b hb
+  sbind generation_spec _ _ => a ha
+  sbind generation_spec _ _ => b hb
   rw [ek] at ha hb
   apply WP.spec_mono (map_spec a b); intro p h
   rwa [ha, hb] at h

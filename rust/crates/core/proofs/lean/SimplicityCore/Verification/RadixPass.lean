@@ -26,13 +26,11 @@ theorem freq_next (k : Nat) (i : Fin n) : freq d k (i.val+1) = freq d k i.val + 
   have e : (∑ j, if j = i then (if d i = k then 1 else 0) else 0) = if d i = k then 1 else 0 := by simp
   unfold freq
   rw [← e, ← Finset.sum_add_distrib]
-  apply Finset.sum_congr rfl
-  intro j _
+  refine Finset.sum_congr rfl fun j _ => ?_
   by_cases hj : j = i
   · subst j; simp
-  · rw [if_neg hj, add_zero]
-    have h : j.val ≠ i.val := fun h => hj (Fin.ext h)
-    simp only [show j.val < i.val + 1 ↔ j.val < i.val by omega]
+  · have h : j.val ≠ i.val := mt Fin.ext hj
+    simp only [if_neg hj, add_zero, show j.val < i.val + 1 ↔ j.val < i.val by omega]
 
 theorem freq_mono (k : Nat) {r s : Nat} (h : r ≤ s) : freq d k r ≤ freq d k s :=
   Finset.sum_le_sum fun _ _ => by split_ifs <;> omega
@@ -107,9 +105,8 @@ def slot (e : Ends) (k : Nat) (h : k < 256) := (e.val[k]'(by rw [Array.length_eq
 
 private theorem write (e : Ends) (k : Std.Usize) (x : Std.U32) (j : Nat) (h : j < 256) :
     slot (e.set k x) j h = if k.val = j then x.val else slot e j h := by
-  unfold slot; by_cases m : k.val = j
-  · subst j; simp only [Array.set_val_eq, List.getElem_set_self, ↓reduceIte]
-  · simp only [Array.set_val_eq, List.getElem_set_ne m, m, ↓reduceIte]
+  simp only [slot, Array.set_val_eq, List.getElem_set]
+  split <;> rfl
 
 theorem pred_usize {n : Std.Usize} (h : 0 < n.val) : ∃ i, n - 1#usize = ok i ∧ n.val = i.val + 1 := by
   obtain ⟨i, e, v, _⟩ := WP.spec_imp_exists (UScalar.sub_bv_spec (x := n) (y := 1#usize) h)
@@ -122,26 +119,10 @@ private theorem read_digit (i : Fin xs.length) :
     ∃ x, Array.index_usize (atIndex xs i) b = ok x ∧
       (UScalar.cast .Usize x).val = digit xs t i ∧ (UScalar.cast .Usize x).val < 256 := by
   rw [array_index_eq _ _ (bt ▸ t.isLt)]
-  refine ⟨_, rfl, ?_, ?_⟩
-  · rw [U8.cast_Usize_val_eq]
-    unfold digit; simp only [bt]
-  · rw [U8.cast_Usize_val_eq]; exact UScalar.hBounds _
-
-private theorem hist_slot_step {e : Ends} {d : Fin xs.length → Nat} (small : xs.length < 2^32)
-    (a : Fin xs.length) {k : Std.Usize} (hx : k.val < 256) (kd : k.val = d a)
-    (p : ∀ j hj, slot e j hj + freq d j (a.val + 1) = freq d j xs.length) (j : Nat) (hj : j < 256) :
-    slot (e.set k (u32 (slot e k.val hx + 1))) j hj + freq d j a.val = freq d j xs.length := by
-  have q := p j hj
-  rw [freq_next d j a] at q
-  rw [write]
-  by_cases eq : k.val = j
-  · subst j
-    rw [if_pos rfl]; rw [if_pos kd.symm] at q
-    have lim := base_le d (k.val + 1)
-    rw [base_next] at lim
-    rw [val32 (by omega)]; omega
-  · rw [if_neg eq]
-    rw [if_neg (kd ▸ eq), add_zero] at q; exact q
+  refine ⟨_, rfl, ?_, ?_⟩ <;> rw [U8.cast_Usize_val_eq]
+  · unfold digit
+    simp only [bt]
+  · exact UScalar.hBounds _
 
 include small bt in
 private theorem histogram :
@@ -158,29 +139,27 @@ private theorem histogram :
       have hi : i.val < xs.length := by omega
       let a : Fin xs.length := ⟨_, hi⟩
       obtain ⟨x, ex, vx, hx⟩ := read_digit bt a
-      let k := UScalar.cast .Usize x
       have idx : Slice.index_usize xs i = ok (atIndex xs a) := slice_index_usize_ok _ _ hi
       simp only [ei, slice_len_ok, bind_tc_ok, UScalar.lt_equiv, Slice.len_val, hi, ↓reduceIte,
         idx, ex, lift, array_index_eq e _ hx, inc32, array_update_eq e _ _ hx, WP.spec_ok]
       refine ⟨⟨hi.le, fun j hj => ?_⟩, by omega⟩
-      exact hist_slot_step small a hx vx (vi ▸ p) j hj
+      change slot (e.set _ (u32 (slot e _ hx + 1))) j hj + freq d j a.val = _
+      change (UScalar.cast .Usize x).val = d a at vx
+      have count := p j hj
+      rw [vi, show i.val = a.val from rfl, freq_next d j a, ← vx] at count
+      rw [write]
+      split
+      · subst j
+        have limit := base_le d ((UScalar.cast .Usize x).val + 1)
+        rw [base_next] at limit
+        rw [if_pos rfl] at count
+        rw [val32 (by omega)]; omega
+      · simpa only [if_neg ‹_›, add_zero] using count
     · rename_i hp
       change ¬ 0 < n.val at hp
-      simp only [WP.spec_ok]
-      exact fun j hj => by simpa [show n.val = 0 by omega, freq, d] using p j hj
+      exact (WP.spec_ok _).mpr fun j hj => by simpa [show n.val = 0 by omega, freq, d] using p j hj
   · exact ⟨by rw [Slice.len_val], fun _ _ => by
         simp only [slot, Array.repeat_val, List.getElem_replicate, Slice.len_val]; exact Nat.zero_add _⟩
-
-private theorem accum_slot_step {a : Ends} {d : Fin xs.length → Nat} {m n : Std.U32} {k : Std.Usize} {v : Std.U32}
-    (hmn : m.val = n.val - 1) (hn : n.val ≤ 256) (hp : 0 < n.val) (vk : k.val = 256 - n.val)
-    (hv : v.val = base d (256 - m.val))
-    (q : ∀ j hj, slot a j hj = if j < 256 - n.val then base d (j + 1) else freq d j xs.length)
-    (j : Nat) (hj : j < 256) :
-    slot (a.set k v) j hj = if j < 256 - m.val then base d (j + 1) else freq d j xs.length := by
-  rw [write, q]
-  by_cases eq : k.val = j
-  · rw [if_pos eq, if_pos (by omega), show j + 1 = 256 - m.val by omega]; exact hv
-  · rw [if_neg eq]; split_ifs <;> first | rfl | omega
 
 include small in
 private theorem accum {e : Ends} (d : Fin xs.length → Nat) (p : ∀ k h, slot e k h = freq d k xs.length) :
@@ -209,12 +188,15 @@ private theorem accum {e : Ends} (d : Fin xs.length → Nat) (p : ∀ k h, slot 
       unfold r at mask; unfold k r at hk
       simp only [em, bind_tc_ok, sub32 (x := 255#u32) (y := m) (by change m.val ≤ 255; omega),
         lift, mask, array_index_eq a _ hk, add32, array_update_eq a _ _ hk, WP.spec_ok]
-      have h : s.val + slot a k.val hk = base d (256 - m.val) := by
-        rw [q, if_neg (by omega), hs, show 256 - m.val = 256 - n.val + 1 by omega, base_next, vk]
       have hv : (u32 (s.val + slot a k.val hk)).val = base d (256 - m.val) := by
-        rw [h, val32 ((base_le d _).trans_lt small)]
+        rw [q, if_neg (by omega), hs, show 256 - m.val = 256 - n.val + 1 by omega, vk,
+          ← base_next, val32 ((base_le d _).trans_lt small)]
       refine ⟨⟨by omega, hv, fun j hj => ?_⟩, by omega⟩
-      exact accum_slot_step vm hn hp vk hv q j hj
+      change slot (a.set k (u32 (s.val + slot a k.val hk))) j hj = _
+      rw [write, q j hj]
+      split
+      · rw [if_pos (by omega), show j + 1 = 256 - m.val by omega]; exact hv
+      · split_ifs <;> first | rfl | omega
     · rename_i hp
       change ¬ 0 < n.val at hp
       exact (WP.spec_ok _).mpr fun j hj => by rw [q, if_pos (by omega)]
@@ -237,16 +219,6 @@ theorem keep {a : Order} {i j : Nat} {k : Std.Usize} {v : Std.U32} (h : k.val �
   rw [Slice.set_val_eq, List.getElem?_set_ne h]; exact e
 
 def Ordered (xs : Digests) (a : Order) (r : Nat) := ∃ σ : Equiv.Perm (Fin xs.length), Grouped xs σ r ∧ ∀ i, Entry a i.val (σ i).val
-
-private theorem dist_slot_step {c : Ends} {d : Fin xs.length → Nat} (j : Fin xs.length)
-    {k : Std.Usize} {z : Std.U32} (vk : k.val = d j) (vz : z.val = (scatter d j).val)
-    (q : ∀ l hl, slot c l hl = base d l + freq d l (j.val + 1)) (l : Nat) (hl : l < 256) :
-    slot (c.set k z) l hl = base d l + freq d l j.val := by
-  rw [write]
-  by_cases eq : k.val = l
-  · subst l
-    rw [if_pos rfl, vz, vk]; rfl
-  · rw [if_neg eq, q, freq_next d l j, if_neg (vk ▸ eq), add_zero]
 
 include bt small in
 private theorem distribute {a : Order} {e : Ends} (out : Order) (σ : Equiv.Perm (Fin xs.length))
@@ -275,8 +247,8 @@ private theorem distribute {a : Order} {e : Ends} (out : Order) (σ : Equiv.Perm
       let w := c.val[k.val]'(by rw [Array.length_eq]; exact hx)
       have ep : core.num.U32.wrapping_sub w 1#u32 = ok (u32 (π j).val) := by
         change w.val = (π j).val + 1 at st
-        have h1 : (1#u32).val ≤ w.val := by change 1 ≤ w.val; omega
-        rw [sub32 h1, st]; rfl
+        rw [sub32 (by rw [st]; exact Nat.le_add_left _ _), st]
+        rfl
       let z := u32 (π j).val; let p := UScalar.cast .Usize z
       have vz : z.val = (π j).val := val32 ((π j).isLt.trans small); have vp : p.val = (π j).val := (U32.cast_Usize_val_eq _).trans vz
       have hxs : u.val < xs.length := by rw [vu]; exact (σ j).isLt
@@ -289,7 +261,11 @@ private theorem distribute {a : Order} {e : Ends} (out : Order) (σ : Equiv.Perm
       · rename_i room; have ho : p.val < o.length := Nat.lt_of_not_ge room
         rw [slice_update_ok o _ _ ho]; simp only [bind_tc_ok]
         refine ⟨⟨(Slice.set_length ..).trans len, hi.le, fun l hl => ?_, fun l hl => ?_⟩, vi ▸ Nat.lt_succ_self _⟩
-        · exact dist_slot_step j vk vz (vi ▸ q) l hl
+        · rw [write, q, vi, show i.val = j.val from rfl, freq_next d l j, ← vk]
+          split
+          · subst l
+            rw [vz, vk]; rfl
+          · rw [add_zero]
         · change i.val ≤ l.val at hl; rcases eq_or_lt_of_le hl with eq | lt
           · obtain rfl : j = l := Fin.ext eq
             rw [← vp]; exact put ho vu ((σ j).isLt.trans small)
@@ -307,9 +283,11 @@ include small in
 theorem radix_pass {a : Order} (out : Order) {byte : Std.U32} (hb : byte.val < 32) (h : Ordered xs a (byte.val+1)) :
     infer.radix_pass xs a out byte ⦃ fun (s, o) =>
       s = .Err .Workspace ∧ out.length < xs.length ∨ s = .Ok () ∧ Ordered xs o byte.val ⦄ := by
-  let t : Fin 32 := ⟨_, hb⟩; have ht : (UScalar.cast .Usize byte).val = t.val := U32.cast_Usize_val_eq _
-  obtain ⟨σ, g, q⟩ := h; obtain ⟨u, eu, hu⟩ := WP.spec_imp_exists (histogram small ht)
-  obtain ⟨v, ev, hv⟩ := WP.spec_imp_exists (accum small _ hu)
-  simp only [infer.radix_pass, lift, and31 hb, bind_tc_ok, slice_len_ok, eu, ev]; exact distribute small ht out σ g q hv
+  have ht : (UScalar.cast .Usize byte).val = (⟨_, hb⟩ : Fin 32).val := U32.cast_Usize_val_eq _
+  obtain ⟨σ, g, q⟩ := h
+  simp only [infer.radix_pass, lift, and31 hb, bind_tc_ok, slice_len_ok]
+  sbind histogram small ht => _ counts
+  sbind accum small _ counts => _ ends
+  exact distribute small ht out σ g q ends
 
 end SimplicityCore.Verification.Radix

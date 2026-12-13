@@ -26,14 +26,7 @@ private theorem dec_usize {i : Std.Usize} (h : 0 < i.val) :
     ∃ j, i - 1#usize = ok j ∧ j.val = i.val - 1 :=
   WP.spec_imp_exists (by step as ⟨j, hj⟩; exact hj)
 
-private theorem u16_eq_zero_iff (m : Std.U16) : m = 0#u16 ↔ m.val = 0 :=
-  ⟨fun h => h ▸ rfl, fun h => UScalar.eq_of_val_eq h⟩
-
-private theorem inf_reduced : Reduced (xy INFINITY.1) := by
-  unfold Reduced; decide +kernel
-
-private theorem zero_aff_reduced : Reduced (xy (ZERO, ZERO)) := by
-  unfold Reduced; decide +kernel
+private theorem inf_reduced : Reduced (xy INFINITY.1) := by unfold Reduced; decide +kernel
 
 private theorem build_spec (d p : Aff) (z : Limbs) (t : Tbl) (rs : Ratios) (hd : Reduced (xy d)) (hp : Reduced (xy p)) (ht : Good t) :
     odd_multiples_loop0 d p z t rs 1#usize ⦃ fun (a, u, r) =>
@@ -45,11 +38,11 @@ private theorem build_spec (d p : Aff) (z : Limbs) (t : Tbl) (rs : Ratios) (hd :
     dsimp only at ih ⊢
     unfold odd_multiples_loop0.body; split
     · rename_i hi; change i.val < 8 at hi
-      obtain ⟨⟨k, ⟨b, c⟩⟩, hk, ek⟩ := WP.spec_imp_exists (add_ex_spec (q, w) (d, ONE) hq hd)
+      sbind add_ex_spec (q, w) (d, ONE) hq hd => ⟨k, b, c⟩ ek
       have hb := add_reduced (a := xyz (q, w)) (b := xyz (d, ONE)) hq hd; rw [← ek] at hb
       obtain ⟨j, hj, ej⟩ := usize_add_ok (x := i) (y := 1#usize) (usize_small_le_max (by change i.val + 1 ≤ _; omega))
       change j.val = i.val + 1 at ej
-      simp only [hk, bind_tc_ok, uncurry, hj, array_update_eq r i _ hi, array_update_eq u i _ hi, WP.spec_ok]
+      simp only [bind_tc_ok, uncurry, hj, array_update_eq r i _ hi, array_update_eq u i _ hi, WP.spec_ok]
       refine ⟨⟨hb, hu.set i hb, ?_⟩, by omega⟩
       rw [← ih]
       simp only [build, ej, Array.set_val_eq, List.map_set]
@@ -78,9 +71,10 @@ private theorem suffix_spec (t : Tbl) (rs : Ratios) (ht : Good t) :
       have hj8 : j.val < (8#usize).val := by change j.val < 8; omega
       let a := rs.val[i.val]'(by rw [rs.property]; exact hi)
       let p := u.val[j.val]'(by rw [u.property]; exact hj8)
-      obtain ⟨w, hw, ew⟩ := WP.spec_imp_exists (mul_spec c a); obtain ⟨q, hq, eq⟩ := WP.spec_imp_exists (scale_spec p w)
-      unfold a at hw; unfold p at hq
-      simp only [array_index_eq rs i hi, array_index_eq u j hj8, bind_tc_ok, hj, hw, hq, array_update_eq u j _ hj8, WP.spec_ok]
+      simp only [array_index_eq rs i hi, array_index_eq u j hj8, bind_tc_ok, hj]
+      sbind mul_spec c a => w ew
+      sbind scale_spec p w => q eq
+      simp only [array_update_eq u j _ hj8, bind_tc_ok, WP.spec_ok]
       refine ⟨⟨hj8, hu.set j (by rw [eq]; exact (hu p (List.getElem_mem _)).scaleXY _), ?_⟩, by omega⟩
       rw [← ih, show i.val = j.val+1 by omega, shareZ, get_map u _ _ _ hj8, ← show i.val = j.val+1 by
           omega, get_map rs _ _ _ hi, Array.set_val_eq, List.map_set, eq, ew]
@@ -104,25 +98,23 @@ theorem odd_spec (a : Jacobian) (ha : Reduced (xy a.1)) : odd_multiples a ⦃ fu
 
 private theorem mixed_red (r : Jacobian) (p : Aff) (hr : Reduced (xy r.1)) (hp : Reduced (xy p)) :
     mixed_add r p ⦃ fun j => Reduced (xy j.1) ∧ xyz j = gejGeAdd (xyz r) (xy p) ⦄ := by
-  obtain ⟨j, hj, ej⟩ := WP.spec_imp_exists (mixed_spec r p hr hp)
-  have hjr : Reduced (xyz j).1 := by rw [ej]; exact add_reduced (b := (xy p, 1)) hr hp
-  rw [hj, WP.spec_ok]; exact ⟨hjr, ej⟩
+  refine WP.spec_mono (mixed_spec r p hr hp) fun j ej => ⟨?_, ej⟩
+  change Reduced (xyz j).1
+  rw [ej]; exact add_reduced (b := (xy p, 1)) hr hp
 
 theorem digit_spec (r : Jacobian) (d : Std.U16 × Bool) (t : Tbl) (lam : Bool) (hr : Reduced (xy r.1)) (ht : Good t) :
     add_digit r d t lam ⦃ fun j => Reduced (xy j.1) ∧ xyz j = addDigit (xyz r) (digitPair d) (t.val.map xy) lam ⦄ := by
   rcases d with ⟨m, neg⟩; obtain ⟨i, hi, ei⟩ := UScalar.div_spec m (y := 2#u16) (by decide)
   let k := UScalar.cast .Usize i; have ek : k.val = m.val / 2 := (U16.cast_Usize_val_eq i).trans ei
-  simp only [add_digit, uncurry, hi, bind_tc_ok, lift, u16_eq_zero_iff, digitPair, addDigit]
+  simp only [add_digit, uncurry, hi, bind_tc_ok, lift, UScalar.eq_equiv, digitPair, addDigit, ge_iff_le, UScalar.le_equiv,
+    U16.cast_Usize_val_eq, ei, show (0#u16).val = 0 from rfl, show (2#u16).val = 2 from rfl, show (8#usize).val = 8 from rfl]
   split
-  · rename_i h
-    rw [if_pos (.inl h)]; exact (WP.spec_ok _).mpr ⟨hr, rfl⟩
-  rename_i hn
+  · rw [if_pos (Or.inl ‹_›)]; exact (WP.spec_ok _).mpr ⟨hr, rfl⟩
   split
-  · rename_i h
-    rw [if_pos (.inr (show m.val / 2 ≥ 8 by rw [← ek]; exact h))]
-    exact (WP.spec_ok _).mpr ⟨hr, rfl⟩
-  rename_i h; have hk : k.val < (8#usize).val := lt_of_not_ge h
-  rw [if_neg (not_or.mpr ⟨hn, by rw [← ek]; exact h⟩), ← ek, get_map t _ _ _ hk, array_index_eq t k hk, bind_tc_ok]
+  · rw [if_pos (Or.inr ‹_›)]; exact (WP.spec_ok _).mpr ⟨hr, rfl⟩
+  rw [if_neg (not_or.mpr ⟨‹_›, ‹_›⟩)]
+  have hk : k.val < (8#usize).val := by rw [ek]; exact (show m.val / 2 < 8 by omega)
+  rw [← ek, get_map t _ _ _ hk, array_index_eq t k hk, bind_tc_ok]
   have hp := ht _ (List.getElem_mem (l := t.val) (n := k.val) (by rw [t.property]; exact hk))
   generalize t.val[k.val]'(by rw [t.property]; exact hk) = p at hp ⊢
   rcases p with ⟨x, y⟩
@@ -152,20 +144,21 @@ private theorem small_spec (m : Std.U16) (p : Aff) (hp : Reduced (xy p)) :
         unfold UScalar.shiftRight_UScalar UScalar.shiftRight
         simp [UScalarTy.numBits, show j.val < 16 by omega]
       have bit : ((⟨m.bv.ushiftRight j.val⟩ : Std.U16) &&& 1#u16) = 0#u16 ↔ m.val / 2^j.val % 2 = 0 := by
-        rw [u16_eq_zero_iff]
-        change ((m.bv >>> j.val) &&& 1#16).toNat = 0 ↔ _
-        rw [BitVec.toNat_and, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, show (1#16).toNat = 2^1-1 from rfl,
-            Nat.and_two_pow_sub_one_eq_mod]; rfl
+        rw [UScalar.eq_equiv, UScalar.val_and]
+        change (m.bv >>> j.val).toNat &&& (2^1-1) = 0 ↔ _
+        rw [Nat.and_two_pow_sub_one_eq_mod, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]; rfl
       rw [show i.val = j.val+1 by omega, smallMul, ← ea] at ih
       simp only [hj, ha, sh, bind_tc_ok, lift, bne_iff_ne, ne_eq, bit]
-      have hj14 : j.val ≤ 14 := by omega
-      have hdec : j.val < i.val := by omega
       split
-      · rename_i hbit; obtain ⟨b, hb, br, eb⟩ := WP.spec_imp_exists (mixed_red a p ar hp)
-        rw [if_neg hbit, ← eb] at ih; rw [hb, bind_tc_ok, WP.spec_ok]
-        exact ⟨⟨hj14, br, ih⟩, hdec⟩
-      · rename_i hbit; rw [if_pos (not_not.mp hbit)] at ih
-        exact (WP.spec_ok _).mpr ⟨⟨hj14, ar, ih⟩, hdec⟩
+      · rename_i hbit
+        sbind mixed_red a p ar hp => b ⟨br, eb⟩
+        rw [if_neg hbit, ← eb] at ih
+        simp only [WP.spec_ok]
+        exact ⟨⟨by omega, br, ih⟩, by omega⟩
+      · rename_i hbit
+        rw [if_pos (not_not.mp hbit)] at ih
+        simp only [WP.spec_ok]
+        exact ⟨⟨by omega, ar, ih⟩, by omega⟩
     · rename_i h; change ¬ 0 < i.val at h
       rw [show i.val = 0 by omega, smallMul] at ih
       exact (WP.spec_ok _).mpr ⟨hq, ih⟩
@@ -174,16 +167,18 @@ private theorem small_spec (m : Std.U16) (p : Aff) (hp : Reduced (xy p)) :
 theorem generator_spec (r : Jacobian) (d : Std.U16 × Bool) (p : Aff) (z : Limbs) (hr : Reduced (xy r.1)) (hp : Reduced (xy p)) :
     add_generator r d p z ⦃ fun j => Reduced (xy j.1) ∧ xyz j = addGenerator (xyz r) (digitPair d) (xy p) (limbsVal z) ⦄ := by
   rcases d with ⟨m, neg⟩
-  simp only [add_generator, uncurry, digitPair, addGenerator, u16_eq_zero_iff]
+  simp only [add_generator, uncurry, digitPair, addGenerator, UScalar.eq_equiv, show (0#u16).val = 0 from rfl]
   split
   · exact (WP.spec_ok _).mpr ⟨hr, rfl⟩
-  obtain ⟨⟨q, w⟩, hq, hqr, eq⟩ := WP.spec_imp_exists (small_spec m p hp)
-  obtain ⟨u, hu, eu⟩ := WP.spec_imp_exists (inv_spec w); obtain ⟨c, hc, ec⟩ := WP.spec_imp_exists (mul_spec u z)
-  obtain ⟨a, ha, ea⟩ := WP.spec_imp_exists (scale_spec q c); have ar : Reduced (xy a) := ea.symm ▸ hqr.scaleXY _
-  obtain ⟨b, hb, eb⟩ := WP.spec_imp_exists (negate_spec a); have br : Reduced (xy b) := eb.symm ▸ ar.neg
-  rw [← eq]; simp only [hq, hu, hc, ha, bind_tc_ok, xyz, ← eu, ← ec, ← ea]
+  sbind small_spec m p hp => ⟨q, w⟩ ⟨hqr, eq⟩
+  sbind inv_spec w => u eu
+  sbind mul_spec u z => c ec
+  sbind scale_spec q c => a ea
+  have ar : Reduced (xy a) := ea.symm ▸ hqr.scaleXY _
+  rw [← eq]; simp only [xyz, ← eu, ← ec, ← ea]
   split
-  · rw [hb, bind_tc_ok, ← eb]; exact mixed_red r b hr br
+  · sbind negate_spec a => b eb
+    rw [← eb]; exact mixed_red r b hr (eb.symm ▸ ar.neg)
   · rw [bind_tc_ok]; exact mixed_red r a hr ar
 
 private theorem strauss_spec (t : Tbl) (z : Limbs) (a b g h : Digs) (ht : Good t) :
@@ -203,15 +198,14 @@ private theorem strauss_spec (t : Tbl) (z : Limbs) (a b g h : Digs) (ht : Good t
     · rename_i pos; change 0 < i.val at pos
       obtain ⟨j, hj, ej⟩ := dec_usize pos
       have hj' : j.val < (129#usize).val := by change j.val < 129; omega
-      obtain ⟨u, hu, eu⟩ := WP.spec_imp_exists (double_spec r); have ur : Reduced (xyz u).1 := eu ▸ double_reduced _
-      obtain ⟨v, hv, vr, ev⟩ := WP.spec_imp_exists (digit_spec u (a.val[j.val]'(by rw [a.property]; exact hj')) t false ur ht)
-      obtain ⟨w, hw, wr, ew⟩ := WP.spec_imp_exists (digit_spec v (b.val[j.val]'(by rw [b.property]; exact hj')) t true vr ht)
-      obtain ⟨x, hx, xr, ex⟩ := WP.spec_imp_exists (generator_spec w (g.val[j.val]'(by rw [g.property]; exact hj')) ecmult.G z wr (by
-          unfold Reduced; decide +kernel))
-      obtain ⟨y, hy, yr, ey⟩ := WP.spec_imp_exists (generator_spec x (h.val[j.val]'(by rw [h.property]; exact hj')) ecmult.H z xr (by
-          unfold Reduced; decide +kernel))
-      simp only [hj, hu, hv, hw, hx, hy, array_index_eq a j hj', array_index_eq b j hj',
-        array_index_eq g j hj', array_index_eq h j hj', bind_tc_ok, WP.spec_ok]
+      simp only [hj, array_index_eq a j hj', array_index_eq b j hj', array_index_eq g j hj', array_index_eq h j hj', bind_tc_ok]
+      sbind double_spec r => u eu
+      have ur : Reduced (xyz u).1 := eu ▸ double_reduced _
+      sbind digit_spec u _ t false ur ht => v ⟨vr, ev⟩
+      sbind digit_spec v _ t true vr ht => w ⟨wr, ew⟩
+      sbind generator_spec w _ ecmult.G z wr (by unfold Reduced; decide +kernel) => x ⟨xr, ex⟩
+      sbind generator_spec x _ ecmult.H z xr (by unfold Reduced; decide +kernel) => y ⟨yr, ey⟩
+      simp only [WP.spec_ok]
       refine ⟨⟨by omega, yr, ?_⟩, by omega⟩
       rw [← ih, show i.val = j.val+1 by omega]; unfold run
       rw [strauss.eq_2, get_map a _ _ _ hj', get_map b _ _ _ hj', get_map g _ _ _ hj', get_map h _ _ _ hj', ey, ex, ew, ev, eu, eg, eh]
@@ -234,15 +228,16 @@ private theorem run_spec (t : Tbl) (z v w g : Limbs) (ht : Good t) :
             (Simplicity.Secp.wnaf (limbsVal v) false) (Simplicity.Secp.wnaf (limbsVal w) false)
             (Simplicity.Secp.wnaf (limbsVal g % 2^128) true) (Simplicity.Secp.wnaf (limbsVal g / 2^128) true) gejInfinity 129
           Reduced (xy j.1) ∧ xyz j = (r.1, feMul r.2 (limbsVal z)) ⦄ := by
-  obtain ⟨a, ha, ea⟩ := WP.spec_imp_exists (wnaf_spec v false); obtain ⟨b, hb, eb⟩ := WP.spec_imp_exists (wnaf_spec w false)
-  obtain ⟨c, hc, ec⟩ := WP.spec_imp_exists (wnaf_spec (pack (digit g 0) (digit g 1) (digit g 2) (digit g 3)) true)
-  obtain ⟨d, hd, ed⟩ := WP.spec_imp_exists (wnaf_spec (pack (digit g 4) (digit g 5) (digit g 6) (digit g 7)) true)
-  obtain ⟨⟨p, z'⟩, hr, rp, er⟩ := WP.spec_imp_exists (strauss_spec t z a b c d ht)
-  obtain ⟨u, hu, eu⟩ := WP.spec_imp_exists (mul_spec z' z)
+  sbind wnaf_spec _ false => a ea
+  sbind wnaf_spec _ false => b eb
+  sbind wnaf_spec _ true => c ec
+  sbind wnaf_spec _ true => d ed
+  sbind strauss_spec t z a b c d ht => ⟨p, z'⟩ ⟨rp, er⟩
+  sbind mul_spec z' z => u eu
   rw [ea, eb, ec, ed, low_four, high_four g 4] at er
-  simp only [ha, hb, hc, hd, hr, hu, bind_tc_ok, uncurry, WP.spec_ok]
-  have er' := congrArg (fun a : Gej => (a.1, feMul a.2 (limbsVal z))) er
-  simp only [xyz, ← eu] at er'; exact ⟨rp, er'⟩
+  have finish := congrArg (fun a : Gej => (a.1, feMul a.2 (limbsVal z))) er
+  simp only [xyz, ← eu] at finish
+  exact (WP.spec_ok _).mpr ⟨rp, finish⟩
 
 set_option maxRecDepth 2048 in
 theorem ecmult_spec (k : Limbs) (a : Jacobian) (g : Limbs) (ha : Reduced (xy a.1)) :
@@ -251,7 +246,8 @@ theorem ecmult_spec (k : Limbs) (a : Jacobian) (g : Limbs) (ha : Reduced (xy a.1
   obtain ⟨v, hv, ev⟩ := normalize scalarMod k; obtain ⟨w, hw, ew⟩ := normalize scalarMod g
   change limbsVal v = scNorm (limbsVal k) at ev; change limbsVal w = scNorm (limbsVal g) at ew
   have skip := run_spec (Array.repeat 8#usize (ZERO, ZERO)) ONE ZERO ZERO w (fun _ hx => by
-    rw [(List.mem_replicate.mp hx).2]; exact zero_aff_reduced)
+    rw [(List.mem_replicate.mp hx).2]
+    unfold Reduced; decide +kernel)
   simp only [Array.repeat, List.map_replicate, xy, zero_val, one_val] at skip
   simp (disch := decide) only [ecmult, scalar_normalize, hv, hw, bind_tc_ok, equal_refines, zero_val, uncurry, index_digit,
       Simplicity.Secp.ecmult, ← ev, ← ew, gejIsInfinity, xyz]

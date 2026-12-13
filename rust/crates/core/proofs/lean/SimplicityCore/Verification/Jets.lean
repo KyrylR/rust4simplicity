@@ -25,7 +25,7 @@ local macro "jet_steps" : tactic => `(tactic|
     | (with_reducible apply branch <;> intro)
     | split | casesm core.result.Result _ _ | casesm core.option.Option _
     | (with_reducible apply bind_total <;> [skip; intro])
-    | casesm Prod _ _ | solve | scalar_tac | omega))
+    | casesm Prod _ _ | casesm TyShape | solve | scalar_tac | omega))
 
 local macro "jet_total " n:ident wp:ident xs:ident* " => " fn:ident " by " proof:tacticSeq : command => do
   let rule ← `(@[local step] private theorem $wp $xs* : $fn $xs* ⦃ fun _ => True ⦄ := by $proof)
@@ -204,21 +204,13 @@ jet_total matches_buffer_total matches_buffer_wp tys len idx exp => jets.core.ma
   unfold jets.core.matches_buffer jets.core.matches_buffer_loop
   jet_loop jets.core.matches_buffer_loop.body decreasing fun (_, n) => n.val
 jet_total matches_ctx8_total matches_ctx8_wp tys len idx => jets.core.matches_ctx8
-jet_total matches_leaf_total matches_leaf_wp tys len idx key => jets.core.matches_leaf by
-  unfold jets.core.matches_leaf
-  jet_steps; all_goals (casesm TyShape <;> jet_steps)
-jet_total matches_right_total matches_right_wp tys len idx key => jets.core.matches_right by
-  unfold jets.core.matches_right
-  jet_steps; all_goals (casesm TyShape <;> jet_steps)
+jet_total matches_leaf_total matches_leaf_wp tys len idx key => jets.core.matches_leaf
+jet_total matches_right_total matches_right_wp tys len idx key => jets.core.matches_right
 
 theorem matches_type_total (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (key : Std.U16) :
     ∃ b, jets.core.matches_type tys len idx key = ok b := exists_of_wp <| by
   unfold jets.core.matches_type jets.core.matches_type_loop
-  apply loop.spec_decr_nat (measure := fun (k, _) => k.val) (inv := fun _ => True)
-  · rintro ⟨_, _⟩ _
-    unfold jets.core.matches_type_loop.body; dsimp only
-    jet_steps; all_goals (casesm TyShape <;> jet_steps)
-  · trivial
+  jet_loop jets.core.matches_type_loop.body decreasing fun (k, _) => k.val
 
 inductive JetType where
   | Unit
@@ -401,22 +393,18 @@ private theorem leaf_iff (wf : WfTyArena tys tmrs ty_len.val d) (idx : Std.U32) 
   unfold jets.core.matches_type jets.core.matches_type_loop
   rw [loop.eq_def]
   unfold leafAt at rep
-  split at rep
-  · cases rep; obtain ⟨b, hb, hs⟩ := ty_is_unit_wf wf idx
-    refine ⟨b, ?_, ?_, hs⟩ <;> simp only [jets.core.matches_type_loop.body, shape_eq, ‹shapeAt k = _›,
-      bind_tc_ok, jets.core.matches_leaf, hb]
-  · cases rep; obtain ⟨b, hb, hs, _⟩ := ty_is_word_refines wf idx ‹_›
-    refine ⟨b, ?_, ?_, hs⟩ <;> simp only [jets.core.matches_type_loop.body, shape_eq, ‹shapeAt k = _›,
-      bind_tc_ok, jets.core.matches_leaf, hb]
-  · cases rep; obtain ⟨b, hb⟩ := matches_buffer_total tys ty_len idx 11#u32
-    have h := buffer_iff wf idx 11#u32 8 rfl; rw [hb, ok.injEq] at h
-    refine ⟨b, ?_, ?_, h⟩ <;> simp only [jets.core.matches_type_loop.body, shape_eq, ‹shapeAt k = _›,
-      bind_tc_ok, jets.core.matches_leaf, hb]
-  · cases rep; obtain ⟨b, hb⟩ := matches_ctx8_total tys ty_len idx
-    have h := ctx8_iff wf idx; rw [hb, ok.injEq] at h
-    refine ⟨b, ?_, ?_, h⟩ <;> simp only [jets.core.matches_type_loop.body, shape_eq, ‹shapeAt k = _›,
-      bind_tc_ok, jets.core.matches_leaf, hb]
-  · contradiction
+  split at rep <;> cases rep
+  all_goals simp only [jets.core.matches_type_loop.body, jets.core.matches_leaf, shape_eq, ‹shapeAt k = _›, bind_tc_ok]
+  · obtain ⟨b, hb, hs⟩ := ty_is_unit_wf wf idx
+    exact ⟨b, hb, by rw [hb]; rfl, hs⟩
+  · obtain ⟨b, hb, hs, _⟩ := ty_is_word_refines wf idx ‹_›
+    exact ⟨b, hb, by rw [hb]; rfl, hs⟩
+  · obtain ⟨b, hb⟩ := matches_buffer_total tys ty_len idx 11#u32
+    refine ⟨b, hb, by rw [hb]; rfl, ?_⟩
+    simpa only [hb, ok.injEq] using buffer_iff wf idx 11#u32 8 rfl
+  · obtain ⟨b, hb⟩ := matches_ctx8_total tys ty_len idx
+    refine ⟨b, hb, by rw [hb]; rfl, ?_⟩
+    simpa only [hb, ok.injEq] using ctx8_iff wf idx
 
 private theorem right_iff (wf : WfTyArena tys tmrs ty_len.val d) (idx : Std.U32) {k : Std.U16} {t : JetType}
     (rep : rightAt k = some t) :
@@ -688,37 +676,27 @@ theorem add_carries_total (x y : Std.U32) : ∃ b, jets.core.add_carries x y = o
 
 theorem jet_add_32_refines (x y : Std.U32) :
     jets.core.jet_add_32 x y = ok (decide (2 ^ 32 ≤ x.bv.toNat + y.bv.toNat), ⟨x.bv + y.bv⟩) := by
-  obtain ⟨s, hs, hsbv⟩ := wrapping_add_bv x y
-  simp only [jets.core.jet_add_32, add_carries_refines, hs, bind_tc_ok]
-  cases s; subst hsbv
-  rfl
+  simp only [jets.core.jet_add_32, add_carries_refines, u32_wrap_add, bind_tc_ok]
 
 theorem jet_add_32_total (x y : Std.U32) : ∃ res, jets.core.jet_add_32 x y = ok res := ⟨_, jet_add_32_refines x y⟩
 
 theorem jet_full_add_32_refines (c : Bool) (x y : Std.U32) :
     jets.core.jet_full_add_32 c x y =
       ok (decide (2 ^ 32 ≤ x.bv.toNat + y.bv.toNat + if c then 1 else 0), ⟨x.bv + y.bv + if c then 1#32 else 0#32⟩) := by
-  set z : Std.U32 := if c then 1#u32 else 0#u32
-  have hz : (if c then ok 1#u32 else ok 0#u32 : RustM Std.U32) = ok z := by cases c <;> rfl
-  have hz_bv : z.bv = if c then 1#32 else 0#32 := by cases c <;> rfl
-  have hz_nat : z.bv.toNat = if c then 1 else 0 := by cases c <;> decide
-  obtain ⟨s, hs, hsbv⟩ := wrapping_add_bv x y; obtain ⟨t, ht, htbv⟩ := wrapping_add_bv s z
-  have ht_eq : t = ⟨x.bv + y.bv + if c then 1#32 else 0#32⟩ := by
-    cases t; exact congrArg UScalar.mk (by simpa [hsbv, hz_bv] using htbv)
-  simp only [jets.core.jet_full_add_32, hz, hs, add_carries_refines, bind_tc_ok]
-  by_cases h1 : 2 ^ 32 ≤ x.bv.toNat + y.bv.toNat
-  · simp only [decide_eq_true h1, ↓reduceIte, bind_tc_ok, ht, ht_eq,
-        decide_eq_true (by omega : 2 ^ 32 ≤ x.bv.toNat + y.bv.toNat + if c then 1 else 0)]
-  · simp only [decide_eq_false h1, Bool.false_eq_true, ↓reduceIte, bind_tc_ok, ht, ht_eq,
-      hsbv, BitVec.toNat_add, Nat.mod_eq_of_lt (Nat.lt_of_not_ge h1), hz_nat]
+  simp only [jets.core.jet_full_add_32, u32_wrap_add, add_carries_refines, bind_tc_ok]
+  by_cases carry : 2 ^ 32 ≤ x.bv.toNat + y.bv.toNat
+  · have total : 2 ^ 32 ≤ x.bv.toNat + y.bv.toNat + if c then 1 else 0 := by omega
+    rw [decide_eq_true total]
+    cases c <;> simp only [carry, decide_true, Bool.false_eq_true, ↓reduceIte, bind_tc_ok] <;> rfl
+  · have sum : (⟨x.bv + y.bv⟩ : Std.U32).bv.toNat = x.bv.toNat + y.bv.toNat :=
+      (BitVec.toNat_add _ _).trans (Nat.mod_eq_of_lt (Nat.lt_of_not_ge carry))
+    cases c <;> simp only [carry, decide_false, Bool.false_eq_true, ↓reduceIte, bind_tc_ok, sum] <;> rfl
 
 theorem jet_full_add_32_total (c : Bool) (x y : Std.U32) : ∃ res, jets.core.jet_full_add_32 c x y = ok res := ⟨_,
   jet_full_add_32_refines c x y⟩
 theorem jet_eq_32_refines (x y : Std.U32) : jets.core.jet_eq_32 x y = ok (x.bv == y.bv) := by
-  unfold jets.core.jet_eq_32
-  congr 1
-  rcases x with ⟨xb⟩; rcases y with ⟨yb⟩
-  by_cases h : xb = yb <;> simp [h]
+  apply congrArg ok
+  exact Bool.eq_iff_iff.mpr (by simp [UScalar.eq_equiv_bv_eq])
 theorem jet_eq_32_total (x y : Std.U32) : ∃ res, jets.core.jet_eq_32 x y = ok res := ⟨_, rfl⟩
 theorem jet_and_32_refines (x y : Std.U32) : jets.core.jet_and_32 x y = ok ⟨x.bv &&& y.bv⟩ := rfl
 theorem jet_and_32_total (x y : Std.U32) : ∃ res, jets.core.jet_and_32 x y = ok res := ⟨_, rfl⟩
@@ -813,11 +791,9 @@ theorem exec_core_jet_refines {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B)
   have hin_val : inBits.val = A.bitSize := rfl
   have hout_val : outBits.val = B.bitSize := rfl
   obtain ⟨hop, hwidth⟩ := Prod.mk.inj (descriptor_op j)
-  have hc_in := core_jet_in_bits_refines j
-  change jets.core.core_jet_in_bits (coreJetId j) = ok (core.result.Result.Ok inBits) at hc_in
-  have hc_out := core_jet_out_bits_refines j
-  change jets.core.core_jet_out_bits (coreJetId j) = ok (core.result.Result.Ok outBits) at hc_out
-  simp only [jets.core.exec_core_jet, hc_in, hc_out, slice_len_ok,
+  dsimp only [inBits] at hin_val
+  dsimp only [outBits] at hout_val
+  simp only [jets.core.exec_core_jet, core_jet_in_bits_refines, core_jet_out_bits_refines, slice_len_ok,
     range_fits_refines, Slice.len_val, hin_val, hout_val, decide_eq_true hr, decide_eq_true hw,
     descriptor_refines j, hop, hwidth, bind_tc_ok, ↓reduceIte]
   clear hop hwidth
@@ -830,11 +806,10 @@ theorem exec_core_jet_refines {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B)
       simp only [hbit, Bool.false_eq_true, ↓reduceIte, Simplicity.CoreJet.eval]
     · exact ⟨_, cells, rfl, rfl, rfl⟩
     · exact ⟨_, cells, rfl, rfl, rfl, .nil _ _, fun _ _ => rfl⟩
-  | scalar op => exact dispatch_result (value := some _) (exec_word_jet_refines op a inBits hin_val (by rwa [hin_val]) hw hin) outBits
+  | scalar op => exact dispatch_result (value := some _) (exec_word_jet_refines op a inBits rfl hr hw hin) outBits
   | window op =>
-    have h := exec_window_refines (cells := cells) (r := r) (w := w) op a inBits outBits
-      hin_val hout_val (by rwa [hin_val]) (by rwa [hout_val]) hin
-    rw [hout_val] at h; exact dispatch_result (value := some _) h outBits
+    have h := exec_window_refines (cells := cells) (r := r) (w := w) op a inBits outBits rfl rfl hr hw hin
+    exact dispatch_result (value := some _) h outBits
   | shift op v =>
     dsimp only [Simplicity.CoreJet.eval]
     exact dispatch_result (value := some (op.eval v a)) (exec_shift_refines op v a hr hw hin) outBits

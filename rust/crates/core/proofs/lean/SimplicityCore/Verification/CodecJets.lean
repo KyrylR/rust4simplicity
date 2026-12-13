@@ -30,9 +30,7 @@ theorem Consumes.pos (h : Consumes d r xs s) : s.pos.val = r.pos.val + xs.length
 theorem Consumes.append (a : Consumes d r xs s) (b : Consumes d s ys t) :
     Consumes d r (xs ++ ys) t := by
   refine ⟨a.clean, ⟨?_, fun i hi => ?_⟩, by rw [b.next, a.pos, Nat.add_assoc, List.length_append]⟩
-  · have h := b.reads.room; rw [a.pos] at h
-    rw [List.length_append]; unfold Room at *
-    omega
+  · simpa only [Room, List.length_append, ← Nat.add_assoc, ← a.pos] using b.reads.room
   · by_cases h : i < xs.length
     · rw [List.getElem_append_left h, a.reads.bits i h]
     · rw [List.length_append] at hi
@@ -40,9 +38,9 @@ theorem Consumes.append (a : Consumes d r xs s) (b : Consumes d s ys t) :
           omega]
 
 theorem clean_reader (h : r.error = .None) : reader r.pos.val = r := by
-  cases r with | mk p e =>
-    have he : u64 p.val = p := UScalar.eq_of_val_eq (val64 p.hBounds)
-    simp only [reader, he] at *; rw [h]
+  rcases r with ⟨p, e⟩
+  change e = _ at h
+  exact congrArg₂ codec.BitReader.mk (UScalar.eq_of_val_eq (val64 p.hBounds)) h.symm
 
 private theorem read_room (i : Std.U64) (w v : Std.U32)
     (run : codec.BitReader.read_loop i d w v = ok (s, x)) (hs : s.error = .None)
@@ -59,26 +57,15 @@ private theorem read_room (i : Std.U64) (w v : Std.U32)
       simp only [codec.BitReader.read_loop.body.eq_def d i w v, show w > 0#u32 from h, ↓reduceIte,
         hz, bind_tc_ok, u64_shr_ok _ 3#u32 (by decide), lift, slice_len_ok,
         shl32 _ 1#u32 (by decide), u64_wrap_add, codec.BitReader.fail] at run
-      by_cases hlen : a ≥ Slice.len d
-      · rw [if_pos hlen] at run
-        cases run; cases hs
-      rw [if_neg hlen] at run
-      by_cases he : (UScalar.cast .U64 a != j) = true
-      · rw [if_pos he] at run
-        cases run; cases hs
-      rw [if_neg he] at run
-      have ha : a.val = i.val / 8 := by
-        have hcast := congrArg UScalar.val (by simpa only [bne_iff_ne, ne_eq, not_not] using he : UScalar.cast .U64 a = j)
-        rw [UScalar.cast_val_eq, hj] at hcast
-        have hb : a.val < 2^64 := by
-          unfold a; rw [UScalar.cast_val_eq]
-          exact lt_of_le_of_lt (Nat.mod_le ..) j.hBounds
-        change a.val % 2^64 = i.val / 8 at hcast; rwa [Nat.mod_eq_of_lt hb] at hcast
-      have hlo : a.val < d.length := by rw [ge_iff_le, UScalar.le_equiv, Slice.len_val] at hlen; exact Nat.lt_of_not_ge hlen
-      by_cases hmax : i = core.num.U64.MAX
-      · rw [if_pos hmax] at run
-        cases run; cases hs
-      rw [if_neg hmax] at run
+      split_ifs at run with hlen he hmax
+      · cases run; cases hs
+      · cases run; cases hs
+      · cases run; cases hs
+      have ha : i.val / 8 ≤ a.val := by
+        have cast : UScalar.cast .U64 a = j := by simpa only [bne_iff_ne, ne_eq, not_not] using he
+        rw [← hj, ← cast, UScalar.cast_val_eq]
+        exact Nat.mod_le ..
+      have hlo : a.val < d.length := by simpa only [ge_iff_le, UScalar.le_equiv, Slice.len_val, not_le] using hlen
       have hlt : i.val < 2^64 := i.hBounds; have hne : i.val ≠ 2^64 - 1 := fun e => hmax (UScalar.eq_of_val_eq e)
       have hv : (⟨i.bv + (1#u64).bv⟩ : Std.U64).val = i.val + 1 := by
         change (i.bv + 1#64).toNat = _
@@ -108,21 +95,22 @@ theorem field_exists {p k : Nat} (h : Room d p k) :
 
 theorem bits_facts (he : codec.BitReader.bits r d n = ok (x, s)) (hs : s.error = .None)
     : n.val ≤ 32 ∧ r.error = .None ∧ (0 < n.val → Room d r.pos.val n.val) := by
-  obtain ⟨⟨res, t⟩, hrun, ha⟩ := bind_success he; unfold codec.BitReader.read at hrun
-  split at hrun
-  · obtain ⟨rr, hf, hrun⟩ := bind_success hrun; have hh := fail_error hf
+  obtain ⟨⟨res, t⟩, hrun, ha⟩ := bind_success he
+  unfold codec.BitReader.read at hrun
+  obtain ⟨u, hu, hrun⟩ := bind_success hrun
+  have clean : u.error = .None := by
     split at hrun
-    · contradiction
+    · assumption
     · cases hrun; cases ha
-      contradiction
-  rename_i hw; rw [bind_tc_ok] at hrun
-  split at hrun
-  · rename_i hr
-    obtain ⟨⟨u, v⟩, hl, hrun⟩ := bind_success hrun; dsimp only [Std.uncurry] at hrun
-    split at hrun <;> cases hrun <;> cases ha <;> exact ⟨Nat.le_of_not_lt hw, hr, fun h => read_room r.pos n 0#u32 hl hs (by omega)⟩
-  · rename_i hh
-    cases hrun; cases ha
-    rw [hh] at hs; cases hs
+      exact hs
+  split at hu
+  · exact (fail_error hu clean).elim
+  rename_i hw
+  cases hu
+  rw [clean] at hrun
+  obtain ⟨⟨u, v⟩, hl, hrun⟩ := bind_success hrun
+  dsimp only [Std.uncurry] at hrun
+  split at hrun <;> cases hrun <;> cases ha <;> exact ⟨Nat.le_of_not_lt hw, clean, fun h => read_room r.pos n 0#u32 hl hs (by omega)⟩
 
 theorem bits_consumed (he : codec.BitReader.bits r d n = ok (x, s)) (hs : s.error = .None)
     (hp : n.val = 0 → r.pos.val ≤ 8 * d.length := by intro h; contradiction) :
@@ -156,8 +144,8 @@ private theorem suffix_consumed (hb : cap ≤ 30)
   let y := 2^n.val + v.val
   have h1 : 2 ≤ 2^n.val := Nat.pow_le_pow_right (n := 2) (i := 1) (by decide) hp
   have h2 : y < 2^(n.val + 1) := by
-    rw [Nat.pow_succ]; unfold y
-    omega
+    rw [Nat.pow_succ, Nat.mul_two]
+    exact Nat.add_lt_add_left hlo _
   have h3 : y < 2^31 := h2.trans_le (Nat.pow_le_pow_right (by decide) (by omega))
   have h4 : y ≥ 2 := by unfold y; omega
   have hy : y.log2 = n.val :=
@@ -184,24 +172,24 @@ private theorem ladder_consumed {ls : List Nat} (hls : ∀ a ∈ ls, a ≤ 30) (
     (he : ladder d ls r k = ok (x, s)) (hs : s.error = .None) :
     ∃ v t, k v t = ok (x, s) ∧ (t.error = .None → 0 < v.val ∧ v.val < 2^31 ∧
       Consumes d r (encodeLevels ls.length v.val) t) := by
-  induction ls generalizing r k with
-  | nil =>
+  induction ls generalizing r k
+  all_goals
     obtain ⟨⟨i, t⟩, hi, _⟩ := WP.spec_imp_exists (BitReader.bits_total r d 1#u32)
     by_cases hz : (i != 0#u32) = true <;> simp only [ladder, hi, bind_tc_ok, hz, ↓reduceIte] at he
-    · obtain ⟨_, hf, he⟩ := bind_success he
-      cases he; exact (fail_error hf hs).elim
-    refine ⟨_, _, he, fun ht => ⟨by decide, by decide, by have hh := control hi ht; rwa [Bool.eq_false_iff.mpr hz] at hh⟩⟩
-  | cons a ls ih =>
-    obtain ⟨⟨i, t⟩, hi, _⟩ := WP.spec_imp_exists (BitReader.bits_total r d 1#u32)
-    by_cases hz : (i != 0#u32) = true <;> simp only [ladder, hi, bind_tc_ok, hz, ↓reduceIte] at he
-    · obtain ⟨v, u, hk, hh⟩ := ih (fun b h => hls b (List.mem_cons_of_mem a h)) _ he
-      obtain ⟨⟨y, z⟩, hy, hk⟩ := bind_success hk
-      refine ⟨y, z, hk, fun hclean => ?_⟩
-      obtain ⟨hu, hv⟩ := suffix_consumed (hls a (by simp)) hy hclean
-      obtain ⟨hp, _, hc⟩ := hh hu; obtain ⟨h2, h3, hl, ha⟩ := hv hp
-      have hb := control hi hc.clean; rw [hz] at hb
-      rw [List.length_cons, encodeLevels, if_neg (by omega), hl]; exact ⟨by omega, h3, hb.append (hc.append ha)⟩
-    · refine ⟨_, _, he, fun ht => ⟨by decide, by decide, by have hh := control hi ht; rwa [Bool.eq_false_iff.mpr hz] at hh⟩⟩
+    case neg =>
+      refine ⟨_, _, he, fun ht => ⟨by decide, by decide, ?_⟩⟩
+      have hh := control hi ht
+      rwa [Bool.eq_false_iff.mpr hz] at hh
+  · obtain ⟨_, hf, he⟩ := bind_success he
+    cases he; exact (fail_error hf hs).elim
+  · rename_i a ls ih _
+    obtain ⟨v, u, hk, hh⟩ := ih (fun b h => hls b (List.mem_cons_of_mem a h)) _ he
+    obtain ⟨⟨y, z⟩, hy, hk⟩ := bind_success hk
+    refine ⟨y, z, hk, fun hclean => ?_⟩
+    obtain ⟨hu, hv⟩ := suffix_consumed (hls a (by simp)) hy hclean
+    obtain ⟨hp, _, hc⟩ := hh hu; obtain ⟨h2, h3, hl, ha⟩ := hv hp
+    have hb := control hi hc.clean; rw [hz] at hb
+    rw [List.length_cons, encodeLevels, if_neg (by omega), hl]; exact ⟨by omega, h3, hb.append (hc.append ha)⟩
 
 theorem natural_consumed (he : codec.natural r d = ok (x, s)) (hs : s.error = .None) :
     0 < x.val ∧ x.val < 2^31 ∧ Consumes d r (encodeNatural x.val) s := by
@@ -465,12 +453,8 @@ private theorem advance_path {a n : Std.U32} (hk : k < 4) (ha : Aligned a (k + 1
 
 private theorem last_label {row key : Std.U32} (h : Aligned key 0)
     (he : (⟨row.bv.ushiftRight (shift 0).val⟩ : Std.U32) = ⟨key.bv.ushiftRight (shift 0).val⟩) : row &&& ~~~511#u32 = key := by
-  have hm : (row &&& ~~~511#u32).bv = (row.bv >>> 9) <<< 9 := by
-    change row.bv &&& ~~~(511#32) = _
-    apply BitVec.eq_of_getLsbD_eq; intro i hi
-    have hmask : ∀ i : Fin 32, (~~~(511#32)).getLsbD i.val = decide (9 ≤ i.val) := by decide
-    rw [BitVec.getLsbD_and, hmask ⟨i, hi⟩, BitVec.getLsbD_shiftLeft, BitVec.getLsbD_ushiftRight]
-    by_cases hh : 9 ≤ i <;> simp [hh, hi]
+  have hm : (row &&& ~~~511#u32).bv = (row.bv >>> 9) <<< 9 :=
+    (BitVec.shiftLeft_ushiftRight (x := row.bv) (n := 9)).symm
   have hs : row.bv >>> 9 = key.bv >>> 9 := congrArg UScalar.bv he
   apply UScalar.eq_of_val_eq; change (row &&& ~~~511#u32).bv.toNat = _
   rw [hm, hs, BitVec.toNat_shiftLeft, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, UScalar.bv_toNat]
@@ -493,27 +477,17 @@ private theorem next_step {r s : codec.BitReader} {a id : Std.U32} (hk : k < 4)
   rw [codec.decode_core_jet_code_loop, loop.eq_1] at he
   simp only [codec.decode_core_jet_code_loop.body.eq_def d r a (u32 (k + 1)), positive32 hb,
     ↓reduceIte, dec32 hb, hn, hf, bind_tc_ok, Std.uncurry, lift, u32_wrap_mul, u32_wrap_add, sh, us, hr] at he
-  by_cases h63 : n > 63#u32
-  · rw [if_pos h63] at he
-    cases he; contradiction
-  rw [if_neg h63] at he
-  have ht : k = 3 → n.val ≤ 7 := by
-    rintro rfl; by_contra! h
-    rw [if_pos (show u32 3 = 3#u32 from rfl), if_pos (show n > 7#u32 from h)] at he
-    cases he; contradiction
-  refine ⟨n, t, row, hn, Nat.le_of_not_lt h63, ht, hrow, ?_⟩
-  by_cases h3 : u32 k = 3#u32
-  all_goals try
-    have hk3 : k = 3 := (val32 (n := k) (by omega)).symm.trans (congrArg UScalar.val h3)
-    rw [if_pos h3, if_neg (show ¬n > 7#u32 from Nat.not_lt.mpr (ht hk3))] at he
-  all_goals try rw [if_neg h3] at he
+  have h3 : u32 k = 3#u32 ↔ k = 3 := by rw [u32_eq_iff, val32 (by omega)]; rfl
+  unfold insertLabel shift
+  split_ifs at he with h63 hk3 h7 same hit same hit
+  all_goals try (cases he; contradiction)
   all_goals
-    unfold insertLabel shift; split_ifs at he
-    · cases he; contradiction
-    all_goals
-      rename_i hh heq
-      simp only [bne_iff_ne, ne_eq, not_not] at hh
-      simp only [heq, ↓reduceIte]; exact ⟨hh, he⟩
+    refine ⟨n, t, row, hn, Nat.le_of_not_lt h63, ?_, hrow, ?_, ?_⟩
+    · rw [h3] at hk3
+      first | exact fun _ => Nat.le_of_not_lt h7 | exact fun h => (hk3 h).elim
+    · simpa only [bne_iff_ne, ne_eq, not_not] using same
+    · simp only [hit, ↓reduceIte]
+      exact he
 
 private theorem path_consumed {r s : codec.BitReader} {a id : Std.U32} (hk : k ≤ 4) (hp : 0 < k) (ha : Aligned a k)
     (run : codec.decode_core_jet_code_loop r d a (u32 k) = ok (s, id)) (hs : s.error = .None) :
@@ -599,17 +573,14 @@ private def chapters : Bool → Std.U32 × Std.U32 × Std.U32 × Std.U32 × Std.
   | false => (368#u32, 392#u32, 401#u32, 428#u32, 428#u32)
 
 private theorem chapters_eq (e : Bool) : codec.network_chapters e = ok (chapters e) := by
-  have he : UScalar.cast .U32 jets.elements.ELEMENTS_JET_COUNT = 471#u32 := by
-    apply UScalar.eq_of_val_eq; rw [UScalar.cast_val_eq]
-    unfold jets.elements.ELEMENTS_JET_COUNT; rfl
-  have hb : UScalar.cast .U32 jets.bitcoin.BITCOIN_JET_COUNT = 428#u32 := by
-    apply UScalar.eq_of_val_eq; rw [UScalar.cast_val_eq]
-    unfold jets.bitcoin.BITCOIN_JET_COUNT; rfl
-  cases e <;> simp only [codec.network_chapters, chapters, lift, bind_tc_ok, he, hb,
+  have count (n : Std.Usize) : UScalar.cast .U32 n = u32 n.val :=
+    UScalar.eq_of_val_eq (by rw [UScalar.cast_val_eq]; rfl)
+  cases e <;> simp only [codec.network_chapters, chapters, lift, bind_tc_ok, ↓reduceIte, Bool.false_eq_true,
+    jets.elements.ELEMENTS_JET_COUNT, jets.bitcoin.BITCOIN_JET_COUNT, count,
     jets.catalog.elements.JET_SIG_ALL_HASH, jets.catalog.elements.JET_CHECK_LOCK_HEIGHT,
     jets.catalog.elements.JET_ISSUANCE, jets.catalog.elements.JET_SCRIPT_CMR,
     jets.catalog.bitcoin.JET_SIG_ALL_HASH, jets.catalog.bitcoin.JET_CHECK_LOCK_HEIGHT,
-    jets.catalog.bitcoin.JET_SCRIPT_CMR, ↓reduceIte, Bool.false_eq_true]
+    jets.catalog.bitcoin.JET_SCRIPT_CMR] <;> rfl
 
 private theorem net_code_eq (e : Bool) (i : Fin (netCount e)) :
     netCode e i = if h : i.val < Simplicity.CoreJet.count then coreJetWireCode true ⟨i.val, h⟩
@@ -642,8 +613,10 @@ private theorem encode_net_refines (e : Bool) (i : Fin (netCount e)) (room : Roo
   · rw [dif_pos h] at room ⊢
     rw [if_pos (sel.mpr h)]; exact encode_core_jet_code_refines true ⟨_, h⟩ room
   rw [dif_neg h] at room ⊢; rw [if_neg (mt sel.mp h), if_neg hi]
-  have hb := net_bounds e i h; obtain ⟨c, b, eq⟩ : ∃ c b, netChapter e i.val = (c, b) := ⟨_, _, rfl⟩
-  rw [eq] at hs hb room ⊢; obtain ⟨_, hc, hl, hn⟩ := hb
+  have hb := net_bounds e i h
+  generalize eq : netChapter e i.val = cb at hs hb room ⊢
+  obtain ⟨c, b⟩ := cb
+  obtain ⟨_, hc, hl, hn⟩ := hb
   have hv : i.val < 471 := by cases e <;> exact lt_of_lt_of_le i.isLt (by decide)
   simp only [chapter_ite, hs, bind_tc_ok, Std.uncurry]
   have sub := sub32 (x := u32 i.val) (y := u32 b) (by rw [val32 (by omega), val32 (by omega)]; omega)
@@ -668,9 +641,11 @@ private theorem decode_net_refines (e : Bool) (i : Fin (netCount e)) (h : Reads 
     simp only [codec.network_code, read_bit (b := false) hf, bind_tc_ok, Std.uncurry,
       show u32 false.toNat = 0#u32 from rfl, ↓reduceIte, coreJetWireCode, List.length_append, ← Nat.add_assoc]
     exact decode_core_jet_code_refines false ⟨i.val, hi⟩ ht
-  have hb := net_bounds e i hi; obtain ⟨c, b, eq⟩ : ∃ c b, netChapter e i.val = (c, b) := ⟨_, _, rfl⟩
-  rw [dif_neg hi, eq] at h ⊢
-  rw [eq] at hb; obtain ⟨hc, hu, _, hn⟩ := hb
+  have hb := net_bounds e i hi
+  rw [dif_neg hi] at h ⊢
+  generalize eq : netChapter e i.val = cb at hb h ⊢
+  obtain ⟨c, b⟩ := cb
+  obtain ⟨hc, hu, _, hn⟩ := hb
   obtain ⟨hf, ha⟩ := (show Reads d p ([true] ++ (encodeNatural c ++ encodeNatural (i.val - b + 1))) from h).split
   obtain ⟨ha, hz⟩ := ha.split
   have h1 := read_bit (b := true) hf; rw [show u32 true.toNat = 1#u32 from rfl] at h1
@@ -687,12 +662,7 @@ private theorem decode_net_refines (e : Bool) (i : Fin (netCount e)) (h : Reads 
     dsimp only [netChapter, elementsChapter, bitcoinChapter] at eq
     simp only [chapters] at *
     split_ifs at eq <;> cases eq
-  all_goals
-    apply recover_network_id
-    all_goals first | omega | (simp only [show (368#u32).val = 368 from rfl, show (392#u32).val = 392 from rfl,
-      show (401#u32).val = 401 from rfl, show (403#u32).val = 403 from rfl,
-      show (412#u32).val = 412 from rfl, show (421#u32).val = 421 from rfl,
-      show (428#u32).val = 428 from rfl, show (471#u32).val = 471 from rfl]; omega)
+  all_goals apply recover_network_id <;> simp <;> omega
 
 private theorem net_code_sound (e : Bool) (he : codec.network_code r d e = ok (.Ok id, s)) :
     ∃ i : Fin (netCount e), id = u32 i.val ∧ Consumes d r (netCode e i) s := by
@@ -710,12 +680,9 @@ private theorem net_code_sound (e : Bool) (he : codec.network_code r d e = ok (.
     | none => rfl
     | some _ => simp only [hz] at he; split at he <;> (try split at he) <;> cases he
   obtain ⟨np, nu, nb⟩ := natural_consumed hn clean; obtain ⟨_, _, cb⟩ := natural_consumed hc nb.clean
-  obtain ⟨vb, tag⟩ := bits_consumed hv cb.clean
-  have one : v.val = 1 := by
-    change v.val < 2 at vb
-    have hnz : v.val ≠ 0 := fun e => nz (UScalar.eq_of_val_eq e)
-    omega
-  rw [one] at tag; have cons := tag.append (cb.append nb)
+  have tag := control hv cb.clean
+  rw [bne_iff_ne.mpr nz] at tag
+  have cons := tag.append (cb.append nb)
   have hx : z = s ∧ 368 ≤ id.val ∧ id.val < netCount e ∧ netChapter e id.val = (c.val, id.val + 1 - n.val) := by
     simp only [clean] at he
     cases e <;> (
@@ -724,9 +691,7 @@ private theorem net_code_sound (e : Bool) (he : codec.network_code r d e = ok (.
     all_goals first
       | cases he
       | (obtain ⟨e', h1, h2⟩ := network_id_bounds _ _ (by decide) np nu he
-         simp only [show (368#u32).val = 368 from rfl, show (403#u32).val = 403 from rfl, show (412#u32).val = 412 from rfl,
-           show (421#u32).val = 421 from rfl, show (471#u32).val = 471 from rfl, show (392#u32).val = 392 from rfl,
-           show (401#u32).val = 401 from rfl, show (428#u32).val = 428 from rfl] at h1 h2
+         simp at h1 h2
          dsimp only [elementsChapter, bitcoinChapter]
          split_ifs <;> first | exact ⟨e', by omega, by omega, Prod.ext rfl (by dsimp; omega)⟩ | omega)
   obtain ⟨rfl, lo, hi, eq⟩ := hx; refine ⟨⟨id.val, hi⟩, eq32 rfl, ?_⟩
