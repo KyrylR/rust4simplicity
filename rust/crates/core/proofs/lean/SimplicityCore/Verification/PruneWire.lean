@@ -20,7 +20,7 @@ variable {wire out out' : Wire} {hidden cmrs cmrs' : Digests} {map m m' : Order}
     {roots : Roots} {mask : Bytes} {s s' : Pending} {keys keys' : Keys}
     {i tag sp sp' root root' count count' : Std.U32}
 
-/-- Emitted pruned wire root preserves the original node's CMR and tag. -/
+/-- The pruned wire root preserves the original node’s CMR and tag. -/
 def RootCmr (i : Std.U32) (map : Order) (roots : Roots) (count : Std.U32)
     (out : Wire) (cmrs : Digests) (tag : Std.U32) :=
   ∃ j r n, prune.index map i = ok j ∧ roots.val[j.val]? = some r ∧
@@ -31,29 +31,36 @@ private theorem emitted {n : codec.WireNode} {h : Digest} {id : Std.U32}
     (live : n.tag ≠ codec.HIDDEN) (dg : prune.digest n i hidden map roots = ok (.Ok h))
     (e : prune.emit out cmrs count n h = ok (.Ok id, out', cmrs', count')) :
     RootCmr i map roots count' out' cmrs' n.tag := by
-  rw [prune.digest, if_neg live] at dg; obtain ⟨j, ej, dg⟩ := bind_success dg
+  rw [prune.digest, if_neg live] at dg
+  obtain ⟨j, ej, dg⟩ := bind_success dg
   simp only [lift, bind_tc_ok, slice_len_ok, ge_iff_le, UScalar.le_equiv,
     U32.cast_Usize_val_eq, Slice.len_val] at dg
-  split at dg; · cases dg
-  rename_i hr; have hr' := Nat.lt_of_not_ge hr
-  rw [slice_index_eq roots (U32.cast_Usize_val_eq _) hr', bind_tc_ok] at dg; cases dg
+  split at dg
+  · cases dg
+  rename_i hr
+  have hr' := Nat.lt_of_not_ge hr
+  rw [slice_index_eq roots (U32.cast_Usize_val_eq _) hr', bind_tc_ok] at dg
+  cases dg
   simp only [prune.emit, lift, bind_tc_ok, slice_len_ok, ge_iff_le, UScalar.le_equiv,
     U32.cast_Usize_val_eq, Slice.len_val, inc32] at e
   obtain ⟨hc, e⟩ := guard_passed e (by simp)
   obtain ⟨ho, e⟩ := guard_passed e (by simp)
   obtain ⟨hm, e⟩ := guard_passed e (by simp)
   have v := U32.cast_Usize_val_eq count
-  rw [slice_update_ok out _ _ (by rw [v]; omega), bind_tc_ok,
-    slice_update_ok cmrs _ _ (by rw [v]; omega), bind_tc_ok] at e
-  cases e; refine ⟨j, _, n, ej, List.getElem?_eq_getElem hr', ?_⟩
+  rw [slice_update_ok out _ _ (v.trans_lt (Nat.lt_of_not_ge ho)), bind_tc_ok,
+    slice_update_ok cmrs _ _ (v.trans_lt (Nat.lt_of_not_ge hm)), bind_tc_ok] at e
+  cases e
+  refine ⟨j, _, n, ej, List.getElem?_eq_getElem hr', ?_⟩
   have lim := (Nat.lt_of_not_ge hc).trans
     (show codec.DAG_LEN_MAX.val < 2^32 from codec.DAG_LEN_MAX.hBounds)
-  have cap : codec.DAG_LEN_MAX.val = 8000000 := by unfold codec.DAG_LEN_MAX; rfl
+  have cap : codec.DAG_LEN_MAX.val = 8000000 := by
+    unfold codec.DAG_LEN_MAX
+    rfl
   rw [val32 (by omega), Nat.add_sub_cancel, Slice.set_val_eq, Slice.set_val_eq, v,
     List.getElem?_set_self (Nat.lt_of_not_ge hm), List.getElem?_set_self (Nat.lt_of_not_ge ho)]
   exact ⟨by omega, rfl, rfl, rfl⟩
 
-/-- Stack bottom frame invariant: slot 0 always tracks the original root index and tag. -/
+/-- The bottom frame in slot 0 retains the original root index and tag. -/
 private def Bottom (s : Pending) (i tag : Std.U32) :=
   ∀ p, s.val[0]? = some p → p.old = i ∧ p.record.tag = tag
 
@@ -61,8 +68,10 @@ private theorem Bottom.update {top : Std.Usize} {p q : prune.Pending} (h : Botto
     (get : Slice.index_usize s top = ok p) (eq : q.old = p.old) (et : q.record.tag = p.record.tag)
     (run : Slice.update s top q = ok s') : Bottom s' i tag := by
   by_cases hi : top.val < s.length
-  · rw [slice_index_usize_ok _ _ hi] at get; rw [slice_update_ok _ _ _ hi] at run
-    cases run; cases get
+  · rw [slice_index_usize_ok _ _ hi] at get
+    rw [slice_update_ok _ _ _ hi] at run
+    cases run
+    cases get
     intro x
     rw [Slice.set_val_eq]
     by_cases z : top.val = 0
@@ -70,7 +79,8 @@ private theorem Bottom.update {top : Std.Usize} {p q : prune.Pending} (h : Botto
       rw [z, List.getElem?_set_self (show 0 < s.length by omega)]
       rintro ⟨⟩
       exact ⟨eq.trans g.1, et.trans g.2⟩
-    · rw [List.getElem?_set_ne z]; exact h x
+    · rw [List.getElem?_set_ne z]
+      exact h x
   · simp [Slice.index_usize, List.getElem?_eq_none (Nat.le_of_not_lt hi)] at get
 
 private theorem Bottom.push {q : prune.Pending} (h : Bottom s i tag) (pos : 0 < sp.val)
@@ -79,7 +89,9 @@ private theorem Bottom.push {q : prune.Pending} (h : Bottom s i tag) (pos : 0 < 
   split at run <;> cases run
   intro x
   change (s.set (UScalar.cast .Usize sp) q).val[0]? = some x → _
-  rw [Slice.set_val_eq, List.getElem?_set_ne (by rw [U32.cast_Usize_val_eq]; omega)]
+  rw [Slice.set_val_eq, List.getElem?_set_ne (by
+    rw [U32.cast_Usize_val_eq]
+    omega)]
   exact h x
 
 private theorem walk_root (live : tag ≠ codec.HIDDEN) (bst : Bottom s i tag) (pos : 0 < sp.val)
@@ -96,16 +108,21 @@ private theorem walk_root (live : tag ≠ codec.HIDDEN) (bst : Bottom s i tag) (
   obtain rfl : x = p.record := by split at ex <;> cases ex <;> rfl
   obtain ⟨⟨y, g⟩, ey, run⟩ := bind_success run
   obtain rfl : y = p.record := by split at ey <;> cases ey <;> rfl
-  dsimp only [Std.uncurry] at run; have nz : sp ≠ 0#u32 := ne_of_gt (show sp > 0#u32 from pos)
+  dsimp only [Std.uncurry] at run
+  have nz : sp ≠ 0#u32 := ne_of_gt (show sp > 0#u32 from pos)
   by_cases ef : f = true
   case' pos => rw [if_pos ef] at run
   case' neg =>
-    rw [if_neg ef] at run; by_cases eg : g = true
+    rw [if_neg ef] at run
+    by_cases eg : g = true
     case' pos => rw [if_pos eg] at run
     case neg =>
-      rw [if_neg eg] at run; obtain ⟨v, _, run⟩ := bind_success run
-      obtain ⟨(_ | _), dg, run⟩ := bind_success run <;> [skip; cases run]
-      obtain ⟨(_ | _), _, run⟩ := bind_success run <;> [skip; cases run]
+      rw [if_neg eg] at run
+      obtain ⟨v, _, run⟩ := bind_success run
+      obtain ⟨(_ | _), dg, run⟩ := bind_success run
+      on_goal 2 => cases run
+      obtain ⟨(_ | _), _, run⟩ := bind_success run
+      on_goal 2 => cases run
       obtain ⟨diff, ed, run⟩ := bind_success run
       split at run
       · cases run
@@ -114,18 +131,23 @@ private theorem walk_root (live : tag ≠ codec.HIDDEN) (bst : Bottom s i tag) (
       subst diff
       have eq := difference_eq ed
       obtain ⟨_, run⟩ := guard_passed run (by simp)
-      obtain ⟨⟨r, _, _, _⟩, em, run⟩ := bind_success run; rw [← eq] at em
-      cases r; case Err => cases run
-      obtain ⟨_, _, run⟩ := bind_success run; cases run
+      obtain ⟨⟨r, _, _, _⟩, em, run⟩ := bind_success run
+      rw [← eq] at em
+      cases r
+      case Err => cases run
+      obtain ⟨_, _, run⟩ := bind_success run
+      cases run
       have vp := val32 (n := sp.val - 1) (by omega)
       refine ⟨by omega, ?_⟩
       split
       · rename_i z
         have top : (UScalar.cast .Usize (u32 (sp.val - 1))).val = 0 := by
-          rw [z, U32.cast_Usize_val_eq]; rfl
+          rw [z, U32.cast_Usize_val_eq]
+          rfl
         have h : s.val[0]? = some p := by
           simp only [Slice.index_usize, Slice.getElem?_Usize_eq, top] at get
-          split at get <;> cases get; assumption
+          split at get <;> cases get
+          assumption
         obtain ⟨hi, ht⟩ := bst p h
         subst i tag
         exact emitted (n := {p.record with left := v}) live dg em
@@ -134,7 +156,8 @@ private theorem walk_root (live : tag ≠ codec.HIDDEN) (bst : Bottom s i tag) (
     obtain ⟨_, run⟩ := guard_passed run (by simp)
     obtain ⟨_, run⟩ := guard_passed run (by simp)
     obtain ⟨child, _, run⟩ := bind_success run
-    obtain ⟨(drop | _), _, run⟩ := bind_success run <;> [skip; cases run]
+    obtain ⟨(drop | _), _, run⟩ := bind_success run
+    on_goal 2 => cases run
     obtain ⟨id, _, run⟩ := bind_success run
     cases drop
     case' false =>
@@ -148,9 +171,12 @@ private theorem walk_root (live : tag ≠ codec.HIDDEN) (bst : Bottom s i tag) (
         rw [if_neg (ne_of_gt (positive32 bound)), val32 bound]
         exact ⟨le_rfl, bst.push pos hu⟩
     case' true =>
-      obtain ⟨(_ | _), _, run⟩ := bind_success run <;> [skip; cases run]
-      obtain ⟨⟨(_ | _), _, _, _, _, _⟩, _, run⟩ := bind_success run <;> [skip; cases run]
-      dsimp only [Std.uncurry] at run; split at run
+      obtain ⟨(_ | _), _, run⟩ := bind_success run
+      on_goal 2 => cases run
+      obtain ⟨⟨(_ | _), _, _, _, _, _⟩, _, run⟩ := bind_success run
+      on_goal 2 => cases run
+      dsimp only [Std.uncurry] at run
+      split at run
       case' isTrue =>
         obtain ⟨_, run⟩ := guard_passed run (by simp)
         obtain ⟨_, _, run⟩ := bind_success run
@@ -158,7 +184,8 @@ private theorem walk_root (live : tag ≠ codec.HIDDEN) (bst : Bottom s i tag) (
     obtain ⟨_, _, run⟩ := bind_success run
     obtain ⟨_, hu, run⟩ := bind_success run
     cases run
-    rw [if_neg nz]; refine ⟨by omega, bst.update get ?_ ?_ hu⟩ <;> rfl
+    rw [if_neg nz]
+    refine ⟨by omega, bst.update get ?_ ?_ hu⟩ <;> rfl
 
 private theorem walk_all (live : tag ≠ codec.HIDDEN) (bst : Bottom s i tag) (fuel : Std.U32)
     (bound : 1 + fuel.val < 2^32) (wire : Wire) (hidden : Digests) (map : Order)
@@ -174,8 +201,10 @@ private theorem walk_all (live : tag ≠ codec.HIDDEN) (bst : Bottom s i tag) (f
   · rintro ⟨t, u, k, o, c, j, r, n, f⟩ ⟨ht, hj, hf⟩
     simp only [prune.prune_wire_dag_into_loop1.body]
     split
-    · rename_i hp; change 0 < f.val at hp
-      obtain ⟨v, ev, hv⟩ := u32_sub_ok (x := f) (y := 1#u32) hp; change v.val = f.val - 1 at hv
+    · rename_i hp
+      change 0 < f.val at hp
+      obtain ⟨v, ev, hv⟩ := u32_sub_ok (x := f) (y := 1#u32) hp
+      change v.val = f.val - 1 at hv
       obtain ⟨⟨st, t', j', u', k', r', o', c', n'⟩, e, _⟩ :=
         WP.spec_imp_exists (walk_total wire hidden map roots mask t j u k r o c n)
       simp only [ev, e, bind_tc_ok, Std.uncurry]
@@ -206,7 +235,8 @@ theorem prune_wire_dag_into_sound
   obtain ⟨hs, run⟩ := guard_passed run (by simp)
   have hi : i.val < wire.length := by simpa only [U32.cast_Usize_val_eq] using slice_in_bounds.mp hw
   rw [slice_index_eq wire (U32.cast_Usize_val_eq i) hi, bind_tc_ok] at run
-  split at run; · cases run
+  split at run
+  · cases run
   rename_i live
   have h₀ : (0#usize).val < s.length := by
     rw [decide_eq_true_eq] at hs
@@ -216,16 +246,23 @@ theorem prune_wire_dag_into_sound
   obtain ⟨_, run⟩ := guard_passed run (by simp)
   obtain ⟨u, _, run⟩ := bind_success run
   obtain ⟨⟨t, m₁, k, o, c, sp, n, res⟩, er, run⟩ := bind_success run
-  cases res; case Err => cases run
+  cases res
+  case Err => cases run
   dsimp only [Std.uncurry] at run
-  split at run <;> [skip; cases run]
-  rename_i eq; cases run
-  let x := wire.val[i.val]; let f : Std.U32 := ⟨(u32 (i.val + 1)).bv * (4#u32).bv⟩
+  split at run
+  on_goal 2 => cases run
+  rename_i eq
+  cases run
+  let x := wire.val[i.val]
+  let f : Std.U32 := ⟨(u32 (i.val + 1)).bv * (4#u32).bv⟩
   have lim : 1 + f.val < 2^32 := by
-    have hi' : i.val < 8000000 := by unfold codec.DAG_LEN_MAX at cap; exact Nat.lt_of_not_ge cap
+    have hi' : i.val < 8000000 := by
+      unfold codec.DAG_LEN_MAX at cap
+      exact Nat.lt_of_not_ge cap
     change 1 + ((u32 (i.val + 1)).bv * 4#32).toNat < 2^32
     rw [BitVec.toNat_mul, UScalar.bv_toNat, val32 (by omega)]
-    change 1 + ((i.val + 1) * 4) % 2^32 < 2^32; omega
+    change 1 + ((i.val + 1) * 4) % 2^32 < 2^32
+    omega
   have bot : Bottom (s.set 0#usize ⟨i, 0#u32, x⟩) i x.tag := fun p => by
     rw [Slice.set_val_eq, show (0#usize).val = 0 from rfl,
       List.getElem?_set_self (show 0 < s.length from h₀)]
@@ -233,7 +270,8 @@ theorem prune_wire_dag_into_sound
     exact ⟨rfl, rfl⟩
   obtain ⟨y, ey, h⟩ := WP.spec_imp_exists
     (walk_all live bot f lim wire hidden map roots mask u keys out cmrs)
-  rw [er, ok.injEq] at ey; subst y
+  rw [er, ok.injEq] at ey
+  subst y
   exact ⟨x, List.getElem?_eq_getElem hi, live, h rfl eq⟩
 
 open Simplicity.Prune (hideEdge)
@@ -263,8 +301,10 @@ theorem hide_refines {edge : Std.U32} {drop : Bool}
   obtain ⟨j, ej, _⟩ := WP.spec_imp_exists (index_total map i)
   simp only [prune.hide, lift, slice_len_ok, bind_tc_ok, ge_iff_le, UScalar.le_equiv,
     U32.cast_Usize_val_eq, Slice.len_val, ej, bne_iff_ne] at run
-  split at run; · cases run
-  rename_i hi; have h := Nat.lt_of_not_ge hi
+  split at run
+  · cases run
+  rename_i hi
+  have h := Nat.lt_of_not_ge hi
   rw [slice_index_eq wire (U32.cast_Usize_val_eq _) h, bind_tc_ok] at run
   refine ⟨_, j, List.getElem?_eq_getElem h, ej, ?_⟩
   split at run
@@ -281,20 +321,28 @@ theorem hide_refines {edge : Std.U32} {drop : Bool}
   simp only [hiddenAt, List.getElem?_eq_getElem l, List.getElem?_eq_getElem r,
     Option.map_some, Option.some.injEq, not_ne_iff.mp hc, decide_true]
   split at run
-  · rename_i left; split at run <;> rename_i e <;> cases run <;> simp [hideEdge, left, e]
-  rename_i left; split at run
-  · rename_i right; split at run <;> rename_i e <;> cases run <;> simp [hideEdge, left, right, e]
+  · rename_i left
+    split at run <;> rename_i e <;> cases run <;> simp [hideEdge, left, e]
+  rename_i left
+  split at run
+  · rename_i right
+    split at run <;> rename_i e <;> cases run <;> simp [hideEdge, left, right, e]
   rename_i right
   obtain ⟨hj, run⟩ := guard_passed run (by simp)
   have hm := Nat.lt_of_not_ge hj
   rw [slice_index_eq mask (U32.cast_Usize_val_eq _) hm, bind_tc_ok] at run
-  split at run; · cases run
+  split at run
+  · cases run
   rename_i nz
   simp only [left, right, decide_false, List.getElem?_eq_getElem hm, Option.getD_some]
   by_cases he : edge = 0#u32
-  · rw [if_pos he, bind_tc_ok] at run; cases run
-    simp only [he, ne_eq, not_true_eq_false, decide_false]; exact hide_flags _ false nz
-  · rw [if_neg he, bind_tc_ok] at run; cases run
-    rw [decide_eq_true he]; exact hide_flags _ true nz
+  · rw [if_pos he, bind_tc_ok] at run
+    cases run
+    simp only [he, ne_eq, not_true_eq_false, decide_false]
+    exact hide_flags _ false nz
+  · rw [if_neg he, bind_tc_ok] at run
+    cases run
+    rw [decide_eq_true he]
+    exact hide_flags _ true nz
 
 end SimplicityCore.Verification.Prune

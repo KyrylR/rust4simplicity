@@ -1,5 +1,4 @@
-/- Unconditional panic freedom for the wire codec, including malformed
-   inputs, invalid cursors and insufficient scratch space. -/
+/- The wire codec handles malformed inputs, invalid cursors and short workspaces without panicking. -/
 import SimplicityCore.Verification.Common
 import SimplicityCore.Verification.Merkle
 
@@ -27,15 +26,18 @@ macro "wire_steps" : tactic => `(tactic|
     | split
     | casesm core.result.Result _ _
     | casesm codec.Mode
-    | (with_reducible apply bind_total <;> [skip; intro])
+    | (with_reducible apply bind_total
+       on_goal 2 => intro)
     | casesm Prod _ _
-    | solve | apply Nat.lt_of_le_of_lt (masked_lt _ _); decide
+    | solve | exact Nat.lt_of_le_of_lt (masked_lt _ _) (by decide)
     | solve | scalar_tac
     | omega))
 
 /-- Declare a `@[step]` totality lemma proved by unfolding and running `wire_steps`. -/
 macro "wire_total " n:ident xs:ident* " => " fn:ident : command =>
-  `(@[step] theorem $n $xs* : $fn $xs* ⦃ fun _ => True ⦄ := by unfold $fn; wire_steps)
+  `(@[step] theorem $n $xs* : $fn $xs* ⦃ fun _ => True ⦄ := by
+    unfold $fn
+    wire_steps)
 
 macro "wire_total " n:ident xs:ident* " => " fn:ident " by " t:tacticSeq : command =>
   `(@[step] theorem $n $xs* : $fn $xs* ⦃ fun _ => True ⦄ := by $t)
@@ -48,14 +50,15 @@ macro "wire_loop " n:ident xs:ident* " => " fn:ident bd:ident " | " m:term " the
     · intro _ _
       try casesm* Prod _ _
       try dsimp only
-      unfold $bd; wire_steps
+      unfold $bd
+      wire_steps
       $t
     · trivial)
 
 macro "wire_loop " n:ident xs:ident* " => " fn:ident bd:ident " | " m:term : command =>
   `(wire_loop $n $xs* => $fn $bd | $m then done)
 
-/-- Declare a `@[step]` totality lemma for a definitional `Clone::clone` implementation. -/
+/-- Register a definitional clone as a total step. -/
 macro "clone_total " n:ident " => " fn:ident : command =>
   `(@[step] theorem $n x : $fn x ⦃ fun _ => True ⦄ := wp_of_ok rfl)
 
@@ -105,11 +108,12 @@ wire_total encode_elements_jet_code_total a b c => codec.encode_elements_jet_cod
   obtain ⟨⟨i, r₁⟩, hi, _⟩ := WP.spec_imp_exists (BitReader.bits_total r d 1#u32)
   obtain ⟨⟨ch, r₂⟩, hc, _⟩ := WP.spec_imp_exists (natural_total r₁ d)
   obtain ⟨⟨_, r₃⟩, hn, _⟩ := WP.spec_imp_exists (natural_total r₂ d)
-  obtain ⟨⟨_,_,_,_,_⟩, bounds, _⟩ := WP.spec_imp_exists (network_chapters_total e)
+  obtain ⟨⟨_, _, _, _, _⟩, bounds, _⟩ := WP.spec_imp_exists (network_chapters_total e)
   simp only [codec.network_code, hi, hc, hn, bounds, bind_tc_ok, Std.uncurry]
   split
   · exact decode_core_jet_code_total _ _ _
-  rcases ch with ⟨v⟩; split <;> cases he : r₃.error <;> wire_steps
+  cases ch
+  split <;> cases err : r₃.error <;> wire_steps
 
 wire_loop compare_code_loop_total a b c d e => codec.compare_code_loop codec.compare_code_loop.body | (fun (_, _, n) => n.val)
 wire_total compare_code_total a b c d => codec.compare_code
