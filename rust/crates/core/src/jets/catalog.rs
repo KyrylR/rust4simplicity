@@ -286,6 +286,7 @@ pub(super) fn network_in_bits(rows: &[Extension], id: u32) -> Result<u32, JetErr
     if id < CORE_JET_COUNT as u32 {
         return core::core_jet_in_bits(id);
     }
+
     let d = checked!(d: extension_at(rows, id));
     Ok(d.input)
 }
@@ -294,6 +295,7 @@ pub(super) fn network_out_bits(rows: &[Extension], id: u32) -> Result<u32, JetEr
     if id < CORE_JET_COUNT as u32 {
         return core::core_jet_out_bits(id);
     }
+
     let d = checked!(d: extension_at(rows, id));
     Ok(d.output)
 }
@@ -313,6 +315,7 @@ macro_rules! network_catalog {
         pub(super) mod $net {
             use super::Extension;
             use crate::jets::$net::$count;
+
             $(pub const $name: u32 = $id;)*
             pub(crate) const EXTENSIONS: [Extension; $n] = [
                 $(Extension { src: $src, tgt: $tgt, input: $in, output: $out },)*
@@ -755,6 +758,7 @@ mod tests {
             JET_SHA_256_IV,
             JET_SHA_256_BLOCK,
         ];
+
         assert_eq!(primitives, ::core::array::from_fn(|i| i as u32));
         assert_eq!(
             CORE_JET_COSTS[..11],
@@ -768,6 +772,7 @@ mod tests {
             CORE_JET_OUT_BITS[..11],
             [0, 33, 33, 1, 32, 32, 32, 32, 32, 256, 256]
         );
+
         let cmrs = [
             "cdca2a05e52cefa59dc7a5b0dae22098fb896e3913bfdd446b594e1f9250783e",
             "4668cd55e8d1591953327014ec64c8e7d52b86b53e11c01457eaf2c3d3cebf9f",
@@ -781,6 +786,7 @@ mod tests {
             "12e4593751c9463b562503c140d78b3b757a1f4f16321d2862d325438538971b",
             "4535f3e1ab9f1b757a069137e1d5b1caad8e31f78dc5fbd0734649f940a7fc96",
         ];
+
         for (j, h) in cmrs.iter().enumerate() {
             assert_eq!(CORE_JET_CMRS[j], hex32(h));
         }
@@ -795,6 +801,7 @@ mod tests {
             assert_eq!(core_jet_in_bits(id), Ok(CORE_JET_IN_BITS[j]));
             assert_eq!(core_jet_out_bits(id), Ok(CORE_JET_OUT_BITS[j]));
         }
+
         for id in [CORE_JET_COUNT as u32, CORE_JET_COUNT as u32 + 1, u32::MAX] {
             let e = Err(JetError::Unsupported);
             assert_eq!(core_jet_in_bits(id), e);

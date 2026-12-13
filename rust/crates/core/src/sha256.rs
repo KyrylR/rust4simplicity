@@ -77,6 +77,7 @@ pub fn expand_schedule(block: &[u8; 64]) -> [u32; 64] {
         w[i] = u32::from_be_bytes([block[j], block[j + 1], block[j + 2], block[j + 3]]);
         i += 1;
     }
+
     let mut t = 16;
     while t < 64 {
         w[t] = ssig1(w[t - 2])
@@ -85,6 +86,7 @@ pub fn expand_schedule(block: &[u8; 64]) -> [u32; 64] {
             .wrapping_add(w[t - 16]);
         t += 1;
     }
+
     w
 }
 
@@ -99,12 +101,14 @@ pub fn round(state: [u32; 8], k: u32, w: u32) -> [u32; 8] {
     let f = state[5];
     let g = state[6];
     let h = state[7];
+
     let t1 = h
         .wrapping_add(bsig1(e))
         .wrapping_add(ch(e, f, g))
         .wrapping_add(k)
         .wrapping_add(w);
     let t2 = bsig0(a).wrapping_add(maj(a, b, c));
+
     [t1.wrapping_add(t2), a, b, c, d.wrapping_add(t1), e, f, g]
 }
 
@@ -112,18 +116,21 @@ pub fn round(state: [u32; 8], k: u32, w: u32) -> [u32; 8] {
 #[must_use]
 pub fn compress(state: [u32; 8], block: &[u8; 64]) -> [u32; 8] {
     let w = expand_schedule(block);
+
     let mut s = state;
     let mut i = 0;
     while i < 64 {
         s = round(s, K[i], w[i]);
         i += 1;
     }
+
     let mut out = [0u32; 8];
     let mut j = 0;
     while j < 8 {
         out[j] = state[j].wrapping_add(s[j]);
         j += 1;
     }
+
     out
 }
 
@@ -141,6 +148,7 @@ pub fn state_to_bytes(state: [u32; 8]) -> [u8; 32] {
         out[j + 3] = b[3];
         i += 1;
     }
+
     out
 }
 
@@ -154,6 +162,7 @@ pub fn bytes_to_state(bytes: &[u8; 32]) -> [u32; 8] {
         out[i] = u32::from_be_bytes([bytes[j], bytes[j + 1], bytes[j + 2], bytes[j + 3]]);
         i += 1;
     }
+
     out
 }
 
@@ -167,6 +176,7 @@ pub fn compress_2x32(iv: [u32; 8], left: &[u8; 32], right: &[u8; 32]) -> [u32; 8
         block[32 + i] = right[i];
         i += 1;
     }
+
     compress(iv, &block)
 }
 
@@ -186,6 +196,7 @@ pub fn compress_weight_then_32(iv: [u32; 8], weight: u64, right: &[u8; 32]) -> [
         left[24 + i] = wb[i];
         i += 1;
     }
+
     compress_2x32(iv, &left, right)
 }
 
@@ -201,6 +212,7 @@ pub fn hash_bytes(msg: &[u8]) -> [u8; 32] {
     let mut state = IV;
     let mut off = 0;
     let mut block = [0u8; 64];
+
     while off < len {
         block[off % 64] = msg[off];
         off += 1;
@@ -209,6 +221,7 @@ pub fn hash_bytes(msg: &[u8]) -> [u8; 32] {
             block = [0u8; 64];
         }
     }
+
     state_to_bytes(finalize(state, block, len as u64))
 }
 
@@ -221,12 +234,14 @@ pub(crate) fn finalize(mut state: [u32; 8], mut block: [u8; 64], len: u64) -> [u
         state = compress(state, &block);
         block = [0u8; 64];
     }
+
     let lb = len.wrapping_mul(8).to_be_bytes();
     let mut j = 0;
     while j < 8 {
         block[56 + j] = lb[j];
         j += 1;
     }
+
     compress(state, &block)
 }
 
@@ -253,6 +268,7 @@ pub fn compress_into(state: &mut [u32; 8], block: &[u8; 64]) {
         w[i] = u32::from_be_bytes([block[j], block[j + 1], block[j + 2], block[j + 3]]);
         i += 1;
     }
+
     let mut a = state[0];
     let mut b = state[1];
     let mut c = state[2];
@@ -261,6 +277,7 @@ pub fn compress_into(state: &mut [u32; 8], block: &[u8; 64]) {
     let mut f = state[5];
     let mut g = state[6];
     let mut h = state[7];
+
     let mut t = 0;
     while t < 64 {
         let w0 = w[t & 15];
@@ -270,6 +287,7 @@ pub fn compress_into(state: &mut [u32; 8], block: &[u8; 64]) {
             .wrapping_add(K[t])
             .wrapping_add(w0);
         let t2 = bsig0(a).wrapping_add(maj(a, b, c));
+
         h = g;
         g = f;
         f = e;
@@ -278,12 +296,14 @@ pub fn compress_into(state: &mut [u32; 8], block: &[u8; 64]) {
         c = b;
         b = a;
         a = t1.wrapping_add(t2);
+
         w[t & 15] = ssig1(w[(t + 14) & 15])
             .wrapping_add(w[(t + 9) & 15])
             .wrapping_add(ssig0(w[(t + 1) & 15]))
             .wrapping_add(w0);
         t += 1;
     }
+
     state[0] = state[0].wrapping_add(a);
     state[1] = state[1].wrapping_add(b);
     state[2] = state[2].wrapping_add(c);
@@ -345,8 +365,10 @@ pub fn compress_2x32_into<C: Compress>(
         block[32 + j + 3] = rb[3];
         i += 1;
     }
+
     let mut state = [iv[0], iv[1], iv[2], iv[3], iv[4], iv[5], iv[6], iv[7]];
     C::compress(&mut state, &block);
+
     let mut j = 0;
     while j < 8 {
         let b = state[j].to_be_bytes();
@@ -374,8 +396,10 @@ pub fn compress_half_into<C: Compress>(iv: &[u32; 8], right: &[u8; 32], out: &mu
         block[32 + j + 3] = rb[3];
         i += 1;
     }
+
     let mut state = [iv[0], iv[1], iv[2], iv[3], iv[4], iv[5], iv[6], iv[7]];
     C::compress(&mut state, &block);
+
     let mut j = 0;
     while j < 8 {
         let b = state[j].to_be_bytes();
@@ -409,6 +433,7 @@ mod tests {
         let blocks = (msg.len() + 9).div_ceil(64);
         padded.resize(blocks * 64 - 8, 0);
         padded.extend_from_slice(&(msg.len() as u64 * 8).to_be_bytes());
+
         let state = padded.as_chunks::<64>().0.iter().fold(IV, compress_both);
         state_to_bytes(state)
     }
@@ -442,6 +467,7 @@ mod tests {
             b"abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu",
             "cf5b16a778af8380036ce59e7b0492370b249b11e8f07a51afac45037afee9d1",
         );
+
         let million = vec![b'a'; 1_000_000];
         assert_digest(
             &million,
@@ -452,6 +478,7 @@ mod tests {
     #[test]
     fn padding_across_length_and_block_boundaries() {
         let bytes = [b'a'; 65];
+
         for (len, digest) in [
             (
                 55,
@@ -481,6 +508,7 @@ mod tests {
     #[test]
     fn state_bytes_are_big_endian() {
         let bytes = state_to_bytes(IV);
+
         assert_eq!(
             (bytes_to_state(&bytes), &bytes[..4]),
             (IV, &[0x6a, 0x09, 0xe6, 0x67][..])
@@ -519,6 +547,7 @@ mod tests {
             let mut block = [0u8; 64];
             block[..32].copy_from_slice(&h);
             block[32..].copy_from_slice(&h);
+
             let mid = compress_both(IV, &block);
             assert_eq!(mid, bip340_tag(t));
             assert_eq!(state_to_bytes(mid), hex32(want));
@@ -528,6 +557,7 @@ mod tests {
     #[test]
     fn in_place_compression_matches_a_chain_of_pseudorandom_blocks() {
         let (mut x, mut state) = (0x9e37_79b9u32, IV);
+
         for _ in 0..4096 {
             let mut block = [0u8; 64];
             for b in &mut block {
@@ -550,6 +580,7 @@ mod tests {
             bit0,
             hex32("8881aff5160cc0c9f8ecead8b401fa97eef5fc60752e98d247561a4da6ce965e")
         );
+
         let tmr_unit = tag(b"Simplicity\x1fType\x1funit");
         let tmr_bit = state_to_bytes(compress_2x32(
             bip340_tag(b"Simplicity\x1fType\x1fsum"),
@@ -557,6 +588,7 @@ mod tests {
             &tmr_unit,
         ));
         assert_eq!(&tmr_bit[..4], &[0x88, 0x5a, 0x22, 0xde]);
+
         let pass2 = state_to_bytes(compress_2x32(
             compress_half(bip340_tag(b"Simplicity\x1fIdentity"), &bit0),
             &tmr_unit,
@@ -576,8 +608,10 @@ mod tests {
     #[test]
     fn in_place_merkle_compression_matches_pure_functions() {
         let (left, right, mut out) = (tag(b"left"), tag(b"right"), [0u8; 32]);
+
         compress_2x32_into::<Native>(&IV, &left, &right, &mut out);
         assert_eq!(out, state_to_bytes(compress_2x32(IV, &left, &right)));
+
         compress_half_into::<Native>(&IV, &right, &mut out);
         assert_eq!(out, state_to_bytes(compress_half(IV, &right)));
     }

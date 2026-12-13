@@ -66,6 +66,7 @@ pub fn read_bit(cells: &[u8], pos: u32) -> Result<u8, JetError> {
     if byte >= cells.len() {
         return Err(JetError::OutOfBounds);
     }
+
     Ok((cells[byte] >> (7 - pos % 8)) & 1)
 }
 
@@ -75,6 +76,7 @@ pub fn write_bit(cells: &mut [u8], pos: u32, bit: u8) -> Result<(), JetError> {
     if byte >= cells.len() {
         return Err(JetError::OutOfBounds);
     }
+
     let shift = 7 - pos % 8;
     let mask = 1u8 << shift;
     cells[byte] = (cells[byte] & !mask) | ((bit & 1) << shift);
@@ -89,6 +91,7 @@ fn read_be(cells: &[u8], pos: u32, n: u32) -> Result<u32, JetError> {
     if !bits_fit(cells.len(), end) {
         return Err(JetError::OutOfBounds);
     }
+
     let mut res = Ok(());
     let mut acc = 0u32;
     let mut p = pos;
@@ -102,6 +105,7 @@ fn read_be(cells: &[u8], pos: u32, n: u32) -> Result<u32, JetError> {
         }
         p += 1;
     }
+
     match res {
         Ok(()) => Ok(acc),
         Err(e) => Err(e),
@@ -121,6 +125,7 @@ pub fn write_u32(cells: &mut [u8], pos: u32, val: u32) -> Result<(), JetError> {
     if !bits_fit(cells.len(), end) {
         return Err(JetError::OutOfBounds);
     }
+
     // Cell `p` gets bit 31 of `v = val << (p - pos)`.
     let mut res = Ok(());
     let mut p = pos;
@@ -133,6 +138,7 @@ pub fn write_u32(cells: &mut [u8], pos: u32, val: u32) -> Result<(), JetError> {
         v <<= 1u32;
         p += 1;
     }
+
     res
 }
 
@@ -141,6 +147,7 @@ pub fn read_u32s_8(cells: &[u8], pos: u32) -> Result<[u32; 8], JetError> {
     if !range_fits(cells.len(), pos, 256) {
         return Err(JetError::OutOfBounds);
     }
+
     // The range check ensures that `p = pos + 32 * i` never wraps.
     let mut res = Ok(());
     let mut out = [0u32; 8];
@@ -157,6 +164,7 @@ pub fn read_u32s_8(cells: &[u8], pos: u32) -> Result<[u32; 8], JetError> {
         p = p.wrapping_add(32);
         i += 1;
     }
+
     match res {
         Ok(()) => Ok(out),
         Err(e) => Err(e),
@@ -168,6 +176,7 @@ pub fn write_u32s_8(cells: &mut [u8], pos: u32, words: [u32; 8]) -> Result<(), J
     if !range_fits(cells.len(), pos, 256) {
         return Err(JetError::OutOfBounds);
     }
+
     // `p == pos + 32 * i` throughout, as in `read_u32s_8`.
     let mut res = Ok(());
     let mut i = 0;
@@ -180,6 +189,7 @@ pub fn write_u32s_8(cells: &mut [u8], pos: u32, words: [u32; 8]) -> Result<(), J
         p = p.wrapping_add(32);
         i += 1;
     }
+
     res
 }
 
@@ -188,6 +198,7 @@ pub fn read_bytes_64(cells: &[u8], pos: u32) -> Result<[u8; 64], JetError> {
     if !range_fits(cells.len(), pos, 512) {
         return Err(JetError::OutOfBounds);
     }
+
     // The range check ensures that `p = pos + 8 * i` never wraps.
     let mut res = Ok(());
     let mut out = [0u8; 64];
@@ -204,6 +215,7 @@ pub fn read_bytes_64(cells: &[u8], pos: u32) -> Result<[u8; 64], JetError> {
         p = p.wrapping_add(8);
         i += 1;
     }
+
     match res {
         Ok(()) => Ok(out),
         Err(e) => Err(e),
@@ -228,6 +240,7 @@ pub mod secp256k1 {
     pub const FE_SQUARE: fn(U) -> U = secp256k1_arith::fe_square;
     pub const FE_IS_ZERO: fn(U) -> bool = secp256k1_arith::fe_is_zero;
     pub const FE_IS_ODD: fn(U) -> bool = secp256k1_arith::fe_is_odd;
+
     pub const SCALAR_NORMALIZE: fn(U) -> U = secp256k1_arith::scalar_normalize;
     pub const SCALAR_NEGATE: fn(U) -> U = secp256k1_arith::scalar_negate;
     pub const SCALAR_ADD: fn(U, U) -> U = secp256k1_arith::scalar_add;
@@ -274,13 +287,16 @@ mod tests {
         let input_len = CORE_JET_IN_BITS[id as usize];
         let output_len = CORE_JET_OUT_BITS[id as usize];
         assert_eq!(input.len() as u32, input_len, "jet {id}");
+
         let end = (r + input_len).max(w + output_len);
         let mut cells = vec![0xa5; end.div_ceil(8) as usize];
         put_bits(&mut cells, r, input.iter().copied());
         let before = bits(&cells);
+
         let result = exec_core_jet(id, &mut cells, r, w);
         let after = bits(&cells);
         let output = w as usize..(w + output_len) as usize;
+
         match result {
             Ok(n) => {
                 assert_eq!(n, output_len, "jet {id}");
@@ -298,6 +314,7 @@ mod tests {
     #[test]
     fn error_codes_fit_one_byte() {
         use JetError::*;
+
         assert_eq!(::core::mem::size_of::<JetError>(), 1);
         assert_eq!(
             (OutOfBounds as u8, Failed as u8, Unsupported as u8),
@@ -316,6 +333,7 @@ mod tests {
         ] {
             assert_eq!(bits_fit(len, n), ok);
         }
+
         for (len, off, n, ok) in [
             (2, 3, 13, true),
             (2, 3, 14, false),
@@ -333,12 +351,14 @@ mod tests {
     #[test]
     fn cells_are_msb_first_and_writes_use_only_the_low_bit() {
         let mut c = [0b1010_0000, 0x0f];
+
         for (pos, bit) in (0..).zip(bits(&c)) {
             assert_eq!(read_bit(&c, pos), Ok(bit));
         }
         assert_eq!(read_bit(&c, 16), Err(OOB));
         assert_eq!(read_bit(&c, u32::MAX), Err(OOB));
         assert_eq!(read_bit(&[], 0), Err(OOB));
+
         for (p, v, want) in [
             (1, 1, [0b1110_0000, 0x0f]),
             (0, 2, [0b0110_0000, 0x0f]),
@@ -348,6 +368,7 @@ mod tests {
             assert_eq!(write_bit(&mut c, p, v), Ok(()));
             assert_eq!(c, want);
         }
+
         assert_eq!(write_bit(&mut c, 16, 1), Err(OOB));
         assert_eq!(write_bit(&mut [], 0, 1), Err(OOB));
         assert_eq!(c, [0b0110_0000, 0x8e]);
@@ -358,6 +379,7 @@ mod tests {
         for off in 0..16u32 {
             let (v, mut c) = (0x8123_45f7u32.rotate_left(off), [0xa5u8; 7]);
             let before = c;
+
             assert_eq!(write_u32(&mut c, off, v), Ok(()));
             assert_eq!(cells_of(&c, off, off + 32), bits_of(v.into(), 32));
             assert_eq!(cells_of(&c, 0, off), cells_of(&before, 0, off));
@@ -369,6 +391,7 @@ mod tests {
     #[test]
     fn big_endian_reads_keep_the_low_word() {
         let c4 = [0x12, 0x34, 0x56, 0x78];
+
         assert_eq!(read_u32(&c4, 0), Ok(0x1234_5678));
         assert_eq!(read_be(&c4, 4, 8), Ok(0x23));
         assert_eq!(read_be(&c4, 0, 0), Ok(0));
@@ -378,13 +401,16 @@ mod tests {
     #[test]
     fn word_bounds_are_checked_before_writing() {
         let mut c = [0x5au8; 5];
+
         assert_eq!(read_u32(&c, 8), Ok(0x5a5a_5a5a));
         assert_eq!(read_u32(&[0; 3], 0), Err(OOB));
+
         for off in [9, u32::MAX - 31, u32::MAX - 30, u32::MAX] {
             assert_eq!(read_u32(&c, off), Err(OOB));
             assert_eq!(write_u32(&mut c, off, 0), Err(OOB));
             assert_eq!(c, [0x5a; 5]);
         }
+
         assert_eq!(write_u32(&mut c, 8, 0), Ok(()));
         assert_eq!(c, [0x5a, 0, 0, 0, 0]);
     }
@@ -402,9 +428,11 @@ mod tests {
             0xffff_ffff,
         ];
         let be: Vec<u8> = words.iter().flat_map(|w| w.to_be_bytes()).collect();
+
         for off in [0u32, 3, 8, 13] {
             let mut c = [0xc3u8; 35];
             let before = c;
+
             assert_eq!(write_u32s_8(&mut c, off, words), Ok(()));
             assert_eq!(cells_of(&c, off, off + 256), bits(&be));
             assert_eq!(cells_of(&c, 0, off), cells_of(&before, 0, off));
@@ -414,6 +442,7 @@ mod tests {
             );
             assert_eq!(read_u32s_8(&c, off), Ok(words));
         }
+
         let mut c = [0x3c; 32];
         assert_eq!(read_u32s_8(&c, 0), Ok([0x3c3c_3c3c; 8]));
         for off in [1, u32::MAX - 255, u32::MAX - 254, u32::MAX - 200] {
@@ -426,11 +455,14 @@ mod tests {
     #[test]
     fn read_full_blocks_at_arbitrary_offsets() {
         let block: [u8; 64] = ::core::array::from_fn(|i| (i as u8).wrapping_mul(37) ^ 0x5c);
+
         for off in [0, 5, 8, 15] {
             let mut c = [0x99; 66];
             put_bits(&mut c, off, bits(&block));
+
             assert_eq!(read_bytes_64(&c, off), Ok(block));
         }
+
         assert_eq!(read_bytes_64(&[0; 64], 0), Ok([0; 64]));
         assert_eq!(read_bytes_64(&[0; 64], 1), Err(OOB));
         assert_eq!(read_bytes_64(&[0; 63], 0), Err(OOB));

@@ -28,6 +28,7 @@
     reason = "arenas and machine buffers are passed as flat slices, never bundled behind pointers"
 )]
 
+use crate::admission::{VISIT_EXEC, VISIT_LEFT, VISIT_RIGHT};
 use crate::jets::bitcoin::{self, BitcoinRun};
 use crate::jets::core::{core_jet_in_bits, core_jet_out_bits, exec_core_jet};
 use crate::jets::elements::{self, ElementsRun};
@@ -114,6 +115,14 @@ struct Regs {
     stack_len: u32,
 }
 
+/// The execution profile is fixed for a whole run, including inherited jets.
+#[derive(Clone, Copy)]
+enum Environment<'a> {
+    Core,
+    Bitcoin(&'a BitcoinRun<'a>),
+    Elements(&'a ElementsRun<'a>),
+}
+
 /// The larger of `a` and `b`.
 fn max(a: u32, b: u32) -> u32 {
     if a > b { a } else { b }
@@ -134,6 +143,7 @@ pub fn get_bit(cells: &[u8], pos: u32) -> Result<u8, ExecError> {
         Err(_) => Err(ExecError::OutOfBounds),
     }
 }
+
 /// Sets cell `pos` of `cells` to the low bit of `bit`.
 #[cfg_attr(not(hax), inline)]
 pub fn set_bit(cells: &mut [u8], pos: u32, bit: u8) -> Result<(), ExecError> {
@@ -155,6 +165,7 @@ pub fn copy_bits(cells: &mut [u8], src: u32, dst: u32, len: u32) -> Result<(), E
     if !bits_fit(cells.len(), src_end) || !bits_fit(cells.len(), dst_end) {
         return Err(ExecError::OutOfBounds);
     }
+
     // `s - src == d - dst` throughout, so both bounds are reached together.
     let mut res = Ok(());
     let mut s = src;
@@ -175,6 +186,7 @@ pub fn copy_bits(cells: &mut [u8], src: u32, dst: u32, len: u32) -> Result<(), E
         s += 1;
         d += 1;
     }
+
     res
 }
 
@@ -196,6 +208,7 @@ pub fn copy_from_buf(
     if !bits_fit(src_buf.len(), src_end) || !bits_fit(dst_cells.len(), dst_end) {
         return Err(ExecError::OutOfBounds);
     }
+
     // `s - src_bit == d - dst_bit` throughout, so both bounds are reached together.
     let mut res = Ok(());
     let mut s = src_bit;
@@ -216,6 +229,7 @@ pub fn copy_from_buf(
         s += 1;
         d += 1;
     }
+
     res
 }
 
@@ -225,6 +239,7 @@ pub fn write_bytes_bits(cells: &mut [u8], dst: u32, bytes: &[u8]) -> Result<(), 
     if bytes.len() > (u32::MAX / 8) as usize {
         return Err(ExecError::OutOfBounds);
     }
+
     copy_from_buf(cells, dst, bytes, 0, (bytes.len() as u32) * 8)
 }
 
@@ -237,6 +252,7 @@ fn top(frames: &[Frame], len: u32) -> Result<Frame, ExecError> {
     if i >= frames.len() {
         return Err(ExecError::OutOfBounds);
     }
+
     Ok(frames[i])
 }
 
@@ -249,6 +265,7 @@ fn set_top(frames: &mut [Frame], len: u32, f: Frame) -> Result<(), ExecError> {
     if i >= frames.len() {
         return Err(ExecError::OutOfBounds);
     }
+
     frames[i] = f;
     Ok(())
 }
@@ -377,6 +394,7 @@ fn new_frame(
     if w >= write_frames.len() {
         return Err(ExecError::OutOfBounds);
     }
+
     write_frames[w] = Frame {
         start: regs.cell_top,
         cursor: regs.cell_top,
@@ -385,6 +403,7 @@ fn new_frame(
     };
     regs.write_len = write_len;
     regs.cell_top = end;
+
     Ok(())
 }
 
@@ -406,9 +425,11 @@ fn move_frame(
     if r >= read_frames.len() {
         return Err(ExecError::OutOfBounds);
     }
+
     read_frames[r] = with_cursor(w, w.start);
     regs.read_len = read_len;
     regs.write_len -= 1;
+
     Ok(())
 }
 
@@ -421,8 +442,10 @@ fn drop_frame(read_frames: &[Frame], regs: &mut Regs) -> Result<(), ExecError> {
     if r.end != regs.cell_top || r.start > r.end {
         return Err(ExecError::FrameOrder);
     }
+
     regs.cell_top = r.start;
     regs.read_len -= 1;
+
     Ok(())
 }
 
@@ -433,8 +456,10 @@ fn push(call_stack: &mut [CallStep], regs: &mut Regs, tag: u32, arg: u32) -> Res
     if i >= call_stack.len() {
         return Err(ExecError::OutOfBounds);
     }
+
     call_stack[i] = CallStep { tag, arg };
     regs.stack_len = stack_len;
+
     Ok(())
 }
 
@@ -447,6 +472,7 @@ fn node_at(nodes: &[Node], node_len: usize, idx: u32) -> Result<Node, ExecError>
     if i >= nodes.len() {
         return Err(ExecError::OutOfBounds);
     }
+
     Ok(nodes[i])
 }
 
@@ -459,6 +485,7 @@ fn ty_at(tys: &[TyEntry], ty_len: usize, idx: u32) -> Result<TyEntry, ExecError>
     if i >= tys.len() {
         return Err(ExecError::OutOfBounds);
     }
+
     Ok(tys[i])
 }
 
@@ -537,6 +564,7 @@ fn exec_comp(
     let s = checked!(n: node_at(nodes, node_len, node.left));
     let mid = checked!(w: ty_width(tys, ty_len, s.tgt_ty));
     checked!(new_frame(cells_len, read_cap, write_frames, regs, mid));
+
     checked!(push(call_stack, regs, STEP_DROP_FRAME, 0));
     checked!(push(call_stack, regs, STEP_GOTO, node.right));
     checked!(push(call_stack, regs, STEP_MOVE_FRAME, 0));
@@ -559,6 +587,7 @@ fn exec_case(
     if r.cursor >= r.end {
         return Err(ExecError::OutOfBounds);
     }
+
     let bit = checked!(b: get_bit(cells, r.cursor));
     let (pad, next) = if bit == 0 {
         if node.op == OP_ASSERTR {
@@ -571,6 +600,7 @@ fn exec_case(
         }
         (pad_r, node.right)
     };
+
     let Some(n) = pad.checked_add(1) else {
         return Err(ExecError::OutOfBounds);
     };
@@ -644,14 +674,6 @@ fn jet_error(e: JetError) -> ExecError {
     }
 }
 
-/// The execution profile is fixed for a whole run, including inherited jets.
-#[derive(Clone, Copy)]
-enum Environment<'a> {
-    Core,
-    Bitcoin(&'a BitcoinRun<'a>),
-    Elements(&'a ElementsRun<'a>),
-}
-
 fn input_width(env: Environment, id: u32) -> Result<u32, JetError> {
     match env {
         Environment::Core => core_jet_in_bits(id),
@@ -722,6 +744,7 @@ fn exec_node(
     idx: u32,
 ) -> Result<(), ExecError> {
     let node = checked!(n: node_at(nodes, node_len, idx));
+
     match_tag! { node.op;
         OP_UNIT => Ok(()),
         OP_IDEN => {
@@ -846,7 +869,6 @@ fn record_visit(
     len: u32,
     mask: &mut [u8],
 ) {
-    use crate::admission::{VISIT_EXEC, VISIT_LEFT, VISIT_RIGHT};
     let i = idx as usize;
     if i >= mask.len() {
         return;
@@ -854,6 +876,7 @@ fn record_visit(
     if i >= nodes.len() {
         return;
     }
+
     let mut flags = VISIT_EXEC;
     if nodes[i].op == OP_CASE
         && let Ok(f) = top(reads, len)
@@ -861,6 +884,7 @@ fn record_visit(
     {
         flags |= if bit == 0 { VISIT_LEFT } else { VISIT_RIGHT };
     }
+
     mask[i] |= flags;
 }
 
@@ -902,6 +926,7 @@ macro_rules! driver {
                     return Err(ExecError::OutOfBounds);
                 }
             )?
+
             let root = checked!(n: node_at(nodes, node_len, root_idx));
             let src_w = checked!(w: ty_width(tys, ty_len, root.src_ty));
             let tgt_w = checked!(w: ty_width(tys, ty_len, root.tgt_ty));
@@ -920,6 +945,7 @@ macro_rules! driver {
             if call_stack.is_empty() {
                 return Err(ExecError::OutOfBounds);
             }
+
             read_frames[0] = Frame {
                 start: 0,
                 cursor: 0,
@@ -942,6 +968,7 @@ macro_rules! driver {
                 write_len: 1,
                 stack_len: 1,
             };
+
             let mut res = Ok(());
             let mut remaining = max_steps;
             while regs.stack_len > 0 {
@@ -956,6 +983,7 @@ macro_rules! driver {
                     res = Err(ExecError::OutOfBounds);
                     break;
                 }
+
                 let step = call_stack[i];
                 $(
                     if step.tag == STEP_GOTO {
@@ -974,6 +1002,7 @@ macro_rules! driver {
                     break;
                 }
             }
+
             checked!(res);
             if regs.read_len != 1 {
                 return Err(ExecError::FrameOrder);
@@ -985,6 +1014,7 @@ macro_rules! driver {
             if out.cursor != out.end {
                 return Err(ExecError::FrameOrder);
             }
+
             Ok(out)
         }
     };
@@ -1075,7 +1105,9 @@ entry! {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use core::mem::{align_of, size_of};
+
+    use super::{ExecError::*, *};
     use crate::analysis::{
         NodeBounds, compute_bounds_into, is_consensus_cost_valid, node_bounds_step, total_cells,
     };
@@ -1088,510 +1120,10 @@ mod tests {
     use crate::types::TY_UNIT;
 
     const OOB: Result<Vec<u8>, ExecError> = Err(ExecError::OutOfBounds);
-
-    fn steps(a: &Arena, root: u32) -> u32 {
-        let n = a.node(root);
-        match n.op {
-            OP_INJL | OP_INJR | OP_TAKE => 1 + steps(a, n.left),
-            OP_DROP => 2 + steps(a, n.left),
-            OP_PAIR => 1 + steps(a, n.left) + steps(a, n.right),
-            OP_COMP => 3 + steps(a, n.left) + steps(a, n.right),
-            OP_DISCONNECT => 5 + steps(a, n.left) + steps(a, n.right),
-            OP_CASE | OP_ASSERTL | OP_ASSERTR => panic!("branch depends on input"),
-            _ => 1,
-        }
-    }
-
-    fn check_tight(
-        a: &Arena,
-        root: u32,
-        input: &[u8],
-        witness: &[u8],
-        words: &[u8],
-        steps: u32,
-        check_cells: bool,
-    ) -> Vec<u8> {
-        let exact = Sizes {
-            steps,
-            ..a.exact(root)
-        };
-        let run = |sizes| a.run_sized(root, input, witness, words, sizes);
-        let out = run(exact).expect("exact bounds suffice");
-        let reduced = |shrink: fn(&mut Sizes)| {
-            let mut short = exact;
-            shrink(&mut short);
-            run(short)
-        };
-        if check_cells && exact.cell_bytes > 0 {
-            assert_eq!(reduced(|s| s.cell_bytes -= 1), OOB);
-        }
-        assert_eq!(reduced(|s| s.read_frames -= 1), OOB);
-        assert_eq!(reduced(|s| s.write_frames -= 1), OOB);
-        assert_eq!(reduced(|s| s.stack -= 1), OOB);
-        assert_eq!(reduced(|s| s.steps -= 1), Err(ExecError::StepLimitExceeded));
-        out
-    }
-
-    fn tight(a: &Arena, r: u32, i: &[u8], w: &[u8], wd: &[u8], st: u32) -> Vec<u8> {
-        check_tight(a, r, i, w, wd, st, true)
-    }
-
-    #[test]
-    fn machine_layout() {
-        use core::mem::{align_of, size_of};
-        assert_eq!((size_of::<Frame>(), align_of::<Frame>()), (16, 4));
-        assert_eq!((size_of::<CallStep>(), align_of::<CallStep>()), (8, 4));
-        assert_eq!((size_of::<ExecError>(), size_of::<Regs>()), (1, 16));
-    }
-
-    #[test]
-    fn bit_positions_are_msb_first_and_writes_use_the_low_bit() {
-        let mut c = [0b1010_0000u8, 0x0f];
-        assert_eq!(
-            (0..16).map(|p| get_bit(&c, p).unwrap()).collect::<Vec<_>>(),
-            bits(&c)
-        );
-        assert_eq!(
-            (get_bit(&c, 16), get_bit(&c, u32::MAX), get_bit(&[], 0)),
-            (
-                Err(ExecError::OutOfBounds),
-                Err(ExecError::OutOfBounds),
-                Err(ExecError::OutOfBounds)
-            )
-        );
-        for (p, v, want) in [
-            (1, 1, [0xe0, 0x0f]),
-            (0, 2, [0x60, 0x0f]),
-            (15, 0xfe, [0x60, 0x0e]),
-            (8, 0xff, [0x60, 0x8e]),
-        ] {
-            assert_eq!(set_bit(&mut c, p, v), Ok(()));
-            assert_eq!(c, want);
-        }
-        assert_eq!(
-            (set_bit(&mut c, 16, 1), set_bit(&mut [], 0, 1)),
-            (Err(ExecError::OutOfBounds), Err(ExecError::OutOfBounds))
-        );
-        assert_eq!(c, [0x60, 0x8e]);
-    }
-
-    #[test]
-    fn copy_bits_checks_the_full_range_and_copies_forward() {
-        let mut c = [0xa5, 0x00, 0x00];
-        assert_eq!(copy_bits(&mut c, 0, 11, 8), Ok(()));
-        assert_eq!(
-            (c, cells_of(&c, 11, 19)),
-            ([0xa5, 0x14, 0xa0], bits(&[0xa5]))
-        );
-        assert_eq!(copy_bits(&mut c, 24, 24, 0), Ok(()));
-        for (s, d, n) in [
-            (25, 0, 0),
-            (17, 0, 8),
-            (0, 17, 8),
-            (u32::MAX, 0, 1),
-            (0, 1, u32::MAX),
-        ] {
-            assert_eq!(copy_bits(&mut c, s, d, n), Err(ExecError::OutOfBounds));
-        }
-        assert_eq!(c, [0xa5, 0x14, 0xa0]);
-        let mut ov = [0x80, 0x00];
-        assert_eq!(copy_bits(&mut ov, 0, 1, 8), Ok(()));
-        assert_eq!(ov, [0xff, 0x80]);
-    }
-
-    #[test]
-    fn copy_from_buf_preserves_surrounding_bits() {
-        let (buf, mut d) = ([0xde, 0xad, 0xbe, 0xef], [0u8; 5]);
-        assert_eq!(copy_from_buf(&mut d, 3, &buf, 4, 24), Ok(()));
-        assert_eq!(cells_of(&d, 3, 27), bits(&buf)[4..28]);
-        assert_eq!(
-            (cells_of(&d, 0, 3), cells_of(&d, 27, 40)),
-            (vec![0; 3], vec![0; 13])
-        );
-        let before = d;
-        for (dst, src, n) in [(0, 9, 24), (17, 0, 24), (u32::MAX, 0, 1), (0, 1, u32::MAX)] {
-            assert_eq!(
-                copy_from_buf(&mut d, dst, &buf, src, n),
-                Err(ExecError::OutOfBounds)
-            );
-        }
-        assert_eq!(
-            (copy_from_buf(&mut d, 40, &buf, 32, 0), d),
-            (Ok(()), before)
-        );
-    }
-
-    #[test]
-    fn byte_writes_can_start_at_unaligned_offsets() {
-        let mut d = [0u8; 3];
-        assert_eq!(write_bytes_bits(&mut d, 5, &[0x12, 0x34]), Ok(()));
-        assert_eq!(cells_of(&d, 5, 21), bits(&[0x12, 0x34]));
-        assert_eq!(cells_of(&d, 0, 5), [0; 5]);
-        assert_eq!(
-            write_bytes_bits(&mut d, 9, &[0x12, 0x34]),
-            Err(ExecError::OutOfBounds)
-        );
-        assert_eq!(write_bytes_bits(&mut d, 24, &[]), Ok(()));
-        assert_eq!(cells_of(&d, 5, 21), bits(&[0x12, 0x34]));
-    }
-
-    #[test]
-    fn basic_combinators_and_sum_padding() {
-        let mut a = Arena::new();
-        let (one, w2, w3) = (a.one, a.word(2), a.word(3));
-        let (p23, s1w2, sw31) = (a.prod(w2, w3), a.sum(one, w2), a.sum(w3, one));
-        let (iden3, unit3, iden2, unit1) = (a.iden(w3), a.unit(w3), a.iden(w2), a.unit(one));
-        let (take, drop) = (a.take(iden2, p23), a.drop(iden3, p23));
-        let (x, bc) = (bits_of(0xa5, 8), bits_of(0xb_a5, 12));
-        assert_eq!(tight(&a, iden3, &x, &[], &[], 1), x);
-        assert_eq!(tight(&a, unit3, &x, &[], &[], 1), []);
-        assert_eq!(tight(&a, take, &bc, &[], &[], 2), bits_of(0xb, 4));
-        assert_eq!(tight(&a, drop, &bc, &[], &[], 3), x);
-
-        let (injl, word2_4) = (a.injl(unit3, s1w2), a.const_word(w2, 2, 4));
-        let (injr, injr_pad, injl_full) = (
-            a.injr(word2_4, s1w2),
-            a.injr(unit1, sw31),
-            a.injl(iden3, sw31),
-        );
-        let run_dirty = |root, inp: &[u8]| {
-            let z = a.exact(root);
-            a.run_in(&mut vec![0xff; z.cell_bytes], root, inp, &[], &[], z)
-        };
-        assert_eq!(tight(&a, injl, &x, &[], &[], 2), [0; 5]);
-        assert_eq!(run_dirty(injl, &x), Ok(vec![0, 1, 1, 1, 1]));
-        assert_eq!(tight(&a, injr, &[], &[], &[0x0b], 2), [1, 1, 0, 1, 1]);
-        assert_eq!(
-            tight(&a, injr_pad, &[], &[], &[], 2),
-            join(&[&[1], &[0; 8]])
-        );
-        assert_eq!(run_dirty(injr_pad, &[]), Ok(vec![1; 9]));
-        assert_eq!(tight(&a, injl_full, &x, &[], &[], 2), join(&[&[0], &x]));
-    }
-
-    #[test]
-    fn comp_pair_witness_and_const_word() {
-        let mut a = Arena::new();
-        let (one, w2, w3, w5) = (a.one, a.word(2), a.word(3), a.word(5));
-        let p32 = a.prod(w3, w2);
-        let (iden3, unit3) = (a.iden(w3), a.unit(w3));
-        let (word3, word2_8) = (a.const_word(w3, 3, 0), a.const_word(w2, 2, 8));
-        let (comp, const2) = (a.comp(word3, iden3), a.comp(unit3, word2_8));
-        let pair = a.pair(iden3, const2, p32);
-        let (wit, wit_u, word5) = (
-            a.witness(one, w5, 8, 32),
-            a.witness(one, w5, 4, 32),
-            a.const_word(w5, 5, 3),
-        );
-        assert_eq!(tight(&a, comp, &[], &[], &[0xa5], 5), bits_of(0xa5, 8));
-        let x3c = bits_of(0x3c, 8);
-        assert_eq!(
-            tight(&a, pair, &x3c, &[], &[0, 0x60], 7),
-            join(&[&x3c, &[0, 1, 1, 0]])
-        );
-        let (deadbeef, witness) = (bits_of(0xdead_beef, 32), [0xff, 0xde, 0xad, 0xbe, 0xef]);
-        assert_eq!(check_tight(&a, wit, &[], &witness, &[], 1, false), deadbeef);
-        let unaligned = [0x0d, 0xea, 0xdb, 0xee, 0xf0];
-        assert_eq!(
-            check_tight(&a, wit_u, &[], &unaligned, &[], 1, false),
-            deadbeef
-        );
-        assert_eq!(a.run(wit, &[], &witness[..4], &[]), OOB);
-        let z = Sizes {
-            steps: 1,
-            ..a.exact(wit)
-        };
-        assert_eq!(z.cell_bytes, 8);
-        let read_witness =
-            |cell_bytes| a.run_sized(wit, &[], &witness, &[], Sizes { cell_bytes, ..z });
-        assert_eq!(read_witness(4), Ok(deadbeef.clone()));
-        assert_eq!(read_witness(3), OOB);
-        let words = [0b0001_1011, 0xd5, 0xb7, 0xdd, 0xe0];
-        assert_eq!(tight(&a, word5, &[], &[], &words, 1), deadbeef);
-        assert_eq!(a.run(word5, &[], &[], &words[..4]), OOB);
-    }
-
-    #[test]
-    fn case_assert_fail_and_nested_branching() {
-        let mut a = Arena::new();
-        let (one, w2, w3) = (a.one, a.word(2), a.word(3));
-        let (p23, s1w2, p13) = (a.prod(w2, w3), a.sum(one, w2), a.prod(one, w3));
-        let case_ty = a.prod(s1w2, w3);
-        let (iden3, u13, w2_0) = (a.iden(w3), a.unit(p13), a.const_word(w2, 2, 0));
-        let (k, c_node) = (a.comp(u13, w2_0), a.drop(iden3, p13));
-        let (s, t, f) = (a.pair(k, c_node, p23), a.iden(p23), a.fail(p23, p23));
-        let (case, al, ar, cf) = (
-            a.case(s, t, case_ty),
-            a.assertl(s, case_ty),
-            a.assertr(t, case_ty),
-            a.case(s, f, case_ty),
-        );
-        let (wds, cx) = ([0b0110_0000], bits_of(0xc3, 8));
-        let (inl, inr) = (
-            join(&[&[0, 1, 0, 1, 0], &cx]),
-            join(&[&[1, 1, 0, 0, 1], &cx]),
-        );
-        let from_s = join(&[&[0, 1, 1, 0], &cx]);
-        let from_t = join(&[&[1, 0, 0, 1], &cx]);
-        assert_eq!(tight(&a, case, &inl, &[], &wds, 11), from_s);
-        assert_eq!(a.run(case, &inr, &[], &wds), Ok(from_t.clone()));
-        assert_eq!(a.run(al, &inl, &[], &wds), Ok(from_s.clone()));
-        assert_eq!(a.run(al, &inr, &[], &wds), Err(ExecError::AssertFailed));
-        assert_eq!(a.run(ar, &inr, &[], &wds), Ok(from_t));
-        assert_eq!(a.run(ar, &inl, &[], &wds), Err(ExecError::AssertFailed));
-        assert_eq!(a.run(cf, &inl, &[], &wds), Ok(from_s));
-        assert_eq!(a.run(cf, &inr, &[], &wds), Err(ExecError::FailNode));
-
-        let two = a.sum(one, one);
-        let x_ty = a.prod(two, w3);
-        let word3 = a.const_word(w3, 3, 0);
-        let (top_ty, p1x, ti) = (a.prod(two, x_ty), a.prod(one, x_ty), a.comp(u13, word3));
-        let inner = a.case(c_node, ti, x_ty);
-        let (so, dx) = (a.drop(inner, p1x), a.drop(iden3, x_ty));
-        let to = a.drop(dx, p1x);
-        let (outer, id_top, out_ty) = (a.case(so, to, top_ty), a.iden(top_ty), a.prod(w3, top_ty));
-        let main = a.pair(outer, id_top, out_ty);
-        let (c5a, x3c) = (bits_of(0x5a, 8), bits_of(0x3c, 8));
-        for (b0, b1, want) in [(0, 0, &c5a), (0, 1, &x3c), (1, 0, &c5a), (1, 1, &c5a)] {
-            let input = join(&[&[b0, b1], &c5a]);
-            assert_eq!(
-                a.run(main, &input, &[], &[0x3c]).unwrap(),
-                join(&[want, &input])
-            );
-        }
-    }
-
-    #[test]
-    fn disconnect_outputs_and_stack_bounds() {
-        let mut a = Arena::new();
-        let (one, w3, w8) = (a.one, a.word(3), a.word(8));
-        let (w33, t_ty) = (a.prod(w3, w3), a.prod(w8, w3));
-        let (iden3, unit3) = (a.iden(w3), a.unit(w3));
-        let (ds, dt, bd) = (a.iden(t_ty), a.pair(iden3, iden3, w33), a.prod(w8, w33));
-        let disc = a.disconnect(ds, dt, bd);
-        let x = bits_of(0xa5, 8);
-        assert_eq!(
-            tight(&a, disc, &x, &[], &[], 9),
-            join(&[&bits(&a.cmr(dt)), &x, &x])
-        );
-        let (p38, id8) = (a.prod(w3, w8), a.iden(w8));
-        let (s2l, s2r) = (a.drop(iden3, t_ty), a.take(id8, t_ty));
-        let s2 = a.pair(s2l, s2r, p38);
-        let d2 = a.disconnect(s2, id8, p38);
-        assert_eq!(
-            tight(&a, d2, &x, &[], &[], 12),
-            join(&[&x, &bits(&a.cmr(id8))])
-        );
-
-        let w2_l = a.tys[w3 as usize].left;
-        let w1 = a.tys[w2_l as usize].left;
-        let w0 = a.tys[w1 as usize].left;
-        let i0 = a.iden(w0);
-        let d1 = a.drop(i0, w1);
-        let d2 = a.drop(d1, w2_l);
-        let deep = a.drop(d2, w3);
-        let comp_r = a.comp(iden3, deep);
-        let (p01, p10, b0) = (a.prod(w0, one), a.prod(one, w0), a.prod(w8, w0));
-        let (pair_l, pair_r) = (a.pair(deep, unit3, p01), a.pair(unit3, deep, p10));
-        let disc_r = a.disconnect(ds, comp_r, b0);
-        let b = a.bounds(&CORE_JET_COSTS);
-        assert_eq!(
-            [deep, comp_r, pair_l, pair_r, disc_r].map(|i| b[i as usize].max_stack),
-            [4, 5, 5, 4, 7]
-        );
-        for node in [deep, comp_r, pair_l, pair_r] {
-            assert_eq!(tight(&a, node, &x, &[], &[], steps(&a, node)), [1]);
-        }
-        assert_eq!(
-            tight(&a, disc_r, &x, &[], &[], steps(&a, disc_r)),
-            join(&[&bits(&a.cmr(comp_r)), &[1]])
-        );
-        assert_eq!(steps(&a, disc_r), 17);
-    }
-
-    #[test]
-    fn fail_node_and_mistyped_jets() {
-        let mut a = Arena::new();
-        let one = a.one;
-        let (w3, two) = (a.word(3), a.sum(one, one));
-        let f1 = a.fail(one, w3);
-        let vw = a.unchecked_core_jet(w3, one, JET_VERIFY);
-        let vo = a.unchecked_core_jet(two, two, JET_VERIFY);
-        let ivs = a.unchecked_core_jet(one, w3, JET_SHA_256_IV);
-        assert_eq!(a.run(f1, &[], &[], &[]), Err(ExecError::FailNode));
-        for (n, inp) in [(vw, bits_of(0xff, 8)), (vo, vec![1]), (ivs, vec![])] {
-            assert_eq!(a.run(n, &inp, &[], &[]), Err(ExecError::InvalidNode));
-        }
-    }
-
-    fn jet_programs(a: &mut Arena, t: &JetTys) -> [[u32; 4]; CORE_JET_COUNT] {
-        ::core::array::from_fn(|id| {
-            let (src, tgt) = t.arrows[id];
-            let j = a.core_jet(src, tgt, id as u32);
-            let (p, pt) = (a.prod(t.two, src), a.prod(t.two, tgt));
-            let (d, u, up) = (a.drop(j, p), a.unit(src), a.unit(p));
-            let (tag, tagp) = (a.injl(u, t.two), a.injl(up, t.two));
-            [j, d, a.pair(tag, j, pt), a.pair(tagp, d, pt)]
-        })
-    }
-
-    fn run_jet(
-        a: &Arena,
-        progs: &[[u32; 4]; CORE_JET_COUNT],
-        id: u32,
-        x: &[u8],
-    ) -> Result<Vec<u8>, ExecError> {
-        let [j, d, pj, pd] = progs[id as usize];
-        let tagged = [&[1], x].concat();
-        let mut outs = Vec::new();
-        for (root, inp) in [(j, x), (d, &tagged[..]), (pj, x), (pd, &tagged[..])] {
-            let n = steps(a, root);
-            let z = Sizes {
-                steps: n,
-                ..a.exact(root)
-            };
-            let out = match a.run_sized(root, inp, &[], &[], z) {
-                Ok(_) => tight(a, root, inp, &[], &[], n),
-                Err(e) => {
-                    assert!(outs.is_empty());
-                    for r in [d, pj, pd] {
-                        assert_eq!(
-                            a.run(r, if r == pj { x } else { &tagged[..] }, &[], &[]),
-                            Err(e)
-                        );
-                    }
-                    return Err(e);
-                }
-            };
-            outs.push(out);
-        }
-        assert_eq!(outs[1], outs[0]);
-        assert_eq!(outs[2], [&[0], &outs[0][..]].concat());
-        assert_eq!(outs[3], outs[2]);
-        Ok(outs.swap_remove(0))
-    }
-
-    #[test]
-    fn core_jets_execution_and_arithmetic() {
-        let mut a = Arena::new();
-        let t = jet_tys(&mut a);
-        let progs = jet_programs(&mut a, &t);
-        let run = |id, x: &[u8]| run_jet(&a, &progs, id, x);
-
-        let mut invalid = vec![0; 830];
-        invalid[518] = 1;
-        assert_eq!(
-            run(JET_SHA_256_CTX_8_FINALIZE, &invalid),
-            Err(ExecError::JetFailed)
-        );
-        for id in 11..CORE_JET_COUNT {
-            let out = run(id as u32, &vec![0; CORE_JET_IN_BITS[id] as usize]);
-            match id as u32 {
-                JET_LINEAR_VERIFY_1 | JET_POINT_VERIFY_1 | JET_BIP_0340_VERIFY
-                | JET_CHECK_SIG_VERIFY => assert_eq!(out, Err(ExecError::JetFailed)),
-                _ => assert_eq!(out.unwrap().len(), CORE_JET_OUT_BITS[id] as usize),
-            }
-        }
-        assert_eq!(run(JET_VERIFY, &[1]), Ok(vec![]));
-        assert_eq!(run(JET_VERIFY, &[0]), Err(ExecError::JetFailed));
-
-        for (x, y, c, r) in [
-            (2, 3, 0, 5),
-            (u32::MAX, 0, 0, u32::MAX),
-            (u32::MAX, 1, 1, 0),
-            (0x8000_0000, 0x7fff_ffff, 0, u32::MAX),
-            (0x8000_0000, 0x8000_0000, 1, 0),
-            (u32::MAX, u32::MAX, 1, u32::MAX - 1),
-        ] {
-            assert_eq!(run(JET_ADD_32, &words_bits(&[x, y])), Ok(carry_word(c, r)));
-        }
-        for (ci, x, y, co, r) in [
-            (0, u32::MAX, 0, 0, u32::MAX),
-            (1, u32::MAX, 0, 1, 0),
-            (1, 0, u32::MAX, 1, 0),
-            (1, 0x7fff_fffe, 0x8000_0000, 0, u32::MAX),
-            (1, u32::MAX, u32::MAX, 1, u32::MAX),
-            (1, 0, 0, 0, 1),
-        ] {
-            assert_eq!(
-                run(JET_FULL_ADD_32, &join(&[&[ci], &words_bits(&[x, y])])),
-                Ok(carry_word(co, r))
-            );
-        }
-        let (x, y, z) = (0xdead_beef, 0x0f0f_5a5a, 0x3c3c_ff00);
-        let (xy, xyz) = (words_bits(&[x, y]), words_bits(&[x, y, z]));
-        assert_eq!(run(JET_EQ_32, &xy), Ok(vec![0]));
-        assert_eq!(run(JET_EQ_32, &words_bits(&[x, x])), Ok(vec![1]));
-        for (j, inp, exp) in [
-            (JET_AND_32, &xy, x & y),
-            (JET_OR_32, &xy, x | y),
-            (JET_XOR_32, &xy, x ^ y),
-            (JET_CH_32, &xyz, (x & y) | (!x & z)),
-            (JET_MAJ_32, &xyz, (x & y) | (y & z) | (z & x)),
-        ] {
-            assert_eq!(run(j, inp), Ok(bits_of(exp.into(), 32)));
-        }
-
-        let iv = words_bits(&IV);
-        assert_eq!(run(JET_SHA_256_IV, &[]), Ok(iv.clone()));
-        assert_eq!(
-            run(JET_SHA_256_BLOCK, &join(&[&iv, &bits(&abc_block())])),
-            Ok(bits(&abc_digest()))
-        );
-    }
-
-    #[test]
-    fn sha256_pipeline_cost_and_execution() {
-        let mut a = Arena::new();
-        let t = jet_tys(&mut a);
-        let iv_j = a.core_jet(a.one, t.w256, JET_SHA_256_IV);
-        let (src, tgt) = t.arrows[JET_SHA_256_BLOCK as usize];
-        let blk = a.core_jet(src, tgt, JET_SHA_256_BLOCK);
-        let wd = a.const_word(t.w512, 9, 8);
-        let pr = a.pair(iv_j, wd, src);
-        let main = a.comp(pr, blk);
-        let free = a.bounds(&[0; CORE_JET_COUNT])[main as usize].cost;
-        let b = a.bounds(&CORE_JET_COSTS)[main as usize];
-        assert_eq!(b.cost - free, 92 + 765);
-        assert!(is_consensus_cost_valid(b.cost));
-        let cells = total_cells(&a.tys, a.ty_len, a.node(main), b).unwrap();
-        assert_eq!((cells, b.extra_cells), (1024, 768));
-        assert_eq!(
-            tight(&a, main, &[], &[], &join(&[&[0xff], &abc_block()]), 7),
-            bits(&abc_digest())
-        );
-    }
-
-    #[test]
-    fn witness_equality_and_sum() {
-        let mut a = Arena::new();
-        let t = jet_tys(&mut a);
-        let (w1, w2) = (
-            a.witness(a.one, t.w32, 0, 32),
-            a.witness(a.one, t.w32, 32, 32),
-        );
-        let pr = a.pair(w1, w2, t.w64);
-        let eq = a.core_jet(t.w64, t.two, JET_EQ_32);
-        let eqw = a.comp(pr, eq);
-        let ver = a.core_jet(t.two, a.one, JET_VERIFY);
-        let main = a.comp(eqw, ver);
-        let (asrc, atgt) = t.arrows[JET_ADD_32 as usize];
-        let add = a.core_jet(asrc, atgt, JET_ADD_32);
-        let sum = a.comp(pr, add);
-        let same = [0xde, 0xad, 0xbe, 0xef, 0xde, 0xad, 0xbe, 0xef];
-        let diff = [0xde, 0xad, 0xbe, 0xef, 0xde, 0xad, 0xbe, 0xee];
-        assert_eq!(steps(&a, main), 11);
-        assert_eq!(check_tight(&a, main, &[], &same, &[], 11, false), []);
-        assert_eq!(a.run(main, &[], &diff, &[]), Err(ExecError::JetFailed));
-        assert_eq!(
-            check_tight(&a, sum, &[], &same, &[], 7, false),
-            carry_word(1, 0xbd5b_7dde)
-        );
-        assert_eq!(
-            a.run(sum, &[], &[0, 0, 0, 2, 0, 0, 0, 3], &[]),
-            Ok(carry_word(0, 5))
-        );
-    }
+    const ROOTS: NodeRoots = NodeRoots {
+        cmr: [7; 32],
+        ..ZERO_ROOTS
+    };
 
     struct Raw {
         tys: Vec<TyEntry>,
@@ -1626,10 +1158,104 @@ mod tests {
         }
     }
 
-    const ROOTS: NodeRoots = NodeRoots {
-        cmr: [7; 32],
-        ..ZERO_ROOTS
-    };
+    fn steps(a: &Arena, root: u32) -> u32 {
+        let n = a.node(root);
+        match n.op {
+            OP_INJL | OP_INJR | OP_TAKE => 1 + steps(a, n.left),
+            OP_DROP => 2 + steps(a, n.left),
+            OP_PAIR => 1 + steps(a, n.left) + steps(a, n.right),
+            OP_COMP => 3 + steps(a, n.left) + steps(a, n.right),
+            OP_DISCONNECT => 5 + steps(a, n.left) + steps(a, n.right),
+            OP_CASE | OP_ASSERTL | OP_ASSERTR => panic!("branch depends on input"),
+            _ => 1,
+        }
+    }
+
+    fn check_tight(
+        a: &Arena,
+        root: u32,
+        input: &[u8],
+        witness: &[u8],
+        words: &[u8],
+        steps: u32,
+        check_cells: bool,
+    ) -> Vec<u8> {
+        let exact = Sizes {
+            steps,
+            ..a.exact(root)
+        };
+        let run = |sizes| a.run_sized(root, input, witness, words, sizes);
+        let out = run(exact).expect("exact bounds suffice");
+
+        let reduced = |shrink: fn(&mut Sizes)| {
+            let mut short = exact;
+            shrink(&mut short);
+            run(short)
+        };
+        if check_cells && exact.cell_bytes > 0 {
+            assert_eq!(reduced(|s| s.cell_bytes -= 1), OOB);
+        }
+        assert_eq!(reduced(|s| s.read_frames -= 1), OOB);
+        assert_eq!(reduced(|s| s.write_frames -= 1), OOB);
+        assert_eq!(reduced(|s| s.stack -= 1), OOB);
+        assert_eq!(reduced(|s| s.steps -= 1), Err(ExecError::StepLimitExceeded));
+
+        out
+    }
+
+    fn tight(a: &Arena, r: u32, i: &[u8], w: &[u8], wd: &[u8], st: u32) -> Vec<u8> {
+        check_tight(a, r, i, w, wd, st, true)
+    }
+
+    fn jet_programs(a: &mut Arena, t: &JetTys) -> [[u32; 4]; CORE_JET_COUNT] {
+        ::core::array::from_fn(|id| {
+            let (src, tgt) = t.arrows[id];
+            let j = a.core_jet(src, tgt, id as u32);
+            let (p, pt) = (a.prod(t.two, src), a.prod(t.two, tgt));
+            let (d, u, up) = (a.drop(j, p), a.unit(src), a.unit(p));
+            let (tag, tagp) = (a.injl(u, t.two), a.injl(up, t.two));
+            [j, d, a.pair(tag, j, pt), a.pair(tagp, d, pt)]
+        })
+    }
+
+    fn run_jet(
+        a: &Arena,
+        progs: &[[u32; 4]; CORE_JET_COUNT],
+        id: u32,
+        x: &[u8],
+    ) -> Result<Vec<u8>, ExecError> {
+        let [j, d, pj, pd] = progs[id as usize];
+        let tagged = [&[1], x].concat();
+        let mut outs = Vec::new();
+
+        for (root, inp) in [(j, x), (d, &tagged[..]), (pj, x), (pd, &tagged[..])] {
+            let n = steps(a, root);
+            let z = Sizes {
+                steps: n,
+                ..a.exact(root)
+            };
+            let out = match a.run_sized(root, inp, &[], &[], z) {
+                Ok(_) => tight(a, root, inp, &[], &[], n),
+                Err(e) => {
+                    assert!(outs.is_empty());
+                    for r in [d, pj, pd] {
+                        assert_eq!(
+                            a.run(r, if r == pj { x } else { &tagged[..] }, &[], &[]),
+                            Err(e)
+                        );
+                    }
+                    return Err(e);
+                }
+            };
+            outs.push(out);
+        }
+
+        assert_eq!(outs[1], outs[0]);
+        assert_eq!(outs[2], [&[0], &outs[0][..]].concat());
+        assert_eq!(outs[3], outs[2]);
+
+        Ok(outs.swap_remove(0))
+    }
 
     fn hostile_raw(nodes: &[Node]) -> Raw {
         Raw {
@@ -1661,8 +1287,456 @@ mod tests {
     }
 
     #[test]
+    fn machine_layout() {
+        assert_eq!((size_of::<Frame>(), align_of::<Frame>()), (16, 4));
+        assert_eq!((size_of::<CallStep>(), align_of::<CallStep>()), (8, 4));
+        assert_eq!((size_of::<ExecError>(), size_of::<Regs>()), (1, 16));
+    }
+
+    #[test]
+    fn bit_positions_are_msb_first_and_writes_use_the_low_bit() {
+        let mut c = [0b1010_0000u8, 0x0f];
+
+        assert_eq!(
+            (0..16).map(|p| get_bit(&c, p).unwrap()).collect::<Vec<_>>(),
+            bits(&c)
+        );
+        assert_eq!(
+            (get_bit(&c, 16), get_bit(&c, u32::MAX), get_bit(&[], 0)),
+            (
+                Err(ExecError::OutOfBounds),
+                Err(ExecError::OutOfBounds),
+                Err(ExecError::OutOfBounds)
+            )
+        );
+
+        for (p, v, want) in [
+            (1, 1, [0xe0, 0x0f]),
+            (0, 2, [0x60, 0x0f]),
+            (15, 0xfe, [0x60, 0x0e]),
+            (8, 0xff, [0x60, 0x8e]),
+        ] {
+            assert_eq!(set_bit(&mut c, p, v), Ok(()));
+            assert_eq!(c, want);
+        }
+
+        assert_eq!(
+            (set_bit(&mut c, 16, 1), set_bit(&mut [], 0, 1)),
+            (Err(ExecError::OutOfBounds), Err(ExecError::OutOfBounds))
+        );
+        assert_eq!(c, [0x60, 0x8e]);
+    }
+
+    #[test]
+    fn copy_bits_checks_the_full_range_and_copies_forward() {
+        let mut c = [0xa5, 0x00, 0x00];
+
+        assert_eq!(copy_bits(&mut c, 0, 11, 8), Ok(()));
+        assert_eq!(
+            (c, cells_of(&c, 11, 19)),
+            ([0xa5, 0x14, 0xa0], bits(&[0xa5]))
+        );
+        assert_eq!(copy_bits(&mut c, 24, 24, 0), Ok(()));
+
+        for (s, d, n) in [
+            (25, 0, 0),
+            (17, 0, 8),
+            (0, 17, 8),
+            (u32::MAX, 0, 1),
+            (0, 1, u32::MAX),
+        ] {
+            assert_eq!(copy_bits(&mut c, s, d, n), Err(ExecError::OutOfBounds));
+        }
+        assert_eq!(c, [0xa5, 0x14, 0xa0]);
+
+        let mut ov = [0x80, 0x00];
+        assert_eq!(copy_bits(&mut ov, 0, 1, 8), Ok(()));
+        assert_eq!(ov, [0xff, 0x80]);
+    }
+
+    #[test]
+    fn copy_from_buf_preserves_surrounding_bits() {
+        let (buf, mut d) = ([0xde, 0xad, 0xbe, 0xef], [0u8; 5]);
+
+        assert_eq!(copy_from_buf(&mut d, 3, &buf, 4, 24), Ok(()));
+        assert_eq!(cells_of(&d, 3, 27), bits(&buf)[4..28]);
+        assert_eq!(
+            (cells_of(&d, 0, 3), cells_of(&d, 27, 40)),
+            (vec![0; 3], vec![0; 13])
+        );
+
+        let before = d;
+        for (dst, src, n) in [(0, 9, 24), (17, 0, 24), (u32::MAX, 0, 1), (0, 1, u32::MAX)] {
+            assert_eq!(
+                copy_from_buf(&mut d, dst, &buf, src, n),
+                Err(ExecError::OutOfBounds)
+            );
+        }
+
+        assert_eq!(
+            (copy_from_buf(&mut d, 40, &buf, 32, 0), d),
+            (Ok(()), before)
+        );
+    }
+
+    #[test]
+    fn byte_writes_can_start_at_unaligned_offsets() {
+        let mut d = [0u8; 3];
+
+        assert_eq!(write_bytes_bits(&mut d, 5, &[0x12, 0x34]), Ok(()));
+        assert_eq!(cells_of(&d, 5, 21), bits(&[0x12, 0x34]));
+        assert_eq!(cells_of(&d, 0, 5), [0; 5]);
+
+        assert_eq!(
+            write_bytes_bits(&mut d, 9, &[0x12, 0x34]),
+            Err(ExecError::OutOfBounds)
+        );
+        assert_eq!(write_bytes_bits(&mut d, 24, &[]), Ok(()));
+        assert_eq!(cells_of(&d, 5, 21), bits(&[0x12, 0x34]));
+    }
+
+    #[test]
+    fn basic_combinators_and_sum_padding() {
+        let mut a = Arena::new();
+        let (one, w2, w3) = (a.one, a.word(2), a.word(3));
+        let (p23, s1w2, sw31) = (a.prod(w2, w3), a.sum(one, w2), a.sum(w3, one));
+
+        let (iden3, unit3, iden2, unit1) = (a.iden(w3), a.unit(w3), a.iden(w2), a.unit(one));
+        let (take, drop) = (a.take(iden2, p23), a.drop(iden3, p23));
+        let (x, bc) = (bits_of(0xa5, 8), bits_of(0xb_a5, 12));
+
+        assert_eq!(tight(&a, iden3, &x, &[], &[], 1), x);
+        assert_eq!(tight(&a, unit3, &x, &[], &[], 1), []);
+        assert_eq!(tight(&a, take, &bc, &[], &[], 2), bits_of(0xb, 4));
+        assert_eq!(tight(&a, drop, &bc, &[], &[], 3), x);
+
+        let (injl, word2_4) = (a.injl(unit3, s1w2), a.const_word(w2, 2, 4));
+        let (injr, injr_pad, injl_full) = (
+            a.injr(word2_4, s1w2),
+            a.injr(unit1, sw31),
+            a.injl(iden3, sw31),
+        );
+        let run_dirty = |root, inp: &[u8]| {
+            let z = a.exact(root);
+            a.run_in(&mut vec![0xff; z.cell_bytes], root, inp, &[], &[], z)
+        };
+
+        assert_eq!(tight(&a, injl, &x, &[], &[], 2), [0; 5]);
+        assert_eq!(run_dirty(injl, &x), Ok(vec![0, 1, 1, 1, 1]));
+        assert_eq!(tight(&a, injr, &[], &[], &[0x0b], 2), [1, 1, 0, 1, 1]);
+        assert_eq!(
+            tight(&a, injr_pad, &[], &[], &[], 2),
+            join(&[&[1], &[0; 8]])
+        );
+        assert_eq!(run_dirty(injr_pad, &[]), Ok(vec![1; 9]));
+        assert_eq!(tight(&a, injl_full, &x, &[], &[], 2), join(&[&[0], &x]));
+    }
+
+    #[test]
+    fn comp_pair_witness_and_const_word() {
+        let mut a = Arena::new();
+        let (one, w2, w3, w5) = (a.one, a.word(2), a.word(3), a.word(5));
+        let p32 = a.prod(w3, w2);
+
+        let (iden3, unit3) = (a.iden(w3), a.unit(w3));
+        let (word3, word2_8) = (a.const_word(w3, 3, 0), a.const_word(w2, 2, 8));
+        let (comp, const2) = (a.comp(word3, iden3), a.comp(unit3, word2_8));
+        let pair = a.pair(iden3, const2, p32);
+        let (wit, wit_u, word5) = (
+            a.witness(one, w5, 8, 32),
+            a.witness(one, w5, 4, 32),
+            a.const_word(w5, 5, 3),
+        );
+
+        assert_eq!(tight(&a, comp, &[], &[], &[0xa5], 5), bits_of(0xa5, 8));
+
+        let x3c = bits_of(0x3c, 8);
+        assert_eq!(
+            tight(&a, pair, &x3c, &[], &[0, 0x60], 7),
+            join(&[&x3c, &[0, 1, 1, 0]])
+        );
+
+        let (deadbeef, witness) = (bits_of(0xdead_beef, 32), [0xff, 0xde, 0xad, 0xbe, 0xef]);
+        assert_eq!(check_tight(&a, wit, &[], &witness, &[], 1, false), deadbeef);
+
+        let unaligned = [0x0d, 0xea, 0xdb, 0xee, 0xf0];
+        assert_eq!(
+            check_tight(&a, wit_u, &[], &unaligned, &[], 1, false),
+            deadbeef
+        );
+        assert_eq!(a.run(wit, &[], &witness[..4], &[]), OOB);
+
+        let z = Sizes {
+            steps: 1,
+            ..a.exact(wit)
+        };
+        assert_eq!(z.cell_bytes, 8);
+        let read_witness =
+            |cell_bytes| a.run_sized(wit, &[], &witness, &[], Sizes { cell_bytes, ..z });
+        assert_eq!(read_witness(4), Ok(deadbeef.clone()));
+        assert_eq!(read_witness(3), OOB);
+
+        let words = [0b0001_1011, 0xd5, 0xb7, 0xdd, 0xe0];
+        assert_eq!(tight(&a, word5, &[], &[], &words, 1), deadbeef);
+        assert_eq!(a.run(word5, &[], &[], &words[..4]), OOB);
+    }
+
+    #[test]
+    fn case_assert_fail_and_nested_branching() {
+        let mut a = Arena::new();
+        let (one, w2, w3) = (a.one, a.word(2), a.word(3));
+        let (p23, s1w2, p13) = (a.prod(w2, w3), a.sum(one, w2), a.prod(one, w3));
+        let case_ty = a.prod(s1w2, w3);
+
+        let (iden3, u13, w2_0) = (a.iden(w3), a.unit(p13), a.const_word(w2, 2, 0));
+        let (k, c_node) = (a.comp(u13, w2_0), a.drop(iden3, p13));
+        let (s, t, f) = (a.pair(k, c_node, p23), a.iden(p23), a.fail(p23, p23));
+        let (case, al, ar, cf) = (
+            a.case(s, t, case_ty),
+            a.assertl(s, case_ty),
+            a.assertr(t, case_ty),
+            a.case(s, f, case_ty),
+        );
+
+        let (wds, cx) = ([0b0110_0000], bits_of(0xc3, 8));
+        let (inl, inr) = (
+            join(&[&[0, 1, 0, 1, 0], &cx]),
+            join(&[&[1, 1, 0, 0, 1], &cx]),
+        );
+        let from_s = join(&[&[0, 1, 1, 0], &cx]);
+        let from_t = join(&[&[1, 0, 0, 1], &cx]);
+
+        assert_eq!(tight(&a, case, &inl, &[], &wds, 11), from_s);
+        assert_eq!(a.run(case, &inr, &[], &wds), Ok(from_t.clone()));
+        assert_eq!(a.run(al, &inl, &[], &wds), Ok(from_s.clone()));
+        assert_eq!(a.run(al, &inr, &[], &wds), Err(ExecError::AssertFailed));
+        assert_eq!(a.run(ar, &inr, &[], &wds), Ok(from_t));
+        assert_eq!(a.run(ar, &inl, &[], &wds), Err(ExecError::AssertFailed));
+        assert_eq!(a.run(cf, &inl, &[], &wds), Ok(from_s));
+        assert_eq!(a.run(cf, &inr, &[], &wds), Err(ExecError::FailNode));
+
+        let two = a.sum(one, one);
+        let x_ty = a.prod(two, w3);
+        let word3 = a.const_word(w3, 3, 0);
+        let (top_ty, p1x, ti) = (a.prod(two, x_ty), a.prod(one, x_ty), a.comp(u13, word3));
+        let inner = a.case(c_node, ti, x_ty);
+        let (so, dx) = (a.drop(inner, p1x), a.drop(iden3, x_ty));
+        let to = a.drop(dx, p1x);
+        let (outer, id_top, out_ty) = (a.case(so, to, top_ty), a.iden(top_ty), a.prod(w3, top_ty));
+        let main = a.pair(outer, id_top, out_ty);
+
+        let (c5a, x3c) = (bits_of(0x5a, 8), bits_of(0x3c, 8));
+        for (b0, b1, want) in [(0, 0, &c5a), (0, 1, &x3c), (1, 0, &c5a), (1, 1, &c5a)] {
+            let input = join(&[&[b0, b1], &c5a]);
+            assert_eq!(
+                a.run(main, &input, &[], &[0x3c]).unwrap(),
+                join(&[want, &input])
+            );
+        }
+    }
+
+    #[test]
+    fn disconnect_outputs_and_stack_bounds() {
+        let mut a = Arena::new();
+        let (one, w3, w8) = (a.one, a.word(3), a.word(8));
+        let (w33, t_ty) = (a.prod(w3, w3), a.prod(w8, w3));
+        let (iden3, unit3) = (a.iden(w3), a.unit(w3));
+        let (ds, dt, bd) = (a.iden(t_ty), a.pair(iden3, iden3, w33), a.prod(w8, w33));
+        let disc = a.disconnect(ds, dt, bd);
+
+        let x = bits_of(0xa5, 8);
+        assert_eq!(
+            tight(&a, disc, &x, &[], &[], 9),
+            join(&[&bits(&a.cmr(dt)), &x, &x])
+        );
+
+        let (p38, id8) = (a.prod(w3, w8), a.iden(w8));
+        let (s2l, s2r) = (a.drop(iden3, t_ty), a.take(id8, t_ty));
+        let s2 = a.pair(s2l, s2r, p38);
+        let d2 = a.disconnect(s2, id8, p38);
+        assert_eq!(
+            tight(&a, d2, &x, &[], &[], 12),
+            join(&[&x, &bits(&a.cmr(id8))])
+        );
+
+        let w2_l = a.tys[w3 as usize].left;
+        let w1 = a.tys[w2_l as usize].left;
+        let w0 = a.tys[w1 as usize].left;
+        let i0 = a.iden(w0);
+        let d1 = a.drop(i0, w1);
+        let d2 = a.drop(d1, w2_l);
+        let deep = a.drop(d2, w3);
+        let comp_r = a.comp(iden3, deep);
+        let (p01, p10, b0) = (a.prod(w0, one), a.prod(one, w0), a.prod(w8, w0));
+        let (pair_l, pair_r) = (a.pair(deep, unit3, p01), a.pair(unit3, deep, p10));
+        let disc_r = a.disconnect(ds, comp_r, b0);
+
+        let b = a.bounds(&CORE_JET_COSTS);
+        assert_eq!(
+            [deep, comp_r, pair_l, pair_r, disc_r].map(|i| b[i as usize].max_stack),
+            [4, 5, 5, 4, 7]
+        );
+        for node in [deep, comp_r, pair_l, pair_r] {
+            assert_eq!(tight(&a, node, &x, &[], &[], steps(&a, node)), [1]);
+        }
+        assert_eq!(
+            tight(&a, disc_r, &x, &[], &[], steps(&a, disc_r)),
+            join(&[&bits(&a.cmr(comp_r)), &[1]])
+        );
+        assert_eq!(steps(&a, disc_r), 17);
+    }
+
+    #[test]
+    fn fail_node_and_mistyped_jets() {
+        let mut a = Arena::new();
+        let one = a.one;
+        let (w3, two) = (a.word(3), a.sum(one, one));
+
+        let f1 = a.fail(one, w3);
+        let vw = a.unchecked_core_jet(w3, one, JET_VERIFY);
+        let vo = a.unchecked_core_jet(two, two, JET_VERIFY);
+        let ivs = a.unchecked_core_jet(one, w3, JET_SHA_256_IV);
+
+        assert_eq!(a.run(f1, &[], &[], &[]), Err(ExecError::FailNode));
+        for (n, inp) in [(vw, bits_of(0xff, 8)), (vo, vec![1]), (ivs, vec![])] {
+            assert_eq!(a.run(n, &inp, &[], &[]), Err(ExecError::InvalidNode));
+        }
+    }
+
+    #[test]
+    fn core_jets_execution_and_arithmetic() {
+        let mut a = Arena::new();
+        let t = jet_tys(&mut a);
+        let progs = jet_programs(&mut a, &t);
+        let run = |id, x: &[u8]| run_jet(&a, &progs, id, x);
+
+        let mut invalid = vec![0; 830];
+        invalid[518] = 1;
+        assert_eq!(
+            run(JET_SHA_256_CTX_8_FINALIZE, &invalid),
+            Err(ExecError::JetFailed)
+        );
+
+        for id in 11..CORE_JET_COUNT {
+            let out = run(id as u32, &vec![0; CORE_JET_IN_BITS[id] as usize]);
+            match id as u32 {
+                JET_LINEAR_VERIFY_1 | JET_POINT_VERIFY_1 | JET_BIP_0340_VERIFY
+                | JET_CHECK_SIG_VERIFY => assert_eq!(out, Err(ExecError::JetFailed)),
+                _ => assert_eq!(out.unwrap().len(), CORE_JET_OUT_BITS[id] as usize),
+            }
+        }
+
+        assert_eq!(run(JET_VERIFY, &[1]), Ok(vec![]));
+        assert_eq!(run(JET_VERIFY, &[0]), Err(ExecError::JetFailed));
+
+        for (x, y, c, r) in [
+            (2, 3, 0, 5),
+            (u32::MAX, 0, 0, u32::MAX),
+            (u32::MAX, 1, 1, 0),
+            (0x8000_0000, 0x7fff_ffff, 0, u32::MAX),
+            (0x8000_0000, 0x8000_0000, 1, 0),
+            (u32::MAX, u32::MAX, 1, u32::MAX - 1),
+        ] {
+            assert_eq!(run(JET_ADD_32, &words_bits(&[x, y])), Ok(carry_word(c, r)));
+        }
+
+        for (ci, x, y, co, r) in [
+            (0, u32::MAX, 0, 0, u32::MAX),
+            (1, u32::MAX, 0, 1, 0),
+            (1, 0, u32::MAX, 1, 0),
+            (1, 0x7fff_fffe, 0x8000_0000, 0, u32::MAX),
+            (1, u32::MAX, u32::MAX, 1, u32::MAX),
+            (1, 0, 0, 0, 1),
+        ] {
+            assert_eq!(
+                run(JET_FULL_ADD_32, &join(&[&[ci], &words_bits(&[x, y])])),
+                Ok(carry_word(co, r))
+            );
+        }
+
+        let (x, y, z) = (0xdead_beef, 0x0f0f_5a5a, 0x3c3c_ff00);
+        let (xy, xyz) = (words_bits(&[x, y]), words_bits(&[x, y, z]));
+        assert_eq!(run(JET_EQ_32, &xy), Ok(vec![0]));
+        assert_eq!(run(JET_EQ_32, &words_bits(&[x, x])), Ok(vec![1]));
+
+        for (j, inp, exp) in [
+            (JET_AND_32, &xy, x & y),
+            (JET_OR_32, &xy, x | y),
+            (JET_XOR_32, &xy, x ^ y),
+            (JET_CH_32, &xyz, (x & y) | (!x & z)),
+            (JET_MAJ_32, &xyz, (x & y) | (y & z) | (z & x)),
+        ] {
+            assert_eq!(run(j, inp), Ok(bits_of(exp.into(), 32)));
+        }
+
+        let iv = words_bits(&IV);
+        assert_eq!(run(JET_SHA_256_IV, &[]), Ok(iv.clone()));
+        assert_eq!(
+            run(JET_SHA_256_BLOCK, &join(&[&iv, &bits(&abc_block())])),
+            Ok(bits(&abc_digest()))
+        );
+    }
+
+    #[test]
+    fn sha256_pipeline_cost_and_execution() {
+        let mut a = Arena::new();
+        let t = jet_tys(&mut a);
+        let iv_j = a.core_jet(a.one, t.w256, JET_SHA_256_IV);
+        let (src, tgt) = t.arrows[JET_SHA_256_BLOCK as usize];
+        let blk = a.core_jet(src, tgt, JET_SHA_256_BLOCK);
+        let wd = a.const_word(t.w512, 9, 8);
+        let pr = a.pair(iv_j, wd, src);
+        let main = a.comp(pr, blk);
+
+        let free = a.bounds(&[0; CORE_JET_COUNT])[main as usize].cost;
+        let b = a.bounds(&CORE_JET_COSTS)[main as usize];
+        assert_eq!(b.cost - free, 92 + 765);
+        assert!(is_consensus_cost_valid(b.cost));
+
+        let cells = total_cells(&a.tys, a.ty_len, a.node(main), b).unwrap();
+        assert_eq!((cells, b.extra_cells), (1024, 768));
+
+        assert_eq!(
+            tight(&a, main, &[], &[], &join(&[&[0xff], &abc_block()]), 7),
+            bits(&abc_digest())
+        );
+    }
+
+    #[test]
+    fn witness_equality_and_sum() {
+        let mut a = Arena::new();
+        let t = jet_tys(&mut a);
+        let (w1, w2) = (
+            a.witness(a.one, t.w32, 0, 32),
+            a.witness(a.one, t.w32, 32, 32),
+        );
+        let pr = a.pair(w1, w2, t.w64);
+        let eq = a.core_jet(t.w64, t.two, JET_EQ_32);
+        let eqw = a.comp(pr, eq);
+        let ver = a.core_jet(t.two, a.one, JET_VERIFY);
+        let main = a.comp(eqw, ver);
+        let (asrc, atgt) = t.arrows[JET_ADD_32 as usize];
+        let add = a.core_jet(asrc, atgt, JET_ADD_32);
+        let sum = a.comp(pr, add);
+
+        let same = [0xde, 0xad, 0xbe, 0xef, 0xde, 0xad, 0xbe, 0xef];
+        let diff = [0xde, 0xad, 0xbe, 0xef, 0xde, 0xad, 0xbe, 0xee];
+
+        assert_eq!(steps(&a, main), 11);
+        assert_eq!(check_tight(&a, main, &[], &same, &[], 11, false), []);
+        assert_eq!(a.run(main, &[], &diff, &[]), Err(ExecError::JetFailed));
+        assert_eq!(
+            check_tight(&a, sum, &[], &same, &[], 7, false),
+            carry_word(1, 0xbd5b_7dde)
+        );
+        assert_eq!(
+            a.run(sum, &[], &[0, 0, 0, 2, 0, 0, 0, 3], &[]),
+            Ok(carry_word(0, 5))
+        );
+    }
+
+    #[test]
     fn hostile_jets_and_step_limits() {
-        use ExecError::*;
         for (n, want) in [
             (raw_jet(CORE_JET_COUNT as u32, 0, 0), UnsupportedJet),
             (raw_jet(u32::MAX, 1, 0), UnsupportedJet),
@@ -1676,6 +1750,7 @@ mod tests {
         ] {
             assert_eq!(run_hostile(&[n], 0), Err(want));
         }
+
         let r = hostile_raw(&[raw_jet(JET_ADD_32, 7, 8)]);
         assert_eq!(
             r.run(0, 64, 8, 16, 1000).map(|f| (f.start, f.end)),
@@ -1683,6 +1758,7 @@ mod tests {
         );
         assert_eq!(r.run(0, 12, 2, 1, 1), Err(OutOfBounds));
         assert_eq!(r.run(0, 13, 2, 1, 1).map(|f| f.end), Ok(97));
+
         let take0 = raw(OP_TAKE, 0, 0, 0, 0);
         assert_eq!(
             run_hostile(&[raw_jet(JET_VERIFY, 1, 0), take0], 1),
@@ -1701,6 +1777,7 @@ mod tests {
             run_hostile(&[raw(OP_COMP, 0, 0, 1, 1)], 0),
             Err(OutOfBounds)
         );
+
         let r = hostile_raw(&[raw(OP_UNIT, 0, 0, 0, 0), raw(OP_DROP, 1, 0, 2, 0)]);
         assert_eq!(r.run(1, 64, 8, 1 << 12, u32::MAX), Err(OutOfBounds));
         assert_eq!(r.run(1, 64, 8, 16, 0), Err(StepLimitExceeded));
@@ -1708,12 +1785,13 @@ mod tests {
 
     #[test]
     fn hostile_bounds_nodes_and_frame_order() {
-        use ExecError::*;
         let r = hostile_raw(&[raw(OP_UNIT, 0, 0, 0, 0)]);
         assert_eq!(r.run(0, 0, 2, 1, 1).map(|f| f.end), Ok(0));
+
         for (root, f, st) in [(1, 2, 1), (0, 1, 1), (0, 2, 0)] {
             assert_eq!(r.run(root, 0, f, st, 1), Err(OutOfBounds));
         }
+
         for (tl, nl, rts, want) in [
             (r.tys.len() + 1, 1, r.roots.as_slice(), OutOfBounds),
             (r.tys.len(), 2, &[ROOTS; 2], OutOfBounds),
@@ -1742,6 +1820,7 @@ mod tests {
         let r = hostile_raw(&[raw(OP_IDEN, 0, 0, 3, 3)]);
         assert_eq!(r.run(0, 2, 2, 1, 1).map(|f| (f.start, f.end)), Ok((8, 16)));
         assert_eq!(r.run(0, 1, 2, 1, 1), Err(OutOfBounds));
+
         let overflow = [raw(OP_IDEN, 0, 0, 5, 1), raw(OP_UNIT, 0, 0, 5, 5)];
         assert_eq!(run_hostile(&overflow, 0), Err(OutOfBounds));
         assert_eq!(run_hostile(&overflow, 1), Err(OutOfBounds));
@@ -1764,6 +1843,7 @@ mod tests {
                 Err(InvalidNode)
             );
         }
+
         assert_eq!(
             run_hostile(&[raw(OP_WITNESS, 30, 8, 0, 3)], 0),
             Err(OutOfBounds)
@@ -1773,12 +1853,14 @@ mod tests {
             Ok(8)
         );
         assert_eq!(run_hostile(&[raw(OP_UNIT, 0, 0, 0, 3)], 0), Err(FrameOrder));
+
         let bad_comp = [
             raw(OP_UNIT, 0, 0, 0, 3),
             raw(OP_UNIT, 0, 0, 3, 0),
             raw(OP_COMP, 0, 1, 0, 0),
         ];
         assert_eq!(run_hostile(&bad_comp, 2), Err(FrameOrder));
+
         let ops = [
             raw_jet(CORE_JET_COUNT as u32, 0, 0),
             raw(OP_FAIL, 0, 0, 0, 0),
@@ -1799,6 +1881,7 @@ mod tests {
             (seed % u64::from(m)) as u32
         };
         let mut oks = 0;
+
         for _ in 0..20_000 {
             let ty_n = next(8) as usize + 1;
             let tys: Vec<_> = (0..ty_n)
@@ -1824,6 +1907,7 @@ mod tests {
                 next(ty_n as u32 + 2) as usize,
                 next(node_n as u32 + 2) as usize,
             );
+
             let mut cells = vec![0u8; next(80) as usize];
             let (mut r, mut w) = (
                 vec![ZERO_FRAME; next(6) as usize],
@@ -1832,6 +1916,7 @@ mod tests {
             let mut stack = vec![ZERO_STEP; next(12) as usize];
             let (wit, wds) = (vec![0x5a; next(8) as usize], vec![0xa5; next(8) as usize]);
             let root = next(node_n as u32 + 1);
+
             if let Ok(f) = exec_into(
                 &tys,
                 ty_len,
@@ -1850,6 +1935,7 @@ mod tests {
                 oks += 1;
                 assert!(f.start <= f.end && f.cursor == f.end && f.end as usize <= cells.len() * 8);
             }
+
             let nb = NodeBounds {
                 extra_cells: next(5),
                 extra_frames: next(5),
@@ -1871,6 +1957,7 @@ mod tests {
             let mut out = vec![nb; next(node_n as u32 + 1) as usize];
             let _ = compute_bounds_into(&tys, ty_len, &nodes, node_len, &jets, &mut out);
         }
+
         assert!(oks > 0);
     }
 }

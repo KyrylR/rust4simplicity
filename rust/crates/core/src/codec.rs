@@ -12,13 +12,29 @@
     reason = "explicit branches avoid unmodeled trait calls during extraction"
 )]
 
-use crate::{
-    merkle, sha256,
-    types::{TY_PROD, TY_SUM, TY_UNIT, TyEntry},
-};
+use crate::merkle;
+use crate::sha256;
+use crate::types::{TY_PROD, TY_SUM, TY_UNIT, TyEntry};
 
 pub const DAG_LEN_MAX: u32 = 8_000_000;
 pub const MAX_WITNESS_CELLS: u32 = 0x500000;
+
+/// Prefix values, right-padded to five bits for shorter tags.
+pub const COMP: u32 = 0;
+pub const CASE: u32 = 1;
+pub const PAIR: u32 = 2;
+pub const DISCONNECT: u32 = 3;
+pub const INJL: u32 = 4;
+pub const INJR: u32 = 5;
+pub const TAKE: u32 = 6;
+pub const DROP: u32 = 7;
+pub const IDEN: u32 = 8;
+pub const UNIT: u32 = 9;
+pub const FAIL: u32 = 10;
+pub const HIDDEN: u32 = 12;
+pub const WITNESS: u32 = 14;
+pub const WORD: u32 = 16;
+pub const JET: u32 = 24;
 
 #[derive(Clone, Copy)]
 #[cfg_attr(not(hax), derive(Debug, PartialEq, Eq))]
@@ -39,6 +55,23 @@ pub enum CodecError {
     Offset,
 }
 
+/// `Core(false)` uses bare Core codes.
+/// `Core(true)` adds a leading zero.
+/// Bitcoin and Elements use zero for inherited Core jets and one for extensions.
+#[derive(Clone, Copy)]
+pub enum Profile {
+    Core(bool),
+    Bitcoin,
+    Elements,
+}
+
+#[derive(Clone, Copy)]
+#[cfg_attr(not(hax), derive(Debug, PartialEq, Eq))]
+pub enum Mode {
+    Redeem,
+    Expression,
+}
+
 /// Keep the first error across all reads in a record.
 /// Discard the cursor and any unpublished output after a failure.
 #[derive(Clone, Copy)]
@@ -54,6 +87,23 @@ pub struct BitWriter {
     pub pos: u64,
     full: bool,
 }
+
+/// Child indices are absolute.
+/// A leaf's `left` field holds a hidden digest index, a jet ID or a program bit offset for a word or fail node.
+/// A word's `right` field holds its width exponent.
+#[derive(Clone, Copy)]
+#[cfg_attr(not(hax), derive(Debug, PartialEq, Eq))]
+pub struct WireNode {
+    pub tag: u32,
+    pub left: u32,
+    pub right: u32,
+}
+
+pub const EMPTY_WIRE: WireNode = WireNode {
+    tag: UNIT,
+    left: 0,
+    right: 0,
+};
 
 fn fits(bytes: usize, end: u64) -> bool {
     let n = end >> 3u32;
@@ -90,6 +140,7 @@ impl BitReader {
         if let Some(e) = self.error {
             return Err(e);
         }
+
         let mut v = 0u32;
         while width > 0 {
             width -= 1;
@@ -101,6 +152,7 @@ impl BitReader {
             v = (v << 1u32) | ((data[i] & mask(self.pos) != 0) as u32);
             self.pos = self.pos.wrapping_add(1);
         }
+
         match self.error {
             Some(e) => Err(e),
             None => Ok(v),
@@ -124,6 +176,7 @@ impl BitReader {
         if self.pos <= u64::MAX - 8 && fits(data.len(), self.pos.wrapping_add(8)) {
             return Err(CodecError::TrailingBytes);
         }
+
         let pad = 0u32.wrapping_sub(self.pos as u32) & 7;
         let bits = checked!(bits: self.read(data, pad));
         if bits == 0 {
@@ -144,6 +197,7 @@ impl BitWriter {
             self.full = true;
             return;
         }
+
         while width > 0 {
             width -= 1;
             let i = (self.pos >> 3u32) as usize;
@@ -162,6 +216,7 @@ impl BitWriter {
         if width > 32 {
             return Err(CodecError::Range);
         }
+
         self.put(data, v, width);
         if self.full {
             Err(CodecError::Workspace)
@@ -174,6 +229,7 @@ impl BitWriter {
     pub fn finish(mut self, data: &mut [u8]) -> Result<u64, CodecError> {
         let n = self.pos;
         self.put(data, 0, 0u32.wrapping_sub(n as u32) & 7);
+
         if self.full || !fits(data.len(), self.pos) {
             Err(CodecError::Workspace)
         } else {
@@ -196,6 +252,7 @@ fn natural(r: &mut BitReader, data: &[u8]) -> u32 {
     if r.bits(data, 1) == 0 {
         return 1;
     }
+
     let mut n = 1;
     if r.bits(data, 1) != 0 {
         if r.bits(data, 1) != 0 {
@@ -210,6 +267,7 @@ fn natural(r: &mut BitReader, data: &[u8]) -> u32 {
         }
         n = suffix(r, data, n, 15);
     }
+
     suffix(r, data, n, 30)
 }
 
@@ -230,6 +288,7 @@ pub(crate) fn log2(mut n: u32) -> u32 {
         n >>= 1u32;
         left -= 1;
     }
+
     31u32.wrapping_sub(left)
 }
 
@@ -238,6 +297,7 @@ fn emit_nat(w: &mut BitWriter, data: &mut [u8], n: u32) {
     let b = log2(a);
     let c = log2(b);
     let d = log2(c);
+
     if a != 0 {
         w.put(data, 1, 1);
     }
@@ -251,6 +311,7 @@ fn emit_nat(w: &mut BitWriter, data: &mut [u8], n: u32) {
         w.put(data, 1, 1);
     }
     w.put(data, 0, 1);
+
     w.put(data, c, d);
     w.put(data, b, c);
     w.put(data, a, b);
@@ -261,6 +322,7 @@ pub fn encode_natural(w: &mut BitWriter, data: &mut [u8], n: u32) -> Result<(), 
     if n == 0 || n > 0x7fffffff {
         return Err(CodecError::Range);
     }
+
     emit_nat(w, data, n);
     if w.full {
         Err(CodecError::Workspace)
@@ -374,6 +436,7 @@ fn lower_bound(prefix: u32) -> u32 {
             hi = mid;
         }
     }
+
     path_at(lo)
 }
 
@@ -387,6 +450,7 @@ pub fn decode_core_jet_code(
     if leading_zero && r.bits(data, 1) != 0 {
         r.fail(CodecError::Jet);
     }
+
     let mut prefix = 0u32;
     let mut depth = 4u32;
     let mut id = 0;
@@ -399,6 +463,7 @@ pub fn decode_core_jet_code(
         }
         let shift = depth.wrapping_mul(6).wrapping_add(9) & 31;
         prefix |= n << shift;
+
         let row = lower_bound(prefix);
         if row >> shift != prefix >> shift {
             r.fail(CodecError::Jet);
@@ -409,6 +474,7 @@ pub fn decode_core_jet_code(
             break;
         }
     }
+
     match r.error {
         Some(e) => Err(e),
         None => Ok(id),
@@ -424,10 +490,12 @@ pub fn encode_core_jet_code(
     if id as usize >= BY_ID.len() {
         return Err(CodecError::Jet);
     }
+
     let row = path_at(BY_ID[id as usize] as u32);
     if leading_zero {
         w.put(data, 0, 1);
     }
+
     let mut depth = 4u32;
     while depth > 0 {
         depth -= 1;
@@ -437,6 +505,7 @@ pub fn encode_core_jet_code(
         }
         emit_nat(w, data, n);
     }
+
     if w.full {
         Err(CodecError::Workspace)
     } else {
@@ -444,21 +513,12 @@ pub fn encode_core_jet_code(
     }
 }
 
-/// `Core(false)` uses bare Core codes.
-/// `Core(true)` adds a leading zero.
-/// Bitcoin and Elements use zero for inherited Core jets and one for extensions.
-#[derive(Clone, Copy)]
-pub enum Profile {
-    Core(bool),
-    Bitcoin,
-    Elements,
-}
-
 // Chapter starts and exclusive catalog end.
 // Bitcoin has no fourth chapter.
 fn network_chapters(elements: bool) -> (u32, u32, u32, u32, u32) {
     if elements {
         use crate::jets::elements::*;
+
         (
             JET_SIG_ALL_HASH,
             JET_CHECK_LOCK_HEIGHT,
@@ -468,6 +528,7 @@ fn network_chapters(elements: bool) -> (u32, u32, u32, u32, u32) {
         )
     } else {
         use crate::jets::bitcoin::*;
+
         let end = BITCOIN_JET_COUNT as u32;
         (
             JET_SIG_ALL_HASH,
@@ -492,6 +553,7 @@ fn encode_network_code(
     if id >= end {
         return Err(CodecError::Jet);
     }
+
     let (chapter, base) = if id < second {
         (1, first)
     } else if id < third {
@@ -501,9 +563,11 @@ fn encode_network_code(
     } else {
         (4, fourth)
     };
+
     w.put(data, 1, 1);
     emit_nat(w, data, chapter);
     emit_nat(w, data, id.wrapping_sub(base).wrapping_add(1));
+
     if w.full {
         Err(CodecError::Workspace)
     } else {
@@ -515,6 +579,7 @@ fn network_code(r: &mut BitReader, data: &[u8], elements: bool) -> Result<u32, C
     if r.bits(data, 1) == 0 {
         return decode_core_jet_code(r, data, false);
     }
+
     let chapter = natural(r, data);
     let n = natural(r, data);
     let (first, second, third, fourth, end) = network_chapters(elements);
@@ -525,6 +590,7 @@ fn network_code(r: &mut BitReader, data: &[u8], elements: bool) -> Result<u32, C
         4 if elements => (fourth, end),
         _ => return Err(CodecError::Jet),
     };
+
     if let Some(e) = r.error {
         return Err(e);
     }
@@ -547,6 +613,7 @@ fn compare_code(data: &[u8], start: u64, rank: u32, elements: bool) -> (u32, boo
     let mut buf = [0u8; 4];
     let mut w = BitWriter::new(0);
     let _ = encode_network_code(&mut w, &mut buf, id, elements);
+
     let mut a = BitReader::new(start);
     let mut b = BitReader::new(0);
     let mut left = 22u32;
@@ -563,6 +630,7 @@ fn compare_code(data: &[u8], start: u64, rank: u32, elements: bool) -> (u32, boo
         }
         left -= 1;
     }
+
     (22u32.wrapping_sub(left), less)
 }
 
@@ -592,9 +660,11 @@ fn reject_network_code(
             hi = mid;
         }
     }
+
     *r = BitReader::new(start);
     r.bits(data, best.wrapping_add(1));
     r.fail(CodecError::Jet);
+
     match r.error {
         Some(e) => Err(e),
         None => Err(CodecError::Jet),
@@ -605,6 +675,7 @@ fn decode_network_code(r: &mut BitReader, data: &[u8], elements: bool) -> Result
     if let Some(e) = r.error {
         return Err(e);
     }
+
     let start = r.pos;
     match network_code(r, data, elements) {
         Ok(id) => Ok(id),
@@ -659,47 +730,6 @@ fn encode_jet(
     }
 }
 
-/// Prefix values, right-padded to five bits for shorter tags.
-pub const COMP: u32 = 0;
-pub const CASE: u32 = 1;
-pub const PAIR: u32 = 2;
-pub const DISCONNECT: u32 = 3;
-pub const INJL: u32 = 4;
-pub const INJR: u32 = 5;
-pub const TAKE: u32 = 6;
-pub const DROP: u32 = 7;
-pub const IDEN: u32 = 8;
-pub const UNIT: u32 = 9;
-pub const FAIL: u32 = 10;
-pub const HIDDEN: u32 = 12;
-pub const WITNESS: u32 = 14;
-pub const WORD: u32 = 16;
-pub const JET: u32 = 24;
-
-#[derive(Clone, Copy)]
-#[cfg_attr(not(hax), derive(Debug, PartialEq, Eq))]
-pub enum Mode {
-    Redeem,
-    Expression,
-}
-
-/// Child indices are absolute.
-/// A leaf's `left` field holds a hidden digest index, a jet ID or a program bit offset for a word or fail node.
-/// A word's `right` field holds its width exponent.
-#[derive(Clone, Copy)]
-#[cfg_attr(not(hax), derive(Debug, PartialEq, Eq))]
-pub struct WireNode {
-    pub tag: u32,
-    pub left: u32,
-    pub right: u32,
-}
-
-pub const EMPTY_WIRE: WireNode = WireNode {
-    tag: UNIT,
-    left: 0,
-    right: 0,
-};
-
 pub(crate) fn digest(r: &mut BitReader, data: &[u8]) -> Result<[u8; 32], CodecError> {
     let mut d = [0; 32];
     let mut left = 32u32;
@@ -710,6 +740,7 @@ pub(crate) fn digest(r: &mut BitReader, data: &[u8]) -> Result<[u8; 32], CodecEr
             d[i] = r.bits(data, 8) as u8;
         }
     }
+
     match r.error {
         Some(e) => Err(e),
         None => Ok(d),
@@ -747,6 +778,7 @@ fn decode_record(
     let tag = read_tag(r, data);
     let mut left = 0;
     let mut right = 0;
+
     match tag {
         ..=7 => {
             left = child(r, data, i);
@@ -790,6 +822,7 @@ fn decode_record(
         11 => r.fail(CodecError::Reserved),
         _ => {}
     }
+
     match r.error {
         Some(e) => Err(e),
         None => Ok(WireNode { tag, left, right }),
@@ -803,6 +836,7 @@ pub(crate) fn check_edges(wire: &[WireNode], i: u32, n: WireNode) -> Result<(), 
     if n.left >= i || n.left as usize >= wire.len() {
         return Err(CodecError::Child);
     }
+
     let l = wire[n.left as usize].tag == HIDDEN;
     let mut r = false;
     if n.tag <= DISCONNECT {
@@ -811,6 +845,7 @@ pub(crate) fn check_edges(wire: &[WireNode], i: u32, n: WireNode) -> Result<(), 
         }
         r = wire[n.right as usize].tag == HIDDEN;
     }
+
     if (l || r) && (n.tag != CASE || l == r) {
         Err(CodecError::Hidden)
     } else {
@@ -838,11 +873,13 @@ pub(crate) fn canonical(
     if wire[root as usize].tag == HIDDEN {
         return Err(CodecError::Hidden);
     }
+
     stack[0] = root << 2u32;
     let mut sp = 1u32;
     let mut next = 0u32;
     let mut steps = count.wrapping_mul(3);
     let mut result = Err(CodecError::Order);
+
     while steps > 0 {
         steps -= 1;
         let top = sp.wrapping_sub(1) as usize;
@@ -884,6 +921,7 @@ pub(crate) fn canonical(
             }
         }
     }
+
     result
 }
 
@@ -919,6 +957,7 @@ pub fn decode_profile(
     if count as usize > wire.len() || count as usize > stack.len() {
         return Err(CodecError::Workspace);
     }
+
     let mut left = count;
     let mut used = 0;
     while left > 0 {
@@ -941,11 +980,13 @@ pub fn decode_profile(
         }
         wire[i as usize] = n;
     }
+
     if let Some(e) = r.error {
         return Err(e);
     }
     checked!(canonical(wire, count, stack));
     checked!(r.close(data));
+
     Ok((count, used))
 }
 
@@ -960,6 +1001,7 @@ fn copy_span(
     if !r.reserve(width, data) {
         return Err(CodecError::Eof);
     }
+
     while width > 0 {
         width -= 1;
         w.put(out, r.bits(data, 1), 1);
@@ -967,6 +1009,7 @@ fn copy_span(
             break;
         }
     }
+
     if w.full {
         Err(CodecError::Workspace)
     } else {
@@ -1024,6 +1067,7 @@ fn encode_record(
         }
         _ => return Err(CodecError::Reserved),
     }
+
     if w.full {
         Err(CodecError::Workspace)
     } else {
@@ -1066,8 +1110,10 @@ pub fn encode_profile(
     }
     let count = wire.len() as u32;
     checked!(canonical(wire, count, stack));
+
     let mut w = BitWriter::new(0);
     emit_nat(&mut w, out, count);
+
     let mut left = count;
     let mut status = Ok(());
     while left > 0 {
@@ -1087,6 +1133,7 @@ pub fn encode_profile(
             break;
         }
     }
+
     checked!(status);
     w.finish(out)
 }
@@ -1102,11 +1149,13 @@ pub fn word_cmr(n: u32, word_bits: &[u8], bit_off: u32) -> Result<[u8; 32], Code
     if !r.reserve(width, word_bits) {
         return Err(CodecError::Eof);
     }
+
     let u = merkle::tmr_unit();
     let mut t = merkle::tmr_sum(&u, &u);
     let zero = merkle::cmr_injl(&merkle::cmr_unit());
     let one = merkle::cmr_injr(&merkle::cmr_unit());
     let mut tree = [[0u8; 32]; 32];
+
     let mut left = width;
     while left > 0 {
         let mut i = width.wrapping_sub(left);
@@ -1129,11 +1178,13 @@ pub fn word_cmr(n: u32, word_bits: &[u8], bit_off: u32) -> Result<[u8; 32], Code
             tree[j] = h;
         }
     }
+
     let mut depth = n;
     while depth > 0 {
         depth -= 1;
         t = merkle::tmr_prod(&t, &t);
     }
+
     let s = tree[(n & 31) as usize];
     Ok(merkle::cmr_jet(
         width as u64,
@@ -1155,6 +1206,7 @@ impl BitHash {
         if bit != 0 && i < 64 {
             self.block[i] |= mask(self.len as u64);
         }
+
         self.len = self.len.wrapping_add(1);
         if self.len & 511 == 0 {
             self.state = sha256::compress(self.state, &self.block);
@@ -1169,11 +1221,13 @@ impl BitHash {
             self.state = sha256::compress(self.state, &self.block);
             self.block = [0; 64];
         }
+
         let b = len.to_be_bytes();
         self.block[60] = b[0];
         self.block[61] = b[1];
         self.block[62] = b[2];
         self.block[63] = b[3];
+
         sha256::state_to_bytes(sha256::compress(self.state, &self.block))
     }
 }
@@ -1205,6 +1259,7 @@ pub fn hash_compact_value_and_materialize(
     if !fits(witness_bits.len(), end) {
         return Err(CodecError::Workspace);
     }
+
     let mut h = BitHash {
         state: sha256::IV,
         block: [0; 64],
@@ -1217,24 +1272,31 @@ pub fn hash_compact_value_and_materialize(
     let mut steps =
         (2u64.wrapping_mul(width as u64).wrapping_add(1)).wrapping_mul((ty as u64).wrapping_add(1));
     let mut done = false;
+
     while steps > 0 {
         steps -= 1;
+
         if cur as usize >= tys.len() {
             break;
         }
+
         let t = tys[cur as usize];
+
         if t.bit_width == 0 {
             if t.tag != TY_UNIT && t.tag != TY_PROD {
                 break;
             }
+
             if sp == 0 {
                 done = true;
                 break;
             }
+
             sp = sp.wrapping_sub(1);
             if sp as usize >= stack.len() {
                 break;
             }
+
             cur = stack[sp as usize];
         } else {
             if t.left >= cur
@@ -1244,13 +1306,16 @@ pub fn hash_compact_value_and_materialize(
             {
                 break;
             }
+
             let a = tys[t.left as usize].bit_width;
             let b = tys[t.right as usize].bit_width;
+
             match_tag! { t.tag;
                 TY_PROD => {
                     if a > t.bit_width || b != t.bit_width.wrapping_sub(a) {
                         break;
                     }
+
                     if a == 0 {
                         cur = t.right;
                     } else {
@@ -1259,9 +1324,11 @@ pub fn hash_compact_value_and_materialize(
                                 r.fail(CodecError::Workspace);
                                 break;
                             }
+
                             stack[sp as usize] = t.right;
                             sp = sp.wrapping_add(1);
                         }
+
                         cur = t.left;
                     }
                 },
@@ -1270,12 +1337,15 @@ pub fn hash_compact_value_and_materialize(
                     if m != t.bit_width.wrapping_sub(1) {
                         break;
                     }
+
                     let bit = r.bits(compact, 1);
                     if let Some(_) = r.error {
                         break;
                     }
+
                     h.push(bit);
                     w.put(witness_bits, bit, 1);
+
                     cur = if bit == 0 { t.left } else { t.right };
                     let mut pad = m.wrapping_sub(if bit == 0 { a } else { b });
                     while pad > 0 {
@@ -1287,6 +1357,7 @@ pub fn hash_compact_value_and_materialize(
             }
         }
     }
+
     if let Some(e) = r.error {
         return Err(e);
     }
@@ -1296,15 +1367,15 @@ pub fn hash_compact_value_and_materialize(
     if !done || w.pos != end {
         return Err(CodecError::Type);
     }
+
     Ok(h.finish())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{CodecError::*, *};
     use crate::jets::catalog::CORE_JET_COUNT;
     use crate::test_arena::{Arena, hex32, wire_node};
-    use CodecError::*;
 
     fn decode(data: &[u8]) -> Result<(u32, u32), CodecError> {
         let (mut w, mut h, mut s) = ([EMPTY_WIRE; 8], [[0; 32]; 3], [0; 8]);
@@ -1322,6 +1393,7 @@ mod tests {
         ] {
             let (mut data, mut w) = ([0xff], BitWriter::new(0));
             encode_natural(&mut w, &mut data, v).unwrap();
+
             assert_eq!(w.finish(&mut data), Ok(bits.len() as u64));
             assert_eq!(format!("{:08b}", data[0]), format!("{bits:0<8}"));
         }
@@ -1334,8 +1406,10 @@ mod tests {
                 let mut b = [0xff; 8];
                 let mut w = BitWriter::new(offset);
                 let mut r = BitReader::new(offset);
+
                 encode_natural(&mut w, &mut b, v).unwrap();
                 let n = w.finish(&mut b).unwrap();
+
                 assert_eq!((decode_natural(&mut r, &b), r.pos), (Ok(v), n));
                 assert_eq!(r.close(&b[..n.div_ceil(8) as usize]), Ok(()));
             }
@@ -1349,12 +1423,14 @@ mod tests {
             decode_natural(&mut r, &[0xf0, 0xf0, 0, 0, 0, 0]),
             Err(Range)
         );
+
         for v in [0, 0x8000_0000, u32::MAX] {
             assert_eq!(
                 encode_natural(&mut BitWriter::new(0), &mut [0; 8], v),
                 Err(Range)
             );
         }
+
         let mut r = BitReader::new(3);
         assert_eq!((decode_natural(&mut r, &[0xff]), r.pos), (Err(Range), 8));
         assert_eq!(decode_natural(&mut BitReader::new(4), &[0xff]), Err(Eof));
@@ -1382,6 +1458,7 @@ mod tests {
                 }
             }
         }
+
         assert_eq!(
             decode_core_jet_code(&mut BitReader::new(0), &[0x80], true),
             Err(Jet)
@@ -1412,7 +1489,9 @@ mod tests {
         let (mut d, mut w, mut s, mut o) = ([0xa5; 65], [EMPTY_WIRE], [0], [0; 65]);
         (d[0], d[64]) = (0x2a, 0x80);
         let m = Mode::Expression;
+
         decode_wire_dag(&d, m, false, &mut w, &mut [], &mut s).unwrap();
+
         assert_eq!(
             encode_wire_dag(&w, &[], &d, m, false, &mut s, &mut o),
             Ok(518)
@@ -1427,6 +1506,7 @@ mod tests {
             encode_natural(&mut BitWriter::new(0), &mut buf, count).unwrap();
             assert_eq!(decode(&buf), Err(error));
         }
+
         for (depth, error) in [(32, Eof), (33, Range)] {
             let mut buf = [0x40, 0, 0];
             encode_natural(&mut BitWriter::new(3), &mut buf, depth).unwrap();
@@ -1442,6 +1522,7 @@ mod tests {
             wire_node(PAIR, 0, 1),
             [0; 3],
         );
+
         assert_eq!(canonical(&[h], 1, &mut stack), Err(Hidden));
         assert_eq!(canonical(&[leaf, leaf], 2, &mut stack), Err(Order));
         assert_eq!(
@@ -1452,6 +1533,7 @@ mod tests {
             canonical(&[leaf, wire_node(PAIR, 0, 0)], 2, &mut stack),
             Ok(())
         );
+
         assert_eq!(check_edges(&[h, leaf], 2, pair), Err(Hidden));
         assert_eq!(check_edges(&[h, h], 2, wire_node(CASE, 0, 1)), Err(Hidden));
     }
@@ -1477,6 +1559,7 @@ mod tests {
                     emit_nat(&mut w, &mut buf, 1);
                 }
             }
+
             assert_eq!(decode(&buf[..w.pos.div_ceil(8) as usize]), Err(Hidden));
         }
     }
@@ -1484,6 +1567,7 @@ mod tests {
     #[test]
     fn word_commitments_check_depth_and_available_bits() {
         let (w0, w2) = (word_cmr(0, &[0], 0), word_cmr(2, &[0x05, 0], 5));
+
         for (got, want) in [
             (
                 w0,
@@ -1496,6 +1580,7 @@ mod tests {
         ] {
             assert_eq!(got, Ok(hex32(want)));
         }
+
         assert_eq!(word_cmr(31, &[], 0), Err(CodecError::Eof));
         assert_eq!(word_cmr(32, &[], 0), Err(CodecError::Range));
     }
@@ -1513,12 +1598,14 @@ mod tests {
             [0x69, 0x40],
             [0; 6],
         );
+
         let h = hash_compact_value_and_materialize(
             &mut r, &compact, tys, sum, &mut s, &mut w, &mut out,
         )
         .unwrap();
         let want = hex32("bd4f9e98beb68c6ead3243b1b4c7fed75fa4feaab1f84795cbd8a98676a2a375");
         assert_eq!((h, r.pos, w.pos), (want, 1, 11));
+
         hash_compact_value_and_materialize(&mut r, &compact, tys, sum, &mut s, &mut w, &mut out)
             .unwrap();
         assert_eq!(
@@ -1541,10 +1628,12 @@ mod tests {
                 h.push(bit);
                 padded[i / 8] |= (bit as u8) << (7 - i % 8);
             }
+
             let digest = h.finish();
             if len % 8 == 0 {
                 assert_eq!(digest, sha256::hash_bytes(&padded[..len / 8]));
             }
+
             padded[len / 8] |= 0x80 >> (len % 8);
             let off = padded.len() - 8;
             padded[off..].copy_from_slice(&(len as u64).to_be_bytes());

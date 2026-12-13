@@ -2,7 +2,6 @@
 //! The first 368 IDs follow Core order with Elements costs and roots.
 //! Extension IDs follow the four Elements wire chapters.
 
-pub use super::catalog::elements::*;
 use super::catalog::{self, Extension, in_group};
 use super::ctx8::{Sha256Ctx8, read_ctx8};
 use super::tx::{
@@ -17,6 +16,24 @@ use super::{
 use crate::node::{Node, NodeError, NodeRoots};
 use crate::sha256::{self, hash_bytes};
 use crate::types::TyEntry;
+
+pub use super::catalog::elements::*;
+
+// Each midstate commits to two copies of the corresponding Elements tag digest.
+const TAPLEAF_MIDSTATE: [u32; 8] = [
+    0xb9a55d5f, 0xf0ec2205, 0x24e8c2f5, 0xdcc34e13, 0xac003276, 0xf752b6d3, 0x5b436b9c, 0xa52debb7,
+];
+const TAPBRANCH_MIDSTATE: [u32; 8] = [
+    0xfc9ef587, 0x3467b07f, 0xeb39397e, 0x55de9721, 0xf468adc7, 0x3a2077fc, 0xa057d593, 0xb988b48c,
+];
+const TAPTWEAK_MIDSTATE: [u32; 8] = [
+    0x07b73f79, 0x8a2e07f5, 0xfb42ad28, 0xc9ae6d9d, 0x1b20006b, 0x902108cb, 0xc630d50d, 0xfc0cfb09,
+];
+
+const LBTC_ASSET: Hash = [
+    0x6d, 0x52, 0x1c, 0x38, 0xec, 0x1e, 0xa1, 0x57, 0x34, 0xae, 0x22, 0xb7, 0xc4, 0x60, 0x64, 0x41,
+    0x28, 0x29, 0xc0, 0xd0, 0x57, 0x9f, 0x0a, 0x71, 0x3d, 0x1c, 0x04, 0xed, 0xe9, 0x79, 0x02, 0x6f,
+];
 
 pub const ELEMENTS_JET_COUNT: usize = 471;
 
@@ -133,21 +150,6 @@ macro_rules! elements_rows {
     };
 }
 pub(super) use elements_rows;
-// Each midstate commits to two copies of the corresponding Elements tag digest.
-const TAPLEAF_MIDSTATE: [u32; 8] = [
-    0xb9a55d5f, 0xf0ec2205, 0x24e8c2f5, 0xdcc34e13, 0xac003276, 0xf752b6d3, 0x5b436b9c, 0xa52debb7,
-];
-const TAPBRANCH_MIDSTATE: [u32; 8] = [
-    0xfc9ef587, 0x3467b07f, 0xeb39397e, 0x55de9721, 0xf468adc7, 0x3a2077fc, 0xa057d593, 0xb988b48c,
-];
-const TAPTWEAK_MIDSTATE: [u32; 8] = [
-    0x07b73f79, 0x8a2e07f5, 0xfb42ad28, 0xc9ae6d9d, 0x1b20006b, 0x902108cb, 0xc630d50d, 0xfc0cfb09,
-];
-
-const LBTC_ASSET: Hash = [
-    0x6d, 0x52, 0x1c, 0x38, 0xec, 0x1e, 0xa1, 0x57, 0x34, 0xae, 0x22, 0xb7, 0xc4, 0x60, 0x64, 0x41,
-    0x28, 0x29, 0xc0, 0xd0, 0x57, 0x9f, 0x0a, 0x71, 0x3d, 0x1c, 0x04, 0xed, 0xe9, 0x79, 0x02, 0x6f,
-];
 
 /// A blinded asset or nonce stores the parity bit before the x-coordinate.
 #[derive(Clone, Copy)]
@@ -163,6 +165,140 @@ pub enum Amount {
     None,
     Explicit(u64),
     Blinded(bool, Hash),
+}
+
+pub struct RawIssuance<'a> {
+    pub blinding_nonce: Hash,
+    /// This field holds the contract hash for a new issuance or the entropy for a reissuance.
+    pub asset_entropy: Hash,
+    pub amount: Amount,
+    pub inflation_keys: Amount,
+    pub amount_range_proof: &'a [u8],
+    pub inflation_keys_range_proof: &'a [u8],
+}
+
+#[derive(Clone, Copy)]
+struct Issuance {
+    present: bool,
+    reissue: bool,
+    nonce: Hash,
+    field: Hash,
+    entropy: Hash,
+    asset_id: Hash,
+    token_id: Hash,
+    asset: Amount,
+    token: Amount,
+    asset_proof: Hash,
+    token_proof: Hash,
+}
+
+#[derive(Clone, Copy)]
+pub struct ElementsInputView {
+    base: BaseInputView,
+    pegin: OptHash,
+    asset: Confidential,
+    amount: Amount,
+    issuance: Issuance,
+}
+
+/// A cached null-data instruction stores the push kind or the original numeric opcode.
+/// Codes 0 through 3 represent a direct push, PUSHDATA1, PUSHDATA2 and PUSHDATA4 respectively.
+#[derive(Clone, Copy)]
+pub struct Datum {
+    code: u8,
+    hash: Hash,
+}
+
+pub const EMPTY_DATUM: Datum = Datum {
+    code: 0,
+    hash: [0; 32],
+};
+
+#[derive(Clone, Copy)]
+pub struct ElementsOutputView {
+    asset: Confidential,
+    amount: Amount,
+    nonce: Confidential,
+    script: Hash,
+    empty_script: bool,
+    raw_fee: bool,
+    range: Hash,
+    surjection: Hash,
+    null_data: bool,
+    start: usize,
+    count: usize,
+}
+
+#[derive(Clone, Copy)]
+pub struct Fee {
+    asset: Hash,
+    amount: u64,
+}
+
+pub const EMPTY_FEE: Fee = Fee {
+    asset: [0; 32],
+    amount: 0,
+};
+
+/// Prepare all outputs with [`prepare_output`] using one instruction buffer and a shared cursor.
+/// Pass that same buffer as `data` because the cache checks ranges but cannot detect a same-length substitution.
+#[derive(Clone, Copy)]
+pub struct ElementsTxView<'a> {
+    pub header: HeaderView,
+    pub inputs: &'a [ElementsInputView],
+    pub outputs: &'a [ElementsOutputView],
+    /// The same instruction buffer used to prepare all outputs.
+    pub data: &'a [Datum],
+}
+
+struct Inputs {
+    outpoints: Hash,
+    sequences: Hash,
+    annexes: Hash,
+    script_sigs: Hash,
+    amounts: Hash,
+    scripts: Hash,
+    is_final: bool,
+    distance: u32,
+    duration: u32,
+}
+
+struct Issuances {
+    assets: Hash,
+    tokens: Hash,
+    proofs: Hash,
+    blinding: Hash,
+}
+
+struct Outputs {
+    amounts: Hash,
+    nonces: Hash,
+    scripts: Hash,
+    ranges: Hash,
+    surjections: Hash,
+}
+
+pub struct ElementsCache<'a> {
+    tx: ElementsTxView<'a>,
+    fees: &'a [Fee],
+    num_fees: usize,
+    inputs: Inputs,
+    issuances: Issuances,
+    outputs: Outputs,
+    inputs_hash: Hash,
+    input_utxos_hash: Hash,
+    issuances_hash: Hash,
+    outputs_hash: Hash,
+    tx_hash: Hash,
+}
+
+pub struct ElementsRun<'a> {
+    cache: &'a ElementsCache<'a>,
+    tap: TapView<'a>,
+    tap_cache: TapCache,
+    ix: u32,
+    genesis: Hash,
+    sig_all_hash: Hash,
 }
 
 fn normalize(a: Amount) -> Amount {
@@ -238,6 +374,7 @@ pub fn calculate_issuance_entropy(txid: &Hash, vout: u32, contract: &Hash) -> Ha
     append(&mut ctx, txid);
     append(&mut ctx, &vout.to_le_bytes());
     let prev = hash_bytes(&finish(ctx));
+
     sha256::state_to_bytes(sha256::compress_2x32(sha256::IV, &prev, contract))
 }
 
@@ -245,31 +382,6 @@ fn identifier(entropy: &Hash, kind: u8) -> Hash {
     let mut block = [0; 32];
     block[0] = kind;
     sha256::state_to_bytes(sha256::compress_2x32(sha256::IV, entropy, &block))
-}
-
-pub struct RawIssuance<'a> {
-    pub blinding_nonce: Hash,
-    /// This field holds the contract hash for a new issuance or the entropy for a reissuance.
-    pub asset_entropy: Hash,
-    pub amount: Amount,
-    pub inflation_keys: Amount,
-    pub amount_range_proof: &'a [u8],
-    pub inflation_keys_range_proof: &'a [u8],
-}
-
-#[derive(Clone, Copy)]
-struct Issuance {
-    present: bool,
-    reissue: bool,
-    nonce: Hash,
-    field: Hash,
-    entropy: Hash,
-    asset_id: Hash,
-    token_id: Hash,
-    asset: Amount,
-    token: Amount,
-    asset_proof: Hash,
-    token_proof: Hash,
 }
 
 fn issuance_fields(
@@ -283,6 +395,7 @@ fn issuance_fields(
     if !present {
         return ([0; 32], Amount::Explicit(0), [0; 32], [0; 32]);
     }
+
     let kind = if blinded(asset) { 2 } else { 1 };
     if reissue {
         return (
@@ -292,6 +405,7 @@ fn issuance_fields(
             identifier(&field, kind),
         );
     }
+
     let entropy = calculate_issuance_entropy(&base.prev_txid, base.vout, &field);
     (
         entropy,
@@ -309,6 +423,7 @@ fn issuance(base: &BaseInputView, raw: &RawIssuance) -> Issuance {
     let asset = normalize(amount);
     let (entropy, token, asset_id, token_id) =
         issuance_fields(base, present, reissue, raw.asset_entropy, asset, keys);
+
     Issuance {
         present,
         reissue,
@@ -322,15 +437,6 @@ fn issuance(base: &BaseInputView, raw: &RawIssuance) -> Issuance {
         asset_proof: proof(blinded(asset), raw.amount_range_proof),
         token_proof: proof(blinded(token), raw.inflation_keys_range_proof),
     }
-}
-
-#[derive(Clone, Copy)]
-pub struct ElementsInputView {
-    base: BaseInputView,
-    pegin: OptHash,
-    asset: Confidential,
-    amount: Amount,
-    issuance: Issuance,
 }
 
 /// Bind normalized issuance data to the outpoint that determines its IDs.
@@ -351,19 +457,6 @@ pub fn prepare_input(
     }
 }
 
-/// A cached null-data instruction stores the push kind or the original numeric opcode.
-/// Codes 0 through 3 represent a direct push, PUSHDATA1, PUSHDATA2 and PUSHDATA4 respectively.
-#[derive(Clone, Copy)]
-pub struct Datum {
-    code: u8,
-    hash: Hash,
-}
-
-pub const EMPTY_DATUM: Datum = Datum {
-    code: 0,
-    hash: [0; 32],
-};
-
 fn push_length(script: &[u8], pos: usize, op: u8) -> Option<(usize, usize)> {
     if op < 0x4c {
         return Some((pos, op as usize));
@@ -374,11 +467,13 @@ fn push_length(script: &[u8], pos: usize, op: u8) -> Option<(usize, usize)> {
     if op >= 0x4f {
         return Some((pos, 0));
     }
+
     if pos >= script.len() {
         return None;
     }
     let mut n = script[pos] as usize;
     let mut next = pos.wrapping_add(1);
+
     if op >= 0x4d {
         if next >= script.len() {
             return None;
@@ -386,6 +481,7 @@ fn push_length(script: &[u8], pos: usize, op: u8) -> Option<(usize, usize)> {
         n |= (script[next] as usize) << 8u32;
         next = next.wrapping_add(1);
     }
+
     if op == 0x4e {
         if next >= script.len() {
             return None;
@@ -398,6 +494,7 @@ fn push_length(script: &[u8], pos: usize, op: u8) -> Option<(usize, usize)> {
         n |= (script[next] as usize) << 24u32;
         next = next.wrapping_add(1);
     }
+
     Some((next, n))
 }
 
@@ -408,6 +505,7 @@ fn datum(op: u8, bytes: &[u8]) -> Datum {
             hash: [0; 32],
         };
     }
+
     let code = if op < 0x4c { 0 } else { op.wrapping_sub(0x4b) };
     Datum {
         code,
@@ -423,6 +521,7 @@ fn parse_datum(script: &[u8], pos: usize) -> Option<(Datum, usize)> {
     let Some((start, n)) = push_length(script, pos.wrapping_add(1), op) else {
         return None;
     };
+
     if start > script.len() {
         return None;
     }
@@ -431,6 +530,7 @@ fn parse_datum(script: &[u8], pos: usize) -> Option<(Datum, usize)> {
         return None;
     }
     let (bytes, _) = tail.split_at(n);
+
     Some((datum(op, bytes), start.wrapping_add(n)))
 }
 
@@ -440,6 +540,7 @@ fn parse_null_data(script: &[u8], data: &mut [Datum], base: usize) -> Option<usi
     if script.is_empty() || script[0] != 0x6a {
         return None;
     }
+
     let mut pos = 1;
     let mut count = 0usize;
     while count < script.len() {
@@ -456,22 +557,8 @@ fn parse_null_data(script: &[u8], data: &mut [Datum], base: usize) -> Option<usi
         pos = next;
         count += 1;
     }
-    Some(count)
-}
 
-#[derive(Clone, Copy)]
-pub struct ElementsOutputView {
-    asset: Confidential,
-    amount: Amount,
-    nonce: Confidential,
-    script: Hash,
-    empty_script: bool,
-    raw_fee: bool,
-    range: Hash,
-    surjection: Hash,
-    null_data: bool,
-    start: usize,
-    count: usize,
+    Some(count)
 }
 
 /// Use one scratch entry per instruction of a valid null-data script.
@@ -494,6 +581,7 @@ pub fn prepare_output(
     if start > data.len() {
         return Err(JetError::OutOfBounds);
     }
+
     let (null_data, count) = match parse_null_data(script, data, start) {
         None => (false, 0),
         Some(n) => (true, n),
@@ -502,6 +590,7 @@ pub fn prepare_output(
         return Err(JetError::OutOfBounds);
     }
     *used = start.wrapping_add(count);
+
     let raw_fee = script.is_empty() & explicit_asset(asset) & explicit_amount(amount);
     Ok(ElementsOutputView {
         asset,
@@ -517,17 +606,6 @@ pub fn prepare_output(
         count,
     })
 }
-
-#[derive(Clone, Copy)]
-pub struct Fee {
-    asset: Hash,
-    amount: u64,
-}
-
-pub const EMPTY_FEE: Fee = Fee {
-    asset: [0; 32],
-    amount: 0,
-};
 
 #[allow(
     clippy::manual_swap,
@@ -562,11 +640,13 @@ fn sift(fees: &mut [Fee], mut root: usize, end: usize) {
         if root >= end / 2 || root >= fees.len() {
             break;
         }
+
         let child = root.wrapping_mul(2).wrapping_add(1);
         let child = larger_child(fees, child, end);
         if child >= fees.len() || tx::compare(&fees[root].asset, &fees[child].asset) >= 0 {
             break;
         }
+
         swap_fees(fees, root, child);
         root = child;
     }
@@ -578,6 +658,7 @@ fn sort_fees(fees: &mut [Fee], count: usize) {
         parent -= 1;
         sift(fees, parent, count);
     }
+
     let mut end = count;
     while end > 1 {
         end -= 1;
@@ -603,6 +684,7 @@ fn aggregate(fees: &mut [Fee], count: usize) -> usize {
         }
         i += 1;
     }
+
     used
 }
 
@@ -627,6 +709,7 @@ fn prepare_fees(outputs: &[ElementsOutputView], fees: &mut [Fee]) -> Result<usiz
         }
         i += 1;
     }
+
     sort_fees(fees, count);
     Ok(aggregate(fees, count))
 }
@@ -640,10 +723,12 @@ fn total_fee(fees: &[Fee], count: usize, asset: &Hash) -> u64 {
             break;
         }
         steps -= 1;
+
         let mid = lo.wrapping_add(hi.wrapping_sub(lo) / 2);
         if mid >= fees.len() {
             break;
         }
+
         let cmp = tx::compare(asset, &fees[mid].asset);
         if cmp == 0 {
             return fees[mid].amount;
@@ -654,68 +739,8 @@ fn total_fee(fees: &[Fee], count: usize, asset: &Hash) -> u64 {
             lo = mid.wrapping_add(1);
         }
     }
+
     0
-}
-
-/// Prepare all outputs with [`prepare_output`] using one instruction buffer and a shared cursor.
-/// Pass that same buffer as `data` because the cache checks ranges but cannot detect a same-length substitution.
-#[derive(Clone, Copy)]
-pub struct ElementsTxView<'a> {
-    pub header: HeaderView,
-    pub inputs: &'a [ElementsInputView],
-    pub outputs: &'a [ElementsOutputView],
-    /// The same instruction buffer used to prepare all outputs.
-    pub data: &'a [Datum],
-}
-
-struct Inputs {
-    outpoints: Hash,
-    sequences: Hash,
-    annexes: Hash,
-    script_sigs: Hash,
-    amounts: Hash,
-    scripts: Hash,
-    is_final: bool,
-    distance: u32,
-    duration: u32,
-}
-
-struct Issuances {
-    assets: Hash,
-    tokens: Hash,
-    proofs: Hash,
-    blinding: Hash,
-}
-
-struct Outputs {
-    amounts: Hash,
-    nonces: Hash,
-    scripts: Hash,
-    ranges: Hash,
-    surjections: Hash,
-}
-
-pub struct ElementsCache<'a> {
-    tx: ElementsTxView<'a>,
-    fees: &'a [Fee],
-    num_fees: usize,
-    inputs: Inputs,
-    issuances: Issuances,
-    outputs: Outputs,
-    inputs_hash: Hash,
-    input_utxos_hash: Hash,
-    issuances_hash: Hash,
-    outputs_hash: Hash,
-    tx_hash: Hash,
-}
-
-pub struct ElementsRun<'a> {
-    cache: &'a ElementsCache<'a>,
-    tap: TapView<'a>,
-    tap_cache: TapCache,
-    ix: u32,
-    genesis: Hash,
-    sig_all_hash: Hash,
 }
 
 fn append_point(ctx: &mut Sha256Ctx8, row: &ElementsInputView) {
@@ -748,6 +773,7 @@ fn hash_inputs(rows: &[ElementsInputView], version: u32) -> Inputs {
     let mut is_final = true;
     let mut distance = 0;
     let mut duration = 0;
+
     let mut i = 0;
     while i < rows.len() {
         let row = rows[i];
@@ -758,6 +784,7 @@ fn hash_inputs(rows: &[ElementsInputView], version: u32) -> Inputs {
         append(&mut sigs, &b.script_sig_hash);
         append(&mut scripts, &b.spent_script_hash);
         append_value(&mut amounts, row.asset, row.amount);
+
         if b.sequence != u32::MAX {
             is_final = false;
         }
@@ -774,6 +801,7 @@ fn hash_inputs(rows: &[ElementsInputView], version: u32) -> Inputs {
         }
         i += 1;
     }
+
     Inputs {
         outpoints: finish(points),
         sequences: finish(sequences),
@@ -822,6 +850,7 @@ fn hash_issuances(rows: &[ElementsInputView]) -> Issuances {
     let mut tokens = stream();
     let mut proofs = stream();
     let mut blinding = stream();
+
     let mut i = 0;
     while i < rows.len() {
         let x = &rows[i].issuance;
@@ -831,6 +860,7 @@ fn hash_issuances(rows: &[ElementsInputView]) -> Issuances {
         append_blinding(&mut blinding, x);
         i += 1;
     }
+
     Issuances {
         assets: finish(assets),
         tokens: finish(tokens),
@@ -854,6 +884,7 @@ fn hash_outputs(rows: &[ElementsOutputView]) -> Outputs {
     let mut scripts = stream();
     let mut ranges = stream();
     let mut surjections = stream();
+
     let mut i = 0;
     while i < rows.len() {
         let o = rows[i];
@@ -864,6 +895,7 @@ fn hash_outputs(rows: &[ElementsOutputView]) -> Outputs {
         append(&mut surjections, &o.surjection);
         i += 1;
     }
+
     Outputs {
         amounts: finish(amounts),
         nonces: finish(nonces),
@@ -891,6 +923,7 @@ fn output_ranges_fit(outputs: &[ElementsOutputView], len: usize) -> bool {
             return false;
         }
     }
+
     true
 }
 
@@ -907,10 +940,12 @@ pub fn prepare_elements_cache<'a>(
     if !output_ranges_fit(tx.outputs, tx.data.len()) {
         return Err(JetError::OutOfBounds);
     }
+
     let num_fees = checked!(n: prepare_fees(tx.outputs, fees));
     let inputs = hash_inputs(tx.inputs, tx.header.version);
     let issuances = hash_issuances(tx.inputs);
     let outputs = hash_outputs(tx.outputs);
+
     let inputs_hash = tx::triple(&inputs.outpoints, &inputs.sequences, &inputs.annexes);
     let input_utxos_hash = tx::pair(&inputs.amounts, &inputs.scripts);
     let issuances_hash = four(
@@ -925,6 +960,7 @@ pub fn prepare_elements_cache<'a>(
         &outputs.scripts,
         &outputs.ranges,
     );
+
     let mut ctx = stream();
     append(&mut ctx, &tx.header.version.to_be_bytes());
     append(&mut ctx, &tx.header.lock_time.to_be_bytes());
@@ -933,6 +969,7 @@ pub fn prepare_elements_cache<'a>(
     append(&mut ctx, &issuances_hash);
     append(&mut ctx, &outputs.surjections);
     append(&mut ctx, &input_utxos_hash);
+
     Ok(ElementsCache {
         tx: *tx,
         fees,
@@ -959,6 +996,7 @@ impl<'a> ElementsCache<'a> {
         if ix as usize >= self.tx.inputs.len() || tap.path.len() > 128 {
             return Err(JetError::Failed);
         }
+
         let tap_cache = tx::compute_tap_cache(tap, &TAPLEAF_MIDSTATE);
         let mut ctx = stream();
         append(&mut ctx, &genesis);
@@ -966,6 +1004,7 @@ impl<'a> ElementsCache<'a> {
         append(&mut ctx, &self.tx_hash);
         append(&mut ctx, &tap_cache.tap_env_hash);
         append(&mut ctx, &ix.to_be_bytes());
+
         Ok(ElementsRun {
             cache: self,
             tap: *tap,
@@ -981,6 +1020,7 @@ fn read_conf(cells: &[u8], r: u32) -> Result<Confidential, JetError> {
     let explicit = checked!(read_bit(cells, r));
     let odd = checked!(read_bit(cells, r.wrapping_add(1)));
     let body = checked!(read_hash(cells, r.wrapping_add(2)));
+
     if explicit != 0 {
         Ok(Confidential::Explicit(body))
     } else {
@@ -993,6 +1033,7 @@ fn read_amount(cells: &[u8], r: u32) -> Result<Amount, JetError> {
         let value = checked!(read_uint(cells, r.wrapping_add(194), 64));
         return Ok(Amount::Explicit(value));
     }
+
     let odd = checked!(read_bit(cells, r.wrapping_add(1)));
     let x = checked!(read_hash(cells, r.wrapping_add(2)));
     Ok(Amount::Blinded(odd != 0, x))
@@ -1001,18 +1042,21 @@ fn read_amount(cells: &[u8], r: u32) -> Result<Amount, JetError> {
 fn update_context(id: u32, cells: &mut [u8], r: u32, w: u32) -> Result<(), JetError> {
     let mut ctx = checked!(read_ctx8(cells, r));
     let p = r.wrapping_add(830);
+
     match id {
         JET_OUTPOINT_HASH => {
             let present = checked!(read_bit(cells, p)) != 0;
             let digest = checked!(read_hash(cells, p.wrapping_add(1)));
             let txid = checked!(read_hash(cells, p.wrapping_add(257)));
             let vout = checked!(read_u32(cells, p.wrapping_add(513)));
+
             tx::append_opt(&mut ctx, &OptHash { present, digest });
             tx::append_outpoint(&mut ctx, &txid, vout);
         }
         JET_ASSET_AMOUNT_HASH => {
             let asset = checked!(read_conf(cells, p));
             let amount = checked!(read_amount(cells, p.wrapping_add(258)));
+
             append_value(&mut ctx, asset, amount);
         }
         JET_NONCE_HASH => {
@@ -1021,16 +1065,19 @@ fn update_context(id: u32, cells: &mut [u8], r: u32, w: u32) -> Result<(), JetEr
             } else {
                 checked!(read_conf(cells, p.wrapping_add(1)))
             };
+
             append_conf(&mut ctx, nonce, 2);
         }
         _ => return Err(JetError::Unsupported),
     }
+
     tx::publish_ctx8(cells, w, &ctx)
 }
 
 fn build_hash(id: u32, cells: &[u8], r: u32) -> Result<Hash, JetError> {
     let a = checked!(read_hash(cells, r));
     let p = r.wrapping_add(256);
+
     match id {
         JET_BUILD_TAPLEAF_SIMPLICITY => Ok(tx::build_tapleaf_simplicity(&TAPLEAF_MIDSTATE, &a)),
         JET_BUILD_TAPBRANCH => Ok(tx::build_tapbranch(
@@ -1074,6 +1121,7 @@ fn write_conf(cells: &mut [u8], w: u32, conf: Confidential) -> Result<(), JetErr
             [0; 32]
         }
     };
+
     write_hash(cells, w.wrapping_add(2), &body)
 }
 
@@ -1100,6 +1148,7 @@ fn write_issuance(id: u32, cells: &mut [u8], w: u32, x: &Issuance) -> Result<(),
         JET_ISSUANCE_HASH => return write_hash(cells, w, &issuance_hash(x)),
         _ => {}
     }
+
     let present = match id {
         JET_REISSUANCE_BLINDING | JET_REISSUANCE_ENTROPY => x.reissue,
         JET_NEW_ISSUANCE_CONTRACT => x.present && !x.reissue,
@@ -1108,6 +1157,7 @@ fn write_issuance(id: u32, cells: &mut [u8], w: u32, x: &Issuance) -> Result<(),
     if !present {
         return write_bit(cells, w, 0);
     }
+
     checked!(write_bit(cells, w, 1));
     let p = w.wrapping_add(1);
     match id {
@@ -1125,6 +1175,7 @@ fn write_issuance(id: u32, cells: &mut [u8], w: u32, x: &Issuance) -> Result<(),
 
 fn write_input(id: u32, cells: &mut [u8], w: u32, row: &ElementsInputView) -> Result<(), JetError> {
     let b = &row.base;
+
     match id {
         JET_INPUT_HASH => write_hash(cells, w, &input_hash(row)),
         JET_INPUT_UTXO_HASH => write_hash(cells, w, &input_utxo_hash(row)),
@@ -1156,17 +1207,20 @@ fn write_datum(
         return write_bit(cells, w, 0);
     }
     checked!(write_bit(cells, w, 1));
+
     let ix = o.start.wrapping_add(j);
     if j >= o.count || ix >= data.len() {
         return write_bit(cells, w.wrapping_add(1), 0);
     }
     checked!(write_bit(cells, w.wrapping_add(1), 1));
+
     let d = data[ix];
     checked!(write_bit(cells, w.wrapping_add(2), (d.code >= 0x4f) as u8));
     if d.code < 0x4f {
         checked!(write_pair(cells, w.wrapping_add(3), d.code));
         return write_hash(cells, w.wrapping_add(5), &d.hash);
     }
+
     checked!(write_bit(
         cells,
         w.wrapping_add(256),
@@ -1175,6 +1229,7 @@ fn write_datum(
     if d.code < 0x51 {
         return write_bit(cells, w.wrapping_add(260), (d.code == 0x50) as u8);
     }
+
     let n = d.code.wrapping_sub(0x51);
     checked!(write_pair(cells, w.wrapping_add(257), n >> 2u32));
     write_pair(cells, w.wrapping_add(259), n)
@@ -1213,11 +1268,13 @@ fn indexed(
 ) -> Result<(), JetError> {
     let tx = &run.cache.tx;
     let p = w.wrapping_add(1);
+
     match id {
         JET_TAPPATH => {
             if i >= run.tap.path.len() {
                 return write_bit(cells, w, 0);
             }
+
             checked!(write_bit(cells, w, 1));
             write_hash(cells, p, &run.tap.path[i])
         }
@@ -1225,10 +1282,12 @@ fn indexed(
             if i >= tx.outputs.len() {
                 return write_bit(cells, w, 0);
             }
+
             let o = &tx.outputs[i];
             if id == JET_OUTPUT_NULL_DATUM {
                 return write_datum(cells, w, o, tx.data, j);
             }
+
             checked!(write_bit(cells, w, 1));
             write_output(id, cells, p, o)
         }
@@ -1236,6 +1295,7 @@ fn indexed(
             if i >= tx.inputs.len() {
                 return write_bit(cells, w, 0);
             }
+
             checked!(write_bit(cells, w, 1));
             write_input(id, cells, p, &tx.inputs[i])
         }
@@ -1247,6 +1307,7 @@ fn scalar(id: u32, cells: &mut [u8], w: u32, x: u32, run: &ElementsRun) -> Resul
     let h = c.tx.header;
     let lock = h.lock_time;
     let f = c.inputs.is_final;
+
     match id {
         JET_CHECK_LOCK_HEIGHT => tx::check_lock_height(x, lock, f),
         JET_CHECK_LOCK_TIME => tx::check_lock_time(x, lock, f),
@@ -1273,6 +1334,7 @@ fn scalar(id: u32, cells: &mut [u8], w: u32, x: u32, run: &ElementsRun) -> Resul
 
 fn cached_hash(id: u32, run: &ElementsRun) -> Result<Hash, JetError> {
     let c = run.cache;
+
     Ok(match id {
         JET_SIG_ALL_HASH => run.sig_all_hash,
         JET_TX_HASH => c.tx_hash,
@@ -1322,6 +1384,7 @@ fn execute(
     if id == JET_ANNEX_HASH {
         return tx::annex_hash(cells, r, w);
     }
+
     if in_group(id, JET_BUILD_TAPLEAF_SIMPLICITY, JET_BUILD_TAPTWEAK)
         || in_group(
             id,
@@ -1332,20 +1395,24 @@ fn execute(
         let h = checked!(build_hash(id, cells, r));
         return write_hash(cells, w, &h);
     }
+
     if id == JET_TOTAL_FEE {
         let key = checked!(read_hash(cells, r));
         let fee = total_fee(run.cache.fees, run.cache.num_fees, &key);
         return write_uint(cells, w, 64, fee);
     }
+
     if in_group(id, JET_CURRENT_PEGIN, JET_CURRENT_ISSUANCE_TOKEN_PROOF) {
         let i = run.ix as usize;
         if i >= run.cache.tx.inputs.len() {
             return Err(JetError::Failed);
         }
+
         // The indexed chapter repeats the same fifteen fields in order.
         let field = id.wrapping_add(JET_INPUT_PEGIN - JET_CURRENT_PEGIN);
         return write_input(field, cells, w, &run.cache.tx.inputs[i]);
     }
+
     if in_group(
         id,
         JET_CHECK_LOCK_HEIGHT,
@@ -1361,11 +1428,13 @@ fn execute(
     {
         return scalar(id, cells, w, 0, run);
     }
+
     if id == JET_OUTPUT_NULL_DATUM {
         let i = checked!(read_u32(cells, r));
         let j = checked!(read_u32(cells, r.wrapping_add(32)));
         return indexed(id, cells, w, run, i as usize, j as usize);
     }
+
     if d.input != 0 {
         let i = checked!(read_uint(cells, r, d.input));
         indexed(id, cells, w, run, i as usize, 0)
@@ -1431,10 +1500,12 @@ pub fn exec_elements_jet(
     if id < core::CORE_JET_COUNT as u32 {
         return core::exec_core_jet(id, cells, r, w);
     }
+
     let d = checked!(d: extension(id));
     if !range_fits(cells.len(), r, d.input) || !range_fits(cells.len(), w, d.output) {
         return Err(JetError::OutOfBounds);
     }
+
     checked!(execute(id, d, cells, r, w, run));
     Ok(d.output)
 }

@@ -11,13 +11,21 @@
     reason = "explicit failures and separate scratch slices for extraction"
 )]
 
+use self::PruneError::{PruningFailed, Workspace};
 use crate::admission::{VISIT_LEFT, VISIT_RIGHT, check_coverage};
 use crate::bit_machine::{self, CallStep, ExecError, Frame};
 use crate::codec::{self, BitReader, BitWriter, Mode, Profile, WireNode};
 use crate::infer::{self, Branch, InferError, Lengths, Var};
+use crate::jets;
+use crate::merkle;
 use crate::node::{Node, NodeRoots};
 use crate::types::{TY_PROD, TY_SUM, TY_UNIT, TyEntry};
-use crate::{jets, merkle};
+
+const NONE: u32 = u32::MAX;
+// The high bit marks a leaf in the compressed binary trie.
+// Each key provides storage for its leaf and at most one new fork.
+// Even adversarial hidden commitments require at most 256 branch decisions per search.
+const LEAF: u32 = 1 << 31;
 
 #[derive(Clone, Copy)]
 #[cfg_attr(not(hax), derive(Debug, PartialEq, Eq))]
@@ -27,14 +35,6 @@ pub enum PruneError {
     Execution(ExecError),
     PruningFailed,
 }
-use PruneError::{PruningFailed, Workspace};
-
-const NONE: u32 = u32::MAX;
-
-// The high bit marks a leaf in the compressed binary trie.
-// Each key provides storage for its leaf and at most one new fork.
-// Even adversarial hidden commitments require at most 256 branch decisions per search.
-const LEAF: u32 = 1 << 31;
 
 #[derive(Clone, Copy)]
 pub struct Key {
@@ -45,12 +45,45 @@ pub struct Key {
     one: u32,
 }
 
+/// Pending wire record.
+/// Child indices become output indices in DFS order.
+#[derive(Clone, Copy)]
+pub struct Pending {
+    old: u32,
+    edge: u32,
+    record: WireNode,
+}
+
+/// Lengths in bits, excluding zero padding in the last byte.
+#[derive(Clone, Copy)]
+#[cfg_attr(not(hax), derive(Debug, PartialEq, Eq))]
+pub struct Pruned {
+    pub program_bits: u64,
+    pub witness_bits: u64,
+    pub decoded: Lengths,
+    pub roots: NodeRoots,
+}
+
+// Keep the wire alphabet, commitments and both executions tied to one run.
+#[derive(Clone, Copy)]
+enum Run<'a> {
+    Core(bool),
+    Bitcoin(&'a jets::bitcoin::BitcoinRun<'a>),
+    Elements(&'a jets::elements::ElementsRun<'a>),
+}
+
 pub const EMPTY_KEY: Key = Key {
     digest: [0; 32],
     value: 0,
     bit: 0,
     zero: 0,
     one: 0,
+};
+
+pub const EMPTY_PENDING: Pending = Pending {
+    old: 0,
+    edge: 0,
+    record: codec::EMPTY_WIRE,
 };
 
 fn difference(a: &[u8; 32], b: &[u8; 32]) -> u32 {
@@ -65,6 +98,7 @@ fn difference(a: &[u8; 32], b: &[u8; 32]) -> u32 {
             break;
         }
     }
+
     split
 }
 
@@ -95,6 +129,7 @@ fn descend(keys: &[Key], root: u32, key: &[u8; 32], stop: u32) -> (u32, u32) {
             fork.one
         };
     }
+
     (parent, edge)
 }
 
@@ -107,6 +142,7 @@ fn intern(
     let mut entry = EMPTY_KEY;
     entry.digest = digest;
     entry.value = value;
+
     if *root == NONE {
         *root = LEAF | value;
     } else {
@@ -120,6 +156,7 @@ fn intern(
         if split == 256 {
             return Ok(found.value);
         }
+
         let (parent, child) = descend(keys, *root, &digest, split);
         entry.bit = split;
         if zero(&digest, split) {
@@ -129,6 +166,7 @@ fn intern(
             entry.zero = child;
             entry.one = LEAF | value;
         }
+
         if parent == NONE {
             *root = value;
         } else if (parent as usize) < keys.len() {
@@ -141,10 +179,12 @@ fn intern(
             keys[parent as usize] = p;
         }
     }
+
     if value as usize >= keys.len() {
         return Err(Workspace);
     }
     keys[value as usize] = entry;
+
     Ok(value)
 }
 
@@ -182,6 +222,7 @@ fn share_row(
     if id >= nodes.len() {
         return Err(Workspace);
     }
+
     let mut live = nodes[id];
     if n.tag < codec::IDEN {
         n.left = index(first, n.left);
@@ -199,6 +240,7 @@ fn share_row(
     }
     nodes[id] = live;
     wire[i as usize] = n;
+
     let rep = checked!(v: intern(keys, root, roots[id].ihr, i));
     let j = index(map, rep) as usize;
     if j >= roots.len() {
@@ -207,6 +249,7 @@ fn share_row(
     if difference(&roots[id].cmr, &roots[j].cmr) != 256 {
         return Err(PruningFailed);
     }
+
     Ok(rep)
 }
 
@@ -222,6 +265,7 @@ fn share(
     let mut root = NONE;
     let mut left = count;
     let mut result = Err(PruningFailed);
+
     while left > 0 {
         let i = count.wrapping_sub(left);
         left -= 1;
@@ -235,22 +279,9 @@ fn share(
             Err(_) => break,
         }
     }
+
     result
 }
-
-/// Pending wire record.
-/// Child indices become output indices in DFS order.
-#[derive(Clone, Copy)]
-pub struct Pending {
-    old: u32,
-    edge: u32,
-    record: WireNode,
-}
-pub const EMPTY_PENDING: Pending = Pending {
-    old: 0,
-    edge: 0,
-    record: codec::EMPTY_WIRE,
-};
 
 fn digest(
     n: WireNode,
@@ -293,11 +324,13 @@ fn hide(
     if n.right as usize >= wire.len() {
         return Err(PruningFailed);
     }
+
     let l = wire[n.left as usize].tag == codec::HIDDEN;
     let r = wire[n.right as usize].tag == codec::HIDDEN;
     if l || r {
         return Ok(if edge == 0 { l } else { r });
     }
+
     let live = index(map, i) as usize;
     if live >= mask.len() {
         return Err(Workspace);
@@ -306,6 +339,7 @@ fn hide(
     if flags == 0 {
         return Err(PruningFailed);
     }
+
     let side = if edge == 0 { VISIT_LEFT } else { VISIT_RIGHT };
     Ok(flags & side == 0)
 }
@@ -319,6 +353,7 @@ fn commitment(n: WireNode, original: [u8; 32], cmrs: &[[u8; 32]]) -> Result<[u8;
     if n.left as usize >= cmrs.len() {
         return Err(PruningFailed);
     }
+
     let l = &cmrs[n.left as usize];
     let h = match n.tag {
         codec::INJL => merkle::cmr_injl(l),
@@ -339,6 +374,7 @@ fn commitment(n: WireNode, original: [u8; 32], cmrs: &[[u8; 32]]) -> Result<[u8;
             }
         }
     };
+
     Ok(h)
 }
 
@@ -359,9 +395,11 @@ fn emit(
     if i as usize >= cmrs.len() {
         return Err(Workspace);
     }
+
     out[i as usize] = n;
     cmrs[i as usize] = cmr;
     *count = i.wrapping_add(1);
+
     Ok(i)
 }
 
@@ -377,6 +415,7 @@ fn emit_hidden(
     if id != *count {
         return Ok(id);
     }
+
     emit(
         out,
         cmrs,
@@ -409,6 +448,7 @@ fn walk(
     if top >= stack.len() {
         return Err(Workspace);
     }
+
     let mut p = stack[top];
     let mut n = p.record;
     let first = p.edge == 0 && n.tag < codec::IDEN;
@@ -421,6 +461,7 @@ fn walk(
         if c as usize >= wire.len() {
             return Err(Workspace);
         }
+
         let child = wire[c as usize];
         let drop = checked!(v: hide(wire, map, mask, p.old, p.edge));
         let mut id = index(old_to_new, c);
@@ -445,6 +486,7 @@ fn walk(
             *sp = sp.wrapping_add(1);
             return Ok(());
         }
+
         if first {
             n.left = id;
         } else {
@@ -465,9 +507,11 @@ fn walk(
         if p.old as usize >= old_to_new.len() {
             return Err(Workspace);
         }
+
         old_to_new[p.old as usize] = checked!(id: emit(out, cmrs, count, n, h));
         *sp = sp.wrapping_sub(1);
     }
+
     Ok(())
 }
 
@@ -505,6 +549,7 @@ pub fn prune_wire_dag_into(
     if n.tag == codec::HIDDEN {
         return Err(PruningFailed);
     }
+
     stack[0] = Pending {
         old: root_idx,
         edge: 0,
@@ -521,6 +566,7 @@ pub fn prune_wire_dag_into(
             old_to_new[left as usize] = NONE;
         }
     }
+
     let mut sp = 1;
     let mut root = NONE;
     let mut count = 0;
@@ -543,6 +589,7 @@ pub fn prune_wire_dag_into(
             break;
         }
     }
+
     checked!(status);
     if sp == 0 {
         Ok(count)
@@ -570,6 +617,7 @@ fn empty_shape(
     if target >= LEAF {
         return Err(PruningFailed);
     }
+
     let count = start.wrapping_add(1);
     let columns = (target as u64).wrapping_add(1);
     let pairs = (count as u64).wrapping_mul(columns);
@@ -577,6 +625,7 @@ fn empty_shape(
     if end > stack.len() as u64 {
         return Err(Workspace);
     }
+
     let limit = end.wrapping_add(pairs.wrapping_add(31) >> 5u32);
     let dense = limit <= stack.len() as u64;
     let mut left = if dense { limit } else { end };
@@ -586,6 +635,7 @@ fn empty_shape(
             stack[left as usize] = NONE;
         }
     }
+
     let mut a = start;
     let mut b = target;
     let mut parent = NONE;
@@ -603,6 +653,7 @@ fn empty_shape(
         if b as usize >= new.len() {
             break;
         }
+
         let src = old[a as usize];
         let dst = new[b as usize];
         let i = base.wrapping_add(a.wrapping_mul(2));
@@ -619,6 +670,7 @@ fn empty_shape(
             expand = stack[slot] & bit != 0;
             stack[slot] &= !bit;
         }
+
         if expand {
             if src.tag != TY_PROD {
                 break;
@@ -669,6 +721,7 @@ fn empty_shape(
             parent = index(stack, k.wrapping_add(1));
         }
     }
+
     status
 }
 
@@ -693,6 +746,7 @@ fn project(
     if width > codec::MAX_WITNESS_CELLS {
         return Err(PruningFailed);
     }
+
     // For width `w`, allow up to `w` tags and `w - 1` productive forks.
     // Count both product children, including skipped zero-width subtrees.
     let mut steps = (4u64.wrapping_mul(width as u64).wrapping_add(3))
@@ -701,6 +755,7 @@ fn project(
     let mut a = old_ty;
     let mut b = new_ty;
     let mut status = Err(PruningFailed);
+
     while steps > 0 {
         steps -= 1;
         if a as usize >= old.len() {
@@ -709,12 +764,14 @@ fn project(
         if b as usize >= new.len() {
             break;
         }
+
         let src = old[a as usize];
         let dst = new[b as usize];
         let erase = dst.tag == TY_UNIT;
         if !erase && src.tag != dst.tag {
             break;
         }
+
         if src.bit_width == 0 {
             if dst.bit_width != 0 {
                 break;
@@ -739,6 +796,7 @@ fn project(
             b = stack[next as usize];
             continue;
         }
+
         match_tag! { src.tag;
             TY_PROD => {
                 if src.left >= a {
@@ -795,6 +853,7 @@ fn project(
             _ => break,
         }
     }
+
     status
 }
 
@@ -834,6 +893,7 @@ fn witnesses(
     let mut w = BitWriter::new(0);
     let mut left = count;
     let mut status = Ok(());
+
     while left > 0 {
         let i = count.wrapping_sub(left);
         left -= 1;
@@ -863,6 +923,7 @@ fn witnesses(
             }
         }
     }
+
     checked!(status);
     match w.finish(out) {
         Ok(n) => Ok(n),
@@ -878,14 +939,6 @@ fn fill(mask: &mut [u8], value: u8) {
             mask[left] = value;
         }
     }
-}
-
-// Keep the wire alphabet, commitments and both executions tied to one run.
-#[derive(Clone, Copy)]
-enum Run<'a> {
-    Core(bool),
-    Bitcoin(&'a jets::bitcoin::BitcoinRun<'a>),
-    Elements(&'a jets::elements::ElementsRun<'a>),
 }
 
 fn profile(env: Run) -> Profile {
@@ -929,6 +982,7 @@ fn run(
     mask: &mut [u8],
 ) -> Result<Frame, ExecError> {
     fill(mask, 0);
+
     macro_rules! tracked {
         ($exec:ident $(, $run:ident)?) => {
             bit_machine::$exec(
@@ -940,6 +994,7 @@ fn run(
             )
         };
     }
+
     match env {
         Run::Core(_) => tracked!(exec_into_tracked),
         Run::Bitcoin(btc) => tracked!(exec_into_bitcoin_tracked, btc),
@@ -949,16 +1004,6 @@ fn run(
 
 fn bytes(bits: u64) -> usize {
     ((bits >> 3u32).wrapping_add((bits & 7 != 0) as u64)) as usize
-}
-
-/// Lengths in bits, excluding zero padding in the last byte.
-#[derive(Clone, Copy)]
-#[cfg_attr(not(hax), derive(Debug, PartialEq, Eq))]
-pub struct Pruned {
-    pub program_bits: u64,
-    pub witness_bits: u64,
-    pub decoded: Lengths,
-    pub roots: NodeRoots,
 }
 
 // Projection can make previously distinct identities equal.
@@ -997,6 +1042,7 @@ fn rebuild(
         return Err(PruningFailed);
     }
     let expected = roots[last];
+
     let root = checked!(i: share(wire, count, map, nodes, roots, work, keys));
     fill(mask, VISIT_LEFT | VISIT_RIGHT);
     let n = checked!(n: prune_wire_dag_into(
@@ -1005,6 +1051,7 @@ fn rebuild(
         stack, work, keys,
         out, cmrs,
     ));
+
     Ok((n, expected))
 }
 
@@ -1038,6 +1085,7 @@ fn strict(
             )
         };
     }
+
     match profile {
         Profile::Core(zero) => build!(decode_and_build_arena, zero, network),
         Profile::Bitcoin => build!(assemble_bitcoin_program_into),
@@ -1080,6 +1128,7 @@ fn prune_program_into(
         Ok((n, _)) => n,
         Err(e) => return Err(PruneError::Inference(InferError::Program(e))),
     };
+
     let len = checked!(v: infer::assemble(
         wire, count, hidden,
         program, compact, Mode::Redeem, network,
@@ -1087,10 +1136,12 @@ fn prune_program_into(
         tys, tmrs,
         nodes, roots, padded,
     ), PruneError::Inference);
+
     let last = len.nodes.wrapping_sub(1);
     if last >= roots.len() {
         return Err(PruningFailed);
     }
+
     let original = roots[last].cmr;
 
     // Run the shared program to record which branches were taken.
@@ -1186,6 +1237,7 @@ fn prune_program_into(
     if difference(&actual.ihr, &expected.ihr) != 256 {
         return Err(PruningFailed);
     }
+
     checked!(run(
         env, decoded, i as u32,
         tys, nodes, roots,
@@ -1194,6 +1246,7 @@ fn prune_program_into(
         fuel, mask,
     ) => PruningFailed);
     checked!(check_coverage(nodes, decoded.nodes, mask) => PruningFailed);
+
     Ok(Pruned {
         program_bits,
         witness_bits,
@@ -1290,6 +1343,9 @@ entry! {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+    use std::slice;
+
     use super::*;
     use crate::admission::{
         HIDDEN_BOUNDS, VISIT_EXEC, check_consensus_admission, consensus_bounds_profile_into,
@@ -1306,6 +1362,26 @@ mod tests {
     };
     use crate::types::ty_unit_entry;
 
+    const HEADER: HeaderView = HeaderView {
+        version: 2,
+        lock_time: 0,
+        txid: [0; 32],
+    };
+    const TAP: TapView<'static> = TapView {
+        leaf_version: 0xbe,
+        internal_key: [1; 32],
+        script_cmr: [2; 32],
+        path: &[],
+    };
+
+    struct Out {
+        program: Vec<u8>,
+        witness: Vec<u8>,
+        nodes: Vec<Node>,
+        mask: Vec<u8>,
+        result: Pruned,
+    }
+
     fn wire_of(rows: &[(u32, u32, u32)]) -> Vec<WireNode> {
         rows.iter().map(|&(t, l, r)| node(t, l, r)).collect()
     }
@@ -1318,16 +1394,9 @@ mod tests {
         let (mut p, mut st) = (vec![0; 1024], vec![0; wire.len()]);
         let sz =
             encode_profile(wire, &[hidden], &[], Mode::Redeem, profile, &mut st, &mut p).unwrap();
+
         p.truncate(bytes(sz));
         p
-    }
-
-    struct Out {
-        program: Vec<u8>,
-        witness: Vec<u8>,
-        nodes: Vec<Node>,
-        mask: Vec<u8>,
-        result: Pruned,
     }
 
     fn prune(p: &[u8], w: &[u8]) -> Result<Out, PruneError> {
@@ -1365,16 +1434,19 @@ mod tests {
                 )
             };
         }
+
         let result = match env {
             Run::Core(zero) => apply!(prune_core_program_into, zero, &[]),
             Run::Bitcoin(btc) => apply!(prune_bitcoin_program_into, btc),
             Run::Elements(elm) => apply!(prune_elements_program_into, elm),
         }?;
+
         let len = result.decoded.nodes;
         a.nodes.truncate(len);
         mask.truncate(len);
         program.truncate(bytes(result.program_bits));
         witness.truncate(bytes(result.witness_bits));
+
         let mut rows = vec![HIDDEN_BOUNDS; len];
         let b = consensus_bounds_profile_into(
             profile(env),
@@ -1387,10 +1459,12 @@ mod tests {
         .unwrap();
         check_consensus_admission(b, 0, 4_000_050).unwrap();
         check_coverage(&a.nodes, len, &mask).unwrap();
-        let mut identities = std::collections::BTreeSet::new();
+
+        let mut identities = BTreeSet::new();
         for root in &a.roots[..len] {
             assert!(identities.insert(root.ihr), "duplicate live identity");
         }
+
         Ok(Out {
             program,
             witness,
@@ -1399,18 +1473,6 @@ mod tests {
             result,
         })
     }
-
-    const HEADER: HeaderView = HeaderView {
-        version: 2,
-        lock_time: 0,
-        txid: [0; 32],
-    };
-    const TAP: TapView<'static> = TapView {
-        leaf_version: 0xbe,
-        internal_key: [1; 32],
-        script_cmr: [2; 32],
-        path: &[],
-    };
 
     fn input(sequence: u32) -> BaseInputView {
         BaseInputView {
@@ -1439,8 +1501,10 @@ mod tests {
         ]);
         let profile = profile(env);
         let p = encode_for(profile, &wire, [0; 32]);
+
         let (original, _, before) = assemble(profile, &p, &[0x40], Mode::Redeem).unwrap();
         let out = prune_for(env, &p, &[0x40]).unwrap();
+
         assert_eq!(out.result.roots.cmr, original.roots[before.nodes - 1].cmr);
         assert_eq!((before.witness_bits, out.result.witness_bits), (2, 1));
         assert_eq!(out.witness, [0]);
@@ -1457,6 +1521,7 @@ mod tests {
         let (a, bits, sz) = assemble(profile, &out.program, &out.witness, Mode::Redeem).unwrap();
         assert_eq!(sz, out.result.decoded);
         assert_eq!(a.roots[sz.nodes - 1], out.result.roots);
+
         let mut mask = vec![0; sz.nodes];
         run(
             env,
@@ -1488,12 +1553,14 @@ mod tests {
                 Err(PruneError::Execution(ExecError::JetFailed))
             ));
         }
+
         assert!(prune_for(Run::Core(true), &p, &[0x40]).is_err());
     }
 
     #[test]
     fn prune_bitcoin_checks_finality_and_projects_witness() {
         use jets::bitcoin::*;
+
         let inputs = [u32::MAX, 0].map(|seq| BitcoinInputView {
             base: input(seq),
             value: 1,
@@ -1501,17 +1568,19 @@ mod tests {
         let caches = inputs.each_ref().map(|row| {
             prepare_bitcoin_cache(&BitcoinTxView {
                 header: HEADER,
-                inputs: std::slice::from_ref(row),
+                inputs: slice::from_ref(row),
                 outputs: &[],
             })
         });
         let [good, bad] = caches.each_ref().map(|c| c.run(&TAP, 0).unwrap());
+
         check_network(Run::Bitcoin(&good), Run::Bitcoin(&bad), JET_TX_IS_FINAL);
     }
 
     #[test]
     fn prune_elements_checks_finality_and_projects_witness() {
         use jets::elements::*;
+
         let inputs = [u32::MAX, 0].map(|seq| {
             prepare_input(
                 input(seq),
@@ -1525,7 +1594,7 @@ mod tests {
             prepare_elements_cache(
                 &ElementsTxView {
                     header: HEADER,
-                    inputs: std::slice::from_ref(row),
+                    inputs: slice::from_ref(row),
                     outputs: &[],
                     data: &[],
                 },
@@ -1534,6 +1603,7 @@ mod tests {
             .unwrap()
         });
         let [good, bad] = caches.each_ref().map(|c| c.run(&TAP, [4; 32], 0).unwrap());
+
         check_network(Run::Elements(&good), Run::Elements(&bad), JET_TX_IS_FINAL);
     }
 
@@ -1553,10 +1623,12 @@ mod tests {
             (COMP, 2, 9),
         ]);
         let p = encode(&w1, [0; 32]);
+
         let l = prune(&p, &[0x40]).unwrap();
         assert_eq!((l.result.witness_bits, l.witness.as_slice()), (1, &[0][..]));
         assert!(l.nodes.iter().any(|x| x.op == OP_WITNESS && x.right == 0));
         assert!(l.nodes.iter().any(|x| x.op == OP_ASSERTL));
+
         let r = prune(&p, &[0xc0]).unwrap();
         assert_eq!(r.result.roots.cmr, l.result.roots.cmr);
         assert_eq!(
@@ -1564,6 +1636,7 @@ mod tests {
             (1, &[0x80][..])
         );
         assert!(r.nodes.iter().any(|x| x.op == OP_ASSERTR));
+
         assert!(matches!(
             prune(&p, &[0x80]),
             Err(PruneError::Execution(ExecError::JetFailed))
@@ -1583,10 +1656,12 @@ mod tests {
             (COMP, 0, 6),
         ]);
         let p = encode(&w2, [0; 32]);
+
         let (l, r) = (
             prune(&p, &[0x40]).unwrap(),
             prune(&p, &[0x80, 0x40]).unwrap(),
         );
+
         assert_eq!(
             (l.result.witness_bits, l.witness.as_slice()),
             (2, &[0x40][..])
@@ -1619,7 +1694,9 @@ mod tests {
             };
             let i = w.len() as u32;
             w.extend([node(COMP, 7, c), node(PAIR, 5, i), node(COMP, i + 1, 3)]);
+
             let out = prune(&encode(&w, [0; 32]), &[]).unwrap();
+
             let flags: Vec<_> = out
                 .nodes
                 .iter()
@@ -1652,7 +1729,9 @@ mod tests {
             (UNIT, 0, 0),
             (COMP, 14, 15),
         ]);
+
         let out = prune(&encode(&parents, [0; 32]), &[]).unwrap();
+
         assert_eq!(out.nodes.iter().filter(|x| x.op == OP_INJL).count(), 1);
         assert_eq!(prune(&out.program, &[]).unwrap().program, out.program);
     }
@@ -1660,6 +1739,7 @@ mod tests {
     #[test]
     fn duplicate_nodes_merge_before_strict_replay() {
         assert_eq!(prune(&[0xa8, 0x40, 0x20], &[]).unwrap().program, [0x88, 0]);
+
         let (w, h, cs, cmr) = (
             node(WITNESS, 0, 0),
             node(HIDDEN, 0, 0),
@@ -1668,6 +1748,7 @@ mod tests {
         );
         let inp = [w, EMPTY_WIRE, h, cs, h, node(CASE, 3, 4), node(COMP, 0, 5)];
         let sh = [w, EMPTY_WIRE, h, cs, node(CASE, 3, 2), node(COMP, 0, 4)];
+
         let out = prune(&encode(&inp, cmr), &[0]).unwrap();
         assert_eq!((out.program, out.witness), (encode(&sh, cmr), vec![0]));
     }
@@ -1688,7 +1769,9 @@ mod tests {
                 w.swap(3, 4);
             }
             let p = encode(&w, [0xa5; 32]);
+
             let out = prune(&p, &[]).unwrap();
+
             assert_eq!(out.program, p);
             assert!(out.mask.iter().all(|f| *f == VISIT_EXEC));
         }
@@ -1709,7 +1792,9 @@ mod tests {
                 ]);
             }
             w.extend([node(PAIR, if first { 6 } else { 5 }, 8), node(COMP, 9, 3)]);
+
             let out = prune(&encode(&w, merkle::cmr_unit()), &[]).unwrap();
+
             assert_eq!(out.nodes.iter().filter(|x| x.op == OP_ASSERTL).count(), 1);
             assert!(out.nodes.iter().all(|x| x.op != OP_CASE));
         }
@@ -1726,7 +1811,9 @@ mod tests {
             (COMP, 3, 4),
         ]);
         let p = encode(&wd, [0; 32]);
+
         let out = prune(&p, &[]).unwrap();
+
         assert_eq!(
             (out.program, out.nodes[3].op, out.mask),
             (p, OP_DISCONNECT, vec![VISIT_EXEC; 6])
@@ -1741,6 +1828,7 @@ mod tests {
         let u = a.unit(arg);
         let root = a.case(u, u, src);
         let wire = [EMPTY_WIRE, node(CASE, 0, 0)];
+
         let check = |flags, roots: &[NodeRoots]| {
             let (mut pend, mut map, mut k) = ([EMPTY_PENDING; 2], [0; 2], [EMPTY_KEY; 3]);
             let (mut ow, mut oh) = ([EMPTY_WIRE; 3], [[0; 32]; 3]);
@@ -1758,8 +1846,10 @@ mod tests {
                 &mut oh,
             )
         };
+
         assert_eq!(check(VISIT_EXEC, &a.roots), Err(PruningFailed));
         assert_eq!(check(VISIT_EXEC | VISIT_RIGHT, &a.roots), Ok(3));
+
         a.roots[root as usize].cmr[0] ^= 1;
         assert_eq!(check(VISIT_EXEC | VISIT_LEFT, &a.roots), Err(PruningFailed));
     }
@@ -1771,6 +1861,7 @@ mod tests {
         let (arg, pair) = (a.prod(a.one, a.one), a.prod(bit, bit));
         let (old, keep) = (a.sum(pair, bit), a.prod(a.one, bit));
         let new = a.sum(keep, pair);
+
         let proj = |inp, ty| {
             let (mut r, mut w, mut out, mut st) =
                 (BitReader::new(0), BitWriter::new(0), [0], [0; 12]);
@@ -1787,6 +1878,7 @@ mod tests {
             );
             (res, r.pos, w.pos, out[0])
         };
+
         assert_eq!(proj(0x20, new), (Ok(()), 3, 2, 0x40));
         assert_eq!(proj(0xc0, a.one), (Ok(()), 2, 0, 0));
         assert_eq!(proj(0xc0, new).0, Err(PruningFailed));
@@ -1801,6 +1893,7 @@ mod tests {
             let (mut r, mut w, mut st) = (BitReader::new(0), BitWriter::new(0), [0; 160]);
             project_witness_value_into(&a.tys, o, &a.tys, n, &mut r, &[], &mut w, &mut [], &mut st)
         };
+
         assert_eq!(
             (p0(t, t), p0(deeper, arg), p0(arg, deeper)),
             (Ok(()), Ok(()), Err(PruningFailed))
@@ -1818,8 +1911,10 @@ mod tests {
             full = oa.prod(full, full);
             (x, y, z) = (na.prod(x, y), na.prod(x, z), na.prod(x, x));
         }
+
         let mut work = vec![0; 2 * oa.ty_len + (oa.ty_len * na.ty_len).div_ceil(32)];
         let (mut r, mut w) = (BitReader::new(0), BitWriter::new(0));
+
         assert_eq!(
             project_witness_value_into(
                 &oa.tys,

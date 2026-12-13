@@ -57,6 +57,7 @@ fn copy_hash(data: &[u8], start: usize) -> Hash {
         }
         i += 1;
     }
+
     out
 }
 
@@ -78,6 +79,7 @@ pub fn parse_control_block(
     if depth > path.len() {
         return Err(JetError::OutOfBounds);
     }
+
     let version = control[0] & 0xfe;
     let mut i = 0;
     while i < depth {
@@ -86,6 +88,7 @@ pub fn parse_control_block(
         }
         i += 1;
     }
+
     Ok((version, copy_hash(control, 1), depth))
 }
 
@@ -164,6 +167,7 @@ fn leaf(tag: &[u32; 8], version: u8, cmr: &Hash) -> Hash {
         block: [0; 64],
         bytes: 64,
     };
+
     ctx8_append_bytes(&mut ctx, &[version, 32]);
     ctx8_append_bytes(&mut ctx, cmr);
     finish(ctx)
@@ -176,6 +180,7 @@ fn path_hash(hashes: &[Hash]) -> Hash {
         ctx8_append_bytes(&mut path, &hashes[i]);
         i += 1;
     }
+
     finish(path)
 }
 
@@ -183,6 +188,7 @@ fn path_hash(hashes: &[Hash]) -> Hash {
 pub fn compute_tap_cache(tap: &TapView, leaf_tag_midstate: &[u32; 8]) -> TapCache {
     let tapleaf_hash = leaf(leaf_tag_midstate, tap.leaf_version, &tap.script_cmr);
     let tappath_hash = path_hash(tap.path);
+
     TapCache {
         tapleaf_hash,
         tappath_hash,
@@ -203,6 +209,7 @@ pub(crate) fn compare(a: &Hash, b: &Hash) -> i8 {
         }
         i += 1;
     }
+
     0
 }
 
@@ -264,6 +271,7 @@ pub(super) fn write_hash(cells: &mut [u8], w: u32, hash: &Hash) -> Result<(), Je
 
 pub(super) fn write_opt(cells: &mut [u8], w: u32, hash: &OptHash) -> Result<(), JetError> {
     checked!(write_bit(cells, w, hash.present as u8));
+
     if hash.present {
         write_hash(cells, w.wrapping_add(1), &hash.digest)
     } else {
@@ -287,6 +295,7 @@ pub(super) fn annex_hash(cells: &mut [u8], r: u32, w: u32) -> Result<(), JetErro
     } else {
         [0; 32]
     };
+
     append_opt(&mut ctx, &OptHash { present, digest });
     publish_ctx8(cells, w, &ctx)
 }
@@ -295,6 +304,7 @@ pub(super) fn outpoint_hash(cells: &mut [u8], r: u32, w: u32) -> Result<(), JetE
     let mut ctx = checked!(v: read_ctx8(cells, r));
     let txid = checked!(h: read_hash(cells, r.wrapping_add(830)));
     let vout = checked!(v: super::read_u32(cells, r.wrapping_add(1086)));
+
     append_outpoint(&mut ctx, &txid, vout);
     publish_ctx8(cells, w, &ctx)
 }
@@ -331,6 +341,7 @@ mod tests {
             .map(|i| 0xbfu8.wrapping_add(i as u8))
             .collect();
         let mut path = [[0; 32]; 128];
+
         for n in [0, 32, 34, 64, control.len()] {
             assert_eq!(
                 parse_control_block(&control[..n], &mut path),
@@ -341,9 +352,12 @@ mod tests {
             parse_control_block(&control[..65], &mut path[..0]),
             Err(JetError::OutOfBounds)
         );
+
         for depth in [0, 1, 128] {
             let block = &control[..33 + 32 * depth];
+
             let (version, key, len) = parse_control_block(block, &mut path).unwrap();
+
             assert_eq!((version, len, key.as_slice()), (0xbe, depth, &block[1..33]));
             assert_eq!(path[..depth].concat(), block[33..]);
             assert!(path[depth..].iter().all(|hash| *hash == [0; 32]));

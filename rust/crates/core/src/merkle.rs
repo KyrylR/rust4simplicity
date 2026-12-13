@@ -530,7 +530,15 @@ mod tests {
             &cmr_pair(&cmr_iden(), &cmr_unit()),
             &cmr_case(&fail0, &cmr_take(&cmr_iden())),
         );
+
         cmr_jet(44, &ihr_finalize(&spec, &word_tmr(0), &tmr_unit()))
+    }
+
+    #[track_caller]
+    fn assert_program_roots(cmr: [u8; 32], amr: [u8; 32], imr: [u8; 32], expected: [&str; 3]) {
+        let one = tmr_unit();
+        let ihr = ihr_finalize(&imr, &one, &one);
+        assert_eq!([cmr, amr, ihr], expected.map(hex32));
     }
 
     #[test]
@@ -590,6 +598,7 @@ mod tests {
             tmr_prod(&tmr_sum(&one, &word_tmr(n)), &b)
         });
         let prod = tmr_prod(&buf, &tmr_prod(&word_tmr(6), &word_tmr(8)));
+
         assert_eq!(
             one,
             hex32("50b38cd76475ff8929288bfcd0d9df0e4a241c0a5708572ad264192a4fe67bee")
@@ -608,6 +617,7 @@ mod tests {
     fn hidden_identity_vector() {
         let hid_in = hex32("804999701a927b1d6155e980196d3301b1b47d75953a220ac05fdd465e3ae881");
         let expected = hex32("2899ee5384527352f6fc7023238f710e4c470d90f4deaa771b9e224291ab88aa");
+
         assert_eq!(hidden_identity_hash(hid_in), expected);
     }
 
@@ -616,6 +626,7 @@ mod tests {
         let unit = cmr_unit();
         let (bit0, bit1) = (cmr_injl(&unit), cmr_injr(&unit));
         let jet1 = cmr_jet(1, &ihr_finalize(&bit0, &tmr_unit(), &word_tmr(0)));
+
         assert_eq!(
             unit,
             hex32("c40a10263f7436b4160acbef1c36fba4be4d95df181a968afeab5eac247adff7")
@@ -635,22 +646,17 @@ mod tests {
         assert_eq!(verify_jet(), hex32(roots::VERIFY_CMR));
     }
 
-    #[track_caller]
-    fn assert_program_roots(cmr: [u8; 32], amr: [u8; 32], imr: [u8; 32], expected: [&str; 3]) {
-        let one = tmr_unit();
-        let ihr = ihr_finalize(&imr, &one, &one);
-        assert_eq!([cmr, amr, ihr], expected.map(hex32));
-    }
-
     #[test]
     fn shared_grandchild_roots() {
         let one = tmr_unit();
         let cp2 = cmr_comp(&cmr_iden(), &cmr_iden());
         let cmr = cmr_comp(&cmr_comp(&cp2, &cp2), &cp2);
+
         let id_a = amr_iden(&one);
         let cp2_a = amr_comp(&one, &one, &one, &id_a, &id_a);
         let cp4_a = amr_comp(&one, &one, &one, &cp2_a, &cp2_a);
         let amr = amr_comp(&one, &one, &one, &cp4_a, &cp2_a);
+
         assert_program_roots(cmr, amr, cmr, roots::SHARED_GRANDCHILD);
     }
 
@@ -660,6 +666,7 @@ mod tests {
         let one_two = tmr_prod(&one, &two);
         let h = hex32(roots::HIDDEN_CMR);
         let (bit_l, bit_r) = (cmr_injl(&unit), cmr_injr(&unit));
+
         let cmr_l = cmr_comp(&cmr_pair(&bit_l, &bit_l), &cmr_case(&unit, &h));
         let ba_l = amr_injl(&one, &one, &one, &amr_unit(&one));
         let pl = amr_pair(&one, &two, &two, &ba_l, &ba_l);
@@ -681,14 +688,17 @@ mod tests {
         let t = tmr_prod(&word_tmr(8), &one);
         let tt = tmr_prod(&t, &t);
         let t_tt = tmr_prod(&t, &tt);
+
         let pr2 = cmr_pair(&cmr_iden(), &cmr_iden());
         let (cmr, imr) = (
             cmr_comp(&cmr_disconnect(&pr2), &unit),
             cmr_comp(&imr_disconnect(&pr2, &pr2), &unit),
         );
+
         let pr2_a = amr_pair(&t, &t, &t, &amr_iden(&t), &amr_iden(&t));
         let disc_a = amr_disconnect(&one, &t, &t, &tt, &pr2_a, &pr2_a);
         let amr = amr_comp(&one, &t_tt, &one, &disc_a, &amr_unit(&t_tt));
+
         assert_program_roots(cmr, amr, imr, roots::DISCONNECT);
     }
 
@@ -697,17 +707,20 @@ mod tests {
         let (one, two) = (tmr_unit(), word_tmr(0));
         let eq32 = hex32(roots::EQ32_CMR);
         let (verify, w32, w64) = (verify_jet(), word_tmr(5), word_tmr(6));
+
         let vh = hash_bytes(&[0xde, 0xad, 0xbe, 0xef]);
         let (wit, wit_i, wit_a) = (
             cmr_witness(),
             imr_witness(&vh, &w32),
             amr_witness(&one, &w32, &vh),
         );
+
         let cmr = cmr_comp(&cmr_comp(&cmr_pair(&wit, &wit), &eq32), &verify);
         let imr = cmr_comp(&cmr_comp(&cmr_pair(&wit_i, &wit_i), &eq32), &verify);
         let wp = amr_pair(&one, &w32, &w32, &wit_a, &wit_a);
         let equal = amr_comp(&one, &w64, &two, &wp, &eq32);
         let amr = amr_comp(&one, &two, &one, &equal, &verify);
+
         assert_program_roots(cmr, amr, imr, roots::SHARED_WITNESS);
     }
 
@@ -715,14 +728,17 @@ mod tests {
     fn in_place_constructors_match_pure_roots() {
         let (a, b, c) = (tmr_unit(), cmr_unit(), cmr_iden());
         let (l, r, mut out) = (tmr_sum(&a, &b), tmr_prod(&b, &c), [0u8; 32]);
+
         tmr_sum_into::<Native>(&a, &b, &mut out);
         assert_eq!(out, tmr_sum(&a, &b));
         tmr_prod_into::<Native>(&a, &b, &mut out);
         assert_eq!(out, tmr_prod(&a, &b));
+
         cmr_comp_into::<Native>(&l, &r, &mut out);
         assert_eq!(out, cmr_comp(&l, &r));
         cmr_injl_into::<Native>(&c, &mut out);
         assert_eq!(out, cmr_injl(&c));
+
         ihr_finalize_into::<Native>(&a, &b, &c, &mut out);
         assert_eq!(out, ihr_finalize(&a, &b, &c));
         amr_comp_into::<Native>(&a, &b, &c, &l, &r, &mut out);

@@ -1,7 +1,6 @@
 //! Bitcoin transaction commitments and jets in wire chapter order.
 //! The first 368 IDs inherit Core execution, commitments and costs.
 
-pub use super::catalog::bitcoin::*;
 use super::catalog::{self, Extension, in_group};
 use super::tx::{
     self, BaseInputView, Hash, HeaderView, TapCache, TapView, ctx8_append_bytes as append, finish,
@@ -14,6 +13,8 @@ use super::{
 };
 use crate::node::{Node, NodeError, NodeRoots};
 use crate::types::TyEntry;
+
+pub use super::catalog::bitcoin::*;
 
 // Each midstate commits to two copies of the BIP340 tag digest.
 const TAPLEAF_MIDSTATE: [u32; 8] = [
@@ -170,6 +171,7 @@ fn hash_inputs(rows: &[BitcoinInputView]) -> Inputs {
     let mut values = stream();
     let mut total = 0u64;
     let mut is_final = true;
+
     let mut i = 0;
     while i < rows.len() {
         let row = rows[i];
@@ -186,6 +188,7 @@ fn hash_inputs(rows: &[BitcoinInputView]) -> Inputs {
         }
         i += 1;
     }
+
     Inputs {
         outpoints: finish(points),
         sequences: finish(sequences),
@@ -202,6 +205,7 @@ fn hash_outputs(rows: &[BitcoinOutputView]) -> (Hash, Hash, u64) {
     let mut scripts = stream();
     let mut values = stream();
     let mut total = 0u64;
+
     let mut i = 0;
     while i < rows.len() {
         let row = rows[i];
@@ -210,6 +214,7 @@ fn hash_outputs(rows: &[BitcoinOutputView]) -> (Hash, Hash, u64) {
         total = total.wrapping_add(row.value);
         i += 1;
     }
+
     (finish(scripts), finish(values), total)
 }
 
@@ -220,12 +225,14 @@ pub fn prepare_bitcoin_cache<'a>(tx: &BitcoinTxView<'a>) -> BitcoinCache<'a> {
     let inputs_hash = tx::triple(&ins.outpoints, &ins.sequences, &ins.annexes);
     let input_utxos_hash = tx::pair(&ins.values, &ins.scripts);
     let outputs_hash = tx::pair(&values, &scripts);
+
     let mut ctx = stream();
     append(&mut ctx, &tx.header.version.to_be_bytes());
     append(&mut ctx, &tx.header.lock_time.to_be_bytes());
     append(&mut ctx, &inputs_hash);
     append(&mut ctx, &outputs_hash);
     append(&mut ctx, &input_utxos_hash);
+
     BitcoinCache {
         tx: *tx,
         input_outpoints_hash: ins.outpoints,
@@ -250,6 +257,7 @@ pub fn prepare_bitcoin_cache<'a>(tx: &BitcoinTxView<'a>) -> BitcoinCache<'a> {
 fn same_input(x: &BitcoinInputView, y: &BitcoinInputView) -> bool {
     let a = x.base;
     let b = y.base;
+
     x.value == y.value
         && a.vout == b.vout
         && a.sequence == b.sequence
@@ -264,6 +272,7 @@ fn same_inputs(a: &[BitcoinInputView], b: &[BitcoinInputView]) -> bool {
     if a.len() != b.len() {
         return false;
     }
+
     let mut i = 0;
     while i < a.len() {
         if i >= b.len() || !same_input(&a[i], &b[i]) {
@@ -271,6 +280,7 @@ fn same_inputs(a: &[BitcoinInputView], b: &[BitcoinInputView]) -> bool {
         }
         i += 1;
     }
+
     true
 }
 
@@ -278,6 +288,7 @@ fn same_outputs(a: &[BitcoinOutputView], b: &[BitcoinOutputView]) -> bool {
     if a.len() != b.len() {
         return false;
     }
+
     let mut i = 0;
     while i < a.len() {
         if i >= b.len()
@@ -288,6 +299,7 @@ fn same_outputs(a: &[BitcoinOutputView], b: &[BitcoinOutputView]) -> bool {
         }
         i += 1;
     }
+
     true
 }
 
@@ -308,6 +320,7 @@ pub fn prepare_bitcoin_run<'a>(
     {
         return Err(JetError::Failed);
     }
+
     cache.run(tap, ix)
 }
 
@@ -321,11 +334,13 @@ impl<'a> BitcoinCache<'a> {
         {
             return Err(JetError::Failed);
         }
+
         let tap_cache = tx::compute_tap_cache(tap, &TAPLEAF_MIDSTATE);
         let mut ctx = stream();
         append(&mut ctx, &self.tx_hash);
         append(&mut ctx, &tap_cache.tap_env_hash);
         append(&mut ctx, &ix.to_be_bytes());
+
         Ok(BitcoinRun {
             cache: self,
             tap: *tap,
@@ -362,6 +377,7 @@ fn relative(version: u32, sequence: u32, duration: bool) -> u32 {
 
 fn write_input(id: u32, cells: &mut [u8], w: u32, row: &BitcoinInputView) -> Result<(), JetError> {
     let b = row.base;
+
     match id {
         JET_INPUT_HASH => write_hash(cells, w, &input_hash(&b)),
         JET_INPUT_UTXO_HASH => write_hash(cells, w, &output_hash(row.value, &b.spent_script_hash)),
@@ -385,11 +401,13 @@ fn write_input(id: u32, cells: &mut [u8], w: u32, row: &BitcoinInputView) -> Res
 fn indexed(id: u32, cells: &mut [u8], w: u32, run: &BitcoinRun, i: usize) -> Result<(), JetError> {
     let tx = run.cache.tx;
     let p = w.wrapping_add(1);
+
     match id {
         JET_TAPPATH => {
             if i >= run.tap.path.len() {
                 return write_bit(cells, w, 0);
             }
+
             checked!(write_bit(cells, w, 1));
             write_hash(cells, p, &run.tap.path[i])
         }
@@ -397,6 +415,7 @@ fn indexed(id: u32, cells: &mut [u8], w: u32, run: &BitcoinRun, i: usize) -> Res
             if i >= tx.outputs.len() {
                 return write_bit(cells, w, 0);
             }
+
             let o = tx.outputs[i];
             checked!(write_bit(cells, w, 1));
             match id {
@@ -409,6 +428,7 @@ fn indexed(id: u32, cells: &mut [u8], w: u32, run: &BitcoinRun, i: usize) -> Res
             if i >= tx.inputs.len() {
                 return write_bit(cells, w, 0);
             }
+
             checked!(write_bit(cells, w, 1));
             write_input(id, cells, p, &tx.inputs[i])
         }
@@ -417,6 +437,7 @@ fn indexed(id: u32, cells: &mut [u8], w: u32, run: &BitcoinRun, i: usize) -> Res
 
 fn cached_hash(id: u32, run: &BitcoinRun) -> Result<Hash, JetError> {
     let c = run.cache;
+
     Ok(match id {
         JET_SIG_ALL_HASH => run.sig_all_hash,
         JET_TX_HASH => c.tx_hash,
@@ -446,6 +467,7 @@ fn tap_builder(id: u32, cells: &[u8], r: u32) -> Result<Hash, JetError> {
     if id == JET_BUILD_TAPLEAF_SIMPLICITY {
         return Ok(tx::build_tapleaf_simplicity(&TAPLEAF_MIDSTATE, &a));
     }
+
     let b = checked!(h: read_hash(cells, r.wrapping_add(256)));
     if id == JET_BUILD_TAPBRANCH {
         Ok(tx::build_tapbranch(&TAPBRANCH_MIDSTATE, &a, &b))
@@ -462,6 +484,7 @@ fn scalar(id: u32, cells: &mut [u8], w: u32, x: u32, run: &BitcoinRun) -> Result
     if i >= c.tx.inputs.len() {
         return Err(JetError::Failed);
     }
+
     let seq = c.tx.inputs[i].base.sequence;
     match id {
         JET_CHECK_LOCK_HEIGHT => tx::check_lock_height(x, lock, c.tx_is_final),
@@ -500,10 +523,12 @@ fn execute(
     if id == JET_ANNEX_HASH {
         return tx::annex_hash(cells, r, w);
     }
+
     if in_group(id, JET_BUILD_TAPLEAF_SIMPLICITY, JET_BUILD_TAPTWEAK) {
         let h = checked!(h: tap_builder(id, cells, r));
         return write_hash(cells, w, &h);
     }
+
     if in_group(id, JET_CHECK_LOCK_HEIGHT, JET_CHECK_LOCK_DURATION) {
         let x = checked!(x: read_uint(cells, r, d.input));
         return scalar(id, cells, w, x as u32, run);
@@ -517,6 +542,7 @@ fn execute(
     {
         return scalar(id, cells, w, 0, run);
     }
+
     if d.input != 0 {
         let x = checked!(x: read_uint(cells, r, d.input));
         indexed(id, cells, w, run, x as usize)
@@ -582,10 +608,12 @@ pub fn exec_bitcoin_jet(
     if id < core::CORE_JET_COUNT as u32 {
         return core::exec_core_jet(id, cells, r, w);
     }
+
     let d = checked!(d: extension(id));
     if !range_fits(cells.len(), r, d.input) || !range_fits(cells.len(), w, d.output) {
         return Err(JetError::OutOfBounds);
     }
+
     checked!(execute(id, d, cells, r, w, run));
     Ok(d.output)
 }

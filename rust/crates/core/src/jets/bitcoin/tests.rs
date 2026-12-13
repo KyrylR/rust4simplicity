@@ -59,8 +59,10 @@ fn transaction_taproot_and_signature_commitments() {
     let outs = [out(25_000, &[0x6a]), out(34_000, &[0x6a; 2])];
     let tx = view(&ins, &outs);
     let path = [bytes(0x70), bytes(0x90)];
+
     let cache = prepare_bitcoin_cache(&tx);
     let run = prepare_bitcoin_run(&tx, &cache, &tap(&path), 1).unwrap();
+
     for (id, digest) in [
         (
             JET_TX_HASH,
@@ -92,6 +94,7 @@ fn run_rejects_invalid_paths_indices_and_mismatched_transactions() {
     let tx = view(&inputs, &outputs);
     let cache = prepare_bitcoin_cache(&tx);
     let failed = Some(JetError::Failed);
+
     assert_eq!(cache.run(&tap(&[]), 3).err(), failed);
     assert_eq!(cache.run(&tap(&[[0; 32]; 129]), 0).err(), failed);
 
@@ -101,6 +104,7 @@ fn run_rejects_invalid_paths_indices_and_mismatched_transactions() {
     changed_outputs[0].script_hash[31] ^= 1;
     let mut changed_header = tx;
     changed_header.header.txid[31] ^= 1;
+
     for changed in [
         changed_header,
         view(&inputs[..2], &outputs),
@@ -119,7 +123,9 @@ fn run_rejects_invalid_paths_indices_and_mismatched_transactions() {
 fn empty_transaction_is_final_with_no_spendable_inputs() {
     let mut empty = view(&[], &[]);
     (empty.header.version, empty.header.lock_time) = (0, 0);
+
     let zero = prepare_bitcoin_cache(&empty);
+
     assert!(zero.tx_is_final);
     assert_eq!(zero.run(&tap(&[]), 0).err(), Some(JetError::Failed));
     assert_eq!(
@@ -139,7 +145,9 @@ fn totals_wrap_and_relative_locks_use_the_current_input() {
         value: 2,
         script_hash: [0; 32],
     }];
+
     let cache = prepare_bitcoin_cache(&view(&ins, &outs));
+
     assert_eq!((cache.total_input_value, cache.fee), (1, u64::MAX));
     for (ix, dist, dur) in [(0, 1, 0), (1, 9, 0), (2, 0, 7)] {
         let run = cache.run(&tap(&[]), ix).unwrap();
@@ -161,14 +169,17 @@ fn annex_lookup_writes_only_present_payloads() {
     };
     let cache = prepare_bitcoin_cache(&view(&inputs, &[]));
     let run = cache.run(&tap(&[]), 0).unwrap();
+
     for (index, tags) in [(0, &[1, 0][..]), (1, &[1, 1]), (3, &[0])] {
         let mut cells = [0xa5; 35];
         write_u32(&mut cells, 5, index).unwrap();
         let before = cells;
+
         assert_eq!(
             exec_bitcoin_jet(JET_INPUT_ANNEX_HASH, &mut cells, 5, 7, &run),
             Ok(258)
         );
+
         let payload = 7 + tags.len() as u32;
         assert_eq!(cells_of(&cells, 7, payload), tags);
         let end = match index {
@@ -203,8 +214,10 @@ fn tweak_rejects_noncanonical_scalars_and_infinity() {
     let generator = hash(GX);
     let mut order = hash(ORDER);
     let failed = Err(JetError::Failed);
+
     assert_eq!(tweak_add(&generator, &[0; 32]), Ok(generator));
     assert_eq!(tweak_add(&generator, &order), failed);
+
     // Adding (n - 1)G to G cancels the generator.
     order[31] -= 1;
     assert_eq!(tweak_add(&generator, &order), failed);
@@ -216,10 +229,11 @@ fn tweak_rejects_noncanonical_scalars_and_infinity() {
 
 #[test]
 fn overlapping_ctx8_extensions_reject_overflow_atomically() {
+    const LIMIT: u64 = 1 << 61;
     let ins = [input(0, 1, 2, 3)];
     let cache = prepare_bitcoin_cache(&view(&ins, &[]));
     let run = cache.run(&tap(&[]), 0).unwrap();
-    const LIMIT: u64 = 1 << 61;
+
     for (id, len) in [
         (JET_ANNEX_HASH, 1),
         (JET_ANNEX_HASH, 33),
@@ -233,7 +247,9 @@ fn overlapping_ctx8_extensions_reject_overflow_atomically() {
                 write_ctx8(&mut cells, 5, &ctx).unwrap();
                 write_bit(&mut cells, 5 + 830, u8::from(len == 33)).unwrap();
                 let before = cells;
+
                 let result = exec_bitcoin_jet(id, &mut cells, 5, 7, &run);
+
                 if ctx.bytes + len < LIMIT {
                     assert_eq!(result, Ok(830));
                     assert_eq!(read_ctx8(&cells, 7).unwrap().bytes, LIMIT - 1);
@@ -253,13 +269,16 @@ fn bitcoin_codes_catalog_and_vm() {
         encode_bitcoin_jet_code,
         decode_bitcoin_jet_code,
     );
+
     let ins = [input(1, 0, 0, 1)];
     let cache = prepare_bitcoin_cache(&view(&ins, &[]));
     let run = cache.run(&tap(&[]), 0).unwrap();
     let env = NetEnv::Bitcoin(&run);
+
     for id in 0..BITCOIN_JET_COUNT as u32 {
         check_jet_vm(env, id);
     }
+
     let root = redeem_tracked(env, &[0xaf, 0x80, 0x40], &[0x80], 3, 346);
     assert_eq!(
         root.cmr,

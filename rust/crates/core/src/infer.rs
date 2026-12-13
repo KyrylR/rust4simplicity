@@ -13,14 +13,23 @@
 )]
 
 use crate::codec::{self, BitReader, BitWriter, CodecError, WireNode};
-use crate::jets::{
-    bitcoin::{self, BITCOIN_JET_CMRS, BITCOIN_JET_COUNT, node_push_bitcoin_jet},
-    catalog::{DESCS, SHAPES, TyShape},
-    core::node_push_core_jet,
-    elements::{self, ELEMENTS_JET_CMRS, ELEMENTS_JET_COUNT, node_push_elements_jet},
-};
+use crate::jets::bitcoin::{self, BITCOIN_JET_CMRS, BITCOIN_JET_COUNT, node_push_bitcoin_jet};
+use crate::jets::catalog::{DESCS, SHAPES, TyShape};
+use crate::jets::core::node_push_core_jet;
+use crate::jets::elements::{self, ELEMENTS_JET_CMRS, ELEMENTS_JET_COUNT, node_push_elements_jet};
 use crate::node::*;
 use crate::types::*;
+
+/// Fixed prefix for Unit, words, buffers and catalog shapes.
+pub const PREDEFINED: u32 = 141;
+
+const FREE: u32 = 3;
+const WHITE: u32 = u32::MAX;
+const GRAY: u32 = u32::MAX - 1;
+const SHAPE_BASE: u32 = 51;
+// A binary Patricia tree indexes triples of `(kind, left, right)`.
+// Type IDs fit in 31 bits, leaving the high bit to distinguish leaves from branches.
+const LEAF: u32 = 1 << 31;
 
 #[derive(Clone, Copy)]
 #[cfg_attr(not(hax), derive(Debug, PartialEq, Eq))]
@@ -36,13 +45,6 @@ pub enum InferError {
     Node(NodeError),
 }
 
-const FREE: u32 = 3;
-const WHITE: u32 = u32::MAX;
-const GRAY: u32 = u32::MAX - 1;
-const SHAPE_BASE: u32 = 51;
-/// Fixed prefix for Unit, words, buffers and catalog shapes.
-pub const PREDEFINED: u32 = 141;
-
 /// One type variable.
 /// Freezing changes `mark` from white to gray and then to the canonical type ID.
 #[derive(Clone, Copy)]
@@ -55,6 +57,22 @@ pub struct Var {
     mark: u32,
 }
 
+#[derive(Clone, Copy)]
+pub struct Branch {
+    bit: u32,
+    zero: u32,
+    one: u32,
+}
+
+#[derive(Clone, Copy)]
+#[cfg_attr(not(hax), derive(Debug, PartialEq, Eq))]
+pub struct Lengths {
+    pub wire: u32,
+    pub types: usize,
+    pub nodes: usize,
+    pub witness_bits: u32,
+}
+
 pub const EMPTY_VAR: Var = Var {
     parent: 0,
     rank: 0,
@@ -62,6 +80,12 @@ pub const EMPTY_VAR: Var = Var {
     a: 0,
     b: 0,
     mark: WHITE,
+};
+
+pub const EMPTY_BRANCH: Branch = Branch {
+    bit: 0,
+    zero: 0,
+    one: 0,
 };
 
 fn get(vars: &[Var], i: u32) -> Var {
@@ -141,6 +165,7 @@ fn seed(vars: &mut [Var]) {
         let half = i.wrapping_sub(1);
         init(vars, i, TY_PROD, half, half);
     }
+
     init(vars, 33, TY_SUM, 0, 4);
     let mut n = 8u32;
     while n > 0 {
@@ -152,6 +177,7 @@ fn seed(vars: &mut [Var]) {
         init(vars, buf, TY_PROD, opt, tail);
     }
     init(vars, 50, TY_PROD, 7, 9);
+
     let mut rem = SHAPES.len() as u32;
     while rem > 0 {
         rem -= 1;
@@ -175,6 +201,7 @@ fn find(vars: &mut [Var], mut x: u32) -> u32 {
         set(vars, x, v);
         x = v.parent;
     }
+
     x
 }
 
@@ -182,6 +209,7 @@ fn link(vars: &mut [Var], mut winner: Var, mut loser: Var) {
     let old = loser.parent;
     loser.parent = winner.parent;
     set(vars, old, loser);
+
     if winner.rank == loser.rank {
         winner.rank = winner.rank.wrapping_add(1);
     }
@@ -190,6 +218,7 @@ fn link(vars: &mut [Var], mut winner: Var, mut loser: Var) {
         winner.a = loser.a;
         winner.b = loser.b;
     }
+
     set(vars, winner.parent, winner);
 }
 
@@ -213,10 +242,12 @@ fn merge(
     } else {
         Var { kind, a: y, b, ..l }
     };
+
     let bound = l.kind != FREE && r.kind != FREE;
     if bound && l.kind != r.kind {
         return Err(InferError::Mismatch);
     }
+
     if kind == FREE {
         if l.rank < r.rank {
             link(vars, r, l);
@@ -226,6 +257,7 @@ fn merge(
     } else if l.kind == FREE {
         set(vars, i, r);
     }
+
     if bound && l.kind != TY_UNIT {
         Ok(Some((l, r)))
     } else {
@@ -246,6 +278,7 @@ fn equation(
     let mut steps = (vars.len() as u32).wrapping_mul(2).wrapping_add(3);
     let mut sp = 0u32;
     let mut result = Err(InferError::Workspace);
+
     while steps > 0 {
         steps -= 1;
         let eq = merge(vars, x, y, kind, b);
@@ -281,6 +314,7 @@ fn equation(
             }
         }
     }
+
     result
 }
 
@@ -288,6 +322,7 @@ fn equation(
 fn src(i: u32) -> u32 {
     PREDEFINED.wrapping_add(i.wrapping_mul(6))
 }
+
 fn tgt(i: u32) -> u32 {
     src(i).wrapping_add(1)
 }
@@ -301,6 +336,7 @@ fn bind_shape(vars: &mut [Var], dst: u32, a: u32, shape: u16) {
     let point = SHAPE_BASE.wrapping_add(82);
     let opt_hash = SHAPE_BASE.wrapping_add(75);
     let ctx = SHAPE_BASE.wrapping_add(63);
+
     match shape {
         90 => init(vars, dst, TY_PROD, 9, 6), // Outpoint = 2^256 * 2^32
         91 => {
@@ -378,6 +414,7 @@ fn extension(
         codec::Profile::Bitcoin => bitcoin::extension(id),
         codec::Profile::Elements => elements::extension(id),
     };
+
     match row {
         Ok(d) => Ok(d),
         Err(_) => Err(InferError::Program(CodecError::Jet)),
@@ -404,11 +441,13 @@ fn constrain(
     let lt = tgt(l);
     let rs = src(r);
     let rt = tgt(r);
+
     macro_rules! require {
         ($x:expr,$y:expr,$kind:expr,$b:expr) => {
             checked!(equation(vars, work, $x, $y, $kind, $b));
         };
     }
+
     match n.tag {
         codec::IDEN => {
             init(vars, s, FREE, 0, 0);
@@ -479,12 +518,14 @@ fn constrain(
             if l as usize >= wire.len() || r as usize >= wire.len() {
                 return Err(InferError::Workspace);
             }
+
             init(vars, a, FREE, 0, 0);
             init(vars, b, FREE, 0, 0);
             init(vars, c, FREE, 0, 0);
             init(vars, ab, TY_SUM, a, b);
             init(vars, s, TY_PROD, ab, c);
             init(vars, t, FREE, 0, 0);
+
             if wire[l as usize].tag != codec::HIDDEN {
                 require!(ls, a, TY_PROD, c);
                 require!(lt, t, FREE, 0);
@@ -496,23 +537,9 @@ fn constrain(
         }
         _ => return Err(InferError::Program(CodecError::Reserved)),
     }
+
     Ok(())
 }
-
-// A binary Patricia tree indexes triples of `(kind, left, right)`.
-// Type IDs fit in 31 bits, leaving the high bit to distinguish leaves from branches.
-const LEAF: u32 = 1 << 31;
-#[derive(Clone, Copy)]
-pub struct Branch {
-    bit: u32,
-    zero: u32,
-    one: u32,
-}
-pub const EMPTY_BRANCH: Branch = Branch {
-    bit: 0,
-    zero: 0,
-    one: 0,
-};
 
 fn key_bit(kind: u32, a: u32, b: u32, bit: u32) -> u32 {
     if bit == 64 {
@@ -545,6 +572,7 @@ fn descend(tree: &[Branch], root: u32, kind: u32, a: u32, b: u32, stop: u32) -> 
             node.one
         };
     }
+
     (parent, edge)
 }
 
@@ -576,6 +604,7 @@ fn intern(
             return Ok(idx);
         }
     }
+
     add_row(tys, tmrs, len, tree, root, kind, a, b, bit)
 }
 
@@ -597,6 +626,7 @@ fn add_row(
         ty_push_prod(tys, tmrs, len, a, b)
     };
     let id = checked!(id: new, InferError::Type);
+
     if id == 1 {
         *root = LEAF | id;
     } else {
@@ -611,6 +641,7 @@ fn add_row(
             (old, LEAF | id)
         };
         tree[k as usize] = Branch { bit, zero, one };
+
         if p == LEAF {
             *root = k;
         } else if (p as usize) < tree.len() {
@@ -623,6 +654,7 @@ fn add_row(
             tree[p as usize] = link;
         }
     }
+
     Ok(id)
 }
 
@@ -640,11 +672,13 @@ fn visit(
     if v.mark < GRAY {
         return Ok(WHITE);
     }
+
     if v.kind == FREE || v.kind == TY_UNIT {
         v.mark = 0;
     } else {
         v.mark = GRAY;
         set(vars, x, v);
+
         let l = find(vars, v.a);
         let r = find(vars, v.b);
         let a = get(vars, l).mark;
@@ -658,8 +692,10 @@ fn visit(
         if b == WHITE {
             return Ok(r);
         }
+
         v.mark = checked!(id: intern(tys, tmrs, len, tree, root, v.kind, a, b));
     }
+
     set(vars, x, v);
     Ok(WHITE)
 }
@@ -679,10 +715,12 @@ fn freeze(
     if work.is_empty() {
         return Err(InferError::Workspace);
     }
+
     work[0] = find(vars, start);
     let mut sp = 1u32;
     let mut steps = (vars.len() as u32).wrapping_mul(3).wrapping_add(1);
     let mut status = Err(InferError::Workspace);
+
     while steps > 0 {
         steps -= 1;
         let top = sp.wrapping_sub(1) as usize;
@@ -715,6 +753,7 @@ fn freeze(
             }
         }
     }
+
     status
 }
 
@@ -764,6 +803,7 @@ pub fn infer_types_for(
         return Err(InferError::Workspace);
     }
     checked!(codec::canonical(wire, count, work), InferError::Program);
+
     seed(vars);
     let mut left = count;
     let mut status = Ok(());
@@ -785,6 +825,7 @@ pub fn infer_types_for(
         }
     }
     checked!(status);
+
     let mut len = 0;
     checked!(_: ty_push_unit(tys, tmrs, &mut len), InferError::Type);
     let mut root = LEAF;
@@ -800,6 +841,7 @@ pub fn infer_types_for(
         }
     }
     checked!(status);
+
     Ok(len)
 }
 
@@ -808,6 +850,7 @@ pub fn arrow(vars: &[Var], i: u32) -> Result<(u32, u32), InferError> {
     if i >= codec::DAG_LEN_MAX || tgt(i) as usize >= vars.len() {
         return Err(InferError::Workspace);
     }
+
     let s = get(vars, src(i)).mark;
     let t = get(vars, tgt(i)).mark;
     if s >= GRAY || t >= GRAY {
@@ -848,11 +891,13 @@ fn append(
 ) -> Result<u32, InferError> {
     let l = live(map, n.left);
     let j = live(map, n.right);
+
     macro_rules! push {
         ($f:ident, $($arg:expr),*) => {
             $f(tys, tmrs, len, nodes, roots, used, $($arg),*)
         };
     }
+
     let result = match n.tag {
         codec::IDEN => push!(node_push_iden, s),
         codec::UNIT => push!(node_push_unit, s, t),
@@ -912,19 +957,11 @@ fn append(
         }
         _ => return Err(InferError::Program(CodecError::Reserved)),
     };
+
     match result {
         Ok(id) => Ok(id),
         Err(e) => Err(InferError::Node(e)),
     }
-}
-
-#[derive(Clone, Copy)]
-#[cfg_attr(not(hax), derive(Debug, PartialEq, Eq))]
-pub struct Lengths {
-    pub wire: u32,
-    pub types: usize,
-    pub nodes: usize,
-    pub witness_bits: u32,
 }
 
 /// Write one identity per wire record in the decoded prefix.
@@ -939,6 +976,7 @@ pub fn collect_wire_identities_into(
 ) -> Result<(), InferError> {
     let mut left = count as usize;
     let mut status = Ok(());
+
     while left > 0 {
         left -= 1;
         if left >= wire.len() {
@@ -949,6 +987,7 @@ pub fn collect_wire_identities_into(
             status = Err(InferError::Workspace);
             break;
         }
+
         let n = wire[left];
         identities[left] = if n.tag == codec::HIDDEN {
             let j = n.left as usize;
@@ -970,6 +1009,7 @@ pub fn collect_wire_identities_into(
             roots[j].ihr
         };
     }
+
     status
 }
 
@@ -991,6 +1031,7 @@ fn radix_pass(
             ends[k] = ends[k].wrapping_add(1);
         }
     }
+
     let mut buckets = 256u32;
     let mut sum = 0u32;
     while buckets > 0 {
@@ -999,6 +1040,7 @@ fn radix_pass(
         sum = sum.wrapping_add(ends[k]);
         ends[k] = sum;
     }
+
     let mut rest = identities.len();
     let mut status = Ok(());
     while rest > 0 {
@@ -1021,6 +1063,7 @@ fn radix_pass(
         }
         output[pos as usize] = i as u32;
     }
+
     status
 }
 
@@ -1035,6 +1078,7 @@ pub fn check_maximal_sharing_into(
     if identities.len() > codec::DAG_LEN_MAX as usize {
         return Err(InferError::Program(CodecError::Range));
     }
+
     let mut left = identities.len();
     let mut status = Ok(());
     while left > 0 {
@@ -1046,6 +1090,7 @@ pub fn check_maximal_sharing_into(
         order_a[left] = left as u32;
     }
     checked!(status);
+
     let mut pairs = 16u32;
     while pairs > 0 {
         pairs -= 1;
@@ -1060,6 +1105,7 @@ pub fn check_maximal_sharing_into(
         }
     }
     checked!(status);
+
     let mut rest = identities.len();
     let mut previous = None;
     while rest > 0 {
@@ -1082,6 +1128,7 @@ pub fn check_maximal_sharing_into(
         }
         previous = Some(current);
     }
+
     status
 }
 
@@ -1101,10 +1148,12 @@ fn check_wire_sharing(
     if n > work.len() {
         return Err(InferError::Workspace);
     }
+
     let (identities, _) = scratch.split_at_mut(n);
     checked!(collect_wire_identities_into(
         wire, count, hidden, map, roots, identities
     ));
+
     let (a, b) = work.split_at_mut(n);
     check_maximal_sharing_into(identities, a, b)
 }
@@ -1143,6 +1192,7 @@ pub fn infer_and_build_arena(
         wire, count, hidden, program, compact, mode, network_cmrs,
         vars, work, tree, map, tys, tmrs, nodes, roots, witness_bits,
     ));
+
     if let codec::Mode::Redeem = mode {
         if sizes.types > tmrs.len() {
             return Err(InferError::Workspace);
@@ -1152,6 +1202,7 @@ pub fn infer_and_build_arena(
             wire, count, hidden, map, roots, scratch, work
         ));
     }
+
     Ok(sizes)
 }
 
@@ -1187,6 +1238,7 @@ pub(crate) fn assemble(
     if !valid_catalog(network_cmrs) {
         return Err(InferError::Program(CodecError::Jet));
     }
+
     // The trusted catalog fixes both the extension arrows and the roots.
     let profile = match_tag! { network_cmrs.len();
         ELEMENTS_JET_COUNT => codec::Profile::Elements,
@@ -1194,12 +1246,14 @@ pub(crate) fn assemble(
         _ => codec::Profile::Core(false),
     };
     let len = checked!(n: infer_types_for(profile, wire, count, vars, work, tree, tys, tmrs));
+
     if let codec::Mode::Redeem = mode {
         let root = count.wrapping_sub(1);
         if get(vars, src(root)).mark != 0 || get(vars, tgt(root)).mark != 0 {
             return Err(InferError::NotProgram);
         }
     }
+
     let mut used = 0;
     let mut r = BitReader::new(0);
     let mut w = BitWriter::new(0);
@@ -1212,6 +1266,7 @@ pub(crate) fn assemble(
             status = Err(InferError::Workspace);
             break;
         }
+
         let n = wire[i as usize];
         if n.tag == codec::HIDDEN {
             map[i as usize] = u32::MAX;
@@ -1251,8 +1306,10 @@ pub(crate) fn assemble(
             }
         }
     }
+
     checked!(status);
     checked!(r.close(compact), InferError::Witness);
+
     Ok(Lengths {
         wire: count,
         types: len,
@@ -1273,6 +1330,7 @@ pub(crate) fn decode_for_assembly(
     if !leading_zero && !network_cmrs.is_empty() {
         return Err(CodecError::Jet);
     }
+
     codec::decode_wire_dag(program, mode, leading_zero, wire, hidden, map)
 }
 
@@ -1301,6 +1359,7 @@ pub fn decode_and_build_arena(
         decode_for_assembly(program, mode, leading_zero, network_cmrs, wire, hidden, map,),
         InferError::Program
     );
+
     infer_and_build_arena(
         wire,
         count,
@@ -1344,6 +1403,7 @@ pub fn assemble_bitcoin_program_into(
         codec::decode_profile(program, mode, codec::Profile::Bitcoin, wire, hidden, map,),
         InferError::Program
     );
+
     infer_and_build_arena(
         wire,
         count,
@@ -1387,6 +1447,7 @@ pub fn assemble_elements_program_into(
         codec::decode_profile(program, mode, codec::Profile::Elements, wire, hidden, map,),
         InferError::Program
     );
+
     infer_and_build_arena(
         wire,
         count,
@@ -1420,6 +1481,8 @@ mod tests {
         Arena, Scratch, hex32, record_count, roots, try_push, wire_node as node,
     };
 
+    const VERIFY_WITNESS: [u8; 3] = [0xaf, 0x80, 0x80];
+
     fn encode_hidden(wire: &[WireNode], hidden: [u8; 32]) -> Vec<u8> {
         let (mut out, mut st) = (vec![0; wire.len() * 40], vec![0; wire.len()]);
         let bits = encode_wire_dag(
@@ -1432,6 +1495,7 @@ mod tests {
             &mut out,
         )
         .unwrap();
+
         out.truncate(bits.div_ceil(8) as usize);
         out
     }
@@ -1444,6 +1508,7 @@ mod tests {
         let n = record_count(p);
         let mut scratch = Scratch::new(n);
         let (a, bits, _) = scratch.build(Profile::Core(false), p, wit, mode)?;
+
         let Scratch {
             wire,
             mut hidden,
@@ -1460,25 +1525,39 @@ mod tests {
             let n = a.nodes[id as usize];
             assert_eq!(arrow(&vars, i as u32), Ok((n.src_ty, n.tgt_ty)));
         }
+
         let mut out = vec![0xff; p.len()];
         encode_wire_dag(&wire, &hidden, p, mode, false, &mut work, &mut out).unwrap();
         assert_eq!(out, p);
+
         let mut check = vec![EMPTY_WIRE; n];
         decode_wire_dag(&out, mode, false, &mut check, &mut hidden, &mut work).unwrap();
         assert_eq!(check, wire);
+
         Ok((a, bits))
     }
 
     fn run(p: &[u8], wit: &[u8], expected: Result<Vec<u8>, ExecError>) -> NodeRoots {
         let (a, bits) = build(p, wit, Redeem).unwrap();
         let root = (a.node_len - 1) as u32;
+
         assert_eq!(a.run(root, &[], &bits, p), expected);
         a.roots[root as usize]
+    }
+
+    fn witness_assertion() -> Vec<WireNode> {
+        vec![
+            node(WITNESS, 0, 0),
+            EMPTY_WIRE,
+            node(HIDDEN, 0, 0),
+            node(CASE, 1, 2),
+        ]
     }
 
     #[test]
     fn all_core_arrows() {
         assert_eq!(core::mem::size_of::<Node>(), 32);
+
         for id in 0..CORE_JET_COUNT as u32 {
             let (a, _) = build(&encode(&[node(JET, id, 0)]), &[], Expression).unwrap();
             assert_eq!(a.roots[0].cmr, CORE_JET_CMRS[id as usize]);
@@ -1497,6 +1576,7 @@ mod tests {
             a.prod(a.one, a.one),
         );
         let saved = (a.nodes[0], a.roots[0]);
+
         for (elements, id) in [
             (false, bitcoin::JET_CURRENT_PREV_OUTPOINT),
             (true, elements::JET_CURRENT_PREV_OUTPOINT),
@@ -1522,6 +1602,7 @@ mod tests {
     fn inference_rejects_recursive_and_incompatible_types() {
         let cycle = encode(&[node(IDEN, 0, 0), node(TAKE, 0, 0), node(COMP, 0, 1)]);
         let mismatch = encode(&[EMPTY_WIRE, node(JET, 0, 0), node(COMP, 0, 1)]);
+
         assert_eq!(build(&cycle, &[], Expression).err(), Some(Occurs));
         assert_eq!(build(&mismatch, &[], Expression).err(), Some(Mismatch));
     }
@@ -1530,6 +1611,7 @@ mod tests {
     fn product_expression_is_not_a_redeem_program() {
         let product = encode(&[EMPTY_WIRE, node(PAIR, 0, 0)]);
         assert_eq!(build(&product, &[], Redeem).err(), Some(NotProgram));
+
         let (a, _) = build(&product, &[], Expression).unwrap();
         assert_eq!(
             (a.ty_len, a.tys[1].bit_width, a.tys[1].tag),
@@ -1552,15 +1634,18 @@ mod tests {
             id[i] = 255;
         }
         let (mut a, mut b) = ([u32::MAX; 34], [u32::MAX; 34]);
+
         check_maximal_sharing_into(&ids, &mut a, &mut b).unwrap();
         assert_eq!(a[..33], (0..33).rev().collect::<Vec<_>>());
         assert_eq!((a[33], b[33]), (u32::MAX, u32::MAX));
+
         for (n, m) in [(32, 33), (33, 32)] {
             assert_eq!(
                 check_maximal_sharing_into(&ids, &mut a[..n], &mut b[..m]),
                 Err(Workspace)
             );
         }
+
         ids[32] = ids[0];
         assert_eq!(
             check_maximal_sharing_into(&ids, &mut a, &mut b),
@@ -1574,31 +1659,25 @@ mod tests {
         let dup = [0xa8, 0x40, 0x20];
         assert_eq!(build(&dup, &[], Redeem).err(), Some(SharingNotMaximal));
         assert!(build(&dup, &[], Expression).is_ok());
+
         run(&[0x88, 0], &[], Ok(vec![]));
     }
 
     #[test]
     fn equal_witness_values_require_sharing() {
         let p = [0xcd, 0xd2, 0x10, 0x14, 0xe0, 0x50, 0x50];
+
         for w in [0, 0xc0] {
             assert_eq!(build(&p, &[w], Redeem).err(), Some(SharingNotMaximal));
         }
         for w in [0x40, 0x80] {
             run(&p, &[w], Ok(vec![]));
         }
+
         assert_eq!(
             build(&p, &[1], Redeem).err(),
             Some(InferError::Witness(CodecError::Padding))
         );
-    }
-
-    fn witness_assertion() -> Vec<WireNode> {
-        vec![
-            node(WITNESS, 0, 0),
-            EMPTY_WIRE,
-            node(HIDDEN, 0, 0),
-            node(CASE, 1, 2),
-        ]
     }
 
     #[test]
@@ -1619,14 +1698,17 @@ mod tests {
         wire.push(node(COMP, 0, 3));
         let (a, _) = build(&encode(&wire), &[0], Redeem).unwrap();
         let mut unit = a.roots[1];
+
         for raw in [unit.cmr, unit.ihr] {
             run(&encode_hidden(&wire, raw), &[0], Ok(vec![]));
         }
+
         unit.ihr = crate::merkle::hidden_identity_hash(unit.cmr);
         let mut ids = [[0; 32]; 2];
         let hidden = [node(HIDDEN, 0, 0), EMPTY_WIRE];
         let map = [u32::MAX, 0];
         collect_wire_identities_into(&hidden, 2, &[unit.cmr], &map, &[unit], &mut ids).unwrap();
+
         assert_eq!(ids, [unit.ihr; 2]);
         assert_eq!(
             check_maximal_sharing_into(&ids, &mut [0; 2], &mut [0; 2]),
@@ -1634,15 +1716,14 @@ mod tests {
         );
     }
 
-    const VERIFY_WITNESS: [u8; 3] = [0xaf, 0x80, 0x80];
-
     #[test]
     fn verify_witness_changes_identity_but_keeps_the_commitment() {
         let good = run(&VERIFY_WITNESS, &[0x80], Ok(vec![]));
         let bad = run(&VERIFY_WITNESS, &[0], Err(ExecError::JetFailed));
+
         let cmr = hex32("a405416bcc7ae2c62534b27485020b29929a73a7e16ee63b512ed7b4655075fb");
-        assert_eq!(good.cmr, cmr);
         let ihr = hex32("b2a68215786d4fd350d9a1954f965914ed8e36d6e092036438f0cafe6e9ad635");
+        assert_eq!(good.cmr, cmr);
         assert_eq!(good.ihr, ihr);
         assert_eq!(good.cmr, bad.cmr);
         assert_ne!(good.imr, bad.imr);
@@ -1667,6 +1748,7 @@ mod tests {
             &[0xde, 0xad, 0xbe, 0xef],
             Ok(vec![]),
         );
+
         assert_eq!(shared.amr, hex32(roots::SHARED_WITNESS[1]));
     }
 
@@ -1674,6 +1756,7 @@ mod tests {
     fn redeem_disconnect_identity() {
         let disc = run(&[0xc9, 0x09, 0x20, 0x74, 0x90, 0x40], &[], Ok(vec![]));
         let ihr = hex32("85313720ee43ae0ee03f88b05e6d9e4494308c6897bdeb3e93b94559c3317484");
+
         assert_eq!(disc.ihr, ihr);
     }
 
@@ -1685,6 +1768,7 @@ mod tests {
     #[test]
     fn redeem_constant_word_through_verify() {
         let word = encode(&[node(WORD, 0, 0), node(JET, 0, 0), node(COMP, 0, 1)]);
+
         run(&word, &[], Ok(vec![]));
     }
 
@@ -1710,8 +1794,10 @@ mod tests {
     fn deep_products_of_units_need_no_witness_bits() {
         let mut wire = vec![EMPTY_WIRE];
         wire.extend((0..256).map(|i| node(PAIR, i, i)));
+
         let (a, _) = build(&encode(&wire), &[], Expression).unwrap();
         assert_eq!(a.ty_len, 257);
+
         let (mut r, mut w) = (BitReader::new(0), BitWriter::new(0));
         let h =
             hash_compact_value_and_materialize(&mut r, &[], &a.tys, 256, &mut [], &mut w, &mut []);
@@ -1726,6 +1812,7 @@ mod tests {
             node(INJR, 0, 0),
             node(PAIR, 1, 2),
         ]);
+
         let (a, _) = build(&p, &[], Expression).unwrap();
         assert_eq!((a.ty_len, a.nodes[1].tgt_ty), (3, a.nodes[2].tgt_ty));
     }

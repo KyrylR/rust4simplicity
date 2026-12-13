@@ -14,6 +14,9 @@ use super::{JetError, read_bit, read_bytes_64, read_u32s_8, write_bit, write_u32
 use crate::sha256;
 
 type Affine = (U, U);
+// Each signed digit pairs its magnitude with a negative flag.
+type Digit = (u16, bool);
+type Table = [Affine; 8];
 
 #[derive(Clone, Copy)]
 struct Jacobian(Affine, U);
@@ -33,6 +36,7 @@ fn decompress(odd: bool, x: U) -> Option<Affine> {
     let Some(y) = fe_square_root(add(cube(x), SEVEN)) else {
         return None;
     };
+
     Some((x, if fe_is_odd(y) == odd { y } else { neg(y) }))
 }
 
@@ -45,6 +49,7 @@ fn scale_xy((x, y): Affine, c: U) -> Affine {
     if equal(c, ONE) {
         return (x, y);
     }
+
     // Scale the two numerators by the square and cube, respectively.
     formula::scale!(x, y, c, sq, mul)
 }
@@ -61,8 +66,10 @@ fn double(Jacobian((x, y), z): Jacobian) -> Jacobian {
     if equal(z, ZERO) {
         return INFINITY;
     }
+
     // The integer `(p + 3) / 2` represents `3 / 2` in the field and avoids division in the tangent formula.
     const THREE_HALVES: U = formula::three_halves!();
+
     // Finite inputs with `y = 0` retain the computed X and Y coordinates.
     formula::double! {
         (x, y, z), THREE_HALVES;
@@ -76,6 +83,7 @@ fn double(Jacobian((x, y), z): Jacobian) -> Jacobian {
 fn add_ex(a: Jacobian, b: Jacobian) -> (U, Jacobian) {
     let Jacobian(left, z1) = a;
     let Jacobian(right, z2) = b;
+
     formula::add_ex! {
         // Cross-scaling gives both points the denominator `z1 * z2` without an inversion.
         z1, z2;
@@ -130,6 +138,7 @@ fn split_lambda(k: U) -> (U, U) {
         0x3db1562c, 0xd765cda8, 0x0774346d, 0x8a280ac5, 0xfffffffe, 0xffffffff, 0xffffffff,
         0xffffffff,
     ];
+
     let w = scalar_add(
         scalar_multiply(rounded_product(k, G1), MINUS_B1),
         scalar_multiply(rounded_product(k, G2), MINUS_B2),
@@ -137,16 +146,13 @@ fn split_lambda(k: U) -> (U, U) {
     (sub(k, scalar_multiply_lambda(w), N), w)
 }
 
-// Each signed digit pairs its magnitude with a negative flag.
-type Digit = (u16, bool);
-type Table = [Affine; 8];
-
 // Use width 5 for the variable point and 15 for each generator half.
 // Each nonzero digit consumes a whole window and position 128 absorbs the last carry.
 fn wnaf(k: U, generator: bool) -> [Digit; 129] {
     let negative = k[7] >> 31u32 != 0;
     let s = if negative { scalar_negate(k) } else { k };
     let radix = if generator { 32768u32 } else { 32u32 };
+
     let mut out = [(0, false); 129];
     let mut carry = 0u32;
     let mut i = 0usize;
@@ -165,6 +171,7 @@ fn wnaf(k: U, generator: bool) -> [Digit; 129] {
             i += if generator { 15 } else { 5 };
         }
     }
+
     out
 }
 
@@ -175,6 +182,7 @@ fn odd_multiples(a: Jacobian) -> (Table, U) {
     let mut q = Jacobian(scale_xy(a.0, c), a.1);
     let mut table = [q.0; 8];
     let mut ratios = [ZERO; 8];
+
     let mut i = 1;
     while i < 8 {
         let (ratio, next) = add_ex(q, Jacobian(d, ONE));
@@ -183,6 +191,7 @@ fn odd_multiples(a: Jacobian) -> (Table, U) {
         table[i] = q.0;
         i += 1;
     }
+
     let mut suffix = ONE;
     let mut j = 7;
     while j > 0 {
@@ -190,6 +199,7 @@ fn odd_multiples(a: Jacobian) -> (Table, U) {
         j -= 1;
         table[j] = scale_xy(table[j], suffix);
     }
+
     (table, mul(q.1, c))
 }
 
@@ -198,6 +208,7 @@ fn add_digit(r: Jacobian, (mag, negative): Digit, table: &Table, lambda: bool) -
     if mag == 0 || index >= 8 {
         return r;
     }
+
     let (x, y) = table[index];
     mixed_add(
         r,
@@ -214,6 +225,7 @@ fn add_generator(r: Jacobian, (mag, negative): Digit, base: Affine, z: U) -> Jac
     if mag == 0 {
         return r;
     }
+
     let mut q = INFINITY;
     let mut i = 14u32;
     while i > 0 {
@@ -223,6 +235,7 @@ fn add_generator(r: Jacobian, (mag, negative): Digit, base: Affine, z: U) -> Jac
             q = mixed_add(q, base);
         }
     }
+
     let xy = scale_xy(q.0, mul(fe_invert(q.1), z));
     mixed_add(r, if negative { negate(xy) } else { xy })
 }
@@ -249,6 +262,7 @@ fn ecmult(k: U, a: Jacobian, g: U) -> Jacobian {
             0x662a9f2d,
         ],
     );
+
     let k = scalar_normalize(k);
     let g = scalar_normalize(g);
     let ((table, z), (v, w)) = if equal(k, ZERO) || equal(a.1, ZERO) {
@@ -256,10 +270,12 @@ fn ecmult(k: U, a: Jacobian, g: U) -> Jacobian {
     } else {
         (odd_multiples(a), split_lambda(k))
     };
+
     let da = wnaf(v, false);
     let db = wnaf(w, false);
     let dg = wnaf([g[0], g[1], g[2], g[3], 0, 0, 0, 0], true);
     let dh = wnaf([g[4], g[5], g[6], g[7], 0, 0, 0, 0], true);
+
     let mut r = INFINITY;
     let mut i = 129;
     while i > 0 {
@@ -269,6 +285,7 @@ fn ecmult(k: U, a: Jacobian, g: U) -> Jacobian {
         r = add_generator(r, dg[i], G, z);
         r = add_generator(r, dh[i], H, z);
     }
+
     Jacobian(r.0, mul(r.1, z))
 }
 
@@ -283,12 +300,14 @@ fn swu(t: U) -> Affine {
         0x8e6afa40, 0x3ec693d6, 0xed0a766a, 0x630fb68a, 0x53cbcb16, 0x919bb861, 0x9a83f8ef,
         0x851695d4,
     ];
+
     let u = sq(t);
     let w = add(u, [8, 0, 0, 0, 0, 0, 0, 0]);
     let v = neg(add(u, add(u, u)));
     let j = fe_invert(mul(w, v));
     let a = add(D, mul(mul(NEG_C, u), mul(v, j)));
     let b = neg(add(a, ONE));
+
     let xy = match fe_square_root(add(cube(a), SEVEN)) {
         Some(y) => (a, y),
         None => match fe_square_root(add(cube(b), SEVEN)) {
@@ -299,6 +318,7 @@ fn swu(t: U) -> Affine {
             }
         },
     };
+
     if fe_is_odd(t) { negate(xy) } else { xy }
 }
 
@@ -314,9 +334,11 @@ pub(super) fn tweak_add(key: &[u8; 32], tweak: &[u8; 32]) -> Result<[u8; 32], Je
     if !equal(x, fe_normalize(x)) || !equal(t, scalar_normalize(t)) {
         return Err(JetError::Failed);
     }
+
     let Some(p) = decompress(false, x) else {
         return Err(JetError::Failed);
     };
+
     match normalize(ecmult(ONE, Jacobian(p, ONE), t)) {
         Some((out, _)) => Ok(bytes(out)),
         None => Err(JetError::Failed),
@@ -325,16 +347,19 @@ pub(super) fn tweak_add(key: &[u8; 32], tweak: &[u8; 32]) -> Result<[u8; 32], Je
 
 fn generation_hash(prefix: &[u8; 16], key: &[u8; 32]) -> U {
     let mut block = [0; 64];
+
     let mut i = 0;
     while i < 16 {
         block[i] = prefix[i];
         i += 1;
     }
+
     let mut j = 0;
     while j < 32 {
         block[16 + j] = key[j];
         j += 1;
     }
+
     reverse_words(sha256::finalize(sha256::IV, block, 48))
 }
 
@@ -342,6 +367,7 @@ fn map_hashes(a: U, b: U) -> Result<Affine, JetError> {
     if !equal(fe_normalize(a), a) || !equal(fe_normalize(b), b) {
         return Err(JetError::Failed);
     }
+
     // C clears both affine coordinates if the two points cancel.
     let Jacobian(xy, z) = mixed_add(Jacobian(swu(a), ONE), swu(b));
     Ok(scale_xy(xy, fe_invert(z)))
@@ -363,6 +389,7 @@ fn signature_hash(msg: &[u8; 64]) -> U {
 fn challenge(r: U, pk: U, msg: U) -> U {
     let iv = sha256::bip340_tag(b"BIP0340/challenge");
     let state = sha256::compress_2x32(iv, &bytes(r), &bytes(pk));
+
     let message = bytes(msg);
     let mut block = [0; 64];
     let mut i = 0;
@@ -370,6 +397,7 @@ fn challenge(r: U, pk: U, msg: U) -> U {
         block[i] = message[i];
         i += 1;
     }
+
     reverse_words(sha256::finalize(state, block, 160))
 }
 
@@ -378,9 +406,11 @@ fn bip_0340_verify(pk: U, msg: U, r: U, s: U) -> bool {
     {
         return false;
     }
+
     let Some(p) = decompress(false, pk) else {
         return false;
     };
+
     let k = scalar_negate(challenge(r, pk, msg));
     match normalize(ecmult(k, Jacobian(p, ONE), s)) {
         Some((x, y)) => equal(x, r) && !fe_is_odd(y),
@@ -449,6 +479,7 @@ fn verify(valid: bool) -> Result<(), JetError> {
 // Read every operand and resolve every possible failure before an overlapping write.
 pub(super) fn exec_curve(op: CurveOp, cells: &mut [u8], r: u32, w: u32) -> Result<(), JetError> {
     use CurveOp::*;
+
     let result = match op {
         GejInfinity => INFINITY,
         GejRescale => {
@@ -472,6 +503,7 @@ pub(super) fn exec_curve(op: CurveOp, cells: &mut [u8], r: u32, w: u32) -> Resul
         GejAdd | GejEquiv => {
             let a = checked!(jacobian(cells, r));
             let b = checked!(jacobian(cells, r.wrapping_add(768)));
+
             if let GejEquiv = op {
                 return write_bit(cells, w, equiv(a, b) as u8);
             }
@@ -480,9 +512,11 @@ pub(super) fn exec_curve(op: CurveOp, cells: &mut [u8], r: u32, w: u32) -> Resul
         GejGeAddEx | GejGeAdd | GejGeEquiv => {
             let a = checked!(jacobian(cells, r));
             let b = Jacobian(checked!(affine(cells, r.wrapping_add(768))), ONE);
+
             if let GejGeEquiv = op {
                 return write_bit(cells, w, equiv(a, b) as u8);
             }
+
             let (ratio, sum) = add_ex(a, b);
             if let GejGeAddEx = op {
                 checked!(write_u32s_8(cells, w, reverse_words(ratio)));
@@ -497,6 +531,7 @@ pub(super) fn exec_curve(op: CurveOp, cells: &mut [u8], r: u32, w: u32) -> Resul
         GejXEquiv => {
             let x = checked!(field(cells, r));
             let Jacobian((u, _), z) = checked!(jacobian(cells, r.wrapping_add(256)));
+
             let same = !equal(z, ZERO) && equal(mul(x, sq(z)), u);
             return write_bit(cells, w, same as u8);
         }
@@ -527,6 +562,7 @@ pub(super) fn exec_curve(op: CurveOp, cells: &mut [u8], r: u32, w: u32) -> Resul
             } else {
                 checked!(raw(cells, r.wrapping_add(1024)))
             };
+
             checked!(verify(on_curve(a)));
             ecmult(k, a, g)
         }
@@ -545,6 +581,7 @@ pub(super) fn exec_curve(op: CurveOp, cells: &mut [u8], r: u32, w: u32) -> Resul
             let a = checked!(affine(cells, r.wrapping_add(256)));
             let g = checked!(raw(cells, r.wrapping_add(768)));
             let b = checked!(affine(cells, r.wrapping_add(1024)));
+
             return verify(linear_verify(k, a, g, b));
         }
         PointVerify1 => {
@@ -552,6 +589,7 @@ pub(super) fn exec_curve(op: CurveOp, cells: &mut [u8], r: u32, w: u32) -> Resul
             let a = checked!(compressed(cells, r.wrapping_add(256)));
             let g = checked!(raw(cells, r.wrapping_add(513)));
             let b = checked!(compressed(cells, r.wrapping_add(769)));
+
             return match (a, b) {
                 (Some(p), Some(q)) => verify(linear_verify(k, p, g, q)),
                 _ => Err(JetError::Failed),
@@ -569,9 +607,11 @@ pub(super) fn exec_curve(op: CurveOp, cells: &mut [u8], r: u32, w: u32) -> Resul
             };
             let rx = checked!(raw(cells, sig));
             let s = checked!(raw(cells, sig.wrapping_add(256)));
+
             return verify(bip_0340_verify(pk, msg, rx, s));
         }
     };
+
     write_jacobian(cells, w, result)
 }
 
@@ -633,6 +673,7 @@ mod formula {
             if $eq($z2, ZERO) {
                 return $second;
             }
+
             let (u, s) = $left;
             let (v, t) = $right;
             let h = $sub(v, u, P);
@@ -640,6 +681,7 @@ mod formula {
             if $eq(h, ZERO) {
                 return if $eq(i, ZERO) { $same } else { $opposite };
             }
+
             let h2 = $sq(h);
             let h3 = $mul(h2, h);
             let q = $mul(u, h2);
@@ -656,6 +698,7 @@ mod formula {
             $eq($z, ZERO)
         }};
     }
+
     pub(super) use {add_ex, double, equiv, negate, on_curve, scale, three_halves};
 }
 
@@ -700,6 +743,7 @@ pub mod abi {
         let mut y = ZERO;
         F::normalize(&a[0], &mut x);
         F::normalize(&a[1], &mut y);
+
         let cube = |x| F::mul(F::sq(x), x);
         let equal = |u, v| F::is_zero(&F::add(u, F::neg(v)));
         formula::on_curve!(x, y, CURVE_B, F::sq, cube, F::add, equal)
@@ -711,6 +755,7 @@ pub mod abi {
             *out = [ZERO; 3];
             return;
         }
+
         let [x, y, z] = out;
         let mut write_x = |a, b| {
             F::add_into(&a, &b, x);
@@ -719,6 +764,7 @@ pub mod abi {
         let mut write_y = |a| F::neg_into(&a, y);
         let mut write_z = |a, b| F::mul_into(&a, &b, z);
         let done = |_, _| ();
+
         formula::double! {
             (a[0], a[1], a[2]), THREE_HALVES;
             (F::mul, F::sq, F::add, F::neg);
@@ -759,6 +805,7 @@ pub mod abi {
         };
         let mut write_z = |a, b| F::mul_into(&a, b, z);
         let done = |_, _| ();
+
         let _ = formula::add_ex! {
             a[2], b[2];
             // Multiplication reduces the coordinates even at scale one.
@@ -789,6 +836,7 @@ pub mod abi {
         F::normalize(&b[0], &mut q[0]);
         F::normalize(&b[1], &mut q[1]);
         F::normalize(&FIELD_ONE, &mut q[2]);
+
         F::sum(a, &q, out);
     }
 
@@ -800,6 +848,7 @@ pub mod abi {
     ) -> bool {
         let mut neg = [ZERO; 3];
         F::negate(a, &mut neg);
+
         let mut out = [ZERO; 4];
         let mut add = |x, y| sum(x, y, &mut out);
         let zero = |x, _| F::is_zero(x);
@@ -854,18 +903,22 @@ mod tests {
         let twist_y =
             words_256(&["fffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffb57"]);
         let twist_dbl = join(&[&small(36), &twist_y, &zero]);
+
         for (r, w) in [(0, 0), (7, 3), (3, 11), (5, 517)] {
             let jet = |op, x: &[u8]| run(op, x, r, w).unwrap();
+
             assert_eq!(jet(JET_GEJ_INFINITY, &[]), infinity);
             assert_eq!(jet(JET_GEJ_RESCALE, &cat(&gj, &zero)), infinity);
             let rescaled = jet(JET_GEJ_RESCALE, &cat(&gj, &two));
             assert_eq!(jet(JET_GEJ_NORMALIZE, &rescaled), cat(&[1], &g));
             assert_eq!(jet(JET_GEJ_NORMALIZE, &bad)[0], 0);
+
             assert_eq!(jet(JET_GE_NEGATE, &g), minus);
             assert_eq!(jet(JET_GEJ_NEGATE, &gj), cat(&minus, &one));
             assert_eq!(jet(JET_GEJ_DOUBLE, &gj), doubled);
             assert_eq!(jet(JET_GEJ_DOUBLE, &twist), twist_dbl);
             assert_eq!(jet(JET_GEJ_DOUBLE, &bad), infinity);
+
             assert_eq!(jet(JET_GEJ_ADD, &cat(&infinity, &bad)), bad);
             assert_eq!(jet(JET_GEJ_ADD, &cat(&gj, &rescaled)), doubled);
             let twist_sum = jet(JET_GEJ_ADD, &cat(&twist, &gj));
@@ -880,6 +933,7 @@ mod tests {
                 assert_eq!(jet(JET_GEJ_GE_ADD_EX, &inp), cat(ratio, sum));
                 assert_eq!(jet(JET_GEJ_GE_ADD, &inp), *sum);
             }
+
             assert_eq!(jet(JET_GEJ_IS_INFINITY, &bad), [1]);
             assert_eq!(jet(JET_GEJ_EQUIV, &cat(&gj, &rescaled)), [1]);
             assert_eq!(
@@ -897,6 +951,7 @@ mod tests {
             );
             assert_eq!(jet(JET_DECOMPRESS, &cat(&[0], &zero))[0], 0);
         }
+
         assert_eq!(
             run(JET_GEJ_NORMALIZE, &bad, 4, 3),
             Ok(cat(&[0], &bad[..512]))
@@ -908,14 +963,17 @@ mod tests {
         let (zero, one) = (small(0), small(1));
         let (_, gj) = generator();
         let jet = |op, x: &[u8]| run(op, x, 5, 9);
+
         assert_eq!(jet(JET_GENERATE, &one), Ok(gj.clone()));
         assert_eq!(jet(JET_GENERATE, &words_256(&[ORDER])), Ok(vec![0; 768]));
+
         let scaled = words_256(&[
             "2d77c168356c98be30324ed531b36cf44ac71f96e85033fb4e4c9787251b3165",
             "7038add91438f568b05b9e9771f66174b5109d394efaee75eb2acc8612ff0601",
             "b1ccf2342ab0b116f3833f1ba9c21c26de8c3a8141144c45a63f3941f7ea73ce",
         ]);
         assert_eq!(jet(JET_SCALE, &cat(&one, &gj)), Ok(scaled));
+
         let rescaled = jet(JET_GEJ_RESCALE, &cat(&gj, &small(3))).unwrap();
         let msb = words_256(&["8000000000000000000000000000000000000000000000000000000000000000"]);
         let combination = words_256(&[
@@ -930,6 +988,7 @@ mod tests {
             ),
             Ok(combination)
         );
+
         for b in [cat(&[0; 512], &one), invalid_infinity()] {
             let inp = cat(&zero, &b);
             assert_eq!(jet(JET_SCALE, &inp), FAIL);
@@ -947,8 +1006,10 @@ mod tests {
             "1ae168fea63dc339a3c58419466ceaeef7f632653266d0e1236431a950cfe52a",
         ]);
         let lin = |a: &[u8], b: &[u8]| join(&[&one, a, &one, b]);
+
         assert_eq!(jet(JET_LINEAR_VERIFY_1, &lin(&g, &twice)), Ok(vec![]));
         assert_eq!(jet(JET_LINEAR_VERIFY_1, &lin(&g, &g)), FAIL);
+
         let key = cat(&[0], &g[..256]);
         for (parity, expected) in [(0, Ok(vec![])), (1, FAIL)] {
             let point = cat(&[parity], &twice[..256]);
@@ -1002,6 +1063,7 @@ mod tests {
         let m2 = "243f6a8885a308d313198a2e03707344a4093822299f31d0082efa98ec4e6c89";
         let bad_s = "cacf7bce81d8a36992a1cec7955e755e1d1764aadef3a09e4ee3dda38e6a12e2";
         let bip = |x, m, rv, sv| run(JET_BIP_0340_VERIFY, &words_256(&[x, m, rv, sv]), 7, 3);
+
         assert_eq!(bip(pk, z, r, s), Ok(vec![]));
         for (x, m, rv, sv) in [
             (pk2, m1, r2, s2),
@@ -1013,7 +1075,9 @@ mod tests {
         ] {
             assert_eq!(bip(x, m, rv, sv), FAIL);
         }
+
         let check = |sv| run(JET_CHECK_SIG_VERIFY, &words_256(&[GX, z, z, GX, sv]), 3, 7);
+
         assert_eq!(
             check("2abd02f7dd82b0c9fa448d74233db010ca8aa46edce75a4e6e1f31be19854040"),
             Ok(vec![])

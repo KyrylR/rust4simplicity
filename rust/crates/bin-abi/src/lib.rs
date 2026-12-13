@@ -10,10 +10,25 @@
 use simplicity_core::analysis::{self, NodeBounds};
 use simplicity_core::bit_machine;
 use simplicity_core::jets::{core as jet, secp256k1 as secp};
+use simplicity_core::merkle;
 use simplicity_core::node::Node;
-use simplicity_core::sha256;
+use simplicity_core::sha256::{self, Compress};
 use simplicity_core::types::{self, TyEntry};
-use simplicity_core::{merkle, sha256::Compress};
+
+type Fe = [u32; 8];
+
+/// Route in-place hashing through the verified [`r4s_sha256_compress`] symbol.
+pub struct Linked;
+
+/// A `2 × 2^32` jet result in `x0` with the carry in the low word and the sum in the high word.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CarryWord {
+    /// The carry, `0` or `1`.
+    pub carry: u32,
+    /// The low 32 bits of the sum.
+    pub word: u32,
+}
 
 /// Bare-metal builds abort on panic.
 /// The proved symbols have no panic paths.
@@ -85,9 +100,6 @@ pub unsafe extern "C" fn r4s_sha256_round(
 pub extern "C" fn r4s_sha256_compress(state: &mut [u32; 8], block: &[u8; 64]) {
     sha256::compress_into(state, block);
 }
-
-/// Route in-place hashing through the verified [`r4s_sha256_compress`] symbol.
-pub struct Linked;
 
 impl Compress for Linked {
     #[inline(always)]
@@ -226,16 +238,6 @@ pub unsafe extern "C" fn r4s_ty_pad_right(
     ty_result(types::ty_pad_right(tys, len, idx), out)
 }
 
-/// A `2 × 2^32` jet result in `x0` with the carry in the low word and the sum in the high word.
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct CarryWord {
-    /// The carry, `0` or `1`.
-    pub carry: u32,
-    /// The low 32 bits of the sum.
-    pub word: u32,
-}
-
 /// `(carry, word)` as a [`CarryWord`].
 #[inline(always)]
 fn carry_word((carry, word): (bool, u32)) -> CarryWord {
@@ -326,6 +328,7 @@ pub extern "C" fn r4s_jet_sha_256_block(h: &[u32; 8], block: &[u8; 64], out: &mu
 pub unsafe extern "C" fn r4s_get_bit(cells: *const u8, len: usize, pos: u32, out: &mut u32) -> u32 {
     // The caller guarantees the pointer validity described above.
     let cells = unsafe { core::slice::from_raw_parts(cells, len) };
+
     match bit_machine::get_bit(cells, pos) {
         Ok(b) => {
             *out = u32::from(b);
@@ -345,6 +348,7 @@ pub unsafe extern "C" fn r4s_get_bit(cells: *const u8, len: usize, pos: u32, out
 pub unsafe extern "C" fn r4s_set_bit(cells: *mut u8, len: usize, pos: u32, bit: u8) -> u32 {
     // The caller guarantees the pointer validity described above.
     let cells = unsafe { core::slice::from_raw_parts_mut(cells, len) };
+
     match bit_machine::set_bit(cells, pos, bit) {
         Ok(()) => 0,
         Err(e) => e as u32,
@@ -468,8 +472,6 @@ pub extern "C" fn r4s_scalar_add(x: &[u32; 8], y: &[u32; 8], out: &mut [u32; 8])
 pub extern "C" fn r4s_scalar_is_zero(x: &[u32; 8]) -> u32 {
     u32::from(secp::SCALAR_IS_ZERO(*x))
 }
-
-type Fe = [u32; 8];
 
 impl secp::Field for Linked {
     #[inline(always)]
@@ -642,8 +644,10 @@ pub extern "C" fn r4s_scalar_multiply_lambda(x: &Fe, out: &mut Fe) {
 pub extern "C" fn r4s_gej_rescale(a: &[Fe; 3], c: &Fe, out: &mut [Fe; 3]) {
     let mut square = [0; 8];
     let mut cube = [0; 8];
+
     r4s_fe_square(c, &mut square);
     r4s_fe_multiply(&square, c, &mut cube);
+
     r4s_fe_multiply(&a[0], &square, &mut out[0]);
     r4s_fe_multiply(&a[1], &cube, &mut out[1]);
     r4s_fe_multiply(&a[2], c, &mut out[2]);
@@ -652,6 +656,9 @@ pub extern "C" fn r4s_gej_rescale(a: &[Fe; 3], c: &Fe, out: &mut [Fe; 3]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    type Export = unsafe extern "C" fn(*const TyEntry, usize, usize, u32, &mut u32) -> u32;
+    type Core = fn(&[TyEntry], usize, u32) -> Result<u32, types::TyError>;
 
     const ZERO: Fe = [0; 8];
     const ONE: Fe = [1, 0, 0, 0, 0, 0, 0, 0];
@@ -676,89 +683,16 @@ mod tests {
         u32::MAX,
         u32::MAX,
     ];
+    const CASES: [(Export, Core); 3] = [
+        (r4s_ty_bit_width, types::ty_bit_width),
+        (r4s_ty_pad_left, types::ty_pad_left),
+        (r4s_ty_pad_right, types::ty_pad_right),
+    ];
+    const WORDS: [u32; 7] = [0, 1, 2, 0x7fff_ffff, 0x8000_0000, 0xffff_fffe, 0xffff_ffff];
 
     fn predecessor(mut limbs: Fe) -> Fe {
         limbs[0] -= 1;
         limbs
-    }
-
-    #[test]
-    fn sha256_word_exports_match_core() {
-        let (x, y, z) = (0x6a09_e667, 0xbb67_ae85, 0x3c6e_f372);
-        assert_eq!(r4s_sha256_ch(x, y, z), sha256::ch(x, y, z));
-        assert_eq!(r4s_sha256_maj(x, y, z), sha256::maj(x, y, z));
-        assert_eq!(r4s_sha256_bsig0(x), sha256::bsig0(x));
-        assert_eq!(r4s_sha256_bsig1(x), sha256::bsig1(x));
-        assert_eq!(r4s_sha256_ssig0(x), sha256::ssig0(x));
-        assert_eq!(r4s_sha256_ssig1(x), sha256::ssig1(x));
-    }
-
-    #[test]
-    fn field_and_scalar_boundaries() {
-        type Unary = extern "C" fn(&Fe, &mut Fe);
-        type Binary = extern "C" fn(&Fe, &Fe, &mut Fe);
-        type Predicate = extern "C" fn(&Fe) -> u32;
-        let cases: [(Fe, Unary, Unary, Binary, Predicate); 2] = [
-            (
-                FIELD_PRIME,
-                r4s_fe_normalize,
-                r4s_fe_negate,
-                r4s_fe_add,
-                r4s_fe_is_zero,
-            ),
-            (
-                GROUP_ORDER,
-                r4s_scalar_normalize,
-                r4s_scalar_negate,
-                r4s_scalar_add,
-                r4s_scalar_is_zero,
-            ),
-        ];
-        for (modulus, normalize, negate, add, is_zero) in cases {
-            let mut out = MAX;
-            normalize(&modulus, &mut out);
-            assert_eq!(out, ZERO);
-            assert_eq!(is_zero(&modulus), 1);
-            assert_eq!(is_zero(&ONE), 0);
-            add(&modulus, &ONE, &mut out);
-            assert_eq!(out, ONE);
-            negate(&modulus, &mut out);
-            assert_eq!(out, ZERO);
-
-            // Adding two canonical minus ones carries beyond bit 255.
-            let minus_one = predecessor(modulus);
-            negate(&ONE, &mut out);
-            assert_eq!(out, minus_one);
-            add(&minus_one, &minus_one, &mut out);
-            assert_eq!(out, predecessor(minus_one));
-        }
-        assert_eq!(r4s_fe_is_odd(&FIELD_PRIME), 0);
-        assert_eq!(r4s_fe_is_odd(&ONE), 1);
-    }
-
-    #[test]
-    fn field_products() {
-        let mut out = MAX;
-        let minus_one = predecessor(FIELD_PRIME);
-        r4s_fe_multiply(&FIELD_PRIME, &minus_one, &mut out);
-        assert_eq!(out, ZERO);
-        r4s_fe_square(&minus_one, &mut out);
-        assert_eq!(out, ONE);
-
-        // 2^256 - 1 reduces to 2^32 + 976.
-        // Exercise the full carry chain with coincident read-only operands and a noncanonical input.
-        let square = [976 * 976, 2 * 976, 1, 0, 0, 0, 0, 0];
-        r4s_fe_multiply(&MAX, &MAX, &mut out);
-        assert_eq!(out, square);
-        out.fill(0);
-        r4s_fe_square(&MAX, &mut out);
-        assert_eq!(out, square);
-        let x = [1, 0, 0, 0, 0, 0, 0, 1 << 31];
-        let y = [17, 0, 0, 0, 0, 0, 0, 1];
-        r4s_fe_multiply(&x, &y, &mut out);
-        assert_eq!(out, [0x226a, 9, 0, 0, 0, 0, 1 << 31, 0x1e9]);
-        r4s_fe_multiply(&x, &[0; 8], &mut out);
-        assert_eq!(out, [0; 8]);
     }
 
     // Jets read big-endian frames.
@@ -775,6 +709,7 @@ mod tests {
     fn check_jet(id: u32, input: &[Fe], expected: &[Fe]) {
         let mut cells = frame(input);
         let bits = expected.len() as u32 * 256;
+
         assert_eq!(
             jet::exec_core_jet(id, &mut cells, 0, 0),
             Ok(bits),
@@ -786,8 +721,105 @@ mod tests {
     #[track_caller]
     fn check_predicate(id: u32, input: &[Fe], expected: u32) {
         let mut cells = frame(input);
+
         assert_eq!(jet::exec_core_jet(id, &mut cells, 0, 0), Ok(1), "jet {id}");
         assert_eq!(expected, u32::from(cells[0] >> 7), "jet {id}");
+    }
+
+    fn abc_block() -> [u8; 64] {
+        let mut block = [0; 64];
+        block[..4].copy_from_slice(b"abc\x80");
+        block[63] = 24;
+        block
+    }
+
+    #[test]
+    fn sha256_word_exports_match_core() {
+        let (x, y, z) = (0x6a09_e667, 0xbb67_ae85, 0x3c6e_f372);
+
+        assert_eq!(r4s_sha256_ch(x, y, z), sha256::ch(x, y, z));
+        assert_eq!(r4s_sha256_maj(x, y, z), sha256::maj(x, y, z));
+        assert_eq!(r4s_sha256_bsig0(x), sha256::bsig0(x));
+        assert_eq!(r4s_sha256_bsig1(x), sha256::bsig1(x));
+        assert_eq!(r4s_sha256_ssig0(x), sha256::ssig0(x));
+        assert_eq!(r4s_sha256_ssig1(x), sha256::ssig1(x));
+    }
+
+    #[test]
+    fn field_and_scalar_boundaries() {
+        type Unary = extern "C" fn(&Fe, &mut Fe);
+        type Binary = extern "C" fn(&Fe, &Fe, &mut Fe);
+        type Predicate = extern "C" fn(&Fe) -> u32;
+
+        let cases: [(Fe, Unary, Unary, Binary, Predicate); 2] = [
+            (
+                FIELD_PRIME,
+                r4s_fe_normalize,
+                r4s_fe_negate,
+                r4s_fe_add,
+                r4s_fe_is_zero,
+            ),
+            (
+                GROUP_ORDER,
+                r4s_scalar_normalize,
+                r4s_scalar_negate,
+                r4s_scalar_add,
+                r4s_scalar_is_zero,
+            ),
+        ];
+
+        for (modulus, normalize, negate, add, is_zero) in cases {
+            let mut out = MAX;
+
+            normalize(&modulus, &mut out);
+            assert_eq!(out, ZERO);
+            assert_eq!(is_zero(&modulus), 1);
+            assert_eq!(is_zero(&ONE), 0);
+
+            add(&modulus, &ONE, &mut out);
+            assert_eq!(out, ONE);
+            negate(&modulus, &mut out);
+            assert_eq!(out, ZERO);
+
+            // Adding two canonical minus ones carries beyond bit 255.
+            let minus_one = predecessor(modulus);
+            negate(&ONE, &mut out);
+            assert_eq!(out, minus_one);
+            add(&minus_one, &minus_one, &mut out);
+            assert_eq!(out, predecessor(minus_one));
+        }
+
+        assert_eq!(r4s_fe_is_odd(&FIELD_PRIME), 0);
+        assert_eq!(r4s_fe_is_odd(&ONE), 1);
+    }
+
+    #[test]
+    fn field_products() {
+        let mut out = MAX;
+        let minus_one = predecessor(FIELD_PRIME);
+
+        r4s_fe_multiply(&FIELD_PRIME, &minus_one, &mut out);
+        assert_eq!(out, ZERO);
+        r4s_fe_square(&minus_one, &mut out);
+        assert_eq!(out, ONE);
+
+        // 2^256 - 1 reduces to 2^32 + 976.
+        // Exercise the full carry chain with coincident read-only operands and a noncanonical input.
+        let square = [976 * 976, 2 * 976, 1, 0, 0, 0, 0, 0];
+        r4s_fe_multiply(&MAX, &MAX, &mut out);
+        assert_eq!(out, square);
+
+        out.fill(0);
+        r4s_fe_square(&MAX, &mut out);
+        assert_eq!(out, square);
+
+        let x = [1, 0, 0, 0, 0, 0, 0, 1 << 31];
+        let y = [17, 0, 0, 0, 0, 0, 0, 1];
+        r4s_fe_multiply(&x, &y, &mut out);
+        assert_eq!(out, [0x226a, 9, 0, 0, 0, 0, 1 << 31, 0x1e9]);
+
+        r4s_fe_multiply(&x, &[0; 8], &mut out);
+        assert_eq!(out, [0; 8]);
     }
 
     #[test]
@@ -795,11 +827,13 @@ mod tests {
         let minus_one = predecessor(GROUP_ORDER);
         let operands = [ZERO, ONE, minus_one, GROUP_ORDER, MAX, secp::LAMBDA];
         let mut out = [0; 8];
+
         for x in operands {
             for y in operands {
                 r4s_scalar_multiply(&x, &y, &mut out);
                 check_jet(jet::JET_SCALAR_MULTIPLY, &[x, y], &[out]);
             }
+
             let unary: [(_, extern "C" fn(&Fe, &mut Fe)); 3] = [
                 (jet::JET_FE_MULTIPLY_BETA, r4s_fe_multiply_beta),
                 (jet::JET_SCALAR_SQUARE, r4s_scalar_square),
@@ -810,6 +844,7 @@ mod tests {
                 check_jet(id, &[x], &[out]);
             }
         }
+
         r4s_scalar_square(&minus_one, &mut out);
         assert_eq!(out, ONE);
     }
@@ -824,8 +859,10 @@ mod tests {
             0xfb10d4b8, 0x9c47d08f, 0xa6855419, 0xfd17b448, 0x0e1108a8, 0x5da4fbfc, 0x26a3c465,
             0x483ada77,
         ];
+
         assert_eq!(r4s_ge_is_on_curve(&[gx, gy]), 1);
         assert_eq!(r4s_ge_is_on_curve(&[gx, ZERO]), 0);
+
         for a in [
             [gx, gy, ONE],
             [gx, gy, ZERO],
@@ -840,11 +877,13 @@ mod tests {
             ] {
                 check_predicate(id, &a, bit);
             }
+
             for c in [ZERO, ONE, FIELD_PRIME, MAX, gx] {
                 let mut scaled = [MAX; 3];
                 r4s_gej_rescale(&a, &c, &mut scaled);
                 check_jet(jet::JET_GEJ_RESCALE, &[a[0], a[1], a[2], c], &scaled);
             }
+
             let mut neg = [MAX; 3];
             let mut dbl = [MAX; 3];
             r4s_gej_negate(&a, &mut neg);
@@ -853,17 +892,20 @@ mod tests {
             check_jet(jet::JET_GEJ_DOUBLE, &a, &dbl);
         }
 
-        let mut minus_g = [ZERO; 3];
         let g = [gx, gy, ONE];
+        let mut minus_g = [ZERO; 3];
         r4s_gej_negate(&g, &mut minus_g);
         let mut twice_g = [ZERO; 3];
         r4s_gej_double(&g, &mut twice_g);
+
         let two = [2, 0, 0, 0, 0, 0, 0, 0];
         let mut scaled = [ZERO, ZERO, two];
         r4s_fe_multiply(&gx, &[4, 0, 0, 0, 0, 0, 0, 0], &mut scaled[0]);
         r4s_fe_multiply(&gy, &[8, 0, 0, 0, 0, 0, 0, 0], &mut scaled[1]);
+
         let mut p1 = FIELD_PRIME;
         p1[0] += 1;
+
         for (a, b) in [
             ([MAX, gy, FIELD_PRIME], g),
             (g, [MAX, gy, FIELD_PRIME]),
@@ -883,8 +925,10 @@ mod tests {
             let affine = &input[..5];
             let mut full = [MAX; 4];
             let mut mixed = [MAX; 4];
+
             r4s_gej_add(&a, &b, &mut full);
             r4s_gej_add_ge(&a, &q, &mut mixed);
+
             check_jet(jet::JET_GEJ_ADD, &input, &full[1..]);
             check_jet(jet::JET_GEJ_GE_ADD, affine, &mixed[1..]);
             check_jet(jet::JET_GEJ_GE_ADD_EX, affine, &mixed);
@@ -896,18 +940,13 @@ mod tests {
         }
     }
 
-    fn abc_block() -> [u8; 64] {
-        let mut block = [0; 64];
-        block[..4].copy_from_slice(b"abc\x80");
-        block[63] = 24;
-        block
-    }
-
     #[test]
     fn compress_forwarder_matches_core() {
         let block = abc_block();
         let mut state = sha256::IV;
+
         r4s_sha256_compress(&mut state, &block);
+
         assert_eq!(state, sha256::compress(sha256::IV, &block));
         assert_eq!(state, sha256::bytes_to_state(&sha256::hash_bytes(b"abc")));
     }
@@ -936,6 +975,7 @@ mod tests {
         let (l, r) = (merkle::tmr_sum(&a, &b), merkle::tmr_prod(&b, &c));
         let iv = sha256::IV;
         let mut out = [0u8; 32];
+
         r4s_compress_2x32(&iv, &l, &r, &mut out);
         assert_eq!(
             out,
@@ -943,44 +983,42 @@ mod tests {
         );
         r4s_compress_half(&iv, &r, &mut out);
         assert_eq!(out, sha256::state_to_bytes(sha256::compress_half(iv, &r)));
+
         r4s_tmr_sum(&a, &b, &mut out);
         assert_eq!(out, merkle::tmr_sum(&a, &b));
         r4s_tmr_prod(&a, &b, &mut out);
         assert_eq!(out, merkle::tmr_prod(&a, &b));
+
         r4s_cmr_comp(&l, &r, &mut out);
         assert_eq!(out, merkle::cmr_comp(&l, &r));
         r4s_cmr_injl(&c, &mut out);
         assert_eq!(out, merkle::cmr_injl(&c));
+
         r4s_ihr_finalize(&a, &b, &c, &mut out);
         assert_eq!(out, merkle::ihr_finalize(&a, &b, &c));
         r4s_amr_comp(&a, &b, &c, &l, &r, &mut out);
         assert_eq!(out, merkle::amr_comp(&a, &b, &c, &l, &r));
     }
 
-    type Export = unsafe extern "C" fn(*const TyEntry, usize, usize, u32, &mut u32) -> u32;
-    type Core = fn(&[TyEntry], usize, u32) -> Result<u32, types::TyError>;
-    const CASES: [(Export, Core); 3] = [
-        (r4s_ty_bit_width, types::ty_bit_width),
-        (r4s_ty_pad_left, types::ty_pad_left),
-        (r4s_ty_pad_right, types::ty_pad_right),
-    ];
-
     #[test]
     fn type_exports_match_core() {
         let mut tys = [types::ty_unit_entry(); 4];
         let mut tmrs = [[0u8; 32]; 4];
         let mut len = 0;
+
         let one = types::ty_push_unit(&mut tys, &mut tmrs, &mut len).unwrap();
         let two = types::ty_push_sum(&mut tys, &mut tmrs, &mut len, one, one).unwrap();
         let four = types::ty_push_prod(&mut tys, &mut tmrs, &mut len, two, two).unwrap();
         let sum = types::ty_push_sum(&mut tys, &mut tmrs, &mut len, two, four).unwrap();
         let p = tys.as_ptr();
+
         for tys_len in [0, 2, 4] {
             for idx in [one, two, four, sum, 7] {
                 for (export, core) in CASES {
                     let mut out = 0xdead_beef;
                     // The array behind `p` has four entries and `tys_len` never exceeds four.
                     let code = unsafe { export(p, tys_len, len, idx, &mut out) };
+
                     match core(&tys[..tys_len], len, idx) {
                         Ok(v) => assert_eq!((code, out), (0, v)),
                         Err(e) => assert_eq!((code, out), (e as u32, 0xdead_beef)),
@@ -990,13 +1028,12 @@ mod tests {
         }
     }
 
-    const WORDS: [u32; 7] = [0, 1, 2, 0x7fff_ffff, 0x8000_0000, 0xffff_fffe, 0xffff_ffff];
-
     #[test]
     fn word_jet_exports_match_core() {
         assert_eq!(r4s_jet_verify(0), 0);
         assert_eq!(r4s_jet_verify(1), 1);
         assert_eq!(r4s_jet_verify(u32::MAX), 1);
+
         for x in WORDS {
             for y in WORDS {
                 assert_eq!(r4s_jet_add_32(x, y), carry_word(jet::jet_add_32(x, y)));
@@ -1006,10 +1043,12 @@ mod tests {
                         carry_word(jet::jet_full_add_32(c != 0, x, y))
                     );
                 }
+
                 assert_eq!(r4s_jet_eq_32(x, y), u32::from(jet::jet_eq_32(x, y)));
                 assert_eq!(r4s_jet_and_32(x, y), jet::jet_and_32(x, y));
                 assert_eq!(r4s_jet_or_32(x, y), jet::jet_or_32(x, y));
                 assert_eq!(r4s_jet_xor_32(x, y), jet::jet_xor_32(x, y));
+
                 for z in WORDS {
                     assert_eq!(r4s_jet_ch_32(x, y, z), jet::jet_ch_32(x, y, z));
                     assert_eq!(r4s_jet_maj_32(x, y, z), jet::jet_maj_32(x, y, z));
@@ -1023,6 +1062,7 @@ mod tests {
         let mut out = [0u32; 8];
         r4s_jet_sha_256_iv(&mut out);
         assert_eq!(out, sha256::IV);
+
         let block = abc_block();
         let h = [1, 2, 3, 4, 5, 6, 7, 8];
         for h in [sha256::IV, h] {
@@ -1034,6 +1074,7 @@ mod tests {
     #[test]
     fn bit_exports_match_core() {
         let cells = [0b1010_0110u8, 0x0f, 0xff];
+
         for len in 0..=cells.len() {
             for pos in [0, 1, 6, 7, 8, 15, 16, 23, 24, 31, u32::MAX] {
                 let mut out = 0xdead_beef;
@@ -1043,6 +1084,7 @@ mod tests {
                     Ok(b) => assert_eq!((code, out), (0, u32::from(b))),
                     Err(e) => assert_eq!((code, out), (e as u32, 0xdead_beef)),
                 }
+
                 for bit in [0, 1, 2, 3] {
                     let mut ours = cells;
                     let mut core = cells;
@@ -1066,14 +1108,17 @@ mod tests {
                 u32::from(analysis::is_consensus_cost_valid(cost))
             );
         }
+
         let mut tys = [types::ty_unit_entry(); 4];
         let mut tmrs = [[0u8; 32]; 4];
         let mut len = 0;
+
         let one = types::ty_push_unit(&mut tys, &mut tmrs, &mut len).unwrap();
         let two = types::ty_push_sum(&mut tys, &mut tmrs, &mut len, one, one).unwrap();
         let four = types::ty_push_prod(&mut tys, &mut tmrs, &mut len, two, two).unwrap();
         let mut bad = tys;
         bad[1].tag = 7;
+
         for extra in [0, 3, u32::MAX - 4, u32::MAX - 2, u32::MAX - 1, u32::MAX] {
             let b = NodeBounds {
                 extra_cells: extra,
@@ -1081,6 +1126,7 @@ mod tests {
                 cost: 0,
                 max_stack: 1,
             };
+
             let mut out = 0xdead_beef;
             match analysis::total_frames(b) {
                 Ok(v) => assert_eq!((r4s_total_frames(&b, &mut out), out), (0, v)),
@@ -1089,6 +1135,7 @@ mod tests {
                     (e as u32, 0xdead_beef)
                 ),
             }
+
             for arena in [&tys, &bad] {
                 for tys_len in [0, 2, 3, 4] {
                     for (src, tgt) in [(one, two), (four, four), (two, 3), (7, one)] {
@@ -1107,6 +1154,7 @@ mod tests {
                         let code = unsafe {
                             r4s_total_cells(arena.as_ptr(), tys_len, len, &node, &b, &mut out)
                         };
+
                         match analysis::total_cells(&arena[..tys_len], len, node, b) {
                             Ok(v) => assert_eq!((code, out), (0, v)),
                             Err(e) => assert_eq!((code, out), (e as u32, 0xdead_beef)),

@@ -3,7 +3,6 @@
 
 #![forbid(unsafe_code)]
 
-pub use super::catalog::*;
 use super::{
     JetError, ctx8, range_fits, read_bit, read_bytes_64, read_u32s_8, secp256k1_arith,
     secp256k1_curve, window, word, write_u32s_8,
@@ -12,12 +11,15 @@ use crate::node::{self, Node, NodeError, NodeRoots};
 use crate::sha256;
 use crate::types::{TY_PROD, TY_SUM, TyEntry};
 
+pub use super::catalog::*;
+
 /// `jet_id` as an index into the `CORE_JET_*` tables.
 fn core_index(jet_id: u32) -> Result<usize, JetError> {
     let i = jet_id as usize;
     if i >= CORE_JET_COUNT {
         return Err(JetError::Unsupported);
     }
+
     Ok(i)
 }
 
@@ -72,6 +74,7 @@ fn matches_buffer(tys: &[TyEntry], len: usize, mut idx: u32, mut exp: u32) -> bo
         } else {
             idx
         };
+
         let Ok((unit, word)) = node::ty_split(tys, len, head, TY_SUM, NodeError::InvalidType)
         else {
             return false;
@@ -79,6 +82,7 @@ fn matches_buffer(tys: &[TyEntry], len: usize, mut idx: u32, mut exp: u32) -> bo
         if !node::ty_is_unit(tys, len, unit) || !node::ty_is_word(tys, len, word, exp) {
             return false;
         }
+
         if exp <= 3 {
             return true;
         }
@@ -93,6 +97,7 @@ fn matches_ctx8(tys: &[TyEntry], len: usize, idx: u32) -> bool {
     let Ok((blocks, h)) = node::ty_split(tys, len, rest, TY_PROD, NodeError::InvalidType) else {
         return false;
     };
+
     matches_buffer(tys, len, buf, 8)
         && node::ty_is_word(tys, len, blocks, 6)
         && node::ty_is_word(tys, len, h, 8)
@@ -115,6 +120,7 @@ fn matches_right(tys: &[TyEntry], len: usize, idx: u32, id: u16) -> bool {
         Some(TyShape::Sum(l, r)) => (TY_SUM, l, r),
         _ => return matches_leaf(tys, len, idx, id),
     };
+
     match node::ty_split(tys, len, idx, tag, NodeError::InvalidType) {
         Ok((l, r)) => matches_leaf(tys, len, l, a) && matches_leaf(tys, len, r, b),
         Err(_) => false,
@@ -125,12 +131,14 @@ fn matches_right(tys: &[TyEntry], len: usize, idx: u32, id: u16) -> bool {
 fn matches_type(tys: &[TyEntry], len: usize, idx: u32, id: u16) -> bool {
     let mut cur = idx;
     let mut key = id;
+
     loop {
         let (tag, a, b) = match shape(key) {
             Some(TyShape::Prod(l, r)) => (TY_PROD, l, r),
             Some(TyShape::Sum(l, r)) => (TY_SUM, l, r),
             _ => return matches_leaf(tys, len, cur, key),
         };
+
         if a >= key {
             return false;
         }
@@ -140,6 +148,7 @@ fn matches_type(tys: &[TyEntry], len: usize, idx: u32, id: u16) -> bool {
         if !matches_right(tys, len, r, b) {
             return false;
         }
+
         cur = l;
         key = a;
     }
@@ -190,6 +199,7 @@ macro_rules! network_matcher {
             let Some((sum, a, b)) = network_branch(key) else {
                 return matches_type(tys, len, idx, key);
             };
+
             let tag = if sum { TY_SUM } else { TY_PROD };
             match node::ty_split(tys, len, idx, tag, NodeError::InvalidType) {
                 Ok((l, r)) => $child(tys, len, l, a) && $child(tys, len, r, b),
@@ -198,6 +208,7 @@ macro_rules! network_matcher {
         }
     };
 }
+
 network_matcher!(matches_network_1, matches_type);
 network_matcher!(matches_network_2, matches_network_1);
 network_matcher!(matches_network_3, matches_network_2);
@@ -208,10 +219,12 @@ fn network_arrow(extensions: &[Extension], i: usize) -> Option<(u16, u16)> {
         let d = DESCS[i];
         return Some((d.src, d.tgt));
     }
+
     let j = i - CORE_JET_COUNT;
     if j >= extensions.len() {
         return None;
     }
+
     let d = extensions[j];
     Some((d.src, d.tgt))
 }
@@ -234,6 +247,7 @@ pub(super) fn node_push_network_jet(
     if i >= cmrs.len() {
         return Err(NodeError::InvalidType);
     }
+
     let Some((src, tgt)) = network_arrow(extensions, i) else {
         return Err(NodeError::InvalidType);
     };
@@ -242,6 +256,7 @@ pub(super) fn node_push_network_jet(
     {
         return Err(NodeError::InvalidType);
     }
+
     node::node_push_jet(
         tys, tmrs, ty_len, nodes, roots, node_len, src_ty, tgt_ty, jet_id, &cmrs[i],
     )
@@ -271,6 +286,7 @@ pub fn node_push_core_jet(
     {
         return Err(NodeError::InvalidType);
     }
+
     node::node_push_jet(
         tys,
         tmrs,
@@ -350,6 +366,7 @@ pub fn jet_sha_256_block(h: [u32; 8], block: &[u8; 64]) -> [u32; 8] {
 /// Fail if the input cell is clear.
 fn exec_verify(cells: &[u8], r: u32) -> Result<(), JetError> {
     let bit = checked!(b: read_bit(cells, r));
+
     if bit == 0 {
         Err(JetError::Failed)
     } else {
@@ -366,8 +383,10 @@ fn exec_sha_256_block(cells: &mut [u8], r: u32, w: u32) -> Result<(), JetError> 
     let Some(r1) = r.checked_add(256) else {
         return Err(JetError::OutOfBounds);
     };
+
     let h = checked!(h: read_u32s_8(cells, r));
     let block = checked!(b: read_bytes_64(cells, r1));
+
     write_u32s_8(cells, w, jet_sha_256_block(h, &block))
 }
 
@@ -387,6 +406,7 @@ pub fn exec_core_jet(
     if !range_fits(cells.len(), r_cursor, in_bits) || !range_fits(cells.len(), w_cursor, out_bits) {
         return Err(JetError::OutOfBounds);
     }
+
     let desc = checked!(d: descriptor(jet_id));
     let res = match desc.op {
         Op::Verify => exec_verify(cells, r_cursor),
@@ -400,6 +420,7 @@ pub fn exec_core_jet(
         Op::Curve(op) => secp256k1_curve::exec_curve(op, cells, r_cursor, w_cursor),
         Op::Eq256 => window::exec_eq_256(cells, r_cursor, w_cursor),
     };
+
     checked!(res);
     Ok(out_bits)
 }
@@ -419,6 +440,7 @@ pub fn jet_verify(bit: bool) -> bool {
 #[inline]
 pub fn jet_sha_256_iv_into(out: &mut [u32; 8]) {
     let iv = sha256::IV;
+
     out[0] = iv[0];
     out[1] = iv[1];
     out[2] = iv[2];
@@ -446,6 +468,7 @@ pub fn jet_sha_256_block_into<C: sha256::Compress>(
     out[5] = h[5];
     out[6] = h[6];
     out[7] = h[7];
+
     C::compress(out, block);
 }
 
@@ -472,6 +495,7 @@ mod tests {
             u32::MAX - 1,
             u32::MAX,
         ];
+
         let mut s = 0x2545_f491_4f6c_dd1d_u64;
         for _ in 0..24 {
             s ^= s << 13;
@@ -479,6 +503,7 @@ mod tests {
             s ^= s << 17;
             v.push(s as u32);
         }
+
         v
     }
 
@@ -486,6 +511,7 @@ mod tests {
     fn core_jet_arrow_checking() {
         let mut a = Arena::new();
         let t = jet_tys(&mut a);
+
         assert_eq!(t.arrows.len(), 368);
         for (id, (src, tgt)) in t.arrows.into_iter().enumerate() {
             assert_eq!(a.tys[src as usize].bit_width, CORE_JET_IN_BITS[id]);
@@ -506,6 +532,7 @@ mod tests {
         }
         let e = &mut a.tys[tail as usize];
         ::core::mem::swap(&mut e.left, &mut e.right);
+
         assert_eq!(
             a.try_core_jet(ctx, t.w256, JET_SHA_256_CTX_8_FINALIZE),
             Err(NodeError::InvalidType)
@@ -518,6 +545,7 @@ mod tests {
         let bit_word = a.prod(t.two, t.w32);
         let duration = a.prod(t.two, w16);
         let add_tgt = t.arrows[JET_ADD_32 as usize].1;
+
         for (src, tgt, id) in [
             (wide_first, wide_first, JET_FULL_LEFT_SHIFT_64_32),
             (narrow_first, narrow_first, JET_FULL_RIGHT_SHIFT_64_32),
@@ -552,6 +580,7 @@ mod tests {
     #[test]
     fn pure_word32_jets() {
         let ws = sample_words();
+
         for &x in &ws {
             for &y in &ws {
                 let sum = u64::from(x) + u64::from(y);
@@ -569,6 +598,7 @@ mod tests {
                 assert_eq!(jet_maj_32(x, y, z), (x & y) | (y & z) | (z & x));
             }
         }
+
         for (c, x, y, want) in [
             (false, u32::MAX, 0, (false, u32::MAX)),
             (true, u32::MAX, 0, (true, 0)),
@@ -585,13 +615,18 @@ mod tests {
     #[test]
     fn sha256_into_matches_pure_compression() {
         let mut iv_out = [0u32; 8];
+
         jet_sha_256_iv_into(&mut iv_out);
+
         assert_eq!(iv_out, sha256::IV);
+
         let mut h = sha256::IV;
         for round in 0..8 {
             let blk = std::array::from_fn(|i| (i * 37 + round * 101) as u8);
             let mut out = [0u32; 8];
+
             jet_sha_256_block_into::<sha256::Native>(&h, &blk, &mut out);
+
             assert_eq!(out, jet_sha_256_block(h, &blk));
             h = out;
         }
@@ -601,19 +636,23 @@ mod tests {
     fn sha256_and_tapdata_cells() {
         let (abc, digest, iv_bits) = (abc_block(), abc_digest(), words_bits(&sha256::IV));
         let tap_h = hex32("59e91c0c823ad580c95cde84121a9a62117893c39c101849a5b4f2f3390197de");
+
         for (r, w) in CURSORS {
             assert_eq!(run(JET_SHA_256_IV, &[], r, w), Ok(iv_bits.clone()));
             assert_eq!(
                 run(JET_SHA_256_BLOCK, &cat(&iv_bits, &bits(&abc)), r, w),
                 Ok(bits(&digest))
             );
+
             let td = run(JET_TAPDATA_INIT, &[], r, w).unwrap();
             assert_eq!(&td[510..574], bits_of(1, 64).as_slice());
             assert_eq!(&td[574..], bits(&tap_h).as_slice());
         }
+
         let mut cells = [0; 97];
         write_u32s_8(&mut cells, 1, sha256::IV).unwrap();
         put_bits(&mut cells, 257, bits(&abc));
+
         assert_eq!(exec_core_jet(JET_SHA_256_BLOCK, &mut cells, 1, 1), Ok(256));
         assert_eq!(
             read_u32s_8(&cells, 1),
@@ -624,11 +663,14 @@ mod tests {
     #[test]
     fn verify_and_word32_cells() {
         let ws = sample_words();
+
         assert!(jet_verify(true));
         assert!(!jet_verify(false));
+
         for (r, w) in CURSORS {
             assert_eq!(run(JET_VERIFY, &[1], r, w), Ok(vec![]));
             assert_eq!(run(JET_VERIFY, &[0], r, w), FAIL);
+
             for (&x, &y) in ws.iter().zip(ws.iter().rev()) {
                 let inp = words_bits(&[x, y]);
                 let (c, s) = jet_add_32(x, y);
@@ -643,6 +685,7 @@ mod tests {
                     assert_eq!(run(JET_FULL_ADD_32, &cat(&[ci], &inp), r, w), Ok(want));
                 }
             }
+
             for k in 0..ws.len() {
                 let (x, y, z) = (ws[k], ws[(k + 5) % ws.len()], ws[(k + 11) % ws.len()]);
                 let inp = words_bits(&[x, y, z]);
@@ -653,6 +696,7 @@ mod tests {
                     assert_eq!(run(id, &inp, r, w), Ok(bits_of(value.into(), 32)));
                 }
             }
+
             assert_eq!(
                 run(JET_EQ_32, &bits_of(0xdead_beef_dead_beef, 64), r, w),
                 Ok(vec![1])
@@ -671,6 +715,7 @@ mod tests {
         let mut cells = [0; 9];
         write_u32(&mut cells, 3, u32::MAX).unwrap();
         write_u32(&mut cells, 35, 1).unwrap();
+
         assert_eq!(exec_core_jet(JET_ADD_32, &mut cells, 3, 4), Ok(33));
         assert_eq!((read_bit(&cells, 4), read_u32(&cells, 5)), (Ok(1), Ok(0)));
     }
@@ -680,6 +725,7 @@ mod tests {
         const END: u32 = 8 * 616;
         let mut cells = [0x5au8; 616];
         let before = cells;
+
         for id in IDS {
             let input = CORE_JET_IN_BITS[id as usize];
             let output = CORE_JET_OUT_BITS[id as usize];
@@ -694,12 +740,14 @@ mod tests {
             }
             assert_eq!(exec_core_jet(id, &mut [], 0, 0), Err(OOB));
         }
+
         for id in [CORE_JET_COUNT as u32, CORE_JET_COUNT as u32 + 1, u32::MAX] {
             assert_eq!(
                 exec_core_jet(id, &mut cells, 0, 0),
                 Err(JetError::Unsupported)
             );
         }
+
         assert_eq!(exec_core_jet(JET_SHA_256_IV, &mut cells, END, 0), Ok(256));
         assert_eq!(
             exec_core_jet(JET_SHA_256_IV, &mut cells, END + 1, 0),
@@ -708,8 +756,10 @@ mod tests {
         write_bit(&mut cells, 0, 1).unwrap();
         assert_eq!(exec_core_jet(JET_VERIFY, &mut cells, 0, END), Ok(0));
         assert_eq!(exec_core_jet(JET_VERIFY, &mut cells, 0, END + 1), Err(OOB));
+
         write_bit(&mut cells, 0, 0).unwrap();
         let before = cells;
+
         assert_eq!(
             exec_core_jet(JET_VERIFY, &mut cells, 0, 0),
             Err(JetError::Failed)

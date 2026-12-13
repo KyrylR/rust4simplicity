@@ -21,6 +21,7 @@ fn add_n(ctx: &mut Sha256Ctx8, cells: &[u8], mut pos: u32, mut n: u32) -> Result
     if ctx.bytes.wrapping_add(n as u64) >= 1 << 61 {
         return Err(JetError::Failed);
     }
+
     while n > 0 {
         let byte = checked!(x: read_be(cells, pos, 8)) as u8;
         let offset = (ctx.bytes % 64) as usize;
@@ -33,6 +34,7 @@ fn add_n(ctx: &mut Sha256Ctx8, cells: &[u8], mut pos: u32, mut n: u32) -> Result
         pos = pos.wrapping_add(8);
         n -= 1;
     }
+
     Ok(())
 }
 
@@ -53,6 +55,7 @@ fn add_buffer(
         pos = pos.wrapping_add(chunk << 3u32);
         chunk /= 2;
     }
+
     Ok(())
 }
 
@@ -62,12 +65,14 @@ pub(super) fn read_ctx8(cells: &[u8], r: u32) -> Result<Sha256Ctx8, JetError> {
     if blocks >= 1 << 55 {
         return Err(JetError::Failed);
     }
+
     let h = checked!(x: read_u32s_8(cells, r.wrapping_add(574)));
     let mut ctx = Sha256Ctx8 {
         h,
         block: [0; 64],
         bytes: blocks << 6u32,
     };
+
     checked!(add_buffer(&mut ctx, cells, r, 32));
     Ok(ctx)
 }
@@ -86,6 +91,7 @@ fn write_chunk(
         off = off.wrapping_add(1);
         n -= 1;
     }
+
     Ok(())
 }
 
@@ -106,6 +112,7 @@ pub(super) fn write_ctx8(cells: &mut [u8], w: u32, ctx: &Sha256Ctx8) -> Result<(
         pos = pos.wrapping_add(chunk << 3u32);
         chunk /= 2;
     }
+
     checked!(write_uint(cells, pos, 64, ctx.bytes >> 6u32));
     write_u32s_8(cells, pos.wrapping_add(64), ctx.h)
 }
@@ -125,14 +132,17 @@ pub(super) fn exec_ctx8(op: Ctx8Op, cells: &mut [u8], r: u32, w: u32) -> Result<
         _ => {
             let mut ctx = checked!(x: read_ctx8(cells, r));
             let pos = r.wrapping_add(830);
+
             match op {
                 Ctx8Op::Add(n) => checked!(add_n(&mut ctx, cells, pos, n)),
                 Ctx8Op::AddBuffer511 => checked!(add_buffer(&mut ctx, cells, pos, 256)),
                 _ => return write_u32s_8(cells, w, sha256::finalize(ctx.h, ctx.block, ctx.bytes)),
             }
+
             ctx
         }
     };
+
     write_ctx8(cells, w, &ctx)
 }
 
@@ -158,22 +168,28 @@ mod tests {
     #[test]
     fn in_place_updates_match_the_digest_after_each_chunk() {
         let tag = sha256::hash_bytes(b"TapData");
+
         for (init, mut msg) in [
             (JET_SHA_256_CTX_8_INIT, Vec::new()),
             (JET_TAPDATA_INIT, [tag, tag].concat()),
         ] {
             let mut cells = [0xff; 617];
+
             assert_eq!(exec_core_jet(init, &mut cells, 0, R), Ok(830));
             assert_eq!(read_uint(&cells, R + 510, 64), Ok((msg.len() / 64) as u64));
+
             let mut expected = vec![1; 510];
             for t in [0, 257, 386, 451, 484, 501] {
                 expected[t] = 0;
             }
             assert_eq!(cells_of(&cells, R, R + 510), expected);
+
             for (i, id) in (JET_SHA_256_CTX_8_ADD_1..=JET_SHA_256_CTX_8_ADD_512).enumerate() {
                 let bytes: Vec<_> = (0..1 << i).map(|j| (j * 37 + i) as u8).collect();
                 put_bits(&mut cells, DATA, bits(&bytes));
+
                 assert_eq!(exec_core_jet(id, &mut cells, R, R), Ok(830));
+
                 msg.extend(bytes);
                 assert_digest(cells, R, &msg);
             }
@@ -190,6 +206,7 @@ mod tests {
             p += 1 + 8 * n;
         }
         let w = p - 830;
+
         assert_eq!(
             exec_core_jet(JET_SHA_256_CTX_8_ADD_BUFFER_511, &mut cells, R, w),
             Ok(830)
@@ -205,18 +222,22 @@ mod tests {
             assert_eq!(exec_core_jet(id, &mut c, R, R + 1), Err(JetError::Failed));
             assert_eq!(c, before, "jet {id}");
         };
+
         for count in [MAX_BLOCKS + 1, u64::MAX] {
             write_uint(&mut cells, R + 510, 64, count).unwrap();
             for id in JET_SHA_256_CTX_8_ADD_1..=JET_SHA_256_CTX_8_FINALIZE {
                 reject(cells, id);
             }
         }
+
         write_uint(&mut cells, R + 510, 64, MAX_BLOCKS - 4).unwrap();
         reject(cells, JET_SHA_256_CTX_8_ADD_BUFFER_511);
+
         write_uint(&mut cells, R + 510, 64, MAX_BLOCKS).unwrap();
         for id in JET_SHA_256_CTX_8_ADD_1..=JET_SHA_256_CTX_8_ADD_BUFFER_511 {
             reject(cells, id);
         }
+
         assert_eq!(
             exec_core_jet(JET_SHA_256_CTX_8_FINALIZE, &mut cells, R, R),
             Ok(256)

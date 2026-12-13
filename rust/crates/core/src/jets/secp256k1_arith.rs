@@ -17,15 +17,18 @@ pub(crate) const P: U = [
 pub(crate) const N: U = [
     0xd0364141, 0xbfd25e8c, 0xaf48a03b, 0xbaaedce6, 0xfffffffe, 0xffffffff, 0xffffffff, 0xffffffff,
 ];
+
 // The complements of the field prime and group order fit in two and five limbs respectively.
 const CP: U = [977, 1, 0, 0, 0, 0, 0, 0];
 const CN: U = [0x2fc9bebf, 0x402da173, 0x50b75fc4, 0x45512319, 1, 0, 0, 0];
+
 pub(super) const BETA: U = [
     0x719501ee, 0xc1396c28, 0x12f58995, 0x9cf04975, 0xac3434e9, 0x6e64479e, 0x657c0710, 0x7ae96a2b,
 ];
 pub(super) const LAMBDA: U = [
     0x1b23bd72, 0xdf02967c, 0x20816678, 0x122e22ea, 0x8812645a, 0xa5261c02, 0xc05c30e0, 0x5363ad4c,
 ];
+
 const P_MINUS_TWO: U = [
     0xfffffc2d, 0xfffffffe, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff,
 ];
@@ -45,6 +48,7 @@ fn pick(bit: u32, x: U, y: U) -> U {
         out[i] = (x[i] & mask) | (y[i] & !mask);
         i += 1;
     }
+
     out
 }
 
@@ -56,6 +60,7 @@ pub(crate) fn equal(x: U, y: U) -> bool {
         diff |= x[i] ^ y[i];
         i += 1;
     }
+
     diff == 0
 }
 
@@ -70,6 +75,7 @@ fn add(x: U, y: U) -> (U, u32) {
         carry = (v >> 32u32) as u32;
         i += 1;
     }
+
     (out, carry)
 }
 
@@ -86,6 +92,7 @@ pub(crate) fn sub(x: U, y: U, m: U) -> U {
         borrow = (v >> 63u32) as u32;
         i += 1;
     }
+
     pick(borrow, add(out, m).0, out)
 }
 
@@ -123,6 +130,7 @@ fn mac(seed: U, a: U, b: U, rows: usize) -> Wide {
         t[k] = seed[k];
         k += 1;
     }
+
     let mut i = 0;
     while i < 8 && i < rows {
         let mut carry = 0u32;
@@ -136,6 +144,7 @@ fn mac(seed: U, a: U, b: U, rows: usize) -> Wide {
         t[i + 8] = carry;
         i += 1;
     }
+
     t
 }
 
@@ -153,6 +162,7 @@ fn mul_mod(x: U, y: U, c: U, rows: usize) -> U {
     let u = mac(lo(t), hi(t), c, rows);
     let v = mac(lo(u), hi(u), c, rows);
     let w = mac(lo(v), c, hi(v), 1);
+
     reduce(lo(w), w[8], c)
 }
 
@@ -166,6 +176,7 @@ fn pow_mod(x: U, exp: U, c: U, rows: usize) -> U {
         let prod = mul_mod(sq, x, c, rows);
         r = pick((exp[i / 32] >> (i % 32)) & 1, prod, sq);
     }
+
     r
 }
 
@@ -210,6 +221,7 @@ pub(super) fn root_power(x: U) -> U {
 // The square check also accepts zero.
 pub(crate) fn fe_square_root(x: U) -> Option<U> {
     let r = root_power(x);
+
     if equal(fe_square(r), fe_normalize(x)) {
         Some(r)
     } else {
@@ -282,11 +294,13 @@ pub(super) fn exec_secp(
     } else {
         ZERO
     };
+
     write_result(op, x, y, cells, w)
 }
 
 fn write_result(op: SecpOp, x: U, y: U, cells: &mut [u8], w: u32) -> Result<(), JetError> {
     use SecpOp::*;
+
     let out = match op {
         FeNormalize => fe_normalize(x),
         FeNegate => fe_negate(x),
@@ -299,6 +313,7 @@ fn write_result(op: SecpOp, x: U, y: U, cells: &mut [u8], w: u32) -> Result<(), 
             let Some(root) = fe_square_root(x) else {
                 return write_bit(cells, w, 0);
             };
+
             checked!(write_bit(cells, w, 1));
             return write_u32s_8(cells, w.wrapping_add(1), reverse_words(root));
         }
@@ -313,6 +328,7 @@ fn write_result(op: SecpOp, x: U, y: U, cells: &mut [u8], w: u32) -> Result<(), 
         ScalarInvert => scalar_invert(x),
         ScalarIsZero => return write_bit(cells, w, scalar_is_zero(x) as u8),
     };
+
     write_u32s_8(cells, w, reverse_words(out))
 }
 
@@ -369,14 +385,17 @@ mod tests {
             let above = offset(m, 1);
             let [residue, square, factor, half] =
                 [residue, square, factor, half].map(|h| bits(&hex32(h)));
+
             for (r, w) in [(0, 0), (7, 3), (3, 11), (5, 261), (7, 529)] {
                 let jet = |id, input: &[u8]| run(id, input, r, w).unwrap();
+
                 for x in [&zero, &bits(&m)] {
                     for id in [norm, neg, inv] {
                         assert_eq!(jet(id, x), zero, "jet {id}");
                     }
                     assert_eq!(jet(is_zero, x), [1]);
                 }
+
                 assert_eq!(jet(is_zero, &above), [0]);
                 assert_eq!(jet(norm, &above), one);
                 assert_eq!(jet(norm, &max), residue);
@@ -401,6 +420,7 @@ mod tests {
     fn square_roots_and_parity_use_reduced_inputs() {
         let max = bits(&[0xff; 32]);
         let p = hex32(FIELD);
+
         for (x, y) in [
             (small(0), small(0)),
             (bits(&p), small(0)),
@@ -413,9 +433,11 @@ mod tests {
                 assert_eq!(run(JET_FE_SQUARE_ROOT, &x, r, w), Ok(cat(&[1], &y)));
             }
         }
+
         for x in [small(3), small(7), offset(p, -1)] {
             assert_eq!(run(JET_FE_SQUARE_ROOT, &x, 6, 5), Ok(cat(&[0], &x)));
         }
+
         for (x, odd) in [(bits(&p), 0), (offset(p, 1), 1), (max, 0)] {
             assert_eq!(run(JET_FE_IS_ODD, &x, 7, 7), Ok(vec![odd]));
         }

@@ -5,6 +5,10 @@
 #![allow(clippy::question_mark, reason = "explicit matches for extraction")]
 
 use crate::analysis::{COST_OVERHEAD, IO_EXTRA_FRAMES};
+use crate::codec::Profile;
+use crate::jets::bitcoin::{BITCOIN_JET_CMRS, BITCOIN_JET_COSTS};
+use crate::jets::core::{CORE_JET_CMRS, CORE_JET_COSTS};
+use crate::jets::elements::{ELEMENTS_JET_CMRS, ELEMENTS_JET_COSTS};
 use crate::node::*;
 use crate::types::{TY_PROD, TyEntry};
 
@@ -43,15 +47,6 @@ pub struct Bounds {
     pub cost: u32,
 }
 
-const ZERO: Extra = Extra { off: 0, on: 0 };
-/// Hidden children are absent from the live arena and contribute zero.
-pub const HIDDEN_BOUNDS: Bounds = Bounds {
-    cells: ZERO,
-    uwords: ZERO,
-    frames: ZERO,
-    cost: 0,
-};
-
 #[derive(Clone, Copy)]
 #[cfg_attr(not(hax), derive(Debug, PartialEq, Eq))]
 pub struct Totals {
@@ -61,6 +56,15 @@ pub struct Totals {
     /// Milliweight units, including overhead.
     pub cost: u32,
 }
+
+const ZERO: Extra = Extra { off: 0, on: 0 };
+/// Hidden children are absent from the live arena and contribute zero.
+pub const HIDDEN_BOUNDS: Bounds = Bounds {
+    cells: ZERO,
+    uwords: ZERO,
+    frames: ZERO,
+    cost: 0,
+};
 
 fn max(a: u32, b: u32) -> u32 {
     if a > b { a } else { b }
@@ -116,6 +120,7 @@ fn space(op: u32, l: Extra, r: Extra, x: u32, y: u32, words: bool) -> Extra {
 fn combine(op: u32, l: Bounds, r: Bounds, x: u32, y: u32, b: u32, bits: u32) -> Bounds {
     let sum = l.cost.saturating_add(r.cost);
     let q = max(l.frames.on.saturating_add(1), r.frames.on);
+
     let (frames, cost) = match_tag! { op;
         OP_PAIR => (
             Extra {
@@ -143,6 +148,7 @@ fn combine(op: u32, l: Bounds, r: Bounds, x: u32, y: u32, b: u32, bits: u32) -> 
         ),
         _ => (peak(l.frames, r.frames), max(l.cost, r.cost)),
     };
+
     Bounds {
         cells: space(op, l.cells, r.cells, x, y, false),
         uwords: space(op, l.uwords, r.uwords, round(x, bits), round(y, bits), true),
@@ -161,6 +167,7 @@ fn child(rows: &[Bounds], i: usize, j: usize, present: bool) -> Result<Bounds, A
     if j >= rows.len() {
         return Err(AdmissionError::InvalidDag);
     }
+
     Ok(rows[j])
 }
 
@@ -173,6 +180,7 @@ fn step(
     bits: u32,
 ) -> Result<Bounds, AdmissionError> {
     use AdmissionError::InvalidDag;
+
     if i >= nodes.len() {
         return Err(InvalidDag);
     }
@@ -185,6 +193,7 @@ fn step(
     if tgt >= tys.len() {
         return Err(InvalidDag);
     }
+
     let li = n.left as usize;
     let has_left = matches!(n.op, OP_INJL..=OP_ASSERTL | OP_PAIR | OP_DISCONNECT);
     let has_right = matches!(
@@ -193,6 +202,7 @@ fn step(
     );
     let mut l = checked!(v: child(rows, i, li, has_left));
     let r = checked!(v: child(rows, i, n.right as usize, has_right));
+
     let mut x = 0;
     let mut y = 0;
     let mut b = 0;
@@ -217,6 +227,7 @@ fn step(
             }
             let ty = tys[mid];
             y = ty.bit_width;
+
             if n.op == OP_DISCONNECT {
                 if ty.tag != TY_PROD {
                     return Err(InvalidDag);
@@ -237,6 +248,7 @@ fn step(
         | OP_ASSERTR => {}
         _ => return Err(InvalidDag),
     }
+
     Ok(combine(n.op, l, r, x, y, b, bits))
 }
 
@@ -256,6 +268,7 @@ pub fn consensus_bounds_into(
     if nodes.len() > crate::codec::DAG_LEN_MAX as usize {
         return Err(AdmissionError::InvalidDag);
     }
+
     let mut left = nodes.len();
     let mut status = Err(AdmissionError::InvalidDag);
     while left > 0 {
@@ -271,6 +284,7 @@ pub fn consensus_bounds_into(
             Err(_) => break,
         }
     }
+
     let root = checked!(v: status);
     let last = nodes.len().wrapping_sub(1);
     if last >= nodes.len() {
@@ -285,6 +299,7 @@ pub fn consensus_bounds_into(
     if t >= tys.len() {
         return Err(AdmissionError::InvalidDag);
     }
+
     let a = tys[s].bit_width;
     let b = tys[t].bit_width;
     Ok(Totals {
@@ -303,6 +318,7 @@ fn jet_roots_match(nodes: &[Node], roots: &[NodeRoots], cmrs: &[[u8; 32]]) -> bo
     if roots.len() != nodes.len() {
         return false;
     }
+
     let mut left = nodes.len();
     while left > 0 {
         left -= 1;
@@ -314,6 +330,7 @@ fn jet_roots_match(nodes: &[Node], roots: &[NodeRoots], cmrs: &[[u8; 32]]) -> bo
             }
         }
     }
+
     true
 }
 
@@ -328,16 +345,16 @@ pub fn consensus_bounds_profile_into(
     uword_bit: u32,
     rows: &mut [Bounds],
 ) -> Result<Totals, AdmissionError> {
-    use crate::codec::Profile;
-    use crate::jets::{bitcoin, core, elements};
     let (costs, cmrs): (&[u32], &[[u8; 32]]) = match profile {
-        Profile::Core(_) => (&core::CORE_JET_COSTS, &core::CORE_JET_CMRS),
-        Profile::Bitcoin => (&bitcoin::BITCOIN_JET_COSTS, &bitcoin::BITCOIN_JET_CMRS),
-        Profile::Elements => (&elements::ELEMENTS_JET_COSTS, &elements::ELEMENTS_JET_CMRS),
+        Profile::Core(_) => (&CORE_JET_COSTS, &CORE_JET_CMRS),
+        Profile::Bitcoin => (&BITCOIN_JET_COSTS, &BITCOIN_JET_CMRS),
+        Profile::Elements => (&ELEMENTS_JET_COSTS, &ELEMENTS_JET_CMRS),
     };
+
     if !jet_roots_match(nodes, roots, cmrs) {
         return Err(AdmissionError::InvalidDag);
     }
+
     consensus_bounds_into(tys, nodes, costs, uword_bit, rows)
 }
 
@@ -355,6 +372,7 @@ pub fn check_consensus_admission(
     if total.cells > CELLS_MAX {
         return Err(AdmissionError::ExecMemory);
     }
+
     let cost = total.cost as u64;
     if cost > milliweight(budget) {
         return Err(AdmissionError::ExecBudget);
@@ -362,6 +380,7 @@ pub fn check_consensus_admission(
     if cost <= milliweight(min_cost) {
         return Err(AdmissionError::Overweight);
     }
+
     Ok(())
 }
 
@@ -373,6 +392,7 @@ pub fn check_coverage(
 ) -> Result<(), AdmissionError> {
     let mut left = count;
     let mut status = Ok(());
+
     while left > 0 {
         left -= 1;
         if left >= nodes.len() {
@@ -383,6 +403,7 @@ pub fn check_coverage(
             status = Err(AdmissionError::Workspace);
             break;
         }
+
         let required = if nodes[left].op == OP_CASE {
             VISIT_EXEC | VISIT_LEFT | VISIT_RIGHT
         } else {
@@ -393,15 +414,16 @@ pub fn check_coverage(
             break;
         }
     }
+
     status
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{AdmissionError::*, *};
     use crate::codec::{Mode::Redeem, Profile};
+    use crate::jets::core::JET_ADD_32;
     use crate::test_arena::{Arena, assemble};
-    use AdmissionError::*;
 
     fn fold(a: &Arena, bits: u32) -> (Vec<Bounds>, Totals) {
         let mut rows = vec![HIDDEN_BOUNDS; a.node_len];
@@ -413,13 +435,28 @@ mod tests {
             &mut rows,
         )
         .unwrap();
+
         assert_eq!(tot.cost, a.bounds(&[])[a.node_len - 1].cost);
         (rows, tot)
+    }
+
+    fn extra(off: u32, on: u32) -> Extra {
+        Extra { off, on }
+    }
+
+    fn totals(cells: u32, uwords: u32, frames: u32, cost: u32) -> Totals {
+        Totals {
+            cells,
+            uwords,
+            frames,
+            cost,
+        }
     }
 
     #[test]
     fn prices_require_the_selected_profiles_commitments() {
         let invalid = Err(InvalidDag);
+
         for (profile, bitcoin, elements) in [
             (Profile::Bitcoin, Ok(346), invalid),
             (Profile::Elements, invalid, Ok(359)),
@@ -427,6 +464,7 @@ mod tests {
             let (a, _, _) = assemble(profile, &[0xaf, 0x80, 0x40], &[0x80], Redeem).unwrap();
             let nodes = &a.nodes[..a.node_len];
             let roots = &a.roots[..a.node_len];
+
             for bits in [16, 64] {
                 let price = |profile, roots: &[NodeRoots]| {
                     consensus_bounds_profile_into(
@@ -439,10 +477,12 @@ mod tests {
                     )
                     .map(|total| total.cost)
                 };
+
                 assert_eq!(price(Profile::Elements, roots), elements);
                 for p in [Profile::Bitcoin, Profile::Core(true), Profile::Core(false)] {
                     assert_eq!(price(p, roots), bitcoin);
                 }
+
                 assert_eq!(price(Profile::Bitcoin, &roots[..2]), invalid);
                 assert_eq!(price(Profile::Elements, &roots[..2]), invalid);
             }
@@ -451,12 +491,11 @@ mod tests {
 
     #[test]
     fn mismatched_jet_ids_leave_scratch_unchanged() {
-        use crate::jets::core::JET_ADD_32;
-
         let mut a = Arena::new();
         let (word, bit) = (a.word(5), a.word(0));
         let (src, tgt) = (a.prod(word, word), a.prod(bit, word));
         a.core_jet(src, tgt, JET_ADD_32);
+
         let mut rows = [HIDDEN_BOUNDS];
         let price = |nodes: &[Node], rows: &mut [Bounds]| {
             consensus_bounds_profile_into(
@@ -468,7 +507,9 @@ mod tests {
                 rows,
             )
         };
+
         assert!(price(&a.nodes[..1], &mut rows).is_ok());
+
         let saved = rows;
         for id in [0, u32::MAX] {
             a.nodes[0].aux0 = id;
@@ -489,20 +530,8 @@ mod tests {
             Redeem,
         )
         .unwrap();
+
         assert_eq!(fold(&arena, 64).1.uwords, 13);
-    }
-
-    fn extra(off: u32, on: u32) -> Extra {
-        Extra { off, on }
-    }
-
-    fn totals(cells: u32, uwords: u32, frames: u32, cost: u32) -> Totals {
-        Totals {
-            cells,
-            uwords,
-            frames,
-            cost,
-        }
     }
 
     #[test]
@@ -510,11 +539,14 @@ mod tests {
         let mut a = Arena::new();
         let bit = a.word(0);
         let (two, id) = (a.prod(bit, bit), a.iden(bit));
+
         let c = a.comp(id, id);
         let tail = a.comp(id, c);
         let pair = a.pair(tail, id, two);
+
         let (rows, total) = fold(&a, 64);
         let (t, p) = (rows[tail as usize], rows[pair as usize]);
+
         assert_eq!((t.cells, t.frames), (extra(2, 1), extra(2, 1)));
         assert_eq!(
             (p.cells, p.uwords, p.frames),
@@ -530,13 +562,17 @@ mod tests {
         let b = a.prod(bit, bit);
         let bc = a.prod(b, bit);
         let (bd, input) = (a.prod(b, bc), a.prod(hash, bit));
+
         let (w, id) = (a.witness(input, bc, 0, 3), a.iden(bit));
         let d = a.disconnect(w, id, bc);
         let root = a.disconnect(w, d, bd);
+
         let (rows, total) = fold(&a, 64);
+
         assert_eq!(rows[w as usize].cells, ZERO);
         assert_eq!(a.bounds(&[])[w as usize].extra_cells, 3);
         assert_eq!(rows[d as usize].cost, 823);
+
         let r = rows[root as usize];
         assert_eq!(
             (r.cells, r.uwords, r.frames),
@@ -549,6 +585,7 @@ mod tests {
     #[test]
     fn admission_checks_memory_before_the_cost_interval() {
         let limit = crate::analysis::CONSENSUS_MAX_COST;
+
         for (cells, cost, min, max, want) in [
             (CELLS_MAX + 1, 1001, 1, 1, Err(ExecMemory)),
             (CELLS_MAX, 1001, 1, 1, Err(ExecBudget)),
@@ -572,6 +609,7 @@ mod tests {
         for _ in 0..32 {
             id = a.comp(id, id);
         }
+
         assert_eq!(fold(&a, 64).1.cost, u32::MAX);
         assert_eq!(round(u32::MAX, 64), 1 << 26);
         assert_eq!(
@@ -585,14 +623,18 @@ mod tests {
         let mut a = Arena::new();
         let bit = a.sum(a.one, a.one);
         let (src, arg) = (a.prod(bit, a.one), a.prod(a.one, a.one));
+
         let u = a.unit(arg);
         a.assertl(u, src);
         a.assertr(u, src);
         a.case(u, u, src);
+
         assert_eq!(check_coverage(&a.nodes, a.node_len, &[1, 1, 1, 7]), Ok(()));
+
         for mask in [[0, 1, 1, 7], [1, 1, 1, 3], [1, 1, 1, 5], [1, 1, 1, 6]] {
             assert_eq!(check_coverage(&a.nodes, a.node_len, &mask), Err(AntiDos));
         }
+
         assert_eq!(check_coverage(&a.nodes, a.node_len, &[]), Err(Workspace));
     }
 }
