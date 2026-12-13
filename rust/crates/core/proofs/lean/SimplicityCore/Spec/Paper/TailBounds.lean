@@ -7,9 +7,9 @@ open BitMachine
 
 variable {J : Ty → Ty → Type} {A B : Ty}
 
-/-! ## Appendix C. Tail-call cell bounds and admission accounting -/
+/-! ## Tail-call cell bounds and admission accounting (Appendix C) -/
 
-/-- Figure 5. Only the first component can benefit from releasing the input frame. -/
+/-- Only the first component in Figure 5 can benefit from releasing the input frame. -/
 def tcoExtra : {A B : Ty} → Term J A B → Nat × Nat
   | _, _, .comp (B := B) s t =>
       let (n₁, n₂) := tcoExtra s
@@ -47,7 +47,8 @@ private theorem cells (s : RunState) :
   simp only [runStateCells, stacks, runStateShape, natSum]
   omega
 
-/-- Every visit respects the budget. Only a successful exit must have the specified stacks. -/
+/-- Every visit respects the budget.
+Only a successful exit must have the specified stacks. -/
 private structure Safe (p : Program) (k : Nat) (r w r' w' : List Nat) : Prop where
   peak : ∀ {s u}, stacks s = (r, w) → Visited p s u → runStateCells u ≤ k
   exit : ∀ {s u}, stacks s = (r, w) → exec p s = .running u → stacks u = (r', w')
@@ -143,8 +144,8 @@ private theorem pop_sum (tail : Bool) (r : List Nat) :
   · rfl
   · cases r <;> simp [pop, saved, Nat.add_comm]
 
-/-- The first inequality credits the cells released in tail position. The second
-covers the work that must fit even while the input is still live. -/
+/-- The first inequality credits the cells released in tail position.
+The second covers the work that must fit even while the input is still live. -/
 private def Bound (tail : Bool) (p : Program) (n : Nat × Nat) : Prop :=
   ∀ ⦃r w k⦄,
     natSum r + natSum w + n.1 ≤ k + saved tail r →
@@ -165,18 +166,21 @@ private theorem Bound.inject (tag : Bool) (pad : Nat) (hp : Bound tail p n) :
   have budget : natSum r + natSum w ≤ k := by omega
   exact ((same exec_write_shape budget).seq (same exec_skip_shape budget)).seq (hp h₁ h₂)
 
-/-- The first child writes into a fresh frame of size b. The second child
-runs in tail position with that frame as its input. -/
+/-- The first child writes into a fresh frame of size b.
+The second child runs in tail position with that frame as its input. -/
 private theorem Bound.comp (b : Nat) (hp : Bound tail p n) (hq : Bound true q m) :
     Bound tail (.newFrame b ;;; p ;;; .moveFrame ;;; q)
       (max (max (b + n.1) m.1) (b + m.2), b + n.2) := by
   intro r w k h₁ h₂
   have released := pop_sum tail r
   have first : Safe p k r (b :: w) (pop tail r) (b :: w) := by
-    apply hp <;> simp only [natSum] <;> omega
+    apply hp
+    all_goals simp only [natSum] <;> omega
   have second : Safe q k (b :: pop tail r) w (pop tail r) w := by
-    apply hq <;> simp only [natSum, saved, List.headD_cons] <;> omega
-  exact (((newSafe (by omega)).seq first).seq (moveSafe (by omega))).seq second
+    apply hq
+    all_goals simp only [natSum, saved, List.headD_cons] <;> omega
+  have write := (newSafe (by omega)).seq first
+  exact (write.seq (moveSafe (by omega))).seq second
 
 /-- The first component must leave the input available for the second. -/
 private theorem Bound.pair (hp : Bound false p n) (hq : Bound tail q m) :
@@ -228,12 +232,11 @@ theorem translateOn_cellBound (t : Term J A B) (ht : t.IsCore) {s u : RunState}
     runStateCells u ≤ runStateCells s + max ((tcoExtra t).1 - readSize s.activeReadFrame) (tcoExtra t).2 :=
   (bounds true t ht).peak h
 
-/-- Theorem C.2. Every state visited from the initial two frames fits the static budget. -/
+/-- Every state visited from the initial two frames fits the static budget (Theorem C.2). -/
 theorem tco_cellBound_correct (t : Term J A B) (ht : t.IsCore) (a : A.Sem) {u : RunState}
     (h : Visited (translateOff t) (fillContext emptyCtx (localBegin B a)) u) :
     runStateCells u ≤ tcoTotalCells t := by
-  have bound := translateOff_cellBound t ht h
-  rwa [StaticAnalysis.localBegin_cells] at bound
+  simpa only [StaticAnalysis.localBegin_cells, tcoTotalCells] using translateOff_cellBound t ht h
 
 /-! ### Agreement with admission accounting -/
 

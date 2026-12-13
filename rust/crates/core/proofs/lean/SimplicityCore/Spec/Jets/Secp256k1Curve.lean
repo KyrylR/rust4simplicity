@@ -9,8 +9,8 @@ abbrev Point := Bool × Nat
 
 namespace Secp
 
-/-! Coordinates are reduced at the frame boundary. The raw Jacobian triple is
-observable, including the coordinates at Z = 0 and the scale after addition. -/
+/-! Coordinates are reduced at the frame boundary.
+The raw Jacobian triple remains observable, including the coordinates at Z = 0 and the scale after addition. -/
 
 def cube (x : Nat) := feMul (feSqr x) x
 def rhs (x : Nat) := feAdd (cube x) 7
@@ -43,7 +43,7 @@ def gejDouble (a : Gej) : Gej :=
 
 def feSub (x y : Nat) := feNorm (x + secpP - y)
 
-/-- The first component is the Z ratio. Test the left infinity first. -/
+/-- Return the Z ratio and the sum, checking the left point for infinity first. -/
 def addEx (a b : Gej) : Nat × Gej :=
   if gejIsInfinity a then (0, b) else
   if gejIsInfinity b then (1, a) else
@@ -84,11 +84,12 @@ def splitLambda (k : Nat) : Nat × Nat :=
 abbrev Digit := Nat × Bool
 def width (gen : Bool) : Nat := if gen then 15 else 5
 
-/-- Little-endian signed digits. A nonzero digit consumes a full window. -/
+/-- Emit signed digits in little-endian order.
+A nonzero digit consumes a full window. -/
 def recode (gen neg : Bool) (s : Nat) (out : List Digit) (carry i : Nat) : List Digit :=
   if i < 129 then
     let bits := s / 2^i
-    if bits % 2 = carry then recode gen neg s out carry (i+1)
+    if bits % 2 = carry then recode gen neg s out carry (i + 1)
     else
       let radix := 2 ^ width gen
       let word := bits % radix + carry
@@ -97,7 +98,10 @@ def recode (gen neg : Bool) (s : Nat) (out : List Digit) (carry i : Nat) : List 
       recode gen neg s (out.set i (mag, neg != high)) high.toNat (i + width gen)
   else out
 termination_by 129 - i
-decreasing_by all_goals first | omega | unfold width; split <;> omega
+decreasing_by
+  · omega
+  · unfold width
+    split <;> omega
 
 def wnaf (k : Nat) (gen : Bool) :=
   let neg := decide (k ≥ 2^255)
@@ -108,30 +112,30 @@ def buildTable (d : Ge) (q : Gej) (table : List Ge) (ratios : List Nat) (i : Nat
     Gej × List Ge × List Nat :=
   if i < 8 then
     let p := gejGeAddEx q d
-    buildTable d p.2 (table.set i p.2.1) (ratios.set i p.1) (i+1)
+    buildTable d p.2 (table.set i p.2.1) (ratios.set i p.1) (i + 1)
   else (q, table, ratios)
 termination_by 8 - i
 
 def shareZ (ratios : List Nat) (table : List Ge) (suffix : Nat) : Nat → List Ge
   | 0 => table
-  | i+1 =>
-    let c := feMul suffix (ratios.getD (i+1) 0)
-    shareZ ratios (table.set i (scaleXY (table.getD i (0,0)) c)) c i
+  | i + 1 =>
+    let c := feMul suffix (ratios.getD (i + 1) 0)
+    shareZ ratios (table.set i (scaleXY (table.getD i (0, 0)) c)) c i
 
 def oddMultiples (a : Gej) : List Ge × Nat :=
   let d := gejDouble a
   let p := scaleXY a.1 d.2
-  let t := buildTable d.1 (p, a.2) (List.replicate 8 p) (List.replicate 8 0) 1
-  (shareZ t.2.2 t.2.1 1 7, feMul t.1.2 d.2)
+  let (last, table, ratios) := buildTable d.1 (p, a.2) (List.replicate 8 p) (List.replicate 8 0) 1
+  (shareZ ratios table 1 7, feMul last.2 d.2)
 
 def addDigit (r : Gej) (d : Digit) (table : List Ge) (lam : Bool) : Gej :=
   if d.1 = 0 ∨ d.1 / 2 ≥ 8 then r else
-  let p := table.getD (d.1 / 2) (0,0)
+  let p := table.getD (d.1 / 2) (0, 0)
   gejGeAdd r (if lam then feMulBeta p.1 else p.1, if d.2 then feNeg p.2 else p.2)
 
 def smallMul (m : Nat) (p : Ge) (q : Gej) : Nat → Gej
   | 0 => q
-  | i+1 =>
+  | i + 1 =>
     let a := gejDouble q
     smallMul m p (if m / 2^i % 2 = 0 then a else gejGeAdd a p) i
 
@@ -150,28 +154,30 @@ def H : Ge :=
 
 def strauss (table : List Ge) (z : Nat) (a b g h : List Digit) (r : Gej) : Nat → Gej
   | 0 => r
-  | i+1 =>
-    let u := addDigit (gejDouble r) (a.getD i (0,false)) table false
-    let v := addDigit u (b.getD i (0,false)) table true
-    let s := addGenerator v (g.getD i (0,false)) G z
-    strauss table z a b g h (addGenerator s (h.getD i (0,false)) H z) i
+  | i + 1 =>
+    let u := addDigit (gejDouble r) (a.getD i (0, false)) table false
+    let v := addDigit u (b.getD i (0, false)) table true
+    let s := addGenerator v (g.getD i (0, false)) G z
+    strauss table z a b g h (addGenerator s (h.getD i (0, false)) H z) i
 
 def ecmult (k : Nat) (a : Gej) (g : Nat) : Gej :=
   let k' := scNorm k
   let g' := scNorm g
-  let t := if k' == 0 || gejIsInfinity a then
-      ((List.replicate 8 (0,0), 1), (0,0))
+  let precomp :=
+    if k' == 0 || gejIsInfinity a then ((List.replicate 8 (0, 0), 1), (0, 0))
     else (oddMultiples a, splitLambda k')
-  let r := strauss t.1.1 t.1.2 (wnaf t.2.1 false) (wnaf t.2.2 false)
+  let table := precomp.1
+  let scalars := precomp.2
+  let r := strauss table.1 table.2 (wnaf scalars.1 false) (wnaf scalars.2 false)
     (wnaf (g' % 2^128) true) (wnaf (g' / 2^128) true) gejInfinity 129
-  (r.1, feMul r.2 t.1.2)
+  (r.1, feMul r.2 table.2)
 
 def linearCombination1 (k : Nat) (a : Gej) (g : Nat) :=
   if gejIsOnCurve a then some (ecmult k a g) else none
 def scale (k : Nat) (a : Gej) := linearCombination1 k a 0
 def generate (g : Nat) := ecmult 0 gejInfinity g
 def linearVerify1 (k : Nat) (p : Ge) (g : Nat) (q : Ge) :=
-  geIsOnCurve p && geIsOnCurve q && gejGeEquiv (ecmult k (p,1) g) q
+  geIsOnCurve p && geIsOnCurve q && gejGeEquiv (ecmult k (p, 1) g) q
 def pointVerify1 (k : Nat) (p : Point) (g : Nat) (q : Point) :=
   (decompress p).any fun a => (decompress q).any fun b => linearVerify1 k a g b
 
@@ -188,9 +194,9 @@ def swu (t : Nat) : Ge :=
   let a := feAdd swuD (feMul (feMul negC u) (feMul v j))
   let b := feNeg (feAdd a 1)
   let xy := match feSqrt (rhs a) with
-    | some y => (a,y)
+    | some y => (a, y)
     | none => match feSqrt (rhs b) with
-      | some y => (b,y)
+      | some y => (b, y)
       | none =>
         let c := feAdd 1 (feMul (cube w) j)
         (c, powMod secpP (rhs c) 256 ((secpP + 1) / 4))
@@ -239,7 +245,7 @@ def bip0340Verify (pk msg r s : Nat) : Bool :=
   feNorm pk == pk && feNorm r == r && scNorm s == s &&
     (liftX false pk).any fun p =>
       let k := scNeg (challenge r pk msg)
-      (gejNormalize (ecmult k (p,1) s)).any fun q => q.1 == r && !feIsOdd q.2
+      (gejNormalize (ecmult k (p, 1) s)).any fun q => q.1 == r && !feIsOdd q.2
 
 def checkSigVerify (pk : Nat) (msg : List (BitVec 8)) (r s : Nat) :=
   bip0340Verify pk (signatureHash msg) r s
@@ -295,37 +301,37 @@ def verify (b : Bool) : Option Unit := if b then some () else none
 
 def eval : {A B : Ty} → CurveJet A B → A.Sem → Option B.Sem
   | _, _, .gejInfinity, _ => some (putGej Secp.gejInfinity)
-  | _, _, .gejRescale, (a,c) => some (putGej (Secp.gejRescale (jacobian a) (field c)))
+  | _, _, .gejRescale, (a, c) => some (putGej (Secp.gejRescale (jacobian a) (field c)))
   | _, _, .gejNormalize, a => some (optional (Secp.gejNormalize (jacobian a)))
   | _, _, .gejNegate, a => some (putGej (Secp.gejNegate (jacobian a)))
   | _, _, .geNegate, p => some (putGe (Secp.geNegate (affine p)))
   | _, _, .gejDouble, a => some (putGej (Secp.gejDouble (jacobian a)))
-  | _, _, .gejAdd, (a,b) => some (putGej (Secp.gejAdd (jacobian a) (jacobian b)))
-  | _, _, .gejGeAddEx, (a,p) =>
+  | _, _, .gejAdd, (a, b) => some (putGej (Secp.gejAdd (jacobian a) (jacobian b)))
+  | _, _, .gejGeAddEx, (a, p) =>
     let v := Secp.gejGeAddEx (jacobian a) (affine p)
     some (write v.1, putGej v.2)
-  | _, _, .gejGeAdd, (a,p) => some (putGej (Secp.gejGeAdd (jacobian a) (affine p)))
+  | _, _, .gejGeAdd, (a, p) => some (putGej (Secp.gejGeAdd (jacobian a) (affine p)))
   | _, _, .gejIsInfinity, a => some (CoreJet.ofBit (Secp.gejIsInfinity (jacobian a)))
-  | _, _, .gejEquiv, (a,b) => some (CoreJet.ofBit (Secp.gejEquiv (jacobian a) (jacobian b)))
-  | _, _, .gejGeEquiv, (a,p) => some (CoreJet.ofBit (Secp.gejGeEquiv (jacobian a) (affine p)))
-  | _, _, .gejXEquiv, (x,a) => some (CoreJet.ofBit (Secp.gejXEquiv (field x) (jacobian a)))
+  | _, _, .gejEquiv, (a, b) => some (CoreJet.ofBit (Secp.gejEquiv (jacobian a) (jacobian b)))
+  | _, _, .gejGeEquiv, (a, p) => some (CoreJet.ofBit (Secp.gejGeEquiv (jacobian a) (affine p)))
+  | _, _, .gejXEquiv, (x, a) => some (CoreJet.ofBit (Secp.gejXEquiv (field x) (jacobian a)))
   | _, _, .gejYIsOdd, a => some (CoreJet.ofBit (Secp.gejYIsOdd (jacobian a)))
   | _, _, .gejIsOnCurve, a => some (CoreJet.ofBit (Secp.gejIsOnCurve (jacobian a)))
   | _, _, .geIsOnCurve, p => some (CoreJet.ofBit (Secp.geIsOnCurve (affine p)))
   | _, _, .decompress, p => some (optional (Secp.decompress (compressed p)))
-  | _, _, .scale, (k,a) => (Secp.scale (read k) (jacobian a)).map putGej
+  | _, _, .scale, (k, a) => (Secp.scale (read k) (jacobian a)).map putGej
   | _, _, .generate, g => some (putGej (Secp.generate (read g)))
   | _, _, .swu, t => some (putGe (Secp.swu (field t)))
   | _, _, .hashToCurve, k => (Secp.hashToCurve (read k)).map putGe
-  | _, _, .linearCombination1, ((k,a),g) =>
+  | _, _, .linearCombination1, ((k, a), g) =>
     (Secp.linearCombination1 (read k) (jacobian a) (read g)).map putGej
-  | _, _, .linearVerify1, (((k,p),g),q) =>
+  | _, _, .linearVerify1, (((k, p), g), q) =>
     verify (Secp.linearVerify1 (read k) (affine p) (read g) (affine q))
-  | _, _, .pointVerify1, (((k,p),g),q) =>
+  | _, _, .pointVerify1, (((k, p), g), q) =>
     verify (Secp.pointVerify1 (read k) (compressed p) (read g) (compressed q))
-  | _, _, .bip0340Verify, ((pk,m),(r,s)) =>
+  | _, _, .bip0340Verify, ((pk, m), (r, s)) =>
     verify (Secp.bip0340Verify (read pk) (read m) (read r) (read s))
-  | _, _, .checkSigVerify, ((pk,(l,h)),(r,s)) =>
+  | _, _, .checkSigVerify, ((pk, (l, h)), (r, s)) =>
     verify (Secp.checkSigVerify (read pk) (Secp.be (read l) ++
       Secp.be (read h)) (read r) (read s))
 

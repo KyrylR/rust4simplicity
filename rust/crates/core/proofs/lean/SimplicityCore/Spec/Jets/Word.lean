@@ -2,8 +2,8 @@ import SimplicityCore.Spec.Ty
 
 namespace Simplicity
 
-/-- Scalar logic includes single bits. Arithmetic and the reduction `all`
-start at eight bits in the Core catalog. -/
+/-- Scalar logic includes single bits.
+Arithmetic and the reduction `all` start at eight bits in the Core catalog. -/
 inductive BitWidth where
   | w1 | w8 | w16 | w32 | w64
 
@@ -44,12 +44,11 @@ def toBit : (Ty.word 0).Sem → Bool
 @[simp]
 def ofBit : Bool → (Ty.word 0).Sem
   | false => .inl ()
-  | true  => .inr ()
+  | true => .inr ()
 
 end CoreJet
 
-/-- The two triple layouts have distinct arrows. Wide division takes
-`((hi, lo), d)`, while the ternary logic jets take `(x, (y, z))`. -/
+/-- Wide division takes `((hi, lo), d)` while ternary logic takes `(x, (y, z))`. -/
 inductive Inputs where
   | nullary | unary | binary | ternary | wide | quad | carry1 | carry2
 
@@ -144,9 +143,11 @@ def larger {n : Nat} (x y : BitVec n) := if x.toNat < y.toNat then y else x
 
 def wideDiv (hi lo d : Nat) : Nat × Nat :=
   if d < 2 ^ 63 ∨ hi ≥ d then (2 ^ 64 - 1, 2 ^ 64 - 1)
-  else ((hi * 2 ^ 64 + lo) / d, (hi * 2 ^ 64 + lo) % d)
+  else
+    let dividend := hi * 2 ^ 64 + lo
+    (dividend / d, dividend % d)
 
-/-- Ordinary Nat division and remainder give `(0, x)` at divisor zero.
+/-- At divisor zero, natural division and remainder give `(0, x)`.
 Thus `divides 0 y` holds exactly when `y = 0`. -/
 def eval : {w : BitWidth} → {i : Inputs} → {B : Ty} → WordJet w i B →
     Bool → Operands w → B.Sem
@@ -180,8 +181,8 @@ def eval : {w : BitWidth} → {i : Inputs} → {B : Ty} → WordJet w i B →
   | _, _, _, .max w, _, (x, y, _, _) => w.bit.write (larger x y)
   | _, _, _, .median w, _, (x, y, z, _) => w.bit.write (larger (smaller x y) (smaller (larger x y) z))
   | _, _, _, .divMod128_64, _, (x, y, z, _) =>
-      let p := wideDiv x.toNat y.toNat z.toNat
-      limbs .w64 p.1 p.2
+      let (q, r) := wideDiv x.toNat y.toNat z.toNat
+      limbs .w64 q r
   | _, _, _, .parseLock, _, (x, _, _, _) =>
       let v := BitWidth.w32.write x
       if x.toNat ≥ 500_000_000 then .inr v else .inl v

@@ -25,12 +25,11 @@ def halfAdder : Term J (.prod .two .two) (.prod .two .two) :=
 theorem halfAdder_isCore : (halfAdder (J := J)).IsCore :=
   ⟨⟨trivial, trivial⟩, trivial, notTerm_isCore⟩
 
-/-- Theorem 2.2. The carry is the high bit. -/
+/-- In Theorem 2.2 the carry is the high bit. -/
 theorem halfAdder_correct (a b : Ty.two.Sem) :
     let (c, s) := (halfAdder (J := J)).evalCore halfAdder_isCore (a, b)
     toBit a + toBit b = 2 * toBit c + toBit s := by
-  cases a <;> cases b
-  all_goals rfl
+  cases a <;> cases b <;> rfl
 
 /-! ## Full addition on words (Appendix B) -/
 
@@ -74,14 +73,13 @@ theorem fullAdder_correct : (n : Nat) → (a b : (Ty.word n).Sem) → (cin : Ty.
       cases a <;> cases b
       all_goals cases cin <;> rfl
   | n + 1, (ah, al), (bh, bl), cin => by
+      let lowSum := (fullAdder (J := J) n).evalCore (fullAdder_isCore n) ((al, bl), cin)
       have low := fullAdder_correct n al bl cin
-      let carry := ((fullAdder (J := J) n).evalCore (fullAdder_isCore n) ((al, bl), cin)).1
-      have high := fullAdder_correct n ah bh carry
+      have high := fullAdder_correct n ah bh lowSum.1
 
-      -- Scaling the high equation puts its input carry at the same weight
-      -- as the output carry in the low equation.
+      -- Scale the high equation so the two occurrences of the carry cancel.
       have scaled := congrArg (2 ^ (2 ^ n) * ·) high
-      simp only [carry, Nat.mul_add, ← Nat.mul_assoc] at scaled
+      simp only [lowSum, Nat.mul_add, ← Nat.mul_assoc] at scaled
       dsimp only [fullAdder, Term.evalCore]
       rw [wordValue_pair, wordValue_pair, wordValue_pair, Nat.pow_succ 2 n, Nat.mul_two, Nat.pow_add]
       omega
@@ -95,7 +93,7 @@ def carryFirst (w : WordWidth) : Term J (Inputs.carry2.ty w.bit) w.bit.tagged :=
 theorem carryFirst_isCore (w : WordWidth) : (carryFirst (J := J) w).IsCore :=
   ⟨⟨trivial, trivial⟩, fullAdder_isCore _⟩
 
-/-- All four catalog widths (8, 16, 32 and 64). -/
+/-- Check all four catalog widths of 8, 16, 32 and 64 bits. -/
 theorem fullAdder_eq_sum (w : WordWidth) (cin : Ty.two.Sem) (a b : w.bit.word.Sem) :
     (carryFirst (J := J) w).evalCore (carryFirst_isCore w) (cin, (a, b)) =
       WordJet.sum w.bit (CoreJet.toBit cin) (w.bit.read a) (w.bit.read b) := by

@@ -1,14 +1,13 @@
 namespace Simplicity
 
-/-- Minimal pure-`Init` bijection so `SimplicityCore.Spec` stays portable across
-Lean toolchains (including zero-Mathlib binary-verification packages). -/
+/-- A bijection with both inverse laws, expressed in `Init`. -/
 structure Bijection (α β : Type) where
   toFun : α → β
   invFun : β → α
   left_inv : ∀ x, invFun (toFun x) = x
   right_inv : ∀ y, toFun (invFun y) = y
 
-/-- Simplicity's finite type system: unit, binary sums, and binary products. -/
+/-- Simplicity's finite type system has unit, sums and products. -/
 inductive Ty : Type where
   | unit : Ty
   | sum (A B : Ty) : Ty
@@ -38,10 +37,10 @@ def padL (A B : Ty) : Nat := max A.bitSize B.bitSize - A.bitSize
 def padR (A B : Ty) : Nat := max A.bitSize B.bitSize - B.bitSize
 
 theorem padL_bitSize (A B : Ty) : 1 + padL A B + A.bitSize = (Ty.sum A B).bitSize := by
-  simp only [padL, bitSize]; omega
+  rw [padL, bitSize, Nat.add_assoc, Nat.sub_add_cancel (Nat.le_max_left ..)]
 
 theorem padR_bitSize (A B : Ty) : 1 + padR A B + B.bitSize = (Ty.sum A B).bitSize := by
-  simp only [padR, bitSize]; omega
+  rw [padR, bitSize, Nat.add_assoc, Nat.sub_add_cancel (Nat.le_max_right ..)]
 
 /-- Single-bit Simplicity type `2 := 1 + 1`. -/
 def two : Ty := .sum .unit .unit
@@ -59,15 +58,17 @@ theorem word_bitSize (n : Nat) : (word n).bitSize = 2 ^ n := by
   | zero => rfl
   | succ n ih => simp only [word, bitSize, ih, pow_add_pow]
 
-/-- MSB-first bijection between `(Ty.word n).Sem` and `BitVec (2 ^ n)`:
-`inl () ↦ 0#1`, `inr () ↦ 1#1`, and `(hi, lo) ↦ (hi ++ lo)`. -/
+/-- Encode the high half first, with `inl ()` for zero and `inr ()` for one. -/
 def wordEquiv : (n : Nat) → Bijection (word n).Sem (BitVec (2 ^ n))
   | 0 =>
     { toFun := fun | .inl () => 0#1 | .inr () => 1#1
-      invFun := fun b => match b.getLsbD 0 with | false => .inl () | true => .inr ()
+      invFun := fun b => match b.getLsbD 0 with
+        | false => .inl ()
+        | true => .inr ()
       left_inv := fun | .inl () => rfl | .inr () => rfl
       right_inv := fun b => by
-        apply BitVec.eq_of_getLsbD_eq; intro i hi
+        apply BitVec.eq_of_getLsbD_eq
+        intro i hi
         obtain rfl : i = 0 := by omega
         cases h : b.getLsbD 0 <;> rfl }
   | n + 1 =>
@@ -76,21 +77,14 @@ def wordEquiv : (n : Nat) → Bijection (word n).Sem (BitVec (2 ^ n))
       invFun := fun w =>
         (ih.invFun (w.extractLsb' (2 ^ n) (2 ^ n)), ih.invFun (w.extractLsb' 0 (2 ^ n)))
       left_inv := fun (hi, lo) => by
-        refine Prod.ext (Eq.trans (congrArg ih.invFun ?_) (ih.left_inv hi))
-          (Eq.trans (congrArg ih.invFun ?_) (ih.left_inv lo)) <;>
-          (apply BitVec.eq_of_getLsbD_eq; intro i hi'
-           simp only [BitVec.getLsbD_extractLsb', BitVec.getLsbD_cast, BitVec.getLsbD_append,
-             decide_eq_true hi', Bool.true_and]
-           split <;> first | omega | (congr 1; omega))
+        simp only [BitVec.extractLsb'_cast, BitVec.extractLsb'_append_eq_left,
+          BitVec.extractLsb'_append_eq_right]
+        exact Prod.ext (ih.left_inv hi) (ih.left_inv lo)
       right_inv := fun w => by
         simp only [ih.right_inv]
-        apply BitVec.eq_of_getLsbD_eq; intro i hi
-        have := pow_add_pow n
-        simp only [BitVec.getLsbD_cast, BitVec.getLsbD_append, BitVec.getLsbD_extractLsb']
-        split <;>
-          (rw [decide_eq_true (by omega), Bool.true_and]
-           congr 1
-           omega) }
+        rw [BitVec.extractLsb'_append_extractLsb'_eq_extractLsb' (Nat.zero_add _).symm,
+          ← BitVec.setWidth_eq_extractLsb' (Nat.le_of_eq (pow_add_pow n)),
+          BitVec.cast_setWidth, BitVec.setWidth_eq] }
 
 end Ty
 

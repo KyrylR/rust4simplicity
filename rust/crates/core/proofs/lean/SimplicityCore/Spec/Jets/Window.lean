@@ -71,7 +71,8 @@ def regroup (m n : Nat) (a : (wordPair m n).Sem) : (wordPair n m).Sem :=
    (Ty.wordEquiv m).invFun (bits.extractLsb' 0 (2^m)))
 
 def cut (m n : Nat) (left : Bool) (x : (Ty.word m).Sem) : (Ty.word n).Sem :=
-  (Ty.wordEquiv n).invFun (((Ty.wordEquiv m).toFun x).extractLsb' (if left then 2^m - 2^n else 0) (2^n))
+  let start := if left then 2^m - 2^n else 0
+  (Ty.wordEquiv n).invFun (((Ty.wordEquiv m).toFun x).extractLsb' start (2^n))
 
 /-- With no constant fill, repeat the adjacent edge bit. -/
 def pad (m n : Nat) (left : Bool) (fill : Option Bool) (x : (Ty.word m).Sem) : (Ty.word n).Sem :=
@@ -115,8 +116,8 @@ def unpack (v : WordWidth) : (b : Bool) → (input v b).Sem → Bool × (args v)
   | false, a => (false, a)
   | true, (b, a) => (CoreJet.toBit b, a)
 
-/-- Shifting the complement and complementing back fills with ones.
-Bit-vector shifts saturate at the word width and rotations reduce modulo it. -/
+/-- Complementing before and after a shift fills the gap with ones.
+Shifts saturate at the word width and rotations reduce modulo it. -/
 def apply {n : Nat} (op : ShiftJet) (fill : Bool) (k : Nat) (x : BitVec n) : BitVec n :=
   let mask := BitVec.fill n fill
   match op with
@@ -126,8 +127,9 @@ def apply {n : Nat} (op : ShiftJet) (fill : Bool) (k : Nat) (x : BitVec n) : Bit
   | .rightRotate => x.rotateRight k
 
 def eval (op : ShiftJet) (v : WordWidth) (a : (input v op.withFill).Sem) : v.bit.word.Sem :=
-  let (b, k, x) := unpack v op.withFill a
-  v.bit.write (op.apply b ((Ty.wordEquiv (countExp v)).toFun k).toNat (v.bit.read x))
+  let (fill, k, x) := unpack v op.withFill a
+  let distance := ((Ty.wordEquiv (countExp v)).toFun k).toNat
+  v.bit.write (op.apply fill distance (v.bit.read x))
 
 end ShiftJet
 

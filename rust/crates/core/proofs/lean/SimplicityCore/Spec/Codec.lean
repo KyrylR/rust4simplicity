@@ -26,8 +26,8 @@ theorem readField_field (v k : Nat) (tail : List Bool) :
       by_cases h : v / 2^k % 2 = 1 <;> simp [h] <;> omega
     simp only [field, List.cons_append, readField, ih, Option.map_some, Nat.mod_pow_succ, h]
 
-/-- The length of a suffix is itself a positive natural. The four levels
-bound suffix lengths before reading any of their bits. -/
+/-- Each suffix length is itself a positive natural.
+The four levels bound the length before any suffix bits are read. -/
 def encodeLevels : Nat → Nat → List Bool
   | 0, _ => [false]
   | k + 1, v =>
@@ -176,7 +176,7 @@ theorem paths_length : paths.length = CoreJet.count := by decide +kernel
 
 abbrev JetId := Fin CoreJet.count
 
-def path (i : JetId) := paths[i.val]'(by rw [paths_length]; exact i.isLt)
+def path (i : JetId) := paths[i.val]'(by simpa only [← paths_length] using i.isLt)
 
 def selector (network : Bool) : List Bool := if network then [false] else []
 
@@ -201,8 +201,7 @@ def decodeCoreJetCode : Bool → List Bool → Option (Nat × List Bool)
   | false, bs | true, false :: bs => readPath 4 [] bs
   | _, _ => none
 
-/-- Check every intermediate switch too, so a shorter leaf can never
-consume the beginning of a longer path. -/
+/-- Check intermediate switches so a shorter leaf cannot consume the start of a longer path. -/
 private def accepts (i : Nat) : Nat → List Nat → List Nat → Bool
   | fuel + 1, p, n :: ns =>
     1 ≤ n && n ≤ 63 &&
@@ -247,7 +246,7 @@ theorem coreJetWireCode_prefix_free {network : Bool} {i j : JetId} {xs ys : List
     Prod.mk.injEq] at e
   exact ⟨Fin.ext e.1, e.2⟩
 
-/-- Wire records keep hidden children. The indices here are absolute. -/
+/-- Wire records retain hidden children and use absolute indices. -/
 structure WireNode where
   tag : Nat
   left : Nat
@@ -255,7 +254,9 @@ structure WireNode where
   deriving DecidableEq
 
 def WireNode.children (n : WireNode) : List Nat :=
-  if n.tag < 4 then [n.left, n.right] else if n.tag < 8 then [n.left] else []
+  if n.tag < 4 then [n.left, n.right]
+  else if n.tag < 8 then [n.left]
+  else []
 
 def hidden (wire : List WireNode) (i : Nat) : Prop :=
   ∃ n, wire[i]? = some n ∧ n.tag = 12
@@ -265,8 +266,8 @@ def ValidEdges (wire : List WireNode) (i : Nat) (n : WireNode) : Prop :=
   ((∃ c ∈ n.children, hidden wire c) →
     n.tag = 1 ∧ ¬ (hidden wire n.left ∧ hidden wire n.right))
 
-/-- A first visit processes children before the parent. Completed indices
-form a prefix, so revisiting a shared child emits nothing. -/
+/-- Visit children before their parent.
+Completed indices form a prefix, so a repeated visit emits nothing. -/
 inductive Postorder (wire : List WireNode) : Nat → List Nat → Nat → Prop where
   | nil (next) : Postorder wire next [] next
   | seen {next i rest stop} : i < next → Postorder wire next rest stop →

@@ -7,11 +7,10 @@ namespace Simplicity
 
 namespace Merkle
 
-/-! ### BIP-340 tag initial values (34)
+/-! ### BIP-340 tag initial values
 
-Each `*_Iv` is the precomputed BIP-340 tagged midstate
-`SHA256.tagBytes (SHA256.utf8Bytes "Simplicity\x1f...")`, accompanied by a
-pure-kernel `decide +kernel` equality proof. -/
+Each constant is a precomputed midstate for a Simplicity tag.
+The kernel checks all 34 values against `SHA256.tagBytes` below. -/
 
 -- TMR IVs (3)
 
@@ -157,7 +156,7 @@ def amrFailIv : Hash256 :=
   ⟨0x369cdd29#32, 0x3fd58a85#32, 0xa590380f#32, 0x12207e18#32,
    0x10020d39#32, 0x1c46d1ab#32, 0xbeb2122e#32, 0xa2fd55ec#32⟩
 
-/-! ### Pure-kernel BIP-340 IV correctness proofs (34) -/
+/-! ### Kernel checks for the tag midstates -/
 
 theorem tmrUnitIv_eq_tag :
     tmrUnitIv = SHA256.tagBytes (SHA256.utf8Bytes "Simplicity\x1fType\x1funit") := by decide +kernel
@@ -231,7 +230,7 @@ theorem amrWitnessIv_eq_tag :
 theorem amrFailIv_eq_tag :
     amrFailIv = SHA256.tagBytes (SHA256.utf8Bytes "Simplicity\x1fAnnotated\x1ffail") := by decide +kernel
 
-/-! ### Merkle node constructors (34, matching `simplicity_core::merkle` 1:1) -/
+/-! ### Merkle node constructors matching the Rust merkle module -/
 
 -- TMR (3)
 def tmrUnit : Hash256 := tmrUnitIv
@@ -299,9 +298,7 @@ def typeRoot : Ty → Hash256
 
 /-! ### Compact value bit-hashing (`valueHash`) -/
 
-/-- Compact bit encoding of a Simplicity semantic value: MSB-first sum tags,
-no bits for `unit`, no padding inside sums (matches Haskell `putValue` and
-`rust-simplicity` `Value::iter_compact`). -/
+/-- Encode sum tags most significant bit first, omitting unit values and all sum padding. -/
 def compactBits : {A : Ty} → A.Sem → List Bool
   | .unit, () => []
   | .sum _ _, .inl l => false :: compactBits l
@@ -324,12 +321,12 @@ def bitsToBytes : List Bool → List (BitVec 8)
 
 theorem bitsToBytes_length : ∀ bs : List Bool, (bitsToBytes bs).length = bs.length / 8
   | _ :: _ :: _ :: _ :: _ :: _ :: _ :: _ :: rest => by
-      simp only [bitsToBytes, List.length_cons, bitsToBytes_length rest]; omega
+      simp only [bitsToBytes, List.length_cons, bitsToBytes_length rest]
+      omega
   | [] | [_] | [_, _] | [_, _, _] | [_, _, _, _] | [_, _, _, _, _]
   | [_, _, _, _, _, _] | [_, _, _, _, _, _, _] => by simp [bitsToBytes]
 
-/-- FIPS 180-4 §5.1.1 bit-level SHA-256 padding: append a single `1` bit,
-zero-pad to `≡ 448 (mod 512)` bits, and append the 64-bit big-endian bit length. -/
+/-- Append one bit, pad with zeros to 448 bits modulo 512, then append the 64-bit big-endian length (FIPS 180-4 §5.1.1). -/
 def padBits (bits : List Bool) : List (BitVec 8) :=
   let bitLen := bits.length
   let bytes := bitsToBytes (bits ++ [true] ++ List.replicate (7 - bitLen % 8) false)
@@ -341,8 +338,7 @@ theorem padBits_length_mod (bits : List Bool) : (padBits bits).length % 64 = 0 :
     List.length_nil, List.length_replicate, SHA256.u64ToBeBytes]
   omega
 
-/-- Full FIPS 180-4 SHA-256 hash of an arbitrary bit string (`bitStringHash` in
-Haskell Simplicity, `compact_value` in `rust-simplicity`). -/
+/-- Hash a bit string of arbitrary length using SHA-256. -/
 def hashBits (bits : List Bool) : Hash256 :=
   SHA256.compressWords SHA256.iv (SHA256.bytesToWords (padBits bits))
 
@@ -354,15 +350,8 @@ def byteToBits (b : BitVec 8) : List Bool :=
 private theorem packByte_byteToBits (b : BitVec 8) :
     packByte (b.getLsbD 7) (b.getLsbD 6) (b.getLsbD 5) (b.getLsbD 4)
              (b.getLsbD 3) (b.getLsbD 2) (b.getLsbD 1) (b.getLsbD 0) = b := by
-  have h : ∀ n (hn : n < 256),
-      packByte ((BitVec.ofNat 8 n).getLsbD 7) ((BitVec.ofNat 8 n).getLsbD 6)
-               ((BitVec.ofNat 8 n).getLsbD 5) ((BitVec.ofNat 8 n).getLsbD 4)
-               ((BitVec.ofNat 8 n).getLsbD 3) ((BitVec.ofNat 8 n).getLsbD 2)
-               ((BitVec.ofNat 8 n).getLsbD 1) ((BitVec.ofNat 8 n).getLsbD 0) =
-        BitVec.ofNat 8 n := by
-    decide +kernel
-  have hb : BitVec.ofNat 8 b.toNat = b := BitVec.eq_of_toNat_eq (by simp)
-  simpa only [hb] using h b.toNat b.isLt
+  revert b
+  decide +kernel
 
 theorem bitsToBytes_flatMap_append (bs : List (BitVec 8)) (tail : List Bool) :
     bitsToBytes (bs.flatMap byteToBits ++ tail) = bs ++ bitsToBytes tail := by
@@ -376,8 +365,9 @@ private theorem length_flatMap_byteToBits (bs : List (BitVec 8)) :
     (bs.flatMap byteToBits).length = bs.length * 8 := by
   induction bs with
   | nil => rfl
-  | cons b rest ih => simp only [List.flatMap_cons, byteToBits, List.length_append,
-      List.length_cons, List.length_nil, ih]; omega
+  | cons b rest ih =>
+    simp only [List.flatMap_cons, byteToBits, List.length_append, List.length_cons, List.length_nil, ih]
+    omega
 
 /-- Bit-level `padBits` agrees with byte-level `SHA256.padMessage` on byte-aligned inputs. -/
 theorem padBits_flatMap_byteToBits (bs : List (BitVec 8)) :
@@ -400,8 +390,7 @@ def valueHash {B : Ty} (b : B.Sem) : Hash256 := hashBits (compactBits b)
 
 /-! ### Jets and constant word jets -/
 
-/-- Assignment of CMRs to an abstract jet family `J`.
-In Simplicity, a jet's IMR and AMR both equal its CMR. -/
+/-- Assign each jet its commitment root, which also serves as its identity and annotated root. -/
 structure JetRoot (J : Ty → Ty → Type) where
   cmr : {A B : Ty} → J A B → Hash256
 
@@ -417,9 +406,8 @@ def scribeWordCmr : (n : Nat) → BitVec (2 ^ n) → Hash256
       (scribeWordCmr n (w.extractLsb' (2 ^ n) (2 ^ n)))
       (scribeWordCmr n (w.extractLsb' 0 (2 ^ n)))
 
-/-- CMR (and IMR, AMR) of a constant word jet `word n w : 1 ⊢ 2^(2^n)`:
-the IHR of `scribe (wordEquiv.invFun w)` wrapped as a jet of cost `2^n` milliweight
-(exact for all protocol word exponents `n < 32`, encoded as a 64-bit milliweight). -/
+/-- Wrap the identity hash of the corresponding `scribe` term as a jet of weight `2^n` milliweight.
+The 64-bit weight is exact for every protocol exponent `n < 32`. -/
 def wordCmr (n : Nat) (w : BitVec (2 ^ n)) : Hash256 :=
   cmrJet (BitVec.ofNat 64 (2 ^ n))
     (ihrFinalize (scribeWordCmr n w) (typeRoot .unit) (typeRoot (.word n)))
@@ -464,7 +452,7 @@ def imr {J : Ty → Ty → Type} (jr : JetRoot J) : {A B : Ty} → Term J A B �
   | _, _, .word n w => wordCmr n w
   | _, _, .jet j => jr.cmr j
 
-/-- Second-pass Identity Hash Root (`IHR`): `ihrFinalize (imr jr t) (typeRoot A) (typeRoot B)`. -/
+/-- The second pass binds the identity root to the source and target types. -/
 def ihr {J : Ty → Ty → Type} (jr : JetRoot J) {A B : Ty} (t : Term J A B) : Hash256 :=
   ihrFinalize (imr jr t) (typeRoot A) (typeRoot B)
 
@@ -499,13 +487,13 @@ def amr {J : Ty → Ty → Type} (jr : JetRoot J) : {A B : Ty} → Term J A B �
 
 /-! ### Core Simplicity Merkle invariance theorems -/
 
-/-- Delegation malleability: the CMR of `disconnect s t` is independent of `t`. -/
+/-- A disconnect commits only to its left child. -/
 theorem cmr_disconnect_indep_right {J : Ty → Ty → Type} (jr : JetRoot J)
     {A B C D₁ D₂ : Ty} (s : Term J (.prod (.word 8) A) (.prod B C))
     (t₁ : Term J C D₁) (t₂ : Term J C D₂) :
     cmr jr (.disconnect s t₁) = cmr jr (.disconnect s t₂) := rfl
 
-/-- Witness malleability (SegWit): the CMR of `witness b` is independent of `b`. -/
+/-- A witness commitment is independent of the witness value. -/
 theorem cmr_witness_indep_value {J : Ty → Ty → Type} (jr : JetRoot J)
     {A B : Ty} (b₁ b₂ : B.Sem) :
     cmr jr (.witness (A := A) b₁) = cmr jr (.witness (A := A) b₂) := rfl
@@ -526,21 +514,9 @@ theorem cmr_assertr_eq_case {J : Ty → Ty → Type} (jr : JetRoot J)
 
 /-- On Core Simplicity terms, IMR coincides with CMR. -/
 theorem imr_eq_cmr_of_isCore {J : Ty → Ty → Type} (jr : JetRoot J) :
-    {A B : Ty} → (t : Term J A B) → t.IsCore → imr jr t = cmr jr t
-  | _, _, .iden, _ | _, _, .unit, _ => rfl
-  | _, _, .injl t, h => congrArg cmrInjl (imr_eq_cmr_of_isCore jr t h)
-  | _, _, .injr t, h => congrArg cmrInjr (imr_eq_cmr_of_isCore jr t h)
-  | _, _, .take t, h => congrArg cmrTake (imr_eq_cmr_of_isCore jr t h)
-  | _, _, .drop t, h => congrArg cmrDrop (imr_eq_cmr_of_isCore jr t h)
-  | _, _, .comp s t, h => by
-      simp only [imr, cmr, imr_eq_cmr_of_isCore jr s h.1, imr_eq_cmr_of_isCore jr t h.2]
-  | _, _, .case s t, h => by
-      simp only [imr, cmr, imr_eq_cmr_of_isCore jr s h.1, imr_eq_cmr_of_isCore jr t h.2]
-  | _, _, .pair s t, h => by
-      simp only [imr, cmr, imr_eq_cmr_of_isCore jr s h.1, imr_eq_cmr_of_isCore jr t h.2]
-  | _, _, .assertl _ _, h | _, _, .assertr _ _, h | _, _, .fail _ _, h
-  | _, _, .witness _, h | _, _, .disconnect _ _, h | _, _, .word _ _, h
-  | _, _, .jet _, h => False.elim h
+    {A B : Ty} → (t : Term J A B) → t.IsCore → imr jr t = cmr jr t := by
+  intro A B t h
+  induction t <;> simp_all [Term.IsCore, imr, cmr]
 
 /-- `scribeWordCmr` agrees with `cmr` of the Core `scribe` term for `w`. -/
 theorem scribeWordCmr_eq_cmr_scribe {J : Ty → Ty → Type} (jr : JetRoot J) :
@@ -553,8 +529,7 @@ theorem scribeWordCmr_eq_cmr_scribe {J : Ty → Ty → Type} (jr : JetRoot J) :
       simp only [scribeWordCmr, Ty.wordEquiv, Ty.word, scribe, cmr,
         scribeWordCmr_eq_cmr_scribe jr n]
 
-/-- `wordCmr n w` equals wrapping the `ihr` of `scribe (wordEquiv.invFun w)` as a jet
-of weight `2^n` milliweight. -/
+/-- The constant word jet commits to the identity hash of its `scribe` expansion. -/
 theorem wordCmr_eq_jet_ihr_scribe {J : Ty → Ty → Type} (jr : JetRoot J) (n : Nat)
     (w : BitVec (2 ^ n)) :
     wordCmr n w =

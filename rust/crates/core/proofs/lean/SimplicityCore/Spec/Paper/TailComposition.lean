@@ -6,7 +6,7 @@ open BitMachine
 
 variable {J : Ty → Ty → Type} {A B : Ty}
 
-/-! ## Appendix C. Only the nine core combinators participate in the translation. -/
+/-! ## Tail-call translation of the nine core combinators (Appendix C) -/
 
 /-- In tail position the frame is discarded, so the cursor need not move back. -/
 def tcoShift : Bool → Nat → Program → Program
@@ -49,7 +49,8 @@ private def finish : Bool → RunState → Outcome
   | false, s => .running s
   | true, s => exec .dropFrame s
 
-/-- Keep the final drop explicit. It can fail if the context has no saved read frame. -/
+/-- Keep the final drop explicit.
+It can fail if the context has no saved read frame. -/
 private def Runs (tail : Bool) (p : Program) (x y : List Cell) : Prop :=
   ∀ ctx, exec p (fillContext ctx ⟨x, newWriteFrame y.length⟩) =
     finish tail (fillContext ctx ⟨x, fullWriteFrame y⟩)
@@ -98,8 +99,8 @@ private theorem Runs.pad (b : Bool) (n : Nat) (h : Runs tail p x y) :
   simpa only [List.length_cons, List.length_replicate, Nat.add_comm] using
     h.drop (some b :: List.replicate n none)
 
-/-- The first child writes the intermediate result into a fresh frame. The
-second child always drops that frame, restoring whatever the first child left. -/
+/-- The first child writes the intermediate result into a fresh frame.
+The second child always drops that frame, restoring whatever the first child left. -/
 private theorem Runs.comp (hs : Runs tail p x y) (ht : Runs true q y z) :
     Runs tail (.newFrame y.length ;;; p ;;; .moveFrame ;;; q) x z := by
   intro ctx
@@ -117,8 +118,8 @@ private theorem Runs.comp (hs : Runs tail p x y) (ht : Runs true q y z) :
       refine seq_correct (seq_correct write ?_) (ht next)
       simp [exec, tmp, initial, next, fillContext]
   | true =>
-      -- The first child already drops the original input. If this exhausts
-      -- the read stack, a final drop after ordinary execution would fail too.
+      -- The first child drops the original input.
+      -- With no saved frame, ordinary execution would also fail at the final drop.
       cases saved : ctx.inactiveReadFrames with
       | nil =>
           simp [exec, finish, tmp, initial, fillContext, saved] at first ⊢
@@ -136,17 +137,17 @@ private theorem runs (tail : Bool) (t : Term J A B) (h : t.IsCore) (a : A.Sem) :
   | iden =>
       intro ctx
       simp only [tcoTranslate, Term.evalCore, ← encode_length a]
+      have copy := copy_correct (encode a) ctx
       cases tail with
-      | false => exact copy_correct (encode a) ctx
-      | true => exact seq_correct (copy_correct (encode a) ctx) rfl
+      | false => exact copy
+      | true => exact seq_correct copy rfl
   | unit =>
       intro ctx
       cases tail <;> rfl
   | comp s _ hs ht =>
       rw [tcoTranslate, ← encode_length (s.evalCore h.1 a)]
       exact (hs tail h.1 a).comp (ht true h.2 _)
-  | injl _ ih => exact (ih tail h a).inject false _
-  | injr _ ih => exact (ih tail h a).inject true _
+  | injl _ ih | injr _ ih => exact (ih tail h a).inject _ _
   | pair _ _ hs ht => exact (ht tail h.2 a).prepend (hs false h.1 a)
   | take _ ih =>
       obtain ⟨a, b⟩ := a
@@ -199,7 +200,7 @@ theorem translateOff_never_crashes :
   rw [translateOff_correct t h]
   exact Outcome.noConfusion
 
-/-- Theorem C.1. Both stacks start and end with a single frame. -/
+/-- Both stacks start and end with a single frame (Theorem C.1). -/
 theorem tco_translate_correct :
     exec (translateOff t) ⟨[], setFrame (encode a), newWriteFrame B.bitSize, []⟩ =
       .running ⟨[], setFrame (encode a), fullWriteFrame (encode (t.evalCore h a)), []⟩ := by

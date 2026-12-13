@@ -11,7 +11,7 @@ namespace StaticAnalysis
 
 open BitMachine
 
-/-! ### Bit Machine shape-preservation helpers and theorem -/
+/-! ### Preservation of frame shapes -/
 
 private def PreservesShape (p : Program) : Prop :=
   ∀ {s₀ s₁ : RunState}, exec p s₀ = .running s₁ → runStateShape s₀ = runStateShape s₁
@@ -60,28 +60,16 @@ private theorem bracket_shape {n : Nat} {s₀ s₁ s₂ s₃ s₄ s₅ : RunStat
     (h4 : runStateShape s₃ = runStateShape s₄)
     (h5 : exec .dropFrame s₄ = .running s₅) :
     runStateShape s₀ = runStateShape s₅ := by
-  have hs1 := exec_newFrame_shape h1
-  have hs2 : runStateShape s₂ =
-      ⟨s₀.inactiveReadFrames.map readSize, readSize s₀.activeReadFrame, n,
-       writeSize s₀.activeWriteFrame :: s₀.inactiveWriteFrames.map writeSize⟩ :=
-    h2.symm.trans hs1
-  have h2irf := congrArg RunStateShape.inactiveReadFrameSizes hs2
-  have h2arf := congrArg RunStateShape.activeReadFrameSize hs2
-  have h2awf := congrArg RunStateShape.activeWriteFrameSize hs2
-  have h2iwf := congrArg RunStateShape.inactiveWriteFrameSizes hs2
-  simp only [runStateShape] at h2irf h2arf h2awf h2iwf
+  have hs2 := h2.symm.trans (exec_newFrame_shape h1)
+  simp only [runStateShape, RunStateShape.mk.injEq] at hs2
+  obtain ⟨h2irf, h2arf, h2awf, h2iwf⟩ := hs2
   rcases exec_moveFrame_shape h3 with ⟨awfSize, iwfSizes, h3iwf, hs3⟩
   rw [h2iwf] at h3iwf
   injection h3iwf with hawf hiwf
   rw [h2irf, h2arf, h2awf, ← hawf, ← hiwf] at hs3
-  have hs4 : runStateShape s₄ =
-      ⟨readSize s₀.activeReadFrame :: s₀.inactiveReadFrames.map readSize, n,
-       writeSize s₀.activeWriteFrame, s₀.inactiveWriteFrames.map writeSize⟩ :=
-    h4.symm.trans hs3
-  have h4irf := congrArg RunStateShape.inactiveReadFrameSizes hs4
-  have h4awf := congrArg RunStateShape.activeWriteFrameSize hs4
-  have h4iwf := congrArg RunStateShape.inactiveWriteFrameSizes hs4
-  simp only [runStateShape] at h4irf h4awf h4iwf
+  have hs4 := h4.symm.trans hs3
+  simp only [runStateShape, RunStateShape.mk.injEq] at hs4
+  obtain ⟨h4irf, _, h4awf, h4iwf⟩ := hs4
   rcases exec_dropFrame_shape h5 with ⟨arfSize, irfSizes, h5irf, hs5⟩
   rw [h4irf] at h5irf
   injection h5irf with harf hirf
@@ -121,10 +109,7 @@ private theorem PreservesShape.disconnect
   have h710 := (exec_copy_shape h7).symm.trans ((exec_fwd_shape h8).symm.trans (hq h9))
   exact bracket_shape h0 h13 h3 (bracket_shape h4 (hp h5) h6 h710 h10) h11
 
-/-- **State-Shape Preservation (all 16 combinators, Coq `StaticAnalysis.StateShape` parity)**:
-executing any translated Simplicity term from an arbitrary `RunState` preserves its
-frame-size shape whenever execution finishes in `.running`. No framing or typing
-precondition on `s₀` is required. -/
+/-- Successful execution preserves the sizes of all frames, even from an arbitrary initial state. -/
 theorem translate_preserves_shape {J : Ty → Ty → Type} {Env : Type} (js : JetSem J Env) (env : Env) :
     {A B : Ty} → (t : Term J A B) → {s₀ s₁ : RunState} →
       exec (translate js env t) s₀ = .running s₁ →
@@ -162,30 +147,29 @@ theorem translate_preserves_shape {J : Ty → Ty → Type} {Env : Type} (js : Je
   | _, _, .word _ _, _, _, h => (exec_writeCells_shape h).symm
   | _, _, .jet _, _, _, h => (exec_callJet_shape h).symm
 
-/-- Corollary: any terminating translated Simplicity term preserves total live cells. -/
+/-- Successful execution preserves the number of allocated cells. -/
 theorem translate_preserves_cells {J : Ty → Ty → Type} {Env : Type} (js : JetSem J Env) (env : Env)
     {A B : Ty} (t : Term J A B) {s₀ s₁ : RunState}
     (h : exec (translate js env t) s₀ = .running s₁) :
     runStateCells s₁ = runStateCells s₀ :=
   runStateCells_of_shape_eq (translate_preserves_shape js env t h).symm
 
-/-- Corollary: any terminating translated Simplicity term preserves total live frames. -/
+/-- Successful execution preserves the number of live frames. -/
 theorem translate_preserves_frames {J : Ty → Ty → Type} {Env : Type} (js : JetSem J Env) (env : Env)
     {A B : Ty} (t : Term J A B) {s₀ s₁ : RunState}
     (h : exec (translate js env t) s₀ = .running s₁) :
     runStateFrames s₁ = runStateFrames s₀ :=
   runStateFrames_of_shape_eq (translate_preserves_shape js env t h).symm
 
-/-! ### Exact consensus static resource bounds (`rust-simplicity/src/analysis.rs` parity) -/
+/-! ### Consensus resource bounds -/
 
-/-- Fixed per-combinator execution overhead in milli weight units (`Cost::OVERHEAD`). -/
+/-- Fixed execution overhead per combinator in milliweight units. -/
 def costOverhead : Nat := 100
 
-/-- Number of top-level I/O frames (one active read frame and one active write frame,
-matching `analysis::IO_EXTRA_FRAMES`). -/
+/-- The initial state has one active read frame and one active write frame. -/
 def ioExtraFrames : Nat := 2
 
-/-- Static CPU cost assignment (in milli weight units) for an abstract jet family `J`. -/
+/-- Assign each jet a static CPU cost in milliweight units. -/
 structure JetCost (J : Ty → Ty → Type) where
   cost : {A B : Ty} → J A B → Nat
 
@@ -193,27 +177,21 @@ structure JetCost (J : Ty → Ty → Type) where
 def JetCost.empty : JetCost (fun _ _ => PEmpty) where
   cost j := nomatch j
 
-/-- Static Bit Machine resource bounds for a Simplicity node (matching
-`rust-simplicity/src/analysis.rs` `NodeBounds`). -/
+/-- The three resource bounds of a node, matching `NodeBounds` in the Rust implementation. -/
 structure NodeBounds where
   extraCells : Nat
   extraFrames : Nat
   cost : Nat
   deriving DecidableEq, Repr
 
-/-- Extra Bit Machine cells required beyond the root's source and target I/O frames
-(independent of jet costs). -/
+/-- Cells needed beyond the input and output frames. -/
 def extraCells {J : Ty → Ty → Type} : {A B : Ty} → Term J A B → Nat
   | _, _, .iden => 0
   | _, _, .unit => 0
-  | _, _, .injl t => extraCells t
-  | _, _, .injr t => extraCells t
-  | _, _, .take t => extraCells t
-  | _, _, .drop t => extraCells t
+  | _, _, .injl t | _, _, .injr t | _, _, .take t | _, _, .drop t => extraCells t
   | _, _, .comp (B := B) s t => B.bitSize + max (extraCells s) (extraCells t)
   | _, _, .case s t => max (extraCells s) (extraCells t)
-  | _, _, .assertl s _ => extraCells s
-  | _, _, .assertr _ t => extraCells t
+  | _, _, .assertl t _ | _, _, .assertr _ t => extraCells t
   | _, _, .pair s t => max (extraCells s) (extraCells t)
   | A, .prod B _, .disconnect (C := C) s t =>
       (Ty.prod (.word 8) A).bitSize + (Ty.prod B C).bitSize + max (extraCells s) (extraCells t)
@@ -222,19 +200,14 @@ def extraCells {J : Ty → Ty → Type} : {A B : Ty} → Term J A B → Nat
   | _, _, .word _ _ => 0
   | _, _, .jet _ => 0
 
-/-- Extra Bit Machine frames required beyond the root's two I/O frames
-(independent of jet costs). -/
+/-- Frames needed beyond the two initial frames. -/
 def extraFrames {J : Ty → Ty → Type} : {A B : Ty} → Term J A B → Nat
   | _, _, .iden => 0
   | _, _, .unit => 0
-  | _, _, .injl t => extraFrames t
-  | _, _, .injr t => extraFrames t
-  | _, _, .take t => extraFrames t
-  | _, _, .drop t => extraFrames t
+  | _, _, .injl t | _, _, .injr t | _, _, .take t | _, _, .drop t => extraFrames t
   | _, _, .comp s t => 1 + max (extraFrames s) (extraFrames t)
   | _, _, .case s t => max (extraFrames s) (extraFrames t)
-  | _, _, .assertl s _ => extraFrames s
-  | _, _, .assertr _ t => extraFrames t
+  | _, _, .assertl t _ | _, _, .assertr _ t => extraFrames t
   | _, _, .pair s t => max (extraFrames s) (extraFrames t)
   | _, _, .disconnect s t => 2 + max (extraFrames s) (extraFrames t)
   | _, _, .witness _ => 0
@@ -242,21 +215,15 @@ def extraFrames {J : Ty → Ty → Type} : {A B : Ty} → Term J A B → Nat
   | _, _, .word _ _ => 0
   | _, _, .jet _ => 0
 
-/-- Exact worst-case static CPU cost bound in milli weight units over `Nat`,
-matching `NodeBounds` and `Cost::of_type` in `rust-simplicity/src/analysis.rs`
-(and `simplicity_core::analysis::node_bounds_step`) across all 16 combinators
-(a saturating `u32` implementation computes `min (costBound jc t) u32::MAX`). -/
+/-- Compute the worst-case cost in milliweight units using natural numbers.
+The Rust implementation saturates this result at the largest unsigned 32-bit value. -/
 def costBound {J : Ty → Ty → Type} (jc : JetCost J) : {A B : Ty} → Term J A B → Nat
   | A, _, .iden => costOverhead + A.bitSize
   | _, _, .unit => costOverhead
-  | _, _, .injl t => costOverhead + costBound jc t
-  | _, _, .injr t => costOverhead + costBound jc t
-  | _, _, .take t => costOverhead + costBound jc t
-  | _, _, .drop t => costOverhead + costBound jc t
+  | _, _, .injl t | _, _, .injr t | _, _, .take t | _, _, .drop t => costOverhead + costBound jc t
   | _, _, .comp (B := B) s t => costOverhead + B.bitSize + costBound jc s + costBound jc t
   | _, _, .case s t => costOverhead + max (costBound jc s) (costBound jc t)
-  | _, _, .assertl s _ => costOverhead + costBound jc s
-  | _, _, .assertr _ t => costOverhead + costBound jc t
+  | _, _, .assertl t _ | _, _, .assertr _ t => costOverhead + costBound jc t
   | _, _, .pair s t => costOverhead + costBound jc s + costBound jc t
   | A, .prod B _, .disconnect (C := C) s t =>
       let leftSrc := (Ty.prod (.word 8) A).bitSize
@@ -267,7 +234,7 @@ def costBound {J : Ty → Ty → Type} (jc : JetCost J) : {A B : Ty} → Term J 
   | _, _, .word n _ => costOverhead + (Ty.word n).bitSize
   | _, _, .jet j => costOverhead + jc.cost j
 
-/-- Bundled static resource bounds matching `rust-simplicity/src/analysis.rs::NodeBounds`. -/
+/-- Bundle the three bounds for a single node. -/
 def nodeBounds {J : Ty → Ty → Type} (jc : JetCost J) {A B : Ty} (t : Term J A B) : NodeBounds where
   extraCells := extraCells t
   extraFrames := extraFrames t
@@ -293,11 +260,11 @@ theorem nodeBounds_extraFrames_indep {J : Ty → Ty → Type} (jc₁ jc₂ : Jet
     {A B : Ty} (t : Term J A B) :
     (nodeBounds jc₁ t).extraFrames = (nodeBounds jc₂ t).extraFrames := rfl
 
-/-- Total Bit Machine cell bound for a root term `t : A ⊢ B` (input + output + extra cells). -/
+/-- Include input and output cells in the root's memory bound. -/
 def totalCells {J : Ty → Ty → Type} {A B : Ty} (t : Term J A B) : Nat :=
   A.bitSize + B.bitSize + extraCells t
 
-/-- Total Bit Machine frame bound for a root term `t : A ⊢ B` (`ioExtraFrames + extraFrames`). -/
+/-- Include both initial frames in the root's frame bound. -/
 def totalFrames {J : Ty → Ty → Type} {A B : Ty} (t : Term J A B) : Nat :=
   ioExtraFrames + extraFrames t
 
@@ -328,8 +295,8 @@ private def framesMeasure : ShapeMeasure where
   moveFrame := exec_moveFrame_frames
   dropFrame h := Nat.le_trans (Nat.le_add_right _ _) (Nat.le_of_eq (exec_dropFrame_frames h))
 
-/-- `MeasureBound μ p peak delta` means every state `u` visited by `p` from `s`
-satisfies `μ u ≤ μ s + peak`, and any normal exit `s'` satisfies `μ s' ≤ μ s + delta`. -/
+/-- `peak` bounds the increase in `μ` at every visited state.
+`delta` bounds the increase at a normal exit. -/
 private structure MeasureBound (μ : RunState → Nat) (p : Program) (peak delta : Nat) : Prop where
   visited : ∀ {s u : RunState}, Visited p s u → μ u ≤ μ s + peak
   exit : ∀ {s s' : RunState}, exec p s = .running s' → μ s' ≤ μ s + delta
@@ -549,20 +516,14 @@ private theorem translate_bound {J : Ty → Ty → Type} {Env : Type}
   | word _ _ => cases r <;> exact MeasureBound.writeCells _ _
   | jet _ => cases r <;> exact MeasureBound.callJet _ _ _ _
 
-/-- **Cell-Bound Soundness (all 16 combinators, Coq `StaticAnalysis.MaximumMemory` parity)**:
-every intermediate or final `RunState` visited during execution of `translate js env t` from
-any starting state `s` (including aborting runs) allocates at most `runStateCells s + extraCells t`
-total cells. -/
+/-- Every visited state uses at most `extraCells t` cells beyond the initial allocation, even if execution aborts. -/
 theorem cellBound_correct {J : Ty → Ty → Type} {Env : Type} (js : JetSem J Env) (env : Env)
     {A B : Ty} (t : Term J A B) {s u : RunState}
     (h : Visited (translate js env t) s u) :
     runStateCells u ≤ runStateCells s + extraCells t :=
   (translate_bound js env .cells t).visited h
 
-/-- **Frame-Bound Soundness (all 16 combinators)**:
-every intermediate or final `RunState` visited during execution of `translate js env t` from
-any starting state `s` (including aborting runs) holds at most `runStateFrames s + extraFrames t`
-live frames. -/
+/-- Every visited state uses at most `extraFrames t` frames beyond the initial stacks, even if execution aborts. -/
 theorem frameBound_correct {J : Ty → Ty → Type} {Env : Type} (js : JetSem J Env) (env : Env)
     {A B : Ty} (t : Term J A B) {s u : RunState}
     (h : Visited (translate js env t) s u) :
@@ -571,10 +532,8 @@ theorem frameBound_correct {J : Ty → Ty → Type} {Env : Type} (js : JetSem J 
 
 /-! ### Dynamic operational cost model and `costBound_correct` -/
 
-/-- Reference dynamic CPU cost model (in milli weight units) for executing `t` on
-input `a`: short-circuits on `none` in `comp`/`pair`/`disconnect`, charges only the live
-branch in `case`/`assertl`/`assertr`, charges `0` on `fail`, and charges `costOverhead`
-plus bit-width or jet costs on visited combinators matching the `NodeBounds` cost model. -/
+/-- Charge only visited combinators, stopping at the first failure and following only the selected branch.
+Each visit costs the overhead plus any width or jet charge, except that `fail` costs zero. -/
 def execCost {J : Ty → Ty → Type} {Env : Type} (js : JetSem J Env) (env : Env) (jc : JetCost J) :
     {A B : Ty} → Term J A B → A.Sem → Nat
   | A, _, .iden, _ => costOverhead + A.bitSize
@@ -612,9 +571,7 @@ def execCost {J : Ty → Ty → Type} {Env : Type} (js : JetSem J Env) (env : En
   | _, _, .word n _, _ => costOverhead + (Ty.word n).bitSize
   | _, _, .jet j, _ => costOverhead + jc.cost j
 
-/-- **Cost-Bound Soundness (all 16 combinators)**:
-the dynamic execution cost of any Simplicity term `t` on any input `a` never exceeds its
-consensus static cost bound `(nodeBounds jc t).cost`. -/
+/-- The static cost bound covers execution on every input. -/
 theorem costBound_correct {J : Ty → Ty → Type} {Env : Type}
     (js : JetSem J Env) (env : Env) (jc : JetCost J) :
     {A B : Ty} → (t : Term J A B) → (a : A.Sem) →
@@ -649,9 +606,7 @@ theorem costBound_correct {J : Ty → Ty → Type} {Env : Type}
       have ihs : execCost js env jc s a ≤ costBound jc s := costBound_correct js env jc s a
       have iht : execCost js env jc t a ≤ costBound jc t := costBound_correct js env jc t a
       simp only [execCost, nodeBounds, costBound]
-      split
-      · omega
-      · omega
+      split <;> omega
   | _, _, .disconnect s t, a => by
       have ihs : execCost js env jc s
           ((Ty.wordEquiv 8).invFun (Merkle.cmr js.toJetRoot t).toBitVec, a) ≤ costBound jc s :=
@@ -677,9 +632,7 @@ theorem localBegin_cells {A : Ty} (B : Ty) (a : A.Sem) :
 theorem localBegin_frames {A : Ty} (B : Ty) (a : A.Sem) :
     runStateFrames (fillContext emptyCtx (localBegin B a)) = ioExtraFrames := rfl
 
-/-- Top-level program cell-bound soundness (Coq `StaticAnalysis.CellBound_correct` parity):
-running `t : A ⊢ B` from `fillContext emptyCtx (localBegin B a)` never allocates more than
-`totalCells t = A.bitSize + B.bitSize + extraCells t` cells. -/
+/-- From the initial two frames, the total allocation never exceeds `totalCells t`. -/
 theorem program_cellBound_correct {J : Ty → Ty → Type} {Env : Type}
     (js : JetSem J Env) (env : Env) {A B : Ty} (t : Term J A B) (a : A.Sem)
     {u : RunState} (h : Visited (translate js env t) (fillContext emptyCtx (localBegin B a)) u) :
@@ -687,9 +640,7 @@ theorem program_cellBound_correct {J : Ty → Ty → Type} {Env : Type}
   have hb := cellBound_correct js env t h
   rwa [localBegin_cells] at hb
 
-/-- Top-level program frame-bound soundness:
-running `t : A ⊢ B` from `fillContext emptyCtx (localBegin B a)` never holds more than
-`totalFrames t = 2 + extraFrames t` live frames. -/
+/-- From the initial two frames, the number of live frames never exceeds `totalFrames t`. -/
 theorem program_frameBound_correct {J : Ty → Ty → Type} {Env : Type}
     (js : JetSem J Env) (env : Env) {A B : Ty} (t : Term J A B) (a : A.Sem)
     {u : RunState} (h : Visited (translate js env t) (fillContext emptyCtx (localBegin B a)) u) :
@@ -697,8 +648,7 @@ theorem program_frameBound_correct {J : Ty → Ty → Type} {Env : Type}
   have hb := frameBound_correct js env t h
   rwa [localBegin_frames] at hb
 
-/-- Specialization of `program_cellBound_correct` for top-level `1 ⊢ 1` programs starting
-from `emptyCtx`. -/
+/-- Specialization of `program_cellBound_correct` for top-level `1 ⊢ 1` programs starting from `emptyCtx`. -/
 theorem unit_program_cellBound_correct {J : Ty → Ty → Type} {Env : Type}
     (js : JetSem J Env) (env : Env) (t : Term J .unit .unit)
     {u : RunState} (h : Visited (translate js env t) emptyCtx u) :
@@ -706,15 +656,14 @@ theorem unit_program_cellBound_correct {J : Ty → Ty → Type} {Env : Type}
   have hb := program_cellBound_correct js env t () h
   simpa only [totalCells, Ty.bitSize, Nat.zero_add] using hb
 
-/-- Specialization of `program_frameBound_correct` for top-level `1 ⊢ 1` programs starting
-from `emptyCtx`. -/
+/-- Specialization of `program_frameBound_correct` for top-level `1 ⊢ 1` programs starting from `emptyCtx`. -/
 theorem unit_program_frameBound_correct {J : Ty → Ty → Type} {Env : Type}
     (js : JetSem J Env) (env : Env) (t : Term J .unit .unit)
     {u : RunState} (h : Visited (translate js env t) emptyCtx u) :
     runStateFrames u ≤ totalFrames t :=
   program_frameBound_correct js env t () h
 
-/-! ### Pure-kernel `NodeBounds` sanity checks (`rust-simplicity/src/analysis.rs` parity) -/
+/-! ### Kernel checks for consensus bounds -/
 
 theorem nodeBounds_comp_word_iden :
     let t : Term (fun _ _ => PEmpty) .unit (.word 3) := .comp (.word 3 0xa5#8) .iden

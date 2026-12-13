@@ -63,8 +63,8 @@ def txHash (h : Header) (inputs outputs utxos : Hash256) :=
 def sigAllHash (tx tap : Hash256) (ix : BitVec 32) :=
   ctx8Finalize (ctx8AppendBytes ctx8Init (tx.toBytes ++ tap.toBytes ++ Hash256.wordToBytes ix))
 
-/-- All amount arithmetic is modulo 2^64. Script signatures have a separate
-commitment and do not enter the aggregate inputs hash. -/
+/-- Amounts wrap modulo 2^64.
+Script signatures have a separate commitment and are excluded from the aggregate inputs hash. -/
 def prepareCache (tx : BitcoinTx) : BitcoinCache :=
   let points := hashRows (fun i : BitcoinInput => outpointBytes i.base.prevTxid i.base.vout) tx.inputs
   let seqs := hashRows (fun i : BitcoinInput => Hash256.wordToBytes i.base.sequence) tx.inputs
@@ -176,11 +176,7 @@ def id {A B} (j : BitcoinJet A B) : Nat :=
 
 theorem id_lt {A B} (j : BitcoinJet A B) : j.id < count := by
   cases j with
-  | core op =>
-    have h := op.id_lt
-    unfold CoreJet.count at h
-    change op.id < 428
-    omega
+  | core op => exact Nat.lt_of_lt_of_le op.id_lt (by decide : CoreJet.count ≤ count)
   | _ => decide
 
 structure Entry where
@@ -189,7 +185,8 @@ structure Entry where
   cost : Nat
   root : BitVec 256
 
-/-- Bitcoin switch order, starting at ID 368. Each constructor fixes its arrow. -/
+/-- Bitcoin-specific switch entries start at ID 368.
+Each constructor fixes its input and output types. -/
 def extensions : List Entry := [
   ⟨.sigAllHash, 120, 0x0978b9e50b9e8e098b27f2b8b59de54f62ba7c1333df3bed221e26626805bc55⟩,
   ⟨.txHash, 119, 0x54e53c9993abd55d1f8523d2bb217b32e6fe861f84c986b7ee8bdc688106874a⟩,
@@ -272,20 +269,20 @@ theorem entry_id (i : Nat) (h : i < count) : (entry i h).jet.id = i := by
   | isFalse he =>
     have all : ∀ k : Fin 60, (extensions[k.val]'k.isLt).jet.id = k.val + 368 := by decide +kernel
     have hi : 368 ≤ i := Nat.le_of_not_lt he
-    have ha := all ⟨i - 368, by unfold count at h; omega⟩
-    exact ha.trans (Nat.sub_add_cancel hi)
+    unfold count at h
+    exact (all ⟨i - 368, by omega⟩).trans (Nat.sub_add_cancel hi)
 
 theorem entry_jet {A B} (j : BitcoinJet A B) :
     let e := entry j.id j.id_lt
-    (⟨e.src,e.tgt,e.jet⟩ : Σ A B, BitcoinJet A B) = ⟨A,B,j⟩ := by
+    (⟨e.src, e.tgt, e.jet⟩ : Σ A B, BitcoinJet A B) = ⟨A, B, j⟩ := by
   cases j with
   | core op =>
-    simp only [entry,id]
+    simp only [entry, id]
     cases Nat.decLt op.id CoreJet.count with
     | isFalse h => exact absurd op.id_lt h
     | isTrue h =>
       exact congrArg (fun p : Σ A B, CoreJet A B =>
-        (⟨p.1,p.2.1,.core p.2.2⟩ : Σ A B, BitcoinJet A B)) (CoreJet.entry_jet op)
+        (⟨p.1, p.2.1, .core p.2.2⟩ : Σ A B, BitcoinJet A B)) (CoreJet.entry_jet op)
   | _ => rfl
 
 def cost {A B} (j : BitcoinJet A B) := (entry j.id j.id_lt).cost
@@ -386,26 +383,29 @@ namespace Codec
 abbrev BitcoinId := Fin BitcoinJet.count
 
 def bitcoinChapter (i : Nat) :=
-  if i < 392 then (1, 368) else if i < 401 then (2, 392) else (3, 401)
+  if i < 392 then (1, 368)
+  else if i < 401 then (2, 392)
+  else (3, 401)
 
 /-- The profile codec starts just after the two-bit jet node tag. -/
 def bitcoinJetCode (i : BitcoinId) : List Bool :=
-  if h : i.val < CoreJet.count then coreJetWireCode true ⟨i.val,h⟩
+  if h : i.val < CoreJet.count then coreJetWireCode true ⟨i.val, h⟩
   else
-    let (c,b) := bitcoinChapter i.val
+    let (c, b) := bitcoinChapter i.val
     true :: (encodeNatural c ++ encodeNatural (i.val - b + 1))
 
-def bitcoinJetWireCode (i : BitcoinId) := [true,true] ++ bitcoinJetCode i
+def bitcoinJetWireCode (i : BitcoinId) := [true, true] ++ bitcoinJetCode i
 
 def readBitcoinExtension (bs : List Bool) : Option (Nat × List Bool) := do
-  let (c,bs) ← decodeNatural bs
-  let (n,bs) ← decodeNatural bs
-  let (base,limit) ← match c with
-    | 1 => some (368,392)
-    | 2 => some (392,401)
-    | 3 => some (401,428)
+  let (c, bs) ← decodeNatural bs
+  let (n, bs) ← decodeNatural bs
+  let (base, limit) ← match c with
+    | 1 => some (368, 392)
+    | 2 => some (392, 401)
+    | 3 => some (401, 428)
     | _ => none
-  if base + n - 1 < limit then some (base + n - 1,bs) else none
+  let id := base + n - 1
+  if id < limit then some (id, bs) else none
 
 def decodeBitcoinJetCode : List Bool → Option (Nat × List Bool)
   | true :: true :: false :: bs => decodeCoreJetCode false bs
@@ -413,38 +413,32 @@ def decodeBitcoinJetCode : List Bool → Option (Nat × List Bool)
   | _ => none
 
 theorem decodeBitcoinJetCode_roundtrip (i : BitcoinId) (tail : List Bool) :
-    decodeBitcoinJetCode (bitcoinJetWireCode i ++ tail) = some (i.val,tail) := by
-  have h : i.val < 428 := i.isLt
+    decodeBitcoinJetCode (bitcoinJetWireCode i ++ tail) = some (i.val, tail) := by
+  have bound : i.val < 428 := i.isLt
+  have offset (base : Nat) (h : base ≤ i.val) : base + (i.val - base + 1) - 1 = i.val := by omega
   unfold bitcoinJetWireCode bitcoinJetCode
   split
-  · rename_i hi; exact decodeCoreJetCode_roundtrip false ⟨_,hi⟩ tail
-  · rename_i hi; unfold CoreJet.count at hi
-    unfold bitcoinChapter
-    by_cases a : i.val < 392
-    · simp only [a, ↓reduceIte]
-      change readBitcoinExtension ((encodeNatural 1 ++ encodeNatural (i.val-368+1)) ++ tail) = _
-      rw [List.append_assoc, readBitcoinExtension, decodeNatural_encodeNatural 1 (by decide) (by decide)]
-      simp only [Bind.bind, Option.bind,decodeNatural_encodeNatural (i.val-368+1) (by omega) (by omega)]
-      rw [show 368+(i.val-368+1)-1 = i.val by omega]; simp only [a, ↓reduceIte]
-    simp only [a, ↓reduceIte]
-    by_cases b : i.val < 401
-    · simp only [b, ↓reduceIte]
-      change readBitcoinExtension ((encodeNatural 2 ++ encodeNatural (i.val-392+1)) ++ tail) = _
-      rw [List.append_assoc, readBitcoinExtension, decodeNatural_encodeNatural 2 (by decide) (by decide)]
-      simp only [Bind.bind, Option.bind,decodeNatural_encodeNatural (i.val-392+1) (by omega) (by omega)]
-      rw [show 392+(i.val-392+1)-1 = i.val by omega]; simp only [b, ↓reduceIte]
-    simp only [b, ↓reduceIte]
-    change readBitcoinExtension ((encodeNatural 3 ++ encodeNatural (i.val-401+1)) ++ tail) = _
-    rw [List.append_assoc, readBitcoinExtension, decodeNatural_encodeNatural 3 (by decide) (by decide)]
-    simp only [Bind.bind, Option.bind,decodeNatural_encodeNatural (i.val-401+1) (by omega) (by omega)]
-    rw [show 401+(i.val-401+1)-1 = i.val by omega]; simp only [h, ↓reduceIte]
+  · next hi => exact decodeCoreJetCode_roundtrip false ⟨_, hi⟩ tail
+  · next hi =>
+    unfold CoreJet.count at hi
+    generalize chapter : bitcoinChapter i.val = p
+    unfold bitcoinChapter at chapter
+    repeat' split at chapter
+    all_goals
+      subst p
+      simp (disch := omega) only [List.cons_append, List.nil_append, decodeBitcoinJetCode,
+        List.append_assoc, readBitcoinExtension, decodeNatural_encodeNatural, Bind.bind,
+        Option.bind, offset]
+      split
+      · rfl
+      · omega
 
 theorem bitcoinJetWireCode_prefix_free {i j : BitcoinId} {xs ys : List Bool}
     (h : bitcoinJetWireCode i ++ xs = bitcoinJetWireCode j ++ ys) :
     i = j ∧ xs = ys := by
   have e := congrArg decodeBitcoinJetCode h
-  rw [decodeBitcoinJetCode_roundtrip,decodeBitcoinJetCode_roundtrip,Option.some.injEq,Prod.mk.injEq] at e
-  exact ⟨Fin.ext e.1,e.2⟩
+  rw [decodeBitcoinJetCode_roundtrip, decodeBitcoinJetCode_roundtrip, Option.some.injEq, Prod.mk.injEq] at e
+  exact ⟨Fin.ext e.1, e.2⟩
 
 end Codec
 end Simplicity

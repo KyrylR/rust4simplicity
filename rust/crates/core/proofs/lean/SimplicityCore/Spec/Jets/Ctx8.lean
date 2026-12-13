@@ -10,7 +10,7 @@ inductive Ctx8AddSize where
 abbrev byteWord (k : Nat) := Ty.word (3 + k)
 abbrev chunkTy (k : Nat) := Ty.sum .unit (byteWord k)
 
-/-- Optional chunks of 2^k, ..., 2, 1 bytes. The last chunk has no product tail. -/
+/-- A buffer stores optional chunks in descending powers of two, ending with a single byte. -/
 def bufferTy : Nat → Ty
   | 0 => chunkTy 0
   | k + 1 => .prod (chunkTy (k + 1)) (bufferTy k)
@@ -47,7 +47,9 @@ def bytesWord : (k : Nat) → Bytes → (byteWord k).Sem
 theorem wordBytes_length (k : Nat) (x : (byteWord k).Sem) : (wordBytes k x).length = 2^k := by
   induction k with
   | zero => rfl
-  | succ k ih => cases x; simp only [wordBytes, List.length_append, ih, Nat.pow_succ, Nat.mul_two]
+  | succ k ih =>
+    cases x
+    simp only [wordBytes, List.length_append, ih, Nat.pow_succ, Nat.mul_two]
 
 theorem wordBytes_bytesWord (k : Nat) (xs : Bytes) (h : xs.length = 2^k) :
     wordBytes k (bytesWord k xs) = xs := by
@@ -57,10 +59,12 @@ theorem wordBytes_bytesWord (k : Nat) (xs : Bytes) (h : xs.length = 2^k) :
     exact congrArg (fun b => [b]) ((Ty.wordEquiv 3).right_inv x)
   | succ k ih =>
     rw [Nat.pow_succ] at h
-    rw [bytesWord, wordBytes,
-      ih _ (by simp; omega), -- take
-      ih _ (by simp; omega), -- drop
-      List.take_append_drop]
+    have take : (xs.take (2^k)).length = 2^k := by
+      rw [List.length_take, Nat.min_eq_left (by omega)]
+    have drop : (xs.drop (2^k)).length = 2^k := by
+      rw [List.length_drop]
+      omega
+    rw [bytesWord, wordBytes, ih _ take, ih _ drop, List.take_append_drop]
 
 theorem bytesWord_wordBytes (k : Nat) (x : (byteWord k).Sem) :
     bytesWord k (wordBytes k x) = x := by
@@ -114,10 +118,14 @@ theorem bufferBytes_bytesBuffer (k : Nat) (xs : Bytes) (h : xs.length < 2^(k+1))
     · rw [chunkBytes, List.take_of_length_le (by omega), wordBytes_bytesWord _ _ (by omega)]
     · exact (List.length_eq_zero_iff.mp (by omega : xs.length = 0)).symm
   | succ k ih =>
-    rw [bytesBuffer, bufferBytes, ih _ (by rw [remaining_length _ _ h]; exact Nat.mod_lt _ (Nat.two_pow_pos _))]
+    have short : (remaining (k + 1) xs).length < 2^(k + 1) := by
+      rw [remaining_length _ _ h]
+      exact Nat.mod_lt _ (Nat.two_pow_pos _)
+    rw [bytesBuffer, bufferBytes, ih _ short]
     unfold bytesChunk remaining
     split
-    · rw [chunkBytes, wordBytes_bytesWord _ _ (by simp; omega), List.take_append_drop]
+    · next enough =>
+      rw [chunkBytes, wordBytes_bytesWord _ _ (by simp [Nat.min_eq_left enough]), List.take_append_drop]
     · rfl
 
 theorem bytesBuffer_bufferBytes (k : Nat) (x : (bufferTy k).Sem) :
@@ -125,7 +133,7 @@ theorem bytesBuffer_bufferBytes (k : Nat) (x : (bufferTy k).Sem) :
   induction k with
   | zero =>
     cases x with
-    | inl u => cases u; rfl
+    | inl _ => rfl
     | inr w => exact congrArg Sum.inr ((Ty.wordEquiv 3).left_inv w)
   | succ k ih =>
     rcases x with ⟨a, b⟩
@@ -144,7 +152,7 @@ end Ctx8
 
 open Ctx8
 
-/-- The byte count includes the uncompressed suffix, unlike the frame's block count. -/
+/-- The byte count includes the uncompressed suffix, while the frame counts only complete blocks. -/
 structure Ctx8State where
   h : Hash256
   pending : Bytes
@@ -228,7 +236,9 @@ theorem ctx8Add_append (s : Ctx8State) (xs ys : Bytes) :
   by_cases h : s.bytes + xs.length < 2^61
   · simp only [ctx8Add, List.length_append, List.foldl_append, h, ↓reduceIte, Option.bind_some,
       Ctx8State.fold_bytes, Nat.add_assoc]
-  · have h' : ¬ s.bytes + (xs ++ ys).length < 2^61 := by rw [List.length_append]; omega
+  · have h' : ¬ s.bytes + (xs ++ ys).length < 2^61 := by
+      rw [List.length_append]
+      omega
     simp only [ctx8Add, h, h', ↓reduceIte, Option.bind_none]
 
 theorem Ctx8State.fold_short (s : Ctx8State) (xs : Bytes) (h : s.pending.length + xs.length < 64) :
@@ -237,11 +247,14 @@ theorem Ctx8State.fold_short (s : Ctx8State) (xs : Bytes) (h : s.pending.length 
   | nil => simp
   | cons x xs ih =>
     simp only [List.length_cons] at h
-    rw [List.foldl_cons, ih _ (by simp [push, show s.pending.length ≠ 63 by omega]; omega)]
-    simp [push, show s.pending.length ≠ 63 by omega]; omega
+    have short : s.pending.length ≠ 63 := by omega
+    rw [List.foldl_cons, ih]
+    · simp [push, short, Nat.add_assoc, Nat.add_comm 1]
+    · simp [push, short]
+      omega
 
-/-- Streaming from the IV, with any partition into additions by `ctx8Add_append`,
-agrees with the whole-message FIPS hash. -/
+/-- Starting at the IV gives the whole-message FIPS hash.
+By `ctx8Add_append`, the result is independent of the chunk boundaries. -/
 theorem ctx8Finalize_hashBytes (xs : Bytes) (h : xs.length < 2^61) :
     (ctx8Add ctx8Init xs).map ctx8Finalize = some (SHA256.hashBytes xs) := by
   have cont (s : Ctx8State) (hs : s.pending.length < 64) (ys rest : Bytes) :
@@ -255,7 +268,8 @@ theorem ctx8Finalize_hashBytes (xs : Bytes) (h : xs.length < 2^61) :
         split <;> simp <;> omega)]
       unfold Ctx8State.push
       split
-      · rw [List.nil_append, ← SHA256.absorb_block _ _ _ (by simp; omega), List.append_assoc]
+      · next full =>
+        rw [List.nil_append, ← SHA256.absorb_block _ _ _ (by simp [full]), List.append_assoc]
         rfl
       · rw [List.append_assoc]
         rfl

@@ -26,7 +26,7 @@ def tyCardEquiv : (A : Ty) → Bijection A.Sem (Fin (tyCard A))
       { toFun := fun _ => ⟨0, Nat.zero_lt_one⟩
         invFun := fun _ => ()
         left_inv := fun _ => rfl
-        right_inv := fun i => Fin.ext (Nat.eq_zero_of_le_zero (Nat.le_of_lt_succ i.2)).symm }
+        right_inv := fun i => (Fin.fin_one_eq_zero i).symm }
   | .sum A B =>
       -- The right summand starts just after the last index of A.
       let f := tyCardEquiv A
@@ -47,11 +47,10 @@ def tyCardEquiv : (A : Ty) → Bijection A.Sem (Fin (tyCard A))
           apply Fin.ext
           by_cases h : i.1 < tyCard A
           · simp [h, f.right_inv]
-          · simp [h, g.right_inv]
-            omega }
+          · simp [h, g.right_inv, Nat.add_sub_of_le (Nat.le_of_not_lt h)] }
   | .prod A B =>
-      -- Each value of A occupies a block of size |B|. Division recovers
-      -- the block and the remainder recovers the offset within it.
+      -- Each value of A occupies a block of size |B|.
+      -- The quotient selects the block and the remainder selects the offset.
       let f := tyCardEquiv A
       let g := tyCardEquiv B
       have pos := tyCard_pos B
@@ -119,8 +118,7 @@ theorem eval_pair (s : Term J A B) (t : Term J A C) (a : A.Sem) :
 theorem eval_pair_comm (s : Term J A B) (t : Term J A C) (a : A.Sem) :
     eval js e (.pair s t) a = (eval js e (.pair t s) a).map Prod.swap := by
   rw [eval_pair, eval_pair]
-  cases eval js e s a <;> cases eval js e t a
-  all_goals rfl
+  cases eval js e s a <;> cases eval js e t a <;> rfl
 
 theorem eval_pair_diag (t : Term J A B) (a : A.Sem) :
     eval js e (.pair t t) a = (eval js e t a).map fun b => (b, b) := by

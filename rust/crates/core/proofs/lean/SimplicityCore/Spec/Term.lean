@@ -3,11 +3,11 @@ import SimplicityCore.Spec.Digest
 
 namespace Simplicity
 
-/-- Intrinsically-typed redeem-time Simplicity terms with all 16 combinators
-(witness carries its value, disconnect carries its right child, fail carries
-`(h1, h2)` entropy halves, and `word n` covers arbitrary `n : Nat`). -/
+/-- Intrinsically-typed Simplicity terms at redemption time.
+Witnesses carry values and disconnects carry both children.
+Each failure carries two halves of its entropy. -/
 inductive Term (J : Ty → Ty → Type) : Ty → Ty → Type where
-  -- Core (9)
+  -- The nine core combinators.
   | iden {A : Ty} : Term J A A
   | comp {A B C : Ty} (s : Term J A B) (t : Term J B C) : Term J A C
   | unit {A : Ty} : Term J A .unit
@@ -18,13 +18,13 @@ inductive Term (J : Ty → Ty → Type) : Ty → Ty → Type where
   | pair {A B C : Ty} (s : Term J A B) (t : Term J A C) : Term J A (.prod B C)
   | take {A B C : Ty} (t : Term J A C) : Term J (.prod A B) C
   | drop {A B C : Ty} (t : Term J B C) : Term J (.prod A B) C
-  -- Assertion (3)
+  -- Assertions and failure.
   | assertl {A B C D : Ty} (s : Term J (.prod A C) D) (cmrR : Hash256) :
       Term J (.prod (.sum A B) C) D
   | assertr {A B C D : Ty} (cmrL : Hash256) (t : Term J (.prod B C) D) :
       Term J (.prod (.sum A B) C) D
   | fail {A B : Ty} (h1 h2 : Hash256) : Term J A B
-  -- Witness (1), Delegation (1), Constant Word (1), Jet (1)
+  -- Witnesses, delegation, constant words and jets.
   | witness {A B : Ty} (b : B.Sem) : Term J A B
   | disconnect {A B C D : Ty} (s : Term J (.prod (.word 8) A) (.prod B C)) (t : Term J C D) :
       Term J A (.prod B D)
@@ -36,7 +36,7 @@ variable {J : Ty → Ty → Type}
 
 namespace Term
 
-/-- Holds iff a term is built solely from the 9 Core Simplicity combinators. -/
+/-- A core term uses only the nine core combinators. -/
 def IsCore : {A B : Ty} → Term J A B → Prop
   | _, _, .iden | _, _, .unit => True
   | _, _, .injl t | _, _, .injr t | _, _, .take t | _, _, .drop t => t.IsCore
@@ -145,19 +145,16 @@ theorem reify_correct :
         (fun x => reify_isCore fun y => f (x, y)) a1 a2).trans
       (reify_correct (fun y => f (a1, y)) a2)
 
-/-- Constructive reification returning a Core Simplicity term bundled with its
-`IsCore` witness and soundness proof (matching Coq `Core.v`'s `Simplicity_Completeness`). -/
+/-- Bundle the reified core term with its correctness proof, as in Coq's `Simplicity_Completeness`. -/
 def reifyCore {A B : Ty} (f : A.Sem → B.Sem) :
     { t : Term J A B // ∃ h : t.IsCore, ∀ a, t.evalCore h a = f a } :=
   ⟨reify f, reify_isCore f, reify_correct f⟩
 
 end Core
 
-/-- **Simplicity Completeness**: every function between semantic denotations of
-Simplicity types is computed by a Core Simplicity term. -/
+/-- Every function between Simplicity types is computed by a core term. -/
 theorem simplicity_completeness {J : Ty → Ty → Type} (A B : Ty) (f : A.Sem → B.Sem) :
     ∃ (t : Term J A B) (h : t.IsCore), ∀ a, t.evalCore h a = f a :=
-  let ⟨t, h⟩ := reifyCore f
-  ⟨t, h⟩
+  ⟨reify f, reify_isCore f, reify_correct f⟩
 
 end Simplicity

@@ -1,7 +1,6 @@
 namespace Simplicity
 
-/-- A 256-bit cryptographic digest stored as eight big-endian 32-bit words
-(`w0` most significant, `w7` least significant), matching SHA-256 registers. -/
+/-- The eight SHA-256 registers in big-endian order, from `w0` (most significant) to `w7`. -/
 structure Hash256 where
   w0 : BitVec 32
   w1 : BitVec 32
@@ -34,20 +33,13 @@ def ofBitVec (v : BitVec 256) : Hash256 where
   w7 := v.extractLsb' 0 32
 
 theorem ofBitVec_toBitVec (h : Hash256) : ofBitVec h.toBitVec = h := by
-  cases h
-  simp only [ofBitVec, toBitVec, Hash256.mk.injEq]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
-    (apply BitVec.eq_of_getLsbD_eq; intro i hi
-     simp only [BitVec.getLsbD_extractLsb', BitVec.getLsbD_append, decide_eq_true hi, Bool.true_and]
-     repeat (any_goals split)
-     all_goals first | omega | exact congrArg _ (by omega))
+  simp (disch := decide) only [ofBitVec, toBitVec, BitVec.extractLsb'_append_eq_of_le,
+    Nat.reduceSub, BitVec.extractLsb'_append_eq_right, BitVec.extractLsb'_eq_self]
 
 theorem toBitVec_ofBitVec (v : BitVec 256) : (ofBitVec v).toBitVec = v := by
-  apply BitVec.eq_of_getLsbD_eq
-  intro i hi
-  simp only [ofBitVec, toBitVec, BitVec.getLsbD_append, BitVec.getLsbD_extractLsb']
-  repeat (any_goals split)
-  all_goals first | omega | (rw [decide_eq_true (by omega), Bool.true_and]; exact congrArg _ (by omega))
+  unfold ofBitVec toBitVec
+  repeat rw [BitVec.extractLsb'_append_extractLsb'_eq_extractLsb' (by decide)]
+  exact BitVec.extractLsb'_eq_self
 
 /-- Serialize a 32-bit word into 4 big-endian bytes. -/
 def wordToBytes (w : BitVec 32) : List (BitVec 8) :=
@@ -55,20 +47,13 @@ def wordToBytes (w : BitVec 32) : List (BitVec 8) :=
 
 theorem wordToBytes_roundtrip (w : BitVec 32) :
     w.extractLsb' 24 8 ++ w.extractLsb' 16 8 ++ w.extractLsb' 8 8 ++ w.extractLsb' 0 8 = w := by
-  apply BitVec.eq_of_getLsbD_eq
-  intro i hi
-  simp only [BitVec.getLsbD_append, BitVec.getLsbD_extractLsb']
-  repeat (any_goals split)
-  all_goals first | omega | (rw [decide_eq_true (by omega), Bool.true_and]; exact congrArg _ (by omega))
+  repeat rw [BitVec.extractLsb'_append_extractLsb'_eq_extractLsb' (by decide)]
+  exact BitVec.extractLsb'_eq_self
 
 theorem wordToBytes_concat (b0 b1 b2 b3 : BitVec 8) :
     wordToBytes (b0 ++ b1 ++ b2 ++ b3) = [b0, b1, b2, b3] := by
-  simp only [wordToBytes, List.cons.injEq, and_true]
-  refine ⟨?_, ?_, ?_, ?_⟩ <;>
-    (apply BitVec.eq_of_getLsbD_eq; intro i hi
-     simp only [BitVec.getLsbD_extractLsb', BitVec.getLsbD_append, decide_eq_true hi, Bool.true_and]
-     repeat (any_goals split)
-     all_goals first | omega | exact congrArg _ (by omega))
+  simp (disch := decide) only [wordToBytes, BitVec.extractLsb'_append_eq_of_le,
+    Nat.reduceSub, BitVec.extractLsb'_append_eq_right, BitVec.extractLsb'_eq_self]
 
 /-- Serialize a digest into 32 bytes in big-endian order. -/
 def toBytes (h : Hash256) : List (BitVec 8) :=

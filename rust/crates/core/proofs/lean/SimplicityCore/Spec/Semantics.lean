@@ -5,8 +5,7 @@ import SimplicityCore.Spec.MerkleRoot
 
 namespace Simplicity
 
-/-- Denotational semantics for an abstract jet family `J` parameterized by a
-transaction environment `Env`, extending its CMR assignment `Merkle.JetRoot J`. -/
+/-- Extend the jet commitment roots with evaluators that read a transaction environment. -/
 structure JetSem (J : Ty → Ty → Type) (Env : Type) extends Merkle.JetRoot J where
   sem : {A B : Ty} → J A B → Env → A.Sem → Option B.Sem
 
@@ -15,11 +14,10 @@ def JetSem.empty {Env : Type} : JetSem (fun _ _ => PEmpty) Env where
   toJetRoot := Merkle.JetRoot.empty
   sem j := nomatch j
 
-/-- Full 16-constructor partial denotational semantics of Simplicity terms
-(matching Coq `Alg.v`, `Delegation.v`, and `rust-simplicity/src/bit_machine/mod.rs`). -/
+/-- Evaluate a term in a fixed environment, returning `none` on semantic failure. -/
 def eval {J : Ty → Ty → Type} {Env : Type} (js : JetSem J Env) (env : Env) :
     {A B : Ty} → Term J A B → A.Sem → Option B.Sem
-  -- Core (9)
+  -- The nine core combinators.
   | _, _, .iden, a => some a
   | _, _, .comp s t, a => (eval js env s a).bind (eval js env t)
   | _, _, .unit, _ => some ()
@@ -32,13 +30,13 @@ def eval {J : Ty → Ty → Type} {Env : Type} (js : JetSem J Env) (env : Env) :
       (eval js env t a).bind fun c => some (b, c)
   | _, _, .take t, (a, _) => eval js env t a
   | _, _, .drop t, (_, b) => eval js env t b
-  -- Assertion (3)
+  -- Assertions and failure.
   | _, _, .assertl s _, (.inl a, c) => eval js env s (a, c)
   | _, _, .assertl _ _, (.inr _, _) => none
   | _, _, .assertr _ _, (.inl _, _) => none
   | _, _, .assertr _ t, (.inr b, c) => eval js env t (b, c)
   | _, _, .fail _ _, _ => none
-  -- Witness (1), Delegation (1), Constant Word (1), Jet (1)
+  -- Witnesses, delegation, constant words and jets.
   | _, _, .witness b, _ => some b
   | _, _, .disconnect s t, a =>
       let c := Merkle.cmr js.toJetRoot t
@@ -47,9 +45,9 @@ def eval {J : Ty → Ty → Type} {Env : Type} (js : JetSem J Env) (env : Env) :
   | _, _, .word n w, _ => some ((Ty.wordEquiv n).invFun w)
   | _, _, .jet j, a => js.sem j env a
 
-/-! ### Core totality and agreement (Coq `Alg.v` parity) -/
+/-! ### Totality and agreement on core terms -/
 
-/-- On Core Simplicity terms, partial `eval` is total and coincides with `Term.evalCore`. -/
+/-- Evaluation on core terms always agrees with `Term.evalCore`. -/
 theorem eval_core_eq {J : Ty → Ty → Type} {Env : Type} (js : JetSem J Env) (env : Env) :
     {A B : Ty} → (t : Term J A B) → (h : t.IsCore) → (a : A.Sem) →
       eval js env t a = some (t.evalCore h a)
@@ -73,7 +71,7 @@ theorem eval_core_eq {J : Ty → Ty → Type} {Env : Type} (js : JetSem J Env) (
   | _, _, .witness _, h, _ | _, _, .disconnect _ _, h, _ | _, _, .word _ _, h, _
   | _, _, .jet _, h, _ => False.elim h
 
-/-- Constant `scribe b` evaluates to `some b` under full partial semantics. -/
+/-- A constant term returns its prescribed value on every input. -/
 theorem eval_scribe {J : Ty → Ty → Type} {Env : Type} (js : JetSem J Env) (env : Env)
     {A B : Ty} (b : B.Sem) (a : A.Sem) :
     eval js env (scribe (J := J) (A := A) b) a = some b := by
@@ -84,10 +82,9 @@ theorem eval_word_eq_scribe {J : Ty → Ty → Type} {Env : Type} (js : JetSem J
     (n : Nat) (w : BitVec (2 ^ n)) :
     eval js env (.word n w) () =
       eval js env (scribe (J := J) (A := .unit) ((Ty.wordEquiv n).invFun w)) () := by
-  rw [eval_scribe]; rfl
+  rw [eval_scribe, eval]
 
-/-- Assertion pruning soundness (left): whenever `assertl s h` succeeds, `case s t`
-produces the exact same result for any pruned right branch `t`. -/
+/-- Restoring the right branch preserves any successful evaluation of `assertl`. -/
 theorem eval_assertl_sound {J : Ty → Ty → Type} {Env : Type} (js : JetSem J Env) (env : Env)
     {A B C D : Ty} (s : Term J (.prod A C) D) (t : Term J (.prod B C) D) (h : Hash256)
     (x : (Ty.prod (.sum A B) C).Sem) (y : D.Sem)
@@ -97,8 +94,7 @@ theorem eval_assertl_sound {J : Ty → Ty → Type} {Env : Type} (js : JetSem J 
   · exact heval
   · simp [eval] at heval
 
-/-- Assertion pruning soundness (right): whenever `assertr h t` succeeds, `case s t`
-produces the exact same result for any pruned left branch `s`. -/
+/-- Restoring the left branch preserves any successful evaluation of `assertr`. -/
 theorem eval_assertr_sound {J : Ty → Ty → Type} {Env : Type} (js : JetSem J Env) (env : Env)
     {A B C D : Ty} (s : Term J (.prod A C) D) (t : Term J (.prod B C) D) (h : Hash256)
     (x : (Ty.prod (.sum A B) C).Sem) (y : D.Sem)
@@ -108,10 +104,10 @@ theorem eval_assertr_sound {J : Ty → Ty → Type} {Env : Type} (js : JetSem J 
   · simp [eval] at heval
   · exact heval
 
-/-! ### Delegation elimination and parity (Coq `Delegation.v`) -/
+/-! ### Eliminating delegation -/
 
-/-- Recursively eliminate every `disconnect` combinator by injecting `cmr jr t`
-via `scribe` (computing `cmr jr t` on the original child `t` before recursing). -/
+/-- Replace each `disconnect` with a `scribe` of the original right child's commitment.
+Compute that commitment before recursively rewriting the child. -/
 def elimDisconnect {J : Ty → Ty → Type} (jr : Merkle.JetRoot J) :
     {A B : Ty} → Term J A B → Term J A B
   | _, _, .iden => .iden
@@ -135,7 +131,7 @@ def elimDisconnect {J : Ty → Ty → Type} (jr : Merkle.JetRoot J) :
   | _, _, .word n w => .word n w
   | _, _, .jet j => .jet j
 
-/-- Predicate asserting that a Simplicity term contains no `disconnect` combinators. -/
+/-- A term is free of delegation when no subtree contains `disconnect`. -/
 def HasNoDisconnect {J : Ty → Ty → Type} : {A B : Ty} → Term J A B → Prop
   | _, _, .iden | _, _, .unit | _, _, .fail _ _ | _, _, .witness _
   | _, _, .word _ _ | _, _, .jet _ => True
@@ -172,29 +168,11 @@ theorem elimDisconnect_hasNoDisconnect {J : Ty → Ty → Type} (jr : Merkle.Jet
 
 /-- `elimDisconnect` is the identity on terms that already contain no `disconnect`. -/
 theorem elimDisconnect_id_of_hasNoDisconnect {J : Ty → Ty → Type} (jr : Merkle.JetRoot J) :
-    {A B : Ty} → (t : Term J A B) → HasNoDisconnect t → elimDisconnect jr t = t
-  | _, _, .iden, _ | _, _, .unit, _ | _, _, .fail _ _, _ | _, _, .witness _, _
-  | _, _, .word _ _, _ | _, _, .jet _, _ => rfl
-  | _, _, .injl t, h => congrArg Term.injl (elimDisconnect_id_of_hasNoDisconnect jr t h)
-  | _, _, .injr t, h => congrArg Term.injr (elimDisconnect_id_of_hasNoDisconnect jr t h)
-  | _, _, .take t, h => congrArg Term.take (elimDisconnect_id_of_hasNoDisconnect jr t h)
-  | _, _, .drop t, h => congrArg Term.drop (elimDisconnect_id_of_hasNoDisconnect jr t h)
-  | _, _, .assertl s cmrR, h =>
-      congrArg (fun x => Term.assertl x cmrR) (elimDisconnect_id_of_hasNoDisconnect jr s h)
-  | _, _, .assertr cmrL t, h =>
-      congrArg (Term.assertr cmrL) (elimDisconnect_id_of_hasNoDisconnect jr t h)
-  | _, _, .comp s t, h => by
-      simp only [elimDisconnect, elimDisconnect_id_of_hasNoDisconnect jr s h.1,
-        elimDisconnect_id_of_hasNoDisconnect jr t h.2]
-  | _, _, .case s t, h => by
-      simp only [elimDisconnect, elimDisconnect_id_of_hasNoDisconnect jr s h.1,
-        elimDisconnect_id_of_hasNoDisconnect jr t h.2]
-  | _, _, .pair s t, h => by
-      simp only [elimDisconnect, elimDisconnect_id_of_hasNoDisconnect jr s h.1,
-        elimDisconnect_id_of_hasNoDisconnect jr t h.2]
-  | _, _, .disconnect _ _, h => False.elim h
+    {A B : Ty} → (t : Term J A B) → HasNoDisconnect t → elimDisconnect jr t = t := by
+  intro A B t h
+  induction t <;> simp_all [HasNoDisconnect, elimDisconnect]
 
-/-- Soundness of delegation elimination: `elimDisconnect` preserves full partial semantics. -/
+/-- Eliminating delegation preserves evaluation, including failures. -/
 theorem eval_elimDisconnect {J : Ty → Ty → Type} {Env : Type} (js : JetSem J Env) (env : Env) :
     {A B : Ty} → (t : Term J A B) → (a : A.Sem) →
       eval js env (elimDisconnect js.toJetRoot t) a = eval js env t a
@@ -205,8 +183,8 @@ theorem eval_elimDisconnect {J : Ty → Ty → Type} {Env : Type} (js : JetSem J
       | none => rfl
       | some b => exact eval_elimDisconnect js env t b
   | _, _, .unit, _ => rfl
-  | _, _, .injl t, a => by simp only [elimDisconnect, eval, eval_elimDisconnect js env t a]
-  | _, _, .injr t, a => by simp only [elimDisconnect, eval, eval_elimDisconnect js env t a]
+  | _, _, .injl t, a | _, _, .injr t, a => by
+      simp only [elimDisconnect, eval, eval_elimDisconnect js env t a]
   | _, _, .case s _, (.inl a, c) => eval_elimDisconnect js env s (a, c)
   | _, _, .case _ t, (.inr b, c) => eval_elimDisconnect js env t (b, c)
   | _, _, .pair s t, a => by
@@ -230,9 +208,8 @@ theorem eval_elimDisconnect {J : Ty → Ty → Type} {Env : Type} (js : JetSem J
   | _, _, .word _ _, _ => rfl
   | _, _, .jet _, _ => rfl
 
-/-- Delegation swap theorem: replacing the right child `t₁` of `disconnect s t₁`
-with any `t₂ : Term J C D₂` preserves the commitment root (`cmr`) while
-evaluating `s` on `cmr t₂` and passing the intermediate `C` output to `t₂`. -/
+/-- Changing the right child preserves the commitment of `disconnect`.
+The left child receives the replacement's commitment and passes its intermediate output to the replacement. -/
 theorem cmr_disconnect_swap {J : Ty → Ty → Type} {Env : Type} (js : JetSem J Env) (env : Env)
     {A B C D₁ D₂ : Ty} (s : Term J (.prod (.word 8) A) (.prod B C))
     (t₁ : Term J C D₁) (t₂ : Term J C D₂) (a : A.Sem) :

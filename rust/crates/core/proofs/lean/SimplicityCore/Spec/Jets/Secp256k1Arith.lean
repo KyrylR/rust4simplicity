@@ -7,13 +7,16 @@ def secpN : Nat := 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd03
 def secpBeta : Nat := 0x7ae96a2b657c07106e64479eac3434e99cf0497512f58995c1396c28719501ee
 def secpLambda : Nat := 0x5363ad4cc05c30e0a5261c028812645a122e22ea20816678df02967c1b23bd72
 
-/-- Binary exponentiation with reduced intermediates. The bit budget covers the exponent. -/
+/-- Exponentiate by repeated squaring, reducing after every multiplication.
+The bit budget must cover the exponent. -/
 def powMod (m x : Nat) : Nat → Nat → Nat
   | 0, _ => 1 % m
   | bits + 1, e =>
-    let y := powMod m x bits (e / 2)
-    let s := y * y % m
-    if e % 2 = 0 then s else s * x % m
+    let half := powMod m x bits (e / 2)
+    let square := half * half % m
+    if e % 2 = 0 then square else square * x % m
+
+/-! ### Field operations modulo the prime `secpP` -/
 
 def feNorm (x : Nat) := x % secpP
 def feNeg (x : Nat) := feNorm (secpP - feNorm x)
@@ -22,11 +25,15 @@ def feSqr (x : Nat) := feNorm (x * x)
 def feMul (x y : Nat) := feNorm (x * y)
 def feMulBeta (x : Nat) := feMul x secpBeta
 def feInv (x : Nat) := powMod secpP x 256 (secpP - 2)
+
 def feSqrt (x : Nat) : Option Nat :=
   let r := powMod secpP x 256 ((secpP + 1) / 4)
   if feSqr r == feNorm x then some r else none
+
 def feIsZero (x : Nat) := feNorm x == 0
 def feIsOdd (x : Nat) := feNorm x % 2 == 1
+
+/-! ### Scalar operations modulo the group order `secpN` -/
 
 def scNorm (x : Nat) := x % secpN
 def scNeg (x : Nat) := scNorm (secpN - scNorm x)
@@ -37,7 +44,8 @@ def scMulLambda (x : Nat) := scMul x secpLambda
 def scInv (x : Nat) := powMod secpN x 256 (secpN - 2)
 def scIsZero (x : Nat) := scNorm x == 0
 
-/-- In catalog order. Failure to find a root is a successful left injection. -/
+/-- Field and scalar jets follow catalog order.
+An absent square root is a successful left injection. -/
 inductive SecpJet : Ty → Ty → Type where
   | feNormalize : SecpJet (.word 8) (.word 8)
   | feNegate : SecpJet (.word 8) (.word 8)

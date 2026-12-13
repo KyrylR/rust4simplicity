@@ -125,11 +125,7 @@ def id {A B} (j : ElementsJet A B) : Nat :=
 
 theorem id_lt {A B} (j : ElementsJet A B) : j.id < count := by
   cases j with
-  | core op =>
-    have h := op.id_lt
-    unfold CoreJet.count at h
-    change op.id < 471
-    omega
+  | core op => exact Nat.lt_of_lt_of_le op.id_lt (by decide : CoreJet.count ≤ count)
   | _ => decide
 
 structure Entry where
@@ -138,8 +134,8 @@ structure Entry where
   cost : Nat
   root : BitVec 256
 
-/-- The Elements profile assigns its own costs and roots even to inherited arrows.
-Rows from elements/primitiveJetNode.inc are indexed in Core dispatch order. -/
+/-- Elements assigns its own costs and roots even to inherited jets.
+The rows from `elements/primitiveJetNode.inc` follow Core dispatch order. -/
 def inherited : List (Nat × BitVec 256) := [
   (57, 0x343e6dc16b3f52e83e3b4ccc99b8c6f96a074fe399327af364bc285e299745a2),
   (117, 0x3d7674466ed69e1dbedcd48057a9e6288c222532fbc5048049928cfb77f829d9),
@@ -636,20 +632,20 @@ theorem entry_id (i : Nat) (h : i < count) : (entry i h).jet.id = i := by
   | isFalse he =>
     have all : ∀ k : Fin 103, (extensions[k.val]'k.isLt).jet.id = k.val + 368 := by decide +kernel
     have hi : 368 ≤ i := Nat.le_of_not_lt he
-    have ha := all ⟨i - 368, by unfold count at h; omega⟩
-    exact ha.trans (Nat.sub_add_cancel hi)
+    unfold count at h
+    exact (all ⟨i - 368, by omega⟩).trans (Nat.sub_add_cancel hi)
 
 theorem entry_jet {A B} (j : ElementsJet A B) :
     let e := entry j.id j.id_lt
-    (⟨e.src,e.tgt,e.jet⟩ : Σ A B, ElementsJet A B) = ⟨A,B,j⟩ := by
+    (⟨e.src, e.tgt, e.jet⟩ : Σ A B, ElementsJet A B) = ⟨A, B, j⟩ := by
   cases j with
   | core op =>
-    simp only [entry,id]
+    simp only [entry, id]
     cases Nat.decLt op.id CoreJet.count with
     | isFalse h => exact absurd op.id_lt h
     | isTrue h =>
       exact congrArg (fun p : Σ A B, CoreJet A B =>
-        (⟨p.1,p.2.1,.core p.2.2⟩ : Σ A B, ElementsJet A B)) (CoreJet.entry_jet op)
+        (⟨p.1, p.2.1, .core p.2.2⟩ : Σ A B, ElementsJet A B)) (CoreJet.entry_jet op)
   | _ => rfl
 
 def cost {A B} (j : ElementsJet A B) := (entry j.id j.id_lt).cost
@@ -851,27 +847,30 @@ namespace Codec
 abbrev ElementsId := Fin ElementsJet.count
 
 def elementsChapter (i : Nat) :=
-  if i < 403 then (1,368) else if i < 412 then (2,403)
-  else if i < 421 then (3,412) else (4,421)
+  if i < 403 then (1, 368)
+  else if i < 412 then (2, 403)
+  else if i < 421 then (3, 412)
+  else (4, 421)
 
 def elementsJetCode (i : ElementsId) : List Bool :=
-  if h : i.val < Simplicity.CoreJet.count then coreJetWireCode true ⟨i.val,h⟩
+  if h : i.val < Simplicity.CoreJet.count then coreJetWireCode true ⟨i.val, h⟩
   else
-    let (c,b) := elementsChapter i.val
+    let (c, b) := elementsChapter i.val
     true :: (encodeNatural c ++ encodeNatural (i.val - b + 1))
 
-def elementsJetWireCode (i : ElementsId) := [true,true] ++ elementsJetCode i
+def elementsJetWireCode (i : ElementsId) := [true, true] ++ elementsJetCode i
 
 def readElementsExtension (bs : List Bool) : Option (Nat × List Bool) := do
-  let (c,bs) ← decodeNatural bs
-  let (n,bs) ← decodeNatural bs
-  let (base,limit) ← match c with
-    | 1 => some (368,403)
-    | 2 => some (403,412)
-    | 3 => some (412,421)
-    | 4 => some (421,471)
+  let (c, bs) ← decodeNatural bs
+  let (n, bs) ← decodeNatural bs
+  let (base, limit) ← match c with
+    | 1 => some (368, 403)
+    | 2 => some (403, 412)
+    | 3 => some (412, 421)
+    | 4 => some (421, 471)
     | _ => none
-  if base + n - 1 < limit then some (base + n - 1,bs) else none
+  let id := base + n - 1
+  if id < limit then some (id, bs) else none
 
 def decodeElementsJetCode : List Bool → Option (Nat × List Bool)
   | true :: true :: false :: bs => decodeCoreJetCode false bs
@@ -879,45 +878,32 @@ def decodeElementsJetCode : List Bool → Option (Nat × List Bool)
   | _ => none
 
 theorem decodeElementsJetCode_roundtrip (i : ElementsId) (tail : List Bool) :
-    decodeElementsJetCode (elementsJetWireCode i ++ tail) = some (i.val,tail) := by
-  have h : i.val < 471 := i.isLt
+    decodeElementsJetCode (elementsJetWireCode i ++ tail) = some (i.val, tail) := by
+  have bound : i.val < 471 := i.isLt
+  have offset (base : Nat) (h : base ≤ i.val) : base + (i.val - base + 1) - 1 = i.val := by omega
   unfold elementsJetWireCode elementsJetCode
   split
-  · rename_i hi; exact decodeCoreJetCode_roundtrip false ⟨_,hi⟩ tail
-  · rename_i hi; unfold CoreJet.count at hi
-    unfold elementsChapter
-    by_cases h1 : i.val < 403
-    · simp only [h1, ↓reduceIte]
-      change readElementsExtension ((encodeNatural 1 ++ encodeNatural (i.val-368+1)) ++ tail) = _
-      rw [List.append_assoc, readElementsExtension, decodeNatural_encodeNatural 1 (by decide) (by decide)]
-      simp only [Bind.bind, Option.bind,decodeNatural_encodeNatural (i.val-368+1) (by omega) (by omega)]
-      rw [show 368+(i.val-368+1)-1 = i.val by omega]; simp only [h1, ↓reduceIte]
-    simp only [h1, ↓reduceIte]
-    by_cases h2 : i.val < 412
-    · simp only [h2, ↓reduceIte]
-      change readElementsExtension ((encodeNatural 2 ++ encodeNatural (i.val-403+1)) ++ tail) = _
-      rw [List.append_assoc, readElementsExtension, decodeNatural_encodeNatural 2 (by decide) (by decide)]
-      simp only [Bind.bind, Option.bind,decodeNatural_encodeNatural (i.val-403+1) (by omega) (by omega)]
-      rw [show 403+(i.val-403+1)-1 = i.val by omega]; simp only [h2, ↓reduceIte]
-    simp only [h2, ↓reduceIte]
-    by_cases h3 : i.val < 421
-    · simp only [h3, ↓reduceIte]
-      change readElementsExtension ((encodeNatural 3 ++ encodeNatural (i.val-412+1)) ++ tail) = _
-      rw [List.append_assoc, readElementsExtension, decodeNatural_encodeNatural 3 (by decide) (by decide)]
-      simp only [Bind.bind, Option.bind,decodeNatural_encodeNatural (i.val-412+1) (by omega) (by omega)]
-      rw [show 412+(i.val-412+1)-1 = i.val by omega]; simp only [h3, ↓reduceIte]
-    simp only [h3, ↓reduceIte]
-    change readElementsExtension ((encodeNatural 4 ++ encodeNatural (i.val-421+1)) ++ tail) = _
-    rw [List.append_assoc, readElementsExtension, decodeNatural_encodeNatural 4 (by decide) (by decide)]
-    simp only [Bind.bind, Option.bind,decodeNatural_encodeNatural (i.val-421+1) (by omega) (by omega)]
-    rw [show 421+(i.val-421+1)-1 = i.val by omega]; simp only [h, ↓reduceIte]
+  · next hi => exact decodeCoreJetCode_roundtrip false ⟨_, hi⟩ tail
+  · next hi =>
+    unfold CoreJet.count at hi
+    generalize chapter : elementsChapter i.val = p
+    unfold elementsChapter at chapter
+    repeat' split at chapter
+    all_goals
+      subst p
+      simp (disch := omega) only [List.cons_append, List.nil_append, decodeElementsJetCode,
+        List.append_assoc, readElementsExtension, decodeNatural_encodeNatural, Bind.bind,
+        Option.bind, offset]
+      split
+      · rfl
+      · omega
 
 theorem elementsJetWireCode_prefix_free {i j : ElementsId} {xs ys : List Bool}
     (h : elementsJetWireCode i ++ xs = elementsJetWireCode j ++ ys) :
     i = j ∧ xs = ys := by
   have e := congrArg decodeElementsJetCode h
-  rw [decodeElementsJetCode_roundtrip,decodeElementsJetCode_roundtrip,Option.some.injEq,Prod.mk.injEq] at e
-  exact ⟨Fin.ext e.1,e.2⟩
+  rw [decodeElementsJetCode_roundtrip, decodeElementsJetCode_roundtrip, Option.some.injEq, Prod.mk.injEq] at e
+  exact ⟨Fin.ext e.1, e.2⟩
 
 end Codec
 end Simplicity

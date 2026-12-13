@@ -54,8 +54,7 @@ def addState (a b : Hash256) : Hash256 :=
   ⟨a.w0 + b.w0, a.w1 + b.w1, a.w2 + b.w2, a.w3 + b.w3,
    a.w4 + b.w4, a.w5 + b.w5, a.w6 + b.w6, a.w7 + b.w7⟩
 
-/-- Structurally-recursive compression loop driven over round constants with a
-sliding 16-word message-schedule window for fast pure-kernel reduction. -/
+/-- Each round consumes a constant and advances a 16-word window over the message schedule. -/
 def compressLoop : List (BitVec 32) → List (BitVec 32) → Hash256 → Hash256
   | [], _, s => s
   | ki :: ks, [w0, w1, w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12, w13, w14, w15], s =>
@@ -64,8 +63,8 @@ def compressLoop : List (BitVec 32) → List (BitVec 32) → Hash256 → Hash256
        ssig1 w14 + w9 + ssig0 w1 + w0] (round s ki w0)
   | _, _, s => s
 
-/-- SHA-256 compression function absorbing a 16-word (512-bit) block into `state`.
-Caller must provide `words.length = 16`; other lengths are unspecified total defaults. -/
+/-- Absorb one 512-bit block into `state`.
+The result is specified only when `words.length = 16`. -/
 def compress (state : Hash256) (words : List (BitVec 32)) : Hash256 :=
   addState state (compressLoop kList words state)
 
@@ -90,7 +89,7 @@ theorem expandScheduleAux_length (n : Nat) (words : List (BitVec 32)) :
     (expandScheduleAux n words).length = words.length + n := by
   induction n with
   | zero => rfl
-  | succ n ih => simp [expandScheduleAux, scheduleStep, ih]; omega
+  | succ n ih => simp [expandScheduleAux, scheduleStep, ih, Nat.add_assoc]
 
 theorem expandSchedule_length (words : List (BitVec 32)) (h : words.length = 16) :
     (expandSchedule words).length = 64 := by rw [expandSchedule, expandScheduleAux_length, h]
@@ -100,28 +99,19 @@ private theorem expandScheduleAux_take (n : Nat) (words : List (BitVec 32))
   induction n with
   | zero => exact List.take_of_length_le (by simp [expandScheduleAux, h])
   | succ n ih =>
-    have hlen : 16 ≤ (expandScheduleAux n words).length := by rw [expandScheduleAux_length, h]; omega
+    have hlen : 16 ≤ (expandScheduleAux n words).length := by simp [expandScheduleAux_length, h]
     simp [expandScheduleAux, scheduleStep, List.take_append_of_le_length hlen, ih]
 
 private theorem scheduleStep_isSchedule {ws : List (BitVec 32)} (hlen : 16 ≤ ws.length)
     (hws : IsSchedule ws) : IsSchedule (scheduleStep ws) := by
   intro t ht h16
-  have hle : t ≤ ws.length := by simp [scheduleStep] at ht; omega
-  simp only [scheduleStep,
-    List.getElem_append_left (by omega : t - 2 < ws.length),
-    List.getElem_append_left (by omega : t - 7 < ws.length),
-    List.getElem_append_left (by omega : t - 15 < ws.length),
-    List.getElem_append_left (by omega : t - 16 < ws.length)]
-  if hlt : t < ws.length then
-    rw [List.getElem_append_left hlt]; exact hws t hlt h16
-  else
-    obtain rfl : t = ws.length := by omega
-    simp only [List.getElem_append_right (Nat.le_refl _), List.getElem_singleton,
-      List.getD, Option.getD_some,
-      List.getElem?_eq_getElem (by omega : ws.length - 2 < ws.length),
-      List.getElem?_eq_getElem (by omega : ws.length - 7 < ws.length),
-      List.getElem?_eq_getElem (by omega : ws.length - 15 < ws.length),
-      List.getElem?_eq_getElem (by omega : ws.length - 16 < ws.length)]
+  have hle : t ≤ ws.length := by simpa [scheduleStep, Nat.lt_succ_iff] using ht
+  simp (disch := omega) only [scheduleStep, List.getElem_append_left]
+  rcases Nat.lt_or_eq_of_le hle with hlt | rfl
+  · rw [List.getElem_append_left hlt]
+    exact hws t hlt h16
+  · simp (disch := omega) only [List.getElem_append_right (Nat.le_refl _), List.getElem_singleton,
+      List.getD, List.getElem?_eq_getElem, Option.getD_some]
 
 private theorem expandScheduleAux_isSchedule (n : Nat) (words : List (BitVec 32))
     (h : words.length = 16) : IsSchedule (expandScheduleAux n words) := by
@@ -130,7 +120,13 @@ private theorem expandScheduleAux_isSchedule (n : Nat) (words : List (BitVec 32)
     intro t ht h16
     simp [expandScheduleAux, h] at ht
     omega
-  | succ n ih => exact scheduleStep_isSchedule (by rw [expandScheduleAux_length, h]; omega) ih
+  | succ n ih => exact scheduleStep_isSchedule (by simp [expandScheduleAux_length, h]) ih
+
+private theorem block_eq_map (ws : List (BitVec 32)) (h : ws.length = 16) :
+    ws = (List.finRange 16).map (fun i => ws[i.val]'(by omega)) := by
+  apply List.ext_getElem (by simp [h])
+  intro i hi _
+  simp
 
 private theorem compressLoop_cons_len16 (ki : BitVec 32) (ks win : List (BitVec 32))
     (s : Hash256) (hwin : win.length = 16) :
@@ -139,8 +135,7 @@ private theorem compressLoop_cons_len16 (ki : BitVec 32) (ks win : List (BitVec 
         (win.tail ++ [ssig1 (win[14]'(by omega)) + win[9]'(by omega) +
                       ssig0 (win[1]'(by omega)) + win[0]'(by omega)])
         (round s ki (win[0]'(by omega))) := by
-  have heq : win = (List.finRange 16).map (fun i => win[i.val]'(by omega)) :=
-    List.ext_getElem (by simp [hwin]) (by intro i hi _; simp)
+  have heq := block_eq_map win hwin
   have htail := congrArg List.tail heq
   exact (congrArg (fun l => compressLoop (ki :: ks) l s) heq).trans (by
     simp only [List.finRange, List.tail] at htail ⊢
@@ -156,32 +151,29 @@ private theorem compressLoop_eq_foldl :
   | [], _ :: _, _, _, hlen, _, _, _ => by simp at hlen
   | _ :: _, [], _, _, hlen, _, _, _ => by simp at hlen
   | ki :: ks', wi :: ws', win, s, hlen, hwin, htake, hsched => by
+    have hcons : (wi :: ws').length = ws'.length + 1 := rfl
     have hidx (j : Nat) (hj : j < min 16 (ws'.length + 1)) :
-        win[j]'(by omega) = (wi :: ws')[j]'(by simp; omega) := by
-      have h' := congrArg (fun l => l[j]?) htake
-      simp only [List.getElem?_take_of_lt (by simp; omega : j < min 16 (wi :: ws').length),
-        List.getElem?_take_of_lt (by omega : j < 16),
-        List.getElem?_eq_getElem (by omega : j < win.length),
-        List.getElem?_eq_getElem (by simp; omega : j < (wi :: ws').length)] at h'
-      exact Option.some.inj h'
+        win[j]'(by omega) = (wi :: ws')[j]'(by omega) := by
+      have heq := congrArg (fun l => l[j]?) htake
+      simp (disch := omega) only [List.getElem?_take_of_lt, List.getElem?_eq_getElem] at heq
+      exact Option.some.inj heq
     rw [compressLoop_cons_len16 ki ks' win s hwin, hidx 0 (by omega), List.zip_cons_cons, List.foldl_cons]
     apply compressLoop_eq_foldl ks' ws' _ (round s ki wi) (by simpa using hlen) (by simp [hwin])
     · apply List.ext_getElem (by simp [hwin])
       intro i hi1 _
       simp only [List.getElem_take]
-      have hi_lt : i < min 16 ws'.length := by simp [hwin] at hi1; omega
+      have hi_lt : i < min 16 ws'.length := by simpa [hwin] using hi1
+      have htail_len : win.tail.length = 15 := by simp [hwin]
       if hi15 : i < 15 then
-        rw [List.getElem_append_left (by simp [hwin]; omega), List.getElem_tail, hidx (i + 1) (by omega)]
+        rw [List.getElem_append_left (by omega), List.getElem_tail, hidx (i + 1) (by omega)]
         rfl
       else
-        have hi_eq : i = 15 := by omega
-        have htail_len : win.tail.length = 15 := by simp [hwin]
-        subst hi_eq
+        obtain rfl : i = 15 := by omega
         simp only [List.getElem_append_right (by omega : win.tail.length ≤ 15),
           List.getElem_singleton, hidx 14 (by omega), hidx 9 (by omega), hidx 1 (by omega)]
-        exact (hsched 16 (by simp; omega) (Nat.le_refl 16)).symm
+        exact (hsched 16 (by omega) (Nat.le_refl 16)).symm
     · intro t ht h16
-      have h := hsched (t + 1) (by simp; omega) (by omega)
+      have h := hsched (t + 1) (by omega) (by omega)
       simp only [List.getElem_cons_succ, show t + 1 - 2 = t - 2 + 1 by omega,
         show t + 1 - 7 = t - 7 + 1 by omega, show t + 1 - 15 = t - 15 + 1 by omega,
         show t + 1 - 16 = t - 16 + 1 by omega] at h
@@ -198,7 +190,7 @@ theorem compress_eq_schedule_fold (state : Hash256) (words : List (BitVec 32))
   · rw [expandSchedule_length words h, Nat.min_eq_left (by omega),
         List.take_of_length_le (by omega), expandSchedule]
     exact (expandScheduleAux_take 48 words h).symm
-  · rw [expandSchedule]; exact expandScheduleAux_isSchedule 48 words h
+  · exact expandScheduleAux_isSchedule 48 words h
 
 /-- Decode big-endian bytes into 32-bit words, four bytes at a time. -/
 def bytesToWords : List (BitVec 8) → List (BitVec 32)
@@ -207,11 +199,12 @@ def bytesToWords : List (BitVec 8) → List (BitVec 32)
 
 theorem bytesToWords_length : ∀ bs : List (BitVec 8), (bytesToWords bs).length = bs.length / 4
   | _ :: _ :: _ :: _ :: rest => by
-      simp only [bytesToWords, List.length_cons, bytesToWords_length rest]; omega
+      simp only [bytesToWords, List.length_cons, bytesToWords_length rest]
+      omega
   | [] | [_] | [_, _] | [_, _, _] => by simp [bytesToWords]
 
-/-- Compress one 64-byte block into `state`.
-Caller must provide `block.length = 64`; other lengths are unspecified total defaults. -/
+/-- Absorb one block into `state`.
+The result is specified only when `block.length = 64`. -/
 def compressBytes (state : Hash256) (block : List (BitVec 8)) : Hash256 :=
   compress state (bytesToWords block)
 
@@ -226,7 +219,7 @@ theorem compress2x32_eq_compressBytes (s l r : Hash256) :
   simp only [compress2x32, compressBytes, Hash256.toBytes, Hash256.wordToBytes, List.cons_append,
     List.nil_append, bytesToWords, Hash256.wordToBytes_roundtrip]
 
-/-- Compress `[0; 32] || right` (`compress_half` in Rust). -/
+/-- Compress 32 zero bytes followed by `right` (`compress_half` in Rust). -/
 def compressHalf (iv right : Hash256) : Hash256 := compress2x32 iv .zero right
 
 theorem compressHalf_eq_compressBytes (s r : Hash256) :
@@ -234,7 +227,7 @@ theorem compressHalf_eq_compressBytes (s r : Hash256) :
   have hzero : Hash256.zero.toBytes = List.replicate 32 0#8 := by decide +kernel
   rw [compressHalf, compress2x32_eq_compressBytes, hzero]
 
-/-- Compress `[0; 24] || be64(weight) || right` (`compress_weight_then_32` in Rust). -/
+/-- Compress 24 zero bytes followed by `be64(weight) || right` (`compress_weight_then_32` in Rust). -/
 def compressWeightThen32 (iv : Hash256) (weight : BitVec 64) (right : Hash256) : Hash256 :=
   compress2x32 iv
     ⟨0#32, 0#32, 0#32, 0#32, 0#32, 0#32, weight.extractLsb' 32 32, weight.extractLsb' 0 32⟩ right
@@ -251,23 +244,25 @@ theorem compressWeightThen32_eq_compressBytes (s : Hash256) (weight : BitVec 64)
   congr 2
   have h (a b : Nat) (hb : b + 8 ≤ 32) :
       (weight.extractLsb' a 32).extractLsb' b 8 = weight.extractLsb' (a + b) 8 := by
-    apply BitVec.eq_of_getLsbD_eq; intro i hi
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
     simp only [BitVec.getLsbD_extractLsb', decide_eq_true hi, Bool.true_and,
       decide_eq_true (by omega : b + i < 32)]
-    congr 1; omega
-  simp only [Hash256.toBytes, Hash256.wordToBytes, u64ToBeBytes, List.replicate, List.cons_append,
-    List.nil_append, h 32 24 (by omega), h 32 16 (by omega), h 32 8 (by omega), h 32 0 (by omega),
-    h 0 24 (by omega), h 0 16 (by omega), h 0 8 (by omega), h 0 0 (by omega)]
+    congr 1
+    omega
+  simp (disch := decide) only [Hash256.toBytes, Hash256.wordToBytes, u64ToBeBytes,
+    List.replicate, List.cons_append, List.nil_append, h]
   rfl
 
-/-- FIPS 180-4 §5.1.1 padding: `0x80`, zero-pad to `≡ 56 (mod 64)`, then 64-bit BE bit length. -/
+/-- Append `0x80`, pad with zeros to 56 bytes modulo 64, then append the 64-bit big-endian bit length (FIPS 180-4 §5.1.1). -/
 def padding (len : Nat) : List (BitVec 8) :=
   [0x80#8] ++ List.replicate ((119 - len % 64) % 64) 0#8 ++ u64ToBeBytes (BitVec.ofNat 64 (len * 8))
 
 def padMessage (msg : List (BitVec 8)) : List (BitVec 8) := msg ++ padding msg.length
 
 theorem padMessage_length_mod (msg : List (BitVec 8)) : (padMessage msg).length % 64 = 0 := by
-  simp [padMessage, padding, u64ToBeBytes]; omega
+  simp [padMessage, padding, u64ToBeBytes]
+  omega
 
 /-- Iteratively absorb 16-word (512-bit) blocks into `state`. -/
 def compressWords (state : Hash256) : List (BitVec 32) → Hash256
@@ -297,15 +292,13 @@ theorem absorb_block (s : Hash256) (b rest : List (BitVec 8))
   rw [hwords b (by omega)]
   have h : (bytesToWords b).length = 16 := by rw [bytesToWords_length, hb]
   generalize bytesToWords b = ws at h ⊢
-  have he : ws = (List.finRange 16).map (fun i => ws[i.val]'(by omega)) :=
-    List.ext_getElem (by simp [h]) (by intro i hi _; simp)
-  rw [he]
+  rw [block_eq_map ws h]
   rfl
 
 /-- Full FIPS 180-4 SHA-256 hash of an arbitrary byte list. -/
 def hashBytes (msg : List (BitVec 8)) : Hash256 := compressWords iv (bytesToWords (padMessage msg))
 
-/-- BIP-340 tagged-hash midstate: `compress2x32 iv (hashBytes tag) (hashBytes tag)`. -/
+/-- Compute the BIP-340 midstate by compressing two copies of the tag hash. -/
 def tagBytes (tag : List (BitVec 8)) : Hash256 :=
   let h := hashBytes tag
   compress2x32 iv h h

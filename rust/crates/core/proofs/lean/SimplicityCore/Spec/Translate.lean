@@ -11,12 +11,9 @@ namespace BitMachine
 
 /-! ### Value encoding and decoding on Bit Machine cells -/
 
-/-- Bit Machine cell encoding of a Simplicity semantic value (matching Coq
-`Translate.encode` and `rust-simplicity` `Value::iter_padded`):
-- `unit` encodes as `[]`;
-- `sum A B` emits tag `some false` / `some true`, `padL`/`padR` undefined cells
-  (`none`), and the encoded payload;
-- `prod A B` concatenates the encodings of its components. -/
+/-- Encode a value in a frame of exactly its type's bit width.
+Unit uses no cells and products concatenate their components.
+A sum stores its tag, enough undefined cells to align the branches, then the payload. -/
 def encode : {A : Ty} → A.Sem → List Cell
   | .unit, () => []
   | .sum A B, .inl a => some false :: List.replicate (Ty.padL A B) none ++ encode a
@@ -38,8 +35,7 @@ theorem encode_length : ∀ {A : Ty} (a : A.Sem), (encode a).length = A.bitSize
   | .prod _ _, (a, b) => by
       simp only [encode, Ty.bitSize, List.length_append, encode_length a, encode_length b]
 
-/-- Prefix parser decoding a Simplicity value of type `A` from the front of a
-cell list, ignoring padding cells inside sum variants. -/
+/-- Parse one value from the front of the frame, skipping the padding after each sum tag. -/
 def decodePrefix : (A : Ty) → List Cell → Option (A.Sem × List Cell)
   | .unit, cs => some ((), cs)
   | .sum A B, some false :: rest =>
@@ -63,36 +59,19 @@ def decode (A : Ty) (cs : List Cell) : Option A.Sem :=
   | some (a, []) => some a
   | _ => none
 
+private theorem drop_padding (n : Nat) (rest : List Cell) :
+    (List.replicate n none ++ rest).drop n = rest := by
+  simpa only [List.length_replicate] using
+    List.drop_left (l₁ := List.replicate n (none : Cell)) (l₂ := rest)
+
 theorem decodePrefix_encode_append :
     ∀ {A : Ty} (a : A.Sem) (rest : List Cell),
       decodePrefix A (encode a ++ rest) = some (a, rest)
   | .unit, (), _ => rfl
-  | .sum A B, .inl a, rest => by
-      simp only [encode, List.cons_append, List.append_assoc, decodePrefix]
-      split
-      · have hdrop :
-            (List.replicate (Ty.padL A B) none ++ (encode a ++ rest)).drop (Ty.padL A B) =
-              encode a ++ rest := by
-          simpa only [List.length_replicate] using
-            List.drop_left (l₁ := List.replicate (Ty.padL A B) (none : Cell))
-              (l₂ := encode a ++ rest)
-        rw [hdrop, decodePrefix_encode_append a rest]
-        rfl
-      · simp only [List.length_append, List.length_replicate] at *
-        omega
-  | .sum A B, .inr b, rest => by
-      simp only [encode, List.cons_append, List.append_assoc, decodePrefix]
-      split
-      · have hdrop :
-            (List.replicate (Ty.padR A B) none ++ (encode b ++ rest)).drop (Ty.padR A B) =
-              encode b ++ rest := by
-          simpa only [List.length_replicate] using
-            List.drop_left (l₁ := List.replicate (Ty.padR A B) (none : Cell))
-              (l₂ := encode b ++ rest)
-        rw [hdrop, decodePrefix_encode_append b rest]
-        rfl
-      · simp only [List.length_append, List.length_replicate] at *
-        omega
+  | .sum _ _, .inl a, rest | .sum _ _, .inr a, rest => by
+      simp only [encode, List.cons_append, List.append_assoc, decodePrefix, List.length_append,
+        List.length_replicate, Nat.le_add_right, ↓reduceIte, drop_padding,
+        decodePrefix_encode_append a rest, Option.map_some]
   | .prod _ _, (a, b), rest => by
       simp only [encode, List.append_assoc, decodePrefix,
         decodePrefix_encode_append a (encode b ++ rest), Option.bind_some,
@@ -109,61 +88,27 @@ theorem decodePrefix_length :
   | .unit, _, (), _, h => by
       cases h
       simp only [Ty.bitSize, Nat.zero_add]
-  | .sum A B, cs, _, _, h => by
-      cases cs with
-      | nil => simp only [decodePrefix, reduceCtorEq] at h
-      | cons c rest =>
-          cases c with
-          | none => simp only [decodePrefix, reduceCtorEq] at h
-          | some b =>
-              cases b with
-              | false =>
-                  simp only [decodePrefix] at h
-                  split at h
-                  · cases hd : decodePrefix A (rest.drop (Ty.padL A B)) with
-                    | none => simp only [hd, Option.map_none, reduceCtorEq] at h
-                    | some p =>
-                        rcases p with ⟨a, tail'⟩
-                        simp only [hd, Option.map_some] at h
-                        cases h
-                        have hlen := decodePrefix_length hd
-                        have hpad := Ty.padL_bitSize A B
-                        simp only [List.length_drop] at hlen
-                        simp only [List.length_cons]
-                        omega
-                  · cases h
-              | true =>
-                  simp only [decodePrefix] at h
-                  split at h
-                  · cases hd : decodePrefix B (rest.drop (Ty.padR A B)) with
-                    | none => simp only [hd, Option.map_none, reduceCtorEq] at h
-                    | some p =>
-                        rcases p with ⟨b', tail'⟩
-                        simp only [hd, Option.map_some] at h
-                        cases h
-                        have hlen := decodePrefix_length hd
-                        have hpad := Ty.padR_bitSize A B
-                        simp only [List.length_drop] at hlen
-                        simp only [List.length_cons]
-                        omega
-                  · cases h
+  | .sum _ _, [], _, _, h | .sum _ _, none :: _, _, _, h => by
+      simp [decodePrefix] at h
+  | .sum A B, some tag :: rest, _, _, h => by
+      have left := Ty.padL_bitSize A B
+      have right := Ty.padR_bitSize A B
+      cases tag <;> simp only [decodePrefix] at h
+      all_goals
+        split at h
+        · obtain ⟨⟨_, _⟩, hd, heq⟩ := Option.map_eq_some_iff.mp h
+          cases heq
+          have len := decodePrefix_length hd
+          rw [List.length_drop] at len
+          simp only [List.length_cons]
+          omega
+        · cases h
   | .prod A B, cs, _, _, h => by
-      simp only [decodePrefix] at h
-      cases ha : decodePrefix A cs with
-      | none => simp only [ha, Option.bind_none, reduceCtorEq] at h
-      | some p =>
-          rcases p with ⟨a, rest⟩
-          simp only [ha, Option.bind_some] at h
-          cases hb : decodePrefix B rest with
-          | none => simp only [hb, Option.map_none, reduceCtorEq] at h
-          | some q =>
-              rcases q with ⟨b, tail'⟩
-              simp only [hb, Option.map_some] at h
-              cases h
-              have hla := decodePrefix_length ha
-              have hlb := decodePrefix_length hb
-              simp only [Ty.bitSize]
-              omega
+      rw [decodePrefix] at h
+      obtain ⟨⟨a, rest⟩, ha, hb⟩ := Option.bind_eq_some_iff.mp h
+      obtain ⟨⟨b, tail⟩, hb, heq⟩ := Option.map_eq_some_iff.mp hb
+      cases heq
+      rw [decodePrefix_length ha, decodePrefix_length hb, Ty.bitSize, Nat.add_assoc]
 
 theorem decode_length {A : Ty} {cs : List Cell} {a : A.Sem} (h : decode A cs = some a) :
     cs.length = A.bitSize := by
@@ -182,8 +127,7 @@ theorem encode_word_length (n : Nat) (w : BitVec (2 ^ n)) :
     (encode ((Ty.wordEquiv n).invFun w)).length = 2 ^ n := by
   rw [encode_length, Ty.word_bitSize]
 
-/-- Word types contain no sum padding, so their Bit Machine cell encoding agrees
-with `Merkle.compactBits` wrapped in `some`. -/
+/-- Words have no padding, so every cell holds a bit of `Merkle.compactBits`. -/
 theorem encode_word_eq_compactBits :
     ∀ (n : Nat) (x : (Ty.word n).Sem), encode x = (Merkle.compactBits x).map some
   | 0, .inl () => rfl
@@ -192,8 +136,7 @@ theorem encode_word_eq_compactBits :
       simp only [Ty.word, encode, Merkle.compactBits, List.map_append,
         encode_word_eq_compactBits n hi, encode_word_eq_compactBits n lo]
 
-/-- `encode ((Ty.wordEquiv n).invFun w)` emits the `2^n` bits of `w` in strictly
-MSB-first order: cell index `i` holds `some (w.getLsbD (2 ^ n - 1 - i))`. -/
+/-- The cell at index `i` holds `some (w.getLsbD (2 ^ n - 1 - i))`, starting with the most significant bit. -/
 theorem encode_wordEquiv_bit :
     ∀ (n : Nat) (w : BitVec (2 ^ n)) (i : Nat) (hi : i < 2 ^ n),
       (encode ((Ty.wordEquiv n).invFun w))[i]'(by rwa [encode_word_length]) =
@@ -243,13 +186,10 @@ theorem encode_word5_deadbeef :
 
 /-! ### Full 16-combinator translation to the Bit Machine -/
 
-/-- Translate any typed Simplicity `Term` (all 16 combinators) to a Bit Machine
-`Program`, matching Coq `Translate.v` on Core combinators and
-`rust-simplicity/src/bit_machine/mod.rs` on `assertl`, `assertr`, `fail`,
-`witness`, `disconnect`, `word`, and `jet`. -/
+/-- Compile all 16 combinators, extending the core translation in Coq's `Translate.v`. -/
 def translate {J : Ty → Ty → Type} {Env : Type} (js : JetSem J Env) (env : Env) :
     {A B : Ty} → Term J A B → Program
-  -- Core (9)
+  -- The nine core combinators.
   | A, _, .iden => .copy A.bitSize
   | _, _, .comp (B := B) s t =>
       .newFrame B.bitSize
@@ -271,13 +211,13 @@ def translate {J : Ty → Ty → Type} {Env : Type} (js : JetSem J Env) (env : E
       translate js env t
   | .prod A _, _, .drop t =>
       bump A.bitSize (translate js env t)
-  -- Assertion (3)
+  -- Assertions and failure.
   | .prod (.sum A B) _, _, .assertl s _ =>
       .branch (bump (1 + Ty.padL A B) (translate js env s)) .abort
   | .prod (.sum A B) _, _, .assertr _ t =>
       .branch .abort (bump (1 + Ty.padR A B) (translate js env t))
   | _, _, .fail _ _ => .abort
-  -- Witness (1), Delegation (1), Constant Word (1), Jet (1)
+  -- Witnesses, delegation, constant words and jets.
   | _, _, .witness b => .writeCells (encode b)
   | A, .prod B _, .disconnect (C := C) s t =>
       let cmrCells := encode ((Ty.wordEquiv 8).invFun (Merkle.cmr js.toJetRoot t).toBitVec)
@@ -307,8 +247,7 @@ def translate {J : Ty → Ty → Type} {Env : Type} (js : JetSem J Env) (env : E
 def localBegin {A : Ty} (B : Ty) (a : A.Sem) : LocalState :=
   ⟨encode a, newWriteFrame B.bitSize⟩
 
-/-- Focused final local state after evaluating a term `A ⊢ B` on input `a` to
-output `b`. -/
+/-- Focused final local state after evaluating a term `A ⊢ B` on input `a` to output `b`. -/
 def localEnd {A B : Ty} (a : A.Sem) (b : B.Sem) : LocalState :=
   ⟨encode a, fullWriteFrame (encode b)⟩
 
@@ -379,8 +318,7 @@ private theorem Computes.bump (hp : Computes p a r) (xs : List Cell) (ctx : Cont
         bump_correct (l := xs) (ctx₀ := fillContext ctx (localBegin B a))
           (ctx₁ := fillContext ctx (localEnd a b)) run
 
-/-- A case and its corresponding assertion execute the same live branch.
-Neither rule needs a hypothesis about the other branch. -/
+/-- A case and its corresponding assertion execute the same live branch regardless of the other branch. -/
 private theorem Computes.left {c : C.Sem} {result : Option D.Sem}
     (hp : Computes p (A := .prod A C) (a, c) (B := D) result)
     (B : Ty) (q : Program) :
@@ -428,8 +366,7 @@ private def saveInput (ctx : Context) (a : A.Sem) : Context :=
       ctx.inactiveReadFrames
     activeReadFrame := setFrame [] }
 
-/-- Expose only sequencing, leaving each instruction opaque. In particular, an
-abort skips the entire remaining instruction sequence. -/
+/-- Unfold sequencing alone so an abort skips the rest of the program. -/
 private theorem exec_seq (p q : Program) (s : RunState) :
     exec (p ;;; q) s =
       match exec p s with
@@ -437,8 +374,8 @@ private theorem exec_seq (p q : Program) (s : RunState) :
       | .aborted => .aborted
       | .crashed => .crashed := rfl
 
-/-- Run the first child in a temporary write frame. Moving the completed frame
-makes its output the next input and restores the outer write frame. -/
+/-- Run the first child in a temporary write frame.
+Moving that frame supplies the next input and restores the outer write frame. -/
 private theorem Computes.frame (hp : Computes p a r) (C : Ty) (ctx : Context) :
     exec (.newFrame B.bitSize ;;; p ;;; .moveFrame) (fillContext ctx (localBegin C a)) =
       match (generalizing := false) r with
@@ -458,7 +395,7 @@ private theorem Computes.frame (hp : Computes p a r) (C : Ty) (ctx : Context) :
       simp only [exec, tmp, initial, saveInput, fillContext, localBegin, localEnd, setFrame,
         newWriteFrame, fullWriteFrame, List.append_nil, List.reverse_reverse, Nat.add_zero]
 
-/-- A completed child no longer needs its input. Dropping the frame keeps its output. -/
+/-- Drop the completed child's input frame while retaining its output. -/
 private theorem restore_input (ctx : Context) (a : A.Sem) (b : B.Sem) (c : C.Sem) :
     exec .dropFrame (fillContext (saveInput ctx a) (localEnd b c)) =
       .running (fillContext ctx (localEnd a c)) := rfl
@@ -481,9 +418,8 @@ private theorem Computes.comp {f : B.Sem → Option C.Sem}
 private def delegateCtx (ctx : Context) (b : B.Sem) : Context :=
   fillReadFrame (fillContext ctx ⟨[], fullWriteFrame (encode b)⟩) ⟨(encode b).reverse, []⟩
 
-/-- The first child of `disconnect` returns a pair. Copy the first component
-to the output and advance to the second. The read frame will be discarded,
-so the cursor need not move back. -/
+/-- Copy the first component of the pair returned by `disconnect`'s left child and advance to the second.
+The cursor need not move back because the frame will be discarded. -/
 private theorem copy_fwd (b : B.Sem) (c : C.Sem) (D : Ty) (ctx : Context) :
     exec (.copy B.bitSize ;;; .fwd B.bitSize)
         (fillContext ctx (localBegin (A := .prod B C) (.prod B D) (b, c))) =
@@ -536,10 +472,8 @@ end
 
 /-! ### Translation soundness theorems -/
 
-/-- **Bit Machine Translation Soundness (all 16 combinators)**:
-executing `translate js env t` from any framed initial state `fillContext ctx (localBegin B a)`
-reaches `.running (fillContext ctx (localEnd a b))` when `eval js env t a = some b`,
-and reaches `.aborted` when `eval js env t a = none`. -/
+/-- Translation preserves evaluation in every framing context.
+Success leaves the input intact and writes the result, while failure aborts the machine. -/
 theorem translate_correct {J : Ty → Ty → Type} {Env : Type} (js : JetSem J Env) (env : Env) :
     {A B : Ty} → (t : Term J A B) → (a : A.Sem) → (ctx : Context) →
       exec (translate js env t) (fillContext ctx (localBegin B a)) =
@@ -592,23 +526,21 @@ theorem translate_correct {J : Ty → Ty → Type} {Env : Type} (js : JetSem J E
           apply callJet_correct (encode a) (encode b)
           simp only [decode_encode, hsem]
 
-/-- Corollary: well-typed translated Simplicity programs never crash the Bit Machine. -/
+/-- Translated terms never crash when started in a well-typed context. -/
 theorem translate_never_crashes {J : Ty → Ty → Type} {Env : Type} (js : JetSem J Env) (env : Env)
     {A B : Ty} (t : Term J A B) (a : A.Sem) (ctx : Context) :
     exec (translate js env t) (fillContext ctx (localBegin B a)) ≠ .crashed := by
   rw [translate_correct]
   cases eval js env t a <;> simp
 
-/-- Corollary: on Core Simplicity terms, translated Bit Machine execution always
-terminates in `.running` with `t.evalCore h a` written to the active write frame. -/
+/-- For a core term the machine always returns the value computed by `Term.evalCore`. -/
 theorem translate_core_correct {J : Ty → Ty → Type} {Env : Type} (js : JetSem J Env) (env : Env)
     {A B : Ty} (t : Term J A B) (h : t.IsCore) (a : A.Sem) (ctx : Context) :
     exec (translate js env t) (fillContext ctx (localBegin B a)) =
       .running (fillContext ctx (localEnd a (t.evalCore h a))) := by
   rw [translate_correct, eval_core_eq js env t h a]
 
-/-- Top-level Simplicity program (`1 ⊢ 1`) correctness starting from the minimal
-empty Bit Machine state `emptyCtx`. -/
+/-- A closed program of type `1 ⊢ 1` runs from the empty context. -/
 theorem translate_program_correct {J : Ty → Ty → Type} {Env : Type} (js : JetSem J Env) (env : Env)
     (t : Term J .unit .unit) :
     exec (translate js env t) emptyCtx =

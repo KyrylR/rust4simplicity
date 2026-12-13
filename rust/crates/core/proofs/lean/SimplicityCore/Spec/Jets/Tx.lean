@@ -1,6 +1,7 @@
-/- Transaction commitments use wire-order hashes and big-endian integers.
-The Taproot parameters are SHA-256 midstates after the doubled tag digest. -/
 import SimplicityCore.Spec.Jets.Core
+
+/-! Transaction commitments use wire-order hashes and big-endian integers.
+Taproot starts from a SHA-256 midstate after two copies of the tag digest. -/
 
 namespace Simplicity.Tx
 
@@ -48,10 +49,13 @@ def annexHash (x : ctx8Ty.Sem) (h : Option Hash256) := extend x (optBytes h)
 def outpointHash (x : ctx8Ty.Sem) (h : Hash256) (n : BitVec 32) :=
   extend x (outpointBytes h n)
 
-def pair (a b : Hash256) := ctx8Finalize ⟨SHA256.compress2x32 SHA256.iv a b, [], 64⟩
+private def pairState (a b : Hash256) : Ctx8State :=
+  ⟨SHA256.compress2x32 SHA256.iv a b, [], 64⟩
+
+def pair (a b : Hash256) := ctx8Finalize (pairState a b)
 
 def triple (a b c : Hash256) :=
-  ctx8Finalize (ctx8AppendBytes ⟨SHA256.compress2x32 SHA256.iv a b, [], 64⟩ c.toBytes)
+  ctx8Finalize (ctx8AppendBytes (pairState a b) c.toBytes)
 
 def taggedHash (tag a b : Hash256) :=
   ctx8Finalize ⟨SHA256.compress2x32 tag a b, [], 128⟩
@@ -77,8 +81,8 @@ def lexLess : Bytes → Bytes → Bool
 def buildTapbranch (tag a b : Hash256) :=
   if lexLess a.toBytes b.toBytes then taggedHash tag a b else taggedHash tag b a
 
-/-- X-only public key tweak. Reject noncanonical coordinates, noncanonical
-scalars, failed even lifts and the point at infinity. -/
+/-- Tweak an x-only public key.
+Reject noncanonical inputs, failed even lifts and the point at infinity. -/
 def tweakAdd (key tweak : Hash256) : Option Hash256 := do
   let x := key.toBitVec.toNat
   let t := tweak.toBitVec.toNat
@@ -90,10 +94,10 @@ def tweakAdd (key tweak : Hash256) : Option Hash256 := do
 def buildTaptweak (tag key root : Hash256) := tweakAdd key (taggedHash tag key root)
 
 def txLockHeight (lock : BitVec 32) (isFinal : Bool) : BitVec 32 :=
-  if !isFinal && lock < 500000000 then lock else 0
+  if !isFinal && lock < 500_000_000 then lock else 0
 
 def txLockTime (lock : BitVec 32) (isFinal : Bool) : BitVec 32 :=
-  if !isFinal && lock ≥ 500000000 then lock else 0
+  if !isFinal && lock ≥ 500_000_000 then lock else 0
 
 def checkLock (x limit : BitVec 32) : Option Unit := if x ≤ limit then some () else none
 def checkLockHeight (x lock : BitVec 32) (isFinal : Bool) := checkLock x (txLockHeight lock isFinal)

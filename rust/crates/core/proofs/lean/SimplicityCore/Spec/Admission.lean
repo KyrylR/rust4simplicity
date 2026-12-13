@@ -4,10 +4,9 @@ namespace Simplicity.Admission
 
 open StaticAnalysis
 
-/-- Two-component consensus tail-call space recurrence: `off` (input frame kept)
-and `on` (input frame popped by tail call), matching libsimplicity's `eval.c`.
-For the Appendix C core tail-call translation and space-bound proofs (Theorems
-C.1–C.2) and their agreement with `fold`/`totals`, see `Spec/Paper/`. -/
+/-- The consensus recurrence tracks two modes from `eval.c`.
+`off` retains the input frame and `on` discards it on a tail call.
+Appendix C relates the core translation to `fold` and `totals`. -/
 structure Extra where
   off : Nat
   on : Nat
@@ -29,14 +28,14 @@ def sat (a b : Nat) := clip (a + b)
 def wrap (a b : Nat) := (a + b) % 2^32
 def round (width bits : Nat) := (width + bits - 1) / bits
 
-def hidden : Bounds := ⟨⟨0,0⟩, ⟨0,0⟩, ⟨0,0⟩, 0⟩
+def hidden : Bounds := ⟨⟨0, 0⟩, ⟨0, 0⟩, ⟨0, 0⟩, 0⟩
 def peak (l r : Extra) : Extra := ⟨max l.off r.off, max l.on r.on⟩
 
 inductive Shape where
   | pair | comp | disconnect | other
 
-/-- Round each frame independently before the UWORD fold. Only the
-unsigned word counts wrap. Cell and frame counts saturate. -/
+/-- Cell and frame counts saturate, while unsigned word counts wrap.
+Round each frame separately before adding its word count. -/
 def space (add : Nat → Nat → Nat) (op : Shape) (l r : Extra) (x y : Nat) : Extra :=
   match op with
   | .pair => ⟨r.off, max (max l.off l.on) r.on⟩
@@ -45,12 +44,12 @@ def space (add : Nat → Nat → Nat) (op : Shape) (l r : Extra) (x y : Nat) : E
   | .other => peak l r
 
 def combine (bits : Nat) (op : Shape) (l r : Bounds) (x y b : Nat) : Bounds :=
-  let q := max (sat l.frames.on 1) r.frames.on
+  let tailFrames := max (sat l.frames.on 1) r.frames.on
   let sum := sat l.cost r.cost
   let (frames, base) : Extra × Nat := match op with
     | .pair => (⟨max l.frames.off r.frames.off, max l.frames.off r.frames.on⟩, sum)
-    | .comp => (⟨sat (max l.frames.off r.frames.on) 1, q⟩, sat sum y)
-    | .disconnect => (⟨sat q 1, q⟩, sat (sat (sat (sat sum x) x) y) b)
+    | .comp => (⟨sat (max l.frames.off r.frames.on) 1, tailFrames⟩, sat sum y)
+    | .disconnect => (⟨sat tailFrames 1, tailFrames⟩, sat (sat (sat (sat sum x) x) y) b)
     | .other => (peak l.frames r.frames, max l.cost r.cost)
   ⟨space sat op l.cells r.cells x y,
    space wrap op l.uwords r.uwords (round x bits) (round y bits),
@@ -63,8 +62,8 @@ def totals (bits src tgt : Nat) (root : Bounds) : Totals :=
 
 variable {J : Ty → Ty → Type}
 
-/-- The live arena unfolds shared edges once per occurrence. Fail is
-excluded by Redeem decoding and has no executable row. -/
+/-- Unfold each shared edge once per occurrence.
+Redeem decoding excludes `fail`, so it contributes no executable row. -/
 def fold (bits : Nat) (jc : JetCost J) : {A B : Ty} → Term J A B → Bounds
   | A, _, .iden => combine bits .other { hidden with cost := A.bitSize } hidden 0 0 0
   | _, _, .unit => combine bits .other hidden hidden 0 0 0
@@ -96,6 +95,7 @@ inductive Rejection where
 
 def milliweight (wu : Nat) := 1000 * min wu 4000050
 
+/-- Report the first failed check in consensus order, with an exclusive lower cost bound. -/
 def check (total : Totals) (minimum budget : Nat) : Option Rejection :=
   if total.cells > 5242880 then some .execMemory
   else if total.cost > milliweight budget then some .execBudget

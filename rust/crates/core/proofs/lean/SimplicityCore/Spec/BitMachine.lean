@@ -4,13 +4,11 @@ namespace BitMachine
 
 /-! ### Cells, frames, and machine states -/
 
-/-- A single cell on a Bit Machine frame: `some b` is a defined bit and `none`
-is an uninitialized (padding/skipped) cell. -/
+/-- A cell holds a bit or `none` for skipped or unwritten data. -/
 abbrev Cell := Option Bool
 
-/-- Append-only write frame: `writeData` holds cells already written before the
-cursor in reverse order, and `writeEmpty` is the number of remaining empty cells
-after the cursor (matching Coq `BitMachine.WriteFrame`). -/
+/-- A write frame grows from left to right.
+`writeData` stores the written prefix in reverse order and `writeEmpty` counts the cells still free. -/
 structure WriteFrame where
   writeData : List Cell
   writeEmpty : Nat
@@ -25,17 +23,15 @@ def writeSize (wf : WriteFrame) : Nat :=
 @[simp]
 def newWriteFrame (n : Nat) : WriteFrame := ⟨[], n⟩
 
-/-- Completely filled write frame storing `l` in forward order (reversed
-internally to match the zipper convention). -/
+/-- Build a full frame from cells in forward order. -/
 @[simp]
 def fullWriteFrame (l : List Cell) : WriteFrame := ⟨l.reverse, 0⟩
 
 theorem fullWriteFrame_size (l : List Cell) : writeSize (fullWriteFrame l) = l.length := by
   simp only [writeSize, fullWriteFrame, List.length_reverse, Nat.add_zero]
 
-/-- Zipper read frame: `prevData` holds cells before the cursor in reverse
-order, and `nextData` holds cells from the cursor onward in forward order
-(matching Coq `BitMachine.ReadFrame`). -/
+/-- A read frame splits at the cursor.
+`prevData` stores the prefix in reverse order and `nextData` starts at the cursor. -/
 structure ReadFrame where
   prevData : List Cell
   nextData : List Cell
@@ -53,8 +49,7 @@ def setFrame (l : List Cell) : ReadFrame := ⟨[], l⟩
 theorem setFrame_size (l : List Cell) : readSize (setFrame l) = l.length := by
   simp only [readSize, setFrame, List.length_nil, Nat.zero_add]
 
-/-- Full running state of the Bit Machine with non-empty read and write frame
-stacks (matching Coq `BitMachine.RunState`). -/
+/-- Each stack has an active frame and zero or more saved frames. -/
 structure RunState where
   inactiveReadFrames : List ReadFrame
   activeReadFrame : ReadFrame
@@ -75,13 +70,11 @@ def runStateCells (s : RunState) : Nat :=
   writeSize s.activeWriteFrame +
   natSum (s.inactiveWriteFrames.map writeSize)
 
-/-- Total number of live frames across both stacks (at least 2 for the active
-read and write frames). -/
+/-- Both active frames count toward the total number of live frames. -/
 def runStateFrames (s : RunState) : Nat :=
   s.inactiveReadFrames.length + 1 + 1 + s.inactiveWriteFrames.length
 
-/-- Frame-size shape of a `RunState`, abstracting away cell contents and cursor
-positions (matching Coq `BitMachine.RunStateShape`). -/
+/-- The shape records frame sizes in stack order, ignoring contents and cursor positions. -/
 structure RunStateShape where
   inactiveReadFrameSizes : List Nat
   activeReadFrameSize : Nat
@@ -99,36 +92,30 @@ def runStateShape (s : RunState) : RunStateShape where
 theorem runStateCells_of_shape_eq {s₁ s₂ : RunState}
     (h : runStateShape s₁ = runStateShape s₂) :
     runStateCells s₁ = runStateCells s₂ := by
-  have h1 := congrArg RunStateShape.inactiveReadFrameSizes h
-  have h2 := congrArg RunStateShape.activeReadFrameSize h
-  have h3 := congrArg RunStateShape.activeWriteFrameSize h
-  have h4 := congrArg RunStateShape.inactiveWriteFrameSizes h
-  simp only [runStateShape] at h1 h2 h3 h4
-  simp only [runStateCells, h1, h2, h3, h4]
+  exact congrArg (fun shape : RunStateShape =>
+    natSum shape.inactiveReadFrameSizes + shape.activeReadFrameSize +
+    shape.activeWriteFrameSize + natSum shape.inactiveWriteFrameSizes) h
 
 theorem runStateFrames_of_shape_eq {s₁ s₂ : RunState}
     (h : runStateShape s₁ = runStateShape s₂) :
     runStateFrames s₁ = runStateFrames s₂ := by
-  have h1 := congrArg (List.length ∘ RunStateShape.inactiveReadFrameSizes) h
-  have h4 := congrArg (List.length ∘ RunStateShape.inactiveWriteFrameSizes) h
-  simp only [Function.comp, runStateShape, List.length_map] at h1 h4
-  simp only [runStateFrames, h1, h4]
+  simpa only [runStateShape, runStateFrames, List.length_map] using
+    congrArg (fun shape : RunStateShape =>
+      shape.inactiveReadFrameSizes.length + 1 + 1 + shape.inactiveWriteFrameSizes.length) h
 
-/-! ### Local state, framing contexts, and read-frame framing -/
+/-! ### Local states and framing contexts -/
 
 /-- Surrounding Bit Machine context outside the focused local slice. -/
 abbrev Context := RunState
 
-/-- Minimal initial context with empty active read and write frames and no
-inactive frames. -/
+/-- Minimal initial context with empty active read and write frames and no inactive frames. -/
 def emptyCtx : Context := ⟨[], setFrame [], newWriteFrame 0, []⟩
 
 theorem emptyCtx_cells : runStateCells emptyCtx = 0 := rfl
 
 theorem emptyCtx_frames : runStateFrames emptyCtx = 2 := rfl
 
-/-- Focused local slice of active read input and active write output (matching
-Coq `BitMachine.LocalState`). -/
+/-- The input and output cells visible to the current computation. -/
 structure LocalState where
   readLocalState : List Cell
   writeLocalState : WriteFrame
@@ -144,8 +131,7 @@ def fillContext (ctx : Context) (ls : LocalState) : RunState where
      ls.writeLocalState.writeEmpty + ctx.activeWriteFrame.writeEmpty⟩
   inactiveWriteFrames := ctx.inactiveWriteFrames
 
-/-- Monoidal composition of local states (`ls₂` focused inside relative context
-`ls₁`, matching Coq `BitMachine.appendLocalState`). -/
+/-- Focus `ls₂` inside the relative context `ls₁`. -/
 def appendLocalState (ls₁ ls₂ : LocalState) : LocalState where
   readLocalState := ls₂.readLocalState ++ ls₁.readLocalState
   writeLocalState :=
@@ -157,8 +143,7 @@ theorem context_action (ctx : Context) (ls₁ ls₂ : LocalState) :
     fillContext (fillContext ctx ls₁) ls₂ = fillContext ctx (appendLocalState ls₁ ls₂) := by
   simp only [fillContext, appendLocalState, List.append_assoc, Nat.add_assoc]
 
-/-- Embed a focused read-frame zipper fragment into a surrounding `Context`
-(matching Coq `BitMachine.fillReadFrame`). -/
+/-- Insert a read-frame fragment at the active cursor. -/
 def fillReadFrame (ctx : Context) (rf : ReadFrame) : RunState where
   inactiveReadFrames := ctx.inactiveReadFrames
   activeReadFrame :=
@@ -175,29 +160,24 @@ theorem fillContext_cells (ctx : Context) (ls : LocalState) :
 theorem fillContext_frames (ctx : Context) (ls : LocalState) :
     runStateFrames (fillContext ctx ls) = runStateFrames ctx := rfl
 
-/-! ### 3-valued execution outcome, instruction set, and semantics -/
+/-! ### Instructions and execution outcomes -/
 
 /-- Outcome of executing a Bit Machine program from a `RunState`. -/
 inductive Outcome where
   | running (s : RunState)
-  /-- Clean semantic abort (`fail`, pruned assertion branch, or failing jet). -/
+  /-- Failure, a pruned branch or a failing jet aborts the computation. -/
   | aborted
-  /-- Invalid or out-of-bounds machine state (unreachable for well-typed
-  translated Simplicity programs). -/
+  /-- A crash indicates an invalid state or an out-of-bounds access. -/
   | crashed
   deriving DecidableEq, Repr
 
-/-- Three-way result of a jet evaluator on raw input cells: `ok out` produces
-output cells, `abort` signals a semantic jet failure, and `crash` signals a
-malformed/ill-typed input encoding (impossible on well-typed runs). -/
+/-- A jet returns output cells, aborts on semantic failure, or crashes on malformed input. -/
 inductive JetResult where
   | ok (out : List Cell)
   | abort
   | crash
 
-/-- Bit Machine instruction tree covering Coq's core primitives plus
-`writeCells` (for `witness`, `word`, and `disconnect` CMR injection) and
-`callJet` (for jet execution). -/
+/-- The core instructions are extended with `writeCells` for constants, witnesses and commitments, and `callJet` for jets. -/
 inductive Program where
   | nop
   | write (b : Bool)
@@ -216,8 +196,7 @@ inductive Program where
 
 scoped infixl:40 " ;;; " => Program.seq
 
-/-- Temporarily advance the active read-frame cursor by `n` cells while running
-`p`, then move it back by `n` cells (matching Coq `BitMachine.bump`). -/
+/-- Run `p` with the read cursor advanced by `n` cells, then move it back by `n`. -/
 def bump (n : Nat) (p : Program) : Program :=
   .fwd n ;;; p ;;; .bwd n
 
@@ -432,10 +411,8 @@ theorem bump_aborted {p : Program} {l : List Cell} {ctx₀ : Context}
 
 /-! ### Execution traces (`Visited`) and frame-shape/resource lemmas -/
 
-/-- `Visited p s u` holds iff `u` is a `RunState` reached at some point during
-execution of `p` starting from `s` (including `s` itself, every intermediate
-state reached even prior to `.aborted`, and the final `RunState` when `p`
-terminates normally). -/
+/-- `Visited p s u` includes the initial state, each intermediate state and any normal exit.
+States reached before an abort still count. -/
 def Visited : Program → RunState → RunState → Prop
   | .seq p q, s, u =>
       Visited p s u ∨ ∃ s', exec p s = .running s' ∧ Visited q s' u
@@ -537,8 +514,7 @@ theorem visited_newFrame (n : Nat) (s u : RunState) :
       u = ⟨s.inactiveReadFrames, s.activeReadFrame,
            newWriteFrame n, s.activeWriteFrame :: s.inactiveWriteFrames⟩ := by
   simp only [Visited, exec, Outcome.running.injEq]
-  exact ⟨fun | .inl h => .inl h | .inr h => .inr h.symm,
-         fun | .inl h => .inl h | .inr h => .inr h.symm⟩
+  exact or_congr Iff.rfl eq_comm
 
 theorem visited_moveFrame (s u : RunState) :
     Visited .moveFrame s u ↔ u = s ∨ exec .moveFrame s = .running u := Iff.rfl
@@ -648,8 +624,7 @@ theorem exec_callJet_shape {inBits outBits : Nat} {fn : List Cell → JetResult}
   simp only [exec] at h
   split at h
   · cases hfn : fn (s.activeReadFrame.nextData.take inBits) with
-    | abort => simp only [hfn, reduceCtorEq] at h
-    | crash => simp only [hfn, reduceCtorEq] at h
+    | abort | crash => simp only [hfn, reduceCtorEq] at h
     | ok out =>
         simp only [hfn] at h
         split at h

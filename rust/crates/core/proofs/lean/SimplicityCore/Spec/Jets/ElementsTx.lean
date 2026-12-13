@@ -64,25 +64,25 @@ def amount : Amount → amountTy.Sem
   | .blinded b h => .inl (ofBit b, ofHash256 h)
 
 def readConf : confTy.Sem → Confidential
-  | .inl (b,h) => .blinded (toBit b) (toHash256 h)
+  | .inl (b, h) => .blinded (toBit b) (toHash256 h)
   | .inr h => .explicit (toHash256 h)
 
 def readAmount : amountTy.Sem → Amount
-  | .inl (b,h) => .blinded (toBit b) (toHash256 h)
+  | .inl (b, h) => .blinded (toBit b) (toHash256 h)
   | .inr n => .explicit (BitWidth.w64.read n)
 
 def readNonce : (opt confTy).Sem → Confidential
   | .inl _ => .absent
   | .inr a => readConf a
 
-/-- Entropy uses a double SHA of the little-endian outpoint followed by one
-unpadded compression. The identifier kind occupies the first byte of the right half. -/
+/-- Hash the little-endian outpoint twice, then apply one unpadded compression for the entropy.
+The first byte of the right half selects the identifier kind. -/
 def calculateIssuanceEntropy (txid : Hash256) (vout : BitVec 32) (contract : Hash256) :=
   let h := ctx8Finalize (ctx8AppendBytes ctx8Init (txid.toBytes ++ (Hash256.wordToBytes vout).reverse))
   SHA256.compress2x32 SHA256.iv (SHA256.hashBytes h.toBytes) contract
 
 def identifier (entropy : Hash256) (kind : BitVec 8) :=
-  SHA256.compress2x32 SHA256.iv entropy ⟨kind ++ (0 : BitVec 24),0,0,0,0,0,0,0⟩
+  SHA256.compress2x32 SHA256.iv entropy ⟨kind ++ (0 : BitVec 24), 0, 0, 0, 0, 0, 0, 0⟩
 
 structure RawIssuance where
   nonce : Hash256
@@ -114,12 +114,12 @@ def issuanceFields (b : BaseInput) (present reissue : Bool) (field : Hash256) (a
   else (.zero, .explicit 0, .zero, .zero)
 
 def issuance (b : BaseInput) (r : RawIssuance) : Issuance :=
-  let p := !isAbsent r.asset || !isAbsent r.keys
-  let re := p && decide (r.nonce ≠ .zero)
-  let a := normalize r.asset
-  let (e,t,assetId,tokenId) := issuanceFields b p re r.field a r.keys
-  ⟨p,re,r.nonce,r.field,e,assetId,tokenId,a,t,
-    proofHash (isBlinded a) r.assetProof,proofHash (isBlinded t) r.tokenProof⟩
+  let present := !isAbsent r.asset || !isAbsent r.keys
+  let reissue := present && decide (r.nonce ≠ .zero)
+  let asset := normalize r.asset
+  let (entropy, token, assetId, tokenId) := issuanceFields b present reissue r.field asset r.keys
+  ⟨present, reissue, r.nonce, r.field, entropy, assetId, tokenId, asset, token,
+    proofHash (isBlinded asset) r.assetProof, proofHash (isBlinded token) r.tokenProof⟩
 
 structure Input where
   base : BaseInput
@@ -129,7 +129,7 @@ structure Input where
   issuance : Issuance
 
 def prepareInput (b : BaseInput) (p : Option Hash256) (a : Confidential) (v : Amount) (r : RawIssuance) :
-    Input := ⟨b,p,a,normalize v,issuance b r⟩
+    Input := ⟨b, p, a, normalize v, issuance b r⟩
 
 structure Datum where
   code : BitVec 8
@@ -145,34 +145,35 @@ def datumValue (d : Datum) : datumTy.Sem :=
     .inr (.inr (twoBits (n >>> 2), twoBits n))
 
 def datum (op : BitVec 8) (payload : Bytes) : Datum :=
-  if op ≥ 0x4f then ⟨op,.zero⟩
-  else ⟨if op < 0x4c then 0 else op - 0x4b,SHA256.hashBytes payload⟩
+  if op ≥ 0x4f then ⟨op, .zero⟩
+  else ⟨if op < 0x4c then 0 else op - 0x4b, SHA256.hashBytes payload⟩
 
-/-- PUSHDATA1/2/4 lengths are little-endian. Numeric opcodes consume no payload. -/
+/-- PUSHDATA1, PUSHDATA2 and PUSHDATA4 encode lengths in little-endian order.
+Numeric opcodes consume no payload. -/
 def pushLength (s : Bytes) (p : Nat) (op : BitVec 8) : Option (Nat × Nat) := do
-  if op < 0x4c then return (p,op.toNat)
+  if op < 0x4c then return (p, op.toNat)
   if op > 0x60 then none else
-  if op ≥ 0x4f then return (p,0)
+  if op ≥ 0x4f then return (p, 0)
   let a ← s[p]?
-  if op < 0x4d then return (p+1,a.toNat)
-  let b ← s[p+1]?
+  if op < 0x4d then return (p + 1, a.toNat)
+  let b ← s[p + 1]?
   let n := a.toNat ||| (b.toNat <<< 8)
-  if op ≠ 0x4e then return (p+2,n)
-  let c ← s[p+2]?
-  let d ← s[p+3]?
-  return (p+4,n ||| (c.toNat <<< 16) ||| (d.toNat <<< 24))
+  if op ≠ 0x4e then return (p + 2, n)
+  let c ← s[p + 2]?
+  let d ← s[p + 3]?
+  return (p + 4, n ||| (c.toNat <<< 16) ||| (d.toNat <<< 24))
 
 def parseDatum (s : Bytes) (p : Nat) : Option (Datum × Nat) := do
   let op ← s[p]?
-  let (start,n) ← pushLength s (p+1) op
+  let (start, n) ← pushLength s (p + 1) op
   if start ≤ s.length ∧ n ≤ s.length - start then
-    some (datum op ((s.drop start).take n),start+n)
+    some (datum op ((s.drop start).take n), start + n)
   else none
 
 def parseData (s : Bytes) : Nat → Nat → Option (List Datum)
   | 0, _ => some []
-  | k+1, p => if p ≥ s.length then some [] else do
-    let (d,q) ← parseDatum s p
+  | k + 1, p => if p ≥ s.length then some [] else do
+    let (d, q) ← parseDatum s p
     return d :: (← parseData s k q)
 
 def nullData (s : Bytes) : Option (List Datum) :=
@@ -191,8 +192,8 @@ structure Output where
 
 /-- Fee membership is decided before normalizing a missing amount to zero. -/
 def prepareOutput (a : Confidential) (v : Amount) (n : Confidential) (s range surj : Bytes) : Output :=
-  ⟨a,normalize v,n,SHA256.hashBytes s,s.isEmpty,s.isEmpty && explicitAsset a && explicitAmount v,
-    proofHash (isBlinded v) range,proofHash (blindedAsset a) surj,nullData s⟩
+  ⟨a, normalize v, n, SHA256.hashBytes s, s.isEmpty, s.isEmpty && explicitAsset a && explicitAmount v,
+    proofHash (isBlinded v) range, proofHash (blindedAsset a) surj, nullData s⟩
 
 def isFee (o : Output) := o.empty && explicitAsset o.asset && explicitAmount o.amount
 
@@ -200,8 +201,8 @@ abbrev Fee := Hash256 × BitVec 64
 
 def feeRow (o : Output) : Fee :=
   match o.asset, o.amount with
-  | .explicit h, .explicit n => (h,n)
-  | _, _ => (.zero,0)
+  | .explicit h, .explicit n => (h, n)
+  | _, _ => (.zero, 0)
 
 def feeRows (os : List Output) := (os.filter (·.rawFee)).map feeRow
 
@@ -222,7 +223,7 @@ structure Transaction where
 def pointBytes (i : Input) := optBytes i.pegin ++ outpointBytes i.base.prevTxid i.base.vout
 
 def issued (present : Bool) (id : Hash256) (a : Amount) : Bytes :=
-  if present then valueBytes (.explicit id) a else [0,0]
+  if present then valueBytes (.explicit id) a else [0, 0]
 
 def assetBytes (x : Issuance) := issued x.present x.assetId x.asset
 def tokenBytes (x : Issuance) := issued x.present x.tokenId x.token
@@ -301,14 +302,15 @@ def txHash (h : Header) (ins outs iss surj utxos : Hash256) :=
     ins.toBytes ++ outs.toBytes ++ iss.toBytes ++ surj.toBytes ++ utxos.toBytes)
 
 def prepareCache (tx : Transaction) : Cache :=
-  let i := hashInputs tx.inputs tx.header.version
-  let j := hashIssuances tx.inputs
-  let o := hashOutputs tx.outputs
-  let ins := triple i.outpoints i.sequences i.annexes
-  let utxos := pair i.amounts i.scripts
-  let iss := four j.assets j.tokens j.proofs j.blinding
-  let outs := four o.amounts o.nonces o.scripts o.ranges
-  ⟨tx,i,j,o,ins,utxos,iss,outs,txHash tx.header ins outs iss o.surjections utxos⟩
+  let inputs := hashInputs tx.inputs tx.header.version
+  let issuances := hashIssuances tx.inputs
+  let outputs := hashOutputs tx.outputs
+  let ins := triple inputs.outpoints inputs.sequences inputs.annexes
+  let utxos := pair inputs.amounts inputs.scripts
+  let iss := four issuances.assets issuances.tokens issuances.proofs issuances.blinding
+  let outs := four outputs.amounts outputs.nonces outputs.scripts outputs.ranges
+  ⟨tx, inputs, issuances, outputs, ins, utxos, iss, outs,
+    txHash tx.header ins outs iss outputs.surjections utxos⟩
 
 structure Run where
   cache : Cache
@@ -323,7 +325,7 @@ def sigAllHash (genesis tx tap : Hash256) (ix : BitVec 32) :=
 
 def run (c : Cache) (t : TapView) (g : Hash256) (ix : BitVec 32) : Run :=
   let tc := computeTapCache leafTag t
-  ⟨c,t,tc,ix,g,sigAllHash g c.txHash tc.tapEnvHash ix⟩
+  ⟨c, t, tc, ix, g, sigAllHash g c.txHash tc.tapEnvHash ix⟩
 
 def current (r : Run) := r.cache.tx.inputs[r.ix.toNat]?
 

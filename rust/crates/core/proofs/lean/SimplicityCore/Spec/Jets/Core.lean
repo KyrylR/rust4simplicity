@@ -7,7 +7,7 @@ import SimplicityCore.Spec.StaticAnalysis
 
 namespace Simplicity
 
-/-- The Core catalog. Each family fixes the arrow and the valid widths. -/
+/-- Each family in the Core catalog fixes its input and output types and permitted widths. -/
 inductive CoreJet : Ty → Ty → Type where
   | verify : CoreJet (.word 0) .unit
   | scalar {w i B} (op : WordJet w i B) : CoreJet (i.ty w) B
@@ -101,8 +101,8 @@ def scalarId : {w : BitWidth} → {i : Inputs} → {B : Ty} → WordJet w i B �
   | _, _, _, .all w => 148 + arithIndex w
   | _, _, _, .some w => 152 + logicIndex w
 
--- Sizes and shift families are declared in catalog order. Right extension
--- starts at the fifth padding shape, the first with a non-bit input.
+-- Sizes and shift families follow catalog order.
+-- Right extension skips the first four shapes because they take single-bit inputs.
 def windowId : {A B : Ty} → WindowJet A B → Nat
   | _, _, .fullLeftShift s => 157 + s.ctorIdx
   | _, _, .fullRightShift s => 175 + s.ctorIdx
@@ -133,20 +133,29 @@ def windowId : {A B : Ty} → WindowJet A B → Nat
 
 theorem scalarId_bounds {w i B} (op : WordJet w i B) :
     0 < scalarId op ∧ scalarId op < count := by
-  cases op <;> first | decide | (cases w <;> decide) | (rename_i v; cases v <;> decide)
+  cases op <;> try decide
+  all_goals
+    first
+    | cases w <;> decide
+    | rename_i v
+      cases v <;> decide
 
 theorem id_lt {A B : Ty} (j : CoreJet A B) : j.id < count := by
   cases j with
   | scalar op => exact (scalarId_bounds op).2
-  | window op => cases op <;> rename_i s <;> cases s <;> decide
+  | window op =>
+    cases op
+    all_goals
+      rename_i s
+      cases s <;> decide
   | shift op v => cases op <;> cases v <;> decide
   | sha256Ctx8Add size => cases size <;> decide
   | secp op => cases op <;> decide
   | curve op => cases op <;> decide
   | _ => decide
 
-/-- Indexed consensus data from `rust-simplicity/src/jet/init/core.rs`.
-The arrow is inferred from the jet, never duplicated in the table. -/
+/-- Consensus data from `rust-simplicity/src/jet/init/core.rs`, indexed by jet ID.
+Each jet determines its own input and output types. -/
 structure Entry where
   {src tgt : Ty}
   jet : CoreJet src tgt
@@ -537,8 +546,16 @@ theorem entry_jet {A B : Ty} (j : CoreJet A B) :
     let e := entry j.id j.id_lt
     (⟨e.src, e.tgt, e.jet⟩ : Σ A B, CoreJet A B) = ⟨A, B, j⟩ := by
   cases j with
-  | scalar op => cases op <;> first | rfl | (rename_i v; cases v <;> rfl)
-  | window op => cases op <;> rename_i s <;> cases s <;> rfl
+  | scalar op =>
+    cases op <;> try rfl
+    all_goals
+      rename_i v
+      cases v <;> rfl
+  | window op =>
+    cases op
+    all_goals
+      rename_i s
+      cases s <;> rfl
   | shift op v => cases op <;> cases v <;> rfl
   | sha256Ctx8Add size => cases size <;> rfl
   | secp op => cases op <;> rfl
@@ -600,22 +617,23 @@ def costTable := catalog.map Entry.cost
 
 theorem entry_arrow {A B : Ty} (j : CoreJet A B) :
     (entry j.id j.id_lt).src = A ∧ (entry j.id j.id_lt).tgt = B := by
-  exact ⟨congrArg (fun p => p.1) (entry_jet j), congrArg (fun p => p.2.1) (entry_jet j)⟩
+  have eq := entry_jet j
+  exact ⟨congrArg (·.1) eq, congrArg (·.2.1) eq⟩
 
 theorem inBits_eq {A B : Ty} (j : CoreJet A B) :
-    A.bitSize = inBitsTable[j.id]'(by rw [inBitsTable, List.length_map, catalog_length]; exact j.id_lt) := by
+    A.bitSize = inBitsTable[j.id]'(by simpa only [inBitsTable, List.length_map, catalog_length] using j.id_lt) := by
   unfold inBitsTable
   rw [List.getElem_map]
   exact congrArg Ty.bitSize (entry_arrow j).1.symm
 
 theorem outBits_eq {A B : Ty} (j : CoreJet A B) :
-    B.bitSize = outBitsTable[j.id]'(by rw [outBitsTable, List.length_map, catalog_length]; exact j.id_lt) := by
+    B.bitSize = outBitsTable[j.id]'(by simpa only [outBitsTable, List.length_map, catalog_length] using j.id_lt) := by
   unfold outBitsTable
   rw [List.getElem_map]
   exact congrArg Ty.bitSize (entry_arrow j).2.symm
 
 theorem cost_eq {A B : Ty} (j : CoreJet A B) :
-    j.cost = costTable[j.id]'(by rw [costTable, List.length_map, catalog_length]; exact j.id_lt) := by
+    j.cost = costTable[j.id]'(by simpa only [costTable, List.length_map, catalog_length] using j.id_lt) := by
   unfold costTable
   rw [List.getElem_map]
   rfl
