@@ -24,7 +24,12 @@ theorem readField_field (v k : Nat) (tail : List Bool) :
     have h : (v.testBit k).toNat = v / 2^k % 2 := by
       rw [Nat.testBit_eq_decide_div_mod_eq, Bool.toNat]
       by_cases h : v / 2^k % 2 = 1 <;> simp [h] <;> omega
-    simp only [field, List.cons_append, readField, ih, Option.map_some, Nat.mod_pow_succ, h]
+    have step : v % 2^(k+1) = v % 2^k + 2^k * (v / 2^k % 2) := by
+      rw [Nat.pow_succ]
+      apply Nat.add_right_cancel (m := 2^k * 2 * (v / (2^k * 2)))
+      rw [Nat.mod_add_div, Nat.add_assoc, Nat.mul_assoc, ← Nat.mul_add,
+        ← Nat.div_div_eq_div_mul, Nat.mod_add_div, Nat.mod_add_div]
+    simp only [field, List.cons_append, readField, ih, Option.map_some, step, h]
 
 /-- Each suffix length is itself a positive natural.
 The four levels bound the length before any suffix bits are read. -/

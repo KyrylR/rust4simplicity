@@ -148,8 +148,8 @@ private theorem compressLoop_eq_foldl :
       win.take (min 16 ws.length) = ws.take 16 → IsSchedule ws →
       compressLoop ks win s = (ks.zip ws).foldl (fun acc (ki, wi) => round acc ki wi) s
   | [], [], _, _, _, _, _, _ => rfl
-  | [], _ :: _, _, _, hlen, _, _, _ => by simp at hlen
-  | _ :: _, [], _, _, hlen, _, _, _ => by simp at hlen
+  | [], _ :: _, _, _, hlen, _, _, _ => by cases hlen
+  | _ :: _, [], _, _, hlen, _, _, _ => by cases hlen
   | ki :: ks', wi :: ws', win, s, hlen, hwin, htake, hsched => by
     have hcons : (wi :: ws').length = ws'.length + 1 := rfl
     have hidx (j : Nat) (hj : j < min 16 (ws'.length + 1)) :

@@ -152,8 +152,10 @@ theorem basicVerify_eval (env : Elements.Run) (pk : BitVec 256) (sig : geTy.Sem)
       CurveJet.verify (Secp.checkSigVerify pk.toNat
         (Secp.be sigHashRoot.toBitVec.toNat ++ Secp.be env.sigAllHash.toBitVec.toNat)
         (SecpJet.read sig.1) (SecpJet.read sig.2)) := by
-  simp only [basicVerify, eval, ElementsJet.jetSem, ElementsJet.eval, CoreJet.eval, CurveJet.eval,
-    Merkle.cmr, Option.bind_some, SecpJet.read, CoreJet.ofHash256, Bijection.right_inv, sigHashRoot]
+  dsimp only [basicVerify, eval, ElementsJet.jetSem, ElementsJet.eval,
+    CoreJet.eval, CurveJet.eval, Merkle.cmr, Option.bind_some,
+    SecpJet.read, CoreJet.ofHash256, sigHashRoot]
+  simp only [Bijection.right_inv]
 
 theorem basicVerify_cmr (pk : BitVec 256) (s t : geTy.Sem) :
     Merkle.cmr ElementsJet.jetRoot (basicVerify pk s) = Merkle.cmr ElementsJet.jetRoot (basicVerify pk t) := rfl

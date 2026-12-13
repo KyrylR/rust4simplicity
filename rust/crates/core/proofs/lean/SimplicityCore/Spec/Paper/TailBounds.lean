@@ -263,7 +263,7 @@ theorem admission_space (bits : Nat) (jc : JetCost J) (t : Term J A B) (h : t.Is
 theorem tcoExtra_admission (bits : Nat) (jc : JetCost J) (t : Term J A B) (h : t.IsCore) :
     (fold bits jc t).cells = ⟨clip (tcoExtra t).1, clip (tcoExtra t).2⟩ := by
   induction t <;> simp_all [Term.IsCore, fold, combine, hidden, tcoExtra, space, peak, sat, clip]
-  all_goals omega
+  all_goals (try constructor) <;> omega
 
 theorem tcoTotalCells_admission (bits : Nat) (jc : JetCost J) (t : Term J A B) (h : t.IsCore) :
     (totals bits A.bitSize B.bitSize (fold bits jc t)).cells = clip (tcoTotalCells t) := by

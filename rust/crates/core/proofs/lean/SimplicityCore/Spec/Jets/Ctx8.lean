@@ -226,7 +226,7 @@ theorem ctx8Add_valid {s t : Ctx8State} {xs : Bytes} (hs : s.Valid) (h : ctx8Add
       have := hs.1
       apply ih (s := s.push x)
       · unfold Ctx8State.Valid Ctx8State.push
-        split <;> simp <;> omega
+        split <;> simp <;> constructor <;> omega
       · unfold Ctx8State.push
         split <;> simp <;> omega
   · contradiction

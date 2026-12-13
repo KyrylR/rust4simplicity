@@ -1338,7 +1338,7 @@ $
 
   #lean("lean/SimplicityCore/Spec/Term.lean", 31, "Term.word")~·
   #lean("lean/SimplicityCore/Spec/Paper/Examples.lean",
-    146, "basicVerify", 144, "sigHashRoot", 150, "basicVerify_eval", 158, "basicVerify_cmr",
+    146, "basicVerify", 144, "sigHashRoot", 150, "basicVerify_eval", 160, "basicVerify_cmr",
   )~·
   #lean("lean/SimplicityCore/Spec/Jets/Secp256k1Curve.lean", 250, "Secp.checkSigVerify")~·
   #lean("lean/SimplicityCore/Verification/Secp256k1Ecmult.lean", 363, "checkSigVerify_sound")
