@@ -2,9 +2,8 @@ import SimplicityBin.Sha256Compress
 
 /-! # `compress_2x32_into` and `compress_half_into`
 
-Each `bin-abi` instance allocates a 112-byte frame, copies the block and IV into
-it, calls `r4s_sha256_compress` (reusing `compress_machine_code_correct`), then
-serializes the 8 words big-endian to `*out`, restores `x19`/`x30`/`sp`, and returns. -/
+Both wrappers copy the block and IV into a 112-byte frame and call `r4s_sha256_compress`.
+They serialize the eight result words in big-endian order and restore x19, x30 and SP. -/
 
 namespace SimplicityBin.SHA256
 
@@ -19,7 +18,8 @@ theorem rev_bytes (b0 b1 b2 b3 : BitVec 8) (h₀ h₁ h₂ h₃ h₄) :
     rev_vector 32 32 8 (b3 ++ b2 ++ b1 ++ b0) h₀ h₁ h₂ h₃ h₄ = b0 ++ b1 ++ b2 ++ b3 := by
   unfold rev_vector
   simp (disch := decide) only [↓reduceDIte, rev_elems_step, rev_elems_base]
-  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
   simp only [BitVec.getLsbD_cast, BitVec.getLsbD_append, BitVec.getLsbD_setWidth]
   rcases i with _|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|i
   all_goals first
@@ -28,7 +28,11 @@ theorem rev_bytes (b0 b1 b2 b3 : BitVec 8) (h₀ h₁ h₂ h₃ h₄) :
         decide_true, decide_false, Bool.true_and, Bool.false_and, Bool.and_false,
         ite_true, ite_false, Nat.zero_add, BitVec.getLsbD_of_ge]
   all_goals simp
-  all_goals repeat (first | rfl | (rw [BitVec.getElem_append]; simp only [Nat.reduceLT, Nat.reduceSub, ↓reduceDIte]))
+  all_goals repeat
+    first
+    | rfl
+    | rw [BitVec.getElem_append]
+      simp only [Nat.reduceLT, Nat.reduceSub, ↓reduceDIte]
 
 theorem rev_ser (b0 b1 b2 b3 : BitVec 8) (h₀ h₁ h₂ h₃ h₄) :
     setWidth 8 (rev_vector 32 32 8 (b3 ++ b2 ++ b1 ++ b0) h₀ h₁ h₂ h₃ h₄) ++
@@ -43,11 +47,16 @@ theorem rev_ser (b0 b1 b2 b3 : BitVec 8) (h₀ h₁ h₂ h₃ h₄) :
   simp only [BitVec.and_allOnes]
   congr 3
   all_goals
-    apply BitVec.eq_of_getLsbD_eq; intro i hi
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
     simp only [BitVec.getLsbD_setWidth, BitVec.getLsbD_rotateRight, BitVec.getLsbD_append, hi,
       decide_true, Bool.true_and, Nat.reduceMod, Nat.reduceSub, ↓reduceIte]
     repeat' split
-    all_goals first | omega | (congr 1; omega) | rfl
+    all_goals first
+      | rfl
+      | omega
+      | congr 1
+        omega
 
 structure HashPre (entry : BitVec 64) (stack : Nat) (ins : List (BitVec 64)) (out : BitVec 64)
     (s : ArmState) : Prop extends Entry text_program entry s where
@@ -213,13 +222,16 @@ private theorem into_compose {entry out ret : BitVec 64} {ins : List (BitVec 64)
   have hFO : mem_separate' (r (.GPR 31#5) s0 - 112#64) 112 out 32 := by mem_omega with [hOS]
   have hcpre : CompressPre s1 := by
     refine ⟨⟨h1pc, h1prog, h1spa, h1err⟩, fun i hi => ?_, ?_⟩
-    · rw [h1mem 1 _ (by simp only [rodata_size, rodata_base] at hi ⊢; mem_omega with [hSr])]
+    · rw [h1mem 1 _ (by
+        simp only [rodata_size, rodata_base] at hi ⊢
+        mem_omega with [hSr])]
       exact hrod i hi
     · simp only [BitVec.ofNat_eq_ofNat, h1x0, h1x1, h1sp]
       apply pairwiseSeparate_five <;> dsimp only
       all_goals first
         | exact htr
-        | ((try simp only [text_base, text_size, rodata_base, rodata_size]); mem_omega with [hOS, hSt, hSr])
+        | try simp only [text_base, text_size, rodata_base, rodata_size]
+          mem_omega with [hOS, hSt, hSr]
   have hc := compress_machine_code_correct s1 (run 3586 s1) hcpre rfl
   have hcprog := compress_program_preserved s1 hcpre
   simp only [BitVec.ofNat_eq_ofNat, h1x0, h1x1, h1sp, h1state, h1block] at hc
@@ -234,11 +246,13 @@ private theorem into_compose {entry out ret : BitVec 64} {ins : List (BitVec 64)
   obtain ⟨p_pc, p_err, p_prog, p_sp, p_x19, p_x30, p_regs, p_hash, p_mem⟩ :=
     hpost s2 _ _ _ (hc_pc.trans h1x30) hcprog hc_err
       (sp_aligned_of_sp (hc_regs _ (by decide)) h1spa) (h2sp ▸ hF) (h2sp ▸ h2x19 ▸ hFO) h2saved rfl
-  rw [h2x19] at p_hash p_mem; rw [h2sp] at p_hash p_sp
+  rw [h2x19] at p_hash p_mem
+  rw [h2sp] at p_hash p_sp
   have hsp3 : r (.GPR 31#5) (run 71 s2) = r (.GPR 31#5) s0 := by rw [p_sp, BitVec.sub_add_cancel]
   refine ⟨p_err, p_pc, p_prog, sp_aligned_of_sp hsp3 hspa, by rw [p_hash, hc_state],
     by close_saved_regs hash_clobbers [.GPR 19#5, .GPR 30#5, .GPR 31#5] via [p_regs, hc_regs, h1regs], ?_⟩
-  · intro n a hsep; simp only [BitVec.ofNat_eq_ofNat] at hsep
+  · intro n a hsep
+    simp only [BitVec.ofNat_eq_ofNat] at hsep
     have ha0 : mem_separate' a n out 32 := hsep.get 0 1
     have ha1 : mem_separate' a n (r (.GPR 31#5) s0 - 272#64) 272 := hsep.get 0 2
     rw [p_mem n a ha0, hc_mem n a (by apply pairwiseSeparate_three <;> dsimp only <;> mem_omega with [hOS, ha1]),
@@ -251,7 +265,8 @@ theorem compress_2x32_into_correct (s0 sf : ArmState)
       (SHA256.compress2x32 (state_at (r (.GPR 0) s0) s0) (hash_at (r (.GPR 1) s0) s0)
         (hash_at (r (.GPR 2) s0) s0)) s0 sf := by
   rw [show run 3799 s0 = run 71 (run 3586 (run 142 s0)) by rw [← run_plus, ← run_plus]] at h_run
-  subst h_run; rw [compress2x32_eq]
+  subst h_run
+  rw [compress2x32_eq]
   have hrd := h_pre.reads
   simp only [BitVec.ofNat_eq_ofNat, List.mem_cons, List.not_mem_nil, or_false,
     forall_eq_or_imp, forall_eq] at hrd
@@ -268,7 +283,8 @@ theorem compress_half_into_correct (s0 sf : ArmState)
     HashPost 272 (r (.GPR 2) s0)
       (SHA256.compressHalf (state_at (r (.GPR 0) s0) s0) (hash_at (r (.GPR 1) s0) s0)) s0 sf := by
   rw [show run 3737 s0 = run 71 (run 3586 (run 80 s0)) by rw [← run_plus, ← run_plus]] at h_run
-  subst h_run; rw [compressHalf_eq]
+  subst h_run
+  rw [compressHalf_eq]
   have hrd := h_pre.reads
   simp only [BitVec.ofNat_eq_ofNat, List.mem_cons, List.not_mem_nil, or_false,
     forall_eq_or_imp, forall_eq] at hrd

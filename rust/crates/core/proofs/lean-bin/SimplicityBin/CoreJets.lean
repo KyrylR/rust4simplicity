@@ -3,11 +3,8 @@ import SimplicityCore.Spec.Jets.Core
 
 /-! # Eleven linked Core jet exports
 
-`bin-abi` exports eleven `extern "C"` Core jet wrappers over `simplicity_core::jets::core`
-(`verify`, `add_32`, `full_add_32`, `eq_32`, `and_32`, `or_32`, `xor_32`, `ch_32`, `maj_32`,
-`sha_256_iv`, and `sha_256_block`). Each theorem runs the linked machine code from an AAPCS64
-entry state and relates its result to `Simplicity.CoreJet.eval`, with exact result register,
-full register/memory frame, and a `_pre_satisfiable` witness for every precondition. -/
+Each wrapper runs from an AAPCS64 entry state and returns the result specified by `Simplicity.CoreJet.eval`.
+The proofs track register and memory changes and exhibit a witness for each precondition. -/
 
 namespace SimplicityBin.CoreJets
 
@@ -32,13 +29,16 @@ private theorem carryWordSem_carryWord (c : Bool) (v : BitVec 32) :
   cases c <;> simp only [carryWordSem, carryWord, extractLsb'_append_lo, extractLsb'_append_hi] <;> rfl
 
 private theorem cmp_reg_eq (x y : BitVec 32) : (AddWithCarry x (~~~y) 1#1).snd.z = 1#1 ↔ x = y := by
-  rw [awc_z_eq x (~~~y) y.toNat (by rw [BitVec.toNat_not]; omega), BitVec.toNat_inj]
+  rw [awc_z_eq x (~~~y) y.toNat (by
+    rw [BitVec.toNat_not]
+    omega), BitVec.toNat_inj]
 
 private theorem append_toNat (v b : BitVec 32) : (v ++ b).toNat = v.toNat * 2 ^ 32 + b.toNat := by
   rw [BitVec.toNat_append, ← Nat.shiftLeft_add_eq_or_of_lt b.isLt, Nat.shiftLeft_eq]
 
 private theorem append_zero_add_one (v : BitVec 32) : v ++ 0#32 + 1#64 = v ++ 1#32 := by
-  apply BitVec.eq_of_toNat_eq; rw [BitVec.toNat_add, append_toNat, append_toNat]
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_add, append_toNat, append_toNat]
   simp only [BitVec.toNat_ofNat, Nat.reducePow, Nat.reduceMod]
   omega
 
@@ -46,7 +46,8 @@ private theorem lsl32 (v : BitVec 32) :
     (setWidth 64 v).rotateRight 32 &&& 18446744069414584320#64 &&& 18446744073709551615#64 =
       v ++ 0#32 := by
   rw [mask_hi32, mask_all]
-  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
   simp only [getLsbD_and, getLsbD_rotateRight, getLsbD_shiftLeft, getLsbD_allOnes,
     getLsbD_append, getLsbD_setWidth, getLsbD_zero]
   by_cases h : i < 32
@@ -56,7 +57,8 @@ private theorem lsl32 (v : BitVec 32) :
       decide_false, ite_false, Bool.true_and, Bool.and_true, Bool.not_false]
 
 private theorem orr_lsl32 (lo hi : BitVec 32) : setWidth 64 lo ||| setWidth 64 hi <<< 32 = hi ++ lo := by
-  apply BitVec.eq_of_getLsbD_eq; intro i hi'
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi'
   simp only [getLsbD_or, getLsbD_shiftLeft, getLsbD_append, getLsbD_setWidth]
   by_cases h : i < 32
   · simp only [h, hi', decide_true, ite_true, Bool.true_and, Bool.not_true,
@@ -81,17 +83,22 @@ private theorem full_add_parts (b : Bool) (x y : BitVec 32) :
         (if ¬2 ^ 32 ≤ y.toNat + x.toNat then 0#32 else 1#32) else 1#32) =
     x + y + (if b then 1#32 else 0#32) ++
       (if decide (2 ^ 32 ≤ x.toNat + y.toNat + if b then 1 else 0) = true then 1#32 else 0#32) := by
-  have := x.isLt; have := y.isLt
-  apply BitVec.eq_of_toNat_eq; rw [append_toNat, append_toNat]
+  have := x.isLt
+  have := y.isLt
+  apply BitVec.eq_of_toNat_eq
+  rw [append_toNat, append_toNat]
   cases b <;>
   · simp only [Bool.false_eq_true, ite_true, ite_false, BitVec.toNat_add, BitVec.toNat_ofNat] at *
     repeat' split
-    all_goals simp only [BitVec.toNat_ofNat, decide_eq_true_eq, Nat.reducePow, Nat.reduceMod] at *; omega
+    all_goals
+      simp only [BitVec.toNat_ofNat, decide_eq_true_eq, Nat.reducePow, Nat.reduceMod] at *
+      omega
 
 private theorem cset_ne (c : BitVec 32) :
     (if (AddWithCarry c 4294967295#32 1#1).snd.z = 1#1 then 0#32 else 1#32) =
       if (c != 0#32) = true then 1#32 else 0#32 := by
-  simp only [cmp_zero]; by_cases h : c = 0#32 <;> simp [h]
+  simp only [cmp_zero]
+  by_cases h : c = 0#32 <;> simp [h]
 
 private theorem full_add32_bits (c x y : BitVec 32) :
     setWidth 64 (if ¬(AddWithCarry (if (AddWithCarry c 4294967295#32 1#1).snd.z = 1#1 then 0#32
@@ -131,8 +138,10 @@ private theorem verify_eval (x : BitVec 32) :
       else some () := by
   simp only [cmp_zero]
   by_cases h : x = 0#32
-  · simp [h]; rfl
-  · simp [h, show (x != 0#32) = true by simpa using h]; rfl
+  · simp [h]
+    rfl
+  · simp [h, show (x != 0#32) = true by simpa using h]
+    rfl
 
 private theorem add32_eval (x y : BitVec 32) :
     CoreJet.eval .add32 (ofU32 x, ofU32 y) =
@@ -161,6 +170,10 @@ local macro "prove_word_jet " he:ident hr:ident e:ident n:num t1:tactic "|" t2:t
   case spec => $t2:tactic
   case regs => sym_regs))
 
+local macro "eval_word " rule:ident : tactic => `(tactic| (
+  simp only [CoreJet.eval, Inputs.unpack, WordJet.eval, read32_ofU32, $rule:ident]
+  rfl))
+
 theorem r4s_jet_and_32_correct (s0 sf : ArmState)
     (h_entry : Entry jet_and_32_program entry_r4s_jet_and_32 s0) (h_run : sf = run 2 s0) :
     read_err sf = .None ∧ r (.GPR 0) sf = setWidth 64 (w32 0 s0 &&& w32 1 s0) ∧
@@ -168,7 +181,7 @@ theorem r4s_jet_and_32_correct (s0 sf : ArmState)
     read_pc sf = r (.GPR 30) s0 ∧ REGS_UNCHANGED_EXCEPT [.GPR 0, .PC] (sf, s0) ∧
     MEM_UNCHANGED_EXCEPT [] (sf, s0) := by
   prove_word_jet h_entry h_run entry_r4s_jet_and_32 2 (exact BitVec.and_comm _ _) |
-    (simp only [CoreJet.eval, Inputs.unpack, WordJet.eval, read32_ofU32, BitVec.and_comm]; rfl)
+    (eval_word BitVec.and_comm)
 
 theorem r4s_jet_or_32_correct (s0 sf : ArmState)
     (h_entry : Entry jet_or_32_program entry_r4s_jet_or_32 s0) (h_run : sf = run 2 s0) :
@@ -177,7 +190,7 @@ theorem r4s_jet_or_32_correct (s0 sf : ArmState)
     read_pc sf = r (.GPR 30) s0 ∧ REGS_UNCHANGED_EXCEPT [.GPR 0, .PC] (sf, s0) ∧
     MEM_UNCHANGED_EXCEPT [] (sf, s0) := by
   prove_word_jet h_entry h_run entry_r4s_jet_or_32 2 (exact BitVec.or_comm _ _) |
-    (simp only [CoreJet.eval, Inputs.unpack, WordJet.eval, read32_ofU32, BitVec.or_comm]; rfl)
+    (eval_word BitVec.or_comm)
 
 theorem r4s_jet_xor_32_correct (s0 sf : ArmState)
     (h_entry : Entry jet_xor_32_program entry_r4s_jet_xor_32 s0) (h_run : sf = run 2 s0) :
@@ -186,7 +199,7 @@ theorem r4s_jet_xor_32_correct (s0 sf : ArmState)
     read_pc sf = r (.GPR 30) s0 ∧ REGS_UNCHANGED_EXCEPT [.GPR 0, .PC] (sf, s0) ∧
     MEM_UNCHANGED_EXCEPT [] (sf, s0) := by
   prove_word_jet h_entry h_run entry_r4s_jet_xor_32 2 (exact BitVec.xor_comm _ _) |
-    (simp only [CoreJet.eval, Inputs.unpack, WordJet.eval, read32_ofU32, BitVec.xor_comm]; rfl)
+    (eval_word BitVec.xor_comm)
 
 theorem r4s_jet_ch_32_correct (s0 sf : ArmState)
     (h_entry : Entry jet_ch_32_program entry_r4s_jet_ch_32 s0) (h_run : sf = run 4 s0) :
@@ -196,7 +209,7 @@ theorem r4s_jet_ch_32_correct (s0 sf : ArmState)
     MEM_UNCHANGED_EXCEPT [] (sf, s0) := by
   prove_word_jet h_entry h_run entry_r4s_jet_ch_32 4
     (exact ch_bits _ _ _) |
-    (simp only [CoreJet.eval, Inputs.unpack, WordJet.eval, read32_ofU32, ch_orr]; rfl)
+    (eval_word ch_orr)
 
 theorem r4s_jet_maj_32_correct (s0 sf : ArmState)
     (h_entry : Entry jet_maj_32_program entry_r4s_jet_maj_32 s0) (h_run : sf = run 5 s0) :
@@ -206,7 +219,7 @@ theorem r4s_jet_maj_32_correct (s0 sf : ArmState)
     MEM_UNCHANGED_EXCEPT [] (sf, s0) := by
   prove_word_jet h_entry h_run entry_r4s_jet_maj_32 5
     (exact maj_bits _ _ _) |
-    (simp only [CoreJet.eval, Inputs.unpack, WordJet.eval, read32_ofU32, SimplicityBin.SHA256.maj32]; rfl)
+    (eval_word SimplicityBin.SHA256.maj32)
 
 theorem r4s_jet_eq_32_correct (s0 sf : ArmState)
     (h_entry : Entry jet_eq_32_program entry_r4s_jet_eq_32 s0) (h_run : sf = run 3 s0) :
@@ -234,7 +247,8 @@ theorem r4s_jet_add_32_correct (s0 sf : ArmState)
     read_pc sf = r (.GPR 30) s0 ∧
     REGS_UNCHANGED_EXCEPT [.GPR 0, .GPR 8, .FLAG .N, .FLAG .Z, .FLAG .C, .FLAG .V, .PC] (sf, s0) ∧
     MEM_UNCHANGED_EXCEPT [] (sf, s0) := by
-  prove_word_jet h_entry h_run entry_r4s_jet_add_32 4 (exact add32_bits _ _) | (rw [add32_bits]; exact add32_eval _ _)
+  prove_word_jet h_entry h_run entry_r4s_jet_add_32 4 (exact add32_bits _ _) |
+    (simpa only [add32_bits] using add32_eval _ _)
 
 theorem r4s_jet_full_add_32_correct (s0 sf : ArmState)
     (h_entry : Entry jet_full_add_32_program entry_r4s_jet_full_add_32 s0) (h_run : sf = run 8 s0) :
@@ -248,8 +262,8 @@ theorem r4s_jet_full_add_32_correct (s0 sf : ArmState)
     REGS_UNCHANGED_EXCEPT [.GPR 0, .GPR 8, .GPR 9, .GPR 10, .FLAG .N, .FLAG .Z, .FLAG .C, .FLAG .V, .PC] (sf, s0) ∧
     MEM_UNCHANGED_EXCEPT [] (sf, s0) := by
   prove_word_jet h_entry h_run entry_r4s_jet_full_add_32 8
-    (rw [full_add32_bits]; simp only [bne_iff_ne, ne_eq, Nat.reducePow]) |
-    (rw [full_add32_bits]; exact full_add32_eval _ _ _)
+    (simp only [full_add32_bits, bne_iff_ne, ne_eq, Nat.reducePow]) |
+    (simpa only [full_add32_bits] using full_add32_eval _ _ _)
 
 /-! ## `r4s_jet_sha_256_iv` and `r4s_jet_sha_256_block` -/
 
@@ -279,7 +293,8 @@ theorem r4s_jet_sha_256_iv_correct (s0 sf : ArmState)
   case iv =>
     have rb := stp4_seq_readback s0.mem (r (.GPR 0#5) s0) h_out 1779033703#32 3144134277#32
       1013904242#32 2773480762#32 1359893119#32 2600822924#32 528734635#32 1541459225#32
-    simp only [BitVec.reduceAppend] at rb; exact rb
+    simp only [BitVec.reduceAppend] at rb
+    exact rb
 
 private theorem block_at_eq (a : BitVec 64) (s : ArmState) :
     block_at a s = blockWords (hash_at a s) (hash_at (a + 32#64) s) := by
@@ -354,7 +369,8 @@ private theorem block_epilogue (s0 sf : ArmState) (lr : BitVec 64) (he : Entry t
   simp only [memory_rules] at hsaved
   sym_n 3
   case h_s2_sp_aligned => exact sp_aligned_add h_s1_sp_aligned 16#64 (by decide)
-  simp only [hsaved, true_and]; sym_regs
+  simp only [hsaved, true_and]
+  sym_regs
 
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 100000 in
@@ -417,7 +433,8 @@ theorem r4s_jet_sha_256_block_correct (s0 sf : ArmState) (h_pre : BlockPre s0)
 
 private theorem words2_witness (program : Program) (entry : BitVec 64) (x y : BitVec 32) :
     ∃ s0, Entry program entry s0 ∧ w32 0 s0 = x ∧ w32 1 s0 = y := by
-  obtain ⟨s0, he, h0, h1, -⟩ := words_witness program entry x y 0#32; exact ⟨s0, he, h0, h1⟩
+  obtain ⟨s0, he, h0, h1, -⟩ := words_witness program entry x y 0#32
+  exact ⟨s0, he, h0, h1⟩
 
 theorem r4s_jet_verify_pre_satisfiable (x : BitVec 32) :
     ∃ s0, Entry jet_verify_program entry_r4s_jet_verify s0 ∧ w32 0 s0 = x := by
@@ -439,7 +456,7 @@ theorem r4s_jet_sha_256_iv_pre_satisfiable (out : BitVec 64) (h : out.toNat + 32
       mem_legal' (r (.GPR 0) s0) 32 := by
   obtain ⟨s0, he, h0, -⟩ :=
     args_witness jet_sha_256_iv_program entry_r4s_jet_sha_256_iv out 0#64 0#64 0#64 fun _ => 0#8
-  exact ⟨s0, he, h0, by rw [h0]; exact h⟩
+  exact ⟨s0, he, h0, by simpa only [h0] using mem_legal'.of_omega h⟩
 
 theorem r4s_jet_sha_256_block_pre_satisfiable (H L R : Hash256) : ∃ s0 : ArmState,
     BlockPre s0 ∧ state_at (r (.GPR 0) s0) s0 = H ∧ hash_at (r (.GPR 1) s0) s0 = L ∧
@@ -449,11 +466,15 @@ theorem r4s_jet_sha_256_block_pre_satisfiable (H L R : Hash256) : ∃ s0 : ArmSt
       0#64 0#64 0x50000#64 (by decide) (hashesMem true fun k => [H, L, R].getD k Hash256.zero)
   obtain ⟨hrod, -, s0h, h1, h2, -, -⟩ := hashesMem_spec hmem
   refine ⟨s0, ⟨he, hrod, ?_, ?_, ?_⟩, ?inputs⟩
-  case inputs => rw [x0, x1]; exact ⟨s0h rfl, h1, h2⟩
+  case inputs =>
+    rw [x0, x1]
+    exact ⟨s0h rfl, h1, h2⟩
   · simp only [x1, x2, sp]
     simp [Memory.Region.pairwiseSeparate, Memory.Region.separate, mem_separate'.iff_omega,
       text_base, text_size, rodata_base, rodata_size]
-  · simp only [x0, x2]; simp [mem_separate'.iff_omega]
-  · simp only [x0, sp]; simp [mem_separate'.iff_omega]
+  · simp only [x0, x2]
+    simp [mem_separate'.iff_omega]
+  · simp only [x0, sp]
+    simp [mem_separate'.iff_omega]
 
 end SimplicityBin.CoreJets

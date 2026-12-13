@@ -3,10 +3,9 @@ import SimplicityBin.Sha256Prims
 
 /-! # `r4s_sha256_compress`
 
-`r4s_sha256_compress` updates a `[u32; 8]` state from a 64-byte block. Its 115 linked
-instructions execute 3586 steps across the prologue (14), loop 1 (16 × 13), middle (16),
-loop 2 (64 × 52) and epilogue (20). Each segment is simulated once. The loops are closed by
-induction and bridged to `Spec`'s `SHA256.compress` via `compress_eq_ringLoop`. -/
+The 115 linked instructions update eight state words from a 64-byte block in 3586 steps.
+The prologue takes 14 steps, the load loop 16 × 13, the middle 16, the round loop 64 × 52 and the epilogue 20.
+Induction covers both loops and `compress_eq_ringLoop` connects the schedule ring to `SHA256.compress`. -/
 
 namespace SimplicityBin.SHA256
 
@@ -37,8 +36,10 @@ def hash_at (a : BitVec 64) (s : ArmState) : Hash256 :=
 theorem hash_at_congr {s' s : ArmState} {A : BitVec 64}
     (h : ∀ k < 32, read_mem_bytes 1 (A + BitVec.ofNat 64 k) s' =
       read_mem_bytes 1 (A + BitVec.ofNat 64 k) s) : hash_at A s' = hash_at A s := by
-  have h0 := h 0 (by decide); simp only [BitVec.add_zero] at h0
-  simp only [hash_at, be32_at, BitVec.add_assoc, BitVec.reduceAdd, h0]; simp (disch := decide) only [h]
+  have h0 := h 0 (by decide)
+  simp only [BitVec.add_zero] at h0
+  simp only [hash_at, be32_at, BitVec.add_assoc, BitVec.reduceAdd, h0]
+  simp (disch := decide) only [h]
 
 def blockWords (L R : Hash256) : List (BitVec 32) :=
   [L.w0, L.w1, L.w2, L.w3, L.w4, L.w5, L.w6, L.w7, R.w0, R.w1, R.w2, R.w3, R.w4, R.w5, R.w6, R.w7]
@@ -53,7 +54,9 @@ abbrev hash_clobbers : List StateField :=
 
 theorem rodata_k (s : ArmState) (h : RodataLoaded s) (t : Nat) (ht : t < 64) :
     read_mem_bytes 4 (rodata_base + BitVec.ofNat 64 (4 * t)) s = SHA256.k t :=
-  (rodata_word_at s h (4 * t) (by simp only [rodata_size]; omega)).trans (rodata_words ⟨t, ht⟩)
+  (rodata_word_at s h (4 * t) (by
+    simp only [rodata_size]
+    omega)).trans (rodata_words ⟨t, ht⟩)
 
 /-! ## The stack frame -/
 
@@ -109,7 +112,7 @@ private theorem Frame.of_regs {e s s' : ArmState} (h : Frame e s)
 private theorem Frame.w_pc {e s : ArmState} (h : Frame e s) (v : BitVec 64) : Frame e (w .PC v s) := by
   exact h.of_regs ((w_program ..).trans h.program) ((r_of_w_different (by decide)).trans h.err)
     ((CheckSPAlignment_w_different_eq (by decide)).mpr h.sp_aligned) (r_of_w_different (by decide))
-    (fun f hf => r_of_w_different (by rintro rfl; exact hf (by decide))) (by simp [state_simp_rules])
+    (fun f hf => r_of_w_different (ne_pc_of_not_mem hf)) (by simp [state_simp_rules])
 
 /-! ## Prologue and Loop 1 -/
 
@@ -138,8 +141,12 @@ private theorem prologue (s0 sf : ArmState) (h : CompressPre s0) (h_run : sf = r
         (r (.GPR 21#5) s0 ++ r (.GPR 22#5) s0) (r (.GPR 19#5) s0 ++ r (.GPR 20#5) s0) by
     obtain ⟨hprog, herr, hal, hsp, hregs, hpc, hx1, hx8, hx9, hx10, hmem⟩ := h'
     exact ⟨⟨hprog, herr, hal, hsp, hregs,
-      by simp only [SavedSlots, memory_rules, hmem]; exact prologue_saved _ _ hF ..,
-      fun n a hs => by simp only [memory_rules, hmem]; exact prologue_outside _ _ _ _ _ _ _ _ n a hs⟩,
+      by
+        simp only [SavedSlots, memory_rules, hmem]
+        exact prologue_saved _ _ hF ..,
+      fun n a hs => by
+        simp only [memory_rules, hmem]
+        exact prologue_outside _ _ _ _ _ _ _ _ n a hs⟩,
       hpc, hx1, hx8, by simpa using hx9, hx10, fun j hj => by omega⟩
   obtain ⟨⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩, -, -⟩ := h
   simp only [state_simp_rules, entry_r4s_sha256_compress] at h_s0_pc h_s0_err
@@ -175,7 +182,8 @@ private theorem loop1_body (s0 sf : ArmState) (i : Nat) (A F : BitVec 64) (hi : 
   case mem =>
     sym_aggregate
     congr 1
-    · rw (config := { transparency := .default }) [lsl2_eq]; rw [ofNat_lsl2]
+    · rw (config := { transparency := .default }) [lsl2_eq]
+      rw [ofNat_lsl2]
     · simp only [BitVec.add_assoc, BitVec.reduceAdd, BitVec.add_zero, rev_gather, be32_at,
         memory_rules]
 
@@ -199,13 +207,16 @@ private theorem loop1_iter {e s : ArmState} (he : CompressPre e) {i : Nat} (hi :
   have hfr' := Frame.of_store hfr hF bprog berr bspa (bregs _ (by decide))
     (fun f hf => bregs f (not_mem_of_subset (by decide) hf)) i hi _ bmem
   refine ⟨hfr'.w_pc _, by rw [r_of_w_same], by rw [r_of_w_different (by decide), bregs _ (by decide), hx1],
-    by rw [r_of_w_different (by decide)]; exact bx8,
+    (r_of_w_different (by decide)).trans bx8,
     by rw [r_of_w_different (by decide), bx9, x9_step],
     by rw [r_of_w_different (by decide), bregs _ (by decide), hx10], fun j hj => ?_⟩
-  rw [read_mem_bytes_of_w]; simp only [memory_rules, bmem] at hring ⊢
+  rw [read_mem_bytes_of_w]
+  simp only [memory_rules, bmem] at hring ⊢
   by_cases hji : j = i
-  · subst hji; rw [ring_slot_same, hfr.be32 (he.separate.get 1 2) j hi]
-  · rw [ring_slot_other _ _ hF j i (by omega) hi hji]; exact hring j (by omega)
+  · subst hji
+    rw [ring_slot_same, hfr.be32 (he.separate.get 1 2) j hi]
+  · rw [ring_slot_other _ _ hF j i (by omega) hi hji]
+    exact hring j (by omega)
 
 /-! ## Middle and Loop 2 -/
 
@@ -266,10 +277,12 @@ private theorem middle {e s : ArmState} (he : CompressPre e) (h : Loop1At e s 16
   refine ⟨Frame.of_regs hfr bprog berr bspa (bregs _ (by decide))
     (fun f hf => bregs f (not_mem_of_subset (by decide) hf)) bmem, bpc, bx1,
     bx3.trans hfr.sp, bx7, hst ▸ bh0, hst ▸ bst, fun h => absurd h (by decide), fun j hj => ?_⟩
-  simp only [memory_rules, bmem] at hring ⊢; exact hring j hj
+  simp only [memory_rules, bmem] at hring ⊢
+  exact hring j hj
 
 private theorem w32_w_pc (i : BitVec 5) (v : BitVec 64) (s : ArmState) : w32 i (w .PC v s) = w32 i s := by
-  simp only [w32]; rw [r_of_w_different (fun h => StateField.noConfusion h)]
+  simp only [w32]
+  rw [r_of_w_different (fun h => StateField.noConfusion h)]
 
 private abbrev loop2_clobbers : List StateField :=
   [.GPR 2#5, .GPR 4#5, .GPR 5#5, .GPR 6#5, .GPR 7#5, .GPR 16#5, .GPR 17#5, .GPR 19#5,
@@ -316,13 +329,16 @@ private theorem loop2_body (s0 sf : ArmState) (t : Nat) (F : BitVec 64) (S : Has
   case z =>
     rw [ofNat_succ, cmp_z (t + 1) 64 0xffffffffffffffbf#64 (by decide) (by omega)]
     simp only [show (t + 1 = 64) ↔ (t = 63) by omega]
-  case h16 => sym_aggregate; exact hg
+  case h16 =>
+    sym_aggregate
+    exact hg
   case mem =>
     rw [hm51, h_s50_memory_effects, hm49]
     sym_aggregate
     simp only [hm8, hm14, hm19, hm32, idx_t t ht, idx_succ t ht, idx_add32 t 14 ht (by decide),
       idx_add32 t 9 ht (by decide), hR', ssig0_32, ssig1_32, ringNext]
-    congr 1; ac_rfl
+    congr 1
+    ac_rfl
   case st =>
     sym_aggregate
     simp only [hm5, hm8, idx_t t ht, ofNat_lsl2, hK, hR', ha, hb, hc, hd, he, hf, hg, hh,
@@ -349,12 +365,15 @@ private theorem loop2_iter {e s : ArmState} (he : CompressPre e) {t : Nat} (ht :
     (fun f hf => bregs f (not_mem_of_subset (by decide) hf)) (t % 16) (Nat.mod_lt _ (by decide)) _ bmem
   refine ⟨hfr'.w_pc _, by rw [r_of_w_same], by rw [r_of_w_different (by decide), bregs _ (by decide), hx1],
     by rw [r_of_w_different (by decide), bregs _ (by decide), hx3],
-    by rw [r_of_w_different (by decide)]; exact bx7, ?_, by simpa only [SRegs, w32_w_pc] using bst,
+    (r_of_w_different (by decide)).trans bx7, ?_, by simpa only [SRegs, w32_w_pc] using bst,
     fun _ => (w32_w_pc _ _ _).trans bh16, fun j hj => ?_⟩
   · simp only [HRegs, w32_w_pc, w32] at hh0 ⊢
-    simp (disch := decide) only [bregs]; exact hh0
-  · rw [read_mem_bytes_of_w]; simp only [memory_rules, bmem] at hring ⊢
-    rw [ring_store _ _ hF t _ R hring j hj]; rfl
+    simp (disch := decide) only [bregs]
+    exact hh0
+  · rw [read_mem_bytes_of_w]
+    simp only [memory_rules, bmem] at hring ⊢
+    rw [ring_store _ _ hF t _ R hring j hj]
+    rfl
 
 private theorem rounds {e s : ArmState} (he : CompressPre e) {H : Hash256} {R : Nat → BitVec 32}
     (h : Loop2At e s 0 H R) :
@@ -419,7 +438,7 @@ private theorem compress_full (s0 sf : ArmState) (h_pre : CompressPre s0)
   rw [show 3586 = 14 + 13 * 16 + 16 + 52 * 64 + 20 by rfl, run_plus] at h_run
   generalize run (14 + 13 * 16 + 16 + 52 * 64) s0 = s at compressed h_run
   obtain ⟨hfr, hpc, -, -, -, hh0, hst, h16, -⟩ := compressed
-  -- Epilogue (20): add working state into `*x0`, restore `callee_saved`, and return.
+  -- The 20-step epilogue adds the working state to `*x0`, restores the saved registers and returns.
   obtain ⟨herr, hprog, hpc', hsaved, hmem, hregs⟩ :=
     epilogue_body s0 s sf (r (.GPR 0#5) s0) _ _ (h_pre.separate.get 0 2) hpc
       hfr.program hfr.err hfr.sp_aligned (hfr.regs _ (by decide)) hfr.sp hh0 hst (h16 (by decide))
@@ -466,10 +485,12 @@ def hashWord (H : Hash256) : Nat → BitVec 32
   | 0 => H.w0 | 1 => H.w1 | 2 => H.w2 | 3 => H.w3 | 4 => H.w4 | 5 => H.w5 | 6 => H.w6 | _ => H.w7
 
 private def witnessMem (H : Hash256) (block : Fin 64 → BitVec 8) : Memory := fun a =>
-  if (a - 0x30000#64).toNat < 32 then
-    extractLsb' (8 * ((a - 0x30000#64).toNat % 4)) 8 (hashWord H ((a - 0x30000#64).toNat / 4))
-  else if h : (a - 0x40000#64).toNat < 64 then block ⟨_, h⟩
-  else rodataMem a
+  let stateOffset := (a - 0x30000#64).toNat
+  let blockOffset := (a - 0x40000#64).toNat
+  if stateOffset < 32 then
+    extractLsb' (8 * (stateOffset % 4)) 8 (hashWord H (stateOffset / 4))
+  else
+    if h : blockOffset < 64 then block ⟨blockOffset, h⟩ else rodataMem a
 
 theorem compress_pre_satisfiable (H : Hash256) (block : Fin 64 → BitVec 8) : ∃ s0,
     CompressPre s0 ∧
@@ -486,14 +507,19 @@ theorem compress_pre_satisfiable (H : Hash256) (block : Fin 64 → BitVec 8) : �
     rw [hmem, Memory.read_bytes_one_eq, Memory.read_bytes_one_eq]
     show witnessMem H block (rodata_base + BitVec.ofNat 64 i) = rodataMem (rodata_base + BitVec.ofNat 64 i)
     simp only [rodata_size] at hi
-    have h0 : ¬ (rodata_base + BitVec.ofNat 64 i - 0x30000#64).toNat < 32 := by simp only [rodata_base]; bv_omega
-    have h1 : ¬ (rodata_base + BitVec.ofNat 64 i - 0x40000#64).toNat < 64 := by simp only [rodata_base]; bv_omega
+    have h0 : ¬ (rodata_base + BitVec.ofNat 64 i - 0x30000#64).toNat < 32 := by
+      simp only [rodata_base]
+      bv_omega
+    have h1 : ¬ (rodata_base + BitVec.ofNat 64 i - 0x40000#64).toNat < 64 := by
+      simp only [rodata_base]
+      bv_omega
     simp only [witnessMem, h0, h1, ↓reduceIte, ↓reduceDIte]
   case sep =>
     simp only [x0, x1, sp, Memory.Region.pairwiseSeparate]
     simp [Memory.Region.separate, mem_separate'.iff_omega, text_base, text_size, rodata_base, rodata_size]
   case block =>
-    intro j; rw [x1, hmem, Memory.read_bytes_one_eq]
+    intro j
+    rw [x1, hmem, Memory.read_bytes_one_eq]
     show witnessMem H block (0x40000#64 + BitVec.ofNat 64 j) = _
     have hj := j.isLt
     have h0 : ¬ (0x40000#64 + BitVec.ofNat 64 j - 0x30000#64).toNat < 32 := by bv_omega
@@ -507,10 +533,11 @@ theorem compress_pre_satisfiable (H : Hash256) (block : Fin 64 → BitVec 8) : �
       Nat.reduceDiv, Nat.reduceMul, Nat.reduceLT, ↓reduceIte, hashWord, Hash256.wordToBytes_roundtrip]
 
 def hashesMem (le0 : Bool) (hs : Nat → Hash256) : Memory := fun a =>
-  if (a - 0x30000#64).toNat < 160 then
-    extractLsb' (8 * (if le0 && (a - 0x30000#64).toNat < 32 then (a - 0x30000#64).toNat % 4
-      else 3 - (a - 0x30000#64).toNat % 4)) 8
-      (hashWord (hs ((a - 0x30000#64).toNat / 32)) ((a - 0x30000#64).toNat % 32 / 4))
+  let offset := (a - 0x30000#64).toNat
+  if offset < 160 then
+    let byte := if le0 && offset < 32 then offset % 4 else 3 - offset % 4
+    let word := hashWord (hs (offset / 32)) (offset % 32 / 4)
+    extractLsb' (8 * byte) 8 word
   else rodataMem a
 
 theorem hashesMem_spec {s : ArmState} {le0 : Bool} {hs : Nat → Hash256}
@@ -525,9 +552,13 @@ theorem hashesMem_spec {s : ArmState} {le0 : Bool} {hs : Nat → Hash256}
     rw [hmem, Memory.read_bytes_one_eq, Memory.read_bytes_one_eq]
     show hashesMem le0 hs (rodata_base + BitVec.ofNat 64 i) = rodataMem (rodata_base + BitVec.ofNat 64 i)
     simp only [rodata_size] at hi
-    have h0 : ¬ (rodata_base + BitVec.ofNat 64 i - 0x30000#64).toNat < 160 := by simp only [rodata_base]; bv_omega
+    have h0 : ¬ (rodata_base + BitVec.ofNat 64 i - 0x30000#64).toNat < 160 := by
+      simp only [rodata_base]
+      bv_omega
     simp only [hashesMem, h0, ↓reduceIte]
-  all_goals try (intro hle; subst hle)
+  all_goals try
+    intro hle
+    subst hle
   all_goals
     simp only [hash_at, be32_at, state_at, hmem, read_bytes_4, Memory.read_bytes_one_eq,
       Memory.read, read_store, hashesMem, BitVec.reduceAdd, BitVec.reduceSub,

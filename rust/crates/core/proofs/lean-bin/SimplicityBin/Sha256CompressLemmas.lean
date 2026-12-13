@@ -3,9 +3,8 @@ import SimplicityBin.ByteMem
 
 /-! # Schedule ring and context-free lemmas for `r4s_sha256_compress`
 
-Equivalence between the 16-word schedule ring and `Spec`'s `SHA256.compressLoop`,
-plus kernel-checked facts about register-offset addressing, ring slots, `cmp`,
-`rev`, `.rodata` round constants, and the 160-byte stack frame. -/
+The 16-word ring implements the schedule consumed by `SHA256.compressLoop`.
+The remaining lemmas cover ring addressing, instruction semantics, round constants and the 160-byte frame. -/
 
 namespace SimplicityBin.SHA256
 
@@ -29,12 +28,12 @@ def ringWindow (t : Nat) (R : Nat → BitVec 32) : List (BitVec 32) :=
 def ringLoop : Nat → Hash256 → (Nat → BitVec 32) → Hash256 × (Nat → BitVec 32)
   | 0, S, R => (S, R)
   | t + 1, S, R =>
-    let p := ringLoop t S R
-    (SHA256.round p.1 (SHA256.k t) (p.2 (t % 16)), ringUpd t p.2)
+    let (state, ring) := ringLoop t S R
+    (SHA256.round state (SHA256.k t) (ring (t % 16)), ringUpd t ring)
 
 theorem kList_drop (t : Nat) (h : t < 64) :
     SHA256.kList.drop t = SHA256.k t :: SHA256.kList.drop (t + 1) := by
-  have h' : t < SHA256.kList.length := by rw [SHA256.kList_length]; exact h
+  have h' : t < SHA256.kList.length := by simpa only [SHA256.kList_length] using h
   rw [List.drop_eq_getElem_cons h', SHA256.k, List.getD_eq_getElem?_getD,
     List.getElem?_eq_getElem h', Option.getD_some]
 
@@ -43,11 +42,12 @@ theorem compressLoop_ring_step (t : Nat) (ks : List (BitVec 32)) (S : Hash256)
     SHA256.compressLoop (SHA256.k t :: ks) (ringWindow t R) S =
       SHA256.compressLoop ks (ringWindow (t + 1) (ringUpd t R))
         (SHA256.round S (SHA256.k t) (R (t % 16))) := by
-  simp only [ringWindow, SHA256.compressLoop]; congr 1
+  simp only [ringWindow, SHA256.compressLoop]
+  congr 1
   simp only [ringUpd, ringNext, Nat.add_assoc, Nat.reduceAdd, Nat.add_mod_right,
     List.cons.injEq, and_true]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
-    split <;> first | rfl | omega | exact absurd trivial ‹_›
+  repeat' apply And.intro
+  all_goals split <;> first | rfl | omega | contradiction
 
 theorem compressLoop_ringLoop (S : Hash256) (R : Nat → BitVec 32) :
     ∀ t, t ≤ 64 →
@@ -57,18 +57,21 @@ theorem compressLoop_ringLoop (S : Hash256) (R : Nat → BitVec 32) :
   | 0, _ => rfl
   | t + 1, h => by
     rw [← compressLoop_ringLoop S R t (by omega), kList_drop t (by omega),
-      compressLoop_ring_step]; rfl
+      compressLoop_ring_step]
+    rfl
 
 theorem compress_eq_ringLoop (H : Hash256) (R : Nat → BitVec 32) :
     SHA256.compress H (ringWindow 0 R) = SHA256.addState H (ringLoop 64 H R).1 := by
   have h := compressLoop_ringLoop H R 64 (Nat.le_refl 64)
   rw [show SHA256.kList.drop 64 = [] from rfl] at h
-  rw [SHA256.compress, ← h]; simp only [SHA256.compressLoop]
+  rw [SHA256.compress, ← h]
+  simp only [SHA256.compressLoop]
 
 /-! ## Register-offset addressing, ring indices, and `cmp` -/
 
 theorem lsl2_eq (x : BitVec 64) : setWidth 64 (setWidth 62 x ++ 0#2) = x <<< 2 := by
-  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
   simp only [BitVec.getLsbD_setWidth, BitVec.getLsbD_append, BitVec.getLsbD_shiftLeft, hi,
     decide_true, Bool.true_and]
   by_cases h : i < 2
@@ -77,18 +80,21 @@ theorem lsl2_eq (x : BitVec 64) : setWidth 64 (setWidth 62 x ++ 0#2) = x <<< 2 :
 
 theorem ofNat_lsl2 (t : Nat) : BitVec.ofNat 64 t <<< 2 = BitVec.ofNat 64 (4 * t) := by
   apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq, Nat.reducePow]; omega
+  simp only [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq, Nat.reducePow]
+  omega
 
 theorem ofNat_succ (t : Nat) : BitVec.ofNat 64 t + 1#64 = BitVec.ofNat 64 (t + 1) := by
   apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.reducePow]; omega
+  simp only [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.reducePow]
+  omega
 
 theorem and15_lsl2 (x : BitVec 64) :
     (x &&& 15#64) <<< 2 = BitVec.ofNat 64 (4 * (x.toNat % 16)) := by
   have h15 : x.toNat &&& 15 = x.toNat % 16 := Nat.and_two_pow_sub_one_eq_mod x.toNat 4
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_shiftLeft, BitVec.toNat_and, BitVec.toNat_ofNat, Nat.shiftLeft_eq,
-    Nat.reducePow, Nat.reduceMod, h15]; omega
+    Nat.reducePow, Nat.reduceMod, h15]
+  omega
 
 theorem idx_t (t : Nat) (ht : t < 64) :
     (BitVec.ofNat 64 t &&& 15#64) <<< 2 = BitVec.ofNat 64 (4 * (t % 16)) := by
@@ -96,14 +102,18 @@ theorem idx_t (t : Nat) (ht : t < 64) :
 
 theorem idx_succ (t : Nat) (ht : t < 64) :
     ((BitVec.ofNat 64 t + 1#64) &&& 15#64) <<< 2 = BitVec.ofNat 64 (4 * ((t + 1) % 16)) := by
-  rw [and15_lsl2]; congr 3
-  simp only [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.reducePow]; omega
+  rw [and15_lsl2]
+  congr 3
+  simp only [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.reducePow]
+  omega
 
 theorem idx_add32 (t c : Nat) (ht : t < 64) (hc : c < 16) :
     (setWidth 64 (setWidth 32 (BitVec.ofNat 64 t) + BitVec.ofNat 32 c) &&& 15#64) <<< 2 =
       BitVec.ofNat 64 (4 * ((t + c) % 16)) := by
-  rw [and15_lsl2]; congr 3
-  simp only [BitVec.toNat_setWidth, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.reducePow]; omega
+  rw [and15_lsl2]
+  congr 3
+  simp only [BitVec.toNat_setWidth, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.reducePow]
+  omega
 
 /-! ## Instruction bridges -/
 
@@ -114,7 +124,8 @@ theorem rev_gather (b0 b1 b2 b3 : BitVec 8) (h₀ h₁ h₂ h₃ h₄) :
       b0 ++ b1 ++ b2 ++ b3 := by
   unfold rev_vector
   simp (disch := decide) only [↓reduceDIte, rev_elems_step, rev_elems_base]
-  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
   simp only [BitVec.getLsbD_cast, BitVec.getLsbD_append, BitVec.getLsbD_setWidth,
     BitVec.getLsbD_ushiftRight, BitVec.getLsbD_or, BitVec.getLsbD_shiftLeft]
   rcases i with _|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|i
@@ -152,10 +163,13 @@ theorem ring_store (m : Memory) (F : BitVec 64) (hF : mem_legal' F 160) (t : Nat
     ∀ j < 16, Memory.read_bytes 4 (F + BitVec.ofNat 64 (4 * j))
         (Memory.write_bytes 4 (F + BitVec.ofNat 64 (4 * (t % 16))) v m) =
       if j = t % 16 then v else R j := by
-  intro j hj; have := hF.omega_def
+  intro j hj
+  have := hF.omega_def
   split
-  · subst j; exact read_bytes_write_bytes_self (by decide)
-  · rw [Memory.read_bytes_write_bytes_eq_read_bytes_of_mem_separate' (by mem_omega)]; exact hR j hj
+  · subst j
+    exact read_bytes_write_bytes_self (by decide)
+  · rw [Memory.read_bytes_write_bytes_eq_read_bytes_of_mem_separate' (by mem_omega)]
+    exact hR j hj
 
 theorem ring_slot_same (m : Memory) (F : BitVec 64) (k : Nat) (v : BitVec 32) :
     Memory.read_bytes 4 (F + BitVec.ofNat 64 (4 * k))

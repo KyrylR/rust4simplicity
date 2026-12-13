@@ -2,9 +2,8 @@ import SimplicityBin.Secp256k1ScalarKernel
 
 /-! # Linked scalar multiplication, squaring and endomorphisms
 
-The binary adapter copies both inputs to the Rust kernel's argument slots
-and copies its indirect result back out. The three unary adapters are tail
-calls, using either a repeated pointer or a constant from the linked image. -/
+The binary adapter copies both inputs into argument slots and returns the kernel's indirect result.
+The three unary adapters tail-call a multiplier with a repeated pointer or a constant from the linked image. -/
 
 namespace SimplicityBin.Secp256k1ScalarMul
 
@@ -63,13 +62,15 @@ def limbs (x : Hash256) : Limbs := ⟨x.w0, x.w1, x.w2, x.w3, x.w4, x.w5, x.w6, 
 private theorem literal {s : ArmState} (h : RodataLoaded s) (o : Nat) (ho : o + 32 ≤ rodata_size) :
     load (rodata_base + BitVec.ofNat 64 o) s.mem = limbs (rodataHash o) := by
   rw [← rodata_state_at s h o ho]
-  simp only [state_at, memory_rules]; rfl
+  simp only [state_at, memory_rules]
+  rfl
 
 private theorem loaded {s : ArmState} (h : RodataLoaded s) :
     load cnAddr s.mem = CN ∧ low beta s.mem = secpBeta ∧ low lambda s.mem = secpLambda := by
   refine ⟨(literal h 640 (by decide)).trans ?_, (congrArg val (literal h 576 (by decide))).trans ?_,
     (congrArg val (literal h 608 (by decide))).trans ?_⟩
-  · simp only [limbs, CN, Limbs.mk.injEq]; decide +kernel
+  · simp only [limbs, CN, Limbs.mk.injEq]
+    decide +kernel
   · decide +kernel
   · decide +kernel
 
@@ -82,49 +83,67 @@ theorem r4s_scalar_multiply_correct (s t : ArmState)
   rw [show 705 = 23 + 671 + 11 by rfl, run_plus, run_plus] at hr
   generalize ha : run 23 s = a at hr
   generalize hb : run 671 a = b at hr
-  have localAddr : stack s 112 = stack s 336 + 224#64 := by unfold stack; bv_omega
+  have localAddr : stack s 112 = stack s 336 + 224#64 := by
+    unfold stack
+    bv_omega
   have locals {p : A} {n : Nat} (h : mem_separate' p n (stack s 336) 336) :
-      mem_separate' p n (stack s 112) 112 := by rw [localAddr]; sep_omega h
+      mem_separate' p n (stack s 112) 112 := by
+    rw [localAddr]
+    sep_omega h
   obtain ⟨pc, err, pg, sp, out, x, y, dest, lr, lx, ly, saved, regs, fa⟩ :=
     marshal s a hp.toEntry (locals hp.x) (locals (he.y rfl).2) ha.symm
   have align := stack_aligned sp hp.sp_aligned
   have stackEq : stack a 224 = stack s 336 := by
-    change g 31 a - 224#64 = _; rw [sp, localAddr, BitVec.add_sub_cancel]
+    change g 31 a - 224#64 = _
+    rw [sp, localAddr, BitVec.add_sub_cancel]
   have leg := hp.x.hb
   have pre : WritePre text_program entry_scalar_multiply 8 224 a := by
     refine ⟨⟨pc, pg.trans hp.program, align, err⟩, ?_, ?_⟩
-    · rw [stackEq, ← g, x, localAddr]; sep_omega leg
-    · rw [stackEq, ← g, out, localAddr]; sep_omega leg
+    · rw [stackEq, ← g, x, localAddr]
+      sep_omega leg
+    · rw [stackEq, ← g, out, localAddr]
+      sep_omega leg
   have hc := mem_separate'_of_mem_separate'_of_mem_subset' he.rodataStack
     (show mem_subset' cnAddr 20 rodata_base rodata_size by decide)
   have lit : digits 5 cnAddr s.mem = C := by
     have h := (loaded hi).1
     simp only [load, CN, Limbs.mk.injEq] at h
-    obtain ⟨h0,h1,h2,h3,h4,_⟩ := h
-    simp only [digits, BitVec.add_assoc, BitVec.reduceAdd, h0,h1,h2,h3,h4]; rfl
+    obtain ⟨h0, h1, h2, h3, h4, _⟩ := h
+    simp only [digits, BitVec.add_assoc, BitVec.reduceAdd, h0, h1, h2, h3, h4]
+    rfl
   obtain ⟨⟨ok, ret, pg', keep⟩, hv, fb⟩ := scalar_multiply_correct a b pre
-    (by rw [stackEq, y, localAddr]; sep_omega leg)
-    (by rw [stackEq]; sep_omega hc)
+    (by
+      rw [stackEq, y, localAddr]
+      sep_omega leg)
+    (by
+      rw [stackEq]
+      sep_omega hc)
     ((digits_frame fa (locals hc)).trans lit) hb.symm
   have sp' : g 31 b = stack s 112 := (keep _ (by decide)).trans sp
   have dst : g 19 b = g 2 s := (keep _ (by decide)).trans dest
   obtain ⟨et, rt, pt, st, r30, r19, kt, ft, ht⟩ := unmarshal b t
     ⟨ret.trans lr, pg'.trans (pg.trans hp.program), sp_aligned_of_sp (keep _ (by decide)) align, ok⟩
-    (by rw [sp', dst]; exact (locals hp.dest.symm).symm) hr
+    (by
+      rw [sp', dst]
+      exact (locals hp.dest.symm).symm) hr
   rw [stackEq, out] at fb
-  have sv : Memory.read_bytes 16 (stack s 112 + 96#64) b.mem = g 19 s ++ g 30 s :=
-    (fb _ _ (by rw [localAddr]; sep_omega leg)
-      (by rw [localAddr]; sep_omega leg)).trans saved
+  have sv : Memory.read_bytes 16 (stack s 112 + 96#64) b.mem = g 19 s ++ g 30 s := by
+    refine (fb _ _ ?_ ?_).trans saved
+    all_goals
+      rw [localAddr]
+      sep_omega leg
   simp only [sp', sv, extractLsb'_append_lo64, extractLsb'_append_hi64] at r30 r19
   rw [sp', stack, show BitVec.ofNat 64 112 = 112#64 from rfl, BitVec.sub_add_cancel] at st
-  rw [dst] at ft; rw [dst, sp'] at ht
+  rw [dst] at ft
+  rw [dst, sp'] at ht
   change val (load (g 8 a) b.mem) = scMul (val (load (g 0 a) a.mem)) (val (load (g 1 a) a.mem)) at hv
   rw [out, x, y, lx, ly] at hv
   have hrtn : Returns s t := by
     refine ⟨et, rt.trans r30, pt.trans (pg'.trans pg), ?_⟩
     close_saved_regs volatile [.GPR 19, .GPR 30, .GPR 31] via [kt, keep, regs]
   have hf : MEM_UNCHANGED_EXCEPT [(g 2 s, 32), (stack s 336, 336)] (t,s) := by
-    intro n p h; simp only [memory_rules]
+    intro n p h
+    simp only [memory_rules]
     have hs : mem_separate' p n (stack s 336) 336 := h.get 0 2
     have l : mem_separate' p n (stack s 112) 112 := locals hs
     exact (ft n p (h.get 0 1)).trans ((fb n p (by sep_omega l) (by sep_omega hs)).trans (fa n p l))
@@ -143,15 +162,17 @@ private theorem adapters :
     Adapter entry_r4s_fe_multiply_beta entry_r4s_fe_multiply 4 (fun _ => beta) ∧
     Adapter entry_r4s_scalar_square entry_r4s_scalar_multiply 3 (g 0) ∧
     Adapter entry_r4s_scalar_multiply_lambda entry_r4s_scalar_multiply 4 (fun _ => lambda) := by
-  refine ⟨?_, ?_, ?_⟩
+  refine ⟨?betaCall, ?square, ?lambdaCall⟩
   all_goals
-    intro s0 sf hp h_run; obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := hp
+    intro s0 sf hp h_run
+    obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := hp
     simp only [g, read_pc, read_err, entry_r4s_fe_multiply_beta, entry_r4s_fe_multiply,
       entry_r4s_scalar_square, entry_r4s_scalar_multiply_lambda, entry_r4s_scalar_multiply,
       beta, lambda, BitVec.ofNat_eq_ofNat] at h_s0_pc h_s0_err ⊢
-  · sym_n 4; sym_regs [volatile]
-  · sym_n 3; sym_regs [volatile]
-  · sym_n 4; sym_regs [volatile]
+  case' betaCall => sym_n 4
+  case' square => sym_n 3
+  case' lambdaCall => sym_n 4
+  all_goals sym_regs [volatile]
 
 private theorem unary {pc target : A} {n depth steps : Nat} {y : ArmState → A}
     {s t : ArmState} {op : Nat → Nat → Nat} {jet : (Ty.word 8).Sem} {callJet : ArmState → (Ty.word 8).Sem}
@@ -163,10 +184,13 @@ private theorem unary {pc target : A} {n depth steps : Nat} {y : ArmState → A}
     (hj : SecpJet.write (op (arg s 0) (low (y s) s.mem)) = jet)
     (hr : t = run (n + steps) s) :
     WordResult s t 1 depth (op (arg s 0) (low (y s) s.mem)) jet ∧ Preserved s t 1 := by
-  rw [run_plus] at hr; generalize ha : run n s = a at hr
+  rw [run_plus] at hr
+  generalize ha : run n s = a at hr
   obtain ⟨pc', err, pg, x, y', dest, mem, regs⟩ := ad s a hp.toEntry ha.symm
   simp only [g] at x y' dest
-  have sp : stack a depth = stack s depth := by unfold stack; rw [regs _ (by decide)]
+  have sp : stack a depth = stack s depth := by
+    unfold stack
+    rw [regs _ (by decide)]
   have pre : WritePre text_program target 2 depth a :=
     ⟨⟨pc', pg.trans hp.program, sp_aligned_of_sp (regs _ (by decide)) hp.sp_aligned, err⟩,
       x.symm ▸ sp.symm ▸ hp.x, dest.symm ▸ sp.symm ▸ hp.dest⟩
@@ -207,7 +231,8 @@ theorem r4s_scalar_square_correct (s t : ArmState)
     Preserved s t 1 := by
   refine unary (steps := 705) (op := scMul) adapters.2.1 hp he hi ⟨he.x, hp.x⟩
     (fun a p ex h r => (r4s_scalar_multiply_correct a t p ex h r).1) ?_ hr
-  simp only [SecpJet.eval, read_arg]; rfl
+  simp only [SecpJet.eval, read_arg]
+  rfl
 
 theorem r4s_scalar_multiply_lambda_correct (s t : ArmState)
     (hp : WritePre text_program entry_r4s_scalar_multiply_lambda 1 336 s)
@@ -225,7 +250,8 @@ private theorem image {s : ArmState}
     RodataLoaded s := by
   refine rodataLoaded_of_mem fun i hi => ?_
   have hs : mem_subset' (rodata_base + BitVec.ofNat 64 i) 1 rodata_base rodata_size := by
-    simp only [mem_subset'.iff_omega, rodata_base, rodata_size, toNat_add, toNat_ofNat] at hi ⊢; omega
+    simp only [mem_subset'.iff_omega, rodata_base, rodata_size, toNat_add, toNat_ofNat] at hi ⊢
+    omega
   simp only [memory_rules] at h ⊢
   simpa only [Memory.read_bytes_one_eq] using (Memory.read_bytes_eq_extractLsBytes_sub_of_mem_subset' h hs).trans
     (Memory.read_bytes_eq_extractLsBytes_sub_of_mem_subset' rfl hs).symm

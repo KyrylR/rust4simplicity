@@ -3,9 +3,8 @@ import SimplicityCore.Spec.Jets.Core
 
 /-! # Linked Jacobian rescaling
 
-Two temporaries hold c² and c³. The first four field calls share a child
-frame below the temporaries. After restoring the incoming registers the
-tail call reuses the caller's own frame for the final Z coordinate. -/
+The first four calls share a child frame below the temporaries for c² and c³.
+After the registers are restored, the last call reuses the caller's frame to compute Z. -/
 
 namespace SimplicityBin.Secp256k1Rescale
 
@@ -40,7 +39,14 @@ private theorem Frame.keep {work : Addr} (h : Frame s t d work)
     (hd : mem_separate' p 32 d 32) (hw : mem_separate' p 32 work 96) :
     word t.mem p = word s.mem p := sub_word hd.ha (h 32 p hd hw)
 
-private theorem sp_eq (e : ArmState) : stack e 96 = stack e 192 + 96#64 := by unfold stack; bv_omega
+private theorem sp_eq (e : ArmState) : stack e 96 = stack e 192 + 96#64 := by
+  unfold stack
+  bv_omega
+
+/-- Normalize the local frame address before proving separation from either half of the allocation. -/
+local macro "frame_sep " h:ident : tactic => `(tactic| (
+  rw [sp_eq]
+  sep_omega $h))
 
 private theorem start (s0 sf : ArmState) (hp : Pre s0) (h_run : sf = run 13 s0) :
     let a := stack s0 96
@@ -52,7 +58,7 @@ private theorem start (s0 sf : ArmState) (hp : Pre s0) (h_run : sf = run 13 s0) 
     (∀ f, f ∉ changed → r f sf = r f s0) ∧
     ∀ n p, mem_separate' p n a 96 → Memory.read_bytes n p sf.mem = Memory.read_bytes n p s0.mem := by
   have hl : mem_legal' (stack s0 192) 192 := (hp.sep.get 0 3).hb
-  have ha : mem_legal' (stack s0 96) 96 := by rw [sp_eq]; sep_omega hl
+  have ha : mem_legal' (stack s0 96) 96 := by frame_sep hl
   obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := hp.toEntry
   simp only [reg, stack, read_pc, read_err, entry_r4s_gej_rescale,
     entry_r4s_fe_square, BitVec.ofNat_eq_ofNat] at h_s0_pc h_s0_err ha ⊢
@@ -118,7 +124,8 @@ private theorem invoke (op : Op) (hs : Entry text_program op.pc s)
   exact Calls.field_at hs hx hy hd hp hq ho hr
 
 private theorem Live.child (h : Live e s pc) : stack s 96 = stack e 192 := by
-  change reg 31 s - 96#64 = _; rw [h.sp, sp_eq, BitVec.add_sub_cancel]
+  change reg 31 s - 96#64 = _
+  rw [h.sp, sp_eq, BitVec.add_sub_cancel]
 
 private theorem Live.mul {x y z : ArmState → Addr} (h : Live e s pc) (site : Site pc x y z)
     (hx : x s = p) (hy : y s = q) (hd : z s = d)
@@ -162,10 +169,10 @@ private theorem tail (hp : Pre e) (h : Live e s 0x129e4)
   have ent : Entry text_program entry_r4s_fe_multiply u :=
     ⟨pc', pg.trans h.entry.program, sp_aligned_of_sp sp hp.sp_aligned, err⟩
   obtain ⟨⟨ok, ret, prog, keep⟩, ft, z⟩ := invoke .mul ent x y dest
-    (show stack u 96 = stack e 96 by unfold stack; rw [← reg, sp]) rfl
-    (by rw [sp_eq]; sep_omega xs)
-    (by rw [sp_eq]; sep_omega ys)
-    (by rw [sp_eq]; sep_omega os) hr
+    (show stack u 96 = stack e 96 from congrArg (· - 96#64) sp) rfl
+    (by frame_sep xs)
+    (by frame_sep ys)
+    (by frame_sep os) hr
   rw [mem, sub_word (p := reg 0 e + 64#64) (by sep_omega xs)
       (fr _ _ (by sep_omega xo) (by sep_omega xs)), sub_word ys.ha (fr _ _ (hp.sep.get 1 2) ys)] at z
   have k : ∀ f, f ∉ volatile → r f t = r f e := by
@@ -174,15 +181,19 @@ private theorem tail (hp : Pre e) (h : Live e s 0x129e4)
     exact fun f hf => (keep f hf).trans (restored f hf)
   refine ⟨⟨ok, ret.trans lr, prog.trans (pg.trans (h.entry.program.trans hp.program.symm)), k⟩,
     fun n p ho hs => ?_, ?_, ?_, z⟩
-  · rw [ft n p (by sep_omega ho) (by rw [sp_eq]; sep_omega hs), mem, fr n p ho hs]
-  all_goals rw [ft.keep (by sep_omega leg) (by rw [sp_eq]; sep_omega os), mem]
+  · rw [ft n p (by sep_omega ho) (by frame_sep hs), mem, fr n p ho hs]
+  all_goals rw [ft.keep (by sep_omega leg) (by frame_sep os), mem]
 
 private theorem scale (a : Gej) (c : Nat) :
     Secp.gejRescale (normGej a) (feNorm c) =
       ((feMul a.1.1 (feSqr c), feMul a.1.2 (Secp.cube c)), feMul a.2 c) := by
-  have h1 : ∀ x, feMul x 1 = feNorm x := by intro x; rw [feMul, Nat.mul_one]
+  have h1 : ∀ x, feMul x 1 = feNorm x := by
+    intro x
+    rw [feMul, Nat.mul_one]
   have hs : feSqr (feNorm c) = feSqr c := sq_norm _
-  have hc : Secp.cube (feNorm c) = Secp.cube c := by rw [Secp.cube, hs, mul_norm_right]; rfl
+  have hc : Secp.cube (feNorm c) = Secp.cube c := by
+    rw [Secp.cube, hs, mul_norm_right]
+    rfl
   simp only [Secp.gejRescale, Secp.scaleXY, normGej, normGe, mul_norm_left, mul_norm_right, hs, hc]
   split
   · rename_i h
@@ -208,8 +219,8 @@ private theorem coordinates (e t : ArmState) (hp : Pre e) (hr : t = run 2052 e) 
   have os : mem_separate' (reg 2 e) 96 (stack e 192) 192 := hp.sep.get 2 3
   have xo : mem_separate' (reg 0 e) 96 (reg 2 e) 96 := hp.sep.get 0 2
   have leg := xs.hb
-  have sq : mem_separate' (stack e 96) 32 (stack e 192) 96 := by rw [sp_eq]; sep_omega leg
-  have cu : mem_separate' (stack e 96 + 32#64) 32 (stack e 192) 96 := by rw [sp_eq]; sep_omega leg
+  have sq : mem_separate' (stack e 96) 32 (stack e 192) 96 := by frame_sep leg
+  have cu : mem_separate' (stack e 96 + 32#64) 32 (stack e 192) 96 := by frame_sep leg
   have scaleMem : mem_separate' (reg 1 e) 32 (stack e 192) 96 := by sep_omega ys
   obtain ⟨ret, fb, v2⟩ := invoke .sq aLive.entry x x dst aLive.child rfl scaleMem scaleMem sq hb.symm
   have bLive : Live e b 0x129b4 := aLive.move (ret.entry_at aLive.entry link) ret.preserve
@@ -231,26 +242,27 @@ private theorem coordinates (e t : ArmState) (hp : Pre e) (hr : t = run 2052 e) 
   have fr : Outside e f := by
     intro n p ho hs
     refine (unchanged n p (by sep_omega hs) ?_ ?_ ho).trans (fa n p ?_)
-    all_goals rw [sp_eq]; sep_omega hs
+    all_goals frame_sep hs
   obtain ⟨rt, ft, lx, ly, lz⟩ := tail hp fLive
     ((saved 64#64 (by decide) (by decide)).trans lo) ((saved 80#64 (by decide) (by decide)).trans hi) fr hr
   have inputMem {p : Addr} (hs : mem_separate' p 32 (stack e 192) 192) :
       word c.mem p = word e.mem p := by
-    rw [fc.keep (by rw [sp_eq]; sep_omega hs) (by sep_omega hs),
-      fb.keep (by rw [sp_eq]; sep_omega hs) (by sep_omega hs)]
-    exact sub_word hs.ha (fa _ _ (by rw [sp_eq]; sep_omega hs))
-  have va : word a.mem (reg 1 e) = arg e 1 := sub_word ys.ha (fa _ _ (by rw [sp_eq]; sep_omega ys))
+    rw [fc.keep (by frame_sep hs) (by sep_omega hs),
+      fb.keep (by frame_sep hs) (by sep_omega hs)]
+    exact sub_word hs.ha (fa _ _ (by frame_sep hs))
+  have va : word a.mem (reg 1 e) = arg e 1 := sub_word ys.ha (fa _ _ (by frame_sep ys))
   change word b.mem (stack e 96) = feSqr (word a.mem (reg 1 e)) at v2
   rw [va] at v2
-  rw [v2, fb.keep (by rw [sp_eq]; sep_omega ys) scaleMem, va] at v3
-  rw [inputMem (p := reg 0 e) (by sep_omega xs), fc.keep (by rw [sp_eq]; sep_omega leg) sq, v2] at vx
+  rw [v2, fb.keep (by frame_sep ys) scaleMem, va] at v3
+  rw [inputMem (p := reg 0 e) (by sep_omega xs), fc.keep (by frame_sep leg) sq, v2] at vx
   rw [fd.keep (by sep_omega xo) (by sep_omega xs), inputMem (p := reg 0 e + 32#64) (by sep_omega xs),
-    fd.keep (by rw [sp_eq]; sep_omega os) cu, v3] at vy
+    fd.keep (by frame_sep os) cu, v3] at vy
   have ol := os.ha
   rw [ff.keep (by sep_omega ol) (by sep_omega os), vx] at lx
   rw [vy] at ly
   refine ⟨rt, ft, ?_⟩
-  rw [scale, point, affine, lx, ly, lz]; rfl
+  rw [scale, point, affine, lx, ly, lz]
+  rfl
 
 theorem r4s_gej_rescale_correct (e t : ArmState) (hp : Pre e) (hr : t = run 2052 e) :
     Returns e t ∧ MEM_UNCHANGED_EXCEPT [(reg 2 e, 96), (stack e 192, 192)] (t,e) ∧
@@ -263,7 +275,7 @@ theorem r4s_gej_rescale_correct (e t : ArmState) (hp : Pre e) (hr : t = run 2052
       some (CurveJet.putGej (point (reg 2 e) t.mem)) := by
   obtain ⟨ret, frame, v⟩ := coordinates e t hp hr
   have same (n p) (ho : mem_separate' p n (reg 2 e) 96) (hs : mem_separate' p n (stack e 192) 192) :
-      read_mem_bytes n p t = read_mem_bytes n p e := by simp only [memory_rules]; exact frame n p ho hs
+      read_mem_bytes n p t = read_mem_bytes n p e := by simpa only [memory_rules] using frame n p ho hs
   exact ⟨ret, fun n p h => same n p (h.get 0 1) (h.get 0 2),
     same _ _ (hp.sep.get 4 2) (hp.sep.get 4 3), same _ _ (hp.sep.get 5 2) (hp.sep.get 5 3),
     same _ _ (hp.sep.get 0 2) (hp.sep.get 0 3), same _ _ (hp.sep.get 1 2) (hp.sep.get 1 3), v,
@@ -277,7 +289,8 @@ theorem r4s_gej_rescale_pre_satisfiable (x y z c : Limbs) :
   refine ⟨e, ⟨he, ?_⟩, ?_, ?_⟩
   · simp only [reg, stack, h0, h1, h2, hsp, Memory.Region.pairwiseSeparate, List.pairwise_cons,
       List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq, Memory.Region.separate]
-    simp; decide
+    simp
+    decide
   · simp only [memory_rules] at hm
     simp only [Coordinates, reg, h0, load, hm]
     have coords := put_loads (p := 0x30000#64) (by decide) x y z rodataMem

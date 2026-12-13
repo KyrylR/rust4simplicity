@@ -2,16 +2,11 @@ import Arm.Cosim
 
 /-! # Directed hardware co-simulation
 
-Runs the forms that the scalar and UMADDL patches add to LNSym
-or fix on the host CPU and on the model, with LNSym's co-simulation harness,
-and compares registers, flags, SP, the data window and the next PC. Where
-LNSym's random tests sample, these cases enumerate: every `TBZ`/`TBNZ` bit,
-condition code, extend mode and shift, register 31 in each operand position,
-and edge offsets. Register 31 is SP or ZR by position; the harness's SP
-(`Cosim.init_sp`) has bits 4-14 and 40 set, so a `TBZ`/`TBNZ` that reads SP for
-ZR fails. Each case is an instruction word, on random registers and data window
-as `Cosim.input_regState` places them, with some registers fixed. The model
-must also reject nearby encodings that it does not model.
+Compare the patched scalar and UMADDL instructions on an AArch64 host and in LNSym.
+Each case fixes selected registers and leaves the rest of the registers and data window randomized.
+The harness compares the registers, flags, SP, data window and next PC.
+The cases cover every test bit, condition code, extend mode and shift, plus edge offsets and register 31.
+Bits 4–14 and 40 of `Cosim.init_sp` expose a mistaken SP read when `TBZ` or `TBNZ` should read ZR.
 
 `just bin-cosim` runs this from LNSym's checkout on an AArch64 host. -/
 
@@ -20,7 +15,7 @@ open BitVec Cosim
 /-- An instruction word and fixed values for some GPRs. -/
 abbrev Case := Nat × List (Nat × BitVec 64)
 
-/-! Encoders, from the ARM ARM encoding diagrams rather than LNSym's. -/
+/-! ## Encoders derived from the Arm Architecture Reference Manual -/
 
 def umaddl (Rn Rm Ra Rd : Nat) : Nat :=
   0x9ba00000 ||| Rm <<< 16 ||| Ra <<< 10 ||| Rn <<< 5 ||| Rd
@@ -49,12 +44,12 @@ def unscaled (size V opc : Nat) (imm9 : Int) (Rn Rt : Nat) : Nat :=
 def preIdx (size V opc : Nat) (imm9 : Int) (Rn Rt : Nat) : Nat :=
   unscaled size V opc imm9 Rn Rt ||| 0b11 <<< 10
 
-/-! Cases. -/
+/-! ## Directed cases -/
 
-/-- `size`, `opc` of the GPR forms: STRB, LDRB, STR/LDR (32-bit, 64-bit). -/
+/-- GPR size and opcode pairs cover byte, 32-bit and 64-bit transfers. -/
 def gprForms : List (Nat × Nat) := [(0, 0), (0, 1), (2, 0), (2, 1), (3, 0), (3, 1)]
 
-/-- `size`, `opc` of the SIMD&FP forms: STR/LDR of B, H, S, D and Q. -/
+/-- SIMD and FP size and opcode pairs cover B, H, S, D and Q transfers. -/
 def fpForms : List (Nat × Nat) :=
   [(0, 0), (0, 1), (1, 0), (1, 1), (2, 0), (2, 1), (3, 0), (3, 1), (0, 2), (0, 3)]
 
@@ -62,6 +57,21 @@ def imm9s : List Int := [0, 1, -1, 7, -8, 255, -256]
 
 /-- Offsets that keep SP 16-byte aligned. -/
 def spImm9s : List Int := [0, 16, -16, 240, -256]
+
+/-- Destination 31 denotes ZR for CMP and CMN, and SP for 64-bit instructions that preserve flags. -/
+private def extendedRegs (sf S : Nat) : List (Nat × Nat × Nat) :=
+  let common := [(1, 2, 3), (31, 2, 3), (1, 31, 3), (31, 31, 3), (1, 1, 1)]
+  match S, sf with
+  | 1, _ => common ++ [(1, 2, 31), (31, 2, 31)]
+  | _, 1 => common ++ [(1, 2, 31), (31, 2, 31), (31, 31, 31)]
+  | _, _ => common
+
+/-- Exercise both directions of FMOV and the DUP and INS forms that read ZR. -/
+private def zeroRegMoves : Array Nat :=
+  #[0x9e6703e0, 0x1e2703e0, 0x9eaf03e0,
+    0x9e6603ff, 0x1e2603ff, 0x9eae03ff,
+    0x4e080fe0, 0x0e040fe0, 0x4e010fe0,
+    0x4e181fe0, 0x4e0c1fe0, 0x4e031fe0]
 
 def families : List (String × Array Case) := [
   ("UMADDL/UMULL", Id.run do
@@ -97,11 +107,7 @@ def families : List (String × Array Case) := [
         for S in [0:2] do
           for option in [0:8] do
             for imm3 in [0:5] do
-              -- `Rd = 31` is ZR for CMP/CMN, else SP, which must be a 64-bit result.
-              let regs := [(1, 2, 3), (31, 2, 3), (1, 31, 3), (31, 31, 3), (1, 1, 1)] ++
-                if S = 1 then [(1, 2, 31), (31, 2, 31)]
-                else if sf = 1 then [(1, 2, 31), (31, 2, 31), (31, 31, 31)] else []
-              for (Rn, Rm, Rd) in regs do
+              for (Rn, Rm, Rd) in extendedRegs sf S do
                 cs := cs.push (addExt sf op S 0 option imm3 Rn Rm Rd, [])
     pure cs),
   ("LDR/STR/LDRB/STRB (register offset)", Id.run do
@@ -115,7 +121,7 @@ def families : List (String × Array Case) := [
         for (size, opc) in fpForms do
           for (Rn, Rm, Rt) in [(1, 2, 3), (31, 2, 31), (1, 31, 1)] do
             cs := cs.push (regOff size 1 opc option S Rn Rm Rt, [])
-    -- A W index with bit 31 set: UXTW zero-extends it, SXTW sign-extends it.
+    -- With bit 31 set in the W index, UXTW and SXTW produce different offsets.
     for option in [0b010, 0b110] do
       for S in [0:2] do
         for (size, opc) in gprForms do
@@ -135,7 +141,7 @@ def families : List (String × Array Case) := [
     let mut cs := #[]
     for (V, forms) in [(0, gprForms), (1, fpForms)] do
       for (size, opc) in forms do
-        -- A GPR `Rt` may not be the written-back `Rn`.
+        -- A GPR transfer must keep `Rt` distinct from the writeback register `Rn`.
         for imm9 in imm9s do
           for (Rn, Rt) in [(1, 3), (1, if V = 1 then 1 else 31)] do
             cs := cs.push (preIdx size V opc imm9 Rn Rt, [])
@@ -143,45 +149,40 @@ def families : List (String × Array Case) := [
           for Rt in [3, 31] do
             cs := cs.push (preIdx size V opc imm9 31 Rt, [])
     pure cs),
-  ("FMOV/DUP/INS (general, register 31 is ZR)", Id.run do
-    let words := [0x9e6703e0, 0x1e2703e0, 0x9eaf03e0, -- fmov d0, xzr; s0, wzr; v0.d[1], xzr
-                  0x9e6603ff, 0x1e2603ff, 0x9eae03ff, -- fmov xzr, d31; wzr, s31; xzr, v31.d[1]
-                  0x4e080fe0, 0x0e040fe0, 0x4e010fe0, -- dup v0.2d, xzr; .2s, wzr; .16b, wzr
-                  0x4e181fe0, 0x4e0c1fe0, 0x4e031fe0] -- mov v0.d[1], xzr; .s[1], wzr; .b[1], wzr
-    pure (words.map (·, [])).toArray) ]
+  ("FMOV/DUP/INS (general, register 31 is ZR)", zeroRegMoves.map (·, [])) ]
 
-/-- Encodings that the model must not accept: UNDEFINED, CONSTRAINED
-UNPREDICTABLE, or valid but outside the modelled subset. -/
+/-- Reject undefined, constrained unpredictable and unsupported encodings. -/
 def rejects : List Nat := [
   -- UMADDL with sf cleared (unallocated), UMSUBL and SMADDL (unmodelled).
   0x1ba20c24, 0x9ba28c24, 0x9b220c24,
-  -- ADD/SUB (extended register): shift > 4, `opt ≠ 0`
+  -- Extended ADD/SUB with a shift above 4 or `opt ≠ 0`.
   addExt 1 0 0 0 3 5 1 2 3, addExt 1 0 0 0 3 6 1 2 3, addExt 0 1 1 0 3 7 1 2 3,
   addExt 1 0 0 1 3 0 1 2 3, addExt 1 0 0 2 3 0 1 2 3, addExt 1 0 0 3 3 0 1 2 3,
-  -- Conditional select: `S = 1`, `op2 = 1x`
+  -- Conditional select with `S = 1` or `op2 = 1x`.
   csel 1 0 0 0 1 2 3 ||| 1 <<< 29, csel 1 0 2 0 1 2 3, csel 1 1 3 0 1 2 3,
-  -- Register offset: `option<1> = 0`; SIMD&FP with no such size
+  -- Register offsets with `option<1> = 0` or an invalid SIMD or FP size.
   regOff 3 0 1 0b000 0 1 2 3, regOff 3 0 1 0b001 0 1 2 3, regOff 3 0 0 0b100 0 1 2 3,
   regOff 0 0 1 0b101 1 1 2 3, regOff 0 1 3 0b000 0 1 2 3, regOff 1 1 2 0b011 0 1 2 3,
-  -- Pre-indexed: writeback to `Rt`; SIMD&FP with no such size
+  -- Pre-indexed transfers with writeback to `Rt` or an invalid SIMD or FP size.
   preIdx 3 0 1 8 1 1, preIdx 3 0 0 8 1 1, preIdx 0 0 1 8 5 5, preIdx 1 1 3 8 1 3,
-  -- Not modelled: LDRH, LDRSW, LDRSB, PRFM (register offset), LDURH, LDURSW,
-  -- PRFUM, LDURSB, LDRH, LDRSW (pre-indexed)
+  -- Unsupported register-offset, unscaled and pre-indexed transfers.
   regOff 1 0 1 0b011 0 1 2 3, regOff 2 0 2 0b011 0 1 2 3, regOff 0 0 2 0b011 0 1 2 3,
   regOff 3 0 2 0b011 0 1 2 3, unscaled 1 0 1 8 1 3, unscaled 2 0 2 8 1 3,
   unscaled 3 0 2 8 1 3, unscaled 0 0 3 8 1 3, preIdx 1 0 1 8 1 3, preIdx 2 0 2 8 1 3 ]
 
-/-- Run `c` on the host CPU and on the model; `true` if they agree and the
-model reports no error. -/
+/-- A case passes when the host and model agree and the model reports no error. -/
 def runCase (name : String) (c : Case) : IO Bool := do
-  let inst := BitVec.ofNat 32 c.1
-  let input := c.2.foldl (fun r (n, v) => { r with gpr := r.gpr.set n v }) (← input_regState inst)
+  let (word, fixed) := c
+  let inst := BitVec.ofNat 32 word
+  let input := fixed.foldl (fun r (n, v) => { r with gpr := r.gpr.set n v }) (← input_regState inst)
   let machine := machine_to_regState inst (← arm_cosim_test input name)
   let model := run 1 (regState_to_armState input)
   let ok ← regStates_match name input machine (model_to_regState inst model)
-  unless read_err model == .None do
-    IO.println s!"{name}: {decode_raw_inst inst}: model error {repr (read_err model)}"
-  pure (ok && read_err model == .None)
+  match read_err model with
+  | .None => return ok
+  | err =>
+    IO.println s!"{name}: {decode_raw_inst inst}: model error {repr err}"
+    return false
 
 def main : IO UInt32 := do
   let mut accepted := 0

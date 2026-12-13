@@ -3,9 +3,9 @@ import SimplicityCore.Spec.Jets.Secp256k1Curve
 
 /-! # Stack frames and field calls shared by the linked point routines
 
-A place is a byte offset within an ABI region. A valid field occupies one aligned
-32-byte slot, outside both the caller's saved registers and the callee's stack.
-The call rule checks the argument registers and updates just that slot. -/
+A place is a byte offset within an ABI region.
+Each field occupies an aligned 32-byte slot outside the saved registers and the child frame.
+A field call checks the argument registers and updates just the destination slot. -/
 
 namespace SimplicityBin.Secp256k1Curve
 
@@ -22,8 +22,7 @@ def word (m : Memory) (p : Addr) := val (load p m)
 
 inductive Caller | neg | curve | dbl deriving DecidableEq
 
-/-- Byte counts and live base registers for a point routine. The stack grows
-downwards, so the child frame starts at offset zero, below locals and saves. -/
+/-- The child frame starts at offset zero, below local values and saved registers. -/
 structure PointLayout where
   pc : Addr
   child : Nat
@@ -70,8 +69,10 @@ theorem sub_word {m m' : Memory} {p : Addr} (h : mem_legal' p 32)
       Memory.read_bytes 4 (p + off i) m = Memory.read_bytes 4 (p + off i) m' :=
     (Memory.read_bytes_eq_extractLsBytes_sub_of_mem_subset' he (slice h i 4 (by decide) hi)).trans
       (Memory.read_bytes_eq_extractLsBytes_sub_of_mem_subset' rfl (slice h i 4 (by decide) hi)).symm
-  have h0 := same 0 (by decide); rw [show off 0 = 0#64 by rfl, BitVec.add_zero] at h0
-  apply congrArg val; simp only [load, Limbs.mk.injEq]
+  have h0 := same 0 (by decide)
+  rw [show off 0 = 0#64 by rfl, BitVec.add_zero] at h0
+  apply congrArg val
+  simp only [load, Limbs.mk.injEq]
   exact ⟨h0, same 4 (by decide), same 8 (by decide), same 12 (by decide), same 16 (by decide),
     same 20 (by decide), same 24 (by decide), same 28 (by decide)⟩
 
@@ -96,7 +97,13 @@ abbrev Op.spill (op : Op) := op.layout.spill
 abbrev Op.out (op : Op) := op.layout.out
 
 def Op.eval (op : Op) (x y : Nat) : Nat :=
-  match op with | .norm => feNorm x | .neg => feNeg x | .add => feAdd x y | .sq => feSqr x | .mul => feMul x y
+  match op with
+  | .norm => feNorm x
+  | .neg => feNeg x
+  | .add => feAdd x y
+  | .sq => feSqr x
+  | .mul => feMul x y
+
 def Op.rhs (op : Op) : BitVec 5 := if op.out = 2 then 1 else 0
 
 theorem field (op : Op) (hp : WritePre text_program op.pc op.out op.spill s)
@@ -104,9 +111,12 @@ theorem field (op : Op) (hp : WritePre text_program op.pc op.out op.spill s)
     Returns s t ∧ MEM_UNCHANGED_EXCEPT [(reg op.out s, 32), (stack s op.spill, op.spill)] (t,s) ∧
     word t.mem (reg op.out s) = op.eval (arg s 0) (arg s op.rhs) := by
   cases op
-  · obtain ⟨ha, hb, hc, _⟩ := r4s_fe_normalize_correct s t hp hr; exact ⟨ha, hb, hc⟩
-  · obtain ⟨ha, hb, hc, _⟩ := r4s_fe_negate_correct s t hp hr; exact ⟨ha, hb, hc⟩
-  · obtain ⟨ha, hb, hc, _⟩ := r4s_fe_add_correct s t hp hy hr; exact ⟨ha, hb, hc⟩
+  · obtain ⟨ha, hb, hc, _⟩ := r4s_fe_normalize_correct s t hp hr
+    exact ⟨ha, hb, hc⟩
+  · obtain ⟨ha, hb, hc, _⟩ := r4s_fe_negate_correct s t hp hr
+    exact ⟨ha, hb, hc⟩
+  · obtain ⟨ha, hb, hc, _⟩ := r4s_fe_add_correct s t hp hy hr
+    exact ⟨ha, hb, hc⟩
   · obtain ⟨ha, hb, hc⟩ := Secp256k1Mul.kernel_result
       ⟨Secp256k1Mul.prologues.2, Secp256k1Mul.bodies.2, Secp256k1Mul.branches.2⟩ Secp256k1Mul.tails.2 hp hy hr
     exact ⟨ha, hc, (congrArg val hb).trans (Secp256k1Mul.result_val _ _)⟩
@@ -122,13 +132,20 @@ def bit (b : Bool) : Addr := if b then 1 else 0
 def Restored (e s : ArmState) (pc : Addr) : Prop :=
   r .PC s = pc ∧ r .ERR s = .None ∧ s.program = e.program ∧ (∀ f, f ∉ volatile → r f s = r f e)
 
+theorem Restored.sp {p : Addr} (hr : Restored e s p) : reg 31 s = reg 31 e :=
+  let ⟨_, _, _, regs⟩ := hr
+  regs _ (by decide)
+
 theorem Restored.entry {pc p : Addr} (hr : Restored e s p) (he : Entry text_program pc e) :
     Entry text_program p s :=
-  ⟨hr.1, hr.2.2.1.trans he.program, sp_aligned_of_sp (hr.2.2.2 _ (by decide)) he.sp_aligned, hr.2.1⟩
+  let ⟨pc, err, program, _⟩ := hr
+  ⟨pc, program.trans he.program, sp_aligned_of_sp hr.sp he.sp_aligned, err⟩
 
 theorem Restored.returns {p : Addr} (hr : Restored e s p) (ht : Returns s t) : Returns e t :=
-  ⟨ht.1, ht.2.1.trans (hr.2.2.2 _ (by decide)), ht.2.2.1.trans hr.2.2.1,
-    fun f h => (ht.2.2.2 f h).trans (hr.2.2.2 f h)⟩
+  let ⟨_, _, program, restored⟩ := hr
+  let ⟨err, ret, prog, kept⟩ := ht
+  ⟨err, ret.trans (restored _ (by decide)), prog.trans program,
+    fun f h => (kept f h).trans (restored f h)⟩
 
 def affine (a : Addr) (m : Memory) : Ge := (word m a, word m (a + 32#64))
 def point (a : Addr) (m : Memory) : Gej := (affine a m, word m (a + 64#64))
@@ -164,7 +181,8 @@ theorem put_loads {p : Addr} (hp : mem_legal' p 96) (x y z : Limbs) (mem : Memor
 theorem put_frame {p q : Addr} {n : Nat} (h : mem_separate' q n p 96) (x y z : Limbs) (mem : Memory) :
     Memory.read_bytes n q (put p x y z mem) = Memory.read_bytes n q mem := by
   have sep (i : Nat) (hi : i + 32 ≤ 96) := separate_sub h (slice h.hb i 32 (by decide) hi)
-  have h0 := sep 0 (by decide); rw [show off 0 = 0#64 by rfl, BitVec.add_zero] at h0
+  have h0 := sep 0 (by decide)
+  rw [show off 0 = 0#64 by rfl, BitVec.add_zero] at h0
   rw [put, store_frame h0, store_frame (sep 32 (by decide)), store_frame (sep 64 (by decide))]
 
 def Coordinates (e : ArmState) (x y z : Limbs) :=
@@ -223,7 +241,10 @@ def Frame (k : Mode unary) (e s : ArmState) :=
 variable {k : Mode unary} {u : ArmState} {n l : Nat} {pc p : Addr}
 
 theorem positive (k : Mode unary) : 0 < k.child ∧ 0 < k.layout.saves ∧ 0 < k.depth := by
-  cases k <;> first | decide | (rename_i v; cases v <;> decide)
+  cases k with
+  | single c => cases c <;> decide
+  | equiv mix => cases mix <;> decide
+  | add | mixed => decide
 
 theorem Pre.outside (hp : Pre k e) (a : Block) (hw : a ≠ .work) (ho : a ≠ .out)
     (hn : 0 < size k a) : Outside k e (base k e a) (size k a) :=
@@ -236,8 +257,12 @@ def addr (k : Mode unary) (e : ArmState) (x : Place) := base k e x.1 + off x.2
 def Fits (k : Mode unary) (x : Place) (n : Nat) := 0 < n ∧ x.2 + n ≤ size k x.1
 def Apart (x : Place) (n : Nat) (y : Place) (l : Nat) :=
   x.1 ≠ y.1 ∨ x.2 + n ≤ y.2 ∨ y.2 + l ≤ x.2
-instance (k : Mode unary) (x : Place) (n : Nat) : Decidable (Fits k x n) := by unfold Fits; infer_instance
-instance (x : Place) (n : Nat) (y : Place) (l : Nat) : Decidable (Apart x n y l) := by unfold Apart; infer_instance
+instance (k : Mode unary) (x : Place) (n : Nat) : Decidable (Fits k x n) := by
+  unfold Fits
+  infer_instance
+instance (x : Place) (n : Nat) (y : Place) (l : Nat) : Decidable (Apart x n y l) := by
+  unfold Apart
+  infer_instance
 
 variable {x y d : Place}
 
@@ -246,7 +271,8 @@ theorem Pre.sub (hp : Pre k e) (hx : Fits k x n) :
 
 theorem Pre.distinct (hp : Pre k e) (hx : Fits k x n) (hy : Fits k y l) (h : Apart x n y l) :
     mem_separate' (addr k e x) n (addr k e y) l := by
-  obtain ⟨hn, hi⟩ := hx; obtain ⟨hl, hj⟩ := hy
+  obtain ⟨hn, hi⟩ := hx
+  obtain ⟨hl, hj⟩ := hy
   by_cases he : x.1 = y.1
   · unfold addr
     rw [he] at hi ⊢
@@ -277,7 +303,11 @@ theorem child_eq (h : reg 31 s = sp k e) (hn : n ≤ k.child) :
   rw [h, sp, ← he, ← BitVec.add_assoc, BitVec.add_sub_cancel]
 
 theorem fit_save (k : Mode unary) : Fits k (saves k) k.layout.saves := ⟨(positive k).2.1, Nat.le_refl _⟩
-theorem fit_below (k : Mode unary) : Fits k below k.child := ⟨(positive k).1, by simp [size, Mode.depth_eq]; omega⟩
+
+theorem fit_below (k : Mode unary) : Fits k below k.child := by
+  refine ⟨(positive k).1, ?_⟩
+  simp [size, Mode.depth_eq]
+  omega
 
 theorem Outside.write (h : Outside k e p n) (hp : Pre k e) (hd : Fits k d l)
     (hw : d.1 = .work ∨ d.1 = .out) : mem_separate' p n (addr k e d) l := by
@@ -314,12 +344,19 @@ def Saved (k : Mode unary) (e : ArmState) (m : Memory) :=
 
 theorem spill_other (h : mem_separate' p n (saved k e) k.layout.saves) :
     Memory.read_bytes n p (spill k e) = Memory.read_bytes n p e.mem := by
-  cases k <;> (try rename_i c; cases c) <;> simp only [Mode.layout, Caller.layout] at h <;>
+  cases k
+  case' single c => cases c
+  case' equiv mix => cases mix
+  all_goals
+    simp only [Mode.layout, Caller.layout] at h
     mem_simp [spill, Mode.layout, Caller.layout, off, rdn_wr_sep_ab h, rdn_wr_sep_a h, Nat.le_refl, Nat.reduceSub]
 
 def changed {v : Bool} (k : Mode v) :=
-  [StateField.GPR 19, .GPR 20, .GPR 30, .GPR 31] ++
-    (match k with | .add => [.GPR 21] | .mixed => [.GPR 21, .GPR 22] | _ => []) ++ volatile
+  let extra : List StateField := match k with
+    | .add => [.GPR 21]
+    | .mixed => [.GPR 21, .GPR 22]
+    | _ => []
+  [StateField.GPR 19, .GPR 20, .GPR 30, .GPR 31] ++ extra ++ volatile
 
 def Preserve (s t : ArmState) := ∀ f, f ∉ StateField.GPR 30 :: volatile → r f t = r f s
 
@@ -327,7 +364,7 @@ theorem Preserve.trans (h₁ : Preserve s u) (h₂ : Preserve u t) : Preserve s 
   fun f h => (h₂ f h).trans (h₁ f h)
 
 theorem _root_.SimplicityBin.Secp256k1Arith.Returns.preserve (ht : Returns u t) : Preserve u t :=
-  fun f h => ht.2.2.2 f (fun hh => h (.tail _ hh))
+  fun f h => ht.regs f (fun hh => h (.tail _ hh))
 
 structure Ctx (k : Mode unary) (e s : ArmState) (pc : Addr) : Prop where
   entry : Entry text_program pc s
@@ -340,9 +377,17 @@ theorem start (hp : Pre k e) (he : r .PC s = pc ∧ r .ERR s = .None ∧ s.progr
     reg 31 s = sp k e ∧ s.mem = spill k e ∧ (∀ f, f ∉ changed k → r f s = r f e)) : Ctx k e s pc := by
   obtain ⟨hpc, err, pg, hsp, hm, regs⟩ := he
   have halign := stack_aligned (hsp.trans (sp_eq k e)) hp.sp_aligned
-    (by cases k <;> first | decide | (rename_i v; cases v <;> decide))
-  exact ⟨⟨hpc, pg.trans hp.program, halign, err⟩, hsp, regs, by rw [hm]; exact fun _ _ _ => rfl,
-    fun n p ho => by rw [hm]; exact spill_other (separate_sub ho.1 (hp.sub (fit_save k)))⟩
+    (by
+      cases k with
+      | single c => cases c <;> decide
+      | equiv mix => cases mix <;> decide
+      | add | mixed => decide)
+  refine ⟨⟨hpc, pg.trans hp.program, halign, err⟩, hsp, regs, ?_, ?_⟩
+  · rw [hm]
+    exact fun _ _ _ => rfl
+  · intro n p ho
+    rw [hm]
+    exact spill_other (separate_sub ho.1 (hp.sub (fit_save k)))
 
 def Change (k : Mode unary) (e : ArmState) (d : Place) (l : Nat) (m m' : Memory) :=
   ∀ n p, mem_separate' p n (addr k e d) l → mem_separate' p n (addr k e below) k.child →
@@ -350,6 +395,10 @@ def Change (k : Mode unary) (e : ArmState) (d : Place) (l : Nat) (m m' : Memory)
 
 def Writable (k : Mode unary) (d : Place) (l : Nat) :=
   Fits k d l ∧ (d.1 = .work ∨ d.1 = .out) ∧ Apart d l (saves k) k.layout.saves
+
+instance (k : Mode unary) (d : Place) (l : Nat) : Decidable (Writable k d l) := by
+  unfold Writable
+  infer_instance
 
 theorem Ctx.next (hs : Ctx k e s pc) {pc' : Addr}
     (he : Entry text_program pc' t) (hr : Preserve s t)
@@ -395,8 +444,10 @@ theorem Pop.restore {v : Bool} {k : Mode v} (h : Pop k e s t p) (hs : Ctx k e s 
   by_cases hh : f ∈ popRegs k
   · cases k <;> simp [popRegs, changed, hf] at hh more
     · rcases hh with rfl | rfl | rfl | rfl | rfl <;> assumption
-    · obtain ⟨h21, h29⟩ := more; rcases hh with rfl | rfl | rfl | rfl | rfl | rfl <;> assumption
-    · obtain ⟨h21, h22⟩ := more; rcases hh with rfl | rfl | rfl | rfl | rfl | rfl <;> assumption
+    · obtain ⟨h21, h29⟩ := more
+      rcases hh with rfl | rfl | rfl | rfl | rfl | rfl <;> assumption
+    · obtain ⟨h21, h22⟩ := more
+      rcases hh with rfl | rfl | rfl | rfl | rfl | rfl <;> assumption
     · rcases hh with rfl | rfl | rfl | rfl <;> assumption
   · exact (hr f hh).trans (hs.regs f (fun hn => hh (by cases k <;> first | exact .tail _ hn | exact hn)))
 
@@ -408,7 +459,8 @@ abbrev Values := Place → Nat
 def initial (k : Mode unary) (e : ArmState) : Values := fun x => word e.mem (addr k e x)
 
 theorem first_word (k : Mode unary) (e : ArmState) : initial k e (a 0) = word e.mem (reg 0 e) := by
-  change word _ (reg 0 e + 0#64) = _; rw [BitVec.add_zero]
+  change word _ (reg 0 e + 0#64) = _
+  rw [BitVec.add_zero]
 theorem second_word (k : Mode unary) (e : ArmState) : initial k e (a 1) = word e.mem (reg 0 e + 32#64) := rfl
 theorem third_word (k : Mode unary) (e : ArmState) : initial k e (a 2) = word e.mem (reg 0 e + 64#64) := rfl
 
@@ -416,6 +468,10 @@ def updateSlot (m : Values) (op : Op) (x y d : Place) : Values := fun i => if i 
 
 def Valid (k : Mode unary) (x : Place) := Fits k x 32 ∧
   (x.1 = .work → k.child ≤ x.2 ∧ x.2 + 32 ≤ k.layout.savedOffset) ∧ x.2 % 32 = (if x.1 = .work then k.child % 32 else 0)
+
+instance (k : Mode unary) (x : Place) : Decidable (Valid k x) := by
+  unfold Valid
+  infer_instance
 
 def Mode.active {v : Bool} : Mode v → Prop | .equiv _ => False | _ => True
 
@@ -443,7 +499,8 @@ theorem Valid.distinct (hx : Valid k x) (hy : Valid k y) (hne : x ≠ y) : Apart
     have hi := hx.2.2
     rw [h] at hi
     have := hy.2.2
-    right; omega
+    right
+    omega
   · exact .inl h
 
 theorem Valid.child (hx : Valid k x) (hn : n ≤ k.child) : Apart x 32 (.work, k.child - n) n := by
@@ -463,7 +520,9 @@ theorem Change.keep {m₁ m₂ : Memory} (hc : Change k e d 32 m₁ m₂) (hp : 
 
 theorem live (hs : Ctx k e s pc) (hp : Pre k e) (h : Pins k e s) (hm : s.mem = spill k e) :
     Live k e s pc (initial k e) :=
-  ⟨hs, h, fun i hi => by rw [hm]; exact sub_word (hp.sub hi.1).ha (spill_other (hp.distinct hi.1 (fit_save _) hi.save))⟩
+  ⟨hs, h, fun i hi => by
+    rw [hm]
+    exact sub_word (hp.sub hi.1).ha (spill_other (hp.distinct hi.1 (fit_save _) hi.save))⟩
 
 def working {v} (k : Mode v) (s : ArmState) (x : Place) : Addr :=
   match x.1 with
@@ -491,12 +550,19 @@ theorem Live.address (h : Live k e s pc m) (hx : Valid k x) (active : k.active) 
     | equiv => contradiction
   · apply congrArg (· + off x.2)
     cases k with
-    | single c => cases c <;> first | exact eq.1 | (change _ + 32 ≤ 0 at fit; omega)
+    | single c =>
+      cases c with
+      | neg | dbl => exact eq.1
+      | curve =>
+        change _ + 32 ≤ 0 at fit
+        omega
     | add | mixed => exact eq.1
     | equiv => contradiction
   · have hw : reg k.layout.workReg s = sp k e := by
       cases k with
-      | mixed => exact eq.2.2.2
+      | mixed =>
+        obtain ⟨_, _, _, work⟩ := eq
+        exact work
       | single c => cases c <;> exact h.sp
       | add | equiv => exact h.sp
     rw [hw, sp, BitVec.add_assoc, off, off, ← BitVec.ofNat_add, Nat.add_sub_of_le (hx.2.1 he).1]
@@ -511,7 +577,8 @@ def initDest (_k : Mode unary) (op : Op) (d : Place) (p : Addr) (m : Memory) :=
 
 theorem init_change (op : Op) (k : Mode unary) (e : ArmState) (d : Place) (m : Memory) :
     Change k e d 32 m (initDest k op d (addr k e d) m) := fun n p h _ => by
-  unfold initDest; split
+  unfold initDest
+  split
   · split <;> mem_simp [Secp256k1Curve.clear, rdn_wr_sep_ab h, rdn_wr_sep_a h, Nat.le_refl]
   · rfl
 
@@ -525,7 +592,8 @@ def Site (k : Mode unary) (pc : Addr) (n : Nat) (op : Op) (x y d : Place) : Prop
 def Safe (k : Mode unary) (op : Op) (x y d : Place) :=
   Valid k x ∧ Valid k y ∧ Valid k d ∧ (d.1 = .work ∨ d.1 = .out) ∧ x ≠ d ∧ y ≠ d ∧ op.spill ≤ k.child
 instance (k : Mode unary) (op : Op) (x y d : Place) : Decidable (Safe k op x y d) := by
-  unfold Safe Valid; infer_instance
+  unfold Safe
+  infer_instance
 
 /-- Translate one field call to caller addresses, including the callee's two write regions. -/
 theorem field_at {x y d : Addr} (he : Entry text_program op.pc u)
@@ -552,7 +620,9 @@ theorem Live.advance (hs : Live k e s pc m) (hp : Pre k e)
   have hc := child_eq ((hr _ (by decide)).trans hs.sp) le
   have sep {i : Place} (hi : Valid k i) : mem_separate' (addr k e i) 32 (stack u op.spill) op.spill := by
     rw [hc]
-    exact hp.distinct hi.1 ⟨pos, by simp only [size, Mode.depth_eq]; omega⟩ (hi.child le)
+    exact hp.distinct hi.1 ⟨pos, by
+      simp only [size, Mode.depth_eq]
+      omega⟩ (hi.child le)
   obtain ⟨ret, hf, hv⟩ := field_at he hx hy hd (sep vx) (sep vy) (sep vd) ht
   have eff : Change k e d 32 s.mem t.mem := fun n p ho hb => by
     refine (hf n p ho ?_).trans (hm _ _ ho hb)
@@ -560,17 +630,21 @@ theorem Live.advance (hs : Live k e s pc m) (hp : Pre k e)
     simp only [addr, base, off, BitVec.add_zero] at hb
     exact separate_sub hb (slice hb.hb _ _ pos (by omega))
   refine ⟨hs.toCtx.call hp he hr ret eff ⟨vd.1, hw, vd.save⟩, hs.pins.move (hr.trans ret.preserve), fun i vi => ?_⟩
-  unfold updateSlot; split
-  · rename_i hi; subst i
+  unfold updateSlot
+  split
+  · rename_i hi
+    subst i
     rw [hv, hm.keep hp vx vd nx, hm.keep hp vy vd ny, hs.slots x vx, hs.slots y vy]
-  · rename_i hi; exact (eff.keep hp vi vd hi).trans (hs.slots i vi)
+  · rename_i hi
+    exact (eff.keep hp vi vd hi).trans (hs.slots i vi)
 
 def Stage (k : Mode unary) (e : ArmState) (n : Nat) (pc : Addr) (m : Values) := Live k e (run n e) pc m
 
 theorem Stage.call (hs : Stage k e l pc m) (hp : Pre k e) (site : Site k pc n op x y d)
     (active : k.active := by trivial) (safe : Safe k op x y d := by decide) :
     Stage k e (l+n+op.steps) (pc + off (4*n)) (updateSlot m op x y d) := by
-  unfold Stage at *; rw [run_plus, run_plus l]
+  unfold Stage at *
+  rw [run_plus, run_plus l]
   obtain ⟨hpc, herr, pg, lr, hx, hy, hd, hm, regs⟩ := site _ _ hs.entry rfl
   rw [hs.address safe.2.2.1 active] at hd hm
   exact lr ▸ hs.advance hp (entry_of hs.entry hpc herr pg regs) regs
@@ -581,7 +655,8 @@ theorem Stage.call (hs : Stage k e l pc m) (hp : Pre k e) (site : Site k pc n op
 macro "step_call " h:ident pre:term:max "from" start:ident n:num
     op:term:max x:term:max y:term:max d:term:max : tactic => `(tactic|
   replace $h := Stage.call $h $pre (n := $n) (op := $op) (x := $x) (y := $y) (d := $d) (by
-    intro $start:ident sf hp' h_run; obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := hp'
+    intro $start:ident sf hp' h_run
+    obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := hp'
     simp (config := {decide := true}) only [reg, read_pc, read_err, working, Mode.layout, Caller.layout, Op.layout,
       off, Op.rhs, Op.out, Op.pc, Op.spill, and_true, and_false, true_or, false_or, false_and, true_and, initDest,
       Secp256k1Curve.clear, tmp, Mode.child,
@@ -596,7 +671,7 @@ theorem Live.same (hs : Live k e s pc m) (he : Entry text_program p t) (hr : Pre
     Live k e t p m := by
   have keep (n a) := congrArg (Memory.read_bytes n a) hm
   exact ⟨hs.toCtx.next he hr (fun n a _ => keep n a) (fun n a _ => keep n a),
-    hs.pins.move hr, by rw [hm]; exact hs.slots⟩
+    hs.pins.move hr, by simpa only [hm] using hs.slots⟩
 
 theorem zero (hp : Pre k e) (hs : Live k e s pc m) (he : Entry text_program entry_r4s_fe_is_zero u)
     (hr : Preserve s u) (hm : u.mem = s.mem) (hx : reg 0 u = addr k e x) (ht : t = run 50 u) (vx : Valid k x) :
@@ -611,7 +686,7 @@ theorem zero (hp : Pre k e) (hs : Live k e s pc m) (he : Entry text_program entr
 
 theorem Live.jump (hs : Live k e s pc m) (p : Addr) : Live k e (w .PC p s) p m := by
   have hr : Preserve s (w .PC p s) := fun f hf => by
-    have hn : f ≠ .PC := fun he => hf (by rw [he]; decide)
+    have hn := ne_pc_of_not_mem hf
     simp only [state_simp_rules, hn, ne_eq, not_false_eq_true]
   have he := entry_of (t := w .PC p s) (p := p) hs.entry (by simp [state_simp_rules])
     (by simpa [state_simp_rules] using hs.entry.err) (by simp [state_simp_rules]) hr
@@ -620,7 +695,9 @@ theorem Live.jump (hs : Live k e s pc m) (p : Addr) : Live k e (w .PC p s) p m :
 /-- With SP restored, the tail callee uses the top bytes of the caller's allocation. -/
 private theorem tail_stack (hp : Pre k e) (hsp : reg 31 u = reg 31 e) (le : op.spill ≤ k.child) :
     mem_subset' (stack u op.spill) op.spill (stack e k.depth) k.depth := by
-  have fit : op.spill ≤ k.depth := by rw [Mode.depth_eq]; omega
+  have fit : op.spill ≤ k.depth := by
+    rw [Mode.depth_eq]
+    omega
   have top : stack u op.spill = stack e k.depth + off (k.depth - op.spill) := by
     change reg 31 u - off op.spill = reg 31 e - off k.depth + _
     have split : off op.spill + off (k.depth - op.spill) = off k.depth := by
@@ -639,20 +716,26 @@ theorem finish (hp : Pre k e) (hs : Ctx k e s pc) (restore : Restored e u op.pc)
     Returns e t ∧ Frame k e t ∧
       ∀ i, Valid k (out i) → word t.mem (addr k e (out i)) = updateSlot m op x y d (out i) := by
   obtain ⟨vx, vy, vd, hw, _, _, le⟩ := safe
-  have sub := tail_stack hp (restore.2.2.2 _ (by decide)) le
+  have sub := tail_stack hp restore.sp le
   have sep {i : Place} (vi : Valid k i) (hi : i.1 ≠ .work) :
-      mem_separate' (addr k e i) 32 (stack u op.spill) op.spill :=
-    (hp.sep _ .work hi (by have := vi.1.2; omega) (positive k).2.2).of_subset'_of_subset' (hp.sub vi.1) sub
+      mem_separate' (addr k e i) 32 (stack u op.spill) op.spill := by
+    have nonempty := Nat.lt_of_lt_of_le (Nat.lt_of_lt_of_le vi.1.1 (Nat.le_add_left _ i.2)) vi.1.2
+    have outside := hp.sep _ .work hi nonempty (positive k).2.2
+    exact outside.of_subset'_of_subset' (hp.sub vi.1) sub
   obtain ⟨ret, hf, hv⟩ := field_at (restore.entry hp.toEntry) hx hy hd (sep vx sx) (sep vy sy) (sep vd sw) hr
   rw [hm] at hf hv
   refine ⟨restore.returns ret,
     fun n p ho => (hf _ _ (ho.write hp vd.1 hw) (separate_sub ho.1 sub)).trans (hs.frame n p ho), ?_⟩
   intro i vi
   unfold updateSlot
-  split <;> rename_i hi
-  · rw [hi, hv, slots x vx, slots y vy]
-  · exact (sub_word (hp.sub vi.1).ha (hf _ _ (hp.distinct vi.1 vd.1 (vi.distinct vd hi))
-      (sep vi (by simp)))).trans (slots _ vi)
+  split
+  · rename_i written
+    rw [written, hv, slots x vx, slots y vy]
+  · rename_i unchanged
+    have awayFromDest := hp.distinct vi.1 vd.1 (vi.distinct vd unchanged)
+    have awayFromStack := sep vi (by simp)
+    have same := sub_word awayFromDest.ha (hf _ _ awayFromDest awayFromStack)
+    exact same.trans (slots _ vi)
 
 end Calls
 end SimplicityBin.Secp256k1Curve

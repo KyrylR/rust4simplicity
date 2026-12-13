@@ -2,9 +2,9 @@ import SimplicityBin.Secp256k1ScalarRows
 
 /-! # Scalar product and reduction modulo the secp256k1 group order
 
-The Rust kernel uses the indirect result register x8. Its three 64-byte
-workspaces occupy the first 192 bytes of the frame. The last 32 bytes
-hold x19–x22. -/
+The Rust kernel receives its result pointer in x8.
+Three 64-byte workspaces occupy the first 192 bytes of the frame.
+The last 32 bytes hold x19–x22. -/
 
 namespace SimplicityBin.Secp256k1ScalarMul
 
@@ -33,7 +33,7 @@ private theorem ready {c : Pass} {p q : A} {s : ArmState} {n : Nat}
     (h : Prepared c p q s) (ha : CheckSPAlignment s) (hn : 0 < n) (hc : c.count = n) :
     Ready c n p q s := by
   obtain ⟨pc, err, pg, idx, base, src, cache⟩ := h
-  exact ⟨⟨by rw [ite_eq_right (Nat.ne_of_gt hn)]; exact pc, pg, ha, err⟩,
+  exact ⟨⟨by rw [ite_eq_right (Nat.ne_of_gt hn), read_pc, pc], pg, ha, err⟩,
     by rw [hc, Nat.sub_self, Nat.mul_zero, idx],
     by rw [dest, base, idx, BitVec.add_zero], by rw [source, src, idx, BitVec.add_zero], cache⟩
 
@@ -123,7 +123,9 @@ private theorem tail (s0 sf : ArmState) (hp : Entry text_program 0x12c34 s0)
   refine ⟨by sym_regs [scratch, volatile],
     fun _ _ hd => by mem_simp [rdn_wr_sep_a hd, rdn_wr_sep_ab hd, Nat.le_refl], ?_⟩
   mem_simp [load_stores ho.hb, ldp_lo ho.ha, ldp_hi ho.ha, BitVec.reduceAdd, BitVec.not_not, lsr32]
-  conv => rhs; simp only [load, BitVec.add_assoc, BitVec.reduceAdd]
+  conv =>
+    rhs
+    simp only [load, BitVec.add_assoc, BitVec.reduceAdd]
   simp only [finish, reduce_top]
   set_option backward.isDefEq.respectTransparency false in
   simp (config := {maxSteps := 1000000}) only [arm_shift, high_word, BitVec.append_zero_width,
@@ -143,16 +145,25 @@ private theorem reduction (l h u v : Nat) (x y : Limbs)
     (h₁ : u + 2^256 * v = l + C * h)
     (h₂ : val x + 2^256 * val y = u + C * v) :
     val (finish x y.a) = (l + 2^256 * h) % secpN := by
-  have hv : v ≤ C := by unfold C at *; omega
-  have ht : val y ≤ 2 := by unfold C at *; omega
-  have hd : y.a.toNat = val y := by unfold val at *; omega
+  have hv : v ≤ C := by
+    unfold C at *
+    omega
+  have ht : val y ≤ 2 := by
+    unfold C at *
+    omega
+  have hd : y.a.toNat = val y := by
+    unfold val at *
+    omega
   have hw := (addRow_val x CN y.a).2
   rw [hd, show val CN = C from rfl, Nat.mul_comm (val y)] at hw
   have hx := val_lt x
   have hlt : val (addRow x CN y.a).1 + 2^256 * (addRow x CN y.a).2.toNat < 2 * secpN := by
     rw [hw]
-    unfold secpN C; omega
-  have hc : (addRow x CN y.a).2.toNat ≤ 1 := by unfold secpN at hlt; omega
+    unfold secpN C
+    omega
+  have hc : (addRow x CN y.a).2.toNat ≤ 1 := by
+    unfold secpN at hlt
+    omega
   rw [finish, reduce_val (show val CN + secpN = 2^256 by decide +kernel) _ _ hc hlt, hw,
     fold_mod, h₂, fold_mod, h₁, fold_mod]
 
@@ -178,10 +189,12 @@ private theorem fold_result {c : Pass} {pc i j : A} (k : Kernel c) (prep : Prep 
   have sep : mem_separate' cnAddr (4 * 5) (g 31 s + j) (32 + 4 * 5) := by sep_omega hs
   obtain ⟨he, st', src, fr, hz⟩ := rows k (n := 5) (by omega) hv sep hr
   have hz' : digits 3 (g 31 s + j + 52#64) t.mem = 0 := by
-    rw [digits_frame fr (by sep_omega ha)]; exact zeros
+    rw [digits_frame fr (by sep_omega ha)]
+    exact zeros
   rw [digits_split, extend _ _ hz', seed, lhs, digits_frame frame hs, hd] at hz
   refine ⟨he, st.trans st', ?_, frame.trans (fun l a h => fr l a (by sep_omega h)), hz⟩
-  rw [← h9, src]; exact pr.2.2.2.2.2.1
+  obtain ⟨_, _, _, _, _, sourceReg, _⟩ := pr
+  rw [← h9, src, sourceReg]
 
 private theorem accumulate (s t : ArmState)
     (hp : WritePre text_program entry_scalar_multiply 8 224 s)
@@ -203,8 +216,8 @@ private theorem accumulate (s t : ArmState)
   rw [Saved, fr 16 _ (by sep_omega ha), fr 16 _ (by sep_omega ha)]
   exact saved
 
-/-- The kernel has no data-dependent branches. The three loops take
-240, 150 and 150 steps, including their final fall-through branches. -/
+/-- The kernel has no data-dependent branches.
+The loops take 240, 150 and 150 steps including their final fall-through branches. -/
 theorem scalar_multiply_correct (s t : ArmState)
     (hp : WritePre text_program entry_scalar_multiply 8 224 s)
     (hy : mem_separate' (g 1 s) 32 (stack s 224) 224)
@@ -229,17 +242,20 @@ theorem scalar_multiply_correct (s t : ArmState)
     eb (spb.symm ▸ leg) (spb.symm ▸ sep) ((digits_frame fb sep).trans da) (fun _ => src) hc.symm
   rw [spb] at fc secondVal
   have spc := sc.1.trans spb
-  have oc := (sb.trans sc).2.1.trans oa
+  obtain ⟨_, out, preserved⟩ := sb.trans sc
+  have oc := out.trans oa
   have keep (f : StateField) (hf : f ∉ scratch) : r f c = r f s :=
-    ((sb.trans sc).2.2 f hf).trans (regs f hf)
+    (preserved f hf).trans (regs f hf)
   have fr := fb.trans fc
   obtain ⟨err, ret, pg, sp, h22, h21, h20, h19, rt, ft, loadOut⟩ :=
-    tail c t ec (by rw [spc, oc]; exact hp.dest) hr
+    tail c t ec (by simpa only [spc, oc] using hp.dest) hr
   have sv : Saved s c.mem := by
-    rw [Saved, fr 16 _ (by sep_omega leg), fr 16 _ (by sep_omega leg)]; exact saved
+    rw [Saved, fr 16 _ (by sep_omega leg), fr 16 _ (by sep_omega leg)]
+    exact saved
   simp only [spc, sv.1, sv.2, extractLsb'_append_lo64, extractLsb'_append_hi64] at h22 h21 h20 h19
   rw [spc, stack, show BitVec.ofNat 64 224 = 224#64 by rfl, BitVec.sub_add_cancel] at sp
-  rw [oc] at ft; rw [oc, spc] at loadOut
+  rw [oc] at ft
+  rw [oc, spc] at loadOut
   refine ⟨⟨err, ret.trans (keep _ (by decide)), pg.trans (ec.program.trans hp.program.symm), ?_⟩,
     ?_, fun n p hout hstack => (ft n p hout).trans ((fr n p (by sep_omega hstack)).trans (fa n p hstack))⟩
   · close_saved_regs volatile [.GPR 19, .GPR 20, .GPR 21, .GPR 22, .GPR 31] via [rt, keep]

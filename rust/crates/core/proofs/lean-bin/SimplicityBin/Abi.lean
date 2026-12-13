@@ -7,10 +7,8 @@ import Tactics.Aggregate
 
 /-! # AAPCS64 entry conditions and shared proof helpers
 
-What a caller of a `bin-abi` forwarder establishes before `bl`: the program is
-loaded, `pc` is at the symbol's linked address, the model has no pending error,
-and `sp` is 16-byte aligned. Also holds shared register/flag/alignment/witness
-lemmas and compact tactic macros used across Track B. -/
+Before a call, the program must be loaded at the linked entry address, SP must be 16-byte aligned and the model must have no pending error.
+The shared lemmas cover register views, condition flags, entry witnesses and loop induction. -/
 
 namespace SimplicityBin
 
@@ -33,8 +31,10 @@ def entryState (program : Program) (entry : BitVec 64) : ArmState :=
 theorem entryState_entry (program : Program) (entry : BitVec 64) :
     Entry program entry (entryState program entry) := by
   refine ⟨by simp [entryState, state_simp_rules], by simp [entryState, state_simp_rules, set_program], ?_, ?_⟩
-  · simp only [entryState, CheckSPAlignment, Aligned, state_simp_rules, minimal_theory]; with_unfolding_all rfl
-  · simp only [entryState, state_simp_rules, minimal_theory]; with_unfolding_all rfl
+  · simp only [entryState, CheckSPAlignment, Aligned, state_simp_rules, minimal_theory]
+    with_unfolding_all rfl
+  · simp only [entryState, state_simp_rules, minimal_theory]
+    with_unfolding_all rfl
 
 theorem Entry.satisfiable (program : Program) (entry : BitVec 64) :
     ∃ s, Entry program entry s :=
@@ -43,12 +43,14 @@ theorem Entry.satisfiable (program : Program) (entry : BitVec 64) :
 /-! ## Shared bitvector, flag, alignment, and register helpers -/
 
 theorem extractLsb'_append_lo {n : Nat} (hi lo : BitVec n) : extractLsb' 0 n (hi ++ lo) = lo := by
-  apply BitVec.eq_of_getLsbD_eq; intro i hi'
-  rw [BitVec.getLsbD_extractLsb', BitVec.getLsbD_append]; simp [hi']
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi'
+  simp [BitVec.getLsbD_append, hi']
 
 theorem extractLsb'_append_hi {n : Nat} (hi lo : BitVec n) : extractLsb' n n (hi ++ lo) = hi := by
-  apply BitVec.eq_of_getLsbD_eq; intro i hi'
-  rw [BitVec.getLsbD_extractLsb', BitVec.getLsbD_append]; simp [hi']
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi'
+  simp [hi']
 
 theorem extractLsb'_append_lo64 (hi lo : BitVec 64) : extractLsb' 0 64 (hi ++ lo) = lo := extractLsb'_append_lo hi lo
 theorem extractLsb'_append_hi64 (hi lo : BitVec 64) : extractLsb' 64 64 (hi ++ lo) = hi := extractLsb'_append_hi hi lo
@@ -154,15 +156,20 @@ theorem toNat_sw64 (v : BitVec 32) : (setWidth 64 v).toNat = v.toNat :=
   BitVec.toNat_setWidth_of_le (by decide)
 
 theorem sw64_lsl4 (v : BitVec 32) : setWidth 64 v <<< 4 = BitVec.ofNat 64 (16 * v.toNat) := by
-  have := v.isLt; apply BitVec.eq_of_toNat_eq
+  have := v.isLt
+  apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_shiftLeft, BitVec.toNat_setWidth, BitVec.toNat_ofNat, Nat.shiftLeft_eq,
-    Nat.reducePow] at this ⊢; omega
+    Nat.reducePow] at this ⊢
+  omega
 
 theorem mask_hi32 : (18446744069414584320#64) = allOnes 64 <<< 32 := by decide +kernel
 theorem mask_all : (18446744073709551615#64) = allOnes 64 := by decide +kernel
 theorem mask_lo32 : (4294967295#64) = allOnes 64 >>> 32 := by decide +kernel
 
-theorem sub16 (x : BitVec 64) : x - 16#64 = x + 18446744073709551600#64 := by rw [BitVec.sub_eq_add_neg]; rfl
+theorem sub16 (x : BitVec 64) : x - 16#64 = x + 18446744073709551600#64 := by
+  rw [BitVec.sub_eq_add_neg]
+  rfl
+
 theorem sp_restore (x : BitVec 64) : x + 18446744073709551600#64 + 16#64 = x := by
   simp only [BitVec.add_assoc, BitVec.reduceAdd, BitVec.add_zero]
 
@@ -171,12 +178,15 @@ theorem aligned_add_const (x c : BitVec 64) (hx : Aligned x 4) (hc : c.toNat % 1
   simp only [Aligned, BitVec.zero_eq] at *
   have hx' := congrArg BitVec.toNat hx
   apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.extractLsb'_toNat, BitVec.toNat_add, BitVec.toNat_ofNat] at *; omega
+  simp only [BitVec.extractLsb'_toNat, BitVec.toNat_add, BitVec.toNat_ofNat] at *
+  omega
 
 theorem aligned_sub_const (x c : BitVec 64) (hx : Aligned x 4) (hc : c.toNat % 16 = 0) :
     Aligned (x - c) 4 := by
   rw [BitVec.sub_eq_add_neg]
-  exact aligned_add_const x (-c) hx (by rw [BitVec.toNat_neg]; omega)
+  exact aligned_add_const x (-c) hx (by
+    rw [BitVec.toNat_neg]
+    omega)
 
 theorem sp_aligned_sub {s : ArmState} (h : CheckSPAlignment s) (c : BitVec 64)
     (hc : c.toNat % 16 = 0) : Aligned (r (.GPR 31#5) s - c) 4 := by
@@ -190,7 +200,11 @@ theorem sp_aligned_add {s : ArmState} (h : CheckSPAlignment s) (c : BitVec 64)
 
 theorem sp_aligned_of_sp {s s' : ArmState} (h : r (.GPR 31#5) s = r (.GPR 31#5) s')
     (h' : CheckSPAlignment s') : CheckSPAlignment s := by
-  simp only [CheckSPAlignment, read_gpr, BitVec.setWidth_eq, h] at h' ⊢; exact h'
+  simpa only [CheckSPAlignment, read_gpr, BitVec.setWidth_eq, h] using h'
+
+theorem ne_pc_of_not_mem {f : StateField} {fields : List StateField}
+    (hf : f ∉ fields) (hpc : StateField.PC ∈ fields := by decide) : f ≠ .PC :=
+  fun eq => hf (eq.symm ▸ hpc)
 
 theorem not_mem_of_subset {l₁ l₂ : List StateField} (h : ∀ x ∈ l₁, x ∈ l₂) {f : StateField}
     (hf : f ∉ l₂) : f ∉ l₁ :=
@@ -240,16 +254,14 @@ theorem args6_witness (program : Program) (entry a0 a1 a2 a3 a4 a5 sp : BitVec 6
   let s0 : ArmState := { argsRegs6 program entry a0 a1 a2 a3 a4 a5 sp with mem := m }
   have hr : ∀ f, r f s0 = r f (argsRegs6 program entry a0 a1 a2 a3 a4 a5 sp) := fun f => by
     cases f <;> with_unfolding_all rfl
-  refine ⟨s0, ⟨(hr .PC).trans (by with_unfolding_all rfl),
-      by simp [s0, argsRegs6, entryState, state_simp_rules, set_program], ?_,
-      (hr .ERR).trans (by with_unfolding_all rfl)⟩,
-    (hr _).trans (by with_unfolding_all rfl), (hr _).trans (by with_unfolding_all rfl),
-    (hr _).trans (by with_unfolding_all rfl), (hr _).trans (by with_unfolding_all rfl),
-    (hr _).trans (by with_unfolding_all rfl), (hr _).trans (by with_unfolding_all rfl),
-    (hr _).trans (by with_unfolding_all rfl), (hr _).trans (by with_unfolding_all rfl),
-    fun n a => by simp only [s0, memory_rules]⟩
   have sp' : r (.GPR 31#5) s0 = sp := (hr _).trans (by with_unfolding_all rfl)
-  simp only [CheckSPAlignment, read_gpr, BitVec.setWidth_eq, sp']; exact hsp
+  refine ⟨s0, ⟨?pc, ?program, ?aligned, ?err⟩, ?_, ?_, ?_, ?_, ?_, ?_, sp', ?_,
+    fun n a => by simp only [s0, memory_rules]⟩
+  case program => simp [s0, argsRegs6, entryState, state_simp_rules, set_program]
+  case aligned => simpa only [CheckSPAlignment, read_gpr, BitVec.setWidth_eq, sp'] using hsp
+  case pc => exact (hr .PC).trans (by with_unfolding_all rfl)
+  case err => exact (hr .ERR).trans (by with_unfolding_all rfl)
+  all_goals exact (hr _).trans (by with_unfolding_all rfl)
 
 /-- An entry state with arbitrary `x0`–`x4`, aligned `sp`, `x30 = 0x100000`, and memory `m`. -/
 theorem args5_witness (program : Program) (entry a0 a1 a2 a3 a4 sp : BitVec 64)
@@ -299,8 +311,7 @@ theorem run_loop {s : ArmState} {steps count : Nat} (inv : ArmState → Nat → 
     rw [Nat.mul_succ, run_plus]
     exact next hi (run_loop inv start next i (by omega))
 
-/-- Combine restoration of callee-saved registers with preservation of all remaining
-non-clobbered registers. -/
+/-- Combine the restored registers with those preserved throughout the call. -/
 theorem regs_preserved_of_saved {clob saved : List StateField} {s0 sf : ArmState}
     (hsaved : ∀ f ∈ saved, r f sf = r f s0)
     (hrest : ∀ f, f ∉ clob ++ saved → r f sf = r f s0) :
@@ -330,10 +341,11 @@ macro_rules
   | `(tactic| rw_preserved $_ []) => `(tactic| skip)
   | `(tactic| rw_preserved $hf [$h]) => `(tactic| rw [$h _ (not_mem_of_subset (by decide) $hf)])
   | `(tactic| rw_preserved $hf [$h, $hs,*]) =>
-    `(tactic| (rw [$h _ (not_mem_of_subset (by decide) $hf)]; rw_preserved $hf [$hs,*]))
+    `(tactic| (
+      rw [$h _ (not_mem_of_subset (by decide) $hf)]
+      rw_preserved $hf [$hs,*]))
 
-/-- Close `∀ f, f ∉ clob → r f sf = r f s0` when saved registers are restored by hypotheses
-and all remaining registers are preserved through the segment hypotheses `hs`. -/
+/-- Use restoration hypotheses for saved registers and the segment proofs `hs` for the rest. -/
 macro "close_saved_regs " clob:term:max "[" sv:term,* "]" "via" "[" hs:term,* "]" : tactic =>
   `(tactic| (
     refine regs_preserved_of_saved (clob := $clob) (saved := [$sv,*])
@@ -359,8 +371,10 @@ macro "mem_simp" "[" ls:Lean.Parser.Tactic.simpLemma,* "]" : tactic =>
 syntax "sep_omega" (ppSpace colGt ident)* : tactic
 macro_rules
   | `(tactic| sep_omega $hs*) =>
-    `(tactic| (simp only [mem_separate'.iff_omega, mem_legal'.iff_omega, BitVec.toNat_add,
-      BitVec.toNat_sub, BitVec.toNat_ofNat, Nat.reducePow, Nat.reduceMod] at $hs* ⊢; omega))
+    `(tactic| (
+      simp only [mem_separate'.iff_omega, mem_legal'.iff_omega, BitVec.toNat_add,
+        BitVec.toNat_sub, BitVec.toNat_ofNat, Nat.reducePow, Nat.reduceMod] at $hs* ⊢
+      omega))
 
 /-- Step a register-only leaf from its supplied entry and run equation. -/
 macro "step_leaf " he:ident hr:ident e:ident n:num : tactic => `(tactic| (
@@ -368,8 +382,8 @@ macro "step_leaf " he:ident hr:ident e:ident n:num : tactic => `(tactic| (
   simp_all only [state_simp_rules, $e:ident, -$hr:ident]
   sym_n $n:num))
 
-/-- Expand an inclusive instruction range. Resolve the program once so every
-step uses its fully qualified equation, even inside a local tactic macro. -/
+/-- Expand an inclusive instruction range.
+Resolve the program once so each step uses its fully qualified equation inside local macros. -/
 elab "step_range " prog:ident "[" lo:num "-" hi:num "]"
     "using" pc:ident pg:ident err:ident "at" hr:ident
     "[" ls:Lean.Parser.Tactic.simpLemma,* "]" : tactic => do

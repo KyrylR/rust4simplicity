@@ -2,9 +2,8 @@ import SimplicityBin.Secp256k1Mul
 
 /-! # The three multiply-accumulate loops in scalar multiplication
 
-The product runs eight rows. Each of the two folds runs five, reading the
-low five limbs of 2^256 - n. All three advance a nine-word window by one
-word on each iteration. The low word leaves the window permanently. -/
+The product takes eight rows and each reduction takes five rows using the low five limbs of `2^256 - n`.
+Every row advances a nine-word window by one word and emits its low word. -/
 
 namespace SimplicityBin.Secp256k1ScalarMul
 
@@ -23,11 +22,13 @@ def digits : Nat → A → Memory → Nat
   | n+1, p, m => (Memory.read_bytes 4 p m).toNat + 2^32 * digits n (p + 4#64) m
 
 theorem digits_eight (p : A) (m : Memory) : digits 8 p m = val (load p m) := by
-  simp only [digits, val, load, BitVec.add_assoc, BitVec.reduceAdd]; omega
+  simp only [digits, val, load, BitVec.add_assoc, BitVec.reduceAdd]
+  omega
 
 theorem digits_split (n : Nat) (p : A) (m : Memory) :
     digits (n + 8) p m = val (load p m) + 2^256 * digits n (p + 32#64) m := by
-  simp only [digits, val, load, BitVec.add_assoc, BitVec.reduceAdd]; omega
+  simp only [digits, val, load, BitVec.add_assoc, BitVec.reduceAdd]
+  omega
 
 def Unchanged (p : A) (n : Nat) (s t : ArmState) :=
   ∀ k a, mem_separate' a k p n → Memory.read_bytes k a t.mem = Memory.read_bytes k a s.mem
@@ -40,7 +41,9 @@ def Stable (s t : ArmState) :=
   g 31 t = g 31 s ∧ g 8 t = g 8 s ∧ ∀ f, f ∉ scratch → r f t = r f s
 
 theorem Stable.trans {s t u : ArmState} (h : Stable s t) (k : Stable t u) : Stable s u :=
-  ⟨k.1.trans h.1, k.2.1.trans h.2.1, fun f hf => (k.2.2 f hf).trans (h.2.2 f hf)⟩
+  let ⟨sp, out, regs⟩ := h
+  let ⟨sp', out', regs'⟩ := k
+  ⟨sp'.trans sp, out'.trans out, fun f hf => (regs' f hf).trans (regs f hf)⟩
 
 structure Pass where
   start : A
@@ -95,7 +98,9 @@ private theorem bodies : Body product ∧ Body first ∧ Body second := by
     sym_n 29 at s0
     simp only [memory_rules] at *
     refine ⟨by sym_regs [scratch, volatile], ?_⟩
-    first | (simp only [load] at hc; rw [hc]) | skip
+    try
+      simp only [load] at hc
+      rw [hc]
     set_option backward.isDefEq.respectTransparency false in
     mem_simp [writeRow, mac, addRow, load, ldp_lo ha, ldp_lo_a ha, ldp_hi ha, ldp_hi_a ha,
       arm_shift, BitVec.reduceAdd, BitVec.append_zero_width, high_word, lsr32, true_and]
@@ -112,7 +117,9 @@ theorem kernels : Kernel product ∧ Kernel first ∧ Kernel second := by
   refine ⟨⟨bodies.1, by decide, fun _ hp hc he => text_program.stepi_eq_0x12aa8 hp hc he, ?_⟩,
     ⟨bodies.2.1, by decide, fun _ hp hc he => text_program.stepi_eq_0x12b70 hp hc he, ?_⟩,
     ⟨bodies.2.2, by decide, fun _ hp hc he => text_program.stepi_eq_0x12c30 hp hc he, ?_⟩⟩
-  all_goals intros; simp only [product, first, second, foldPass, w32, state_simp_rules, minimal_theory]
+  all_goals
+    intros
+    simp only [product, first, second, foldPass, w32, state_simp_rules, minimal_theory]
 
 theorem digits_frame {p q : A} {s t : ArmState} {k n : Nat}
     (h : Unchanged p k s t) (hs : mem_separate' q (4*n) p k) : digits n q t.mem = digits n q s.mem := by
@@ -121,7 +128,8 @@ theorem digits_frame {p q : A} {s t : ArmState} {k n : Nat}
   | succ n ih =>
     rw [digits, digits, h 4 q (by sep_omega hs)]
     by_cases hn : n = 0
-    · subst n; rfl
+    · subst n
+      rfl
     rw [ih (by sep_omega hs)]
 
 variable {c : Pass} {p q : A} {s t : ArmState} {n : Nat}
@@ -154,7 +162,9 @@ private theorem step (k : Kernel c) (hn : n + 1 ≤ c.count) (h : Ready c (n+1) 
     · simpa [hz, show 4 * (c.count - n) ≠ 4 * c.count by omega] using hr
   have g_eq (i : BitVec 5) : g i t = g i u := by rw [ht, g, r_of_w_different (by simp)]
   have hs : g 31 t = g 31 s := (g_eq 31).trans sp
-  have mem : t.mem = u.mem := by rw [ht]; simp only [memory_rules]
+  have mem : t.mem = u.mem := by
+    rw [ht]
+    simp only [memory_rules]
   rw [h.dst, h.src] at cache hm
   refine ⟨⟨⟨by rw [ht, read_pc, r_of_w_same], by rw [ht, w_program, pg, he.program],
     sp_aligned_of_sp hs he.sp_aligned, by rw [ht, read_err, r_of_w_different (by decide), err]⟩,
@@ -162,19 +172,21 @@ private theorem step (k : Kernel c) (hn : n + 1 ≤ c.count) (h : Ready c (n+1) 
     by rw [dest, g_eq, g_eq, base, idx, ← BitVec.add_assoc, ← dest, h.dst],
     by rw [source, g_eq, g_eq, src, idx, ← BitVec.add_assoc, ← source, h.src], ?_⟩,
     ⟨hs, (g_eq 8).trans out,
-      fun f hf => by rw [ht, r_of_w_different (by rintro rfl; exact hf (by decide)), regs f hf]⟩,
+      fun f hf => by rw [ht, r_of_w_different (ne_pc_of_not_mem hf), regs f hf]⟩,
     by rw [ht, k.pc, lhs], (g_eq c.src).trans src,
-    fun _ _ hd => by rw [mem, hm]; exact Secp256k1Mul.row_frame hd _ _,
+    fun _ _ hd => by
+      rw [mem, hm]
+      exact Secp256k1Mul.row_frame hd _ _,
     by rw [mem, hm, (Secp256k1Mul.row_read ha _ _).1, (Secp256k1Mul.row_read ha _ _).2, Secp256k1Mul.row_val]⟩
   intro hidx
   rw [g_eq 15, cache hidx, mem, hm, (Secp256k1Mul.row_read ha _ _).2]
   simp only [Secp256k1Mul.shift]
   have bound := (addRow_val (load p s.mem) (c.left s) (Memory.read_bytes 4 q s.mem)).1
   apply BitVec.eq_of_toNat_eq
-  simp only [mac, toNat_setWidth]; omega
+  simp only [mac, toNat_setWidth]
+  omega
 
-/-- The remaining rows add the unread multiplier times the loop invariant
-multiplicand to the current eight-word window. -/
+/-- Each remaining row adds the unread multiplier times the fixed multiplicand to the eight-word window. -/
 theorem rows (k : Kernel c) (hn : n ≤ c.count) (h : Ready c n p q s)
     (hs : mem_separate' q (4*n) p (32 + 4*n)) (hr : t = run (30*n) s) :
     Entry text_program c.stop t ∧ Stable s t ∧ g c.src t = g c.src s ∧

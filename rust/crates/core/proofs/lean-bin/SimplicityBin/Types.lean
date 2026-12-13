@@ -3,10 +3,8 @@ import SimplicityCore.Spec.Ty
 
 /-! # The type-arena exports of `bin-abi`
 
-`r4s_ty_bit_width`, `r4s_ty_pad_left` and `r4s_ty_pad_right` run
-`simplicity_core::types::{ty_bit_width, ty_pad_left, ty_pad_right}` on `tys[..tys_len]` of
-16-byte `TyEntry { tag, left, right, bit_width }`. Every ok and error path is stepped directly
-with the generated `stepi_eq_0x…` theorems and has a `_pre_satisfiable` witness. -/
+The width and padding routines read 16-byte arena entries containing a tag, two child indices and a bit width.
+Every success and error path has an instruction proof and a witness for its preconditions. -/
 
 namespace SimplicityBin.Types
 
@@ -21,21 +19,24 @@ theorem lsl32_u32 (v : BitVec 32) :
     rotateRight (setWidth 64 v) 32 &&& 18446744069414584320#64 &&& 18446744073709551615#64 =
       setWidth 64 v <<< 32 := by
   rw [mask_hi32, mask_all]
-  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
   simp only [getLsbD_and, getLsbD_rotateRight, getLsbD_shiftLeft, getLsbD_allOnes, getLsbD_setWidth]
   by_cases h : i < 32
   · simp [h, hi]
   · simp [h, show i - 32 < 64 by omega, hi]
 
 theorem pack_ok_tag (v : BitVec 32) : setWidth 1 (setWidth 64 v <<< 32) = 0#1 := by
-  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
   simp [show i = 0 by omega]
 
 theorem pack_ok_val (v : BitVec 32) :
     setWidth 32 ((setWidth 64 v <<< 32).rotateRight 32 &&& 18446744073709551615#64 &&&
       4294967295#64) = v := by
   rw [mask_all, mask_lo32]
-  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
   simp only [getLsbD_setWidth, getLsbD_and, getLsbD_rotateRight, getLsbD_shiftLeft,
     getLsbD_ushiftRight, getLsbD_allOnes, Nat.reduceMod, Nat.reduceSub,
     show ¬ 32 + i < 32 by omega, show 32 + i < 64 by omega, show 32 + i - 32 = i by omega,
@@ -73,10 +74,10 @@ theorem lt : ∀ {A : Ty}, TyAt tys len s i A → i < len
   | .unit, h | .sum _ _, h | .prod _ _, h => h.1
 
 theorem tag_le : ∀ {A : Ty}, TyAt tys len s i A → (tyTag tys i s).toNat ≤ 2
-  | .unit, h | .sum _ _, h | .prod _ _, h => by rw [h.2.1]; decide
+  | .unit, h | .sum _ _, h | .prod _ _, h => by simp +decide only [h.2.1]
 
 theorem bitSize_lt : ∀ {A : Ty}, TyAt tys len s i A → A.bitSize < 2 ^ 32
-  | .unit, _ => by simp only [Ty.bitSize]; decide
+  | .unit, _ => by decide
   | .sum _ _, h | .prod _ _, h => h.2.2.1
 
 theorem width : ∀ {A : Ty}, TyAt tys len s i A → tyWidth tys i s = BitVec.ofNat 32 A.bitSize
@@ -140,7 +141,9 @@ local macro "ty_bw_err_exit " pre:ident : tactic => `(tactic| (
   simp only [read_err] at herr
   refine ⟨⟨?_, ?_, ?_, ?_, ?regs⟩, ?_, ?mem⟩
   case regs => close_w_regs
-  case mem => intro n a; simp only [read_mem_bytes_of_w]
+  case mem =>
+    intro n a
+    simp only [read_mem_bytes_of_w]
   all_goals simp (config := {decide := true}) only
     [state_simp_rules, ($pre).sp_aligned, herr, ($pre).program, CheckSPAlignment_w_different_eq]))
 
@@ -149,17 +152,21 @@ macro "stack_regs" : tactic => `(tactic| (
   simp only [List.mem_cons, List.not_mem_nil, or_false, _root_.not_or] at hf
   repeat (rcases hf with ⟨_, hf⟩)
   by_cases h31 : f = .GPR 31#5
-  · subst h31; simp (config := {decide := true}) only [state_simp_rules, sp_restore]
+  · subst h31
+    simp (config := {decide := true}) only [state_simp_rules, sp_restore]
   by_cases h19 : f = .GPR 19#5
-  · subst h19; simp (config := {decide := true}) only [state_simp_rules, extractLsb'_append_hi64]
+  · subst h19
+    simp (config := {decide := true}) only [state_simp_rules, extractLsb'_append_hi64]
   by_cases h30 : f = .GPR 30#5
-  · subst h30; simp (config := {decide := true}) only [state_simp_rules, extractLsb'_append_lo64]
+  · subst h30
+    simp (config := {decide := true}) only [state_simp_rules, extractLsb'_append_lo64]
   simp only [state_simp_rules, ne_eq, not_false_eq_true, *]))
 
 private theorem TyPre.out_sep {entry : BitVec 64} {s : ArmState}
     (h : TyPre entry [(r (.GPR 31#5) s - 16#64, 16)] s) :
     mem_separate' (r (.GPR 4#5) s) 4 (r (.GPR 31#5) s + 18446744073709551600#64) 16 := by
-  rw [← sub16]; exact h.writes.get 0 1
+  rw [← sub16]
+  exact h.writes.get 0 1
 
 macro "stack_post " pre:ident : tactic => `(tactic| (
   obtain ⟨_, hprog, hsp, herr⟩ := ($pre).toEntry
@@ -177,18 +184,22 @@ macro "stack_err_exit " s:ident pre:ident hout:term:max : tactic => `(tactic| (
   case mem =>
     intro n a hsep
     have h2 : mem_separate' a n (r (.GPR 31#5) $s - 16#64) 16 := hsep.get 0 1
-    rw [sub16] at h2; simp only [read_mem_bytes_of_w, rd_wr_sep h2]
+    rw [sub16] at h2
+    simp only [read_mem_bytes_of_w, rd_wr_sep h2]
   simp (config := {decide := true}) only [state_simp_rules]
   try decide +kernel))
 
 local macro "ty_pad_ok_exit " s:ident pre:ident tac:tactic : tactic => `(tactic| (
   refine ⟨by stack_post $pre, ?_, ?value, ?mem⟩
-  case value => simp (config := {decide := true}) only [state_simp_rules]; $tac
+  case value =>
+    simp (config := {decide := true}) only [state_simp_rules]
+    $tac:tactic
   case mem =>
     intro n a hsep
     have h1 : mem_separate' a n (r (.GPR 4#5) $s) 4 := hsep.get 0 1
     have h2 : mem_separate' a n (r (.GPR 31#5) $s - 16#64) 16 := hsep.get 0 2
-    rw [sub16] at h2; simp only [read_mem_bytes_of_w, rd_wr_sep h1, rd_wr_sep h2]
+    rw [sub16] at h2
+    simp only [read_mem_bytes_of_w, rd_wr_sep h1, rd_wr_sep h2]
   simp (config := {decide := true}) only [state_simp_rules]))
 
 /-! ## `r4s_ty_bit_width` -/
@@ -204,8 +215,10 @@ theorem r4s_ty_bit_width_ok (s0 sf : ArmState) (A : Ty) (h_pre : TyPre entry_r4s
     TyPost s0 sf ∧ r (.GPR 0#5) sf = 0#64 ∧
     (read_mem_bytes 4 (r (.GPR 4#5) s0) sf).toNat = A.bitSize ∧
     MEM_UNCHANGED_EXCEPT [(r (.GPR 4#5) s0, 4)] (sf, s0) := by
-  have hlt := h_ty.lt; have htag' := Nat.not_lt.mpr h_ty.tag_le
-  have hwid := h_ty.width; have hbs := h_ty.bitSize_lt
+  have hlt := h_ty.lt
+  have htag' := Nat.not_lt.mpr h_ty.tag_le
+  have hwid := h_ty.width
+  have hbs := h_ty.bitSize_lt
   simp only [w32, tyTag, tyWidth, entryAddr] at hlt htag' hwid
   have hlen := Nat.not_lt.mpr h_len
   step_bw h_pre h_run [hlen, hlt, htag', hwid]
@@ -215,7 +228,8 @@ theorem r4s_ty_bit_width_ok (s0 sf : ArmState) (A : Ty) (h_pre : TyPre entry_r4s
   case regs => close_w_regs
   case width => simp (config := {decide := true}) only [state_simp_rules, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hbs]
   case mem =>
-    intro n a hsep; have h : mem_separate' a n (r (.GPR 4#5) s0) 4 := hsep.get 0 1
+    intro n a hsep
+    have h : mem_separate' a n (r (.GPR 4#5) s0) 4 := hsep.get 0 1
     simp only [read_mem_bytes_of_w, rd_wr_sep h]
   all_goals simp (config := {decide := true}) only [state_simp_rules, hsp, herr, hprog,
     CheckSPAlignment_w_different_eq, CheckSPAlignment_write_mem_bytes_eq]
@@ -244,7 +258,8 @@ theorem r4s_ty_bit_width_invalid_tag (s0 sf : ArmState)
     ∀ n a, read_mem_bytes n a sf = read_mem_bytes n a s0 := by
   simp only [w32, tyTag, entryAddr] at h_idx h_tag
   have hlen := Nat.not_lt.mpr h_len
-  step_bw h_pre h_run [hlen, h_idx, h_tag]; ty_bw_err_exit h_pre
+  step_bw h_pre h_run [hlen, h_idx, h_tag]
+  ty_bw_err_exit h_pre
 
 /-! ## `r4s_ty_pad_left` and `r4s_ty_pad_right` -/
 
@@ -260,8 +275,10 @@ private theorem pad_ok (side : Side) (s0 sf : ArmState) (A B : Ty)
     MEM_UNCHANGED_EXCEPT [(r (.GPR 4#5) s0, 4), (r (.GPR 31#5) s0 - 16#64, 16)] (sf, s0) := by
   rw [sub16] at h_arena
   obtain ⟨hlt, htag, -, -, hA, hB⟩ := h_ty
-  have hlA := hA.lt; have hlB := hB.lt
-  have hwA := hA.width; have hwB := hB.width
+  have hlA := hA.lt
+  have hlB := hB.lt
+  have hwA := hA.width
+  have hwB := hB.width
   generalize hl : tyLeft (r (.GPR 0#5) s0) (w32 3#5 s0).toNat s0 = lv at hlA hwA
   generalize hr : tyRight (r (.GPR 0#5) s0) (w32 3#5 s0).toNat s0 = rv at hlB hwB
   simp only [w32, tyTag, tyLeft, tyRight, tyWidth, entryAddr] at hlt htag hl hr hwA hwB
@@ -270,8 +287,12 @@ private theorem pad_ok (side : Side) (s0 sf : ArmState) (A B : Ty)
     rd_wr_sep (field_sep h_arena hlt 4 (by decide)), rd_wr_sep (field_sep h_arena hlt 8 (by decide)),
     rd_wr_sep (field_sep h_arena hlA 12 (by decide)), rd_wr_sep (field_sep h_arena hlB 12 (by decide)),
     hlen, hlt, htag, hl, hr, hlA, hlB, hwA, hwB]
-  · ty_pad_ok_exit s0 h_pre (rw [Side.pad, csel_sub _ _ hB.bitSize_lt hA.bitSize_lt, Ty.padL]; omega)
-  · ty_pad_ok_exit s0 h_pre (rw [Side.pad, csel_sub _ _ hA.bitSize_lt hB.bitSize_lt, Ty.padR]; omega)
+  · ty_pad_ok_exit s0 h_pre (
+      rw [Side.pad, csel_sub _ _ hB.bitSize_lt hA.bitSize_lt, Ty.padL]
+      omega)
+  · ty_pad_ok_exit s0 h_pre (
+      rw [Side.pad, csel_sub _ _ hA.bitSize_lt hB.bitSize_lt, Ty.padR]
+      omega)
 
 private theorem pad_oob (side : Side) (s0 sf : ArmState)
     (h_pre : TyPre side.entry [(r (.GPR 31#5) s0 - 16#64, 16)] s0)
@@ -397,13 +418,20 @@ theorem getD_app_r {α : Type} {l₁ l₂ : List α} {i : Nat} (d : α) (h : l�
     (l₁ ++ l₂).getD i d = l₂.getD (i - l₁.length) d := by
   simp only [List.getD_eq_getElem?_getD, List.getElem?_append_right h]
 
-def field (e : Nat × Nat × Nat × Nat) : Nat → Nat
-  | 0 => e.1 | 1 => e.2.1 | 2 => e.2.2.1 | _ => e.2.2.2
+def field (e : Nat × Nat × Nat × Nat) (index : Nat) : Nat :=
+  let (tag, left, right, width) := e
+  match index with
+  | 0 => tag
+  | 1 => left
+  | 2 => right
+  | _ => width
 
 def arenaMem (E : List (Nat × Nat × Nat × Nat)) : Memory := fun a =>
-  if (a - 0x30000#64).toNat < 16 * E.length then
-    extractLsb' (8 * ((a - 0x30000#64).toNat % 4)) 8 (BitVec.ofNat 32
-      (field (E.getD ((a - 0x30000#64).toNat / 16) (0, 0, 0, 0)) ((a - 0x30000#64).toNat % 16 / 4)))
+  let offset := (a - 0x30000#64).toNat
+  if offset < 16 * E.length then
+    let entry := E.getD (offset / 16) (0, 0, 0, 0)
+    let value := field entry (offset % 16 / 4)
+    extractLsb' (8 * (offset % 4)) 8 (BitVec.ofNat 32 value)
   else 0#8
 
 private theorem arenaMem_read (E : List (Nat × Nat × Nat × Nat)) (a : BitVec 64) (i j : Nat)
@@ -421,8 +449,8 @@ private theorem arenaMem_read (E : List (Nat × Nat × Nat × Nat)) (a : BitVec 
   rw [read_bytes_4, byte 3 (by decide), byte 2 (by decide), byte 1 (by decide), first]
   exact Hash256.wordToBytes_roundtrip _
 
-/-- Only the low address range needs to agree with the arena. Node and bounds
-records can be installed independently above it. -/
+/-- Only the low addresses need to match the arena.
+Node and bounds records can sit above it. -/
 def ReadsArena (E : List (Nat × Nat × Nat × Nat)) (s : ArmState) : Prop :=
   ∀ a : BitVec 64, a.toNat < 6442450944 - 4 → read_mem_bytes 4 a s = Memory.read_bytes 4 a (arenaMem E)
 
@@ -434,11 +462,15 @@ theorem arenaMem_field (E : List (Nat × Nat × Nat × Nat)) (hE : E.length < 2 
     tyWidth 0x30000#64 i s = BitVec.ofNat 32 (field (E.getD i (0, 0, 0, 0)) 3) := by
   simp only [tyTag, tyLeft, tyRight, tyWidth]
   rw [hs, hs, hs, hs]
-  all_goals try (simp only [entryAddr, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.reducePow]; omega)
+  all_goals try
+    simp only [entryAddr, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.reducePow]
+    omega
   refine ⟨arenaMem_read E _ i 0 hi (by decide) ?_, arenaMem_read E _ i 1 hi (by decide) ?_,
     arenaMem_read E _ i 2 hi (by decide) ?_, arenaMem_read E _ i 3 hi (by decide) ?_⟩
   all_goals intro c hc
-  all_goals simp only [entryAddr, BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.reducePow]; omega
+  all_goals
+    simp only [entryAddr, BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.reducePow]
+    omega
 
 theorem arena_tyAt (E : List (Nat × Nat × Nat × Nat)) (hE : E.length < 2 ^ 28) (s : ArmState)
     (hs : ReadsArena E s) (A : Ty) :
@@ -456,21 +488,28 @@ theorem arena_tyAt (E : List (Nat × Nat × Nat × Nat)) (hE : E.length < 2 ^ 28
   | sum A B ihA ihB | prod A B ihA ihB =>
     intro base hb hbs hsub
     simp only [nodes] at hb hsub ⊢
-    have hlA := arena_length A base; have hlB := arena_length B (base + nodes A)
+    have hlA := arena_length A base
+    have hlB := arena_length B (base + nodes A)
+    have children : (arena A base ++ arena B (base + nodes A)).length = nodes A + nodes B := by
+      rw [List.length_append, hlA, hlB]
+    have widths : A.bitSize < 2 ^ 32 ∧ B.bitSize < 2 ^ 32 := by
+      simp only [Ty.bitSize] at hbs
+      omega
     have hroot := hsub (nodes A + nodes B) (by omega)
-    rw [arena, getD_app_r _ (by simp only [List.length_append]; omega)] at hroot
+    rw [arena, getD_app_r _ (Nat.le_of_eq children)] at hroot
     simp only [List.length_append, hlA, hlB, Nat.sub_self, List.getD_cons_zero] at hroot
     obtain ⟨hT, hL, hR, hW⟩ := arenaMem_field E hE (base + (nodes A + nodes B)) (by omega) hs
-    rw [hroot] at hT hL hR hW; simp only [field] at hT hL hR hW
+    rw [hroot] at hT hL hR hW
+    simp only [field] at hT hL hR hW
     rw [show base + (nodes A + nodes B + 1) - 1 = base + (nodes A + nodes B) by omega]
     refine ⟨by omega, by rw [hT], hbs, by rw [hW], ?_, ?_⟩
     · rw [hL, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-      refine ihA base (by omega) (by simp only [Ty.bitSize] at hbs; omega) fun k hk => ?_
-      rw [hsub k (by omega), arena, getD_app_l _ (by simp only [List.length_append]; omega), getD_app_l _ (by omega)]
+      refine ihA base (by omega) widths.1 fun k hk => ?_
+      rw [hsub k (by omega), arena, getD_app_l _ (by omega), getD_app_l _ (by omega)]
     · rw [hR, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-      refine ihB (base + nodes A) (by omega) (by simp only [Ty.bitSize] at hbs; omega) fun k hk => ?_
+      refine ihB (base + nodes A) (by omega) widths.2 fun k hk => ?_
       rw [Nat.add_assoc, hsub (nodes A + k) (by omega), arena,
-        getD_app_l _ (by simp only [List.length_append]; omega), getD_app_r _ (by omega), hlA, Nat.add_sub_cancel_left]
+        getD_app_l _ (by omega), getD_app_r _ (by omega), hlA, Nat.add_sub_cancel_left]
 
 theorem ty_witness (entry x1 x2 x3 : BitVec 64) (E : List (Nat × Nat × Nat × Nat)) :
     ∃ s0 : ArmState, Entry text_program entry s0 ∧
@@ -492,10 +531,12 @@ private theorem ty_witness_tyAt (entry : BitVec 64) (A : Ty) (hA : A.bitSize < 2
   have hl := arena_length A 0
   have hN : (BitVec.ofNat 64 (nodes A)).toNat = nodes A := by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   have hI : (setWidth 32 (BitVec.ofNat 64 (nodes A - 1))).toNat = 0 + nodes A - 1 := by
-    rw [BitVec.toNat_setWidth, BitVec.toNat_ofNat, Nat.zero_add]; omega
+    rw [BitVec.toNat_setWidth, BitVec.toNat_ofNat, Nat.zero_add]
+    omega
   have h := arena_tyAt (arena A 0) (by omega) s0 (fun a _ => hmem a) A 0 (by omega) hA (fun k _ => by rw [Nat.zero_add])
   rw [hl] at h
-  exact ⟨s0, he, x0, by rw [x1, hN], by rw [x2, hN], x4, sp, by rw [x0, x2, hN, w32, x3, hI]; exact h⟩
+  exact ⟨s0, he, x0, by rw [x1, hN], by rw [x2, hN], x4, sp,
+    by simpa only [x0, x2, hN, w32, x3, hI] using h⟩
 
 theorem r4s_ty_bit_width_pre_satisfiable (A : Ty) (hA : A.bitSize < 2 ^ 32)
     (hn : nodes A < 2 ^ 28) : ∃ s0 : ArmState, TyPre entry_r4s_ty_bit_width [] s0 ∧
@@ -507,7 +548,7 @@ theorem r4s_ty_bit_width_pre_satisfiable (A : Ty) (hA : A.bitSize < 2 ^ 32)
 private theorem tyPre_frame {entry : BitVec 64} {s0 : ArmState} (he : Entry text_program entry s0)
     (x4 : r (.GPR 4#5) s0 = 0x200000000#64) (sp : r (.GPR 31#5) s0 = 0x300000000#64) :
     TyPre entry [(r (.GPR 31#5) s0 - 16#64, 16)] s0 :=
-  ⟨he, by simp only [x4, sp]; simp [Memory.Region.pairwiseSeparate, Memory.Region.separate, mem_separate'.iff_omega]⟩
+  ⟨he, by simp [x4, sp, Memory.Region.pairwiseSeparate, Memory.Region.separate, mem_separate'.iff_omega]⟩
 
 private theorem ty_pad_pre_sat (entry : BitVec 64) (A B : Ty) (hA : (Ty.sum A B).bitSize < 2 ^ 32)
     (hn : nodes (.sum A B) < 2 ^ 28) : ∃ s0 : ArmState,
@@ -516,7 +557,9 @@ private theorem ty_pad_pre_sat (entry : BitVec 64) (A B : Ty) (hA : (Ty.sum A B)
       mem_separate' (r (.GPR 0#5) s0) (16 * (r (.GPR 2#5) s0).toNat) (r (.GPR 31#5) s0 - 16#64) 16 ∧
       TyAt (r (.GPR 0#5) s0) (r (.GPR 2#5) s0).toNat s0 (w32 3#5 s0).toNat (.sum A B) := by
   obtain ⟨s0, he, x0, x1, x2, x4, sp, h⟩ := ty_witness_tyAt entry _ hA hn
-  refine ⟨s0, tyPre_frame he x4 sp, by omega, by rw [x0, x2, sp]; sep_omega, h⟩
+  refine ⟨s0, tyPre_frame he x4 sp, by omega, by
+    rw [x0, x2, sp]
+    sep_omega, h⟩
 
 private theorem ty_oob_pre_sat (entry : BitVec 64) (tys_len len idx : Nat)
     (h1 : tys_len < 2 ^ 64) (h2 : len < 2 ^ 64) (h3 : idx < 2 ^ 32) : ∃ s0 : ArmState,
@@ -527,7 +570,9 @@ private theorem ty_oob_pre_sat (entry : BitVec 64) (tys_len len idx : Nat)
   exact ⟨s0, tyPre_frame he x4 sp, ⟨he, List.pairwise_singleton _ _⟩,
     by rw [x1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h1],
     by rw [x2, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h2],
-    by rw [w32, x3, BitVec.toNat_setWidth, BitVec.toNat_ofNat]; omega⟩
+    by
+      rw [w32, x3, BitVec.toNat_setWidth, BitVec.toNat_ofNat]
+      omega⟩
 
 theorem r4s_ty_bit_width_oob_pre_satisfiable (tys_len len idx : Nat) (h1 : tys_len < 2 ^ 64)
     (h2 : len < 2 ^ 64) (h3 : idx < 2 ^ 32) : ∃ s0 : ArmState, TyPre entry_r4s_ty_bit_width [] s0 ∧
@@ -553,10 +598,10 @@ private theorem ty_entry_witness (entry : BitVec 64) (tag left right : Nat) : �
   obtain ⟨s0, he, x0, x1, x2, x3, x4, sp, hmem⟩ := ty_witness entry 1#64 1#64 0#64 [(tag, left, right, 0)]
   obtain ⟨hT, hL, hR, -⟩ := arenaMem_field [(tag, left, right, 0)] (by simp) 0 (by simp) (s := s0) (fun a _ => hmem a)
   simp only [List.getD_cons_zero, field] at hT hL hR
-  have hi : (w32 3#5 s0).toNat = 0 := by rw [w32, x3]; decide
-  exact ⟨s0, tyPre_frame he x4 sp, ⟨he, List.pairwise_singleton _ _⟩, by rw [x1, x2]; decide,
-    by rw [x0, x2, sp, mem_separate'.iff_omega]; decide,
-    by rw [hi, x2]; decide, congrArg BitVec.toNat x2, by rw [hi, x0, hT],
+  have hi : (w32 3#5 s0).toNat = 0 := by simp +decide only [w32, x3]
+  exact ⟨s0, tyPre_frame he x4 sp, ⟨he, List.pairwise_singleton _ _⟩, by simp +decide only [x1, x2],
+    by simp +decide only [x0, x2, sp, mem_separate'.iff_omega],
+    by simp +decide only [hi, x2], congrArg BitVec.toNat x2, by rw [hi, x0, hT],
     by rw [hi, x0, hL], by rw [hi, x0, hR]⟩
 
 private theorem field_value {v : BitVec 32} {n : Nat} (hv : v = BitVec.ofNat 32 n) (hn : n < 2 ^ 32) :
@@ -608,7 +653,7 @@ private theorem ty_pad_invalid_child_sat (entry : BitVec 64) (left right : Nat) 
   obtain ⟨s0, hpre, -, hlen, hsep, hidx, hn, hT, hL, hR⟩ := ty_entry_witness entry 1 left right
   have hvl := field_value hL hl
   have hvr := field_value hR hr
-  exact ⟨s0, hpre, hlen, hsep, hidx, hT, by rw [hn, hvl, hvr]; exact h, hvl, hvr⟩
+  exact ⟨s0, hpre, hlen, hsep, hidx, hT, by simpa only [hn, hvl, hvr] using h, hvl, hvr⟩
 
 specialize_theorem r4s_ty_pad_left_pre_satisfiable := ty_pad_pre_sat entry_r4s_ty_pad_left
 specialize_theorem r4s_ty_pad_right_pre_satisfiable := ty_pad_pre_sat entry_r4s_ty_pad_right

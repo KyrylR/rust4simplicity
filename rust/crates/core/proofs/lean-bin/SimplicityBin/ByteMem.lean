@@ -4,8 +4,7 @@ import SimplicityCore.Spec.Digest
 
 /-! # Memory read/write, separation, and `ldp`/`stp` lemmas
 
-Little-endian 4- and 8-byte read/write facts, byte-granular read-over-write rules,
-kernel-checked read-back of stores, and 32-byte `stp` read-back/frame lemmas. -/
+The byte rules connect little-endian loads and stores to the 32-byte buffers used by hash and field operations. -/
 
 namespace SimplicityBin
 
@@ -18,13 +17,14 @@ abbrev extractLsb'_append_hi32 (hi lo : BitVec 32) := extractLsb'_append_hi hi l
 
 private theorem getLsbD_mem_congr (m : Memory) {x y : BitVec 64} {i j : Nat} (hxy : x = y)
     (hij : i = j) : (m x).getLsbD i = (m y).getLsbD j := by
-  subst hxy hij; rfl
+  rw [hxy, hij]
 
 theorem read_bytes_4 (m : Memory) (a : BitVec 64) :
     Memory.read_bytes 4 a m =
       Memory.read (a + 3#64) m ++ Memory.read (a + 2#64) m ++ Memory.read (a + 1#64) m ++
         Memory.read a m := by
-  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
   simp only [BitVec.getLsbD_append, Memory.getLsbD_read_bytes (show 4 ≤ 2 ^ 64 by decide),
     Memory.getLsbD_read, Nat.reduceMul]
   repeat' split
@@ -38,7 +38,8 @@ theorem read_bytes_32 (m : Memory) (a : BitVec 64) (h : mem_legal' a 32) :
         Memory.read_bytes 4 (a + 12#64) m ++ Memory.read_bytes 4 (a + 8#64) m ++
         Memory.read_bytes 4 (a + 4#64) m ++ Memory.read_bytes 4 a m := by
   have ha := h.omega_def
-  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
   simp only [BitVec.getLsbD_append, Memory.getLsbD_read_bytes (show 32 ≤ 2 ^ 64 by decide),
     Memory.getLsbD_read_bytes (show 4 ≤ 2 ^ 64 by decide), Nat.reduceMul]
   repeat' split
@@ -85,18 +86,22 @@ theorem read_write_bytes (m : Memory) (n : Nat) (hn : n < 2 ^ 64) (a b : BitVec 
     by_cases hab : a = b
     · subst hab
       have h1 : (a - (a + 1#64)).toNat = 2 ^ 64 - 1 := by
-        rw [show a - (a + 1#64) = -1#64 by bv_omega]; rfl
+        rw [show a - (a + 1#64) = -1#64 by bv_omega]
+        rfl
       simp only [h1, show ¬ 2 ^ 64 - 1 < n by omega, BitVec.sub_self, BitVec.toNat_zero,
         Nat.mul_zero, ↓reduceIte, Nat.zero_lt_succ, Memory.read, read_store, Memory.write_of_eq']
     · have h1 : (a - b).toNat = (a - (b + 1#64)).toNat + 1 := by
-        have : a - b ≠ 0#64 := fun h => hab (by bv_omega); bv_omega
+        have : a - b ≠ 0#64 := fun h => hab (by bv_omega)
+        bv_omega
       rw [h1]
       by_cases hlt : (a - (b + 1#64)).toNat < n
       · simp only [hlt, show (a - (b + 1#64)).toNat + 1 < n + 1 by omega, ↓reduceIte]
-        apply BitVec.eq_of_getLsbD_eq; intro i hi
+        apply BitVec.eq_of_getLsbD_eq
+        intro i hi
         simp only [BitVec.getLsbD_extractLsb', BitVec.getLsbD_setWidth, BitVec.getLsbD_ushiftRight,
           hi, show 8 * (a - (b + 1#64)).toNat + i < n * 8 by omega, decide_true, Bool.true_and]
-        congr 1; omega
+        congr 1
+        omega
       · simp only [hlt, show ¬ (a - (b + 1#64)).toNat + 1 < n + 1 by omega, ↓reduceIte,
           Memory.read, read_store, Memory.write_of_neq hab]
 
@@ -256,9 +261,11 @@ theorem read_bytes_write_bytes_self {n : Nat} {addr : BitVec 64} {v : BitVec (n 
     simp only [Memory.read_bytes, Memory.write_bytes]
     rw [ih (by omega), read_write_bytes _ n (by omega)]
     have h1 : (addr - (addr + 1#64)).toNat = 2 ^ 64 - 1 := by
-      rw [show addr - (addr + 1#64) = -1#64 by bv_omega]; rfl
+      rw [show addr - (addr + 1#64) = -1#64 by bv_omega]
+      rfl
     simp only [h1, show ¬ 2 ^ 64 - 1 < n by omega, ↓reduceIte, Memory.read_write_same]
-    apply BitVec.eq_of_getLsbD_eq; intro i hbound
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hbound
     simp only [BitVec.getLsbD_cast, BitVec.getLsbD_append]
     by_cases hi : i < 8
     · simp [hi]
@@ -271,7 +278,7 @@ theorem read_mem_bytes_write_mem_bytes_self {n : Nat} {addr : BitVec 64} {v : Bi
   rw [Memory.State.read_mem_bytes_eq_mem_read_bytes, Memory.write_mem_bytes_eq_mem_write_bytes,
     read_bytes_write_bytes_self hn1]
 
-/-! ## Four-`stp` `[u32; 8]` read-back and frame lemmas -/
+/-! ## Read-back and frame lemmas for four paired stores -/
 
 macro "close_stp4_readback" h:ident : tactic =>
   `(tactic| mem_simp [rdn_wr_disj $h, rdn_wr_disj_a $h, rdn_wr_disj_b $h,
@@ -320,7 +327,7 @@ namespace SHA256
 
 open Simplicity SimplicityBin.Program.Sha256
 
-/-- The `[u32; 8]` at `addr` (little-endian words, as `rustc` lays it out) as a `Hash256`. -/
+/-- Read the eight little-endian words at `addr` as a `Hash256`. -/
 def state_at (addr : BitVec 64) (s : ArmState) : Hash256 :=
   ⟨read_mem_bytes 4 addr s, read_mem_bytes 4 (addr + 4#64) s,
    read_mem_bytes 4 (addr + 8#64) s, read_mem_bytes 4 (addr + 12#64) s,
@@ -346,7 +353,8 @@ theorem rodataLoaded_of_mem {s : ArmState}
     (h : ∀ i < rodata_size, read_mem_bytes 1 (rodata_base + BitVec.ofNat 64 i) s =
       Memory.read_bytes 1 (rodata_base + BitVec.ofNat 64 i) rodataMem) :
     RodataLoaded s := fun i hi => by
-  rw [h i hi, Memory.read_bytes_one_eq]; exact rodataMem_at i hi
+  rw [h i hi, Memory.read_bytes_one_eq]
+  exact rodataMem_at i hi
 
 def rodataWord (o : Nat) : BitVec 32 :=
   rodata.getD (o + 3) 0#8 ++ rodata.getD (o + 2) 0#8 ++ rodata.getD (o + 1) 0#8 ++ rodata.getD o 0#8

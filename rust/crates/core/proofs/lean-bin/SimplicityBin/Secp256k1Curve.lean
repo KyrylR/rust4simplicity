@@ -3,9 +3,9 @@ import SimplicityCore.Spec.Jets.Core
 
 /-! # Linked secp256k1 curve jets
 
-Each point is a contiguous array of two or three little-endian field buffers. Call sites prove
-argument addresses, link, and destination zeroing from the linked instructions, and field contracts
-set a single slot of the caller's memory invariant while preserving the rest. -/
+Two or three contiguous little-endian field buffers represent a point.
+Each call site establishes the argument addresses, link register and destination contents.
+The field contract then updates one slot and preserves the rest. -/
 
 namespace SimplicityBin.Secp256k1Curve
 
@@ -18,11 +18,18 @@ set_option maxHeartbeats 800000
 inductive Area | src | dst | work | ro | code deriving DecidableEq
 
 def size (c : Caller) : Area → Nat
-  | .src => c.layout.left | .dst => c.layout.out
-  | .work => c.depth | .ro => rodata_size | .code => text_size
+  | .src => c.layout.left
+  | .dst => c.layout.out
+  | .work => c.depth
+  | .ro => rodata_size
+  | .code => text_size
 
 def base (c : Caller) (e : ArmState) : Area → Addr
-  | .src => reg 0 e | .dst => reg 1 e | .work => stack e c.depth | .ro => rodata_base | .code => text_base
+  | .src => reg 0 e
+  | .dst => reg 1 e
+  | .work => stack e c.depth
+  | .ro => rodata_base
+  | .code => text_base
 
 structure Pre (c : Caller) (e : ArmState) : Prop extends Entry text_program c.pc e where
   image : RodataLoaded e
@@ -59,6 +66,9 @@ private theorem post (hp : Pre c e) (hr : Returns e s) (hf : Frame c e s) : Post
 
 open Calls
 
+local notation "curveTmp" => tmp (Mode.single Caller.curve)
+local notation "doubleTmp" => tmp (Mode.single Caller.dbl)
+
 variable {pc : Addr} {m : Values} {x y d : Place} {op : Op}
 
 -- The binary layout's second input is an empty region for unary calls.
@@ -72,8 +82,10 @@ private theorem Pre.core (hp : Pre c e) : Calls.Pre (.single c) e := by
     cases a <;> first | exact ⟨rfl, rfl⟩ | contradiction
   refine ⟨hp.toEntry, hp.image, fun i => ?_, fun i j ne hi hj => ?_⟩
   · by_cases h : i = .rhs
-    · rw [h, rhs, mem_legal'.iff_omega]; omega
-    · rw [(loc i h).1, (loc i h).2]; exact hp.legal (area i)
+    · rw [h, rhs, mem_legal'.iff_omega]
+      omega
+    · rw [(loc i h).1, (loc i h).2]
+      exact hp.legal (area i)
   · have ni : i ≠ .rhs := fun he => Nat.ne_of_gt hi (he ▸ rhs)
     have nj : j ≠ .rhs := fun he => Nat.ne_of_gt hj (he ▸ rhs)
     have distinct : area i ≠ area j := by cases i <;> cases j <;> first | contradiction | decide
@@ -95,8 +107,10 @@ private theorem saved_regs (hp : Pre c e) (h : Live (.single c) e s pc m) :
   have hl : mem_legal' (saved (.single c) e) (Mode.single c).layout.saves := (hp.core.sub (fit_save _)).ha
   rw [bytes] at hl
   have front (n) (hn : n = 8 ∨ n = 16) :=
-    h.save n (saved (.single c) e) (by rw [bytes]; mem_omega)
-  have back := h.save _ _ (by rw [bytes]; exact slice hl 16 16 (by decide) (by decide))
+    h.save n (saved (.single c) e) (by
+      rw [bytes]
+      mem_omega)
+  have back := h.save _ _ (by simpa only [bytes] using slice hl 16 16 (by decide) (by decide))
   cases c <;> constructor
   all_goals rw [show off 16 = 16#64 from rfl] at back
   all_goals mem_simp [front 8 (.inl rfl), front 16 (.inr rfl), back, spill,
@@ -112,20 +126,27 @@ private def Start (c : Caller) (n : Nat) (pc lr : Addr) (x d : Place) : Prop :=
     sf.mem = spill (.single c) s0 ∧ (∀ f, f ∉ changed (.single c) → r f sf = r f s0)
 
 private theorem starts :
-    Start .curve 6 entry_r4s_fe_normalize 0x12210 (a 0) (tmp (.single .curve) 1) ∧
+    Start .curve 6 entry_r4s_fe_normalize 0x12210 (a 0) (curveTmp 1) ∧
     Start .neg 7 entry_r4s_fe_negate 0x12438 (a 1) (out 1) ∧
     Start .dbl 7 entry_r4s_fe_is_zero 0x122c0 (a 2) (out 0) := by
   refine ⟨?curve, ?neg, ?dbl⟩
   all_goals
-    intro s0 sf hp h_run; obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := hp
+    intro s0 sf hp h_run
+    obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := hp
     simp (config := {decide := true}) only [reg, read_pc, read_err, Caller.pc, entry_r4s_gej_double,
       entry_r4s_gej_negate, entry_r4s_ge_is_on_curve, spill, saved_eq, sp_eq, addr, Calls.base,
       Mode.dest, Mode.layout, Mode.child, Mode.depth, PointLayout.depth, PointLayout.savedOffset,
       Nat.reduceAdd, Nat.reduceMul, Caller.layout, stack, off, BitVec.ofNat_eq_ofNat,
       true_implies, false_implies, true_and] at h_s0_pc h_s0_err ⊢
-  case' curve => sym_n 6; case h_s1_sp_aligned => exact sp_aligned_sub h_s0_sp_aligned _ (by decide)
-  case' neg => sym_n 7; case h_s1_sp_aligned => exact sp_aligned_add h_s0_sp_aligned _ (by decide)
-  case' dbl => sym_n 7; case h_s1_sp_aligned => exact sp_aligned_sub h_s0_sp_aligned _ (by decide)
+  case' curve =>
+    sym_n 6
+    case h_s1_sp_aligned => exact sp_aligned_sub h_s0_sp_aligned _ (by decide)
+  case' neg =>
+    sym_n 7
+    case h_s1_sp_aligned => exact sp_aligned_add h_s0_sp_aligned _ (by decide)
+  case' dbl =>
+    sym_n 7
+    case h_s1_sp_aligned => exact sp_aligned_sub h_s0_sp_aligned _ (by decide)
   all_goals
     simp only [memory_rules, BitVec.sub_eq_add_neg, BitVec.add_assoc, BitVec.reduceNeg, BitVec.reduceAdd] at *
     sym_regs [changed, volatile]
@@ -142,9 +163,12 @@ private theorem Stage.first {n : Nat} {lr : Addr} (hs : Stage (.single c) e n op
     (hd : reg 1 (run n e) = addr (.single c) e d) (hu : op.out = 1 := by decide)
     (safe : Safe (.single c) op x x d := by decide) :
     Stage (.single c) e (n + op.steps) lr (updateSlot m op x x d) := by
-  unfold Stage at *; rw [run_plus, ← hl]
-  exact hs.advance hp.core hs.entry (fun _ _ => rfl) hx (by rw [Op.rhs, hu]; exact hx)
-    (by rw [hu]; exact hd) (fun _ _ _ _ => rfl) rfl safe
+  unfold Stage at *
+  rw [run_plus, ← hl]
+  refine hs.advance hp.core hs.entry (fun _ _ => rfl) hx ?_ ?_ (fun _ _ _ _ => rfl) rfl safe
+  · rw [Op.rhs, hu]
+    exact hx
+  · rw [hu, hd]
 
 private theorem test_zero (hp : Pre c e) (hs : Live (.single c) e s entry_r4s_fe_is_zero m)
     (hx : reg 0 s = addr (.single c) e x) (vx : Valid (.single c) x) (hr : t = run 50 s) :
@@ -155,19 +179,22 @@ private theorem dbl_branch (hp : Pre .dbl e) :
     Stage (.single .dbl) e 58 (if feIsZero (initial (.single .dbl) e (a 2)) then 0x122c4 else 0x12304)
       (initial (.single .dbl) e) := by
   obtain ⟨h, hl, hx, _⟩ := starts.2.2.live hp
-  obtain ⟨hs, hv⟩ := test_zero hp h hx (by unfold Valid; decide) rfl
+  obtain ⟨hs, hv⟩ := test_zero hp h hx (by decide) rfl
   rw [hl] at hs
   rw [← run_plus] at hs hv
   unfold Stage
-  rw [show 58 = 57 + 1 by rfl, run_plus]; change Live (.single .dbl) e (run 57 e) 0x122c0 _ at hs
-  generalize run 57 e = s0 at hs hv ⊢; obtain ⟨hpc, hpg, -, herr⟩ := hs.entry
-  simp only [read_pc, read_err, reg] at hpc herr hv; change r (.GPR 0#5) s0 = _ at hv
+  rw [show 58 = 57 + 1 by rfl, run_plus]
+  change Live (.single .dbl) e (run 57 e) 0x122c0 _ at hs
+  generalize run 57 e = s0 at hs hv ⊢
+  obtain ⟨hpc, hpg, -, herr⟩ := hs.entry
+  simp only [read_pc, read_err, reg] at hpc herr hv
+  change r (.GPR 0#5) s0 = _ at hv
   rw [show run 1 s0 = stepi s0 by rfl, text_program.stepi_eq_0x122c0 hpg hpc herr, hv]
   cases feIsZero (initial (.single .dbl) e (a 2)) <;> exact hs.jump _
 
 local macro "prove_exit " hp:ident live:ident n:num : tactic => `(tactic| (
   obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := ($live).entry
-  have h19 := ($live).pins.1; have h20 := ($live).pins.2
+  obtain ⟨h19, h20⟩ := ($live).pins
   have h29 := ($live).regs (.GPR 29) (by decide)
   have hs := saved_regs $hp $live
   simp (config := {decide := true}) only [saved_eq, Mode.layout, ← ($live).sp, Caller.layout, off, reg,
@@ -233,31 +260,35 @@ private theorem zeros_frame {p q : Addr} {n : Nat} (h : mem_separate' q n p 96) 
 private theorem infinity_exit (s0 sf : ArmState) (hp : Pre .dbl e) (h : Live (.single .dbl) e s0 0x122c4 m)
     (h_run : sf = run 16 s0) : Pop (.single .dbl) e s0 sf (reg 30 e) ∧ sf.mem = zeros (reg 1 e) s0.mem := by
   obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := h.entry
-  have h19 := h.pins.1; have hs := saved_regs hp h
+  have h19 := h.pins.1
+  have hs := saved_regs hp h
   have sep : mem_separate' (saved (.single .dbl) e) 32 (reg 1 e) 96 :=
     separate_sub (hp.sep .dst .work (by decide) (by decide) (by decide)) (hp.core.sub (fit_save _)) |>.symm
   have sep2 := mem_separate'_of_mem_separate'_of_mem_subset' sep (slice sep.ha 16 16 (by decide) (by decide))
   simp (config := {decide := true}) only [saved_eq, Mode.layout, ← h.sp, Caller.layout, off, reg,
     BitVec.ofNat_eq_ofNat, BitVec.add_assoc, BitVec.reduceAdd, read_pc, read_err, Pop, zeros]
     at hs h19 sep sep2 h_s0_pc h_s0_err ⊢
-  sym_n 16; case h_s15_sp_aligned => exact sp_aligned_add h_s14_sp_aligned _ (by decide)
-  obtain ⟨hl, hk⟩ := hs; simp only [memory_rules] at *
+  sym_n 16
+  case h_s15_sp_aligned => exact sp_aligned_add h_s14_sp_aligned _ (by decide)
+  obtain ⟨hl, hk⟩ := hs
+  simp only [memory_rules] at *
   mem_simp [rdn_wr_sep_a sep, rdn_wr_sep_a sep2, rdn_wr_sep_ab sep2, hl, hk,
     extractLsb'_append_lo64, extractLsb'_append_hi64, true_and]
   sym_regs [popRegs, changed, volatile]
 
 private theorem last_test (s0 sf : ArmState) (h : Live (.single .curve) e s0 0x1228c m) (h_run : sf = run 2 s0) :
     Live (.single .curve) e sf entry_r4s_fe_is_zero m ∧
-      reg 0 sf = addr (.single .curve) e (tmp (.single .curve) 4) ∧ reg 30 sf = 0x12294 := by
+      reg 0 sf = addr (.single .curve) e (curveTmp 4) ∧ reg 30 sf = 0x12294 := by
   have setup : r .PC sf = entry_r4s_fe_is_zero ∧ r .ERR sf = .None ∧ sf.program = s0.program ∧
       reg 0 sf = reg 31 s0 + 128#64 ∧ reg 30 sf = 0x12294 ∧ sf.mem = s0.mem ∧
       (∀ f, f ∉ StateField.GPR 30 :: volatile → r f sf = r f s0) := by
     obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := h.entry
     simp only [reg, read_pc, read_err] at h_s0_pc h_s0_err ⊢
-    sym_n 2; sym_regs [volatile]
+    sym_n 2
+    sym_regs [volatile]
   obtain ⟨hpc, err, pg, hx, hl, hm, regs⟩ := setup
   exact ⟨h.same (entry_of h.entry hpc err pg regs) regs hm,
-    hx.trans (h.address (x := tmp (.single .curve) 4) (by unfold Valid; decide) trivial), hl⟩
+    hx.trans (h.address (x := curveTmp 4) (by decide) trivial), hl⟩
 
 /-! ## Decoding, constants, and public contracts -/
 
@@ -269,7 +300,8 @@ def asLimbs (h : Hash256) : Limbs := ⟨h.w0, h.w1, h.w2, h.w3, h.w4, h.w5, h.w6
 theorem literal_rodata {e : ArmState} (hi : RodataLoaded e) (o : Nat) (ho : o + 32 ≤ rodata_size) :
     word e.mem (rodata_base + off o) = val (asLimbs (rodataHash o)) := by
   rw [← rodata_state_at e hi o ho]
-  simp only [state_at, memory_rules]; rfl
+  simp only [state_at, memory_rules]
+  rfl
 
 private theorem seven (hp : Pre .curve e) : initial (.single .curve) e (lit 15) = 7 :=
   (literal_rodata hp.image 480 (by decide)).trans (by decide +kernel)
@@ -285,10 +317,12 @@ theorem r4s_gej_negate_correct (e t : ArmState) (hp : Pre .neg e) (hr : t = run 
   step_call h1 hp.core from s0 3 .norm (a 0) (a 0) (out 0)
   obtain ⟨pop, hm, a, b⟩ := neg_tail _ _ hp h1 rfl
   have res := tail_call (op := .norm) (x := Calls.a 2) (y := Calls.a 2) hp h1 pop hm a a b rfl
-  simp only [← run_plus, Op.steps, Op.layout, Nat.reduceAdd] at res; rw [← hr] at res
+  simp only [← run_plus, Op.steps, Op.layout, Nat.reduceAdd] at res
+  rw [← hr] at res
   simp (config := {decide := true}) only [updateSlot, Op.eval, ↓reduceIte, first_word, second_word, third_word] at res
   have eq : output e t = Secp.gejNegate (normGej (input e)) := by
-    simp only [Secp.gejNegate, Secp.geNegate, normGej, normGe, neg_norm, input, output, point, affine]; exact res.2
+    simp only [Secp.gejNegate, Secp.geNegate, normGej, normGe, neg_norm, input, output, point, affine]
+    exact res.2
   exact ⟨res.1, eq, congrArg (fun a => some (CurveJet.putGej a))
     ((congrArg Secp.gejNegate (decode_gej e)).trans eq.symm)⟩
 
@@ -301,9 +335,11 @@ theorem r4s_gej_is_infinity_correct (e t : ArmState)
     CoreJet.eval (.curve .gejIsInfinity) (CurveJet.putGej (input e)) = some (CoreJet.ofBit (reg 0 t != 0#64)) := by
   have jump : ∀ s0 sf, Entry text_program entry_r4s_gej_is_infinity s0 → sf = run 2 s0 →
       Restored s0 sf entry_r4s_fe_is_zero ∧ reg 0 sf = reg 0 s0 + 64#64 ∧ sf.mem = s0.mem := by
-    intro s0 sf hp' h_run; obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := hp'
+    intro s0 sf hp' h_run
+    obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := hp'
     simp only [Restored, read_pc, read_err, reg, entry_r4s_gej_is_infinity] at h_s0_pc h_s0_err ⊢
-    sym_n 2; sym_regs [volatile]
+    sym_n 2
+    sym_regs [volatile]
   obtain ⟨rest, hx, hm⟩ := jump e _ hp rfl
   rw [show 52 = 2 + 50 by rfl, run_plus] at hr
   have legal := (slice ha 64 32 (by decide) (by decide)).ha
@@ -315,17 +351,20 @@ theorem r4s_gej_is_infinity_correct (e t : ArmState)
   have eq : reg 0 t = bit (Secp.gejIsInfinity (normGej (input e))) := hv
   refine ⟨rest.returns ret, same, by simp only [memory_rules, same],
     by simp only [memory_rules, same], eq, ?_⟩
-  rw [eq, bit_read]; exact congrArg (fun a => some (CoreJet.ofBit (Secp.gejIsInfinity a))) (decode_gej e)
+  rw [eq, bit_read]
+  exact congrArg (fun a => some (CoreJet.ofBit (Secp.gejIsInfinity a))) (decode_gej e)
 
 private theorem curve_test (a : Ge) :
     feIsZero (feAdd (feSqr a.2) (feNeg (feAdd (Secp.cube a.1) 7))) = Secp.geIsOnCurve a := by
   have h1 : feSqr a.2 < secpP := Nat.mod_lt _ (by decide)
   have h2 : feAdd (Secp.cube a.1) 7 < secpP := Nat.mod_lt _ (by decide)
   change feIsZero (feAdd (feSqr a.2) (feNeg (feAdd (Secp.cube a.1) 7))) = (feSqr a.2 == feAdd (Secp.cube a.1) 7)
-  generalize feSqr a.2 = x at h1 ⊢; generalize feAdd (Secp.cube a.1) 7 = y at h2 ⊢
+  generalize feSqr a.2 = x at h1 ⊢
+  generalize feAdd (Secp.cube a.1) 7 = y at h2 ⊢
   apply Bool.eq_iff_iff.mpr
   simp only [feIsZero, feAdd, feNeg, feNorm, Nat.mod_mod, Nat.add_mod_mod, Nat.mod_eq_of_lt h2, beq_iff_eq]
-  unfold secpP at *; omega
+  unfold secpP at *
+  omega
 
 set_option maxHeartbeats 0 in
 theorem r4s_ge_is_on_curve_correct (e t : ArmState) (hp : Pre .curve e) (hr : t = run 1850 e) :
@@ -334,15 +373,15 @@ theorem r4s_ge_is_on_curve_correct (e t : ArmState) (hp : Pre .curve e) (hr : t 
       some (CoreJet.ofBit (reg 0 t != 0#64)) := by
   obtain ⟨h, hl, hx, hd⟩ := starts.1.live hp
   have h1 := Stage.first (op := .norm) h hp hl hx (hd (by decide))
-  step_call h1 hp.core from s0 3 .norm (a 1) (a 1) (tmp (.single .curve) 0)
-  step_call h1 hp.core from s0 5 .sq (tmp (.single .curve) 0) (tmp (.single .curve) 0) (tmp (.single .curve) 3)
-  step_call h1 hp.core from s0 5 .sq (tmp (.single .curve) 1) (tmp (.single .curve) 1) (tmp (.single .curve) 2)
-  step_call h1 hp.core from s0 6 .mul (tmp (.single .curve) 2) (tmp (.single .curve) 1) (tmp (.single .curve) 6)
-  step_call h1 hp.core from s0 5 .add (tmp (.single .curve) 6) (lit 15) (tmp (.single .curve) 5)
-  step_call h1 hp.core from s0 3 .neg (tmp (.single .curve) 5) (tmp (.single .curve) 5) (tmp (.single .curve) 7)
-  step_call h1 hp.core from s0 4 .add (tmp (.single .curve) 3) (tmp (.single .curve) 7) (tmp (.single .curve) 4)
+  step_call h1 hp.core from s0 3 .norm (a 1) (a 1) (curveTmp 0)
+  step_call h1 hp.core from s0 5 .sq (curveTmp 0) (curveTmp 0) (curveTmp 3)
+  step_call h1 hp.core from s0 5 .sq (curveTmp 1) (curveTmp 1) (curveTmp 2)
+  step_call h1 hp.core from s0 6 .mul (curveTmp 2) (curveTmp 1) (curveTmp 6)
+  step_call h1 hp.core from s0 5 .add (curveTmp 6) (lit 15) (curveTmp 5)
+  step_call h1 hp.core from s0 3 .neg (curveTmp 5) (curveTmp 5) (curveTmp 7)
+  step_call h1 hp.core from s0 4 .add (curveTmp 3) (curveTmp 7) (curveTmp 4)
   obtain ⟨h9, ha, lr⟩ := last_test _ _ h1 rfl
-  obtain ⟨h10, hv⟩ := test_zero hp h9 ha (by unfold Valid; decide) rfl
+  obtain ⟨h10, hv⟩ := test_zero hp h9 ha (by decide) rfl
   rw [lr] at h10
   obtain ⟨pop, hm, h0⟩ := curve_exit _ _ hp h10 rfl
   obtain ⟨pc, err, pg, regs⟩ := pop.restore h10.toCtx hp.core
@@ -353,7 +392,8 @@ theorem r4s_ge_is_on_curve_correct (e t : ArmState) (hp : Pre .curve e) (hr : t 
     simp (config := {decide := true}) only [updateSlot, Op.eval, ↓reduceIte, first_word, second_word, seven hp] at res
     exact res
   refine ⟨post hp ⟨err, pc, pg, regs⟩ (fun n p ho => ?_), eq, ?_⟩
-  · rw [hm]; exact h10.frame n p (outside ho)
+  · rw [hm]
+    exact h10.frame n p (outside ho)
   · rw [eq, bit_read]
     exact congrArg (fun a => some (CoreJet.ofBit (Secp.geIsOnCurve a))) (decode_ge _ _)
 
@@ -361,35 +401,40 @@ set_option maxHeartbeats 0 in
 private theorem double_nonzero (hp : Pre .dbl e) (h : Stage (.single .dbl) e 58 0x12304 (initial (.single .dbl) e))
     (hz : feIsZero (initial (.single .dbl) e (a 2)) = false) (hr : t = run 4260 e) :
     Post .dbl e t ∧ output e t = Secp.gejDouble (normGej (input e)) := by
-  step_call h hp.core from s0 5 .sq (a 0) (a 0) (tmp (.single .dbl) 3)
-  step_call h hp.core from s0 7 .mul (lit 14) (tmp (.single .dbl) 3) (tmp (.single .dbl) 9)
-  step_call h hp.core from s0 5 .sq (a 1) (a 1) (tmp (.single .dbl) 2)
-  step_call h hp.core from s0 6 .mul (a 0) (tmp (.single .dbl) 2) (tmp (.single .dbl) 8)
-  step_call h hp.core from s0 3 .neg (tmp (.single .dbl) 8) (tmp (.single .dbl) 8) (tmp (.single .dbl) 10)
-  step_call h hp.core from s0 5 .sq (tmp (.single .dbl) 9) (tmp (.single .dbl) 9) (tmp (.single .dbl) 1)
-  step_call h hp.core from s0 4 .add (tmp (.single .dbl) 10) (tmp (.single .dbl) 10) (tmp (.single .dbl) 6)
-  step_call h hp.core from s0 4 .add (tmp (.single .dbl) 1) (tmp (.single .dbl) 6) (out 0)
-  step_call h hp.core from s0 4 .add (out 0) (tmp (.single .dbl) 10) (tmp (.single .dbl) 5)
-  step_call h hp.core from s0 6 .mul (tmp (.single .dbl) 9) (tmp (.single .dbl) 5) (tmp (.single .dbl) 7)
-  step_call h hp.core from s0 5 .sq (tmp (.single .dbl) 2) (tmp (.single .dbl) 2) (tmp (.single .dbl) 0)
-  step_call h hp.core from s0 4 .add (tmp (.single .dbl) 7) (tmp (.single .dbl) 0) (tmp (.single .dbl) 4)
-  step_call h hp.core from s0 3 .neg (tmp (.single .dbl) 4) (tmp (.single .dbl) 4) (out 1)
+  step_call h hp.core from s0 5 .sq (a 0) (a 0) (doubleTmp 3)
+  step_call h hp.core from s0 7 .mul (lit 14) (doubleTmp 3) (doubleTmp 9)
+  step_call h hp.core from s0 5 .sq (a 1) (a 1) (doubleTmp 2)
+  step_call h hp.core from s0 6 .mul (a 0) (doubleTmp 2) (doubleTmp 8)
+  step_call h hp.core from s0 3 .neg (doubleTmp 8) (doubleTmp 8) (doubleTmp 10)
+  step_call h hp.core from s0 5 .sq (doubleTmp 9) (doubleTmp 9) (doubleTmp 1)
+  step_call h hp.core from s0 4 .add (doubleTmp 10) (doubleTmp 10) (doubleTmp 6)
+  step_call h hp.core from s0 4 .add (doubleTmp 1) (doubleTmp 6) (out 0)
+  step_call h hp.core from s0 4 .add (out 0) (doubleTmp 10) (doubleTmp 5)
+  step_call h hp.core from s0 6 .mul (doubleTmp 9) (doubleTmp 5) (doubleTmp 7)
+  step_call h hp.core from s0 5 .sq (doubleTmp 2) (doubleTmp 2) (doubleTmp 0)
+  step_call h hp.core from s0 4 .add (doubleTmp 7) (doubleTmp 0) (doubleTmp 4)
+  step_call h hp.core from s0 3 .neg (doubleTmp 4) (doubleTmp 4) (out 1)
   obtain ⟨pop, hm, a, b, d⟩ := dbl_tail _ _ hp h rfl
   have res := tail_call (op := .mul) (x := Calls.a 1) (y := Calls.a 2) hp h pop hm a b d rfl
-  simp only [← run_plus, Op.steps, Op.layout, Nat.reduceAdd] at res; rw [← hr] at res
+  simp only [← run_plus, Op.steps, Op.layout, Nat.reduceAdd] at res
+  rw [← hr] at res
   simp (config := {decide := true}) only [updateSlot, Op.eval, ↓reduceIte, first_word, second_word,
     third_word, halves hp] at res
   have nz : Secp.gejIsInfinity (normGej (input e)) = false := hz
   rw [Secp.gejDouble, nz, ite_eq_right (by decide : ¬ false = true)]
-  simp only [normGej, normGe, input, point, affine, sq_norm, mul_norm_left, mul_norm_right]; exact res
+  simp only [normGej, normGe, input, point, affine, sq_norm, mul_norm_left, mul_norm_right]
+  exact res
 
 private theorem double_zero (hp : Pre .dbl e) (h : Stage (.single .dbl) e 58 0x122c4 (initial (.single .dbl) e))
     (hr : t = run 74 e) : Post .dbl e t ∧ output e t = Secp.gejInfinity := by
   rw [show 74 = 58 + 16 by rfl, run_plus] at hr
-  obtain ⟨pop, hm⟩ := infinity_exit _ _ hp h hr; obtain ⟨pc, err, pg, regs⟩ := pop.restore h.toCtx hp.core
+  obtain ⟨pop, hm⟩ := infinity_exit _ _ hp h hr
+  obtain ⟨pc, err, pg, regs⟩ := pop.restore h.toCtx hp.core
   refine ⟨post hp ⟨err, pc, pg, regs⟩ (fun n p ho => ?_), ?_⟩
-  · rw [hm, zeros_frame (ho.2 (by decide))]; exact h.frame n p (outside ho)
-  · rw [output, hm]; exact zeros_point _ (hp.legal .dst) _
+  · rw [hm, zeros_frame (ho.2 (by decide))]
+    exact h.frame n p (outside ho)
+  · rw [output, hm]
+    exact zeros_point _ (hp.legal .dst) _
 
 def doubleSteps (e : ArmState) : Nat := if Secp.gejIsInfinity (normGej (input e)) then 74 else 4260
 
@@ -402,13 +447,17 @@ theorem r4s_gej_double_correct (e t : ArmState) (hp : Pre .dbl e) (hr : t = run 
   have res : Post .dbl e t ∧ output e t = Secp.gejDouble (normGej (input e)) := by
     change t = run (if feIsZero (initial (.single .dbl) e (a 2)) then 74 else 4260) e at hr
     cases hz : feIsZero (initial (.single .dbl) e (a 2))
-    · simp only [hz, Bool.false_eq_true, ↓reduceIte] at h hr; exact double_nonzero hp h hz hr
+    · simp only [hz, Bool.false_eq_true, ↓reduceIte] at h hr
+      exact double_nonzero hp h hz hr
     · simp only [hz, ↓reduceIte] at h hr
       have hi : Secp.gejIsInfinity (normGej (input e)) = true := hz
-      rw [Secp.gejDouble, ite_eq_left hi]; exact double_zero hp h hr
+      rw [Secp.gejDouble, ite_eq_left hi]
+      exact double_zero hp h hr
   exact ⟨res.1, res.2,
     congrArg (fun a => some (CurveJet.putGej a)) ((congrArg Secp.gejDouble (decode_gej e)).trans res.2.symm),
-    fun hi => by rw [res.2, Secp.gejDouble, ite_eq_left hi]; rfl⟩
+    fun hi => by
+      rw [res.2, Secp.gejDouble, ite_eq_left hi]
+      rfl⟩
 
 /-! ## Parametric entry witnesses -/
 
@@ -433,19 +482,22 @@ private theorem inputs (pc : Addr) (x y z : Limbs) :
 private theorem witness (c : Caller) (x y z : Limbs) : ∃ e, Pre c e ∧ Coordinates e x y z := by
   obtain ⟨e, he, hi, hv, h0, h1, hsp⟩ := inputs c.pc x y z
   refine ⟨e, ⟨he, hi, fun a => ?_, fun a b => ?_⟩, hv⟩
-  · unfold reg at h0 h1 hsp; cases c <;> cases a <;> simp only [base, reg, stack, h0, h1, hsp] <;> decide
-  · unfold reg at h0 h1 hsp; cases c <;> cases a <;> cases b <;> simp only [base, reg, stack, h0, h1, hsp] <;> decide
+  · unfold reg at h0 h1 hsp
+    cases c <;> cases a <;> simp only [base, reg, stack, h0, h1, hsp] <;> decide
+  · unfold reg at h0 h1 hsp
+    cases c <;> cases a <;> cases b <;> simp only [base, reg, stack, h0, h1, hsp] <;> decide
 
 theorem r4s_gej_is_infinity_pre_satisfiable (x y z : Limbs) :
     ∃ e, Entry text_program entry_r4s_gej_is_infinity e ∧ mem_legal' (reg 0 e) 96 ∧ Coordinates e x y z := by
   obtain ⟨e, he, _, hv, h0, _⟩ := inputs entry_r4s_gej_is_infinity x y z
-  exact ⟨e, he, by rw [h0]; decide, hv⟩
+  exact ⟨e, he, by simp +decide only [h0], hv⟩
 
 theorem r4s_gej_negate_pre_satisfiable (x y z : Limbs) : ∃ e, Pre .neg e ∧ Coordinates e x y z := witness _ x y z
 
 theorem r4s_ge_is_on_curve_pre_satisfiable (x y : Limbs) :
     ∃ e, Pre .curve e ∧ load (reg 0 e) e.mem = x ∧ load (reg 0 e + 32#64) e.mem = y := by
-  obtain ⟨e, hp, hx, hy, _⟩ := witness .curve x y x; exact ⟨e, hp, hx, hy⟩
+  obtain ⟨e, hp, hx, hy, _⟩ := witness .curve x y x
+  exact ⟨e, hp, hx, hy⟩
 
 theorem r4s_gej_double_pre_satisfiable (x y z : Limbs) : ∃ e, Pre .dbl e ∧ Coordinates e x y z := witness _ x y z
 

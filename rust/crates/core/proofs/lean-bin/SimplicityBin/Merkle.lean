@@ -3,10 +3,9 @@ import SimplicityCore.Spec.MerkleRoot
 
 /-! # The Merkle-root exports of `bin-abi`
 
-`r4s_compress_2x32` and `r4s_compress_half` tail-call `compress_2x32_into`/`compress_half_into`.
-`r4s_tmr_sum`, `r4s_tmr_prod`, `r4s_cmr_comp` and `r4s_cmr_injl` shift pointer arguments, load
-their `.rodata` `IV`, and tail-call the same. `r4s_ihr_finalize` and `r4s_amr_comp` hold
-intermediate hashes on the stack and `bl` them two and three times. -/
+The compression wrappers tail-call `compress_2x32_into` or `compress_half_into`.
+The TMR and CMR wrappers first rearrange arguments and load their IVs from `.rodata`.
+IHR finalization and AMR composition keep intermediate hashes on the stack across two and three calls respectively. -/
 
 namespace SimplicityBin.SHA256
 
@@ -35,7 +34,7 @@ private theorem HashPre.of_prefix {e e' : BitVec 64} {stack : Nat} {ins ins' : L
   have hsp' : r (.GPR 31) s1 = r (.GPR 31) s0 := hsp
   refine ⟨⟨hpc, hprog, sp_aligned_of_sp hsp hspa, herr⟩,
     fun i hi => (read_mem_bytes_of_mem_eq hmem 1 _).trans (hrod i hi),
-    by rw [hsp', hout]; exact hw, fun a ha => ?_⟩
+    by simpa only [hsp', hout] using hw, fun a ha => ?_⟩
   rw [hsp', hout]
   rcases hins a ha with ha | ⟨ha1, ha2⟩
   · exact hrd a ha
@@ -52,7 +51,8 @@ private theorem HashPost.of_prefix {stack : Nat} {out : BitVec 64} {H : Hash256}
   have h31 : r (.GPR 31) s1 = r (.GPR 31) s0 := hregs _ (by decide)
   refine ⟨h.err, h.pc.trans (hregs _ (by decide)), h.program, h.sp_aligned, h.hash,
     fun f hf => (h.regs f hf).trans (hregs f hf), fun n a hsep => ?_⟩
-  rw [← h31] at hsep; rw [h.mem n a hsep, read_mem_bytes_of_mem_eq hmem]
+  rw [← h31] at hsep
+  rw [h.mem n a hsep, read_mem_bytes_of_mem_eq hmem]
 
 private theorem rodata_iv {addr : BitVec 64} {o : Nat} {H : Hash256} (s : ArmState)
     (h : RodataLoaded s) (ha : addr = rodata_base + BitVec.ofNat 64 o)
@@ -110,7 +110,8 @@ local macro "forward_hash " s:ident pre:ident hr:ident entry:ident
   have arg (i : BitVec 5) : r (.GPR i) (run 1 $s) = r (.GPR i) $s := hregs _ (by simp)
   have h := $proof (run 1 $s) (run $steps (run 1 $s))
     (($pre).of_prefix hpc herr hprog (arg 31) hmem (arg _) fun a ha => by
-      simp only [arg] at ha; exact Or.inl ha) rfl
+      simp only [arg] at ha
+      exact Or.inl ha) rfl
   simp only [arg, state_at_of_mem_eq hmem, hash_at_of_mem_eq hmem, ← run_plus] at h
   rw [$hr:ident]
   exact h.of_prefix (fun f hf => hregs f (not_mem_of_subset (by decide) hf)) hmem))
@@ -182,7 +183,7 @@ theorem r4s_cmr_injl_correct (s0 sf : ArmState)
     hash_at_of_mem_eq hmem, hiv] at h
   exact h.of_prefix (fun f hf => hregs f (not_mem_of_subset (by decide) hf)) hmem
 
-/-! ## `r4s_ihr_finalize` and `r4s_amr_comp`: segments -/
+/-! ## `r4s_ihr_finalize` and `r4s_amr_comp` segments -/
 
 private abbrev mid_clobbers : List StateField :=
   [.GPR 0#5, .GPR 1#5, .GPR 2#5, .GPR 3#5, .GPR 8#5, .GPR 9#5, .GPR 10#5, .GPR 11#5, .GPR 30#5, .PC]
@@ -194,7 +195,9 @@ local macro "prove_mid " pc:ident frame:ident e:ident "[" ex:Lean.Parser.Tactic.
   sym_n 21
   refine ⟨?regs, ?state, ?mem⟩
   case regs => sym_regs [mid_clobbers]
-  case mem => intro n a hsep; mem_simp [rdn_wr_sep_a hsep, Nat.le_refl]
+  case mem =>
+    intro n a hsep
+    mem_simp [rdn_wr_sep_a hsep, Nat.le_refl]
   all_goals
     mem_simp [rdn_wr_disj $frame, rd4_wr8_lo $frame, rd4_wr8_hi $frame, ldp_lo $frame, ldp_hi $frame, $ex,*,
       BitVec.reduceAdd, read_bytes_4, BitVec.add_assoc, rev_bytes]))
@@ -262,7 +265,9 @@ private theorem ihr_pro (s0 sf : ArmState) (h_s0_pc : r .PC s0 = entry_r4s_ihr_f
   case h_s1_sp_aligned => exact sp_aligned_sub h_s0_sp_aligned 96#64 (by decide)
   refine ⟨?regs, ?s1, ?mem⟩
   case regs => sym_regs [proClobbers, ihr_saved]
-  case mem => intro n a hsep; mem_simp [rdn_wr_sep_a hsep, Nat.le_refl]
+  case mem =>
+    intro n a hsep
+    mem_simp [rdn_wr_sep_a hsep, Nat.le_refl]
   case s1 => mem_simp [rdn_wr_disj hF, read_bytes_write_bytes_self, Nat.le_refl, true_or]
 
 private theorem amr_pro (s0 sf : ArmState) (h_s0_pc : r .PC s0 = entry_r4s_amr_comp)
@@ -287,7 +292,9 @@ private theorem amr_pro (s0 sf : ArmState) (h_s0_pc : r .PC s0 = entry_r4s_amr_c
   case h_s1_sp_aligned => exact sp_aligned_sub h_s0_sp_aligned 144#64 (by decide)
   refine ⟨?regs, ?s1, ?s2, ?mem⟩
   case regs => sym_regs [proClobbers, amr_saved]
-  case mem => intro n a hsep; mem_simp [rdn_wr_sep_a hsep, Nat.le_refl]
+  case mem =>
+    intro n a hsep
+    mem_simp [rdn_wr_sep_a hsep, Nat.le_refl]
   all_goals mem_simp [rdn_wr_disj hF, read_bytes_write_bytes_self, Nat.le_refl, true_or]
 
 local macro "prove_epi " he:ident entry:ident saved:ident
@@ -315,7 +322,7 @@ private theorem amr_epi (e s0 sf : ArmState) (he : Entry text_program (entry_r4s
     (h_run : sf = run 5 s0) : Restored amr_saved 144 e s0 sf := by
   prove_epi he entry_r4s_amr_comp amr_saved 5 144#64 [h128, h112, h96]
 
-/-! ## `r4s_ihr_finalize` and `r4s_amr_comp`: stage composition -/
+/-! ## `r4s_ihr_finalize` and `r4s_amr_comp` stage composition -/
 
 private abbrev stackBase (s0 : ArmState) (loc : Nat) : BitVec 64 :=
   r (.GPR 31#5) s0 - BitVec.ofNat 64 (loc + 272)
@@ -324,10 +331,9 @@ private theorem frame_eq (s0 : ArmState) (loc : Nat) :
     r (.GPR 31#5) s0 - BitVec.ofNat 64 loc = stackBase s0 loc + 272#64 := by
   rw [stackBase, BitVec.ofNat_add, ← BitVec.sub_sub, BitVec.sub_add_cancel]
 
-/-- Invariant threaded across the internal `compress_*_into` calls of `r4s_ihr_finalize`
-and `r4s_amr_comp`: `sp = S + 272`, callee-saved registers match `sA`, saved stack slots
-`[S + 272 + span .. S + 272 + loc)` match `sA`, and memory outside the stack (plus `out`
-once `wroteOut = true`) matches `s0`. -/
+/-- Each internal call leaves `sp = S + 272` and preserves the callee-saved registers of `sA`.
+The slots from `S + 272 + span` to `S + 272 + loc` still match `sA`.
+Memory outside the stack matches `s0` except for the output after the final write. -/
 private structure StageInv (loc span : Nat) (out : BitVec 64) (wroteOut : Bool)
     (s0 sA s : ArmState) (pc : BitVec 64) : Prop where
   entry : Entry text_program pc s
@@ -360,7 +366,9 @@ private theorem StageInv.of_pro
     (hOS : mem_separate' out 32 (stackBase s0 loc) (loc + 272)) :
     StageInv loc span out false s0 sA sA pc :=
   ⟨⟨hpc, hprog, hspa, herr⟩, hsp.trans (frame_eq s0 loc), fun _ _ => rfl, fun _ _ _ => rfl,
-   fun n a _ h => hmem n a (by rw [frame_eq]; sep_omega h hOS)⟩
+   fun n a _ h => hmem n a (by
+     rw [frame_eq]
+     sep_omega h hOS)⟩
 
 private theorem StageInv.of_call {dst lr : BitVec 64} {wroteOut : Bool} {H : Hash256} {sC sD : ArmState}
     (hinv : StageInv loc span out false s0 sA sC pc)
@@ -448,8 +456,8 @@ private def stageDst (sp out : BitVec 64) : Option Nat → BitVec 64
   | some o => sp + BitVec.ofNat 64 o
   | none => out
 
-/-- Run a 21-step `MerkleStage` reversal followed by `compress_2x32_into` (3799 steps),
-writing either to a local stack slot (`some dstOff`) or to the caller's output buffer (`none`). -/
+/-- Reverse the digest in 21 steps and run `compress_2x32_into` in 3799 steps.
+A destination offset selects a stack slot and `none` selects the caller's output. -/
 private theorem stage_2x32 {entry lr left right : BitVec 64} {ivOff : Nat} {lreg rreg : BitVec 5}
     {ins : List (BitVec 64)} {srcFn : ArmState → BitVec 64} (dst : Option Nat)
     (h_pre : HashPre entry (loc + 272) ins out s0)
@@ -477,7 +485,9 @@ private theorem stage_2x32 {entry lr left right : BitVec 64} {ivOff : Nat} {lreg
     h_pre.reads right hr_in
   obtain ⟨c_pc, c_err, c_prog, c_x0, c_x1, c_x2, c_x3, c_x30, c_regs, c_state, c_mem⟩ :=
     hstage s (run 21 s) hinv.entry.pc hinv.entry.program hinv.entry.err hinv.entry.sp_aligned
-      (by rw [hinv.sp]; sep_omega hOS) rfl
+      (by
+        rw [hinv.sp]
+        sep_omega hOS) rfl
   have hout := (hinv.regs (.GPR 19#5) (by decide)).trans h19
   simp only [BitVec.ofNat_eq_ofNat, hinv.sp, hout] at c_x0 c_x1 c_x2 c_x3 c_state c_mem
   rw [(hinv.regs _ hl_cs).trans hl] at c_x1
@@ -520,17 +530,17 @@ theorem r4s_ihr_finalize_correct (s0 sf : ArmState)
       (Merkle.ihrFinalize (hash_at (r (.GPR 0) s0) s0) (hash_at (r (.GPR 1) s0) s0)
         (hash_at (r (.GPR 2) s0) s0)) s0 sf := by
   have hOS : mem_separate' (r (.GPR 3#5) s0) 32 (stackBase s0 96) 368 := h_pre.writes.get 0 1
-  -- Prologue (11 steps): allocate 96-byte local frame and save x19..x21, x30.
+  -- The 11-step prologue allocates a 96-byte frame and saves x19 through x21 and x30.
   obtain ⟨a_pc, a_err, a_prog, a_spa, a_sp, a_x0, a_x2, a_x1, a_x19, a_x20, a_x21, a_x30, a_regs,
       a_s64, a_s80, a_mem⟩ :=
     ihr_pro s0 (run 11 s0) h_pre.pc h_pre.program h_pre.err h_pre.sp_aligned (by sep_omega hOS) rfl
   have hA := StageInv.of_pro (loc := 96) (span := 64) a_pc a_err a_prog a_spa a_sp a_mem hOS
-  -- Compression 1 (3737 steps): H1 = compressHalf identityIv imr -> F[0..32).
+  -- Write `compressHalf identityIv imr` to `F[0..32)` in 3737 steps.
   obtain ⟨hB, hH1⟩ := stage_half h_pre hA a_x0 a_x1 a_x2 a_x30
     (o := 416) (Hiv := Merkle.identityIv) (by decide) (by decide) (by decide +kernel)
-  -- Compression 2 (21 + 3799 steps): H2 = compress2x32 H1 src tgt -> out.
+  -- Write `compress2x32 H1 src tgt` to `out` in 3820 steps.
   obtain ⟨hD, hH2⟩ := stage_2x32 none h_pre stages.1 hB a_x21 a_x20 a_x19
-  -- Epilogue (4 steps): restore x19..x21, x30 and return.
+  -- The 4-step epilogue restores x19 through x21 and x30 and returns.
   have restored := ihr_epi s0 _ sf hD.entry (hD.saved_at 80 a_s80) (hD.saved_at 64 a_s64)
     (by simpa only [← run_plus, Nat.reduceAdd] using h_run)
   refine hD.finish h_pre.sp_aligned restored a_regs ?_
@@ -546,19 +556,19 @@ theorem r4s_amr_comp_correct (s0 sf : ArmState)
         (hash_at (r (.GPR 2) s0) s0) (hash_at (r (.GPR 3) s0) s0) (hash_at (r (.GPR 4) s0) s0))
       s0 sf := by
   have hOS : mem_separate' (r (.GPR 5#5) s0) 32 (stackBase s0 144) 416 := h_pre.writes.get 0 1
-  -- Prologue (14 steps): allocate 144-byte local frame and save x19..x23, x30.
+  -- The 14-step prologue allocates a 144-byte frame and saves x19 through x23 and x30.
   obtain ⟨a_pc, a_err, a_prog, a_spa, a_sp, a_x0, a_x2, a_x1, a_x19, a_x20, a_x21, a_x22, a_x23,
       a_x30, a_regs, a_s96, a_s112, a_s128, a_mem⟩ :=
     amr_pro s0 (run 14 s0) h_pre.pc h_pre.program h_pre.err h_pre.sp_aligned (by sep_omega hOS) rfl
   have hA := StageInv.of_pro (loc := 144) (span := 96) a_pc a_err a_prog a_spa a_sp a_mem hOS
-  -- Compression 1 (3737 steps): H1 = compressHalf amrCompIv A -> F[0..32).
+  -- Write `compressHalf amrCompIv A` to `F[0..32)` in 3737 steps.
   obtain ⟨hB, hH1⟩ := stage_half h_pre hA a_x0 a_x1 a_x2 a_x30
     (o := 288) (Hiv := Merkle.amrCompIv) (by decide) (by decide) (by decide +kernel)
-  -- Compression 2 (21 + 3799 steps): H2 = compress2x32 H1 B C -> F[32..64).
+  -- Write `compress2x32 H1 B C` to `F[32..64)` in 3820 steps.
   obtain ⟨hD, hH2⟩ := stage_2x32 (some 32) h_pre stages.2.1 hB a_x23 a_x22 a_x19
-  -- Compression 3 (21 + 3799 steps): H3 = compress2x32 H2 L R -> out.
+  -- Write `compress2x32 H2 L R` to `out` in 3820 steps.
   obtain ⟨hG, hH3⟩ := stage_2x32 none h_pre stages.2.2 hD a_x21 a_x20 a_x19
-  -- Epilogue (5 steps): restore x19..x23, x30 and return.
+  -- The 5-step epilogue restores x19 through x23 and x30 and returns.
   have restored := amr_epi s0 _ sf hG.entry (hG.saved_at 128 a_s128) (hG.saved_at 112 a_s112) (hG.saved_at 96 a_s96)
     (by simpa only [← run_plus, Nat.reduceAdd] using h_run)
   refine hG.finish h_pre.sp_aligned restored a_regs ?_
@@ -575,14 +585,16 @@ theorem r4s_tmr_sum_typeRoot (A B : Ty) (s0 sf : ArmState)
     (h_run : sf = run 3805 s0) (hA : hash_at (r (.GPR 0) s0) s0 = Merkle.typeRoot A)
     (hB : hash_at (r (.GPR 1) s0) s0 = Merkle.typeRoot B) :
     hash_at (r (.GPR 2) s0) sf = Merkle.typeRoot (.sum A B) := by
-  rw [(r4s_tmr_sum_correct s0 sf h_pre h_run).hash, hA, hB]; rfl
+  rw [(r4s_tmr_sum_correct s0 sf h_pre h_run).hash, hA, hB]
+  rfl
 
 theorem r4s_tmr_prod_typeRoot (A B : Ty) (s0 sf : ArmState)
     (h_pre : HashPre entry_r4s_tmr_prod 272 [r (.GPR 0) s0, r (.GPR 1) s0] (r (.GPR 2) s0) s0)
     (h_run : sf = run 3805 s0) (hA : hash_at (r (.GPR 0) s0) s0 = Merkle.typeRoot A)
     (hB : hash_at (r (.GPR 1) s0) s0 = Merkle.typeRoot B) :
     hash_at (r (.GPR 2) s0) sf = Merkle.typeRoot (.prod A B) := by
-  rw [(r4s_tmr_prod_correct s0 sf h_pre h_run).hash, hA, hB]; rfl
+  rw [(r4s_tmr_prod_correct s0 sf h_pre h_run).hash, hA, hB]
+  rfl
 
 theorem r4s_cmr_comp_cmr {J : Ty → Ty → Type} (jr : Merkle.JetRoot J) {A B C : Ty}
     (s : Term J A B) (t : Term J B C) (s0 sf : ArmState)
@@ -590,14 +602,16 @@ theorem r4s_cmr_comp_cmr {J : Ty → Ty → Type} (jr : Merkle.JetRoot J) {A B C
     (h_run : sf = run 3805 s0) (hs : hash_at (r (.GPR 0) s0) s0 = Merkle.cmr jr s)
     (ht : hash_at (r (.GPR 1) s0) s0 = Merkle.cmr jr t) :
     hash_at (r (.GPR 2) s0) sf = Merkle.cmr jr (.comp s t) := by
-  rw [(r4s_cmr_comp_correct s0 sf h_pre h_run).hash, hs, ht]; rfl
+  rw [(r4s_cmr_comp_correct s0 sf h_pre h_run).hash, hs, ht]
+  rfl
 
 theorem r4s_cmr_injl_cmr {J : Ty → Ty → Type} (jr : Merkle.JetRoot J) {A B C : Ty}
     (t : Term J A B) (s0 sf : ArmState)
     (h_pre : HashPre entry_r4s_cmr_injl 272 [r (.GPR 0) s0] (r (.GPR 1) s0) s0)
     (h_run : sf = run 3742 s0) (ht : hash_at (r (.GPR 0) s0) s0 = Merkle.cmr jr t) :
     hash_at (r (.GPR 1) s0) sf = Merkle.cmr jr (Term.injl (C := C) t) := by
-  rw [(r4s_cmr_injl_correct s0 sf h_pre h_run).hash, ht]; rfl
+  rw [(r4s_cmr_injl_correct s0 sf h_pre h_run).hash, ht]
+  rfl
 
 theorem r4s_ihr_finalize_ihr {J : Ty → Ty → Type} (jr : Merkle.JetRoot J) {A B : Ty}
     (t : Term J A B) (s0 sf : ArmState)
@@ -607,7 +621,8 @@ theorem r4s_ihr_finalize_ihr {J : Ty → Ty → Type} (jr : Merkle.JetRoot J) {A
     (hA : hash_at (r (.GPR 1) s0) s0 = Merkle.typeRoot A)
     (hB : hash_at (r (.GPR 2) s0) s0 = Merkle.typeRoot B) :
     hash_at (r (.GPR 3) s0) sf = Merkle.ihr jr t := by
-  rw [(r4s_ihr_finalize_correct s0 sf h_pre h_run).hash, ht, hA, hB]; rfl
+  rw [(r4s_ihr_finalize_correct s0 sf h_pre h_run).hash, ht, hA, hB]
+  rfl
 
 theorem r4s_amr_comp_amr {J : Ty → Ty → Type} (jr : Merkle.JetRoot J) {A B C : Ty}
     (s : Term J A B) (t : Term J B C) (s0 sf : ArmState)
@@ -619,11 +634,13 @@ theorem r4s_amr_comp_amr {J : Ty → Ty → Type} (jr : Merkle.JetRoot J) {A B C
     (hs : hash_at (r (.GPR 3) s0) s0 = Merkle.amr jr s)
     (ht : hash_at (r (.GPR 4) s0) s0 = Merkle.amr jr t) :
     hash_at (r (.GPR 5) s0) sf = Merkle.amr jr (.comp s t) := by
-  rw [(r4s_amr_comp_correct s0 sf h_pre h_run).hash, hA, hB, hC, hs, ht]; rfl
+  rw [(r4s_amr_comp_correct s0 sf h_pre h_run).hash, hA, hB, hC, hs, ht]
+  rfl
 
 /-! ## Non-vacuity -/
 
--- The same register assignment serves every arity. Only the IV uses little-endian encoding.
+-- All arities share a register assignment.
+-- Only the IV uses little-endian encoding.
 local macro "hash_witness " entry:ident le:term:max "[" xs:term,* "]" : tactic => `(tactic| (
   obtain ⟨s, he, hrod, x0, x1, x2, x3, x4, x5, sp, -, h0, iv, h1, h2, h3, h4⟩ :=
     hashes_witness $entry $le fun k => [$xs,*].getD k Hash256.zero

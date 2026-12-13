@@ -3,9 +3,7 @@ import SimplicityBin.Sha256Prims
 
 /-! # `r4s_sha256_round`
 
-`r4s_sha256_round(state: *const [u32; 8], k: u32, w: u32, out: *mut [u32; 8])`
-reads `*state` with four `ldp`, computes one FIPS 180-4 round in registers, and
-writes `*out` with four `stp`. -/
+Four paired loads read the state, the registers hold one FIPS 180-4 round and four paired stores write the result. -/
 
 namespace SimplicityBin.SHA256
 
@@ -18,10 +16,11 @@ structure RoundEntry (s : ArmState) : Prop extends Entry round_program entry_r4s
 /-- LLVM adds the two disjoint halves of `Ch` instead of xor-ing them. -/
 theorem ch_add (e f g : BitVec 32) : (f &&& e) + (g &&& ~~~e) = SHA256.ch e f g := by
   rw [BitVec.add_eq_or_of_and_eq_zero]
-  · rw [BitVec.or_comm]; exact ch_orr e f g
-  · apply BitVec.eq_of_getLsbD_eq; intro i hi
+  · rw [BitVec.or_comm, ch_orr]
+  · apply BitVec.eq_of_getLsbD_eq
+    intro i hi
     simp only [BitVec.getLsbD_and, BitVec.getLsbD_not, hi]
-    cases e.getLsbD i <;> cases f.getLsbD i <;> cases g.getLsbD i <;> simp
+    cases e.getLsbD i <;> simp
 
 theorem round_machine_code_correct (s0 sf : ArmState)
     (h_entry : RoundEntry s0) (h_run : sf = run 29 s0) :
@@ -45,13 +44,10 @@ theorem round_machine_code_correct (s0 sf : ArmState)
   case out =>
     mem_simp [ldp_lo h_state_legal, ldp_lo_a h_state_legal, ldp_hi h_state_legal, ldp_hi_a h_state_legal,
       BitVec.add_assoc, BitVec.reduceAdd]
-    have rb := stp4_readback s0.mem (r (.GPR 3#5) s0) h_out_legal
-    refine ⟨(rb ..).1.trans ?_, (rb ..).2.1.trans ?_, (rb ..).2.2.1.trans ?_,
-      (rb ..).2.2.2.1.trans ?_, (rb ..).2.2.2.2.1.trans ?_, (rb ..).2.2.2.2.2.1.trans ?_,
-      (rb ..).2.2.2.2.2.2.1.trans ?_, (rb ..).2.2.2.2.2.2.2.trans ?_⟩
-    all_goals first
-      | rfl
-      | (simp only [maj32, bsig0_32, bsig1_32, ← ch_add]; ac_rfl)
+    close_stp4_readback h_out_legal
+    simp only [maj32, bsig0_32, bsig1_32, ← ch_add, true_and, and_true]
+    repeat' apply And.intro
+    all_goals first | rfl | ac_rfl
 
 theorem round_pre_satisfiable : ∃ s0, RoundEntry s0 ∧
     r (.GPR 0) s0 = 0x30000#64 ∧ r (.GPR 3) s0 = 0x40000#64 ∧
@@ -65,7 +61,9 @@ theorem round_pre_satisfiable : ∃ s0, RoundEntry s0 ∧
     args5_witness round_program entry_r4s_sha256_round 0x30000#64 0#64 0#64 0x40000#64 0#64
       0x50000#64 (by decide) fun _ => 0#8
   refine ⟨s0, ⟨he, ?_, ?_⟩, x0, x3, sp, x30, ?_, ?_, ?_, ?_, ?_⟩
-  all_goals simp only [x0, x3, mem_separate'.iff_omega, mem_legal'.iff_omega, text_base, text_size,
-    rodata_base, rodata_size]; decide
+  all_goals
+    simp only [x0, x3, mem_separate'.iff_omega, mem_legal'.iff_omega, text_base, text_size,
+      rodata_base, rodata_size]
+    decide
 
 end SimplicityBin.SHA256
