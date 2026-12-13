@@ -6,7 +6,7 @@
 use crate::SpendError::{self, ExecMemory, Execution, InvalidProgram};
 use crate::{
     BitCollector, RedeemNode, Tmr, Value,
-    bit_machine::ExecutionError,
+    bit_machine::{ExecutionError, INVALID},
     dag::{DagLike, SharingTracker},
     encode::Wire,
     jet,
@@ -37,7 +37,8 @@ impl Types {
     fn insert(&mut self, ty: &Final) -> u32 {
         let mut todo = vec![ty];
         while let Some(t) = todo.pop() {
-            if self.indices.contains_key(&t.tmr()) {
+            let root = t.tmr();
+            if self.indices.contains_key(&root) {
                 continue;
             }
             let row = match t.bound() {
@@ -62,15 +63,15 @@ impl Types {
                     }
                 }
             };
-            self.indices.insert(t.tmr(), self.rows.len() as u32);
+            self.indices.insert(root, self.rows.len() as u32);
             self.rows.push(row);
         }
         self.indices[&ty.tmr()]
     }
 }
 
-// The per-value consensus limit and the shared arena's 32-bit bit offset
-// are separate bounds. A spend may contain several wide witnesses.
+// Consensus limits each witness separately.
+// The combined width must also fit the arena's 32-bit offsets.
 pub(crate) fn add_witness_width(total: u32, width: usize) -> Option<u32> {
     let width = u32::try_from(width).ok()?;
     if width > codec::MAX_WITNESS_CELLS {
@@ -108,17 +109,17 @@ pub(crate) fn bit_offset(bits: &[u8]) -> Option<u32> {
 }
 
 pub(crate) fn append(bits: &mut Vec<u8>, value: &Value) -> Result<u32, ExecutionError> {
-    let off = bit_offset(bits).ok_or(crate::bit_machine::INVALID)?;
+    let offset = bit_offset(bits).ok_or(INVALID)?;
     bits.extend(value.iter_padded().collect_bits().0);
-    Ok(off)
+    Ok(offset)
 }
 
-fn node_roots(p: &RedeemNode) -> NodeRoots {
+fn node_roots(node: &RedeemNode) -> NodeRoots {
     NodeRoots {
-        cmr: p.cmr().to_byte_array(),
-        imr: p.imr().to_byte_array(),
-        ihr: p.ihr().to_byte_array(),
-        amr: p.amr().to_byte_array(),
+        cmr: node.cmr().to_byte_array(),
+        imr: node.imr().to_byte_array(),
+        ihr: node.ihr().to_byte_array(),
+        amr: node.amr().to_byte_array(),
     }
 }
 
@@ -126,18 +127,18 @@ impl<'a> Arena<'a> {
     fn push_node<J: jet::Jet>(
         &mut self,
         types: &mut Types,
-        p: &'a RedeemNode,
+        node: &'a RedeemNode,
         left: u32,
         right: u32,
     ) -> Result<(), ExecutionError> {
-        let mut n = Node {
+        let mut row = Node {
             left,
             right,
-            src_ty: types.insert(&p.arrow().source),
-            tgt_ty: types.insert(&p.arrow().target),
+            src_ty: types.insert(&node.arrow().source),
+            tgt_ty: types.insert(&node.arrow().target),
             ..BLANK_NODE
         };
-        n.op = match p.inner() {
+        row.op = match node.inner() {
             Inner::Iden => OP_IDEN,
             Inner::Unit => OP_UNIT,
             Inner::InjL(_) => OP_INJL,
@@ -152,26 +153,24 @@ impl<'a> Arena<'a> {
             Inner::Disconnect(..) => OP_DISCONNECT,
             Inner::Fail(_) => OP_FAIL,
             Inner::Word(word) => {
-                n.left = append(&mut self.words, word.as_value())?;
-                n.aux0 = word.n() as u32;
+                row.left = append(&mut self.words, word.as_value())?;
+                row.aux0 = word.n() as u32;
                 OP_WORD
             }
             Inner::Witness(v) => {
-                n.left = append(&mut self.bits, v)?;
-                n.right = v.padded_len() as u32;
+                row.left = append(&mut self.bits, v)?;
+                row.right = v.padded_len() as u32;
                 OP_WITNESS
             }
+            Inner::Jet(j) if !j.as_any().is::<J>() => return Err(ExecutionError::JetTypeMismatch),
             Inner::Jet(j) => {
-                if !j.as_any().is::<J>() {
-                    return Err(ExecutionError::JetTypeMismatch);
-                }
-                n.aux0 = jet::identify(j.as_ref())?.1;
+                row.aux0 = jet::identify(j.as_ref())?.1;
                 OP_JET
             }
         };
-        self.nodes.push(n);
-        self.roots.push(node_roots(p));
-        self.source.push(p);
+        self.nodes.push(row);
+        self.roots.push(node_roots(node));
+        self.source.push(node);
         Ok(())
     }
 
@@ -180,37 +179,36 @@ impl<'a> Arena<'a> {
         sharing: impl SharingTracker<&'a RedeemNode>,
     ) -> Result<Self, ExecutionError> {
         let mut types = Types::default();
-        let mut a = Self::default();
+        let mut arena = Self::default();
         for item in program.post_order_iter_with_tracker(sharing) {
-            let (mut left, mut right) = (
-                item.left_index.unwrap_or(0) as u32,
-                item.right_index.unwrap_or(0) as u32,
-            );
-            if matches!(item.node.inner(), Inner::AssertR(..)) {
-                right = std::mem::take(&mut left);
-            }
-            a.push_node::<J>(&mut types, item.node, left, right)?;
+            let first = item.left_index.unwrap_or(0) as u32;
+            // The iterator presents the visible child of either assertion as its first child.
+            let (left, right) = match item.node.inner() {
+                Inner::AssertR(..) => (0, first),
+                _ => (first, item.right_index.unwrap_or(0) as u32),
+            };
+            arena.push_node::<J>(&mut types, item.node, left, right)?;
         }
-        a.types = types.rows;
-        Ok(a)
+        arena.types = types.rows;
+        Ok(arena)
     }
 
-    /// Build both the wire table and the maximally-shared arena in one traversal.
+    /// Build the wire table and the maximally shared arena in one traversal.
     pub fn from_wire<J: jet::Jet>(
         program: &'a RedeemNode,
     ) -> Result<(Option<Wire>, Self), ExecutionError> {
         let mut types = Types::default();
-        let mut a = Self::default();
+        let mut arena = Self::default();
         let wire = match Wire::from_program_with(
             program,
             || ExecutionError::PruningFailed,
-            |p, left, right| a.push_node::<J>(&mut types, p, left, right),
+            |p, left, right| arena.push_node::<J>(&mut types, p, left, right),
         ) {
             Ok(wire) => wire,
-            // Fail entropy shares the wire's word buffer. Its offsets can overflow
-            // even when the arena fits. Execution errors still take precedence.
+            // Fail entropy can overflow the wire's word buffer even when the arena fits.
+            // Rebuild the arena alone so execution errors still take precedence.
             Err(ExecutionError::PruningFailed) => {
-                drop((types, a));
+                drop((types, arena));
                 return Ok((
                     None,
                     Self::new::<J>(program, crate::dag::MaxSharing::default())?,
@@ -218,19 +216,20 @@ impl<'a> Arena<'a> {
             }
             Err(e) => return Err(e),
         };
-        a.types = types.rows;
-        Ok((Some(wire), a))
+        arena.types = types.rows;
+        Ok((Some(wire), arena))
     }
 
     #[cfg(feature = "bitcoin")]
     fn spend_wire(program: &'a RedeemNode) -> Result<(Wire, Vec<&'a RedeemNode>), SpendError> {
+        const MAX_NODES: usize = codec::DAG_LEN_MAX as usize;
         let mut source = Some(Vec::new());
         // Wire validity and the DAG limit take precedence over allocation errors.
         let record = |node: &'a RedeemNode, _, _| {
             let Some(nodes) = &mut source else {
                 return Ok(());
             };
-            if nodes.len() == codec::DAG_LEN_MAX as usize {
+            if nodes.len() == MAX_NODES {
                 return Err(InvalidProgram);
             }
             if nodes.try_reserve(1).is_ok() {
@@ -241,7 +240,7 @@ impl<'a> Arena<'a> {
             Ok(())
         };
         let wire = Wire::from_program_with(program, || InvalidProgram, record)?;
-        if wire.rows.len() > codec::DAG_LEN_MAX as usize {
+        if wire.rows.len() > MAX_NODES {
             return Err(InvalidProgram);
         }
         Ok((wire, source.ok_or(ExecMemory)?))
@@ -330,14 +329,15 @@ impl<'a> Arena<'a> {
             prices,
             &mut bounds,
         )
-        .map_err(|_| crate::bit_machine::INVALID)?;
-        bounds.pop().ok_or(crate::bit_machine::INVALID)
+        .map_err(|_| INVALID)?;
+        bounds.pop().ok_or(INVALID)
     }
 }
 
 #[cfg(feature = "bitcoin")]
 fn spend_witnesses<J: jet::Jet>(source: &[&RedeemNode]) -> Result<(u32, Vec<u8>), SpendError> {
     let mut width = 0;
+    let mut compact_width = 0;
     for node in source {
         match node.inner() {
             Inner::Jet(j) if !j.as_any().is::<J>() => {
@@ -345,6 +345,7 @@ fn spend_witnesses<J: jet::Jet>(source: &[&RedeemNode]) -> Result<(u32, Vec<u8>)
             }
             Inner::Witness(v) => {
                 width = add_witness_width(width, v.padded_len()).ok_or(ExecMemory)?;
+                compact_width += v.compact_len();
             }
             _ => {}
         }
@@ -353,7 +354,6 @@ fn spend_witnesses<J: jet::Jet>(source: &[&RedeemNode]) -> Result<(u32, Vec<u8>)
         Inner::Witness(v) => Some(v),
         _ => None,
     });
-    let compact_width: usize = witnesses.clone().map(Value::compact_len).sum();
     let mut compact = Vec::new();
     compact
         .try_reserve_exact(compact_width.div_ceil(8))

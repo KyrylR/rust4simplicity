@@ -1,54 +1,48 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! # Decoding
-//!
-//! Functionality to decode Simplicity programs (see [`crate::encode`]).
-
-use crate::BitIter;
-use crate::jet::Jet;
-use crate::merkle::cmr::Cmr;
-use crate::node::{
-    ConstructNode, CoreConstructible, DisconnectConstructible, WitnessConstructible,
-};
-use crate::types;
-use crate::value::Word;
-use simplicity_core::codec::{self, CodecError, WireNode};
-
-use std::sync::Arc;
+//! Decode Simplicity expressions from the bitstream produced by [`crate::encode`].
 
 use super::bititer::DecodeNaturalError;
+use crate::{
+    BitIter, Cmr, EarlyEndOfStreamError, Value, Word,
+    jet::{self, Jet},
+    node::{ConstructNode, CoreConstructible, DisconnectConstructible, WitnessConstructible},
+    types,
+};
+use simplicity_core::codec::{self, CodecError, Profile, WireNode};
+use std::sync::Arc;
 
 type ArcNode<'brand> = Arc<ConstructNode<'brand>>;
 
 define_error! {
     /// Decoding error.
     pub enum Error {
-        /// Error closing the bitstream
+        /// The bitstream contains trailing data or nonzero padding.
         BitIter(crate::BitIterCloseError),
-        /// Error decoding a natural number
+        /// A natural number could not be decoded.
         Natural(DecodeNaturalError),
-        /// Type-checking error
-        Type(crate::types::Error),
+        /// Type checking failed.
+        Type(types::Error),
         ;
-        /// Both children of a node are hidden
+        /// Both children of a case node are hidden.
         BothChildrenHidden = "both children of a case node are hidden",
-        /// Bitstream ended early
+        /// The bitstream ended early.
         EndOfStream = "bitstream ended early",
-        /// Hidden node occurred outside of a case combinator
+        /// A hidden node occurred outside a case combinator.
         HiddenNode = "hidden node occurred outside of a case combinator",
-        /// Tried to parse a jet but the name wasn't recognized
+        /// The jet code is unknown.
         InvalidJet = "unrecognized jet",
-        /// Program is not encoded in canonical order
+        /// The nodes are out of canonical order.
         NotInCanonicalOrder = "program not in canonical order",
-        /// Program does not have maximal sharing
+        /// The program lacks maximal sharing.
         SharingNotMaximal = "Decoded programs must have maximal sharing",
-        /// A witness exceeds the maximum padded width supported by the engine
+        /// A witness exceeds the maximum padded width supported by the engine.
         WitnessWidth = "witness exceeds the cell limit",
     }
 }
 
-impl From<crate::EarlyEndOfStreamError> for Error {
-    fn from(_: crate::EarlyEndOfStreamError) -> Self {
+impl From<EarlyEndOfStreamError> for Error {
+    fn from(_: EarlyEndOfStreamError) -> Self {
         Error::EndOfStream
     }
 }
@@ -57,14 +51,15 @@ impl_from!(
     Error:
     crate::BitIterCloseError => BitIter,
     DecodeNaturalError => Natural,
-    crate::types::Error => Type,
+    types::Error => Type,
 );
 
+/// Decode one expression, leaving any following bits for the caller.
 pub fn decode_expression<'brand, I: Iterator<Item = u8>, J: Jet>(
     ctx: &types::Context<'brand>,
     bits: &mut BitIter<I>,
 ) -> Result<ArcNode<'brand>, Error> {
-    let profile = crate::jet::profile::<J>();
+    let profile = jet::profile::<J>();
     let mut size = 64;
     loop {
         let (mut data, available) = bits.prefix(size);
@@ -85,8 +80,8 @@ pub fn decode_expression<'brand, I: Iterator<Item = u8>, J: Jet>(
             Ok(()) => {}
         }
 
-        // A prefix can include bits from the next expression or zeroes added
-        // by the byte collector. Advance only after verifying the exact end.
+        // The prefix may include the next expression or padding added by the byte collector.
+        // Check the exact end before advancing the iterator.
         let len = measure_consumed_bits(&data, profile)?;
         if len > available {
             return Err(truncated(&data, profile, available));
@@ -110,7 +105,7 @@ fn read_dag_length(data: &[u8], available: usize) -> Result<usize, Error> {
 
 fn decode_rows(
     data: &mut [u8],
-    profile: codec::Profile,
+    profile: Profile,
     rows: &mut [WireNode],
     hidden: &mut [[u8; 32]],
 ) -> Result<(), CodecError> {
@@ -118,12 +113,13 @@ fn decode_rows(
     let mut stack = vec![0; rows.len()];
     let mut decode =
         |bytes: &[u8]| decode_profile(bytes, Expression, profile, rows, hidden, &mut stack);
-    let mut result = decode(data);
-    let mut unary = Vec::new();
-    if matches!(result, Err(CodecError::Reserved)) {
-        unary = super::disconnects(data, profile, None)?;
-        result = decode(data);
-    }
+    let (result, unary) = match decode(data) {
+        Err(CodecError::Reserved) => {
+            let unary = super::disconnects(data, profile, None)?;
+            (decode(data), unary)
+        }
+        result => (result, Vec::new()),
+    };
     // The caller owns the suffix, so only record errors matter here.
     match result {
         Ok(_) | Err(CodecError::Padding | CodecError::TrailingBytes) => {}
@@ -135,7 +131,7 @@ fn decode_rows(
     Ok(())
 }
 
-fn measure_consumed_bits(data: &[u8], profile: codec::Profile) -> Result<usize, Error> {
+fn measure_consumed_bits(data: &[u8], profile: Profile) -> Result<usize, Error> {
     let bits = super::visit_tags(data, profile, codec::decode_natural, |_, _, _| Ok(()))
         .map_err(map_error)?;
     if bits.div_ceil(8) > data.len() as u64 {
@@ -154,14 +150,12 @@ fn check_hidden_sharing(rows: &[WireNode], hidden: &[[u8; 32]]) -> Result<(), Er
 }
 
 fn natural_eof() -> Error {
-    Error::Natural(DecodeNaturalError::EndOfStream(
-        crate::EarlyEndOfStreamError,
-    ))
+    Error::Natural(DecodeNaturalError::EndOfStream(EarlyEndOfStreamError))
 }
 
-// The slice decoder reports a single EOF code. Recover the field context
-// only on a truncated stream, using the same tag walk as unary disconnects.
-fn truncated(data: &[u8], profile: codec::Profile, available: usize) -> Error {
+// The core decoder uses one EOF code for every field.
+// On truncated input, walk the tags again to distinguish an incomplete natural number.
+fn truncated(data: &[u8], profile: Profile, available: usize) -> Error {
     let mut error = Error::EndOfStream;
     let _ = super::visit_tags(
         data,
@@ -198,22 +192,22 @@ pub(crate) fn build<'brand, J: Jet>(
     rows: &[WireNode],
     hidden: &[[u8; 32]],
     data: &[u8],
-    witness: impl Fn(u32) -> Option<crate::Value>,
+    witness: impl Fn(u32) -> Option<Value>,
 ) -> Result<ArcNode<'brand>, Error> {
     use codec::*;
-    // Hidden digests already live in the wire table. Keep just one optional
-    // node pointer per row and look up a digest only when building an assertion.
+    // Hidden rows need no node allocation.
+    // Look up their digests only when building assertions.
     let mut nodes: Vec<Option<ArcNode>> = Vec::with_capacity(rows.len());
     let cmr = |i: usize| Cmr::from_byte_array(hidden[rows[i].left as usize]);
-    for n in rows {
-        if n.tag == HIDDEN {
-            nodes.push(None);
-            continue;
-        }
-        let (i, j) = (n.left as usize, n.right as usize);
+    for row in rows {
+        let (i, j) = (row.left as usize, row.right as usize);
         let child = |k: usize| nodes[k].as_ref().ok_or(Error::HiddenNode);
         let payload = || BitIter::byte_slice_window(data, i, data.len() * 8);
-        let node = match n.tag {
+        let node = match row.tag {
+            HIDDEN => {
+                nodes.push(None);
+                continue;
+            }
             IDEN => ArcNode::iden(ctx),
             UNIT => ArcNode::unit(ctx),
             INJL => ArcNode::injl(child(i)?),
@@ -230,10 +224,10 @@ pub(crate) fn build<'brand, J: Jet>(
             },
             super::UNARY_DISCONNECT => ArcNode::disconnect(child(i)?, &None)?,
             DISCONNECT => ArcNode::disconnect(child(i)?, &Some(Arc::clone(child(j)?)))?,
-            WITNESS => ArcNode::witness(ctx, witness(n.left)),
+            WITNESS => ArcNode::witness(ctx, witness(row.left)),
             FAIL => ArcNode::fail(ctx, payload().read_fail_entropy()?),
-            WORD => ArcNode::const_word(ctx, Word::from_bits(&mut payload(), n.right)?),
-            JET => ArcNode::jet(ctx, crate::jet::by_id::<J>(n.left)?.as_ref()),
+            WORD => ArcNode::const_word(ctx, Word::from_bits(&mut payload(), row.right)?),
+            JET => ArcNode::jet(ctx, jet::by_id::<J>(row.left)?.as_ref()),
             _ => return Err(Error::NotInCanonicalOrder),
         };
         nodes.push(Some(node));
@@ -290,9 +284,7 @@ mod tests {
             assert_eq!(
                 BitIter::new(bitvec[..bitvec.len() - 1].iter().copied())
                     .read_natural::<usize>(None),
-                Err(DecodeNaturalError::EndOfStream(
-                    crate::EarlyEndOfStreamError
-                )),
+                Err(DecodeNaturalError::EndOfStream(EarlyEndOfStreamError)),
             );
             assert_eq!(iter.clone().read_natural(None), Ok(natural));
             assert_eq!(iter.clone().read_natural::<u64>(None), Ok(natural as u64));
@@ -374,7 +366,7 @@ mod tests {
 
     #[test]
     fn jet_lengths_match_every_catalog_entry() {
-        use codec::{Mode::Expression, Profile, decode_profile, encode_profile};
+        use codec::{Mode::Expression, decode_profile, encode_profile};
         use simplicity_core::jets::{bitcoin, catalog, elements};
 
         for (profile, count) in [
@@ -439,8 +431,7 @@ mod tests {
             let mut encoded = Vec::new();
             let exact_bits = expr.encode_without_witness(&mut encoded).unwrap();
 
-            let profile = crate::jet::profile::<Core>();
-            // encode_without_witness returns the core encoder's exact bit count.
+            let profile = jet::profile::<Core>();
             assert_eq!(
                 measure_consumed_bits(&encoded, profile).unwrap(),
                 exact_bits

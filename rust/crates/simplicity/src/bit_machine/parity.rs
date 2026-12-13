@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 //! Compare the callback path against execution by the core machine.
+
 use super::*;
 use crate::{
-    BitCollector, BitIter, ConstructNode,
+    BitCollector, ConstructNode, Word,
     jet::{Core, CoreEnv, Jet},
     node::{CoreConstructible, Inner},
     types,
 };
+
+type N<'a> = Arc<ConstructNode<'a>>;
 
 #[derive(Default)]
 struct Capture {
@@ -32,34 +35,32 @@ impl ExecTracker for Capture {
 
 pub(crate) fn compare_catalog<E: JetEnvironment>(env: &E, jets: &[E::Jet]) {
     for jet in jets {
-        let p = types::Context::with_context(|ctx| {
-            Arc::<ConstructNode>::jet(&ctx, jet)
-                .finalize_unpruned()
-                .unwrap()
-        });
+        let program =
+            types::Context::with_context(|ctx| N::jet(&ctx, jet).finalize_unpruned().unwrap());
         let input = Value::zero(&jet.source_ty().to_final());
-        let run = || {
-            let mut m = BitMachine::for_program(&p).unwrap();
-            m.input(&input).unwrap();
-            m
+        let machine = || {
+            let mut vm = BitMachine::for_program(&program).unwrap();
+            vm.input(&input).unwrap();
+            vm
         };
-        let mut cap = Capture::default();
-        let (res, tr) = (
-            run().exec(&p, env),
-            run().exec_with_tracker(&p, env, &mut cap),
+        let mut capture = Capture::default();
+        let (direct, traced) = (
+            machine().exec(&program, env),
+            machine().exec_with_tracker(&program, env, &mut capture),
         );
-        assert_eq!(cap.inputs, [input.iter_padded().collect_bits()], "{jet}");
-        match (res, tr) {
+        assert_eq!(
+            capture.inputs,
+            [input.iter_padded().collect_bits()],
+            "{jet}"
+        );
+        match (direct, traced) {
             (Ok(a), Ok(b)) => {
                 let bits = a.iter_padded().collect_bits();
-                assert_eq!(
-                    (b.iter_padded().collect_bits(), cap.outputs),
-                    (bits.clone(), vec![bits]),
-                    "{jet}"
-                );
+                assert_eq!(b.iter_padded().collect_bits(), bits, "{jet}");
+                assert_eq!(capture.outputs, [bits], "{jet}");
             }
             (Err(ExecutionError::JetFailed(_)), Err(ExecutionError::JetFailed(_))) => {
-                assert!(cap.failed)
+                assert!(capture.failed)
             }
             (a, b) => panic!("mismatched execution of {jet}: {a:?}, {b:?}"),
         }
@@ -67,10 +68,9 @@ pub(crate) fn compare_catalog<E: JetEnvironment>(env: &E, jets: &[E::Jet]) {
 }
 
 pub(crate) fn recycled_padding<E: JetEnvironment>(env: &E, jet: E::Jet) {
-    type N<'a> = Arc<ConstructNode<'a>>;
     for mask in [0, 0x5555_5555, u32::MAX] {
         let p = types::Context::with_context(|ctx| {
-            let w = |n| N::const_word(&ctx, crate::Word::u32(n));
+            let w = |n| N::const_word(&ctx, Word::u32(n));
             let discard = N::comp(&w(mask), &N::unit(&ctx)).unwrap();
             let parse = N::comp(&w(u32::MAX), &N::jet(&ctx, &jet)).unwrap();
             let copy = N::comp(&parse, &N::iden(&ctx)).unwrap();
@@ -86,10 +86,7 @@ pub(crate) fn recycled_padding<E: JetEnvironment>(env: &E, jet: E::Jet) {
         assert_eq!(m.exec_with_tracker(&p, env, &mut cap).unwrap(), zero);
         let padded = zero.iter_padded().collect_bits();
         assert_eq!(cap.inputs.last(), Some(&padded));
-        assert_eq!(
-            cap.outputs.iter().rev().take(2).collect::<Vec<_>>(),
-            [&padded, &padded]
-        );
+        assert!(cap.outputs.ends_with(&[padded.clone(), padded]));
         assert_eq!(
             m.exec_with_tracker(&p, env, &mut SetTracker::default())
                 .unwrap(),
@@ -110,25 +107,27 @@ fn core_callbacks_and_padding() {
     }
 }
 
-fn run_pair(p: &RedeemNode) -> Capture {
+fn run_pair(program: &RedeemNode) -> Capture {
     let env = CoreEnv::new();
-    let mut cap = Capture::default();
-    let a = BitMachine::for_program(p)
+    let mut capture = Capture::default();
+    let traced = BitMachine::for_program(program)
         .unwrap()
-        .exec_with_tracker(p, &env, &mut cap)
+        .exec_with_tracker(program, &env, &mut capture)
         .unwrap();
-    let b = BitMachine::for_program(p).unwrap().exec(p, &env).unwrap();
+    let direct = BitMachine::for_program(program)
+        .unwrap()
+        .exec(program, &env)
+        .unwrap();
     assert_eq!(
-        a.iter_padded().collect_bits(),
-        b.iter_padded().collect_bits()
+        traced.iter_padded().collect_bits(),
+        direct.iter_padded().collect_bits()
     );
-    assert_eq!(a, b);
-    cap
+    assert_eq!(traced, direct);
+    capture
 }
 
 #[test]
 fn callback_frame_boundaries_and_unaligned_jets() {
-    type N<'a> = Arc<ConstructNode<'a>>;
     struct Bits;
     impl ExecTracker for Bits {
         fn visit_node(&mut self, _: &RedeemNode, input: FrameIter, output: NodeOutput) {
@@ -151,7 +150,7 @@ fn callback_frame_boundaries_and_unaligned_jets() {
         .unwrap();
 
     let p = types::Context::with_context(|ctx| {
-        let w = |n| N::const_word(&ctx, crate::Word::u32(n));
+        let w = |n| N::const_word(&ctx, Word::u32(n));
         let add = N::comp(
             &N::pair(&w(u32::MAX), &w(1)).unwrap(),
             &N::jet(&ctx, &Core::Add32),
@@ -191,6 +190,21 @@ fn disconnect_c90920749040_bounds_and_frames() {
 }
 
 #[test]
+fn tail_word_reports_no_output_frame() {
+    let program = types::Context::with_context(|ctx| {
+        let word = N::const_word(&ctx, Word::u8(0xa5));
+        N::comp(&N::unit(&ctx), &word)
+            .unwrap()
+            .finalize_unpruned()
+            .unwrap()
+    });
+    let capture = run_pair(&program);
+    assert_eq!(capture.inputs.len(), 3);
+    // Only the unit reports a successful output frame.
+    assert_eq!(capture.outputs, [(vec![], 0)]);
+}
+
+#[test]
 fn disconnect_reports_input_before_tail_move() {
     use crate::node::DisconnectConstructible;
     use std::cell::Cell;
@@ -213,8 +227,7 @@ fn disconnect_reports_input_before_tail_move() {
     }
 
     let p = types::Context::with_context(|ctx| {
-        type N<'a> = Arc<ConstructNode<'a>>;
-        let byte = N::const_word(&ctx, crate::Word::u8(0x5a));
+        let byte = N::const_word(&ctx, Word::u8(0x5a));
         let disc = N::disconnect(&N::iden(&ctx), &Some(N::unit(&ctx))).unwrap();
         N::comp(&byte, &disc).unwrap().finalize_unpruned().unwrap()
     });
@@ -231,12 +244,12 @@ fn disconnect_reports_input_before_tail_move() {
 
 #[test]
 fn failed_assertions_preserve_prior_visits() {
-    type N<'a> = Arc<ConstructNode<'a>>;
     let env = CoreEnv::new();
     for (right, same_hash) in [(false, false), (true, false), (false, true), (true, true)] {
         let p = types::Context::with_context(|ctx| {
             let u = N::unit(&ctx);
-            let input = N::pair(&if right { N::injr(&u) } else { N::injl(&u) }, &u).unwrap();
+            let tag = if right { N::injr(&u) } else { N::injl(&u) };
+            let input = N::pair(&tag, &u).unwrap();
             let (l, r) = (N::take(&u), N::drop_(&u));
             let case = if same_hash {
                 N::case(&l, &r)
@@ -244,13 +257,13 @@ fn failed_assertions_preserve_prior_visits() {
                 N::case(&N::unit(&ctx), &N::unit(&ctx))
             }
             .unwrap();
-            let asst = if right {
+            let assertion = if right {
                 N::assertl(&l, r.cmr())
             } else {
                 N::assertr(l.cmr(), &r)
             }
             .unwrap();
-            N::comp(&input, &N::pair(&case, &asst).unwrap())
+            N::comp(&input, &N::pair(&case, &assertion).unwrap())
                 .unwrap()
                 .finalize_unpruned()
                 .unwrap()
@@ -258,21 +271,28 @@ fn failed_assertions_preserve_prior_visits() {
         let Inner::Comp(_, both) = p.inner() else {
             unreachable!()
         };
-        let Inner::Pair(case, asst) = both.inner() else {
+        let Inner::Pair(case, assertion) = both.inner() else {
             unreachable!()
         };
-        let mut tr = SetTracker::default();
+        let mut tracker = SetTracker::default();
         let res = BitMachine::for_program(&p)
             .unwrap()
-            .exec_with_tracker(&p, &env, &mut tr);
+            .exec_with_tracker(&p, &env, &mut tracker);
         assert!(matches!(res, Err(ExecutionError::ReachedPrunedBranch(_))));
-        let (ci, ai) = (case.ihr(), asst.ihr());
+        let (case_id, assertion_id) = (case.ihr(), assertion.ihr());
         assert_eq!(
-            (tr.contains_left(ci), tr.contains_right(ci), ci == ai),
+            (
+                tracker.contains_left(case_id),
+                tracker.contains_right(case_id),
+                case_id == assertion_id
+            ),
             (!right, right, same_hash)
         );
         assert_eq!(
-            (tr.contains_left(ai), tr.contains_right(ai)),
+            (
+                tracker.contains_left(assertion_id),
+                tracker.contains_right(assertion_id)
+            ),
             (same_hash && !right, same_hash && right)
         );
     }
@@ -280,7 +300,6 @@ fn failed_assertions_preserve_prior_visits() {
 
 #[test]
 fn trace_limits_and_overlapping_transfer() {
-    type N<'a> = Arc<ConstructNode<'a>>;
     let env = CoreEnv::new();
     let p = types::Context::with_context(|ctx| {
         let u = N::unit(&ctx);

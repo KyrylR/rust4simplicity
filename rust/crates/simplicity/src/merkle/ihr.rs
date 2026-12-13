@@ -1,28 +1,20 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use crate::types::FinalArrow;
-use crate::value::Word;
-use crate::{Cmr, Tmr, Value};
+use super::{compact_value, impl_cmr_common, impl_mr_ops, impl_mr_type};
+use crate::{Cmr, Tmr, Value, Word, types::FinalArrow};
 use simplicity_core::merkle as roots;
 
-use super::{compact_value, impl_cmr_common, impl_mr_ops, impl_mr_type};
-
 impl_mr_type! {
-    /// Identity Merkle Root
+    /// The identity Merkle root commits to a node's combinator, witness data and child roots.
     ///
-    /// A Merkle root that commits to a node's combinator, its witness data (if present),
-    /// and recursively its children. Used as input to the [`Ihr`] type which is probably
-    /// actually what you want.
+    /// Use [`Ihr::from_imr`] to bind this root to the node's types.
     pub struct Imr([u8; 32]) from [Cmr];
 }
 
 impl_mr_type! {
-    /// Identity Hash Root
+    /// The identity hash root binds the [`Imr`] to the source and target types.
     ///
-    /// A Merkle root that commits to a node's [`Imr`] (which recursively commits to its
-    /// childrens' [`Imr`]s) as well as its source and target types.
-    ///
-    /// Uniquely identifies a program's structure in terms of combinators at redemption time.
+    /// It identifies the program at redemption time.
     pub struct Ihr([u8; 32]) from [Cmr, Tmr];
 }
 
@@ -37,22 +29,23 @@ impl Imr {
             ty.target.tmr().as_byte_array(),
         ))
     }
+
     pub fn const_word(word: &Word) -> Self {
         Cmr::const_word(word).into()
     }
 }
 
 impl Ihr {
+    /// Finalize the identity hash with both ends of the node's arrow.
     pub fn from_imr(imr: Imr, ty: &FinalArrow) -> Self {
         Self(roots::ihr_finalize(
-            &imr.0,
+            imr.as_byte_array(),
             ty.source.tmr().as_byte_array(),
             ty.target.tmr().as_byte_array(),
         ))
     }
 }
 
-#[cfg(test)]
 #[test]
 fn ivs() {
     super::check_ivs(

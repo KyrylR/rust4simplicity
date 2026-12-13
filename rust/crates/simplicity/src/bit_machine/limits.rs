@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! Bit Machine Resource Limits
+//! Check the cell, frame and step limits of the Bit Machine.
 
-use core::fmt;
-use std::error;
+use crate::{RedeemNode, analysis::IO_EXTRA_FRAMES};
+use std::{error, fmt};
 
 const MAX_CELLS: usize = simplicity_core::types::MAX_CELLS as usize;
 const MAX_FRAMES: usize = 1024 * 1024;
 
+/// A resource limit prevented the Bit Machine from running to completion.
 #[non_exhaustive]
 #[derive(Clone, Debug)]
 pub enum LimitError {
@@ -47,51 +48,51 @@ impl fmt::Display for LimitError {
         )
     }
 }
+
 impl error::Error for LimitError {}
 
 impl LimitError {
-    fn check(got: usize, max: usize, bound: &'static str, cells: bool) -> Result<(), Self> {
-        (got <= max).then_some(()).ok_or(if cells {
-            Self::MaxCellsExceeded { got, max, bound }
-        } else {
-            Self::MaxFramesExceeded { got, max, bound }
-        })
+    fn check_cells(got: usize, bound: &'static str) -> Result<(), Self> {
+        (got <= MAX_CELLS)
+            .then_some(())
+            .ok_or(Self::MaxCellsExceeded {
+                got,
+                max: MAX_CELLS,
+                bound,
+            })
     }
 
-    pub(super) fn check_program(program: &crate::RedeemNode) -> Result<(), Self> {
-        let (src, tgt, b) = (
-            program.arrow().source.bit_width(),
-            program.arrow().target.bit_width(),
-            program.bounds(),
-        );
+    fn check_frames(got: usize, bound: &'static str) -> Result<(), Self> {
+        (got <= MAX_FRAMES)
+            .then_some(())
+            .ok_or(Self::MaxFramesExceeded {
+                got,
+                max: MAX_FRAMES,
+                bound,
+            })
+    }
+
+    pub(super) fn check_program(program: &RedeemNode) -> Result<(), Self> {
+        let src = program.arrow().source.bit_width();
+        let tgt = program.arrow().target.bit_width();
+        let bounds = program.bounds();
         let io = src.saturating_add(tgt);
-        for (got, bound) in [
-            (src, "source type width"),
-            (tgt, "target type width"),
-            (b.extra_cells, "extra cells"),
-            (io, "source + target type widths"),
-            (
-                io.saturating_add(b.extra_cells),
-                "source + target type widths + extra cells",
-            ),
-        ] {
-            Self::check(got, MAX_CELLS, bound, true)?;
-        }
-        for (got, bound) in [
-            (b.extra_frames, "extra frames"),
-            (
-                b.extra_frames
-                    .saturating_add(crate::analysis::IO_EXTRA_FRAMES),
-                "extra frames + fixed overhead",
-            ),
-        ] {
-            Self::check(got, MAX_FRAMES, bound, false)?;
-        }
-        Ok(())
+        Self::check_cells(src, "source type width")?;
+        Self::check_cells(tgt, "target type width")?;
+        Self::check_cells(bounds.extra_cells, "extra cells")?;
+        Self::check_cells(io, "source + target type widths")?;
+        Self::check_cells(
+            io.saturating_add(bounds.extra_cells),
+            "source + target type widths + extra cells",
+        )?;
+        Self::check_frames(bounds.extra_frames, "extra frames")?;
+        Self::check_frames(
+            bounds.extra_frames.saturating_add(IO_EXTRA_FRAMES),
+            "extra frames + fixed overhead",
+        )
     }
 }
 
-#[cfg(test)]
 #[test]
 fn limit_overflow_and_frame_checks() {
     use crate::{Cost, NodeBounds};
@@ -102,16 +103,16 @@ fn limit_overflow_and_frame_checks() {
         NodeBounds::comp(large, unit, 1),
         NodeBounds::disconnect(large, unit, 1, usize::MAX, 1),
     ] {
-        assert!(LimitError::check(b.extra_cells, MAX_CELLS, "intermediate", true).is_err());
+        assert!(LimitError::check_cells(b.extra_cells, "intermediate").is_err());
         assert!(!b.cost.is_consensus_valid());
     }
     assert!(matches!(
-        LimitError::check(usize::MAX, MAX_FRAMES, "frames", false),
+        LimitError::check_frames(usize::MAX, "frames"),
         Err(LimitError::MaxFramesExceeded {
             got: usize::MAX,
             max: MAX_FRAMES,
             ..
         })
     ));
-    assert!(LimitError::check(MAX_FRAMES, MAX_FRAMES, "frames", false).is_ok());
+    assert!(LimitError::check_frames(MAX_FRAMES, "frames").is_ok());
 }

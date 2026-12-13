@@ -2,7 +2,7 @@
 
 use std::io;
 
-/// Bitwise writer wrapping a bytewise [`io::Write`] in big-endian bit order with zero padding.
+/// Write bits most significant first and zero-pad the final byte on [`Self::flush_all`].
 pub struct BitWriter<W: io::Write> {
     w: W,
     cache: u8,
@@ -29,7 +29,8 @@ impl<W: io::Write> io::Write for BitWriter<W> {
         Ok(buf.len())
     }
 
-    /// Flushes the underlying writer without flushing cached sub-byte bits; call [`BitWriter::flush_all`] for that.
+    /// Flush the underlying writer while retaining the cached bits.
+    /// Use [`BitWriter::flush_all`] to write the cached bits too.
     fn flush(&mut self) -> io::Result<()> {
         self.w.flush()
     }
@@ -37,16 +38,21 @@ impl<W: io::Write> io::Write for BitWriter<W> {
 
 impl<W: io::Write> BitWriter<W> {
     /// Create a bitwise writer from a bytewise one.
-    pub fn new(w: W) -> BitWriter<W> {
-        BitWriter::from(w)
+    pub fn new(w: W) -> Self {
+        Self::from(w)
+    }
+
+    fn write_cache(&mut self) -> io::Result<()> {
+        self.w.write_all(&[self.cache])?;
+        self.cache = 0;
+        self.cache_len = 0;
+        Ok(())
     }
 
     /// Write a single bit.
     pub fn write_bit(&mut self, b: bool) -> io::Result<()> {
         if self.cache_len == 8 {
-            self.w.write_all(&[self.cache])?;
-            self.cache_len = 0;
-            self.cache = 0;
+            self.write_cache()?;
         }
         self.cache_len += 1;
         self.total_written += 1;
@@ -57,14 +63,12 @@ impl<W: io::Write> BitWriter<W> {
     /// Write out all cached bits and flush the underlying [`io::Write`].
     pub fn flush_all(&mut self) -> io::Result<()> {
         if self.cache_len > 0 {
-            self.w.write_all(&[self.cache])?;
-            self.cache_len = 0;
-            self.cache = 0;
+            self.write_cache()?;
         }
-        io::Write::flush(&mut self.w)
+        self.w.flush()
     }
 
-    /// Return total number of written bits.
+    /// Return the number of bits written, excluding padding.
     pub fn n_total_written(&self) -> usize {
         self.total_written
     }
@@ -85,12 +89,12 @@ where
 {
     let mut bytes = Vec::new();
     let mut bits = BitWriter::new(&mut bytes);
-    f(&mut bits).expect("I/O to vector never fails");
-    bits.flush_all().expect("I/O to vector never fails");
+    f(&mut bits)
+        .and_then(|_| bits.flush_all())
+        .expect("I/O to vector never fails");
     bytes
 }
 
-#[cfg(test)]
 #[test]
 fn write_to_vec_basic() {
     use crate::{ConstructNode, node::CoreConstructible, types};

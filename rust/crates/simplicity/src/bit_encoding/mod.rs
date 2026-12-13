@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! The Simplicity Bit Encoding
-//!
-//! Encodes and decodes Simplicity programs and expressions. For [`crate::RedeemNode`]s,
-//! this matches the consensus encoding defined by the Simplicity Tech Report.
+//! Encode and decode Simplicity expressions.
+//! [`crate::RedeemNode`] uses the consensus encoding defined in the Simplicity Tech Report.
 
 mod bititer;
 mod bitwriter;
@@ -17,22 +15,21 @@ use simplicity_core::codec::{self, CodecError, Profile};
 
 const UNARY_DISCONNECT: u32 = 11;
 
-// Match codec::read_tag. WORD and JET use two bits, HIDDEN and WITNESS
-// use four, and all other tags use five.
-fn read_wire_tag(r: &mut codec::BitReader, data: &[u8]) -> Result<u32, CodecError> {
-    let mut tag = r.read(data, 2)? << 3;
-    if tag < codec::WORD {
-        tag |= r.read(data, 2)? << 1;
-        if tag < codec::HIDDEN {
-            tag |= r.read(data, 1)?;
-        }
+// Read the two, four or five tag bits used by the core codec.
+fn read_wire_tag(reader: &mut codec::BitReader, data: &[u8]) -> Result<u32, CodecError> {
+    let mut tag = reader.read(data, 2)? << 3;
+    if tag >= codec::WORD {
+        return Ok(tag);
+    }
+    tag |= reader.read(data, 2)? << 1;
+    if tag < codec::HIDDEN {
+        tag |= reader.read(data, 1)?;
     }
     Ok(tag)
 }
 
-// Walk record boundaries without copying the payloads. The core decoder
-// validates edges and spans. A final span can extend past a partial prefix,
-// so the caller must compare the returned bit count with the actual window.
+// Walk record boundaries without copying payloads or checking edges.
+// A final span can extend past a partial prefix, so callers must check the bit count against their window.
 fn visit_tags(
     data: &[u8],
     profile: Profile,
@@ -40,43 +37,45 @@ fn visit_tags(
     mut visit: impl FnMut(usize, u32, u64) -> Result<(), CodecError>,
 ) -> Result<u64, CodecError> {
     use codec::*;
-    let mut r = BitReader::new(0);
-    let count = natural(&mut r, data)?;
+    let mut reader = BitReader::new(0);
+    let count = natural(&mut reader, data)?;
     for i in 0..count as usize {
-        let pos = r.pos;
-        let tag = read_wire_tag(&mut r, data)?;
+        let pos = reader.pos;
+        let tag = read_wire_tag(&mut reader, data)?;
         visit(i, tag, pos)?;
         match tag {
             COMP..=DROP | UNARY_DISCONNECT => {
-                natural(&mut r, data)?;
+                natural(&mut reader, data)?;
                 if tag <= DISCONNECT {
-                    natural(&mut r, data)?;
+                    natural(&mut reader, data)?;
                 }
             }
-            HIDDEN => r.pos += 256,
-            FAIL => r.pos += 512,
+            HIDDEN => reader.pos += 256,
+            FAIL => reader.pos += 512,
             WORD => {
-                let n = natural(&mut r, data)?;
+                let n = natural(&mut reader, data)?;
                 if n > 32 {
                     return Err(CodecError::Range);
                 }
-                r.pos += 1u64 << (n - 1);
+                reader.pos += 1u64 << (n - 1);
             }
             JET => {
                 match profile {
-                    Profile::Core(z) => decode_core_jet_code(&mut r, data, z),
-                    Profile::Bitcoin => decode_bitcoin_jet_code(&mut r, data),
-                    Profile::Elements => decode_elements_jet_code(&mut r, data),
+                    Profile::Core(leading_zero) => {
+                        decode_core_jet_code(&mut reader, data, leading_zero)
+                    }
+                    Profile::Bitcoin => decode_bitcoin_jet_code(&mut reader, data),
+                    Profile::Elements => decode_elements_jet_code(&mut reader, data),
                 }?;
             }
             _ => {}
         }
     }
-    Ok(r.pos)
+    Ok(reader.pos)
 }
 
-// Unary disconnect has the same operand as TAKE. Patch only the five tag
-// bits, leaving every subsequent record at its original offset.
+// Unary disconnect and TAKE have the same operand.
+// Replacing only the five tag bits preserves every subsequent offset.
 fn disconnects(
     data: &mut [u8],
     profile: Profile,
@@ -107,9 +106,9 @@ fn disconnects(
 }
 
 fn both_hidden(data: &[u8], rows: &[codec::WireNode], profile: Profile) -> bool {
-    // Called only on Hidden. The core checks edges before storing the row,
-    // and CASE can fail that check only if both children are hidden.
-    // A hidden root has no unwritten row.
+    // The first unwritten row failed the core decoder's hidden-edge check.
+    // A case fails that check only when both children are hidden.
+    // A hidden root leaves no unwritten row.
     let mut both = false;
     let _ = visit_tags(data, profile, codec::decode_natural, |i, tag, _| {
         if rows[i].tag != tag {

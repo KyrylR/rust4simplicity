@@ -1,19 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use crate::Tmr;
-use crate::value::Word;
-
 use super::{impl_cmr_common, impl_mr_ops, impl_mr_type};
+use crate::{BitCollector, Tmr, Word};
+use simplicity_core::codec;
 
 impl_mr_type! {
-    /// Commitment Merkle root
+    /// The commitment Merkle root identifies the program at commitment time.
     ///
-    /// A Merkle root that commits to a node's combinator and recursively its children.
-    ///
-    /// Importantly, witness data and right disconnect branches are _not_ included in the hash.
-    /// This makes these elements malleable while preserving program identity (SegWit, delegation).
-    ///
-    /// Uniquely identifies a program's structure in terms of combinators at commitment time.
+    /// It commits recursively to each combinator and its children, except for witness data and the right child of a disconnect.
+    /// Those two omissions allow segregated witnesses and delegation.
     pub struct Cmr([u8; 32]) from [Tmr];
 }
 
@@ -24,9 +19,8 @@ impl Cmr {
     impl_mr_ops!(un: disconnect => cmr_disconnect);
 
     pub fn const_word(word: &Word) -> Self {
-        use crate::BitCollector;
         let (bytes, _) = word.as_value().iter_padded().collect_bits();
-        Self(simplicity_core::codec::word_cmr(word.n() as u32, &bytes, 0).expect("valid word"))
+        Self(codec::word_cmr(word.n() as u32, &bytes, 0).expect("valid word"))
     }
 }
 
@@ -36,34 +30,37 @@ mod tests {
     use crate::node::{ConstructNode, CoreConstructible};
     use crate::types;
     use simplicity_core::merkle as roots;
-    use std::str::FromStr;
-    use std::sync::Arc;
+    use std::{str::FromStr, sync::Arc};
 
     #[test]
     fn cmr_vectors_and_ivs() {
         types::Context::with_context(|ctx| {
             let unit = Arc::<ConstructNode>::unit(&ctx);
             let want = "c40a10263f7436b4160acbef1c36fba4be4d95df181a968afeab5eac247adff7";
-            assert_eq!(unit.cmr().to_string(), want);
             assert_eq!(format!("{:.8}", unit.cmr()), "c40a1026");
-            assert_eq!(Cmr::from_str(want), Ok(unit.cmr()));
-            assert_eq!(
-                Cmr::const_word(&Word::u1(0)),
-                Cmr::from_str("a51cfd799d0bc368f48208032fc3881953f35aa7fd2b985cb237cbad143e30d2")
-                    .unwrap(),
-            );
-            for (node, hex) in [
+            for (root, hex) in [
+                (unit.cmr(), want),
                 (
-                    Arc::<ConstructNode>::injl(&unit),
+                    Cmr::const_word(&Word::u1(0)),
+                    "a51cfd799d0bc368f48208032fc3881953f35aa7fd2b985cb237cbad143e30d2",
+                ),
+                (
+                    Arc::<ConstructNode>::injl(&unit).cmr(),
                     "8881aff5160cc0c9f8ecead8b401fa97eef5fc60752e98d247561a4da6ce965e",
                 ),
                 (
-                    Arc::<ConstructNode>::injr(&unit),
+                    Arc::<ConstructNode>::injr(&unit).cmr(),
                     "a0438b723648727b3f2d185fcd9569e022a4478eb25fdfa538eac59d817c311c",
                 ),
             ] {
-                assert_eq!(node.cmr().to_string(), hex);
-                assert_eq!(Cmr::from_str(hex).unwrap(), node.cmr());
+                assert_eq!(root.to_string(), hex);
+                assert_eq!(Cmr::from_str(hex), Ok(root));
+                #[cfg(feature = "serde")]
+                {
+                    let encoded = serde_json::to_value(root).unwrap();
+                    assert_eq!(encoded, hex);
+                    assert_eq!(serde_json::from_value::<Cmr>(encoded).unwrap(), root);
+                }
             }
         });
         super::super::check_ivs(

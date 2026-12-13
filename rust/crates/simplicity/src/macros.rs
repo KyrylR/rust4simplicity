@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
+/// Follow a binary decision tree to decode a jet from an iterator of bits.
+///
+/// An empty branch rejects the code and a leaf returns the named jet.
 #[macro_export]
 macro_rules! decode_bits {
     ($bits:ident, {}) => {
@@ -11,32 +14,35 @@ macro_rules! decode_bits {
     ($bits:ident, { 0 => $false_branch:tt, 1 => $true_branch:tt }) => {
         match $bits.next() {
             None => Err($crate::decode::Error::EndOfStream.into()),
-            Some(false) => decode_bits!($bits, $false_branch),
-            Some(true) => decode_bits!($bits, $true_branch),
+            Some(false) => $crate::decode_bits!($bits, $false_branch),
+            Some(true) => $crate::decode_bits!($bits, $true_branch),
         }
     };
 }
 
+/// Serialize with [`std::fmt::Display`] and deserialize with [`std::str::FromStr`].
 #[macro_export]
 macro_rules! impl_serde_string {
     ($name:ident) => {
         #[cfg(feature = "serde")]
         impl serde::Serialize for $name {
             fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-                serializer.serialize_str(&self.to_string())
+                serializer.collect_str(self)
             }
         }
 
         #[cfg(feature = "serde")]
         impl<'de> serde::Deserialize<'de> for $name {
             fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-                let s = String::deserialize(deserializer)?;
-                <$name as std::str::FromStr>::from_str(&s).map_err(serde::de::Error::custom)
+                let text = String::deserialize(deserializer)?;
+                text.parse().map_err(serde::de::Error::custom)
             }
         }
     };
 }
 
+// Wrapped errors delegate display and expose their source.
+// Unit variants after the separator carry their own display messages.
 macro_rules! define_error {
     (
         $(#[doc = $doc:literal])*
@@ -53,8 +59,15 @@ macro_rules! define_error {
         #[non_exhaustive]
         #[derive(Debug)]
         pub enum $name {
-            $( $(#[doc = $vdoc])* $(#[cfg($cfg)])* $variant($ty), )*
-            $($( $(#[doc = $udoc])* $uvar, )*)?
+            $(
+                $(#[doc = $vdoc])*
+                $(#[cfg($cfg)])*
+                $variant($ty),
+            )*
+            $($(
+                $(#[doc = $udoc])*
+                $uvar,
+            )*)?
         }
 
         impl std::fmt::Display for $name {
@@ -91,14 +104,23 @@ macro_rules! impl_dag_like {
     (impl [$($gen:tt)*] $ty:ty => $node:ty { $self:ident => $data:expr; $($dag:tt)* }) => {
         impl<$($gen)*> crate::dag::DagLike for $ty {
             type Node = $node;
-            fn data(&$self) -> &$node { $data }
-            fn as_dag_node(&$self) -> crate::dag::Dag<Self> { $($dag)* }
+
+            fn data(&$self) -> &$node {
+                $data
+            }
+
+            fn as_dag_node(&$self) -> crate::dag::Dag<Self> {
+                $($dag)*
+            }
         }
     };
 }
 
 macro_rules! impl_ord_by {
-    ($ty:ty, |$a:ident, $b:ident| eq: $eq:expr, cmp: $cmp:expr $(, hash: |$s:ident, $h:ident| $hash:expr)?) => {
+    (
+        $ty:ty, |$a:ident, $b:ident| eq: $eq:expr, cmp: $cmp:expr
+        $(, hash: |$s:ident, $h:ident| $hash:expr)?
+    ) => {
         impl PartialEq for $ty {
             fn eq(&self, other: &Self) -> bool {
                 let ($a, $b) = (self, other);

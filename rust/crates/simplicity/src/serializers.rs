@@ -1,34 +1,31 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
+//! Serde adapters for Simplicity values.
+
+/// Serialize a field using its [`std::fmt::Display`] representation.
+///
+/// ```rust
+/// use simplicity::Value;
+///
+/// #[derive(serde::Serialize)]
+/// struct Example {
+///     #[serde(with = "simplicity::serializers::stringify")]
+///     value: Value,
+/// }
+///
+/// let example = Example { value: Value::u1(0) };
+/// assert_eq!(serde_json::to_value(example).unwrap(), serde_json::json!({ "value": "0b0" }));
+/// ```
 pub mod stringify {
-    /// This module provides a generic serializer that serializes any type T:
-    /// Display as a string and can be used with `#[serde(with =
-    /// "simplicity::serializers::stringify")` over a struct field that implements
-    /// `std::fmt::Display`.
-    ///
-    ///```rust
-    /// use simplicity::Value;
-    ///
-    /// #[derive(serde::Serialize)]
-    /// struct Foo {
-    ///    #[serde(with = "simplicity::serializers::stringify")]
-    ///     v: Value,
-    /// }
-    ///
-    /// assert_eq!(
-    ///     serde_json::to_value(&Foo { v: Value::u1(0) }).unwrap(),
-    ///     serde_json::json!( { "v": "0b0" } )
-    /// );
-    ///```
+    use serde::Serializer;
     use std::fmt::Display;
 
-    use serde::Serializer;
-
+    /// Write the formatted value as a string.
     pub fn serialize<T: Display, S: Serializer>(
         value: &T,
         serializer: S,
     ) -> Result<S::Ok, S::Error> {
-        serializer.serialize_str(&value.to_string())
+        serializer.collect_str(value)
     }
 
     #[cfg(test)]
@@ -39,7 +36,7 @@ pub mod stringify {
         #[test]
         fn can_stringify_value() {
             #[derive(Serialize)]
-            struct Foo {
+            struct Example {
                 #[serde(with = "crate::serializers::stringify")]
                 v: Value,
             }
@@ -49,7 +46,7 @@ pub mod stringify {
                 (Value::u4(6), "0x6"),
             ] {
                 assert_eq!(
-                    serde_json::to_value(&Foo { v }).unwrap(),
+                    serde_json::to_value(Example { v }).unwrap(),
                     serde_json::json!({ "v": want })
                 );
             }

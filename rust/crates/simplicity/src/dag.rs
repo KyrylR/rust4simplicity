@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! General DAG iteration utilities
+//! Traverse directed acyclic graphs with configurable node sharing.
 
 use std::collections::{HashMap, hash_map::Entry};
 use std::fmt;
@@ -9,19 +9,19 @@ use std::sync::Arc;
 
 use crate::node::{self, Node};
 
-/// Abstract node of a directed acyclic graph, tracking out-degree.
+/// The children of a node in a directed acyclic graph.
 #[derive(Clone, Debug)]
 pub enum Dag<T> {
-    /// Combinator with no children
+    /// A node with no children.
     Nullary,
-    /// Combinator with one child
+    /// A node with one child.
     Unary(T),
-    /// Combinator with two children
+    /// A node with two children.
     Binary(T, T),
 }
 
 impl<T> Dag<T> {
-    /// Given a DAG of one type, convert it to a DAG of another type.
+    /// Apply a function to each child, from left to right.
     pub fn map<U, F: FnMut(T) -> U>(self, mut f: F) -> Dag<U> {
         match self {
             Dag::Nullary => Dag::Nullary,
@@ -31,12 +31,13 @@ impl<T> Dag<T> {
     }
 }
 
+/// Detach uniquely owned descendants iteratively to avoid recursive drops.
 pub(crate) fn drain_arc<T>(node: &mut T, mut detach: impl FnMut(&mut T) -> Dag<Arc<T>>) {
     let mut stack = Vec::new();
     detach(node).map(|c| stack.push(c));
     while let Some(child) = stack.pop() {
-        if let Some(mut child) = Arc::into_inner(child) {
-            detach(&mut child).map(|c| stack.push(c));
+        if let Some(mut owned) = Arc::into_inner(child) {
+            detach(&mut owned).map(|c| stack.push(c));
         }
     }
 }
@@ -55,7 +56,7 @@ pub(crate) fn record_id<K: Hash + Eq>(
     }
 }
 
-/// How much sharing/expansion to do when running an iterator over a DAG.
+/// Decide which nodes a traversal can reuse.
 pub trait SharingTracker<D: DagLike> {
     /// Record `object` at `index` if unseen, or return the previously recorded index.
     fn record(&mut self, object: &D, index: usize) -> Option<usize>;
@@ -75,7 +76,7 @@ macro_rules! fwd_tracker {
 
 fwd_tracker!([D: DagLike] D, &mut dyn SharingTracker<D> => |self, d| (**self), d);
 
-/// Do not share at all; yield every node in the expanded DAG.
+/// Yield every occurrence of a node in the expanded DAG.
 #[derive(Clone, Debug, Default)]
 pub struct NoSharing;
 
@@ -103,7 +104,7 @@ impl<D: DagLike> SharingTracker<D> for InternalSharing {
     }
 }
 
-/// Maximal sharing: share every node whose CMR and cached data match.
+/// Reuse every node with the same sharing ID.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MaxSharing<N: node::Marker> {
     map: HashMap<N::SharingId, usize>,
@@ -148,7 +149,7 @@ pub type RtlPostOrderIter<D, S> = std::iter::Map<
     fn(PostOrderIterItem<SwapChildren<D>>) -> PostOrderIterItem<D>,
 >;
 
-/// A trait for any reference-like type having the shape of a Simplicity DAG.
+/// A reference to a node with at most two ordered children.
 pub trait DagLike: Sized {
     /// The type of the DAG node, with no references or wrappers.
     type Node;
@@ -157,7 +158,7 @@ pub trait DagLike: Sized {
     /// Interpret the node as a DAG node.
     fn as_dag_node(&self) -> Dag<Self>;
 
-    /// Accessor for the left child of the node, if one exists.
+    /// Return the only child of a unary node or the left child of a binary node.
     fn left_child(&self) -> Option<Self> {
         match self.as_dag_node() {
             Dag::Nullary => None,
@@ -165,7 +166,7 @@ pub trait DagLike: Sized {
         }
     }
 
-    /// Accessor for the right child of the node, if one exists.
+    /// Return the right child of a binary node.
     fn right_child(&self) -> Option<Self> {
         match self.as_dag_node() {
             Dag::Binary(_, right) => Some(right),
@@ -173,7 +174,7 @@ pub trait DagLike: Sized {
         }
     }
 
-    /// Number of children that the node has.
+    /// Count the node's children.
     fn n_children(&self) -> usize {
         match self.as_dag_node() {
             Dag::Nullary => 0,
@@ -182,7 +183,7 @@ pub trait DagLike: Sized {
         }
     }
 
-    /// Obtains an iterator of all the nodes rooted at the DAG, in right-to-left post order.
+    /// Visit children from right to left before their parent.
     fn rtl_post_order_iter<S: SharingTracker<SwapChildren<Self>> + Default>(
         self,
     ) -> RtlPostOrderIter<Self, S> {
@@ -191,7 +192,7 @@ pub trait DagLike: Sized {
             .map(PostOrderIterItem::unswap)
     }
 
-    /// Obtains an iterator of all the nodes rooted at the DAG, in pre-order.
+    /// Visit parents before their children.
     fn pre_order_iter<S: SharingTracker<Self> + Default>(self) -> PreOrderIter<Self, S> {
         PreOrderIter {
             stack: vec![self],
@@ -199,7 +200,7 @@ pub trait DagLike: Sized {
         }
     }
 
-    /// Obtains a verbose iterator of all the nodes rooted at the DAG, in pre-order.
+    /// Visit each node on entry and after each child, stopping descent at `max_depth`.
     fn verbose_pre_order_iter<S: SharingTracker<Self> + Default>(
         self,
         max_depth: Option<usize>,
@@ -215,7 +216,7 @@ pub trait DagLike: Sized {
         }
     }
 
-    /// Obtains an iterator of all the nodes rooted at the DAG, in post order.
+    /// Visit children from left to right before their parent.
     fn post_order_iter<S: SharingTracker<Self> + Default>(self) -> PostOrderIter<Self, S> {
         self.post_order_iter_with_tracker(S::default())
     }
@@ -232,7 +233,7 @@ pub trait DagLike: Sized {
             .all(|(a, b)| PointerId::from(&a.node) == PointerId::from(&b.node))
     }
 
-    /// Obtains a post-order iterator of all the nodes rooted at the DAG using `tracker`.
+    /// Traverse in post-order using an existing sharing tracker.
     fn post_order_iter_with_tracker<S: SharingTracker<Self>>(
         self,
         tracker: S,
@@ -264,24 +265,23 @@ impl_dag_like!(impl [N: node::Marker] Arc<Node<N>> => Node<N> { self => self; se
 struct IterStackItem<D> {
     elem: D,
     processed: bool,
-    left_idx: Option<usize>,
-    right_idx: Option<usize>,
-    parent: Option<(usize, bool)>,
+    children: [Option<usize>; 2],
+    // Parent stack index and the slot to fill when this node completes.
+    parent: Option<(usize, usize)>,
 }
 
-impl<D: DagLike> IterStackItem<D> {
-    fn unprocessed(elem: D, parent: Option<(usize, bool)>) -> Self {
+impl<D> IterStackItem<D> {
+    fn unprocessed(elem: D, parent: Option<(usize, usize)>) -> Self {
         Self {
             elem,
             processed: false,
-            left_idx: None,
-            right_idx: None,
+            children: [None; 2],
             parent,
         }
     }
 }
 
-/// Iterates over a DAG in _post order_ (left child, right child, parent).
+/// Visit the left child, the right child and then the parent.
 #[derive(Clone, Debug)]
 pub struct PostOrderIter<D, S> {
     index: usize,
@@ -289,16 +289,16 @@ pub struct PostOrderIter<D, S> {
     tracker: S,
 }
 
-/// A set of data yielded by a [`PostOrderIter`].
+/// A node and its indices in post-order.
 #[derive(Clone, Debug)]
 pub struct PostOrderIterItem<D> {
-    /// The actual node data
+    /// The visited node.
     pub node: D,
-    /// The index of this node
+    /// The index of this node.
     pub index: usize,
-    /// The index of this node's left child, if it has one
+    /// The index of this node's left child, if it has one.
     pub left_index: Option<usize>,
-    /// The index of this node's right child, if it has one
+    /// The index of this node's right child, if it has one.
     pub right_index: Option<usize>,
 }
 
@@ -317,65 +317,70 @@ impl<D: DagLike> PostOrderIterItem<SwapChildren<D>> {
     }
 }
 
+impl<D: DagLike, S: SharingTracker<D>> PostOrderIter<D, S> {
+    fn descend(&mut self, mut parent: IterStackItem<D>) {
+        let mut pending = match parent.elem.as_dag_node() {
+            Dag::Nullary => [None, None],
+            Dag::Unary(child) => [Some(child), None],
+            Dag::Binary(left, right) => [Some(left), Some(right)],
+        };
+        for (child, index) in pending.iter_mut().zip(&mut parent.children) {
+            *index = child
+                .as_ref()
+                .and_then(|node| self.tracker.seen_before(node));
+            if index.is_some() {
+                *child = None;
+            }
+        }
+
+        // Push the right child first so the left child is visited first.
+        let parent_index = self.stack.len();
+        parent.processed = true;
+        self.stack.push(parent);
+        for (slot, child) in pending.into_iter().enumerate().rev() {
+            if let Some(node) = child {
+                self.stack
+                    .push(IterStackItem::unprocessed(node, Some((parent_index, slot))));
+            }
+        }
+    }
+}
+
 impl<D: DagLike, S: SharingTracker<D>> Iterator for PostOrderIter<D, S> {
     type Item = PostOrderIterItem<D>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        loop {
-            let mut cur = self.stack.pop()?;
-            if !cur.processed {
-                cur.processed = true;
-                let resolve =
-                    |child: D, slot: &mut Option<usize>| match self.tracker.seen_before(&child) {
-                        Some(idx) => {
-                            *slot = Some(idx);
-                            None
-                        }
-                        None => Some(child),
-                    };
-                let (l, r) = match cur.elem.as_dag_node() {
-                    Dag::Nullary => (None, None),
-                    Dag::Unary(l) => (resolve(l, &mut cur.left_idx), None),
-                    Dag::Binary(l, r) => (
-                        resolve(l, &mut cur.left_idx),
-                        resolve(r, &mut cur.right_idx),
-                    ),
-                };
-                let p = self.stack.len();
-                self.stack.push(cur);
-                for (child, is_r) in [(r, true), (l, false)] {
-                    if let Some(c) = child {
-                        self.stack
-                            .push(IterStackItem::unprocessed(c, Some((p, is_r))));
-                    }
-                }
-            } else {
-                let seen = self.tracker.record(&cur.elem, self.index);
-                let idx = seen.unwrap_or(self.index);
-                match cur.parent {
-                    None => assert_eq!(self.stack.len(), 0),
-                    Some((p, is_r)) => {
-                        let parent = &mut self.stack[p];
-                        assert!(parent.processed);
-                        *if is_r {
-                            &mut parent.right_idx
-                        } else {
-                            &mut parent.left_idx
-                        } = Some(idx);
-                    }
-                }
-                if seen.is_some() {
-                    continue;
-                }
-                self.index += 1;
-                return Some(PostOrderIterItem {
-                    node: cur.elem,
-                    index: idx,
-                    left_index: cur.left_idx,
-                    right_index: cur.right_idx,
-                });
+        while let Some(current) = self.stack.pop() {
+            if !current.processed {
+                self.descend(current);
+                continue;
             }
+
+            // The left subtree may have visited a pending right child.
+            let seen = self.tracker.record(&current.elem, self.index);
+            let index = seen.unwrap_or(self.index);
+            match current.parent {
+                None => assert!(self.stack.is_empty()),
+                Some((parent, slot)) => {
+                    let entry = &mut self.stack[parent];
+                    assert!(entry.processed);
+                    entry.children[slot] = Some(index);
+                }
+            }
+            if seen.is_some() {
+                continue;
+            }
+
+            self.index += 1;
+            let [left_index, right_index] = current.children;
+            return Some(PostOrderIterItem {
+                node: current.elem,
+                index,
+                left_index,
+                right_index,
+            });
         }
+        None
     }
 }
 
@@ -416,7 +421,7 @@ impl<D: DagLike, S: SharingTracker<D>> PostOrderIter<D, S> {
     }
 }
 
-/// Iterates over a DAG in _pre order_.
+/// Visit each node before its children.
 #[derive(Clone, Debug)]
 pub struct PreOrderIter<D, S> {
     stack: Vec<D>,
@@ -428,20 +433,21 @@ impl<D: DagLike, S: SharingTracker<D>> Iterator for PreOrderIter<D, S> {
 
     fn next(&mut self) -> Option<Self::Item> {
         while let Some(top) = self.stack.pop() {
-            if self.tracker.record(&top, 0).is_none() {
-                match top.as_dag_node() {
-                    Dag::Nullary => {}
-                    Dag::Unary(c) => self.stack.push(c),
-                    Dag::Binary(l, r) => self.stack.extend([r, l]),
-                }
-                return Some(top);
+            if self.tracker.record(&top, 0).is_some() {
+                continue;
             }
+            match top.as_dag_node() {
+                Dag::Nullary => {}
+                Dag::Unary(child) => self.stack.push(child),
+                Dag::Binary(left, right) => self.stack.extend([right, left]),
+            }
+            return Some(top);
         }
         None
     }
 }
 
-/// Iterates over a DAG in "verbose pre order", yielding each node before and after each child.
+/// Yield each node on entry and again after each child.
 #[derive(Clone, Debug)]
 pub struct VerbosePreOrderIter<D, S> {
     stack: Vec<PreOrderIterItem<D>>,
@@ -462,26 +468,27 @@ impl<D: DagLike + Clone, S: SharingTracker<D>> Iterator for VerbosePreOrderIter<
                 top.index = self.index;
                 self.index += 1;
             }
-            let n = top.node.n_children();
-            if top.n_children_yielded < n {
-                self.stack.push(PreOrderIterItem {
-                    n_children_yielded: top.n_children_yielded + 1,
-                    is_complete: top.n_children_yielded + 1 == n,
-                    ..top.clone()
-                });
-                if self.max_depth.is_none_or(|max| top.depth < max) {
-                    let child = if top.n_children_yielded == 0 {
-                        top.node.left_child()
-                    } else {
-                        top.node.right_child()
-                    }
-                    .unwrap();
-                    self.stack.push(PreOrderIterItem::initial(
-                        child,
-                        top.depth + 1,
-                        Some(top.node.clone()),
-                    ));
+            let count = top.node.n_children();
+            if top.n_children_yielded >= count {
+                return Some(top);
+            }
+            let next = top.n_children_yielded + 1;
+            self.stack.push(PreOrderIterItem {
+                n_children_yielded: next,
+                is_complete: next == count,
+                ..top.clone()
+            });
+            if self.max_depth.is_none_or(|max| top.depth < max) {
+                let child = match top.n_children_yielded {
+                    0 => top.node.left_child(),
+                    _ => top.node.right_child(),
                 }
+                .expect("child count matches the node");
+                self.stack.push(PreOrderIterItem::initial(
+                    child,
+                    top.depth + 1,
+                    Some(top.node.clone()),
+                ));
             }
             return Some(top);
         }
@@ -489,10 +496,10 @@ impl<D: DagLike + Clone, S: SharingTracker<D>> Iterator for VerbosePreOrderIter<
     }
 }
 
-/// A set of data yielded by a [`VerbosePreOrderIter`].
+/// A node and its progress through a verbose pre-order traversal.
 #[derive(Clone, Debug)]
 pub struct PreOrderIterItem<D> {
-    /// The actual element being yielded.
+    /// The visited node.
     pub node: D,
     /// The parent of this node (`None` for the initial node).
     pub parent: Option<D>,
@@ -502,7 +509,7 @@ pub struct PreOrderIterItem<D> {
     pub depth: usize,
     /// How many of this item's children have been yielded.
     pub n_children_yielded: usize,
-    /// Whether this item is done (will not be yielded again).
+    /// Whether this is the node's final visit.
     pub is_complete: bool,
 }
 

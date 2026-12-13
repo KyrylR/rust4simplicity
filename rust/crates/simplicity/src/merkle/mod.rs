@@ -1,36 +1,32 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! # Merkle roots
-//!
-//! Tools for creating Merkle roots.
-//! There exist different Merkle roots for commitment and for redemption.
+//! Merkle roots for Simplicity types, commitments and redemption data.
 
 pub mod amr;
 pub mod cmr;
 pub mod ihr;
 pub mod tmr;
 
-use crate::Value;
-use crate::bit_encoding::BitCollector;
+use crate::{BitCollector, Value};
 use std::fmt;
 
-/// Trait for types that have a Commitment Merkle Root.
+/// A type with a commitment Merkle root.
 pub trait HasCmr {
-    /// Access the Commitment Merkle Root.
+    /// Return the commitment Merkle root.
     fn cmr(&self) -> cmr::Cmr;
 }
 
-/// 512-bit opaque blob of data used to seed `Fail` nodes
+/// The 512 bits of entropy committed to by a fail node.
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
 pub struct FailEntropy([u8; 64]);
 
 impl FailEntropy {
-    /// The all-zeroes entropy
+    /// Entropy with every bit set to zero.
     pub const ZERO: Self = FailEntropy([0; 64]);
 
-    /// Construct a [`FailEntropy`] from raw data
+    /// Construct entropy from its raw bytes.
     pub const fn from_byte_array(data: [u8; 64]) -> Self {
-        FailEntropy(data)
+        Self(data)
     }
 
     /// Extract the raw bytes from a [`FailEntropy`].
@@ -39,8 +35,8 @@ impl FailEntropy {
     }
 
     pub(super) fn halves(&self) -> (&[u8; 32], &[u8; 32]) {
-        let (a, b) = self.0.split_at(32);
-        (a.try_into().unwrap(), b.try_into().unwrap())
+        let (halves, _) = self.0.as_chunks::<32>();
+        (&halves[0], &halves[1])
     }
 }
 
@@ -63,8 +59,8 @@ fn compact_value(value: &Value) -> [u8; 32] {
     if len.is_multiple_of(8) {
         return sha256::hash_bytes(&bytes);
     }
-    // Complete SHA-256 padding at the bit boundary, independently of the
-    // width of the unselected arm. The length field counts compact bits.
+    // SHA-256 padding starts immediately after the last compact bit.
+    // The length field excludes padding and the unselected arm.
     bytes[len / 8] |= 0x80 >> (len % 8);
     bytes.resize((bytes.len() + 8).next_multiple_of(64) - 8, 0);
     bytes.extend_from_slice(&(len as u64).to_be_bytes());
@@ -75,9 +71,10 @@ fn compact_value(value: &Value) -> [u8; 32] {
 // Const constructors expose the core IVs in the public byte representation.
 const fn iv(words: [u32; 8]) -> [u8; 32] {
     let mut bytes = [0; 32];
+    let (chunks, _) = bytes.as_chunks_mut::<4>();
     let mut i = 0;
-    while i < 32 {
-        bytes[i] = words[i / 4].to_be_bytes()[i % 4];
+    while i < words.len() {
+        chunks[i] = words[i].to_be_bytes();
         i += 1;
     }
     bytes
@@ -85,54 +82,68 @@ const fn iv(words: [u32; 8]) -> [u8; 32] {
 
 macro_rules! impl_mr_type {
     {
-        $(#[$($struct_attr:tt)*])*
+        $(#[$attr:meta])*
         pub struct $wrapper:ident([u8; 32]) $(from [$($from:ty),*])?;
     } => {
-        $(#[$($struct_attr)*])*
+        $(#[$attr])*
         #[derive(Copy, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
         pub struct $wrapper([u8; 32]);
 
         impl AsRef<[u8]> for $wrapper {
             fn as_ref(&self) -> &[u8] { &self.0 }
         }
+
         impl std::fmt::Debug for $wrapper {
             fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
                 std::fmt::Display::fmt(&hex::DisplayHex::as_hex(self.as_ref()), f)
             }
         }
         impl_fmt_delegate!(Display => Debug for $wrapper);
+
         impl std::str::FromStr for $wrapper {
             type Err = hex::error::DecodeFixedLengthBytesError;
+
             fn from_str(s: &str) -> Result<Self, Self::Err> {
                 hex::decode_to_array(s).map($wrapper)
             }
         }
+
         impl $wrapper {
             /// Converts the given byte array into a Merkle root.
             pub const fn from_byte_array(data: [u8; 32]) -> Self { Self(data) }
+
             /// Converts the Merkle root into a byte array.
             pub const fn to_byte_array(self) -> [u8; 32] { self.0 }
+
             /// Borrows the Merkle root as a byte array.
             pub const fn as_byte_array(&self) -> &[u8; 32] { &self.0 }
         }
+
         $($(impl From<$from> for $wrapper {
             fn from(v: $from) -> Self { Self(v.to_byte_array()) }
         })*)?
+
         impl_serde_string!($wrapper);
     };
 }
 use impl_mr_type;
 
 macro_rules! impl_mr_ops {
-    (iv: $($f:ident => $c:ident),*) => {
-        $(pub const fn $f() -> Self { Self(super::iv(simplicity_core::merkle::$c)) })*
-    };
-    (un: $($f:ident => $r:ident),*) => {
-        $(pub fn $f(child: Self) -> Self { Self(simplicity_core::merkle::$r(&child.0)) })*
-    };
-    (bin: $($f:ident => $r:ident),*) => {
-        $(pub fn $f(left: Self, right: Self) -> Self { Self(simplicity_core::merkle::$r(&left.0, &right.0)) })*
-    };
+    (iv: $($name:ident => $iv:ident),*) => {$(
+        pub const fn $name() -> Self {
+            Self(super::iv(simplicity_core::merkle::$iv))
+        }
+    )*};
+    (un: $($name:ident => $hash:ident),*) => {$(
+        pub fn $name(child: Self) -> Self {
+            Self(simplicity_core::merkle::$hash(&child.0))
+        }
+    )*};
+    (bin: $($name:ident => $hash:ident),*) => {$(
+        pub fn $name(left: Self, right: Self) -> Self {
+            Self(simplicity_core::merkle::$hash(&left.0, &right.0))
+        }
+    )*};
 }
 use impl_mr_ops;
 
@@ -142,10 +153,12 @@ macro_rules! impl_cmr_common {
             super::impl_mr_ops!(iv: iden => CMR_IDEN_IV, unit => CMR_UNIT_IV);
             super::impl_mr_ops!(un: injl => cmr_injl, injr => cmr_injr, take => cmr_take, drop => cmr_drop);
             super::impl_mr_ops!(bin: comp => cmr_comp, case => cmr_case, pair => cmr_pair);
+
             pub fn fail(entropy: super::FailEntropy) -> Self {
                 let (a, b) = entropy.halves();
                 Self(simplicity_core::merkle::cmr_fail(a, b))
             }
+
             pub fn jet(jet: &dyn crate::jet::Jet) -> Self {
                 jet.cmr().into()
             }

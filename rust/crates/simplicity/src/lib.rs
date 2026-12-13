@@ -2,10 +2,9 @@
 
 //! Safe Rust API for building, encoding, pruning, and executing Simplicity programs.
 //!
-//! This crate adapts the CC0 Rust API of `rust-simplicity` 0.10.0
-//! (`2ed747435aae3702167828fd6d4f109751b44cf2`) onto the Lean-verified `simplicity-core`
-//! engine. High-level adapters, policies, and the tail-call spend evaluator sit outside
-//! the Lean proofs. Use the network environment's `verify_spend` for consensus checks.
+//! This crate adapts the CC0 API of `rust-simplicity` 0.10.0 (`2ed747435aae3702167828fd6d4f109751b44cf2`) to the Lean-verified `simplicity-core` engine.
+//! The Lean proofs do not cover the high-level adapters, policies or tail-call spend evaluator.
+//! Use the network environment's `verify_spend` for consensus checks.
 //!
 //! # Nodes
 //!
@@ -13,24 +12,17 @@
 //! * [`CommitNode`] represents a complete program whose witness and disconnect nodes are unpopulated.
 //! * [`RedeemNode`] represents a pruned, canonically encoded program embedded on-chain.
 //!
-//! # Quick Start
+//! # Build and encode a unit program
 //!
 //! ```rust
-//! use simplicity::node::CoreConstructible;
-//! use simplicity::types::Context;
-//! use simplicity::ConstructNode;
+//! use simplicity::{ConstructNode, node::CoreConstructible, types::Context, write_to_vec};
 //! use std::sync::Arc;
 //!
-//! // Create a trivial Simplicity program
 //! let program = Context::with_context(|ctx| {
-//!     let construct = Arc::<ConstructNode>::unit(&ctx);
-//!     construct.finalize_types().unwrap()
+//!     Arc::<ConstructNode>::unit(&ctx).finalize_types().unwrap()
 //! });
-//!
-//! // Encode the program to bytes
-//! let encoded: Vec<u8> = simplicity::write_to_vec(|w| {
-//!     program.encode_without_witness(w)
-//! });
+//! let encoded = write_to_vec(|writer| program.encode_without_witness(writer));
+//! assert!(!encoded.is_empty());
 //! ```
 
 #![forbid(unsafe_code)]
@@ -51,16 +43,11 @@ pub extern crate elements;
 #[cfg(feature = "serde")]
 pub extern crate serde;
 
-/// Re-export of base64 crate
 #[cfg(feature = "base64")]
 pub use bitcoin::base64;
-/// Re-export of byteorder crate
 pub extern crate byteorder;
-/// Re-export of ghost_cell crate
 pub extern crate ghost_cell;
-/// Re-export of hashes crate
 pub extern crate hashes;
-/// Re-export of hex crate
 pub extern crate hex;
 
 #[macro_use]
@@ -106,7 +93,7 @@ pub use crate::value::{Value, ValueRef, Word};
 
 use std::fmt;
 
-/// Return the version of Simplicity leaves inside a tap tree.
+/// Return the tapleaf version for Simplicity programs.
 #[cfg(feature = "elements")]
 pub fn leaf_version() -> elements::taproot::LeafVersion {
     elements::taproot::LeafVersion::from_u8(0xbe).expect("constant leaf version")
@@ -139,49 +126,49 @@ define_error! {
 }
 
 define_error! {
-    /// Error decoding a program from the bit encoding.
+    /// A program could not be decoded from its bits.
     pub enum DecodeError {
-        /// Decoder error
+        /// The decoder rejected the bitstream.
         Decode(decode::Error),
-        /// Type-checking error
+        /// Type checking failed.
         Type(types::Error),
         ;
-        /// A disconnect node was *not* populated at redeem time
+        /// A disconnect node lacked its right child at redemption.
         DisconnectRedeemTime = "disconnect node had one child (redeem time); must have two",
     }
 }
 
 define_error! {
-    /// Error parsing a program or witness (decoding it from a string encoding).
+    /// A program or witness could not be parsed from a string.
     pub enum ParseError {
-        /// Bit-encoding error.
+        /// The decoded bytes contain an invalid program.
         Decode(DecodeError),
-        /// Base64 decoding error
+        /// The string contains invalid Base64.
         #[cfg(feature = "base64")]
         Base64(base64::DecodeError),
-        /// Hex decoding error
+        /// The string contains invalid hexadecimal data.
         Hex(hex::error::DecodeVariableLengthBytesError),
     }
 }
 
 define_error! {
-    /// Error finalizing a program (i.e. typechecking and pruning).
+    /// Type checking or pruning failed during finalization.
     pub enum FinalizeError {
-        /// Execution error
+        /// Execution failed.
         Execution(bit_machine::ExecutionError),
-        /// Type-checking error
+        /// Type checking failed.
         Type(types::Error),
         ;
-        /// A disconnect node was *not* populated at redeem time
+        /// A disconnect node lacked its right child at redemption.
         DisconnectRedeemTime = "disconnect node had one child (redeem time); must have two",
     }
 }
 
-/// Error type for simplicity
+/// An error resolving a Simplicity jet.
 #[non_exhaustive]
 #[derive(Debug)]
 pub enum Error {
-    /// Tried to parse a jet but the name wasn't recognized
+    /// The jet name is unknown.
     InvalidJetName(String),
 }
 

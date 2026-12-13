@@ -16,6 +16,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
+type Root = [u8; 32];
+type Powers = [Root; 32];
+
 const CORE_SINGLETONS: &str = "\
 bip_0340_verify check_sig_verify decompress div_mod_128_64 eq_256 fe_add fe_invert fe_is_odd \
 fe_is_zero fe_multiply fe_multiply_beta fe_negate fe_normalize fe_square fe_square_root \
@@ -69,36 +72,31 @@ output_range_proof output_range_proofs_hash output_surjection_proof \
 output_surjection_proofs_hash reissuance_blinding reissuance_entropy total_fee";
 
 fn core_names() -> Vec<String> {
+    const WIDTHS: &[u32] = &[1, 8, 16, 32, 64];
+
     let mut names: Vec<String> = CORE_SINGLETONS
         .split_whitespace()
         .map(str::to_owned)
         .collect();
-    for (ops, widths) in [
-        (CORE_W1, &[1, 8, 16, 32, 64][..]),
-        (CORE_W8, &[8, 16, 32, 64][..]),
-    ] {
-        for p in ops.split_whitespace() {
-            names.extend(widths.iter().map(|w| format!("{p}_{w}")));
+    for (ops, widths) in [(CORE_W1, WIDTHS), (CORE_W8, &WIDTHS[1..])] {
+        for op in ops.split_whitespace() {
+            names.extend(widths.iter().map(|width| format!("{op}_{width}")));
         }
     }
-    for p in CORE_WIDEN.split_whitespace() {
-        for a in [1, 8, 16, 32] {
-            if p == "right_extend" && a == 1 {
+    for op in CORE_WIDEN.split_whitespace() {
+        for (i, &from) in WIDTHS.iter().enumerate() {
+            if op == "right_extend" && from == 1 {
                 continue;
             }
-            for b in [8, 16, 32, 64] {
-                if a < b {
-                    names.push(format!("{p}_{a}_{b}"));
-                }
+            for to in &WIDTHS[i + 1..] {
+                names.push(format!("{op}_{from}_{to}"));
             }
         }
     }
-    for p in CORE_NARROW.split_whitespace() {
-        for a in [8, 16, 32, 64] {
-            for b in [1, 2, 4, 8, 16, 32] {
-                if b < a {
-                    names.push(format!("{p}_{a}_{b}"));
-                }
+    for op in CORE_NARROW.split_whitespace() {
+        for &from in &WIDTHS[1..] {
+            for to in [1, 2, 4, 8, 16, 32].into_iter().take_while(|&to| to < from) {
+                names.push(format!("{op}_{from}_{to}"));
             }
         }
     }
@@ -126,24 +124,24 @@ fn to_pascal(s: &str) -> String {
     out
 }
 
-fn fmt_ty(idx: u32, tys: &[TyEntry], tmrs: &[[u8; 32]], powers: &[[u8; 32]; 32], out: &mut String) {
-    let e = tys[idx as usize];
-    if e.tag == TY_UNIT {
-        out.push('1');
-        return;
-    }
-    for (k, ch) in [(0, '2'), (5, 'i'), (6, 'l'), (8, 'h')] {
-        if tmrs[idx as usize] == powers[k] {
-            out.push(ch);
-            return;
+fn fmt_ty(idx: u32, tys: &[TyEntry], tmrs: &[Root], powers: &Powers, out: &mut String) {
+    let entry = tys[idx as usize];
+    let root = tmrs[idx as usize];
+    match entry.tag {
+        TY_UNIT => out.push('1'),
+        _ if root == powers[0] => out.push('2'),
+        _ if root == powers[5] => out.push('i'),
+        _ if root == powers[6] => out.push('l'),
+        _ if root == powers[8] => out.push('h'),
+        tag => {
+            out.push(if tag == TY_SUM { '+' } else { '*' });
+            fmt_ty(entry.left, tys, tmrs, powers, out);
+            fmt_ty(entry.right, tys, tmrs, powers, out);
         }
     }
-    out.push(if e.tag == TY_SUM { '+' } else { '*' });
-    fmt_ty(e.left, tys, tmrs, powers, out);
-    fmt_ty(e.right, tys, tmrs, powers, out);
 }
 
-fn infer_arrow(profile: Profile, id: u32, powers: &[[u8; 32]; 32]) -> (String, String) {
+fn infer_arrow(profile: Profile, id: u32, powers: &Powers) -> (String, String) {
     const V: usize = PREDEFINED as usize + 6;
     let (mut vars, mut work, mut tree) = ([EMPTY_VAR; V], [0u32; 2 * V + 2], [EMPTY_BRANCH; V]);
     let (mut tys, mut tmrs) = ([ty_unit_entry(); V + 1], [[0u8; 32]; V + 1]);
@@ -156,29 +154,30 @@ fn infer_arrow(profile: Profile, id: u32, powers: &[[u8; 32]; 32]) -> (String, S
         profile, &wire, 1, &mut vars, &mut work, &mut tree, &mut tys, &mut tmrs,
     )
     .expect("catalog jet type inference");
-    let (s, t) = infer::arrow(&vars, 0).expect("jet arrow");
-    let (mut src, mut tgt) = (String::new(), String::new());
-    fmt_ty(s, &tys, &tmrs, powers, &mut src);
-    fmt_ty(t, &tys, &tmrs, powers, &mut tgt);
-    (src, tgt)
+    let (source, target) = infer::arrow(&vars, 0).expect("jet arrow");
+    let render = |index| {
+        let mut out = String::new();
+        fmt_ty(index, &tys, &tmrs, powers, &mut out);
+        out
+    };
+    (render(source), render(target))
 }
 
 fn list(it: impl IntoIterator<Item = String>) -> String {
     it.into_iter().collect::<Vec<_>>().join(",")
 }
 
-fn write_family(
+fn write_family<'a>(
     dir: &Path,
     enum_name: &str,
     profile: Profile,
-    names: &[String],
-    powers: &[[u8; 32]; 32],
+    names: impl Iterator<Item = &'a str>,
+    powers: &Powers,
 ) -> io::Result<()> {
     let lower = enum_name.to_ascii_lowercase();
     let count = format!("{}_JET_COUNT", enum_name.to_ascii_uppercase());
-    let mut rows: Vec<(String, &str)> = names.iter().map(|s| (to_pascal(s), s.as_str())).collect();
+    let mut rows: Vec<_> = names.map(|s| (to_pascal(s), s)).collect();
     rows.sort_by(|a, b| a.0.cmp(&b.0));
-    let variants = list(rows.iter().map(|(v, _)| v.clone()));
     let all = list(rows.iter().map(|(v, _)| format!("Self::{v}")));
     let ids = list(
         rows.iter()
@@ -189,6 +188,7 @@ fn write_family(
         let (s, t) = infer_arrow(profile, id, powers);
         format!("(b{s:?},b{t:?})")
     }));
+    let variants = list(rows.into_iter().map(|(variant, _)| variant));
     let mut out = File::create(dir.join(format!("{lower}_jets.rs")))?;
     writeln!(
         out,
@@ -213,7 +213,7 @@ fn main() -> io::Result<()> {
         buffers[i] = tmr_prod(&tmr_sum(&unit, &powers[i + 3]), &buffers[i - 1]);
     }
     let ctx8 = tmr_prod(&buffers[5], &tmr_prod(&powers[6], &powers[8]));
-    let fmt_roots = |rs: &[[u8; 32]]| list(rs.iter().map(|r| format!("Tmr({r:?})")));
+    let fmt_roots = |rs: &[Root]| list(rs.iter().map(|r| format!("Tmr({r:?})")));
     let mut out = File::create(dir.join("type_roots.rs"))?;
     writeln!(
         out,
@@ -223,17 +223,17 @@ fn main() -> io::Result<()> {
     )?;
 
     let core = core_names();
-    for (name, prof, extra) in [
-        ("Core", Profile::Core(false), None),
-        ("Bitcoin", Profile::Bitcoin, Some(BITCOIN_ONLY)),
-        ("Elements", Profile::Elements, Some(ELEMENTS_ONLY)),
+    for (name, profile, common, extra) in [
+        ("Core", Profile::Core(false), "", ""),
+        ("Bitcoin", Profile::Bitcoin, COMMON_TX, BITCOIN_ONLY),
+        ("Elements", Profile::Elements, COMMON_TX, ELEMENTS_ONLY),
     ] {
-        let mut names = core.clone();
-        if let Some(ext) = extra {
-            names.extend(COMMON_TX.split_whitespace().map(str::to_owned));
-            names.extend(ext.split_whitespace().map(str::to_owned));
-        }
-        write_family(&dir, name, prof, &names, &powers)?;
+        let names = core
+            .iter()
+            .map(String::as_str)
+            .chain(common.split_whitespace())
+            .chain(extra.split_whitespace());
+        write_family(&dir, name, profile, names, &powers)?;
     }
     Ok(())
 }

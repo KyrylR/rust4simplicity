@@ -5,7 +5,7 @@
 //! A tail call consumes its read frame before the caller moves the next one.
 
 use super::*;
-use crate::node::Inner;
+use crate::{node::Inner, types::CompleteBound};
 use admission::{VISIT_EXEC, VISIT_LEFT, VISIT_RIGHT};
 use machine::Frame;
 
@@ -16,13 +16,14 @@ pub(super) struct Limits {
 }
 
 impl Limits {
-    pub fn for_program(p: &RedeemNode) -> Self {
-        let b = p.bounds();
+    pub fn for_program(program: &RedeemNode) -> Self {
+        let arrow = program.arrow();
+        let bounds = program.bounds();
+        let io = arrow.source.bit_width() + arrow.target.bit_width();
         Self {
-            cells: (p.arrow().source.bit_width() + p.arrow().target.bit_width() + b.extra_cells)
-                as u32,
-            frames: b.extra_frames + crate::analysis::IO_EXTRA_FRAMES,
-            cost: b.cost.0,
+            cells: (io + bounds.extra_cells) as u32,
+            frames: bounds.extra_frames + crate::analysis::IO_EXTRA_FRAMES,
+            cost: bounds.cost.0,
         }
     }
 }
@@ -33,49 +34,54 @@ fn clear(data: &mut [u8], mut start: u32, end: u32) -> Result<(), ExecutionError
         machine::set_bit(data, start, 0).map_err(|_| INVALID)?;
         start += 1;
     }
-    if start < end {
-        data.get_mut((start / 8) as usize..(end / 8) as usize)
-            .ok_or(INVALID)?
-            .fill(0);
-        for i in end & !7..end {
-            machine::set_bit(data, i, 0).map_err(|_| INVALID)?;
-        }
+    if start >= end {
+        return Ok(());
+    }
+    data.get_mut((start / 8) as usize..(end / 8) as usize)
+        .ok_or(INVALID)?
+        .fill(0);
+    for i in end & !7..end {
+        machine::set_bit(data, i, 0).map_err(|_| INVALID)?;
     }
     Ok(())
 }
 
-// Move toward lower addresses (possibly in place). Copy only live fields and
-// zero absent sum payloads. A wide absent arm takes no per-bit traversal.
+// Copy live fields toward lower addresses, possibly in place.
+// Clear absent sum payloads a byte at a time.
 pub(super) fn transfer(
     data: &mut [u8],
     src: u32,
     dst: u32,
-    ty: &Final,
+    root: &Final,
 ) -> Result<(), ExecutionError> {
-    // Descend through sums and left products directly. Only pending right
-    // siblings need a stack, so a chain of sums needs no allocation.
+    // Only pending right siblings need a stack, so a chain of sums needs no allocation.
     let mut pending = Vec::new();
-    let mut current = Some((0, ty));
-    while let Some((offset, ty)) = current {
-        let ty = ty.type_skip().map_or(ty, Arc::as_ref);
-        let (s, d) = (src + offset, dst + offset);
-        if !ty.has_padding() {
-            if s != d {
-                machine::copy_bits(data, s, d, ty.bit_width() as u32).map_err(|_| INVALID)?;
+    let mut current = Some((0, root));
+    while let Some((offset, field)) = current {
+        let ty = field.type_skip().map_or(field, Arc::as_ref);
+        let (from, to) = (src + offset, dst + offset);
+        current = match ty.bound() {
+            _ if !ty.has_padding() => {
+                if from != to {
+                    machine::copy_bits(data, from, to, ty.bit_width() as u32)
+                        .map_err(|_| INVALID)?;
+                }
+                pending.pop()
             }
-            current = pending.pop();
-        } else if let Some((left, right)) = ty.as_product() {
-            pending.push((offset + left.bit_width() as u32, right.as_ref()));
-            current = Some((offset, left));
-        } else {
-            let (left, right) = ty.as_sum().ok_or(INVALID)?;
-            let tag = machine::get_bit(data, s).map_err(|_| INVALID)?;
-            machine::set_bit(data, d, tag).map_err(|_| INVALID)?;
-            let child = if tag == 0 { left } else { right };
-            let skip = (ty.bit_width() - child.bit_width()) as u32;
-            clear(data, d + 1, d + skip)?;
-            current = Some((offset + skip, child));
-        }
+            CompleteBound::Product(left, right) => {
+                pending.push((offset + left.bit_width() as u32, right.as_ref()));
+                Some((offset, left))
+            }
+            CompleteBound::Sum(left, right) => {
+                let tag = machine::get_bit(data, from).map_err(|_| INVALID)?;
+                machine::set_bit(data, to, tag).map_err(|_| INVALID)?;
+                let child = if tag == 0 { left } else { right };
+                let skip = (ty.bit_width() - child.bit_width()) as u32;
+                clear(data, to + 1, to + skip)?;
+                Some((offset + skip, child))
+            }
+            CompleteBound::Unit => return Err(INVALID),
+        };
     }
     Ok(())
 }
@@ -139,34 +145,47 @@ impl Frames {
         ty: &Final,
         observe: bool,
     ) -> Result<(), ExecutionError> {
-        let w = *self.write()?;
+        let write = *self.write()?;
+        let width = write.end.checked_sub(write.start).ok_or(INVALID)?;
         let start = self.read()?.end;
-        if w.cursor != w.end || start > w.start || ty.bit_width() != (w.end - w.start) as usize {
+        if write.cursor != write.end || start > write.start || ty.bit_width() != width as usize {
             return Err(INVALID);
         }
-        // Only observers can see absent payloads. Execution skips them.
+        // Only observers can see absent payloads.
         if observe {
-            transfer(data, w.start, start, ty)?;
-        } else if w.start != start {
-            machine::copy_bits(data, w.start, start, w.end - w.start).map_err(|_| INVALID)?;
+            transfer(data, write.start, start, ty)?;
+        } else if write.start != start {
+            machine::copy_bits(data, write.start, start, width).map_err(|_| INVALID)?;
         }
         self.read += 1;
         self.write += 1;
-        *self.read()? = frame(start, w.end - w.start);
+        *self.read()? = frame(start, width);
         Ok(())
     }
 
     fn copy(&mut self, data: &mut [u8], n: u32) -> Result<(), ExecutionError> {
-        let mut r = *self.read()?;
-        let w = self.write()?;
-        let (src, dst) = (r.cursor, w.cursor);
-        advance(&mut r, n)?;
-        advance(w, n)?;
+        let mut read = *self.read()?;
+        let write = self.write()?;
+        let (src, dst) = (read.cursor, write.cursor);
+        advance(&mut read, n)?;
+        advance(write, n)?;
         machine::copy_bits(data, src, dst, n).map_err(|_| INVALID)
     }
 
+    fn write_bits(
+        &mut self,
+        data: &mut [u8],
+        bits: &[u8],
+        offset: u32,
+        width: u32,
+    ) -> Result<(), ExecutionError> {
+        let write = self.write()?;
+        machine::copy_from_buf(data, write.cursor, bits, offset, width).map_err(|_| INVALID)?;
+        advance(write, width)
+    }
+
     // Prepend the right CMR to the input and reserve the left output.
-    // Its prefix goes directly to the caller, the rest feeds the right child.
+    // The caller takes the prefix of the left output and the right child takes the rest.
     fn disconnect(
         &mut self,
         data: &mut [u8],
@@ -197,18 +216,18 @@ impl Frames {
 
 // Return the input shift, child index and branch flag before changing any frame.
 fn select_child(
-    ip: &RedeemNode,
+    node: &RedeemNode,
     row: &simplicity_core::node::Node,
     data: &[u8],
     cursor: u32,
 ) -> Result<(u32, u32, u8), ExecutionError> {
-    let (first, _) = ip.arrow().source.as_product().ok_or(INVALID)?;
-    if matches!(ip.inner(), Inner::Drop(_)) {
+    let (first, _) = node.arrow().source.as_product().ok_or(INVALID)?;
+    if matches!(node.inner(), Inner::Drop(_)) {
         return Ok((first.bit_width() as u32, row.left, 0));
     }
     let (a, b) = first.as_sum().ok_or(INVALID)?;
     let right = machine::get_bit(data, cursor).map_err(|_| INVALID)? != 0;
-    match (ip.inner(), right) {
+    match (node.inner(), right) {
         (Inner::AssertL(_, cmr), true) | (Inner::AssertR(cmr, _), false) => {
             Err(ExecutionError::ReachedPrunedBranch(*cmr))
         }
@@ -218,7 +237,7 @@ fn select_child(
 }
 
 enum Step {
-    /// Evaluate a node. A tail call owns the current read frame.
+    /// A tail call owns the current read frame.
     Call(u32, bool),
     /// Move the left output, copy its prefix and tail-call the right child.
     Move(u32, u32, u32),
@@ -235,18 +254,20 @@ impl BitMachine {
         limits: Limits,
     ) -> Result<Value, ExecutionError> {
         use Step::*;
-        let node = |i: u32| arena.source.get(i as usize).copied().ok_or(INVALID);
+        let node_at = |i: u32| arena.source.get(i as usize).copied().ok_or(INVALID);
         let root = arena.source.len().checked_sub(1).ok_or(INVALID)? as u32;
-        let target = &node(root)?.arrow().target;
-        let width = target.bit_width() as u32;
-        let start = limits.cells.checked_sub(width).ok_or(INVALID)?;
-        let input = frame(0, self.input_width);
-        let mut frames = Frames::new(limits.frames, input, frame(start, width))?;
+        let target = &node_at(root)?.arrow().target;
+        let output_width = target.bit_width() as u32;
+        let output_start = limits.cells.checked_sub(output_width).ok_or(INVALID)?;
+        let input_frame = frame(0, self.input_width);
+        let output_frame = frame(output_start, output_width);
+        let mut frames = Frames::new(limits.frames, input_frame, output_frame)?;
         self.data.resize((limits.cells as usize).div_ceil(8), 0);
         let data = &mut self.data;
 
-        // Each charged node schedules at most one continuation. A fail leaf
-        // costs zero and terminates the run. Active calls form a path in the DAG.
+        // Each charged node schedules at most one continuation.
+        // A fail leaf costs zero and terminates the run.
+        // Active calls form a path in the DAG.
         let calls = limits.cost / simplicity_core::analysis::COST_OVERHEAD + 1;
         let observe = tracker.needs_frames();
         let mut remaining = 2 * calls;
@@ -263,53 +284,53 @@ impl BitMachine {
                     continue;
                 }
                 Move(left, right, prefix) => {
-                    frames.move_frame(data, &node(left)?.arrow().target, observe)?;
+                    frames.move_frame(data, &node_at(left)?.arrow().target, observe)?;
                     frames.copy(data, prefix)?;
                     advance(frames.read()?, prefix)?;
                     (right, true)
                 }
             };
 
-            let ip = node(i)?;
+            let node = node_at(i)?;
+            let inner = node.inner();
             let row = arena.nodes.get(i as usize).ok_or(INVALID)?;
-            let (l, r) = (row.left, row.right);
             let (input, output) = (*frames.read()?, *frames.write()?);
-            let ty = ip.arrow();
-            if ty.source.bit_width() > (input.end - input.cursor) as usize
-                || ty.target.bit_width() > (output.end - output.cursor) as usize
+            let arrow = node.arrow();
+            if arrow.source.bit_width() > (input.end - input.cursor) as usize
+                || arrow.target.bit_width() > (output.end - output.cursor) as usize
             {
                 return Err(INVALID);
             }
-            let width = ty.target.bit_width() as u32;
+            let width = arrow.target.bit_width() as u32;
 
             let mut flags = VISIT_EXEC;
-            let mut result = Ok(());
-            match ip.inner() {
+            let mut jet_result = Ok(());
+            match inner {
                 Inner::Unit => {}
                 Inner::Iden => frames.copy(data, width)?,
                 Inner::InjL(_) | Inner::InjR(_) => {
-                    let right = matches!(ip.inner(), Inner::InjR(_));
-                    let (a, b) = ty.target.as_sum().ok_or(INVALID)?;
+                    let right = matches!(inner, Inner::InjR(_));
+                    let (a, b) = arrow.target.as_sum().ok_or(INVALID)?;
                     let pad = if right { a.pad_right(b) } else { a.pad_left(b) };
                     machine::set_bit(data, output.cursor, right.into()).map_err(|_| INVALID)?;
                     advance(frames.write()?, 1 + pad as u32)?;
-                    stack.push(Call(l, tail));
+                    stack.push(Call(row.left, tail));
                 }
-                Inner::Pair(..) => stack.extend([Call(r, tail), Call(l, false)]),
+                Inner::Pair(..) => stack.extend([Call(row.right, tail), Call(row.left, false)]),
                 Inner::Comp(left, _) => {
                     frames.push(left.arrow().target.bit_width() as u32)?;
-                    stack.extend([Move(l, r, 0), Call(l, tail)]);
+                    stack.extend([Move(row.left, row.right, 0), Call(row.left, tail)]);
                 }
                 Inner::Disconnect(left, right) => {
-                    // Preserve the pre-move visit even if needs_frames changed since dispatch.
-                    // Moving the augmented frame can overwrite the original input.
-                    tracker.visit_node(ip, frame_iter(data, input), NodeOutput::NonTerminal);
+                    // Moving the augmented frame may overwrite the input.
+                    // Always deliver this visit here, even if the tracker changed its frame preference.
+                    tracker.visit_node(node, frame_iter(data, input), NodeOutput::NonTerminal);
                     let prefix = frames.disconnect(data, left, right, tail, observe)?;
-                    stack.extend([Move(l, r, prefix), Call(l, true)]);
+                    stack.extend([Move(row.left, row.right, prefix), Call(row.left, true)]);
                 }
-                Inner::Take(_) => stack.push(Call(l, tail)),
+                Inner::Take(_) => stack.push(Call(row.left, tail)),
                 Inner::Drop(_) | Inner::Case(..) | Inner::AssertL(..) | Inner::AssertR(..) => {
-                    let (skip, child, branch) = select_child(ip, row, data, input.cursor)?;
+                    let (skip, child, branch) = select_child(node, row, data, input.cursor)?;
                     flags |= branch;
                     advance(frames.read()?, skip)?;
                     if !tail {
@@ -317,18 +338,11 @@ impl BitMachine {
                     }
                     stack.push(Call(child, tail));
                 }
-                Inner::Witness(_) | Inner::Word(_) => {
-                    let bits = match ip.inner() {
-                        Inner::Word(_) => &arena.words,
-                        _ if width == r => &arena.bits,
-                        _ => return Err(INVALID),
-                    };
-                    machine::copy_from_buf(data, output.cursor, bits, l, width)
-                        .map_err(|_| INVALID)?;
-                    advance(frames.write()?, width)?;
-                }
+                Inner::Word(_) => frames.write_bits(data, &arena.words, row.left, width)?,
+                Inner::Witness(_) if width != row.right => return Err(INVALID),
+                Inner::Witness(_) => frames.write_bits(data, &arena.bits, row.left, width)?,
                 Inner::Jet(_) => {
-                    result = run
+                    jet_result = run
                         .exec(row.aux0, data, input.cursor, output.cursor)
                         .map(|_| ());
                     advance(frames.write()?, width)?;
@@ -339,24 +353,26 @@ impl BitMachine {
             if let Some(slot) = mask.get_mut(i as usize) {
                 *slot |= flags;
             }
-            let terminal = matches!(
-                ip.inner(),
-                Inner::Unit | Inner::Iden | Inner::Witness(_) | Inner::Jet(_)
-            );
-            if observe && !matches!(ip.inner(), Inner::Disconnect(..)) {
-                let out = if result.is_err() {
-                    NodeOutput::JetFailed
-                } else if terminal {
-                    transfer(data, output.cursor, output.cursor, &ty.target)?;
-                    NodeOutput::Success(frame_iter(data, output))
-                } else {
-                    NodeOutput::NonTerminal
+            let reports_output = match inner {
+                // Disconnect already reported its input before the move.
+                Inner::Disconnect(..) => continue,
+                Inner::Unit | Inner::Iden | Inner::Witness(_) | Inner::Jet(_) => true,
+                _ => false,
+            };
+            if observe {
+                let out = match &jet_result {
+                    Err(_) => NodeOutput::JetFailed,
+                    Ok(()) if reports_output => {
+                        transfer(data, output.cursor, output.cursor, &arrow.target)?;
+                        NodeOutput::Success(frame_iter(data, output))
+                    }
+                    Ok(()) => NodeOutput::NonTerminal,
                 };
-                tracker.visit_node(ip, frame_iter(data, input), out);
+                tracker.visit_node(node, frame_iter(data, input), out);
             }
-            result?;
-            // Words consume a tail frame but report NonTerminal to observers.
-            if tail && (terminal || matches!(ip.inner(), Inner::Word(_))) {
+            jet_result?;
+            // A word consumes its input like other leaves but reports NonTerminal.
+            if tail && (reports_output || matches!(inner, Inner::Word(_))) {
                 frames.pop()?;
             }
         }
@@ -366,6 +382,6 @@ impl BitMachine {
         {
             return Err(INVALID);
         }
-        self.output(start, target)
+        self.output(output_start, target)
     }
 }

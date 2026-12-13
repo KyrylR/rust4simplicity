@@ -1,67 +1,49 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use crate::jet::Jet;
-use crate::merkle::compact_value;
-use crate::types::{Final, FinalArrow};
-use crate::value::Word;
-use crate::{Cmr, Tmr, Value};
+use super::{FailEntropy, compact_value, impl_mr_type};
+use crate::{
+    Cmr, Tmr, Value, Word,
+    jet::Jet,
+    types::{Final, FinalArrow},
+};
 use simplicity_core::merkle as roots;
 
-use super::{FailEntropy, impl_mr_type};
-
 impl_mr_type! {
-    /// Annotated Merkle root
+    /// The annotated Merkle root identifies the typed program at redemption.
     ///
-    /// A Merkle root that commits to a node's combinator, its source and target type,
-    /// its witness data (if present), and recursively its children.
-    ///
-    /// Uniquely identifies a program's structure in terms of types at redemption time.
+    /// Each node commits to its combinator, source and target types, witness data and child roots.
     pub struct Amr([u8; 32]) from [Cmr, Tmr];
 }
-
-type Hash4 = fn(&[u8; 32], &[u8; 32], &[u8; 32], &[u8; 32]) -> [u8; 32];
-type Hash6 = fn(&[u8; 32], &[u8; 32], &[u8; 32], &[u8; 32], &[u8; 32], &[u8; 32]) -> [u8; 32];
 
 fn tmr(ty: &Final) -> [u8; 32] {
     ty.tmr().to_byte_array()
 }
 
-fn unary_sum(ty: &FinalArrow, child: Amr, f: Hash4) -> Amr {
-    let (b, c) = ty.target.as_sum().unwrap();
-    Amr(f(&tmr(&ty.source), &tmr(b), &tmr(c), &child.0))
-}
-
-fn unary_prod(ty: &FinalArrow, child: Amr, f: Hash4) -> Amr {
-    let (a, b) = ty.source.as_product().unwrap();
-    Amr(f(&tmr(a), &tmr(b), &tmr(&ty.target), &child.0))
-}
-
-fn case_like(ty: &FinalArrow, left: Amr, right: Amr, f: Hash6) -> Amr {
-    let (sum, c) = ty.source.as_product().unwrap();
-    let (a, b) = sum.as_sum().unwrap();
-    Amr(f(
-        &tmr(a),
-        &tmr(b),
-        &tmr(c),
-        &tmr(&ty.target),
-        &left.0,
-        &right.0,
-    ))
-}
-
 macro_rules! amr_ops {
-    (ty: $($f:ident => $r:ident),*) => {
-        $(pub fn $f(ty: &FinalArrow) -> Self { Self(roots::$r(&tmr(&ty.source))) })*
-    };
-    (sum: $($f:ident => $r:ident),*) => {
-        $(pub fn $f(ty: &FinalArrow, child: Self) -> Self { unary_sum(ty, child, roots::$r) })*
-    };
-    (prod: $($f:ident => $r:ident),*) => {
-        $(pub fn $f(ty: &FinalArrow, child: Self) -> Self { unary_prod(ty, child, roots::$r) })*
-    };
-    (case: $($f:ident => $r:ident),*) => {
-        $(pub fn $f(ty: &FinalArrow, left: Self, right: Self) -> Self { case_like(ty, left, right, roots::$r) })*
-    };
+    (ty: $($name:ident => $hash:ident),*) => {$(
+        pub fn $name(ty: &FinalArrow) -> Self {
+            Self(roots::$hash(&tmr(&ty.source)))
+        }
+    )*};
+    (sum: $($name:ident => $hash:ident),*) => {$(
+        pub fn $name(ty: &FinalArrow, child: Self) -> Self {
+            let (b, c) = ty.target.as_sum().expect("injection target is a sum");
+            Self(roots::$hash(&tmr(&ty.source), &tmr(b), &tmr(c), &child.0))
+        }
+    )*};
+    (prod: $($name:ident => $hash:ident),*) => {$(
+        pub fn $name(ty: &FinalArrow, child: Self) -> Self {
+            let (a, b) = ty.source.as_product().expect("projection source is a product");
+            Self(roots::$hash(&tmr(a), &tmr(b), &tmr(&ty.target), &child.0))
+        }
+    )*};
+    (case: $($name:ident => $hash:ident),*) => {$(
+        pub fn $name(ty: &FinalArrow, left: Self, right: Self) -> Self {
+            let (sum, c) = ty.source.as_product().expect("case source is a product");
+            let (a, b) = sum.as_sum().expect("case selector is a sum");
+            Self(roots::$hash(&tmr(a), &tmr(b), &tmr(c), &tmr(&ty.target), &left.0, &right.0))
+        }
+    )*};
 }
 
 impl Amr {
@@ -97,7 +79,10 @@ impl Amr {
     }
 
     pub fn disconnect(ty: &FinalArrow, right_arrow: &FinalArrow, left: Amr, right: Amr) -> Self {
-        let (b, d) = ty.target.as_product().unwrap();
+        let (b, d) = ty
+            .target
+            .as_product()
+            .expect("disconnect target is a product");
         Self(roots::amr_disconnect(
             &tmr(&ty.source),
             &tmr(b),
@@ -130,7 +115,6 @@ impl Amr {
     }
 }
 
-#[cfg(test)]
 #[test]
 fn fixed_amr_and_ivs() {
     use crate::{

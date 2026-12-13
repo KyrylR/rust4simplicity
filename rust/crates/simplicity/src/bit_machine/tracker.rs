@@ -1,42 +1,41 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! Bit Machine Tracker
+//! Observe frame contents or record the branches taken during execution.
 
+use super::FrameIter;
+use crate::{Ihr, RedeemNode, Value, node::Inner};
+use simplicity_core::admission::{VISIT_EXEC, VISIT_LEFT, VISIT_RIGHT};
 use std::collections::HashSet;
 
-use crate::node::Inner;
-use crate::{Ihr, RedeemNode, Value};
-
-/// Write frame of a terminal (childless) Simplicity program node.
+/// What the Bit Machine reports to an observer at a node.
 #[derive(Debug, Clone)]
 pub enum NodeOutput<'m> {
-    /// Non-terminal node, which has no output.
+    /// Branches and constant words expose no output frame.
     NonTerminal,
-    /// Node was a jet which failed, i.e. aborted the program.
+    /// A jet failed and aborted the program.
     JetFailed,
-    /// Node succeeded. This is its output frame.
-    Success(super::FrameIter<'m>),
+    /// The output frame of a successful identity, unit, witness or jet.
+    Success(FrameIter<'m>),
 }
 
-/// An object which can be used to introspect the execution of the Bit Machine.
+/// Observe a Bit Machine execution.
 ///
-/// Implement [`PruneTracker`] (or embed [`SetTracker`]) to pass recorded branches
-/// to [`RedeemNode::prune_with_tracker`].
+/// Implement [`PruneTracker`] or embed [`SetTracker`] to pass branch history to [`RedeemNode::prune_with_tracker`].
 pub trait ExecTracker {
-    /// Opt into the core visit mask when no per-node frame snapshots are needed.
+    /// Return false to request visit masks instead of per-node frame snapshots.
     #[doc(hidden)]
     fn needs_frames(&self) -> bool {
         true
     }
+
     #[doc(hidden)]
     fn visits(&mut self, _node: &RedeemNode, _mask: u8) {}
 
-    /// Called immediately after a node executes, before its children (pre-order).
-    ///
-    /// Receives the visited `node`, its read-frame `input`, and its [`NodeOutput`].
-    fn visit_node(&mut self, _node: &RedeemNode, _input: super::FrameIter, _output: NodeOutput) {}
+    /// Observe a node's input and output before visiting its children.
+    fn visit_node(&mut self, _node: &RedeemNode, _input: FrameIter, _output: NodeOutput) {}
 }
 
+/// Branch history used to prune a program after execution.
 pub trait PruneTracker: ExecTracker {
     /// Returns true if the left branch of the `Case` node with IHR `ihr` was taken.
     fn contains_left(&self, ihr: Ihr) -> bool;
@@ -58,7 +57,6 @@ impl ExecTracker for SetTracker {
     }
 
     fn visits(&mut self, node: &RedeemNode, mask: u8) {
-        use simplicity_core::admission::{VISIT_EXEC, VISIT_LEFT, VISIT_RIGHT};
         if mask & VISIT_EXEC == 0 {
             return;
         }
@@ -70,16 +68,13 @@ impl ExecTracker for SetTracker {
         }
     }
 
-    fn visit_node(&mut self, node: &RedeemNode, mut input: super::FrameIter, _output: NodeOutput) {
-        match (node.inner(), input.next()) {
-            (Inner::AssertL(..) | Inner::Case(..), Some(false)) => {
-                self.left.insert(node.ihr());
-            }
-            (Inner::AssertR(..) | Inner::Case(..), Some(true)) => {
-                self.right.insert(node.ihr());
-            }
-            _ => {}
-        }
+    fn visit_node(&mut self, node: &RedeemNode, mut input: FrameIter, _output: NodeOutput) {
+        let branch = match (node.inner(), input.next()) {
+            (Inner::AssertL(..) | Inner::Case(..), Some(false)) => VISIT_LEFT,
+            (Inner::AssertR(..) | Inner::Case(..), Some(true)) => VISIT_RIGHT,
+            _ => return,
+        };
+        self.visits(node, VISIT_EXEC | branch);
     }
 }
 
@@ -93,7 +88,7 @@ impl PruneTracker for SetTracker {
     }
 }
 
-/// Tracker that does not do anything (noop).
+/// Run without collecting visits or frames.
 #[derive(Copy, Clone, Debug)]
 pub struct NoTracker;
 
@@ -103,6 +98,7 @@ impl ExecTracker for NoTracker {
     }
 }
 
+/// Log execution and pruning decisions to standard error.
 #[derive(Clone, Debug, Default)]
 pub struct StderrTracker {
     exec_count: usize,
@@ -124,7 +120,7 @@ impl StderrTracker {
 }
 
 impl ExecTracker for StderrTracker {
-    fn visit_node(&mut self, node: &RedeemNode, input: super::FrameIter, output: NodeOutput) {
+    fn visit_node(&mut self, node: &RedeemNode, input: FrameIter, output: NodeOutput) {
         let input_val = Value::from_padded_bits(&mut input.clone(), &node.arrow().source)
             .expect("input from bit machine will always be well-formed");
         eprintln!(
@@ -134,11 +130,11 @@ impl ExecTracker for StderrTracker {
             node.arrow()
         );
         eprintln!("       input {input_val}");
-        match output.clone() {
+        match &output {
             NodeOutput::NonTerminal => {}
             NodeOutput::JetFailed => eprintln!("    JET FAILED"),
-            NodeOutput::Success(mut output) => {
-                let output_val = Value::from_padded_bits(&mut output, &node.arrow().target)
+            NodeOutput::Success(bits) => {
+                let output_val = Value::from_padded_bits(&mut bits.clone(), &node.arrow().target)
                     .expect("output from bit machine will always be well-formed");
                 eprintln!("       output {output_val}");
             }

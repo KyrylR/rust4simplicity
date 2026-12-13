@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! # Encoding
-//!
-//! Bitwise encoding for Simplicity programs, witnesses, values, hashes, and naturals.
+//! Encode Simplicity programs, witnesses, values, hashes and positive integers.
 
 use crate::dag::{Dag, DagLike, SharingTracker, record_id};
 use crate::node::{self, Inner};
-use crate::{BitWriter, Cmr, Value};
+use crate::{BitIter, BitWriter, Cmr, Value};
 
 use simplicity_core::codec::{self, Profile, WireNode};
 use std::collections::HashMap;
@@ -20,10 +18,10 @@ enum EncodeNode<'n, N: node::Marker> {
 
 impl<N: node::Marker> EncodeNode<'_, N> {
     fn key(&self) -> Option<EncodeId<N>> {
-        Some(match self {
-            Self::Node(n) => EncodeId::Node(n.sharing_id()?),
-            Self::Hidden(cmr) => EncodeId::Hidden(*cmr),
-        })
+        match self {
+            Self::Node(node) => node.sharing_id().map(EncodeId::Node),
+            Self::Hidden(cmr) => Some(EncodeId::Hidden(*cmr)),
+        }
     }
 }
 
@@ -45,7 +43,7 @@ enum EncodeId<N: node::Marker> {
     Hidden(Cmr),
 }
 
-/// Shares nodes by sharing ID, and hidden nodes by their CMR.
+/// Share visible nodes by sharing ID and hidden nodes by CMR.
 #[derive(Clone)]
 pub struct EncodeSharing<N: node::Marker> {
     map: HashMap<EncodeId<N>, usize>,
@@ -69,7 +67,7 @@ impl<N: node::Marker> SharingTracker<EncodeNode<'_, N>> for EncodeSharing<N> {
     }
 }
 
-/// Encode a Simplicity program to bits, without witness data. Returns the number of written bits.
+/// Encode the program without witnesses and return the number of bits written.
 pub fn encode_program<N: node::Marker>(
     program: &node::Node<N>,
     w: &mut BitWriter<&mut dyn io::Write>,
@@ -80,6 +78,7 @@ pub fn encode_program<N: node::Marker>(
 fn encode_wire(wire: &Wire, w: &mut BitWriter<&mut dyn io::Write>) -> io::Result<usize> {
     let profile = wire.profile.unwrap_or(Profile::Core(false));
     let mut bytes = vec![0; wire.data.len() + wire.hidden.len() * 32 + wire.rows.len() * 2 + 8];
+    let mut stack = vec![0; wire.rows.len()];
     let len = loop {
         match codec::encode_profile(
             &wire.rows,
@@ -87,7 +86,7 @@ fn encode_wire(wire: &Wire, w: &mut BitWriter<&mut dyn io::Write>) -> io::Result
             &wire.data,
             codec::Mode::Expression,
             profile,
-            &mut vec![0; wire.rows.len()],
+            &mut stack,
             &mut bytes,
         ) {
             Ok(len) => break len as usize,
@@ -99,7 +98,7 @@ fn encode_wire(wire: &Wire, w: &mut BitWriter<&mut dyn io::Write>) -> io::Result
         super::disconnects(&mut bytes, profile, Some(&wire.disconnects))
             .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "disconnect encoding"))?;
     }
-    for bit in crate::BitIter::from(bytes).take(len) {
+    for bit in BitIter::from(bytes).take(len) {
         w.write_bit(bit)?;
     }
     Ok(len)
@@ -146,8 +145,8 @@ impl Wire {
         Self::from_program_with(program, invalid_wire, |_, _, _| Ok(()))
     }
 
-    /// Traverse the program once in wire post-order, emitting each visible node
-    /// with its live child indices in exact [`crate::dag::MaxSharing`] order.
+    /// Visit the program once in wire post-order.
+    /// Report visible nodes and their live child indices in [`crate::dag::MaxSharing`] order.
     pub fn from_program_with<'a, N: node::Marker, E>(
         program: &'a node::Node<N>,
         invalid: impl Fn() -> E,
@@ -209,9 +208,9 @@ impl Wire {
             Inner::Witness(_) => codec::WITNESS,
             Inner::Jet(j) => {
                 let (family, id) = crate::jet::identify(j.as_ref()).map_err(|_| invalid())?;
-                if self.profile.is_some_and(|old| {
-                    std::mem::discriminant(&old) != std::mem::discriminant(&family)
-                }) {
+                if let Some(old) = self.profile
+                    && std::mem::discriminant(&old) != std::mem::discriminant(&family)
+                {
                     return Err(invalid());
                 }
                 self.profile = Some(family);
@@ -234,7 +233,7 @@ impl Wire {
     }
 }
 
-/// Encode witness data to bits. Returns the number of written bits.
+/// Encode the witnesses in order and return the number of bits written.
 pub fn encode_witness<'a, W: io::Write, I>(
     mut witness: I,
     w: &mut BitWriter<W>,
@@ -245,7 +244,7 @@ where
     witness.try_fold(0, |acc, v| Ok(acc + encode_value(v, w)?))
 }
 
-/// Encode a value to bits.
+/// Write the compact encoding of a value and return its bit length.
 pub fn encode_value<W: io::Write>(value: &Value, w: &mut BitWriter<W>) -> io::Result<usize> {
     let start = w.n_total_written();
     for bit in value.iter_compact() {
@@ -254,19 +253,20 @@ pub fn encode_value<W: io::Write>(value: &Value, w: &mut BitWriter<W>) -> io::Re
     Ok(w.n_total_written() - start)
 }
 
-/// Encode a hash to bits.
+/// Write a hash and return its bit length.
 pub fn encode_hash<W: io::Write>(h: &[u8], w: &mut BitWriter<W>) -> io::Result<usize> {
     io::Write::write_all(w, h)?;
     Ok(h.len() * 8)
 }
 
-/// Encode a positive integer to bits.
+/// Encode a positive integer and return its bit length.
 pub fn encode_natural<W: io::Write>(n: usize, w: &mut BitWriter<W>) -> io::Result<usize> {
     assert!(n > 0, "Zero cannot be encoded");
     if n > i32::MAX as usize {
         let width = n.ilog2() as usize;
         w.write_bit(true)?;
-        return Ok(1 + encode_natural(width, w)? + w.write_bits_be(n as u64, width)?);
+        let prefix = 1 + encode_natural(width, w)?;
+        return Ok(prefix + w.write_bits_be(n as u64, width)?);
     }
     let mut data = [0; 8];
     let mut cursor = codec::BitWriter::new(0);
@@ -277,16 +277,10 @@ pub fn encode_natural<W: io::Write>(n: usize, w: &mut BitWriter<W>) -> io::Resul
     )
 }
 
-#[cfg(test)]
 #[test]
 fn encode_decode_natural() {
     for n in 1..1000 {
         let sink = crate::write_to_vec(|w| encode_natural(n, w));
-        assert_eq!(
-            crate::BitIter::from(sink)
-                .read_natural::<usize>(None)
-                .unwrap(),
-            n
-        );
+        assert_eq!(BitIter::from(sink).read_natural::<usize>(None).unwrap(), n);
     }
 }

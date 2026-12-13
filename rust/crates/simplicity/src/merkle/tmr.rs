@@ -1,14 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 use super::{impl_mr_ops, impl_mr_type};
+use simplicity_core::merkle as roots;
 
 impl_mr_type! {
-    /// Type Merkle root
-    ///
-    /// A Merkle root that commits to a type's primitive (unit, sum, product)
-    /// and recursively its sub-types.
-    ///
-    /// Uniquely identifies a type.
+    /// The type Merkle root identifies a type by its tree of units, sums and products.
     pub struct Tmr([u8; 32]);
 }
 
@@ -19,13 +15,13 @@ impl Tmr {
     impl_mr_ops!(bin: sum => tmr_sum, product => tmr_prod);
 
     /// Compute a sum type root in a constant expression.
-    pub const fn sum_unoptimized(tmr1: Tmr, tmr2: Tmr) -> Tmr {
-        Self::combine(simplicity_core::merkle::TMR_SUM_IV, tmr1, tmr2)
+    pub const fn sum_unoptimized(left: Self, right: Self) -> Self {
+        Self::combine(roots::TMR_SUM_IV, left, right)
     }
 
     /// Compute a product type root in a constant expression.
-    pub const fn product_unoptimized(tmr1: Tmr, tmr2: Tmr) -> Tmr {
-        Self::combine(simplicity_core::merkle::TMR_PROD_IV, tmr1, tmr2)
+    pub const fn product_unoptimized(left: Self, right: Self) -> Self {
+        Self::combine(roots::TMR_PROD_IV, left, right)
     }
 
     const fn combine(iv: [u32; 8], left: Tmr, right: Tmr) -> Self {
@@ -34,6 +30,7 @@ impl Tmr {
         Self(state.to_parts().0)
     }
 
+    /// Return the root of the sum of unit and this type.
     pub fn successor(self) -> Self {
         Self::sum(Self::unit(), self)
     }
@@ -44,7 +41,6 @@ mod tests {
     use super::*;
     use crate::jet::Jet;
     use crate::types::{self, Final};
-    use simplicity_core::merkle as roots;
     use std::sync::Arc;
 
     #[test]
@@ -60,11 +56,9 @@ mod tests {
         const BIT: Tmr = Tmr::sum_unoptimized(Tmr::unit(), Tmr::unit());
         const PAIR: Tmr = Tmr::product_unoptimized(BIT, BIT);
         let bit = Tmr::sum(Tmr::unit(), Tmr::unit());
-        assert_eq!((bit, Tmr::product(bit, bit)), (BIT, PAIR));
-        assert_eq!(
-            (bit, Tmr::product(bit, bit)),
-            (Tmr::TWO_TWO_N[0], Tmr::TWO_TWO_N[1])
-        );
+        let pair = Tmr::product(bit, bit);
+        assert_eq!((bit, pair), (BIT, PAIR));
+        assert_eq!([bit, pair], Tmr::TWO_TWO_N[..2]);
         types::Context::with_context(|ctx| {
             let tmrs: Vec<_> = types::Type::powers_of_two(&ctx, Tmr::TWO_TWO_N.len())
                 .iter()
@@ -76,26 +70,22 @@ mod tests {
         let mut fin = Final::two_two_n_fixed::<3>().successor();
         let mut tmr = Tmr::TWO_TWO_N[3].successor();
         assert_eq!(Tmr::BUFFER8_TWO_N_PLUS_ONE.len(), 16);
-        for n in 0..Tmr::BUFFER8_TWO_N_PLUS_ONE.len() {
+        for (n, expected) in Tmr::BUFFER8_TWO_N_PLUS_ONE.into_iter().enumerate() {
             if n > 0 {
                 tmr = Tmr::product(Tmr::TWO_TWO_N[n + 3].successor(), tmr);
                 fin = Final::product(Final::two_two_n(n + 3).unwrap().successor(), fin);
             }
-            assert_eq!(
-                (fin.tmr(), fin.clone(), tmr),
-                (
-                    tmr,
-                    Final::buffer8_two_n_plus_one(n).unwrap(),
-                    Tmr::BUFFER8_TWO_N_PLUS_ONE[n]
-                )
-            );
+            assert_eq!(fin.tmr(), tmr);
+            assert_eq!(fin, Final::buffer8_two_n_plus_one(n).unwrap());
+            assert_eq!(tmr, expected);
             if n == 5 {
                 let ctx = Final::product(
                     Arc::clone(&fin),
                     Final::product(Final::two_two_n_fixed::<6>(), Final::two_two_n_fixed::<8>()),
                 );
                 assert_eq!(ctx, crate::jet::Core::Sha256Ctx8Init.target_ty().to_final());
-                assert_eq!((ctx.clone(), ctx.tmr()), (Final::ctx8(), Tmr::CTX8));
+                assert_eq!(ctx, Final::ctx8());
+                assert_eq!(ctx.tmr(), Tmr::CTX8);
             }
         }
     }

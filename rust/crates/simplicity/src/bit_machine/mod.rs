@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! Simplicity Execution
-//!
-//! Ordinary execution uses the core Bit Machine. Spend verification and frame
-//! callbacks share a tail-call evaluator with explicit cell and frame bounds.
+//! Ordinary execution uses the core Bit Machine.
+//! Spend verification and frame callbacks share a tail-call evaluator with explicit cell and frame bounds.
 
 mod limits;
 #[cfg(test)]
@@ -11,8 +9,7 @@ pub(crate) mod parity;
 mod trace;
 mod tracker;
 
-use std::sync::Arc;
-use std::{error, fmt};
+use std::{error, fmt, sync::Arc};
 
 use crate::arena::Arena;
 use crate::dag::InternalSharing;
@@ -22,7 +19,7 @@ use crate::jet::{JetEnvironment, JetFailed, Run};
 use crate::node::RedeemNode;
 use crate::types::Final;
 use crate::{BitIter, Cmr, FailEntropy, Value};
-use simplicity_core::{admission, bit_machine as machine};
+use simplicity_core::{admission, analysis, bit_machine as machine, codec::Profile};
 
 pub use self::limits::LimitError;
 pub use self::tracker::{
@@ -31,7 +28,7 @@ pub use self::tracker::{
 #[cfg(feature = "bitcoin")]
 pub use crate::SpendError;
 
-/// An iterator over the contents of a read or write frame which yields bits.
+/// Bits remaining in a read or write frame.
 pub type FrameIter<'a> = BitIter<core::iter::Copied<core::slice::Iter<'a, u8>>>;
 
 fn frame(start: u32, len: u32) -> machine::Frame {
@@ -53,7 +50,7 @@ fn frame_iter(data: &[u8], f: machine::Frame) -> FrameIter<'_> {
 
 pub(crate) const INVALID: ExecutionError = ExecutionError::LimitExceeded(LimitError::InvalidBounds);
 
-/// An execution context for a Simplicity program
+/// An execution context for a Simplicity program.
 pub struct BitMachine {
     data: Vec<u8>,
     input_width: u32,
@@ -99,7 +96,7 @@ impl BitMachine {
             .exec(&prog, env)
     }
 
-    /// Add a read frame with some given value in it, as input to the program.
+    /// Load the program input into the initial read frame.
     pub fn input(&mut self, input: &Value) -> Result<(), ExecutionError> {
         if self.input_width != 0 || !input.is_of_type(&self.source_ty) {
             return Err(ExecutionError::InputWrongType(self.source_ty.clone()));
@@ -111,11 +108,7 @@ impl BitMachine {
         Ok(())
     }
 
-    /// Execute the given `program` on the Bit Machine, using the given environment.
-    ///
-    /// ## Precondition
-    ///
-    /// The Bit Machine is constructed via [`Self::for_program()`] to ensure enough space.
+    /// Execute a program on a machine allocated with [`Self::for_program`].
     pub fn exec<JE: JetEnvironment>(
         &mut self,
         program: &RedeemNode,
@@ -124,13 +117,9 @@ impl BitMachine {
         self.execute(program, env, &mut NoTracker, false)
     }
 
-    /// Execute the given `program` on the Bit Machine, using the given environment and tracker.
+    /// Execute a program with a tracker such as [`StderrTracker`].
     ///
-    /// See [`crate::bit_machine::StderrTracker`] as an example tracker.
-    ///
-    /// ## Precondition
-    ///
-    /// The Bit Machine is constructed via [`Self::for_program()`] to ensure enough space.
+    /// Allocate the machine with [`Self::for_program`] before calling this method.
     pub fn exec_with_tracker<JE: JetEnvironment, T: ExecTracker>(
         &mut self,
         program: &RedeemNode,
@@ -180,11 +169,15 @@ impl BitMachine {
                     trace::Limits::for_program(program),
                 );
             }
-            let mut mask = vec![0; if tracked { arena.nodes.len() } else { 0 }];
+            if !tracked {
+                return self.run_arena(arena, &run, &mut []);
+            }
+
+            let mut mask = vec![0; arena.nodes.len()];
             let result = self.run_arena(arena, &run, &mut mask);
             for (&node, mut flags) in arena.source.iter().zip(mask) {
-                // Core records directions for cases only. An assertion which
-                // reached its child has exactly one possible direction.
+                // Core records directions only for cases.
+                // A successful assertion has exactly one possible direction.
                 if flags & admission::VISIT_EXEC != 0 {
                     flags |= match node.inner() {
                         crate::node::Inner::AssertL(..) => admission::VISIT_LEFT,
@@ -200,11 +193,10 @@ impl BitMachine {
 
     fn run_arena(
         &mut self,
-        a: &Arena<'_>,
+        arena: &Arena<'_>,
         run: &Run<'_>,
         mask: &mut [u8],
     ) -> Result<Value, ExecutionError> {
-        use simplicity_core::codec::Profile;
         let profile = match run {
             Run::Core(_) => Profile::Core(false),
             #[cfg(feature = "bitcoin")]
@@ -212,20 +204,21 @@ impl BitMachine {
             #[cfg(feature = "elements")]
             Run::Elements(_) => Profile::Elements,
         };
-        let bounds = a.bounds(profile)?;
-        let count = a.nodes.len();
-        let root = *a.nodes.last().ok_or(INVALID)?;
-        let n = simplicity_core::analysis::total_frames(bounds).map_err(|_| INVALID)? as usize;
-        let cells = simplicity_core::analysis::total_cells(&a.types, a.types.len(), root, bounds)
+        let bounds = arena.bounds(profile)?;
+        let count = arena.nodes.len();
+        let root = *arena.nodes.last().ok_or(INVALID)?;
+        let frame_count = analysis::total_frames(bounds).map_err(|_| INVALID)? as usize;
+        let cells = analysis::total_cells(&arena.types, arena.types.len(), root, bounds)
             .map_err(|_| INVALID)?;
         self.data.resize((cells as usize).div_ceil(8), 0);
-        let (mut reads, mut writes) = (vec![frame(0, 0); n], vec![frame(0, 0); n]);
+        let mut reads = vec![frame(0, 0); frame_count];
+        let mut writes = vec![frame(0, 0); frame_count];
         let mut stack = vec![machine::CallStep { tag: 0, arg: 0 }; bounds.max_stack as usize];
         macro_rules! execute {
             ($entry:ident $(,$extra:expr)*) => {
                 machine::$entry(
-                    &a.types, a.types.len(), &a.nodes, &a.roots, count, (count - 1) as u32,
-                    &a.bits, &a.words, &mut self.data, &mut reads, &mut writes, &mut stack,
+                    &arena.types, arena.types.len(), &arena.nodes, &arena.roots, count, (count - 1) as u32,
+                    &arena.bits, &arena.words, &mut self.data, &mut reads, &mut writes, &mut stack,
                     u32::MAX $(,$extra)*
                 )
             };
@@ -242,22 +235,22 @@ impl BitMachine {
             #[cfg(feature = "elements")]
             (Run::Elements(r), false) => execute!(exec_into_elements_tracked, mask, r),
         };
-        let program = a.source.last().ok_or(INVALID)?;
+        let program = arena.source.last().ok_or(INVALID)?;
         match result {
             Ok(out) => self.output(out.start, &program.arrow().target),
             Err(machine::ExecError::JetFailed) => Err(JetFailed.into()),
-            // Replay only fail/assert errors to recover the exact entropy or hidden CMR.
+            // Replay failures to recover the exact entropy or hidden CMR.
             Err(machine::ExecError::FailNode | machine::ExecError::AssertFailed) => {
-                // The engine marks attempted assertions. Replay records only taken branches.
+                // Discard attempted assertions so replay records only taken branches.
                 mask.fill(0);
                 self.trace(
-                    a,
+                    arena,
                     run,
                     &mut NoTracker,
                     mask,
                     trace::Limits::for_program(program),
-                )
-                .and(Err(INVALID))
+                )?;
+                Err(INVALID)
             }
             Err(_) => Err(INVALID),
         }
@@ -268,10 +261,10 @@ impl BitMachine {
         env: &JE,
     ) -> Result<(), ExecutionError> {
         let mut machine = Self::for_program(program)?;
-        let a = Arena::new::<JE::Jet>(program, InternalSharing::default())?;
-        let mut flags = vec![0; a.nodes.len()];
-        env.with_run(|run| machine.run_arena(&a, &run, &mut flags))??;
-        admission::check_coverage(&a.nodes, a.nodes.len(), &flags)
+        let arena = Arena::new::<JE::Jet>(program, InternalSharing::default())?;
+        let mut flags = vec![0; arena.nodes.len()];
+        env.with_run(|run| machine.run_arena(&arena, &run, &mut flags))??;
+        admission::check_coverage(&arena.nodes, arena.nodes.len(), &flags)
             .map_err(|_| ExecutionError::PruningFailed)
     }
 
@@ -289,22 +282,22 @@ impl BitMachine {
         if !program.arrow().source.is_unit() || !program.arrow().target.is_unit() {
             return Err(SpendError::InvalidProgram);
         }
-        let a = Arena::spend::<JE::Jet>(program)?;
+        let arena = Arena::spend::<JE::Jet>(program)?;
         let totals = admission::consensus_bounds_profile_into(
             jet::profile::<JE::Jet>(),
-            &a.types,
-            &a.nodes,
-            &a.roots,
+            &arena.types,
+            &arena.nodes,
+            &arena.roots,
             usize::BITS,
-            &mut crate::arena::scratch(admission::HIDDEN_BOUNDS, a.nodes.len())?,
+            &mut crate::arena::scratch(admission::HIDDEN_BOUNDS, arena.nodes.len())?,
         )
         .map_err(spend_error)?;
         admission::check_consensus_admission(totals, min_cost, budget).map_err(spend_error)?;
 
-        let mut flags = crate::arena::scratch(0, a.nodes.len())?;
+        let mut flags = crate::arena::scratch(0, arena.nodes.len())?;
         env.with_run(|run| {
             Self::with_cells(program, totals.cells).trace(
-                &a,
+                &arena,
                 &run,
                 &mut NoTracker,
                 &mut flags,
@@ -317,7 +310,7 @@ impl BitMachine {
         })
         .map_err(|_| SpendError::InvalidEnvironment)?
         .map_err(SpendError::Execution)?;
-        admission::check_coverage(&a.nodes, a.nodes.len(), &flags).map_err(spend_error)
+        admission::check_coverage(&arena.nodes, arena.nodes.len(), &flags).map_err(spend_error)
     }
 }
 
@@ -337,19 +330,19 @@ fn spend_error(error: admission::AdmissionError) -> SpendError {
 /// An error evaluating or pruning a Simplicity expression.
 #[derive(Debug)]
 pub enum ExecutionError {
-    /// Provided input is of wrong type
+    /// The input has the wrong type.
     InputWrongType(Arc<Final>),
-    /// Reached a fail node
+    /// Execution reached a fail node.
     ReachedFailNode(FailEntropy),
-    /// Reached a pruned branch
+    /// Execution reached a pruned branch.
     ReachedPrunedBranch(Cmr),
-    /// Exceeded some program limit
+    /// Execution exceeded a resource limit.
     LimitExceeded(LimitError),
-    /// Jet failed during execution
+    /// A jet failed during execution.
     JetFailed(JetFailed),
-    /// Jet type mismatch between program and execution environment
+    /// The program and environment use different jet families.
     JetTypeMismatch,
-    /// Pruning could not produce a program which consensus accepts
+    /// Pruning could not produce a program that consensus accepts.
     PruningFailed,
 }
 

@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! Bit Iterator functionality
-//!
-//! Wraps a bytewise iterator to yield big-endian bits (MSB first) with helpers
-//! for reading Simplicity wire primitives.
+//! Read Simplicity wire values from a byte iterator, most significant bit first.
 
 use crate::{Cmr, FailEntropy};
-use std::collections::VecDeque;
-use std::{error, fmt};
+use simplicity_core::codec::{self, BitReader, CodecError};
+use std::{
+    collections::VecDeque,
+    error, fmt,
+    iter::{Copied, FusedIterator},
+    slice,
+};
 
-/// Attempted to read from a bit iterator, but there was no more data.
+/// The bitstream ended before the requested value was complete.
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EarlyEndOfStreamError;
@@ -26,7 +28,7 @@ impl error::Error for EarlyEndOfStreamError {}
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DecodeNaturalError {
-    /// Natural was a backreference pointing past the beginning of the program.
+    /// A backreference points before the start of the program.
     BadIndex {
         /// The number we read.
         got: usize,
@@ -35,20 +37,20 @@ pub enum DecodeNaturalError {
     },
     /// Ran out of bits to read.
     EndOfStream(EarlyEndOfStreamError),
-    /// Read a natural that exceeded the maximum value (2^31).
+    /// The number exceeds the encoding range or the requested integer type.
     Overflow,
 }
 
 impl fmt::Display for DecodeNaturalError {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        match *self {
+        match self {
             Self::BadIndex { got, max } => {
                 write!(
                     f,
                     "backreference {got} exceeds current program length {max}"
                 )
             }
-            Self::EndOfStream(ref e) => e.fmt(f),
+            Self::EndOfStream(e) => e.fmt(f),
             Self::Overflow => f.write_str("encoded number exceeded 31 bits"),
         }
     }
@@ -63,7 +65,7 @@ impl error::Error for DecodeNaturalError {
     }
 }
 
-/// Closed out a bit iterator and there was remaining data.
+/// Closing the iterator revealed trailing data or nonzero padding.
 #[derive(Copy, Clone, Debug, Hash, PartialEq, Eq, PartialOrd, Ord)]
 pub enum CloseError {
     /// The underlying byte iterator still yielded data.
@@ -127,7 +129,7 @@ impl From<Vec<u8>> for BitIter<std::vec::IntoIter<u8>> {
     }
 }
 
-impl<'a> From<&'a [u8]> for BitIter<std::iter::Copied<std::slice::Iter<'a, u8>>> {
+impl<'a> From<&'a [u8]> for BitIter<Copied<slice::Iter<'a, u8>>> {
     fn from(sl: &'a [u8]) -> Self {
         Self::from(sl.iter().copied())
     }
@@ -159,41 +161,39 @@ impl<I: Iterator<Item = u8>> Iterator for BitIter<I> {
         }
         self.read_bits += 1;
         self.total_read += 1;
-        Some(self.cached_byte & (1 << (8 - self.read_bits as u8)) != 0)
+        Some(self.cached_byte & (1 << (8 - self.read_bits)) != 0)
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
-        let (lo, hi) = self.iter.size_hint();
-        let adj = |n: usize| {
-            (8 - self.read_bits)
-                .saturating_add(n.saturating_add(self.buffered.len()).saturating_mul(8))
-        };
         if let Some(limit) = self.limit {
-            let left = limit - self.total_read;
-            return (left, Some(left));
+            let remaining = limit - self.total_read;
+            return (remaining, Some(remaining));
         }
-        (adj(lo), hi.map(adj))
+        let (lo, hi) = self.iter.size_hint();
+        let bits = |bytes: usize| {
+            let total = bytes.saturating_add(self.buffered.len());
+            total.saturating_mul(8).saturating_add(8 - self.read_bits)
+        };
+        (bits(lo), hi.map(bits))
     }
 }
 
-impl<I: Iterator<Item = u8> + core::iter::FusedIterator> core::iter::FusedIterator for BitIter<I> {}
+impl<I: FusedIterator<Item = u8>> FusedIterator for BitIter<I> {}
 
-impl<I: Iterator<Item = u8> + core::iter::ExactSizeIterator> core::iter::ExactSizeIterator
-    for BitIter<I>
-{
-}
+impl<I: ExactSizeIterator<Item = u8>> ExactSizeIterator for BitIter<I> {}
 
-impl<'a> BitIter<std::iter::Copied<std::slice::Iter<'a, u8>>> {
+impl<'a> BitIter<Copied<slice::Iter<'a, u8>>> {
     /// Creates a new bitwise iterator over the bit range `[start, end)` of `sl`.
     pub fn byte_slice_window(sl: &'a [u8], start: usize, end: usize) -> Self {
         assert!(start <= end && end <= sl.len() * 8);
-        let mut iter = BitIter::from(&sl[start / 8..end.div_ceil(8)]);
-        if let Some(skip) = (start % 8).checked_sub(1) {
-            iter.nth(skip);
-            iter.total_read = 0;
+        let mut window = Self::from(&sl[start.div_ceil(8)..end.div_ceil(8)]);
+        let offset = start % 8;
+        if offset != 0 {
+            window.cached_byte = sl[start / 8];
+            window.read_bits = offset;
         }
-        iter.limit = Some(end - start);
-        iter
+        window.limit = Some(end - start);
+        window
     }
 }
 
@@ -212,21 +212,22 @@ impl<I: Iterator<Item = u8>> BitIter<I> {
         let need = size.saturating_sub(self.buffered.len());
         self.buffered.extend(self.iter.by_ref().take(need));
         let limit = self.limit.map(|end| end - self.total_read);
+        let bytes = self.buffered.iter().take(size).copied();
         if self.read_bits == 8 && limit.is_none() {
-            let n = self.buffered.len().min(size);
-            (self.buffered.iter().take(n).copied().collect(), n * 8)
-        } else {
-            BitIter {
-                iter: self.buffered.iter().take(size).copied(),
-                cached_byte: self.cached_byte,
-                read_bits: self.read_bits,
-                total_read: 0,
-                limit,
-                buffered: VecDeque::new(),
-            }
-            .take(size * 8)
-            .collect_bits()
+            let bits = bytes.len() * 8;
+            return (bytes.collect(), bits);
         }
+
+        BitIter {
+            iter: bytes,
+            cached_byte: self.cached_byte,
+            read_bits: self.read_bits,
+            limit,
+            total_read: 0,
+            buffered: VecDeque::new(),
+        }
+        .take(size * 8)
+        .collect_bits()
     }
 
     /// Reads a single bit from the iterator.
@@ -253,8 +254,8 @@ impl<I: Iterator<Item = u8>> BitIter<I> {
         let cached = self.cached_byte;
         self.cached_byte = self.next_byte().ok_or(EarlyEndOfStreamError)?;
         self.total_read += 8;
-        Ok(cached.checked_shl(self.read_bits as u32).unwrap_or(0)
-            + (self.cached_byte >> (8 - self.read_bits)))
+        let pair = u16::from_be_bytes([cached, self.cached_byte]);
+        Ok((pair >> (8 - self.read_bits)) as u8)
     }
 
     fn read_array<const N: usize>(&mut self) -> Result<[u8; N], EarlyEndOfStreamError> {
@@ -270,7 +271,7 @@ impl<I: Iterator<Item = u8>> BitIter<I> {
         self.read_array().map(Cmr::from_byte_array)
     }
 
-    /// Reads a 512-bit fail-combinator entropy from the iterator.
+    /// Read the 512 bits of entropy carried by a fail node.
     pub fn read_fail_entropy(&mut self) -> Result<FailEntropy, EarlyEndOfStreamError> {
         self.read_array().map(FailEntropy::from_byte_array)
     }
@@ -284,7 +285,7 @@ impl<I: Iterator<Item = u8>> BitIter<I> {
     {
         let n = self
             .read_code(|r, buf| {
-                use simplicity_core::codec;
+                // The core decoder stops at 31 bits, but this API also accepts full-width u32 values.
                 let mut probe = *r;
                 if probe.read(buf, 1) == Ok(1) && codec::decode_natural(&mut probe, buf) == Ok(31) {
                     return probe.read(buf, 31).map(|v| v | (1 << 31));
@@ -292,9 +293,7 @@ impl<I: Iterator<Item = u8>> BitIter<I> {
                 codec::decode_natural(r, buf)
             })
             .map_err(|e| match e {
-                simplicity_core::codec::CodecError::Eof => {
-                    DecodeNaturalError::EndOfStream(EarlyEndOfStreamError)
-                }
+                CodecError::Eof => DecodeNaturalError::EndOfStream(EarlyEndOfStreamError),
                 _ => DecodeNaturalError::Overflow,
             })?;
         let ret = N::try_from(n).map_err(|_| DecodeNaturalError::Overflow)?;
@@ -312,12 +311,8 @@ impl<I: Iterator<Item = u8>> BitIter<I> {
     // Right-align each prefix so the core cursor sees exactly the available bits.
     pub(crate) fn read_code(
         &mut self,
-        decode: impl Fn(
-            &mut simplicity_core::codec::BitReader,
-            &[u8],
-        ) -> Result<u32, simplicity_core::codec::CodecError>,
-    ) -> Result<u32, simplicity_core::codec::CodecError> {
-        use simplicity_core::codec::{BitReader, CodecError};
+        decode: impl Fn(&mut BitReader, &[u8]) -> Result<u32, CodecError>,
+    ) -> Result<u32, CodecError> {
         let mut prefix = 0u64;
         for start in (0..64).rev() {
             prefix = (prefix << 1) | u64::from(self.next().ok_or(CodecError::Eof)?);
@@ -329,51 +324,47 @@ impl<I: Iterator<Item = u8>> BitIter<I> {
         Err(CodecError::Range)
     }
 
-    /// Accessor for the total number of bits read from this iterator.
+    /// Return the number of bits read since the start of this iterator or window.
     pub fn n_total_read(&self) -> usize {
         self.total_read
     }
 
     /// Consumes the bit iterator, checking that no bytes remain and unread padding bits are zero.
     pub fn close(mut self) -> Result<(), CloseError> {
-        if let Some(end) = self.limit {
-            if let Ok(first_byte) = self.read_u8() {
-                return Err(CloseError::TrailingBytes { first_byte });
+        let (masked_padding, n_bits) = match self.limit {
+            Some(end) => {
+                if let Ok(first_byte) = self.read_u8() {
+                    return Err(CloseError::TrailingBytes { first_byte });
+                }
+                let remaining = end - self.total_read;
+                let padding = self.fold(0u8, |acc, bit| (acc << 1) | u8::from(bit));
+                (padding, remaining)
             }
-            let n_bits = end - self.total_read;
-            let masked_padding = self.fold(0u8, |a, b| (a << 1) | u8::from(b));
-            return if masked_padding == 0 {
-                Ok(())
-            } else {
-                Err(CloseError::IllegalPadding {
-                    masked_padding,
-                    n_bits,
-                })
-            };
-        }
-        if let Some(first_byte) = self.next_byte() {
-            return Err(CloseError::TrailingBytes { first_byte });
-        }
-        debug_assert!((1..=8).contains(&self.read_bits));
-        let n_bits = 8 - self.read_bits;
-        let masked_padding = self.cached_byte & ((1u8 << n_bits) - 1);
-        if masked_padding != 0 {
-            Err(CloseError::IllegalPadding {
+            None => {
+                if let Some(first_byte) = self.next_byte() {
+                    return Err(CloseError::TrailingBytes { first_byte });
+                }
+                debug_assert!((1..=8).contains(&self.read_bits));
+                let remaining = 8 - self.read_bits;
+                (self.cached_byte & ((1 << remaining) - 1), remaining)
+            }
+        };
+        match masked_padding {
+            0 => Ok(()),
+            _ => Err(CloseError::IllegalPadding {
                 masked_padding,
                 n_bits,
-            })
-        } else {
-            Ok(())
+            }),
         }
     }
 }
 
-/// Functionality for Boolean iterators to collect their bits or bytes.
+/// Pack bits into bytes, most significant bit first.
 pub trait BitCollector: Sized {
-    /// Collect the bits of the iterator into a byte vector and a bit length.
+    /// Return the zero-padded bytes and the bit length before padding.
     fn collect_bits(self) -> (Vec<u8>, usize);
 
-    /// Try to collect the bits of the iterator into a byte vector (requires multiple of 8 bits).
+    /// Collect whole bytes, rejecting an incomplete final byte.
     fn try_collect_bytes(self) -> Result<Vec<u8>, &'static str> {
         let (bytes, bit_length) = self.collect_bits();
         if bit_length.is_multiple_of(8) {
@@ -405,6 +396,26 @@ impl<I: Iterator<Item = bool>> BitCollector for I {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn close_checks_only_the_remaining_bits() {
+        let bytes = [0xab, 0xcd];
+        let mut stream = BitIter::from(bytes.as_slice());
+        assert_eq!(stream.read_u8(), Ok(0xab));
+        assert_eq!(stream.read_u2(), Ok(u2::_3));
+        let window = BitIter::byte_slice_window(&bytes, 10, 16);
+        let padding = Err(CloseError::IllegalPadding {
+            masked_padding: 0x0d,
+            n_bits: 6,
+        });
+        assert_eq!(stream.close(), padding);
+        assert_eq!(window.close(), padding);
+        assert_eq!(BitIter::byte_slice_window(&bytes, 10, 12).close(), Ok(()));
+        assert_eq!(
+            BitIter::byte_slice_window(&bytes, 4, 12).close(),
+            Err(CloseError::TrailingBytes { first_byte: 0xbc })
+        );
+    }
 
     #[test]
     fn bititer_reads_and_windows() {

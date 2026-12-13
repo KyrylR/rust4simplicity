@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use crate::arena::BLANK_NODE;
-use crate::jet::Jet;
-use crate::value::Word;
+//! Estimate the cost and memory required to execute a Simplicity expression.
+
+use crate::{arena::BLANK_NODE, jet::Jet, value::Word};
 use simplicity_core::{analysis as engine, node::*, types};
 use std::fmt;
 
@@ -11,7 +11,15 @@ use bitcoin::VarInt;
 #[cfg(feature = "serde")]
 use serde::Serialize;
 
-/// CPU cost of a Simplicity expression in milli weight units.
+const fn saturate(value: usize) -> u32 {
+    if value > u32::MAX as usize {
+        u32::MAX
+    } else {
+        value as u32
+    }
+}
+
+/// CPU cost in milliweight units.
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize))]
 pub struct Cost(pub(crate) u32);
@@ -25,14 +33,10 @@ impl Cost {
 
     /// Return the cost of a type with the given bit width.
     pub const fn of_type(bit_width: usize) -> Self {
-        Cost(if bit_width > u32::MAX as usize {
-            u32::MAX
-        } else {
-            bit_width as u32
-        })
+        Self(saturate(bit_width))
     }
 
-    /// Convert the given milli weight units into cost.
+    /// Construct a cost from milliweight units.
     pub const fn from_milliweight(milliweight: u32) -> Self {
         Cost(milliweight)
     }
@@ -49,7 +53,7 @@ impl Cost {
                 .iter()
                 .map(|i| VarInt::from(i.len()).size() + i.len())
                 .sum::<usize>();
-        u32::try_from(len).unwrap_or(u32::MAX).saturating_add(50)
+        saturate(len).saturating_add(50)
     }
 
     /// Return whether the cost is within the budget of the given script witness.
@@ -58,29 +62,29 @@ impl Cost {
         self.0 <= Self::budget_wu(script_witness).saturating_mul(1000)
     }
 
-    /// Return the length of the shortest annex that, appended to `script_witness`,
-    /// gives enough budget for this cost, or `None` if it already fits.
+    /// Return the shortest annex length that covers the deficit, or `None` if the witness already pays for execution.
     #[cfg(feature = "bitcoin")]
     pub fn get_annex_padding_size(self, script_witness: &[Vec<u8>]) -> Option<usize> {
-        let (weight, budget) = (self.0.div_ceil(1000), Self::budget_wu(script_witness));
+        let weight = self.0.div_ceil(1000);
+        let budget = Self::budget_wu(script_witness);
         if weight <= budget {
             return None;
         }
-        let growth = VarInt::from(script_witness.len() + 1).size()
-            - VarInt::from(script_witness.len()).size();
+
+        // Appending an annex can also enlarge the witness count prefix.
+        let count = script_witness.len();
+        let growth = VarInt::from(count + 1).size() - VarInt::from(count).size();
         let deficit = ((weight - budget) as usize).saturating_sub(growth);
-        let pad = match deficit {
-            0..=253 => deficit.saturating_sub(2),
-            254..=255 => 252,
-            256..=65538 => deficit - 4,
-            65539..=65540 => 65535,
-            _ => deficit - 6,
-        };
-        Some(pad + 1)
+        // Subtract the length prefix and keep the smallest valid annex for that prefix size.
+        Some(match deficit {
+            0..=253 => deficit.saturating_sub(1).max(1),
+            254..=65_538 => (deficit - 3).max(253),
+            _ => (deficit - 5).max(65_536),
+        })
     }
 
-    /// Return the annex bytes (`0x50` followed by zeroes) required as padding,
-    /// of length [`Self::get_annex_padding_size`].
+    /// Return the padding annex with a `0x50` marker followed by zeroes.
+    /// See [`Self::get_annex_padding_size`] for its length.
     #[cfg(feature = "elements")]
     pub fn get_padding(self, script_witness: &[Vec<u8>]) -> Option<Vec<u8>> {
         self.get_annex_padding_size(script_witness).map(|len| {
@@ -99,6 +103,7 @@ impl fmt::Display for Cost {
 
 impl std::ops::Add for Cost {
     type Output = Self;
+
     fn add(self, rhs: Self) -> Self::Output {
         Cost(self.0.saturating_add(rhs.0))
     }
@@ -122,7 +127,7 @@ impl From<Cost> for bitcoin::Weight {
     }
 }
 
-/// Bounds on the resources required by a node during execution on the Bit Machine
+/// Upper bounds on the resources a node needs on the Bit Machine.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize))]
 pub struct NodeBounds {
@@ -130,23 +135,29 @@ pub struct NodeBounds {
     pub extra_cells: usize,
     /// Upper bound on extra frames beyond the two I/O frames.
     pub extra_frames: usize,
-    /// CPU cost
+    /// CPU cost in milliweight units.
     pub cost: Cost,
 }
 
 macro_rules! impl_bounds {
-    (un: $($name:ident => $op:ident),*) => {
-        $(pub fn $name(c: Self) -> Self { Self::step($op, c, c, [0; 3], Cost(0)) })*
-    };
-    (bin: $($name:ident => $op:ident),*) => {
-        $(pub fn $name(l: Self, r: Self) -> Self { Self::step($op, l, r, [0; 3], Cost(0)) })*
-    };
+    (un: $($name:ident => $op:ident),*) => {$(
+        pub fn $name(child: Self) -> Self {
+            Self::step($op, child, child, [0; 3], Cost(0))
+        }
+    )*};
+    (bin: $($name:ident => $op:ident),*) => {$(
+        pub fn $name(left: Self, right: Self) -> Self {
+            Self::step($op, left, right, [0; 3], Cost(0))
+        }
+    )*};
 }
 
 impl NodeBounds {
-    fn step(op: u32, l: Self, r: Self, widths: [usize; 3], price: Cost) -> Self {
-        let mut tys = widths.map(|w| types::TyEntry {
-            bit_width: Cost::of_type(w).0,
+    fn step(op: u32, left: Self, right: Self, widths: [usize; 3], price: Cost) -> Self {
+        // The engine reads the source and target widths from the left child.
+        // Disconnect also needs the width of the target's first component.
+        let mut tys = widths.map(|width| types::TyEntry {
+            bit_width: saturate(width),
             ..types::ty_unit_entry()
         });
         tys[1].tag = types::TY_PROD;
@@ -159,9 +170,9 @@ impl NodeBounds {
             tgt_ty: 1,
             ..BLANK_NODE
         };
-        let children = [l, r].map(|b| engine::NodeBounds {
-            extra_cells: u32::try_from(b.extra_cells).unwrap_or(u32::MAX),
-            extra_frames: u32::try_from(b.extra_frames).unwrap_or(u32::MAX),
+        let children = [left, right].map(|b| engine::NodeBounds {
+            extra_cells: saturate(b.extra_cells),
+            extra_frames: saturate(b.extra_frames),
             cost: b.cost.0,
             max_stack: 1,
         });
@@ -191,32 +202,46 @@ impl NodeBounds {
             cost: Cost::OVERHEAD,
         }
     }
+
     pub const fn fail() -> Self {
         Self {
-            extra_cells: 0,
-            extra_frames: 0,
             cost: Cost::NEVER_EXECUTED,
+            ..Self::unit()
         }
     }
+
     pub fn iden(width: usize) -> Self {
         Self::leaf(OP_IDEN, width, Cost(0))
     }
+
     pub fn witness(width: usize) -> Self {
         Self::leaf(OP_WITNESS, width, Cost(0))
     }
+
     pub fn jet(jet: &dyn Jet) -> Self {
         Self::leaf(OP_JET, 0, jet.cost())
     }
+
     pub fn const_word(word: &Word) -> Self {
         Self::leaf(OP_WORD, word.len(), Cost(0))
     }
+
     pub fn comp(l: Self, r: Self, mid: usize) -> Self {
         Self::step(OP_COMP, l, r, [0, mid, 0], Cost(0))
     }
+
     pub fn disconnect(l: Self, r: Self, b: usize, src: usize, tgt: usize) -> Self {
         Self::step(OP_DISCONNECT, l, r, [src, tgt, b], Cost(0))
     }
-    impl_bounds!(un: injl => OP_INJL, injr => OP_INJR, take => OP_TAKE, drop => OP_DROP, assertl => OP_ASSERTL, assertr => OP_ASSERTR);
+
+    impl_bounds!(un:
+        injl => OP_INJL,
+        injr => OP_INJR,
+        take => OP_TAKE,
+        drop => OP_DROP,
+        assertl => OP_ASSERTL,
+        assertr => OP_ASSERTR
+    );
     impl_bounds!(bin: case => OP_CASE, pair => OP_PAIR);
 }
 
@@ -255,8 +280,12 @@ mod tests {
                 (mw(empty + 50_000), vec![], Some(49)),
                 (mw(empty + 253_000), vec![], Some(252)),
                 (mw(empty + 254_000), vec![], Some(253)),
+                (mw(empty + 256_000), vec![], Some(253)),
+                (mw(empty + 257_000), vec![], Some(254)),
                 (mw(empty + 65_538_000), vec![], Some(65_535)),
                 (mw(empty + 65_539_000), vec![], Some(65_536)),
+                (mw(empty + 65_541_000), vec![], Some(65_536)),
+                (mw(empty + 65_542_000), vec![], Some(65_537)),
                 (mw(items_252 + 10_000), vec![vec![]; 252], Some(7)),
                 (
                     mw(8_045_103),
