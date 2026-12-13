@@ -57,7 +57,10 @@ theorem wordBytes_bytesWord (k : Nat) (xs : Bytes) (h : xs.length = 2^k) :
     exact congrArg (fun b => [b]) ((Ty.wordEquiv 3).right_inv x)
   | succ k ih =>
     rw [Nat.pow_succ] at h
-    rw [bytesWord, wordBytes, ih _ (by simp; omega), ih _ (by simp; omega), List.take_append_drop]
+    rw [bytesWord, wordBytes,
+      ih _ (by simp; omega), -- take
+      ih _ (by simp; omega), -- drop
+      List.take_append_drop]
 
 theorem bytesWord_wordBytes (k : Nat) (x : (byteWord k).Sem) :
     bytesWord k (wordBytes k x) = x := by
@@ -197,7 +200,10 @@ theorem Ctx8State.fold_bytes (s : Ctx8State) (xs : Bytes) :
     (xs.foldl push s).bytes = s.bytes + xs.length := by
   induction xs generalizing s with
   | nil => rfl
-  | cons x xs ih => rw [List.foldl_cons, ih]; unfold push; split <;> simp <;> omega
+  | cons x xs ih =>
+    rw [List.foldl_cons, ih]
+    unfold push
+    split <;> simp <;> omega
 
 theorem ctx8Add_valid {s t : Ctx8State} {xs : Bytes} (hs : s.Valid) (h : ctx8Add s xs = some t) :
     t.Valid := by
@@ -213,7 +219,8 @@ theorem ctx8Add_valid {s t : Ctx8State} {xs : Bytes} (hs : s.Valid) (h : ctx8Add
       apply ih (s := s.push x)
       · unfold Ctx8State.Valid Ctx8State.push
         split <;> simp <;> omega
-      · unfold Ctx8State.push; split <;> simp <;> omega
+      · unfold Ctx8State.push
+        split <;> simp <;> omega
   · contradiction
 
 theorem ctx8Add_append (s : Ctx8State) (xs ys : Bytes) :
@@ -243,11 +250,15 @@ theorem ctx8Finalize_hashBytes (xs : Bytes) (h : xs.length < 2^61) :
     induction ys generalizing s with
     | nil => rfl
     | cons y ys ih =>
-      rw [List.foldl_cons, ih _ (by unfold Ctx8State.push; split <;> simp <;> omega)]
+      rw [List.foldl_cons, ih _ (by
+        unfold Ctx8State.push
+        split <;> simp <;> omega)]
       unfold Ctx8State.push
       split
-      · rw [List.nil_append, ← SHA256.absorb_block _ _ _ (by simp; omega), List.append_assoc]; rfl
-      · rw [List.append_assoc]; rfl
+      · rw [List.nil_append, ← SHA256.absorb_block _ _ _ (by simp; omega), List.append_assoc]
+        rfl
+      · rw [List.append_assoc]
+        rfl
   simp only [ctx8Add, ctx8Init, Nat.zero_add, h, ↓reduceIte, Option.map_some, ctx8Finalize,
     Ctx8State.fold_bytes]
   exact congrArg some (cont ctx8Init (by decide) xs (SHA256.padding xs.length))

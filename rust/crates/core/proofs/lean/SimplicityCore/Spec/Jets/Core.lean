@@ -604,17 +604,21 @@ theorem entry_arrow {A B : Ty} (j : CoreJet A B) :
 
 theorem inBits_eq {A B : Ty} (j : CoreJet A B) :
     A.bitSize = inBitsTable[j.id]'(by rw [inBitsTable, List.length_map, catalog_length]; exact j.id_lt) := by
-  unfold inBitsTable; rw [List.getElem_map]
+  unfold inBitsTable
+  rw [List.getElem_map]
   exact congrArg Ty.bitSize (entry_arrow j).1.symm
 
 theorem outBits_eq {A B : Ty} (j : CoreJet A B) :
     B.bitSize = outBitsTable[j.id]'(by rw [outBitsTable, List.length_map, catalog_length]; exact j.id_lt) := by
-  unfold outBitsTable; rw [List.getElem_map]
+  unfold outBitsTable
+  rw [List.getElem_map]
   exact congrArg Ty.bitSize (entry_arrow j).2.symm
 
 theorem cost_eq {A B : Ty} (j : CoreJet A B) :
     j.cost = costTable[j.id]'(by rw [costTable, List.length_map, catalog_length]; exact j.id_lt) := by
-  unfold costTable; rw [List.getElem_map]; rfl
+  unfold costTable
+  rw [List.getElem_map]
+  rfl
 
 /-! ### Pure-kernel sanity checks -/
 

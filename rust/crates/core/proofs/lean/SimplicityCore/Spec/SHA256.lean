@@ -11,14 +11,22 @@ def iv : Hash256 :=
 
 /-- FIPS 180-4 §4.2.2 round constants `K₀ … K₆₃`. -/
 def kList : List (BitVec 32) :=
-  [ 0x428a2f98#32, 0x71374491#32, 0xb5c0fbcf#32, 0xe9b5dba5#32, 0x3956c25b#32, 0x59f111f1#32, 0x923f82a4#32, 0xab1c5ed5#32,
-    0xd807aa98#32, 0x12835b01#32, 0x243185be#32, 0x550c7dc3#32, 0x72be5d74#32, 0x80deb1fe#32, 0x9bdc06a7#32, 0xc19bf174#32,
-    0xe49b69c1#32, 0xefbe4786#32, 0x0fc19dc6#32, 0x240ca1cc#32, 0x2de92c6f#32, 0x4a7484aa#32, 0x5cb0a9dc#32, 0x76f988da#32,
-    0x983e5152#32, 0xa831c66d#32, 0xb00327c8#32, 0xbf597fc7#32, 0xc6e00bf3#32, 0xd5a79147#32, 0x06ca6351#32, 0x14292967#32,
-    0x27b70a85#32, 0x2e1b2138#32, 0x4d2c6dfc#32, 0x53380d13#32, 0x650a7354#32, 0x766a0abb#32, 0x81c2c92e#32, 0x92722c85#32,
-    0xa2bfe8a1#32, 0xa81a664b#32, 0xc24b8b70#32, 0xc76c51a3#32, 0xd192e819#32, 0xd6990624#32, 0xf40e3585#32, 0x106aa070#32,
-    0x19a4c116#32, 0x1e376c08#32, 0x2748774c#32, 0x34b0bcb5#32, 0x391c0cb3#32, 0x4ed8aa4a#32, 0x5b9cca4f#32, 0x682e6ff3#32,
-    0x748f82ee#32, 0x78a5636f#32, 0x84c87814#32, 0x8cc70208#32, 0x90befffa#32, 0xa4506ceb#32, 0xbef9a3f7#32, 0xc67178f2#32 ]
+  [ 0x428a2f98#32, 0x71374491#32, 0xb5c0fbcf#32, 0xe9b5dba5#32,
+    0x3956c25b#32, 0x59f111f1#32, 0x923f82a4#32, 0xab1c5ed5#32,
+    0xd807aa98#32, 0x12835b01#32, 0x243185be#32, 0x550c7dc3#32,
+    0x72be5d74#32, 0x80deb1fe#32, 0x9bdc06a7#32, 0xc19bf174#32,
+    0xe49b69c1#32, 0xefbe4786#32, 0x0fc19dc6#32, 0x240ca1cc#32,
+    0x2de92c6f#32, 0x4a7484aa#32, 0x5cb0a9dc#32, 0x76f988da#32,
+    0x983e5152#32, 0xa831c66d#32, 0xb00327c8#32, 0xbf597fc7#32,
+    0xc6e00bf3#32, 0xd5a79147#32, 0x06ca6351#32, 0x14292967#32,
+    0x27b70a85#32, 0x2e1b2138#32, 0x4d2c6dfc#32, 0x53380d13#32,
+    0x650a7354#32, 0x766a0abb#32, 0x81c2c92e#32, 0x92722c85#32,
+    0xa2bfe8a1#32, 0xa81a664b#32, 0xc24b8b70#32, 0xc76c51a3#32,
+    0xd192e819#32, 0xd6990624#32, 0xf40e3585#32, 0x106aa070#32,
+    0x19a4c116#32, 0x1e376c08#32, 0x2748774c#32, 0x34b0bcb5#32,
+    0x391c0cb3#32, 0x4ed8aa4a#32, 0x5b9cca4f#32, 0x682e6ff3#32,
+    0x748f82ee#32, 0x78a5636f#32, 0x84c87814#32, 0x8cc70208#32,
+    0x90befffa#32, 0xa4506ceb#32, 0xbef9a3f7#32, 0xc67178f2#32 ]
 
 theorem kList_length : kList.length = 64 := rfl
 
@@ -118,7 +126,10 @@ private theorem scheduleStep_isSchedule {ws : List (BitVec 32)} (hlen : 16 ≤ w
 private theorem expandScheduleAux_isSchedule (n : Nat) (words : List (BitVec 32))
     (h : words.length = 16) : IsSchedule (expandScheduleAux n words) := by
   induction n with
-  | zero => intro t ht h16; simp [expandScheduleAux, h] at ht; omega
+  | zero =>
+    intro t ht h16
+    simp [expandScheduleAux, h] at ht
+    omega
   | succ n ih => exact scheduleStep_isSchedule (by rw [expandScheduleAux_length, h]; omega) ih
 
 private theorem compressLoop_cons_len16 (ki : BitVec 32) (ks win : List (BitVec 32))
@@ -131,8 +142,10 @@ private theorem compressLoop_cons_len16 (ki : BitVec 32) (ks win : List (BitVec 
   have heq : win = (List.finRange 16).map (fun i => win[i.val]'(by omega)) :=
     List.ext_getElem (by simp [hwin]) (by intro i hi _; simp)
   have htail := congrArg List.tail heq
-  exact (congrArg (fun l => compressLoop (ki :: ks) l s) heq).trans
-    (by simp only [List.finRange, List.tail] at htail ⊢; rw [htail]; rfl)
+  exact (congrArg (fun l => compressLoop (ki :: ks) l s) heq).trans (by
+    simp only [List.finRange, List.tail] at htail ⊢
+    rw [htail]
+    rfl)
 
 private theorem compressLoop_eq_foldl :
     ∀ (ks ws win : List (BitVec 32)) (s : Hash256),
@@ -158,7 +171,8 @@ private theorem compressLoop_eq_foldl :
       simp only [List.getElem_take]
       have hi_lt : i < min 16 ws'.length := by simp [hwin] at hi1; omega
       if hi15 : i < 15 then
-        rw [List.getElem_append_left (by simp [hwin]; omega), List.getElem_tail, hidx (i + 1) (by omega)]; rfl
+        rw [List.getElem_append_left (by simp [hwin]; omega), List.getElem_tail, hidx (i + 1) (by omega)]
+        rfl
       else
         have hi_eq : i = 15 := by omega
         have htail_len : win.tail.length = 15 := by simp [hwin]

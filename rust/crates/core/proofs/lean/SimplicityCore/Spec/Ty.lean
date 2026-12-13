@@ -87,7 +87,10 @@ def wordEquiv : (n : Nat) → Bijection (word n).Sem (BitVec (2 ^ n))
         apply BitVec.eq_of_getLsbD_eq; intro i hi
         have := pow_add_pow n
         simp only [BitVec.getLsbD_cast, BitVec.getLsbD_append, BitVec.getLsbD_extractLsb']
-        split <;> (rw [decide_eq_true (by omega), Bool.true_and]; congr 1; omega) }
+        split <;>
+          (rw [decide_eq_true (by omega), Bool.true_and]
+           congr 1
+           omega) }
 
 end Ty
 

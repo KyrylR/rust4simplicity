@@ -8,30 +8,31 @@ For a worked example, follow the [five-minute audit](../../formal/README.md#five
 
 ## Build the PDF
 
-Run `just paper` from the repository root on Apple Silicon macOS. It prints the path to the
-PDF in the Nix store. With Nix alone, run `nix build --no-update-lock-file .#paper --no-link --print-out-paths`.
-Add `--rebuild` to the Nix command to recompile and check the result against the stored output.
-Run `just paper-check` to validate Lean declaration links, excerpts, and local Markdown links
-with [`check_links.py`](check_links.py). It compares two warning-free builds with the flake PDF.
+On Apple Silicon macOS, run `just paper` at the repository root to print the PDF's Nix store path.
+The equivalent Nix command is `nix build --no-update-lock-file .#paper --no-link --print-out-paths`.
+Add `--rebuild` to compare a fresh build with the stored PDF.
+
+`just paper-check` runs [`check_links.py`](check_links.py) on Lean references, excerpts, and local
+Markdown links, then compares two warning-free builds with the flake PDF. To replay the
+Lean proofs separately, run `just spec-check`.
 
 The flake pins Typst 0.15.1 and JuliaMono 0.63.2. Compilation uses no external Typst packages
 or system fonts. Appendix A reads [Ty.lean](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Ty.lean)
 and [Term.lean](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Term.lean) at build time.
-Run `just spec-check` separately to build and replay the standalone specification.
 
 ## Release files
 
-For a tagged revision, download all seven files from [Releases](https://github.com/KyrylR/rust4simplicity/releases)
-into one directory. Run `shasum -a 256 -c SHA256SUMS.txt` or `sha256sum -c SHA256SUMS.txt`.
-To check provenance, run `gh attestation verify SHA256SUMS.txt --repo KyrylR/rust4simplicity`.
+Download all seven files for one tag from [Releases](https://github.com/KyrylR/rust4simplicity/releases)
+into one directory. Verify provenance with `gh attestation verify SHA256SUMS.txt --repo KyrylR/rust4simplicity`,
+then check the files with `shasum -a 256 -c SHA256SUMS.txt` or `sha256sum -c SHA256SUMS.txt`.
 
 - `simplicity-paper.pdf` links to the tagged sources.
 - `simplicity-bin-abi-aarch64-none-softfloat.elf` is the Track B executable checked by `just bin-sync`.
 - `simplicity-spec-lean4.tar.gz` contains the standalone specification and licenses.
-- The two `.crate` files are Cargo packages from the tagged commit. A GitHub release does not publish to crates.io.
+- The two `.crate` files package the tagged Rust sources. Publishing to crates.io is separate.
 - `verification-manifest.txt` lists the revision, tools, and checks.
 
-To build the specification with Elan installed, unpack it in an empty directory and run
+With Elan installed, unpack and build the Spec archive in a fresh directory.
 
 ```sh
 tar -xzf simplicity-spec-lean4.tar.gz
@@ -39,16 +40,14 @@ cd rust/crates/core/proofs/spec
 lake build --wfail SimplicityCore.Spec
 ```
 
-To test the [release workflow](../../.github/workflows/release.yml) locally, run
+To test the [release workflow](../../.github/workflows/release.yml) from a clean checkout, run
 `nix develop --no-update-lock-file --command just release-artifacts v0.10.0 /tmp/r4s-release`
-from a clean checkout on Apple Silicon macOS. Choose a new output directory. The label
-sets the PDF links while the checkout supplies the files. A manual workflow run saves
-the bundle as `release-dry-run`. Only a `v*` tag push attests and publishes the files.
+with a new output directory. The label sets PDF links while the checkout supplies the files.
+A manual run saves `release-dry-run`. Only a `v*` tag push attests and publishes the bundle.
 
 ## Theorem index
 
-Lean line numbers match this repository revision. PDF links follow `main` by default.
-To target a fixed revision when compiling directly, pass
+The index links to this revision. PDF links follow `main` by default. For a fixed revision, pass
 `--root . --input repo-url=https://github.com/KyrylR/rust4simplicity/blob/<commit>` to `typst compile`.
 
 | Statement in the paper | Lean 4 result |
@@ -59,18 +58,15 @@ To target a fixed revision when compiling directly, pass
 | [3.1 · Correctness of Operational Semantics](simplicity.typ#L753) | [`translate_core_correct`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Translate.lean#L604) · [`translate_never_crashes`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Translate.lean#L596) |
 | [3.2 · Static Analysis of Cell Usage](simplicity.typ#L820) | [`program_cellBound_correct`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/StaticAnalysis.lean#L683) |
 | [B.1 · Full Adder Correct](simplicity.typ#L1497) | [`fullAdder_correct`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper/Adders.lean#L70) |
-| [C.1 · Correctness of TCO Operational Semantics](simplicity.typ#L1570) | [`Simplicity.Paper.tco_translate_correct`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper/TailComposition.lean#L203) |
-| [C.2 · Static Analysis of Cell Usage with TCO](simplicity.typ#L1645) | [`Simplicity.Paper.tco_cellBound_correct`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper/TailBounds.lean#L232) · [`Simplicity.Paper.tcoTotalCells_admission`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper/TailBounds.lean#L265) |
+| [C.1 · Correctness of TCO Operational Semantics](simplicity.typ#L1570) | [`tco_translate_correct`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper/TailComposition.lean#L203) |
+| [C.2 · Static Analysis of Cell Usage with TCO](simplicity.typ#L1645) | [`tco_cellBound_correct`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper/TailBounds.lean#L232) · [`tcoTotalCells_admission`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper/TailBounds.lean#L265) |
 
 ### Theorem 2.3. SHA-256 compression
 
-The proofs cover the compression function and its block jet. The repository does
-not include the paper's 3,274,442-node unshared Simplicity expression.
-
-For a block of 16 words,
-[`SHA256.compress_eq_schedule_fold`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/SHA256.lean#L177)
-shows that [`SHA256.compress`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/SHA256.lean#L61)
-agrees with 64 rounds over the expanded message schedule.
+For a 16-word block, [`SHA256.compress_eq_schedule_fold`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/SHA256.lean#L191)
+proves that [`SHA256.compress`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/SHA256.lean#L69)
+agrees with 64 rounds over the expanded message schedule. Both tracks verify compression
+and its block jet. The paper's 3,274,442-node unshared expression is absent from this repository.
 
 | Implementation | Compression routine | Block jet |
 | --- | --- | --- |

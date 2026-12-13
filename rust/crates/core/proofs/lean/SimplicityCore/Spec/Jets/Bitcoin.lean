@@ -176,7 +176,11 @@ def id {A B} (j : BitcoinJet A B) : Nat :=
 
 theorem id_lt {A B} (j : BitcoinJet A B) : j.id < count := by
   cases j with
-  | core op => have h := op.id_lt; unfold CoreJet.count at h; change op.id < 428; omega
+  | core op =>
+    have h := op.id_lt
+    unfold CoreJet.count at h
+    change op.id < 428
+    omega
   | _ => decide
 
 structure Entry where
@@ -249,7 +253,10 @@ def extensions : List Entry := [
   ⟨.transactionId, 122, 0x5c49ea986b328be2a4e0b315b6b3fef23c1f6856bbc3b056c99cf59fbd546e65⟩]
 
 private def extensionEntry (i : Nat) (h : i < count) : Entry :=
-  extensions[i-368]'(by change i-368 < 60; unfold count at h; omega)
+  extensions[i - 368]'(by
+    change i - 368 < 60
+    unfold count at h
+    omega)
 
 def entry (i : Nat) (h : i < count) : Entry :=
   match Nat.decLt i CoreJet.count with
@@ -265,7 +272,7 @@ theorem entry_id (i : Nat) (h : i < count) : (entry i h).jet.id = i := by
   | isFalse he =>
     have all : ∀ k : Fin 60, (extensions[k.val]'k.isLt).jet.id = k.val + 368 := by decide +kernel
     have hi : 368 ≤ i := Nat.le_of_not_lt he
-    have ha := all ⟨i-368,by unfold count at h; omega⟩
+    have ha := all ⟨i - 368, by unfold count at h; omega⟩
     exact ha.trans (Nat.sub_add_cancel hi)
 
 theorem entry_jet {A B} (j : BitcoinJet A B) :
@@ -295,17 +302,20 @@ def eval (r : BitcoinRun) : {A B : Ty} → BitcoinJet A B → A.Sem → Option B
   | _, _, .inputsHash, () => some (ofHash256 r.cache.inputsHash)
   | _, _, .inputUtxosHash, () => some (ofHash256 r.cache.inputUtxosHash)
   | _, _, .outputHash, x =>
-      some (optional (fun row : BitcoinOutput => ofHash256 (Bitcoin.outputHash row.value row.scriptHash)) r.cache.tx.outputs[(toU32 x).toNat]?)
+      some (optional (fun row : BitcoinOutput => ofHash256 (Bitcoin.outputHash row.value row.scriptHash))
+        r.cache.tx.outputs[(toU32 x).toNat]?)
   | _, _, .outputValuesHash, () => some (ofHash256 r.cache.outputValuesHash)
   | _, _, .outputScriptsHash, () => some (ofHash256 r.cache.outputScriptsHash)
   | _, _, .inputHash, x =>
-      some (optional (fun row : BitcoinInput => ofHash256 (Bitcoin.inputHash row.base)) r.cache.tx.inputs[(toU32 x).toNat]?)
+      some (optional (fun row : BitcoinInput => ofHash256 (Bitcoin.inputHash row.base))
+        r.cache.tx.inputs[(toU32 x).toNat]?)
   | _, _, .inputOutpointsHash, () => some (ofHash256 r.cache.inputOutpointsHash)
   | _, _, .inputSequencesHash, () => some (ofHash256 r.cache.inputSequencesHash)
   | _, _, .inputAnnexesHash, () => some (ofHash256 r.cache.inputAnnexesHash)
   | _, _, .inputScriptSigsHash, () => some (ofHash256 r.cache.inputScriptSigsHash)
   | _, _, .inputUtxoHash, x =>
-      some (optional (fun row : BitcoinInput => ofHash256 (Bitcoin.outputHash row.value row.base.spentScriptHash)) r.cache.tx.inputs[(toU32 x).toNat]?)
+      some (optional (fun row : BitcoinInput => ofHash256 (Bitcoin.outputHash row.value row.base.spentScriptHash))
+        r.cache.tx.inputs[(toU32 x).toNat]?)
   | _, _, .inputValuesHash, () => some (ofHash256 r.cache.inputValuesHash)
   | _, _, .inputScriptsHash, () => some (ofHash256 r.cache.inputScriptsHash)
   | _, _, .tapleafHash, () => some (ofHash256 r.tapCache.tapleafHash)

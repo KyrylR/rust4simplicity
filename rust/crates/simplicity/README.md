@@ -1,27 +1,25 @@
 # rust4simplicity
 
-Build, encode, prune, and execute Simplicity programs in safe Rust. The crate runs on the
-Lean-verified `simplicity-core` engine. The high-level API, including its
-[tail-call spend evaluator](src/bit_machine/trace.rs), is outside the
-[Lean proofs](https://github.com/KyrylR/rust4simplicity/blob/main/formal/README.md).
+Build, encode, prune, and execute Simplicity programs in safe Rust. The
+[Lean proofs](https://github.com/KyrylR/rust4simplicity/blob/main/formal/README.md) cover
+the `simplicity-core` engine. The high-level API and its
+[tail-call spend evaluator](src/bit_machine/trace.rs) are outside their scope.
 
 ## Getting started
 
-Use Rust 1.88 or later. To migrate from `simplicity-lang` 0.10.0, change the dependency in
-`Cargo.toml` and keep your `use simplicity::...` imports.
+With Rust 1.88 or later, add this dependency to `Cargo.toml`.
 
 ```toml
 [dependencies]
 rust4simplicity = "0.10.0"
 ```
 
-The crate forbids unsafe Rust and removes the `simplicity-sys` dependency. Two changes can
-affect existing callers.
+When migrating from `simplicity-lang` 0.10.0, replace that dependency and keep your
+`use simplicity::...` imports. This crate forbids unsafe Rust and drops `simplicity-sys`.
 
-- `JetEnvironment` is sealed to `Core`, `Bitcoin`, and `Elements`.
+- Only `CoreEnv`, `BitcoinEnv`, and `ElementsEnv` implement the sealed `JetEnvironment` trait.
 - Returned values and observed frames zero-pad absent sum payloads.
-
-On `wasm32-unknown-unknown`, transaction dependencies use JavaScript randomness.
+- On `wasm32-unknown-unknown`, transaction dependencies use JavaScript randomness.
 
 ### Quick example
 
@@ -41,13 +39,13 @@ assert_eq!(output, Value::unit());
 
 ### Execution and spend verification
 
-Use `BitMachine::exec` or `exec_with_tracker` to run a decoded `RedeemNode`. These methods use
-the core engine, with the high-level evaluator handling frame callbacks and fail/assert
-diagnostics. They skip commitment, spend budget, and branch coverage checks.
+**Run a program** with `BitMachine::exec` or `exec_with_tracker` on a decoded `RedeemNode`.
+The core engine handles ordinary execution. Frame callbacks and fail/assert diagnostics use
+the high-level evaluator. Neither method checks the commitment, spend budget, or branch coverage.
 
-Use `BitcoinEnv::verify_spend` or `ElementsEnv::verify_spend` to check the script commitment,
-`1 -> 1` arrow, canonical sharing, memory limits, cost bounds, and full branch coverage.
-These methods execute with tail calls. **Callers must authenticate the Taproot control block.**
+**Verify a spend** with `BitcoinEnv::verify_spend` or `ElementsEnv::verify_spend`. Both check
+the script commitment, `1 -> 1` arrow, canonical sharing, memory and cost limits, then execute
+with tail calls and check full branch coverage. **Authenticate the Taproot control block separately.**
 
 ## Features
 
@@ -55,7 +53,7 @@ Set `default-features = false` to use Core alone.
 
 | Feature | Enables |
 | --- | --- |
-| `elements` (default) | Elements jets, transaction environments and policy, plus `bitcoin` |
+| `elements` (default) | Elements jets, transaction environments, policies, and `bitcoin` |
 | `bitcoin` | Bitcoin jets and transaction environments |
 | `human_encoding` | Parsing and printing [human-readable programs](src/human_encoding/README.md) |
 | `serde` | Serialization for supported types, including Merkle roots |

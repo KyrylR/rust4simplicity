@@ -1,8 +1,7 @@
 # Formal verification guide
 
 Track A checks the Rust source of `simplicity-core`. Track B checks selected functions in a
-linked AArch64 binary. Both prove agreement with the same Lean specification, which also
-builds on its own.
+linked AArch64 binary. Both use the same standalone Lean specification.
 
 ## Five-minute auditor walkthrough
 
@@ -14,16 +13,14 @@ builds on its own.
    `u`. Compare [`tcoTotalCells`](../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper/TailBounds.lean#L30)
    with Figure 5. It adds the input and output widths to the larger temporary bound.
 3. **Trace the boundary (2 minutes).** [`tcoTotalCells_admission`](../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper/TailBounds.lean#L265)
-   relates admission accounting to the clipped bound. This arithmetic result leaves the
-   [high-level spend evaluator](../rust/crates/simplicity/src/bit_machine/trace.rs) outside both tracks.
-   Compare the [trust assumptions](#2-trusted-computing-base) before applying a result to an implementation.
+   relates admission accounting to the clipped bound. Check the [trust assumptions](#2-trusted-computing-base)
+   to see why this proof stops short of verifying the [high-level spend evaluator](../rust/crates/simplicity/src/bit_machine/trace.rs).
 
 For independent kernel replay, run `just spec-check` after [local setup](#6-reproducing-and-auditing-locally).
-Allow extra time for first-time downloads and compilation.
 
 ## 1. Packages and source layout
 
-Paths beginning with `proofs/` are relative to [`rust/crates/core`](../rust/crates/core).
+Paths start at [`rust/crates/core`](../rust/crates/core). All three checks treat warnings as errors.
 
 | Lake package | Directory | Lean | Dependencies | Check |
 | --- | --- | --- | --- | --- |
@@ -31,15 +28,14 @@ Paths beginning with `proofs/` are relative to [`rust/crates/core`](../rust/crat
 | `simplicity-core` (Track A) | [`proofs/lean`](../rust/crates/core/proofs/lean) | 4.31.0 | Hax, Aeneas, Mathlib | `just check` |
 | `simplicity-bin` (Track B) | [`proofs/lean-bin`](../rust/crates/core/proofs/lean-bin) | 4.35.0 | Patched LNSym | `just bin-check` |
 
-The standalone and Track B packages set `srcDir = "../lean"` for the shared specification.
-All three checks treat warnings as errors. The following directories live under
-[`proofs/lean/SimplicityCore/`](../rust/crates/core/proofs/lean/SimplicityCore).
+The standalone and Track B packages set `srcDir = "../lean"` to share the specification
+under [`proofs/lean/SimplicityCore/`](../rust/crates/core/proofs/lean/SimplicityCore).
 
 | Directory | Role |
 | --- | --- |
 | [`Spec/`](../rust/crates/core/proofs/lean/SimplicityCore/Spec) | Mathematical definitions and proofs using only Lean's `Init` |
 | [`Extraction/`](../rust/crates/core/proofs/lean/SimplicityCore/Extraction) | Committed `hax-lean` output. CI fails if regeneration changes it. |
-| [`Assumptions/`](../rust/crates/core/proofs/lean/SimplicityCore/Assumptions) | Hax seeds the external model file once. It currently defines no models. |
+| [`Assumptions/`](../rust/crates/core/proofs/lean/SimplicityCore/Assumptions) | Hax creates `FunsExternal.lean` once. It adds no definitions or axioms. |
 | [`Verification/`](../rust/crates/core/proofs/lean/SimplicityCore/Verification) | Handwritten proofs relating the extracted code to the specification |
 
 ### Toolchain pins
@@ -50,7 +46,7 @@ All three checks treat warnings as errors. The following directories live under
 | Hax 0.4.2 (hash-checked) & extraction roots | [`flake.nix`](../flake.nix) |
 | Rust nightly & components | [`rust/rust-toolchain.toml`](../rust/rust-toolchain.toml) |
 | Charon, Aeneas, Track A Lean, `hax-lean-lib` | [`rust/hax.toml`](../rust/hax.toml) |
-| Lean package locks | [`proofs/spec/lake-manifest.json`](../rust/crates/core/proofs/spec/lake-manifest.json), [`proofs/lean/lake-manifest.json`](../rust/crates/core/proofs/lean/lake-manifest.json), [`proofs/lean-bin/lake-manifest.json`](../rust/crates/core/proofs/lean-bin/lake-manifest.json) |
+| Lake manifests | [Standalone Spec](../rust/crates/core/proofs/spec/lake-manifest.json), [Track A](../rust/crates/core/proofs/lean/lake-manifest.json), [Track B](../rust/crates/core/proofs/lean-bin/lake-manifest.json) |
 | Track B target, codegen flags, linker script | [`justfile`](../justfile) (`bin-build`), [`rust/crates/bin-abi/link.ld`](../rust/crates/bin-abi/link.ld) |
 
 The `hax-lean` wrapper keys its Miri sysroot by nightly and platform, clears compiler and
@@ -59,30 +55,29 @@ Run `cargo hax tools show` from `rust/` to inspect the active versions.
 
 ## 2. Trusted computing base
 
-All three packages rely on the specification expressing the intended semantics and on the
-Lean kernel. External `leanchecker` replays the compiled declarations. The table lists the
-additional assumptions needed to apply each result.
+All three packages trust the Lean kernel and the specification's account of the language.
+`leanchecker` independently replays compiled declarations. The standalone Spec needs only
+Lean and makes no claim about an implementation.
 
-| Scope | What must be trusted |
-| --- | --- |
-| Standalone Spec | No Rust toolchain, extractor, or external Lean library is needed. This package makes no claim about an implementation. |
-| Track A | Hax, Charon, Aeneas, and `CoreModels` must faithfully represent Rust. Applying the source result to a binary also requires trusting `rustc`, LLVM, and the linker. |
-| Track B | LNSym's AArch64 model and [four patches](../rust/crates/core/proofs/lean-bin/patches), the [ELF reader](../rust/crates/core/proofs/lean-bin/Tools/extract_elf.py), and a loader and caller that satisfy the [entry conditions](#4-what-track-b-proves). The proofs start from instruction bytes, independently of the compiler and extractors. |
+- **Track A** relies on Hax, Charon, Aeneas, and `CoreModels` to represent Rust faithfully.
+  Applying a source proof to a binary also requires trusting `rustc`, LLVM, and the linker.
+- **Track B** starts from instruction bytes, independently of the compiler and Rust extractors.
+  It trusts LNSym's AArch64 semantics and [four patches](../rust/crates/core/proofs/lean-bin/patches),
+  the [ELF reader](../rust/crates/core/proofs/lean-bin/Tools/extract_elf.py), and a loader and caller
+  that meet the [entry conditions](#4-what-track-b-proves).
 
-**Boundary.** The [high-level crate](../rust/crates/simplicity) and its
-[tail-call spend evaluator](../rust/crates/simplicity/src/bit_machine/trace.rs) are outside
-both tracks. Track B covers only the [listed symbols](#4-what-track-b-proves).
+**Boundary.** The [high-level crate](../rust/crates/simplicity) and its [tail-call spend evaluator](../rust/crates/simplicity/src/bit_machine/trace.rs)
+are outside both tracks. Track B covers only the [listed symbols](#4-what-track-b-proves).
 Full analysis traversal and `bit_machine::exec_into` have source proofs only.
 
-**Audits.** Both tracks reject local axioms and opaque declarations and allow only
-`propext`, `Classical.choice`, and `Quot.sound` as reachable axioms. This excludes
-`sorryAx` and extra axioms introduced by native decision procedures. Source lints also
-check for forbidden constructs such as `debug.skipKernelTC`. Track A additionally rejects
-unsafe or partial declarations and checks in a fresh environment that `SimplicityCore.Spec`
-imports every Spec module and nothing outside Spec and `Init`.
+**Audits.** Both tracks reject local axioms and opaque declarations. Only `propext`,
+`Classical.choice`, and `Quot.sound` may be reachable, excluding `sorryAx` and native decision
+axioms. Lints flag `debug.skipKernelTC`. Track A also rejects unsafe or partial declarations
+and checks in a fresh environment that `SimplicityCore.Spec` imports all Spec modules and
+nothing outside Spec and `Init`.
 
 **Aeneas limitations.** The [pinned revision](../rust/crates/core/proofs/lean/lake-manifest.json)
-models [unchecked slice access](https://github.com/cryspen/aeneas/blob/6852e6474ec508930acba4df79977b3483a10d10/backends/lean/Aeneas/Std/Slice.lean#L367)
+treats [unchecked slice access](https://github.com/cryspen/aeneas/blob/6852e6474ec508930acba4df79977b3483a10d10/backends/lean/Aeneas/Std/Slice.lean#L367)
 and [character iterator collection](https://github.com/cryspen/aeneas/blob/6852e6474ec508930acba4df79977b3483a10d10/backends/lean/Aeneas/Std/StringIter.lean#L17)
 as opaque and returns an undefined-operation error for
 [unchecked indexing](https://github.com/cryspen/aeneas/blob/6852e6474ec508930acba4df79977b3483a10d10/backends/lean/Aeneas/Std/Slice.lean#L590).
@@ -92,20 +87,19 @@ The extracted core avoids these operations.
 
 ### Shared specification
 
-These results live under [`Spec/`](../rust/crates/core/proofs/lean/SimplicityCore/Spec) and
-also build in the standalone package.
+The standalone package also builds these [`Spec/`](../rust/crates/core/proofs/lean/SimplicityCore/Spec) results.
 
 | Module | Result |
 | --- | --- |
 | `Term.lean` | Constructive completeness for the nine core combinators (`simplicity_completeness`) |
-| `Semantics.lean` | Assertion pruning (`eval_assertl_sound`, `eval_assertr_sound`), delegation elimination (`eval_elimDisconnect`), and commitment preservation when swapping branches (`cmr_disconnect_swap`) |
-| `MerkleRoot.lean` | TMR, CMR, IMR, IHR, and AMR, including `imr_eq_cmr_of_isCore`. Witness values and the right child of `disconnect` do not affect CMR. |
+| `Semantics.lean` | Assertion pruning (`eval_assertl_sound`, `eval_assertr_sound`), delegation elimination (`eval_elimDisconnect`), and CMR preservation (`cmr_disconnect_swap`) |
+| `MerkleRoot.lean` | TMR, CMR, IMR, IHR, and AMR, including `imr_eq_cmr_of_isCore`. CMR ignores witness values and the right child of `disconnect`. |
 | `Translate.lean` | Bit Machine translation for all 16 combinators (`translate_correct`, `translate_never_crashes`) |
 | `StaticAnalysis.lean` | `cellBound_correct`, `frameBound_correct`, `costBound_correct`, `program_cellBound_correct`, and `program_frameBound_correct` |
 | `Codec.lean` | Natural and compact value roundtrips and prefix-free Core jet codes |
 | `Admission.lean` | Tail-call bounds, sharing, and coverage conditions |
 | `Prune.lean` | `prune_preserves_cmr` and `prune_preserves_eval_on_trace` |
-| [`Paper/`](../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper) | Adders, examples, and proofs of correctness and cell bounds for tail composition. The [theorem index](../docs/paper/README.md#theorem-index) maps O'Connor's results to Lean. |
+| [`Paper/`](../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper) | Adders, examples, and tail composition correctness and cell bounds. See the [theorem index](../docs/paper/README.md#theorem-index). |
 
 ### Engine, jets, and cryptography
 
@@ -159,13 +153,13 @@ valid buffers.
   `check_consensus_admission_refines`, and `consensus_fuel` cover tail-call space and cost
   calculations, memory and budget limits, minimum cost, and fuel. In `Spec/Admission.lean`,
   `fold_cost` relates the cost calculation to saturated `costBound`.
-- **Execution.** The extracted Bit Machine (`bit_machine::exec_into`) executes **without
-  tail-call optimization**. Track A admission proofs verify the consensus tail-call accounting
-  (`Spec/Admission.lean`), while `Spec/Paper/TailComposition.lean` and `Spec/Paper/TailBounds.lean`
-  prove Theorems C.1–C.2 for the core tail-call translation and match `fold`/`totals`.
-  `exec_into_tracked_erases` shows that
-  recording visits preserves execution. With a zeroed mask, `check_coverage_on_trace` requires
-  every node and both branches of every case to be visited.
+- **Tail calls.** Admission uses consensus tail-call accounting. The extracted Bit Machine
+  (`bit_machine::exec_into`) runs **without tail-call optimization**. For core terms,
+  `Spec/Paper/TailComposition.lean` and `Spec/Paper/TailBounds.lean` prove Theorems C.1–C.2
+  and relate the cell bound to `fold` and `totals`.
+- **Tracking.** `exec_into_tracked_erases` shows that recording visits preserves execution.
+  With a zeroed mask, `check_coverage_on_trace` requires visits to every node and both branches
+  of every case.
 - **Pruning.** `hide_refines`, `prune_wire_dag_into_sound`, and
   `project_witness_value_into_refines` cover generic operations. For **Core, Bitcoin, and
   Elements** programs, `prune_core_program_into_sound`, `prune_bitcoin_program_into_sound`,
@@ -174,37 +168,39 @@ valid buffers.
 
 ## 4. What Track B proves
 
-The historically named
-[linked program](../rust/crates/core/proofs/lean-bin/SimplicityBin/Program/Sha256.lean)
-holds the complete linked ELF image: **59 exports and 6 internal functions**. The proofs use individual programs for
-26 exports and `text_program` for the other 33 and the internal functions. Together they cover
-all 2,909 instructions in `[0x10000, 0x12d74)`. The 672 bytes of `.rodata` at `0x20000`
+The [linked program](../rust/crates/core/proofs/lean-bin/SimplicityBin/Program/Sha256.lean)
+contains **59 exports and 6 internal functions**. The proofs cover all 2,909 instructions
+in `[0x10000, 0x12d74)`. They use individual programs for 26 exports and `text_program`
+for the remaining 33 and all internal functions. The 672 bytes of `.rodata` at `0x20000`
 hold SHA-256 round constants, six Merkle IVs, and secp256k1 constants.
 
-The table groups the [proof modules](../rust/crates/core/proofs/lean-bin/SimplicityBin) by
-exported and internal symbol counts.
-
-| Proof Module (`SimplicityBin/`) | Symbols (Export + Internal) | What Is Proved |
+| [Proof modules](../rust/crates/core/proofs/lean-bin/SimplicityBin) | Exports + internal | Operations |
 | --- | ---: | --- |
-| `Sha256Prims`, `Sha256Round`, `Sha256Compress`, `Sha256CompressLemmas`, `CompressInto` | 8 + 2 | `ch`, `maj`, `bsig0/1`, `ssig0/1`, `round`, 16-word ring `compress` (3,586 steps), `compress_2x32_into`, `compress_half_into` |
-| `Merkle` | 8 + 0 | `compress_2x32/half`, `tmr_sum/prod`, `cmr_comp/injl`, `ihr_finalize`, `amr_comp` (`bl` composition + `.rodata` IV checks) |
-| `Types` | 3 + 2 | `ty_bit_width`, `ty_pad_left`, `ty_pad_right` on `#[repr(C)]` `TyEntry` slices (success, bad index, invalid tag, invalid child, or non-sum) |
-| `CoreJets` | 11 + 0 | `verify`, `add_32`, `full_add_32`, `eq_32`, `and/or/xor/ch/maj_32`, `sha_256_iv`, `sha_256_block` vs. `CoreJet.eval` |
-| `BitMachinePrims` | 5 + 1 | `get_bit`, `set_bit`, `is_consensus_cost_valid`, `total_frames`, `total_cells` (+ internal `analysis::total_cells`) |
-| `Secp256k1Arith`, `Secp256k1Mul`, `Secp256k1ScalarRows`, `Secp256k1ScalarKernel`, `Secp256k1ScalarMul` | 15 + 1 | Field `normalize/negate/add/is_zero/is_odd/multiply/square/multiply_beta` + scalar `normalize/negate/add/is_zero/multiply/square/multiply_lambda` (+ internal `scalar_multiply`) on all 256-bit inputs |
-| `Secp256k1Calls`, `Secp256k1Curve`, `Secp256k1Add`, `Secp256k1Rescale` | 9 + 0 | `gej_is_infinity`, `gej_negate`, `ge_is_on_curve`, `gej_double`, `gej_add`, `gej_add_ge`, `gej_equiv`, `gej_ge_equiv`, `gej_rescale` (all branches, sharing caller-frame lemmas in `Secp256k1Calls`) |
+| `Sha256Prims`, `Sha256Round` | 7 + 0 | `ch`, `maj`, `bsig0`, `bsig1`, `ssig0`, `ssig1`, `round` |
+| `Sha256Compress`, `Sha256CompressLemmas` | 1 + 0 | `compress` with a 16-word ring buffer (3,586 steps) |
+| `CompressInto` | 0 + 2 | `compress_2x32_into`, `compress_half_into` |
+| `Merkle` | 8 + 0 | `compress_2x32`, `compress_half`, `tmr_sum`, `tmr_prod`, `cmr_comp`, `cmr_injl`, `ihr_finalize`, `amr_comp` |
+| `Types` | 3 + 2 | `ty_bit_width`, `ty_pad_left`, `ty_pad_right` on `#[repr(C)]` `TyEntry` slices, including both internal padding helpers |
+| `CoreJets` | 11 + 0 | `verify`, 32-bit addition, full addition, equality, AND, OR, XOR, choice, majority, SHA-256 IV and block against `CoreJet.eval` |
+| `BitMachinePrims` | 5 + 1 | `get_bit`, `set_bit`, `is_consensus_cost_valid`, `total_frames`, `total_cells`, internal `analysis::total_cells` |
+| `Secp256k1Arith` | 9 + 0 | Field and scalar normalization, negation, addition and zero tests, plus field parity |
+| `Secp256k1Mul` | 2 + 0 | Field multiplication and squaring |
+| `Secp256k1ScalarRows`, `Secp256k1ScalarKernel`, `Secp256k1ScalarMul` | 4 + 1 | Scalar multiplication and squaring, `fe_multiply_beta`, `scalar_multiply_lambda`, internal `secp256k1_arith::scalar_multiply` |
+| `Secp256k1Curve`, `Secp256k1Rescale` | 5 + 0 | `gej_is_infinity`, `gej_negate`, `ge_is_on_curve`, `gej_double`, `gej_rescale` |
+| `Secp256k1Add` | 4 + 0 | `gej_add`, `gej_add_ge`, `gej_equiv`, `gej_ge_equiv` |
 
-The [entry conditions](../rust/crates/core/proofs/lean-bin/SimplicityBin/Abi.lean) require the
-program at its linked address, an aligned stack, and no pending model error. Memory proofs
-also specify the required buffer sizes and separation from the stack and immutable image.
-The six internal functions are the two SHA-256 compression helpers, both type padding
-helpers, `analysis::total_cells`, and `secp256k1_arith::scalar_multiply`.
+`Merkle` checks `bl` composition and the IVs in `.rodata`. The type proofs cover valid inputs,
+bad indices, invalid tags and children, and non-sums. Field and scalar arithmetic covers all
+256-bit inputs. Curve proofs share caller-frame lemmas in `Secp256k1Calls`.
 
-For the exported functions, the proofs establish return to `x30` without a model error, the
-specified result, register preservation, and bounds on memory writes. The `*_pre_satisfiable`
-witnesses show that the entry conditions can be met. `Secp256k1Add.lean` also checks
-`all_branches`. `ByteMem.lean` supplies kernel-checked memory lemmas in place of LNSym lemmas
-that depend on `bv_decide` axioms.
+The [entry conditions](../rust/crates/core/proofs/lean-bin/SimplicityBin/Abi.lean) require code
+at its linked address, an aligned stack, and no pending LNSym error. Memory proofs specify
+buffer sizes and separation from the stack and immutable image.
+
+Each export returns to `x30` with the specified result and no LNSym error. The proofs also
+establish register preservation and bound memory writes. The `*_pre_satisfiable` witnesses
+show that callers can meet the entry conditions. `Secp256k1Add.lean` checks `all_branches`.
+`ByteMem.lean` replaces LNSym lemmas that depend on `bv_decide` axioms with kernel-checked proofs.
 
 ### From Rust to instruction bytes
 
@@ -244,25 +240,25 @@ and the co-simulation harness (`0003`), and add `UMADDL`/`UMULL` (`0004`).
 
 ## 6. Reproducing and auditing locally
 
-Run `nix develop` at the repository root on Apple Silicon macOS. The first run downloads
-toolchains, dependencies, and Mathlib's compiled modules.
+Run `nix develop` at the repository root on Apple Silicon macOS. Allow time for the first
+build to download dependencies and Mathlib's compiled modules.
 
-| Command | What it checks |
+| Command | Purpose |
 | --- | --- |
 | `just check` | Run `rust-check`, `lean`, `spec-check`, and `verify-hygiene` in order |
 | `just rust-check` | Check formatting, build the workspace, run tests and doctests, and deny Clippy and rustdoc warnings |
 | `just extract` | Regenerate the committed Rust extraction with `hax-lean` |
 | `just lean` | Run extraction, fetch Mathlib's cache, and build Track A with `--wfail` |
 | `just spec-check` | Build the standalone Spec with `--wfail` and replay `SimplicityCore.Spec` with `leanchecker` |
-| `just verify-hygiene` | Scan Aeneas logs, check axioms, orphan modules and Spec isolation, replay the kernel, and lint sources |
-| `just bin-check` | Run `bin-sync` and `bin-setup`, build and replay proofs, audit instructions, axioms and imports, lint sources, and require a clean tree |
+| `just verify-hygiene` | Audit Aeneas logs, axioms, imports and Spec isolation, replay Track A, and lint sources |
+| `just bin-check` | Check ELF bytes, patch LNSym, build and replay Track B, run audits and lints, and require a clean tree |
 | `just bin-extract` | Relink the ELF and regenerate `SimplicityBin/Program/Sha256.lean` |
-| `just bin-cosim` | Run 200 random tests per instruction class by default and the directed cases in `Tools/Cosim.lean` on AArch64 |
+| `just bin-cosim` | Run directed AArch64 cases and 200 random tests per instruction class by default |
+| `just paper-check` | Check Lean links, excerpts, and local Markdown links, then compare two warning-free PDFs with `.#paper` |
 
-For a quick proof edit, run `lake build --wfail` in the relevant package after setup.
-For Track B, run `just bin-setup` first. A local Lake build skips extraction, ELF comparison,
-and the independent audits. Run the relevant gate before submitting changes. Shared Spec
-edits need both gates because the tracks use different Lean versions.
+For quick edits, run `lake build --wfail` in the package directory after setup (`just bin-setup`
+for Track B). This skips extraction, ELF comparison, and independent audits. Shared Spec changes
+need both `just check` and `just bin-check` because the tracks use different Lean versions.
 
 After changing toolchain pins, run `just check` with empty caches. For a Rust nightly change,
 also run `just bin-extract` and `just bin-check`. After changing LNSym or its patches,

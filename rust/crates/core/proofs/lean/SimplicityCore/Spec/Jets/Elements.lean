@@ -125,7 +125,11 @@ def id {A B} (j : ElementsJet A B) : Nat :=
 
 theorem id_lt {A B} (j : ElementsJet A B) : j.id < count := by
   cases j with
-  | core op => have h := op.id_lt; unfold CoreJet.count at h; change op.id < 471; omega
+  | core op =>
+    have h := op.id_lt
+    unfold CoreJet.count at h
+    change op.id < 471
+    omega
   | _ => decide
 
 structure Entry where
@@ -612,7 +616,10 @@ def extensions : List Entry := [
   ⟨.transactionId, 139, 0x08b8eb3c2d2d958458e163e94334950c0bb914a0b9d214fc5e9de8f70a17a0d4⟩]
 
 private def extensionEntry (i : Nat) (h : i < count) : Entry :=
-  extensions[i-368]'(by change i-368 < 103; unfold count at h; omega)
+  extensions[i - 368]'(by
+    change i - 368 < 103
+    unfold count at h
+    omega)
 
 def entry (i : Nat) (h : i < count) : Entry :=
   match Nat.decLt i CoreJet.count with
@@ -629,7 +636,7 @@ theorem entry_id (i : Nat) (h : i < count) : (entry i h).jet.id = i := by
   | isFalse he =>
     have all : ∀ k : Fin 103, (extensions[k.val]'k.isLt).jet.id = k.val + 368 := by decide +kernel
     have hi : 368 ≤ i := Nat.le_of_not_lt he
-    have ha := all ⟨i-368,by unfold count at h; omega⟩
+    have ha := all ⟨i - 368, by unfold count at h; omega⟩
     exact ha.trans (Nat.sub_add_cancel hi)
 
 theorem entry_jet {A B} (j : ElementsJet A B) :
@@ -764,11 +771,21 @@ def eval (r : Run) : {A B : Ty} → ElementsJet A B → A.Sem → Option B.Sem
   | _, _, .currentSequence, () => (current r).map fun row => ofU32 row.base.sequence
   | _, _, .currentAnnexHash, () => (current r).map fun row => optional ofHash256 row.base.annex
   | _, _, .currentScriptSigHash, () => (current r).map fun row => ofHash256 row.base.scriptSigHash
-  | _, _, .currentReissuanceBlinding, () => (current r).map fun row => whenPresent row.issuance.reissue (ofHash256 row.issuance.nonce)
-  | _, _, .currentNewIssuanceContract, () => (current r).map fun row => whenPresent (row.issuance.present && !row.issuance.reissue) (ofHash256 row.issuance.field)
-  | _, _, .currentReissuanceEntropy, () => (current r).map fun row => whenPresent row.issuance.reissue (ofHash256 row.issuance.field)
-  | _, _, .currentIssuanceAssetAmount, () => (current r).map fun row => whenPresent row.issuance.present (amount row.issuance.asset)
-  | _, _, .currentIssuanceTokenAmount, () => (current r).map fun row => whenPresent row.issuance.present (amount row.issuance.token)
+  | _, _, .currentReissuanceBlinding, () =>
+      (current r).map fun row =>
+        whenPresent row.issuance.reissue (ofHash256 row.issuance.nonce)
+  | _, _, .currentNewIssuanceContract, () =>
+      (current r).map fun row =>
+        whenPresent (row.issuance.present && !row.issuance.reissue) (ofHash256 row.issuance.field)
+  | _, _, .currentReissuanceEntropy, () =>
+      (current r).map fun row =>
+        whenPresent row.issuance.reissue (ofHash256 row.issuance.field)
+  | _, _, .currentIssuanceAssetAmount, () =>
+      (current r).map fun row =>
+        whenPresent row.issuance.present (amount row.issuance.asset)
+  | _, _, .currentIssuanceTokenAmount, () =>
+      (current r).map fun row =>
+        whenPresent row.issuance.present (amount row.issuance.token)
   | _, _, .currentIssuanceAssetProof, () => (current r).map fun row => ofHash256 row.issuance.assetProof
   | _, _, .currentIssuanceTokenProof, () => (current r).map fun row => ofHash256 row.issuance.tokenProof
   | _, _, .inputPegin, x =>
@@ -799,7 +816,8 @@ def eval (r : Run) : {A B : Ty} → ElementsJet A B → A.Sem → Option B.Sem
       some (optional (fun row : Input => whenPresent row.issuance.reissue (ofHash256 row.issuance.nonce))
         r.cache.tx.inputs[(toU32 x).toNat]?)
   | _, _, .newIssuanceContract, x =>
-      some (optional (fun row : Input => whenPresent (row.issuance.present && !row.issuance.reissue) (ofHash256 row.issuance.field))
+      some (optional (fun row : Input =>
+          whenPresent (row.issuance.present && !row.issuance.reissue) (ofHash256 row.issuance.field))
         r.cache.tx.inputs[(toU32 x).toNat]?)
   | _, _, .reissuanceEntropy, x =>
       some (optional (fun row : Input => whenPresent row.issuance.reissue (ofHash256 row.issuance.field))

@@ -520,7 +520,7 @@ This DAG representation of expressions is also important when we consider static
   @thm-2-3 below retains the 2017 statement. The repository verifies the compression algorithm and its implementations. It does not construct or evaluate the original unshared tree of 3,274,442 combinators.
 
   #lean("lean/SimplicityCore/Spec/Jets/Core.lean", 15, "CoreJet.sha256Block")~·
-  #lean("lean/SimplicityCore/Spec/SHA256.lean", 61, "SHA256.compress")
+  #lean("lean/SimplicityCore/Spec/SHA256.lean", 69, "SHA256.compress")
 ]
 
 #theorem("2")[SHA-256 Correct][
@@ -535,9 +535,9 @@ This DAG representation of expressions is also important when we consider static
 #note[
   For a sixteen-word block, the sliding window agrees with a fold of 64 rounds over the expanded schedule. Big-endian decoding connects the byte interface to that definition. Track A proves agreement for the Rust routine and the block jet. Track B proves the linked AArch64 routine correct in 3,586 machine steps under its entry conditions and verifies the jet wrapper. These results make no claim about OpenSSL.
 
-  #lean("lean/SimplicityCore/Spec/SHA256.lean", 38, "SHA256.round", 75, "SHA256.expandSchedule")~·
-  #lean("lean/SimplicityCore/Spec/SHA256.lean", 177, "SHA256.compress_eq_schedule_fold") <lean-thm-2-3>~·
-  #lean("lean/SimplicityCore/Spec/SHA256.lean", 201, "SHA256.compressBytes")~·
+  #lean("lean/SimplicityCore/Spec/SHA256.lean", 46, "SHA256.round", 83, "SHA256.expandSchedule")~·
+  #lean("lean/SimplicityCore/Spec/SHA256.lean", 191, "SHA256.compress_eq_schedule_fold") <lean-thm-2-3>~·
+  #lean("lean/SimplicityCore/Spec/SHA256.lean", 215, "SHA256.compressBytes")~·
   #lean("lean/SimplicityCore/Verification/Sha256.lean", 286, "compress_refines")~·
   #lean("lean/SimplicityCore/Verification/Jets.lean", 713, "jet_sha_256_block_refines")~·
   #lean("lean-bin/SimplicityBin/Sha256Compress.lean",
@@ -915,8 +915,8 @@ For our Blockchain application we expect to have jets for at least the following
   #lean("lean/SimplicityCore/Spec/Jets/Bitcoin.lean", 170, "BitcoinJet.count")~·
   #lean("lean/SimplicityCore/Spec/Jets/Elements.lean", 119, "ElementsJet.count")~·
   #lean("lean/SimplicityCore/Spec/Jets/Core.lean", 570, "CoreJet.eval")~·
-  #lean("lean/SimplicityCore/Spec/Jets/Bitcoin.lean", 289, "BitcoinJet.eval")~·
-  #lean("lean/SimplicityCore/Spec/Jets/Elements.lean", 655, "ElementsJet.eval")~·
+  #lean("lean/SimplicityCore/Spec/Jets/Bitcoin.lean", 296, "BitcoinJet.eval")~·
+  #lean("lean/SimplicityCore/Spec/Jets/Elements.lean", 662, "ElementsJet.eval")~·
   #lean("lean/SimplicityCore/Verification/Jets.lean", 775, "exec_core_jet_refines")~·
   #lean("lean/SimplicityCore/Verification/BitcoinExecution.lean", 410, "exec_into_bitcoin_refines_eval")~·
   #lean("lean/SimplicityCore/Verification/ElementsExecution.lean", 297, "exec_into_elements_refines_eval")
@@ -979,11 +979,11 @@ Together with the Simplicity implementation of digital signature verification, w
   The proposed SigHashType input belongs to the 2017 example. The modern Bitcoin and Elements sigAllHash jets take unit and read the digest from their respective transaction environments.
 
   #lean("lean/SimplicityCore/Spec/Jets/Bitcoin.lean",
-    107, "BitcoinJet.sigAllHash", 63, "Bitcoin.sigAllHash", 368, "BitcoinJet.jetSem",
+    107, "BitcoinJet.sigAllHash", 63, "Bitcoin.sigAllHash", 378, "BitcoinJet.jetSem",
   )~·
   #lean("lean/SimplicityCore/Spec/Jets/Elements.lean", 10, "ElementsJet.sigAllHash")~·
   #lean("lean/SimplicityCore/Spec/Jets/ElementsTx.lean", 321, "Elements.sigAllHash")~·
-  #lean("lean/SimplicityCore/Spec/Jets/Elements.lean", 825, "ElementsJet.jetSem")~·
+  #lean("lean/SimplicityCore/Spec/Jets/Elements.lean", 843, "ElementsJet.jetSem")~·
   #lean("lean/SimplicityCore/Spec/Paper/Examples.lean", 146, "sigHashRoot")
 ]
 
@@ -1020,7 +1020,7 @@ We use the SHA-256 hash of the combinator name for its $tag$ value.
   The equations above are historical. Modern unary commitments use 0 || child, reversing the 2017 child || 0 block. The zero half is 256 bits. Identity, unit and witness use their tagged midstates directly. The two-child case keeps left before right.
 
   #lean("lean/SimplicityCore/Spec/SHA256.lean",
-    216, "SHA256.compressHalf", 205, "SHA256.compress2x32",
+    230, "SHA256.compressHalf", 219, "SHA256.compress2x32",
   )~·
   #lean("lean/SimplicityCore/Verification/Sha256.lean", 410, "compress_half_refines")~·
   #lean("lean-bin/SimplicityBin/CompressInto.lean", 265, "compress_half_into_correct")~·
@@ -1035,7 +1035,7 @@ We use the SHA-256 hash of the combinator name for its $tag$ value.
   The modern IV is the BIP-340 tagged midstate obtained by compressing two copies of the tag digest from the SHA-256 initial state. Each of the 34 precomputed IVs has a checked equality.
 
   *Tag derivation* ·
-  #lean("lean/SimplicityCore/Spec/SHA256.lean", 295, "SHA256.tagBytes")~·
+  #lean("lean/SimplicityCore/Spec/SHA256.lean", 309, "SHA256.tagBytes")~·
   #lean("lean/SimplicityCore/Verification/Sha256.lean", 584, "bip340_tag_refines")
 
   *Type* ·
@@ -1421,7 +1421,7 @@ We have formally verified our SHA-256 compression function is correct and have p
 #note[
   These final sentences report the original project’s results and plans. The current proofs cover compression as described at @thm-2-3, arithmetic jets, elliptic curve operations and Schnorr verification.
 
-  #lean("lean/SimplicityCore/Spec/SHA256.lean", 177, "SHA256.compress_eq_schedule_fold")~·
+  #lean("lean/SimplicityCore/Spec/SHA256.lean", 191, "SHA256.compress_eq_schedule_fold")~·
   #lean("lean/SimplicityCore/Verification/JetsWord.lean", 107, "multiply_refines")~·
   #lean("lean/SimplicityCore/Verification/Secp256k1Ecmult.lean",
     187, "ecmult_correct", 240, "bip0340Verify_sound",
