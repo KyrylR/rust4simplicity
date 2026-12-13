@@ -539,11 +539,11 @@ This DAG representation of expressions is also important when we consider static
   #lean("lean/SimplicityCore/Spec/SHA256.lean", 177, "SHA256.compress_eq_schedule_fold") <lean-thm-2-3>~·
   #lean("lean/SimplicityCore/Spec/SHA256.lean", 201, "SHA256.compressBytes")~·
   #lean("lean/SimplicityCore/Verification/Sha256.lean", 286, "compress_refines")~·
-  #lean("lean/SimplicityCore/Verification/Jets.lean", 670, "jet_sha_256_block_refines")~·
+  #lean("lean/SimplicityCore/Verification/Jets.lean", 713, "jet_sha_256_block_refines")~·
   #lean("lean-bin/SimplicityBin/Sha256Compress.lean",
     447, "compress_machine_code_correct", 474, "compress_pre_satisfiable",
   )~·
-  #lean("lean-bin/SimplicityBin/CoreJets.lean", 353, "r4s_jet_sha_256_block_correct")
+  #lean("lean-bin/SimplicityBin/CoreJets.lean", 361, "r4s_jet_sha_256_block_correct")
 ]
 
 = The Bit Machine <sec-3>
@@ -917,7 +917,7 @@ For our Blockchain application we expect to have jets for at least the following
   #lean("lean/SimplicityCore/Spec/Jets/Core.lean", 570, "CoreJet.eval")~·
   #lean("lean/SimplicityCore/Spec/Jets/Bitcoin.lean", 289, "BitcoinJet.eval")~·
   #lean("lean/SimplicityCore/Spec/Jets/Elements.lean", 655, "ElementsJet.eval")~·
-  #lean("lean/SimplicityCore/Verification/Jets.lean", 697, "exec_core_jet_refines")~·
+  #lean("lean/SimplicityCore/Verification/Jets.lean", 775, "exec_core_jet_refines")~·
   #lean("lean/SimplicityCore/Verification/BitcoinExecution.lean", 410, "exec_into_bitcoin_refines_eval")~·
   #lean("lean/SimplicityCore/Verification/ElementsExecution.lean", 297, "exec_into_elements_refines_eval")
 ]
@@ -1384,10 +1384,10 @@ To validate the suitability of Simplicity, we will be building example smart con
   The 2017 proposal concerned verification of a C implementation through a verified compiler. Track A here uses Hax, Charon and Aeneas to extract Rust into Lean 4 and proves source refinement for the core evaluator and jets under their input and resource hypotheses. Track B uses LNSym to verify linked AArch64 machine code independently of extraction. Its 59 exported and 6 internal functions cover 2,909 instructions under stated entry conditions. The full interpreter has a source proof only.
 
   #lean("lean/SimplicityCore/Verification/BitMachine.lean", 1171, "exec_into_refines_eval")~·
-  #lean("lean/SimplicityCore/Verification/Jets.lean", 697, "exec_core_jet_refines")~·
+  #lean("lean/SimplicityCore/Verification/Jets.lean", 775, "exec_core_jet_refines")~·
   #lean("lean-bin/SimplicityBin/Program/Sha256.lean", 883, "text_program")~·
   #lean("lean-bin/SimplicityBin/Sha256Compress.lean", 447, "compress_machine_code_correct")~·
-  #lean("lean-bin/SimplicityBin/CoreJets.lean", 353, "r4s_jet_sha_256_block_correct")
+  #lean("lean-bin/SimplicityBin/CoreJets.lean", 361, "r4s_jet_sha_256_block_correct")
 ]
 
 Simplicity is designed as a low-level language interpreted by blockchain software.
