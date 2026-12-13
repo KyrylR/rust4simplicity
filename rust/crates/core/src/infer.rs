@@ -1414,11 +1414,14 @@ pub fn assemble_elements_program_into(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        InferError::{Mismatch, NotProgram, Occurs, SharingNotMaximal, Workspace},
+        *,
+    };
     use crate::bit_machine::ExecError;
     use crate::codec::{Mode::*, *};
     use crate::jets::catalog::{CORE_JET_CMRS, CORE_JET_COSTS, CORE_JET_COUNT};
-    use crate::test_arena::{Arena, hex32};
+    use crate::test_arena::{Arena, hex32, try_push};
 
     fn node(tag: u32, left: u32, right: u32) -> WireNode {
         WireNode { tag, left, right }
@@ -1504,7 +1507,7 @@ mod tests {
     }
 
     #[test]
-    fn errors_jets_and_radix_sort() {
+    fn invalid_network_jets_leave_the_arena_untouched() {
         let mut a = Arena::new();
         let (hash, index) = (a.word(8), a.word(5));
         let (outpoint, reversed, empty) = (
@@ -1513,75 +1516,56 @@ mod tests {
             a.prod(a.one, a.one),
         );
         let saved = (a.nodes[0], a.roots[0]);
-        for el in [false, true] {
-            let id = if el {
-                elements::JET_CURRENT_PREV_OUTPOINT
-            } else {
-                bitcoin::JET_CURRENT_PREV_OUTPOINT
-            };
-            for (s, t, jet) in [
+        for (elements, id) in [
+            (false, bitcoin::JET_CURRENT_PREV_OUTPOINT),
+            (true, elements::JET_CURRENT_PREV_OUTPOINT),
+        ] {
+            for (src, tgt, jet) in [
                 (empty, outpoint, id),
                 (a.one, reversed, id),
                 (a.one, outpoint, u32::MAX),
                 (a.one, a.one, 0),
             ] {
-                let res = if el {
-                    node_push_elements_jet(
-                        &a.tys,
-                        &a.tmrs,
-                        a.ty_len,
-                        &mut a.nodes,
-                        &mut a.roots,
-                        &mut a.node_len,
-                        s,
-                        t,
-                        jet,
-                    )
+                let res = if elements {
+                    try_push!(a, node_push_elements_jet, src, tgt, jet)
                 } else {
-                    node_push_bitcoin_jet(
-                        &a.tys,
-                        &a.tmrs,
-                        a.ty_len,
-                        &mut a.nodes,
-                        &mut a.roots,
-                        &mut a.node_len,
-                        s,
-                        t,
-                        jet,
-                    )
+                    try_push!(a, node_push_bitcoin_jet, src, tgt, jet)
                 };
                 assert_eq!(res, Err(NodeError::InvalidType));
                 assert_eq!((a.node_len, a.nodes[0], a.roots[0]), (0, saved.0, saved.1));
             }
         }
+    }
 
+    #[test]
+    fn inference_rejects_recursive_and_incompatible_types() {
         let cycle = encode(&[node(IDEN, 0, 0), node(TAKE, 0, 0), node(COMP, 0, 1)]);
         let mismatch = encode(&[EMPTY_WIRE, node(JET, 0, 0), node(COMP, 0, 1)]);
+        assert_eq!(build(&cycle, &[], Expression).err(), Some(Occurs));
+        assert_eq!(build(&mismatch, &[], Expression).err(), Some(Mismatch));
+    }
+
+    #[test]
+    fn product_expression_is_not_a_redeem_program() {
         let product = encode(&[EMPTY_WIRE, node(PAIR, 0, 0)]);
-        assert_eq!(
-            build(&cycle, &[], Expression).err(),
-            Some(InferError::Occurs)
-        );
-        assert_eq!(
-            build(&mismatch, &[], Expression).err(),
-            Some(InferError::Mismatch)
-        );
-        assert_eq!(
-            build(&product, &[], Redeem).err(),
-            Some(InferError::NotProgram)
-        );
+        assert_eq!(build(&product, &[], Redeem).err(), Some(NotProgram));
         let (a, _) = build(&product, &[], Expression).unwrap();
         assert_eq!(
             (a.ty_len, a.tys[1].bit_width, a.tys[1].tag),
             (2, 0, TY_PROD)
         );
         assert_eq!(a.nodes[0].src_ty, 0);
-        let (e, b) = (&mut [], &mut []);
-        assert_eq!(
-            infer_types(&[EMPTY_WIRE], 1, e, &mut [], &mut [], b, &mut []),
-            Err(InferError::Workspace)
-        );
+    }
 
+    #[test]
+    fn inference_rejects_empty_workspace() {
+        let (vars, work, tree) = (&mut [], &mut [], &mut []);
+        let result = infer_types(&[EMPTY_WIRE], 1, vars, work, tree, &mut [], &mut []);
+        assert_eq!(result, Err(Workspace));
+    }
+
+    #[test]
+    fn sharing_sort_is_stable_and_respects_workspace_limits() {
         let mut ids = [[0; 32]; 33];
         for (i, id) in ids[..32].iter_mut().enumerate() {
             id[i] = 255;
@@ -1593,28 +1577,30 @@ mod tests {
         for (n, m) in [(32, 33), (33, 32)] {
             assert_eq!(
                 check_maximal_sharing_into(&ids, &mut a[..n], &mut b[..m]),
-                Err(InferError::Workspace)
+                Err(Workspace)
             );
         }
         ids[32] = ids[0];
         assert_eq!(
             check_maximal_sharing_into(&ids, &mut a, &mut b),
-            Err(InferError::SharingNotMaximal)
+            Err(SharingNotMaximal)
         );
         assert_eq!(&a[31..33], &[0, 32]);
     }
 
     #[test]
-    fn redeem_programs_and_sharing() {
+    fn duplicate_nodes_are_allowed_only_in_expressions() {
         let dup = [0xa8, 0x40, 0x20];
-        let not_max = Some(InferError::SharingNotMaximal);
-        assert_eq!(build(&dup, &[], Redeem).err(), not_max);
+        assert_eq!(build(&dup, &[], Redeem).err(), Some(SharingNotMaximal));
         assert!(build(&dup, &[], Expression).is_ok());
         run(&[0x88, 0], &[], Ok(vec![]));
+    }
 
+    #[test]
+    fn equal_witness_values_require_sharing() {
         let p = [0xcd, 0xd2, 0x10, 0x14, 0xe0, 0x50, 0x50];
         for w in [0, 0xc0] {
-            assert_eq!(build(&p, &[w], Redeem).err(), not_max);
+            assert_eq!(build(&p, &[w], Redeem).err(), Some(SharingNotMaximal));
         }
         for w in [0x40, 0x80] {
             run(&p, &[w], Ok(vec![]));
@@ -1623,21 +1609,33 @@ mod tests {
             build(&p, &[1], Redeem).err(),
             Some(InferError::Witness(CodecError::Padding))
         );
+    }
 
-        let (w, h, case) = (node(WITNESS, 0, 0), node(HIDDEN, 0, 0), node(CASE, 1, 2));
-        let unshared = encode(&[
-            w,
+    fn witness_assertion() -> Vec<WireNode> {
+        vec![
+            node(WITNESS, 0, 0),
             EMPTY_WIRE,
-            h,
-            case,
-            h,
-            node(CASE, 3, 4),
-            node(COMP, 0, 5),
-        ]);
-        assert_eq!(build(&unshared, &[0], Redeem).err(), not_max);
-        let shared = encode(&[w, EMPTY_WIRE, h, case, node(CASE, 3, 2), node(COMP, 0, 4)]);
-        run(&shared, &[0], Ok(vec![]));
-        let wire = [w, EMPTY_WIRE, h, case, node(COMP, 0, 3)];
+            node(HIDDEN, 0, 0),
+            node(CASE, 1, 2),
+        ]
+    }
+
+    #[test]
+    fn identical_hidden_branches_must_share_a_node() {
+        let mut shared = witness_assertion();
+        let mut unshared = shared.clone();
+        unshared.extend([node(HIDDEN, 0, 0), node(CASE, 3, 4), node(COMP, 0, 5)]);
+        let error = build(&encode(&unshared), &[0], Redeem).err();
+        assert_eq!(error, Some(SharingNotMaximal));
+
+        shared.extend([node(CASE, 3, 2), node(COMP, 0, 4)]);
+        run(&encode(&shared), &[0], Ok(vec![]));
+    }
+
+    #[test]
+    fn sharing_compares_hidden_identities_instead_of_raw_hashes() {
+        let mut wire = witness_assertion();
+        wire.push(node(COMP, 0, 3));
         let (a, _) = build(&encode(&wire), &[0], Redeem).unwrap();
         let mut unit = a.roots[1];
         for raw in [unit.cmr, unit.ihr] {
@@ -1645,90 +1643,91 @@ mod tests {
         }
         unit.ihr = crate::merkle::hidden_identity_hash(unit.cmr);
         let mut ids = [[0; 32]; 2];
-        collect_wire_identities_into(
-            &[h, EMPTY_WIRE],
-            2,
-            &[unit.cmr],
-            &[u32::MAX, 0],
-            &[unit],
-            &mut ids,
-        )
-        .unwrap();
+        let hidden = [node(HIDDEN, 0, 0), EMPTY_WIRE];
+        let map = [u32::MAX, 0];
+        collect_wire_identities_into(&hidden, 2, &[unit.cmr], &map, &[unit], &mut ids).unwrap();
         assert_eq!(ids, [unit.ihr; 2]);
         assert_eq!(
             check_maximal_sharing_into(&ids, &mut [0; 2], &mut [0; 2]),
-            Err(InferError::SharingNotMaximal)
+            Err(SharingNotMaximal)
         );
+    }
 
-        run(&[0x24], &[], Ok(vec![]));
-        let p = [0xaf, 0x80, 0x80];
-        let good = run(&p, &[0x80], Ok(vec![]));
-        let bad = run(&p, &[0], Err(ExecError::JetFailed));
-        assert_eq!(
-            good.cmr,
-            hex32("a405416bcc7ae2c62534b27485020b29929a73a7e16ee63b512ed7b4655075fb")
-        );
-        assert_eq!(
-            good.ihr,
-            hex32("b2a68215786d4fd350d9a1954f965914ed8e36d6e092036438f0cafe6e9ad635")
-        );
+    const VERIFY_WITNESS: [u8; 3] = [0xaf, 0x80, 0x80];
+
+    #[test]
+    fn verify_witness_changes_identity_but_keeps_the_commitment() {
+        let good = run(&VERIFY_WITNESS, &[0x80], Ok(vec![]));
+        let bad = run(&VERIFY_WITNESS, &[0], Err(ExecError::JetFailed));
+        let cmr = hex32("a405416bcc7ae2c62534b27485020b29929a73a7e16ee63b512ed7b4655075fb");
+        assert_eq!(good.cmr, cmr);
+        let ihr = hex32("b2a68215786d4fd350d9a1954f965914ed8e36d6e092036438f0cafe6e9ad635");
+        assert_eq!(good.ihr, ihr);
         assert_eq!(good.cmr, bad.cmr);
         assert_ne!(good.imr, bad.imr);
+    }
+
+    #[test]
+    fn verify_requires_exactly_one_padded_witness_bit() {
         for (wit, e) in [
             (&[][..], CodecError::Eof),
             (&[0x81], CodecError::Padding),
             (&[0x80, 0], CodecError::TrailingBytes),
         ] {
-            assert_eq!(build(&p, wit, Redeem).err(), Some(InferError::Witness(e)));
+            let error = build(&VERIFY_WITNESS, wit, Redeem).err();
+            assert_eq!(error, Some(InferError::Witness(e)));
         }
-        let sh = run(
+    }
+
+    #[test]
+    fn redeem_shared_witness_annotation() {
+        let shared = run(
             &[0xc9, 0xc4, 0x6d, 0xb8, 0x82, 0x30, 0x10],
             &[0xde, 0xad, 0xbe, 0xef],
             Ok(vec![]),
         );
-        assert_eq!(
-            sh.amr,
-            hex32("1f98ab7a78af799dc2efd3f4288a5934f288a73502b79db581eaf7342798a415")
-        );
-        let disc = run(&[0xc9, 0x09, 0x20, 0x74, 0x90, 0x40], &[], Ok(vec![]));
-        assert_eq!(
-            disc.ihr,
-            hex32("85313720ee43ae0ee03f88b05e6d9e4494308c6897bdeb3e93b94559c3317484")
-        );
-        run(
-            &encode(&[node(WORD, 0, 0), node(JET, 0, 0), node(COMP, 0, 1)]),
-            &[],
-            Ok(vec![]),
-        );
+        let amr = hex32("1f98ab7a78af799dc2efd3f4288a5934f288a73502b79db581eaf7342798a415");
+        assert_eq!(shared.amr, amr);
+    }
 
-        let (ok, fail) = (Ok(vec![]), Err(ExecError::AssertFailed));
-        for select in [INJL, INJR] {
+    #[test]
+    fn redeem_disconnect_identity() {
+        let disc = run(&[0xc9, 0x09, 0x20, 0x74, 0x90, 0x40], &[], Ok(vec![]));
+        let ihr = hex32("85313720ee43ae0ee03f88b05e6d9e4494308c6897bdeb3e93b94559c3317484");
+        assert_eq!(disc.ihr, ihr);
+    }
+
+    #[test]
+    fn redeem_unit() {
+        run(&[0x24], &[], Ok(vec![]));
+    }
+
+    #[test]
+    fn redeem_constant_word_through_verify() {
+        let word = encode(&[node(WORD, 0, 0), node(JET, 0, 0), node(COMP, 0, 1)]);
+        run(&word, &[], Ok(vec![]));
+    }
+
+    #[test]
+    fn assertions_fail_only_when_selecting_the_hidden_branch() {
+        for (select, assert_left, assert_right) in [
+            (INJL, Ok(vec![]), Err(ExecError::AssertFailed)),
+            (INJR, Err(ExecError::AssertFailed), Ok(vec![])),
+        ] {
             let mut wire = vec![EMPTY_WIRE, node(select, 0, 0), node(PAIR, 1, 0), EMPTY_WIRE];
             let mut case = wire.clone();
             case.extend([node(CASE, 3, 3), node(COMP, 2, 4)]);
-            run(&encode(&case), &[], ok.clone());
-            wire.extend([node(HIDDEN, 0, 0), node(CASE, 3, 4), node(COMP, 2, 5)]);
-            run(
-                &encode(&wire),
-                &[],
-                if select == INJL {
-                    ok.clone()
-                } else {
-                    fail.clone()
-                },
-            );
-            wire.swap(3, 4);
-            run(
-                &encode(&wire),
-                &[],
-                if select == INJR {
-                    ok.clone()
-                } else {
-                    fail.clone()
-                },
-            );
-        }
+            run(&encode(&case), &[], Ok(vec![]));
 
+            wire.extend([node(HIDDEN, 0, 0), node(CASE, 3, 4), node(COMP, 2, 5)]);
+            run(&encode(&wire), &[], assert_left);
+            wire.swap(3, 4);
+            run(&encode(&wire), &[], assert_right);
+        }
+    }
+
+    #[test]
+    fn deep_products_of_units_need_no_witness_bits() {
         let mut wire = vec![EMPTY_WIRE];
         wire.extend((0..256).map(|i| node(PAIR, i, i)));
         let (a, _) = build(&encode(&wire), &[], Expression).unwrap();
@@ -1737,6 +1736,10 @@ mod tests {
         let h =
             hash_compact_value_and_materialize(&mut r, &[], &a.tys, 256, &mut [], &mut w, &mut []);
         assert_eq!(h, Ok(crate::sha256::hash_bytes(&[])));
+    }
+
+    #[test]
+    fn opposite_injections_share_the_same_sum_type() {
         let p = encode(&[
             EMPTY_WIRE,
             node(INJL, 0, 0),

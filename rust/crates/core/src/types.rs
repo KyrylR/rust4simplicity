@@ -321,8 +321,8 @@ pub fn ty_push_word(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::test_arena::{Arena, hex32};
+    use super::{TyError::*, *};
+    use crate::test_arena::{Arena, WORD_TMRS, hex32};
 
     fn width(a: &Arena, i: u32) -> u32 {
         ty_bit_width(&a.tys, a.ty_len, i).unwrap()
@@ -332,17 +332,7 @@ mod tests {
     fn widths_tmrs_and_padding() {
         let mut a = Arena::new();
         assert_eq!((a.one, width(&a, a.one), a.tmrs[0]), (0, 0, tmr_unit()));
-        for (n, want) in (0u32..).zip([
-            "885a22de3edb3f40db0609c24023303fec6787be4d4921e45ee9d983acb5d89d",
-            "5522ba1c92894df25723cfeb5af259f4c55a5cfc8200d59bad0964997f9b2b04",
-            "fa28ba9f0f07b4fae4dd8623614112ff3bafabe29c415d2e0c1ed3c4135128e0",
-            "d343e4d5faa4cea44bb711ef4b1b96b7e0fb26cfa85a960439ba8458c0b6c5c3",
-            "628c361f09cb2e5baad9c6b726a9fa95d1da67797ee24ccf01410c9793399500",
-            "b1a9f9687833dc44bc8f17d3cbc255b7aa499a78fec85cc98a0c335c86ed26e9",
-            "fd75bcd8cb55a5e424e09288ac8eb42942534ec1099b72bece0ea2c5479bf3e7",
-            "e394d2a0516d738d6e0459b91bb0dd471d0daa779671a5313b62140ec70a226e",
-            "e4c4728d876749bebe4d6297dfadd42ce26844500d96c5e9146157508eb9098f",
-        ]) {
+        for (n, want) in (0u32..).zip(WORD_TMRS) {
             let start = a.ty_len;
             let w = a.word(n);
             assert_eq!(
@@ -390,109 +380,93 @@ mod tests {
     }
 
     #[test]
-    fn error_paths() {
-        use TyError::*;
-        assert_eq!(
-            (
-                core::mem::size_of::<TyEntry>(),
-                core::mem::align_of::<TyEntry>(),
-                MAX_CELLS as usize
-            ),
-            (16, 4, (2 << 30) - 1)
-        );
+    fn type_layout_and_cell_limit() {
+        assert_eq!(core::mem::size_of::<TyEntry>(), 16);
+        assert_eq!(core::mem::align_of::<TyEntry>(), 4);
+        assert_eq!(MAX_CELLS as usize, (2 << 30) - 1);
+    }
+
+    fn bit_pair_arena() -> (Arena, u32) {
         let mut a = Arena::new();
-        let (unit, w0) = (a.one, a.word(0));
-        let prod = a.prod(w0, w0);
-        let len = a.ty_len;
+        let bit = a.word(0);
+        let pair = a.prod(bit, bit);
+        (a, pair)
+    }
 
-        assert_eq!(ty_bit_width(&a.tys, len, len as u32), Err(OutOfBounds));
-        assert_eq!(ty_bit_width(&a.tys[..2], len, unit), Err(OutOfBounds));
-        assert_eq!(ty_sum_entry(&a.tys[..2], len, 0, 0), Err(OutOfBounds));
-        assert_eq!(ty_pad_left(&a.tys, len, u32::MAX), Err(OutOfBounds));
+    #[test]
+    fn width_and_padding_reject_invalid_types() {
+        let (mut a, pair) = bit_pair_arena();
+        let (tys, len, unit) = (&mut a.tys, a.ty_len, a.one);
+        let end = len as u32;
+        assert_eq!(ty_bit_width(tys, len, end), Err(OutOfBounds));
+        assert_eq!(ty_bit_width(&tys[..2], len, unit), Err(OutOfBounds));
+        assert_eq!(ty_sum_entry(&tys[..2], len, 0, 0), Err(OutOfBounds));
+        assert_eq!(ty_pad_left(tys, len, u32::MAX), Err(OutOfBounds));
+        assert_eq!(ty_pad_left(tys, len, unit), Err(NotSum));
+        assert_eq!(ty_pad_right(tys, len, pair), Err(NotSum));
 
-        let (bad, mut l) = (len as u32, len);
-        assert_eq!(
-            ty_push_sum(&mut a.tys, &mut a.tmrs, &mut l, unit, bad),
-            Err(InvalidChild)
-        );
-        assert_eq!(
-            ty_push_prod(&mut a.tys, &mut a.tmrs, &mut l, bad, unit),
-            Err(InvalidChild)
-        );
-        assert_eq!(
-            ty_prod_entry(&a.tys, len, u32::MAX, unit),
-            Err(InvalidChild)
-        );
-        assert_eq!(l, len);
+        tys[len] = ty_unit_entry();
+        tys[len].tag = 3;
+        assert_eq!(ty_bit_width(tys, len + 1, end), Err(InvalidTag));
+        assert_eq!(ty_pad_right(tys, len + 1, end), Err(InvalidTag));
+    }
 
-        assert_eq!(
-            (
-                ty_pad_left(&a.tys, len, unit),
-                ty_pad_right(&a.tys, len, prod)
-            ),
-            (Err(NotSum), Err(NotSum))
-        );
-        a.tys[len] = TyEntry {
-            tag: 3,
-            ..ty_unit_entry()
-        };
-        assert_eq!(ty_bit_width(&a.tys, len + 1, len as u32), Err(InvalidTag));
-        assert_eq!(ty_pad_right(&a.tys, len + 1, len as u32), Err(InvalidTag));
+    #[test]
+    fn invalid_children_leave_the_type_count_unchanged() {
+        let (mut a, _) = bit_pair_arena();
+        let (tys, tmrs, mut len) = (&mut a.tys, &mut a.tmrs, a.ty_len);
+        let (unit, bad) = (a.one, len as u32);
+        let invalid = Err(InvalidChild);
+        assert_eq!(ty_push_sum(tys, tmrs, &mut len, unit, bad), invalid);
+        assert_eq!(ty_push_prod(tys, tmrs, &mut len, bad, unit), invalid);
+        let prod = ty_prod_entry(tys, a.ty_len, u32::MAX, unit);
+        assert_eq!(prod, Err(InvalidChild));
+        assert_eq!(len, a.ty_len);
+    }
 
+    #[test]
+    fn short_type_or_root_buffers_roll_back_pushes() {
+        let (mut a, _) = bit_pair_arena();
+        let (tys, tmrs, mut len) = (&mut a.tys, &mut a.tmrs, a.ty_len);
+        let (unit, start) = (a.one, len);
+        let full = Err(CapacityExceeded);
+        assert_eq!(ty_push_unit(&mut tys[..start], tmrs, &mut len), full);
         assert_eq!(
-            ty_push_unit(&mut a.tys[..len], &mut a.tmrs, &mut l),
-            Err(CapacityExceeded)
+            ty_push_sum(tys, &mut tmrs[..start], &mut len, unit, unit),
+            full
         );
-        assert_eq!(
-            ty_push_sum(&mut a.tys, &mut a.tmrs[..len], &mut l, unit, unit),
-            Err(CapacityExceeded)
-        );
-        assert_eq!(
-            ty_push_word(&mut a.tys[..len + 3], &mut a.tmrs, &mut l, 2),
-            Err(CapacityExceeded)
-        );
-        assert_eq!(l, len);
+        assert_eq!(ty_push_word(&mut tys[..start + 3], tmrs, &mut len, 2), full);
+        assert_eq!(len, start);
+    }
 
+    #[test]
+    fn width_overflow_leaves_room_for_a_valid_sum() {
+        let (mut a, _) = bit_pair_arena();
+        let mut len = a.ty_len;
+        let overflow = Err(BitWidthOverflow);
         assert_eq!(
-            ty_push_word(&mut a.tys, &mut a.tmrs, &mut l, 31),
-            Err(BitWidthOverflow)
+            ty_push_word(&mut a.tys, &mut a.tmrs, &mut len, 31),
+            overflow
         );
-        assert_eq!(l, len);
+        assert_eq!(len, a.ty_len);
         let w30 = a.word(30);
         assert_eq!(width(&a, w30), 1 << 30);
-        let mut l = a.ty_len;
-        assert_eq!(
-            ty_push_prod(&mut a.tys, &mut a.tmrs, &mut l, w30, w30),
-            Err(BitWidthOverflow)
-        );
-        let next = l as u32;
-        assert_eq!(
-            ty_push_sum(&mut a.tys, &mut a.tmrs, &mut l, w30, unit),
-            Ok(next)
-        );
-        assert_eq!(ty_bit_width(&a.tys, l, next), Ok((1 << 30) + 1));
-        let tys = [
-            TyEntry {
-                bit_width: u32::MAX,
-                ..ty_unit_entry()
-            },
-            ty_unit_entry(),
-        ];
-        assert_eq!(
-            (ty_sum_entry(&tys, 2, 0, 1), ty_prod_entry(&tys, 2, 0, 0)),
-            (Err(BitWidthOverflow), Err(BitWidthOverflow))
-        );
-        assert_eq!(
-            ty_sum_entry(
-                &[TyEntry {
-                    bit_width: MAX_CELLS,
-                    ..ty_unit_entry()
-                }],
-                1,
-                0,
-                0
-            ),
-            Err(BitWidthOverflow)
-        );
+        let (tys, tmrs, mut len) = (&mut a.tys, &mut a.tmrs, a.ty_len);
+        assert_eq!(ty_push_prod(tys, tmrs, &mut len, w30, w30), overflow);
+        assert_eq!(len, a.ty_len);
+        let next = len as u32;
+        assert_eq!(ty_push_sum(tys, tmrs, &mut len, w30, a.one), Ok(next));
+        assert_eq!(ty_bit_width(tys, len, next), Ok((1 << 30) + 1));
+    }
+
+    #[test]
+    fn entries_reject_arithmetic_overflow_and_excess_width() {
+        let mut tys = [ty_unit_entry(); 2];
+        tys[0].bit_width = u32::MAX;
+        assert_eq!(ty_sum_entry(&tys, 2, 0, 1), Err(BitWidthOverflow));
+        assert_eq!(ty_prod_entry(&tys, 2, 0, 0), Err(BitWidthOverflow));
+
+        tys[0].bit_width = MAX_CELLS;
+        assert_eq!(ty_sum_entry(&tys[..1], 1, 0, 0), Err(BitWidthOverflow));
     }
 }

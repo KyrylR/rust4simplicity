@@ -98,10 +98,10 @@ fn div_mod_128_64(hi: u64, lo: u64, d: u64) -> (u64, u64) {
     (q, r)
 }
 
-#[allow(
-    clippy::manual_checked_ops,
-    reason = "one guard for both division and remainder in extraction"
-)]
+// Division by zero leaves the dividend as the remainder.
+// Keep one guard for both operations in extraction.
+#[allow(unknown_lints, reason = "Clippy 1.88 lacks manual_checked_ops")]
+#[allow(clippy::manual_checked_ops)]
 fn div_mod(x: u64, y: u64) -> (u64, u64) {
     if y == 0 { (0, x) } else { (x / y, x % y) }
 }

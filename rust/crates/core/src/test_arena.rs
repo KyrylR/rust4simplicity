@@ -22,6 +22,19 @@ use crate::types::{TyEntry, ty_push_prod, ty_push_sum, ty_push_unit, ty_push_wor
 const TY_CAP: usize = 256 + 2 * CORE_JET_COUNT;
 const NODE_CAP: usize = 256 + 8 * CORE_JET_COUNT;
 
+/// Type roots for words of 1 through 256 bits, indexed by the width exponent.
+pub(crate) const WORD_TMRS: [&str; 9] = [
+    "885a22de3edb3f40db0609c24023303fec6787be4d4921e45ee9d983acb5d89d",
+    "5522ba1c92894df25723cfeb5af259f4c55a5cfc8200d59bad0964997f9b2b04",
+    "fa28ba9f0f07b4fae4dd8623614112ff3bafabe29c415d2e0c1ed3c4135128e0",
+    "d343e4d5faa4cea44bb711ef4b1b96b7e0fb26cfa85a960439ba8458c0b6c5c3",
+    "628c361f09cb2e5baad9c6b726a9fa95d1da67797ee24ccf01410c9793399500",
+    "b1a9f9687833dc44bc8f17d3cbc255b7aa499a78fec85cc98a0c335c86ed26e9",
+    "fd75bcd8cb55a5e424e09288ac8eb42942534ec1099b72bece0ea2c5479bf3e7",
+    "e394d2a0516d738d6e0459b91bb0dd471d0daa779671a5313b62140ec70a226e",
+    "e4c4728d876749bebe4d6297dfadd42ce26844500d96c5e9146157508eb9098f",
+];
+
 /// The pruned-branch CMR of every test assertion.
 pub(crate) const PRUNED: [u8; 32] = [0xaa; 32];
 pub(crate) const ZERO_NODE: Node = Node {
@@ -90,6 +103,7 @@ macro_rules! try_push {
         $f(&$a.tys, &$a.tmrs, $a.ty_len, &mut $a.nodes, &mut $a.roots, &mut $a.node_len $(, $arg)*)
     };
 }
+pub(crate) use try_push;
 macro_rules! push { ($($t:tt)*) => { try_push!($($t)*).unwrap() }; }
 macro_rules! push_fns {
     ($($name:ident($($a:ident: $t:ty),*) => $f:ident($($e:expr),*);)*) => {$(

@@ -435,62 +435,64 @@ mod tests {
         state_to_bytes(state)
     }
 
+    #[track_caller]
+    fn assert_digest(msg: &[u8], expected: &str) {
+        let digest = hex32(expected);
+        assert_eq!(hash_bytes(msg), digest, "len {}", msg.len());
+        assert_eq!(hash_bytes_both(msg), digest, "len {}", msg.len());
+    }
+
     #[test]
-    fn vectors_tags_and_compress_parity() {
-        let check = |msg: &[u8], want: &str| {
-            let w = hex32(want);
-            assert_eq!(
-                (hash_bytes(msg), hash_bytes_both(msg)),
-                (w, w),
-                "len {}",
-                msg.len()
-            );
-        };
-        for (msg, want) in [
-            (&b""[..], "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
-            (b"abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"),
-            (b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq", "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"),
-            (b"0123456701234567012345670123456701234567012345670123456701234567", "8182cadb21af0e37c06414ece08e19c65bdb22c396d48ba7341012eea9ffdfdd"),
-            (b"abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu", "cf5b16a778af8380036ce59e7b0492370b249b11e8f07a51afac45037afee9d1"),
-        ] {
-            check(msg, want);
+    fn standard_sha256_vectors() {
+        let messages: [&[u8]; 5] = [
+            b"",
+            b"abc",
+            b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq",
+            b"0123456701234567012345670123456701234567012345670123456701234567",
+            b"abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu",
+        ];
+        let expected: [&str; 5] = [
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+            "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
+            "8182cadb21af0e37c06414ece08e19c65bdb22c396d48ba7341012eea9ffdfdd",
+            "cf5b16a778af8380036ce59e7b0492370b249b11e8f07a51afac45037afee9d1",
+        ];
+        for (msg, digest) in messages.into_iter().zip(expected) {
+            assert_digest(msg, digest);
         }
         let million = vec![b'a'; 1_000_000];
-        check(
+        assert_digest(
             &million,
             "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0",
         );
-        for (n, want) in [
-            (
-                55,
-                "9f4390f8d30c2dd92ec9f095b65e2b9ae9b0a925a5258e241c9f1e910f734318",
-            ),
-            (
-                56,
-                "b35439a4ac6f0948b6d6f9e3c6af0f5f590ce20f1bde7090ef7970686ec6738a",
-            ),
-            (
-                63,
-                "7d3e74a05d7db15bce4ad9ec0658ea98e3f06eeecf16b4c6fff2da457ddc2f34",
-            ),
-            (
-                64,
-                "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb",
-            ),
-            (
-                65,
-                "635361c48bb9eab14198e76ea8ab7f1a41685d6ad62aa9146d301d4f17eb0ae0",
-            ),
-        ] {
-            check(&million[..n], want);
-        }
+    }
 
+    #[test]
+    fn padding_across_length_and_block_boundaries() {
+        let bytes = [b'a'; 65];
+        for (n, expected) in [55, 56, 63, 64, 65].into_iter().zip([
+            "9f4390f8d30c2dd92ec9f095b65e2b9ae9b0a925a5258e241c9f1e910f734318",
+            "b35439a4ac6f0948b6d6f9e3c6af0f5f590ce20f1bde7090ef7970686ec6738a",
+            "7d3e74a05d7db15bce4ad9ec0658ea98e3f06eeecf16b4c6fff2da457ddc2f34",
+            "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb",
+            "635361c48bb9eab14198e76ea8ab7f1a41685d6ad62aa9146d301d4f17eb0ae0",
+        ]) {
+            assert_digest(&bytes[..n], expected);
+        }
+    }
+
+    #[test]
+    fn state_bytes_are_big_endian() {
         let bytes = state_to_bytes(IV);
         assert_eq!(
             (bytes_to_state(&bytes), &bytes[..4]),
             (IV, &[0x6a, 0x09, 0xe6, 0x67][..])
         );
+    }
 
+    #[test]
+    fn bip340_tags_compress_two_copies_of_the_tag_hash() {
         for (t, want) in [
             (
                 &b"Simplicity\x1fType\x1funit"[..],
@@ -527,8 +529,10 @@ mod tests {
                 (bip340_tag(t), hex32(want), hex32(want))
             );
         }
+    }
 
-        // 4096 chained pseudo-random blocks.
+    #[test]
+    fn in_place_compression_matches_a_chain_of_pseudorandom_blocks() {
         let (mut x, mut state) = (0x9e37_79b9u32, IV);
         for _ in 0..4096 {
             let mut block = [0u8; 64];
@@ -540,8 +544,10 @@ mod tests {
             }
             state = compress_both(state, &block);
         }
+    }
 
-        // CMR helpers and `_into` parity.
+    #[test]
+    fn jet_commitment_from_bit_zero() {
         let bit0 = state_to_bytes(compress_half(
             bip340_tag(b"Simplicity\x1fCommitment\x1finjl"),
             &tag(b"Simplicity\x1fCommitment\x1funit"),
@@ -571,7 +577,10 @@ mod tests {
             cmr,
             hex32("a51cfd799d0bc368f48208032fc3881953f35aa7fd2b985cb237cbad143e30d2")
         );
+    }
 
+    #[test]
+    fn in_place_merkle_compression_matches_pure_functions() {
         let (left, right, mut out) = (tag(b"left"), tag(b"right"), [0u8; 32]);
         compress_2x32_into::<Native>(&IV, &left, &right, &mut out);
         assert_eq!(out, state_to_bytes(compress_2x32(IV, &left, &right)));
