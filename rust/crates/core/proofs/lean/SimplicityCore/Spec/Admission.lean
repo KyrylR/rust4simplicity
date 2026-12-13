@@ -86,7 +86,10 @@ def fold (bits : Nat) (jc : JetCost J) : {A B : Ty} → Term J A B → Bounds
 
 theorem fold_cost (bits : Nat) (jc : JetCost J) {A B} (t : Term J A B) :
     (fold bits jc t).cost = clip (costBound jc t) := by
-  induction t <;> simp only [fold, combine, hidden, costBound, sat, clip, costOverhead, *] <;> omega
+  induction t
+  all_goals
+    simp only [fold, combine, hidden, costBound, sat, clip, costOverhead, *]
+    omega
 
 inductive Rejection where
   | execMemory | execBudget | overweight

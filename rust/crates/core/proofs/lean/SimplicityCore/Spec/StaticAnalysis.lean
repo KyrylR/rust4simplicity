@@ -13,36 +13,45 @@ open BitMachine
 
 /-! ### Bit Machine shape-preservation helpers and theorem -/
 
+private def PreservesShape (p : Program) : Prop :=
+  ∀ {s₀ s₁ : RunState}, exec p s₀ = .running s₁ → runStateShape s₀ = runStateShape s₁
+
 private theorem exec_seq_running {p q : Program} {s₀ s₂ : RunState}
     (h : exec (p ;;; q) s₀ = .running s₂) :
     ∃ s₁, exec p s₀ = .running s₁ ∧ exec q s₁ = .running s₂ := by
-  rw [exec] at h
-  cases hp : exec p s₀ with
-  | running s₁ => rw [hp] at h; exact ⟨s₁, rfl, h⟩
-  | aborted => rw [hp] at h; cases h
-  | crashed => rw [hp] at h; cases h
+  simp only [exec] at h
+  split at h
+  · next s₁ hp => exact ⟨s₁, hp, h⟩
+  · cases h
+  · cases h
 
 private theorem exec_branch_running {p q : Program} {s₀ s₁ : RunState}
     (h : exec (.branch p q) s₀ = .running s₁) :
     exec p s₀ = .running s₁ ∨ exec q s₀ = .running s₁ := by
-  rw [exec] at h
-  cases hn : s₀.activeReadFrame.nextData with
-  | nil => rw [hn] at h; cases h
-  | cons c _ =>
-      cases c with
-      | none => rw [hn] at h; cases h
-      | some b =>
-          cases b with
-          | false => rw [hn] at h; exact Or.inl h
-          | true => rw [hn] at h; exact Or.inr h
+  simp only [exec] at h
+  split at h
+  · exact Or.inl h
+  · exact Or.inr h
+  · cases h
 
-private theorem exec_bump_shape {n : Nat} {p : Program}
-    (hp : ∀ {s₀ s₁ : RunState}, exec p s₀ = .running s₁ → runStateShape s₀ = runStateShape s₁)
-    {s₀ s₃ : RunState} (h : exec (bump n p) s₀ = .running s₃) :
-    runStateShape s₀ = runStateShape s₃ := by
-  rcases exec_seq_running h with ⟨s₂, h12, h23⟩
-  rcases exec_seq_running h12 with ⟨s₁, h01, h12'⟩
-  exact (exec_fwd_shape h01).symm.trans ((hp h12').trans (exec_bwd_shape h23).symm)
+private theorem PreservesShape.seq {p q : Program}
+    (hp : PreservesShape p) (hq : PreservesShape q) :
+    PreservesShape (p ;;; q) := fun h =>
+  let ⟨_, h01, h12⟩ := exec_seq_running h
+  (hp h01).trans (hq h12)
+
+private theorem PreservesShape.branch {p q : Program}
+    (hp : PreservesShape p) (hq : PreservesShape q) :
+    PreservesShape (.branch p q) := fun h =>
+  (exec_branch_running h).elim hp hq
+
+private theorem PreservesShape.abort : PreservesShape .abort := fun h => by
+  simp only [exec, reduceCtorEq] at h
+
+private theorem PreservesShape.bump {n : Nat} {p : Program} (hp : PreservesShape p) :
+    PreservesShape (bump n p) :=
+  PreservesShape.seq (PreservesShape.seq (fun h => (exec_fwd_shape h).symm) hp)
+    (fun h => (exec_bwd_shape h).symm)
 
 private theorem bracket_shape {n : Nat} {s₀ s₁ s₂ s₃ s₄ s₅ : RunState}
     (h1 : exec (.newFrame n) s₀ = .running s₁)
@@ -79,6 +88,39 @@ private theorem bracket_shape {n : Nat} {s₀ s₁ s₂ s₃ s₄ s₅ : RunStat
   rw [h4awf, h4iwf, ← harf, ← hirf] at hs5
   exact hs5.symm
 
+private theorem PreservesShape.bracket {n : Nat} {p q : Program}
+    (hp : PreservesShape p) (hq : PreservesShape q) :
+    PreservesShape (.newFrame n ;;; p ;;; .moveFrame ;;; q ;;; .dropFrame) := by
+  intro s₀ s₅ h
+  rcases exec_seq_running h with ⟨s₄, h04, h45⟩
+  rcases exec_seq_running h04 with ⟨s₃, h03, h34⟩
+  rcases exec_seq_running h03 with ⟨s₂, h02, h23⟩
+  rcases exec_seq_running h02 with ⟨s₁, h01, h12⟩
+  exact bracket_shape h01 (hp h12) h23 (hq h34) h45
+
+private theorem PreservesShape.disconnect
+    {n₁ n₂ nA nB : Nat} {cmr : List Cell} {p q : Program}
+    (hp : PreservesShape p) (hq : PreservesShape q) :
+    PreservesShape
+      (.newFrame n₁ ;;; .writeCells cmr ;;; .copy nA ;;; .moveFrame ;;;
+       .newFrame n₂ ;;; p ;;; .moveFrame ;;; .copy nB ;;; .fwd nB ;;; q ;;;
+       .dropFrame ;;; .dropFrame) := by
+  intro s₀ s₁₂ h
+  rcases exec_seq_running h with ⟨_, h, h11⟩
+  rcases exec_seq_running h with ⟨_, h, h10⟩
+  rcases exec_seq_running h with ⟨_, h, h9⟩
+  rcases exec_seq_running h with ⟨_, h, h8⟩
+  rcases exec_seq_running h with ⟨_, h, h7⟩
+  rcases exec_seq_running h with ⟨_, h, h6⟩
+  rcases exec_seq_running h with ⟨_, h, h5⟩
+  rcases exec_seq_running h with ⟨_, h, h4⟩
+  rcases exec_seq_running h with ⟨_, h, h3⟩
+  rcases exec_seq_running h with ⟨_, h, h2⟩
+  rcases exec_seq_running h with ⟨_, h0, h1⟩
+  have h13 := (exec_writeCells_shape h1).symm.trans (exec_copy_shape h2).symm
+  have h710 := (exec_copy_shape h7).symm.trans ((exec_fwd_shape h8).symm.trans (hq h9))
+  exact bracket_shape h0 h13 h3 (bracket_shape h4 (hp h5) h6 h710 h10) h11
+
 /-- **State-Shape Preservation (all 16 combinators, Coq `StaticAnalysis.StateShape` parity)**:
 executing any translated Simplicity term from an arbitrary `RunState` preserves its
 frame-size shape whenever execution finishes in `.running`. No framing or typing
@@ -88,75 +130,35 @@ theorem translate_preserves_shape {J : Ty → Ty → Type} {Env : Type} (js : Je
       exec (translate js env t) s₀ = .running s₁ →
       runStateShape s₀ = runStateShape s₁
   | _, _, .iden, _, _, h => (exec_copy_shape h).symm
-  | _, _, .comp s t, _, _, h => by
-      simp only [translate] at h
-      rcases exec_seq_running h with ⟨s₄, h04, h45⟩
-      rcases exec_seq_running h04 with ⟨s₃, h03, h34⟩
-      rcases exec_seq_running h03 with ⟨s₂, h02, h23⟩
-      rcases exec_seq_running h02 with ⟨s₁, h01, h12⟩
-      exact bracket_shape h01
-        (translate_preserves_shape js env s h12) h23
-        (translate_preserves_shape js env t h34) h45
+  | _, _, .comp s t, _, _, h =>
+      PreservesShape.bracket
+        (translate_preserves_shape js env s) (translate_preserves_shape js env t) h
   | _, _, .unit, _, _, h => (exec_nop_shape h).symm
-  | _, _, .injl t, _, _, h => by
-      simp only [translate] at h
-      rcases exec_seq_running h with ⟨s₂, h02, h23⟩
-      rcases exec_seq_running h02 with ⟨s₁, h01, h12⟩
-      exact (exec_write_shape h01).symm.trans
-        ((exec_skip_shape h12).symm.trans (translate_preserves_shape js env t h23))
-  | _, _, .injr t, _, _, h => by
-      simp only [translate] at h
-      rcases exec_seq_running h with ⟨s₂, h02, h23⟩
-      rcases exec_seq_running h02 with ⟨s₁, h01, h12⟩
-      exact (exec_write_shape h01).symm.trans
-        ((exec_skip_shape h12).symm.trans (translate_preserves_shape js env t h23))
-  | _, _, .case s t, _, _, h => by
-      simp only [translate] at h
-      rcases exec_branch_running h with hl | hr
-      · exact exec_bump_shape (translate_preserves_shape js env s) hl
-      · exact exec_bump_shape (translate_preserves_shape js env t) hr
-  | _, _, .pair s t, _, _, h => by
-      simp only [translate] at h
-      rcases exec_seq_running h with ⟨s₁, h01, h12⟩
-      exact (translate_preserves_shape js env s h01).trans
-        (translate_preserves_shape js env t h12)
+  | _, _, .injl t, _, _, h | _, _, .injr t, _, _, h =>
+      PreservesShape.seq
+        (PreservesShape.seq (fun h => (exec_write_shape h).symm)
+          (fun h => (exec_skip_shape h).symm))
+        (translate_preserves_shape js env t) h
+  | _, _, .case s t, _, _, h =>
+      PreservesShape.branch
+        (PreservesShape.bump (translate_preserves_shape js env s))
+        (PreservesShape.bump (translate_preserves_shape js env t)) h
+  | _, _, .pair s t, _, _, h =>
+      PreservesShape.seq
+        (translate_preserves_shape js env s) (translate_preserves_shape js env t) h
   | _, _, .take t, _, _, h => translate_preserves_shape js env t h
-  | _, _, .drop t, _, _, h =>
-      exec_bump_shape (translate_preserves_shape js env t) h
-  | _, _, .assertl s _, _, _, h => by
-      simp only [translate] at h
-      rcases exec_branch_running h with hl | hr
-      · exact exec_bump_shape (translate_preserves_shape js env s) hl
-      · simp only [exec, reduceCtorEq] at hr
-  | _, _, .assertr _ t, _, _, h => by
-      simp only [translate] at h
-      rcases exec_branch_running h with hl | hr
-      · simp only [exec, reduceCtorEq] at hl
-      · exact exec_bump_shape (translate_preserves_shape js env t) hr
-  | _, _, .fail _ _, _, _, h => by
-      simp only [translate, exec, reduceCtorEq] at h
+  | _, _, .drop t, _, _, h => PreservesShape.bump (translate_preserves_shape js env t) h
+  | _, _, .assertl s _, _, _, h =>
+      PreservesShape.branch
+        (PreservesShape.bump (translate_preserves_shape js env s)) PreservesShape.abort h
+  | _, _, .assertr _ t, _, _, h =>
+      PreservesShape.branch
+        PreservesShape.abort (PreservesShape.bump (translate_preserves_shape js env t)) h
+  | _, _, .fail _ _, _, _, h => PreservesShape.abort h
   | _, _, .witness _, _, _, h => (exec_writeCells_shape h).symm
-  | _, _, .disconnect s t, _, _, h => by
-      simp only [translate] at h
-      rcases exec_seq_running h with ⟨s₁₁, h011, h1112⟩
-      rcases exec_seq_running h011 with ⟨s₁₀, h010, h1011⟩
-      rcases exec_seq_running h010 with ⟨s₉, h09, h910⟩
-      rcases exec_seq_running h09 with ⟨s₈, h08, h89⟩
-      rcases exec_seq_running h08 with ⟨s₇, h07, h78⟩
-      rcases exec_seq_running h07 with ⟨s₆, h06, h67⟩
-      rcases exec_seq_running h06 with ⟨s₅, h05, h56⟩
-      rcases exec_seq_running h05 with ⟨s₄, h04, h45⟩
-      rcases exec_seq_running h04 with ⟨s₃, h03, h34⟩
-      rcases exec_seq_running h03 with ⟨s₂, h02, h23⟩
-      rcases exec_seq_running h02 with ⟨s₁, h01, h12⟩
-      have h13 : runStateShape s₁ = runStateShape s₃ :=
-        (exec_writeCells_shape h12).symm.trans (exec_copy_shape h23).symm
-      have h710 : runStateShape s₇ = runStateShape s₁₀ :=
-        (exec_copy_shape h78).symm.trans
-          ((exec_fwd_shape h89).symm.trans (translate_preserves_shape js env t h910))
-      have h411 : runStateShape s₄ = runStateShape s₁₁ :=
-        bracket_shape h45 (translate_preserves_shape js env s h56) h67 h710 h1011
-      exact bracket_shape h01 h13 h34 h411 h1112
+  | _, _, .disconnect s t, _, _, h =>
+      PreservesShape.disconnect
+        (translate_preserves_shape js env s) (translate_preserves_shape js env t) h
   | _, _, .word _ _, _, _, h => (exec_writeCells_shape h).symm
   | _, _, .jet _, _, _, h => (exec_callJet_shape h).symm
 
@@ -316,7 +318,7 @@ private def cellsMeasure : ShapeMeasure where
   of_shape := runStateCells_of_shape_eq
   newFrame := exec_newFrame_cells
   moveFrame := exec_moveFrame_cells
-  dropFrame h := by have := exec_dropFrame_cells h; omega
+  dropFrame h := Nat.le_trans (Nat.le_add_right _ _) (Nat.le_of_eq (exec_dropFrame_cells h))
 
 private def framesMeasure : ShapeMeasure where
   val := runStateFrames
@@ -324,7 +326,7 @@ private def framesMeasure : ShapeMeasure where
   of_shape := runStateFrames_of_shape_eq
   newFrame := exec_newFrame_frames
   moveFrame := exec_moveFrame_frames
-  dropFrame h := by have := exec_dropFrame_frames h; omega
+  dropFrame h := Nat.le_trans (Nat.le_add_right _ _) (Nat.le_of_eq (exec_dropFrame_frames h))
 
 /-- `MeasureBound μ p peak delta` means every state `u` visited by `p` from `s`
 satisfies `μ u ≤ μ s + peak`, and any normal exit `s'` satisfies `μ s' ≤ μ s + delta`. -/
@@ -336,15 +338,15 @@ private theorem MeasureBound.weaken {μ : RunState → Nat} {p : Program}
     {peak peak' delta delta' : Nat}
     (h : MeasureBound μ p peak delta) (hp : peak ≤ peak') (hd : delta ≤ delta') :
     MeasureBound μ p peak' delta' where
-  visited hv := by have := h.visited hv; omega
-  exit he := by have := h.exit he; omega
+  visited hv := Nat.le_trans (h.visited hv) (Nat.add_le_add_left hp _)
+  exit he := Nat.le_trans (h.exit he) (Nat.add_le_add_left hd _)
 
 private theorem MeasureBound.with_exit_zero {μ : RunState → Nat} {p : Program} {peak delta : Nat}
     (h : MeasureBound μ p peak delta)
     (hexit : ∀ {s s' : RunState}, exec p s = .running s' → μ s' = μ s) :
     MeasureBound μ p peak 0 where
   visited := h.visited
-  exit he := by rw [hexit he]; exact Nat.le_refl _
+  exit he := Nat.le_of_eq (hexit he)
 
 private theorem MeasureBound.of_step {μ : RunState → Nat} {p : Program} {d : Nat}
     (hvis : ∀ {s u : RunState}, Visited p s u → u = s ∨ exec p s = .running u)
@@ -352,7 +354,7 @@ private theorem MeasureBound.of_step {μ : RunState → Nat} {p : Program} {d : 
     MeasureBound μ p d d where
   visited hv := by
     rcases hvis hv with rfl | he
-    · omega
+    · exact Nat.le_add_right _ _
     · exact hexec he
   exit := hexec
 
@@ -361,7 +363,7 @@ private theorem MeasureBound.seq {μ : RunState → Nat} {p q : Program} {pp dp 
     MeasureBound μ (p ;;; q) (max pp (dp + pq)) (dp + dq) where
   visited hv := by
     rcases hv with hvp | ⟨s', hpe, hvq⟩
-    · have := hp.visited hvp; omega
+    · exact Nat.le_trans (hp.visited hvp) (Nat.add_le_add_left (Nat.le_max_left _ _) _)
     · have h1 := hp.exit hpe
       have h2 := hq.visited hvq
       omega
@@ -388,37 +390,27 @@ private theorem MeasureBound.seq_zero {μ : RunState → Nat} {p q : Program} {p
 
 private theorem MeasureBound.zero_seq {μ : RunState → Nat} {p q : Program} {pq dq : Nat}
     (hp : MeasureBound μ p 0 0) (hq : MeasureBound μ q pq dq) :
-    MeasureBound μ (p ;;; q) pq dq where
-  visited hv := by
-    rcases hv with hvp | ⟨s', hpe, hvq⟩
-    · have := hp.visited hvp; omega
-    · have h1 := hp.exit hpe
-      have h2 := hq.visited hvq
-      omega
-  exit he := by
-    rcases exec_seq_running he with ⟨s', hpe, hqe⟩
-    have h1 := hp.exit hpe
-    have h2 := hq.exit hqe
-    omega
+    MeasureBound μ (p ;;; q) pq dq :=
+  (hp.seq hq).weaken (by omega) (by omega)
 
 private theorem MeasureBound.branch {μ : RunState → Nat} {p q : Program} {pp dp pq dq : Nat}
     (hp : MeasureBound μ p pp dp) (hq : MeasureBound μ q pq dq) :
     MeasureBound μ (.branch p q) (max pp pq) (max dp dq) where
   visited hv := by
     rcases visited_branch hv with rfl | hvp | hvq
-    · omega
-    · have := hp.visited hvp; omega
-    · have := hq.visited hvq; omega
+    · exact Nat.le_add_right _ _
+    · exact Nat.le_trans (hp.visited hvp) (Nat.add_le_add_left (Nat.le_max_left _ _) _)
+    · exact Nat.le_trans (hq.visited hvq) (Nat.add_le_add_left (Nat.le_max_right _ _) _)
   exit he := by
     rcases exec_branch_running he with hep | heq
-    · have := hp.exit hep; omega
-    · have := hq.exit heq; omega
+    · exact Nat.le_trans (hp.exit hep) (Nat.add_le_add_left (Nat.le_max_left _ _) _)
+    · exact Nat.le_trans (hq.exit heq) (Nat.add_le_add_left (Nat.le_max_right _ _) _)
 
 private theorem MeasureBound.of_shape_step (m : ShapeMeasure) {p : Program}
     (hvis : ∀ {s u : RunState}, Visited p s u → u = s ∨ exec p s = .running u)
     (hshape : ∀ {s s' : RunState}, exec p s = .running s' → runStateShape s' = runStateShape s) :
     MeasureBound m.val p 0 0 :=
-  MeasureBound.of_step hvis (fun h => by rw [m.of_shape (hshape h)]; exact Nat.le_refl _)
+  MeasureBound.of_step hvis (fun h => Nat.le_of_eq (m.of_shape (hshape h)))
 
 private theorem MeasureBound.nop (m : ShapeMeasure) : MeasureBound m.val .nop 0 0 :=
   MeasureBound.of_shape_step m (fun h => Or.inl ((visited_nop _ _).mp h)) exec_nop_shape
@@ -458,10 +450,10 @@ private theorem MeasureBound.abort (m : ShapeMeasure) : MeasureBound m.val .abor
 
 private theorem MeasureBound.newFrame (m : ShapeMeasure) (n : Nat) :
     MeasureBound m.val (.newFrame n) (m.newFrameDelta n) (m.newFrameDelta n) :=
-  MeasureBound.of_step id (fun h => by rw [m.newFrame h]; exact Nat.le_refl _)
+  MeasureBound.of_step id (fun h => Nat.le_of_eq (m.newFrame h))
 
 private theorem MeasureBound.moveFrame (m : ShapeMeasure) : MeasureBound m.val .moveFrame 0 0 :=
-  MeasureBound.of_step id (fun h => by rw [m.moveFrame h]; exact Nat.le_refl _)
+  MeasureBound.of_step id (fun h => Nat.le_of_eq (m.moveFrame h))
 
 private theorem MeasureBound.dropFrame (m : ShapeMeasure) : MeasureBound m.val .dropFrame 0 0 :=
   MeasureBound.of_step id (fun h => m.dropFrame h)
@@ -537,13 +529,14 @@ private theorem translate_bound {J : Ty → Ty → Type} {Env : Type}
     cases r <;> exact ((MeasureBound.bump _ _ hs).branch
       (MeasureBound.bump _ _ ht)).weaken (Nat.le_refl _) (by omega)
   | assertl _ _ hs =>
-    cases r <;> exact ((MeasureBound.bump _ _ hs).branch
-      (MeasureBound.abort _)).weaken (by simp [Resource.extra, extraCells, extraFrames]) (by omega)
+    cases r <;> exact ((MeasureBound.bump _ _ hs).branch (MeasureBound.abort _)).weaken
+      (by simp [Resource.extra, extraCells, extraFrames]) (Nat.le_refl 0)
   | assertr _ _ ht =>
-    cases r <;> exact ((MeasureBound.abort _).branch
-      (MeasureBound.bump _ _ ht)).weaken (by simp [Resource.extra, extraCells, extraFrames]) (by omega)
+    cases r <;> exact ((MeasureBound.abort _).branch (MeasureBound.bump _ _ ht)).weaken
+      (by simp [Resource.extra, extraCells, extraFrames]) (Nat.le_refl 0)
   | pair _ _ hs ht =>
-    cases r <;> exact (hs.seq ht).weaken (by simp [Resource.extra, extraCells, extraFrames]) (by omega)
+    cases r <;> exact (hs.seq ht).weaken
+      (by simp [Resource.extra, extraCells, extraFrames]) (Nat.le_refl 0)
   | disconnect s t hs ht =>
     have h := MeasureBound.disconnect_bracket r.measure hs ht
       (fun h => r.measure.of_shape (translate_preserves_shape js env (.disconnect s t) h).symm)
@@ -633,16 +626,13 @@ theorem costBound_correct {J : Ty → Ty → Type} {Env : Type}
   | _, _, .take t, (a, _) => Nat.add_le_add_left (costBound_correct js env jc t a) costOverhead
   | _, _, .drop t, (_, b) => Nat.add_le_add_left (costBound_correct js env jc t b) costOverhead
   | _, _, .comp s t, a => by
+      have ihs : execCost js env jc s a ≤ costBound jc s := costBound_correct js env jc s a
       simp only [execCost, nodeBounds, costBound]
-      have ihs := costBound_correct js env jc s a
-      simp only [nodeBounds] at ihs
-      cases eval js env s a with
-      | none => dsimp only; omega
-      | some b =>
-          dsimp only
-          have iht := costBound_correct js env jc t b
-          simp only [nodeBounds] at iht
-          omega
+      split
+      · omega
+      · next b _ =>
+        have iht : execCost js env jc t b ≤ costBound jc t := costBound_correct js env jc t b
+        omega
   | _, _, .case s _, (.inl a, c) =>
       Nat.add_le_add_left
         (Nat.le_trans (costBound_correct js env jc s (a, c)) (Nat.le_max_left _ _)) costOverhead
@@ -656,26 +646,22 @@ theorem costBound_correct {J : Ty → Ty → Type} {Env : Type}
   | _, _, .assertr _ t, (.inr b, c) =>
       Nat.add_le_add_left (costBound_correct js env jc t (b, c)) costOverhead
   | _, _, .pair s t, a => by
+      have ihs : execCost js env jc s a ≤ costBound jc s := costBound_correct js env jc s a
+      have iht : execCost js env jc t a ≤ costBound jc t := costBound_correct js env jc t a
       simp only [execCost, nodeBounds, costBound]
-      have ihs := costBound_correct js env jc s a
-      have iht := costBound_correct js env jc t a
-      simp only [nodeBounds] at ihs iht
-      cases eval js env s a with
-      | none => dsimp only; omega
-      | some _ => dsimp only; omega
+      split
+      · omega
+      · omega
   | _, _, .disconnect s t, a => by
+      have ihs : execCost js env jc s
+          ((Ty.wordEquiv 8).invFun (Merkle.cmr js.toJetRoot t).toBitVec, a) ≤ costBound jc s :=
+        costBound_correct js env jc s _
       simp only [execCost, nodeBounds, costBound]
-      have ihs := costBound_correct js env jc s
-        ((Ty.wordEquiv 8).invFun (Merkle.cmr js.toJetRoot t).toBitVec, a)
-      simp only [nodeBounds] at ihs
-      cases eval js env s ((Ty.wordEquiv 8).invFun (Merkle.cmr js.toJetRoot t).toBitVec, a) with
-      | none => dsimp only; omega
-      | some bm =>
-          rcases bm with ⟨_, mid⟩
-          dsimp only
-          have iht := costBound_correct js env jc t mid
-          simp only [nodeBounds] at iht
-          omega
+      split
+      · omega
+      · next _ mid _ =>
+        have iht : execCost js env jc t mid ≤ costBound jc t := costBound_correct js env jc t mid
+        omega
   | _, _, .witness _, _ => Nat.le_refl _
   | _, _, .fail _ _, _ => Nat.le_refl _
   | _, _, .word _ _, _ => Nat.le_refl _

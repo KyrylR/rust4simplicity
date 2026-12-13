@@ -253,7 +253,7 @@ We call our new language _Simplicity_.
   The proofs here concern Simplicity. The accounts of Bitcoin Script and the EVM above are historical background. The development gives a constructive account of expressiveness and bounds the space used by translated programs.
 
   #lean("lean/SimplicityCore/Spec/Term.lean", 158, "simplicity_completeness")~·
-  #lean("lean/SimplicityCore/Spec/StaticAnalysis.lean", 697, "program_cellBound_correct")
+  #lean("lean/SimplicityCore/Spec/StaticAnalysis.lean", 683, "program_cellBound_correct")
 ]
 
 = Core Simplicity <sec-2>
@@ -810,11 +810,11 @@ In this paper, we will focus on the example of counting the maximum number of ce
 #note[
   @figure-3 counts temporary cells and then adds the input and output widths. The bound ranges over every visited state, including intermediate states of sequences and branches.
 
-  #lean("lean/SimplicityCore/Spec/StaticAnalysis.lean", 204, "extraCells", 295, "totalCells")~·
+  #lean("lean/SimplicityCore/Spec/StaticAnalysis.lean", 206, "extraCells", 297, "totalCells")~·
   #lean("lean/SimplicityCore/Spec/BitMachine.lean",
-    439, "Visited", 489, "visited_seq", 506, "visited_branch",
+    439, "Visited", 484, "visited_seq", 501, "visited_branch",
   )~·
-  #lean("lean/SimplicityCore/Spec/StaticAnalysis.lean", 563, "cellBound_correct")
+  #lean("lean/SimplicityCore/Spec/StaticAnalysis.lean", 556, "cellBound_correct")
 ]
 
 #theorem("3")[Static Analysis of Cell Usage][
@@ -827,10 +827,10 @@ In this paper, we will focus on the example of counting the maximum number of ce
 #note[
   @thm-3-2 uses the initial pair of frames from @thm-3-1. Separate results bound frame count and execution cost under the specified cost model.
 
-  #lean("lean/SimplicityCore/Spec/StaticAnalysis.lean", 697, "program_cellBound_correct") <lean-thm-3-2>~·
+  #lean("lean/SimplicityCore/Spec/StaticAnalysis.lean", 683, "program_cellBound_correct") <lean-thm-3-2>~·
   #lean("lean/SimplicityCore/Spec/StaticAnalysis.lean",
-    225, "extraFrames", 299, "totalFrames", 707, "program_frameBound_correct", 247, "costBound",
-    585, "execCost", 625, "costBound_correct",
+    227, "extraFrames", 301, "totalFrames", 693, "program_frameBound_correct", 249, "costBound",
+    578, "execCost", 618, "costBound_correct",
   )
 ]
 

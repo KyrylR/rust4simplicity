@@ -57,7 +57,7 @@ To target a fixed revision when compiling directly, pass
 | [2.2 · Half Adder Correct](simplicity.typ#L468) | [`halfAdder_correct`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper/Adders.lean#L29) |
 | [2.3 · SHA-256 Correct](simplicity.typ#L526) | [SHA-256 compression only](#theorem-23-sha-256-compression) |
 | [3.1 · Correctness of Operational Semantics](simplicity.typ#L753) | [`translate_core_correct`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Translate.lean#L604) · [`translate_never_crashes`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Translate.lean#L596) |
-| [3.2 · Static Analysis of Cell Usage](simplicity.typ#L820) | [`program_cellBound_correct`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/StaticAnalysis.lean#L697) |
+| [3.2 · Static Analysis of Cell Usage](simplicity.typ#L820) | [`program_cellBound_correct`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/StaticAnalysis.lean#L683) |
 | [B.1 · Full Adder Correct](simplicity.typ#L1497) | [`fullAdder_correct`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper/Adders.lean#L70) |
 | [C.1 · Correctness of TCO Operational Semantics](simplicity.typ#L1570) | [`Simplicity.Paper.tco_translate_correct`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper/TailComposition.lean#L203) |
 | [C.2 · Static Analysis of Cell Usage with TCO](simplicity.typ#L1645) | [`Simplicity.Paper.tco_cellBound_correct`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper/TailBounds.lean#L232) · [`Simplicity.Paper.tcoTotalCells_admission`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper/TailBounds.lean#L265) |

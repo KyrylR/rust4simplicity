@@ -455,32 +455,27 @@ theorem visited_self : ∀ (p : Program) (s : RunState), Visited p s s
   | .newFrame _, _ | .moveFrame, _ | .dropFrame, _ | .abort, _
   | .writeCells _, _ | .callJet _ _ _, _ => Or.inl rfl
 
+private theorem exec_seq_running {p q : Program} {s₀ s₂ : RunState}
+    (h : exec (p ;;; q) s₀ = .running s₂) :
+    ∃ s₁, exec p s₀ = .running s₁ ∧ exec q s₁ = .running s₂ := by
+  simp only [exec] at h
+  split at h
+  · next s₁ hp => exact ⟨s₁, hp, h⟩
+  · cases h
+  · cases h
+
 theorem visited_exec : ∀ {p : Program} {s s' : RunState},
     exec p s = .running s' → Visited p s s'
-  | .seq p q, s, s', h => by
-      rw [exec] at h
-      cases hp : exec p s with
-      | running sm =>
-          rw [hp] at h
-          exact Or.inr ⟨sm, hp, visited_exec h⟩
-      | aborted => rw [hp] at h; cases h
-      | crashed => rw [hp] at h; cases h
-  | .branch p q, s, s', h => by
-      rw [exec] at h
+  | .seq _ _, _, _, h =>
+      let ⟨sm, hp, hq⟩ := exec_seq_running h
+      Or.inr ⟨sm, hp, visited_exec hq⟩
+  | .branch _ _, _, _, h => by
+      simp only [exec] at h
       simp only [Visited]
-      cases hn : s.activeReadFrame.nextData with
-      | nil => rw [hn] at h; cases h
-      | cons c rest =>
-          cases c with
-          | none => rw [hn] at h; cases h
-          | some b =>
-              cases b with
-              | false =>
-                  rw [hn] at h
-                  exact Or.inr (visited_exec h)
-              | true =>
-                  rw [hn] at h
-                  exact Or.inr (visited_exec h)
+      split at h
+      · exact Or.inr (visited_exec h)
+      · exact Or.inr (visited_exec h)
+      · cases h
   | .nop, _, _, h | .write _, _, _, h | .skip _, _, _, h | .copy _, _, _, h
   | .fwd _, _, _, h | .bwd _, _, _, h | .newFrame _, _, _, h | .moveFrame, _, _, h
   | .dropFrame, _, _, h | .abort, _, _, h | .writeCells _, _, _, h
@@ -509,15 +504,10 @@ theorem visited_branch {p q : Program} {s u : RunState}
   simp only [Visited] at h
   rcases h with rfl | h'
   · exact Or.inl rfl
-  · cases hn : s.activeReadFrame.nextData with
-    | nil => rw [hn] at h'; exact False.elim h'
-    | cons c rest =>
-        cases c with
-        | none => rw [hn] at h'; exact False.elim h'
-        | some b =>
-            cases b with
-            | false => rw [hn] at h'; exact Or.inr (Or.inl h')
-            | true => rw [hn] at h'; exact Or.inr (Or.inr h')
+  · split at h'
+    · exact Or.inr (Or.inl h')
+    · exact Or.inr (Or.inr h')
+    · exact False.elim h'
 
 theorem visited_nop (s u : RunState) : Visited .nop s u ↔ u = s := by
   simp only [Visited, exec, Outcome.running.injEq]
@@ -571,26 +561,20 @@ theorem visited_bump (n : Nat) (p : Program) (s u : RunState)
         (Visited p s₁ u ∨
           ∃ s₂, exec p s₁ = .running s₂ ∧ exec (.bwd n) s₂ = .running u) := by
   simp only [bump, Visited] at h
-  rcases h with ((rfl | hfwd) | ⟨s₁, hfwd, hp⟩) | ⟨s₂, hfp, (rfl | hbwd)⟩
+  rcases h with ((rfl | hfwd) | ⟨s₁, hfwd, hp⟩) | ⟨s₂, hfp, hlast⟩
   · exact Or.inl rfl
   · exact Or.inr ⟨u, hfwd, Or.inl (visited_self p u)⟩
   · exact Or.inr ⟨s₁, hfwd, Or.inl hp⟩
-  · rw [exec] at hfp
-    cases hfwd : exec (.fwd n) s with
-    | running s₁ => rw [hfwd] at hfp; exact Or.inr ⟨s₁, rfl, Or.inl (visited_exec hfp)⟩
-    | aborted => rw [hfwd] at hfp; cases hfp
-    | crashed => rw [hfwd] at hfp; cases hfp
-  · rw [exec] at hfp
-    cases hfwd : exec (.fwd n) s with
-    | running s₁ => rw [hfwd] at hfp; exact Or.inr ⟨s₁, rfl, Or.inr ⟨s₂, hfp, hbwd⟩⟩
-    | aborted => rw [hfwd] at hfp; cases hfp
-    | crashed => rw [hfwd] at hfp; cases hfp
+  · rcases exec_seq_running hfp with ⟨s₁, hfwd, hp⟩
+    rcases hlast with rfl | hbwd
+    · exact Or.inr ⟨s₁, hfwd, Or.inl (visited_exec hp)⟩
+    · exact Or.inr ⟨s₁, hfwd, Or.inr ⟨s₂, hp, hbwd⟩⟩
 
 /-! ### Single-step frame-shape and resource accounting lemmas -/
 
 theorem exec_nop_shape {s s' : RunState} (h : exec .nop s = .running s') :
-    runStateShape s' = runStateShape s := by
-  cases h; rfl
+    runStateShape s' = runStateShape s :=
+  congrArg runStateShape (Outcome.running.inj h).symm
 
 theorem exec_write_shape {b : Bool} {s s' : RunState}
     (h : exec (.write b) s = .running s') :
@@ -698,6 +682,21 @@ theorem exec_newFrame_frames {n : Nat} {s s' : RunState}
   simp only [runStateFrames, List.length_cons]
   omega
 
+private theorem exec_moveFrame_inv {s s' : RunState} (h : exec .moveFrame s = .running s') :
+    ∃ wd awf iwf,
+      s.activeWriteFrame = ⟨wd, 0⟩ ∧
+      s.inactiveWriteFrames = awf :: iwf ∧
+      s' = ⟨s.activeReadFrame :: s.inactiveReadFrames, setFrame wd.reverse, awf, iwf⟩ := by
+  rcases s with ⟨irf, arf, ⟨wd, we⟩, iwf⟩
+  cases we with
+  | succ _ => simp only [exec, reduceCtorEq] at h
+  | zero =>
+      cases iwf with
+      | nil => simp only [exec, reduceCtorEq] at h
+      | cons awf iwf =>
+          simp only [exec, Outcome.running.injEq] at h
+          exact ⟨wd, awf, iwf, rfl, rfl, h.symm⟩
+
 theorem exec_moveFrame_shape {s s' : RunState}
     (h : exec .moveFrame s = .running s') :
     ∃ awfSize iwfSizes,
@@ -705,49 +704,36 @@ theorem exec_moveFrame_shape {s s' : RunState}
       runStateShape s' =
         ⟨readSize s.activeReadFrame :: s.inactiveReadFrames.map readSize,
          writeSize s.activeWriteFrame, awfSize, iwfSizes⟩ := by
-  rcases s with ⟨irf, arf, ⟨wd, we⟩, iwf⟩
-  cases we with
-  | succ _ => simp only [exec, reduceCtorEq] at h
-  | zero =>
-      cases iwf with
-      | nil => simp only [exec, reduceCtorEq] at h
-      | cons awf' iwf' =>
-          simp only [exec, Outcome.running.injEq] at h
-          subst h
-          refine ⟨writeSize awf', iwf'.map writeSize, rfl, ?_⟩
-          simp only [runStateShape, setFrame, readSize, writeSize, List.map_cons,
-            List.length_nil, List.length_reverse, Nat.zero_add, Nat.add_zero]
+  rcases exec_moveFrame_inv h with ⟨wd, awf, iwf, hawf, hiwf, rfl⟩
+  refine ⟨writeSize awf, iwf.map writeSize, by rw [hiwf, List.map_cons], ?_⟩
+  simp only [runStateShape, hawf, setFrame, readSize, writeSize, List.map_cons,
+    List.length_nil, List.length_reverse, Nat.zero_add, Nat.add_zero]
 
 theorem exec_moveFrame_cells {s s' : RunState}
     (h : exec .moveFrame s = .running s') :
     runStateCells s' = runStateCells s := by
-  rcases s with ⟨irf, arf, ⟨wd, we⟩, iwf⟩
-  cases we with
-  | succ _ => simp only [exec, reduceCtorEq] at h
-  | zero =>
-      cases iwf with
-      | nil => simp only [exec, reduceCtorEq] at h
-      | cons awf' iwf' =>
-          simp only [exec, Outcome.running.injEq] at h
-          subst h
-          simp only [runStateCells, setFrame, readSize, writeSize, List.map_cons, natSum,
-            List.length_nil, List.length_reverse]
-          omega
+  rcases exec_moveFrame_inv h with ⟨wd, awf, iwf, hawf, hiwf, rfl⟩
+  simp only [runStateCells, hawf, hiwf, setFrame, readSize, writeSize, List.map_cons,
+    natSum, List.length_nil, List.length_reverse]
+  omega
 
 theorem exec_moveFrame_frames {s s' : RunState}
     (h : exec .moveFrame s = .running s') :
     runStateFrames s' = runStateFrames s := by
-  rcases s with ⟨irf, arf, ⟨wd, we⟩, iwf⟩
-  cases we with
-  | succ _ => simp only [exec, reduceCtorEq] at h
-  | zero =>
-      cases iwf with
-      | nil => simp only [exec, reduceCtorEq] at h
-      | cons awf' iwf' =>
-          simp only [exec, Outcome.running.injEq] at h
-          subst h
-          simp only [runStateFrames, List.length_cons]
-          omega
+  rcases exec_moveFrame_inv h with ⟨_, _, _, _, hiwf, rfl⟩
+  simp only [runStateFrames, hiwf, List.length_cons]
+  omega
+
+private theorem exec_dropFrame_inv {s s' : RunState} (h : exec .dropFrame s = .running s') :
+    ∃ arf irf,
+      s.inactiveReadFrames = arf :: irf ∧
+      s' = ⟨irf, arf, s.activeWriteFrame, s.inactiveWriteFrames⟩ := by
+  rcases s with ⟨irf, arf, awf, iwf⟩
+  cases irf with
+  | nil => simp only [exec, reduceCtorEq] at h
+  | cons arf' irf' =>
+      simp only [exec, Outcome.running.injEq] at h
+      exact ⟨arf', irf', rfl, h.symm⟩
 
 theorem exec_dropFrame_shape {s s' : RunState}
     (h : exec .dropFrame s = .running s') :
@@ -756,37 +742,22 @@ theorem exec_dropFrame_shape {s s' : RunState}
       runStateShape s' =
         ⟨irfSizes, arfSize, writeSize s.activeWriteFrame,
          s.inactiveWriteFrames.map writeSize⟩ := by
-  rcases s with ⟨irf, arf, awf, iwf⟩
-  cases irf with
-  | nil => simp only [exec, reduceCtorEq] at h
-  | cons arf' irf' =>
-      simp only [exec, Outcome.running.injEq] at h
-      subst h
-      exact ⟨readSize arf', irf'.map readSize, rfl, rfl⟩
+  rcases exec_dropFrame_inv h with ⟨arf, irf, hirf, rfl⟩
+  exact ⟨readSize arf, irf.map readSize, by rw [hirf, List.map_cons], rfl⟩
 
 theorem exec_dropFrame_cells {s s' : RunState}
     (h : exec .dropFrame s = .running s') :
     runStateCells s' + readSize s.activeReadFrame = runStateCells s := by
-  rcases s with ⟨irf, arf, awf, iwf⟩
-  cases irf with
-  | nil => simp only [exec, reduceCtorEq] at h
-  | cons arf' irf' =>
-      simp only [exec, Outcome.running.injEq] at h
-      subst h
-      simp only [runStateCells, List.map_cons, natSum]
-      omega
+  rcases exec_dropFrame_inv h with ⟨_, _, hirf, rfl⟩
+  simp only [runStateCells, hirf, List.map_cons, natSum]
+  omega
 
 theorem exec_dropFrame_frames {s s' : RunState}
     (h : exec .dropFrame s = .running s') :
     runStateFrames s' + 1 = runStateFrames s := by
-  rcases s with ⟨irf, arf, awf, iwf⟩
-  cases irf with
-  | nil => simp only [exec, reduceCtorEq] at h
-  | cons arf' irf' =>
-      simp only [exec, Outcome.running.injEq] at h
-      subst h
-      simp only [runStateFrames, List.length_cons]
-      omega
+  rcases exec_dropFrame_inv h with ⟨_, _, hirf, rfl⟩
+  simp only [runStateFrames, hirf, List.length_cons]
+  omega
 
 end BitMachine
 
