@@ -87,9 +87,7 @@ theorem r4s_scalar_multiply_correct (s t : ArmState)
       mem_separate' p n (stack s 112) 112 := by rw [localAddr]; sep_omega h
   obtain ⟨pc, err, pg, sp, out, x, y, dest, lr, lx, ly, saved, regs, fa⟩ :=
     marshal s a hp.toEntry (locals hp.x) (locals (he.y rfl).2) ha.symm
-  have align : CheckSPAlignment a := by
-    simp only [CheckSPAlignment, read_gpr, BitVec.setWidth_eq]; rw [show r (.GPR 31#5) a = stack s 112 from sp]
-    exact sp_aligned_sub hp.sp_aligned 112#64 (by decide)
+  have align := stack_aligned sp hp.sp_aligned
   have stackEq : stack a 224 = stack s 336 := by
     change g 31 a - 224#64 = _; rw [sp, localAddr, BitVec.add_sub_cancel]
   have leg := hp.x.hb
@@ -156,40 +154,33 @@ private theorem adapters :
   · sym_n 4; sym_regs [volatile]
 
 private theorem unary {pc target : A} {n depth steps : Nat} {y : ArmState → A}
-    {s t : ArmState} {op : Nat → Nat → Nat} {jet : (Ty.word 8).Sem}
+    {s t : ArmState} {op : Nat → Nat → Nat} {jet : (Ty.word 8).Sem} {callJet : ArmState → (Ty.word 8).Sem}
     (ad : Adapter pc target n y) (hp : WritePre text_program pc 1 depth s)
     (he : Exclusive s 1 depth) (hi : RodataLoaded s)
     (hy : mem_separate' (y s) 32 (g 1 s) 32 ∧ mem_separate' (y s) 32 (stack s depth) depth)
     (call : ∀ a, WritePre text_program target 2 depth a → Exclusive a 2 depth → RodataLoaded a →
-      t = run steps a → Returns a t ∧ MEM_UNCHANGED_EXCEPT [(g 2 a, 32), (stack a depth, depth)] (t,a) ∧
-        low (g 2 a) t.mem = op (arg a 0) (arg a 1))
+      t = run steps a → WordResult a t 2 depth (op (arg a 0) (arg a 1)) (callJet a))
     (hj : SecpJet.write (op (arg s 0) (low (y s) s.mem)) = jet)
     (hr : t = run (n + steps) s) :
     WordResult s t 1 depth (op (arg s 0) (low (y s) s.mem)) jet ∧ Preserved s t 1 := by
   rw [run_plus] at hr; generalize ha : run n s = a at hr
   obtain ⟨pc', err, pg, x, y', dest, mem, regs⟩ := ad s a hp.toEntry ha.symm
+  simp only [g] at x y' dest
   have sp : stack a depth = stack s depth := by unfold stack; rw [regs _ (by decide)]
-  have pre : WritePre text_program target 2 depth a := by
-    refine ⟨⟨pc', pg.trans hp.program, sp_aligned_of_sp (regs _ (by decide)) hp.sp_aligned, err⟩, ?_, ?_⟩
-    · rw [sp, ← g, x]; exact hp.x
-    · rw [sp, ← g, dest]; exact hp.dest
-  have ex : Exclusive a 2 depth := by
-    constructor <;> simp only [sp, dest, x, y', true_implies]
-    · exact he.text
-    · exact he.textStack
-    · exact he.rodata
-    · exact he.rodataStack
-    · exact he.x
-    · exact hy
+  have pre : WritePre text_program target 2 depth a :=
+    ⟨⟨pc', pg.trans hp.program, sp_aligned_of_sp (regs _ (by decide)) hp.sp_aligned, err⟩,
+      x.symm ▸ sp.symm ▸ hp.x, dest.symm ▸ sp.symm ▸ hp.dest⟩
+  have ex : Exclusive a 2 depth :=
+    ⟨dest.symm ▸ he.text, sp.symm ▸ he.textStack, dest.symm ▸ he.rodata, sp.symm ▸ he.rodataStack,
+      x.symm ▸ dest.symm ▸ he.x, fun _ => y'.symm ▸ dest.symm ▸ sp.symm ▸ hy⟩
   have image : RodataLoaded a := fun i h => (read_mem_bytes_of_mem_eq mem _ _).trans (hi i h)
-  obtain ⟨⟨ok, ret, prog, rt⟩, frame, valOut⟩ := call a pre ex image hr
-  change low (g 2 a) t.mem = op (low (g 0 a) a.mem) (low (g 1 a) a.mem) at valOut
-  rw [dest, x, y', mem] at valOut
+  obtain ⟨⟨ok, ret, prog, rt⟩, frame, valOut, _⟩ := call a pre ex image hr
+  simp only [arg, dest, x, y', mem] at valOut
   rw [dest, sp] at frame
-  have hw : WordResult s t 1 depth (op (arg s 0) (low (y s) s.mem)) jet := by
-    refine ⟨⟨ok, ret.trans (regs _ (by decide)), prog.trans pg, fun f h => (rt f h).trans (regs f h)⟩,
-      fun k p h => (frame k p h).trans (read_mem_bytes_of_mem_eq mem k p), valOut, ?_⟩
-    exact (congrArg SecpJet.write valOut).trans hj
+  have hw : WordResult s t 1 depth (op (arg s 0) (low (y s) s.mem)) jet :=
+    ⟨⟨ok, ret.trans (regs _ (by decide)), prog.trans pg, fun f h => (rt f h).trans (regs f h)⟩,
+      fun k p h => (frame k p h).trans (read_mem_bytes_of_mem_eq mem k p), valOut,
+      (congrArg SecpJet.write valOut).trans hj⟩
   exact ⟨hw, hw.preserved hp he⟩
 
 private theorem constant {depth : Nat} {s : ArmState} (he : Exclusive s 1 depth)
@@ -206,25 +197,16 @@ theorem r4s_fe_multiply_beta_correct (s t : ArmState)
   rw [feMulBeta, ← (loaded hi).2.1]
   refine unary (steps := 404) (op := feMul) (y := fun _ => beta)
     (jet := SecpJet.eval .feMultiplyBeta (SecpJet.write (arg s 0))) adapters.1 hp he hi
-    (constant he beta (by decide)) ?_ ?_ hr
-  · intro a p ex _ run
-    obtain ⟨⟨ret, frame, v, _⟩, _⟩ := Secp256k1Mul.r4s_fe_multiply_correct a t p ex run
-    exact ⟨ret, frame, v⟩
-  · simp only [SecpJet.eval, read_arg, feMulBeta, (loaded hi).2.1]
-
-private theorem scalar_call (t a : ArmState) (hp : WritePre text_program entry_r4s_scalar_multiply 2 336 a)
-    (he : Exclusive a 2 336) (hi : RodataLoaded a) (hr : t = run 705 a) :
-    Returns a t ∧ MEM_UNCHANGED_EXCEPT [(g 2 a, 32), (stack a 336, 336)] (t,a) ∧
-      low (g 2 a) t.mem = scMul (arg a 0) (arg a 1) := by
-  obtain ⟨⟨ret, frame, v, _⟩, _⟩ := r4s_scalar_multiply_correct a t hp he hi hr
-  exact ⟨ret, frame, v⟩
+    (constant he beta (by decide)) (fun a p ex _ r => (Secp256k1Mul.r4s_fe_multiply_correct a t p ex r).1) ?_ hr
+  simp only [SecpJet.eval, read_arg, feMulBeta, (loaded hi).2.1]
 
 theorem r4s_scalar_square_correct (s t : ArmState)
     (hp : WritePre text_program entry_r4s_scalar_square 1 336 s)
     (he : Exclusive s 1 336) (hi : RodataLoaded s) (hr : t = run 708 s) :
     WordResult s t 1 336 (scSqr (arg s 0)) (SecpJet.eval .scalarSquare (SecpJet.write (arg s 0))) ∧
     Preserved s t 1 := by
-  refine unary (steps := 705) (op := scMul) adapters.2.1 hp he hi ⟨he.x, hp.x⟩ (scalar_call t) ?_ hr
+  refine unary (steps := 705) (op := scMul) adapters.2.1 hp he hi ⟨he.x, hp.x⟩
+    (fun a p ex h r => (r4s_scalar_multiply_correct a t p ex h r).1) ?_ hr
   simp only [SecpJet.eval, read_arg]; rfl
 
 theorem r4s_scalar_multiply_lambda_correct (s t : ArmState)
@@ -235,7 +217,7 @@ theorem r4s_scalar_multiply_lambda_correct (s t : ArmState)
   rw [scMulLambda, ← (loaded hi).2.2]
   refine unary (steps := 705) (op := scMul) (y := fun _ => lambda)
     (jet := SecpJet.eval .scalarMultiplyLambda (SecpJet.write (arg s 0))) adapters.2.2 hp he hi
-    (constant he lambda (by decide)) (scalar_call t) ?_ hr
+    (constant he lambda (by decide)) (fun a p ex h r => (r4s_scalar_multiply_correct a t p ex h r).1) ?_ hr
   simp only [SecpJet.eval, read_arg, scMulLambda, (loaded hi).2.2]
 
 private theorem image {s : ArmState}
@@ -243,8 +225,7 @@ private theorem image {s : ArmState}
     RodataLoaded s := by
   refine rodataLoaded_of_mem fun i hi => ?_
   have hs : mem_subset' (rodata_base + BitVec.ofNat 64 i) 1 rodata_base rodata_size := by
-    apply mem_subset'.of_omega
-    simp only [rodata_base, rodata_size, toNat_add, toNat_ofNat] at hi ⊢; omega
+    simp only [mem_subset'.iff_omega, rodata_base, rodata_size, toNat_add, toNat_ofNat] at hi ⊢; omega
   simp only [memory_rules] at h ⊢
   simpa only [Memory.read_bytes_one_eq] using (Memory.read_bytes_eq_extractLsBytes_sub_of_mem_subset' h hs).trans
     (Memory.read_bytes_eq_extractLsBytes_sub_of_mem_subset' rfl hs).symm

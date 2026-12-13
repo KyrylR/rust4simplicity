@@ -72,18 +72,13 @@ private theorem Pre.core (hp : Pre c e) : Calls.Pre (.single c) e := by
     cases a <;> first | exact ⟨rfl, rfl⟩ | contradiction
   refine ⟨hp.toEntry, hp.image, fun i => ?_, fun i j ne hi hj => ?_⟩
   · by_cases h : i = .rhs
-    · rw [h, rhs, mem_legal'.iff_omega]
-      omega
-    rw [(loc i h).1, (loc i h).2]
-    exact hp.legal _
-  · have nonempty {a : Block} (h : 0 < Calls.size (.single c) a) : a ≠ .rhs :=
-      fun he => (Nat.ne_of_gt h) (he.symm ▸ rhs)
-    have ni := nonempty hi
-    have nj := nonempty hj
+    · rw [h, rhs, mem_legal'.iff_omega]; omega
+    · rw [(loc i h).1, (loc i h).2]; exact hp.legal (area i)
+  · have ni : i ≠ .rhs := fun he => Nat.ne_of_gt hi (he ▸ rhs)
+    have nj : j ≠ .rhs := fun he => Nat.ne_of_gt hj (he ▸ rhs)
     have distinct : area i ≠ area j := by cases i <;> cases j <;> first | contradiction | decide
-    rw [(loc i ni).2] at hi; rw [(loc j nj).2] at hj
     rw [(loc i ni).1, (loc i ni).2, (loc j nj).1, (loc j nj).2]
-    exact hp.sep _ _ distinct hi hj
+    exact hp.sep _ _ distinct ((loc i ni).2 ▸ hi) ((loc j nj).2 ▸ hj)
 
 private theorem outside {n p} (ho : Outside c e p n) : Calls.Outside (.single c) e p n := by
   refine ⟨ho.1, fun h => ?_⟩
@@ -305,23 +300,20 @@ theorem r4s_gej_is_infinity_correct (e t : ArmState)
     reg 0 t = bit (Secp.gejIsInfinity (normGej (input e))) ∧
     CoreJet.eval (.curve .gejIsInfinity) (CurveJet.putGej (input e)) = some (CoreJet.ofBit (reg 0 t != 0#64)) := by
   have jump : ∀ s0 sf, Entry text_program entry_r4s_gej_is_infinity s0 → sf = run 2 s0 →
-      r .PC sf = entry_r4s_fe_is_zero ∧ r .ERR sf = .None ∧ sf.program = s0.program ∧
-      reg 0 sf = reg 0 s0 + 64#64 ∧ sf.mem = s0.mem ∧ (∀ f, f ∉ volatile → r f sf = r f s0) := by
+      Restored s0 sf entry_r4s_fe_is_zero ∧ reg 0 sf = reg 0 s0 + 64#64 ∧ sf.mem = s0.mem := by
     intro s0 sf hp' h_run; obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := hp'
-    simp only [read_pc, read_err, reg, entry_r4s_gej_is_infinity] at h_s0_pc h_s0_err ⊢
+    simp only [Restored, read_pc, read_err, reg, entry_r4s_gej_is_infinity] at h_s0_pc h_s0_err ⊢
     sym_n 2; sym_regs [volatile]
-  obtain ⟨hpc, err, pg, hx, hm, regs⟩ := jump e _ hp rfl
-  have he : Entry text_program entry_r4s_fe_is_zero (run 2 e) :=
-    ⟨hpc, pg.trans hp.program, sp_aligned_of_sp (regs _ (by decide)) hp.sp_aligned, err⟩
+  obtain ⟨rest, hx, hm⟩ := jump e _ hp rfl
   rw [show 52 = 2 + 50 by rfl, run_plus] at hr
   have legal := (slice ha 64 32 (by decide) (by decide)).ha
   rw [show off 64 = 64#64 from rfl, ← hx] at legal
-  obtain ⟨⟨err', ret, pg', rr⟩, hmem, hv, _⟩ := r4s_fe_is_zero_correct _ t he legal hr
+  obtain ⟨ret, hmem, hv, _⟩ := r4s_fe_is_zero_correct _ t (rest.entry hp) legal hr
   have same := hmem.trans hm
-  change reg 0 t = bit (feIsZero (word (run 2 e).mem (reg 0 (run 2 e)))) at hv; rw [hx, hm] at hv
+  change reg 0 t = bit (feIsZero (word (run 2 e).mem (reg 0 (run 2 e)))) at hv
+  rw [hx, hm] at hv
   have eq : reg 0 t = bit (Secp.gejIsInfinity (normGej (input e))) := hv
-  refine ⟨⟨err', ret.trans (regs _ (by decide)), pg'.trans pg,
-    fun f h => (rr f h).trans (regs f h)⟩, same, by simp only [memory_rules, same],
+  refine ⟨rest.returns ret, same, by simp only [memory_rules, same],
     by simp only [memory_rules, same], eq, ?_⟩
   rw [eq, bit_read]; exact congrArg (fun a => some (CoreJet.ofBit (Secp.gejIsInfinity a))) (decode_gej e)
 

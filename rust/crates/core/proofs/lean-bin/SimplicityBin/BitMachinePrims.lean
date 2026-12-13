@@ -241,9 +241,7 @@ theorem r4s_set_bit_ok (s0 sf : ArmState) (h_entry : Entry set_bit_program entry
     simp only [cellBit, read_mem_bytes_of_w]
     by_cases same : q / 8 = pos / 8
     · rw [same, read_mem_bytes_write_mem_bytes_self (by decide : 1 ≤ 2 ^ 64), set_bit_byte _ _ _ _ (by omega)]
-      have index : (7 - q % 8 = 7 - pos % 8) ↔ q = pos := by omega
-      simp only [pos, w32] at index ⊢
-      simp only [index]
+      simp only [pos, w32, show (7 - q % 8 = 7 - (w32 2#5 s0).toNat % 8) ↔ q = (w32 2#5 s0).toNat by omega]
       rfl
     · rw [rd_wr_sep (different_bytes cells (by omega) (by omega) same), ite_eq_right (by omega)]
       simp only [read_mem_bytes_of_w]
@@ -371,31 +369,11 @@ private theorem sub_sep0 {B F : BitVec 64} {n m : Nat} (h : mem_separate' B n F 
     (hc : k ≤ n) : mem_separate' B k F m := by
   sep_omega h
 
-private theorem pack_ok (T S : BitVec 32) :
+private theorem pack_clear (T : BitVec 32) :
     (setWidth 64 T).rotateRight 32 &&& 18446744069414584320#64 &&& 18446744073709551615#64 &&&
-      4294901760#64 ||| setWidth 64 S <<< 32 ||| 0#64 = setWidth 64 S <<< 32 := by
+      4294901760#64 = 0#64 := by
   rw [BitVec.and_assoc, BitVec.and_assoc]
-  simp only [BitVec.reduceAnd, BitVec.and_zero, BitVec.zero_or, BitVec.or_zero]
-
-private theorem pack_ok_tag (v : BitVec 32) : setWidth 1 (setWidth 64 v <<< 32) = 0#1 := by
-  apply BitVec.eq_of_getLsbD_eq; intro i hi
-  simp [show i = 0 by omega]
-
-private theorem pack_ok_val (v : BitVec 32) :
-    setWidth 32 ((setWidth 64 v <<< 32).rotateRight 32 &&& 18446744073709551615#64 &&&
-      4294967295#64) = v := by
-  rw [mask_all, mask_lo32]
-  apply BitVec.eq_of_getLsbD_eq; intro i hi
-  simp only [getLsbD_setWidth, getLsbD_and, getLsbD_rotateRight, getLsbD_shiftLeft,
-    getLsbD_ushiftRight, getLsbD_allOnes, Nat.reduceMod, Nat.reduceSub,
-    show ¬ 32 + i < 32 by omega, show 32 + i < 64 by omega, show 32 + i - 32 = i by omega,
-    show i < 64 by omega, hi, decide_true, decide_false, Bool.true_and, Bool.and_true,
-    Bool.not_false, ite_true]
-
-private theorem pack_err (T : BitVec 32) (c : BitVec 64) :
-    (setWidth 64 T).rotateRight 32 &&& 18446744069414584320#64 &&& 18446744073709551615#64 &&&
-      4294901760#64 ||| setWidth 64 T <<< 32 ||| c = setWidth 64 T <<< 32 ||| c := by
-  rw [BitVec.and_assoc, BitVec.and_assoc]; simp only [BitVec.reduceAnd, BitVec.and_zero, BitVec.zero_or]
+  simp only [BitVec.reduceAnd, BitVec.and_zero]
 
 private theorem ovf_low (T : BitVec 32) : setWidth 32 (setWidth 64 T <<< 32 ||| 1537#64) = 1537#32 := by
   apply BitVec.eq_of_getLsbD_eq; intro i hi
@@ -405,26 +383,6 @@ private theorem ovf_tag (T : BitVec 32) : setWidth 1 (setWidth 64 T <<< 32 ||| 1
   apply BitVec.eq_of_getLsbD_eq; intro i hi
   simp [show i = 0 by omega]
 
-private theorem ovf_code (T : BitVec 32) :
-    setWidth 64 ((setWidth 32 (setWidth 64 T <<< 32 ||| 1537#64)).rotateRight 8) &&&
-      4278190335#64 &&& 255#64 = 6#64 := by
-  rw [ovf_low]; decide
-
-private theorem cells_oob_code :
-    setWidth 64 ((setWidth 32 (257#64 &&& 4294901760#64 ||| 0#64 <<< 32 |||
-      (257#64 &&& 768#64 ||| 1#64))).rotateRight 8) &&& 4278190335#64 &&& 255#64 = 1#64 := by
-  decide +kernel
-
-private theorem invalid_src_code :
-    setWidth 64 ((setWidth 32 (513#64 &&& 4294901760#64 ||| 0#64 <<< 32 |||
-      (513#64 &&& 768#64 ||| 1#64))).rotateRight 8) &&& 4278190335#64 &&& 255#64 = 2#64 := by
-  decide +kernel
-
-private theorem invalid_tgt_code :
-    setWidth 64 ((setWidth 32 (513#64 &&& 4294901760#64 ||| 0#64 <<< 32 |||
-      (512#64 ||| 1#64))).rotateRight 8) &&& 4278190335#64 &&& 255#64 = 2#64 := by
-  decide +kernel
-
 local macro "step_cells " pre:ident hr:ident "[" ls:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic|
   (obtain ⟨hpc, hprog, hsp, herr⟩ := ($pre).toEntry
    simp only [read_pc, read_err, entry_r4s_total_cells] at hpc herr
@@ -432,9 +390,8 @@ local macro "step_cells " pre:ident hr:ident "[" ls:Lean.Parser.Tactic.simpLemma
    step_range text_program [0x10db8-0x10ec8] using hpc hprog herr at $hr
     [cmp_hi, cmp_imm_hi _ 4294967293#32 2 (by decide), sw32_sw64, toNat_sw64,
       sw64_lsl4, adds_c, CheckSPAlignment_w_different_eq, CheckSPAlignment_write_mem_bytes_eq,
-      CheckSPAlignment_of_w_sp, BitVec.reduceOr, pack_ok, pack_ok_tag, pack_err, ovf_tag, ovf_code,
-      cells_oob_code, invalid_src_code, invalid_tgt_code,
-      hsp, hal, $ls,*]))
+      CheckSPAlignment_of_w_sp, BitVec.reduceOr, BitVec.zero_or, BitVec.or_zero,
+      pack_clear, pack_ok_tag, ovf_low, ovf_tag, hsp, hal, $ls,*]))
 
 local macro "cells_err_exit " s:ident pre:ident hr:ident : tactic => `(tactic| (
   have hout := ($pre).out

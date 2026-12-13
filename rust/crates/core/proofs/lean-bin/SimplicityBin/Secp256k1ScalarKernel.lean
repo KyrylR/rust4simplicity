@@ -158,12 +158,6 @@ private theorem reduction (l h u v : Nat) (x y : Limbs)
 
 variable {s t u : ArmState} {p : A} {n : Nat}
 
-theorem Stable.trans (h : Stable s t) (k : Stable t u) : Stable s u :=
-  ⟨k.1.trans h.1, k.2.1.trans h.2.1, fun f hf => (k.2.2 f hf).trans (h.2.2 f hf)⟩
-
-theorem Unchanged.trans (h : Unchanged p n s t) (k : Unchanged p n t u) : Unchanged p n s u :=
-  fun l a ha => (k l a ha).trans (h l a ha)
-
 private theorem extend (p : A) (m : Memory) (hz : digits 3 (p + 52#64) m = 0) :
     digits 5 (p + 32#64) m = high p m := by
   simp only [digits, high, low, val, load, BitVec.add_assoc, BitVec.reduceAdd] at hz ⊢
@@ -199,10 +193,7 @@ private theorem accumulate (s t : ArmState)
   rw [show 253 = 13 + 240 by rfl, run_plus] at hr
   obtain ⟨pr, sp, out, left, init, regs, saved, frame⟩ := start s (run 13 s) hp rfl
   generalize run 13 s = v at pr sp out left init regs saved frame hr
-  have hv : CheckSPAlignment v := by
-    simp only [CheckSPAlignment, read_gpr, BitVec.setWidth_eq]; rw [show r (.GPR 31#5) v = stack s 224 from sp]
-    exact sp_aligned_sub hp.sp_aligned 224#64 (by decide)
-  have rd := ready pr hv (n := 8) (by decide) rfl
+  have rd := ready pr (stack_aligned sp hp.sp_aligned) (n := 8) (by decide) rfl
   obtain ⟨he, st, _, fr, hz⟩ := rows kernels.1 (by decide) rd (by sep_omega hy) hr
   have ha := hp.x.hb
   rw [digits_split, digits_eight, init, left, digits_frame (n := 8) frame hy,
@@ -230,10 +221,7 @@ theorem scalar_multiply_correct (s t : ArmState)
   have da : digits 5 cnAddr a.mem = C := (digits_frame fa hs).trans hd
   generalize hb : run 170 a = b at hr
   obtain ⟨eb, sb, src, fb, firstVal⟩ := fold_result kernels.2.1 preps.1 rfl rfl (by decide)
-    ea (spa.symm ▸ leg) (spa.symm ▸ sep) da (by
-      intro h
-      have := congrArg Pass.start h
-      contradiction) hb.symm
+    ea (spa.symm ▸ leg) (spa.symm ▸ sep) da (by simp [first, second, foldPass]) hb.symm
   rw [spa] at fb firstVal
   have spb := sb.1.trans spa
   generalize hc : run 168 b = c at hr

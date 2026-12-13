@@ -32,8 +32,15 @@ theorem digits_split (n : Nat) (p : A) (m : Memory) :
 def Unchanged (p : A) (n : Nat) (s t : ArmState) :=
   ∀ k a, mem_separate' a k p n → Memory.read_bytes k a t.mem = Memory.read_bytes k a s.mem
 
+theorem Unchanged.trans {p : A} {n : Nat} {s t u : ArmState} (h : Unchanged p n s t)
+    (k : Unchanged p n t u) : Unchanged p n s u :=
+  fun l a ha => (k l a ha).trans (h l a ha)
+
 def Stable (s t : ArmState) :=
   g 31 t = g 31 s ∧ g 8 t = g 8 s ∧ ∀ f, f ∉ scratch → r f t = r f s
+
+theorem Stable.trans {s t u : ArmState} (h : Stable s t) (k : Stable t u) : Stable s u :=
+  ⟨k.1.trans h.1, k.2.1.trans h.2.1, fun f hf => (k.2.2 f hf).trans (h.2.2 f hf)⟩
 
 structure Pass where
   start : A
@@ -145,35 +152,26 @@ private theorem step (k : Kernel c) (hn : n + 1 ≤ c.count) (h : Ready c (n+1) 
     by_cases hz : n = 0
     · simpa [hz] using hr
     · simpa [hz, show 4 * (c.count - n) ≠ 4 * c.count by omega] using hr
-  have hs : g 31 t = g 31 s := by rw [ht, g, r_of_w_different (by decide)]; exact sp
+  have g_eq (i : BitVec 5) : g i t = g i u := by rw [ht, g, r_of_w_different (by simp)]
+  have hs : g 31 t = g 31 s := (g_eq 31).trans sp
   have mem : t.mem = u.mem := by rw [ht]; simp only [memory_rules]
   rw [h.dst, h.src] at cache hm
   refine ⟨⟨⟨by rw [ht, read_pc, r_of_w_same], by rw [ht, w_program, pg, he.program],
     sp_aligned_of_sp hs he.sp_aligned, by rw [ht, read_err, r_of_w_different (by decide), err]⟩,
-    by rw [ht, g, r_of_w_different (by simp)]; exact idx.trans next,
-    ?dst, ?src, ?_⟩,
-    ⟨hs, by rw [ht, g, r_of_w_different (by decide)]; exact out,
+    (g_eq c.idx).trans (idx.trans next),
+    by rw [dest, g_eq, g_eq, base, idx, ← BitVec.add_assoc, ← dest, h.dst],
+    by rw [source, g_eq, g_eq, src, idx, ← BitVec.add_assoc, ← source, h.src], ?_⟩,
+    ⟨hs, (g_eq 8).trans out,
       fun f hf => by rw [ht, r_of_w_different (by rintro rfl; exact hf (by decide)), regs f hf]⟩,
-    by rw [ht, k.pc, lhs], by rw [ht, g, r_of_w_different (by simp)]; exact src, ?_, ?_⟩
-  case dst =>
-    rw [ht, dest, ← h.dst, dest]
-    simp only [g, state_simp_rules, minimal_theory, base, idx, BitVec.add_assoc]
-  case src =>
-    rw [ht, source, ← h.src, source]
-    simp only [g, state_simp_rules, minimal_theory, src, idx, BitVec.add_assoc]
-  · intro hidx
-    have heq : g 15 t = g 15 u := by rw [ht, g, r_of_w_different (by decide)]
-    rw [heq, cache hidx, mem, hm, (Secp256k1Mul.row_read ha _ _).2]
-    simp only [Secp256k1Mul.shift]
-    have bound (a b : Limbs) (d : BitVec 32) : (mac a b d).2 = setWidth 64 (setWidth 32 (mac a b d).2) := by
-      have := (addRow_val a b d).1
-      apply BitVec.eq_of_toNat_eq
-      simp only [mac, toNat_setWidth]; omega
-    exact bound _ _ _
-  · intro l a hd
-    rw [mem, hm]
-    exact Secp256k1Mul.row_frame hd _ _
-  · rw [mem, hm, (Secp256k1Mul.row_read ha _ _).1, (Secp256k1Mul.row_read ha _ _).2, Secp256k1Mul.row_val]
+    by rw [ht, k.pc, lhs], (g_eq c.src).trans src,
+    fun _ _ hd => by rw [mem, hm]; exact Secp256k1Mul.row_frame hd _ _,
+    by rw [mem, hm, (Secp256k1Mul.row_read ha _ _).1, (Secp256k1Mul.row_read ha _ _).2, Secp256k1Mul.row_val]⟩
+  intro hidx
+  rw [g_eq 15, cache hidx, mem, hm, (Secp256k1Mul.row_read ha _ _).2]
+  simp only [Secp256k1Mul.shift]
+  have bound := (addRow_val (load p s.mem) (c.left s) (Memory.read_bytes 4 q s.mem)).1
+  apply BitVec.eq_of_toNat_eq
+  simp only [mac, toNat_setWidth]; omega
 
 /-- The remaining rows add the unread multiplier times the loop invariant
 multiplicand to the current eight-word window. -/
@@ -184,8 +182,7 @@ theorem rows (k : Kernel c) (hn : n ≤ c.count) (h : Ready c n p q s)
     digits (n + 8) p t.mem = val (load p s.mem) + digits n q s.mem * val (c.left s) := by
   induction n generalizing s p q with
   | zero =>
-    replace hr : t = s := hr
-    subst t
+    subst hr
     exact ⟨h.entry, ⟨rfl, rfl, fun _ _ => rfl⟩, rfl, fun _ _ _ => rfl,
       by rw [show 0 + 8 = 8 by rfl, digits_eight, digits, Nat.zero_mul, Nat.add_zero]⟩
   | succ n ih =>
@@ -195,13 +192,12 @@ theorem rows (k : Kernel c) (hn : n ≤ c.count) (h : Ready c n p q s)
     obtain ⟨hu, su, left, src, fu, val_u⟩ := ht
     have sep : mem_separate' (q + 4#64) (4*n) (p + 4#64) (32 + 4*n) := by sep_omega hs
     obtain ⟨he, st, rt, ft, val_t⟩ := ih (by omega) hu sep hr
-    refine ⟨he, ⟨st.1.trans su.1, st.2.1.trans su.2.1, fun f hf => (st.2.2 f hf).trans (su.2.2 f hf)⟩,
-      rt.trans src, fun l a hd => ?_, ?_⟩
-    · exact (ft l a (by sep_omega hd)).trans (fu l a (by sep_omega hd))
-    · have hd : mem_separate' p 4 (p + 4#64) (32 + 4*n) := by sep_omega hs
-      have same := digits_frame (n := n) (q := q + 4#64) fu (by sep_omega hs)
-      rw [show n+1+8 = n+8+1 by omega, digits, ft _ _ hd, val_t, left, digits,
-        Nat.mul_add, Nat.add_mul, Nat.mul_assoc]
-      rw [same]; omega
+    refine ⟨he, su.trans st, rt.trans src,
+      fun l a hd => (ft l a (by sep_omega hd)).trans (fu l a (by sep_omega hd)), ?_⟩
+    have hd : mem_separate' p 4 (p + 4#64) (32 + 4*n) := by sep_omega hs
+    have same := digits_frame (n := n) (q := q + 4#64) fu (by sep_omega hs)
+    rw [show n+1+8 = n+8+1 by omega, digits, ft _ _ hd, val_t, left, digits,
+      Nat.mul_add, Nat.add_mul, Nat.mul_assoc, same]
+    omega
 
 end SimplicityBin.Secp256k1ScalarMul

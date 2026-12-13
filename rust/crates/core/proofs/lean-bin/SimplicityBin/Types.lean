@@ -17,45 +17,36 @@ attribute [-state_simp_rules] read_mem_bytes_of_write_mem_bytes_same
 attribute [-memory_rules] read_mem_bytes_of_write_mem_bytes_same
 attribute [local state_simp_rules] read_mem_bytes_write_mem_bytes_self
 
-private theorem ok_tag (v : BitVec 32) :
-    setWidth 1 (rotateRight (setWidth 64 v) 32 &&& 18446744069414584320#64 &&&
-      18446744073709551615#64) = 0#1 := by
+theorem lsl32_u32 (v : BitVec 32) :
+    rotateRight (setWidth 64 v) 32 &&& 18446744069414584320#64 &&& 18446744073709551615#64 =
+      setWidth 64 v <<< 32 := by
   rw [mask_hi32, mask_all]
   apply BitVec.eq_of_getLsbD_eq; intro i hi
-  have : i = 0 := by omega
-  subst this; simp
+  simp only [getLsbD_and, getLsbD_rotateRight, getLsbD_shiftLeft, getLsbD_allOnes, getLsbD_setWidth]
+  by_cases h : i < 32
+  · simp [h, hi]
+  · simp [h, show i - 32 < 64 by omega, hi]
 
-private theorem ok_val (v : BitVec 32) :
-    setWidth 32 (rotateRight (rotateRight (setWidth 64 v) 32 &&& 18446744069414584320#64 &&&
-      18446744073709551615#64) 32 &&& 18446744073709551615#64 &&& 4294967295#64) = v := by
-  rw [mask_hi32, mask_all, mask_lo32]
+theorem pack_ok_tag (v : BitVec 32) : setWidth 1 (setWidth 64 v <<< 32) = 0#1 := by
+  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  simp [show i = 0 by omega]
+
+theorem pack_ok_val (v : BitVec 32) :
+    setWidth 32 ((setWidth 64 v <<< 32).rotateRight 32 &&& 18446744073709551615#64 &&&
+      4294967295#64) = v := by
+  rw [mask_all, mask_lo32]
   apply BitVec.eq_of_getLsbD_eq; intro i hi
   simp only [getLsbD_setWidth, getLsbD_and, getLsbD_rotateRight, getLsbD_shiftLeft,
-    getLsbD_ushiftRight, getLsbD_allOnes]
-  simp only [Nat.reduceMod, Nat.reduceSub, show ¬ 32 + i < 32 by omega, show 32 + i < 64 by omega,
-    show 32 + i - 32 = i by omega, show i < 64 by omega, hi, decide_true, decide_false,
-    Bool.true_and, Bool.and_true, Bool.not_false, ite_true, ite_false]
-
-private theorem oob_code :
-    setWidth 64 ((setWidth 32 (257#64)).rotateRight 8) &&& 4278190335#64 &&& 255#64 = 1#64 := by decide +kernel
-private theorem invalid_tag_code :
-    setWidth 64 ((setWidth 32 (513#64)).rotateRight 8) &&& 4278190335#64 &&& 255#64 = 2#64 := by decide +kernel
-private theorem invalid_child_code :
-    setWidth 64 ((setWidth 32 (769#64)).rotateRight 8) &&& 4278190335#64 &&& 255#64 = 3#64 := by decide +kernel
-private theorem not_sum_code :
-    setWidth 64 ((setWidth 32 (1281#64)).rotateRight 8) &&& 4278190335#64 &&& 255#64 = 5#64 := by decide +kernel
+    getLsbD_ushiftRight, getLsbD_allOnes, Nat.reduceMod, Nat.reduceSub,
+    show ¬ 32 + i < 32 by omega, show 32 + i < 64 by omega, show 32 + i - 32 = i by omega,
+    show i < 64 by omega, hi, decide_true, decide_false, Bool.true_and, Bool.and_true,
+    Bool.not_false, ite_true]
 
 private theorem csel_sub (x y : Nat) (hx : x < 2 ^ 32) (hy : y < 2 ^ 32) :
     (if decide ((BitVec.ofNat 32 y).toNat ≤ (BitVec.ofNat 32 x).toNat) = false then 0#32
       else BitVec.ofNat 32 x - BitVec.ofNat 32 y).toNat = x - y := by
-  simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx, Nat.mod_eq_of_lt hy]
-  split <;> rename_i h
-  · simp only [decide_eq_false_iff_not, Nat.not_le] at h
-    simp only [BitVec.toNat_ofNat, Nat.zero_mod]; omega
-  · simp only [decide_eq_false_iff_not, Decidable.not_not] at h
-    rw [BitVec.toNat_sub_of_le (by simp only [BitVec.le_def, BitVec.toNat_ofNat,
-      Nat.mod_eq_of_lt hx, Nat.mod_eq_of_lt hy]; exact h)]
-    simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx, Nat.mod_eq_of_lt hy]
+  split <;> simp only [decide_eq_false_iff_not, BitVec.toNat_sub, BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt hx, Nat.mod_eq_of_lt hy, Nat.reducePow] at * <;> omega
 
 /-! ## The arena and contracts -/
 
@@ -139,7 +130,7 @@ local macro "step_pad " side:ident pre:ident hr:ident
     step_range text_program [0x10a80-0x10c04] using hpc hprog herr at $hr
       [cmp_hi, cmp_imm_hi _ 4294967293#32 2 (by decide),
        cmp_imm_eq _ 4294967294#32 1 (by decide), subs_c, sw32_sw64, toNat_sw64, sw64_lsl4,
-       BitVec.not_not, ok_tag, ok_val, oob_code, invalid_tag_code, invalid_child_code, not_sum_code,
+       BitVec.not_not, lsl32_u32, pack_ok_tag, pack_ok_val,
        extractLsb'_append_lo64, extractLsb'_append_hi64, CheckSPAlignment_w_different_eq,
        CheckSPAlignment_write_mem_bytes_eq, CheckSPAlignment_of_w_sp, hsp, hal, $ls,*]
     subst $hr:ident))
@@ -187,7 +178,8 @@ macro "stack_err_exit " s:ident pre:ident hout:term:max : tactic => `(tactic| (
     intro n a hsep
     have h2 : mem_separate' a n (r (.GPR 31#5) $s - 16#64) 16 := hsep.get 0 1
     rw [sub16] at h2; simp only [read_mem_bytes_of_w, rd_wr_sep h2]
-  simp (config := {decide := true}) only [state_simp_rules]))
+  simp (config := {decide := true}) only [state_simp_rules]
+  try decide +kernel))
 
 local macro "ty_pad_ok_exit " s:ident pre:ident tac:tactic : tactic => `(tactic| (
   refine ⟨by stack_post $pre, ?_, ?value, ?mem⟩
@@ -234,12 +226,10 @@ theorem r4s_ty_bit_width_oob (s0 sf : ArmState) (h_pre : TyPre entry_r4s_ty_bit_
     (h_run : sf = run (if (r (.GPR 1#5) s0).toNat < (r (.GPR 2#5) s0).toNat then 5 else 8) s0) :
     TyPost s0 sf ∧ r (.GPR 0#5) sf = 1#64 ∧
     ∀ n a, read_mem_bytes n a sf = read_mem_bytes n a s0 := by
-  split at h_run
-  · rename_i hlen
-    step_bw h_pre h_run [hlen]
+  split at h_run <;> rename_i hlen
+  · step_bw h_pre h_run [hlen]
     ty_bw_err_exit h_pre
-  · rename_i hlen
-    have hidx := Nat.not_lt.mpr (h_oob.resolve_left hlen)
+  · have hidx := Nat.not_lt.mpr (h_oob.resolve_left hlen)
     unfold w32 at hidx
     step_bw h_pre h_run [hlen, hidx]
     ty_bw_err_exit h_pre
@@ -291,11 +281,9 @@ private theorem pad_oob (side : Side) (s0 sf : ArmState)
     TyPost s0 sf ∧ r (.GPR 0#5) sf = 1#64 ∧
     read_mem_bytes 4 (r (.GPR 4#5) s0) sf = read_mem_bytes 4 (r (.GPR 4#5) s0) s0 ∧
     MEM_UNCHANGED_EXCEPT [(r (.GPR 31#5) s0 - 16#64, 16)] (sf, s0) := by
-  split at h_run
-  · rename_i hlen
-    step_pad side h_pre h_run [hlen] <;> stack_err_exit s0 h_pre h_pre.out_sep
-  · rename_i hlen
-    have hidx := Nat.not_lt.mpr (h_oob.resolve_left hlen)
+  split at h_run <;> rename_i hlen
+  · step_pad side h_pre h_run [hlen] <;> stack_err_exit s0 h_pre h_pre.out_sep
+  · have hidx := Nat.not_lt.mpr (h_oob.resolve_left hlen)
     unfold w32 at hidx
     step_pad side h_pre h_run [hlen, hidx] <;> stack_err_exit s0 h_pre h_pre.out_sep
 

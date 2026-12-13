@@ -103,10 +103,8 @@ theorem reduce_val {c : Limbs} {m : Nat} (hc : val c + m = 2^256) (x : Limbs)
     val (reduce c x t) = (val x + 2^256 * t.toNat) % m := by
   obtain ⟨hb, hs⟩ := plus_val x c
   have hl := val_lt (plus x c).1
-  unfold reduce
-  generalize plus x c = pair at hb hs hl ⊢
-  obtain ⟨z, k⟩ := pair
-  dsimp only at hb hs hl ⊢
+  rcases hp : plus x c with ⟨z, k⟩
+  simp only [reduce, hp] at hb hs hl ⊢
   have h0 : (0#64).toNat = 0 := rfl; have h1 : (1#64).toNat = 1 := rfl
   rcases bit_cases k hb with h | h <;> rcases bit_cases t ht with rfl | rfl
   all_goals
@@ -117,10 +115,10 @@ theorem reduce_val {c : Limbs} {m : Nat} (hc : val c + m = 2^256) (x : Limbs)
 
 theorem norm_val {c : Limbs} {m : Nat} (hc : val c + m = 2^256)
     (hm : 2^256 ≤ 2 * m) (x : Limbs) : val (norm c x) = val x % m := by
-  have he : val x + 2^256 * (0#64).toNat = val x := by rw [toNat_zero, Nat.mul_zero, Nat.add_zero]
-  rw [norm, reduce_val hc x _ (by decide), he]
-  rw [he]
-  exact Nat.lt_of_lt_of_le (val_lt x) hm
+  have he : val x + 2^256 * (0#64).toNat = val x := by
+    rw [show (0#64).toNat = 0 from rfl, Nat.mul_zero, Nat.add_zero]
+  exact (reduce_val hc x 0#64 (by decide) (he.symm ▸ Nat.lt_of_lt_of_le (val_lt x) hm)).trans
+    (congrArg (· % m) he)
 
 theorem addMod_val {c : Limbs} {m : Nat} (hc : val c + m = 2^256)
     (hm : 2^256 ≤ 2 * m) (x y : Limbs) : val (addMod c x y) = (val x + val y) % m := by
@@ -207,10 +205,8 @@ private theorem negate_words (p x : Limbs) (hp : p.h = -1) :
      if t = 0#64 then z.e else setWidth 32 e, if t = 0#64 then z.f else setWidth 32 f,
      if t = 0#64 then z.g else setWidth 32 g, if t = 0#64 then 0#32 else setWidth 32 h⟩ := by
   have ht : (minus x).1.h = 0#32 - setWidth 32 (minus x).2 := rfl
-  unfold negate
-  generalize minus x = pair at ht ⊢
-  obtain ⟨d, t⟩ := pair
-  dsimp only at ht ⊢
+  rcases hm : minus x with ⟨d, t⟩
+  simp only [negate, hm] at ht ⊢
   by_cases h : t = 0#64
   · subst t; simp only [↓reduceIte]
     exact congrArg (Limbs.mk d.a d.b d.c d.d d.e d.f d.g) (ht.trans rfl)
@@ -232,14 +228,18 @@ theorem load_stores {a : BitVec 64} (h : mem_legal' a 32) (m : Memory)
     ⟨a0, a1, a2, a3, a4, a5, a6, a7⟩ := by
   simp only [load, Limbs.mk.injEq]; exact stp4_seq_readback m a h a0 a1 a2 a3 a4 a5 a6 a7
 
+private theorem ubfx_hi (v : BitVec 64) (k : Nat) (hk : k < 64) :
+    v.rotateRight k &&& 18446744073709551615#64 &&& (allOnes 64 >>> k) = v >>> k := by
+  rw [mask_all, and_allOnes]
+  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  simp only [getLsbD_and, getLsbD_rotateRight, getLsbD_ushiftRight, getLsbD_allOnes, Nat.mod_eq_of_lt hk]
+  by_cases h : k + i < 64
+  · simp [h, show i < 64 - k by omega]
+  · simp [h, getLsbD_of_ge v (k + i) (by omega)]
+
 theorem lsr32 (v : BitVec 64) :
     v.rotateRight 32 &&& 18446744073709551615#64 &&& 4294967295#64 = v >>> 32 := by
-  rw [mask_all, mask_lo32, and_allOnes]
-  apply BitVec.eq_of_getLsbD_eq; intro i hi
-  simp only [getLsbD_and, getLsbD_rotateRight, getLsbD_ushiftRight, getLsbD_allOnes]
-  by_cases h : 32 + i < 64
-  · simp [h, show i < 32 by omega]
-  · simp [h, getLsbD_of_ge v (32 + i) (by omega)]
+  rw [mask_lo32]; exact ubfx_hi v 32 (by decide)
 
 private theorem ext_and (x y : BitVec 32) : setWidth 64 x &&& setWidth 64 y = setWidth 64 (x &&& y) := setWidth_and.symm
 private theorem ext_or (x y : BitVec 32) : setWidth 64 x ||| setWidth 64 y = setWidth 64 (x ||| y) := setWidth_or.symm
@@ -253,7 +253,22 @@ def Returns (s sf : ArmState) : Prop :=
   read_err sf = .None ∧ read_pc sf = r (.GPR 30) s ∧ sf.program = s.program ∧
   ∀ f, f ∉ volatile → r f sf = r f s
 
+theorem Returns.entry {pc : BitVec 64} {s sf : ArmState} (hr : Returns s sf)
+    (he : Entry text_program pc s) : Entry text_program (r (.GPR 30) s) sf :=
+  ⟨hr.2.1, hr.2.2.1.trans he.program, sp_aligned_of_sp (hr.2.2.2 _ (by decide)) he.sp_aligned, hr.1⟩
+
+theorem Returns.entry_at {pc target : BitVec 64} {s sf : ArmState} (hr : Returns s sf)
+    (he : Entry text_program pc s) (hl : r (.GPR 30) s = target) : Entry text_program target sf :=
+  hl ▸ hr.entry he
+
 def stack (s : ArmState) (n : Nat) := r (.GPR 31) s - BitVec.ofNat 64 n
+
+theorem stack_aligned {s t : ArmState} {n : Nat} (h : r (.GPR 31) t = stack s n)
+    (ha : CheckSPAlignment s) (hn : (BitVec.ofNat 64 n).toNat % 16 = 0 := by decide) :
+    CheckSPAlignment t := by
+  simp only [CheckSPAlignment, read_gpr, BitVec.setWidth_eq]
+  rw [show r (.GPR 31#5) t = stack s n from h]
+  exact sp_aligned_sub ha _ hn
 
 structure WritePre (program : Program) (pc : BitVec 64) (out : BitVec 5) (n : Nat)
     (s : ArmState) : Prop extends Entry program pc s where
@@ -345,12 +360,7 @@ private theorem asr63 (x : BitVec 64) :
     (show BitVec 64 from replicate 64 (extractLsb' 63 1 x)) &&& 18446744073709551614#64 |||
       x.rotateRight 63 &&& 18446744073709551615#64 &&& 1#64 = 0#64 - (x >>> 63) := by
   have hr : x.rotateRight 63 &&& 18446744073709551615#64 &&& 1#64 = x >>> 63 := by
-    rw [mask_all, and_allOnes, show 1#64 = allOnes 64 >>> 63 by decide]
-    apply BitVec.eq_of_getLsbD_eq; intro i hi
-    simp only [getLsbD_and, getLsbD_rotateRight, getLsbD_ushiftRight, getLsbD_allOnes]
-    by_cases h : i = 0
-    · simp [h]
-    · simp [show ¬63 + i < 64 by omega, getLsbD_of_ge x (63 + i) (by omega)]
+    rw [show 1#64 = allOnes 64 >>> 63 by decide]; exact ubfx_hi x 63 (by decide)
   have he : extractLsb' 63 1 x = setWidth 1 (x >>> 63) := by
     apply BitVec.eq_of_getLsbD_eq; intro i hi
     simp [getLsbD_ushiftRight, hi]
@@ -406,9 +416,12 @@ private theorem parity (a b : BitVec 32) (k : BitVec 64) (hk : k.toNat ≤ 1) :
 
 def arg (s : ArmState) (i : BitVec 5) : Nat := val (load (r (.GPR i) s) s.mem)
 
-theorem read_arg (s : ArmState) (i : BitVec 5) : SecpJet.read (SecpJet.write (arg s i)) = arg s i := by
+theorem read_val (x : Limbs) : SecpJet.read (SecpJet.write (val x)) = val x := by
   unfold SecpJet.read SecpJet.write; rw [(Ty.wordEquiv 8).right_inv, BitVec.toNat_ofNat]
-  exact Nat.mod_eq_of_lt (val_lt _)
+  exact Nat.mod_eq_of_lt (val_lt x)
+
+theorem read_arg (s : ArmState) (i : BitVec 5) : SecpJet.read (SecpJet.write (arg s i)) = arg s i :=
+  read_val _
 
 private theorem cp_val : val CP + secpP = 2^256 := by decide +kernel
 private theorem cn_val : val CN + secpN = 2^256 := by decide +kernel
@@ -628,6 +641,12 @@ def store (a : BitVec 64) (x : Limbs) (m : Memory) : Memory :=
     (Memory.write_bytes 8 (a + 16#64) (x.f ++ x.e)
       (Memory.write_bytes 8 (a + 8#64) (x.d ++ x.c) (Memory.write_bytes 8 a (x.b ++ x.a) m)))
 
+theorem load_store {a : BitVec 64} (h : mem_legal' a 32) (x : Limbs) (m : Memory) :
+    load a (store a x m) = x := load_stores h m x.a x.b x.c x.d x.e x.f x.g x.h
+
+theorem store_frame {a b : BitVec 64} {n : Nat} (h : mem_separate' a n b 32) (x : Limbs) (m : Memory) :
+    Memory.read_bytes n a (store b x m) = Memory.read_bytes n a m := stp4_seq_frame m b n a h _ _ _ _
+
 theorem load_other {a b : BitVec 64} (h : mem_separate' a 32 b 32) (x : Limbs) (m : Memory) :
     load a (store b x m) = load a m := by
   mem_simp [load, store, rdn_wr_sep h, rdn_wr_sep_a h, rdn_wr_sep_b h, rdn_wr_sep_ab h]
@@ -643,12 +662,12 @@ private theorem input_state (program : Program) (entry : BitVec 64) (base : Memo
     args_witness program entry 0x30000#64 0x30020#64 0x30040#64 0#64 (store 0x30000#64 x (store 0x30020#64 y base))
   have h : mem_separate' 0x30020#64 32 0x30000#64 32 := by simp [mem_separate'.iff_omega]
   refine ⟨s, he, h0, h1, h2, hsp, ?_, ?_, fun k a hx hy => by
-    rw [hm, store, stp4_seq_frame _ _ _ _ hx, store, stp4_seq_frame _ _ _ _ hy]⟩
+    rw [hm, store_frame hx, store_frame hy]⟩
   all_goals
     simp only [memory_rules] at hm
     simp only [h0, h1, load, hm]
-  · exact load_stores h.hb _ x.a x.b x.c x.d x.e x.f x.g x.h
-  · exact (load_other h x _).trans (load_stores h.ha base y.a y.b y.c y.d y.e y.f y.g y.h)
+  · exact load_store h.hb x _
+  · exact (load_other h x _).trans (load_store h.ha y base)
 
 private theorem stack_addr {n : Nat} (hn : n ≤ 65536) :
     (0x300000000#64 - BitVec.ofNat 64 n).toNat = 0x300000000 - n := by

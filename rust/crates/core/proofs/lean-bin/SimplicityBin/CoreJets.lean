@@ -379,12 +379,11 @@ theorem r4s_jet_sha_256_block_correct (s0 sf : ArmState) (h_pre : BlockPre s0)
   have hOB : mem_separate' (r (.GPR 2#5) s0) 32 (r (.GPR 1#5) s0) 64 := sep.get 0 1
   have hOS : mem_separate' (r (.GPR 2#5) s0) 32 (r (.GPR 31#5) s0 - 176#64) 176 := sep.get 0 2
   have hBS : mem_separate' (r (.GPR 1#5) s0) 64 (r (.GPR 31#5) s0 - 176#64) 176 := sep.get 1 2
+  have hRO : mem_separate' rodata_base rodata_size (r (.GPR 2#5) s0) 32 := sep.get 4 0
+  have hRS : mem_separate' rodata_base rodata_size (r (.GPR 31#5) s0 - 176#64) 176 := sep.get 4 2
   have hcpre : CompressPre s1 := by
     refine ⟨⟨hpc, hprog, hspa, herr⟩, fun i hi => ?_, ?_⟩
-    · have out := sep.get 4 0
-      have stack := sep.get 4 2
-      simp only [List.getElem_cons_succ, List.getElem_cons_zero, rodata_size, rodata_base] at out stack hi ⊢
-      rw [frame 1 _ (by sep_omega out) (by sep_omega stack)]
+    · rw [frame 1 _ (by sep_omega hRO) (by sep_omega hRS)]
       exact h_pre.rodata_loaded i hi
     · simp only [BitVec.ofNat_eq_ofNat, hx0, hx1, hsp]
       exact pairwiseSeparate_five hOB (block_stack hOS).2 (sep.get 0 3) (sep.get 0 4)

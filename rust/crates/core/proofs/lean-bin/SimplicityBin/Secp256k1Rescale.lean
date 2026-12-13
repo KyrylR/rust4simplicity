@@ -102,13 +102,10 @@ private theorem pop (s0 sf : ArmState) (hp : Entry text_program 0x129e4 s0)
   sym_regs [changed, volatile]
 
 private theorem Live.move {pc' : Addr} (h : Live e s pc) (ent : Entry text_program pc' t)
-    (k : Calls.Preserve s t) : Live e t pc' := by
-  refine ⟨ent, (k _ (by decide)).trans h.sp, (k _ (by decide)).trans h.out,
-    (k _ (by decide)).trans h.scale, (k _ (by decide)).trans h.point, fun f hf => ?_⟩
-  apply Eq.trans _ (h.regs f hf)
-  apply k
-  simp only [changed, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hf ⊢
-  grind
+    (k : Calls.Preserve s t) : Live e t pc' :=
+  ⟨ent, (k _ (by decide)).trans h.sp, (k _ (by decide)).trans h.out,
+    (k _ (by decide)).trans h.scale, (k _ (by decide)).trans h.point,
+    fun f hf => (k f (not_mem_of_subset (by decide) hf)).trans (h.regs f hf)⟩
 
 private theorem invoke (op : Op) (hs : Entry text_program op.pc s)
     (hx : reg 0 s = p) (hy : reg op.rhs s = q) (hd : reg op.out s = d)
@@ -116,10 +113,9 @@ private theorem invoke (op : Op) (hs : Entry text_program op.pc s)
     (hp : mem_separate' p 32 work 96) (hq : mem_separate' q 32 work 96)
     (ho : mem_separate' d 32 work 96) (hr : t = run op.steps s) :
     Returns s t ∧ Frame s t d work ∧ word t.mem d = op.eval (word s.mem p) (word s.mem q) := by
-  rw [← hw, ← hn] at hp hq ho
-  have result := Calls.field_at hs hx hy hd hp hq ho hr
-  rw [hw, hn] at result
-  exact result
+  unfold Frame
+  rw [← hw, ← hn] at hp hq ho ⊢
+  exact Calls.field_at hs hx hy hd hp hq ho hr
 
 private theorem Live.child (h : Live e s pc) : stack s 96 = stack e 192 := by
   change reg 31 s - 96#64 = _; rw [h.sp, sp_eq, BitVec.add_sub_cancel]
@@ -134,12 +130,10 @@ private theorem Live.mul {x y z : ArmState → Addr} (h : Live e s pc) (site : S
   generalize hu : run 4 s = u at hr
   obtain ⟨pc', err, pg, link, a, b, out, mem, k⟩ := site s u h.entry hu.symm
   have live := h.move (Calls.entry_of h.entry pc' err pg k) k
-  obtain ⟨⟨ok, ret, prog, keep⟩, fr, valOut⟩ :=
+  obtain ⟨ret, fr, valOut⟩ :=
     invoke .mul live.entry (a.trans hx) (b.trans hy) (out.trans hd) live.child rfl hp hq ho hr
   rw [mem] at valOut
-  exact ⟨live.move ⟨ret.trans link, prog.trans live.entry.program,
-      sp_aligned_of_sp (keep _ (by decide)) live.entry.sp_aligned, ok⟩
-      (fun f hf => keep f fun h' => hf (.tail _ h')),
+  exact ⟨live.move (ret.entry_at live.entry link) ret.preserve,
     fun n l a b => by rw [fr n l a b, mem], valOut⟩
 
 def Outside (e s : ArmState) :=
@@ -207,10 +201,8 @@ private theorem coordinates (e t : ArmState) (hp : Pre e) (hr : t = run 2052 e) 
   generalize hd : run 408 c = d at hr
   generalize hf : run 408 d = f at hr
   obtain ⟨pc', err, pg, sp, out, sc, pt, link, x, dst, lo, hi, regs, fa⟩ := start e a hp ha.symm
-  have align : CheckSPAlignment a := by
-    simp only [CheckSPAlignment, read_gpr, BitVec.setWidth_eq]; rw [show r (.GPR 31#5) a = stack e 96 from sp]
-    exact sp_aligned_sub hp.sp_aligned 96#64 (by decide)
-  have aLive : Live e a entry_r4s_fe_square := ⟨⟨pc', pg.trans hp.program, align, err⟩, sp, out, sc, pt, regs⟩
+  have aLive : Live e a entry_r4s_fe_square :=
+    ⟨⟨pc', pg.trans hp.program, stack_aligned sp hp.sp_aligned, err⟩, sp, out, sc, pt, regs⟩
   have xs : mem_separate' (reg 0 e) 96 (stack e 192) 192 := hp.sep.get 0 3
   have ys : mem_separate' (reg 1 e) 32 (stack e 192) 192 := hp.sep.get 1 3
   have os : mem_separate' (reg 2 e) 96 (stack e 192) 192 := hp.sep.get 2 3
@@ -219,11 +211,8 @@ private theorem coordinates (e t : ArmState) (hp : Pre e) (hr : t = run 2052 e) 
   have sq : mem_separate' (stack e 96) 32 (stack e 192) 96 := by rw [sp_eq]; sep_omega leg
   have cu : mem_separate' (stack e 96 + 32#64) 32 (stack e 192) 96 := by rw [sp_eq]; sep_omega leg
   have scaleMem : mem_separate' (reg 1 e) 32 (stack e 192) 96 := by sep_omega ys
-  obtain ⟨⟨ok, ret, prog, keep⟩, fb, v2⟩ := invoke .sq aLive.entry x x dst aLive.child rfl
-    scaleMem scaleMem sq hb.symm
-  have bLive : Live e b 0x129b4 :=
-    aLive.move ⟨ret.trans link, prog.trans aLive.entry.program, sp_aligned_of_sp (keep _ (by decide)) align, ok⟩
-      (fun f hf => keep f fun h' => hf (.tail _ h'))
+  obtain ⟨ret, fb, v2⟩ := invoke .sq aLive.entry x x dst aLive.child rfl scaleMem scaleMem sq hb.symm
+  have bLive : Live e b 0x129b4 := aLive.move (ret.entry_at aLive.entry link) ret.preserve
   obtain ⟨cLive, fc, v3⟩ := bLive.mul sites.1 bLive.sp bLive.scale
     (congrArg (· + 32#64) bLive.sp) sq scaleMem cu hc.symm
   obtain ⟨dLive, fd, vx⟩ := cLive.mul sites.2.1 cLive.point cLive.sp cLive.out
@@ -298,6 +287,6 @@ theorem r4s_gej_rescale_pre_satisfiable (x y z c : Limbs) :
     exact coords
   · simp only [memory_rules] at hm
     simp only [reg, h1, load, hm]
-    exact load_stores (a := 0x40000#64) (by decide) (put 0x30000#64 x y z rodataMem) c.a c.b c.c c.d c.e c.f c.g c.h
+    exact load_store (a := 0x40000#64) (by decide) c _
 
 end SimplicityBin.Secp256k1Rescale
