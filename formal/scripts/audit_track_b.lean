@@ -8,11 +8,15 @@ Print `IMPORTED:<mod>` lines for the caller's orphan-module check. -/
 
 open Lean Elab Command
 
+private def allowedAxioms : List Name :=
+  [``propext, ``Classical.choice, ``Quot.sound]
+
 /-- Read dependencies from checked expressions, including theorem and opaque bodies. -/
 private def dependencies (info : ConstantInfo) : Array Name := Id.run do
   let mut deps := info.type.getUsedConstants
   if let some value := info.value? (allowOpaque := true) then
     deps := deps ++ value.getUsedConstants
+
   match info with
   | .inductInfo i => deps := deps ++ i.all.toArray ++ i.ctors.toArray
   | .ctorInfo c => deps := deps.push c.induct
@@ -21,6 +25,7 @@ private def dependencies (info : ConstantInfo) : Array Name := Id.run do
     for rule in r.rules do
       deps := (deps.push rule.ctor) ++ rule.rhs.getUsedConstants
   | _ => pure ()
+
   return deps
 
 /-- All 163 Track B theorems required to remain checked and reachable. -/
@@ -202,7 +207,7 @@ private def requiredTheorems : List Name :=
 run_cmd do
   let env := (← getEnv).setExporting false
   let kernel := env.toKernelEnv
-  let allowed : List Name := [``propext, ``Classical.choice, ``Quot.sound]
+
   let mut roots := []
   for (c, info) in kernel.constants.toList do
     let some idx := env.getModuleIdxFor? c | continue
@@ -223,14 +228,14 @@ run_cmd do
     seen := seen.insert c
     let some info := kernel.find? c | throwError "missing declaration {c}"
     if info matches .axiomInfo _ then
-      unless allowed.contains c do
+      unless allowedAxioms.contains c do
         throwError "forbidden reachable axiom {c}"
     for dep in dependencies info do
       users := users.alter dep fun cs => some (c :: cs.getD [])
       todo := dep :: todo
 
   let mut dependents : Array (Name × Std.HashSet Name) := #[]
-  for a in allowed do
+  for a in allowedAxioms do
     let mut reached : Std.HashSet Name := {}
     todo := [a]
     while let c :: rest := todo do
@@ -239,13 +244,16 @@ run_cmd do
       reached := reached.insert c
       todo := users.getD c [] ++ todo
     dependents := dependents.push (a, reached)
-  let axioms := allowed.filter seen.contains
-  IO.println s!"kernel audit passed: {roots.length} constants, {seen.size} reachable declarations, axioms {axioms} ⊆ {allowed}"
+
+  let axioms := allowedAxioms.filter seen.contains
+  IO.println s!"kernel audit passed: {roots.length} constants, {seen.size} reachable declarations, axioms {axioms} ⊆ {allowedAxioms}"
+
   for c in requiredTheorems do
     unless seen.contains c do
       throwError "missing Track B theorem {c}"
     let used := dependents.filterMap fun (a, cs) => if cs.contains c then some a else none
     IO.println s!"{c}: {used}"
+
   for m in env.header.moduleNames do
     if (`SimplicityBin).isPrefixOf m then
       IO.println s!"IMPORTED:{m}"

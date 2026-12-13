@@ -184,6 +184,7 @@ PF_X, PF_W, PF_R = 0x1, 0x2, 0x4
 STT_NOTYPE, STT_OBJECT, STT_FUNC, STT_FILE = 0, 1, 2, 4
 STB_LOCAL = 0
 SHN_UNDEF, SHN_ABS, SHN_COMMON = 0, 0xFFF1, 0xFFF2
+
 # AArch64 mapping symbols (AAELF64 §5.7.1) mark code with `$x` and data with `$d`.
 MAPPING_SYMBOL = re.compile(r"\$([xd])(\..*)?")
 # Reject any operand naming a SIMD&FP register (`b`/`h`/`s`/`d`/`q`/`v`0-31) or an SVE register (`z`0-31, `p`0-15).
@@ -216,6 +217,7 @@ def parse_elf(data):
         e_type, e_machine, _, _, e_phoff, e_shoff, _, _,
         e_phentsize, e_phnum, e_shentsize, e_shnum, e_shstrndx,
     ) = struct.unpack_from("<HHIQQQIHHHHHH", ehdr, 16)
+
     if e_machine != EM_AARCH64 or e_type != ET_EXEC:
         fail(f"expected an AArch64 ET_EXEC, got e_machine={e_machine} e_type={e_type}")
     if e_phentsize != PHDR_SIZE or e_shentsize != SHDR_SIZE:
@@ -240,6 +242,7 @@ def parse_elf(data):
     for i, (_, typ, _, _, off, size, _, _, _, _) in enumerate(raw):
         if typ not in (SHT_NULL, SHT_NOBITS):
             span(data, off, size, f"section {i}")
+
     shstr_hdr = raw[e_shstrndx]
     if shstr_hdr[1] != SHT_STRTAB:
         fail("e_shstrndx does not name a string table")
@@ -251,6 +254,7 @@ def parse_elf(data):
         )
         for i, (name, typ, flags, addr, off, size, link, _, _, entsize) in enumerate(raw)
     ]
+
     return sections, segments
 
 
@@ -259,6 +263,7 @@ def allocated_section(sections, name, base, flags, flag_names):
     found = [s for s in sections if s["name"] == name]
     if len(found) != 1:
         fail(f"expected exactly one {name} section")
+
     sec = found[0]
     if sec["addr"] != base:
         fail(f"{name} must be linked at {base:#x}, got {sec['addr']:#x}")
@@ -268,6 +273,7 @@ def allocated_section(sections, name, base, flags, flag_names):
         fail(f"{name} flags must be exactly {flag_names} ({flags:#x}), got {sec['flags']:#x}")
     if sec["size"] == 0:
         fail(f"{name} is empty")
+
     return sec
 
 
@@ -282,6 +288,7 @@ def check_sections(sections):
             fail(f"unexpected SHT_PROGBITS section {s['name']!r} (only .text and .rodata are modelled)")
         if s["flags"] & SHF_ALLOC and s["name"] not in (".text", ".rodata"):
             fail(f"unexpected allocated section {s['name']!r} (only .text and .rodata are modelled)")
+
     # Require `SHF_ALLOC | SHF_EXECINSTR` without `SHF_WRITE` so proved code stays immutable.
     text = allocated_section(sections, ".text", TEXT_BASE, SHF_ALLOC | SHF_EXECINSTR, "SHF_ALLOC|SHF_EXECINSTR")
     # The scalar reduction constant comes from `.rodata.cst32` and carries `SHF_MERGE`.
@@ -289,12 +296,14 @@ def check_sections(sections):
     rodata = allocated_section(sections, ".rodata", RODATA_BASE, SHF_ALLOC | SHF_MERGE, "SHF_ALLOC|SHF_MERGE")
     if RODATA_BASE % PAGE or text["addr"] + text["size"] > RODATA_BASE:
         fail(f".text [{text['addr']:#x}, {text['addr'] + text['size']:#x}) must end before the page-aligned .rodata at {RODATA_BASE:#x}")
+
     return text, rodata
 
 
 def check_load(load, sec, flags, flag_names):
     if load["flags"] != flags:
         fail(f"PT_LOAD #{load['index']} flags must be exactly {flag_names} ({flags:#x}), got {load['flags']:#x}")
+
     if not (
         load["vaddr"] == load["paddr"] == sec["addr"]
         and load["off"] == sec["off"]
@@ -314,11 +323,13 @@ def check_segments(segments, text, rodata):
     others = [p for p in segments if p["type"] not in (PT_LOAD, PT_GNU_STACK)]
     if others:
         fail("unexpected program headers: " + ", ".join(f"#{p['index']} (type {p['type']:#x})" for p in others))
+
     if len(loads) != 2:
         fail(f"expected exactly two PT_LOADs (.text, .rodata), got {len(loads)}")
     text_load, rodata_load = sorted(loads, key=lambda p: p["vaddr"])
     check_load(text_load, text, PF_R | PF_X, "PF_R|PF_X")
     check_load(rodata_load, rodata, PF_R, "PF_R")
+
     if len(stacks) > 1:
         fail(f"expected at most one PT_GNU_STACK, got {len(stacks)}")
     for p in stacks:
@@ -335,6 +346,7 @@ def read_symbols(data, sections):
         fail(f".symtab entry size {symtab['entsize']} / size {symtab['size']} is not ELF64")
     if symtab["link"] >= len(sections) or sections[symtab["link"]]["type"] != SHT_STRTAB:
         fail(".symtab does not link to a string table")
+
     strtab = sections[symtab["link"]]
     strs = span(data, strtab["off"], strtab["size"], "symbol string table")
     table = span(data, symtab["off"], symtab["size"], ".symtab")
@@ -348,6 +360,7 @@ def read_symbols(data, sections):
             name=name, bind=st_info >> 4, type=st_info & 0xF,
             shndx=st_shndx, value=st_value, size=st_size,
         ))
+
     return syms
 
 
@@ -355,6 +368,7 @@ def check_other_symbols(syms, sections, text, rodata):
     """Verify every non-`STT_FUNC` symbol is allowlisted and return the sorted read-only objects."""
     text_idx, rodata_idx = sections.index(text), sections.index(rodata)
     objects = []
+
     for s in syms:
         what = f"symbol {s['name']!r} (type {s['type']}, section {s['shndx']:#x})"
         match s["type"]:
@@ -375,6 +389,7 @@ def check_other_symbols(syms, sections, text, rodata):
                 hits = [d for d, (pat, _, _) in RODATA_OBJECTS.items() if re.fullmatch(pat, s["name"])]
                 if len(hits) != 1:
                     fail(f"{what}: not an allowlisted read-only object")
+
                 _, lean, size = RODATA_OBJECTS[hits[0]]
                 lo, hi = s["value"], s["value"] + s["size"]
                 if (
@@ -387,10 +402,56 @@ def check_other_symbols(syms, sections, text, rodata):
                 objects.append(dict(s, name=hits[0], lean=lean))
             case _:
                 fail(f"{what}: symbol type {s['type']} is not allowed (only STT_FUNC, STT_FILE, mapping symbols and the allowlisted read-only objects)")
+
     found = sorted(obj["name"] for obj in objects)
     if found != sorted(RODATA_OBJECTS):
         fail(f"read-only objects {found} != expected {sorted(RODATA_OBJECTS)}")
     return sorted(objects, key=lambda obj: obj["value"])
+
+
+def extract_functions(syms, sections, text, text_bytes):
+    """Validate all `STT_FUNC` symbols, check that they tile `.text`, and unpack their instruction words."""
+    text_idx = sections.index(text)
+    exports = list(FUNCTIONS) + TEXT_FUNCTIONS
+    named = []
+
+    for s in (s for s in syms if s["type"] == STT_FUNC):
+        if s["name"] in exports:
+            if s["bind"] == STB_LOCAL:
+                fail(f"{s['name']} is not exported")
+            named.append(dict(s))
+            continue
+        hits = [d for d, (pat, _) in CORE_FUNCTIONS.items() if re.fullmatch(pat, s["name"])]
+        if len(hits) != 1:
+            fail(f"function {s['name']!r} is neither a listed r4s_* export nor an allowlisted simplicity_core function")
+        named.append(dict(s, name=hits[0]))
+
+    names = sorted(s["name"] for s in named)
+    if names != sorted(exports + list(CORE_FUNCTIONS)):
+        fail(f"functions {names} != expected {sorted(exports + list(CORE_FUNCTIONS))}")
+
+    funcs = []
+    for s in sorted(named, key=lambda s: s["value"]):
+        lo, hi = s["value"], s["value"] + s["size"]
+        if s["shndx"] != text_idx or s["size"] == 0 or lo % 4 or s["size"] % 4:
+            fail(f"{s['name']}: not a word-aligned, non-empty .text function")
+        if not text["addr"] <= lo < hi <= text["addr"] + text["size"]:
+            fail(f"{s['name']}: [{lo:#x}, {hi:#x}) outside .text")
+        base = lo - text["addr"]
+        words = [(lo + i, struct.unpack_from("<I", text_bytes, base + i)[0]) for i in range(0, s["size"], 4)]
+        funcs.append(dict(s, words=words))
+
+    cursor = text["addr"]
+    for f in funcs:
+        if f["value"] != cursor:
+            fail(f"gap or overlap before {f['name']} at {cursor:#x}")
+        cursor += f["size"]
+    if cursor != text["addr"] + text["size"]:
+        fail(f".text has {text['addr'] + text['size'] - cursor} bytes after the last function")
+
+    order = exports + list(CORE_FUNCTIONS)
+    funcs.sort(key=lambda f: order.index(f["name"]))
+    return funcs
 
 
 def objdump_comments(objdump, elf, words):
@@ -398,6 +459,7 @@ def objdump_comments(objdump, elf, words):
     out = subprocess.run([objdump, "-d", "-C", "--print-imm-hex", elf], check=False, capture_output=True, text=True)
     if out.returncode != 0:
         fail(f"{objdump} failed:\n{out.stderr}")
+
     asm = {}
     for line in out.stdout.splitlines():
         m = re.match(r"^\s*([0-9a-f]+):\s+([0-9a-f]{8})\s+(.*)$", line)
@@ -414,6 +476,7 @@ def objdump_comments(objdump, elf, words):
         operands = re.sub(r"<[^>]*>|//.*$", "", asm[addr]).partition(" ")[2]
         if asm[addr].startswith("f") or SIMD_FP_OPERAND.search(operands):
             fail(f"word {word:#010x} at {addr:#x} uses a SIMD&FP or SVE register: {asm[addr]}")
+
     if sorted(asm) != sorted(words):
         fail("llvm-objdump did not list every .text word exactly once")
     return asm
@@ -452,12 +515,15 @@ def render(text, text_bytes, rodata, rodata_bytes, funcs, objects, asm):
         "`text_program`, the whole `.text`; the others over their own `def_program`):",
         "",
     ]
+
     for f in sorted(funcs, key=lambda f: f["value"]):
         mark = " " if f["name"] in FUNCTIONS else "*"
         lines.append(f"  [{f['value']:#x}, {f['value'] + f['size']:#x}) {mark} {f['name']}")
+
     lines += ["", "The allowlisted `static` objects in `.rodata`:", ""]
     for obj in objects:
         lines.append(f"  [{obj['value']:#x}, {obj['value'] + obj['size']:#x})   {obj['name']}")
+
     lines += [
         "",
         f".text: [{text['addr']:#x}, {text['addr'] + text['size']:#x}), {text['size']} bytes, SHA-256 {hashlib.sha256(text_bytes).hexdigest()}",
@@ -469,6 +535,7 @@ def render(text, text_bytes, rodata, rodata_bytes, funcs, objects, asm):
         f"namespace {NAMESPACE}",
         "",
     ]
+
     for f in funcs:
         if f["name"] not in FUNCTIONS:
             continue
@@ -498,6 +565,7 @@ def render(text, text_bytes, rodata, rodata_bytes, funcs, objects, asm):
 
     # Looking up late instructions in the whole linked program exceeds the default heartbeat budget.
     lines += ["", "set_option maxHeartbeats 800000 in", "#genStepEqTheorems text_program", ""]
+
     for doc, decl in (
         ("Linked address of `.text`.", f"def text_base : BitVec 64 := {text['addr']:#x}#64"),
         ("Size of `.text` in bytes.", f"def text_size : Nat := {text['size']:#x}"),
@@ -512,6 +580,7 @@ def render(text, text_bytes, rodata, rodata_bytes, funcs, objects, asm):
             f"def {entry_name(f['name'])} : BitVec 64 := {f['value']:#x}#64",
             "",
         ]
+
     for obj in objects:
         lines += [
             f"/-- Linked address of the {obj['size']}-byte `{obj['name']}` in `.rodata`. -/",
@@ -545,6 +614,7 @@ def render(text, text_bytes, rodata, rodata_bytes, funcs, objects, asm):
         (f'("{f["name"]}", {entry_name(f["name"])}, {FUNCTIONS.get(f["name"], "text")}_program)', "")
         for f in funcs
     ]))
+
     lines += ["", f"end {NAMESPACE}", ""]
     return "\n".join(lines)
 
@@ -564,48 +634,11 @@ def main():
     check_segments(segments, text, rodata)
     text_bytes = span(data, text["off"], text["size"], ".text")
     rodata_bytes = span(data, rodata["off"], rodata["size"], ".rodata")
+
     syms = read_symbols(data, sections)
     objects = check_other_symbols(syms, sections, text, rodata)
-
-    text_idx = sections.index(text)
-    exports = list(FUNCTIONS) + TEXT_FUNCTIONS
-    named = []
-    for s in (s for s in syms if s["type"] == STT_FUNC):
-        if s["name"] in exports:
-            if s["bind"] == STB_LOCAL:
-                fail(f"{s['name']} is not exported")
-            named.append(dict(s))
-            continue
-        hits = [d for d, (pat, _) in CORE_FUNCTIONS.items() if re.fullmatch(pat, s["name"])]
-        if len(hits) != 1:
-            fail(f"function {s['name']!r} is neither a listed r4s_* export nor an allowlisted simplicity_core function")
-        named.append(dict(s, name=hits[0]))
-    names = sorted(s["name"] for s in named)
-    if names != sorted(exports + list(CORE_FUNCTIONS)):
-        fail(f"functions {names} != expected {sorted(exports + list(CORE_FUNCTIONS))}")
-
-    funcs = []
-    for s in sorted(named, key=lambda s: s["value"]):
-        lo, hi = s["value"], s["value"] + s["size"]
-        if s["shndx"] != text_idx or s["size"] == 0 or lo % 4 or s["size"] % 4:
-            fail(f"{s['name']}: not a word-aligned, non-empty .text function")
-        if not text["addr"] <= lo < hi <= text["addr"] + text["size"]:
-            fail(f"{s['name']}: [{lo:#x}, {hi:#x}) outside .text")
-        base = lo - text["addr"]
-        words = [(lo + i, struct.unpack_from("<I", text_bytes, base + i)[0]) for i in range(0, s["size"], 4)]
-        funcs.append(dict(s, words=words))
-
-    cursor = text["addr"]
-    for f in funcs:
-        if f["value"] != cursor:
-            fail(f"gap or overlap before {f['name']} at {cursor:#x}")
-        cursor += f["size"]
-    if cursor != text["addr"] + text["size"]:
-        fail(f".text has {text['addr'] + text['size'] - cursor} bytes after the last function")
-
+    funcs = extract_functions(syms, sections, text, text_bytes)
     asm = objdump_comments(args.objdump, args.elf, {a: w for f in funcs for a, w in f["words"]})
-    order = exports + list(CORE_FUNCTIONS)
-    funcs.sort(key=lambda f: order.index(f["name"]))
     rendered = render(text, text_bytes, rodata, rodata_bytes, funcs, objects, asm)
 
     if args.check:
