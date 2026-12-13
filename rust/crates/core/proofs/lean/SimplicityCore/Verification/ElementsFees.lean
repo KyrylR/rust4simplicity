@@ -70,7 +70,9 @@ private theorem little (v : Std.U32) :
     core.num.U32.to_le_bytes.closure.Insts.CoreOpsFunctionFnMutTupleUsizeU8,
     core.num.U32.to_le_bytes.closure.Insts.CoreOpsFunctionFnMutTupleUsizeU8.call_mut, lift, bind_tc_ok]
   have cast (n : Nat) : UScalar.cast .U32 (⟨BitVec.ofNat _ n⟩ : Std.Usize) = (⟨BitVec.ofNat _ n⟩ : Std.U32) := by
-    apply UScalar.eq_of_val_eq; rw [UScalar.cast_val_eq]; simp only [UScalar.val, BitVec.toNat_ofNat, UScalarTy.numBits]
+    apply UScalar.eq_of_val_eq
+    rw [UScalar.cast_val_eq]
+    simp only [UScalar.val, BitVec.toNat_ofNat, UScalarTy.numBits]
     exact Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow _ (by rcases System.Platform.numBits_eq with h | h <;> omega))
   simp only [cast]; exact ⟨_, rfl, rfl⟩
 
@@ -86,7 +88,9 @@ theorem entropy_refines (a : Hash) (v : Std.U32) (b : Hash) :
       calculateIssuanceEntropy (bytesToHash256 a) v.bv (bytesToHash256 b) ⦄ := by
   obtain ⟨l, el, hl⟩ := little v
   simp only [calculate_issuance_entropy, lift, bind_tc_ok, el, calculateIssuanceEntropy, append_bytes, ← hl]
-  sbind stream_refines => _ h; sbind append_hash h _ => _ h1; sbind append_array h1 _ => _ h2
+  sbind stream_refines => _ h
+  sbind append_hash h _ => _ h1
+  sbind append_array h1 _ => _ h2
   sbind finish_refines h2 => z hz; sbind hash_bytes _ => p hp
   rw [← hz, bytesToHash256_toBytes]; change bytesToHash256 p = Simplicity.SHA256.hashBytes (toBytesList z) at hp
   rw [← hp]; exact compress p b
@@ -98,11 +102,19 @@ theorem identifier_refines (h : Hash) (k : Std.U8) :
   have e : bytesToHash256 (a.set 0#usize k) = ⟨k.bv ++ (0 : BitVec 24), 0, 0, 0, 0, 0, 0, 0⟩ := by
     rw [bytesToHash256_eq_iff, toBytesList_set, toBytesList_repeat]
     have e : Hash256.wordToBytes (k.bv ++ (0 : BitVec 24)) = [k.bv, 0, 0, 0] := by
-      unfold Hash256.wordToBytes; simp only [List.cons.injEq, and_true]; repeat' constructor
-      all_goals apply BitVec.eq_of_getLsbD_eq; intro i hi; simp [hi]; grind
+      unfold Hash256.wordToBytes
+      simp only [List.cons.injEq, and_true]
+      repeat' constructor
+      all_goals
+        apply BitVec.eq_of_getLsbD_eq
+        intro i hi
+        simp [hi]; grind
     rw [Hash256.toBytes, e, show (32#usize).val = 32 from rfl, show (0#usize).val = 0 from rfl]
-    change k.bv :: List.replicate 31 0#8 = k.bv :: _; congr 1; dsimp only; decide +kernel
-  unfold Simplicity.Elements.identifier; rw [← e]; exact compress _ _
+    change k.bv :: List.replicate 31 0#8 = k.bv :: _
+    congr 1; dsimp only
+    decide +kernel
+  unfold Simplicity.Elements.identifier
+  rw [← e]; exact compress _ _
 
 theorem zero_hash : bytesToHash256 (Array.repeat 32#usize 0#u8) = .zero := by decide +kernel
 
@@ -114,9 +126,13 @@ private theorem fields_refines (b : jets.tx.BaseInputView) (p r : Bool) (f : Has
   · rw [show (if isBlinded (value a) then ok 2#u8 else ok 1#u8 : RustM _) = ok (if isBlinded (value a) then 2#u8 else 1#u8) by
         split <;> rfl, bind_tc_ok]
     split
-    · sbind identifier_refines _ _ => _ h; sbind identifier_refines _ _ => _ h'; simp only [WP.spec_ok, h, h']; split <;> rfl
+    · sbind identifier_refines _ _ => _ h
+      sbind identifier_refines _ _ => _ h'
+      simp only [WP.spec_ok, h, h']; split <;> rfl
     · obtain ⟨v, ev, hv⟩ := normalized k; simp only [ev, bind_tc_ok]
-      sbind entropy_refines _ _ _ => _ he; sbind identifier_refines _ _ => _ h; sbind identifier_refines _ _ => _ h'
+      sbind entropy_refines _ _ _ => _ he
+      sbind identifier_refines _ _ => _ h
+      sbind identifier_refines _ _ => _ h'
       simp only [WP.spec_ok, h, h', he, hv]; split <;> rfl
   · simp only [WP.spec_ok, zero_hash]; rfl
 
@@ -130,8 +146,11 @@ theorem issuance_refines (b : jets.tx.BaseInputView) (r : jets.elements.RawIssua
   have neg (z : Bool) : decide (¬z = true) = !z := by cases z <;> rfl
   simp only [jets.elements.issuance, abs, ei, nz, ev, neg, bind_tc_ok, blind]
   sbind fields_refines _ _ _ _ _ _ => ⟨e, t, a, k⟩ hf; dsimp only [uncurry] at hf ⊢
-  sbind proof_refines _ _ => _ ha; sbind proof_refines _ _ => _ ht; rw [hv] at hf
-  simp only [WP.spec_ok, issue, Simplicity.Elements.issuance, rawView, ha, ht, hv]; erw [← hf]; rfl
+  sbind proof_refines _ _ => _ ha
+  sbind proof_refines _ _ => _ ht
+  rw [hv] at hf
+  simp only [WP.spec_ok, issue, Simplicity.Elements.issuance, rawView, ha, ht, hv]
+  erw [← hf]; rfl
 
 theorem prepare_input_refines (b : jets.tx.BaseInputView) (p : jets.tx.OptHash)
     (a : jets.elements.Confidential) (v : jets.elements.Amount) (r : jets.elements.RawIssuance) :
@@ -148,11 +167,19 @@ theorem size_bound : Usize.max + 1 = 2^UScalarTy.Usize.numBits := by
   omega
 
 theorem size64 : Usize.max < 2^64 := by
-  have h := size_bound; simp only [UScalarTy.numBits] at h; rcases System.Platform.numBits_eq with e | e <;> rw [e] at h <;> omega
+  have h := size_bound
+  simp only [UScalarTy.numBits] at h
+  rcases System.Platform.numBits_eq with e | e <;> rw [e] at h <;> omega
 
 theorem size_add (i j : Std.Usize) (h : i.val + j.val ≤ Usize.max) :
     ∃ z, core.num.Usize.wrapping_add i j = ok z ∧ z.val = i.val + j.val :=
   ⟨⟨i.bv + j.bv⟩, rfl, by simp only [UScalar.val, BitVec.toNat_add, ← size_bound]; exact Nat.mod_eq_of_lt (Nat.lt_succ_of_le h)⟩
+
+private theorem size_inc (i : Std.Usize) (h : i.val + 1 ≤ Usize.max) :
+    ∃ z, core.num.Usize.wrapping_add i 1#usize = ok z ∧ z.val = i.val + 1 := size_add i 1#usize h
+
+private theorem u32_dec (k : Std.U32) (h : 0 < k.val) : ∃ k', (k - 1#u32) = ok k' ∧ k'.val = k.val - 1 :=
+  u32_sub_ok h
 
 theorem size_sub (i j : Std.Usize) (h : j.val ≤ i.val) :
     ∃ z, core.num.Usize.wrapping_sub i j = ok z ∧ z.val = i.val - j.val := ⟨⟨i.bv - j.bv⟩, rfl, BitVec.toNat_sub_of_le h⟩
@@ -184,7 +211,8 @@ private theorem lex (xs ys : Simplicity.Ctx8.Bytes) :
     | cons b ys =>
       rw [lexLess, List.map_cons, List.map_cons, List.cons_lt_cons_iff]; split
       · subst b; simp [ih]
-      · rename_i h; rw [decide_eq_true_eq, or_iff_left (fun ha => h (BitVec.eq_of_toNat_eq ha.1))]; rfl
+      · rename_i h
+        rw [decide_eq_true_eq, or_iff_left (fun ha => h (BitVec.eq_of_toNat_eq ha.1))]; rfl
 
 theorem key_lt (a b : Hash256) : lexLess a.toBytes b.toBytes = true ↔ key a < key b := lex _ _
 
@@ -194,7 +222,9 @@ theorem cmp (a b : Hash) : jets.tx.compare a b ⦃ fun z =>
 
 private theorem perm_set {α} (xs : List α) (i : Nat) (h : i < xs.length) (x : α) :
     (x :: xs).Perm (xs[i] :: xs.set i x) := by
-  have e := List.set_eq_take_cons_drop xs[i] h; rw [List.set_getElem_self] at e; rw [List.set_eq_take_cons_drop x h]
+  have e := List.set_eq_take_cons_drop xs[i] h
+  rw [List.set_getElem_self] at e
+  rw [List.set_eq_take_cons_drop x h]
   exact (List.Perm.cons x (Eq.mp (congrArg (List.Perm xs) e) (.refl xs) : xs.Perm (xs.take i ++ xs[i] :: xs.drop (i+1)))).trans
     ((List.Perm.cons x List.perm_middle).trans ((List.Perm.swap _ _ _).trans (List.Perm.cons _ List.perm_middle.symm)))
 
@@ -213,7 +243,10 @@ private theorem same (x : Fees) (n : Nat) : Rearranges x x n := ⟨rfl, fun _ _ 
 
 private theorem Rearranges.trans {x y z n} (h : Rearranges x y n) (g : Rearranges y z n) : Rearranges x z n :=
   ⟨g.len.trans h.len, fun k hk => (g.perm k hk).trans (h.perm k hk), fun k hk => (g.fixed k hk).trans (h.fixed k hk),
-   fun _ hk => let ⟨_, hi, e⟩ := g.source _ hk; let ⟨j, hj, t⟩ := h.source _ hi; ⟨j, hj, e.trans t⟩⟩
+   fun _ hk =>
+     let ⟨_, hi, e⟩ := g.source _ hk
+     let ⟨j, hj, t⟩ := h.source _ hi
+     ⟨j, hj, e.trans t⟩⟩
 
 private theorem swap (f : Fees) (a b : Std.Usize) {n : Nat} (ha : a.val < b.val) (hb : b.val < n) (hn : n ≤ f.length) :
     swap_fees f a b ⦃ fun g => Rearranges f g n ∧
@@ -227,13 +260,20 @@ private theorem swap (f : Fees) (a b : Std.Usize) {n : Nat} (ha : a.val < b.val)
     simp only [keys, g, Slice.set, Slice.setAtNat, List.getD_eq_getElem?_getD, List.getElem?_set, List.length_set,
       List.getElem?_eq_getElem x, List.getElem?_eq_getElem y, x, y, ↓reduceIte]; split_ifs <;> rfl
   refine ⟨⟨by simp only [Slice.set_length], fun k hk => ?_, fun i hi => by rw [eq, if_neg (by omega), if_neg (by omega)],
-    fun i hi => by rw [eq]; split_ifs; exact ⟨_, ha.trans hb, rfl⟩; exact ⟨_, hb, rfl⟩; exact ⟨_, hi, rfl⟩⟩, eq⟩
+    fun i hi => by
+      rw [eq]
+      split_ifs
+      · exact ⟨_, ha.trans hb, rfl⟩
+      · exact ⟨_, hb, rfl⟩
+      · exact ⟨_, hi, rfl⟩⟩, eq⟩
   change (((f.val.set a.val _).set b.val _).take k).Perm _
   have pa : a.val < (f.val.take k).length := by rw [List.length_take]; exact lt_min (by omega) x
   have pb : b.val < (f.val.take k).length := by rw [List.length_take]; exact lt_min (by omega) y
   simpa only [List.take_set, List.getElem_take] using swap_perm _ pa pb ha.ne
 
 private def Child (p i : Nat) := 2*p+1 ≤ i ∧ i ≤ 2*p+2
+private theorem Child.lt {p i} (h : Child p i) : p < i := by unfold Child at h; omega
+private theorem Child.parent_eq {p q i} (hp : Child p i) (hq : Child q i) : p = q := by unfold Child at hp hq; omega
 private def Heap (f : Fees) (lo n : Nat) := ∀ p i, lo ≤ p → Child p i → i < n → keys f i ≤ keys f p
 
 private structure Hole (f : Fees) (lo n r : Nat) : Prop where
@@ -244,24 +284,30 @@ private structure Hole (f : Fees) (lo n r : Nat) : Prop where
 private theorem promote {f g : Fees} {lo n r c : Nat} (h : Hole f lo n r) (hc : Child r c) (lt : c < n)
     (best : ∀ i, Child r i → i < n → keys f i ≤ keys f c) (up : keys f r < keys f c)
     (eq : ∀ i, keys g i = if c = i then keys f r else if r = i then keys f c else keys f i) : Hole g lo n c := by
-  have l := h.lower; have rc : r < c := by unfold Child at hc; omega
+  have l := h.lower; have rc := hc.lt
   refine ⟨by omega, fun p i lp pi hi ne => ?_, fun p i lp pc ci hi => ?_⟩
   · rw [eq, eq, if_neg (Ne.symm ne)]
     by_cases pr : r = p
-    · subst p; rw [if_pos rfl]; split; · exact up.le
-      rw [if_neg (by unfold Child at pi; omega)]; exact best _ pi hi
-    rw [if_neg pr]; split; · rename_i e; subst i; unfold Child at pi hc; omega
-    split; · rename_i e; subst i; exact h.above _ _ lp pi hc lt
+    · subst p; rw [if_pos rfl]
+      split
+      · exact up.le
+      rw [if_neg pi.lt.ne]; exact best _ pi hi
+    rw [if_neg pr]
+    split
+    · rename_i e; exact absurd (pi.parent_eq (e ▸ hc)) (Ne.symm pr)
+    split
+    · rename_i e
+      subst i; exact h.above _ _ lp pi hc lt
     exact h.edges _ _ lp pi hi (Ne.symm pr)
-  · have pr : p = r := by unfold Child at pc hc; omega
-    subst p; have ic : c < i := by unfold Child at ci; omega
+  · have pr := pc.parent_eq hc
+    subst p; have ic := ci.lt
     rw [eq, if_neg (by omega), if_neg (by omega), eq, if_neg (by omega), if_pos rfl]
     exact h.edges _ _ (by omega) ci hi (by omega)
 
 private theorem larger (f : Fees) (l n : Std.Usize) {r : Nat}
     (hl : l.val = 2*r+1) (lt : l.val < n.val) (hn : n.val ≤ f.length) :
     larger_child f l n ⦃ fun c => Child r c.val ∧ c.val < n.val ∧ ∀ i, Child r i → i < n.val → keys f i ≤ keys f c.val ⦄ := by
-  have x := lt.trans_le hn; obtain ⟨j, ej, hj⟩ := size_add l 1#usize (x.trans_le f.length_ineq); change j.val = l.val+1 at hj
+  have x := lt.trans_le hn; obtain ⟨j, ej, hj⟩ := size_inc l (x.trans_le f.length_ineq)
   simp only [larger_child, ej, slice_len_ok, bind_tc_ok, UScalar.lt_equiv, Slice.len_val, x, ↓reduceIte]; split
   · rename_i hjn; have y := hjn.trans_le hn
     simp only [y, ↓reduceIte, slice_index_usize_ok f l x, slice_index_usize_ok f j y, bind_tc_ok]
@@ -274,7 +320,9 @@ private theorem larger (f : Fees) (l n : Std.Usize) {r : Nat}
     · exact le_rfl
     · exact le_rfl
     · exact le_of_not_gt (mt hz.mpr h)
-  · rw [WP.spec_ok]; refine ⟨by unfold Child; omega, lt, fun i hi _ => by rw [show i = l.val by unfold Child at hi; omega]⟩
+  · rw [WP.spec_ok]
+    refine ⟨by unfold Child; omega, lt, fun i hi _ => ?_⟩
+    rw [show i = l.val by unfold Child at hi; omega]
 
 private theorem sift_ok (f : Fees) (a n : Std.Usize) (hn : n.val ≤ f.length) (heap : Heap f (a.val+1) n.val) :
     sift f a n ⦃ fun g => Rearranges f g n.val ∧ Heap g a.val n.val ⦄ := by
@@ -286,23 +334,26 @@ private theorem sift_ok (f : Fees) (a n : Std.Usize) (hn : n.val ≤ f.length) (
     have stop (le : n.val / 2 ≤ r.val) : Heap g a.val n.val := fun p i l e t => h.edges _ _ l e t (by unfold Child at e; omega)
     unfold sift_loop.body; split
     case isFalse =>
-      rename_i z; rw [Nat.eq_zero_of_not_pos z, pow_zero, mul_one] at bound; have := size64
-      exact (WP.spec_ok _).mpr ⟨perm, stop (by omega)⟩
-    rename_i pos; obtain ⟨k', ek, vk⟩ := u32_sub_ok (x := k) (y := 1#u32) pos
-    change k'.val = k.val - 1 at vk; change 0 < k.val at pos
-    obtain ⟨m, em, vm⟩ := half n; rw [ek, bind_tc_ok, em, bind_tc_ok]; split
+      rename_i z
+      rw [Nat.eq_zero_of_not_pos z, pow_zero, mul_one] at bound
+      have := size64; exact (WP.spec_ok _).mpr ⟨perm, stop (by omega)⟩
+    rename_i pos; obtain ⟨k', ek, vk⟩ := u32_dec k pos
+    obtain ⟨m, em, vm⟩ := half n
+    rw [ek, bind_tc_ok, em, bind_tc_ok]; split
     · rename_i le; exact (WP.spec_ok _).mpr ⟨perm, stop (vm ▸ (show m.val ≤ r.val from le))⟩
-    rename_i lt; have small : r.val < n.val / 2 := (Nat.lt_of_not_le lt).trans_eq vm; have hr : r.val < g.length := by omega
+    rename_i lt
+    have small : r.val < n.val / 2 := (Nat.lt_of_not_le lt).trans_eq vm
+    have hr : r.val < g.length := by omega
     let dbl : Std.Usize := ⟨r.bv * (2#usize).bv⟩
     have vd : dbl.val = 2*r.val := by
       change (r.bv * (2#usize).bv).toNat = _
       rw [BitVec.toNat_mul, UScalar.bv_toNat, UScalar.bv_toNat, ← (show Usize.max + 1 = 2^System.Platform.numBits from size_bound),
         show (2#usize).val = 2 from rfl, Nat.mod_eq_of_lt (by omega)]; omega
-    obtain ⟨l, el, vl⟩ := size_add dbl 1#usize (by change dbl.val + 1 ≤ _; omega); change l.val = dbl.val+1 at vl
+    obtain ⟨l, el, vl⟩ := size_inc dbl (by omega)
     simp only [slice_len_ok, bind_tc_ok, ge_iff_le, UScalar.le_equiv, Slice.len_val, not_le.mpr hr, ↓reduceIte,
       show core.num.Usize.wrapping_mul r 2#usize = ok dbl from rfl, el]
     sbind larger g l n (r := r.val) (by omega) (by omega) ng => c ⟨hc, cn, best⟩
-    have cg := cn.trans_le ng; have rc : r.val < c.val := by unfold Child at hc; omega
+    have cg := cn.trans_le ng; have rc := hc.lt
     simp only [not_le.mpr cg, ↓reduceIte, slice_index_usize_ok g r hr, slice_index_usize_ok g c cg, bind_tc_ok]
     sbind cmp _ _ => z ⟨hz, _⟩
     change z < 0#i8 ↔ key (fee g.val[r.val]).1 < key (fee g.val[c.val]).1 at hz
@@ -312,9 +363,12 @@ private theorem sift_ok (f : Fees) (a n : Std.Usize) (hn : n.val ≤ f.length) (
       · subst p; exact (best _ pi hi).trans (le_of_not_gt (mt hz.mpr (not_lt.mpr le)))
       exact h.edges _ _ lp pi hi eq
     rename_i lt'; sbind swap g r c rc cn ng => g' ⟨ps, eq⟩
-    refine (WP.spec_ok _).mpr ⟨⟨perm.trans ps, promote h hc cn best (hz.mp (lt_of_not_ge lt')) eq, ?_⟩, by change k'.val < k.val; omega⟩
-    dsimp only; rw [show k.val = k'.val+1 by omega, pow_succ 2 k'.val, ← Nat.mul_assoc, Nat.mul_right_comm] at bound
-    exact bound.trans (Nat.mul_le_mul_right _ (by unfold Child at hc; omega))
+    refine (WP.spec_ok _).mpr ⟨⟨perm.trans ps, promote h hc cn best (hz.mp (lt_of_not_ge lt')) eq, ?_⟩, ?_⟩
+    · dsimp only
+      rw [show k.val = k'.val+1 by change 0 < k.val at pos; omega, pow_succ 2 k'.val, ← Nat.mul_assoc, Nat.mul_right_comm] at bound
+      exact bound.trans (Nat.mul_le_mul_right _ (by unfold Child at hc; omega))
+    · change 0 < k.val at pos
+      dsimp only; omega
   · exact ⟨same _ _, ⟨le_rfl, fun p i hp hi lt ne => heap _ _ (by omega) hi lt, fun p i hp e => by unfold Child at e; omega⟩,
       Nat.le_mul_of_pos_left _ (Nat.succ_pos _)⟩
 
@@ -331,7 +385,8 @@ private theorem heapify (f : Fees) (n p : Std.Usize) (hn : n.val ≤ f.length) (
   apply loop.spec_decr_nat (measure := fun (_, i) => i.val) (inv := fun (g, i) => Rearranges f g n.val ∧ Heap g i.val n.val)
   · rintro ⟨g, i⟩ ⟨perm, h⟩
     simp only [sort_fees_loop0.body, gt_iff_lt, UScalar.lt_equiv, show (0#usize).val = 0 from rfl]; split
-    · rename_i pos; obtain ⟨j, ej, hj⟩ := size_dec i pos; rw [ej, bind_tc_ok]
+    · rename_i pos
+      obtain ⟨j, ej, hj⟩ := size_dec i pos; rw [ej, bind_tc_ok]
       sbind sift_ok g j n (hn.trans_eq perm.len.symm) (by rw [show j.val+1=i.val by omega]; exact h) => _ ⟨ps, hh⟩
       exact (WP.spec_ok _).mpr ⟨⟨perm.trans ps, hh⟩, show j.val < i.val by omega⟩
     · rw [show i.val = 0 by omega] at h; exact (WP.spec_ok _).mpr ⟨perm, h⟩
@@ -350,11 +405,13 @@ theorem sort_fees_refines (f : Fees) (n : Std.Usize) (hn : n.val ≤ f.length) :
   · rintro ⟨g, m⟩ ⟨len, mn, perm, heap, tail⟩
     simp only [sort_fees_loop1.body, gt_iff_lt, UScalar.lt_equiv, show (1#usize).val = 1 from rfl]; split
     case isFalse => exact (WP.spec_ok _).mpr ⟨len, perm, fun i j ij jn => tail i j (by omega) jn ij⟩
-    rename_i pos; obtain ⟨k, ek, vk⟩ := size_dec m (by omega); have km : k.val < m.val := by omega
-    rw [ek, bind_tc_ok]; sbind swap g 0#usize k (by change 0 < k.val; omega) km (by omega) => b ⟨pb, eq⟩
+    rename_i pos
+    obtain ⟨k, ek, vk⟩ := size_dec m (by omega); have km : k.val < m.val := by omega
+    rw [ek, bind_tc_ok]
+    sbind swap g 0#usize k (by change 0 < k.val; omega) km (by omega) => b ⟨pb, eq⟩
     simp only [show (0#usize).val = 0 from rfl] at eq
     have hb : Heap b 1 k.val := fun i j li e jk => by
-      have : i < j := by unfold Child at e; omega
+      have := e.lt
       rw [eq, eq, if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]
       exact heap i j (by omega) e (by omega)
     sbind sift_ok b 0#usize k (km.le.trans (mn.trans (hn.trans_eq (pb.len.trans len).symm))) hb => z ⟨pz, hz⟩
@@ -363,14 +420,18 @@ theorem sort_fees_refines (f : Fees) (n : Std.Usize) (hn : n.val ≤ f.length) :
     dsimp only at kj ⊢; rw [pz.fixed _ kj]
     have step (u : Nat) (uj : u < j) : keys b u ≤ keys b j := by
       by_cases e : k.val = j
-      · rw [eq j, if_pos e]; obtain ⟨v, vm, ev⟩ := pb.source u (by omega); rw [ev]; exact maximum heap v vm
+      · rw [eq j, if_pos e]
+        obtain ⟨v, vm, ev⟩ := pb.source u (by omega)
+        rw [ev]; exact maximum heap v vm
       have mj : m.val ≤ j := by omega
       rw [pb.fixed _ mj]
       by_cases um : u < m.val
-      · obtain ⟨v, vm, ev⟩ := pb.source u um; rw [ev]; exact tail _ _ mj jn (by omega)
+      · obtain ⟨v, vm, ev⟩ := pb.source u um
+        rw [ev]; exact tail _ _ mj jn (by omega)
       rw [pb.fixed _ (Nat.le_of_not_lt um)]; exact tail _ _ mj jn uj
     by_cases ik : i < k.val
-    · obtain ⟨v, vl, ev⟩ := pz.source _ ik; rw [ev]; exact step _ (by omega)
+    · obtain ⟨v, vl, ev⟩ := pz.source _ ik
+      rw [ev]; exact step _ (by omega)
     rw [pz.fixed _ (Nat.le_of_not_lt ik)]; exact step _ ij
   · exact ⟨ph.len, le_rfl, ph.perm _ le_rfl, hh, fun _ _ h1 h2 => by omega⟩
 end
@@ -408,7 +469,9 @@ private theorem Compact.merge {xs ys x} (h : Compact xs (ys ++ [x])) (v : BitVec
   obtain ⟨hs, _, hl⟩ := List.pairwise_append.mp h.sorted
   refine ⟨List.pairwise_append.mpr ⟨hs, List.pairwise_singleton _ _, fun a ha b hb =>
       List.mem_singleton.mp hb ▸ hl a ha x (by simp)⟩,
-    fun k => by have h' := h.support k; simp only [List.map_append, List.map_singleton, List.mem_append, List.mem_singleton] at h' ⊢; tauto,
+    fun k => by
+      have h' := h.support k
+      simp only [List.map_append, List.map_singleton, List.mem_append, List.mem_singleton] at h' ⊢; tauto,
     fun y hy => ?_⟩
   rw [weight_step]; rcases List.mem_append.mp hy with hy | hy
   · rw [if_neg (fun e => (hl y hy x (by simp)).ne (congrArg key e.symm)), add_zero, h.totals y (List.mem_append_left _ hy)]
@@ -431,7 +494,8 @@ private theorem last_index (u : Std.Usize) :
     rw [BitVec.toNat_sub, UScalar.bv_toNat, UScalar.bv_toNat, show (0#usize).val = 0 from rfl,
       show (1#usize).val = 1 from rfl, ← size_bound]
     exact (Nat.mod_eq_of_lt (by omega)).trans (by omega)
-  obtain ⟨l, e, v⟩ := size_sub u 1#usize (by change 1 ≤ _; omega); change l.val = u.val-1 at v
+  obtain ⟨l, e, v⟩ := size_sub u 1#usize (by change 1 ≤ _; omega)
+  change l.val = u.val - 1 at v
   exact ⟨l, e, by rw [if_neg z]; omega⟩
 
 private def Remains (f g : Fees) (i : Nat) := ∀ j, i ≤ j → g.val[j]? = f.val[j]?
@@ -449,14 +513,24 @@ private theorem aggregate_ok (f : Fees) (n : Std.Usize) (hn : n.val ≤ f.length
         Compact (live f i.val) (live g u.val))
   · rintro ⟨g, u, i⟩ ⟨len, ui, ine, rem, h⟩
     simp only [aggregate_loop.body, slice_len_ok, bind_tc_ok, ge_iff_le, UScalar.lt_equiv, UScalar.le_equiv, Slice.len_val]; split
-    case isFalse => rw [show n.val = i.val by omega, WP.spec_ok]; exact ⟨by change u.val ≤ g.length; omega, h⟩
-    rename_i lt; have hi := lt.trans_le hn; have hg := hi.trans_eq len.symm; have hu := ui.trans_lt hg
+    case isFalse =>
+      rw [show n.val = i.val by omega, WP.spec_ok]
+      exact ⟨by change u.val ≤ g.length; omega, h⟩
+    rename_i lt
+    have hi := lt.trans_le hn; have hg := hi.trans_eq len.symm
+    have hu := ui.trans_lt hg
     have eq := rem i.val le_rfl; rw [List.getElem?_eq_getElem hg, List.getElem?_eq_getElem hi, Option.some.injEq] at eq
     obtain ⟨j, ej, vj⟩ := usize_succ_of_index g i hg; obtain ⟨l, el, vl⟩ := last_index u
-    obtain ⟨w, ew, vw⟩ := size_add u 1#usize (hu.trans_le g.length_ineq); change w.val = u.val+1 at vw
+    obtain ⟨w, ew, vw⟩ := size_inc u (hu.trans_le g.length_ineq)
     let x := fee f.val[i.val]
     have push (hl : ∀ a ∈ live g u.val, key a.1 < key x.1) : Compact (live f j.val) (live (g.set u f.val[i.val]) w.val) := by
       rw [vj, live_next _ hi, vw, live_set _ _ _ hu]; exact h.push x hl
+    have stepInv (k u' : Std.Usize) (x' : jets.elements.Fee) (hk : k.val ≤ i.val) (hu' : u'.val ≤ j.val)
+        (hc : Compact (live f j.val) (live (g.set k x') u'.val)) :
+        ((g.set k x').length = f.length ∧ u'.val ≤ j.val ∧ j.val ≤ n.val ∧ Remains f (g.set k x') j.val ∧
+          Compact (live f j.val) (live (g.set k x') u'.val)) ∧ n.val - j.val < n.val - i.val :=
+      ⟨⟨by rw [Slice.set_length]; exact len, hu', by omega,
+        by rw [vj]; exact remains_set rem k hk _, hc⟩, by omega⟩
     simp only [not_le.mpr hg, ↓reduceIte, slice_index_usize_ok g i hg, eq, el, bind_tc_ok, ej, hu, slice_update_ok g u _ hu, ew]
     split
     · rename_i lg
@@ -467,10 +541,11 @@ private theorem aggregate_ok (f : Fees) (n : Std.Usize) (hn : n.val ≤ f.length
       have last := live_next g lg; rw [← lu, last] at h
       simp only [slice_index_usize_ok g l lg, bind_tc_ok]
       obtain ⟨z, ez, _, ze⟩ := WP.spec_imp_exists (cmp g.val[l.val].asset f.val[i.val].asset)
-      simp only [ez, bind_tc_ok]; change z = 0#i8 ↔ (fee g.val[l.val]).1 = x.1 at ze; split
+      simp only [ez, bind_tc_ok]
+      change z = 0#i8 ↔ (fee g.val[l.val]).1 = x.1 at ze; split
       · rename_i e; have same := ze.mp e
         simp only [u64_wrap_add, Slice.index_mut_usize, slice_index_usize_ok g l lg, bind_tc_ok, uncurry, WP.spec_ok]
-        refine ⟨⟨by rw [Slice.set_length]; exact len, by omega, by omega, by rw [vj]; exact remains_set rem l (by omega) _, ?_⟩, by omega⟩
+        refine stepInv l u _ (by omega) (by omega) ?_
         rw [vj, live_next _ hi, ← lu, live_set _ _ _ lg]
         have hm := h.merge x.2
         change Compact (live f i.val ++ [(x.1, x.2)]) (live g l.val ++ [((fee g.val[l.val]).1, (fee g.val[l.val]).2 + x.2)])
@@ -480,23 +555,25 @@ private theorem aggregate_ok (f : Fees) (n : Std.Usize) (hn : n.val ≤ f.length
           have mem := (h.support (fee g.val[l.val]).1).mp (by simp); simp only [live, List.map_map] at mem
           obtain ⟨a, ha, e⟩ := List.mem_map.mp mem; obtain ⟨k, hk, rfl⟩ := List.mem_take_iff_getElem.mp ha
           have sk := sorted k i.val (lt_of_lt_of_le hk (min_le_left _ _)) lt
-          rw [keys_at f (lt_of_lt_of_le hk (min_le_right _ _)), keys_at f hi] at sk; rw [← e]; exact sk
+          rw [keys_at f (lt_of_lt_of_le hk (min_le_right _ _)), keys_at f hi] at sk
+          rw [← e]; exact sk
         have below := lt_of_le_of_ne le (fun e => ne (ze.mpr (key_inj e)))
         simp only [bind_tc_ok, uncurry, WP.spec_ok]
-        refine ⟨⟨by rw [Slice.set_length]; exact len, by omega, by omega, by rw [vj]; exact remains_set rem u ui _, push ?_⟩, by omega⟩
-        rw [← lu, last]; intro a ha; rcases List.mem_append.mp ha with ha | ha
+        refine stepInv u w _ ui (by omega) (push ?_)
+        rw [← lu, last]
+        intro a ha; rcases List.mem_append.mp ha with ha | ha
         · exact ((List.pairwise_append.mp h.sorted).2.2 _ ha _ (List.mem_singleton_self _)).trans below
         · exact List.mem_singleton.mp ha ▸ below
     · have z : u.val = 0 := by split at vl <;> omega
       simp only [bind_tc_ok, uncurry, WP.spec_ok]
-      exact ⟨⟨by rw [Slice.set_length]; exact len, by omega, by omega, by rw [vj]; exact remains_set rem u ui _,
-        push (by simp [live, z])⟩, by omega⟩
+      exact stepInv u w _ ui (by omega) (push (by simp [live, z]))
   · exact ⟨rfl, le_rfl, Nat.zero_le _, fun _ _ => rfl, ⟨by simp [live], fun _ => Iff.rfl, by simp [live]⟩⟩
 
 private theorem row_refines (ds : Slice jets.elements.Datum) (o : ElementsOutputView) :
     fee_row o ⦃ fun f => fee f = feeRow (output ds o) ⦄ := by
   rcases o with ⟨a, v, _⟩
-  induction a <;> induction v <;> simp only [fee_row, WP.spec_ok, fee, feeRow, output, confidential, value, EMPTY_FEE, zero_hash] <;> rfl
+  induction a <;> induction v <;>
+    simp only [fee_row, WP.spec_ok, fee, feeRow, output, confidential, value, EMPTY_FEE, zero_hash] <;> rfl
 
 theorem prepare_fees_refines (ds : Slice jets.elements.Datum) (os : Slice ElementsOutputView) (f : Fees) :
     prepare_fees os f ⦃ fun (r, g) => match r with
@@ -507,21 +584,25 @@ theorem prepare_fees_refines (ds : Slice jets.elements.Datum) (os : Slice Elemen
     (inv := fun (g, n, i) => g.length = f.length ∧ n.val ≤ g.length ∧ live g n.val = feeRows ((os.val.take i.val).map (output ds)))
   · rintro ⟨g, n, i⟩ ⟨len, hg, he⟩
     simp only [prepare_fees_loop.body, slice_len_ok, bind_tc_ok, ge_iff_le, UScalar.lt_equiv, UScalar.le_equiv, Slice.len_val]; split
-    · rename_i lt; obtain ⟨j, ej, vj⟩ := usize_succ_of_index os i lt; simp only [slice_index_usize_ok os i lt, ej, bind_tc_ok]
+    · rename_i lt
+      obtain ⟨j, ej, vj⟩ := usize_succ_of_index os i lt
+      simp only [slice_index_usize_ok os i lt, ej, bind_tc_ok]
       have step : feeRows ((os.val.take j.val).map (output ds)) =
           live g n.val ++ (if os.val[i.val].raw_fee then [feeRow (output ds os.val[i.val])] else []) := by
         rw [he, vj, List.take_succ_eq_append_getElem lt]
         simp only [feeRows, List.map_append, List.map_singleton, List.filter_append, List.filter_cons, List.filter_nil, output]
         split <;> rfl
       split
-      · rename_i raw; rw [if_pos raw] at step; split
+      · rename_i raw
+        rw [if_pos raw] at step; split
         · rename_i full; refine (WP.spec_ok _).mpr ⟨rfl, ?_⟩
           have e := congrArg List.length step
           simp only [live, List.length_map, List.length_take, min_eq_left hg, List.length_append, List.length_singleton] at e
           have h := congrArg List.length (congrArg (fun xs => feeRows (xs.map (output ds))) (List.take_append_drop j.val os.val))
-          simp only [List.map_append, feeRows, List.filter_append, List.length_append] at h; unfold feeRows at e ⊢; omega
+          simp only [List.map_append, feeRows, List.filter_append, List.length_append] at h
+          unfold feeRows at e ⊢; omega
         rename_i space; have h := Nat.lt_of_not_le space
-        obtain ⟨w, ew, vw⟩ := size_add n 1#usize (h.trans_le g.length_ineq); change w.val = n.val+1 at vw
+        obtain ⟨w, ew, vw⟩ := size_inc n (h.trans_le g.length_ineq)
         sbind row_refines ds _ => x hx
         simp only [slice_update_ok _ _ _ h, ew, bind_tc_ok, WP.spec_ok, Slice.set_length, vw, vj, live_set _ _ _ h, hx]
         rw [vj] at step; exact ⟨⟨len, h, step.symm⟩, by omega⟩
@@ -550,7 +631,9 @@ theorem total_fee_refines (f : Fees) (n : Std.Usize) (k : Hash) (os : List Outpu
     rw [keys_at f ((ij.trans hj).trans_le hn), keys_at f (hj.trans_le hn)]; exact h
   let inRange (l r : Nat) := ∀ i, i < n.val → keys f i = key a → l ≤ i ∧ i < r
   have miss (l r : Nat) (le : r ≤ l) (h : inRange l r) : (0#u64).bv = totalFee os a := by
-    symm; apply weight_zero; intro m; have e := (tab.2.1 a).mpr m; simp only [live, List.map_map] at e
+    symm; apply weight_zero
+    intro m; have e := (tab.2.1 a).mpr m
+    simp only [live, List.map_map] at e
     obtain ⟨x, hx, eq⟩ := List.mem_map.mp e; obtain ⟨i, hi, rfl⟩ := List.mem_take_iff_getElem.mp hx
     obtain ⟨il, ir⟩ := h i (lt_of_lt_of_le hi (min_le_left _ _))
       (by rw [keys_at f (lt_of_lt_of_le hi (min_le_right _ _))]; exact congrArg key eq)
@@ -563,16 +646,19 @@ theorem total_fee_refines (f : Fees) (n : Std.Usize) (k : Hash) (os : List Outpu
     case isFalse => rw [show s.val = 0 by omega, pow_zero] at sz; exact (WP.spec_ok _).mpr (miss _ _ (by omega) inv)
     rename_i pos; split
     · rename_i le; exact (WP.spec_ok _).mpr (miss _ _ le inv)
-    rename_i lt; obtain ⟨s', es, vs⟩ := u32_sub_ok (x := s) (y := 1#u32) pos; change s'.val = s.val - 1 at vs
-    rw [show s.val = s'.val + 1 by omega, pow_succ] at sz
+    rename_i lt
+    obtain ⟨s', es, vs⟩ := u32_dec s pos
+    rw [show s.val = s'.val + 1 by change 0 < s.val at pos; omega, pow_succ] at sz
     obtain ⟨d, ed, vd⟩ := size_sub r l (by omega); obtain ⟨b, eb, vb⟩ := half d
     have max : f.length ≤ Usize.max := f.length_ineq; obtain ⟨m, em, vm⟩ := size_add l b (by omega)
     have mn : m.val < n.val := by omega
     have mf := mn.trans_le hn
     simp only [es, ed, eb, em, bind_tc_ok, slice_len_ok, Slice.len_val, not_le.mpr mf, ↓reduceIte, slice_index_usize_ok f m mf]
     sbind cmp _ _ => z ⟨hz, ze⟩
-    change z < 0#i8 ↔ key a < key (fee f.val[m.val]).1 at hz; rw [← keys_at _ mf] at hz; split
-    · rename_i e; rw [WP.spec_ok, ze.mp e]; exact tab.2.2 _ (mem _ mn)
+    change z < 0#i8 ↔ key a < key (fee f.val[m.val]).1 at hz
+    rw [← keys_at _ mf] at hz; split
+    · rename_i e
+      rw [WP.spec_ok, ze.mp e]; exact tab.2.2 _ (mem _ mn)
     rename_i ne; split
     · rename_i e; simp only [WP.spec_ok]
       refine ⟨⟨mn.le, by omega, fun i hi eq => ⟨(inv _ hi eq).1, ?_⟩⟩, by omega⟩
@@ -581,7 +667,7 @@ theorem total_fee_refines (f : Fees) (n : Std.Usize) (k : Hash) (os : List Outpu
     rename_i ge
     have gt : keys f m.val < key a := lt_of_le_of_ne (le_of_not_gt (mt hz.mpr ge))
       (by rw [keys_at f mf]; exact fun h => ne (ze.mpr (key_inj h.symm)))
-    obtain ⟨j, ej, vj⟩ := size_add m 1#usize (mf.trans_le max); change j.val = m.val+1 at vj
+    obtain ⟨j, ej, vj⟩ := size_inc m (mf.trans_le max)
     simp only [ej, bind_tc_ok, WP.spec_ok]
     refine ⟨⟨rn, by omega, fun i hi eq => ⟨?_, (inv _ hi eq).2⟩⟩, by omega⟩
     rw [← eq] at gt
