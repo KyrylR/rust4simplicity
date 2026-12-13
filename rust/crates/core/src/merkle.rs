@@ -598,12 +598,18 @@ mod tests {
             tmr_prod(&tmr_sum(&one, &two_two_n(n + 3)), &b)
         });
         let prod = tmr_prod(&buf, &tmr_prod(&two_two_n(6), &two_two_n(8)));
-        let expected = [
-            "50b38cd76475ff8929288bfcd0d9df0e4a241c0a5708572ad264192a4fe67bee",
-            "906522e16df36f83a450328af84e2f3e52f6d649a788e3b21ccae3cd9a246677",
-            "8d5ce5f6ebfc7061e79116bdf66fb4e4c6ca32a01cda48f6edc10aeefd310e8c",
-        ];
-        assert_eq!([one, buf, prod], expected.map(hex32));
+        assert_eq!(
+            one,
+            hex32("50b38cd76475ff8929288bfcd0d9df0e4a241c0a5708572ad264192a4fe67bee")
+        );
+        assert_eq!(
+            buf,
+            hex32("906522e16df36f83a450328af84e2f3e52f6d649a788e3b21ccae3cd9a246677")
+        );
+        assert_eq!(
+            prod,
+            hex32("8d5ce5f6ebfc7061e79116bdf66fb4e4c6ca32a01cda48f6edc10aeefd310e8c")
+        );
     }
 
     #[test]
@@ -618,21 +624,35 @@ mod tests {
         let unit = cmr_unit();
         let (bit0, bit1) = (cmr_injl(&unit), cmr_injr(&unit));
         let jet1 = cmr_jet(1, &ihr_finalize(&bit0, &tmr_unit(), &two_two_n(0)));
-        let expected = [
-            "c40a10263f7436b4160acbef1c36fba4be4d95df181a968afeab5eac247adff7",
-            "8881aff5160cc0c9f8ecead8b401fa97eef5fc60752e98d247561a4da6ce965e",
-            "a0438b723648727b3f2d185fcd9569e022a4478eb25fdfa538eac59d817c311c",
-            "a51cfd799d0bc368f48208032fc3881953f35aa7fd2b985cb237cbad143e30d2",
-            "cdca2a05e52cefa59dc7a5b0dae22098fb896e3913bfdd446b594e1f9250783e",
-        ];
-        assert_eq!([unit, bit0, bit1, jet1, verify_jet()], expected.map(hex32));
+        assert_eq!(
+            unit,
+            hex32("c40a10263f7436b4160acbef1c36fba4be4d95df181a968afeab5eac247adff7")
+        );
+        assert_eq!(
+            bit0,
+            hex32("8881aff5160cc0c9f8ecead8b401fa97eef5fc60752e98d247561a4da6ce965e")
+        );
+        assert_eq!(
+            bit1,
+            hex32("a0438b723648727b3f2d185fcd9569e022a4478eb25fdfa538eac59d817c311c")
+        );
+        assert_eq!(
+            jet1,
+            hex32("a51cfd799d0bc368f48208032fc3881953f35aa7fd2b985cb237cbad143e30d2")
+        );
+        assert_eq!(
+            verify_jet(),
+            hex32("cdca2a05e52cefa59dc7a5b0dae22098fb896e3913bfdd446b594e1f9250783e")
+        );
     }
 
     #[track_caller]
     fn assert_program_roots(cmr: [u8; 32], amr: [u8; 32], imr: [u8; 32], expected: [&str; 3]) {
         let one = tmr_unit();
         let ihr = ihr_finalize(&imr, &one, &one);
-        assert_eq!([cmr, amr, ihr], expected.map(hex32));
+        assert_eq!(cmr, hex32(expected[0]), "cmr");
+        assert_eq!(amr, hex32(expected[1]), "amr");
+        assert_eq!(ihr, hex32(expected[2]), "ihr");
     }
 
     #[test]
