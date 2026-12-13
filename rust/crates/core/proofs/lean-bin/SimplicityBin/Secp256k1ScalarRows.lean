@@ -112,11 +112,10 @@ theorem digits_frame {p q : A} {s t : ArmState} {k n : Nat}
   induction n generalizing q with
   | zero => rfl
   | succ n ih =>
-    have := hs.omega_def
-    rw [digits, digits, h 4 q (by apply mem_separate'.of_omega; omega)]
+    rw [digits, digits, h 4 q (by sep_omega hs)]
     by_cases hn : n = 0
     · subst n; rfl
-    rw [ih (by apply mem_separate'.of_omega; simp only [BitVec.toNat_add, BitVec.toNat_ofNat]; omega)]
+    rw [ih (by sep_omega hs)]
 
 variable {c : Pass} {p q : A} {s t : ArmState} {n : Nat}
 
@@ -152,20 +151,28 @@ private theorem step (k : Kernel c) (hn : n + 1 ≤ c.count) (h : Ready c (n+1) 
   refine ⟨⟨⟨by rw [ht, read_pc, r_of_w_same], by rw [ht, w_program, pg, he.program],
     sp_aligned_of_sp hs he.sp_aligned, by rw [ht, read_err, r_of_w_different (by decide), err]⟩,
     by rw [ht, g, r_of_w_different (by simp)]; exact idx.trans next,
-    by rw [ht, dest, ← h.dst, dest]; simp only [g, state_simp_rules, minimal_theory, base, idx, BitVec.add_assoc],
-    by rw [ht, source, ← h.src, source]; simp only [g, state_simp_rules, minimal_theory, src, idx, BitVec.add_assoc], ?_⟩,
+    ?dst, ?src, ?_⟩,
     ⟨hs, by rw [ht, g, r_of_w_different (by decide)]; exact out,
       fun f hf => by rw [ht, r_of_w_different (by rintro rfl; exact hf (by decide)), regs f hf]⟩,
     by rw [ht, k.pc, lhs], by rw [ht, g, r_of_w_different (by simp)]; exact src, ?_, ?_⟩
+  case dst =>
+    rw [ht, dest, ← h.dst, dest]
+    simp only [g, state_simp_rules, minimal_theory, base, idx, BitVec.add_assoc]
+  case src =>
+    rw [ht, source, ← h.src, source]
+    simp only [g, state_simp_rules, minimal_theory, src, idx, BitVec.add_assoc]
   · intro hidx
     have heq : g 15 t = g 15 u := by rw [ht, g, r_of_w_different (by decide)]
     rw [heq, cache hidx, mem, hm, (Secp256k1Mul.row_read ha _ _).2]
     simp only [Secp256k1Mul.shift]
     have bound (a b : Limbs) (d : BitVec 32) : (mac a b d).2 = setWidth 64 (setWidth 32 (mac a b d).2) := by
-      have := (addRow_val a b d).1; have := d.isLt
-      apply BitVec.eq_of_toNat_eq; simp only [mac, toNat_setWidth]; omega
+      have := (addRow_val a b d).1
+      apply BitVec.eq_of_toNat_eq
+      simp only [mac, toNat_setWidth]; omega
     exact bound _ _ _
-  · intro l a hd; rw [mem, hm]; exact Secp256k1Mul.row_frame hd _ _
+  · intro l a hd
+    rw [mem, hm]
+    exact Secp256k1Mul.row_frame hd _ _
   · rw [mem, hm, (Secp256k1Mul.row_read ha _ _).1, (Secp256k1Mul.row_read ha _ _).2, Secp256k1Mul.row_val]
 
 /-- The remaining rows add the unread multiplier times the loop invariant
@@ -183,26 +190,18 @@ theorem rows (k : Kernel c) (hn : n ≤ c.count) (h : Ready c n p q s)
       by rw [show 0 + 8 = 8 by rfl, digits_eight, digits, Nat.zero_mul, Nat.add_zero]⟩
   | succ n ih =>
     rw [Nat.mul_succ, Nat.add_comm, run_plus] at hr
-    have hl := hs.omega_def
-    have ht := step k hn h (by apply mem_legal'.of_omega; omega) (t := run 30 s) rfl
+    have ht := step k hn h (by sep_omega hs) (t := run 30 s) rfl
     generalize run 30 s = u at ht hr
     obtain ⟨hu, su, left, src, fu, val_u⟩ := ht
-    have sep : mem_separate' (q + 4#64) (4*n) (p + 4#64) (32 + 4*n) := by
-      apply mem_separate'.of_omega; simp only [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
+    have sep : mem_separate' (q + 4#64) (4*n) (p + 4#64) (32 + 4*n) := by sep_omega hs
     obtain ⟨he, st, rt, ft, val_t⟩ := ih (by omega) hu sep hr
     refine ⟨he, ⟨st.1.trans su.1, st.2.1.trans su.2.1, fun f hf => (st.2.2 f hf).trans (su.2.2 f hf)⟩,
       rt.trans src, fun l a hd => ?_, ?_⟩
-    · have := hd.omega_def
-      exact (ft l a (by apply mem_separate'.of_omega; simp only [BitVec.toNat_add, BitVec.toNat_ofNat]; omega)).trans
-        (fu l a (by apply mem_separate'.of_omega; omega))
-    · have hd : mem_separate' p 4 (p + 4#64) (32 + 4*n) := by
-        apply mem_separate'.of_omega; simp only [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
-      have same := digits_frame (n := n+1) (q := q) fu (by apply mem_separate'.of_omega; omega)
-      rw [digits, digits] at same
-      rw [fu 4 q (by apply mem_separate'.of_omega; omega)] at same
+    · exact (ft l a (by sep_omega hd)).trans (fu l a (by sep_omega hd))
+    · have hd : mem_separate' p 4 (p + 4#64) (32 + 4*n) := by sep_omega hs
+      have same := digits_frame (n := n) (q := q + 4#64) fu (by sep_omega hs)
       rw [show n+1+8 = n+8+1 by omega, digits, ft _ _ hd, val_t, left, digits,
         Nat.mul_add, Nat.add_mul, Nat.mul_assoc]
-      have heq : digits n (q + 4#64) u.mem = digits n (q + 4#64) s.mem := by omega
-      rw [heq]; omega
+      rw [same]; omega
 
 end SimplicityBin.Secp256k1ScalarMul

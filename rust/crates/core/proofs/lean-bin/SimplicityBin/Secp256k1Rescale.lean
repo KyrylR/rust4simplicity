@@ -116,15 +116,10 @@ private theorem invoke (op : Op) (hs : Entry text_program op.pc s)
     (hp : mem_separate' p 32 work 96) (hq : mem_separate' q 32 work 96)
     (ho : mem_separate' d 32 work 96) (hr : t = run op.steps s) :
     Returns s t ∧ Frame s t d work ∧ word t.mem d = op.eval (word s.mem p) (word s.mem q) := by
-  have pre : WritePre text_program op.pc op.out op.spill s :=
-    ⟨hs, by rw [hw, hn, ← reg, hx]; exact hp, by rw [hw, hn, ← reg, hd]; exact ho.symm⟩
-  obtain ⟨ret, frame, valOut⟩ := field op pre (by rw [hw, hn, hy]; exact hq) hr
-  rw [hw, hn, hd] at frame
-  change word t.mem (reg op.out s) = op.eval (word s.mem (reg 0 s)) (word s.mem (reg op.rhs s)) at valOut
-  rw [hx, hy, hd] at valOut
-  refine ⟨ret, fun n a ad aw => ?_, valOut⟩
-  have h := frame n a (pairwiseSeparate_three ad aw ho)
-  simp only [memory_rules] at h; exact h
+  rw [← hw, ← hn] at hp hq ho
+  have result := Calls.field_at hs hx hy hd hp hq ho hr
+  rw [hw, hn] at result
+  exact result
 
 private theorem Live.child (h : Live e s pc) : stack s 96 = stack e 192 := by
   change reg 31 s - 96#64 = _; rw [h.sp, sp_eq, BitVec.add_sub_cancel]
@@ -162,11 +157,8 @@ private theorem tail (hp : Pre e) (h : Live e s 0x129e4)
   rw [show 411 = 7 + 404 from rfl, run_plus] at hr
   generalize hu : run 7 s = u at hr
   obtain ⟨pc', err, pg, x, y, dest, sp, lr, r21, r20, r19, mem, regs⟩ := pop s u h.entry hu.symm
-  rw [h.sp, lo, extractLsb'_append_lo64] at lr
-  rw [h.sp, lo, extractLsb'_append_hi64] at r21
-  rw [h.sp, hi, extractLsb'_append_lo64] at r20
-  rw [h.sp, hi, extractLsb'_append_hi64] at r19
-  rw [h.point] at x; rw [h.scale] at y; rw [h.out] at dest
+  simp only [h.sp, lo, hi, extractLsb'_append_lo64, extractLsb'_append_hi64] at lr r21 r20 r19
+  simp only [h.point, h.scale, h.out] at x y dest
   rw [h.sp, stack, show BitVec.ofNat 64 96 = 96#64 from rfl, BitVec.sub_add_cancel] at sp
   have xs : mem_separate' (reg 0 e) 96 (stack e 192) 192 := hp.sep.get 0 3
   have ys : mem_separate' (reg 1 e) 32 (stack e 192) 192 := hp.sep.get 1 3
@@ -177,21 +169,19 @@ private theorem tail (hp : Pre e) (h : Live e s 0x129e4)
     ⟨pc', pg.trans h.entry.program, sp_aligned_of_sp sp hp.sp_aligned, err⟩
   obtain ⟨⟨ok, ret, prog, keep⟩, ft, z⟩ := invoke .mul ent x y dest
     (show stack u 96 = stack e 96 by unfold stack; rw [← reg, sp]) rfl
-    (by rw [sp_eq]; sep_omega xs) (by rw [sp_eq]; sep_omega ys) (by rw [sp_eq]; sep_omega os) hr
+    (by rw [sp_eq]; sep_omega xs)
+    (by rw [sp_eq]; sep_omega ys)
+    (by rw [sp_eq]; sep_omega os) hr
   rw [mem, sub_word (p := reg 0 e + 64#64) (by sep_omega xs)
       (fr _ _ (by sep_omega xo) (by sep_omega xs)), sub_word ys.ha (fr _ _ (hp.sep.get 1 2) ys)] at z
   have k : ∀ f, f ∉ volatile → r f t = r f e := by
-    intro f hf; rw [keep _ hf]
-    by_cases h' : f ∈ [StateField.GPR 19, .GPR 20, .GPR 21, .GPR 30, .GPR 31]
-    · simp only [List.mem_cons, List.not_mem_nil, or_false] at h'
-      rcases h' with rfl | rfl | rfl | rfl | rfl <;> assumption
-    have hh : f ∉ changed := by simp only [changed, List.mem_append, h', hf, _root_.or_self, not_false_eq_true]
-    exact (regs f hh).trans (h.regs f hh)
+    have restored : ∀ f, f ∉ volatile → r f u = r f e := by
+      close_saved_regs volatile [.GPR 19, .GPR 20, .GPR 21, .GPR 30, .GPR 31] via [regs, h.regs]
+    exact fun f hf => (keep f hf).trans (restored f hf)
   refine ⟨⟨ok, ret.trans lr, prog.trans (pg.trans (h.entry.program.trans hp.program.symm)), k⟩,
     fun n p ho hs => ?_, ?_, ?_, z⟩
   · rw [ft n p (by sep_omega ho) (by rw [sp_eq]; sep_omega hs), mem, fr n p ho hs]
-  · rw [ft.keep (by sep_omega leg) (by rw [sp_eq]; sep_omega os), mem]
-  · rw [ft.keep (by sep_omega leg) (by rw [sp_eq]; sep_omega os), mem]
+  all_goals rw [ft.keep (by sep_omega leg) (by rw [sp_eq]; sep_omega os), mem]
 
 private theorem scale (a : Gej) (c : Nat) :
     Secp.gejRescale (normGej a) (feNorm c) =
@@ -251,8 +241,8 @@ private theorem coordinates (e t : ArmState) (hp : Pre e) (hr : t = run 2052 e) 
     apply unchanged <;> rw [sp_eq] <;> sep_omega os
   have fr : Outside e f := by
     intro n p ho hs
-    rw [unchanged n p (by sep_omega hs) (by rw [sp_eq]; sep_omega hs)
-      (by rw [sp_eq]; sep_omega hs) ho, fa n p (by rw [sp_eq]; sep_omega hs)]
+    refine (unchanged n p (by sep_omega hs) ?_ ?_ ho).trans (fa n p ?_)
+    all_goals rw [sp_eq]; sep_omega hs
   obtain ⟨rt, ft, lx, ly, lz⟩ := tail hp fLive
     ((saved 64#64 (by decide) (by decide)).trans lo) ((saved 80#64 (by decide) (by decide)).trans hi) fr hr
   have inputMem {p : Addr} (hs : mem_separate' p 32 (stack e 192) 192) :

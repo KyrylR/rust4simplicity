@@ -214,7 +214,7 @@ theorem block_byte_sep0 {A F : BitVec 64} {n : Nat} (hsep : mem_separate' A 64 F
 
 theorem x9_step (x : BitVec 64) (i : Nat) :
     x + BitVec.ofNat 64 (4 * i) + 3#64 + 4#64 = x + BitVec.ofNat 64 (4 * (i + 1)) + 3#64 := by
-  apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
+  bv_omega
 
 theorem word_sep0 {a F : BitVec 64} {n : Nat} (h : mem_separate' a 32 F n) :
     mem_separate' a 4 F n := by mem_omega

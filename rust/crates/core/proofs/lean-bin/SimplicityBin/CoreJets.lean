@@ -32,19 +32,21 @@ private theorem carryWordSem_carryWord (c : Bool) (v : BitVec 32) :
   cases c <;> simp only [carryWordSem, carryWord, extractLsb'_append_lo, extractLsb'_append_hi] <;> rfl
 
 private theorem cmp_reg_eq (x y : BitVec 32) : (AddWithCarry x (~~~y) 1#1).snd.z = 1#1 ↔ x = y := by
-  rw [awc_z_eq x (~~~y) y.toNat (by have := y.isLt; rw [BitVec.toNat_not]; omega), BitVec.toNat_inj]
+  rw [awc_z_eq x (~~~y) y.toNat (by rw [BitVec.toNat_not]; omega), BitVec.toNat_inj]
 
 private theorem append_toNat (v b : BitVec 32) : (v ++ b).toNat = v.toNat * 2 ^ 32 + b.toNat := by
   rw [BitVec.toNat_append, ← Nat.shiftLeft_add_eq_or_of_lt b.isLt, Nat.shiftLeft_eq]
 
 private theorem append_zero_add_one (v : BitVec 32) : v ++ 0#32 + 1#64 = v ++ 1#32 := by
   apply BitVec.eq_of_toNat_eq; rw [BitVec.toNat_add, append_toNat, append_toNat]
-  have := v.isLt; simp only [BitVec.toNat_ofNat, Nat.reducePow, Nat.reduceMod] at this ⊢; omega
+  simp only [BitVec.toNat_ofNat, Nat.reducePow, Nat.reduceMod]
+  omega
 
 private theorem lsl32 (v : BitVec 32) :
     (setWidth 64 v).rotateRight 32 &&& 18446744069414584320#64 &&& 18446744073709551615#64 =
       v ++ 0#32 := by
-  rw [mask_hi32, mask_all]; apply BitVec.eq_of_getLsbD_eq; intro i hi
+  rw [mask_hi32, mask_all]
+  apply BitVec.eq_of_getLsbD_eq; intro i hi
   simp only [getLsbD_and, getLsbD_rotateRight, getLsbD_shiftLeft, getLsbD_allOnes,
     getLsbD_append, getLsbD_setWidth, getLsbD_zero]
   by_cases h : i < 32
@@ -99,17 +101,20 @@ private theorem full_add32_bits (c x y : BitVec 32) :
         (y + x)) <<< 32 =
     carryWord (decide (2 ^ 32 ≤ x.toNat + y.toNat + if c != 0#32 then 1 else 0))
       (x + y + if c != 0#32 then 1#32 else 0#32) := by
-  rw [cset_ne]; simp only [adds_c, orr_lsl32, carryWord]; exact full_add_parts _ x y
+  simp only [cset_ne, adds_c, orr_lsl32, carryWord]
+  exact full_add_parts _ x y
 
 private theorem eq32_bits (x y : BitVec 32) :
     setWidth 64 (if ¬(AddWithCarry x (~~~y) 1#1).snd.z = 1#1 then 0#32 else 1#32) =
       if x = y then 1#64 else 0#64 := by
-  simp only [cmp_reg_eq]; by_cases h : x = y <;> simp only [h, not_true_eq_false, not_false_eq_true, ite_true, ite_false] <;> rfl
+  simp only [cmp_reg_eq]
+  by_cases h : x = y <;> simp [h]
 
 private theorem verify_bits (x : BitVec 32) :
     setWidth 64 (if (AddWithCarry x 4294967295#32 1#1).snd.z = 1#1 then 0#32 else 1#32) =
       if x = 0#32 then 0#64 else 1#64 := by
-  simp only [cmp_zero]; by_cases h : x = 0#32 <;> simp only [h, ite_true, ite_false] <;> rfl
+  simp only [cmp_zero]
+  by_cases h : x = 0#32 <;> simp [h]
 
 private theorem eq32_eval (x y : BitVec 32) :
     CoreJet.eval .eq32 (ofU32 x, ofU32 y) =
@@ -286,16 +291,25 @@ attribute [-state_simp_rules] read_mem_bytes_of_write_mem_bytes_same Memory.read
 attribute [-memory_rules] read_mem_bytes_of_write_mem_bytes_same
 attribute [local state_simp_rules] read_mem_bytes_write_mem_bytes_self read_bytes_write_bytes_self
 
+structure BlockPre (s : ArmState) : Prop extends
+    Entry text_program entry_r4s_jet_sha_256_block s where
+  rodata_loaded : RodataLoaded s
+  separate : Memory.Region.pairwiseSeparate
+    [(r (.GPR 2) s, 32), (r (.GPR 1) s, 64), (r (.GPR 31) s - 176#64, 176),
+     (text_base, text_size), (rodata_base, rodata_size)]
+  h_out : mem_separate' (r (.GPR 0) s) 32 (r (.GPR 2) s) 32
+  h_frame : mem_separate' (r (.GPR 0) s) 32 (r (.GPR 31) s - 176#64) 176
+
+/-- Split the wrapper's allocation into the link-register save and the compression frame. -/
+private theorem block_stack {a sp : BitVec 64} {n : Nat} (h : mem_separate' a n (sp - 176#64) 176) :
+    mem_separate' a n (sp - 16#64) 16 ∧ mem_separate' a n (sp - 16#64 - 160#64) 160 := by
+  constructor <;> sep_omega h
+
 private abbrev blockReturn := entry_r4s_jet_sha_256_block + 44#64
 
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 100000 in
-private theorem block_prologue (s0 sf : ArmState) (h_s0_pc : r .PC s0 = entry_r4s_jet_sha_256_block)
-    (h_s0_program : s0.program = text_program) (h_s0_err : r .ERR s0 = .None)
-    (h_s0_sp_aligned : CheckSPAlignment s0)
-    (hH : mem_separate' (r (.GPR 0#5) s0) 32 (r (.GPR 2#5) s0) 32)
-    (hHF : mem_separate' (r (.GPR 0#5) s0) 32 (r (.GPR 31#5) s0 - 16#64) 16)
-    (hFO : mem_separate' (r (.GPR 31#5) s0 - 16#64) 16 (r (.GPR 2#5) s0) 32)
+private theorem block_prologue (s0 sf : ArmState) (hp : BlockPre s0)
     (h_run : sf = run 11 s0) :
     r .PC sf = entry_r4s_sha256_compress ∧ r .ERR sf = .None ∧ sf.program = text_program ∧
     CheckSPAlignment sf ∧ r (.GPR 0#5) sf = r (.GPR 2#5) s0 ∧
@@ -306,11 +320,14 @@ private theorem block_prologue (s0 sf : ArmState) (h_s0_pc : r .PC s0 = entry_r4
     (∀ n a, mem_separate' a n (r (.GPR 2#5) s0) 32 →
       mem_separate' a n (r (.GPR 31#5) s0 - 16#64) 16 →
       read_mem_bytes n a sf = read_mem_bytes n a s0) := by
-  simp only [entry_r4s_jet_sha_256_block] at h_s0_pc
+  obtain ⟨⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩, _, sep, hH, hF⟩ := hp
+  simp only [read_pc, read_err, entry_r4s_jet_sha_256_block, BitVec.ofNat_eq_ofNat] at h_s0_pc h_s0_err hH hF
+  have hHF := (block_stack hF).1
+  have hFO : mem_separate' (r (.GPR 31#5) s0 - 16#64) 16 (r (.GPR 2#5) s0) 32 :=
+    (block_stack (sep.get 0 2)).1.symm
   simp only [state_at, Hash256.mk.injEq, BitVec.reduceAdd,
     blockReturn, entry_r4s_jet_sha_256_block, entry_r4s_sha256_compress]
   simp only [sub16] at hHF hFO ⊢
-  have hHa := hH.ha; have hHb := hH.hb
   sym_n 11
   case h_s1_sp_aligned => exact sp_aligned_add h_s0_sp_aligned _ (by decide)
   refine ⟨?regs, ?state, ?saved, ?mem⟩
@@ -319,34 +336,25 @@ private theorem block_prologue (s0 sf : ArmState) (h_s0_pc : r .PC s0 = entry_r4
     intro n a hsep hframe
     mem_simp [rdn_wr_sep_a hsep, rdn_wr_sep_ab hsep, rdn_wr_sep_ab hframe, Nat.le_refl]
   all_goals
-    mem_simp [rdn_wr_sep hH, rdn_wr_sep_b hH, rdn_wr_disj hHb, rdn_wr_disj_a hHb,
+    mem_simp [rdn_wr_sep hH, rdn_wr_sep_b hH, rdn_wr_disj hH.hb, rdn_wr_disj_a hH.hb,
       rdn_wr_sep_b hHF, rdn_wr_sep_ab hHF, rdn_wr_sep_a hFO, rdn_wr_sep_ab hFO,
       read_bytes_write_bytes_self,
-      rd4_wr8_lo hHb, rd4_wr8_lo_a hHb, rd4_wr8_hi hHb, rd4_wr8_hi_a hHb,
-      ldp_lo hHa, ldp_lo_a hHa, ldp_hi hHa, ldp_hi_a hHa, BitVec.reduceAdd]
+      rd4_wr8_lo hH.hb, rd4_wr8_lo_a hH.hb, rd4_wr8_hi hH.hb, rd4_wr8_hi_a hH.hb,
+      ldp_lo hH.ha, ldp_lo_a hH.ha, ldp_hi hH.ha, ldp_hi_a hH.ha, BitVec.reduceAdd]
 
 set_option maxHeartbeats 0 in
-private theorem block_epilogue (s0 sf : ArmState) (lr : BitVec 64) (h_s0_pc : r .PC s0 = blockReturn)
-    (h_s0_program : s0.program = text_program) (h_s0_err : r .ERR s0 = .None)
-    (h_s0_sp_aligned : CheckSPAlignment s0) (hsaved : read_mem_bytes 8 (r (.GPR 31#5) s0) s0 = lr)
+private theorem block_epilogue (s0 sf : ArmState) (lr : BitVec 64) (he : Entry text_program blockReturn s0)
+    (hsaved : read_mem_bytes 8 (r (.GPR 31#5) s0) s0 = lr)
     (h_run : sf = run 3 s0) :
     r .PC sf = lr ∧ r .ERR sf = .None ∧ r (.GPR 0#5) sf = 0#64 ∧
     r (.GPR 31#5) sf = r (.GPR 31#5) s0 + 16#64 ∧ r (.GPR 30#5) sf = lr ∧
     (∀ f, f ∉ [.GPR 0#5, .GPR 30#5, .GPR 31#5, .PC] → r f sf = r f s0) ∧ sf.mem = s0.mem := by
-  simp only [blockReturn, entry_r4s_jet_sha_256_block, BitVec.reduceAdd] at h_s0_pc
+  obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := he
+  simp only [read_pc, read_err, blockReturn, entry_r4s_jet_sha_256_block, BitVec.reduceAdd] at h_s0_pc h_s0_err
   simp only [memory_rules] at hsaved
   sym_n 3
   case h_s2_sp_aligned => exact sp_aligned_add h_s1_sp_aligned 16#64 (by decide)
   simp only [hsaved, true_and]; sym_regs
-
-structure BlockPre (s : ArmState) : Prop extends
-    Entry text_program entry_r4s_jet_sha_256_block s where
-  rodata_loaded : RodataLoaded s
-  separate : Memory.Region.pairwiseSeparate
-    [(r (.GPR 2) s, 32), (r (.GPR 1) s, 64), (r (.GPR 31) s - 176#64, 176),
-     (text_base, text_size), (rodata_base, rodata_size)]
-  h_out : mem_separate' (r (.GPR 0) s) 32 (r (.GPR 2) s) 32
-  h_frame : mem_separate' (r (.GPR 0) s) 32 (r (.GPR 31) s - 176#64) 176
 
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 100000 in
@@ -360,59 +368,51 @@ theorem r4s_jet_sha_256_block_correct (s0 sf : ArmState) (h_pre : BlockPre s0)
       some (ofHash256 (state_at (r (.GPR 2) s0) sf)) ∧
     read_pc sf = r (.GPR 30) s0 ∧ (∀ f, f ∉ hash_clobbers → r f sf = r f s0) ∧
     MEM_UNCHANGED_EXCEPT [(r (.GPR 2) s0, 32), (r (.GPR 31) s0 - 176#64, 176)] (sf, s0) := by
-  have hsplit : run 3600 s0 = run 3 (run 3586 (run 11 s0)) := by rw [← run_plus, ← run_plus]
-  rw [hsplit] at h_run; subst h_run
-  obtain ⟨⟨hpc, hprog, hspa, herr⟩, hrod, hsep, hHO, hHF⟩ := h_pre
-  simp only [BitVec.ofNat_eq_ofNat] at hsep hHO hHF ⊢
-  have hOB : mem_separate' (r (.GPR 2#5) s0) 32 (r (.GPR 1#5) s0) 64 := hsep.get 0 1
-  have hOS : mem_separate' (r (.GPR 2#5) s0) 32 (r (.GPR 31#5) s0 - 176#64) 176 := hsep.get 0 2
-  have hBS : mem_separate' (r (.GPR 1#5) s0) 64 (r (.GPR 31#5) s0 - 176#64) 176 := hsep.get 1 2
-  have hOR : mem_separate' (r (.GPR 2#5) s0) 32 rodata_base rodata_size := hsep.get 0 4
-  have hSt : mem_separate' (r (.GPR 31#5) s0 - 176#64) 176 text_base text_size := hsep.get 2 3
-  have hSr : mem_separate' (r (.GPR 31#5) s0 - 176#64) 176 rodata_base rodata_size := hsep.get 2 4
-  simp only [text_base, text_size, rodata_base, rodata_size] at hOR hSt hSr
-  obtain ⟨h1pc, h1err, h1prog, h1spa, h1x0, h1sp, h1lr, h1regs, h1state, h1saved, h1mem⟩ :=
-    block_prologue s0 (run 11 s0) hpc hprog herr hspa hHO
-      (by mem_omega with [hHF]) (by mem_omega with [hOS]) rfl
+  rw [show 3600 = 11 + 3586 + 3 from rfl, run_plus, run_plus] at h_run
+  subst h_run
+  simp only [BitVec.ofNat_eq_ofNat]
+  obtain ⟨hpc, herr, hprog, hspa, hx0, hsp, hlr, regs, copied, saved, frame⟩ := block_prologue s0 _ h_pre rfl
   generalize run 11 s0 = s1 at *
-  have h1x1 : r (.GPR 1#5) s1 = r (.GPR 1#5) s0 := h1regs _ (by decide)
+  have hx1 : r (.GPR 1#5) s1 = r (.GPR 1#5) s0 := regs _ (by decide)
+  have sep := h_pre.separate
+  simp only [BitVec.ofNat_eq_ofNat] at sep
+  have hOB : mem_separate' (r (.GPR 2#5) s0) 32 (r (.GPR 1#5) s0) 64 := sep.get 0 1
+  have hOS : mem_separate' (r (.GPR 2#5) s0) 32 (r (.GPR 31#5) s0 - 176#64) 176 := sep.get 0 2
+  have hBS : mem_separate' (r (.GPR 1#5) s0) 64 (r (.GPR 31#5) s0 - 176#64) 176 := sep.get 1 2
   have hcpre : CompressPre s1 := by
-    refine ⟨⟨h1pc, h1prog, h1spa, h1err⟩, fun i hi => ?_, ?_⟩
-    · simp only [rodata_size, rodata_base] at hi ⊢
-      rw [h1mem 1 _ (by mem_omega with [hOR]) (by mem_omega with [hSr])]; exact hrod i hi
-    · simp only [BitVec.ofNat_eq_ofNat, h1x0, h1x1, h1sp]
-      apply pairwiseSeparate_five <;> dsimp only
-      all_goals
-        first
-        | exact hOB | exact hOR | exact hsep.get 0 3 | exact hsep.get 1 3
-        | exact hsep.get 1 4 | exact hsep.get 3 4
-        | ((try simp only [text_base, text_size, rodata_base, rodata_size]); mem_omega with [hOS, hBS, hSt, hSr])
+    refine ⟨⟨hpc, hprog, hspa, herr⟩, fun i hi => ?_, ?_⟩
+    · have out := sep.get 4 0
+      have stack := sep.get 4 2
+      simp only [List.getElem_cons_succ, List.getElem_cons_zero, rodata_size, rodata_base] at out stack hi ⊢
+      rw [frame 1 _ (by sep_omega out) (by sep_omega stack)]
+      exact h_pre.rodata_loaded i hi
+    · simp only [BitVec.ofNat_eq_ofNat, hx0, hx1, hsp]
+      exact pairwiseSeparate_five hOB (block_stack hOS).2 (sep.get 0 3) (sep.get 0 4)
+        (block_stack hBS).2 (sep.get 1 3) (sep.get 1 4)
+        (block_stack (sep.get 3 2)).2.symm (block_stack (sep.get 4 2)).2.symm (sep.get 3 4)
   have block : block_at (r (.GPR 1#5) s0) s1 = block_at (r (.GPR 1#5) s0) s0 := by
     rw [block_at_eq, block_at_eq]
-    congr 1 <;> apply hash_at_congr <;> intro i hi <;> apply h1mem <;> sep_omega hOB hBS
-  have hc := compress_machine_code_correct s1 (run 3586 s1) hcpre rfl
+    congr 1 <;> apply hash_at_congr <;> intro i hi <;> apply frame <;> sep_omega hOB hBS
+  have hc := compress_machine_code_correct s1 _ hcpre rfl
   have hcprog := compress_program_preserved s1 hcpre
-  simp only [BitVec.ofNat_eq_ofNat, h1x0, h1x1, h1sp, h1state, block, block_at_eq] at hc
+  simp only [BitVec.ofNat_eq_ofNat, hx0, hx1, hsp, copied, block, block_at_eq] at hc
   obtain ⟨hc_err, hc_state, -, hc_pc, hc_regs, hc_mem⟩ := hc
   generalize run 3586 s1 = s2 at hc_err hc_state hc_pc hc_regs hc_mem hcprog ⊢
-  have h2sp : r (.GPR 31#5) s2 = r (.GPR 31#5) s0 - 16#64 := (hc_regs _ (by decide)).trans h1sp
+  have h2sp : r (.GPR 31#5) s2 = r (.GPR 31#5) s0 - 16#64 := (hc_regs _ (by decide)).trans hsp
   have h2saved : read_mem_bytes 8 (r (.GPR 31#5) s2) s2 = r (.GPR 30#5) s0 := by
-    rw [h2sp, hc_mem _ _ (by apply pairwiseSeparate_three <;> dsimp only <;> mem_omega with [hOS])]
-    exact h1saved
+    rw [h2sp, hc_mem _ _ (by apply pairwiseSeparate_three <;> dsimp only <;> sep_omega hOS)]
+    exact saved
   obtain ⟨hpc3, herr3, hret, hsp3, hlr3, hregs3, hmem3⟩ :=
-    block_epilogue s2 _ _ (hc_pc.trans h1lr) hcprog hc_err
-      (sp_aligned_of_sp (hc_regs _ (by decide)) h1spa) h2saved rfl
+    block_epilogue s2 _ _ ⟨hc_pc.trans hlr, hcprog, sp_aligned_of_sp (hc_regs _ (by decide)) hspa, hc_err⟩ h2saved rfl
   rw [← compress2x32_eq] at hc_state
   rw [h2sp, BitVec.sub_add_cancel] at hsp3
   rw [state_at_of_mem_eq hmem3, hc_state]
   refine ⟨herr3, hret, rfl, by simp only [CoreJet.eval, toHash256_ofHash256], hpc3,
-    by close_saved_regs hash_clobbers [.GPR 30#5, .GPR 31#5] via [hregs3, hc_regs, h1regs], ?_⟩
-  · intro n a hs
-    have ha0 : mem_separate' a n (r (.GPR 2#5) s0) 32 := hs.get 0 1
-    have ha1 : mem_separate' a n (r (.GPR 31#5) s0 - 176#64) 176 := hs.get 0 2
-    rw [read_mem_bytes_of_mem_eq hmem3,
-      hc_mem n a (by apply pairwiseSeparate_three <;> dsimp only <;> mem_omega with [hOS, ha0, ha1]),
-      h1mem n a ha0 (by mem_omega with [ha1])]
+    by close_saved_regs hash_clobbers [.GPR 30#5, .GPR 31#5] via [hregs3, hc_regs, regs], ?_⟩
+  intro n a hs
+  obtain ⟨localSep, childSep⟩ := block_stack (hs.get 0 2)
+  rw [read_mem_bytes_of_mem_eq hmem3, hc_mem n a (pairwiseSeparate_three (hs.get 0 1) childSep (block_stack hOS).2),
+    frame n a (hs.get 0 1) localSep]
 
 /-! ## Non-vacuity -/
 
@@ -430,7 +430,8 @@ specialize_theorem r4s_jet_eq_32_pre_satisfiable := words2_witness jet_eq_32_pro
 specialize_theorem r4s_jet_and_32_pre_satisfiable := words2_witness jet_and_32_program entry_r4s_jet_and_32
 specialize_theorem r4s_jet_or_32_pre_satisfiable := words2_witness jet_or_32_program entry_r4s_jet_or_32
 specialize_theorem r4s_jet_xor_32_pre_satisfiable := words2_witness jet_xor_32_program entry_r4s_jet_xor_32
-specialize_theorem r4s_jet_full_add_32_pre_satisfiable := words_witness jet_full_add_32_program entry_r4s_jet_full_add_32
+specialize_theorem r4s_jet_full_add_32_pre_satisfiable :=
+  words_witness jet_full_add_32_program entry_r4s_jet_full_add_32
 specialize_theorem r4s_jet_ch_32_pre_satisfiable := words_witness jet_ch_32_program entry_r4s_jet_ch_32
 specialize_theorem r4s_jet_maj_32_pre_satisfiable := words_witness jet_maj_32_program entry_r4s_jet_maj_32
 
@@ -448,8 +449,8 @@ theorem r4s_jet_sha_256_block_pre_satisfiable (H L R : Hash256) : ∃ s0 : ArmSt
     args5_witness text_program entry_r4s_jet_sha_256_block 0x30000#64 0x30020#64 0x30060#64
       0#64 0#64 0x50000#64 (by decide) (hashesMem true fun k => [H, L, R].getD k Hash256.zero)
   obtain ⟨hrod, -, s0h, h1, h2, -, -⟩ := hashesMem_spec hmem
-  refine ⟨s0, ⟨he, hrod, ?_, ?_, ?_⟩, by rw [x0]; exact s0h rfl, by rw [x1]; exact h1,
-    by rw [x1]; exact h2⟩
+  refine ⟨s0, ⟨he, hrod, ?_, ?_, ?_⟩, ?inputs⟩
+  case inputs => rw [x0, x1]; exact ⟨s0h rfl, h1, h2⟩
   · simp only [x1, x2, sp]
     simp [Memory.Region.pairwiseSeparate, Memory.Region.separate, mem_separate'.iff_omega,
       text_base, text_size, rodata_base, rodata_size]

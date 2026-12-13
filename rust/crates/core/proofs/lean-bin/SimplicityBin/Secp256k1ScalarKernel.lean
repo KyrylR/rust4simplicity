@@ -150,7 +150,8 @@ private theorem reduction (l h u v : Nat) (x y : Limbs)
   rw [hd, show val CN = C from rfl, Nat.mul_comm (val y)] at hw
   have hx := val_lt x
   have hlt : val (addRow x CN y.a).1 + 2^256 * (addRow x CN y.a).2.toNat < 2 * secpN := by
-    rw [hw]; unfold secpN C; omega
+    rw [hw]
+    unfold secpN C; omega
   have hc : (addRow x CN y.a).2.toNat ≤ 1 := by unfold secpN at hlt; omega
   rw [finish, reduce_val (show val CN + secpN = 2^256 by decide +kernel) _ _ hc hlt, hw,
     fold_mod, h₂, fold_mod, h₁, fold_mod]
@@ -229,12 +230,15 @@ theorem scalar_multiply_correct (s t : ArmState)
   have da : digits 5 cnAddr a.mem = C := (digits_frame fa hs).trans hd
   generalize hb : run 170 a = b at hr
   obtain ⟨eb, sb, src, fb, firstVal⟩ := fold_result kernels.2.1 preps.1 rfl rfl (by decide)
-    ea (spa.symm ▸ leg) (by rw [spa]; exact sep) da (by intro h; have := congrArg Pass.start h; contradiction) hb.symm
+    ea (spa.symm ▸ leg) (spa.symm ▸ sep) da (by
+      intro h
+      have := congrArg Pass.start h
+      contradiction) hb.symm
   rw [spa] at fb firstVal
   have spb := sb.1.trans spa
   generalize hc : run 168 b = c at hr
   obtain ⟨ec, sc, _, fc, secondVal⟩ := fold_result kernels.2.2 preps.2 rfl rfl (by decide)
-    eb (by rw [spb]; exact leg) (by rw [spb]; exact sep) ((digits_frame fb sep).trans da) (fun _ => src) hc.symm
+    eb (spb.symm ▸ leg) (spb.symm ▸ sep) ((digits_frame fb sep).trans da) (fun _ => src) hc.symm
   rw [spb] at fc secondVal
   have spc := sc.1.trans spb
   have oc := (sb.trans sc).2.1.trans oa
@@ -245,20 +249,12 @@ theorem scalar_multiply_correct (s t : ArmState)
     tail c t ec (by rw [spc, oc]; exact hp.dest) hr
   have sv : Saved s c.mem := by
     rw [Saved, fr 16 _ (by sep_omega leg), fr 16 _ (by sep_omega leg)]; exact saved
-  rw [spc, sv.1, extractLsb'_append_lo64] at h22
-  rw [spc, sv.1, extractLsb'_append_hi64] at h21
-  rw [spc, sv.2, extractLsb'_append_lo64] at h20
-  rw [spc, sv.2, extractLsb'_append_hi64] at h19
+  simp only [spc, sv.1, sv.2, extractLsb'_append_lo64, extractLsb'_append_hi64] at h22 h21 h20 h19
   rw [spc, stack, show BitVec.ofNat 64 224 = 224#64 by rfl, BitVec.sub_add_cancel] at sp
   rw [oc] at ft; rw [oc, spc] at loadOut
   refine ⟨⟨err, ret.trans (keep _ (by decide)), pg.trans (ec.program.trans hp.program.symm), ?_⟩,
     ?_, fun n p hout hstack => (ft n p hout).trans ((fr n p (by sep_omega hstack)).trans (fa n p hstack))⟩
-  · intro f hf
-    by_cases h : f ∈ [StateField.GPR 19, .GPR 20, .GPR 21, .GPR 22, .GPR 31]
-    · simp only [List.mem_cons, List.not_mem_nil, or_false] at h
-      rcases h with rfl | rfl | rfl | rfl | rfl <;> assumption
-    have h' : f ∉ scratch := by simp only [scratch, List.mem_append, h, hf, _root_.or_self, not_false_eq_true]
-    exact (rt f h').trans (keep f h')
+  · close_saved_regs volatile [.GPR 19, .GPR 20, .GPR 21, .GPR 22, .GPR 31] via [rt, keep]
   · simp only [low, high, BitVec.add_zero] at firstVal secondVal product
     rw [low, loadOut, scMul, scNorm, ← product]
     have hz := reduction _ _ _ _ _ _ (val_lt _) (val_lt _) (val_lt _) firstVal secondVal

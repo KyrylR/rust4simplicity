@@ -62,7 +62,8 @@ def limbs (x : Hash256) : Limbs := ⟨x.w0, x.w1, x.w2, x.w3, x.w4, x.w5, x.w6, 
 
 private theorem literal {s : ArmState} (h : RodataLoaded s) (o : Nat) (ho : o + 32 ≤ rodata_size) :
     load (rodata_base + BitVec.ofNat 64 o) s.mem = limbs (rodataHash o) := by
-  rw [← rodata_state_at s h o ho]; simp only [state_at, memory_rules]; rfl
+  rw [← rodata_state_at s h o ho]
+  simp only [state_at, memory_rules]; rfl
 
 private theorem loaded {s : ArmState} (h : RodataLoaded s) :
     load cnAddr s.mem = CN ∧ low beta s.mem = secpBeta ∧ low lambda s.mem = secpLambda := by
@@ -104,7 +105,8 @@ theorem r4s_scalar_multiply_correct (s t : ArmState)
     obtain ⟨h0,h1,h2,h3,h4,_⟩ := h
     simp only [digits, BitVec.add_assoc, BitVec.reduceAdd, h0,h1,h2,h3,h4]; rfl
   obtain ⟨⟨ok, ret, pg', keep⟩, hv, fb⟩ := scalar_multiply_correct a b pre
-    (by rw [stackEq, y, localAddr]; sep_omega leg) (by rw [stackEq]; sep_omega hc)
+    (by rw [stackEq, y, localAddr]; sep_omega leg)
+    (by rw [stackEq]; sep_omega hc)
     ((digits_frame fa (locals hc)).trans lit) hb.symm
   have sp' : g 31 b = stack s 112 := (keep _ (by decide)).trans sp
   have dst : g 19 b = g 2 s := (keep _ (by decide)).trans dest
@@ -113,20 +115,16 @@ theorem r4s_scalar_multiply_correct (s t : ArmState)
     (by rw [sp', dst]; exact (locals hp.dest.symm).symm) hr
   rw [stackEq, out] at fb
   have sv : Memory.read_bytes 16 (stack s 112 + 96#64) b.mem = g 19 s ++ g 30 s :=
-    (fb _ _ (by rw [localAddr]; sep_omega leg) (by rw [localAddr]; sep_omega leg)).trans saved
-  rw [sp', sv, extractLsb'_append_lo64] at r30
-  rw [sp', sv, extractLsb'_append_hi64] at r19
+    (fb _ _ (by rw [localAddr]; sep_omega leg)
+      (by rw [localAddr]; sep_omega leg)).trans saved
+  simp only [sp', sv, extractLsb'_append_lo64, extractLsb'_append_hi64] at r30 r19
   rw [sp', stack, show BitVec.ofNat 64 112 = 112#64 from rfl, BitVec.sub_add_cancel] at st
   rw [dst] at ft; rw [dst, sp'] at ht
   change val (load (g 8 a) b.mem) = scMul (val (load (g 0 a) a.mem)) (val (load (g 1 a) a.mem)) at hv
   rw [out, x, y, lx, ly] at hv
   have hrtn : Returns s t := by
-    refine ⟨et, rt.trans r30, pt.trans (pg'.trans pg), fun f h => ?_⟩
-    by_cases h' : f ∈ [StateField.GPR 19, .GPR 30, .GPR 31]
-    · simp only [List.mem_cons, List.not_mem_nil, or_false] at h'
-      rcases h' with rfl | rfl | rfl <;> assumption
-    have hm : f ∉ saves := by simp only [saves, List.mem_append, h', h, _root_.or_self, not_false_eq_true]
-    exact (kt f hm).trans ((keep f h).trans (regs f hm))
+    refine ⟨et, rt.trans r30, pt.trans (pg'.trans pg), ?_⟩
+    close_saved_regs volatile [.GPR 19, .GPR 30, .GPR 31] via [kt, keep, regs]
   have hf : MEM_UNCHANGED_EXCEPT [(g 2 s, 32), (stack s 336, 336)] (t,s) := by
     intro n p h; simp only [memory_rules]
     have hs : mem_separate' p n (stack s 336) 336 := h.get 0 2
@@ -172,18 +170,19 @@ private theorem unary {pc target : A} {n depth steps : Nat} {y : ArmState → A}
   obtain ⟨pc', err, pg, x, y', dest, mem, regs⟩ := ad s a hp.toEntry ha.symm
   have sp : stack a depth = stack s depth := by unfold stack; rw [regs _ (by decide)]
   have pre : WritePre text_program target 2 depth a := by
-    refine ⟨⟨pc', pg.trans hp.program, sp_aligned_of_sp (regs _ (by decide)) hp.sp_aligned, err⟩,
-      by rw [sp, ← g, x]; exact hp.x, by rw [sp, ← g, dest]; exact hp.dest⟩
+    refine ⟨⟨pc', pg.trans hp.program, sp_aligned_of_sp (regs _ (by decide)) hp.sp_aligned, err⟩, ?_, ?_⟩
+    · rw [sp, ← g, x]; exact hp.x
+    · rw [sp, ← g, dest]; exact hp.dest
   have ex : Exclusive a 2 depth := by
-    constructor <;> simp only [← show g 2 a = r (.GPR 2) a from rfl, sp, dest]
+    constructor <;> simp only [sp, dest, x, y', true_implies]
     · exact he.text
     · exact he.textStack
     · exact he.rodata
     · exact he.rodataStack
-    · rw [← g, x]; exact he.x
-    · intro _; rw [← g, y']; exact hy
-  obtain ⟨⟨ok, ret, prog, rt⟩, frame, valOut⟩ :=
-    call a pre ex (by intro i h; rw [read_mem_bytes_of_mem_eq mem]; exact hi i h) hr
+    · exact he.x
+    · exact hy
+  have image : RodataLoaded a := fun i h => (read_mem_bytes_of_mem_eq mem _ _).trans (hi i h)
+  obtain ⟨⟨ok, ret, prog, rt⟩, frame, valOut⟩ := call a pre ex image hr
   change low (g 2 a) t.mem = op (low (g 0 a) a.mem) (low (g 1 a) a.mem) at valOut
   rw [dest, x, y', mem] at valOut
   rw [dest, sp] at frame
@@ -205,9 +204,9 @@ theorem r4s_fe_multiply_beta_correct (s t : ArmState)
     WordResult s t 1 96 (feMulBeta (arg s 0)) (SecpJet.eval .feMultiplyBeta (SecpJet.write (arg s 0))) ∧
     Preserved s t 1 := by
   rw [feMulBeta, ← (loaded hi).2.1]
-  refine unary (pc := entry_r4s_fe_multiply_beta) (target := entry_r4s_fe_multiply) (y := (fun _ => beta))
-    (s := s) (t := t) (n := 4) (depth := 96) (steps := 404) (op := feMul)
-    (jet := SecpJet.eval .feMultiplyBeta (SecpJet.write (arg s 0))) adapters.1 hp he hi (constant he beta (by decide)) ?_ ?_ hr
+  refine unary (steps := 404) (op := feMul) (y := fun _ => beta)
+    (jet := SecpJet.eval .feMultiplyBeta (SecpJet.write (arg s 0))) adapters.1 hp he hi
+    (constant he beta (by decide)) ?_ ?_ hr
   · intro a p ex _ run
     obtain ⟨⟨ret, frame, v, _⟩, _⟩ := Secp256k1Mul.r4s_fe_multiply_correct a t p ex run
     exact ⟨ret, frame, v⟩
@@ -225,9 +224,7 @@ theorem r4s_scalar_square_correct (s t : ArmState)
     (he : Exclusive s 1 336) (hi : RodataLoaded s) (hr : t = run 708 s) :
     WordResult s t 1 336 (scSqr (arg s 0)) (SecpJet.eval .scalarSquare (SecpJet.write (arg s 0))) ∧
     Preserved s t 1 := by
-  refine unary (pc := entry_r4s_scalar_square) (target := entry_r4s_scalar_multiply) (y := (g 0))
-    (s := s) (t := t) (n := 3) (depth := 336) (steps := 705) (op := scMul)
-    (jet := SecpJet.eval .scalarSquare (SecpJet.write (arg s 0))) adapters.2.1 hp he hi ⟨he.x, hp.x⟩ (scalar_call t) ?_ hr
+  refine unary (steps := 705) (op := scMul) adapters.2.1 hp he hi ⟨he.x, hp.x⟩ (scalar_call t) ?_ hr
   simp only [SecpJet.eval, read_arg]; rfl
 
 theorem r4s_scalar_multiply_lambda_correct (s t : ArmState)
@@ -236,10 +233,9 @@ theorem r4s_scalar_multiply_lambda_correct (s t : ArmState)
     WordResult s t 1 336 (scMulLambda (arg s 0)) (SecpJet.eval .scalarMultiplyLambda (SecpJet.write (arg s 0))) ∧
     Preserved s t 1 := by
   rw [scMulLambda, ← (loaded hi).2.2]
-  refine unary (pc := entry_r4s_scalar_multiply_lambda) (target := entry_r4s_scalar_multiply) (y := (fun _ => lambda))
-    (s := s) (t := t) (n := 4) (depth := 336) (steps := 705) (op := scMul)
-    (jet := SecpJet.eval .scalarMultiplyLambda (SecpJet.write (arg s 0))) adapters.2.2 hp he hi (constant he lambda (by decide))
-    (scalar_call t) ?_ hr
+  refine unary (steps := 705) (op := scMul) (y := fun _ => lambda)
+    (jet := SecpJet.eval .scalarMultiplyLambda (SecpJet.write (arg s 0))) adapters.2.2 hp he hi
+    (constant he lambda (by decide)) (scalar_call t) ?_ hr
   simp only [SecpJet.eval, read_arg, scMulLambda, (loaded hi).2.2]
 
 private theorem image {s : ArmState}

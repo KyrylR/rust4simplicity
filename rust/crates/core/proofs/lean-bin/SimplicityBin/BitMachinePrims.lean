@@ -35,39 +35,45 @@ private theorem lsr3 (v : BitVec 32) :
       BitVec.ofNat 64 (v.toNat / 8) := by
   have h : (setWidth 64 v).rotateRight 3 &&& 18446744073709551615#64 &&&
       2305843009213693951#64 = setWidth 64 v >>> 3 := by
-    rw [mask61, mask_all]; apply BitVec.eq_of_getLsbD_eq; intro i hi
+    rw [mask61, mask_all]
+    apply BitVec.eq_of_getLsbD_eq; intro i hi
     simp only [getLsbD_and, getLsbD_rotateRight, getLsbD_ushiftRight, getLsbD_allOnes, getLsbD_setWidth]
     by_cases h : i < 61
     · simp [show i < 64 - 3 % 64 by omega, show 3 + i < 64 by omega, hi]
     · simp [show ¬ i < 64 - 3 % 64 by omega, show ¬ 3 + i < 64 by omega, hi]
-  rw [h]; apply BitVec.eq_of_toNat_eq; have := v.isLt
+  rw [h]
+  apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_ushiftRight, toNat_sw64, BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow]; omega
 
 private theorem lsl0_eq (x : BitVec 64) : setWidth 64 (setWidth 64 x ++ 0#0) = x := by simp
 
 private theorem div8_toNat (v : BitVec 32) : (BitVec.ofNat 64 (v.toNat / 8)).toNat = v.toNat / 8 := by
-  have := v.isLt; simp only [BitVec.toNat_ofNat]; omega
+  exact Nat.mod_eq_of_lt (by omega)
+
+private theorem shamt_eq {v : BitVec 32} {n : Nat} (h : v.toNat = n) (hn : n < 8) :
+    (BitVec.ofInt 6 (v.toInt % 32)).toNat = n := by
+  rw [BitVec.toNat_ofInt, BitVec.toInt_eq_toNat_of_lt (by omega), h]
+  omega
 
 private theorem shamt (p : BitVec 32) :
     (BitVec.ofInt 6 ((7#32 &&& ~~~p).toInt % 32)).toNat = 7 - p.toNat % 8 := by
-  have hp := p.isLt
   have h1 : (7#32 &&& ~~~p).toNat = 7 - p.toNat % 8 := by
     rw [BitVec.toNat_and, BitVec.toNat_not, Nat.and_comm,
       show (7#32).toNat = 2 ^ 3 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]; omega
-  rw [BitVec.toNat_ofInt, BitVec.toInt_eq_toNat_of_lt (by rw [h1]; omega), h1]; omega
+  exact shamt_eq h1 (by omega)
 
 private theorem shamt_lo (p : BitVec 32) :
     (BitVec.ofInt 6 ((p &&& 7#32).toInt % 32)).toNat = p.toNat % 8 := by
-  have hp := p.isLt
   have h1 : (p &&& 7#32).toNat = p.toNat % 8 := by
     rw [BitVec.toNat_and, show (7#32).toNat = 2 ^ 3 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
-  rw [BitVec.toNat_ofInt, BitVec.toInt_eq_toNat_of_lt (by rw [h1]; omega), h1]; omega
+  exact shamt_eq h1 (by omega)
 
 private theorem get_bit_val (byte : BitVec (1 * 8)) (p : BitVec 32) :
     (setWidth 32 byte).ushiftRight (BitVec.ofInt 6 ((7#32 &&& ~~~p).toInt % 32)).toNat &&& 1#32 =
       if byte.getLsbD (7 - p.toNat % 8) then 1#32 else 0#32 := by
   rw [shamt]; have hk : 7 - p.toNat % 8 < 8 := by omega
-  generalize 7 - p.toNat % 8 = k at hk ⊢; apply BitVec.eq_of_getLsbD_eq; intro i hi
+  generalize 7 - p.toNat % 8 = k at hk ⊢
+  apply BitVec.eq_of_getLsbD_eq; intro i hi
   by_cases h0 : i = 0
   · subst h0; cases hb : byte.getLsbD k <;> simp [hb, show k < 32 by omega]
   · cases hb : byte.getLsbD k <;> simp [BitVec.getLsbD_and, BitVec.getLsbD_one, h0]
@@ -91,15 +97,9 @@ private theorem set_bit_byte (old : BitVec (1 * 8)) (p b : BitVec 32) (j : Nat) 
     rcases (show j < 7 - k ∨ j - (7 - k) ≠ 0 by omega) with h2 | h2 <;>
       simp [decide_eq_false (show ¬ 7 = k + j by omega), h2, hj, show j < 32 by omega, show j < 64 by omega]
 
-private theorem sep1 {a b : BitVec 64} (h : a ≠ b) : mem_separate' a 1 b 1 := by
-  have := a.isLt; have := b.isLt; have hne : a.toNat ≠ b.toNat := fun e => h (BitVec.eq_of_toNat_eq e)
-  exact ⟨by unfold mem_legal'; omega, by unfold mem_legal'; omega, by omega⟩
-
-private theorem byte_addr_ne (cells : BitVec 64) {i j : Nat} (hi : i < 2 ^ 64) (hj : j < 2 ^ 64)
-    (h : i ≠ j) : cells + BitVec.ofNat 64 i ≠ cells + BitVec.ofNat 64 j := by
-  intro e; apply h
-  have := congrArg BitVec.toNat ((BitVec.add_right_inj cells).mp e)
-  simpa only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hi, Nat.mod_eq_of_lt hj] using this
+private theorem different_bytes (cells : BitVec 64) {i j : Nat} (hi : i < 2 ^ 64) (hj : j < 2 ^ 64)
+    (h : i ≠ j) : mem_separate' (cells + BitVec.ofNat 64 i) 1 (cells + BitVec.ofNat 64 j) 1 := by
+  sep_omega
 
 private theorem cmn3_hi (v : BitVec 32) :
     ((AddWithCarry v 3#32 0#1).snd.c = 1#1 ∧ (AddWithCarry v 3#32 0#1).snd.z = 0#1) ↔
@@ -123,15 +123,18 @@ set_option maxRecDepth 100000
 
 /-! ## `r4s_get_bit` and `r4s_set_bit` -/
 
-local macro "step_get_bit " pc:ident pg:ident err:ident hr:ident
-    "[" ls:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic|
-  step_range get_bit_program [0x10c08-0x10c40] using $pc $pg $err at $hr
-    [lsr3, cmp_hi, div8_toNat, $ls,*])
+local macro "step_bit " pg:ident entry:ident "[" lo:num "-" hi:num "]" pre:ident err:ident hr:ident
+    bound:term:max : tactic => `(tactic| (
+  obtain ⟨hpc, hprog, _, $err:ident⟩ := $pre
+  simp only [read_pc, read_err, $entry:ident] at hpc $err:ident
+  have hpos := $bound
+  unfold w32 at hpos
+  step_range $pg [$lo-$hi] using hpc hprog $err at $hr [lsr3, cmp_hi, div8_toNat, hpos]))
 
-local macro "step_set_bit " pc:ident pg:ident err:ident hr:ident
-    "[" ls:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic|
-  step_range set_bit_program [0x10d68-0x10db4] using $pc $pg $err at $hr
-    [lsr3, cmp_hi, div8_toNat, $ls,*])
+local macro "cell_value " hr:ident : tactic => `(tactic| (
+  rw (config := { transparency := .default }) [lsl0_eq] at $hr:ident
+  simp (config := {decide := true}) only [setWidth_setWidth_of_le, setWidth_and,
+    BitVec.reduceSetWidth, BitVec.setWidth_eq, get_bit_val] at $hr:ident))
 
 local macro "reg_out_exit " hr:ident err:ident : tactic => `(tactic| (
   all_goals subst $hr:ident
@@ -164,25 +167,27 @@ theorem r4s_get_bit_ok (s0 sf : ArmState) (h_entry : Entry get_bit_program entry
     REGS_UNCHANGED_EXCEPT [.GPR 0#5, .GPR 8#5, .GPR 9#5, .FLAG .N, .FLAG .Z, .FLAG .C,
       .FLAG .V, .PC] (sf, s0) ∧
     MEM_UNCHANGED_EXCEPT [(r (.GPR 3#5) s0, 4)] (sf, s0) := by
-  obtain ⟨hpc, hprog, -, herr⟩ := h_entry
-  simp only [read_pc, read_err, entry_r4s_get_bit] at hpc herr; simp only [w32] at h_pos
-  step_get_bit hpc hprog herr h_run [h_pos]
-  rw (config := { transparency := .default }) [lsl0_eq] at h_run
-  simp (config := {decide := true}) only [setWidth_setWidth_of_le, setWidth_and,
-    BitVec.reduceSetWidth, BitVec.setWidth_eq, get_bit_val] at h_run
+  step_bit get_bit_program entry_r4s_get_bit [0x10c08-0x10c40] h_entry herr h_run h_pos
+  cell_value h_run
+  let pos := (w32 2#5 s0).toNat
   have hout : read_mem_bytes 4 (r (.GPR 3#5) s0) sf =
-      (if cellBit (r (.GPR 0#5) s0) (w32 2#5 s0).toNat s0 then 1#32 else 0#32) := by
-    rw [h_run]; simp only [read_mem_bytes_of_w, read_mem_bytes_write_mem_bytes_self (by decide : 4 ≤ 2 ^ 64), cellBit, w32]; rfl
+      (if cellBit (r (.GPR 0#5) s0) pos s0 then 1#32 else 0#32) := by
+    rw [h_run]
+    simp only [read_mem_bytes_of_w, read_mem_bytes_write_mem_bytes_self (by decide : 4 ≤ 2 ^ 64), cellBit, pos, w32]
+    rfl
   refine ⟨?_, ?_, hout, ?spec, ?branch, ?_, ?regs, ?mem⟩
+  case spec =>
+    intro cs b hcs hb
+    rw [hout, ← Nat.zero_add pos, hcs pos (List.getElem?_eq_some_iff.mp hb).1 b hb]
   case branch =>
-    intro m p q b rest hnext hc; rw [hnext] at hc
-    have hb := hc 0 (by simp) b rfl; rw [Nat.add_zero] at hb; rw [hout, hb]
+    intro m p q b rest hnext hc
+    rw [hnext] at hc
+    have hb := hc 0 (by simp) b rfl
+    rw [Nat.add_zero] at hb
+    rw [hout, hb]
     cases b
     · simpa using BitMachine.branch_false_correct p q m rest hnext
     · simpa using BitMachine.branch_true_correct p q m rest hnext
-  case spec =>
-    intro cs b hcs hb; obtain ⟨hk, -⟩ := List.getElem?_eq_some_iff.mp hb
-    have := hcs _ hk b hb; rw [Nat.zero_add] at this; rw [hout, this]
   reg_out_exit h_run herr
 
 theorem r4s_get_bit_oob (s0 sf : ArmState) (h_entry : Entry get_bit_program entry_r4s_get_bit s0)
@@ -191,11 +196,22 @@ theorem r4s_get_bit_oob (s0 sf : ArmState) (h_entry : Entry get_bit_program entr
     REGS_UNCHANGED_EXCEPT [.GPR 0#5, .GPR 8#5, .GPR 9#5, .FLAG .N, .FLAG .Z, .FLAG .C,
       .FLAG .V, .PC] (sf, s0) ∧
     ∀ n a, read_mem_bytes n a sf = read_mem_bytes n a s0 := by
-  obtain ⟨hpc, hprog, -, herr⟩ := h_entry
-  simp only [read_pc, read_err, entry_r4s_get_bit] at hpc herr
-  have hn : ¬ (setWidth 32 (r (.GPR 2#5) s0)).toNat / 8 < (r (.GPR 1#5) s0).toNat := by
-    simp only [w32] at h_oob; omega
-  step_get_bit hpc hprog herr h_run [hn]; reg_nomem_exit h_run herr
+  step_bit get_bit_program entry_r4s_get_bit [0x10c08-0x10c40] h_entry herr h_run (Nat.not_lt.mpr h_oob)
+  reg_nomem_exit h_run herr
+
+private theorem CellsAt.set {cells : BitVec 64} {pos len : Nat} {bit : Bool} {s sf : ArmState}
+    (update : ∀ q, q / 8 < len → cellBit cells q sf = if q = pos then bit else cellBit cells q s)
+    (cs : List BitMachine.Cell) (hlen : cs.length ≤ 8 * len) (hcs : CellsAt cells 0 cs s) :
+    CellsAt cells 0 (cs.set pos (some bit)) sf := by
+  intro k hk b hb
+  rw [List.length_set] at hk
+  rw [Nat.zero_add, update k (by omega)]
+  by_cases h : k = pos
+  · subst k
+    rw [List.getElem?_set_self hk] at hb
+    simpa only [ite_true, Option.some.injEq] using hb
+  · rw [List.getElem?_set_ne (Ne.symm h)] at hb
+    simpa only [h, ite_false, Nat.zero_add] using hcs k hk b hb
 
 theorem r4s_set_bit_ok (s0 sf : ArmState) (h_entry : Entry set_bit_program entry_r4s_set_bit s0)
     (h_pos : (w32 2#5 s0).toNat / 8 < (r (.GPR 1#5) s0).toNat) (h_run : sf = run 18 s0) :
@@ -215,35 +231,27 @@ theorem r4s_set_bit_ok (s0 sf : ArmState) (h_entry : Entry set_bit_program entry
     REGS_UNCHANGED_EXCEPT [.GPR 0#5, .GPR 8#5, .GPR 9#5, .GPR 10#5, .GPR 11#5, .GPR 12#5,
       .GPR 13#5, .FLAG .N, .FLAG .Z, .FLAG .C, .FLAG .V, .PC] (sf, s0) ∧
     MEM_UNCHANGED_EXCEPT [(r (.GPR 0#5) s0 + BitVec.ofNat 64 ((w32 2#5 s0).toNat / 8), 1)] (sf, s0) := by
-  obtain ⟨hpc, hprog, -, herr⟩ := h_entry
-  simp only [read_pc, read_err, entry_r4s_set_bit] at hpc herr; simp only [w32] at h_pos ⊢
-  step_set_bit hpc hprog herr h_run [h_pos]
-  rw (config := { transparency := .default }) [lsl0_eq] at h_run
-  simp (config := {decide := true}) only [setWidth_setWidth_of_le, setWidth_and,
-    BitVec.reduceSetWidth, BitVec.setWidth_eq] at h_run
-  have hl := (r (.GPR 1#5) s0).isLt
-  have hcell : ∀ q, q / 8 < (r (.GPR 1#5) s0).toNat →
-      cellBit (r (.GPR 0#5) s0) q sf =
-        if q = (setWidth 32 (r (.GPR 2#5) s0)).toNat then (setWidth 32 (r (.GPR 3#5) s0)).getLsbD 0
-        else cellBit (r (.GPR 0#5) s0) q s0 := by
-    intro q hq; rw [h_run]; simp only [cellBit, read_mem_bytes_of_w]
-    by_cases hb : q / 8 = (setWidth 32 (r (.GPR 2#5) s0)).toNat / 8
-    · rw [hb, read_mem_bytes_write_mem_bytes_self (by decide : 1 ≤ 2 ^ 64), set_bit_byte _ _ _ _ (by omega)]
-      by_cases hqp : q = (setWidth 32 (r (.GPR 2#5) s0)).toNat
-      · subst hqp; simp
-      · rw [ite_eq_right (show 7 - q % 8 ≠ 7 - (setWidth 32 (r (.GPR 2#5) s0)).toNat % 8 by omega),
-          ite_eq_right hqp]
-    · have hne := byte_addr_ne (r (.GPR 0#5) s0) (by omega) (by omega) hb
-      rw [rd_wr_sep (sep1 hne), ite_eq_right (fun e => hb (by rw [e]))]; simp only [read_mem_bytes_of_w]
-  refine ⟨?_, ?_, hcell, ?spec, ?write, ?_, ?regs, ?mem⟩
-  case write => intro ctx; rw [hcell _ h_pos, ite_eq_left rfl]; exact BitMachine.write_correct _ ctx
-  case spec =>
-    intro cs hlen hcs k hk b hb; rw [Nat.zero_add]; rw [List.length_set] at hk; rw [hcell k (by omega)]
-    by_cases hkp : k = (setWidth 32 (r (.GPR 2#5) s0)).toNat
-    · subst hkp; rw [List.getElem?_set_self hk] at hb; simp only [Option.some.injEq] at hb
-      rw [ite_eq_left rfl]; exact hb
-    · rw [List.getElem?_set_ne (Ne.symm hkp)] at hb; rw [ite_eq_right hkp]
-      simpa only [Nat.zero_add] using hcs k hk b hb
+  step_bit set_bit_program entry_r4s_set_bit [0x10d68-0x10db4] h_entry herr h_run h_pos
+  cell_value h_run
+  let pos := (w32 2#5 s0).toNat
+  let cells := r (.GPR 0#5) s0
+  have update (q : Nat) (hq : q / 8 < (r (.GPR 1#5) s0).toNat) :
+      cellBit cells q sf = if q = pos then (w32 3#5 s0).getLsbD 0 else cellBit cells q s0 := by
+    rw [h_run]
+    simp only [cellBit, read_mem_bytes_of_w]
+    by_cases same : q / 8 = pos / 8
+    · rw [same, read_mem_bytes_write_mem_bytes_self (by decide : 1 ≤ 2 ^ 64), set_bit_byte _ _ _ _ (by omega)]
+      have index : (7 - q % 8 = 7 - pos % 8) ↔ q = pos := by omega
+      simp only [pos, w32] at index ⊢
+      simp only [index]
+      rfl
+    · rw [rd_wr_sep (different_bytes cells (by omega) (by omega) same), ite_eq_right (by omega)]
+      simp only [read_mem_bytes_of_w]
+  refine ⟨?_, ?_, update, CellsAt.set update, ?write, ?_, ?regs, ?mem⟩
+  case write =>
+    intro ctx
+    rw [update _ h_pos, ite_eq_left rfl]
+    exact BitMachine.write_correct _ ctx
   reg_out_exit h_run herr
 
 theorem r4s_set_bit_oob (s0 sf : ArmState) (h_entry : Entry set_bit_program entry_r4s_set_bit s0)
@@ -252,11 +260,8 @@ theorem r4s_set_bit_oob (s0 sf : ArmState) (h_entry : Entry set_bit_program entr
     REGS_UNCHANGED_EXCEPT [.GPR 0#5, .GPR 8#5, .GPR 9#5, .FLAG .N, .FLAG .Z, .FLAG .C,
       .FLAG .V, .PC] (sf, s0) ∧
     ∀ n a, read_mem_bytes n a sf = read_mem_bytes n a s0 := by
-  obtain ⟨hpc, hprog, -, herr⟩ := h_entry
-  simp only [read_pc, read_err, entry_r4s_set_bit] at hpc herr
-  have hn : ¬ (setWidth 32 (r (.GPR 2#5) s0)).toNat / 8 < (r (.GPR 1#5) s0).toNat := by
-    simp only [w32] at h_oob; omega
-  step_set_bit hpc hprog herr h_run [hn]; reg_nomem_exit h_run herr
+  step_bit set_bit_program entry_r4s_set_bit [0x10d68-0x10db4] h_entry herr h_run (Nat.not_lt.mpr h_oob)
+  reg_nomem_exit h_run herr
 
 /-! ## `r4s_is_consensus_cost_valid` and `r4s_total_frames` -/
 
@@ -309,7 +314,8 @@ theorem r4s_total_frames_ok (s0 sf : ArmState)
     REGS_UNCHANGED_EXCEPT [.GPR 0#5, .GPR 8#5, .FLAG .N, .FLAG .Z, .FLAG .C, .FLAG .V, .PC] (sf, s0) ∧
     MEM_UNCHANGED_EXCEPT [(r (.GPR 1#5) s0, 4)] (sf, s0) := by
   obtain ⟨hpc, hprog, -, herr⟩ := h_entry
-  simp only [read_pc, read_err, entry_r4s_total_frames] at hpc herr; simp only [extraFramesAt] at h_ok ⊢
+  simp only [read_pc, read_err, entry_r4s_total_frames] at hpc herr
+  simp only [extraFramesAt] at h_ok ⊢
   have hn : ¬ 4294967293 < (read_mem_bytes 4 (r (.GPR 0#5) s0 + 4#64) s0).toNat := by omega
   step_frames hpc hprog herr h_run [hn]
   have hout : (read_mem_bytes 4 (r (.GPR 1#5) s0) sf).toNat =
@@ -372,13 +378,14 @@ private theorem pack_ok (T S : BitVec 32) :
   simp only [BitVec.reduceAnd, BitVec.and_zero, BitVec.zero_or, BitVec.or_zero]
 
 private theorem pack_ok_tag (v : BitVec 32) : setWidth 1 (setWidth 64 v <<< 32) = 0#1 := by
-  apply BitVec.eq_of_getLsbD_eq; intro i hi; have : i = 0 := by omega
-  subst this; simp
+  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  simp [show i = 0 by omega]
 
 private theorem pack_ok_val (v : BitVec 32) :
     setWidth 32 ((setWidth 64 v <<< 32).rotateRight 32 &&& 18446744073709551615#64 &&&
       4294967295#64) = v := by
-  rw [mask_all, mask_lo32]; apply BitVec.eq_of_getLsbD_eq; intro i hi
+  rw [mask_all, mask_lo32]
+  apply BitVec.eq_of_getLsbD_eq; intro i hi
   simp only [getLsbD_setWidth, getLsbD_and, getLsbD_rotateRight, getLsbD_shiftLeft,
     getLsbD_ushiftRight, getLsbD_allOnes, Nat.reduceMod, Nat.reduceSub,
     show ¬ 32 + i < 32 by omega, show 32 + i < 64 by omega, show 32 + i - 32 = i by omega,
@@ -391,11 +398,12 @@ private theorem pack_err (T : BitVec 32) (c : BitVec 64) :
   rw [BitVec.and_assoc, BitVec.and_assoc]; simp only [BitVec.reduceAnd, BitVec.and_zero, BitVec.zero_or]
 
 private theorem ovf_low (T : BitVec 32) : setWidth 32 (setWidth 64 T <<< 32 ||| 1537#64) = 1537#32 := by
-  apply BitVec.eq_of_getLsbD_eq; intro i hi; simp [hi]
+  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  simp [hi]
 
 private theorem ovf_tag (T : BitVec 32) : setWidth 1 (setWidth 64 T <<< 32 ||| 1537#64) = 1#1 := by
-  apply BitVec.eq_of_getLsbD_eq; intro i hi; have : i = 0 := by omega
-  subst this; simp
+  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  simp [show i = 0 by omega]
 
 private theorem ovf_code (T : BitVec 32) :
     setWidth 64 ((setWidth 32 (setWidth 64 T <<< 32 ||| 1537#64)).rotateRight 8) &&&
@@ -440,29 +448,27 @@ private theorem carries (x y z : BitVec 32) {a b : Nat} (hx : x.toNat = a) (hy :
     (¬ 2 ^ 32 ≤ a + b → (2 ^ 32 ≤ z.toNat + (y + x).toNat ↔ 2 ^ 32 ≤ a + b + z.toNat)) := by
   rw [BitVec.toNat_add]; omega
 
+private theorem typed_fields {tys : BitVec 64} {len i : Nat} {s : ArmState} {A : Ty}
+    (h : TyAt tys len s i A) :
+    i < len ∧ ¬ 2 < (tyTag tys i s).toNat ∧ (tyWidth tys i s).toNat = A.bitSize :=
+  ⟨h.lt, Nat.not_lt.mpr h.tag_le, by rw [h.width, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h.bitSize_lt]⟩
+
 local macro "step_typed " s:ident pre:ident len:ident src:ident tgt:ident hr:ident
     "with" ha:ident hb:ident carry:ident "[" ls:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic| (
   have h_arena := ($pre).arena $len
   have h_node := ($pre).node
   have h_bounds := ($pre).bounds
   rw [sub16] at h_arena h_node h_bounds
-  have hlA := ($src).lt; have hlB := ($tgt).lt; have htA := ($src).tag_le; have htB := ($tgt).tag_le
-  have hwA := ($src).width; have hwB := ($tgt).width; have hbA := ($src).bitSize_lt; have hbB := ($tgt).bitSize_lt
-  generalize hS : nodeSrc (r (.GPR 3#5) $s) $s = sv at hlA htA hwA
-  generalize hT : nodeTgt (r (.GPR 3#5) $s) $s = tv at hlB htB hwB
-  simp only [nodeSrc, nodeTgt, tyTag, tyWidth, entryAddr] at hS hT htA htB hwA hwB
-  have hlen : ¬ (r (.GPR 1#5) $s).toNat < (r (.GPR 2#5) $s).toNat := by omega
-  have htA' := Nat.not_lt.mpr htA; have htB' := Nat.not_lt.mpr htB
-  have sS := sub_sep h_node 12 4 (by decide); have sT := sub_sep h_node 16 4 (by decide)
-  have sE := sub_sep0 h_bounds 4 (by decide)
-  have sAt := entry_sep h_arena hlA; have sBt := entry_sep h_arena hlB
-  have sAw := field_sep h_arena hlA 12 (by decide); have sBw := field_sep h_arena hlB 12 (by decide)
-  have $ha:ident := congrArg BitVec.toNat hwA; have $hb:ident := congrArg BitVec.toNat hwB
-  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hbA] at $ha:ident
-  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hbB] at $hb:ident
+  obtain ⟨hlA, htA, $ha:ident⟩ := typed_fields $src
+  obtain ⟨hlB, htB, $hb:ident⟩ := typed_fields $tgt
+  generalize hS : nodeSrc (r (.GPR 3#5) $s) $s = sv at hlA htA $ha:ident
+  generalize hT : nodeTgt (r (.GPR 3#5) $s) $s = tv at hlB htB $hb:ident
+  simp only [nodeSrc, nodeTgt, tyTag, tyWidth, entryAddr] at hS hT htA htB $ha:ident $hb:ident
   have $carry:ident := carries _ _ (read_mem_bytes 4 (r (.GPR 4#5) $s) $s) $ha $hb
-  step_cells $pre $hr [rd_wr_sep sS, rd_wr_sep sT, rd_wr_sep sE, rd_wr_sep sAt, rd_wr_sep sBt,
-    rd_wr_sep sAw, rd_wr_sep sBw, hlen, hS, hT, hlA, hlB, htA', htB', $ls,*]))
+  step_cells $pre $hr [Nat.not_lt.mpr $len, hS, hT, hlA, hlB, htA, htB,
+    rd_wr_sep (sub_sep h_node 12 4 (by decide)), rd_wr_sep (sub_sep h_node 16 4 (by decide)),
+    rd_wr_sep (sub_sep0 h_bounds 4 (by decide)), rd_wr_sep (entry_sep h_arena hlA), rd_wr_sep (entry_sep h_arena hlB),
+    rd_wr_sep (field_sep h_arena hlA 12 (by decide)), rd_wr_sep (field_sep h_arena hlB 12 (by decide)), $ls,*]))
 
 theorem r4s_total_cells_ok (s0 sf : ArmState) (A B : Ty) (h_pre : TotalCellsPre s0)
     (h_len : (r (.GPR 2#5) s0).toNat ≤ (r (.GPR 1#5) s0).toNat)
@@ -485,10 +491,11 @@ theorem r4s_total_cells_ok (s0 sf : ArmState) (A B : Ty) (h_pre : TotalCellsPre 
       A.bitSize + B.bitSize + (read_mem_bytes 4 (r (.GPR 4#5) s0) s0).toNat := by
     rw [h_run]; simp (config := {decide := true}) only [state_simp_rules, pack_ok_val]
     rw [BitVec.toNat_add, BitVec.toNat_add, hA', hB']; omega
-  refine ⟨by subst h_run; stack_post h_pre, by subst h_run; simp (config := {decide := true}) only [state_simp_rules],
+  subst h_run
+  refine ⟨by stack_post h_pre, by simp (config := {decide := true}) only [state_simp_rules],
     hval, fun t ht => by rw [hval, ht, totalCells], ?mem⟩
   case mem =>
-    subst h_run; intro n a hsep
+    intro n a hsep
     have h1 : mem_separate' a n (r (.GPR 5#5) s0) 4 := hsep.get 0 1
     have h2 : mem_separate' a n (r (.GPR 31#5) s0 - 16#64) 16 := hsep.get 0 2
     rw [sub16] at h2; simp only [read_mem_bytes_of_w, rd_wr_sep h1, rd_wr_sep h2]
@@ -553,9 +560,11 @@ theorem r4s_total_cells_invalid_type (s0 sf : ArmState) (steps : Nat) (h_pre : T
   have htagS := Nat.not_lt.mpr htag
   rcases hrest with ⟨rfl, houtT⟩ | ⟨rfl, hinT, hbad⟩
   · have hbad := Nat.not_lt.mpr houtT
-    step_cells h_pre h_run [rd_wr_sep sS, rd_wr_sep sAt, rd_wr_sep sT, hlen, hS, hT, hinS, htagS, hbad]; cells_err_exit s0 h_pre h_run
+    step_cells h_pre h_run [rd_wr_sep sS, rd_wr_sep sAt, rd_wr_sep sT, hlen, hS, hT, hinS, htagS, hbad]
+    cells_err_exit s0 h_pre h_run
   · have sBt := entry_sep h_arena hinT
-    step_cells h_pre h_run [rd_wr_sep sS, rd_wr_sep sAt, rd_wr_sep sT, rd_wr_sep sBt, hlen, hS, hT, hinS, htagS, hinT, hbad]
+    step_cells h_pre h_run [rd_wr_sep sS, rd_wr_sep sAt, rd_wr_sep sT, rd_wr_sep sBt,
+      hlen, hS, hT, hinS, htagS, hinT, hbad]
     cells_err_exit s0 h_pre h_run
 
 end
@@ -625,12 +634,14 @@ private theorem frames_witness (extra : BitVec 32) :
 theorem r4s_total_frames_pre_satisfiable (extra : BitVec 32) (h : extra.toNat ≤ 4294967293) :
     ∃ s, Entry total_frames_program entry_r4s_total_frames s ∧
       extraFramesAt (r (.GPR 0#5) s) s = extra ∧ (extraFramesAt (r (.GPR 0#5) s) s).toNat ≤ 4294967293 := by
-  obtain ⟨s, he, hv⟩ := frames_witness extra; exact ⟨s, he, hv, by rw [hv]; exact h⟩
+  obtain ⟨s, he, hv⟩ := frames_witness extra
+  exact ⟨s, he, hv, hv.symm ▸ h⟩
 
 theorem r4s_total_frames_overflow_pre_satisfiable (extra : BitVec 32) (h : 4294967293 < extra.toNat) :
     ∃ s, Entry total_frames_program entry_r4s_total_frames s ∧
       extraFramesAt (r (.GPR 0#5) s) s = extra ∧ 4294967293 < (extraFramesAt (r (.GPR 0#5) s) s).toNat := by
-  obtain ⟨s, he, hv⟩ := frames_witness extra; exact ⟨s, he, hv, by rw [hv]; exact h⟩
+  obtain ⟨s, he, hv⟩ := frames_witness extra
+  exact ⟨s, he, hv, hv.symm ▸ h⟩
 
 def totalsMem (E : List (Nat × Nat × Nat × Nat)) (src tgt extra : BitVec 32) : Memory :=
   Memory.write_bytes 4 0x200000000#64 extra <|
@@ -647,25 +658,20 @@ private theorem totals_witness (E : List (Nat × Nat × Nat × Nat)) (capacity l
       0x180000000#64 0x200000000#64 0x200000010#64 0x300000000#64 (by decide)
       (totalsMem E src tgt extra)
   simp only [BitVec.ofNat_eq_ofNat] at x0 x1 x2 x3 x4 x5 sp
-  have hsep_low : ∀ a : BitVec 64, a.toNat < 6442450944 - 4 →
-      ∀ b : BitVec 64, 6442450944 ≤ b.toNat → b.toNat + 4 ≤ 2 ^ 64 → mem_separate' a 4 b 4 :=
-    fun a ha b hb hc => by rw [mem_separate'.iff_omega]; omega
-  refine ⟨s, fun a ha => by
-      rw [hm, totalsMem,
-        Memory.read_bytes_write_bytes_eq_read_bytes_of_mem_separate' (hsep_low a ha _ (by decide) (by decide)),
-        Memory.read_bytes_write_bytes_eq_read_bytes_of_mem_separate' (hsep_low a ha _ (by decide) (by decide)),
-        Memory.read_bytes_write_bytes_eq_read_bytes_of_mem_separate' (hsep_low a ha _ (by decide) (by decide))],
-    ⟨he, ?_, ?_, ?_, ?_⟩, x0, x1, x2, ?_, ?_, ?_⟩
-  · intro hcap; rw [x1, x2] at hcap; have := hl hcap; simp only [x0, x2, sp]; sep_omega
+  refine ⟨s, ?_, ⟨he, ?_, ?_, ?_, ?_⟩, x0, x1, x2, ?_, ?_, ?_⟩
+  · intro a ha
+    rw [hm, totalsMem]
+    repeat rw [Memory.read_bytes_write_bytes_eq_read_bytes_of_mem_separate' (by sep_omega)]
+  · intro hcap
+    rw [x1, x2] at hcap
+    have := hl hcap
+    simp only [x0, x2, sp]; sep_omega
   · simp only [x3, sp, mem_separate'.iff_omega]; decide
   · simp only [x4, sp, mem_separate'.iff_omega]; decide
   · simp only [x5, sp, mem_separate'.iff_omega]; decide
   all_goals
-    simp only [nodeSrc, nodeTgt, extraCellsAt, x3, x4, hm, totalsMem, BitVec.reduceAdd,
-      read_bytes_write_bytes_self (by decide : 4 ≤ 2 ^ 64),
-      Memory.read_bytes_write_bytes_eq_read_bytes_of_mem_separate' (by decide +kernel : mem_separate' 0x18000000c#64 4 0x200000000#64 4),
-      Memory.read_bytes_write_bytes_eq_read_bytes_of_mem_separate' (by decide +kernel : mem_separate' 0x180000010#64 4 0x200000000#64 4),
-      Memory.read_bytes_write_bytes_eq_read_bytes_of_mem_separate' (by decide +kernel : mem_separate' 0x18000000c#64 4 0x180000010#64 4)]
+    simp (disch := decide +kernel) only [nodeSrc, nodeTgt, extraCellsAt, x3, x4, hm, totalsMem,
+      BitVec.reduceAdd, read_bytes_write_bytes_self, Memory.read_bytes_write_bytes_eq_read_bytes_of_mem_separate']
 
 structure TypedTotals (A B : Ty) (extra : BitVec 32) (s : ArmState) : Prop extends
     TotalCellsPre s where
@@ -693,11 +699,15 @@ private theorem totals_arena (A B : Ty) (extra : BitVec 32) (hA : A.bitSize < 2 
   have hl : E.length = nodes A + nodes B := by simp only [E, List.length_append, arena_length]
   have ha : 0 < nodes A := by cases A <;> simp [nodes]
   have hb : 0 < nodes B := by cases B <;> simp [nodes]
-  refine typed_totals_witness A B extra E (by omega) (0 + nodes A - 1) (nodes A + nodes B - 1) (by omega) (by omega)
-    (fun s hm => ⟨arena_tyAt E (by omega) s hm A 0 (by omega) hA
-        (fun k hk => by rw [Nat.zero_add]; exact getD_app_l _ (by rw [arena_length]; exact hk)),
-      arena_tyAt E (by omega) s hm B (nodes A) (by omega) hB
-        (fun k _ => by unfold E; rw [getD_app_r _ (by rw [arena_length]; omega), arena_length, Nat.add_sub_cancel_left])⟩)
+  refine typed_totals_witness A B extra E (by omega) (0 + nodes A - 1) (nodes A + nodes B - 1)
+    (by omega) (by omega) fun s hm => ⟨arena_tyAt E (by omega) s hm A 0 (by omega) hA ?_,
+      arena_tyAt E (by omega) s hm B (nodes A) (by omega) hB ?_⟩
+  · intro k hk
+    rw [Nat.zero_add]
+    exact getD_app_l _ (by rw [arena_length]; exact hk)
+  · intro k _
+    unfold E
+    rw [getD_app_r _ (by rw [arena_length]; omega), arena_length, Nat.add_sub_cancel_left]
 
 theorem r4s_total_cells_pre_satisfiable (A B : Ty) (extra : BitVec 32)
     (hn : nodes A + nodes B < 2 ^ 28) (fit : A.bitSize + B.bitSize + extra.toNat < 2 ^ 32) :
@@ -711,7 +721,8 @@ theorem r4s_total_cells_overflow_pre_satisfiable (A B : Ty) (extra : BitVec 32)
     (ovf : 2 ^ 32 ≤ A.bitSize + B.bitSize + extra.toNat) :
     ∃ s, TypedTotals A B extra s ∧
       2 ^ 32 ≤ A.bitSize + B.bitSize + (extraCellsAt (r (.GPR 4#5) s) s).toNat := by
-  obtain ⟨s, h⟩ := totals_arena A B extra hA hB hn; exact ⟨s, h, by rw [h.bounds_value]; exact ovf⟩
+  obtain ⟨s, h⟩ := totals_arena A B extra hA hB hn
+  exact ⟨s, h, by rw [h.bounds_value]; exact ovf⟩
 
 theorem r4s_total_cells_oob_pre_satisfiable (capacity len : BitVec 64) (ho : capacity.toNat < len.toNat) :
     ∃ s, TotalCellsPre s ∧ r (.GPR 1#5) s = capacity ∧ r (.GPR 2#5) s = len ∧
@@ -730,7 +741,7 @@ private theorem wordArena_tyAt (s : ArmState)
   have hl : wordArena.length = 33 := List.length_ofFn
   have hu : TyAt 0x30000#64 wordArena.length s 0 .unit := by
     obtain ⟨ht, -, -, hw⟩ := arenaMem_field wordArena (by omega) 0 (by omega) hm
-    exact ⟨by omega, by rw [ht]; rfl, by rw [hw]; rfl⟩
+    exact ⟨by omega, ht, hw⟩
   induction n with
   | zero =>
     obtain ⟨ht, hL, hR, hw⟩ := arenaMem_field wordArena (by omega) 1 (by omega) hm
@@ -739,7 +750,8 @@ private theorem wordArena_tyAt (s : ArmState)
   | succ n ih =>
     obtain ⟨ht, hL, hR, hw⟩ := arenaMem_field wordArena (by omega) (n + 1 + 1) (by omega) hm
     have hE : wordArena.getD (n + 1 + 1) (0, 0, 0, 0) = (2, n + 1, n + 1, 2 ^ (n + 1)) := by
-      unfold wordArena; rw [List.getD_eq_getElem?_getD, List.getElem?_ofFn, dite_eq_left (by omega)]; simp
+      unfold wordArena
+      rw [List.getD_eq_getElem?_getD, List.getElem?_ofFn, dite_eq_left (by omega)]; simp
     have hpow : (Ty.prod (Ty.word n) (Ty.word n)).bitSize = 2 ^ (n + 1) := Ty.word_bitSize (n + 1)
     have hidx : (BitVec.ofNat 32 (n + 1)).toNat = n + 1 := by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
     simp only [hE, field] at ht hL hR hw
@@ -769,7 +781,7 @@ theorem r4s_total_cells_invalid_type_pre_satisfiable (target : Bool) (idx tag : 
   have hbad : tyTag 0x30000#64 1 s = tag := by
     rw [(arenaMem_field E (by simp [E]) 1 (by simp [E]) hm).1]
     change BitVec.ofNat 32 tag.toNat = tag; rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
-  refine ⟨_, hp, by rw [h1, h2]; decide, hs, htgt, by rw [h0]; exact hbad, ?_⟩
+  refine ⟨_, hp, by rw [h1, h2]; decide, hs, htgt, h0.symm ▸ hbad, ?_⟩
   simp only [InvalidType, h0, h2, hs, htgt, show (2#64).toNat = 2 from rfl]
   cases target <;> by_cases hx : idx.toNat < 2
   all_goals

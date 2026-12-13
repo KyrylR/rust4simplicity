@@ -40,7 +40,8 @@ theorem extr_self_eq_rotateRight (x : BitVec 32) (n : Nat) (h : n < 32) :
     Nat.mod_eq_of_lt h, hi, decide_true, Bool.true_and]
   by_cases h1 : n + i < 32
   · simp [h1, show i < 32 - n by omega]
-  · simp only [h1, show ¬ i < 32 - n by omega, ite_false]; congr 1; omega
+  · simp only [h1, show ¬ i < 32 - n by omega, ite_false]
+    congr 1; omega
 
 theorem bsig0_32 (a : BitVec 32) :
     extractLsb' 2 32 (a ++ a) ^^^ a.rotateRight 13 ^^^ a.rotateRight 22 = SHA256.bsig0 a := by

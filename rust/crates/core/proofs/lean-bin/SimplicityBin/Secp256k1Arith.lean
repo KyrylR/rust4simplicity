@@ -21,9 +21,8 @@ def val (x : Limbs) : Nat :=
   x.e.toNat * 2^128 + x.f.toNat * 2^160 + x.g.toNat * 2^192 + x.h.toNat * 2^224
 
 theorem val_lt (x : Limbs) : val x < 2^256 := by
-  have := x.a.isLt; have := x.b.isLt; have := x.c.isLt; have := x.d.isLt
-  have := x.e.isLt; have := x.f.isLt; have := x.g.isLt; have := x.h.isLt
-  unfold val; omega
+  unfold val
+  omega
 
 def P : Limbs := ⟨0xfffffc2f, 0xfffffffe, -1, -1, -1, -1, -1, -1⟩
 def N : Limbs := ⟨0xd0364141, 0xbfd25e8c, 0xaf48a03b, 0xbaaedce6, 0xfffffffe, -1, -1, -1⟩
@@ -48,9 +47,9 @@ private theorem column (s x d : BitVec 32) (t : BitVec 64) (ht : t.toNat ≤ d.t
     let z := setWidth 64 s + t + setWidth 64 d * setWidth 64 x
     (z >>> 32).toNat ≤ d.toNat ∧
     (setWidth 32 z).toNat + 2^32 * (z >>> 32).toNat = s.toNat + t.toNat + d.toNat * x.toNat := by
-  have := s.isLt; have hx := x.isLt; have hd := d.isLt
-  have hm := Nat.mul_le_mul (show d.toNat ≤ 2^32 - 1 by omega) (show x.toNat ≤ 2^32 - 1 by omega)
-  have hxmul := Nat.mul_le_mul_left d.toNat (show x.toNat ≤ 2^32 - 1 by omega)
+  have bound : x.toNat ≤ 2^32 - 1 := by omega
+  have hm := Nat.mul_le_mul (show d.toNat ≤ 2^32 - 1 by omega) bound
+  have hxmul := Nat.mul_le_mul_left d.toNat bound
   simp only [toNat_setWidth, toNat_add, toNat_mul, toNat_ushiftRight, Nat.shiftRight_eq_div_pow,
     Nat.mod_eq_of_lt (show x.toNat < 2^64 by omega), Nat.mod_eq_of_lt (show d.toNat < 2^64 by omega)]
   omega
@@ -64,7 +63,8 @@ theorem addRow_val (x y : Limbs) (k : BitVec 32) :
   have hd := column x.d y.d k _ hc.1; have he := column x.e y.e k _ hd.1
   have hf := column x.f y.f k _ he.1; have hg := column x.g y.g k _ hf.1
   have hh := column x.h y.h k _ hg.1
-  refine ⟨hh.1, ?_⟩; simp only [val, addRow, Nat.mul_add, ← Nat.mul_assoc]; omega
+  refine ⟨hh.1, ?_⟩
+  simp only [val, addRow, Nat.mul_add, ← Nat.mul_assoc]; omega
 
 def plus (x y : Limbs) := addRow x y 1#32
 
@@ -101,23 +101,26 @@ private theorem bit_cases (t : BitVec 64) (ht : t.toNat ≤ 1) : t = 0#64 ∨ t 
 theorem reduce_val {c : Limbs} {m : Nat} (hc : val c + m = 2^256) (x : Limbs)
     (t : BitVec 64) (ht : t.toNat ≤ 1) (hx : val x + 2^256 * t.toNat < 2 * m) :
     val (reduce c x t) = (val x + 2^256 * t.toNat) % m := by
-  obtain ⟨hb, hs⟩ := plus_val x c; have hl := val_lt (plus x c).1; simp only [reduce]
-  generalize (plus x c).1 = z at hs hl ⊢; generalize (plus x c).2 = k at hb hs ⊢
+  obtain ⟨hb, hs⟩ := plus_val x c
+  have hl := val_lt (plus x c).1
+  unfold reduce
+  generalize plus x c = pair at hb hs hl ⊢
+  obtain ⟨z, k⟩ := pair
+  dsimp only at hb hs hl ⊢
   have h0 : (0#64).toNat = 0 := rfl; have h1 : (1#64).toNat = 1 := rfl
   rcases bit_cases k hb with h | h <;> rcases bit_cases t ht with rfl | rfl
   all_goals
     rw [h] at hs; simp only [h, BitVec.reduceOr, select_zero, select_one]
   · rw [Nat.mod_eq_of_lt (by omega)]; omega
-  · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]; omega
-  · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]; omega
-  · omega
+  case inr.inr => omega
+  all_goals rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]; omega
 
 theorem norm_val {c : Limbs} {m : Nat} (hc : val c + m = 2^256)
     (hm : 2^256 ≤ 2 * m) (x : Limbs) : val (norm c x) = val x % m := by
-  have hz : (0#64).toNat = 0 := rfl
-  have he : val x + 2^256 * (0#64).toNat = val x := by omega
-  exact (reduce_val hc x 0#64 (by decide) (by rw [he]; exact Nat.lt_of_lt_of_le (val_lt x) hm)).trans
-    (congrArg (· % m) he)
+  have he : val x + 2^256 * (0#64).toNat = val x := by rw [toNat_zero, Nat.mul_zero, Nat.add_zero]
+  rw [norm, reduce_val hc x _ (by decide), he]
+  rw [he]
+  exact Nat.lt_of_lt_of_le (val_lt x) hm
 
 theorem addMod_val {c : Limbs} {m : Nat} (hc : val c + m = 2^256)
     (hm : 2^256 ≤ 2 * m) (x y : Limbs) : val (addMod c x y) = (val x + val y) % m := by
@@ -155,13 +158,15 @@ private theorem minus_val (x : Limbs) :
   simp only [BitVec.sub_self, toNat_ofNat, Nat.zero_mod, Nat.add_zero] at ha
   have hb := limb_sub x.b _ ha.1; have hc := limb_sub x.c _ hb.1
   have hd := limb_sub x.d _ hc.1; have he := limb_sub x.e _ hd.1
-  have hf := limb_sub x.f _ he.1; have hg := limb_sub x.g _ hf.1; have hh := x.h.isLt
+  have hf := limb_sub x.f _ he.1; have hg := limb_sub x.g _ hf.1
   have last (u : BitVec 64) (hu : u.toNat ≤ 1) :
       let t := setWidth 64 x.h + u
       (t = 0#64 ∧ x.h.toNat + u.toNat = 0 ∧ (0#32 - setWidth 32 t).toNat = 0) ∨
       (t ≠ 0#64 ∧ (0#32 - setWidth 32 t).toNat + x.h.toNat + u.toNat = 2^32) := by
     simp only [ne_eq, ← BitVec.toNat_inj, toNat_sub, toNat_add, toNat_setWidth, toNat_ofNat, Nat.reducePow]; omega
-  have ht := last _ hg.1; have hl := val_lt (minus x).1; simp only [val, minus] at hl ⊢
+  have ht := last _ hg.1
+  have hl := val_lt (minus x).1
+  simp only [val, minus] at hl ⊢
   rcases ht with ⟨h, h', h''⟩ | ⟨h, h'⟩
   · exact .inl ⟨h, by omega, by omega⟩
   · exact .inr ⟨h, by omega, by omega⟩
@@ -175,7 +180,9 @@ private theorem negate_val {p x : Limbs} (hx : val x < val p) :
   rcases minus_val x with ⟨h, h0, hd⟩ | ⟨h, hp, hd⟩
   · rw [ite_eq_left h, hd, h0, Nat.sub_zero, Nat.mod_self]
   · rw [ite_eq_right h, Nat.mod_eq_of_lt (by omega)]
-    have hl := val_lt (plus (minus x).1 p).1; obtain ⟨hb, hs⟩ := plus_val (minus x).1 p; omega
+    have hl := val_lt (plus (minus x).1 p).1
+    obtain ⟨hb, hs⟩ := plus_val (minus x).1 p
+    omega
 
 private theorem top_adjust (u : BitVec 32) (k : BitVec 64) :
     setWidth 32 (setWidth 64 (0#32 - u) + k + setWidth 64 (-1 : BitVec 32)) =
@@ -200,7 +207,10 @@ private theorem negate_words (p x : Limbs) (hp : p.h = -1) :
      if t = 0#64 then z.e else setWidth 32 e, if t = 0#64 then z.f else setWidth 32 f,
      if t = 0#64 then z.g else setWidth 32 g, if t = 0#64 then 0#32 else setWidth 32 h⟩ := by
   have ht : (minus x).1.h = 0#32 - setWidth 32 (minus x).2 := rfl
-  unfold negate; generalize minus x = pair at ht ⊢; obtain ⟨d, t⟩ := pair; dsimp only at ht ⊢
+  unfold negate
+  generalize minus x = pair at ht ⊢
+  obtain ⟨d, t⟩ := pair
+  dsimp only at ht ⊢
   by_cases h : t = 0#64
   · subst t; simp only [↓reduceIte]
     exact congrArg (Limbs.mk d.a d.b d.c d.d d.e d.f d.g) (ht.trans rfl)
@@ -224,7 +234,8 @@ theorem load_stores {a : BitVec 64} (h : mem_legal' a 32) (m : Memory)
 
 theorem lsr32 (v : BitVec 64) :
     v.rotateRight 32 &&& 18446744073709551615#64 &&& 4294967295#64 = v >>> 32 := by
-  rw [mask_all, mask_lo32, and_allOnes]; apply BitVec.eq_of_getLsbD_eq; intro i hi
+  rw [mask_all, mask_lo32, and_allOnes]
+  apply BitVec.eq_of_getLsbD_eq; intro i hi
   simp only [getLsbD_and, getLsbD_rotateRight, getLsbD_ushiftRight, getLsbD_allOnes]
   by_cases h : 32 + i < 64
   · simp [h, show i < 32 by omega]
@@ -283,15 +294,16 @@ theorem high_word (v : BitVec 64) :
 private theorem stack_lo {a : BitVec 64} {n : Nat} (h : mem_legal' a n) (m : Memory)
     (i : BitVec 64) (hi : i.toNat + 16 ≤ n) :
     extractLsb' 0 64 (Memory.read_bytes 16 (a + i) m) = Memory.read_bytes 8 (a + i) m := by
-  have hl : mem_legal' (a + i) 16 := by have := h.omega_def; simp only [mem_legal']; bv_omega
-  generalize hv : Memory.read_bytes 16 (a + i) m = v; simp_mem; simp only [Nat.sub_self, BitVec.extractLsBytes]
+  have hl : mem_legal' (a + i) 16 := by sep_omega h
+  generalize hv : Memory.read_bytes 16 (a + i) m = v
+  simp_mem; simp only [Nat.sub_self, BitVec.extractLsBytes]
 
 private theorem stack_hi {a : BitVec 64} {n : Nat} (h : mem_legal' a n) (m : Memory)
     (i : BitVec 64) (hi : i.toNat + 16 ≤ n) :
     extractLsb' 64 64 (Memory.read_bytes 16 (a + i) m) = Memory.read_bytes 8 (a + (i + 8#64)) m := by
-  have hl : mem_legal' (a + i) 16 := by have := h.omega_def; simp only [mem_legal']; bv_omega
+  have hl : mem_legal' (a + i) 16 := by sep_omega h
   have hd : (a + i + 8#64).toNat - (a + i).toNat = 8 := by
-    have := hl.omega_def; simp only [BitVec.toNat_add, BitVec.toNat_ofNat] at *; omega
+    sep_omega hl
   rw [← BitVec.add_assoc]; generalize hv : Memory.read_bytes 16 (a + i) m = v
   simp_mem; simp only [hd, BitVec.extractLsBytes]
 
@@ -308,7 +320,8 @@ private theorem spill_hi {a : BitVec 64} {n : Nat} (h : mem_legal' a n) (m : Mem
 private theorem adc_pair (x y a b : BitVec 32) :
     (AddWithCarry (setWidth 64 b) (setWidth 64 a) (AddWithCarry x y 0#1).snd.c).fst =
       setWidth 64 a + ((setWidth 64 x + setWidth 64 y) >>> 32) + setWidth 64 b := by
-  rw [awc32_c0]; have := x.isLt; have := y.isLt; apply BitVec.eq_of_toNat_eq
+  rw [awc32_c0]
+  apply BitVec.eq_of_toNat_eq
   simp only [AddWithCarry, toNat_setWidth, toNat_add, toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
   split <;> simp only [toNat_ofNat, Nat.reducePow] at * <;> omega
 
@@ -317,7 +330,8 @@ private theorem low_add (x y : BitVec 32) : setWidth 32 (setWidth 64 x + setWidt
 
 theorem high_or (x y : BitVec 64) :
     setWidth 32 ((x ||| y) >>> 32) = setWidth 32 ((x >>> 32) ||| (y >>> 32)) := by
-  apply BitVec.eq_of_getLsbD_eq; intro i _; simp only [getLsbD_setWidth, getLsbD_or, getLsbD_ushiftRight]
+  apply BitVec.eq_of_getLsbD_eq; intro i _
+  simp only [getLsbD_setWidth, getLsbD_or, getLsbD_ushiftRight]
 
 private theorem pop32 (sp : BitVec 64) : sp + 18446744073709551584#64 + 32#64 = sp := by
   simp only [BitVec.add_assoc, BitVec.reduceAdd, BitVec.add_zero]
@@ -338,9 +352,10 @@ private theorem asr63 (x : BitVec 64) :
     · simp [h]
     · simp [show ¬63 + i < 64 by omega, getLsbD_of_ge x (63 + i) (by omega)]
   have he : extractLsb' 63 1 x = setWidth 1 (x >>> 63) := by
-    apply BitVec.eq_of_getLsbD_eq; intro i hi; simp [getLsbD_ushiftRight, hi]
+    apply BitVec.eq_of_getLsbD_eq; intro i hi
+    simp [getLsbD_ushiftRight, hi]
   rw [hr, he]
-  have : (x >>> 63).toNat ≤ 1 := by have := x.isLt; rw [toNat_ushiftRight, Nat.shiftRight_eq_div_pow]; omega
+  have : (x >>> 63).toNat ≤ 1 := by rw [toNat_ushiftRight, Nat.shiftRight_eq_div_pow]; omega
   rcases bit_cases _ this with h | h <;> rw [h] <;> decide +kernel
 
 private theorem adds_zero (x y : BitVec 64) : (AddWithCarry x y 0#1).snd.z = 1#1 ↔ x + y = 0#64 := by
@@ -352,7 +367,8 @@ private theorem mux (p : Prop) [Decidable p] (a b : BitVec 32) :
   by_cases h : p <;> simp [h]
 
 theorem swap_mask (t x : BitVec 32) : (t - 1#32) &&& x = x &&& (t - 1#32) := BitVec.and_comm _ _
-theorem carry_first (x : BitVec 32) (v : BitVec 64) : (v >>> 32) + setWidth 64 x = setWidth 64 x + (v >>> 32) := BitVec.add_comm _ _
+theorem carry_first (x : BitVec 32) (v : BitVec 64) :
+    (v >>> 32) + setWidth 64 x = setWidth 64 x + (v >>> 32) := BitVec.add_comm _ _
 theorem arm_shift (x : BitVec 64) (n : Nat) : x.ushiftRight n = x >>> n := rfl
 
 private def zeroBit (x : Limbs) : BitVec 64 :=
@@ -447,7 +463,10 @@ private theorem bit_result {s sf : ArmState} {expected : Bool} {z : BitVec 64}
     {jet : (Ty.word 0).Sem} (h : Returns s sf ∧ sf.mem = s.mem ∧ r (.GPR 0) sf = z)
     (hv : z = if expected then 1#64 else 0#64) (he : CoreJet.ofBit expected = jet) :
     BitResult s sf expected jet := by
-  obtain ⟨hr, hm, hz⟩ := h; refine ⟨hr, hm, hz.trans hv, ?_⟩; rw [hz, hv, ← he]; cases expected <;> rfl
+  obtain ⟨hr, hm, hz⟩ := h
+  refine ⟨hr, hm, hz.trans hv, ?_⟩
+  rw [hz, hv, ← he]
+  cases expected <;> rfl
 
 local macro "run_store " hp:ident e:ident n:num "with" hx:ident ho:ident hd:ident hf:ident
     "[" pre:Lean.Parser.Tactic.simpLemma,* "]"
@@ -490,8 +509,8 @@ local macro "prove_neg " hp:ident e:ident n:num p:ident c:ident : tactic => `(ta
     rw [negate_words $p _ (by rfl)]
     set_option backward.isDefEq.respectTransparency false in
     simp (config := {maxSteps := 1000000}) only [arm_shift, BitVec.append_zero_width, asr63, adds_zero, mux,
-      carry_first, load, norm, reduce, select, blend, plus, addRow, BitVec.one_mul, $c:ident, minus, $p:ident, BitVec.or_zero,
-      BitVec.add_zero, BitVec.reduceSetWidth, BitVec.reduceNeg]
+      carry_first, load, norm, reduce, select, blend, plus, addRow, BitVec.one_mul, $c:ident, minus, $p:ident,
+      BitVec.or_zero, BitVec.add_zero, BitVec.reduceSetWidth, BitVec.reduceNeg]
     rfl))
 
 local macro "prove_add " hp:ident hy:ident e:ident n:num c:ident : tactic => `(tactic| (
@@ -506,15 +525,18 @@ local macro "prove_add " hp:ident hy:ident e:ident n:num c:ident : tactic => `(t
       BitVec.reduceAdd, BitVec.not_not, high_word, ext_and, ext_or, lsr32]
     set_option backward.isDefEq.respectTransparency false in
     simp (config := {maxSteps := 1000000}) only [arm_shift, sw32_sw64, BitVec.append_zero_width,
-      adc_pair, high_or, swap_mask, carry_first, load, norm, reduce, select, blend, plus, addRow, BitVec.one_mul, $c:ident, addMod,
-      BitVec.or_zero, BitVec.add_zero, BitVec.reduceSetWidth, low_add]
+      adc_pair, high_or, swap_mask, carry_first, load, norm, reduce, select, blend, plus, addRow,
+      BitVec.one_mul, $c:ident, addMod, BitVec.or_zero, BitVec.add_zero, BitVec.reduceSetWidth, low_add]
     rfl)))
 
-local macro "prove_is_zero " hp:ident hx:ident e:ident n:num c:ident : tactic => `(tactic| (
+local macro "run_predicate " hp:ident hx:ident e:ident n:num : tactic => `(tactic| (
   obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := $hp
   simp only [Returns, read_pc, read_err, $e:ident, h_s0_program, BitVec.ofNat_eq_ofNat] at $hx:ident h_s0_pc h_s0_err ⊢
   sym_n $n:num
-  refine ⟨by sym_regs [volatile], ?_⟩
+  refine ⟨by sym_regs [volatile], ?_⟩))
+
+local macro "prove_is_zero " hp:ident hx:ident e:ident n:num c:ident : tactic => `(tactic| (
+  run_predicate $hp $hx $e $n
   mem_simp [ldp_lo $hx:ident, ldp_lo_a $hx:ident, ldp_hi $hx:ident, ldp_hi_a $hx:ident,
     BitVec.reduceAdd, BitVec.not_not, high_word, cset_zero]
   simp only [load, norm, reduce, select, blend, plus, addRow, BitVec.one_mul, $c:ident, zeroBit, BitVec.or_zero,
@@ -558,21 +580,20 @@ theorem r4s_fe_is_odd_correct (s0 sf : ArmState)
     BitResult s0 sf (feIsOdd (arg s0 0)) (SecpJet.eval .feIsOdd (SecpJet.write (arg s0 0))) := by
   refine bit_result (z := setWidth 64 ((norm CP (load (r (.GPR 0) s0) s0.mem)).a &&& 1#32))
     ?_ (by rw [oddBit_val, norm_val cp_val p_large]; rfl) (by simp only [SecpJet.eval, read_arg])
-  obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := hp
-  simp only [Returns, read_pc, read_err, entry_r4s_fe_is_odd, h_s0_program, BitVec.ofNat_eq_ofNat] at hx h_s0_pc h_s0_err ⊢
-  sym_n 20
-  refine ⟨by sym_regs [volatile], ?_⟩
+  run_predicate hp hx entry_r4s_fe_is_odd 20
   mem_simp [ldp_lo hx, ldp_lo_a hx, ldp_hi hx, ldp_hi_a hx, BitVec.reduceAdd, lsr32, cmp64_zero, low_rotate]
-  have h := parity (load (r (.GPR 0#5) s0) s0.mem).a (plus (load (r (.GPR 0#5) s0) s0.mem) CP).1.a _
-    (plus_val (load (r (.GPR 0#5) s0) s0.mem) CP).1
-  simp only [load, norm, reduce, select, plus, addRow, BitVec.one_mul, CP, BitVec.or_zero, BitVec.reduceSetWidth, BitVec.add_zero] at h ⊢
+  let x := load (r (.GPR 0#5) s0) s0.mem
+  have h := parity x.a (plus x CP).1.a _ (plus_val x CP).1
+  simp only [x, load, norm, reduce, select, plus, addRow, BitVec.one_mul, CP, BitVec.or_zero,
+    BitVec.reduceSetWidth, BitVec.add_zero] at h ⊢
   exact h
 
 theorem r4s_scalar_normalize_correct (s0 sf : ArmState)
     (hp : WritePre scalar_normalize_program entry_r4s_scalar_normalize 1 16 s0) (h_run : sf = run 58 s0) :
     WordResult s0 sf 1 16 (scNorm (arg s0 0)) (SecpJet.eval .scalarNormalize (SecpJet.write (arg s0 0))) :=
   word_result (z := norm CN (load (r (.GPR 0) s0) s0.mem))
-    (by prove_norm hp entry_r4s_scalar_normalize 58 CN) (norm_val cn_val n_large _) (by simp only [SecpJet.eval, read_arg])
+    (by prove_norm hp entry_r4s_scalar_normalize 58 CN) (norm_val cn_val n_large _)
+    (by simp only [SecpJet.eval, read_arg])
 
 theorem r4s_scalar_negate_correct (s0 sf : ArmState)
     (hp : WritePre scalar_negate_program entry_r4s_scalar_negate 1 32 s0) (h_run : sf = run 127 s0) :
@@ -621,11 +642,13 @@ private theorem input_state (program : Program) (entry : BitVec 64) (base : Memo
   obtain ⟨s, he, h0, h1, h2, _, hsp, hm⟩ :=
     args_witness program entry 0x30000#64 0x30020#64 0x30040#64 0#64 (store 0x30000#64 x (store 0x30020#64 y base))
   have h : mem_separate' 0x30020#64 32 0x30000#64 32 := by simp [mem_separate'.iff_omega]
-  have hmem := hm; simp only [memory_rules] at hm
-  refine ⟨s, he, h0, h1, h2, hsp,
-    by rw [h0]; simp only [load, hm]; exact load_stores h.hb _ x.a x.b x.c x.d x.e x.f x.g x.h,
-    by rw [h1]; simp only [load, hm]; exact (load_other h x _).trans (load_stores h.ha base y.a y.b y.c y.d y.e y.f y.g y.h),
-    fun k a hx hy => by rw [hmem, store, stp4_seq_frame _ _ _ _ hx, store, stp4_seq_frame _ _ _ _ hy]⟩
+  refine ⟨s, he, h0, h1, h2, hsp, ?_, ?_, fun k a hx hy => by
+    rw [hm, store, stp4_seq_frame _ _ _ _ hx, store, stp4_seq_frame _ _ _ _ hy]⟩
+  all_goals
+    simp only [memory_rules] at hm
+    simp only [h0, h1, load, hm]
+  · exact load_stores h.hb _ x.a x.b x.c x.d x.e x.f x.g x.h
+  · exact (load_other h x _).trans (load_stores h.ha base y.a y.b y.c y.d y.e y.f y.g y.h)
 
 private theorem stack_addr {n : Nat} (hn : n ≤ 65536) :
     (0x300000000#64 - BitVec.ofNat 64 n).toNat = 0x300000000 - n := by
