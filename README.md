@@ -5,8 +5,8 @@ Both crates forbid unsafe Rust and require Rust 1.88 or later.
 
 | Crate | Import as | Use it for |
 | --- | --- | --- |
-| [`rust4simplicity` 0.10.1](rust/crates/simplicity/README.md) | `simplicity` | Program construction, policies, and Bitcoin or Elements environments |
-| [`simplicity-core` 0.1.1](rust/crates/core/README.md) | `simplicity_core` | Dependency-free `no_std` execution with caller-provided storage |
+| [`rust4simplicity` 0.10.2](rust/crates/simplicity/README.md) | `simplicity` | Program construction, policies, and Bitcoin or Elements environments |
+| [`simplicity-core` 0.1.2](rust/crates/core/README.md) | `simplicity_core` | Dependency-free `no_std` execution with caller-provided storage |
 
 ## Quick start
 
@@ -14,7 +14,7 @@ Add the high-level crate to `Cargo.toml`.
 
 ```toml
 [dependencies]
-rust4simplicity = "0.10.1"
+rust4simplicity = "0.10.2"
 ```
 
 Keep existing `use simplicity::...` imports.

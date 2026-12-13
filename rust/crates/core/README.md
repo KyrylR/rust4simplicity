@@ -3,7 +3,7 @@
 Decode, type-check, analyze, prune, and execute Simplicity programs with Core, Bitcoin, and Elements jets.
 This `no_std` engine uses caller-provided storage, needs no allocator or dependencies, and forbids unsafe Rust.
 
-With Rust 1.88 or later, add `simplicity-core = "0.1.1"` to `Cargo.toml` and import it as `simplicity_core`.
+With Rust 1.88 or later, add `simplicity-core = "0.1.2"` to `Cargo.toml` and import it as `simplicity_core`.
 For program construction, policies, and transaction environments, use [rust4simplicity](https://github.com/KyrylR/rust4simplicity/tree/main/rust/crates/simplicity).
 
 ## Verification
