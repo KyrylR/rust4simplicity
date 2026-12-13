@@ -12,24 +12,21 @@ On Apple Silicon macOS, run `just paper` at the repository root to print the PDF
 The equivalent Nix command is `nix build --no-update-lock-file .#paper --no-link --print-out-paths`.
 Add `--rebuild` to compare a fresh build with the stored PDF.
 
-`just paper-check` runs [`check_links.py`](check_links.py) on Lean references, excerpts, and local
-Markdown links, then compares two warning-free builds with the flake PDF. To replay the
-standalone specification separately, run `just spec-check`.
+`just paper-check` runs [`check_links.py`](check_links.py) on Lean references, excerpts, and local Markdown links, then compares two warning-free builds with the flake PDF.
+To replay the standalone specification separately, run `just spec-check`.
 
-The flake pins Typst 0.15.1 and JuliaMono 0.63.2. Compilation uses no external Typst packages
-or system fonts. Appendix A reads [Ty.lean](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Ty.lean)
-and [Term.lean](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Term.lean) at build time.
+The flake pins Typst 0.15.1 and JuliaMono 0.63.2, and compilation uses no external Typst packages or system fonts.
+Appendix A reads [Ty.lean](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Ty.lean) and [Term.lean](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Term.lean) at build time.
 
 ## Release files
 
-Download all seven files for one tag from [Releases](https://github.com/KyrylR/rust4simplicity/releases)
-into one directory. Verify provenance with `gh attestation verify SHA256SUMS.txt --repo KyrylR/rust4simplicity`,
-then check the files with `shasum -a 256 -c SHA256SUMS.txt` or `sha256sum -c SHA256SUMS.txt`.
+Download all seven files for one tag from [Releases](https://github.com/KyrylR/rust4simplicity/releases) into one directory.
+Verify provenance with `gh attestation verify SHA256SUMS.txt --repo KyrylR/rust4simplicity`, then check the files with `shasum -a 256 -c SHA256SUMS.txt` or `sha256sum -c SHA256SUMS.txt`.
 
 - `simplicity-paper.pdf` links to the tagged sources.
 - `simplicity-bin-abi-aarch64-none-softfloat.elf` is the Track B executable checked by `just bin-sync`.
 - `simplicity-spec-lean4.tar.gz` contains the standalone specification and licenses.
-- The two `.crate` files package the tagged Rust sources. Publishing to crates.io is separate.
+- The two `.crate` files package the tagged Rust sources, and publishing to crates.io is separate.
 - `verification-manifest.txt` lists the revision, tools, and checks.
 
 With Elan installed, unpack and build the Spec archive in a fresh directory.
@@ -40,15 +37,14 @@ cd rust/crates/core/proofs/spec
 lake build --wfail SimplicityCore.Spec
 ```
 
-To test the [release workflow](../../.github/workflows/release.yml) from a clean checkout on
-Apple Silicon macOS, run `nix develop --no-update-lock-file --command just release-artifacts v0.10.1 /tmp/r4s-release`
-with a new output directory. The label sets PDF links while the checkout supplies the files.
-A manual run saves `release-dry-run`. Only a `v*` tag push attests and publishes the bundle.
+To test the [release workflow](../../.github/workflows/release.yml) from a clean checkout on Apple Silicon macOS, run `nix develop --no-update-lock-file --command just release-artifacts v0.10.1 /tmp/r4s-release` with a new output directory.
+The label sets PDF links while the checkout supplies the files.
+A manual run saves `release-dry-run`, whereas only a `v*` tag push attests and publishes the bundle.
 
 ## Theorem index
 
-The index links to this revision. PDF links follow `main` by default. For a fixed revision, pass
-`--root . --input repo-url=https://github.com/KyrylR/rust4simplicity/blob/<commit>` to `typst compile`.
+The index links to this revision, while PDF links follow `main` by default.
+For a fixed revision, pass `--root . --input repo-url=https://github.com/KyrylR/rust4simplicity/blob/<commit>` to `typst compile`.
 
 | Statement in the paper | Lean 4 result |
 | --- | --- |
@@ -63,10 +59,9 @@ The index links to this revision. PDF links follow `main` by default. For a fixe
 
 ### Theorem 2.3. SHA-256 compression
 
-For a 16-word block, [`SHA256.compress_eq_schedule_fold`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/SHA256.lean#L191)
-proves that [`SHA256.compress`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/SHA256.lean#L69)
-agrees with 64 rounds over the expanded message schedule. Both tracks verify compression
-and its block jet. The paper's 3,274,442-node unshared expression is absent from this repository.
+For a 16-word block, [`SHA256.compress_eq_schedule_fold`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/SHA256.lean#L191) proves that [`SHA256.compress`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/SHA256.lean#L69) agrees with 64 rounds over the expanded message schedule.
+Both tracks verify compression and its block jet.
+The paper's 3,274,442-node unshared expression is absent from this repository.
 
 | Implementation | Compression routine | Block jet |
 | --- | --- | --- |
@@ -75,5 +70,6 @@ and its block jet. The paper's 3,274,442-node unshared expression is absent from
 
 ### Other proof boundaries
 
-The Appendix C proofs apply to core terms. The [high-level spend evaluator](../../rust/crates/simplicity/src/bit_machine/trace.rs)
-is outside both verification tracks. The full principal-typing theorem remains open.
+The Appendix C proofs apply to core terms.
+The [high-level spend evaluator](../../rust/crates/simplicity/src/bit_machine/trace.rs) is outside both verification tracks.
+The full principal-typing theorem remains open.

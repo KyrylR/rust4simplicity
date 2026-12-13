@@ -1,49 +1,28 @@
 #!/usr/bin/env python3
-"""Emit (or check) `SimplicityBin/Program/Sha256.lean` from the linked `bin-abi` ELF.
+"""Emit or check `SimplicityBin/Program/Sha256.lean` from the linked `bin-abi` ELF.
 
-Despite its historical filename, `SimplicityBin/Program/Sha256.lean` holds the
-complete linked Track B ELF image (all 59 exported `r4s_*` wrappers and 6 internal
-`simplicity_core` functions in `.text`, plus `.rodata`).
+Despite its historical filename, `SimplicityBin/Program/Sha256.lean` holds the complete linked Track B ELF image (all 59 exported `r4s_*` wrappers and 6 internal `simplicity_core` functions in `.text`, plus `.rodata`).
 
-Instruction words are read from the raw bytes of the ELF's `.text` section and
-placed at the symbols' linked virtual addresses. The bytes of `.rodata` (SHA-256
-round constants, Merkle IVs and curve constants) retain their linked base address.
-`llvm-objdump` output is used only for the `--` comments, after checking that
-its words agree with the bytes, and for two defence-in-depth lints: no word may
-name the platform register x18 (`just bin-build` passes `-Z fixed-x18`; the
-proofs show x18 is preserved), and no word may name a SIMD&FP or SVE register
-(the target is `softfloat`, and the proofs model only general-purpose state).
+Instruction words come from the raw bytes of the ELF's `.text` section at the symbols' linked virtual addresses.
+The bytes of `.rodata` (SHA-256 round constants, Merkle IVs, and curve constants) retain their linked base address.
+`llvm-objdump` output is used only for the `--` comments after checking agreement with `.text`, and for two defence-in-depth lints.
+No word may name the platform register x18 (`just bin-build` passes `-Z fixed-x18`, and the proofs show x18 is preserved).
+No word may name a SIMD&FP or SVE register because the target is `softfloat` and the proofs model only general-purpose state.
 
-The ELF must be a little-endian AArch64 `ET_EXEC` with no undefined symbols whose
-sections are only of the four types `SHT_NULL` (index 0), `SHT_PROGBITS`,
-`SHT_SYMTAB` and `SHT_STRTAB` (so in particular no relocation, dynamic, or
-`SHT_NOBITS` section), with exactly `.text` and `.rodata` as allocated sections
-(and as `SHT_PROGBITS` sections), at their `link.ld` addresses and on disjoint
-pages. `.text` must be `SHT_PROGBITS` with flags exactly
-`SHF_ALLOC | SHF_EXECINSTR`, and `.rodata` `SHT_PROGBITS` with flags exactly
-`SHF_ALLOC | SHF_MERGE` (so neither is ever `SHF_WRITE`, and `.rodata` is not executable).
-Their extents are emitted as `text_base`, `text_size`, `rodata_base` and
-`rodata_size`, so no proof hard-codes them. The loader view must agree: exactly two
-`PT_LOAD`s, one flagged exactly `PF_R | PF_X` that maps `.text` byte for byte at
-its linked address and one flagged exactly `PF_R` that maps `.rodata` the same
-way, plus at most one empty, non-executable `PT_GNU_STACK`; any other program
-header is rejected. Every header, section, and segment is bounds-checked against
-the file before it is read.
+The ELF must be a little-endian AArch64 `ET_EXEC` with no undefined symbols.
+Its sections may only be `SHT_NULL` (index 0), `SHT_PROGBITS`, `SHT_SYMTAB`, and `SHT_STRTAB` (no relocations, dynamic tables, or `SHT_NOBITS`).
+Exactly `.text` and `.rodata` may be allocated or `SHT_PROGBITS`, linked at their `link.ld` addresses on disjoint pages.
+`.text` must have flags `SHF_ALLOC | SHF_EXECINSTR` and `.rodata` must have flags `SHF_ALLOC | SHF_MERGE`, so neither is writable and `.rodata` is not executable.
+Their extents are emitted as `text_base`, `text_size`, `rodata_base`, and `rodata_size` so no proof hard-codes them.
+The loader view must contain exactly two `PT_LOAD` segments matching `.text` (`PF_R | PF_X`) and `.rodata` (`PF_R`) byte for byte, plus at most one empty non-executable `PT_GNU_STACK`.
+Every header, section, and segment is bounds-checked against the file before reading.
 
-The function symbols must be exactly the exported `r4s_*` wrappers listed below
-and the allowlisted `simplicity_core` functions they call (matched by their v0
-mangled names, whatever the crate hashes), and together they must tile `.text`
-exactly. Standalone leaves get a `def_program` of their own words. Every function
-that calls, or is called by, other proved code is proved over `text_program`, the
-whole `.text`, so a caller's `bl` composes with the callee's theorem directly.
+Function symbols must match the exported `r4s_*` wrappers and allowlisted `simplicity_core` callees below, and together must tile `.text` exactly.
+Standalone leaves get a `def_program` of their own words.
+Every function that calls or is called by other proved code is proved over `text_program` so a caller's `bl` composes directly with its callee's theorem.
 
-Every other symbol is an allowlist too: `STT_FILE` symbols, the AArch64 mapping
-symbols (`$x` only in `.text`, `$d` only in `.rodata` or absolute; so no data is
-interleaved with code), and the allowlisted `static` Merkle IVs and curve constants
-of `simplicity_core`, which must lie inside `.rodata`. Any other symbol type
-(`STT_NOTYPE` labels, `STT_SECTION`, `STT_TLS`, `STT_GNU_IFUNC`, unknown `STT_OBJECT`s,
-...) fails the extraction. The generated table names each function entry and
-read-only object address for use in the proofs.
+Every non-function symbol is also allowlisted as `STT_FILE`, an AArch64 mapping symbol (`$x` only in `.text`, `$d` only in `.rodata` or absolute), or a listed `static` object inside `.rodata`.
+Any other symbol type fails extraction.
 
     extract_elf.py --elf r4s.elf --objdump llvm-objdump --out Program/Sha256.lean [--check]
 
@@ -57,8 +36,7 @@ import struct
 import subprocess
 import sys
 
-# Leaf wrappers, each proved over its own words: exported symbol -> Lean program name,
-# in the order the module lists them.
+# Map each leaf wrapper's exported symbol to its Lean program name in module order.
 FUNCTIONS = {
     "r4s_sha256_ch": "ch",
     "r4s_sha256_maj": "maj",
@@ -87,6 +65,7 @@ FUNCTIONS = {
     "r4s_scalar_add": "scalar_add",
     "r4s_scalar_is_zero": "scalar_is_zero",
 }
+
 # Exported wrappers proved over `text_program`.
 TEXT_FUNCTIONS = [
     "r4s_sha256_compress",
@@ -123,47 +102,68 @@ TEXT_FUNCTIONS = [
     "r4s_scalar_multiply_lambda",
     "r4s_gej_rescale",
 ]
-# `simplicity_core` functions the wrappers call, proved over `text_program`: demangled name
-# -> (v0 mangled name, any crate hashes; Lean name of its `entry_*`). Nothing else (in
-# particular nothing from the prebuilt `core`, which lacks `-Z fixed-x18`) may reach `.text`.
+
+# Map each allowlisted `simplicity_core` callee to its v0 mangled-name regex and Lean entry suffix.
+# Nothing else may reach `.text`, especially nothing from the prebuilt `core` compiled without `-Z fixed-x18`.
 _H = r"Cs[0-9A-Za-z]+_"
 CORE_FUNCTIONS = {
-    "simplicity_core::sha256::compress_2x32_into::<simplicity_bin_abi::Linked>":
-        (rf"_RINvNt{_H}15simplicity_core6sha25618compress_2x32_intoNt{_H}18simplicity_bin_abi6LinkedEB[0-9A-Za-z]*_",
-         "compress_2x32_into"),
-    "simplicity_core::sha256::compress_half_into::<simplicity_bin_abi::Linked>":
-        (rf"_RINvNt{_H}15simplicity_core6sha25618compress_half_intoNt{_H}18simplicity_bin_abi6LinkedEB[0-9A-Za-z]*_",
-         "compress_half_into"),
-    "simplicity_core::types::ty_pad_left":
-        (rf"_RNvNt{_H}15simplicity_core5types11ty_pad_left", "ty_pad_left"),
-    "simplicity_core::types::ty_pad_right":
-        (rf"_RNvNt{_H}15simplicity_core5types12ty_pad_right", "ty_pad_right"),
-    "simplicity_core::jets::secp256k1_arith::scalar_multiply":
-        (rf"_RNvNtNt{_H}15simplicity_core4jets15secp256k1_arith15scalar_multiply", "scalar_multiply"),
-    "simplicity_core::analysis::total_cells":
-        (rf"_RNvNt{_H}15simplicity_core8analysis11total_cells", "total_cells"),
+    "simplicity_core::sha256::compress_2x32_into::<simplicity_bin_abi::Linked>": (
+        rf"_RINvNt{_H}15simplicity_core6sha25618compress_2x32_intoNt{_H}18simplicity_bin_abi6LinkedEB[0-9A-Za-z]*_",
+        "compress_2x32_into",
+    ),
+    "simplicity_core::sha256::compress_half_into::<simplicity_bin_abi::Linked>": (
+        rf"_RINvNt{_H}15simplicity_core6sha25618compress_half_intoNt{_H}18simplicity_bin_abi6LinkedEB[0-9A-Za-z]*_",
+        "compress_half_into",
+    ),
+    "simplicity_core::types::ty_pad_left": (
+        rf"_RNvNt{_H}15simplicity_core5types11ty_pad_left",
+        "ty_pad_left",
+    ),
+    "simplicity_core::types::ty_pad_right": (
+        rf"_RNvNt{_H}15simplicity_core5types12ty_pad_right",
+        "ty_pad_right",
+    ),
+    "simplicity_core::jets::secp256k1_arith::scalar_multiply": (
+        rf"_RNvNtNt{_H}15simplicity_core4jets15secp256k1_arith15scalar_multiply",
+        "scalar_multiply",
+    ),
+    "simplicity_core::analysis::total_cells": (
+        rf"_RNvNt{_H}15simplicity_core8analysis11total_cells",
+        "total_cells",
+    ),
 }
-# `static` objects the proved code reads, all in `.rodata`: demangled name -> (v0 mangled
-# name, Lean name of its address, size in bytes). No other `STT_OBJECT` may appear.
+
+# Map each allowlisted `.rodata` static object to its v0 mangled-name regex, Lean address name, and byte size.
+# No other `STT_OBJECT` may appear.
 RODATA_OBJECTS = {
-    f"simplicity_core::merkle::{f}_into::IV":
-        (rf"_RNvNvNt{_H}15simplicity_core6merkle{len(f) + 5}{f}_into2IV", f"iv_{f}", 32)
+    f"simplicity_core::merkle::{f}_into::IV": (
+        rf"_RNvNvNt{_H}15simplicity_core6merkle{len(f) + 5}{f}_into2IV",
+        f"iv_{f}",
+        32,
+    )
     for f in ("tmr_sum", "tmr_prod", "cmr_comp", "cmr_injl", "ihr_finalize", "amr_comp")
 }
 RODATA_OBJECTS.update({
-    f"simplicity_core::jets::secp256k1_curve::abi::{name}":
-        (rf"_RNvNtNtNt{_H}15simplicity_core4jets15secp256k1_curve3abi{len(name)}{name}",
-         name.lower(), 32)
+    f"simplicity_core::jets::secp256k1_curve::abi::{name}": (
+        rf"_RNvNtNtNt{_H}15simplicity_core4jets15secp256k1_curve3abi{len(name)}{name}",
+        name.lower(),
+        32,
+    )
     for name in ("CURVE_B", "THREE_HALVES", "FIELD_ZERO", "FIELD_ONE")
 })
 RODATA_OBJECTS.update({
-    f"simplicity_core::jets::secp256k1::{name}":
-        (rf"_RNvNtNt{_H}15simplicity_core4jets9secp256k1{len(name)}{name}", name.lower(), 32)
+    f"simplicity_core::jets::secp256k1::{name}": (
+        rf"_RNvNtNt{_H}15simplicity_core4jets9secp256k1{len(name)}{name}",
+        name.lower(),
+        32,
+    )
     for name in ("BETA", "LAMBDA")
 })
+
 NAMESPACE = "SimplicityBin.Program.Sha256"
-TEXT_BASE = 0x10000  # `crates/bin-abi/link.ld`
-RODATA_BASE = 0x20000  # `crates/bin-abi/link.ld`
+# Linked section bases from `crates/bin-abi/link.ld`.
+TEXT_BASE = 0x10000
+RODATA_BASE = 0x20000
 PAGE = 0x1000
 
 EM_AARCH64 = 183
@@ -171,20 +171,22 @@ ET_EXEC = 2
 EHDR_SIZE, PHDR_SIZE, SHDR_SIZE, SYM_SIZE = 64, 56, 64, 24
 SHT_NULL, SHT_PROGBITS, SHT_SYMTAB, SHT_STRTAB = 0, 1, 2, 3
 SHT_NOBITS = 8
-# Every section type the ELF may contain. In particular no `SHT_RELA`/`SHT_REL`/`SHT_RELR`
-# (relocations), `SHT_DYNAMIC`/`SHT_DYNSYM` (dynamic linking) or `SHT_NOBITS` (`.bss`).
-ALLOWED_SECTION_TYPES = {SHT_NULL: "SHT_NULL", SHT_PROGBITS: "SHT_PROGBITS",
-                         SHT_SYMTAB: "SHT_SYMTAB", SHT_STRTAB: "SHT_STRTAB"}
+# Reject any section type outside this allowlist, including relocations, dynamic tables, and `.bss`.
+ALLOWED_SECTION_TYPES = {
+    SHT_NULL: "SHT_NULL",
+    SHT_PROGBITS: "SHT_PROGBITS",
+    SHT_SYMTAB: "SHT_SYMTAB",
+    SHT_STRTAB: "SHT_STRTAB",
+}
 SHF_WRITE, SHF_ALLOC, SHF_EXECINSTR, SHF_MERGE = 0x1, 0x2, 0x4, 0x10
 PT_LOAD, PT_GNU_STACK = 1, 0x6474E551
 PF_X, PF_W, PF_R = 0x1, 0x2, 0x4
 STT_NOTYPE, STT_OBJECT, STT_FUNC, STT_FILE = 0, 1, 2, 4
 STB_LOCAL = 0
 SHN_UNDEF, SHN_ABS, SHN_COMMON = 0, 0xFFF1, 0xFFF2
-# AArch64 mapping symbols (AAELF64 §5.7.1): `$x` starts code, `$d` starts data.
+# AArch64 mapping symbols (AAELF64 §5.7.1) mark code with `$x` and data with `$d`.
 MAPPING_SYMBOL = re.compile(r"\$([xd])(\..*)?")
-# Defence in depth beside the x18 lint: no operand may name a SIMD&FP register (`b0`-`b31`,
-# `h`, `s`, `d`, `q`, `v`, with an optional arrangement) or an SVE register (`z`, `p`).
+# Reject any operand naming a SIMD&FP register (`b`/`h`/`s`/`d`/`q`/`v`0-31) or an SVE register (`z`0-31, `p`0-15).
 SIMD_FP_OPERAND = re.compile(r"(?<![\w.$])(?:[bhsdqvz](?:[12]?[0-9]|3[01])|p(?:1?[0-9]))(?:\.\w+)?\b")
 
 
@@ -193,7 +195,7 @@ def fail(msg):
 
 
 def span(data, off, size, what):
-    """`data[off : off + size]`, failing unless the whole range lies inside the file."""
+    """Return `data[off : off + size]`, failing unless the whole range lies inside the file."""
     if off < 0 or size < 0 or off + size > len(data):
         fail(f"{what} [{off:#x}, {off + size:#x}) lies outside the {len(data)}-byte file")
     return data[off : off + size]
@@ -210,22 +212,27 @@ def parse_elf(data):
     ehdr = span(data, 0, EHDR_SIZE, "ELF header")
     if ehdr[:4] != b"\x7fELF" or ehdr[4] != 2 or ehdr[5] != 1:
         fail("not a little-endian ELF64 file")
-    (e_type, e_machine, _, _, e_phoff, e_shoff, _, _, e_phentsize, e_phnum,
-     e_shentsize, e_shnum, e_shstrndx) = struct.unpack_from("<HHIQQQIHHHHHH", ehdr, 16)
+    (
+        e_type, e_machine, _, _, e_phoff, e_shoff, _, _,
+        e_phentsize, e_phnum, e_shentsize, e_shnum, e_shstrndx,
+    ) = struct.unpack_from("<HHIQQQIHHHHHH", ehdr, 16)
     if e_machine != EM_AARCH64 or e_type != ET_EXEC:
         fail(f"expected an AArch64 ET_EXEC, got e_machine={e_machine} e_type={e_type}")
     if e_phentsize != PHDR_SIZE or e_shentsize != SHDR_SIZE:
         fail(f"unexpected header entry sizes e_phentsize={e_phentsize} e_shentsize={e_shentsize}")
-    if not e_shstrndx < e_shnum:
+    if e_shstrndx >= e_shnum:
         fail(f"e_shstrndx {e_shstrndx} out of range for {e_shnum} sections")
 
     phdrs = span(data, e_phoff, e_phnum * PHDR_SIZE, "program header table")
     segments = []
     for i in range(e_phnum):
-        p_type, p_flags, p_offset, p_vaddr, p_paddr, p_filesz, p_memsz, p_align = \
+        p_type, p_flags, p_offset, p_vaddr, p_paddr, p_filesz, p_memsz, p_align = (
             struct.unpack_from("<IIQQQQQQ", phdrs, i * PHDR_SIZE)
-        segments.append(dict(index=i, type=p_type, flags=p_flags, off=p_offset, vaddr=p_vaddr,
-                             paddr=p_paddr, filesz=p_filesz, memsz=p_memsz, align=p_align))
+        )
+        segments.append(dict(
+            index=i, type=p_type, flags=p_flags, off=p_offset, vaddr=p_vaddr,
+            paddr=p_paddr, filesz=p_filesz, memsz=p_memsz, align=p_align,
+        ))
         span(data, p_offset, p_filesz, f"segment {i}")
 
     shdrs = span(data, e_shoff, e_shnum * SHDR_SIZE, "section header table")
@@ -237,15 +244,18 @@ def parse_elf(data):
     if shstr_hdr[1] != SHT_STRTAB:
         fail("e_shstrndx does not name a string table")
     shstr = span(data, shstr_hdr[4], shstr_hdr[5], "section name table")
-    sections = []
-    for i, (name, typ, flags, addr, off, size, link, _, _, entsize) in enumerate(raw):
-        sections.append(dict(name=cstr(shstr, name, f"section {i} name"), type=typ, flags=flags,
-                             addr=addr, off=off, size=size, link=link, entsize=entsize))
+    sections = [
+        dict(
+            name=cstr(shstr, name, f"section {i} name"), type=typ, flags=flags,
+            addr=addr, off=off, size=size, link=link, entsize=entsize,
+        )
+        for i, (name, typ, flags, addr, off, size, link, _, _, entsize) in enumerate(raw)
+    ]
     return sections, segments
 
 
 def allocated_section(sections, name, base, flags, flag_names):
-    """The unique `SHT_PROGBITS` section `name`, linked at `base` with flags exactly `flags`."""
+    """Return the unique `SHT_PROGBITS` section `name`, linked at `base` with exact `flags`."""
     found = [s for s in sections if s["name"] == name]
     if len(found) != 1:
         fail(f"expected exactly one {name} section")
@@ -263,51 +273,47 @@ def allocated_section(sections, name, base, flags, flag_names):
 
 def check_sections(sections):
     for i, s in enumerate(sections):
-        # An allowlist, not a denylist: a section type this script does not know is an error.
+        # Use an allowlist rather than a denylist so any unknown section type fails extraction.
         if s["type"] not in ALLOWED_SECTION_TYPES:
-            fail(f"section {i} {s['name']!r} has type {s['type']:#x}; only "
-                 f"{', '.join(ALLOWED_SECTION_TYPES.values())} are allowed")
+            fail(f"section {i} {s['name']!r} has type {s['type']:#x}; only {', '.join(ALLOWED_SECTION_TYPES.values())} are allowed")
         if (s["type"] == SHT_NULL) != (i == 0):
             fail(f"section {i} {s['name']!r}: SHT_NULL must be exactly the reserved section 0")
         if s["type"] == SHT_PROGBITS and s["name"] not in (".text", ".rodata"):
             fail(f"unexpected SHT_PROGBITS section {s['name']!r} (only .text and .rodata are modelled)")
         if s["flags"] & SHF_ALLOC and s["name"] not in (".text", ".rodata"):
             fail(f"unexpected allocated section {s['name']!r} (only .text and .rodata are modelled)")
-    # Exactly ALLOC|EXECINSTR: in particular not SHF_WRITE, so the proved code is immutable.
-    text = allocated_section(sections, ".text", TEXT_BASE, SHF_ALLOC | SHF_EXECINSTR,
-                             "SHF_ALLOC|SHF_EXECINSTR")
-    # The scalar reduction constant comes from .rodata.cst32, carrying SHF_MERGE.
-    # Still require exact flags and a read-only, non-executable PT_LOAD.
-    rodata = allocated_section(sections, ".rodata", RODATA_BASE, SHF_ALLOC | SHF_MERGE,
-                               "SHF_ALLOC|SHF_MERGE")
-    if RODATA_BASE % PAGE or not text["addr"] + text["size"] <= RODATA_BASE:
-        fail(f".text [{text['addr']:#x}, {text['addr'] + text['size']:#x}) must end before the "
-             f"page-aligned .rodata at {RODATA_BASE:#x}")
+    # Require `SHF_ALLOC | SHF_EXECINSTR` without `SHF_WRITE` so proved code stays immutable.
+    text = allocated_section(sections, ".text", TEXT_BASE, SHF_ALLOC | SHF_EXECINSTR, "SHF_ALLOC|SHF_EXECINSTR")
+    # The scalar reduction constant comes from `.rodata.cst32` and carries `SHF_MERGE`.
+    # Require exact flags alongside a read-only, non-executable `PT_LOAD`.
+    rodata = allocated_section(sections, ".rodata", RODATA_BASE, SHF_ALLOC | SHF_MERGE, "SHF_ALLOC|SHF_MERGE")
+    if RODATA_BASE % PAGE or text["addr"] + text["size"] > RODATA_BASE:
+        fail(f".text [{text['addr']:#x}, {text['addr'] + text['size']:#x}) must end before the page-aligned .rodata at {RODATA_BASE:#x}")
     return text, rodata
 
 
 def check_load(load, sec, flags, flag_names):
     if load["flags"] != flags:
-        fail(f"PT_LOAD #{load['index']} flags must be exactly {flag_names} ({flags:#x}), "
-             f"got {load['flags']:#x}")
-    if not (load["vaddr"] == load["paddr"] == sec["addr"] and load["off"] == sec["off"]
-            and load["filesz"] == load["memsz"] == sec["size"]):
-        fail(f"PT_LOAD #{load['index']} (vaddr {load['vaddr']:#x}, paddr {load['paddr']:#x}, "
-             f"offset {load['off']:#x}, filesz {load['filesz']:#x}, memsz {load['memsz']:#x}) "
-             f"does not map exactly {sec['name']} (addr {sec['addr']:#x}, offset "
-             f"{sec['off']:#x}, size {sec['size']:#x})")
+        fail(f"PT_LOAD #{load['index']} flags must be exactly {flag_names} ({flags:#x}), got {load['flags']:#x}")
+    if not (
+        load["vaddr"] == load["paddr"] == sec["addr"]
+        and load["off"] == sec["off"]
+        and load["filesz"] == load["memsz"] == sec["size"]
+    ):
+        fail(
+            f"PT_LOAD #{load['index']} (vaddr {load['vaddr']:#x}, paddr {load['paddr']:#x}, "
+            f"offset {load['off']:#x}, filesz {load['filesz']:#x}, memsz {load['memsz']:#x}) "
+            f"does not map exactly {sec['name']} (addr {sec['addr']:#x}, offset {sec['off']:#x}, size {sec['size']:#x})"
+        )
 
 
 def check_segments(segments, text, rodata):
-    """The loader view: one R+X `PT_LOAD` mapping exactly `.text`, one R-only `PT_LOAD` mapping
-    exactly `.rodata`, plus an optional empty, non-executable `PT_GNU_STACK`. Any other
-    program header is rejected."""
+    """Require one R+X `PT_LOAD` for `.text`, one R-only `PT_LOAD` for `.rodata`, and at most one empty non-executable `PT_GNU_STACK`."""
     loads = [p for p in segments if p["type"] == PT_LOAD]
     stacks = [p for p in segments if p["type"] == PT_GNU_STACK]
     others = [p for p in segments if p["type"] not in (PT_LOAD, PT_GNU_STACK)]
     if others:
-        fail("unexpected program headers: "
-             + ", ".join(f"#{p['index']} (type {p['type']:#x})" for p in others))
+        fail("unexpected program headers: " + ", ".join(f"#{p['index']} (type {p['type']:#x})" for p in others))
     if len(loads) != 2:
         fail(f"expected exactly two PT_LOADs (.text, .rodata), got {len(loads)}")
     text_load, rodata_load = sorted(loads, key=lambda p: p["vaddr"])
@@ -317,8 +323,7 @@ def check_segments(segments, text, rodata):
         fail(f"expected at most one PT_GNU_STACK, got {len(stacks)}")
     for p in stacks:
         if p["filesz"] != 0 or p["memsz"] != 0 or p["flags"] & PF_X:
-            fail(f"PT_GNU_STACK must be empty and non-executable, got filesz {p['filesz']:#x} "
-                 f"memsz {p['memsz']:#x} flags {p['flags']:#x}")
+            fail(f"PT_GNU_STACK must be empty and non-executable, got filesz {p['filesz']:#x} memsz {p['memsz']:#x} flags {p['flags']:#x}")
 
 
 def read_symbols(data, sections):
@@ -328,59 +333,60 @@ def read_symbols(data, sections):
     symtab = symtabs[0]
     if symtab["entsize"] != SYM_SIZE or symtab["size"] % SYM_SIZE:
         fail(f".symtab entry size {symtab['entsize']} / size {symtab['size']} is not ELF64")
-    if not symtab["link"] < len(sections) or sections[symtab["link"]]["type"] != SHT_STRTAB:
+    if symtab["link"] >= len(sections) or sections[symtab["link"]]["type"] != SHT_STRTAB:
         fail(".symtab does not link to a string table")
     strtab = sections[symtab["link"]]
     strs = span(data, strtab["off"], strtab["size"], "symbol string table")
     table = span(data, symtab["off"], symtab["size"], ".symtab")
     syms = []
     for i in range(1, symtab["size"] // SYM_SIZE):
-        st_name, st_info, _, st_shndx, st_value, st_size = struct.unpack_from(
-            "<IBBHQQ", table, i * SYM_SIZE)
+        st_name, st_info, _, st_shndx, st_value, st_size = struct.unpack_from("<IBBHQQ", table, i * SYM_SIZE)
         name = cstr(strs, st_name, f"symbol {i} name")
         if st_shndx in (SHN_UNDEF, SHN_COMMON):
             fail(f"undefined or common symbol {name!r}")
-        syms.append(dict(name=name, bind=st_info >> 4, type=st_info & 0xF,
-                         shndx=st_shndx, value=st_value, size=st_size))
+        syms.append(dict(
+            name=name, bind=st_info >> 4, type=st_info & 0xF,
+            shndx=st_shndx, value=st_value, size=st_size,
+        ))
     return syms
 
 
 def check_other_symbols(syms, sections, text, rodata):
-    """Every symbol that is not `STT_FUNC` must be allowlisted: `STT_FILE`, a mapping
-    symbol, or a listed read-only object inside `.rodata`. Returns the read-only objects."""
+    """Verify every non-`STT_FUNC` symbol is allowlisted and return the sorted read-only objects."""
     text_idx, rodata_idx = sections.index(text), sections.index(rodata)
     objects = []
     for s in syms:
         what = f"symbol {s['name']!r} (type {s['type']}, section {s['shndx']:#x})"
-        if s["type"] == STT_FUNC:
-            continue
-        if s["type"] == STT_FILE:
-            if s["bind"] != STB_LOCAL or s["shndx"] != SHN_ABS:
-                fail(f"{what}: STT_FILE must be local and absolute")
-            continue
-        if s["type"] == STT_NOTYPE:
-            m = MAPPING_SYMBOL.fullmatch(s["name"])
-            if not m or s["bind"] != STB_LOCAL or s["size"] != 0:
-                fail(f"{what}: the only STT_NOTYPE symbols allowed are local $x/$d mapping symbols")
-            if m.group(1) == "x" and s["shndx"] != text_idx:
-                fail(f"{what}: $x outside .text")
-            if m.group(1) == "d" and s["shndx"] not in (rodata_idx, SHN_ABS):
-                fail(f"{what}: $d (data) outside .rodata, e.g. interleaved with .text")
-            continue
-        if s["type"] == STT_OBJECT:
-            hits = [d for d, (pat, _, _) in RODATA_OBJECTS.items() if re.fullmatch(pat, s["name"])]
-            if len(hits) != 1:
-                fail(f"{what}: not an allowlisted read-only object")
-            _, lean, size = RODATA_OBJECTS[hits[0]]
-            lo, hi = s["value"], s["value"] + s["size"]
-            if (s["shndx"] != rodata_idx or s["size"] != size or lo % 4
-                    or not rodata["addr"] <= lo < hi <= rodata["addr"] + rodata["size"]):
-                fail(f"{what}: [{lo:#x}, {hi:#x}) is not a {size}-byte, word-aligned object "
-                     "inside .rodata")
-            objects.append(dict(s, name=hits[0], lean=lean))
-            continue
-        fail(f"{what}: symbol type {s['type']} is not allowed (only STT_FUNC, STT_FILE, "
-             "mapping symbols and the allowlisted read-only objects)")
+        match s["type"]:
+            case t if t == STT_FUNC:
+                continue
+            case t if t == STT_FILE:
+                if s["bind"] != STB_LOCAL or s["shndx"] != SHN_ABS:
+                    fail(f"{what}: STT_FILE must be local and absolute")
+            case t if t == STT_NOTYPE:
+                m = MAPPING_SYMBOL.fullmatch(s["name"])
+                if not m or s["bind"] != STB_LOCAL or s["size"] != 0:
+                    fail(f"{what}: the only STT_NOTYPE symbols allowed are local $x/$d mapping symbols")
+                if m.group(1) == "x" and s["shndx"] != text_idx:
+                    fail(f"{what}: $x outside .text")
+                if m.group(1) == "d" and s["shndx"] not in (rodata_idx, SHN_ABS):
+                    fail(f"{what}: $d (data) outside .rodata, e.g. interleaved with .text")
+            case t if t == STT_OBJECT:
+                hits = [d for d, (pat, _, _) in RODATA_OBJECTS.items() if re.fullmatch(pat, s["name"])]
+                if len(hits) != 1:
+                    fail(f"{what}: not an allowlisted read-only object")
+                _, lean, size = RODATA_OBJECTS[hits[0]]
+                lo, hi = s["value"], s["value"] + s["size"]
+                if (
+                    s["shndx"] != rodata_idx
+                    or s["size"] != size
+                    or lo % 4
+                    or not rodata["addr"] <= lo < hi <= rodata["addr"] + rodata["size"]
+                ):
+                    fail(f"{what}: [{lo:#x}, {hi:#x}) is not a {size}-byte, word-aligned object inside .rodata")
+                objects.append(dict(s, name=hits[0], lean=lean))
+            case _:
+                fail(f"{what}: symbol type {s['type']} is not allowed (only STT_FUNC, STT_FILE, mapping symbols and the allowlisted read-only objects)")
     found = sorted(obj["name"] for obj in objects)
     if found != sorted(RODATA_OBJECTS):
         fail(f"read-only objects {found} != expected {sorted(RODATA_OBJECTS)}")
@@ -388,9 +394,8 @@ def check_other_symbols(syms, sections, text, rodata):
 
 
 def objdump_comments(objdump, elf, words):
-    """`addr -> assembly` from `llvm-objdump -d`, cross-checked against `words`."""
-    out = subprocess.run([objdump, "-d", "-C", "--print-imm-hex", elf],
-                         check=False, capture_output=True, text=True)
+    """Return `addr -> assembly` from `llvm-objdump -d`, cross-checked against `words`."""
+    out = subprocess.run([objdump, "-d", "-C", "--print-imm-hex", elf], check=False, capture_output=True, text=True)
     if out.returncode != 0:
         fail(f"{objdump} failed:\n{out.stderr}")
     asm = {}
@@ -405,7 +410,7 @@ def objdump_comments(objdump, elf, words):
         # Some hosts (e.g. macOS) zero x18 asynchronously, so proved code must never use it.
         if re.search(r"\b[wx]18\b", asm[addr]):
             fail(f"word {word:#010x} at {addr:#x} uses the platform register x18: {asm[addr]}")
-        # The operands, without branch-target labels (`<sym+off>`) and `//` annotations.
+        # Inspect operands after stripping branch-target labels (`<sym+off>`) and `//` annotations.
         operands = re.sub(r"<[^>]*>|//.*$", "", asm[addr]).partition(" ")[2]
         if asm[addr].startswith("f") or SIMD_FP_OPERAND.search(operands):
             fail(f"word {word:#010x} at {addr:#x} uses a SIMD&FP or SVE register: {asm[addr]}")
@@ -415,8 +420,17 @@ def objdump_comments(objdump, elf, words):
 
 
 def entry_name(name):
-    """Lean name of the entry address of function `name`."""
+    """Return the Lean name for the entry address of function `name`."""
     return "entry_" + (CORE_FUNCTIONS[name][1] if name in CORE_FUNCTIONS else name)
+
+
+def format_list_entries(items):
+    """Format Lean list literal rows with `[` on the first line and `]` on the last."""
+    last = len(items) - 1
+    return [
+        f"{'  [' if i == 0 else '   '}{body}{']' if i == last else ','}{suffix}"
+        for i, (body, suffix) in enumerate(items)
+    ]
 
 
 def render(text, text_bytes, rodata, rodata_bytes, funcs, objects, asm):
@@ -446,10 +460,8 @@ def render(text, text_bytes, rodata, rodata_bytes, funcs, objects, asm):
         lines.append(f"  [{obj['value']:#x}, {obj['value'] + obj['size']:#x})   {obj['name']}")
     lines += [
         "",
-        f".text: [{text['addr']:#x}, {text['addr'] + text['size']:#x}), {text['size']} bytes, "
-        f"SHA-256 {hashlib.sha256(text_bytes).hexdigest()}",
-        f".rodata: [{rodata['addr']:#x}, {rodata['addr'] + rodata['size']:#x}), "
-        f"{rodata['size']} bytes, SHA-256 {hashlib.sha256(rodata_bytes).hexdigest()}",
+        f".text: [{text['addr']:#x}, {text['addr'] + text['size']:#x}), {text['size']} bytes, SHA-256 {hashlib.sha256(text_bytes).hexdigest()}",
+        f".rodata: [{rodata['addr']:#x}, {rodata['addr'] + rodata['size']:#x}), {rodata['size']} bytes, SHA-256 {hashlib.sha256(rodata_bytes).hexdigest()}",
         "-/",
         "import Arm.Exec",
         "import Tactics.StepThms",
@@ -464,78 +476,75 @@ def render(text, text_bytes, rodata, rodata_bytes, funcs, objects, asm):
         lines.append(f"/-- `{f['name']}`: {n} instructions at `[{f['value']:#x}, {f['value'] + f['size']:#x})`. -/")
         lines.append(f"def {FUNCTIONS[f['name']]}_program : Program :=")
         lines.append("  def_program")
-        for i, (addr, word) in enumerate(f["words"]):
-            open_ = "  [" if i == 0 else "   "
-            close = "]" if i == n - 1 else ","
-            lines.append(f"{open_}({addr:#x}#64, {word:#010x}#32){close}  -- {asm[addr]}")
+        lines.extend(format_list_entries([
+            (f"({addr:#x}#64, {word:#010x}#32)", f"  -- {asm[addr]}")
+            for addr, word in f["words"]
+        ]))
         lines += ["", f"#genStepEqTheorems {FUNCTIONS[f['name']]}_program", ""]
+
     ordered = sorted(funcs, key=lambda f: f["value"])
     n = sum(len(f["words"]) for f in ordered)
-    # `def_program` elaborates its list recursively: deeper than the default for all of `.text`.
+    # `def_program` elaborates its list recursively and needs extra recursion depth for all of `.text`.
     lines.append("set_option maxRecDepth 100000 in")
-    lines.append(f"/-- The whole `.text`: {n} instructions at `[{text['addr']:#x}, "
-                 f"{text['addr'] + text['size']:#x})`, one function after another. -/")
+    lines.append(f"/-- The whole `.text`: {n} instructions at `[{text['addr']:#x}, {text['addr'] + text['size']:#x})`, one function after another. -/")
     lines.append("def text_program : Program :=")
     lines.append("  def_program")
     for j, f in enumerate(ordered):
         lines.append(f"  -- {f['name']}")
         for i, (addr, word) in enumerate(f["words"]):
-            first = j == 0 and i == 0
-            last = j == len(ordered) - 1 and i == len(f["words"]) - 1
-            open_ = "  [" if first else "   "
-            close = "]" if last else ","
+            open_ = "  [" if j == 0 and i == 0 else "   "
+            close = "]" if j == len(ordered) - 1 and i == len(f["words"]) - 1 else ","
             lines.append(f"{open_}({addr:#x}#64, {word:#010x}#32){close}  -- {asm[addr]}")
-    # Looking up late instructions in the whole linked program exceeds the default budget.
+
+    # Looking up late instructions in the whole linked program exceeds the default heartbeat budget.
     lines += ["", "set_option maxHeartbeats 800000 in", "#genStepEqTheorems text_program", ""]
-    lines.append("/-- Linked address of `.text`. -/")
-    lines.append(f"def text_base : BitVec 64 := {text['addr']:#x}#64")
-    lines.append("")
-    lines.append("/-- Size of `.text` in bytes. -/")
-    lines.append(f"def text_size : Nat := {text['size']:#x}")
-    lines.append("")
-    lines.append("/-- Linked address of `.rodata`. -/")
-    lines.append(f"def rodata_base : BitVec 64 := {rodata['addr']:#x}#64")
-    lines.append("")
-    lines.append("/-- Size of `.rodata` in bytes (the length of `rodata`). -/")
-    lines.append(f"def rodata_size : Nat := {rodata['size']:#x}")
-    lines.append("")
+    for doc, decl in (
+        ("Linked address of `.text`.", f"def text_base : BitVec 64 := {text['addr']:#x}#64"),
+        ("Size of `.text` in bytes.", f"def text_size : Nat := {text['size']:#x}"),
+        ("Linked address of `.rodata`.", f"def rodata_base : BitVec 64 := {rodata['addr']:#x}#64"),
+        ("Size of `.rodata` in bytes (the length of `rodata`).", f"def rodata_size : Nat := {rodata['size']:#x}"),
+    ):
+        lines += [f"/-- {doc} -/", decl, ""]
+
     for f in sorted(funcs, key=lambda f: f["value"]):
-        lines.append(f"/-- Linked entry address of `{f['name']}`. -/")
-        lines.append(f"def {entry_name(f['name'])} : BitVec 64 := {f['value']:#x}#64")
-        lines.append("")
+        lines += [
+            f"/-- Linked entry address of `{f['name']}`. -/",
+            f"def {entry_name(f['name'])} : BitVec 64 := {f['value']:#x}#64",
+            "",
+        ]
     for obj in objects:
-        lines.append(f"/-- Linked address of the {obj['size']}-byte `{obj['name']}` in `.rodata`. -/")
-        lines.append(f"def {obj['lean']} : BitVec 64 := {obj['value']:#x}#64")
-        lines.append("")
+        lines += [
+            f"/-- Linked address of the {obj['size']}-byte `{obj['name']}` in `.rodata`. -/",
+            f"def {obj['lean']} : BitVec 64 := {obj['value']:#x}#64",
+            "",
+        ]
+
     lines.append(f"/-- The {len(rodata_bytes)} bytes of `.rodata`, in address order from `rodata_base`")
     lines.append("(comments: the little-endian `u32` at each row's address). -/")
     lines.append("def rodata : List (BitVec 8) :=")
     rows = [rodata_bytes[i : i + 4] for i in range(0, len(rodata_bytes), 4)]
-    for i, row in enumerate(rows):
-        open_ = "  [" if i == 0 else "   "
-        close = "]" if i == len(rows) - 1 else ","
-        cells = ", ".join(f"{b:#04x}#8" for b in row)
-        note = f"{rodata['addr'] + 4 * i:#x}"
-        if len(row) == 4:
-            note += f": {struct.unpack('<I', row)[0]:#010x}"
-        lines.append(f"{open_}{cells}{close}  -- {note}")
-    lines.append("")
-    lines.append("/-- Every program, for `Tools/Audit.lean`. -/")
-    lines.append("def programs : List (String × Program) :=")
+    lines.extend(format_list_entries([
+        (
+            ", ".join(f"{b:#04x}#8" for b in row),
+            f"  -- {rodata['addr'] + 4 * i:#x}" + (f": {struct.unpack('<I', row)[0]:#010x}" if len(row) == 4 else ""),
+        )
+        for i, row in enumerate(rows)
+    ]))
+
+    lines += ["", "/-- Every program, for `Tools/Audit.lean`. -/", "def programs : List (String × Program) :="]
     progs = [FUNCTIONS[f["name"]] for f in funcs if f["name"] in FUNCTIONS] + ["text"]
-    for i, name in enumerate(progs):
-        open_ = "  [" if i == 0 else "   "
-        close = "]" if i == len(progs) - 1 else ","
-        lines.append(f"{open_}(\"{name}_program\", {name}_program){close}")
-    lines.append("")
-    lines.append("/-- Every function with its entry address and the program it is proved over")
-    lines.append("(for `Tools/Audit.lean`). -/")
-    lines.append("def all : List (String × BitVec 64 × Program) :=")
-    for i, f in enumerate(funcs):
-        open_ = "  [" if i == 0 else "   "
-        close = "]" if i == len(funcs) - 1 else ","
-        prog = FUNCTIONS.get(f["name"], "text")
-        lines.append(f"{open_}(\"{f['name']}\", {entry_name(f['name'])}, {prog}_program){close}")
+    lines.extend(format_list_entries([(f'("{name}_program", {name}_program)', "") for name in progs]))
+
+    lines += [
+        "",
+        "/-- Every function with its entry address and the program it is proved over",
+        "(for `Tools/Audit.lean`). -/",
+        "def all : List (String × BitVec 64 × Program) :=",
+    ]
+    lines.extend(format_list_entries([
+        (f'("{f["name"]}", {entry_name(f["name"])}, {FUNCTIONS.get(f["name"], "text")}_program)', "")
+        for f in funcs
+    ]))
     lines += ["", f"end {NAMESPACE}", ""]
     return "\n".join(lines)
 
@@ -569,8 +578,7 @@ def main():
             continue
         hits = [d for d, (pat, _) in CORE_FUNCTIONS.items() if re.fullmatch(pat, s["name"])]
         if len(hits) != 1:
-            fail(f"function {s['name']!r} is neither a listed r4s_* export nor an allowlisted "
-                 "simplicity_core function")
+            fail(f"function {s['name']!r} is neither a listed r4s_* export nor an allowlisted simplicity_core function")
         named.append(dict(s, name=hits[0]))
     names = sorted(s["name"] for s in named)
     if names != sorted(exports + list(CORE_FUNCTIONS)):
@@ -608,9 +616,11 @@ def main():
             current = None
         if current != rendered:
             fail(f"{args.out} is out of sync with {args.elf}; run `just bin-extract`")
-        print(f"extract_elf: {args.out} matches {args.elf} "
-              f"({sum(len(f['words']) for f in funcs)} words in {len(funcs)} functions, "
-              f"{len(rodata_bytes)} .rodata bytes, {len(objects)} read-only objects)")
+        print(
+            f"extract_elf: {args.out} matches {args.elf} "
+            f"({sum(len(f['words']) for f in funcs)} words in {len(funcs)} functions, "
+            f"{len(rodata_bytes)} .rodata bytes, {len(objects)} read-only objects)"
+        )
     else:
         with open(args.out, "w", encoding="utf-8") as fh:
             fh.write(rendered)

@@ -1,17 +1,13 @@
-/* Fixed layout for the Track B ELF:
- * `rust/crates/core/proofs/lean-bin/Tools/extract_elf.py` copies these
- * virtual addresses verbatim into `SimplicityBin/Program/Sha256.lean`.
- * `.text` and `.rodata` get one page-aligned `PT_LOAD` each: `R|X` and `R`. */
+/* Fixed layout for the Track B ELF.
+ * `rust/crates/core/proofs/lean-bin/Tools/extract_elf.py` copies these virtual addresses verbatim into `SimplicityBin/Program/Sha256.lean`.
+ * `.text` and `.rodata` get one page-aligned `PT_LOAD` each with `R|X` and `R` flags. */
 PHDRS {
   text   PT_LOAD FLAGS(5);  /* PF_R | PF_X */
   rodata PT_LOAD FLAGS(4);  /* PF_R */
 }
 SECTIONS {
   . = 0x10000;
-  /* Proved symbols are listed in fixed groups (generic `simplicity_core`
-   * instances by mangled-name pattern) with a trailing catch-all so appending
-   * new exports at the end usually keeps earlier addresses stable — unless a
-   * new symbol matches an earlier `SORT_BY_NAME` wildcard or changes codegen. */
+  /* Proved symbols are listed in fixed groups (generic `simplicity_core` instances by mangled-name pattern) with a trailing catch-all so appending new exports usually keeps earlier addresses stable unless a new symbol matches an earlier `SORT_BY_NAME` wildcard or changes codegen. */
   .text   : {
     *(SORT_BY_NAME(.text.r4s_sha256_*))
     *(.text._RINvNt*15simplicity_core6sha25618compress_2x32_into*)

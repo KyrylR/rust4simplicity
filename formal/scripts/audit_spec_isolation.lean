@@ -1,6 +1,6 @@
 import Lean
 
-/-! Data-mode Spec isolation audit: requires `SimplicityCore.Spec` to depend only on `Init.*`. -/
+/-! Require `SimplicityCore.Spec` to depend only on `Init.*` in data mode. -/
 open Lean
 #eval show IO Unit from do
   initSearchPath (← findSysroot)

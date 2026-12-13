@@ -1,8 +1,8 @@
 import Lean
 
-/-! Data-mode kernel audit for Track A (`SimplicityCore`): loads oleans with `trustLevel := 0`,
-rejects templates/module-system/out-of-tree oleans/axioms/opaques/unsafe constants, checks
-all reachable axioms are in `[propext, Classical.choice, Quot.sound]`, and prints `IMPORTED:`. -/
+/-! Audit Track A (`SimplicityCore`) in data mode by loading oleans with `trustLevel := 0`.
+Reject templates, module-system modules, out-of-tree oleans, axioms, opaques, and unsafe constants.
+Verify every reachable axiom is in `[propext, Classical.choice, Quot.sound]`, then print `IMPORTED:` lines. -/
 
 open Lean
 #eval show IO Unit from do
@@ -30,12 +30,12 @@ open Lean
     let some idx := env.getModuleIdxFor? c | continue
     let m := env.header.moduleNames[idx.toNat]!
     unless (`SimplicityCore).isPrefixOf m do continue
-    if info matches .axiomInfo _ then
-      throw <| IO.userError s!"{m}: forbidden axiom {c}"
-    if info matches .opaqueInfo _ then
-      throw <| IO.userError s!"{m}: forbidden opaque {c}"
-    if info.isUnsafe then
-      throw <| IO.userError s!"{m}: forbidden unsafe/partial constant {c}"
+    match info with
+    | .axiomInfo _ => throw <| IO.userError s!"{m}: forbidden axiom {c}"
+    | .opaqueInfo _ => throw <| IO.userError s!"{m}: forbidden opaque {c}"
+    | _ =>
+      if info.isUnsafe then
+        throw <| IO.userError s!"{m}: forbidden unsafe/partial constant {c}"
     if !vis.contains c then
       vis := vis.insert c
       work := work.push c
@@ -63,7 +63,9 @@ open Lean
       for r in v.rules do
         st := addExpr r.rhs st
     | _ => pure ()
-    vis := st.1; work := st.2
+    let (vis', work') := st
+    vis := vis'
+    work := work'
   for a in axioms.toList do
     unless allowed.contains a do
       throw <| IO.userError s!"SimplicityCore depends on forbidden axiom {a}"

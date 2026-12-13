@@ -7,8 +7,7 @@ license.workspace = true
 description = "C-ABI wrappers over simplicity-core, linked into the AArch64 ELF proved in proofs/lean-bin"
 
 [lib]
-# `just bin-build` additionally builds this crate as a `staticlib` for
-# `aarch64-unknown-none-softfloat` and links it with `link.ld`.
+# `just bin-build` additionally builds this crate as a `staticlib` for `aarch64-unknown-none-softfloat` and links it with `link.ld`.
 crate-type = ["rlib"]
 
 [dependencies]

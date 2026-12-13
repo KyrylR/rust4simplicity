@@ -7,7 +7,7 @@ lean_dir := "rust/crates/core/proofs/lean"
 spec_dir := "rust/crates/core/proofs/spec"
 scripts_dir := justfile_directory() / "formal/scripts"
 
-# Track B: AArch64 binary proofs (`formal/README.md`).
+# Track B proves AArch64 binary properties described in `formal/README.md`.
 bin_dir := "rust/crates/core/proofs/lean-bin"
 bin_target := "aarch64-unknown-none-softfloat"
 bin_elf := "rust/target/bin-abi/simplicity-bin-abi.elf"
@@ -73,8 +73,7 @@ verify-hygiene:
         fi
     done < <(find . -path ./.lake -prune -o -name aeneas-error.log -print0)
 
-    # 2. Data-mode kernel audits (Track A reachability + standalone Spec isolation)
-    #    and orphan-module coverage checks.
+    # 2. Run data-mode kernel audits for Track A reachability and standalone Spec isolation, then check for orphan modules.
     run_audit() {
         local script=$1 prefix=$2 label=$3 expected=$4 out imported orphans
         if ! out=$(lake env lean "$scripts/$script" 2>&1); then
@@ -103,13 +102,13 @@ verify-hygiene:
         run_audit audit_spec_isolation.lean SPEC "Spec modules missing from SimplicityCore.Spec (bypass isolation guard)" "$expected_spec"
     fi
 
-    # 2c. Independent external kernel replay (rejects debug.skipKernelTC bypasses).
+    # 2c. Replay compiled declarations externally with leanchecker to reject debug.skipKernelTC bypasses.
     if ! lake env leanchecker SimplicityCore; then
         echo "error: leanchecker rejected SimplicityCore" >&2
         status=1
     fi
 
-    # 3. Fast source lint (excludes *_Template.lean which Aeneas may emit with external axioms).
+    # 3. Run the fast source lint while excluding *_Template.lean files that Aeneas may emit with external axioms.
     trusted=$(find SimplicityCore/Extraction SimplicityCore/Assumptions -name '*.lean' ! -name '*_Template.lean' | sort)
     if [ -n "$trusted" ] && LC_ALL=C awk -f "$scripts/lint_lean.awk" $trusted | grep -wE 'sorry|axiom|opaque|debug\.skipKernelTC'; then
         echo "error: Extraction/ or Assumptions/ contains sorry, axiom, opaque, or debug.skipKernelTC" >&2
@@ -124,7 +123,7 @@ verify-hygiene:
 
     exit "$status"
 
-# --- Track B --------------------------------------------------------------------------
+# Track B recipes.
 
 # Link `rust/crates/bin-abi` into the bare-metal AArch64 ELF for Track B.
 bin-build:
@@ -137,15 +136,12 @@ bin-build:
     sysroot=$(rustc --print sysroot)
     tools="$sysroot/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
 
-    # `-Z fixed-x18` keeps LLVM off the platform register x18, which some hosts (e.g. macOS)
-    # clobber asynchronously. The prebuilt `core` lacks the flag, hence the ABI-mismatch
-    # allowance: no `core` code reaches `.text` (`extract_elf.py` requires the `r4s_*`
-    # functions and an allowlist of `simplicity_core` functions to tile it, and rejects any
-    # word that names x18). A negative branch-merging cost stops LLVM from fusing two
-    # conditional branches into `ccmp`, which LNSym does not model. Disabling function
-    # merging keeps every export its own code: identical bodies (`r4s_jet_ch_32` and
-    # `r4s_sha256_ch`) would otherwise become aliases and move proved functions.
-    # Allow 24 scalar stores so clearing the 96-byte Jacobian infinity result stays inline.
+    # `-Z fixed-x18` keeps LLVM off the platform register x18, which some hosts (e.g. macOS) clobber asynchronously.
+    # The prebuilt `core` lacks the flag, hence the ABI-mismatch allowance.
+    # No `core` code reaches `.text` because `extract_elf.py` requires the `r4s_*` functions and an allowlist of `simplicity_core` functions to tile it, and rejects any word naming x18.
+    # A negative branch-merging cost stops LLVM from fusing two conditional branches into `ccmp`, which LNSym does not model.
+    # Disabling function merging keeps every export its own code so identical bodies like `r4s_jet_ch_32` and `r4s_sha256_ch` do not become aliases and move proved functions.
+    # Allowing 24 scalar stores keeps clearing the 96-byte Jacobian infinity result inline.
     RUSTFLAGS="-C opt-level=2 -Cjump-tables=no -C panic=abort -C codegen-units=1 -C llvm-args=-aarch64-br-merging-base-cost=-1 -C llvm-args=-max-store-memset=24 -Z merge-functions=disabled -Z fixed-x18 -C unsafe-allow-abi-mismatch=fixed-x18 -D warnings" \
         cargo rustc {{ cargo_args }} -p simplicity-bin-abi --release --locked \
         --target {{ bin_target }} --crate-type staticlib
@@ -165,25 +161,23 @@ bin-build:
     fi
     "$tools/llvm-nm" -n --defined-only {{ bin_elf }} | grep ' T '
 
+_bin-extract-elf flag="": bin-build
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export RUSTUP_TOOLCHAIN=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust/rust-toolchain.toml)
+    tools="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
+    python3 -I {{ bin_dir }}/Tools/extract_elf.py --elf {{ bin_elf }} \
+        --objdump "$tools/llvm-objdump" --out {{ bin_program }} {{ flag }}
+
 alias bin-gen := bin-extract
 
 # Regenerate the committed Lean program from the linked ELF.
-bin-extract: bin-build
-    #!/usr/bin/env bash
-    set -euo pipefail
-    export RUSTUP_TOOLCHAIN=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust/rust-toolchain.toml)
-    tools="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
-    python3 -I {{ bin_dir }}/Tools/extract_elf.py --elf {{ bin_elf }} \
-        --objdump "$tools/llvm-objdump" --out {{ bin_program }}
+bin-extract:
+    just _bin-extract-elf
 
 # Fail unless the committed Lean program matches the freshly linked ELF byte for byte.
-bin-sync: bin-build
-    #!/usr/bin/env bash
-    set -euo pipefail
-    export RUSTUP_TOOLCHAIN=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust/rust-toolchain.toml)
-    tools="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
-    python3 -I {{ bin_dir }}/Tools/extract_elf.py --elf {{ bin_elf }} \
-        --objdump "$tools/llvm-objdump" --out {{ bin_program }} --check
+bin-sync:
+    just _bin-extract-elf --check
 
 # Reset LNSym to the pinned revision and reapply patches, keeping its Lake build cache.
 bin-setup:
@@ -220,12 +214,11 @@ bin-check: bin-sync bin-setup
         lake --packages=<(echo '{{ bin_local_lnsym }}') "$@"
     }
     patched_lake build --wfail
-    # Re-check every SimplicityBin.* and Spec declaration with the kernel from its .olean,
-    # independently of the elaborator that produced it (catches skipped kernel checks).
+    # Re-check every SimplicityBin.* and Spec declaration with the kernel from its .olean, independently of the elaborator that produced it, to catch skipped kernel checks.
     patched_lake env leanchecker --verbose SimplicityBin SimplicityCore.Spec
-    # `Tools.Cosim` only runs in `bin-cosim`, on an AArch64 host; type-check it here.
+    # Type-check `Tools.Cosim` here even though it only executes in `bin-cosim` on an AArch64 host.
     patched_lake build --wfail Tools.Audit Tools.Cosim
-    # The audit runs on this host. Nix's macOS minimum predates Lean's bundled libraries.
+    # The audit runs on this host, and Nix's macOS minimum predates Lean's bundled libraries.
     if [[ "$OSTYPE" == darwin* ]]; then
         MACOSX_DEPLOYMENT_TARGET=$(sw_vers -productVersion)
         export MACOSX_DEPLOYMENT_TARGET
@@ -271,8 +264,7 @@ bin-check: bin-sync bin-setup
 bin-cosim tests="200": bin-setup
     #!/usr/bin/env bash
     set -euo pipefail
-    # LNSym's random tests (`tests` per instruction class), then the directed cases of
-    # `Tools/Cosim.lean`.
+    # Run LNSym's random tests (`tests` per instruction class), followed by the directed cases in `Tools/Cosim.lean`.
     case "$(uname -m)" in
         arm64 | aarch64) ;;
         *) echo "error: bin-cosim runs instructions on the host CPU, so it needs an AArch64 host" >&2; exit 1 ;;
@@ -280,8 +272,7 @@ bin-cosim tests="200": bin-setup
     cd {{ bin_dir }}
     lake build @lnsym/lnsym cosim
     cd .lake/packages/lnsym
-    # LNSym's `armsimulate` builds every test with `$CC`, else `gcc`, which on macOS is an xcrun
-    # shim that fails under the Nix dev shell's SDK settings; the dev shell's `$CC` works.
+    # LNSym's `armsimulate` builds each test with `$CC` or `gcc`, and on macOS `gcc` is an xcrun shim that fails under Nix dev-shell SDK settings while the dev shell's `$CC` works.
     export CC="${CC:-cc}"
     git clean -fdqX Arm/Insts/Cosim/tests
     .lake/build/bin/lnsym --num-tests {{ tests }}

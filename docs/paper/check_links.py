@@ -1,16 +1,9 @@
 #!/usr/bin/env python3
 """Validate Lean references, Appendix A excerpts, and relative Markdown links.
 
-Checks:
-  1. Every `#lean(...)` call in `docs/paper/simplicity.typ` (single-entry,
-     flat multi-entry, and tuple-grouped multi-entry forms): target file exists
-     under `rust/crates/core/proofs/`, every line number is in bounds, and the
-     referenced declaration or constructor matches that exact line.
-  2. Every `#excerpt(...)` call in `docs/paper/simplicity.typ` (both marker
-     boundaries and numeric line ranges) and static `#link(repo + "/...")`
-     repository paths.
-  3. Every relative Markdown link (including `#L...` line anchors and GitHub
-     `#heading-slug` anchors) across the repository and crate documentation.
+Check every `#lean(...)` call in `docs/paper/simplicity.typ` (single-entry, flat multi-entry, and tuple-grouped forms) so the target file exists under `rust/crates/core/proofs/`, every line number is in bounds, and the referenced declaration or constructor matches that exact line.
+Check every `#excerpt(...)` call (marker boundaries and numeric line ranges) and static `#link(repo + "/...")` repository paths in `docs/paper/simplicity.typ`.
+Check every relative Markdown link (including `#L...` line anchors and GitHub `#heading-slug` anchors) across the repository and crate documentation.
 """
 
 from __future__ import annotations
@@ -50,19 +43,18 @@ LEAN_KEYWORDS = (
     r"axiom|opaque|constant"
 )
 TOKEN_RE = re.compile(
-    r'\s*(?:("(?:\\.|[^"\\])*")|(\d+)|(\()|(\))|(,))'
+    r'\s*(?:(?P<STR>"(?:\\.|[^"\\])*")|(?P<INT>\d+)|(?P<LPAREN>\()|(?P<RPAREN>\))|(?P<COMMA>,))'
 )
+TYPST_ESCAPES = {'"': '"', "\\": "\\", "n": "\n", "r": "\r", "t": "\t"}
 
 _lines_cache: dict[Path, list[str]] = {}
 _headings_cache: dict[Path, set[str]] = {}
 
 
 def read_lines(path: Path) -> list[str]:
-    lines = _lines_cache.get(path)
-    if lines is None:
-        lines = path.read_text(encoding="utf-8").splitlines()
-        _lines_cache[path] = lines
-    return lines
+    if path not in _lines_cache:
+        _lines_cache[path] = path.read_text(encoding="utf-8").splitlines()
+    return _lines_cache[path]
 
 
 def rel_display(path: Path) -> str:
@@ -74,7 +66,7 @@ def rel_display(path: Path) -> str:
 
 @lru_cache(maxsize=None)
 def resolve_in_repo(base_dir: Path, raw_rel: str) -> Path | None:
-    """Require the spelling GitHub will serve, even on case-insensitive macOS."""
+    """Require the exact case spelling GitHub serves, even on case-insensitive macOS."""
     if Path(raw_rel).is_absolute() or "\0" in raw_rel:
         return None
     candidate = base_dir
@@ -90,7 +82,7 @@ def resolve_in_repo(base_dir: Path, raw_rel: str) -> Path | None:
 
 
 def lean_target(base_dir: Path, raw_rel: str) -> Path | None:
-    """Typst appends the path verbatim to a fixed URL prefix."""
+    """Resolve a Lean path that Typst appends verbatim to a fixed URL prefix."""
     if not re.fullmatch(r"[\w./'-]+\.lean", raw_rel) or ".." in Path(raw_rel).parts:
         return None
     path = resolve_in_repo(base_dir, raw_rel)
@@ -99,8 +91,29 @@ def lean_target(base_dir: Path, raw_rel: str) -> Path | None:
     return path
 
 
+def skip_inline_code(text: str, pos: int) -> int:
+    """Given `text[pos] == '`'`, return the index immediately after matching closing backticks."""
+    n = len(text)
+    end_open = pos
+    while end_open < n and text[end_open] == "`":
+        end_open += 1
+    tick_len = end_open - pos
+    j = end_open
+    while j < n:
+        if text[j] != "`":
+            j += 1
+            continue
+        k = j
+        while k < n and text[k] == "`":
+            k += 1
+        if k - j == tick_len:
+            return k
+        j = k
+    return end_open
+
+
 def strip_typst_comments(text: str) -> str:
-    """Replace Typst line/block comments with spaces while preserving newlines."""
+    """Replace Typst line and block comments with spaces while preserving newlines."""
     out: list[str] = []
     i = 0
     n = len(text)
@@ -117,37 +130,39 @@ def strip_typst_comments(text: str) -> str:
                 in_str = False
             i += 1
             continue
-        if c == "`":
-            end_raw = skip_inline_code(text, i)
-            out.append(text[i:end_raw])
-            i = end_raw
-        elif c == '"':
-            in_str = True
-            out.append(c)
-            i += 1
-        elif c == "/" and i + 1 < n and text[i + 1] == "/":
-            while i < n and text[i] != "\n":
-                out.append(" ")
-                i += 1
-        elif c == "/" and i + 1 < n and text[i + 1] == "*":
-            depth = 1
-            out.extend((" ", " "))
-            i += 2
-            while i < n and depth > 0:
-                if text[i] == "/" and i + 1 < n and text[i + 1] == "*":
-                    depth += 1
-                    out.extend((" ", " "))
-                    i += 2
-                elif text[i] == "*" and i + 1 < n and text[i + 1] == "/":
-                    depth -= 1
-                    out.extend((" ", " "))
-                    i += 2
-                else:
-                    out.append("\n" if text[i] == "\n" else " ")
+        match text[i : i + 2]:
+            case "//":
+                while i < n and text[i] != "\n":
+                    out.append(" ")
                     i += 1
-        else:
-            out.append(c)
-            i += 1
+            case "/*":
+                depth = 1
+                out.extend((" ", " "))
+                i += 2
+                while i < n and depth > 0:
+                    match text[i : i + 2]:
+                        case "/*":
+                            depth += 1
+                            out.extend((" ", " "))
+                            i += 2
+                        case "*/":
+                            depth -= 1
+                            out.extend((" ", " "))
+                            i += 2
+                        case _:
+                            out.append("\n" if text[i] == "\n" else " ")
+                            i += 1
+            case _ if c == "`":
+                end_raw = skip_inline_code(text, i)
+                out.append(text[i:end_raw])
+                i = end_raw
+            case _ if c == '"':
+                in_str = True
+                out.append(c)
+                i += 1
+            case _:
+                out.append(c)
+                i += 1
     return "".join(out)
 
 
@@ -175,47 +190,41 @@ def find_typst_calls(text: str, macro_name: str) -> list[tuple[int, str]]:
             in_str = True
             i += 1
             continue
-        if text.startswith(needle, i):
-            line_no = text.count("\n", 0, i) + 1
-            j = i + len(needle)
-            depth = 1
-            arg_in_str = False
-            while j < n and depth > 0:
-                ch = text[j]
-                if arg_in_str:
-                    if ch == "\\" and j + 1 < n:
-                        j += 2
-                        continue
-                    if ch == '"':
-                        arg_in_str = False
-                else:
-                    if ch == '"':
-                        arg_in_str = True
-                    elif ch == "(":
-                        depth += 1
-                    elif ch == ")":
-                        depth -= 1
-                j += 1
-            if depth != 0:
-                # Never accept otherwise valid arguments if the closing parenthesis is missing.
-                calls.append((line_no, ""))
-                break
-            calls.append((line_no, text[i + len(needle) : j - 1]))
-            i = j
+        if not text.startswith(needle, i):
+            i += 1
             continue
-        i += 1
+        line_no = text.count("\n", 0, i) + 1
+        j = i + len(needle)
+        depth = 1
+        arg_in_str = False
+        while j < n and depth > 0:
+            ch = text[j]
+            if arg_in_str:
+                if ch == "\\" and j + 1 < n:
+                    j += 2
+                    continue
+                if ch == '"':
+                    arg_in_str = False
+            else:
+                match ch:
+                    case '"':
+                        arg_in_str = True
+                    case "(":
+                        depth += 1
+                    case ")":
+                        depth -= 1
+            j += 1
+        if depth != 0:
+            # Never accept otherwise valid arguments when the closing parenthesis is missing.
+            calls.append((line_no, ""))
+            break
+        calls.append((line_no, text[i + len(needle) : j - 1]))
+        i = j
     return calls
 
 
 def unescape_typst_str(literal: str) -> str:
-    body = literal[1:-1]
-    return re.sub(r'\\(["\\nrt])', lambda m: {
-        '"': '"',
-        "\\": "\\",
-        "n": "\n",
-        "r": "\r",
-        "t": "\t",
-    }[m.group(1)], body)
+    return re.sub(r'\\(["\\nrt])', lambda m: TYPST_ESCAPES[m.group(1)], literal[1:-1])
 
 
 def tokenize_args(inner: str) -> list[tuple[str, str | int]] | None:
@@ -229,16 +238,16 @@ def tokenize_args(inner: str) -> list[tuple[str, str | int]] | None:
         m = TOKEN_RE.match(inner, pos)
         if not m:
             return None
-        if m.group(1) is not None:
-            tokens.append(("STR", unescape_typst_str(m.group(1))))
-        elif m.group(2) is not None:
-            tokens.append(("INT", int(m.group(2))))
-        elif m.group(3) is not None:
-            tokens.append(("LPAREN", "("))
-        elif m.group(4) is not None:
-            tokens.append(("RPAREN", ")"))
-        elif m.group(5) is not None:
-            tokens.append(("COMMA", ","))
+        kind = m.lastgroup
+        assert kind is not None
+        raw = m.group(kind)
+        match kind:
+            case "STR":
+                tokens.append(("STR", unescape_typst_str(raw)))
+            case "INT":
+                tokens.append(("INT", int(raw)))
+            case _:
+                tokens.append((kind, raw))
         pos = m.end()
     return tokens
 
@@ -246,7 +255,7 @@ def tokenize_args(inner: str) -> list[tuple[str, str | int]] | None:
 def parse_lean_call(inner: str) -> tuple[str, list[tuple[int, str]]] | str:
     """Parse `#lean("path", 42, "lbl", ...)` or `#lean("path", (42, "lbl"), ...)`."""
     tokens = tokenize_args(inner)
-    if tokens is None or not tokens or tokens[0][0] != "STR":
+    if not tokens or tokens[0][0] != "STR":
         return "could not parse #lean(...) arguments"
     path = str(tokens[0][1])
     i = 1
@@ -256,33 +265,21 @@ def parse_lean_call(inner: str) -> tuple[str, list[tuple[int, str]]] | str:
             return f"expected ',' in #lean(...) near {tokens[i][1]!r}"
         i += 1
         if i >= len(tokens):
-            break  # trailing comma
-        if tokens[i][0] == "LPAREN":
-            # Tuple entry: (line, "label") with optional trailing comma
-            if (
-                i + 4 < len(tokens)
-                and tokens[i + 1][0] == "INT"
-                and tokens[i + 2][0] == "COMMA"
-                and tokens[i + 3][0] == "STR"
-            ):
-                end = i + 4
-                if end < len(tokens) and tokens[end][0] == "COMMA":
-                    end += 1
-                if end < len(tokens) and tokens[end][0] == "RPAREN":
-                    entries.append((int(tokens[i + 1][1]), str(tokens[i + 3][1])))
-                    i = end + 1
-                    continue
-            return "malformed tuple entry in #lean(...); expected (line, \"label\")"
-        if (
-            i + 2 < len(tokens)
-            and tokens[i][0] == "INT"
-            and tokens[i + 1][0] == "COMMA"
-            and tokens[i + 2][0] == "STR"
-        ):
-            entries.append((int(tokens[i][1]), str(tokens[i + 2][1])))
-            i += 3
-            continue
-        return "malformed (line, \"label\") pair in #lean(...)"
+            break
+        match tokens[i:]:
+            case [("LPAREN", _), ("INT", ln), ("COMMA", _), ("STR", lbl), ("COMMA", _), ("RPAREN", _), *_]:
+                entries.append((int(ln), str(lbl)))
+                i += 6
+            case [("LPAREN", _), ("INT", ln), ("COMMA", _), ("STR", lbl), ("RPAREN", _), *_]:
+                entries.append((int(ln), str(lbl)))
+                i += 5
+            case [("LPAREN", _), *_]:
+                return 'malformed tuple entry in #lean(...); expected (line, "label")'
+            case [("INT", ln), ("COMMA", _), ("STR", lbl), *_]:
+                entries.append((int(ln), str(lbl)))
+                i += 3
+            case _:
+                return 'malformed (line, "label") pair in #lean(...)'
     if not entries:
         return "#lean(...) must include at least one (line, label) entry"
     return path, entries
@@ -314,27 +311,16 @@ def check_lean_calls(typ_text: str, errors: list[str]) -> tuple[int, int]:
         rel_path, entries = parsed
         target = lean_target(PROOFS_ROOT, rel_path)
         if target is None:
-            errors.append(
-                f"docs/paper/simplicity.typ:{call_line}: "
-                f"#lean target does not exist: rust/crates/core/proofs/{rel_path}"
-            )
+            errors.append(f"docs/paper/simplicity.typ:{call_line}: #lean target does not exist: rust/crates/core/proofs/{rel_path}")
             continue
         lines = read_lines(target)
         for line_no, label in entries:
-            if line_no < 1 or line_no > len(lines):
-                errors.append(
-                    f"docs/paper/simplicity.typ:{call_line}: "
-                    f"#lean line {line_no} out of range for {rel_display(target)} "
-                    f"(1..{len(lines)}) for `{label}`"
-                )
+            if not (1 <= line_no <= len(lines)):
+                errors.append(f"docs/paper/simplicity.typ:{call_line}: #lean line {line_no} out of range for {rel_display(target)} (1..{len(lines)}) for `{label}`")
                 continue
             src_line = lines[line_no - 1]
             if not lean_line_matches_label(src_line, label):
-                errors.append(
-                    f"docs/paper/simplicity.typ:{call_line}: "
-                    f"#lean declaration mismatch at {rel_display(target)}:{line_no} "
-                    f"for `{label}` (found: {src_line.strip()!r})"
-                )
+                errors.append(f"docs/paper/simplicity.typ:{call_line}: #lean declaration mismatch at {rel_display(target)}:{line_no} for `{label}` (found: {src_line.strip()!r})")
                 continue
             verified_entries += 1
     return len(calls), verified_entries
@@ -346,67 +332,42 @@ def check_excerpts(typ_text: str, errors: list[str]) -> int:
     for call_line, inner in calls:
         tokens = tokenize_args(inner)
         if tokens is None:
-            errors.append(
-                f"docs/paper/simplicity.typ:{call_line}: could not parse #excerpt(...) arguments"
-            )
+            errors.append(f"docs/paper/simplicity.typ:{call_line}: could not parse #excerpt(...) arguments")
             continue
         if tokens and tokens[-1][0] == "COMMA":
             tokens.pop()
-        if len(tokens) != 5 or tokens[0][0] != "STR" or tokens[1::2] != [("COMMA", ",")] * 2:
-            errors.append(
-                f"docs/paper/simplicity.typ:{call_line}: "
-                "#excerpt expects (file, start, stop)"
-            )
-            continue
-        raw_file = str(tokens[0][1])
-        target = lean_target(SPEC_ROOT, raw_file)
+        match tokens:
+            case [("STR", raw_file), ("COMMA", _), (start_kind, start_val), ("COMMA", _), (stop_kind, stop_val)]:
+                pass
+            case _:
+                errors.append(f"docs/paper/simplicity.typ:{call_line}: #excerpt expects (file, start, stop)")
+                continue
+        target = lean_target(SPEC_ROOT, str(raw_file))
         if target is None:
-            errors.append(
-                f"docs/paper/simplicity.typ:{call_line}: "
-                f"#excerpt target does not exist: {raw_file}"
-            )
+            errors.append(f"docs/paper/simplicity.typ:{call_line}: #excerpt target does not exist: {raw_file}")
             continue
-        source = target.read_text(encoding="utf-8")
-        lines = read_lines(target)
-        start_kind, start_val = tokens[2]
-        stop_kind, stop_val = tokens[4]
-        if start_kind == "STR" and stop_kind == "STR":
-            first = source.find(str(start_val))
-            last = source.find(str(stop_val))
-            if not start_val or first == -1:
-                errors.append(
-                    f"docs/paper/simplicity.typ:{call_line}: "
-                    f"#excerpt start marker not found in {rel_display(target)}: {start_val!r}"
-                )
-                continue
-            if not stop_val or last == -1:
-                errors.append(
-                    f"docs/paper/simplicity.typ:{call_line}: "
-                    f"#excerpt stop marker not found in {rel_display(target)}: {stop_val!r}"
-                )
-                continue
-            if first >= last or not source[first:last].strip():
-                errors.append(
-                    f"docs/paper/simplicity.typ:{call_line}: "
-                    f"#excerpt markers out of order or empty in {rel_display(target)}"
-                )
-                continue
-            verified += 1
-        elif start_kind == "INT" and stop_kind == "INT":
-            s_ln, e_ln = int(start_val), int(stop_val)
-            if not (1 <= s_ln <= e_ln <= len(lines)):
-                errors.append(
-                    f"docs/paper/simplicity.typ:{call_line}: "
-                    f"#excerpt line range {s_ln}..{e_ln} out of bounds "
-                    f"for {rel_display(target)} (1..{len(lines)})"
-                )
-                continue
-            verified += 1
-        else:
-            errors.append(
-                f"docs/paper/simplicity.typ:{call_line}: "
-                f"#excerpt start/stop must both be strings or both be line numbers"
-            )
+        match (start_kind, stop_kind):
+            case ("STR", "STR"):
+                source = target.read_text(encoding="utf-8")
+                first = source.find(str(start_val))
+                last = source.find(str(stop_val))
+                if not start_val or first == -1:
+                    errors.append(f"docs/paper/simplicity.typ:{call_line}: #excerpt start marker not found in {rel_display(target)}: {start_val!r}")
+                elif not stop_val or last == -1:
+                    errors.append(f"docs/paper/simplicity.typ:{call_line}: #excerpt stop marker not found in {rel_display(target)}: {stop_val!r}")
+                elif first >= last or not source[first:last].strip():
+                    errors.append(f"docs/paper/simplicity.typ:{call_line}: #excerpt markers out of order or empty in {rel_display(target)}")
+                else:
+                    verified += 1
+            case ("INT", "INT"):
+                lines = read_lines(target)
+                s_ln, e_ln = int(start_val), int(stop_val)
+                if not (1 <= s_ln <= e_ln <= len(lines)):
+                    errors.append(f"docs/paper/simplicity.typ:{call_line}: #excerpt line range {s_ln}..{e_ln} out of bounds for {rel_display(target)} (1..{len(lines)})")
+                else:
+                    verified += 1
+            case _:
+                errors.append(f"docs/paper/simplicity.typ:{call_line}: #excerpt start/stop must both be strings or both be line numbers")
     return verified
 
 
@@ -416,7 +377,7 @@ def check_typst_repo_links(typ_text: str, errors: list[str]) -> int:
     for line_no, inner in find_typst_calls(typ_text, "link"):
         if not re.match(r"\s*repo\b", inner):
             continue
-        # The dynamic path in the excerpt helper is checked at its call sites.
+        # The dynamic path in the excerpt helper is validated at every call site.
         if re.match(r'\s*repo\s*\+\s*"/rust/crates/core/proofs/"\s*\+\s*path\s*,', inner):
             continue
         m = re.fullmatch(r'\s*repo\s*\+\s*"(/[^"]+)"\s*(?:,.*)?', inner, re.S)
@@ -427,13 +388,9 @@ def check_typst_repo_links(typ_text: str, errors: list[str]) -> int:
         path_part, has_hash, frag = raw.partition("#")
         target = resolve_in_repo(REPO_ROOT, unquote(path_part[1:]))
         if target is None or not target.exists() or (has_hash and not frag):
-            errors.append(
-                f"docs/paper/simplicity.typ:{line_no}: broken repo link {raw!r}"
-            )
+            errors.append(f"docs/paper/simplicity.typ:{line_no}: broken repo link {raw!r}")
             continue
-        if frag and not validate_fragment(
-            PAPER_TYP, line_no, raw, target, unquote(frag), "", errors
-        ):
+        if frag and not validate_fragment(PAPER_TYP, line_no, raw, target, unquote(frag), "", errors):
             continue
         verified += 1
     return verified
@@ -446,17 +403,14 @@ def mask_fenced_code_blocks(text: str) -> str:
     fence_len = 0
     for line in text.splitlines():
         if not fence_char:
-            m = re.match(r"^\s{0,3}(`{3,}|~{3,})", line)
-            if m:
+            if m := re.match(r"^\s{0,3}(`{3,}|~{3,})", line):
                 fence_char = m.group(1)[0]
                 fence_len = len(m.group(1))
                 out.append("")
                 continue
             out.append(line)
         else:
-            if re.match(
-                rf"^\s{{0,3}}{re.escape(fence_char)}{{{fence_len},}}\s*$", line
-            ):
+            if re.match(rf"^\s{{0,3}}{re.escape(fence_char)}{{{fence_len},}}\s*$", line):
                 fence_char = ""
                 fence_len = 0
             out.append("")
@@ -464,33 +418,35 @@ def mask_fenced_code_blocks(text: str) -> str:
 
 
 def strip_md_inline(text: str) -> str:
-    text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
-    text = re.sub(r"`([^`]*)`", r"\1", text)
-    text = re.sub(r"\*\*([^*]+)\*\*", r"\1", text)
-    text = re.sub(r"\*([^*]+)\*", r"\1", text)
-    text = re.sub(r"(?<!\w)__([^_]+)__(?!\w)", r"\1", text)
-    text = re.sub(r"(?<!\w)_([^_]+)_(?!\w)", r"\1", text)
-    text = re.sub(r"<[^>]+>", "", text)
+    for pattern, repl in (
+        (r"\[([^\]]+)\]\([^)]*\)", r"\1"),
+        (r"`([^`]*)`", r"\1"),
+        (r"\*\*([^*]+)\*\*", r"\1"),
+        (r"\*([^*]+)\*", r"\1"),
+        (r"(?<!\w)__([^_]+)__(?!\w)", r"\1"),
+        (r"(?<!\w)_([^_]+)_(?!\w)", r"\1"),
+        (r"<[^>]+>", ""),
+    ):
+        text = re.sub(pattern, repl, text)
     return text
 
 
 def github_slug(heading: str) -> str:
-    s = strip_md_inline(heading).strip().lower()
     out: list[str] = []
-    for ch in s:
-        if ch == " ":
-            out.append("-")
-        elif ch in ("-", "_"):
-            out.append(ch)
-        elif unicodedata.category(ch)[0] in ("L", "M", "N"):
-            out.append(ch)
+    for ch in strip_md_inline(heading).strip().lower():
+        match ch:
+            case " ":
+                out.append("-")
+            case "-" | "_":
+                out.append(ch)
+            case _ if unicodedata.category(ch)[0] in ("L", "M", "N"):
+                out.append(ch)
     return "".join(out)
 
 
 def markdown_heading_slugs(path: Path) -> set[str]:
-    cached = _headings_cache.get(path)
-    if cached is not None:
-        return cached
+    if path in _headings_cache:
+        return _headings_cache[path]
     masked = mask_fenced_code_blocks(path.read_text(encoding="utf-8"))
     slugs: set[str] = set()
     for line in masked.splitlines():
@@ -508,27 +464,6 @@ def markdown_heading_slugs(path: Path) -> set[str]:
     return slugs
 
 
-def skip_inline_code(text: str, pos: int) -> int:
-    """Given `text[pos] == '`'`, return index after matching closing backticks."""
-    n = len(text)
-    end_open = pos
-    while end_open < n and text[end_open] == "`":
-        end_open += 1
-    tick_len = end_open - pos
-    j = end_open
-    while j < n:
-        if text[j] == "`":
-            k = j
-            while k < n and text[k] == "`":
-                k += 1
-            if k - j == tick_len:
-                return k
-            j = k
-        else:
-            j += 1
-    return end_open
-
-
 def extract_markdown_links(text: str) -> list[tuple[int, str, str]]:
     """Extract `(line_no, label, raw_target)` from inline and reference links."""
     masked = mask_fenced_code_blocks(text)
@@ -543,68 +478,70 @@ def extract_markdown_links(text: str) -> list[tuple[int, str, str]]:
         if c == "`":
             i = skip_inline_code(masked, i)
             continue
-        if c == "[":
-            line_no = masked.count("\n", 0, i) + 1
-            j = i + 1
-            depth = 1
-            while j < n and depth > 0:
-                ch = masked[j]
-                if ch == "\\" and j + 1 < n:
-                    j += 2
-                    continue
-                if ch == "`":
-                    j = skip_inline_code(masked, j)
-                    continue
-                if ch == "\n" and j + 1 < n and masked[j + 1] == "\n":
-                    break
-                if ch == "[":
+        if c != "[":
+            i += 1
+            continue
+        line_no = masked.count("\n", 0, i) + 1
+        j = i + 1
+        depth = 1
+        while j < n and depth > 0:
+            ch = masked[j]
+            if ch == "\\" and j + 1 < n:
+                j += 2
+                continue
+            if ch == "`":
+                j = skip_inline_code(masked, j)
+                continue
+            if ch == "\n" and j + 1 < n and masked[j + 1] == "\n":
+                break
+            match ch:
+                case "[":
                     depth += 1
-                elif ch == "]":
+                case "]":
                     depth -= 1
-                j += 1
-            if depth == 0 and j < n and masked[j] == "(":
-                label = masked[i + 1 : j - 1]
-                k = j + 1
-                while k < n and masked[k] in " \t":
-                    k += 1
-                if k < n and masked[k] == "<":
-                    close_angle = masked.find(">", k + 1)
-                    if close_angle != -1:
-                        target = masked[k + 1 : close_angle].strip()
-                        close_paren = masked.find(")", close_angle + 1)
-                        if close_paren != -1:
-                            links.append((line_no, label, target))
-                            i = close_paren + 1
-                            continue
-                paren_depth = 1
-                p = k
-                while p < n and paren_depth > 0:
-                    ch = masked[p]
-                    if ch == "\\" and p + 1 < n:
-                        p += 2
+            j += 1
+        if depth == 0 and j < n and masked[j] == "(":
+            label = masked[i + 1 : j - 1]
+            k = j + 1
+            while k < n and masked[k] in " \t":
+                k += 1
+            if k < n and masked[k] == "<":
+                close_angle = masked.find(">", k + 1)
+                if close_angle != -1:
+                    target = masked[k + 1 : close_angle].strip()
+                    close_paren = masked.find(")", close_angle + 1)
+                    if close_paren != -1:
+                        links.append((line_no, label, target))
+                        i = close_paren + 1
                         continue
-                    if ch == "(":
-                        paren_depth += 1
-                    elif ch == ")":
-                        paren_depth -= 1
-                    elif ch == "\n":
-                        break
-                    p += 1
-                if paren_depth == 0:
-                    raw_dest = masked[k : p - 1].strip()
-                    # Strip optional Markdown link title after whitespace.
-                    target = raw_dest.split(None, 1)[0] if raw_dest else ""
-                    links.append((line_no, label, target))
-                    i = p
+            paren_depth = 1
+            p = k
+            while p < n and paren_depth > 0:
+                ch = masked[p]
+                if ch == "\\" and p + 1 < n:
+                    p += 2
                     continue
+                match ch:
+                    case "(":
+                        paren_depth += 1
+                    case ")":
+                        paren_depth -= 1
+                    case "\n":
+                        break
+                p += 1
+            if paren_depth == 0:
+                raw_dest = masked[k : p - 1].strip()
+                # Drop any optional Markdown link title after whitespace.
+                target = raw_dest.split(None, 1)[0] if raw_dest else ""
+                links.append((line_no, label, target))
+                i = p
+                continue
         i += 1
 
-    # Also capture reference-style link definitions `[id]: destination`.
+    # Capture reference-style link definitions `[id]: destination`.
     for idx, line in enumerate(masked.splitlines(), start=1):
-        m = re.match(r"^\s{0,3}\[([^\]]+)\]:\s*(?:<([^>]+)>|(\S+))", line)
-        if m:
+        if m := re.match(r"^\s{0,3}\[([^\]]+)\]:\s*(?:<([^>]+)>|(\S+))", line):
             links.append((idx, m.group(1), m.group(2) or m.group(3)))
-
     return links
 
 
@@ -619,60 +556,38 @@ def validate_fragment(
 ) -> bool:
     src_rel = rel_display(src_path)
     if target_path.is_dir():
-        errors.append(
-            f"{src_rel}:{line_no}: anchor #{fragment} cannot target directory "
-            f"{rel_display(target_path)} ({raw_target})"
-        )
+        errors.append(f"{src_rel}:{line_no}: anchor #{fragment} cannot target directory {rel_display(target_path)} ({raw_target})")
         return False
 
-    line_match = LINE_ANCHOR_RE.match(fragment)
-    if line_match:
+    if line_match := LINE_ANCHOR_RE.match(fragment):
         lines = read_lines(target_path)
         start = int(line_match.group(1))
         end = int(line_match.group(2)) if line_match.group(2) else start
-        if start < 1 or end < start or end > len(lines):
-            errors.append(
-                f"{src_rel}:{line_no}: line anchor #{fragment} out of range for "
-                f"{rel_display(target_path)} (1..{len(lines)})"
-            )
+        if not (1 <= start <= end <= len(lines)):
+            errors.append(f"{src_rel}:{line_no}: line anchor #{fragment} out of range for {rel_display(target_path)} (1..{len(lines)})")
             return False
         src_line = lines[start - 1]
-        if target_path.suffix == ".lean":
-            ident_match = BACKTICK_IDENT_RE.match(label.strip())
-            if ident_match:
-                ident = ident_match.group(1)
-                if not lean_line_matches_label(src_line, ident):
-                    errors.append(
-                        f"{src_rel}:{line_no}: line anchor {raw_target} expects "
-                        f"Lean declaration `{ident}` at {rel_display(target_path)}:{start} "
-                        f"(found: {src_line.strip()!r})"
-                    )
+        match target_path.suffix:
+            case ".lean":
+                if ident_match := BACKTICK_IDENT_RE.match(label.strip()):
+                    ident = ident_match.group(1)
+                    if not lean_line_matches_label(src_line, ident):
+                        errors.append(f"{src_rel}:{line_no}: line anchor {raw_target} expects Lean declaration `{ident}` at {rel_display(target_path)}:{start} (found: {src_line.strip()!r})")
+                        return False
+            case ".typ" if "·" in label:
+                title = label.split("·", 1)[1].strip()
+                if title and title not in src_line:
+                    errors.append(f"{src_rel}:{line_no}: line anchor {raw_target} expects {title!r} at {rel_display(target_path)}:{start} (found: {src_line.strip()!r})")
                     return False
-        elif target_path.suffix == ".typ" and "·" in label:
-            title = label.split("·", 1)[1].strip()
-            if title and title not in src_line:
-                errors.append(
-                    f"{src_rel}:{line_no}: line anchor {raw_target} expects "
-                    f"{title!r} at {rel_display(target_path)}:{start} "
-                    f"(found: {src_line.strip()!r})"
-                )
-                return False
         return True
 
     if target_path.suffix.lower() == ".md":
-        slugs = markdown_heading_slugs(target_path)
-        if fragment not in slugs:
-            errors.append(
-                f"{src_rel}:{line_no}: broken heading anchor #{fragment} in "
-                f"{rel_display(target_path)} (from {raw_target})"
-            )
+        if fragment not in markdown_heading_slugs(target_path):
+            errors.append(f"{src_rel}:{line_no}: broken heading anchor #{fragment} in {rel_display(target_path)} (from {raw_target})")
             return False
         return True
 
-    errors.append(
-        f"{src_rel}:{line_no}: unsupported anchor #{fragment} on non-Markdown "
-        f"file {rel_display(target_path)} ({raw_target})"
-    )
+    errors.append(f"{src_rel}:{line_no}: unsupported anchor #{fragment} on non-Markdown file {rel_display(target_path)} ({raw_target})")
     return False
 
 
@@ -695,30 +610,22 @@ def check_markdown_files(errors: list[str]) -> tuple[int, int, int]:
 
             if path_part == "":
                 if not has_hash or not fragment:
-                    errors.append(
-                        f"{rel_md}:{line_no}: empty relative link target {raw_target!r}"
-                    )
+                    errors.append(f"{rel_md}:{line_no}: empty relative link target {raw_target!r}")
                     continue
                 target_path = md_path
             else:
                 base = REPO_ROOT if path_part.startswith("/") else md_path.parent
                 resolved = resolve_in_repo(base, path_part.removeprefix("/"))
                 if resolved is None or not resolved.exists():
-                    errors.append(
-                        f"{rel_md}:{line_no}: broken relative link {raw_target!r}"
-                    )
+                    errors.append(f"{rel_md}:{line_no}: broken relative link {raw_target!r}")
                     continue
                 target_path = resolved
 
             if has_hash:
                 if not fragment:
-                    errors.append(
-                        f"{rel_md}:{line_no}: empty fragment in link {raw_target!r}"
-                    )
+                    errors.append(f"{rel_md}:{line_no}: empty fragment in link {raw_target!r}")
                     continue
-                if not validate_fragment(
-                    md_path, line_no, raw_target, target_path, fragment, label, errors
-                ):
+                if not validate_fragment(md_path, line_no, raw_target, target_path, fragment, label, errors):
                     continue
                 if LINE_ANCHOR_RE.match(fragment):
                     line_anchors += 1

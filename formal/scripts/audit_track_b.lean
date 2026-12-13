@@ -1,10 +1,10 @@
 import SimplicityBin
 
-/-! Kernel-level audit of every constant from `SimplicityBin.*` and `SimplicityCore.Spec.*`:
-- rejects axioms and opaque definitions
-- verifies every reachable axiom is in `[propext, Classical.choice, Quot.sound]`
-- verifies all 163 required Track B theorems are present and reports their axiom usage
-- prints `IMPORTED:<mod>` lines for the caller's orphan-module check -/
+/-! Audit every kernel constant from `SimplicityBin.*` and `SimplicityCore.Spec.*`.
+Reject axioms and opaque definitions.
+Verify every reachable axiom is in `[propext, Classical.choice, Quot.sound]`.
+Verify all 163 required Track B theorems are present and report their axiom usage.
+Print `IMPORTED:<mod>` lines for the caller's orphan-module check. -/
 
 open Lean Elab Command
 
@@ -208,11 +208,10 @@ run_cmd do
     let some idx := env.getModuleIdxFor? c | continue
     let m := env.header.moduleNames[idx.toNat]!
     unless (`SimplicityBin).isPrefixOf m || (`SimplicityCore.Spec).isPrefixOf m do continue
-    if info matches .axiomInfo _ then
-      throwError "{m}: forbidden axiom {c}"
-    if info matches .opaqueInfo _ then
-      throwError "{m}: forbidden opaque {c}"
-    roots := c :: roots
+    match info with
+    | .axiomInfo _ => throwError "{m}: forbidden axiom {c}"
+    | .opaqueInfo _ => throwError "{m}: forbidden opaque {c}"
+    | _ => roots := c :: roots
 
   -- Visit each declaration once. Keep reverse edges for the per-theorem reports.
   let mut seen : Std.HashSet Name := {}

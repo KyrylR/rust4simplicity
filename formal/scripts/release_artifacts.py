@@ -65,7 +65,8 @@ paths.extend(map(Path, tracked.rstrip("\0").split("\0")))
 
 def archive() -> bytes:
     data = io.BytesIO()
-    # No filename or timestamp in gzip. TarInfo defaults to uid/gid/mtime 0 and mode 0644.
+    # Omit the gzip filename and timestamp.
+    # TarInfo defaults to uid/gid/mtime 0 and mode 0644.
     with gzip.GzipFile(fileobj=data, mode="wb", filename="", mtime=0, compresslevel=9) as gz:
         with tarfile.open(fileobj=gz, mode="w", format=tarfile.USTAR_FORMAT) as tar:
             for path in sorted(paths, key=str):

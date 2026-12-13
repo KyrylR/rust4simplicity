@@ -1,5 +1,5 @@
 {
-  description = "rust4simplicity: Rust, Hax/Aeneas, and Lean 4 environment";
+  description = "Rust, Hax, Aeneas, and Lean 4 environment for rust4simplicity";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/aff8a0b28396750446e5537a96461bc4facdb287";
 

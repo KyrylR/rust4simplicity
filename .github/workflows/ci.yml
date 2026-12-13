@@ -80,7 +80,7 @@ jobs:
             exit 1
           fi
 
-  # Track B (`formal/README.md`): independent of `check`, so Track A results never wait on it.
+  # Track B (`formal/README.md`) runs independently of `check` so Track A results never wait on it.
   bin-check:
     runs-on: macos-15
     timeout-minutes: 120
@@ -98,8 +98,8 @@ jobs:
         with:
           primary-key: nix-macos-15-${{ runner.arch }}-${{ hashFiles('flake.nix', 'flake.lock') }}
 
-      # `just bin-build` adds the bare-metal target and `llvm-tools` to the pinned nightly;
-      # elan fetches Lean v4.35.0 from `lean-bin/lean-toolchain`.
+      # `just bin-build` adds the bare-metal target and `llvm-tools` to the pinned nightly.
+      # Elan fetches Lean v4.35.0 from `lean-bin/lean-toolchain`.
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
@@ -109,8 +109,8 @@ jobs:
           restore-keys: |
             bin-tools-macos-15-${{ runner.arch }}-
 
-      # Prefer matching patches. With the same pins, bin-setup resets LNSym and
-      # reapplies the current patches while retaining its Lake build directory.
+      # Prefer matching patches.
+      # With the same pins, bin-setup resets LNSym and reapplies the current patches while retaining its Lake build directory.
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
@@ -121,13 +121,11 @@ jobs:
             bin-build-macos-15-${{ runner.arch }}-${{ hashFiles('rust/rust-toolchain.toml', 'rust/crates/bin-abi/Cargo.toml', 'rust/crates/core/Cargo.toml', 'rust/crates/core/proofs/lean-bin/lean-toolchain', 'rust/crates/core/proofs/lean-bin/lake-manifest.json', 'rust/crates/core/proofs/lean-bin/lakefile.toml') }}-${{ hashFiles('rust/crates/core/proofs/lean-bin/patches/*') }}-
             bin-build-macos-15-${{ runner.arch }}-${{ hashFiles('rust/rust-toolchain.toml', 'rust/crates/bin-abi/Cargo.toml', 'rust/crates/core/Cargo.toml', 'rust/crates/core/proofs/lean-bin/lean-toolchain', 'rust/crates/core/proofs/lean-bin/lake-manifest.json', 'rust/crates/core/proofs/lean-bin/lakefile.toml') }}-
 
-      # Links the ELF, checks it against the committed program, applies the LNSym
-      # patches, builds with `--wfail`, replays the proofs with `leanchecker`, audits
-      # instructions and axioms, and fails on any diff or untracked file.
+      # Link the ELF, check it against the committed program, apply LNSym patches, build with `--wfail`, replay proofs with `leanchecker`, audit instructions and axioms, and fail on any diff or untracked file.
       - name: Track B check
         run: just bin-check
 
-  # Annotated paper (`docs/paper/README.md`): independent link-rot and determinism gate.
+  # The annotated paper (`docs/paper/README.md`) runs an independent link-rot and determinism gate.
   paper:
     runs-on: macos-15
     timeout-minutes: 30

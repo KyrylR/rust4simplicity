@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Check paper links and compare two warning-free Typst PDF builds."""
-import hashlib, os, subprocess as sp, sys
+import hashlib
+import os
+import subprocess as sp
+import sys
 from pathlib import Path
 
 output, ref = sys.argv[1:]
