@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! Pruning of redeem programs (see [`RedeemNode::prune`]).
+//! Prune unexecuted branches of a [`RedeemNode`].
 
 use super::{Inner, RedeemNode};
 use crate::arena::Arena;
@@ -19,8 +19,8 @@ pub(super) fn prune<JE: JetEnvironment, T: PruneTracker>(
 ) -> Result<Arc<RedeemNode>, ExecutionError> {
     let mut machine = BitMachine::for_program(program)?;
     machine.check_ready(program)?;
-    // A case and its pruned assertion can share an IHR. Build the wire table and
-    // execute its maximally-shared representatives in one traversal.
+    // A case and its pruned assertion can share an IHR.
+    // Build the wire table and execution arena together so both use the same representatives.
     let (wire, arena) = Arena::from_wire::<JE::Jet>(program)?;
     machine.execute_arena(program, &arena, env, tracker, true)?;
     let wire = wire.ok_or(PruningFailed)?;
@@ -39,7 +39,7 @@ pub(super) fn prune<JE: JetEnvironment, T: PruneTracker>(
             || PruningFailed,
             |node, wit| {
                 let ty = node.arrow().target.finalize().map_err(|_| PruningFailed)?;
-                wit.as_ref().and_then(|w| w.prune(&ty)).ok_or(PruningFailed)
+                wit.and_then(|w| w.prune(&ty)).ok_or(PruningFailed)
             },
         )
     })?;
@@ -47,17 +47,25 @@ pub(super) fn prune<JE: JetEnvironment, T: PruneTracker>(
     if pruned.cmr() != program.cmr() {
         return Err(PruningFailed);
     }
-    if !pruned.arrow().source.is_unit() || !pruned.arrow().target.is_unit() {
-        return Ok(pruned);
+    let arrow = pruned.arrow();
+    if arrow.source.is_unit() && arrow.target.is_unit() {
+        check_pruned_program(&pruned, env)?;
     }
-    let (p, w) = pruned.to_vec_with_witness();
-    let decoded = RedeemNode::decode::<_, _, JE::Jet>(BitIter::from(p), BitIter::from(w))
+    Ok(pruned)
+}
+
+// Only unit-to-unit expressions can be decoded as programs.
+fn check_pruned_program<JE: JetEnvironment>(
+    program: &RedeemNode,
+    env: &JE,
+) -> Result<(), ExecutionError> {
+    let (bytes, witness) = program.to_vec_with_witness();
+    let decoded = RedeemNode::decode::<_, _, JE::Jet>(BitIter::from(bytes), BitIter::from(witness))
         .map_err(|_| PruningFailed)?;
-    if decoded.ihr() != pruned.ihr() {
+    if decoded.ihr() != program.ihr() {
         return Err(PruningFailed);
     }
-    BitMachine::check_coverage(&decoded, env).map_err(|_| PruningFailed)?;
-    Ok(pruned)
+    BitMachine::check_coverage(&decoded, env).map_err(|_| PruningFailed)
 }
 
 fn prune_rows(
@@ -65,13 +73,19 @@ fn prune_rows(
     arena: &Arena,
     tracker: &impl PruneTracker,
 ) -> Result<(Vec<codec::WireNode>, Vec<[u8; 32]>), ExecutionError> {
-    let mut mask = vec![0; arena.source.len()];
-    for (i, node) in arena.source.iter().enumerate() {
-        if matches!(node.inner(), Inner::Case(..)) {
-            mask[i] = (u8::from(tracker.contains_left(node.ihr())) * VISIT_LEFT)
-                | (u8::from(tracker.contains_right(node.ihr())) * VISIT_RIGHT);
-        }
-    }
+    let mask: Vec<_> = arena
+        .source
+        .iter()
+        .map(|node| match node.inner() {
+            Inner::Case(..) => {
+                let ihr = node.ihr();
+                let left = u8::from(tracker.contains_left(ihr)) * VISIT_LEFT;
+                let right = u8::from(tracker.contains_right(ihr)) * VISIT_RIGHT;
+                left | right
+            }
+            _ => 0,
+        })
+        .collect();
 
     let n = wire.rows.len();
     let mut stack = vec![prune::EMPTY_PENDING; n];

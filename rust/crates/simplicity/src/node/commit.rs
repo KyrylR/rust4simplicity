@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use crate::dag::{DagLike, InternalSharing, MaxSharing, NoSharing};
+use crate::dag::{DagLike, MaxSharing, NoSharing};
 use crate::jet::Jet;
 use crate::types::{Arrow, FinalArrow};
-use crate::{Amr, BitIter, BitWriter, Cmr, DecodeError, Ihr, Imr, encode, types};
+use crate::{Amr, BitIter, BitWriter, Cmr, DecodeError, Ihr, Imr, types};
 
 use super::{
-    Construct, ConstructData, ConstructNode, Constructible, Converter, Inner, Marker, NoDisconnect,
-    NoWitness, Node, Redeem, RedeemNode,
+    Construct, ConstructData, ConstructNode, Converter, Inner, Marker, NoDisconnect, NoWitness,
+    Node, Redeem, RedeemNode,
 };
 
 use std::io;
@@ -38,12 +38,12 @@ pub struct CommitData {
 }
 
 impl CommitData {
-    /// Accessor for the node's arrow.
+    /// Return the node's arrow.
     pub fn arrow(&self) -> &FinalArrow {
         &self.arrow
     }
 
-    /// Accessor for the node's IHR, if known.
+    /// Return the node's IHR, if known.
     pub fn ihr(&self) -> Option<Ihr> {
         self.ihr
     }
@@ -55,18 +55,22 @@ impl CommitData {
         Ok(Self::from_final(arrow.finalize()?, inner))
     }
 
+    fn merkle_child(&self) -> Option<super::MerkleChild<'_>> {
+        Some((&self.arrow, self.imr?, self.amr?))
+    }
+
     pub fn from_final(
         arrow: FinalArrow,
         inner: Inner<&Arc<Self>, &NoDisconnect, &NoWitness>,
     ) -> Self {
         let (imr, amr) = inner
-            .map(|c| c.imr.zip(c.amr).map(|(i, a)| (&c.arrow, i, a)))
+            .map(|child| child.merkle_child())
             .transpose()
             .and_then(|inner| {
                 super::merkle_step(&arrow, inner.map_disconnect(|_| None).map_witness(|_| None))
             })
             .unzip();
-        CommitData {
+        Self {
             imr,
             amr,
             ihr: imr.map(|imr| Ihr::from_imr(imr, &arrow)),
@@ -75,20 +79,21 @@ impl CommitData {
     }
 }
 
+/// A node with finalized types and no witness or disconnect payloads.
 pub type CommitNode = Node<Commit>;
 
 impl CommitNode {
-    /// Accessor for the node's arrow.
+    /// Return the node's arrow.
     pub fn arrow(&self) -> &FinalArrow {
         &self.data.arrow
     }
 
-    /// Accessor for the node's AMR, if known.
+    /// Return the node's AMR, if known.
     pub fn amr(&self) -> Option<Amr> {
         self.data.amr
     }
 
-    /// Accessor for the node's IHR, if known.
+    /// Return the node's IHR, if known.
     pub fn ihr(&self) -> Option<Ihr> {
         self.data.ihr
     }
@@ -109,12 +114,7 @@ impl CommitNode {
         self.convert_with::<MaxSharing<Commit>, Construct<'brand>, _>(
             |_, _| Ok(None),
             |_, _, _| Ok(None),
-            |_, inner| {
-                ConstructData::from_inner(
-                    inference_context,
-                    inner.map(|n| n.cached_data()).map_witness(Clone::clone),
-                )
-            },
+            |_, inner| ConstructData::from_nodes(inference_context, inner),
         )
     }
 
@@ -124,15 +124,10 @@ impl CommitNode {
     ) -> Result<Arc<Self>, DecodeError> {
         let program = types::Context::with_context(|ctx| {
             let construct =
-                crate::ConstructNode::decode::<I, J>(&ctx, bits).map_err(DecodeError::Decode)?;
+                ConstructNode::decode::<I, J>(&ctx, bits).map_err(DecodeError::Decode)?;
             construct.finalize_types().map_err(DecodeError::Type)
         })?;
-        let ids: Vec<_> = program
-            .as_ref()
-            .post_order_iter::<InternalSharing>()
-            .filter_map(|item| item.node.ihr().map(Ihr::to_byte_array))
-            .collect();
-        crate::arena::check_sharing(&ids).map_err(DecodeError::Decode)?;
+        program.check_sharing()?;
         if !program.as_ref().is_shared_as::<MaxSharing<Commit>>() {
             return Err(DecodeError::Decode(crate::decode::Error::SharingNotMaximal));
         }
@@ -140,7 +135,7 @@ impl CommitNode {
     }
 
     #[cfg(feature = "base64")]
-    #[allow(clippy::should_implement_trait)] // returns Arc<Self>
+    #[allow(clippy::should_implement_trait)] // Parsing returns an `Arc`.
     pub fn from_str(s: &str) -> Result<Arc<Self>, crate::ParseError> {
         Self::decode::<_, crate::jet::Core>(super::decode_base64(s)?)
             .map_err(crate::ParseError::Decode)
@@ -149,9 +144,7 @@ impl CommitNode {
     /// Encode a Simplicity expression to bits without any witness data.
     #[deprecated(since = "0.5.0", note = "use Self::encode_without_witness instead")]
     pub fn encode(&self, w: &mut BitWriter<&mut dyn io::Write>) -> io::Result<usize> {
-        let bits = encode::encode_program(self, w)?;
-        w.flush_all()?;
-        Ok(bits)
+        self.encode_program(w)
     }
 
     /// Encode a Simplicity program to a vector of bytes, without any witness data.
@@ -193,7 +186,7 @@ mod tests {
         prog
     }
 
-    // Pinned upstream rust-simplicity 0.10.0 invalid commit-encoding vectors.
+    // These invalid commit encodings come from rust-simplicity 0.10.0.
     #[test]
     fn reject_invalid_commit_encodings() {
         for (prog_hex, err) in [
@@ -228,7 +221,7 @@ mod tests {
         }
     }
 
-    // Pinned upstream rust-simplicity 0.10.0 witness-sharing and issue #177 vectors.
+    // These witness-sharing and issue #177 vectors come from rust-simplicity 0.10.0.
     #[test]
     #[cfg(feature = "human_encoding")]
     fn shared_witnesses_and_regression_177() {
@@ -274,20 +267,19 @@ mod tests {
         }
 
         let err_set = Forest::parse::<Core>("id := iden main := case (drop id) id").unwrap_err();
-        let mut seen = (false, false);
+        let mut saw_bind = false;
+        let mut saw_cycle = false;
         for err in err_set.iter() {
-            match err {
-                crate::human_encoding::Error::TypeCheck(e @ types::Error::Bind { .. }) => {
-                    seen.0 = true;
-                    let _ = e.to_string();
-                }
-                crate::human_encoding::Error::TypeCheck(e @ types::Error::OccursCheck { .. }) => {
-                    seen.1 = true;
-                    let _ = e.to_string();
-                }
-                x => panic!("unexpected error {x:?}"),
+            let crate::human_encoding::Error::TypeCheck(error) = err else {
+                panic!("unexpected error {err:?}");
+            };
+            match error {
+                types::Error::Bind { .. } => saw_bind = true,
+                types::Error::OccursCheck { .. } => saw_cycle = true,
+                _ => panic!("unexpected error {error:?}"),
             }
+            let _ = error.to_string();
         }
-        assert_eq!(seen, (true, true));
+        assert!(saw_bind && saw_cycle);
     }
 }

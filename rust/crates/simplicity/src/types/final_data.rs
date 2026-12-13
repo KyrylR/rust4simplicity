@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! Finalized (Complete) Type Data
+//! Immutable types with cached Merkle roots and bit widths.
 
 use crate::Tmr;
 use crate::dag::{Dag, drain_arc};
@@ -10,25 +10,24 @@ use super::{TypeKind, fmt_type_dag};
 use std::sync::{Arc, OnceLock};
 use std::{cmp, fmt};
 
-/// A finalized type bound, whose tree is accessible without any mutex locking
+/// A finalized type tree that can be read without locking the inference context.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
 pub enum CompleteBound {
-    /// The unit type
+    /// The unit type.
     Unit,
-    /// A sum of two other types
+    /// A sum of two types.
     Sum(Arc<Final>, Arc<Final>),
-    /// A product of two other types
+    /// A product of two types.
     Product(Arc<Final>, Arc<Final>),
 }
 
-/// Data related to a finalized type, which can be extracted from a [`super::Type`]
-/// if (and only if) it is finalized.
+/// A complete Simplicity type produced by [`super::Type::finalize`].
 #[derive(Clone)]
 pub struct Final {
     bound: CompleteBound,
     bit_width: usize,
     has_padding: bool,
-    // First productive fork or sum below products with one empty side.
+    // Skip products with one empty side until a sum or two nonempty factors remain.
     type_skip: Option<Arc<Self>>,
     tmr: Tmr,
 }
@@ -57,27 +56,32 @@ impl fmt::Debug for Final {
     }
 }
 
+// Treat words as leaves so the formatter never expands a large word into individual bits.
+#[derive(Clone, Copy)]
+struct DisplayType<'a>(&'a Final);
+
+impl_dag_like!(impl ['a] DisplayType<'a> => Final {
+    self => self.0;
+    match self.0.as_word() {
+        Some(_) => Dag::Nullary,
+        None => self.0.as_dag_node().map(DisplayType),
+    }
+});
+
 impl fmt::Display for Final {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        fmt_type_dag(self, false, f, |node, f| {
-            if let Some(n) = node.as_word() {
-                if n == 0 {
-                    f.write_str("2")?;
-                } else {
-                    write!(f, "2^{}", 1u64 << n)?;
+        fmt_type_dag(DisplayType(self), false, f, |DisplayType(ty), f| {
+            match (ty.as_word(), ty.bound()) {
+                (Some(0), _) => f.write_str("2")?,
+                (Some(n), _) => write!(f, "2^{}", 1u64 << n)?,
+                (None, CompleteBound::Unit) => f.write_str("1")?,
+                (None, CompleteBound::Sum(left, _)) if left.is_unit() => {
+                    return Ok(TypeKind::Optional);
                 }
-                return Ok(TypeKind::SkipSubtree);
+                (None, CompleteBound::Sum(..)) => return Ok(TypeKind::Sum),
+                (None, CompleteBound::Product(..)) => return Ok(TypeKind::Product),
             }
-            Ok(match &node.bound {
-                CompleteBound::Unit => {
-                    f.write_str("1")?;
-                    TypeKind::Leaf
-                }
-                CompleteBound::Sum(l, _) => TypeKind::Sum {
-                    optional: l.is_unit(),
-                },
-                CompleteBound::Product(..) => TypeKind::Product,
-            })
+            Ok(TypeKind::Leaf)
         })
     }
 }
@@ -92,9 +96,11 @@ impl_dag_like!(impl [] &'_ Final => Final {
 
 macro_rules! final_words {
     ($($name:ident => $n:expr, $doc:literal;)*) => {$(
-        #[doc = concat!("Create the type of ", $doc, " words.\n\nThe type is precomputed and fast to access.")]
+        #[doc = concat!("Return the precomputed type of ", $doc, " words.")]
         #[inline]
-        pub fn $name() -> Arc<Self> { Self::nth_power_of_2($n) }
+        pub fn $name() -> Arc<Self> {
+            Self::nth_power_of_2($n)
+        }
     )*};
 }
 
@@ -224,30 +230,37 @@ impl Final {
     pub(crate) fn type_skip(&self) -> Option<&Arc<Self>> {
         self.type_skip.as_ref()
     }
-    /// Accessor for the TMR
+
+    /// Return the type Merkle root.
     pub fn tmr(&self) -> Tmr {
         self.tmr
     }
-    /// Accessor for the Bit Machine bit-width of the type
+
+    /// Return the number of cells the Bit Machine reserves for this type.
     pub fn bit_width(&self) -> usize {
         self.bit_width
     }
+
     /// Whether the type's bit representation has any padding.
     pub fn has_padding(&self) -> bool {
         self.has_padding
     }
+
     /// Check if the type is a nested product of units.
     pub fn is_empty(&self) -> bool {
         self.bit_width == 0
     }
-    /// Accessor for the type bound
+
+    /// Return the outermost type constructor and its children.
     pub fn bound(&self) -> &CompleteBound {
         &self.bound
     }
+
     /// Check if the type is a unit.
     pub fn is_unit(&self) -> bool {
-        self.bound == CompleteBound::Unit
+        matches!(self.bound, CompleteBound::Unit)
     }
+
     /// Access the inner types of a sum type.
     pub fn as_sum(&self) -> Option<(&Arc<Self>, &Arc<Self>)> {
         match &self.bound {
@@ -255,6 +268,7 @@ impl Final {
             _ => None,
         }
     }
+
     /// Access the inner types of a product type.
     pub fn as_product(&self) -> Option<(&Arc<Self>, &Arc<Self>)> {
         match &self.bound {
@@ -262,24 +276,26 @@ impl Final {
             _ => None,
         }
     }
+
     /// If the type is of the form `TWO^(2^n)`, then return `n` (`0 ≤ n < 32`).
     pub fn as_word(&self) -> Option<u8> {
-        Tmr::TWO_TWO_N
-            .iter()
-            .position(|&tmr| self.tmr == tmr)
-            .map(|n| n as u8)
+        // The width identifies the only possible word type, and the root confirms its shape.
+        let n = self.bit_width.checked_ilog2()? as usize;
+        (Tmr::TWO_TWO_N.get(n)? == &self.tmr).then_some(n as u8)
     }
+
     /// Compute the padding of left values of the sum type `Self + Other`.
     pub fn pad_left(&self, other: &Self) -> usize {
         other.bit_width.saturating_sub(self.bit_width)
     }
+
     /// Compute the padding of right values of the sum type `Self + Other`.
     pub fn pad_right(&self, other: &Self) -> usize {
         self.bit_width.saturating_sub(other.bit_width)
     }
 }
 
-/// Attempted to produce a `(TWO^8)^(2^(n+1))` type exceeding the maximum size.
+/// The requested word or buffer exceeds the precomputed size limit.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct TypeTooLargeError {
     ty: &'static str,
@@ -305,6 +321,8 @@ mod tests {
 
     #[test]
     fn deep_drop_words_and_display() {
+        assert_eq!(Final::unit().as_word(), None);
+        assert_eq!(Final::product(Final::u1(), Final::unit()).as_word(), None);
         let bit = Final::u1();
         let mut ty = Arc::clone(&bit);
         for _ in 0..20_000 {
@@ -329,6 +347,7 @@ mod tests {
             assert_eq!(fixed, Final::two_two_n(i).unwrap());
         }
         for (ty, expected) in [
+            (Final::two_two_n_fixed::<31>(), "2^2147483648"),
             (Final::two_two_n_fixed::<10>(), "2^1024"),
             (
                 Final::sum(Final::two_two_n_fixed::<5>(), Final::two_two_n(10).unwrap()),

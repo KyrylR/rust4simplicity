@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! Type Inference Context with flat slab union-find.
+//! Type inference uses a flat union-find table and rolls back failed constraints.
 
 use std::any::TypeId;
 use std::collections::HashMap;
+use std::collections::hash_map::Entry::{Occupied, Vacant};
 use std::marker::PhantomData;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::{fmt, mem};
@@ -17,7 +18,7 @@ use super::{Bound, CompleteBound, Error, Final, Incomplete, Type};
 
 type InvariantLifetime<'brand> = PhantomData<fn(&'brand ()) -> &'brand ()>;
 
-/// Type inference context, or handle to a context.
+/// A shared handle to a type inference context.
 #[derive(Clone)]
 pub struct Context<'brand> {
     inner: Arc<Mutex<ContextInner<'brand>>>,
@@ -49,12 +50,12 @@ impl PartialEq for Context<'_> {
 impl Eq for Context<'_> {}
 
 impl<'brand> Context<'brand> {
-    /// Creates a scope with a new empty type inference context.
+    /// Run `fun` in a fresh inference context scoped to this call.
     pub fn with_context<R, F: for<'new_brand> FnOnce(Context<'new_brand>) -> R>(fun: F) -> R {
         GhostToken::new(|token| fun(Context::new(token)))
     }
 
-    /// Creates a new empty type inference context.
+    /// Create an empty context with the supplied lifetime brand.
     pub fn new(token: GhostToken<'brand>) -> Self {
         Context {
             inner: Arc::new(Mutex::new(ContextInner {
@@ -69,47 +70,43 @@ impl<'brand> Context<'brand> {
         BoundRef::new(self.lock().alloc_bound(bound))
     }
 
-    /// Allocate a new free type bound, and return a reference to it.
+    /// Allocate a named free variable.
     pub fn alloc_free(&self, name: String) -> BoundRef<'brand> {
         self.alloc(Bound::Free(name))
     }
 
-    /// Allocate a new unit type bound, and return a reference to it.
+    /// Allocate a unit bound.
     pub fn alloc_unit(&self) -> BoundRef<'brand> {
-        self.alloc(Bound::Complete(Final::unit()))
+        self.alloc_complete(Final::unit())
     }
 
-    /// Allocate a new complete type bound, and return a reference to it.
+    /// Allocate a bound for a finalized type.
     pub fn alloc_complete(&self, data: Arc<Final>) -> BoundRef<'brand> {
         self.alloc(Bound::Complete(data))
     }
 
-    fn alloc_pair(&self, l: Type<'brand>, r: Type<'brand>, sum: bool) -> BoundRef<'brand> {
-        let mut lock = self.lock();
-        let bound = match lock.complete_pair(l.index, r.index, sum) {
-            Some(ty) => Bound::Complete(ty),
-            None if sum => Bound::Sum(l.index, r.index),
-            None => Bound::Product(l.index, r.index),
-        };
-        BoundRef::new(lock.alloc_bound(bound))
+    fn alloc_pair(&self, pair: Bound) -> BoundRef<'brand> {
+        let mut table = self.lock();
+        let bound = table.complete_pair(&pair).map_or(pair, Bound::Complete);
+        BoundRef::new(table.alloc_bound(bound))
     }
 
-    /// Allocate a new sum-type bound, and return a reference to it.
+    /// Allocate a sum bound, finalizing it if both children are complete.
     pub fn alloc_sum(&self, left: Type<'brand>, right: Type<'brand>) -> BoundRef<'brand> {
-        self.alloc_pair(left, right, true)
+        self.alloc_pair(Bound::Sum(left.index, right.index))
     }
 
-    /// Allocate a new product-type bound, and return a reference to it.
+    /// Allocate a product bound, finalizing it if both children are complete.
     pub fn alloc_product(&self, left: Type<'brand>, right: Type<'brand>) -> BoundRef<'brand> {
-        self.alloc_pair(left, right, false)
+        self.alloc_pair(Bound::Product(left.index, right.index))
     }
 
-    /// Creates a new handle to the context.
+    /// Clone the handle to this context.
     pub fn shallow_clone(&self) -> Self {
         self.clone()
     }
 
-    /// Checks whether two inference contexts are equal, and returns an error if not.
+    /// Check that both handles refer to the same context.
     pub fn check_eq(&self, other: &Self) -> Result<(), Error> {
         (self == other)
             .then_some(())
@@ -118,16 +115,15 @@ impl<'brand> Context<'brand> {
 
     /// Asserts that all jets in this context have the same concrete type.
     pub fn check_jet(&self, jet: &dyn Jet) {
-        let new_id = jet.as_any().type_id();
-        let mut lock = self.lock();
-        if let Some(id) = lock.jet_type {
-            assert!(id == new_id, "mixed jet types in context");
-        } else {
-            lock.jet_type = Some(new_id);
-        }
+        let id = jet.as_any().type_id();
+        let mut table = self.lock();
+        assert!(
+            *table.jet_type.get_or_insert(id) == id,
+            "mixed jet types in context"
+        );
     }
 
-    /// Binds the type to a product bound formed by the two inner types.
+    /// Constrain `existing` to the product of `prod_l` and `prod_r`.
     pub fn bind_product(
         &self,
         existing: &Type<'brand>,
@@ -141,7 +137,7 @@ impl<'brand> Context<'brand> {
         )
     }
 
-    /// Unify the type with another one.
+    /// Unify two types, restoring all previous bounds on failure.
     pub fn unify(
         &self,
         ty1: &Type<'brand>,
@@ -153,9 +149,11 @@ impl<'brand> Context<'brand> {
     }
 
     pub(super) fn get(&self, idx: usize) -> Bound {
-        let lock = self.lock();
-        let root = lock.find(idx);
-        lock.slab[root].bound.clone()
+        self.lock().bound(idx).clone()
+    }
+
+    pub(super) fn final_data(&self, idx: usize) -> Option<Arc<Final>> {
+        self.lock().complete(idx).cloned()
     }
 
     pub(super) fn root_ref(&self, idx: usize) -> BoundRef<'brand> {
@@ -237,8 +235,8 @@ impl ContextInner<'_> {
         parent
     }
 
-    // Union by rank bounds the height. Read-only lookup keeps every parent
-    // change within the undo log, even while constructing an error.
+    // Union by rank bounds the height.
+    // Read-only lookup keeps every parent change in the undo log, even when building an error.
     fn find(&self, mut x: usize) -> usize {
         while self.slab[x].parent != x {
             x = self.slab[x].parent;
@@ -253,11 +251,22 @@ impl ContextInner<'_> {
         }
     }
 
-    fn complete_pair(&self, a: usize, b: usize, sum: bool) -> Option<Arc<Final>> {
-        let (a, b) = (self.find(a), self.find(b));
-        let combine = if sum { Final::sum } else { Final::product };
-        match (&self.slab[a].bound, &self.slab[b].bound) {
-            (Bound::Complete(l), Bound::Complete(r)) => Some(combine(l.clone(), r.clone())),
+    fn bound(&self, index: usize) -> &Bound {
+        &self.slab[self.find(index)].bound
+    }
+
+    fn complete(&self, index: usize) -> Option<&Arc<Final>> {
+        match self.bound(index) {
+            Bound::Complete(ty) => Some(ty),
+            _ => None,
+        }
+    }
+
+    fn complete_pair(&self, pair: &Bound) -> Option<Arc<Final>> {
+        let child = |index| self.complete(index).cloned();
+        match *pair {
+            Bound::Sum(l, r) => Some(Final::sum(child(l)?, child(r)?)),
+            Bound::Product(l, r) => Some(Final::product(child(l)?, child(r)?)),
             _ => None,
         }
     }
@@ -275,6 +284,11 @@ impl ContextInner<'_> {
         self.slab[root].rank += usize::from(bumped);
         self.slab[child].parent = root;
         Some((root, self.slab[child].bound.clone()))
+    }
+
+    fn replace_bound(&mut self, root: usize, bound: Bound, undo: &mut Vec<Undo>) {
+        let old = mem::replace(&mut self.slab[root].bound, bound);
+        undo.push(Undo::Bound(root, old));
     }
 
     fn rollback(&mut self, undo: Vec<Undo>) {
@@ -303,13 +317,11 @@ impl ContextInner<'_> {
                 Bind(i, bound) => Some((self.find(i), bound)),
                 Finish(i, complete) => {
                     let root = self.find(i);
-                    let Some((l, r)) = self.children(root) else {
-                        continue;
-                    };
-                    let sum = matches!(self.slab[root].bound, Bound::Sum(..));
-                    if let Some(ty) = complete.or_else(|| self.complete_pair(l, r, sum)) {
-                        let old = mem::replace(&mut self.slab[root].bound, Bound::Complete(ty));
-                        undo.push(Undo::Bound(root, old));
+                    let bound = &self.slab[root].bound;
+                    if matches!(bound, Bound::Sum(..) | Bound::Product(..))
+                        && let Some(ty) = complete.or_else(|| self.complete_pair(bound))
+                    {
+                        self.replace_bound(root, Bound::Complete(ty), &mut undo);
                     }
                     continue;
                 }
@@ -318,10 +330,7 @@ impl ContextInner<'_> {
             let cur = &self.slab[root].bound;
             match (cur, &new) {
                 (_, Bound::Free(_)) => continue,
-                (Bound::Free(_), _) => {
-                    let old = mem::replace(&mut self.slab[root].bound, new);
-                    undo.push(Undo::Bound(root, old));
-                }
+                (Bound::Free(_), _) => self.replace_bound(root, new, &mut undo),
                 (Bound::Complete(a), Bound::Complete(b)) if a == b => continue,
                 (Bound::Sum(a, b), Bound::Sum(c, d))
                 | (Bound::Product(a, b), Bound::Product(c, d)) => {
@@ -355,7 +364,7 @@ impl ContextInner<'_> {
     }
 
     fn fold_dag<T: Clone>(
-        &mut self,
+        &self,
         start: usize,
         mut f: impl FnMut(usize, &Bound, Option<(T, T)>) -> T,
     ) -> Option<T> {
@@ -369,25 +378,26 @@ impl ContextInner<'_> {
                     .map(|(l, r)| (out[&l].clone().unwrap(), out[&r].clone().unwrap()));
                 let val = f(idx, &self.slab[idx].bound, kids);
                 out.insert(idx, Some(val));
-            } else {
-                match out.get(&idx) {
-                    Some(Some(_)) => continue,
-                    Some(None) => return None,
-                    None => {
-                        out.insert(idx, None);
-                        stack.push((idx, true));
-                        if let Some((l, r)) = self.children(idx) {
-                            stack.push((r, false));
-                            stack.push((l, false));
-                        }
-                    }
+                continue;
+            }
+
+            // An unfinished entry is an ancestor on this path, so revisiting it signals a cycle.
+            match out.entry(idx) {
+                Occupied(entry) if entry.get().is_none() => return None,
+                Occupied(_) => continue,
+                Vacant(entry) => {
+                    entry.insert(None);
                 }
+            }
+            stack.push((idx, true));
+            if let Some((l, r)) = self.children(idx) {
+                stack.extend([(r, false), (l, false)]);
             }
         }
         out.remove(&root).flatten()
     }
 
-    fn incomplete(&mut self, start: usize) -> Arc<Incomplete> {
+    fn incomplete(&self, start: usize) -> Arc<Incomplete> {
         self.fold_dag(start, |_, b, kids| {
             Arc::new(match (b, kids) {
                 (Bound::Free(s), _) => Incomplete::Free(s.clone()),
@@ -463,8 +473,7 @@ mod tests {
             ctx.unify(&a, &Type::free(&ctx, "d".into()), "rank")
                 .unwrap();
             ctx.unify(&b, &c, "alias").unwrap();
-            // After b links to a, visiting c walks through that temporary link
-            // before the last pair of children fails.
+            // Visiting `c` follows the temporary link from `b` to `a` before the last pair fails.
             let left = Type::product(
                 &ctx,
                 a.clone(),
@@ -500,20 +509,17 @@ mod tests {
     #[test]
     fn complete_binding_preserves_finality() {
         Context::with_context(|ctx| {
-            for sum in [false, true] {
-                let a = Type::free(&ctx, "a".into());
-                let b = Type::unit(&ctx);
-                let (pair, ty) = if sum {
-                    (
-                        Type::sum(&ctx, a, b),
-                        Final::sum(Final::u1(), Final::unit()),
-                    )
-                } else {
-                    (
-                        Type::product(&ctx, a, b),
-                        Final::product(Final::u1(), Final::unit()),
-                    )
-                };
+            let free = || Type::free(&ctx, "a".into());
+            for (pair, ty) in [
+                (
+                    Type::sum(&ctx, free(), Type::unit(&ctx)),
+                    Final::sum(Final::u1(), Final::unit()),
+                ),
+                (
+                    Type::product(&ctx, free(), Type::unit(&ctx)),
+                    Final::product(Final::u1(), Final::unit()),
+                ),
+            ] {
                 let full = Type::complete(&ctx, ty.clone());
                 ctx.unify(&pair, &full, "complete").unwrap();
                 for t in [pair, full] {

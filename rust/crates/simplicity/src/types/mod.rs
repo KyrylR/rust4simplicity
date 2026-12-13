@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! Types and Type Inference
+//! Simplicity types, type inference and finalization.
 
 use crate::Tmr;
 use crate::dag::{DagLike, NoSharing};
@@ -18,25 +18,25 @@ pub use context::{BoundRef, Context};
 pub use final_data::{CompleteBound, Final, TypeTooLargeError};
 pub use incomplete::Incomplete;
 
-/// Error type for simplicity
+/// A type constraint or finalization failed.
 #[non_exhaustive]
 #[derive(Clone, Debug)]
 pub enum Error {
-    /// An attempt to bind a type conflicted with an existing bound on the type
+    /// A new constraint conflicts with an existing bound.
     Bind {
         existing_bound: Arc<Incomplete>,
         new_bound: Arc<Incomplete>,
         hint: &'static str,
     },
-    /// Two unequal complete types were attempted to be unified
+    /// Two complete types differ and cannot be unified.
     CompleteTypeMismatch {
         type1: Arc<Final>,
         type2: Arc<Final>,
         hint: &'static str,
     },
-    /// A type is recursive (i.e., occurs within itself), violating the "occurs check"
+    /// A type contains itself and would have infinite size.
     OccursCheck { infinite_bound: Arc<Incomplete> },
-    /// Attempted to combine two nodes which had different type inference contexts.
+    /// The nodes belong to different inference contexts.
     InferenceContextMismatch,
 }
 
@@ -89,13 +89,13 @@ pub struct Type<'brand> {
 
 impl<'brand> Type<'brand> {
     fn wrap(ctx: &Context<'brand>, bound: BoundRef<'brand>) -> Self {
-        Type {
+        Self {
             ctx: ctx.clone(),
             index: bound.index,
         }
     }
 
-    /// Return an unbound type with the given name
+    /// Create a free type variable with the given name.
     pub fn free(ctx: &Context<'brand>, name: String) -> Self {
         Self::wrap(ctx, ctx.alloc_free(name))
     }
@@ -125,22 +125,19 @@ impl<'brand> Type<'brand> {
         Self::wrap(ctx, ctx.alloc_complete(final_data))
     }
 
-    /// Cheap handle clone of the `Type`.
+    /// Clone the handle without copying the underlying type.
     pub fn shallow_clone(&self) -> Self {
         self.clone()
     }
 
-    /// Accessor for the TMR of this type, if it is final
+    /// Return the type Merkle root if the type is complete.
     pub fn tmr(&self) -> Option<Tmr> {
         self.final_data().map(|data| data.tmr())
     }
 
-    /// Accessor for the data of this type, if it is complete
+    /// Return the finalized type if it is already known.
     pub fn final_data(&self) -> Option<Arc<Final>> {
-        match self.ctx.get(self.index) {
-            Bound::Complete(data) => Some(data),
-            _ => None,
-        }
+        self.ctx.final_data(self.index)
     }
 
     /// Whether this type is known to be final.
@@ -148,26 +145,25 @@ impl<'brand> Type<'brand> {
         self.final_data().is_some()
     }
 
-    /// Converts a type as-is to an `Incomplete` type for use in an error.
+    /// Snapshot the current bounds for an error message.
     pub fn to_incomplete(&self) -> Arc<Incomplete> {
         self.ctx.to_incomplete(self.index)
     }
 
-    /// Attempts to finalize the type.
+    /// Finalize the type, defaulting free variables to unit.
     pub fn finalize(&self) -> Result<Arc<Final>, Error> {
         self.ctx.finalize(self.index)
     }
 
-    /// Return a vector containing the types 2^(2^i) for i from 0 to n-1.
+    /// Return the word types `2^(2^i)` for `i` in `0..n`.
     pub fn powers_of_two(ctx: &Context<'brand>, n: usize) -> Vec<Self> {
-        let mut ret = Vec::with_capacity(n);
-        let unit = Type::unit(ctx);
-        let mut two = Type::sum(ctx, unit.clone(), unit);
-        for _ in 0..n {
-            ret.push(two.clone());
-            two = Type::product(ctx, two.clone(), two);
-        }
-        ret
+        let unit = Self::unit(ctx);
+        let bit = Self::sum(ctx, unit.clone(), unit);
+        std::iter::successors(Some(bit), |ty| {
+            Some(Self::product(ctx, ty.clone(), ty.clone()))
+        })
+        .take(n)
+        .collect()
     }
 
     fn fmt_bound(&self, f: &mut fmt::Formatter, debug: bool) -> fmt::Result {
@@ -175,23 +171,15 @@ impl<'brand> Type<'brand> {
             (&self.ctx, self.ctx.root_ref(self.index)),
             true,
             f,
-            |n, f| {
-                Ok(match n.0.get(n.1.index) {
-                    Bound::Free(s) => {
-                        f.write_str(&s)?;
-                        TypeKind::Leaf
-                    }
-                    Bound::Complete(c) => {
-                        if debug {
-                            fmt::Debug::fmt(&c, f)?;
-                        } else {
-                            fmt::Display::fmt(&c, f)?;
-                        }
-                        TypeKind::Leaf
-                    }
-                    Bound::Sum(..) => TypeKind::Sum { optional: false },
-                    Bound::Product(..) => TypeKind::Product,
-                })
+            |(ctx, bound), f| {
+                match ctx.get(bound.index) {
+                    Bound::Free(name) => f.write_str(&name)?,
+                    Bound::Complete(ty) if debug => fmt::Debug::fmt(&ty, f)?,
+                    Bound::Complete(ty) => fmt::Display::fmt(&ty, f)?,
+                    Bound::Sum(..) => return Ok(TypeKind::Sum),
+                    Bound::Product(..) => return Ok(TypeKind::Product),
+                }
+                Ok(TypeKind::Leaf)
             },
         )
     }
@@ -199,8 +187,8 @@ impl<'brand> Type<'brand> {
 
 enum TypeKind {
     Leaf,
-    SkipSubtree,
-    Sum { optional: bool },
+    Optional,
+    Sum,
     Product,
 }
 
@@ -211,42 +199,32 @@ fn fmt_type_dag<D: DagLike + Clone>(
     mut classify: impl FnMut(&D, &mut fmt::Formatter) -> Result<TypeKind, fmt::Error>,
 ) -> fmt::Result {
     const MAX_DISPLAY_DEPTH: usize = 64;
-    const MAX_DISPLAY_LENGTH: usize = 10000;
-    let mut skip_subtree: Option<usize> = None;
-    let mut skip_next = false;
+    const MAX_DISPLAY_LENGTH: usize = 10_000;
+    let mut skip_unit = false;
     for data in root.verbose_pre_order_iter::<NoSharing>(bounded.then_some(MAX_DISPLAY_DEPTH)) {
-        if bounded {
-            if data.index > MAX_DISPLAY_LENGTH {
-                return write!(f, "... [truncated type after {MAX_DISPLAY_LENGTH} nodes]");
-            }
-            if data.depth == MAX_DISPLAY_DEPTH {
-                if data.n_children_yielded == 0 {
-                    f.write_str("...")?;
-                }
-                continue;
-            }
+        if bounded && data.index > MAX_DISPLAY_LENGTH {
+            return write!(f, "... [truncated type after {MAX_DISPLAY_LENGTH} nodes]");
         }
-        if let Some(d) = skip_subtree {
-            if data.depth == d && data.is_complete {
-                skip_subtree = None;
+        if bounded && data.depth == MAX_DISPLAY_DEPTH {
+            if data.n_children_yielded == 0 {
+                f.write_str("...")?;
             }
             continue;
         }
-        if std::mem::take(&mut skip_next) {
+        if std::mem::take(&mut skip_unit) {
             continue;
         }
         let kind = classify(&data.node, f)?;
         match (kind, data.n_children_yielded) {
-            (TypeKind::SkipSubtree, _) => skip_subtree = Some(data.depth),
-            (TypeKind::Sum { optional: true }, 0) => skip_next = true,
-            (TypeKind::Sum { optional: true }, 2) => f.write_str("?")?,
-            (TypeKind::Sum { optional: false } | TypeKind::Product, 0) if data.index > 0 => {
+            (TypeKind::Optional, 0) => skip_unit = true,
+            (TypeKind::Optional, 2) => f.write_str("?")?,
+            (TypeKind::Sum | TypeKind::Product, 0) if data.index > 0 => {
                 f.write_str("(")?;
             }
-            (TypeKind::Sum { optional: false } | TypeKind::Product, 2) if data.index > 0 => {
+            (TypeKind::Sum | TypeKind::Product, 2) if data.index > 0 => {
                 f.write_str(")")?;
             }
-            (TypeKind::Sum { optional: false }, 1) => f.write_str(" + ")?,
+            (TypeKind::Sum, 1) => f.write_str(" + ")?,
             (TypeKind::Product, 1) => f.write_str(" × ")?,
             _ => {}
         }

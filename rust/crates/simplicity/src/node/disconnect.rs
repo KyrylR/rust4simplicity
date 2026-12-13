@@ -1,35 +1,32 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! Disconnect Nodes
-//!
-//! Defines the [`Disconnectable`] trait applied to the right child of `disconnect`
-//! combinators, representing disconnected expressions that contribute to IHR but not CMR.
+//! A disconnected right child contributes to the IHR but leaves the CMR unchanged.
 
 use crate::dag::Dag;
 use std::sync::Arc;
 
-/// Null data type used as dummy for [`crate::node::Marker::Disconnect`].
+/// Placeholder for a disconnected child at commitment time.
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
 pub struct NoDisconnect;
 
-/// Trait representing a "disconnected expression".
+/// The right child of a `disconnect` combinator, which may still be absent.
 pub trait Disconnectable<L> {
-    /// Given a left child and `self` as the disconnected right child, produce a [`Dag`] node
-    /// ([`Dag::Binary`] if present, [`Dag::Unary`] if absent).
-    fn disconnect_dag_arc(self, other: Arc<L>) -> Dag<Arc<L>>;
+    /// Return both children when the right child is present, or just the left child otherwise.
+    fn disconnect_dag_arc(self, left: Arc<L>) -> Dag<Arc<L>>;
 
-    /// Same as [`Disconnectable::disconnect_dag_arc`] but takes `self` by reference.
-    fn disconnect_dag_ref<'s>(&'s self, other: &'s L) -> Dag<&'s L>;
+    /// Borrow the children in the same order as [`Self::disconnect_dag_arc`].
+    fn disconnect_dag_ref<'s>(&'s self, left: &'s L) -> Dag<&'s L>;
 }
 
 macro_rules! impl_unary_disconnect {
     ($($ty:ty),+) => {$(
         impl<L> Disconnectable<L> for $ty {
-            fn disconnect_dag_arc(self, other: Arc<L>) -> Dag<Arc<L>> {
-                Dag::Unary(other)
+            fn disconnect_dag_arc(self, left: Arc<L>) -> Dag<Arc<L>> {
+                Dag::Unary(left)
             }
-            fn disconnect_dag_ref<'s>(&'s self, other: &'s L) -> Dag<&'s L> {
-                Dag::Unary(other)
+
+            fn disconnect_dag_ref<'s>(&'s self, left: &'s L) -> Dag<&'s L> {
+                Dag::Unary(left)
             }
         }
     )+};
@@ -38,25 +35,28 @@ macro_rules! impl_unary_disconnect {
 impl_unary_disconnect!(NoDisconnect, Arc<str>);
 
 impl<L> Disconnectable<L> for Arc<L> {
-    fn disconnect_dag_arc(self, other: Arc<L>) -> Dag<Arc<L>> {
-        Dag::Binary(other, self)
+    fn disconnect_dag_arc(self, left: Arc<L>) -> Dag<Arc<L>> {
+        Dag::Binary(left, self)
     }
-    fn disconnect_dag_ref<'s>(&'s self, other: &'s L) -> Dag<&'s L> {
-        Dag::Binary(other, self)
+
+    fn disconnect_dag_ref<'s>(&'s self, left: &'s L) -> Dag<&'s L> {
+        Dag::Binary(left, self)
+    }
+}
+
+fn children<T>(left: T, right: Option<T>) -> Dag<T> {
+    match right {
+        Some(right) => Dag::Binary(left, right),
+        None => Dag::Unary(left),
     }
 }
 
 impl<L> Disconnectable<L> for Option<Arc<L>> {
-    fn disconnect_dag_arc(self, other: Arc<L>) -> Dag<Arc<L>> {
-        match self {
-            Some(right) => Dag::Binary(other, right),
-            None => Dag::Unary(other),
-        }
+    fn disconnect_dag_arc(self, left: Arc<L>) -> Dag<Arc<L>> {
+        children(left, self)
     }
-    fn disconnect_dag_ref<'s>(&'s self, other: &'s L) -> Dag<&'s L> {
-        match self {
-            Some(right) => Dag::Binary(other, right),
-            None => Dag::Unary(other),
-        }
+
+    fn disconnect_dag_ref<'s>(&'s self, left: &'s L) -> Dag<&'s L> {
+        children(left, self.as_deref())
     }
 }

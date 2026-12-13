@@ -9,49 +9,49 @@ use std::convert::Infallible;
 use std::fmt;
 use std::sync::Arc;
 
-/// Internal "Simplicity DAG" structure indicating the combinator and its children.
+/// A combinator with children `C`, disconnect payload `X` and witness payload `W`.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
 pub enum Inner<C, X, W> {
-    /// Identity
+    /// Return the input unchanged.
     Iden,
-    /// Unit constant
+    /// Return the unit value.
     Unit,
-    /// Left injection of some child
+    /// Inject the result into the left side of a sum.
     InjL(C),
-    /// Right injection of some child
+    /// Inject the result into the right side of a sum.
     InjR(C),
-    /// Take of some child
+    /// Apply the child to the first component of a product.
     Take(C),
-    /// Drop of some child
+    /// Apply the child to the second component of a product.
     Drop(C),
-    /// Composition of a left and right child
+    /// Feed the first result into the second child.
     Comp(C, C),
-    /// Case of a left and right child
+    /// Choose a child by the tag of a sum.
     Case(C, C),
-    /// Left assertion of a left child and right CMR
+    /// Run the left branch and commit to the hidden right branch.
     AssertL(C, Cmr),
-    /// Right assertion of a left CMR and right child
+    /// Commit to the hidden left branch and run the right branch.
     AssertR(Cmr, C),
-    /// Pair of a left and right child
+    /// Pair both results on the same input.
     Pair(C, C),
-    /// Disconnect of a left and right child
+    /// Supply the right child at redemption time.
     Disconnect(C, X),
-    /// Witness data (missing during commitment, inserted during redemption)
+    /// Supply a witness value at redemption time.
     Witness(W),
-    /// Universal fail
+    /// Fail unconditionally.
     Fail(FailEntropy),
-    /// Application jet
+    /// Apply a jet.
     Jet(Box<dyn Jet>),
-    /// Constant word
+    /// Return a constant word.
     Word(Word),
 }
 
-fn infallible<T>(r: Result<T, Infallible>) -> T {
-    match r {
-        Ok(v) => v,
-    }
+pub(super) fn infallible<T>(result: Result<T, Infallible>) -> T {
+    let Ok(value) = result;
+    value
 }
 
+// Accept either one reusable mapper or a distinct one-shot mapper for each child.
 trait ChildMap<C, D, E> {
     fn one(self, c: C) -> Result<D, E>;
     fn two<R>(self, l: C, r: C, f: fn(D, D) -> R) -> Result<R, E>;
@@ -61,6 +61,7 @@ impl<C, D, E, F: FnMut(C) -> Result<D, E>> ChildMap<C, D, E> for F {
     fn one(mut self, c: C) -> Result<D, E> {
         self(c)
     }
+
     fn two<R>(mut self, l: C, r: C, f: fn(D, D) -> R) -> Result<R, E> {
         Ok(f(self(l)?, self(r)?))
     }
@@ -70,10 +71,13 @@ impl<C, D, E, FL: FnOnce(C) -> Result<D, E>, FR: FnOnce(C) -> Result<D, E>> Chil
     for (FL, FR)
 {
     fn one(self, c: C) -> Result<D, E> {
-        (self.0)(c)
+        let (left, _) = self;
+        left(c)
     }
+
     fn two<R>(self, l: C, r: C, f: fn(D, D) -> R) -> Result<R, E> {
-        Ok(f((self.0)(l)?, (self.1)(r)?))
+        let (left, right) = self;
+        Ok(f(left(l)?, right(r)?))
     }
 }
 
@@ -103,44 +107,42 @@ macro_rules! match_dag {
 impl<C, X, W> Inner<C, X, W> {
     fn try_map_all<D, Y, V, E>(
         self,
-        fc: impl ChildMap<C, D, E>,
-        fx: impl FnOnce(X) -> Result<Y, E>,
-        fw: impl FnOnce(W) -> Result<V, E>,
+        children: impl ChildMap<C, D, E>,
+        disconnect: impl FnOnce(X) -> Result<Y, E>,
+        witness: impl FnOnce(W) -> Result<V, E>,
     ) -> Result<Inner<D, Y, V>, E> {
         Ok(match self {
             Inner::Iden => Inner::Iden,
             Inner::Unit => Inner::Unit,
-            Inner::InjL(c) => Inner::InjL(fc.one(c)?),
-            Inner::InjR(c) => Inner::InjR(fc.one(c)?),
-            Inner::Take(c) => Inner::Take(fc.one(c)?),
-            Inner::Drop(c) => Inner::Drop(fc.one(c)?),
-            Inner::Comp(l, r) => fc.two(l, r, Inner::Comp)?,
-            Inner::Case(l, r) => fc.two(l, r, Inner::Case)?,
-            Inner::AssertL(c, cmr) => Inner::AssertL(fc.one(c)?, cmr),
-            Inner::AssertR(cmr, c) => Inner::AssertR(cmr, fc.one(c)?),
-            Inner::Pair(l, r) => fc.two(l, r, Inner::Pair)?,
-            Inner::Disconnect(l, r) => Inner::Disconnect(fc.one(l)?, fx(r)?),
-            Inner::Witness(w) => Inner::Witness(fw(w)?),
+            Inner::InjL(c) => Inner::InjL(children.one(c)?),
+            Inner::InjR(c) => Inner::InjR(children.one(c)?),
+            Inner::Take(c) => Inner::Take(children.one(c)?),
+            Inner::Drop(c) => Inner::Drop(children.one(c)?),
+            Inner::Comp(l, r) => children.two(l, r, Inner::Comp)?,
+            Inner::Case(l, r) => children.two(l, r, Inner::Case)?,
+            Inner::AssertL(c, cmr) => Inner::AssertL(children.one(c)?, cmr),
+            Inner::AssertR(cmr, c) => Inner::AssertR(cmr, children.one(c)?),
+            Inner::Pair(l, r) => children.two(l, r, Inner::Pair)?,
+            Inner::Disconnect(l, r) => Inner::Disconnect(children.one(l)?, disconnect(r)?),
+            Inner::Witness(w) => Inner::Witness(witness(w)?),
             Inner::Fail(e) => Inner::Fail(e),
             Inner::Jet(j) => Inner::Jet(j),
             Inner::Word(w) => Inner::Word(w),
         })
     }
 
-    /// Convert a node's combinator data to a different type.
+    /// Map each ordinary child in DAG order.
     pub fn map<D, F: FnMut(C) -> D>(self, mut f: F) -> Inner<D, X, W> {
         infallible(self.map_result(|c| Ok(f(c))))
     }
 
-    /// Convert a node's combinator data to a different type, fallibly.
+    /// Map each ordinary child in DAG order, stopping at the first error.
     pub fn map_result<D, E, F: FnMut(C) -> Result<D, E>>(self, f: F) -> Result<Inner<D, X, W>, E> {
         self.try_map_all(f, Ok, Ok)
     }
 
-    /// Convert a node's combinator data to a different type, mapping each child separately.
-    ///
-    /// Importantly, the child of an `AssertR` node is considered the left child because it is
-    /// the sole DAG child.
+    /// Map the left and right children separately.
+    /// The only child of [`Inner::AssertR`] counts as the left child in DAG order.
     pub fn map_left_right<D, FL, FR>(self, fl: FL, fr: FR) -> Inner<D, X, W>
     where
         FL: FnOnce(C) -> D,
@@ -149,7 +151,7 @@ impl<C, X, W> Inner<C, X, W> {
         infallible(self.try_map_all((|c| Ok(fl(c)), |c| Ok(fr(c))), Ok, Ok))
     }
 
-    /// Take references to all contained data.
+    /// Borrow the children, disconnect payload and witness, cloning any jet or word.
     pub fn as_ref(&self) -> Inner<&C, &X, &W> {
         match self {
             Inner::Iden => Inner::Iden,
@@ -180,12 +182,12 @@ impl<C, X, W> Inner<C, X, W> {
         self.as_ref().map(|&c| c).map_witness(|&w| w)
     }
 
-    /// Convert a node's disconnect data to a different type.
+    /// Map the disconnect payload, if present.
     pub fn map_disconnect<Y, F: FnOnce(X) -> Y>(self, f: F) -> Inner<C, Y, W> {
         infallible(self.map_disconnect_result(|x| Ok(f(x))))
     }
 
-    /// Convert a node's disconnect data to a different type, fallibly.
+    /// Map the disconnect payload, propagating any error.
     pub fn map_disconnect_result<Y, E, F: FnOnce(X) -> Result<Y, E>>(
         self,
         f: F,
@@ -193,12 +195,12 @@ impl<C, X, W> Inner<C, X, W> {
         self.try_map_all(Ok, f, Ok)
     }
 
-    /// Convert a node's witness data to a different type.
+    /// Map the witness payload, if present.
     pub fn map_witness<V, F: FnOnce(W) -> V>(self, f: F) -> Inner<C, X, V> {
         infallible(self.map_witness_result(|w| Ok(f(w))))
     }
 
-    /// Convert a node's witness data to a different type, fallibly.
+    /// Map the witness payload, propagating any error.
     pub fn map_witness_result<V, E, F: FnOnce(W) -> Result<V, E>>(
         self,
         f: F,
@@ -208,12 +210,12 @@ impl<C, X, W> Inner<C, X, W> {
 }
 
 impl<C, X: Disconnectable<C>, W> Inner<Arc<C>, X, W> {
-    /// Collapse the node information to a `Dag`.
+    /// Move the children into a DAG node.
     pub fn into_dag(self) -> Dag<Arc<C>> {
         match_dag!(self, std::convert::identity, (l, r) => r.disconnect_dag_arc(l))
     }
 
-    /// Collapse the node information to a `Dag`.
+    /// Borrow the children as a DAG node.
     pub fn as_dag(&self) -> Dag<&C> {
         match_dag!(self, Arc::as_ref, (l, r) => r.disconnect_dag_ref(l))
     }
@@ -250,36 +252,36 @@ impl<C, X, W> Inner<C, X, Option<W>> {
 impl<C, X, W: Copy> Inner<C, X, &W> {
     /// Copies witness data.
     pub fn copy_witness(self) -> Inner<C, X, W> {
-        self.map_witness(W::clone)
+        self.map_witness(|&w| w)
     }
 }
 
 impl<C, X: Copy, W> Inner<C, &X, W> {
     /// Copies disconnect data.
     pub fn copy_disconnect(self) -> Inner<C, X, W> {
-        self.map_disconnect(X::clone)
+        self.map_disconnect(|&x| x)
     }
 }
 
 impl<C, X, W> fmt::Display for Inner<C, X, W> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Inner::Iden => f.write_str("iden"),
-            Inner::Unit => f.write_str("unit"),
-            Inner::InjL(_) => f.write_str("injl"),
-            Inner::InjR(_) => f.write_str("injr"),
-            Inner::Take(_) => f.write_str("take"),
-            Inner::Drop(_) => f.write_str("drop"),
-            Inner::Comp(_, _) => f.write_str("comp"),
-            Inner::Case(_, _) => f.write_str("case"),
-            Inner::AssertL(_, _) => f.write_str("assertl"),
-            Inner::AssertR(_, _) => f.write_str("assertr"),
-            Inner::Pair(_, _) => f.write_str("pair"),
-            Inner::Disconnect(_, _) => f.write_str("disconnect"),
-            Inner::Witness(..) => f.write_str("witness"),
-            Inner::Fail(..) => f.write_str("fail"),
-            Inner::Jet(jet) => write!(f, "jet({jet})"),
-            Inner::Word(w) => write!(f, "word({w})"),
-        }
+        f.write_str(match self {
+            Inner::Iden => "iden",
+            Inner::Unit => "unit",
+            Inner::InjL(_) => "injl",
+            Inner::InjR(_) => "injr",
+            Inner::Take(_) => "take",
+            Inner::Drop(_) => "drop",
+            Inner::Comp(..) => "comp",
+            Inner::Case(..) => "case",
+            Inner::AssertL(..) => "assertl",
+            Inner::AssertR(..) => "assertr",
+            Inner::Pair(..) => "pair",
+            Inner::Disconnect(..) => "disconnect",
+            Inner::Witness(_) => "witness",
+            Inner::Fail(_) => "fail",
+            Inner::Jet(jet) => return write!(f, "jet({jet})"),
+            Inner::Word(word) => return write!(f, "word({word})"),
+        })
     }
 }

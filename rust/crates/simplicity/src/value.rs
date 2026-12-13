@@ -1,25 +1,22 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! # Simplicity values
-//!
-//! Simplicity processes data in terms of [`Value`]s,
-//! i.e., inputs, intermediate results and outputs.
+//! Simplicity programs use [`Value`]s for inputs, intermediate results and outputs.
 
 use crate::dag::Dag;
-use crate::types::Final;
-use crate::{BitCollector, BitIter, EarlyEndOfStreamError};
+use crate::types::{CompleteBound, Final};
+use crate::{BitIter, EarlyEndOfStreamError};
 
 use hashes::sha256;
 use simplicity_core::bit_machine as machine;
 
-use core::{cmp, fmt, iter};
+use core::{fmt, iter};
 use std::hash::Hash;
 use std::sync::Arc;
 
 /// A Simplicity value.
 #[derive(Clone)]
 pub struct Value {
-    /// Padded bit-encoded data, MSB-first (e.g. right(unit) is 0x80).
+    /// Padded bits in most-significant-bit order, starting at `bit_offset`.
     inner: Arc<[u8]>,
     /// Bit offset at which the value starts inside `inner`.
     bit_offset: usize,
@@ -27,7 +24,7 @@ pub struct Value {
     ty: Arc<Final>,
 }
 
-/// Reference to a value, or to a sub-value of a value.
+/// A borrowed view of a value or one of its parts.
 #[derive(Debug, Clone, Copy)]
 pub struct ValueRef<'v> {
     inner: &'v Arc<[u8]>,
@@ -48,15 +45,19 @@ impl_ord_by!(
     }
 );
 
+/// The immediate children of a value, with the active branch tag for sums.
+pub(crate) enum ValueView<'v> {
+    Unit,
+    Sum(bool, ValueRef<'v>),
+    Product(ValueRef<'v>, ValueRef<'v>),
+}
+
 impl_dag_like!(impl [] ValueRef<'_> => Self {
     self => self;
-    if let Some((l, r)) = self.as_product() {
-        Dag::Binary(l, r)
-    } else if let Some(c) = self.as_left().or_else(|| self.as_right()) {
-        Dag::Unary(c)
-    } else {
-        assert!(self.ty.is_unit());
-        Dag::Nullary
+    match self.view() {
+        ValueView::Unit => Dag::Nullary,
+        ValueView::Sum(_, child) => Dag::Unary(child),
+        ValueView::Product(left, right) => Dag::Binary(left, right),
     }
 });
 
@@ -74,32 +75,44 @@ impl<'v> ValueRef<'v> {
         self.ty.is_unit()
     }
 
-    fn first_bit(&self) -> Option<bool> {
-        let mask = 0x80 >> (self.bit_offset % 8);
-        self.inner.get(self.bit_offset / 8).map(|x| x & mask != 0)
+    pub(crate) fn view(&self) -> ValueView<'v> {
+        match self.ty.bound() {
+            CompleteBound::Unit => ValueView::Unit,
+            CompleteBound::Sum(left, right) => {
+                let mask = 0x80 >> (self.bit_offset % 8);
+                let tag = self.inner[self.bit_offset / 8] & mask != 0;
+                let child = if tag { right } else { left };
+                let offset = self.ty.bit_width() - child.bit_width();
+                ValueView::Sum(tag, self.sub(offset, child))
+            }
+            CompleteBound::Product(left, right) => {
+                ValueView::Product(self.sub(0, left), self.sub(left.bit_width(), right))
+            }
+        }
     }
 
-    fn as_sum(&self, right: bool) -> Option<Self> {
-        let (lty, rty) = (self.first_bit() == Some(right)).then(|| self.ty.as_sum())??;
-        let ty = if right { rty } else { lty };
-        let delta = 1 + cmp::max(lty.bit_width(), rty.bit_width()) - ty.bit_width();
-        Some(self.sub(delta, ty))
-    }
-
-    /// Access the inner value of a left sum value.
+    /// Borrow the payload of a left injection.
     pub fn as_left(&self) -> Option<Self> {
-        self.as_sum(false)
+        match self.view() {
+            ValueView::Sum(false, child) => Some(child),
+            _ => None,
+        }
     }
 
-    /// Access the inner value of a right sum value.
+    /// Borrow the payload of a right injection.
     pub fn as_right(&self) -> Option<Self> {
-        self.as_sum(true)
+        match self.view() {
+            ValueView::Sum(true, child) => Some(child),
+            _ => None,
+        }
     }
 
-    /// Access the inner values of a product value.
+    /// Borrow both components of a product.
     pub fn as_product(&self) -> Option<(Self, Self)> {
-        let (lty, rty) = self.ty.as_product()?;
-        Some((self.sub(0, lty), self.sub(lty.bit_width(), rty)))
+        match self.view() {
+            ValueView::Product(left, right) => Some((left, right)),
+            _ => None,
+        }
     }
 
     /// Convert the reference back to a value.
@@ -115,7 +128,7 @@ impl<'v> ValueRef<'v> {
         })
     }
 
-    /// Yields an iterator over the "raw bytes" of the value.
+    /// Iterate over padded bytes, zeroing unused bits in the last byte.
     pub fn raw_byte_iter(&self) -> RawByteIter<'v> {
         RawByteIter {
             value: *self,
@@ -178,21 +191,19 @@ impl Iterator for PreOrderIter<'_> {
 }
 
 /// Right-shift a value by one bit, inserting `new_bit` at the front.
-fn right_shift_1(inner: &Arc<[u8]>, bit_offset: usize, new_bit: bool) -> (Arc<[u8]>, usize) {
-    if let Some(off) = bit_offset.checked_sub(1) {
-        let mask = 0x80u8 >> (off % 8);
-        if (inner[off / 8] & mask != 0) == new_bit {
-            return (Arc::clone(inner), off);
-        }
-        let mut bx: Box<[u8]> = inner.as_ref().into();
-        bx[off / 8] ^= mask;
-        (bx.into(), off)
-    } else {
-        let mut new = Vec::with_capacity(inner.len() + 1);
-        new.push(u8::from(new_bit));
-        new.extend_from_slice(inner);
-        (new.into(), 7)
+fn right_shift_1(mut inner: Arc<[u8]>, bit_offset: usize, new_bit: bool) -> (Arc<[u8]>, usize) {
+    let Some(offset) = bit_offset.checked_sub(1) else {
+        let mut bytes = Vec::with_capacity(inner.len() + 1);
+        bytes.push(u8::from(new_bit));
+        bytes.extend_from_slice(&inner);
+        return (bytes.into(), 7);
+    };
+    let mask = 0x80 >> (offset % 8);
+    let current = inner[offset / 8] & mask != 0;
+    if current != new_bit {
+        Arc::make_mut(&mut inner)[offset / 8] ^= mask;
     }
+    (inner, offset)
 }
 
 fn span_or_zero(span: Option<(&Arc<[u8]>, usize)>, len: usize) -> (Arc<[u8]>, usize) {
@@ -217,11 +228,11 @@ fn product(
             let width = l.checked_add(r).expect("value exceeds address space");
             let mut buf = vec![0; width.div_ceil(8)];
             for (span, dst, len) in [(left, 0, l), (right, l, r)] {
-                if let Some((d, o)) = span {
-                    for i in 0..len {
-                        let bit = (d[(o + i) / 8] >> (7 - (o + i) % 8)) & 1;
-                        buf[(dst + i) / 8] |= bit << (7 - (dst + i) % 8);
-                    }
+                let Some((data, offset)) = span else { continue };
+                for i in 0..len {
+                    let src = offset + i;
+                    let bit = (data[src / 8] >> (7 - src % 8)) & 1;
+                    buf[(dst + i) / 8] |= bit << (7 - (dst + i) % 8);
                 }
             }
             (buf.into(), 0)
@@ -269,9 +280,9 @@ impl Value {
 
     fn inject(inner: Self, other: Arc<Final>, is_right: bool) -> Self {
         let w = inner.ty.bit_width();
-        let pad = cmp::max(w, other.bit_width()) - w;
+        let pad = inner.ty.pad_left(&other);
         let (concat, off) = product(None, pad, Some((&inner.inner, inner.bit_offset)), w);
-        let (data, bit_offset) = right_shift_1(&concat, off, is_right);
+        let (data, bit_offset) = right_shift_1(concat, off, is_right);
         let ty = if is_right {
             Final::sum(other, inner.ty)
         } else {
@@ -376,10 +387,10 @@ impl Value {
 
     /// Check if the value is a nested product of units.
     pub fn is_empty(&self) -> bool {
-        self.ty.bit_width() == 0
+        self.ty.is_empty()
     }
 
-    /// A reference to this value, which can be recursed over.
+    /// Borrow the value for traversal without cloning its storage.
     pub fn as_ref(&self) -> ValueRef<'_> {
         ValueRef {
             inner: &self.inner,
@@ -391,13 +402,13 @@ impl Value {
     forward_ref! {
         /// Check if the value is a unit.
         is_unit -> bool;
-        /// Access the inner value of a left sum value.
+        /// Borrow the payload of a left injection.
         as_left -> Option<ValueRef<'_>>;
-        /// Access the inner value of a right sum value.
+        /// Borrow the payload of a right injection.
         as_right -> Option<ValueRef<'_>>;
-        /// Access the inner values of a product value.
+        /// Borrow both components of a product.
         as_product -> Option<(ValueRef<'_>, ValueRef<'_>)>;
-        /// Yields an iterator over the "raw bytes" of the value.
+        /// Iterate over padded bytes, zeroing unused bits in the last byte.
         raw_byte_iter -> RawByteIter<'_>;
         /// Return an iterator over the compact bit encoding of the value.
         iter_compact -> CompactBitsIter<'_>;
@@ -407,7 +418,8 @@ impl Value {
         to_word -> Option<Word>;
     }
 
-    /// Create a value from a power-of-two byte array. Panics if `N` is not a power of two.
+    /// Create a value from a byte array.
+    /// Panics if `N` is not a power of two.
     pub fn from_byte_array<const N: usize>(bytes: [u8; N]) -> Self {
         assert!(N.is_power_of_two(), "Array length must be a power of two");
         Self::raw(
@@ -476,37 +488,37 @@ impl Value {
                 t = skip;
                 value = value.map(|v| v.sub(0, skip));
             }
-            if t.is_empty() {
-                let Some(v) = value else { continue };
-                if t.is_unit() || !checked_empty.insert((v.ty.tmr(), t.tmr())) {
-                    continue;
+            match t.bound() {
+                CompleteBound::Unit => continue,
+                CompleteBound::Product(left, right) => {
+                    if t.is_empty() {
+                        let Some(v) = value else { continue };
+                        if !checked_empty.insert((v.ty.tmr(), t.tmr())) {
+                            continue;
+                        }
+                    }
+                    let children = match value {
+                        Some(v) => Some(v.as_product()?),
+                        None => None,
+                    };
+                    let (a, b) = children.unzip();
+                    stack.push((right, b, offset.checked_add(left.bit_width())?));
+                    stack.push((left, a, offset));
+                }
+                CompleteBound::Sum(left, right) => {
+                    let (tag, inner) = match value.map(|v| v.view()) {
+                        Some(ValueView::Sum(tag, child)) => (tag, Some(child)),
+                        Some(_) => return None,
+                        None => (next()?, None),
+                    };
+                    if tag {
+                        *bytes.get_mut(offset / 8)? |= 0x80 >> (offset % 8);
+                    }
+                    let child = if tag { right } else { left };
+                    let skip = t.bit_width() - child.bit_width();
+                    stack.push((child, inner, offset.checked_add(skip)?));
                 }
             }
-            if let Some((left, right)) = t.as_product() {
-                let children = match value {
-                    Some(v) => Some(v.as_product()?),
-                    None => None,
-                };
-                let (a, b) = children.unzip();
-                stack.push((right, b, offset.checked_add(left.bit_width())?));
-                stack.push((left, a, offset));
-                continue;
-            }
-
-            let (left, right) = t.as_sum()?;
-            let (tag, inner) = match value {
-                Some(v) => {
-                    let tag = v.first_bit()?;
-                    (tag, Some(v.as_sum(tag)?))
-                }
-                None => (next()?, None),
-            };
-            if tag {
-                *bytes.get_mut(offset / 8)? |= 0x80 >> (offset % 8);
-            }
-            let child = if tag { right } else { left };
-            let skip = t.bit_width() - child.bit_width();
-            stack.push((child, inner, offset.checked_add(skip)?));
         }
         Some(Self::raw(bytes.into(), 0, Arc::new(ty.clone())))
     }
@@ -521,9 +533,11 @@ impl Value {
             .map(|_| bits.read_u8())
             .collect::<Result<_, _>>()?;
         if !w.is_multiple_of(8) {
-            blob.push(
-                (0..w % 8).try_fold(0u8, |b, i| Ok(b | (u8::from(bits.read_bit()?) << (7 - i))))?,
-            );
+            let mut last = 0;
+            for i in 0..w % 8 {
+                last |= u8::from(bits.read_bit()?) << (7 - i);
+            }
+            blob.push(last);
         }
         Ok(Self::raw(blob.into(), 0, Arc::new(ty.clone())))
     }
@@ -542,46 +556,44 @@ impl fmt::Debug for Value {
 
 impl fmt::Display for Value {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        enum S<'v> {
-            Val(ValueRef<'v>),
-            Ch(char),
+        enum Task<'v> {
+            Show(ValueRef<'v>),
+            Text(&'static str),
         }
-        let mut stack = vec![S::Val(self.as_ref())];
-        while let Some(next) = stack.pop() {
-            let value = match next {
-                S::Val(v) => v,
-                S::Ch(ch) => {
-                    write!(f, "{ch}")?;
-                    continue;
-                }
-            };
-            if value.is_unit() {
-                f.write_str("ε")?;
-            } else if value.ty.as_word().is_some() {
-                match value.ty.bit_width() {
-                    0..4 => fmt_bits(f, value.iter_padded())?,
-                    4 => write!(f, "0x{:x}", value.raw_byte_iter().next().unwrap() >> 4)?,
-                    _ => {
-                        f.write_str("0x")?;
-                        for b in value.raw_byte_iter() {
-                            write!(f, "{b:02x}")?;
-                        }
+        use Task::{Show, Text};
+
+        let mut stack = vec![Show(self.as_ref())];
+        while let Some(task) = stack.pop() {
+            match task {
+                Text(text) => f.write_str(text)?,
+                Show(v) if v.ty.as_word().is_some() => match v.ty.bit_width() {
+                    1 | 2 => fmt_bits(f, v.iter_padded())?,
+                    4 => write!(f, "0x{:x}", v.raw_byte_iter().next().unwrap() >> 4)?,
+                    _ => fmt_hex(f, v)?,
+                },
+                Show(v) => match v.view() {
+                    ValueView::Unit => f.write_str("ε")?,
+                    ValueView::Sum(tag, child) => {
+                        f.write_str(if tag { "R(" } else { "L(" })?;
+                        stack.extend([Text(")"), Show(child)]);
                     }
-                }
-            } else if let Some(l) = value.as_left() {
-                f.write_str("L(")?;
-                stack.extend([S::Ch(')'), S::Val(l)]);
-            } else if let Some(r) = value.as_right() {
-                f.write_str("R(")?;
-                stack.extend([S::Ch(')'), S::Val(r)]);
-            } else if let Some((l, r)) = value.as_product() {
-                stack.extend([S::Ch(')'), S::Val(r), S::Ch(','), S::Val(l), S::Ch('(')]);
-            } else {
-                unreachable!()
+                    ValueView::Product(left, right) => {
+                        f.write_str("(")?;
+                        stack.extend([Text(")"), Show(right), Text(","), Show(left)]);
+                    }
+                },
             }
         }
         Ok(())
     }
+}
+
+fn fmt_hex(f: &mut fmt::Formatter, value: ValueRef<'_>) -> fmt::Result {
+    f.write_str("0x")?;
+    for byte in value.raw_byte_iter() {
+        write!(f, "{byte:02x}")?;
+    }
+    Ok(())
 }
 
 /// An iterator over the bits of the compact encoding of a [`Value`].
@@ -597,23 +609,21 @@ impl Iterator for CompactBitsIter<'_> {
             if let Some(skip) = v.ty.type_skip() {
                 v.ty = skip;
             }
-            if v.ty.is_empty() {
-                continue;
-            } else if let Some(l) = v.as_left() {
-                self.stack.push(l);
-                return Some(false);
-            } else if let Some(r) = v.as_right() {
-                self.stack.push(r);
-                return Some(true);
-            } else if let Some((l, r)) = v.as_product() {
-                self.stack.extend([r, l]);
+            match v.view() {
+                ValueView::Unit => continue,
+                ValueView::Product(..) if v.ty.is_empty() => continue,
+                ValueView::Sum(tag, child) => {
+                    self.stack.push(child);
+                    return Some(tag);
+                }
+                ValueView::Product(left, right) => self.stack.extend([right, left]),
             }
         }
         None
     }
 }
 
-/// A Simplicity word. A value of type `TWO^(2^n)` for some `0 ≤ n < 32`.
+/// A Simplicity word of type `TWO^(2^n)` for some `0 ≤ n < 32`.
 #[derive(Clone, Eq, PartialEq, PartialOrd, Ord, Hash)]
 pub struct Word {
     value: Value,
@@ -637,11 +647,14 @@ macro_rules! word_constructors {
 }
 
 word_constructors! {
-    /// Create a 1-bit integer. Panics if out of range.
+    /// Create a 1-bit integer.
+    /// Panics if the value is out of range.
     u1(v: u8) => 0, 7, [v], max=1;
-    /// Create a 2-bit integer. Panics if out of range.
+    /// Create a 2-bit integer.
+    /// Panics if the value is out of range.
     u2(v: u8) => 1, 6, [v], max=3;
-    /// Create a 4-bit integer. Panics if out of range.
+    /// Create a 4-bit integer.
+    /// Panics if the value is out of range.
     u4(v: u8) => 2, 4, [v], max=15;
     /// Create an 8-bit integer.
     u8(v: u8) => 3, 0, [v];
@@ -667,40 +680,45 @@ impl Word {
             n: self.n + 1,
         })
     }
+
     /// Make a cheap copy of the word.
     pub fn shallow_clone(&self) -> Self {
         self.clone()
     }
+
     /// Access the value of the word.
     pub fn as_value(&self) -> &Value {
         &self.value
     }
-    /// The word is of type `TWO^(2^n)`. Return `n`.
+
+    /// Return the exponent `n` in the word type `TWO^(2^n)`.
     pub fn n(&self) -> usize {
         usize::from(self.n)
     }
+
     /// Return the bit length `2^n` of the word.
     #[allow(clippy::len_without_is_empty)]
     pub fn len(&self) -> usize {
         1usize << self.n
     }
+
     /// Return an iterator over the bit encoding of the word.
     pub fn iter(&self) -> impl Iterator<Item = bool> + '_ {
         self.value.iter_compact()
     }
 
-    /// Decode a word of type `TWO^(2^n)` from bits. Panics if `n > 31`.
+    /// Decode a word of type `TWO^(2^n)` from bits.
+    /// Panics if `n > 31`.
     pub fn from_bits<I: Iterator<Item = u8>>(
         bits: &mut BitIter<I>,
         n: u32,
     ) -> Result<Self, EarlyEndOfStreamError> {
-        let n8 = u8::try_from(n).unwrap_or(u8::MAX);
-        let Ok(ty) = Final::two_two_n(usize::from(n8)) else {
+        let Ok(ty) = Final::two_two_n(n as usize) else {
             panic!("TWO^(2^{n}) is not supported as a word type");
         };
         Ok(Self {
             value: Value::from_compact_bits(bits, &ty)?,
-            n: n8,
+            n: n as u8,
         })
     }
 }
@@ -709,10 +727,10 @@ impl_fmt_delegate!(Debug => Display for Word);
 
 impl fmt::Display for Word {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        use hex::DisplayHex;
-        match self.iter().try_collect_bytes() {
-            Ok(hex) => write!(f, "0x{}", hex.as_hex()),
-            Err(_) => fmt_bits(f, self.iter()),
+        if self.len() < 8 {
+            fmt_bits(f, self.iter())
+        } else {
+            fmt_hex(f, self.value.as_ref())
         }
     }
 }
@@ -771,6 +789,17 @@ mod tests {
         let orig = V::left(prod, F::unit());
         let pty = F::sum(F::product(F::unit(), F::sum(F::u1(), F::u1())), F::unit());
         assert!(orig.prune(&pty).unwrap().as_left().is_some());
+    }
+
+    #[test]
+    fn display_words_and_nested_values() {
+        assert_eq!(Word::u4(6).to_string(), "0b0110");
+        assert_eq!(V::u4(6).to_string(), "0x6");
+        let pair = V::product(V::none(F::u1()), V::some(V::u16(0x01ab)));
+        assert_eq!(pair.to_string(), "(L(ε),R(0x01ab))");
+        let (_, some) = pair.as_product().unwrap();
+        let word = some.as_right().unwrap().to_word().unwrap();
+        assert_eq!(word.to_string(), "0x01ab");
     }
 
     #[test]

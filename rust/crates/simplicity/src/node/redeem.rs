@@ -2,15 +2,15 @@
 
 use crate::analysis::NodeBounds;
 use crate::bit_machine::{ExecutionError, PruneTracker, SetTracker};
-use crate::dag::{DagLike, InternalSharing, MaxSharing};
+use crate::dag::{InternalSharing, MaxSharing};
 use crate::encode;
 use crate::jet::{Jet, JetEnvironment};
 use crate::types::{self, FinalArrow};
 use crate::{Amr, BitIter, BitWriter, Cmr, DecodeError, Ihr, Imr, Value};
 
 use super::{
-    Commit, CommitData, CommitNode, Construct, ConstructData, ConstructNode, Constructible, Inner,
-    Marker, NoDisconnect, NoWitness, Node,
+    Commit, CommitData, CommitNode, Construct, ConstructData, ConstructNode, Inner, Marker,
+    NoDisconnect, NoWitness, Node,
 };
 
 use std::io;
@@ -32,6 +32,7 @@ impl Marker for Redeem {
     }
 }
 
+/// A fully typed node with witnesses and disconnects ready for execution.
 pub type RedeemNode = Node<Redeem>;
 
 #[derive(Clone, Debug)]
@@ -57,6 +58,10 @@ impl std::hash::Hash for RedeemData {
 }
 
 impl RedeemData {
+    fn merkle_child(&self) -> super::MerkleChild<'_> {
+        (&self.arrow, self.imr, self.amr)
+    }
+
     pub fn new(arrow: FinalArrow, inner: Inner<&Arc<Self>, &Arc<Self>, Value>) -> Self {
         let bounds = match &inner {
             Inner::Iden => NodeBounds::iden(arrow.source.bit_width()),
@@ -85,13 +90,13 @@ impl RedeemData {
         let (imr, amr) = super::merkle_step(
             &arrow,
             inner
-                .map(|c| (&c.arrow, c.imr, c.amr))
-                .map_disconnect(|c| Some((&c.arrow, c.imr, c.amr)))
+                .map(|child| child.merkle_child())
+                .map_disconnect(|child| Some(child.merkle_child()))
                 .map_witness(Some),
         )
         .expect("redeem disconnect and witness are populated");
 
-        RedeemData {
+        Self {
             amr,
             imr,
             ihr: Ihr::from_imr(imr, &arrow),
@@ -102,26 +107,27 @@ impl RedeemData {
 }
 
 impl RedeemNode {
+    /// Return the node's IMR.
     pub fn imr(&self) -> Imr {
         self.data.imr
     }
 
-    /// Accessor for the node's AMR.
+    /// Return the node's AMR.
     pub fn amr(&self) -> Amr {
         self.data.amr
     }
 
-    /// Accessor for the node's IHR.
+    /// Return the node's IHR.
     pub fn ihr(&self) -> Ihr {
         self.data.ihr
     }
 
-    /// Accessor for the node's type arrow.
+    /// Return the node's type arrow.
     pub fn arrow(&self) -> &FinalArrow {
         &self.data.arrow
     }
 
-    /// Accessor for the node's bit machine bounds.
+    /// Return the node's bit machine bounds.
     pub fn bounds(&self) -> NodeBounds {
         self.data.bounds
     }
@@ -133,7 +139,7 @@ impl RedeemNode {
             |_, _, _| Ok(NoDisconnect),
             |d, inner| {
                 Ok(Arc::new(CommitData::from_final(
-                    d.node.data.arrow.shallow_clone(),
+                    d.node.arrow().shallow_clone(),
                     inner.map(|n| n.cached_data()),
                 )))
             },
@@ -145,19 +151,12 @@ impl RedeemNode {
         &self,
         inference_context: &types::Context<'brand>,
     ) -> Arc<ConstructNode<'brand>> {
-        match self.convert_with::<InternalSharing, Construct<'brand>, std::convert::Infallible>(
-            |_, w| Ok(Some(w.clone())),
+        self.convert_with::<InternalSharing, Construct<'brand>, _>(
+            |_, witness| Ok(Some(witness.shallow_clone())),
             |_, right, _| Ok(right.cloned()),
-            |_, inner| {
-                Ok(ConstructData::from_inner(
-                    inference_context,
-                    inner.map(|n| n.cached_data()).map_witness(Clone::clone),
-                )
-                .expect("types were already finalized"))
-            },
-        ) {
-            Ok(node) => node,
-        }
+            |_, inner| ConstructData::from_nodes(inference_context, inner),
+        )
+        .expect("types were already finalized")
     }
 
     /// Prune the redeem program for `env`, hiding unexecuted `case` branches and checking consensus validity.
@@ -183,9 +182,9 @@ impl RedeemNode {
         I1: Iterator<Item = u8>,
         I2: Iterator<Item = u8>,
     {
-        let program: Arc<Self> = types::Context::with_context(|ctx| {
+        let program = types::Context::with_context(|ctx| {
             let construct =
-                crate::ConstructNode::decode::<_, J>(&ctx, program).map_err(DecodeError::Decode)?;
+                ConstructNode::decode::<_, J>(&ctx, program).map_err(DecodeError::Decode)?;
             construct
                 .set_arrow_to_program()
                 .map_err(DecodeError::Type)?;
@@ -205,17 +204,12 @@ impl RedeemNode {
         witness
             .close()
             .map_err(|e| DecodeError::Decode(crate::decode::Error::BitIter(e)))?;
-        let ids: Vec<_> = program
-            .as_ref()
-            .post_order_iter::<InternalSharing>()
-            .map(|item| item.node.ihr().to_byte_array())
-            .collect();
-        crate::arena::check_sharing(&ids).map_err(DecodeError::Decode)?;
+        program.check_sharing()?;
         Ok(program)
     }
 
     #[cfg(feature = "base64")]
-    #[allow(clippy::should_implement_trait)] // returns Arc<Self>
+    #[allow(clippy::should_implement_trait)] // Parsing returns an `Arc`.
     pub fn from_str<J: Jet>(prog: &str, wit: &str) -> Result<Arc<Self>, crate::ParseError> {
         let prog_iter = super::decode_base64(prog)?;
         let wit_iter = BitIter::from(hex::decode_to_vec(wit).map_err(crate::ParseError::Hex)?);
@@ -404,6 +398,7 @@ mod tests {
     #[test]
     #[cfg(feature = "human_encoding")]
     fn prune_sharing_and_hidden_witness() {
+        use crate::dag::DagLike;
         let env = CoreEnv::new();
         let u = parse_unpruned::<Core>(
             "main := comp (pair (pair (injl unit) unit) (pair (injr unit) unit)) \
@@ -532,12 +527,15 @@ mod tests {
     fn comp<'b>(a: &N<'b>, b: &N<'b>) -> N<'b> {
         N::comp(a, b).unwrap()
     }
+
     fn pair<'b>(a: &N<'b>, b: &N<'b>) -> N<'b> {
         N::pair(a, b).unwrap()
     }
+
     fn case<'b>(a: &N<'b>, b: &N<'b>) -> N<'b> {
         N::case(a, b).unwrap()
     }
+
     fn build(f: for<'b> fn(&types::Context<'b>) -> N<'b>) -> Arc<RedeemNode> {
         types::Context::with_context(|ctx| f(&ctx).finalize_unpruned().unwrap())
     }
@@ -558,7 +556,7 @@ mod tests {
             comp(node, &comp(&pair(&id, &id), &body))
         }
 
-        // Equal IHRs with differing case branch coverage
+        // These nodes share an IHR but visit different case branches.
         check(&build(|ctx| {
             let u = || N::unit(ctx);
             let (g1, g2) = (N::injl(&u()), N::injl(&u()));
@@ -570,7 +568,7 @@ mod tests {
             comp(&pair(&b, &comp(&N::injl(&u()), &pin(ctx, &g1))), &u())
         }));
 
-        // Equal IHRs with differently typed children
+        // These nodes share an IHR but have differently typed children.
         check(&build(|ctx| {
             let u = || N::unit(ctx);
             let (a1, a2) = (N::injl(&u()), N::injl(&u()));
@@ -578,7 +576,7 @@ mod tests {
             comp(&pair(&p, &pin(ctx, &a1)), &u())
         }));
 
-        // Case and assertion sharing one IHR in both orders
+        // Visit a case and an assertion with the same IHR in both orders.
         for case_first in [true, false] {
             let p = types::Context::with_context(|ctx| {
                 let u = || N::unit(&ctx);

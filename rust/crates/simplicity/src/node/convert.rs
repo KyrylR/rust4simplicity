@@ -1,16 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! Node Conversion
+//! Convert expression DAGs in postorder.
 
 use crate::Value;
-use crate::dag::PostOrderIterItem;
+use crate::dag::{PostOrderIterItem, SharingTracker};
 
 use super::{Commit, Inner, Marker, NoDisconnect, NoWitness, Node, Redeem, RedeemData, RedeemNode};
 
 use std::sync::Arc;
 
-/// Decision about which child branch (if any) of a `case` combinator to hide
-/// during a [`Node::convert`] conversion.
+/// The branch of a `case` to hide during [`Node::convert`].
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
 pub enum Hide {
     Neither,
@@ -18,12 +17,12 @@ pub enum Hide {
     Right,
 }
 
-/// Primary trait controlling how [`Node::convert`] transforms a DAG in post order.
+/// Control how [`Node::convert`] transforms each node after converting its children.
 pub trait Converter<N: Marker, M: Marker> {
     /// The error type returned by methods on this trait.
     type Error;
 
-    /// Called on every node before conversion. Default does nothing.
+    /// Inspect each node before converting it.
     fn visit_node(&mut self, _data: &PostOrderIterItem<&Node<N>>) {}
 
     /// Convert witness data for a witness node.
@@ -33,7 +32,7 @@ pub trait Converter<N: Marker, M: Marker> {
         witness: &N::Witness,
     ) -> Result<M::Witness, Self::Error>;
 
-    /// Convert disconnect data for a disconnect node.
+    /// Convert the disconnect payload and its right child, if present.
     fn convert_disconnect(
         &mut self,
         data: &PostOrderIterItem<&Node<N>>,
@@ -41,7 +40,7 @@ pub trait Converter<N: Marker, M: Marker> {
         disconnect: &N::Disconnect,
     ) -> Result<M::Disconnect, Self::Error>;
 
-    /// Decide which child (if any) of a `case` node to prune. Default hides neither.
+    /// Choose a branch to prune, keeping both by default.
     fn prune_case(
         &mut self,
         _data: &PostOrderIterItem<&Node<N>>,
@@ -60,10 +59,37 @@ pub trait Converter<N: Marker, M: Marker> {
 }
 
 type Item<'a, N> = &'a PostOrderIterItem<&'a Node<N>>;
-type ConvInner<'a, M> =
+pub(super) type ConvInner<'a, M> =
     Inner<&'a Arc<Node<M>>, &'a <M as Marker>::Disconnect, &'a <M as Marker>::Witness>;
 
-pub(super) struct FnConverter<FW, FD, FC>(pub FW, pub FD, pub FC);
+impl<N: Marker> Node<N> {
+    pub(crate) fn convert_with<S, M, E>(
+        &self,
+        witness: impl FnMut(Item<N>, &N::Witness) -> Result<M::Witness, E>,
+        disconnect: impl FnMut(
+            Item<N>,
+            Option<&Arc<Node<M>>>,
+            &N::Disconnect,
+        ) -> Result<M::Disconnect, E>,
+        data: impl FnMut(Item<N>, ConvInner<M>) -> Result<M::CachedData, E>,
+    ) -> Result<Arc<Node<M>>, E>
+    where
+        S: for<'a> SharingTracker<&'a Self> + Default,
+        M: Marker,
+    {
+        self.convert::<S, M, _>(&mut FnConverter {
+            witness,
+            disconnect,
+            data,
+        })
+    }
+}
+
+struct FnConverter<FW, FD, FC> {
+    witness: FW,
+    disconnect: FD,
+    data: FC,
+}
 
 impl<N: Marker, M: Marker, E, FW, FD, FC> Converter<N, M> for FnConverter<FW, FD, FC>
 where
@@ -72,24 +98,27 @@ where
     FC: FnMut(Item<N>, ConvInner<M>) -> Result<M::CachedData, E>,
 {
     type Error = E;
-    fn convert_witness(&mut self, d: Item<N>, w: &N::Witness) -> Result<M::Witness, E> {
-        (self.0)(d, w)
+
+    fn convert_witness(&mut self, item: Item<N>, witness: &N::Witness) -> Result<M::Witness, E> {
+        (self.witness)(item, witness)
     }
+
     fn convert_disconnect(
         &mut self,
-        d: Item<N>,
-        m: Option<&Arc<Node<M>>>,
-        x: &N::Disconnect,
+        item: Item<N>,
+        right: Option<&Arc<Node<M>>>,
+        disconnect: &N::Disconnect,
     ) -> Result<M::Disconnect, E> {
-        (self.1)(d, m, x)
+        (self.disconnect)(item, right, disconnect)
     }
-    fn convert_data(&mut self, d: Item<N>, i: ConvInner<M>) -> Result<M::CachedData, E> {
-        (self.2)(d, i)
+
+    fn convert_data(&mut self, item: Item<N>, inner: ConvInner<M>) -> Result<M::CachedData, E> {
+        (self.data)(item, inner)
     }
 }
 
-/// Basic finalizer converting a [`super::CommitNode`] to a [`RedeemNode`] by attaching witness
-/// values from an iterator (filling missing witnesses with [`Value::zero`]).
+/// Convert a [`super::CommitNode`] to a [`RedeemNode`] using witnesses from an iterator.
+/// Missing witnesses default to [`Value::zero`], and an unfilled disconnect is an error.
 pub struct SimpleFinalizer<W: Iterator<Item = Value>> {
     iter: W,
 }
@@ -109,6 +138,7 @@ impl<W: Iterator<Item = Value>> Converter<Commit, Redeem> for SimpleFinalizer<W>
             .next()
             .unwrap_or_else(|| Value::zero(&data.node.arrow().target)))
     }
+
     fn convert_disconnect(
         &mut self,
         _: Item<Commit>,
@@ -117,6 +147,7 @@ impl<W: Iterator<Item = Value>> Converter<Commit, Redeem> for SimpleFinalizer<W>
     ) -> Result<Arc<RedeemNode>, Self::Error> {
         Err(crate::FinalizeError::DisconnectRedeemTime)
     }
+
     fn convert_data(
         &mut self,
         data: Item<Commit>,

@@ -1,17 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! Simplicity Program Nodes
+//! Simplicity expressions form DAGs with three stages of construction.
 //!
-//! Represents Simplicity expressions as DAGs with three main node types:
-//! * [`ConstructNode`] — under construction with ongoing type inference.
-//! * [`CommitNode`] — finalized types, unpopulated witnesses and disconnects.
-//! * [`RedeemNode`] — finalized, pruned, with witness and disconnect payloads.
+//! * [`ConstructNode`] tracks type inference while building the expression.
+//! * [`CommitNode`] fixes the types and leaves witness and disconnect data open.
+//! * [`RedeemNode`] supplies the data needed to execute and prune the expression.
 
-use crate::dag::{DagLike, MaxSharing, PostOrderIterItem, SharingTracker, drain_arc};
+use crate::dag::{DagLike, InternalSharing, MaxSharing, SharingTracker, drain_arc};
 use crate::encode;
 use crate::jet::Jet;
-use crate::value::Word;
-use crate::{Amr, BitWriter, Cmr, FailEntropy, HasCmr, Imr, Value, types};
+use crate::value::{ValueRef, ValueView, Word};
+use crate::{Amr, BitWriter, Cmr, DecodeError, FailEntropy, HasCmr, Ihr, Imr, Value, types};
 
 use std::sync::Arc;
 use std::{fmt, hash, io};
@@ -56,7 +55,7 @@ pub trait Marker:
     fn compute_sharing_id(cmr: Cmr, cached_data: &Self::CachedData) -> Option<Self::SharingId>;
 }
 
-/// Null data type used as dummy for [`Marker::Witness`].
+/// Placeholder for [`Marker::Witness`] before a witness is supplied.
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
 pub struct NoWitness;
 
@@ -90,7 +89,7 @@ pub trait Constructible<'brand, X, W>:
             Inner::Pair(l, r) => Self::pair(l, r),
             Inner::Disconnect(l, r) => Self::disconnect(l, r),
             Inner::Fail(e) => Ok(Self::fail(ctx, e)),
-            Inner::Word(ref w) => Ok(Self::const_word(ctx, w.shallow_clone())),
+            Inner::Word(word) => Ok(Self::const_word(ctx, word)),
             Inner::Jet(j) => Ok(Self::jet(ctx, j.as_ref())),
             Inner::Witness(w) => Ok(Self::witness(ctx, w)),
         }
@@ -121,47 +120,49 @@ pub trait CoreConstructible<'brand>: Sized {
     fn const_word(inference_context: &types::Context<'brand>, word: Word) -> Self;
     fn jet(inference_context: &types::Context<'brand>, jet: &dyn Jet) -> Self;
 
-    /// Accessor for the type inference context used to create the object.
+    /// Return the context that tracks this expression's type constraints.
     #[inline]
     fn inference_context(&self) -> &types::Context<'brand> {
         &self.arrow().inference_context
     }
+
     fn arrow(&self) -> &types::Arrow<'brand>;
 
     /// Create an expression that produces `value`, minimized using word jets.
     fn scribe(ctx: &types::Context<'brand>, value: &Value) -> Self {
         enum Task<'v> {
-            Process(crate::value::ValueRef<'v>),
-            Left,
-            Right,
-            Product,
+            Process(ValueRef<'v>),
+            Inject(bool),
+            Pair,
         }
-        let (mut stack, mut out) = (vec![Task::Process(value.as_ref())], Vec::new());
-        while let Some(top) = stack.pop() {
-            match top {
-                Task::Process(v) if v.is_unit() => out.push(Self::unit(ctx)),
+        let mut stack = vec![Task::Process(value.as_ref())];
+        let mut out = Vec::new();
+        while let Some(task) = stack.pop() {
+            match task {
                 Task::Process(v) => {
                     if let Some(word) = v.to_word() {
                         out.push(Self::const_word(ctx, word));
-                    } else if let Some(l) = v.as_left() {
-                        stack.extend([Task::Left, Task::Process(l)]);
-                    } else if let Some(r) = v.as_right() {
-                        stack.extend([Task::Right, Task::Process(r)]);
-                    } else if let Some((l, r)) = v.as_product() {
-                        stack.extend([Task::Product, Task::Process(r), Task::Process(l)]);
+                        continue;
+                    }
+                    match v.view() {
+                        ValueView::Unit => out.push(Self::unit(ctx)),
+                        ValueView::Sum(tag, child) => {
+                            stack.extend([Task::Inject(tag), Task::Process(child)]);
+                        }
+                        ValueView::Product(left, right) => {
+                            stack.extend([Task::Pair, Task::Process(right), Task::Process(left)]);
+                        }
                     }
                 }
-                Task::Left => {
-                    let x = out.pop().unwrap();
-                    out.push(Self::injl(&x));
+                Task::Inject(right) => {
+                    let child = out.pop().unwrap();
+                    let inject = if right { Self::injr } else { Self::injl };
+                    out.push(inject(&child));
                 }
-                Task::Right => {
-                    let x = out.pop().unwrap();
-                    out.push(Self::injr(&x));
-                }
-                Task::Product => {
-                    let (r, l) = (out.pop().unwrap(), out.pop().unwrap());
-                    out.push(Self::pair(&l, &r).expect("input type is unrestricted"));
+                Task::Pair => {
+                    let right = out.pop().unwrap();
+                    let left = out.pop().unwrap();
+                    out.push(Self::pair(&left, &right).expect("input type is unrestricted"));
                 }
             }
         }
@@ -179,7 +180,7 @@ pub trait CoreConstructible<'brand>: Sized {
         Self::injr(&Self::unit(ctx))
     }
 
-    /// Conditional (_2 × A → B_): evaluates `left` if bit is `1`, else `right`.
+    /// Evaluate `left` for bit `1` and `right` for bit `0` (_2 × A → B_).
     fn cond(left: &Self, right: &Self) -> Result<Self, types::Error> {
         Self::case(&Self::drop_(right), &Self::drop_(left))
     }
@@ -271,7 +272,8 @@ where
 
 #[cfg(feature = "base64")]
 impl<N: Marker> fmt::Display for Node<N> {
-    /// Displays the program data in base64. Use [`Node::display`] to include witness data.
+    /// Display the program in base64.
+    /// Use [`Node::display`] to include witness data.
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         use crate::base64::{display::Base64Display, engine::general_purpose};
         Base64Display::new(&self.to_vec_without_witness(), &general_purpose::STANDARD).fmt(f)
@@ -333,22 +335,27 @@ where
             N::CachedData::assertl(&l.data, r)?,
         ))
     }
+
     fn assertr(l: Cmr, r: &Self) -> Result<Self, types::Error> {
         Ok(new_arc(
             Inner::AssertR(l, Arc::clone(r)),
             N::CachedData::assertr(l, &r.data)?,
         ))
     }
+
     fn fail(ctx: &types::Context<'brand>, entropy: FailEntropy) -> Self {
         new_arc(Inner::Fail(entropy), N::CachedData::fail(ctx, entropy))
     }
+
     fn const_word(ctx: &types::Context<'brand>, word: Word) -> Self {
         let data = N::CachedData::const_word(ctx, word.shallow_clone());
         new_arc(Inner::Word(word), data)
     }
+
     fn jet(ctx: &types::Context<'brand>, jet: &dyn Jet) -> Self {
         new_arc(Inner::Jet(jet.dyn_clone()), N::CachedData::jet(ctx, jet))
     }
+
     fn arrow(&self) -> &types::Arrow<'brand> {
         self.data.arrow()
     }
@@ -379,22 +386,22 @@ where
 }
 
 impl<N: Marker> Node<N> {
-    /// Accessor for the node's combinator.
+    /// Return the node's combinator.
     pub fn inner(&self) -> &Inner<Arc<Node<N>>, N::Disconnect, N::Witness> {
         &self.inner
     }
 
-    /// Accessor for the node's CMR.
+    /// Return the node's CMR.
     pub fn cmr(&self) -> Cmr {
         self.cmr
     }
 
-    /// Accessor for the node's sharing ID, if any.
+    /// Return the node's sharing ID, if any.
     pub fn sharing_id(&self) -> Option<N::SharingId> {
         N::compute_sharing_id(self.cmr, &self.data)
     }
 
-    /// Accessor for the node's cached data.
+    /// Return the node's cached data.
     pub fn cached_data(&self) -> &N::CachedData {
         &self.data
     }
@@ -425,7 +432,7 @@ impl<N: Marker> Node<N> {
         Node { cmr, inner, data }
     }
 
-    /// Generic conversion between node types with optional sharing and `case` pruning.
+    /// Convert the DAG in postorder with the requested sharing and `case` pruning rules.
     pub fn convert<S, M, C>(&self, converter: &mut C) -> Result<Arc<Node<M>>, C::Error>
     where
         S: for<'a> SharingTracker<&'a Self> + Default,
@@ -435,20 +442,17 @@ impl<N: Marker> Node<N> {
         let mut converted: Vec<Arc<Node<M>>> = Vec::new();
         for data in self.post_order_iter::<S>() {
             converter.visit_node(&data);
+            let child = |index: Option<usize>| Arc::clone(&converted[index.expect("DAG child")]);
             let inner = data
                 .node
                 .inner
                 .as_ref()
-                .map_left_right(|_| data.left_index.unwrap(), |_| data.right_index.unwrap())
                 .map_witness_result(|wit| converter.convert_witness(&data, wit))?
                 .map_disconnect_result(|disc| {
-                    converter.convert_disconnect(
-                        &data,
-                        data.right_index.map(|i| &converted[i]),
-                        disc,
-                    )
+                    let right = data.right_index.map(|i| &converted[i]);
+                    converter.convert_disconnect(&data, right, disc)
                 })?
-                .map(|idx| Arc::clone(&converted[idx]));
+                .map_left_right(|_| child(data.left_index), |_| child(data.right_index));
             let inner = match inner {
                 Inner::Case(l, r) => match converter.prune_case(&data, &l, &r)? {
                     Hide::Neither => Inner::Case(l, r),
@@ -466,26 +470,7 @@ impl<N: Marker> Node<N> {
         Ok(converted.pop().unwrap())
     }
 
-    pub(crate) fn convert_with<S, M, E>(
-        &self,
-        wit: impl FnMut(&PostOrderIterItem<&Self>, &N::Witness) -> Result<M::Witness, E>,
-        disc: impl FnMut(
-            &PostOrderIterItem<&Self>,
-            Option<&Arc<Node<M>>>,
-            &N::Disconnect,
-        ) -> Result<M::Disconnect, E>,
-        data: impl FnMut(
-            &PostOrderIterItem<&Self>,
-            Inner<&Arc<Node<M>>, &M::Disconnect, &M::Witness>,
-        ) -> Result<M::CachedData, E>,
-    ) -> Result<Arc<Node<M>>, E>
-    where
-        S: for<'a> SharingTracker<&'a Self> + Default,
-        M: Marker,
-    {
-        self.convert::<S, M, _>(&mut convert::FnConverter(wit, disc, data))
-    }
-
+    /// Display the program and, when available, its witness data.
     pub fn display(&self) -> Display<'_, N> {
         Display::from(self)
     }
@@ -506,20 +491,23 @@ impl<N: Marker> Node<N> {
 
     /// Display the Simplicity expression as a Graphviz DOT graph.
     pub fn display_as_dot(&self) -> DisplayAsGraph<'_, N> {
-        DisplayAsGraph::new(self, GraphFormat::Dot, SharingLevel::None)
+        self.display_as_graph(GraphFormat::Dot, SharingLevel::None)
     }
 
     /// Display the Simplicity expression as a Mermaid diagram.
     pub fn display_as_mermaid(&self) -> DisplayAsGraph<'_, N> {
-        DisplayAsGraph::new(self, GraphFormat::Mermaid, SharingLevel::None)
+        self.display_as_graph(GraphFormat::Mermaid, SharingLevel::None)
     }
 
     /// Encode a Simplicity expression to bits without any witness data.
     pub fn encode_without_witness(&self, prog: &mut dyn io::Write) -> io::Result<usize> {
-        let mut w = BitWriter::new(prog);
-        let program_bits = encode::encode_program(self, &mut w)?;
-        w.flush_all()?;
-        Ok(program_bits)
+        self.encode_program(&mut BitWriter::new(prog))
+    }
+
+    fn encode_program(&self, writer: &mut BitWriter<&mut dyn io::Write>) -> io::Result<usize> {
+        let bits = encode::encode_program(self, writer)?;
+        writer.flush_all()?;
+        Ok(bits)
     }
 
     /// Encode a Simplicity expression to a vector of bytes, without any witness data.
@@ -529,6 +517,16 @@ impl<N: Marker> Node<N> {
             .expect("Vec::write is infallible");
         debug_assert!(!program.is_empty());
         program
+    }
+}
+
+impl<N: Marker<SharingId = Ihr>> Node<N> {
+    fn check_sharing(&self) -> Result<(), DecodeError> {
+        let ids: Vec<_> = self
+            .post_order_iter::<InternalSharing>()
+            .filter_map(|item| item.node.sharing_id().map(Ihr::to_byte_array))
+            .collect();
+        crate::arena::check_sharing(&ids).map_err(DecodeError::Decode)
     }
 }
 
@@ -563,9 +561,9 @@ impl<N: Marker> Drop for Node<N> {
     }
 }
 
-pub(super) type MerkleChild<'a> = (&'a types::FinalArrow, Imr, Amr);
+type MerkleChild<'a> = (&'a types::FinalArrow, Imr, Amr);
 
-pub(super) fn merkle_step(
+fn merkle_step(
     arrow: &types::FinalArrow,
     inner: Inner<MerkleChild<'_>, Option<MerkleChild<'_>>, Option<Value>>,
 ) -> Option<(Imr, Amr)> {
@@ -629,18 +627,52 @@ pub(super) fn decode_base64(
 #[test]
 fn progs_cmr() {
     use crate::{BitIter, Cost, jet::Elements};
-    // Pinned schnorr0, schnorr6 and ctx8 (before/after pruning) reference vectors.
-    for (program, witness, cmr, amr, ihr, cost) in [
-(&hex::decode_to_vec("c6d5f261140324b1862092689f0bf13aa4536a63908b06df33610c03e22779c06df20000000000000000000000000000000000000000000000000000000000000000e28d8c0400").unwrap()[..], "e907831f80848d1069a5371b402410364bdf1c5f8307b0084c55f1ce2dca821525f66a4a85ea8b71e482a74f382d2ce5ebeee8fdb2172f477df4900d310536c0", "8a9e97676b24be7797d9ee0bf32dd76bcd78028e973025f785eae8dc91c8a0da","ec97c8774cb6bfb381fdbbcc8d964380fb3a3b45779322624490d6231ae777a4","ad7c38b16b9129646dc89b52cff144de94a80e383c4983b53de65e3575abcf38", 51635),
-(&hex::decode_to_vec("c6d5bfe3aefe54ce38be6c306e4db646837cb1fd5c3b45bd9db086481ef6a0574cb2bc5ab1b16779be3575bd8f0520a9f21bb5300b556ad8ee66604973a14a116eb8e28d8c0400").unwrap()[..], "fff97bd5755eeea420453a14355235d382f6472f8568a18b2f057a14602975563cc27944640ac607cd107ae10923d9ef7a73c643e166be5ebeafa34b1ac553e2", "83b6b5bcc9bdc956af326376f201aa7a2e65bb9eedca6a06659764525203cf68","76440fea109aaf4cd2e62eeed46f168cf848b90e9f11cb54445b7d455e20a18e","53acece2a5e61e36d6c57f924cff9c450a283bad853aab59ebdf384d26264fef", 51635),
-(include_bytes!("ctx8_4809.bin").as_slice(), "", "7f11746fb68fdaed3cadda80c7cd0245a341b927e98e60f8745dc441e11ce1a3","3e7c69acf73edce8386c121ec3b4d11b14923861e97ae926cccd9f1f85a076d5","8e8742ac27f42d29d87f522902bc0ae2bcfc12981641a2dd77091830b79bf12d", 4294967295),
-(include_bytes!("ctx8_5015.bin").as_slice(), "", "7f11746fb68fdaed3cadda80c7cd0245a341b927e98e60f8745dc441e11ce1a3","6ee37b0c66d306847f3c8290bbd9e65f30576a3a904cae07932c379092a8310d","8e8742ac27f42d29d87f522902bc0ae2bcfc12981641a2dd77091830b79bf12d", 274149781),
- ] {
-        let witness=hex::decode_to_vec(witness).unwrap();
-        let p = RedeemNode::decode::<_,_,Elements>(BitIter::from(program),BitIter::from(witness)).unwrap();
-        assert_eq!(p.cmr().to_string(),cmr);
-        assert_eq!(p.amr().to_string(),amr);
-        assert_eq!(p.ihr().to_string(),ihr);
-        assert_eq!(p.bounds().cost,Cost::from_milliweight(cost));
+    let [schnorr0, schnorr6] = [
+        "c6d5f261140324b1862092689f0bf13aa4536a63908b06df33610c03e22779c06df20000000000000000000000000000000000000000000000000000000000000000e28d8c0400",
+        "c6d5bfe3aefe54ce38be6c306e4db646837cb1fd5c3b45bd9db086481ef6a0574cb2bc5ab1b16779be3575bd8f0520a9f21bb5300b556ad8ee66604973a14a116eb8e28d8c0400",
+    ].map(|hex| hex::decode_to_vec(hex).unwrap());
+    let vectors = [
+        (
+            schnorr0.as_slice(),
+            "e907831f80848d1069a5371b402410364bdf1c5f8307b0084c55f1ce2dca821525f66a4a85ea8b71e482a74f382d2ce5ebeee8fdb2172f477df4900d310536c0",
+            "8a9e97676b24be7797d9ee0bf32dd76bcd78028e973025f785eae8dc91c8a0da",
+            "ec97c8774cb6bfb381fdbbcc8d964380fb3a3b45779322624490d6231ae777a4",
+            "ad7c38b16b9129646dc89b52cff144de94a80e383c4983b53de65e3575abcf38",
+            51_635,
+        ),
+        (
+            schnorr6.as_slice(),
+            "fff97bd5755eeea420453a14355235d382f6472f8568a18b2f057a14602975563cc27944640ac607cd107ae10923d9ef7a73c643e166be5ebeafa34b1ac553e2",
+            "83b6b5bcc9bdc956af326376f201aa7a2e65bb9eedca6a06659764525203cf68",
+            "76440fea109aaf4cd2e62eeed46f168cf848b90e9f11cb54445b7d455e20a18e",
+            "53acece2a5e61e36d6c57f924cff9c450a283bad853aab59ebdf384d26264fef",
+            51_635,
+        ),
+        (
+            include_bytes!("ctx8_4809.bin").as_slice(),
+            "",
+            "7f11746fb68fdaed3cadda80c7cd0245a341b927e98e60f8745dc441e11ce1a3",
+            "3e7c69acf73edce8386c121ec3b4d11b14923861e97ae926cccd9f1f85a076d5",
+            "8e8742ac27f42d29d87f522902bc0ae2bcfc12981641a2dd77091830b79bf12d",
+            u32::MAX,
+        ),
+        (
+            include_bytes!("ctx8_5015.bin").as_slice(),
+            "",
+            "7f11746fb68fdaed3cadda80c7cd0245a341b927e98e60f8745dc441e11ce1a3",
+            "6ee37b0c66d306847f3c8290bbd9e65f30576a3a904cae07932c379092a8310d",
+            "8e8742ac27f42d29d87f522902bc0ae2bcfc12981641a2dd77091830b79bf12d",
+            274_149_781,
+        ),
+    ];
+    for (program, witness, cmr, amr, ihr, cost) in vectors {
+        let witness = hex::decode_to_vec(witness).unwrap();
+        let node =
+            RedeemNode::decode::<_, _, Elements>(BitIter::from(program), BitIter::from(witness))
+                .unwrap();
+        assert_eq!(node.cmr().to_string(), cmr);
+        assert_eq!(node.amr().to_string(), amr);
+        assert_eq!(node.ihr().to_string(), ihr);
+        assert_eq!(node.bounds().cost, Cost::from_milliweight(cost));
     }
 }

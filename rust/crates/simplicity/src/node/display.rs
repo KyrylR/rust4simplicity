@@ -7,10 +7,10 @@ use crate::dag::{Dag, DagLike, InternalSharing, MaxSharing, NoSharing, SharingTr
 use crate::encode;
 use crate::node::{Inner, Marker, Node};
 
-/// Convenience structure for displaying a Simplicity expression with its witness.
+/// A program and its witness data, encoded on first use.
 pub struct Display<'n, M: Marker> {
     node: &'n Node<M>,
-    #[cfg_attr(not(feature = "base64"), allow(dead_code))]
+    #[cfg(feature = "base64")]
     prog_bytes: OnceLock<Vec<u8>>,
     wit_bytes: OnceLock<Vec<u8>>,
 }
@@ -19,15 +19,16 @@ impl<'n, M: Marker> From<&'n Node<M>> for Display<'n, M> {
     fn from(node: &'n Node<M>) -> Self {
         Self {
             node,
+            #[cfg(feature = "base64")]
             prog_bytes: OnceLock::new(),
             wit_bytes: OnceLock::new(),
         }
     }
 }
 
-impl<'n, M: Marker> Display<'n, M> {
+#[cfg(feature = "base64")]
+impl<M: Marker> Display<'_, M> {
     /// Display the program in base64.
-    #[cfg(feature = "base64")]
     pub fn program(&self) -> impl fmt::Display + '_ {
         use crate::base64::{display::Base64Display, engine::general_purpose};
         let bytes = self
@@ -37,28 +38,25 @@ impl<'n, M: Marker> Display<'n, M> {
     }
 }
 
-impl<'n, M: Marker<Witness = crate::Value>> Display<'n, M> {
+impl<M: Marker<Witness = crate::Value>> Display<'_, M> {
     /// Display the witness data in hex.
     pub fn witness(&self) -> impl fmt::Display + '_ {
         use crate::hex::DisplayHex;
         let bytes = self.wit_bytes.get_or_init(|| {
-            crate::write_to_vec(|w| {
-                encode::encode_witness(
-                    self.node
-                        .post_order_iter::<MaxSharing<M>>()
-                        .into_witnesses(),
-                    w,
-                )
-            })
+            let witnesses = self
+                .node
+                .post_order_iter::<MaxSharing<M>>()
+                .into_witnesses();
+            crate::write_to_vec(|w| encode::encode_witness(witnesses, w))
         });
         bytes.as_hex()
     }
 }
 
-/// Display a Simplicity expression as a linear string (without sharing).
+/// Display an expression without sharing.
 ///
-/// Applies readability shorthands: `pair`/`comp` infix (`&`, `;`), booleans
-/// (`false`, `true`), and `take`/`drop`/`iden` selectors (`O`, `I`, `H`).
+/// The display uses `&` for pairs, `;` for composition and `false` and `true` for booleans.
+/// Selectors abbreviate `take`, `drop` and `iden` as `O`, `I` and `H` respectively.
 pub struct DisplayExpr<'a, M: Marker>(&'a Node<M>);
 
 impl<'a, M: Marker> From<&'a Node<M>> for DisplayExpr<'a, M> {
@@ -140,11 +138,11 @@ pub enum GraphFormat {
 /// The node-sharing level for [`DisplayAsGraph`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SharingLevel {
-    /// No sharing: every use of a node is visited separately.
+    /// Visit every use of a node separately.
     None,
-    /// Internal sharing: nodes shared within the expression are visited once.
+    /// Visit each distinct node allocation once.
     Internal,
-    /// Maximum sharing: maximize sharing across the entire expression.
+    /// Visit nodes with the same sharing ID only once.
     Max,
 }
 
@@ -168,25 +166,16 @@ impl<'a, M: Marker> DisplayAsGraph<'a, M> {
     }
 
     /// Render as a Graphviz DOT string using the stored sharing level.
-    pub fn to_dot_string(&self) -> String
-    where
-        &'a Node<M>: DagLike,
-    {
+    pub fn to_dot_string(&self) -> String {
         self.render_to_string(GraphFormat::Dot)
     }
 
     /// Render as a Mermaid string using the stored sharing level.
-    pub fn to_mermaid_string(&self) -> String
-    where
-        &'a Node<M>: DagLike,
-    {
+    pub fn to_mermaid_string(&self) -> String {
         self.render_to_string(GraphFormat::Mermaid)
     }
 
-    fn render_to_string(&self, format: GraphFormat) -> String
-    where
-        &'a Node<M>: DagLike,
-    {
+    fn render_to_string(&self, format: GraphFormat) -> String {
         let mut result = String::new();
         match self.render(format, &mut result) {
             Ok(()) => result,
@@ -194,10 +183,7 @@ impl<'a, M: Marker> DisplayAsGraph<'a, M> {
         }
     }
 
-    fn render<W: fmt::Write>(&self, graph_format: GraphFormat, w: &mut W) -> fmt::Result
-    where
-        &'a Node<M>: DagLike,
-    {
+    fn render<W: fmt::Write>(&self, graph_format: GraphFormat, w: &mut W) -> fmt::Result {
         match self.sharing {
             SharingLevel::None => self.render_with::<NoSharing, _>(graph_format, w),
             SharingLevel::Internal => self.render_with::<InternalSharing, _>(graph_format, w),
@@ -216,20 +202,22 @@ impl<'a, M: Marker> DisplayAsGraph<'a, M> {
         };
         w.write_str(header)?;
         for data in self.node.post_order_iter::<S>() {
-            let label = match data.node.inner() {
-                Inner::Witness(_) => format!("witness({})", data.index),
-                Inner::Word(word) => format!("word({})", shorten(word.to_string(), 12)),
+            let index = data.index;
+            let inner = data.node.inner();
+            let label = match inner {
+                Inner::Witness(_) => format!("witness({index})"),
+                Inner::Word(word) => format!("word({})", shorten_word(word)),
                 inner => inner.to_string(),
             };
-            match (graph_format, data.node.inner()) {
-                (GraphFormat::Dot, _) => writeln!(w, "  node{}[label=\"{label}\"];", data.index)?,
+            match (graph_format, inner) {
+                (GraphFormat::Dot, _) => writeln!(w, "  node{index}[label=\"{label}\"];")?,
                 (GraphFormat::Mermaid, Inner::Case(..)) => {
-                    writeln!(w, "  node{}{{\"{label}\"}}", data.index)?
+                    writeln!(w, "  node{index}{{\"{label}\"}}")?
                 }
-                (GraphFormat::Mermaid, _) => writeln!(w, "  node{}[\"{label}\"]", data.index)?,
+                (GraphFormat::Mermaid, _) => writeln!(w, "  node{index}[\"{label}\"]")?,
             }
             for child in [data.left_index, data.right_index].into_iter().flatten() {
-                writeln!(w, "  node{}{edge}node{child}{semi}", data.index)?;
+                writeln!(w, "  node{index}{edge}node{child}{semi}")?;
             }
         }
         w.write_str(footer)
@@ -245,15 +233,20 @@ where
     }
 }
 
-fn shorten(s: String, max_len: usize) -> String {
-    let chars: Vec<char> = s.chars().collect();
-    if chars.len() <= max_len {
-        return s;
+fn shorten_word(word: &crate::Word) -> String {
+    // Word literals are ASCII, so each byte boundary is a character boundary.
+    let mut label = word.to_string();
+    if label.len() > 12 {
+        label.replace_range(5..label.len() - 4, "...");
     }
-    let avail = max_len.saturating_sub(3);
-    let start: String = chars[..avail.div_ceil(2)].iter().collect();
-    let end: String = chars[chars.len() - avail / 2..].iter().collect();
-    format!("{start}...{end}")
+    label
+}
+
+#[test]
+fn word_labels_keep_both_ends() {
+    use crate::Word;
+    assert_eq!(shorten_word(&Word::u32(0x12345678)), "0x12345678");
+    assert_eq!(shorten_word(&Word::u64(0x123456789abcdef0)), "0x123...def0");
 }
 
 #[cfg(all(test, feature = "human_encoding"))]

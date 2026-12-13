@@ -3,17 +3,17 @@
 use crate::dag::InternalSharing;
 use crate::jet::{Jet, JetEnvironment};
 use crate::types::{self, Arrow};
-use crate::{BitIter, BitWriter, Cmr, FailEntropy, FinalizeError, RedeemNode, Value, Word, encode};
+use crate::{BitIter, BitWriter, Cmr, FailEntropy, FinalizeError, RedeemNode, Value, Word};
 
 use std::io;
 use std::sync::Arc;
 
 use super::{
-    Commit, CommitData, CommitNode, CoreConstructible, DisconnectConstructible, Marker,
-    NoDisconnect, NoWitness, Node, Redeem, WitnessConstructible,
+    Commit, CommitData, CommitNode, Constructible, CoreConstructible, DisconnectConstructible,
+    Marker, NoDisconnect, NoWitness, Node, Redeem, WitnessConstructible,
 };
 
-/// Unconstructible sharing ID ensuring [`ConstructNode`]s are never shared by ID.
+/// Construction nodes have no sharing ID while type inference is in progress.
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
 pub enum ConstructId {}
 
@@ -34,20 +34,22 @@ impl<'brand> Marker for Construct<'brand> {
     }
 }
 
+/// A node whose types are still being inferred.
 pub type ConstructNode<'brand> = Node<Construct<'brand>>;
 
 impl<'brand> ConstructNode<'brand> {
-    /// Accessor for the node's arrow.
+    /// Return the node's current type arrow.
     pub fn arrow(&self) -> &Arrow<'brand> {
         self.data.arrow()
     }
 
-    /// Sets the source and target type of the node to unit.
+    /// Constrain both ends of the root arrow to unit.
     pub fn set_arrow_to_program(&self) -> Result<(), types::Error> {
-        let ctx = self.data.inference_context();
+        let arrow = self.arrow();
+        let ctx = arrow.inference_context();
         let unit = types::Type::unit(ctx);
-        ctx.unify(&self.arrow().source, &unit, "setting root source to unit")?;
-        ctx.unify(&self.arrow().target, &unit, "setting root target to unit")
+        ctx.unify(&arrow.source, &unit, "setting root source to unit")?;
+        ctx.unify(&arrow.target, &unit, "setting root target to unit")
     }
 
     /// Finalize all types and unify source and target with unit to produce a [`CommitNode`].
@@ -62,7 +64,7 @@ impl<'brand> ConstructNode<'brand> {
             |_, _| Ok(NoWitness),
             |_, _, _| Ok(NoDisconnect),
             |d, inner| {
-                CommitData::new(&d.node.data.arrow, inner.map(|n| n.cached_data())).map(Arc::new)
+                CommitData::new(d.node.arrow(), inner.map(|n| n.cached_data())).map(Arc::new)
             },
         )
     }
@@ -71,16 +73,14 @@ impl<'brand> ConstructNode<'brand> {
         &self,
         mut on_type: impl FnMut(types::Error) -> E,
         mut missing_disc: impl FnMut() -> E,
-        mut witness: impl FnMut(&ConstructNode<'brand>, &Option<Value>) -> Result<Value, E>,
+        mut witness: impl FnMut(&ConstructNode<'brand>, Option<&Value>) -> Result<Value, E>,
     ) -> Result<Arc<RedeemNode>, E> {
         self.convert_with::<InternalSharing, Redeem, E>(
-            |d, wit| witness(d.node, wit),
+            |d, wit| witness(d.node, wit.as_ref()),
             |_, right, _| right.cloned().ok_or_else(&mut missing_disc),
             |d, inner| {
-                Ok(super::redeem_data(
-                    d.node.arrow().finalize().map_err(&mut on_type)?,
-                    inner,
-                ))
+                let arrow = d.node.arrow().finalize().map_err(&mut on_type)?;
+                Ok(super::redeem_data(arrow, inner))
             },
         )
     }
@@ -92,14 +92,12 @@ impl<'brand> ConstructNode<'brand> {
             || FinalizeError::DisconnectRedeemTime,
             |node, wit| match wit {
                 Some(wit) => Ok(wit.shallow_clone()),
-                None => {
-                    let ty = node
-                        .arrow()
-                        .target
-                        .finalize()
-                        .map_err(FinalizeError::Type)?;
-                    Ok(Value::zero(&ty))
-                }
+                None => node
+                    .arrow()
+                    .target
+                    .finalize()
+                    .map(|ty| Value::zero(&ty))
+                    .map_err(FinalizeError::Type),
             },
         )
     }
@@ -119,13 +117,13 @@ impl<'brand> ConstructNode<'brand> {
         context: &types::Context<'brand>,
         mut bits: BitIter<I>,
     ) -> Result<Arc<Self>, crate::decode::Error> {
-        let res = crate::decode::decode_expression::<I, J>(context, &mut bits)?;
+        let expression = crate::decode::decode_expression::<I, J>(context, &mut bits)?;
         bits.close()?;
-        Ok(res)
+        Ok(expression)
     }
 
     #[cfg(feature = "base64")]
-    #[allow(clippy::should_implement_trait)] // returns Arc<Self>, needs tyctx
+    #[allow(clippy::should_implement_trait)] // Parsing requires a type context and returns an `Arc`.
     pub fn from_str<J: Jet>(
         context: &types::Context<'brand>,
         s: &str,
@@ -137,9 +135,7 @@ impl<'brand> ConstructNode<'brand> {
     /// Encode a Simplicity expression to bits, with no witness data.
     #[deprecated(since = "0.5.0", note = "use Self::encode_without_witness instead")]
     pub fn encode(&self, w: &mut BitWriter<&mut dyn io::Write>) -> io::Result<usize> {
-        let bits = encode::encode_program(self, w)?;
-        w.flush_all()?;
-        Ok(bits)
+        self.encode_program(w)
     }
 }
 
@@ -151,19 +147,41 @@ pub struct ConstructData<'brand> {
 impl<'brand> ConstructData<'brand> {
     /// Constructs a new [`ConstructData`] from an unfinalized type arrow.
     pub fn new(arrow: Arrow<'brand>) -> Self {
-        ConstructData { arrow }
+        Self { arrow }
     }
 
-    /// Accessor for the node's arrow.
+    pub(super) fn from_nodes(
+        ctx: &types::Context<'brand>,
+        inner: super::convert::ConvInner<Construct<'brand>>,
+    ) -> Result<Self, types::Error> {
+        Self::from_inner(
+            ctx,
+            inner.map(|n| n.cached_data()).map_witness(Clone::clone),
+        )
+    }
+
+    /// Return the node's current type arrow.
     pub fn arrow(&self) -> &Arrow<'brand> {
         &self.arrow
     }
 }
 
 macro_rules! fwd_arrow {
-    (ctx: $($f:ident),+) => {$( fn $f(ctx: &types::Context<'brand>) -> Self { Self::new(Arrow::$f(ctx)) } )+};
-    (unary: $($f:ident),+) => {$( fn $f(c: &Self) -> Self { Self::new(Arrow::$f(&c.arrow)) } )+};
-    (binary: $($f:ident),+) => {$( fn $f(l: &Self, r: &Self) -> Result<Self, types::Error> { Arrow::$f(&l.arrow, &r.arrow).map(Self::new) } )+};
+    (ctx: $($f:ident),+) => {$(
+        fn $f(ctx: &types::Context<'brand>) -> Self {
+            Self::new(Arrow::$f(ctx))
+        }
+    )+};
+    (unary: $($f:ident),+) => {$(
+        fn $f(child: &Self) -> Self {
+            Self::new(Arrow::$f(&child.arrow))
+        }
+    )+};
+    (binary: $($f:ident),+) => {$(
+        fn $f(left: &Self, right: &Self) -> Result<Self, types::Error> {
+            Arrow::$f(&left.arrow, &right.arrow).map(Self::new)
+        }
+    )+};
 }
 
 impl<'brand> CoreConstructible<'brand> for ConstructData<'brand> {
@@ -174,18 +192,23 @@ impl<'brand> CoreConstructible<'brand> for ConstructData<'brand> {
     fn assertl(l: &Self, _: Cmr) -> Result<Self, types::Error> {
         Arrow::assertl(&l.arrow).map(Self::new)
     }
+
     fn assertr(_: Cmr, r: &Self) -> Result<Self, types::Error> {
         Arrow::assertr(&r.arrow).map(Self::new)
     }
+
     fn fail(ctx: &types::Context<'brand>, _: FailEntropy) -> Self {
         Self::new(Arrow::fail(ctx))
     }
+
     fn const_word(ctx: &types::Context<'brand>, word: Word) -> Self {
         Self::new(Arrow::const_word(ctx, &word))
     }
+
     fn jet(ctx: &types::Context<'brand>, jet: &dyn Jet) -> Self {
         Self::new(Arrow::jet(ctx, jet))
     }
+
     fn arrow(&self) -> &Arrow<'brand> {
         &self.arrow
     }
@@ -198,7 +221,7 @@ impl<'brand> DisconnectConstructible<'brand, Option<Arc<ConstructNode<'brand>>>>
         left: &Self,
         right: &Option<Arc<ConstructNode<'brand>>>,
     ) -> Result<Self, types::Error> {
-        Arrow::disconnect(&left.arrow, &right.as_ref().map(|n| n.arrow())).map(Self::new)
+        Arrow::disconnect(&left.arrow, &right.as_deref().map(ConstructNode::arrow)).map(Self::new)
     }
 }
 

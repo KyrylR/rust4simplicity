@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
+use super::{CoreConstructible, DisconnectConstructible, WitnessConstructible, inner::infallible};
 use crate::jet::Jet;
-use crate::node::{CoreConstructible, DisconnectConstructible, WitnessConstructible};
 use crate::types::{Arrow, Context, Error};
 use crate::{Cmr, FailEntropy, HasCmr, Word};
 
@@ -11,17 +11,17 @@ enum HidingInner<'brand, N> {
     Hidden { cmr: Cmr, arrow: Arrow<'brand> },
 }
 
-/// Wrapper allowing a node to be virtually "hidden" during program construction.
+/// A node that can be hidden behind its CMR during construction.
 ///
-/// A `case` with one hidden child becomes `assertl`/`assertr`; any other combinator
-/// with a hidden child propagates as hidden with the combined CMR.
+/// A `case` with one hidden branch becomes an assertion.
+/// For other combinators, hiding a child hides the entire expression.
 #[derive(Clone, Debug)]
 pub struct Hiding<'brand, N> {
     inner: HidingInner<'brand, N>,
 }
 
 impl<'brand, N> Hiding<'brand, N> {
-    /// Create a "hidden" node with the given CMR in `ctx`.
+    /// Create a hidden node with a fresh arrow in `ctx`.
     pub fn hidden(cmr: Cmr, ctx: &Context<'brand>) -> Self {
         Self {
             inner: HidingInner::Hidden {
@@ -38,9 +38,7 @@ impl<'brand, N> Hiding<'brand, N> {
         mapfn: impl FnOnce(&N) -> M,
         cmrfn: impl FnOnce(Cmr) -> Cmr,
     ) -> Hiding<'brand, M> {
-        match self.map_ref_result::<_, core::convert::Infallible>(|node| Ok(mapfn(node)), cmrfn) {
-            Ok(res) => res,
-        }
+        infallible(self.map_ref_result(|node| Ok(mapfn(node)), cmrfn))
     }
 
     /// Fallibly apply `mapfn` to the node if visible, or `cmrfn` to its CMR if hidden.
@@ -50,15 +48,15 @@ impl<'brand, N> Hiding<'brand, N> {
         mapfn: impl FnOnce(&N) -> Result<M, Err>,
         cmrfn: impl FnOnce(Cmr) -> Cmr,
     ) -> Result<Hiding<'brand, M>, Err> {
-        Ok(match &self.inner {
-            HidingInner::Node(n) => Hiding::from(mapfn(n)?),
+        match &self.inner {
+            HidingInner::Node(node) => mapfn(node).map(Hiding::from),
             HidingInner::Hidden { cmr, arrow } => {
-                Hiding::hidden(cmrfn(*cmr), arrow.inference_context())
+                Ok(Hiding::hidden(cmrfn(*cmr), arrow.inference_context()))
             }
-        })
+        }
     }
 
-    /// Access the non-hidden node inside the wrapper, or `None` if hidden.
+    /// Borrow the node if it is visible.
     pub fn as_node(&self) -> Option<&N> {
         match &self.inner {
             HidingInner::Node(n) => Some(n),
@@ -66,7 +64,7 @@ impl<'brand, N> Hiding<'brand, N> {
         }
     }
 
-    /// Consume the wrapper and return the non-hidden node, or `None` if hidden.
+    /// Consume the wrapper and return the node if it is visible.
     pub fn into_node(self) -> Option<N> {
         match self.inner {
             HidingInner::Node(n) => Some(n),
@@ -76,20 +74,20 @@ impl<'brand, N> Hiding<'brand, N> {
 }
 
 impl<'brand, N: HasCmr + CoreConstructible<'brand>> Hiding<'brand, N> {
-    fn zip_ref<M: CoreConstructible<'brand>>(
+    fn zip_ref(
         &self,
         other: &Self,
-        node_zipfn: impl FnOnce(&N, &N) -> Result<M, Error>,
-        cmr_zipfn: impl FnOnce(Cmr, Cmr) -> Cmr,
-    ) -> Result<Hiding<'brand, M>, Error> {
-        Ok(match (&self.inner, &other.inner) {
-            (HidingInner::Node(l), HidingInner::Node(r)) => Hiding::from(node_zipfn(l, r)?),
+        combine: impl FnOnce(&N, &N) -> Result<N, Error>,
+        combine_cmr: impl FnOnce(Cmr, Cmr) -> Cmr,
+    ) -> Result<Self, Error> {
+        match (self.as_node(), other.as_node()) {
+            (Some(left), Some(right)) => combine(left, right).map(Self::from),
             _ => {
-                self.inference_context()
-                    .check_eq(other.inference_context())?;
-                Hiding::hidden(cmr_zipfn(self.cmr(), other.cmr()), self.inference_context())
+                let ctx = self.inference_context();
+                ctx.check_eq(other.inference_context())?;
+                Ok(Self::hidden(combine_cmr(self.cmr(), other.cmr()), ctx))
             }
-        })
+        }
     }
 
     /// Replace a visible node with its CMR and a fresh free type arrow.
@@ -124,8 +122,16 @@ macro_rules! fwd_hiding {
             N::$f(ctx $(, $a)?).into()
         }
     )+};
-    (unary: $($f:ident => $c:ident),+) => {$( fn $f(c: &Self) -> Self { c.map_ref(N::$f, Cmr::$c) } )+};
-    (binary: $($f:ident),+) => {$( fn $f(l: &Self, r: &Self) -> Result<Self, Error> { l.zip_ref(r, N::$f, Cmr::$f) } )+};
+    (unary: $($f:ident => $c:ident),+) => {$(
+        fn $f(child: &Self) -> Self {
+            child.map_ref(N::$f, Cmr::$c)
+        }
+    )+};
+    (binary: $($f:ident),+) => {$(
+        fn $f(left: &Self, right: &Self) -> Result<Self, Error> {
+            left.zip_ref(right, N::$f, Cmr::$f)
+        }
+    )+};
 }
 
 impl<'brand, N: HasCmr + CoreConstructible<'brand>> CoreConstructible<'brand>
@@ -136,24 +142,27 @@ impl<'brand, N: HasCmr + CoreConstructible<'brand>> CoreConstructible<'brand>
     fwd_hiding!(binary: comp, pair);
 
     fn case(left: &Self, right: &Self) -> Result<Self, Error> {
-        use HidingInner as I;
-        left.inference_context()
-            .check_eq(right.inference_context())?;
-        Ok(match (&left.inner, &right.inner) {
-            (I::Node(l), I::Node(r)) => N::case(l, r)?.into(),
-            (I::Hidden { cmr, .. }, I::Node(r)) => N::assertr(*cmr, r)?.into(),
-            (I::Node(l), I::Hidden { cmr, .. }) => N::assertl(l, *cmr)?.into(),
-            (I::Hidden { cmr: l, .. }, I::Hidden { cmr: r, .. }) => {
-                Self::hidden(Cmr::case(*l, *r), left.inference_context())
+        use HidingInner::{Hidden, Node};
+        let ctx = left.inference_context();
+        ctx.check_eq(right.inference_context())?;
+        match (&left.inner, &right.inner) {
+            (Node(l), Node(r)) => N::case(l, r).map(Self::from),
+            (Hidden { cmr, .. }, Node(r)) => N::assertr(*cmr, r).map(Self::from),
+            (Node(l), Hidden { cmr, .. }) => N::assertl(l, *cmr).map(Self::from),
+            (Hidden { cmr: l, .. }, Hidden { cmr: r, .. }) => {
+                Ok(Self::hidden(Cmr::case(*l, *r), ctx))
             }
-        })
+        }
     }
+
     fn assertl(left: &Self, right: Cmr) -> Result<Self, Error> {
         left.map_ref_result(|l| N::assertl(l, right), |l| Cmr::case(l, right))
     }
+
     fn assertr(left: Cmr, right: &Self) -> Result<Self, Error> {
         right.map_ref_result(|r| N::assertr(left, r), |r| Cmr::case(left, r))
     }
+
     fn arrow(&self) -> &Arrow<'brand> {
         match &self.inner {
             HidingInner::Node(node) => node.arrow(),
