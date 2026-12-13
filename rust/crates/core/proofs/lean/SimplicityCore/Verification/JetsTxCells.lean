@@ -28,11 +28,19 @@ theorem read_hash_refines {x : (Ty.word 8).Sem} (hr : Fits c r 256) (hin : Cells
   obtain ⟨t, et, ht⟩ := read_u32s_8_of_match hr hin; obtain ⟨a, ea, ha⟩ := state_to_bytes_refines t
   exact ⟨a, by simp only [read_hash, et, ea, bind_tc_ok], (bytesToHash256_of_toBytesList ha).trans ht⟩
 
+private theorem add_off {base : Std.U32} (k : Std.U32) (n : Nat) (h : base.val + n ≤ U32.max)
+    (hk : k.val = n := by rfl) :
+    ∃ p, core.num.U32.wrapping_add base k = ok p ∧ p.val = base.val + n := by
+  obtain ⟨p, ep, vp⟩ := wrapping_add_no_wrap (x := base) (y := k) (hk.symm ▸ h)
+  exact ⟨p, ep, hk ▸ vp⟩
+
 theorem write_hash_refines (x : Hash) (hw : Fits c w 256) : Fills c w (write_hash c w x) (CoreJet.ofHash256 (bytesToHash256 x)) := by
-  obtain ⟨t, et, ht⟩ := bytes_state x; rw [write_hash, et, bind_tc_ok, ← ht]; exact write_u32s_8_of_arr t hw
+  obtain ⟨t, et, ht⟩ := bytes_state x
+  rw [write_hash, et, bind_tc_ok, ← ht]; exact write_u32s_8_of_arr t hw
 
 theorem write32 (x : Std.U32) (hw : Fits c w 32) : Fills c w (jets.write_u32 c w x) (CoreJet.ofU32 x.bv) := by
-  obtain ⟨_, d, he, h⟩ := write_u32_refines c w x; rw [if_pos hw] at h; obtain ⟨rfl, hl, hb, hp⟩ := h
+  obtain ⟨_, d, he, h⟩ := write_u32_refines c w x
+  rw [if_pos hw] at h; obtain ⟨rfl, hl, hb, hp⟩ := h
   exact ⟨d, he, hl, (cellsMatch_word_iff d w.val 5 x.bv).mpr hb, hp⟩
 
 theorem write64 (x : Std.U64) (hw : Fits c w 64) : Fills c w (jets.word.write_uint c w 64#u32 x) (BitWidth.w64.write x.bv) := by
@@ -52,14 +60,15 @@ theorem write_some {B : Ty} (b : B.Sem) (hw : Fits c w (1+B.bitSize)) :
       Fits d p B.bitSize ∧ ∀ act, Fills d p act b → Fills c w act (A := opt B) (.inr b) := by
   unfold Fits at hw
   obtain ⟨d, he, hl, hb, hp⟩ := write_bit_of_bool (w := w) (cells := c) true (by omega)
-  obtain ⟨p, ep, vp⟩ := wrapping_add_no_wrap (x := w) (y := 1#u32) (by change w.val+1 ≤ _; omega); change p.val = w.val+1 at vp
+  obtain ⟨p, ep, vp⟩ := add_off (base := w) 1#u32 1 (by omega)
   refine ⟨d, p, he, ep, by unfold Fits; omega, fun act ⟨e, ee, le, be, pe⟩ => ⟨e, ee, le.trans hl, ?_, fun i hi => by
       simp only [Ty.bitSize] at hi; rw [pe _ (by omega), hp _ (by omega)]⟩⟩
   simp only [encode, Ty.padR, Ty.bitSize, Nat.zero_max, Nat.sub_self, List.replicate_zero, List.cons_append, List.nil_append]
   change CellsMatch d w.val [some true] at hb
   exact CellsMatch.append (hb.congr_range fun i hi => pe _ (by simp at hi; omega)) (vp ▸ be)
 
-theorem write_opt_refines (a : OptHash) (hw : Fits c w 257) : Fills c w (write_opt c w a) (optional CoreJet.ofHash256 (optHash a)) := by
+theorem write_opt_refines (a : OptHash) (hw : Fits c w 257) :
+    Fills c w (write_opt c w a) (optional CoreJet.ofHash256 (optHash a)) := by
   rcases a with ⟨_ | _, x⟩
   · obtain ⟨d, he, h⟩ := write_none (B := .word 8) hw
     exact ⟨d, by
@@ -77,12 +86,14 @@ theorem write_outpoint (x : BaseInputView) (hw : Fits c w 288) :
       | .Err _ => ok (res, d)) (outpoint (baseInput x)) := by
   unfold Fits at hw
   obtain ⟨d, ed, ld, bd, pd⟩ := write_hash_refines (c := c) (w := w) x.prev_txid (by unfold Fits; omega)
-  obtain ⟨p, ep, vp⟩ := wrapping_add_no_wrap (x := w) (y := 256#u32) (by change w.val+256 ≤ _; omega); change p.val = w.val+256 at vp
+  obtain ⟨p, ep, vp⟩ := add_off (base := w) 256#u32 256 (by omega)
   obtain ⟨e, ee, le, be, pe⟩ := write32 (c := d) (w := p) x.vout (by unfold Fits; omega)
   refine ⟨e, by simp only [ed, ep, ee, bind_tc_ok, uncurry], le.trans ld,
     CellsMatch.append (bd.congr_range fun i hi => pe _ (by rw [encode_length, Ty.word_bitSize] at hi; omega))
       (by rw [encode_length, Ty.word_bitSize, ← show p.val = w.val + 2^8 from vp]; exact be), fun i hi => ?_⟩
-  change i < w.val ∨ w.val + 288 ≤ i at hi; change ∀ k, k < w.val ∨ w.val+256 ≤ k → _ at pd; change ∀ k, k < p.val ∨ p.val+32 ≤ k → _ at pe
+  change i < w.val ∨ w.val + 288 ≤ i at hi
+  change ∀ k, k < w.val ∨ w.val + 256 ≤ k → _ at pd
+  change ∀ k, k < p.val ∨ p.val + 32 ≤ k → _ at pe
   rw [pe _ (by omega), pd _ (by omega)]
 
 /-- Indexed rows use a tag followed by the payload, or a single absent tag.
@@ -116,11 +127,14 @@ theorem publish {s : Ctx8State} {ctx : Sha256Ctx8} (hs : s.Valid) {xs : Ctx8.Byt
     · rw [if_pos big, if_neg (not_lt.mpr big)]; rfl
     · rw [if_neg big, if_pos (Nat.lt_of_not_ge big)]
       exact write_ctx8_refines (ctx := ctx) (s := _) ⟨⟨h.off, Nat.lt_of_not_ge big⟩, h.hash, hc, h.block⟩ hw
-  rw [ctx8AppendBytes, Ctx8State.fold_bytes] at hp; unfold ctx8Add; split <;> rename_i hg <;> simp only [hg, ↓reduceIte] at hp <;> exact hp
+  rw [ctx8AppendBytes, Ctx8State.fold_bytes] at hp
+  unfold ctx8Add
+  split <;> rename_i hg <;> simp only [hg, ↓reduceIte] at hp <;> exact hp
 
 theorem read32 {v : (Ty.word 5).Sem} (hr : Fits c r 32) (bits : CellsMatch c r.val (encode v)) :
     ∃ n, jets.read_u32 c r = ok (.Ok n) ∧ n.bv = CoreJet.toU32 v := by
-  obtain ⟨_, ev, hv⟩ := read_u32_refines c r; rw [if_pos hr] at hv; obtain ⟨n, rfl, hn⟩ := hv
+  obtain ⟨_, ev, hv⟩ := read_u32_refines c r
+  rw [if_pos hr] at hv; obtain ⟨n, rfl, hn⟩ := hv
   refine ⟨n, ev, BitVec.eq_of_getLsbD_eq fun k hk => ?_⟩
   have m := (cellsMatch_word_iff c r.val 5 (CoreJet.toU32 v)).mp (by rwa [CoreJet.toU32, (Ty.wordEquiv _).left_inv])
   change k < 32 at hk; have g := (hn (31-k) (by omega)).trans (m (31-k) (by omega))
@@ -129,26 +143,34 @@ theorem read32 {v : (Ty.word 5).Sem} (hr : Fits c r 32) (bits : CellsMatch c r.v
 theorem outpoint_hash_refines (x : ctx8Ty.Sem) (a : (Ty.word 8).Sem) (v : (Ty.word 5).Sem) (hr : Fits c r 1118) (hw : Fits c w 830)
     (hin : CellsMatch c r.val (encode x ++ (encode a ++ encode v))) :
     JetResult c w (outpoint_hash c r w) (outpointHash x (CoreJet.toHash256 a) (CoreJet.toU32 v)) := by
-  unfold Fits at hr; have h := read_ctx8_refines x (by omega) hin.append_left; unfold outpoint_hash outpointHash extend
-  cases e : ctx8Decode x <;> rw [e] at h; · rw [h, bind_tc_ok]; rfl
+  unfold Fits at hr
+  have h := read_ctx8_refines x (by omega) hin.append_left
+  unfold outpoint_hash outpointHash extend
+  cases e : ctx8Decode x <;> rw [e] at h
+  · rw [h, bind_tc_ok]; rfl
   obtain ⟨ctx, ec, hc⟩ := h
-  obtain ⟨p, ep, vp⟩ := wrapping_add_no_wrap (x := r) (y := 830#u32) (by change r.val+830 ≤ _; omega)
-  obtain ⟨q, eq, vq⟩ := wrapping_add_no_wrap (x := r) (y := 1086#u32) (by change r.val+1086 ≤ _; omega)
-  change p.val = r.val+830 at vp; change q.val = r.val+1086 at vq
+  obtain ⟨p, ep, vp⟩ := add_off (base := r) 830#u32 830 (by omega)
+  obtain ⟨q, eq, vq⟩ := add_off (base := r) 1086#u32 1086 (by omega)
   have tail := hin.append_right; rw [encode_length, ctx8Ty_bitSize, ← vp] at tail
   obtain ⟨d, ed, hd⟩ := read_hash_refines (r := p) (by unfold Fits; omega) tail.append_left
   have bits := tail.append_right; rw [encode_length, Ty.word_bitSize, show p.val+2^8 = q.val by omega] at bits
   obtain ⟨n, ev, vn⟩ := read32 (r := q) (by unfold Fits; omega) bits
   obtain ⟨z, ez, hz⟩ := WP.spec_imp_exists (append_outpoint_refines (start hc) d n)
   rw [hd, vn] at hz; simp only [ec, ep, ed, eq, ev, ez, bind_tc_ok, Option.bind_some]
-  exact publish hc.valid (by rw [outpointBytes, List.length_append, Hash256.toBytes_length]; change 32 + 4 ≤ 69; decide) hz hw
+  exact publish hc.valid (by
+    rw [outpointBytes, List.length_append, Hash256.toBytes_length]
+    change 32 + 4 ≤ 69; decide) hz hw
 
 theorem annex_hash_refines (x : ctx8Ty.Sem) (a : (opt (.word 8)).Sem) (hr : Fits c r 1087) (hw : Fits c w 830)
     (hin : CellsMatch c r.val (encode x ++ encode a)) : JetResult c w (annex_hash c r w) (annexHash x (readOptHash a)) := by
-  unfold Fits at hr; have h := read_ctx8_refines x (by omega) hin.append_left; unfold annex_hash annexHash extend
-  cases e : ctx8Decode x <;> rw [e] at h; · rw [h, bind_tc_ok]; rfl
-  obtain ⟨ctx, ec, hc⟩ := h; obtain ⟨p, ep, vp⟩ := wrapping_add_no_wrap (x := r) (y := 830#u32) (by change r.val+830 ≤ _; omega)
-  change p.val = r.val+830 at vp; have tail := hin.append_right; rw [encode_length, ctx8Ty_bitSize, ← vp] at tail
+  unfold Fits at hr
+  have h := read_ctx8_refines x (by omega) hin.append_left
+  unfold annex_hash annexHash extend
+  cases e : ctx8Decode x <;> rw [e] at h
+  · rw [h, bind_tc_ok]; rfl
+  obtain ⟨ctx, ec, hc⟩ := h
+  obtain ⟨p, ep, vp⟩ := add_off (base := r) 830#u32 830 (by omega)
+  have tail := hin.append_right; rw [encode_length, ctx8Ty_bitSize, ← vp] at tail
   simp only [ec, ep, bind_tc_ok, read_bit_refines, if_pos (show p.val < 8*c.length by omega), Option.bind_some]
   cases a with
   | inl _ =>
@@ -159,8 +181,9 @@ theorem annex_hash_refines (x : ctx8Ty.Sem) (a : (opt (.word 8)).Sem) (hr : Fits
   | inr a =>
     change CellsMatch c p.val ([some true] ++ encode a) at tail
     have tag : bitAt c p.val = true := tail 0 (by simp) true rfl
-    obtain ⟨q, eq, vq⟩ := wrapping_add_no_wrap (x := r) (y := 831#u32) (by change r.val+831 ≤ _; omega); change q.val = r.val+831 at vq
-    have bits := tail.append_right; rw [show p.val + [some true].length = q.val by simp; omega] at bits
+    obtain ⟨q, eq, vq⟩ := add_off (base := r) 831#u32 831 (by omega)
+    have bits := tail.append_right
+    rw [show p.val + [some true].length = q.val by simp; omega] at bits
     obtain ⟨d, ed, hd⟩ := read_hash_refines (r := q) (by unfold Fits; omega) bits
     obtain ⟨z, ez, hz⟩ := WP.spec_imp_exists (append_opt_refines (start hc) ⟨true, d⟩)
     simp only [tag, ↓reduceIte, show (1#u8 != 0#u8) = true by decide, eq, ed, ez, bind_tc_ok, readOptHash, ← hd]
@@ -179,7 +202,8 @@ theorem write_small (v : BitWidth) {t : UScalarTy} (x : UScalar t) (h : v.bits �
   have e : (UScalar.cast .U64 x).bv.setWidth v.bits = x.bv.setWidth v.bits :=
     BitVec.eq_of_toNat_eq (by
         simp only [BitVec.toNat_setWidth, UScalar.bv_toNat, UScalar.cast_val_eq]; exact Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow _ h))
-  have g := write_uint_refines v (UScalar.cast .U64 x) hw; rw [e] at g; cases v <;> exact g
+  have g := write_uint_refines v (UScalar.cast .U64 x) hw
+  rw [e] at g; cases v <;> exact g
 
 theorem write_count {α} (s : Slice α) (hw : Fits c w 32) :
     Fills c w (jets.write_u32 c w (UScalar.cast .U32 s.len)) (CoreJet.ofU32 (BitVec.ofNat 32 s.length)) := by
@@ -196,14 +220,15 @@ theorem read_pair {x y : (Ty.word 8).Sem} (hr : Fits c r 512) (hin : CellsMatch 
     ∃ a b p, jets.tx.read_hash c r = ok (.Ok a) ∧ core.num.U32.wrapping_add r 256#u32 = ok p ∧ jets.tx.read_hash c p = ok (.Ok b) ∧
       bytesToHash256 a = CoreJet.toHash256 x ∧ bytesToHash256 b = CoreJet.toHash256 y := by
   unfold Fits at hr; obtain ⟨a, ea, ha⟩ := read_hash_refines (by omega) hin.append_left
-  obtain ⟨p, ep, vp⟩ := wrapping_add_no_wrap (x := r) (y := 256#u32) (by change r.val+256 ≤ _; omega)
+  obtain ⟨p, ep, vp⟩ := add_off (base := r) 256#u32 256 (by omega)
   have tail := hin.append_right; rw [encode_length, Ty.word_bitSize, ← show p.val = r.val + 2^8 from vp] at tail
-  change p.val = r.val+256 at vp; obtain ⟨b, eb, hb⟩ := read_hash_refines (r := p) (by unfold Fits; omega) tail
+  obtain ⟨b, eb, hb⟩ := read_hash_refines (r := p) (by unfold Fits; omega) tail
   exact ⟨a, b, p, ea, ep, eb, ha, hb⟩
 
 theorem hashed {x : Simplicity.Hash256} {a : RustM Hash} (h : a ⦃ fun z => bytesToHash256 z = x ⦄) (hw : Fits c w 256) :
     Fills c w (do let z ← a; jets.tx.write_hash c w z) (CoreJet.ofHash256 x) := by
-  obtain ⟨z, ez, hz⟩ := WP.spec_imp_exists h; rw [ez, bind_tc_ok, ← hz]; exact write_hash_refines _ hw
+  obtain ⟨z, ez, hz⟩ := WP.spec_imp_exists h
+  rw [ez, bind_tc_ok, ← hz]; exact write_hash_refines _ hw
 
 def withWord (c : Cells) (r n : Std.U32) (k : Std.U64 → Action) : Action := do
   let res ← jets.word.read_uint c r n; match res with | .Ok a => k a | .Err e => ok (.Err e, c)

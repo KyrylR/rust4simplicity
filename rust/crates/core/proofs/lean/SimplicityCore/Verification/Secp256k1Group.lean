@@ -41,7 +41,8 @@ theorem coords_add (p q : EC) : coords (p+q) = affineAdd (coords p) (coords q) :
     rcases sq_eq_sq_iff_eq_or_eq_neg.mp ((curve_eq h).trans (curve_eq k).symm) with rfl | e
     · have hn : y ≠ curve.negY x y := by simpa [curve] using no_fixed_y (curve_eq h)
       rw [Point.add_self_of_Y_ne hn]
-      simp only [coords, affineAdd, if_true, true_and, if_pos (nonzero_y (curve_eq h)), lineSum, addY, negAddY, addX, slope_of_Y_ne rfl hn]
+      simp only [coords, affineAdd, if_true, true_and, if_pos (nonzero_y (curve_eq h)),
+        lineSum, addY, negAddY, addX, slope_of_Y_ne rfl hn]
       simp [curve, ← two_mul]; ring
     · have hn : y ≠ v := fun he => by subst v; exact no_fixed_y (curve_eq h) e
       rw [Point.add_of_Y_eq rfl (by simpa [curve] using e)]; simp [coords, affineAdd, hn]
@@ -54,19 +55,23 @@ def transform (a b : F) (p : Option (F × F)) := p.map fun q => (q.1*a, q.2*b)
 
 private theorem transform_line (a b x y u l : F) (ha : a ≠ 0) (h : b^2 = a^3) :
     ((lineSum x y u l).1*a, (lineSum x y u l).2*b) = lineSum (x*a) (y*b) (u*a) (l*b/a) := by
-  simp only [lineSum, show (l*b/a)^2 = l^2*a by rw [div_pow, mul_pow, h]; field_simp]; congr 1 <;> field_simp
+  simp only [lineSum, show (l*b/a)^2 = l^2*a by rw [div_pow, mul_pow, h]; field_simp]
+  congr 1 <;> field_simp
 
 theorem transform_add (a b : F) (ha : a ≠ 0) (hb : b ≠ 0) (h : b^2 = a^3) (p q : Option (F × F)) :
     transform a b (affineAdd p q) = affineAdd (transform a b p) (transform a b q) := by
   rcases p with _ | ⟨x, y⟩ <;> rcases q with _ | ⟨u, v⟩ <;> try rfl
   simp only [affineAdd, transform, Option.map_some, mul_left_inj' ha, mul_left_inj' hb, ne_eq, mul_eq_zero, hb, or_false]
   split
-  · split; · rename_i he; rw [Option.map_some, transform_line _ _ _ _ _ _ ha h]
-             have h2 : (2 : F) ≠ 0 := by decide +kernel
-             congr 2; have := he.2; field_simp; rw [h]
+  · split
+    · rename_i he; rw [Option.map_some, transform_line _ _ _ _ _ _ ha h]
+      have h2 : (2 : F) ≠ 0 := by decide +kernel
+      congr 2; have := he.2
+      field_simp; rw [h]
     · rfl
   · rename_i he; rw [Option.map_some, transform_line _ _ _ _ _ _ ha h, ← sub_mul, ← sub_mul]
-    have := sub_ne_zero.mpr (Ne.symm he); congr 2; field_simp
+    have := sub_ne_zero.mpr (Ne.symm he)
+    congr 2; field_simp
 
 theorem double_eq_zero (p : EC) (h : p+p = 0) : p = 0 := by
   rcases p with _ | ⟨x, y, k⟩; · rfl
@@ -102,20 +107,23 @@ theorem Rep.dbl (r : Rep c a P) : Rep c (gejDouble a) (P+P) := by
     rw [gejDouble_correct r.bound, r.eq, coords_add, transform_add _ _ (pow_ne_zero _ r.nz) (pow_ne_zero _ r.nz) (by ring)]
   refine ⟨r.nz, double_reduced a, dbl_bound _, fun hz => ?_, he⟩
   have h : P+P = 0 := by
-    rw [project, if_pos ((cast_zero (dbl_bound _)).mpr hz)] at he; generalize P+P = Q at he ⊢; cases Q <;> first | rfl | cases he
+    rw [project, if_pos ((cast_zero (dbl_bound _)).mpr hz)] at he
+    generalize P+P = Q at he ⊢; cases Q <;> first | rfl | cases he
   simp [gejDouble, gejIsInfinity, r.z_iff.mpr (double_eq_zero P h), gejInfinity]
 
 private theorem sum_valid (r : Rep c a P) (s : Rep c b Q) :
     (gejAdd a b).2 < secpP ∧ ((gejAdd a b).2 = 0 → (gejAdd a b).1 = (0, 0)) := by
   simp only [gejAdd, addEx, gejIsInfinity, beq_iff_eq]
   split; · exact ⟨s.bound, s.inf⟩
-  rename_i ha; split; · exact ⟨r.bound, r.inf⟩
+  rename_i ha
+  split; · exact ⟨r.bound, r.inf⟩
   rename_i hb; generalize hh : feSub (scaleXY b.1 a.2).1 (scaleXY a.1 b.2).1 = h
   have hr : h < secpP := hh ▸ reduced_norm _
   split; · split <;> first | exact ⟨r.dbl.bound, r.dbl.inf⟩ | exact ⟨secpP_prime.pos, fun _ => rfl⟩
   rename_i hn; refine ⟨reduced_norm _, fun hz => ?_⟩
   have he : (feMul a.2 (feMul h b.2) : F) = 0 := (cast_zero (reduced_norm _)).mpr hz; rw [cast_mul, cast_mul] at he
-  exact (mul_ne_zero ((cast_zero r.bound).not.mpr ha) (mul_ne_zero ((cast_zero hr).not.mpr hn) ((cast_zero s.bound).not.mpr hb)) he).elim
+  exact (mul_ne_zero ((cast_zero r.bound).not.mpr ha)
+    (mul_ne_zero ((cast_zero hr).not.mpr hn) ((cast_zero s.bound).not.mpr hb)) he).elim
 
 theorem Rep.add (r : Rep c a P) (s : Rep c b Q) : Rep c (gejAdd a b) (P+Q) :=
   let hv := sum_valid r s
@@ -126,14 +134,18 @@ theorem Rep.add (r : Rep c a P) (s : Rep c b Q) : Rep c (gejAdd a b) (P+Q) :=
 theorem Rep.mixed {p : Ge} (r : Rep c a P) (s : Rep c (p, 1) Q) : Rep c (gejGeAdd a p) (P+Q) := r.add s
 theorem Rep.neg (r : Rep c a P) : Rep c (gejNegate a) (-P) :=
   ⟨r.nz, r.red.neg, r.bound,
-    fun h => by rw [gejNegate, r.inf h]; rfl, by rw [gejNegate_correct, r.eq, coords_neg]; cases coords P <;> simp [transform]⟩
+    fun h => by rw [gejNegate, r.inf h]; rfl,
+    by rw [gejNegate_correct, r.eq, coords_neg]; cases coords P <;> simp [transform]⟩
 
 theorem Rep.on_curve (r : Rep 1 a P) : gejIsOnCurve a := by
-  by_cases hz : a.2 = 0; · rw [gej_iff, r.inf hz, hz]; simp
+  by_cases hz : a.2 = 0
+  · rw [gej_iff, r.inf hz, hz]; simp
   have nz := (cast_zero r.bound).not.mpr hz; have he := r.eq
   rcases P with _ | ⟨x, y, h⟩; · exact (hz (r.z_iff.mpr rfl)).elim
   simp [project, nz, transform, coords] at he
-  have e := curve_eq h; rw [← he.1, ← he.2] at e; field_simp at e; rw [gej_iff]; linear_combination e
+  have e := curve_eq h; rw [← he.1, ← he.2] at e
+  field_simp at e; rw [gej_iff]
+  linear_combination e
 
 theorem Rep.normalized (r : Rep 1 a P) : (gejNormalize a).map (fun p => ((p.1 : F), (p.2 : F))) = coords P := by
   rw [gejNormalize_correct r.bound, r.eq]; cases coords P <;> simp [transform]
@@ -147,7 +159,9 @@ private theorem smallMul_aux {p : Ge} (s : Rep 1 (p, 1) P) (m i : Nat) (r : Rep 
     by_cases h : m / 2^i % 2 = 0
     · simp only [h, if_true, zero_nsmul, nsmul_zero, add_zero]; exact ih r.dbl
     · have e : m / 2^i % 2 = 1 := by omega
-      simp only [e, one_ne_zero, if_false, one_smul]; convert ih (r.dbl.mixed s) using 1; simp only [nsmul_add]; abel
+      simp only [e, one_ne_zero, if_false, one_smul]
+      convert ih (r.dbl.mixed s) using 1
+      simp only [nsmul_add]; abel
 
 theorem smallMul_correct {p : Ge} (s : Rep 1 (p, 1) P) {m i : Nat} (hm : m < 2^i) : Rep 1 (smallMul m p gejInfinity i) (m • P) := by
   simpa only [nsmul_zero, zero_add, Nat.mod_eq_of_lt hm] using smallMul_aux s m i (Rep.zero one_ne_zero)
@@ -190,13 +204,18 @@ theorem curve_order : Nat.card EC = secpN := by
   have h := Nat.card_le_card_of_injective _ compress_inj
   rw [Nat.card_eq_fintype_card (α := Option _), Fintype.card_option, Fintype.card_prod, Fintype.card_bool] at h
   have cf : Fintype.card F = secpP := ZMod.card secpP; rw [cf] at h
-  have hd := addOrderOf_dvd_natCard generator; rw [generator_order] at hd; obtain ⟨m, hm⟩ := hd
+  have hd := addOrderOf_dvd_natCard generator
+  rw [generator_order] at hd; obtain ⟨m, hm⟩ := hd
   have hp : 0 < Nat.card EC := Nat.card_pos
-  rcases (show m = 1 ∨ m = 2 by unfold secpN at hm; unfold secpP at h; omega) with rfl | rfl; · simpa using hm
+  have hm12 : m = 1 ∨ m = 2 := by
+    unfold secpN at hm; unfold secpP at h
+    omega
+  rcases hm12 with rfl | rfl; · simpa using hm
   obtain ⟨P, hP⟩ := exists_prime_addOrderOf_dvd_card' (G := EC) 2 (hm ▸ dvd_mul_left _ _)
   obtain ⟨hz, hn⟩ := addOrderOf_eq_prime_iff.mp hP; exact (hn (double_eq_zero _ (by rwa [two_smul] at hz))).elim
 
-theorem nsmul_order (P : EC) : secpN • P = 0 := by rw [← curve_order]; exact addOrderOf_dvd_iff_nsmul_eq_zero.mp (addOrderOf_dvd_natCard P)
+theorem nsmul_order (P : EC) : secpN • P = 0 := by
+  rw [← curve_order]; exact addOrderOf_dvd_iff_nsmul_eq_zero.mp (addOrderOf_dvd_natCard P)
 theorem mul_ne {m : Nat} (hp : P ≠ 0) (hm : m ≠ 0) (hlt : m < secpN) : m • P ≠ 0 := fun h => by
   have hd := addOrderOf_dvd_iff_nsmul_eq_zero.mpr h; rw [addOrderOf_eq_prime (nsmul_order P) hp] at hd
   exact hlt.not_ge (Nat.le_of_dvd (Nat.pos_of_ne_zero hm) hd)
@@ -206,8 +225,9 @@ private theorem spans (P : EC) : ∃ k : Nat, k • generator = P := by
   have inj : Function.Injective f := fun i j h => by
     have he := nsmul_eq_nsmul_iff_modEq.mp h; rw [generator_order, Nat.ModEq, Nat.mod_eq_of_lt i.isLt, Nat.mod_eq_of_lt j.isLt] at he
     exact Fin.ext he
-  obtain ⟨k,
-    hk⟩ := ((Fintype.bijective_iff_injective_and_card f).mpr ⟨inj, by rw [Fintype.card_fin, ← Nat.card_eq_fintype_card, curve_order]⟩).2 P
+  have hcard : Fintype.card (Fin secpN) = Fintype.card EC := by
+    rw [Fintype.card_fin, ← Nat.card_eq_fintype_card, curve_order]
+  obtain ⟨k, hk⟩ := ((Fintype.bijective_iff_injective_and_card f).mpr ⟨inj, hcard⟩).2 P
   exact ⟨k, hk⟩
 
 theorem lambda_eq (P : EC) : coords (secpLambda • P) = transform secpBeta 1 (coords P) := by
@@ -219,11 +239,14 @@ theorem lambda_eq (P : EC) : coords (secpLambda • P) = transform secpBeta 1 (c
 
 /-- The consensus map clears both coordinates if the summands cancel. -/
 theorem mapHashes_result {u v : Nat} {p : Ge} (h : mapHashes u v = some p) : p = (0, 0) ∨ geIsOnCurve p := by
-  unfold mapHashes at h; split at h; swap; · cases h
+  unfold mapHashes at h
+  split at h
+  case isFalse => cases h
   obtain ⟨ru, hu⟩ := swu_valid u; obtain ⟨rv, hv⟩ := swu_valid v
   have r := (Rep.affine ru hu).mixed (Rep.affine rv hv); rw [← Option.some.inj h]
   by_cases hz : (gejGeAdd (swu u, 1) (swu v)).2 = 0
-  · left; rw [r.inf hz, hz, feInv_zero]; rfl
+  · left
+    rw [r.inf hz, hz, feInv_zero]; rfl
   · right; exact (gejNormalize_on_curve r.on_curve r.bound (by simp only [gejNormalize, gejIsInfinity, beq_iff_eq, if_neg hz])).1
 
 end SimplicityCore.Verification.Jets.Secp

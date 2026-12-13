@@ -60,7 +60,7 @@ theorem Reports.exactly {e : Events} (h : Reports m m' e)
     (zero : ∀ i (hi : i < m.length), m.val[i] = 0#u8) (i : Nat) (hi : i < m.length) (j : Nat) :
     (m'.val[i]?.getD 0#u8).val.testBit j = true ↔ e i j := by
   obtain ⟨len,bits⟩ := h
-  rw [List.getElem?_eq_getElem (by change i < m'.length; rw [len]; exact hi),
+  rw [List.getElem?_eq_getElem (hi.trans_eq len.symm),
     Option.getD_some,bits i hi,zero i hi]
   simp only [show (0#u8).val = 0 from rfl,Nat.zero_testBit,Bool.false_eq_true,false_or]
 
@@ -76,17 +76,24 @@ theorem check_coverage_on_trace {e : Events} (h : Reports m m' e)
     simp only [Simplicity.Admission.covered,
       h.exactly zero i (hi.trans_le hm)]
 
+private theorem visit_exec_val {v : Std.U8} (h : ok admission.VISIT_EXEC = ok v) : v.val = 1 := by
+  cases h
+  unfold admission.VISIT_EXEC; decide
+
 theorem record_visit_refines (run : bit_machine.record_visit ns idx c rf len m = ok m') :
     Reports m m' (visit ns idx c rf len) := by
   simp only [bit_machine.record_visit,lift,slice_len_ok,bind_tc_ok,ge_iff_le,UScalar.le_equiv,
     Slice.len_val,U32.cast_Usize_val_eq] at run
   split at run
-  · rename_i hm; cases run; exact ⟨rfl,fun i hi j => by simp [visit,show i ≠ idx.val by omega]⟩
+  · rename_i hm; cases run
+    exact ⟨rfl, fun i hi j => by simp [visit, show i ≠ idx.val by omega]⟩
   rename_i hm
   split at run
-  · rename_i hn; cases run; exact ⟨rfl,fun i hi j => by simp [visit,List.getElem?_eq_none hn]⟩
+  · rename_i hn; cases run
+    exact ⟨rfl, fun i hi j => by simp [visit, List.getElem?_eq_none hn]⟩
   rename_i hn
-  have hi := Nat.lt_of_not_ge hn; have hv := Nat.lt_of_not_ge hm; have hx := U32.cast_Usize_val_eq idx
+  have hi := Nat.lt_of_not_ge hn; have hv := Nat.lt_of_not_ge hm
+  have hx := U32.cast_Usize_val_eq idx
   simp only [slice_index_eq ns hx hi,slice_index_eq m hx hv,bind_tc_ok] at run
   obtain ⟨v,ev,run⟩ := bind_success run
   have vf : v.val = flags ns.val[idx.val] c rf len := by
@@ -94,18 +101,18 @@ theorem record_visit_refines (run : bit_machine.record_visit ns idx c rf len m =
     split at ev <;> rename_i h <;> simp only [h,↓reduceIte]
     · obtain ⟨r,hr⟩ := top_total rf len; simp only [hr,bind_tc_ok] at ev ⊢
       cases r with
-      | Err _ => cases ev; dsimp only; unfold admission.VISIT_EXEC; decide
+      | Err _ => exact visit_exec_val ev
       | Ok f =>
         obtain ⟨z,hz⟩ := get_bit_total c f.cursor; simp only [hz,bind_tc_ok] at ev ⊢
         cases z with
-        | Err _ => cases ev; dsimp only; unfold admission.VISIT_EXEC; decide
+        | Err _ => exact visit_exec_val ev
         | Ok bit =>
           dsimp only at ev ⊢
           split at ev <;> rename_i hb <;> simp only [hb,↓reduceIte,bind_tc_ok] at ev ⊢ <;>
             cases ev
           · unfold admission.VISIT_EXEC admission.VISIT_LEFT; decide
           · unfold admission.VISIT_EXEC admission.VISIT_RIGHT; decide
-    · cases ev; unfold admission.VISIT_EXEC; decide
+    · exact visit_exec_val ev
   rw [slice_update_ok m _ _ (hx.symm ▸ hv)] at run; cases run
   refine ⟨Slice.set_length ..,fun i _ j => ?_⟩
   simp only [visit,Slice.set_val_eq,hx,List.getElem?_eq_getElem hi,Option.some.injEq,exists_eq_left']
@@ -231,14 +238,16 @@ def Executed (root : Std.U32) (cells : Bytes) (reads writes : Frames) (calls : S
 
 local macro "reject_if " run:ident c:term : tactic => `(tactic| (
   by_cases bad : $c
-  · rw [if_pos bad] at $run ⊢; cases ($run); exact ⟨rfl,fun _ h => nomatch h⟩
+  · rw [if_pos bad] at $run ⊢
+    cases ($run); exact ⟨rfl, fun _ h => nomatch h⟩
   rw [if_neg bad] at $run ⊢))
 
 local macro "step_res " run:ident v:ident h:ident : tactic => `(tactic| (
-  obtain ⟨($v | _),$h,$run⟩ := bind_success $run
+  obtain ⟨($v | _), $h, $run⟩ := bind_success $run
   swap
-  · rw [$h:term,bind_tc_ok]; dsimp only at $run ⊢; cases ($run); exact ⟨rfl,fun _ h => nomatch h⟩
-  rw [$h:term,bind_tc_ok]; dsimp only at $run ⊢))
+  · rw [$h:term, bind_tc_ok]; dsimp only at $run ⊢
+    cases ($run); exact ⟨rfl, fun _ h => nomatch h⟩
+  rw [$h:term, bind_tc_ok]; dsimp only at $run ⊢))
 
 section Erasure
 
@@ -265,7 +274,8 @@ theorem run_tracked_erases
   reject_if run nl > Slice.len nodes
   reject_if run nl > Slice.len roots
   reject_if run UScalar.cast .Usize root ≥ nl
-  step_res run nd hnd; step_res run src hs; step_res run tgt ht
+  step_res run nd hnd; step_res run src hs
+  step_res run tgt ht
   obtain ⟨io,hi,run⟩ := bind_success run; rw [hi,bind_tc_ok]
   cases io with
   | none => cases run; exact ⟨rfl,fun _ h => nomatch h⟩
@@ -292,7 +302,8 @@ theorem run_tracked_erases
     all_goals repeat' first
       | (cases run; exact ⟨rfl,fun _ _ => seen⟩)
       | (split at run <;> (rename_i h; first | rw [if_pos h] | rw [if_neg h]))
-      | (obtain ⟨v,hv,run⟩ := bind_success run; rw [hv,bind_tc_ok]; cases v <;> dsimp only at run ⊢)
+      | (obtain ⟨v, hv, run⟩ := bind_success run
+         rw [hv, bind_tc_ok]; cases v <;> dsimp only at run ⊢)
 
 -- The three public entry points specialize the same erasure result.
 local macro "erasure " thm:ident tracked:ident plain:ident

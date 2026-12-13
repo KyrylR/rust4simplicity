@@ -5,7 +5,8 @@ import SimplicityCore.Verification.CodecValue
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
 open RustM ControlFlow
-open SimplicityCore.Verification.Common SimplicityCore.Verification.Jets SimplicityCore.Verification.Codec SimplicityCore.Verification.Types
+open SimplicityCore.Verification.Common SimplicityCore.Verification.Jets
+open SimplicityCore.Verification.Codec SimplicityCore.Verification.Types
 open simplicity_core
 
 namespace SimplicityCore.Verification.Infer
@@ -76,11 +77,13 @@ private theorem xor_high (h : a ≠ b) :
     k < 32 ∧ a.val.testBit k ≠ b.val.testBit k ∧
       ∀ j, k < j → a.val.testBit j = b.val.testBit j := by
   have hz : (a ^^^ b).val ≠ 0 := by
-    rw [UScalar.val_xor]; intro he; apply h; apply UScalar.eq_of_val_eq
-    simpa [Nat.xor_assoc] using congrArg (fun x => x ^^^ b.val) he
+    rw [UScalar.val_xor]
+    intro he; apply h
+    exact UScalar.eq_of_val_eq (by simpa [Nat.xor_assoc] using congrArg (· ^^^ b.val) he)
   refine ⟨(Nat.log2_lt hz).2 (a ^^^ b).hBounds, fun he => ?_, fun j hj => ?_⟩
   · have hh := Nat.testBit_log2 hz
-    rw [UScalar.val_xor, Nat.testBit_xor] at hh; rw [UScalar.val_xor] at he; simp [he] at hh
+    rw [UScalar.val_xor, Nat.testBit_xor] at hh
+    rw [UScalar.val_xor] at he; simp [he] at hh
   · have hh := Nat.testBit_eq_false_of_lt ((Nat.log2_lt hz).mp hj)
     rw [UScalar.val_xor, Nat.testBit_xor] at hh
     cases h : a.val.testBit j <;> cases h' : b.val.testBit j <;> simp_all
@@ -98,7 +101,8 @@ theorem left_split (ht : x.tag = y.tag) (he : x.left ≠ y.left) :
   · change x.bit (32 + k) ≠ y.bit (32 + k)
     simpa only [bit, if_neg (show 32 + k ≠ 64 by unfold k; omega),
       if_pos (Nat.le_add_right 32 k), show (32 + k) % 32 = k by unfold k; omega] using hd
-  · unfold bit; split; · rw [ht]
+  · unfold bit; split
+    · rw [ht]
     · rw [if_pos (by omega), if_pos (by omega)]; exact hi _ (by omega)
 
 theorem right_split (ht : x.tag = y.tag) (hl : x.left = y.left) (he : x.right ≠ y.right) :
@@ -108,7 +112,8 @@ theorem right_split (ht : x.tag = y.tag) (hl : x.left = y.left) (he : x.right �
   · unfold bit
     rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]
     exact hd
-  · unfold bit; rw [hl, ht]; split_ifs <;> first | rfl | exact hi _ hj
+  · unfold bit; rw [hl, ht]
+    split_ifs <;> first | rfl | exact hi _ hj
 
 private theorem low (n : Std.U32) : (n &&& 1#u32 = 0#u32) ↔ n.val.testBit 0 = false := by
   rw [u32_eq_iff, UScalar.val_and, Nat.testBit_eq_decide_div_mod_eq]
@@ -188,7 +193,8 @@ theorem leaf_id (hi : i.val < 2^31) : (marker ||| i) &&& ~~~marker = i := by
 theorem Tree.fresh (h : Tree tr S A cap e) (hi : i < marker) (ha : i ∉ A) : i ≠ e := by
   cases h with
   | leaf hx =>
-    intro h; rw [h, UScalar.lt_equiv, leaf_val hx] at hi; change 2^31 + _ < 2^31 at hi; omega
+    intro h; rw [h, UScalar.lt_equiv, leaf_val hx] at hi
+    change 2^31 + _ < 2^31 at hi; omega
   | fork _ _ _ _ _ here _ _ _ => exact fun h => ha (h.symm ▸ here)
 
 theorem leaf_search (tr : Branches) (q : Key) (p : Std.U32) (stop : Nat) (hi : i.val < 2^31)
@@ -258,7 +264,7 @@ theorem join {x : Std.U32 × Key} (h : Tree tr S A k e) (hx : x ∈ S) (hs : Sha
   have hbranch : (branch k v (marker ||| id) e).bit.val = k := by
     cases hv : v <;> exact val32 (n := k) (by have := split.1; omega)
   have hold := h.frame (tr' := tr')
-    (fun j hj => g.frame j (by rintro rfl; contradiction) (by rintro rfl; contradiction))
+    (fun j hj => g.frame j (fun eq => fresh (eq ▸ hj)) (fun eq => outside (eq ▸ hj)))
   have hdist : (branch k v (marker ||| id) e).zero ≠ (branch k v (marker ||| id) e).one := by
     cases v <;> first | exact hne | exact Ne.symm hne
   have hsep : ∀ b, addr ∉ B b ∧ ∀ j ∈ B b, j ∉ B (!b) := fun b => by
@@ -334,7 +340,8 @@ theorem rejoin {x : Std.U32 × Key} {parent : Std.U32} {B : Bool → Space}
     have hh : (!w) ≠ w := by cases w <;> decide
     simp only [C]; split_ifs <;> grind
   · rw [hbit, part_insert, ← hv]; by_cases hw : w = v
-    · subst w; rw [if_pos rfl, hl, show C v = insert addr (B v) from if_pos rfl]; exact left
+    · subst w
+      rw [if_pos rfl, hl, show C v = insert addr (B v) from if_pos rfl]; exact left
     · rw [if_neg hw, show C w = B w from if_neg hw, Bool.eq_not_of_ne hw, hr]; exact right
 
 variable {fuel : Nat}
@@ -362,7 +369,9 @@ theorem Tree.search (h : Tree tr S A cap e) (q : Key) (hp : p ∉ A) (hc : cap �
       rw [← (UScalar.eq_of_val_eq (by omega) : i = id)]; simp)
     refine join (.leaf hi) (x := (i, x)) (by simp) ?_
       (by intro y hy; rw [Set.mem_singleton_iff.mp hy]) hdiff hk hne g fresh hp
-    intro a ha b hb; rw [Set.mem_singleton_iff] at ha hb; rw [ha, hb]; simp
+    intro a ha b hb
+    rw [Set.mem_singleton_iff] at ha hb
+    rw [ha, hb]; simp
   | @fork S A cap e node B he get hb dist share here sub sep kids ih =>
     let v := q.bit node.bit.val
     obtain ⟨i, x, last, hx, hi, hr, recur⟩ :=
@@ -376,7 +385,8 @@ theorem Tree.search (h : Tree tr S A cap e) (q : Key) (hp : p ∉ A) (hc : cap �
     · rw [if_pos (by omega)] at hd
       refine ⟨p, e, hd, .inl ⟨rfl, rfl⟩, fun g fresh _ => ?_⟩; rw [if_pos rfl]
       have ne : e ≠ marker ||| _ := fun eq => by
-        have hlt : e.val < 2^31 := he; rw [eq, leaf_val g.small] at hlt; omega
+        have hlt : e.val < 2^31 := he
+        rw [eq, leaf_val g.small] at hlt; omega
       exact join (.fork he get hs dist share here sub sep kids) hx.1
         (fun a ha b hb j hj => share _ ha _ hb _ (by omega))
         (fun y hy => share y hy _ hx.1 k hs hdiff.1) hdiff hk ne g fresh hp

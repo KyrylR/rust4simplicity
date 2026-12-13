@@ -33,7 +33,8 @@ def optXY : core.option.Option Aff → Option Ge
 @[scoped step] theorem inv_spec (x : Limbs) : fe_invert x ⦃ fun z => limbsVal z = feInv (limbsVal x) ⦄ :=
   WP.exists_imp_spec (inv_refines fieldMod x P_MINUS_TWO (by decide +kernel))
 @[scoped step] theorem cube_spec (x : Limbs) : cube x ⦃ fun y => limbsVal y = Simplicity.Secp.cube (limbsVal x) ⦄ := by
-  unfold cube; step*; simp_all only [Simplicity.Secp.cube]
+  unfold cube; step*
+  simp_all only [Simplicity.Secp.cube]
 
 theorem seven_val : limbsVal SEVEN = 7 := by decide +kernel
 theorem inf_val : xyz INFINITY = gejInfinity := by decide +kernel
@@ -41,27 +42,34 @@ theorem halves_val : limbsVal double.THREE_HALVES = (secpP + 3) / 2 := by decide
 theorem spec_eq {α : Type} {f : RustM α} {x : α} (h : f ⦃ fun a => a = x ⦄) : f = ok x := let ⟨_, hf, rfl⟩ := WP.spec_imp_exists h; hf
 
 theorem on_curve_refines (a : Jacobian) : on_curve a = ok (gejIsOnCurve (xyz a)) := by
-  rcases a with ⟨⟨x, y⟩, z⟩; simp only [on_curve, equal_refines]; apply spec_eq; step*; simp only [*, xyz, xy, gejIsOnCurve, seven_val]
+  rcases a with ⟨⟨x, y⟩, z⟩
+  simp only [on_curve, equal_refines]; apply spec_eq
+  step*; simp only [*, xyz, xy, gejIsOnCurve, seven_val]
 
 @[scoped step] theorem negate_spec (p : Aff) : negate p ⦃ fun q => xy q = geNegate (xy p) ⦄ := by
-  rcases p with ⟨x, y⟩; unfold negate; step*; simp only [*, xy, geNegate]
+  rcases p with ⟨x, y⟩; unfold negate
+  step*; simp only [*, xy, geNegate]
 
 @[scoped step] theorem scale_spec (p : Aff) (c : Limbs) : scale_xy p c ⦃ fun q => xy q = scaleXY (xy p) (limbsVal c) ⦄ := by
-  rcases p with ⟨x, y⟩; unfold scale_xy; simp only [uncurry, equal_refines, one_val, bind_tc_ok, scaleXY]
+  rcases p with ⟨x, y⟩
+  unfold scale_xy; simp only [uncurry, equal_refines, one_val, bind_tc_ok, scaleXY]
   split <;> step*; simp only [*, xy, Simplicity.Secp.cube]
 
 @[scoped step] theorem double_spec (a : Jacobian) : double a ⦃ fun b => xyz b = gejDouble (xyz a) ⦄ := by
-  rcases a with ⟨⟨x, y⟩, z⟩; unfold double; simp only [uncurry, equal_refines, zero_val, bind_tc_ok, gejDouble, gejIsInfinity, xyz, xy]
+  rcases a with ⟨⟨x, y⟩, z⟩
+  unfold double; simp only [uncurry, equal_refines, zero_val, bind_tc_ok, gejDouble, gejIsInfinity, xyz, xy]
   split; · exact (WP.spec_ok _).mpr inf_val
   · step*; simp only [*, halves_val, and_self]
 
-@[scoped step] theorem normalize_spec (a : Jacobian) : jets.secp256k1_curve.normalize a ⦃ fun p => optXY p = gejNormalize (xyz a) ⦄ := by
+@[scoped step] theorem normalize_spec (a : Jacobian) :
+    jets.secp256k1_curve.normalize a ⦃ fun p => optXY p = gejNormalize (xyz a) ⦄ := by
   rcases a with ⟨p, z⟩; unfold jets.secp256k1_curve.normalize
   simp only [uncurry, equal_refines, zero_val, bind_tc_ok, gejNormalize, gejIsInfinity, xyz]
   split <;> step* <;> simp only [*, optXY]
 
 theorem decompress_spec (odd : Bool) (x : Limbs) : decompress odd x ⦃ fun p => optXY p = Simplicity.Secp.liftX odd (limbsVal x) ⦄ := by
-  unfold decompress; step as ⟨a, ha⟩; step as ⟨b, hb⟩; obtain ⟨o, ho, he⟩ := sqrt_refines b
+  unfold decompress; step as ⟨a, ha⟩
+  step as ⟨b, hb⟩; obtain ⟨o, ho, he⟩ := sqrt_refines b
   rw [ho, bind_tc_ok, Simplicity.Secp.liftX, rhs, ← ha, ← seven_val, ← hb, ← he]
   cases o with
   | none => exact (WP.spec_ok _).mpr rfl
@@ -85,7 +93,8 @@ theorem add_reduced {a b : Gej} (ha : Reduced a.1) (hb : Reduced b.1) : Reduced 
   simp only [addEx]
   split; · exact hb
   split; · exact ha
-  generalize scaleXY a.1 b.2 = p; generalize scaleXY b.1 a.2 = q; generalize feSub q.1 p.1 = h; generalize feSub p.2 q.2 = i
+  generalize scaleXY a.1 b.2 = p, scaleXY b.1 a.2 = q
+  generalize feSub q.1 p.1 = h, feSub p.2 q.2 = i
   split; · split <;> first | exact double_reduced a | exact ⟨secpP_prime.pos, secpP_prime.pos⟩
   · exact ⟨reduced_norm _, reduced_norm _⟩
 
@@ -105,13 +114,17 @@ theorem add_ex_spec (a b : Jacobian) (ha : Reduced (xy a.1)) (hb : Reduced (xy b
   obtain ⟨h, hh, eh⟩ := sub_field v u hv'.1 hu'.1; obtain ⟨i, hi, ei⟩ := sub_field s t hu'.2 hv'.2
   simp only [hu, hv, bind_tc_ok, uncurry, hh, hi, ← eu, ← ev]; simp only [xy, eh, ei]
   split
-  · split; · step*; exact j_post
+  · split
+    · step*; exact j_post
     · exact (WP.spec_ok _).mpr (Prod.ext zero_val inf_val)
-  · step as ⟨h2, e2⟩; step as ⟨h3, e3⟩; step as ⟨k, ek⟩; step as ⟨i2, ei2⟩; step as ⟨r, er⟩; step as ⟨l, el⟩
-    obtain ⟨x, hx, ex⟩ := sub_field i2 l (by rw [ei2]; exact reduced_norm _) (by rw [el]; exact reduced_norm _)
-    obtain ⟨d, hd, ed⟩ := sub_field x k (by rw [ex]; exact reduced_norm _) (by rw [ek]; exact reduced_norm _)
-    simp only [hx, hd, bind_tc_ok]; step as ⟨m, em⟩; step as ⟨n, en⟩
-    obtain ⟨y, hy, ey⟩ := sub_field m n (by rw [em]; exact reduced_norm _) (by rw [en]; exact reduced_norm _)
+  · step as ⟨h2, e2⟩; step as ⟨h3, e3⟩
+    step as ⟨k, ek⟩; step as ⟨i2, ei2⟩
+    step as ⟨r, er⟩; step as ⟨l, el⟩
+    obtain ⟨x, hx, ex⟩ := sub_field i2 l (ei2.symm ▸ reduced_norm _) (el.symm ▸ reduced_norm _)
+    obtain ⟨d, hd, ed⟩ := sub_field x k (ex.symm ▸ reduced_norm _) (ek.symm ▸ reduced_norm _)
+    simp only [hx, hd, bind_tc_ok]
+    step as ⟨m, em⟩; step as ⟨n, en⟩
+    obtain ⟨y, hy, ey⟩ := sub_field m n (em.symm ▸ reduced_norm _) (en.symm ▸ reduced_norm _)
     rw [hy, bind_tc_ok]; step*
 
 theorem mixed_spec (a : Jacobian) (p : Aff) (ha : Reduced (xy a.1)) (hp : Reduced (xy p)) :
@@ -123,8 +136,10 @@ theorem mixed_spec (a : Jacobian) (p : Aff) (ha : Reduced (xy a.1)) (hp : Reduce
 theorem equiv_refines (a b : Jacobian) (ha : Reduced (xy a.1)) (hb : Reduced (xy b.1)) :
     equiv a b = ok (gejEquiv (xyz a) (xyz b)) := by
   rcases a with ⟨p, z⟩; obtain ⟨q, hq, eq⟩ := WP.spec_imp_exists (negate_spec p)
-  obtain ⟨⟨k, ⟨_, _⟩⟩, he, hv⟩ := WP.spec_imp_exists (add_ex_spec (q, z) b (by change Reduced (xy q); rw [eq]; exact ha.neg) hb)
+  obtain ⟨⟨k, ⟨_, _⟩⟩, he, hv⟩ := WP.spec_imp_exists (add_ex_spec (q, z) b (eq.symm ▸ ha.neg) hb)
   simp only [equiv, uncurry, hq, he, bind_tc_ok, equal_refines, zero_val]
-  have h := congrArg (fun v : Nat × Gej => v.2.2) hv; simp only [xyz, eq] at h; rw [h]; rfl
+  have h := congrArg (fun v : Nat × Gej => v.2.2) hv
+  simp only [xyz, eq] at h
+  rw [h]; rfl
 
 end SimplicityCore.Verification.Jets.Secp

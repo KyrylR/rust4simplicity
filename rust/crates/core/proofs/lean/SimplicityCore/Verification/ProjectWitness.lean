@@ -33,13 +33,15 @@ private theorem bitmap {base : Std.U32} {stop : Std.U64} (platform : UScalarTy.U
     base.val ≤ (UScalar.cast .Usize (⟨stop.bv + z.bv⟩ : Std.U64)).val := by
   rw [cast64 platform]; change base.val ≤ (stop.bv + z.bv).toNat
   rw [BitVec.toNat_add, UScalar.bv_toNat, UScalar.bv_toNat, h, Nat.shiftRight_eq_div_pow]
-  have hv : v.val < 2^64 := v.hBounds; change base.val ≤ (stop.val + v.val / 2^5) % 2^64; omega
+  have hv : v.val < 2^64 := v.hBounds
+  change base.val ≤ (stop.val + v.val / 2^5) % 2^64; omega
 
 private theorem rows {base u : Std.U32} {old : Arena} (space : base.val + 2*old.length < 2^32)
     (h : (UScalar.cast .Usize u).val < old.length) :
     let a : Std.U32 := ⟨base.bv + (u.bv * (2#u32).bv)⟩
     base.val ≤ (UScalar.cast .Usize a).val ∧ base.val ≤ (UScalar.cast .Usize (⟨a.bv + (1#u32).bv⟩ : Std.U32)).val := by
-  rw [U32.cast_Usize_val_eq] at h; dsimp only; rw [U32.cast_Usize_val_eq, U32.cast_Usize_val_eq]
+  rw [U32.cast_Usize_val_eq] at h
+  dsimp only; rw [U32.cast_Usize_val_eq, U32.cast_Usize_val_eq]
   change base.val ≤ (base.bv + (u.bv * 2#32)).toNat ∧ base.val ≤ ((base.bv + (u.bv * 2#32)) + 1#32).toNat
   simp only [BitVec.toNat_add, BitVec.toNat_mul, UScalar.bv_toNat, BitVec.toNat_ofNat]; omega
 
@@ -47,7 +49,9 @@ private theorem clear (base : Std.U32) (stack : Stack) (left : Std.U64) (platfor
     prune.empty_shape_loop0 stack base left ⦃ fun s => Frame base.val stack s ⦄ := by
   unfold prune.empty_shape_loop0
   apply loop.spec_decr_nat (measure := fun (_, n) => n.val) (inv := fun (o, _) => Frame base.val stack o)
-  · rintro ⟨o, n⟩ p; unfold prune.empty_shape_loop0.body; dsimp only; wire_steps; subst_vars
+  · rintro ⟨o, n⟩ p
+    unfold prune.empty_shape_loop0.body; dsimp only
+    wire_steps; subst_vars
     refine ⟨Frame.set p ?_, by omega⟩
     rw [cast64 platform]; have h : (UScalar.cast .U64 base).val < n.val := by assumption
     rw [U32.cast_U64_val_eq] at h; omega
@@ -60,7 +64,9 @@ private theorem visit (old new : Arena) (stack : Stack) (base : Std.U32) (column
       r = .Ok () → Frame base.val stack s ⦄ := by
   unfold prune.empty_shape_loop1
   apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, n) => n.val) (inv := fun (o, _, _, _, _, _) => Frame base.val stack o)
-  · rintro ⟨o, d, u, v, r, n⟩ p; unfold prune.empty_shape_loop1.body; dsimp only; wire_steps
+  · rintro ⟨o, d, u, v, r, n⟩ p
+    unfold prune.empty_shape_loop1.body; dsimp only
+    wire_steps
     all_goals
       have pr := rows (base := base) (u := u) space (by assumption)
       try have pm := bitmap platform limit bound _ _ (by assumption)
@@ -77,10 +83,11 @@ theorem empty_frame {old new : Arena} {start target base : Std.U32} (platform : 
   split at run; · cases run
   split at run; · cases run
   obtain ⟨⟨d, l⟩, _, run⟩ := bind_success run; obtain ⟨u, ec, run⟩ := bind_success run
-  obtain ⟨w, ec', hc⟩ := WP.spec_imp_exists (clear base s l platform); rw [ec, ok.injEq] at ec'; subst w
+  obtain ⟨w, ec', hc⟩ := WP.spec_imp_exists (clear base s l platform)
+  rw [ec, ok.injEq] at ec'; subst w
   let x := UScalar.cast .U64 (u32 (start.val+1)); let z : Std.U64 := ⟨(UScalar.cast .U64 base).bv + ((2#u64).bv*x.bv)⟩
   have lim : base.val ≤ z.val ∧ z.val < 2^34 := by
-    have h : x.val < 2^32 := by unfold x; rw [U32.cast_U64_val_eq]; exact UScalar.hBounds _
+    have h : x.val < 2^32 := (U32.cast_U64_val_eq _).trans_lt (UScalar.hBounds _)
     have hb : base.val < 2^32 := base.hBounds
     change base.val ≤ ((UScalar.cast .U64 base).bv + (2#64*x.bv)).toNat ∧ ((UScalar.cast .U64 base).bv + (2#64*x.bv)).toNat < 2^34
     simp only [BitVec.toNat_add, BitVec.toNat_mul, UScalar.bv_toNat, U32.cast_U64_val_eq]
@@ -89,7 +96,8 @@ theorem empty_frame {old new : Arena} {start target base : Std.U32} (platform : 
     Frame base.val s t from this _ _ run
   intro cols fuel hv
   obtain ⟨w, er, h⟩ := WP.spec_imp_exists (visit old new u base cols z d start target prune.NONE fuel platform space lim.1 lim.2)
-  rw [hv, ok.injEq] at er; subst w; exact fun i hi => (hc i hi).trans (h rfl i hi)
+  rw [hv, ok.injEq] at er; subst w
+  exact fun i hi => (hc i hi).trans (h rfl i hi)
 end
 
 /-! ### Value projection and bit streams -/
@@ -126,10 +134,10 @@ structure Row (arr : Arena) (a : Std.U32) (A : Ty) (t : types.TyEntry) (tag : St
 
 inductive Layout (arr : Arena) : Std.U32 → Ty → Prop where
   | unit : Row arr a .unit t types.TY_UNIT → Layout arr a .unit
-  | prod : Row arr a (.prod A B) t types.TY_PROD → t.left.val < a.val → t.right.val < a.val → Layout arr t.left A → Layout arr t.right B →
-    Layout arr a (.prod A B)
-  | sum : Row arr a (.sum A B) t types.TY_SUM → t.left.val < a.val → t.right.val < a.val → Layout arr t.left A → Layout arr t.right B →
-    Layout arr a (.sum A B)
+  | prod : Row arr a (.prod A B) t types.TY_PROD → t.left.val < a.val → t.right.val < a.val →
+    Layout arr t.left A → Layout arr t.right B → Layout arr a (.prod A B)
+  | sum : Row arr a (.sum A B) t types.TY_SUM → t.left.val < a.val → t.right.val < a.val →
+    Layout arr t.left A → Layout arr t.right B → Layout arr a (.sum A B)
 
 theorem layout {arr : Arena} {len : Nat} {τ : Fin len → Ty} {ms} (wf : WfTyArena arr ms len τ) {a : Std.U32} (ha : a.val < len) :
     Layout arr a (τ ⟨a.val, ha⟩) := by
@@ -146,8 +154,10 @@ variable {old new : Arena} {a b : Std.U32} {A B C D : Ty} {s t : Stack} {k : Nat
 
 inductive Pending (old new : Arena) (s : Stack) : Nat → List (Ty × Ty) → Prop where
   | nil : Pending old new s 0 []
-  | push {k : Nat} {ts : List (Ty × Ty)} {a b : Std.U32} {A B : Ty} : Pending old new s k ts → s.val[k]? = some a → s.val[k+1]? = some b →
-      Layout old a A → Layout new b B → Narrows A B → k + 2*a.val ≤ 2*old.length → Pending old new s (k+2) ((A, B)::ts)
+  | push {k : Nat} {ts : List (Ty × Ty)} {a b : Std.U32} {A B : Ty} :
+      Pending old new s k ts → s.val[k]? = some a → s.val[k+1]? = some b →
+      Layout old a A → Layout new b B → Narrows A B → k + 2*a.val ≤ 2*old.length →
+      Pending old new s (k+2) ((A, B)::ts)
 
 theorem Pending.frame (p : Pending old new s k ts) (g : Frame k s t) : Pending old new t k ts := by
   induction p with
@@ -192,7 +202,9 @@ theorem ResultOf.tag {us} {x : Bool} {bs : List Bool} (f : ∀ {xs ys}, Values t
     (hx : Reads d p [x]) (he : Writes out q bs e) (h : ResultOf d (p+1) e (q+bs.length) ts r w out') :
     ResultOf d p out q us r w out' := by
   obtain ⟨u, v, g, hu, hv, hr, hw⟩ := h
-  exact ⟨_, _, f g, hx.append hu, he.append hv, by rw [hr, List.length_cons]; congr 1; omega, by rw [hw, List.length_append, Nat.add_assoc]⟩
+  exact ⟨_, _, f g, hx.append hu, he.append hv,
+    by rw [hr, List.length_cons, Nat.add_comm u.length 1, ← Nat.add_assoc],
+    by rw [hw, List.length_append, Nat.add_assoc]⟩
 
 private theorem exhausted (platform : UScalarTy.Usize.numBits = 64) (h : Room d p 0) (hr : ¬ Room d p 1)
     (h₁ : ¬ UScalar.cast .Usize (⟨(u64 p).bv.ushiftRight (3#u32).val⟩ : Std.U64) ≥ Slice.len d)
@@ -201,15 +213,17 @@ private theorem exhausted (platform : UScalarTy.Usize.numBits = 64) (h : Room d 
   have hx : (⟨(u64 p).bv.ushiftRight (3#u32).val⟩ : Std.U64).val = p / 8 := by
     change ((u64 p).bv >>> 3).toNat = _; rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, UScalar.bv_toNat, hp]
   rw [ge_iff_le, UScalar.le_equiv, Slice.len_val, UScalar.cast_val_eq, hx, platform] at h₁
-  apply h₃; apply UScalar.eq_of_val_eq; change (u64 p).val = 18446744073709551615; omega
+  apply h₃; apply UScalar.eq_of_val_eq
+  change (u64 p).val = 18446744073709551615; omega
 
 theorem read_one (platform : UScalarTy.Usize.numBits = 64) (h : Room d p 0) :
     (∃ b, Reads d p [b] ∧ codec.BitReader.read (reader p) d 1#u32 = ok (.Ok (u32 b.toNat), reader (p+1))) ∨
     ∃ e r, codec.BitReader.read (reader p) d 1#u32 = ok (.Err e, r) := by
   by_cases hr : Room d p 1
   · left; let b := SimplicityCore.Verification.Jets.bitAt d p
-    have r : Reads d p [b] := ⟨hr, fun j hj => by obtain rfl : j = 0 := (by simp at hj; omega); rfl⟩
-    refine ⟨b, r, ?_⟩; generalize b = x at r ⊢; cases x <;> exact read_field (n := 1) (by decide) (by decide) r
+    have r : Reads d p [b] := ⟨hr, fun j hj => by obtain rfl : j = 0 := Nat.lt_one_iff.mp hj; rfl⟩
+    refine ⟨b, r, ?_⟩
+    generalize b = x at r ⊢; cases x <;> exact read_field (n := 1) (by decide) (by decide) r
   right
   simp only [codec.BitReader.read, reader, bind_tc_ok, if_neg (show ¬ (1#u32 > 32#u32) by decide), codec.BitReader.read_loop]
   rw [loop.eq_1]
@@ -239,10 +253,12 @@ end
 variable {old new : Arena} {a b : Std.U32} {A B C D : Ty} {k p q : Nat}
   {ts : List (Ty × Ty)} {s s' : Stack} {d out out' : Bytes} {r : codec.BitReader} {w : codec.BitWriter} {steps : Std.U64}
 
+private theorem in_bounds {x : Std.U32} (h : x.val < old.length) : ¬ UScalar.cast .Usize x ≥ Slice.len old :=
+  Nat.not_le_of_lt ((U32.cast_Usize_val_eq _).trans_lt h)
+
 private theorem fetch {t : types.TyEntry} {tag : Std.U32} (h : Row old a A t tag) :
-    ¬ UScalar.cast .Usize a ≥ Slice.len old ∧ Slice.index_usize old (UScalar.cast .Usize a) = ok t := by
-  rw [ge_iff_le, UScalar.le_equiv, Slice.len_val, U32.cast_Usize_val_eq, slice_index_eq old (U32.cast_Usize_val_eq a) h.inside, h.get]
-  exact ⟨not_le.mpr h.inside, rfl⟩
+    ¬ UScalar.cast .Usize a ≥ Slice.len old ∧ Slice.index_usize old (UScalar.cast .Usize a) = ok t :=
+  ⟨in_bounds h.inside, by rw [slice_index_eq old (U32.cast_Usize_val_eq a) h.inside, h.get]⟩
 
 private theorem Layout.info (h : Layout old a A) : ∃ t tag, Row old a A t tag := by
   cases h with | unit h | prod h _ _ _ _ | sum h _ _ _ _ => exact ⟨_, _, h⟩
@@ -274,15 +290,20 @@ private theorem zero (platform : UScalarTy.Usize.numBits = 64) (space : 4*old.le
   simp only [prune.project_loop.body.eq_def old new d false (reader p) (writer q) out s steps (u32 k) a b,
     lt, es, bind_tc_ok, lift, slice_len_ok, cx, cy, ex, ey, hx, ↓reduceIte] at run
   apply ResultOf.map (ts := ts) (f := Values.cons (n.empty z))
-  by_cases hy : y.bit_width != 0#u32; · simp only [hy, ↓reduceIte, ite_self] at run; cases run
+  by_cases hy : y.bit_width != 0#u32
+  · simp only [hy, ↓reduceIte, ite_self] at run; cases run
   simp only [hy, Bool.false_eq_true, ↓reduceIte] at run
   by_cases unit : y.tag = types.TY_UNIT
   case' pos => rw [if_pos unit] at run
   case' neg =>
-    rw [if_neg unit] at run; by_cases ne : x.tag != y.tag; · rw [if_pos ne] at run; cases run
+    rw [if_neg unit] at run
+    by_cases ne : x.tag != y.tag
+    · rw [if_pos ne] at run; cases run
     obtain ⟨⟨res, t⟩, he, _⟩ := WP.spec_imp_exists (SimplicityCore.Verification.Prune.empty_shape_total old a new b s (u32 k))
-    rw [if_neg ne, he, bind_tc_ok] at run; cases res; case Err => cases run
-    have fr := empty_frame platform (by rw [val32 sk]; omega) he; rw [val32 sk] at fr; replace hp := hp.frame fr
+    rw [if_neg ne, he, bind_tc_ok] at run
+    cases res; case Err => cases run
+    have fr := empty_frame platform (by rw [val32 sk]; omega) he
+    rw [val32 sk] at fr; replace hp := hp.frame fr
   all_goals
     cases hp with
     | nil =>
@@ -292,7 +313,8 @@ private theorem zero (platform : UScalarTy.Usize.numBits = 64) (space : 4*old.le
     | @push j us u v X Y rest hu hv l r' m h =>
       obtain ⟨cu, eu⟩ := pop hu (by omega); obtain ⟨cv, ev⟩ := pop hv (by omega)
       have sub : core.num.U32.wrapping_sub (u32 (j+2)) 2#u32 = ok (u32 j) := by
-        rw [sub32 (by rw [val32 sk]; change 2 ≤ j+2; omega), val32 sk]; rfl
+        rw [sub32 (by rw [val32 sk]; exact Nat.le_add_left 2 j), val32 sk]
+        rfl
       simp only [ne_of_gt (positive32 sk), ↓reduceIte, sub, inc32,
           val32 (n := j) (by omega), bind_tc_ok, Std.uncurry, cu, cv, eu, ev] at run
       exact ih l r' m h rest hr hw run
@@ -303,7 +325,7 @@ private theorem push {i j : Std.Usize} (hi : i.val = k) (hj : j.val = k+1) (room
   .push (hp.frame (Frame.set (Frame.set (fun _ _ => rfl) hi.ge) (by omega)))
     (by rw [Slice.set_val_eq, List.getElem?_set_ne (show j.val ≠ k by
         omega), Slice.set_val_eq, hi, List.getElem?_set_self (show k < s.length by omega)])
-    (by rw [Slice.set_val_eq, hj, List.getElem?_set_self (by change k+1 < (s.set i a).length; rw [Slice.set_length]; omega)]) l r n h
+    (by rw [Slice.set_val_eq, hj]; exact List.getElem?_set_self ((hj ▸ room).trans_eq (Slice.set_length ..).symm)) l r n h
 
 private theorem run_loop (platform : UScalarTy.Usize.numBits = 64) (space : 4*old.length < 2^32) (steps : Std.U64) :
     Good old new d steps := by
@@ -315,14 +337,16 @@ private theorem run_loop (platform : UScalarTy.Usize.numBits = 64) (space : 4*ol
       rw [prune.project_loop, loop.eq_1] at run
       simp only [prune.project_loop.body.eq_def old new d false (reader p) (writer q) out s steps (u32 k) a b, lt, ↓reduceIte] at run
       cases run
-    obtain ⟨next, es, vs, _⟩ := WP.spec_imp_exists (UScalar.sub_bv_spec (x := steps) (y := 1#u64) lt); change next.val = steps.val - 1 at vs
+    obtain ⟨next, es, vs, _⟩ := WP.spec_imp_exists (UScalar.sub_bv_spec (x := steps) (y := 1#u64) lt)
+    change next.val = steps.val - 1 at vs
     have ih : Good old new d next := ih next (show next.val < steps.val by change 0 < steps.val at lt; omega)
     by_cases z : A.bitSize = 0; · exact zero platform space next ih lt es la lb n z hk hp hr hw run
     rw [prune.project_loop, loop.eq_1] at run; cases n <;> cases la <;> cases lb
     case erase.unit.unit => exact (z rfl).elim
     case' erase.prod.unit | erase.sum.unit =>
       rename_i A B x l r₀ row hl hr₀ y dst
-      have l' := Layout.unit dst; have r' := Layout.unit dst; have nl : Narrows A .unit := .erase; have nr : Narrows B .unit := .erase
+      have l' := Layout.unit dst; have r' := Layout.unit dst
+      have nl : Narrows A .unit := .erase; have nr : Narrows B .unit := .erase
     case' prod.prod.prod | sum.sum.sum => rename_i A C B D nl nr x hl hr₀ l r₀ row y _ _ l' r' dst
     all_goals
       obtain ⟨cx, ex⟩ := fetch row; obtain ⟨cy, ey⟩ := fetch dst
@@ -336,8 +360,10 @@ private theorem run_loop (platform : UScalarTy.Usize.numBits = 64) (space : 4*ol
       simp only [Ne.symm ty_unit_ne_prod, bne_self_eq_false, Bool.false_eq_true, show ¬ x.left ≥ a from Nat.not_le_of_lt hl,
         show ¬ x.right ≥ a from Nat.not_le_of_lt hr₀, ↓reduceIte, add32, v₀, bind_tc_ok,
         show (1#u32).val = 1 from rfl, show (2#u32).val = 2 from rfl] at run
-      by_cases full : i ≥ Slice.len s; · rw [if_pos full] at run; cases run
-      by_cases full' : j ≥ Slice.len s; · rw [if_neg full, if_pos full'] at run; cases run
+      by_cases full : i ≥ Slice.len s
+      · rw [if_pos full] at run; cases run
+      by_cases full' : j ≥ Slice.len s
+      · rw [if_neg full, if_pos full'] at run; cases run
       have sj : j.val < s.length := Nat.lt_of_not_ge full'; have si : i.val < s.length := Nat.lt_of_not_ge full
       rw [if_neg full, if_neg full', slice_update_ok s i _ si, bind_tc_ok,
           slice_update_ok _ j _ (by rw [Slice.set_length]; exact sj), bind_tc_ok] at run
@@ -345,12 +371,11 @@ private theorem run_loop (platform : UScalarTy.Usize.numBits = 64) (space : 4*ol
       exact ih l l' nl (by omega) (push vi vj sj hp r₀ r' nr (by omega)) hr hw run
     all_goals
       rcases read_one platform hr with ⟨bit, hi, read⟩ | ⟨err, f, fail⟩
-      case inr => simp only [Ne.symm ty_unit_ne_sum, ty_sum_ne_prod, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte, fail, bind_tc_ok,
-          Std.uncurry] at run; cases run
+      case inr =>
+        simp only [Ne.symm ty_unit_ne_sum, ty_sum_ne_prod, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte,
+          fail, bind_tc_ok, Std.uncurry] at run; cases run
       have rr : Room d (p+1) 0 := hi.room
-      have dl : ¬ UScalar.cast .Usize x.left ≥ Slice.len old := Nat.not_le_of_lt ((U32.cast_Usize_val_eq _).trans_lt (hl.trans row.inside))
-      have dr : ¬ UScalar.cast .Usize x.right ≥ Slice.len old :=
-        Nat.not_le_of_lt ((U32.cast_Usize_val_eq _).trans_lt (hr₀.trans row.inside))
+      have dl := in_bounds (hl.trans row.inside); have dr := in_bounds (hr₀.trans row.inside)
       simp only [Ne.symm ty_unit_ne_sum, ty_sum_ne_prod, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte, read, bind_tc_ok,
           Std.uncurry] at run
     case' sum.sum.sum.inl =>
@@ -360,7 +385,8 @@ private theorem run_loop (platform : UScalarTy.Usize.numBits = 64) (space : 4*ol
           show ¬ x.right ≥ a from Nat.not_le_of_lt hr₀, dl, dr, fail, Std.uncurry] at run <;> cases run
       have ww : Room e (q+1) 0 := he.reads.room; apply ResultOf.tag (Values.sum bit) hi he
     case' erase.sum.unit.inl =>
-      apply ResultOf.tag (Values.eraseSum bit) hi (Writes.nil hw); have ew := hw; have ww := hw
+      apply ResultOf.tag (Values.eraseSum bit) hi (Writes.nil hw)
+      have ew := hw; have ww := hw
     all_goals
       cases bit <;> simp +decide only [↓reduceIte, bind_tc_ok, show ¬ x.left ≥ a from Nat.not_le_of_lt hl,
         show ¬ x.right ≥ a from Nat.not_le_of_lt hr₀, dl, dr, ew, Std.uncurry] at run
@@ -376,11 +402,15 @@ theorem project_witness_value_into_refines {m n : Nat} {τ : Fin m → Ty} {υ :
     (run : prune.project_witness_value_into old a new b (reader p) d (writer q) out s = ok (.Ok (), r, w, out', s')) :
     ∃ xs ys, ProjectValue (τ ⟨_, ha⟩) (υ ⟨_, hb⟩) xs ys ∧ Reads d p xs ∧
       Writes out q ys out' ∧ r = reader (p+xs.length) ∧ w = writer (q+ys.length) := by
-  have la := layout src ha; obtain ⟨x, _, row⟩ := Layout.info la; obtain ⟨cx, ex⟩ := fetch row
+  have la := layout src ha; obtain ⟨x, _, row⟩ := Layout.info la
+  obtain ⟨cx, ex⟩ := fetch row
   simp only [prune.project_witness_value_into, prune.project, lift, slice_len_ok, cx, ↓reduceIte, ex, bind_tc_ok, u64_wrap_add,
       u64_wrap_mul] at run
   split at run; · cases run
   obtain ⟨_, _, v, e⟩ := run_loop platform space _ la (layout dst hb) shape (k := 0) (by have := row.inside; omega) .nil hr hw run
-  cases v with | cons g t => cases t; simp only [List.append_nil] at e; exact ⟨_, _, g, e⟩
+  cases v with
+  | cons g t =>
+    cases t; simp only [List.append_nil] at e
+    exact ⟨_, _, g, e⟩
 
 end SimplicityCore.Verification.Projection

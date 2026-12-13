@@ -45,14 +45,21 @@ macro "wire_loop " n:ident xs:ident* " => " fn:ident bd:ident " | " m:term : com
   `(@[step] theorem $n $xs* : $fn $xs* ⦃ fun _ => True ⦄ := by
     unfold $fn
     apply loop.spec_decr_nat (measure := $m) (inv := fun _ => True)
-    · intro _ _; (try casesm* Prod _ _); (try dsimp only); unfold $bd; wire_steps
+    · intro _ _
+      try casesm* Prod _ _
+      try dsimp only
+      unfold $bd; wire_steps
     · trivial)
 
 macro "wire_loop " n:ident xs:ident* " => " fn:ident bd:ident " | " m:term " then " t:tactic : command =>
   `(@[step] theorem $n $xs* : $fn $xs* ⦃ fun _ => True ⦄ := by
     unfold $fn
     apply loop.spec_decr_nat (measure := $m) (inv := fun _ => True)
-    · intro _ _; (try casesm* Prod _ _); (try dsimp only); unfold $bd; wire_steps; $t
+    · intro _ _
+      try casesm* Prod _ _
+      try dsimp only
+      unfold $bd; wire_steps
+      $t
     · trivial)
 
 /-- Declare a `@[step]` totality lemma for a definitional `Clone::clone` implementation. -/
@@ -141,7 +148,8 @@ wire_total decode_wire_dag_total a b c d e f => codec.decode_wire_dag
 wire_loop copy_span_loop_total a b c d e => codec.copy_span_loop codec.copy_span_loop.body | (fun (_, _, n, _) => n.val)
 wire_total copy_span_total a b c d e => codec.copy_span
 wire_total encode_record_total a b c d e f g h => codec.encode_record
-wire_loop encode_profile_loop_total a b c d e f g h i => codec.encode_profile_loop codec.encode_profile_loop.body | (fun (_, _, n) => n.val)
+wire_loop encode_profile_loop_total a b c d e f g h i =>
+  codec.encode_profile_loop codec.encode_profile_loop.body | (fun (_, _, n) => n.val)
 wire_total encode_profile_total a b c d e f g => codec.encode_profile
 wire_total encode_wire_dag_total a b c d e f g => codec.encode_wire_dag
 wire_loop word_cmr_loop0_loop0_total a b c d => codec.word_cmr_loop0_loop0 codec.word_cmr_loop0_loop0.body | (fun (_, _, n) => n.val)

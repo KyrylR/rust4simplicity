@@ -5,7 +5,8 @@ import SimplicityCore.Verification.InferIntern
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
 open RustM ControlFlow
-open SimplicityCore.Verification.Common SimplicityCore.Verification.Jets SimplicityCore.Verification.Codec SimplicityCore.Verification.Types
+open SimplicityCore.Verification.Common SimplicityCore.Verification.Jets
+open SimplicityCore.Verification.Codec SimplicityCore.Verification.Types
 open simplicity_core
 
 namespace SimplicityCore.Verification.Infer
@@ -14,6 +15,15 @@ set_option maxHeartbeats 4000000
 set_option maxRecDepth 4096
 
 /-! ### Type arena preservation through the solver -/
+
+local macro "inv_loop " fn:ident bd:ident " | " m:term " keep " p:term " init " init:term " with " tac:tactic : tactic =>
+  `(tactic|
+    (unfold $fn
+     apply loop.spec_decr_nat (measure := $m) (inv := $p)
+     · intro _ hinv; repeat' casesm Prod _ _
+       unfold $bd; dsimp only at hinv ⊢
+       (try cases hinv); $tac
+     · exact $init))
 
 section
 open Patricia
@@ -29,11 +39,8 @@ attribute [local step] intern_preserves
 @[local step] theorem freeze_loop_preserves (h : HasTypes tys tmrs len) (start sp steps : Std.U32) :
     infer.freeze_loop vars work tys tmrs len tree root start sp steps ⦃ fun (_, _, _, ys, ms, l, _, _) =>
       HasTypes ys ms l ∧ ys.length = tys.length ⦄ := by
-  unfold infer.freeze_loop
-  apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, _, _, _, n) => n.val)
-    (inv := fun (_, _, ys, ms, l, _, _, _, _) => HasTypes ys ms l ∧ ys.length = tys.length)
-  · rintro ⟨_, _, _, _, _, _, _, _, _⟩ ⟨hw, hcap⟩; unfold infer.freeze_loop.body; dsimp only at hw hcap ⊢; wire_steps
-  · exact ⟨h, rfl⟩
+  inv_loop infer.freeze_loop infer.freeze_loop.body | (fun (_, _, _, _, _, _, _, _, n) => n.val)
+    keep (fun (_, _, ys, ms, l, _, _, _, _) => HasTypes ys ms l ∧ ys.length = tys.length) init ⟨h, rfl⟩ with wire_steps
 
 @[local step] theorem freeze_preserves (h : HasTypes tys tmrs len) (start : Std.U32) :
     infer.freeze vars work tys tmrs len tree root start ⦃ fun (_, _, _, ys, ms, l, _, _) =>
@@ -43,11 +50,8 @@ attribute [local step] intern_preserves
 @[local step] theorem endpoints_preserve (h : HasTypes tys tmrs len) (endpoints rest : Std.U32) :
     infer.infer_types_for_loop1 vars work tree tys tmrs len root endpoints rest ⦃ fun (_, _, _, ys, ms, _, l) =>
       HasTypes ys ms l ∧ ys.length = tys.length ⦄ := by
-  unfold infer.infer_types_for_loop1
-  apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, _, _, n) => n.val) (inv := fun (_, _, _, ys, ms, l, _, _) => HasTypes ys ms l ∧
-      ys.length = tys.length)
-  · rintro ⟨_, _, _, _, _, _, _, _⟩ ⟨hw, hcap⟩; unfold infer.infer_types_for_loop1.body; dsimp only at hw hcap ⊢; wire_steps
-  · exact ⟨h, rfl⟩
+  inv_loop infer.infer_types_for_loop1 infer.infer_types_for_loop1.body | (fun (_, _, _, _, _, _, _, n) => n.val)
+    keep (fun (_, _, _, ys, ms, l, _, _) => HasTypes ys ms l ∧ ys.length = tys.length) init ⟨h, rfl⟩ with wire_steps
 
 theorem infer_types_refines (profile : codec.Profile) (wire : Slice codec.WireNode) (count : Std.U32) :
     infer.infer_types_for profile wire count vars work tree tys tmrs
@@ -55,7 +59,11 @@ theorem infer_types_refines (profile : codec.Profile) (wire : Slice codec.WireNo
   obtain ⟨res, ys, ms, l, he, hy, _, h⟩ := ty_push_unit_refines _ _ _ _
     (⟨Nat.zero_le _, Nat.zero_le _, fun i => (Nat.not_lt_zero _ i.isLt).elim⟩ : WfTyArena tys tmrs (0#usize).val (fun _ => .unit))
   unfold infer.infer_types_for; simp only [he, bind_tc_ok, Std.uncurry]
-  cases res with | Err _ => wire_steps | Ok _ => obtain ⟨_, _, _, _, _, _, hw⟩ := h; have ht : HasTypes ys ms l := ⟨_, hw⟩; wire_steps
+  cases res with
+  | Err _ => wire_steps
+  | Ok _ =>
+    obtain ⟨_, _, _, _, _, _, hw⟩ := h
+    have ht : HasTypes ys ms l := ⟨_, hw⟩; wire_steps
 end
 
 /-! ### Variable kind closure -/
@@ -72,12 +80,15 @@ variable {vs : Slice infer.Var} {ws : Slice Std.U32} {wire : Slice codec.WireNod
   simp only [infer.get, lift, bind_tc_ok, slice_len_ok]; split
   · rename_i hi; rw [UScalar.lt_equiv, Slice.len_val] at hi
     rw [slice_index_eq vs (show (UScalar.cast .Usize i).val = _ from rfl) hi, WP.spec_ok]; exact h _ hi
-  · rw [WP.spec_ok]; unfold infer.EMPTY_VAR infer.FREE; decide
+  · rw [WP.spec_ok]
+    unfold infer.EMPTY_VAR infer.FREE; decide
 
 @[local step] theorem set_kind (h : Kinds vs) (i : Std.U32) (v : infer.Var) (hv : v.kind.val ≤ 3) : infer.set vs i v ⦃ Kinds ⦄ := by
   simp only [infer.set, lift, bind_tc_ok, slice_len_ok]; split
-  · rename_i hi; rw [UScalar.lt_equiv, Slice.len_val] at hi; rw [slice_update_ok vs _ v hi, WP.spec_ok]
-    intro j hj; rw [Slice.set_length] at hj; simp only [Slice.set_val_eq, List.getElem_set]; split <;> first | exact hv | exact h j hj
+  · rename_i hi; rw [UScalar.lt_equiv, Slice.len_val] at hi
+    rw [slice_update_ok vs _ v hi, WP.spec_ok]
+    intro j hj; rw [Slice.set_length] at hj
+    simp only [Slice.set_val_eq, List.getElem_set]; split <;> first | exact hv | exact h j hj
   · exact (WP.spec_ok _).mpr h
 
 macro "kind_steps" : tactic => `(tactic| (wire_steps <;> first | assumption | (simp only [global_simps, infer.EMPTY_VAR] <;> decide)))
@@ -86,9 +97,7 @@ macro "kind_steps" : tactic => `(tactic| (wire_steps <;> first | assumption | (s
   unfold infer.init; kind_steps
 
 @[local step] theorem find_loop_kind (h : Kinds vs) (x levels : Std.U32) : infer.find_loop vs x levels ⦃ fun p => Kinds p.2 ⦄ := by
-  unfold infer.find_loop; apply loop.spec_decr_nat (measure := fun (_, _, n) => n.val) (inv := fun p => Kinds p.1)
-  · rintro ⟨_, _, _⟩ hv; unfold infer.find_loop.body; dsimp only at hv ⊢; kind_steps
-  · exact h
+  inv_loop infer.find_loop infer.find_loop.body | (fun (_, _, n) => n.val) keep (fun p => Kinds p.1) init h with kind_steps
 
 @[local step] theorem find_kind (h : Kinds vs) (x : Std.U32) : infer.find vs x ⦃ fun p => Kinds p.2 ⦄ := find_loop_kind h x _
 @[local step] theorem alias_kind (h : Kinds vs) (i p : Std.U32) : infer.alias vs i p ⦃ Kinds ⦄ := by unfold infer.alias; kind_steps
@@ -97,9 +106,7 @@ macro "kind_steps" : tactic => `(tactic| (wire_steps <;> first | assumption | (s
 
 local macro "seed_kinds " nm:ident " => " fn:ident bd:ident : command =>
   `(@[local step] private theorem $nm {xs : Slice infer.Var} (h : Kinds xs) (n : Std.U32) : $fn xs n ⦃ Kinds ⦄ := by
-    unfold $fn; apply loop.spec_decr_nat (measure := fun (_, k) => k.val) (inv := fun p => Kinds p.1)
-    · rintro ⟨_, _⟩ hv; unfold $bd; dsimp only at hv ⊢; kind_steps
-    · exact h)
+    inv_loop $fn $bd | (fun (_, k) => k.val) keep (fun p => Kinds p.1) init h with kind_steps)
 
 seed_kinds seed0_kind => infer.seed_loop0 infer.seed_loop0.body
 seed_kinds seed1_kind => infer.seed_loop1 infer.seed_loop1.body
@@ -120,7 +127,8 @@ seed_kinds seed2_kind => infer.seed_loop2 infer.seed_loop2.body
     infer.equation_loop vs ws x y k b steps sp ⦃ fun p => Kinds p.2.1 ⦄ := by
   unfold infer.equation_loop
   apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, n, _) => n.val) (inv := fun (vs, _, _, _, k, _, _) => Kinds vs ∧ k.val ≤ 3)
-  · rintro ⟨_, _, _, _, _, _, _⟩ ⟨hv, hh⟩; unfold infer.equation_loop.body; dsimp only at hv hh ⊢
+  · rintro ⟨_, _, _, _, _, _, _⟩ ⟨hv, hh⟩
+    unfold infer.equation_loop.body; dsimp only at hv hh ⊢
     wire_steps; all_goals try casesm core.option.Option _ <;> wire_steps
     all_goals exact ⟨by assumption, by unfold infer.FREE; decide, by omega⟩
   · exact ⟨h, hk⟩
@@ -131,7 +139,8 @@ seed_kinds seed2_kind => infer.seed_loop2 infer.seed_loop2.body
 
 @[local step] private theorem bind_shape_kind (h : Kinds vs) (dst tmp : Std.U32) (shape : Std.U16) :
     infer.bind_shape vs dst tmp shape ⦃ Kinds ⦄ := by
-  rcases shape with ⟨_⟩; unfold infer.bind_shape; kind_steps
+  rcases shape with ⟨_⟩
+  unfold infer.bind_shape; kind_steps
 
 @[local step] private theorem constrain_kind (profile : codec.Profile) (h : Kinds vs) (i : Std.U32) (n : codec.WireNode) :
     infer.constrain profile vs ws wire i n ⦃ fun p => Kinds p.2.1 ⦄ := by
@@ -139,10 +148,8 @@ seed_kinds seed2_kind => infer.seed_loop2 infer.seed_loop2.body
 
 @[local step] theorem constraints_kind (profile : codec.Profile) (h : Kinds vs) (count left : Std.U32) :
     infer.infer_types_for_loop0 profile wire count vs ws left ⦃ fun p => Kinds p.1 ⦄ := by
-  unfold infer.infer_types_for_loop0
-  apply loop.spec_decr_nat (measure := fun (_, _, n) => n.val) (inv := fun p => Kinds p.1)
-  · rintro ⟨_, _, _⟩ hv; unfold infer.infer_types_for_loop0.body; dsimp only at hv ⊢; kind_steps
-  · exact h
+  inv_loop infer.infer_types_for_loop0 infer.infer_types_for_loop0.body | (fun (_, _, n) => n.val)
+    keep (fun p => Kinds p.1) init h with kind_steps
 
 open Patricia
 variable {tys : Slice types.TyEntry} {tmrs : Slice Digest} {len : Std.Usize}
@@ -160,7 +167,10 @@ variable {tys : Slice types.TyEntry} {tmrs : Slice Digest} {len : Std.Usize}
     · exact .inl (UScalar.eq_of_val_eq h1)
     · exact .inr (UScalar.eq_of_val_eq h2)
   obtain ⟨⟨res, _, _, _, _, _⟩, he, _⟩ := WP.spec_imp_exists (intern_total tys tmrs len tree root k a b)
-  rw [he, WP.spec_ok]; cases res with | Err _ => trivial | Ok _ => exact intern_canonical h hb he
+  rw [he, WP.spec_ok]
+  cases res with
+  | Err _ => trivial
+  | Ok _ => exact intern_canonical h hb he
 
 @[local step] private theorem visit_canon (hv : Kinds vars) (h : Canon tys tmrs len tree root) (x : Std.U32) :
     infer.visit vars tys tmrs len tree root x
@@ -170,11 +180,8 @@ variable {tys : Slice types.TyEntry} {tmrs : Slice Digest} {len : Std.Usize}
 @[local step] private theorem freeze_loop_canon (hv : Kinds vars) (h : Canon tys tmrs len tree root) (start sp steps : Std.U32) :
     infer.freeze_loop vars work tys tmrs len tree root start sp steps
       ⦃ fun (res, vs, _, ys, ms, l, tr, rt) => match res with | .Ok _ => Kinds vs ∧ Canon ys ms l tr rt | .Err _ => True ⦄ := by
-  unfold infer.freeze_loop
-  apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, _, _, _, n) => n.val) (inv := fun (vs, _, ys, ms, l, tr, rt, _, _) => Kinds vs ∧
-      Canon ys ms l tr rt)
-  · rintro ⟨_, _, _, _, _, _, _, _, _⟩ ⟨hv, h⟩; unfold infer.freeze_loop.body; dsimp only at hv h ⊢; wire_steps
-  · exact ⟨hv, h⟩
+  inv_loop infer.freeze_loop infer.freeze_loop.body | (fun (_, _, _, _, _, _, _, _, n) => n.val)
+    keep (fun (vs, _, ys, ms, l, tr, rt, _, _) => Kinds vs ∧ Canon ys ms l tr rt) init ⟨hv, h⟩ with wire_steps
 
 @[local step] private theorem freeze_canon (hv : Kinds vars) (h : Canon tys tmrs len tree root) (start : Std.U32) :
     infer.freeze vars work tys tmrs len tree root start
@@ -188,10 +195,12 @@ variable {tys : Slice types.TyEntry} {tmrs : Slice Digest} {len : Std.Usize}
         | .Ok _ => ∃ τ, WfTyArena ys ms l.val τ ∧ (l.val ≤ 2^31 → Function.Injective τ)
         | .Err _ => True ⦄ := by
   unfold infer.infer_types_for_loop1
-  apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, _, _, n) => n.val) (inv := fun (vs, _, tr, ys, ms, l, rt, _) => Kinds vs ∧
-      Canon ys ms l tr rt)
-  · rintro ⟨_, _, _, _, _, _, _, _⟩ ⟨hv, h⟩; unfold infer.infer_types_for_loop1.body; dsimp only at hv h ⊢
-    wire_steps; obtain ⟨τ, hw⟩ := h.1; exact ⟨τ, hw, fun hs => tyDenote_injective hw ((h.2 hs).canonical hw hs)⟩
+  apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, _, _, n) => n.val)
+    (inv := fun (vs, _, tr, ys, ms, l, rt, _) => Kinds vs ∧ Canon ys ms l tr rt)
+  · rintro ⟨_, _, _, _, _, _, _, _⟩ ⟨_, hcan⟩
+    unfold infer.infer_types_for_loop1.body; dsimp only at *
+    wire_steps
+    obtain ⟨τ, hw⟩ := hcan.1; exact ⟨τ, hw, fun hs => tyDenote_injective hw ((hcan.2 hs).canonical hw hs)⟩
   · exact ⟨hv, h⟩
 
 theorem infer_types_canonical (profile : codec.Profile) (hv : Kinds vars) (wire : Slice codec.WireNode) (count : Std.U32) :

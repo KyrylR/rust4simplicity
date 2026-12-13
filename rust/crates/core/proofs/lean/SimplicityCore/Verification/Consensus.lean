@@ -162,14 +162,12 @@ theorem check_coverage_refines (nodes : Slice node.Node) (n : Std.Usize) (mask :
       have he : n.val = k.val+1 := by omega
       simp only [hk,bind_tc_ok,slice_len_ok,ge_iff_le,UScalar.le_equiv,Slice.len_val,he]
       by_cases h : nodes.length ≤ k.val
-      · rw [if_pos h]; simp only [Coverage]; constructor
-        · intro e; cases e
-        · rintro ⟨le,_⟩; omega
+      · rw [if_pos h]
+        exact ⟨(fun e => nomatch e), fun ⟨le, _⟩ => by omega⟩
       rw [if_neg h]
       by_cases h' : mask.length ≤ k.val
-      · rw [if_pos h']; simp only [Coverage]; constructor
-        · intro e; cases e
-        · rintro ⟨_,le,_⟩; omega
+      · rw [if_pos h']
+        exact ⟨(fun e => nomatch e), fun ⟨_, le, _⟩ => by omega⟩
       rw [if_neg h']
       have hn' := Nat.lt_of_not_ge h
       have hm' := Nat.lt_of_not_ge h'

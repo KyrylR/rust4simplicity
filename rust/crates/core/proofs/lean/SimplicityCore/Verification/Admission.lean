@@ -31,7 +31,8 @@ wire_total space_total a b c d e f => admission.space
 wire_total combine_total a b c d e f g => admission.combine
 wire_total child_total a b c d => admission.child
 wire_total step_total a b c d e f => admission.step
-wire_loop consensus_bounds_into_loop_total a b c d e f g => admission.consensus_bounds_into_loop admission.consensus_bounds_into_loop.body
+wire_loop consensus_bounds_into_loop_total a b c d e f g =>
+  admission.consensus_bounds_into_loop admission.consensus_bounds_into_loop.body
   | (fun (_, n, _) => n.val)
 wire_total consensus_bounds_into_total a b c d e => admission.consensus_bounds_into
 
@@ -89,7 +90,8 @@ theorem jet_roots_match_refines (ns : Slice node.Node) (rs : Slice node.NodeRoot
       · exact (WP.spec_ok _).mpr ⟨by simp, fun h => (Nat.not_lt_of_le ‹_› (h.2 _ hi hr jet).choose).elim⟩
       have hj := Nat.lt_of_not_ge ‹_›
       simp only [slice_index_usize_ok rs k hr, slice_index_eq cs (U32.cast_Usize_val_eq _) hj, bind_tc_ok]
-      apply WP.spec_bind (Tx.compare_refines _ _); rintro z ⟨_, same⟩; split
+      sbind Tx.compare_refines _ _ => z ⟨_, same⟩
+      split
       · rename_i different
         exact (WP.spec_ok _).mpr ⟨by simp, fun h => (different (same.mpr (h.2 _ hi hr jet).choose_spec)).elim⟩
       · exact (WP.spec_ok _).mpr (advance (fun _ => ⟨hj, same.mp (not_not.mp ‹_›)⟩))
@@ -138,7 +140,8 @@ set_option maxRecDepth 4096
 @[step] private theorem top_spec f l : bit_machine.top f l ⦃ fun _ => True ⦄ := wp_of_exists (BitMachine.top_total f l)
 @[step] private theorem bit_spec c p : bit_machine.get_bit c p ⦃ fun _ => True ⦄ := wp_of_exists (BitMachine.get_bit_total c p)
 @[step] private theorem node_spec n l i : bit_machine.node_at n l i ⦃ fun _ => True ⦄ := wp_of_exists (BitMachine.node_at_total n l i)
-@[step] private theorem width_spec t l i : bit_machine.ty_width t l i ⦃ fun _ => True ⦄ := wp_of_exists (BitMachine.ty_width_total t l i)
+@[step] private theorem width_spec t l i : bit_machine.ty_width t l i ⦃ fun _ => True ⦄ :=
+  wp_of_exists (BitMachine.ty_width_total t l i)
 @[step] private theorem bits_fit_spec l e : jets.bits_fit l e ⦃ fun _ => True ⦄ := wp_of_exists (Jets.bits_fit_total l e)
 @[step] private theorem exec_step_spec e t tl n r nl wb wo c rf wf cs rg s :
     bit_machine.exec_step e t tl n r nl wb wo c rf wf cs rg s ⦃ fun _ => True ⦄ :=
@@ -150,7 +153,8 @@ wire_total record_visit_total a b c d e f => bit_machine.record_visit
 wire_loop run_tracked_loop_total a b c d e f g h i j k l m n o => bit_machine.run_tracked_loop bit_machine.run_tracked_loop.body
   | (fun (_, _, _, _, _, _, n) => n.val)
 wire_total run_tracked_total a b c d e f g h i j k l m n o => bit_machine.run_tracked by
-  unfold bit_machine.run_tracked; wire_steps; all_goals casesm core.option.Option _ <;> wire_steps
+  unfold bit_machine.run_tracked; wire_steps
+  all_goals casesm core.option.Option _ <;> wire_steps
 wire_total exec_into_tracked_total a b c d e f g h i j k l m n => bit_machine.exec_into_tracked
 wire_total exec_into_bitcoin_tracked_total a b c d e f g h i j k l m n o => bit_machine.exec_into_bitcoin_tracked
 wire_total exec_into_elements_tracked_total a b c d e f g h i j k l m n o => bit_machine.exec_into_elements_tracked

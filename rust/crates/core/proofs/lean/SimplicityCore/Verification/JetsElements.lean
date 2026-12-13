@@ -16,7 +16,8 @@ private theorem wp2 {α β : Type} {m : RustM (α × β)} (h : ∃ a b, m = ok (
 
 local macro "id_total " n:ident id:ident xs:ident* " => " fn:ident : command =>
   `(@[step] theorem $n $id $xs* : $fn $id $xs* ⦃ fun _ => True ⦄ := by
-    revert $id; rintro ⟨_⟩; unfold $fn; wire_steps)
+    revert $id; rintro ⟨_⟩
+    unfold $fn; wire_steps)
 
 namespace SimplicityCore.Verification.Bitcoin
 
@@ -111,9 +112,11 @@ wire_total triple_total a b c => jets.tx.triple
 wire_total pair_total a b => jets.tx.pair
 wire_total prepare_bitcoin_cache_total a => jets.bitcoin.prepare_bitcoin_cache
 wire_total same_input_total a b => jets.bitcoin.same_input
-wire_loop same_inputs_loop_total a b i => jets.bitcoin.same_inputs_loop jets.bitcoin.same_inputs_loop.body | (fun n => a.length - n.val)
+wire_loop same_inputs_loop_total a b i =>
+  jets.bitcoin.same_inputs_loop jets.bitcoin.same_inputs_loop.body | (fun n => a.length - n.val)
 wire_total same_inputs_total a b => jets.bitcoin.same_inputs
-wire_loop same_outputs_loop_total a b i => jets.bitcoin.same_outputs_loop jets.bitcoin.same_outputs_loop.body | (fun n => a.length - n.val)
+wire_loop same_outputs_loop_total a b i =>
+  jets.bitcoin.same_outputs_loop jets.bitcoin.same_outputs_loop.body | (fun n => a.length - n.val)
 wire_total same_outputs_total a b => jets.bitcoin.same_outputs
 wire_loop path_hash_loop_total hs p i => jets.tx.path_hash_loop jets.tx.path_hash_loop.body | (fun (_, n) => hs.length - n.val)
 wire_total path_hash_total a => jets.tx.path_hash
@@ -195,7 +198,9 @@ wire_total read_conf_total a b => jets.elements.read_conf
 id_total update_context_total id a b c => jets.elements.update_context
 wire_loop total_fee_loop_total a b c d e => jets.elements.total_fee_loop jets.elements.total_fee_loop.body | (fun (_, _, n) => n.val)
 wire_total total_fee_total a b c => jets.elements.total_fee
-wire_total execute_total id a b c d e => jets.elements.execute by unfold jets.elements.execute; wire_steps; decide +kernel
+wire_total execute_total id a b c d e => jets.elements.execute by
+  unfold jets.elements.execute; wire_steps
+  decide +kernel
 wire_total exec_elements_jet_total a b c d e => jets.elements.exec_elements_jet
 clone_total Confidential.Insts.CoreCloneClone.clone_total => jets.elements.Confidential.Insts.CoreCloneClone.clone
 clone_total Amount.Insts.CoreCloneClone.clone_total => jets.elements.Amount.Insts.CoreCloneClone.clone
@@ -211,16 +216,19 @@ clone_total ElementsInputView.Insts.CoreCloneClone.clone_total => jets.elements.
 wire_total prepare_input_total a b c d e => jets.elements.prepare_input
 clone_total Datum.Insts.CoreCloneClone.clone_total => jets.elements.Datum.Insts.CoreCloneClone.clone
 wire_total push_length_total a b c => jets.elements.push_length by
-  unfold jets.elements.push_length; wire_steps; all_goals cases System.Platform.numBits_eq <;> simp [*]
+  unfold jets.elements.push_length; wire_steps
+  all_goals cases System.Platform.numBits_eq <;> simp [*]
 wire_total datum_total a b => jets.elements.datum
 wire_total parse_datum_total a b => jets.elements.parse_datum by
-  unfold jets.elements.parse_datum; wire_steps; all_goals casesm core.option.Option _ <;> wire_steps
+  unfold jets.elements.parse_datum; wire_steps
+  all_goals casesm core.option.Option _ <;> wire_steps
 wire_loop parse_null_data_loop_total s a b c d => jets.elements.parse_null_data_loop jets.elements.parse_null_data_loop.body
   | (fun (_, _, n) => s.length - n.val) then (all_goals casesm core.option.Option _ <;> wire_steps)
 wire_total parse_null_data_total a b c => jets.elements.parse_null_data
 clone_total ElementsOutputView.Insts.CoreCloneClone.clone_total => jets.elements.ElementsOutputView.Insts.CoreCloneClone.clone
 wire_total prepare_output_total a b c d e f g h => jets.elements.prepare_output by
-  unfold jets.elements.prepare_output; wire_steps; all_goals casesm core.option.Option _ <;> wire_steps
+  unfold jets.elements.prepare_output; wire_steps
+  all_goals casesm core.option.Option _ <;> wire_steps
 clone_total Fee.Insts.CoreCloneClone.clone_total => jets.elements.Fee.Insts.CoreCloneClone.clone
 wire_total swap_fees_total a b c => jets.elements.swap_fees
 wire_total larger_child_total a b c => jets.elements.larger_child
@@ -250,7 +258,8 @@ wire_total four_total a b c d => jets.elements.four
 wire_total output_ranges_fit_total outputs len => jets.elements.output_ranges_fit by
   rw [jets.elements.output_ranges_fit, slice_len_ok, bind_tc_ok]; unfold jets.elements.output_ranges_fit_loop
   apply loop.spec_decr_nat (measure := fun n => n.val) (inv := fun n => n.val ≤ outputs.length)
-  · intro n hn; unfold jets.elements.output_ranges_fit_loop.body; wire_steps
+  · intro n hn
+    unfold jets.elements.output_ranges_fit_loop.body; wire_steps
   · exact (Slice.len_val _).le
 wire_total prepare_elements_cache_total a b => jets.elements.prepare_elements_cache
 wire_total ElementsCache.run_total a b c d => jets.elements.ElementsCache.run

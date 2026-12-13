@@ -170,20 +170,27 @@ private theorem same_input_refines (a b : BitcoinInputView) :
     simp_all only [BitcoinInputView.mk.injEq, jets.tx.BaseInputView.mk.injEq, jets.tx.OptHash.mk.injEq, true_and, and_true]
   all_goals exact ⟨by simp, fun e => by subst b; first | contradiction | simp_all only [not_true_eq_false]⟩
 
-private theorem rows_eq {α : Type} {a b : Slice α} (len : a.length = b.length)
+private theorem rows_eq {α : Type} (a b : Slice α)
     (body : Std.Usize → RustM (ControlFlow Std.Usize Bool))
     (step : ∀ i : Std.Usize, ∀ (ha : i.val < a.length) (hb : i.val < b.length),
       body i ⦃ fun res => match res with
       | .done z => z = false ∧ a.val[i.val] ≠ b.val[i.val]
       | .cont j => j.val = i.val + 1 ∧ a.val[i.val] = b.val[i.val] ⦄)
     (stop : ∀ i : Std.Usize, a.length ≤ i.val → body i = ok (.done true)) :
-    loop body 0#usize ⦃ fun z => z = true ↔ a = b ⦄ := by
+    (do let l1 ← core.slice.Slice.len a; let l2 ← core.slice.Slice.len b
+        if l1 != l2 then ok false else loop body 0#usize) ⦃ fun z => z = true ↔ a = b ⦄ := by
+  simp only [slice_len_ok, bind_tc_ok, bne_iff_ne]
+  split
+  · rename_i h; exact (WP.spec_ok _).mpr ⟨(fun e => nomatch e), fun e => (h (e ▸ rfl)).elim⟩
+  rename_i h
+  have len : a.length = b.length := by simpa using congrArg UScalar.val (not_not.mp h)
   apply loop.spec_decr_nat (measure := fun i => a.length - i.val) (inv := fun i => a.val.take i.val = b.val.take i.val)
   · intro i eq
     by_cases ha : i.val < a.length
-    · have hb := ha.trans_eq len; obtain ⟨res, er, h⟩ := WP.spec_imp_exists (step i ha hb); rw [er, WP.spec_ok]
+    · have hb := ha.trans_eq len
+      obtain ⟨res, er, h⟩ := WP.spec_imp_exists (step i ha hb); rw [er, WP.spec_ok]
       cases res with
-      | done z => obtain ⟨rfl, ne⟩ := h; exact ⟨by simp, fun e => by subst b; contradiction⟩
+      | done z => obtain ⟨rfl, ne⟩ := h; exact ⟨(fun e => nomatch e), fun e => (ne (e ▸ rfl)).elim⟩
       | cont j =>
           obtain ⟨vj, hj⟩ := h
           simp only [vj, List.take_succ_eq_append_getElem ha, List.take_succ_eq_append_getElem hb, eq, hj, true_and]
@@ -195,33 +202,33 @@ private theorem rows_eq {α : Type} {a b : Slice α} (len : a.length = b.length)
 
 private theorem same_inputs_refines (a b : Slice BitcoinInputView) :
     same_inputs a b ⦃ fun z => z = true ↔ a = b ⦄ := by
-  simp only [same_inputs, slice_len_ok, bind_tc_ok, bne_iff_ne]
-  split; · exact (WP.spec_ok _).mpr ⟨by simp, fun e => by subst b; contradiction⟩
-  rename_i h; have len : a.length = b.length := by simpa using congrArg UScalar.val (not_not.mp h)
-  refine rows_eq len (same_inputs_loop.body a b) (fun i ha hb => ?_) (fun i hi => by
+  refine rows_eq a b (same_inputs_loop.body a b) (fun i ha hb => ?_) (fun i hi => by
     simp only [same_inputs_loop.body, slice_len_ok, bind_tc_ok, UScalar.lt_equiv, Slice.len_val, not_lt.mpr hi, ↓reduceIte])
   obtain ⟨j, ej, vj⟩ := usize_succ_of_index a i ha
   simp only [same_inputs_loop.body, slice_len_ok, bind_tc_ok, UScalar.lt_equiv, Slice.len_val, ha, ge_iff_le,
     UScalar.le_equiv, not_le.mpr hb, ↓reduceIte, slice_index_usize_ok a i ha, slice_index_usize_ok b i hb, ej]
-  refine WP.spec_bind (same_input_refines _ _) fun z eq => ?_
+  sbind same_input_refines _ _ => z eq
   split <;> rename_i h <;> exact (WP.spec_ok _).mpr (by first | exact ⟨vj, eq.mp h⟩ | exact ⟨rfl, mt eq.mpr h⟩)
 
 private theorem same_outputs_refines (a b : Slice BitcoinOutputView) :
     same_outputs a b ⦃ fun z => z = true ↔ a = b ⦄ := by
-  simp only [same_outputs, slice_len_ok, bind_tc_ok, bne_iff_ne]
-  split; · exact (WP.spec_ok _).mpr ⟨by simp, fun e => by subst b; contradiction⟩
-  rename_i h; have len : a.length = b.length := by simpa using congrArg UScalar.val (not_not.mp h)
-  refine rows_eq len (same_outputs_loop.body a b) (fun i ha hb => ?_) (fun i hi => by
+  refine rows_eq a b (same_outputs_loop.body a b) (fun i ha hb => ?_) (fun i hi => by
     simp only [same_outputs_loop.body, slice_len_ok, bind_tc_ok, UScalar.lt_equiv, Slice.len_val, not_lt.mpr hi, ↓reduceIte])
   obtain ⟨j, ej, vj⟩ := usize_succ_of_index a i ha
   simp only [same_outputs_loop.body, slice_len_ok, bind_tc_ok, UScalar.lt_equiv, Slice.len_val, ha, ge_iff_le,
     UScalar.le_equiv, not_le.mpr hb, ↓reduceIte, slice_index_usize_ok a i ha, slice_index_usize_ok b i hb, ej, bne_iff_ne]
-  split; · rename_i ne; exact (WP.spec_ok _).mpr ⟨rfl, fun e => ne (congrArg BitcoinOutputView.value e)⟩
+  split
+  · rename_i v; exact (WP.spec_ok _).mpr ⟨rfl, fun e => v (congrArg BitcoinOutputView.value e)⟩
   rename_i v
-  refine WP.spec_bind (compare_refines _ _) fun z ⟨_, eq⟩ => ?_
-  split; · rename_i ne; exact (WP.spec_ok _).mpr ⟨rfl, fun e => ne (eq.mpr (congrArg BitcoinOutputView.script_hash e))⟩
-  rename_i m; have k := eq.mp (not_not.mp m); have t := not_not.mp v
-  exact (WP.spec_ok _).mpr ⟨vj, by generalize a.val[i.val] = x, b.val[i.val] = y at k t ⊢; cases x; cases y; congr⟩
+  sbind compare_refines _ _ => _ ⟨_, eq⟩
+  split
+  · rename_i m; exact (WP.spec_ok _).mpr ⟨rfl, fun e => m (eq.mpr (congrArg BitcoinOutputView.script_hash e))⟩
+  rename_i m
+  have k := eq.mp (not_not.mp m); have t := not_not.mp v
+  refine (WP.spec_ok _).mpr ⟨vj, ?_⟩
+  generalize a.val[i.val] = x, b.val[i.val] = y at k t ⊢
+  cases x
+  cases y; congr
 
 def RunResult (t : BitcoinTxView) (c : BitcoinCache) (tap : jets.tx.TapView) (ix : Std.U32) :
     core.result.Result BitcoinRun jets.JetError → Prop
@@ -233,7 +240,9 @@ theorem cache_run_refines {c : BitcoinCache} (hc : PreparedBitcoinWf c) (t : jet
   have mx : core.num.U32.MAX.val = 4294967295 := rfl
   simp only [BitcoinCache.run, lift, slice_len_ok, bind_tc_ok, ge_iff_le, gt_iff_lt,
     UScalar.lt_equiv, UScalar.le_equiv, U32.cast_Usize_val_eq, Slice.len_val, Slice.length, mx, show (128#usize).val = 128 from rfl]
-  repeat' (split; · exact (WP.spec_ok _).mpr ⟨rfl, by simp only [valid, transaction, tapView, List.length_map, UScalar.bv_toNat]; omega⟩)
+  repeat'
+    split
+    · exact (WP.spec_ok _).mpr ⟨rfl, by simp only [valid, transaction, tapView, List.length_map, UScalar.bv_toNat]; omega⟩
   sbind compute_tap_cache_refines _ _ => _ ht; rw [leaf_tag] at ht
   sbind stream_refines => _ hi
   sbind append_hash hi _ => _ h1
@@ -245,21 +254,30 @@ theorem cache_run_refines {c : BitcoinCache} (hc : PreparedBitcoinWf c) (t : jet
   · simp only [valid, transaction, tapView, List.length_map, UScalar.bv_toNat]; omega
   · simp only [runView, run, h4, ← ht, sigAllHash, append_bytes, hb, cacheView, tapCache]
 
+private theorem run_reject {t : BitcoinTxView} {c : BitcoinCache} {tap : jets.tx.TapView}
+    {ix : Std.U32} (h : t ≠ c.tx) : ok (.Err .Failed) ⦃ RunResult t c tap ix ⦄ :=
+  (WP.spec_ok _).mpr ⟨rfl, fun hv => h hv.1⟩
+
 theorem prepare_bitcoin_run_refines (t : BitcoinTxView) {c : BitcoinCache} (hc : PreparedBitcoinWf c)
     (tap : jets.tx.TapView) (ix : Std.U32) : prepare_bitcoin_run t c tap ix ⦃ RunResult t c tap ix ⦄ := by
   simp only [prepare_bitcoin_run, bne_iff_ne]
-  split; · rename_i e; exact (WP.spec_ok _).mpr ⟨rfl, fun h => e (congrArg (·.header.version) h.1)⟩
+  split
+  · rename_i h; exact run_reject (fun e => h (congrArg (·.header.version) e))
   rename_i ver
-  split; · rename_i e; exact (WP.spec_ok _).mpr ⟨rfl, fun h => e (congrArg (·.header.lock_time) h.1)⟩
+  split
+  · rename_i h; exact run_reject (fun e => h (congrArg (·.header.lock_time) e))
   rename_i lock
-  refine WP.spec_bind (compare_refines _ _) fun _ ⟨_, ez⟩ => ?_
-  split; · rename_i e; exact (WP.spec_ok _).mpr ⟨rfl, fun h => e (ez.mpr (congrArg (·.header.txid) h.1))⟩
+  sbind compare_refines _ _ => _ ⟨_, ez⟩
+  split
+  · rename_i h; exact run_reject (fun e => h (ez.mpr (congrArg (·.header.txid) e)))
   rename_i hh
-  refine WP.spec_bind (same_inputs_refines _ _) fun _ hi => ?_
-  split; case isFalse => rename_i e; exact (WP.spec_ok _).mpr ⟨rfl, fun h => e (hi.mpr (congrArg (·.inputs) h.1))⟩
+  sbind same_inputs_refines _ _ => _ hi
+  split
+  case isFalse => rename_i h; exact run_reject (fun e => h (hi.mpr (congrArg (·.inputs) e)))
   rename_i ei
-  refine WP.spec_bind (same_outputs_refines _ _) fun _ ho => ?_
-  split; case isFalse => rename_i e; exact (WP.spec_ok _).mpr ⟨rfl, fun h => e (ho.mpr (congrArg (·.outputs) h.1))⟩
+  sbind same_outputs_refines _ _ => _ ho
+  split
+  case isFalse => rename_i h; exact run_reject (fun e => h (ho.mpr (congrArg (·.outputs) e)))
   rename_i eo
   have eq : t = c.tx := by
     show BitcoinTxView.mk (jets.tx.HeaderView.mk t.header.version t.header.lock_time t.header.txid) t.inputs t.outputs = c.tx
@@ -276,7 +294,8 @@ private theorem relative_refines (v s : Std.U32) (b : Bool) :
   by_cases hv : v ≥ 2#u32
   · rw [if_pos hv]; have hv' : v.bv ≥ 2 := hv
     by_cases hs : s < 2147483648#u32
-    · rw [if_pos hs]; have hs' : s.bv < 2147483648 := hs; simp only [hv', hs', true_and]
+    · rw [if_pos hs]; have hs' : s.bv < 2147483648 := hs
+      simp only [hv', hs', true_and]
       have eq : (s &&& 4194304#u32 != 0#u32) = (s.bv &&& 4194304 != 0) :=
         Bool.eq_iff_iff.mpr <| by
           rw [bne_iff_ne, bne_iff_ne]
@@ -291,7 +310,8 @@ theorem execute_refines {A B} (j : BitcoinJet A B) (ext : 368 ≤ j.id)
     JetResult c w (execute (bitcoinJetId j) d c r w env) (BitcoinJet.eval (runView env) j x) := by
   have hv : env.ix.val < env.cache.tx.inputs.length := by simpa only [transaction, List.length_map, UScalar.bv_toNat] using h.valid.1
   have cur : current (runView env) = some (input (env.cache.tx.inputs.val[env.ix.val]'hv)) := by
-    simp only [current, runView, cacheView, transaction, UScalar.bv_toNat, List.getElem?_map, List.getElem?_eq_getElem hv, Option.map_some]
+    simp only [current, runView, cacheView, transaction, UScalar.bv_toNat,
+      List.getElem?_map, List.getElem?_eq_getElem hv, Option.map_some]
   rcases d with ⟨src, tgt, n, m⟩; change n.val = A.bitSize at hd
   simp only [execute, JET_OUTPOINT_HASH, JET_ANNEX_HASH, JET_BUILD_TAPLEAF_SIMPLICITY, JET_BUILD_TAPTWEAK,
     JET_CHECK_LOCK_HEIGHT, JET_CHECK_LOCK_DURATION, JET_TX_LOCK_HEIGHT, JET_TX_IS_FINAL, JET_CURRENT_INDEX,
@@ -302,7 +322,8 @@ theorem execute_refines {A B} (j : BitcoinJet A B) (ext : 368 ≤ j.id)
       outputValuesHash | outputScriptsHash | inputOutpointsHash | inputSequencesHash |
       inputAnnexesHash | inputScriptSigsHash | inputValuesHash | inputScriptsHash |
       tapleafHash | tappathHash | scriptCmr | internalKey | transactionId =>
-    have en : n = 0#u32 := UScalar.eq_of_val_eq hd; subst n; exact write_hash_refines _ hw
+    have en : n = 0#u32 := UScalar.eq_of_val_eq hd
+    subst n; exact write_hash_refines _ hw
   case' outputHash | inputHash | inputUtxoHash | outputValue | outputScriptHash |
       inputPrevOutpoint | inputValue | inputScriptHash | inputSequence | inputAnnexHash | inputScriptSigHash =>
     have en : n = width .w32 := UScalar.eq_of_val_eq hd; subst n
@@ -331,13 +352,17 @@ theorem execute_refines {A B} (j : BitcoinJet A B) (ext : 368 ≤ j.id)
     rw [tweak_tag, ha, hb] at hz; change JetResult c w (writeTap c w (tap_builder 391#u32 c r)) _
     simp only [writeTap, tap_builder, ea, ep, eb, bind_tc_ok, if_neg (show 391#u32 ≠ JET_BUILD_TAPLEAF_SIMPLICITY by decide +kernel),
       if_neg (show 391#u32 ≠ JET_BUILD_TAPBRANCH by decide +kernel), ez, BitcoinJet.eval]
-    cases z with | Ok z => rw [show _ = some _ from hz]; exact write_hash_refines z hw | Err _ => obtain ⟨he, rfl⟩ := hz; rw [he]; rfl
+    cases z with
+    | Ok z => rw [show _ = some _ from hz]; exact write_hash_refines z hw
+    | Err _ => rw [hz.1]; exact hz.2 ▸ rfl
   case checkLockHeight | checkLockTime | checkLockDistance | checkLockDuration =>
     simp (config := { decide := true }) only [jets.catalog.in_group, bind_tc_ok, ↓reduceIte, bitcoinJetId, BitcoinJet.id,
         BitcoinJet.ctorIdx, Nat.reduceAdd, UScalar.ofNat]
     first
-      | (have en : n = width .w32 := UScalar.eq_of_val_eq hd; subst n; rw [read_uint_refines .w32 x hr hin])
-      | (have en : n = width .w16 := UScalar.eq_of_val_eq hd; subst n; rw [read_uint_refines .w16 x hr hin])
+      | have en : n = width .w32 := UScalar.eq_of_val_eq hd
+        subst n; rw [read_uint_refines .w32 x hr hin]
+      | have en : n = width .w16 := UScalar.eq_of_val_eq hd
+        subst n; rw [read_uint_refines .w16 x hr hin]
     simp only [scalar, lift, slice_len_ok, bind_tc_ok, ge_iff_le, UScalar.le_equiv, U32.cast_Usize_val_eq,
       Slice.len_val, if_neg (Nat.not_le_of_lt hv), slice_index_eq _ (U32.cast_Usize_val_eq _) hv,
       check_lock_height_refines, check_lock_time_refines, relative_refines, check_lock_refines, BitcoinJet.eval, cur, Option.bind_some,
@@ -364,15 +389,17 @@ theorem execute_refines {A B} (j : BitcoinJet A B) (ext : 368 ≤ j.id)
     have h8 := write_small .w8 env.tap.leaf_version (by decide) hw
     rwa [show env.tap.leaf_version.bv.setWidth BitWidth.w8.bits = env.tap.leaf_version.bv from BitVec.setWidth_eq ..] at h8
   all_goals
-    simp only [bitcoinJetId, BitcoinJet.id, BitcoinJet.ctorIdx, Nat.reduceAdd, BitcoinJet.eval, runView, cacheView, transaction, tapView,
-        JetResult]
+    simp only [bitcoinJetId, BitcoinJet.id, BitcoinJet.ctorIdx, Nat.reduceAdd, BitcoinJet.eval,
+        runView, cacheView, transaction, tapView, JetResult]
     first | rw [show (CoreJet.toU32 x).toNat = _ from (index_val .w32 (BitWidth.w32.read x) (by decide)).symm]
           | rw [← index_val .w8 (BitWidth.w8.read x) (by decide)]
     apply write_indexed _ _ _ _ _ hw
-    · intro miss; simp only [indexed, u32_wrap_add, bind_tc_ok, slice_len_ok, ge_iff_le, UScalar.le_equiv, Slice.len_val, if_pos miss]; rfl
+    · intro miss
+      simp only [indexed, u32_wrap_add, bind_tc_ok, slice_len_ok, ge_iff_le, UScalar.le_equiv, Slice.len_val, if_pos miss]
+      rfl
     intro hh d p ed ep hp
-    simp only [indexed, ep, bind_tc_ok, slice_len_ok, ge_iff_le, UScalar.le_equiv, Slice.len_val, if_neg (Nat.not_le_of_lt hh), ed, uncurry,
-        slice_index_usize_ok _ _ hh]
+    simp only [indexed, ep, bind_tc_ok, slice_len_ok, ge_iff_le, UScalar.le_equiv, Slice.len_val,
+        if_neg (Nat.not_le_of_lt hh), ed, uncurry, slice_index_usize_ok _ _ hh]
   case inputValue | outputValue => exact write64 _ hp
   case inputScriptHash | inputScriptSigHash | outputScriptHash | tappath => exact write_hash_refines _ hp
   case inputPrevOutpoint => exact write_outpoint _ hp
@@ -397,14 +424,18 @@ theorem bitcoinJetCompatible {btc : BitcoinRun} (h : BitcoinRunWf btc) :
   exec j c r w x hr hw hin := by
     simp only [bit_machine.dispatch, exec_bitcoin_jet, lift, core_cutoff, bind_tc_ok]
     by_cases hc : bitcoinJetId j < 368#u32
-    · rw [if_pos hc]; cases j with | core op => exact CoreJetCompatible.coreJet.exec op c r w x hr hw hin | _ => exact absurd hc (by decide)
+    · rw [if_pos hc]
+      cases j with
+      | core op => exact CoreJetCompatible.coreJet.exec op c r w x hr hw hin
+      | _ => exact absurd hc (by decide)
     obtain ⟨d, ed, hi, ho⟩ := extension_refines j (Nat.le_of_not_lt hc)
     have he := execute_refines j (Nat.le_of_not_lt hc) d hi h x hr hw hin
     simp only [if_neg hc, ed, bind_tc_ok, slice_len_ok, range_fits_refines, Slice.len_val, hi, ho,
       decide_eq_true hr, decide_eq_true hw, ↓reduceIte, BitcoinJet.jetSem]
     cases e : BitcoinJet.eval (runView btc) j x <;> rw [e, JetResult] at he
     · simp only [he, bind_tc_ok, Std.uncurry]; exact ⟨_, _, rfl, rfl, rfl⟩
-    · obtain ⟨buf, eb, hl, hb, hp⟩ := he; simp only [eb, bind_tc_ok, Std.uncurry]; exact ⟨_, _, rfl, ⟨_, rfl, ho⟩, hl, hb, hp⟩
+    · obtain ⟨buf, eb, hl, hb, hp⟩ := he
+      simp only [eb, bind_tc_ok, Std.uncurry]; exact ⟨_, _, rfl, ⟨_, rfl, ho⟩, hl, hb, hp⟩
 
 /-- The same single-loop simulation covers all combinators and both catalog branches. -/
 theorem exec_into_bitcoin_refines_eval {btc : BitcoinRun} (h : BitcoinRunWf btc)
@@ -434,8 +465,12 @@ theorem exec_into_bitcoin_refines_eval {btc : BitcoinRun} (h : BitcoinRunWf btc)
           ∃ outFrame,
             res = core.result.Result.Ok outFrame ∧
             outFrame.start.val = (tyDenote (srcIdx ⟨root_idx.val, hroot⟩)).bitSize ∧
-            outFrame.cursor.val = (tyDenote (srcIdx ⟨root_idx.val, hroot⟩)).bitSize + (tyDenote (tgtIdx ⟨root_idx.val, hroot⟩)).bitSize ∧
-            outFrame.«end».val = (tyDenote (srcIdx ⟨root_idx.val, hroot⟩)).bitSize + (tyDenote (tgtIdx ⟨root_idx.val, hroot⟩)).bitSize ∧
+            outFrame.cursor.val =
+              (tyDenote (srcIdx ⟨root_idx.val, hroot⟩)).bitSize +
+              (tyDenote (tgtIdx ⟨root_idx.val, hroot⟩)).bitSize ∧
+            outFrame.«end».val =
+              (tyDenote (srcIdx ⟨root_idx.val, hroot⟩)).bitSize +
+              (tyDenote (tgtIdx ⟨root_idx.val, hroot⟩)).bitSize ∧
             outFrame._pad = 0#u32 ∧ cells'.length = cells.length ∧ rf'.length = read_frames.length ∧
             wf'.length = write_frames.length ∧ cs'.length = call_stack.length ∧
             CellsMatch cells' (tyDenote (srcIdx ⟨root_idx.val, hroot⟩)).bitSize (Simplicity.BitMachine.encode b) ∧

@@ -37,15 +37,25 @@ private theorem child_wf
           (nodes.val[idx.val]'(Nat.lt_of_lt_of_le h hwf.len_le_nodes),
            roots.val[idx.val]'(Nat.lt_of_lt_of_le h hwf.len_le_roots)))
       else ok (core.result.Result.Err node.NodeError.InvalidChild) := by
-  rw [child_eq, dif_neg (by have := hwf.len_le_nodes; have := hwf.len_le_roots; omega)]
+  rw [child_eq, dif_neg (by have := hwf.len_le_nodes
+                            have := hwf.len_le_roots; omega)]
   by_cases h : idx.val < node_len.val
   · rw [dif_neg (by omega), dif_pos h]
   · rw [dif_pos (by omega), dif_neg h]
 
+private theorem child_ok
+    (hwf : WfNodeArena jr jetId tys tmrs ty_len.val tyDenote nodes roots node_len.val srcIdx tgtIdx denote)
+    {idx : Std.U32} (h : idx.val < node_len.val) :
+    node.child nodes roots node_len idx =
+      ok (.Ok (nodes.val[idx.val]'(Nat.lt_of_lt_of_le h hwf.len_le_nodes),
+               roots.val[idx.val]'(Nat.lt_of_lt_of_le h hwf.len_le_roots))) := by
+  rw [child_wf hwf idx, dif_pos h]
+
 private theorem ty_tmrs_err (hwf : WfTyArena tys tmrs ty_len.val tyDenote)
     {x y : Std.U32} (h : ¬ (x.val < ty_len.val ∧ y.val < ty_len.val)) :
     node.ty_tmrs tys tmrs ty_len x y = ok (core.result.Result.Err node.NodeError.InvalidType) := by
-  rw [ty_tmrs_eq, dif_neg (by have := hwf.len_le_tys; have := hwf.len_le_tmrs; omega), dif_pos (by omega)]
+  rw [ty_tmrs_eq, dif_neg (by have := hwf.len_le_tys
+                              have := hwf.len_le_tmrs; omega), dif_pos (by omega)]
 
 private theorem node_src_tmr_bytes
     (hwf : WfNodeArena jr jetId tys tmrs ty_len.val tyDenote nodes roots node_len.val srcIdx tgtIdx denote)
@@ -85,41 +95,19 @@ private theorem total_push_of_wp
       (∀ e, res = core.result.Result.Err e → nodes' = nodes ∧ roots' = roots ∧ node_len' = node_len) :=
   let ⟨⟨res, n', r', l'⟩, hm, hrb⟩ := WP.spec_imp_exists h; ⟨res, n', r', l', hm, hrb⟩
 
-@[local step] private theorem ty_tmrs_wp (tys : Slice types.TyEntry)
-    (tmrs : Slice (Array Std.U8 32#usize)) (ty_len : Std.Usize) (x y : Std.U32) :
-    node.ty_tmrs tys tmrs ty_len x y ⦃ fun _ => True ⦄ :=
-  wp_of_exists (ty_tmrs_total tys tmrs ty_len x y)
-@[local step] private theorem tmrs_abcd_wp (tys : Slice types.TyEntry)
-    (tmrs : Slice (Array Std.U8 32#usize)) (ty_len : Std.Usize) (a b c d p : Std.U32) :
-    node.tmrs_abcd tys tmrs ty_len a b c d p ⦃ fun _ => True ⦄ :=
-  wp_of_exists (tmrs_abcd_total tys tmrs ty_len a b c d p)
-@[local step] private theorem ty_split_wp (tys : Slice types.TyEntry)
-    (ty_len : Std.Usize) (idx tag : Std.U32) (err : node.NodeError) :
-    node.ty_split tys ty_len idx tag err ⦃ fun _ => True ⦄ :=
-  wp_of_exists (ty_split_total tys ty_len idx tag err)
-@[local step] private theorem ty_expect_prod_wp (tys : Slice types.TyEntry)
-    (ty_len : Std.Usize) (idx left right : Std.U32) :
-    node.ty_expect_prod tys ty_len idx left right ⦃ fun _ => True ⦄ :=
-  wp_of_exists (ty_expect_prod_total tys ty_len idx left right)
-@[local step] private theorem ty_case_split_wp (tys : Slice types.TyEntry)
-    (ty_len : Std.Usize) (idx : Std.U32) :
-    node.ty_case_split tys ty_len idx ⦃ fun _ => True ⦄ :=
-  wp_of_exists (ty_case_split_total tys ty_len idx)
-@[local step] private theorem ty_is_unit_wp (tys : Slice types.TyEntry)
-    (ty_len : Std.Usize) (idx : Std.U32) :
-    node.ty_is_unit tys ty_len idx ⦃ fun _ => True ⦄ :=
-  wp_of_exists (ty_is_unit_total tys ty_len idx)
-@[local step] private theorem ty_is_word_wp (tys : Slice types.TyEntry)
-    (ty_len : Std.Usize) (idx n : Std.U32) :
-    node.ty_is_word tys ty_len idx n ⦃ fun _ => True ⦄ :=
-  wp_of_exists (ty_is_word_total tys ty_len idx n)
-@[local step] private theorem child_wp (nodes : Slice node.Node)
-    (roots : Slice node.NodeRoots) (node_len : Std.Usize) (idx : Std.U32) :
-    node.child nodes roots node_len idx ⦃ fun _ => True ⦄ :=
-  wp_of_exists (child_total nodes roots node_len idx)
+local macro "step_wp " nm:ident xs:ident* " => " fn:ident " from " h:ident : command =>
+  `(@[local step] private theorem $nm $xs* : $fn $xs* ⦃ fun _ => True ⦄ := wp_of_exists ($h $xs*))
+
+step_wp ty_tmrs_wp a b c x y => node.ty_tmrs from ty_tmrs_total
+step_wp tmrs_abcd_wp a b c x y z w p => node.tmrs_abcd from tmrs_abcd_total
+step_wp ty_split_wp a b i tag err => node.ty_split from ty_split_total
+step_wp ty_expect_prod_wp a b i l r => node.ty_expect_prod from ty_expect_prod_total
+step_wp ty_case_split_wp a b i => node.ty_case_split from ty_case_split_total
+step_wp ty_is_unit_wp a b i => node.ty_is_unit from ty_is_unit_total
+step_wp ty_is_word_wp a b i n => node.ty_is_word from ty_is_word_total
+step_wp child_wp a b c i => node.child from child_total
 @[local step] private theorem mk_node_wp (op left right src_ty tgt_ty aux0 : Std.U32) :
-    node.mk_node op left right src_ty tgt_ty aux0 ⦃ fun _ => True ⦄ :=
-  wp_of_ok (mk_node_eq ..)
+    node.mk_node op left right src_ty tgt_ty aux0 ⦃ fun _ => True ⦄ := wp_of_ok (mk_node_eq ..)
 @[local step] private theorem mk_roots_wp (cmr imr amr a b : Array Std.U8 32#usize) :
     node.mk_roots cmr imr amr a b ⦃ fun _ => True ⦄ :=
   wp_of_exists (let ⟨r, hr, _⟩ := mk_roots_spec cmr imr amr a b; ⟨r, hr⟩)
@@ -131,7 +119,8 @@ private theorem total_push_of_wp
   obtain ⟨res, n', r', l', h, hs⟩ := store_node_spec nodes roots node_len nd r
   refine WP.exists_imp_spec ⟨(res, n', r', l'), h, fun e he => ?_⟩
   by_cases hcap : HasCapacity nodes roots node_len
-  · rw [if_pos hcap] at hs; obtain ⟨_, hok, _⟩ := hs; rw [hok] at he; cases he
+  · rw [if_pos hcap] at hs
+    obtain ⟨_, hok, _⟩ := hs; cases hok.symm.trans he
   · rw [if_neg hcap] at hs; exact hs.2
 
 variable (tys tmrs ty_len nodes roots node_len)
@@ -188,6 +177,9 @@ local macro "finish_push " wf:ident nd:ident roots:term:max
       refine ⟨fun h => post.2.1 ?_, post.2.2⟩
       repeat' first | assumption | rcases h with ⟨_, h⟩))
 
+local macro "reject_push " wf:ident e:term:max " [" eqs:term,* "]" : tactic =>
+  `(tactic| refine ⟨core.result.Result.Err $e, _, _, _, by simp [$[$eqs:term],*], ?_, PushErr.of_hwf $wf⟩)
+
 variable {J : Simplicity.Ty → Simplicity.Ty → Type} {jr : Simplicity.Merkle.JetRoot J}
     {jetId : ∀ {A B : Simplicity.Ty}, J A B → Std.U32}
     {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
@@ -230,10 +222,8 @@ theorem node_push_iden_refines (a : Std.U32) :
     set ta := tmrs.val[a.val]'(Nat.lt_of_lt_of_le ha hwf.wf_ty.len_le_tmrs)
     obtain ⟨imr, himr, himr_b⟩ := cmr_iden_refines
     obtain ⟨amr, hamr, hamr_b⟩ := amr_iden_refines ta
-    let nd : node.Node := {
-      op := node.OP_IDEN, left := 0#u32, right := 0#u32, src_ty := a, tgt_ty := a,
-      aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32
-    }
+    let nd : node.Node :=
+      { op := node.OP_IDEN, left := 0#u32, right := 0#u32, src_ty := a, tgt_ty := a, aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32 }
     finish_push hwf nd
       (mk_roots_for_term (jr := jr)
         (Simplicity.Term.iden : Simplicity.Term J (tyDenote aIdx) (tyDenote aIdx))
@@ -266,18 +256,16 @@ theorem node_push_unit_refines (a unit_ty : Std.U32) :
     obtain ⟨b, hb, hb_iff⟩ := ty_is_unit_wf hwf.wf_ty unit_ty
     cases b with
     | false =>
-      refine ⟨core.result.Result.Err node.NodeError.InvalidType, nodes, roots, node_len,
-        by simp [hb], ?_, PushErr.of_hwf hwf⟩
+      reject_push hwf .InvalidType [hb]
       exact fun ⟨_, hu', hU, _⟩ => absurd (hb_iff.mpr ⟨hu', hU⟩) Bool.false_ne_true
     | true =>
       obtain ⟨_, hU⟩ := hb_iff.mp rfl
       obtain ⟨imr, himr, himr_b⟩ := cmr_unit_refines
       obtain ⟨amr, hamr, hamr_b⟩ := amr_unit_refines ta
       let tm : Simplicity.Term J (tyDenote aIdx) (tyDenote uIdx) := castTerm rfl hU.symm .unit
-      let nd : node.Node := {
-        op := node.OP_UNIT, left := 0#u32, right := 0#u32, src_ty := a, tgt_ty := unit_ty,
-        aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32
-      }
+      let nd : node.Node :=
+        { op := node.OP_UNIT, left := 0#u32, right := 0#u32, src_ty := a, tgt_ty := unit_ty,
+          aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32 }
       finish_push hwf nd (mk_roots_for_term (jr := jr) tm imr imr amr ta tu
         (by simp only [tm, cmr_castTerm]; exact himr_b)
         (by simp only [tm, imr_castTerm]; exact himr_b)
@@ -344,10 +332,9 @@ private theorem node_push_inj_refines (isLeft : Bool) (t sum_ty : Std.U32) :
           obtain ⟨cmr, hcmr, hcmr_b⟩ := cmr_injr_refines rt.cmr
           let tm : Simplicity.Term J (tyDenote (srcIdx tFin)) (tyDenote ⟨sum_ty.val, hsum⟩) :=
             castTerm rfl hSum (.injr (B := tyDenote ⟨b.val, hb⟩) (denote tFin))
-          set nd : node.Node := {
-            op := node.OP_INJR, left := t, right := 0#u32, src_ty := nt.src_ty,
-            tgt_ty := sum_ty, aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32
-          }
+          set nd : node.Node :=
+            { op := node.OP_INJR, left := t, right := 0#u32, src_ty := nt.src_ty, tgt_ty := sum_ty,
+              aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32 }
         case' true =>
           simp only [↓reduceIte] at hmeq
           have hcomponent : (⟨b.val, hb⟩ : Fin ty_len.val) = tgtIdx tFin :=
@@ -359,10 +346,9 @@ private theorem node_push_inj_refines (isLeft : Bool) (t sum_ty : Std.U32) :
           obtain ⟨cmr, hcmr, hcmr_b⟩ := cmr_injl_refines rt.cmr
           let tm : Simplicity.Term J (tyDenote (srcIdx tFin)) (tyDenote ⟨sum_ty.val, hsum⟩) :=
             castTerm rfl hSum (.injl (C := tyDenote ⟨c.val, hc⟩) (denote tFin))
-          set nd : node.Node := {
-            op := node.OP_INJL, left := t, right := 0#u32, src_ty := nt.src_ty,
-            tgt_ty := sum_ty, aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32
-          }
+          set nd : node.Node :=
+            { op := node.OP_INJL, left := t, right := 0#u32, src_ty := nt.src_ty, tgt_ty := sum_ty,
+              aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32 }
         all_goals
           finish_push hwf nd (mk_roots_for_term (jr := jr) tm cmr imr amr ta ts
             (by simp only [tm, cmr_castTerm, Simplicity.Merkle.cmr]; rw [hcmr_b, hrt.1])
@@ -480,10 +466,9 @@ private theorem node_push_proj_refines (isTake : Bool) (t prod_ty : Std.U32) :
           obtain ⟨cmr, hcmr, hcmr_b⟩ := cmr_drop_refines rt.cmr
           let tm : Simplicity.Term J (tyDenote ⟨prod_ty.val, hprod⟩) (tyDenote (tgtIdx tFin)) :=
             castTerm hProd rfl (.drop (A := tyDenote ⟨a.val, ha⟩) (denote tFin))
-          set nd : node.Node := {
-            op := node.OP_DROP, left := t, right := 0#u32, src_ty := prod_ty,
-            tgt_ty := nt.tgt_ty, aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32
-          }
+          set nd : node.Node :=
+            { op := node.OP_DROP, left := t, right := 0#u32, src_ty := prod_ty, tgt_ty := nt.tgt_ty,
+              aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32 }
         case' true =>
           simp only [↓reduceIte] at hmeq
           have hcomponent : (⟨a.val, ha⟩ : Fin ty_len.val) = srcIdx tFin :=
@@ -495,10 +480,9 @@ private theorem node_push_proj_refines (isTake : Bool) (t prod_ty : Std.U32) :
           obtain ⟨cmr, hcmr, hcmr_b⟩ := cmr_take_refines rt.cmr
           let tm : Simplicity.Term J (tyDenote ⟨prod_ty.val, hprod⟩) (tyDenote (tgtIdx tFin)) :=
             castTerm hProd rfl (.take (B := tyDenote ⟨b.val, hb⟩) (denote tFin))
-          set nd : node.Node := {
-            op := node.OP_TAKE, left := t, right := 0#u32, src_ty := prod_ty,
-            tgt_ty := nt.tgt_ty, aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32
-          }
+          set nd : node.Node :=
+            { op := node.OP_TAKE, left := t, right := 0#u32, src_ty := prod_ty, tgt_ty := nt.tgt_ty,
+              aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32 }
         all_goals
           finish_push hwf nd (mk_roots_for_term (jr := jr) tm cmr imr amr tp tc
             (by simp only [tm, cmr_castTerm, Simplicity.Merkle.cmr]; rw [hcmr_b, hrt.1])
@@ -582,10 +566,7 @@ theorem node_push_comp_refines (s t : Std.U32) :
     set ns := nodes.val[s.val]'(Nat.lt_of_lt_of_le hs hwf.len_le_nodes)
     set rs := roots.val[s.val]'(Nat.lt_of_lt_of_le hs hwf.len_le_roots)
     by_cases ht : t.val < node_len.val
-    · have hct : node.child nodes roots node_len t =
-          ok (.Ok (nodes.val[t.val]'(Nat.lt_of_lt_of_le ht hwf.len_le_nodes),
-                   roots.val[t.val]'(Nat.lt_of_lt_of_le ht hwf.len_le_roots))) := by
-        rw [child_wf hwf t, dif_pos ht]
+    · have hct := child_ok hwf ht
       set tFin : Fin node_len.val := ⟨t.val, ht⟩
       set nt := nodes.val[t.val]'(Nat.lt_of_lt_of_le ht hwf.len_le_nodes)
       set rt := roots.val[t.val]'(Nat.lt_of_lt_of_le ht hwf.len_le_roots)
@@ -603,10 +584,9 @@ theorem node_push_comp_refines (s t : Std.U32) :
         have hrs := hwf.child_roots_hash sFin; have hrt := hwf.child_roots_hash tFin
         let tm : Simplicity.Term J (tyDenote (srcIdx sFin)) (tyDenote (tgtIdx tFin)) :=
           .comp (denote sFin) (castTerm (congrArg tyDenote hmid.symm) rfl (denote tFin))
-        set nd : node.Node := {
-          op := node.OP_COMP, left := s, right := t, src_ty := ns.src_ty, tgt_ty := nt.tgt_ty,
-          aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32
-        }
+        set nd : node.Node :=
+          { op := node.OP_COMP, left := s, right := t, src_ty := ns.src_ty, tgt_ty := nt.tgt_ty,
+            aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32 }
         have htm1 : node.ty_tmrs tys tmrs ty_len ns.src_ty nt.tgt_ty =
             ok (core.result.Result.Ok (ta, tc)) := ty_tmrs_ok hwf.wf_ty hsrc_lt htgt_lt
         have htm2 : node.ty_tmrs tys tmrs ty_len ns.tgt_ty ns.tgt_ty =
@@ -623,12 +603,10 @@ theorem node_push_comp_refines (s t : Std.U32) :
           (hwf.entry_wf sFin).1 (hwf.entry_wf tFin).2.1
           (NodeOpWf.comp (nd := nd) hs ht rfl hmid rfl rfl rfl))
           [hct, hmeq, htm1, htm2, himr, hamr, hcmr] => [hs, ht, hmid]
-      · refine ⟨core.result.Result.Err node.NodeError.TypeMismatch, nodes, roots, node_len,
-          by simp [hct, u32_eq_iff, hmeq], ?_, PushErr.of_hwf hwf⟩
+      · reject_push hwf .TypeMismatch [hct, u32_eq_iff, hmeq]
         exact fun ⟨_, _, hmid, _⟩ =>
           hmeq ((hwf.entry_wf sFin).2.1.trans ((congrArg Fin.val hmid).trans (hwf.entry_wf tFin).1.symm))
-    · exact ⟨core.result.Result.Err node.NodeError.InvalidChild, nodes, roots, node_len,
-        by simp [child_wf hwf t, ht], fun ⟨_, h, _⟩ => ht h, PushErr.of_hwf hwf⟩
+    · reject_push hwf .InvalidChild [child_wf hwf t, ht]; exact fun ⟨_, h, _⟩ => ht h
   · rw [child_wf hwf s, dif_neg hs, bind_tc_ok]
     exact ⟨_, _, _, _, rfl, fun ⟨h, _⟩ => hs h, PushErr.of_hwf hwf⟩
 
@@ -664,33 +642,27 @@ theorem node_push_case_refines (s t prod_ab_c : Std.U32) :
     set ns := nodes.val[s.val]'(Nat.lt_of_lt_of_le hs hwf.len_le_nodes)
     set rs := roots.val[s.val]'(Nat.lt_of_lt_of_le hs hwf.len_le_roots)
     by_cases ht : t.val < node_len.val
-    · have hct : node.child nodes roots node_len t =
-          ok (.Ok (nodes.val[t.val]'(Nat.lt_of_lt_of_le ht hwf.len_le_nodes),
-                   roots.val[t.val]'(Nat.lt_of_lt_of_le ht hwf.len_le_roots))) := by
-        rw [child_wf hwf t, dif_pos ht]
+    · have hct := child_ok hwf ht
       set tFin : Fin node_len.val := ⟨t.val, ht⟩
       set nt := nodes.val[t.val]'(Nat.lt_of_lt_of_le ht hwf.len_le_nodes)
       set rt := roots.val[t.val]'(Nat.lt_of_lt_of_le ht hwf.len_le_roots)
       obtain ⟨r2, hr2, hr2_s⟩ := ty_case_split_wf hwf.wf_ty prod_ab_c
       cases r2 with
       | Err e =>
-        exact ⟨core.result.Result.Err e, nodes, roots, node_len, by simp [hct, hr2],
-          fun ⟨_, _, a, b, c, hcs, _⟩ => hr2_s a b c hcs, PushErr.of_hwf hwf⟩
+        reject_push hwf e [hct, hr2]; exact fun ⟨_, _, a, b, c, hcs, _⟩ => hr2_s a b c hcs
       | Ok abc =>
         rcases abc with ⟨a, b, c⟩
         obtain ⟨r3, hr3, hr3_s⟩ := ty_expect_prod_wf hwf.wf_ty ns.src_ty a c
         cases r3 with
         | Err e =>
-          refine ⟨core.result.Result.Err e, nodes, roots, node_len,
-            by simp [hct, hr2, hr3], ?_, PushErr.of_hwf hwf⟩
+          reject_push hwf e [hct, hr2, hr3]
           rintro ⟨_, _, _, _, _, hcs', hsp', _⟩
           obtain ⟨rfl, rfl, rfl⟩ := hr2_s.unique hcs'; exact hr3_s hsp'
         | Ok _ =>
           obtain ⟨r4, hr4, hr4_s⟩ := ty_expect_prod_wf hwf.wf_ty nt.src_ty b c
           cases r4 with
           | Err e =>
-            refine ⟨core.result.Result.Err e, nodes, roots, node_len,
-              by simp [hct, hr2, hr3, hr4], ?_, PushErr.of_hwf hwf⟩
+            reject_push hwf e [hct, hr2, hr3, hr4]
             rintro ⟨_, _, _, _, _, hcs', _, htp', _⟩
             obtain ⟨rfl, rfl, rfl⟩ := hr2_s.unique hcs'; exact hr4_s htp'
           | Ok _ =>
@@ -719,10 +691,9 @@ theorem node_push_case_refines (s t prod_ab_c : Std.U32) :
               let tm : Simplicity.Term J (tyDenote ⟨prod_ab_c.val, hp⟩) (tyDenote (tgtIdx sFin)) :=
                 castTerm hP0.symm rfl (.case (castTerm hsSrc rfl (denote sFin))
                   (castTerm htSrc (congrArg tyDenote htTgt) (denote tFin)))
-              set nd : node.Node := {
-                op := node.OP_CASE, left := s, right := t, src_ty := prod_ab_c,
-                tgt_ty := ns.tgt_ty, aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32
-              }
+              set nd : node.Node :=
+                { op := node.OP_CASE, left := s, right := t, src_ty := prod_ab_c, tgt_ty := ns.tgt_ty,
+                  aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32 }
               have htm : node.tmrs_abcd tys tmrs ty_len a b c ns.tgt_ty prod_ab_c =
                   ok (core.result.Result.Ok (ta, tb, tc, td, tp)) :=
                 tmrs_abcd_ok hwf.wf_ty ha hb hc hdLt hp
@@ -741,12 +712,10 @@ theorem node_push_case_refines (s t prod_ab_c : Std.U32) :
                   (tyDenote ⟨c.val, hc⟩) hP0.symm hsSrc htSrc rfl htTgt rfl rfl))
                 [hct, hr2, hr3, hr4, hdeq, htm, himr, hamr, hcmr] =>
                 [hs, ht, hp, _, _, _, hP0.symm, hsSrc, htSrc, htTgt]
-            · refine ⟨core.result.Result.Err node.NodeError.TypeMismatch, nodes, roots, node_len,
-                by simp [hct, hr2, hr3, hr4, u32_eq_iff, hdeq], ?_, PushErr.of_hwf hwf⟩
+            · reject_push hwf .TypeMismatch [hct, hr2, hr3, hr4, u32_eq_iff, hdeq]
               exact fun ⟨_, _, _, _, _, _, _, _, hteq, _⟩ =>
                 hdeq ((hwf.entry_wf sFin).2.1.trans ((congrArg Fin.val hteq).trans (hwf.entry_wf tFin).2.1.symm))
-    · exact ⟨core.result.Result.Err node.NodeError.InvalidChild, nodes, roots, node_len,
-        by simp [child_wf hwf t, ht], fun ⟨_, h, _⟩ => ht h, PushErr.of_hwf hwf⟩
+    · reject_push hwf .InvalidChild [child_wf hwf t, ht]; exact fun ⟨_, h, _⟩ => ht h
   · rw [child_wf hwf s, dif_neg hs, bind_tc_ok]
     exact ⟨_, _, _, _, rfl, fun ⟨h, _⟩ => hs h, PushErr.of_hwf hwf⟩
 
@@ -828,10 +797,9 @@ private theorem node_push_assert_refines (isLeft : Bool)
             castTerm hP0.symm rfl
               (.assertr (A := tyDenote ⟨a.val, ha⟩) (bytesToHash256 cmrH)
                 (castTerm hSrc rfl (denote cFin)))
-          set nd : node.Node := {
-            op := node.OP_ASSERTR, left := 0#u32, right := ch, src_ty := prod_ab_c,
-            tgt_ty := nc.tgt_ty, aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32
-          }
+          set nd : node.Node :=
+            { op := node.OP_ASSERTR, left := 0#u32, right := ch, src_ty := prod_ab_c, tgt_ty := nc.tgt_ty,
+              aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32 }
         case' true =>
           have hSrc : tyDenote (srcIdx cFin) =
               .prod (tyDenote ⟨a.val, ha⟩) (tyDenote ⟨c.val, hc⟩) := by
@@ -844,10 +812,9 @@ private theorem node_push_assert_refines (isLeft : Bool)
             castTerm hP0.symm rfl
               (.assertl (B := tyDenote ⟨b.val, hb⟩)
                 (castTerm hSrc rfl (denote cFin)) (bytesToHash256 cmrH))
-          set nd : node.Node := {
-            op := node.OP_ASSERTL, left := ch, right := 0#u32, src_ty := prod_ab_c,
-            tgt_ty := nc.tgt_ty, aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32
-          }
+          set nd : node.Node :=
+            { op := node.OP_ASSERTL, left := ch, right := 0#u32, src_ty := prod_ab_c, tgt_ty := nc.tgt_ty,
+              aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32 }
         all_goals
           simp at hr2
           finish_push hwf nd (mk_roots_for_term (jr := jr) tm cmr imr amr tp td
@@ -944,10 +911,7 @@ theorem node_push_pair_refines (s t prod_bc : Std.U32) :
     set ns := nodes.val[s.val]'(Nat.lt_of_lt_of_le hs hwf.len_le_nodes)
     set rs := roots.val[s.val]'(Nat.lt_of_lt_of_le hs hwf.len_le_roots)
     by_cases ht : t.val < node_len.val
-    · have hct : node.child nodes roots node_len t =
-          ok (.Ok (nodes.val[t.val]'(Nat.lt_of_lt_of_le ht hwf.len_le_nodes),
-                   roots.val[t.val]'(Nat.lt_of_lt_of_le ht hwf.len_le_roots))) := by
-        rw [child_wf hwf t, dif_pos ht]
+    · have hct := child_ok hwf ht
       set tFin : Fin node_len.val := ⟨t.val, ht⟩
       set nt := nodes.val[t.val]'(Nat.lt_of_lt_of_le ht hwf.len_le_nodes)
       set rt := roots.val[t.val]'(Nat.lt_of_lt_of_le ht hwf.len_le_roots)
@@ -955,8 +919,7 @@ theorem node_push_pair_refines (s t prod_bc : Std.U32) :
         ty_split_wf hwf.wf_ty prod_bc types.TY_PROD node.NodeError.InvalidType
       cases r2 with
       | Err e =>
-        exact ⟨core.result.Result.Err e, nodes, roots, node_len, by simp [hct, hr2],
-          fun ⟨_, _, b, c, htag, _⟩ => hr2_s b c htag, PushErr.of_hwf hwf⟩
+        reject_push hwf e [hct, hr2]; exact fun ⟨_, _, b, c, htag, _⟩ => hr2_s b c htag
       | Ok bc =>
         rcases bc with ⟨b, c⟩
         by_cases h1 : ns.src_ty.val = nt.src_ty.val
@@ -983,10 +946,9 @@ theorem node_push_pair_refines (s t prod_bc : Std.U32) :
               let tm : Simplicity.Term J (tyDenote (srcIdx sFin)) (tyDenote ⟨prod_bc.val, hp⟩) :=
                 castTerm rfl hP
                   (.pair (denote sFin) (castTerm (congrArg tyDenote htSrc) rfl (denote tFin)))
-              set nd : node.Node := {
-                op := node.OP_PAIR, left := s, right := t, src_ty := ns.src_ty, tgt_ty := prod_bc,
-                aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32
-              }
+              set nd : node.Node :=
+                { op := node.OP_PAIR, left := s, right := t, src_ty := ns.src_ty, tgt_ty := prod_bc,
+                  aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32 }
               have htm1 : node.ty_tmrs tys tmrs ty_len ns.src_ty prod_bc =
                   ok (core.result.Result.Ok (ta, tp)) := ty_tmrs_ok hwf.wf_ty hsrcLt hp
               have htm2 : node.ty_tmrs tys tmrs ty_len b c =
@@ -1002,22 +964,16 @@ theorem node_push_pair_refines (s t prod_bc : Std.U32) :
                 ((srcIdx sFin) ⟨prod_bc.val, hp⟩ tm
                 (hwf.entry_wf sFin).1 rfl (NodeOpWf.pair (nd := nd) hs ht rfl htSrc hP rfl rfl))
                 [hct, hr2, h1, h2, h3, htm1, htm2, himr, hamr, hcmr] => [hs, ht, hp, htSrc, hP]
-            · refine ⟨core.result.Result.Err node.NodeError.TypeMismatch, nodes, roots, node_len,
-                by simp [hct, hr2, u32_eq_iff, h2, h3], ?_, PushErr.of_hwf hwf⟩
+            · reject_push hwf .TypeMismatch [hct, hr2, u32_eq_iff, h2, h3]
               rintro ⟨_, _, _, _, htag', _, _, hc', _⟩
-              obtain ⟨_, rfl⟩ := hr2_s.unique htag'
-              exact h3 (hc'.trans (hwf.entry_wf tFin).2.1.symm)
-          · refine ⟨core.result.Result.Err node.NodeError.TypeMismatch, nodes, roots, node_len,
-              by simp [hct, hr2, u32_eq_iff, h1, h2], ?_, PushErr.of_hwf hwf⟩
+              obtain ⟨_, rfl⟩ := hr2_s.unique htag'; exact h3 (hc'.trans (hwf.entry_wf tFin).2.1.symm)
+          · reject_push hwf .TypeMismatch [hct, hr2, u32_eq_iff, h1, h2]
             rintro ⟨_, _, _, _, htag', _, hb', _, _⟩
-            obtain ⟨rfl, _⟩ := hr2_s.unique htag'
-            exact h2 (hb'.trans (hwf.entry_wf sFin).2.1.symm)
-        · refine ⟨core.result.Result.Err node.NodeError.TypeMismatch, nodes, roots, node_len,
-            by simp [hct, hr2, u32_eq_iff, h1], ?_, PushErr.of_hwf hwf⟩
+            obtain ⟨rfl, _⟩ := hr2_s.unique htag'; exact h2 (hb'.trans (hwf.entry_wf sFin).2.1.symm)
+        · reject_push hwf .TypeMismatch [hct, hr2, u32_eq_iff, h1]
           exact fun ⟨_, _, _, _, _, hseq, _⟩ =>
             h1 ((hwf.entry_wf sFin).1.trans ((congrArg Fin.val hseq).trans (hwf.entry_wf tFin).1.symm))
-    · exact ⟨core.result.Result.Err node.NodeError.InvalidChild, nodes, roots, node_len,
-        by simp [child_wf hwf t, ht], fun ⟨_, h, _⟩ => ht h, PushErr.of_hwf hwf⟩
+    · reject_push hwf .InvalidChild [child_wf hwf t, ht]; exact fun ⟨_, h, _⟩ => ht h
   · rw [child_wf hwf s, dif_neg hs, bind_tc_ok]
     exact ⟨_, _, _, _, rfl, fun ⟨h, _⟩ => hs h, PushErr.of_hwf hwf⟩
 
@@ -1058,10 +1014,7 @@ theorem node_push_disconnect_refines (s t prod_bd : Std.U32) :
     set ns := nodes.val[s.val]'(Nat.lt_of_lt_of_le hs hwf.len_le_nodes)
     set rs := roots.val[s.val]'(Nat.lt_of_lt_of_le hs hwf.len_le_roots)
     by_cases ht : t.val < node_len.val
-    · have hct : node.child nodes roots node_len t =
-          ok (.Ok (nodes.val[t.val]'(Nat.lt_of_lt_of_le ht hwf.len_le_nodes),
-                   roots.val[t.val]'(Nat.lt_of_lt_of_le ht hwf.len_le_roots))) := by
-        rw [child_wf hwf t, dif_pos ht]
+    · have hct := child_ok hwf ht
       set tFin : Fin node_len.val := ⟨t.val, ht⟩
       set nt := nodes.val[t.val]'(Nat.lt_of_lt_of_le ht hwf.len_le_nodes)
       set rt := roots.val[t.val]'(Nat.lt_of_lt_of_le ht hwf.len_le_roots)
@@ -1069,23 +1022,20 @@ theorem node_push_disconnect_refines (s t prod_bd : Std.U32) :
         ty_split_wf hwf.wf_ty prod_bd types.TY_PROD node.NodeError.InvalidType
       cases r2 with
       | Err e =>
-        exact ⟨core.result.Result.Err e, nodes, roots, node_len, by simp [hct, hr2],
-          fun ⟨_, _, b, d, _, _, hbd, _⟩ => hr2_s b d hbd, PushErr.of_hwf hwf⟩
+        reject_push hwf e [hct, hr2]; exact fun ⟨_, _, b, d, _, _, hbd, _⟩ => hr2_s b d hbd
       | Ok bd =>
         rcases bd with ⟨b, d⟩
         obtain ⟨r3, hr3, hr3_s⟩ :=
           ty_split_wf hwf.wf_ty ns.src_ty types.TY_PROD node.NodeError.TypeMismatch
         cases r3 with
         | Err e =>
-          exact ⟨core.result.Result.Err e, nodes, roots, node_len, by simp [hct, hr2, hr3],
-            fun ⟨_, _, _, _, w, a, _, hwa, _⟩ => hr3_s w a hwa, PushErr.of_hwf hwf⟩
+          reject_push hwf e [hct, hr2, hr3]; exact fun ⟨_, _, _, _, w, a, _, hwa, _⟩ => hr3_s w a hwa
         | Ok wa =>
           rcases wa with ⟨w, a⟩
           obtain ⟨b1, hb1, hb1_i, hb1_w⟩ := ty_is_word_refines hwf.wf_ty w 8#u32
           cases b1 with
           | false =>
-            refine ⟨core.result.Result.Err node.NodeError.TypeMismatch, nodes, roots, node_len,
-              by simp [hct, hr2, hr3, hb1], ?_, PushErr.of_hwf hwf⟩
+            reject_push hwf .TypeMismatch [hct, hr2, hr3, hb1]
             rintro ⟨_, _, _, _, _, _, _, hwa', hw8', _⟩
             obtain ⟨rfl, rfl⟩ := hr3_s.unique hwa'
             exact absurd (hb1_i.mpr hw8') Bool.false_ne_true
@@ -1093,8 +1043,7 @@ theorem node_push_disconnect_refines (s t prod_bd : Std.U32) :
             obtain ⟨r4, hr4, hr4_s⟩ := ty_expect_prod_wf hwf.wf_ty ns.tgt_ty b nt.src_ty
             cases r4 with
             | Err e =>
-              refine ⟨core.result.Result.Err e, nodes, roots, node_len,
-                by simp [hct, hr2, hr3, hb1, hr4], ?_, PushErr.of_hwf hwf⟩
+              reject_push hwf e [hct, hr2, hr3, hb1, hr4]
               rintro ⟨_, _, _, _, _, _, hbd', _, _, hbc', _⟩
               obtain ⟨rfl, rfl⟩ := hr2_s.unique hbd'; exact hr4_s hbc'
             | Ok _ =>
@@ -1147,10 +1096,9 @@ theorem node_push_disconnect_refines (s t prod_bd : Std.U32) :
                         wfTy_tmr_hash hwf.wf_ty ⟨d.val, hd⟩, hrs.2.2.2, hrt.2.2.2])
                     (by rw [← haFin]; exact wfTy_tmr_bytes hwf.wf_ty ⟨a.val, ha⟩)
                     (wfTy_tmr_bytes hwf.wf_ty ⟨prod_bd.val, hp⟩)
-                set nd : node.Node := {
-                  op := node.OP_DISCONNECT, left := s, right := t, src_ty := a, tgt_ty := prod_bd,
-                  aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32
-                }
+                set nd : node.Node :=
+                  { op := node.OP_DISCONNECT, left := s, right := t, src_ty := a, tgt_ty := prod_bd,
+                    aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32 }
                 obtain ⟨res, n', r', l', hst, hsp⟩ :=
                   store_node_push_refines hwf nd r6 ⟨_, ha'⟩ ⟨prod_bd.val, hp⟩ tm
                     (congrArg UScalar.val ha_eq) rfl rfl rfl
@@ -1170,13 +1118,10 @@ theorem node_push_disconnect_refines (s t prod_bd : Std.U32) :
                     exact ⟨hs, ht, ha', hp, _, _, _, hsSrc, hsTgt, rfl, htTgt, hBD0.symm, hpok⟩
                   | Err _ =>
                     exact ⟨fun ⟨_, _, _, _, _, _, _, _, _, _, _, hc⟩ => hsp.2.1 hc, hsp.2.2⟩
-              · refine ⟨core.result.Result.Err node.NodeError.TypeMismatch, nodes, roots, node_len,
-                  by simp [hct, hr2, hr3, hb1, hr4, u32_eq_iff, hdeq], ?_, PushErr.of_hwf hwf⟩
+              · reject_push hwf .TypeMismatch [hct, hr2, hr3, hb1, hr4, u32_eq_iff, hdeq]
                 rintro ⟨_, _, _, _, _, _, hbd', _, _, _, hd', _⟩
-                obtain ⟨_, rfl⟩ := hr2_s.unique hbd'
-                exact hdeq (hd'.trans (hwf.entry_wf tFin).2.1.symm)
-    · exact ⟨core.result.Result.Err node.NodeError.InvalidChild, nodes, roots, node_len,
-        by simp [child_wf hwf t, ht], fun ⟨_, h, _⟩ => ht h, PushErr.of_hwf hwf⟩
+                obtain ⟨_, rfl⟩ := hr2_s.unique hbd'; exact hdeq (hd'.trans (hwf.entry_wf tFin).2.1.symm)
+    · reject_push hwf .InvalidChild [child_wf hwf t, ht]; exact fun ⟨_, h, _⟩ => ht h
   · rw [child_wf hwf s, dif_neg hs, bind_tc_ok]
     exact ⟨_, _, _, _, rfl, fun ⟨h, _⟩ => hs h, PushErr.of_hwf hwf⟩
 
@@ -1207,10 +1152,9 @@ theorem node_push_witness_refines
     obtain ⟨amr, hamr, hamr_b⟩ := amr_witness_refines ta tb value_hash
     have hvh := bytesToHash256_of_toBytesList (hval htgt)
     let tm : Simplicity.Term J (tyDenote sIdx) (tyDenote tIdx) := .witness (b htgt)
-    let nd : node.Node := {
-      op := node.OP_WITNESS, left := val_offset, right := val_len, src_ty, tgt_ty,
-      aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32
-    }
+    let nd : node.Node :=
+      { op := node.OP_WITNESS, left := val_offset, right := val_len, src_ty, tgt_ty,
+        aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32 }
     finish_push hwf nd (mk_roots_for_term (jr := jr) tm cmr imr amr ta tb hcmr_b
       (by rw [himr_b, hvh, wfTy_tmr_hash hwf.wf_ty tIdx]; rfl)
       (by rw [hamr_b, wfTy_tmr_hash hwf.wf_ty sIdx, wfTy_tmr_hash hwf.wf_ty tIdx, hvh]; rfl)
@@ -1243,10 +1187,8 @@ theorem node_push_fail_refines
     obtain ⟨amr, hamr, hamr_b⟩ := amr_fail_refines h1 h2
     let tm : Simplicity.Term J (tyDenote sIdx) (tyDenote tIdx) :=
       .fail (bytesToHash256 h1) (bytesToHash256 h2)
-    let nd : node.Node := {
-      op := node.OP_FAIL, left := 0#u32, right := 0#u32, src_ty, tgt_ty,
-      aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32
-    }
+    let nd : node.Node :=
+      { op := node.OP_FAIL, left := 0#u32, right := 0#u32, src_ty, tgt_ty, aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32 }
     finish_push hwf nd (mk_roots_for_term (jr := jr) tm imr imr amr ta tb himr_b himr_b hamr_b
       (wfTy_tmr_bytes hwf.wf_ty sIdx) (wfTy_tmr_bytes hwf.wf_ty tIdx))
       (sIdx tIdx tm rfl rfl (NodeOpWf.fail (bytesToHash256 h1) (bytesToHash256 h2) rfl rfl rfl rfl))
@@ -1279,32 +1221,28 @@ theorem node_push_word_refines
     set tu := tmrs.val[unit_ty.val]'(Nat.lt_of_lt_of_le hu hwf.wf_ty.len_le_tmrs)
     set tw := tmrs.val[word_ty.val]'(Nat.lt_of_lt_of_le hw hwf.wf_ty.len_le_tmrs)
     by_cases hn : n ≥ 32#u32
-    · refine ⟨core.result.Result.Err node.NodeError.InvalidType, nodes, roots, node_len,
-        by simp [hn], ?_, PushErr.of_hwf hwf⟩
+    · reject_push hwf .InvalidType [hn]
       exact fun ⟨_, _, hlt, _⟩ => by have : 32 ≤ n.val := hn; omega
     · have hn_lt : n.val < 32 := by have : ¬ (32 ≤ n.val) := hn; omega
       obtain ⟨b, hb, hb_i⟩ := ty_is_unit_wf hwf.wf_ty unit_ty
       cases b with
       | false =>
-        refine ⟨core.result.Result.Err node.NodeError.InvalidType, nodes, roots, node_len,
-          by simp [hn, hb], ?_, PushErr.of_hwf hwf⟩
+        reject_push hwf .InvalidType [hn, hb]
         exact fun ⟨hu', _, _, hU, _⟩ => absurd (hb_i.mpr ⟨hu', hU⟩) Bool.false_ne_true
       | true =>
         obtain ⟨_, hU⟩ := hb_i.mp rfl
         obtain ⟨b1, hb1, hb1_i, hb1_w⟩ := ty_is_word_refines hwf.wf_ty word_ty n
         cases b1 with
         | false =>
-          refine ⟨core.result.Result.Err node.NodeError.InvalidType, nodes, roots, node_len,
-            by simp [hn, hb, hb1], ?_, PushErr.of_hwf hwf⟩
+          reject_push hwf .InvalidType [hn, hb, hb1]
           exact fun ⟨_, _, _, _, hW, _⟩ => absurd (hb1_i.mpr hW) Bool.false_ne_true
         | true =>
           obtain ⟨_, hW⟩ := hb1_w rfl
           let tm : Simplicity.Term J (tyDenote uIdx) (tyDenote wIdx) :=
             castTerm hU.symm hW.symm (.word n.val w)
-          set nd : node.Node := {
-            op := node.OP_WORD, left := bit_offset, right := 0#u32, src_ty := unit_ty,
-            tgt_ty := word_ty, aux0 := n, aux1 := 0#u32, aux2 := 0#u32
-          }
+          set nd : node.Node :=
+            { op := node.OP_WORD, left := bit_offset, right := 0#u32, src_ty := unit_ty, tgt_ty := word_ty,
+              aux0 := n, aux1 := 0#u32, aux2 := 0#u32 }
           finish_push hwf nd (mk_roots_for_term (jr := jr) tm word_cmr word_cmr word_cmr tu tw
             (by simp only [tm, cmr_castTerm, Simplicity.Merkle.cmr]; exact hw_cmr)
             (by simp only [tm, imr_castTerm, Simplicity.Merkle.imr]; exact hw_cmr)
@@ -1342,10 +1280,8 @@ theorem node_push_jet_refines
     set ta := tmrs.val[src_ty.val]'(Nat.lt_of_lt_of_le hsrc hwf.wf_ty.len_le_tmrs)
     set tb := tmrs.val[tgt_ty.val]'(Nat.lt_of_lt_of_le htgt hwf.wf_ty.len_le_tmrs)
     let tm : Simplicity.Term J (tyDenote sIdx) (tyDenote tIdx) := .jet (j hsrc htgt)
-    let nd : node.Node := {
-      op := node.OP_JET, left := 0#u32, right := 0#u32, src_ty, tgt_ty,
-      aux0 := jet_id, aux1 := 0#u32, aux2 := 0#u32
-    }
+    let nd : node.Node :=
+      { op := node.OP_JET, left := 0#u32, right := 0#u32, src_ty, tgt_ty, aux0 := jet_id, aux1 := 0#u32, aux2 := 0#u32 }
     finish_push hwf nd (mk_roots_for_term (jr := jr) tm jet_cmr jet_cmr jet_cmr ta tb
       (hjet hsrc htgt) (hjet hsrc htgt) (hjet hsrc htgt)
       (wfTy_tmr_bytes hwf.wf_ty sIdx) (wfTy_tmr_bytes hwf.wf_ty tIdx))

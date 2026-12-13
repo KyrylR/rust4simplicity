@@ -55,12 +55,18 @@ wire_total get_total a b => infer.get
 @[step] theorem init_total vars i k a b : infer.init vars i k a b ⦃ fun vs => vs.length = vars.length ⦄ := by
   unfold infer.init; wire_steps
 
+local macro "loop_steps " fn:ident bd:ident " | " m:term " with " p:term : tactic =>
+  `(tactic|
+    (unfold $fn
+     apply loop.spec_decr_nat (measure := $m) (inv := $p)
+     · intro _ _; repeat' casesm Prod _ _
+       unfold $bd; dsimp only
+       wire_steps
+     · trivial))
+
 @[step] theorem find_loop_total vars x levels :
     infer.find_loop vars x levels ⦃ fun vs => vs.2.length = vars.length ⦄ := by
-  unfold infer.find_loop
-  apply loop.spec_decr_nat (measure := fun (_, _, n) => n.val) (inv := fun x => x.1.length = vars.length)
-  · rintro ⟨_, _, _⟩ _; unfold infer.find_loop.body; dsimp only; wire_steps
-  · trivial
+  loop_steps infer.find_loop infer.find_loop.body | (fun (_, _, n) => n.val) with (fun x => x.1.length = vars.length)
 
 @[step] theorem find_total vars x : infer.find vars x ⦃ fun vs => vs.2.length = vars.length ⦄ := by
   unfold infer.find; wire_steps
@@ -73,10 +79,7 @@ wire_total get_total a b => infer.get
 
 local macro "seed_loop " n:ident " => " fn:ident bd:ident : command =>
   `(@[step] theorem $n vars k : $fn vars k ⦃ fun vs => vs.length = vars.length ⦄ := by
-    unfold $fn
-    apply loop.spec_decr_nat (measure := fun (_, n) => n.val) (inv := fun x => x.1.length = vars.length)
-    · rintro ⟨_, _⟩ _; unfold $bd; dsimp only; wire_steps
-    · trivial)
+    loop_steps $fn $bd | (fun (_, n) => n.val) with (fun x => x.1.length = vars.length))
 
 seed_loop seed_loop0_total => infer.seed_loop0 infer.seed_loop0.body
 seed_loop seed_loop1_total => infer.seed_loop1 infer.seed_loop1.body
@@ -92,7 +95,9 @@ wire_loop equation_loop_total a b c d e f g h => infer.equation_loop infer.equat
 wire_total equation_total a b c d e f => infer.equation
 wire_total src_total a => infer.src
 wire_total tgt_total a => infer.tgt
-wire_total bind_shape_total a b c shape => infer.bind_shape by rcases shape with ⟨shape⟩; unfold infer.bind_shape; wire_steps
+wire_total bind_shape_total a b c shape => infer.bind_shape by
+  rcases shape with ⟨shape⟩
+  unfold infer.bind_shape; wire_steps
 wire_total extension_total p id => infer.extension by induction p <;> unfold infer.extension <;> wire_steps
 wire_total constrain_total a b c d e f => infer.constrain
 wire_total key_bit_total a b c d => infer.key_bit
@@ -101,9 +106,11 @@ wire_total descend_total a b c d e f => infer.descend
 wire_total add_row_total a b c d e f g h i => infer.add_row
 wire_total intern_total a b c d e f g h => infer.intern
 wire_total visit_total a b c d e f g => infer.visit
-wire_loop freeze_loop_total a b c d e f g h i j => infer.freeze_loop infer.freeze_loop.body | (fun (_, _, _, _, _, _, _, _, n) => n.val)
+wire_loop freeze_loop_total a b c d e f g h i j =>
+  infer.freeze_loop infer.freeze_loop.body | (fun (_, _, _, _, _, _, _, _, n) => n.val)
 wire_total freeze_total a b c d e f g h => infer.freeze
-wire_loop infer_types_for_loop0_total a b c d e f => infer.infer_types_for_loop0 infer.infer_types_for_loop0.body | (fun (_, _, n) => n.val)
+wire_loop infer_types_for_loop0_total a b c d e f =>
+  infer.infer_types_for_loop0 infer.infer_types_for_loop0.body | (fun (_, _, n) => n.val)
 wire_loop infer_types_for_loop1_total a b c d e f g h i => infer.infer_types_for_loop1 infer.infer_types_for_loop1.body
   | (fun (_, _, _, _, _, _, _, n) => n.val)
 wire_total infer_types_for_total a b c d e f g h => infer.infer_types_for
@@ -117,25 +124,20 @@ wire_total collect_wire_identities_into_total a b c d e f => infer.collect_wire_
 
 @[step] theorem radix_pass_loop0_total identities b ends left (hb : b.val < 32) :
     infer.radix_pass_loop0 identities b ends left ⦃ fun _ => True ⦄ := by
-  unfold infer.radix_pass_loop0
-  apply loop.spec_decr_nat (measure := fun (_, n) => n.val) (inv := fun _ => True)
-  · rintro ⟨_, _⟩ _; unfold infer.radix_pass_loop0.body; dsimp only; wire_steps
-  · trivial
+  loop_steps infer.radix_pass_loop0 infer.radix_pass_loop0.body | (fun (_, n) => n.val) with (fun _ => True)
 
 wire_loop radix_pass_loop1_total a b c => infer.radix_pass_loop1 infer.radix_pass_loop1.body | (fun (_, n, _) => n.val) then (
   rw [U32.cast_Usize_val_eq, Array.length, Array.length_eq]; exact Nat.lt_of_le_of_lt (masked_lt _ _) (by decide))
 
 @[step] theorem radix_pass_loop2_total identities input output b ends rest (hb : b.val < 32) :
     infer.radix_pass_loop2 identities input output b ends rest ⦃ fun _ => True ⦄ := by
-  unfold infer.radix_pass_loop2
-  apply loop.spec_decr_nat (measure := fun (_, _, n) => n.val) (inv := fun _ => True)
-  · rintro ⟨_, _, _⟩ _; unfold infer.radix_pass_loop2.body; dsimp only; wire_steps
-  · trivial
+  loop_steps infer.radix_pass_loop2 infer.radix_pass_loop2.body | (fun (_, _, n) => n.val) with (fun _ => True)
 
 wire_total radix_pass_total a b c d => infer.radix_pass by
   unfold infer.radix_pass; wire_steps
   all_goals (rw [U32.cast_Usize_val_eq]; exact Nat.lt_of_le_of_lt (masked_lt _ _) (by decide))
-wire_loop check_maximal_sharing_into_loop0_total a b => infer.check_maximal_sharing_into_loop0 infer.check_maximal_sharing_into_loop0.body
+wire_loop check_maximal_sharing_into_loop0_total a b =>
+  infer.check_maximal_sharing_into_loop0 infer.check_maximal_sharing_into_loop0.body
   | (fun (_, n) => n.val)
 wire_loop check_maximal_sharing_into_loop1_total a b c d =>
   infer.check_maximal_sharing_into_loop1 infer.check_maximal_sharing_into_loop1.body | (fun (_, _, n) => n.val)

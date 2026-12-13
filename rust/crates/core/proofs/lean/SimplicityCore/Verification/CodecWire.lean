@@ -31,8 +31,10 @@ theorem fail_error {e : codec.CodecError} (he : codec.BitReader.fail r e = ok r'
     r'.error ≠ .None := by
   unfold codec.BitReader.fail at he
   split at he
-  · cases he; intro h; cases h
-  · rename_i h; cases he; rw [h]; intro h; cases h
+  · cases he
+    exact fun h => nomatch h
+  · rename_i h; cases he
+    rw [h]; exact fun h => nomatch h
 
 theorem reserve_sound {b : Bool}
     (he : codec.BitReader.reserve r n d = ok (b,r')) (hr : r'.error = .None) :
@@ -42,7 +44,9 @@ theorem reserve_sound {b : Bool}
   simp only [codec.BitReader.reserve,lift,u64_wrap_add,bind_tc_ok,slice_len_ok] at he
   obtain ⟨rr,hx,hy⟩ := bind_success he
   split at hy <;> cases hy
-  case h_2.refl => rename_i hbad; rw [hr] at hbad; cases hbad
+  case h_2.refl =>
+    rename_i hbad
+    rw [hr] at hbad; cases hbad
   split at hx
   · exact (fail_error hx hr).elim
   rename_i hle
@@ -120,9 +124,13 @@ theorem decode_record_span {mode profile i hidden used node hidden' used'}
     exact ⟨hr,hfit,by omega⟩
   all_goals
     repeat' first
-      | solve | cases he; exact absurd htag (by simp only [global_simps]; decide)
+      | solve
+        | cases he
+          exact absurd htag (by simp only [global_simps]; decide)
       | solve | cases he
-      | solve | cases he; unfold codec.WORD at htag; exact absurd htag (by assumption)
+      | solve
+        | cases he
+          unfold codec.WORD at htag; exact absurd htag (by assumption)
       | dsimp only [Std.uncurry] at he
       | split at he
       | obtain ⟨_,_,he⟩ := bind_success he

@@ -35,9 +35,12 @@ private theorem prefix_total {α : Type} (s : Slice α) (n : Std.Usize) (h : ¬ 
 
 wire_total PruneError.Insts.CoreCloneClone.clone_total a => prune.PruneError.Insts.CoreCloneClone.clone
 wire_total Key.Insts.CoreCloneClone.clone_total a => prune.Key.Insts.CoreCloneClone.clone
-wire_loop difference_loop_total a b c => prune.difference_loop prune.difference_loop.body | (fun n => n.val) then exact digest_index _ _
+wire_loop difference_loop_total a b c => prune.difference_loop prune.difference_loop.body
+  | (fun n => n.val) then exact digest_index _ _
 wire_total difference_total a b => prune.difference
-wire_total zero_total a b => prune.zero by unfold prune.zero; wire_steps; exact digest_index _ _
+wire_total zero_total a b => prune.zero by
+  unfold prune.zero; wire_steps
+  exact digest_index _ _
 wire_loop descend_loop_total a b c d e f => prune.descend_loop prune.descend_loop.body | (fun (_, _, n) => n.val)
 wire_total descend_total a b c d => prune.descend
 wire_total intern_total a b c d => prune.intern
@@ -79,11 +82,16 @@ wire_total Pruned.Insts.CoreCloneClone.clone_total a => prune.Pruned.Insts.CoreC
 wire_total rebuild_total a b c d e f g h i j k l m n o p q r s t => prune.rebuild
 wire_total strict_total p w prof net a b c d e f g h i j k => prune.strict by
   induction prof <;> unfold prune.strict <;> wire_steps
-wire_total prune_program_into_total a b c d e f g h i j k l m n o p q r s t u v w x y z a1 b1 => prune.prune_program_into by
-  unfold prune.prune_program_into; wire_steps; all_goals (apply prefix_total; assumption)
-wire_total prune_core_program_into_total a b c d e f g h i j k l m n o p q r s t u v w x y z a1 b1 => prune.prune_core_program_into
-wire_total prune_bitcoin_program_into_total a b c d e f g h i j k l m n o p q r s t u v w x y z a1 => prune.prune_bitcoin_program_into
-wire_total prune_elements_program_into_total a b c d e f g h i j k l m n o p q r s t u v w x y z a1 => prune.prune_elements_program_into
+wire_total prune_program_into_total a b c d e f g h i j k l m n o p q r s t u v w x y z a1 b1 =>
+  prune.prune_program_into by
+  unfold prune.prune_program_into; wire_steps
+  all_goals (apply prefix_total; assumption)
+wire_total prune_core_program_into_total a b c d e f g h i j k l m n o p q r s t u v w x y z a1 b1 =>
+  prune.prune_core_program_into
+wire_total prune_bitcoin_program_into_total a b c d e f g h i j k l m n o p q r s t u v w x y z a1 =>
+  prune.prune_bitcoin_program_into
+wire_total prune_elements_program_into_total a b c d e f g h i j k l m n o p q r s t u v w x y z a1 =>
+  prune.prune_elements_program_into
 
 export SimplicityCore.Verification.Common (guard_passed)
 
@@ -108,14 +116,16 @@ private theorem split_lt (x : Std.U32) (d : Std.U8) (h : x.val < 32) {k : Std.U3
 private theorem suffix {a b : Digest} (n : Std.U32) (hn : n.val ≤ 32)
     (run : prune.difference_loop a b n = ok 256#u32) :
     ∀ j (hj : j < 32), 32 - n.val ≤ j →
-      a.val[j]'(by rw [a.property]; exact hj) = b.val[j]'(by rw [b.property]; exact hj) := by
+      a.val[j]'(hj.trans_eq a.property.symm) = b.val[j]'(hj.trans_eq b.property.symm) := by
   induction n using WellFounded.induction (measure (fun x : Std.U32 => x.val)).wf with
   | h n ih =>
-    intro j hj lo; have pos : n > 0#u32 := by change 0 < n.val; omega
+    intro j hj lo
+    have pos : n > 0#u32 := by change 0 < n.val; omega
     obtain ⟨k, hk, vk⟩ := u32_sub_ok (x := n) (y := 1#u32) pos; change k.val = n.val - 1 at vk
     let x := u32 ((31#u32).val - k.val)
     have vx : x.val = 32 - n.val := by
-      change (u32 (31 - k.val)).val = _; rw [val32 (by omega)]; omega
+      change (u32 (31 - k.val)).val = _
+      rw [val32 (by omega)]; omega
     have hx : x.val < 32 := by omega
     let i := UScalar.cast .Usize x; have vi : i.val = x.val := U32.cast_Usize_val_eq _
     have hi : i.val < (32#usize).val := by change i.val < 32; omega
@@ -123,7 +133,7 @@ private theorem suffix {a b : Digest} (n : Std.U32) (hn : n.val ≤ 32)
     simp only [prune.difference_loop.body.eq_def a b n, pos, ↓reduceIte, hk, bind_tc_ok,
       sub32 (show k.val ≤ (31#u32).val by change k.val ≤ 31; omega), lift] at run
     rw [and31 hx, array_index_eq a i hi, bind_tc_ok, array_index_eq b i hi, bind_tc_ok] at run
-    let d := a.val[i.val]'(by rw [a.property]; exact hi) ^^^ b.val[i.val]'(by rw [b.property]; exact hi)
+    let d := a.val[i.val]'(hi.trans_eq a.property.symm) ^^^ b.val[i.val]'(hi.trans_eq b.property.symm)
     by_cases hd : d != 0#u8
     · rw [if_pos hd] at run
       simp only [show core.num.U32.wrapping_mul x 8#u32 = ok ⟨x.bv * (8#u32).bv⟩ from rfl,

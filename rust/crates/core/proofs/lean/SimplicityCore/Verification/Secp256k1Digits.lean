@@ -23,7 +23,8 @@ private theorem pack_val (a b c d : Std.U32) : limbsVal (pack a b c d) = a.val +
 theorem high_four {n : Std.Usize} (x : Array Std.U32 n) (i : Nat) :
     limbsVal (pack (digit x i) (digit x (i+1)) (digit x (i+2)) (digit x (i+3))) = low x (i+4) / (2^32)^i := by
   rw [pack_val, show low x (i+4) = low x i + (2^32)^i *
-    ((digit x i).val + 2^32*(digit x (i+1)).val + 2^64*(digit x (i+2)).val + 2^96*(digit x (i+3)).val) by simp only [low, pow_succ]; ring,
+      ((digit x i).val + 2^32*(digit x (i+1)).val + 2^64*(digit x (i+2)).val + 2^96*(digit x (i+3)).val) by
+      simp only [low, pow_succ]; ring,
     Nat.add_mul_div_left _ _ (Nat.pow_pos (by decide)), Nat.div_eq_of_lt (low_lt _ _), Nat.zero_add]
 
 theorem low_four (x : Limbs) : limbsVal (pack (digit x 0) (digit x 1) (digit x 2) (digit x 3)) = limbsVal x % 2^128 := by
@@ -36,12 +37,15 @@ private theorem carry_bit (x : Array Std.U32 16#usize) :
   rw [digit_val x (show 11 < 16 by decide)]; change low x 16 / (2^32)^11 % (2^31 * 2) / 2^31 = _
   rw [Nat.mod_mul_right_div_self, Nat.div_div_eq_div_mul]; rfl
 
-private theorem rounded_spec (k g : Limbs) : rounded_product k g ⦃ fun t => limbsVal t = roundedProduct (limbsVal k) (limbsVal g) ⦄ := by
+private theorem rounded_spec (k g : Limbs) :
+    rounded_product k g ⦃ fun t => limbsVal t = roundedProduct (limbsVal k) (limbsVal g) ⦄ := by
   obtain ⟨t, ht, et⟩ := mul_wide_refines k g
   simp (disch := decide) only [rounded_product, ht, bind_tc_ok, index_digit, u32_shr_ok]
   unfold scalar_add; apply WP.exists_imp_spec
-  have h := high_four t 12; have c := carry_bit t; rw [show 12+4 = 16 from rfl, et] at h; rw [et] at c
-  unfold roundedProduct scAdd scNorm; rw [← c]; change ∃ _, _ ∧ _ = (limbsVal k * limbsVal g / (2^32)^12 + _) % _
+  have h := high_four t 12; have c := carry_bit t
+  rw [show 12+4 = 16 from rfl, et] at h; rw [et] at c
+  unfold roundedProduct scAdd scNorm; rw [← c]
+  change ∃ _, _ ∧ _ = (limbsVal k * limbsVal g / (2^32)^12 + _) % _
   rw [← h]; exact add_mod_refines scalarMod _ _
 
 theorem split_spec (k : Limbs) (hk : limbsVal k < secpN) :
@@ -62,15 +66,19 @@ private def join (a b : Std.U32) : Std.U64 := UScalar.cast .U64 a ||| (⟨(UScal
 private theorem join_val (a b : Std.U32) : (join a b).val = a.val + 2^32 * b.val := by
   change ((UScalar.cast .U64 a).bv ||| ((UScalar.cast .U64 b).bv <<< 32)).toNat = _
   rw [BitVec.toNat_or, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, UScalar.bv_toNat, UScalar.bv_toNat, widen_val, widen_val,
-    Nat.mul_comm, Nat.mod_eq_of_lt (by have : b.val < 2^32 := b.hBounds; change _ < 2^64; omega),
+    Nat.mul_comm, Nat.mod_eq_of_lt (by have : b.val < 2^32 := b.hBounds
+                                       change _ < 2^64; omega),
     Nat.or_comm, ← Nat.two_pow_add_eq_or_of_lt (show a.val < 2^32 from a.hBounds), Nat.add_comm]
 
 private theorem read_window (s : Limbs) (i : Std.Usize) (hi : i.val < 129) :
     ∃ bits : Std.U32, (do
-      let j ← i / 32#usize; let a ← Array.index_usize s j; let a' ← lift (UScalar.cast .U64 a)
-      let j' ← j + 1#usize; let b ← Array.index_usize s j'; let b' ← lift (UScalar.cast .U64 b)
+      let j ← i / 32#usize; let a ← Array.index_usize s j
+      let a' ← lift (UScalar.cast .U64 a)
+      let j' ← j + 1#usize; let b ← Array.index_usize s j'
+      let b' ← lift (UScalar.cast .U64 b)
       let b'' ← b' <<< 32#u32; let pair ← lift (a' ||| b'')
-      let shift ← i % 32#usize; let t ← pair >>> shift; lift (UScalar.cast .U32 t)) = ok bits ∧
+      let shift ← i % 32#usize; let t ← pair >>> shift
+      lift (UScalar.cast .U32 t)) = ok bits ∧
       bits.val = limbsVal s / 2^i.val % 2^32 := by
   obtain ⟨j, hj, ej⟩ := UScalar.div_spec i (y := 32#usize) (by decide)
   obtain ⟨k, hk, ek⟩ := WP.spec_imp_exists (UScalar.rem_spec i (y := 32#usize) (by decide))
@@ -78,11 +86,13 @@ private theorem read_window (s : Limbs) (i : Std.Usize) (hi : i.val < 129) :
   obtain ⟨l, hl, el⟩ := usize_add_ok (x := j) (y := 1#usize) (usize_small_le_max (by change j.val + 1 ≤ _; omega))
   change l.val = j.val + 1 at el
   have sh (v : Std.U64) : v >>> k = ok ⟨v.bv.ushiftRight k.val⟩ := by
-    show UScalar.shiftRight_UScalar _ k = _; unfold UScalar.shiftRight_UScalar UScalar.shiftRight; simp [UScalarTy.numBits,
-        show k.val < 64 by omega]
+    show UScalar.shiftRight_UScalar _ k = _
+    unfold UScalar.shiftRight_UScalar UScalar.shiftRight
+    simp [UScalarTy.numBits, show k.val < 64 by omega]
   simp only [hj, hk, hl, lift, bind_tc_ok, index_digit s j (by change j.val < 8; omega),
     index_digit s l (by change l.val < 8; omega), u64_shl_ok _ 32#u32 (by decide), sh]
-  refine ⟨_, rfl, ?_⟩; rw [shr_val]; change (join (digit s j.val) (digit s l.val)).val / 2^k.val % 2^32 = _
+  refine ⟨_, rfl, ?_⟩; rw [shr_val]
+  change (join (digit s j.val) (digit s l.val)).val / 2^k.val % 2^32 = _
   rw [join_val, el,
       digit_val s (show j.val < 8 by omega), digit_val s (show j.val+1 < 8 by omega), pow_succ _ j.val, ← Nat.div_div_eq_div_mul]
   have pair (x : Nat) : x % 2^32 + 2^32 * (x / 2^32 % 2^32) = x % 2^64 := by omega
@@ -97,15 +107,23 @@ private theorem recode_spec (gen neg : Bool) (s : Limbs) (rad : Std.U32) (hr : r
   unfold wnaf_loop
   apply loop.spec_decr_nat (measure := fun (_, _, i) => 129 - i.val)
     (inv := fun (out, carry, i) => carry.val ≤ 1 ∧
-      recode gen neg (limbsVal s) (out.val.map digitPair) carry.val i.val = recode gen neg (limbsVal s) (List.replicate 129 (0, false)) 0 0)
-  · rintro ⟨out, carry, i⟩ ⟨hc, ih⟩; dsimp only at hc ih ⊢; unfold wnaf_loop.body; split
-    · rename_i hi; change i.val < 129 at hi; obtain ⟨bits, hb, eb⟩ := read_window s i hi; rw [recode, if_pos hi] at ih
-      have win {α : Type} (f : Std.U32 → RustM α) := congrArg (· >>= f) hb; simp only [bind_assoc, bind_tc_ok] at win; rw [win]
+      recode gen neg (limbsVal s) (out.val.map digitPair) carry.val i.val =
+        recode gen neg (limbsVal s) (List.replicate 129 (0, false)) 0 0)
+  · rintro ⟨out, carry, i⟩ ⟨hc, ih⟩
+    dsimp only at hc ih ⊢
+    unfold wnaf_loop.body; split
+    · rename_i hi; change i.val < 129 at hi
+      obtain ⟨bits, hb, eb⟩ := read_window s i hi; rw [recode, if_pos hi] at ih
+      have win {α : Type} (f : Std.U32 → RustM α) := congrArg (· >>= f) hb
+      simp only [bind_assoc, bind_tc_ok] at win; rw [win]
       simp only [lift, bind_tc_ok, u32_eq_iff, and_one, eb, Nat.mod_mod_of_dvd _ (by decide : 2 ∣ 2^32)]; split
       · rename_i h; rw [if_pos h] at ih
         obtain ⟨j, hj, ej⟩ := usize_add_ok (x := i) (y := 1#usize) (usize_small_le_max (by change i.val + 1 ≤ _; omega))
-        change j.val = i.val + 1 at ej; rw [hj, bind_tc_ok, WP.spec_ok]; exact ⟨⟨hc, ej ▸ ih⟩, by dsimp; omega⟩
-      · rename_i h; rw [if_neg h] at ih; have hr' : rad.val = 32768 ∨ rad.val = 32 := by rw [hr]; cases gen <;> decide
+        change j.val = i.val + 1 at ej
+        rw [hj, bind_tc_ok, WP.spec_ok]
+        exact ⟨⟨hc, ej ▸ ih⟩, by dsimp; omega⟩
+      · rename_i h; rw [if_neg h] at ih
+        have hr' : rad.val = 32768 ∨ rad.val = 32 := by rw [hr]; cases gen <;> decide
         obtain ⟨m, hm, em⟩ := u32_sub_ok (x := rad) (y := 1#u32) (by change 1 ≤ _; omega)
         obtain ⟨l, hl, el⟩ := u32_div_ok rad (y := 2#u32) (by decide); change l.val = rad.val / 2 at el
         have mask : (bits &&& m).val = bits.val % 2^width gen := by
@@ -125,9 +143,11 @@ private theorem recode_spec (gen neg : Bool) (s : Limbs) (rad : Std.U32) (hr : r
         have cast (x : Std.U32) (hx : x.val < 2^16) : (UScalar.cast .U16 x).val = x.val :=
           (BitVec.toNat_setWidth _ _).trans (Nat.mod_eq_of_lt hx)
         have subval : (⟨rad.bv - w.bv⟩ : Std.U32).val = rad.val - w.val := by
-          change (rad.bv - w.bv).toNat = _; rw [BitVec.toNat_sub, UScalar.bv_toNat, UScalar.bv_toNat]; omega
+          change (rad.bv - w.bv).toNat = _
+          rw [BitVec.toNat_sub, UScalar.bv_toNat, UScalar.bv_toNat]; omega
         have ge : w ≥ l ↔ w.val ≥ rad.val / 2 := by change l.val ≤ _ ↔ _; rw [el]
-        dsimp only at ih; rw [← ew, ← hr] at ih; simp only [← ge] at ih
+        dsimp only at ih
+        rw [← ew, ← hr] at ih; simp only [← ge] at ih
         split <;> rename_i high
         · simp only [u32_wrap_sub, bind_tc_ok, uncurry, array_update_eq out i _ hi, hs, hj, WP.spec_ok, decide_eq_true high,
             Array.set_val_eq, List.map_set, digitPair, cast _ (show (⟨rad.bv - w.bv⟩ : Std.U32).val < 2^16 by
@@ -136,15 +156,18 @@ private theorem recode_spec (gen neg : Bool) (s : Limbs) (rad : Std.U32) (hr : r
         · simp only [bind_tc_ok, uncurry, array_update_eq out i _ hi, hs, hj, WP.spec_ok, decide_eq_false high,
             Array.set_val_eq, List.map_set, digitPair, cast w (by omega), ej, es]
           simp only [decide_eq_false high, Bool.false_eq_true, ↓reduceIte] at ih; exact ⟨⟨by decide, ih⟩, by omega⟩
-    · rename_i hi; change ¬ i.val < 129 at hi; rw [recode, if_neg hi] at ih; exact (WP.spec_ok _).mpr ih
+    · rename_i hi; change ¬ i.val < 129 at hi
+      rw [recode, if_neg hi] at ih; exact (WP.spec_ok _).mpr ih
   · exact ⟨by decide, by simp only [Array.repeat, List.map_replicate]; rfl⟩
 
-theorem wnaf_spec (k : Limbs) (gen : Bool) : wnaf k gen ⦃ fun ds => ds.val.map digitPair = Simplicity.Secp.wnaf (limbsVal k) gen ⦄ := by
+theorem wnaf_spec (k : Limbs) (gen : Bool) :
+    wnaf k gen ⦃ fun ds => ds.val.map digitPair = Simplicity.Secp.wnaf (limbsVal k) gen ⦄ := by
   have sign : ((⟨(digit k 7).bv.ushiftRight 31⟩ : Std.U32) != 0#u32) = decide (limbsVal k ≥ 2^255) := by
     apply Bool.eq_iff_iff.mpr; simp only [bne_iff_ne, ne_eq, u32_eq_iff, decide_eq_true_eq]
     change ((digit k 7).bv >>> 31).toNat ≠ 0 ↔ _
     rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, UScalar.bv_toNat, digit_val k (show 7 < 8 by decide)]
-    have hk : low k 8 < 2^256 := bound k; change low k 8 / (2^32)^7 % 2^32 / 2^31 ≠ 0 ↔ low k 8 ≥ 2^255; omega
+    have hk : low k 8 < 2^256 := bound k
+    change low k 8 / (2^32)^7 % 2^32 / 2^31 ≠ 0 ↔ low k 8 ≥ 2^255; omega
   obtain ⟨s, hs, es⟩ := neg_refines scalarMod k N (by decide +kernel)
   simp (disch := decide) only [wnaf, index_digit, u32_shr_ok, bind_tc_ok, show (7#usize).val = 7 from rfl,
     show (31#u32).val = 31 from rfl, sign, Simplicity.Secp.wnaf]

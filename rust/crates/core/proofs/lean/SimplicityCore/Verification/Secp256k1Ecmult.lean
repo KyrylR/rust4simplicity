@@ -20,7 +20,8 @@ theorem at_iff : AtScale c p P ↔ c ≠ 0 ∧ Reduced p ∧ some ((p.1 : F), (p
    fun ⟨nz, red, e⟩ => ⟨nz, red, show 1 < secpP by decide, by simp, by simpa [project] using e⟩⟩
 
 theorem Rep.top (r : Rep c a P) (hp : P ≠ 0) : AtScale (c*a.2) a.1 P := by
-  have hz := r.z_ne hp; refine at_iff.mpr ⟨mul_ne_zero r.nz hz, r.red, ?_⟩; have he := r.eq
+  have hz := r.z_ne hp; have he := r.eq
+  refine at_iff.mpr ⟨mul_ne_zero r.nz hz, r.red, ?_⟩
   rcases P with _ | ⟨x, y, h⟩; · exact (hp rfl).elim
   simp [project, hz, transform, coords] at he
   simp only [transform, coords, Option.map_some, Option.some.injEq, Prod.mk.injEq, mul_pow, ← mul_assoc]
@@ -38,12 +39,16 @@ theorem from_top {z : Nat} (hc : c ≠ 0) (hz : z < secpP) (r : AtScale (c*z) p 
 
 theorem Rep.restore {z : Nat} (r : Rep (z : F) a P) : Rep 1 (a.1, feMul a.2 z) P := by
   by_cases h : P = 0
-  · have he := r.z_iff.mpr h; rw [h, r.inf he, he, show feMul 0 z = 0 by simp [feMul, feNorm]]; exact Rep.zero one_ne_zero
-  apply from_top (z := feMul a.2 z) one_ne_zero (reduced_norm _); rw [cast_mul, one_mul, mul_comm]; exact r.top h
+  · have he := r.z_iff.mpr h
+    rw [h, r.inf he, he, show feMul 0 z = 0 by simp [feMul, feNorm]]; exact Rep.zero one_ne_zero
+  apply from_top (z := feMul a.2 z) one_ne_zero (reduced_norm _)
+  rw [cast_mul, one_mul, mul_comm]; exact r.top h
 
 theorem at_beta (r : AtScale c p P) : AtScale c (feMulBeta p.1, p.2) (secpLambda • P) := by
-  refine at_iff.mpr ⟨r.nz, ⟨reduced_norm _, r.red.2⟩, ?_⟩; have he := (at_iff.mp r).2.2; rw [lambda_eq]
-  cases h : coords P <;> simp [h, transform, feMulBeta, cast_mul] at he ⊢; rw [he.1, he.2, mul_right_comm]; exact ⟨rfl, rfl⟩
+  refine at_iff.mpr ⟨r.nz, ⟨reduced_norm _, r.red.2⟩, ?_⟩
+  have he := (at_iff.mp r).2.2; rw [lambda_eq]
+  cases h : coords P <;> simp [h, transform, feMulBeta, cast_mul] at he ⊢
+  rw [he.1, he.2, mul_right_comm]; exact ⟨rfl, rfl⟩
 
 def entry (P : EC) (j : Nat) := (2*j+1) • P
 def TableOK (t : List Ge) (z : Nat) (P : EC) := ∀ j < 8, AtScale z (t.getD j (0, 0)) (entry P j)
@@ -61,9 +66,12 @@ private theorem share_lower (P : EC) (C : Nat → F) (rs : List Nat) (i : Nat) (
   | succ i ih =>
     let d := feMul s (rs.getD (i+1) 0)
     have he : C (i+1) * s = C i * d := by rw [hr i (by omega), mul_right_comm, mul_assoc, cast_mul]
-    have hz : C i * d ≠ 0 := he ▸ mul_ne_zero hc hs; have hi : i < t.length := hl; rw [he, shareZ]
+    have hz : C i * d ≠ 0 := he ▸ mul_ne_zero hc hs; have hi : i < t.length := hl
+    rw [he, shareZ]
     by_cases h : j = i
-    · subst j; rw [share_fixed _ i i le_rfl, read_set _ _ _ hi, if_pos rfl]; exact rescale_top (ht _ (by omega)) (right_ne_zero_of_mul hz)
+    · subst j
+      rw [share_fixed _ i i le_rfl, read_set _ _ _ hi, if_pos rfl]
+      exact rescale_top (ht _ (by omega)) (right_ne_zero_of_mul hz)
     · exact ih (left_ne_zero_of_mul hz) (fun k hk => hr k (by omega)) _ (by rw [List.length_set]; omega)
         (fun k hk => by rw [read_set _ _ _ hi, if_neg (by omega)]; exact ht _ (by omega)) d (right_ne_zero_of_mul hz) (by omega)
 
@@ -83,7 +91,9 @@ private theorem build_correct {d : Ge} (hd : AtScale c d (P+P)) (hp : P ≠ 0) (
     let D := fun j => if j = i then c * p.2.2 else C j
     refine build_correct hd hp p.2 _ _ (i+1) (by omega) h (by simpa) (by simpa) rp D (by simp [D]) (fun j hj => ?_) (fun j hj => ?_)
     · rw [read_set _ _ _ (show i < t.length by omega)]
-      by_cases e : i = j; · subst j; rw [if_pos rfl]; simpa [D] using rp.top hn
+      by_cases e : i = j
+      · subst j; rw [if_pos rfl]
+        simpa [D] using rp.top hn
       · rw [if_neg e, show D j = C j by simp [D, Ne.symm e]]; exact hs _ (by omega)
     · rw [read_set _ _ _ (show i < rs.length by omega)]
       by_cases e : i = j+1
@@ -92,10 +102,13 @@ private theorem build_correct {d : Ge} (hd : AtScale c d (P+P)) (hp : P ≠ 0) (
         exact congrArg (fun z : Nat => c * (z : F)) (gejGeAddEx_ratio d (r.z_iff.not.mpr hq))
       · simp only [D, if_neg e, if_neg (Ne.symm e), if_neg (show j ≠ i by omega)]; exact hz _ (by omega)
   · obtain rfl : i = 8 := by omega
-    dsimp only; intro z h j hj; change (z : F) = c*q.2 at h; rw [h, ← he]
-    by_cases e : j = 7; · subst j; rw [share_fixed _ 7 7 le_rfl]; exact hs _ (by decide)
-    · simpa using share_lower P C rs 7 (hs 7 (by decide)).nz (fun k hk => hz k (by omega)) t (by omega) (fun k hk => hs k (by omega)) 1 (by
-          simp) j (by omega)
+    dsimp only; intro z h j hj
+    change (z : F) = c*q.2 at h; rw [h, ← he]
+    by_cases e : j = 7
+    · subst j; rw [share_fixed _ 7 7 le_rfl]
+      exact hs _ (by decide)
+    · simpa using share_lower P C rs 7 (hs 7 (by decide)).nz (fun k hk => hz k (by omega)) t
+        (by omega) (fun k hk => hs k (by omega)) 1 (by simp) j (by omega)
 termination_by 8 - i
 
 theorem table_correct (r : Rep 1 a P) (hp : P ≠ 0) : TableOK (oddMultiples a).1 (oddMultiples a).2 P := by
@@ -106,7 +119,8 @@ theorem table_correct (r : Rep 1 a P) (hp : P ≠ 0) : TableOK (oddMultiples a).
   have he : entry P 0 = P := by simp [entry]
   apply build_correct hd hp (p, a.2) (List.replicate 8 p) (List.replicate 8 0) 1 (by decide) (by decide) (by simp) (by simp)
     (he.symm ▸ from_top hd.nz r.bound h) (fun _ => (d.2 : F)*a.2) rfl
-  · intro j hj; rw [show j = 0 by omega, he]; exact h
+  · intro j hj
+    rw [show j = 0 by omega, he]; exact h
   · intros; omega
   · dsimp only [oddMultiples]; rw [cast_mul, mul_comm]
 
@@ -127,11 +141,13 @@ private theorem addDigit_correct (hr : Rep (z : F) r Q) (hd : Fits false d) (ht 
   by_cases he : d.1 = 0
   · simp only [addDigit, he, true_or, if_true, digitVal, Nat.cast_zero, neg_zero, ite_self, zero_zsmul, add_zero]; exact hr
   have h : d.1 < 16 ∧ d.1 % 2 = 1 := ⟨hd.1, hd.2.resolve_left he⟩
-  have hp := ht he (d.1/2) (by omega); rw [entry, show 2*(d.1/2)+1 = d.1 by omega] at hp; rw [addDigit, if_neg (by omega)]
+  have hp := ht he (d.1/2) (by omega)
+  rw [entry, show 2*(d.1/2)+1 = d.1 by omega] at hp; rw [addDigit, if_neg (by omega)]
   have es (p : Ge) : (p.1, if d.2 then feNeg p.2 else p.2) = (if d.2 then geNegate p else p) := by split <;> rfl
   cases lam
   · simp only [Bool.false_eq_true, if_false, es]; exact signed_add (d := d) hr hp
-  · have hb := at_beta hp; rw [← mul_smul, mul_comm, mul_smul] at hb; simp only [if_true]
+  · have hb := at_beta hp
+    rw [← mul_smul, mul_comm, mul_smul] at hb; simp only [if_true]
     have h := signed_add (d := d) hr hb; rwa [← es] at h
 
 private theorem addGenerator_correct {p : Ge} (hr : Rep (z : F) r Q) (hd : Fits true d) (hp : AtScale 1 p P) :
@@ -143,11 +159,13 @@ private theorem addGenerator_correct {p : Ge} (hr : Rep (z : F) r Q) (hd : Fits 
   have nz := ha.z_ne hn
   have hh := rescale_top (ha.top hn) (d := feMul (feInv (smallMul d.1 p gejInfinity 14).2) z)
     (by rw [cast_mul, cast_inv _ nz]; exact mul_ne_zero (inv_ne_zero nz) hr.nz)
-  rw [one_mul, cast_mul, cast_inv _ nz, mul_inv_cancel_left₀ nz] at hh; rw [addGenerator, if_neg he]; exact signed_add hr hh
+  rw [one_mul, cast_mul, cast_inv _ nz, mul_inv_cancel_left₀ nz] at hh
+  rw [addGenerator, if_neg he]; exact signed_add hr hh
 
 private theorem strauss_correct {a b g h : List Digit} (ha : ValidDigits false a) (hb : ValidDigits false b)
     (hg : ValidDigits true g) (hh : ValidDigits true h)
-    (ht : ∀ i, (a.getD i (0, false)).1 ≠ 0 ∨ (b.getD i (0, false)).1 ≠ 0 → TableOK t z P) (n : Nat) (hn : n ≤ 129) (hr : Rep (z : F) r Q) :
+    (ht : ∀ i, (a.getD i (0, false)).1 ≠ 0 ∨ (b.getD i (0, false)).1 ≠ 0 → TableOK t z P)
+    (n : Nat) (hn : n ≤ 129) (hr : Rep (z : F) r Q) :
     Rep (z : F) (strauss t z a b g h r n)
       ((2^n : ℤ) • Q + digitsVal a n • P + digitsVal b n • (secpLambda • P) +
         digitsVal g n • generator + digitsVal h n • highGenerator) := by
@@ -220,7 +238,8 @@ theorem linearVerify1_sound {k g : Nat} {p q : Ge} (hp : Reduced p) (hq : Reduce
   obtain ⟨⟨a, b⟩, he⟩ := h
   exact ⟨a, b, neg_add_eq_zero.mp (((ecmult_correct k g (Rep.affine hp a)).neg.mixed (Rep.affine hq b)).z_iff.mp he)⟩
 
-theorem decompress_reduced {p : Simplicity.Point} {q : Ge} (h : decompress p = some q) : Reduced q := liftX_reduced (reduced_norm p.2) h
+theorem decompress_reduced {p : Simplicity.Point} {q : Ge} (h : decompress p = some q) : Reduced q :=
+  liftX_reduced (reduced_norm p.2) h
 
 theorem pointVerify1_sound {k g : Nat} {p q : Simplicity.Point} (h : pointVerify1 k p g q) :
     ∃ (u v : Ge) (_ : decompress p = some u) (_ : decompress q = some v)
@@ -251,10 +270,12 @@ theorem bip0340Verify_sound {pk msg r s : Nat} (h : bip0340Verify pk msg r s) : 
     · rw [← Option.some.inj hq]; exact rep.red.scaleXY _
   have hv : v < secpP := redq.2; change u = r at hx
   have ev : v % 2 = 0 := by
-    change feIsOdd v = false at hy; simp only [feIsOdd, feNorm, Nat.mod_eq_of_lt hv, beq_eq_false_iff_ne] at hy; omega
+    change feIsOdd v = false at hy
+    simp only [feIsOdd, feNorm, Nat.mod_eq_of_lt hv, beq_eq_false_iff_ne] at hy; omega
   refine ⟨hpk ▸ reduced_norm pk, hr ▸ reduced_norm r, hs ▸ sc_bound s, y, v, P, R, red.2, ey,
     congrArg (fun t : Nat => some ((t : F), (y : F))) (ex.trans hpk), hv, ev, by rw [← hx]; exact norm.symm, ?_⟩
-  unfold R scNeg; rw [action_norm, add_comm]; rfl
+  unfold R scNeg
+  rw [action_norm, add_comm]; rfl
 
 theorem checkSigVerify_sound {pk r s : Nat} {msg : List (BitVec 8)} (h : checkSigVerify pk msg r s) :
     SchnorrEquation pk (signatureHash msg) r s := bip0340Verify_sound h
