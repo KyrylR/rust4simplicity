@@ -29,8 +29,12 @@ private theorem copy_refines (src dst : Slice Std.U8) (r w n : Std.U32)
   have hs : copy_loop src r dst w n 0#u32 ⦃ fun (res, buf) => res = .Ok () ∧ copied buf n.val ⦄ := by
     unfold copy_loop
     apply loop.spec_decr_nat (measure := fun (_, i) => n.val - i.val) (inv := fun (buf, i) => copied buf i.val)
-    · rintro ⟨buf, i⟩ ⟨hl, hb, hf⟩; unfold copy_loop.body; dsimp only; split
-      · rename_i hi; obtain ⟨j, hj, hjv⟩ := u32_succ_of_lt hi; change i.val < n.val at hi
+    · rintro ⟨buf, i⟩ ⟨hl, hb, hf⟩
+      simp only [copy_loop.body]
+      split
+      · rename_i hi
+        obtain ⟨j, hj, hjv⟩ := u32_succ_of_lt hi
+        change i.val < n.val at hi
         obtain ⟨p, hp, hpv⟩ := wrapping_add_no_wrap (x := r) (y := i) (by omega)
         obtain ⟨q, hq, hqv⟩ := wrapping_add_no_wrap (x := w) (y := i) (by omega)
         obtain ⟨out, he, hlen, hbit, hframe⟩ := write_bit_of_bool (cells := buf) (w := q) (bitAt src p.val) (by omega)
@@ -49,7 +53,7 @@ private def fillByte (b : Bool) := if b then 255#u8 else 0#u8
 
 private theorem filled (b : Bool) (k : Nat) (hk : k < 96) :
     bitAt (Array.repeat 12#usize (fillByte b)).to_slice k = b := by
-  unfold bitAt; rw [dif_pos (by change k / 8 < 12; omega)]
+  rw [bitAt, dif_pos (by change k / 8 < 12; omega)]
   simp only [Array.to_slice, Array.repeat, List.getElem_replicate]
   cases b
   · exact BitVec.getLsbD_zero
@@ -66,13 +70,15 @@ private theorem snapshot {op : WindowOp} {n m start skip : Std.U32} {b : Bool} {
     Writes cells w (exec_window op n m cells r w) m.val cs := by
   let a := Array.repeat 12#usize (fillByte b)
   obtain ⟨mid, he, hlen, hb, hf⟩ := copy_refines cells a.to_slice r start n hr
-    (by change start.val + n.val ≤ min 96 U32.max; rw [u32_max_eq]; omega)
+    (le_min hn (hn.trans (by rw [u32_max_eq]; decide)))
   change mid.length = 12 at hlen
   have back : (a.from_slice mid).to_slice = mid := by
-    unfold Array.from_slice; rw [dif_pos (show mid.val.length = (12#usize).val from hlen)]; rfl
+    rw [Array.from_slice, dif_pos (show mid.val.length = (12#usize).val from hlen)]
+    rfl
   obtain ⟨out, he', hlen', hb', hf'⟩ := copy_refines mid cells skip w m (by rw [hlen, u32_max_eq]; omega) hw
   refine ⟨out,
-    by simp only [exec_window, hl, Array.to_slice_mut, lift, bind_tc_ok, uncurry, he, back, he', a], hlen', post out fun k hk => ?_, hf'⟩
+    by simp only [exec_window, hl, Array.to_slice_mut, lift, bind_tc_ok, uncurry, he, back, he', a],
+    hlen', post out fun k hk => ?_, hf'⟩
   rw [hb' k hk]; split
   · rw [← hb _ (by omega), show start.val + (skip.val + k - start.val) = skip.val + k by omega]
   · rw [hf _ (by omega)]; exact filled b _ (by omega)
@@ -85,16 +91,27 @@ private theorem pair_bits {m n : Nat} (a : (wordPair m n).Sem) {p : Nat} :
     CellsMatch cells p (encode a) ↔
       ∀ k, k < 2^m + 2^n → bitAt cells (p + k) =
         ((Ty.wordEquiv m).toFun a.1 ++ (Ty.wordEquiv n).toFun a.2).getLsbD (2^m + 2^n - 1 - k) := by
-  rcases a with ⟨x, y⟩; change CellsMatch cells p (encode x ++ encode y) ↔ _; constructor
-  · intro h k hk; have hy := h.append_right; rw [encode_length, Ty.word_bitSize] at hy
-    rw [BitVec.getLsbD_append]; split
-    · rw [show p + k = p + 2^m + (k - 2^m) by omega, word_bits hy _ (by omega)]; congr 1; omega
-    · rw [word_bits h.append_left _ (by omega)]; congr 1; omega
-  · intro h; refine CellsMatch.append ?_ ?_
-    · rw [← (Ty.wordEquiv m).left_inv x]; exact (cellsMatch_word_iff ..).mpr fun k hk => by
-        rw [h k (Nat.lt_add_right _ hk), BitVec.getLsbD_append, if_neg (by omega)]; congr 1; omega
-    · rw [encode_length, Ty.word_bitSize, ← (Ty.wordEquiv n).left_inv y]; exact (cellsMatch_word_iff ..).mpr fun k hk => by
-        rw [Nat.add_assoc, h _ (by omega), BitVec.getLsbD_append, if_pos (by omega)]; congr 1; omega
+  rcases a with ⟨x, y⟩
+  change CellsMatch cells p (encode x ++ encode y) ↔ _
+  have left (k : Nat) : 2^m + 2^n - 1 - k - 2^n = 2^m - 1 - k := by omega
+  have right (k : Nat) (h : 2^m ≤ k) : 2^m + 2^n - 1 - k = 2^n - 1 - (k - 2^m) := by omega
+  constructor
+  · intro h k hk
+    have hy := h.append_right
+    rw [encode_length, Ty.word_bitSize] at hy
+    rw [BitVec.getLsbD_append]
+    split
+    · rw [show p + k = p + 2^m + (k - 2^m) by omega, word_bits hy _ (by omega), right k (by omega)]
+    · rw [word_bits h.append_left _ (by omega), left]
+  · intro h
+    refine CellsMatch.append ?_ ?_
+    · rw [← (Ty.wordEquiv m).left_inv x]
+      refine (cellsMatch_word_iff ..).mpr fun k hk => ?_
+      rw [h k (Nat.lt_add_right _ hk), BitVec.getLsbD_append, if_neg (by omega), left]
+    · rw [encode_length, Ty.word_bitSize, ← (Ty.wordEquiv n).left_inv y]
+      refine (cellsMatch_word_iff ..).mpr fun k hk => ?_
+      rw [Nat.add_assoc, h _ (by omega), BitVec.getLsbD_append, if_pos (by omega),
+        right _ (Nat.le_add_right ..), Nat.add_sub_cancel_left]
 
 private theorem regroup_refines (m n : Nat) (a : (wordPair m n).Sem) (i o : Std.U32)
     (hi : i.val = (wordPair m n).bitSize) (ho : o.val = (wordPair n m).bitSize) (bound : 2^m + 2^n ≤ 96)
@@ -103,15 +120,20 @@ private theorem regroup_refines (m n : Nat) (a : (wordPair m n).Sem) (i o : Std.
     Writes cells w (exec_window .Prefix i o cells r w) o.val (encode (WindowJet.regroup m n a)) := by
   simp only [Ty.bitSize, Ty.word_bitSize] at hi ho
   refine snapshot (start := 0#u32) (skip := 0#u32) (b := false) hr hw rfl
-    (by change 0 + i.val ≤ 96; omega) (by change 0 + o.val ≤ 96; omega) fun out hb => (pair_bits _).mpr fun k hk => ?_
+    (show 0 + i.val ≤ 96 by omega) (show 0 + o.val ≤ 96 by omega) fun out hb => (pair_bits _).mpr fun k hk => ?_
   simp only [show (0#u32).val = 0 by rfl, zero_add, Nat.zero_le, true_and, Nat.sub_zero] at hb
   rw [hb k (by omega), if_pos (by omega), (pair_bits a).mp hin k (by omega)]
-  conv_rhs => simp only [WindowJet.regroup, (Ty.wordEquiv _).right_inv]; rw [BitVec.getLsbD_append]; simp only [BitVec.getLsbD_extractLsb']
+  conv_rhs =>
+    simp only [WindowJet.regroup, (Ty.wordEquiv _).right_inv]
+    rw [BitVec.getLsbD_append]
+    simp only [BitVec.getLsbD_extractLsb']
   split <;> rw [decide_eq_true (by omega), Bool.true_and] <;> congr 1 <;> omega
 
 private theorem sub_val {a b : Std.U32} (h : b.val ≤ a.val) : (⟨a.bv - b.bv⟩ : Std.U32).val = a.val - b.val := by
   have ha := u32_val_le_max a; rw [u32_max_eq] at ha
-  change (a.bv - b.bv).toNat = _; rw [BitVec.toNat_sub, UScalar.bv_toNat, UScalar.bv_toNat]; omega
+  change (a.bv - b.bv).toNat = _
+  rw [BitVec.toNat_sub, UScalar.bv_toNat, UScalar.bv_toNat]
+  omega
 
 private theorem cut_refines (m n : Nat) (left : Bool) (x : (Ty.word m).Sem) (i o : Std.U32)
     (hi : i.val = (Ty.word m).bitSize) (ho : o.val = (Ty.word n).bitSize) (bound : 2^n ≤ 2^m ∧ 2^m ≤ 96)
@@ -120,9 +142,10 @@ private theorem cut_refines (m n : Nat) (left : Bool) (x : (Ty.word m).Sem) (i o
     Writes cells w (exec_window (if left then .Prefix else .Suffix) i o cells r w) o.val (encode (WindowJet.cut m n left x)) := by
   rw [Ty.word_bitSize] at hi ho
   let skip : Std.U32 := if left then 0#u32 else ⟨i.bv - o.bv⟩
-  have hs : skip.val = if left then 0 else i.val - o.val := by cases left; exact sub_val (by omega); rfl
+  have hs : skip.val = if left then 0 else i.val - o.val := by
+    cases left <;> [exact sub_val (by omega); rfl]
   refine snapshot (start := 0#u32) (skip := skip) (b := false) hr hw (by cases left <;> rfl)
-    (by change 0 + i.val ≤ 96; omega) (by rw [hs]; split <;> omega) fun out hb => (cellsMatch_word_iff ..).mpr fun k hk => ?_
+    (show 0 + i.val ≤ 96 by omega) (by rw [hs]; split <;> omega) fun out hb => (cellsMatch_word_iff ..).mpr fun k hk => ?_
   simp only [show (0#u32).val = 0 by rfl, zero_add, Nat.zero_le, true_and, Nat.sub_zero, hs] at hb
   rw [hb k (by omega), if_pos (by split <;> omega), word_bits hin _ (by split <;> omega),
       BitVec.getLsbD_extractLsb', decide_eq_true (by omega), Bool.true_and]
@@ -140,27 +163,37 @@ private theorem pad_refines (m n : Nat) (left : Bool) (fill : Option Bool) (x : 
   rw [Ty.word_bitSize] at hi ho; have pos : 0 < 2^m := Nat.two_pow_pos _
   let start : Std.U32 := if left then ⟨o.bv - i.bv⟩ else 0#u32
   let edge := ((Ty.wordEquiv m).toFun x).getLsbD (if left then 2^m - 1 else 0)
-  have hs : start.val = if left then 2^n - 2^m else 0 := by cases left; rfl; exact (sub_val (by omega)).trans (by rw [hi, ho]; rfl)
+  have hs : start.val = if left then 2^n - 2^m else 0 := by
+    cases left
+    · rfl
+    · exact (sub_val (by omega)).trans (by rw [hi, ho]; rfl)
   have hl : jets.window.layout (padOp left fill) i o cells r = ok (.Ok (start, 0#u32, fillByte (fill.getD edge))) := by
     cases fill with
     | some b => cases left <;> cases b <;> rfl
     | none =>
       let off : Std.U32 := if left then 0#u32 else ⟨i.bv - (1#u32).bv⟩
       have hoff : off.val = if left then 0 else 2^m - 1 := by
-        cases left; exact (sub_val (a := i) (b := 1#u32) (by change 1 ≤ i.val; omega)).trans (by rw [hi]; rfl); rfl
+        cases left
+        · exact (sub_val (a := i) (b := 1#u32) (show 1 ≤ i.val by omega)).trans (by rw [hi]; rfl)
+        · rfl
       have hlt : off.val < 2^m := by rw [hoff]; split <;> omega
       obtain ⟨p, hp, hpv⟩ := wrapping_add_no_wrap (x := r) (y := off) (by omega)
-      have he : bitAt cells p.val = edge := by rw [hpv, word_bits hin _ hlt]; unfold edge; congr 1; rw [hoff]; split <;> omega
+      have he : bitAt cells p.val = edge := by
+        rw [hpv, word_bits hin _ hlt, hoff]
+        unfold edge
+        congr 1
+        split <;> omega
       have hb := read_bit_refines cells p; rw [if_pos (by omega), he] at hb
       cases left <;> cases h : edge <;> simp only [h, off, Bool.false_eq_true, ↓reduceIte] at hp hb ⊢ <;>
         simp only [jets.window.layout, padOp, u32_wrap_sub, hp, hb, bind_tc_ok] <;> rfl
-  refine snapshot hr hw hl (by rw [hs]; split <;> omega) (by change 0 + o.val ≤ 96; omega) fun out hb =>
+  refine snapshot hr hw hl (by rw [hs]; split <;> omega) (show 0 + o.val ≤ 96 by omega) fun out hb =>
     (cellsMatch_word_iff ..).mpr fun k hk => ?_
   rw [hb k (by omega), hs, show (0#u32).val = 0 by rfl, zero_add]
   cases left <;> simp only [Bool.false_eq_true, ↓reduceIte, BitVec.getLsbD_setWidth,
     decide_eq_true (show 2^n - 1 - k < 2^n by omega), Bool.true_and, BitVec.getLsbD_append] <;> split
   all_goals first
-    | (rw [word_bits hin _ (by omega)]; split <;> first | omega | (congr 1; omega))
+    | (rw [word_bits hin _ (by omega)]
+       split <;> first | omega | (congr 1; omega))
     | (split <;> first | omega | (rw [BitVec.getLsbD_fill, decide_eq_true (by omega), Bool.and_true]; rfl))
 
 def windowOp : {A B : Ty} → WindowJet A B → WindowOp
@@ -192,7 +225,8 @@ def shiftOp : ShiftJet → ShiftOp
   | .rightShiftWith => .RightWith | .leftRotate => .RotateLeft | .rightRotate => .RotateRight
 
 private theorem narrow_left {v : BitWidth} (x : v.Vec) (k : Nat) : ((x.setWidth 64) <<< k).setWidth v.bits = x <<< k := by
-  apply BitVec.eq_of_getLsbD_eq; intro i hi; have := bits_le v
+  refine BitVec.eq_of_getLsbD_eq fun i hi => ?_
+  have := bits_le v
   simp only [BitVec.getLsbD_setWidth, BitVec.getLsbD_shiftLeft, decide_eq_true hi,
     decide_eq_true (show i < 64 by omega), decide_eq_true (show i - k < 64 by omega), Bool.true_and]
 
@@ -207,7 +241,9 @@ theorem shift_refines (op : ShiftJet) (v : BitWidth) (count : Std.U32) (x : v.Ve
   have hw : ¬ width v > 64#u32 := Nat.not_lt_of_ge hv
   have hm : (if b then jets.word.width_mask (width v) else ok 0#u64) = ok (widen (v := v) (BitVec.fill v.bits b)) := by
     cases b <;> cases v <;> rfl
-  obtain ⟨k, hk, hkv⟩ := u32_rem_ok count hp; have hlt : k.val < v.bits := hkv.trans_lt (Nat.mod_lt _ hp); rw [width_val] at hkv
+  obtain ⟨k, hk, hkv⟩ := u32_rem_ok count hp
+  have hlt : k.val < v.bits := hkv.trans_lt (Nat.mod_lt _ hp)
+  rw [width_val] at hkv
   cases op <;> simp only [shiftOp, jets.window.shift, if_neg hn, if_neg hw, bind_tc_ok, Bool.false_eq_true, ↓reduceIte, hk, hm, lift,
       ShiftJet.apply]
   case leftRotate | rightRotate =>
@@ -224,7 +260,8 @@ theorem shift_refines (op : ShiftJet) (v : BitWidth) (count : Std.U32) (x : v.Ve
       simp only [hd, hs, bind_tc_ok, u64_shl_ok _ k (by omega), u64_shr_ok _ k (by omega),
         u64_shl_ok _ s (by omega), u64_shr_ok _ s (by omega)]
       refine ⟨_, rfl, ?_⟩
-      simp only [UScalar.bv_or, BitVec.setWidth_or, widen, BitVec.rotateLeft_def, BitVec.rotateRight_def, hsv, hkv, BitVec.shiftLeft_eq,
+      simp only [UScalar.bv_or, BitVec.setWidth_or, widen, BitVec.rotateLeft_def, BitVec.rotateRight_def, hsv,
+          hkv, BitVec.shiftLeft_eq,
           BitVec.ushiftRight_eq]
       congr 1 <;> first | exact narrow_left x _ | exact narrow_right x _
   all_goals
@@ -245,12 +282,15 @@ private theorem read_count {m : Nat} (a : (Ty.word m).Sem) (bits : Std.U32)
     (hbits : bits.val = 2^m) (hle : bits.val ≤ 32)
     (hr : r.val + bits.val ≤ min (8 * cells.length) U32.max) (hin : CellsMatch cells r.val (encode a)) :
     ∃ k, jets.read_be cells r bits = ok (core.result.Result.Ok k) ∧ k.val = ((Ty.wordEquiv m).toFun a).toNat := by
-  obtain ⟨_, he, hs⟩ := read_be_refines cells r bits hle; rw [if_pos hr] at hs; obtain ⟨k, rfl, hb⟩ := hs
+  obtain ⟨_, he, hs⟩ := read_be_refines cells r bits hle
+  obtain ⟨k, rfl, hb⟩ := (if_pos hr).mp hs
   refine ⟨k, he, ?_⟩; rw [← BitVec.toNat_setWidth_of_le (show 2^m ≤ 32 by omega)]
   refine congrArg BitVec.toNat (BitVec.eq_of_getLsbD_eq fun j hj => ?_); change j < 32 at hj
   change k.bv.getLsbD j = (((Ty.wordEquiv m).toFun a).setWidth 32).getLsbD j
   rw [hb j hj, BitVec.getLsbD_setWidth, decide_eq_true hj, Bool.true_and, hbits]; split
-  · rw [show r.val + 2^m - 1 - j = r.val + (2^m - 1 - j) by omega, word_bits hin _ (by omega)]; congr 1; omega
+  · rw [show r.val + 2^m - 1 - j = r.val + (2^m - 1 - j) by omega, word_bits hin _ (by omega)]
+    congr 1
+    omega
   · exact (BitVec.getLsbD_of_ge _ _ (by omega)).symm
 
 theorem exec_shift_refines (op : ShiftJet) (v : WordWidth) (a : (ShiftJet.input v op.withFill).Sem)
@@ -288,7 +328,8 @@ theorem exec_shift_refines (op : ShiftJet) (v : WordWidth) (a : (ShiftJet.input 
     rcases a with ⟨c, args⟩; change r.val + (1 + (ShiftJet.args v).bitSize) ≤ _ at hr
     obtain ⟨p, hp, hpv⟩ := wrapping_add_no_wrap (x := r) (y := 1#u32) (by change r.val + 1 ≤ U32.max; omega)
     change p.val = r.val + 1 at hpv
-    have ha : CellsMatch cells p.val (encode args) := by have h := hin.append_right; rw [encode_length] at h; rwa [hpv]
+    have ha := hin.append_right
+    rw [encode_length, show (Ty.word 0).bitSize = 1 from rfl, ← hpv] at ha
     have hc := (cellsMatch_bit_iff cells r.val c).mp hin.append_left
     have he : decide ((if CoreJet.toBit c then 1#u8 else 0#u8) = 1#u8) = CoreJet.toBit c := by cases c <;> rfl
     simp only [read_bit_refines, if_pos (show r.val < 8 * cells.length by omega), hc, hp, he, bind_tc_ok]
@@ -298,7 +339,9 @@ theorem exec_shift_refines (op : ShiftJet) (v : WordWidth) (a : (ShiftJet.input 
 
 private theorem eq_loop (x y : Array Std.U32 8#usize) :
     ∃ d, exec_eq_256_loop x y 0#u32 0#usize = ok d ∧ (d = 0#u32 ↔ toHash256 x = toHash256 y) := by
-  let same (k : Nat) (h : k < 8) := (x.val[k]'(by rw [x.property]; exact h)).bv = (y.val[k]'(by rw [y.property]; exact h)).bv
+  let same (k : Nat) (h : k < 8) :=
+    (x.val[k]'(by rw [x.property]; exact h)).bv =
+    (y.val[k]'(by rw [y.property]; exact h)).bv
   have all : (∀ k (h : k < 8), same k h) ↔ toHash256 x = toHash256 y := by
     simp only [toHash256, Simplicity.Hash256.mk.injEq]
     exact ⟨fun h => ⟨h 0 (by decide), h 1 (by decide), h 2 (by decide), h 3 (by decide),
@@ -312,14 +355,18 @@ private theorem eq_loop (x y : Array Std.U32 8#usize) :
     unfold exec_eq_256_loop
     apply loop.spec_decr_nat (measure := fun (_, i) => 8 - i.val)
       (inv := fun (d, i) => d.bv = 0#32 ↔ ∀ k (h : k < 8), k < i.val → same k h)
-    · rintro ⟨d, i⟩ ih; unfold exec_eq_256_loop.body; dsimp only at ih ⊢; split
+    · rintro ⟨d, i⟩ ih
+      dsimp only [exec_eq_256_loop.body] at ih ⊢
+      split
       · rename_i hi; have hlt : i.val < 8 := hi
         obtain ⟨j, hj, hjv⟩ := usize_add_ok (x := i) (y := 1#usize) (usize_small_le_max (by change i.val + 1 ≤ 4294967295; omega))
         change j.val = i.val + 1 at hjv
         simp only [array_index_eq x i hi, array_index_eq y i hi, hj, lift, bind_tc_ok, WP.spec_ok, step, ih]
         refine ⟨⟨fun ⟨prev, cur⟩ k hk h => if hki : k = i.val then hki ▸ cur else prev k hk (by omega),
           fun h => ⟨fun k hk hki => h k hk (by omega), h i.val hlt (by omega)⟩⟩, by omega⟩
-      · rename_i hi; change ¬i.val < 8 at hi; simp only [WP.spec_ok, hz, ih, ← all]
+      · rename_i hi
+        change ¬i.val < 8 at hi
+        simp only [WP.spec_ok, hz, ih, ← all]
         exact ⟨fun h k hk => h k hk (by omega), fun h k hk _ => h k hk⟩
     · exact iff_of_true rfl fun _ _ h => (Nat.not_lt_zero _ h).elim
 

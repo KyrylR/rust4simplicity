@@ -24,7 +24,10 @@ private theorem u32_shl_ok (x s : Std.U32) (hs : s.val < 32) :
 theorem wrapping_add_no_wrap {x y : Std.U32} (h : x.val + y.val ≤ U32.max) :
     ∃ z, core.num.U32.wrapping_add x y = ok z ∧ z.val = x.val + y.val := by
   obtain ⟨z, hz, hbv⟩ := wrapping_add_bv x y; rw [u32_max_eq] at h
-  exact ⟨z, hz, by change z.bv.toNat = _; rw [hbv, BitVec.toNat_add]; exact Nat.mod_eq_of_lt (by change x.val + y.val < 2 ^ 32; omega)⟩
+  refine ⟨z, hz, ?_⟩
+  change z.bv.toNat = _
+  rw [hbv, BitVec.toNat_add]
+  exact Nat.mod_eq_of_lt (show x.val + y.val < 2 ^ 32 by omega)
 
 /-! ### 2. Shared MSB-first cell-array semantics (`bitAt`, `CellsMatch`) -/
 
@@ -43,14 +46,17 @@ theorem CellsMatch.replicate_none (buf : Slice Std.U8) (start n : Nat) :
 
 theorem CellsMatch.singleton (buf : Slice Std.U8) (start : Nat) (b : Bool)
     (h : bitAt buf start = b) : CellsMatch buf start [some b] := by
-  intro k hk b' hg; obtain rfl : k = 0 := by simp at hk; omega
+  intro k hk b' hg
+  obtain rfl : k = 0 := by simp at hk; omega
   cases hg; simpa using h
 
 theorem CellsMatch.append {buf : Slice Std.U8} {start : Nat}
     {cs₁ cs₂ : List Simplicity.BitMachine.Cell}
     (h₁ : CellsMatch buf start cs₁) (h₂ : CellsMatch buf (start + cs₁.length) cs₂) :
     CellsMatch buf start (cs₁ ++ cs₂) := by
-  intro k hk b hg; rw [List.getElem?_append] at hg; split at hg
+  intro k hk b hg
+  rw [List.getElem?_append] at hg
+  split at hg
   · exact h₁ k ‹_› b hg
   · have h := h₂ (k - cs₁.length) (by rw [List.length_append] at hk; omega) b hg
     rwa [show start + cs₁.length + (k - cs₁.length) = start + k by omega] at h
@@ -168,7 +174,8 @@ theorem u8_getLsbD_0_eq_mod (x : Std.U8) : x.bv.getLsbD 0 = (x.val % 2 == 1) := 
 
 theorem u8_and_1_eq (x : Std.U8) :
     (x &&& 1#u8) = if x.bv.getLsbD 0 then 1#u8 else 0#u8 := by
-  rw [u8_eq_iff]; apply BitVec.eq_of_getLsbD_eq; intro j hj
+  rw [u8_eq_iff]
+  refine BitVec.eq_of_getLsbD_eq fun j hj => ?_
   change (x.bv &&& 1#8).getLsbD j = _; rw [BitVec.getLsbD_and]
   cases j <;> cases x.bv.getLsbD 0 <;> simp [BitVec.getLsbD, Nat.testBit_succ]
 
@@ -249,7 +256,9 @@ private theorem hash256_eq_of_words {h₁ h₂ : Simplicity.Hash256}
     (hw : ∀ i (hi : i < 8),
       (hash256Words h₁)[i]'(by simp [hash256Words]; exact hi) =
       (hash256Words h₂)[i]'(by simp [hash256Words]; exact hi)) : h₁ = h₂ := by
-  cases h₁; cases h₂; simp only [Simplicity.Hash256.mk.injEq]
+  cases h₁
+  cases h₂
+  simp only [Simplicity.Hash256.mk.injEq]
   exact ⟨hw 0 (by decide), hw 1 (by decide), hw 2 (by decide), hw 3 (by decide),
     hw 4 (by decide), hw 5 (by decide), hw 6 (by decide), hw 7 (by decide)⟩
 
@@ -271,11 +280,15 @@ theorem bits_fit_total (len : Std.Usize) (e : Std.U32) : ∃ b, jets.bits_fit le
 
 theorem range_fits_refines (len : Std.Usize) (pos n : Std.U32) :
     jets.range_fits len pos n = ok (decide (pos.val + n.val ≤ min (8 * len.val) U32.max)) := by
-  unfold jets.range_fits; obtain ⟨o, ho, hs⟩ := u32_checked_add_spec pos n; rw [ho, bind_tc_ok]
-  by_cases hle : pos.val + n.val ≤ U32.max
-  · rw [if_pos hle] at hs; obtain ⟨e, rfl, he⟩ := hs
-    simp only [bits_fit_refines, he, ok.injEq, decide_eq_decide]; omega
-  · rw [if_neg hle] at hs; subst hs; simp [show ¬(pos.val + n.val ≤ min (8 * len.val) U32.max) by omega]
+  unfold jets.range_fits
+  obtain ⟨o, ho, hs⟩ := u32_checked_add_spec pos n
+  rw [ho, bind_tc_ok]
+  split at hs
+  · obtain ⟨e, rfl, he⟩ := hs
+    simp only [bits_fit_refines, he, ok.injEq, decide_eq_decide]
+    omega
+  · subst hs
+    simp [show ¬(pos.val + n.val ≤ min (8 * len.val) U32.max) by omega]
 
 theorem range_fits_total (len : Std.Usize) (pos n : Std.U32) :
     ∃ b, jets.range_fits len pos n = ok b := ⟨_, range_fits_refines len pos n⟩
@@ -295,8 +308,9 @@ private theorem byte_pos_ops (pos : Std.U32) :
       (UScalar.cast .Usize i).val = pos.val / 8 ∧ s.val = 7 - pos.val % 8 := by
   obtain ⟨i, hi, hiv⟩ := u32_div_ok pos (y := 8#u32) (by decide)
   obtain ⟨i3, hi3, hi3v⟩ := u32_rem_ok pos (y := 8#u32) (by decide)
-  obtain ⟨s, hs, hsv⟩ := u32_sub_ok (x := 7#u32) (y := i3) (by change i3.val ≤ 7; rw [hi3v]; change pos.val % 8 ≤ 7; omega)
-  exact ⟨i, i3, s, hi, hi3, hs, by rw [U32.cast_Usize_val_eq, hiv]; rfl, by rw [hsv, hi3v]; rfl⟩
+  have hmod : i3.val ≤ 7 := hi3v.trans_le (show pos.val % 8 ≤ 7 by omega)
+  obtain ⟨s, hs, hsv⟩ := u32_sub_ok (x := 7#u32) (y := i3) hmod
+  exact ⟨i, i3, s, hi, hi3, hs, (U32.cast_Usize_val_eq i).trans hiv, by rw [hsv, hi3v]; rfl⟩
 
 theorem read_bit_refines (cells : Slice Std.U8) (pos : Std.U32) :
     jets.read_bit cells pos =
@@ -371,9 +385,12 @@ theorem read_be_refines (cells : Slice Std.U8) (pos n : Std.U32) (hn : n.val ≤
           ∀ j, j < 32 → v.bv.getLsbD j =
             if j < n.val then bitAt cells (pos.val + n.val - 1 - j) else false
       else res = core.result.Result.Err jets.JetError.OutOfBounds := by
-  unfold jets.read_be; obtain ⟨o, ho, hs⟩ := u32_checked_add_spec pos n; rw [ho, bind_tc_ok]
+  unfold jets.read_be
+  obtain ⟨o, ho, hs⟩ := u32_checked_add_spec pos n
+  rw [ho, bind_tc_ok]
   by_cases hu : pos.val + n.val ≤ U32.max
-  · rw [if_pos hu] at hs; obtain ⟨e, rfl, he⟩ := hs
+  · rw [if_pos hu] at hs
+    obtain ⟨e, rfl, he⟩ := hs
     simp only [slice_len_ok, bind_tc_ok, bits_fit_refines, Slice.len_val]
     by_cases hfit : e.val ≤ 8 * cells.length
     · have hok : pos.val + n.val ≤ min (8 * cells.length) U32.max := by omega
@@ -385,10 +402,11 @@ theorem read_be_refines (cells : Slice Std.U8) (pos n : Std.U32) (hn : n.val ≤
         apply loop.spec_decr_nat (measure := fun (_, p) => e.val - p.val)
           (inv := fun (a, p) => pos.val ≤ p.val ∧ p.val ≤ e.val ∧
             ∀ j, j < 32 → a.bv.getLsbD j = if j < p.val - pos.val then bitAt cells (p.val - 1 - j) else false)
-        · rintro ⟨a, p⟩ ⟨hge, hle, ha⟩; unfold jets.read_be_loop.body; by_cases hlt : p < e
+        · rintro ⟨a, p⟩ ⟨hge, hle, ha⟩
+          unfold jets.read_be_loop.body
+          by_cases hlt : p < e
           · have hlt' : p.val < e.val := hlt
-            obtain ⟨p1, hp1, hp1v⟩ := u32_add_ok (x := p) (y := 1#u32) (by have := u32_val_le_max e; change p.val + 1 ≤ U32.max; omega)
-            change p1.val = p.val + 1 at hp1v
+            obtain ⟨p1, hp1, hp1v⟩ := u32_succ_of_lt hlt
             simp only [hlt, ↓reduceIte, read_bit_refines, if_pos (by omega : p.val < 8 * cells.length),
               u32_shl_ok a 1#u32 (by decide), lift, hp1, bind_tc_ok, WP.spec_ok]
             refine ⟨⟨by omega, by omega, fun j hj => ?_⟩, by omega⟩
@@ -398,15 +416,19 @@ theorem read_be_refines (cells : Slice Std.U8) (pos n : Std.U32) (hn : n.val ≤
             | succ j' =>
               simp only [Nat.add_eq_zero_iff, one_ne_zero, and_false, ↓reduceIte, Nat.add_sub_cancel, ha j' (by omega)]
               by_cases hjk : j' + 1 < p1.val - pos.val
-              · rw [if_pos (by omega), if_pos hjk]; congr 1; omega
+              · rw [if_pos (by omega), if_pos hjk]
+                congr 1
+                omega
               · rw [if_neg (by omega), if_neg hjk]
           · simp only [hlt, ↓reduceIte, WP.spec_ok]
-            exact ⟨trivial, fun j hj => by rw [ha j hj, show p.val = e.val by change ¬p.val < e.val at hlt; omega, he]; simp⟩
+            have eq := hle.antisymm (Nat.le_of_not_lt hlt)
+            exact ⟨trivial, fun j hj => by simp only [ha j hj, eq, he, Nat.add_sub_cancel_left]⟩
         · exact ⟨le_rfl, by omega, fun _ _ => by simp⟩
       obtain ⟨⟨_, acc'⟩, heq, rfl, ha⟩ := WP.spec_imp_exists hloop
       rw [heq, bind_tc_ok]; exact ⟨.Ok acc', rfl, acc', rfl, ha⟩
     · exact ⟨.Err .OutOfBounds, by simp [decide_eq_false hfit], by rw [if_neg (by omega)]⟩
-  · rw [if_neg hu] at hs; subst hs; exact ⟨_, rfl, by rw [if_neg (by omega)]⟩
+  · obtain rfl := (if_neg hu).mp hs
+    exact ⟨_, rfl, by rw [if_neg (by omega)]⟩
 
 theorem read_u32_refines (cells : Slice Std.U8) (pos : Std.U32) :
     ∃ res, jets.read_u32 cells pos = ok res ∧
@@ -415,7 +437,9 @@ theorem read_u32_refines (cells : Slice Std.U8) (pos : Std.U32) :
           ∀ k, k < 32 → v.bv.getLsbD (31 - k) = bitAt cells (pos.val + k)
       else res = core.result.Result.Err jets.JetError.OutOfBounds := by
   obtain ⟨res, hrun, hs⟩ := read_be_refines cells pos 32#u32 (by decide)
-  refine ⟨res, hrun, ?_⟩; simp only [show (32#u32).val = 32 from rfl] at hs; split at hs
+  refine ⟨res, hrun, ?_⟩
+  simp only [show (32#u32).val = 32 from rfl] at hs
+  split at hs
   · rw [if_pos ‹_›]; obtain ⟨v, rfl, hv⟩ := hs
     refine ⟨v, rfl, fun k hk => ?_⟩
     have h1 := hv (31 - k) (by omega); rw [if_pos (by omega)] at h1
@@ -428,7 +452,9 @@ theorem read_u32_total (cells : Slice Std.U8) (pos : Std.U32) :
 
 private theorem cast_u8_shr31_mod2 (v : Std.U32) :
     ((UScalar.cast .U8 (⟨v.bv.ushiftRight (31#u32).val⟩ : Std.U32)).val % 2 == 1) = v.bv.getLsbD 31 := by
-  rw [← u8_getLsbD_0_eq_mod]; change (BitVec.setWidth 8 (v.bv >>> 31)).getLsbD 0 = _; simp
+  rw [← u8_getLsbD_0_eq_mod]
+  change (BitVec.setWidth 8 (v.bv >>> 31)).getLsbD 0 = _
+  simp
 
 theorem write_u32_refines (cells : Slice Std.U8) (pos val : Std.U32) :
     ∃ res cells', jets.write_u32 cells pos val = ok (res, cells') ∧
@@ -437,10 +463,14 @@ theorem write_u32_refines (cells : Slice Std.U8) (pos val : Std.U32) :
         (∀ k, k < 32 → bitAt cells' (pos.val + k) = val.bv.getLsbD (31 - k)) ∧
         (∀ q, (q < pos.val ∨ pos.val + 32 ≤ q) → bitAt cells' q = bitAt cells q)
       else res = core.result.Result.Err jets.JetError.OutOfBounds ∧ cells' = cells := by
-  unfold jets.write_u32; obtain ⟨o, ho, hs⟩ := u32_checked_add_spec pos 32#u32; rw [ho, bind_tc_ok]
+  unfold jets.write_u32
+  obtain ⟨o, ho, hs⟩ := u32_checked_add_spec pos 32#u32
+  rw [ho, bind_tc_ok]
   change (if pos.val + 32 ≤ U32.max then _ else _) at hs
   by_cases hu : pos.val + 32 ≤ U32.max
-  · rw [if_pos hu] at hs; obtain ⟨e, rfl, he⟩ := hs; change e.val = pos.val + 32 at he
+  · rw [if_pos hu] at hs
+    obtain ⟨e, rfl, he⟩ := hs
+    change e.val = pos.val + 32 at he
     simp only [slice_len_ok, bind_tc_ok, bits_fit_refines, Slice.len_val]
     by_cases hfit : e.val ≤ 8 * cells.length
     · have hok : pos.val + 32 ≤ min (8 * cells.length) U32.max := by omega
@@ -459,13 +489,13 @@ theorem write_u32_refines (cells : Slice Std.U8) (pos val : Std.U32) :
           by_cases hlt : p < e
           · have hlt' : p.val < e.val := hlt
             obtain ⟨_, c1, hwb, hwbs⟩ := write_bit_refines c p (UScalar.cast .U8 (⟨v.bv.ushiftRight (31#u32).val⟩ : Std.U32))
-            rw [if_pos (by omega)] at hwbs; obtain ⟨rfl, hl1, hb1, hp1⟩ := hwbs
-            obtain ⟨p1, hp, hpv⟩ := u32_add_ok (x := p) (y := 1#u32) (by have := u32_val_le_max e; change p.val + 1 ≤ U32.max; omega)
-            change p1.val = p.val + 1 at hpv
+            obtain ⟨rfl, hl1, hb1, hp1⟩ := (if_pos (by omega)).mp hwbs
+            obtain ⟨p1, hp, hpv⟩ := u32_succ_of_lt hlt
             simp only [hlt, ↓reduceIte, u32_shr_ok v 31#u32 (by decide), lift, hwb, uncurry,
               u32_shl_ok v 1#u32 (by decide), hp, bind_tc_ok, WP.spec_ok]
             refine ⟨⟨by omega, by omega, hl1.trans hlen, ?_, ?_, fun q hq => by rw [hp1 q (by omega), hpr q (by omega)]⟩, by omega⟩
-            · apply BitVec.eq_of_getLsbD_eq; intro j hj; change (v.bv <<< 1).getLsbD j = _
+            · refine BitVec.eq_of_getLsbD_eq fun j hj => ?_
+              change (v.bv <<< 1).getLsbD j = _
               rw [hv, BitVec.getLsbD_shiftLeft, BitVec.getLsbD_shiftLeft, BitVec.getLsbD_shiftLeft]
               by_cases h1 : j < 1
               · simp [h1, show j < p1.val - pos.val by omega]
@@ -515,18 +545,23 @@ private theorem read_array {α : Type} {n : Std.Usize} (init : Array α n)
       (init, 0#usize, pos) ⦃ fun (res, a) => res = .Ok () ∧ readPrefix cells pos width bit a n.val ⦄ := by
   apply loop.spec_decr_nat (measure := fun (_, i, _) => n.val - i.val)
     (inv := fun (a, i, p) => i.val ≤ n.val ∧ p.val = pos.val + width.val * i.val ∧ readPrefix cells pos width bit a i.val)
-  · rintro ⟨a, i, p⟩ ⟨le, hp, prev⟩; dsimp only; split
+  · rintro ⟨a, i, p⟩ ⟨le, hp, prev⟩
+    dsimp only
+    split
     · rename_i hi; have lt : i.val < n.val := hi
       have bd := Nat.mul_le_mul_left width.val (show i.val + 1 ≤ n.val from lt); rw [Nat.mul_succ] at bd
-      obtain ⟨_, hr, sp⟩ := read_be_refines cells p width hw; rw [if_pos (by omega)] at sp
-      obtain ⟨x, rfl, hx⟩ := sp; obtain ⟨q, eq, hq⟩ := wrapping_add_no_wrap (x := p) (y := width) (by omega)
+      obtain ⟨_, hr, sp⟩ := read_be_refines cells p width hw
+      obtain ⟨x, rfl, hx⟩ := (if_pos (by omega)).mp sp
+      obtain ⟨q, eq, hq⟩ := wrapping_add_no_wrap (x := p) (y := width) (by omega)
       obtain ⟨j, ej, hj⟩ := usize_add_ok (x := i) (y := 1#usize) (Nat.le_trans lt (show n.val ≤ Usize.max by scalar_tac))
       change j.val = i.val + 1 at hj
       simp only [hr, array_update_eq a i _ lt, eq, ej, bind_tc_ok, WP.spec_ok]
       refine ⟨⟨by omega, by rw [hj, Nat.mul_succ]; omega, fun m hm hmi k hk => ?_⟩, by omega⟩
       by_cases same : m = i.val
       · subst m; simp only [Array.set_val_eq, List.getElem_set_self]
-        rw [keep _ _ (by omega), hx _ (by omega), if_pos (by omega)]; congr 1; omega
+        rw [keep _ _ (by omega), hx _ (by omega), if_pos (by omega)]
+        congr 1
+        omega
       · simp only [Array.set_val_eq, List.getElem_set_ne (Ne.symm same)]; exact prev m hm (by omega) k hk
     · exact (WP.spec_ok _).mpr ⟨rfl, le.antisymm (Nat.le_of_not_lt ‹_›) ▸ prev⟩
   · exact ⟨Nat.zero_le _, by simp, fun _ _ h => by simp at h⟩
@@ -586,10 +621,12 @@ theorem write_u32s_8_refines (cells : Slice Std.U8) (pos : Std.U32) (words : Arr
           obtain ⟨i1, hi1, hiv⟩ := usize_add_ok (x := i) (y := 1#usize) (usize_small_le_max (by change i.val + 1 ≤ 4294967295; omega))
           change p1.val = p.val + 32 at hpv; change i1.val = i.val + 1 at hiv
           simp only [hi, ↓reduceIte, array_index_eq words i hilt, hwu, hp, hi1, bind_tc_ok, uncurry, WP.spec_ok]
-          refine ⟨⟨by omega, by omega, hl1.trans hlen, fun m hm hmi k hk => ?_, fun q hq => by rw [hp1 q (by omega), hpr q (by omega)]⟩, by
-              omega⟩
+          refine ⟨⟨by omega, by omega, hl1.trans hlen, fun m hm hmi k hk => ?_,
+            fun q hq => by rw [hp1 q (by omega), hpr q (by omega)]⟩, by omega⟩
           by_cases hmeq : m = i.val
-          · subst hmeq; rw [← hpeq]; exact hb1 k hk
+          · subst m
+            rw [← hpeq]
+            exact hb1 k hk
           · rw [hp1 _ (by omega)]; exact hwr m hm (by omega) k hk
         · have hieq : i.val = 8 := by change ¬i.val < 8 at hi; omega
           simp only [hi, ↓reduceIte, WP.spec_ok]
@@ -664,9 +701,12 @@ theorem read_u32s_8_of_match {cells : Slice Std.U8} {r : Std.U32} {hVal : (Simpl
     (hin : CellsMatch cells r.val (Simplicity.BitMachine.encode hVal)) :
     ∃ arr, jets.read_u32s_8 cells r = ok (core.result.Result.Ok arr) ∧
       toHash256 arr = Simplicity.CoreJet.toHash256 hVal := by
-  obtain ⟨_, hrun, hs⟩ := read_u32s_8_refines cells r; rw [if_pos hr] at hs; obtain ⟨arr, rfl, harr⟩ := hs
+  obtain ⟨_, hrun, hs⟩ := read_u32s_8_refines cells r
+  obtain ⟨arr, rfl, harr⟩ := (if_pos hr).mp hs
   refine ⟨arr, hrun, hash256_eq_of_words fun i hi => ?_⟩
-  rw [hash256Words_toHash256 arr i hi]; apply BitVec.eq_of_getLsbD_eq; intro j hj; change j < 32 at hj
+  rw [hash256Words_toHash256 arr i hi]
+  refine BitVec.eq_of_getLsbD_eq fun j hj => ?_
+  change j < 32 at hj
   have h1 := harr i hi (31 - j) (by omega)
   rw [show 31 - (31 - j) = j by omega, show r.val + 32 * i + (31 - j) = r.val + (32 * i + (31 - j)) by omega,
     cellsMatch_hash256_bits hin _ (by omega), hash256_toBitVec_word _ i hi (31 - j) (by omega),
@@ -678,13 +718,16 @@ theorem read_bytes_64_of_match {cells : Slice Std.U8} {r : Std.U32} {bl br : (Si
     (hin : CellsMatch cells r.val (Simplicity.BitMachine.encode (A := .word 9) (bl, br))) :
     ∃ arr, jets.read_bytes_64 cells r = ok (core.result.Result.Ok arr) ∧
       toBytesList arr = (Simplicity.CoreJet.toHash256 bl).toBytes ++ (Simplicity.CoreJet.toHash256 br).toBytes := by
-  obtain ⟨_, hrun, hs⟩ := read_bytes_64_refines cells r; rw [if_pos hr] at hs; obtain ⟨arr, rfl, harr⟩ := hs
+  obtain ⟨_, hrun, hs⟩ := read_bytes_64_refines cells r
+  obtain ⟨arr, rfl, harr⟩ := (if_pos hr).mp hs
   have hbl := cellsMatch_hash256_bits hin.append_left
   have hbr := cellsMatch_hash256_bits (by
     have h := hin.append_right; rwa [Simplicity.BitMachine.encode_length, Simplicity.Ty.word_bitSize] at h)
   refine ⟨arr, hrun, List.ext_getElem (by simp [Simplicity.Hash256.toBytes_length]) fun m hm _ => ?_⟩
   have hm64 : m < 64 := by simpa using hm
-  simp only [toBytesList, List.getElem_map]; apply BitVec.eq_of_getLsbD_eq; intro j hj; change j < 8 at hj
+  simp only [toBytesList, List.getElem_map]
+  refine BitVec.eq_of_getLsbD_eq fun j hj => ?_
+  change j < 8 at hj
   have h1 := harr m hm64 (7 - j) (by omega); rw [show 7 - (7 - j) = j by omega] at h1
   rw [h1, List.getElem_append]; split
   · rename_i hm32; rw [Simplicity.Hash256.toBytes_length] at hm32

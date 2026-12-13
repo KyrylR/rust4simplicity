@@ -110,7 +110,9 @@ theorem get_bit_refines (cells : Slice Std.U8) (pos : Std.U32) :
         ok (core.result.Result.Ok (if bitAt cells pos.val then 1#u8 else 0#u8))
       else
         ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds) := by
-  unfold bit_machine.get_bit; rw [read_bit_refines]; split <;> rfl
+  unfold bit_machine.get_bit
+  rw [read_bit_refines]
+  split <;> rfl
 
 theorem get_bit_total (cells : Slice Std.U8) (pos : Std.U32) :
     ∃ res, bit_machine.get_bit cells pos = ok res := by
@@ -130,8 +132,10 @@ theorem set_bit_refines (cells : Slice Std.U8) (pos : Std.U32) (bit : Std.U8) :
   obtain ⟨r, out, hr, hs⟩ := write_bit_refines cells pos bit
   rw [hr, bind_tc_ok]
   split at hs
-  · obtain ⟨rfl, hs⟩ := hs; exact ⟨_, _, rfl, by rw [if_pos ‹_›]; exact ⟨rfl, hs⟩⟩
-  · obtain ⟨rfl, rfl⟩ := hs; exact ⟨_, _, rfl, by rw [if_neg ‹_›]; exact ⟨rfl, rfl⟩⟩
+  · obtain ⟨rfl, hs⟩ := hs
+    exact ⟨_, _, rfl, (if_pos ‹_›).mpr ⟨rfl, hs⟩⟩
+  · obtain ⟨rfl, rfl⟩ := hs
+    exact ⟨_, _, rfl, (if_neg ‹_›).mpr ⟨rfl, rfl⟩⟩
 
 theorem set_bit_total (cells : Slice Std.U8) (pos : Std.U32) (bit : Std.U8) :
     ∃ res cells', bit_machine.set_bit cells pos bit = ok (res, cells') :=
@@ -177,8 +181,9 @@ theorem copy_bits_total (cells : Slice Std.U8) (src dst len : Std.U32) :
     | none => exact ⟨_, _, rfl⟩
     | some e1 =>
       simp only [slice_len_ok, bits_fit_refines, bind_tc_ok]
-      split; · split; exact copy_bits_loop_total cells e e1 src dst; exact ⟨_, _, rfl⟩
-      · exact ⟨_, _, rfl⟩
+      repeat' split
+      · exact copy_bits_loop_total cells e e1 src dst
+      all_goals exact ⟨_, _, rfl⟩
 
 -- Both extracted loops have the same transition. In-place copies read
 -- the current buffer, external copies always read the original source.
@@ -221,10 +226,12 @@ private theorem copyWith_refines (read : Slice Std.U8 → Slice Std.U8)
   unfold copyWith
   obtain ⟨o, ho, hos⟩ := u32_checked_add_spec src len; rw [ho, bind_tc_ok]
   by_cases hsu : src.val + len.val ≤ U32.max
-  · rw [if_pos hsu] at hos; obtain ⟨e, rfl, he⟩ := hos; dsimp only
+  · obtain ⟨e, rfl, he⟩ := (if_pos hsu).mp hos
+    dsimp only
     obtain ⟨o1, ho1, ho1s⟩ := u32_checked_add_spec dst len; rw [ho1, bind_tc_ok]
     by_cases hdu : dst.val + len.val ≤ U32.max
-    · rw [if_pos hdu] at ho1s; obtain ⟨e1, rfl, he1⟩ := ho1s; dsimp only
+    · obtain ⟨e1, rfl, he1⟩ := (if_pos hdu).mp ho1s
+      dsimp only
       simp only [bits_fit_refines, Slice.len_val, bind_tc_ok]
       by_cases hsf : e.val ≤ 8 * (read cells).length
       · by_cases hdf : e1.val ≤ 8 * cells.length
@@ -320,22 +327,21 @@ theorem write_bytes_bits_refines
   have hc1 : (UScalar.cast .Usize i1).val = 536870911 := by
     rw [U32.cast_Usize_val_eq, hi1v, u32_max_val]; rfl
   by_cases hgt : Slice.len bytes > UScalar.cast .Usize i1
-  · have : 536870911 < bytes.length := by
-      have h : (UScalar.cast .Usize i1).val < (Slice.len bytes).val := hgt
-      rw [Slice.len_val, hc1] at h; exact h
-    exact ⟨core.result.Result.Err bit_machine.ExecError.OutOfBounds, cells,
-      by simp [hgt], by rw [if_neg (by rw [u32_max_eq]; omega)]; exact ⟨rfl, rfl⟩⟩
+  · have : 536870911 < bytes.length := by simpa only [gt_iff_lt, UScalar.lt_equiv, Slice.len_val, hc1] using hgt
+    refine ⟨.Err .OutOfBounds, cells, by simp [hgt], ?_⟩
+    rw [if_neg (by rw [u32_max_eq]; omega)]
+    exact ⟨rfl, rfl⟩
   · simp only [hgt, ↓reduceIte]
     have hle : bytes.length ≤ 536870911 := by
-      have h : ¬ ((UScalar.cast .Usize i1).val < (Slice.len bytes).val) := hgt
-      rw [Slice.len_val, hc1] at h; omega
+      simpa only [gt_iff_lt, UScalar.lt_equiv, Slice.len_val, hc1, Nat.not_lt] using hgt
     have hc2 : (UScalar.cast .U32 (Slice.len bytes)).val = bytes.length := by
       rw [← Slice.len_val]
       apply UScalar.cast_val_mod_pow_of_inBounds_eq
-      change (Slice.len bytes).val < 2 ^ 32; rw [Slice.len_val]; omega
+      rw [Slice.len_val]
+      exact show bytes.length < 2 ^ 32 by omega
     obtain ⟨i4, hi4, hi4v⟩ := u32_mul_ok (x := UScalar.cast .U32 (Slice.len bytes)) (y := 8#u32)
-      (by rw [hc2, u32_max_eq]; change bytes.length * 8 ≤ 4294967295; omega)
-    have hi4eq : i4.val = 8 * bytes.length := by rw [hi4v, hc2]; change bytes.length * 8 = _; omega
+      (by rw [hc2, u32_max_eq]; exact show bytes.length * 8 ≤ 4294967295 by omega)
+    have hi4eq : i4.val = 8 * bytes.length := by rw [hi4v, hc2]; exact Nat.mul_comm _ 8
     rw [hi4, bind_tc_ok]
     obtain ⟨res, c', hcp, hsp⟩ := copy_from_buf_refines cells dst bytes 0#u32 i4
     refine ⟨res, c', hcp, ?_⟩
@@ -365,13 +371,16 @@ theorem hash256_bytes_match_encode (h : Simplicity.Hash256) (arr : Array Std.U8 
   have hk256 : k < 256 := by omega
   rw [List.getElem?_eq_getElem hk, Simplicity.BitMachine.encode_wordEquiv_bit 8 h.toBitVec k hk256,
     Option.some.injEq, Option.some.injEq] at hget; subst hget
+  have hk32 : k / 8 < 32 := by omega
   have hdiv : k / 8 < (Array.to_slice arr).length := by
-    simp only [Array.to_slice, Slice.length, arr.property]; change k / 8 < 32; omega
+    rw [Array.to_slice, Slice.length, arr.property]
+    exact hk32
   simp only [Nat.zero_add, bitAt, hdiv, ↓reduceDIte]
   have hbyte : ((Array.to_slice arr).val[k / 8]'hdiv).bv = h.toBytes[k / 8]'(by rw [h.toBytes_length]; omega) := by
-    have h1 : (toBytesList arr)[k / 8]'(by rw [toBytesList_length]; change k / 8 < 32; omega) =
-        h.toBytes[k / 8]'(by rw [h.toBytes_length]; omega) := by simp [hbytes]
-    simpa only [toBytesList, List.getElem_map, Array.to_slice] using h1
+    simpa only [Array.to_slice, toBytesList, List.getElem?_map, Option.map_some, Option.some.injEq,
+      List.getElem?_eq_getElem (show k / 8 < arr.val.length from hdiv),
+      List.getElem?_eq_getElem (show k / 8 < h.toBytes.length by rw [h.toBytes_length]; omega)] using
+      congrArg (·[k / 8]?) hbytes
   rw [hbyte, ← hash256_toBitVec_byte h (k / 8) (by omega) (k % 8) (by omega), Nat.div_add_mod]
 
 /-! ### Fuel bound `execSteps`, payloads `PayloadsWf`, and jet compatibility -/
@@ -394,13 +403,13 @@ theorem execSteps_pos {J : Simplicity.Ty → Simplicity.Ty → Type}
 
 @[simp] theorem execSteps_castTerm {J : Simplicity.Ty → Simplicity.Ty → Type}
     {A A' B B' : Simplicity.Ty} (hA : A = A') (hB : B = B') (t : Simplicity.Term J A B) :
-    execSteps (castTerm hA hB t) = execSteps t := by subst hA; subst hB; rfl
+    execSteps (castTerm hA hB t) = execSteps t := by subst hA hB; rfl
 
 @[simp] theorem translate_castTerm {J : Simplicity.Ty → Simplicity.Ty → Type} {Env : Type}
     (js : Simplicity.JetSem J Env) (env : Env)
     {A A' B B' : Simplicity.Ty} (hA : A = A') (hB : B = B') (t : Simplicity.Term J A B) :
     Simplicity.BitMachine.translate js env (castTerm hA hB t) =
-      Simplicity.BitMachine.translate js env t := by subst hA; subst hB; rfl
+      Simplicity.BitMachine.translate js env t := by subst hA hB; rfl
 
 structure PayloadsWf
     {J : Simplicity.Ty → Simplicity.Ty → Type}
@@ -512,12 +521,12 @@ theorem FramesDisjoint.symm {f₁ f₂ : bit_machine.Frame} (h : FramesDisjoint 
 theorem ReadFrameMatches.size_eq {cells : Slice Std.U8} {f : bit_machine.Frame}
     {rf : Simplicity.BitMachine.ReadFrame} (h : ReadFrameMatches cells f rf) :
     f.start.val + Simplicity.BitMachine.readSize rf = f.«end».val := by
-  simp only [Simplicity.BitMachine.readSize]; have := h.cursor_eq; have := h.end_eq; omega
+  rw [Simplicity.BitMachine.readSize, ← Nat.add_assoc, h.cursor_eq, h.end_eq]
 
 theorem WriteFrameMatches.size_eq {cells : Slice Std.U8} {f : bit_machine.Frame}
     {wf : Simplicity.BitMachine.WriteFrame} (h : WriteFrameMatches cells f wf) :
     f.start.val + Simplicity.BitMachine.writeSize wf = f.«end».val := by
-  simp only [Simplicity.BitMachine.writeSize]; have := h.cursor_eq; have := h.end_eq; omega
+  rw [Simplicity.BitMachine.writeSize, ← Nat.add_assoc, h.cursor_eq, h.end_eq]
 
 theorem ReadFrameMatches.cells_next {cells : Slice Std.U8} {f : bit_machine.Frame}
     {rf : Simplicity.BitMachine.ReadFrame} (h : ReadFrameMatches cells f rf) :
@@ -530,14 +539,15 @@ theorem ReadFrameMatches.congr_cells {cells cells' : Slice Std.U8} {f : bit_mach
     (h : ReadFrameMatches cells f rf) : ReadFrameMatches cells' f rf :=
   ⟨h.cursor_eq, h.end_eq, h.pad_zero, h.cells_match.congr_range fun k hk => by
     rw [List.length_append, List.length_reverse] at hk
-    have := h.cursor_eq; have := h.end_eq; exact heq (f.start.val + k) (by omega) (by omega)⟩
+    exact heq _ (Nat.le_add_right ..) (h.size_eq ▸ Nat.add_lt_add_left hk _)⟩
 
 theorem WriteFrameMatches.congr_cells {cells cells' : Slice Std.U8} {f : bit_machine.Frame}
     {wf : Simplicity.BitMachine.WriteFrame}
     (heq : ∀ q, f.start.val ≤ q → q < f.cursor.val → bitAt cells' q = bitAt cells q)
     (h : WriteFrameMatches cells f wf) : WriteFrameMatches cells' f wf :=
   ⟨h.cursor_eq, h.end_eq, h.pad_zero, h.cells_match.congr_range fun k hk => by
-    rw [List.length_reverse] at hk; have := h.cursor_eq; exact heq (f.start.val + k) (by omega) (by omega)⟩
+    rw [List.length_reverse] at hk
+    exact heq _ (Nat.le_add_right ..) (h.cursor_eq ▸ Nat.add_lt_add_left hk _)⟩
 
 /-- Full BitMachine state refinement: frame stacks, cursors, cell top, and frame disjointness. -/
 structure RefinesState
@@ -586,8 +596,8 @@ theorem RefinesState.frames_eq {cells : Slice Std.U8}
     {rf wf : Slice bit_machine.Frame} {regs : bit_machine.Regs}
     {s : Simplicity.BitMachine.RunState} (h : RefinesState cells rf wf regs s) :
     regs.read_len.val + regs.write_len.val = Simplicity.BitMachine.runStateFrames s := by
-  simp only [Simplicity.BitMachine.runStateFrames]
-  have := h.read_len_eq; have := h.write_len_eq; omega
+  rw [Simplicity.BitMachine.runStateFrames, h.read_len_eq, h.write_len_eq]
+  omega
 
 theorem RefinesState.with_stack_len {cells : Slice Std.U8}
     {rf wf : Slice bit_machine.Frame} {regs : bit_machine.Regs}
@@ -608,18 +618,28 @@ theorem RefinesState.advance_write
     (c : Std.U32) (idx : Std.Usize) (hidx : idx.val = regs.write_len.val - 1)
     (hc : c.val =
       (wf.val[regs.write_len.val - 1]'(show regs.write_len.val - 1 < wf.length by
-        have := h.write_len_eq; have := h.write_len_le; omega)).cursor.val + written.length)
+        have := h.write_len_eq
+        have := h.write_len_le
+        omega)).cursor.val + written.length)
     (hmatch : CellsMatch cells'
       (wf.val[regs.write_len.val - 1]'(show regs.write_len.val - 1 < wf.length by
-        have := h.write_len_eq; have := h.write_len_le; omega)).cursor.val written)
+        have := h.write_len_eq
+        have := h.write_len_le
+        omega)).cursor.val written)
     (hpres : ∀ q,
       ¬ ((wf.val[regs.write_len.val - 1]'(show regs.write_len.val - 1 < wf.length by
-            have := h.write_len_eq; have := h.write_len_le; omega)).cursor.val ≤ q ∧
+            have := h.write_len_eq
+            have := h.write_len_le
+            omega)).cursor.val ≤ q ∧
          q < (wf.val[regs.write_len.val - 1]'(show regs.write_len.val - 1 < wf.length by
-            have := h.write_len_eq; have := h.write_len_le; omega)).cursor.val + written.length) →
+            have := h.write_len_eq
+            have := h.write_len_le
+            omega)).cursor.val + written.length) →
       bitAt cells' q = bitAt cells q) :
     let w := wf.val[regs.write_len.val - 1]'(show regs.write_len.val - 1 < wf.length by
-      have := h.write_len_eq; have := h.write_len_le; omega)
+      have := h.write_len_eq
+      have := h.write_len_le
+      omega)
     RefinesState cells' rf (wf.set idx { w with cursor := c, _pad := 0#u32 }) regs
       { s with activeWriteFrame :=
           ⟨written.reverse ++ s.activeWriteFrame.writeData,
@@ -629,8 +649,10 @@ theorem RefinesState.advance_write
   intro w; have hw_m : WriteFrameMatches cells w s.activeWriteFrame := h.active_write
   have hc' : c.val = w.cursor.val + written.length := hc
   have hpres' : ∀ q, ¬ (w.cursor.val ≤ q ∧ q < w.cursor.val + written.length) → bitAt cells' q = bitAt cells q := hpres
+  have hcursor := hw_m.cursor_eq
+  have hend := hw_m.end_eq
   have hdisj_p : ∀ f, FramesDisjoint f w → ∀ q, f.start.val ≤ q → q < f.«end».val → bitAt cells' q = bitAt cells q :=
-    fun f hd q h1 h2 => hpres' q (by have := hw_m.cursor_eq; have := hw_m.end_eq; rcases hd with hle | hge <;> omega)
+    fun _ hd q h1 h2 => hpres' q (by rcases hd with hle | hge <;> omega)
   refine
     { read_len_eq := h.read_len_eq, write_len_eq := h.write_len_eq, read_len_le := h.read_len_le
       write_len_le := by rw [Slice.set_length]; exact h.write_len_le
@@ -643,12 +665,13 @@ theorem RefinesState.advance_write
       inactive_reads := fun j hj => (h.inactive_reads j hj).congr_cells (hdisj_p _ (h.rw_disjoint _ _ (by omega) (by omega)))
       active_write := by
         rw [slice_set_get, if_pos hidx]
-        refine ⟨by simp only [List.length_append, List.length_reverse]; have := hw_m.cursor_eq; omega,
-          by dsimp only; have := hw_m.end_eq; omega, rfl, ?_⟩
+        refine ⟨by simp only [List.length_append, List.length_reverse]; omega,
+          by dsimp only; omega, rfl, ?_⟩
         simp only [List.reverse_append, List.reverse_reverse]
         have hprev : CellsMatch cells' w.start.val s.activeWriteFrame.writeData.reverse :=
           hw_m.cells_match.congr_range fun k hk => by
-            rw [List.length_reverse] at hk; exact hpres' _ (by have := hw_m.cursor_eq; omega)
+            rw [List.length_reverse] at hk
+            exact hpres' _ (by omega)
         exact hprev.append (by rw [List.length_reverse, hw_m.cursor_eq]; exact hmatch)
       inactive_writes := fun j hj => by
         rw [slice_set_get, if_neg (by omega)]
@@ -681,9 +704,13 @@ theorem RefinesState.move_read_cursor
     (c : Std.U32) (idx : Std.Usize) (hidx : idx.val = regs.read_len.val - 1)
     (hc : c.val =
       (rf.val[regs.read_len.val - 1]'(show regs.read_len.val - 1 < rf.length by
-        have := h.read_len_eq; have := h.read_len_le; omega)).start.val + rfNew.prevData.length) :
+        have := h.read_len_eq
+        have := h.read_len_le
+        omega)).start.val + rfNew.prevData.length) :
     let r := rf.val[regs.read_len.val - 1]'(show regs.read_len.val - 1 < rf.length by
-      have := h.read_len_eq; have := h.read_len_le; omega)
+      have := h.read_len_eq
+      have := h.read_len_le
+      omega)
     RefinesState cells (rf.set idx { r with cursor := c, _pad := 0#u32 }) wf regs
       { s with activeReadFrame := rfNew } := by
   have hr_pos : 1 ≤ regs.read_len.val := by have := h.read_len_eq; omega
@@ -697,7 +724,9 @@ theorem RefinesState.move_read_cursor
       cell_top_le := h.cell_top_le
       active_read := by
         rw [slice_set_get, if_pos hidx]
-        exact ⟨hc'.symm, by dsimp only; have := hr_m.size_eq; simp only [Simplicity.BitMachine.readSize] at hsize this; omega,
+        have hend := hr_m.size_eq
+        rw [← hsize, Simplicity.BitMachine.readSize] at hend
+        exact ⟨hc'.symm, by dsimp only; omega,
           rfl, by rw [hrev]; exact hr_m.cells_match⟩
       inactive_reads := fun j hj => by rw [slice_set_get, if_neg (by omega)]; exact h.inactive_reads j hj
       active_write := h.active_write, inactive_writes := h.inactive_writes
@@ -734,14 +763,11 @@ private theorem top_spec (frames : Slice bit_machine.Frame) (len : Std.U32) :
   · have hne : len ≠ 0#u32 := u32_ne_of_val_ne h0
     obtain ⟨i, hi, hiv⟩ := u32_sub_ok (x := len) (y := 1#u32) (by change 1 ≤ len.val; omega)
     have hcast : (UScalar.cast .Usize i).val = len.val - 1 := by rw [U32.cast_Usize_val_eq, hiv]; rfl
-    simp only [h0, hne, ↓reduceDIte, ↓reduceIte, hi, lift, slice_len_ok, bind_tc_ok]
-    by_cases hge : len.val - 1 ≥ frames.length
-    · have hc : UScalar.cast .Usize i ≥ Slice.len frames := by
-        show (Slice.len frames).val ≤ (UScalar.cast .Usize i).val; rw [Slice.len_val, hcast]; omega
-      simp [hge, hc]
-    · have hc : ¬ (UScalar.cast .Usize i ≥ Slice.len frames) := by
-        show ¬ ((Slice.len frames).val ≤ (UScalar.cast .Usize i).val); rw [Slice.len_val, hcast]; omega
-      simp [hge, hc, slice_index_eq frames hcast (show len.val - 1 < frames.val.length by show len.val - 1 < frames.length; omega)]
+    simp only [h0, hne, ↓reduceDIte, ↓reduceIte, hi, lift, slice_len_ok, bind_tc_ok,
+      ge_iff_le, UScalar.le_equiv, Slice.len_val, hcast]
+    split
+    · rfl
+    rw [slice_index_eq frames hcast (by omega), bind_tc_ok]
 
 theorem Internal.top_ok {frames : Slice bit_machine.Frame} {len : Std.U32}
     (hpos : 1 ≤ len.val) (hle : len.val ≤ frames.length) :
@@ -751,7 +777,8 @@ theorem Internal.top_ok {frames : Slice bit_machine.Frame} {len : Std.U32}
 
 theorem top_total (frames : Slice bit_machine.Frame) (len : Std.U32) :
     ∃ res, bit_machine.top frames len = ok res := by
-  rw [top_spec]; split <;> [exact ⟨_, rfl⟩; (split <;> exact ⟨_, rfl⟩)]
+  rw [top_spec]
+  repeat (first | exact ⟨_, rfl⟩ | split)
 
 theorem Internal.set_top_ok {frames : Slice bit_machine.Frame} {len : Std.U32}
     (f : bit_machine.Frame) (hpos : 1 ≤ len.val) (hle : len.val ≤ frames.length) :
@@ -761,8 +788,7 @@ theorem Internal.set_top_ok {frames : Slice bit_machine.Frame} {len : Std.U32}
   have hne : len ≠ 0#u32 := u32_ne_of_val_ne (by change len.val ≠ 0; omega)
   obtain ⟨i, hi, hiv⟩ := u32_sub_ok (x := len) (y := 1#u32) (by change 1 ≤ len.val; omega)
   have hc : (UScalar.cast .Usize i).val = len.val - 1 := by rw [U32.cast_Usize_val_eq, hiv]; rfl
-  have hng : ¬ (UScalar.cast .Usize i ≥ Slice.len frames) := by
-    show ¬ ((Slice.len frames).val ≤ (UScalar.cast .Usize i).val); rw [Slice.len_val, hc]; omega
+  have hng : ¬ (UScalar.cast .Usize i ≥ Slice.len frames) := slice_in_bounds.mpr (by omega)
   refine ⟨UScalar.cast .Usize i, hc, ?_⟩
   simp only [hne, ↓reduceIte, hi, lift, slice_len_ok, hng, bind_tc_ok,
     slice_update_ok frames (UScalar.cast .Usize i) f (by omega)]
@@ -772,14 +798,13 @@ theorem Internal.set_top_total (frames : Slice bit_machine.Frame) (len : Std.U32
   unfold bit_machine.set_top
   by_cases h0 : len = 0#u32
   · simp only [h0, ↓reduceIte]; exact ⟨_, _, rfl⟩
-  · have hpos : 1 ≤ len.val := by by_contra h; exact h0 ((u32_eq_iff _ _).mpr (by change len.val = 0; omega))
-    obtain ⟨i, hi, _⟩ := u32_sub_ok (x := len) (y := 1#u32) (by change 1 ≤ len.val; omega)
+  · have hpos : 1 ≤ len.val := Nat.pos_of_ne_zero fun h => h0 ((u32_eq_iff _ _).mpr h)
+    obtain ⟨i, hi, _⟩ := u32_sub_ok (x := len) (y := 1#u32) hpos
     simp only [h0, ↓reduceIte, hi, lift, slice_len_ok, bind_tc_ok]
-    by_cases hge : UScalar.cast .Usize i ≥ Slice.len frames
-    · simp only [hge, ↓reduceIte]; exact ⟨_, _, rfl⟩
-    · have hlt : (UScalar.cast .Usize i).val < frames.length := by
-        have : ¬ ((Slice.len frames).val ≤ (UScalar.cast .Usize i).val) := hge; rw [Slice.len_val] at this; omega
-      simp only [hge, ↓reduceIte, slice_update_ok frames _ f hlt, bind_tc_ok]; exact ⟨_, _, rfl⟩
+    split
+    · exact ⟨_, _, rfl⟩
+    rw [slice_update_ok frames _ f (slice_in_bounds.mp ‹_›), bind_tc_ok]
+    exact ⟨_, _, rfl⟩
 
 theorem Internal.advance_spec (f : bit_machine.Frame) (n : Std.U32) :
     ∃ res, bit_machine.advance f n = ok res ∧
@@ -790,13 +815,15 @@ theorem Internal.advance_spec (f : bit_machine.Frame) (n : Std.U32) :
   obtain ⟨o, ho, hos⟩ := u32_checked_add_spec f.cursor n; rw [ho, bind_tc_ok]
   have hend := u32_val_le_max f.«end»
   by_cases hu : f.cursor.val + n.val ≤ U32.max
-  · rw [if_pos hu] at hos; obtain ⟨c, rfl, hcv⟩ := hos; dsimp only
+  · obtain ⟨c, rfl, hcv⟩ := (if_pos hu).mp hos
+    dsimp only
     by_cases hgt : c > f.«end»
     · have : f.«end».val < c.val := hgt
       exact ⟨core.result.Result.Err bit_machine.ExecError.OutOfBounds, by simp [hgt], by rw [if_neg (by omega)]⟩
     · have : c.val ≤ f.«end».val := by simp at hgt; omega
       exact ⟨core.result.Result.Ok c, by simp [hgt], by rw [if_pos (by omega)]; exact ⟨c, rfl, hcv⟩⟩
-  · rw [if_neg hu] at hos; subst hos; exact ⟨_, rfl, by rw [if_neg (by omega)]⟩
+  · obtain rfl := (if_neg hu).mp hos
+    exact ⟨_, rfl, by rw [if_neg (by omega)]⟩
 
 theorem Internal.with_cursor_eq (f : bit_machine.Frame) (cursor : Std.U32) :
     bit_machine.with_cursor f cursor = ok { f with cursor, _pad := 0#u32 } := rfl
@@ -807,10 +834,10 @@ theorem Internal.push_ok {cs : Slice bit_machine.CallStep} {regs : bit_machine.R
       bit_machine.push cs regs tag arg =
         ok (core.result.Result.Ok (), cs.set idx { tag, arg }, { regs with stack_len := l }) := by
   unfold bit_machine.push
-  obtain ⟨r, hr, hrs⟩ := inc_spec regs.stack_len; rw [if_pos hu32] at hrs; obtain ⟨l, rfl, hlv⟩ := hrs
+  obtain ⟨r, hr, hrs⟩ := inc_spec regs.stack_len
+  obtain ⟨l, rfl, hlv⟩ := (if_pos hu32).mp hrs
   have hc : (UScalar.cast .Usize regs.stack_len).val = regs.stack_len.val := U32.cast_Usize_val_eq _
-  have hng : ¬ (UScalar.cast .Usize regs.stack_len ≥ Slice.len cs) := by
-    show ¬ ((Slice.len cs).val ≤ (UScalar.cast .Usize regs.stack_len).val); rw [Slice.len_val, hc]; omega
+  have hng : ¬ (UScalar.cast .Usize regs.stack_len ≥ Slice.len cs) := slice_in_bounds.mpr (by omega)
   refine ⟨l, UScalar.cast .Usize regs.stack_len, hlv, hc, ?_⟩
   simp only [hr, lift, slice_len_ok, hng, ↓reduceIte, bind_tc_ok,
     slice_update_ok cs (UScalar.cast .Usize regs.stack_len) { tag, arg } (by omega)]
@@ -823,30 +850,25 @@ theorem Internal.push_total (cs : Slice bit_machine.CallStep) (regs : bit_machin
   | Err _ => exact ⟨_, _, _, rfl⟩
   | Ok l =>
     simp only [lift, slice_len_ok, bind_tc_ok]
-    by_cases hge : UScalar.cast .Usize regs.stack_len ≥ Slice.len cs
-    · simp only [hge, ↓reduceIte]; exact ⟨_, _, _, rfl⟩
-    · have hlt : (UScalar.cast .Usize regs.stack_len).val < cs.length := by
-        have : ¬ ((Slice.len cs).val ≤ (UScalar.cast .Usize regs.stack_len).val) := hge; rw [Slice.len_val] at this; omega
-      simp only [hge, ↓reduceIte, slice_update_ok cs _ _ hlt, bind_tc_ok]; exact ⟨_, _, _, rfl⟩
+    split
+    · exact ⟨_, _, _, rfl⟩
+    rw [slice_update_ok cs _ _ (slice_in_bounds.mp ‹_›), bind_tc_ok]
+    exact ⟨_, _, _, rfl⟩
 
 private theorem node_at_spec (nodes : Slice node.Node) (node_len : Std.Usize) (idx : Std.U32) :
     bit_machine.node_at nodes node_len idx =
       if idx.val ≥ node_len.val then ok (core.result.Result.Err bit_machine.ExecError.InvalidNode)
       else if hn : idx.val ≥ nodes.length then ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds)
       else ok (core.result.Result.Ok (nodes.val[idx.val]'(show idx.val < nodes.length by omega))) := by
-  unfold bit_machine.node_at; simp only [lift, slice_len_ok, bind_tc_ok]
-  have hc : (UScalar.cast .Usize idx).val = idx.val := U32.cast_Usize_val_eq idx
-  by_cases h1 : idx.val ≥ node_len.val
-  · simp [h1, show UScalar.cast .Usize idx ≥ node_len by show node_len.val ≤ _; omega]
-  · simp only [h1, show ¬ (UScalar.cast .Usize idx ≥ node_len) by show ¬ (node_len.val ≤ _); omega, ↓reduceIte]
-    by_cases h2 : idx.val ≥ nodes.length
-    · simp [h2, show UScalar.cast .Usize idx ≥ Slice.len nodes by show (Slice.len nodes).val ≤ _; rw [Slice.len_val]; omega]
-    · simp [h2, show ¬ (UScalar.cast .Usize idx ≥ Slice.len nodes) by show ¬ ((Slice.len nodes).val ≤ _); rw [Slice.len_val]; omega,
-        slice_index_eq nodes hc (show idx.val < nodes.val.length by show idx.val < nodes.length; omega)]
+  unfold bit_machine.node_at
+  simp only [lift, slice_len_ok, bind_tc_ok, ge_iff_le, UScalar.le_equiv,
+    U32.cast_Usize_val_eq, Slice.len_val]
+  split_ifs <;> first | rfl | rw [slice_index_eq nodes (U32.cast_Usize_val_eq idx) (by omega), bind_tc_ok]
 
 theorem node_at_total (nodes : Slice node.Node) (node_len : Std.Usize) (idx : Std.U32) :
     ∃ res, bit_machine.node_at nodes node_len idx = ok res := by
-  rw [node_at_spec]; split <;> [exact ⟨_, rfl⟩; (split <;> exact ⟨_, rfl⟩)]
+  rw [node_at_spec]
+  repeat (first | exact ⟨_, rfl⟩ | split)
 
 theorem Internal.node_at_ok {nodes : Slice node.Node} {node_len : Std.Usize} {idx : Std.U32}
     (hidx : idx.val < node_len.val) (hlen : node_len.val ≤ nodes.length) :
@@ -859,24 +881,22 @@ private theorem ty_at_spec (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx
       if idx.val ≥ ty_len.val then ok (core.result.Result.Err bit_machine.ExecError.InvalidNode)
       else if ht : idx.val ≥ tys.length then ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds)
       else ok (core.result.Result.Ok (tys.val[idx.val]'(show idx.val < tys.length by omega))) := by
-  unfold bit_machine.ty_at; simp only [lift, slice_len_ok, bind_tc_ok]
-  have hc : (UScalar.cast .Usize idx).val = idx.val := U32.cast_Usize_val_eq idx
-  by_cases h1 : idx.val ≥ ty_len.val
-  · simp [h1, show UScalar.cast .Usize idx ≥ ty_len by show ty_len.val ≤ _; omega]
-  · simp only [h1, show ¬ (UScalar.cast .Usize idx ≥ ty_len) by show ¬ (ty_len.val ≤ _); omega, ↓reduceIte]
-    by_cases h2 : idx.val ≥ tys.length
-    · simp [h2, show UScalar.cast .Usize idx ≥ Slice.len tys by show (Slice.len tys).val ≤ _; rw [Slice.len_val]; omega]
-    · simp [h2, show ¬ (UScalar.cast .Usize idx ≥ Slice.len tys) by show ¬ ((Slice.len tys).val ≤ _); rw [Slice.len_val]; omega,
-        slice_index_eq tys hc (show idx.val < tys.val.length by show idx.val < tys.length; omega)]
+  unfold bit_machine.ty_at
+  simp only [lift, slice_len_ok, bind_tc_ok, ge_iff_le, UScalar.le_equiv,
+    U32.cast_Usize_val_eq, Slice.len_val]
+  split_ifs <;> first | rfl | rw [slice_index_eq tys (U32.cast_Usize_val_eq idx) (by omega), bind_tc_ok]
 
 private theorem ty_at_total (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
     ∃ res, bit_machine.ty_at tys ty_len idx = ok res := by
-  rw [ty_at_spec]; split <;> [exact ⟨_, rfl⟩; (split <;> exact ⟨_, rfl⟩)]
+  rw [ty_at_spec]
+  repeat (first | exact ⟨_, rfl⟩ | split)
 
 theorem ty_width_total (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
     ∃ res, bit_machine.ty_width tys ty_len idx = ok res := by
   unfold bit_machine.ty_width
-  obtain ⟨r, hr⟩ := ty_at_total tys ty_len idx; rw [hr, bind_tc_ok]; cases r <;> exact ⟨_, rfl⟩
+  obtain ⟨r, hr⟩ := ty_at_total tys ty_len idx
+  rw [hr, bind_tc_ok]
+  cases r <;> exact ⟨_, rfl⟩
 
 theorem Internal.ty_split_total (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx tag : Std.U32) :
     ∃ res, bit_machine.ty_split tys ty_len idx tag = ok res := by
@@ -887,9 +907,12 @@ theorem Internal.ty_split_total (tys : Slice types.TyEntry) (ty_len : Std.Usize)
 theorem Internal.sum_pads_total (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
     ∃ res, bit_machine.sum_pads tys ty_len idx = ok res := by
   unfold bit_machine.sum_pads
-  apply isOk_bind (ty_split_total tys ty_len idx types.TY_SUM); rintro (⟨a, b⟩ | _); swap; · exact ⟨_, rfl⟩
-  apply isOk_bind (ty_width_total tys ty_len a); rintro (w | _); swap; · exact ⟨_, rfl⟩
-  apply isOk_bind (ty_width_total tys ty_len b); rintro (w1 | _); swap; · exact ⟨_, rfl⟩
+  apply isOk_bind (ty_split_total tys ty_len idx types.TY_SUM)
+  rintro (⟨a, b⟩ | _) <;> [skip; exact ⟨_, rfl⟩]
+  apply isOk_bind (ty_width_total tys ty_len a)
+  rintro (w | _) <;> [skip; exact ⟨_, rfl⟩]
+  apply isOk_bind (ty_width_total tys ty_len b)
+  rintro (w1 | _) <;> [skip; exact ⟨_, rfl⟩]
   obtain ⟨m, hm, hmv⟩ := max_spec w w1
   obtain ⟨i, hi, _⟩ := u32_sub_ok (x := m) (y := w) (by omega)
   obtain ⟨i1, hi1, _⟩ := u32_sub_ok (x := m) (y := w1) (by omega)
@@ -915,7 +938,8 @@ theorem Internal.ty_split_prod_wf {tys : Slice types.TyEntry} {tmrs : Slice (Arr
     rw [hprod] at h <;> cases h
   refine ⟨_, _, Nat.lt_trans hl hidx, Nat.lt_trans hr hidx, ?_, rfl, rfl⟩
   unfold bit_machine.ty_split
-  rw [ty_at_spec, if_neg (by omega), dif_neg (by have := hwf.len_le_tys; omega), bind_tc_ok]; simp [ht]
+  rw [ty_at_spec, if_neg (by omega), dif_neg (by have := hwf.len_le_tys; omega), bind_tc_ok]
+  simp [ht]
 
 private theorem ty_split_sum_wf {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
     {ty_len : Std.Usize} {tyDenote : Fin ty_len.val → Simplicity.Ty}
@@ -928,7 +952,8 @@ private theorem ty_split_sum_wf {tys : Slice types.TyEntry} {tmrs : Slice (Array
     rw [hsum] at h <;> cases h
   refine ⟨_, _, Nat.lt_trans hl hidx, Nat.lt_trans hr hidx, ?_, rfl, rfl⟩
   unfold bit_machine.ty_split
-  rw [ty_at_spec, if_neg (by omega), dif_neg (by have := hwf.len_le_tys; omega), bind_tc_ok]; simp [ht]
+  rw [ty_at_spec, if_neg (by omega), dif_neg (by have := hwf.len_le_tys; omega), bind_tc_ok]
+  simp [ht]
 
 theorem Internal.sum_pads_wf {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
     {ty_len : Std.Usize} {tyDenote : Fin ty_len.val → Simplicity.Ty}

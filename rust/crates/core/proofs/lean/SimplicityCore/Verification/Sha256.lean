@@ -58,18 +58,23 @@ theorem wrapping_add_bv (x y : Std.U32) : ∃ r, core.num.U32.wrapping_add x y =
   WP.exists_imp_spec (wrapping_add_bv x y)
 
 theorem rotate_right_bv (x n : Std.U32) : ∃ r, core.num.U32.rotate_right x n = ok r ∧ r.bv = rotr x.bv n.val := by
-  apply WP.spec_imp_exists; unfold core.num.U32.rotate_right; step as ⟨m, hm_val⟩
+  apply WP.spec_imp_exists
+  unfold core.num.U32.rotate_right
+  step as ⟨m, hm_val⟩
   have hm_lt : m.val < 32 := by omega
   split
   · rename_i hzero
     have hm0 : n.val % 32 = 0 := by subst hzero; simpa using hm_val.symm
-    simp only [WP.spec_ok, rotr]; apply BitVec.eq_of_getLsbD_eq; intro j hj
+    simp only [WP.spec_ok, rotr]
+    refine BitVec.eq_of_getLsbD_eq fun j hj => ?_
     rw [BitVec.getLsbD_rotateRight]; simp [hm0, hj]
   · rename_i hne
-    have hm_pos : 0 < m.val := by
-      by_contra h0; apply hne; apply UScalar.eq_of_val_eq; change m.val = 0; omega
-    step as ⟨i, _, hi_bv⟩; step as ⟨i1, hi1_val⟩; step as ⟨i2, _, hi2_bv⟩
-    simp only [rotr]; apply BitVec.eq_of_getLsbD_eq; intro j hj; rw [BitVec.getLsbD_rotateRight]
+    have hm_pos : 0 < m.val := Nat.pos_of_ne_zero fun h => hne (UScalar.eq_of_val_eq h)
+    step as ⟨i, _, hi_bv⟩
+    step as ⟨i1, hi1_val⟩
+    step as ⟨i2, _, hi2_bv⟩
+    refine BitVec.eq_of_getLsbD_eq fun j hj => ?_
+    rw [rotr, BitVec.getLsbD_rotateRight]
     simp only [UScalar.bv_xor, BitVec.getLsbD_xor, decide_eq_true hj, Bool.true_and,
       hi_bv, hi2_bv, hi1_val, BitVec.getLsbD_ushiftRight, BitVec.getLsbD_shiftLeft, hm_val]
     by_cases hjm : j < 32 - n.val % 32
@@ -83,7 +88,8 @@ theorem from_be_bytes_bv (b0 b1 b2 b3 : Std.U8) :
       r.bv = b0.bv ++ b1.bv ++ b2.bv ++ b3.bv := by
   refine ⟨Aeneas.Std.core.num.U32.from_be_bytes (Array.make 4#usize [b0, b1, b2, b3]), rfl, ?_⟩
   change (BitVec.fromBEBytes [b0.bv, b1.bv, b2.bv, b3.bv]).cast (by simp) = _
-  apply BitVec.eq_of_getLsbD_eq; intro i hi; change i < 32 at hi
+  refine BitVec.eq_of_getLsbD_eq fun i hi => ?_
+  change i < 32 at hi
   simp only [BitVec.fromBEBytes, BitVec.getLsbD_cast, BitVec.getLsbD_append]
   rw [BitVec.getLsbD_eq_getElem (by simp; omega), BitVec.fromLEBytes_getElem]
   have hrev : [b0.bv, b1.bv, b2.bv, b3.bv].reverse = [b3.bv, b2.bv, b1.bv, b0.bv] := rfl
@@ -103,7 +109,9 @@ private theorem bitvec_toBEBytes_getElem {n : Nat} (v : BitVec (8 * n)) (i : Nat
   simp only [BitVec.toBEBytes, List.getElem_reverse, BitVec.getLsbD_extractLsb', decide_eq_true hj, Bool.true_and]
   have hle : v.toLEBytes.length = n := by rw [BitVec.toLEBytes_length]; omega
   rw [BitVec.getLsbD_eq_getElem hj, BitVec.getElem_toLEBytes_eq_getElem _ _ _ (by omega) hj (by omega),
-    BitVec.getLsbD_eq_getElem (by omega)]; congr 1; omega
+    BitVec.getLsbD_eq_getElem (by omega)]
+  congr 1
+  omega
 
 theorem to_be_bytes_bv (w : Std.U32) : ∃ b, core.num.U32.to_be_bytes w = ok b ∧ toBytesList b = wordToBytes w.bv := by
   refine ⟨Aeneas.Std.core.num.U32.to_be_bytes w, rfl, ?_⟩
@@ -141,7 +149,11 @@ theorem maj_refines (x y z : Std.U32) : ∃ r, sha256.maj x y z = ok r ∧ r.bv 
 local macro "sigma_refinement " ref:ident spec:ident f:ident g:ident x:ident : command =>
   `(section
     theorem $ref ($x : Std.U32) : ∃ r, $f $x = ok r ∧ r.bv = $g ($x).bv :=
-      WP.spec_imp_exists <| by unfold $f; step*; unfold $g; simp [*]
+      WP.spec_imp_exists <| by
+        unfold $f
+        step*
+        unfold $g
+        simp [*]
     @[step] private theorem $spec ($x : Std.U32) : $f $x ⦃ r => r.bv = $g ($x).bv ⦄ := WP.exists_imp_spec ($ref $x)
     end)
 
@@ -195,10 +207,12 @@ local macro "read_words " bytes:ident loopFn:ident body:ident count:num bound:te
     · intro ⟨w, i⟩ ⟨hi, hp⟩; unfold $body
       by_cases h : i < $bound
       · have hlt : i.val < $count := h
-        simp only [h, ↓reduceIte]; step*; refine ⟨by omega, ?_, by omega⟩
+        simp only [h, ↓reduceIte]
+        step*
+        refine ⟨by omega, ?_, by omega⟩
         simp only [*, toWordsList_set]
         rw [list_take_succ_set _ _ _ (by simp; omega), hp, List.take_succ_eq_append_getElem (by omega),
-          bytesToWords_getElem (toBytesList $bytes) i.val (by rw [bytesToWords_length]; simp; omega)]
+          bytesToWords_getElem (toBytesList $bytes) i.val (show i.val < words.length by omega)]
         simp only [toBytesList, List.getElem_map, *]
       · have he : i.val = $count := by simp at h; omega
         simp only [h, ↓reduceIte, WP.spec_ok]; simpa [he, List.take_of_length_le, hlen] using hp
@@ -217,7 +231,9 @@ private theorem expand_schedule_loop1_spec (words : List (BitVec 32)) (hwords : 
       (toWordsList w).take t.val = expandScheduleAux (t.val - 16) words)
   · intro ⟨w, t⟩ ⟨ht_ge, ht_le, htake⟩; unfold sha256.expand_schedule_loop1.body
     by_cases hlt : t < 64#usize
-    · have ht_lt : t.val < 64 := hlt; simp only [hlt, ↓reduceIte]; step*
+    · have ht_lt : t.val < 64 := hlt
+      simp only [hlt, ↓reduceIte]
+      step*
       refine ⟨by omega, by omega, ?_, by omega⟩
       set ws := expandScheduleAux (t.val - 16) words
       have hws_len : ws.length = t.val := by simp only [ws, expandScheduleAux_length, hwords]; omega
@@ -227,8 +243,11 @@ private theorem expand_schedule_loop1_spec (words : List (BitVec 32)) (hwords : 
         simp only [Option.getD_some, List.getElem_take, toWordsList, List.getElem_map]
       rw [a_post, t1_post, toWordsList_set, list_take_succ_set _ _ _ (by simp; omega), htake,
         show t.val + 1 - 16 = (t.val - 16) + 1 by omega, expandScheduleAux, scheduleStep, hws_len]
-      congr 2; simp (disch := omega) only [*]; rfl
-    · simp only [hlt, ↓reduceIte, WP.spec_ok]; have ht_eq : t.val = 64 := by simp at hlt; omega
+      congr 2
+      simp (disch := omega) only [*]
+      rfl
+    · simp only [hlt, ↓reduceIte, WP.spec_ok]
+      have ht_eq : t.val = 64 := by simp at hlt; omega
       rw [ht_eq] at htake; simpa [expandSchedule, List.take_of_length_le] using htake
   · refine ⟨by decide, by decide, ?_⟩; simpa [expandScheduleAux] using hinit
 
@@ -251,7 +270,9 @@ private theorem compress_loop0_spec (w : Schedule) (state : HashState) :
       toHash256 s = (pairs.take i.val).foldl (fun acc (ki, wi) => round acc ki wi) (toHash256 state))
   · intro ⟨s, i⟩ ⟨hi_le, hs⟩; unfold sha256.compress_loop0.body
     by_cases hlt : i < 64#usize
-    · have hi_lt : i.val < 64 := hlt; simp only [hlt, ↓reduceIte]; step*
+    · have hi_lt : i.val < 64 := hlt
+      simp only [hlt, ↓reduceIte]
+      step*
       refine ⟨by omega, ?_, by omega⟩
       have hk_eq : (sha256.K.val[i.val]'(by rw [sha256.K.property]; exact hi_lt)).bv =
           kList[i.val]'(by rw [kList_length]; exact hi_lt) := by
@@ -259,7 +280,8 @@ private theorem compress_loop0_spec (w : Schedule) (state : HashState) :
       rw [i3_post, List.take_succ_eq_append_getElem (by omega), List.foldl_append,
         List.foldl_cons, List.foldl_nil, ← hs]
       clear hs; simp only [pairs, List.getElem_zip, toWordsList, List.getElem_map, *]
-    · simp only [hlt, ↓reduceIte, WP.spec_ok]; have : i.val = 64 := by simp at hlt; omega
+    · simp only [hlt, ↓reduceIte, WP.spec_ok]
+      have : i.val = 64 := by simp at hlt; omega
       simpa [this, List.take_of_length_le, hpairs_len] using hs
   · simp
 
@@ -267,17 +289,20 @@ private theorem compress_loop1_spec (state s out : HashState) : sha256.compress_
       toHash256 res = addState (toHash256 state) (toHash256 s) ⦄ := by
   unfold sha256.compress_loop1
   apply loop.spec_decr_nat (measure := fun (_, j) => 8 - j.val) (inv := fun (res, j) => ∃ hj : j.val ≤ 8,
-      ∀ k (hk : k < j.val), (toWordsList res)[k]'(by simp; omega) =
-          (toWordsList state)[k]'(by simp; omega) + (toWordsList s)[k]'(by simp; omega))
+      ∀ k (hk : k < j.val), (toWordsList res)[k]'(by simpa using hk.trans_le hj) =
+        (toWordsList state)[k]'(by simpa using hk.trans_le hj) + (toWordsList s)[k]'(by simpa using hk.trans_le hj))
   · intro ⟨res, j⟩ ⟨hj_le, hres⟩; unfold sha256.compress_loop1.body
     by_cases hlt : j < 8#usize
-    · have hj_lt : j.val < 8 := hlt; simp only [hlt, ↓reduceIte]; step*
+    · have hj_lt : j.val < 8 := hlt
+      simp only [hlt, ↓reduceIte]
+      step*
       refine ⟨⟨by omega, ?_⟩, by omega⟩
       intro k hk; simp only [a_post, toWordsList_set, List.getElem_set]
       by_cases hkj : j.val = k
       · subst hkj; simp only [↓reduceIte, toWordsList, List.getElem_map, *]
       · simp only [hkj, ↓reduceIte]; exact hres k (by omega)
-    · simp only [hlt, ↓reduceIte, WP.spec_ok]; have hj_eq : j.val = 8 := by simp at hlt; omega
+    · simp only [hlt, ↓reduceIte, WP.spec_ok]
+      have hj_eq : j.val = 8 := by simp at hlt; omega
       have hget (k : Nat) (hk : k < 8) := hres k (by omega)
       simp only [toWordsList, List.getElem_map] at hget
       simp only [toHash256, addState]; congr 1 <;> exact hget _ (by decide)
@@ -316,7 +341,9 @@ private theorem state_to_bytes_loop_spec (state : HashState) (out : HashBytes) :
       (toBytesList res).take (4 * i.val) = ((toWordsList state).take i.val).flatMap wordToBytes)
   · intro ⟨res, i⟩ ⟨hi_le, htake⟩; unfold sha256.state_to_bytes_loop.body
     by_cases hlt : i < 8#usize
-    · have hi_lt : i.val < 8 := hlt; simp only [hlt, ↓reduceIte]; step*
+    · have hi_lt : i.val < 8 := hlt
+      simp only [hlt, ↓reduceIte]
+      step*
       refine ⟨by omega, ?_, by omega⟩
       have hb_list : [(b.val[0]'(by simp [b.property])).bv, (b.val[1]'(by simp [b.property])).bv,
           (b.val[2]'(by simp [b.property])).bv, (b.val[3]'(by simp [b.property])).bv] = toBytesList b := by
@@ -329,7 +356,8 @@ private theorem state_to_bytes_loop_spec (state : HashState) (out : HashBytes) :
         List.take_succ_eq_append_getElem (by simp; omega), List.flatMap_append,
         List.flatMap_cons, List.flatMap_nil, List.append_nil]
       simp only [List.append_assoc, List.cons_append, List.nil_append, toWordsList, List.getElem_map, *]
-    · simp only [hlt, ↓reduceIte, WP.spec_ok]; have : i.val = 8 := by simp at hlt; omega
+    · simp only [hlt, ↓reduceIte, WP.spec_ok]
+      have : i.val = 8 := by simp at hlt; omega
       rw [toHash256_toBytes]; simpa [this, List.take_of_length_le] using htake
   · simp
 
@@ -363,19 +391,25 @@ private theorem compress_2x32_loop_spec (left right : HashBytes) (block : Block)
       toBytesList res = toBytesList left ++ toBytesList right ⦄ := by
   unfold sha256.compress_2x32_loop
   apply loop.spec_decr_nat (measure := fun (_, i) => 32 - i.val) (inv := fun (res, i) => ∃ hi : i.val ≤ 32,
-      (∀ k (hk : k < i.val), (toBytesList res)[k]'(by simp; omega) = (toBytesList left)[k]'(by simp; omega) ∧
-        (toBytesList res)[32 + k]'(by simp; omega) = (toBytesList right)[k]'(by simp; omega)))
+      ∀ k (hk : k < i.val), (toBytesList res)[k]'(by simp; omega) =
+        (toBytesList left)[k]'(by simpa using hk.trans_le hi) ∧
+        (toBytesList res)[32 + k]'(by simp; omega) = (toBytesList right)[k]'(by simpa using hk.trans_le hi))
   · intro ⟨res, i⟩ ⟨hi_le, hres⟩; unfold sha256.compress_2x32_loop.body
     by_cases hlt : i < 32#usize
-    · have hi_lt : i.val < 32 := hlt; simp only [hlt, ↓reduceIte]; step*
+    · have hi_lt : i.val < 32 := hlt
+      simp only [hlt, ↓reduceIte]
+      step*
       refine ⟨⟨by omega, ?_⟩, by omega⟩
       intro k hk; simp only [a_post, block1_post, toBytesList_set, List.getElem_set]
       by_cases hki : i.val = k
       · subst k; simp only [and_self, if_neg (by omega : ¬ 32 + i.val = i.val), ↓reduceIte, toBytesList, List.getElem_map, *]
       · split_ifs <;> first | omega | exact hres k (by omega)
-    · simp only [hlt, ↓reduceIte, WP.spec_ok]; have hi_eq : i.val = 32 := by simp at hlt; omega
-      apply List.ext_getElem (by simp); intro k hk _; by_cases hk32 : k < 32
-      · rw [List.getElem_append_left (by simp; omega)]; exact (hres k (by omega)).1
+    · simp only [hlt, ↓reduceIte, WP.spec_ok]
+      have hi_eq : i.val = 32 := by simp at hlt; omega
+      refine List.ext_getElem (by simp) fun k hk _ => ?_
+      by_cases hk32 : k < 32
+      · rw [List.getElem_append_left (by simpa using hk32)]
+        exact (hres k (by omega)).1
       · rw [List.getElem_append_right (by simp; omega)]
         have h := (hres (k - 32) (by simp at hk; omega)).2
         have heq : 32 + (k - 32) = k := by omega
@@ -402,7 +436,9 @@ theorem compress_2x32_refines (iv : HashState) (left right : HashBytes) (l r : S
 theorem compress_half_bytes_refines (iv : HashState) (right : HashBytes) :
     ∃ out, sha256.compress_half iv right = ok out ∧ toHash256 out =
         compressBytes (toHash256 iv) (List.replicate 32 0#8 ++ toBytesList right) := WP.spec_imp_exists <| by
-    unfold sha256.compress_half; step as ⟨out, hout⟩; simpa using hout
+    unfold sha256.compress_half
+    step as ⟨out, hout⟩
+    simpa using hout
 @[step] theorem compress_half_spec (iv : HashState) (right : HashBytes) : sha256.compress_half iv right ⦃ out =>
       toHash256 out = compressBytes (toHash256 iv) (List.replicate 32 0#8 ++ toBytesList right) ⦄ :=
   WP.exists_imp_spec (compress_half_bytes_refines iv right)
@@ -430,11 +466,13 @@ private theorem write_be64_spec {n : Std.Usize} (start : Std.Usize) (hn : n.val 
   · rintro ⟨buf, i⟩ ⟨hi, hp⟩
     by_cases h : i < 8#usize
     · have hlt : i.val < 8 := by simpa using h
-      simp only [h, ↓reduceIte]; step as ⟨_, x, hx⟩; step as ⟨pos, hpos⟩
-      step as ⟨buf', hb⟩; step as ⟨j, hj⟩; refine ⟨by omega, ?_, by omega⟩
-      rw [hb, toBytesList_set, hj, ← Nat.add_assoc, ← hpos,
-          list_take_succ_set _ _ _ (by simp; omega), hpos, hp, List.take_succ_eq_append_getElem (by simp; omega), List.append_assoc]
-      simp only [toBytesList, List.getElem_map, hx]
+      simp only [h, ↓reduceIte]
+      step*
+      refine ⟨by omega, ?_, by omega⟩
+      simp only [*, toBytesList_set, ← Nat.add_assoc]
+      rw [list_take_succ_set _ _ _ (by simp; omega), hp,
+          List.take_succ_eq_append_getElem (by simp; omega), List.append_assoc]
+      simp only [toBytesList, List.getElem_map, *]
     · have he : i.val = 8 := by simp at h; omega
       simp only [h, ↓reduceIte, WP.spec_ok]
       rw [he, ← hn, List.take_of_length_le (by simp), List.take_of_length_le
@@ -484,8 +522,11 @@ private theorem hash_loop (msg : Slice Std.U8) :
     by_cases h : i < Slice.len msg
     · simp only [h, ↓reduceIte]; have hlt : i.val < msg.length := by simpa using h
       obtain ⟨tail, ht, hb, he⟩ := hb; unfold Array.index_mut_usize
-      step as ⟨_, x, hx⟩; step as ⟨r, hr⟩
-      step as ⟨_, _, _⟩; step as ⟨j, hj⟩; step as ⟨rem, hrem⟩
+      step as ⟨_, x, hx⟩
+      step as ⟨r, hr⟩
+      step as ⟨_, _, _⟩
+      step as ⟨j, hj⟩
+      step as ⟨rem, hrem⟩
       have hfill : toBytesList (b.set r x) = (tail ++ [x.bv]) ++ List.replicate (63 - tail.length) 0#8 := by
         rw [toBytesList_set, hb, hr, ← ht, fill_byte _ _ (by omega)]
       have hmore (rest : List (BitVec 8)) : absorb iv ((msg.val.map (·.bv)).take j.val ++ rest) =
@@ -496,17 +537,20 @@ private theorem hash_loop (msg : Slice Std.U8) :
       · simp only [hz, ↓reduceIte]; step as ⟨s', hs'⟩
         have hzero : j.val % 64 = 0 := by rw [← hrem, hz]; rfl
         refine ⟨by omega, ⟨[], hzero.symm, by rw [toBytesList_repeat]; rfl, ?_⟩, by omega⟩
-        intro rest; rw [hmore, absorb_block _ _ _ (by simp; omega), hs', hfill,
+        intro rest
+        rw [hmore, absorb_block _ _ _ (by simp; omega), hs', hfill,
           show 63 - tail.length = 0 by omega, List.replicate_zero, List.append_nil, List.nil_append]
       · simp only [hz, ↓reduceIte, WP.spec_ok]
         have hn : j.val % 64 ≠ 0 := fun heq => hz (UScalar.eq_of_val_eq (hrem.trans heq))
-        refine ⟨by omega, ⟨tail ++ [x.bv], by simp; omega, ?_, hmore⟩, by omega⟩; simp [hfill]
+        exact ⟨by omega, ⟨tail ++ [x.bv], by simp; omega, by simp [hfill], hmore⟩, by omega⟩
     · simp only [h, ↓reduceIte, WP.spec_ok]
       have he : i.val = msg.length := le_antisymm hi (Nat.le_of_not_gt (by simpa using h))
       simpa [he] using hb
   · refine ⟨Nat.zero_le _, [], rfl, ?_, ?_⟩
     · rw [toBytesList_repeat]; rfl
-    · intro rest; rw [iv_refines]; rfl
+    · intro rest
+      rw [iv_refines]
+      rfl
 
 private theorem pad_tail (tail : List (BitVec 8)) (len : Nat) (s : HashState)
     (b : Block) (r : Std.Usize) (hr : r.val = len % 64) (ht : tail.length = len % 64)
@@ -520,10 +564,13 @@ private theorem pad_tail (tail : List (BitVec 8)) (len : Nat) (s : HashState)
   have hh : tail ++ padding len = (tail ++ [128#8]) ++ List.replicate ((119 - tail.length) % 64) 0#8 ++
         u64ToBeBytes (BitVec.ofNat 64 (len * 8)) := by simp only [padding, ht, List.append_assoc]
   by_cases h : r ≥ 56#usize
-  · rw [if_pos h]; step as ⟨s', hs⟩; have hge : 56 ≤ r.val := h
+  · have hge : 56 ≤ r.val := h
+    rw [if_pos h]
+    step as ⟨s', hs⟩
     rw [hh, hs, hfill, show (119 - tail.length) % 64 = (63 - tail.length) + 56 by omega,
         List.replicate_add, ← List.append_assoc, List.append_assoc _ (List.replicate 56 _),
-        absorb_block _ _ _ (by simp; omega), toBytesList_repeat, List.take_replicate]; rfl
+        absorb_block _ _ _ (by simp; omega), toBytesList_repeat, List.take_replicate]
+    rfl
   · have hlt : r.val < 56 := Nat.lt_of_not_ge h; rw [if_neg h, WP.spec_ok]
     simp only [hh, hfill, List.take_append,
       List.take_of_length_le (show (tail ++ [128#8]).length ≤ 56 by simp; omega),
@@ -533,17 +580,21 @@ private theorem pad_tail (tail : List (BitVec 8)) (len : Nat) (s : HashState)
 /-- Index of the pending byte, including on a 32-bit target. -/
 theorem block_index (len : Std.U64) : (do let i ← len % 64#u64; lift (UScalar.cast .Usize i))
       ⦃ r => r.val = len.val % 64 ⦄ := by
-  step as ⟨i, hi⟩; step as ⟨r, hr⟩; rw [hr, UScalar.cast_val_mod_pow_of_inBounds_eq, hi]
+  step as ⟨i, hi⟩
+  step as ⟨r, hr⟩
+  rw [hr, UScalar.cast_val_mod_pow_of_inBounds_eq, hi]
   cases System.Platform.numBits_eq <;> simp [UScalarTy.numBits, *] <;> omega
 
 theorem finalize_total (s : HashState) (b : Block) (len : Std.U64) : ∃ out, sha256.finalize s b len = ok out := by
   have h : sha256.finalize s b len ⦃ fun _ => True ⦄ := by
     unfold sha256.finalize Array.index_mut_usize; rw [← bind_assoc]
-    apply WP.spec_bind (block_index len); intro r hr; step
+    sbind (block_index len) => r hr
+    step
     split <;> try step
     all_goals
       simp only [bind_tc_ok, uncurry, u64_wrap_mul]; step as ⟨lb, _⟩
-      apply WP.spec_bind (write_be64_spec 56#usize rfl _ lb); intro b' _; step
+      sbind (write_be64_spec 56#usize rfl _ lb) => b' _
+      step
   obtain ⟨_, he, _⟩ := WP.spec_imp_exists h; exact ⟨_, he⟩
 
 /-- Finalization accepts any midstate and zero-filled partial block. -/
@@ -551,14 +602,19 @@ theorem finalize_refines (s : HashState) (b : Block) (len : Std.U64)
     (tail : List (BitVec 8)) (ht : tail.length = len.val % 64)
     (hb : toBytesList b = tail ++ List.replicate (64 - tail.length) 0#8) :
     ∃ out, sha256.finalize s b len = ok out ∧ toHash256 out = absorb (toHash256 s) (tail ++ padding len.val) := by
-  apply WP.spec_imp_exists; unfold sha256.finalize Array.index_mut_usize; rw [← bind_assoc]
-  apply WP.spec_bind (block_index len); intro r hr; step as ⟨_, _, _⟩
-  apply WP.spec_bind (pad_tail tail len.val s b r hr ht hb); rintro ⟨s', b'⟩ hp
+  apply WP.spec_imp_exists
+  unfold sha256.finalize Array.index_mut_usize
+  rw [← bind_assoc]
+  sbind (block_index len) => r hr
+  step as ⟨_, _, _⟩
+  sbind (pad_tail tail len.val s b r hr ht hb) => ⟨s', b'⟩ hp
   have hmul : core.num.U64.wrapping_mul len 8#u64 = ok ⟨BitVec.ofNat 64 (len.val * 8)⟩ := by
     rw [BitVec.ofNat_mul, show BitVec.ofNat 64 len.val = len.bv by
-      change BitVec.ofNat 64 len.bv.toNat = _; simp]; rfl
+      change BitVec.ofNat 64 len.bv.toNat = _
+      simp]
+    rfl
   rw [hmul]; step as ⟨lb, hbytes⟩
-  apply WP.spec_bind (write_be64_spec 56#usize rfl b' lb); intro b'' hb''
+  sbind (write_be64_spec 56#usize rfl b' lb) => b'' hb''
   step as ⟨s'', hs''⟩; rw [hs'', hb'', hbytes, hp]
   have h64 : ((toBytesList b').take 56 ++ u64ToBeBytes (BitVec.ofNat 64 (len.val * 8))).length = 64 := by
     simp [u64ToBeBytes]
@@ -568,7 +624,9 @@ theorem finalize_refines (s : HashState) (b : Block) (len : Std.U64)
 even when reduced modulo 2^64, so no slice-length precondition is needed. -/
 theorem hash_bytes_refines (msg : Slice Std.U8) : ∃ out, sha256.hash_bytes msg = ok out ∧
       toBytesList out = (hashBytes (msg.val.map (·.bv))).toBytes := by
-  apply WP.spec_imp_exists; unfold sha256.hash_bytes; rw [slice_len_ok, bind_tc_ok]
+  apply WP.spec_imp_exists
+  unfold sha256.hash_bytes
+  rw [slice_len_ok, bind_tc_ok]
   apply WP.spec_bind (hash_loop msg); rintro ⟨s, b⟩ ⟨tail, ht, hb, he⟩
   simp only [lift, bind_tc_ok]
   have hc : (UScalar.cast .U64 (Slice.len msg)).val = msg.length := by

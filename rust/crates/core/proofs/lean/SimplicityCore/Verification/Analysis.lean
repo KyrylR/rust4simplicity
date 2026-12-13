@@ -222,8 +222,10 @@ private theorem ty_entry_total (tys : Slice types.TyEntry) (ty_len : Std.Usize) 
 
 private theorem ty_width_total (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
     ∃ res, analysis.ty_width tys ty_len idx = ok res := by
+  obtain ⟨r, hr⟩ := ty_entry_total tys ty_len idx
   unfold analysis.ty_width
-  obtain ⟨r, hr⟩ := ty_entry_total tys ty_len idx; rw [hr, bind_tc_ok]; cases r <;> exact ⟨_, rfl⟩
+  rw [hr, bind_tc_ok]
+  cases r <;> exact ⟨_, rfl⟩
 
 private theorem ty_entry_wf
     {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
@@ -311,11 +313,13 @@ local macro "step_add" a:term "," b:term " => " v:ident "," hv:ident : tactic =>
   rw [hr_, bind_tc_ok]
   by_cases h_ : ($a).val + ($b).val ≤ U32.max
   swap
-  · rw [if_neg h_] at hs_; rw [hs_]; dsimp only
+  · rw [(if_neg h_).mp hs_]
+    dsimp only
     try simp only [u32_lit_vals] at h_
     exact ⟨_, rfl, by rw [if_neg (by omega)]⟩
-  rw [if_pos h_] at hs_; obtain ⟨$v, heq_, hv_⟩ := hs_
-  rw [heq_]; dsimp only
+  obtain ⟨$v, heq_, hv_⟩ := (if_pos h_).mp hs_
+  rw [heq_]
+  dsimp only
   try simp only [u32_lit_vals] at h_
   try simp only [u32_lit_vals] at hv_
   have $hv := hv_; clear hv_))
@@ -354,7 +358,7 @@ private theorem comp_spec (s t : analysis.NodeBounds) (mid : Std.U32) :
   obtain ⟨cost, hcost, hcostv⟩ := cost3_spec mid s.cost t.cost
   obtain ⟨ms, hms, hmsv⟩ := max_spec vls vrs
   rw [hcost, bind_tc_ok, hms, bind_tc_ok]
-  exact ⟨_, rfl, by rw [if_pos (by omega)]; exact ⟨_, rfl, by dsimp only; omega, by dsimp only; omega, hcostv, by dsimp only; omega⟩⟩
+  refine ⟨_, rfl, (if_pos (by omega)).mpr ⟨_, rfl, ?_, ?_, hcostv, ?_⟩⟩ <;> dsimp only <;> omega
 
 private theorem case_spec (s t : analysis.NodeBounds) :
     ∃ res, analysis.case s t = ok res ∧
@@ -373,7 +377,9 @@ private theorem case_spec (s t : analysis.NodeBounds) :
   obtain ⟨mcost, hmcost, hmcostv⟩ := max_spec s.cost t.cost
   obtain ⟨cost, hcost, hcostv⟩ := cost1_spec mcost
   rw [hmc, bind_tc_ok, hmf, bind_tc_ok, hmcost, bind_tc_ok, hcost, bind_tc_ok]
-  exact ⟨_, rfl, by rw [if_pos (by omega)]; exact ⟨_, rfl, hmcv, hmfv, by rw [hcostv, hmcostv], by dsimp only; omega⟩⟩
+  refine ⟨_, rfl, (if_pos (by omega)).mpr ⟨_, rfl, hmcv, hmfv, ?_, ?_⟩⟩
+  · rw [hcostv, hmcostv]
+  · dsimp only; omega
 
 private theorem pair_spec (s t : analysis.NodeBounds) :
     ∃ res, analysis.pair s t = ok res ∧
@@ -392,7 +398,7 @@ private theorem pair_spec (s t : analysis.NodeBounds) :
   obtain ⟨cost, hcost, hcostv⟩ := cost2_spec s.cost t.cost
   obtain ⟨ms, hms, hmsv⟩ := max_spec ls t.max_stack
   rw [hmc, bind_tc_ok, hmf, bind_tc_ok, hcost, bind_tc_ok, hms, bind_tc_ok]
-  exact ⟨_, rfl, by rw [if_pos (by omega)]; exact ⟨_, rfl, hmcv, hmfv, hcostv, by dsimp only; omega⟩⟩
+  exact ⟨_, rfl, (if_pos (by omega)).mpr ⟨_, rfl, hmcv, hmfv, hcostv, by dsimp only; omega⟩⟩
 
 private theorem disconnect_spec (s t : analysis.NodeBounds) (src tgt bw : Std.U32) :
     ∃ res, analysis.disconnect s t src tgt bw = ok res ∧
@@ -418,11 +424,9 @@ private theorem disconnect_spec (s t : analysis.NodeBounds) (src tgt bw : Std.U3
   obtain ⟨ms, hms, hmsv⟩ := max_spec vls vrs
   rw [hc0, bind_tc_ok, saturating_add_u32_eq, bind_tc_ok, saturating_add_u32_eq, bind_tc_ok,
     saturating_add_u32_eq, bind_tc_ok, hms, bind_tc_ok]
-  exact ⟨_, rfl, by
-    rw [if_pos (by omega)]
-    exact ⟨_, rfl, by dsimp only; omega, by dsimp only; omega,
-      by dsimp only; rw [saturating_add_u32_val, saturating_add_u32_val, saturating_add_u32_val, hc0v]; omega,
-      by dsimp only; omega⟩⟩
+  refine ⟨_, rfl, (if_pos (by omega)).mpr ⟨_, rfl, ?_, ?_, ?_, ?_⟩⟩ <;> dsimp only
+  all_goals try simp only [saturating_add_u32_val, hc0v]
+  all_goals omega
 
 /-! ### 1–3. `is_consensus_cost_valid`, `total_frames`, `total_cells` -/
 
@@ -457,17 +461,29 @@ theorem total_frames_refines
   have hsum : analysis.IO_EXTRA_FRAMES.val + b.extra_frames.val =
       Simplicity.StaticAnalysis.totalFrames t := by rw [io_extra_frames_val, hb.extra_frames]; rfl
   rw [hsum] at hspec
-  by_cases hle : Simplicity.StaticAnalysis.totalFrames t ≤ U32.max
-  · rw [if_pos hle] at hspec; obtain ⟨tf, rfl, htf⟩ := hspec; exact ⟨_, hres, htf, hle⟩
-  · rw [if_neg hle] at hspec; subst hspec; exact ⟨_, hres, rfl, by omega⟩
+  split at hspec
+  · obtain ⟨tf, rfl, htf⟩ := hspec
+    exact ⟨_, hres, htf, by assumption⟩
+  · subst res
+    exact ⟨_, hres, rfl, by omega⟩
 
 theorem total_cells_total
     (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nd : node.Node) (b : analysis.NodeBounds) :
     ∃ res, analysis.total_cells tys ty_len nd b = ok res := by
-  change IsOk _; unfold analysis.total_cells
-  apply isOk_bind (ty_width_total tys ty_len nd.src_ty); rintro (w | _); swap; · exact ⟨_, rfl⟩
-  apply isOk_bind (ty_width_total tys ty_len nd.tgt_ty); rintro (w1 | _); swap; · exact ⟨_, rfl⟩
-  apply isOk_bind (let ⟨r, hr, _⟩ := add_spec w w1; ⟨r, hr⟩); rintro (io | _); swap; · exact ⟨_, rfl⟩
+  change IsOk _
+  unfold analysis.total_cells
+  apply isOk_bind (ty_width_total tys ty_len nd.src_ty)
+  rintro (w | _)
+  swap
+  · exact ⟨_, rfl⟩
+  apply isOk_bind (ty_width_total tys ty_len nd.tgt_ty)
+  rintro (w1 | _)
+  swap
+  · exact ⟨_, rfl⟩
+  apply isOk_bind (let ⟨r, hr, _⟩ := add_spec w w1; ⟨r, hr⟩)
+  rintro (io | _)
+  swap
+  · exact ⟨_, rfl⟩
   exact let ⟨r, hr, _⟩ := add_spec io b.extra_cells; ⟨r, hr⟩
 
 section ArenaBounds
@@ -505,16 +521,18 @@ theorem total_cells_refines
     simpa only [show (⟨_, hwf.tgt_ty_lt i⟩ : Fin ty_len.val) = tgtIdx i from Fin.ext hent.2.1] using hw1v
   simp only [hw, hw1, bind_tc_ok]
   obtain ⟨r2, hr2, hr2s⟩ := add_spec w w1; rw [hr2, bind_tc_ok]
-  by_cases hio : w.val + w1.val ≤ U32.max
-  · rw [if_pos hio] at hr2s; obtain ⟨io, rfl, hiov⟩ := hr2s
+  split at hr2s
+  · obtain ⟨io, rfl, hiov⟩ := hr2s
     obtain ⟨r3, hr3, hr3s⟩ := add_spec io b.extra_cells
     have htot : io.val + b.extra_cells.val = Simplicity.StaticAnalysis.totalCells (denote i) := by
       simp only [Simplicity.StaticAnalysis.totalCells, hiov, hw_bs, hw1_bs, hb.extra_cells]
     rw [htot] at hr3s
-    by_cases hle : Simplicity.StaticAnalysis.totalCells (denote i) ≤ U32.max
-    · rw [if_pos hle] at hr3s; obtain ⟨tc, rfl, htc⟩ := hr3s; exact ⟨_, hr3, htc, hle⟩
-    · rw [if_neg hle] at hr3s; subst hr3s; exact ⟨_, hr3, rfl, by omega⟩
-  · rw [if_neg hio] at hr2s; subst hr2s
+    split at hr3s
+    · obtain ⟨tc, rfl, htc⟩ := hr3s
+      exact ⟨_, hr3, htc, by assumption⟩
+    · subst r3
+      exact ⟨_, hr3, rfl, by omega⟩
+  · subst r2
     exact ⟨_, rfl, rfl, by simp only [Simplicity.StaticAnalysis.totalCells, ← hw_bs, ← hw1_bs]; omega⟩
 
 /-! ### 4. `node_bounds_step` -/
@@ -527,9 +545,8 @@ theorem node_bounds_step_total
     ∃ res, analysis.node_bounds_step tys ty_len nodes bounds i jet_costs = ok res := by
   change IsOk _; unfold analysis.node_bounds_step
   simp only [slice_len_ok, bind_tc_ok]
-  apply isOk_ite (fun _ => ⟨_, rfl⟩) fun hi => ?_
-  have hi_lt : i.val < nodes.val.length := by
-    have : ¬ ((Slice.len nodes).val ≤ i.val) := hi; rw [Slice.len_val, Slice.length] at this; omega
+  refine isOk_ite_l fun hi => ?_
+  have hi_lt := slice_in_bounds.mp hi
   rw [slice_index_usize_ok nodes i hi_lt, bind_tc_ok]
   -- Every child or type lookup either exits immediately or supplies
   -- the next operand. Arithmetic errors are successful RustM results.
@@ -550,8 +567,9 @@ theorem node_bounds_step_total
   have hcast := U32.cast_Usize_val_eq (nodes.val[i.val]'hi_lt).aux0
   simp only [ge_iff_le, UScalar.le_equiv, Slice.len_val, hcast, not_le] at hj
   rw [slice_index_eq jet_costs hcast hj, bind_tc_ok]
-  apply isOk_bind (isOk_of_spec (cost1_spec _))
-  intro; rw [leaf_eq, bind_tc_ok]; exact ⟨_, rfl⟩
+  refine isOk_bind (isOk_of_spec (cost1_spec _)) fun _ => ?_
+  rw [leaf_eq, bind_tc_ok]
+  exact ⟨_, rfl⟩
 
 private theorem leaf_bounds_refines {J : Simplicity.Ty → Simplicity.Ty → Type}
     {jc : Simplicity.StaticAnalysis.JetCost J} {A B : Simplicity.Ty} {tm : Simplicity.Term J A B}
@@ -605,7 +623,8 @@ local macro "checked_binary_bounds_refines " spec:term:max lhs:term:max rhs:term
   obtain ⟨r, run, post⟩ := $spec
   split at post
   · obtain ⟨b, eq, ec, ef, cost, ms⟩ := post; subst r
-    refine ⟨_, run, ?_⟩; apply bounds_ok; constructor
+    refine ⟨_, run, bounds_ok ?_⟩
+    constructor
     all_goals simp [Simplicity.StaticAnalysis.extraCells, Simplicity.StaticAnalysis.extraFrames,
       Simplicity.StaticAnalysis.costBound, maxStack, ec, ef, cost, ms, left.extra_cells,
       right.extra_cells, left.extra_frames, right.extra_frames, left.cost, right.cost,
@@ -654,8 +673,7 @@ private theorem node_bounds_step_refines_aux
       | core.result.Result.Ok b => BoundsRefines jc tm b ∧ BoundsFitU32 tm
       | core.result.Result.Err e => e = analysis.AnalysisError.Overflow ∧ ¬ BoundsFitU32 tm := by
   have hi_nodes : i.val < nodes.val.length := Nat.lt_of_lt_of_le hi hwf.len_le_nodes
-  have hnotge : ¬ (i ≥ Slice.len nodes) := by
-    show ¬ ((Slice.len nodes).val ≤ i.val); rw [Slice.len_val]; exact Nat.not_le_of_gt hi_nodes
+  have hnotge : ¬ (i ≥ Slice.len nodes) := slice_in_bounds.mpr hi_nodes
   have hgetn : Slice.index_usize nodes i = ok nd := by rw [slice_index_usize_ok nodes i hi_nodes, hnd]
   have hsrc_lt : nd.src_ty.val < ty_len.val := hnd_src ▸ sIdx.isLt
   have htgt_lt : nd.tgt_ty.val < ty_len.val := hnd_tgt ▸ tIdx.isLt
@@ -774,8 +792,7 @@ private theorem node_bounds_step_refines_aux
       dispatch_op hop_eq; simp only [lift, bind_tc_ok]
       obtain ⟨hj_lt, hj_cost⟩ := hjc j
       have hcast : (UScalar.cast .Usize nd.aux0).val = (jetId j).val := by rw [U32.cast_Usize_val_eq, haux]
-      have hng : ¬ (UScalar.cast .Usize nd.aux0 ≥ Slice.len jet_costs) := by
-        show ¬ ((Slice.len jet_costs).val ≤ _); rw [Slice.len_val, hcast]; exact Nat.not_le_of_gt hj_lt
+      have hng : ¬ (UScalar.cast .Usize nd.aux0 ≥ Slice.len jet_costs) := slice_in_bounds.mpr (by rwa [hcast])
       obtain ⟨c, hc, hcv⟩ := cost1_spec (jet_costs.val[(jetId j).val]'hj_lt)
       simp only [hng, ↓reduceIte, slice_index_eq jet_costs hcast hj_lt, hc, bind_tc_ok]
       exact leaf_bounds_refines 0#u32 c (by simp [Simplicity.StaticAnalysis.extraCells])
@@ -832,8 +849,7 @@ theorem compute_bounds_into_total
           simp only [slice_len_ok, bind_tc_ok]
           by_cases hge : iK ≥ Slice.len boundsK
           · simp [hge, WP.spec_ok]
-          · have hi_blt : iK.val < boundsK.val.length := by
-              have : ¬ ((Slice.len boundsK).val ≤ iK.val) := hge; rw [Slice.len_val, Slice.length] at this; omega
+          · have hi_blt := slice_in_bounds.mp hge
             obtain ⟨i1, hi1, hi1v⟩ := usize_succ_of_index boundsK iK hi_blt
             simp only [hge, ↓reduceIte, slice_update_ok boundsK iK b hi_blt, hi1, bind_tc_ok, WP.spec_ok]
             exact ⟨by omega, by omega⟩
@@ -861,10 +877,17 @@ theorem compute_bounds_into_refines
           e = analysis.AnalysisError.Overflow ∧
           ∃ (i : Fin node_len.val), ¬ BoundsFitU32 (denote i) := by
   have h1 : ¬ (ty_len > Slice.len tys) := by
-    show ¬ ((Slice.len tys).val < _); rw [Slice.len_val]; exact Nat.not_lt_of_ge hwf.wf_ty.len_le_tys
+    show ¬ ((Slice.len tys).val < _)
+    rw [Slice.len_val]
+    exact Nat.not_lt_of_ge hwf.wf_ty.len_le_tys
   have h2 : ¬ (node_len > Slice.len nodes) := by
-    show ¬ ((Slice.len nodes).val < _); rw [Slice.len_val]; exact Nat.not_lt_of_ge hwf.len_le_nodes
-  have h3 : ¬ (node_len > Slice.len bounds) := by show ¬ ((Slice.len bounds).val < _); rw [Slice.len_val]; exact Nat.not_lt_of_ge hbounds
+    show ¬ ((Slice.len nodes).val < _)
+    rw [Slice.len_val]
+    exact Nat.not_lt_of_ge hwf.len_le_nodes
+  have h3 : ¬ (node_len > Slice.len bounds) := by
+    show ¬ ((Slice.len bounds).val < _)
+    rw [Slice.len_val]
+    exact Nat.not_lt_of_ge hbounds
   have hspec :
       analysis.compute_bounds_into_loop tys ty_len nodes node_len jet_costs bounds 0#usize
         ⦃ fun (res, bounds') =>
@@ -892,9 +915,10 @@ theorem compute_bounds_into_refines
         cases r with
         | Err _ => rw [WP.spec_ok]; exact ⟨hlenK, hrs.1, ⟨iK.val, hi_lt⟩, hrs.2⟩
         | Ok b =>
-          have hi_blt : iK.val < boundsK.val.length := by simp only [Slice.length] at hlenK hbounds; omega
-          have hng : ¬ (iK ≥ Slice.len boundsK) := by
-            show ¬ ((Slice.len boundsK).val ≤ _); rw [Slice.len_val, Slice.length]; exact Nat.not_le_of_gt hi_blt
+          have hi_blt : iK.val < boundsK.val.length := by
+            rw [← Slice.length, hlenK]
+            exact hi_lt.trans_le hbounds
+          have hng : ¬ (iK ≥ Slice.len boundsK) := slice_in_bounds.mpr hi_blt
           obtain ⟨i1, hi1, hi1v⟩ := usize_succ_of_index boundsK iK hi_blt
           simp only [slice_len_ok, bind_tc_ok, hng, ↓reduceIte, slice_update_ok boundsK iK b hi_blt, hi1, WP.spec_ok]
           have hlen1 : (boundsK.set iK b).length = bounds.length := by rw [Slice.set_length, hlenK]
@@ -909,7 +933,8 @@ theorem compute_bounds_into_refines
     · exact ⟨Nat.zero_le _, rfl, fun _ hk => by cases hk⟩
   obtain ⟨⟨res, bounds'⟩, hloop, hpost⟩ := WP.spec_imp_exists hspec
   refine ⟨res, bounds', ?_, hpost⟩
-  unfold analysis.compute_bounds_into; simp only [slice_len_ok, bind_tc_ok, h1, h2, h3, ↓reduceIte]; exact hloop
+  unfold analysis.compute_bounds_into
+  simpa only [slice_len_ok, bind_tc_ok, h1, h2, h3, ↓reduceIte] using hloop
 
 theorem compute_bounds_into_ok_of_fit
     (hwf : WfNodeArena jr jetId tys tmrs ty_len.val tyDenote nodes roots node_len.val srcIdx tgtIdx denote)
