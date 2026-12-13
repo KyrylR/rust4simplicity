@@ -32,28 +32,37 @@ theorem cast_sub (x y : Nat) (hy : y < secpP) : (feSub x y : F) = (x : F) - y :=
   rw [cast_sub x (feMul y z) (reduced_norm _), cast_mul]
 @[local simp] private theorem cast_sub_add (x y z : Nat) : (feSub x (feAdd y z) : F) = (x : F) - ((y : F) + z) := by
   rw [cast_sub x (feAdd y z) (reduced_norm _), cast_add]
+
 private theorem feSub_eq_zero_iff {x y : Nat} (hy : y < secpP) : feSub x y = 0 ↔ (x : F) = y := by
   rw [← cast_zero (x := feSub x y) (reduced_norm _), cast_sub x y hy, sub_eq_zero]
 
 theorem cast_inv (x : Nat) (hx : (x : F) ≠ 0) : (feInv x : F) = (x : F)⁻¹ := by
   have h := congrArg (Nat.cast : Nat → F) (feInv_mul_cancel x fun he => hx (by rw [← ZMod.natCast_mod x secpP, he, Nat.cast_zero]))
-  rw [ZMod.natCast_mod, Nat.cast_mul, Nat.cast_one] at h; exact (inv_eq_of_mul_eq_one_right h).symm
+  rw [ZMod.natCast_mod, Nat.cast_mul, Nat.cast_one] at h
+  exact (inv_eq_of_mul_eq_one_right h).symm
 
 theorem gej_iff (a : Gej) : gejIsOnCurve a = true ↔ (a.1.2 : F)^2 = (a.1.1 : F)^3 + 7*(a.2 : F)^6 := by
   rw [gejIsOnCurve, beq_iff_eq,
       ← cast_inj (x := feSqr a.1.2) (y := feAdd (cube a.1.1) (feMul 7 (feSqr (cube a.2)))) (reduced_norm _) (reduced_norm _)]
   simp only [cast_sqr, cast_add, cast_cube, cast_mul, Nat.cast_ofNat, ← pow_mul]
 
-theorem ge_iff (p : Ge) : geIsOnCurve p = true ↔ (p.2 : F)^2 = (p.1 : F)^3 + 7 := by rw [geIsOnCurve, gej_iff]; simp
+theorem ge_iff (p : Ge) : geIsOnCurve p = true ↔ (p.2 : F)^2 = (p.1 : F)^3 + 7 := by
+  rw [geIsOnCurve, gej_iff]
+  simp
+
 theorem geNegate_on_curve {p : Ge} (h : geIsOnCurve p) : geIsOnCurve (geNegate p) := by
   simpa only [ge_iff, geNegate, cast_neg, neg_sq] using h
+
 theorem gejNegate_on_curve {a : Gej} (h : gejIsOnCurve a) : gejIsOnCurve (gejNegate a) := by
   simpa only [gej_iff, gejNegate, geNegate, cast_neg, neg_sq] using h
 
 theorem scaleX (p : Ge) (c : Nat) : ((scaleXY p c).1 : F) = (p.1 : F) * (c : F)^2 := by
-  simp only [scaleXY, beq_iff_eq]; split <;> simp [*]
+  simp only [scaleXY, beq_iff_eq]
+  split <;> simp [*]
+
 theorem scaleY (p : Ge) (c : Nat) : ((scaleXY p c).2 : F) = (p.2 : F) * (c : F)^3 := by
-  simp only [scaleXY, beq_iff_eq]; split <;> simp [*]
+  simp only [scaleXY, beq_iff_eq]
+  split <;> simp [*]
 
 theorem gejRescale_on_curve {a : Gej} (h : gejIsOnCurve a) (c : Nat) : gejIsOnCurve (gejRescale a c) := by
   rw [gej_iff] at h ⊢
@@ -63,19 +72,24 @@ theorem gejRescale_on_curve {a : Gej} (h : gejIsOnCurve a) (c : Nat) : gejIsOnCu
 theorem gejNormalize_on_curve {a : Gej} {p : Ge} (h : gejIsOnCurve a) (hz : a.2 < secpP) (he : gejNormalize a = some p) :
     geIsOnCurve p ∧ (p.1 : F)*(a.2 : F)^2 = a.1.1 ∧ (p.2 : F)*(a.2 : F)^3 = a.1.2 := by
   simp only [gejNormalize, gejIsInfinity, beq_iff_eq] at he
-  split at he; · contradiction
+  split at he
+  · contradiction
   rename_i hn
   have nz := (cast_zero hz).not.mpr hn
   obtain rfl := Option.some.inj he
   rw [gej_iff] at h
   simp only [ge_iff, scaleX, scaleY, cast_inv _ nz]
-  exact ⟨by field_simp; rw [h, mul_comm (7 : F)], by field_simp, by field_simp⟩
+  refine ⟨?_, by field_simp, by field_simp⟩
+  field_simp
+  rw [h, mul_comm (7 : F)]
 
 private theorem pow_neg_seven : (-7 : F)^((secpP-1)/3) ≠ 1 := by
   have hn : (-7 : F) = ↑(secpP - 7) := by rw [Nat.cast_sub (by decide : 7 ≤ secpP), ZMod.natCast_self, zero_sub, Nat.cast_ofNat]
   rw [hn, ← Nat.cast_pow, ← ZMod.natCast_mod _ secpP, ← powMod_eq _ _ 256 _ (by decide),
     show powMod secpP (secpP-7) 256 ((secpP-1)/3) = secpBeta by decide +kernel]
-  exact fun h' => secpBeta_cube.2 (by have := congrArg ZMod.val h'; rwa [ZMod.val_natCast, ZMod.val_one] at this)
+  exact fun h' => secpBeta_cube.2 (by
+    have := congrArg ZMod.val h'
+    rwa [ZMod.val_natCast, ZMod.val_one] at this)
 
 theorem rhs_ne_zero (x : F) : x^3 + 7 ≠ 0 := fun h => by
   have hx : x ≠ 0 := fun he => (by decide +kernel : (7 : F) ≠ 0) (by simpa [he] using h)
@@ -83,22 +97,28 @@ theorem rhs_ne_zero (x : F) : x^3 + 7 ≠ 0 := fun h => by
   rw [← eq_neg_of_add_eq_zero_left h, ← pow_mul, show 3*((secpP-1)/3) = secpP-1 by decide, ZMod.pow_card_sub_one_eq_one hx]
 
 theorem sqrt_sound {x r : Nat} (h : feSqrt x = some r) : (r : F)^2 = x := by
-  rw [pow_two, ← Nat.cast_mul, ZMod.natCast_eq_natCast_iff]; exact ((feSqrt_eq_some_iff _ _).mp h).2.1
+  rw [pow_two, ← Nat.cast_mul, ZMod.natCast_eq_natCast_iff]
+  exact ((feSqrt_eq_some_iff _ _).mp h).2.1
 
 theorem decompress_on_curve {odd : Bool} {x u y : Nat} (h : decompress (odd, x) = some (u, y)) :
     u = x % secpP ∧ geIsOnCurve (u, y) ∧ y % 2 = if odd then 1 else 0 := by
-  simp only [decompress, liftX, Option.map_eq_some_iff] at h; obtain ⟨r, hr, he⟩ := h
+  simp only [decompress, liftX, Option.map_eq_some_iff] at h
+  obtain ⟨r, hr, he⟩ := h
   have hr' := ((feSqrt_eq_some_iff _ _).mp hr).1
   have eq := (sqrt_sound hr).trans (cast_rhs _)
   have rp : r ≠ 0 := fun hz => rhs_ne_zero (feNorm x) (by simpa [hz] using eq.symm)
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
-  refine ⟨rfl, (ge_iff _).mpr (by dsimp only; split <;> simp [cast_neg, eq]), ?_⟩
+  refine ⟨rfl, (ge_iff _).mpr (by
+    dsimp only
+    split <;> simp [cast_neg, eq]), ?_⟩
   simp only [feIsOdd, feNeg, feNorm, Nat.mod_eq_of_lt hr', Nat.mod_eq_of_lt (show secpP - r < secpP by omega)]
   cases odd <;> simp <;> split <;> unfold secpP at * <;> omega
 
 theorem square_iff (x : Nat) : (feSqrt x).isSome ↔ IsSquare (x : F) := by
   rw [feSqrt_iff_isSquare]
-  exact ⟨fun ⟨y, hy⟩ => ⟨y, by rw [← Nat.cast_mul, ZMod.natCast_eq_natCast_iff]; exact hy.symm⟩,
+  exact ⟨fun ⟨y, hy⟩ => ⟨y, by
+    rw [← Nat.cast_mul, ZMod.natCast_eq_natCast_iff]
+    exact hy.symm⟩,
     fun ⟨y, hy⟩ => ⟨y.val, (ZMod.natCast_eq_natCast_iff _ _ _).mp (by rw [Nat.cast_mul, ZMod.natCast_zmod_val, hy])⟩⟩
 
 private theorem swu_constants : (negC : F)^2 = -3 ∧ 2*(swuD : F) = -1 - (negC : F) ∧ (swuD : F)^3 = 1 := by decide +kernel
@@ -110,11 +130,15 @@ private theorem swu_product (x y t d n : F) (ht : t ≠ 0) (hw : t^2+8 ≠ 0) (h
   have h3 : (3 : F) ≠ 0 := by decide +kernel
   have h72 : (72 : F) ≠ 0 := by decide +kernel
   have q : x*y = 1 - 24*t^2/(t^2+8)^2 := by
-    have hd' : d = (-1-n)/2 := by field_simp; linear_combination hd
+    have hd' : d = (-1-n)/2 := by
+      field_simp
+      linear_combination hd
     rw [hy, hx, hd']
     field_simp
     linear_combination -(t^2-8)^2 * hn
-  have product : (x^3+7)*(y^3+7) = (x*y)^3+21*(x*y)+42 := by rw [hy]; ring
+  have product : (x^3+7)*(y^3+7) = (x*y)^3+21*(x*y)+42 := by
+    rw [hy]
+    ring
   rw [product, q, div_pow, mul_pow n, hn]
   field_simp
   ring
@@ -129,11 +153,17 @@ private theorem swu_square (t : Nat) :
     let c := feAdd 1 (feMul (cube w) j)
     feSqrt (rhs a) = none → feSqrt (rhs b) = none → IsSquare (rhs c : F) := by
   intro u w v j a b c ha hb
-  have na : ¬ IsSquare (rhs a : F) := by rw [← square_iff, ha]; decide
-  have nb : ¬ IsSquare (rhs b : F) := by rw [← square_iff, hb]; decide
+  have na : ¬ IsSquare (rhs a : F) := by
+    rw [← square_iff, ha]
+    decide
+  have nb : ¬ IsSquare (rhs b : F) := by
+    rw [← square_iff, hb]
+    decide
   have h : IsSquare ((rhs a : F) * (rhs b : F)) := by
-    by_contra hc; rw [← quadraticChar_neg_one_iff_not_isSquare, map_mul,
-      quadraticChar_neg_one_iff_not_isSquare.mpr na, quadraticChar_neg_one_iff_not_isSquare.mpr nb] at hc; norm_num at hc
+    by_contra hc
+    rw [← quadraticChar_neg_one_iff_not_isSquare, map_mul,
+      quadraticChar_neg_one_iff_not_isSquare.mpr na, quadraticChar_neg_one_iff_not_isSquare.mpr nb] at hc
+    norm_num at hc
   obtain ⟨hn, hd, hD⟩ := swu_constants
   have hj : (feMul w v : F) ≠ 0 := fun hz => by
     have j0 : j = 0 := by rw [show j = feInv (feMul w v) from rfl, (cast_zero (x := feMul w v) (reduced_norm _)).mp hz, feInv_zero]
@@ -142,25 +172,35 @@ private theorem swu_square (t : Nat) :
     simp only [a, j0, cast_rhs, cast_add, cast_mul, Nat.cast_zero, mul_zero, add_zero, hD]
     convert hv using 1
     norm_num
-  have hwv := hj; rw [cast_mul] at hwv
-  have hw := left_ne_zero_of_mul hwv; have hv := right_ne_zero_of_mul hwv
+  have hwv := hj
+  rw [cast_mul] at hwv
+  have hw := left_ne_zero_of_mul hwv
+  have hv := right_ne_zero_of_mul hwv
   have ew : (w : F) = (t : F)^2 + 8 := by simp [w, u]
-  have ev : (v : F) = -(3*(t : F)^2) := by simp only [v, u, cast_neg, cast_add, cast_sqr]; ring
+  have ev : (v : F) = -(3*(t : F)^2) := by
+    simp only [v, u, cast_neg, cast_add, cast_sqr]
+    ring
   rw [ew] at hw
-  have ht : (t : F) ≠ 0 := fun e => hv (by rw [ev, e]; ring)
+  have ht : (t : F) ≠ 0 := fun e => hv (by
+    rw [ev, e]
+    ring)
   have h3 : (3 : F) ≠ 0 := by decide +kernel
   have ea : (a : F) = (swuD : F) + (negC : F)*(t : F)^2 / ((t : F)^2+8) := by
-    simp only [a, j, cast_add, cast_mul, cast_inv _ hj, u, cast_sqr, ew]; field_simp
+    simp only [a, j, cast_add, cast_mul, cast_inv _ hj, u, cast_sqr, ew]
+    field_simp
   have ec : (c : F) = 1 - ((t : F)^2+8)^2 / (3*(t : F)^2) := by
     simp only [c, j, cast_add, Nat.cast_one, cast_mul, cast_cube, cast_inv _ hj, ew, ev]
     field_simp
     ring
   have eb : (b : F) = -((a : F)+1) := by simp [b]
-  rw [cast_rhs, ec, swu_product _ _ _ _ _ ht hw hn hd ea eb]; rw [cast_rhs, cast_rhs] at h
+  rw [cast_rhs, ec, swu_product _ _ _ _ _ ht hw hn hd ea eb]
+  rw [cast_rhs, cast_rhs] at h
   exact h.mul (IsSquare.sq _)
 
 theorem swu_valid (t : Nat) : Reduced (swu t) ∧ geIsOnCurve (swu t) := by
-  have signed (p : Ge) (hp : Reduced p ∧ geIsOnCurve p) : let q := if feIsOdd t then geNegate p else p; Reduced q ∧ geIsOnCurve q := by
+  have signed (p : Ge) (hp : Reduced p ∧ geIsOnCurve p) :
+      let q := if feIsOdd t then geNegate p else p
+      Reduced q ∧ geIsOnCurve q := by
     split <;> first | exact ⟨hp.1.neg, geNegate_on_curve hp.2⟩ | exact hp
   have root {x y : Nat} (hx : x < secpP) (h : feSqrt (rhs x) = some y) : Reduced (x, y) ∧ geIsOnCurve (x, y) :=
     ⟨⟨hx, ((feSqrt_eq_some_iff _ _).mp h).1⟩, (ge_iff _).mpr ((sqrt_sound h).trans (cast_rhs x))⟩
@@ -185,17 +225,21 @@ private theorem halves : (↑((secpP+3)/2) : F) = 3/2 := by decide +kernel
 
 theorem gejDouble_on_curve {a : Gej} (h : gejIsOnCurve a) : gejIsOnCurve (gejDouble a) := by
   unfold gejDouble
-  split; · rfl
-  rw [gej_iff] at h ⊢; simp only [cast_add, cast_sqr, cast_neg, cast_mul, halves]
+  split
+  · rfl
+  rw [gej_iff] at h ⊢
+  simp only [cast_add, cast_sqr, cast_neg, cast_mul, halves]
   have h2 : (2 : F) ≠ 0 := by decide +kernel
-  field_simp; linear_combination 64 * (a.1.2 : F)^6 * h
+  field_simp
+  linear_combination 64 * (a.1.2 : F)^6 * h
 
 private theorem chord (u s v t z : F) (ha : s^2 = u^3 + 7*z^6) (hb : t^2 = v^3 + 7*z^6) :
     let h := v-u
     let i := s-t
     let x := i^2 - (h^2*h + (u*h^2 + u*h^2))
     ((x-u*h^2)*i-s*(h^2*h))^2 = x^3+7*(z*h)^6 := by
-  intro h i x; linear_combination (x-u*h^2)*h^3*(hb-ha) + h^6*ha
+  intro h i x
+  linear_combination (x-u*h^2)*h^3*(hb-ha) + h^6*ha
 
 private theorem scaled_on_curve {a : Gej} (h : gejIsOnCurve a) (z : Nat) :
     ((scaleXY a.1 z).2 : F)^2 = ((scaleXY a.1 z).1 : F)^3 + 7*((a.2 : F)*z)^6 := by
@@ -207,11 +251,18 @@ theorem gejAdd_on_curve {a b : Gej} (ra : Reduced a.1) (rb : Reduced b.1)
   have t := scaled_on_curve hb a.2
   rw [mul_comm (b.2 : F)] at t
   simp only [gejAdd, addEx]
-  split; · exact hb
-  split; · exact ha
-  split; · split <;> first | exact gejDouble_on_curve ha | rfl
-  have hp := ra.scaleXY b.2; have hq := rb.scaleXY a.2
-  rw [gej_iff]; simp only [cast_sub_mul, cast_sub_add, cast_sub _ _ hp.1, cast_sub _ _ hq.2, cast_mul, cast_add, cast_sqr]
+  split
+  · exact hb
+  split
+  · exact ha
+  split
+  · split
+    · exact gejDouble_on_curve ha
+    · rfl
+  have hp := ra.scaleXY b.2
+  have hq := rb.scaleXY a.2
+  rw [gej_iff]
+  simp only [cast_sub_mul, cast_sub_add, cast_sub _ _ hp.1, cast_sub _ _ hq.2, cast_mul, cast_add, cast_sqr]
   rw [mul_comm (((scaleXY b.1 a.2).1 : F) - (scaleXY a.1 b.2).1) (b.2 : F), ← mul_assoc (a.2 : F)]
   exact chord _ _ _ _ _ s t
 
@@ -223,21 +274,27 @@ theorem gejGeAddEx_on_curve {a : Gej} {p : Ge} (ra : Reduced a.1) (rp : Reduced 
 def project (a : Gej) : Option (F × F) :=
   if (a.2 : F) = 0 then none else some ((a.1.1 : F) / (a.2 : F)^2, (a.1.2 : F) / (a.2 : F)^3)
 
-def lineSum (x y u slope : F) : F × F := let X := slope^2-x-u; (X, slope*(x-X)-y)
+def lineSum (x y u slope : F) : F × F :=
+  let X := slope^2 - x - u
+  (X, slope * (x - X) - y)
 
 /-- The chord and tangent law on y² = x³ + 7. -/
 def affineAdd : Option (F × F) → Option (F × F) → Option (F × F)
   | none, q => q
   | p, none => p
   | some (x, y), some (u, v) =>
-    if x = u then if y = v ∧ y ≠ 0 then some (lineSum x y x (3*x^2/(2*y))) else none
-    else some (lineSum x y u ((v-y)/(u-x)))
+    if x = u then
+      if y = v ∧ y ≠ 0 then some (lineSum x y x (3 * x^2 / (2 * y))) else none
+    else
+      some (lineSum x y u ((v - y) / (u - x)))
 
 theorem gejNormalize_correct {a : Gej} (hz : a.2 < secpP) :
     (gejNormalize a).map (fun p => ((p.1 : F), (p.2 : F))) = project a := by
   simp only [gejNormalize, gejIsInfinity, beq_iff_eq, project, cast_zero hz]
-  split; · rfl
-  rename_i h; simp only [Option.map_some, scaleX, scaleY, cast_inv _ ((cast_zero hz).not.mpr h), div_eq_mul_inv, inv_pow]
+  split
+  · rfl
+  rename_i h
+  simp only [Option.map_some, scaleX, scaleY, cast_inv _ ((cast_zero hz).not.mpr h), div_eq_mul_inv, inv_pow]
 
 theorem gejRescale_correct (a : Gej) (c : Nat) (hc : (c : F) ≠ 0) : project (gejRescale a c) = project a := by
   simp only [project, gejRescale, cast_mul, scaleX, scaleY, mul_eq_zero, hc, or_false]
@@ -246,36 +303,45 @@ theorem gejRescale_correct (a : Gej) (c : Nat) (hc : (c : F) ≠ 0) : project (g
   · congr 2 <;> field_simp
 
 theorem gejNegate_correct (a : Gej) : project (gejNegate a) = (project a).map (fun p => (p.1, -p.2)) := by
-  simp only [project, gejNegate, geNegate, cast_neg, neg_div]; split <;> rfl
+  simp only [project, gejNegate, geNegate, cast_neg, neg_div]
+  split <;> rfl
 
 theorem gejDouble_correct {a : Gej} (hz : a.2 < secpP) : project (gejDouble a) = affineAdd (project a) (project a) := by
-  simp only [gejDouble, gejIsInfinity, beq_iff_eq]; split
-  · rename_i h; simp [project, h, gejInfinity, affineAdd]
-  rename_i h; have hn := (cast_zero hz).not.mpr h
+  simp only [gejDouble, gejIsInfinity, beq_iff_eq]
+  split
+  · rename_i h
+    simp [project, h, gejInfinity, affineAdd]
+  rename_i h
+  have hn := (cast_zero hz).not.mpr h
   simp only [project, cast_add, cast_sqr, cast_mul, cast_neg, halves, hn, ↓reduceIte, affineAdd, true_and, mul_eq_zero, or_false]
-  by_cases hy : (a.1.2 : F) = 0; · simp [hy]
+  by_cases hy : (a.1.2 : F) = 0
+  · simp [hy]
   have h2 : (2 : F) ≠ 0 := by decide +kernel
   rw [if_neg hy, if_pos (div_ne_zero hy (pow_ne_zero _ hn)), lineSum]
   congr 2 <;> field_simp <;> ring
 
 private theorem project_shared {a : Gej} {z : Nat} (ha : (a.2 : F) ≠ 0) (hz : (z : F) ≠ 0) :
     project a = some (((scaleXY a.1 z).1 : F)/((a.2 : F)*z)^2, ((scaleXY a.1 z).2 : F)/((a.2 : F)*z)^3) := by
-  rw [project, if_neg ha, scaleX, scaleY]; congr 2 <;> field_simp
+  rw [project, if_neg ha, scaleX, scaleY]
+  congr 2 <;> field_simp
 
 theorem gejAdd_correct {a b : Gej} (ra : Reduced a.1) (rb : Reduced b.1) (za : a.2 < secpP) (zb : b.2 < secpP) :
     project (gejAdd a b) = affineAdd (project a) (project b) := by
   simp only [gejAdd, addEx, gejIsInfinity, beq_iff_eq]
-  split; · simp [project, ‹_›, affineAdd]
+  split
+  · simp [project, ‹_›, affineAdd]
   rename_i ha
   split
-  · rw [show project b = none by simp [project, ‹_›]]; cases project a <;> rfl
+  · rw [show project b = none by simp [project, ‹_›]]
+    cases project a <;> rfl
   rename_i hb
   have hz := (cast_zero za).not.mpr ha
   have hw := (cast_zero zb).not.mpr hb
   have ea := project_shared hz hw
   have eb := project_shared hw hz
   rw [mul_comm (b.2 : F)] at eb
-  have hp := ra.scaleXY b.2; have hq := rb.scaleXY a.2
+  have hp := ra.scaleXY b.2
+  have hq := rb.scaleXY a.2
   generalize scaleXY a.1 b.2 = p at ea hp ⊢
   generalize scaleXY b.1 a.2 = q at eb hq ⊢
   split
@@ -285,24 +351,29 @@ theorem gejAdd_correct {a b : Gej} (ra : Reduced a.1) (rb : Reduced b.1) (za : a
     · rename_i hy
       have ey := (feSub_eq_zero_iff hq.2).mp hy
       rw [ex, ← ey, ← ea] at eb
-      rw [eb]; exact gejDouble_correct za
+      rw [eb]
+      exact gejDouble_correct za
     · rename_i hy
       have ey := (feSub_eq_zero_iff hq.2).not.mp hy
       have hne := mt (div_left_inj' (pow_ne_zero 3 (mul_ne_zero hz hw))).mp ey
       rw [ea, eb, ex]
-      simp only [affineAdd, if_true, hne, false_and, if_false]; rfl
-  · rename_i hne; rw [ea, eb]
+      simp only [affineAdd, if_true, hne, false_and, if_false]
+      rfl
+  · rename_i hne
+    rw [ea, eb]
     have hh := sub_ne_zero.mpr ((feSub_eq_zero_iff hp.1).not.mp hne)
     have hzw := mul_ne_zero hz hw
     simp only [project, cast_sub_mul, cast_sub_add, cast_sub _ _ hp.1, cast_sub _ _ hq.2, cast_mul, cast_sqr, cast_add]
     rw [mul_comm ((q.1 : F)-p.1) (b.2 : F), ← mul_assoc (a.2 : F), if_neg (mul_ne_zero hzw hh)]
     have hne' : (p.1 : F)/((a.2 : F)*b.2)^2 ≠ (q.1 : F)/((a.2 : F)*b.2)^2 :=
       fun he => hh (sub_eq_zero.mpr ((div_left_inj' (pow_ne_zero _ hzw)).mp he).symm)
-    simp only [affineAdd, if_neg hne', lineSum, ← sub_div]; congr 2 <;> field_simp <;> ring
+    simp only [affineAdd, if_neg hne', lineSum, ← sub_div]
+    congr 2 <;> field_simp <;> ring
 
 theorem gejGeAddEx_ratio {a : Gej} (p : Ge) (hz : a.2 ≠ 0) : (gejGeAddEx a p).2.2 = feMul a.2 (gejGeAddEx a p).1 := by
   simp only [gejGeAddEx, addEx, gejIsInfinity, beq_iff_eq, hz, if_false, Nat.one_ne_zero]
-  split; · split <;> simp [gejDouble, gejIsInfinity, beq_iff_eq, hz, gejInfinity, feMul, feNorm, Nat.mul_comm]
+  split
+  · split <;> simp [gejDouble, gejIsInfinity, beq_iff_eq, hz, gejInfinity, feMul, feNorm, Nat.mul_comm]
   · rfl
 
 end SimplicityCore.Verification.Jets.Secp

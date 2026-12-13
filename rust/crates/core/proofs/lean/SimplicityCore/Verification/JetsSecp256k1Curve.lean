@@ -52,30 +52,36 @@ private theorem advance_eq {A : Ty} {pos : Nat} {a : A.Sem} (h : Input cells pos
     ∃ s, core.num.U32.wrapping_add p k = ok s ∧ s.val = pos ∧ Input cells s.val a := by
   have hf := h.fits
   obtain ⟨s, hs, es⟩ := wrapping_add_no_wrap (x := p) (y := k) (by omega)
-  exact ⟨s, hs, es.trans he.symm, by rw [es, ← he]; exact h⟩
+  exact ⟨s, hs, es.trans he.symm, by
+    rw [es, ← he]
+    exact h⟩
 
 private theorem run_checked (k : Limbs) (a : Jacobian) (g : Limbs) (ha : Reduced (xy a.1))
-    (hw : w.val + 768 ≤ min (8*cells.length) U32.max) :
+    (hw : w.val + 768 ≤ min (8 * cells.length) U32.max) :
     JetResult (B := gejTy) cells w (do
       let b ← on_curve a
       let v ← verify b
       match v with
-      | .Ok _ => let j ← ecmult k a g; write_jacobian cells w j
+      | .Ok _ =>
+        let j ← ecmult k a g
+        write_jacobian cells w j
       | .Err _ => ok (v, cells))
       ((linearCombination1 (limbsVal k) (xyz a) (limbsVal g)).map CurveJet.putGej) := by
   rw [on_curve_refines, bind_tc_ok, linearCombination1]
   split
-  · rename_i h; obtain ⟨j, hj, _, ej⟩ := WP.spec_imp_exists (ecmult_spec k a g ha)
+  · rename_i h
+    obtain ⟨j, hj, _, ej⟩ := WP.spec_imp_exists (ecmult_spec k a g ha)
     simp only [verify, h, ↓reduceIte, bind_tc_ok, hj, Option.map_some, ← ej]
     exact write_jacobian_spec j hw
   · rename_i h
-    rw [verify, if_neg h]; rfl
+    rw [verify, if_neg h]
+    rfl
 
 set_option maxRecDepth 2048 in
 set_option maxHeartbeats 1800000 in
 theorem exec_curve_refines {A B : Ty} (op : CurveJet A B) (a : A.Sem)
-    (hr : r.val + A.bitSize ≤ min (8*cells.length) U32.max)
-    (hw : w.val + B.bitSize ≤ min (8*cells.length) U32.max)
+    (hr : r.val + A.bitSize ≤ min (8 * cells.length) U32.max)
+    (hw : w.val + B.bitSize ≤ min (8 * cells.length) U32.max)
     (hin : CellsMatch cells r.val (encode a)) :
     JetResult cells w (exec_curve (curveOp op) cells r w) (op.eval a) := by
   have h : Input cells r.val a := ⟨hr, hin⟩
@@ -110,13 +116,17 @@ theorem exec_curve_refines {A B : Ty} (op : CurveJet A B) (a : A.Sem)
     simp only [hpk, hm, bind_tc_ok, ← epk]
   case' bip0340Verify =>
     obtain ⟨msg, hmsg, emsg⟩ := hm'.raw
-    obtain ⟨u, hu, h'⟩ := h.right.advance m 256#u32 (by rw [em]; rfl)
+    obtain ⟨u, hu, h'⟩ := h.right.advance m 256#u32 (by
+      rw [em]
+      rfl)
     simp only [hmsg, hu, bind_tc_ok, ← emsg]
   case' checkSigVerify =>
     obtain ⟨b, hb, eb⟩ := hm'.block
     obtain ⟨msg, hmsg, emsg⟩ := WP.spec_imp_exists (signature_spec b)
     rw [eb] at emsg
-    obtain ⟨u, hu, h'⟩ := h.right.advance m 512#u32 (by rw [em]; rfl)
+    obtain ⟨u, hu, h'⟩ := h.right.advance m 512#u32 (by
+      rw [em]
+      rfl)
     simp only [hb, checkSigVerify, hmsg, hu, bind_tc_ok, ← emsg]
   case bip0340Verify | checkSigVerify =>
     obtain ⟨x, hx, ex⟩ := h'.left.raw
@@ -124,73 +134,136 @@ theorem exec_curve_refines {A B : Ty} (op : CurveJet A B) (a : A.Sem)
     obtain ⟨s, hs, es⟩ := rest.raw
     simp only [hx, hv, hs, bip_refines, bind_tc_ok, ex, es]
     exact verify_spec _
-  · rw [← inf_val]; exact write_jacobian_spec INFINITY hw
-  · obtain ⟨⟨p, z⟩, hj, ej, _⟩ := h.left.jacobian; obtain ⟨s, hs, h'⟩ := h.right.advance r 768#u32 rfl
-    obtain ⟨c, hc, ec⟩ := h'.field; obtain ⟨q, hq, eq⟩ := WP.spec_imp_exists (scale_spec p c)
+  case gejInfinity =>
+    rw [← inf_val]
+    exact write_jacobian_spec INFINITY hw
+  case gejRescale =>
+    obtain ⟨⟨p, z⟩, hj, ej, _⟩ := h.left.jacobian
+    obtain ⟨s, hs, h'⟩ := h.right.advance r 768#u32 rfl
+    obtain ⟨c, hc, ec⟩ := h'.field
+    obtain ⟨q, hq, eq⟩ := WP.spec_imp_exists (scale_spec p c)
     obtain ⟨u, hu, eu⟩ := WP.spec_imp_exists (mul_spec z c)
     simp only [hj, hs, hc, hq, hu, bind_tc_ok, uncurry, ← ej, ← ec, gejRescale, xyz, ← eq, ← eu]
     exact write_jacobian_spec (q, u) hw
-  · obtain ⟨j, hj, ej, _⟩ := h.jacobian; obtain ⟨p, hp, ep⟩ := WP.spec_imp_exists (normalize_spec j)
-    simp only [hj, hp, bind_tc_ok, ← ej, ← ep]; exact write_optional_spec p hw
-  · obtain ⟨⟨p, z⟩, hj, ej, _⟩ := h.jacobian; obtain ⟨q, hq, eq⟩ := WP.spec_imp_exists (negate_spec p)
-    simp only [hj, hq, uncurry, bind_tc_ok, ← ej, gejNegate, xyz, ← eq]; exact write_jacobian_spec (q, z) hw
-  · obtain ⟨p, hp, ep, _⟩ := h.affine; obtain ⟨q, hq, eq⟩ := WP.spec_imp_exists (negate_spec p)
-    simp only [hp, hq, bind_tc_ok, ← ep, ← eq]; exact write_affine_spec q hw
-  · obtain ⟨j, hj, ej, _⟩ := h.jacobian; obtain ⟨k, hk, ek⟩ := WP.spec_imp_exists (double_spec j)
-    simp only [hj, hk, bind_tc_ok, ← ej, ← ek]; exact write_jacobian_spec k hw
-  · obtain ⟨⟨p, z⟩, hj, ej, _⟩ := h.jacobian; simp only [hj, bind_tc_ok, uncurry, ← ej]
-    exact write_pred hw (by rw [equal_refines, zero_val]; rfl)
-  · obtain ⟨x, hx, ex⟩ := h.left.field; obtain ⟨s, hs, h'⟩ := h.right.advance r 256#u32 rfl
+  case gejNormalize =>
+    obtain ⟨j, hj, ej, _⟩ := h.jacobian
+    obtain ⟨p, hp, ep⟩ := WP.spec_imp_exists (normalize_spec j)
+    simp only [hj, hp, bind_tc_ok, ← ej, ← ep]
+    exact write_optional_spec p hw
+  case gejNegate =>
+    obtain ⟨⟨p, z⟩, hj, ej, _⟩ := h.jacobian
+    obtain ⟨q, hq, eq⟩ := WP.spec_imp_exists (negate_spec p)
+    simp only [hj, hq, uncurry, bind_tc_ok, ← ej, gejNegate, xyz, ← eq]
+    exact write_jacobian_spec (q, z) hw
+  case geNegate =>
+    obtain ⟨p, hp, ep, _⟩ := h.affine
+    obtain ⟨q, hq, eq⟩ := WP.spec_imp_exists (negate_spec p)
+    simp only [hp, hq, bind_tc_ok, ← ep, ← eq]
+    exact write_affine_spec q hw
+  case gejDouble =>
+    obtain ⟨j, hj, ej, _⟩ := h.jacobian
+    obtain ⟨k, hk, ek⟩ := WP.spec_imp_exists (double_spec j)
+    simp only [hj, hk, bind_tc_ok, ← ej, ← ek]
+    exact write_jacobian_spec k hw
+  case gejIsInfinity =>
+    obtain ⟨⟨p, z⟩, hj, ej, _⟩ := h.jacobian
+    simp only [hj, bind_tc_ok, uncurry, ← ej]
+    exact write_pred hw (by
+      rw [equal_refines, zero_val]
+      rfl)
+  case gejXEquiv =>
+    obtain ⟨x, hx, ex⟩ := h.left.field
+    obtain ⟨s, hs, h'⟩ := h.right.advance r 256#u32 rfl
     obtain ⟨⟨⟨u, v⟩, z⟩, hj, ej, _⟩ := h'.jacobian
-    obtain ⟨a, ha, ea⟩ := WP.spec_imp_exists (sq_spec z); obtain ⟨b, hb, eb⟩ := WP.spec_imp_exists (mul_spec x a)
+    obtain ⟨a, ha, ea⟩ := WP.spec_imp_exists (sq_spec z)
+    obtain ⟨b, hb, eb⟩ := WP.spec_imp_exists (mul_spec x a)
     simp only [hx, hs, hj, bind_tc_ok, uncurry, ← ex, ← ej, equal_refines, zero_val, ha, hb, eb, ea,
       gejXEquiv, gejIsInfinity, xyz, xy]
     cases limbsVal z == 0 <;> exact write_pred hw rfl
-  · obtain ⟨j, hj, ej, _⟩ := h.jacobian; obtain ⟨o, ho, eo⟩ := WP.spec_imp_exists (normalize_spec j)
+  case gejYIsOdd =>
+    obtain ⟨j, hj, ej, _⟩ := h.jacobian
+    obtain ⟨o, ho, eo⟩ := WP.spec_imp_exists (normalize_spec j)
     simp only [hj, ho, bind_tc_ok, ← ej, gejYIsOdd, ← eo]
     rcases o with _ | ⟨x, y⟩
     · exact write_pred hw rfl
     · exact write_pred hw (odd_refines y)
-  · obtain ⟨j, hj, ej, _⟩ := h.jacobian
-    simp only [hj, bind_tc_ok, ← ej]; exact write_pred hw (on_curve_refines j)
-  · obtain ⟨p, hp, ep, _⟩ := h.affine; simp only [hp, bind_tc_ok, ← ep]
+  case gejIsOnCurve =>
+    obtain ⟨j, hj, ej, _⟩ := h.jacobian
+    simp only [hj, bind_tc_ok, ← ej]
+    exact write_pred hw (on_curve_refines j)
+  case geIsOnCurve =>
+    obtain ⟨p, hp, ep, _⟩ := h.affine
+    simp only [hp, bind_tc_ok, ← ep]
     have he := on_curve_refines (p, ONE)
-    rw [xyz_one] at he; exact write_pred hw he
-  · obtain ⟨o, ho, eo, _⟩ := h.compressed
-    simp only [ho, bind_tc_ok, ← eo]; exact write_optional_spec o hw
-  · obtain ⟨k, hk, ek⟩ := h.left.raw; obtain ⟨s, hs, h'⟩ := h.right.advance r 256#u32 rfl
-    obtain ⟨j, hj, ej, jr⟩ := h'.jacobian; simp only [hk, hs, hj, bind_tc_ok, ← ek, ← ej]
-    have he := run_checked k j ZERO jr hw; rwa [zero_val] at he
-  · obtain ⟨g, hg, eg⟩ := h.raw
-    obtain ⟨j, hj, _, ej⟩ := WP.spec_imp_exists (ecmult_spec ZERO INFINITY g (by unfold Reduced; decide +kernel))
+    rw [xyz_one] at he
+    exact write_pred hw he
+  case decompress =>
+    obtain ⟨o, ho, eo, _⟩ := h.compressed
+    simp only [ho, bind_tc_ok, ← eo]
+    exact write_optional_spec o hw
+  case scale =>
+    obtain ⟨k, hk, ek⟩ := h.left.raw
+    obtain ⟨s, hs, h'⟩ := h.right.advance r 256#u32 rfl
+    obtain ⟨j, hj, ej, jr⟩ := h'.jacobian
+    simp only [hk, hs, hj, bind_tc_ok, ← ek, ← ej]
+    have he := run_checked k j ZERO jr hw
+    rwa [zero_val] at he
+  case generate =>
+    obtain ⟨g, hg, eg⟩ := h.raw
+    obtain ⟨j, hj, _, ej⟩ := WP.spec_imp_exists (ecmult_spec ZERO INFINITY g (by
+      unfold Reduced
+      decide +kernel))
     rw [zero_val, inf_val, eg] at ej
-    simp only [hg, hj, bind_tc_ok, generate, ← ej]; exact write_jacobian_spec j hw
-  · obtain ⟨t, ht, et⟩ := h.field; obtain ⟨p, hp, _, ep⟩ := WP.spec_imp_exists (swu_spec t)
-    simp only [ht, hp, bind_tc_ok, ← et, ← ep]; exact write_affine_spec p hw
-  · obtain ⟨k, hk, ek⟩ := h.raw; obtain ⟨v, hv, ev⟩ := WP.spec_imp_exists (hash_spec k)
+    simp only [hg, hj, bind_tc_ok, generate, ← ej]
+    exact write_jacobian_spec j hw
+  case swu =>
+    obtain ⟨t, ht, et⟩ := h.field
+    obtain ⟨p, hp, _, ep⟩ := WP.spec_imp_exists (swu_spec t)
+    simp only [ht, hp, bind_tc_ok, ← et, ← ep]
+    exact write_affine_spec p hw
+  case hashToCurve =>
+    obtain ⟨k, hk, ek⟩ := h.raw
+    obtain ⟨v, hv, ev⟩ := WP.spec_imp_exists (hash_spec k)
     simp only [hk, hv, bind_tc_ok, ← ek]
     rcases v with p | e
     · change some (xy p) = _ at ev
-      rw [← ev]; exact write_affine_spec p hw
+      rw [← ev]
+      exact write_affine_spec p hw
     · obtain ⟨rfl, he⟩ := ev
-      rw [← he]; rfl
-  · obtain ⟨k, hk, ek⟩ := h.left.left.raw; obtain ⟨s, hs, h'⟩ := h.left.right.advance r 256#u32 rfl
-    obtain ⟨j, hj, ej, jr⟩ := h'.jacobian; obtain ⟨u, hu, h''⟩ := h.right.advance r 1024#u32 rfl
+      rw [← he]
+      rfl
+  case linearCombination1 =>
+    obtain ⟨k, hk, ek⟩ := h.left.left.raw
+    obtain ⟨s, hs, h'⟩ := h.left.right.advance r 256#u32 rfl
+    obtain ⟨j, hj, ej, jr⟩ := h'.jacobian
+    obtain ⟨u, hu, h''⟩ := h.right.advance r 1024#u32 rfl
     obtain ⟨g, hg, eg⟩ := h''.raw
-    simp only [hk, hs, hj, hu, hg, bind_tc_ok, ← ek, ← ej, ← eg]; exact run_checked k j g jr hw
-  · obtain ⟨k, hk, ek⟩ := h.left.left.left.raw; obtain ⟨s, hs, h'⟩ := h.left.left.right.advance r 256#u32 rfl
-    obtain ⟨p, hp, ep, pr⟩ := h'.affine; obtain ⟨u, hu, h''⟩ := h.left.right.advance r 768#u32 rfl
-    obtain ⟨g, hg, eg⟩ := h''.raw; obtain ⟨v, hv, h'''⟩ := h.right.advance r 1024#u32 rfl
+    simp only [hk, hs, hj, hu, hg, bind_tc_ok, ← ek, ← ej, ← eg]
+    exact run_checked k j g jr hw
+  case linearVerify1 =>
+    obtain ⟨k, hk, ek⟩ := h.left.left.left.raw
+    obtain ⟨s, hs, h'⟩ := h.left.left.right.advance r 256#u32 rfl
+    obtain ⟨p, hp, ep, pr⟩ := h'.affine
+    obtain ⟨u, hu, h''⟩ := h.left.right.advance r 768#u32 rfl
+    obtain ⟨g, hg, eg⟩ := h''.raw
+    obtain ⟨v, hv, h'''⟩ := h.right.advance r 1024#u32 rfl
     obtain ⟨q, hq, eq, qr⟩ := h'''.affine
     simp only [hk, hs, hp, hu, hg, hv, hq, bind_tc_ok, ← ek, ← ep, ← eg, ← eq, linear_refines k p g q pr qr]
     exact verify_spec _
-  · obtain ⟨k, hk, ek⟩ := h.left.left.left.raw; obtain ⟨s, hs, h'⟩ := h.left.left.right.advance r 256#u32 rfl
-    obtain ⟨p, hp, ep, pr⟩ := h'.compressed; obtain ⟨u, hu, h''⟩ := h.left.right.advance r 513#u32 rfl
-    obtain ⟨g, hg, eg⟩ := h''.raw; obtain ⟨v, hv, h'''⟩ := h.right.advance r 769#u32 rfl
+  case pointVerify1 =>
+    obtain ⟨k, hk, ek⟩ := h.left.left.left.raw
+    obtain ⟨s, hs, h'⟩ := h.left.left.right.advance r 256#u32 rfl
+    obtain ⟨p, hp, ep, pr⟩ := h'.compressed
+    obtain ⟨u, hu, h''⟩ := h.left.right.advance r 513#u32 rfl
+    obtain ⟨g, hg, eg⟩ := h''.raw
+    obtain ⟨v, hv, h'''⟩ := h.right.advance r 769#u32 rfl
     obtain ⟨q, hq, eq, qr⟩ := h'''.compressed
     simp only [hk, hs, hp, hu, hg, hv, hq, bind_tc_ok, pointVerify1, ← ek, ← ep, ← eg, ← eq]
-    rcases p with _ | p; · rfl
-    rcases q with _ | q; · rfl
-    simp only [linear_refines k p g q (pr p rfl) (qr q rfl), bind_tc_ok]; exact verify_spec _
+    rcases p with _ | p
+    · rfl
+    rcases q with _ | q
+    · rfl
+    simp only [linear_refines k p g q (pr p rfl) (qr q rfl), bind_tc_ok]
+    exact verify_spec _
 
 end SimplicityCore.Verification.Jets.Secp

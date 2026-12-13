@@ -35,7 +35,8 @@ private theorem limb_product (a b c d : Nat)
     hi * 2^64 + (2^32 * (bc % 2^32) + bd % 2^32) =
       (a * 2^32 + b) * (c * 2^32 + d) := by
   have bound {x y : Nat} (hx : x < 2^32) (hy : y < 2^32) : x * y ≤ (2^32 - 1)^2 := by
-    rw [pow_two]; exact Nat.mul_le_mul (by omega) (by omega)
+    rw [pow_two]
+    exact Nat.mul_le_mul (by omega) (by omega)
   have hbd := bound hb hd
   have had := bound ha hd
   have hbc := bound hb hc
@@ -65,7 +66,9 @@ theorem mul_u64_wide_refines (x y : Std.U64) :
         2^32 * (v.val % 2^32) + t.val % 2^32 := by
     rw [← mask t]
     exact splice v.bv (t &&& 4294967295#u64).bv 32 (by decide)
-      (by rw [UScalar.bv_toNat, mask]; omega)
+      (by
+        rw [UScalar.bv_toNat, mask]
+        omega)
   have hx := u64_bound x
   have hy := u64_bound y
   have h := limb_product (x.val / 2^32) (x.val % 2^32) (y.val / 2^32) (y.val % 2^32)
@@ -79,8 +82,8 @@ theorem mul_u64_wide_refines (x y : Std.U64) :
   simp only [low, shr, mask, u64_add_val, mul]
   exact h
 
-/- With n rounds left, q holds the unread dividend a followed by the
-quotient prefix b. The split point p moves one place each round. -/
+/-- With `n` rounds left, `q` holds the unread dividend `a` followed by the quotient prefix `b`.
+The split point `p` doubles each round. -/
 private def DivInv (N d r q n : Nat) : Prop :=
   r < d ∧ ∃ a b p, p * 2^n = 2^64 ∧ q = a*p + b ∧ b < p ∧ N = (r + d*b) * 2^n + a
 
@@ -99,11 +102,15 @@ private theorem div_step {N d r q n r' q' bit : Nat}
     rw [add_mul, one_mul, mul_assoc u, mul_comm (2^n), hp'] at hu
     unfold u at hu
     omega
-  refine ⟨hr, a - u * 2^n, 2*b + bit, 2*p, by rw [mul_assoc, hp']; rfl, ?_, by omega, ?_⟩
+  have scale : 2*p * 2^n = 2^64 := by
+    rw [mul_assoc, hp']
+    rfl
+  refine ⟨hr, a - u * 2^n, 2*b + bit, 2*p, scale, ?_, by omega, ?_⟩
   · apply Nat.add_right_cancel (m := u*2^64)
     refine hq.trans ?_
-    rw [hq0, show u * 2^64 = u * 2^n * (2*p) by rw [mul_assoc, show 2^n * (2*p) = 2^64 by
-      rw [mul_comm (2^n), mul_assoc, hp']; rfl]]
+    have wrap : u * 2^64 = u * 2^n * (2*p) := by
+      rw [mul_assoc, mul_comm (2^n), scale]
+    rw [hq0, wrap]
     rw [add_right_comm, ← add_mul, Nat.sub_add_cancel ha]
     ring
   · rw [hN]
@@ -111,7 +118,9 @@ private theorem div_step {N d r q n r' q' bit : Nat}
       _ = ((2*r + u) + d*(2*b))*2^n + (a - u*2^n) := by
         rw [add_right_comm (2*r), add_mul _ u, add_assoc, Nat.add_sub_of_le ha]
         ring
-      _ = _ := by rw [show 2*r + u = r' + d*bit from he.symm]; ring
+      _ = _ := by
+        rw [show 2*r + u = r' + d*bit from he.symm]
+        ring
 
 private def shiftIn (x y : Std.U64) : Std.U64 :=
   ⟨(x.bv <<< 1) ||| (y.bv >>> 63)⟩
@@ -121,7 +130,8 @@ private theorem shiftIn_val (x y : Std.U64) :
   have hy := u64_bound y
   change ((x.bv <<< 1) ||| (y.bv >>> 63)).toNat = _
   rw [splice _ _ 1 (by decide) (by
-    rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, UScalar.bv_toNat]; omega),
+    rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, UScalar.bv_toNat]
+    omega),
     BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
   rfl
 
@@ -139,7 +149,8 @@ private theorem division_round (d r q : Std.U64) (n : Std.U32) (hn : 0 < n.val)
   have hv := shiftIn_val r q
   have high : (⟨r.bv.ushiftRight (63#u32).val⟩ : Std.U64) ≠ 0#u64 ↔ r.val / 2^63 ≠ 0 := by
     rw [Ne, UScalar.eq_equiv]
-    change ¬ (r.val >>> 63 = 0) ↔ _; rw [Nat.shiftRight_eq_div_pow]
+    change ¬ (r.val >>> 63 = 0) ↔ _
+    rw [Nat.shiftRight_eq_div_pow]
   have take (h : d.val ≤ 2*r.val + q.val / 2^63) :
       DivInv N d.val (⟨(shiftIn r q).bv - d.bv⟩ : Std.U64).val
         ((⟨q.bv <<< 1⟩ : Std.U64) ||| 1#u64).val k.val := by
@@ -153,9 +164,11 @@ private theorem division_round (d r q : Std.U64) (n : Std.U32) (hn : 0 < n.val)
   split_ifs <;> simp only [bind_tc_ok, uncurry]
   all_goals refine ⟨_, _, _, rfl, ?_, by omega⟩
   · exact take (by omega)
-  · rename_i h; change d.val ≤ (shiftIn r q).val at h
+  · rename_i h
+    change d.val ≤ (shiftIn r q).val at h
     exact take (by omega)
-  · rename_i h; change ¬d.val ≤ (shiftIn r q).val at h
+  · rename_i h
+    change ¬d.val ≤ (shiftIn r q).val at h
     change DivInv N d.val (shiftIn r q).val (q.bv <<< 1).toNat k.val
     rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, UScalar.bv_toNat]
     apply div_step (bit := 0) inv (by decide) <;> omega
@@ -175,7 +188,8 @@ private theorem div_loop (hi lo d : Std.U64) (h : hi.val < d.val) :
       · obtain ⟨r', q', k, hk, hv⟩ := division_round d r q n hn N inv
         simpa only [hk, WP.spec_ok] using hv
       · have nz : n.val = 0 := by omega
-        dsimp only at inv; rw [nz] at inv
+        dsimp only at inv
+        rw [nz] at inv
         obtain ⟨hr, a, b, p, hp, hq, _, hN⟩ := inv
         simp only [pow_zero, mul_one] at hp hN
         have := u64_bound q

@@ -26,16 +26,21 @@ theorem read_uint_refines (v : BitWidth) (x : v.word.Sem)
     read_uint cells r (width v) = ok (core.result.Result.Ok (widen (v.read x))) := by
   have hbits : ∀ k, k < v.bits → bitAt cells (r.val + k) = (v.read x).getLsbD (v.bits - 1 - k) :=
     (cellsMatch_word_iff cells r.val v.exp (v.read x)).mp (by rwa [BitWidth.read, (Ty.wordEquiv _).left_inv])
-  unfold read_uint; rw [valid, bind_tc_ok, if_pos rfl]
+  unfold read_uint
+  rw [valid, bind_tc_ok, if_pos rfl]
   split
-  · rename_i h64; have hv : v.bits = 64 := congrArg UScalar.val h64
-    obtain ⟨p, hp, hp'⟩ := wrapping_add_no_wrap (x := r) (y := 32#u32) (by change r.val + 32 ≤ U32.max; omega)
+  · rename_i h64
+    have hv : v.bits = 64 := congrArg UScalar.val h64
+    obtain ⟨p, hp, hp'⟩ := wrapping_add_no_wrap (x := r) (y := 32#u32) (show r.val + 32 ≤ U32.max by omega)
     change p.val = r.val + 32 at hp'
-    obtain ⟨_, hh, hhi⟩ := read_u32_refines cells r; obtain ⟨_, hl, hlo⟩ := read_u32_refines cells p
+    obtain ⟨_, hh, hhi⟩ := read_u32_refines cells r
+    obtain ⟨_, hl, hlo⟩ := read_u32_refines cells p
     rw [if_pos (by omega)] at hhi hlo
-    obtain ⟨hi, rfl, hhi⟩ := hhi; obtain ⟨lo, rfl, hlo⟩ := hlo
+    obtain ⟨hi, rfl, hhi⟩ := hhi
+    obtain ⟨lo, rfl, hlo⟩ := hlo
     simp only [hh, hp, hl, bind_tc_ok, lift, u64_shl_ok _ 32#u32 (by decide)]
-    congr 2; apply u64_eq_of_bits
+    congr 2
+    apply u64_eq_of_bits
     intro j hj
     change (((hi.bv.setWidth 64) <<< 32) ||| lo.bv.setWidth 64).getLsbD j = ((v.read x).setWidth 64).getLsbD j
     simp only [BitVec.getLsbD_or, BitVec.getLsbD_shiftLeft, BitVec.getLsbD_setWidth, decide_eq_true hj, Bool.true_and]
@@ -43,14 +48,19 @@ theorem read_uint_refines (v : BitWidth) (x : v.word.Sem)
     · have h := hlo (31 - j) (by omega)
       rw [show 31 - (31 - j) = j by omega, hp', show r.val + 32 + (31 - j) = r.val + (63 - j) by omega,
           hbits _ (by omega), show v.bits - 1 - (63 - j) = j by omega] at h
-      rw [h, decide_eq_true hj']; rfl
+      rw [h, decide_eq_true hj']
+      rfl
     · have h := hhi (63 - j) (by omega)
       rw [show 31 - (63 - j) = j - 32 by omega, hbits _ (by omega), show v.bits - 1 - (63 - j) = j by omega] at h
       simp [hj', show j - 32 < 64 by omega, h, BitVec.getLsbD_of_ge _ _ (Nat.le_of_not_gt hj')]
-  · rename_i h64; have h32 : v.bits ≤ 32 := by cases v <;> first | decide | exact (h64 rfl).elim
-    obtain ⟨_, he, hs⟩ := read_be_refines cells r (width v) h32; rw [width_val, if_pos hr] at hs
-    obtain ⟨y, rfl, hy⟩ := hs; simp only [he, bind_tc_ok, lift]
-    congr 2; apply u64_eq_of_bits
+  · rename_i h64
+    have h32 : v.bits ≤ 32 := by cases v <;> first | decide | exact (h64 rfl).elim
+    obtain ⟨_, he, hs⟩ := read_be_refines cells r (width v) h32
+    rw [width_val, if_pos hr] at hs
+    obtain ⟨y, rfl, hy⟩ := hs
+    simp only [he, bind_tc_ok, lift]
+    congr 2
+    apply u64_eq_of_bits
     intro j hj
     change (y.bv.setWidth 64).getLsbD j = ((v.read x).setWidth 64).getLsbD j
     simp only [BitVec.getLsbD_setWidth, decide_eq_true hj, Bool.true_and]
@@ -80,27 +90,37 @@ private theorem write_loop (n : Std.U32) (x : Std.U64)
         ∀ q, (q < w.val ∨ w.val + n.val ≤ q) → bitAt buf q = bitAt cells q)
     · rintro ⟨buf, k, y⟩ ⟨hk, hlen, hy, hbits, hframe⟩
       unfold write_uint_loop.body
-      dsimp only; split
-      · rename_i hpos; obtain ⟨j, hj, hj'⟩ := u32_sub_ok (x := k) (y := 1#u32) hpos
-        change 0 < k.val at hpos; change j.val = k.val - 1 at hj'
+      dsimp only
+      split
+      · rename_i hpos
+        obtain ⟨j, hj, hj'⟩ := u32_sub_ok (x := k) (y := 1#u32) hpos
+        change 0 < k.val at hpos
+        change j.val = k.val - 1 at hj'
         obtain ⟨p, hp, hp'⟩ := wrapping_add_no_wrap (x := w) (y := j) (by omega)
         obtain ⟨_, buf', he, hs⟩ := write_bit_refines buf p (UScalar.cast .U8 y)
-        rw [if_pos (by omega)] at hs; obtain ⟨rfl, hlen', hb, hf⟩ := hs
+        rw [if_pos (by omega)] at hs
+        obtain ⟨rfl, hlen', hb, hf⟩ := hs
         simp only [hj, hp, he, bind_tc_ok, lift, uncurry, u64_shr_ok _ 1#u32 (by decide), WP.spec_ok]
         refine ⟨⟨by omega, hlen'.trans hlen, fun i => ?_, fun i hi hi' => ?_,
           fun q hq => by rw [hf _ (by omega), hframe q hq]⟩, by omega⟩
         · change (y.bv >>> 1).getLsbD i = _
           rw [BitVec.getLsbD_ushiftRight, hy]
-          congr 1; omega
+          congr 1
+          omega
         · by_cases hij : i = j.val
-          · rw [hij, ← hp', hb, ← u8_getLsbD_0_eq_mod]; change (y.bv.setWidth 8).getLsbD 0 = _
+          · rw [hij, ← hp', hb, ← u8_getLsbD_0_eq_mod]
+            change (y.bv.setWidth 8).getLsbD 0 = _
             rw [BitVec.getLsbD_setWidth, decide_eq_true (by decide), Bool.true_and, hy]
-            congr 1; omega
-          · rw [hf _ (by omega)]; exact hbits i (by omega) hi'
-      · rename_i h; change ¬0 < k.val at h
+            congr 1
+            omega
+          · rw [hf _ (by omega)]
+            exact hbits i (by omega) hi'
+      · rename_i h
+        change ¬0 < k.val at h
         exact (WP.spec_ok _).mpr ⟨rfl, hlen, fun i hi => hbits i (by omega) hi, hframe⟩
     · exact ⟨le_rfl, rfl, by simp, fun _ _ _ => by omega, fun _ _ => rfl⟩
-  obtain ⟨⟨_, buf⟩, he, rfl, hs⟩ := WP.spec_imp_exists hspec; exact ⟨buf, he, hs⟩
+  obtain ⟨⟨_, buf⟩, he, rfl, hs⟩ := WP.spec_imp_exists hspec
+  exact ⟨buf, he, hs⟩
 
 abbrev Writer := Slice Std.U8 → Std.U32 → RustM (core.result.Result Unit jets.JetError × Slice Std.U8)
 
@@ -120,14 +140,18 @@ theorem write_uint_refines (v : BitWidth) (x : Std.U64)
   have run : ∃ buf, write_uint cells w (width v) x = ok (.Ok (), buf) ∧ buf.length = cells.length ∧
       (∀ i, i < v.bits → bitAt buf (w.val + i) = x.bv.getLsbD (v.bits - 1 - i)) ∧
       ∀ q, (q < w.val ∨ w.val + v.bits ≤ q) → bitAt buf q = bitAt cells q := by
-    unfold write_uint; rw [valid, bind_tc_ok, if_pos rfl]
+    unfold write_uint
+    rw [valid, bind_tc_ok, if_pos rfl]
     split
     · rename_i h
-      have hv : v.bits = 32 := congrArg UScalar.val h; rw [hv] at hw ⊢
+      have hv : v.bits = 32 := congrArg UScalar.val h
+      rw [hv] at hw ⊢
       obtain ⟨_, buf, he, hs⟩ := write_u32_refines cells w (UScalar.cast .U32 x)
-      rw [if_pos hw] at hs; obtain ⟨rfl, hl, hb, hf⟩ := hs
+      rw [if_pos hw] at hs
+      obtain ⟨rfl, hl, hb, hf⟩ := hs
       refine ⟨buf, he, hl, fun i hi => ?_, hf⟩
-      rw [hb i hi]; change (x.bv.setWidth 32).getLsbD (31 - i) = _
+      rw [hb i hi]
+      change (x.bv.setWidth 32).getLsbD (31 - i) = _
       rw [BitVec.getLsbD_setWidth, decide_eq_true (by omega), Bool.true_and]
     · simp only [slice_len_ok, range_fits_refines, Slice.len_val, width_val, bind_tc_ok, decide_eq_true hw, ↓reduceIte]
       exact write_loop (width v) x hw
@@ -149,46 +173,63 @@ theorem write_two (f g : Writer) (k : Std.U32) {n : Nat} {a b : List Cell}
       | core.result.Result.Err _ => ok (res, buf)) (k.val + n) (a ++ b) := by
   obtain ⟨p, hp, hp'⟩ := wrapping_add_no_wrap (x := w) (y := k) (by omega)
   obtain ⟨mid, he, hl, hc, hframe⟩ := hf
-  obtain ⟨out, he', hl', hc', hframe'⟩ := hg (buf := mid) (p := p) (by rw [hl, hp']; omega)
+  obtain ⟨out, he', hl', hc', hframe'⟩ := hg (buf := mid) (p := p) (by
+    rw [hl, hp']
+    omega)
   simp only [he, hp, bind_tc_ok, uncurry, he']
   exact ⟨out, rfl, hl'.trans hl, (hc.congr_range fun i hi => hframe' _ (by omega)).append (by rwa [ha, ← hp']),
     fun q hq => by rw [hframe' q (by omega), hframe q (by omega)]⟩
+
+private theorem bit_of_eq (b : Bool) : bit_of b = ok (if b then 1#u8 else 0#u8) := by
+  cases b <;> rfl
+
+private theorem pair_size (v : BitWidth) : v.pair.bitSize = v.bits + v.bits := by
+  change (Ty.prod v.word v.word).bitSize = _
+  rw [Ty.bitSize, BitWidth.word, Ty.word_bitSize]
 
 private theorem tagged (v : BitWidth) (b : Bool) (x : Std.U64)
     (hw : w.val + (1 + v.bits) ≤ min (8 * cells.length) U32.max) :
     Writes cells w (write_tagged cells w (width v) b x) (1 + v.bits)
       (encode (CoreJet.ofBit b) ++ encode (v.write (x.bv.setWidth v.bits))) := by
-  simp only [write_tagged, show bit_of b = ok (if b then 1#u8 else 0#u8) by cases b <;> rfl, bind_tc_ok]
+  simp only [write_tagged, bit_of_eq b, bind_tc_ok]
   exact write_two (fun buf p => jets.write_bit buf p (if b then 1#u8 else 0#u8))
     (fun buf p => write_uint buf p (width v) x) 1#u32 hw
-    (by rw [encode_length]; rfl) (write_bit_of_bool b (by omega)) (write_uint_refines v x)
+    (encode_length _) (write_bit_of_bool b (by omega)) (write_uint_refines v x)
 
 theorem write_output_refines {B : Ty} {out : Output} {b : B.Sem} (h : OutputMatches v out b)
     (hw : w.val + B.bitSize ≤ min (8 * cells.length) U32.max) :
     Writes cells w (write_output cells w (width v) out) B.bitSize (encode b) := by
   cases h with
   | bit b =>
-    simp only [write_output, show bit_of b = ok (if b then 1#u8 else 0#u8) by cases b <;> rfl, bind_tc_ok]
+    simp only [write_output, bit_of_eq b, bind_tc_ok]
     exact write_bit_of_bool b hw
-  | word x => simp only [Ty.word_bitSize] at hw ⊢; exact write_uint_refines v x hw
-  | tagged b x => simp only [BitWidth.tagged, BitWidth.word, Ty.bitSize, Ty.word_bitSize] at hw ⊢; exact tagged v b x hw
+  | word x =>
+    simp only [Ty.word_bitSize] at hw ⊢
+    exact write_uint_refines v x hw
+  | tagged b x =>
+    simp only [BitWidth.tagged, BitWidth.word, Ty.bitSize, Ty.word_bitSize] at hw ⊢
+    exact tagged v b x hw
   | pair x y =>
-    have hsz : v.pair.bitSize = v.bits + v.bits := by
-      change (Ty.prod v.word v.word).bitSize = _; rw [Ty.bitSize, BitWidth.word, Ty.word_bitSize]
-    rw [hsz] at hw ⊢
+    rw [pair_size] at hw ⊢
     exact write_two (fun buf p => write_uint buf p (width v) x) (fun buf p => write_uint buf p (width v) y)
       (width v) hw (by simp only [encode_length, Ty.word_bitSize, width_val])
       (write_uint_refines v x (by omega)) (write_uint_refines v y)
-  | lock b x hv => subst v; cases b <;> exact tagged .w32 _ x hw
+  | lock b x hv =>
+    subst v
+    cases b <;> exact tagged .w32 _ x hw
   | sequence b x =>
+    change w.val + 18 ≤ _ at hw
     have hs := write_two (cells := cells) (w := w) (fun buf p => jets.write_bit buf p 1#u8)
       (fun buf p => write_tagged buf p 16#u32 b x) 1#u32 (n := 1 + BitWidth.w16.bits) hw
-      (a := encode (CoreJet.ofBit true)) rfl (write_bit_of_bool true (by change w.val + 18 ≤ _ at hw; omega)) (tagged .w16 b x)
+      (a := encode (CoreJet.ofBit true)) rfl (write_bit_of_bool true (by omega)) (tagged .w16 b x)
     cases b <;> exact hs
   | disabled =>
-    obtain ⟨buf, he, hl, hc, hf⟩ := write_bit_of_bool (cells := cells) (w := w) false (by change w.val + 18 ≤ _ at hw; omega)
+    change w.val + 18 ≤ _ at hw
+    obtain ⟨buf, he, hl, hc, hf⟩ := write_bit_of_bool (cells := cells) (w := w) false (by omega)
     exact ⟨buf, he, hl, hc.append (CellsMatch.replicate_none _ _ 17),
-      fun q hq => hf q (by change q < w.val ∨ w.val + 18 ≤ q at hq; omega)⟩
+      fun q hq => hf q (by
+        change q < w.val ∨ w.val + 18 ≤ q at hq
+        omega)⟩
 
 private def fields (v : BitWidth) : (i : Inputs) → (i.ty v).Sem → List v.word.Sem
   | .nullary, _ => []
@@ -197,27 +238,33 @@ private def fields (v : BitWidth) : (i : Inputs) → (i.ty v).Sem → List v.wor
   | .ternary, (x, y, z) | .wide, ((x, y), z) => [x, y, z]
   | .quad, ((x, y), z, t) => [x, y, z, t]
 
-private def leading : Inputs → Bool | .carry1 | .carry2 => true | _ => false
+private def leading : Inputs → Bool
+  | .carry1 | .carry2 => true
+  | _ => false
 
 private def pack (v : BitWidth) : List v.word.Sem → Operands v
-  | [] => (0, 0, 0, 0) | [x] => (v.read x, 0, 0, 0) | [x, y] => (v.read x, v.read y, 0, 0)
-  | [x, y, z] => (v.read x, v.read y, v.read z, 0) | x :: y :: z :: t :: _ => (v.read x, v.read y, v.read z, v.read t)
+  | [] => (0, 0, 0, 0)
+  | [x] => (v.read x, 0, 0, 0)
+  | [x, y] => (v.read x, v.read y, 0, 0)
+  | [x, y, z] => (v.read x, v.read y, v.read z, 0)
+  | x :: y :: z :: t :: _ => (v.read x, v.read y, v.read z, v.read t)
 
 private theorem layout (v : BitWidth) (i : Inputs) (a : (i.ty v).Sem) :
-    let xs := fields v i a; let (c, args) := i.unpack v a
+    let xs := fields v i a
+    let (c, args) := i.unpack v a
     xs.length ≤ 4 ∧ args = pack v xs ∧ (i.ty v).bitSize = (leading i).toNat + xs.length * v.bits ∧
     encode a = (if leading i then [some c] else []) ++ xs.flatMap encode ∧ (leading i = false → c = false) := by
   have bit (b : (Ty.word 0).Sem) : encode b = [some (CoreJet.toBit b)] := by cases b <;> rfl
   have pair (x y : v.word.Sem) : encode (A := v.pair) (x, y) = encode x ++ encode y := rfl
-  have len : v.pair.bitSize = v.bits + v.bits := by
-    change (Ty.prod v.word v.word).bitSize = _; rw [Ty.bitSize, BitWidth.word, Ty.word_bitSize]
   cases i
-  case nullary => cases a; exact ⟨by simp [fields], rfl, by simp [Inputs.ty, fields, leading], rfl, by simp⟩
+  case nullary =>
+    cases a
+    exact ⟨by simp [fields], rfl, by simp [Inputs.ty, fields, leading], rfl, by simp⟩
   case' quad => rcases a with ⟨⟨x, y⟩, z, t⟩
   case' wide => rcases a with ⟨⟨x, y⟩, z⟩
   case' binary | carry1 => rcases a with ⟨x, y⟩
   case' ternary | carry2 => rcases a with ⟨x, y, z⟩
-  all_goals simp [Inputs.ty, fields, Inputs.unpack, pack, leading, BitWidth.tagged, Ty.bitSize, len,
+  all_goals simp [Inputs.ty, fields, Inputs.unpack, pack, leading, BitWidth.tagged, Ty.bitSize, pair_size,
       pair, bit, encode, Ty.word_bitSize, BitWidth.bits, BitWidth.word, BitWidth.pair] <;> omega
 
 private theorem next_field {x : v.word.Sem} {xs : List v.word.Sem}
@@ -227,10 +274,14 @@ private theorem next_field {x : v.word.Sem} {xs : List v.word.Sem}
     ∃ p, core.num.U32.wrapping_add r (width v) = ok p ∧
       p.val + xs.length * v.bits ≤ min (8 * cells.length) U32.max ∧ CellsMatch cells p.val (xs.flatMap encode) := by
   rw [Nat.add_mul, one_mul] at hr
-  obtain ⟨p, hp, hp'⟩ := wrapping_add_no_wrap (x := r) (y := width v) (by rw [width_val]; omega)
+  obtain ⟨p, hp, hp'⟩ := wrapping_add_no_wrap (x := r) (y := width v) (by
+    rw [width_val]
+    omega)
   rw [width_val] at hp'
   exact ⟨read_uint_refines v x (by omega) h.append_left, p, hp, by omega,
-    by have hh := h.append_right; rwa [encode_length, Ty.word_bitSize, ← hp'] at hh⟩
+    by
+      have hh := h.append_right
+      rwa [encode_length, Ty.word_bitSize, ← hp'] at hh⟩
 
 private theorem u32_ne_of_val (a b : Std.U32) (h : a.val ≠ b.val) : a ≠ b :=
   mt (congrArg UScalar.val) h
@@ -249,32 +300,45 @@ private theorem read_words_refines (v : BitWidth) (xs : List v.word.Sem)
 
   obtain ⟨hx, p, hp, hp', hxs⟩ := next_field hr hin
   rw [List.length_cons, Nat.succ_mul] at hn
-  simp only [if_neg (u32_ne_of_val n 0#u32 (by change n.val ≠ 0; omega)), hx, bind_tc_ok]
+  simp only [if_neg (u32_ne_of_val n 0#u32 (show n.val ≠ 0 by omega)), hx, bind_tc_ok]
   rcases xs with _ | ⟨y, ys⟩
   · simp only [if_pos (UScalar.eq_of_val_eq (by simpa [width_val] using hn) : n = width v), pack, widenArgs, widen_zero]
 
   obtain ⟨hy, q, hq, hq', hys⟩ := next_field hp' hxs
   obtain ⟨pairBits, pairAdd, pairVal⟩ :=
-    wrapping_add_no_wrap (x := width v) (y := width v) (by rw [width_val, u32_max_eq]; omega)
+    wrapping_add_no_wrap (x := width v) (y := width v) (by
+      rw [width_val, u32_max_eq]
+      omega)
   rw [width_val] at pairVal
   rw [List.length_cons, Nat.succ_mul] at hn
-  simp only [if_neg (u32_ne_of_val n (width v) (by rw [width_val]; omega)), hp, hy, pairAdd, bind_tc_ok]
+  simp only [if_neg (u32_ne_of_val n (width v) (by
+    rw [width_val]
+    omega)), hp, hy, pairAdd, bind_tc_ok]
   rcases ys with _ | ⟨z, zs⟩
-  · simp only [if_pos (UScalar.eq_of_val_eq (by simp at hn; omega) : n = pairBits), pack, widenArgs, widen_zero]
+  · simp only [if_pos (UScalar.eq_of_val_eq (by
+      simp at hn
+      omega) : n = pairBits), pack, widenArgs, widen_zero]
 
   obtain ⟨hz, u, hu, hu', hzs⟩ := next_field hq' hys
   obtain ⟨tripleBits, tripleAdd, tripleVal⟩ :=
-    wrapping_add_no_wrap (x := pairBits) (y := width v) (by rw [width_val, u32_max_eq]; omega)
+    wrapping_add_no_wrap (x := pairBits) (y := width v) (by
+      rw [width_val, u32_max_eq]
+      omega)
   rw [width_val] at tripleVal
   rw [List.length_cons, Nat.succ_mul] at hn
   simp only [if_neg (u32_ne_of_val n pairBits (by omega)), hq, hz, tripleAdd, bind_tc_ok]
   rcases zs with _ | ⟨t, ts⟩
-  · simp only [if_pos (UScalar.eq_of_val_eq (by simp at hn; omega) : n = tripleBits), pack, widenArgs, widen_zero]
+  · simp only [if_pos (UScalar.eq_of_val_eq (by
+      simp at hn
+      omega) : n = tripleBits), pack, widenArgs, widen_zero]
 
-  obtain rfl : ts = [] := List.eq_nil_of_length_eq_zero (by simp at hl; omega)
+  obtain rfl : ts = [] := List.eq_nil_of_length_eq_zero (by
+    simp at hl
+    omega)
   simp only [List.length_singleton, one_mul] at hn hu'
   simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at hzs
-  simp only [if_neg (u32_ne_of_val n tripleBits (by omega)), hu, read_uint_refines v t hu' hzs, bind_tc_ok]; rfl
+  simp only [if_neg (u32_ne_of_val n tripleBits (by omega)), hu, read_uint_refines v t hu' hzs, bind_tc_ok]
+  rfl
 
 private theorem carry_eq {i B} (op : WordJet v i B) : has_carry (wordOp op) = ok (leading i) := by cases op <;> rfl
 
@@ -285,29 +349,40 @@ theorem exec_word_jet_refines {i B} (op : WordJet v i B) (a : (i.ty v).Sem)
     (hin : CellsMatch cells r.val (encode a)) :
     let (c, args) := i.unpack v a
     Writes cells w (exec_word_jet (wordOp op) (width v) n cells r w) B.bitSize (encode (op.eval c args)) := by
-  have hl := layout v i a; cases he : i.unpack v a with
+  have hl := layout v i a
+  cases he : i.unpack v a with
   | mk c args =>
-    rw [he] at hl; obtain ⟨hlen, rfl, hsize, ha, hc⟩ := hl
-    rw [ha] at hin; rw [hsize] at hn
+    rw [he] at hl
+    obtain ⟨hlen, rfl, hsize, ha, hc⟩ := hl
+    rw [ha] at hin
+    rw [hsize] at hn
     obtain ⟨out, ho, hm⟩ := eval_refines op c (pack v (fields v i a))
     have finish := write_output_refines hm hw
-    unfold exec_word_jet; rw [carry_eq, bind_tc_ok]
+    unfold exec_word_jet
+    rw [carry_eq, bind_tc_ok]
     cases hb : leading i with
     | false =>
-      obtain rfl := hc hb; simp only [hb, Bool.false_eq_true, ↓reduceIte, List.nil_append, Bool.toNat_false, zero_add] at hin hn
-      simp only [Bool.false_eq_true, ↓reduceIte, read_words_refines v _ n hn hlen hr hin, bind_tc_ok, ho]; exact finish
+      obtain rfl := hc hb
+      simp only [hb, Bool.false_eq_true, ↓reduceIte, List.nil_append, Bool.toNat_false, zero_add] at hin hn
+      simp only [Bool.false_eq_true, ↓reduceIte, read_words_refines v _ n hn hlen hr hin, bind_tc_ok, ho]
+      exact finish
     | true =>
       simp only [hb, ↓reduceIte, Bool.toNat_true] at hin hn
       have hbit : bitAt cells r.val = c := hin 0 (by simp) c rfl
-      obtain ⟨p, hp, hp'⟩ := wrapping_add_no_wrap (x := r) (y := 1#u32) (by change r.val + 1 ≤ U32.max; omega)
+      obtain ⟨p, hp, hp'⟩ := wrapping_add_no_wrap (x := r) (y := 1#u32) (show r.val + 1 ≤ U32.max by omega)
       change p.val = r.val + 1 at hp'
       let k : Std.U32 := ⟨n.bv - (1#u32).bv⟩
       have hk : k.val = (fields v i a).length * v.bits := by
-        change (n.bv - (1#u32).bv).toNat = _; rw [BitVec.toNat_sub]
-        have hle := u32_val_le_max n; rw [u32_max_eq] at hle
-        change (2 ^ 32 - 1 + n.val) % 2 ^ 32 = _; omega
+        change (n.bv - (1#u32).bv).toNat = _
+        rw [BitVec.toNat_sub]
+        have hle := u32_val_le_max n
+        rw [u32_max_eq] at hle
+        change (2 ^ 32 - 1 + n.val) % 2 ^ 32 = _
+        omega
       have hcarry : decide ((if c then 1#u8 else 0#u8) = 1#u8) = c := by cases c <;> decide
-      have hread := read_words_refines (cells := cells) (r := p) v _ k hk hlen (by omega) (by rw [hp']; exact hin.append_right)
+      have hread := read_words_refines (cells := cells) (r := p) v _ k hk hlen (by omega) (by
+        rw [hp']
+        exact hin.append_right)
       simp only [↓reduceIte, read_bit_refines, if_pos (show r.val < 8 * cells.length by omega), hbit, hp,
         show core.num.U32.wrapping_sub n 1#u32 = ok k from rfl, hread, hcarry, ho, bind_tc_ok]
       exact finish

@@ -1,5 +1,5 @@
-/- Streaming SHA-256. A local context owns its partial block until the entire
-input has been consumed, so failures and overlapping frames need no special case. -/
+/- A streaming SHA-256 context owns its partial block until all input has been consumed.
+This also covers failures and overlapping frames. -/
 import SimplicityCore.Verification.JetsCodec
 
 open CoreModels Aeneas
@@ -44,14 +44,19 @@ private def bufferCells : Nat → Bytes → List Cell
   | k + 1, xs => chunkCells k xs ++ bufferCells k (remaining k xs)
 
 private theorem encode_chunk (k : Nat) (xs : Bytes) : encode (bytesChunk k xs) = chunkCells k xs := by
-  unfold bytesChunk chunkCells; split
-  · rw [encode, encode_word, wordBytes_bytesWord _ _ (by simp; omega)]
+  unfold bytesChunk chunkCells
+  split
+  · rw [encode, encode_word, wordBytes_bytesWord _ _ (by
+      simp
+      omega)]
     simp [Ty.padR]
   · simp [encode, Ty.padL, byteWord, Ty.word_bitSize, Nat.pow_add]
 
 private theorem encode_buffer (k : Nat) (xs : Bytes) : encode (bytesBuffer k xs) = bufferCells (k+1) xs := by
   induction k generalizing xs with
-  | zero => rw [bufferCells, bufferCells, List.append_nil]; exact encode_chunk 0 xs
+  | zero =>
+    rw [bufferCells, bufferCells, List.append_nil]
+    exact encode_chunk 0 xs
   | succ k ih =>
     change encode (bytesChunk (k+1) xs) ++ encode (bytesBuffer k (remaining (k+1) xs)) = _
     rw [encode_chunk, ih]
@@ -62,9 +67,11 @@ private theorem read_byte (x : BitVec 8)
     (hin : CellsMatch cells r.val (encode ((Ty.wordEquiv 3).invFun x))) :
     ∃ v, jets.read_be cells r 8#u32 = ok (core.result.Result.Ok v) ∧ (UScalar.cast .U8 v).bv = x := by
   obtain ⟨_, he, hs⟩ := read_be_refines cells r 8#u32 (by decide)
-  rw [show (8#u32).val = 8 by rfl, if_pos hr] at hs; obtain ⟨v, rfl, hv⟩ := hs
+  rw [show (8#u32).val = 8 by rfl, if_pos hr] at hs
+  obtain ⟨v, rfl, hv⟩ := hs
   refine ⟨v, he, BitVec.eq_of_getLsbD_eq fun j hj => ?_⟩
-  change j < 8 at hj; change (v.bv.setWidth 8).getLsbD j = _
+  change j < 8 at hj
+  change (v.bv.setWidth 8).getLsbD j = _
   rw [BitVec.getLsbD_setWidth, decide_eq_true hj, Bool.true_and, hv j (by omega), if_pos hj]
   have h := (cellsMatch_word_iff cells r.val 3 x).mp hin (7 - j) (by omega)
   change bitAt cells (r.val + (7 - j)) = x.getLsbD (7 - (7 - j)) at h
@@ -78,7 +85,8 @@ structure Matches (ctx : Sha256Ctx8) (s : Ctx8State) : Prop where
 
 private theorem offset (x : Std.U32) (n : Nat) (h : x.val + n ≤ U32.max) :
     ∃ p, core.num.U32.wrapping_add x (U32.ofNat n (by
-      rw [u32_max_eq] at h; exact (Nat.le_add_left n x.val).trans h)) = ok p ∧ p.val = x.val + n :=
+      rw [u32_max_eq] at h
+      exact (Nat.le_add_left n x.val).trans h)) = ok p ∧ p.val = x.val + n :=
   wrapping_add_no_wrap h
 
 private theorem add_step (x : BitVec 8) (n : Std.U32) (hn : 0 < n.val)
@@ -95,26 +103,36 @@ private theorem add_step (x : BitVec 8) (n : Std.U32) (hn : 0 < n.val)
   have hc : (ctx.bytes.bv + (1#u64).bv).toNat = s.bytes + 1 := by
     rw [BitVec.toNat_add, UScalar.bv_toNat, hm.count]
     exact Nat.mod_eq_of_lt (show s.bytes + 1 < 2^64 by omega)
-  obtain ⟨off, hoff, he⟩ := WP.spec_imp_exists (block_index ctx.bytes); rw [hm.count, ← ht] at he
+  obtain ⟨off, hoff, he⟩ := WP.spec_imp_exists (block_index ctx.bytes)
+  rw [hm.count, ← ht] at he
   obtain ⟨⟨_, back⟩, hi, hb⟩ := WP.spec_imp_exists
-    (show Array.index_mut_usize ctx.block off ⦃ fun (_, back) => back = ctx.block.set off ⦄ by unfold Array.index_mut_usize; step)
+    (show Array.index_mut_usize ctx.block off ⦃ fun (_, back) => back = ctx.block.set off ⦄ by
+      unfold Array.index_mut_usize
+      step)
   dsimp only at hb
   subst back
   simp only [add_n_loop.body, if_pos (show n > 0#u32 from hn), hv, bind_tc_ok, show lift (UScalar.cast .U8 v) = ok _ from rfl]
-  rw [← bind_assoc, hoff, bind_tc_ok, hi, bind_tc_ok]; simp only [uncurry, u64_wrap_add, hp, hj, bind_tc_ok]
+  rw [← bind_assoc, hoff, bind_tc_ok, hi, bind_tc_ok]
+  simp only [uncurry, u64_wrap_add, hp, hj, bind_tc_ok]
   have hfill : toBytesList (ctx.block.set off (UScalar.cast .U8 v)) =
       (s.pending ++ [x]) ++ List.replicate (63 - s.pending.length) 0#8 := by
-    change U8.bv (UScalar.cast .U8 v) = x at hx; rw [toBytesList_set, hm.block, he, hx, fill_byte _ _ (by omega)]
+    change U8.bv (UScalar.cast .U8 v) = x at hx
+    rw [toBytesList_set, hm.block, he, hx, fill_byte _ _ (by omega)]
   by_cases hf : off = 63#usize
   · have h63 : s.pending.length = 63 := he.symm.trans (congrArg UScalar.val hf)
     obtain ⟨out, ho, ho'⟩ := compress_refines ctx.h (ctx.block.set off (UScalar.cast .U8 v))
     simp only [if_pos hf, ho, bind_tc_ok, uncurry, Ctx8State.push, if_pos h63]
-    exact ⟨_, _, _, _, _, rfl, ⟨⟨by change 0 = (s.bytes + 1) % 64; omega, hlt⟩,
-      by simp only [ho', hm.hash, hfill, h63, Nat.sub_self, List.replicate_zero, List.append_nil],
-      hc, by rw [toBytesList_repeat]; rfl⟩, hp', hj'⟩
+    refine ⟨_, _, _, _, _, rfl, ⟨⟨?_, hlt⟩, ?_, hc, ?_⟩, hp', hj'⟩
+    · change 0 = (s.bytes + 1) % 64
+      omega
+    · simp only [ho', hm.hash, hfill, h63, Nat.sub_self, List.replicate_zero, List.append_nil]
+    · rw [toBytesList_repeat]
+      rfl
   · have h63 : s.pending.length ≠ 63 := fun h => hf (UScalar.eq_of_val_eq (he.trans h))
     simp only [if_neg hf, bind_tc_ok, uncurry, Ctx8State.push, if_neg h63]
-    exact ⟨_, _, _, _, _, rfl, ⟨⟨by simp; omega, hlt⟩, hm.hash, hc, by simpa using hfill⟩, hp', hj'⟩
+    refine ⟨_, _, _, _, _, rfl, ⟨⟨?_, hlt⟩, hm.hash, hc, by simpa using hfill⟩, hp', hj'⟩
+    simp
+    omega
 
 private theorem add_loop (xs : Bytes) (n : Std.U32) (hn : n.val = xs.length)
     (hm : Matches ctx s) (hlt : s.bytes + xs.length < 2^61)
@@ -127,13 +145,16 @@ private theorem add_loop (xs : Bytes) (n : Std.U32) (hn : n.val = xs.length)
     rw [add_n_loop, loop.eq_def, show n = 0#u32 from UScalar.eq_of_val_eq hn]
     exact ⟨_, _, _, rfl, hm⟩
   | cons x xs ih =>
-    rw [List.length_cons] at hn hlt hr; rw [byteCells, List.flatMap_cons] at hin
+    rw [List.length_cons] at hn hlt hr
+    rw [byteCells, List.flatMap_cons] at hin
     obtain ⟨h, b, len, p, j, he, hm', hp, hj⟩ := add_step x n (by omega) hm (by omega) (by omega) hin.append_left
     have ht := hin.append_right
     rw [encode_length, Ty.word_bitSize, show r.val + 2^3 = p.val from hp.symm] at ht
     rw [add_n_loop, loop.eq_def]
     simp only [he, List.foldl_cons]
-    exact ih (ctx := ⟨h, b, len⟩) j (by omega) hm' (by unfold Ctx8State.push; split <;> simp <;> omega) (by omega) ht
+    exact ih (ctx := ⟨h, b, len⟩) j (by omega) hm' (by
+      unfold Ctx8State.push
+      split <;> simp <;> omega) (by omega) ht
 
 private abbrev AddRun := RustM (core.result.Result Unit jets.JetError × Sha256Ctx8)
 
@@ -146,7 +167,8 @@ private theorem add_n_refines (xs : Bytes) (n : Std.U32) (hn : n.val = xs.length
     (hin : CellsMatch cells r.val (byteCells xs)) : Adds (add_n ctx cells r n) (ctx8Add s xs) := by
   let len : Std.U64 := ⟨ctx.bytes.bv + (UScalar.cast .U64 n).bv⟩
   have hv : len.val = s.bytes + xs.length := by
-    have := hm.valid.2; have : n.val < 2^32 := n.hBounds
+    have := hm.valid.2
+    have : n.val < 2^32 := n.hBounds
     change (ctx.bytes.bv + (UScalar.cast .U64 n).bv).toNat = _
     rw [BitVec.toNat_add, UScalar.bv_toNat, UScalar.bv_toNat,
       UScalar.cast_val_mod_pow_greater_numBits_eq _ _ (by decide), hm.count, hn]
@@ -154,29 +176,44 @@ private theorem add_n_refines (xs : Bytes) (n : Std.U32) (hn : n.val = xs.length
   have hs : (1#u64 <<< 61#i32) = ok (2305843009213693952#u64) := rfl
   simp only [add_n, lift, u64_wrap_add, hs, bind_tc_ok, ctx8Add]
   split
-  · rename_i hg; have : 2^61 ≤ len.val := hg
-    rw [if_neg (by omega)]; exact ⟨ctx, rfl⟩
-  · rename_i hg; have : len.val < 2^61 := Nat.lt_of_not_ge hg
+  · rename_i hg
+    have : 2^61 ≤ len.val := hg
+    rw [if_neg (by omega)]
+    exact ⟨ctx, rfl⟩
+  · rename_i hg
+    have : len.val < 2^61 := Nat.lt_of_not_ge hg
     rw [if_pos (by omega)]
     obtain ⟨_, _, _, he, hm'⟩ := add_loop xs n hn hm (by omega) hr hin
-    simp only [he, bind_tc_ok, uncurry]; exact ⟨_, rfl, hm'⟩
+    simp only [he, bind_tc_ok, uncurry]
+    exact ⟨_, rfl, hm'⟩
 
-private def chunkSize : Nat → Nat | 0 => 0 | k + 1 => 2^k
-private def bufferBits : Nat → Nat | 0 => 0 | k + 1 => 1 + 8 * 2^k + bufferBits k
+private def chunkSize : Nat → Nat
+  | 0 => 0
+  | k + 1 => 2^k
+
+private def bufferBits : Nat → Nat
+  | 0 => 0
+  | k + 1 => 1 + 8 * 2^k + bufferBits k
 
 private theorem advance (k : Nat) (p n : Std.U32) (hn : n.val = 2^k) (h : p.val + 8 * 2^k ≤ U32.max) :
     ∃ width q half, (n <<< 3#u32) = ok width ∧ core.num.U32.wrapping_add p width = ok q ∧
       (n / 2#u32) = ok half ∧ q.val = p.val + 8 * 2^k ∧ half.val = chunkSize k := by
   let width : Std.U32 := ⟨n.bv.shiftLeft 3⟩
   have hw : width.val = 8 * 2^k := by
-    change (n.bv <<< 3).toNat = _; rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, UScalar.bv_toNat, hn, Nat.mul_comm]
+    change (n.bv <<< 3).toNat = _
+    rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, UScalar.bv_toNat, hn, Nat.mul_comm]
     rw [u32_max_eq] at h
     exact Nat.mod_eq_of_lt (show 8 * 2^k < 2^32 by omega)
   obtain ⟨q, hq, hq'⟩ := wrapping_add_no_wrap (x := p) (y := width) (by omega)
   obtain ⟨half, hd, hd'⟩ := u32_div_ok n (y := 2#u32) (by decide)
   refine ⟨width, q, half, rfl, hq, hd, by omega, ?_⟩
-  change half.val = n.val / 2 at hd'; rw [hd', hn]
-  cases k with | zero => rfl | succ k => rw [Nat.pow_succ, Nat.mul_div_cancel _ (by decide)]; rfl
+  change half.val = n.val / 2 at hd'
+  rw [hd', hn]
+  cases k with
+  | zero => rfl
+  | succ k =>
+    rw [Nat.pow_succ, Nat.mul_div_cancel _ (by decide)]
+    rfl
 
 private theorem add_buffer_refines (k : Nat) (xs : Bytes) (hx : xs.length < 2^k)
     (n : Std.U32) (hn : n.val = chunkSize k) (hm : Matches ctx s)
@@ -187,32 +224,45 @@ private theorem add_buffer_refines (k : Nat) (xs : Bytes) (hx : xs.length < 2^k)
     have hz : n = 0#u32 := UScalar.eq_of_val_eq hn
     have hx' : xs = [] := List.length_eq_zero_iff.mp (by omega)
     rw [hx', ctx8Add, if_pos (show s.bytes + [].length < 2^61 from hm.valid.2)]
-    unfold add_buffer add_buffer_loop; rw [loop.eq_def, hz]
+    unfold add_buffer add_buffer_loop
+    rw [loop.eq_def, hz]
     exact ⟨ctx, rfl, hm⟩
   | succ k ih =>
-    rw [bufferBits] at hr; rw [bufferCells] at hin
+    rw [bufferBits] at hr
+    rw [bufferCells] at hin
     change n.val = 2^k at hn
     have hn' : n > 0#u32 := show 0 < n.val from hn.symm ▸ Nat.two_pow_pos k
     obtain ⟨p, hp, hp'⟩ := offset r 1 (by omega)
     obtain ⟨width, q, half, hw, hq, hd, hq', hd'⟩ := advance k p n hn (by omega)
-    have hc := hin.append_left; have ht := hin.append_right
+    have hc := hin.append_left
+    have ht := hin.append_right
     have hlen : (chunkCells k xs).length = 1 + 8 * 2^k := by
       unfold chunkCells
-      split <;> simp only [List.length_append, List.length_singleton, byteCells_length, List.length_take, List.length_replicate]; omega
+      split <;> simp only [List.length_append, List.length_singleton, byteCells_length, List.length_take, List.length_replicate]
+      omega
     rw [hlen, ← Nat.add_assoc, ← hp', ← hq'] at ht
     have hi := fun {c t} (m : Matches c t) =>
-      ih (remaining k xs) (by rw [remaining_length _ _ hx]; exact Nat.mod_lt _ (Nat.two_pow_pos _)) half hd' m (by omega) ht
+      ih (remaining k xs) (by
+        rw [remaining_length _ _ hx]
+        exact Nat.mod_lt _ (Nat.two_pow_pos _)) half hd' m (by omega) ht
     have hrbit : jets.read_bit cells r = ok (core.result.Result.Ok (if bitAt cells r.val = true then 1#u8 else 0#u8)) := by
       rw [read_bit_refines, if_pos (by omega)]
-    unfold add_buffer add_buffer_loop; rw [loop.eq_def]
+    unfold add_buffer add_buffer_loop
+    rw [loop.eq_def]
     simp only [add_buffer_loop.body, if_pos hn', hrbit, hp, hw, hq, hd, bind_tc_ok]
-    unfold chunkCells at hc; split at hc
+    unfold chunkCells at hc
+    split at hc
     · rename_i h
       have hbit : bitAt cells r.val = true := hc 0 (by simp) true rfl
-      have hm' := hc.append_right; rw [List.length_singleton, ← hp'] at hm'
-      have ha := add_n_refines (xs.take (2^k)) n (by simpa [h] using hn) hm (by rw [List.length_take]; omega) hm'
-      have he := Simplicity.ctx8Add_append s (xs.take (2^k)) (xs.drop (2^k)); rw [List.take_append_drop] at he
-      rw [he]; simp only [remaining, if_pos h] at hi
+      have hm' := hc.append_right
+      rw [List.length_singleton, ← hp'] at hm'
+      have ha := add_n_refines (xs.take (2^k)) n (by simpa [h] using hn) hm (by
+        rw [List.length_take]
+        omega) hm'
+      have he := Simplicity.ctx8Add_append s (xs.take (2^k)) (xs.drop (2^k))
+      rw [List.take_append_drop] at he
+      rw [he]
+      simp only [remaining, if_pos h] at hi
       simp only [hbit, ↓reduceIte, show ((1#u8 : Std.U8) != 0#u8) = true by decide]
       cases ht' : ctx8Add s (xs.take (2^k)) <;> rw [ht'] at ha
       · obtain ⟨_, he⟩ := ha
@@ -224,7 +274,8 @@ private theorem add_buffer_refines (k : Nat) (xs : Bytes) (hx : xs.length < 2^k)
     · rename_i h
       have hbit : bitAt cells r.val = false := hc 0 (by simp) false rfl
       simp only [remaining, if_neg h] at hi
-      simp only [hbit, Bool.false_eq_true, ↓reduceIte, show ((0#u8 : Std.U8) != 0#u8) = false by decide]; exact hi hm
+      simp only [hbit, Bool.false_eq_true, ↓reduceIte, show ((0#u8 : Std.U8) != 0#u8) = false by decide]
+      exact hi hm
 
 theorem read_ctx8_refines (x : ctx8Ty.Sem)
     (hr : r.val + 830 ≤ min (8 * cells.length) U32.max) (hin : CellsMatch cells r.val (encode x)) :
@@ -237,11 +288,14 @@ theorem read_ctx8_refines (x : ctx8Ty.Sem)
   change CellsMatch _ _ (encode buf ++ (encode blocks ++ encode digest)) at hin
   have ht := hin.append_right
   rw [encode_length, show (Simplicity.bufferTy 5).bitSize = 510 from rfl, ← hp'] at ht
-  have hh := ht.append_right; rw [encode_length, Ty.word_bitSize, show p.val + 2^6 = q.val by omega] at hh
+  have hh := ht.append_right
+  rw [encode_length, Ty.word_bitSize, show p.val + 2^6 = q.val by omega] at hh
   obtain ⟨state, he, hd⟩ := read_u32s_8_of_match (r := q) (by omega) hh
   let n : Std.U64 := ⟨(Ty.wordEquiv 6).toFun blocks⟩
   have hw : jets.word.read_uint cells p 64#u32 = ok (.Ok n) :=
-    read_uint_refines .w64 blocks (r := p) (by change p.val + 64 ≤ _; omega) ht.append_left
+    read_uint_refines .w64 blocks (r := p) (by
+      change p.val + 64 ≤ _
+      omega) ht.append_left
   have h55 : (1#u64 <<< 55#i32) = ok (36028797018963968#u64) := rfl
   simp only [read_ctx8, hp, hw, h55, hq, he, bind_tc_ok, ctx8Decode]
   by_cases h : n ≥ 36028797018963968#u64
@@ -250,14 +304,27 @@ theorem read_ctx8_refines (x : ctx8Ty.Sem)
     rw [if_pos (show ((Ty.wordEquiv 6).toFun blocks).toNat < 2^55 from hn), if_neg h]
     let c : Sha256Ctx8 := ⟨state, Array.repeat 64#usize 0#u8, ⟨n.bv.shiftLeft (6#u32).val⟩⟩
     let t : Ctx8State := ⟨CoreJet.toHash256 digest, [], n.val * 64⟩
-    have hm : Matches c t := ⟨⟨by simp [t], by dsimp [t]; omega⟩, hd, by
-      change (n.bv <<< 6).toNat = n.val * 64; rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, UScalar.bv_toNat]
-      exact Nat.mod_eq_of_lt (show n.val * 64 < 2^64 by omega), by simp only [c, toBytesList_repeat]; rfl⟩
-    have hb := hin.append_left; rw [← bytesBuffer_bufferBytes 5 buf, encode_buffer] at hb
+    have hm : Matches c t := by
+      refine ⟨⟨by simp [t], ?_⟩, hd, ?_, ?_⟩
+      · dsimp [t]
+        omega
+      · change (n.bv <<< 6).toNat = n.val * 64
+        rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, UScalar.bv_toNat]
+        exact Nat.mod_eq_of_lt (show n.val * 64 < 2^64 by omega)
+      · simp only [c, toBytesList_repeat]
+        rfl
+    have hb := hin.append_left
+    rw [← bytesBuffer_bufferBytes 5 buf, encode_buffer] at hb
     have hbl : (bufferBytes 5 buf).length < 64 := bufferBytes_lt 5 buf
-    have ha := add_buffer_refines 6 (bufferBytes 5 buf) hbl 32#u32 rfl hm (by change r.val + 510 ≤ _; omega) hb
-    have hshort : t.bytes + (bufferBytes 5 buf).length < 2^61 := by dsimp [t]; omega
-    rw [ctx8Add, if_pos hshort, Ctx8State.fold_short _ _ (by dsimp [t]; omega)] at ha
+    have ha := add_buffer_refines 6 (bufferBytes 5 buf) hbl 32#u32 rfl hm (by
+      change r.val + 510 ≤ _
+      omega) hb
+    have hshort : t.bytes + (bufferBytes 5 buf).length < 2^61 := by
+      dsimp [t]
+      omega
+    rw [ctx8Add, if_pos hshort, Ctx8State.fold_short _ _ (by
+      dsimp [t]
+      omega)] at ha
     obtain ⟨ctx, hrun, hm'⟩ := ha
     unfold c at hrun
     simp only [u64_shl_ok _ 6#u32 (by decide), bind_tc_ok, hrun, uncurry]
@@ -271,7 +338,9 @@ private structure Written (src dst : Slice Std.U8) (start n : Nat) (cs : List Ce
 private theorem Written.append {src mid dst : Slice Std.U8} {p q m n : Nat} {a b : List Cell}
     (h : Written src mid p m a) (g : Written mid dst q n b) (hq : q = p + m) (ha : a.length = m) :
     Written src dst p (m+n) (a ++ b) :=
-  ⟨g.len.trans h.len, (h.data.congr_range fun _ _ => g.frame _ (by omega)).append (by rw [ha, ← hq]; exact g.data),
+  ⟨g.len.trans h.len, (h.data.congr_range fun _ _ => g.frame _ (by omega)).append (by
+    rw [ha, ← hq]
+    exact g.data),
    fun _ _ => by rw [g.frame _ (by omega), h.frame _ (by omega)]⟩
 
 private theorem write_chunk_refines (block : Array Std.U8 64#usize) (off n : Std.U32)
@@ -281,22 +350,30 @@ private theorem write_chunk_refines (block : Array Std.U8 64#usize) (off n : Std
       Written cells dst w.val (8 * xs.length) (byteCells xs) := by
   induction xs generalizing cells w off n with
   | nil =>
-    unfold write_chunk write_chunk_loop; rw [loop.eq_def, show n = 0#u32 from UScalar.eq_of_val_eq hn]
+    unfold write_chunk write_chunk_loop
+    rw [loop.eq_def, show n = 0#u32 from UScalar.eq_of_val_eq hn]
     exact ⟨cells, rfl, rfl, .nil _ _, fun _ _ => rfl⟩
   | cons x xs ih =>
     rw [List.length_cons] at hn hw hx
-    have hlen := congrArg List.length hx; simp only [List.length_take, List.length_drop, toBytesList_length, List.length_cons] at hlen
-    change min _ (64 - off.val) = _ at hlen; have ho : off.val < 64 := by omega
+    have hlen := congrArg List.length hx
+    simp only [List.length_take, List.length_drop, toBytesList_length, List.length_cons] at hlen
+    change min _ (64 - off.val) = _ at hlen
+    have ho : off.val < 64 := by omega
     obtain ⟨i, hi, hi'⟩ := u32_rem_ok off (y := 64#u32) (by decide)
-    change i.val = off.val % 64 at hi'; rw [Nat.mod_eq_of_lt ho] at hi'
+    change i.val = off.val % 64 at hi'
+    rw [Nat.mod_eq_of_lt ho] at hi'
     have hc : (UScalar.cast .Usize i).val = off.val := (U32.cast_Usize_val_eq i).trans hi'
-    have hidx : (UScalar.cast .Usize i).val < block.val.length := by rw [hc, block.property]; exact ho
+    have hidx : (UScalar.cast .Usize i).val < block.val.length := by
+      rw [hc, block.property]
+      exact ho
     let y := block.val[(UScalar.cast .Usize i).val]'hidx
     have hb := congrArg (fun l => l[0]?) hx
     simp only [List.getElem?_take_of_lt (Nat.zero_lt_succ _), List.getElem?_drop, Nat.add_zero, toBytesList,
       List.getElem?_map, ← hc, List.getElem?_eq_getElem hidx, Option.map_some, List.getElem?_cons_zero, Option.some.injEq] at hb
     obtain ⟨mid, hmid, hl, hm,
-      hf⟩ := write_uint_refines .w8 (UScalar.cast .U64 y) (cells := cells) (w := w) (by change w.val + 8 ≤ _; omega)
+      hf⟩ := write_uint_refines .w8 (UScalar.cast .U64 y) (cells := cells) (w := w) (by
+        change w.val + 8 ≤ _
+        omega)
     rw [show width .w8 = 8#u32 by rfl] at hmid
     change CellsMatch mid w.val (encode ((Ty.wordEquiv 3).invFun ((UScalar.cast .U64 y).bv.setWidth 8))) at hm
     have hbyte : (UScalar.cast .U64 y).bv.setWidth 8 = x := by
@@ -304,18 +381,25 @@ private theorem write_chunk_refines (block : Array Std.U8 64#usize) (off n : Std
       simpa using (show y.bv = x from hb)
     rw [hbyte] at hm
     obtain ⟨p, hp, hp'⟩ := offset w 8 (by omega)
-    obtain ⟨j, hj, hj'⟩ := offset off 1 (by rw [u32_max_eq]; omega)
-    obtain ⟨m, hsub, hm'⟩ := u32_sub_ok (x := n) (y := 1#u32) (by change 1 ≤ n.val; omega)
+    obtain ⟨j, hj, hj'⟩ := offset off 1 (by
+      rw [u32_max_eq]
+      omega)
+    obtain ⟨m, hsub, hm'⟩ := u32_sub_ok (x := n) (y := 1#u32) (show 1 ≤ n.val by omega)
     change m.val = n.val - 1 at hm'
     have hrest := congrArg (List.drop 1) hx
     rw [List.drop_take, List.drop_drop, Nat.add_sub_cancel, List.drop_succ_cons, List.drop_zero, ← hj'] at hrest
     obtain ⟨dst, hd, hdst⟩ := ih (cells := mid) (w := p) j m (by omega) hrest (by omega)
     dsimp only [y] at hmid
-    unfold write_chunk write_chunk_loop; rw [loop.eq_def]
+    unfold write_chunk write_chunk_loop
+    rw [loop.eq_def]
     simp only [write_chunk_loop.body, if_pos (show n > 0#u32 from show 0 < n.val by omega), hi, lift,
-      array_index_eq block _ (by rw [hc]; exact ho), hmid, bind_tc_ok, hp, hj, hsub]
-    rw [show 8 * (x :: xs).length = 8 + 8 * xs.length by simp; omega]
-    exact ⟨dst, hd, Written.append ⟨hl, hm, hf⟩ hdst hp' (by rw [encode_length]; rfl)⟩
+      array_index_eq block _ (hc.trans_lt ho), hmid, bind_tc_ok, hp, hj, hsub]
+    rw [show 8 * (x :: xs).length = 8 + 8 * xs.length by
+      simp
+      omega]
+    exact ⟨dst, hd, Written.append ⟨hl, hm, hf⟩ hdst hp' (by
+      rw [encode_length]
+      rfl)⟩
 
 private def trailer (s : Ctx8State) : List Cell :=
   encode ((Ty.wordEquiv 6).invFun (BitVec.ofNat 64 (s.bytes / 64))) ++ encode (CoreJet.ofHash256 s.h)
@@ -329,10 +413,15 @@ private theorem write_trailer (hm : Matches ctx s) (hw : w.val + 320 ≤ min (8 
     apply BitVec.eq_of_toNat_eq
     change (ctx.bytes.bv >>> 6).toNat = _
     rw [BitVec.toNat_ushiftRight, UScalar.bv_toNat, hm.count, Nat.shiftRight_eq_div_pow,
-      BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := hm.valid.2; omega)]
-  obtain ⟨mid, hm', hl, hc, hf⟩ := write_uint_refines .w64 blocks (cells := cells) (w := w) (by change w.val + 64 ≤ _; omega)
+      BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by
+        have := hm.valid.2
+        omega)]
+  obtain ⟨mid, hm', hl, hc, hf⟩ := write_uint_refines .w64 blocks (cells := cells) (w := w) (by
+    change w.val + 64 ≤ _
+    omega)
   rw [show width .w64 = 64#u32 by rfl] at hm'
-  change CellsMatch mid w.val (encode ((Ty.wordEquiv 6).invFun (blocks.bv.setWidth 64))) at hc; rw [he] at hc
+  change CellsMatch mid w.val (encode ((Ty.wordEquiv 6).invFun (blocks.bv.setWidth 64))) at hc
+  rw [he] at hc
   obtain ⟨p, hp, hp'⟩ := offset w 64 (by omega)
   obtain ⟨dst, hd, hdlen, hdc, hdf⟩ := write_u32s_8_of_arr (cells := mid) (w := p) ctx.h (by omega)
   rw [hm.hash] at hdc
@@ -340,7 +429,9 @@ private theorem write_trailer (hm : Matches ctx s) (hw : w.val + 320 ≤ min (8 
   unfold blocks at hm'
   simp only [write_ctx8_loop.body, if_neg (show ¬ (0#u32 : Std.U32) > 0#u32 by decide),
     u64_shr_ok _ 6#u32 (by decide), bind_tc_ok, hm', uncurry, hp, hd]
-  exact ⟨dst, rfl, Written.append (m := 64) (n := 256) ⟨hl, hc, hf⟩ ⟨hdlen, hdc, hdf⟩ hp' (by rw [encode_length]; rfl)⟩
+  exact ⟨dst, rfl, Written.append (m := 64) (n := 256) ⟨hl, hc, hf⟩ ⟨hdlen, hdc, hdf⟩ hp' (by
+    rw [encode_length]
+    rfl)⟩
 
 private theorem chunk_present (len : Std.U64) (n : Std.U32) (k : Nat) (hn : n.val = 2^k) :
     (len &&& UScalar.cast .U64 n != 0#u64) = true ↔ 2^k ≤ len.val % 2^(k+1) := by
@@ -352,8 +443,10 @@ private theorem chunk_present (len : Std.U64) (n : Std.U32) (k : Nat) (hn : n.va
     Nat.pow_succ, ← Nat.mod_mul_right_div_self]
   have hlt := Nat.mod_lt len.val (Nat.mul_pos (Nat.two_pow_pos k) (by decide : 0 < 2))
   by_cases h : 2^k ≤ len.val % (2^k * 2)
-  · rw [Nat.div_eq_of_lt_le (k := 1) (by omega) (by omega)]; simp [h]
-  · rw [Nat.div_eq_of_lt (by omega)]; simp [h]
+  · rw [Nat.div_eq_of_lt_le (k := 1) (by omega) (by omega)]
+    simp [h]
+  · rw [Nat.div_eq_of_lt (by omega)]
+    simp [h]
 
 private theorem write_buffer (k : Nat) (off n : Std.U32) (hn : n.val = chunkSize k)
     (hm : Matches ctx s) (xs : Bytes) (hx : xs = s.pending.drop off.val)
@@ -373,9 +466,12 @@ private theorem write_buffer (k : Nat) (off n : Std.U32) (hn : n.val = chunkSize
     rw [bufferBits] at hw
     change n.val = 2^k at hn
     have hn' : n > 0#u32 := show 0 < n.val from hn.symm ▸ Nat.two_pow_pos k
-    have hpresent := chunk_present ctx.bytes n k hn; rw [← hlen] at hpresent
+    have hpresent := chunk_present ctx.bytes n k hn
+    rw [← hlen] at hpresent
     have hrem : (remaining k xs).length = ctx.bytes.val % 2^k := by
-      rw [remaining_length _ _ (by rw [hlen]; exact Nat.mod_lt _ (Nat.two_pow_pos _)), hlen,
+      rw [remaining_length _ _ (by
+        rw [hlen]
+        exact Nat.mod_lt _ (Nat.two_pow_pos _)), hlen,
           Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 (Nat.le_succ k))]
     obtain ⟨p, hp, hp'⟩ := offset w 1 (by omega)
     obtain ⟨width, q, half, hwidth, hq, hd, hq', hd'⟩ := advance k p n hn (by omega)
@@ -386,30 +482,46 @@ private theorem write_buffer (k : Nat) (off n : Std.U32) (hn : n.val = chunkSize
     · simp only [if_pos h]
       obtain ⟨mid, he, hl, hc, hf⟩ := write_bit_of_bool (cells := cells) (w := w) true (by omega)
       have ht : (xs.take (2^k)).length = 2^k := by simp [h]
-      have := hm.valid.1; have := Nat.two_pow_pos k
-      have hbound : off.val + 2^k ≤ s.pending.length := by rw [hx, List.length_drop] at h; omega
-      obtain ⟨j, hj, hj'⟩ := wrapping_add_no_wrap (x := off) (y := n) (by rw [u32_max_eq]; omega)
+      have := hm.valid.1
+      have := Nat.two_pow_pos k
+      have hbound : off.val + 2^k ≤ s.pending.length := by
+        rw [hx, List.length_drop] at h
+        omega
+      obtain ⟨j, hj, hj'⟩ := wrapping_add_no_wrap (x := off) (y := n) (by
+        rw [u32_max_eq]
+        omega)
       obtain ⟨mid', he', hb⟩ := write_chunk_refines (cells := mid) (w := p) ctx.block off n (xs.take (2^k)) (by omega) (by
         rw [ht, hm.block,
-            List.drop_append_of_le_length (by omega), hx, List.take_append_of_le_length (by rw [List.length_drop]; omega)]) (by omega)
-      rw [ht] at hb; have hl' := hb.len
+            List.drop_append_of_le_length (by omega), hx, List.take_append_of_le_length (by
+              rw [List.length_drop]
+              omega)]) (by omega)
+      rw [ht] at hb
+      have hl' := hb.len
       obtain ⟨dst, hr, hw'⟩ := ih (cells := mid') (w := q) j half hd' (remaining k xs)
         (by rw [remaining, if_pos h, hx, List.drop_drop, hj', hn]) hrem (by rwa [hl', hl])
-      change jets.write_bit cells w 1#u8 = _ at he; simp only [he, he', hj, bind_tc_ok, uncurry]
+      change jets.write_bit cells w 1#u8 = _ at he
+      simp only [he, he', hj, bind_tc_ok, uncurry]
       exact ⟨dst, hr,
-        (Written.append ⟨hl, hc, hf⟩ hb hp' rfl).append hw' (by omega) (by rw [List.length_append, byteCells_length, ht]; rfl)⟩
+        (Written.append ⟨hl, hc, hf⟩ hb hp' rfl).append hw' (by omega) (by
+          rw [List.length_append, byteCells_length, ht]
+          rfl)⟩
     · simp only [if_neg h]
       obtain ⟨mid, he, hl, hc, hf⟩ := write_bit_of_bool (cells := cells) (w := w) false (by omega)
       obtain ⟨dst, hr, hw'⟩ := ih (cells := mid) (w := q) off half hd' (remaining k xs)
         (by rw [remaining, if_neg h, hx]) hrem (by rwa [hl])
-      change jets.write_bit cells w 0#u8 = _ at he; simp only [he, bind_tc_ok, uncurry]
+      change jets.write_bit cells w 0#u8 = _ at he
+      simp only [he, bind_tc_ok, uncurry]
       exact ⟨dst, hr, (Written.append ⟨hl, hc, hf⟩ ⟨rfl, .replicate_none _ _ _, fun _ _ => rfl⟩ hp' rfl).append hw'
-        (by omega) (by rw [List.length_append, List.length_replicate]; rfl)⟩
+        (by omega) (by
+          rw [List.length_append, List.length_replicate]
+          rfl)⟩
 
 theorem write_ctx8_refines (hm : Matches ctx s) (hw : w.val + 830 ≤ min (8 * cells.length) U32.max) :
     Writes cells w (write_ctx8 cells w ctx) 830 (encode (ctx8Encode s)) := by
   obtain ⟨dst, he, h⟩ := write_buffer (cells := cells) (w := w) 6 0#u32 32#u32 rfl hm s.pending rfl
-    (by rw [hm.count]; exact hm.valid.1) hw
+    (by
+      rw [hm.count]
+      exact hm.valid.1) hw
   refine ⟨dst, he, h.len, ?_, h.frame⟩
   change CellsMatch dst w.val (encode (bytesBuffer 5 s.pending) ++ trailer s)
   rw [encode_buffer]
@@ -427,15 +539,19 @@ private theorem exec_add {A : Ty} (x : ctx8Ty.Sem) (a : A.Sem) (xs : Bytes) (add
       | .Ok c =>
         let p ← core.num.U32.wrapping_add r 830#u32
         let (res, c') ← add c p
-        match res with | .Ok _ => write_ctx8 cells w c' | .Err _ => ok (res, cells)
+        match res with
+        | .Ok _ => write_ctx8 cells w c'
+        | .Err _ => ok (res, cells)
       | .Err e => ok (core.result.Result.Err e, cells))
       (((ctx8Decode x).bind fun t => ctx8Add t xs).map ctx8Encode) := by
   have he := read_ctx8_refines x (by omega) hin.append_left
   cases h : ctx8Decode x <;> rw [h] at he
-  · rw [he, bind_tc_ok]; rfl
+  · rw [he, bind_tc_ok]
+    rfl
   obtain ⟨c, hc, hm⟩ := he
   obtain ⟨p, hp, hp'⟩ := offset r 830 (by omega)
-  have ht := hin.append_right; rw [encode_length, Simplicity.ctx8Ty_bitSize, ← hp'] at ht
+  have ht := hin.append_right
+  rw [encode_length, Simplicity.ctx8Ty_bitSize, ← hp'] at ht
   rename_i t
   have ho := ha (p := p) hm (by omega) ht
   simp only [hc, bind_tc_ok, hp, Option.bind_some]
@@ -453,8 +569,9 @@ theorem exec_ctx8_add_refines (size : Ctx8AddSize) (x : ctx8Ty.Sem) (a : (byteWo
     (hin : CellsMatch cells r.val (encode x ++ encode a)) :
     JetResult cells w (exec_ctx8 (.Add (addSize size)) cells r w) ((CoreJet.sha256Ctx8Add size).eval (x, a)) :=
   exec_add x a (wordBytes size.ctorIdx a) (fun c p => add_n c cells p (addSize size)) (fun hm h hcm => by
-    rw [byteWord, Ty.word_bitSize, Nat.pow_add] at h; rw [encode_word] at hcm
-    exact add_n_refines _ _ (wordBytes_length _ a).symm hm (by rw [wordBytes_length]; exact h) hcm) hr hw hin
+    rw [byteWord, Ty.word_bitSize, Nat.pow_add] at h
+    rw [encode_word] at hcm
+    exact add_n_refines _ _ (wordBytes_length _ a).symm hm (by simpa only [wordBytes_length] using h) hcm) hr hw hin
 
 theorem exec_ctx8_buffer_refines (x : ctx8Ty.Sem) (a : buffer511Ty.Sem)
     (hr : r.val + 4927 ≤ min (8 * cells.length) U32.max) (hw : w.val + 830 ≤ min (8 * cells.length) U32.max)
@@ -468,12 +585,17 @@ theorem exec_ctx8_finalize_refines (x : ctx8Ty.Sem)
     (hr : r.val + 830 ≤ min (8 * cells.length) U32.max) (hw : w.val + 256 ≤ min (8 * cells.length) U32.max)
     (hin : CellsMatch cells r.val (encode x)) :
     JetResult cells w (exec_ctx8 .Finalize cells r w) (CoreJet.sha256Ctx8Finalize.eval x) := by
-  have he := read_ctx8_refines x hr hin; simp only [exec_ctx8, CoreJet.eval]
+  have he := read_ctx8_refines x hr hin
+  simp only [exec_ctx8, CoreJet.eval]
   cases h : ctx8Decode x <;> rw [h] at he
-  · rw [he, bind_tc_ok]; rfl
+  · rw [he, bind_tc_ok]
+    rfl
   obtain ⟨c, hc, hm⟩ := he
-  obtain ⟨out, hf, hs⟩ := finalize_refines c.h c.block c.bytes _ (by rw [hm.count]; exact hm.valid.1) hm.block
-  rw [hm.count, hm.hash] at hs; obtain ⟨dst, hd, hl, hcm, hp⟩ := write_u32s_8_of_arr out hw
+  obtain ⟨out, hf, hs⟩ := finalize_refines c.h c.block c.bytes _ (by
+      rw [hm.count]
+      exact hm.valid.1) hm.block
+  rw [hm.count, hm.hash] at hs
+  obtain ⟨dst, hd, hl, hcm, hp⟩ := write_u32s_8_of_arr out hw
   rw [hs] at hcm
   simp only [hc, u32_wrap_add, hf, bind_tc_ok]
   exact ⟨dst, hd, hl, hcm, hp⟩
@@ -481,7 +603,9 @@ theorem exec_ctx8_finalize_refines (x : ctx8Ty.Sem)
 theorem exec_ctx8_init_refines (r : Std.U32) (hw : w.val + 830 ≤ min (8 * cells.length) U32.max) :
     JetResult cells w (exec_ctx8 .Init cells r w) (CoreJet.sha256Ctx8Init.eval ()) :=
   write_ctx8_refines (ctx := ⟨sha256.IV, Array.repeat 64#usize 0#u8, 0#u64⟩)
-    (s := Simplicity.ctx8Init) ⟨⟨rfl, by decide⟩, iv_refines, rfl, by rw [toBytesList_repeat]; rfl⟩ hw
+    (s := Simplicity.ctx8Init) ⟨⟨rfl, by decide⟩, iv_refines, rfl, by
+      rw [toBytesList_repeat]
+      rfl⟩ hw
 
 theorem exec_tapdata_init_refines (r : Std.U32) (hw : w.val + 830 ≤ min (8 * cells.length) U32.max) :
     JetResult cells w (exec_ctx8 .TapdataInit cells r w) (CoreJet.tapdataInit.eval ()) := by
@@ -491,6 +615,8 @@ theorem exec_tapdata_init_refines (r : Std.U32) (hw : w.val + 830 ≤ min (8 * c
   unfold tag at he
   rw [he, bind_tc_ok]
   exact write_ctx8_refines (ctx := ⟨state, Array.repeat 64#usize 0#u8, 64#u64⟩)
-    (s := Simplicity.tapdataInit) ⟨⟨rfl, by decide⟩, hs, rfl, by rw [toBytesList_repeat]; rfl⟩ hw
+    (s := Simplicity.tapdataInit) ⟨⟨rfl, by decide⟩, hs, rfl, by
+      rw [toBytesList_repeat]
+      rfl⟩ hw
 
 end SimplicityCore.Verification.Jets

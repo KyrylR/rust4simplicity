@@ -11,9 +11,11 @@ namespace SimplicityCore.Verification.Jets.Secp
 /-! ### Binary exponentiation -/
 
 private theorem advance (x m e : Nat) :
-    let y := x^(e / 2) % m; let s := y*y % m
+    let y := x^(e / 2) % m
+    let s := y*y % m
     (if e % 2 = 0 then s else s*x % m) = x^e % m := by
-  dsimp only; have h := Nat.mod_modEq (x ^ (e / 2)) m
+  dsimp only
+  have h := Nat.mod_modEq (x ^ (e / 2)) m
   split
   · exact (h.mul h).trans (by rw [← pow_add, show e / 2 + e / 2 = e by omega])
   · rw [Nat.mod_mul_mod]
@@ -41,54 +43,61 @@ private theorem mem_primes {qs : List Nat} (hp : ∀ p ∈ qs, p.Prime) {q : Nat
       (ih (fun p h => hp p (List.mem_cons_of_mem _ h))))
 
 private def pratt (m a : Nat) (ls : List Nat) (fs : List Factor := [])
-    (hp : ∀ q ∈ ls, q.Prime := by simp; norm_num)
+    (hp : ∀ q ∈ ls, q.Prime := by
+      simp
+      norm_num)
     (check : 1 < m ∧ m - 1 = (ls ++ fs.map Subtype.val).prod ∧
       powMod m a (m.log2 + 1) (m - 1) = 1 ∧
       (ls ++ fs.map Subtype.val).all (fun q => powMod m a (m.log2 + 1) ((m - 1) / q) != 1) = true := by decide +kernel) :
     Factor := by
-  refine ⟨m, ?_⟩; obtain ⟨hm, hprod, hpow, hall⟩ := check
+  refine ⟨m, ?_⟩
+  obtain ⟨hm, hprod, hpow, hall⟩ := check
   have test (e : Nat) (he : e ≤ m) : (a : ZMod m) ^ e = 1 ↔ powMod m a (m.log2 + 1) e = 1 := by
     rw [powMod_eq _ _ _ _ (lt_of_le_of_lt he Nat.lt_log2_self), ← Nat.cast_pow, ← Nat.cast_one (R := ZMod m),
       ZMod.natCast_eq_natCast_iff, Nat.ModEq, Nat.mod_eq_of_lt hm]
   apply lucas_primality m a ((test _ (by omega)).mpr hpow)
-  intro q hq hd; rw [hprod] at hd
+  intro q hq hd
+  rw [hprod] at hd
   have hps : ∀ p ∈ ls ++ fs.map Subtype.val, p.Prime := fun p h =>
-    (List.mem_append.mp h).elim (hp p) (fun h => let ⟨f, _, e⟩ := List.mem_map.mp h; e ▸ f.property)
+    (List.mem_append.mp h).elim (hp p) (fun h =>
+      let ⟨f, _, e⟩ := List.mem_map.mp h
+      e ▸ f.property)
   exact (test _ (Nat.le_trans (Nat.div_le_self _ _) (Nat.sub_le _ _))).not.mpr
     (bne_iff_ne.mp (List.all_eq_true.mp hall _ (mem_primes hps hq hd)))
 
-private def q13441 := pratt 13441 11 [2,2,2,2,2,2,2,3,5,7]
-private def q96557 := pratt 96557 2 [2,2,101,239]
-private def q20113 := pratt 20113 10 [2,2,2,2,3,419]
-private def q12067 := pratt 1206781 10 [2,2,3,5] [q20113]
-private def q72406 := pratt 7240687 3 [2,3] [q12067]
-private def q41201 := pratt 41201 3 [2,2,2,2,5,5,103]
-private def q10759 := pratt 107590001 3 [2,2,2,2,5,5,5,5,7,29,53]
-private def q25551 := pratt 255515944373312847190720520512484175977 3 [2,2,2,7,7,11,1627,2657,4423] [q41201,q96557,q72406,q10759]
-private def q24809 := pratt 24809 6 [2,2,2,7,443]
-private def q13331 := pratt 13331831 13 [2,5,971,1373]
-private def q17337 := pratt 173378833005251801 6 [2,2,2,5,5,2621] [q24809,q13331]
-private def q22149 := pratt 22149492674086928081353 5 [2,2,2,3,5323] [q17337]
-private def q13289 := pratt 132896956044521568488119 6 [2,3] [q22149]
+private def q13441 := pratt 13441 11 [2, 2, 2, 2, 2, 2, 2, 3, 5, 7]
+private def q96557 := pratt 96557 2 [2, 2, 101, 239]
+private def q20113 := pratt 20113 10 [2, 2, 2, 2, 3, 419]
+private def q12067 := pratt 1206781 10 [2, 2, 3, 5] [q20113]
+private def q72406 := pratt 7240687 3 [2, 3] [q12067]
+private def q41201 := pratt 41201 3 [2, 2, 2, 2, 5, 5, 103]
+private def q10759 := pratt 107590001 3 [2, 2, 2, 2, 5, 5, 5, 5, 7, 29, 53]
+private def q25551 := pratt 255515944373312847190720520512484175977 3 [2, 2, 2, 7, 7, 11, 1627, 2657, 4423] [q41201, q96557, q72406, q10759]
+private def q24809 := pratt 24809 6 [2, 2, 2, 7, 443]
+private def q13331 := pratt 13331831 13 [2, 5, 971, 1373]
+private def q17337 := pratt 173378833005251801 6 [2, 2, 2, 5, 5, 2621] [q24809, q13331]
+private def q22149 := pratt 22149492674086928081353 5 [2, 2, 2, 3, 5323] [q17337]
+private def q13289 := pratt 132896956044521568488119 6 [2, 3] [q22149]
 private def q20511 :=
-  pratt 205115282021455665897114700593932402728804164701536103180137503955397371 10 [2,3,5,29,29,31,7723] [q13289,q25551]
-theorem secpP_prime : Nat.Prime secpP := (pratt secpP 3 [2,3,7] [q13441,q20511]).property
+  pratt 205115282021455665897114700593932402728804164701536103180137503955397371 10 [2, 3, 5, 29, 29, 31, 7723] [q13289, q25551]
 
-private def q44706 := pratt 44706919 6 [2,3,797,9349]
-private def q12023 := pratt 120233 3 [2,2,2,7,19,113]
-private def q17472 := pratt 174723607534414371449 3 [2,2,2,17,59,4051] [q12023,q44706]
-private def q46816 := pratt 4681609 23 [2,2,2,3,97,2011]
-private def q16699 := pratt 16699 3 [2,3,11,11,23]
-private def q85831 := pratt 85831 3 [2,3,5,2861]
-private def q10736 := pratt 107361793816595537 3 [2,2,2,2] [q16699,q85831,q46816]
-private def q30587 := pratt 305873 3 [2,2,2,2,7,2731]
-private def q16277 := pratt 1627771 3 [2,3,5,29,1871]
-private def q29715 := pratt 297159362677 2 [2,2,3,3,11,461] [q16277]
-private def q28181 := pratt 28181 2 [2,2,5,1409]
-private def q54535 := pratt 545358713 5 [2,2,2,41,59] [q28181]
-private def q29047 := pratt 29047611873442575647497758179 2 [2,293] [q30587,q54535,q29715]
-private def q34194 := pratt 341948486974166000522343609283189 2 [2,2,3,3,3,109] [q29047]
-theorem secpN_prime : Nat.Prime secpN := (pratt secpN 7 [2,2,2,2,2,2,3,149,631] [q10736,q17472,q34194]).property
+theorem secpP_prime : Nat.Prime secpP := (pratt secpP 3 [2, 3, 7] [q13441, q20511]).property
+
+private def q44706 := pratt 44706919 6 [2, 3, 797, 9349]
+private def q12023 := pratt 120233 3 [2, 2, 2, 7, 19, 113]
+private def q17472 := pratt 174723607534414371449 3 [2, 2, 2, 17, 59, 4051] [q12023, q44706]
+private def q46816 := pratt 4681609 23 [2, 2, 2, 3, 97, 2011]
+private def q16699 := pratt 16699 3 [2, 3, 11, 11, 23]
+private def q85831 := pratt 85831 3 [2, 3, 5, 2861]
+private def q10736 := pratt 107361793816595537 3 [2, 2, 2, 2] [q16699, q85831, q46816]
+private def q30587 := pratt 305873 3 [2, 2, 2, 2, 7, 2731]
+private def q16277 := pratt 1627771 3 [2, 3, 5, 29, 1871]
+private def q29715 := pratt 297159362677 2 [2, 2, 3, 3, 11, 461] [q16277]
+private def q28181 := pratt 28181 2 [2, 2, 5, 1409]
+private def q54535 := pratt 545358713 5 [2, 2, 2, 41, 59] [q28181]
+private def q29047 := pratt 29047611873442575647497758179 2 [2, 293] [q30587, q54535, q29715]
+private def q34194 := pratt 341948486974166000522343609283189 2 [2, 2, 3, 3, 3, 109] [q29047]
+theorem secpN_prime : Nat.Prime secpN := (pratt secpN 7 [2, 2, 2, 2, 2, 2, 3, 149, 631] [q10736, q17472, q34194]).property
 
 /-! ### Field laws on canonical representatives -/
 
@@ -98,7 +107,9 @@ private theorem inv_mul_cancel {m : Nat} (hm : m.Prime) (hb : m < 2^256)
   have he : (x : ZMod m) ^ (m - 1) = 1 :=
     ZMod.pow_card_sub_one_eq_one fun h => hx (Nat.mod_eq_zero_of_dvd ((ZMod.natCast_eq_zero_iff x m).mp h))
   rw [← Nat.cast_pow, ← Nat.cast_one (R := ZMod m), ZMod.natCast_eq_natCast_iff, Nat.ModEq, Nat.mod_eq_of_lt hm.one_lt] at he
-  rw [powMod_eq _ _ _ _ (by omega), Nat.mul_mod_mod, ← pow_succ', show m - 2 + 1 = m - 1 by have := hm.two_le; omega, he]
+  rw [powMod_eq _ _ _ _ (by omega), Nat.mul_mod_mod, ← pow_succ', show m - 2 + 1 = m - 1 by
+    have := hm.two_le
+    omega, he]
 
 theorem feInv_mul_cancel (x : Nat) (hx : x % secpP ≠ 0) : x * feInv x % secpP = 1 := inv_mul_cancel secpP_prime (by decide) _ hx
 theorem scInv_mul_cancel (k : Nat) (hk : k % secpN ≠ 0) : k * scInv k % secpN = 1 := inv_mul_cancel secpN_prime (by decide) _ hk
@@ -109,7 +120,8 @@ theorem secpLambda_cube : secpLambda ^ 3 % secpN = 1 ∧ secpLambda % secpN ≠ 
 
 theorem feSqrt_eq_some_iff (x r : Nat) :
     feSqrt x = some r ↔ r < secpP ∧ (r * r) % secpP = x % secpP ∧ r = (x % secpP) ^ ((secpP + 1) / 4) % secpP := by
-  unfold feSqrt feSqr feNorm; rw [powMod_eq _ _ _ _ (by decide), ← Nat.pow_mod]
+  unfold feSqrt feSqr feNorm
+  rw [powMod_eq _ _ _ _ (by decide), ← Nat.pow_mod]
   simp only [beq_iff_eq, ite_eq_iff, Option.some.injEq, reduceCtorEq, and_false, or_false]
   exact ⟨fun ⟨h, e⟩ => e ▸ ⟨Nat.mod_lt _ secpP_prime.pos, h, rfl⟩, fun ⟨_, h, e⟩ => ⟨e ▸ h, e.symm⟩⟩
 
@@ -150,18 +162,21 @@ def limbsVal (x : Array Std.U32 8#usize) : Nat := low x 8
 
 theorem index_digit (x : Array Std.U32 n) (i : Std.Usize) (hi : i.val < n.val) :
     Array.index_usize x i = ok (digit x i.val) := by
-  have hx : i.val < x.val.length := by rw [x.property]; exact hi
+  have hx : i.val < x.val.length := Nat.lt_of_lt_of_eq hi x.property.symm
   rw [array_index_eq _ _ hi, digit, List.getElem?_eq_getElem hx]
   rfl
 
 private theorem digit_set (x : Array Std.U32 n) (i : Std.Usize) (v : Std.U32) (k : Nat) (hi : i.val < n.val) :
     digit (x.set i v) k = if i.val = k then v else digit x k := by
-  simp only [digit, Aeneas.Std.Array.set, List.getElem?_set, x.property, if_pos hi]; split <;> rfl
+  simp only [digit, Aeneas.Std.Array.set, List.getElem?_set, x.property, if_pos hi]
+  split <;> rfl
 
 private theorem low_set (x : Array Std.U32 n) (i : Std.Usize) (v : Std.U32) (hi : i.val < n.val) :
     low (x.set i v) (i.val + 1) = low x i.val + base^i.val * v.val := by
   have keep (k : Nat) (hk : k ≤ i.val) : low (x.set i v) k = low x k := by
-    induction k with | zero => rfl | succ k ih => rw [low, low, ih (by omega), digit_set _ _ _ _ hi, if_neg (by omega)]
+    induction k with
+    | zero => rfl
+    | succ k ih => rw [low, low, ih (by omega), digit_set _ _ _ _ hi, if_neg (by omega)]
   rw [low, keep _ le_rfl, digit_set _ _ _ _ hi, if_pos rfl]
 
 theorem low_lt (x : Array Std.U32 n) (k : Nat) : low x k < base^k := by
@@ -188,7 +203,9 @@ theorem zero_val : limbsVal ZERO = 0 := by decide +kernel
 theorem one_val : limbsVal ONE = 1 := by decide +kernel
 
 private theorem next (i : Std.Usize) (h : i.val < 16) : ∃ j, i + 1#usize = ok j ∧ j.val = i.val + 1 :=
-  usize_add_ok (x := i) (y := 1#usize) (usize_small_le_max (by change i.val + 1 ≤ _; omega))
+  usize_add_ok (x := i) (y := 1#usize) (usize_small_le_max (by
+    change i.val + 1 ≤ _
+    omega))
 
 theorem widen_val (x : Std.U32) : (UScalar.cast .U64 x).val = x.val := U32.cast_U64_val_eq x
 
@@ -204,19 +221,25 @@ theorem shr_val (x : Std.U64) (s : Nat) :
 private theorem split64 (x : Std.U64) :
     (UScalar.cast .U32 x).val + base * (UScalar.cast .U32 (⟨x.bv.ushiftRight 32⟩ : Std.U64)).val = x.val := by
   have h : x.val < 2^64 := x.hBounds
-  rw [narrow_val, shr_val, Nat.mod_eq_of_lt (show x.val / 2^32 < base by unfold base; omega)]
+  rw [narrow_val, shr_val, Nat.mod_eq_of_lt (show x.val / 2^32 < base by
+    unfold base
+    omega)]
   exact Nat.mod_add_div _ _
 
 private theorem plus64_u32 (x : Std.U64) (y : Std.U32) (h : x.val + y.val < 2^64) :
     ∃ z, x + UScalar.cast .U64 y = ok z ∧ z.val = x.val + y.val := by
   rw [← widen_val y] at h ⊢
-  exact WP.spec_imp_exists (by step as ⟨z, hz⟩; exact hz)
+  exact WP.spec_imp_exists (by
+    step as ⟨z, hz⟩
+    exact hz)
 
 private theorem add_u32_u64 (a b : Std.U32) :
     ∃ z, UScalar.cast .U64 a + UScalar.cast .U64 b = ok z ∧ z.val = a.val + b.val := by
   have ha : a.val < 2^32 := a.hBounds
   have hb : b.val < 2^32 := b.hBounds
-  simpa only [widen_val] using plus64_u32 (UScalar.cast .U64 a) b (by rw [widen_val]; omega)
+  simpa only [widen_val] using plus64_u32 (UScalar.cast .U64 a) b (by
+    rw [widen_val]
+    omega)
 
 private theorem eq8_of_not_lt {i : Std.Usize} (hle : i.val ≤ 8) (h : ¬i < 8#usize) : i.val = 8 :=
   Nat.le_antisymm hle (Nat.le_of_not_lt h)
@@ -252,15 +275,19 @@ theorem pick_refines (bit : Std.U32) (x y : U) (hb : bit.val ≤ 1) :
         refine ⟨fun k hk => ?_, by omega⟩
         rw [digit_set _ _ _ _ hi]
         split
-        · subst k; exact sel _
+        · subst k
+          exact sel _
         · exact ih k (by omega)
       · rename_i hi
         change ¬i.val < 8 at hi
         rw [WP.spec_ok]
         refine Subtype.ext (List.ext_getElem (out.property.trans z.property.symm) fun k h₁ h₂ => ?_)
-        have hk : k < 8 := by rw [out.property] at h₁; exact h₁
+        have hk : k < 8 := by
+          rw [out.property] at h₁
+          exact h₁
         simpa only [digit, List.getElem?_eq_getElem h₁, List.getElem?_eq_getElem h₂, Option.getD_some] using ih k (by omega)
-    · intro k hk; exact (Nat.not_lt_zero _ hk).elim)
+    · intro k hk
+      exact (Nat.not_lt_zero _ hk).elim)
   exact h
 
 theorem equal_refines (x y : U) : equal x y = ok (limbsVal x == limbsVal y) := by
@@ -268,10 +295,14 @@ theorem equal_refines (x y : U) : equal x y = ok (limbsVal x == limbsVal y) := b
     change (d.bv ||| (a.bv ^^^ b.bv) : BitVec 32) = 0#32 ↔ _
     rw [BitVec.or_eq_zero_iff, BitVec.xor_eq_zero_iff]
     exact and_congr_right fun _ => ⟨congrArg BitVec.toNat, BitVec.eq_of_toNat_eq⟩
-  have step (k : Nat) : low x (k+1) = low y (k+1) ↔ low x k = low y k ∧ (digit x k).val = (digit y k).val :=
-    ⟨fun h => by rw [← low_mod x (Nat.le_succ k), ← low_mod y (Nat.le_succ k),
-      digit_val x (Nat.lt_succ_self k), digit_val y (Nat.lt_succ_self k), h]; exact ⟨rfl, rfl⟩,
-     fun ⟨a, b⟩ => by rw [low, low, a, b]⟩
+  have step (k : Nat) : low x (k+1) = low y (k+1) ↔ low x k = low y k ∧ (digit x k).val = (digit y k).val := by
+    constructor
+    · intro h
+      rw [← low_mod x (Nat.le_succ k), ← low_mod y (Nat.le_succ k),
+        digit_val x (Nat.lt_succ_self k), digit_val y (Nat.lt_succ_self k), h]
+      exact ⟨rfl, rfl⟩
+    · rintro ⟨a, b⟩
+      rw [low, low, a, b]
   obtain ⟨d, hd, he⟩ := WP.spec_imp_exists
     (show equal_loop x y 0#u32 0#usize ⦃ fun d => d.bv = 0#32 ↔ limbsVal x = limbsVal y ⦄ by
       unfold equal_loop
@@ -290,7 +321,9 @@ theorem equal_refines (x y : U) : equal x y = ok (limbsVal x == limbsVal y) := b
       · exact ⟨by decide, iff_of_true rfl rfl⟩)
   rw [equal, hd, bind_tc_ok]
   congr 1
-  exact Bool.eq_iff_iff.mpr (by rw [decide_eq_true_eq, beq_iff_eq, ← he, UScalar.eq_equiv_bv_eq]; rfl)
+  exact Bool.eq_iff_iff.mpr (by
+    rw [decide_eq_true_eq, beq_iff_eq, ← he, UScalar.eq_equiv_bv_eq]
+    rfl)
 
 theorem add_refines (x y : U) :
     ∃ z t, add x y = ok (z, t) ∧ limbsVal z + radix * t.val = limbsVal x + limbsVal y := by
@@ -316,7 +349,8 @@ theorem add_refines (x y : U) :
             array_update_eq z i _ hi, u64_shr_ok v 32#u32 (by decide), hj, WP.spec_ok, hjv]
           refine ⟨⟨by omega, ?_⟩, by omega⟩
           rw [low_set _ _ _ hi, low, low, pow_succ, Nat.add_assoc, Nat.mul_assoc, ← Nat.mul_add,
-            show (32#u32).val = 32 by rfl, split64, vv, Nat.add_comm _ t.val, Nat.mul_add, ← Nat.add_assoc, ih]; ring
+            show (32#u32).val = 32 by rfl, split64, vv, Nat.add_comm _ t.val, Nat.mul_add, ← Nat.add_assoc, ih]
+          ring
         · exact (WP.spec_ok _).mpr (by rwa [eq8_of_not_lt hle ‹_›] at ih)
       · exact ⟨by decide, rfl⟩)
   exact ⟨z, t, h, e⟩
@@ -330,8 +364,10 @@ private theorem borrow64 (a b t : Std.U32) (ht : t.val ≤ 1) (s : Std.U64) (hs 
   have hb : b.val < 2^32 := b.hBounds
   dsimp only
   rw [shr_val, narrow_val, show (⟨(UScalar.cast .U64 a).bv - s.bv⟩ : Std.U64).val = (2^64 - s.val + a.val) % 2^64 by
-    rw [← widen_val a]; exact BitVec.toNat_sub _ _]
-  unfold base; omega
+    rw [← widen_val a]
+    exact BitVec.toNat_sub _ _]
+  unfold base
+  omega
 
 private theorem sub_loop_refines (x y : U) :
     ∃ z t, sub_loop x y ZERO 0#u32 0#usize = ok (z, t) ∧ t.val ≤ 1 ∧
@@ -353,7 +389,8 @@ private theorem sub_loop_refines (x y : U) :
           simp only [index_digit x i hi, index_digit y i hi, lift, bind_tc_ok, hs, u64_wrap_sub,
             array_update_eq z i _ hi, u64_shr_ok _ 63#u32 (by decide), hj, WP.spec_ok, hjv, show (63#u32).val = 63 by rfl]
           refine ⟨⟨by omega, hc, ?_⟩, by omega⟩
-          rw [low_set _ _ _ hi, low, low, pow_succ]; linear_combination ih + base^i.val * he
+          rw [low_set _ _ _ hi, low, low, pow_succ]
+          linear_combination ih + base^i.val * he
         · rw [eq8_of_not_lt hle ‹_›] at ih
           exact (WP.spec_ok _).mpr ⟨ht, ih⟩
       · exact ⟨by decide, by decide, rfl⟩)
@@ -387,22 +424,28 @@ private theorem seed_spec (x : U) :
       obtain ⟨j, hj, hjv⟩ := next i h16
       simp only [index_digit x i hi, bind_tc_ok, array_update_eq t i _ h16, hj, WP.spec_ok, hjv]
       refine ⟨⟨by omega, by rw [low_set _ _ _ h16, ih, low], fun l hl hb => ?_⟩, by omega⟩
-      rw [digit_set _ _ _ _ h16, if_neg (by omega)]; exact ht _ (by omega) hb
+      rw [digit_set _ _ _ _ h16, if_neg (by omega)]
+      exact ht _ (by omega) hb
     · rw [eq8_of_not_lt hle ‹_›] at ih ht
       exact (WP.spec_ok _).mpr ⟨ih, ht⟩
   · refine ⟨by decide, rfl, fun k _ h => ?_⟩
     change (List.replicate 16 (0#u32 : Std.U32))[k]?.getD 0#u32 = _
-    rw [List.getElem?_replicate, if_pos h]; rfl
+    rw [List.getElem?_replicate, if_pos h]
+    rfl
 
 private theorem column (a b d c : Std.U32) :
     ∃ p s v : Std.U64, (UScalar.cast .U64 a) * (UScalar.cast .U64 b) = ok p ∧
       p + UScalar.cast .U64 d = ok s ∧ s + UScalar.cast .U64 c = ok v ∧
       v.val = a.val * b.val + d.val + c.val := by
-  have ha : a.val < 2^32 := a.hBounds; have hb : b.val < 2^32 := b.hBounds
-  have hd : d.val < 2^32 := d.hBounds; have hc : c.val < 2^32 := c.hBounds
+  have ha : a.val < 2^32 := a.hBounds
+  have hb : b.val < 2^32 := b.hBounds
+  have hd : d.val < 2^32 := d.hBounds
+  have hc : c.val < 2^32 := c.hBounds
   have hp : a.val * b.val ≤ (2^32 - 1) * (2^32 - 1) := Nat.mul_le_mul (by omega) (by omega)
   obtain ⟨p, he, hv⟩ := WP.spec_imp_exists (UScalar.mul_spec (x := UScalar.cast .U64 a) (y := UScalar.cast .U64 b)
-    (by rw [widen_val, widen_val, show UScalar.max .U64 = 2^64 - 1 by simp [U64.max, U64.numBits]]; omega))
+    (by
+      rw [widen_val, widen_val, show UScalar.max .U64 = 2^64 - 1 by simp [U64.max, U64.numBits]]
+      omega))
   rw [widen_val, widen_val] at hv
   obtain ⟨s, hs, sv⟩ := plus64_u32 p d (by omega)
   rw [hv] at sv
@@ -423,17 +466,23 @@ private theorem row_spec (a b : U) (t : Wide) (i : Std.Usize) (hi : i.val < 8) :
     unfold mac_loop1_loop0.body
     dsimp only at hle ih ht ⊢
     split
-    · rename_i hj; have h : j.val < 8 := hj
+    · rename_i hj
+      have h : j.val < 8 := hj
       obtain ⟨k, hk, kv⟩ := usize_add_ok (x := i) (y := j) (usize_small_le_max (by omega))
-      have hklt : k.val < (16#usize).val := by change k.val < 16; omega
+      have hklt : k.val < (16#usize).val := by
+        change k.val < 16
+        omega
       obtain ⟨p, s, v, hp, hs, hv, vv⟩ := column (digit a j.val) (digit b i.val) (digit z k.val) c
       obtain ⟨l, hl, lv⟩ := next j (by omega)
       simp only [index_digit a j hj, index_digit b i hi, lift, bind_tc_ok, hp, hk,
         index_digit z k hklt, hs, hv, array_update_eq z k _ hklt, u64_shr_ok v 32#u32 (by decide),
         hl, WP.spec_ok, lv, show (32#u32).val = 32 by rfl]
-      refine ⟨⟨by omega, ?_, fun r hr => by rw [digit_set _ _ _ _ hklt, if_neg (by omega)]; exact ht _ (by omega)⟩, by omega⟩
+      refine ⟨⟨by omega, ?_, fun r hr => by
+        rw [digit_set _ _ _ _ hklt, if_neg (by omega)]
+        exact ht _ (by omega)⟩, by omega⟩
       rw [← Nat.add_assoc, ← kv, low_set _ _ _ hklt, low, low, pow_succ, Nat.add_assoc, Nat.mul_assoc,
-        ← Nat.mul_add, split64, vv, ht _ (by omega), kv, Nat.add_comm _ c.val, Nat.mul_add, ← Nat.add_assoc, ih, pow_add]; ring
+        ← Nat.mul_add, split64, vv, ht _ (by omega), kv, Nat.add_comm _ c.val, Nat.mul_add, ← Nat.add_assoc, ih, pow_add]
+      ring
     · rw [eq8_of_not_lt hle ‹_›] at ih ht
       exact (WP.spec_ok _).mpr ⟨ih, ht⟩
   · simp [low]
@@ -441,29 +490,37 @@ private theorem row_spec (a b : U) (t : Wide) (i : Std.Usize) (hi : i.val < 8) :
 theorem mac_refines (seed a b : U) (rows : Std.Usize) (hr : rows.val ≤ 8) :
     ∃ t, mac seed a b rows = ok t ∧ low t 16 = limbsVal seed + limbsVal a * low b rows.val := by
   apply WP.spec_imp_exists
-  unfold mac; dsimp only
+  unfold mac
+  dsimp only
   obtain ⟨u, hu, he, ht⟩ := WP.spec_imp_exists (seed_spec seed)
   rw [hu, bind_tc_ok]
   unfold mac_loop1
   apply loop.spec_decr_nat (measure := fun (_, i) => 8 - i.val)
     (inv := fun (t, i) => i.val ≤ rows.val ∧ low t (i.val+8) = limbsVal seed + limbsVal a * low b i.val ∧ Tail t (i.val+8))
-  · rintro ⟨t, i⟩ ⟨hle, ih, tail⟩; dsimp only at hle ih tail ⊢
+  · rintro ⟨t, i⟩ ⟨hle, ih, tail⟩
+    dsimp only at hle ih tail ⊢
     unfold mac_loop1.body
     by_cases hl : i < rows
     · have h : i.val < 8 := Nat.lt_of_lt_of_le hl hr
       rw [if_pos (show i < 8#usize from h), if_pos hl]
       change i.val < rows.val at hl
       obtain ⟨⟨z, c⟩, hz, hcol, hkeep⟩ := WP.spec_imp_exists (row_spec a b t i h)
-      obtain ⟨k, hk, kv⟩ := usize_add_ok (x := i) (y := 8#usize) (usize_small_le_max (by change i.val + 8 ≤ _; omega))
+      obtain ⟨k, hk, kv⟩ := usize_add_ok (x := i) (y := 8#usize) (usize_small_le_max (by
+        change i.val + 8 ≤ _
+        omega))
       change k.val = i.val + 8 at kv
-      have hklt : k.val < (16#usize).val := by change k.val < 16; omega
+      have hklt : k.val < (16#usize).val := by
+        change k.val < 16
+        omega
       obtain ⟨j, hj, jv⟩ := next i (by omega)
       simp only [hz, bind_tc_ok, hk, array_update_eq _ k _ hklt, hj]
-      apply (WP.spec_ok (ControlFlow.cont (z.set k c, j))).mpr; simp only [jv]
+      apply (WP.spec_ok (ControlFlow.cont (z.set k c, j))).mpr
+      simp only [jv]
       refine ⟨⟨by omega, ?_, fun l hl hb => by
         rw [digit_set _ _ _ _ hklt, if_neg (by omega), hkeep _ (by omega)]
         exact tail _ (by omega) hb⟩, by omega⟩
-      rw [show i.val + 1 + 8 = k.val + 1 by omega, low_set _ _ _ hklt, kv, hcol, ih, low]; ring
+      rw [show i.val + 1 + 8 = k.val + 1 by omega, low_set _ _ _ hklt, kv, hcol, ih, low]
+      ring
     · have done : i.val = rows.val := Nat.le_antisymm hle (Nat.le_of_not_lt hl)
       rw [if_neg hl, ite_self, WP.spec_ok, ← done, ← ih]
       exact tail.low_eq (by omega)
@@ -484,15 +541,23 @@ theorem scalarMod : Modulus secpN CN 5#usize := by constructor <;> decide +kerne
 
 theorem sub_refines (x y m : U) (hx : limbsVal x < limbsVal m) (hy : limbsVal y < limbsVal m) :
     ∃ z, sub x y m = ok z ∧ limbsVal z = (limbsVal x + limbsVal m - limbsVal y) % limbsVal m := by
-  obtain ⟨a, t, hs, ht, ha⟩ := sub_loop_refines x y; obtain ⟨b, d, hb, he⟩ := add_refines a m
-  unfold sub; rw [hs, bind_tc_ok]
-  change ∃ z, (do let (u, _) ← add a m; pick t u a) = ok z ∧ _
-  rw [hb, bind_tc_ok]; refine ⟨_, pick_refines t b a ht, ?_⟩
-  have := bound a; have := bound b
-  have := bound m; unfold radix base at *
+  obtain ⟨a, t, hs, ht, ha⟩ := sub_loop_refines x y
+  obtain ⟨b, d, hb, he⟩ := add_refines a m
+  unfold sub
+  rw [hs, bind_tc_ok]
+  change ∃ z, (do
+    let (u, _) ← add a m
+    pick t u a) = ok z ∧ _
+  rw [hb, bind_tc_ok]
+  refine ⟨_, pick_refines t b a ht, ?_⟩
+  have := bound a
+  have := bound b
+  have := bound m
+  unfold radix base at *
   split
   · rw [show limbsVal x + limbsVal m - limbsVal y = limbsVal a + limbsVal m by omega, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
-  · rw [Nat.mod_eq_of_lt (by omega)]; omega
+  · rw [Nat.mod_eq_of_lt (by omega)]
+    omega
 
 private theorem or_small (a b : Std.U32) (h : a.val + b.val ≤ 1) : (a ||| b).val = a.val + b.val := by
   have hab : a = 0#u32 ∨ b = 0#u32 :=
@@ -504,16 +569,21 @@ variable {m : Nat} {c : U} {rows : Std.Usize}
 
 theorem reduce_refines (M : Modulus m c rows) (x : U) (t : Std.U32) (h : limbsVal x + radix * t.val < 2*m) :
     ∃ z, reduce x t c = ok z ∧ limbsVal z = (limbsVal x + radix * t.val) % m := by
-  obtain ⟨a, b, ha, he⟩ := add_refines x c; have hc := M.complement
-  have := bound a; have := bound x
+  obtain ⟨a, b, ha, he⟩ := add_refines x c
+  have hc := M.complement
+  have := bound a
+  have := bound x
   unfold radix base at *
   have ht : t.val + b.val ≤ 1 := by omega
   have hv := or_small t b ht
-  unfold reduce; simp only [ha, bind_tc_ok, lift]
+  unfold reduce
+  simp only [ha, bind_tc_ok, lift]
   refine ⟨_, pick_refines (t ||| b) a x (hv.trans_le ht), ?_⟩
   split
-  · rw [Nat.mod_eq_of_lt (by omega)]; omega
-  · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]; omega
+  · rw [Nat.mod_eq_of_lt (by omega)]
+    omega
+  · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
+    omega
 
 theorem normalize (M : Modulus m c rows) (x : U) : ∃ z, reduce x 0#u32 c = ok z ∧ limbsVal z = limbsVal x % m := by
   have h : limbsVal x < 2*m := lt_trans (bound x) (lt_of_le_of_lt (Nat.le_add_right _ _) M.finalBound)
@@ -521,8 +591,10 @@ theorem normalize (M : Modulus m c rows) (x : U) : ∃ z, reduce x 0#u32 c = ok 
 
 theorem add_mod_refines (M : Modulus m c rows) (x y : U) :
     ∃ z, add_mod x y c = ok z ∧ limbsVal z = (limbsVal x + limbsVal y) % m := by
-  obtain ⟨a, ha, ea⟩ := normalize M x; obtain ⟨b, hb, eb⟩ := normalize M y
-  obtain ⟨z, t, hz, ez⟩ := add_refines a b; rw [ea, eb] at ez
+  obtain ⟨a, ha, ea⟩ := normalize M x
+  obtain ⟨b, hb, eb⟩ := normalize M y
+  obtain ⟨z, t, hz, ez⟩ := add_refines a b
+  rw [ea, eb] at ez
   have hm : 0 < m := Nat.lt_trans Nat.zero_lt_one M.large
   have hlt : limbsVal z + radix * t.val < 2 * m := by
     rw [ez, two_mul]
@@ -531,25 +603,32 @@ theorem add_mod_refines (M : Modulus m c rows) (x y : U) :
 
 private theorem halves (t : Wide) :
     ∃ a b, lo t = ok a ∧ hi t = ok b ∧ low t 16 = limbsVal a + radix * limbsVal b := by
-  unfold lo hi; simp (disch := decide) only [index_digit, bind_tc_ok]
+  unfold lo hi
+  simp (disch := decide) only [index_digit, bind_tc_ok]
   refine ⟨_, _, rfl, rfl, ?_⟩
-  simp [limbsVal, low, radix, base, digit, Array.make]; ring
+  simp [limbsVal, low, radix, base, digit, Array.make]
+  ring
 
 private theorem fold_congr (M : Modulus m c rows) (l h : Nat) : l + h * limbsVal c ≡ l + radix * h [MOD m] := by
   have hc : limbsVal c ≡ radix [MOD m] := by rw [M.complement, Nat.ModEq, Nat.add_mod_left]
-  rw [Nat.mul_comm h]; exact (Nat.ModEq.refl _).add (hc.mul (Nat.ModEq.refl _))
+  rw [Nat.mul_comm h]
+  exact (Nat.ModEq.refl _).add (hc.mul (Nat.ModEq.refl _))
 
 private theorem fold_spec (M : Modulus m c rows) (t : Wide) :
     ∃ a b u, lo t = ok a ∧ hi t = ok b ∧ mac a b c rows = ok u ∧
       low t 16 = limbsVal a + radix * limbsVal b ∧ low u 16 = limbsVal a + limbsVal b * limbsVal c ∧
       low u 16 ≡ low t 16 [MOD m] := by
   obtain ⟨a, b, ha, hb, ht⟩ := halves t
-  obtain ⟨u, hu, eu⟩ := mac_refines a b c rows M.rowBound; rw [M.fits] at eu
-  exact ⟨a, b, u, ha, hb, hu, ht, eu, by rw [eu, ht]; exact fold_congr M _ _⟩
+  obtain ⟨u, hu, eu⟩ := mac_refines a b c rows M.rowBound
+  rw [M.fits] at eu
+  exact ⟨a, b, u, ha, hb, hu, ht, eu, by
+    rw [eu, ht]
+    exact fold_congr M _ _⟩
 
 theorem mul_wide_refines (x y : U) : ∃ t, mul_wide x y = ok t ∧ low t 16 = limbsVal x * limbsVal y := by
   obtain ⟨t, h, e⟩ := mac_refines ZERO x y 8#usize (by decide)
-  rw [zero_val, Nat.zero_add] at e; exact ⟨t, h, e⟩
+  rw [zero_val, Nat.zero_add] at e
+  exact ⟨t, h, e⟩
 
 theorem mul_mod_refines (M : Modulus m c rows) (x y : U) :
     ∃ z, mul_mod x y c rows = ok z ∧ limbsVal z = limbsVal x * limbsVal y % m := by
@@ -558,74 +637,103 @@ theorem mul_mod_refines (M : Modulus m c rows) (x y : U) :
   obtain ⟨d, e, v, hd, he, hv, su, ev, cv⟩ := fold_spec M u
   obtain ⟨f, g, hf, hg, sv⟩ := halves v
   have h₁ : limbsVal e ≤ limbsVal c := by
-    have := bound a; have := Nat.mul_le_mul_right (limbsVal c) (Nat.le_of_lt (bound b))
-    unfold radix base at *; omega
+    have := bound a
+    have := Nat.mul_le_mul_right (limbsVal c) (Nat.le_of_lt (bound b))
+    unfold radix base at *
+    omega
   have h₂ : limbsVal g ≤ 2 := by
-    have := bound d; have := le_trans (Nat.mul_le_mul_right _ h₁) (Nat.le_of_lt M.squareBound)
-    unfold radix base at *; omega
+    have := bound d
+    have := le_trans (Nat.mul_le_mul_right _ h₁) (Nat.le_of_lt M.squareBound)
+    unfold radix base at *
+    omega
   obtain ⟨w, hw, ew⟩ := mac_refines f c g 1#usize (by decide)
   have hg1 : low g (1#usize).val = limbsVal g := by
-    rw [← low_mod g (show (1#usize).val ≤ 8 by decide)]; exact Nat.mod_eq_of_lt (lt_of_le_of_lt h₂ (by decide))
+    rw [← low_mod g (show (1#usize).val ≤ 8 by decide)]
+    exact Nat.mod_eq_of_lt (lt_of_le_of_lt h₂ (by decide))
   rw [hg1, Nat.mul_comm (limbsVal c)] at ew
-  have cw : low w 16 ≡ low v 16 [MOD m] := by rw [ew, sv]; exact fold_congr M _ _
-  have h₃ : low w 16 < 2*m := by rw [ew]; exact lt_of_le_of_lt (Nat.add_le_add (bound f).le (Nat.mul_le_mul_right _ h₂)) M.finalBound
+  have cw : low w 16 ≡ low v 16 [MOD m] := by
+    rw [ew, sv]
+    exact fold_congr M _ _
+  have h₃ : low w 16 < 2*m := by
+    rw [ew]
+    exact lt_of_le_of_lt (Nat.add_le_add (bound f).le (Nat.mul_le_mul_right _ h₂)) M.finalBound
   obtain ⟨l, h, hl, _, sw⟩ := halves w
   have hh : (digit w 8).val = limbsVal h := by
     rw [digit_val w (show 8 < 16 by decide), sw, Nat.add_mul_div_left _ _ (Nat.pow_pos (by decide)),
       Nat.div_eq_of_lt (bound l), Nat.zero_add]
     apply Nat.mod_eq_of_lt
-    have := M.complement; unfold radix base at *
+    have := M.complement
+    unfold radix base at *
     omega
   rw [← hh] at sw
   obtain ⟨z, hz, ez⟩ := reduce_refines M l (digit w 8) (sw ▸ h₃)
   rw [← sw, show low w 16 % m = low t 16 % m from cw.trans (cv.trans cu), et] at ez
-  refine ⟨z, ?_, ez⟩; unfold mul_mod
-  simp only [ht, ha, hb, hu, hd, he, hv, hf, hg, hw, hl, index_digit w 8#usize (by decide), bind_tc_ok]; exact hz
+  refine ⟨z, ?_, ez⟩
+  unfold mul_mod
+  simp only [ht, ha, hb, hu, hd, he, hv, hf, hg, hw, hl, index_digit w 8#usize (by decide), bind_tc_ok]
+  exact hz
 
 /-! ### Fixed-work exponentiation -/
 
 theorem and_one (x : Std.U32) : (x &&& 1#u32).val = x.val % 2 := by
   change (x.bv &&& 1#32).toNat = _
-  rw [BitVec.toNat_and]; exact Nat.and_two_pow_sub_one_eq_mod _ 1
+  rw [BitVec.toNat_and]
+  exact Nat.and_two_pow_sub_one_eq_mod _ 1
 
 private theorem exponent_bit (e : U) (i : Nat) (hi : i < 256) :
     let x : Std.U32 := ⟨(digit e (i / 32)).bv.ushiftRight (i % 32)⟩
     (x &&& 1#u32).val = limbsVal e / 2^i % 2 := by
-  dsimp only; rw [and_one]
+  dsimp only
+  rw [and_one]
   change ((digit e (i / 32)).bv >>> (i % 32)).toNat % 2 = _
-  rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]; change (digit e (i / 32)).val / 2^(i%32) % 2 = _
+  rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
+  change (digit e (i / 32)).val / 2^(i%32) % 2 = _
   rw [digit_val e (show i / 32 < 8 by omega), ← Nat.mod_mul_right_div_self,
-    Nat.mod_mod_of_dvd _ (show 2^(i%32)*2 ∣ base by rw [← pow_succ]; exact pow_dvd_pow 2 (by omega)),
+    Nat.mod_mod_of_dvd _ (show 2^(i%32)*2 ∣ base by
+      rw [← pow_succ]
+      exact pow_dvd_pow 2 (by omega)),
     Nat.mod_mul_right_div_self, Nat.div_div_eq_div_mul]
   unfold base
-  rw [← pow_mul, ← pow_add, Nat.div_add_mod]; rfl
+  rw [← pow_mul, ← pow_add, Nat.div_add_mod]
+  rfl
 
 theorem pow_mod_refines (M : Modulus m c rows) (x e : U) :
     ∃ z, pow_mod x e c rows = ok z ∧ limbsVal z = powMod m (limbsVal x) 256 (limbsVal e) := by
   rw [powMod_eq _ _ _ _ (bound e)]
-  apply WP.spec_imp_exists; unfold pow_mod pow_mod_loop
+  apply WP.spec_imp_exists
+  unfold pow_mod pow_mod_loop
   apply loop.spec_decr_nat (measure := fun (_, i) => i.val)
     (inv := fun (r, i) => i.val ≤ 256 ∧ limbsVal r = limbsVal x ^ (limbsVal e / 2^i.val) % m)
   · rintro ⟨r, i⟩ ⟨hle, ih⟩
     unfold pow_mod_loop.body
-    dsimp only at hle ih ⊢; split
-    · rename_i h; have hi : 0 < i.val := h
+    dsimp only at hle ih ⊢
+    split
+    · rename_i h
+      have hi : 0 < i.val := h
       obtain ⟨j, hj, jv, _⟩ := WP.spec_imp_exists (UScalar.sub_bv_spec (x := i) (y := 1#usize) hi)
       change j.val = i.val - 1 at jv
-      obtain ⟨s, hs, es⟩ := mul_mod_refines M r r; obtain ⟨p, hp, ep⟩ := mul_mod_refines M s x
+      obtain ⟨s, hs, es⟩ := mul_mod_refines M r r
+      obtain ⟨p, hp, ep⟩ := mul_mod_refines M s x
       obtain ⟨q, hq, qv⟩ := UScalar.div_spec j (y := 32#usize) (by decide)
       obtain ⟨k, hk, kv⟩ := WP.spec_imp_exists (UScalar.rem_spec j (y := 32#usize) (by decide))
-      change q.val = j.val / 32 at qv; change k.val = j.val % 32 at kv
-      have hq8 : q.val < (8#usize).val := by change q.val < 8; omega
+      change q.val = j.val / 32 at qv
+      change k.val = j.val % 32 at kv
+      have hq8 : q.val < (8#usize).val := by
+        change q.val < 8
+        omega
       have hsh (v : Std.U32) : v >>> k = ok ⟨v.bv.ushiftRight k.val⟩ := by
-        show UScalar.shiftRight_UScalar _ k = _; unfold UScalar.shiftRight_UScalar UScalar.shiftRight
+        show UScalar.shiftRight_UScalar _ k = _
+        unfold UScalar.shiftRight_UScalar UScalar.shiftRight
         simp [UScalarTy.numBits, show k.val < 32 by omega]
       simp only [hj, hs, hp, hq, hk, index_digit e q hq8, hsh, lift, bind_tc_ok, qv, kv]
-      have bit := exponent_bit e j.val (by omega); dsimp only at bit
-      rw [pick_refines _ p s (bit.trans_le (by omega)), bind_tc_ok, WP.spec_ok]; dsimp only
+      have bit := exponent_bit e j.val (by omega)
+      dsimp only at bit
+      rw [pick_refines _ p s (bit.trans_le (by omega)), bind_tc_ok, WP.spec_ok]
+      dsimp only
       refine ⟨⟨by omega, ?_⟩, by omega⟩
       rw [show i.val = j.val + 1 by omega, pow_succ, ← Nat.div_div_eq_div_mul] at ih
-      rw [bit, apply_ite limbsVal, ep, es, ih]; exact advance _ _ _
+      rw [bit, apply_ite limbsVal, ep, es, ih]
+      exact advance _ _ _
     · rename_i h
       change ¬0 < i.val at h
       rw [show i.val = 0 by omega, pow_zero, Nat.div_one] at ih
@@ -636,13 +744,21 @@ theorem pow_mod_refines (M : Modulus m c rows) (x e : U) :
 /-! ### Canonical operations -/
 
 theorem neg_refines (M : Modulus m c rows) (x modulus : U) (hm : limbsVal modulus = m) :
-    ∃ z, (do let a ← reduce x 0#u32 c; sub ZERO a modulus) = ok z ∧ limbsVal z = (m - limbsVal x % m) % m := by
-  obtain ⟨a, ha, ea⟩ := normalize M x; have hp := Nat.lt_trans Nat.zero_lt_one M.large
-  have h0 : limbsVal ZERO < limbsVal modulus := by rw [hm, zero_val]; exact hp
-  have ha' : limbsVal a < limbsVal modulus := by rw [hm, ea]; exact Nat.mod_lt _ hp
+    ∃ z, (do
+      let a ← reduce x 0#u32 c
+      sub ZERO a modulus) = ok z ∧ limbsVal z = (m - limbsVal x % m) % m := by
+  obtain ⟨a, ha, ea⟩ := normalize M x
+  have hp := Nat.lt_trans Nat.zero_lt_one M.large
+  have h0 : limbsVal ZERO < limbsVal modulus := by
+    rw [hm, zero_val]
+    exact hp
+  have ha' : limbsVal a < limbsVal modulus := by
+    rw [hm, ea]
+    exact Nat.mod_lt _ hp
   obtain ⟨z, hz, ez⟩ := sub_refines ZERO a modulus h0 ha'
   rw [zero_val, Nat.zero_add, hm, ea] at ez
-  rw [ha, bind_tc_ok]; exact ⟨z, hz, ez⟩
+  rw [ha, bind_tc_ok]
+  exact ⟨z, hz, ez⟩
 
 private theorem mul_const_refines {k : Nat} (M : Modulus m c rows) (x y : U) (h : limbsVal y = k) :
     ∃ z, mul_mod x y c rows = ok z ∧ limbsVal z = limbsVal x * k % m := h ▸ mul_mod_refines M x y
@@ -651,25 +767,37 @@ theorem inv_refines (M : Modulus m c rows) (x e : U) (h : limbsVal e = m - 2) :
     ∃ z, pow_mod x e c rows = ok z ∧ limbsVal z = powMod m (limbsVal x) 256 (m - 2) := h ▸ pow_mod_refines M x e
 
 private theorem zero_refines (M : Modulus m c rows) (x : U) :
-    (do let a ← reduce x 0#u32 c; equal a ZERO) = ok (limbsVal x % m == 0) := by
-  obtain ⟨a, ha, ea⟩ := normalize M x; rw [ha, bind_tc_ok, equal_refines, ea, zero_val]
+    (do
+      let a ← reduce x 0#u32 c
+      equal a ZERO) = ok (limbsVal x % m == 0) := by
+  obtain ⟨a, ha, ea⟩ := normalize M x
+  rw [ha, bind_tc_ok, equal_refines, ea, zero_val]
 
 theorem odd_refines (x : U) : fe_is_odd x = ok (feIsOdd (limbsVal x)) := by
-  obtain ⟨a, ha, ea⟩ := normalize fieldMod x; unfold fe_is_odd fe_normalize
+  obtain ⟨a, ha, ea⟩ := normalize fieldMod x
+  unfold fe_is_odd fe_normalize
   rw [ha, bind_tc_ok, index_digit a 0#usize (by decide), bind_tc_ok, lift, bind_tc_ok]
   have h : (digit a (0#usize).val).val % 2 = feNorm (limbsVal x) % 2 := by
     rw [digit_val a (show (0#usize).val < 8 by decide), show (0#usize).val = 0 by rfl,
-      pow_zero, Nat.div_one, Nat.mod_mod_of_dvd _ (show 2 ∣ base by decide)]; exact congrArg (· % 2) ea
-  congr 1; apply Bool.eq_iff_iff.mpr
-  rw [bne_iff_ne, ne_eq, u32_eq_iff, and_one, h, feIsOdd, beq_iff_eq, show (0#u32).val = 0 by rfl]; omega
+      pow_zero, Nat.div_one, Nat.mod_mod_of_dvd _ (show 2 ∣ base by decide)]
+    exact congrArg (· % 2) ea
+  congr 1
+  apply Bool.eq_iff_iff.mpr
+  rw [bne_iff_ne, ne_eq, u32_eq_iff, and_one, h, feIsOdd, beq_iff_eq, show (0#u32).val = 0 by rfl]
+  omega
 
 theorem sqrt_refines (x : U) :
-    ∃ o, fe_square_root x = ok o ∧ (match o with | .Some r => some (limbsVal r) | .None => none) = feSqrt (limbsVal x) := by
+    ∃ o, fe_square_root x = ok o ∧
+      (match o with
+       | .Some r => some (limbsVal r)
+       | .None => none) = feSqrt (limbsVal x) := by
   obtain ⟨r, hr, er⟩ := pow_mod_refines fieldMod x SQRT_EXP
   rw [show limbsVal SQRT_EXP = (secpP + 1) / 4 by decide +kernel] at er
-  obtain ⟨s, hs, es⟩ := mul_mod_refines fieldMod r r; obtain ⟨a, ha, ea⟩ := normalize fieldMod x
+  obtain ⟨s, hs, es⟩ := mul_mod_refines fieldMod r r
+  obtain ⟨a, ha, ea⟩ := normalize fieldMod x
   unfold fe_square_root root_power fe_square fe_multiply fe_normalize feSqrt feSqr feNorm
-  simp only [hr, hs, ha, equal_refines, bind_tc_ok, es, ea, ← er]; split <;> exact ⟨_, rfl, rfl⟩
+  simp only [hr, hs, ha, equal_refines, bind_tc_ok, es, ea, ← er]
+  split <;> exact ⟨_, rfl, rfl⟩
 
 /-! ### Frame words and little-endian limbs -/
 
@@ -681,9 +809,14 @@ theorem reverse_refines (x : U) :
   unfold reverse_words
   simp (disch := decide) only [index_digit, bind_tc_ok]
   refine ⟨_, rfl, ?_⟩
-  have get (i : Nat) (h : i < x.val.length) : x.val[i] = digit x i := by rw [digit, List.getElem?_eq_getElem h]; rfl
-  simp (disch := rw [x.property]; decide) only [toHash256, Hash256.toBitVec, append32, get, limbsVal, low]
-  simp [digit, Array.make, base]; constructor <;> ring
+  have get (i : Nat) (h : i < x.val.length) : x.val[i] = digit x i := by
+    rw [digit, List.getElem?_eq_getElem h]
+    rfl
+  simp (disch :=
+    rw [x.property]
+    decide) only [toHash256, Hash256.toBitVec, append32, get, limbsVal, low]
+  simp [digit, Array.make, base]
+  constructor <;> ring
 
 open Simplicity.BitMachine (encode)
 open jets.catalog (SecpOp)
@@ -695,22 +828,25 @@ def Writes {B : Ty} (cells : Slice Std.U8) (w : Std.U32) (b : B.Sem)
   ∃ buf, f = ok (core.result.Result.Ok (), buf) ∧ buf.length = cells.length ∧
     CellsMatch buf w.val (encode b) ∧ ∀ q, q < w.val ∨ w.val + B.bitSize ≤ q → bitAt buf q = bitAt cells q
 
-theorem write_limbs (z : U) (hw : w.val + 256 ≤ min (8*cells.length) U32.max) :
-    Writes cells w (SecpJet.write (limbsVal z)) (do let a ← reverse_words z; jets.write_u32s_8 cells w a) := by
+theorem write_limbs (z : U) (hw : w.val + 256 ≤ min (8 * cells.length) U32.max) :
+    Writes cells w (SecpJet.write (limbsVal z)) (do
+      let a ← reverse_words z
+      jets.write_u32s_8 cells w a) := by
   obtain ⟨a, ha, _, ea⟩ := reverse_refines z
   rw [ha, bind_tc_ok, SecpJet.write, ← ea, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   exact write_u32s_8_of_arr a hw
 
-private theorem write_word {f : RustM U} {v : Nat} (hw : w.val + 256 ≤ min (8*cells.length) U32.max)
+private theorem write_word {f : RustM U} {v : Nat} (hw : w.val + 256 ≤ min (8 * cells.length) U32.max)
     (h : ∃ z, f = ok z ∧ limbsVal z = v) :
     Writes cells w (SecpJet.write v) (do
       let z ← f
       let a ← reverse_words z
       jets.write_u32s_8 cells w a) := by
   obtain ⟨z, hz, rfl⟩ := h
-  rw [hz, bind_tc_ok]; exact write_limbs z hw
+  rw [hz, bind_tc_ok]
+  exact write_limbs z hw
 
-theorem write_pred {f : RustM Bool} {v : Bool} (hw : w.val + 1 ≤ min (8*cells.length) U32.max) (h : f = ok v) :
+theorem write_pred {f : RustM Bool} {v : Bool} (hw : w.val + 1 ≤ min (8 * cells.length) U32.max) (h : f = ok v) :
     Writes cells w (CoreJet.ofBit v) (do
       let b ← f
       let i ← lift (UScalar.cast_fromBool .U8 b)
@@ -718,68 +854,101 @@ theorem write_pred {f : RustM Bool} {v : Bool} (hw : w.val + 1 ≤ min (8*cells.
   rw [h, bind_tc_ok, lift, bind_tc_ok, show UScalar.cast_fromBool .U8 v = if v then 1#u8 else 0#u8 by cases v <;> rfl]
   exact write_bit_of_bool v hw
 
-private theorem write_root (x : U) (hw : w.val + 257 ≤ min (8*cells.length) U32.max) :
+private theorem write_root (x : U) (hw : w.val + 257 ≤ min (8 * cells.length) U32.max) :
     Writes cells w (SecpJet.root (feSqrt (limbsVal x))) (write_result .FeSquareRoot x ZERO cells w) := by
-  obtain ⟨o, ho, eo⟩ := sqrt_refines x; rw [← eo, write_result, ho, bind_tc_ok]
+  obtain ⟨o, ho, eo⟩ := sqrt_refines x
+  rw [← eo, write_result, ho, bind_tc_ok]
   cases o with
   | none =>
     obtain ⟨buf, hb, hl, hc, hf⟩ := write_bit_of_bool false (cells := cells) (w := w) (by omega)
-    refine ⟨buf, hb, hl, ?_, fun q h => hf q (by change q < w.val ∨ w.val + 257 ≤ q at h; omega)⟩
+    refine ⟨buf, hb, hl, ?_, fun q h => hf q (by
+      change q < w.val ∨ w.val + 257 ≤ q at h
+      omega)⟩
     simp only [SecpJet.root, encode, List.append_nil]
     exact CellsMatch.append (show CellsMatch buf w.val [some false] from hc) (CellsMatch.replicate_none _ _ 256)
   | some z =>
     obtain ⟨tmp, ht, lt, ct, ft⟩ := write_bit_of_bool true (cells := cells) (w := w) (by omega)
-    obtain ⟨u, hu, uv⟩ := wrapping_add_no_wrap (x := w) (y := 1#u32) (by change w.val + 1 ≤ _; omega)
+    obtain ⟨u, hu, uv⟩ := wrapping_add_no_wrap (x := w) (y := 1#u32) (by
+      change w.val + 1 ≤ _
+      omega)
     change u.val = w.val + 1 at uv
     obtain ⟨buf, hb, hl, hc, hf⟩ := write_limbs z (cells := tmp) (w := u) (by omega)
     refine ⟨buf, ?_, hl.trans lt, ?_, fun q h => ?_⟩
     · change jets.write_bit cells w 1#u8 = _ at ht
-      simp only [ht, hu, bind_tc_ok]; exact hb
+      simp only [ht, hu, bind_tc_ok]
+      exact hb
     · rw [uv] at hc
-      exact (CellsMatch.congr_range (fun k hk => hf _ (.inl (by change k < 1 at hk; omega)))
+      exact (CellsMatch.congr_range (fun k hk => hf _ (.inl (by
+        change k < 1 at hk
+        omega)))
         (show CellsMatch tmp w.val [some true] from ct)).append hc
     · change q < w.val ∨ w.val + 257 ≤ q at h
-      exact (hf q (by change q < u.val ∨ u.val + 256 ≤ q; omega)).trans (ft q (by omega))
+      exact (hf q (show q < u.val ∨ u.val + 256 ≤ q by omega)).trans (ft q (by omega))
 
-theorem read_limbs {a : (Ty.word 8).Sem} (hr : r.val + 256 ≤ min (8*cells.length) U32.max)
+theorem read_limbs {a : (Ty.word 8).Sem} (hr : r.val + 256 ≤ min (8 * cells.length) U32.max)
     (hin : CellsMatch cells r.val (encode a)) :
     ∃ raw x, jets.read_u32s_8 cells r = ok (core.result.Result.Ok raw) ∧ reverse_words raw = ok x ∧ limbsVal x = SecpJet.read a := by
-  obtain ⟨raw, hraw, eraw⟩ := read_u32s_8_of_match hr hin; obtain ⟨x, hx, ex, _⟩ := reverse_refines raw
-  rw [eraw, CoreJet.toHash256, Hash256.toBitVec_ofBitVec] at ex; exact ⟨raw, x, hraw, hx, ex⟩
+  obtain ⟨raw, hraw, eraw⟩ := read_u32s_8_of_match hr hin
+  obtain ⟨x, hx, ex, _⟩ := reverse_refines raw
+  rw [eraw, CoreJet.toHash256, Hash256.toBitVec_ofBitVec] at ex
+  exact ⟨raw, x, hraw, hx, ex⟩
 
 variable {B : Ty} {bits : Std.U32} {op : SecpOp} {b : B.Sem}
 
 private theorem unary {a : (Ty.word 8).Sem} (bitsVal : bits.val = 256)
-    (hr : r.val + 256 ≤ min (8*cells.length) U32.max) (hin : CellsMatch cells r.val (encode a))
+    (hr : r.val + 256 ≤ min (8 * cells.length) U32.max) (hin : CellsMatch cells r.val (encode a))
     (run : ∀ x, limbsVal x = SecpJet.read a → Writes cells w b (write_result op x ZERO cells w)) :
     Writes cells w b (exec_secp op bits cells r w) := by
   obtain ⟨raw, x, hraw, hx, ex⟩ := read_limbs hr hin
-  simp only [exec_secp, hraw, hx, bind_tc_ok, if_neg (show bits ≠ 512#u32 by rw [ne_eq, u32_eq_iff, bitsVal]; decide)]
+  simp only [exec_secp, hraw, hx, bind_tc_ok, if_neg (show bits ≠ 512#u32 by
+    rw [ne_eq, u32_eq_iff, bitsVal]
+    decide)]
   exact run x ex
 
 private theorem binary {a : (Ty.prod (.word 8) (.word 8)).Sem} (bitsVal : bits.val = 512)
-    (hr : r.val + 512 ≤ min (8*cells.length) U32.max) (hin : CellsMatch cells r.val (encode a))
+    (hr : r.val + 512 ≤ min (8 * cells.length) U32.max) (hin : CellsMatch cells r.val (encode a))
     (run : ∀ x y, limbsVal x = SecpJet.read a.1 → limbsVal y = SecpJet.read a.2 → Writes cells w b (write_result op x y cells w)) :
     Writes cells w b (exec_secp op bits cells r w) := by
   obtain ⟨raw, x, hraw, hx, ex⟩ := read_limbs (r := r) (a := a.1) (by omega) hin.append_left
-  obtain ⟨p, hp, pv⟩ := wrapping_add_no_wrap (x := r) (y := 256#u32) (by change r.val + 256 ≤ _; omega)
+  obtain ⟨p, hp, pv⟩ := wrapping_add_no_wrap (x := r) (y := 256#u32) (by
+    change r.val + 256 ≤ _
+    omega)
   change p.val = r.val + 256 at pv
   have h₂ : CellsMatch cells p.val (encode a.2) := by
-    have h := hin.append_right; rwa [BitMachine.encode_length, Ty.word_bitSize, ← pv] at h
+    have h := hin.append_right
+    rwa [BitMachine.encode_length, Ty.word_bitSize, ← pv] at h
   obtain ⟨raw', y, hraw', hy, ey⟩ := read_limbs (r := p) (by omega) h₂
   simp only [exec_secp, hraw, hx, bind_tc_ok, if_pos (UScalar.eq_of_val_eq bitsVal : bits = 512#u32), hp, hraw', hy]
   exact run x y ex ey
 
 def secpOp : {A B : Ty} → SecpJet A B → jets.catalog.SecpOp
-  | _, _, .feNormalize => .FeNormalize | _, _, .feNegate => .FeNegate
-  | _, _, .feAdd => .FeAdd | _, _, .feSquare => .FeSquare
-  | _, _, .feMultiply => .FeMultiply | _, _, .feMultiplyBeta => .FeMultiplyBeta
-  | _, _, .feInvert => .FeInvert | _, _, .feSquareRoot => .FeSquareRoot
-  | _, _, .feIsZero => .FeIsZero | _, _, .feIsOdd => .FeIsOdd
-  | _, _, .scalarNormalize => .ScalarNormalize | _, _, .scalarNegate => .ScalarNegate
-  | _, _, .scalarAdd => .ScalarAdd | _, _, .scalarSquare => .ScalarSquare
-  | _, _, .scalarMultiply => .ScalarMultiply | _, _, .scalarMultiplyLambda => .ScalarMultiplyLambda
-  | _, _, .scalarInvert => .ScalarInvert | _, _, .scalarIsZero => .ScalarIsZero
+
+  | _, _, .feNormalize => .FeNormalize
+  | _, _, .feNegate => .FeNegate
+
+  | _, _, .feAdd => .FeAdd
+  | _, _, .feSquare => .FeSquare
+
+  | _, _, .feMultiply => .FeMultiply
+  | _, _, .feMultiplyBeta => .FeMultiplyBeta
+
+  | _, _, .feInvert => .FeInvert
+  | _, _, .feSquareRoot => .FeSquareRoot
+
+  | _, _, .feIsZero => .FeIsZero
+  | _, _, .feIsOdd => .FeIsOdd
+
+  | _, _, .scalarNormalize => .ScalarNormalize
+  | _, _, .scalarNegate => .ScalarNegate
+
+  | _, _, .scalarAdd => .ScalarAdd
+  | _, _, .scalarSquare => .ScalarSquare
+
+  | _, _, .scalarMultiply => .ScalarMultiply
+  | _, _, .scalarMultiplyLambda => .ScalarMultiplyLambda
+
+  | _, _, .scalarInvert => .ScalarInvert
+  | _, _, .scalarIsZero => .ScalarIsZero
 
 /-- Read all operands from the original frame before the first write. -/
 theorem exec_secp_refines {A B : Ty} (op : SecpJet A B) (a : A.Sem) (bits : Std.U32)
@@ -791,26 +960,28 @@ theorem exec_secp_refines {A B : Ty} (op : SecpJet A B) (a : A.Sem) (bits : Std.
   cases op <;> simp only [secpOp, SecpJet.eval]
   all_goals first
     | (refine unary (a := a) hb hr hin ?_
-       intro x hx; simp only [← hx])
+       intro x hx
+       simp only [← hx])
     | (refine binary (a := a) hb hr hin ?_
-       intro x y hx hy; simp only [← hx, ← hy])
-  · exact write_word hw (normalize fieldMod x)
-  · exact write_word hw (neg_refines fieldMod x P (by decide +kernel))
-  · exact write_word hw (add_mod_refines fieldMod x y)
-  · exact write_word hw (mul_mod_refines fieldMod x x)
-  · exact write_word hw (mul_mod_refines fieldMod x y)
-  · exact write_word hw (mul_const_refines (k := secpBeta) fieldMod x BETA (by decide +kernel))
-  · exact write_word hw (inv_refines fieldMod x P_MINUS_TWO (by decide +kernel))
-  · exact write_root x hw
-  · exact write_pred hw (zero_refines fieldMod x)
-  · exact write_pred hw (odd_refines x)
-  · exact write_word hw (normalize scalarMod x)
-  · exact write_word hw (neg_refines scalarMod x N (by decide +kernel))
-  · exact write_word hw (add_mod_refines scalarMod x y)
-  · exact write_word hw (mul_mod_refines scalarMod x x)
-  · exact write_word hw (mul_mod_refines scalarMod x y)
-  · exact write_word hw (mul_const_refines (k := secpLambda) scalarMod x LAMBDA (by decide +kernel))
-  · exact write_word hw (inv_refines scalarMod x N_MINUS_TWO (by decide +kernel))
-  · exact write_pred hw (zero_refines scalarMod x)
+       intro x y hx hy
+       simp only [← hx, ← hy])
+  case feNormalize => exact write_word hw (normalize fieldMod x)
+  case feNegate => exact write_word hw (neg_refines fieldMod x P (by decide +kernel))
+  case feAdd => exact write_word hw (add_mod_refines fieldMod x y)
+  case feSquare => exact write_word hw (mul_mod_refines fieldMod x x)
+  case feMultiply => exact write_word hw (mul_mod_refines fieldMod x y)
+  case feMultiplyBeta => exact write_word hw (mul_const_refines (k := secpBeta) fieldMod x BETA (by decide +kernel))
+  case feInvert => exact write_word hw (inv_refines fieldMod x P_MINUS_TWO (by decide +kernel))
+  case feSquareRoot => exact write_root x hw
+  case feIsZero => exact write_pred hw (zero_refines fieldMod x)
+  case feIsOdd => exact write_pred hw (odd_refines x)
+  case scalarNormalize => exact write_word hw (normalize scalarMod x)
+  case scalarNegate => exact write_word hw (neg_refines scalarMod x N (by decide +kernel))
+  case scalarAdd => exact write_word hw (add_mod_refines scalarMod x y)
+  case scalarSquare => exact write_word hw (mul_mod_refines scalarMod x x)
+  case scalarMultiply => exact write_word hw (mul_mod_refines scalarMod x y)
+  case scalarMultiplyLambda => exact write_word hw (mul_const_refines (k := secpLambda) scalarMod x LAMBDA (by decide +kernel))
+  case scalarInvert => exact write_word hw (inv_refines scalarMod x N_MINUS_TWO (by decide +kernel))
+  case scalarIsZero => exact write_pred hw (zero_refines scalarMod x)
 
 end SimplicityCore.Verification.Jets.Secp
