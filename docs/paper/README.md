@@ -14,7 +14,7 @@ Add `--rebuild` to compare a fresh build with the stored PDF.
 
 `just paper-check` runs [`check_links.py`](check_links.py) on Lean references, excerpts, and local
 Markdown links, then compares two warning-free builds with the flake PDF. To replay the
-Lean proofs separately, run `just spec-check`.
+standalone specification separately, run `just spec-check`.
 
 The flake pins Typst 0.15.1 and JuliaMono 0.63.2. Compilation uses no external Typst packages
 or system fonts. Appendix A reads [Ty.lean](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Ty.lean)
@@ -40,8 +40,8 @@ cd rust/crates/core/proofs/spec
 lake build --wfail SimplicityCore.Spec
 ```
 
-To test the [release workflow](../../.github/workflows/release.yml) from a clean checkout, run
-`nix develop --no-update-lock-file --command just release-artifacts v0.10.0 /tmp/r4s-release`
+To test the [release workflow](../../.github/workflows/release.yml) from a clean checkout on
+Apple Silicon macOS, run `nix develop --no-update-lock-file --command just release-artifacts v0.10.0 /tmp/r4s-release`
 with a new output directory. The label sets PDF links while the checkout supplies the files.
 A manual run saves `release-dry-run`. Only a `v*` tag push attests and publishes the bundle.
 

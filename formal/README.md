@@ -20,7 +20,7 @@ For independent kernel replay, run `just spec-check` after [local setup](#6-repr
 
 ## 1. Packages and source layout
 
-Paths start at [`rust/crates/core`](../rust/crates/core). All three checks treat warnings as errors.
+Paths starting with `proofs/` are relative to [`rust/crates/core`](../rust/crates/core). All three checks treat warnings as errors.
 
 | Lake package | Directory | Lean | Dependencies | Check |
 | --- | --- | --- | --- | --- |
@@ -72,9 +72,9 @@ Full analysis traversal and `bit_machine::exec_into` have source proofs only.
 
 **Audits.** Both tracks reject local axioms and opaque declarations. Only `propext`,
 `Classical.choice`, and `Quot.sound` may be reachable, excluding `sorryAx` and native decision
-axioms. Lints flag `debug.skipKernelTC`. Track A also rejects unsafe or partial declarations
-and checks in a fresh environment that `SimplicityCore.Spec` imports all Spec modules and
-nothing outside Spec and `Init`.
+axioms. Source lints flag forbidden constructs such as `debug.skipKernelTC`. Track A also rejects
+unsafe or partial declarations and checks in a fresh environment that `SimplicityCore.Spec` imports
+all Spec modules and nothing outside Spec and `Init`.
 
 **Aeneas limitations.** The [pinned revision](../rust/crates/core/proofs/lean/lake-manifest.json)
 treats [unchecked slice access](https://github.com/cryspen/aeneas/blob/6852e6474ec508930acba4df79977b3483a10d10/backends/lean/Aeneas/Std/Slice.lean#L367)
@@ -250,7 +250,7 @@ build to download dependencies and Mathlib's compiled modules.
 | `just extract` | Regenerate the committed Rust extraction with `hax-lean` |
 | `just lean` | Run extraction, fetch Mathlib's cache, and build Track A with `--wfail` |
 | `just spec-check` | Build the standalone Spec with `--wfail` and replay `SimplicityCore.Spec` with `leanchecker` |
-| `just verify-hygiene` | Audit Aeneas logs, axioms, imports and Spec isolation, replay Track A, and lint sources |
+| `just verify-hygiene` | Audit Aeneas logs, axioms, orphan modules and Spec isolation, replay Track A, and lint sources |
 | `just bin-check` | Check ELF bytes, patch LNSym, build and replay Track B, run audits and lints, and require a clean tree |
 | `just bin-extract` | Relink the ELF and regenerate `SimplicityBin/Program/Sha256.lean` |
 | `just bin-cosim` | Run directed AArch64 cases and 200 random tests per instruction class by default |

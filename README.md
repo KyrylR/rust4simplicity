@@ -23,9 +23,9 @@ Keep existing `use simplicity::...` imports. Start with the
 
 ## Verification
 
-Both tracks check the core engine against the same [Lean 4 specification](rust/crates/core/proofs/lean/SimplicityCore/Spec).
+Track A and Track B check the core engine against the same [Lean 4 specification](rust/crates/core/proofs/lean/SimplicityCore/Spec).
 The high-level API, including the [tail-call spend evaluator](rust/crates/simplicity/src/bit_machine/trace.rs),
-is outside both proofs.
+is outside both tracks.
 
 | Package | What it proves |
 | --- | --- |
@@ -33,8 +33,9 @@ is outside both proofs.
 | [Track A](rust/crates/core/proofs/lean) | Panic freedom and [Rust correctness](formal/README.md#3-what-track-a-proves) for the [extraction roots](flake.nix) |
 | [Track B](rust/crates/core/proofs/lean-bin) | Correctness of [selected functions](formal/README.md#4-what-track-b-proves) in the linked [AArch64 binary](rust/crates/bin-abi) under their entry conditions |
 
-Review the [trust assumptions](formal/README.md#2-trusted-computing-base) or follow a space bound
-from the [annotated paper](docs/paper/README.md) to Lean in the [five-minute audit](formal/README.md#five-minute-auditor-walkthrough).
+Review the [trust assumptions](formal/README.md#2-trusted-computing-base), build the
+[annotated paper](docs/paper/README.md) with `just paper`, or follow a space bound to Lean
+in the [five-minute audit](formal/README.md#five-minute-auditor-walkthrough).
 
 ## Local checks
 
