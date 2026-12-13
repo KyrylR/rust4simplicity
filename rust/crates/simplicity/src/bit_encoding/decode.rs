@@ -2,6 +2,10 @@
 
 //! Decode Simplicity expressions from the bitstream produced by [`crate::encode`].
 
+use std::sync::Arc;
+
+use simplicity_core::codec::{self, CodecError, Profile, WireNode};
+
 use super::bititer::DecodeNaturalError;
 use crate::{
     BitIter, Cmr, EarlyEndOfStreamError, Value, Word,
@@ -9,8 +13,6 @@ use crate::{
     node::{ConstructNode, CoreConstructible, DisconnectConstructible, WitnessConstructible},
     types,
 };
-use simplicity_core::codec::{self, CodecError, Profile, WireNode};
-use std::sync::Arc;
 
 type ArcNode<'brand> = Arc<ConstructNode<'brand>>;
 
@@ -61,6 +63,7 @@ pub fn decode_expression<'brand, I: Iterator<Item = u8>, J: Jet>(
 ) -> Result<ArcNode<'brand>, Error> {
     let profile = jet::profile::<J>();
     let mut size = 64;
+
     loop {
         let (mut data, available) = bits.prefix(size);
         let count = read_dag_length(&data, available)?.min(available / 2);
@@ -86,104 +89,10 @@ pub fn decode_expression<'brand, I: Iterator<Item = u8>, J: Jet>(
         if len > available {
             return Err(truncated(&data, profile, available));
         }
+
         bits.nth(len - 1).ok_or(Error::EndOfStream)?;
         check_hidden_sharing(&rows, &hidden)?;
         return build::<J>(ctx, &rows, &hidden, &data, |_| None);
-    }
-}
-
-fn read_dag_length(data: &[u8], available: usize) -> Result<usize, Error> {
-    let mut header = codec::BitReader::new(0);
-    match codec::decode_natural(&mut header, data) {
-        Err(CodecError::Eof) => Err(natural_eof()),
-        Ok(_) if header.pos > available as u64 => Err(natural_eof()),
-        Ok(n) if n > codec::DAG_LEN_MAX => Err(Error::Natural(DecodeNaturalError::Overflow)),
-        Ok(n) => Ok(n as usize),
-        Err(e) => Err(map_error(e)),
-    }
-}
-
-fn decode_rows(
-    data: &mut [u8],
-    profile: Profile,
-    rows: &mut [WireNode],
-    hidden: &mut [[u8; 32]],
-) -> Result<(), CodecError> {
-    use codec::{Mode::Expression, decode_profile};
-    let mut stack = vec![0; rows.len()];
-    let mut decode =
-        |bytes: &[u8]| decode_profile(bytes, Expression, profile, rows, hidden, &mut stack);
-    let (result, unary) = match decode(data) {
-        Err(CodecError::Reserved) => {
-            let unary = super::disconnects(data, profile, None)?;
-            (decode(data), unary)
-        }
-        result => (result, Vec::new()),
-    };
-    // The caller owns the suffix, so only record errors matter here.
-    match result {
-        Ok(_) | Err(CodecError::Padding | CodecError::TrailingBytes) => {}
-        Err(e) => return Err(e),
-    }
-    for i in unary {
-        rows[i].tag = super::UNARY_DISCONNECT;
-    }
-    Ok(())
-}
-
-fn measure_consumed_bits(data: &[u8], profile: Profile) -> Result<usize, Error> {
-    let bits = super::visit_tags(data, profile, codec::decode_natural, |_, _, _| Ok(()))
-        .map_err(map_error)?;
-    if bits.div_ceil(8) > data.len() as u64 {
-        return Err(Error::EndOfStream);
-    }
-    usize::try_from(bits).map_err(|_| Error::EndOfStream)
-}
-
-fn check_hidden_sharing(rows: &[WireNode], hidden: &[[u8; 32]]) -> Result<(), Error> {
-    let ids: Vec<_> = rows
-        .iter()
-        .filter(|n| n.tag == codec::HIDDEN)
-        .map(|n| simplicity_core::merkle::hidden_identity_hash(hidden[n.left as usize]))
-        .collect();
-    crate::arena::check_sharing(&ids)
-}
-
-fn natural_eof() -> Error {
-    Error::Natural(DecodeNaturalError::EndOfStream(EarlyEndOfStreamError))
-}
-
-// The core decoder uses one EOF code for every field.
-// On truncated input, walk the tags again to distinguish an incomplete natural number.
-fn truncated(data: &[u8], profile: Profile, available: usize) -> Error {
-    let mut error = Error::EndOfStream;
-    let _ = super::visit_tags(
-        data,
-        profile,
-        |reader, bytes| {
-            if reader.pos > available as u64 {
-                return Err(CodecError::Eof);
-            }
-            let n = codec::decode_natural(reader, bytes);
-            if n == Err(CodecError::Eof) || reader.pos > available as u64 {
-                error = natural_eof();
-                return Err(CodecError::Eof);
-            }
-            n
-        },
-        |_, _, _| Ok(()),
-    );
-    error
-}
-
-fn map_error(error: CodecError) -> Error {
-    match error {
-        CodecError::Jet => Error::InvalidJet,
-        CodecError::WitnessWidth => Error::WitnessWidth,
-        CodecError::Order | CodecError::Child => Error::NotInCanonicalOrder,
-        CodecError::Hidden => Error::HiddenNode,
-        CodecError::Range | CodecError::Offset => Error::Natural(DecodeNaturalError::Overflow),
-        _ => Error::EndOfStream,
     }
 }
 
@@ -195,14 +104,17 @@ pub(crate) fn build<'brand, J: Jet>(
     witness: impl Fn(u32) -> Option<Value>,
 ) -> Result<ArcNode<'brand>, Error> {
     use codec::*;
+
     // Hidden rows need no node allocation.
     // Look up their digests only when building assertions.
     let mut nodes: Vec<Option<ArcNode>> = Vec::with_capacity(rows.len());
     let cmr = |i: usize| Cmr::from_byte_array(hidden[rows[i].left as usize]);
+
     for row in rows {
         let (i, j) = (row.left as usize, row.right as usize);
         let child = |k: usize| nodes[k].as_ref().ok_or(Error::HiddenNode);
         let payload = || BitIter::byte_slice_window(data, i, data.len() * 8);
+
         let node = match row.tag {
             HIDDEN => {
                 nodes.push(None);
@@ -232,10 +144,113 @@ pub(crate) fn build<'brand, J: Jet>(
         };
         nodes.push(Some(node));
     }
+
     nodes
         .pop()
         .ok_or(Error::EndOfStream)?
         .ok_or(Error::HiddenNode)
+}
+
+fn read_dag_length(data: &[u8], available: usize) -> Result<usize, Error> {
+    let mut header = codec::BitReader::new(0);
+    match codec::decode_natural(&mut header, data) {
+        Err(CodecError::Eof) => Err(natural_eof()),
+        Ok(_) if header.pos > available as u64 => Err(natural_eof()),
+        Ok(n) if n > codec::DAG_LEN_MAX => Err(Error::Natural(DecodeNaturalError::Overflow)),
+        Ok(n) => Ok(n as usize),
+        Err(e) => Err(map_error(e)),
+    }
+}
+
+fn decode_rows(
+    data: &mut [u8],
+    profile: Profile,
+    rows: &mut [WireNode],
+    hidden: &mut [[u8; 32]],
+) -> Result<(), CodecError> {
+    use codec::{Mode::Expression, decode_profile};
+
+    let mut stack = vec![0; rows.len()];
+    let mut decode =
+        |bytes: &[u8]| decode_profile(bytes, Expression, profile, rows, hidden, &mut stack);
+
+    let (result, unary) = match decode(data) {
+        Err(CodecError::Reserved) => {
+            let unary = super::disconnects(data, profile, None)?;
+            (decode(data), unary)
+        }
+        result => (result, Vec::new()),
+    };
+
+    // The caller owns the suffix, so only record errors matter here.
+    match result {
+        Ok(_) | Err(CodecError::Padding | CodecError::TrailingBytes) => {}
+        Err(e) => return Err(e),
+    }
+
+    for i in unary {
+        rows[i].tag = super::UNARY_DISCONNECT;
+    }
+
+    Ok(())
+}
+
+fn measure_consumed_bits(data: &[u8], profile: Profile) -> Result<usize, Error> {
+    let bits = super::visit_tags(data, profile, codec::decode_natural, |_, _, _| Ok(()))
+        .map_err(map_error)?;
+    if bits.div_ceil(8) > data.len() as u64 {
+        return Err(Error::EndOfStream);
+    }
+    usize::try_from(bits).map_err(|_| Error::EndOfStream)
+}
+
+fn check_hidden_sharing(rows: &[WireNode], hidden: &[[u8; 32]]) -> Result<(), Error> {
+    let ids: Vec<_> = rows
+        .iter()
+        .filter(|n| n.tag == codec::HIDDEN)
+        .map(|n| simplicity_core::merkle::hidden_identity_hash(hidden[n.left as usize]))
+        .collect();
+    crate::arena::check_sharing(&ids)
+}
+
+fn natural_eof() -> Error {
+    Error::Natural(DecodeNaturalError::EndOfStream(EarlyEndOfStreamError))
+}
+
+// The core decoder uses one EOF code for every field.
+// On truncated input, walk the tags again to distinguish an incomplete natural number.
+fn truncated(data: &[u8], profile: Profile, available: usize) -> Error {
+    let mut error = Error::EndOfStream;
+
+    let _ = super::visit_tags(
+        data,
+        profile,
+        |reader, bytes| {
+            if reader.pos > available as u64 {
+                return Err(CodecError::Eof);
+            }
+            let n = codec::decode_natural(reader, bytes);
+            if n == Err(CodecError::Eof) || reader.pos > available as u64 {
+                error = natural_eof();
+                return Err(CodecError::Eof);
+            }
+            n
+        },
+        |_, _, _| Ok(()),
+    );
+
+    error
+}
+
+fn map_error(error: CodecError) -> Error {
+    match error {
+        CodecError::Jet => Error::InvalidJet,
+        CodecError::WitnessWidth => Error::WitnessWidth,
+        CodecError::Order | CodecError::Child => Error::NotInCanonicalOrder,
+        CodecError::Hidden => Error::HiddenNode,
+        CodecError::Range | CodecError::Offset => Error::Natural(DecodeNaturalError::Overflow),
+        _ => Error::EndOfStream,
+    }
 }
 
 #[cfg(test)]
@@ -250,6 +265,7 @@ mod tests {
     #[test]
     fn root_unit_to_unit_and_naturals() {
         let justjet = [0x6d, 0xb8, 0x80];
+
         types::Context::with_context(|ctx| {
             decode_expression::<_, Core>(&ctx, &mut BitIter::from(&justjet[..])).unwrap();
         });
@@ -281,6 +297,7 @@ mod tests {
             (u32::MAX as usize, 43, &[0xf0, 0xff, 0xff, 0xff, 0xff, 0xe0]),
         ] {
             let mut iter = BitIter::from(bitvec);
+
             assert_eq!(
                 BitIter::new(bitvec[..bitvec.len() - 1].iter().copied())
                     .read_natural::<usize>(None),
@@ -308,6 +325,7 @@ mod tests {
                 iter.read_natural::<u16>(None),
                 u16::try_from(natural).map_err(|_| DecodeNaturalError::Overflow),
             );
+
             let mut sink = Vec::new();
             let mut w = BitWriter::from(&mut sink);
             encode::encode_natural(natural, &mut w).unwrap();
@@ -334,16 +352,19 @@ mod tests {
     #[test]
     fn word_width_and_payload_eof() {
         use codec::{Mode::Expression, Profile::Core, decode_profile};
+
         for n in 1..=33 {
             let mut data = [0; 4];
             let mut w = codec::BitWriter::new(0);
             codec::encode_natural(&mut w, &mut data, 1).unwrap();
             w.write(&mut data, codec::WORD >> 3, 2).unwrap();
             codec::encode_natural(&mut w, &mut data, n).unwrap();
+
             let bits = measure_consumed_bits(&data, Core(false));
             let mut rows = [codec::EMPTY_WIRE];
             let result =
                 decode_profile(&data, Expression, Core(false), &mut rows, &mut [], &mut [0]);
+
             match n {
                 33 => {
                     assert_eq!(result, Err(CodecError::Range));
@@ -383,12 +404,14 @@ mod tests {
                 };
                 let mut data = [0; 8];
                 let mut stack = [0];
+
                 let bits =
                     encode_profile(&[jet], &[], &[], Expression, profile, &mut stack, &mut data)
                         .unwrap() as usize;
                 let bytes = &data[..bits.div_ceil(8)];
                 let mut rows = [codec::EMPTY_WIRE];
                 decode_profile(bytes, Expression, profile, &mut rows, &mut [], &mut stack).unwrap();
+
                 assert_eq!(rows[0].left, id);
                 assert_eq!(measure_consumed_bits(bytes, profile).unwrap(), bits);
                 assert!(matches!(
@@ -401,11 +424,13 @@ mod tests {
 
     #[test]
     fn measure_consumed_bits_matches_encode_and_window_boundaries() {
+        use super::ArcNode as N;
         use crate::{BitCollector, FailEntropy};
-        use ArcNode as N;
+
         fn pair<'b>(l: &N<'b>, r: &N<'b>) -> N<'b> {
             N::pair(l, r).unwrap()
         }
+
         types::Context::with_context(|ctx| {
             let unit = || N::unit(&ctx);
             let hidden = Cmr::from_byte_array([0x42; 32]);
@@ -416,6 +441,7 @@ mod tests {
             let w32 = N::const_word(&ctx, Word::u32(0x1234_5678));
             let args = pair(&w32, &N::witness(&ctx, None));
             let mut expr = N::comp(&args, &N::jet(&ctx, &Core::Add32)).unwrap();
+
             for child in [
                 N::comp(&pair(&N::injl(&unit()), &unit()), &left).unwrap(),
                 N::comp(&pair(&N::injr(&unit()), &unit()), &right).unwrap(),
@@ -449,6 +475,7 @@ mod tests {
 
             let mut window = BitIter::byte_slice_window(&framed, 3, 3 + exact_bits + 12);
             let decoded = decode_expression::<_, Core>(&ctx, &mut window).unwrap();
+
             assert_eq!(decoded.cmr(), expr.cmr());
             assert_eq!(window.n_total_read(), exact_bits);
             assert_eq!(window.collect_bits(), (vec![0xfa, 0x50], 12));
@@ -458,6 +485,7 @@ mod tests {
                 let mut truncated_iter = BitIter::byte_slice_window(&framed, 3, 3 + cut);
                 let err = decode_expression::<_, Core>(&ctx, &mut truncated_iter).unwrap_err();
                 assert_eq!(truncated_iter.n_total_read(), 0, "cut at {cut}");
+
                 if cut.is_multiple_of(8) {
                     assert!(
                         matches!(

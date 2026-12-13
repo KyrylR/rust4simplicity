@@ -2,12 +2,11 @@
 
 //! Snapshots of partially inferred types for diagnostics.
 
-use crate::dag::{Dag, drain_arc};
-
-use super::{TypeKind, fmt_type_dag};
-
 use std::fmt;
 use std::sync::Arc;
+
+use super::{TypeKind, fmt_type_dag};
+use crate::dag::{Dag, drain_arc};
 
 /// An incomplete type bound for use in error messages.
 #[derive(Clone)]
@@ -22,6 +21,13 @@ pub enum Incomplete {
     Product(Arc<Incomplete>, Arc<Incomplete>),
     /// A complete type, including unit.
     Final(Arc<super::Final>),
+}
+
+impl Incomplete {
+    /// Check whether the current bound is unit.
+    pub fn is_unit(&self) -> bool {
+        matches!(self, Self::Final(ty) if ty.is_unit())
+    }
 }
 
 impl_dag_like!(impl [] &'_ Incomplete => Incomplete {
@@ -62,12 +68,5 @@ impl Drop for Incomplete {
             }
             _ => Dag::Nullary,
         });
-    }
-}
-
-impl Incomplete {
-    /// Check whether the current bound is unit.
-    pub fn is_unit(&self) -> bool {
-        matches!(self, Self::Final(ty) if ty.is_unit())
     }
 }

@@ -2,13 +2,12 @@
 
 //! Immutable types with cached Merkle roots and bit widths.
 
-use crate::Tmr;
-use crate::dag::{Dag, drain_arc};
-
-use super::{TypeKind, fmt_type_dag};
-
 use std::sync::{Arc, OnceLock};
 use std::{cmp, fmt};
+
+use super::{TypeKind, fmt_type_dag};
+use crate::Tmr;
+use crate::dag::{Dag, drain_arc};
 
 /// A finalized type tree that can be read without locking the inference context.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
@@ -32,68 +31,6 @@ pub struct Final {
     tmr: Tmr,
 }
 
-impl Drop for Final {
-    fn drop(&mut self) {
-        drain_arc(self, |t| {
-            t.type_skip = None;
-            match std::mem::replace(&mut t.bound, CompleteBound::Unit) {
-                CompleteBound::Sum(l, r) | CompleteBound::Product(l, r) => Dag::Binary(l, r),
-                CompleteBound::Unit => Dag::Nullary,
-            }
-        });
-    }
-}
-
-impl_ord_by!(Final, |a, b| eq: a.tmr == b.tmr, cmp: a.tmr.cmp(&b.tmr), hash: |s, h| s.tmr.hash(h));
-
-impl fmt::Debug for Final {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(
-            f,
-            "{{ tmr: {}, bit_width: {}, bound: {} }}",
-            self.tmr, self.bit_width, self
-        )
-    }
-}
-
-// Treat words as leaves so the formatter never expands a large word into individual bits.
-#[derive(Clone, Copy)]
-struct DisplayType<'a>(&'a Final);
-
-impl_dag_like!(impl ['a] DisplayType<'a> => Final {
-    self => self.0;
-    match self.0.as_word() {
-        Some(_) => Dag::Nullary,
-        None => self.0.as_dag_node().map(DisplayType),
-    }
-});
-
-impl fmt::Display for Final {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        fmt_type_dag(DisplayType(self), false, f, |DisplayType(ty), f| {
-            match (ty.as_word(), ty.bound()) {
-                (Some(0), _) => f.write_str("2")?,
-                (Some(n), _) => write!(f, "2^{}", 1u64 << n)?,
-                (None, CompleteBound::Unit) => f.write_str("1")?,
-                (None, CompleteBound::Sum(left, _)) if left.is_unit() => {
-                    return Ok(TypeKind::Optional);
-                }
-                (None, CompleteBound::Sum(..)) => return Ok(TypeKind::Sum),
-                (None, CompleteBound::Product(..)) => return Ok(TypeKind::Product),
-            }
-            Ok(TypeKind::Leaf)
-        })
-    }
-}
-
-impl_dag_like!(impl [] &'_ Final => Final {
-    self => self;
-    match &self.bound {
-        CompleteBound::Unit => Dag::Nullary,
-        CompleteBound::Sum(l, r) | CompleteBound::Product(l, r) => Dag::Binary(l, r),
-    }
-});
-
 macro_rules! final_words {
     ($($name:ident => $n:expr, $doc:literal;)*) => {$(
         #[doc = concat!("Return the precomputed type of ", $doc, " words.")]
@@ -104,23 +41,7 @@ macro_rules! final_words {
     )*};
 }
 
-fn precomputed_entry<const N: usize>(
-    cell: &'static OnceLock<[Arc<Final>; N]>,
-    init: fn() -> [Arc<Final>; N],
-    ty: &'static str,
-    n: usize,
-) -> Result<Arc<Final>, TypeTooLargeError> {
-    if n >= N {
-        return Err(TypeTooLargeError { ty, n, maximum: N });
-    }
-    Ok(Arc::clone(&cell.get_or_init(init)[n]))
-}
-
 impl Final {
-    pub(super) fn nth_power_of_2(n: usize) -> Arc<Self> {
-        Self::two_two_n(n).expect("power of two out of range")
-    }
-
     /// Create the unit type.
     pub fn unit() -> Arc<Self> {
         Arc::new(Final {
@@ -227,10 +148,6 @@ impl Final {
         })
     }
 
-    pub(crate) fn type_skip(&self) -> Option<&Arc<Self>> {
-        self.type_skip.as_ref()
-    }
-
     /// Return the type Merkle root.
     pub fn tmr(&self) -> Tmr {
         self.tmr
@@ -293,7 +210,65 @@ impl Final {
     pub fn pad_right(&self, other: &Self) -> usize {
         self.bit_width.saturating_sub(other.bit_width)
     }
+
+    pub(crate) fn type_skip(&self) -> Option<&Arc<Self>> {
+        self.type_skip.as_ref()
+    }
+
+    pub(super) fn nth_power_of_2(n: usize) -> Arc<Self> {
+        Self::two_two_n(n).expect("power of two out of range")
+    }
 }
+
+impl Drop for Final {
+    fn drop(&mut self) {
+        drain_arc(self, |t| {
+            t.type_skip = None;
+            match std::mem::replace(&mut t.bound, CompleteBound::Unit) {
+                CompleteBound::Sum(l, r) | CompleteBound::Product(l, r) => Dag::Binary(l, r),
+                CompleteBound::Unit => Dag::Nullary,
+            }
+        });
+    }
+}
+
+impl_ord_by!(Final, |a, b| eq: a.tmr == b.tmr, cmp: a.tmr.cmp(&b.tmr), hash: |s, h| s.tmr.hash(h));
+
+impl fmt::Debug for Final {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(
+            f,
+            "{{ tmr: {}, bit_width: {}, bound: {} }}",
+            self.tmr, self.bit_width, self
+        )
+    }
+}
+
+impl fmt::Display for Final {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        fmt_type_dag(DisplayType(self), false, f, |DisplayType(ty), f| {
+            match (ty.as_word(), ty.bound()) {
+                (Some(0), _) => f.write_str("2")?,
+                (Some(n), _) => write!(f, "2^{}", 1u64 << n)?,
+                (None, CompleteBound::Unit) => f.write_str("1")?,
+                (None, CompleteBound::Sum(left, _)) if left.is_unit() => {
+                    return Ok(TypeKind::Optional);
+                }
+                (None, CompleteBound::Sum(..)) => return Ok(TypeKind::Sum),
+                (None, CompleteBound::Product(..)) => return Ok(TypeKind::Product),
+            }
+            Ok(TypeKind::Leaf)
+        })
+    }
+}
+
+impl_dag_like!(impl [] &'_ Final => Final {
+    self => self;
+    match &self.bound {
+        CompleteBound::Unit => Dag::Nullary,
+        CompleteBound::Sum(l, r) | CompleteBound::Product(l, r) => Dag::Binary(l, r),
+    }
+});
 
 /// The requested word or buffer exceeds the precomputed size limit.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -315,6 +290,30 @@ impl fmt::Display for TypeTooLargeError {
 
 impl std::error::Error for TypeTooLargeError {}
 
+// Treat words as leaves so the formatter never expands a large word into individual bits.
+#[derive(Clone, Copy)]
+struct DisplayType<'a>(&'a Final);
+
+impl_dag_like!(impl ['a] DisplayType<'a> => Final {
+    self => self.0;
+    match self.0.as_word() {
+        Some(_) => Dag::Nullary,
+        None => self.0.as_dag_node().map(DisplayType),
+    }
+});
+
+fn precomputed_entry<const N: usize>(
+    cell: &'static OnceLock<[Arc<Final>; N]>,
+    init: fn() -> [Arc<Final>; N],
+    ty: &'static str,
+    n: usize,
+) -> Result<Arc<Final>, TypeTooLargeError> {
+    if n >= N {
+        return Err(TypeTooLargeError { ty, n, maximum: N });
+    }
+    Ok(Arc::clone(&cell.get_or_init(init)[n]))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -323,6 +322,7 @@ mod tests {
     fn deep_drop_words_and_display() {
         assert_eq!(Final::unit().as_word(), None);
         assert_eq!(Final::product(Final::u1(), Final::unit()).as_word(), None);
+
         let bit = Final::u1();
         let mut ty = Arc::clone(&bit);
         for _ in 0..20_000 {
@@ -346,6 +346,7 @@ mod tests {
         {
             assert_eq!(fixed, Final::two_two_n(i).unwrap());
         }
+
         for (ty, expected) in [
             (Final::two_two_n_fixed::<31>(), "2^2147483648"),
             (Final::two_two_n_fixed::<10>(), "2^1024"),

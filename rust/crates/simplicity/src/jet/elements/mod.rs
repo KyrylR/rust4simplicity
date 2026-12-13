@@ -3,16 +3,17 @@
 #[cfg(test)]
 mod tests;
 
-use crate::Cmr;
-use bitcoin::hashes::Hash as _;
-use elements::{confidential, taproot::ControlBlock};
-use simplicity_core::jets::{elements::*, tx::HeaderView};
 use std::borrow::Borrow;
 
-use super::{
-    Elements, JetFailed, Run,
-    transaction::{Tap, base_input, optional_hash},
-};
+use bitcoin::hashes::Hash as _;
+use elements::confidential;
+use elements::taproot::ControlBlock;
+use simplicity_core::jets::elements::*;
+use simplicity_core::jets::tx::HeaderView;
+
+use super::transaction::{Tap, base_input, optional_hash};
+use super::{Elements, JetFailed, Run};
+use crate::Cmr;
 
 /// An Elements environment with a shared transaction.
 pub type ElementsTxEnv = ElementsEnv<std::sync::Arc<elements::Transaction>>;
@@ -66,6 +67,7 @@ impl<T: Borrow<elements::Transaction>> ElementsEnv<T> {
         let tap = Tap::new(script_cmr, &control_block.serialize());
         let c_tx_env =
             ElementsTxEnvView::new(tx.borrow(), &utxos, ix, tap, genesis_hash.to_byte_array());
+
         Self {
             c_tx_env,
             tx,
@@ -106,6 +108,7 @@ impl ElementsEnv<elements::Transaction> {
             0x47, 0x33, 0x2f, 0xb7, 0x1d, 0xda, 0x90, 0xff, 0x4b, 0xef, 0x53, 0x70, 0xf2, 0x52,
             0x26, 0xd3, 0xbc, 0x09, 0xfc,
         ];
+
         Self::new(
             elements::Transaction {
                 version: 2,
@@ -142,6 +145,92 @@ pub struct ElementsTxEnvView {
     genesis: [u8; 32],
 }
 
+impl ElementsTxEnvView {
+    fn new(
+        tx: &elements::Transaction,
+        utxos: &[ElementsUtxo],
+        ix: u32,
+        tap: Tap,
+        genesis: [u8; 32],
+    ) -> Self {
+        let ix = (tx.input.len() == utxos.len()).then_some(ix);
+        let header = HeaderView {
+            version: tx.version,
+            lock_time: tx.lock_time.to_consensus_u32(),
+            txid: tx.txid().to_byte_array(),
+        };
+
+        let inputs = tx
+            .input
+            .iter()
+            .zip(utxos)
+            .map(|(input, utxo)| input_view(input, utxo))
+            .collect();
+
+        let slots = tx
+            .output
+            .iter()
+            .filter_map(|output| datum_count(output.script_pubkey.as_bytes()))
+            .sum();
+        let mut null_data = vec![EMPTY_DATUM; slots];
+        let mut used = 0;
+
+        let outputs = tx
+            .output
+            .iter()
+            .map(|output| {
+                prepare_output(
+                    confidential_field(&output.asset),
+                    amount(output.value),
+                    confidential_field(&output.nonce),
+                    output.script_pubkey.as_bytes(),
+                    &output.witness.rangeproof.to_vec(),
+                    &output.witness.surjection_proof.to_vec(),
+                    &mut null_data,
+                    &mut used,
+                )
+                .expect("precounted null-data instructions")
+            })
+            .collect();
+
+        debug_assert_eq!(used, null_data.len());
+        Self {
+            tap,
+            ix,
+            header,
+            inputs,
+            outputs,
+            null_data,
+            genesis,
+        }
+    }
+
+    fn with_run<R>(&self, f: impl FnOnce(Run<'_>) -> R) -> Result<R, JetFailed> {
+        let ix = self.ix.ok_or(JetFailed)?;
+
+        let tx = ElementsTxView {
+            header: self.header,
+            inputs: &self.inputs,
+            outputs: &self.outputs,
+            data: &self.null_data,
+        };
+        let mut fees = vec![EMPTY_FEE; self.outputs.len()];
+        let cache = prepare_elements_cache(&tx, &mut fees).map_err(|_| JetFailed)?;
+        let run = cache
+            .run(&self.tap.view()?, self.genesis, ix)
+            .map_err(|_| JetFailed)?;
+
+        Ok(f(Run::Elements(&run)))
+    }
+
+    /// Return the issuance digest or all zeroes for an invalid environment.
+    pub fn issuances_hash(&self) -> hashes::sha256::Hash {
+        self.digest(Elements::IssuancesHash)
+    }
+}
+
+transaction_view!(ElementsTxEnvView, Elements, ElementsEnv, elements);
+
 fn confidential_field(value: &impl elements::encode::Encodable) -> Confidential {
     match elements::encode::serialize(value).as_slice() {
         [0] => Confidential::None,
@@ -167,6 +256,7 @@ fn amount(value: confidential::Value) -> Amount {
 fn datum_count(script: &[u8]) -> Option<usize> {
     let mut rest = script.strip_prefix(&[0x6a])?;
     let mut count = 0;
+
     while let Some((&op, tail)) = rest.split_first() {
         let (len, data) = match op {
             0..=0x4b => (op as usize, tail),
@@ -183,18 +273,8 @@ fn datum_count(script: &[u8]) -> Option<usize> {
         rest = data.get(len..)?;
         count += 1;
     }
-    Some(count)
-}
 
-#[test]
-fn datum_storage_counts_instructions() {
-    let mut script = vec![0x6a, 0x4e, 0, 0, 1, 0];
-    script.resize(65536 + 6, 0);
-    assert_eq!(datum_count(&script), Some(1));
-    script.extend([0x4c, 0, 0x4d, 1, 0, 42, 0x50, 0x60, 0]);
-    assert_eq!(datum_count(&script), Some(6));
-    script.push(0x4c);
-    assert_eq!(datum_count(&script), None);
+    Some(count)
 }
 
 fn input_view(input: &elements::TxIn, utxo: &ElementsUtxo) -> ElementsInputView {
@@ -205,6 +285,7 @@ fn input_view(input: &elements::TxIn, utxo: &ElementsUtxo) -> ElementsInputView 
         .last()
         .filter(|_| stack.len() >= 2)
         .and_then(|annex| annex.strip_prefix(&[0x50]));
+
     let prevout = input.previous_output;
     let base = base_input(
         prevout.txid.to_byte_array(),
@@ -214,9 +295,11 @@ fn input_view(input: &elements::TxIn, utxo: &ElementsUtxo) -> ElementsInputView 
         utxo.script_pubkey.as_bytes(),
         payload,
     );
+
     let pegin = input
         .pegin_data()
         .map(|p| p.genesis_hash.to_raw_hash().to_byte_array());
+
     prepare_input(
         base,
         optional_hash(pegin),
@@ -233,82 +316,15 @@ fn input_view(input: &elements::TxIn, utxo: &ElementsUtxo) -> ElementsInputView 
     )
 }
 
-impl ElementsTxEnvView {
-    fn new(
-        tx: &elements::Transaction,
-        utxos: &[ElementsUtxo],
-        ix: u32,
-        tap: Tap,
-        genesis: [u8; 32],
-    ) -> Self {
-        let ix = (tx.input.len() == utxos.len()).then_some(ix);
-        let header = HeaderView {
-            version: tx.version,
-            lock_time: tx.lock_time.to_consensus_u32(),
-            txid: tx.txid().to_byte_array(),
-        };
-        let inputs = tx
-            .input
-            .iter()
-            .zip(utxos)
-            .map(|(input, utxo)| input_view(input, utxo))
-            .collect();
-        let slots = tx
-            .output
-            .iter()
-            .filter_map(|output| datum_count(output.script_pubkey.as_bytes()))
-            .sum();
-        let mut null_data = vec![EMPTY_DATUM; slots];
-        let mut used = 0;
-        let outputs = tx
-            .output
-            .iter()
-            .map(|output| {
-                prepare_output(
-                    confidential_field(&output.asset),
-                    amount(output.value),
-                    confidential_field(&output.nonce),
-                    output.script_pubkey.as_bytes(),
-                    &output.witness.rangeproof.to_vec(),
-                    &output.witness.surjection_proof.to_vec(),
-                    &mut null_data,
-                    &mut used,
-                )
-                .expect("precounted null-data instructions")
-            })
-            .collect();
-        debug_assert_eq!(used, null_data.len());
-        Self {
-            tap,
-            ix,
-            header,
-            inputs,
-            outputs,
-            null_data,
-            genesis,
-        }
-    }
+#[test]
+fn datum_storage_counts_instructions() {
+    let mut script = vec![0x6a, 0x4e, 0, 0, 1, 0];
+    script.resize(65536 + 6, 0);
+    assert_eq!(datum_count(&script), Some(1));
 
-    fn with_run<R>(&self, f: impl FnOnce(Run<'_>) -> R) -> Result<R, JetFailed> {
-        let ix = self.ix.ok_or(JetFailed)?;
-        let tx = ElementsTxView {
-            header: self.header,
-            inputs: &self.inputs,
-            outputs: &self.outputs,
-            data: &self.null_data,
-        };
-        let mut fees = vec![EMPTY_FEE; self.outputs.len()];
-        let cache = prepare_elements_cache(&tx, &mut fees).map_err(|_| JetFailed)?;
-        let run = cache
-            .run(&self.tap.view()?, self.genesis, ix)
-            .map_err(|_| JetFailed)?;
-        Ok(f(Run::Elements(&run)))
-    }
+    script.extend([0x4c, 0, 0x4d, 1, 0, 42, 0x50, 0x60, 0]);
+    assert_eq!(datum_count(&script), Some(6));
 
-    /// Return the issuance digest or all zeroes for an invalid environment.
-    pub fn issuances_hash(&self) -> hashes::sha256::Hash {
-        self.digest(Elements::IssuancesHash)
-    }
+    script.push(0x4c);
+    assert_eq!(datum_count(&script), None);
 }
-
-transaction_view!(ElementsTxEnvView, Elements, ElementsEnv, elements);

@@ -4,21 +4,34 @@
 
 pub(crate) mod ast;
 
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use self::ast::{AstCmr, ExprInner};
+use super::named_node::{NamedCommitNode, NamedConstructNode, Namer};
+use super::{Error, ErrorSet, Position, WitnessOrHole};
 use crate::dag::{Dag, DagLike, InternalSharing};
 use crate::jet::Jet;
 use crate::node::Inner;
 use crate::types::{self, Type};
-use std::collections::HashMap;
-use std::sync::Arc;
-
-use super::named_node::{NamedCommitNode, NamedConstructNode, Namer};
-use super::{Error, ErrorSet, Position, WitnessOrHole};
-use ast::{AstCmr, ExprInner};
 
 type Roots = HashMap<Arc<str>, Arc<NamedCommitNode>>;
 type Bindings<'a, T> = HashMap<&'a Arc<str>, T>;
 type Construct<'b> = Arc<NamedConstructNode<'b>>;
 type Combinator<'b> = Inner<Construct<'b>, Construct<'b>, WitnessOrHole>;
+
+pub fn parse<J: Jet>(program: &str) -> Result<Roots, ErrorSet> {
+    let lines = ast::parse_line_vector::<J>(program)?;
+
+    types::Context::with_context(|ctx| {
+        let mut errors = ErrorSet::new();
+        let bindings = collect_lines(&ctx, &lines, &mut errors);
+        let (nodes, names) = resolve_graph(bindings);
+        let roots = build_roots(&ctx, &nodes, &names, &mut errors);
+        check_linear_witnesses(&roots, &mut errors);
+        errors.into_result(roots)
+    })
+}
 
 // Indexing children lets us traverse and drop long reference chains without recursion.
 struct Expr<'a, 'b> {
@@ -50,29 +63,19 @@ impl_dag_like!(impl ['a, 'b] (&'_ [Expr<'a, 'b>], usize) => Expr<'a, 'b> {
     self.data().children.clone().map(|i| (self.0, i))
 });
 
-pub fn parse<J: Jet>(program: &str) -> Result<Roots, ErrorSet> {
-    let lines = ast::parse_line_vector::<J>(program)?;
-    types::Context::with_context(|ctx| {
-        let mut errors = ErrorSet::new();
-        let bindings = collect_lines(&ctx, &lines, &mut errors);
-        let (nodes, names) = resolve_graph(bindings);
-        let roots = build_roots(&ctx, &nodes, &names, &mut errors);
-        check_linear_witnesses(&roots, &mut errors);
-        errors.into_result(roots)
-    })
-}
-
 fn collect_lines<'a, 'b>(
     ctx: &types::Context<'b>,
     lines: &'a [ast::Line],
     errors: &mut ErrorSet,
 ) -> Bindings<'a, Expr<'a, 'b>> {
     let mut bindings = HashMap::new();
+
     for line in lines {
         if line.name.as_ref() == "_" || line.name.starts_with("prim") {
             errors.add(line.position, Error::NameIllegal(line.name.clone()));
             continue;
         }
+
         let entry = bindings
             .entry(&line.name)
             .or_insert_with(|| Expr::new(line.position, Some(&line.name), None));
@@ -83,6 +86,7 @@ fn collect_lines<'a, 'b>(
             }
             (None, _) => {}
         }
+
         if let Some(ty) = &line.arrow.0 {
             entry.sources.push(ty.reify(ctx));
         }
@@ -90,11 +94,13 @@ fn collect_lines<'a, 'b>(
             entry.targets.push(ty.reify(ctx));
         }
     }
+
     bindings
 }
 
 fn inline_children(inner: Option<&ExprInner>) -> Dag<&ast::Expression> {
     use ExprInner::*;
+
     match inner {
         None | Some(Reference(_)) => Dag::Nullary,
         Some(AssertL(left, AstCmr::Expr(right)) | AssertR(AstCmr::Expr(left), right)) => {
@@ -112,12 +118,15 @@ fn resolve_graph<'a, 'b>(
     let mut resolved = HashMap::with_capacity(pending.len());
     let mut stack = Vec::new();
     let names: Vec<_> = pending.keys().copied().collect();
+
     for name in names {
         let Some(binding) = pending.remove(name) else {
             continue;
         };
+
         stack.push((nodes.len(), false));
         nodes.push(binding);
+
         while let Some((i, done)) = stack.pop() {
             if done {
                 if let Some(name) = nodes[i].name {
@@ -125,6 +134,7 @@ fn resolve_graph<'a, 'b>(
                 }
                 continue;
             }
+
             stack.push((i, true));
             let inner = nodes[i].inner;
             let mut push = |child| {
@@ -133,6 +143,7 @@ fn resolve_graph<'a, 'b>(
                 stack.push((index, false));
                 index
             };
+
             nodes[i].children = match inner {
                 Some(ExprInner::Reference(name)) => {
                     // Active bindings are in neither map, so back edges get the same diagnostic as missing names.
@@ -153,6 +164,7 @@ fn resolve_graph<'a, 'b>(
             };
         }
     }
+
     (nodes, resolved)
 }
 
@@ -168,6 +180,7 @@ fn build_roots<'b>(
         if let Inner::Witness(WitnessOrHole::TypedHole(hole)) = inner {
             return hole.clone();
         }
+
         let name = assigned.entry(position).or_insert_with(|| {
             loop {
                 let candidate = namer.assign_name(inner);
@@ -184,6 +197,7 @@ fn build_roots<'b>(
         .filter_map(|(&name, &index)| nodes[index].root.then_some((name, index)))
         .collect();
     order.sort_unstable();
+
     let mut roots = Roots::new();
     for (name, index) in order {
         let mut converted: Vec<Option<Construct>> = Vec::new();
@@ -193,9 +207,11 @@ fn build_roots<'b>(
             let node = lower(ctx, data.node.data(), left, right, &mut inline_name, errors);
             converted.push(node);
         }
+
         let Some(root) = converted.pop().flatten() else {
             continue;
         };
+
         match root.finalize_types_inner(name.as_ref() == "main") {
             Ok(root) => {
                 roots.insert(name.clone(), root);
@@ -203,6 +219,7 @@ fn build_roots<'b>(
             Err(errs) => errors.merge(&errs),
         }
     }
+
     roots
 }
 
@@ -215,6 +232,7 @@ fn lower<'b>(
     errors: &mut ErrorSet,
 ) -> Option<Construct<'b>> {
     use ExprInner::*;
+
     let pos = expr.position;
     let inner = match expr.inner {
         None => {
@@ -242,10 +260,12 @@ fn lower<'b>(
             .transpose_disconnect()?
             .transpose()?,
     };
+
     let name = expr
         .name
         .cloned()
         .unwrap_or_else(|| inline_name(pos, &inner));
+
     NamedConstructNode::new(
         ctx,
         name,
@@ -290,21 +310,22 @@ fn check_linear_witnesses(roots: &Roots, errors: &mut ErrorSet) {
 
 #[cfg(test)]
 mod tests {
+    use std::fmt::Write as _;
+
     use super::*;
-    use crate::{
-        BitMachine, Value,
-        dag::MaxSharing,
-        human_encoding::Forest,
-        jet::{Core, CoreEnv, JetEnvironment},
-        node::Inner,
-        value::Word,
-    };
+    use crate::dag::MaxSharing;
+    use crate::human_encoding::Forest;
+    use crate::jet::{Core, CoreEnv, JetEnvironment};
+    use crate::node::Inner;
+    use crate::value::Word;
+    use crate::{BitMachine, Value};
 
     fn assert_cmr_witness<JE: JetEnvironment>(s: &str, cmr: &str, wit: &[(&str, Value)], env: &JE) {
         let forest = parse::<JE::Jet>(s).unwrap();
         assert_eq!(forest.len(), 1);
         let main = &forest["main"];
         assert_eq!(main.cmr().to_string(), cmr);
+
         let map = wit
             .iter()
             .map(|(k, v)| (Arc::from(*k), v.clone()))
@@ -314,6 +335,7 @@ mod tests {
                 .finalize_unpruned()
                 .unwrap()
         });
+
         BitMachine::for_program(&prog)
             .unwrap()
             .exec(&prog, env)
@@ -344,6 +366,7 @@ mod tests {
             let msg = parse::<Core>(src).unwrap_err().to_string();
             assert!(msg.contains(needle), "{needle} not in {msg}");
         }
+
         assert!(
             Forest::parse::<Core>("main := x x := unit")
                 .unwrap()
@@ -355,6 +378,7 @@ mod tests {
     #[test]
     fn parse_and_execute_programs() {
         let env = CoreEnv::new();
+
         assert_cmr_witness(
             "main := unit",
             "c40a10263f7436b4160acbef1c36fba4be4d95df181a968afeab5eac247adff7",
@@ -376,12 +400,14 @@ mod tests {
         #[cfg(feature = "elements")]
         {
             let dummy = crate::jet::elements::ElementsEnv::dummy();
+
             assert_cmr_witness(
                 "main := unit",
                 "c40a10263f7436b4160acbef1c36fba4be4d95df181a968afeab5eac247adff7",
                 &[],
                 &dummy,
             );
+
             let sig = hex::decode_to_array(
                 "e907831f80848d1069a5371b402410364bdf1c5f8307b0084c55f1ce2dca8215\
                  25f66a4a85ea8b71e482a74f382d2ce5ebeee8fdb2172f477df4900d310536c0",
@@ -421,6 +447,7 @@ mod tests {
         ] {
             let forest = parse::<Core>(&format!("main := comp const {human} unit")).unwrap();
             assert_eq!(forest.len(), 1);
+
             let mut words = forest["main"]
                 .as_ref()
                 .post_order_iter::<MaxSharing<_>>()
@@ -428,6 +455,7 @@ mod tests {
                     Inner::Word(word) => Some(word),
                     _ => None,
                 });
+
             assert_eq!(words.next(), Some(&word));
             assert_eq!(words.next(), None);
         }
@@ -435,13 +463,14 @@ mod tests {
 
     #[test]
     fn shared_names_and_deep_aliases() {
-        use std::fmt::Write;
         let mut program = String::from("n0 := comp unit unit\n");
         for i in 1..=8192 {
             writeln!(program, "n{i} := n{}", i - 1).unwrap();
         }
         program.push_str("z := n8192\na := n8192\n");
+
         let roots = parse::<Core>(&program).unwrap();
+
         assert_eq!(roots.len(), 2);
         for name in ["a", "z"] {
             let Inner::Comp(left, right) = roots[name].inner() else {
@@ -478,6 +507,7 @@ mod tests {
              main := comp (disconnect (pair unit unit) ?hole) unit",
         )
         .unwrap();
+
         let nodes = || forest["main"].as_ref().post_order_iter::<InternalSharing>();
         assert!(nodes().all(|data| data.node.name().as_ref() != "ut1"));
         assert!(nodes().any(

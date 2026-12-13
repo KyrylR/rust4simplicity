@@ -2,6 +2,14 @@
 
 use std::sync::Arc;
 
+use elements::taproot::ControlBlock;
+use elements::{
+    AssetId, BlockHash, OutPoint, Sequence, Transaction, TxIn, TxInWitness, TxOut, Witness,
+    confidential,
+};
+use simplicity_core::admission;
+use simplicity_core::codec::Profile;
+
 use crate::bit_machine::ExecutionError;
 use crate::jet::elements::{ElementsEnv, ElementsUtxo};
 use crate::jet::{Elements, ElementsTxEnv};
@@ -9,11 +17,6 @@ use crate::node::{ConstructNode, CoreConstructible as _};
 use crate::{
     BitIter, BitMachine, Cmr, CommitNode, Cost, DecodeError, RedeemNode, SpendError, Value, decode,
     types,
-};
-use elements::taproot::ControlBlock;
-use elements::{
-    AssetId, BlockHash, OutPoint, Sequence, Transaction, TxIn, TxInWitness, TxOut, Witness,
-    confidential,
 };
 
 fn hash_bytes(s: &str) -> [u8; 32] {
@@ -57,6 +60,7 @@ fn test_tx1(script_cmr: Cmr, lock_time: u32) -> ElementsTxEnv {
     let spk = elements::Script::from(bytes(
         "1976a91448633e2c0ee9495dd3f9c43732c47f4702a362c888ac",
     ));
+
     let tx = Transaction {
         version: 2,
         lock_time: elements::LockTime::from_consensus(lock_time),
@@ -70,6 +74,7 @@ fn test_tx1(script_cmr: Cmr, lock_time: u32) -> ElementsTxEnv {
     let genesis = BlockHash::from_byte_array(hash_bytes(
         "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206",
     ));
+
     ElementsEnv::new(
         Arc::new(tx),
         vec![utxo],
@@ -81,6 +86,23 @@ fn test_tx1(script_cmr: Cmr, lock_time: u32) -> ElementsTxEnv {
     )
 }
 
+fn consensus_bounds(
+    prog: &RedeemNode,
+    profile: Profile,
+) -> Result<admission::Totals, admission::AdmissionError> {
+    let a = crate::arena::Arena::spend::<Elements>(prog).unwrap();
+    let mut scratch = vec![admission::HIDDEN_BOUNDS; a.nodes.len()];
+
+    admission::consensus_bounds_profile_into(
+        profile,
+        &a.types,
+        &a.nodes,
+        &a.roots,
+        usize::BITS,
+        &mut scratch,
+    )
+}
+
 #[test]
 fn test_tx1_and_annex() {
     let env = test_tx1(Cmr::from_byte_array([0; 32]), 100);
@@ -89,6 +111,7 @@ fn test_tx1_and_annex() {
             BitMachine::test_exec(Arc::<ConstructNode>::jet(&ctx, &jet), env).unwrap()
         })
     };
+
     assert_eq!(exec(Elements::LockTime, &env), Value::u32(100));
 
     let annex_env = |w1: Vec<Vec<u8>>| {
@@ -114,11 +137,13 @@ fn test_tx1_and_annex() {
             BlockHash::GENESIS_PREVIOUS_BLOCK_HASH,
         )
     };
+
     let mut sig = vec![0x50];
     sig.extend([0x11; 63]);
     let no_annex = annex_env(vec![]);
     let signature_only = annex_env(vec![sig.clone()]);
     let with_annex = annex_env(vec![vec![0x22], sig]);
+
     for jet in [Elements::InputAnnexesHash, Elements::SigAllHash] {
         let exp = exec(jet, &no_annex);
         assert_eq!(exec(jet, &signature_only), exp, "{jet}");
@@ -149,6 +174,7 @@ fn check_sig_hash_all_tx1_and_truncation() {
             "Decode(Natural(EndOfStream(EarlyEndOfStreamError)))"
         );
     };
+
     for n in [0, 36, 37, 39] {
         check_nat(dec(&prog[..n], &wit).unwrap_err());
     }
@@ -176,8 +202,10 @@ fn check_sig_hash_all_tx1_and_truncation() {
         "d3a5130df6abce0651eb717a6dd04222b75176519117ec5c07bb9edbac335e1b"
     );
     assert_eq!(p.bounds().cost, Cost::from_milliweight(54361));
+
     let env = test_tx1(p.cmr(), 0);
     let tx = env.c_tx_env();
+
     assert_eq!(tx.leaf_version(), 0xbe);
     assert_eq!(
         tx.tx_hash().to_string(),
@@ -191,6 +219,7 @@ fn check_sig_hash_all_tx1_and_truncation() {
         tx.sighash_all().to_string(),
         "d6d5da7eeb97e9d8524b62393528eb97fb4ab83d3967a92d3b43d135c353e735"
     );
+
     env.verify_spend(&p, 0, 55).unwrap();
     assert!(matches!(
         env.verify_spend(&p, 0, 54),
@@ -210,29 +239,12 @@ fn check_sig_hash_all_tx1_and_truncation() {
     ));
 }
 
-fn consensus_bounds(
-    prog: &RedeemNode,
-    profile: simplicity_core::codec::Profile,
-) -> Result<simplicity_core::admission::Totals, simplicity_core::admission::AdmissionError> {
-    use simplicity_core::admission;
-    let a = crate::arena::Arena::spend::<Elements>(prog).unwrap();
-    let mut scratch = vec![admission::HIDDEN_BOUNDS; a.nodes.len()];
-    admission::consensus_bounds_profile_into(
-        profile,
-        &a.types,
-        &a.nodes,
-        &a.roots,
-        usize::BITS,
-        &mut scratch,
-    )
-}
-
 #[test]
 fn verify_af8040_cross_family_rejection() {
-    use simplicity_core::{admission, codec::Profile};
     let program = || BitIter::from([0xaf, 0x80, 0x40].as_slice());
     let witness = || BitIter::from([0x80].as_slice());
     let p = RedeemNode::decode::<_, _, Elements>(program(), witness()).unwrap();
+
     assert_eq!(
         p.cmr().to_string(),
         "8f48edd03b38574898622bfde2ac6484f6bc5b5bbfc5d7c03ccc9858e66130ba"
@@ -247,7 +259,9 @@ fn verify_af8040_cross_family_rejection() {
         consensus_bounds(&p, Profile::Bitcoin),
         Err(admission::AdmissionError::InvalidDag)
     );
+
     let other = RedeemNode::decode::<_, _, crate::jet::Bitcoin>(program(), witness()).unwrap();
+
     assert_ne!(other.cmr(), p.cmr());
     assert!(matches!(
         test_tx1(other.cmr(), 0).verify_spend(&other, 0, 1),
@@ -261,7 +275,6 @@ fn verify_af8040_cross_family_rejection() {
 
 #[test]
 fn consensus_shared_products_and_tco_spends() {
-    use simplicity_core::codec::Profile;
     type N<'a> = Arc<ConstructNode<'a>>;
 
     fn duplicate<'a>(ctx: &types::Context<'a>, mut node: N<'a>, count: usize) -> N<'a> {
@@ -284,6 +297,7 @@ fn consensus_shared_products_and_tco_spends() {
             .finalize_unpruned()
             .unwrap()
     });
+
     assert!(shared.to_vec_with_witness().1.is_empty());
     test_tx1(shared.cmr(), 0)
         .verify_spend(&shared, 0, 4_000_050)
@@ -301,10 +315,12 @@ fn consensus_shared_products_and_tco_spends() {
             .finalize_unpruned()
             .unwrap()
     });
+
     assert!(BitMachine::for_program(&tco).is_err());
     let totals = consensus_bounds(&tco, Profile::Elements).unwrap();
     assert_eq!((totals.cells, totals.frames), (2_097_154, 23));
     assert!((totals.cells as usize).div_ceil(8) <= 640 * 1024);
+
     let env = test_tx1(tco.cmr(), 0);
     env.verify_spend(&tco, 0, 4_000_050).unwrap();
 }
@@ -320,6 +336,7 @@ fn invalid_inputs_fail_closed() {
     let invalid = |count, ix, cb| {
         let utxos = vec![ElementsUtxo::from(TxOut::default()); count];
         let env = ElementsEnv::new(base.tx(), utxos, ix, p.cmr(), cb, None, base.genesis_hash());
+
         assert!(env.c_tx_env().try_sighash_all().is_err());
         assert_eq!(env.c_tx_env().sighash_all().to_byte_array(), [0; 32]);
         assert_eq!(env.c_tx_env().issuances_hash().to_byte_array(), [0; 32]);
@@ -332,15 +349,18 @@ fn invalid_inputs_fail_closed() {
             Err(ExecutionError::JetFailed(_))
         ));
     };
+
     for (count, ix) in [(0, 0), (2, 0), (1, 5)] {
         invalid(count, ix, base.control_block().clone());
     }
+
     #[cfg(feature = "serde")]
     {
         let hash = elements::taproot::TapNodeHash::from_byte_array([7; 32]);
         let mut cb = base.control_block().clone();
         cb.merkle_branch = serde_json::from_value(serde_json::json!(vec![hash; 129])).unwrap();
         assert_eq!(cb.merkle_branch.as_inner().len(), 129);
+
         let mut cache = crate::policy::sighash::SighashCache::new(base.tx());
         let prev = [TxOut::default()];
         let mut sighash = |ctrl| {
@@ -352,6 +372,7 @@ fn invalid_inputs_fail_closed() {
                 base.genesis_hash(),
             )
         };
+
         assert!(sighash(base.control_block().clone()).is_ok());
         assert!(sighash(cb.clone()).is_err());
         invalid(1, 0, cb);

@@ -12,27 +12,6 @@ use crate::{
 
 type N<'a> = Arc<ConstructNode<'a>>;
 
-#[derive(Default)]
-struct Capture {
-    inputs: Vec<(Vec<u8>, usize)>,
-    outputs: Vec<(Vec<u8>, usize)>,
-    failed: bool,
-}
-
-impl ExecTracker for Capture {
-    fn visit_node(&mut self, p: &RedeemNode, input: FrameIter, output: NodeOutput) {
-        self.inputs
-            .push(input.take(p.arrow().source.bit_width()).collect_bits());
-        match output {
-            NodeOutput::Success(bits) => self
-                .outputs
-                .push(bits.take(p.arrow().target.bit_width()).collect_bits()),
-            NodeOutput::JetFailed => self.failed = true,
-            NodeOutput::NonTerminal => {}
-        }
-    }
-}
-
 pub(crate) fn compare_catalog<E: JetEnvironment>(env: &E, jets: &[E::Jet]) {
     for jet in jets {
         let program =
@@ -43,11 +22,13 @@ pub(crate) fn compare_catalog<E: JetEnvironment>(env: &E, jets: &[E::Jet]) {
             vm.input(&input).unwrap();
             vm
         };
+
         let mut capture = Capture::default();
         let (direct, traced) = (
             machine().exec(&program, env),
             machine().exec_with_tracker(&program, env, &mut capture),
         );
+
         assert_eq!(
             capture.inputs,
             [input.iter_padded().collect_bits()],
@@ -82,8 +63,10 @@ pub(crate) fn recycled_padding<E: JetEnvironment>(env: &E, jet: E::Jet) {
         let zero = Value::zero(&p.arrow().target);
         let mut m = BitMachine::for_program(&p).unwrap();
         let mut cap = Capture::default();
+
         assert_eq!(m.exec(&p, env).unwrap(), zero);
         assert_eq!(m.exec_with_tracker(&p, env, &mut cap).unwrap(), zero);
+
         let padded = zero.iter_padded().collect_bits();
         assert_eq!(cap.inputs.last(), Some(&padded));
         assert!(cap.outputs.ends_with(&[padded.clone(), padded]));
@@ -95,21 +78,31 @@ pub(crate) fn recycled_padding<E: JetEnvironment>(env: &E, jet: E::Jet) {
     }
 }
 
-#[test]
-fn core_callbacks_and_padding() {
-    compare_catalog(&CoreEnv::new(), &Core::ALL);
-    recycled_padding(&CoreEnv::new(), Core::ParseSequence);
-    #[cfg(feature = "elements")]
-    {
-        let env = crate::jet::elements::ElementsEnv::dummy();
-        compare_catalog(&env, &crate::jet::Elements::ALL);
-        recycled_padding(&env, crate::jet::Elements::ParseSequence);
+#[derive(Default)]
+struct Capture {
+    inputs: Vec<(Vec<u8>, usize)>,
+    outputs: Vec<(Vec<u8>, usize)>,
+    failed: bool,
+}
+
+impl ExecTracker for Capture {
+    fn visit_node(&mut self, p: &RedeemNode, input: FrameIter, output: NodeOutput) {
+        self.inputs
+            .push(input.take(p.arrow().source.bit_width()).collect_bits());
+        match output {
+            NodeOutput::Success(bits) => self
+                .outputs
+                .push(bits.take(p.arrow().target.bit_width()).collect_bits()),
+            NodeOutput::JetFailed => self.failed = true,
+            NodeOutput::NonTerminal => {}
+        }
     }
 }
 
 fn run_pair(program: &RedeemNode) -> Capture {
     let env = CoreEnv::new();
     let mut capture = Capture::default();
+
     let traced = BitMachine::for_program(program)
         .unwrap()
         .exec_with_tracker(program, &env, &mut capture)
@@ -118,12 +111,26 @@ fn run_pair(program: &RedeemNode) -> Capture {
         .unwrap()
         .exec(program, &env)
         .unwrap();
+
     assert_eq!(
         traced.iter_padded().collect_bits(),
         direct.iter_padded().collect_bits()
     );
     assert_eq!(traced, direct);
     capture
+}
+
+#[test]
+fn core_callbacks_and_padding() {
+    compare_catalog(&CoreEnv::new(), &Core::ALL);
+    recycled_padding(&CoreEnv::new(), Core::ParseSequence);
+
+    #[cfg(feature = "elements")]
+    {
+        let env = crate::jet::elements::ElementsEnv::dummy();
+        compare_catalog(&env, &crate::jet::Elements::ALL);
+        recycled_padding(&env, crate::jet::Elements::ParseSequence);
+    }
 }
 
 #[test]
@@ -138,6 +145,7 @@ fn callback_frame_boundaries_and_unaligned_jets() {
             assert_eq!(bits.collect_bits(), (vec![0x80], 1));
         }
     }
+
     let id = types::Context::with_context(|ctx| {
         let id = N::iden(&ctx);
         ctx.unify(&id.arrow().source, &types::Type::two_two_n(&ctx, 0), "bit")
@@ -146,6 +154,7 @@ fn callback_frame_boundaries_and_unaligned_jets() {
     });
     let mut m = BitMachine::for_program(&id).unwrap();
     m.input(&Value::u1(1)).unwrap();
+
     m.exec_with_tracker(&id, &CoreEnv::new(), &mut Bits)
         .unwrap();
 
@@ -158,6 +167,7 @@ fn callback_frame_boundaries_and_unaligned_jets() {
         .unwrap();
         N::injr(&add).finalize_unpruned().unwrap()
     });
+
     assert_eq!(
         run_pair(&p).outputs.last().unwrap(),
         &(vec![0x80, 0, 0, 0, 0], 33)
@@ -169,11 +179,13 @@ fn disconnect_c90920749040_bounds_and_frames() {
     let prog = hex::decode_to_vec("c90920749040").unwrap();
     let p =
         RedeemNode::decode::<_, _, Core>(BitIter::from(&prog[..]), BitIter::from(vec![])).unwrap();
+
     assert_eq!(
         p.ihr().to_string(),
         "85313720ee43ae0ee03f88b05e6d9e4494308c6897bdeb3e93b94559c3317484"
     );
     assert_eq!(p.to_vec_with_witness(), (prog, vec![]));
+
     let a = Arena::new::<Core>(&p, InternalSharing::default()).unwrap();
     let mut scratch = vec![admission::HIDDEN_BOUNDS; a.nodes.len()];
     let totals = admission::consensus_bounds_profile_into(
@@ -185,6 +197,7 @@ fn disconnect_c90920749040_bounds_and_frames() {
         &mut scratch,
     )
     .unwrap();
+
     assert_eq!(totals.uwords, 13);
     assert!(run_pair(&p).inputs.iter().any(|(_, w)| *w == 256));
 }
@@ -198,7 +211,9 @@ fn tail_word_reports_no_output_frame() {
             .finalize_unpruned()
             .unwrap()
     });
+
     let capture = run_pair(&program);
+
     assert_eq!(capture.inputs.len(), 3);
     // Only the unit reports a successful output frame.
     assert_eq!(capture.outputs, [(vec![], 0)]);
@@ -206,8 +221,9 @@ fn tail_word_reports_no_output_frame() {
 
 #[test]
 fn disconnect_reports_input_before_tail_move() {
-    use crate::node::DisconnectConstructible;
     use std::cell::Cell;
+
+    use crate::node::DisconnectConstructible;
 
     struct OneShot {
         request: Cell<bool>,
@@ -235,16 +251,19 @@ fn disconnect_reports_input_before_tail_move() {
         request: Cell::new(true),
         inputs: vec![],
     };
+
     BitMachine::for_program(&p)
         .unwrap()
         .exec_with_tracker(&p, &CoreEnv::new(), &mut tracker)
         .unwrap();
+
     assert_eq!(tracker.inputs, [(vec![0x5a], 8)]);
 }
 
 #[test]
 fn failed_assertions_preserve_prior_visits() {
     let env = CoreEnv::new();
+
     for (right, same_hash) in [(false, false), (true, false), (false, true), (true, true)] {
         let p = types::Context::with_context(|ctx| {
             let u = N::unit(&ctx);
@@ -275,9 +294,11 @@ fn failed_assertions_preserve_prior_visits() {
             unreachable!()
         };
         let mut tracker = SetTracker::default();
+
         let res = BitMachine::for_program(&p)
             .unwrap()
             .exec_with_tracker(&p, &env, &mut tracker);
+
         assert!(matches!(res, Err(ExecutionError::ReachedPrunedBranch(_))));
         let (case_id, assertion_id) = (case.ihr(), assertion.ihr());
         assert_eq!(
@@ -321,6 +342,7 @@ fn trace_limits_and_overlapping_transfer() {
             },
         )
     };
+
     assert!(matches!(
         run(0, base.frames),
         Err(ExecutionError::LimitExceeded(LimitError::MaxStepsExceeded))
@@ -336,7 +358,9 @@ fn trace_limits_and_overlapping_transfer() {
         machine::set_bit(&mut data, src, 0).unwrap();
         machine::write_bytes_bits(&mut data, src + 17, &[0x5a]).unwrap();
         let before = data;
+
         trace::transfer(&mut data, src, 3, v.ty()).unwrap();
+
         assert_eq!(
             Value::from_padded_bits(&mut frame_iter(&data, frame(3, 25)), v.ty()).unwrap(),
             v

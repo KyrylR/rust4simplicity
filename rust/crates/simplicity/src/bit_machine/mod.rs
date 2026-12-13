@@ -11,6 +11,8 @@ mod tracker;
 
 use std::{error, fmt, sync::Arc};
 
+use simplicity_core::{admission, analysis, bit_machine as machine, codec::Profile};
+
 use crate::arena::Arena;
 use crate::dag::InternalSharing;
 #[cfg(feature = "bitcoin")]
@@ -19,7 +21,6 @@ use crate::jet::{JetEnvironment, JetFailed, Run};
 use crate::node::RedeemNode;
 use crate::types::Final;
 use crate::{BitIter, Cmr, FailEntropy, Value};
-use simplicity_core::{admission, analysis, bit_machine as machine, codec::Profile};
 
 pub use self::limits::LimitError;
 pub use self::tracker::{
@@ -30,23 +31,6 @@ pub use crate::SpendError;
 
 /// Bits remaining in a read or write frame.
 pub type FrameIter<'a> = BitIter<core::iter::Copied<core::slice::Iter<'a, u8>>>;
-
-fn frame(start: u32, len: u32) -> machine::Frame {
-    machine::Frame {
-        start,
-        cursor: start,
-        end: start + len,
-        _pad: 0,
-    }
-}
-
-fn frame_iter(data: &[u8], f: machine::Frame) -> FrameIter<'_> {
-    if f.cursor < f.end {
-        BitIter::byte_slice_window(data, f.cursor as usize, f.end as usize)
-    } else {
-        BitIter::from([].iter().copied())
-    }
-}
 
 pub(crate) const INVALID: ExecutionError = ExecutionError::LimitExceeded(LimitError::InvalidBounds);
 
@@ -67,43 +51,16 @@ impl BitMachine {
         ))
     }
 
-    fn with_cells(program: &RedeemNode, cells: u32) -> Self {
-        Self {
-            data: vec![0; (cells as usize).div_ceil(8)],
-            input_width: 0,
-            source_ty: program.arrow().source.clone(),
-        }
-    }
-
-    fn output(&mut self, start: u32, ty: &Final) -> Result<Value, ExecutionError> {
-        trace::transfer(&mut self.data, start, start, ty)?;
-        let out = frame(start, ty.bit_width() as u32);
-        Value::from_padded_bits(&mut frame_iter(&self.data, out), ty).map_err(|_| INVALID)
-    }
-
-    #[cfg(test)]
-    pub fn test_exec<JE: JetEnvironment>(
-        program: Arc<crate::node::ConstructNode>,
-        env: &JE,
-    ) -> Result<Value, ExecutionError> {
-        let prog = program
-            .finalize_types_non_program()
-            .expect("finalizing types")
-            .finalize(&mut crate::node::SimpleFinalizer::new(None.into_iter()))
-            .expect("finalizing");
-        Self::for_program(&prog)
-            .expect("reasonable bounds")
-            .exec(&prog, env)
-    }
-
     /// Load the program input into the initial read frame.
     pub fn input(&mut self, input: &Value) -> Result<(), ExecutionError> {
         if self.input_width != 0 || !input.is_of_type(&self.source_ty) {
             return Err(ExecutionError::InputWrongType(self.source_ty.clone()));
         }
+
         for (i, bit) in input.iter_padded().enumerate() {
             machine::set_bit(&mut self.data, i as u32, bit.into()).map_err(|_| INVALID)?;
         }
+
         self.input_width = input.padded_len() as u32;
         Ok(())
     }
@@ -129,26 +86,31 @@ impl BitMachine {
         self.execute(program, env, tracker, true)
     }
 
+    #[cfg(test)]
+    pub fn test_exec<JE: JetEnvironment>(
+        program: Arc<crate::node::ConstructNode>,
+        env: &JE,
+    ) -> Result<Value, ExecutionError> {
+        let prog = program
+            .finalize_types_non_program()
+            .expect("finalizing types")
+            .finalize(&mut crate::node::SimpleFinalizer::new(None.into_iter()))
+            .expect("finalizing");
+
+        Self::for_program(&prog)
+            .expect("reasonable bounds")
+            .exec(&prog, env)
+    }
+
     pub(crate) fn check_ready(&self, program: &RedeemNode) -> Result<(), ExecutionError> {
         if self.source_ty != program.arrow().source
             || (self.input_width == 0) != self.source_ty.is_empty()
         {
             return Err(ExecutionError::InputWrongType(self.source_ty.clone()));
         }
+
         LimitError::check_program(program)?;
         Ok(())
-    }
-
-    fn execute<JE: JetEnvironment, T: ExecTracker>(
-        &mut self,
-        program: &RedeemNode,
-        env: &JE,
-        tracker: &mut T,
-        tracked: bool,
-    ) -> Result<Value, ExecutionError> {
-        self.check_ready(program)?;
-        let arena = Arena::new::<JE::Jet>(program, InternalSharing::default())?;
-        self.execute_arena(program, &arena, env, tracker, tracked)
     }
 
     pub(crate) fn execute_arena<JE: JetEnvironment, T: ExecTracker>(
@@ -175,6 +137,7 @@ impl BitMachine {
 
             let mut mask = vec![0; arena.nodes.len()];
             let result = self.run_arena(arena, &run, &mut mask);
+
             for (&node, mut flags) in arena.source.iter().zip(mask) {
                 // Core records directions only for cases.
                 // A successful assertion has exactly one possible direction.
@@ -187,73 +150,9 @@ impl BitMachine {
                 }
                 tracker.visits(node, flags);
             }
+
             result
         })?
-    }
-
-    fn run_arena(
-        &mut self,
-        arena: &Arena<'_>,
-        run: &Run<'_>,
-        mask: &mut [u8],
-    ) -> Result<Value, ExecutionError> {
-        let profile = match run {
-            Run::Core(_) => Profile::Core(false),
-            #[cfg(feature = "bitcoin")]
-            Run::Bitcoin(_) => Profile::Bitcoin,
-            #[cfg(feature = "elements")]
-            Run::Elements(_) => Profile::Elements,
-        };
-        let bounds = arena.bounds(profile)?;
-        let count = arena.nodes.len();
-        let root = *arena.nodes.last().ok_or(INVALID)?;
-        let frame_count = analysis::total_frames(bounds).map_err(|_| INVALID)? as usize;
-        let cells = analysis::total_cells(&arena.types, arena.types.len(), root, bounds)
-            .map_err(|_| INVALID)?;
-        self.data.resize((cells as usize).div_ceil(8), 0);
-        let mut reads = vec![frame(0, 0); frame_count];
-        let mut writes = vec![frame(0, 0); frame_count];
-        let mut stack = vec![machine::CallStep { tag: 0, arg: 0 }; bounds.max_stack as usize];
-        macro_rules! execute {
-            ($entry:ident $(,$extra:expr)*) => {
-                machine::$entry(
-                    &arena.types, arena.types.len(), &arena.nodes, &arena.roots, count, (count - 1) as u32,
-                    &arena.bits, &arena.words, &mut self.data, &mut reads, &mut writes, &mut stack,
-                    u32::MAX $(,$extra)*
-                )
-            };
-        }
-        let result = match (run, mask.is_empty()) {
-            (Run::Core(_), true) => execute!(exec_into),
-            (Run::Core(_), false) => execute!(exec_into_tracked, mask),
-            #[cfg(feature = "bitcoin")]
-            (Run::Bitcoin(r), true) => execute!(exec_into_bitcoin, r),
-            #[cfg(feature = "bitcoin")]
-            (Run::Bitcoin(r), false) => execute!(exec_into_bitcoin_tracked, mask, r),
-            #[cfg(feature = "elements")]
-            (Run::Elements(r), true) => execute!(exec_into_elements, r),
-            #[cfg(feature = "elements")]
-            (Run::Elements(r), false) => execute!(exec_into_elements_tracked, mask, r),
-        };
-        let program = arena.source.last().ok_or(INVALID)?;
-        match result {
-            Ok(out) => self.output(out.start, &program.arrow().target),
-            Err(machine::ExecError::JetFailed) => Err(JetFailed.into()),
-            // Replay failures to recover the exact entropy or hidden CMR.
-            Err(machine::ExecError::FailNode | machine::ExecError::AssertFailed) => {
-                // Discard attempted assertions so replay records only taken branches.
-                mask.fill(0);
-                self.trace(
-                    arena,
-                    run,
-                    &mut NoTracker,
-                    mask,
-                    trace::Limits::for_program(program),
-                )?;
-                Err(INVALID)
-            }
-            Err(_) => Err(INVALID),
-        }
     }
 
     pub(crate) fn check_coverage<JE: JetEnvironment>(
@@ -263,6 +162,7 @@ impl BitMachine {
         let mut machine = Self::for_program(program)?;
         let arena = Arena::new::<JE::Jet>(program, InternalSharing::default())?;
         let mut flags = vec![0; arena.nodes.len()];
+
         env.with_run(|run| machine.run_arena(&arena, &run, &mut flags))??;
         admission::check_coverage(&arena.nodes, arena.nodes.len(), &flags)
             .map_err(|_| ExecutionError::PruningFailed)
@@ -282,6 +182,7 @@ impl BitMachine {
         if !program.arrow().source.is_unit() || !program.arrow().target.is_unit() {
             return Err(SpendError::InvalidProgram);
         }
+
         let arena = Arena::spend::<JE::Jet>(program)?;
         let totals = admission::consensus_bounds_profile_into(
             jet::profile::<JE::Jet>(),
@@ -310,20 +211,103 @@ impl BitMachine {
         })
         .map_err(|_| SpendError::InvalidEnvironment)?
         .map_err(SpendError::Execution)?;
+
         admission::check_coverage(&arena.nodes, arena.nodes.len(), &flags).map_err(spend_error)
     }
-}
 
-#[cfg(feature = "bitcoin")]
-fn spend_error(error: admission::AdmissionError) -> SpendError {
-    use admission::AdmissionError::*;
-    match error {
-        InvalidDag => SpendError::InvalidProgram,
-        ExecMemory => SpendError::ExecMemory,
-        ExecBudget => SpendError::ExecBudget,
-        Overweight => SpendError::Overweight,
-        AntiDos => SpendError::AntiDos,
-        InvalidWordSize | Workspace => SpendError::InvalidWorkspace,
+    fn with_cells(program: &RedeemNode, cells: u32) -> Self {
+        Self {
+            data: vec![0; (cells as usize).div_ceil(8)],
+            input_width: 0,
+            source_ty: program.arrow().source.clone(),
+        }
+    }
+
+    fn output(&mut self, start: u32, ty: &Final) -> Result<Value, ExecutionError> {
+        trace::transfer(&mut self.data, start, start, ty)?;
+        let out = frame(start, ty.bit_width() as u32);
+        Value::from_padded_bits(&mut frame_iter(&self.data, out), ty).map_err(|_| INVALID)
+    }
+
+    fn execute<JE: JetEnvironment, T: ExecTracker>(
+        &mut self,
+        program: &RedeemNode,
+        env: &JE,
+        tracker: &mut T,
+        tracked: bool,
+    ) -> Result<Value, ExecutionError> {
+        self.check_ready(program)?;
+        let arena = Arena::new::<JE::Jet>(program, InternalSharing::default())?;
+        self.execute_arena(program, &arena, env, tracker, tracked)
+    }
+
+    fn run_arena(
+        &mut self,
+        arena: &Arena<'_>,
+        run: &Run<'_>,
+        mask: &mut [u8],
+    ) -> Result<Value, ExecutionError> {
+        let profile = match run {
+            Run::Core(_) => Profile::Core(false),
+            #[cfg(feature = "bitcoin")]
+            Run::Bitcoin(_) => Profile::Bitcoin,
+            #[cfg(feature = "elements")]
+            Run::Elements(_) => Profile::Elements,
+        };
+        let bounds = arena.bounds(profile)?;
+        let count = arena.nodes.len();
+        let root = *arena.nodes.last().ok_or(INVALID)?;
+        let frame_count = analysis::total_frames(bounds).map_err(|_| INVALID)? as usize;
+        let cells = analysis::total_cells(&arena.types, arena.types.len(), root, bounds)
+            .map_err(|_| INVALID)?;
+
+        self.data.resize((cells as usize).div_ceil(8), 0);
+        let mut reads = vec![frame(0, 0); frame_count];
+        let mut writes = vec![frame(0, 0); frame_count];
+        let mut stack = vec![machine::CallStep { tag: 0, arg: 0 }; bounds.max_stack as usize];
+
+        macro_rules! execute {
+            ($entry:ident $(,$extra:expr)*) => {
+                machine::$entry(
+                    &arena.types, arena.types.len(), &arena.nodes, &arena.roots, count, (count - 1) as u32,
+                    &arena.bits, &arena.words, &mut self.data, &mut reads, &mut writes, &mut stack,
+                    u32::MAX $(,$extra)*
+                )
+            };
+        }
+
+        let result = match (run, mask.is_empty()) {
+            (Run::Core(_), true) => execute!(exec_into),
+            (Run::Core(_), false) => execute!(exec_into_tracked, mask),
+            #[cfg(feature = "bitcoin")]
+            (Run::Bitcoin(r), true) => execute!(exec_into_bitcoin, r),
+            #[cfg(feature = "bitcoin")]
+            (Run::Bitcoin(r), false) => execute!(exec_into_bitcoin_tracked, mask, r),
+            #[cfg(feature = "elements")]
+            (Run::Elements(r), true) => execute!(exec_into_elements, r),
+            #[cfg(feature = "elements")]
+            (Run::Elements(r), false) => execute!(exec_into_elements_tracked, mask, r),
+        };
+
+        let program = arena.source.last().ok_or(INVALID)?;
+        match result {
+            Ok(out) => self.output(out.start, &program.arrow().target),
+            Err(machine::ExecError::JetFailed) => Err(JetFailed.into()),
+            // Replay failures to recover the exact entropy or hidden CMR.
+            Err(machine::ExecError::FailNode | machine::ExecError::AssertFailed) => {
+                // Discard attempted assertions so replay records only taken branches.
+                mask.fill(0);
+                self.trace(
+                    arena,
+                    run,
+                    &mut NoTracker,
+                    mask,
+                    trace::Limits::for_program(program),
+                )?;
+                Err(INVALID)
+            }
+            Err(_) => Err(INVALID),
+        }
     }
 }
 
@@ -378,6 +362,37 @@ impl error::Error for ExecutionError {
 
 impl_from!(ExecutionError: LimitError => LimitExceeded, JetFailed => JetFailed);
 
+fn frame(start: u32, len: u32) -> machine::Frame {
+    machine::Frame {
+        start,
+        cursor: start,
+        end: start + len,
+        _pad: 0,
+    }
+}
+
+fn frame_iter(data: &[u8], f: machine::Frame) -> FrameIter<'_> {
+    if f.cursor < f.end {
+        BitIter::byte_slice_window(data, f.cursor as usize, f.end as usize)
+    } else {
+        BitIter::from([].iter().copied())
+    }
+}
+
+#[cfg(feature = "bitcoin")]
+fn spend_error(error: admission::AdmissionError) -> SpendError {
+    use admission::AdmissionError::*;
+
+    match error {
+        InvalidDag => SpendError::InvalidProgram,
+        ExecMemory => SpendError::ExecMemory,
+        ExecBudget => SpendError::ExecBudget,
+        Overweight => SpendError::Overweight,
+        AntiDos => SpendError::AntiDos,
+        InvalidWordSize | Workspace => SpendError::InvalidWorkspace,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -394,6 +409,7 @@ mod tests {
                 .unwrap()
                 .finalize_pruned(&CoreEnv::new())
                 .unwrap();
+
             BitMachine::for_program(&p)
                 .unwrap()
                 .exec(&p, &CoreEnv::new())
@@ -407,6 +423,7 @@ mod tests {
                 BitIter::from([].as_slice()),
             )
             .unwrap();
+
             assert_eq!(
                 p.cmr().to_string(),
                 "0075f5368af7b453c2f7318493df12567bc6d733cf1ebb69a08ce93e1e529956"
@@ -435,6 +452,7 @@ mod tests {
             for _ in 0..100 {
                 bomb = N::pair(&bomb, &bomb).unwrap();
             }
+
             let _ = bomb.finalize_pruned(&CoreEnv::new());
         });
     }

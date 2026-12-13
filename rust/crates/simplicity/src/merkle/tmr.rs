@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use super::{impl_mr_ops, impl_mr_type};
 use simplicity_core::merkle as roots;
+
+use super::{impl_mr_ops, impl_mr_type};
 
 impl_mr_type! {
     /// The type Merkle root identifies a type by its tree of units, sums and products.
@@ -24,24 +25,25 @@ impl Tmr {
         Self::combine(roots::TMR_PROD_IV, left, right)
     }
 
+    /// Return the root of the sum of unit and this type.
+    pub fn successor(self) -> Self {
+        Self::sum(Self::unit(), self)
+    }
+
     const fn combine(iv: [u32; 8], left: Tmr, right: Tmr) -> Self {
         let state = hashes::sha256::Midstate::new(super::iv(iv), 64)
             .update_2x32_unoptimized(&left.0, &right.0);
         Self(state.to_parts().0)
     }
-
-    /// Return the root of the sum of unit and this type.
-    pub fn successor(self) -> Self {
-        Self::sum(Self::unit(), self)
-    }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use super::*;
     use crate::jet::Jet;
     use crate::types::{self, Final};
-    use std::sync::Arc;
 
     #[test]
     fn tmr_vectors_and_tables() {
@@ -53,12 +55,15 @@ mod tests {
                 (roots::TMR_PROD_IV, "prod"),
             ],
         );
+
         const BIT: Tmr = Tmr::sum_unoptimized(Tmr::unit(), Tmr::unit());
         const PAIR: Tmr = Tmr::product_unoptimized(BIT, BIT);
         let bit = Tmr::sum(Tmr::unit(), Tmr::unit());
         let pair = Tmr::product(bit, bit);
+
         assert_eq!((bit, pair), (BIT, PAIR));
         assert_eq!([bit, pair], Tmr::TWO_TWO_N[..2]);
+
         types::Context::with_context(|ctx| {
             let tmrs: Vec<_> = types::Type::powers_of_two(&ctx, Tmr::TWO_TWO_N.len())
                 .iter()
@@ -70,14 +75,17 @@ mod tests {
         let mut fin = Final::two_two_n_fixed::<3>().successor();
         let mut tmr = Tmr::TWO_TWO_N[3].successor();
         assert_eq!(Tmr::BUFFER8_TWO_N_PLUS_ONE.len(), 16);
+
         for (n, expected) in Tmr::BUFFER8_TWO_N_PLUS_ONE.into_iter().enumerate() {
             if n > 0 {
                 tmr = Tmr::product(Tmr::TWO_TWO_N[n + 3].successor(), tmr);
                 fin = Final::product(Final::two_two_n(n + 3).unwrap().successor(), fin);
             }
+
             assert_eq!(fin.tmr(), tmr);
             assert_eq!(fin, Final::buffer8_two_n_plus_one(n).unwrap());
             assert_eq!(tmr, expected);
+
             if n == 5 {
                 let ctx = Final::product(
                     Arc::clone(&fin),

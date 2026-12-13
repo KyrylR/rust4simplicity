@@ -7,8 +7,11 @@ pub mod cmr;
 pub mod ihr;
 pub mod tmr;
 
-use crate::{BitCollector, Value};
 use std::fmt;
+
+use simplicity_core::sha256;
+
+use crate::{BitCollector, Value};
 
 /// A type with a commitment Merkle root.
 pub trait HasCmr {
@@ -54,16 +57,17 @@ impl AsRef<[u8]> for FailEntropy {
 
 /// SHA-256 hash of a value's compact bit encoding, used in IHRs and AMRs.
 fn compact_value(value: &Value) -> [u8; 32] {
-    use simplicity_core::sha256;
     let (mut bytes, len) = value.iter_compact().collect_bits();
     if len.is_multiple_of(8) {
         return sha256::hash_bytes(&bytes);
     }
+
     // SHA-256 padding starts immediately after the last compact bit.
     // The length field excludes padding and the unselected arm.
     bytes[len / 8] |= 0x80 >> (len % 8);
     bytes.resize((bytes.len() + 8).next_multiple_of(64) - 8, 0);
     bytes.extend_from_slice(&(len as u64).to_be_bytes());
+
     let (blocks, _) = bytes.as_chunks::<64>();
     sha256::state_to_bytes(blocks.iter().fold(sha256::IV, sha256::compress))
 }
@@ -73,10 +77,12 @@ const fn iv(words: [u32; 8]) -> [u8; 32] {
     let mut bytes = [0; 32];
     let (chunks, _) = bytes.as_chunks_mut::<4>();
     let mut i = 0;
+
     while i < words.len() {
         chunks[i] = words[i].to_be_bytes();
         i += 1;
     }
+
     bytes
 }
 
@@ -171,45 +177,53 @@ use impl_cmr_common;
 pub(super) fn check_ivs(prefix: &str, cases: &[([u32; 8], &str)]) {
     for &(iv, name) in cases {
         let tag = format!("Simplicity\x1f{prefix}{name}");
-        assert_eq!(iv, simplicity_core::sha256::bip340_tag(tag.as_bytes()));
+        assert_eq!(iv, sha256::bip340_tag(tag.as_bytes()));
     }
 }
 
-#[test]
-fn sparse_witness_uses_only_the_selected_tag() {
+#[cfg(test)]
+mod tests {
+    use simplicity_core::merkle;
+
+    use super::*;
     use crate::{
         Amr, BitIter, Imr,
         types::{Final, FinalArrow},
     };
-    use simplicity_core::merkle;
 
-    let wide = Final::two_two_n(23).unwrap();
-    let arrow = FinalArrow {
-        source: Final::unit(),
-        target: Final::sum(Final::unit(), wide.clone()),
-    };
-    let value = Value::left(Value::unit(), wide);
-    let mut bits = BitIter::from(vec![0x40]);
-    assert_eq!(
-        Value::from_compact_bits(&mut bits, &arrow.target).unwrap(),
-        value
-    );
-    assert_eq!(bits.next(), Some(true));
-    let bit = Value::u1(0);
-    assert_eq!(value.prune(bit.ty()), Some(bit.clone()));
-    assert_eq!(value.prune(&Final::unit()), Some(Value::unit()));
-    let digest = compact_value(&bit);
-    let target = arrow.target.tmr();
-    assert_eq!(
-        Imr::witness(&arrow, &value).to_byte_array(),
-        merkle::imr_witness(&digest, target.as_byte_array())
-    );
-    assert_eq!(
-        Amr::witness(&arrow, &value).to_byte_array(),
-        merkle::amr_witness(
-            arrow.source.tmr().as_byte_array(),
-            target.as_byte_array(),
-            &digest
-        )
-    );
+    #[test]
+    fn sparse_witness_uses_only_the_selected_tag() {
+        let wide = Final::two_two_n(23).unwrap();
+        let arrow = FinalArrow {
+            source: Final::unit(),
+            target: Final::sum(Final::unit(), wide.clone()),
+        };
+        let value = Value::left(Value::unit(), wide);
+        let mut bits = BitIter::from(vec![0x40]);
+
+        assert_eq!(
+            Value::from_compact_bits(&mut bits, &arrow.target).unwrap(),
+            value
+        );
+        assert_eq!(bits.next(), Some(true));
+
+        let bit = Value::u1(0);
+        assert_eq!(value.prune(bit.ty()), Some(bit.clone()));
+        assert_eq!(value.prune(&Final::unit()), Some(Value::unit()));
+
+        let digest = compact_value(&bit);
+        let target = arrow.target.tmr();
+        assert_eq!(
+            Imr::witness(&arrow, &value).to_byte_array(),
+            merkle::imr_witness(&digest, target.as_byte_array())
+        );
+        assert_eq!(
+            Amr::witness(&arrow, &value).to_byte_array(),
+            merkle::amr_witness(
+                arrow.source.tmr().as_byte_array(),
+                target.as_byte_array(),
+                &digest
+            )
+        );
+    }
 }

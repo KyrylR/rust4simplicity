@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
+use std::io;
+use std::sync::Arc;
+
+use super::{
+    Commit, CommitData, CommitNode, Construct, ConstructData, ConstructNode, Inner, Marker,
+    NoDisconnect, NoWitness, Node,
+};
 use crate::analysis::NodeBounds;
 use crate::bit_machine::{ExecutionError, PruneTracker, SetTracker};
 use crate::dag::{InternalSharing, MaxSharing};
@@ -7,14 +14,6 @@ use crate::encode;
 use crate::jet::{Jet, JetEnvironment};
 use crate::types::{self, FinalArrow};
 use crate::{Amr, BitIter, BitWriter, Cmr, DecodeError, Ihr, Imr, Value};
-
-use super::{
-    Commit, CommitData, CommitNode, Construct, ConstructData, ConstructNode, Inner, Marker,
-    NoDisconnect, NoWitness, Node,
-};
-
-use std::io;
-use std::sync::Arc;
 
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
 pub struct Redeem {
@@ -32,9 +31,6 @@ impl Marker for Redeem {
     }
 }
 
-/// A fully typed node with witnesses and disconnects ready for execution.
-pub type RedeemNode = Node<Redeem>;
-
 #[derive(Clone, Debug)]
 pub struct RedeemData {
     amr: Amr,
@@ -44,24 +40,7 @@ pub struct RedeemData {
     bounds: NodeBounds,
 }
 
-impl PartialEq for RedeemData {
-    fn eq(&self, other: &Self) -> bool {
-        self.ihr == other.ihr
-    }
-}
-impl Eq for RedeemData {}
-
-impl std::hash::Hash for RedeemData {
-    fn hash<H: std::hash::Hasher>(&self, hasher: &mut H) {
-        self.ihr.hash(hasher)
-    }
-}
-
 impl RedeemData {
-    fn merkle_child(&self) -> super::MerkleChild<'_> {
-        (&self.arrow, self.imr, self.amr)
-    }
-
     pub fn new(arrow: FinalArrow, inner: Inner<&Arc<Self>, &Arc<Self>, Value>) -> Self {
         let bounds = match &inner {
             Inner::Iden => NodeBounds::iden(arrow.source.bit_width()),
@@ -87,6 +66,7 @@ impl RedeemData {
             Inner::Jet(j) => NodeBounds::jet(j.as_ref()),
             Inner::Word(w) => NodeBounds::const_word(w),
         };
+
         let (imr, amr) = super::merkle_step(
             &arrow,
             inner
@@ -104,7 +84,28 @@ impl RedeemData {
             bounds,
         }
     }
+
+    fn merkle_child(&self) -> super::MerkleChild<'_> {
+        (&self.arrow, self.imr, self.amr)
+    }
 }
+
+impl PartialEq for RedeemData {
+    fn eq(&self, other: &Self) -> bool {
+        self.ihr == other.ihr
+    }
+}
+
+impl Eq for RedeemData {}
+
+impl std::hash::Hash for RedeemData {
+    fn hash<H: std::hash::Hasher>(&self, hasher: &mut H) {
+        self.ihr.hash(hasher)
+    }
+}
+
+/// A fully typed node with witnesses and disconnects ready for execution.
+pub type RedeemNode = Node<Redeem>;
 
 impl RedeemNode {
     /// Return the node's IMR.
@@ -188,6 +189,7 @@ impl RedeemNode {
             construct
                 .set_arrow_to_program()
                 .map_err(DecodeError::Type)?;
+
             let mut width = 0;
             construct.to_redeem(
                 DecodeError::Type,
@@ -201,10 +203,12 @@ impl RedeemNode {
                 },
             )
         })?;
+
         witness
             .close()
             .map_err(|e| DecodeError::Decode(crate::decode::Error::BitIter(e)))?;
         program.check_sharing()?;
+
         Ok(program)
     }
 
@@ -213,6 +217,7 @@ impl RedeemNode {
     pub fn from_str<J: Jet>(prog: &str, wit: &str) -> Result<Arc<Self>, crate::ParseError> {
         let prog_iter = super::decode_base64(prog)?;
         let wit_iter = BitIter::from(hex::decode_to_vec(wit).map_err(crate::ParseError::Hex)?);
+
         Self::decode::<_, _, J>(prog_iter, wit_iter).map_err(crate::ParseError::Decode)
     }
 
@@ -239,10 +244,37 @@ impl RedeemNode {
 mod tests {
     use super::*;
     use crate::BitMachine;
+    use crate::bit_machine::{ExecTracker, FrameIter, NodeOutput};
+    #[cfg(feature = "human_encoding")]
+    use crate::dag::DagLike;
     #[cfg(feature = "human_encoding")]
     use crate::human_encoding::Forest;
+    #[cfg(feature = "elements")]
+    use crate::jet::Elements;
+    #[cfg(all(feature = "elements", feature = "human_encoding"))]
+    use crate::jet::elements::ElementsEnv;
     use crate::jet::{Core, CoreEnv};
     use crate::node::{CoreConstructible, SimpleFinalizer};
+    #[cfg(all(feature = "elements", feature = "human_encoding"))]
+    use crate::types::Final;
+
+    type N<'b> = Arc<ConstructNode<'b>>;
+
+    fn comp<'b>(a: &N<'b>, b: &N<'b>) -> N<'b> {
+        N::comp(a, b).unwrap()
+    }
+
+    fn pair<'b>(a: &N<'b>, b: &N<'b>) -> N<'b> {
+        N::pair(a, b).unwrap()
+    }
+
+    fn case<'b>(a: &N<'b>, b: &N<'b>) -> N<'b> {
+        N::case(a, b).unwrap()
+    }
+
+    fn build(f: for<'b> fn(&types::Context<'b>) -> N<'b>) -> Arc<RedeemNode> {
+        types::Context::with_context(|ctx| f(&ctx).finalize_unpruned().unwrap())
+    }
 
     #[cfg_attr(not(feature = "base64"), allow(unused_variables))]
     #[track_caller]
@@ -251,6 +283,7 @@ mod tests {
         let wb = hex::decode_to_vec(wit).unwrap();
         let p =
             RedeemNode::decode::<_, _, J>(BitIter::from(&pb[..]), BitIter::from(&wb[..])).unwrap();
+
         assert_eq!(p.cmr().to_string(), cmr);
         assert_eq!(p.amr().to_string(), amr);
         assert_eq!(p.ihr().to_string(), ihr);
@@ -264,6 +297,23 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "human_encoding")]
+    fn parse_unpruned<J: Jet>(s: &str, wit: &[(&str, Value)]) -> Arc<RedeemNode> {
+        let map = wit
+            .iter()
+            .map(|(k, v)| (Arc::from(*k), v.clone()))
+            .collect();
+
+        types::Context::with_context(|ctx| {
+            Forest::parse::<J>(s)
+                .unwrap()
+                .to_witness_node(&ctx, &map)
+                .unwrap()
+                .finalize_unpruned()
+                .unwrap()
+        })
+    }
+
     #[test]
     fn redeem_finalize_and_decode_errors() {
         let eq = CommitNode::decode::<_, Core>(BitIter::from(
@@ -275,6 +325,7 @@ mod tests {
                 0xDEAD_BEEF,
             ))))
             .unwrap();
+
         assert_eq!(
             fin.to_vec_with_witness(),
             (
@@ -286,6 +337,7 @@ mod tests {
         let dec = |p: &[u8], w: &[u8]| {
             RedeemNode::decode::<_, _, Core>(BitIter::from(p), BitIter::from(w))
         };
+
         assert_eq!(
             dec(&[0xc1, 0x08, 0x04, 0x00], &[]).unwrap_err().to_string(),
             DecodeError::Decode(crate::decode::Error::SharingNotMaximal).to_string()
@@ -375,40 +427,26 @@ mod tests {
                 "xtXyYRQDJLGGIJJonwvxOqRTamOQiwbfM2EMA+InecBt8gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4o2MBAA=",
             ),
         ] {
-            check_vec::<crate::jet::Elements>(p, w, c, a, i, b);
+            check_vec::<Elements>(p, w, c, a, i, b);
         }
-    }
-
-    #[cfg(feature = "human_encoding")]
-    fn parse_unpruned<J: Jet>(s: &str, wit: &[(&str, Value)]) -> Arc<RedeemNode> {
-        let map = wit
-            .iter()
-            .map(|(k, v)| (Arc::from(*k), v.clone()))
-            .collect();
-        types::Context::with_context(|ctx| {
-            Forest::parse::<J>(s)
-                .unwrap()
-                .to_witness_node(&ctx, &map)
-                .unwrap()
-                .finalize_unpruned()
-                .unwrap()
-        })
     }
 
     #[test]
     #[cfg(feature = "human_encoding")]
     fn prune_sharing_and_hidden_witness() {
-        use crate::dag::DagLike;
         let env = CoreEnv::new();
         let u = parse_unpruned::<Core>(
             "main := comp (pair (pair (injl unit) unit) (pair (injr unit) unit)) \
              (comp (pair (take (case unit unit)) (drop (case unit unit))) unit)",
             &[],
         );
+
         assert!(!u.as_ref().is_shared_as::<MaxSharing<Redeem>>());
+
         let p = u.prune(&env).unwrap();
         let n_int = p.as_ref().post_order_iter::<InternalSharing>().count();
         let n_max = p.as_ref().post_order_iter::<MaxSharing<Redeem>>().count();
+
         assert_eq!(n_int, n_max);
         assert!(p.as_ref().is_shared_as::<MaxSharing<Redeem>>());
         assert_eq!(
@@ -419,17 +457,20 @@ mod tests {
         let wit = [("wit1", Value::u1(0)), ("wit2", Value::u8(7))];
         let hdr = "wit1 := witness : 1 -> 2 wit2 := witness : 1 -> 2^8 input := pair wit1 wit2 : 1 -> 2 * 2^8";
         let tail = "(comp (pair iden iden) (comp jet_eq_8 jet_verify)) main := comp input (case skip read) : 1 -> 1";
+
         for mid in [
             "proj := drop iden skip := comp proj unit read := comp proj",
             "skip := comp (drop iden) unit read := comp (drop iden)",
         ] {
             let u = parse_unpruned::<Core>(&format!("{hdr} {mid} {tail}"), &wit);
             let p = u.prune(&env).unwrap();
+
             assert_eq!(p.cmr(), u.cmr());
             assert_eq!(
                 p.encode_with_witness(&mut vec![], &mut vec![]).unwrap().1,
                 1
             );
+
             let (pb, wb) = p.to_vec_with_witness();
             let d = RedeemNode::decode::<_, _, Core>(BitIter::from(pb), BitIter::from(wb)).unwrap();
             assert_eq!(d.ihr(), p.ihr());
@@ -439,7 +480,6 @@ mod tests {
     #[test]
     #[cfg(all(feature = "elements", feature = "human_encoding"))]
     fn prune_product_and_sum_types() {
-        use crate::{jet::Elements, jet::elements::ElementsEnv, types::Final};
         let env = ElementsEnv::dummy();
         let prod_src = |ty, proc| {
             format!(
@@ -465,6 +505,7 @@ mod tests {
         );
         let z = Value::u64(0);
         let zz = Value::product(z.clone(), z.clone());
+
         for (src, sw, exp, ew) in [
             (
                 &p_full,
@@ -515,6 +556,7 @@ mod tests {
             );
             let o1 = BitMachine::for_program(&u).unwrap().exec(&u, &env).unwrap();
             let p = u.prune(&env).unwrap();
+
             assert_eq!(p.ihr(), e.ihr());
             assert_eq!(
                 o1,
@@ -523,33 +565,18 @@ mod tests {
         }
     }
 
-    type N<'b> = Arc<ConstructNode<'b>>;
-    fn comp<'b>(a: &N<'b>, b: &N<'b>) -> N<'b> {
-        N::comp(a, b).unwrap()
-    }
-
-    fn pair<'b>(a: &N<'b>, b: &N<'b>) -> N<'b> {
-        N::pair(a, b).unwrap()
-    }
-
-    fn case<'b>(a: &N<'b>, b: &N<'b>) -> N<'b> {
-        N::case(a, b).unwrap()
-    }
-
-    fn build(f: for<'b> fn(&types::Context<'b>) -> N<'b>) -> Arc<RedeemNode> {
-        types::Context::with_context(|ctx| f(&ctx).finalize_unpruned().unwrap())
-    }
-
     #[test]
     fn prune_shared_ihr_edge_cases() {
         let env = CoreEnv::new();
         let check = |u: &RedeemNode| {
             let p = u.prune(&env).unwrap();
             assert_eq!(p.cmr(), u.cmr());
+
             let (pb, wb) = p.to_vec_with_witness();
             let d = RedeemNode::decode::<_, _, Core>(BitIter::from(pb), BitIter::from(wb)).unwrap();
             BitMachine::for_program(&d).unwrap().exec(&d, &env).unwrap();
         };
+
         fn pin<'b>(ctx: &types::Context<'b>, node: &N<'b>) -> N<'b> {
             let (u, id) = (N::unit(ctx), N::iden(ctx));
             let body = case(&u, &N::take(&N::jet(ctx, &Core::Verify)));
@@ -591,27 +618,31 @@ mod tests {
                 };
                 comp(&both, &u()).finalize_unpruned().unwrap()
             });
+
             check(&p);
         }
     }
 
     #[test]
     fn prune_faulty_tracker_and_non_program() {
-        use crate::bit_machine::{ExecTracker, FrameIter, NodeOutput};
         struct NoRight(SetTracker);
+
         impl ExecTracker for NoRight {
             fn visit_node(&mut self, n: &RedeemNode, i: FrameIter, o: NodeOutput) {
                 self.0.visit_node(n, i, o);
             }
         }
+
         impl PruneTracker for NoRight {
             fn contains_left(&self, _: Ihr) -> bool {
                 true
             }
+
             fn contains_right(&self, _: Ihr) -> bool {
                 false
             }
         }
+
         let env = CoreEnv::new();
         let u = build(|ctx| {
             comp(
@@ -619,6 +650,7 @@ mod tests {
                 &case(&N::unit(ctx), &N::unit(ctx)),
             )
         });
+
         assert!(matches!(
             u.prune_with_tracker(&env, &mut NoRight(SetTracker::default())),
             Err(ExecutionError::PruningFailed)
@@ -626,6 +658,7 @@ mod tests {
 
         let expr = build(|ctx| N::injl(&N::unit(ctx)));
         let pruned = expr.prune(&env).unwrap();
+
         assert_eq!(pruned.arrow(), expr.arrow());
     }
 }

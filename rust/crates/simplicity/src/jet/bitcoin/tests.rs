@@ -10,7 +10,7 @@ use bitcoin::transaction::Version;
 use bitcoin::{Amount, OutPoint, ScriptBuf, Sequence, Transaction, TxIn, TxOut, Txid, Witness};
 
 use crate::bit_machine::ExecutionError;
-use crate::jet::{Bitcoin, BitcoinEnv};
+use crate::jet::{Bitcoin, BitcoinEnv, Jet};
 use crate::node::{ConstructNode, CoreConstructible as _};
 use crate::types::{self, Final};
 use crate::{BitIter, BitMachine, Cmr, Cost, RedeemNode, SpendError, Value};
@@ -40,6 +40,7 @@ impl Fixture {
             value: Amount::from_sat(sat),
             script_pubkey: ScriptBuf::from(spk.to_vec()),
         };
+
         Self {
             tx: Transaction {
                 version: Version(4),
@@ -96,6 +97,7 @@ fn bitcoin_environment_and_hashes() {
     let env = fixture.env();
     let txid = fixture.tx.compute_txid().to_byte_array();
     let h = |s| Value::u256(hex::decode_to_array(s).unwrap());
+
     for (jet, exp) in [
         (Bitcoin::Version, Value::u32(4)),
         (Bitcoin::LockTime, Value::u32(700_000)),
@@ -120,6 +122,7 @@ fn bitcoin_environment_and_hashes() {
     ] {
         assert_eq!(run_jet(jet, &Value::unit(), &env).unwrap(), exp, "{jet:?}");
     }
+
     for (jet, sats) in [
         (Bitcoin::InputValue, [30_000, 10_000, 20_000].as_slice()),
         (Bitcoin::OutputValue, [25_000, 34_000].as_slice()),
@@ -155,6 +158,7 @@ fn check_locks() {
             }
         }
         let env = f.env();
+
         assert_eq!(
             run_jet(Bitcoin::LockTime, &Value::unit(), &env).unwrap(),
             Value::u32(lt)
@@ -172,6 +176,7 @@ fn annex_hashes() {
         Some(b) => Value::some(Value::u256(sha256::Hash::hash(b).to_byte_array())),
         None => Value::none(Final::u256()),
     };
+
     for (wit, annex) in [
         (&[][..], None),
         (&[&[0x50, 0xaa][..]], None),
@@ -186,6 +191,7 @@ fn annex_hashes() {
         f.tx.input[0].witness = Witness::from_slice(&[vec![0x01], vec![0x50, 0xcc]]);
         f.tx.input[1].witness = Witness::from_slice(wit);
         let env = f.env();
+
         assert_eq!(
             run_jet(Bitcoin::CurrentAnnexHash, &Value::unit(), &env).unwrap(),
             annex_hash(annex)
@@ -213,13 +219,16 @@ fn bitcoin_spend_callbacks() {
         .unwrap()
     };
     let (p, bad) = (dec(0x80), dec(0));
+
     assert_eq!(p.bounds().cost, Cost::from_milliweight(346));
     assert!(matches!(
         fixture.env().verify_spend(&p, 0, 1),
         Err(SpendError::ScriptCmrMismatch)
     ));
+
     fixture.cmr = p.cmr();
     let env = fixture.env();
+
     assert_eq!(env.c_tx_env().leaf_version(), 0xbe);
     env.verify_spend(&p, 0, 1).unwrap();
     assert!(matches!(
@@ -239,11 +248,13 @@ fn invalid_inputs_fail_closed() {
             .finalize_unpruned()
             .unwrap()
     });
+
     for (count, ix) in [(2, 0), (4, 0), (3, 3)] {
         let mut f = Fixture::new();
         (f.cmr, f.ix) = (unit.cmr(), ix);
         f.utxos.resize(count, f.utxos[0].clone());
         let env = f.env();
+
         assert!(env.c_tx_env().try_sighash_all().is_err());
         assert_eq!(env.c_tx_env().sighash_all().to_byte_array(), [0; 32]);
         assert_eq!(env.c_tx_env().tx_hash().to_byte_array(), [0; 32]);
@@ -262,6 +273,7 @@ fn invalid_inputs_fail_closed() {
 fn bitcoin_jet_parity() {
     let fixture = Fixture::new();
     let env = fixture.env();
+
     crate::bit_machine::parity::compare_catalog(&env, &Bitcoin::ALL);
     crate::bit_machine::parity::recycled_padding(&env, Bitcoin::ParseSequence);
 }
@@ -269,15 +281,16 @@ fn bitcoin_jet_parity() {
 /// Hash the sorted name, raw CMR and decimal milliweight records from the pinned `bitcoin/primitiveJetNode.inc`.
 #[test]
 fn generated_tables_match_primitive_jet_node_inc() {
-    use crate::jet::Jet;
     let mut jets = Bitcoin::ALL;
     jets.sort_by_cached_key(ToString::to_string);
+
     let mut records = Vec::new();
     for jet in jets {
         records.extend(jet.to_string().bytes());
         records.extend(jet.cmr().to_byte_array());
         records.extend(jet.cost().to_string().bytes());
     }
+
     assert_eq!(
         simplicity_core::sha256::hash_bytes(&records),
         [

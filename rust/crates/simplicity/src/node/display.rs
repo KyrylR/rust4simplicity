@@ -31,6 +31,7 @@ impl<M: Marker> Display<'_, M> {
     /// Display the program in base64.
     pub fn program(&self) -> impl fmt::Display + '_ {
         use crate::base64::{display::Base64Display, engine::general_purpose};
+
         let bytes = self
             .prog_bytes
             .get_or_init(|| self.node.to_vec_without_witness());
@@ -42,6 +43,7 @@ impl<M: Marker<Witness = crate::Value>> Display<'_, M> {
     /// Display the witness data in hex.
     pub fn witness(&self) -> impl fmt::Display + '_ {
         use crate::hex::DisplayHex;
+
         let bytes = self.wit_bytes.get_or_init(|| {
             let witnesses = self
                 .node
@@ -49,6 +51,7 @@ impl<M: Marker<Witness = crate::Value>> Display<'_, M> {
                 .into_witnesses();
             crate::write_to_vec(|w| encode::encode_witness(witnesses, w))
         });
+
         bytes.as_hex()
     }
 }
@@ -71,10 +74,13 @@ where
 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         use Inner::*;
+
         let mut selector = false;
+
         for data in self.0.verbose_pre_order_iter::<NoSharing>(None) {
             let inner = data.node.inner();
             let parent = data.parent.map(Node::inner);
+
             if data.n_children_yielded != 0 {
                 match (data.n_children_yielded, inner) {
                     (1, Comp(..)) => f.write_str("; ")?,
@@ -96,6 +102,7 @@ where
                 }
                 selector = matches!(tail, Iden);
             }
+
             match inner {
                 Take(_) if selector => f.write_str("O")?,
                 Drop(_) if selector => f.write_str("I")?,
@@ -109,10 +116,12 @@ where
                 Iden | Unit | Fail(..) => write!(f, "{inner}")?,
                 _ => write!(f, "{inner} ")?,
             }
+
             if parent.is_some() && matches!(inner.as_dag(), Dag::Binary(..)) {
                 f.write_str("(")?;
             }
         }
+
         Ok(())
     }
 }
@@ -201,6 +210,7 @@ impl<'a, M: Marker> DisplayAsGraph<'a, M> {
             GraphFormat::Mermaid => ("flowchart TD\n", " --> ", "", ""),
         };
         w.write_str(header)?;
+
         for data in self.node.post_order_iter::<S>() {
             let index = data.index;
             let inner = data.node.inner();
@@ -209,6 +219,7 @@ impl<'a, M: Marker> DisplayAsGraph<'a, M> {
                 Inner::Word(word) => format!("word({})", shorten_word(word)),
                 inner => inner.to_string(),
             };
+
             match (graph_format, inner) {
                 (GraphFormat::Dot, _) => writeln!(w, "  node{index}[label=\"{label}\"];")?,
                 (GraphFormat::Mermaid, Inner::Case(..)) => {
@@ -216,10 +227,12 @@ impl<'a, M: Marker> DisplayAsGraph<'a, M> {
                 }
                 (GraphFormat::Mermaid, _) => writeln!(w, "  node{index}[\"{label}\"]")?,
             }
+
             for child in [data.left_index, data.right_index].into_iter().flatten() {
                 writeln!(w, "  node{index}{edge}node{child}{semi}")?;
             }
         }
+
         w.write_str(footer)
     }
 }
@@ -242,18 +255,25 @@ fn shorten_word(word: &crate::Word) -> String {
     label
 }
 
-#[test]
-fn word_labels_keep_both_ends() {
-    use crate::Word;
-    assert_eq!(shorten_word(&Word::u32(0x12345678)), "0x12345678");
-    assert_eq!(shorten_word(&Word::u64(0x123456789abcdef0)), "0x123...def0");
-}
-
-#[cfg(all(test, feature = "human_encoding"))]
+#[cfg(test)]
 mod tests {
-    use crate::{RedeemNode, human_encoding::Forest, jet::Core, types};
-    use std::{collections::HashMap, sync::Arc};
+    #[cfg(feature = "human_encoding")]
+    use std::collections::HashMap;
+    #[cfg(feature = "human_encoding")]
+    use std::sync::Arc;
 
+    use super::shorten_word;
+    use crate::Word;
+    #[cfg(feature = "human_encoding")]
+    use crate::human_encoding::Forest;
+    #[cfg(feature = "human_encoding")]
+    use crate::jet::Core;
+    #[cfg(feature = "human_encoding")]
+    use crate::node::{ConstructNode, CoreConstructible};
+    #[cfg(feature = "human_encoding")]
+    use crate::{RedeemNode, types};
+
+    #[cfg(feature = "human_encoding")]
     fn parse_program(s: &str) -> Arc<RedeemNode> {
         types::Context::with_context(|ctx| {
             Forest::parse::<Core>(s)
@@ -266,9 +286,16 @@ mod tests {
     }
 
     #[test]
+    fn word_labels_keep_both_ends() {
+        assert_eq!(shorten_word(&Word::u32(0x12345678)), "0x12345678");
+        assert_eq!(shorten_word(&Word::u64(0x123456789abcdef0)), "0x123...def0");
+    }
+
+    #[cfg(feature = "human_encoding")]
+    #[test]
     fn long_selector_and_plain_chains() {
-        use crate::node::{ConstructNode, CoreConstructible};
         type N<'b> = Arc<ConstructNode<'b>>;
+
         types::Context::with_context(|ctx| {
             let mut selector = N::iden(&ctx);
             let mut plain = N::unit(&ctx);
@@ -277,6 +304,7 @@ mod tests {
                 plain = N::drop_(&N::take(&plain));
             }
             let pair = N::pair(&selector, &plain).unwrap();
+
             let expected = format!(
                 "{}H & {}unit",
                 "OI".repeat(10_000),
@@ -286,6 +314,7 @@ mod tests {
         });
     }
 
+    #[cfg(feature = "human_encoding")]
     #[test]
     fn display_expr_and_dot() {
         let bool_prog =
@@ -300,6 +329,7 @@ mod tests {
             "((unit & unit) & unit); ((OIH & take unit); unit)",
             oih_prog.display_expr().to_string()
         );
+
         let expected = "digraphG{ordering=\"out\";\
             node0[label=\"unit\"];node1[label=\"unit\"];node2[label=\"pair\"];node2->node0;node2->node1;\
             node3[label=\"unit\"];node4[label=\"pair\"];node4->node2;node4->node3;\

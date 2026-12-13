@@ -127,18 +127,22 @@ macro_rules! impl_ord_by {
                 $eq
             }
         }
+
         impl Eq for $ty {}
+
         impl PartialOrd for $ty {
             fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
                 Some(self.cmp(other))
             }
         }
+
         impl Ord for $ty {
             fn cmp(&self, other: &Self) -> std::cmp::Ordering {
                 let ($a, $b) = (self, other);
                 $cmp
             }
         }
+
         $(impl std::hash::Hash for $ty {
             fn hash<H: std::hash::Hasher>(&self, $h: &mut H) {
                 let $s = self;

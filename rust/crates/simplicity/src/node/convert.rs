@@ -2,12 +2,16 @@
 
 //! Convert expression DAGs in postorder.
 
+use std::sync::Arc;
+
+use super::{Commit, Inner, Marker, NoDisconnect, NoWitness, Node, Redeem, RedeemData, RedeemNode};
 use crate::Value;
 use crate::dag::{PostOrderIterItem, SharingTracker};
 
-use super::{Commit, Inner, Marker, NoDisconnect, NoWitness, Node, Redeem, RedeemData, RedeemNode};
+pub(super) type ConvInner<'a, M> =
+    Inner<&'a Arc<Node<M>>, &'a <M as Marker>::Disconnect, &'a <M as Marker>::Witness>;
 
-use std::sync::Arc;
+type Item<'a, N> = &'a PostOrderIterItem<&'a Node<N>>;
 
 /// The branch of a `case` to hide during [`Node::convert`].
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
@@ -58,9 +62,45 @@ pub trait Converter<N: Marker, M: Marker> {
     ) -> Result<M::CachedData, Self::Error>;
 }
 
-type Item<'a, N> = &'a PostOrderIterItem<&'a Node<N>>;
-pub(super) type ConvInner<'a, M> =
-    Inner<&'a Arc<Node<M>>, &'a <M as Marker>::Disconnect, &'a <M as Marker>::Witness>;
+/// Convert a [`super::CommitNode`] to a [`RedeemNode`] using witnesses from an iterator.
+/// Missing witnesses default to [`Value::zero`], and an unfilled disconnect is an error.
+pub struct SimpleFinalizer<W: Iterator<Item = Value>> {
+    iter: W,
+}
+
+impl<W: Iterator<Item = Value>> SimpleFinalizer<W> {
+    pub fn new(iter: W) -> Self {
+        Self { iter }
+    }
+}
+
+impl<W: Iterator<Item = Value>> Converter<Commit, Redeem> for SimpleFinalizer<W> {
+    type Error = crate::FinalizeError;
+
+    fn convert_witness(&mut self, data: Item<Commit>, _: &NoWitness) -> Result<Value, Self::Error> {
+        Ok(self
+            .iter
+            .next()
+            .unwrap_or_else(|| Value::zero(&data.node.arrow().target)))
+    }
+
+    fn convert_disconnect(
+        &mut self,
+        _: Item<Commit>,
+        _: Option<&Arc<RedeemNode>>,
+        _: &NoDisconnect,
+    ) -> Result<Arc<RedeemNode>, Self::Error> {
+        Err(crate::FinalizeError::DisconnectRedeemTime)
+    }
+
+    fn convert_data(
+        &mut self,
+        data: Item<Commit>,
+        inner: ConvInner<Redeem>,
+    ) -> Result<Arc<RedeemData>, Self::Error> {
+        Ok(super::redeem_data(data.node.arrow().shallow_clone(), inner))
+    }
+}
 
 impl<N: Marker> Node<N> {
     pub(crate) fn convert_with<S, M, E>(
@@ -114,45 +154,5 @@ where
 
     fn convert_data(&mut self, item: Item<N>, inner: ConvInner<M>) -> Result<M::CachedData, E> {
         (self.data)(item, inner)
-    }
-}
-
-/// Convert a [`super::CommitNode`] to a [`RedeemNode`] using witnesses from an iterator.
-/// Missing witnesses default to [`Value::zero`], and an unfilled disconnect is an error.
-pub struct SimpleFinalizer<W: Iterator<Item = Value>> {
-    iter: W,
-}
-
-impl<W: Iterator<Item = Value>> SimpleFinalizer<W> {
-    pub fn new(iter: W) -> Self {
-        Self { iter }
-    }
-}
-
-impl<W: Iterator<Item = Value>> Converter<Commit, Redeem> for SimpleFinalizer<W> {
-    type Error = crate::FinalizeError;
-
-    fn convert_witness(&mut self, data: Item<Commit>, _: &NoWitness) -> Result<Value, Self::Error> {
-        Ok(self
-            .iter
-            .next()
-            .unwrap_or_else(|| Value::zero(&data.node.arrow().target)))
-    }
-
-    fn convert_disconnect(
-        &mut self,
-        _: Item<Commit>,
-        _: Option<&Arc<RedeemNode>>,
-        _: &NoDisconnect,
-    ) -> Result<Arc<RedeemNode>, Self::Error> {
-        Err(crate::FinalizeError::DisconnectRedeemTime)
-    }
-
-    fn convert_data(
-        &mut self,
-        data: Item<Commit>,
-        inner: ConvInner<Redeem>,
-    ) -> Result<Arc<RedeemData>, Self::Error> {
-        Ok(super::redeem_data(data.node.arrow().shallow_clone(), inner))
     }
 }

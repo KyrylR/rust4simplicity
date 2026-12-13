@@ -6,9 +6,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::{error, fmt};
 
-use crate::types;
-
 use super::Position;
+use crate::types;
 
 /// Diagnostics grouped by source position.
 #[derive(Clone, Debug, Default)]
@@ -70,6 +69,7 @@ impl ErrorSet {
             }
             _ => {}
         }
+
         for (pos, errs) in &other.errors {
             self.errors.entry(*pos).or_default().extend_from_slice(errs);
         }
@@ -81,6 +81,7 @@ impl ErrorSet {
             self.context.is_none(),
             "tried to add context to the same error context twice"
         );
+
         self.context = Some(s);
     }
 
@@ -124,6 +125,7 @@ impl fmt::Display for ErrorSet {
             .context
             .as_deref()
             .map(|src| src.split('\n').collect::<Vec<_>>());
+
         for (pos, errs) in &self.errors {
             for err in errs {
                 match (pos, &lines) {
@@ -143,6 +145,7 @@ impl fmt::Display for ErrorSet {
                 }
             }
         }
+
         Ok(())
     }
 }
@@ -197,6 +200,7 @@ impl_from!(Error: types::Error => TypeCheck);
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         use Error::*;
+
         match self {
             BadWordLength { bit_length: n } => {
                 write!(f, "word length {n} is not a valid power of 2")

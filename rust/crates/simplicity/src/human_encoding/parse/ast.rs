@@ -19,16 +19,6 @@ const MAX_DEPTH: usize = 256;
 // Iterative parsing lets long injection chains round-trip through their type annotations.
 const MAX_TYPE_CHAIN: usize = 8_192;
 
-fn check_limit(n: usize, limit: usize, pos: Position) -> Result<(), ErrorSet> {
-    if n >= limit {
-        return Err(ErrorSet::single(
-            pos,
-            Error::ParseFailed(Some("nesting limit exceeded".to_owned())),
-        ));
-    }
-    Ok(())
-}
-
 /// A named definition, a type declaration or both.
 #[derive(Debug, PartialEq, Eq, Clone, Hash)]
 pub struct Line {
@@ -45,21 +35,6 @@ pub struct Expression {
     pub position: Position,
 }
 
-#[derive(Debug, PartialEq, Eq, Clone, Hash)]
-pub enum ExprInner {
-    Reference(Arc<str>),
-    AssertL(Arc<Expression>, AstCmr),
-    AssertR(AstCmr, Arc<Expression>),
-    Inline(node::Inner<Arc<Expression>, Arc<Expression>, WitnessOrHole>),
-}
-
-/// An assertion can supply the hidden branch or just its commitment.
-#[derive(Debug, PartialEq, Eq, Clone, Hash)]
-pub enum AstCmr {
-    Expr(Arc<Expression>),
-    Literal(Cmr),
-}
-
 impl Drop for Expression {
     fn drop(&mut self) {
         drain_arc(self, |expr| {
@@ -73,6 +48,21 @@ impl Drop for Expression {
             }
         });
     }
+}
+
+#[derive(Debug, PartialEq, Eq, Clone, Hash)]
+pub enum ExprInner {
+    Reference(Arc<str>),
+    AssertL(Arc<Expression>, AstCmr),
+    AssertR(AstCmr, Arc<Expression>),
+    Inline(node::Inner<Arc<Expression>, Arc<Expression>, WitnessOrHole>),
+}
+
+/// An assertion can supply the hidden branch or just its commitment.
+#[derive(Debug, PartialEq, Eq, Clone, Hash)]
+pub enum AstCmr {
+    Expr(Arc<Expression>),
+    Literal(Cmr),
 }
 
 /// A type annotation before inference.
@@ -103,8 +93,10 @@ impl Drop for Type {
                 stack.push(std::mem::replace(r, Type::One));
             }
         }
+
         let mut stack = Vec::new();
         detach(self, &mut stack);
+
         while let Some(mut ty) = stack.pop() {
             detach(&mut ty, &mut stack);
         }
@@ -114,7 +106,9 @@ impl Drop for Type {
 impl Type {
     pub fn reify<'brand>(&self, ctx: &types::Context<'brand>) -> types::Type<'brand> {
         use types::Type as Inferred;
+
         let mut stack = Vec::new();
+
         for item in self.post_order_iter::<NoSharing>() {
             let ty = match item.node {
                 Self::Name(name) => Inferred::free(ctx, name.clone()),
@@ -136,35 +130,22 @@ impl Type {
             };
             stack.push(ty);
         }
+
         stack.pop().unwrap()
     }
 }
 
-#[derive(Logos, Debug, Copy, Clone, PartialEq)]
-#[logos(skip r"[ \t\r\n]+")]
-#[logos(skip r"--[^\n]*")]
-enum Token {
-    #[regex(r":=|->|#\{|[()+*:}?12]")]
-    Punct,
-    #[regex(r"2\^[1-9][0-9]*")]
-    TwoExp,
-    #[regex(r"0b[01]+")]
-    Bin,
-    #[regex(r"0x[0-9a-f]+")]
-    Hex,
-    #[regex(r"#[a-fA-F0-9]{64}")]
-    Cmr,
-    #[regex(r"[a-zA-Z_\-.'][0-9a-zA-Z_\-.']*")]
-    Word,
-}
+/// Parse all definitions and declarations in source order.
+pub fn parse_line_vector<J: Jet>(input: &str) -> Result<Vec<Line>, ErrorSet> {
+    let tokens = lex_all(input)?;
+    let mut parser = Parser(&tokens);
+    let mut lines = Vec::new();
 
-fn jet_name(s: &str) -> Option<&str> {
-    s.strip_prefix("jet_").filter(|name| {
-        !name.is_empty()
-            && name
-                .bytes()
-                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
-    })
+    while !parser.0.is_empty() {
+        lines.push(parse_line::<J>(&mut parser)?);
+    }
+
+    Ok(lines)
 }
 
 pub(crate) fn is_keyword(s: &str) -> bool {
@@ -188,39 +169,29 @@ pub(crate) fn is_keyword(s: &str) -> bool {
     ) || jet_name(s).is_some()
 }
 
+#[derive(Logos, Debug, Copy, Clone, PartialEq)]
+#[logos(skip r"[ \t\r\n]+")]
+#[logos(skip r"--[^\n]*")]
+enum Token {
+    #[regex(r":=|->|#\{|[()+*:}?12]")]
+    Punct,
+    #[regex(r"2\^[1-9][0-9]*")]
+    TwoExp,
+    #[regex(r"0b[01]+")]
+    Bin,
+    #[regex(r"0x[0-9a-f]+")]
+    Hex,
+    #[regex(r"#[a-fA-F0-9]{64}")]
+    Cmr,
+    #[regex(r"[a-zA-Z_\-.'][0-9a-zA-Z_\-.']*")]
+    Word,
+}
+
 #[derive(Debug, Copy, Clone)]
 struct Spanned<'a> {
     token: Token,
     slice: &'a str,
     position: Position,
-}
-
-fn lex_all(input: &str) -> Result<Vec<Spanned<'_>>, ErrorSet> {
-    let mut tokens = Vec::new();
-    let mut position = Position::new(1, 1);
-    let mut previous = 0;
-    for (result, span) in Token::lexer(input).spanned() {
-        for ch in input[previous..span.start].chars() {
-            match ch {
-                '\n' => position = Position::new(position.line + 1, 1),
-                _ => position.column += 1,
-            }
-        }
-        previous = span.start;
-        let slice = &input[span];
-        let token = result.map_err(|()| {
-            ErrorSet::single(
-                position,
-                Error::LexFailed(format!("unexpected character `{slice}`")),
-            )
-        })?;
-        tokens.push(Spanned {
-            token,
-            slice,
-            position,
-        });
-    }
-    Ok(tokens)
 }
 
 struct Parser<'a>(&'a [Spanned<'a>]);
@@ -265,24 +236,42 @@ impl<'a> Parser<'a> {
     }
 }
 
-fn fail_tok(tok: Spanned<'_>) -> ErrorSet {
-    ErrorSet::single(tok.position, Error::ParseFailed(Some(tok.slice.to_owned())))
-}
+fn lex_all(input: &str) -> Result<Vec<Spanned<'_>>, ErrorSet> {
+    let mut tokens = Vec::new();
+    let mut position = Position::new(1, 1);
+    let mut previous = 0;
 
-/// Parse all definitions and declarations in source order.
-pub fn parse_line_vector<J: Jet>(input: &str) -> Result<Vec<Line>, ErrorSet> {
-    let tokens = lex_all(input)?;
-    let mut parser = Parser(&tokens);
-    let mut lines = Vec::new();
-    while !parser.0.is_empty() {
-        lines.push(parse_line::<J>(&mut parser)?);
+    for (result, span) in Token::lexer(input).spanned() {
+        for ch in input[previous..span.start].chars() {
+            match ch {
+                '\n' => position = Position::new(position.line + 1, 1),
+                _ => position.column += 1,
+            }
+        }
+        previous = span.start;
+
+        let slice = &input[span];
+        let token = result.map_err(|()| {
+            ErrorSet::single(
+                position,
+                Error::LexFailed(format!("unexpected character `{slice}`")),
+            )
+        })?;
+
+        tokens.push(Spanned {
+            token,
+            slice,
+            position,
+        });
     }
-    Ok(lines)
+
+    Ok(tokens)
 }
 
 fn parse_line<J: Jet>(p: &mut Parser<'_>) -> Result<Line, ErrorSet> {
     let (name, position) = p.symbol()?;
     let expression = p.eat(":=").then(|| parse_expr::<J>(p, 0)).transpose()?;
+
     let arrow = match (p.eat(":"), expression.is_some()) {
         (true, _) => {
             let source = parse_type(p, 0)?;
@@ -292,6 +281,7 @@ fn parse_line<J: Jet>(p: &mut Parser<'_>) -> Result<Line, ErrorSet> {
         (false, true) => (None, None),
         (false, false) => return Err(p.fail()),
     };
+
     Ok(Line {
         position,
         name,
@@ -302,10 +292,13 @@ fn parse_line<J: Jet>(p: &mut Parser<'_>) -> Result<Line, ErrorSet> {
 
 fn parse_expr<J: Jet>(p: &mut Parser<'_>, depth: usize) -> Result<Expression, ErrorSet> {
     use node::Inner;
+
     let tok = p.next_tok()?;
     check_limit(depth, MAX_DEPTH, tok.position)?;
+
     let mut position = tok.position;
     let child = |p: &mut Parser<'_>| parse_expr::<J>(p, depth + 1).map(Arc::new);
+
     let inner = match tok.slice {
         "(" => {
             let inner = parse_expr::<J>(p, depth + 1)?;
@@ -346,6 +339,7 @@ fn parse_expr<J: Jet>(p: &mut Parser<'_>, depth: usize) -> Result<Expression, Er
         },
         _ => return Err(fail_tok(tok)),
     };
+
     Ok(Expression { inner, position })
 }
 
@@ -354,6 +348,7 @@ fn parse_word(p: &mut Parser<'_>) -> Result<(Word, Position), ErrorSet> {
     if !bit_length.is_power_of_two() || bit_length > 1 << 31 {
         return Err(ErrorSet::single(pos, Error::BadWordLength { bit_length }));
     }
+
     let word = Word::from_bits(&mut BitIter::from(data), bit_length.trailing_zeros()).unwrap();
     Ok((word, pos))
 }
@@ -370,6 +365,7 @@ fn parse_fail(p: &mut Parser<'_>) -> Result<FailEntropy, ErrorSet> {
         128..=512 => {}
         _ => return Err(ErrorSet::single(pos, Error::EntropyTooMuch { bit_length })),
     }
+
     let mut entropy = [0; 64];
     entropy[..value.len()].copy_from_slice(&value);
     Ok(FailEntropy::from_byte_array(entropy))
@@ -399,6 +395,7 @@ fn parse_literal(p: &mut Parser<'_>) -> Result<(Vec<u8>, usize, Position), Error
         Token::Hex => 4,
         _ => return Err(fail_tok(tok)),
     };
+
     let digits = &tok.slice.as_bytes()[2..];
     let data = digits
         .chunks(8 / bits)
@@ -414,12 +411,14 @@ fn parse_literal(p: &mut Parser<'_>) -> Result<(Vec<u8>, usize, Position), Error
             byte << (8 - bits * chunk.len())
         })
         .collect();
+
     Ok((data, digits.len() * bits, tok.position))
 }
 
 fn parse_type(p: &mut Parser<'_>, depth: usize) -> Result<Option<Type>, ErrorSet> {
     let mut lhs = parse_type_atom(p, depth)?;
     let mut chain = 0;
+
     while let Some(op) = p.peek() {
         let ctor = match op.slice {
             "+" => Type::Sum as fn(_, _) -> _,
@@ -431,12 +430,14 @@ fn parse_type(p: &mut Parser<'_>, depth: usize) -> Result<Option<Type>, ErrorSet
         let rhs = parse_type_atom(p, depth)?;
         lhs = lhs.zip(rhs).map(|(l, r)| ctor(Box::new(l), Box::new(r)));
     }
+
     Ok(lhs)
 }
 
 fn parse_type_atom(p: &mut Parser<'_>, depth: usize) -> Result<Option<Type>, ErrorSet> {
     let tok = p.next_tok()?;
     check_limit(depth, MAX_DEPTH, tok.position)?;
+
     let mut atom = match (tok.token, tok.slice) {
         (_, "1") => Some(Type::One),
         (_, "2") => Some(Type::Two),
@@ -459,13 +460,38 @@ fn parse_type_atom(p: &mut Parser<'_>, depth: usize) -> Result<Option<Type>, Err
         (Token::Word, s) if !is_keyword(s) => (s != "_").then(|| Type::Name(s.to_owned())),
         _ => return Err(fail_tok(tok)),
     };
+
     let mut opts = 0usize;
     while atom.is_some() && p.eat("?") {
         opts += 1;
         check_limit(opts, MAX_TYPE_CHAIN, tok.position)?;
         atom = atom.map(|ty| Type::Sum(Box::new(Type::One), Box::new(ty)));
     }
+
     Ok(atom)
+}
+
+fn jet_name(s: &str) -> Option<&str> {
+    s.strip_prefix("jet_").filter(|name| {
+        !name.is_empty()
+            && name
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+    })
+}
+
+fn check_limit(n: usize, limit: usize, pos: Position) -> Result<(), ErrorSet> {
+    if n >= limit {
+        return Err(ErrorSet::single(
+            pos,
+            Error::ParseFailed(Some("nesting limit exceeded".to_owned())),
+        ));
+    }
+    Ok(())
+}
+
+fn fail_tok(tok: Spanned<'_>) -> ErrorSet {
+    ErrorSet::single(tok.position, Error::ParseFailed(Some(tok.slice.to_owned())))
 }
 
 #[cfg(test)]
@@ -490,6 +516,7 @@ mod tests {
         drop((ty, expr));
 
         parse_line_vector::<Core>("?P<").unwrap_err();
+
         for s in [
             "a := b",
             "U := witness",
@@ -516,6 +543,7 @@ mod tests {
         ] {
             parse_line_vector::<Core>(s).unwrap();
         }
+
         let opt = |t| Type::Sum(Box::new(Type::One), Box::new(t));
         for (src, exp) in [
             ("U : 2? -> 1", opt(Type::Two)),

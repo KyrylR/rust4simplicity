@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
+use simplicity_core::codec;
+
 use super::{impl_cmr_common, impl_mr_ops, impl_mr_type};
 use crate::{BitCollector, Tmr, Word};
-use simplicity_core::codec;
 
 impl_mr_type! {
     /// The commitment Merkle root identifies the program at commitment time.
@@ -26,11 +27,13 @@ impl Cmr {
 
 #[cfg(test)]
 mod tests {
+    use std::{str::FromStr, sync::Arc};
+
+    use simplicity_core::merkle as roots;
+
     use super::*;
     use crate::node::{ConstructNode, CoreConstructible};
     use crate::types;
-    use simplicity_core::merkle as roots;
-    use std::{str::FromStr, sync::Arc};
 
     #[test]
     fn cmr_vectors_and_ivs() {
@@ -38,6 +41,7 @@ mod tests {
             let unit = Arc::<ConstructNode>::unit(&ctx);
             let want = "c40a10263f7436b4160acbef1c36fba4be4d95df181a968afeab5eac247adff7";
             assert_eq!(format!("{:.8}", unit.cmr()), "c40a1026");
+
             for (root, hex) in [
                 (unit.cmr(), want),
                 (
@@ -55,6 +59,7 @@ mod tests {
             ] {
                 assert_eq!(root.to_string(), hex);
                 assert_eq!(Cmr::from_str(hex), Ok(root));
+
                 #[cfg(feature = "serde")]
                 {
                     let encoded = serde_json::to_value(root).unwrap();
@@ -63,6 +68,7 @@ mod tests {
                 }
             }
         });
+
         super::super::check_ivs(
             "Commitment\x1f",
             &[

@@ -2,24 +2,12 @@
 
 //! Compile spending conditions into typed Simplicity fragments.
 
+use bitcoin_miniscript::bitcoin::hashes::Hash as _;
+
 use crate::jet::Elements as E;
 use crate::node::{CoreConstructible, WitnessConstructible};
 use crate::value::Word;
 use crate::{FailEntropy, ToXOnlyPubkey, types};
-
-fn comp<'b, N: CoreConstructible<'b>>(left: &N, right: &N) -> N {
-    N::comp(left, right).expect("consistent types")
-}
-
-fn pair<'b, N: CoreConstructible<'b>>(left: &N, right: &N) -> N {
-    N::pair(left, right).expect("consistent types")
-}
-
-fn verify_eq<'b, N: CoreConstructible<'b>>(a: &N, b: &N, eq: E) -> N {
-    let ctx = a.inference_context();
-    let equal = comp(&pair(a, b), &N::jet(ctx, &eq));
-    comp(&equal, &N::jet(ctx, &E::Verify))
-}
 
 pub fn key<'b, Pk: ToXOnlyPubkey, N, W>(ctx: &types::Context<'b>, key: &Pk, witness: W) -> N
 where
@@ -37,6 +25,7 @@ pub fn after<'b, N: CoreConstructible<'b>>(ctx: &types::Context<'b>, n: u32) -> 
     if elements::locktime::Height::from_consensus(n).is_err() {
         return N::fail(ctx, FailEntropy::ZERO);
     }
+
     comp(
         &N::const_word(ctx, Word::u32(n)),
         &N::jet(ctx, &E::CheckLockHeight),
@@ -58,11 +47,11 @@ pub fn sha256<'b, Pk: ToXOnlyPubkey, N, W>(
 where
     N: CoreConstructible<'b> + WitnessConstructible<'b, W>,
 {
-    use bitcoin_miniscript::bitcoin::hashes::Hash as _;
     let expected = N::const_word(ctx, Word::u256(Pk::to_sha256(hash).to_byte_array()));
     let init = pair(&N::jet(ctx, &E::Sha256Ctx8Init), &N::witness(ctx, witness));
     let updated = comp(&init, &N::jet(ctx, &E::Sha256Ctx8Add32));
     let computed = comp(&updated, &N::jet(ctx, &E::Sha256Ctx8Finalize));
+
     verify_eq(&expected, &computed, E::Eq256)
 }
 
@@ -76,6 +65,7 @@ where
         right.inference_context(),
         "cannot compose policy fragments with different type inference contexts"
     );
+
     let selector = pair(&N::witness(ctx, witness_bit), &N::unit(ctx));
     let branches = N::case(&N::drop_(left), &N::drop_(right)).expect("consistent types");
     comp(&selector, &branches)
@@ -106,22 +96,40 @@ where
                 s.inference_context(),
                 "cannot compose policy fragments with different type inference contexts"
             );
+
             let sum = comp(&pair(&acc, &s), &N::jet(ctx, &E::Add32));
             comp(&sum, &N::drop_(&N::iden(ctx)))
         })
         .expect("cannot have empty threshold");
+
     let required = N::const_word(sum.inference_context(), Word::u32(k));
     verify_eq(&required, &sum, E::Eq32)
 }
 
+fn comp<'b, N: CoreConstructible<'b>>(left: &N, right: &N) -> N {
+    N::comp(left, right).expect("consistent types")
+}
+
+fn pair<'b, N: CoreConstructible<'b>>(left: &N, right: &N) -> N {
+    N::pair(left, right).expect("consistent types")
+}
+
+fn verify_eq<'b, N: CoreConstructible<'b>>(a: &N, b: &N, eq: E) -> N {
+    let ctx = a.inference_context();
+    let equal = comp(&pair(a, b), &N::jet(ctx, &eq));
+    comp(&equal, &N::jet(ctx, &E::Verify))
+}
+
 #[cfg(test)]
 mod tests {
+    use bitcoin_miniscript::bitcoin::hashes::{Hash, sha256};
+    use elements::locktime::Height;
+    use elements::secp256k1_zkp;
+
     use crate::jet::elements::ElementsEnv;
     use crate::node::SimpleFinalizer;
     use crate::policy::test_utils::{P, and, or};
     use crate::{BitMachine, CommitNode, FailEntropy, Value};
-    use bitcoin_miniscript::bitcoin::hashes::{Hash, sha256};
-    use elements::{locktime::Height, secp256k1_zkp};
 
     fn ok(c: &CommitNode, wit: Vec<Value>, env: &ElementsEnv<elements::Transaction>) -> bool {
         let fin = c
@@ -134,6 +142,7 @@ mod tests {
     #[test]
     fn execute_leaf_and_timelock_policies() {
         let env = ElementsEnv::dummy();
+
         assert!(!ok(
             &P::Unsatisfiable(FailEntropy::ZERO).commit(),
             vec![],
@@ -145,6 +154,7 @@ mod tests {
         let kp = secp256k1_zkp::Keypair::new(&secp, &mut secp256k1_zkp::rand::rngs::OsRng);
         let msg = secp256k1_zkp::Message::from_digest(env.c_tx_env().sighash_all().to_byte_array());
         let sig = kp.sign_schnorr(msg);
+
         assert!(ok(
             &P::Key(kp.x_only_public_key().0).commit(),
             vec![Value::u512(sig.serialize())],
@@ -159,6 +169,7 @@ mod tests {
             elements::LockTime::ZERO,
             elements::Sequence::from_consensus(42),
         );
+
         for (n, pass) in [(41, true), (42, true), (43, false)] {
             assert_eq!(ok(&P::After(n).commit(), vec![], &h_env), pass);
             assert_eq!(ok(&P::Older(n as u16).commit(), vec![], &s_env), pass);
@@ -211,6 +222,7 @@ mod tests {
             ),
         ] {
             let c = pol.commit();
+
             for (wit, pass) in cases {
                 assert_eq!(ok(&c, wit, &env), pass);
             }

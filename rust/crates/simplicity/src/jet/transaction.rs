@@ -2,12 +2,11 @@
 
 //! Transaction inputs, Taproot data and digest accessors shared by both chains.
 
+use simplicity_core::jets::tx::{self, BaseInputView, Hash, OptHash, TapView};
+use simplicity_core::sha256::hash_bytes;
+
 use super::JetFailed;
 use crate::Cmr;
-use simplicity_core::{
-    jets::tx::{self, BaseInputView, Hash, OptHash, TapView},
-    sha256::hash_bytes,
-};
 
 pub(super) struct Tap {
     pub cmr: Cmr,
@@ -25,6 +24,7 @@ impl Tap {
             Ok((version, key, _)) => (version, Some(key)),
             Err(_) => (0, None),
         };
+
         Self {
             cmr,
             leaf_version,

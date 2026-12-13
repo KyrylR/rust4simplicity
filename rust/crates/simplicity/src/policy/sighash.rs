@@ -71,6 +71,7 @@ impl<T: Deref<Target = Transaction> + Clone> SighashCache<T> {
             Prevouts::All(_) => return Err(Error::PrevoutsSize),
             Prevouts::One(..) => return Err(Error::PrevoutKind),
         };
+
         let ix = u32::try_from(input_index)
             .ok()
             .filter(|_| input_index < outputs.len())
@@ -78,6 +79,7 @@ impl<T: Deref<Target = Transaction> + Clone> SighashCache<T> {
                 index: input_index,
                 inputs_size: outputs.len(),
             })?;
+
         let utxos = outputs
             .iter()
             .map(|output| {
@@ -89,6 +91,7 @@ impl<T: Deref<Target = Transaction> + Clone> SighashCache<T> {
                 }
             })
             .collect();
+
         ElementsEnv::new(
             &*self.tx,
             utxos,
@@ -108,34 +111,40 @@ impl<T: Deref<Target = Transaction> + Clone> SighashCache<T> {
     }
 }
 
-#[test]
-fn simplicity_checks_prevout_kind_count_and_index() {
-    let env = ElementsEnv::dummy();
-    let mut cache = SighashCache::new(env.tx());
-    let mut sighash = |index, prevouts: Prevouts<TxOut>| {
-        cache.simplicity_spend_signature_hash(
-            index,
-            &prevouts,
-            env.c_tx_env().script_cmr(),
-            env.control_block().clone(),
-            env.genesis_hash(),
-        )
-    };
-    let outputs = [TxOut::default()];
-    assert!(matches!(
-        sighash(0, Prevouts::One(0, TxOut::default())),
-        Err(Error::PrevoutKind)
-    ));
-    assert!(matches!(
-        sighash(0, Prevouts::All(&[])),
-        Err(Error::PrevoutsSize)
-    ));
-    assert!(matches!(
-        sighash(1, Prevouts::All(&outputs)),
-        Err(Error::IndexOutOfInputsBounds {
-            index: 1,
-            inputs_size: 1
-        })
-    ));
-    assert!(sighash(0, Prevouts::All(&outputs)).is_ok());
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn simplicity_checks_prevout_kind_count_and_index() {
+        let env = ElementsEnv::dummy();
+        let mut cache = SighashCache::new(env.tx());
+        let mut sighash = |index, prevouts: Prevouts<TxOut>| {
+            cache.simplicity_spend_signature_hash(
+                index,
+                &prevouts,
+                env.c_tx_env().script_cmr(),
+                env.control_block().clone(),
+                env.genesis_hash(),
+            )
+        };
+        let outputs = [TxOut::default()];
+
+        assert!(matches!(
+            sighash(0, Prevouts::One(0, TxOut::default())),
+            Err(Error::PrevoutKind)
+        ));
+        assert!(matches!(
+            sighash(0, Prevouts::All(&[])),
+            Err(Error::PrevoutsSize)
+        ));
+        assert!(matches!(
+            sighash(1, Prevouts::All(&outputs)),
+            Err(Error::IndexOutOfInputsBounds {
+                index: 1,
+                inputs_size: 1
+            })
+        ));
+        assert!(sighash(0, Prevouts::All(&outputs)).is_ok());
+    }
 }

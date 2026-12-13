@@ -1,15 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use super::{CoreConstructible, DisconnectConstructible, WitnessConstructible, inner::infallible};
+use super::inner::infallible;
+use super::{CoreConstructible, DisconnectConstructible, WitnessConstructible};
 use crate::jet::Jet;
 use crate::types::{Arrow, Context, Error};
 use crate::{Cmr, FailEntropy, HasCmr, Word};
-
-#[derive(Clone, Debug)]
-enum HidingInner<'brand, N> {
-    Node(N),
-    Hidden { cmr: Cmr, arrow: Arrow<'brand> },
-}
 
 /// A node that can be hidden behind its CMR during construction.
 ///
@@ -74,6 +69,14 @@ impl<'brand, N> Hiding<'brand, N> {
 }
 
 impl<'brand, N: HasCmr + CoreConstructible<'brand>> Hiding<'brand, N> {
+    /// Replace a visible node with its CMR and a fresh free type arrow.
+    pub fn hide(self) -> Self {
+        match self.inner {
+            HidingInner::Node(node) => Self::hidden(node.cmr(), node.inference_context()),
+            HidingInner::Hidden { .. } => self,
+        }
+    }
+
     fn zip_ref(
         &self,
         other: &Self,
@@ -87,14 +90,6 @@ impl<'brand, N: HasCmr + CoreConstructible<'brand>> Hiding<'brand, N> {
                 ctx.check_eq(other.inference_context())?;
                 Ok(Self::hidden(combine_cmr(self.cmr(), other.cmr()), ctx))
             }
-        }
-    }
-
-    /// Replace a visible node with its CMR and a fresh free type arrow.
-    pub fn hide(self) -> Self {
-        match self.inner {
-            HidingInner::Node(node) => Self::hidden(node.cmr(), node.inference_context()),
-            HidingInner::Hidden { .. } => self,
         }
     }
 }
@@ -143,8 +138,10 @@ impl<'brand, N: HasCmr + CoreConstructible<'brand>> CoreConstructible<'brand>
 
     fn case(left: &Self, right: &Self) -> Result<Self, Error> {
         use HidingInner::{Hidden, Node};
+
         let ctx = left.inference_context();
         ctx.check_eq(right.inference_context())?;
+
         match (&left.inner, &right.inner) {
             (Node(l), Node(r)) => N::case(l, r).map(Self::from),
             (Hidden { cmr, .. }, Node(r)) => N::assertr(*cmr, r).map(Self::from),
@@ -187,4 +184,10 @@ where
     fn witness(ctx: &Context<'brand>, witness: W) -> Self {
         N::witness(ctx, witness).into()
     }
+}
+
+#[derive(Clone, Debug)]
+enum HidingInner<'brand, N> {
+    Node(N),
+    Hidden { cmr: Cmr, arrow: Arrow<'brand> },
 }

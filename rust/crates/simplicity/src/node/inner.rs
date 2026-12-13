@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
+use std::convert::Infallible;
+use std::fmt;
+use std::sync::Arc;
+
 use super::{Disconnectable, FailEntropy};
 use crate::Cmr;
 use crate::dag::Dag;
 use crate::jet::Jet;
 use crate::value::Word;
-use std::convert::Infallible;
-use std::fmt;
-use std::sync::Arc;
 
 /// A combinator with children `C`, disconnect payload `X` and witness payload `W`.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
@@ -46,91 +47,7 @@ pub enum Inner<C, X, W> {
     Word(Word),
 }
 
-pub(super) fn infallible<T>(result: Result<T, Infallible>) -> T {
-    let Ok(value) = result;
-    value
-}
-
-// Accept either one reusable mapper or a distinct one-shot mapper for each child.
-trait ChildMap<C, D, E> {
-    fn one(self, c: C) -> Result<D, E>;
-    fn two<R>(self, l: C, r: C, f: fn(D, D) -> R) -> Result<R, E>;
-}
-
-impl<C, D, E, F: FnMut(C) -> Result<D, E>> ChildMap<C, D, E> for F {
-    fn one(mut self, c: C) -> Result<D, E> {
-        self(c)
-    }
-
-    fn two<R>(mut self, l: C, r: C, f: fn(D, D) -> R) -> Result<R, E> {
-        Ok(f(self(l)?, self(r)?))
-    }
-}
-
-impl<C, D, E, FL: FnOnce(C) -> Result<D, E>, FR: FnOnce(C) -> Result<D, E>> ChildMap<C, D, E>
-    for (FL, FR)
-{
-    fn one(self, c: C) -> Result<D, E> {
-        let (left, _) = self;
-        left(c)
-    }
-
-    fn two<R>(self, l: C, r: C, f: fn(D, D) -> R) -> Result<R, E> {
-        let (left, right) = self;
-        Ok(f(left(l)?, right(r)?))
-    }
-}
-
-macro_rules! match_dag {
-    ($self:expr, $child:expr, ($l:ident, $r:ident) => $disc:expr) => {
-        match $self {
-            Inner::Iden
-            | Inner::Unit
-            | Inner::Witness(_)
-            | Inner::Fail(_)
-            | Inner::Jet(_)
-            | Inner::Word(_) => Dag::Nullary,
-            Inner::InjL(c)
-            | Inner::InjR(c)
-            | Inner::Take(c)
-            | Inner::Drop(c)
-            | Inner::AssertL(c, _)
-            | Inner::AssertR(_, c) => Dag::Unary($child(c)),
-            Inner::Comp(l, r) | Inner::Case(l, r) | Inner::Pair(l, r) => {
-                Dag::Binary($child(l), $child(r))
-            }
-            Inner::Disconnect($l, $r) => $disc,
-        }
-    };
-}
-
 impl<C, X, W> Inner<C, X, W> {
-    fn try_map_all<D, Y, V, E>(
-        self,
-        children: impl ChildMap<C, D, E>,
-        disconnect: impl FnOnce(X) -> Result<Y, E>,
-        witness: impl FnOnce(W) -> Result<V, E>,
-    ) -> Result<Inner<D, Y, V>, E> {
-        Ok(match self {
-            Inner::Iden => Inner::Iden,
-            Inner::Unit => Inner::Unit,
-            Inner::InjL(c) => Inner::InjL(children.one(c)?),
-            Inner::InjR(c) => Inner::InjR(children.one(c)?),
-            Inner::Take(c) => Inner::Take(children.one(c)?),
-            Inner::Drop(c) => Inner::Drop(children.one(c)?),
-            Inner::Comp(l, r) => children.two(l, r, Inner::Comp)?,
-            Inner::Case(l, r) => children.two(l, r, Inner::Case)?,
-            Inner::AssertL(c, cmr) => Inner::AssertL(children.one(c)?, cmr),
-            Inner::AssertR(cmr, c) => Inner::AssertR(cmr, children.one(c)?),
-            Inner::Pair(l, r) => children.two(l, r, Inner::Pair)?,
-            Inner::Disconnect(l, r) => Inner::Disconnect(children.one(l)?, disconnect(r)?),
-            Inner::Witness(w) => Inner::Witness(witness(w)?),
-            Inner::Fail(e) => Inner::Fail(e),
-            Inner::Jet(j) => Inner::Jet(j),
-            Inner::Word(w) => Inner::Word(w),
-        })
-    }
-
     /// Map each ordinary child in DAG order.
     pub fn map<D, F: FnMut(C) -> D>(self, mut f: F) -> Inner<D, X, W> {
         infallible(self.map_result(|c| Ok(f(c))))
@@ -207,6 +124,55 @@ impl<C, X, W> Inner<C, X, W> {
     ) -> Result<Inner<C, X, V>, E> {
         self.try_map_all(Ok, Ok, f)
     }
+
+    fn try_map_all<D, Y, V, E>(
+        self,
+        children: impl ChildMap<C, D, E>,
+        disconnect: impl FnOnce(X) -> Result<Y, E>,
+        witness: impl FnOnce(W) -> Result<V, E>,
+    ) -> Result<Inner<D, Y, V>, E> {
+        Ok(match self {
+            Inner::Iden => Inner::Iden,
+            Inner::Unit => Inner::Unit,
+            Inner::InjL(c) => Inner::InjL(children.one(c)?),
+            Inner::InjR(c) => Inner::InjR(children.one(c)?),
+            Inner::Take(c) => Inner::Take(children.one(c)?),
+            Inner::Drop(c) => Inner::Drop(children.one(c)?),
+            Inner::Comp(l, r) => children.two(l, r, Inner::Comp)?,
+            Inner::Case(l, r) => children.two(l, r, Inner::Case)?,
+            Inner::AssertL(c, cmr) => Inner::AssertL(children.one(c)?, cmr),
+            Inner::AssertR(cmr, c) => Inner::AssertR(cmr, children.one(c)?),
+            Inner::Pair(l, r) => children.two(l, r, Inner::Pair)?,
+            Inner::Disconnect(l, r) => Inner::Disconnect(children.one(l)?, disconnect(r)?),
+            Inner::Witness(w) => Inner::Witness(witness(w)?),
+            Inner::Fail(e) => Inner::Fail(e),
+            Inner::Jet(j) => Inner::Jet(j),
+            Inner::Word(w) => Inner::Word(w),
+        })
+    }
+}
+
+macro_rules! match_dag {
+    ($self:expr, $child:expr, ($l:ident, $r:ident) => $disc:expr) => {
+        match $self {
+            Inner::Iden
+            | Inner::Unit
+            | Inner::Witness(_)
+            | Inner::Fail(_)
+            | Inner::Jet(_)
+            | Inner::Word(_) => Dag::Nullary,
+            Inner::InjL(c)
+            | Inner::InjR(c)
+            | Inner::Take(c)
+            | Inner::Drop(c)
+            | Inner::AssertL(c, _)
+            | Inner::AssertR(_, c) => Dag::Unary($child(c)),
+            Inner::Comp(l, r) | Inner::Case(l, r) | Inner::Pair(l, r) => {
+                Dag::Binary($child(l), $child(r))
+            }
+            Inner::Disconnect($l, $r) => $disc,
+        }
+    };
 }
 
 impl<C, X: Disconnectable<C>, W> Inner<Arc<C>, X, W> {
@@ -283,5 +249,40 @@ impl<C, X, W> fmt::Display for Inner<C, X, W> {
             Inner::Jet(jet) => return write!(f, "jet({jet})"),
             Inner::Word(word) => return write!(f, "word({word})"),
         })
+    }
+}
+
+pub(super) fn infallible<T>(result: Result<T, Infallible>) -> T {
+    let Ok(value) = result;
+    value
+}
+
+// Accept either one reusable mapper or a distinct one-shot mapper for each child.
+trait ChildMap<C, D, E> {
+    fn one(self, c: C) -> Result<D, E>;
+    fn two<R>(self, l: C, r: C, f: fn(D, D) -> R) -> Result<R, E>;
+}
+
+impl<C, D, E, F: FnMut(C) -> Result<D, E>> ChildMap<C, D, E> for F {
+    fn one(mut self, c: C) -> Result<D, E> {
+        self(c)
+    }
+
+    fn two<R>(mut self, l: C, r: C, f: fn(D, D) -> R) -> Result<R, E> {
+        Ok(f(self(l)?, self(r)?))
+    }
+}
+
+impl<C, D, E, FL: FnOnce(C) -> Result<D, E>, FR: FnOnce(C) -> Result<D, E>> ChildMap<C, D, E>
+    for (FL, FR)
+{
+    fn one(self, c: C) -> Result<D, E> {
+        let (left, _) = self;
+        left(c)
+    }
+
+    fn two<R>(self, l: C, r: C, f: fn(D, D) -> R) -> Result<R, E> {
+        let (left, right) = self;
+        Ok(f(left(l)?, right(r)?))
     }
 }

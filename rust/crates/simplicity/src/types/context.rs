@@ -11,10 +11,9 @@ use std::{fmt, mem};
 
 use ghost_cell::GhostToken;
 
+use super::{Bound, CompleteBound, Error, Final, Incomplete, Type};
 use crate::dag::Dag;
 use crate::jet::Jet;
-
-use super::{Bound, CompleteBound, Error, Final, Incomplete, Type};
 
 type InvariantLifetime<'brand> = PhantomData<fn(&'brand ()) -> &'brand ()>;
 
@@ -23,31 +22,6 @@ type InvariantLifetime<'brand> = PhantomData<fn(&'brand ()) -> &'brand ()>;
 pub struct Context<'brand> {
     inner: Arc<Mutex<ContextInner<'brand>>>,
 }
-
-struct Entry {
-    parent: usize,
-    rank: usize,
-    bound: Bound,
-}
-
-struct ContextInner<'brand> {
-    _token: GhostToken<'brand>,
-    slab: Vec<Entry>,
-    jet_type: Option<TypeId>,
-}
-
-impl fmt::Debug for Context<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "inference_ctx_{:08x}", Arc::as_ptr(&self.inner) as usize)
-    }
-}
-
-impl PartialEq for Context<'_> {
-    fn eq(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.inner, &other.inner)
-    }
-}
-impl Eq for Context<'_> {}
 
 impl<'brand> Context<'brand> {
     /// Run `fun` in a fresh inference context scoped to this call.
@@ -66,10 +40,6 @@ impl<'brand> Context<'brand> {
         }
     }
 
-    fn alloc(&self, bound: Bound) -> BoundRef<'brand> {
-        BoundRef::new(self.lock().alloc_bound(bound))
-    }
-
     /// Allocate a named free variable.
     pub fn alloc_free(&self, name: String) -> BoundRef<'brand> {
         self.alloc(Bound::Free(name))
@@ -83,12 +53,6 @@ impl<'brand> Context<'brand> {
     /// Allocate a bound for a finalized type.
     pub fn alloc_complete(&self, data: Arc<Final>) -> BoundRef<'brand> {
         self.alloc(Bound::Complete(data))
-    }
-
-    fn alloc_pair(&self, pair: Bound) -> BoundRef<'brand> {
-        let mut table = self.lock();
-        let bound = table.complete_pair(&pair).map_or(pair, Bound::Complete);
-        BoundRef::new(table.alloc_bound(bound))
     }
 
     /// Allocate a sum bound, finalizing it if both children are complete.
@@ -168,10 +132,34 @@ impl<'brand> Context<'brand> {
         self.lock().finalize(idx)
     }
 
+    fn alloc(&self, bound: Bound) -> BoundRef<'brand> {
+        BoundRef::new(self.lock().alloc_bound(bound))
+    }
+
+    fn alloc_pair(&self, pair: Bound) -> BoundRef<'brand> {
+        let mut table = self.lock();
+        let bound = table.complete_pair(&pair).map_or(pair, Bound::Complete);
+        BoundRef::new(table.alloc_bound(bound))
+    }
+
     fn lock(&self) -> MutexGuard<'_, ContextInner<'brand>> {
         self.inner.lock().unwrap()
     }
 }
+
+impl fmt::Debug for Context<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "inference_ctx_{:08x}", Arc::as_ptr(&self.inner) as usize)
+    }
+}
+
+impl PartialEq for Context<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.inner, &other.inner)
+    }
+}
+
+impl Eq for Context<'_> {}
 
 /// Handle to an allocated type bound inside a [`Context`].
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -181,18 +169,18 @@ pub struct BoundRef<'brand> {
 }
 
 impl<'brand> BoundRef<'brand> {
-    fn new(index: usize) -> Self {
-        Self {
-            phantom: PhantomData,
-            index,
-        }
-    }
-
     /// Creates an occurs-check identifier for this bound.
     pub fn occurs_check_id(&self) -> OccursCheckId<'brand> {
         OccursCheckId {
             phantom: PhantomData,
             index: self.index,
+        }
+    }
+
+    fn new(index: usize) -> Self {
+        Self {
+            phantom: PhantomData,
+            index,
         }
     }
 }
@@ -211,6 +199,18 @@ impl_dag_like!(impl ['brand] (&'_ Context<'brand>, BoundRef<'brand>) => BoundRef
 pub struct OccursCheckId<'brand> {
     phantom: InvariantLifetime<'brand>,
     index: usize,
+}
+
+struct Entry {
+    parent: usize,
+    rank: usize,
+    bound: Bound,
+}
+
+struct ContextInner<'brand> {
+    _token: GhostToken<'brand>,
+    slab: Vec<Entry>,
+    jet_type: Option<TypeId>,
 }
 
 enum Constraint {
@@ -276,13 +276,16 @@ impl ContextInner<'_> {
         if root == child {
             return None;
         }
+
         if self.slab[root].rank < self.slab[child].rank {
             mem::swap(&mut root, &mut child);
         }
+
         let bumped = self.slab[root].rank == self.slab[child].rank;
         undo.push(Undo::Link { child, bumped });
         self.slab[root].rank += usize::from(bumped);
         self.slab[child].parent = root;
+
         Some((root, self.slab[child].bound.clone()))
     }
 
@@ -306,12 +309,15 @@ impl ContextInner<'_> {
 
     fn solve(&mut self, first: Constraint, hint: &'static str) -> Result<(), Error> {
         use Constraint::*;
+
         let mut todo = vec![first];
         let mut undo = Vec::new();
+
         let (root, new) = loop {
             let Some(task) = todo.pop() else {
                 return Ok(());
             };
+
             let binding = match task {
                 Unify(x, y) => self.unify_pair(x, y, &mut undo),
                 Bind(i, bound) => Some((self.find(i), bound)),
@@ -326,6 +332,7 @@ impl ContextInner<'_> {
                     continue;
                 }
             };
+
             let Some((root, new)) = binding else { continue };
             let cur = &self.slab[root].bound;
             match (cur, &new) {
@@ -351,6 +358,7 @@ impl ContextInner<'_> {
                 _ => break (root, new),
             }
         };
+
         // Capture both conflicting bounds while the temporary links are still visible.
         let tmp = self.alloc_bound(new);
         let error = Error::Bind {
@@ -371,6 +379,7 @@ impl ContextInner<'_> {
         let root = self.find(start);
         let mut out: HashMap<usize, Option<T>> = HashMap::new();
         let mut stack = vec![(root, false)];
+
         while let Some((idx, ready)) = stack.pop() {
             if ready {
                 let kids = self
@@ -389,11 +398,13 @@ impl ContextInner<'_> {
                     entry.insert(None);
                 }
             }
+
             stack.push((idx, true));
             if let Some((l, r)) = self.children(idx) {
                 stack.extend([(r, false), (l, false)]);
             }
         }
+
         out.remove(&root).flatten()
     }
 
@@ -415,6 +426,7 @@ impl ContextInner<'_> {
         if let Bound::Complete(a) = &self.slab[root].bound {
             return Ok(Arc::clone(a));
         }
+
         let mut updates = Vec::new();
         let fin = self
             .fold_dag(root, |idx, b, kids| {
@@ -431,6 +443,7 @@ impl ContextInner<'_> {
             .ok_or_else(|| Error::OccursCheck {
                 infinite_bound: Arc::new(Incomplete::Cycle),
             })?;
+
         for (idx, fin) in updates {
             assert!(
                 !matches!(self.slab[idx].bound, Bound::Complete(..)),
@@ -438,6 +451,7 @@ impl ContextInner<'_> {
             );
             self.slab[idx].bound = Bound::Complete(fin);
         }
+
         Ok(fin)
     }
 }
@@ -457,9 +471,11 @@ mod tests {
                 b = Type::product(&ctx, b, Type::unit(&ctx));
                 complete = Final::product(complete, Final::unit());
             }
+
             ctx.unify(&a, &b, "pair").unwrap();
             ctx.unify(&b, &Type::complete(&ctx, complete.clone()), "bind")
                 .unwrap();
+
             assert_eq!(a.tmr(), Some(complete.tmr()));
         });
     }
@@ -473,6 +489,7 @@ mod tests {
             ctx.unify(&a, &Type::free(&ctx, "d".into()), "rank")
                 .unwrap();
             ctx.unify(&b, &c, "alias").unwrap();
+
             // Visiting `c` follows the temporary link from `b` to `a` before the last pair fails.
             let left = Type::product(
                 &ctx,
@@ -492,8 +509,10 @@ mod tests {
                     .collect::<Vec<_>>()
             };
             let before = snapshot();
+
             assert!(ctx.unify(&left, &right, "mismatch").is_err());
             assert_eq!(snapshot(), before);
+
             let complete = Type::complete(&ctx, Final::product(Final::u1(), Final::u1()));
             let error = ctx.unify(&left, &complete, "late mismatch").unwrap_err();
             assert_eq!(
@@ -501,6 +520,7 @@ mod tests {
                 "failed to apply bound `2` to existing bound `2 × 1`: late mismatch"
             );
             assert!(!a.is_final());
+
             ctx.unify(&a, &Type::unit(&ctx), "retry").unwrap();
             assert!(!b.is_final() && !c.is_final());
         });
@@ -521,7 +541,9 @@ mod tests {
                 ),
             ] {
                 let full = Type::complete(&ctx, ty.clone());
+
                 ctx.unify(&pair, &full, "complete").unwrap();
+
                 for t in [pair, full] {
                     assert!(t.is_final());
                     assert_eq!(t.tmr(), Some(ty.tmr()));

@@ -2,15 +2,18 @@
 
 //! Prune unexecuted branches of a [`RedeemNode`].
 
+use std::sync::Arc;
+
+use simplicity_core::admission::{VISIT_LEFT, VISIT_RIGHT};
+use simplicity_core::{codec, prune};
+
 use super::{Inner, RedeemNode};
 use crate::arena::Arena;
-use crate::bit_machine::{ExecutionError, ExecutionError::PruningFailed, PruneTracker};
+use crate::bit_machine::ExecutionError::PruningFailed;
+use crate::bit_machine::{ExecutionError, PruneTracker};
 use crate::encode::Wire;
 use crate::jet::JetEnvironment;
 use crate::{BitIter, BitMachine, decode, types};
-use simplicity_core::admission::{VISIT_LEFT, VISIT_RIGHT};
-use simplicity_core::{codec, prune};
-use std::sync::Arc;
 
 pub(super) fn prune<JE: JetEnvironment, T: PruneTracker>(
     program: &RedeemNode,
@@ -19,6 +22,7 @@ pub(super) fn prune<JE: JetEnvironment, T: PruneTracker>(
 ) -> Result<Arc<RedeemNode>, ExecutionError> {
     let mut machine = BitMachine::for_program(program)?;
     machine.check_ready(program)?;
+
     // A case and its pruned assertion can share an IHR.
     // Build the wire table and execution arena together so both use the same representatives.
     let (wire, arena) = Arena::from_wire::<JE::Jet>(program)?;
@@ -47,10 +51,12 @@ pub(super) fn prune<JE: JetEnvironment, T: PruneTracker>(
     if pruned.cmr() != program.cmr() {
         return Err(PruningFailed);
     }
+
     let arrow = pruned.arrow();
     if arrow.source.is_unit() && arrow.target.is_unit() {
         check_pruned_program(&pruned, env)?;
     }
+
     Ok(pruned)
 }
 
@@ -65,6 +71,7 @@ fn check_pruned_program<JE: JetEnvironment>(
     if decoded.ihr() != program.ihr() {
         return Err(PruningFailed);
     }
+
     BitMachine::check_coverage(&decoded, env).map_err(|_| PruningFailed)
 }
 
@@ -93,6 +100,7 @@ fn prune_rows(
     let mut keys = vec![prune::EMPTY_KEY; 2 * n];
     let mut rows = vec![codec::EMPTY_WIRE; 2 * n];
     let mut cmrs = vec![[0; 32]; 2 * n];
+
     let count = prune::prune_wire_dag_into(
         &wire.rows,
         (n - 1) as u32,
@@ -107,6 +115,7 @@ fn prune_rows(
         &mut cmrs,
     )
     .map_err(|_| PruningFailed)?;
+
     rows.truncate(count as usize);
     Ok((rows, cmrs))
 }

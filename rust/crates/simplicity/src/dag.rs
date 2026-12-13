@@ -9,6 +9,12 @@ use std::sync::Arc;
 
 use crate::node::{self, Node};
 
+/// Return type of the [`DagLike::rtl_post_order_iter`] method.
+pub type RtlPostOrderIter<D, S> = std::iter::Map<
+    PostOrderIter<SwapChildren<D>, S>,
+    fn(PostOrderIterItem<SwapChildren<D>>) -> PostOrderIterItem<D>,
+>;
+
 /// The children of a node in a directed acyclic graph.
 #[derive(Clone, Debug)]
 pub enum Dag<T> {
@@ -30,124 +36,6 @@ impl<T> Dag<T> {
         }
     }
 }
-
-/// Detach uniquely owned descendants iteratively to avoid recursive drops.
-pub(crate) fn drain_arc<T>(node: &mut T, mut detach: impl FnMut(&mut T) -> Dag<Arc<T>>) {
-    let mut stack = Vec::new();
-    detach(node).map(|c| stack.push(c));
-    while let Some(child) = stack.pop() {
-        if let Some(mut owned) = Arc::into_inner(child) {
-            detach(&mut owned).map(|c| stack.push(c));
-        }
-    }
-}
-
-pub(crate) fn record_id<K: Hash + Eq>(
-    map: &mut HashMap<K, usize>,
-    key: K,
-    index: usize,
-) -> Option<usize> {
-    match map.entry(key) {
-        Entry::Occupied(occ) => Some(*occ.get()),
-        Entry::Vacant(vac) => {
-            vac.insert(index);
-            None
-        }
-    }
-}
-
-/// Decide which nodes a traversal can reuse.
-pub trait SharingTracker<D: DagLike> {
-    /// Record `object` at `index` if unseen, or return the previously recorded index.
-    fn record(&mut self, object: &D, index: usize) -> Option<usize>;
-
-    /// Check whether `object` has been seen before and return its recorded index.
-    fn seen_before(&self, object: &D) -> Option<usize>;
-}
-
-macro_rules! fwd_tracker {
-    ([$($g:tt)*] $d:ty, $t:ty $(where [$($w:tt)*])? => |$s:ident, $x:ident| $target:expr, $arg:expr) => {
-        impl<$($g)*> SharingTracker<$d> for $t $(where $($w)*)? {
-            fn record(&mut $s, $x: &$d, i: usize) -> Option<usize> { $target.record($arg, i) }
-            fn seen_before(&$s, $x: &$d) -> Option<usize> { $target.seen_before($arg) }
-        }
-    };
-}
-
-fwd_tracker!([D: DagLike] D, &mut dyn SharingTracker<D> => |self, d| (**self), d);
-
-/// Yield every occurrence of a node in the expanded DAG.
-#[derive(Clone, Debug, Default)]
-pub struct NoSharing;
-
-impl<D: DagLike> SharingTracker<D> for NoSharing {
-    fn record(&mut self, _: &D, _: usize) -> Option<usize> {
-        None
-    }
-    fn seen_before(&self, _: &D) -> Option<usize> {
-        None
-    }
-}
-
-/// Share using pointer identity.
-#[derive(Clone, Debug, Default)]
-pub struct InternalSharing {
-    map: HashMap<PointerId, usize>,
-}
-
-impl<D: DagLike> SharingTracker<D> for InternalSharing {
-    fn record(&mut self, d: &D, index: usize) -> Option<usize> {
-        record_id(&mut self.map, PointerId::from(d), index)
-    }
-    fn seen_before(&self, d: &D) -> Option<usize> {
-        self.map.get(&PointerId::from(d)).copied()
-    }
-}
-
-/// Reuse every node with the same sharing ID.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MaxSharing<N: node::Marker> {
-    map: HashMap<N::SharingId, usize>,
-}
-
-impl<N: node::Marker> Default for MaxSharing<N> {
-    fn default() -> Self {
-        Self {
-            map: HashMap::default(),
-        }
-    }
-}
-
-impl<N: node::Marker> SharingTracker<&Node<N>> for MaxSharing<N> {
-    fn record(&mut self, d: &&Node<N>, index: usize) -> Option<usize> {
-        record_id(&mut self.map, d.sharing_id()?, index)
-    }
-    fn seen_before(&self, d: &&Node<N>) -> Option<usize> {
-        self.map.get(&d.sharing_id()?).copied()
-    }
-}
-
-fwd_tracker!([N: node::Marker] Arc<Node<N>>, MaxSharing<N> => |self, d| self, &d.as_ref());
-fwd_tracker!(
-    [N: node::Marker, D: DagLike] SwapChildren<D>, MaxSharing<N>
-    where [MaxSharing<N>: SharingTracker<D>]
-    => |self, d| self, &d.0
-);
-
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
-struct PointerId(usize);
-
-impl<D: DagLike> From<&D> for PointerId {
-    fn from(dag: &D) -> Self {
-        PointerId(dag.data() as *const _ as usize)
-    }
-}
-
-/// Return type of the [`DagLike::rtl_post_order_iter`] method.
-pub type RtlPostOrderIter<D, S> = std::iter::Map<
-    PostOrderIter<SwapChildren<D>, S>,
-    fn(PostOrderIterItem<SwapChildren<D>>) -> PostOrderIterItem<D>,
->;
 
 /// A reference to a node with at most two ordered children.
 pub trait DagLike: Sized {
@@ -246,6 +134,9 @@ pub trait DagLike: Sized {
     }
 }
 
+impl_dag_like!(impl [N: node::Marker] &'_ Node<N> => Node<N> { self => self; self.inner().as_dag() });
+impl_dag_like!(impl [N: node::Marker] Arc<Node<N>> => Node<N> { self => self; self.inner().as_dag_arc() });
+
 /// Wrapper around a DAG-like reference that swaps binary children.
 #[derive(Clone, Debug)]
 pub struct SwapChildren<D>(D);
@@ -258,28 +149,86 @@ impl_dag_like!(impl [D: DagLike] SwapChildren<D> => D::Node {
     }
 });
 
-impl_dag_like!(impl [N: node::Marker] &'_ Node<N> => Node<N> { self => self; self.inner().as_dag() });
-impl_dag_like!(impl [N: node::Marker] Arc<Node<N>> => Node<N> { self => self; self.inner().as_dag_arc() });
+/// Decide which nodes a traversal can reuse.
+pub trait SharingTracker<D: DagLike> {
+    /// Record `object` at `index` if unseen, or return the previously recorded index.
+    fn record(&mut self, object: &D, index: usize) -> Option<usize>;
 
-#[derive(Clone, Debug)]
-struct IterStackItem<D> {
-    elem: D,
-    processed: bool,
-    children: [Option<usize>; 2],
-    // Parent stack index and the slot to fill when this node completes.
-    parent: Option<(usize, usize)>,
+    /// Check whether `object` has been seen before and return its recorded index.
+    fn seen_before(&self, object: &D) -> Option<usize>;
 }
 
-impl<D> IterStackItem<D> {
-    fn unprocessed(elem: D, parent: Option<(usize, usize)>) -> Self {
+macro_rules! fwd_tracker {
+    ([$($g:tt)*] $d:ty, $t:ty $(where [$($w:tt)*])? => |$s:ident, $x:ident| $target:expr, $arg:expr) => {
+        impl<$($g)*> SharingTracker<$d> for $t $(where $($w)*)? {
+            fn record(&mut $s, $x: &$d, i: usize) -> Option<usize> { $target.record($arg, i) }
+            fn seen_before(&$s, $x: &$d) -> Option<usize> { $target.seen_before($arg) }
+        }
+    };
+}
+
+fwd_tracker!([D: DagLike] D, &mut dyn SharingTracker<D> => |self, d| (**self), d);
+
+/// Yield every occurrence of a node in the expanded DAG.
+#[derive(Clone, Debug, Default)]
+pub struct NoSharing;
+
+impl<D: DagLike> SharingTracker<D> for NoSharing {
+    fn record(&mut self, _: &D, _: usize) -> Option<usize> {
+        None
+    }
+
+    fn seen_before(&self, _: &D) -> Option<usize> {
+        None
+    }
+}
+
+/// Share using pointer identity.
+#[derive(Clone, Debug, Default)]
+pub struct InternalSharing {
+    map: HashMap<PointerId, usize>,
+}
+
+impl<D: DagLike> SharingTracker<D> for InternalSharing {
+    fn record(&mut self, d: &D, index: usize) -> Option<usize> {
+        record_id(&mut self.map, PointerId::from(d), index)
+    }
+
+    fn seen_before(&self, d: &D) -> Option<usize> {
+        self.map.get(&PointerId::from(d)).copied()
+    }
+}
+
+/// Reuse every node with the same sharing ID.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MaxSharing<N: node::Marker> {
+    map: HashMap<N::SharingId, usize>,
+}
+
+impl<N: node::Marker> Default for MaxSharing<N> {
+    fn default() -> Self {
         Self {
-            elem,
-            processed: false,
-            children: [None; 2],
-            parent,
+            map: HashMap::default(),
         }
     }
 }
+
+impl<N: node::Marker> SharingTracker<&Node<N>> for MaxSharing<N> {
+    fn record(&mut self, d: &&Node<N>, index: usize) -> Option<usize> {
+        record_id(&mut self.map, d.sharing_id()?, index)
+    }
+
+    fn seen_before(&self, d: &&Node<N>) -> Option<usize> {
+        self.map.get(&d.sharing_id()?).copied()
+    }
+}
+
+fwd_tracker!([N: node::Marker] Arc<Node<N>>, MaxSharing<N> => |self, d| self, &d.as_ref());
+fwd_tracker!(
+    [N: node::Marker, D: DagLike] SwapChildren<D>, MaxSharing<N>
+    where [MaxSharing<N>: SharingTracker<D>]
+    => |self, d| self, &d.0
+);
 
 /// Visit the left child, the right child and then the parent.
 #[derive(Clone, Debug)]
@@ -289,35 +238,33 @@ pub struct PostOrderIter<D, S> {
     tracker: S,
 }
 
-/// A node and its indices in post-order.
-#[derive(Clone, Debug)]
-pub struct PostOrderIterItem<D> {
-    /// The visited node.
-    pub node: D,
-    /// The index of this node.
-    pub index: usize,
-    /// The index of this node's left child, if it has one.
-    pub left_index: Option<usize>,
-    /// The index of this node's right child, if it has one.
-    pub right_index: Option<usize>,
-}
-
-impl<D: DagLike> PostOrderIterItem<SwapChildren<D>> {
-    /// Correct child indices after iterating with [`SwapChildren`].
-    pub fn unswap(mut self) -> PostOrderIterItem<D> {
-        if matches!(self.node.as_dag_node(), Dag::Binary(..)) {
-            std::mem::swap(&mut self.left_index, &mut self.right_index);
-        }
-        PostOrderIterItem {
-            node: self.node.0,
-            index: self.index,
-            left_index: self.left_index,
-            right_index: self.right_index,
-        }
-    }
-}
-
 impl<D: DagLike, S: SharingTracker<D>> PostOrderIter<D, S> {
+    /// Display the DAG as an indexed list in post order.
+    pub fn into_display<F, G>(
+        self,
+        f: &mut fmt::Formatter<'_>,
+        mut display_body: F,
+        mut display_aux: G,
+    ) -> fmt::Result
+    where
+        F: FnMut(&D, &mut fmt::Formatter<'_>) -> fmt::Result,
+        G: FnMut(&D, &mut fmt::Formatter<'_>) -> fmt::Result,
+    {
+        for data in self {
+            write!(f, "{}: ", data.index)?;
+            display_body(&data.node, f)?;
+            match (data.left_index, data.right_index) {
+                (Some(i), Some(j)) => write!(f, "({i}, {j})")?,
+                (Some(i), None) => write!(f, "({i})")?,
+                _ => {}
+            }
+            display_aux(&data.node, f)?;
+            f.write_str("\n")?;
+        }
+
+        Ok(())
+    }
+
     fn descend(&mut self, mut parent: IterStackItem<D>) {
         let mut pending = match parent.elem.as_dag_node() {
             Dag::Nullary => [None, None],
@@ -343,6 +290,16 @@ impl<D: DagLike, S: SharingTracker<D>> PostOrderIter<D, S> {
                     .push(IterStackItem::unprocessed(node, Some((parent_index, slot))));
             }
         }
+    }
+}
+
+impl<'a, N: node::Marker, S: SharingTracker<&'a Node<N>> + Clone> PostOrderIter<&'a Node<N>, S> {
+    /// Adapt the iterator to only yield witnesses.
+    pub fn into_witnesses(self) -> impl Iterator<Item = &'a N::Witness> + Clone {
+        self.filter_map(|d| match d.node.inner() {
+            node::Inner::Witness(v) => Some(v),
+            _ => None,
+        })
     }
 }
 
@@ -380,44 +337,37 @@ impl<D: DagLike, S: SharingTracker<D>> Iterator for PostOrderIter<D, S> {
                 right_index,
             });
         }
+
         None
     }
 }
 
-impl<'a, N: node::Marker, S: SharingTracker<&'a Node<N>> + Clone> PostOrderIter<&'a Node<N>, S> {
-    /// Adapt the iterator to only yield witnesses.
-    pub fn into_witnesses(self) -> impl Iterator<Item = &'a N::Witness> + Clone {
-        self.filter_map(|d| match d.node.inner() {
-            node::Inner::Witness(v) => Some(v),
-            _ => None,
-        })
-    }
+/// A node and its indices in post-order.
+#[derive(Clone, Debug)]
+pub struct PostOrderIterItem<D> {
+    /// The visited node.
+    pub node: D,
+    /// The index of this node.
+    pub index: usize,
+    /// The index of this node's left child, if it has one.
+    pub left_index: Option<usize>,
+    /// The index of this node's right child, if it has one.
+    pub right_index: Option<usize>,
 }
 
-impl<D: DagLike, S: SharingTracker<D>> PostOrderIter<D, S> {
-    /// Display the DAG as an indexed list in post order.
-    pub fn into_display<F, G>(
-        self,
-        f: &mut fmt::Formatter<'_>,
-        mut display_body: F,
-        mut display_aux: G,
-    ) -> fmt::Result
-    where
-        F: FnMut(&D, &mut fmt::Formatter<'_>) -> fmt::Result,
-        G: FnMut(&D, &mut fmt::Formatter<'_>) -> fmt::Result,
-    {
-        for data in self {
-            write!(f, "{}: ", data.index)?;
-            display_body(&data.node, f)?;
-            match (data.left_index, data.right_index) {
-                (Some(i), Some(j)) => write!(f, "({i}, {j})")?,
-                (Some(i), None) => write!(f, "({i})")?,
-                _ => {}
-            }
-            display_aux(&data.node, f)?;
-            f.write_str("\n")?;
+impl<D: DagLike> PostOrderIterItem<SwapChildren<D>> {
+    /// Correct child indices after iterating with [`SwapChildren`].
+    pub fn unswap(mut self) -> PostOrderIterItem<D> {
+        if matches!(self.node.as_dag_node(), Dag::Binary(..)) {
+            std::mem::swap(&mut self.left_index, &mut self.right_index);
         }
-        Ok(())
+
+        PostOrderIterItem {
+            node: self.node.0,
+            index: self.index,
+            left_index: self.left_index,
+            right_index: self.right_index,
+        }
     }
 }
 
@@ -436,13 +386,16 @@ impl<D: DagLike, S: SharingTracker<D>> Iterator for PreOrderIter<D, S> {
             if self.tracker.record(&top, 0).is_some() {
                 continue;
             }
+
             match top.as_dag_node() {
                 Dag::Nullary => {}
                 Dag::Unary(child) => self.stack.push(child),
                 Dag::Binary(left, right) => self.stack.extend([right, left]),
             }
+
             return Some(top);
         }
+
         None
     }
 }
@@ -468,16 +421,19 @@ impl<D: DagLike + Clone, S: SharingTracker<D>> Iterator for VerbosePreOrderIter<
                 top.index = self.index;
                 self.index += 1;
             }
+
             let count = top.node.n_children();
             if top.n_children_yielded >= count {
                 return Some(top);
             }
+
             let next = top.n_children_yielded + 1;
             self.stack.push(PreOrderIterItem {
                 n_children_yielded: next,
                 is_complete: next == count,
                 ..top.clone()
             });
+
             if self.max_depth.is_none_or(|max| top.depth < max) {
                 let child = match top.n_children_yielded {
                     0 => top.node.left_child(),
@@ -490,8 +446,10 @@ impl<D: DagLike + Clone, S: SharingTracker<D>> Iterator for VerbosePreOrderIter<
                     Some(top.node.clone()),
                 ));
             }
+
             return Some(top);
         }
+
         None
     }
 }
@@ -522,6 +480,61 @@ impl<D: DagLike + Clone> PreOrderIterItem<D> {
             index: 0,
             depth,
             n_children_yielded: 0,
+        }
+    }
+}
+
+/// Detach uniquely owned descendants iteratively to avoid recursive drops.
+pub(crate) fn drain_arc<T>(node: &mut T, mut detach: impl FnMut(&mut T) -> Dag<Arc<T>>) {
+    let mut stack = Vec::new();
+    detach(node).map(|c| stack.push(c));
+
+    while let Some(child) = stack.pop() {
+        if let Some(mut owned) = Arc::into_inner(child) {
+            detach(&mut owned).map(|c| stack.push(c));
+        }
+    }
+}
+
+pub(crate) fn record_id<K: Hash + Eq>(
+    map: &mut HashMap<K, usize>,
+    key: K,
+    index: usize,
+) -> Option<usize> {
+    match map.entry(key) {
+        Entry::Occupied(occ) => Some(*occ.get()),
+        Entry::Vacant(vac) => {
+            vac.insert(index);
+            None
+        }
+    }
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+struct PointerId(usize);
+
+impl<D: DagLike> From<&D> for PointerId {
+    fn from(dag: &D) -> Self {
+        PointerId(dag.data() as *const _ as usize)
+    }
+}
+
+#[derive(Clone, Debug)]
+struct IterStackItem<D> {
+    elem: D,
+    processed: bool,
+    children: [Option<usize>; 2],
+    // Parent stack index and the slot to fill when this node completes.
+    parent: Option<(usize, usize)>,
+}
+
+impl<D> IterStackItem<D> {
+    fn unprocessed(elem: D, parent: Option<(usize, usize)>) -> Self {
+        Self {
+            elem,
+            processed: false,
+            children: [None; 2],
+            parent,
         }
     }
 }

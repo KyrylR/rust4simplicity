@@ -15,8 +15,9 @@
 //! # Build and encode a unit program
 //!
 //! ```rust
-//! use simplicity::{ConstructNode, node::CoreConstructible, types::Context, write_to_vec};
 //! use std::sync::Arc;
+//!
+//! use simplicity::{node::CoreConstructible, types::Context, write_to_vec, ConstructNode};
 //!
 //! let program = Context::with_context(|ctx| {
 //!     Arc::<ConstructNode>::unit(&ctx).finalize_types().unwrap()
@@ -28,27 +29,16 @@
 #![forbid(unsafe_code)]
 #![allow(clippy::bool_assert_comparison, clippy::map_clone)]
 
-// Enable the JavaScript randomness backend for the transaction dependencies.
-#[cfg(all(
-    target_arch = "wasm32",
-    target_os = "unknown",
-    target_vendor = "unknown"
-))]
-use getrandom as _;
-
 #[cfg(feature = "bitcoin")]
 pub extern crate bitcoin;
+pub extern crate byteorder;
 #[cfg(feature = "elements")]
 pub extern crate elements;
-#[cfg(feature = "serde")]
-pub extern crate serde;
-
-#[cfg(feature = "base64")]
-pub use bitcoin::base64;
-pub extern crate byteorder;
 pub extern crate ghost_cell;
 pub extern crate hashes;
 pub extern crate hex;
+#[cfg(feature = "serde")]
+pub extern crate serde;
 
 #[macro_use]
 mod macros;
@@ -70,6 +60,19 @@ pub mod serializers;
 pub mod types;
 mod value;
 
+use std::fmt;
+
+// Enable the JavaScript randomness backend for the transaction dependencies.
+#[cfg(all(
+    target_arch = "wasm32",
+    target_os = "unknown",
+    target_vendor = "unknown"
+))]
+use getrandom as _;
+
+#[cfg(feature = "base64")]
+pub use bitcoin::base64;
+
 pub use crate::analysis::{Cost, NodeBounds};
 pub use crate::bit_encoding::{
     BitCollector, BitIter, BitWriter, CloseError as BitIterCloseError, EarlyEndOfStreamError,
@@ -90,14 +93,6 @@ pub use crate::policy::{
     Policy, Preimage32, Satisfier, SimplicityKey, ToXOnlyPubkey, Translator, sighash,
 };
 pub use crate::value::{Value, ValueRef, Word};
-
-use std::fmt;
-
-/// Return the tapleaf version for Simplicity programs.
-#[cfg(feature = "elements")]
-pub fn leaf_version() -> elements::taproot::LeafVersion {
-    elements::taproot::LeafVersion::from_u8(0xbe).expect("constant leaf version")
-}
 
 #[cfg(feature = "bitcoin")]
 define_error! {
@@ -181,3 +176,9 @@ impl fmt::Display for Error {
 }
 
 impl std::error::Error for Error {}
+
+/// Return the tapleaf version for Simplicity programs.
+#[cfg(feature = "elements")]
+pub fn leaf_version() -> elements::taproot::LeafVersion {
+    elements::taproot::LeafVersion::from_u8(0xbe).expect("constant leaf version")
+}

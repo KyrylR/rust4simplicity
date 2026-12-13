@@ -6,15 +6,15 @@ mod error;
 mod named_node;
 mod parse;
 
+use std::collections::{HashMap, HashSet};
+use std::fmt::Write as _;
+use std::sync::Arc;
+
 use crate::dag::{DagLike, InternalSharing, PostOrderIterItem};
 use crate::jet::Jet;
 use crate::node::{CommitNode, Inner, NoWitness};
 use crate::types;
 use crate::{ConstructNode, Value};
-
-use std::collections::{HashMap, HashSet};
-use std::fmt::Write as _;
-use std::sync::Arc;
 
 pub use self::error::{Error, ErrorSet};
 pub use self::named_node::NamedCommitNode;
@@ -61,101 +61,6 @@ pub struct Forest {
     roots: HashMap<Arc<str>, Arc<NamedCommitNode>>,
 }
 
-fn definition_text(
-    name: &str,
-    item: PostOrderIterItem<&NamedCommitNode>,
-    names: &[Arc<str>],
-) -> String {
-    let inner = item.node.inner();
-    let mut expr = match inner {
-        Inner::AssertR(cmr, _) => format!("{name} := assertr #{cmr}"),
-        Inner::Fail(entropy) => format!("{name} := fail 0x{entropy}"),
-        Inner::Jet(j) => format!("{name} := jet_{j}"),
-        Inner::Word(word) => format!("{name} := const {word}"),
-        _ => format!("{name} := {inner}"),
-    };
-    for i in [item.left_index, item.right_index].into_iter().flatten() {
-        write!(expr, " {}", names[i]).unwrap();
-    }
-    match inner {
-        Inner::AssertL(_, cmr) => write!(expr, " #{cmr}").unwrap(),
-        Inner::Disconnect(_, hole) => write!(expr, " ?{hole}").unwrap(),
-        _ => {}
-    }
-    expr
-}
-
-fn write_section(
-    out: &mut String,
-    title: &str,
-    lines: &[(&NamedCommitNode, String, String)],
-    is_program: bool,
-) {
-    if lines.is_empty() {
-        return;
-    }
-    writeln!(out, "--------------\n-- {title}\n--------------").unwrap();
-    let expr_w = lines.iter().map(|(_, expr, _)| expr.len()).max().unwrap();
-    let arrow_w = lines.iter().map(|(_, _, arrow)| arrow.len()).max().unwrap();
-    for (i, (node, expr, arrow)) in lines.iter().enumerate() {
-        if is_program && i + 1 == lines.len() {
-            out.push('\n');
-        }
-        write!(out, "\n-- CMR: {}\n-- IHR: ", node.cmr()).unwrap();
-        match node.ihr() {
-            Some(ihr) => writeln!(out, "{ihr}").unwrap(),
-            None => out.push_str("[undetermined]\n"),
-        }
-        writeln!(out, "{expr:expr_w$} {arrow:arrow_w$}").unwrap();
-    }
-    if !is_program {
-        out.push('\n');
-    }
-}
-
-// Separate roots can specialize the same expression to different types.
-// Reserve all original names before assigning suffixes to conflicting definitions.
-#[derive(Default)]
-struct Names<'a> {
-    reserved: HashSet<&'a str>,
-    defined: HashSet<&'a str>,
-    suffix: usize,
-}
-
-impl<'a> Names<'a> {
-    fn new(roots: &[&'a NamedCommitNode]) -> Self {
-        let mut names = Self::default();
-        for item in roots
-            .iter()
-            .flat_map(|root| root.post_order_iter::<InternalSharing>())
-        {
-            names.reserved.insert(item.node.name());
-            if let Inner::Disconnect(_, hole) = item.node.inner() {
-                names.reserved.insert(hole);
-            }
-        }
-        names
-    }
-
-    fn claim(&mut self, name: &'a Arc<str>) -> Arc<str> {
-        if self.defined.insert(name) {
-            return Arc::clone(name);
-        }
-        let base = if parse::ast::is_keyword(&format!("{name}_0")) {
-            "expr"
-        } else {
-            name.as_ref()
-        };
-        loop {
-            self.suffix += 1;
-            let candidate = format!("{base}_{}", self.suffix);
-            if !parse::ast::is_keyword(&candidate) && !self.reserved.contains(candidate.as_str()) {
-                return candidate.into();
-            }
-        }
-    }
-}
-
 impl Forest {
     /// Parse and type-check a forest.
     pub fn parse<J: Jet>(s: &str) -> Result<Self, ErrorSet> {
@@ -186,10 +91,12 @@ impl Forest {
             Named(&'a NamedCommitNode),
             Shared(crate::Ihr),
         }
+
         let mut emitted = HashMap::new();
         let mut witnesses = Vec::new();
         let mut constants = Vec::new();
         let mut program = Vec::new();
+
         for root in roots {
             let mut names = Vec::new();
             for data in root.post_order_iter::<InternalSharing>() {
@@ -198,6 +105,7 @@ impl Forest {
                     Some(id) if !std::ptr::eq(root, node) => Definition::Shared(id),
                     _ => Definition::Named(node),
                 };
+
                 let name = emitted.entry(key).or_insert_with(|| {
                     let name = definitions.claim(node.name());
                     let expr = definition_text(&name, data, &names);
@@ -247,21 +155,129 @@ impl Forest {
     }
 }
 
+// Separate roots can specialize the same expression to different types.
+// Reserve all original names before assigning suffixes to conflicting definitions.
+#[derive(Default)]
+struct Names<'a> {
+    reserved: HashSet<&'a str>,
+    defined: HashSet<&'a str>,
+    suffix: usize,
+}
+
+impl<'a> Names<'a> {
+    fn new(roots: &[&'a NamedCommitNode]) -> Self {
+        let mut names = Self::default();
+
+        for item in roots
+            .iter()
+            .flat_map(|root| root.post_order_iter::<InternalSharing>())
+        {
+            names.reserved.insert(item.node.name());
+            if let Inner::Disconnect(_, hole) = item.node.inner() {
+                names.reserved.insert(hole);
+            }
+        }
+
+        names
+    }
+
+    fn claim(&mut self, name: &'a Arc<str>) -> Arc<str> {
+        if self.defined.insert(name) {
+            return Arc::clone(name);
+        }
+
+        let base = if parse::ast::is_keyword(&format!("{name}_0")) {
+            "expr"
+        } else {
+            name.as_ref()
+        };
+
+        loop {
+            self.suffix += 1;
+            let candidate = format!("{base}_{}", self.suffix);
+            if !parse::ast::is_keyword(&candidate) && !self.reserved.contains(candidate.as_str()) {
+                return candidate.into();
+            }
+        }
+    }
+}
+
+fn definition_text(
+    name: &str,
+    item: PostOrderIterItem<&NamedCommitNode>,
+    names: &[Arc<str>],
+) -> String {
+    let inner = item.node.inner();
+    let mut expr = match inner {
+        Inner::AssertR(cmr, _) => format!("{name} := assertr #{cmr}"),
+        Inner::Fail(entropy) => format!("{name} := fail 0x{entropy}"),
+        Inner::Jet(j) => format!("{name} := jet_{j}"),
+        Inner::Word(word) => format!("{name} := const {word}"),
+        _ => format!("{name} := {inner}"),
+    };
+
+    for i in [item.left_index, item.right_index].into_iter().flatten() {
+        write!(expr, " {}", names[i]).unwrap();
+    }
+
+    match inner {
+        Inner::AssertL(_, cmr) => write!(expr, " #{cmr}").unwrap(),
+        Inner::Disconnect(_, hole) => write!(expr, " ?{hole}").unwrap(),
+        _ => {}
+    }
+
+    expr
+}
+
+fn write_section(
+    out: &mut String,
+    title: &str,
+    lines: &[(&NamedCommitNode, String, String)],
+    is_program: bool,
+) {
+    if lines.is_empty() {
+        return;
+    }
+
+    writeln!(out, "--------------\n-- {title}\n--------------").unwrap();
+    let expr_w = lines.iter().map(|(_, expr, _)| expr.len()).max().unwrap();
+    let arrow_w = lines.iter().map(|(_, _, arrow)| arrow.len()).max().unwrap();
+
+    for (i, (node, expr, arrow)) in lines.iter().enumerate() {
+        if is_program && i + 1 == lines.len() {
+            out.push('\n');
+        }
+
+        write!(out, "\n-- CMR: {}\n-- IHR: ", node.cmr()).unwrap();
+        match node.ihr() {
+            Some(ihr) => writeln!(out, "{ihr}").unwrap(),
+            None => out.push_str("[undetermined]\n"),
+        }
+        writeln!(out, "{expr:expr_w$} {arrow:arrow_w$}").unwrap();
+    }
+
+    if !is_program {
+        out.push('\n');
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use std::collections::HashMap;
+    use std::fmt::Write as _;
+    use std::sync::Arc;
+
     use super::{Error, ErrorSet, Forest, Position};
-    use crate::{
-        BitMachine, Value,
-        jet::{Core, CoreEnv, Jet},
-        node::Inner,
-        types,
-    };
-    use std::{collections::HashMap, fmt::Write as _, sync::Arc};
+    use crate::jet::{Core, CoreEnv, Jet};
+    use crate::node::Inner;
+    use crate::types;
+    use crate::{BitMachine, Value};
 
     fn round_trip<J: Jet>(input: &str) -> String {
         let forest = Forest::parse::<J>(input).unwrap();
         let text = forest.string_serialize();
         let reparsed = Forest::parse::<J>(&text).unwrap();
+
         assert_eq!(forest, reparsed, "{input}");
         assert_eq!(text, reparsed.string_serialize(), "{input}");
         text
@@ -280,6 +296,7 @@ mod tests {
             err.add_context(src.into());
             assert!(err.to_string().contains(exp));
         }
+
         let mut eof = Forest::parse::<Core>("main :=").unwrap_err();
         eof.add_context("main :=".into());
         assert!(eof.to_string().contains("end of input"));
@@ -301,6 +318,7 @@ mod tests {
             writeln!(dup, "n{} := pair n{n} n{n}", n + 1).unwrap();
         }
         dup.push_str("main := comp n70 unit");
+
         assert!(matches!(
             Forest::parse::<Core>(&dup).unwrap_err().first_error(),
             Some((
@@ -320,6 +338,7 @@ mod tests {
             "l := assertl unit #{hidden} r := assertr #{hidden} unit"
         ))
         .unwrap();
+
         assert!(matches!(hf.roots()["l"].inner(), Inner::AssertL(_, h) if *h == hidden));
         assert!(matches!(hf.roots()["r"].inner(), Inner::AssertR(h, _) if *h == hidden));
         assert_eq!(hf, Forest::parse::<Core>(&hf.string_serialize()).unwrap());
@@ -338,10 +357,12 @@ mod tests {
                 assert!(f.to_witness_node(&ctx, &HashMap::new()).is_none());
             });
         }
+
         let tf = Forest::parse::<Core>(
             "main := comp (disconnect (pair unit unit) ?alt) unit alt := jet_verify",
         )
         .unwrap();
+
         types::Context::with_context(|ctx| {
             assert!(matches!(
                 tf.try_to_witness_node(&ctx, &HashMap::new()),
@@ -355,6 +376,7 @@ mod tests {
         let eq_text = Forest::parse::<Core>("foo := comp unit unit main := comp unit unit")
             .unwrap()
             .string_serialize();
+
         assert_eq!(
             (
                 eq_text.matches(":= unit ").count(),
@@ -366,6 +388,7 @@ mod tests {
         let fail_src =
             "- := fail 0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\n";
         assert!(round_trip::<Core>(fail_src).contains("fail 0x00010203"));
+
         for valid in [
             format!("a := {}unit", "injl ".repeat(129)),
             format!(
@@ -377,6 +400,7 @@ mod tests {
         ] {
             round_trip::<Core>(&valid);
         }
+
         for input in [
             "main := comp unit unit",
             "main := unit",
@@ -406,6 +430,7 @@ mod tests {
         ] {
             round_trip::<Core>(input);
         }
+
         #[cfg(feature = "elements")]
         round_trip::<crate::jet::Elements>("main := comp jet_sig_all_hash unit");
         #[cfg(feature = "bitcoin")]
@@ -420,6 +445,7 @@ mod tests {
                 .map(|(k, v)| (Arc::from(*k), v.clone()))
                 .collect();
             let env = CoreEnv::new();
+
             types::Context::with_context(|ctx| {
                 let res = Forest::parse::<Core>(s)
                     .unwrap()
@@ -436,10 +462,12 @@ mod tests {
                 assert_eq!(res.err().as_deref(), expected_err);
             });
         };
+
         let jet_err = Some("Jet failed during execution");
         let lt = "a := witness b := witness main := comp comp pair a b jet_lt_8 jet_verify";
         run(lt, &[("a", Value::u8(0)), ("b", Value::u8(1))], None);
         run(lt, &[("a", Value::u8(1)), ("b", Value::u8(1))], jet_err);
+
         run(
             "wit1 := witness : 1 -> 2^32 wit2 := witness : 1 -> 2^32 \
              wits_are_equal := comp (pair wit1 wit2) jet_eq_32 : 1 -> 2 \
@@ -447,6 +475,7 @@ mod tests {
             &[("wit1", Value::u32(1337))],
             jet_err,
         );
+
         let pruned = "wit1 := witness : 1 -> 2 wit2 := witness : 1 -> 2^64 input := pair wit1 unit : 1 -> 2 * 1 \
             process := case (drop injr unit) (drop comp wit2 jet_all_64) : 2 * 1 -> 2 \
             main := comp input comp process jet_verify : 1 -> 1";
@@ -457,6 +486,7 @@ mod tests {
             &[("wit1", Value::u1(1)), ("wit2", Value::u64(u64::MAX))],
             None,
         );
+
         run(
             "id1 := iden : 2^256 * 1 -> 2^256 * 1 main := comp (disconnect id1 ?hole) unit hole := unit",
             &[],
@@ -467,6 +497,7 @@ mod tests {
             &[],
             Some("disconnect node had one child (redeem time); must have two"),
         );
+
         let ovr =
             "wit1 := witness : 1 -> 2 wit2 := wit1 : 1 -> 2 main := comp wit2 jet_verify : 1 -> 1";
         run(ovr, &[("wit1", Value::u1(1))], jet_err);

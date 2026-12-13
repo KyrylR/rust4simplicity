@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use crate::dag::InternalSharing;
-use crate::jet::{Jet, JetEnvironment};
-use crate::types::{self, Arrow};
-use crate::{BitIter, BitWriter, Cmr, FailEntropy, FinalizeError, RedeemNode, Value, Word};
-
 use std::io;
 use std::sync::Arc;
 
@@ -12,6 +7,10 @@ use super::{
     Commit, CommitData, CommitNode, Constructible, CoreConstructible, DisconnectConstructible,
     Marker, NoDisconnect, NoWitness, Node, Redeem, WitnessConstructible,
 };
+use crate::dag::InternalSharing;
+use crate::jet::{Jet, JetEnvironment};
+use crate::types::{self, Arrow};
+use crate::{BitIter, BitWriter, Cmr, FailEntropy, FinalizeError, RedeemNode, Value, Word};
 
 /// Construction nodes have no sharing ID while type inference is in progress.
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
@@ -48,6 +47,7 @@ impl<'brand> ConstructNode<'brand> {
         let arrow = self.arrow();
         let ctx = arrow.inference_context();
         let unit = types::Type::unit(ctx);
+
         ctx.unify(&arrow.source, &unit, "setting root source to unit")?;
         ctx.unify(&arrow.target, &unit, "setting root target to unit")
     }
@@ -65,22 +65,6 @@ impl<'brand> ConstructNode<'brand> {
             |_, _, _| Ok(NoDisconnect),
             |d, inner| {
                 CommitData::new(d.node.arrow(), inner.map(|n| n.cached_data())).map(Arc::new)
-            },
-        )
-    }
-
-    pub(super) fn to_redeem<E>(
-        &self,
-        mut on_type: impl FnMut(types::Error) -> E,
-        mut missing_disc: impl FnMut() -> E,
-        mut witness: impl FnMut(&ConstructNode<'brand>, Option<&Value>) -> Result<Value, E>,
-    ) -> Result<Arc<RedeemNode>, E> {
-        self.convert_with::<InternalSharing, Redeem, E>(
-            |d, wit| witness(d.node, wit.as_ref()),
-            |_, right, _| right.cloned().ok_or_else(&mut missing_disc),
-            |d, inner| {
-                let arrow = d.node.arrow().finalize().map_err(&mut on_type)?;
-                Ok(super::redeem_data(arrow, inner))
             },
         )
     }
@@ -137,6 +121,22 @@ impl<'brand> ConstructNode<'brand> {
     pub fn encode(&self, w: &mut BitWriter<&mut dyn io::Write>) -> io::Result<usize> {
         self.encode_program(w)
     }
+
+    pub(super) fn to_redeem<E>(
+        &self,
+        mut on_type: impl FnMut(types::Error) -> E,
+        mut missing_disc: impl FnMut() -> E,
+        mut witness: impl FnMut(&ConstructNode<'brand>, Option<&Value>) -> Result<Value, E>,
+    ) -> Result<Arc<RedeemNode>, E> {
+        self.convert_with::<InternalSharing, Redeem, E>(
+            |d, wit| witness(d.node, wit.as_ref()),
+            |_, right, _| right.cloned().ok_or_else(&mut missing_disc),
+            |d, inner| {
+                let arrow = d.node.arrow().finalize().map_err(&mut on_type)?;
+                Ok(super::redeem_data(arrow, inner))
+            },
+        )
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -150,6 +150,11 @@ impl<'brand> ConstructData<'brand> {
         Self { arrow }
     }
 
+    /// Return the node's current type arrow.
+    pub fn arrow(&self) -> &Arrow<'brand> {
+        &self.arrow
+    }
+
     pub(super) fn from_nodes(
         ctx: &types::Context<'brand>,
         inner: super::convert::ConvInner<Construct<'brand>>,
@@ -158,11 +163,6 @@ impl<'brand> ConstructData<'brand> {
             ctx,
             inner.map(|n| n.cached_data()).map_witness(Clone::clone),
         )
-    }
-
-    /// Return the node's current type arrow.
-    pub fn arrow(&self) -> &Arrow<'brand> {
-        &self.arrow
     }
 }
 
@@ -234,7 +234,8 @@ impl<'brand> WitnessConstructible<'brand, Option<Value>> for ConstructData<'bran
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Value, types::Final};
+    use crate::types::Final;
+
     type N<'b> = Arc<ConstructNode<'b>>;
 
     #[test]
@@ -247,10 +248,12 @@ mod tests {
                 ));
             });
         };
+
         assert_occurs(|ctx| {
             let id = N::iden(ctx);
             N::disconnect(&id, &Some(Arc::clone(&id))).unwrap()
         });
+
         assert_occurs(|ctx| {
             let id = N::iden(ctx);
             let d = N::drop_(&N::pair(&N::injr(&id), &id).unwrap());
@@ -258,11 +261,13 @@ mod tests {
             let c2 = N::case(&c1, &c1).unwrap();
             N::comp(&N::comp(&c2, &c2).unwrap(), &c1).unwrap()
         });
+
         assert_occurs(|ctx| {
             let mut x = N::drop_(&N::witness(ctx, None));
             for _ in 0..4 {
                 x = N::comp(&x, &x).unwrap();
             }
+
             let c5 = N::comp(&x, &x).unwrap();
             let case = N::case(&c5, &x).unwrap();
             let c2 = N::case(&N::drop_(&case), &case).unwrap();
@@ -271,6 +276,7 @@ mod tests {
             let c7 = N::comp(&c3, &c3).unwrap();
             N::comp(&c7, &c7).unwrap()
         });
+
         types::Context::with_context(|ctx| {
             let u = N::unit(&ctx);
             let case = N::case(&u, &u).unwrap();
@@ -298,6 +304,7 @@ mod tests {
             let u = N::unit(&ctx);
             let b0 = N::const_word(&ctx, Word::u1(0));
             let b1 = N::const_word(&ctx, Word::u1(1));
+
             for (node, val) in [
                 (Arc::clone(&u), Value::unit()),
                 (Arc::clone(&b0), Value::u1(0)),
@@ -319,8 +326,10 @@ mod tests {
             let a10 = N::assertr(cmr, &N::unit(&ctx)).unwrap();
             let a13 = N::assertl(&N::assertr(cmr, &N::unit(&ctx)).unwrap(), cmr).unwrap();
             let c15 = N::comp(&N::pair(&i4, &i7).unwrap(), &N::case(&a10, &a13).unwrap()).unwrap();
+
             let fin = c15.finalize_types().unwrap();
             let prog = fin.to_vec_without_witness();
+
             assert_eq!(
                 hex::DisplayHex::as_hex(&prog[..]).to_string(),
                 "dc920a28812b6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f243090e00b10e00680",

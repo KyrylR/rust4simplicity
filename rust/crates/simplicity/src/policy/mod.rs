@@ -9,14 +9,15 @@ mod satisfy;
 mod serialize;
 pub mod sighash;
 
-pub use ast::Policy;
-pub use satisfy::{Preimage32, Satisfier, SatisfierError};
+use std::fmt::{self, Debug, Display};
+use std::hash::Hash;
 
 use bitcoin_miniscript::bitcoin::hashes::sha256;
 use bitcoin_miniscript::{MiniscriptKey, ToPublicKey};
 use elements::bitcoin::key::XOnlyPublicKey;
-use std::fmt::{self, Debug, Display};
-use std::hash::Hash;
+
+pub use self::ast::Policy;
+pub use self::satisfy::{Preimage32, Satisfier, SatisfierError};
 
 /// A spending condition is unsupported or cannot be satisfied.
 pub enum Error {

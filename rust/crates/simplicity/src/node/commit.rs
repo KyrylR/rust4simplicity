@@ -1,17 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use crate::dag::{DagLike, MaxSharing, NoSharing};
-use crate::jet::Jet;
-use crate::types::{Arrow, FinalArrow};
-use crate::{Amr, BitIter, BitWriter, Cmr, DecodeError, Ihr, Imr, types};
+use std::io;
+use std::sync::Arc;
 
 use super::{
     Construct, ConstructData, ConstructNode, Converter, Inner, Marker, NoDisconnect, NoWitness,
     Node, Redeem, RedeemNode,
 };
-
-use std::io;
-use std::sync::Arc;
+use crate::dag::{DagLike, MaxSharing, NoSharing};
+use crate::jet::Jet;
+use crate::types::{Arrow, FinalArrow};
+use crate::{Amr, BitIter, BitWriter, Cmr, DecodeError, Ihr, Imr, types};
 
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
 pub struct Commit {
@@ -55,10 +54,6 @@ impl CommitData {
         Ok(Self::from_final(arrow.finalize()?, inner))
     }
 
-    fn merkle_child(&self) -> Option<super::MerkleChild<'_>> {
-        Some((&self.arrow, self.imr?, self.amr?))
-    }
-
     pub fn from_final(
         arrow: FinalArrow,
         inner: Inner<&Arc<Self>, &NoDisconnect, &NoWitness>,
@@ -70,12 +65,17 @@ impl CommitData {
                 super::merkle_step(&arrow, inner.map_disconnect(|_| None).map_witness(|_| None))
             })
             .unzip();
+
         Self {
             imr,
             amr,
             ihr: imr.map(|imr| Ihr::from_imr(imr, &arrow)),
             arrow,
         }
+    }
+
+    fn merkle_child(&self) -> Option<super::MerkleChild<'_>> {
+        Some((&self.arrow, self.imr?, self.amr?))
     }
 }
 
@@ -127,10 +127,12 @@ impl CommitNode {
                 ConstructNode::decode::<I, J>(&ctx, bits).map_err(DecodeError::Decode)?;
             construct.finalize_types().map_err(DecodeError::Type)
         })?;
+
         program.check_sharing()?;
         if !program.as_ref().is_shared_as::<MaxSharing<Commit>>() {
             return Err(DecodeError::Decode(crate::decode::Error::SharingNotMaximal));
         }
+
         Ok(program)
     }
 
@@ -157,9 +159,16 @@ impl CommitNode {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::decode::Error;
     #[cfg(feature = "human_encoding")]
-    use crate::{BitMachine, Value, human_encoding::Forest, jet::CoreEnv, node::SimpleFinalizer};
-    use crate::{decode::Error, jet::Core};
+    use crate::human_encoding::Forest;
+    use crate::jet::Core;
+    #[cfg(feature = "human_encoding")]
+    use crate::jet::CoreEnv;
+    #[cfg(feature = "human_encoding")]
+    use crate::node::SimpleFinalizer;
+    #[cfg(feature = "human_encoding")]
+    use crate::{BitMachine, Value};
 
     #[cfg(feature = "human_encoding")]
     #[cfg_attr(not(feature = "base64"), allow(unused_variables))]
@@ -172,9 +181,12 @@ mod tests {
     ) -> Arc<CommitNode> {
         let prog_bytes = hex::decode_to_vec(prog_hex).unwrap();
         let forest = Forest::parse::<J>(prog_str).unwrap();
+
         assert_eq!(forest.roots().len(), 1);
         assert_eq!(forest.roots()["main"].to_vec_without_witness(), prog_bytes);
+
         let prog = CommitNode::decode::<_, J>(BitIter::from(prog_bytes.as_slice())).unwrap();
+
         assert_eq!(prog.cmr().to_string(), cmr_str);
         assert_eq!(prog.to_vec_without_witness(), prog_bytes);
         #[cfg(feature = "base64")]
@@ -183,6 +195,7 @@ mod tests {
             assert_eq!(prog.display().program().to_string(), b64_str);
             assert_eq!(prog, CommitNode::from_str(b64_str).unwrap());
         }
+
         prog
     }
 
@@ -217,6 +230,7 @@ mod tests {
         ] {
             let bytes = hex::decode_to_vec(prog_hex).unwrap();
             let got = CommitNode::decode::<_, Core>(BitIter::from(bytes)).unwrap_err();
+
             assert_eq!(got.to_string(), err.to_string(), "{prog_hex}");
         }
     }
@@ -231,6 +245,7 @@ mod tests {
             "a0fc8debd6796917c86b77aded82e6c61649889ae8f2ed65b57b41aa9d90e375",
             "OA==",
         );
+
         for (src, hex_str, cmr, b64) in [
             (
                 "wit1 := witness : 1 -> 2^32 wit2 := witness : 1 -> 2^32 \
@@ -259,6 +274,7 @@ mod tests {
                     (&mut counter).rev().map(Value::u32),
                 ))
                 .unwrap();
+
             assert_eq!(counter, 0..98);
             BitMachine::for_program(&final_prog)
                 .unwrap()
@@ -269,6 +285,7 @@ mod tests {
         let err_set = Forest::parse::<Core>("id := iden main := case (drop id) id").unwrap_err();
         let mut saw_bind = false;
         let mut saw_cycle = false;
+
         for err in err_set.iter() {
             let crate::human_encoding::Error::TypeCheck(error) = err else {
                 panic!("unexpected error {err:?}");
@@ -280,6 +297,7 @@ mod tests {
             }
             let _ = error.to_string();
         }
+
         assert!(saw_bind && saw_cycle);
     }
 }

@@ -2,22 +2,17 @@
 
 //! Estimate the cost and memory required to execute a Simplicity expression.
 
-use crate::{arena::BLANK_NODE, jet::Jet, value::Word};
-use simplicity_core::{analysis as engine, node::*, types};
 use std::fmt;
 
 #[cfg(feature = "bitcoin")]
 use bitcoin::VarInt;
 #[cfg(feature = "serde")]
 use serde::Serialize;
+use simplicity_core::{analysis as engine, node::*, types};
 
-const fn saturate(value: usize) -> u32 {
-    if value > u32::MAX as usize {
-        u32::MAX
-    } else {
-        value as u32
-    }
-}
+use crate::{arena::BLANK_NODE, jet::Jet, value::Word};
+
+pub(crate) const IO_EXTRA_FRAMES: usize = engine::IO_EXTRA_FRAMES as usize;
 
 /// CPU cost in milliweight units.
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
@@ -46,16 +41,6 @@ impl Cost {
         engine::is_consensus_cost_valid(self.0)
     }
 
-    #[cfg(feature = "bitcoin")]
-    fn budget_wu(script_witness: &[Vec<u8>]) -> u32 {
-        let len: usize = VarInt::from(script_witness.len()).size()
-            + script_witness
-                .iter()
-                .map(|i| VarInt::from(i.len()).size() + i.len())
-                .sum::<usize>();
-        saturate(len).saturating_add(50)
-    }
-
     /// Return whether the cost is within the budget of the given script witness.
     #[cfg(feature = "bitcoin")]
     pub fn is_budget_valid(self, script_witness: &[Vec<u8>]) -> bool {
@@ -75,6 +60,7 @@ impl Cost {
         let count = script_witness.len();
         let growth = VarInt::from(count + 1).size() - VarInt::from(count).size();
         let deficit = ((weight - budget) as usize).saturating_sub(growth);
+
         // Subtract the length prefix and keep the smallest valid annex for that prefix size.
         Some(match deficit {
             0..=253 => deficit.saturating_sub(1).max(1),
@@ -92,6 +78,16 @@ impl Cost {
             annex[0] = 0x50;
             annex
         })
+    }
+
+    #[cfg(feature = "bitcoin")]
+    fn budget_wu(script_witness: &[Vec<u8>]) -> u32 {
+        let len: usize = VarInt::from(script_witness.len()).size()
+            + script_witness
+                .iter()
+                .map(|i| VarInt::from(i.len()).size() + i.len())
+                .sum::<usize>();
+        saturate(len).saturating_add(50)
     }
 }
 
@@ -153,48 +149,6 @@ macro_rules! impl_bounds {
 }
 
 impl NodeBounds {
-    fn step(op: u32, left: Self, right: Self, widths: [usize; 3], price: Cost) -> Self {
-        // The engine reads the source and target widths from the left child.
-        // Disconnect also needs the width of the target's first component.
-        let mut tys = widths.map(|width| types::TyEntry {
-            bit_width: saturate(width),
-            ..types::ty_unit_entry()
-        });
-        tys[1].tag = types::TY_PROD;
-        tys[1].left = 2;
-        let parent = Node {
-            op,
-            left: 0,
-            right: 1,
-            src_ty: 0,
-            tgt_ty: 1,
-            ..BLANK_NODE
-        };
-        let children = [left, right].map(|b| engine::NodeBounds {
-            extra_cells: saturate(b.extra_cells),
-            extra_frames: saturate(b.extra_frames),
-            cost: b.cost.0,
-            max_stack: 1,
-        });
-        match engine::node_bounds_step(&tys, tys.len(), &[parent; 3], &children, 2, &[price.0]) {
-            Ok(b) => Self {
-                extra_cells: b.extra_cells as usize,
-                extra_frames: b.extra_frames as usize,
-                cost: Cost(b.cost),
-            },
-            Err(engine::AnalysisError::Overflow) => Self {
-                extra_cells: usize::MAX,
-                extra_frames: usize::MAX,
-                cost: Cost(u32::MAX),
-            },
-            Err(e) => unreachable!("invalid bounds adapter: {e:?}"),
-        }
-    }
-
-    fn leaf(op: u32, width: usize, price: Cost) -> Self {
-        Self::step(op, Self::unit(), Self::unit(), [width, width, 0], price)
-    }
-
     pub const fn unit() -> Self {
         Self {
             extra_cells: 0,
@@ -243,9 +197,59 @@ impl NodeBounds {
         assertr => OP_ASSERTR
     );
     impl_bounds!(bin: case => OP_CASE, pair => OP_PAIR);
+
+    fn leaf(op: u32, width: usize, price: Cost) -> Self {
+        Self::step(op, Self::unit(), Self::unit(), [width, width, 0], price)
+    }
+
+    fn step(op: u32, left: Self, right: Self, widths: [usize; 3], price: Cost) -> Self {
+        // The engine reads the source and target widths from the left child.
+        // Disconnect also needs the width of the target's first component.
+        let mut tys = widths.map(|width| types::TyEntry {
+            bit_width: saturate(width),
+            ..types::ty_unit_entry()
+        });
+        tys[1].tag = types::TY_PROD;
+        tys[1].left = 2;
+
+        let parent = Node {
+            op,
+            left: 0,
+            right: 1,
+            src_ty: 0,
+            tgt_ty: 1,
+            ..BLANK_NODE
+        };
+        let children = [left, right].map(|b| engine::NodeBounds {
+            extra_cells: saturate(b.extra_cells),
+            extra_frames: saturate(b.extra_frames),
+            cost: b.cost.0,
+            max_stack: 1,
+        });
+
+        match engine::node_bounds_step(&tys, tys.len(), &[parent; 3], &children, 2, &[price.0]) {
+            Ok(b) => Self {
+                extra_cells: b.extra_cells as usize,
+                extra_frames: b.extra_frames as usize,
+                cost: Cost(b.cost),
+            },
+            Err(engine::AnalysisError::Overflow) => Self {
+                extra_cells: usize::MAX,
+                extra_frames: usize::MAX,
+                cost: Cost(u32::MAX),
+            },
+            Err(e) => unreachable!("invalid bounds adapter: {e:?}"),
+        }
+    }
 }
 
-pub(crate) const IO_EXTRA_FRAMES: usize = engine::IO_EXTRA_FRAMES as usize;
+const fn saturate(value: usize) -> u32 {
+    if value > u32::MAX as usize {
+        u32::MAX
+    } else {
+        value as u32
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -254,6 +258,7 @@ mod tests {
     #[test]
     fn cost_and_padding() {
         assert_eq!(Cost::OVERHEAD.0, engine::COST_OVERHEAD);
+
         #[cfg(feature = "bitcoin")]
         {
             let mw = Cost::from_milliweight;
@@ -272,6 +277,7 @@ mod tests {
             ] {
                 assert_eq!(bitcoin::Weight::from(cost), bitcoin::Weight::from_wu(wu));
             }
+
             let (empty, items_252) = (51_000, (1 + 252 + 50) * 1000);
             for (cost, mut witness, expected) in [
                 (mw(0), vec![], None),
@@ -296,6 +302,7 @@ mod tests {
             ] {
                 let size = cost.get_annex_padding_size(&witness);
                 assert_eq!(size, expected, "cost {cost}");
+
                 #[cfg(feature = "elements")]
                 {
                     let annex = cost.get_padding(&witness);
@@ -304,13 +311,16 @@ mod tests {
                         assert!(a[0] == 0x50 && a[1..].iter().all(|&b| b == 0));
                     }
                 }
+
                 let Some(size) = size else {
                     assert!(cost.is_budget_valid(&witness));
                     continue;
                 };
+
                 assert!(!cost.is_budget_valid(&witness));
                 witness.push(vec![0; size]);
                 assert!(cost.is_budget_valid(&witness));
+
                 if size > 1 {
                     witness.last_mut().unwrap().pop();
                     assert!(!cost.is_budget_valid(&witness));

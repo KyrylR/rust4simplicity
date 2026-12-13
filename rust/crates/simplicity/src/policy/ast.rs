@@ -33,8 +33,23 @@ pub enum Policy<Pk: SimplicityKey> {
 }
 
 impl<Pk: ToXOnlyPubkey> Policy<Pk> {
+    /// Return the program commitment of the policy.
+    pub fn commit(&self) -> Arc<CommitNode> {
+        types::Context::with_context(|ctx| {
+            self.to_construct(&ctx)
+                .finalize_types()
+                .expect("policy has sound types")
+        })
+    }
+
+    /// Return the CMR of the policy.
+    pub fn cmr(&self) -> Cmr {
+        types::Context::with_context(|ctx| self.to_construct(&ctx).cmr())
+    }
+
     fn to_construct<'brand>(&self, ctx: &types::Context<'brand>) -> Arc<ConstructNode<'brand>> {
         type N<'b> = Arc<ConstructNode<'b>>;
+
         match self {
             Self::Unsatisfiable(e) => N::fail(ctx, *e),
             Self::Trivial => N::unit(ctx),
@@ -51,24 +66,11 @@ impl<Pk: ToXOnlyPubkey> Policy<Pk> {
                 let Some(k) = serialize::threshold_k(*k, subs.len()) else {
                     return N::fail(ctx, FailEntropy::ZERO);
                 };
+
                 let branches: Vec<_> = subs.iter().map(|sub| sub.to_construct(ctx)).collect();
                 serialize::threshold(k, &branches, std::iter::repeat(None))
             }
         }
-    }
-
-    /// Return the program commitment of the policy.
-    pub fn commit(&self) -> Arc<CommitNode> {
-        types::Context::with_context(|ctx| {
-            self.to_construct(&ctx)
-                .finalize_types()
-                .expect("policy has sound types")
-        })
-    }
-
-    /// Return the CMR of the policy.
-    pub fn cmr(&self) -> Cmr {
-        types::Context::with_context(|ctx| self.to_construct(&ctx).cmr())
     }
 }
 
@@ -106,6 +108,7 @@ impl<Pk: SimplicityKey> Policy<Pk> {
     /// Simplify conjunctions and disjunctions with trivial or unsatisfiable branches.
     pub fn normalized(self) -> Self {
         let normalize = |p: Arc<Self>| Arc::unwrap_or_clone(p).normalized();
+
         match self {
             Self::And { left, right } => match (&*left, &*right) {
                 (Self::Unsatisfiable(e), _) | (_, Self::Unsatisfiable(e)) => {
@@ -137,6 +140,19 @@ impl<Pk: SimplicityKey> Policy<Pk> {
         self
     }
 
+    /// Visit fragments in left-to-right preorder.
+    pub fn iter(&self) -> PolicyIter<'_, Pk> {
+        PolicyIter::new(self)
+    }
+
+    /// Visit public keys in policy order, including duplicates.
+    pub fn iter_pk(&self) -> impl Iterator<Item = Pk> + '_ {
+        self.iter().filter_map(|f| match f {
+            Self::Key(k) => Some(k.clone()),
+            _ => None,
+        })
+    }
+
     fn sort(&mut self) {
         match self {
             Self::And { left, right } | Self::Or { left, right } => {
@@ -152,19 +168,6 @@ impl<Pk: SimplicityKey> Policy<Pk> {
             }
             _ => {}
         }
-    }
-
-    /// Visit fragments in left-to-right preorder.
-    pub fn iter(&self) -> PolicyIter<'_, Pk> {
-        PolicyIter::new(self)
-    }
-
-    /// Visit public keys in policy order, including duplicates.
-    pub fn iter_pk(&self) -> impl Iterator<Item = Pk> + '_ {
-        self.iter().filter_map(|f| match f {
-            Self::Key(k) => Some(k.clone()),
-            _ => None,
-        })
     }
 }
 
@@ -215,6 +218,7 @@ impl<'a, Pk: SimplicityKey> Iterator for PolicyIter<'a, Pk> {
 
     fn next(&mut self) -> Option<Self::Item> {
         let top = self.stack.pop()?;
+
         match top {
             Policy::And { left, right } | Policy::Or { left, right } => {
                 self.stack.extend([right.as_ref(), left.as_ref()]);
@@ -222,6 +226,7 @@ impl<'a, Pk: SimplicityKey> Iterator for PolicyIter<'a, Pk> {
             Policy::Threshold(_, children) => self.stack.extend(children.iter().rev()),
             _ => {}
         }
+
         Some(top)
     }
 }

@@ -2,46 +2,14 @@
 
 //! Encode Simplicity programs, witnesses, values, hashes and positive integers.
 
-use crate::dag::{Dag, DagLike, SharingTracker, record_id};
-use crate::node::{self, Inner};
-use crate::{BitIter, BitWriter, Cmr, Value};
-
-use simplicity_core::codec::{self, Profile, WireNode};
 use std::collections::HashMap;
 use std::io;
 
-#[derive(Copy, Clone)]
-enum EncodeNode<'n, N: node::Marker> {
-    Node(&'n node::Node<N>),
-    Hidden(Cmr),
-}
+use simplicity_core::codec::{self, Profile, WireNode};
 
-impl<N: node::Marker> EncodeNode<'_, N> {
-    fn key(&self) -> Option<EncodeId<N>> {
-        match self {
-            Self::Node(node) => node.sharing_id().map(EncodeId::Node),
-            Self::Hidden(cmr) => Some(EncodeId::Hidden(*cmr)),
-        }
-    }
-}
-
-impl_dag_like!(impl [N: node::Marker] EncodeNode<'_, N> => Self {
-    self => self;
-    let Self::Node(node) = *self else {
-        return Dag::Nullary;
-    };
-    match node.inner() {
-        Inner::AssertL(l, r) => Dag::Binary(Self::Node(l), Self::Hidden(*r)),
-        Inner::AssertR(l, r) => Dag::Binary(Self::Hidden(*l), Self::Node(r)),
-        inner => inner.as_dag().map(Self::Node),
-    }
-});
-
-#[derive(Clone, PartialEq, Eq, Hash)]
-enum EncodeId<N: node::Marker> {
-    Node(N::SharingId),
-    Hidden(Cmr),
-}
+use crate::dag::{Dag, DagLike, SharingTracker, record_id};
+use crate::node::{self, Inner};
+use crate::{BitIter, BitWriter, Cmr, Value};
 
 /// Share visible nodes by sharing ID and hidden nodes by CMR.
 #[derive(Clone)]
@@ -75,58 +43,49 @@ pub fn encode_program<N: node::Marker>(
     encode_wire(&Wire::from_program(program)?, w)
 }
 
-fn encode_wire(wire: &Wire, w: &mut BitWriter<&mut dyn io::Write>) -> io::Result<usize> {
-    let profile = wire.profile.unwrap_or(Profile::Core(false));
-    let mut bytes = vec![0; wire.data.len() + wire.hidden.len() * 32 + wire.rows.len() * 2 + 8];
-    let mut stack = vec![0; wire.rows.len()];
-    let len = loop {
-        match codec::encode_profile(
-            &wire.rows,
-            &wire.hidden,
-            &wire.data,
-            codec::Mode::Expression,
-            profile,
-            &mut stack,
-            &mut bytes,
-        ) {
-            Ok(len) => break len as usize,
-            Err(codec::CodecError::Workspace) => bytes.resize(bytes.len() * 2, 0),
-            Err(e) => return Err(io::Error::new(io::ErrorKind::InvalidData, format!("{e:?}"))),
-        }
-    };
-    if !wire.disconnects.is_empty() {
-        super::disconnects(&mut bytes, profile, Some(&wire.disconnects))
-            .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "disconnect encoding"))?;
-    }
-    for bit in BitIter::from(bytes).take(len) {
+/// Encode the witnesses in order and return the number of bits written.
+pub fn encode_witness<'a, W: io::Write, I>(
+    mut witness: I,
+    w: &mut BitWriter<W>,
+) -> io::Result<usize>
+where
+    I: Iterator<Item = &'a Value> + Clone,
+{
+    witness.try_fold(0, |acc, v| Ok(acc + encode_value(v, w)?))
+}
+
+/// Write the compact encoding of a value and return its bit length.
+pub fn encode_value<W: io::Write>(value: &Value, w: &mut BitWriter<W>) -> io::Result<usize> {
+    let start = w.n_total_written();
+    for bit in value.iter_compact() {
         w.write_bit(bit)?;
     }
-    Ok(len)
+    Ok(w.n_total_written() - start)
 }
 
-pub(crate) fn encode_program_with_witness<N: node::Marker<Witness = Value>>(
-    program: &node::Node<N>,
-    prog: &mut BitWriter<&mut dyn io::Write>,
-    witness: &mut BitWriter<&mut dyn io::Write>,
-) -> io::Result<(usize, usize)> {
-    let mut witnesses = Vec::new();
-    let wire = Wire::from_program_with(program, invalid_wire, |p, _, _| {
-        if let Inner::Witness(v) = p.inner() {
-            witnesses.push(v);
-        }
-        Ok(())
-    })?;
-    let program_bits = encode_wire(&wire, prog)?;
-    prog.flush_all()?;
-    let witness_bits = encode_witness(witnesses.into_iter(), witness)?;
-    witness.flush_all()?;
-    Ok((program_bits, witness_bits))
+/// Write a hash and return its bit length.
+pub fn encode_hash<W: io::Write>(h: &[u8], w: &mut BitWriter<W>) -> io::Result<usize> {
+    io::Write::write_all(w, h)?;
+    Ok(h.len() * 8)
 }
 
-fn invalid_wire() -> io::Error {
-    io::Error::new(
-        io::ErrorKind::InvalidInput,
-        "invalid jet family or wire size",
+/// Encode a positive integer and return its bit length.
+pub fn encode_natural<W: io::Write>(n: usize, w: &mut BitWriter<W>) -> io::Result<usize> {
+    assert!(n > 0, "Zero cannot be encoded");
+
+    if n > i32::MAX as usize {
+        let width = n.ilog2() as usize;
+        w.write_bit(true)?;
+        let prefix = 1 + encode_natural(width, w)?;
+        return Ok(prefix + w.write_bits_be(n as u64, width)?);
+    }
+
+    let mut data = [0; 8];
+    let mut cursor = codec::BitWriter::new(0);
+    codec::encode_natural(&mut cursor, &mut data, n as u32).expect("positive 31-bit natural");
+    w.write_bits_be(
+        u64::from_be_bytes(data) >> (64 - cursor.pos),
+        cursor.pos as usize,
     )
 }
 
@@ -153,6 +112,7 @@ impl Wire {
         mut on_node: impl FnMut(&'a node::Node<N>, u32, u32) -> Result<(), E>,
     ) -> Result<Self, E> {
         let mut wire = Self::default();
+
         for item in EncodeNode::Node(program).post_order_iter::<EncodeSharing<N>>() {
             let row = match item.node {
                 EncodeNode::Hidden(h) => {
@@ -178,6 +138,7 @@ impl Wire {
             };
             wire.rows.push(row);
         }
+
         Ok(wire)
     }
 
@@ -190,6 +151,7 @@ impl Wire {
     ) -> Result<WireNode, E> {
         let mut left = left_index.unwrap_or(0) as u32;
         let mut right = right_index.unwrap_or(0) as u32;
+
         let tag = match node.inner() {
             Inner::Iden => codec::IDEN,
             Inner::Unit => codec::UNIT,
@@ -229,58 +191,116 @@ impl Wire {
                 codec::FAIL
             }
         };
+
         Ok(WireNode { tag, left, right })
     }
 }
 
-/// Encode the witnesses in order and return the number of bits written.
-pub fn encode_witness<'a, W: io::Write, I>(
-    mut witness: I,
-    w: &mut BitWriter<W>,
-) -> io::Result<usize>
-where
-    I: Iterator<Item = &'a Value> + Clone,
-{
-    witness.try_fold(0, |acc, v| Ok(acc + encode_value(v, w)?))
+pub(crate) fn encode_program_with_witness<N: node::Marker<Witness = Value>>(
+    program: &node::Node<N>,
+    prog: &mut BitWriter<&mut dyn io::Write>,
+    witness: &mut BitWriter<&mut dyn io::Write>,
+) -> io::Result<(usize, usize)> {
+    let mut witnesses = Vec::new();
+    let wire = Wire::from_program_with(program, invalid_wire, |p, _, _| {
+        if let Inner::Witness(v) = p.inner() {
+            witnesses.push(v);
+        }
+        Ok(())
+    })?;
+
+    let program_bits = encode_wire(&wire, prog)?;
+    prog.flush_all()?;
+
+    let witness_bits = encode_witness(witnesses.into_iter(), witness)?;
+    witness.flush_all()?;
+
+    Ok((program_bits, witness_bits))
 }
 
-/// Write the compact encoding of a value and return its bit length.
-pub fn encode_value<W: io::Write>(value: &Value, w: &mut BitWriter<W>) -> io::Result<usize> {
-    let start = w.n_total_written();
-    for bit in value.iter_compact() {
+#[derive(Copy, Clone)]
+enum EncodeNode<'n, N: node::Marker> {
+    Node(&'n node::Node<N>),
+    Hidden(Cmr),
+}
+
+impl<N: node::Marker> EncodeNode<'_, N> {
+    fn key(&self) -> Option<EncodeId<N>> {
+        match self {
+            Self::Node(node) => node.sharing_id().map(EncodeId::Node),
+            Self::Hidden(cmr) => Some(EncodeId::Hidden(*cmr)),
+        }
+    }
+}
+
+impl_dag_like!(impl [N: node::Marker] EncodeNode<'_, N> => Self {
+    self => self;
+    let Self::Node(node) = *self else {
+        return Dag::Nullary;
+    };
+    match node.inner() {
+        Inner::AssertL(l, r) => Dag::Binary(Self::Node(l), Self::Hidden(*r)),
+        Inner::AssertR(l, r) => Dag::Binary(Self::Hidden(*l), Self::Node(r)),
+        inner => inner.as_dag().map(Self::Node),
+    }
+});
+
+#[derive(Clone, PartialEq, Eq, Hash)]
+enum EncodeId<N: node::Marker> {
+    Node(N::SharingId),
+    Hidden(Cmr),
+}
+
+fn encode_wire(wire: &Wire, w: &mut BitWriter<&mut dyn io::Write>) -> io::Result<usize> {
+    let profile = wire.profile.unwrap_or(Profile::Core(false));
+    let mut bytes = vec![0; wire.data.len() + wire.hidden.len() * 32 + wire.rows.len() * 2 + 8];
+    let mut stack = vec![0; wire.rows.len()];
+
+    let len = loop {
+        match codec::encode_profile(
+            &wire.rows,
+            &wire.hidden,
+            &wire.data,
+            codec::Mode::Expression,
+            profile,
+            &mut stack,
+            &mut bytes,
+        ) {
+            Ok(len) => break len as usize,
+            Err(codec::CodecError::Workspace) => bytes.resize(bytes.len() * 2, 0),
+            Err(e) => return Err(io::Error::new(io::ErrorKind::InvalidData, format!("{e:?}"))),
+        }
+    };
+
+    if !wire.disconnects.is_empty() {
+        super::disconnects(&mut bytes, profile, Some(&wire.disconnects))
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "disconnect encoding"))?;
+    }
+
+    for bit in BitIter::from(bytes).take(len) {
         w.write_bit(bit)?;
     }
-    Ok(w.n_total_written() - start)
+
+    Ok(len)
 }
 
-/// Write a hash and return its bit length.
-pub fn encode_hash<W: io::Write>(h: &[u8], w: &mut BitWriter<W>) -> io::Result<usize> {
-    io::Write::write_all(w, h)?;
-    Ok(h.len() * 8)
-}
-
-/// Encode a positive integer and return its bit length.
-pub fn encode_natural<W: io::Write>(n: usize, w: &mut BitWriter<W>) -> io::Result<usize> {
-    assert!(n > 0, "Zero cannot be encoded");
-    if n > i32::MAX as usize {
-        let width = n.ilog2() as usize;
-        w.write_bit(true)?;
-        let prefix = 1 + encode_natural(width, w)?;
-        return Ok(prefix + w.write_bits_be(n as u64, width)?);
-    }
-    let mut data = [0; 8];
-    let mut cursor = codec::BitWriter::new(0);
-    codec::encode_natural(&mut cursor, &mut data, n as u32).expect("positive 31-bit natural");
-    w.write_bits_be(
-        u64::from_be_bytes(data) >> (64 - cursor.pos),
-        cursor.pos as usize,
+fn invalid_wire() -> io::Error {
+    io::Error::new(
+        io::ErrorKind::InvalidInput,
+        "invalid jet family or wire size",
     )
 }
 
-#[test]
-fn encode_decode_natural() {
-    for n in 1..1000 {
-        let sink = crate::write_to_vec(|w| encode_natural(n, w));
-        assert_eq!(BitIter::from(sink).read_natural::<usize>(None).unwrap(), n);
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn encode_decode_natural() {
+        for n in 1..1000 {
+            let sink = crate::write_to_vec(|w| encode_natural(n, w));
+
+            assert_eq!(BitIter::from(sink).read_natural::<usize>(None).unwrap(), n);
+        }
     }
 }

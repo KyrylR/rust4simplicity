@@ -10,43 +10,10 @@ pub struct BitWriter<W: io::Write> {
     total_written: usize,
 }
 
-impl<W: io::Write> From<W> for BitWriter<W> {
-    fn from(w: W) -> Self {
-        Self {
-            w,
-            cache: 0,
-            cache_len: 0,
-            total_written: 0,
-        }
-    }
-}
-
-impl<W: io::Write> io::Write for BitWriter<W> {
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        for &b in buf {
-            self.write_bits_be(u64::from(b), 8)?;
-        }
-        Ok(buf.len())
-    }
-
-    /// Flush the underlying writer while retaining the cached bits.
-    /// Use [`BitWriter::flush_all`] to write the cached bits too.
-    fn flush(&mut self) -> io::Result<()> {
-        self.w.flush()
-    }
-}
-
 impl<W: io::Write> BitWriter<W> {
     /// Create a bitwise writer from a bytewise one.
     pub fn new(w: W) -> Self {
         Self::from(w)
-    }
-
-    fn write_cache(&mut self) -> io::Result<()> {
-        self.w.write_all(&[self.cache])?;
-        self.cache = 0;
-        self.cache_len = 0;
-        Ok(())
     }
 
     /// Write a single bit.
@@ -54,6 +21,7 @@ impl<W: io::Write> BitWriter<W> {
         if self.cache_len == 8 {
             self.write_cache()?;
         }
+
         self.cache_len += 1;
         self.total_written += 1;
         self.cache |= u8::from(b) << (8 - self.cache_len);
@@ -80,6 +48,39 @@ impl<W: io::Write> BitWriter<W> {
         }
         Ok(len)
     }
+
+    fn write_cache(&mut self) -> io::Result<()> {
+        self.w.write_all(&[self.cache])?;
+        self.cache = 0;
+        self.cache_len = 0;
+        Ok(())
+    }
+}
+
+impl<W: io::Write> From<W> for BitWriter<W> {
+    fn from(w: W) -> Self {
+        Self {
+            w,
+            cache: 0,
+            cache_len: 0,
+            total_written: 0,
+        }
+    }
+}
+
+impl<W: io::Write> io::Write for BitWriter<W> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        for &b in buf {
+            self.write_bits_be(u64::from(b), 8)?;
+        }
+        Ok(buf.len())
+    }
+
+    /// Flush the underlying writer while retaining the cached bits.
+    /// Use [`BitWriter::flush_all`] to write the cached bits too.
+    fn flush(&mut self) -> io::Result<()> {
+        self.w.flush()
+    }
 }
 
 /// Write the result of a bit operation into a byte vector and return the vector.
@@ -89,18 +90,28 @@ where
 {
     let mut bytes = Vec::new();
     let mut bits = BitWriter::new(&mut bytes);
+
     f(&mut bits)
         .and_then(|_| bits.flush_all())
         .expect("I/O to vector never fails");
+
     bytes
 }
 
-#[test]
-fn write_to_vec_basic() {
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::*;
     use crate::{ConstructNode, node::CoreConstructible, types};
-    assert!(write_to_vec(|_| Ok(0)).is_empty());
-    types::Context::with_context(|ctx| {
-        let p = std::sync::Arc::<ConstructNode>::unit(&ctx);
-        let _ = write_to_vec(|w| p.encode_without_witness(w));
-    });
+
+    #[test]
+    fn write_to_vec_basic() {
+        assert!(write_to_vec(|_| Ok(0)).is_empty());
+
+        types::Context::with_context(|ctx| {
+            let p = Arc::<ConstructNode>::unit(&ctx);
+            let _ = write_to_vec(|w| p.encode_without_witness(w));
+        });
+    }
 }

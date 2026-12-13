@@ -2,83 +2,21 @@
 
 //! Simplicity types, type inference and finalization.
 
-use crate::Tmr;
-use crate::dag::{DagLike, NoSharing};
-
-use std::fmt;
-use std::sync::Arc;
-
 pub mod arrow;
 mod context;
 mod final_data;
 mod incomplete;
 
-pub use arrow::{Arrow, FinalArrow};
-pub use context::{BoundRef, Context};
-pub use final_data::{CompleteBound, Final, TypeTooLargeError};
-pub use incomplete::Incomplete;
+use std::fmt;
+use std::sync::Arc;
 
-/// A type constraint or finalization failed.
-#[non_exhaustive]
-#[derive(Clone, Debug)]
-pub enum Error {
-    /// A new constraint conflicts with an existing bound.
-    Bind {
-        existing_bound: Arc<Incomplete>,
-        new_bound: Arc<Incomplete>,
-        hint: &'static str,
-    },
-    /// Two complete types differ and cannot be unified.
-    CompleteTypeMismatch {
-        type1: Arc<Final>,
-        type2: Arc<Final>,
-        hint: &'static str,
-    },
-    /// A type contains itself and would have infinite size.
-    OccursCheck { infinite_bound: Arc<Incomplete> },
-    /// The nodes belong to different inference contexts.
-    InferenceContextMismatch,
-}
+use crate::Tmr;
+use crate::dag::{DagLike, NoSharing};
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        match self {
-            Error::Bind {
-                existing_bound,
-                new_bound,
-                hint,
-            } => {
-                write!(
-                    f,
-                    "failed to apply bound `{new_bound}` to existing bound `{existing_bound}`: {hint}"
-                )
-            }
-            Error::CompleteTypeMismatch { type1, type2, hint } => {
-                write!(
-                    f,
-                    "attempted to unify unequal types `{type1}` and `{type2}`: {hint}"
-                )
-            }
-            Error::OccursCheck { infinite_bound } => {
-                write!(f, "infinitely-sized type {infinite_bound}")
-            }
-            Error::InferenceContextMismatch => {
-                f.write_str("attempted to combine two nodes with different type inference contexts")
-            }
-        }
-    }
-}
-
-impl std::error::Error for Error {}
-
-/// The state of a [`Type`] based on all constraints currently imposed on it.
-#[derive(Clone)]
-enum Bound {
-    Free(String),
-    Complete(Arc<Final>),
-    Sum(usize, usize),
-    Product(usize, usize),
-}
+pub use self::arrow::{Arrow, FinalArrow};
+pub use self::context::{BoundRef, Context};
+pub use self::final_data::{CompleteBound, Final, TypeTooLargeError};
+pub use self::incomplete::Incomplete;
 
 /// Source or target type of a Simplicity expression.
 #[derive(Clone)]
@@ -88,13 +26,6 @@ pub struct Type<'brand> {
 }
 
 impl<'brand> Type<'brand> {
-    fn wrap(ctx: &Context<'brand>, bound: BoundRef<'brand>) -> Self {
-        Self {
-            ctx: ctx.clone(),
-            index: bound.index,
-        }
-    }
-
     /// Create a free type variable with the given name.
     pub fn free(ctx: &Context<'brand>, name: String) -> Self {
         Self::wrap(ctx, ctx.alloc_free(name))
@@ -159,11 +90,19 @@ impl<'brand> Type<'brand> {
     pub fn powers_of_two(ctx: &Context<'brand>, n: usize) -> Vec<Self> {
         let unit = Self::unit(ctx);
         let bit = Self::sum(ctx, unit.clone(), unit);
+
         std::iter::successors(Some(bit), |ty| {
             Some(Self::product(ctx, ty.clone(), ty.clone()))
         })
         .take(n)
         .collect()
+    }
+
+    fn wrap(ctx: &Context<'brand>, bound: BoundRef<'brand>) -> Self {
+        Self {
+            ctx: ctx.clone(),
+            index: bound.index,
+        }
     }
 
     fn fmt_bound(&self, f: &mut fmt::Formatter, debug: bool) -> fmt::Result {
@@ -185,6 +124,80 @@ impl<'brand> Type<'brand> {
     }
 }
 
+impl fmt::Debug for Type<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        self.fmt_bound(f, true)
+    }
+}
+
+impl fmt::Display for Type<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        self.fmt_bound(f, false)
+    }
+}
+
+/// A type constraint or finalization failed.
+#[non_exhaustive]
+#[derive(Clone, Debug)]
+pub enum Error {
+    /// A new constraint conflicts with an existing bound.
+    Bind {
+        existing_bound: Arc<Incomplete>,
+        new_bound: Arc<Incomplete>,
+        hint: &'static str,
+    },
+    /// Two complete types differ and cannot be unified.
+    CompleteTypeMismatch {
+        type1: Arc<Final>,
+        type2: Arc<Final>,
+        hint: &'static str,
+    },
+    /// A type contains itself and would have infinite size.
+    OccursCheck { infinite_bound: Arc<Incomplete> },
+    /// The nodes belong to different inference contexts.
+    InferenceContextMismatch,
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            Error::Bind {
+                existing_bound,
+                new_bound,
+                hint,
+            } => {
+                write!(
+                    f,
+                    "failed to apply bound `{new_bound}` to existing bound `{existing_bound}`: {hint}"
+                )
+            }
+            Error::CompleteTypeMismatch { type1, type2, hint } => {
+                write!(
+                    f,
+                    "attempted to unify unequal types `{type1}` and `{type2}`: {hint}"
+                )
+            }
+            Error::OccursCheck { infinite_bound } => {
+                write!(f, "infinitely-sized type {infinite_bound}")
+            }
+            Error::InferenceContextMismatch => {
+                f.write_str("attempted to combine two nodes with different type inference contexts")
+            }
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+/// The state of a [`Type`] based on all constraints currently imposed on it.
+#[derive(Clone)]
+enum Bound {
+    Free(String),
+    Complete(Arc<Final>),
+    Sum(usize, usize),
+    Product(usize, usize),
+}
+
 enum TypeKind {
     Leaf,
     Optional,
@@ -201,6 +214,7 @@ fn fmt_type_dag<D: DagLike + Clone>(
     const MAX_DISPLAY_DEPTH: usize = 64;
     const MAX_DISPLAY_LENGTH: usize = 10_000;
     let mut skip_unit = false;
+
     for data in root.verbose_pre_order_iter::<NoSharing>(bounded.then_some(MAX_DISPLAY_DEPTH)) {
         if bounded && data.index > MAX_DISPLAY_LENGTH {
             return write!(f, "... [truncated type after {MAX_DISPLAY_LENGTH} nodes]");
@@ -214,6 +228,7 @@ fn fmt_type_dag<D: DagLike + Clone>(
         if std::mem::take(&mut skip_unit) {
             continue;
         }
+
         let kind = classify(&data.node, f)?;
         match (kind, data.n_children_yielded) {
             (TypeKind::Optional, 0) => skip_unit = true,
@@ -229,19 +244,8 @@ fn fmt_type_dag<D: DagLike + Clone>(
             _ => {}
         }
     }
+
     Ok(())
-}
-
-impl fmt::Debug for Type<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        self.fmt_bound(f, true)
-    }
-}
-
-impl fmt::Display for Type<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        self.fmt_bound(f, false)
-    }
 }
 
 #[cfg(test)]
@@ -254,17 +258,21 @@ mod tests {
     fn inference_and_jet_checks() {
         Context::with_context(|ctx| {
             let unit = Arc::<ConstructNode>::unit(&ctx);
-            Arc::<ConstructNode>::comp(&unit, &unit).unwrap();
             let take_unit = Arc::<ConstructNode>::take(&unit);
+
+            Arc::<ConstructNode>::comp(&unit, &unit).unwrap();
             Arc::<ConstructNode>::pair(&unit, &take_unit).unwrap_err();
             Arc::<ConstructNode>::pair(&unit, &take_unit).unwrap_err();
+
             let _ = Arc::<ConstructNode>::jet(&ctx, &Core::Add32);
             let _ = Arc::<ConstructNode>::jet(&ctx, &Core::Subtract32);
         });
+
         Context::with_context(|ctx| {
             let iden = Arc::<ConstructNode>::iden(&ctx);
             let case =
                 Arc::<ConstructNode>::case(&iden, &Arc::<ConstructNode>::drop_(&iden)).unwrap();
+
             let _ = format!("{:?}", case.arrow().source);
         });
     }

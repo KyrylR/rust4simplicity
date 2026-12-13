@@ -1,22 +1,19 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
+use simplicity_core::merkle as roots;
+
 use super::{FailEntropy, compact_value, impl_mr_type};
 use crate::{
     Cmr, Tmr, Value, Word,
     jet::Jet,
     types::{Final, FinalArrow},
 };
-use simplicity_core::merkle as roots;
 
 impl_mr_type! {
     /// The annotated Merkle root identifies the typed program at redemption.
     ///
     /// Each node commits to its combinator, source and target types, witness data and child roots.
     pub struct Amr([u8; 32]) from [Cmr, Tmr];
-}
-
-fn tmr(ty: &Final) -> [u8; 32] {
-    ty.tmr().to_byte_array()
 }
 
 macro_rules! amr_ops {
@@ -83,6 +80,7 @@ impl Amr {
             .target
             .as_product()
             .expect("disconnect target is a product");
+
         Self(roots::amr_disconnect(
             &tmr(&ty.source),
             &tmr(b),
@@ -115,39 +113,52 @@ impl Amr {
     }
 }
 
-#[test]
-fn fixed_amr_and_ivs() {
+fn tmr(ty: &Final) -> [u8; 32] {
+    ty.tmr().to_byte_array()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::*;
     use crate::{
         jet::Core,
         node::{ConstructNode, CoreConstructible as _},
         types,
     };
-    types::Context::with_context(|ctx| {
-        let node = std::sync::Arc::<ConstructNode>::jet(&ctx, &Core::Verify)
-            .finalize_types_non_program()
-            .unwrap();
-        assert_eq!(
-            &node.amr().unwrap().to_string(),
-            "cdca2a05e52cefa59dc7a5b0dae22098fb896e3913bfdd446b594e1f9250783e"
+
+    #[test]
+    fn fixed_amr_and_ivs() {
+        types::Context::with_context(|ctx| {
+            let node = Arc::<ConstructNode>::jet(&ctx, &Core::Verify)
+                .finalize_types_non_program()
+                .unwrap();
+
+            assert_eq!(
+                &node.amr().unwrap().to_string(),
+                "cdca2a05e52cefa59dc7a5b0dae22098fb896e3913bfdd446b594e1f9250783e"
+            );
+        });
+
+        super::super::check_ivs(
+            "Annotated\x1f",
+            &[
+                (roots::AMR_IDEN_IV, "iden"),
+                (roots::AMR_UNIT_IV, "unit"),
+                (roots::AMR_INJL_IV, "injl"),
+                (roots::AMR_INJR_IV, "injr"),
+                (roots::AMR_TAKE_IV, "take"),
+                (roots::AMR_DROP_IV, "drop"),
+                (roots::AMR_COMP_IV, "comp"),
+                (roots::AMR_CASE_IV, "case"),
+                (roots::AMR_ASSERTL_IV, "assertl"),
+                (roots::AMR_ASSERTR_IV, "assertr"),
+                (roots::AMR_PAIR_IV, "pair"),
+                (roots::AMR_DISCONNECT_IV, "disconnect"),
+                (roots::AMR_WITNESS_IV, "witness"),
+                (roots::AMR_FAIL_IV, "fail"),
+            ],
         );
-    });
-    super::check_ivs(
-        "Annotated\x1f",
-        &[
-            (roots::AMR_IDEN_IV, "iden"),
-            (roots::AMR_UNIT_IV, "unit"),
-            (roots::AMR_INJL_IV, "injl"),
-            (roots::AMR_INJR_IV, "injr"),
-            (roots::AMR_TAKE_IV, "take"),
-            (roots::AMR_DROP_IV, "drop"),
-            (roots::AMR_COMP_IV, "comp"),
-            (roots::AMR_CASE_IV, "case"),
-            (roots::AMR_ASSERTL_IV, "assertl"),
-            (roots::AMR_ASSERTR_IV, "assertr"),
-            (roots::AMR_PAIR_IV, "pair"),
-            (roots::AMR_DISCONNECT_IV, "disconnect"),
-            (roots::AMR_WITNESS_IV, "witness"),
-            (roots::AMR_FAIL_IV, "fail"),
-        ],
-    );
+    }
 }

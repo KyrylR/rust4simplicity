@@ -17,8 +17,9 @@
 /// assert_eq!(serde_json::to_value(example).unwrap(), serde_json::json!({ "value": "0b0" }));
 /// ```
 pub mod stringify {
-    use serde::Serializer;
     use std::fmt::Display;
+
+    use serde::Serializer;
 
     /// Write the formatted value as a string.
     pub fn serialize<T: Display, S: Serializer>(
@@ -30,8 +31,9 @@ pub mod stringify {
 
     #[cfg(test)]
     mod tests {
-        use crate::Value;
         use serde::Serialize;
+
+        use crate::Value;
 
         #[test]
         fn can_stringify_value() {
@@ -40,6 +42,7 @@ pub mod stringify {
                 #[serde(with = "crate::serializers::stringify")]
                 v: Value,
             }
+
             for (v, want) in [
                 (Value::u1(0), "0b0"),
                 (Value::u1(1), "0b1"),

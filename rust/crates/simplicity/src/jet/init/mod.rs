@@ -6,11 +6,13 @@
 macro_rules! family {
     ($mod:ident, $name:ident, $count:ident, $roots:ident, $prices:ident $(, $ext:ident)?) => {
         pub mod $mod {
-            use crate::jet::{Jet, TypeName, encode_code, read_code};
-            use crate::{BitIter, BitWriter, Cmr, Cost, decode};
+            use std::{fmt, io, str};
+
             use simplicity_core::jets::core::*;
             $(use simplicity_core::jets::$ext::*;)?
-            use std::{fmt, io, str};
+
+            use crate::jet::{encode_code, read_code, Jet, TypeName};
+            use crate::{decode, BitIter, BitWriter, Cmr, Cost};
 
             include!(concat!(env!("OUT_DIR"), "/", stringify!($mod), "_jets.rs"));
 
@@ -19,6 +21,7 @@ macro_rules! family {
                 let mut map = [$name::ALL[0]; $count];
                 let mut seen = [false; $count];
                 let mut i = 0;
+
                 while i < $count {
                     let id = IDS[i] as usize;
                     assert!(!seen[id], "duplicate jet id");
@@ -26,6 +29,7 @@ macro_rules! family {
                     map[id] = $name::ALL[i];
                     i += 1;
                 }
+
                 map
             };
 
@@ -77,6 +81,7 @@ macro_rules! family {
 
             impl str::FromStr for $name {
                 type Err = crate::Error;
+
                 fn from_str(s: &str) -> Result<Self, Self::Err> {
                     NAMES
                         .binary_search(&s)
@@ -93,6 +98,7 @@ macro_rules! family {
                     let mut w = BitWriter::new(&mut bytes as &mut dyn io::Write);
                     jet.encode(&mut w).unwrap();
                     w.flush_all().unwrap();
+
                     assert_eq!(jet, $name::decode(&mut BitIter::from(bytes)).unwrap());
                     assert_eq!(jet, jet.to_string().parse().unwrap());
                 }

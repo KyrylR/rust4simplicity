@@ -3,17 +3,15 @@
 #[cfg(test)]
 mod tests;
 
-use crate::Cmr;
-use bitcoin::{hashes::Hash as _, taproot::ControlBlock};
-use simplicity_core::{
-    jets::{bitcoin::*, tx::HeaderView},
-    sha256::hash_bytes,
-};
+use bitcoin::hashes::Hash as _;
+use bitcoin::taproot::ControlBlock;
+use simplicity_core::jets::bitcoin::*;
+use simplicity_core::jets::tx::HeaderView;
+use simplicity_core::sha256::hash_bytes;
 
-use super::{
-    Bitcoin, JetFailed, Run,
-    transaction::{Tap, base_input},
-};
+use super::transaction::{Tap, base_input};
+use super::{Bitcoin, JetFailed, Run};
+use crate::Cmr;
 
 /// A Bitcoin transaction and the input being evaluated.
 pub struct BitcoinEnv<T> {
@@ -49,22 +47,6 @@ pub struct BitcoinTxEnvView {
     outputs: Vec<BitcoinOutputView>,
 }
 
-fn input_view(input: &bitcoin::TxIn, utxo: &bitcoin::TxOut) -> BitcoinInputView {
-    let prevout = input.previous_output;
-    let payload = input.witness.taproot_annex().map(|annex| &annex[1..]);
-    BitcoinInputView {
-        base: base_input(
-            prevout.txid.to_byte_array(),
-            prevout.vout,
-            input.sequence.to_consensus_u32(),
-            input.script_sig.as_bytes(),
-            utxo.script_pubkey.as_bytes(),
-            payload,
-        ),
-        value: utxo.value.to_sat(),
-    }
-}
-
 impl BitcoinTxEnvView {
     fn new(tx: &bitcoin::Transaction, utxos: &[bitcoin::TxOut], ix: u32, tap: Tap) -> Self {
         let ix = (tx.input.len() == utxos.len()).then_some(ix);
@@ -73,6 +55,7 @@ impl BitcoinTxEnvView {
             lock_time: tx.lock_time.to_consensus_u32(),
             txid: tx.compute_txid().to_byte_array(),
         };
+
         let inputs = tx
             .input
             .iter()
@@ -87,6 +70,7 @@ impl BitcoinTxEnvView {
                 script_hash: hash_bytes(output.script_pubkey.as_bytes()),
             })
             .collect();
+
         Self {
             tap,
             ix,
@@ -98,6 +82,7 @@ impl BitcoinTxEnvView {
 
     fn with_run<R>(&self, f: impl FnOnce(Run<'_>) -> R) -> Result<R, JetFailed> {
         let ix = self.ix.ok_or(JetFailed)?;
+
         let tx = BitcoinTxView {
             header: self.header,
             inputs: &self.inputs,
@@ -105,8 +90,26 @@ impl BitcoinTxEnvView {
         };
         let cache = prepare_bitcoin_cache(&tx);
         let run = cache.run(&self.tap.view()?, ix).map_err(|_| JetFailed)?;
+
         Ok(f(Run::Bitcoin(&run)))
     }
 }
 
 transaction_view!(BitcoinTxEnvView, Bitcoin, BitcoinEnv, bitcoin);
+
+fn input_view(input: &bitcoin::TxIn, utxo: &bitcoin::TxOut) -> BitcoinInputView {
+    let prevout = input.previous_output;
+    let payload = input.witness.taproot_annex().map(|annex| &annex[1..]);
+
+    BitcoinInputView {
+        base: base_input(
+            prevout.txid.to_byte_array(),
+            prevout.vout,
+            input.sequence.to_consensus_u32(),
+            input.script_sig.as_bytes(),
+            utxo.script_pubkey.as_bytes(),
+            payload,
+        ),
+        value: utxo.value.to_sat(),
+    }
+}

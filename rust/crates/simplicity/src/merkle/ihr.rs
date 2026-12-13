@@ -1,21 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
+use simplicity_core::merkle as roots;
+
 use super::{compact_value, impl_cmr_common, impl_mr_ops, impl_mr_type};
 use crate::{Cmr, Tmr, Value, Word, types::FinalArrow};
-use simplicity_core::merkle as roots;
 
 impl_mr_type! {
     /// The identity Merkle root commits to a node's combinator, witness data and child roots.
     ///
     /// Use [`Ihr::from_imr`] to bind this root to the node's types.
     pub struct Imr([u8; 32]) from [Cmr];
-}
-
-impl_mr_type! {
-    /// The identity hash root binds the [`Imr`] to the source and target types.
-    ///
-    /// It identifies the program at redemption time.
-    pub struct Ihr([u8; 32]) from [Cmr, Tmr];
 }
 
 impl_cmr_common!(Imr);
@@ -35,6 +29,13 @@ impl Imr {
     }
 }
 
+impl_mr_type! {
+    /// The identity hash root binds the [`Imr`] to the source and target types.
+    ///
+    /// It identifies the program at redemption time.
+    pub struct Ihr([u8; 32]) from [Cmr, Tmr];
+}
+
 impl Ihr {
     /// Finalize the identity hash with both ends of the node's arrow.
     pub fn from_imr(imr: Imr, ty: &FinalArrow) -> Self {
@@ -46,13 +47,18 @@ impl Ihr {
     }
 }
 
-#[test]
-fn ivs() {
-    super::check_ivs(
-        "Identity\x1f",
-        &[
-            (roots::IMR_DISCONNECT_IV, "disconnect"),
-            (roots::IMR_WITNESS_IV, "witness"),
-        ],
-    );
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ivs() {
+        super::super::check_ivs(
+            "Identity\x1f",
+            &[
+                (roots::IMR_DISCONNECT_IV, "disconnect"),
+                (roots::IMR_WITNESS_IV, "witness"),
+            ],
+        );
+    }
 }

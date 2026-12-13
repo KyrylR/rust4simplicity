@@ -2,6 +2,12 @@
 
 //! Named nodes, type annotations and disconnect holes.
 
+use std::cell::Cell;
+use std::collections::HashMap;
+use std::io;
+use std::marker::PhantomData;
+use std::sync::Arc;
+
 use crate::dag::{DagLike, InternalSharing, MaxSharing, PostOrderIterItem};
 use crate::human_encoding::{Error, ErrorSet, Position, WitnessOrHole};
 use crate::node::{
@@ -11,18 +17,13 @@ use crate::node::{
 use crate::types::{self, Arrow, FinalArrow};
 use crate::{BitWriter, Cmr, ConstructNode, Ihr, Value, encode};
 
-use std::cell::Cell;
-use std::collections::HashMap;
-use std::io;
-use std::marker::PhantomData;
-use std::sync::Arc;
+/// A committed node with a name for use in human-readable programs.
+pub type NamedCommitNode = Node<NC>;
+pub(super) type NamedConstructNode<'brand> = Node<NCons<'brand>>;
 
 type Item<'a, M> = &'a PostOrderIterItem<&'a Node<M>>;
 type NC = Named<Commit>;
 type NCons<'b> = Named<Construct<'b>>;
-
-/// A committed node with a name for use in human-readable programs.
-pub type NamedCommitNode = Node<NC>;
 
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
 pub struct Named<N> {
@@ -41,6 +42,17 @@ impl node::Marker for NC {
     }
 }
 
+impl<'brand> node::Marker for NCons<'brand> {
+    type CachedData = NamedConstructData<'brand>;
+    type Witness = WitnessOrHole;
+    type Disconnect = Arc<NamedConstructNode<'brand>>;
+    type SharingId = <Construct<'brand> as node::Marker>::SharingId;
+
+    fn compute_sharing_id(cmr: Cmr, cached_data: &Self::CachedData) -> Option<Self::SharingId> {
+        Construct::compute_sharing_id(cmr, &cached_data.internal)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct NamedCommitData {
     internal: Arc<CommitData>,
@@ -51,6 +63,7 @@ impl NamedCommitNode {
     /// Name the root `main` and assign names to its shared subexpressions.
     pub fn from_node(root: &CommitNode) -> Arc<Self> {
         let namer = Namer::default();
+
         root.convert_with::<MaxSharing<Commit>, NC, ()>(
             |_, _| Ok(NoWitness),
             |_, _, _| {
@@ -115,6 +128,7 @@ impl NamedCommitNode {
             |name: &str| Error::ParseFailed(Some(format!("cyclic disconnect hole ?{name}")));
         let root_name = self.name().as_ref();
         let mut stack = vec![(Step::Visit, root_name, self)];
+
         while let Some((step, name, root)) = stack.pop() {
             match step {
                 Step::Visit => {
@@ -123,8 +137,10 @@ impl NamedCommitNode {
                         Some(None) => return Err(cycle(name)),
                         None => {}
                     }
+
                     holes.insert(name, None);
                     stack.push((Step::Build, name, root));
+
                     for item in root.post_order_iter::<InternalSharing>() {
                         if let Inner::Disconnect(_, hole) = item.node.inner()
                             && let Some(child) = disconnect.get(hole)
@@ -153,6 +169,7 @@ impl NamedCommitNode {
                 }
             }
         }
+
         holes.remove(root_name).flatten().ok_or(Error::NoMain)
     }
 
@@ -182,19 +199,6 @@ impl NamedCommitNode {
     }
 }
 
-pub(super) type NamedConstructNode<'brand> = Node<NCons<'brand>>;
-
-impl<'brand> node::Marker for NCons<'brand> {
-    type CachedData = NamedConstructData<'brand>;
-    type Witness = WitnessOrHole;
-    type Disconnect = Arc<NamedConstructNode<'brand>>;
-    type SharingId = <Construct<'brand> as node::Marker>::SharingId;
-
-    fn compute_sharing_id(cmr: Cmr, cached_data: &Self::CachedData) -> Option<Self::SharingId> {
-        Construct::compute_sharing_id(cmr, &cached_data.internal)
-    }
-}
-
 #[derive(Clone, Debug)]
 pub struct NamedConstructData<'brand> {
     internal: ConstructData<'brand>,
@@ -202,122 +206,6 @@ pub struct NamedConstructData<'brand> {
     position: Position,
     user_source_types: Arc<[types::Type<'brand>]>,
     user_target_types: Arc<[types::Type<'brand>]>,
-}
-
-struct FinalizeTypes {
-    for_main: bool,
-    errors: ErrorSet,
-    pending_hole_error: Option<(Position, Error)>,
-}
-
-impl FinalizeTypes {
-    fn unify_arrow<'b>(
-        &mut self,
-        node: &NamedConstructNode<'b>,
-        src: &types::Type<'b>,
-        tgt: &types::Type<'b>,
-    ) {
-        let (ctx, cached) = (node.inference_context(), node.cached_data());
-        for (lhs, tys, msg) in [
-            (
-                src,
-                &cached.user_source_types,
-                "binding source type annotation",
-            ),
-            (
-                tgt,
-                &cached.user_target_types,
-                "binding target type annotation",
-            ),
-        ] {
-            for ty in tys.as_ref() {
-                if let Err(e) = ctx.unify(lhs, ty, msg) {
-                    self.errors.add(node.position(), e);
-                }
-            }
-        }
-    }
-}
-
-impl<'brand> Converter<NCons<'brand>, NC> for FinalizeTypes {
-    type Error = ErrorSet;
-
-    fn visit_node(&mut self, data: Item<NCons<'brand>>) {
-        // In postorder a valid hole is immediately followed by its disconnect.
-        let inner = data.node.inner();
-        if let Some((pos, err)) = self.pending_hole_error.take()
-            && !matches!(inner, Inner::Disconnect(..))
-        {
-            self.errors.add(pos, err);
-        }
-        if let Inner::Witness(WitnessOrHole::TypedHole(name)) = inner {
-            let src = data.node.arrow().source.to_incomplete();
-            self.pending_hole_error = Some((
-                data.node.position(),
-                Error::HoleAtCommitTime {
-                    name: Arc::clone(name),
-                    arrow_source: Arc::clone(&src),
-                    arrow_target: src,
-                },
-            ));
-        }
-    }
-
-    fn convert_witness(
-        &mut self,
-        _: Item<NCons<'brand>>,
-        _: &WitnessOrHole,
-    ) -> Result<NoWitness, ErrorSet> {
-        Ok(NoWitness)
-    }
-
-    fn convert_disconnect(
-        &mut self,
-        data: Item<NCons<'brand>>,
-        _: Option<&Arc<NamedCommitNode>>,
-        disc: &Arc<NamedConstructNode<'brand>>,
-    ) -> Result<Arc<str>, ErrorSet> {
-        match disc.inner() {
-            Inner::Witness(WitnessOrHole::TypedHole(hole_name)) => Ok(Arc::clone(hole_name)),
-            _ => {
-                self.errors
-                    .add(data.node.position(), Error::HoleFilledAtCommitTime);
-                Ok(Arc::from(""))
-            }
-        }
-    }
-
-    fn convert_data(
-        &mut self,
-        data: Item<NCons<'brand>>,
-        inner: Inner<&Arc<NamedCommitNode>, &Arc<str>, &NoWitness>,
-    ) -> Result<NamedCommitData, ErrorSet> {
-        let converted = inner
-            .as_ref()
-            .map(|n| &n.cached_data().internal)
-            .map_disconnect(|_| &NoDisconnect)
-            .copy_witness();
-        let node = data.node;
-        let arrow = node.arrow();
-        // Only `main` checks its annotations against the finalized arrow.
-        if !self.for_main {
-            self.unify_arrow(node, &arrow.source, &arrow.target);
-        }
-        let internal = CommitData::new(arrow, converted).map_err(|err| {
-            self.errors.add(node.position(), err);
-            std::mem::take(&mut self.errors)
-        })?;
-        if self.for_main {
-            let ctx = node.inference_context();
-            let src = types::Type::complete(ctx, Arc::clone(&internal.arrow().source));
-            let tgt = types::Type::complete(ctx, Arc::clone(&internal.arrow().target));
-            self.unify_arrow(node, &src, &tgt);
-        }
-        Ok(NamedCommitData {
-            name: Arc::clone(node.name()),
-            internal: Arc::new(internal),
-        })
-    }
 }
 
 impl<'brand> NamedConstructNode<'brand> {
@@ -338,6 +226,7 @@ impl<'brand> NamedConstructNode<'brand> {
                 .map_disconnect(|_| &None)
                 .map_witness(|_| None),
         )?;
+
         Ok(Node::from_parts(
             inner,
             NamedConstructData {
@@ -393,6 +282,7 @@ impl<'brand> NamedConstructNode<'brand> {
             errors: ErrorSet::default(),
             pending_hole_error: None,
         };
+
         if for_main {
             let (ctx, cached) = (self.inference_context(), self.cached_data());
             let unit = types::Type::unit(ctx);
@@ -415,8 +305,131 @@ impl<'brand> NamedConstructNode<'brand> {
                 }
             }
         }
+
         let root = self.convert::<InternalSharing, _, _>(&mut finalizer)?;
         finalizer.errors.into_result(root)
+    }
+}
+
+struct FinalizeTypes {
+    for_main: bool,
+    errors: ErrorSet,
+    pending_hole_error: Option<(Position, Error)>,
+}
+
+impl FinalizeTypes {
+    fn unify_arrow<'b>(
+        &mut self,
+        node: &NamedConstructNode<'b>,
+        src: &types::Type<'b>,
+        tgt: &types::Type<'b>,
+    ) {
+        let (ctx, cached) = (node.inference_context(), node.cached_data());
+
+        for (lhs, tys, msg) in [
+            (
+                src,
+                &cached.user_source_types,
+                "binding source type annotation",
+            ),
+            (
+                tgt,
+                &cached.user_target_types,
+                "binding target type annotation",
+            ),
+        ] {
+            for ty in tys.as_ref() {
+                if let Err(e) = ctx.unify(lhs, ty, msg) {
+                    self.errors.add(node.position(), e);
+                }
+            }
+        }
+    }
+}
+
+impl<'brand> Converter<NCons<'brand>, NC> for FinalizeTypes {
+    type Error = ErrorSet;
+
+    fn visit_node(&mut self, data: Item<NCons<'brand>>) {
+        // In postorder a valid hole is immediately followed by its disconnect.
+        let inner = data.node.inner();
+        if let Some((pos, err)) = self.pending_hole_error.take()
+            && !matches!(inner, Inner::Disconnect(..))
+        {
+            self.errors.add(pos, err);
+        }
+
+        if let Inner::Witness(WitnessOrHole::TypedHole(name)) = inner {
+            let src = data.node.arrow().source.to_incomplete();
+            self.pending_hole_error = Some((
+                data.node.position(),
+                Error::HoleAtCommitTime {
+                    name: Arc::clone(name),
+                    arrow_source: Arc::clone(&src),
+                    arrow_target: src,
+                },
+            ));
+        }
+    }
+
+    fn convert_witness(
+        &mut self,
+        _: Item<NCons<'brand>>,
+        _: &WitnessOrHole,
+    ) -> Result<NoWitness, ErrorSet> {
+        Ok(NoWitness)
+    }
+
+    fn convert_disconnect(
+        &mut self,
+        data: Item<NCons<'brand>>,
+        _: Option<&Arc<NamedCommitNode>>,
+        disc: &Arc<NamedConstructNode<'brand>>,
+    ) -> Result<Arc<str>, ErrorSet> {
+        match disc.inner() {
+            Inner::Witness(WitnessOrHole::TypedHole(hole_name)) => Ok(Arc::clone(hole_name)),
+            _ => {
+                self.errors
+                    .add(data.node.position(), Error::HoleFilledAtCommitTime);
+                Ok(Arc::from(""))
+            }
+        }
+    }
+
+    fn convert_data(
+        &mut self,
+        data: Item<NCons<'brand>>,
+        inner: Inner<&Arc<NamedCommitNode>, &Arc<str>, &NoWitness>,
+    ) -> Result<NamedCommitData, ErrorSet> {
+        let converted = inner
+            .as_ref()
+            .map(|n| &n.cached_data().internal)
+            .map_disconnect(|_| &NoDisconnect)
+            .copy_witness();
+        let node = data.node;
+        let arrow = node.arrow();
+
+        // Only `main` checks its annotations against the finalized arrow.
+        if !self.for_main {
+            self.unify_arrow(node, &arrow.source, &arrow.target);
+        }
+
+        let internal = CommitData::new(arrow, converted).map_err(|err| {
+            self.errors.add(node.position(), err);
+            std::mem::take(&mut self.errors)
+        })?;
+
+        if self.for_main {
+            let ctx = node.inference_context();
+            let src = types::Type::complete(ctx, Arc::clone(&internal.arrow().source));
+            let tgt = types::Type::complete(ctx, Arc::clone(&internal.arrow().target));
+            self.unify_arrow(node, &src, &tgt);
+        }
+
+        Ok(NamedCommitData {
+            name: Arc::clone(node.name()),
+            internal: Arc::new(internal),
+        })
     }
 }
 
@@ -447,11 +460,13 @@ impl Namer {
             Inner::Jet(..) => "jt",
             Inner::Word(..) => "const",
         };
+
         let cell = match inner {
             Inner::Word(..) => &self.const_idx,
             Inner::Witness(..) => &self.wit_idx,
             _ => &self.other_idx,
         };
+
         let index = cell.get() + 1;
         cell.set(index);
         format!("{prefix}{index}").into()

@@ -11,12 +11,6 @@ use crate::node::{DisconnectConstructible, NoDisconnect};
 use crate::types::{Context, Error, Final, Type};
 use crate::value::Word;
 
-fn free<'brand>(ctx: &Context<'brand>, prefix: &str) -> Type<'brand> {
-    static NEXT_ID: AtomicUsize = AtomicUsize::new(1);
-    let id = NEXT_ID.fetch_add(1, Ordering::SeqCst);
-    Type::free(ctx, format!("{prefix}{id:02}"))
-}
-
 /// The source and target types of an expression during type inference.
 #[derive(Clone, Debug)]
 pub struct Arrow<'brand> {
@@ -28,47 +22,7 @@ pub struct Arrow<'brand> {
     pub inference_context: Context<'brand>,
 }
 
-impl fmt::Display for Arrow<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} → {}", self.source, self.target)
-    }
-}
-
-/// The finalized source and target types of an expression.
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
-pub struct FinalArrow {
-    /// The source type.
-    pub source: Arc<Final>,
-    /// The target type.
-    pub target: Arc<Final>,
-}
-
-impl fmt::Display for FinalArrow {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} → {}", self.source, self.target)
-    }
-}
-
-impl FinalArrow {
-    /// Clone the arrow while sharing its types.
-    pub fn shallow_clone(&self) -> Self {
-        self.clone()
-    }
-}
-
 impl<'brand> Arrow<'brand> {
-    fn new(ctx: &Context<'brand>, source: Type<'brand>, target: Type<'brand>) -> Self {
-        Self {
-            source,
-            target,
-            inference_context: ctx.clone(),
-        }
-    }
-
-    fn free_pair(ctx: &Context<'brand>, src: &str, tgt: &str) -> Self {
-        Self::new(ctx, free(ctx, src), free(ctx, tgt))
-    }
-
     /// Finalize both ends of the arrow.
     pub fn finalize(&self) -> Result<FinalArrow, Error> {
         Ok(FinalArrow {
@@ -82,37 +36,8 @@ impl<'brand> Arrow<'brand> {
         self.clone()
     }
 
-    fn shared_context(&self, other: &Self) -> Result<&Context<'brand>, Error> {
-        self.inference_context.check_eq(&other.inference_context)?;
-        Ok(&self.inference_context)
-    }
-
-    fn for_case(left: Option<&Self>, right: Option<&Self>) -> Result<Self, Error> {
-        let ctx = match (left, right) {
-            (Some(l), Some(r)) => l.shared_context(r)?,
-            (Some(child), None) | (None, Some(child)) => child.inference_context(),
-            (None, None) => panic!("called `for_case` with no children"),
-        };
-        let (a, b, c) = (
-            free(ctx, "case_a_"),
-            free(ctx, "case_b_"),
-            free(ctx, "case_c_"),
-        );
-        let source = Type::product(ctx, Type::sum(ctx, a.clone(), b.clone()), c.clone());
-        let target = Type::free(ctx, String::new());
-        if let Some(l) = left {
-            ctx.bind_product(&l.source, &a, &c, "case combinator: left source = A × C")?;
-            ctx.unify(&target, &l.target, "")?;
-        }
-        if let Some(r) = right {
-            ctx.bind_product(&r.source, &b, &c, "case combinator: left source = B × C")?;
-            ctx.unify(
-                &target,
-                &r.target,
-                "case combinator: left target = right target",
-            )?;
-        }
-        Ok(Self::new(ctx, source, target))
+    pub fn inference_context(&self) -> &Context<'brand> {
+        &self.inference_context
     }
 
     /// Give a hidden expression two fresh type variables.
@@ -177,6 +102,7 @@ impl<'brand> Arrow<'brand> {
             &r.source,
             "comp combinator: left target = right source",
         )?;
+
         Ok(Self::new(ctx, l.source.clone(), r.target.clone()))
     }
 
@@ -199,6 +125,7 @@ impl<'brand> Arrow<'brand> {
             &r.source,
             "pair combinator: left source = right source",
         )?;
+
         let tgt = Type::product(ctx, l.target.clone(), r.target.clone());
         Ok(Self::new(ctx, l.source.clone(), tgt))
     }
@@ -224,8 +151,58 @@ impl<'brand> Arrow<'brand> {
         Self::free_pair(ctx, "witness_src_", "witness_tgt_")
     }
 
-    pub fn inference_context(&self) -> &Context<'brand> {
-        &self.inference_context
+    fn new(ctx: &Context<'brand>, source: Type<'brand>, target: Type<'brand>) -> Self {
+        Self {
+            source,
+            target,
+            inference_context: ctx.clone(),
+        }
+    }
+
+    fn free_pair(ctx: &Context<'brand>, src: &str, tgt: &str) -> Self {
+        Self::new(ctx, free(ctx, src), free(ctx, tgt))
+    }
+
+    fn shared_context(&self, other: &Self) -> Result<&Context<'brand>, Error> {
+        self.inference_context.check_eq(&other.inference_context)?;
+        Ok(&self.inference_context)
+    }
+
+    fn for_case(left: Option<&Self>, right: Option<&Self>) -> Result<Self, Error> {
+        let ctx = match (left, right) {
+            (Some(l), Some(r)) => l.shared_context(r)?,
+            (Some(child), None) | (None, Some(child)) => child.inference_context(),
+            (None, None) => panic!("called `for_case` with no children"),
+        };
+
+        let (a, b, c) = (
+            free(ctx, "case_a_"),
+            free(ctx, "case_b_"),
+            free(ctx, "case_c_"),
+        );
+        let source = Type::product(ctx, Type::sum(ctx, a.clone(), b.clone()), c.clone());
+        let target = Type::free(ctx, String::new());
+
+        if let Some(l) = left {
+            ctx.bind_product(&l.source, &a, &c, "case combinator: left source = A × C")?;
+            ctx.unify(&target, &l.target, "")?;
+        }
+        if let Some(r) = right {
+            ctx.bind_product(&r.source, &b, &c, "case combinator: left source = B × C")?;
+            ctx.unify(
+                &target,
+                &r.target,
+                "case combinator: left target = right target",
+            )?;
+        }
+
+        Ok(Self::new(ctx, source, target))
+    }
+}
+
+impl fmt::Display for Arrow<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} → {}", self.source, self.target)
     }
 }
 
@@ -233,6 +210,7 @@ impl<'brand> DisconnectConstructible<'brand, Self> for Arrow<'brand> {
     fn disconnect(left: &Self, right: &Self) -> Result<Self, Error> {
         let ctx = left.shared_context(right)?;
         let (a, b) = (free(ctx, "disconnect_a_"), free(ctx, "disconnect_b_"));
+
         ctx.bind_product(
             &left.source,
             &Type::two_two_n(ctx, 8),
@@ -245,6 +223,7 @@ impl<'brand> DisconnectConstructible<'brand, Self> for Arrow<'brand> {
             &right.source,
             "disconnect combinator: left target = B × C",
         )?;
+
         Ok(Self::new(
             ctx,
             a,
@@ -272,4 +251,32 @@ impl<'brand> DisconnectConstructible<'brand, Option<&Self>> for Arrow<'brand> {
             None => Self::disconnect(left, &NoDisconnect),
         }
     }
+}
+
+/// The finalized source and target types of an expression.
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
+pub struct FinalArrow {
+    /// The source type.
+    pub source: Arc<Final>,
+    /// The target type.
+    pub target: Arc<Final>,
+}
+
+impl FinalArrow {
+    /// Clone the arrow while sharing its types.
+    pub fn shallow_clone(&self) -> Self {
+        self.clone()
+    }
+}
+
+impl fmt::Display for FinalArrow {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} → {}", self.source, self.target)
+    }
+}
+
+fn free<'brand>(ctx: &Context<'brand>, prefix: &str) -> Type<'brand> {
+    static NEXT_ID: AtomicUsize = AtomicUsize::new(1);
+    let id = NEXT_ID.fetch_add(1, Ordering::SeqCst);
+    Type::free(ctx, format!("{prefix}{id:02}"))
 }

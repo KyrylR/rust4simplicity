@@ -2,10 +2,12 @@
 
 //! Observe frame contents or record the branches taken during execution.
 
+use std::collections::HashSet;
+
+use simplicity_core::admission::{VISIT_EXEC, VISIT_LEFT, VISIT_RIGHT};
+
 use super::FrameIter;
 use crate::{Ihr, RedeemNode, Value, node::Inner};
-use simplicity_core::admission::{VISIT_EXEC, VISIT_LEFT, VISIT_RIGHT};
-use std::collections::HashSet;
 
 /// What the Bit Machine reports to an observer at a node.
 #[derive(Debug, Clone)]
@@ -60,6 +62,7 @@ impl ExecTracker for SetTracker {
         if mask & VISIT_EXEC == 0 {
             return;
         }
+
         if mask & VISIT_LEFT != 0 {
             self.left.insert(node.ihr());
         }
@@ -130,6 +133,7 @@ impl ExecTracker for StderrTracker {
             node.arrow()
         );
         eprintln!("       input {input_val}");
+
         match &output {
             NodeOutput::NonTerminal => {}
             NodeOutput::JetFailed => eprintln!("    JET FAILED"),
@@ -142,6 +146,7 @@ impl ExecTracker for StderrTracker {
         if let Inner::AssertL(_, cmr) = node.inner() {
             eprintln!("      [debug] assertL CMR {cmr}");
         }
+
         self.inner.visit_node(node, input, output);
         self.exec_count += 1;
         eprintln!();

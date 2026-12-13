@@ -2,8 +2,9 @@
 
 //! A disconnected right child contributes to the IHR but leaves the CMR unchanged.
 
-use crate::dag::Dag;
 use std::sync::Arc;
+
+use crate::dag::Dag;
 
 /// Placeholder for a disconnected child at commitment time.
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
@@ -44,13 +45,6 @@ impl<L> Disconnectable<L> for Arc<L> {
     }
 }
 
-fn children<T>(left: T, right: Option<T>) -> Dag<T> {
-    match right {
-        Some(right) => Dag::Binary(left, right),
-        None => Dag::Unary(left),
-    }
-}
-
 impl<L> Disconnectable<L> for Option<Arc<L>> {
     fn disconnect_dag_arc(self, left: Arc<L>) -> Dag<Arc<L>> {
         children(left, self)
@@ -58,5 +52,12 @@ impl<L> Disconnectable<L> for Option<Arc<L>> {
 
     fn disconnect_dag_ref<'s>(&'s self, left: &'s L) -> Dag<&'s L> {
         children(left, self.as_deref())
+    }
+}
+
+fn children<T>(left: T, right: Option<T>) -> Dag<T> {
+    match right {
+        Some(right) => Dag::Binary(left, right),
+        None => Dag::Unary(left),
     }
 }
