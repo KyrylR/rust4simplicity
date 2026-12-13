@@ -344,11 +344,7 @@ theorem ty_is_word_refines {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.
         simp only [hlt, ↓reduceIte, ty_entry_eq, dif_neg (Nat.not_lt_of_ge hwf.len_le_tys)]
         by_cases hc : curK.val ≥ ty_len.val
         · rw [dif_pos hc, bind_tc_ok, WP.spec_ok]
-          refine ⟨by simp, fun hw => ?_⟩
-          have hword := hinv.mp hw
-          rw [hs] at hword
-          obtain ⟨h, _⟩ := hword
-          exfalso; omega
+          exact ⟨by simp, fun hw => by obtain ⟨h, _⟩ := hs ▸ hinv.mp hw; omega⟩
         · rw [dif_neg hc, bind_tc_ok]; have hlt' : curK.val < ty_len.val := by omega
           set e := tys.val[curK.val]'(Nat.lt_of_lt_of_le hlt' hwf.len_le_tys)
           by_cases htag : e.tag = types.TY_PROD
@@ -362,19 +358,9 @@ theorem ty_is_word_refines {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.
                 fun h => ⟨hlt', htag, hlr, by rw [hlr]; exact h⟩⟩
             · simp only [htag, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte,
                 bne_iff_ne, ne_eq, hlr, not_false_eq_true, WP.spec_ok]
-              refine ⟨by simp, fun hw => ?_⟩
-              have hword := hinv.mp hw
-              rw [hs] at hword
-              obtain ⟨_, _, h', _⟩ := hword
-              exfalso
-              exact hlr h'
+              exact ⟨by simp, fun hw => by obtain ⟨_, _, h', _⟩ := hs ▸ hinv.mp hw; exact (hlr h').elim⟩
           · simp only [bne_iff_ne, ne_eq, htag, not_false_eq_true, ↓reduceIte, WP.spec_ok]
-            refine ⟨by simp, fun hw => ?_⟩
-            have hword := hinv.mp hw
-            rw [hs] at hword
-            obtain ⟨_, h', _⟩ := hword
-            exfalso
-            exact htag h'
+            exact ⟨by simp, fun hw => by obtain ⟨_, h', _⟩ := hs ▸ hinv.mp hw; exact (htag h').elim⟩
       · have hz : n.val - iK.val = 0 := by simp at hlt; omega
         simp only [hlt, ↓reduceIte]
         obtain ⟨r, hr, hrs⟩ := ty_split_wf hwf curK types.TY_SUM node.NodeError.InvalidType
@@ -382,12 +368,7 @@ theorem ty_is_word_refines {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.
         cases r with
         | Err _ =>
           rw [WP.spec_ok]
-          refine ⟨by simp, fun hw => ?_⟩
-          have hword := hinv.mp hw
-          rw [hz] at hword
-          obtain ⟨h, ht, _⟩ := hword
-          exfalso
-          exact hrs _ _ ⟨h, ht, rfl, rfl⟩
+          exact ⟨by simp, fun hw => by obtain ⟨h, ht, _⟩ := hz ▸ hinv.mp hw; exact (hrs _ _ ⟨h, ht, rfl, rfl⟩).elim⟩
         | Ok p =>
           rcases hrs with ⟨hcur, htag, hle, hre⟩
           obtain ⟨bl, hbl, hbl_i⟩ := ty_is_unit_wf hwf p.1
@@ -396,10 +377,7 @@ theorem ty_is_word_refines {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.
           | false =>
             simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
             exact ⟨by simp, fun hw => by
-              exfalso
-              have hword := hinv.mp hw
-              rw [hz] at hword
-              obtain ⟨_, _, hl, _, hlu, _⟩ := hword
+              obtain ⟨_, _, hl, _, hlu, _⟩ := hz ▸ hinv.mp hw
               exact absurd (hbl_i.mpr ⟨hle ▸ hl, by simpa only [hle] using wfTy_unit_of_tag hwf ⟨_, hl⟩ hlu⟩) Bool.false_ne_true⟩
           | true =>
             obtain ⟨br, hbr, hbr_i⟩ := ty_is_unit_wf hwf p.2
@@ -881,50 +859,38 @@ theorem Internal.store_node_push_refines
     have hwf' : WfNodeArena jr jetId tys tmrs tyLen tyDenote
         (nodes.set node_len nd) (roots.set node_len r) node_len'.val srcIdx' tgtIdx' denote' := by
       refine ⟨hwf.wf_ty, hle_n', hle_r', fun i => ?_⟩
-      by_cases hi : i.val < node_len.val
-      · have hnd_eq : (nodes.set node_len nd).val[i.val]'(Nat.lt_of_lt_of_le i.isLt hle_n') =
-            nodes.val[i.val]'(Nat.lt_of_lt_of_le hi hwf.len_le_nodes) := by
-          simp [Slice.set_val_eq, show node_len.val ≠ i.val by omega]
-        have hrt_eq : (roots.set node_len r).val[i.val]'(Nat.lt_of_lt_of_le i.isLt hle_r') =
-            roots.val[i.val]'(Nat.lt_of_lt_of_le hi hwf.len_le_roots) := by
-          simp [Slice.set_val_eq, show node_len.val ≠ i.val by omega]
-        obtain ⟨src, tgt, aux1, aux2, op, cmr, imr, ihr, amr⟩ := hwf.entry_wf ⟨i.val, hi⟩
-        have hcSrc := childIdx_heq (i₁ := i.val) (i₂ := i.val) rfl
-          (fun k hk => srcIdx ⟨k, Nat.lt_trans hk hi⟩)
-          (fun k hk => srcIdx' ⟨k, Nat.lt_trans hk i.isLt⟩)
-          (fun k hk _ => by simp [srcIdx', Nat.lt_trans hk hi])
-        have hcTgt := childIdx_heq (i₁ := i.val) (i₂ := i.val) rfl
-          (fun k hk => tgtIdx ⟨k, Nat.lt_trans hk hi⟩)
-          (fun k hk => tgtIdx' ⟨k, Nat.lt_trans hk i.isLt⟩)
-          (fun k hk _ => by simp [tgtIdx', Nat.lt_trans hk hi])
-        have hcTerm := childTerm_heq rfl hcSrc hcTgt
-          (fun k hk => denote ⟨k, Nat.lt_trans hk hi⟩)
-          (fun k hk => denote' ⟨k, Nat.lt_trans hk i.isLt⟩)
+      have op_congr {m : Nat} (hm : m = i.val) (hm_le : m ≤ node_len.val) {nd' : node.Node}
+          {s' t' : Fin tyLen} {tm' : Simplicity.Term J (tyDenote s') (tyDenote t')}
+          (hs : s' = srcIdx' i) (ht : t' = tgtIdx' i) (htm : HEq tm' (denote' i))
+          (hop' : NodeOpWf jetId tyDenote m (fun k hk => srcIdx ⟨k, Nat.lt_of_lt_of_le hk hm_le⟩)
+            (fun k hk => tgtIdx ⟨k, Nat.lt_of_lt_of_le hk hm_le⟩)
+            (fun k hk => denote ⟨k, Nat.lt_of_lt_of_le hk hm_le⟩) nd' s' t' tm') :
+          NodeOpWf jetId tyDenote i.val (fun k hk => srcIdx' ⟨k, Nat.lt_trans hk i.isLt⟩)
+            (fun k hk => tgtIdx' ⟨k, Nat.lt_trans hk i.isLt⟩)
+            (fun k hk => denote' ⟨k, Nat.lt_trans hk i.isLt⟩) nd' (srcIdx' i) (tgtIdx' i) (denote' i) := by
+        have hcSrc := childIdx_heq hm
+          (fun k hk => srcIdx ⟨k, Nat.lt_of_lt_of_le hk hm_le⟩) (fun k hk => srcIdx' ⟨k, Nat.lt_trans hk i.isLt⟩)
+          (fun k hk _ => by simp [srcIdx', Nat.lt_of_lt_of_le hk hm_le])
+        have hcTgt := childIdx_heq hm
+          (fun k hk => tgtIdx ⟨k, Nat.lt_of_lt_of_le hk hm_le⟩) (fun k hk => tgtIdx' ⟨k, Nat.lt_trans hk i.isLt⟩)
+          (fun k hk _ => by simp [tgtIdx', Nat.lt_of_lt_of_le hk hm_le])
+        have hcTerm := childTerm_heq hm hcSrc hcTgt
+          (fun k hk => denote ⟨k, Nat.lt_of_lt_of_le hk hm_le⟩) (fun k hk => denote' ⟨k, Nat.lt_trans hk i.isLt⟩)
           (fun k hk _ => by
-            simp only [denote', Nat.lt_trans hk hi, ↓reduceDIte]
+            simp only [denote', Nat.lt_of_lt_of_le hk hm_le, ↓reduceDIte]
             exact (castTerm_heq _ _ _).symm)
+        exact NodeOpWf.congr hm hcSrc hcTgt hcTerm rfl hs ht htm hop'
+      by_cases hi : i.val < node_len.val
+      · obtain ⟨src, tgt, aux1, aux2, op, cmr, imr, ihr, amr⟩ := hwf.entry_wf ⟨i.val, hi⟩
         dsimp only
-        rw [hnd_eq, hrt_eq]
-        refine ⟨?_, ?_, aux1, aux2, NodeOpWf.congr rfl hcSrc hcTgt hcTerm rfl
-          (by simp [srcIdx', hi]) (by simp [tgtIdx', hi])
+        simp only [Slice.set_val_eq, List.getElem_set_ne (show node_len.val ≠ i.val by omega)]
+        refine ⟨?_, ?_, aux1, aux2, op_congr rfl hi.le (by simp [srcIdx', hi]) (by simp [tgtIdx', hi])
           (by simp only [denote', hi, ↓reduceDIte]; exact (castTerm_heq _ _ _).symm) op, ?_, ?_, ?_, ?_⟩
         all_goals simp [srcIdx', tgtIdx', denote', hi, src, tgt, cmr, imr, ihr, amr]
       · have hie : i.val = node_len.val := by omega
-        have hnd_eq : (nodes.set node_len nd).val[i.val]'(Nat.lt_of_lt_of_le i.isLt hle_n') = nd := by
-          simp [Slice.set_val_eq, hie]
-        have hrt_eq : (roots.set node_len r).val[i.val]'(Nat.lt_of_lt_of_le i.isLt hle_r') = r := by
-          simp [Slice.set_val_eq, hie]
-        have hcSrc := childIdx_heq hie.symm (fun k hk => srcIdx ⟨k, hk⟩)
-          (fun k hk => srcIdx' ⟨k, Nat.lt_trans hk i.isLt⟩) (fun k hk _ => by simp [srcIdx', hk])
-        have hcTgt := childIdx_heq hie.symm (fun k hk => tgtIdx ⟨k, hk⟩)
-          (fun k hk => tgtIdx' ⟨k, Nat.lt_trans hk i.isLt⟩) (fun k hk _ => by simp [tgtIdx', hk])
-        have hcTerm := childTerm_heq hie.symm hcSrc hcTgt (fun k hk => denote ⟨k, hk⟩)
-          (fun k hk => denote' ⟨k, Nat.lt_trans hk i.isLt⟩)
-          (fun k hk _ => by simp only [denote', hk, ↓reduceDIte]; exact (castTerm_heq _ _ _).symm)
         dsimp only
-        rw [hnd_eq, hrt_eq]
-        refine ⟨?_, ?_, hnd_aux1, hnd_aux2, NodeOpWf.congr hie.symm hcSrc hcTgt hcTerm rfl
-          (by simp [srcIdx', hi]) (by simp [tgtIdx', hi])
+        simp only [Slice.set_val_eq, List.getElem_set, hie, ↓reduceIte]
+        refine ⟨?_, ?_, hnd_aux1, hnd_aux2, op_congr hie.symm le_rfl (by simp [srcIdx', hi]) (by simp [tgtIdx', hi])
           (by simp only [denote', hi, ↓reduceDIte]; exact (castTerm_heq _ _ _).symm) hop, ?_, ?_, ?_, ?_⟩
         all_goals simp [srcIdx', tgtIdx', denote', hi, hnd_src, hnd_tgt, hcmr, himr, hihr, hamr]
     exact ⟨_, _, _, _, hstore, hcap, hlen', srcIdx', tgtIdx', denote', hidx,

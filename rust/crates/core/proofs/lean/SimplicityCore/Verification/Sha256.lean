@@ -411,9 +411,7 @@ private theorem compress_2x32_loop_spec (left right : HashBytes) (block : Block)
       · rw [List.getElem_append_left (by simpa using hk32)]
         exact (hres k (by omega)).1
       · rw [List.getElem_append_right (by simp; omega)]
-        have h := (hres (k - 32) (by simp at hk; omega)).2
-        have heq : 32 + (k - 32) = k := by omega
-        simpa [heq] using h
+        simpa [show 32 + (k - 32) = k by omega] using (hres (k - 32) (by simp at hk; omega)).2
   · exact ⟨by decide, fun _ hk => by simp at hk⟩
 
 theorem compress_2x32_bytes_refines (iv : HashState) (left right : HashBytes) :
@@ -546,11 +544,7 @@ private theorem hash_loop (msg : Slice Std.U8) :
     · simp only [h, ↓reduceIte, WP.spec_ok]
       have he : i.val = msg.length := le_antisymm hi (Nat.le_of_not_gt (by simpa using h))
       simpa [he] using hb
-  · refine ⟨Nat.zero_le _, [], rfl, ?_, ?_⟩
-    · rw [toBytesList_repeat]; rfl
-    · intro rest
-      rw [iv_refines]
-      rfl
+  · exact ⟨Nat.zero_le _, [], rfl, by simp, fun _ => by simp [iv_refines]⟩
 
 private theorem pad_tail (tail : List (BitVec 8)) (len : Nat) (s : HashState)
     (b : Block) (r : Std.Usize) (hr : r.val = len % 64) (ht : tail.length = len % 64)
@@ -609,9 +603,7 @@ theorem finalize_refines (s : HashState) (b : Block) (len : Std.U64)
   step as ⟨_, _, _⟩
   sbind (pad_tail tail len.val s b r hr ht hb) => ⟨s', b'⟩ hp
   have hmul : core.num.U64.wrapping_mul len 8#u64 = ok ⟨BitVec.ofNat 64 (len.val * 8)⟩ := by
-    rw [BitVec.ofNat_mul, show BitVec.ofNat 64 len.val = len.bv by
-      change BitVec.ofNat 64 len.bv.toNat = _
-      simp]
+    rw [BitVec.ofNat_mul, show BitVec.ofNat 64 len.val = len.bv from BitVec.eq_of_toNat_eq (by simp)]
     rfl
   rw [hmul]; step as ⟨lb, hbytes⟩
   sbind (write_be64_spec 56#usize rfl b' lb) => b'' hb''

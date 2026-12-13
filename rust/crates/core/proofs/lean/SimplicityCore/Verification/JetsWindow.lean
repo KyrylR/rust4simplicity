@@ -130,10 +130,8 @@ private theorem regroup_refines (m n : Nat) (a : (wordPair m n).Sem) (i o : Std.
   split <;> rw [decide_eq_true (by omega), Bool.true_and] <;> congr 1 <;> omega
 
 private theorem sub_val {a b : Std.U32} (h : b.val ≤ a.val) : (⟨a.bv - b.bv⟩ : Std.U32).val = a.val - b.val := by
-  have ha := u32_val_le_max a; rw [u32_max_eq] at ha
-  change (a.bv - b.bv).toNat = _
-  rw [BitVec.toNat_sub, UScalar.bv_toNat, UScalar.bv_toNat]
-  omega
+  have := congrArg UScalar.val (ok.inj (sub32 h))
+  rwa [val32 (Nat.lt_of_le_of_lt (Nat.sub_le ..) a.hBounds)] at this
 
 private theorem cut_refines (m n : Nat) (left : Bool) (x : (Ty.word m).Sem) (i o : Std.U32)
     (hi : i.val = (Ty.word m).bitSize) (ho : o.val = (Ty.word n).bitSize) (bound : 2^n ≤ 2^m ∧ 2^m ≤ 96)
@@ -164,9 +162,7 @@ private theorem pad_refines (m n : Nat) (left : Bool) (fill : Option Bool) (x : 
   let start : Std.U32 := if left then ⟨o.bv - i.bv⟩ else 0#u32
   let edge := ((Ty.wordEquiv m).toFun x).getLsbD (if left then 2^m - 1 else 0)
   have hs : start.val = if left then 2^n - 2^m else 0 := by
-    cases left
-    · rfl
-    · exact (sub_val (by omega)).trans (by rw [hi, ho]; rfl)
+    cases left <;> [rfl; exact (sub_val (by omega)).trans (by simp [hi, ho])]
   have hl : jets.window.layout (padOp left fill) i o cells r = ok (.Ok (start, 0#u32, fillByte (fill.getD edge))) := by
     cases fill with
     | some b => cases left <;> cases b <;> rfl
@@ -174,15 +170,13 @@ private theorem pad_refines (m n : Nat) (left : Bool) (fill : Option Bool) (x : 
       let off : Std.U32 := if left then 0#u32 else ⟨i.bv - (1#u32).bv⟩
       have hoff : off.val = if left then 0 else 2^m - 1 := by
         cases left
-        · exact (sub_val (a := i) (b := 1#u32) (show 1 ≤ i.val by omega)).trans (by rw [hi]; rfl)
+        · exact (sub_val (a := i) (b := 1#u32) (show 1 ≤ i.val by omega)).trans (by simp [hi])
         · rfl
       have hlt : off.val < 2^m := by rw [hoff]; split <;> omega
       obtain ⟨p, hp, hpv⟩ := wrapping_add_no_wrap (x := r) (y := off) (by omega)
       have he : bitAt cells p.val = edge := by
         rw [hpv, word_bits hin _ hlt, hoff]
-        unfold edge
-        congr 1
-        split <;> omega
+        congr 1; split <;> omega
       have hb := read_bit_refines cells p; rw [if_pos (by omega), he] at hb
       cases left <;> cases h : edge <;> simp only [h, off, Bool.false_eq_true, ↓reduceIte] at hp hb ⊢ <;>
         simp only [jets.window.layout, padOp, u32_wrap_sub, hp, hb, bind_tc_ok] <;> rfl
@@ -289,8 +283,7 @@ private theorem read_count {m : Nat} (a : (Ty.word m).Sem) (bits : Std.U32)
   change k.bv.getLsbD j = (((Ty.wordEquiv m).toFun a).setWidth 32).getLsbD j
   rw [hb j hj, BitVec.getLsbD_setWidth, decide_eq_true hj, Bool.true_and, hbits]; split
   · rw [show r.val + 2^m - 1 - j = r.val + (2^m - 1 - j) by omega, word_bits hin _ (by omega)]
-    congr 1
-    omega
+    congr 1; omega
   · exact (BitVec.getLsbD_of_ge _ _ (by omega)).symm
 
 theorem exec_shift_refines (op : ShiftJet) (v : WordWidth) (a : (ShiftJet.input v op.withFill).Sem)

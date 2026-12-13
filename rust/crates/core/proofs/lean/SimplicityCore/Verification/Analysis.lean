@@ -470,21 +470,11 @@ theorem total_frames_refines
 theorem total_cells_total
     (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nd : node.Node) (b : analysis.NodeBounds) :
     ∃ res, analysis.total_cells tys ty_len nd b = ok res := by
-  change IsOk _
-  unfold analysis.total_cells
-  apply isOk_bind (ty_width_total tys ty_len nd.src_ty)
-  rintro (w | _)
-  swap
-  · exact ⟨_, rfl⟩
-  apply isOk_bind (ty_width_total tys ty_len nd.tgt_ty)
-  rintro (w1 | _)
-  swap
-  · exact ⟨_, rfl⟩
-  apply isOk_bind (let ⟨r, hr, _⟩ := add_spec w w1; ⟨r, hr⟩)
-  rintro (io | _)
-  swap
-  · exact ⟨_, rfl⟩
-  exact let ⟨r, hr, _⟩ := add_spec io b.extra_cells; ⟨r, hr⟩
+  change IsOk _; unfold analysis.total_cells
+  refine isOk_bind (ty_width_total tys ty_len nd.src_ty) fun | .Err _ => ⟨_, rfl⟩ | .Ok w => ?_
+  refine isOk_bind (ty_width_total tys ty_len nd.tgt_ty) fun | .Err _ => ⟨_, rfl⟩ | .Ok w1 => ?_
+  refine isOk_bind (isOk_of_spec (add_spec w w1)) fun | .Err _ => ⟨_, rfl⟩ | .Ok io => ?_
+  exact isOk_of_spec (add_spec io b.extra_cells)
 
 section ArenaBounds
 variable
@@ -497,6 +487,24 @@ variable
     {nodes : Slice node.Node} {roots : Slice node.NodeRoots}
     {nodeLen : Nat} {srcIdx tgtIdx : Fin nodeLen → Fin ty_len.val}
     {denote : (i : Fin nodeLen) → Simplicity.Term J (tyDenote (srcIdx i)) (tyDenote (tgtIdx i))}
+
+private theorem node_src_width_wf
+    (hwf : WfNodeArena jr jetId tys tmrs ty_len.val tyDenote nodes roots nodeLen srcIdx tgtIdx denote)
+    (i : Fin nodeLen) :
+    ∃ w, analysis.ty_width tys ty_len
+        (nodes.val[i.val]'(Nat.lt_of_lt_of_le i.isLt hwf.len_le_nodes)).src_ty =
+      ok (core.result.Result.Ok w) ∧ w.val = (tyDenote (srcIdx i)).bitSize := by
+  obtain ⟨w, hw, hwv⟩ := ty_width_wf hwf.wf_ty (hwf.src_ty_lt i)
+  exact ⟨w, hw, by simpa only [show (⟨_, hwf.src_ty_lt i⟩ : Fin ty_len.val) = srcIdx i from Fin.ext (hwf.entry_wf i).1] using hwv⟩
+
+private theorem node_tgt_width_wf
+    (hwf : WfNodeArena jr jetId tys tmrs ty_len.val tyDenote nodes roots nodeLen srcIdx tgtIdx denote)
+    (i : Fin nodeLen) :
+    ∃ w, analysis.ty_width tys ty_len
+        (nodes.val[i.val]'(Nat.lt_of_lt_of_le i.isLt hwf.len_le_nodes)).tgt_ty =
+      ok (core.result.Result.Ok w) ∧ w.val = (tyDenote (tgtIdx i)).bitSize := by
+  obtain ⟨w, hw, hwv⟩ := ty_width_wf hwf.wf_ty (hwf.tgt_ty_lt i)
+  exact ⟨w, hw, by simpa only [show (⟨_, hwf.tgt_ty_lt i⟩ : Fin ty_len.val) = tgtIdx i from Fin.ext (hwf.entry_wf i).2.1] using hwv⟩
 
 theorem total_cells_refines
     (hwf : WfNodeArena jr jetId tys tmrs ty_len.val tyDenote nodes roots nodeLen srcIdx tgtIdx denote)
@@ -512,13 +520,8 @@ theorem total_cells_refines
           e = analysis.AnalysisError.Overflow ∧
           Simplicity.StaticAnalysis.totalCells (denote i) > U32.max := by
   unfold analysis.total_cells
-  have hent := hwf.entry_wf i; dsimp only at hent
-  obtain ⟨w, hw, hwv⟩ := ty_width_wf hwf.wf_ty (hwf.src_ty_lt i)
-  obtain ⟨w1, hw1, hw1v⟩ := ty_width_wf hwf.wf_ty (hwf.tgt_ty_lt i)
-  have hw_bs : w.val = (tyDenote (srcIdx i)).bitSize := by
-    simpa only [show (⟨_, hwf.src_ty_lt i⟩ : Fin ty_len.val) = srcIdx i from Fin.ext hent.1] using hwv
-  have hw1_bs : w1.val = (tyDenote (tgtIdx i)).bitSize := by
-    simpa only [show (⟨_, hwf.tgt_ty_lt i⟩ : Fin ty_len.val) = tgtIdx i from Fin.ext hent.2.1] using hw1v
+  obtain ⟨w, hw, hw_bs⟩ := node_src_width_wf hwf i
+  obtain ⟨w1, hw1, hw1_bs⟩ := node_tgt_width_wf hwf i
   simp only [hw, hw1, bind_tc_ok]
   obtain ⟨r2, hr2, hr2s⟩ := add_spec w w1; rw [hr2, bind_tc_ok]
   split at hr2s
@@ -712,20 +715,10 @@ private theorem node_bounds_step_refines_aux
       dispatch_op hop_eq
       have hsn := Nat.lt_trans hs hi_nodes; have hsb := Nat.lt_of_lt_of_le hs hbounds
       have htn := Nat.lt_trans ht hi_nodes; have htb := Nat.lt_of_lt_of_le ht hbounds
-      obtain ⟨ls, hls_def⟩ : ∃ x, nodes.val[nd.left.val]'hsn = x := ⟨_, rfl⟩
-      obtain ⟨sb, hsb_def⟩ : ∃ x, bounds.val[nd.left.val]'hsb = x := ⟨_, rfl⟩
-      obtain ⟨tb, htb_def⟩ : ∃ x, bounds.val[nd.right.val]'htb = x := ⟨_, rfl⟩
-      rw [child_ok hs hsn hsb, hls_def, hsb_def, bind_tc_ok]; dsimp only [uncurry]
-      rw [child_ok ht htn htb, htb_def, bind_tc_ok]; dsimp only [uncurry]
-      have hls_wf := hwf.entry_wf ⟨nd.left.val, Nat.lt_trans hs hi⟩; dsimp only at hls_wf
-      have hmid_lt : ls.tgt_ty.val < ty_len.val := hls_def ▸ hwf.tgt_ty_lt ⟨nd.left.val, Nat.lt_trans hs hi⟩
-      obtain ⟨mid, hmid_eq, hmid_v⟩ := ty_width_wf hwf.wf_ty hmid_lt
-      rw [show (⟨ls.tgt_ty.val, hmid_lt⟩ : Fin ty_len.val) = tgtIdx ⟨nd.left.val, Nat.lt_trans hs hi⟩ from
-        Fin.ext ((congrArg (fun x : node.Node => x.tgt_ty.val) hls_def.symm).trans hls_wf.2.1)] at hmid_v
-      rw [hmid_eq, bind_tc_ok]; dsimp only
-      have hs_ref : BoundsRefines jc (denote ⟨nd.left.val, Nat.lt_trans hs hi⟩) sb := hsb_def ▸ hpref _ hs
-      have ht_ref : BoundsRefines jc (denote ⟨nd.right.val, Nat.lt_trans ht hi⟩) tb := htb_def ▸ hpref _ ht
-      checked_binary_bounds_refines (comp_spec sb tb mid) hs_ref ht_ref [hmid_v]
+      obtain ⟨mid, hmid_eq, hmid_v⟩ := node_tgt_width_wf hwf ⟨nd.left.val, Nat.lt_trans hs hi⟩
+      simp only [child_ok hs hsn hsb, child_ok ht htn htb, uncurry, hmid_eq, bind_tc_ok]
+      checked_binary_bounds_refines (comp_spec (bounds.val[nd.left.val]'hsb) (bounds.val[nd.right.val]'htb) mid)
+        (hpref _ hs) (hpref _ ht) [hmid_v]
   | case hs ht _ _ _ _ _ _ _ _ hop_eq _ =>
       dispatch_op hop_eq
       binary_max_bounds_refines case_spec hs ht hi_nodes hbounds hpref bounds nd
@@ -736,38 +729,20 @@ private theorem node_bounds_step_refines_aux
       dispatch_op hop_eq
       have hsn := Nat.lt_trans hs hi_nodes; have hsb := Nat.lt_of_lt_of_le hs hbounds
       have htn := Nat.lt_trans ht hi_nodes; have htb := Nat.lt_of_lt_of_le ht hbounds
-      obtain ⟨ls, hls_def⟩ : ∃ x, nodes.val[nd.left.val]'hsn = x := ⟨_, rfl⟩
-      obtain ⟨sb, hsb_def⟩ : ∃ x, bounds.val[nd.left.val]'hsb = x := ⟨_, rfl⟩
-      obtain ⟨tb, htb_def⟩ : ∃ x, bounds.val[nd.right.val]'htb = x := ⟨_, rfl⟩
-      rw [child_ok hs hsn hsb, hls_def, hsb_def, bind_tc_ok]; dsimp only [uncurry]
-      rw [child_ok ht htn htb, htb_def, bind_tc_ok]; dsimp only [uncurry]
-      have hls_wf := hwf.entry_wf ⟨nd.left.val, Nat.lt_trans hs hi⟩; dsimp only at hls_wf
-      have hls_src_lt : ls.src_ty.val < ty_len.val := hls_def ▸ hwf.src_ty_lt ⟨nd.left.val, Nat.lt_trans hs hi⟩
-      have hls_tgt_lt : ls.tgt_ty.val < ty_len.val := hls_def ▸ hwf.tgt_ty_lt ⟨nd.left.val, Nat.lt_trans hs hi⟩
-      obtain ⟨wsrc, hwsrc, hwsrc_v⟩ := ty_width_wf hwf.wf_ty hls_src_lt
-      rw [show (⟨ls.src_ty.val, hls_src_lt⟩ : Fin ty_len.val) = srcIdx ⟨nd.left.val, Nat.lt_trans hs hi⟩ from
-        Fin.ext ((congrArg (fun x : node.Node => x.src_ty.val) hls_def.symm).trans hls_wf.1), hsSrc] at hwsrc_v
-      have hprod_den : tyDenote ⟨ls.tgt_ty.val, hls_tgt_lt⟩ = .prod B C := by
-        rw [show (⟨ls.tgt_ty.val, hls_tgt_lt⟩ : Fin ty_len.val) = tgtIdx ⟨nd.left.val, Nat.lt_trans hs hi⟩ from
-          Fin.ext ((congrArg (fun x : node.Node => x.tgt_ty.val) hls_def.symm).trans hls_wf.2.1)]; exact hsTgt
-      obtain ⟨he_tag, he_bw, he_left_lt, he_left_den⟩ := wfTy_prod_of_denote hwf.wf_ty ⟨_, hls_tgt_lt⟩ hprod_den
-      obtain ⟨te, hte_def⟩ : ∃ x, tys.val[ls.tgt_ty.val]'(Nat.lt_of_lt_of_le hls_tgt_lt hwf.wf_ty.len_le_tys) = x := ⟨_, rfl⟩
-      have hte_eq : analysis.ty_entry tys ty_len ls.tgt_ty = ok (core.result.Result.Ok te) := by
-        rw [ty_entry_wf hwf.wf_ty hls_tgt_lt, hte_def]
-      have htag_ne : (te.tag != types.TY_PROD) = false := by rw [← hte_def]; simp [he_tag]
-      have hte_bw : te.bit_width.val = (Simplicity.Ty.prod B C).bitSize := hte_def ▸ he_bw
-      have hte_left_lt : te.left.val < ty_len.val := hte_def ▸ he_left_lt
-      obtain ⟨bw, hbw, hbw_v⟩ := ty_width_wf hwf.wf_ty hte_left_lt
-      have hbw_bs : bw.val = B.bitSize := by
-        rw [hbw_v, show (⟨te.left.val, hte_left_lt⟩ : Fin ty_len.val) = ⟨_, he_left_lt⟩ from
-          Fin.ext (congrArg (fun x : types.TyEntry => x.left.val) hte_def.symm), he_left_den]
-      rw [hwsrc, bind_tc_ok]; dsimp only
-      rw [hte_eq, bind_tc_ok]; dsimp only
-      rw [htag_ne, if_neg Bool.false_ne_true, hbw, bind_tc_ok]; dsimp only
-      have hs_ref : BoundsRefines jc (denote ⟨nd.left.val, Nat.lt_trans hs hi⟩) sb := hsb_def ▸ hpref _ hs
-      have ht_ref : BoundsRefines jc (denote ⟨nd.right.val, Nat.lt_trans ht hi⟩) tb := htb_def ▸ hpref _ ht
-      checked_binary_bounds_refines (disconnect_spec sb tb wsrc te.bit_width bw) hs_ref ht_ref
-        [hwsrc_v, hte_bw, hbw_bs]
+      obtain ⟨wsrc, hwsrc, hwsrc_v⟩ := node_src_width_wf hwf ⟨nd.left.val, Nat.lt_trans hs hi⟩
+      rw [hsSrc] at hwsrc_v
+      have hlt := hwf.tgt_ty_lt ⟨nd.left.val, Nat.lt_trans hs hi⟩
+      have hprod_den : tyDenote ⟨_, hlt⟩ = .prod B C := by
+        rwa [show (⟨_, hlt⟩ : Fin ty_len.val) = tgtIdx ⟨nd.left.val, Nat.lt_trans hs hi⟩ from
+          Fin.ext (hwf.entry_wf ⟨nd.left.val, Nat.lt_trans hs hi⟩).2.1]
+      obtain ⟨he_tag, he_bw, he_left_lt, he_left_den⟩ := wfTy_prod_of_denote hwf.wf_ty ⟨_, hlt⟩ hprod_den
+      obtain ⟨bw, hbw, hbw_v⟩ := ty_width_wf hwf.wf_ty he_left_lt
+      rw [he_left_den] at hbw_v
+      simp only [child_ok hs hsn hsb, child_ok ht htn htb, uncurry, hwsrc, ty_entry_wf hwf.wf_ty hlt,
+        he_tag, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte, hbw, bind_tc_ok]
+      checked_binary_bounds_refines (disconnect_spec (bounds.val[nd.left.val]'hsb) (bounds.val[nd.right.val]'htb)
+        wsrc (tys.val[(nodes.val[nd.left.val]'hsn).tgt_ty.val]'(Nat.lt_of_lt_of_le hlt hwf.wf_ty.len_le_tys)).bit_width bw)
+        (hpref _ hs) (hpref _ ht) [hwsrc_v, he_bw, hbw_v]
   | witness _ hop_eq _ =>
       dispatch_op hop_eq
       obtain ⟨w, hw, hwv⟩ := ty_width_wf hwf.wf_ty htgt_lt; rw [htgt_fin] at hwv
@@ -876,18 +851,6 @@ theorem compute_bounds_into_refines
       | core.result.Result.Err e =>
           e = analysis.AnalysisError.Overflow ∧
           ∃ (i : Fin node_len.val), ¬ BoundsFitU32 (denote i) := by
-  have h1 : ¬ (ty_len > Slice.len tys) := by
-    show ¬ ((Slice.len tys).val < _)
-    rw [Slice.len_val]
-    exact Nat.not_lt_of_ge hwf.wf_ty.len_le_tys
-  have h2 : ¬ (node_len > Slice.len nodes) := by
-    show ¬ ((Slice.len nodes).val < _)
-    rw [Slice.len_val]
-    exact Nat.not_lt_of_ge hwf.len_le_nodes
-  have h3 : ¬ (node_len > Slice.len bounds) := by
-    show ¬ ((Slice.len bounds).val < _)
-    rw [Slice.len_val]
-    exact Nat.not_lt_of_ge hbounds
   have hspec :
       analysis.compute_bounds_into_loop tys ty_len nodes node_len jet_costs bounds 0#usize
         ⦃ fun (res, bounds') =>
@@ -934,7 +897,8 @@ theorem compute_bounds_into_refines
   obtain ⟨⟨res, bounds'⟩, hloop, hpost⟩ := WP.spec_imp_exists hspec
   refine ⟨res, bounds', ?_, hpost⟩
   unfold analysis.compute_bounds_into
-  simpa only [slice_len_ok, bind_tc_ok, h1, h2, h3, ↓reduceIte] using hloop
+  simpa only [slice_len_ok, bind_tc_ok, gt_iff_lt, UScalar.lt_equiv, Slice.len_val,
+    Nat.not_lt.mpr hwf.wf_ty.len_le_tys, Nat.not_lt.mpr hwf.len_le_nodes, Nat.not_lt.mpr hbounds, ↓reduceIte] using hloop
 
 theorem compute_bounds_into_ok_of_fit
     (hwf : WfNodeArena jr jetId tys tmrs ty_len.val tyDenote nodes roots node_len.val srcIdx tgtIdx denote)

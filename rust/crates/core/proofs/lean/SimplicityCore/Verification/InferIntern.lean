@@ -257,25 +257,11 @@ theorem intern_preserves (h : HasTypes ys ms l) (kind a b : Std.U32) :
       b⟩) (bit := bit) (res := r) (zs := zs) (ns := ns) (m := m) (tr' := t) (root' := u) h
   have old : HasTypes ys ms l ∧ l.val ≤ l.val ∧ ys.length = ys.length := ⟨h, le_rfl, rfl⟩
   simp only [infer.intern, marker_eq, lift, bind_tc_ok, slice_len_ok] at run
-  split at run
-  · obtain ⟨⟨_, leaf⟩, _, run⟩ := bind_success run
-    simp only [Std.uncurry] at run
-    split at run
-    · cases run; exact old
-    split at run
-    · cases run; exact old
-    obtain ⟨e, _, run⟩ := bind_success run
-    split at run
-    · exact add 64#u32 run
-    split at run
-    · obtain ⟨_, _, run⟩ := bind_success run
-      obtain ⟨bit, _, run⟩ := bind_success run
-      exact add bit run
-    split at run
-    · obtain ⟨bit, _, run⟩ := bind_success run
-      exact add bit run
-    · cases run; exact old
-  · exact add 0#u32 run
+  repeat' first
+    | (cases run; exact old)
+    | exact add _ run
+    | split at run
+    | (obtain ⟨_, _, run⟩ := bind_success run; try simp only [Std.uncurry] at run)
 
 private theorem addRow_spec {τ : Fin l.val → Simplicity.Ty} (wf : WfTyArena ys ms l.val τ) (h : Index ys l.val tr root)
     (hq : q.Binary) (place : Place ys l.val tr root q k) (small : m.val ≤ 2^31)
@@ -289,25 +275,23 @@ private theorem addRow_spec {τ : Fin l.val → Simplicity.Ty} (wf : WfTyArena y
       exact ty_push_sum_refines _ _ _ _ wf _ _
     · rw [hq.resolve_left ‹_›]
       exact ty_push_prod_refines _ _ _ _ wf _ _
-  obtain ⟨res, y, v, len, he, hy, _, post⟩ := push; simp only [infer.add_row, marker_eq, lift, bind_tc_ok] at run
-  cases res with
-  | Err _ =>
-      split at run <;> rename_i hh <;> simp only [hh, ↓reduceIte] at he <;>
-        simp only [he, bind_tc_ok, Std.uncurry] at run <;> cases run
-  | Ok idx =>
-    obtain ⟨_, _, hl, hi, _, _, _, _, prev, tag, hw⟩ := post
-    have added : Added ys y l.val idx q := ⟨hi, by
-      obtain ⟨hlt, ht, ha, hb⟩ := tag hw.len_le_tys; rw [← hi, List.getElem?_eq_getElem (hlt.trans_le hw.len_le_tys)]
-      exact ⟨_, rfl, by rw [key, ht, ha, hb]⟩,
-      fun j hj => by
-        rw [List.getElem?_eq_getElem (hj.trans_le (wf.len_le_tys.trans hy.ge)), List.getElem?_eq_getElem (hj.trans_le wf.len_le_tys),
-            (prev j hj).1]⟩
-    have inst : install y v len tr root q idx (u32 k) = ok (.Ok id, zs, ns, m, tr', root') := by
-      split at run <;> rename_i hh <;> simp only [hh, ↓reduceIte] at he <;>
-        simp only [he, bind_tc_ok, Std.uncurry] at run <;> exact run
-    have hm := (install_types inst).2.2
-    have hs : l.val < 2^31 := by rw [hm, hl] at small; omega
-    obtain ⟨ez, _, _, hidx⟩ := install_preserves h added hq hs place inst; rwa [ez, hm, hl]
+  obtain ⟨res, y, v, len, he, hy, _, post⟩ := push
+  simp only [infer.add_row, marker_eq, lift, bind_tc_ok] at run
+  obtain ⟨idx, rfl, inst⟩ : ∃ idx, res = .Ok idx ∧
+      install y v len tr root q idx (u32 k) = ok (.Ok id, zs, ns, m, tr', root') := by
+    split at run <;> rename_i hh <;> simp only [hh, ↓reduceIte] at he <;>
+      simp only [he, bind_tc_ok, Std.uncurry] at run <;>
+      cases res with | Err _ => cases run | Ok idx => exact ⟨idx, rfl, run⟩
+  obtain ⟨_, _, hl, hi, _, _, _, _, prev, tag, hw⟩ := post
+  have added : Added ys y l.val idx q := ⟨hi, by
+    obtain ⟨hlt, ht, ha, hb⟩ := tag hw.len_le_tys; rw [← hi, List.getElem?_eq_getElem (hlt.trans_le hw.len_le_tys)]
+    exact ⟨_, rfl, by rw [key, ht, ha, hb]⟩,
+    fun j hj => by
+      rw [List.getElem?_eq_getElem (hj.trans_le (wf.len_le_tys.trans hy.ge)), List.getElem?_eq_getElem (hj.trans_le wf.len_le_tys),
+          (prev j hj).1]⟩
+  have hm := (install_types inst).2.2
+  have hs : l.val < 2^31 := by rw [hm, hl] at small; omega
+  obtain ⟨ez, _, _, hidx⟩ := install_preserves h added hq hs place inst; rwa [ez, hm, hl]
 
 private theorem intern_index {τ : Fin l.val → Simplicity.Ty} (wf : WfTyArena ys ms l.val τ) (h : Index ys l.val tr root)
     (hq : q.Binary) (small : m.val ≤ 2^31) (hold : l.val ≤ 2^31)
@@ -343,10 +327,8 @@ private theorem intern_index {τ : Fin l.val → Simplicity.Ty} (wf : WfTyArena 
   · rename_i he
     have hs := Key.left_split (y := key e) ht' he
     let j := (q.left ^^^ e.left).val.log2
-    have ha : core.num.U32.wrapping_add 32#u32 (u32 j) = ok (u32 (32+j)) := by
-      rw [u32_wrap_add]
-      congr 2
-      exact (BitVec.ofNat_add 32 j).symm
+    have ha : core.num.U32.wrapping_add 32#u32 (u32 j) = ok (u32 (32+j)) :=
+      (u32_wrap_add ..).trans (congrArg (fun x : BitVec 32 => ok (⟨x⟩ : Std.U32)) (BitVec.ofNat_add 32 j).symm)
     rw [log2_refines, bind_tc_ok, ha, bind_tc_ok] at run
     exact add _ (splitAt _ hs) run
   rename_i left

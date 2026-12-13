@@ -28,6 +28,13 @@ theorem cast_zero {x : Nat} (h : x < secpP) : (x : F) = 0 ↔ x = 0 := by
 theorem cast_sub (x y : Nat) (hy : y < secpP) : (feSub x y : F) = (x : F) - y := by
   rw [feSub, cast_norm, Nat.cast_sub (by omega), Nat.cast_add, ZMod.natCast_self, add_zero]
 
+@[local simp] private theorem cast_sub_mul (x y z : Nat) : (feSub x (feMul y z) : F) = (x : F) - (y : F) * z := by
+  rw [cast_sub x (feMul y z) (reduced_norm _), cast_mul]
+@[local simp] private theorem cast_sub_add (x y z : Nat) : (feSub x (feAdd y z) : F) = (x : F) - ((y : F) + z) := by
+  rw [cast_sub x (feAdd y z) (reduced_norm _), cast_add]
+private theorem feSub_eq_zero_iff {x y : Nat} (hy : y < secpP) : feSub x y = 0 ↔ (x : F) = y := by
+  rw [← cast_zero (x := feSub x y) (reduced_norm _), cast_sub x y hy, sub_eq_zero]
+
 theorem cast_inv (x : Nat) (hx : (x : F) ≠ 0) : (feInv x : F) = (x : F)⁻¹ := by
   have h := congrArg (Nat.cast : Nat → F) (feInv_mul_cancel x fun he => hx (by rw [← ZMod.natCast_mod x secpP, he, Nat.cast_zero]))
   rw [ZMod.natCast_mod, Nat.cast_mul, Nat.cast_one] at h; exact (inv_eq_of_mul_eq_one_right h).symm
@@ -44,12 +51,9 @@ theorem gejNegate_on_curve {a : Gej} (h : gejIsOnCurve a) : gejIsOnCurve (gejNeg
   simpa only [gej_iff, gejNegate, geNegate, cast_neg, neg_sq] using h
 
 theorem scaleX (p : Ge) (c : Nat) : ((scaleXY p c).1 : F) = (p.1 : F) * (c : F)^2 := by
-  simp only [scaleXY, beq_iff_eq]
-  split <;> simp [*]
-
+  simp only [scaleXY, beq_iff_eq]; split <;> simp [*]
 theorem scaleY (p : Ge) (c : Nat) : ((scaleXY p c).2 : F) = (p.2 : F) * (c : F)^3 := by
-  simp only [scaleXY, beq_iff_eq]
-  split <;> simp [*]
+  simp only [scaleXY, beq_iff_eq]; split <;> simp [*]
 
 theorem gejRescale_on_curve {a : Gej} (h : gejIsOnCurve a) (c : Nat) : gejIsOnCurve (gejRescale a c) := by
   rw [gej_iff] at h ⊢
@@ -59,8 +63,7 @@ theorem gejRescale_on_curve {a : Gej} (h : gejIsOnCurve a) (c : Nat) : gejIsOnCu
 theorem gejNormalize_on_curve {a : Gej} {p : Ge} (h : gejIsOnCurve a) (hz : a.2 < secpP) (he : gejNormalize a = some p) :
     geIsOnCurve p ∧ (p.1 : F)*(a.2 : F)^2 = a.1.1 ∧ (p.2 : F)*(a.2 : F)^3 = a.1.2 := by
   simp only [gejNormalize, gejIsInfinity, beq_iff_eq] at he
-  split at he
-  · contradiction
+  split at he; · contradiction
   rename_i hn
   have nz := (cast_zero hz).not.mpr hn
   obtain rfl := Option.some.inj he
@@ -182,8 +185,7 @@ private theorem halves : (↑((secpP+3)/2) : F) = 3/2 := by decide +kernel
 
 theorem gejDouble_on_curve {a : Gej} (h : gejIsOnCurve a) : gejIsOnCurve (gejDouble a) := by
   unfold gejDouble
-  split
-  · rfl
+  split; · rfl
   rw [gej_iff] at h ⊢; simp only [cast_add, cast_sqr, cast_neg, cast_mul, halves]
   have h2 : (2 : F) ≠ 0 := by decide +kernel
   field_simp; linear_combination 64 * (a.1.2 : F)^6 * h
@@ -209,9 +211,7 @@ theorem gejAdd_on_curve {a b : Gej} (ra : Reduced a.1) (rb : Reduced b.1)
   split; · exact ha
   split; · split <;> first | exact gejDouble_on_curve ha | rfl
   have hp := ra.scaleXY b.2; have hq := rb.scaleXY a.2
-  have sm (x y z : Nat) := cast_sub x (feMul y z) (reduced_norm _)
-  have sa (x y z : Nat) := cast_sub x (feAdd y z) (reduced_norm _)
-  rw [gej_iff]; simp only [sm, sa, cast_sub _ _ hp.1, cast_sub _ _ hq.2, cast_mul, cast_add, cast_sqr]
+  rw [gej_iff]; simp only [cast_sub_mul, cast_sub_add, cast_sub _ _ hp.1, cast_sub _ _ hq.2, cast_mul, cast_add, cast_sqr]
   rw [mul_comm (((scaleXY b.1 a.2).1 : F) - (scaleXY a.1 b.2).1) (b.2 : F), ← mul_assoc (a.2 : F)]
   exact chord _ _ _ _ _ s t
 
@@ -265,14 +265,10 @@ private theorem project_shared {a : Gej} {z : Nat} (ha : (a.2 : F) ≠ 0) (hz : 
 theorem gejAdd_correct {a b : Gej} (ra : Reduced a.1) (rb : Reduced b.1) (za : a.2 < secpP) (zb : b.2 < secpP) :
     project (gejAdd a b) = affineAdd (project a) (project b) := by
   simp only [gejAdd, addEx, gejIsInfinity, beq_iff_eq]
-  split
-  · rename_i h
-    simp [project, h, affineAdd]
+  split; · simp [project, ‹_›, affineAdd]
   rename_i ha
   split
-  · rename_i h
-    rw [show project b = none by simp [project, h]]
-    cases project a <;> rfl
+  · rw [show project b = none by simp [project, ‹_›]]; cases project a <;> rfl
   rename_i hb
   have hz := (cast_zero za).not.mpr ha
   have hw := (cast_zero zb).not.mpr hb
@@ -284,25 +280,21 @@ theorem gejAdd_correct {a b : Gej} (ra : Reduced a.1) (rb : Reduced b.1) (za : a
   generalize scaleXY b.1 a.2 = q at eb hq ⊢
   split
   · rename_i hx
-    have ex := (cast_zero (x := feSub q.1 p.1) (reduced_norm _)).mpr hx; rw [cast_sub _ _ hp.1, sub_eq_zero] at ex
+    have ex := (feSub_eq_zero_iff hp.1).mp hx
     split
     · rename_i hy
-      have ey := (cast_zero (x := feSub p.2 q.2) (reduced_norm _)).mpr hy; rw [cast_sub _ _ hq.2, sub_eq_zero] at ey
+      have ey := (feSub_eq_zero_iff hq.2).mp hy
       rw [ex, ← ey, ← ea] at eb
-      rw [eb]
-      exact gejDouble_correct za
+      rw [eb]; exact gejDouble_correct za
     · rename_i hy
-      have ey := (cast_zero (x := feSub p.2 q.2) (reduced_norm _)).not.mpr hy; rw [cast_sub _ _ hq.2] at ey
-      have hne := mt (div_left_inj' (pow_ne_zero 3 (mul_ne_zero hz hw))).mp (sub_ne_zero.mp ey)
+      have ey := (feSub_eq_zero_iff hq.2).not.mp hy
+      have hne := mt (div_left_inj' (pow_ne_zero 3 (mul_ne_zero hz hw))).mp ey
       rw [ea, eb, ex]
-      simp only [affineAdd, if_true, hne, false_and, if_false]
-      rfl
+      simp only [affineAdd, if_true, hne, false_and, if_false]; rfl
   · rename_i hne; rw [ea, eb]
-    have hh := (cast_zero (x := feSub q.1 p.1) (reduced_norm _)).not.mpr hne; rw [cast_sub _ _ hp.1] at hh
+    have hh := sub_ne_zero.mpr ((feSub_eq_zero_iff hp.1).not.mp hne)
     have hzw := mul_ne_zero hz hw
-    have sm (x y z : Nat) := cast_sub x (feMul y z) (reduced_norm _)
-    have sa (x y z : Nat) := cast_sub x (feAdd y z) (reduced_norm _)
-    simp only [project, sm, sa, cast_sub _ _ hp.1, cast_sub _ _ hq.2, cast_mul, cast_sqr, cast_add]
+    simp only [project, cast_sub_mul, cast_sub_add, cast_sub _ _ hp.1, cast_sub _ _ hq.2, cast_mul, cast_sqr, cast_add]
     rw [mul_comm ((q.1 : F)-p.1) (b.2 : F), ← mul_assoc (a.2 : F), if_neg (mul_ne_zero hzw hh)]
     have hne' : (p.1 : F)/((a.2 : F)*b.2)^2 ≠ (q.1 : F)/((a.2 : F)*b.2)^2 :=
       fun he => hh (sub_eq_zero.mpr ((div_left_inj' (pow_ne_zero _ hzw)).mp he).symm)

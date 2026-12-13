@@ -17,16 +17,11 @@ open simplicity_core
 
 export SimplicityCore.Verification.Common (u32_shr_ok)
 
-private theorem u32_shl_ok (x s : Std.U32) (hs : s.val < 32) :
-    (x <<< s) = ok ⟨x.bv.shiftLeft s.val⟩ :=
-  shl32 x s hs
-
 theorem wrapping_add_no_wrap {x y : Std.U32} (h : x.val + y.val ≤ U32.max) :
     ∃ z, core.num.U32.wrapping_add x y = ok z ∧ z.val = x.val + y.val := by
-  obtain ⟨z, hz, hbv⟩ := wrapping_add_bv x y; rw [u32_max_eq] at h
-  refine ⟨z, hz, ?_⟩
-  change z.bv.toNat = _
-  rw [hbv, BitVec.toNat_add]
+  rw [u32_max_eq] at h
+  refine ⟨⟨x.bv + y.bv⟩, rfl, ?_⟩
+  rw [UScalar.val, BitVec.toNat_add]
   exact Nat.mod_eq_of_lt (show x.val + y.val < 2 ^ 32 by omega)
 
 /-! ### 2. Shared MSB-first cell-array semantics (`bitAt`, `CellsMatch`) -/
@@ -256,8 +251,7 @@ private theorem hash256_eq_of_words {h₁ h₂ : Simplicity.Hash256}
     (hw : ∀ i (hi : i < 8),
       (hash256Words h₁)[i]'(by simp [hash256Words]; exact hi) =
       (hash256Words h₂)[i]'(by simp [hash256Words]; exact hi)) : h₁ = h₂ := by
-  cases h₁
-  cases h₂
+  cases h₁; cases h₂
   simp only [Simplicity.Hash256.mk.injEq]
   exact ⟨hw 0 (by decide), hw 1 (by decide), hw 2 (by decide), hw 3 (by decide),
     hw 4 (by decide), hw 5 (by decide), hw 6 (by decide), hw 7 (by decide)⟩
@@ -408,7 +402,7 @@ theorem read_be_refines (cells : Slice Std.U8) (pos n : Std.U32) (hn : n.val ≤
           · have hlt' : p.val < e.val := hlt
             obtain ⟨p1, hp1, hp1v⟩ := u32_succ_of_lt hlt
             simp only [hlt, ↓reduceIte, read_bit_refines, if_pos (by omega : p.val < 8 * cells.length),
-              u32_shl_ok a 1#u32 (by decide), lift, hp1, bind_tc_ok, WP.spec_ok]
+              shl32 a 1#u32 (by decide), lift, hp1, bind_tc_ok, WP.spec_ok]
             refine ⟨⟨by omega, by omega, fun j hj => ?_⟩, by omega⟩
             change ((a.bv <<< 1) ||| (UScalar.cast .U32 (if bitAt cells p.val then 1#u8 else 0#u8)).bv).getLsbD j = _
             rw [shl1_or_bit_getLsbD a.bv _ j hj]; cases j with
@@ -492,17 +486,10 @@ theorem write_u32_refines (cells : Slice Std.U8) (pos val : Std.U32) :
             obtain ⟨rfl, hl1, hb1, hp1⟩ := (if_pos (by omega)).mp hwbs
             obtain ⟨p1, hp, hpv⟩ := u32_succ_of_lt hlt
             simp only [hlt, ↓reduceIte, u32_shr_ok v 31#u32 (by decide), lift, hwb, uncurry,
-              u32_shl_ok v 1#u32 (by decide), hp, bind_tc_ok, WP.spec_ok]
+              shl32 v 1#u32 (by decide), hp, bind_tc_ok, WP.spec_ok]
             refine ⟨⟨by omega, by omega, hl1.trans hlen, ?_, ?_, fun q hq => by rw [hp1 q (by omega), hpr q (by omega)]⟩, by omega⟩
-            · refine BitVec.eq_of_getLsbD_eq fun j hj => ?_
-              change (v.bv <<< 1).getLsbD j = _
-              rw [hv, BitVec.getLsbD_shiftLeft, BitVec.getLsbD_shiftLeft, BitVec.getLsbD_shiftLeft]
-              by_cases h1 : j < 1
-              · simp [h1, show j < p1.val - pos.val by omega]
-              · by_cases h2 : j - 1 < p.val - pos.val
-                · simp [h1, h2, show j < p1.val - pos.val by omega]
-                · simp [hj, h1, h2, show j - 1 < 32 by omega, show ¬j < p1.val - pos.val by omega,
-                    show j - 1 - (p.val - pos.val) = j - (p1.val - pos.val) by omega]
+            · change v.bv <<< 1 = _
+              rw [hv, ← BitVec.shiftLeft_add, show p.val - pos.val + 1 = p1.val - pos.val by omega]
             · intro k hk; by_cases hkeq : k = p.val - pos.val
               · rw [show pos.val + k = p.val by omega, hb1, cast_u8_shr31_mod2, hv, BitVec.getLsbD_shiftLeft]
                 simp [show ¬31 < p.val - pos.val by omega, hkeq]
@@ -624,9 +611,7 @@ theorem write_u32s_8_refines (cells : Slice Std.U8) (pos : Std.U32) (words : Arr
           refine ⟨⟨by omega, by omega, hl1.trans hlen, fun m hm hmi k hk => ?_,
             fun q hq => by rw [hp1 q (by omega), hpr q (by omega)]⟩, by omega⟩
           by_cases hmeq : m = i.val
-          · subst m
-            rw [← hpeq]
-            exact hb1 k hk
+          · subst m; exact hpeq ▸ hb1 k hk
           · rw [hp1 _ (by omega)]; exact hwr m hm (by omega) k hk
         · have hieq : i.val = 8 := by change ¬i.val < 8 at hi; omega
           simp only [hi, ↓reduceIte, WP.spec_ok]

@@ -608,6 +608,20 @@ theorem RefinesState.with_stack_len {cells : Slice Std.U8}
    h.active_read, h.inactive_reads, h.active_write, h.inactive_writes, h.read_end_le,
    h.write_end_le, h.read_disjoint, h.write_disjoint, h.rw_disjoint⟩
 
+private theorem slice_set_cursor_bounds (fs : Slice bit_machine.Frame) (idx : Std.Usize) (c : Std.U32)
+    {k j : Nat} (hk : k < fs.length) (hidx : idx.val = k)
+    (hj : j < (fs.set idx { fs.val[k]'hk with cursor := c, _pad := 0#u32 }).length) :
+    let f' := (fs.set idx { fs.val[k]'hk with cursor := c, _pad := 0#u32 }).val[j]'hj
+    let f := fs.val[j]'(by rw [Slice.set_length] at hj; exact hj)
+    f'.start = f.start ∧ f'.«end» = f.«end» := by
+  dsimp only; rw [slice_set_get]
+  split <;> [subst_vars; skip] <;> exact ⟨rfl, rfl⟩
+
+private theorem framesDisjoint_of_bounds {a b a' b' : bit_machine.Frame}
+    (ha : a'.start = a.start ∧ a'.«end» = a.«end») (hb : b'.start = b.start ∧ b'.«end» = b.«end»)
+    (h : FramesDisjoint a b) : FramesDisjoint a' b' := by
+  simpa only [FramesDisjoint, ha.1, ha.2, hb.1, hb.2] using h
+
 theorem RefinesState.advance_write
     {cells cells' : Slice Std.U8} {rf wf : Slice bit_machine.Frame}
     {regs : bit_machine.Regs} {s : Simplicity.BitMachine.RunState}
@@ -679,21 +693,12 @@ theorem RefinesState.advance_write
           hdisj_p _ (h.write_disjoint j _ (by omega) (by omega) (by omega)) q h1
             (by have := (h.inactive_writes j hj).end_eq; omega)
       read_end_le := h.read_end_le
-      write_end_le := fun j hj => by
-        rw [slice_set_get]; split
-        · exact h.write_end_le (regs.write_len.val - 1) (by omega)
-        · exact h.write_end_le j hj
+      write_end_le := fun j hj => (slice_set_cursor_bounds wf idx c _ hidx _).2.symm ▸ h.write_end_le j hj
       read_disjoint := h.read_disjoint
-      write_disjoint := fun i j hi hj hne => by
-        rw [slice_set_get, slice_set_get]; split <;> split
-        · omega
-        · exact h.write_disjoint (regs.write_len.val - 1) j (by omega) hj (by omega)
-        · exact h.write_disjoint i (regs.write_len.val - 1) hi (by omega) (by omega)
-        · exact h.write_disjoint i j hi hj hne
-      rw_disjoint := fun i j hi hj => by
-        rw [slice_set_get]; split
-        · exact h.rw_disjoint i (regs.write_len.val - 1) hi (by omega)
-        · exact h.rw_disjoint i j hi hj }
+      write_disjoint := fun i j hi hj hne => framesDisjoint_of_bounds
+        (slice_set_cursor_bounds wf idx c _ hidx _) (slice_set_cursor_bounds wf idx c _ hidx _) (h.write_disjoint i j hi hj hne)
+      rw_disjoint := fun i j hi hj => framesDisjoint_of_bounds
+        ⟨rfl, rfl⟩ (slice_set_cursor_bounds wf idx c _ hidx _) (h.rw_disjoint i j hi hj) }
 
 theorem RefinesState.move_read_cursor
     {cells : Slice Std.U8} {rf wf : Slice bit_machine.Frame}
@@ -730,22 +735,13 @@ theorem RefinesState.move_read_cursor
           rfl, by rw [hrev]; exact hr_m.cells_match⟩
       inactive_reads := fun j hj => by rw [slice_set_get, if_neg (by omega)]; exact h.inactive_reads j hj
       active_write := h.active_write, inactive_writes := h.inactive_writes
-      read_end_le := fun j hj => by
-        rw [slice_set_get]; split
-        · exact h.read_end_le (regs.read_len.val - 1) (by omega)
-        · exact h.read_end_le j hj
+      read_end_le := fun j hj => (slice_set_cursor_bounds rf idx c _ hidx _).2.symm ▸ h.read_end_le j hj
       write_end_le := h.write_end_le
-      read_disjoint := fun i j hi hj hne => by
-        rw [slice_set_get, slice_set_get]; split <;> split
-        · omega
-        · exact h.read_disjoint (regs.read_len.val - 1) j (by omega) hj (by omega)
-        · exact h.read_disjoint i (regs.read_len.val - 1) hi (by omega) (by omega)
-        · exact h.read_disjoint i j hi hj hne
+      read_disjoint := fun i j hi hj hne => framesDisjoint_of_bounds
+        (slice_set_cursor_bounds rf idx c _ hidx _) (slice_set_cursor_bounds rf idx c _ hidx _) (h.read_disjoint i j hi hj hne)
       write_disjoint := h.write_disjoint
-      rw_disjoint := fun i j hi hj => by
-        rw [slice_set_get]; split
-        · exact h.rw_disjoint (regs.read_len.val - 1) j (by omega) hj
-        · exact h.rw_disjoint i j hi hj }
+      rw_disjoint := fun i j hi hj => framesDisjoint_of_bounds
+        (slice_set_cursor_bounds rf idx c _ hidx _) ⟨rfl, rfl⟩ (h.rw_disjoint i j hi hj) }
 
 /-! ### Internal machine helpers: exact specifications -/
 
@@ -780,31 +776,34 @@ theorem top_total (frames : Slice bit_machine.Frame) (len : Std.U32) :
   rw [top_spec]
   repeat (first | exact ⟨_, rfl⟩ | split)
 
+private theorem set_top_spec (frames : Slice bit_machine.Frame) (len : Std.U32) (f : bit_machine.Frame) :
+    ∃ res frames', bit_machine.set_top frames len f = ok (res, frames') ∧
+      (1 ≤ len.val → len.val ≤ frames.length →
+        ∃ idx : Std.Usize, idx.val = len.val - 1 ∧ res = .Ok () ∧ frames' = frames.set idx f) := by
+  unfold bit_machine.set_top
+  by_cases h0 : len = 0#u32
+  · exact ⟨.Err .FrameOrder, frames, by simp [h0], fun hpos _ => absurd hpos (by rw [h0]; decide)⟩
+  · have hpos : 1 ≤ len.val := Nat.pos_of_ne_zero fun h => h0 ((u32_eq_iff _ _).mpr h)
+    obtain ⟨i, hi, hiv⟩ := u32_sub_ok (x := len) (y := 1#u32) hpos
+    have hc : (UScalar.cast .Usize i).val = len.val - 1 := by rw [U32.cast_Usize_val_eq, hiv]; rfl
+    simp only [h0, ↓reduceIte, hi, lift, slice_len_ok, bind_tc_ok]
+    split
+    · rename_i hge
+      exact ⟨_, _, rfl, fun _ hle => absurd hge (slice_in_bounds.mpr (by omega))⟩
+    · rw [slice_update_ok frames _ f (slice_in_bounds.mp ‹_›), bind_tc_ok]
+      exact ⟨_, _, rfl, fun _ _ => ⟨_, hc, rfl, rfl⟩⟩
+
 theorem Internal.set_top_ok {frames : Slice bit_machine.Frame} {len : Std.U32}
     (f : bit_machine.Frame) (hpos : 1 ≤ len.val) (hle : len.val ≤ frames.length) :
     ∃ idx : Std.Usize, idx.val = len.val - 1 ∧
       bit_machine.set_top frames len f = ok (core.result.Result.Ok (), frames.set idx f) := by
-  unfold bit_machine.set_top
-  have hne : len ≠ 0#u32 := u32_ne_of_val_ne (by change len.val ≠ 0; omega)
-  obtain ⟨i, hi, hiv⟩ := u32_sub_ok (x := len) (y := 1#u32) (by change 1 ≤ len.val; omega)
-  have hc : (UScalar.cast .Usize i).val = len.val - 1 := by rw [U32.cast_Usize_val_eq, hiv]; rfl
-  have hng : ¬ (UScalar.cast .Usize i ≥ Slice.len frames) := slice_in_bounds.mpr (by omega)
-  refine ⟨UScalar.cast .Usize i, hc, ?_⟩
-  simp only [hne, ↓reduceIte, hi, lift, slice_len_ok, hng, bind_tc_ok,
-    slice_update_ok frames (UScalar.cast .Usize i) f (by omega)]
+  obtain ⟨_, _, hrun, hok⟩ := set_top_spec frames len f
+  obtain ⟨idx, hidx, rfl, rfl⟩ := hok hpos hle
+  exact ⟨idx, hidx, hrun⟩
 
 theorem Internal.set_top_total (frames : Slice bit_machine.Frame) (len : Std.U32) (f : bit_machine.Frame) :
-    ∃ res frames', bit_machine.set_top frames len f = ok (res, frames') := by
-  unfold bit_machine.set_top
-  by_cases h0 : len = 0#u32
-  · simp only [h0, ↓reduceIte]; exact ⟨_, _, rfl⟩
-  · have hpos : 1 ≤ len.val := Nat.pos_of_ne_zero fun h => h0 ((u32_eq_iff _ _).mpr h)
-    obtain ⟨i, hi, _⟩ := u32_sub_ok (x := len) (y := 1#u32) hpos
-    simp only [h0, ↓reduceIte, hi, lift, slice_len_ok, bind_tc_ok]
-    split
-    · exact ⟨_, _, rfl⟩
-    rw [slice_update_ok frames _ f (slice_in_bounds.mp ‹_›), bind_tc_ok]
-    exact ⟨_, _, rfl⟩
+    ∃ res frames', bit_machine.set_top frames len f = ok (res, frames') :=
+  let ⟨r, fs, h, _⟩ := set_top_spec frames len f; ⟨r, fs, h⟩
 
 theorem Internal.advance_spec (f : bit_machine.Frame) (n : Std.U32) :
     ∃ res, bit_machine.advance f n = ok res ∧

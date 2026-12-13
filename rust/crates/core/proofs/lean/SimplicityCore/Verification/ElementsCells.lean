@@ -77,13 +77,9 @@ theorem write_nonce_refines (ds : Data) (o : ElementsOutputView) (hw : Fits c w 
     Fills c w (write_output 429#u32 c w o) (nonce (output ds o).nonce) := by
   rcases o with ⟨a, v, n, s, e, r, p, q, f, i, k⟩; cases n with
   | None => exact write_none (B := confTy) hw
-  | Explicit x =>
+  | Explicit x | Blinded _ x =>
     simp only [write_output, output, nonce, confidential]
-    obtain ⟨d, z, ed, ez, hz, next⟩ := write_some (conf (confidential (.Explicit x))) hw
-    simp only [ed, uncurry, bind_tc_ok, ez]; exact next _ (write_conf_refines _ hz)
-  | Blinded b x =>
-    simp only [write_output, output, nonce, confidential]
-    obtain ⟨d, z, ed, ez, hz, next⟩ := write_some (conf (confidential (.Blinded b x))) hw
+    obtain ⟨d, z, ed, ez, hz, next⟩ := write_some (conf (confidential _)) hw
     simp only [ed, uncurry, bind_tc_ok, ez]; exact next _ (write_conf_refines _ hz)
 
 theorem write_fee_refines (ds : Data) (o : ElementsOutputView) (hw : Fits c w 1) :
@@ -134,10 +130,8 @@ private def payload (c : Cells) (w : Std.U32) (d : jets.elements.Datum) : Action
 
 private theorem offset (x : Std.U32) (n : Nat) (h : x.val + n ≤ U32.max) :
     ∃ p, core.num.U32.wrapping_add x (U32.ofNat n (by
-      rw [u32_max_eq] at h
-      exact (Nat.le_add_left n x.val).trans h)) = ok p ∧ p.val = x.val + n := by
-  apply wrapping_add_no_wrap
-  exact h
+      rw [u32_max_eq] at h; exact (Nat.le_add_left n x.val).trans h)) = ok p ∧ p.val = x.val + n :=
+  wrapping_add_no_wrap h
 
 private theorem payload_refines (d : jets.elements.Datum) (w p : Std.U32) (vp : p.val = w.val + 2) (hw : Fits c p 259) :
     Fills c p (payload c w d) (datumValue (instruction d)) := by
@@ -315,51 +309,62 @@ private theorem pegin (x : (opt (.word 8)).Sem) (hr : Fits c r 257) (hin : Cells
     obtain ⟨a, ea, ha⟩ := read_hash_refines (r := p) (by unfold Fits; omega) tail
     rw [tag]; exact ⟨_, _, _, rfl, ep, ea, congrArg some ha⟩
 
+private theorem with_ctx8 {A : Ty} {n : Nat} (x : ctx8Ty.Sem) (a : A.Sem) (bs : Simplicity.Ctx8.Bytes)
+    (k : jets.ctx8.Sha256Ctx8 → Std.U32 → Action)
+    (hr : Fits c r (830 + n)) (hin : CellsMatch c r.val (encode x ++ encode a))
+    (hk : ∀ ctx s p, Matches ctx s → Fits c p n → CellsMatch c p.val (encode a) →
+      JetResult c w (k ctx p) ((Simplicity.ctx8Add s bs).map Simplicity.ctx8Encode)) :
+    JetResult c w (do
+      let res ← jets.ctx8.read_ctx8 c r
+      match res with
+      | .Ok ctx => let p ← core.num.U32.wrapping_add r 830#u32; k ctx p
+      | .Err e => ok (.Err e, c)) (extend x bs) := by
+  unfold Fits at hr
+  have h := read_ctx8_refines x (by omega) hin.append_left
+  unfold extend
+  cases e : ctx8Decode x <;> rw [e] at h
+  · rw [h, bind_tc_ok]; rfl
+  obtain ⟨ctx, ec, hc⟩ := h
+  obtain ⟨p, ep, vp⟩ := offset r 830 (by omega)
+  have tail := hin.append_right; rw [encode_length, ctx8Ty_bitSize, ← vp] at tail
+  simp only [ec, ep, bind_tc_ok, Option.bind_some]
+  exact hk ctx _ p hc (by unfold Fits; omega) tail
+
 theorem point_context (x : ctx8Ty.Sem) (a : (opt (.word 8)).Sem) (t : (Ty.word 8).Sem)
     (v : (Ty.word 5).Sem) (hr : Fits c r 1375) (hw : Fits c w 830)
     (hin : CellsMatch c r.val (encode x ++ (encode a ++ (encode t ++ encode v)))) :
     JetResult c w (update_context 396#u32 c r w)
       (extend x (optBytes (readOptHash a) ++ outpointBytes (CoreJet.toHash256 t) (CoreJet.toU32 v))) := by
-  unfold Fits at hr
-  have h := read_ctx8_refines x (by omega) hin.append_left
-  unfold update_context extend
-  cases e : ctx8Decode x <;> rw [e] at h
-  · rw [h, bind_tc_ok]; rfl
-  obtain ⟨ctx, ec, hc⟩ := h
-  obtain ⟨p, ep, vp⟩ := offset r 830 (by omega)
+  unfold update_context
+  refine with_ctx8 (A := .prod (opt (.word 8)) (.prod (.word 8) (.word 5))) (n := 545) x (a, t, v) _ _ hr hin
+    fun ctx s p hc hp tail => ?_
+  unfold Fits at hp
   obtain ⟨q, eq, vq⟩ := offset p 257 (by omega)
   obtain ⟨u, eu, vu⟩ := offset p 513 (by omega)
-  have tail := hin.append_right; rw [encode_length, ctx8Ty_bitSize, ← vp] at tail
-  obtain ⟨b, s, d, eb, es, ed, hd⟩ := pegin a (by unfold Fits; omega) tail.append_left
+  obtain ⟨b, s', d, eb, es, ed, hd⟩ := pegin a (by unfold Fits; omega) tail.append_left
   have pt := tail.append_right; rw [encode_length, show (opt (.word 8)).bitSize = 257 from rfl, ← vq] at pt
   obtain ⟨t', et, ht⟩ := read_hash_refines (r := q) (by unfold Fits; omega) pt.append_left
   have num := pt.append_right; rw [encode_length, Ty.word_bitSize, show q.val + 2^8 = u.val by omega] at num
   obtain ⟨n, en, hn⟩ := read32 (r := u) (by unfold Fits; omega) num
   obtain ⟨z, ez, hz⟩ := WP.spec_imp_exists (append_opt_refines (start hc) ⟨b != 0#u8, d⟩)
   obtain ⟨k, ek, hk⟩ := WP.spec_imp_exists (append_outpoint_refines hz t' n); rw [← append_bytes, hd, ht, hn] at hk
-  simp only [ec, ep, eb, es, ed, eq, et, eu, en, ez, ek, bind_tc_ok, Option.bind_some]
+  simp only [eb, es, ed, eq, et, eu, en, ez, ek, bind_tc_ok]
   refine publish hc.valid ?_ hk hw
   cases readOptHash a <;> simp only [optBytes, outpointBytes, List.length_append, List.length_cons,
-      List.length_nil, Hash256.toBytes_length,
-      Hash256.wordToBytes] <;> decide
+      List.length_nil, Hash256.toBytes_length, Hash256.wordToBytes] <;> decide
 
 theorem value_context (x : ctx8Ty.Sem) (a : confTy.Sem) (v : amountTy.Sem)
     (hr : Fits c r 1346) (hw : Fits c w 830) (hin : CellsMatch c r.val (encode x ++ (encode a ++ encode v))) :
     JetResult c w (update_context 397#u32 c r w) (extend x (valueBytes (readConf a) (readAmount v))) := by
-  unfold Fits at hr
-  have h := read_ctx8_refines x (by omega) hin.append_left
-  unfold update_context extend
-  cases e : ctx8Decode x <;> rw [e] at h
-  · rw [h, bind_tc_ok]; rfl
-  obtain ⟨ctx, ec, hc⟩ := h
-  obtain ⟨p, ep, vp⟩ := offset r 830 (by omega)
+  unfold update_context
+  refine with_ctx8 (A := .prod confTy amountTy) (n := 516) x (a, v) _ _ hr hin fun ctx s p hc hp tail => ?_
+  unfold Fits at hp
   obtain ⟨q, eq, vq⟩ := offset p 258 (by omega)
-  have tail := hin.append_right; rw [encode_length, ctx8Ty_bitSize, ← vp] at tail
   obtain ⟨a', ea, ha⟩ := read_conf_refines a (by unfold Fits; omega) tail.append_left
   have rest := tail.append_right; rw [encode_length, show confTy.bitSize = 258 from rfl, ← vq] at rest
   obtain ⟨v', ev, hv⟩ := read_amount_refines v (r := q) (by unfold Fits; omega) rest
   obtain ⟨z, ez, hz⟩ := WP.spec_imp_exists (append_value_refines (start hc) a' v'); rw [ha, hv] at hz
-  simp only [ec, ep, ea, eq, ev, ez, bind_tc_ok, Option.bind_some]
+  simp only [ea, eq, ev, ez, bind_tc_ok]
   refine publish hc.valid ?_ hz hw
   cases readConf a <;> cases readAmount v <;> simp [valueBytes, amountBytes, confBytes, Hash256.toBytes_length,
       Simplicity.SHA256.u64ToBeBytes]
@@ -367,15 +372,10 @@ theorem value_context (x : ctx8Ty.Sem) (a : confTy.Sem) (v : amountTy.Sem)
 theorem nonce_context (x : ctx8Ty.Sem) (a : (opt confTy).Sem)
     (hr : Fits c r 1089) (hw : Fits c w 830) (hin : CellsMatch c r.val (encode x ++ encode a)) :
     JetResult c w (update_context 398#u32 c r w) (extend x (confBytes 2 (readNonce a))) := by
-  unfold Fits at hr
-  have h := read_ctx8_refines x (by omega) hin.append_left
-  unfold update_context extend
-  cases e : ctx8Decode x <;> rw [e] at h
-  · rw [h, bind_tc_ok]; rfl
-  obtain ⟨ctx, ec, hc⟩ := h
-  obtain ⟨p, ep, vp⟩ := offset r 830 (by omega)
-  have tail := hin.append_right; rw [encode_length, ctx8Ty_bitSize, ← vp] at tail
-  simp only [ec, ep, bind_tc_ok, read_bit_refines, if_pos (show p.val < 8 * c.length by omega), Option.bind_some]
+  unfold update_context
+  refine with_ctx8 (A := opt confTy) (n := 259) x a _ _ hr hin fun ctx s p hc hp tail => ?_
+  unfold Fits at hp
+  simp only [read_bit_refines, if_pos (show p.val < 8 * c.length by omega), bind_tc_ok]
   cases a with
   | inl _ =>
     have tag : bitAt c p.val = false := tail 0 (by rw [encode_length]; decide) false rfl
