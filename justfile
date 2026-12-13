@@ -102,13 +102,13 @@ verify-hygiene:
         run_audit audit_spec_isolation.lean SPEC "Spec modules missing from SimplicityCore.Spec (bypass isolation guard)" "$expected_spec"
     fi
 
-    # 2c. Replay compiled declarations externally with leanchecker to reject debug.skipKernelTC bypasses.
+    # 3. Replay compiled declarations externally with leanchecker to reject debug.skipKernelTC bypasses.
     if ! lake env leanchecker SimplicityCore; then
         echo "error: leanchecker rejected SimplicityCore" >&2
         status=1
     fi
 
-    # 3. Run the fast source lint while excluding *_Template.lean files that Aeneas may emit with external axioms.
+    # 4. Run the fast source lint while excluding *_Template.lean files that Aeneas may emit with external axioms.
     trusted=$(find SimplicityCore/Extraction SimplicityCore/Assumptions -name '*.lean' ! -name '*_Template.lean' | sort)
     if [ -n "$trusted" ] && LC_ALL=C awk -f "$scripts/lint_lean.awk" $trusted | grep -wE 'sorry|axiom|opaque|debug\.skipKernelTC'; then
         echo "error: Extraction/ or Assumptions/ contains sorry, axiom, opaque, or debug.skipKernelTC" >&2

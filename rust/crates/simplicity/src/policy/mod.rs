@@ -33,7 +33,7 @@ impl fmt::Debug for Error {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         f.write_str(match self {
             Self::InvalidSequence => "Sequence does not encode relative locktime\n",
-            Self::PublicKeyHash => "Public key hashes are not suppored\n",
+            Self::PublicKeyHash => "Public key hashes are not supported\n",
             Self::Sha256d => "Sha256d is not supported\n",
             Self::Ripemd160 => "Ripemd160 is not supported\n",
             Self::Multisig => "Multisig is not supported\n",
