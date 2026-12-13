@@ -1,8 +1,9 @@
-/- End-to-end replay, CMR preservation, and coverage soundness for pruned programs. -/
-import SimplicityCore.Verification.WireSharing
-import SimplicityCore.Verification.TrackedBitMachine
 import SimplicityCore.Verification.CodecDecode
 import SimplicityCore.Verification.Prune
+import SimplicityCore.Verification.TrackedBitMachine
+import SimplicityCore.Verification.WireSharing
+
+/-! End-to-end replay, CMR preservation, and coverage soundness for pruned programs. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -18,32 +19,7 @@ set_option maxRecDepth 4096
 
 open Sha256 BitMachine
 
-private theorem cleared (m : Bytes) : prune.fill m 0#u8 ⦃ fun out => ∀ i (hi : i < out.length), out.val[i] = 0#u8 ⦄ := by
-  rw [prune.fill, slice_len_ok, bind_tc_ok, prune.fill_loop]
-  apply loop.spec_decr_nat (measure := fun (_, n) => n.val)
-    (inv := fun (s, n) => n.val ≤ s.length ∧ ∀ i (hi : i < s.length), n.val ≤ i → s.val[i] = 0#u8)
-  · rintro ⟨s, n⟩ ⟨le, prev⟩
-    unfold prune.fill_loop.body
-    dsimp only
-    split
-    · rename_i hn
-      change 0 < n.val at hn
-      obtain ⟨k, hk, vk, _⟩ := WP.spec_imp_exists (UScalar.sub_bv_spec (x := n) (y := 1#usize) hn)
-      change k.val = n.val - 1 at vk
-      have lt : k.val < s.length := by omega
-      simp only [hk, bind_tc_ok, slice_len_ok, UScalar.lt_equiv, Slice.len_val, lt, ↓reduceIte, slice_update_ok s k _ lt, WP.spec_ok]
-      refine ⟨⟨by simpa only [Slice.set_length] using lt.le, fun i h l => ?_⟩, by omega⟩
-      simp only [Slice.set_val_eq]
-      by_cases e : k.val = i
-      · subst i
-        simp
-      · rw [List.getElem_set_ne e]
-        exact prev i (by rwa [Slice.set_length] at h) (by omega)
-    · rename_i hz
-      exact (WP.spec_ok _).mpr (fun i hi => prev i hi ((Nat.le_of_not_gt hz).trans (Nat.zero_le _)))
-  · refine ⟨by rw [Slice.len_val], fun i hi h => ?_⟩
-    rw [Slice.len_val] at h
-    exact (Nat.not_le_of_lt hi h).elim
+/-! ### Execution trace replay -/
 
 /-- The ordinary executor succeeds in the same environment as the trace.
 The trace starts from a cleared mask and accounts for the returned flags. -/
@@ -66,6 +42,36 @@ def machine : prune.Run → bit_machine.Environment
   | .Bitcoin btc => .Bitcoin btc
   | .Elements elm => .Elements elm
 
+private theorem cleared (m : Bytes) : prune.fill m 0#u8 ⦃ fun out => ∀ i (hi : i < out.length), out.val[i] = 0#u8 ⦄ := by
+  rw [prune.fill, slice_len_ok, bind_tc_ok, prune.fill_loop]
+  apply loop.spec_decr_nat (measure := fun (_, n) => n.val)
+    (inv := fun (s, n) => n.val ≤ s.length ∧ ∀ i (hi : i < s.length), n.val ≤ i → s.val[i] = 0#u8)
+
+  · rintro ⟨s, n⟩ ⟨le, prev⟩
+    unfold prune.fill_loop.body
+    dsimp only
+    split
+    · rename_i hn
+      change 0 < n.val at hn
+      obtain ⟨k, hk, vk, _⟩ := WP.spec_imp_exists (UScalar.sub_bv_spec (x := n) (y := 1#usize) hn)
+      change k.val = n.val - 1 at vk
+      have lt : k.val < s.length := by omega
+      simp only [hk, bind_tc_ok, slice_len_ok, UScalar.lt_equiv, Slice.len_val, lt, ↓reduceIte, slice_update_ok s k _ lt, WP.spec_ok]
+
+      refine ⟨⟨by simpa only [Slice.set_length] using lt.le, fun i h l => ?_⟩, by omega⟩
+      simp only [Slice.set_val_eq]
+      by_cases e : k.val = i
+      · subst i
+        simp
+      · rw [List.getElem_set_ne e]
+        exact prev i (by rwa [Slice.set_length] at h) (by omega)
+    · rename_i hz
+      exact (WP.spec_ok _).mpr (fun i hi => prev i hi ((Nat.le_of_not_gt hz).trans (Nat.zero_le _)))
+
+  · refine ⟨by rw [Slice.len_val], fun i hi h => ?_⟩
+    rw [Slice.len_val] at h
+    exact (Nat.not_le_of_lt hi h).elim
+
 theorem run_replays {env size idx ty ns roots buf program c₀ a₀ b₀ t₀ fuel m₀ f c a b t m}
     (run : prune.run env size idx ty ns roots buf program c₀ a₀ b₀ t₀ fuel m₀ = ok (.Ok f, c, a, b, t, m)) :
     ReplayFor (machine env) size idx ty ns roots buf program c a b t fuel m := by
@@ -73,14 +79,18 @@ theorem run_replays {env size idx ty ns roots buf program c₀ a₀ b₀ t₀ fu
   rw [prune.run, hm, bind_tc_ok] at run
   have he : bit_machine.run_tracked (machine env) ty size.types ns roots size.nodes idx buf program c₀ a₀ b₀ t₀ fuel mask =
       ok (.Ok f, c, a, b, t, m) := by cases env <;> exact run
+
   have cap : size.nodes.val ≤ mask.length := by
     by_contra h
     have bad : size.nodes > Slice.len mask := by rwa [gt_iff_lt, UScalar.lt_equiv, Slice.len_val, ← not_le]
     simp only [bit_machine.run_tracked, slice_len_ok, lift, bind_tc_ok, bad, ↓reduceIte] at he
     split_ifs at he <;> cases he
+
   obtain ⟨eq, tr⟩ := run_tracked_erases _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ cap he
   refine ⟨c₀, a₀, b₀, t₀, f, mask, ?_, zero, tr f rfl⟩
   cases env <;> exact eq
+
+/-! ### Strict decoding and canonical sharing -/
 
 def OriginalFor (p w : Bytes) (prof : codec.Profile) (net : Slice Digest) (cmr : Digest) : Prop :=
   ∃ wire hidden map n u wire₁ hidden₁ map₁ vs ws tr ys ms ns rs buf
@@ -165,6 +175,7 @@ private theorem build_checked {prof p w net wire n hidden vs ws tr m tys tmrs no
     obtain ⟨⟨⟨_, _⟩, _⟩, splitWorkspace, hb⟩ := bind_success hb
     obtain ⟨⟨res, _, _⟩, hs, hb⟩ := bind_success hb
     cases res <;> cases hb
+
     obtain ⟨ids, p, q, _⟩ := Radix.check_wire_sharing_refines hs (by simp)
     unfold CanonicalFor
     rw [wire_count ha]
@@ -175,6 +186,7 @@ theorem StrictFor.checked {p w prof net sz wire hidden map ys ns rs buf}
   obtain ⟨wire₀, hidden₀, vs, ws, tr, m, tys, tmrs, nodes, roots, pad, vs₁, ws₁, tr₁, ms₁, run⟩ := h
   cases prof <;> simp only [prune.strict, infer.decode_and_build_arena, infer.assemble_bitcoin_program_into,
     infer.assemble_elements_program_into, lift, bind_tc_ok] at run
+
   all_goals
     obtain ⟨⟨res, _, _, _⟩, hd, run⟩ := bind_success run
     cases res with
@@ -183,6 +195,7 @@ theorem StrictFor.checked {p w prof net sz wire hidden map ys ns rs buf}
       obtain ⟨n, u⟩ := pair
       obtain ⟨⟨_, _, _, _, _, _, _, _, _, _⟩, hb, run⟩ := bind_success run
       cases run
+
       apply build_checked hb
       first
       | exact (decode_profile_sound hd).1
@@ -198,6 +211,8 @@ theorem StrictFor.checked {p w prof net sz wire hidden map ys ns rs buf}
 
 theorem Strict.checked {p w lz net sz wire hidden map ys ns rs buf} (h : Strict p w lz net sz wire hidden map ys ns rs buf) :
     Canonical sz wire hidden map rs := StrictFor.checked (prof := .Core lz) h
+
+/-! ### End-to-end pruning soundness -/
 
 /-- The single replay contract for the three public pruning entry points. -/
 def Sound (prof : codec.Profile) (env : bit_machine.Environment) (net : Slice Digest)

@@ -1,7 +1,8 @@
-/- A nonempty program that crosses every interface, starting at byte 0x20. -/
 import SimplicityCore.Verification.BitMachine
 import SimplicityCore.Verification.CodecDecode
 import SimplicityCore.Verification.Infer
+
+/-! A nonempty program that crosses every interface, starting at byte 0x20. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -18,6 +19,8 @@ namespace SimplicityCore.Verification.Infer.Identity
 
 set_option maxHeartbeats 4000000
 set_option maxRecDepth 4096
+
+/-! ### Program fixture and bit-stream helpers -/
 
 def one {α : Type} (a : α) : Slice α := ⟨[a], usize_small_le_max (n := 1) (by decide)⟩
 def empty {α : Type} : Slice α := ⟨[], Nat.zero_le _⟩
@@ -63,6 +66,7 @@ private theorem close (d : Bytes) (p k : Nat) (hp : p ≤ 6) (hk : k ≤ 2) (hd 
     exact (BitVec.ofNat_add p 8).symm
   have hpad : (⟨(0#u32).bv - (UScalar.cast .U32 (u64 p)).bv⟩ : Std.U32) &&& 7#u32 = u32 k := by
     rcases (show p = 0 ∧ k = 0 ∨ p = 6 ∧ k = 2 by omega) with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> rfl
+
   unfold reader at hr ⊢
   simp only [codec.BitReader.close, slice_len_ok, bind_tc_ok, hf, show (core.num.U64.MAX - 8#u64) = ok (u64 (2^64-9)) from rfl,
     hle, hadd, hx, Bool.false_eq_true, ↓reduceIte, lift, u32_wrap_sub, hpad, hr, Std.uncurry, show u32 0 = 0#u32 from rfl]
@@ -93,6 +97,8 @@ private theorem iden_live : iden.tag ≠ codec.HIDDEN := by
   unfold iden codec.HIDDEN
   decide
 
+/-! ### Wire decoding witness -/
+
 private theorem iden_tag : codec.read_tag (reader 1) program = ok (8#u32, reader 6) := by
   have ha : codec.BitReader.bits (reader 1) program 2#u32 = ok (1#u32, reader 3) :=
     bits_field (n := 2) (v := 1) (by decide) (by decide) (read_pair (by constructor <;> decide) rfl rfl)
@@ -103,6 +109,7 @@ private theorem iden_tag : codec.read_tag (reader 1) program = ok (8#u32, reader
       ⟨by constructor <;> decide, fun j hj => by
         obtain rfl := Nat.lt_one_iff.mp hj
         rfl⟩
+
   simp only [codec.read_tag, ha, bind_tc_ok, Std.uncurry, global_simps, show (1#u32 <<< 3#u32) = ok 8#u32 from rfl,
     if_pos (show 8#u32 < 16#u32 by decide), hb, show (0#u32 <<< 1#u32) = ok 0#u32 from rfl,
     lift, show 8#u32 ||| 0#u32 = 8#u32 from rfl, if_pos (show 8#u32 < 12#u32 by decide), hc]
@@ -126,6 +133,7 @@ private theorem canon : codec.canonical (one iden) 1#u32 scratch = ok (.Ok (), s
       bind_tc_ok, lift, slice_len_ok, scratch, at_zero, ↓reduceIte, here _ _ cast_zero, show (0#u32 >>> 2#u32) = ok 0#u32 from rfl,
       global_simps, iden]
     rfl
+
   simp only [codec.canonical,
       if_neg (show (1#u32) ≠ 0#u32 by decide), if_neg one_within_limit,
     lift, slice_len_ok, bind_tc_ok, scratch, one_ok, one_nonempty, Bool.false_eq_true, ↓reduceIte,
@@ -149,6 +157,7 @@ private theorem decode :
     decode_natural_refines (v := 1) (by decide) (by decide) ⟨by constructor <;> decide, fun j hj => by
         obtain rfl := Nat.lt_one_iff.mp hj
         rfl⟩
+
   have hread : codec.decode_profile_loop program .Expression (.Core false) (one iden) empty (reader 1) 1#u32 1#u32 0#u32 =
       ok (one iden, empty, reader 6, 0#u32) := by
     rw [codec.decode_profile_loop, loop.eq_1]
@@ -157,8 +166,10 @@ private theorem decode :
       bind_tc_ok, lift, slice_len_ok, at_zero, ↓reduceIte, iden_record, edges, Std.uncurry, update _ _ _ cast_zero]
     rw [loop.eq_1]
     rfl
+
   have hclose := close program 6 2 (by decide) (by decide) rfl
     (read_pair (by constructor <;> decide) rfl rfl)
+
   simp only [codec.decode_wire_dag, codec.decode_profile, show codec.BitReader.new 0#u64 = ok (reader 0) from rfl,
     hcount, Std.uncurry, bind_tc_ok, if_neg (show (1#u32) ≠ 0#u32 by decide),
     if_neg one_within_limit,
@@ -166,6 +177,8 @@ private theorem decode :
     reserve_ok (d := program) (p := 1) (w := 2#u32) (by constructor <;> decide),
     lift, slice_len_ok, one_ok, show ¬ UScalar.cast .Usize 1#u32 > Slice.len scratch from one_ok _,
     ↓reduceIte, hread, show (reader 6).error = .None from rfl, canon, hclose]
+
+/-! ### Type inference witness -/
 
 private abbrev Vars := Slice infer.Var
 private def setVar (v : Vars) (i : Std.U32) (x : infer.Var) := v.set (UScalar.cast .Usize i) x
@@ -212,8 +225,10 @@ private theorem constrain {v : Vars} (hv : v.length = 147) :
   have hj := slot_lt (i := 142#u32) hv1
   have hg := get_set freeVar hi
   have hf : infer.find v1 141#u32 = ok (141#u32, v1) := find_self hg rfl 31 (by decide)
+
   refine ⟨setVar v1 142#u32 aliasVar, ?_,
     by simp [hv1], get_other aliasVar (slot_lt hv1) (by decide) hg, get_set _ hj⟩
+
   simp only [infer.constrain, iden, source_id, target_id, bind_tc_ok, u32_wrap_add,
     show infer.init v 141#u32 infer.FREE 0#u32 0#u32 = ok v1 from set_ok _ hi,
     show infer.alias v1 142#u32 141#u32 = ok (setVar v1 142#u32 aliasVar) by
@@ -234,10 +249,12 @@ private theorem freeze_one {v v1 v2 : Vars} {start old : Std.U32} {orig : infer.
     UScalar.eq_of_val_eq (by
       rw [UScalar.cast_val_eq, Slice.len_val, hlen]
       rfl)
+
   simp only [infer.freeze, one_nonempty, Bool.false_eq_true, ↓reduceIte, hfind, Std.uncurry,
     update _ _ _ (show (0#usize).val = 0 from rfl),
     bind_tc_ok, lift, slice_len_ok, hcast, show core.num.U32.wrapping_mul 147#u32 3#u32 = ok 441#u32 from rfl,
     show core.num.U32.wrapping_add 441#u32 1#u32 = ok 442#u32 from rfl]
+
   rw [infer.freeze_loop, loop.eq_1]
   simp only [infer.freeze_loop.body.eq_def _ _ _ _ _ _ _ _ 1#u32 442#u32, if_pos (show 442#u32 > 0#u32 by decide),
     show (442#u32 - 1#u32) = ok 441#u32 from rfl, show core.num.U32.wrapping_sub 1#u32 1#u32 = ok 0#u32 from rfl,
@@ -257,6 +274,7 @@ private theorem freeze_both {v : Vars} (hv : v.length = 147) (hf : infer.get v 1
   have hg : infer.GRAY = ok 4294967294#u32 := by
     unfold infer.GRAY
     rfl
+
   have visit1 : infer.visit v ys ms len empty root 141#u32 = ok (.Ok infer.WHITE, v1, ys, ms, len, empty, root) := by
     rw [infer.visit, hf, bind_tc_ok, hg, bind_tc_ok,
       if_neg (show ¬ freeVar.mark < 4294967294#u32 by
@@ -270,10 +288,12 @@ private theorem freeze_both {v : Vars} (hv : v.length = 147) (hf : infer.get v 1
   change infer.freeze v scratch ys ms len empty root 141#u32 =
     ok (.Ok (), setVar v1 141#u32 frozen, one 141#u32, ys, ms, len, empty, root) at f1
   rw [refreeze] at f1
+
   have ga : infer.get v1 142#u32 = ok aliasVar := get_other _ (slot_lt hv) (by decide) ha
   have set2 : infer.set v1 142#u32 aliasVar = ok v2 := set_ok _ (slot_lt hv1)
   have g2 := get_other aliasVar (j := 142#u32) (slot_lt hv1) (by decide) g1
   have ga2 : infer.get v2 142#u32 = ok aliasVar := get_set aliasVar (slot_lt hv1)
+
   have find2 : infer.find v1 142#u32 = ok (141#u32, v2) := by
     rw [infer.find, infer.find_loop, loop.eq_1]
     simp only [infer.find_loop.body.eq_def _ 142#u32 32#u32,
@@ -285,12 +305,14 @@ private theorem freeze_both {v : Vars} (hv : v.length = 147) (hf : infer.get v 1
     rw [infer.visit, g2, bind_tc_ok, hg]
     rfl
   have f2 := freeze_one (old := 141#u32) find2 hv2 hv2 visit2 g2 ga2 (by decide)
+
   refine ⟨_, ?_, get_other _ (slot_lt hv2) (by decide) g2, get_set _ (slot_lt hv2)⟩
   rw [infer.infer_types_for_loop1, loop.eq_1]
   simp only [infer.infer_types_for_loop1.body.eq_def 2#u32 _ _ _ _ _ _ _ 2#u32, if_pos (show 2#u32 > 0#u32 by decide),
     show (2#u32 - 1#u32) = ok 1#u32 from rfl, show core.num.U32.wrapping_sub 2#u32 2#u32 = ok 0#u32 from rfl,
     show (0#u32 >>> 1#u32) = ok 0#u32 from rfl, source_id, bind_tc_ok, lift,
     show core.num.U32.wrapping_add 141#u32 (0#u32 &&& 1#u32) = ok 141#u32 from rfl, f1, Std.uncurry]
+
   rw [loop.eq_1]
   simp only [infer.infer_types_for_loop1.body.eq_def 2#u32 _ _ _ _ _ _ _ 1#u32, if_pos (show 1#u32 > 0#u32 by decide),
     show (1#u32 - 1#u32) = ok 0#u32 from rfl, show core.num.U32.wrapping_sub 2#u32 1#u32 = ok 1#u32 from rfl,
@@ -322,6 +344,7 @@ private theorem solve :
       bind_tc_ok, lift, slice_len_ok, at_zero, ↓reduceIte, here _ _ cast_zero, edges, hc, Std.uncurry]
     rw [loop.eq_1]
     rfl
+
   obtain ⟨res, ys, ms, len, he, _, _, h⟩ := ty_push_unit_refines tys tmrs 0#usize _ (WfTyArena.empty _ _)
   cases res with
   | Err _ => exact (h.2.1 ⟨Nat.zero_lt_one, Nat.zero_lt_one, Nat.zero_le _⟩).elim
@@ -330,6 +353,7 @@ private theorem solve :
     have hw' : WfTyArena ys ms len.val (fun _ => .unit) := by simpa [extendDenote] using hw
     obtain ⟨root, hr, _⟩ := WP.spec_imp_exists LEAF_total
     obtain ⟨v2, hf2, hg1, hg2⟩ := freeze_both (ys := ys) (ms := ms) (len := len) (root := root) hv1 hf ha
+
     refine ⟨v2, ys, ms, len, ?_, hlen, hw', hg1, hg2⟩
     have hsrc : infer.src 1#u32 = ok 147#u32 := by
       unfold infer.src infer.PREDEFINED
@@ -337,10 +361,13 @@ private theorem solve :
     have hle : ¬ UScalar.cast .Usize 147#u32 > Slice.len vars := by
       rw [gt_iff_lt, UScalar.lt_equiv, Slice.len_val, U32.cast_Usize_val_eq]
       exact Nat.lt_irrefl 147
+
     simp only [infer.infer_types_for,
         if_neg (show (1#u32) ≠ 0#u32 by decide), if_neg one_within_limit,
       hsrc, lift, bind_tc_ok, slice_len_ok, hle, one_ok, ↓reduceIte, canon, Std.uncurry, hseed, hloop, he, hr,
       show core.num.U32.wrapping_mul 1#u32 2#u32 = ok 2#u32 from rfl, hf2]
+
+/-! ### Arena assembly and execution witness -/
 
 def run :=
   infer.decode_and_build_arena program empty .Expression false empty (one iden) empty vars scratch empty scratch
@@ -355,9 +382,11 @@ private theorem build :
   obtain ⟨vs, ys, ms, len, hsolve, hlen, hw, hg, hg'⟩ := solve
   obtain ⟨res, ns, rs, u, hpush, h⟩ :=
     node_push_iden_refines len 0#usize (WfNodeArena.empty CoreJet.jetRoot coreJetId hw nodes roots) 0#u32
+
   cases res with
   | Err _ =>
     exact (h.1 ⟨Nat.zero_lt_one.trans_eq hlen.symm, Nat.zero_lt_one, Nat.zero_lt_one, Nat.zero_le _⟩).elim
+
   | Ok idx =>
     obtain ⟨_, hu, si, ti, terms, _, ⟨h0, hnd⟩, _, _, _, _, hd, wf⟩ := h
     have hu' : u.val = 1 := hu
@@ -367,6 +396,7 @@ private theorem build :
         omega)]
       exact eq_of_heq hd
     let m := one idx
+
     refine ⟨⟨1#u32, len, u, 0#u32⟩, vs, m, ys, ms, ns, rs, ?_, hlen, hu', si, ti, wf, ?_⟩
     · have hlive : infer.live scratch 0#u32 = ok 0#u32 := by
         simp only [infer.live, lift, slice_len_ok, bind_tc_ok, scratch,
@@ -376,6 +406,7 @@ private theorem build :
           ok (.Ok idx, reader 0, writer 0, empty, one 141#u32, ns, rs, u) := by
             simp only [infer.append, iden, hlive, bind_tc_ok, hpush, Std.uncurry]
             rfl
+
       have hloop : infer.assemble_loop1 (one iden) 1#u32 empty program empty empty vs
         (one 141#u32) scratch ys ms nodes roots empty len 0#usize (reader 0) (writer 0) 1#u32 =
           ok (one 141#u32, m, ns, rs, empty, u, reader 0, writer 0, .Ok ()) := by
@@ -390,12 +421,14 @@ private theorem build :
           show Slice.update scratch (UScalar.cast .Usize 0#u32) idx = ok m from update _ _ _ cast_zero]
         rw [loop.eq_1]
         rfl
+
       have hclose := close empty 0 0 (by decide) (by decide) rfl ⟨by constructor <;> decide, fun _ hj => (Nat.not_lt_zero _ hj).elim⟩
       have hcore : core.slice.Slice.is_empty (empty : Slice Digest) = ok true := by
         simp only [core.slice.Slice.is_empty, slice_len_ok, bind_tc_ok]
         rw [decide_eq_true (UScalar.eq_of_val_eq (by
           rw [Slice.len_val]
           rfl))]
+
       simp only [run, infer.decode_and_build_arena, infer.decode_for_assembly, Bool.false_eq_true, ↓reduceIte, hcore, bind_tc_ok,
         decode, Std.uncurry, infer.infer_and_build_arena, infer.assemble, infer.valid_catalog, slice_len_ok,
         show Slice.len (empty : Slice Digest) = 0#usize from UScalar.eq_of_val_eq (by
@@ -405,6 +438,7 @@ private theorem build :
         if_neg (show (0#usize) ≠ 428#usize by decide), hsolve, show codec.BitReader.new 0#u64 = ok (reader 0) from rfl,
         show codec.BitWriter.new 0#u64 = ok (writer 0) from rfl, hloop, hclose, lift]
       rfl
+
     · have hop (i : Fin u.val) (hi : i.val < ns.length) : (ns.val[i.val]'hi).op = node.OP_IDEN := by
         simp only [show i.val = (0#usize).val by
           change i.val = 0
@@ -440,9 +474,11 @@ theorem decode_infer_bounds_exec_nonvacuous :
     href⟩ := compute_bounds_into_ok_of_fit hw coreJetCosts_wf bounds hcap (fun _ => ⟨by decide, by decide, by
       rw [u32_max_eq]
       decide⟩)
+
   have hroot : (0#u32).val < sizes.nodes.val := Nat.zero_lt_one.trans_eq hn.symm
   have hb : (0#u32).val < bs.length := hroot.trans_le (hcap.trans hbs.ge)
   have hbound : BoundsRefines CoreJet.jetCost (.iden : Term CoreJet .unit .unit) (bs.val[(0#u32).val]'hb) := href ⟨_, hroot⟩
+
   obtain ⟨res, htc, hc⟩ := total_cells_refines hw ⟨_, hroot⟩ hbound
   cases res with
   | Err _ => exact absurd hc.2 (by decide)
@@ -457,6 +493,7 @@ theorem decode_infer_bounds_exec_nonvacuous :
       have hcost : (bs.val[(0#u32).val]'hb).cost.val = 100 := hbound.cost.trans (by
         rw [u32_max_eq]
         decide)
+
       obtain ⟨res, cells, rf, wf, cs, hexec, heval⟩ :=
         exec_into_with_computed_bounds_of_cost CoreJetCompatible.coreJet hw hp 0#u32 hroot
           (Array.to_slice jets.catalog.CORE_JET_COSTS) coreJetCosts_wf
@@ -477,6 +514,7 @@ theorem decode_infer_bounds_exec_nonvacuous :
           (by
             rw [hcost]
             decide)
+
       simp only [Simplicity.eval] at heval
       obtain ⟨frame, rfl, h1, h2, h3, _⟩ := heval
       exact ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, hbuild, hn, hw.wf_ty, fun _ _ _ => Fin.ext (by omega), hcomp, hexec, h1, h2, h3⟩

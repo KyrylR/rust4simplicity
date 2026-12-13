@@ -21,6 +21,18 @@ abbrev Action := RustM (core.result.Result Unit jets.JetError × Cells)
 abbrev Fits (c : Cells) (p : Std.U32) (n : Nat) := p.val + n ≤ min (8 * c.length) U32.max
 abbrev Fills {A : Ty} (c : Cells) (w : Std.U32) (act : Action) (x : A.Sem) := Writes c w act A.bitSize (encode x)
 
+def withWord (c : Cells) (r n : Std.U32) (k : Std.U64 → Action) : Action := do
+  let res ← jets.word.read_uint c r n
+  match res with
+  | .Ok a => k a
+  | .Err e => ok (.Err e, c)
+
+def writeTap (c : Cells) (w : Std.U32) (a : RustM (core.result.Result Hash jets.JetError)) : Action := do
+  let res ← a
+  match res with
+  | .Ok z => jets.tx.write_hash c w z
+  | .Err e => ok (.Err e, c)
+
 variable {c : Cells} {r w : Std.U32}
 
 theorem read_hash_refines {x : (Ty.word 8).Sem} (hr : Fits c r 256) (hin : CellsMatch c r.val (encode x)) :
@@ -72,6 +84,7 @@ theorem write_some {B : Ty} (b : B.Sem) (hw : Fits c w (1 + B.bitSize)) :
   obtain ⟨d, he, hl, hb, hp⟩ := write_bit_of_bool (w := w) (cells := c) true (by omega)
   obtain ⟨p, ep, vp⟩ := cell_offset w 1 (by omega)
   refine ⟨d, p, he, ep, by omega, ?_⟩
+
   rintro act ⟨e, ee, le, be, pe⟩
   refine ⟨e, ee, le.trans hl, ?_, ?_⟩
   · simp only [encode, Ty.padR, Ty.bitSize, Nat.zero_max, Nat.sub_self, List.replicate_zero, List.cons_append, List.nil_append]
@@ -80,6 +93,7 @@ theorem write_some {B : Ty} (b : B.Sem) (hw : Fits c w (1 + B.bitSize)) :
     intro i hi
     simp at hi
     exact pe _ (by omega)
+
   · intro i hi
     simp only [Ty.bitSize] at hi
     rw [pe _ (by omega), hp _ (by omega)]
@@ -135,11 +149,13 @@ theorem publish {s : Ctx8State} {ctx : Sha256Ctx8} (hs : s.Valid) {xs : Ctx8.Byt
     omega
   have count := h.count.trans (Nat.mod_eq_of_lt bound)
   have limit : (1#u64 <<< 61#i32) = ok 2305843009213693952#u64 := rfl
+
   simp only [publish_ctx8, limit, bind_tc_ok, ge_iff_le, UScalar.le_equiv, count,
     show (2305843009213693952#u64).val = 2^61 from rfl, ctx8Add, ← len]
   by_cases big : 2^61 ≤ (ctx8AppendBytes s xs).bytes
   · rw [if_pos big, if_neg (not_lt.mpr big)]
     rfl
+
   · rw [if_neg big, if_pos (Nat.lt_of_not_ge big)]
     exact write_ctx8_refines (ctx := ctx) (s := _) ⟨⟨h.off, Nat.lt_of_not_ge big⟩, h.hash, count, h.block⟩ hw
 
@@ -149,6 +165,7 @@ theorem read32 {v : (Ty.word 5).Sem} (hr : Fits c r 32) (bits : CellsMatch c r.v
   rw [if_pos hr] at hv
   obtain ⟨n, rfl, hn⟩ := hv
   refine ⟨n, ev, BitVec.eq_of_getLsbD_eq fun k hk => ?_⟩
+
   have m := (cellsMatch_word_iff c r.val 5 (CoreJet.toU32 v)).mp (by rwa [CoreJet.toU32, (Ty.wordEquiv _).left_inv])
   change k < 32 at hk
   have g := (hn (31 - k) (by omega)).trans (m (31 - k) (by omega))
@@ -174,6 +191,7 @@ theorem with_ctx8 {A : Ty} {n : Nat} (x : ctx8Ty.Sem) (a : A.Sem) (bs : Simplici
   cases e : ctx8Decode x <;> rw [e] at h
   · rw [h, bind_tc_ok]
     rfl
+
   obtain ⟨ctx, ec, hc⟩ := h
   obtain ⟨p, ep, vp⟩ := cell_offset r 830 (by omega)
   have tail := hin.append_right
@@ -188,10 +206,12 @@ theorem outpoint_hash_refines (x : ctx8Ty.Sem) (a : (Ty.word 8).Sem) (v : (Ty.wo
   refine with_ctx8 (A := outpointTy) (n := 288) x (a, v) _ _ hr hin fun ctx s p hc vp hp tail => ?_
   unfold Fits at hp
   obtain ⟨q, eq, vq⟩ := cell_offset r 1086 (by omega)
+
   obtain ⟨d, ed, hd⟩ := read_hash_refines (r := p) (by omega) tail.append_left
   have bits := tail.append_right
   rw [encode_length, Ty.word_bitSize, show p.val + 2^8 = q.val by omega] at bits
   obtain ⟨n, ev, vn⟩ := read32 (r := q) (by omega) bits
+
   obtain ⟨z, ez, hz⟩ := WP.spec_imp_exists (append_outpoint_refines (start hc) d n)
   rw [hd, vn] at hz
   simp only [ed, eq, ev, ez, bind_tc_ok]
@@ -206,6 +226,7 @@ theorem annex_hash_refines (x : ctx8Ty.Sem) (a : (opt (.word 8)).Sem) (hr : Fits
   refine with_ctx8 (A := opt (.word 8)) (n := 257) x a _ _ hr hin fun ctx s p hc vp hp tail => ?_
   unfold Fits at hp
   simp only [bind_tc_ok, read_bit_refines, if_pos (show p.val < 8 * c.length by omega)]
+
   cases a with
   | inl _ =>
     have tag : bitAt c p.val = false := tail 0 (by
@@ -214,6 +235,7 @@ theorem annex_hash_refines (x : ctx8Ty.Sem) (a : (opt (.word 8)).Sem) (hr : Fits
     obtain ⟨z, ez, hz⟩ := WP.spec_imp_exists (append_opt_refines (start hc) ⟨false, Array.repeat 32#usize 0#u8⟩)
     simp only [tag, Bool.false_eq_true, ↓reduceIte, show (0#u8 != 0#u8) = false by decide, ez, bind_tc_ok]
     exact publish hc.valid (show 1 ≤ 69 by decide) hz hw
+
   | inr a =>
     change CellsMatch c p.val ([some true] ++ encode a) at tail
     have tag : bitAt c p.val = true := tail 0 (by simp) true rfl
@@ -221,6 +243,7 @@ theorem annex_hash_refines (x : ctx8Ty.Sem) (a : (opt (.word 8)).Sem) (hr : Fits
     have bits := tail.append_right
     rw [show p.val + [some true].length = q.val from show p.val + 1 = q.val by omega] at bits
     obtain ⟨d, ed, hd⟩ := read_hash_refines (r := q) (by omega) bits
+
     obtain ⟨z, ez, hz⟩ := WP.spec_imp_exists (append_opt_refines (start hc) ⟨true, d⟩)
     simp only [tag, ↓reduceIte, show (1#u8 != 0#u8) = true by decide, eq, ed, ez, bind_tc_ok, readOptHash, ← hd]
     exact publish hc.valid (show 33 ≤ 69 by decide) hz hw
@@ -280,21 +303,9 @@ theorem hashed {x : Simplicity.Hash256} {a : RustM Hash} (h : a ⦃ fun z => byt
   rw [ez, bind_tc_ok, ← hz]
   exact write_hash_refines _ hw
 
-def withWord (c : Cells) (r n : Std.U32) (k : Std.U64 → Action) : Action := do
-  let res ← jets.word.read_uint c r n
-  match res with
-  | .Ok a => k a
-  | .Err e => ok (.Err e, c)
-
 theorem withWord_eq (v : BitWidth) (x : v.word.Sem) {n : Std.U32} (hd : n.val = v.bits) (hr : Fits c r v.bits)
     (hin : CellsMatch c r.val (encode x)) (k : Std.U64 → Action) : withWord c r n k = k (widen (v.read x)) := by
   rw [withWord, show n = width v from UScalar.eq_of_val_eq hd, read_uint_refines v x hr hin, bind_tc_ok]
-
-def writeTap (c : Cells) (w : Std.U32) (a : RustM (core.result.Result Hash jets.JetError)) : Action := do
-  let res ← a
-  match res with
-  | .Ok z => jets.tx.write_hash c w z
-  | .Err e => ok (.Err e, c)
 
 theorem writeTap_refines {x : Option Hash256} {z : core.result.Result Hash jets.JetError}
     (h : HashResult x z) (hw : Fits c w 256) :

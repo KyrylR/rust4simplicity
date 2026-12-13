@@ -1,6 +1,7 @@
-/- A checked push takes its endpoints, executable ID and commitment from one typed catalog entry. -/
-import SimplicityCore.Verification.NetworkJets
 import SimplicityCore.Verification.InferCanonical
+import SimplicityCore.Verification.NetworkJets
+
+/-! A checked push takes its endpoints, executable ID and commitment from one typed catalog entry. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -14,6 +15,10 @@ open SimplicityCore.Verification.Node
 open simplicity_core
 
 namespace SimplicityCore.Verification.Infer
+
+set_option maxRecDepth 4096
+
+/-! ### Jet catalogs and commitment tables -/
 
 inductive Catalog where
   | core
@@ -50,7 +55,7 @@ theorem bitcoinTable_size : bitcoinTable.length = 428 :=
 theorem elementsTable_size : elementsTable.length = 471 :=
   jets.catalog.elements.ELEMENTS_JET_CMRS.property
 
-set_option maxRecDepth 4096
+/-! ### Checked network jet pushes -/
 
 variable {ys : Slice types.TyEntry} {ms : Slice Digest} {ns : Slice node.Node}
   {rs : Slice node.NodeRoots} {len used : Std.Usize} {d : Fin len.val → Ty}
@@ -84,13 +89,16 @@ private theorem checked_push
   rcases network_push_cases ys ms len ns rs used s t id ext cmrs with
     he | ⟨hi, a, b, ea, hs, ht, he⟩
   · exact ⟨_, _, _, _, he, PushErr.of_hwf wf⟩
+
   obtain ⟨A, B, j, ha, hid, hcmr⟩ := row hi
   simp only [networkArrow, ea, Prod.mk.injEq] at ha
   obtain ⟨hsrc, rfl⟩ := network_type_sound wf.wf_ty ha.1 hs
   obtain ⟨htgt, rfl⟩ := network_type_sound wf.wf_ty ha.2 ht
+
   obtain ⟨res, _, _, _, e, post⟩ := node_push_jet_refines len used wf s t id (cmrs.val[id.val]'hi)
     (fun _ _ => j) (fun _ _ => hcmr) (fun _ _ => hid)
   refine ⟨res, _, _, _, he.trans e, ?_⟩
+
   cases res with
   | Err _ => exact post.2
   | Ok _ => exact ⟨hsrc, htgt, j, hid, post.choose_spec.choose_spec⟩
@@ -106,8 +114,10 @@ theorem node_push_bitcoin_jet_refines (len used : Std.Usize)
   intro hi
   have h : id.val < BitcoinJet.count := by rwa [bitcoinTable_size] at hi
   let e := BitcoinJet.entry id.val h
+
   refine ⟨e.src, e.tgt, e.jet, ?_, UScalar.eq_of_val_eq (BitcoinJet.entry_id _ _).symm, ?_⟩
   · exact Bitcoin.catalog_arrows ⟨id.val, h⟩
+
   · change _ = (Simplicity.Hash256.ofBitVec
       (BitcoinJet.entry (BitcoinJet.entry id.val h).jet.id _).root).toBytes
     simp only [BitcoinJet.entry_id]
@@ -124,8 +134,10 @@ theorem node_push_elements_jet_refines (len used : Std.Usize)
   intro hi
   have h : id.val < ElementsJet.count := by rwa [elementsTable_size] at hi
   let e := ElementsJet.entry id.val h
+
   refine ⟨e.src, e.tgt, e.jet, ?_, UScalar.eq_of_val_eq (ElementsJet.entry_id _ _).symm, ?_⟩
   · exact Elements.catalog_arrows ⟨id.val, h⟩
+
   · change _ = (Simplicity.Hash256.ofBitVec
       (ElementsJet.entry (ElementsJet.entry id.val h).jet.id _).root).toBytes
     simp only [ElementsJet.entry_id]

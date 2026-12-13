@@ -1,6 +1,7 @@
-/- Totality of representative selection, traversal, projection and replay. -/
 import SimplicityCore.Verification.Admission
 import SimplicityCore.Verification.Infer
+
+/-! Totality of representative selection, traversal, projection and replay. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -14,6 +15,10 @@ namespace SimplicityCore.Verification.Prune
 
 set_option maxHeartbeats 6000000
 set_option maxRecDepth 4096
+
+export SimplicityCore.Verification.Common (guard_passed)
+
+/-! ### Pruning totality -/
 
 wire_total LEAF_total => prune.LEAF
 
@@ -32,6 +37,7 @@ private theorem prefix_total {α : Type} (s : Slice α) (n : Std.Usize) (h : ¬ 
   have hs : (0#usize).val ≤ n.val ∧ n.val ≤ s.length := by
     rw [← Slice.len_val]
     exact ⟨Nat.zero_le _, hn⟩
+
   simp only [core.Slice.Insts.CoreOpsIndexIndex.index,
     core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice.get,
     rust_primitives.slice.slice_length, rust_primitives.slice.slice_slice, bind_tc_ok,
@@ -53,6 +59,7 @@ wire_total index_total a b => prune.index
 wire_total share_row_total a b c d e f g h => prune.share_row
 wire_loop share_loop_total a b c d e f g h i j => prune.share_loop prune.share_loop.body | (fun (_, _, _, _, _, n, _) => n.val)
 wire_total share_total a b c d e f g => prune.share
+
 wire_total Pending.Insts.CoreCloneClone.clone_total a => prune.Pending.Insts.CoreCloneClone.clone
 wire_total digest_total a b c d e => prune.digest
 wire_total hide_total a b c d e => prune.hide
@@ -66,6 +73,7 @@ wire_loop prune_wire_dag_into_loop1_total a b c d e f g h i j k l m n =>
   prune.prune_wire_dag_into_loop1 prune.prune_wire_dag_into_loop1.body
   | (fun (_, _, _, _, _, _, _, _, n) => n.val)
 wire_total prune_wire_dag_into_total a b c d e f g h i j k => prune.prune_wire_dag_into
+
 wire_loop empty_shape_loop0_total a b c => prune.empty_shape_loop0 prune.empty_shape_loop0.body | (fun (_, n) => n.val)
 wire_loop empty_shape_loop1_total a b c d e f g h i j k => prune.empty_shape_loop1 prune.empty_shape_loop1.body
   | (fun (_, _, _, _, _, n) => n.val)
@@ -76,6 +84,7 @@ wire_total project_total a b c d e f g h i j => prune.project
 wire_total project_witness_value_into_total a b c d e f g h i => prune.project_witness_value_into
 wire_loop witnesses_loop_total a b c d e f g h i j k => prune.witnesses_loop prune.witnesses_loop.body | (fun (_, _, _, n) => n.val)
 wire_total witnesses_total a b c d e f g h i => prune.witnesses
+
 wire_loop fill_loop_total a b c => prune.fill_loop prune.fill_loop.body | (fun (_, n) => n.val)
 wire_total fill_total a b => prune.fill
 wire_total Run.Insts.CoreCloneClone.clone_total a => prune.Run.Insts.CoreCloneClone.clone
@@ -99,7 +108,7 @@ wire_total prune_bitcoin_program_into_total a b c d e f g h i j k l m n o p q r 
 wire_total prune_elements_program_into_total a b c d e f g h i j k l m n o p q r s t u v w x y z a1 =>
   prune.prune_elements_program_into
 
-export SimplicityCore.Verification.Common (guard_passed)
+/-! ### Digest difference soundness -/
 
 private theorem split_lt (x : Std.U32) (d : Std.U8) (h : x.val < 32) {k : Std.U32}
     (run : (do
@@ -111,8 +120,10 @@ private theorem split_lt (x : Std.U32) (d : Std.U8) (h : x.val < 32) {k : Std.U3
   have hlog : (UScalar.cast .U32 d).val.log2 < 8 :=
     if he : (UScalar.cast .U32 d).val = 0 then by simp [he] else (Nat.log2_lt he).2 hd
   have hy := (by decide +kernel : ∀ i : Fin 8, (u32 i.val ^^^ 7#u32).val < 8) ⟨_, hlog⟩
+
   rw [u32_wrap_mul, bind_tc_ok, log2_refines, bind_tc_ok, u32_wrap_add] at run
   cases run
+
   change ((x.bv * (8#u32).bv) + (u32 (UScalar.cast .U32 d).val.log2 ^^^ 7#u32).bv).toNat < 256
   rw [BitVec.toNat_add, BitVec.toNat_mul, UScalar.bv_toNat, UScalar.bv_toNat, UScalar.bv_toNat]
   dsimp only at hy
@@ -142,18 +153,21 @@ private theorem suffix {a b : Digest} (n : Std.U32) (hn : n.val ≤ 32)
     have hi : i.val < (32#usize).val := by
       change i.val < 32
       omega
+
     rw [prune.difference_loop, loop.eq_1] at run
     simp only [prune.difference_loop.body.eq_def a b n, pos, ↓reduceIte, hk, bind_tc_ok,
       sub32 (show k.val ≤ (31#u32).val by
         change k.val ≤ 31
         omega), lift] at run
     rw [and31 hx, array_index_eq a i hi, bind_tc_ok, array_index_eq b i hi, bind_tc_ok] at run
+
     let d := a.val[i.val]'(hi.trans_eq a.property.symm) ^^^ b.val[i.val]'(hi.trans_eq b.property.symm)
     by_cases hd : d != 0#u8
     · rw [if_pos hd] at run
       have bound := split_lt x d hx (k := 256#u32) (by
         simpa only [u32_wrap_mul, log2_refines, u32_wrap_add, bind_tc_ok] using run)
       exact (Nat.lt_irrefl 256 bound).elim
+
     rw [if_neg hd] at run
     by_cases eq : j = i.val
     · subst j

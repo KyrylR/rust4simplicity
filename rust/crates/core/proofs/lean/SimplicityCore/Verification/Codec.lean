@@ -1,6 +1,7 @@
-/- The wire codec handles malformed inputs, invalid cursors and short workspaces without panicking. -/
 import SimplicityCore.Verification.Common
 import SimplicityCore.Verification.Merkle
+
+/-! The wire codec handles malformed inputs, invalid cursors and short workspaces without panicking. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -15,6 +16,8 @@ set_option maxRecDepth 4096
 
 export SimplicityCore.Verification.Common
   (wp_of_ok wp_of_exists bind_total masked_lt u32_wrap_mul branch)
+
+/-! ### Totality macros -/
 
 macro "wire_steps" : tactic => `(tactic|
   (repeat' first
@@ -62,8 +65,11 @@ macro "wire_loop " n:ident xs:ident* " => " fn:ident bd:ident " | " m:term : com
 macro "clone_total " n:ident " => " fn:ident : command =>
   `(@[step] theorem $n x : $fn x ⦃ fun _ => True ⦄ := wp_of_ok rfl)
 
+/-! ### Wire codec totality -/
+
 wire_total fits_total a b => codec.fits
 wire_total mask_total a => codec.mask
+
 wire_total BitReader.new_total a => codec.BitReader.new
 wire_total BitReader.fail_total a b => codec.BitReader.fail
 wire_total BitReader.reserve_total a b c => codec.BitReader.reserve
@@ -71,11 +77,13 @@ wire_loop BitReader.read_loop_total a b c d => codec.BitReader.read_loop codec.B
 wire_total BitReader.read_total a b c => codec.BitReader.read
 wire_total BitReader.bits_total a b c => codec.BitReader.bits
 wire_total BitReader.close_total a b => codec.BitReader.close
+
 wire_total BitWriter.new_total a => codec.BitWriter.new
 wire_loop BitWriter.put_loop_total a b c d => codec.BitWriter.put_loop codec.BitWriter.put_loop.body | (fun (_, _, n) => n.val)
 wire_total BitWriter.put_total a b c d => codec.BitWriter.put
 wire_total BitWriter.write_total a b c d => codec.BitWriter.write
 wire_total BitWriter.finish_total a b => codec.BitWriter.finish
+
 wire_total suffix_total a b c d => codec.suffix
 wire_total natural_total a b => codec.natural
 wire_total decode_natural_total a b => codec.decode_natural
@@ -83,6 +91,7 @@ wire_loop log2_loop_total a b => codec.log2_loop codec.log2_loop.body | (fun (_,
 wire_total log2_total a => codec.log2
 wire_total emit_nat_total a b c => codec.emit_nat
 wire_total encode_natural_total a b c => codec.encode_natural
+
 wire_total path_at_total a => codec.path_at
 wire_loop lower_bound_loop_total a b c d => codec.lower_bound_loop codec.lower_bound_loop.body | (fun (_, _, n) => n.val)
 wire_total lower_bound_total a => codec.lower_bound
@@ -94,10 +103,12 @@ wire_loop encode_core_jet_code_loop_total a b c d =>
   codec.encode_core_jet_code_loop codec.encode_core_jet_code_loop.body |
     (fun (_, _, n) => n.val)
 wire_total encode_core_jet_code_total a b c d => codec.encode_core_jet_code
+
 wire_loop digest_loop_total a b c d => codec.digest_loop codec.digest_loop.body | (fun (_, _, n) => n.val)
 wire_total digest_total a b => codec.digest
 wire_total child_total a b c => codec.child
 wire_total read_tag_total a b => codec.read_tag
+
 clone_total Profile.Insts.CoreCloneClone.clone_total => codec.Profile.Insts.CoreCloneClone.clone
 wire_total network_chapters_total e => codec.network_chapters
 wire_total encode_network_code_total a b c e => codec.encode_network_code
@@ -109,6 +120,7 @@ wire_total encode_elements_jet_code_total a b c => codec.encode_elements_jet_cod
   obtain ⟨⟨ch, r₂⟩, hc, _⟩ := WP.spec_imp_exists (natural_total r₁ d)
   obtain ⟨⟨_, r₃⟩, hn, _⟩ := WP.spec_imp_exists (natural_total r₂ d)
   obtain ⟨⟨_, _, _, _, _⟩, bounds, _⟩ := WP.spec_imp_exists (network_chapters_total e)
+
   simp only [codec.network_code, hi, hc, hn, bounds, bind_tc_ok, Std.uncurry]
   split
   · exact decode_core_jet_code_total _ _ _
@@ -142,6 +154,7 @@ wire_loop decode_profile_loop_total a b c d e f g h i =>
     (fun (_, _, _, n, _) => n.val)
 wire_total decode_profile_total a b c d e f => codec.decode_profile
 wire_total decode_wire_dag_total a b c d e f => codec.decode_wire_dag
+
 wire_loop copy_span_loop_total a b c d e => codec.copy_span_loop codec.copy_span_loop.body | (fun (_, _, n, _) => n.val)
 wire_total copy_span_total a b c d e => codec.copy_span
 wire_total encode_record_total a b c d e f g h => codec.encode_record
@@ -149,10 +162,12 @@ wire_loop encode_profile_loop_total a b c d e f g h i =>
   codec.encode_profile_loop codec.encode_profile_loop.body | (fun (_, _, n) => n.val)
 wire_total encode_profile_total a b c d e f g => codec.encode_profile
 wire_total encode_wire_dag_total a b c d e f g => codec.encode_wire_dag
+
 wire_loop word_cmr_loop0_loop0_total a b c d => codec.word_cmr_loop0_loop0 codec.word_cmr_loop0_loop0.body | (fun (_, _, n) => n.val)
 wire_loop word_cmr_loop0_total a b c d e f g => codec.word_cmr_loop0 codec.word_cmr_loop0.body | (fun (_, _, n) => n.val)
 wire_loop word_cmr_loop1_total a b => codec.word_cmr_loop1 codec.word_cmr_loop1.body | (fun (_, n) => n.val)
 wire_total word_cmr_total a b c => codec.word_cmr
+
 wire_total BitHash.push_total a b => codec.BitHash.push
 wire_total BitHash.finish_total a => codec.BitHash.finish
 wire_loop hash_compact_value_and_materialize_loop0_loop0_total a b c =>

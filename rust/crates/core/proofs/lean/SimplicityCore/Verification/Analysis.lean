@@ -1,4 +1,5 @@
 import SimplicityCore.Spec.StaticAnalysis
+
 import SimplicityCore.Verification.NodeArena
 
 /-! Static analysis computes the resource bounds of the terms in a well-formed node arena. -/
@@ -13,21 +14,6 @@ open SimplicityCore.Verification.Node
 namespace SimplicityCore.Verification.Analysis
 
 open simplicity_core
-
-/-! ### Constants and scalar bounds -/
-
-private theorem cost_overhead_val :
-    analysis.COST_OVERHEAD.val = Simplicity.StaticAnalysis.costOverhead := by
-  unfold analysis.COST_OVERHEAD Simplicity.StaticAnalysis.costOverhead
-  decide
-
-private theorem io_extra_frames_val :
-    analysis.IO_EXTRA_FRAMES.val = Simplicity.StaticAnalysis.ioExtraFrames := by
-  unfold analysis.IO_EXTRA_FRAMES Simplicity.StaticAnalysis.ioExtraFrames
-  decide
-
-private theorem consensus_max_cost_val :
-    analysis.CONSENSUS_MAX_COST.val = 4000050000 := by decide +kernel
 
 /-! ### Stack depth, resource bounds and jet costs -/
 
@@ -138,6 +124,21 @@ theorem JetCostsWf.empty (jet_costs : Slice Std.U32) :
     JetCostsWf (J := fun _ _ => PEmpty) (fun j => nomatch j)
       Simplicity.StaticAnalysis.JetCost.empty jet_costs :=
   fun j => nomatch j
+
+/-! ### Constants and scalar bounds -/
+
+private theorem cost_overhead_val :
+    analysis.COST_OVERHEAD.val = Simplicity.StaticAnalysis.costOverhead := by
+  unfold analysis.COST_OVERHEAD Simplicity.StaticAnalysis.costOverhead
+  decide
+
+private theorem io_extra_frames_val :
+    analysis.IO_EXTRA_FRAMES.val = Simplicity.StaticAnalysis.ioExtraFrames := by
+  unfold analysis.IO_EXTRA_FRAMES Simplicity.StaticAnalysis.ioExtraFrames
+  decide
+
+private theorem consensus_max_cost_val :
+    analysis.CONSENSUS_MAX_COST.val = 4000050000 := by decide +kernel
 
 /-! ### Saturating and checked `u32` arithmetic helpers -/
 
@@ -305,6 +306,7 @@ private theorem child_eq (nodes : Slice node.Node) (bounds : Slice analysis.Node
   unfold analysis.child
   simp only [lift, slice_len_ok, bind_tc_ok, ge_iff_le, UScalar.le_equiv, Slice.len_val,
     U32.cast_Usize_val_eq]
+
   by_cases hc : i.val ≤ c.val
   · simp [hc]
   by_cases hn : nodes.length ≤ c.val
@@ -312,6 +314,7 @@ private theorem child_eq (nodes : Slice node.Node) (bounds : Slice analysis.Node
   have hn' := Nat.lt_of_not_ge hn
   by_cases hb : bounds.length ≤ c.val
   · simp [hc, hn, hb, List.getElem?_eq_getElem hn']
+
   have hb' := Nat.lt_of_not_ge hb
   simp [hc, hn, hb, List.getElem?_eq_getElem hn', List.getElem?_eq_getElem hb',
     slice_index_eq nodes (U32.cast_Usize_val_eq c) hn', slice_index_eq bounds (U32.cast_Usize_val_eq c) hb']
@@ -386,6 +389,7 @@ private theorem comp_spec (s t : analysis.NodeBounds) (mid : Std.U32) :
   step_add 1#u32, mf => vf, hvf
   step_add 3#u32, s.max_stack => vls, hvls
   step_add 1#u32, t.max_stack => vrs, hvrs
+
   obtain ⟨cost, hcost, hcostv⟩ := cost3_spec mid s.cost t.cost
   obtain ⟨ms, hms, hmsv⟩ := max_spec vls vrs
   rw [hcost, bind_tc_ok, hms, bind_tc_ok]
@@ -404,6 +408,7 @@ private theorem case_spec (s t : analysis.NodeBounds) :
   obtain ⟨mms, hmms, hmmsv⟩ := max_spec s.max_stack t.max_stack
   rw [hmms, bind_tc_ok]
   step_add 1#u32, mms => ms, hms
+
   obtain ⟨mc, hmc, hmcv⟩ := max_spec s.extra_cells t.extra_cells
   obtain ⟨mf, hmf, hmfv⟩ := max_spec s.extra_frames t.extra_frames
   obtain ⟨mcost, hmcost, hmcostv⟩ := max_spec s.cost t.cost
@@ -426,6 +431,7 @@ private theorem pair_spec (s t : analysis.NodeBounds) :
   unfold analysis.pair
   have ht_le := u32_val_le_max t.max_stack
   step_add 1#u32, s.max_stack => ls, hls
+
   obtain ⟨mc, hmc, hmcv⟩ := max_spec s.extra_cells t.extra_cells
   obtain ⟨mf, hmf, hmfv⟩ := max_spec s.extra_frames t.extra_frames
   obtain ⟨cost, hcost, hcostv⟩ := cost2_spec s.cost t.cost
@@ -457,6 +463,7 @@ private theorem disconnect_spec (s t : analysis.NodeBounds) (src tgt bw : Std.U3
   step_add 2#u32, mf => vf, hvf
   step_add 5#u32, s.max_stack => vls, hvls
   step_add 2#u32, t.max_stack => vrs, hvrs
+
   obtain ⟨c0, hc0, hc0v⟩ := cost3_spec src src tgt
   obtain ⟨ms, hms, hmsv⟩ := max_spec vls vrs
   rw [hc0, bind_tc_ok, saturating_add_u32_eq, bind_tc_ok, saturating_add_u32_eq, bind_tc_ok,
@@ -567,6 +574,7 @@ theorem total_cells_refines
   simp only [hw, hw1, bind_tc_ok]
   obtain ⟨r2, hr2, hr2s⟩ := add_spec w w1
   rw [hr2, bind_tc_ok]
+
   split at hr2s
   · obtain ⟨io, rfl, hiov⟩ := hr2s
     obtain ⟨r3, hr3, hr3s⟩ := add_spec io b.extra_cells
@@ -578,6 +586,7 @@ theorem total_cells_refines
       exact ⟨_, hr3, htc, by assumption⟩
     · subst r3
       exact ⟨_, hr3, rfl, by omega⟩
+
   · subst r2
     exact ⟨_, rfl, rfl, by
       simp only [Simplicity.StaticAnalysis.totalCells, ← hw_bs, ← hw1_bs]
@@ -597,6 +606,7 @@ theorem node_bounds_step_total
   refine isOk_ite_l fun hi => ?_
   have hi_lt := slice_in_bounds.mp hi
   rw [slice_index_usize_ok nodes i hi_lt, bind_tc_ok]
+
   -- A failed lookup ends the step, and arithmetic errors are ordinary Rust results.
   repeat' first
     | (apply isOk_ite <;> intro)
@@ -616,6 +626,7 @@ theorem node_bounds_step_total
     | exact isOk_of_spec (pair_spec _ _)
     | exact isOk_of_spec (disconnect_spec _ _ _ _ _)
     | exact ⟨_, rfl⟩
+
   rename_i hj
   have hcast := U32.cast_Usize_val_eq (nodes.val[i.val]'hi_lt).aux0
   simp only [ge_iff_le, UScalar.le_equiv, Slice.len_val, hcast, not_le] at hj
@@ -743,6 +754,7 @@ private theorem node_bounds_step_refines_aux
   have htgt_fin : (⟨nd.tgt_ty.val, htgt_lt⟩ : Fin ty_len.val) = tIdx := Fin.ext hnd_tgt
   unfold analysis.node_bounds_step
   simp only [slice_len_ok, bind_tc_ok, hnotge, ↓reduceIte, hgetn]
+
   cases hop with
   | iden _ hop_eq _ _ _ =>
       dispatch_op hop_eq
@@ -753,6 +765,7 @@ private theorem node_bounds_step_refines_aux
       exact leaf_bounds_refines 0#u32 c (by simp [Simplicity.StaticAnalysis.extraCells])
         (by simp [Simplicity.StaticAnalysis.extraFrames])
         (by simp [Simplicity.StaticAnalysis.costBound, hcv, hwv]) (by simp [maxStack])
+
   | unit _ hop_eq _ _ _ =>
       dispatch_op hop_eq
       exact leaf_bounds_refines 0#u32 analysis.COST_OVERHEAD
@@ -760,18 +773,21 @@ private theorem node_bounds_step_refines_aux
         (by simp [Simplicity.StaticAnalysis.extraFrames])
         (by simp [Simplicity.StaticAnalysis.costBound, cost_overhead_val, Simplicity.StaticAnalysis.costOverhead, u32_max_eq])
         (by simp [maxStack])
+
   | injl hlt _ _ _ hop_eq _ _ | injr hlt _ _ _ hop_eq _ _ | take hlt _ _ _ hop_eq _ _ =>
       dispatch_op hop_eq
       simp only [child_ok hlt (Nat.lt_trans hlt hi_nodes) (hlt.trans_le hbounds), bind_tc_ok]
       exact unary_bounds_refines (hpref _ hlt) 0#u32
         (by simp [Simplicity.StaticAnalysis.extraCells]) (by simp [Simplicity.StaticAnalysis.extraFrames])
         (by simp [Simplicity.StaticAnalysis.costBound]) (by simp [maxStack])
+
   | drop hlt _ _ _ hop_eq _ _ | assertl hlt _ _ _ _ _ _ _ hop_eq _ _ | assertr hlt _ _ _ _ _ _ _ hop_eq _ _ =>
       dispatch_op hop_eq
       simp only [child_ok hlt (Nat.lt_trans hlt hi_nodes) (hlt.trans_le hbounds), bind_tc_ok]
       exact unary_bounds_refines (hpref _ hlt) 1#u32
         (by simp [Simplicity.StaticAnalysis.extraCells]) (by simp [Simplicity.StaticAnalysis.extraFrames])
         (by simp [Simplicity.StaticAnalysis.costBound]) (by simp [maxStack])
+
   | comp hs ht hsrc hmid htgt hop_eq _ =>
       dispatch_op hop_eq
       have hsn := Nat.lt_trans hs hi_nodes
@@ -782,12 +798,15 @@ private theorem node_bounds_step_refines_aux
       simp only [child_ok hs hsn hsb, child_ok ht htn htb, uncurry, hmid_eq, bind_tc_ok]
       checked_binary_bounds_refines (comp_spec (bounds.val[nd.left.val]'hsb) (bounds.val[nd.right.val]'htb) mid)
         (hpref _ hs) (hpref _ ht) [hmid_v]
+
   | case hs ht _ _ _ _ _ _ _ _ hop_eq _ =>
       dispatch_op hop_eq
       binary_max_bounds_refines case_spec hs ht hi_nodes hbounds hpref bounds nd
+
   | pair hs ht _ _ _ hop_eq _ =>
       dispatch_op hop_eq
       binary_max_bounds_refines pair_spec hs ht hi_nodes hbounds hpref bounds nd
+
   | disconnect hs ht B C _ hsSrc hsTgt _ _ _ hop_eq _ =>
       dispatch_op hop_eq
       have hsn := Nat.lt_trans hs hi_nodes
@@ -796,6 +815,7 @@ private theorem node_bounds_step_refines_aux
       have htb := Nat.lt_of_lt_of_le ht hbounds
       obtain ⟨wsrc, hwsrc, hwsrc_v⟩ := node_src_width_wf hwf ⟨nd.left.val, Nat.lt_trans hs hi⟩
       rw [hsSrc] at hwsrc_v
+
       have hlt := hwf.tgt_ty_lt ⟨nd.left.val, Nat.lt_trans hs hi⟩
       have hprod_den : tyDenote ⟨_, hlt⟩ = .prod B C := by
         rwa [show (⟨_, hlt⟩ : Fin ty_len.val) = tgtIdx ⟨nd.left.val, Nat.lt_trans hs hi⟩ from
@@ -803,11 +823,13 @@ private theorem node_bounds_step_refines_aux
       obtain ⟨he_tag, he_bw, he_left_lt, he_left_den⟩ := wfTy_prod_of_denote hwf.wf_ty ⟨_, hlt⟩ hprod_den
       obtain ⟨bw, hbw, hbw_v⟩ := ty_width_wf hwf.wf_ty he_left_lt
       rw [he_left_den] at hbw_v
+
       simp only [child_ok hs hsn hsb, child_ok ht htn htb, uncurry, hwsrc, ty_entry_wf hwf.wf_ty hlt,
         he_tag, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte, hbw, bind_tc_ok]
       checked_binary_bounds_refines (disconnect_spec (bounds.val[nd.left.val]'hsb) (bounds.val[nd.right.val]'htb)
         wsrc (tys.val[(nodes.val[nd.left.val]'hsn).tgt_ty.val]'(hlt.trans_le hwf.wf_ty.len_le_tys)).bit_width bw)
         (hpref _ hs) (hpref _ ht) [hwsrc_v, he_bw, hbw_v]
+
   | witness _ hop_eq _ =>
       dispatch_op hop_eq
       obtain ⟨w, hw, hwv⟩ := ty_width_wf hwf.wf_ty htgt_lt
@@ -817,12 +839,14 @@ private theorem node_bounds_step_refines_aux
       exact leaf_bounds_refines w c (by simp [Simplicity.StaticAnalysis.extraCells, hwv])
         (by simp [Simplicity.StaticAnalysis.extraFrames])
         (by simp [Simplicity.StaticAnalysis.costBound, hcv, hwv]) (by simp [maxStack])
+
   | fail _ _ hop_eq _ _ _ =>
       dispatch_op hop_eq
       exact leaf_bounds_refines 0#u32 0#u32
         (by simp [Simplicity.StaticAnalysis.extraCells])
         (by simp [Simplicity.StaticAnalysis.extraFrames])
         (by simp [Simplicity.StaticAnalysis.costBound]) (by simp [maxStack])
+
   | word _ _ _ htgt hop_eq _ =>
       dispatch_op hop_eq
       obtain ⟨bw, hbw, hbwv⟩ := ty_width_wf hwf.wf_ty htgt_lt
@@ -832,6 +856,7 @@ private theorem node_bounds_step_refines_aux
       exact leaf_bounds_refines 0#u32 c (by simp [Simplicity.StaticAnalysis.extraCells])
         (by simp [Simplicity.StaticAnalysis.extraFrames])
         (by simp [Simplicity.StaticAnalysis.costBound, hcv, hbwv]) (by simp [maxStack])
+
   | jet j hop_eq _ _ haux =>
       dispatch_op hop_eq
       simp only [lift, bind_tc_ok]
@@ -881,6 +906,7 @@ theorem compute_bounds_into_total
   · simp only [h1, h2, h3, ↓reduceIte]
     exact ⟨_, _, rfl⟩
   simp only [h1, h2, h3, ↓reduceIte]
+
   obtain ⟨⟨res, bounds'⟩, hres, _⟩ := WP.spec_imp_exists (by
     unfold analysis.compute_bounds_into_loop
     apply loop.spec_decr_nat (measure := fun (_, iK) => node_len.val - iK.val)
@@ -942,6 +968,7 @@ theorem compute_bounds_into_refines
           ∀ (k : Nat) (hk : k < iK.val),
             BoundsRefines jc (denote ⟨k, Nat.lt_of_lt_of_le hk hiK⟩)
               (boundsK.val[k]'(((hk.trans_le hiK).trans_le hbounds).trans_eq hlenK.symm)))
+
     · rintro ⟨boundsK, iK⟩ ⟨hiK, hlenK, hpref⟩
       unfold analysis.compute_bounds_into_loop.body
       by_cases hlt : iK < node_len
@@ -951,6 +978,7 @@ theorem compute_bounds_into_refines
           rw [hlenK]
           omega) hpref
         rw [hr, bind_tc_ok]
+
         cases r with
         | Err _ =>
           rw [WP.spec_ok]
@@ -968,12 +996,15 @@ theorem compute_bounds_into_refines
           · simpa [Slice.set_val_eq, show iK.val ≠ k by omega] using hpref k hki
           · obtain rfl : k = iK.val := by omega
             simpa [Slice.set_val_eq] using hrs.1
+
       · have hi_eq : iK.val = node_len.val := by
           simp at hlt
           omega
         simp only [hlt, ↓reduceIte, WP.spec_ok]
         exact ⟨hlenK, fun i => hpref i.val (by omega)⟩
+
     · exact ⟨Nat.zero_le _, rfl, fun _ hk => by cases hk⟩
+
   obtain ⟨⟨res, bounds'⟩, hloop, hpost⟩ := WP.spec_imp_exists hspec
   refine ⟨res, bounds', ?_, hpost⟩
   unfold analysis.compute_bounds_into
@@ -1001,9 +1032,9 @@ theorem compute_bounds_into_ok_of_fit
     obtain ⟨_, i, hnot⟩ := hpost
     exact False.elim (hnot (hfit i))
 
-/-! ### Non-vacuity check -/
-
 end ArenaBounds
+
+/-! ### Non-vacuity check -/
 
 theorem compute_bounds_into_empty_nonvacuous
     (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))

@@ -1,6 +1,7 @@
-/- Compressed Patricia trie and binary type-key invariants for canonical type interning. -/
-import SimplicityCore.Verification.Infer
 import SimplicityCore.Verification.CodecValue
+import SimplicityCore.Verification.Infer
+
+/-! Compressed Patricia trie and binary type-key invariants for canonical type interning. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -36,6 +37,7 @@ theorem tyDenote_injective {tys : Slice types.TyEntry} {tmrs : Slice Digest} {le
     (wf : WfTyArena tys tmrs len tyDenote) (uniq : CanonicalKeys tys len) :
     Function.Injective tyDenote := by
   suffices ∀ t i j, tyDenote i = t → tyDenote j = t → i = j from fun i j h => this _ i j h rfl
+
   intro t
   induction t with
   | unit =>
@@ -48,6 +50,7 @@ theorem tyDenote_injective {tys : Slice types.TyEntry} {tmrs : Slice Digest} {le
         rw [hk] at h
         contradiction
     exact uniq i j _ _ ((h i hi).trans (h j hj).symm) (.inl (h i hi))
+
   | sum _ _ il ir | prod _ _ il ir =>
     intro i j hi hj
     have a := (wf.entry_wf i).2.2.2
@@ -58,6 +61,7 @@ theorem tyDenote_injective {tys : Slice types.TyEntry} {tmrs : Slice Digest} {le
       exists_false, or_false, false_or] at a b
     obtain ⟨_, _, hta, hl, hr⟩ := a
     obtain ⟨_, _, htb, hl', hr'⟩ := b
+
     have ht := hta.trans htb.symm
     refine uniq i j _ _ ht (.inr ?_)
     simp only [key, Key.mk.injEq]
@@ -91,11 +95,13 @@ private theorem xor_high (h : a ≠ b) :
     intro he
     apply h
     exact UScalar.eq_of_val_eq (by simpa [Nat.xor_assoc] using congrArg (· ^^^ b.val) he)
+
   refine ⟨(Nat.log2_lt hz).2 (a ^^^ b).hBounds, fun he => ?_, fun j hj => ?_⟩
   · have hh := Nat.testBit_log2 hz
     rw [UScalar.val_xor, Nat.testBit_xor] at hh
     rw [UScalar.val_xor] at he
     simp [he] at hh
+
   · have hh := Nat.testBit_eq_false_of_lt ((Nat.log2_lt hz).mp hj)
     rw [UScalar.val_xor, Nat.testBit_xor] at hh
     cases h : a.val.testBit j <;> cases h' : b.val.testBit j <;> simp_all
@@ -114,6 +120,7 @@ theorem left_split (ht : x.tag = y.tag) (he : x.left ≠ y.left) :
   · change x.bit (32 + k) ≠ y.bit (32 + k)
     simpa only [bit, if_neg (show 32 + k ≠ 64 by omega),
       if_pos (Nat.le_add_right 32 k), show (32 + k) % 32 = k by omega] using hd
+
   · unfold bit
     split
     · rw [ht]
@@ -127,6 +134,7 @@ theorem right_split (ht : x.tag = y.tag) (hl : x.left = y.left) (he : x.right �
   · unfold bit
     rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]
     exact hd
+
   · unfold bit
     rw [hl, ht]
     split_ifs <;> first | rfl | exact hi _ hj
@@ -145,9 +153,11 @@ theorem lookup_bit (x : Key) (k : Std.U32) :
   have hm : (k &&& 31#u32).val = k.val % 32 := by
     rw [UScalar.val_and]
     exact Nat.and_two_pow_sub_one_eq_mod _ 5
+
   simp only [infer.key_bit, bit, he, hb, lift, bind_tc_ok, u32_shr_ok _ (k &&& 31#u32) (by omega)]
   split
   · exact ⟨_, rfl, low _⟩
+
   split
   all_goals
     refine ⟨_, rfl, ?_⟩
@@ -231,6 +241,7 @@ theorem leaf_search (tr : Branches) (q : Key) (p : Std.U32) (stop : Nat) (hi : i
   rw [descend, infer.descend_loop, loop.eq_1]
   cases k with
   | zero => rfl
+
   | succ k =>
     have h : marker ||| i ≥ marker := by
       rw [ge_iff_le, UScalar.le_equiv, leaf_val hi]
@@ -246,6 +257,7 @@ theorem fork_search (q : Key) (p : Std.U32) {stop : Nat} (hs : stop ≤ 65) (he 
       else descend tr q stop (child node (q.bit node.bit.val)) e (k - 1) := by
   cases k with
   | zero => cases hp
+
   | succ k =>
     obtain ⟨idx, hget⟩ := List.getElem?_eq_some_iff.mp get
     have hlt : ¬ UScalar.cast .Usize e ≥ Slice.len tr := by
@@ -254,6 +266,7 @@ theorem fork_search (q : Key) (p : Std.U32) {stop : Nat} (hs : stop ≤ 65) (he 
     have hstop : node.bit < u32 stop ↔ node.bit.val < stop := by
       rw [UScalar.lt_equiv, val32 (by omega)]
     obtain ⟨v, hv, hh⟩ := q.lookup_bit node.bit
+
     rw [descend, infer.descend_loop, loop.eq_1]
     simp only [infer.descend_loop.body.eq_def marker tr q.tag q.left q.right (u32 stop) e p
       (u32 (k + 1)), positive32 (show k + 1 < 2^32 by omega), ↓reduceIte,
@@ -310,6 +323,7 @@ theorem join {x : Std.U32 × Key} (h : Tree tr S A k e) (hx : x ∈ S) (hs : Sha
   have hsep : ∀ b, addr ∉ B b ∧ ∀ j ∈ B b, j ∉ B (!b) := fun b => by
     have hnot : b ≠ v → (!b) = v := fun h => (Bool.eq_not_of_ne (Ne.symm h)).symm
     by_cases h : b = v <;> simp [B, h, hnot, fresh]
+
   refine .fork (B := B) g.marked g.put (hbranch.trans_lt hk) hdist
     (by
       rw [hbranch]
@@ -317,6 +331,7 @@ theorem join {x : Std.U32 × Key} (h : Tree tr S A k e) (hx : x ∈ S) (hs : Sha
     (fun b => by
       unfold B
       split <;> simp) hsep fun b => ?_
+
   rw [hbranch, part_insert]
   change Tree _ (if b = v then _ else _) _ _ (child (branch k v _ _) b)
   by_cases he : b = v
@@ -331,6 +346,7 @@ theorem join {x : Std.U32 × Key} (h : Tree tr S A k e) (hx : x ∈ S) (hs : Sha
         ext
         simp]
     exact Tree.leaf g.small
+
   · have all : part S k b = S := by
       ext y
       exact ⟨fun h => h.1, fun h => ⟨h,
@@ -365,6 +381,7 @@ theorem rejoin {x : Std.U32 × Key} {parent : Std.U32} {B : Bool → Space}
     whereAt.elim (fun ⟨rfl, _⟩ => (sep _).1) (fun hm => (sep v).2 _ hm)
   have right := (kids (!v)).frame (tr' := tr')
     (fun j hj => g.frame j (fun eq => fresh (eq ▸ sub _ hj)) (fun eq => hsep (eq ▸ hj)))
+
   have hn : ∃ b, tr'.val[e.val]? = some b ∧ b.bit = node.bit ∧
       child b v = (if parent = e then addr else child node v) ∧
       child b (!v) = child node (!v) ∧ b.zero ≠ b.one := by
@@ -375,8 +392,10 @@ theorem rejoin {x : Std.U32 × Key} {parent : Std.U32} {B : Bool → Space}
       refine ⟨_, g.link _ get he, hbit, by rwa [if_pos rfl], hr, sides _ v ?_⟩
       rw [hl, hr]
       exact (kids _).fresh g.marked (fun ha => fresh (sub _ ha))
+
     · exact ⟨node, by rw [g.frame e (fun h => fresh (h ▸ here)) (Ne.symm h), get],
         rfl, by rw [if_neg h], rfl, dist⟩
+
   obtain ⟨b, hget, hbit, hl, hr, hne⟩ := hn
   let C := fun w => if w = v then insert addr (B w) else B w
   refine .fork (B := C) he hget (by rwa [hbit]) hne
@@ -384,16 +403,19 @@ theorem rejoin {x : Std.U32 × Key} {parent : Std.U32} {B : Bool → Space}
       rw [hbit]
       exact shared_insert hx share (fun j hj => split.2.2 j (by omega)))
     (Set.mem_insert_of_mem _ here) (fun w j hj => ?_) (fun w => ?_) (fun w => ?_)
+
   · unfold C at hj
     split at hj
     · exact (Set.mem_insert_iff.mp hj).elim (fun e => e ▸ Set.mem_insert _ _)
         (fun h => Set.mem_insert_of_mem _ (sub w h))
     · exact Set.mem_insert_of_mem _ (sub w hj)
+
   · have hf : ∀ z, addr ∉ B z := fun z h => fresh (sub z h)
     have hne : e ≠ addr := fun h => fresh (h ▸ here)
     have hh : (!w) ≠ w := by cases w <;> decide
     simp only [C]
     split_ifs <;> grind
+
   · rw [hbit, part_insert, ← hv]
     by_cases hw : w = v
     · subst w
@@ -427,6 +449,7 @@ theorem Tree.search (h : Tree tr S A cap e) (q : Key) (hp : p ∉ A) (hc : cap �
       rw [leaf_val hi, leaf_val g.small] at h
       rw [← (UScalar.eq_of_val_eq (by omega) : i = id)]
       simp)
+
     refine join (.leaf hi) (x := (i, x)) (by simp) ?_
       (by
         intro y hy
@@ -435,6 +458,7 @@ theorem Tree.search (h : Tree tr S A cap e) (q : Key) (hp : p ∉ A) (hc : cap �
     rw [Set.mem_singleton_iff] at ha hb
     rw [ha, hb]
     simp
+
   | @fork S A cap e node B he get hb dist share here sub sep kids ih =>
     let v := q.bit node.bit.val
     obtain ⟨i, x, last, hx, hi, hr, recur⟩ :=
@@ -442,6 +466,7 @@ theorem Tree.search (h : Tree tr S A cap e) (q : Key) (hp : p ∉ A) (hc : cap �
     have hfull := fork_search q p (tr := tr) (k := fuel) (stop := 0) (by decide) he get (by omega) hf
     rw [if_neg (Nat.not_lt_zero _)] at hfull
     refine ⟨i, x, last, hx.1, hi, hfull.trans hr, fun k hdiff hk => ?_⟩
+
     have hd := fork_search q p (tr := tr) (k := fuel) (stop := k + 1)
       (by
         have := hdiff.1
@@ -457,8 +482,10 @@ theorem Tree.search (h : Tree tr S A cap e) (q : Key) (hp : p ∉ A) (hc : cap �
       exact join (.fork he get hs dist share here sub sep kids) hx.1
         (fun a ha b hb j hj => share _ ha _ hb _ (by omega))
         (fun y hy => share y hy _ hx.1 k hs hdiff.1) hdiff hk ne g fresh hp
+
     · subst k
       exact (hdiff.2.1 hx.2.symm).elim
+
     · rw [if_neg (by omega)] at hd
       obtain ⟨parent, old, heq, at', insert⟩ := recur k hdiff hs
       have inA : parent ∈ A := at'.elim (fun h => h.1.symm ▸ here) (fun h => sub v h)

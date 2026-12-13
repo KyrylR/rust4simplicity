@@ -65,8 +65,10 @@ theorem infer_types_refines (profile : codec.Profile) (wire : Slice codec.WireNo
         | .Err _ => True ⦄ := by
   obtain ⟨res, ys, ms, l, he, hy, _, h⟩ := ty_push_unit_refines _ _ _ _
     (⟨Nat.zero_le _, Nat.zero_le _, fun i => (Nat.not_lt_zero _ i.isLt).elim⟩ : WfTyArena tys tmrs (0#usize).val (fun _ => .unit))
+
   unfold infer.infer_types_for
   simp only [he, bind_tc_ok, Std.uncurry]
+
   cases res with
   | Err _ => wire_steps
   | Ok _ =>
@@ -93,6 +95,7 @@ variable {vs : Slice infer.Var} {ws : Slice Std.U32} {wire : Slice codec.WireNod
     rw [UScalar.lt_equiv, Slice.len_val] at hi
     rw [slice_index_eq vs (show (UScalar.cast .Usize i).val = _ from rfl) hi, WP.spec_ok]
     exact h _ hi
+
   · rw [WP.spec_ok]
     unfold infer.EMPTY_VAR infer.FREE
     decide
@@ -107,6 +110,7 @@ variable {vs : Slice infer.Var} {ws : Slice Std.U32} {wire : Slice codec.WireNod
     rw [Slice.set_length] at hj
     simp only [Slice.set_val_eq, List.getElem_set]
     split <;> first | exact hv | exact h j hj
+
   · exact (WP.spec_ok _).mpr h
 
 macro "kind_steps" : tactic => `(tactic| (wire_steps <;> first | assumption | (simp only [global_simps, infer.EMPTY_VAR] <;> decide)))
@@ -152,15 +156,18 @@ seed_kinds seed2_kind => infer.seed_loop2 infer.seed_loop2.body
     infer.equation_loop vs ws x y k b steps sp ⦃ fun p => Kinds p.2.1 ⦄ := by
   unfold infer.equation_loop
   apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, n, _) => n.val) (inv := fun (vs, _, _, _, k, _, _) => Kinds vs ∧ k.val ≤ 3)
+
   · rintro ⟨_, _, _, _, _, _, _⟩ ⟨hv, hh⟩
     unfold infer.equation_loop.body
     dsimp only at hv hh ⊢
     wire_steps
+
     all_goals try casesm core.option.Option _ <;> wire_steps
     all_goals
       refine ⟨by assumption, ?_, by omega⟩
       unfold infer.FREE
       decide
+
   · exact ⟨h, hk⟩
 
 @[local step] private theorem equation_kind (h : Kinds vs) (x y b : Std.U32) (hk : k.val ≤ 3) :
@@ -184,6 +191,8 @@ seed_kinds seed2_kind => infer.seed_loop2 infer.seed_loop2.body
   inv_loop infer.infer_types_for_loop0 infer.infer_types_for_loop0.body | (fun (_, _, n) => n.val)
     keep (fun p => Kinds p.1) init h with kind_steps
 
+/-! ### Canonical type-arena soundness -/
+
 open Patricia
 variable {tys : Slice types.TyEntry} {tmrs : Slice Digest} {len : Std.Usize}
   {tree : Slice infer.Branch} {root : Std.U32} {vars : Slice infer.Var} {work : Slice Std.U32}
@@ -205,8 +214,10 @@ variable {tys : Slice types.TyEntry} {tmrs : Slice Digest} {len : Std.Usize}
     rcases (show k.val = 1 ∨ k.val = 2 by omega) with h1 | h2
     · exact .inl (UScalar.eq_of_val_eq h1)
     · exact .inr (UScalar.eq_of_val_eq h2)
+
   obtain ⟨⟨res, _, _, _, _, _⟩, he, _⟩ := WP.spec_imp_exists (intern_total tys tmrs len tree root k a b)
   rw [he, WP.spec_ok]
+
   cases res with
   | Err _ => trivial
   | Ok _ => exact intern_canonical h hb he
@@ -244,12 +255,14 @@ variable {tys : Slice types.TyEntry} {tmrs : Slice Digest} {len : Std.Usize}
   unfold infer.infer_types_for_loop1
   apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, _, _, n) => n.val)
     (inv := fun (vs, _, tr, ys, ms, l, rt, _) => Kinds vs ∧ Canon ys ms l tr rt)
+
   · rintro ⟨_, _, _, _, _, _, _, _⟩ ⟨_, hcan⟩
     unfold infer.infer_types_for_loop1.body
     dsimp only at *
     wire_steps
     obtain ⟨τ, hw⟩ := hcan.1
     exact ⟨τ, hw, fun hs => tyDenote_injective hw ((hcan.2 hs).canonical hw hs)⟩
+
   · exact ⟨hv, h⟩
 
 theorem infer_types_canonical (profile : codec.Profile) (hv : Kinds vars) (wire : Slice codec.WireNode) (count : Std.U32) :
@@ -260,8 +273,10 @@ theorem infer_types_canonical (profile : codec.Profile) (hv : Kinds vars) (wire 
         | .Err _ => True ⦄ := by
   obtain ⟨res, ys, ms, l, he, _, _, h⟩ := ty_push_unit_refines _ _ _ _
     (⟨Nat.zero_le _, Nat.zero_le _, fun i => (Nat.not_lt_zero _ i.isLt).elim⟩ : WfTyArena tys tmrs (0#usize).val (fun _ => .unit))
+
   unfold infer.infer_types_for
   simp only [he, bind_tc_ok, Std.uncurry, marker_eq]
+
   cases res with
   | Err _ => wire_steps
   | Ok _ =>
@@ -279,6 +294,7 @@ theorem infer_types_sound (profile : codec.Profile) (wire : Slice codec.WireNode
   obtain ⟨⟨res, _, _, _, _, _⟩, he, ht⟩ := WP.spec_imp_exists
     (infer_types_refines profile (vars := vars) (tys := tys) (tmrs := tmrs) (work := work) (tree := tree) wire count)
   rw [he, WP.spec_ok]
+
   cases res with
   | Err _ => trivial
   | Ok l =>
@@ -288,6 +304,7 @@ theorem infer_types_sound (profile : codec.Profile) (wire : Slice codec.WireNode
       rw [he, WP.spec_ok] at hh
       obtain ⟨τ', wf', inj⟩ := hh
       exact ⟨τ', wf', fun _ hs => inj (hs.elim (fun h => wf'.len_le_tys.trans (hy.le.trans h)) id)⟩
+
     · exact ⟨τ, wf, fun h => (hv h).elim⟩
 
 end SimplicityCore.Verification.Infer

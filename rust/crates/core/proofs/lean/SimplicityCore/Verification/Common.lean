@@ -147,6 +147,7 @@ theorem u32_checked_add_spec (x y : Std.U32) :
   simp only [bind_tc_ok]
   have hov : BitVec.uaddOverflow x.bv y.bv = decide (2 ^ 32 ≤ x.val + y.val) := by
     simp only [BitVec.uaddOverflow, UScalar.bv_toNat]
+
   by_cases hle : x.val + y.val ≤ U32.max
   · have hlt : x.val + y.val < 2 ^ 32 := Nat.lt_succ_of_le (u32_max_eq ▸ hle : x.val + y.val ≤ 4294967295)
     have hno : BitVec.uaddOverflow x.bv y.bv = false := by
@@ -157,6 +158,7 @@ theorem u32_checked_add_spec (x y : Std.U32) :
     change (x.bv + y.bv).toNat = x.val + y.val
     rw [BitVec.toNat_add]
     exact Nat.mod_eq_of_lt hlt
+
   · have hyes : BitVec.uaddOverflow x.bv y.bv = true := by
       rw [hov, decide_eq_true_eq]
       rw [u32_max_eq] at hle

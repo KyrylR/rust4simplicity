@@ -1,5 +1,6 @@
-/- Decoded word spans fit both the input bytes and the machine's 32-bit offsets. -/
 import SimplicityCore.Verification.CodecWord
+
+/-! Decoded word spans fit both the input bytes and the machine's 32-bit offsets. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -48,6 +49,7 @@ theorem reserve_sound {b : Bool}
     rename_i hbad
     rw [hr] at hbad
     cases hbad
+
   split at hx
   · exact (fail_error hx hr).elim
   rename_i hle
@@ -55,6 +57,7 @@ theorem reserve_sound {b : Bool}
   cases f
   · exact (fail_error hf' hr).elim
   cases hf'
+
   have hv : z.val = r.pos.val + n.val := by
     change ¬ z.val < r.pos.val at hle
     have hm : z.val = (r.pos.val + n.val) % 2^64 := by
@@ -64,6 +67,7 @@ theorem reserve_sound {b : Bool}
     have : r.pos.val < 2^64 := r.pos.hBounds
     have : n.val < 2^32 := n.hBounds
     omega
+
   have hfit := fits_iff.mp hf
   rw [Slice.len_val] at hfit
   exact ⟨rfl, rfl, hv ▸ hfit, hv⟩
@@ -74,6 +78,7 @@ theorem decode_record_span {mode profile i hidden used node hidden' used'}
   intro htag
   obtain ⟨⟨tag, r1⟩, ht, _⟩ := WP.spec_imp_exists (read_tag_total r d)
   simp only [codec.decode_record, ht, bind_tc_ok, Std.uncurry] at he
+
   split at he
   · rename_i h
     obtain ⟨_, _, he⟩ := bind_success he
@@ -85,6 +90,7 @@ theorem decode_record_span {mode profile i hidden used node hidden' used'}
     exact absurd h (by
       unfold codec.WORD
       decide)
+
   split at he
   case h_3 =>
     simp only [if_neg (show (16#u32) ≠ codec.FAIL by
@@ -96,9 +102,11 @@ theorem decode_record_span {mode profile i hidden used node hidden' used'}
     dsimp only [Std.uncurry] at he
     split at he <;> cases he
     have herr : r'.error = .None := by assumption
+
     cases b
     · cases hpos
       exact (Bool.false_ne_true (reserve_sound hres herr).1).elim
+
     simp only [↓reduceIte, bind_tc_ok, u64_wrap_add, lift] at hpos
     obtain ⟨rr, hend, hpos⟩ := bind_success hpos
     cases hpos
@@ -106,6 +114,7 @@ theorem decode_record_span {mode profile i hidden used node hidden' used'}
     · exact (fail_error hend herr).elim
     rename_i hoff
     cases hend
+
     obtain ⟨_, rfl, hfit, hval⟩ := reserve_sound hres herr
     obtain ⟨⟨x, rr⟩, _, hw⟩ := bind_success hw
     obtain ⟨z, _, hw⟩ := bind_success hw
@@ -116,6 +125,7 @@ theorem decode_record_span {mode profile i hidden used node hidden' used'}
     split at hv
     · exact (fail_error hv herr).elim
     rename_i hz
+
     have hr : right.val < 32 := Nat.lt_of_not_ge hz
     rw [and31 hr, pow32 hr, ok.injEq] at hwidth
     rw [gt_iff_lt, UScalar.lt_equiv, U32.cast_U64_val_eq, u32_max_val, hval] at hoff
@@ -124,9 +134,11 @@ theorem decode_record_span {mode profile i hidden used node hidden' used'}
       rw [UScalar.cast_val_eq]
       exact Nat.mod_eq_of_lt (lt_of_le_of_lt ((Nat.le_add_right _ _).trans
         (Nat.le_of_not_lt hoff)) (by decide))
+
     dsimp only
     rw [hc, u32_max_eq]
     exact ⟨hr, hfit, by omega⟩
+
   all_goals
     repeat' first
       | solve

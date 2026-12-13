@@ -1,4 +1,5 @@
 import SimplicityCore.Spec.Admission
+
 import SimplicityCore.Verification.Admission
 import SimplicityCore.Verification.CodecWord
 
@@ -19,6 +20,8 @@ set_option maxRecDepth 4096
 
 open Simplicity.Admission Analysis
 
+/-! ### Abstraction maps and specifications -/
+
 def extra (e : admission.Extra) : Extra := ⟨e.off.val, e.on.val⟩
 def bounds (b : admission.Bounds) : Bounds := ⟨extra b.cells, extra b.uwords, extra b.frames, b.cost.val⟩
 def summary (t : admission.Totals) : Totals := ⟨t.cells.val, t.uwords.val, t.frames.val, t.cost.val⟩
@@ -29,6 +32,19 @@ def shape (op : Std.U32) : Shape :=
   | _, true, _ => .comp
   | _, _, true => .disconnect
   | _, _, _ => .other
+
+def decision : Option Rejection → core.result.Result Unit admission.AdmissionError
+  | none => .Ok ()
+  | some .execMemory => .Err .ExecMemory
+  | some .execBudget => .Err .ExecBudget
+  | some .overweight => .Err .Overweight
+
+def Coverage (nodes : Slice node.Node) (mask : Bytes) (n : Nat) : Prop :=
+  n ≤ nodes.length ∧ n ≤ mask.length ∧ CheckAll n
+    (fun i => (nodes.val[i]?).map node.Node.op = some node.OP_CASE)
+    (fun i => (mask.val[i]?.getD 0#u8).val)
+
+/-! ### Scalar, space and flag helpers -/
 
 theorem mx (a b : Std.U32) : admission.max a b = ok (max a b) := by
   unfold admission.max
@@ -46,6 +62,7 @@ theorem round_eq (x b : Std.U32) :
   by_cases h : b = 0#u32
   · subst b
     exact ⟨0#u32, by simp [admission.round], (Nat.div_zero _).symm⟩
+
   have hb : 0 < b.val := Nat.pos_of_ne_zero (fun e => h (UScalar.eq_of_val_eq e))
   let a := UScalar.cast .U64 x
   let d := UScalar.cast .U64 b
@@ -59,6 +76,7 @@ theorem round_eq (x b : Std.U32) :
     have : b.val < 2^32 := b.hBounds
     change (2^64 - 1 + (x.val + b.val) % 2^64) % 2^64 = _
     omega
+
   have hp : 0 < d.val := hd.symm ▸ hb
   obtain ⟨z, hz, hv⟩ := UScalar.div_spec n (y := d) hp.ne'
   refine ⟨UScalar.cast .U32 z, ?_, ?_⟩
@@ -87,28 +105,11 @@ private theorem space_eq (op : Std.U32) (l r : admission.Extra) (x y : Std.U32) 
     simp (disch := assumption) only [shape, decide_eq_true, decide_eq_false, extra, space, peak, mx_val, wrap_val,
       saturating_add_u32_val, u32_max_eq, sat, clip]
 
-theorem combine_refines (op : Std.U32) (l r : admission.Bounds) (x y b bits : Std.U32) :
-    ∃ z, admission.combine op l r x y b bits = ok z ∧
-      bounds z = combine bits.val (shape op) (bounds l) (bounds r) x.val y.val b.val := by
-  obtain ⟨u, hu, hx⟩ := round_eq x bits
-  obtain ⟨v, hv, hy⟩ := round_eq y bits
-  obtain ⟨e, he, ec⟩ := space_eq op l.cells r.cells x y false
-  obtain ⟨f, hf, fc⟩ := space_eq op l.uwords r.uwords u v true
-  simp only [admission.combine, admission.peak, mx, saturating_add_u32_eq, bind_tc_ok]
-  simp only [Bool.false_eq_true, ↓reduceIte] at ec fc
-  split_ifs
-  all_goals
-    simp only [bind_tc_ok, Std.uncurry, hu, hv, he, hf]
-    refine ⟨_, rfl, ?_⟩
-    simp only [bounds, combine, ec, fc, hx, hy]
-    simp (disch := assumption) only [shape, decide_eq_true, decide_eq_false, extra, peak, saturating_add_u32_val, mx_val,
-      u32_max_eq, sat, clip, analysis.COST_OVERHEAD, Simplicity.StaticAnalysis.costOverhead]
-    rfl
-
 private theorem weight (w : Std.U64) :
     ∃ k, admission.milliweight w = ok k ∧ k.val = milliweight w.val := by
   unfold admission.milliweight
   have h : admission.BUDGET_MAX.val = 4000050 := by decide +kernel
+
   split
   all_goals
     rename_i c
@@ -122,11 +123,41 @@ private theorem weight (w : Std.U64) :
   · change w.val * 1000 % 2^64 = _
     omega
 
-def decision : Option Rejection → core.result.Result Unit admission.AdmissionError
-  | none => .Ok ()
-  | some .execMemory => .Err .ExecMemory
-  | some .execBudget => .Err .ExecBudget
-  | some .overweight => .Err .Overweight
+private theorem required (op : Std.U32) (x : Std.U8) :
+    let r := if op = node.OP_CASE then admission.VISIT_EXEC ||| admission.VISIT_LEFT |||
+      admission.VISIT_RIGHT else admission.VISIT_EXEC
+    (x &&& r = r) ↔ covered (op = node.OP_CASE) x.val := by
+  have flags : ∀ n : Fin 256,
+      (n.val &&& 1 = 1 ↔ n.val.testBit 0) ∧
+      (n.val &&& 7 = 7 ↔ n.val.testBit 0 ∧ n.val.testBit 1 ∧ n.val.testBit 2) := by decide +kernel
+  have f := flags ⟨x.val, x.hBounds⟩
+
+  dsimp only
+  split <;> rename_i h <;> simp only [UScalar.eq_equiv, UScalar.val_and, covered, h,
+    true_implies, false_implies, and_true, admission.VISIT_EXEC, admission.VISIT_LEFT, admission.VISIT_RIGHT]
+  · exact f.2
+  · exact f.1
+
+/-! ### Consensus refinements -/
+
+theorem combine_refines (op : Std.U32) (l r : admission.Bounds) (x y b bits : Std.U32) :
+    ∃ z, admission.combine op l r x y b bits = ok z ∧
+      bounds z = combine bits.val (shape op) (bounds l) (bounds r) x.val y.val b.val := by
+  obtain ⟨u, hu, hx⟩ := round_eq x bits
+  obtain ⟨v, hv, hy⟩ := round_eq y bits
+  obtain ⟨e, he, ec⟩ := space_eq op l.cells r.cells x y false
+  obtain ⟨f, hf, fc⟩ := space_eq op l.uwords r.uwords u v true
+
+  simp only [admission.combine, admission.peak, mx, saturating_add_u32_eq, bind_tc_ok]
+  simp only [Bool.false_eq_true, ↓reduceIte] at ec fc
+  split_ifs
+  all_goals
+    simp only [bind_tc_ok, Std.uncurry, hu, hv, he, hf]
+    refine ⟨_, rfl, ?_⟩
+    simp only [bounds, combine, ec, fc, hx, hy]
+    simp (disch := assumption) only [shape, decide_eq_true, decide_eq_false, extra, peak, saturating_add_u32_val, mx_val,
+      u32_max_eq, sat, clip, analysis.COST_OVERHEAD, Simplicity.StaticAnalysis.costOverhead]
+    rfl
 
 theorem check_consensus_admission_refines (t : admission.Totals) (lo hi : Std.U64) :
     admission.check_consensus_admission t lo hi = ok (decision (check (summary t) lo.val hi.val)) := by
@@ -137,31 +168,13 @@ theorem check_consensus_admission_refines (t : admission.Totals) (lo hi : Std.U6
     show admission.CELLS_MAX.val = 5242880 by decide +kernel]
   split_ifs <;> rfl
 
-def Coverage (nodes : Slice node.Node) (mask : Bytes) (n : Nat) : Prop :=
-  n ≤ nodes.length ∧ n ≤ mask.length ∧ CheckAll n
-    (fun i => (nodes.val[i]?).map node.Node.op = some node.OP_CASE)
-    (fun i => (mask.val[i]?.getD 0#u8).val)
-
-private theorem required (op : Std.U32) (x : Std.U8) :
-    let r := if op = node.OP_CASE then admission.VISIT_EXEC ||| admission.VISIT_LEFT |||
-      admission.VISIT_RIGHT else admission.VISIT_EXEC
-    (x &&& r = r) ↔ covered (op = node.OP_CASE) x.val := by
-  have flags : ∀ n : Fin 256,
-      (n.val &&& 1 = 1 ↔ n.val.testBit 0) ∧
-      (n.val &&& 7 = 7 ↔ n.val.testBit 0 ∧ n.val.testBit 1 ∧ n.val.testBit 2) := by decide +kernel
-  have f := flags ⟨x.val, x.hBounds⟩
-  dsimp only
-  split <;> rename_i h <;> simp only [UScalar.eq_equiv, UScalar.val_and, covered, h,
-    true_implies, false_implies, and_true, admission.VISIT_EXEC, admission.VISIT_LEFT, admission.VISIT_RIGHT]
-  · exact f.2
-  · exact f.1
-
 theorem check_coverage_refines (nodes : Slice node.Node) (n : Std.Usize) (mask : Bytes) :
     admission.check_coverage nodes n mask = ok (.Ok ()) ↔ Coverage nodes mask n.val := by
   induction n using WellFounded.induction (measure (fun x : Std.Usize => x.val)).wf with
   | h n ih =>
     rw [admission.check_coverage, admission.check_coverage_loop, loop.eq_1]
     simp only [admission.check_coverage_loop.body.eq_def nodes mask n]
+
     by_cases hn : n > 0#usize
     · rw [if_pos hn]
       change 0 < n.val at hn
@@ -169,6 +182,7 @@ theorem check_coverage_refines (nodes : Slice node.Node) (n : Std.Usize) (mask :
       change k.val = n.val - 1 at hv
       have he : n.val = k.val + 1 := by omega
       simp only [hk, bind_tc_ok, slice_len_ok, ge_iff_le, UScalar.le_equiv, Slice.len_val, he]
+
       by_cases h : nodes.length ≤ k.val
       · rw [if_pos h]
         exact ⟨(fun e => nomatch e), fun ⟨le, _⟩ => by omega⟩
@@ -177,6 +191,7 @@ theorem check_coverage_refines (nodes : Slice node.Node) (n : Std.Usize) (mask :
       · rw [if_pos h']
         exact ⟨(fun e => nomatch e), fun ⟨_, le, _⟩ => by omega⟩
       rw [if_neg h']
+
       have hn' := Nat.lt_of_not_ge h
       have hm' := Nat.lt_of_not_ge h'
       have prev := ih k (show k.val < n.val by omega)
@@ -187,6 +202,7 @@ theorem check_coverage_refines (nodes : Slice node.Node) (n : Std.Usize) (mask :
         exact ⟨fun ⟨_, _, p, q⟩ => ⟨⟨hn'.le, hm'.le, p⟩, q⟩, fun ⟨⟨_, _, p⟩, q⟩ => ⟨hn', hm', p, q⟩⟩
       have req := required nodes.val[k.val].op mask.val[k.val]
       dsimp only at req
+
       rw [iff, ← req, ← prev]
       simp only [slice_index_usize_ok nodes k hn', slice_index_usize_ok mask k hm', lift,
         bind_tc_ok, admission.check_coverage, admission.check_coverage_loop]
@@ -195,6 +211,7 @@ theorem check_coverage_refines (nodes : Slice node.Node) (n : Std.Usize) (mask :
         rename_i htest
         simp only [ne_eq, not_not] at htest
         simp [htest]
+
     · rw [if_neg hn]
       have : n.val = 0 := Nat.eq_zero_of_not_pos hn
       simp [this, Coverage, CheckAll]

@@ -1,5 +1,6 @@
-/- Exact shared-Z tables and multiplication, including off-curve intermediates. -/
 import SimplicityCore.Verification.Secp256k1Digits
+
+/-! Exact shared-Z tables and multiplication, including off-curve intermediates. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -16,15 +17,15 @@ abbrev Tbl := Array Aff 8#usize
 abbrev Ratios := Array Limbs 8#usize
 def Good (t : Tbl) := ∀ p ∈ t.val, Reduced (xy p)
 
+private def build (d p : Aff) (z : Limbs) (t : Tbl) (rs : Ratios) (i : Nat) :=
+  let a := buildTable (xy d) (xy p, limbsVal z) (t.val.map xy) (rs.val.map limbsVal) i
+  (a.1.2, a.2)
+
 private theorem Good.set {t : Tbl} (h : Good t) (i : Std.Usize) {p : Aff} (hp : Reduced (xy p)) : Good (t.set i p) := fun q hq => by
   rw [Array.set_val_eq] at hq
   rcases List.mem_or_eq_of_mem_set hq with hm | rfl
   · exact h _ hm
   · exact hp
-
-private def build (d p : Aff) (z : Limbs) (t : Tbl) (rs : Ratios) (i : Nat) :=
-  let a := buildTable (xy d) (xy p, limbsVal z) (t.val.map xy) (rs.val.map limbsVal) i
-  (a.1.2, a.2)
 
 private theorem dec_usize {i : Std.Usize} (h : 0 < i.val) :
     ∃ j, i - 1#usize = ok j ∧ j.val = i.val - 1 :=
@@ -55,6 +56,7 @@ private theorem build_spec (d p : Aff) (z : Limbs) (t : Tbl) (rs : Ratios) (hd :
         change i.val + 1 ≤ _
         omega))
       change j.val = i.val + 1 at ej
+
       simp only [bind_tc_ok, uncurry, hj, array_update_eq r i _ hi, array_update_eq u i _ hi, WP.spec_ok]
       refine ⟨⟨hb, hu.set i hb, ?_⟩, by omega⟩
       rw [← ih]
@@ -62,11 +64,13 @@ private theorem build_spec (d p : Aff) (z : Limbs) (t : Tbl) (rs : Ratios) (hd :
       simp only [xyz, one_val] at ek
       rw [buildTable.eq_1 (xy d) (xy q, limbsVal w), if_pos hi]
       simp only [gejGeAddEx, ← ek]
+
     · rename_i hi
       change ¬ i.val < 8 at hi
       rw [WP.spec_ok]
       refine ⟨hu, ?_⟩
       rw [← ih, build, buildTable, if_neg hi]
+
   · exact ⟨hp, ht, rfl⟩
 
 private theorem get_map {α β : Type} {n : Std.Usize} (v : Array α n) (f : α → β) (d : β) (i : Nat) (h : i < n.val) :
@@ -93,6 +97,7 @@ private theorem suffix_spec (t : Tbl) (rs : Ratios) (ht : Good t) :
         omega
       let a := rs.val[i.val]'(Nat.lt_of_lt_of_eq hi rs.property.symm)
       let p := u.val[j.val]'(Nat.lt_of_lt_of_eq hj8 u.property.symm)
+
       simp only [array_index_eq rs i hi, array_index_eq u j hj8, bind_tc_ok, hj]
       sbind mul_spec c a => w ew
       sbind scale_spec p w => q eq
@@ -102,10 +107,12 @@ private theorem suffix_spec (t : Tbl) (rs : Ratios) (ht : Good t) :
         exact (hu p (List.getElem_mem _)).scaleXY _), ?_⟩, by omega⟩
       rw [← ih, show i.val = j.val+1 by omega, shareZ, get_map u _ _ _ hj8, ← show i.val = j.val+1 by
           omega, get_map rs _ _ _ hi, Array.set_val_eq, List.map_set, eq, ew]
+
     · rename_i h
       change ¬ 0 < i.val at h
       rw [show i.val = 0 by omega, shareZ] at ih
       exact (WP.spec_ok _).mpr ⟨hu, ih⟩
+
   · exact ⟨by decide, ht, by
       rw [one_val]
       rfl⟩
@@ -122,6 +129,7 @@ theorem odd_spec (a : Jacobian) (ha : Reduced (xy a.1)) : odd_multiples a ⦃ fu
     (fun _ hx => (List.mem_replicate.mp hx).2.symm ▸ hq'))
   obtain ⟨u, hu, hg, eu⟩ := WP.spec_imp_exists (suffix_spec t r ht)
   obtain ⟨w, hw, ew⟩ := WP.spec_imp_exists (mul_spec v c)
+
   simp only [odd_multiples, hd, hq, hb, hu, hw, bind_tc_ok, uncurry, WP.spec_ok]
   refine ⟨hg, ?_⟩
   obtain ⟨ev, et, er⟩ := Prod.mk.inj et |>.imp_right Prod.mk.inj
@@ -150,6 +158,7 @@ theorem digit_spec (r : Jacobian) (d : Std.U16 × Bool) (t : Tbl) (lam : Bool) (
   · rw [if_pos (Or.inr ‹_›)]
     exact (WP.spec_ok _).mpr ⟨hr, rfl⟩
   rw [if_neg (not_or.mpr ⟨‹_›, ‹_›⟩)]
+
   have hk : k.val < (8#usize).val := by
     rw [ek]
     exact (show m.val / 2 < 8 by omega)
@@ -158,6 +167,7 @@ theorem digit_spec (r : Jacobian) (d : Std.U16 × Bool) (t : Tbl) (lam : Bool) (
   have hp := ht _ (List.getElem_mem index)
   generalize t.val[k.val]'index = p at hp ⊢
   rcases p with ⟨x, y⟩
+
   obtain ⟨a, ha, ea⟩ := mul_mod_refines fieldMod x BETA
   obtain ⟨b, hb, eb⟩ := neg_refines fieldMod y P (by decide +kernel)
   change fe_multiply_beta x = ok a at ha
@@ -196,6 +206,7 @@ private theorem small_spec (m : Std.U16) (p : Aff) (hp : Reduced (xy p)) :
         change (m.bv >>> j.val).toNat &&& (2^1-1) = 0 ↔ _
         rw [Nat.and_two_pow_sub_one_eq_mod, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
         rfl
+
       rw [show i.val = j.val+1 by omega, smallMul, ← ea] at ih
       simp only [hj, ha, sh, bind_tc_ok, lift, bne_iff_ne, ne_eq, bit]
       split
@@ -208,10 +219,12 @@ private theorem small_spec (m : Std.U16) (p : Aff) (hp : Reduced (xy p)) :
         rw [if_pos (not_not.mp hbit)] at ih
         simp only [WP.spec_ok]
         exact ⟨⟨by omega, ar, ih⟩, by omega⟩
+
     · rename_i h
       change ¬ 0 < i.val at h
       rw [show i.val = 0 by omega, smallMul] at ih
       exact (WP.spec_ok _).mpr ⟨hq, ih⟩
+
   · exact ⟨by decide, inf_reduced, by
       rw [inf_val]
       rfl⟩
@@ -222,6 +235,7 @@ theorem generator_spec (r : Jacobian) (d : Std.U16 × Bool) (p : Aff) (z : Limbs
   simp only [add_generator, uncurry, digitPair, addGenerator, UScalar.eq_equiv, show (0#u16).val = 0 from rfl]
   split
   · exact (WP.spec_ok _).mpr ⟨hr, rfl⟩
+
   sbind small_spec m p hp => ⟨q, w⟩ ⟨hqr, eq⟩
   sbind inv_spec w => u eu
   sbind mul_spec u z => c ec
@@ -229,6 +243,7 @@ theorem generator_spec (r : Jacobian) (d : Std.U16 × Bool) (p : Aff) (z : Limbs
   have ar : Reduced (xy a) := ea.symm ▸ hqr.scaleXY _
   rw [← eq]
   simp only [xyz, ← eu, ← ec, ← ea]
+
   split
   · sbind negate_spec a => b eb
     rw [← eb]
@@ -250,6 +265,7 @@ private theorem strauss_spec (t : Tbl) (z : Limbs) (a b g h : Digs) (ht : Good t
   have hReduced : Reduced (xy ecmult.H) := by
     unfold Reduced
     decide +kernel
+
   unfold ecmult_loop
   apply loop.spec_decr_nat (measure := fun (_, i) => i.val)
     (inv := fun (r, i) => i.val ≤ 129 ∧ Reduced (xy r.1) ∧ run (xyz r) i.val = run gejInfinity 129)
@@ -264,6 +280,7 @@ private theorem strauss_spec (t : Tbl) (z : Limbs) (a b g h : Digs) (ht : Good t
         change j.val < 129
         omega
       simp only [hj, array_index_eq a j hj', array_index_eq b j hj', array_index_eq g j hj', array_index_eq h j hj', bind_tc_ok]
+
       sbind double_spec r => u eu
       have ur : Reduced (xyz u).1 := eu ▸ double_reduced _
       sbind digit_spec u _ t false ur ht => v ⟨vr, ev⟩
@@ -275,10 +292,12 @@ private theorem strauss_spec (t : Tbl) (z : Limbs) (a b g h : Digs) (ht : Good t
       rw [← ih, show i.val = j.val+1 by omega]
       unfold run
       rw [strauss.eq_2, get_map a _ _ _ hj', get_map b _ _ _ hj', get_map g _ _ _ hj', get_map h _ _ _ hj', ey, ex, ew, ev, eu, eg, eh]
+
     · rename_i hi'
       change ¬ 0 < i.val at hi'
       rw [show i.val = 0 by omega] at ih
       exact (WP.spec_ok _).mpr ⟨hr, ih⟩
+
   · exact ⟨by decide, inf_reduced, by
       rw [inf_val]
       rfl⟩
@@ -304,6 +323,7 @@ private theorem run_spec (t : Tbl) (z v w g : Limbs) (ht : Good t) :
   sbind wnaf_spec _ true => d ed
   sbind strauss_spec t z a b c d ht => ⟨p, z'⟩ ⟨rp, er⟩
   sbind mul_spec z' z => u eu
+
   rw [ea, eb, ec, ed, low_four, high_four g 4] at er
   have finish := congrArg (fun a : Gej => (a.1, feMul a.2 (limbsVal z))) er
   simp only [xyz, ← eu] at finish
@@ -322,6 +342,7 @@ theorem ecmult_spec (k : Limbs) (a : Jacobian) (g : Limbs) (ha : Reduced (xy a.1
     unfold Reduced
     decide +kernel)
   simp only [Array.repeat, List.map_replicate, xy, zero_val, one_val] at skip
+
   simp (disch := decide) only [ecmult, scalar_normalize, hv, hw, bind_tc_ok, equal_refines, zero_val, uncurry, index_digit,
       Simplicity.Secp.ecmult, ← ev, ← ew, gejIsInfinity, xyz]
   split
@@ -333,6 +354,7 @@ theorem ecmult_spec (k : Limbs) (a : Jacobian) (g : Limbs) (ha : Reduced (xy a.1
   split
   · simp only [bind_tc_ok, uncurry]
     exact skip
+
   obtain ⟨⟨t, c⟩, ht, gt, et⟩ := WP.spec_imp_exists (odd_spec (p, z) ha)
   obtain ⟨⟨l, r⟩, hs, es⟩ := WP.spec_imp_exists (split_spec v (by
     rw [ev]

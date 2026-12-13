@@ -1,14 +1,18 @@
-/- Arithmetic correctness of the GLV split and the two signed window sizes. -/
 import SimplicityCore.Verification.Secp256k1CurveMath
 
+/-! Arithmetic correctness of the GLV split and the two signed window sizes. -/
+
 open Simplicity Simplicity.Secp
+
 namespace SimplicityCore.Verification.Jets.Secp
+
+set_option exponentiation.threshold 512
+
 local instance : Fact secpP.Prime := ⟨secpP_prime⟩
 local instance : Fact secpN.Prime := ⟨secpN_prime⟩
 
 abbrev Scalar := ZMod secpN
 def Short (k : Nat) := k < secpN ∧ (k < 2^128 ∨ secpN - k < 2^128)
-set_option exponentiation.threshold 512
 
 private theorem rounded_error {k g : Nat} (hk : k < secpN) (hg : g < 2^256) :
     -(2^383 : ℤ) ≤ (roundedProduct k g : ℤ) * 2^384 - k * (g : ℤ) ∧
@@ -16,6 +20,7 @@ private theorem rounded_error {k g : Nat} (hk : k < secpN) (hg : g < 2^256) :
   have hx : k*g < 2^512 := by
     rw [show 512 = 256+256 from rfl, pow_add]
     exact Nat.mul_lt_mul_of_lt_of_lt (lt_trans hk (by decide)) hg
+
   rw [← Nat.cast_mul]
   unfold roundedProduct scAdd scNorm secpN
   generalize k*g = x at *
@@ -31,6 +36,7 @@ private theorem short_of_cast {k : Nat} (hk : k < secpN) (x : ℤ) (he : (k : Sc
   rw [Int.ModEq, Int.emod_eq_of_lt (by omega) (by omega)] at h
   refine ⟨hk, ?_⟩
   unfold secpN at *
+
   by_cases hn : 0 ≤ x
   · rw [Int.emod_eq_of_lt hn (by omega)] at h
     omega
@@ -66,6 +72,7 @@ theorem split_correct {k : Nat} (hk : k < secpN) :
   let w := scAdd (scMul c b₁) (scMul d (secpN - a₁))
   let v := scNorm (k + secpN - scMulLambda w)
   change Short v ∧ Short w ∧ (v : Scalar) + w * (secpLambda : Scalar) = k
+
   have hv : (v : Scalar) = (k : Scalar) - w * (secpLambda : Scalar) := by
     have h : scMulLambda w ≤ k + secpN := (sc_bound _).le.trans (Nat.le_add_left _ _)
     unfold v
@@ -76,6 +83,7 @@ theorem split_correct {k : Nat} (hk : k < secpN) :
     unfold w scAdd scMul
     rw [sc_cast, Nat.cast_add, sc_cast, sc_cast, Nat.cast_mul, Nat.cast_mul, Nat.cast_sub (by decide), ZMod.natCast_self]
     ring
+
   obtain ⟨al, au, bl, bu⟩ := close_lattice hk
   refine ⟨short_of_cast (sc_bound _) _ ?_ al au,
     short_of_cast (sc_bound _) _ ?_ bl bu, by rw [hv, sub_add_cancel]⟩
@@ -143,6 +151,7 @@ private theorem recode_correct (gen neg : Bool) {s : Nat} (hs : s < 2^128) (out 
       rw [pow_succ, pow_succ, ← Nat.div_div_eq_div_mul]
       rw [show ((s / 2^i : Nat) : ℤ) + carry = 2 * (((s / 2^i / 2 : Nat) : ℤ) + carry) by omega]
       ring
+
     · rename_i h
       let bits := s / 2^i
       let radix := 2 ^ width gen
@@ -156,6 +165,7 @@ private theorem recode_correct (gen neg : Bool) {s : Nat} (hs : s < 2^128) (out 
         hs.trans_le (by
           rw [show 2 ^ width gen / 2 = 2 ^ (width gen - 1) by cases gen <;> decide, ← pow_add]
           exact Nat.pow_le_pow_right (by decide) (by omega))
+
       obtain ⟨v, e⟩ := recode_correct gen neg hs (out.set i d) high.toNat (i + width gen) (by cases high <;> decide) he
         ⟨by rw [List.length_set, ho.1], fun j hj => by
           rw [read_set _ _ _ hl, if_neg (by omega)]
@@ -165,6 +175,7 @@ private theorem recode_correct (gen neg : Bool) {s : Nat} (hs : s < 2^128) (out 
           split
           · exact fit
           · exact hv j hj)
+
       refine ⟨v, e.trans ?_⟩
       rw [digits_set hi ho, pow_add, pow_add, ← Nat.div_div_eq_div_mul]
       change digitVal d = sign neg * ((bits : ℤ) + carry - radix * ((bits / radix : Nat) + (high.toNat : ℤ))) at eq
@@ -172,6 +183,7 @@ private theorem recode_correct (gen neg : Bool) {s : Nat} (hs : s < 2^128) (out 
       dsimp only [radix, bits]
       push_cast
       ring
+
   · rename_i hi
     have h : s < 2^i := hs.trans_le (Nat.pow_le_pow_right (by decide) (by omega))
     simp only [last (by omega), Nat.div_eq_of_lt h, Nat.cast_zero, add_zero, mul_zero, and_true, hv]
@@ -197,11 +209,13 @@ theorem wnaf_correct (gen : Bool) {k : Nat} (hk : Short k) :
     · exact ⟨by
         unfold secpN at *
         omega, by simp⟩
+
   obtain ⟨v, e⟩ := recode_correct gen neg h.1 (List.replicate 129 (0, false)) 0 0 (by decide) (fun _ => rfl)
     ⟨by simp, fun j _ => by rw [blank_get]⟩ (fun j _ => by
       rw [blank_get]
       unfold Fits
       cases gen <;> decide)
+
   change digitsVal (wnaf k gen) 129 = _ at e
   refine ⟨v, ?_⟩
   rw [e, show digitsVal (List.replicate 129 (0, false)) 129 = 0 from Finset.sum_eq_zero fun i _ => by

@@ -1,5 +1,6 @@
-/- Frame-level functional refinement of all 26 curve, mapping and signature jets. -/
 import SimplicityCore.Verification.Secp256k1Frames
+
+/-! Frame-level functional refinement of all 26 curve, mapping and signature jets. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -86,6 +87,7 @@ theorem exec_curve_refines {A B : Ty} (op : CurveJet A B) (a : A.Sem)
     JetResult cells w (exec_curve (curveOp op) cells r w) (op.eval a) := by
   have h : Input cells r.val a := ⟨hr, hin⟩
   cases op <;> simp only [curveOp, exec_curve, CurveJet.eval]
+
   case' gejAdd | gejEquiv | gejGeAddEx | gejGeAdd | gejGeEquiv =>
     obtain ⟨j, hj, ej, jr⟩ := h.left.jacobian
     obtain ⟨s, hs, h'⟩ := h.right.advance r 768#u32 rfl
@@ -98,6 +100,7 @@ theorem exec_curve_refines {A B : Ty} (op : CurveJet A B) (a : A.Sem)
     obtain ⟨⟨_, u⟩, hu, eu⟩ := WP.spec_imp_exists (add_ex_spec j k jr kr)
     simp only [hu, bind_tc_ok, uncurry, gejAdd, ← eu]
     exact write_jacobian_spec u hw
+
   case' gejGeAddEx | gejGeAdd | gejGeEquiv =>
     obtain ⟨p, hp, ep, pr⟩ := h'.affine
     simp only [hp, bind_tc_ok, ← ep]
@@ -110,6 +113,7 @@ theorem exec_curve_refines {A B : Ty} (op : CurveJet A B) (a : A.Sem)
     simp only [hu, bind_tc_ok, uncurry, gejGeAdd, gejGeAddEx, ← eu]
   case gejGeAddEx => exact write_ratio_spec x u hw
   case gejGeAdd => exact write_jacobian_spec u hw
+
   case' bip0340Verify | checkSigVerify =>
     obtain ⟨pk, hpk, epk⟩ := h.left.left.raw
     obtain ⟨m, hm, em, hm'⟩ := advance_eq h.left.right r 256#u32 rfl
@@ -134,9 +138,11 @@ theorem exec_curve_refines {A B : Ty} (op : CurveJet A B) (a : A.Sem)
     obtain ⟨s, hs, es⟩ := rest.raw
     simp only [hx, hv, hs, bip_refines, bind_tc_ok, ex, es]
     exact verify_spec _
+
   case gejInfinity =>
     rw [← inf_val]
     exact write_jacobian_spec INFINITY hw
+
   case gejRescale =>
     obtain ⟨⟨p, z⟩, hj, ej, _⟩ := h.left.jacobian
     obtain ⟨s, hs, h'⟩ := h.right.advance r 768#u32 rfl
@@ -145,32 +151,38 @@ theorem exec_curve_refines {A B : Ty} (op : CurveJet A B) (a : A.Sem)
     obtain ⟨u, hu, eu⟩ := WP.spec_imp_exists (mul_spec z c)
     simp only [hj, hs, hc, hq, hu, bind_tc_ok, uncurry, ← ej, ← ec, gejRescale, xyz, ← eq, ← eu]
     exact write_jacobian_spec (q, u) hw
+
   case gejNormalize =>
     obtain ⟨j, hj, ej, _⟩ := h.jacobian
     obtain ⟨p, hp, ep⟩ := WP.spec_imp_exists (normalize_spec j)
     simp only [hj, hp, bind_tc_ok, ← ej, ← ep]
     exact write_optional_spec p hw
+
   case gejNegate =>
     obtain ⟨⟨p, z⟩, hj, ej, _⟩ := h.jacobian
     obtain ⟨q, hq, eq⟩ := WP.spec_imp_exists (negate_spec p)
     simp only [hj, hq, uncurry, bind_tc_ok, ← ej, gejNegate, xyz, ← eq]
     exact write_jacobian_spec (q, z) hw
+
   case geNegate =>
     obtain ⟨p, hp, ep, _⟩ := h.affine
     obtain ⟨q, hq, eq⟩ := WP.spec_imp_exists (negate_spec p)
     simp only [hp, hq, bind_tc_ok, ← ep, ← eq]
     exact write_affine_spec q hw
+
   case gejDouble =>
     obtain ⟨j, hj, ej, _⟩ := h.jacobian
     obtain ⟨k, hk, ek⟩ := WP.spec_imp_exists (double_spec j)
     simp only [hj, hk, bind_tc_ok, ← ej, ← ek]
     exact write_jacobian_spec k hw
+
   case gejIsInfinity =>
     obtain ⟨⟨p, z⟩, hj, ej, _⟩ := h.jacobian
     simp only [hj, bind_tc_ok, uncurry, ← ej]
     exact write_pred hw (by
       rw [equal_refines, zero_val]
       rfl)
+
   case gejXEquiv =>
     obtain ⟨x, hx, ex⟩ := h.left.field
     obtain ⟨s, hs, h'⟩ := h.right.advance r 256#u32 rfl
@@ -180,6 +192,7 @@ theorem exec_curve_refines {A B : Ty} (op : CurveJet A B) (a : A.Sem)
     simp only [hx, hs, hj, bind_tc_ok, uncurry, ← ex, ← ej, equal_refines, zero_val, ha, hb, eb, ea,
       gejXEquiv, gejIsInfinity, xyz, xy]
     cases limbsVal z == 0 <;> exact write_pred hw rfl
+
   case gejYIsOdd =>
     obtain ⟨j, hj, ej, _⟩ := h.jacobian
     obtain ⟨o, ho, eo⟩ := WP.spec_imp_exists (normalize_spec j)
@@ -187,20 +200,24 @@ theorem exec_curve_refines {A B : Ty} (op : CurveJet A B) (a : A.Sem)
     rcases o with _ | ⟨x, y⟩
     · exact write_pred hw rfl
     · exact write_pred hw (odd_refines y)
+
   case gejIsOnCurve =>
     obtain ⟨j, hj, ej, _⟩ := h.jacobian
     simp only [hj, bind_tc_ok, ← ej]
     exact write_pred hw (on_curve_refines j)
+
   case geIsOnCurve =>
     obtain ⟨p, hp, ep, _⟩ := h.affine
     simp only [hp, bind_tc_ok, ← ep]
     have he := on_curve_refines (p, ONE)
     rw [xyz_one] at he
     exact write_pred hw he
+
   case decompress =>
     obtain ⟨o, ho, eo, _⟩ := h.compressed
     simp only [ho, bind_tc_ok, ← eo]
     exact write_optional_spec o hw
+
   case scale =>
     obtain ⟨k, hk, ek⟩ := h.left.raw
     obtain ⟨s, hs, h'⟩ := h.right.advance r 256#u32 rfl
@@ -208,6 +225,7 @@ theorem exec_curve_refines {A B : Ty} (op : CurveJet A B) (a : A.Sem)
     simp only [hk, hs, hj, bind_tc_ok, ← ek, ← ej]
     have he := run_checked k j ZERO jr hw
     rwa [zero_val] at he
+
   case generate =>
     obtain ⟨g, hg, eg⟩ := h.raw
     obtain ⟨j, hj, _, ej⟩ := WP.spec_imp_exists (ecmult_spec ZERO INFINITY g (by
@@ -216,11 +234,13 @@ theorem exec_curve_refines {A B : Ty} (op : CurveJet A B) (a : A.Sem)
     rw [zero_val, inf_val, eg] at ej
     simp only [hg, hj, bind_tc_ok, generate, ← ej]
     exact write_jacobian_spec j hw
+
   case swu =>
     obtain ⟨t, ht, et⟩ := h.field
     obtain ⟨p, hp, _, ep⟩ := WP.spec_imp_exists (swu_spec t)
     simp only [ht, hp, bind_tc_ok, ← et, ← ep]
     exact write_affine_spec p hw
+
   case hashToCurve =>
     obtain ⟨k, hk, ek⟩ := h.raw
     obtain ⟨v, hv, ev⟩ := WP.spec_imp_exists (hash_spec k)
@@ -232,6 +252,7 @@ theorem exec_curve_refines {A B : Ty} (op : CurveJet A B) (a : A.Sem)
     · obtain ⟨rfl, he⟩ := ev
       rw [← he]
       rfl
+
   case linearCombination1 =>
     obtain ⟨k, hk, ek⟩ := h.left.left.raw
     obtain ⟨s, hs, h'⟩ := h.left.right.advance r 256#u32 rfl
@@ -240,6 +261,7 @@ theorem exec_curve_refines {A B : Ty} (op : CurveJet A B) (a : A.Sem)
     obtain ⟨g, hg, eg⟩ := h''.raw
     simp only [hk, hs, hj, hu, hg, bind_tc_ok, ← ek, ← ej, ← eg]
     exact run_checked k j g jr hw
+
   case linearVerify1 =>
     obtain ⟨k, hk, ek⟩ := h.left.left.left.raw
     obtain ⟨s, hs, h'⟩ := h.left.left.right.advance r 256#u32 rfl
@@ -250,6 +272,7 @@ theorem exec_curve_refines {A B : Ty} (op : CurveJet A B) (a : A.Sem)
     obtain ⟨q, hq, eq, qr⟩ := h'''.affine
     simp only [hk, hs, hp, hu, hg, hv, hq, bind_tc_ok, ← ek, ← ep, ← eg, ← eq, linear_refines k p g q pr qr]
     exact verify_spec _
+
   case pointVerify1 =>
     obtain ⟨k, hk, ek⟩ := h.left.left.left.raw
     obtain ⟨s, hs, h'⟩ := h.left.left.right.advance r 256#u32 rfl
@@ -259,6 +282,7 @@ theorem exec_curve_refines {A B : Ty} (op : CurveJet A B) (a : A.Sem)
     obtain ⟨v, hv, h'''⟩ := h.right.advance r 769#u32 rfl
     obtain ⟨q, hq, eq, qr⟩ := h'''.compressed
     simp only [hk, hs, hp, hu, hg, hv, hq, bind_tc_ok, pointVerify1, ← ek, ← ep, ← eg, ← eq]
+
     rcases p with _ | p
     · rfl
     rcases q with _ | q

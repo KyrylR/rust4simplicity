@@ -1,7 +1,9 @@
-/- Bit cursors, Elias-like naturals, and streaming word CMRs. -/
 import SimplicityCore.Spec.Codec
+
 import SimplicityCore.Verification.Codec
 import SimplicityCore.Verification.JetsCells
+
+/-! Bit cursors, Elias-like naturals, and streaming word CMRs. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -15,7 +17,9 @@ namespace SimplicityCore.Verification.Codec
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 4096
 
-section -- Bit cursors
+/-! ### Bit cursors -/
+
+section
 export SimplicityCore.Verification.Common
   (Digest u32 u64 val32 val64 eq32 dec32 shl32 shr32 positive32 and31 add32 inc32 sub32 pow32)
 
@@ -40,11 +44,13 @@ theorem Reads.split (h : Reads d p (xs ++ ys)) : Reads d p xs ∧ Reads d (p + x
   obtain ⟨⟨fit, bound⟩, bits⟩ := h
   rw [List.length_append] at fit bound
   refine ⟨⟨⟨by omega, by omega⟩, ?_⟩, ⟨⟨by omega, by omega⟩, ?_⟩⟩
+
   · intro j hj
     have inside : j < (xs ++ ys).length := by
       rw [List.length_append]
       omega
     rw [bits j inside, List.getElem_append_left hj]
+
   · intro j hj
     rw [Nat.add_assoc, bits _ (by simpa using hj), List.getElem_append_right (by omega)]
     simp
@@ -52,11 +58,13 @@ theorem Reads.split (h : Reads d p (xs ++ ys)) : Reads d p xs ∧ Reads d (p + x
 theorem Writes.append (h : Writes d p xs e) (g : Writes e (p + xs.length) ys f) : Writes d p (xs ++ ys) f := by
   refine ⟨g.len.trans h.len, ⟨?_, ?_⟩, ?_⟩
   · simpa only [Room, List.length_append, ← Nat.add_assoc] using g.reads.room
+
   · intro j hj
     rw [List.length_append] at hj
     by_cases hlt : j < xs.length
     · rw [g.frame _ (by omega), h.reads.bits j hlt, List.getElem_append_left hlt]
     · rw [List.getElem_append_right (by omega), ← g.reads.bits, show p + xs.length + (j - xs.length) = p + j by omega]
+
   · intro q hq
     rw [List.length_append] at hq
     rw [g.frame _ (by omega), h.frame _ (by omega)]
@@ -72,6 +80,7 @@ theorem mask_ok (p : Nat) : codec.mask (u64 p) = ok (mask p) := by
     change (p % 2^64 % 2^32) &&& (2^3 - 1) = p % 8
     rw [Nat.and_two_pow_sub_one_eq_mod]
     omega
+
   unfold codec.mask
   simp only [lift, bind_tc_ok]
   show UScalar.shiftRight_UScalar _ _ = _
@@ -91,13 +100,16 @@ private theorem address (h : Room d p (n+1)) :
     have bound := (Slice.len d).hBounds
     rw [Slice.len_val] at bound
     exact lt_trans (show p / 8 < d.length by omega) bound
+
   refine ⟨hi, ?_, UScalar.eq_of_val_eq ?_, ?_⟩
   · rw [ge_iff_le, UScalar.le_equiv, Slice.len_val, hi]
     omega
+
   · rw [UScalar.cast_val_eq, hi, hdiv]
     exact Nat.mod_eq_of_lt (by
       change p / 8 < 2^64
       omega)
+
   · intro he
     have : (u64 p).val = 2^64 - 1 := by
       rw [he]
@@ -123,11 +135,13 @@ private theorem push_bit {v k : Nat} (hv : v < 2^32) :
       rfl
     · rw [decide_eq_false he, show v / 2^k % 2 = 0 by omega]
       rfl
+
   apply eq32
   rw [UScalar.val_or, h]
   change ((u32 (v / 2^(k+1))).bv <<< 1).toNat ||| _ = _
   rw [BitVec.toNat_shiftLeft, UScalar.bv_toNat, val32 (lt_of_le_of_lt (Nat.div_le_self ..) hv),
     Nat.pow_succ, ← Nat.div_div_eq_div_mul, Nat.shiftLeft_eq, Nat.mul_comm]
+
   have hlt := lt_of_le_of_lt (Nat.div_le_self v (2^k)) hv
   change (2 * (v / 2^k / 2)) % 2^32 ||| v / 2^k % 2 = _
   rw [Nat.mod_eq_of_lt (by omega), ← Nat.two_pow_add_eq_or_of_lt (i := 1) (by omega)]
@@ -142,6 +156,7 @@ private theorem read_loop {v : Nat} (hv : v < 2^32) (hn : n ≤ 32) (h : Reads d
   | zero =>
     rw [Nat.pow_zero, Nat.div_one, codec.BitReader.read_loop, loop.eq_1]
     rfl
+
   | succ n ih =>
     have hroom := h.room
     rw [field_length] at hroom
@@ -152,6 +167,7 @@ private theorem read_loop {v : Nat} (hv : v < 2^32) (hn : n ≤ 32) (h : Reads d
       omega
     have he : (d.val[p/8]'hb).bv.getLsbD (7 - p % 8) = v.testBit n := by
       simpa [bitAt, hb] using head.bits 0 (by simp)
+
     rw [codec.BitReader.read_loop, loop.eq_1]
     simp only [codec.BitReader.read_loop.body, positive32 (show n+1 < 2^32 by omega), ↓reduceIte,
       dec32 (show n+1 < 2^32 by omega), bind_tc_ok, u64_shr_ok _ 3#u32 (by decide), lift, slice_len_ok]
@@ -181,6 +197,7 @@ private theorem output_bit (v : Std.U32) (n p : Nat) (hn : n < 32) :
     rw [UScalar.val_and, val32 (by omega)]
     change (v.bv >>> n).toNat &&& (2^1-1) = _
     rw [BitVec.toNat_ushiftRight, Nat.and_two_pow_sub_one_eq_mod, UScalar.bv_toNat, Nat.shiftRight_eq_div_pow]
+
   simp only [u32_eq_iff, h, Nat.testBit_eq_decide_div_mod_eq, decide_eq_true_eq, show (0#u32).val = 0 from rfl]
   split <;> split <;> first | rfl | omega
 
@@ -198,6 +215,7 @@ private theorem write_step (b : Bool) (h : Room d p (n+1)) (hi : (idx p).val = p
     Writes d p [b] (d.set (idx p) (update (d.val[p/8]'hb) p b)) := by
   let e := d.set (idx p) (update (d.val[p/8]'hb) p b)
   have hl : e.length = d.length := Slice.set_length ..
+
   have hbit (q : Nat) : bitAt e q = if q = p then b else bitAt d q := by
     unfold bitAt
     by_cases hq : q/8 < d.length
@@ -211,7 +229,9 @@ private theorem write_step (b : Bool) (h : Room d p (n+1)) (hi : (idx p).val = p
           | congr 2
             simp [he]
       · simp [e, Slice.set_val_eq, hi, Ne.symm he, show q ≠ p by omega]
+
     · rw [dif_neg (by omega), dif_neg hq, if_neg (by omega)]
+
   have hre : Room e p 1 := by
     unfold Room at *
     omega
@@ -230,6 +250,7 @@ private theorem put_loop (v : Std.U32) (hn : n ≤ 32) (h : Room d p n) :
     exact ⟨d, by
       rw [codec.BitWriter.put_loop, loop.eq_1]
       rfl, Writes.nil h⟩
+
   | succ n ih =>
     obtain ⟨hi, hge, hcast, hmax⟩ := address h
     have hb : p/8 < d.length := by
@@ -239,6 +260,7 @@ private theorem put_loop (v : Std.U32) (hn : n ≤ 32) (h : Room d p n) :
     obtain ⟨e, he, ho⟩ := ih (d := d.set (idx p) _) (p := p+1) (by omega) (by
       rw [Room, hw.len, Nat.add_assoc, Nat.add_comm 1]
       exact h)
+
     refine ⟨e, ?_, hw.append ho⟩
     rw [codec.BitWriter.put_loop, loop.eq_1]
     unfold idx at hi hge hcast
@@ -261,7 +283,9 @@ theorem put_field (v : Std.U32) (hn : n ≤ 32) (h : Room d p n) :
     rfl, hw⟩
 end
 
-section -- Elias-like naturals
+/-! ### Elias-like naturals -/
+
+section
 variable {d : Bytes} {p v n : Nat}
 
 theorem read_bit {b : Bool} (h : Reads d p [b]) :
@@ -281,12 +305,14 @@ theorem suffix_refines {bound : Nat} (hv : v ≠ 0) (hl : v.log2 ≤ bound) (hb 
     | zero => rfl
     | succ k ih =>
       rw [field, field, ih (by omega), show m.testBit k = v.testBit k by simp [m, Nat.testBit_mod_two_pow, show k < v.log2 by omega]]
+
   have hr := bits_field (d := d) (p := p) (by omega) hm (by rwa [he])
   have hs : (u32 v.log2).val = v.log2 := val32 (by omega)
   have hle : ¬ u32 v.log2 > u32 bound := by
     change ¬ (u32 _).val > (u32 _).val
     rw [hs, val32 (by omega)]
     omega
+
   simp only [codec.suffix, hle, ↓reduceIte, lift, bind_tc_ok, and31 (show (u32 v.log2).val < 32 by omega),
     shl32 _ (u32 v.log2) (by omega), hr, hs]
   refine congrArg (fun x => ok (x, reader (p+v.log2))) (eq32 ?_)
@@ -336,18 +362,21 @@ private theorem parses_rung {limits : List Nat} {bound : Nat} (hb : bound ≤ 30
   by_cases he : v = 1
   · subst v
     exact parses_one _
+
   have hl : 1 ≤ v.log2 := (Nat.le_log2 (by omega)).2 (by omega)
   have hh : v.log2 ≤ bound := Nat.le_of_lt_succ ((Nat.log2_lt (by omega)).2 (by omega))
   intro d p k h
   rw [List.length_cons, encodeLevels, if_neg (by omega), ← @List.singleton_append Bool true] at h ⊢
   obtain ⟨h1, hrest⟩ := h.split
   obtain ⟨h2, h3⟩ := hrest.split
+
   rw [ladder, read_bit h1, bind_tc_ok]
   let next : Next := fun n r => do
     let (w, r) ← codec.suffix r d n (u32 bound)
     k w r
   change ladder d limits (reader (p+[true].length)) next = _
   rw [ih _ hl hh _ _ next h2]
+
   unfold next
   rw [suffix_refines (by omega) hh hb h3, bind_tc_ok]
   simp only [List.length_append, field_length, Nat.add_assoc]
@@ -374,6 +403,7 @@ private theorem log_loop (x : Std.U32) (hl : n ≤ 31) (hb : x.val.log2 ≤ n) :
   | zero =>
     rw [codec.log2_loop, loop.eq_1, Nat.zero_sub]
     rfl
+
   | succ n ih =>
     rw [codec.log2_loop, loop.eq_1]
     have hlt : n+1 < 2^32 := by omega
@@ -381,6 +411,7 @@ private theorem log_loop (x : Std.U32) (hl : n ≤ 31) (hb : x.val.log2 ≤ n) :
     by_cases he : x < 2#u32
     · have hn : ¬ 2 ≤ x.val := Nat.not_le.mpr he
       simp only [codec.log2_loop.body, positive32 hlt, he, hn, ↓reduceIte, Nat.sub_zero]
+
     · have hn : 2 ≤ x.val := Nat.le_of_not_lt he
       have hd : (⟨x.bv.ushiftRight (1#u32).val⟩ : Std.U32).val = x.val / 2 := by
         change (x.bv >>> 1).toNat = _
@@ -400,6 +431,7 @@ theorem log2_refines (x : Std.U32) : codec.log2 x = ok (u32 x.val.log2) := by
     · simp [he]
     exact Nat.le_of_lt_succ ((Nat.log2_lt he).2 x.hBounds)
   have he : (u32 (31 - x.val.log2)).val = 31 - x.val.log2 := val32 (by omega)
+
   rw [codec.log2, show 31#u32 = u32 31 from rfl, log_loop x (by decide) h, bind_tc_ok,
     sub32 (by
       rw [he, val32 (by decide)]
@@ -421,6 +453,7 @@ theorem Emits.seq {xs ys : List Bool} {f g : Put} (h : Emits xs f) (h' : Emits y
     rw [we.len]
     omega, by omega⟩
   obtain ⟨out, ho, wo⟩ := h' e (p+xs.length) hroom
+
   refine ⟨out, ?_, we.append wo⟩
   dsimp only
   rw [he, bind_tc_ok, List.length_append, ← Nat.add_assoc]
@@ -442,6 +475,7 @@ private theorem emit_flag (hn : n ≤ 31) :
   have he : u32 n = 0#u32 ↔ n = 0 := by
     rw [u32_eq_iff, val32 (by omega)]
     rfl
+
   simp only [flag, bne_iff_ne, ne_eq, he]
   by_cases h : n = 0
   · simp only [h, not_true_eq_false, ↓reduceIte]
@@ -470,11 +504,13 @@ theorem emit_nat_refines (x : Std.U32) : Emits (encodeNatural x.val) (fun w d =>
   have ea : (u32 a).val = a := val32 (by omega)
   have eb : (u32 b).val = b := val32 (by omega)
   have ec : (u32 c).val = c := val32 (by omega)
+
   have h := (emit_flag ha).seq ((emit_flag hb).seq ((emit_flag hc).seq ((emit_flag ht).seq
     ((emit_bit false).seq ((emit_field (u32 c) (n := t) (by omega)).seq
     ((emit_field (u32 b) (n := c) (by omega)).seq
     ((emit_field (u32 a) (n := b) (by omega)).seq (emit_field x (n := a) (by omega)))))))))
   simp only [ea, eb, ec] at h
+
   simp only [codec.emit_nat, log2_refines, bind_tc_ok, show (u32 x.val.log2).val = a from ea,
     show (u32 a.log2).val = b from eb, show (u32 b.log2).val = c from ec, encodeNatural, unroll, List.append_assoc]
   exact h
@@ -489,6 +525,7 @@ theorem encode_natural_refines (x : Std.U32) (hv : 1 ≤ x.val) (hu : x.val ≤ 
     rw [e] at hv
     contradiction)
   have hmax : ¬ x > 2147483647#u32 := Nat.not_lt.mpr hu
+
   exact ⟨e, by
     rw [codec.encode_natural, if_neg h0, if_neg hmax, he]
     rfl, hw⟩
@@ -501,7 +538,9 @@ theorem natural_roundtrip (x : Std.U32) (hv : 1 ≤ x.val) (hu : x.val ≤ 2^31 
   exact ⟨out, _, he, by rw [decode_natural_refines hv hu hw.reads, ← eq32 (x := x) rfl]⟩
 end
 
-section -- Streaming word CMRs
+/-! ### Streaming word CMRs -/
+
+section
 open SimplicityCore.Verification.Merkle SimplicityCore.Verification.Sha256
 open Simplicity (Hash256 Ty)
 open Simplicity.Merkle
@@ -516,10 +555,12 @@ theorem fits_iff {n : Std.Usize} {p : Std.U64} : codec.fits n p = ok true ↔ p.
     change (p.bv >>> 3).toNat = _
     rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
     rfl
+
   simp only [codec.fits, u64_shr_ok _ 3#u32 (by decide), lift, bind_tc_ok]
   have hz : p &&& 7#u64 = 0#u64 ↔ p.val % 8 = 0 := by
     rw [UScalar.eq_equiv, UScalar.val_and]
     exact iff_of_eq (congrArg (· = 0) (Nat.and_two_pow_sub_one_eq_mod p.val 3))
+
   simp only [UScalar.lt_equiv, hz, UScalar.eq_equiv, he, hn]
   split_ifs <;> simp <;> omega
 
@@ -535,6 +576,7 @@ theorem reserve_ok {d : Bytes} {p : Nat} {w : Std.U32} (h : Room d p w.val) :
   have hle : ¬ (⟨(u64 p).bv + (UScalar.cast .U64 w).bv⟩ : Std.U64) < u64 p := by
     rw [UScalar.lt_equiv, he, val64 (by omega)]
     omega
+
   simp only [codec.BitReader.reserve, reader, lift, bind_tc_ok, u64_wrap_add, hle, ↓reduceIte, slice_len_ok,
     fits_ok (n := Slice.len d) (p := ⟨(u64 p).bv + (UScalar.cast .U64 w).bv⟩) (by simpa only [he, Slice.len_val] using ha)]
 
@@ -558,6 +600,7 @@ private theorem combine {k i l r t u out} (a : Insert t k (2*i) l u) (b : Insert
     Insert t (k+1) i (cmrPair l r) out := by
   cases a with
   | merge => omega
+
   | stop _ he hp =>
     cases b with
     | stop => omega
@@ -592,12 +635,14 @@ private theorem carry_spec (t : Tree) (left : Nat) (i : Std.U32) (h : Digest) (h
     exact ⟨h, 31, by
       rw [carry, codec.word_cmr_loop0_loop0, loop.eq_1]
       rfl, by decide, .stop (by omega) hw.1 hw.2⟩
+
   | succ left ih =>
     have hb : left+1 < 2^32 := by omega
     have hk : 31-(left+1) < 32 := by omega
     have hv : (i &&& 1#u32).val = i.val % 2 := by
       rw [UScalar.val_and]
       exact Nat.and_two_pow_sub_one_eq_mod _ 1
+
     rw [carry, codec.word_cmr_loop0_loop0, loop.eq_1]
     simp only [codec.word_cmr_loop0_loop0.body.eq_def t i h (u32 (left+1)), positive32 hb, ↓reduceIte, lift, bind_tc_ok]
     split_ifs with he
@@ -605,6 +650,7 @@ private theorem carry_spec (t : Tree) (left : Nat) (i : Std.U32) (h : Digest) (h
       exact ⟨h, _, by rw [Nat.sub_sub_self hl], hk, .stop (by
         rw [← hv, he]
         rfl) hw.1 hw.2⟩
+
     · have hx : i.val % 2 ≠ 0 := fun e => he (UScalar.eq_of_val_eq (hv.trans e))
       have hlev : core.num.U32.wrapping_sub 30#u32 (u32 left) = ok (u32 (31-(left+1))) := by
         have hle : (u32 left).val ≤ (30#u32).val := (val32 (by omega)).trans_le (show left ≤ 30 by omega)
@@ -613,12 +659,14 @@ private theorem carry_spec (t : Tree) (left : Nat) (i : Std.U32) (h : Digest) (h
       have hj : ix (31-(left+1)) < 32#usize := (ix_val hk).trans_lt hk
       obtain ⟨b, hget, heq⟩ := get_slot t hk
       obtain ⟨c, hc, hc'⟩ := cmr_pair_refines b h
+
       have hi' : (u32 (i.val >>> (1#u32).val)).val = i.val / 2 := val32 (lt_of_le_of_lt (Nat.div_le_self i.val 2) i.hBounds)
       rw [Nat.pow_succ] at hs
       obtain ⟨a, j, ha, hj', ha'⟩ := ih (u32 (i.val >>> (1#u32).val)) c (by omega) (by
         rw [hi']
         omega)
       rw [hi', bytesToHash256_of_toBytesList hc', heq, show 31-left = 31-(left+1)+1 by omega] at ha'
+
       refine ⟨a, j, ?_, hj', .merge hx ha'⟩
       unfold ix at hget hj
       simp only [dec32 hb, bind_tc_ok, hlev, hj, ↓reduceIte, hget, hc, shr32 (k := 1#u32) (by decide)]
@@ -638,6 +686,7 @@ private theorem run_bit (t : Tree) {b : Nat} (hb : b < width) (hw : width ≤ 2^
     omega)
   rw [hv] at ho
   refine ⟨t.set (ix j) v, ?_, ho⟩
+
   let left := width-(b+1)
   have hl : width-b = left+1 := by
     unfold left
@@ -653,6 +702,7 @@ private theorem run_bit (t : Tree) {b : Nat} (hb : b < width) (hw : width ≤ 2^
   have hsel : (if u32 bit.toNat = 0#u32 then ok z else ok o) = ok a := by cases bit <;> rfl
   have hlt : ix j < 32#usize := (ix_val hj).trans_lt hj
   have ht := array_update_eq t _ v hlt
+
   unfold ix at hlt ht
   unfold carry at hc
   rw [show u32 31 = 31#u32 from rfl] at hc
@@ -678,6 +728,7 @@ private theorem run_block (room : Room d off width) (hw : width ≤ 2^31)
     obtain ⟨out, he, hi⟩ := run_bit (z := z) (o := o) t hb hw hr'
     refine ⟨out, he, ?_⟩
     simpa only [scribeWordCmr, apply_ite bytesToHash256, hz, ho] using hi
+
   | succ k ih =>
     have hp : i*2^(k+1) = 2*i*2^k := by
       rw [Nat.pow_succ]
@@ -687,15 +738,18 @@ private theorem run_block (room : Room d off width) (hw : width ≤ 2^31)
     have first : 2*i*2^k + 2^k ≤ width := by
       rw [← hp]
       exact le_trans (Nat.add_le_add_left (Nat.pow_le_pow_right (by decide) (by omega)) _) hb
+
     obtain ⟨u, h1, a⟩ := ih (2*i) (w.extractLsb' (2^k) (2^k)) t first (fun j hj => by
       rw [← hp, hr _ (by omega), BitVec.getLsbD_extractLsb', decide_eq_true (by omega), Bool.true_and]
       congr 1
       omega)
+
     obtain ⟨out, h2, b⟩ := ih (2*i+1) (w.extractLsb' 0 (2^k)) u (by omega) (fun j hj => by
       rw [hq, show off+(i*2^(k+1)+2^k)+j = off+i*2^(k+1)+(2^k+j) by omega, hr _ (by omega),
         BitVec.getLsbD_extractLsb', decide_eq_true (by omega), Bool.true_and]
       congr 1
       omega)
+
     rw [← hp] at h1
     rw [hq, Nat.add_assoc, ← hw'] at h2
     exact ⟨out, h1.trans h2, combine a b⟩
@@ -707,6 +761,7 @@ private theorem word_type (n k : Nat) (a : Digest) (ht : bytesToHash256 a = type
     exact ⟨a, by
       rw [codec.word_cmr_loop1, loop.eq_1]
       rfl, ht⟩
+
   | succ n ih =>
     obtain ⟨b, hb, hb'⟩ := tmr_prod_refines a a
     obtain ⟨out, ho, hs⟩ := ih (k+1) b (by rw [bytesToHash256_of_toBytesList hb', ht, Ty.word, typeRoot]) (by omega)
@@ -724,6 +779,7 @@ private theorem stream_word {k : Nat} (w : BitVec (2^k)) (t : Tree) (hk : k < 32
   obtain ⟨out, he, hi⟩ := run_block room (Nat.pow_le_pow_right (by decide) (by omega)) hz ho k 0 w t (by simp) (by simpa)
   obtain ⟨a, ha, hs⟩ := get_slot out hk
   refine ⟨out, a, ?_, ha, hs.trans (by cases hi with | stop _ he => exact he | merge => contradiction)⟩
+
   simp only [run, Nat.zero_mul, Nat.add_zero, Nat.zero_add, Nat.sub_zero, Nat.sub_self] at he
   rw [he, codec.word_cmr_loop0, loop.eq_1]
   rfl
@@ -740,6 +796,7 @@ theorem word_cmr_refines (n pos : Std.U32) (w : BitVec (2^n.val))
   have room : Room d pos.val (2^n.val) := ⟨hfit, by
     have : pos.val < 2^32 := pos.hBounds
     omega⟩
+
   obtain ⟨u, hu, hu'⟩ := tmr_unit_refines
   obtain ⟨t, ht, ht'⟩ := tmr_sum_refines u u
   obtain ⟨a, ha, ha'⟩ := cmr_unit_refines
@@ -747,21 +804,25 @@ theorem word_cmr_refines (n pos : Std.U32) (w : BitVec (2^n.val))
   obtain ⟨o, ho, ho'⟩ := cmr_injr_refines a
   rw [bytesToHash256_of_toBytesList ha'] at hz' ho'
   rw [bytesToHash256_of_toBytesList hu'] at ht'
+
   obtain ⟨out, s, he, hs, hs'⟩ := stream_word w (Array.repeat _ (Array.repeat _ 0#u8)) hn room
     (bytesToHash256_of_toBytesList hz') (bytesToHash256_of_toBytesList ho') ((cellsMatch_word_iff ..).mp hr)
   obtain ⟨t', ht1, ht2⟩ := word_type n.val 0 t (bytesToHash256_of_toBytesList ht') hn
   obtain ⟨h, hh, hh'⟩ := ihr_finalize_refines s u t'
   obtain ⟨v, hv, hv'⟩ := cmr_jet_refines (u64 (2^n.val)) h
+
   have hres := reserve_ok (w := u32 (2^n.val)) (d := d) (p := pos.val) (by simpa only [val32 hw] using room)
   rw [reader] at hres
   unfold ix at hs
   rw [← eq32 (x := n) rfl] at ht1 hs
+
   refine ⟨v, ?_, ?_⟩
   · have hn' : ¬ n ≥ 32#u32 := Nat.not_le.mpr hn
     simp only [codec.word_cmr, hn', ↓reduceIte, lift, bind_tc_ok, and31 hn, pow32 hn,
       cast64, codec.BitReader.new, hres, Std.uncurry, hu, ht, ha, hz, ho, val32 hw]
     unfold reader at he
     rw [he, bind_tc_ok, ht1, bind_tc_ok, hs, bind_tc_ok, hh, bind_tc_ok, hv, bind_tc_ok]
+
   · rw [hs', bytesToHash256_of_toBytesList hu', ht2, Nat.zero_add] at hh'
     rw [hv', bytesToHash256_of_toBytesList hh']
     rfl

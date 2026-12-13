@@ -1,6 +1,7 @@
-/- Typed reads and writes for the curve frame. -/
-import SimplicityCore.Verification.Secp256k1Hashes
 import SimplicityCore.Verification.JetsCodec
+import SimplicityCore.Verification.Secp256k1Hashes
+
+/-! Typed reads and writes for the curve frame. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -89,6 +90,7 @@ theorem Input.compressed {a : pointTy.Sem} (h : Input cells r.val a) :
   obtain ⟨x, hx, ex⟩ := h'.field
   obtain ⟨o, ho, eo⟩ := WP.spec_imp_exists (decompress_spec (CoreJet.toBit a.1) x)
   have bit (b : Bool) : ((if b then 1#u8 else 0#u8) != 0#u8) = b := by cases b <;> rfl
+
   refine ⟨o, by simp only [jets.secp256k1_curve.compressed, read_bit_refines,
     if_pos (show r.val < 8 * cells.length by omega), hb, bit, hs, hx, ho, bind_tc_ok], by
       rw [eo, ex]
@@ -152,6 +154,7 @@ theorem write_optional_spec (o : core.option.Option Aff)
     simp only [optXY, CurveJet.optional, encode, List.append_nil]
     exact CellsMatch.append (show CellsMatch buf w.val [some false] from hc)
       (CellsMatch.replicate_none _ _ 512)
+
   · exact write_two (fun buf u => jets.write_bit buf u 1#u8)
       (fun buf u => write_affine buf u p) 1#u32 (n := 512) (a := [some true])
       (b := encode (putGe (xy p))) hw rfl (write_bit_of_bool true (by omega))

@@ -1,7 +1,9 @@
-/- Wire identity collection and maximal-sharing decision soundness and completeness. -/
 import SimplicityCore.Spec.Admission
-import SimplicityCore.Verification.RadixPass
+
 import SimplicityCore.Verification.Merkle
+import SimplicityCore.Verification.RadixPass
+
+/-! Wire identity collection and maximal-sharing decision soundness and completeness. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -11,12 +13,18 @@ open simplicity_core
 
 namespace SimplicityCore.Verification.Radix
 
-export SimplicityCore.Verification.Common (Roots)
-
 set_option maxHeartbeats 2000000
 set_option maxRecDepth 4096
 
+export SimplicityCore.Verification.Common (Roots)
+
 /-! ### Maximal sharing of digests -/
+
+def PairwiseDistinct (xs : Digests) := ∀ i j, i ≠ j → atIndex xs i ≠ atIndex xs j
+def ExactVerdict (P : Prop) (s : core.result.Result Unit infer.InferError) := (s = .Ok () ↔ P) ∧ (s = .Err .SharingNotMaximal ↔ ¬ P)
+def Verdict (xs : Digests) (s : core.result.Result Unit infer.InferError) :=
+  (s = .Ok () → ∀ i j, i ≠ j → atIndex xs i ≠ atIndex xs j) ∧
+    (s = .Err .SharingNotMaximal → ∃ i j, i ≠ j ∧ atIndex xs i = atIndex xs j)
 
 section
 variable {xs : Digests} (small : xs.length < 2^32)
@@ -28,6 +36,7 @@ private theorem init (a : Order) :
   unfold infer.check_maximal_sharing_into_loop0
   apply loop.spec_decr_nat (measure := fun (_, n) => n.val)
     (inv := fun (o, n) => o.length = a.length ∧ n.val ≤ xs.length ∧ ∀ i : Fin xs.length, n.val ≤ i.val → Entry o i.val i.val)
+
   · rintro ⟨o, n⟩ ⟨len, hn, p⟩
     simp only [infer.check_maximal_sharing_into_loop0.body]
     split
@@ -47,6 +56,7 @@ private theorem init (a : Order) :
     · rename_i h
       change ¬ 0 < n.val at h
       exact (WP.spec_ok _).mpr (.inr ⟨rfl, Equiv.refl _, fun _ _ _ _ _ _ b hb => by omega, fun i => p i (by omega)⟩)
+
   · simp only [Slice.len_val]
     exact ⟨trivial, le_rfl, fun i h => by omega⟩
 
@@ -57,12 +67,14 @@ private theorem sort {a : Order} (b : Order) (h : Ordered xs a 32) :
   unfold infer.check_maximal_sharing_into_loop1
   apply loop.spec_decr_nat (measure := fun (_, _, n) => n.val)
     (inv := fun (u, v, n) => (xs.length ≤ v.length ∨ b.length < xs.length) ∧ n.val ≤ 16 ∧ Ordered xs u (n.val*2))
+
   · rintro ⟨u, v, n⟩ ⟨space, hn, p⟩
     have fits {o : Order} {r} (q : Ordered xs o r) : xs.length ≤ o.length := by
       by_contra! short
       obtain ⟨_, _, entries⟩ := q
       obtain ⟨x, h, _⟩ := entries ⟨o.length, short⟩
       simp at h
+
     simp only [infer.check_maximal_sharing_into_loop1.body]
     split
     · rename_i hp
@@ -75,6 +87,7 @@ private theorem sort {a : Order} (b : Order) (h : Ordered xs a 32) :
       have vk : k.val = m.val*2 := val32 (by omega)
       have vl : l.val = k.val+1 := val32 (by omega)
       rw [show n.val*2 = l.val+1 by omega] at p
+
       obtain ⟨⟨s, r⟩, er, hr⟩ := WP.spec_imp_exists (radix_pass small v (byte := l) (by omega) p)
       unfold l k at er
       simp only [em, mul, inc32, bind_tc_ok, er]
@@ -91,15 +104,18 @@ private theorem sort {a : Order} (b : Order) (h : Ordered xs a 32) :
           have ordered : Ordered xs w k.val := by simpa using hx
           rw [vk] at ordered
           exact (WP.spec_ok _).mpr ⟨⟨.inl (fits g), show m.val ≤ 16 by omega, ordered⟩, show m.val < n.val by omega⟩
+
     · rename_i hz
       rw [Nat.eq_zero_of_not_pos (show ¬ 0 < n.val from hz), Nat.zero_mul] at p
       exact (WP.spec_ok _).mpr (.inr ⟨rfl, p⟩)
+
   · exact ⟨le_or_gt _ _, by decide, h⟩
 
 private theorem digest_eq (a b : Digest) :
     core.Array.Insts.CoreCmpPartialEqArray.eq core.U8.Insts.CoreCmpPartialEqU8 a b ⦃ fun r => r = true ↔ a = b ⦄ := by
   unfold core.Array.Insts.CoreCmpPartialEqArray.eq core.Array.Insts.CoreCmpPartialEqArray.eq_loop
   apply loop.spec_decr_nat (measure := fun i => 32 - i.val) (inv := fun i => ∀ j, j < i.val → a.val[j]? = b.val[j]?)
+
   · intro i p
     unfold core.Array.Insts.CoreCmpPartialEqArray.eq_loop.body
     split
@@ -109,6 +125,7 @@ private theorem digest_eq (a b : Digest) :
       have hb : i.val < b.val.length := hi.trans_eq b.property.symm
       simp only [rust_primitives.slice.array_index, core.U8.Insts.CoreCmpPartialEqU8,
         slice_index_usize_ok (Array.to_slice a) i ha, slice_index_usize_ok (Array.to_slice b) i hb, bind_tc_ok, beq_iff_eq]
+
       split
       · rename_i eq
         obtain ⟨k, ek, vk⟩ := usize_add_ok (x := i) (y := 1#usize) (usize_small_le_max (by
@@ -126,6 +143,7 @@ private theorem digest_eq (a b : Digest) :
         exact (WP.spec_ok _).mpr ⟨by simp, fun e => by
           subst b
           exact (ne rfl).elim⟩
+
     · rename_i hi
       change ¬ i.val < 32 at hi
       refine (WP.spec_ok _).mpr ⟨fun _ => Subtype.ext (List.ext_getElem (by rw [Array.length_eq, Array.length_eq])
@@ -133,6 +151,7 @@ private theorem digest_eq (a b : Digest) :
       have hj : j < 32 := by rwa [Array.length_eq] at ha
       have q := p j (by omega)
       rwa [List.getElem?_eq_getElem ha, List.getElem?_eq_getElem hb, Option.some.injEq] at q
+
   · exact fun _ h => (Nat.not_lt_zero _ h).elim
 
 private theorem together {σ : Equiv.Perm (Fin xs.length)} (g : Grouped xs σ 0)
@@ -144,12 +163,6 @@ private theorem together {σ : Equiv.Perm (Fin xs.length)} (g : Grouped xs σ 0)
   rw [Array.length_eq] at hk
   exact UScalar.eq_of_val_eq (q ⟨k, hk⟩ (Nat.zero_le _))
 
-def PairwiseDistinct (xs : Digests) := ∀ i j, i ≠ j → atIndex xs i ≠ atIndex xs j
-def ExactVerdict (P : Prop) (s : core.result.Result Unit infer.InferError) := (s = .Ok () ↔ P) ∧ (s = .Err .SharingNotMaximal ↔ ¬ P)
-def Verdict (xs : Digests) (s : core.result.Result Unit infer.InferError) :=
-  (s = .Ok () → ∀ i j, i ≠ j → atIndex xs i ≠ atIndex xs j) ∧
-    (s = .Err .SharingNotMaximal → ∃ i j, i ≠ j ∧ atIndex xs i = atIndex xs j)
-
 private theorem scan {a : Order} (ha : Ordered xs a 0) :
     infer.check_maximal_sharing_into_loop2 xs a (Slice.len xs) .None ⦃ ExactVerdict (PairwiseDistinct xs) ⦄ := by
   obtain ⟨σ, g, p⟩ := ha
@@ -160,6 +173,7 @@ private theorem scan {a : Order} (ha : Ordered xs a 0) :
     (inv := fun (n, prev) => nd n.val ∧ match prev with
       | .None => n.val = xs.length
       | .Some x => ∃ j, n.val = j.val ∧ x = f j)
+
   · rintro ⟨n, prev⟩ ⟨q, h⟩
     simp only [infer.check_maximal_sharing_into_loop2.body]
     split
@@ -181,6 +195,7 @@ private theorem scan {a : Order} (ha : Ordered xs a 0) :
       simp only [ei, slice_len_ok, bind_tc_ok, ge_iff_le, UScalar.le_equiv, Slice.len_val,
         not_le.mpr hr, ev, lift, not_le.mpr hv', read, ↓reduceIte]
       have next (d : nd i.val) : (nd i.val ∧ ∃ j, i.val = j.val ∧ f u = f j) ∧ i.val < n.val := ⟨⟨d, u, rfl, rfl⟩, by omega⟩
+
       cases prev with
       | none =>
         dsimp only at h
@@ -203,6 +218,7 @@ private theorem scan {a : Order} (ha : Ordered xs a 0) :
               change ⟨i.val, hi⟩ < r at lr
               omega) eq))
           · exact q l r (by omega) lr eq
+
     · rename_i hz
       rw [Nat.eq_zero_of_not_pos (show ¬ 0 < n.val from hz)] at q
       apply (WP.spec_ok _).mpr
@@ -213,6 +229,7 @@ private theorem scan {a : Order} (ha : Ordered xs a 0) :
       rcases lt_or_gt_of_ne (fun e => ne (congrArg σ e)) with lt | gt
       · exact q i j (Nat.zero_le _) lt eq
       · exact q j i (Nat.zero_le _) gt eq.symm
+
   · simp only [Slice.len_val]
     exact ⟨fun _ _ _ => by omega, trivial⟩
 
@@ -225,6 +242,7 @@ private theorem check (xs : Digests) (a b : Order) :
   · exact (WP.spec_ok _).mpr ⟨⟨by simp, by simp⟩, fun le => absurd ‹_› (not_lt.mpr le)⟩
   rename_i hn
   have small : xs.length < 2^32 := (Nat.le_of_not_gt hn).trans_lt codec.DAG_LEN_MAX.hBounds
+
   apply WP.spec_bind (init small a)
   rintro ⟨u, s⟩ h
   cases s with
@@ -270,6 +288,9 @@ def source (wire : Wire) (hidden : Digests) (map : Order) (roots : Roots) (i : N
     let r ← roots.val[j.val]?
     return .live (bytesToHash256 r.ihr)
 
+def Identities (wire : Wire) (hidden : Digests) (map : Order) (roots : Roots) {count : Nat} (ids : Fin count → Identity) :=
+  ∀ i, source wire hidden map roots i.val = some (ids i)
+
 variable {wire : Wire} {hidden : Digests} {map : Order} {roots : Roots} {n : Std.U32} {buf : Digests}
 
 private def Collected (src : Nat → Option Identity) (xs : Digests) (i : Nat) :=
@@ -283,6 +304,7 @@ private theorem collect (len : buf.length = n.val) (wire : Wire) (hidden : Diges
   simp only [infer.collect_wire_identities_into, lift, bind_tc_ok, infer.collect_wire_identities_into_loop]
   apply loop.spec_decr_nat (measure := fun (_, k) => k.val)
     (inv := fun (o, k) => k.val ≤ n.val ∧ o.length = n.val ∧ ∀ i, i < n.val → k.val ≤ i → Collected src o i)
+
   · rintro ⟨o, k⟩ ⟨hk, ho, q⟩
     simp only [infer.collect_wire_identities_into_loop.body]
     split
@@ -301,6 +323,7 @@ private theorem collect (len : buf.length = n.val) (wire : Wire) (hidden : Diges
       have miss {Q : Prop} (h : src i.val = none) :
           ((core.result.Result.Err infer.InferError.Workspace : core.result.Result Unit infer.InferError) = .Err .Workspace ∧
             ∃ j, j < n.val ∧ src j = none) ∨ Q := .inl ⟨rfl, i.val, by omega, h⟩
+
       simp only [ei, slice_len_ok, bind_tc_ok, ge_iff_le, UScalar.le_equiv, Slice.len_val, not_le.mpr hi, ↓reduceIte]
       split
       · rename_i missing
@@ -308,6 +331,7 @@ private theorem collect (len : buf.length = n.val) (wire : Wire) (hidden : Diges
       rename_i hw
       have hw' := Nat.lt_of_not_ge hw
       simp only [slice_index_usize_ok wire i hw', bind_tc_ok, lift, U32.cast_Usize_val_eq]
+
       split
       · rename_i tag
         split
@@ -319,6 +343,7 @@ private theorem collect (len : buf.length = n.val) (wire : Wire) (hidden : Diges
         simp only [slice_index_eq hidden (U32.cast_Usize_val_eq _) hh', ed, bind_tc_ok, slice_update_ok o i d hi, WP.spec_ok]
         exact next d (.hidden (bytesToHash256 (hidden.val[wire.val[i.val].left.val]'hh')))
           (by simp [src, source, List.getElem?_eq_getElem hw', tag, List.getElem?_eq_getElem hh']) (bytesToHash256_of_toBytesList hd)
+
       · rename_i tag
         split
         · rename_i missing
@@ -335,9 +360,11 @@ private theorem collect (len : buf.length = n.val) (wire : Wire) (hidden : Diges
         simp only [slice_index_eq roots (U32.cast_Usize_val_eq _) hr', bind_tc_ok, slice_update_ok o i _ hi, WP.spec_ok]
         exact next _ (.live (bytesToHash256 (roots.val[map.val[i.val].val]'hr').ihr))
           (by simp [src, source, List.getElem?_eq_getElem hw', tag, List.getElem?_eq_getElem hm', List.getElem?_eq_getElem hr']) rfl
+
     · rename_i hz
       have zero := Nat.eq_zero_of_not_pos (show ¬ 0 < k.val from hz)
       exact (WP.spec_ok _).mpr (.inr ⟨rfl, ho, fun i h => q i h (by omega)⟩)
+
   · simp only [U32.cast_Usize_val_eq]
     exact ⟨le_rfl, len, fun _ h g => (not_le.mpr h g).elim⟩
 
@@ -347,9 +374,6 @@ private theorem injective : Function.Injective bytesToHash256 := fun _ _ e => by
   exact Subtype.ext (by
     simpa only [List.map_map, show (fun b : BitVec 8 => (⟨b⟩ : Std.U8)) ∘ UScalar.bv = id from rfl, List.map_id] using
       congrArg (List.map (fun b : BitVec 8 => (⟨b⟩ : Std.U8))) p)
-
-def Identities (wire : Wire) (hidden : Digests) (map : Order) (roots : Roots) {count : Nat} (ids : Fin count → Identity) :=
-  ∀ i, source wire hidden map roots i.val = some (ids i)
 
 private theorem collected_verdict {xs : Digests} {s : core.result.Result Unit infer.InferError} {m : Nat} (h : xs.length = m)
     (c : ∀ i, i < m → Collected (source wire hidden map roots) xs i) (v : Verdict xs s) :
@@ -362,6 +386,7 @@ private theorem collected_verdict {xs : Digests} {s : core.result.Result Unit in
     exact ⟨id, es, by
       rw [← hd, ← ed]
       rfl⟩
+
   choose ids h₁ h₂ using eq
   exact ⟨ids, h₁, fun hs i j ne e => v.1 hs i j ne (injective (by rw [h₂, h₂, e])),
     fun hs => let ⟨i, j, ne, e⟩ := v.2 hs
@@ -389,12 +414,14 @@ theorem check_wire_sharing_refines {work work' : Order} {out : Digests} {s : cor
   obtain ⟨hw, run⟩ := guard_passed run (by
     rintro ⟨⟩
     exact tested rfl)
+
   obtain ⟨head, tail, back, esp, hhead, _⟩ := split_at_mut_ok (n := n) buf (Nat.le_of_not_lt hb)
   obtain ⟨⟨res, xs⟩, ec, h⟩ := WP.spec_imp_exists (collect hhead wire hidden map roots)
   simp only [esp, bind_tc_ok, Std.uncurry, ec] at run
   rcases h with ⟨rfl, _⟩ | ⟨rfl, hx, c⟩
   · cases run
     exact (tested rfl).elim
+
   obtain ⟨a, b, bk, es, _, _⟩ := split_at_mut_ok (n := n) work (Nat.le_of_not_lt hw)
   obtain ⟨⟨r, u, v⟩, er, v'⟩ := WP.spec_imp_exists (check_maximal_sharing_into_refines xs a b)
   simp only [es, bind_tc_ok, Std.uncurry, er] at run
@@ -414,11 +441,13 @@ theorem verify_wire_sharing_into_iff {work : Order} {ids : Fin n.val → Identit
   · have v := valid ⟨i, hi⟩
     rw [show source wire hidden map roots i = _ from v] at e
     contradiction
+
   obtain ⟨a, b, bk, es, ha, hb⟩ :=
     split_at_mut_ok (n := n) work (show n.val ≤ work.length by omega)
   obtain ⟨⟨r, u, v⟩, er, q⟩ := WP.spec_imp_exists
     (check_maximal_sharing_into_iff (a := a) (b := b) (xs := xs)
       (hx.trans_le size) (hx.trans_le ha.ge) (by omega))
+
   have eq (i : Fin n.val) : bytesToHash256 (atIndex xs (i.cast hx.symm)) = (ids i).digest := by
     obtain ⟨id, d, es, ed, hd⟩ := c i.val i.isLt
     rw [valid i, Option.some.injEq] at es
@@ -434,6 +463,7 @@ theorem verify_wire_sharing_into_iff {work : Order} {ids : Fin n.val → Identit
      fun h i j ne e => h (i.cast hx.symm) (j.cast hx.symm)
         (fun g => ne (Fin.ext (Fin.mk.inj g)))
         (injective (by rw [eq, eq, e]))⟩
+
   refine WP.exists_imp_spec ⟨(r, back (xs, tail), bk (u, v)), ?_, ?_⟩
   · simp only [infer.check_wire_sharing, lift, bind_tc_ok, slice_len_ok, gt_iff_lt,
       UScalar.lt_equiv, Slice.len_val, U32.cast_Usize_val_eq,

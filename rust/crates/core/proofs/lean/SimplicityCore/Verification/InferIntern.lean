@@ -1,5 +1,5 @@
-import SimplicityCore.Verification.InferTrie
 import SimplicityCore.Verification.CodecWire
+import SimplicityCore.Verification.InferTrie
 
 /-! Type-variable interning and unification-table invariants over the Patricia trie. -/
 
@@ -43,6 +43,7 @@ theorem Index.canonical (h : Index ys n tr root) {ms : Slice Digest} {τ : Fin n
     (h.binary _ (slot l hl hp)).elim (fun h e => ty_unit_ne_sum (e.symm.trans h)) (fun h e => ty_unit_ne_prod (e.symm.trans h))
   have unit (l : Fin n) (hl : l.val < ys.length) (hp : ¬0 < l.val) : (ys.val[l.val]'hl).tag = types.TY_UNIT := by
     rcases (hw.entry_wf l).2.2.2 with ⟨h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ <;> first | exact h | omega
+
   by_cases hip : 0 < i.val
   · by_cases hjp : 0 < j.val
     · obtain ⟨_, _, tree⟩ := h.tree (by omega)
@@ -52,7 +53,9 @@ theorem Index.canonical (h : Index ys n tr root) {ms : Slice Digest} {τ : Fin n
       have hh := congrArg UScalar.val (tree.unique h1 (slot j hj hjp))
       rw [val32 (by omega), val32 (by omega)] at hh
       exact Fin.ext hh
+
     · exact (hn i hi hip (ht.trans (unit j hj hjp))).elim
+
   · by_cases hjp : 0 < j.val
     · exact (hn j hj hjp (ht.symm.trans (unit i hi hip))).elim
     · exact Fin.ext (by omega)
@@ -67,6 +70,7 @@ theorem Added.live_eq (h : Added ys zs n id q) (hn : 0 < n) : live zs (n+1) = in
   obtain ⟨e, he, hq⟩ := h.atNew
   simp only [live, Set.mem_setOf_eq, Set.mem_insert_iff, Prod.mk.injEq]
   refine ⟨fun ⟨hp, hi, a, ha, e'⟩ => ?_, fun h' => ?_⟩
+
   · subst e'
     by_cases hh : i.val = n
     · rw [hh, he, Option.some.injEq] at ha
@@ -74,6 +78,7 @@ theorem Added.live_eq (h : Added ys zs n id q) (hn : 0 < n) : live zs (n+1) = in
       exact .inl ⟨UScalar.eq_of_val_eq (hh.trans h.idx.symm), hq⟩
     · have hlt : i.val < n := by omega
       exact .inr ⟨hp, hlt, a, (h.prev _ hlt).symm.trans ha, rfl⟩
+
   · rcases h' with ⟨rfl, rfl⟩ | ⟨hp, hi, a, ha, rfl⟩
     · rw [h.idx]
       exact ⟨hn, Nat.lt_succ_self _, e, he, hq⟩
@@ -90,6 +95,7 @@ theorem Index.first (h : Index ys n tr root) (ha : Added ys zs n id q) (hq : q.B
     Index zs (n+1) tr (marker ||| id) := by
   have empty : live ys n = ∅ := Set.eq_empty_of_forall_notMem fun _ hp =>
     Nat.not_lt_of_ge (hn.symm ▸ hp.1) hp.2.1
+
   apply h.add ha hq
   rw [empty, show insert (id, q) (∅ : Keys) = {(id, q)} by
     ext
@@ -108,6 +114,7 @@ theorem Index.next (h : Index ys n tr root) (ha : Added ys zs n id q) (hq : q.Bi
   have fresh : u32 (n-2) ∉ A := fun hh => by
     have := fit _ hh
     omega
+
   refine ⟨parent, old, by
     rw [infer.descend, marker_eq, bind_tc_ok]
     exact hd,
@@ -169,11 +176,14 @@ private theorem grafted_ok (ha : addr.val < tr.length) (hm : addr < marker) (hi 
   have hne' : parent.val ≠ addr.val := fun h => hne (UScalar.eq_of_val_eq h)
   have h1 : addr.val < tr.val.length := ha
   refine ⟨hm, hi, ?_, fun node hget hp => ?_, fun j hj h => ?_⟩
+
   · unfold grafted
     split_ifs <;> try split
     all_goals simp only [Slice.set_val_eq, U32.cast_Usize_val_eq, List.getElem?_set, hne', ↓reduceIte, h1]
+
   · simp only [grafted, ne_of_lt hp, ↓reduceIte, hget, Slice.set_val_eq, U32.cast_Usize_val_eq,
       List.getElem?_set, List.length_set, (List.getElem?_eq_some_iff.mp hget).choose]
+
   · have n1 : parent.val ≠ j.val := fun he => h (UScalar.eq_of_val_eq he.symm)
     have n2 : addr.val ≠ j.val := fun he => hj (UScalar.eq_of_val_eq he.symm)
     unfold grafted
@@ -199,19 +209,23 @@ private theorem install_eq (h : 2 ≤ id.val) (ha : addr.val = id.val-2) (hv : a
     rw [inc32, val32 (by omega)]
   obtain ⟨v, he, hh⟩ := q.lookup_bit (u32 k)
   rw [val32 (by omega)] at hh
+
   let a := branch k (q.bit k) (marker ||| id) old
   let t := tr.set (UScalar.cast .Usize addr) a
   have hz : (if v = 0#u32 then ok (marker ||| id, old) else ok (old, marker ||| id)) = ok (a.zero, a.one) := by
     simp only [hh]
     unfold a branch
     cases q.bit k <;> rfl
+
   simp only [install, hi, ↓reduceIte, hs, bind_tc_ok, slice_len_ok, hlt, hstop, hd, he, hz, Slice.index_mut_usize,
     slice_index_eq tr (U32.cast_Usize_val_eq addr) hv, grafted]
   rw [show (⟨u32 k, a.zero, a.one⟩ : infer.Branch) = a by
     unfold a branch
     cases q.bit k <;> rfl]
+
   by_cases hm : parent = marker
   · rw [if_pos hm, if_pos hm, if_pos hm]
+
   rw [if_neg hm, if_neg hm, if_neg hm]
   have hp := U32.cast_Usize_val_eq parent
   have ht : t.length = tr.length := Slice.set_length ..
@@ -226,6 +240,7 @@ private theorem install_eq (h : 2 ≤ id.val) (ha : addr.val = id.val-2) (hv : a
     rw [if_pos hp', slice_index_eq t hp hi', bind_tc_ok, hev, List.getElem?_eq_getElem hl]
     simp only [patch]
     split <;> rw [bind_tc_ok, slice_update_ok t _ _ (hp.trans_lt hi'), bind_tc_ok]
+
   · rw [if_neg (show ¬ UScalar.cast .Usize parent < Slice.len t by
         rw [UScalar.lt_equiv, hp, Slice.len_val, ht]
         exact hl), List.getElem?_eq_none (Nat.le_of_not_lt hl)]
@@ -242,14 +257,17 @@ theorem install_preserves {n : Nat} {i ys' ms' l' tr' root'} (h : Index ys n tr 
   · rw [install, if_pos (show id = 1#u32 from UScalar.eq_of_val_eq (hi.trans hn))] at run
     cases run
     exact ⟨rfl, rfl, rfl, h.first added hq hn⟩
+
   have ha : (u32 (n-2)).val = id.val - 2 := by rw [val32 (by omega), hi]
   obtain ⟨parent, old, hd, hne, build⟩ := h.next added hq fit at' hn (by omega)
+
   by_cases hb : (u32 (n-2)).val < tr.length
   · rw [install_eq (by omega) ha hb hk hd hne] at run
     cases run
     exact ⟨rfl, rfl, rfl, build _ (grafted_ok hb (by
       change (u32 _).val < 2^31
       omega) (by omega) hne)⟩
+
   · have hm : UScalar.cast .Usize (u32 (n-2)) ≥ Slice.len tr := by
       rw [ge_iff_le, UScalar.le_equiv, U32.cast_Usize_val_eq, Slice.len_val]
       omega
@@ -275,6 +293,7 @@ private theorem binary_preserves {tys : Arena} {tmrs : Slice Digest} {len : Std.
   | Ok _ =>
     obtain ⟨_, _, hl, _, _, _, _, _, _, _, hw⟩ := hr
     exact ⟨⟨_, hw⟩, by omega, hy⟩
+
   | Err _ =>
     obtain ⟨_, rfl, rfl, rfl⟩ := hr
     exact ⟨⟨_, hwf⟩, le_rfl, rfl⟩
@@ -295,6 +314,7 @@ private theorem addRow_types {bit : Std.U32} {res} (h : HasTypes ys ms l)
   obtain ⟨τ, wf⟩ := h
   obtain ⟨_, _, _, _, hs, h1⟩ := binary_preserves (ty_push_sum_refines _ _ _ _ wf q.left q.right)
   obtain ⟨_, _, _, _, hp, h2⟩ := binary_preserves (ty_push_prod_refines _ _ _ _ wf q.left q.right)
+
   simp only [infer.add_row, marker_eq, lift, bind_tc_ok] at run
   split at run <;> simp only [hs, hp, bind_tc_ok, Std.uncurry] at run <;> split at run
   all_goals first
@@ -311,6 +331,7 @@ theorem intern_preserves (h : HasTypes ys ms l) (kind a b : Std.U32) :
   have add (bit : Std.U32) := addRow_types (tr := tr) (root := root) (q := ⟨kind, a,
       b⟩) (bit := bit) (res := r) (zs := zs) (ns := ns) (m := m) (tr' := t) (root' := u) h
   have old : HasTypes ys ms l ∧ l.val ≤ l.val ∧ ys.length = ys.length := ⟨h, le_rfl, rfl⟩
+
   simp only [infer.intern, marker_eq, lift, bind_tc_ok, slice_len_ok] at run
   repeat' first
     | cases run
@@ -332,6 +353,7 @@ private theorem addRow_spec {τ : Fin l.val → Simplicity.Ty} (wf : WfTyArena y
       exact ty_push_sum_refines _ _ _ _ wf _ _
     · rw [hq.resolve_left ‹_›]
       exact ty_push_prod_refines _ _ _ _ wf _ _
+
   obtain ⟨res, y, v, len, he, hy, _, post⟩ := push
   simp only [infer.add_row, marker_eq, lift, bind_tc_ok] at run
   obtain ⟨idx, rfl, inst⟩ : ∃ idx, res = .Ok idx ∧
@@ -341,6 +363,7 @@ private theorem addRow_spec {τ : Fin l.val → Simplicity.Ty} (wf : WfTyArena y
       cases res with
       | Err _ => cases run
       | Ok idx => exact ⟨idx, rfl, run⟩
+
   obtain ⟨_, _, hl, hi, _, _, _, _, prev, tag, hw⟩ := post
   have added : Added ys y l.val idx q := ⟨hi, by
     obtain ⟨hlt, ht, ha, hb⟩ := tag hw.len_le_tys
@@ -349,6 +372,7 @@ private theorem addRow_spec {τ : Fin l.val → Simplicity.Ty} (wf : WfTyArena y
     fun j hj => by
       rw [List.getElem?_eq_getElem (hj.trans_le (wf.len_le_tys.trans hy.ge)), List.getElem?_eq_getElem (hj.trans_le wf.len_le_tys),
           (prev j hj).1]⟩
+
   have hm := (install_types inst).2.2
   have hs : l.val < 2^31 := by
     rw [hm, hl] at small
@@ -367,6 +391,7 @@ private theorem intern_index {τ : Fin l.val → Simplicity.Ty} (wf : WfTyArena 
   case neg =>
     rw [if_neg hl] at run
     exact add 0 (.inl (Nat.le_antisymm (Nat.le_of_not_lt hl) h.pos)) run
+
   rw [if_pos hl] at run
   have hlt : 1 < l.val := hl
   obtain ⟨A, fit, tree⟩ := h.tree hlt
@@ -377,6 +402,7 @@ private theorem intern_index {τ : Fin l.val → Simplicity.Ty} (wf : WfTyArena 
   have hx : x.Binary := h.binary _ hmem
   obtain ⟨_, _, e, hget, rfl⟩ := hmem
   obtain ⟨he, hval⟩ := List.getElem?_eq_some_iff.mp hget
+
   have hh : infer.descend tr root q.tag q.left q.right 0#u32 = ok (par, marker ||| i) := by
     rw [infer.descend, marker_eq, bind_tc_ok]
     exact hd
@@ -390,10 +416,12 @@ private theorem intern_index {τ : Fin l.val → Simplicity.Ty} (wf : WfTyArena 
     hplace k hs (by
       have := hs.1
       omega)⟩
+
   simp only [hh, bind_tc_ok, Std.uncurry, marker_eq, lift, leaf_id hi, hge, ↓reduceIte,
     slice_len_ok, hidx, slice_index_eq ys (U32.cast_Usize_val_eq i) he, hval, bne_iff_ne] at run
   split at run
   · exact add _ (splitAt _ (Key.tag_split hq hx ‹_›)) run
+
   have ht' : q.tag = (key e).tag := not_not.mp ‹_›
   split at run
   · rename_i he
@@ -403,10 +431,12 @@ private theorem intern_index {τ : Fin l.val → Simplicity.Ty} (wf : WfTyArena 
       (u32_wrap_add ..).trans (congrArg (fun x : BitVec 32 => ok (⟨x⟩ : Std.U32)) (BitVec.ofNat_add 32 j).symm)
     rw [log2_refines, bind_tc_ok, ha, bind_tc_ok] at run
     exact add _ (splitAt _ hs) run
+
   rename_i left
   split at run
   · rw [log2_refines, bind_tc_ok] at run
     exact add _ (splitAt _ (Key.right_split ht' (not_not.mp left) ‹_›)) run
+
   · cases run
     exact h
 

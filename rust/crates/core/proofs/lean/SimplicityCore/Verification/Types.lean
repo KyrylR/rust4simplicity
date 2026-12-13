@@ -1,6 +1,7 @@
-import SimplicityCore.Verification.Common
-import SimplicityCore.Spec.Ty
 import SimplicityCore.Spec.MerkleRoot
+import SimplicityCore.Spec.Ty
+
+import SimplicityCore.Verification.Common
 import SimplicityCore.Verification.Merkle
 
 /-! The type arena stores widths and Merkle roots for `Simplicity.Ty`.
@@ -19,8 +20,6 @@ open simplicity_core
 
 local notation "TyEntries" => Slice types.TyEntry
 local notation "TyRoots" => Slice (Array Std.U8 32#usize)
-
-private theorem max_cells_val : types.MAX_CELLS.val = 2147483647 := by decide +kernel
 
 /-! ### Well-formed type-arena invariant -/
 
@@ -149,6 +148,8 @@ theorem WfTyArena.tag_le_prod {tys : TyEntries} {tmrs : TyRoots}
 
 /-! ### Core primitive specifications -/
 
+private theorem max_cells_val : types.MAX_CELLS.val = 2147483647 := by decide +kernel
+
 private theorem max_refines (a b : Std.U32) :
     ∃ r, types.max a b = ok r ∧ r.val = max a.val b.val := by
   unfold types.max
@@ -207,6 +208,7 @@ private theorem store_refines (tys : TyEntries) (tmrs : TyRoots)
     rw [U32.cast_Usize_val_eq, u32_max_val, u32_max_eq]
   simp only [slice_len_ok, bind_tc_ok, lift, gt_iff_lt, ge_iff_le, UScalar.lt_equiv,
     UScalar.le_equiv, Slice.len_val, hm]
+
   by_cases h : len.val < tys.length ∧ len.val < tmrs.length ∧ len.val ≤ U32.max
   · rw [if_neg (Nat.not_le_of_gt h.1), if_neg (Nat.not_le_of_gt h.2.1), if_neg (Nat.not_lt_of_ge h.2.2)]
     obtain ⟨len1, hs, hv⟩ := usize_succ_of_index tys len h.1
@@ -218,6 +220,7 @@ private theorem store_refines (tys : TyEntries) (tmrs : TyRoots)
     rw [slice_update_ok tys len entry h.1, bind_tc_ok, slice_update_ok tmrs len tmr h.2.1, bind_tc_ok,
       hs, bind_tc_ok]
     exact ⟨_, _, _, _, rfl, (if_pos h).mpr ⟨_, rfl, hi, rfl, rfl, hv⟩⟩
+
   · refine ⟨core.result.Result.Err types.TyError.CapacityExceeded, tys, tmrs, len, ?_, by simp [h]⟩
     split_ifs <;> first | rfl | omega
 
@@ -249,6 +252,7 @@ private theorem push_node_refines (tys : TyEntries) (tmrs : TyRoots)
   have hgetr := slice_index_eq tmrs (U32.cast_Usize_val_eq entry.right) hr
   simp only [lift, slice_len_ok, bind_tc_ok, ge_iff_le, UScalar.le_equiv, Slice.len_val,
     U32.cast_Usize_val_eq, Slice.length, Nat.not_le_of_gt hl, Nat.not_le_of_gt hr, ↓reduceIte]
+
   by_cases htag : entry.tag = types.TY_SUM
   case' pos => obtain ⟨tmr, htmr, htmr_bytes⟩ := tmr_sum_refines (tmrs.val[entry.left.val]'hl) (tmrs.val[entry.right.val]'hr)
   case' neg => obtain ⟨tmr, htmr, htmr_bytes⟩ := tmr_prod_refines (tmrs.val[entry.left.val]'hl) (tmrs.val[entry.right.val]'hr)
@@ -289,6 +293,7 @@ private theorem wf_push_extend {tys : TyEntries} {tmrs : TyRoots}
   subst len'
   refine ⟨ht.trans_eq (Slice.set_length ..).symm, hm.trans_eq (Slice.set_length ..).symm, ?_⟩
   intro i
+
   by_cases hi : i.val < len.val
   · simp only [Slice.set_val_eq, List.getElem_set, show len.val ≠ i.val by omega, ↓reduceIte,
       extendDenote_lt denote ty i hi]
@@ -301,6 +306,7 @@ private theorem wf_push_extend {tys : TyEntries} {tmrs : TyRoots}
         simpa only [extendDenote, hi, Nat.lt_trans hl hi, Nat.lt_trans hr hi, ↓reduceDIte] using hd⟩)
     · exact .inr (.inr ⟨hl, hr, ht, by
         simpa only [extendDenote, hi, Nat.lt_trans hl hi, Nat.lt_trans hr hi, ↓reduceDIte] using hd⟩)
+
   · have he : i.val = len.val := by omega
     simp only [Slice.set_val_eq, List.getElem_set, he, ↓reduceIte, extendDenote, Nat.lt_irrefl, ↓reduceDIte]
     refine ⟨hb, hmax, hr, ?_⟩
@@ -369,6 +375,7 @@ theorem ty_sum_entry_refines (tys : TyEntries) (tmrs : TyRoots)
       (types.ty_sum_entry tys len left right) := by
   unfold BinaryEntrySpec types.ty_sum_entry
   rw [child_widths_refines, dif_neg (Nat.not_lt_of_ge hwf.len_le_tys)]
+
   by_cases h : left.val < len.val ∧ right.val < len.val
   · rw [dif_pos h, bind_tc_ok]
     obtain ⟨hlv, hlm, _⟩ := hwf.entry_wf ⟨left.val, h.1⟩
@@ -376,6 +383,7 @@ theorem ty_sum_entry_refines (tys : TyEntries) (tmrs : TyRoots)
     dsimp only at hlv hlm hrv hrm
     set leftWidth := (tys.val[left.val]'(h.1.trans_le hwf.len_le_tys)).bit_width
     set rightWidth := (tys.val[right.val]'(h.2.trans_le hwf.len_le_tys)).bit_width
+
     obtain ⟨m, hm, hmv⟩ := max_refines leftWidth rightWidth
     obtain ⟨o, ho, hs⟩ := u32_checked_add_spec m 1#u32
     have := max_cells_bound
@@ -383,6 +391,7 @@ theorem ty_sum_entry_refines (tys : TyEntries) (tmrs : TyRoots)
       change m.val + 1 ≤ U32.max
       omega)] at hs
     obtain ⟨w, rfl, hw⟩ := hs
+
     simp only [h, true_and, ↓reduceDIte, uncurry, hm, ho, bind_tc_ok, Simplicity.Ty.bitSize, ← hlv, ← hrv]
     exact width_check_spec (by
       change w.val = m.val + 1 at hw
@@ -405,6 +414,7 @@ theorem ty_prod_entry_refines (tys : TyEntries) (tmrs : TyRoots)
       (types.ty_prod_entry tys len left right) := by
   unfold BinaryEntrySpec types.ty_prod_entry
   rw [child_widths_refines, dif_neg (Nat.not_lt_of_ge hwf.len_le_tys)]
+
   by_cases h : left.val < len.val ∧ right.val < len.val
   · rw [dif_pos h, bind_tc_ok]
     obtain ⟨hlv, hlm, _⟩ := hwf.entry_wf ⟨left.val, h.1⟩
@@ -412,10 +422,12 @@ theorem ty_prod_entry_refines (tys : TyEntries) (tmrs : TyRoots)
     dsimp only at hlv hlm hrv hrm
     set leftWidth := (tys.val[left.val]'(h.1.trans_le hwf.len_le_tys)).bit_width
     set rightWidth := (tys.val[right.val]'(h.2.trans_le hwf.len_le_tys)).bit_width
+
     obtain ⟨o, ho, hs⟩ := u32_checked_add_spec leftWidth rightWidth
     have := max_cells_bound
     rw [if_pos (by omega)] at hs
     obtain ⟨w, rfl, hw⟩ := hs
+
     simp only [h, true_and, ↓reduceDIte, uncurry, ho, bind_tc_ok, Simplicity.Ty.bitSize, ← hlv, ← hrv]
     exact width_check_spec hw
   · simp [h]
@@ -484,6 +496,7 @@ theorem ty_push_unit_refines (tys : TyEntries) (tmrs : TyRoots)
   obtain ⟨e, he, he_tag, _, _, he_bw⟩ := ty_unit_entry_refines
   obtain ⟨tmr, htmr, htmr_bytes⟩ := tmr_unit_refines
   obtain ⟨res, tys', tmrs', len', hstore, hspec⟩ := store_refines tys tmrs len e tmr
+
   by_cases hcap : len.val < tys.length ∧ len.val < tmrs.length ∧ len.val ≤ U32.max
   · rw [if_pos hcap] at hspec
     obtain ⟨idx, rfl, hidx, htys_eq, htmrs_eq, hlen'⟩ := hspec
@@ -495,6 +508,7 @@ theorem ty_push_unit_refines (tys : TyEntries) (tmrs : TyRoots)
       simp [Slice.set_val_eq, show len.val ≠ j by omega]
     · exact wf_push_extend hwf hcap.1 hcap.2.1 e tmr .unit he_bw (he_bw.symm ▸ (Nat.zero_le types.MAX_CELLS.val : Simplicity.Ty.unit.bitSize ≤ _))
         htmr_bytes (.inl ⟨he_tag, rfl⟩) len'.val hlen'
+
   · rw [if_neg hcap] at hspec
     obtain ⟨rfl, htys_eq, htmrs_eq, hlen_eq⟩ := hspec
     subst tys' tmrs' len'
@@ -549,9 +563,11 @@ private theorem ty_push_binary_refines (isSum : Bool)
           | core.result.Result.Ok e => types.push_node tys tmrs len e
           | core.result.Result.Err e => ok (core.result.Result.Err e, tys, tmrs, len)) := by
     cases isSum <;> rfl
+
   rw [heval]
   unfold BinaryPushSpec
   rw [hr_eq, bind_tc_ok]
+
   by_cases hch : left.val < len.val ∧ right.val < len.val
   · rw [dif_pos hch] at hr_spec
     set ty := mk (denote ⟨left.val, hch.1⟩) (denote ⟨right.val, hch.2⟩)
@@ -564,6 +580,7 @@ private theorem ty_push_binary_refines (isSum : Bool)
       have hr_tmrs : e.right.val < tmrs.val.length := by
         rw [he_r]
         exact Nat.lt_of_lt_of_le hch.2 hwf.len_le_tmrs
+
       obtain ⟨tmr, res, tys', tmrs', len', hpn, htmr_bytes, hstore_spec⟩ :=
         push_node_refines tys tmrs len e hl_tmrs hr_tmrs
       have htmr_spec : toBytesList tmr = (Simplicity.Merkle.typeRoot ty).toBytes := by
@@ -579,6 +596,7 @@ private theorem ty_push_binary_refines (isSum : Bool)
         cases isSum <;>
           simp only [tag, Bool.false_eq_true, ↓reduceIte, ty_sum_ne_prod.symm] at htmr_bytes <;>
           exact htmr_bytes
+
       by_cases hcap : len.val < tys.length ∧ len.val < tmrs.length ∧ len.val ≤ U32.max
       · rw [if_pos hcap] at hstore_spec
         obtain ⟨idx, rfl, hidx, htys_eq, htmrs_eq, hlen'⟩ := hstore_spec
@@ -594,6 +612,7 @@ private theorem ty_push_binary_refines (isSum : Bool)
         · refine wf_push_extend hwf hcap.1 hcap.2.1 e tmr ty he_bw (by omega) htmr_spec (.inr ?_) len'.val hlen'
           refine ⟨he_l ▸ hch.1, he_r ▸ hch.2, ?_⟩
           cases isSum <;> simp [he_tag, tag, ty, mk, he_l, he_r]
+
       · rw [if_neg hcap] at hstore_spec
         obtain ⟨rfl, htys_eq, htmrs_eq, hlen_eq⟩ := hstore_spec
         subst tys' tmrs' len'
@@ -601,12 +620,14 @@ private theorem ty_push_binary_refines (isSum : Bool)
           hpn, rfl, rfl, ?_, rfl, rfl, rfl⟩
         rintro ⟨_, _, _, h1, h2, h3⟩
         exact hcap ⟨h1, h2, h3⟩
+
     · rw [if_neg hbw] at hr_spec
       subst hr_spec
       refine ⟨core.result.Result.Err types.TyError.BitWidthOverflow, tys, tmrs, len,
         rfl, rfl, rfl, ?_, rfl, rfl, rfl⟩
       rintro ⟨_, _, hle, _, _, _⟩
       exact hbw hle
+
   · rw [dif_neg hch] at hr_spec
     subst hr_spec
     refine ⟨core.result.Result.Err types.TyError.InvalidChild, tys, tmrs, len,
@@ -675,6 +696,7 @@ private theorem sum_widths_refines (tys : TyEntries) (tmrs : TyRoots)
   unfold types.sum_widths
   have hn := Nat.not_lt_of_ge hwf.len_le_tys
   rw [get_refines, dif_neg hn]
+
   by_cases h : sum_idx.val < len.val
   · simp only [dif_neg (Nat.not_le_of_gt h), bind_tc_ok, gt_iff_lt, UScalar.lt_equiv,
       Nat.not_lt_of_ge (hwf.tag_le_prod ⟨sum_idx.val, h⟩), ↓reduceIte, dif_pos h]
@@ -777,6 +799,7 @@ theorem ty_push_word_refines (tys : TyEntries) (tmrs : TyRoots)
     ty_push_unit_refines tys tmrs len denote hwf
   unfold types.ty_push_word
   rw [hpush1, bind_tc_ok]
+
   cases r with
   | Err e =>
     obtain ⟨_, hfail1, hlen1_eq, htys1_eq, htmrs1_eq⟩ := hspec1
@@ -784,6 +807,7 @@ theorem ty_push_word_refines (tys : TyEntries) (tmrs : TyRoots)
     refine ⟨_, _, _, _, rfl, rfl, rfl, fun _ _ => ⟨rfl, rfl⟩, ?_, rfl, hwf⟩
     rintro ⟨h1, h2, h3, _⟩
     exact hfail1 ⟨by omega, by omega, by omega⟩
+
   | Ok uIdx =>
     obtain ⟨hlen1, huIdx, _, _, _, hpref1, hwf1⟩ := hspec1
     set denote1 : Fin len1.val → Simplicity.Ty :=
@@ -791,6 +815,7 @@ theorem ty_push_word_refines (tys : TyEntries) (tmrs : TyRoots)
     obtain ⟨r1, tys2, tmrs2, len2, hpush2, htys2, htmrs2, hspec2⟩ :=
       ty_push_sum_refines tys1 tmrs1 len1 denote1 hwf1 uIdx uIdx
     simp only [uncurry, hpush2, bind_tc_ok]
+
     cases r1 with
     | Err e =>
       obtain ⟨hfail2, hlen2_eq, htys2_eq, htmrs2_eq⟩ := hspec2
@@ -805,6 +830,7 @@ theorem ty_push_word_refines (tys : TyEntries) (tmrs : TyRoots)
         simp [Simplicity.Ty.bitSize, max_cells_val]
       · exact hwf.of_prefix_eq (by simpa only [htys1] using hwf.len_le_tys)
           (by simpa only [htmrs1] using hwf.len_le_tmrs) hpref1
+
     | Ok w0Idx =>
       obtain ⟨hl2, hr2, hlen2, hw0Idx, _, _, _, _, hpref2, _, hwf2⟩ := hspec2
       have hpref12 (j : Nat) (hj : j < len.val) :=
@@ -818,6 +844,7 @@ theorem ty_push_word_refines (tys : TyEntries) (tmrs : TyRoots)
       have hdenCur2 : denote2 ⟨w0Idx.val, by omega⟩ = Simplicity.Ty.word 0 := by
         simp [denote2, denote1, extendDenote, hw0Idx, huIdx, hlen1,
           Simplicity.Ty.word, Simplicity.Ty.two]
+
       -- Each product doubles the current word without changing the original prefix.
       apply push_of_wp
       unfold types.ty_push_word_loop
@@ -833,6 +860,7 @@ theorem ty_push_word_refines (tys : TyEntries) (tmrs : TyRoots)
             WfTyArena tysK tmrsK lenK.val denoteK ∧
             (∀ (j : Nat) (hj : j < len.val), denoteK ⟨j, by omega⟩ = denote ⟨j, hj⟩) ∧
             denoteK ⟨curK.val, by omega⟩ = Simplicity.Ty.word iK.val)
+
       · rintro ⟨tysK, tmrsK, lenK, curK, iK⟩
           ⟨hi, hlenK, hcurK, htysK, htmrsK, denoteK, hprefK, hwfK, hdenPrefK, hdenCurK⟩
         unfold types.ty_push_word_loop.body
@@ -842,6 +870,7 @@ theorem ty_push_word_refines (tys : TyEntries) (tmrs : TyRoots)
           obtain ⟨r, tysNext, tmrsNext, lenNext, hpush, htysNext, htmrsNext, hprod_spec⟩ :=
             ty_push_prod_refines tysK tmrsK lenK denoteK hwfK curK curK
           rw [hpush, bind_tc_ok]
+
           cases r with
           | Ok c =>
             obtain ⟨hl, hr, hlenNext, hc, _, _, _, _, hprefNext, _, hwfNext⟩ := hprod_spec
@@ -862,6 +891,7 @@ theorem ty_push_word_refines (tys : TyEntries) (tmrs : TyRoots)
               simpa [extendDenote, show j < lenK.val by omega] using hdenPrefK j hj
             · simp only [extendDenote, show ¬ (c.val < lenK.val) by omega, ↓reduceDIte,
                 hdenCurK, hi1_val, Simplicity.Ty.word]
+
           | Err e =>
             obtain ⟨hfail, hlenNext_eq, htysNext_eq, htmrsNext_eq⟩ := hprod_spec
             subst lenNext tysNext tmrsNext
@@ -879,6 +909,7 @@ theorem ty_push_word_refines (tys : TyEntries) (tmrs : TyRoots)
               omega
             · exact hwf.of_prefix_eq (by simpa only [htysK] using hwf.len_le_tys)
                 (by simpa only [htmrsK] using hwf.len_le_tmrs) hprefK
+
         · have hi_eq : iK.val = n.val := by
             simp at hlt
             omega
@@ -887,6 +918,7 @@ theorem ty_push_word_refines (tys : TyEntries) (tmrs : TyRoots)
           · simpa [hi_eq] using hdenCurK
           · rw [(hwfK.entry_wf ⟨curK.val, by omega⟩).1, hdenCurK, hi_eq, Simplicity.Ty.word_bitSize]
           · rw [(hwfK.entry_wf ⟨curK.val, by omega⟩).2.2.1, hdenCurK, hi_eq]
+
       · refine ⟨Nat.zero_le _, ?_, ?_, htys2.trans htys1,
           htmrs2.trans htmrs1, denote2, hpref12, hwf2, hdenPref2, hdenCur2⟩
         all_goals
@@ -900,6 +932,7 @@ theorem ty_push_word_total (tys : TyEntries) (tmrs : TyRoots)
   obtain ⟨r, tys1, tmrs1, len1, h1⟩ := ty_push_unit_total tys tmrs len
   unfold types.ty_push_word
   rw [h1, bind_tc_ok]
+
   cases r with
   | Err _ => exact ⟨_, _, _, _, rfl⟩
   | Ok uIdx =>
@@ -936,6 +969,7 @@ theorem ty_push_word_total (tys : TyEntries) (tmrs : TyRoots)
               trivial
           · simp only [hlt, ↓reduceIte, WP.spec_ok]
         · exact Nat.zero_le _
+
       obtain ⟨⟨res, tys', tmrs', len'⟩, hloop, _⟩ := WP.spec_imp_exists hloop_spec
       exact ⟨res, tys', tmrs', len', hloop⟩
 

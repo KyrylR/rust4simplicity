@@ -1,9 +1,11 @@
-/- The internal SHA counter wraps modulo 2^64.
-Only a context crossing a jet boundary needs the stricter 2^61 byte bound. -/
 import SimplicityCore.Spec.Jets.Tx
+
 import SimplicityCore.Verification.JetsCtx8
 import SimplicityCore.Verification.Merkle
 import SimplicityCore.Verification.Secp256k1Hashes
+
+/-! The internal SHA counter wraps modulo 2^64.
+Only a context crossing a jet boundary needs the stricter 2^61 byte bound. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -36,12 +38,21 @@ structure Rep (s : Ctx8State) (c : Sha256Ctx8) : Prop where
   count : c.bytes.val = s.bytes % 2^64
   block : toBytesList c.block = s.pending ++ List.replicate (64 - s.pending.length) 0#8
 
+def empty (a : State) (n : Std.U64) : Sha256Ctx8 := ⟨a, Array.repeat 64#usize 0#u8, n⟩
+
+def HashResult (x : Option Hash256) (r : core.result.Result Hash jets.JetError) : Prop :=
+  match r with
+  | .Err e => x = none ∧ e = .Failed
+  | .Ok a => x = some (bytesToHash256 a)
+
+def lockResult : Option Unit → core.result.Result Unit jets.JetError
+  | none => .Err .Failed
+  | some _ => .Ok ()
+
 variable {s : Ctx8State} {c : Sha256Ctx8}
 
 theorem Rep.offset (h : Rep s c) : c.bytes.val % 64 = s.pending.length := by
   rw [h.count, h.off, Nat.mod_mod_of_dvd _ (by decide : 64 ∣ 2^64)]
-
-def empty (a : State) (n : Std.U64) : Sha256Ctx8 := ⟨a, Array.repeat 64#usize 0#u8, n⟩
 
 theorem empty_rep (a : State) (n : Std.U64) (h : n.val % 64 = 0) : Rep ⟨toHash256 a, [], n.val⟩ (empty a n) := by
   refine ⟨h.symm, rfl, (Nat.mod_eq_of_lt n.hBounds).symm, ?_⟩
@@ -83,6 +94,7 @@ theorem ctx8_append_bytes_refines (h : Rep s c) (data : Slice Std.U8) :
       have hc : (a.bytes.bv + (1#u64).bv).toNat = (t.bytes + 1) % 2^64 := by
         rw [BitVec.toNat_add, UScalar.bv_toNat, ha.count, Nat.mod_add_mod]
         rfl
+
       have index : Array.index_mut_usize a.block off ⦃ fun (_, back) => back = a.block.set off ⦄ := by
         have hoff : off.val < a.block.val.length := (Array.length_eq _).symm ▸ show off.val < 64 by omega
         unfold Array.index_mut_usize
@@ -98,6 +110,7 @@ theorem ctx8_append_bytes_refines (h : Rep s c) (data : Slice Std.U8) :
       have next : ctx8AppendBytes s ((data.val.take j.val).map UScalar.bv) = t.push x.bv := by
         rw [vj, List.take_succ_eq_append_getElem hi, List.map_append, append_bytes]
         rfl
+
       by_cases hf : off = 63#usize
       · have h63 : t.pending.length = 63 := he.symm.trans (congrArg UScalar.val hf)
         obtain ⟨out, eo, ho⟩ := compress_refines a.h (a.block.set off x)
@@ -110,15 +123,18 @@ theorem ctx8_append_bytes_refines (h : Rep s c) (data : Slice Std.U8) :
         · simp only [ho, ha.hash, fill, h63, Nat.sub_self, List.replicate_zero, List.append_nil]
         · rw [toBytesList_repeat]
           rfl
+
       · have h63 : t.pending.length ≠ 63 := fun e => hf (UScalar.eq_of_val_eq (he.trans e))
         unfold off at hf
         simp only [if_neg hf, bind_tc_ok, uncurry, WP.spec_ok, next, Ctx8State.push, if_neg h63]
         refine ⟨⟨?_, ha.hash, hc, by simpa [off, x] using fill⟩, by omega⟩
         simp
         omega
+
     · rename_i hi
       rw [List.take_of_length_le (Nat.le_of_not_lt hi)] at ha
       exact (WP.spec_ok _).mpr ha
+
   · exact h
 
 theorem append_array {n} (h : Rep s c) (a : Array Std.U8 n) :
@@ -208,6 +224,7 @@ theorem path_hash_refines (rows : Slice Hash) : path_hash rows ⦃ fun x =>
   suffices path_hash_loop rows init 0#usize
       ⦃ Rep (ctx8AppendBytes ctx8Init ((rows.val.map bytesToHash256).flatMap Hash256.toBytes)) ⦄ from
     WP.spec_bind this fun _ h => finish_refines h
+
   unfold path_hash_loop
   apply loop.spec_decr_nat (measure := fun (_, i) => rows.length - i.val)
     (inv := fun (p, i) => Rep (ctx8AppendBytes ctx8Init (((rows.val.take i.val).map bytesToHash256).flatMap Hash256.toBytes)) p)
@@ -222,9 +239,11 @@ theorem path_hash_refines (rows : Slice Hash) : path_hash rows ⦃ fun x =>
       simp only [WP.spec_ok, vj, List.take_succ_eq_append_getElem h, List.map_append, List.map_singleton, List.flatMap_append,
           List.flatMap_singleton, append_bytes]
       exact ⟨hb, by omega⟩
+
     · rename_i h
       rw [List.take_of_length_le (Nat.le_of_not_lt h)] at ha
       exact (WP.spec_ok _).mpr ha
+
   · exact hi
 
 theorem compute_tap_cache_refines (t : jets.tx.TapView) (tag : State) :
@@ -250,12 +269,14 @@ private theorem compare_loop_refines (a b : Hash) (i : Std.Usize) :
       have ib : i.val < b.val.length := (Array.length_eq _).symm ▸ hi
       simp only [array_index_eq a i hi, array_index_eq b i hi, bind_tc_ok, bne_iff_ne, toBytesList, ← List.map_drop,
         List.drop_eq_getElem_cons ia, List.drop_eq_getElem_cons ib, List.map_cons, lexLess, List.cons.injEq]
+
       by_cases e : a.val[i.val] = b.val[i.val]
       · obtain ⟨j, ej, vj⟩ := usize_succ_of_index a.to_slice i ia
         have q := ih j (show 32 - j.val < 32 - i.val by omega)
         simp only [toBytesList, ← List.map_drop, vj] at q
         simp only [e, ne_eq, not_true_eq_false, ↓reduceIte, ej, bind_tc_ok, true_and]
         exact q
+
       · have ne : a.val[i.val].bv ≠ b.val[i.val].bv := fun he => e (UScalar.eq_of_val_eq (congrArg BitVec.toNat he))
         rw [if_pos e, if_neg ne]
         simp only [e, false_and, decide_eq_true_eq]
@@ -264,6 +285,7 @@ private theorem compare_loop_refines (a b : Hash) (i : Std.Usize) :
           exact (WP.spec_ok _).mpr ⟨iff_of_true (by decide) lt, iff_of_false (by decide) id⟩
         · rw [if_neg lt]
           exact (WP.spec_ok _).mpr ⟨iff_of_false (by decide) lt, iff_of_false (by decide) id⟩
+
     · rw [if_neg hi]
       have ha : a.val.length ≤ i.val := (Array.length_eq _).symm ▸ Nat.le_of_not_lt hi
       have hb : b.val.length ≤ i.val := (Array.length_eq _).symm ▸ Nat.le_of_not_lt hi
@@ -284,12 +306,9 @@ theorem build_tapbranch_refines (tag : State) (a b : Hash) :
   simp only [buildTapbranch, lt]
   split <;> exact tagged_hash_refines _ _ _
 
-open SimplicityCore.Verification.Jets.Secp jets.secp256k1_arith
+section -- Taproot tweak
 
-def HashResult (x : Option Hash256) (r : core.result.Result Hash jets.JetError) : Prop :=
-  match r with
-  | .Err e => x = none ∧ e = .Failed
-  | .Ok a => x = some (bytesToHash256 a)
+open SimplicityCore.Verification.Jets.Secp jets.secp256k1_arith
 
 theorem bytes_state (a : Hash) : ∃ t, sha256.bytes_to_state a = ok t ∧ toHash256 t = bytesToHash256 a :=
   let ⟨t, et, ht⟩ := bytes_to_state_refines a
@@ -305,14 +324,17 @@ theorem tweak_add_refines (a b : Hash) :
   obtain ⟨q, hq, eq⟩ := normalize scalarMod t
   rw [hk] at hx
   rw [hd] at ht
+
   simp only [jets.secp256k1_curve.tweak_add, ek, ed, ex, et, bind_tc_ok, fe_normalize, scalar_normalize, hp, hq, equal_refines, ep, eq,
       tweakAdd, ← hx, ← ht, feNorm, scNorm]
   split_ifs with hpk hs
   all_goals try exact (WP.spec_ok _).mpr ⟨by simp [Bool.eq_false_iff.mpr ‹¬_ = true›], rfl⟩
+
   obtain ⟨o, ho, eo⟩ := WP.spec_imp_exists (decompress_spec false x)
   simp only [hpk, hs, Bool.true_and, ho, bind_tc_ok, ← eo]
   rcases o with _ | pt
   · exact (WP.spec_ok _).mpr ⟨rfl, rfl⟩
+
   have red : Reduced (xy pt) := liftX_reduced ((beq_iff_eq.mp hpk) ▸ Nat.mod_lt (limbsVal x) secpP_prime.pos) eo.symm
   obtain ⟨j, hj, _, ej⟩ := WP.spec_imp_exists (ecmult_spec ONE (pt, ONE) t red)
   obtain ⟨r, hr, er⟩ := WP.spec_imp_exists (normalize_spec j)
@@ -324,6 +346,7 @@ theorem tweak_add_refines (a b : Hash) :
   rw [bind_some, bind_some, ← er]
   rcases r with _ | ⟨u, v⟩
   · exact (WP.spec_ok _).mpr ⟨rfl, rfl⟩
+
   obtain ⟨z, ez, hz⟩ := bytes_spec u
   simp only [uncurry, ez, bind_tc_ok, WP.spec_ok, HashResult]
   rw [bytesToHash256_of_toBytesList hz]
@@ -336,6 +359,10 @@ theorem build_taptweak_refines (tag : State) (a b : Hash) :
   rw [← hx]
   exact tweak_add_refines _ _
 
+end
+
+section -- Sequence and locktime
+
 theorem sequence_final_step (x : Std.U32) (z : Bool) :
     (if x != core.num.U32.MAX then ok false else ok z) = ok (z && x.bv == 0xffffffff) := by
   rw [bne_eq, show (x == core.num.U32.MAX) = (x.bv == 0xffffffff) from rfl]
@@ -345,10 +372,6 @@ theorem sequence_time_flag (x : Std.U32) : (x &&& 4194304#u32 != 0#u32) = (x.bv 
   apply Bool.eq_iff_iff.mpr
   rw [bne_iff_ne, bne_iff_ne]
   exact not_congr ⟨congrArg UScalar.bv, fun h => UScalar.eq_of_val_eq (congrArg BitVec.toNat h)⟩
-
-def lockResult : Option Unit → core.result.Result Unit jets.JetError
-  | none => .Err .Failed
-  | some _ => .Ok ()
 
 theorem tx_lock_height_refines (x : Std.U32) (f : Bool) : tx_lock_height x f = ok ⟨txLockHeight x.bv f⟩ := by
   cases f
@@ -375,5 +398,7 @@ theorem check_lock_time_refines (x y : Std.U32) (f : Bool) :
     check_lock_time x y f = ok (lockResult (checkLockTime x.bv y.bv f)) := by
   rw [check_lock_time, tx_lock_time_refines, bind_tc_ok, check_lock_refines]
   rfl
+
+end
 
 end SimplicityCore.Verification.Tx

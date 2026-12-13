@@ -1,7 +1,8 @@
-/- Elements cell encoding, datum writes, context updates, and issuance/fee field readers. -/
 import SimplicityCore.Verification.ElementsCache
-import SimplicityCore.Verification.NetworkJets
 import SimplicityCore.Verification.JetsTxCells
+import SimplicityCore.Verification.NetworkJets
+
+/-! Elements cell encoding, datum writes, context updates, and issuance/fee field readers. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -27,10 +28,12 @@ private theorem put_bit (n : Std.U8) (hw : Fits c w 1) :
   obtain ⟨_, d, he, h⟩ := write_bit_refines c w n
   unfold Fits at hw
   obtain ⟨rfl, hl, hb, hp⟩ := (if_pos (by omega)).mp h
+
   refine ⟨d, he, hl, (cellsMatch_bit_iff _ _ _).mpr ?_, ?_⟩
   · have bit (b : Bool) : CoreJet.toBit (CoreJet.ofBit b) = b := by cases b <;> rfl
     rw [hb, bit]
     exact (show ∀ x : BitVec 8, (x.toNat % 2 == 1) = x.getLsbD 0 by decide +kernel) n.bv
+
   · intro q hq
     change q < w.val ∨ w.val + 1 ≤ q at hq
     exact hp _ (by omega)
@@ -59,9 +62,11 @@ theorem write_conf_refines (a : jets.elements.Confidential) (hw : Fits c w 258) 
     have h := write_two (fun c w => write_pair c w 0#u8) (fun c w => jets.tx.write_hash c w (Array.repeat 32#usize 0#u8))
       2#u32 (n := 256) hw (encode_length _) (write_pair_refines 0#u8 (by omega)) (write_hash_refines _)
     rwa [zero_hash] at h
+
   | Explicit x =>
     exact write_two (fun c w => jets.write_bit c w 1#u8) (fun c w => jets.tx.write_hash c w x)
       2#u32 (n := 256) hw rfl (padded true 1 (by omega)) (write_hash_refines _)
+
   | Blinded odd x =>
     have h := write_two (fun c w => write_pair c w (UScalar.cast_fromBool .U8 odd)) (fun c w => jets.tx.write_hash c w x)
       2#u32 (n := 256) hw (encode_length _) (write_pair_refines _ (by omega)) (write_hash_refines _)
@@ -97,24 +102,16 @@ theorem write_fee_refines (ds : Data) (o : ElementsOutputView) (hw : Fits c w 1)
     Fills c w (write_output 432#u32 c w o) (CoreJet.ofBit (isFee (output ds o))) := by
   simp only [write_output, explicit_asset_eq, explicit_amount_eq, bind_tc_ok, lift, isFee, output]
   split_ifs <;> simp_all only [Bool.and_self, Bool.false_and, Bool.true_and, Bool.not_eq_true, bind_tc_ok] <;> exact writeBool _ hw
+
 end
 
 section -- Datum writes
-
-private theorem chain {p : Std.U32} {n m : Nat} {xs ys : List Cell} {act head : Action}
-    (hw : Fits c w (n + m)) (pos : p.val = w.val + n) (len : xs.length = n) (h : Writes c w head n xs)
-    (next : ∀ d, head = ok (.Ok (), d) → Fits d p m → Writes d p act m ys) :
-    Writes c w act (n + m) (xs ++ ys) := by
-  unfold Fits at *
-  obtain ⟨d, ed, ld, hd, pd⟩ := h
-  obtain ⟨e, ee, le, he, pe⟩ := next d ed (by omega)
-  exact ⟨e, ee, le.trans ld, (hd.congr_range fun _ _ => pe _ (by omega)).append (by rwa [len, ← pos]),
-    fun _ _ => by rw [pe _ (by omega), pd _ (by omega)]⟩
 
 private def payload (c : Cells) (w : Std.U32) (d : jets.elements.Datum) : Action := do
   let i2 ← core.num.U32.wrapping_add w 2#u32
   let i3 ← lift (UScalar.cast_fromBool .U8 (d.code >= 79#u8))
   let (r2, cells3) ← jets.write_bit c i2 i3
+
   match r2 with
   | .Ok _ =>
     if d.code < 79#u8 then
@@ -148,6 +145,16 @@ private def payload (c : Cells) (w : Std.U32) (d : jets.elements.Datum) : Action
       | .Err _ => ok (r3, cells4)
   | .Err _ => ok (r2, cells3)
 
+private theorem chain {p : Std.U32} {n m : Nat} {xs ys : List Cell} {act head : Action}
+    (hw : Fits c w (n + m)) (pos : p.val = w.val + n) (len : xs.length = n) (h : Writes c w head n xs)
+    (next : ∀ d, head = ok (.Ok (), d) → Fits d p m → Writes d p act m ys) :
+    Writes c w act (n + m) (xs ++ ys) := by
+  unfold Fits at *
+  obtain ⟨d, ed, ld, hd, pd⟩ := h
+  obtain ⟨e, ee, le, he, pe⟩ := next d ed (by omega)
+  exact ⟨e, ee, le.trans ld, (hd.congr_range fun _ _ => pe _ (by omega)).append (by rwa [len, ← pos]),
+    fun _ _ => by rw [pe _ (by omega), pd _ (by omega)]⟩
+
 private theorem payload_refines (d : jets.elements.Datum) (w p : Std.U32) (vp : p.val = w.val + 2) (hw : Fits c p 259) :
     Fills c p (payload c w d) (datumValue (instruction d)) := by
   unfold Fits at hw
@@ -155,6 +162,7 @@ private theorem payload_refines (d : jets.elements.Datum) (w p : Std.U32) (vp : 
     obtain ⟨_, e, v⟩ := cell_offset w 2 (by omega)
     rw [e, UScalar.eq_of_val_eq (v.trans vp.symm)]
   simp only [payload, lift, ge_iff_le, ep, bind_tc_ok, datumValue, instruction]
+
   by_cases h : d.code < 79#u8
   · obtain ⟨q, eq, vq⟩ := cell_offset w 3 (by omega)
     obtain ⟨u, eu, vu⟩ := cell_offset w 5 (by omega)
@@ -163,10 +171,12 @@ private theorem payload_refines (d : jets.elements.Datum) (w p : Std.U32) (vp : 
       hw (by omega) rfl (padded false 0 (by omega)) fun b eb hb => ?_
     simp only [Bool.false_eq_true, ↓reduceIte] at eb
     simp only [show UScalar.cast_fromBool .U8 false = 0#u8 from rfl, eb, bind_tc_ok, uncurry, eq]
+
     refine chain (n := 2) (m := 256) (p := u) (ys := encode (CoreJet.ofHash256 (bytesToHash256 d.hash)))
       hb (by omega) (encode_length _) (write_pair_refines d.code (hb.prefix (by decide))) fun z ez hz => ?_
     simp only [ez, bind_tc_ok, uncurry, eu]
     exact write_hash_refines _ hz
+
   obtain ⟨q, eq, vq⟩ := cell_offset w 256 (by omega)
   simp only [if_neg h, decide_eq_true (le_of_not_gt h), if_neg (show ¬d.code.bv < 79 from h)]
   let y : (Ty.sum (.word 0) (.word 2)).Sem :=
@@ -178,6 +188,7 @@ private theorem payload_refines (d : jets.elements.Datum) (w p : Std.U32) (vp : 
     (padded true 253 (by omega)) fun b eb hb => ?_
   simp only [↓reduceIte] at eb
   simp only [show UScalar.cast_fromBool .U8 true = 1#u8 from rfl, eb, bind_tc_ok, uncurry, eq, y]
+
   by_cases h1 : d.code < 81#u8
   · obtain ⟨u, eu, vu⟩ := cell_offset w 260 (by omega)
     simp only [h1, ↓reduceIte, decide_eq_false (not_le.mpr h1), if_pos (show d.code.bv < 81 from h1)]
@@ -189,16 +200,19 @@ private theorem payload_refines (d : jets.elements.Datum) (w p : Std.U32) (vp : 
       rfl
     simp only [show UScalar.cast_fromBool .U8 false = 0#u8 from rfl, ez, bind_tc_ok, uncurry, eu, same]
     exact writeBool _ hz
+
   obtain ⟨u, eu, vu⟩ := cell_offset w 257 (by omega)
   obtain ⟨t, et, vt⟩ := cell_offset w 259 (by omega)
   let n : Std.U8 := ⟨d.code.bv - 81⟩
   have sub : core.num.U8.wrapping_sub d.code 81#u8 = ok n := rfl
   have sh : n >>> 2#u32 = ok (⟨n.bv >>> 2⟩ : Std.U8) := rfl
   simp only [if_neg h1, decide_eq_true (le_of_not_gt h1), if_neg (show ¬d.code.bv < 81 from h1)]
+
   refine chain (n := 1) (m := 4) (p := u) (ys := encode (twoBits (n.bv >>> 2)) ++ encode (twoBits n.bv))
     hb (by omega) rfl (padded true 0 (hb.prefix (by decide))) fun z ez hz => ?_
   simp only [↓reduceIte] at ez
   simp only [show UScalar.cast_fromBool .U8 true = 1#u8 from rfl, ez, bind_tc_ok, uncurry, sub, eu, sh]
+
   refine chain (n := 2) (m := 2) (p := t) (ys := encode (twoBits n.bv)) hz (by omega)
     (encode_length _) (write_pair_refines ⟨n.bv >>> 2⟩ (hz.prefix (by decide))) fun a ea ha => ?_
   simp only [ea, bind_tc_ok, uncurry, et]
@@ -221,12 +235,14 @@ private theorem write_datum_refines (ds : Data) (o : ElementsOutputView) (j : St
     apply next
     have bound : o.start.val + o.count.val ≤ ds.val.length := ho.1
     simp only [ed, uncurry, bind_tc_ok, ge_iff_le, UScalar.le_equiv, ep]
+
     by_cases hj : o.count.val ≤ j.val
     · simp only [show core.num.Usize.wrapping_add o.start j = ok ⟨o.start.bv + j.bv⟩ from rfl, bind_tc_ok, hj, ↓reduceIte,
         List.getElem?_eq_none (show (((ds.val.drop o.start.val).take o.count.val).map instruction).length ≤ j.val by
           simp only [List.length_map, List.length_take, List.length_drop]
           omega)]
       exact write_none hp
+
     have less : o.start.val + j.val < ds.length := by
       change _ < ds.val.length
       omega
@@ -238,6 +254,7 @@ private theorem write_datum_refines (ds : Data) (o : ElementsOutputView) (j : St
       · simp only [List.length_map, List.length_take, List.length_drop]
         omega
     rw [lookup]
+
     obtain ⟨e, q, ee, eq, hq, step⟩ := write_some (datumValue (instruction ds.val[ix.val])) hp
     apply step
     simp only [ex, bind_tc_ok, if_neg hj, slice_len_ok, Slice.len_val, if_neg (not_le.mpr hx), ee, uncurry,
@@ -247,6 +264,7 @@ private theorem write_datum_refines (ds : Data) (o : ElementsOutputView) (j : St
     have hpay := payload_refines ds.val[ix.val] w q (by omega) hq
     simp only [payload, ge_iff_le, UScalar.le_equiv] at hpay
     exact hpay
+
   · simp only [output, if_neg hn, write_datum]
     exact write_none hw
 
@@ -262,6 +280,7 @@ theorem indexed_datum (h : ElementsRunWf env) (i j : Std.Usize) (hw : Fits c w 2
     exact write_datum_refines _ _ _ (h.prepared.rows.outputs _ (List.getElem_mem _)) hw
   · simp only [if_pos (Nat.le_of_not_lt hi), List.getElem?_eq_none (Nat.le_of_not_lt hi)]
     exact write_none hw
+
 end
 
 section -- Context updates
@@ -273,6 +292,7 @@ private theorem blinded {b : (Ty.word 0).Sem} {x : (Ty.word 8).Sem}
   unfold Fits at hr
   obtain ⟨p, ep, vp⟩ := cell_offset r 1 (by omega)
   obtain ⟨q, eq, vq⟩ := cell_offset r 2 (by omega)
+
   have tag : bitAt c r.val = false := hin 0 (by simp) false rfl
   have rest := hin.append_right
   rw [show r.val + [some false].length = p.val from vp.symm] at rest
@@ -280,6 +300,7 @@ private theorem blinded {b : (Ty.word 0).Sem} {x : (Ty.word 8).Sem}
   have tail := rest.append_right
   rw [encode_length, Ty.word_bitSize, show p.val + 2^0 = q.val by omega] at tail
   obtain ⟨a, ea, ha⟩ := read_hash_refines (r := q) (by omega) tail
+
   have parity (t : Bool) : ((if t then 1#u8 else 0#u8) != 0#u8) = t := by cases t <;> decide
   refine ⟨a, ?_, ?_, ha⟩ <;> simp only [read_conf, read_amount, read_bit_refines, if_pos (show r.val < 8 * c.length by omega),
     if_pos (show p.val < 8 * c.length by omega), bind_tc_ok, ep, eq, ea, bit, tag, parity, Bool.false_eq_true, ↓reduceIte, show (0#u8 != 0#u8) = false by decide]
@@ -290,15 +311,18 @@ private theorem read_conf_refines (x : confTy.Sem) (hr : Fits c r 258) (hin : Ce
   | inl t =>
     obtain ⟨a, ea, _, ha⟩ := blinded (b := t.1) (x := t.2) hr hin
     exact ⟨_, ea, by simp only [confidential, readConf, ha]⟩
+
   | inr x =>
     unfold Fits at hr
     obtain ⟨p, ep, vp⟩ := cell_offset r 1 (by omega)
     obtain ⟨q, eq, vq⟩ := cell_offset r 2 (by omega)
+
     change CellsMatch c r.val ([some true, none] ++ encode x) at hin
     have tag : bitAt c r.val = true := hin 0 (by simp) true rfl
     have tail := hin.append_right
     rw [show r.val + [some true, none].length = q.val from vq.symm] at tail
     obtain ⟨a, ea, ha⟩ := read_hash_refines (r := q) (by omega) tail
+
     refine ⟨.Explicit a, ?_, by simp only [confidential, readConf, ha]⟩
     simp only [read_conf, read_bit_refines, if_pos (show r.val < 8 * c.length by omega),
       if_pos (show p.val < 8 * c.length by omega), bind_tc_ok, ep, eq, ea, tag, ↓reduceIte, show (1#u8 != 0#u8) = true by decide]
@@ -309,15 +333,18 @@ private theorem read_amount_refines (x : amountTy.Sem) (hr : Fits c r 258) (hin 
   | inl t =>
     obtain ⟨a, _, ea, ha⟩ := blinded (b := t.1) (x := t.2) hr hin
     exact ⟨_, ea, by simp only [value, readAmount, ha]⟩
+
   | inr n =>
     unfold Fits at hr
     obtain ⟨p, ep, vp⟩ := cell_offset r 194 (by omega)
+
     change CellsMatch c r.val ((some true :: List.replicate 193 none) ++ encode n) at hin
     have tag : bitAt c r.val = true := hin 0 (by simp) true rfl
     have tail := hin.append_right
     rw [show r.val + (some true :: List.replicate 193 none).length = p.val from vp.symm] at tail
     have fits : Fits c p 64 := by omega
     have en := read_uint_refines .w64 n (r := p) fits tail
+
     refine ⟨.Explicit (widen (BitWidth.w64.read n)), ?_,
       congrArg Simplicity.Elements.Amount.explicit (BitVec.eq_of_toNat_eq (widen_val _))⟩
     simp only [read_amount, read_bit_refines,
@@ -338,6 +365,7 @@ private theorem pegin (x : (opt (.word 8)).Sem) (hr : Fits c r 257) (hin : Cells
   unfold Fits at hr
   obtain ⟨p, ep, vp⟩ := cell_offset r 1 (by omega)
   rw [read_bit_refines, if_pos (show r.val < 8 * c.length by omega)]
+
   cases x with
   | inl _ =>
     have tag : bitAt c r.val = false := hin 0 (by
@@ -347,6 +375,7 @@ private theorem pegin (x : (opt (.word 8)).Sem) (hr : Fits c r 257) (hin : Cells
     obtain ⟨a, ea, _⟩ := read_hash_refines (r := p) (by omega) hy
     rw [tag]
     exact ⟨_, _, _, rfl, ep, ea, rfl⟩
+
   | inr y =>
     change CellsMatch c r.val ([some true] ++ encode y) at hin
     have tag : bitAt c r.val = true := hin 0 (by simp) true rfl
@@ -367,6 +396,7 @@ theorem point_context (x : ctx8Ty.Sem) (a : (opt (.word 8)).Sem) (t : (Ty.word 8
   unfold Fits at hp
   obtain ⟨q, eq, vq⟩ := cell_offset p 257 (by omega)
   obtain ⟨u, eu, vu⟩ := cell_offset p 513 (by omega)
+
   obtain ⟨b, s', d, eb, es, ed, hd⟩ := pegin a (by omega) tail.append_left
   have pt := tail.append_right
   rw [encode_length, show (opt (.word 8)).bitSize = 257 from rfl, ← vq] at pt
@@ -374,6 +404,7 @@ theorem point_context (x : ctx8Ty.Sem) (a : (opt (.word 8)).Sem) (t : (Ty.word 8
   have num := pt.append_right
   rw [encode_length, Ty.word_bitSize, show q.val + 2^8 = u.val by omega] at num
   obtain ⟨n, en, hn⟩ := read32 (r := u) (by omega) num
+
   obtain ⟨z, ez, hz⟩ := WP.spec_imp_exists (append_opt_refines (start hc) ⟨b != 0#u8, d⟩)
   obtain ⟨k, ek, hk⟩ := WP.spec_imp_exists (append_outpoint_refines hz t' n)
   rw [← append_bytes, hd, ht, hn] at hk
@@ -389,10 +420,12 @@ theorem value_context (x : ctx8Ty.Sem) (a : confTy.Sem) (v : amountTy.Sem)
   refine with_ctx8 (A := .prod confTy amountTy) (n := 516) x (a, v) _ _ hr hin fun ctx s p hc _ hp tail => ?_
   unfold Fits at hp
   obtain ⟨q, eq, vq⟩ := cell_offset p 258 (by omega)
+
   obtain ⟨a', ea, ha⟩ := read_conf_refines a (by omega) tail.append_left
   have rest := tail.append_right
   rw [encode_length, show confTy.bitSize = 258 from rfl, ← vq] at rest
   obtain ⟨v', ev, hv⟩ := read_amount_refines v (r := q) (by omega) rest
+
   obtain ⟨z, ez, hz⟩ := WP.spec_imp_exists (append_value_refines (start hc) a' v')
   rw [ha, hv] at hz
   simp only [ea, eq, ev, ez, bind_tc_ok]
@@ -407,6 +440,7 @@ theorem nonce_context (x : ctx8Ty.Sem) (a : (opt confTy).Sem)
   refine with_ctx8 (A := opt confTy) (n := 259) x a _ _ hr hin fun ctx s p hc _ hp tail => ?_
   unfold Fits at hp
   simp only [read_bit_refines, if_pos (show p.val < 8 * c.length by omega), bind_tc_ok]
+
   cases a with
   | inl _ =>
     have tag : bitAt c p.val = false := tail 0 (by
@@ -415,6 +449,7 @@ theorem nonce_context (x : ctx8Ty.Sem) (a : (opt confTy).Sem)
     obtain ⟨z, ez, hz⟩ := WP.spec_imp_exists (append_conf_refines (start hc) .None 2#u8)
     simp only [tag, Bool.false_eq_true, ↓reduceIte, ez, bind_tc_ok]
     exact publish hc.valid (show 1 ≤ 69 by decide) hz hw
+
   | inr a =>
     change CellsMatch c p.val ([some true] ++ encode a) at tail
     have tag : bitAt c p.val = true := tail 0 (by simp) true rfl
@@ -422,11 +457,13 @@ theorem nonce_context (x : ctx8Ty.Sem) (a : (opt confTy).Sem)
     have bits := tail.append_right
     rw [show p.val + [some true].length = q.val from vq.symm] at bits
     obtain ⟨a', ea, ha⟩ := read_conf_refines a (r := q) (by omega) bits
+
     obtain ⟨z, ez, hz⟩ := WP.spec_imp_exists (append_conf_refines (start hc) a' 2#u8)
     rw [ha] at hz
     simp only [tag, ↓reduceIte, show (1#u8 = 0#u8) = False by decide, eq, ea, ez, bind_tc_ok]
     refine publish hc.valid ?_ hz hw
     cases readNonce (.inr a) <;> simp [confBytes, Hash256.toBytes_length]
+
 end
 
 section -- Issuance and fee readers
@@ -507,9 +544,11 @@ theorem datum_result (d : jets.catalog.Extension) (h : ElementsRunWf env)
   have tail := hin.append_right
   rw [encode_length, Ty.word_bitSize, ← show p.val = r.val + 2^5 from vp] at tail
   obtain ⟨j, ej, hj⟩ := read32 (r := p) (by omega) tail
+
   have datum := indexed_datum h (UScalar.cast .Usize i) (UScalar.cast .Usize j) hw
   rw [U32.cast_Usize_val_eq, U32.cast_Usize_val_eq, show i.val = (CoreJet.toU32 x).toNat from congrArg BitVec.toNat hi,
     show j.val = (CoreJet.toU32 y).toNat from congrArg BitVec.toNat hj] at datum
+
   simp (config := { decide := true }) only [execute, jets.catalog.in_group, ei, ep, ej, bind_tc_ok, lift, ↓reduceIte,
     JET_OUTPOINT_HASH, JET_NONCE_HASH, JET_ANNEX_HASH, JET_BUILD_TAPLEAF_SIMPLICITY, JET_BUILD_TAPTWEAK,
     JET_CALCULATE_ISSUANCE_ENTROPY, JET_CALCULATE_CONFIDENTIAL_TOKEN, JET_TOTAL_FEE, JET_CHECK_LOCK_HEIGHT,
@@ -525,6 +564,7 @@ theorem fee_result (d : jets.catalog.Extension) (h : ElementsRunWf env)
   rw [ha] at hv
   have out := write64 v hw
   rw [hv] at out
+
   simp (config := { decide := true }) only [execute, jets.catalog.in_group, ea, ev, bind_tc_ok, ↓reduceIte,
     JET_OUTPOINT_HASH, JET_NONCE_HASH, JET_ANNEX_HASH, JET_BUILD_TAPLEAF_SIMPLICITY, JET_BUILD_TAPTWEAK,
     JET_CALCULATE_ISSUANCE_ENTROPY, JET_CALCULATE_CONFIDENTIAL_TOKEN, JET_TOTAL_FEE]
@@ -544,10 +584,12 @@ theorem entropy_result (t : (Ty.word 8).Sem) (v : (Ty.word 5).Sem) (b : (Ty.word
   rw [List.length_append, encode_length, encode_length, Ty.word_bitSize, Ty.word_bitSize,
     show r.val + (2^8 + 2^5) = q.val by omega] at tail
   obtain ⟨u, eu, hu⟩ := read_hash_refines (r := q) (by omega) tail
+
   obtain ⟨z, ez, hz⟩ := WP.spec_imp_exists (entropy_refines a n u)
   rw [ha, hn, hu] at hz
   simp only [writeTap, build_hash, ea, ep, en, eq, eu, ez, bind_tc_ok, ElementsJet.eval, ← hz]
   exact write_hash_refines z hw
+
 end
 
 end SimplicityCore.Verification.Elements

@@ -16,6 +16,28 @@ namespace SimplicityCore.Verification.Admission
 set_option maxHeartbeats 6000000
 set_option maxRecDepth 4096
 
+/-! ### Profile tables and jet-root specification -/
+
+abbrev Commitments := Slice (Array Std.U8 32#usize)
+
+def profileCosts : codec.Profile → Slice Std.U32
+  | .Core _ => jets.catalog.CORE_JET_COSTS.to_slice
+  | .Bitcoin => jets.catalog.bitcoin.BITCOIN_JET_COSTS.to_slice
+  | .Elements => jets.catalog.elements.ELEMENTS_JET_COSTS.to_slice
+
+def profileCMRs : codec.Profile → Commitments
+  | .Core _ => jets.catalog.CORE_JET_CMRS.to_slice
+  | .Bitcoin => jets.catalog.bitcoin.BITCOIN_JET_CMRS.to_slice
+  | .Elements => jets.catalog.elements.ELEMENTS_JET_CMRS.to_slice
+
+/-- Each jet node uses `aux0` to select the commitment that must appear in its root record. -/
+def JetRootsMatch (ns : Slice node.Node) (rs : Slice node.NodeRoots) (cs : Commitments) : Prop :=
+  rs.length = ns.length ∧ ∀ i (hi : i < ns.length) (hr : i < rs.length),
+    ns.val[i].op = node.OP_JET → ∃ hj : ns.val[i].aux0.val < cs.length,
+      rs.val[i].cmr = cs.val[ns.val[i].aux0.val]
+
+/-! ### Consensus admission totality and refinement -/
+
 @[step] private theorem sat_total (a b : Std.U32) :
     core.num.U32.saturating_add a b ⦃ fun _ => True ⦄ :=
   wp_of_ok (x := UScalar.saturating_add a b) rfl
@@ -37,24 +59,6 @@ wire_loop consensus_bounds_into_loop_total a b c d e f g =>
   | (fun (_, n, _) => n.val)
 wire_total consensus_bounds_into_total a b c d e => admission.consensus_bounds_into
 
-abbrev Commitments := Slice (Array Std.U8 32#usize)
-
-def profileCosts : codec.Profile → Slice Std.U32
-  | .Core _ => jets.catalog.CORE_JET_COSTS.to_slice
-  | .Bitcoin => jets.catalog.bitcoin.BITCOIN_JET_COSTS.to_slice
-  | .Elements => jets.catalog.elements.ELEMENTS_JET_COSTS.to_slice
-
-def profileCMRs : codec.Profile → Commitments
-  | .Core _ => jets.catalog.CORE_JET_CMRS.to_slice
-  | .Bitcoin => jets.catalog.bitcoin.BITCOIN_JET_CMRS.to_slice
-  | .Elements => jets.catalog.elements.ELEMENTS_JET_CMRS.to_slice
-
-/-- Each jet node uses `aux0` to select the commitment that must appear in its root record. -/
-def JetRootsMatch (ns : Slice node.Node) (rs : Slice node.NodeRoots) (cs : Commitments) : Prop :=
-  rs.length = ns.length ∧ ∀ i (hi : i < ns.length) (hr : i < rs.length),
-    ns.val[i].op = node.OP_JET → ∃ hj : ns.val[i].aux0.val < cs.length,
-      rs.val[i].cmr = cs.val[ns.val[i].aux0.val]
-
 theorem jet_roots_match_refines (ns : Slice node.Node) (rs : Slice node.NodeRoots) (cs : Commitments) :
     admission.jet_roots_match ns rs cs ⦃ fun b => b = true ↔ JetRootsMatch ns rs cs ⦄ := by
   simp only [admission.jet_roots_match, slice_len_ok, bind_tc_ok, bne_iff_ne, ne_eq,
@@ -62,6 +66,7 @@ theorem jet_roots_match_refines (ns : Slice node.Node) (rs : Slice node.NodeRoot
   split
   · rename_i mismatch
     exact (WP.spec_ok _).mpr ⟨by simp, fun h => (mismatch h.1).elim⟩
+
   have size := not_not.mp ‹_›
   unfold admission.jet_roots_match_loop
   let valid := fun (i : Nat) (hi : i < ns.length) (hr : i < rs.length) =>
@@ -69,6 +74,7 @@ theorem jet_roots_match_refines (ns : Slice node.Node) (rs : Slice node.NodeRoot
       rs.val[i].cmr = cs.val[ns.val[i].aux0.val]
   apply loop.spec_decr_nat (measure := fun n => n.val)
     (inv := fun n => n.val ≤ ns.length ∧ ∀ i hi hr, n.val ≤ i → valid i hi hr)
+
   · rintro n ⟨le, prev⟩
     unfold admission.jet_roots_match_loop.body
     split
@@ -81,15 +87,18 @@ theorem jet_roots_match_refines (ns : Slice node.Node) (rs : Slice node.NodeRoot
       have advance (h : valid k.val hi hr) :
           (k.val ≤ ns.length ∧ ∀ i hi hr, k.val ≤ i → valid i hi hr) ∧ k.val < n.val :=
         ⟨⟨hi.le, fun i h1 h2 l => l.eq_or_lt.elim (fun e => e ▸ h) (fun lt => prev _ h1 h2 (by omega))⟩, by omega⟩
+
       simp only [ek, bind_tc_ok, slice_index_usize_ok ns k hi, lift, slice_len_ok,
         ge_iff_le, UScalar.le_equiv, Slice.len_val, U32.cast_Usize_val_eq, bne_iff_ne]
       split
       case isFalse =>
         rename_i other
         exact (WP.spec_ok _).mpr (advance (fun h => (other h).elim))
+
       rename_i jet
       split
       · exact (WP.spec_ok _).mpr ⟨by simp, fun h => (Nat.not_lt_of_le ‹_› (h.2 _ hi hr jet).choose).elim⟩
+
       have hj := Nat.lt_of_not_ge ‹_›
       simp only [slice_index_usize_ok rs k hr, slice_index_eq cs (U32.cast_Usize_val_eq _) hj, bind_tc_ok]
       sbind Tx.compare_refines _ _ => z ⟨_, same⟩
@@ -97,8 +106,10 @@ theorem jet_roots_match_refines (ns : Slice node.Node) (rs : Slice node.NodeRoot
       · rename_i different
         exact (WP.spec_ok _).mpr ⟨by simp, fun h => (different (same.mpr (h.2 _ hi hr jet).choose_spec)).elim⟩
       · exact (WP.spec_ok _).mpr (advance (fun _ => ⟨hj, same.mp (not_not.mp ‹_›)⟩))
+
     · change ¬ 0 < n.val at *
       exact (WP.spec_ok _).mpr ⟨fun _ => ⟨size, fun i hi hr => prev i hi hr (by omega)⟩, fun _ => rfl⟩
+
   · simp only [Slice.len_val]
     exact ⟨le_rfl, fun _ hi _ h => False.elim (Nat.not_le_of_lt hi h)⟩
 
@@ -116,6 +127,7 @@ theorem consensus_bounds_profile_into_refines
       (do let valid ← admission.jet_roots_match ns rs (profileCMRs p)
           if valid then admission.consensus_bounds_into ys ns (profileCosts p) bits rows
           else ok (.Err .InvalidDag, rows)) := by cases p <;> rfl
+
   dsimp only
   rw [eq, eb, bind_tc_ok]
   cases b
@@ -140,6 +152,8 @@ namespace SimplicityCore.Verification.BitMachine
 
 set_option maxHeartbeats 6000000
 set_option maxRecDepth 4096
+
+/-! ### Tracked execution totality -/
 
 @[step] private theorem top_spec f l : bit_machine.top f l ⦃ fun _ => True ⦄ := wp_of_exists (BitMachine.top_total f l)
 @[step] private theorem bit_spec c p : bit_machine.get_bit c p ⦃ fun _ => True ⦄ := wp_of_exists (BitMachine.get_bit_total c p)

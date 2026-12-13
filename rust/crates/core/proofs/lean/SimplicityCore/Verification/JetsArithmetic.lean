@@ -1,6 +1,8 @@
-/- Exact natural-number semantics of the scalar two-limb kernels. -/
-import SimplicityCore.Verification.Common
 import SimplicityCore.Spec.Jets.Word
+
+import SimplicityCore.Verification.Common
+
+/-! Exact natural-number semantics of the scalar two-limb kernels. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -41,12 +43,14 @@ private theorem limb_product (a b c d : Nat)
   have had := bound ha hd
   have hbc := bound hb hc
   have hac := bound ha hc
+
   dsimp only
   rw [Nat.mod_eq_of_lt (show b*d < 2^64 by omega), Nat.mod_eq_of_lt (show a*d < 2^64 by omega),
     Nat.mod_eq_of_lt (show b*c < 2^64 by omega), Nat.mod_eq_of_lt (show a*c < 2^64 by omega),
     Nat.mod_eq_of_lt (show a*d + b*d / 2^32 < 2^64 by omega),
     Nat.mod_eq_of_lt (show b*c + (a*d + b*d / 2^32) % 2^32 < 2^64 by omega),
     Nat.mod_eq_of_lt (show a*c + (a*d + b*d / 2^32) / 2^32 < 2^64 by omega)]
+
   have h : (a * 2^32 + b) * (c * 2^32 + d) =
       a*c * 2^64 + a*d * 2^32 + b*c * 2^32 + b*d := by ring
   rw [h]
@@ -57,6 +61,7 @@ theorem mul_u64_wide_refines (x y : Std.U64) :
   simp only [mul_u64_wide, u64_shr_ok _ 32#u32 (by decide), u64_shl_ok _ 32#u32 (by decide),
     u64_wrap_add, u64_wrap_mul, lift, bind_tc_ok]
   refine ⟨_, _, rfl, ?_⟩
+
   have mask (v : Std.U64) : (v &&& 4294967295#u64).val = v.val % 2^32 :=
     Nat.and_two_pow_sub_one_eq_mod v.val 32
   have shr (v : Std.U64) : (⟨v.bv.ushiftRight (32#u32).val⟩ : Std.U64).val = v.val / 2^32 :=
@@ -69,6 +74,7 @@ theorem mul_u64_wide_refines (x y : Std.U64) :
       (by
         rw [UScalar.bv_toNat, mask]
         omega)
+
   have hx := u64_bound x
   have hy := u64_bound y
   have h := limb_product (x.val / 2^32) (x.val % 2^32) (y.val / 2^32) (y.val % 2^32)
@@ -77,6 +83,7 @@ theorem mul_u64_wide_refines (x y : Std.U64) :
   have recompose (v : Nat) : v / 2^32 * 2^32 + v % 2^32 = v := by
     rw [Nat.mul_comm, Nat.div_add_mod]
   rw [recompose, recompose] at h
+
   have mul (a b : Std.U64) :
       (⟨a.bv * b.bv⟩ : Std.U64).val = a.val * b.val % 2^64 := BitVec.toNat_mul _ _
   simp only [low, shr, mask, u64_add_val, mul]
@@ -87,6 +94,9 @@ The split point `p` doubles each round. -/
 private def DivInv (N d r q n : Nat) : Prop :=
   r < d ∧ ∃ a b p, p * 2^n = 2^64 ∧ q = a*p + b ∧ b < p ∧ N = (r + d*b) * 2^n + a
 
+private def shiftIn (x y : Std.U64) : Std.U64 :=
+  ⟨(x.bv <<< 1) ||| (y.bv >>> 63)⟩
+
 private theorem div_step {N d r q n r' q' bit : Nat}
     (h : DivInv N d r q (n+1)) (hb : bit ≤ 1)
     (hr : r' < d) (he : r' + d*bit = 2*r + q / 2^63)
@@ -95,6 +105,7 @@ private theorem div_step {N d r q n r' q' bit : Nat}
   rw [pow_succ] at hp hN
   rw [← mul_assoc] at hp
   have hp' : p * 2^n = 2^63 := by omega
+
   let u := q / 2^63
   have ha : u * 2^n ≤ a := by
     by_contra! hn
@@ -105,6 +116,7 @@ private theorem div_step {N d r q n r' q' bit : Nat}
   have scale : 2*p * 2^n = 2^64 := by
     rw [mul_assoc, hp']
     rfl
+
   refine ⟨hr, a - u * 2^n, 2*b + bit, 2*p, scale, ?_, by omega, ?_⟩
   · apply Nat.add_right_cancel (m := u*2^64)
     refine hq.trans ?_
@@ -113,6 +125,7 @@ private theorem div_step {N d r q n r' q' bit : Nat}
     rw [hq0, wrap]
     rw [add_right_comm, ← add_mul, Nat.sub_add_cancel ha]
     ring
+
   · rw [hN]
     calc
       _ = ((2*r + u) + d*(2*b))*2^n + (a - u*2^n) := by
@@ -121,9 +134,6 @@ private theorem div_step {N d r q n r' q' bit : Nat}
       _ = _ := by
         rw [show 2*r + u = r' + d*bit from he.symm]
         ring
-
-private def shiftIn (x y : Std.U64) : Std.U64 :=
-  ⟨(x.bv <<< 1) ||| (y.bv >>> 63)⟩
 
 private theorem shiftIn_val (x y : Std.U64) :
     (shiftIn x y).val = 2 * (x.val % 2^63) + y.val / 2^63 := by
@@ -147,6 +157,7 @@ private theorem division_round (d r q : Std.U64) (n : Std.U32) (hn : 0 < n.val)
   have hq := u64_bound q
   have hrd := inv.1
   have hv := shiftIn_val r q
+
   have high : (⟨r.bv.ushiftRight (63#u32).val⟩ : Std.U64) ≠ 0#u64 ↔ r.val / 2^63 ≠ 0 := by
     rw [Ne, UScalar.eq_equiv]
     change ¬ (r.val >>> 63 = 0) ↔ _
@@ -158,6 +169,7 @@ private theorem division_round (d r q : Std.U64) (n : Std.U32) (hn : 0 < n.val)
       splice q.bv (1#u64).bv 1 (by decide) (by decide)
     rw [u64_sub_val, low]
     apply div_step (bit := 1) inv (by decide) <;> omega
+
   simp only [div_mod_128_64_loop.body, if_pos (show n > 0#u32 from hn),
     u64_shr_ok _ 63#u32 (by decide), u64_shl_ok _ 1#u32 (by decide),
     u64_wrap_sub, bind_tc_ok, lift, hk, bne_iff_ne, high]
@@ -187,6 +199,7 @@ private theorem div_loop (hi lo d : Std.U64) (h : hi.val < d.val) :
       by_cases hn : 0 < n.val
       · obtain ⟨r', q', k, hk, hv⟩ := division_round d r q n hn N inv
         simpa only [hk, WP.spec_ok] using hv
+
       · have nz : n.val = 0 := by omega
         dsimp only at inv
         rw [nz] at inv
@@ -196,11 +209,14 @@ private theorem div_loop (hi lo d : Std.U64) (h : hi.val < d.val) :
         subst p
         have ha : a = 0 := by omega
         simp only [ha, zero_mul, zero_add, add_zero] at hq hN
+
         have qr := (Nat.div_mod_unique (a := N) (d := q.val) (c := r.val)
           (show 0 < d.val by omega)).mpr ⟨by rw [hN, hq], hr⟩
         simp only [div_mod_128_64_loop.body, if_neg (show ¬n > 0#u32 from hn), WP.spec_ok]
         exact ⟨qr.1.symm, qr.2.symm⟩
+
     · exact ⟨h, lo.val, 0, 1, by decide, by simp, by decide, by simp [N]⟩
+
   obtain ⟨⟨q, r⟩, he, hv⟩ := WP.spec_imp_exists hspec
   exact ⟨q, r, he, hv⟩
 
@@ -212,6 +228,7 @@ theorem div_mod_128_64_refines (hi lo d : Std.U64) :
   · rename_i hd
     rw [if_pos (Or.inl (show d.val < 2^63 from hd))]
     exact ⟨_, _, rfl, rfl⟩
+
   · rename_i hd
     split
     · rename_i h

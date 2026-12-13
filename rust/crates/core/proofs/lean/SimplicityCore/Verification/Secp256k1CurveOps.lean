@@ -91,6 +91,7 @@ theorem decompress_spec (odd : Bool) (x : Limbs) : decompress odd x ⦃ fun p =>
   step as ⟨b, hb⟩
   obtain ⟨o, ho, he⟩ := sqrt_refines b
   rw [ho, bind_tc_ok, Simplicity.Secp.liftX, rhs, ← ha, ← seven_val, ← hb, ← he]
+
   cases o with
   | none => exact (WP.spec_ok _).mpr rfl
   | some y =>
@@ -98,6 +99,7 @@ theorem decompress_spec (odd : Bool) (x : Limbs) : decompress odd x ⦃ fun p =>
     split <;> step* <;> simp only [*, optXY, xy]
 
 def Reduced (p : Ge) := p.1 < secpP ∧ p.2 < secpP
+
 theorem reduced_norm (x : Nat) : feNorm x < secpP := Nat.mod_lt _ secpP_prime.pos
 
 theorem liftX_reduced {odd : Bool} {x : Nat} {q : Ge} (hx : x < secpP) (h : liftX odd x = some q) : Reduced q := by
@@ -116,6 +118,7 @@ theorem Reduced.scaleXY {p : Ge} (hp : Reduced p) (c : Nat) : Reduced (Simplicit
   · exact ⟨reduced_norm _, reduced_norm _⟩
 
 theorem Reduced.neg {p : Ge} (hp : Reduced p) : Reduced (geNegate p) := ⟨hp.1, reduced_norm _⟩
+
 theorem double_reduced (a : Gej) : Reduced (gejDouble a).1 := by
   unfold gejDouble
   split
@@ -128,6 +131,7 @@ theorem add_reduced {a b : Gej} (ha : Reduced a.1) (hb : Reduced b.1) : Reduced 
   · exact hb
   split
   · exact ha
+
   generalize scaleXY a.1 b.2 = p, scaleXY b.1 a.2 = q
   generalize feSub q.1 p.1 = h, feSub p.2 q.2 = i
   split
@@ -150,6 +154,7 @@ theorem add_ex_spec (a b : Jacobian) (ha : Reduced (xy a.1)) (hb : Reduced (xy b
   · simp only [WP.spec_ok, zero_val]
   split
   · simp only [WP.spec_ok, one_val]
+
   obtain ⟨⟨u, s⟩, hu, eu⟩ := WP.spec_imp_exists (scale_spec p w)
   obtain ⟨⟨v, t⟩, hv, ev⟩ := WP.spec_imp_exists (scale_spec q z)
   have hu' : Reduced (xy (u, s)) := eu.symm ▸ ha.scaleXY _
@@ -158,17 +163,20 @@ theorem add_ex_spec (a b : Jacobian) (ha : Reduced (xy a.1)) (hb : Reduced (xy b
   obtain ⟨i, hi, ei⟩ := sub_field s t hu'.2 hv'.2
   simp only [hu, hv, bind_tc_ok, uncurry, hh, hi, ← eu, ← ev]
   simp only [xy, eh, ei]
+
   split
   · split
     · step*
       exact j_post
     · exact (WP.spec_ok _).mpr (Prod.ext zero_val inf_val)
+
   · step as ⟨h2, e2⟩
     step as ⟨h3, e3⟩
     step as ⟨k, ek⟩
     step as ⟨i2, ei2⟩
     step as ⟨r, er⟩
     step as ⟨l, el⟩
+
     obtain ⟨x, hx, ex⟩ := sub_field i2 l (ei2.symm ▸ reduced_norm _) (el.symm ▸ reduced_norm _)
     obtain ⟨d, hd, ed⟩ := sub_field x k (ex.symm ▸ reduced_norm _) (ek.symm ▸ reduced_norm _)
     simp only [hx, hd, bind_tc_ok]

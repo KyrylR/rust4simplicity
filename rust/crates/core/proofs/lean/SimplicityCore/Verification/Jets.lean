@@ -1,9 +1,10 @@
-/- Panic freedom and functional refinement of all 368 Core jets. -/
 import SimplicityCore.Verification.JetsCtx8
-import SimplicityCore.Verification.JetsWindow
 import SimplicityCore.Verification.JetsSecp256k1Arith
 import SimplicityCore.Verification.JetsSecp256k1Curve
+import SimplicityCore.Verification.JetsWindow
 import SimplicityCore.Verification.Node
+
+/-! Panic freedom and functional refinement of all 368 Core jets. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -190,25 +191,18 @@ private theorem descriptor_refines {A B : Simplicity.Ty} (j : Simplicity.CoreJet
     jets.core.descriptor (coreJetId j) = ok (core.result.Result.Ok (descAt j.id j.id_lt)) := core_table_refines DESCS j
 
 private def operation : {A B : Simplicity.Ty} → Simplicity.CoreJet A B → Op × Std.U32
-
   | _, _, .verify => (.Verify, 0#u32)
   | _, _, .sha256Iv => (.Sha256Iv, 0#u32)
-
   | _, _, .sha256Block => (.Sha256Block, 0#u32)
   | _, _, .scalar (w := v) op => (.Word (wordOp op), width v)
-
   | _, _, .window op => (.Window (windowOp op), 0#u32)
   | _, _, .shift op v => (.Shift (shiftOp op), width v.bit)
-
   | _, _, .eq256 => (.Eq256, 0#u32)
   | _, _, .sha256Ctx8Init => (.Ctx8 .Init, 0#u32)
-
   | _, _, .sha256Ctx8Add size => (.Ctx8 (.Add (addSize size)), 0#u32)
   | _, _, .sha256Ctx8AddBuffer511 => (.Ctx8 .AddBuffer511, 0#u32)
-
   | _, _, .sha256Ctx8Finalize => (.Ctx8 .Finalize, 0#u32)
   | _, _, .tapdataInit => (.Ctx8 .TapdataInit, 0#u32)
-
   | _, _, .secp op => (.Secp (Secp.secpOp op), 0#u32)
   | _, _, .curve op => (.Curve (Secp.curveOp op), 0#u32)
 
@@ -430,6 +424,7 @@ private theorem buffer_iff (wf : WfTyArena tys tmrs ty_len.val d) (idx exp : Std
     rw [← hk]
     congr 2
     exact UScalar.eq_of_val_eq (Nat.mod_eq_of_lt exp.hBounds)
+
   induction k generalizing idx exp with
   | zero =>
     have he : exp = 3#u32 := UScalar.eq_of_val_eq hk
@@ -437,6 +432,7 @@ private theorem buffer_iff (wf : WfTyArena tys tmrs ty_len.val d) (idx exp : Std
     rw [loop.eq_def]
     dsimp only
     rw [jets.core.matches_buffer_loop.body, bufferShape, hc _ _ hk, he]
+
     rcases split_shape wf idx true .Unit (.Word 3#u32) with ⟨_, hp, hs⟩ | ⟨u, w, hp, hs⟩
     · simp only [branchTag, ↓reduceIte] at hp
       simp [hp, hs]
@@ -446,6 +442,7 @@ private theorem buffer_iff (wf : WfTyArena tys tmrs ty_len.val d) (idx exp : Std
       rw [hs]
       simp only [IsJetType, ← hu', ← hw']
       cases a <;> cases b <;> simp [hp, hu, hw]
+
   | succ k ih =>
     have hg : exp > 3#u32 := show 3 < exp.val by omega
     obtain ⟨next, he, he'⟩ := u32_sub_ok (x := exp) (y := 1#u32) (show 1 ≤ exp.val by omega)
@@ -454,12 +451,14 @@ private theorem buffer_iff (wf : WfTyArena tys tmrs ty_len.val d) (idx exp : Std
     rw [loop.eq_def]
     dsimp only
     rw [jets.core.matches_buffer_loop.body, if_pos hg, bufferShape, hc _ _ hk]
+
     rcases split_shape wf idx false (.Branch true .Unit (.Word exp)) (bufferShape k) with ⟨_, hp, hs⟩ | ⟨l, r, hp, hs⟩
     · change node.ty_split _ _ _ types.TY_PROD _ = _ at hp
       simp only [hp, bind_tc_ok, ok.injEq, Bool.false_eq_true, hs]
     change node.ty_split _ _ _ types.TY_PROD _ = _ at hp
     rw [hs, hp, bind_tc_ok]
     dsimp only [uncurry]
+
     rcases split_shape wf l true .Unit (.Word exp) with ⟨_, hq, hq'⟩ | ⟨u, w, hq, hq'⟩
     · change node.ty_split _ _ _ types.TY_SUM _ = _ at hq
       simp only [hq, bind_tc_ok, ok.injEq, Bool.false_eq_true, hq', false_and]
@@ -482,10 +481,12 @@ private theorem ctx8_iff (wf : WfTyArena tys tmrs ty_len.val d) (idx : Std.U32) 
   change node.ty_split _ _ _ types.TY_PROD _ = _ at hp
   rw [hs, hp, bind_tc_ok]
   dsimp only [uncurry]
+
   rcases split_shape wf r false (.Word 6#u32) (.Word 8#u32) with ⟨_, hq, hq'⟩ | ⟨i, j, hq, hq'⟩
   · change node.ty_split _ _ _ types.TY_PROD _ = _ at hq
     simp only [hq, bind_tc_ok, ok.injEq, Bool.false_eq_true, hq', and_false]
   change node.ty_split _ _ _ types.TY_PROD _ = _ at hq
+
   obtain ⟨a, ha⟩ := matches_buffer_total tys ty_len l 8#u32
   obtain ⟨b, hb, hb', _⟩ := ty_is_word_refines wf i 6#u32
   obtain ⟨c, hc, hc', _⟩ := ty_is_word_refines wf j 8#u32
@@ -505,15 +506,18 @@ private theorem leaf_iff (wf : WfTyArena tys tmrs ty_len.val d) (idx : Std.U32) 
     exact ⟨b, hb, by
       rw [hb]
       rfl, hs⟩
+
   · obtain ⟨b, hb, hs, _⟩ := ty_is_word_refines wf idx ‹_›
     exact ⟨b, hb, by
       rw [hb]
       rfl, hs⟩
+
   · obtain ⟨b, hb⟩ := matches_buffer_total tys ty_len idx 11#u32
     refine ⟨b, hb, by
       rw [hb]
       rfl, ?_⟩
     simpa only [hb, ok.injEq] using buffer_iff wf idx 11#u32 8 rfl
+
   · obtain ⟨b, hb⟩ := matches_ctx8_total tys ty_len idx
     refine ⟨b, hb, by
       rw [hb]
@@ -535,14 +539,17 @@ private theorem right_iff (wf : WfTyArena tys tmrs ty_len.val d) (idx : Std.U32)
     cases h : shapeAt k with
     | none => exact hb
     | some sh => cases sh <;> first | exact hb | grind
+
   all_goals
     rename_i a b hk
     simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff] at rep
     obtain ⟨u, hu, v, hv, rfl⟩ := rep
     rw [hk]
+
     rcases split_shape wf idx s u v with ⟨_, hr, hs⟩ | ⟨l, r, hr, hs⟩
     · simp only [s, branchTag, Bool.false_eq_true, ↓reduceIte] at hr
       exact ⟨false, by simp only [hr, bind_tc_ok], by simpa only [Bool.false_eq_true, false_iff] using hs⟩
+
     · obtain ⟨x, hx, _, hx'⟩ := leaf_iff wf l hu
       obtain ⟨y, hy, _, hy'⟩ := leaf_iff wf r hv
       simp only [s, branchTag, Bool.false_eq_true, ↓reduceIte] at hr
@@ -561,14 +568,17 @@ private theorem branch_iff (wf : WfTyArena tys tmrs ty_len.val d) (idx : Std.U32
   rename_i hlt
   simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff] at rep
   obtain ⟨u, hu, v, hv, rfl⟩ := rep
+
   unfold jets.core.matches_type jets.core.matches_type_loop
   rw [loop.eq_def]
   dsimp only
   rw [jets.core.matches_type_loop.body, shape_eq, hk, bind_tc_ok]
+
   rcases split_shape wf idx s u v with ⟨_, hr, hs⟩ | ⟨l, r, hr, hs⟩
   · rw [iff_false_intro hs]
     cases s <;> simp only [branchTag, Bool.false_eq_true, ↓reduceIte] at hr <;>
       simp only [Bool.false_eq_true, ↓reduceIte, if_neg (not_le_of_gt hlt), hr, bind_tc_ok, ok.injEq]
+
   · obtain ⟨z, hz, hrz⟩ := right_iff wf r hv
     have hleft := ih l u hu
     unfold jets.core.matches_type jets.core.matches_type_loop at hleft
@@ -584,6 +594,7 @@ theorem ty_matches_shape (wf : WfTyArena tys tmrs ty_len.val d) (idx : Std.U32) 
   | zero =>
     obtain ⟨_, _, he, hs⟩ := leaf_iff wf idx rep
     rwa [he, ok.injEq]
+
   | succ depth ih =>
     rw [treeAt] at rep
     split at rep
@@ -597,10 +608,12 @@ theorem IsJetType.denote {wf : WfTyArena tys tmrs ty_len.val d} {idx : Std.U32} 
   induction t generalizing idx with
   | Unit => exact ht
   | Word n => exact TyIsWord.denote_eq wf _ _ ht
+
   | Branch s a b iha ihb =>
     obtain ⟨l, r, hp, hl, hr⟩ := ht
     obtain ⟨_, ha⟩ := iha hl
     obtain ⟨_, hb⟩ := ihb hr
+
     cases s
     · obtain ⟨h, _, _, hd⟩ := (show IsTyTag _ _ _ _ types.TY_PROD _ _ from hp).prod_denote wf
       exact ⟨h, by
@@ -679,6 +692,7 @@ theorem node_push_core_jet_refines (ty_len node_len : Std.Usize)
         PushErr CoreJet.jetRoot coreJetId tys tmrs ty_len.val d nodes roots node_len si ti terms ns rs n := by
   rcases node_push_core_jet_checked wf.wf_ty nodes roots node_len src tgt id with ⟨hn, he⟩ | ⟨hi, ⟨_, s, t, rs, rt, hs, ht⟩, he⟩
   · exact ⟨_, _, _, _, he, fun h => hn h.1, PushErr.of_hwf wf⟩
+
   obtain ⟨ha, hb⟩ := arrows ⟨id.val, hi⟩
   unfold Represents at rs rt
   simp only [rs, rt, Option.map_some, Option.some.injEq] at ha hb
@@ -688,11 +702,13 @@ theorem node_push_core_jet_refines (ty_len node_len : Std.Usize)
     rw [hsa, htb, ha, hb]
     exact ⟨_, CoreJet.entry_id id.val hi⟩
   have hc : toBytesList (cmrAt id.val hi) = j.cmr.toBytes := by simpa only [cmrAt, hj] using core_jet_cmrs_getElem j
+
   obtain ⟨res, ns, rs, n, hp, hp'⟩ := node_push_jet_refines ty_len node_len wf src tgt id (cmrAt id.val hi)
     (fun _ _ => j) (fun _ _ => hc) (fun _ _ => UScalar.eq_of_val_eq ((coreJetId_val j).trans hj).symm)
   refine ⟨res, ns, rs, n, he.trans hp, ?_⟩
   cases res with
   | Err _ => exact ⟨fun ⟨_, h⟩ => hp'.1 ⟨hsrc, htgt, h⟩, hp'.2⟩
+
   | Ok idx =>
     obtain ⟨_, _, push⟩ := hp'
     refine ⟨hsrc, htgt, j, hj, ?_, push⟩
@@ -952,6 +968,7 @@ private theorem exec_sha_256_block_refines {cells : Slice Std.U8} {r w : Std.U32
   have hin_blk : CellsMatch cells p.val (Simplicity.BitMachine.encode (A := .word 9) (bl, br)) := by
     have h := hin.append_right
     rwa [Simplicity.BitMachine.encode_length, Simplicity.Ty.word_bitSize, ← hp] at h
+
   obtain ⟨hArr, hh_run, hh_eq⟩ := read_u32s_8_of_match (by omega) hin.append_left
   obtain ⟨bArr, hb_run, hb_eq⟩ := read_bytes_64_of_match (by omega) hin_blk
   obtain ⟨outArr, hout_run, hout_eq⟩ := jet_sha_256_block_refines hArr bArr
@@ -987,6 +1004,7 @@ theorem exec_core_jet_refines {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B)
     range_fits_refines, Slice.len_val, hin_val, hout_val, decide_eq_true hr, decide_eq_true hw,
     descriptor_refines j, hop, hwidth, bind_tc_ok, ↓reduceIte]
   clear hop hwidth
+
   cases j with
   | verify =>
     have hr1 : r.val < 8 * cells.length := by
@@ -998,6 +1016,7 @@ theorem exec_core_jet_refines {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B)
       simp only [hbit, Bool.false_eq_true, ↓reduceIte, Simplicity.CoreJet.eval]
     · exact ⟨_, cells, rfl, rfl, rfl⟩
     · exact ⟨_, cells, rfl, rfl, rfl, .nil _ _, fun _ _ => rfl⟩
+
   | scalar op => exact dispatch_result (value := some _) (exec_word_jet_refines op a inBits rfl hr hw hin) outBits
   | window op =>
     have h := exec_window_refines (cells := cells) (r := r) (w := w) op a inBits outBits rfl rfl hr hw hin
@@ -1005,8 +1024,10 @@ theorem exec_core_jet_refines {A B : Simplicity.Ty} (j : Simplicity.CoreJet A B)
   | shift op v =>
     dsimp only [Simplicity.CoreJet.eval]
     exact dispatch_result (value := some (op.eval v a)) (exec_shift_refines op v a hr hw hin) outBits
+
   | curve op => exact dispatch_result (Secp.exec_curve_refines op a hr hw hin) outBits
   | secp op => exact dispatch_result (value := some _) (Secp.exec_secp_refines op a inBits hin_val hr hw hin) outBits
+
   | eq256 => exact dispatch_result (value := some _) (exec_eq_256_refines a.1 a.2 hr hw hin) outBits
   | sha256Ctx8Init =>
     cases a

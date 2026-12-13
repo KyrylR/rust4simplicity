@@ -137,6 +137,7 @@ private theorem new_frame_isOk (cl rc : Std.Usize) (wf : Slice bit_machine.Frame
   have hle : (UScalar.cast .Usize rg.write_len).val ≤ cap.val := (Nat.lt_of_not_ge h1).le
   refine isOk_bind (isOk_of_spec (usize_sub_ok hle)) fun i2 => ?_
   refine isOk_ite_l fun _ => ?_
+
   bind_opt (isOk_of_spec (u32_checked_add_spec rg.cell_top n)) as e
   rw [bits_fit_refines, bind_tc_ok]
   refine isOk_ite_r fun _ => ?_
@@ -232,6 +233,7 @@ private theorem exec_disconnect_isOk (tys : Slice types.TyEntry) (tl : Std.Usize
   rw [slice_len_ok, bind_tc_ok]
   refine isOk_ite_l fun h => ?_
   rw [slice_index_usize_ok roots _ (slice_in_bounds.mp h), bind_tc_ok]
+
   bind_res (ty_width_total tys tl n.src_ty) as w
   bind_res (ty_width_total tys tl nd.src_ty) as w1
   bind_res (ty_split_total tys tl n.tgt_ty types.TY_PROD) as ⟨b, _⟩
@@ -239,6 +241,7 @@ private theorem exec_disconnect_isOk (tys : Slice types.TyEntry) (tl : Std.Usize
   bind_res (ty_width_total tys tl b) as w3
   bind_opt (isOk_of_spec (u32_checked_add_spec w1 256#u32)) as w4
   refine isOk_ite_l fun _ => ?_
+
   machine_bind (new_frame_isOk _ _ _ _ _)
   machine_bind (write_buf_isOk _ _ _ _ _ _)
   machine_bind (copy_isOk _ _ _ _ _)
@@ -259,6 +262,7 @@ private theorem exec_jet_isOk (env : bit_machine.Environment) (tys : Slice types
   rintro (k1 | e)
   swap
   · exact isOk_bind (jet_error_isOk e) fun _ => ⟨_, rfl⟩
+
   bind_res (ty_width_total tys tl n.src_ty) as w
   bind_res (ty_width_total tys tl n.tgt_ty) as w1
   iterate 2 refine isOk_ite_l fun _ => ?_
@@ -266,6 +270,7 @@ private theorem exec_jet_isOk (env : bit_machine.Environment) (tys : Slice types
   bind_res (top_total wf rg.write_len) as f1
   bind_res (isOk_of_spec (advance_spec f k)) as _
   bind_res (isOk_of_spec (advance_spec f1 k1)) as cur
+
   apply isOk_bind (isOk_of_spec (WP.spec_imp_exists (Bitcoin.dispatch_total env n.aux0 c f.cursor f1.cursor)))
   rintro ⟨(_ | e), c1⟩ <;> dsimp only [uncurry]
   · finish_cursor
@@ -328,6 +333,7 @@ private theorem run_loop_isOk (env : bit_machine.Environment)
   have hspec : bit_machine.run_loop env tys tl nodes roots nl wb wdb cells rf wf cs regs rem ⦃ fun _ => True ⦄ := by
     unfold bit_machine.run_loop
     apply loop.spec_decr_nat (measure := fun (_, _, _, _, _, r) => r.val) (inv := fun _ => True)
+
     · rintro ⟨c, rfr, wfr, cst, rg, r⟩ _
       apply WP.exists_imp_spec
       unfold bit_machine.run_loop.body
@@ -335,11 +341,13 @@ private theorem run_loop_isOk (env : bit_machine.Environment)
       · by_cases hr0 : r = 0#u32
         · simp only [hgt, hr0, ↓reduceIte]
           exact ⟨.done _, rfl, trivial⟩
+
         · have hrp : 1 ≤ r.val := Nat.pos_of_ne_zero fun h => hr0 ((u32_eq_iff _ _).mpr h)
           obtain ⟨r1, hr1, hr1v⟩ := u32_sub_ok (x := r) (y := 1#u32) hrp
           change r1.val = r.val - 1 at hr1v
           obtain ⟨i, hi, _⟩ := u32_sub_ok (x := rg.stack_len) (y := 1#u32) hgt
           simp only [hgt, hr0, ↓reduceIte, hr1, hi, lift, slice_len_ok, bind_tc_ok]
+
           by_cases hge : UScalar.cast .Usize i ≥ Slice.len cst
           · simp only [hge, ↓reduceIte]
             exact ⟨.done _, rfl, trivial⟩
@@ -354,9 +362,12 @@ private theorem run_loop_isOk (env : bit_machine.Environment)
               dsimp only
               omega
             | Err _ => exact ⟨.done _, rfl, trivial⟩
+
       · simp only [hgt, ↓reduceIte]
         exact ⟨.done _, rfl, trivial⟩
+
     · trivial
+
   obtain ⟨x, hx, _⟩ := WP.spec_imp_exists hspec
   exact ⟨x, hx⟩
 
@@ -378,18 +389,21 @@ theorem run_total (env : bit_machine.Environment)
     refine isOk_ite_l fun _ => ?_
   rw [show lift (UScalar.cast .Usize root_idx) = ok (UScalar.cast .Usize root_idx) from rfl, bind_tc_ok]
   refine isOk_ite_l fun _ => ?_
+
   bind_res (node_at_total nodes node_len root_idx) as n
   bind_res (ty_width_total tys ty_len n.src_ty) as w
   bind_res (ty_width_total tys ty_len n.tgt_ty) as w1
   bind_opt (isOk_of_spec (u32_checked_add_spec w w1)) as w2
   rw [slice_len_ok, bind_tc_ok, bits_fit_refines, bind_tc_ok]
   refine isOk_ite_r fun _ => ?_
+
   rw [slice_len_ok, bind_tc_ok]
   refine isOk_ite_l fun hrf => ?_
   rw [slice_len_ok, bind_tc_ok]
   refine isOk_ite_l fun hwf => ?_
   rw [core.slice.Slice.is_empty, slice_len_ok, bind_tc_ok]
   refine isOk_ite_l fun hcs => ?_
+
   have first {xs : Slice bit_machine.Frame} (h : ¬ Slice.len xs < 2#usize) : (0#usize).val < xs.length := by
     rw [UScalar.lt_equiv, Slice.len_val] at h
     exact Nat.lt_of_lt_of_le (show 0 < 2 by decide) (Nat.le_of_not_lt h)
@@ -401,6 +415,7 @@ theorem run_total (env : bit_machine.Environment)
   rw [slice_update_ok rf 0#usize _ (first hrf), bind_tc_ok,
     slice_update_ok wf 0#usize _ (first hwf), bind_tc_ok,
     slice_update_ok cs 0#usize _ h0cs, bind_tc_ok]
+
   apply isOk_bind (run_loop_isOk env tys ty_len nodes roots node_len witness_bits word_bits cells _ _ _ _ max_steps)
   rintro ⟨c1, rf1, wf1, cs1, rg1, _ | _⟩
   · dsimp only [uncurry]
@@ -515,6 +530,7 @@ theorem write_bit_refines_exec (b : Bool)
       change w.cursor.val + 1 ≤ _
       omega)
     change c.val = w.cursor.val + 1 at hcv
+
     obtain ⟨r2, c1, hr2, hr2s⟩ := set_bit_refines cells w.cursor (if b then 1#u8 else 0#u8)
     have hcur : w.cursor.val < 8 * cells.length :=
       Nat.lt_of_lt_of_le (show w.cursor.val < w.«end».val by omega)
@@ -522,6 +538,7 @@ theorem write_bit_refines_exec (b : Bool)
     rw [if_pos hcur] at hr2s
     obtain ⟨rfl, hl1, hbs, hbo⟩ := hr2s
     obtain ⟨idx, hidx, hset⟩ := set_top_ok (frames := wf) { w with cursor := c, _pad := 0#u32 } hw_pos hst.write_len_le
+
     refine ⟨c1, idx, c, hidx, hcv, hl1,
       by simp [htop, hr1, hr2, with_cursor_eq, hset], ?_, fun q hq => hbo q (by omega)⟩
     have hcm := CellsMatch.singleton c1 w.cursor.val b (by cases b <;> simp [hbs])
@@ -551,6 +568,7 @@ theorem skip_refines_exec (n : Std.U32)
       have := hw_m.end_eq
       omega)
     obtain ⟨idx, hidx, hset⟩ := set_top_ok (frames := wf) { w with cursor := c, _pad := 0#u32 } hw_pos hst.write_len_le
+
     refine ⟨idx, c, hidx, hcv, by simp [htop, hr1, with_cursor_eq, hset], ?_⟩
     simpa only [List.reverse_replicate, List.length_replicate] using
       hst.advance_write (List.replicate n.val none) (by simp [hempty]) rfl c idx hidx
@@ -569,6 +587,7 @@ theorem copy_refines_exec (n : Std.U32)
   let r := rf.val[regs.read_len.val - 1]'((Nat.sub_lt hst.read_pos Nat.one_pos).trans_le hst.read_len_le)
   have hr_m : ReadFrameMatches cells r s.activeReadFrame := hst.active_read
   have htop_r : bit_machine.top rf regs.read_len = ok (core.result.Result.Ok r) := top_ok hr_pos hst.read_len_le
+
   simp only [Simplicity.BitMachine.exec] at hexec
   split at hexec
   · rename_i hcond
@@ -583,6 +602,7 @@ theorem copy_refines_exec (n : Std.U32)
       omega
     obtain ⟨_, hr2, _⟩ := advance_ok r n hr
     obtain ⟨c, hr3, hcv⟩ := advance_ok w n hw
+
     have hdj : w.cursor.val ≤ r.cursor.val ∨ r.cursor.val + n.val ≤ w.cursor.val := by
       have := hr_m.cursor_eq
       have := hw_m.cursor_eq
@@ -597,6 +617,7 @@ theorem copy_refines_exec (n : Std.U32)
     rw [if_pos hbd] at hr4s
     obtain ⟨rfl, hl1, hcp, hpr⟩ := hr4s
     obtain ⟨idx, hidx, hset⟩ := set_top_ok (frames := wf) { w with cursor := c, _pad := 0#u32 } hw_pos hst.write_len_le
+
     refine ⟨c1, idx, c, hidx, hcv, hl1,
       by simp [htop_r, htop_w, hr2, hr3, hr4, with_cursor_eq, hset],
       ?_, hpr⟩
@@ -625,6 +646,7 @@ theorem write_buf_refines_exec
       have := hw_m.end_eq
       omega
     obtain ⟨c, hr1, hcv⟩ := advance_ok w n hw
+
     obtain ⟨r2, c1, hr2, hr2s⟩ := copy_from_buf_refines cells w.cursor buf off n
     have hbd : off.val + n.val ≤ 8 * buf.length ∧ w.cursor.val + n.val ≤ 8 * cells.length ∧
         off.val + n.val ≤ U32.max ∧ w.cursor.val + n.val ≤ U32.max :=
@@ -633,6 +655,7 @@ theorem write_buf_refines_exec
     rw [if_pos hbd] at hr2s
     obtain ⟨rfl, hl1, hcp, hpr⟩ := hr2s
     obtain ⟨idx, hidx, hset⟩ := set_top_ok (frames := wf) { w with cursor := c, _pad := 0#u32 } hw_pos hst.write_len_le
+
     refine ⟨c1, idx, c, hidx, hcv, hl1,
       by simp [htop, hr1, hr2, with_cursor_eq, hset], ?_, hpr⟩
     exact hst.advance_write cs hwe hl1 c idx hidx (by
@@ -659,6 +682,7 @@ theorem fwd_refines_exec (n : Std.U32)
       have := hr_m.end_eq
       omega)
     obtain ⟨idx, hidx, hset⟩ := set_top_ok (frames := rf) { r with cursor := c, _pad := 0#u32 } hr_pos hst.read_len_le
+
     refine ⟨idx, c, hidx, hcv, by simp [htop, hr1, with_cursor_eq, hset], ?_⟩
     exact hst.move_read_cursor _ (by simp [List.reverse_append, List.append_assoc])
       (by
@@ -692,6 +716,7 @@ theorem back_refines_exec (n : Std.U32)
       have := hr_m.cursor_eq
       omega
     obtain ⟨idx, hidx, hset⟩ := set_top_ok (frames := rf) { r with cursor := c, _pad := 0#u32 } hr_pos hst.read_len_le
+
     refine ⟨idx, c, hidx, hcv, by simp [htop, ho, hsl, with_cursor_eq, hset], ?_⟩
     exact hst.move_read_cursor _ (by rw [← List.append_assoc, ← List.reverse_append, List.take_append_drop])
       (by
@@ -720,6 +745,7 @@ theorem new_frame_refines_exec (n : Std.U32)
   have hfr := hst.frames_eq
   unfold bit_machine.new_frame
   simp only [slice_len_ok, lift, bind_tc_ok]
+
   set cap := if Slice.len rf < Slice.len wf then Slice.len rf else Slice.len wf
   have hcap_eq : (if Slice.len rf < Slice.len wf then ok (Slice.len rf) else ok (Slice.len wf)) = ok cap := by
     by_cases h : Slice.len rf < Slice.len wf <;> simp [cap, h]
@@ -736,6 +762,7 @@ theorem new_frame_refines_exec (n : Std.U32)
   have h2 : ¬ (UScalar.cast .Usize regs.read_len ≥ i2) := by
     show ¬ (i2.val ≤ _)
     omega
+
   obtain ⟨o, ho, hos⟩ := u32_checked_add_spec regs.cell_top n
   obtain ⟨e, rfl, hev⟩ := (if_pos (by
     rw [hst.cell_top_eq]
@@ -746,11 +773,13 @@ theorem new_frame_refines_exec (n : Std.U32)
   obtain ⟨l, hr, hlv⟩ := inc_ok regs.write_len (by omega)
   have h3 : ¬ (idx ≥ Slice.len wf) := slice_in_bounds.mpr (by omega)
   let fNew : bit_machine.Frame := { start := regs.cell_top, cursor := regs.cell_top, «end» := e, _pad := 0#u32 }
+
   refine ⟨idx, e, l, hwc, hev, hlv, ?_, ?_⟩
   · rw [hcap_eq, bind_tc_ok]
     simp only [h1, ↓reduceIte, hi2, bind_tc_ok, h2, ho, bits_fit_refines,
       show decide (e.val ≤ 8 * (Slice.len cells).val) = true by simpa only [Slice.len_val] using decide_eq_true hfit,
       hr, h3, slice_update_ok wf idx fNew (by omega), fNew]
+
   refine
     { read_len_eq := hst.read_len_eq, write_len_eq := by simp [hlv, hst.write_len_eq]
       read_len_le := hst.read_len_le, write_len_le := by
@@ -813,12 +842,14 @@ theorem move_frame_refines_exec
   cases iwf with | nil => simp only [Simplicity.BitMachine.exec, reduceCtorEq] at hexec | cons awf' iwf' =>
   simp only [Simplicity.BitMachine.exec, Simplicity.BitMachine.Outcome.running.injEq] at hexec
   subst hexec
+
   have hr_pos : 1 ≤ regs.read_len.val := hst.read_pos
   have hwlen := hst.write_len_eq
   simp only [List.length_cons] at hwlen
   have hw2 : 2 ≤ regs.write_len.val := by omega
   intro w
   have hw_m : WriteFrameMatches cells w _ := hst.active_write
+
   unfold bit_machine.move_frame
   have htop : bit_machine.top wf regs.write_len = ok (core.result.Result.Ok w) := top_ok (by omega) hst.write_len_le
   have hnl : ¬ (regs.write_len < 2#u32) := Nat.not_lt.mpr hw2
@@ -832,6 +863,7 @@ theorem move_frame_refines_exec
     omega)
   change i1.val = regs.write_len.val - 1 at hi1v
   let rNew : bit_machine.Frame := { w with cursor := w.start, _pad := 0#u32 }
+
   refine ⟨idx, l, i1, hrc, hlv, hi1v,
     by simp only [hnl, ↓reduceIte, htop, bind_tc_ok, hce, bne_self_eq_false, Bool.false_eq_true, hr1,
       lift, slice_len_ok, hng, with_cursor_eq, slice_update_ok rf idx rNew (show idx.val < rf.length by omega), hi1, rNew], ?_⟩
@@ -917,11 +949,13 @@ theorem drop_frame_refines_exec
   rename_i arf' irf'
   simp only [Simplicity.BitMachine.exec, Simplicity.BitMachine.Outcome.running.injEq] at hexec
   subst hexec
+
   have hrlen := hst.read_len_eq
   simp only [List.length_cons] at hrlen
   have hr2 : 2 ≤ regs.read_len.val := by omega
   intro r
   have hr_m : ReadFrameMatches cells r _ := hst.active_read
+
   unfold bit_machine.drop_frame
   have htop : bit_machine.top rf regs.read_len = ok (core.result.Result.Ok r) := top_ok (by omega) hst.read_len_le
   have hnl : ¬ (regs.read_len < 2#u32) := Nat.not_lt.mpr hr2
@@ -932,11 +966,13 @@ theorem drop_frame_refines_exec
     omega)
   change i.val = regs.read_len.val - 1 at hiv
   change r.«end» = regs.cell_top at hr_end
+
   refine ⟨i, hiv, ?_, ?_⟩
   · simp only [hnl, ↓reduceIte, htop, bind_tc_ok, hr_end, bne_self_eq_false, Bool.false_eq_true,
       show ¬ (r.start > regs.cell_top) by
         rw [← hr_end]
         exact Nat.not_lt.mpr (by omega), hi]
+
   have hc := Simplicity.BitMachine.exec_dropFrame_cells
     (s := ⟨arf' :: irf', arf, awf, iwf⟩) (s' := ⟨irf', arf', awf, iwf⟩) rfl
   have htop_eq := hst.cell_top_eq

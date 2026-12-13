@@ -4,7 +4,9 @@ import SimplicityCore.Verification.Secp256k1Recode
 /-! Strauss multi-scalar multiplication invariants and odd-multiple table correctness for secp256k1. -/
 
 open Simplicity Simplicity.Secp
+
 namespace SimplicityCore.Verification.Jets.Secp
+
 local instance : Fact secpP.Prime := ⟨secpP_prime⟩
 local instance : Fact secpN.Prime := ⟨secpN_prime⟩
 
@@ -13,6 +15,7 @@ local instance : Fact secpN.Prime := ⟨secpN_prime⟩
 section
 
 variable {c : F} {a : Gej} {p : Ge} {P : EC}
+
 abbrev AtScale (c : F) (p : Ge) (P : EC) := Rep c (p, 1) P
 
 theorem at_iff : AtScale c p P ↔ c ≠ 0 ∧ Reduced p ∧ some ((p.1 : F), (p.2 : F)) = transform (c^2) (c^3) (coords P) :=
@@ -82,10 +85,12 @@ private theorem share_lower (P : EC) (C : Nat → F) (rs : List Nat) (i : Nat) (
     have hz : C i * d ≠ 0 := he ▸ mul_ne_zero hc hs
     have hi : i < t.length := hl
     rw [he, shareZ]
+
     by_cases h : j = i
     · subst j
       rw [share_fixed _ i i le_rfl, read_set _ _ _ hi, if_pos rfl]
       exact rescale_top (ht _ (by omega)) (right_ne_zero_of_mul hz)
+
     · exact ih (left_ne_zero_of_mul hz) (fun k hk => hr k (by omega)) _ (by
         rw [List.length_set]
         omega)
@@ -115,6 +120,7 @@ private theorem build_correct {d : Ge} (hd : AtScale c d (P+P)) (hp : P ≠ 0) (
         rw [show 2*i+1 = (2*(i-1)+1)+2 by omega, add_smul, two_smul]]
       exact r.mixed hd
     let D := fun j => if j = i then c * p.2.2 else C j
+
     refine build_correct hd hp p.2 _ _ (i+1) (by omega) h (by simpa) (by simpa) rp D (by simp [D]) (fun j hj => ?_) (fun j hj => ?_)
     · rw [read_set _ _ _ (show i < t.length by omega)]
       by_cases e : i = j
@@ -123,6 +129,7 @@ private theorem build_correct {d : Ge} (hd : AtScale c d (P+P)) (hp : P ≠ 0) (
         simpa [D] using rp.top hn
       · rw [if_neg e, show D j = C j by simp [D, Ne.symm e]]
         exact hs _ (by omega)
+
     · rw [read_set _ _ _ (show i < rs.length by omega)]
       by_cases e : i = j+1
       · have eq : C j = c*q.2 := by rw [← he, show i-1 = j by omega]
@@ -130,11 +137,13 @@ private theorem build_correct {d : Ge} (hd : AtScale c d (P+P)) (hp : P ≠ 0) (
         exact congrArg (fun z : Nat => c * (z : F)) (gejGeAddEx_ratio d (r.z_iff.not.mpr hq))
       · simp only [D, if_neg e, if_neg (Ne.symm e), if_neg (show j ≠ i by omega)]
         exact hz _ (by omega)
+
   · obtain rfl : i = 8 := by omega
     dsimp only
     intro z h j hj
     change (z : F) = c*q.2 at h
     rw [h, ← he]
+
     by_cases e : j = 7
     · subst j
       rw [share_fixed _ 7 7 le_rfl]
@@ -152,6 +161,7 @@ theorem table_correct (r : Rep 1 a P) (hp : P ≠ 0) : TableOK (oddMultiples a).
     rw [mul_comm, ← one_mul (a.2 : F)]
     exact rescale_top (r.top hp) (r.dbl.z_ne hn)
   have he : entry P 0 = P := by simp [entry]
+
   apply build_correct hd hp (p, a.2) (List.replicate 8 p) (List.replicate 8 0) 1 (by decide) (by decide) (by simp) (by simp)
     (he.symm ▸ from_top hd.nz r.bound h) (fun _ => (d.2 : F)*a.2) rfl
   · intro j hj
@@ -182,11 +192,13 @@ private theorem addDigit_correct (hr : Rep (z : F) r Q) (hd : Fits false d) (ht 
   by_cases he : d.1 = 0
   · simp only [addDigit, he, true_or, if_true, digitVal, Nat.cast_zero, neg_zero, ite_self, zero_zsmul, add_zero]
     exact hr
+
   have h : d.1 < 16 ∧ d.1 % 2 = 1 := ⟨hd.1, hd.2.resolve_left he⟩
   have hp := ht he (d.1/2) (by omega)
   rw [entry, show 2*(d.1/2)+1 = d.1 by omega] at hp
   rw [addDigit, if_neg (by omega)]
   have es (p : Ge) : (p.1, if d.2 then feNeg p.2 else p.2) = (if d.2 then geNegate p else p) := by split <;> rfl
+
   cases lam
   · simp only [Bool.false_eq_true, if_false, es]
     exact signed_add (d := d) hr hp
@@ -201,6 +213,7 @@ private theorem addGenerator_correct {p : Ge} (hr : Rep (z : F) r Q) (hd : Fits 
   by_cases he : d.1 = 0
   · simp only [addGenerator, he, if_true, digitVal, Nat.cast_zero, neg_zero, ite_self, zero_zsmul, add_zero]
     exact hr
+
   have h : d.1 < 2^14 := hd.1
   have ha := smallMul_correct hp h
   have hn : d.1 • P ≠ 0 := mul_ne (hp.z_iff.not.mp one_ne_zero) he (h.trans (by decide))
@@ -222,11 +235,13 @@ private theorem strauss_correct {a b g h : List Digit} (ha : ValidDigits false a
         digitsVal g n • generator + digitsVal h n • highGenerator) := by
   induction n generalizing r Q with
   | zero => simpa [strauss, digitsVal] using hr
+
   | succ n ih =>
     have ra := addDigit_correct hr.dbl (ha n hn) (fun h => ht n (.inl h)) false
     have rb := addDigit_correct ra (hb n hn) (fun h => ht n (.inr h)) true
     have rg := addGenerator_correct rb (hg n hn) gen_rep
     have rh := addGenerator_correct rg (hh n hn) high_rep
+
     rw [strauss]
     convert ih (Nat.le_of_succ_le hn) rh using 1
     simp only [digitsVal, Finset.sum_range_succ, add_zsmul, mul_zsmul, pow_succ, two_zsmul, Bool.false_eq_true, if_false, if_true,
@@ -257,6 +272,7 @@ private theorem run_correct {a b : Nat} (ha : Short a) (hb : Short b) (ht : a �
     omega
   obtain ⟨vg, eg⟩ := wnaf_correct true lowShort
   obtain ⟨vh, eh⟩ := wnaf_correct true highShort
+
   have valid : ∀ i, ((wnaf a false).getD i (0, false)).1 ≠ 0 ∨ ((wnaf b false).getD i (0, false)).1 ≠ 0 → TableOK t z P :=
     fun _ h => ht (by
       by_contra! e
@@ -278,6 +294,7 @@ theorem ecmult_correct (k g : Nat) {a : Gej} (ha : Rep 1 a P) : Rep 1 (ecmult k 
     have r := run_correct (P := P) (t := List.replicate 8 (0, 0)) (z := 1) h h (by simp) (by simp) _ (sc_bound g)
     rw [zero_nsmul, zero_nsmul, add_zero] at r
     rwa [hz]
+
   · rename_i hn
     have ht := table_correct ha (ha.z_iff.not.mp fun e => hn (by simp [gejIsInfinity, e]))
     obtain ⟨h₁, h₂, he⟩ := split_correct (sc_bound k)
@@ -335,6 +352,7 @@ theorem bip0340Verify_sound {pk msg r s : Nat} (h : bip0340Verify pk msg r s) : 
     exact hp
   obtain ⟨ex, hp', ey⟩ := decompress_on_curve hd
   have red := decompress_reduced hd
+
   let P := point (x, y) hp'
   let R := scNeg (challenge r pk msg) • P + s • generator
   have rep := ecmult_correct (scNeg (challenge r pk msg)) s (Rep.affine red hp')
@@ -352,6 +370,7 @@ theorem bip0340Verify_sound {pk msg r s : Nat} (h : bip0340Verify pk msg r s) : 
     change feIsOdd v = false at hy
     simp only [feIsOdd, feNorm, Nat.mod_eq_of_lt hv, beq_eq_false_iff_ne] at hy
     omega
+
   refine ⟨hpk ▸ reduced_norm pk, hr ▸ reduced_norm r, hs ▸ sc_bound s, y, v, P, R, red.2, ey,
     congrArg (fun t : Nat => some ((t : F), (y : F))) (ex.trans hpk), hv, ev, by
       rw [← hx]

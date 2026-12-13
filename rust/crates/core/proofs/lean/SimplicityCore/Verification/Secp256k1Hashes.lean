@@ -1,5 +1,6 @@
-/- The byte layouts of the generation, challenge and signature hashes. -/
 import SimplicityCore.Verification.Secp256k1Strauss
+
+/-! The byte layouts of the generation, challenge and signature hashes. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -14,6 +15,7 @@ open simplicity_core jets.secp256k1_arith jets.secp256k1_curve
 
 abbrev Block64 := Array Std.U8 64#usize
 abbrev Bytes32 := Array Std.U8 32#usize
+
 private def filled (b : Block64) (xs : List (BitVec 8)) := toBytesList b = xs ++ List.replicate (64-xs.length) 0#8
 
 private def copyBody {n : Std.Usize} (xs : Array Std.U8 n) (off : Std.Usize) (b : Block64) (i : Std.Usize) :
@@ -49,6 +51,7 @@ private theorem copy_spec {n : Std.Usize} (xs : Array Std.U8 n) (off : Std.Usize
       have len : (pre ++ (toBytesList xs).take i.val).length = k.val := by
         rw [List.length_append, List.length_take, toBytesList_length, Nat.min_eq_left hi.le, ek, ho]
       have h64 : k.val < 64 := by omega
+
       simp only [array_index_eq xs i hi, hk, array_update_eq c k _ h64, hj, bind_tc_ok, WP.spec_ok]
       refine ⟨?_, by omega⟩
       unfold filled at hc ⊢
@@ -56,11 +59,13 @@ private theorem copy_spec {n : Std.Usize} (xs : Array Std.U8 n) (off : Std.Usize
         List.take_succ_eq_append_getElem (by simpa only [toBytesList_length] using hi), ← List.append_assoc]
       have remaining (m : Nat) : 64 - (m + 1) = 63 - m := by omega
       simp only [toBytesList, List.getElem_map, List.length_append, List.length_singleton, remaining]
+
     · rename_i hi
       rw [WP.spec_ok]
       rwa [List.take_of_length_le (show (toBytesList xs).length ≤ i.val by
         rw [toBytesList_length]
         exact le_of_not_gt hi)] at hc
+
   · simpa only [show (0#usize).val = 0 from rfl, List.take_zero, List.append_nil] using hb
 
 theorem bytes_spec (x : Limbs) : ∃ a, bytes x = ok a ∧ toBytesList a = be (limbsVal x) := by
@@ -76,6 +81,7 @@ private theorem generation_spec (pre : Array Std.U8 16#usize) (key : Bytes32) :
     rw [filled, toBytesList_repeat]
     rfl) => b eb
   sbind copy_spec key 16#usize b (toBytesList pre) (toBytesList_length pre).symm (by decide) eb => c ec
+
   have len : (toBytesList pre ++ toBytesList key).length = 48 := by
     rw [List.length_append, toBytesList_length, toBytesList_length]
     rfl
@@ -106,6 +112,7 @@ theorem challenge_spec (r pk m : Limbs) : challenge r pk m ⦃ fun h =>
   obtain ⟨c, hc, ec⟩ := bytes_spec m
   obtain ⟨s, hs, es⟩ := compress_2x32_bytes_refines iv a b
   rw [ha, bind_tc_ok, hb, bind_tc_ok, hs, bind_tc_ok, hc, bind_tc_ok]
+
   sbind copy_spec c 0#usize _ [] rfl (by decide) (by
     rw [filled, toBytesList_repeat]
     rfl) => d ed
@@ -113,6 +120,7 @@ theorem challenge_spec (r pk m : Limbs) : challenge r pk m ⦃ fun h =>
     rw [toBytesList_length]
     rfl) ed
   obtain ⟨v, hv, ev, _⟩ := reverse_refines u
+
   have hlen : (be (limbsVal r) ++ be (limbsVal pk)).length = 64 := by
     rw [List.length_append]
     rfl
@@ -130,11 +138,13 @@ theorem bip_refines (pk m r s : Limbs) :
       scNorm]
   split_ifs with hpk hr hs
   all_goals try simp only [Bool.eq_false_iff.mpr ‹¬_ = true›, Bool.false_and, Bool.and_false]
+
   obtain ⟨o, ho, eo⟩ := WP.spec_imp_exists (decompress_spec false pk)
   simp only [hpk, hr, hs, Bool.true_and, ho, bind_tc_ok, ← eo]
   rcases o with _ | p
   · rfl
   have hp' : Reduced (xy p) := liftX_reduced ((beq_iff_eq.mp hpk) ▸ Nat.mod_lt (limbsVal pk) secpP_prime.pos) eo.symm
+
   obtain ⟨c, hc, ec⟩ := WP.spec_imp_exists (challenge_spec r pk m)
   obtain ⟨k, hk, ek⟩ := neg_refines scalarMod c N (by decide +kernel)
   change scalar_negate c = ok k at hk
@@ -144,6 +154,7 @@ theorem bip_refines (pk m r s : Limbs) :
   rw [ea, xyz, one_val, ek, ec] at eq
   rw [optXY, Option.any_some, ← eq]
   simp only [hc, hk, ha, hq, bind_tc_ok]
+
   rcases q with _ | ⟨u, v⟩
   · rfl
   simp only [uncurry, odd_refines, bind_tc_ok, optXY, xy, Option.any_some]
@@ -182,6 +193,7 @@ theorem swu_spec (t : Limbs) : swu t ⦃ fun p => Reduced (xy p) ∧ xy p = Simp
   step as ⟨b, eb⟩
   step as ⟨x, ex⟩
   step as ⟨r, er⟩
+
   obtain ⟨o, ho, eo⟩ := root_spec r
   have ea' : limbsVal a = feAdd swuD (feMul (feMul negC (feSqr (limbsVal t))) (feMul (limbsVal v) (limbsVal j))) := by
     rw [ea, es, el, ek, eu]
@@ -198,6 +210,7 @@ theorem swu_spec (t : Limbs) : swu t ⦃ fun p => Reduced (xy p) ∧ xy p = Simp
   rw [one_val] at en
   rw [ef, ed, eu] at ev
   rw [← ew', ← ev, ← em, ← ej, ← ea', ← en, ← eb, ← er', ← eo, ho, bind_tc_ok]
+
   rcases o with _ | y
   · simp only [Option.map_none]
     step as ⟨x', ex'⟩
@@ -207,6 +220,7 @@ theorem swu_spec (t : Limbs) : swu t ⦃ fun p => Reduced (xy p) ∧ xy p = Simp
       rw [er'', ex', seven_val]
       rfl
     rw [← er2, ← eo', ho', bind_tc_ok]
+
     rcases o' with _ | y
     · simp only [Option.map_none]
       step as ⟨u', eu'⟩
@@ -214,6 +228,7 @@ theorem swu_spec (t : Limbs) : swu t ⦃ fun p => Reduced (xy p) ∧ xy p = Simp
       step as ⟨c, ec⟩
       step as ⟨x'', ex''⟩
       step as ⟨r'', er3⟩
+
       obtain ⟨y, hy, ey⟩ := pow_mod_refines fieldMod r'' SQRT_EXP
       change root_power r'' = ok y at hy
       rw [show limbsVal SQRT_EXP = (secpP + 1)/4 by decide +kernel] at ey
@@ -228,8 +243,10 @@ theorem swu_spec (t : Limbs) : swu t ⦃ fun p => Reduced (xy p) ∧ xy p = Simp
         exact reduced_norm _
       simp only [hy, bind_tc_ok, ← eu', ← ev', ← ec, ← er3, ← ey]
       exact swu_finish t (c, y) ⟨cr, yr⟩
+
     · simp only [Option.map_some, bind_tc_ok, uncurry]
       exact swu_finish t (b, y) ⟨br, ((feSqrt_eq_some_iff _ _).mp eo'.symm).1⟩
+
   · simp only [Option.map_some, bind_tc_ok, uncurry]
     exact swu_finish t (a, y) ⟨ar, ((feSqrt_eq_some_iff _ _).mp eo.symm).1⟩
 
@@ -249,6 +266,7 @@ theorem map_spec (a b : Limbs) : map_hashes a b ⦃ fun p => Mapped p (mapHashes
   rw [h, Bool.true_and]
   split
   case isFalse => exact (WP.spec_ok _).mpr ⟨rfl, rfl⟩
+
   obtain ⟨p, hp, pr, ep⟩ := WP.spec_imp_exists (swu_spec a)
   obtain ⟨q, hq, qr, eq⟩ := WP.spec_imp_exists (swu_spec b)
   obtain ⟨⟨r, z⟩, hr, er⟩ := WP.spec_imp_exists (mixed_spec (p, ONE) q pr qr)

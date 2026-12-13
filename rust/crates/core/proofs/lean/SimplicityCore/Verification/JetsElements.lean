@@ -1,6 +1,7 @@
-/- Transaction kernels and jet dispatch are total even on unprepared Bitcoin and Elements inputs. -/
-import SimplicityCore.Verification.Jets
 import SimplicityCore.Verification.Codec
+import SimplicityCore.Verification.Jets
+
+/-! Transaction kernels and jet dispatch are total even on unprepared Bitcoin and Elements inputs. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -37,28 +38,29 @@ set_option maxRecDepth 4096
   bytes_total x
 @[local step] private theorem finalize_wp s b n : sha256.finalize s b n ⦃ fun _ => True ⦄ :=
   wp_of_exists (finalize_total s b n)
+@[local step] private theorem read_u32s_8_wp_total c p : jets.read_u32s_8 c p ⦃ fun _ => True ⦄ :=
+  wp_of_exists (read_u32s_8_total c p)
+@[local step] private theorem write_u32s_8_wp_total c p w : jets.write_u32s_8 c p w ⦃ fun _ => True ⦄ :=
+  wp_of_exists2 (write_u32s_8_total c p w)
+@[local step] private theorem write_ctx8_wp_total c w ctx : jets.ctx8.write_ctx8 c w ctx ⦃ fun _ => True ⦄ :=
+  wp_of_exists (write_ctx8_total c w ctx)
+
 @[scoped step] theorem range_fits_wp_total l p n : jets.range_fits l p n ⦃ fun _ => True ⦄ :=
   wp_of_exists (range_fits_total l p n)
 @[scoped step] theorem read_bit_wp_total c p : jets.read_bit c p ⦃ fun _ => True ⦄ :=
   wp_of_exists (read_bit_total c p)
 @[scoped step] theorem read_u32_wp_total c p : jets.read_u32 c p ⦃ fun _ => True ⦄ :=
   wp_of_exists (read_u32_total c p)
-@[local step] private theorem read_u32s_8_wp_total c p : jets.read_u32s_8 c p ⦃ fun _ => True ⦄ :=
-  wp_of_exists (read_u32s_8_total c p)
 @[scoped step] theorem write_bit_wp_total c p b : jets.write_bit c p b ⦃ fun _ => True ⦄ :=
   wp_of_exists2 (write_bit_total c p b)
 @[scoped step] theorem write_u32_wp_total c p v : jets.write_u32 c p v ⦃ fun _ => True ⦄ :=
   wp_of_exists2 (write_u32_total c p v)
-@[local step] private theorem write_u32s_8_wp_total c p w : jets.write_u32s_8 c p w ⦃ fun _ => True ⦄ :=
-  wp_of_exists2 (write_u32s_8_total c p w)
 @[scoped step] theorem read_uint_wp_total c p w : jets.word.read_uint c p w ⦃ fun _ => True ⦄ :=
   wp_of_exists (read_uint_total c p w)
 @[scoped step] theorem write_uint_wp_total c p w v : jets.word.write_uint c p w v ⦃ fun _ => True ⦄ :=
   wp_of_exists (write_uint_total c p w v)
 @[scoped step] theorem read_ctx8_wp_total c r : jets.ctx8.read_ctx8 c r ⦃ fun _ => True ⦄ :=
   wp_of_exists (read_ctx8_total c r)
-@[local step] private theorem write_ctx8_wp_total c w ctx : jets.ctx8.write_ctx8 c w ctx ⦃ fun _ => True ⦄ :=
-  wp_of_exists (write_ctx8_total c w ctx)
 @[scoped step] theorem core_jet_in_bits_wp_total id : jets.core.core_jet_in_bits id ⦃ fun _ => True ⦄ :=
   wp_of_exists (core_jet_in_bits_total id)
 @[scoped step] theorem core_jet_out_bits_wp_total id : jets.core.core_jet_out_bits id ⦃ fun _ => True ⦄ :=
@@ -164,10 +166,10 @@ end SimplicityCore.Verification.Bitcoin
 
 namespace SimplicityCore.Verification.Elements
 
+open scoped SimplicityCore.Verification.Bitcoin
+
 set_option maxHeartbeats 6000000
 set_option maxRecDepth 4096
-
-open scoped SimplicityCore.Verification.Bitcoin
 
 @[local step] private theorem hash_bytes_total msg : sha256.hash_bytes msg ⦃ fun _ => True ⦄ :=
   let ⟨_, h, _⟩ := hash_bytes_refines msg
@@ -212,16 +214,19 @@ wire_total identifier_total a b => jets.elements.identifier
 wire_total calculate_issuance_entropy_total a b c => jets.elements.calculate_issuance_entropy by
   unfold jets.elements.calculate_issuance_entropy
   wire_steps
+
   unfold core.num.U32.to_le_bytes rust_primitives.slice.array_from_fn
   simp only [show (4#usize).val = 4 from rfl, rust_primitives.slice.array_from_fn_go,
     core.num.U32.to_le_bytes.closure.Insts.CoreOpsFunctionFnMutTupleUsizeU8,
     core.num.U32.to_le_bytes.closure.Insts.CoreOpsFunctionFnMutTupleUsizeU8.call_mut,
     lift, bind_tc_ok]
   wire_steps
+
   all_goals
     rw [UScalar.cast_val_eq, show (8#u32).val = 8 by simp]
     simp only [UScalar.val, UScalarTy.numBits, BitVec.toNat_ofNat, U32.max]
     rcases System.Platform.numBits_eq with h | h <;> rw [h] <;> norm_num [U32.numBits]
+
 id_total build_hash_total id a b => jets.elements.build_hash
 wire_total read_amount_total a b => jets.elements.read_amount
 wire_total read_conf_total a b => jets.elements.read_conf

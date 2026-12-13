@@ -1,7 +1,8 @@
-/- Inference, arena construction and sharing checks are total even when workspaces run out. -/
 import SimplicityCore.Verification.Codec
 import SimplicityCore.Verification.JetsElements
 import SimplicityCore.Verification.NetworkJets
+
+/-! Inference, arena construction and sharing checks are total even when workspaces run out. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -15,6 +16,8 @@ namespace SimplicityCore.Verification.Infer
 
 set_option maxHeartbeats 4000000
 set_option maxRecDepth 4096
+
+/-! ### Step bridges and loop macros -/
 
 local macro "ty_wp " n:ident xs:ident* " => " fn:ident " from " h:ident : command =>
   `(@[step] private theorem $n $xs* : $fn $xs* ⦃ fun _ => True ⦄ := by
@@ -45,6 +48,8 @@ node_wp node_push_injl_spec a b c d e f g h => node.node_push_injl from Node.nod
 node_wp node_push_unit_spec a b c d e f g h => node.node_push_unit from Node.node_push_unit_total
 node_wp node_push_iden_spec a b c d e f g => node.node_push_iden from Node.node_push_iden_total
 node_wp node_push_core_jet_spec a b c d e f g h i => jets.core.node_push_core_jet from Jets.node_push_core_jet_total
+
+/-! ### Type-variable union-find and unification totality -/
 
 wire_total LEAF_total => infer.LEAF
 wire_total GRAY_total => infer.GRAY
@@ -101,6 +106,7 @@ wire_total merge_total a b c d e => infer.merge
 wire_loop equation_loop_total a b c d e f g h => infer.equation_loop infer.equation_loop.body
   | (fun (_, _, _, _, _, n, _) => n.val) then (casesm core.option.Option _ <;> wire_steps)
 wire_total equation_total a b c d e f => infer.equation
+
 wire_total src_total a => infer.src
 wire_total tgt_total a => infer.tgt
 wire_total bind_shape_total a b c shape => infer.bind_shape by
@@ -109,6 +115,9 @@ wire_total bind_shape_total a b c shape => infer.bind_shape by
   wire_steps
 wire_total extension_total p id => infer.extension by induction p <;> unfold infer.extension <;> wire_steps
 wire_total constrain_total a b c d e f => infer.constrain
+
+/-! ### Patricia interning, freezing, and arena assembly totality -/
+
 wire_total key_bit_total a b c d => infer.key_bit
 wire_loop descend_loop_total a b c d e f g h i => infer.descend_loop infer.descend_loop.body | (fun (_, _, n) => n.val)
 wire_total descend_total a b c d e f => infer.descend
@@ -118,12 +127,14 @@ wire_total visit_total a b c d e f g => infer.visit
 wire_loop freeze_loop_total a b c d e f g h i j =>
   infer.freeze_loop infer.freeze_loop.body | (fun (_, _, _, _, _, _, _, _, n) => n.val)
 wire_total freeze_total a b c d e f g h => infer.freeze
+
 wire_loop infer_types_for_loop0_total a b c d e f =>
   infer.infer_types_for_loop0 infer.infer_types_for_loop0.body | (fun (_, _, n) => n.val)
 wire_loop infer_types_for_loop1_total a b c d e f g h i => infer.infer_types_for_loop1 infer.infer_types_for_loop1.body
   | (fun (_, _, _, _, _, _, _, n) => n.val)
 wire_total infer_types_for_total a b c d e f g h => infer.infer_types_for
 wire_total infer_types_total a b c d e f g => infer.infer_types
+
 wire_total arrow_total a b => infer.arrow
 wire_total live_total a b => infer.live
 wire_total append_total a b c d e f g h i j k l m n o p q r s => infer.append
@@ -159,10 +170,12 @@ wire_loop check_maximal_sharing_into_loop1_total a b c d =>
     core.Array.Insts.CoreCmpPartialEqArray.eq core.U8.Insts.CoreCmpPartialEqU8 a b ⦃ fun _ => True ⦄ := by
   unfold core.Array.Insts.CoreCmpPartialEqArray.eq core.Array.Insts.CoreCmpPartialEqArray.eq_loop
   apply loop.spec_decr_nat (measure := fun i => 32 - i.val) (inv := fun _ => True)
+
   · intro i _
     unfold core.Array.Insts.CoreCmpPartialEqArray.eq_loop.body
     simp only [rust_primitives.slice.array_index, core.U8.Insts.CoreCmpPartialEqU8]
     wire_steps
+
   · trivial
 
 wire_loop check_maximal_sharing_into_loop2_total a b c d =>
@@ -177,6 +190,7 @@ wire_total check_maximal_sharing_into_total a b c => infer.check_maximal_sharing
     Aeneas.Std.core.slice.Slice.split_at_mut, hn, ↓reduceDIte, bind_tc_ok, Std.uncurry, WP.spec_ok]
 
 wire_total check_wire_sharing_total a b c d e f g => infer.check_wire_sharing
+
 wire_loop assemble_loop0_total a b c d e f g h i j k l m n o p q r s => infer.assemble_loop0 infer.assemble_loop0.body
   | (fun (_, _, _, _, _, _, _, _, n) => n.val)
 wire_loop assemble_loop1_total a b c d e f g h i j k l m n o p q r s => infer.assemble_loop1 infer.assemble_loop1.body

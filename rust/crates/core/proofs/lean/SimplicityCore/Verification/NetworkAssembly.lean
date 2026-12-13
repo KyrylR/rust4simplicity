@@ -1,8 +1,9 @@
-/- End-to-end assembly and execution soundness for Bitcoin and Elements programs. -/
 import SimplicityCore.Verification.BitcoinExecution
+import SimplicityCore.Verification.CodecEncode
 import SimplicityCore.Verification.ElementsExecution
 import SimplicityCore.Verification.InferBuild
-import SimplicityCore.Verification.CodecEncode
+
+/-! End-to-end assembly and execution soundness for Bitcoin and Elements programs. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -54,6 +55,7 @@ private theorem assemble_net_sound {cat : Catalog} {profile : codec.Profile}
     simp only [lift, bind_tc_ok, Std.uncurry] at run
     obtain ⟨⟨_, _, _, _, _, _, _, _, _, _⟩, hb, run⟩ := bind_success run
     cases run
+
     obtain ⟨valid, spans⟩ := decode_profile_sound he
     obtain ⟨eq, built, mapping⟩ := infer_and_build_arena_sound (cat := cat) spans table hb
     subst n

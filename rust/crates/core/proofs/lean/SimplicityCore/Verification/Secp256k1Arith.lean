@@ -1,5 +1,6 @@
-/- Panic freedom of the shared secp256k1 field, scalar and curve operations and frame adapters. -/
 import SimplicityCore.Verification.JetsCells
+
+/-! Panic freedom of the shared secp256k1 field, scalar and curve operations and frame adapters. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -30,6 +31,7 @@ local macro "loop_inv " fn:ident body:ident " | " m:term " inv " pred:term " ini
 section Arith
 
 open jets.secp256k1_arith
+
 private abbrev U := Array Std.U32 8#usize
 private abbrev Wide := Array Std.U32 16#usize
 
@@ -165,6 +167,7 @@ end Arith
 section Curve
 
 open jets.secp256k1_curve
+
 private abbrev LimbArray := Array Std.U32 8#usize
 private abbrev Point := LimbArray × LimbArray
 private abbrev Table := Array Point 8#usize
@@ -177,6 +180,7 @@ local macro "curve_steps" : tactic =>
     (step* <;> repeat'
       ((first | split | casesm Jacobian, Prod _ _) <;>
         (try simp only [bind_tc_ok, uncurry]) <;> step*)))
+
 local macro "curve_total " n:ident xs:ident* " => " fn:ident : command =>
   `(@[local step] theorem $n $xs* : $fn $xs* ⦃ fun _ => True ⦄ := by
     unfold $fn
@@ -271,6 +275,7 @@ curve_total bip_0340_verify_total pk m r s => bip_0340_verify
 
 @[local step] private theorem read_bit_wp (c : Slice Std.U8) (r : Std.U32) : jets.read_bit c r ⦃ fun _ => True ⦄ :=
   wp_of_exists (read_bit_total c r)
+
 set_option maxRecDepth 2048 in
 @[local step] private theorem read_block_wp (c : Slice Std.U8) (r : Std.U32) : jets.read_bytes_64 c r ⦃ fun _ => True ⦄ :=
   wp_of_exists (read_bytes_64_total c r)

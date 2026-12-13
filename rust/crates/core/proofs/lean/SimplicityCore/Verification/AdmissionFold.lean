@@ -25,6 +25,8 @@ variable {J : Ty → Ty → Type} {jr : Simplicity.Merkle.JetRoot J}
   {si ti : Fin ns.length → Fin len} {terms : ∀ i, Term J (τ (si i)) (τ (ti i))}
   {costs : Slice Std.U32} {rows : Slice admission.Bounds} {bits : Std.U32}
 
+/-! ### Step and loop helpers -/
+
 private theorem fold_cast {A A' B B'} (p : A = A') (q : B = B') (t : Term J A B) :
     fold bits.val jc (castTerm p q t) = fold bits.val jc t := by
   subst p q
@@ -58,6 +60,7 @@ private theorem step_refines (hw : WfNodeArena jr jetId tys tmrs len τ ns roots
   have get : Slice.index_usize ns i = ok nd := by rw [slice_index_usize_ok ns i hi, hn]
   simp only [admission.step, slice_len_ok, bind_tc_ok, lift, ge_iff_le, UScalar.le_equiv, U32.cast_Usize_val_eq,
     Slice.len_val, not_le.mpr hi, ↓reduceIte, get, hs, ht, not_le.mpr src, not_le.mpr tgt]
+
   cases hop
   case fail op _ _ _ => exact (live op).elim
   case' iden op _ _ _ | unit op _ _ _ | jet j op _ _ aux | witness op _ | word hword op _ => rw [op]
@@ -69,12 +72,14 @@ private theorem step_refines (hw : WfNodeArena jr jetId tys tmrs len τ ns roots
       | disconnect l r B C D hsrc htgt _ _ _ op _ | «case» l r _ _ _ _ _ _ _ _ op _ =>
     rw [op]
     simp only [fetch l hr, fetch r hr, bind_tc_ok]
+
   all_goals
     simp +decide only [node.OP_IDEN, node.OP_UNIT, node.OP_INJL, node.OP_INJR, node.OP_TAKE, node.OP_DROP,
       node.OP_COMP, node.OP_CASE, node.OP_ASSERTL, node.OP_ASSERTR, node.OP_PAIR, node.OP_DISCONNECT,
       node.OP_WITNESS, node.OP_WORD, node.OP_JET, bind_tc_ok,
       slice_index_eq tys ((U32.cast_Usize_val_eq _).trans hs) src,
       slice_index_eq tys ((U32.cast_Usize_val_eq _).trans ht) tgt, fold_cast, fold]
+
   case jet =>
     obtain ⟨hj, hcost⟩ := hj j
     simp only [aux, not_le.mpr hj, ↓reduceIte, slice_index_eq costs (U32.cast_Usize_val_eq _) hj, bind_tc_ok]
@@ -83,7 +88,9 @@ private theorem step_refines (hw : WfNodeArena jr jetId tys tmrs len τ ns roots
     simp +decide only [shape, node.OP_PAIR, node.OP_COMP, node.OP_DISCONNECT]
     try unfold admission.HIDDEN_BOUNDS admission.ZERO
     rfl
+
   case' word => rw [congrArg Ty.bitSize hword]
+
   case' comp | disconnect =>
     have li := l.trans hi
     let k : Fin ns.length := ⟨_, li⟩
@@ -92,6 +99,7 @@ private theorem step_refines (hw : WfNodeArena jr jetId tys tmrs len τ ns roots
     dsimp only [k] at a c mid
     simp only [not_le.mpr li, ↓reduceIte, slice_index_eq ns (U32.cast_Usize_val_eq _) li, bind_tc_ok, c,
       not_le.mpr mid, slice_index_eq tys ((U32.cast_Usize_val_eq _).trans c) mid]
+
   case' disconnect =>
     obtain ⟨tag, wm, hl, first⟩ := wfTy_prod_of_denote hw.wf_ty _ htgt
     have sx := (si k).isLt.trans_le hw.wf_ty.len_le_tys
@@ -104,12 +112,14 @@ private theorem step_refines (hw : WfNodeArena jr jetId tys tmrs len τ ns roots
     rw [prev _ l, prev _ r, (hw.wf_ty.entry_wf (si k)).1, wm, (hw.wf_ty.entry_wf ⟨_, hl⟩).1, first, congrArg Ty.bitSize hsrc]
     simp +decide only [shape, node.OP_PAIR, node.OP_COMP, node.OP_DISCONNECT]
     rfl
+
   case' comp =>
     apply finish
     simp only [↓reduceIte]
     rw [prev _ l, prev _ r, (hw.wf_ty.entry_wf (ti k)).1]
     simp +decide only [shape, node.OP_PAIR, node.OP_COMP]
     rfl
+
   all_goals
     apply finish
     simp +decide only [↓reduceIte, shape, node.OP_PAIR, node.OP_COMP, node.OP_DISCONNECT]
@@ -137,6 +147,7 @@ private theorem fold_loop (bits : Std.U32) (room : ns.length ≤ rows.length) :
       ∀ i : Fin ns.length, i.val < ns.length - n.val →
         bounds (out.val[i.val]'(i.isLt.trans_le h)) = fold bits.val jc (terms i) ∧
         (i.val + 1 = ns.length - n.val → res = .Ok (out.val[i.val]'(i.isLt.trans_le h))))
+
   · rintro ⟨out, n, res⟩ ⟨hn, ho, p⟩
     unfold admission.consensus_bounds_into_loop.body
     dsimp only
@@ -149,9 +160,11 @@ private theorem fold_loop (bits : Std.U32) (room : ns.length ≤ rows.length) :
       have hi' := hi.trans_le ho
       obtain ⟨k, ek, vk, _⟩ := WP.spec_imp_exists (UScalar.sub_bv_spec (x := n) (y := 1#usize) hp)
       change k.val = n.val - 1 at vk
+
       obtain ⟨hs, ht, _, _, op, _⟩ := hw.entry_wf ⟨_, hi⟩
       obtain ⟨v, ev, hv⟩ := step_refines (bits := bits) hw hj hi hi'.le
         (fun j hj => (p ⟨j, hj.trans hi⟩ (vi ▸ hj)).1) rfl hs ht (live ⟨_, hi⟩) op
+
       simp only [slice_len_ok, bind_tc_ok, ei, ek, ge_iff_le, UScalar.le_equiv, Slice.len_val, not_le.mpr hi', ↓reduceIte, ev,
           slice_update_ok out i v hi', WP.spec_ok]
       refine ⟨⟨by omega, by simpa only [Slice.set_length] using ho, fun ⟨j, hj⟩ hj' => ?_⟩, by omega⟩
@@ -162,12 +175,16 @@ private theorem fold_loop (bits : Std.U32) (room : ns.length ≤ rows.length) :
       · simp only [Slice.set_val_eq, List.getElem_set_ne (Ne.symm e)]
         have earlier : j < ns.length - n.val := by omega
         exact ⟨(p ⟨j, hj⟩ earlier).1, by omega⟩
+
     · rename_i hz
       rw [Nat.eq_zero_of_not_pos (show ¬ 0 < n.val from hz), Nat.sub_zero] at p
       exact (WP.spec_ok _).mpr ⟨ho, fun i => p i i.isLt⟩
+
   · dsimp only
     rw [Slice.len_val]
     exact ⟨le_rfl, room, fun _ _ => by omega⟩
+
+/-! ### Consensus fold and fuel theorems -/
 
 include hw hj live in
 theorem consensus_bounds_into_refines (root : Fin ns.length) (last : root.val + 1 = ns.length)
@@ -178,6 +195,7 @@ theorem consensus_bounds_into_refines (root : Fin ns.length) (last : root.val + 
   obtain ⟨⟨out, res⟩, run, h, p⟩ := WP.spec_imp_exists (fold_loop hw hj live bits room)
   obtain ⟨hb, r⟩ := p root
   rw [r last] at run
+
   obtain ⟨i, ei, vi⟩ := offset (Slice.len ns) 1#usize (Nat.zero_lt_of_lt root.isLt)
   have ri : i.val = root.val := vi.trans (congrArg (· - 1) last.symm)
   obtain ⟨hs, ht, _⟩ := hw.entry_wf root
@@ -185,6 +203,7 @@ theorem consensus_bounds_into_refines (root : Fin ns.length) (last : root.val + 
   have tgt := (ti root).isLt.trans_le hw.wf_ty.len_le_tys
   obtain ⟨u, eu, hu⟩ := round_eq tys.val[(si root).val].bit_width bits
   obtain ⟨v, ev, hv⟩ := round_eq tys.val[(ti root).val].bit_width bits
+
   simp only [admission.consensus_bounds_into, width, slice_len_ok, lift, bind_tc_ok, gt_iff_lt, ge_iff_le,
     UScalar.le_equiv, UScalar.lt_equiv, U32.cast_Usize_val_eq, Slice.len_val,
     show codec.DAG_LEN_MAX.val = 8000000 by decide +kernel, not_lt.mpr limit, ↓reduceIte,
@@ -192,6 +211,7 @@ theorem consensus_bounds_into_refines (root : Fin ns.length) (last : root.val + 
     slice_index_eq tys ((U32.cast_Usize_val_eq _).trans hs) src, slice_index_eq tys ((U32.cast_Usize_val_eq _).trans ht) tgt,
     saturating_add_u32_eq, mx, u32_wrap_add, eu, ev]
   refine ⟨_, out, rfl, ?_, h, fun i => (p i).1⟩
+
   rw [← hb]
   simp only [summary, totals, bounds, extra, mx_val, wrap_val, saturating_add_u32_val, u32_max_eq, hu, hv,
     (hw.wf_ty.entry_wf (si root)).1, (hw.wf_ty.entry_wf (ti root)).1, analysis.IO_EXTRA_FRAMES, sat, clip]
@@ -217,14 +237,17 @@ theorem consensus_fuel {tl : Std.Usize} {τ : Fin tl.val → Ty} {si ti : Fin ns
   obtain ⟨_, _, run, ht, _⟩ := consensus_bounds_into_refines hw hj live root last limit width room
   rw [cons] at run
   cases run
+
   obtain ⟨_, _, e, hl, hb⟩ := compute_bounds_into_refines (node_len := Slice.len ns) hw hj bs hbs
   rw [computed] at e
   cases e
   rw [List.getElem?_eq_getElem (root.isLt.trans_le (hbs.trans hl.ge)), Option.some.injEq] at get
   subst b
+
   have same := congrArg Totals.cost ht
   simp only [summary, totals, fold_cost, clip] at same
   rw [← u32_max_eq, ← (hb root).cost] at same
+
   rw [check_consensus_admission_refines, check] at pass
   split at pass
   · cases pass

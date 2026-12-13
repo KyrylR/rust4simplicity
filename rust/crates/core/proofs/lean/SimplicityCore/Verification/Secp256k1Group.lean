@@ -1,16 +1,21 @@
-/- Group interpretation of the affine law and the generator constants. -/
-import SimplicityCore.Verification.Secp256k1CurveMath
 import Mathlib.AlgebraicGeometry.EllipticCurve.Affine.Point
 import Mathlib.GroupTheory.SpecificGroups.Cyclic.Basic
 
+import SimplicityCore.Verification.Secp256k1CurveMath
+
+/-! Group interpretation of the affine law and the generator constants. -/
+
 open Simplicity Simplicity.Secp
+
 namespace SimplicityCore.Verification.Jets.Secp
+
+open WeierstrassCurve.Affine
+
 local instance : Fact secpP.Prime := ⟨secpP_prime⟩
 local instance : Fact secpN.Prime := ⟨secpN_prime⟩
 
 def curve : WeierstrassCurve.Affine F := ⟨0, 0, 0, 0, 7⟩
 abbrev EC := curve.Point
-open WeierstrassCurve.Affine
 
 def coords : EC → Option (F × F)
   | .zero => none
@@ -38,7 +43,9 @@ theorem nonsing {x y : F} (h : y^2 = x^3 + 7) : curve.Nonsingular x y := by
   exact ⟨by simpa [curve, equation_iff] using h, .inr (by simpa [curve] using no_fixed_y h)⟩
 
 def point (p : Ge) (h : geIsOnCurve p) : EC := .some p.1 p.2 (nonsing ((ge_iff p).mp h))
+
 theorem point_ne (p : Ge) (h : geIsOnCurve p) : point p h ≠ 0 := Point.some_ne_zero _
+
 theorem coords_neg (p : EC) : coords (-p) = (coords p).map (fun q => (q.1, -q.2)) := by
   cases p with
   | zero => rfl
@@ -51,6 +58,7 @@ theorem coords_add (p q : EC) : coords (p+q) = affineAdd (coords p) (coords q) :
   · rfl
   rcases q with _ | ⟨u, v, k⟩
   · rfl
+
   by_cases hx : x = u
   · subst u
     rcases sq_eq_sq_iff_eq_or_eq_neg.mp ((curve_eq h).trans (curve_eq k).symm) with rfl | e
@@ -60,11 +68,13 @@ theorem coords_add (p q : EC) : coords (p+q) = affineAdd (coords p) (coords q) :
         lineSum, addY, negAddY, addX, slope_of_Y_ne rfl hn]
       simp [curve, ← two_mul]
       ring
+
     · have hn : y ≠ v := fun he => by
         subst v
         exact no_fixed_y (curve_eq h) e
       rw [Point.add_of_Y_eq rfl (by simpa [curve] using e)]
       simp [coords, affineAdd, hn]
+
   · rw [Point.add_of_X_ne hx]
     simp only [coords, affineAdd, if_neg hx, lineSum, addY, negAddY, addX, slope_of_X_ne hx,
       show (y-v)/(x-u) = (v-y)/(u-x) by rw [← neg_div_neg_eq, neg_sub, neg_sub]]
@@ -94,6 +104,7 @@ theorem transform_add (a b : F) (ha : a ≠ 0) (hb : b ≠ 0) (h : b^2 = a^3) (p
       field_simp
       rw [h]
     · rfl
+
   · rename_i he
     rw [Option.map_some, transform_line _ _ _ _ _ _ ha h, ← sub_mul, ← sub_mul]
     have := sub_ne_zero.mpr (Ne.symm he)
@@ -154,12 +165,14 @@ private theorem sum_valid (r : Rep c a P) (s : Rep c b Q) :
   split
   · exact ⟨r.bound, r.inf⟩
   rename_i hb
+
   generalize hh : feSub (scaleXY b.1 a.2).1 (scaleXY a.1 b.2).1 = h
   have hr : h < secpP := hh ▸ reduced_norm _
   split
   · split
     · exact ⟨r.dbl.bound, r.dbl.inf⟩
     · exact ⟨secpP_prime.pos, fun _ => rfl⟩
+
   rename_i hn
   refine ⟨reduced_norm _, fun hz => ?_⟩
   have he : (feMul a.2 (feMul h b.2) : F) = 0 := (cast_zero (reduced_norm _)).mpr hz
@@ -174,6 +187,7 @@ theorem Rep.add (r : Rep c a P) (s : Rep c b Q) : Rep c (gejAdd a b) (P+Q) :=
         transform_add _ _ (pow_ne_zero _ r.nz) (pow_ne_zero _ r.nz) (by ring)]⟩
 
 theorem Rep.mixed {p : Ge} (r : Rep c a P) (s : Rep c (p, 1) Q) : Rep c (gejGeAdd a p) (P+Q) := r.add s
+
 theorem Rep.neg (r : Rep c a P) : Rep c (gejNegate a) (-P) :=
   ⟨r.nz, r.red.neg, r.bound,
     fun h => by
@@ -187,6 +201,7 @@ theorem Rep.on_curve (r : Rep 1 a P) : gejIsOnCurve a := by
   by_cases hz : a.2 = 0
   · rw [gej_iff, r.inf hz, hz]
     simp
+
   have nz := (cast_zero r.bound).not.mpr hz
   have he := r.eq
   rcases P with _ | ⟨x, y, h⟩
@@ -206,6 +221,7 @@ private theorem smallMul_aux {p : Ge} (s : Rep 1 (p, 1) P) (m i : Nat) (r : Rep 
     Rep 1 (smallMul m p a i) ((2^i : Nat) • Q + (m % 2^i) • P) := by
   induction i generalizing a Q with
   | zero => simpa [smallMul, Nat.mod_one, zero_nsmul] using r
+
   | succ i ih =>
     rw [smallMul, pow_succ, Nat.mod_mul, add_smul, mul_smul, mul_smul, two_smul]
     by_cases h : m / 2^i % 2 = 0
@@ -222,6 +238,7 @@ theorem smallMul_correct {p : Ge} (s : Rep 1 (p, 1) P) {m i : Nat} (hm : m < 2^i
 
 def generator := point G (by decide +kernel)
 def highGenerator := point H (by decide +kernel)
+
 theorem gen_rep : Rep 1 (G, 1) generator := Rep.affine (by
   unfold Reduced G
   decide) _
@@ -255,6 +272,7 @@ private theorem compress_inj : Function.Injective compressPoint := by
   · rfl
   · cases he
   · cases he
+
   simp only [compressPoint, Option.some.injEq, Prod.mk.injEq, decide_eq_decide] at he
   obtain ⟨rfl, he⟩ := he
   rcases sq_eq_sq_iff_eq_or_eq_neg.mp ((curve_eq h).trans (curve_eq k).symm) with rfl | e
@@ -271,6 +289,7 @@ theorem curve_order : Nat.card EC = secpN := by
   rw [Nat.card_eq_fintype_card (α := Option _), Fintype.card_option, Fintype.card_prod, Fintype.card_bool] at h
   have cf : Fintype.card F = secpP := ZMod.card secpP
   rw [cf] at h
+
   have hd := addOrderOf_dvd_natCard generator
   rw [generator_order] at hd
   obtain ⟨m, hm⟩ := hd
@@ -279,6 +298,7 @@ theorem curve_order : Nat.card EC = secpN := by
     unfold secpN at hm
     unfold secpP at h
     omega
+
   rcases hm12 with rfl | rfl
   · simpa using hm
   obtain ⟨P, hP⟩ := exists_prime_addOrderOf_dvd_card' (G := EC) 2 (hm ▸ dvd_mul_left _ _)
@@ -322,6 +342,7 @@ theorem mapHashes_result {u v : Nat} {p : Ge} (h : mapHashes u v = some p) : p =
   obtain ⟨rv, hv⟩ := swu_valid v
   have r := (Rep.affine ru hu).mixed (Rep.affine rv hv)
   rw [← Option.some.inj h]
+
   by_cases hz : (gejGeAdd (swu u, 1) (swu v)).2 = 0
   · left
     rw [r.inf hz, hz, feInv_zero]

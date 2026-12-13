@@ -1,5 +1,7 @@
 import SimplicityCore.Extraction
+
 import SimplicityCore.Spec.MerkleRoot
+
 import SimplicityCore.Verification.Sha256
 
 /-! The precomputed Merkle initialization vectors and root constructors agree byte for byte with `Simplicity.Merkle`.

@@ -1,5 +1,6 @@
-/- Functional refinement of the parameterized scalar families. -/
 import SimplicityCore.Verification.JetsArithmetic
+
+/-! Functional refinement of the parameterized scalar families. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -12,13 +13,13 @@ namespace SimplicityCore.Verification.Jets
 open simplicity_core jets.word jets.catalog
 
 def width (v : BitWidth) : Std.U32 := UScalar.ofNat v.bits (by cases v <;> decide)
-theorem width_val (v : BitWidth) : (width v).val = v.bits := rfl
-theorem bits_le (v : BitWidth) : v.bits ≤ 64 := by cases v <;> decide
 def widen {v : BitWidth} (x : v.Vec) : Std.U64 := ⟨x.setWidth 64⟩
 def widenArgs {v : BitWidth} (args : Operands v) :=
   let (x, y, z, t) := args
   (widen x, widen y, widen z, widen t)
 
+theorem width_val (v : BitWidth) : (width v).val = v.bits := rfl
+theorem bits_le (v : BitWidth) : v.bits ≤ 64 := by cases v <;> decide
 theorem widen_val {v : BitWidth} (x : v.Vec) : (widen x).val = x.toNat := BitVec.toNat_setWidth_of_le (bits_le v)
 
 private theorem narrow_widen {v : BitWidth} (x : v.Vec) : (widen x).bv.setWidth v.bits = x := by
@@ -76,6 +77,7 @@ theorem add_refines (x y : v.Vec) (c : Bool) :
   let a := widen x
   let b := widen y
   let k := carryWord c
+
   have hf : ((⟨(widen (v := v) (~~~0)).bv - b.bv⟩ : Std.U64) < a ∨
       (⟨(widen (v := v) (~~~0)).bv - k.bv⟩ : Std.U64) < (⟨a.bv + b.bv⟩ : Std.U64)) ↔
       2^v.bits ≤ x.toNat + y.toNat + c.toNat := by
@@ -88,11 +90,14 @@ theorem add_refines (x y : v.Vec) (c : Bool) :
       rw [widen_val, BitVec.toNat_not]
       rfl
     have hk : k.val = c.toNat % 2^64 := rfl
+
     simp only [UScalar.lt_equiv, u64_sub_val, u64_add_val, hm, widen_val, a, b, hk]
     omega
+
   have h : (a.bv + b.bv + k.bv).setWidth v.bits = x + y + BitVec.ofNat _ c.toNat := by
     simp only [a, b, BitVec.setWidth_add _ _ (bits_le v), narrow_widen,
       k, narrow_carry v c]
+
   simp only [jets.word.add, u64_wrap_add, u64_wrap_sub, carryWord_eq, bind_tc_ok, less, WordJet.sum]
   dsimp only [a, b] at hf h
   simp only [← hf, ← h]
@@ -110,6 +115,7 @@ theorem subtract_refines (x y : v.Vec) (c : Bool) : Computes v (subtract (widen 
   let a := widen x
   let b := widen y
   let k := carryWord c
+
   have hf : (widen x < widen y ∨ (⟨(widen x).bv - (widen y).bv⟩ : Std.U64) < k) ↔ x.toNat < y.toNat + c.toNat := by
     have hx := u64_bound (widen x)
     have hy := u64_bound (widen y)
@@ -117,9 +123,11 @@ theorem subtract_refines (x y : v.Vec) (c : Bool) : Computes v (subtract (widen 
     have hk : k.val = c.toNat % 2^64 := rfl
     simp only [UScalar.lt_equiv, u64_sub_val, widen_val, hk] at hx hy ⊢
     omega
+
   have h : (a.bv - b.bv - k.bv).setWidth v.bits = x - y - BitVec.ofNat _ c.toNat := by
     simp only [a, b, narrow_sub, narrow_widen,
       k, narrow_carry v c]
+
   simp only [subtract, u64_wrap_sub, carryWord_eq, bind_tc_ok, less, WordJet.difference]
   dsimp only [a, b] at h
   simp only [← hf, ← h]
@@ -142,12 +150,14 @@ private theorem carry_add (x y : Std.U64) :
   have hx := u64_bound x
   have hy := u64_bound y
   have hr : r.val = (x.val + y.val) % 2^64 := u64_add_val x y
+
   split
   · rename_i h
     change r.val < x.val at h
     refine ⟨_, rfl, ?_⟩
     change _ = 1 * 2^64 + r.val
     omega
+
   · rename_i h
     change ¬r.val < x.val at h
     refine ⟨_, rfl, ?_⟩
@@ -163,9 +173,11 @@ theorem multiply_refines (x y z t : v.Vec) :
     obtain ⟨d, hd, hd'⟩ := carry_add ⟨lo.bv + (widen z).bv⟩ (widen t)
     simp only [show width .w64 = 64#u32 from rfl, multiply, le_refl, ↓reduceIte, hp, bind_tc_ok, uncurry, u64_wrap_add, hc, hd,
         WordJet.product]
+
     have bound := product_bound _ _ _ _ (2^64) (widen x).hBounds (widen y).hBounds (widen z).hBounds (widen t).hBounds
     have hlt : (⟨lo.bv + (widen z).bv + (widen t).bv⟩ : Std.U64).val < 2^64 := UScalar.hBounds _
     simp only [u64_add_val, widen_val] at hc' hd' he bound hlt
+
     refine pair_result _ _ ?_ ?_
     · simp only [u64_add_val]
       change _ = _ / 2^64
@@ -173,11 +185,13 @@ theorem multiply_refines (x y z t : v.Vec) :
     · change _ % 2^64 = _ % 2^64
       simp only [u64_add_val, widen_val, Nat.mod_mod]
       omega
+
   · have hv : v.bits ≤ 32 := by cases v <;> first | decide | contradiction
     have hlt : ¬width v ≥ 64#u32 := by
       change ¬64 ≤ v.bits
       omega
     simp only [multiply, if_neg hlt, u64_wrap_mul, u64_wrap_add, bind_tc_ok, u64_shr_ok _ _ (Nat.lt_of_not_ge hlt)]
+
     let p : Std.U64 := ⟨(widen x).bv * (widen y).bv + (widen z).bv + (widen t).bv⟩
     have hp : p.val = x.toNat*y.toNat + z.toNat + t.toNat := by
       have h32 : 2^v.bits ≤ 2^32 := Nat.pow_le_pow_right (by decide) hv
@@ -186,6 +200,7 @@ theorem multiply_refines (x y z t : v.Vec) :
       change ((widen x).bv * (widen y).bv + (widen z).bv + (widen t).bv).toNat = _
       simp only [BitVec.toNat_add, BitVec.toNat_mul, UScalar.bv_toNat, widen_val, Nat.mod_add_mod]
       exact Nat.mod_eq_of_lt hb
+
     exact pair_result _ _ (by
         change (p.bv >>> v.bits).toNat = _
         rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, UScalar.bv_toNat, hp])
@@ -197,6 +212,7 @@ theorem div_mod_refines (x y : Std.U64) : ∃ q r, div_mod x y = ok (q, r) ∧ q
   · rename_i h
     subst y
     exact ⟨_, _, rfl, (Nat.div_zero _).symm, (Nat.mod_zero _).symm⟩
+
   · rename_i h
     have hy : 0 < y.val := Nat.pos_of_ne_zero fun he => h (UScalar.eq_of_val_eq he)
     obtain ⟨a, ha, ha'⟩ : ∃ z, (x / y) = ok z ∧ z.val = x.val / y.val := WP.spec_imp_exists (by
@@ -205,6 +221,7 @@ theorem div_mod_refines (x y : Std.U64) : ∃ q r, div_mod x y = ok (q, r) ∧ q
     obtain ⟨b, hb, hb'⟩ : ∃ z, (x % y) = ok z ∧ z.val = x.val % y.val := WP.spec_imp_exists (by
       step as ⟨z, hz⟩
       exact hz)
+
     rw [ha, bind_tc_ok, hb, bind_tc_ok]
     exact ⟨_, _, rfl, ha', hb'⟩
 
@@ -302,6 +319,7 @@ theorem eval_refines {i B} (op : WordJet v i B) (c : Bool) (args : Operands v) :
   all_goals
     dsimp only [widenArgs]
     simp only [wordOp, jets.word.eval, uncurry, mask_eq, bind_tc_ok, lift, WordJet.eval, less, min_eq, max_eq]
+
   case add | fullAdd => exact add_refines x y c
   case subtract | fullSubtract => exact subtract_refines x y c
   case multiply | fullMultiply => exact multiply_refines x y z t
@@ -317,6 +335,7 @@ theorem eval_refines {i B} (op : WordJet v i B) (c : Bool) (args : Operands v) :
   case fullDecrement w | negate w =>
     rw [← widen_zero w.bit]
     exact subtract_refines _ _ _
+
   case divMod | divide | modulo =>
     obtain ⟨q, r, he, hq, hr⟩ := div_mod_refines (widen x) (widen y)
     simp only [widen_val] at hq hr
@@ -336,6 +355,7 @@ theorem eval_refines {i B} (op : WordJet v i B) (c : Bool) (args : Operands v) :
     exact bit_result (Bool.eq_iff_iff.mpr (by
       simp only [decide_eq_true_eq, beq_iff_eq, UScalar.eq_equiv, hr, widen_val]
       rfl))
+
   case eq | all => exact bit_result (widen_eq _ _)
   case isZero w => exact bit_result (widen_zero w.bit ▸ widen_eq x 0)
   case isOne w => exact bit_result (widen_one w.bit ▸ widen_eq x 1)

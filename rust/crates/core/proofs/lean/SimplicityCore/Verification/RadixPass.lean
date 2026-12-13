@@ -1,5 +1,6 @@
-/- Stable radix-sort pass over 32-byte digests for maximal-sharing checks. -/
 import SimplicityCore.Verification.Common
+
+/-! Stable radix-sort pass over 32-byte digests for maximal-sharing checks. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -9,10 +10,10 @@ open simplicity_core
 
 namespace SimplicityCore.Verification.Radix
 
-export SimplicityCore.Verification.Common (Digest Digests Order)
-
 set_option maxHeartbeats 2000000
 set_option maxRecDepth 4096
+
+export SimplicityCore.Verification.Common (Digest Digests Order)
 
 /-! ### Stable scatter and suffix order -/
 
@@ -27,6 +28,7 @@ theorem freq_next (k : Nat) (i : Fin n) : freq d k (i.val+1) = freq d k i.val + 
   unfold freq
   rw [← e, ← Finset.sum_add_distrib]
   refine Finset.sum_congr rfl fun j _ => ?_
+
   by_cases hj : j = i
   · subst j
     simp
@@ -68,6 +70,7 @@ theorem stable {i j : Fin n} : pos d i < pos d j ↔ d i < d j ∨ (d i = d j �
       rw [freq_next d _ a, if_pos rfl] at h₂
       rw [← h]
       omega
+
   refine ⟨fun h => ?_, f i j⟩
   by_contra hn
   have ne : i ≠ j := fun e => (ne_of_lt h) (congrArg (pos d) e)
@@ -98,11 +101,13 @@ theorem group_step {xs : Digests} {σ : Equiv.Perm (Fin xs.length)} (b : Fin 32)
       simpa using not_lt.mpr hij
     rw [stable] at q
     omega
+
   intro i j l hij hjl eq c hc
   have e : f (p.symm i) = f (p.symm l) := eq b le_rfl
   obtain ⟨a, ab⟩ := step i j hij
   obtain ⟨z, bc⟩ := step j l hjl
   have m := le_antisymm a (z.trans e.ge)
+
   rcases eq_or_lt_of_le hc with r | r
   · cases Fin.ext r
     exact m
@@ -145,6 +150,7 @@ private theorem histogram :
   unfold infer.radix_pass_loop0
   apply loop.spec_decr_nat (measure := fun (_, n) => n.val) (inv := fun (e, n) => n.val ≤ xs.length ∧ ∀ k h,
     slot e k h + freq d k n.val = freq d k xs.length)
+
   · rintro ⟨e, n⟩ ⟨hn, p⟩
     unfold infer.radix_pass_loop0.body
     dsimp only
@@ -157,6 +163,7 @@ private theorem histogram :
       have idx : Slice.index_usize xs i = ok (atIndex xs a) := slice_index_usize_ok _ _ hi
       simp only [ei, slice_len_ok, bind_tc_ok, UScalar.lt_equiv, Slice.len_val, hi, ↓reduceIte,
         idx, ex, lift, array_index_eq e _ hx, inc32, array_update_eq e _ _ hx, WP.spec_ok]
+
       refine ⟨⟨hi.le, fun j hj => ?_⟩, by omega⟩
       change slot (e.set _ (u32 (slot e _ hx + 1))) j hj + freq d j a.val = _
       change (UScalar.cast .Usize x).val = d a at vx
@@ -171,9 +178,11 @@ private theorem histogram :
         rw [val32 (by omega)]
         omega
       · simpa only [if_neg ‹_›, add_zero] using count
+
     · rename_i hp
       change ¬ 0 < n.val at hp
       exact (WP.spec_ok _).mpr fun j hj => by simpa [show n.val = 0 by omega, freq, d] using p j hj
+
   · exact ⟨by rw [Slice.len_val], fun _ _ => by
         simp only [slot, Array.repeat_val, List.getElem_replicate, Slice.len_val]
         exact Nat.zero_add _⟩
@@ -185,6 +194,7 @@ private theorem accum {e : Ends} (d : Fin xs.length → Nat) (p : ∀ k h, slot 
   apply loop.spec_decr_nat (measure := fun (_, n, _) => n.val)
     (inv := fun (a, n, s) => n.val ≤ 256 ∧ s.val = base d (256-n.val) ∧ ∀ k h,
       slot a k h = if k < 256-n.val then base d (k+1) else freq d k xs.length)
+
   · rintro ⟨a, n, s⟩ ⟨hn, hs, q⟩
     unfold infer.radix_pass_loop1.body
     dsimp only
@@ -206,6 +216,7 @@ private theorem accum {e : Ends} (d : Fin xs.length → Nat) (p : ∀ k h, slot 
       let k := UScalar.cast .Usize r
       have vk : k.val = 256 - n.val := (U32.cast_Usize_val_eq _).trans vr
       have hk : k.val < 256 := by omega
+
       unfold r at mask
       unfold k r at hk
       simp only [em, bind_tc_ok, sub32 (x := 255#u32) (y := m) (by
@@ -215,6 +226,7 @@ private theorem accum {e : Ends} (d : Fin xs.length → Nat) (p : ∀ k h, slot 
       have hv : (u32 (s.val + slot a k.val hk)).val = base d (256 - m.val) := by
         rw [q, if_neg (by omega), hs, show 256 - m.val = 256 - n.val + 1 by omega, vk,
           ← base_next, val32 ((base_le d _).trans_lt small)]
+
       refine ⟨⟨by omega, hv, fun j hj => ?_⟩, by omega⟩
       change slot (a.set k (u32 (s.val + slot a k.val hk))) j hj = _
       rw [write, q j hj]
@@ -222,9 +234,11 @@ private theorem accum {e : Ends} (d : Fin xs.length → Nat) (p : ∀ k h, slot 
       · rw [if_pos (by omega), show j + 1 = 256 - m.val by omega]
         exact hv
       · split_ifs <;> first | rfl | omega
+
     · rename_i hp
       change ¬ 0 < n.val at hp
       exact (WP.spec_ok _).mpr fun j hj => by rw [q, if_pos (by omega)]
+
   · exact ⟨by decide, by
       change 0 = base d 0
       simp [base], fun k _ => by
@@ -263,6 +277,7 @@ private theorem distribute {a : Order} {e : Ends} (out : Order) (σ : Equiv.Perm
   apply loop.spec_decr_nat (measure := fun (_, _, n) => n.val)
     (inv := fun (o, c, n) => o.length = out.length ∧ n.val ≤ xs.length ∧ (∀ k h, slot c k h = base d k + freq d k n.val) ∧
       ∀ i, n.val ≤ i.val → Entry o (π i).val (σ i).val)
+
   · rintro ⟨o, c, n⟩ ⟨len, hn, q, done⟩
     unfold infer.radix_pass_loop2.body
     dsimp only
@@ -278,6 +293,7 @@ private theorem distribute {a : Order} {e : Ends} (out : Order) (σ : Equiv.Perm
       obtain ⟨x, ex, vx, hx⟩ := read_digit bt (σ j)
       let k := UScalar.cast .Usize x
       have vk : k.val = d j := vx
+
       have st : slot c k.val hx = (π j).val + 1 := by
         rw [q, vi, show i.val = j.val from rfl, freq_next d _ j, if_pos vk.symm, ← add_assoc]
         change _ = base d (d j) + freq d (d j) j.val + 1
@@ -296,6 +312,7 @@ private theorem distribute {a : Order} {e : Ends} (out : Order) (σ : Equiv.Perm
       have hxs : u.val < xs.length := by
         rw [vu]
         exact (σ j).isLt
+
       unfold w k at ep
       unfold u at hxs read
       simp only [ei, slice_len_ok, bind_tc_ok, ge_iff_le, UScalar.le_equiv, Slice.len_val,
@@ -306,6 +323,7 @@ private theorem distribute {a : Order} {e : Ends} (out : Order) (σ : Equiv.Perm
         exact (WP.spec_ok _).mpr (.inl ⟨rfl, by
           rw [← len]
           exact room.trans_lt (vp.trans_lt (π j).isLt)⟩)
+
       · rename_i room
         have ho : p.val < o.length := Nat.lt_of_not_ge room
         rw [slice_update_ok o _ _ ho]
@@ -323,11 +341,13 @@ private theorem distribute {a : Order} {e : Ends} (out : Order) (σ : Equiv.Perm
             rw [← vp]
             exact put ho vu ((σ j).isLt.trans small)
           · exact keep (fun m => (ne_of_lt lt) (congrArg Fin.val (π.injective (Fin.ext (vp.symm.trans m))))) (done l (by omega))
+
     · rename_i hz
       change ¬ 0 < n.val at hz
       apply (WP.spec_ok _).mpr
       refine .inr ⟨rfl, π.symm.trans σ, group_step t hg, fun i => ?_⟩
       simpa only [Equiv.apply_symm_apply, Equiv.trans_apply] using done (π.symm i) (by omega)
+
   · dsimp only
     rw [Slice.len_val]
     refine ⟨rfl, le_rfl, fun k h => ?_, fun i hi => (not_le.mpr i.isLt hi).elim⟩

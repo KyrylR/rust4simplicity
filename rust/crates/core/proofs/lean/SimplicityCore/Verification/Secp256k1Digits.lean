@@ -1,5 +1,6 @@
-/- Scalar windows in the single-point Strauss schedule. -/
 import SimplicityCore.Verification.Secp256k1CurveOps
+
+/-! Scalar windows in the single-point Strauss schedule. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -11,6 +12,7 @@ open Simplicity.Secp hiding cube decompress swu ecmult wnaf challenge
 namespace SimplicityCore.Verification.Jets.Secp
 
 open simplicity_core jets.secp256k1_arith jets.secp256k1_curve
+
 set_option exponentiation.threshold 512
 
 abbrev Digs := Array (Std.U16 × Bool) 129#usize
@@ -50,6 +52,7 @@ private theorem rounded_spec (k g : Limbs) :
   simp (disch := decide) only [rounded_product, ht, bind_tc_ok, index_digit, u32_shr_ok]
   unfold scalar_add
   apply WP.exists_imp_spec
+
   have h := high_four t 12
   have c := carry_bit t
   rw [show 12+4 = 16 from rfl, et] at h
@@ -72,6 +75,7 @@ theorem split_spec (k : Limbs) (hk : limbsVal k < secpN) :
   obtain ⟨v, hv, ev⟩ := sub_refines k l N (by rwa [hn]) (by
     rw [el, hn]
     exact Nat.mod_lt _ secpN_prime.pos)
+
   simp only [split_lambda, scalar_multiply_lambda, scalar_multiply, scalar_add, ha, hb, hc, hd, hw, hl,
     hv, bind_tc_ok, WP.spec_ok, ev, hn, el, ew, ec, ed, ea, eb]
   with_unfolding_all rfl
@@ -112,9 +116,11 @@ private theorem read_window (s : Limbs) (i : Std.Usize) (hi : i.val < 129) :
     show UScalar.shiftRight_UScalar _ k = _
     unfold UScalar.shiftRight_UScalar UScalar.shiftRight
     simp [UScalarTy.numBits, show k.val < 64 by omega]
+
   simp only [hj, hk, hl, lift, bind_tc_ok, index_digit s j (show j.val < 8 by omega),
     index_digit s l (show l.val < 8 by omega), u64_shl_ok _ 32#u32 (by decide), sh]
   refine ⟨_, rfl, ?_⟩
+
   rw [shr_val]
   change (join (digit s j.val) (digit s l.val)).val / 2^k.val % 2^32 = _
   rw [join_val, el,
@@ -159,6 +165,7 @@ private theorem recode_spec (gen neg : Bool) (s : Limbs) (rad : Std.U32) (hr : r
         exact ⟨⟨hc, ej ▸ ih⟩, by
           dsimp
           omega⟩
+
       · rename_i h
         rw [if_neg h] at ih
         have hr' : rad.val = 32768 ∨ rad.val = 32 := by
@@ -181,6 +188,7 @@ private theorem recode_spec (gen neg : Bool) (s : Limbs) (rad : Std.U32) (hr : r
             rcases hr' with h' | h' <;> rw [h'] <;> omega)
         rw [mask] at ew
         simp only [hm, hw, hl, bind_tc_ok]
+
         have le : w.val ≤ rad.val := by
           rw [ew, ← hr]
           rcases hr' with h' | h' <;> rw [h'] <;> omega
@@ -198,6 +206,7 @@ private theorem recode_spec (gen neg : Bool) (s : Limbs) (rad : Std.U32) (hr : r
         have ge : w ≥ l ↔ w.val ≥ rad.val / 2 := by
           change l.val ≤ _ ↔ _
           rw [el]
+
         dsimp only at ih
         rw [← ew, ← hr] at ih
         simp only [← ge] at ih
@@ -208,14 +217,17 @@ private theorem recode_spec (gen neg : Bool) (s : Limbs) (rad : Std.U32) (hr : r
                 omega), subval, ej, es]
           simp only [decide_eq_true high, ↓reduceIte] at ih
           exact ⟨⟨by decide, ih⟩, by omega⟩
+
         · simp only [bind_tc_ok, uncurry, array_update_eq out i _ hi, hs, hj, WP.spec_ok, decide_eq_false high,
             Array.set_val_eq, List.map_set, digitPair, cast w (by omega), ej, es]
           simp only [decide_eq_false high, Bool.false_eq_true, ↓reduceIte] at ih
           exact ⟨⟨by decide, ih⟩, by omega⟩
+
     · rename_i hi
       change ¬ i.val < 129 at hi
       rw [recode, if_neg hi] at ih
       exact (WP.spec_ok _).mpr ih
+
   · exact ⟨by decide, by
       simp only [Array.repeat, List.map_replicate]
       rfl⟩
@@ -230,6 +242,7 @@ theorem wnaf_spec (k : Limbs) (gen : Bool) :
     have hk : low k 8 < 2^256 := bound k
     change low k 8 / (2^32)^7 % 2^32 / 2^31 ≠ 0 ↔ low k 8 ≥ 2^255
     omega
+
   obtain ⟨s, hs, es⟩ := neg_refines scalarMod k N (by decide +kernel)
   simp (disch := decide) only [wnaf, index_digit, u32_shr_ok, bind_tc_ok, show (7#usize).val = 7 from rfl,
     show (31#u32).val = 31 from rfl, sign, Simplicity.Secp.wnaf]
@@ -239,6 +252,7 @@ theorem wnaf_spec (k : Limbs) (gen : Bool) :
     rcases gen with _ | _
     · exact recode_spec false false k 32#u32 (by decide)
     · exact recode_spec true false k 32768#u32 (by decide)
+
   · change scalar_negate k = ok s at hs
     change limbsVal s = scNeg (limbsVal k) at es
     simp only [↓reduceIte, hs, uncurry, bind_tc_ok, ← es]
