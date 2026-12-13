@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! The Simplicity Human-Readable Encoding
-//!
-//! This module provides the ability to decode and encode [`NamedCommitNode`]s
-//! in a human-readable format.
-//!
+//! Parse and serialize forests of [`NamedCommitNode`]s in human-readable form.
 
 mod error;
 mod named_node;
@@ -23,7 +19,7 @@ use std::sync::Arc;
 pub use self::error::{Error, ErrorSet};
 pub use self::named_node::NamedCommitNode;
 
-/// Line/column pair
+/// A one-based source location, with line zero reserved for end of input.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Default, Hash)]
 pub struct Position {
     line: usize,
@@ -33,22 +29,17 @@ pub struct Position {
 impl Position {
     /// Create a new position from line and column.
     pub fn new(line: usize, column: usize) -> Self {
-        Position { line, column }
+        Self { line, column }
     }
 }
 
-/// For named construct nodes, we abuse the `witness` combinator to support typed holes.
-///
-/// We do this because `witness` nodes have free source and target arrows, and
-/// allow us to store arbitrary data in them using the generic witness type of
-/// the node. Holes are characterized entirely by their source and target type,
-/// just like witnesses, and are labelled by their name.
+/// Witnesses and typed holes both have unconstrained source and target types.
+/// Named nodes use the witness payload to distinguish them during inference.
 #[derive(Debug, PartialEq, Eq, Clone, Hash)]
 pub enum WitnessOrHole {
-    /// This witness is an actual witness combinator (with no witness data attached,
-    /// that comes later)
+    /// A witness whose value will be supplied at redemption.
     Witness,
-    /// This is a typed hole, with the given name.
+    /// A named placeholder for a program.
     TypedHole(Arc<str>),
 }
 
@@ -60,10 +51,11 @@ impl WitnessOrHole {
 
 impl From<&'_ NoWitness> for WitnessOrHole {
     fn from(_: &NoWitness) -> Self {
-        WitnessOrHole::Witness
+        Self::Witness
     }
 }
 
+/// A collection of named program roots that may share subexpressions.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Forest {
     roots: HashMap<Arc<str>, Arc<NamedCommitNode>>,
@@ -121,61 +113,74 @@ fn write_section(
     }
 }
 
-impl Forest {
-    /// Parses a forest from a string
-    pub fn parse<J: Jet>(s: &str) -> Result<Self, ErrorSet> {
-        parse::parse::<J>(s).map(|roots| Forest { roots })
-    }
+// Separate roots can specialize the same expression to different types.
+// Reserve all original names before assigning suffixes to conflicting definitions.
+#[derive(Default)]
+struct Names<'a> {
+    reserved: HashSet<&'a str>,
+    defined: HashSet<&'a str>,
+    suffix: usize,
+}
 
-    /// Parses a program from a bytestring
-    pub fn from_program(root: Arc<CommitNode>) -> Self {
-        Forest {
-            roots: HashMap::from([("main".into(), NamedCommitNode::from_node(&root))]),
-        }
-    }
-
-    /// Accessor for the map of roots of this forest
-    pub fn roots(&self) -> &HashMap<Arc<str>, Arc<NamedCommitNode>> {
-        &self.roots
-    }
-
-    /// Serialize the program in human-readable form
-    pub fn string_serialize(&self) -> String {
-        let mut roots: Vec<_> = self.roots.values().map(Arc::as_ref).collect();
-        roots.sort_unstable_by_key(|root| root.name());
-        let mut reserved = HashSet::new();
+impl<'a> Names<'a> {
+    fn new(roots: &[&'a NamedCommitNode]) -> Self {
+        let mut names = Self::default();
         for item in roots
             .iter()
             .flat_map(|root| root.post_order_iter::<InternalSharing>())
         {
-            reserved.insert(item.node.name().as_ref());
+            names.reserved.insert(item.node.name());
             if let Inner::Disconnect(_, hole) = item.node.inner() {
-                reserved.insert(hole.as_ref());
+                names.reserved.insert(hole);
             }
         }
-        // Separate roots can specialize a shared name to different types.
-        let mut defined = HashSet::new();
-        let mut suffix = 0;
-        let mut claim_name = |name: &Arc<str>| {
-            if defined.insert(Arc::clone(name)) {
-                return Arc::clone(name);
-            }
-            let base = if parse::ast::is_keyword(&format!("{name}_0")) {
-                "expr"
-            } else {
-                name.as_ref()
-            };
-            loop {
-                suffix += 1;
-                let candidate = format!("{base}_{suffix}");
-                if !parse::ast::is_keyword(&candidate) && !reserved.contains(candidate.as_str()) {
-                    return candidate.into();
-                }
-            }
-        };
+        names
+    }
 
-        // Preserve every root and every witness name. For complete subtrees
-        // apply the same IHR sharing rule across the entire forest.
+    fn claim(&mut self, name: &'a Arc<str>) -> Arc<str> {
+        if self.defined.insert(name) {
+            return Arc::clone(name);
+        }
+        let base = if parse::ast::is_keyword(&format!("{name}_0")) {
+            "expr"
+        } else {
+            name.as_ref()
+        };
+        loop {
+            self.suffix += 1;
+            let candidate = format!("{base}_{}", self.suffix);
+            if !parse::ast::is_keyword(&candidate) && !self.reserved.contains(candidate.as_str()) {
+                return candidate.into();
+            }
+        }
+    }
+}
+
+impl Forest {
+    /// Parse and type-check a forest.
+    pub fn parse<J: Jet>(s: &str) -> Result<Self, ErrorSet> {
+        parse::parse::<J>(s).map(|roots| Self { roots })
+    }
+
+    /// Name the nodes of a program and use `main` as its only root.
+    pub fn from_program(root: Arc<CommitNode>) -> Self {
+        Self {
+            roots: HashMap::from([("main".into(), NamedCommitNode::from_node(&root))]),
+        }
+    }
+
+    /// Return the roots indexed by name.
+    pub fn roots(&self) -> &HashMap<Arc<str>, Arc<NamedCommitNode>> {
+        &self.roots
+    }
+
+    /// Serialize all roots in human-readable form.
+    pub fn string_serialize(&self) -> String {
+        let mut roots: Vec<_> = self.roots.values().map(Arc::as_ref).collect();
+        roots.sort_unstable_by_key(|root| root.name());
+        let mut definitions = Names::new(&roots);
+
+        // Preserve root and witness names while sharing complete subtrees by IHR across roots.
         #[derive(PartialEq, Eq, Hash)]
         enum Definition<'a> {
             Named(&'a NamedCommitNode),
@@ -193,22 +198,20 @@ impl Forest {
                     Some(id) if !std::ptr::eq(root, node) => Definition::Shared(id),
                     _ => Definition::Named(node),
                 };
-                if let Some(name) = emitted.get(&key) {
-                    names.push(Arc::clone(name));
-                    continue;
-                }
-                let name = claim_name(node.name());
-                emitted.insert(key, Arc::clone(&name));
-                let expr = definition_text(&name, data, &names);
-                names.push(name);
-                let arrow = node.arrow();
-                let arrow_str = format!(": {} -> {}", arrow.source, arrow.target).replace('×', "*");
-                let section = match node.inner() {
-                    Inner::Witness(..) => &mut witnesses,
-                    Inner::Word(..) => &mut constants,
-                    _ => &mut program,
-                };
-                section.push((node, expr, arrow_str));
+                let name = emitted.entry(key).or_insert_with(|| {
+                    let name = definitions.claim(node.name());
+                    let expr = definition_text(&name, data, &names);
+                    let arrow = node.arrow();
+                    let ty = format!(": {} -> {}", arrow.source, arrow.target).replace('×', "*");
+                    let section = match node.inner() {
+                        Inner::Witness(..) => &mut witnesses,
+                        Inner::Word(..) => &mut constants,
+                        _ => &mut program,
+                    };
+                    section.push((node, expr, ty));
+                    name
+                });
+                names.push(Arc::clone(name));
             }
         }
 
@@ -219,7 +222,7 @@ impl Forest {
         out
     }
 
-    /// Convert the forest into a witness node.
+    /// Populate the main program with witnesses and reachable disconnect branches.
     ///
     /// Returns `None` if the root is missing or cannot be populated.
     /// Use [`Self::try_to_witness_node`] to inspect the error.

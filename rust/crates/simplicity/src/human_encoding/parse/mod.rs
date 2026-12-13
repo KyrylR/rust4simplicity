@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! Parsing
+//! Resolve named expressions, infer their types and check witness sharing.
 
 pub(crate) mod ast;
 
@@ -20,8 +20,7 @@ type Bindings<'a, T> = HashMap<&'a Arc<str>, T>;
 type Construct<'b> = Arc<NamedConstructNode<'b>>;
 type Combinator<'b> = Inner<Construct<'b>, Construct<'b>, WitnessOrHole>;
 
-// Borrow the syntax and link children by index. Even a chain of thousands
-// of named references can be walked and dropped without recursion.
+// Indexing children lets us traverse and drop long reference chains without recursion.
 struct Expr<'a, 'b> {
     position: Position,
     name: Option<&'a Arc<str>>,
@@ -30,6 +29,20 @@ struct Expr<'a, 'b> {
     targets: Vec<Type<'b>>,
     children: Dag<usize>,
     root: bool,
+}
+
+impl<'a, 'b> Expr<'a, 'b> {
+    fn new(position: Position, name: Option<&'a Arc<str>>, inner: Option<&'a ExprInner>) -> Self {
+        Self {
+            position,
+            name,
+            inner,
+            sources: Vec::new(),
+            targets: Vec::new(),
+            children: Dag::Nullary,
+            root: name.is_some(),
+        }
+    }
 }
 
 impl_dag_like!(impl ['a, 'b] (&'_ [Expr<'a, 'b>], usize) => Expr<'a, 'b> {
@@ -60,21 +73,15 @@ fn collect_lines<'a, 'b>(
             errors.add(line.position, Error::NameIllegal(line.name.clone()));
             continue;
         }
-        let entry = bindings.entry(&line.name).or_insert_with(|| Expr {
-            position: line.position,
-            name: Some(&line.name),
-            inner: None,
-            sources: Vec::new(),
-            targets: Vec::new(),
-            children: Dag::Nullary,
-            root: true,
-        });
-        if let Some(expr) = &line.expression {
-            if entry.inner.is_some() {
-                errors.add(expr.position, Error::NameRepeated(line.name.clone()));
-            } else {
-                entry.inner = Some(&expr.inner);
+        let entry = bindings
+            .entry(&line.name)
+            .or_insert_with(|| Expr::new(line.position, Some(&line.name), None));
+        match (&line.expression, entry.inner) {
+            (Some(expr), None) => entry.inner = Some(&expr.inner),
+            (Some(expr), Some(_)) => {
+                errors.add(expr.position, Error::NameRepeated(line.name.clone()))
             }
+            (None, _) => {}
         }
         if let Some(ty) = &line.arrow.0 {
             entry.sources.push(ty.reify(ctx));
@@ -90,8 +97,10 @@ fn inline_children(inner: Option<&ExprInner>) -> Dag<&ast::Expression> {
     use ExprInner::*;
     match inner {
         None | Some(Reference(_)) => Dag::Nullary,
-        Some(AssertL(l, cmr)) => cmr.as_expr().map_or(Dag::Unary(l), |r| Dag::Binary(l, r)),
-        Some(AssertR(cmr, r)) => cmr.as_expr().map_or(Dag::Unary(r), |l| Dag::Binary(l, r)),
+        Some(AssertL(left, AstCmr::Expr(right)) | AssertR(AstCmr::Expr(left), right)) => {
+            Dag::Binary(left, right)
+        }
+        Some(AssertL(child, _) | AssertR(_, child)) => Dag::Unary(child),
         Some(Inline(inner)) => inner.as_dag(),
     }
 }
@@ -124,30 +133,24 @@ fn resolve_graph<'a, 'b>(
                 stack.push((index, false));
                 index
             };
-            if let Some(ExprInner::Reference(name)) = inner {
-                // Active bindings are in neither map. A back edge, like an
-                // unknown name, stays childless for the missing-name diagnostic.
-                let child = pending
-                    .remove(name)
-                    .map(push)
-                    .or_else(|| resolved.get(name).copied());
-                if let Some(child) = child {
-                    nodes[child].root = false;
-                    nodes[i].children = Dag::Unary(child);
+            nodes[i].children = match inner {
+                Some(ExprInner::Reference(name)) => {
+                    // Active bindings are in neither map, so back edges get the same diagnostic as missing names.
+                    let child = pending
+                        .remove(name)
+                        .map(push)
+                        .or_else(|| resolved.get(name).copied());
+                    match child {
+                        Some(index) => {
+                            nodes[index].root = false;
+                            Dag::Unary(index)
+                        }
+                        None => Dag::Nullary,
+                    }
                 }
-                continue;
-            }
-            nodes[i].children = inline_children(inner).map(|expr| {
-                push(Expr {
-                    position: expr.position,
-                    name: None,
-                    inner: Some(&expr.inner),
-                    sources: Vec::new(),
-                    targets: Vec::new(),
-                    children: Dag::Nullary,
-                    root: false,
-                })
-            });
+                _ => inline_children(inner)
+                    .map(|expr| push(Expr::new(expr.position, None, Some(&expr.inner)))),
+            };
         }
     }
     (nodes, resolved)
@@ -167,7 +170,7 @@ fn build_roots<'b>(
         }
         let name = assigned.entry(position).or_insert_with(|| {
             loop {
-                let candidate: Arc<str> = namer.assign_name(inner.as_ref()).into();
+                let candidate = namer.assign_name(inner);
                 if !names.contains_key(&candidate) {
                     break candidate;
                 }
@@ -176,11 +179,13 @@ fn build_roots<'b>(
         name.clone()
     };
 
-    let mut order: Vec<_> = (0..nodes.len()).filter(|&i| nodes[i].root).collect();
-    order.sort_unstable_by_key(|&i| nodes[i].name);
+    let mut order: Vec<_> = names
+        .iter()
+        .filter_map(|(&name, &index)| nodes[index].root.then_some((name, index)))
+        .collect();
+    order.sort_unstable();
     let mut roots = Roots::new();
-    for index in order {
-        let name = nodes[index].name.unwrap();
+    for (name, index) in order {
         let mut converted: Vec<Option<Construct>> = Vec::new();
         for data in (nodes, index).post_order_iter::<InternalSharing>() {
             let left = data.left_index.and_then(|i| converted[i].clone());
@@ -188,7 +193,7 @@ fn build_roots<'b>(
             let node = lower(ctx, data.node.data(), left, right, &mut inline_name, errors);
             converted.push(node);
         }
-        let Some(Some(root)) = converted.pop() else {
+        let Some(root) = converted.pop().flatten() else {
             continue;
         };
         match root.finalize_types_inner(name.as_ref() == "main") {
@@ -259,7 +264,7 @@ fn check_linear_witnesses(roots: &Roots, errors: &mut ErrorSet) {
         let nodes: Vec<_> = root.as_ref().post_order_iter::<InternalSharing>().collect();
         let mut paths = vec![0usize; nodes.len()];
         paths[nodes.len() - 1] = 1;
-        let mut counts: HashMap<Arc<str>, usize> = HashMap::new();
+        let mut counts: Bindings<usize> = HashMap::new();
 
         for data in nodes.iter().rev() {
             let count = paths[data.index];
@@ -267,14 +272,17 @@ fn check_linear_witnesses(roots: &Roots, errors: &mut ErrorSet) {
                 paths[child] = paths[child].saturating_add(count);
             }
             if matches!(data.node.inner(), Inner::Disconnect(..) | Inner::Witness(_)) {
-                let total = counts.entry(Arc::clone(data.node.name())).or_insert(0);
+                let total = counts.entry(data.node.name()).or_default();
                 *total = total.saturating_add(count);
             }
         }
 
         for (name, count) in counts {
             if count > 1 {
-                errors.add_no_position(Error::WitnessDisconnectRepeated { name, count });
+                errors.add_no_position(Error::WitnessDisconnectRepeated {
+                    name: Arc::clone(name),
+                    count,
+                });
             }
         }
     }
@@ -413,11 +421,15 @@ mod tests {
         ] {
             let forest = parse::<Core>(&format!("main := comp const {human} unit")).unwrap();
             assert_eq!(forest.len(), 1);
-            for d in forest["main"].clone().post_order_iter::<MaxSharing<_>>() {
-                if let Inner::Word(w) = d.node.inner() {
-                    assert_eq!(&word, w);
-                }
-            }
+            let mut words = forest["main"]
+                .as_ref()
+                .post_order_iter::<MaxSharing<_>>()
+                .filter_map(|item| match item.node.inner() {
+                    Inner::Word(word) => Some(word),
+                    _ => None,
+                });
+            assert_eq!(words.next(), Some(&word));
+            assert_eq!(words.next(), None);
         }
     }
 
@@ -459,24 +471,17 @@ mod tests {
             Some((_, Error::NameIncomplete(n))) if n.as_ref() == "x"
         ));
 
-        // Inline expressions skip user-occupied names, while typed holes keep `?name`.
+        // Inline names avoid explicit definitions, while typed holes retain their names.
         let forest = parse::<Core>(
             "ut1 := iden\n\
              hole := unit\n\
              main := comp (disconnect (pair unit unit) ?hole) unit",
         )
         .unwrap();
-        let names: Vec<_> = forest["main"]
-            .as_ref()
-            .post_order_iter::<InternalSharing>()
-            .map(|d| d.node.name().as_ref().to_owned())
-            .collect();
-        assert!(!names.iter().any(|n| n == "ut1"));
-        assert!(
-            forest["main"]
-                .as_ref()
-                .post_order_iter::<InternalSharing>()
-                .any(|d| matches!(d.node.inner(), Inner::Disconnect(_, h) if h.as_ref() == "hole"))
-        );
+        let nodes = || forest["main"].as_ref().post_order_iter::<InternalSharing>();
+        assert!(nodes().all(|data| data.node.name().as_ref() != "ut1"));
+        assert!(nodes().any(
+            |data| matches!(data.node.inner(), Inner::Disconnect(_, h) if h.as_ref() == "hole")
+        ));
     }
 }

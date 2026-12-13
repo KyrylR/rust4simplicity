@@ -15,7 +15,7 @@ use super::{
     transaction::{Tap, base_input},
 };
 
-/// Environment for Bitcoin Simplicity
+/// A Bitcoin transaction and the input being evaluated.
 pub struct BitcoinEnv<T> {
     c_tx_env: BitcoinTxEnvView,
     tx: T,
@@ -23,8 +23,10 @@ pub struct BitcoinEnv<T> {
 }
 
 impl<T: core::borrow::Borrow<bitcoin::Transaction>> BitcoinEnv<T> {
-    /// Prepare the transaction. Invalid input counts, indices or control paths
-    /// cause execution and spend verification to fail and digests to return zero.
+    /// Prepare the transaction with one UTXO per input in transaction order.
+    ///
+    /// Invalid counts, indices or control paths cause execution and spend verification to fail.
+    /// In that case the infallible digest methods return all zeroes.
     pub fn new(
         tx: T,
         utxos: &[bitcoin::TxOut],
@@ -32,24 +34,35 @@ impl<T: core::borrow::Borrow<bitcoin::Transaction>> BitcoinEnv<T> {
         script_cmr: Cmr,
         control_block: ControlBlock,
     ) -> Self {
-        let c_tx_env = BitcoinTxEnvView::new(
-            tx.borrow(),
-            utxos,
-            ix,
-            Tap::new(script_cmr, &control_block.serialize()),
-        );
-        BitcoinEnv { c_tx_env, tx, ix }
+        let tap = Tap::new(script_cmr, &control_block.serialize());
+        let c_tx_env = BitcoinTxEnvView::new(tx.borrow(), utxos, ix, tap);
+        Self { c_tx_env, tx, ix }
     }
 }
 
-/// Immutable data backing the network jets. Scratch caches borrow this
-/// storage for a single evaluation and never outlive it.
+/// Immutable transaction data borrowed by the jet cache for one evaluation.
 pub struct BitcoinTxEnvView {
     tap: Tap,
     ix: Option<u32>,
     header: HeaderView,
     inputs: Vec<BitcoinInputView>,
     outputs: Vec<BitcoinOutputView>,
+}
+
+fn input_view(input: &bitcoin::TxIn, utxo: &bitcoin::TxOut) -> BitcoinInputView {
+    let prevout = input.previous_output;
+    let payload = input.witness.taproot_annex().map(|annex| &annex[1..]);
+    BitcoinInputView {
+        base: base_input(
+            prevout.txid.to_byte_array(),
+            prevout.vout,
+            input.sequence.to_consensus_u32(),
+            input.script_sig.as_bytes(),
+            utxo.script_pubkey.as_bytes(),
+            payload,
+        ),
+        value: utxo.value.to_sat(),
+    }
 }
 
 impl BitcoinTxEnvView {
@@ -64,32 +77,22 @@ impl BitcoinTxEnvView {
             .input
             .iter()
             .zip(utxos)
-            .map(|(i, u)| BitcoinInputView {
-                base: base_input(
-                    i.previous_output.txid.to_byte_array(),
-                    i.previous_output.vout,
-                    i.sequence.to_consensus_u32(),
-                    i.script_sig.as_bytes(),
-                    u.script_pubkey.as_bytes(),
-                    i.witness.taproot_annex().map(|v| &v[1..]),
-                ),
-                value: u.value.to_sat(),
-            })
+            .map(|(input, utxo)| input_view(input, utxo))
             .collect();
         let outputs = tx
             .output
             .iter()
-            .map(|o| BitcoinOutputView {
-                value: o.value.to_sat(),
-                script_hash: hash_bytes(o.script_pubkey.as_bytes()),
+            .map(|output| BitcoinOutputView {
+                value: output.value.to_sat(),
+                script_hash: hash_bytes(output.script_pubkey.as_bytes()),
             })
             .collect();
         Self {
+            tap,
+            ix,
             header,
             inputs,
             outputs,
-            tap,
-            ix,
         }
     }
 

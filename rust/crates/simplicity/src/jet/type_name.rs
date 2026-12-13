@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! # Manual type specification
+//! Prefix notation for jet source and target types.
 
 use crate::Tmr;
 use crate::types::{self, Final, Type};
 use std::sync::Arc;
 
-/// Byte-based specification of a Simplicity type in Polish (prefix) notation:
-/// `+` = sum, `*` = product, `1` = unit, `2`/`c`/`s`/`i`/`l`/`h` = 1/8/16/32/64/256-bit words.
+/// A Simplicity type in prefix notation.
+///
+/// `+` denotes a sum, `*` a product and `1` the unit type.
+/// `2`, `c`, `s`, `i`, `l` and `h` denote words of 1, 8, 16, 32, 64 and 256 bits respectively.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct TypeName(pub &'static [u8]);
 
@@ -19,7 +21,7 @@ impl PartialEq<Final> for TypeName {
 
 impl PartialEq<TypeName> for Final {
     fn eq(&self, other: &TypeName) -> bool {
-        self.tmr() == other.tmr()
+        other == self
     }
 }
 
@@ -31,6 +33,14 @@ impl TypeName {
         sum: impl Fn(T, T) -> T,
         prod: impl Fn(T, T) -> T,
     ) -> T {
+        const INVALID: &str = "Illegal type name syntax!";
+        fn combine<T>(stack: &mut Vec<T>, op: &impl Fn(T, T) -> T) -> T {
+            let left = stack.pop().expect(INVALID);
+            let right = stack.pop().expect(INVALID);
+            op(left, right)
+        }
+
+        // Reading prefix notation backwards puts the left operand on top of the stack.
         let mut stack = Vec::with_capacity(16);
         for &c in self.0.iter().rev() {
             let val = match c {
@@ -41,16 +51,13 @@ impl TypeName {
                 b'i' => word(5),
                 b'l' => word(6),
                 b'h' => word(8),
-                b'+' | b'*' => {
-                    let l = stack.pop().expect("Illegal type name syntax!");
-                    let r = stack.pop().expect("Illegal type name syntax!");
-                    if c == b'+' { sum(l, r) } else { prod(l, r) }
-                }
-                _ => panic!("Illegal type name syntax!"),
+                b'+' => combine(&mut stack, &sum),
+                b'*' => combine(&mut stack, &prod),
+                _ => panic!("{INVALID}"),
             };
             stack.push(val);
         }
-        assert_eq!(stack.len(), 1, "Illegal type name syntax!");
+        assert_eq!(stack.len(), 1, "{INVALID}");
         stack.pop().unwrap()
     }
 
@@ -74,7 +81,7 @@ impl TypeName {
         self.eval(Tmr::unit, |n| Tmr::TWO_TWO_N[n], Tmr::sum, Tmr::product)
     }
 
-    /// Convert the type name into a type's bitwidth.
+    /// Compute the bit width without constructing a type tree.
     pub fn to_bit_width(&self) -> usize {
         self.eval(|| 0, |n| 1 << n, |l, r| 1 + l.max(r), |l, r| l + r)
     }

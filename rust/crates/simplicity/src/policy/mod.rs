@@ -1,17 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! # Function-like Expression Language
-//! This language is similar to policy language in miniscript, but
-//! whose target is Simplicity instead of Bitcoin Script.
+//! Compile Miniscript-style spending policies to Simplicity programs.
 //!
-//! # Simplicity Script Policies
-//!
-//! Tools for representing simplicity programs as spending policies.
-//! These may be compiled to Simplicity programs.
-//!
-//! The format represents public keys abstractly to allow wallets to replace
-//! these with BIP32 paths, pay-to-contract instructions, etc.
-//!
+//! A [`Policy`] can use abstract keys such as derivation paths until a wallet translates them into concrete keys.
 
 mod ast;
 mod satisfy;
@@ -25,7 +16,9 @@ use bitcoin_miniscript::bitcoin::hashes::sha256;
 use bitcoin_miniscript::{MiniscriptKey, ToPublicKey};
 use elements::bitcoin::key::XOnlyPublicKey;
 use std::fmt::{self, Debug, Display};
+use std::hash::Hash;
 
+/// A spending condition is unsupported or cannot be satisfied.
 pub enum Error {
     InvalidSequence,
     PublicKeyHash,
@@ -39,13 +32,13 @@ pub enum Error {
 impl fmt::Debug for Error {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         f.write_str(match self {
-            Error::InvalidSequence => "Sequence does not encode relative locktime\n",
-            Error::PublicKeyHash => "Public key hashes are not suppored\n",
-            Error::Sha256d => "Sha256d is not supported\n",
-            Error::Ripemd160 => "Ripemd160 is not supported\n",
-            Error::Multisig => "Multisig is not supported\n",
-            Error::Extensions => "Extensions are not supported\n",
-            Error::CouldNotSatisfy => "Could not satisfy the given policy\n",
+            Self::InvalidSequence => "Sequence does not encode relative locktime\n",
+            Self::PublicKeyHash => "Public key hashes are not suppored\n",
+            Self::Sha256d => "Sha256d is not supported\n",
+            Self::Ripemd160 => "Ripemd160 is not supported\n",
+            Self::Multisig => "Multisig is not supported\n",
+            Self::Extensions => "Extensions are not supported\n",
+            Self::CouldNotSatisfy => "Could not satisfy the given policy\n",
         })
     }
 }
@@ -54,17 +47,17 @@ impl_fmt_delegate!(Display => Debug for Error);
 
 impl std::error::Error for Error {}
 
-/// Public key which can be converted to a hash type.
-pub trait SimplicityKey: Clone + Eq + Ord + Debug + Display + std::hash::Hash {
-    /// SHA 256 hash associated with this key, used in the sha256 fragment.
-    type Sha256: Clone + Eq + Ord + Display + Debug + std::hash::Hash;
+/// A policy key and its associated hash type.
+pub trait SimplicityKey: Clone + Eq + Ord + Debug + Display + Hash {
+    /// The hash type used by SHA-256 conditions.
+    type Sha256: Clone + Eq + Ord + Display + Debug + Hash;
 }
 
 impl<Pk: MiniscriptKey> SimplicityKey for Pk {
     type Sha256 = <Pk as MiniscriptKey>::Sha256;
 }
 
-/// Public key which can be converted to a (x-only) public key which can be used in Simplicity.
+/// A policy key that can be compiled into a Simplicity program.
 pub trait ToXOnlyPubkey: SimplicityKey {
     /// Convert the key to an x-only public key.
     fn to_x_only_pubkey(&self) -> XOnlyPublicKey;
@@ -83,15 +76,36 @@ impl<Pk: ToPublicKey> ToXOnlyPubkey for Pk {
     }
 }
 
-/// Object which can translate one key type to another, including all associated hashes.
+/// Translate a policy between key and hash representations.
 pub trait Translator<P, Q, E>
 where
     P: SimplicityKey,
     Q: SimplicityKey,
 {
-    /// Translates public keys `P` → `Q`.
+    /// Translate a public key.
     fn pk(&mut self, pk: &P) -> Result<Q, E>;
 
-    /// Translates SHA 256 hashes `P::Sha256` → `Q::Sha256`.
+    /// Translate a SHA-256 hash.
     fn sha256(&mut self, sha256: &P::Sha256) -> Result<Q::Sha256, E>;
+}
+
+#[cfg(test)]
+mod test_utils {
+    use super::{Policy, XOnlyPublicKey};
+
+    pub(super) type P = Policy<XOnlyPublicKey>;
+
+    pub(super) fn and(left: P, right: P) -> P {
+        P::And {
+            left: left.into(),
+            right: right.into(),
+        }
+    }
+
+    pub(super) fn or(left: P, right: P) -> P {
+        P::Or {
+            left: left.into(),
+            right: right.into(),
+        }
+    }
 }

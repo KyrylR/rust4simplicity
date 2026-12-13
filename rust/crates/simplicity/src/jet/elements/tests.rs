@@ -3,20 +3,24 @@
 use std::sync::Arc;
 
 use crate::bit_machine::ExecutionError;
-use crate::jet::Elements;
 use crate::jet::elements::{ElementsEnv, ElementsUtxo};
+use crate::jet::{Elements, ElementsTxEnv};
 use crate::node::{ConstructNode, CoreConstructible as _};
-use crate::{BitIter, BitMachine, Cmr, CommitNode, DecodeError, RedeemNode, Value, decode, types};
+use crate::{
+    BitIter, BitMachine, Cmr, CommitNode, Cost, DecodeError, RedeemNode, SpendError, Value, decode,
+    types,
+};
 use elements::taproot::ControlBlock;
 use elements::{
     AssetId, BlockHash, OutPoint, Sequence, Transaction, TxIn, TxInWitness, TxOut, Witness,
     confidential,
 };
 
-fn h32(s: &str) -> [u8; 32] {
+fn hash_bytes(s: &str) -> [u8; 32] {
     hex::decode_to_array(s).unwrap()
 }
-fn hv(s: &str) -> Vec<u8> {
+
+fn bytes(s: &str) -> Vec<u8> {
     hex::decode_to_vec(s).unwrap()
 }
 
@@ -44,13 +48,15 @@ fn tx_out(asset: confidential::Asset, value: u64, spk: elements::Script) -> TxOu
     }
 }
 
-fn test_tx1(script_cmr: Cmr, lock_time: u32) -> ElementsEnv<Arc<Transaction>> {
-    let asset = confidential::Asset::Explicit(AssetId::from_byte_array(h32(
+fn test_tx1(script_cmr: Cmr, lock_time: u32) -> ElementsTxEnv {
+    let asset = confidential::Asset::Explicit(AssetId::from_byte_array(hash_bytes(
         "230f4f5d4b7c6fa845806ee4f67713459e1b69e8e60fcee2e4940c7a0d5de1b2",
     )));
-    let tx_id = h32("eb04b68e9a26d116046c76e8ff47332fb71dda90ff4bef5370f25226d3bc09fc");
-    let cb = hv("bf00000000000000000000003b78ce563f89a0ed9414f5aa28ad0d96d6795f9c63");
-    let spk = elements::Script::from(hv("1976a91448633e2c0ee9495dd3f9c43732c47f4702a362c888ac"));
+    let tx_id = hash_bytes("eb04b68e9a26d116046c76e8ff47332fb71dda90ff4bef5370f25226d3bc09fc");
+    let cb = bytes("bf00000000000000000000003b78ce563f89a0ed9414f5aa28ad0d96d6795f9c63");
+    let spk = elements::Script::from(bytes(
+        "1976a91448633e2c0ee9495dd3f9c43732c47f4702a362c888ac",
+    ));
     let tx = Transaction {
         version: 2,
         lock_time: elements::LockTime::from_consensus(lock_time),
@@ -60,12 +66,8 @@ fn test_tx1(script_cmr: Cmr, lock_time: u32) -> ElementsEnv<Arc<Transaction>> {
             tx_out(asset, 0x0ce4, elements::Script::new()),
         ],
     };
-    let utxo = ElementsUtxo {
-        script_pubkey: elements::Script::new(),
-        asset,
-        value: confidential::Value::Explicit(0x0000_0002_540b_e400),
-    };
-    let genesis = BlockHash::from_byte_array(h32(
+    let utxo = tx_out(asset, 0x0000_0002_540b_e400, elements::Script::new()).into();
+    let genesis = BlockHash::from_byte_array(hash_bytes(
         "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206",
     ));
     ElementsEnv::new(
@@ -82,7 +84,7 @@ fn test_tx1(script_cmr: Cmr, lock_time: u32) -> ElementsEnv<Arc<Transaction>> {
 #[test]
 fn test_tx1_and_annex() {
     let env = test_tx1(Cmr::from_byte_array([0; 32]), 100);
-    let exec = |jet: Elements, env: &ElementsEnv<Arc<Transaction>>| {
+    let exec = |jet: Elements, env: &ElementsTxEnv| {
         types::Context::with_context(|ctx| {
             BitMachine::test_exec(Arc::<ConstructNode>::jet(&ctx, &jet), env).unwrap()
         })
@@ -101,14 +103,10 @@ fn test_tx1_and_annex() {
             ],
             output: vec![tx_out(asset, 1000, elements::Script::new())],
         };
-        let u = ElementsUtxo {
-            script_pubkey: elements::Script::new(),
-            asset,
-            value: confidential::Value::Explicit(1000),
-        };
+        let utxo = ElementsUtxo::from(tx_out(asset, 1000, elements::Script::new()));
         ElementsEnv::new(
             Arc::new(tx),
-            vec![u.clone(), u],
+            vec![utxo.clone(), utxo],
             0,
             Cmr::from_byte_array([0; 32]),
             ControlBlock::from_slice(&cb).unwrap(),
@@ -118,23 +116,22 @@ fn test_tx1_and_annex() {
     };
     let mut sig = vec![0x50];
     sig.extend([0x11; 63]);
-    let (no_annex, one, two) = (
-        annex_env(vec![]),
-        annex_env(vec![sig.clone()]),
-        annex_env(vec![vec![0x22], sig]),
-    );
+    let no_annex = annex_env(vec![]);
+    let signature_only = annex_env(vec![sig.clone()]);
+    let with_annex = annex_env(vec![vec![0x22], sig]);
     for jet in [Elements::InputAnnexesHash, Elements::SigAllHash] {
         let exp = exec(jet, &no_annex);
-        assert_eq!(exec(jet, &one), exp, "{jet}");
-        assert_ne!(exec(jet, &two), exp, "{jet}");
+        assert_eq!(exec(jet, &signature_only), exp, "{jet}");
+        assert_ne!(exec(jet, &with_annex), exp, "{jet}");
     }
 }
 
 #[test]
 fn check_sig_hash_all_tx1_and_truncation() {
-    let prog =
-        hv("d36900000000000000000000003b78ce563f89a0ed9414f5aa28ad0d96d6795f9c63470702c0e28d8810");
-    let wit = hv(
+    let prog = bytes(
+        "d36900000000000000000000003b78ce563f89a0ed9414f5aa28ad0d96d6795f9c63470702c0e28d8810",
+    );
+    let wit = bytes(
         "00000000000000000000003b78ce563f89a0ed9414f5aa28ad0d96d6795f9c63cb176adea9659b35a79d44c78b940b363d0d6b6356b9ac8bb1dd1fbe9ba36986",
     );
     let dec = |p: &[u8], w: &[u8]| {
@@ -178,7 +175,7 @@ fn check_sig_hash_all_tx1_and_truncation() {
         p.ihr().to_string(),
         "d3a5130df6abce0651eb717a6dd04222b75176519117ec5c07bb9edbac335e1b"
     );
-    assert_eq!(p.bounds().cost, crate::Cost::from_milliweight(54361));
+    assert_eq!(p.bounds().cost, Cost::from_milliweight(54361));
     let env = test_tx1(p.cmr(), 0);
     let tx = env.c_tx_env();
     assert_eq!(tx.leaf_version(), 0xbe);
@@ -197,19 +194,19 @@ fn check_sig_hash_all_tx1_and_truncation() {
     env.verify_spend(&p, 0, 55).unwrap();
     assert!(matches!(
         env.verify_spend(&p, 0, 54),
-        Err(crate::SpendError::ExecBudget)
+        Err(SpendError::ExecBudget)
     ));
     assert!(matches!(
         env.verify_spend(&p, 55, 55),
-        Err(crate::SpendError::Overweight)
+        Err(SpendError::Overweight)
     ));
     assert!(matches!(
         ElementsEnv::dummy().verify_spend(&p, 0, 55),
-        Err(crate::SpendError::ScriptCmrMismatch)
+        Err(SpendError::ScriptCmrMismatch)
     ));
     assert!(matches!(
         test_tx1(p.cmr(), 1).verify_spend(&p, 0, 55),
-        Err(crate::SpendError::Execution(ExecutionError::JetFailed(_)))
+        Err(SpendError::Execution(ExecutionError::JetFailed(_)))
     ));
 }
 
@@ -233,11 +230,9 @@ fn consensus_bounds(
 #[test]
 fn verify_af8040_cross_family_rejection() {
     use simplicity_core::{admission, codec::Profile};
-    let (dec_b, wit_b) = (
-        || BitIter::from(vec![0xaf, 0x80, 0x40]),
-        || BitIter::from(vec![0x80]),
-    );
-    let p = RedeemNode::decode::<_, _, Elements>(dec_b(), wit_b()).unwrap();
+    let program = || BitIter::from([0xaf, 0x80, 0x40].as_slice());
+    let witness = || BitIter::from([0x80].as_slice());
+    let p = RedeemNode::decode::<_, _, Elements>(program(), witness()).unwrap();
     assert_eq!(
         p.cmr().to_string(),
         "8f48edd03b38574898622bfde2ac6484f6bc5b5bbfc5d7c03ccc9858e66130ba"
@@ -246,19 +241,17 @@ fn verify_af8040_cross_family_rejection() {
         p.ihr().to_string(),
         "11ad6cc3ebe8b6710c3d6f4475ca31c9e265338195bc74371cf3fd91cb40f12c"
     );
-    assert_eq!(p.bounds().cost, crate::Cost::from_milliweight(359));
+    assert_eq!(p.bounds().cost, Cost::from_milliweight(359));
     test_tx1(p.cmr(), 0).verify_spend(&p, 0, 1).unwrap();
     assert_eq!(
         consensus_bounds(&p, Profile::Bitcoin),
         Err(admission::AdmissionError::InvalidDag)
     );
-    let other = RedeemNode::decode::<_, _, crate::jet::Bitcoin>(dec_b(), wit_b()).unwrap();
+    let other = RedeemNode::decode::<_, _, crate::jet::Bitcoin>(program(), witness()).unwrap();
     assert_ne!(other.cmr(), p.cmr());
     assert!(matches!(
         test_tx1(other.cmr(), 0).verify_spend(&other, 0, 1),
-        Err(crate::SpendError::Execution(
-            ExecutionError::JetTypeMismatch
-        ))
+        Err(SpendError::Execution(ExecutionError::JetTypeMismatch))
     ));
     BitMachine::for_program(&p)
         .unwrap()
@@ -271,16 +264,21 @@ fn consensus_shared_products_and_tco_spends() {
     use simplicity_core::codec::Profile;
     type N<'a> = Arc<ConstructNode<'a>>;
 
+    fn duplicate<'a>(ctx: &types::Context<'a>, mut node: N<'a>, count: usize) -> N<'a> {
+        for _ in 0..count {
+            let id = N::iden(ctx);
+            node = N::comp(&node, &N::pair(&id, &id).unwrap()).unwrap();
+        }
+        node
+    }
+
     let shared = types::Context::with_context(|ctx| {
         let u = N::unit(&ctx);
         let mut d = N::injl(&N::injl(&u));
         for _ in 0..100 {
             d = N::pair(&u, &d).unwrap();
         }
-        for _ in 0..16 {
-            let id = N::iden(&ctx);
-            d = N::comp(&d, &N::pair(&id, &id).unwrap()).unwrap();
-        }
+        let d = duplicate(&ctx, d, 16);
         N::comp(&d, &N::unit(&ctx))
             .unwrap()
             .finalize_unpruned()
@@ -292,11 +290,7 @@ fn consensus_shared_products_and_tco_spends() {
         .unwrap();
 
     let tco = types::Context::with_context(|ctx| {
-        let mut d = N::injl(&N::unit(&ctx));
-        for _ in 0..20 {
-            let id = N::iden(&ctx);
-            d = N::comp(&d, &N::pair(&id, &id).unwrap()).unwrap();
-        }
+        let d = duplicate(&ctx, N::injl(&N::unit(&ctx)), 20);
         let mut chain = N::unit(&ctx);
         let left = N::injl(&chain);
         for _ in 0..2100 {
@@ -311,7 +305,7 @@ fn consensus_shared_products_and_tco_spends() {
     let totals = consensus_bounds(&tco, Profile::Elements).unwrap();
     assert_eq!((totals.cells, totals.frames), (2_097_154, 23));
     assert!((totals.cells as usize).div_ceil(8) <= 640 * 1024);
-    let env: crate::jet::ElementsTxEnv = test_tx1(tco.cmr(), 0);
+    let env = test_tx1(tco.cmr(), 0);
     env.verify_spend(&tco, 0, 4_000_050).unwrap();
 }
 
@@ -331,7 +325,7 @@ fn invalid_inputs_fail_closed() {
         assert_eq!(env.c_tx_env().issuances_hash().to_byte_array(), [0; 32]);
         assert!(matches!(
             env.verify_spend(&p, 0, 1),
-            Err(crate::SpendError::InvalidEnvironment)
+            Err(SpendError::InvalidEnvironment)
         ));
         assert!(matches!(
             BitMachine::for_program(&p).unwrap().exec(&p, &env),
@@ -349,8 +343,8 @@ fn invalid_inputs_fail_closed() {
         assert_eq!(cb.merkle_branch.as_inner().len(), 129);
         let mut cache = crate::policy::sighash::SighashCache::new(base.tx());
         let prev = [TxOut::default()];
-        let sh = |c: &mut crate::policy::sighash::SighashCache<&elements::Transaction>, ctrl| {
-            c.simplicity_spend_signature_hash(
+        let mut sighash = |ctrl| {
+            cache.simplicity_spend_signature_hash(
                 0,
                 &elements::sighash::Prevouts::All(&prev),
                 p.cmr(),
@@ -358,8 +352,8 @@ fn invalid_inputs_fail_closed() {
                 base.genesis_hash(),
             )
         };
-        assert!(sh(&mut cache, base.control_block().clone()).is_ok());
-        assert!(sh(&mut cache, cb.clone()).is_err());
+        assert!(sighash(base.control_block().clone()).is_ok());
+        assert!(sighash(cb.clone()).is_err());
         invalid(1, 0, cb);
     }
 }

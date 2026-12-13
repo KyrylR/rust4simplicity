@@ -1,19 +1,20 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! Public names are ordered as in rust-simplicity. Stable engine indices,
-//! commitments, prices, and inferred arrows come directly from `simplicity-core`.
+//! Public names follow the order used by `rust-simplicity`.
+//! Engine indices, commitments, costs and type arrows come from `simplicity-core`.
 
 macro_rules! family {
-    ($mod:ident, $name:ident, $count:ident, $roots:ident, $prices:ident, $file:literal $(, $ext:ident)?) => {
+    ($mod:ident, $name:ident, $count:ident, $roots:ident, $prices:ident $(, $ext:ident)?) => {
         pub mod $mod {
-            use crate::jet::{Jet, TypeName};
+            use crate::jet::{Jet, TypeName, encode_code, read_code};
             use crate::{BitIter, BitWriter, Cmr, Cost, decode};
             use simplicity_core::jets::core::*;
             $(use simplicity_core::jets::$ext::*;)?
             use std::{fmt, io, str};
 
-            include!(concat!(env!("OUT_DIR"), "/", $file));
+            include!(concat!(env!("OUT_DIR"), "/", stringify!($mod), "_jets.rs"));
 
+            // Invert the mapping from public enum order to engine index at compile time.
             const BY_ID: [$name; $count] = {
                 let mut map = [$name::ALL[0]; $count];
                 let mut seen = [false; $count];
@@ -32,6 +33,7 @@ macro_rules! family {
                 pub(crate) const fn index(self) -> u32 {
                     IDS[self as usize]
                 }
+
                 pub(crate) fn by_id(id: u32) -> Result<Self, decode::Error> {
                     BY_ID.get(id as usize).copied().ok_or(decode::Error::InvalidJet)
                 }
@@ -41,21 +43,27 @@ macro_rules! family {
                 fn cmr(&self) -> Cmr {
                     Cmr::from_byte_array($roots[self.index() as usize])
                 }
+
                 fn cost(&self) -> Cost {
                     Cost::from_milliweight($prices[self.index() as usize])
                 }
+
                 fn source_ty(&self) -> TypeName {
                     TypeName(ARROWS[self.index() as usize].0)
                 }
+
                 fn target_ty(&self) -> TypeName {
                     TypeName(ARROWS[self.index() as usize].1)
                 }
+
                 fn encode(&self, w: &mut BitWriter<&mut dyn io::Write>) -> io::Result<usize> {
-                    crate::jet::encode_code(crate::jet::profile::<Self>(), self.index(), w)
+                    encode_code::<Self>(self.index(), w)
                 }
+
                 fn decode<I: Iterator<Item = u8>>(bits: &mut BitIter<I>) -> Result<Self, decode::Error> {
-                    Self::by_id(crate::jet::read_code(crate::jet::profile::<Self>(), bits)?)
+                    Self::by_id(read_code::<Self>(bits)?)
                 }
+
                 fn parse(s: &str) -> Result<Self, crate::Error> {
                     s.parse()
                 }
@@ -93,14 +101,7 @@ macro_rules! family {
     };
 }
 
-family!(
-    core,
-    Core,
-    CORE_JET_COUNT,
-    CORE_JET_CMRS,
-    CORE_JET_COSTS,
-    "core_jets.rs"
-);
+family!(core, Core, CORE_JET_COUNT, CORE_JET_CMRS, CORE_JET_COSTS);
 #[cfg(feature = "bitcoin")]
 family!(
     bitcoin,
@@ -108,7 +109,6 @@ family!(
     BITCOIN_JET_COUNT,
     BITCOIN_JET_CMRS,
     BITCOIN_JET_COSTS,
-    "bitcoin_jets.rs",
     bitcoin
 );
 #[cfg(feature = "elements")]
@@ -118,6 +118,5 @@ family!(
     ELEMENTS_JET_COUNT,
     ELEMENTS_JET_CMRS,
     ELEMENTS_JET_COSTS,
-    "elements_jets.rs",
     elements
 );

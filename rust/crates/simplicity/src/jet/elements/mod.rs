@@ -3,37 +3,34 @@
 #[cfg(test)]
 mod tests;
 
-use crate::merkle::cmr::Cmr;
+use crate::Cmr;
 use bitcoin::hashes::Hash as _;
 use elements::{confidential, taproot::ControlBlock};
-use simplicity_core::jets::{
-    elements::*,
-    tx::{HeaderView, OptHash},
-};
+use simplicity_core::jets::{elements::*, tx::HeaderView};
 use std::borrow::Borrow;
 
 use super::{
     Elements, JetFailed, Run,
-    transaction::{Tap, base_input},
+    transaction::{Tap, base_input, optional_hash},
 };
 
 /// An Elements environment with a shared transaction.
 pub type ElementsTxEnv = ElementsEnv<std::sync::Arc<elements::Transaction>>;
 
-/// An Elements UTXO
+/// The fields of a spent Elements output needed by the jets.
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub struct ElementsUtxo {
-    /// The 'scriptpubkey' (hash of Simplicity program)
+    /// The locking script of the spent output.
     pub script_pubkey: elements::Script,
-    /// The explicit or confidential asset
+    /// The explicit or confidential asset.
     pub asset: confidential::Asset,
-    /// The explict or confidential value
+    /// The explicit or confidential value.
     pub value: confidential::Value,
 }
 
 impl From<elements::TxOut> for ElementsUtxo {
     fn from(txout: elements::TxOut) -> Self {
-        ElementsUtxo {
+        Self {
             script_pubkey: txout.script_pubkey,
             asset: txout.asset,
             value: txout.value,
@@ -41,8 +38,7 @@ impl From<elements::TxOut> for ElementsUtxo {
     }
 }
 
-/// Environment for Elements Simplicity.
-/// The order of `utxos` must match the order of inputs in `tx`.
+/// An Elements transaction and the input being evaluated.
 #[derive(Debug)]
 pub struct ElementsEnv<T: Borrow<elements::Transaction>> {
     c_tx_env: ElementsTxEnvView,
@@ -54,8 +50,10 @@ pub struct ElementsEnv<T: Borrow<elements::Transaction>> {
 }
 
 impl<T: Borrow<elements::Transaction>> ElementsEnv<T> {
-    /// Prepare the transaction. Invalid input counts, indices or control paths
-    /// cause execution and spend verification to fail and digests to return zero.
+    /// Prepare the transaction with one UTXO per input in transaction order.
+    ///
+    /// Invalid counts, indices or control paths cause execution and spend verification to fail.
+    /// In that case the infallible digest methods return all zeroes.
     pub fn new(
         tx: T,
         utxos: Vec<ElementsUtxo>,
@@ -65,14 +63,10 @@ impl<T: Borrow<elements::Transaction>> ElementsEnv<T> {
         annex: Option<Vec<u8>>,
         genesis_hash: elements::BlockHash,
     ) -> Self {
-        let c_tx_env = ElementsTxEnvView::new(
-            tx.borrow(),
-            &utxos,
-            ix,
-            Tap::new(script_cmr, &control_block.serialize()),
-            genesis_hash.to_byte_array(),
-        );
-        ElementsEnv {
+        let tap = Tap::new(script_cmr, &control_block.serialize());
+        let c_tx_env =
+            ElementsTxEnvView::new(tx.borrow(), &utxos, ix, tap, genesis_hash.to_byte_array());
+        Self {
             c_tx_env,
             tx,
             ix,
@@ -100,19 +94,19 @@ impl<T: Borrow<elements::Transaction>> ElementsEnv<T> {
 
 #[cfg(any(test, feature = "test-utils"))]
 impl ElementsEnv<elements::Transaction> {
-    /// Return a dummy Elements environment
+    /// Return a single-input Elements environment for tests.
     pub fn dummy() -> Self {
         Self::dummy_with(elements::LockTime::ZERO, elements::Sequence::MAX)
     }
 
-    /// Return a dummy Elements environment with given locktime
+    /// Set the locktime and input sequence of the test transaction.
     pub fn dummy_with(lock_time: elements::LockTime, sequence: elements::Sequence) -> Self {
         let ctrl_blk: [u8; 33] = [
             0xc0, 0xeb, 0x04, 0xb6, 0x8e, 0x9a, 0x26, 0xd1, 0x16, 0x04, 0x6c, 0x76, 0xe8, 0xff,
             0x47, 0x33, 0x2f, 0xb7, 0x1d, 0xda, 0x90, 0xff, 0x4b, 0xef, 0x53, 0x70, 0xf2, 0x52,
             0x26, 0xd3, 0xbc, 0x09, 0xfc,
         ];
-        ElementsEnv::new(
+        Self::new(
             elements::Transaction {
                 version: 2,
                 lock_time,
@@ -136,21 +130,20 @@ impl ElementsEnv<elements::Transaction> {
     }
 }
 
-/// Immutable data backing the network jets. Scratch caches borrow this
-/// storage for a single evaluation and never outlive it.
+/// Immutable transaction data borrowed by the jet cache for one evaluation.
 pub struct ElementsTxEnvView {
     tap: Tap,
     ix: Option<u32>,
     header: HeaderView,
     inputs: Vec<ElementsInputView>,
     outputs: Vec<ElementsOutputView>,
-    // Offsets in outputs index only this vector. Neither is exposed separately.
+    // Each output stores offsets into this vector.
     null_data: Vec<Datum>,
     genesis: [u8; 32],
 }
 
-fn conf(v: &impl elements::encode::Encodable) -> Confidential {
-    match elements::encode::serialize(v).as_slice() {
+fn confidential_field(value: &impl elements::encode::Encodable) -> Confidential {
+    match elements::encode::serialize(value).as_slice() {
         [0] => Confidential::None,
         [1, r @ ..] => Confidential::Explicit(r.try_into().expect("explicit hash")),
         [t, r @ ..] => Confidential::Blinded(t & 1 != 0, r.try_into().expect("compressed point")),
@@ -158,8 +151,8 @@ fn conf(v: &impl elements::encode::Encodable) -> Confidential {
     }
 }
 
-fn amount(v: confidential::Value) -> Amount {
-    match v {
+fn amount(value: confidential::Value) -> Amount {
+    match value {
         confidential::Value::Null => Amount::None,
         confidential::Value::Explicit(n) => Amount::Explicit(n),
         confidential::Value::Confidential(c) => {
@@ -169,8 +162,8 @@ fn amount(v: confidential::Value) -> Amount {
     }
 }
 
-// Count pushes without hashing their payloads. A malformed suffix invalidates
-// the whole script, so the output consumes no slots in that case.
+// Count pushes without hashing their payloads.
+// A malformed suffix invalidates the whole script, so the output consumes no slots.
 fn datum_count(script: &[u8]) -> Option<usize> {
     let mut rest = script.strip_prefix(&[0x6a])?;
     let mut count = 0;
@@ -204,37 +197,38 @@ fn datum_storage_counts_instructions() {
     assert_eq!(datum_count(&script), None);
 }
 
-fn input_view(i: &elements::TxIn, u: &ElementsUtxo) -> ElementsInputView {
-    let (w, a) = (&i.witness, &i.asset_issuance);
-    let stack = &w.script_witness;
+fn input_view(input: &elements::TxIn, utxo: &ElementsUtxo) -> ElementsInputView {
+    let witness = &input.witness;
+    let issuance = &input.asset_issuance;
+    let stack = &witness.script_witness;
     let payload = stack
         .last()
         .filter(|_| stack.len() >= 2)
-        .and_then(|v| v.strip_prefix(&[0x50]));
+        .and_then(|annex| annex.strip_prefix(&[0x50]));
+    let prevout = input.previous_output;
     let base = base_input(
-        i.previous_output.txid.to_byte_array(),
-        i.previous_output.vout,
-        i.sequence.to_consensus_u32(),
-        i.script_sig.as_bytes(),
-        u.script_pubkey.as_bytes(),
+        prevout.txid.to_byte_array(),
+        prevout.vout,
+        input.sequence.to_consensus_u32(),
+        input.script_sig.as_bytes(),
+        utxo.script_pubkey.as_bytes(),
         payload,
     );
-    let pegin = i.pegin_data();
+    let pegin = input
+        .pegin_data()
+        .map(|p| p.genesis_hash.to_raw_hash().to_byte_array());
     prepare_input(
         base,
-        OptHash {
-            present: pegin.is_some(),
-            digest: pegin.map_or([0; 32], |p| p.genesis_hash.to_raw_hash().to_byte_array()),
-        },
-        conf(&u.asset),
-        amount(u.value),
+        optional_hash(pegin),
+        confidential_field(&utxo.asset),
+        amount(utxo.value),
         &RawIssuance {
-            blinding_nonce: *a.asset_blinding_nonce.as_byte_array(),
-            asset_entropy: *a.asset_entropy.as_byte_array(),
-            amount: amount(a.amount),
-            inflation_keys: amount(a.inflation_keys),
-            amount_range_proof: &w.amount_rangeproof.to_vec(),
-            inflation_keys_range_proof: &w.inflation_keys_rangeproof.to_vec(),
+            blinding_nonce: *issuance.asset_blinding_nonce.as_byte_array(),
+            asset_entropy: *issuance.asset_entropy.as_byte_array(),
+            amount: amount(issuance.amount),
+            inflation_keys: amount(issuance.inflation_keys),
+            amount_range_proof: &witness.amount_rangeproof.to_vec(),
+            inflation_keys_range_proof: &witness.inflation_keys_rangeproof.to_vec(),
         },
     )
 }
@@ -257,27 +251,26 @@ impl ElementsTxEnvView {
             .input
             .iter()
             .zip(utxos)
-            .map(|(i, u)| input_view(i, u))
+            .map(|(input, utxo)| input_view(input, utxo))
             .collect();
-        let mut null_data = vec![
-            EMPTY_DATUM;
-            tx.output
-                .iter()
-                .filter_map(|o| datum_count(o.script_pubkey.as_bytes()))
-                .sum()
-        ];
+        let slots = tx
+            .output
+            .iter()
+            .filter_map(|output| datum_count(output.script_pubkey.as_bytes()))
+            .sum();
+        let mut null_data = vec![EMPTY_DATUM; slots];
         let mut used = 0;
         let outputs = tx
             .output
             .iter()
-            .map(|o| {
+            .map(|output| {
                 prepare_output(
-                    conf(&o.asset),
-                    amount(o.value),
-                    conf(&o.nonce),
-                    o.script_pubkey.as_bytes(),
-                    &o.witness.rangeproof.to_vec(),
-                    &o.witness.surjection_proof.to_vec(),
+                    confidential_field(&output.asset),
+                    amount(output.value),
+                    confidential_field(&output.nonce),
+                    output.script_pubkey.as_bytes(),
+                    &output.witness.rangeproof.to_vec(),
+                    &output.witness.surjection_proof.to_vec(),
                     &mut null_data,
                     &mut used,
                 )
@@ -286,13 +279,13 @@ impl ElementsTxEnvView {
             .collect();
         debug_assert_eq!(used, null_data.len());
         Self {
+            tap,
+            ix,
             header,
             inputs,
             outputs,
             null_data,
             genesis,
-            tap,
-            ix,
         }
     }
 
@@ -312,7 +305,7 @@ impl ElementsTxEnvView {
         Ok(f(Run::Elements(&run)))
     }
 
-    /// Returns the issuance digest, or all zeroes for an invalid environment.
+    /// Return the issuance digest or all zeroes for an invalid environment.
     pub fn issuances_hash(&self) -> hashes::sha256::Hash {
         self.digest(Elements::IssuancesHash)
     }

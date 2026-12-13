@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! # Simplicity jets
+//! Simplicity jets, their wire encodings and their execution environments.
 
 #[cfg(feature = "bitcoin")]
 #[macro_use]
@@ -15,7 +15,7 @@ pub mod type_name;
 pub mod core {
     use super::{JetEnvironment, JetFailed, Run, init::core::Core};
 
-    /// Type alias for the Core jet environment.
+    /// The Core jets require no transaction data.
     #[derive(Default, Debug)]
     pub struct CoreEnv {
         _inner: (),
@@ -38,9 +38,9 @@ pub mod core {
     }
 }
 
-pub use self::core::CoreEnv;
 #[cfg(feature = "bitcoin")]
-pub use crate::jet::bitcoin::{BitcoinEnv, BitcoinTxEnvView};
+pub use self::bitcoin::{BitcoinEnv, BitcoinTxEnvView};
+pub use self::core::CoreEnv;
 #[cfg(feature = "elements")]
 pub use elements::{ElementsTxEnv, ElementsTxEnvView};
 
@@ -50,18 +50,16 @@ pub use init::core::Core;
 #[cfg(feature = "elements")]
 pub use init::elements::Elements;
 
+use self::type_name::TypeName;
 use crate::analysis::Cost;
-use crate::decode;
-use crate::jet::type_name::TypeName;
-use crate::merkle::cmr::Cmr;
-use crate::{BitIter, BitWriter};
+use crate::{BitIter, BitWriter, Cmr, decode};
 use simplicity_core::codec::{self, Profile};
 use std::any::{Any, TypeId};
 use std::cmp::Ordering;
 use std::hash::{Hash, Hasher};
 use std::io::Write;
 
-/// Generic error that a jet failed during its execution.
+/// A jet failed during execution.
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
 pub struct JetFailed;
 
@@ -73,7 +71,7 @@ impl std::fmt::Display for JetFailed {
 
 impl std::error::Error for JetFailed {}
 
-/// A prepared context is borrowed for the duration of a whole evaluation.
+/// The prepared jet context for one evaluation.
 pub(crate) enum Run<'a> {
     Core(&'a CoreEnv),
     #[cfg(feature = "bitcoin")]
@@ -137,19 +135,19 @@ pub(crate) fn identify(jet: &dyn Jet) -> Result<(Profile, u32), JetFailed> {
 }
 
 pub(crate) fn by_id<J: Jet>(id: u32) -> Result<Box<dyn Jet>, decode::Error> {
-    match profile::<J>() {
+    Ok(match profile::<J>() {
         #[cfg(feature = "bitcoin")]
-        Profile::Bitcoin => Ok(Box::new(Bitcoin::by_id(id)?)),
+        Profile::Bitcoin => Box::new(Bitcoin::by_id(id)?),
         #[cfg(feature = "elements")]
-        Profile::Elements => Ok(Box::new(Elements::by_id(id)?)),
-        _ => Ok(Box::new(Core::by_id(id)?)),
-    }
+        Profile::Elements => Box::new(Elements::by_id(id)?),
+        _ => Box::new(Core::by_id(id)?),
+    })
 }
 
-fn encode_code(p: Profile, id: u32, w: &mut BitWriter<&mut dyn Write>) -> std::io::Result<usize> {
+fn encode_code<J: Jet>(id: u32, w: &mut BitWriter<&mut dyn Write>) -> std::io::Result<usize> {
     let mut bytes = [0; 8];
     let mut cursor = codec::BitWriter::new(0);
-    match p {
+    match profile::<J>() {
         Profile::Core(z) => codec::encode_core_jet_code(&mut cursor, &mut bytes, z, id),
         Profile::Bitcoin => codec::encode_bitcoin_jet_code(&mut cursor, &mut bytes, id),
         Profile::Elements => codec::encode_elements_jet_code(&mut cursor, &mut bytes, id),
@@ -161,11 +159,8 @@ fn encode_code(p: Profile, id: u32, w: &mut BitWriter<&mut dyn Write>) -> std::i
     )
 }
 
-fn read_code<I: Iterator<Item = u8>>(
-    p: Profile,
-    bits: &mut BitIter<I>,
-) -> Result<u32, decode::Error> {
-    bits.read_code(|r, b| match p {
+fn read_code<J: Jet>(bits: &mut BitIter<impl Iterator<Item = u8>>) -> Result<u32, decode::Error> {
+    bits.read_code(|r, b| match profile::<J>() {
         Profile::Core(z) => codec::decode_core_jet_code(r, b, z),
         Profile::Bitcoin => codec::decode_bitcoin_jet_code(r, b),
         Profile::Elements => codec::decode_elements_jet_code(r, b),
@@ -218,9 +213,10 @@ impl<T: Jet + Clone + Ord + Hash> DynJet for T {
         other.as_any().downcast_ref::<Self>() == Some(self)
     }
     fn dyn_cmp(&self, other: &dyn Jet) -> Ordering {
-        match other.as_any().downcast_ref::<Self>() {
+        let other = other.as_any();
+        match other.downcast_ref::<Self>() {
             Some(other) => self.cmp(other),
-            None => TypeId::of::<Self>().cmp(&other.as_any().type_id()),
+            None => TypeId::of::<Self>().cmp(&other.type_id()),
         }
     }
     fn dyn_hash(&self, mut state: &mut dyn Hasher) {
@@ -245,31 +241,20 @@ impl_ord_by!(
 fn core_jet_execution() {
     use crate::{
         BitMachine, Value,
-        jet::{Core, CoreEnv},
         node::{ConstructNode, CoreConstructible as _},
         types,
         value::Word,
     };
     type N<'b> = std::sync::Arc<ConstructNode<'b>>;
     types::Context::with_context(|ctx| {
-        let add = N::comp(
-            &N::pair(
-                &N::const_word(&ctx, Word::u32(2)),
-                &N::const_word(&ctx, Word::u32(16)),
-            )
-            .unwrap(),
-            &N::jet(&ctx, &Core::Add32),
-        )
-        .unwrap();
+        let two = N::const_word(&ctx, Word::u32(2));
+        let inputs = N::pair(&two, &N::const_word(&ctx, Word::u32(16))).unwrap();
+        let add = N::comp(&inputs, &N::jet(&ctx, &Core::Add32)).unwrap();
         assert_eq!(
             BitMachine::test_exec(add, &CoreEnv::new()).unwrap(),
             Value::product(Value::u1(0), Value::u32(18))
         );
-        let pair = N::pair(
-            &N::const_word(&ctx, Word::u32(2)),
-            &N::const_word(&ctx, Word::u16(16)),
-        )
-        .unwrap();
+        let pair = N::pair(&two, &N::const_word(&ctx, Word::u16(16))).unwrap();
         assert_eq!(
             BitMachine::test_exec(pair, &CoreEnv::new()).unwrap(),
             Value::product(Value::u32(2), Value::u16(16))

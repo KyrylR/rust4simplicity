@@ -13,9 +13,9 @@ use crate::bit_machine::ExecutionError;
 use crate::jet::{Bitcoin, BitcoinEnv};
 use crate::node::{ConstructNode, CoreConstructible as _};
 use crate::types::{self, Final};
-use crate::{BitIter, BitMachine, Cmr, RedeemNode, Value};
+use crate::{BitIter, BitMachine, Cmr, Cost, RedeemNode, SpendError, Value};
 
-type Env = BitcoinEnv<Transaction>;
+type Env<'a> = BitcoinEnv<&'a Transaction>;
 
 fn bytes32(start: u8) -> [u8; 32] {
     core::array::from_fn(|i| start + i as u8)
@@ -40,7 +40,7 @@ impl Fixture {
             value: Amount::from_sat(sat),
             script_pubkey: ScriptBuf::from(spk.to_vec()),
         };
-        Fixture {
+        Self {
             tx: Transaction {
                 version: Version(4),
                 lock_time: LockTime::from_consensus(700_000),
@@ -71,9 +71,9 @@ impl Fixture {
         }
     }
 
-    fn env(&self) -> Env {
+    fn env(&self) -> Env<'_> {
         BitcoinEnv::new(
-            self.tx.clone(),
+            &self.tx,
             &self.utxos,
             self.ix,
             self.cmr,
@@ -84,12 +84,9 @@ impl Fixture {
 
 fn run_jet(jet: Bitcoin, input: &Value, env: &Env) -> Result<Value, ExecutionError> {
     types::Context::with_context(|ctx| {
-        let prog = Arc::<ConstructNode>::comp(
-            &Arc::<ConstructNode>::scribe(&ctx, input),
-            &Arc::<ConstructNode>::jet(&ctx, &jet),
-        )
-        .unwrap();
-        BitMachine::test_exec(prog, env)
+        let input = Arc::<ConstructNode>::scribe(&ctx, input);
+        let jet = Arc::<ConstructNode>::jet(&ctx, &jet);
+        BitMachine::test_exec(Arc::comp(&input, &jet).unwrap(), env)
     })
 }
 
@@ -127,9 +124,11 @@ fn bitcoin_environment_and_hashes() {
         (Bitcoin::InputValue, [30_000, 10_000, 20_000].as_slice()),
         (Bitcoin::OutputValue, [25_000, 34_000].as_slice()),
     ] {
-        let mut exps: Vec<_> = sats.iter().map(|&s| Value::some(Value::u64(s))).collect();
-        exps.push(Value::none(Final::u64()));
-        for (i, exp) in exps.into_iter().enumerate() {
+        let expected = sats
+            .iter()
+            .map(|&sats| Value::some(Value::u64(sats)))
+            .chain([Value::none(Final::u64())]);
+        for (i, exp) in expected.enumerate() {
             assert_eq!(
                 run_jet(jet, &Value::u32(i as u32), &env).unwrap(),
                 exp,
@@ -140,7 +139,7 @@ fn bitcoin_environment_and_hashes() {
 }
 
 #[test]
-fn check_locks_and_annex() {
+fn check_locks() {
     for (lt, all_final, h, t) in [
         (5, false, 5, 0),
         (5, true, 0, 0),
@@ -151,9 +150,9 @@ fn check_locks_and_annex() {
         let mut f = Fixture::new();
         f.tx.lock_time = LockTime::from_consensus(lt);
         if all_final {
-            f.tx.input
-                .iter_mut()
-                .for_each(|i| i.sequence = Sequence::MAX);
+            for input in &mut f.tx.input {
+                input.sequence = Sequence::MAX;
+            }
         }
         let env = f.env();
         assert_eq!(
@@ -165,8 +164,11 @@ fn check_locks_and_annex() {
             assert!(ok(0) && ok(lim) && !ok(lim + 1), "{jet:?} {lt} {all_final}");
         }
     }
+}
 
-    let ah = |a: Option<&[u8]>| match a {
+#[test]
+fn annex_hashes() {
+    let annex_hash = |payload: Option<&[u8]>| match payload {
         Some(b) => Value::some(Value::u256(sha256::Hash::hash(b).to_byte_array())),
         None => Value::none(Final::u256()),
     };
@@ -186,7 +188,7 @@ fn check_locks_and_annex() {
         let env = f.env();
         assert_eq!(
             run_jet(Bitcoin::CurrentAnnexHash, &Value::unit(), &env).unwrap(),
-            ah(annex)
+            annex_hash(annex)
         );
         for (i, a) in [Some([0xcc].as_slice()), annex, None]
             .into_iter()
@@ -194,14 +196,14 @@ fn check_locks_and_annex() {
         {
             assert_eq!(
                 run_jet(Bitcoin::InputAnnexHash, &Value::u32(i as u32), &env).unwrap(),
-                Value::some(ah(a))
+                Value::some(annex_hash(a))
             );
         }
     }
 }
 
 #[test]
-fn bitcoin_spend_callbacks_and_fail_closed() {
+fn bitcoin_spend_callbacks() {
     let mut fixture = Fixture::new();
     let dec = |w: u8| {
         RedeemNode::decode::<_, _, Bitcoin>(
@@ -211,10 +213,10 @@ fn bitcoin_spend_callbacks_and_fail_closed() {
         .unwrap()
     };
     let (p, bad) = (dec(0x80), dec(0));
-    assert_eq!(p.bounds().cost, crate::Cost::from_milliweight(346));
+    assert_eq!(p.bounds().cost, Cost::from_milliweight(346));
     assert!(matches!(
         fixture.env().verify_spend(&p, 0, 1),
-        Err(crate::SpendError::ScriptCmrMismatch)
+        Err(SpendError::ScriptCmrMismatch)
     ));
     fixture.cmr = p.cmr();
     let env = fixture.env();
@@ -222,13 +224,16 @@ fn bitcoin_spend_callbacks_and_fail_closed() {
     env.verify_spend(&p, 0, 1).unwrap();
     assert!(matches!(
         env.verify_spend(&p, 0, 0),
-        Err(crate::SpendError::ExecBudget)
+        Err(SpendError::ExecBudget)
     ));
     assert!(matches!(
         env.verify_spend(&bad, 0, 1),
-        Err(crate::SpendError::Execution(ExecutionError::JetFailed(_)))
+        Err(SpendError::Execution(ExecutionError::JetFailed(_)))
     ));
+}
 
+#[test]
+fn invalid_inputs_fail_closed() {
     let unit = types::Context::with_context(|ctx| {
         Arc::<ConstructNode>::unit(&ctx)
             .finalize_unpruned()
@@ -244,21 +249,24 @@ fn bitcoin_spend_callbacks_and_fail_closed() {
         assert_eq!(env.c_tx_env().tx_hash().to_byte_array(), [0; 32]);
         assert!(matches!(
             env.verify_spend(&unit, 0, 1),
-            Err(crate::SpendError::InvalidEnvironment)
+            Err(SpendError::InvalidEnvironment)
         ));
         assert!(matches!(
             BitMachine::for_program(&unit).unwrap().exec(&unit, &env),
             Err(ExecutionError::JetFailed(_))
         ));
     }
+}
 
-    let env = Fixture::new().env();
+#[test]
+fn bitcoin_jet_parity() {
+    let fixture = Fixture::new();
+    let env = fixture.env();
     crate::bit_machine::parity::compare_catalog(&env, &Bitcoin::ALL);
     crate::bit_machine::parity::recycled_padding(&env, Bitcoin::ParseSequence);
 }
 
-/// SHA256 over sorted (name, raw CMR, decimal milliweight) records from
-/// bitcoin/primitiveJetNode.inc at the pinned reference revision.
+/// Hash the sorted name, raw CMR and decimal milliweight records from the pinned `bitcoin/primitiveJetNode.inc`.
 #[test]
 fn generated_tables_match_primitive_jet_node_inc() {
     use crate::jet::Jet;

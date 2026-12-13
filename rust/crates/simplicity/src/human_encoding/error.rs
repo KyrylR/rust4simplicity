@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! Parsing Errors
+//! Diagnostics for human-readable Simplicity programs.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -10,7 +10,7 @@ use crate::types;
 
 use super::Position;
 
-/// A set of errors found in a human-readable encoding of a Simplicity program.
+/// Diagnostics grouped by source position.
 #[derive(Clone, Debug, Default)]
 pub struct ErrorSet {
     context: Option<Arc<str>>,
@@ -18,42 +18,50 @@ pub struct ErrorSet {
 }
 
 impl ErrorSet {
-    /// Constructs a new empty error set.
+    /// Create an empty set.
     pub fn new() -> Self {
         Self::default()
     }
-    /// Returns the first error in the set, if non-empty, along with its position.
+
+    /// Return the first error and its position, if known.
     pub fn first_error(&self) -> Option<(Option<Position>, &Error)> {
-        self.errors.iter().next().map(|(a, b)| (*a, &b[0]))
+        let (&position, errors) = self.errors.first_key_value()?;
+        Some((position, errors.first()?))
     }
-    /// Return an iterator over the errors in the error set.
+
+    /// Iterate over errors in position order, starting with unlocated errors.
     pub fn iter(&self) -> impl Iterator<Item = &Error> {
         self.errors.values().flatten()
     }
-    /// Constructs a new error set with a single error in it.
+
+    /// Create a set containing one error at the given position.
     pub fn single<P: Into<Position>, E: Into<Error>>(position: P, err: E) -> Self {
         let mut set = Self::new();
         set.add(position, err);
         set
     }
-    /// Constructs a new error set with a single error in it.
+
+    /// Create a set containing one error without a source position.
     pub fn single_no_position<E: Into<Error>>(err: E) -> Self {
         let mut set = Self::new();
         set.add_no_position(err);
         set
     }
-    /// Adds an error to the error set.
+
+    /// Record an error at the given position.
     pub fn add<P: Into<Position>, E: Into<Error>>(&mut self, position: P, err: E) {
         self.errors
             .entry(Some(position.into()))
             .or_default()
             .push(err.into());
     }
-    /// Adds an error to the error set.
+
+    /// Record an error without a source position.
     pub fn add_no_position<E: Into<Error>>(&mut self, err: E) {
         self.errors.entry(None).or_default().push(err.into());
     }
-    /// Merges another set of errors into the current set.
+
+    /// Merge diagnostics from the same source.
     pub fn merge(&mut self, other: &Self) {
         match (&self.context, &other.context) {
             (None, Some(b)) => self.context = Some(Arc::clone(b)),
@@ -63,13 +71,11 @@ impl ErrorSet {
             _ => {}
         }
         for (pos, errs) in &other.errors {
-            self.errors
-                .entry(*pos)
-                .or_default()
-                .extend(errs.iter().cloned());
+            self.errors.entry(*pos).or_default().extend_from_slice(errs);
         }
     }
-    /// Attaches the input code to the error set, so that error messages can include line numbers.
+
+    /// Attach the input so diagnostics can show the source line and column.
     pub fn add_context(&mut self, s: Arc<str>) {
         assert!(
             self.context.is_none(),
@@ -77,19 +83,23 @@ impl ErrorSet {
         );
         self.context = Some(s);
     }
+
     /// Returns whether the set is empty.
     pub fn is_empty(&self) -> bool {
         self.errors.is_empty()
     }
-    /// Returns the number of error positions currently in the set.
+
+    /// Count distinct positions, grouping all unlocated errors together.
     pub fn len(&self) -> usize {
         self.errors.len()
     }
+
     /// Converts the error set into a result.
     pub fn into_result<T>(self, ok: T) -> Result<T, Self> {
         self.into_result_with(|| ok)
     }
-    /// Converts the error set into a result using `okfn`.
+
+    /// Compute the success value only if there are no errors.
     pub fn into_result_with<T, F: FnOnce() -> T>(self, okfn: F) -> Result<T, Self> {
         if self.is_empty() {
             Ok(okfn())
@@ -110,16 +120,17 @@ impl error::Error for ErrorSet {
 
 impl fmt::Display for ErrorSet {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        let lines: Vec<_> = self
+        let lines = self
             .context
             .as_deref()
-            .into_iter()
-            .flat_map(|s| s.split('\n'))
-            .collect();
+            .map(|src| src.split('\n').collect::<Vec<_>>());
         for (pos, errs) in &self.errors {
             for err in errs {
-                match (pos, self.context.as_deref()) {
-                    (Some(p), Some(_)) if p.line != 0 => {
+                match (pos, &lines) {
+                    (None, _) => writeln!(f, "Error: {err}")?,
+                    (Some(p), _) if p.line == 0 => writeln!(f, "end of input: {err}")?,
+                    (Some(p), None) => writeln!(f, "{:4}:{:2}: {err}\n", p.line, p.column)?,
+                    (Some(p), Some(lines)) => {
                         let line = lines.get(p.line - 1).copied().unwrap_or_default();
                         writeln!(
                             f,
@@ -129,9 +140,6 @@ impl fmt::Display for ErrorSet {
                             w = p.column
                         )?;
                     }
-                    (Some(p), _) if p.line == 0 => writeln!(f, "end of input: {err}")?,
-                    (Some(p), _) => writeln!(f, "{:4}:{:2}: {err}\n", p.line, p.column)?,
-                    (None, _) => writeln!(f, "Error: {err}")?,
                 }
             }
         }
@@ -142,15 +150,15 @@ impl fmt::Display for ErrorSet {
 /// An individual error in the human-readable encoding.
 #[derive(Clone, Debug)]
 pub enum Error {
-    /// A number of the form 2^y was used as a type but y was not an allowed value
+    /// The exponent in a `2^n` type is invalid.
     Bad2ExpNumber(u32),
-    /// A constant word had a length which was not an allowable power of 2
+    /// A constant word has an invalid bit length.
     BadWordLength { bit_length: usize },
-    /// A "fail" node was provided with less than 128 bits of entropy
+    /// A `fail` node has fewer than 128 bits of entropy.
     EntropyInsufficient { bit_length: usize },
-    /// A "fail" node was provided with more than 512 bits of entropy
+    /// A `fail` node has more than 512 bits of entropy.
     EntropyTooMuch { bit_length: usize },
-    /// Unfilled holes prevented constructing a `CommitNode`.
+    /// A hole remains outside a disconnect at commitment time.
     HoleAtCommitTime {
         name: Arc<str>,
         arrow_source: Arc<types::Incomplete>,
@@ -158,27 +166,27 @@ pub enum Error {
     },
     /// A disconnect node had a non-hole child at commit time.
     HoleFilledAtCommitTime,
-    /// An expression name was not allowed to be used as a name.
+    /// The expression name is reserved.
     NameIllegal(Arc<str>),
-    /// An expression was given a type, but no actual expression was provided.
+    /// A type declaration has no matching expression.
     NameIncomplete(Arc<str>),
-    /// An expression was referenced but did not refer to anything.
+    /// A referenced expression is missing.
     NameMissing(Arc<str>),
-    /// An expression name was used for multiple expressions.
+    /// Several expressions share the same name.
     NameRepeated(Arc<str>),
-    /// Program did not have a `main` expression
+    /// The program has no `main` expression.
     NoMain,
     /// Parsing failed.
     ParseFailed(Option<String>),
-    /// Lexing failed
+    /// Lexing failed.
     LexFailed(String),
-    /// A number was parsed in some context but was out of range.
+    /// A number is out of range.
     NumberOutOfRange(String),
-    /// Simplicity type-checking error
+    /// Type checking failed.
     TypeCheck(types::Error),
-    /// Expression referred to an undefined symbol
+    /// An expression refers to an undefined symbol.
     Undefined(String),
-    /// A given jet is not a known jet
+    /// The jet name is unknown.
     UnknownJet(String),
     /// A witness or disconnect node was accessible from multiple paths.
     WitnessDisconnectRepeated { name: Arc<str>, count: usize },

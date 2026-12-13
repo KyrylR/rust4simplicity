@@ -1,26 +1,24 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! Serialization of Policy as Simplicity
+//! Compile spending conditions into typed Simplicity fragments.
 
 use crate::jet::Elements as E;
 use crate::node::{CoreConstructible, WitnessConstructible};
 use crate::value::Word;
 use crate::{FailEntropy, ToXOnlyPubkey, types};
 
-fn comp<'b, N: CoreConstructible<'b>>(l: &N, r: &N) -> N {
-    N::comp(l, r).expect("consistent types")
+fn comp<'b, N: CoreConstructible<'b>>(left: &N, right: &N) -> N {
+    N::comp(left, right).expect("consistent types")
 }
 
-fn pair<'b, N: CoreConstructible<'b>>(l: &N, r: &N) -> N {
-    N::pair(l, r).expect("consistent types")
+fn pair<'b, N: CoreConstructible<'b>>(left: &N, right: &N) -> N {
+    N::pair(left, right).expect("consistent types")
 }
 
 fn verify_eq<'b, N: CoreConstructible<'b>>(a: &N, b: &N, eq: E) -> N {
     let ctx = a.inference_context();
-    comp(
-        &comp(&pair(a, b), &N::jet(ctx, &eq)),
-        &N::jet(ctx, &E::Verify),
-    )
+    let equal = comp(&pair(a, b), &N::jet(ctx, &eq));
+    comp(&equal, &N::jet(ctx, &E::Verify))
 }
 
 pub fn key<'b, Pk: ToXOnlyPubkey, N, W>(ctx: &types::Context<'b>, key: &Pk, witness: W) -> N
@@ -63,10 +61,8 @@ where
     use bitcoin_miniscript::bitcoin::hashes::Hash as _;
     let expected = N::const_word(ctx, Word::u256(Pk::to_sha256(hash).to_byte_array()));
     let init = pair(&N::jet(ctx, &E::Sha256Ctx8Init), &N::witness(ctx, witness));
-    let computed = comp(
-        &comp(&init, &N::jet(ctx, &E::Sha256Ctx8Add32)),
-        &N::jet(ctx, &E::Sha256Ctx8Finalize),
-    );
+    let updated = comp(&init, &N::jet(ctx, &E::Sha256Ctx8Add32));
+    let computed = comp(&updated, &N::jet(ctx, &E::Sha256Ctx8Finalize));
     verify_eq(&expected, &computed, E::Eq256)
 }
 
@@ -80,21 +76,18 @@ where
         right.inference_context(),
         "cannot compose policy fragments with different type inference contexts"
     );
-    let sel = pair(&N::witness(ctx, witness_bit), &N::unit(ctx));
-    comp(
-        &sel,
-        &N::case(&N::drop_(left), &N::drop_(right)).expect("consistent types"),
-    )
+    let selector = pair(&N::witness(ctx, witness_bit), &N::unit(ctx));
+    let branches = N::case(&N::drop_(left), &N::drop_(right)).expect("consistent types");
+    comp(&selector, &branches)
 }
 
-/// Check that `1 <= n <= u32::MAX` and `k <= n` so the generated `add_32` sum
-/// cannot overflow `u32`.
+/// Restrict the branch count so the `add_32` sum fits in a word.
 pub(super) fn threshold_k(k: usize, n: usize) -> Option<u32> {
-    let (k, n) = (u32::try_from(k).ok()?, u32::try_from(n).ok()?);
-    (n != 0 && k <= n).then_some(k)
+    let n = u32::try_from(n).ok()?;
+    u32::try_from(k).ok().filter(|&k| n != 0 && k <= n)
 }
 
-pub fn threshold<'b, N, W: Clone>(k: u32, subs: &[N], witness_bits: &[W]) -> N
+pub fn threshold<'b, N, W>(k: u32, subs: &[N], witness_bits: impl IntoIterator<Item = W>) -> N
 where
     N: CoreConstructible<'b> + WitnessConstructible<'b, W>,
 {
@@ -104,7 +97,7 @@ where
         .map(|(sub, wit)| {
             let ctx = sub.inference_context();
             let one = comp(sub, &N::const_word(ctx, Word::u32(1)));
-            or(&N::const_word(ctx, Word::u32(0)), &one, wit.clone())
+            or(&N::const_word(ctx, Word::u32(0)), &one, wit)
         })
         .reduce(|acc, s| {
             let ctx = acc.inference_context();
@@ -113,30 +106,22 @@ where
                 s.inference_context(),
                 "cannot compose policy fragments with different type inference contexts"
             );
-            comp(
-                &comp(&pair(&acc, &s), &N::jet(ctx, &E::Add32)),
-                &N::drop_(&N::iden(ctx)),
-            )
+            let sum = comp(&pair(&acc, &s), &N::jet(ctx, &E::Add32));
+            comp(&sum, &N::drop_(&N::iden(ctx)))
         })
         .expect("cannot have empty threshold");
-    verify_eq(
-        &N::const_word(sum.inference_context(), Word::u32(k)),
-        &sum,
-        E::Eq32,
-    )
+    let required = N::const_word(sum.inference_context(), Word::u32(k));
+    verify_eq(&required, &sum, E::Eq32)
 }
 
 #[cfg(test)]
 mod tests {
     use crate::jet::elements::ElementsEnv;
     use crate::node::SimpleFinalizer;
-    use crate::policy::Policy;
+    use crate::policy::test_utils::{P, and, or};
     use crate::{BitMachine, CommitNode, FailEntropy, Value};
     use bitcoin_miniscript::bitcoin::hashes::{Hash, sha256};
-    use elements::{bitcoin::key::XOnlyPublicKey, locktime::Height, secp256k1_zkp};
-    use std::sync::Arc;
-
-    type P = Policy<XOnlyPublicKey>;
+    use elements::{locktime::Height, secp256k1_zkp};
 
     fn ok(c: &CommitNode, wit: Vec<Value>, env: &ElementsEnv<elements::Transaction>) -> bool {
         let fin = c
@@ -186,14 +171,6 @@ mod tests {
         let (p0, p1, p2, z) = ([1; 32], [2; 32], [3; 32], [0; 32]);
         let [h0, h1, h2] = [p0, p1, p2].map(|p| sha256::Hash::hash(&p));
         let (u, b) = (Value::u256, Value::u1);
-        let and = |l, r| P::And {
-            left: Arc::new(l),
-            right: Arc::new(r),
-        };
-        let or = |l, r| P::Or {
-            left: Arc::new(l),
-            right: Arc::new(r),
-        };
 
         for (pol, cases) in [
             (

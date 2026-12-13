@@ -8,48 +8,43 @@ use crate::{Cmr, Policy, Value, types};
 
 use elements::bitcoin;
 use elements::locktime::Height;
+use std::borrow::Borrow;
 use std::sync::Arc;
 
-/// Type alias for 32-byte preimage.
+/// A 32-byte SHA-256 preimage.
 pub type Preimage32 = [u8; 32];
 
-/// Lookup table for signatures, hash preimages, etc.
+/// Provide witnesses and check timelocks for a spending policy.
 ///
-/// Every method has a default implementation that simply returns `None`
-/// on every query. Users are expected to override the methods that they
-/// have data for.
+/// Implement the available lookups and checks along with [`Self::inference_context`].
+/// By default, lookups return `None` and timelock checks return `false`.
 pub trait Satisfier<'brand, Pk: ToXOnlyPubkey> {
-    /// Given the external Taproot public key, look up a Schnorr signature (for the sighash_all
-    /// sighash mode for the program's Tapbranch) with that key.
+    /// Look up a Schnorr signature for the program's `sighash_all` digest under this Taproot key.
     fn lookup_signature(&self, _: &Pk) -> Option<elements::SchnorrSig> {
         None
     }
 
-    /// Given a SHA256 hash, look up its preimage.
+    /// Look up the preimage of a SHA-256 hash.
     fn lookup_sha256(&self, _: &Pk::Sha256) -> Option<Preimage32> {
         None
     }
 
-    /// Assert that a relative lock time is satisfied.
+    /// Check whether the relative timelock is satisfied.
     fn check_older(&self, _: elements::Sequence) -> bool {
         false
     }
 
-    /// Assert that an absolute lock time is satisfied.
+    /// Check whether the absolute timelock is satisfied.
     fn check_after(&self, _: elements::LockTime) -> bool {
         false
     }
 
-    /// Returns a type inference context to be used when constructing programs.
-    ///
-    /// Required so [`Self::lookup_asm_program`] can return a [`ConstructNode`]
-    /// sharing the same type inference context.
+    /// Return the shared type inference context for the policy and any assembly programs.
     fn inference_context(&self) -> &types::Context<'brand>;
 
-    /// Given a CMR, look up a matching assembly program.
+    /// Look up an assembly program by CMR.
     ///
-    /// It is the **responsibility of the implementor** to ensure that the returned assembly
-    /// program has sufficient witness data to successfully run on the Bit Machine, or return `None`.
+    /// Return `None` unless the program has enough witness data to run successfully on the Bit Machine.
     fn lookup_asm_program(&self, _: Cmr) -> Option<Arc<ConstructNode<'brand>>> {
         None
     }
@@ -104,12 +99,49 @@ pub enum SatisfierError {
 
 type SatResult<'brand> = Hiding<'brand, Arc<ConstructNode<'brand>>>;
 
-fn ok_if(condition: bool, expr: SatResult) -> SatResult {
-    if condition { expr } else { expr.hide() }
+fn visible_if(satisfied: bool, branch: SatResult) -> SatResult {
+    if satisfied { branch } else { branch.hide() }
 }
 
 fn branch_cost(node: &ConstructNode) -> Result<Cost, crate::FinalizeError> {
     Ok(node.finalize_unpruned()?.bounds().cost)
+}
+
+fn prefer_right(left: &SatResult, right: &SatResult) -> bool {
+    match (left.as_node(), right.as_node()) {
+        (Some(left), Some(right)) => {
+            let left_cost = branch_cost(left).expect("serialization should be sound");
+            let right_cost = branch_cost(right).expect("serialization should be sound");
+            // Equal costs preserve policy order.
+            left_cost > right_cost
+        }
+        (None, Some(_)) => true,
+        (_, None) => false,
+    }
+}
+
+fn satisfy_threshold<'brand>(k: u32, branches: &[SatResult<'brand>]) -> SatResult<'brand> {
+    let mut ranked: Vec<_> = branches
+        .iter()
+        .enumerate()
+        .map(|(index, branch)| {
+            let cost = branch
+                .as_node()
+                .and_then(|node| branch_cost(node).ok())
+                .unwrap_or(Cost::CONSENSUS_MAX);
+            (cost, index)
+        })
+        .collect();
+    // Break ties by index, then emit the selector bits in the original branch order.
+    ranked.sort_unstable();
+    let selected = Some(Value::u1(1));
+    let mut bits = vec![Some(Value::u1(0)); branches.len()];
+    let mut satisfied = true;
+    for (_, index) in ranked.into_iter().take(k as usize) {
+        bits[index] = selected.clone();
+        satisfied &= branches[index].as_node().is_some();
+    }
+    visible_if(satisfied, serialize::threshold(k, branches, bits))
 }
 
 impl<Pk: ToXOnlyPubkey> Policy<Pk> {
@@ -119,79 +151,55 @@ impl<Pk: ToXOnlyPubkey> Policy<Pk> {
     ) -> SatResult<'brand> {
         let ctx = satisfier.inference_context();
         match self {
-            Policy::Unsatisfiable(entropy) => SatResult::fail(ctx, *entropy).hide(),
-            Policy::Trivial => SatResult::unit(ctx),
-            Policy::Key(key) => {
+            Self::Unsatisfiable(entropy) => SatResult::fail(ctx, *entropy).hide(),
+            Self::Trivial => SatResult::unit(ctx),
+            Self::Key(key) => {
                 let sig = satisfier
                     .lookup_signature(key)
                     .map(|s| Value::u512(s.sig.serialize()));
-                ok_if(sig.is_some(), serialize::key(ctx, key, sig))
+                visible_if(sig.is_some(), serialize::key(ctx, key, sig))
             }
-            Policy::After(n) => {
+            Self::After(n) => {
                 let satisfied = Height::from_consensus(*n)
                     .is_ok_and(|h| satisfier.check_after(elements::LockTime::Blocks(h)));
-                ok_if(satisfied, serialize::after(ctx, *n))
+                visible_if(satisfied, serialize::after(ctx, *n))
             }
-            Policy::Older(n) => ok_if(
+            Self::Older(n) => visible_if(
                 satisfier.check_older(elements::Sequence((*n).into())),
                 serialize::older(ctx, *n),
             ),
-            Policy::Sha256(hash) => {
+            Self::Sha256(hash) => {
                 let pre = satisfier.lookup_sha256(hash).map(Value::u256);
-                ok_if(pre.is_some(), serialize::sha256::<Pk, _, _>(ctx, hash, pre))
+                visible_if(pre.is_some(), serialize::sha256::<Pk, _, _>(ctx, hash, pre))
             }
-            Policy::And { left, right } => SatResult::comp(
+            Self::And { left, right } => SatResult::comp(
                 &left.satisfy_internal(satisfier),
                 &right.satisfy_internal(satisfier),
             )
             .expect("consistent types"),
-            Policy::Or { left, right } => {
-                let l = left.satisfy_internal(satisfier);
-                let r = right.satisfy_internal(satisfier);
-                let take_right = match (l.as_node(), r.as_node()) {
-                    (Some(l), Some(r)) => {
-                        let [left, right] =
-                            [l, r].map(|n| branch_cost(n).expect("serialization should be sound"));
-                        right < left
-                    }
-                    (None, Some(_)) => true,
-                    _ => false,
-                };
-                serialize::or(&l, &r, Some(Value::u1(take_right.into())))
+            Self::Or { left, right } => {
+                let left = left.satisfy_internal(satisfier);
+                let right = right.satisfy_internal(satisfier);
+                let selector = Value::u1(prefer_right(&left, &right).into());
+                serialize::or(&left, &right, Some(selector))
             }
-            Policy::Threshold(k, subs) => {
+            Self::Threshold(k, subs) => {
                 let Some(k) = serialize::threshold_k(*k, subs.len()) else {
                     return SatResult::fail(ctx, crate::FailEntropy::ZERO).hide();
                 };
                 let branches: Vec<_> = subs.iter().map(|s| s.satisfy_internal(satisfier)).collect();
-                let mut ranked = Vec::with_capacity(branches.len());
-                for (i, branch) in branches.iter().enumerate() {
-                    let cost = branch
-                        .as_node()
-                        .and_then(|n| branch_cost(n).ok())
-                        .unwrap_or(Cost::CONSENSUS_MAX);
-                    ranked.push((cost, i));
-                }
-                ranked.sort_unstable(); // Original index breaks equal-cost ties.
-                let mut bits = vec![Some(Value::u1(0)); branches.len()];
-                let mut ok = true;
-                for (_, i) in ranked.into_iter().take(k as usize) {
-                    bits[i] = Some(Value::u1(1));
-                    ok &= branches[i].as_node().is_some();
-                }
-                ok_if(ok, serialize::threshold(k, &branches, &bits))
+                satisfy_threshold(k, &branches)
             }
         }
     }
 
     /// Return the policy program with satisfying witness data.
     ///
-    /// The program is run on the Bit Machine for pruning,
-    /// so the transaction environment needs to be provided.
+    /// Pruning runs the program on the Bit Machine in the supplied transaction environment.
     pub fn satisfy<'brand, S: Satisfier<'brand, Pk>>(
         &self,
         satisfier: &S,
-        env: &ElementsEnv<impl core::borrow::Borrow<elements::Transaction>>,
+        env: &ElementsEnv<impl Borrow<elements::Transaction>>,
     ) -> Result<Arc<RedeemNode>, SatisfierError> {
         self.satisfy_internal(satisfier)
             .into_node()
@@ -208,27 +216,13 @@ mod tests {
     use super::*;
     use crate::bit_encoding::BitCollector;
     use crate::dag::{DagLike, NoSharing};
-    use crate::jet::elements::ElementsEnv;
     use crate::node::SimpleFinalizer;
+    use crate::policy::test_utils::{P, and, or};
     use crate::{BitMachine, FailEntropy, SimplicityKey};
     use elements::bitcoin::hashes::{Hash, sha256};
     use elements::bitcoin::key::{Keypair, XOnlyPublicKey};
     use elements::secp256k1_zkp;
     use std::collections::HashMap;
-
-    type P = Policy<XOnlyPublicKey>;
-    fn p_and(l: P, r: P) -> P {
-        P::And {
-            left: Arc::new(l),
-            right: Arc::new(r),
-        }
-    }
-    fn p_or(l: P, r: P) -> P {
-        P::Or {
-            left: Arc::new(l),
-            right: Arc::new(r),
-        }
-    }
 
     struct PolicySatisfier<'a, 'brand, Pk: SimplicityKey> {
         context: types::Context<'brand>,
@@ -260,7 +254,7 @@ mod tests {
         }
     }
 
-    fn mk_sat<'tx, 'b, T: core::borrow::Borrow<elements::Transaction>>(
+    fn mk_sat<'tx, 'b, T: Borrow<elements::Transaction>>(
         context: types::Context<'b>,
         env: &'tx ElementsEnv<T>,
     ) -> PolicySatisfier<'tx, 'b, XOnlyPublicKey> {
@@ -290,15 +284,14 @@ mod tests {
         }
     }
 
-    fn exec<T: core::borrow::Borrow<elements::Transaction>>(
-        p: &RedeemNode,
-        e: &ElementsEnv<T>,
-    ) -> bool {
+    fn exec<T: Borrow<elements::Transaction>>(p: &RedeemNode, e: &ElementsEnv<T>) -> bool {
         BitMachine::for_program(p).unwrap().exec(p, e).is_ok()
     }
+
     fn wits(p: &RedeemNode) -> Vec<&Value> {
         p.post_order_iter::<NoSharing>().into_witnesses().collect()
     }
+
     fn pre(v: &Value) -> Preimage32 {
         v.iter_padded()
             .try_collect_bytes()
@@ -309,20 +302,17 @@ mod tests {
 
     #[test]
     fn malformed_sort_and_hidden_cmr() {
-        let orig = Arc::new(p_or(P::After(1), P::After(2)));
+        let orig = Arc::new(or(P::After(1), P::After(2)));
         let sorted = P::And {
             left: orig.clone(),
-            right: Arc::new(p_or(P::After(3), P::After(4))),
+            right: Arc::new(or(P::After(3), P::After(4))),
         }
         .sorted();
         assert_eq!(
             sorted,
-            p_and(
-                p_or(P::After(4), P::After(3)),
-                p_or(P::After(2), P::After(1))
-            )
+            and(or(P::After(4), P::After(3)), or(P::After(2), P::After(1)))
         );
-        assert_eq!(*orig, p_or(P::After(1), P::After(2)));
+        assert_eq!(*orig, or(P::After(1), P::After(2)));
 
         types::Context::with_context(|ctx| {
             let env = ElementsEnv::dummy();
@@ -344,11 +334,14 @@ mod tests {
                 );
             }
             let img = *sat.preimages.keys().next().unwrap();
-            let or = p_or(
+            let disjunction = or(
                 P::Sha256(sha256::Hash::from_byte_array([9; 32])),
                 P::Sha256(img),
             );
-            assert_eq!(or.commit().cmr(), or.satisfy(&sat, &env).unwrap().cmr());
+            assert_eq!(
+                disjunction.commit().cmr(),
+                disjunction.satisfy(&sat, &env).unwrap().cmr()
+            );
         });
     }
 
@@ -378,12 +371,15 @@ mod tests {
                 &w[0].iter_padded().try_collect_bytes().unwrap(),
             )
             .unwrap();
-            assert!(sig.verify(&msg, &xonly).is_ok() && exec(&pk_p, &env));
+            sig.verify(&msg, &xonly).unwrap();
+            assert!(exec(&pk_p, &env));
 
             let img = *sat.preimages.keys().next().unwrap();
             let sha_p = P::Sha256(img).satisfy(&sat, &env).unwrap();
             let w = wits(&sha_p);
-            assert!(w.len() == 1 && pre(w[0]) == sat.preimages[&img] && exec(&sha_p, &env));
+            assert_eq!(w.len(), 1);
+            assert_eq!(pre(w[0]), sat.preimages[&img]);
+            assert!(exec(&sha_p, &env));
         });
 
         let lt_env = ElementsEnv::dummy_with(
@@ -415,10 +411,14 @@ mod tests {
             let env = ElementsEnv::dummy();
             let sat = mk_sat(ctx, &env);
             let expensive = P::Sha256(*sat.preimages.keys().next().unwrap());
-            let or = p_or(expensive.clone(), P::Trivial)
-                .satisfy(&sat, &env)
-                .unwrap();
-            assert_eq!(wits(&or), [&Value::u1(1)]);
+            for (left, right, selector) in [
+                (expensive.clone(), P::Trivial, 1),
+                (P::Trivial, expensive.clone(), 0),
+                (P::Trivial, P::Trivial, 0),
+            ] {
+                let program = or(left, right).satisfy(&sat, &env).unwrap();
+                assert_eq!(wits(&program), [&Value::u1(selector)]);
+            }
 
             let branches = vec![
                 expensive,
@@ -444,22 +444,16 @@ mod tests {
             let pres: Vec<_> = imgs.iter().map(|x| sat.preimages[x]).collect();
             let miss = |j| sha256::Hash::from_byte_array([j; 32]);
 
-            let p_and_ok = p_and(P::Sha256(imgs[0]), P::Sha256(imgs[1]))
+            let p_and_ok = and(P::Sha256(imgs[0]), P::Sha256(imgs[1]))
                 .satisfy(&sat, &env)
                 .unwrap();
-            let w = wits(&p_and_ok);
-            assert!(
-                w.len() == 2
-                    && pre(w[0]) == pres[0]
-                    && pre(w[1]) == pres[1]
-                    && exec(&p_and_ok, &env)
-            );
+            let witnesses = wits(&p_and_ok);
+            assert_eq!(witnesses.len(), 2);
+            assert_eq!(pre(witnesses[0]), pres[0]);
+            assert_eq!(pre(witnesses[1]), pres[1]);
+            assert!(exec(&p_and_ok, &env));
             for (l, r) in [(miss(0), imgs[1]), (imgs[0], miss(0))] {
-                assert!(
-                    p_and(P::Sha256(l), P::Sha256(r))
-                        .satisfy(&sat, &env)
-                        .is_err()
-                );
+                assert!(and(P::Sha256(l), P::Sha256(r)).satisfy(&sat, &env).is_err());
             }
 
             for (l, r, exp) in [
@@ -468,19 +462,17 @@ mod tests {
                 (miss(0), imgs[1], Some(true)),
                 (miss(0), miss(1), None),
             ] {
-                let pol = p_or(P::Sha256(l), P::Sha256(r));
+                let pol = or(P::Sha256(l), P::Sha256(r));
                 let Some(bit) = exp else {
                     assert!(pol.satisfy(&sat, &env).is_err());
                     continue;
                 };
                 let p = pol.satisfy(&sat, &env).unwrap();
-                let w = wits(&p);
-                assert!(
-                    w.len() == 2
-                        && *w[0] == Value::u1(bit.into())
-                        && pre(w[1]) == pres[usize::from(bit)]
-                        && exec(&p, &env)
-                );
+                let witnesses = wits(&p);
+                assert_eq!(witnesses.len(), 2);
+                assert_eq!(*witnesses[0], Value::u1(bit.into()));
+                assert_eq!(pre(witnesses[1]), pres[usize::from(bit)]);
+                assert!(exec(&p, &env));
             }
 
             for mask in 0u8..8 {
@@ -499,17 +491,15 @@ mod tests {
                     continue;
                 };
                 let p = pol.satisfy(&sat, &env).unwrap();
-                let w = wits(&p);
-                let mut k = 0;
-                for (j, bit) in exp.into_iter().enumerate() {
-                    assert_eq!(*w[k], Value::u1(bit.into()));
-                    k += 1;
+                let mut witnesses = wits(&p).into_iter();
+                for (bit, preimage) in exp.into_iter().zip(&pres) {
+                    assert_eq!(witnesses.next(), Some(&Value::u1(bit.into())));
                     if bit {
-                        assert_eq!(pre(w[k]), pres[j]);
-                        k += 1;
+                        assert_eq!(witnesses.next().map(pre).as_ref(), Some(preimage));
                     }
                 }
-                assert!(k == w.len() && exec(&p, &env));
+                assert_eq!(witnesses.next(), None);
+                assert!(exec(&p, &env));
             }
         });
     }

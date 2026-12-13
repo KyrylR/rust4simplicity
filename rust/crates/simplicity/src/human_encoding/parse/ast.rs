@@ -1,21 +1,22 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! Parsing
+//! Tokenize human-readable programs and parse expressions and type annotations.
 
 use std::sync::Arc;
 
 use logos::Logos;
 
+use crate::dag::{Dag, DagLike, NoSharing, drain_arc};
 use crate::human_encoding::{Error, ErrorSet, Position, WitnessOrHole};
 use crate::jet::Jet;
 use crate::value::Word;
 use crate::{BitIter, Cmr, FailEntropy, node, types};
 
-// Leave stack space for the caller and for debug builds. Named definitions
-// are resolved iteratively and do not count toward the inline nesting limit.
+// Bound recursive parsing to leave stack space in debug builds.
+// Named definitions are resolved iteratively and do not count toward this limit.
 const MAX_DEPTH: usize = 256;
-// Iterative type chains (+, *, ?) use heap allocation only and allow deeper
-// serialized type annotations such as long injl/injr chains.
+
+// Iterative parsing lets long injection chains round-trip through their type annotations.
 const MAX_TYPE_CHAIN: usize = 8_192;
 
 fn check_limit(n: usize, limit: usize, pos: Position) -> Result<(), ErrorSet> {
@@ -28,58 +29,39 @@ fn check_limit(n: usize, limit: usize, pos: Position) -> Result<(), ErrorSet> {
     Ok(())
 }
 
-/// A single non-empty line of a program, of the form x = y :: t
+/// A named definition, a type declaration or both.
 #[derive(Debug, PartialEq, Eq, Clone, Hash)]
 pub struct Line {
-    /// Position of the first character of the line.
     pub position: Position,
-    /// The name of the expression being named on the line.
     pub name: Arc<str>,
-    /// The actual expression, if present (missing for type declarations).
     pub expression: Option<Expression>,
-    /// The type of the expression, if given (inferred if missing).
+    /// Omitted types and `_` are inferred.
     pub arrow: (Option<Type>, Option<Type>),
 }
 
-/// An expression, as represented in the AST
 #[derive(Debug, PartialEq, Eq, Clone, Hash)]
 pub struct Expression {
     pub inner: ExprInner,
     pub position: Position,
 }
 
-/// An expression, as represented in the AST
 #[derive(Debug, PartialEq, Eq, Clone, Hash)]
 pub enum ExprInner {
-    /// A reference to another expression
     Reference(Arc<str>),
-    /// A left assertion (referring to the CMR of an expression on the right)
     AssertL(Arc<Expression>, AstCmr),
-    /// A right assertion (referring to the CMR of an expression on the left)
     AssertR(AstCmr, Arc<Expression>),
-    /// An inline expression
     Inline(node::Inner<Arc<Expression>, Arc<Expression>, WitnessOrHole>),
 }
 
-/// A CMR, as represented in the AST
+/// An assertion can supply the hidden branch or just its commitment.
 #[derive(Debug, PartialEq, Eq, Clone, Hash)]
 pub enum AstCmr {
     Expr(Arc<Expression>),
     Literal(Cmr),
 }
 
-impl AstCmr {
-    pub(super) fn as_expr(&self) -> Option<&Expression> {
-        match self {
-            AstCmr::Expr(e) => Some(e),
-            AstCmr::Literal(_) => None,
-        }
-    }
-}
-
 impl Drop for Expression {
     fn drop(&mut self) {
-        use crate::dag::{Dag, drain_arc};
         drain_arc(self, |expr| {
             match std::mem::replace(&mut expr.inner, ExprInner::Inline(node::Inner::Unit)) {
                 ExprInner::Reference(_) => Dag::Nullary,
@@ -93,22 +75,25 @@ impl Drop for Expression {
     }
 }
 
-/// A type, as represented in the AST
+/// A type annotation before inference.
 #[derive(Debug, PartialEq, Eq, Clone, Hash)]
 pub enum Type {
-    /// A named type variable
     Name(String),
-    /// The unit type 1
     One,
-    /// The bit type 1+1
     Two,
-    /// A product type (A * B)
     Product(Box<Type>, Box<Type>),
-    /// A sum type (A + B)
     Sum(Box<Type>, Box<Type>),
-    /// An exponential type 2^(2^n).
+    /// The word type `2^(2^n)`.
     TwoTwoN(u32),
 }
+
+impl_dag_like!(impl [] &'_ Type => Type {
+    self => self;
+    match *self {
+        Type::Product(left, right) | Type::Sum(left, right) => Dag::Binary(left, right),
+        _ => Dag::Nullary,
+    }
+});
 
 impl Drop for Type {
     fn drop(&mut self) {
@@ -128,31 +113,30 @@ impl Drop for Type {
 
 impl Type {
     pub fn reify<'brand>(&self, ctx: &types::Context<'brand>) -> types::Type<'brand> {
-        let (mut stack, mut out) = (vec![(self, false)], Vec::new());
-        while let Some((ty, ready)) = stack.pop() {
-            if ready {
-                let (r, l) = (out.pop().unwrap(), out.pop().unwrap());
-                out.push(match ty {
-                    Type::Product(..) => types::Type::product(ctx, l, r),
-                    Type::Sum(..) => types::Type::sum(ctx, l, r),
-                    _ => unreachable!(),
-                });
-                continue;
-            }
-            match ty {
-                Type::Name(s) => out.push(types::Type::free(ctx, s.clone())),
-                Type::One => out.push(types::Type::unit(ctx)),
-                Type::Two => {
-                    let u = types::Type::unit(ctx);
-                    out.push(types::Type::sum(ctx, u.shallow_clone(), u));
+        use types::Type as Inferred;
+        let mut stack = Vec::new();
+        for item in self.post_order_iter::<NoSharing>() {
+            let ty = match item.node {
+                Self::Name(name) => Inferred::free(ctx, name.clone()),
+                Self::One => Inferred::unit(ctx),
+                Self::Two => {
+                    let unit = Inferred::unit(ctx);
+                    Inferred::sum(ctx, unit.shallow_clone(), unit)
                 }
-                Type::Product(l, r) | Type::Sum(l, r) => {
-                    stack.extend([(ty, true), (r, false), (l, false)])
+                Self::TwoTwoN(n) => Inferred::two_two_n(ctx, *n as usize),
+                Self::Product(..) | Self::Sum(..) => {
+                    let right = stack.pop().unwrap();
+                    let left = stack.pop().unwrap();
+                    if matches!(item.node, Self::Product(..)) {
+                        Inferred::product(ctx, left, right)
+                    } else {
+                        Inferred::sum(ctx, left, right)
+                    }
                 }
-                Type::TwoTwoN(n) => out.push(types::Type::two_two_n(ctx, *n as usize)),
-            }
+            };
+            stack.push(ty);
         }
-        out.pop().unwrap()
+        stack.pop().unwrap()
     }
 }
 
@@ -174,19 +158,34 @@ enum Token {
     Word,
 }
 
-fn is_jet(s: &str) -> bool {
-    s.strip_prefix("jet_").is_some_and(|r| {
-        !r.is_empty()
-            && r.bytes()
+fn jet_name(s: &str) -> Option<&str> {
+    s.strip_prefix("jet_").filter(|name| {
+        !name.is_empty()
+            && name
+                .bytes()
                 .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
     })
 }
 
 pub(crate) fn is_keyword(s: &str) -> bool {
-    "const assertl assertr fail disconnect case comp pair injl injr take drop unit iden witness"
-        .split(' ')
-        .any(|k| k == s)
-        || is_jet(s)
+    matches!(
+        s,
+        "const"
+            | "assertl"
+            | "assertr"
+            | "fail"
+            | "disconnect"
+            | "case"
+            | "comp"
+            | "pair"
+            | "injl"
+            | "injr"
+            | "take"
+            | "drop"
+            | "unit"
+            | "iden"
+            | "witness"
+    ) || jet_name(s).is_some()
 }
 
 #[derive(Debug, Copy, Clone)]
@@ -197,27 +196,27 @@ struct Spanned<'a> {
 }
 
 fn lex_all(input: &str) -> Result<Vec<Spanned<'_>>, ErrorSet> {
-    let (mut lex, mut tokens, mut line, mut col, mut prev) = (Token::lexer(input), vec![], 1, 1, 0);
-    while let Some(res) = lex.next() {
-        let start = lex.span().start;
-        for ch in input[prev..start].chars() {
-            if ch == '\n' {
-                (line, col) = (line + 1, 1);
-            } else {
-                col += 1;
+    let mut tokens = Vec::new();
+    let mut position = Position::new(1, 1);
+    let mut previous = 0;
+    for (result, span) in Token::lexer(input).spanned() {
+        for ch in input[previous..span.start].chars() {
+            match ch {
+                '\n' => position = Position::new(position.line + 1, 1),
+                _ => position.column += 1,
             }
         }
-        prev = start;
-        let position = Position::new(line, col);
-        let token = res.map_err(|()| {
+        previous = span.start;
+        let slice = &input[span];
+        let token = result.map_err(|()| {
             ErrorSet::single(
                 position,
-                Error::LexFailed(format!("unexpected character `{}`", lex.slice())),
+                Error::LexFailed(format!("unexpected character `{slice}`")),
             )
         })?;
         tokens.push(Spanned {
             token,
-            slice: lex.slice(),
+            slice,
             position,
         });
     }
@@ -231,25 +230,25 @@ impl<'a> Parser<'a> {
         self.0.first().copied()
     }
 
-    fn next(&mut self) -> Option<Spanned<'a>> {
-        let (first, rest) = self.0.split_first()?;
-        self.0 = rest;
-        Some(*first)
-    }
-
     fn next_tok(&mut self) -> Result<Spanned<'a>, ErrorSet> {
-        self.next().ok_or_else(|| self.fail())
+        self.0.split_off_first().copied().ok_or_else(|| self.fail())
     }
 
     fn eat(&mut self, lit: &str) -> bool {
-        self.peek().is_some_and(|s| s.slice == lit) && self.next().is_some()
+        match self.0 {
+            [token, rest @ ..] if token.slice == lit => {
+                self.0 = rest;
+                true
+            }
+            _ => false,
+        }
     }
 
     fn fail(&self) -> ErrorSet {
-        let (pos, desc) = self.peek().map_or((Position::default(), None), |s| {
-            (s.position, Some(s.slice.to_owned()))
-        });
-        ErrorSet::single(pos, Error::ParseFailed(desc))
+        self.peek().map_or_else(
+            || ErrorSet::single(Position::default(), Error::ParseFailed(None)),
+            fail_tok,
+        )
     }
 
     fn expect(&mut self, lit: &str) -> Result<(), ErrorSet> {
@@ -270,8 +269,8 @@ fn fail_tok(tok: Spanned<'_>) -> ErrorSet {
     ErrorSet::single(tok.position, Error::ParseFailed(Some(tok.slice.to_owned())))
 }
 
-/// Takes a program as a string and parses it into an AST
-pub fn parse_line_vector<J: Jet + 'static>(input: &str) -> Result<Vec<Line>, ErrorSet> {
+/// Parse all definitions and declarations in source order.
+pub fn parse_line_vector<J: Jet>(input: &str) -> Result<Vec<Line>, ErrorSet> {
     let tokens = lex_all(input)?;
     let mut parser = Parser(&tokens);
     let mut lines = Vec::new();
@@ -281,17 +280,17 @@ pub fn parse_line_vector<J: Jet + 'static>(input: &str) -> Result<Vec<Line>, Err
     Ok(lines)
 }
 
-fn parse_line<J: Jet + 'static>(p: &mut Parser<'_>) -> Result<Line, ErrorSet> {
+fn parse_line<J: Jet>(p: &mut Parser<'_>) -> Result<Line, ErrorSet> {
     let (name, position) = p.symbol()?;
     let expression = p.eat(":=").then(|| parse_expr::<J>(p, 0)).transpose()?;
-    let arrow = if p.eat(":") {
-        let src = parse_type(p, 0)?;
-        p.expect("->")?;
-        (src, parse_type(p, 0)?)
-    } else if expression.is_some() {
-        (None, None)
-    } else {
-        return Err(p.fail());
+    let arrow = match (p.eat(":"), expression.is_some()) {
+        (true, _) => {
+            let source = parse_type(p, 0)?;
+            p.expect("->")?;
+            (source, parse_type(p, 0)?)
+        }
+        (false, true) => (None, None),
+        (false, false) => return Err(p.fail()),
     };
     Ok(Line {
         position,
@@ -301,48 +300,50 @@ fn parse_line<J: Jet + 'static>(p: &mut Parser<'_>) -> Result<Line, ErrorSet> {
     })
 }
 
-fn parse_expr<J: Jet + 'static>(p: &mut Parser<'_>, depth: usize) -> Result<Expression, ErrorSet> {
+fn parse_expr<J: Jet>(p: &mut Parser<'_>, depth: usize) -> Result<Expression, ErrorSet> {
     use node::Inner;
     let tok = p.next_tok()?;
     check_limit(depth, MAX_DEPTH, tok.position)?;
     let mut position = tok.position;
     let child = |p: &mut Parser<'_>| parse_expr::<J>(p, depth + 1).map(Arc::new);
-    let inner = match (tok.token, tok.slice) {
-        (_, "(") => {
+    let inner = match tok.slice {
+        "(" => {
             let inner = parse_expr::<J>(p, depth + 1)?;
             p.expect(")")?;
             return Ok(inner);
         }
-        (_, "?") => {
+        "?" => {
             let (name, sym_pos) = p.symbol()?;
             position = sym_pos;
             ExprInner::Inline(Inner::Witness(WitnessOrHole::TypedHole(name)))
         }
-        (Token::Word, "const") => {
+        "const" => {
             let (word, lit_pos) = parse_word(p)?;
             position = lit_pos;
             ExprInner::Inline(Inner::Word(word))
         }
-        (Token::Word, "assertl") => ExprInner::AssertL(child(p)?, parse_cmr::<J>(p, depth)?),
-        (Token::Word, "assertr") => ExprInner::AssertR(parse_cmr::<J>(p, depth)?, child(p)?),
-        (Token::Word, "fail") => ExprInner::Inline(Inner::Fail(parse_fail(p)?)),
-        (Token::Word, "unit") => ExprInner::Inline(Inner::Unit),
-        (Token::Word, "iden") => ExprInner::Inline(Inner::Iden),
-        (Token::Word, "witness") => ExprInner::Inline(Inner::Witness(WitnessOrHole::Witness)),
-        (Token::Word, s) if is_jet(s) => {
-            let jet = J::parse(&s[4..])
-                .map_err(|_| ErrorSet::single(position, Error::UnknownJet(s.to_owned())))?;
-            ExprInner::Inline(Inner::Jet(Box::new(jet)))
-        }
-        (Token::Word, "injl") => ExprInner::Inline(Inner::InjL(child(p)?)),
-        (Token::Word, "injr") => ExprInner::Inline(Inner::InjR(child(p)?)),
-        (Token::Word, "take") => ExprInner::Inline(Inner::Take(child(p)?)),
-        (Token::Word, "drop") => ExprInner::Inline(Inner::Drop(child(p)?)),
-        (Token::Word, "case") => ExprInner::Inline(Inner::Case(child(p)?, child(p)?)),
-        (Token::Word, "comp") => ExprInner::Inline(Inner::Comp(child(p)?, child(p)?)),
-        (Token::Word, "pair") => ExprInner::Inline(Inner::Pair(child(p)?, child(p)?)),
-        (Token::Word, "disconnect") => ExprInner::Inline(Inner::Disconnect(child(p)?, child(p)?)),
-        (Token::Word, s) => ExprInner::Reference(Arc::from(s)),
+        "assertl" => ExprInner::AssertL(child(p)?, parse_cmr::<J>(p, depth)?),
+        "assertr" => ExprInner::AssertR(parse_cmr::<J>(p, depth)?, child(p)?),
+        "fail" => ExprInner::Inline(Inner::Fail(parse_fail(p)?)),
+        "unit" => ExprInner::Inline(Inner::Unit),
+        "iden" => ExprInner::Inline(Inner::Iden),
+        "witness" => ExprInner::Inline(Inner::Witness(WitnessOrHole::Witness)),
+        "injl" => ExprInner::Inline(Inner::InjL(child(p)?)),
+        "injr" => ExprInner::Inline(Inner::InjR(child(p)?)),
+        "take" => ExprInner::Inline(Inner::Take(child(p)?)),
+        "drop" => ExprInner::Inline(Inner::Drop(child(p)?)),
+        "case" => ExprInner::Inline(Inner::Case(child(p)?, child(p)?)),
+        "comp" => ExprInner::Inline(Inner::Comp(child(p)?, child(p)?)),
+        "pair" => ExprInner::Inline(Inner::Pair(child(p)?, child(p)?)),
+        "disconnect" => ExprInner::Inline(Inner::Disconnect(child(p)?, child(p)?)),
+        s if tok.token == Token::Word => match jet_name(s) {
+            Some(name) => {
+                let jet = J::parse(name)
+                    .map_err(|_| ErrorSet::single(position, Error::UnknownJet(s.to_owned())))?;
+                ExprInner::Inline(Inner::Jet(Box::new(jet)))
+            }
+            None => ExprInner::Reference(Arc::from(s)),
+        },
         _ => return Err(fail_tok(tok)),
     };
     Ok(Expression { inner, position })
@@ -359,67 +360,72 @@ fn parse_word(p: &mut Parser<'_>) -> Result<(Word, Position), ErrorSet> {
 
 fn parse_fail(p: &mut Parser<'_>) -> Result<FailEntropy, ErrorSet> {
     let (value, bit_length, pos) = parse_literal(p)?;
-    if bit_length < 128 {
-        return Err(ErrorSet::single(
-            pos,
-            Error::EntropyInsufficient { bit_length },
-        ));
-    }
-    if bit_length > 512 {
-        return Err(ErrorSet::single(pos, Error::EntropyTooMuch { bit_length }));
+    match bit_length {
+        ..128 => {
+            return Err(ErrorSet::single(
+                pos,
+                Error::EntropyInsufficient { bit_length },
+            ));
+        }
+        128..=512 => {}
+        _ => return Err(ErrorSet::single(pos, Error::EntropyTooMuch { bit_length })),
     }
     let mut entropy = [0; 64];
     entropy[..value.len()].copy_from_slice(&value);
     Ok(FailEntropy::from_byte_array(entropy))
 }
 
-fn parse_cmr<J: Jet + 'static>(p: &mut Parser<'_>, depth: usize) -> Result<AstCmr, ErrorSet> {
-    if p.eat("#{") {
-        let expr = parse_expr::<J>(p, depth + 1)?;
-        p.expect("}")?;
-        Ok(AstCmr::Expr(Arc::new(expr)))
-    } else if let Some(tok) = p.peek().filter(|s| s.token == Token::Cmr) {
-        p.next();
-        tok.slice[1..]
+fn parse_cmr<J: Jet>(p: &mut Parser<'_>, depth: usize) -> Result<AstCmr, ErrorSet> {
+    let tok = p.next_tok()?;
+    match (tok.token, tok.slice) {
+        (_, "#{") => {
+            let expr = parse_expr::<J>(p, depth + 1)?;
+            p.expect("}")?;
+            Ok(AstCmr::Expr(Arc::new(expr)))
+        }
+        (Token::Cmr, hash) => hash[1..]
             .parse()
             .map(AstCmr::Literal)
-            .map_err(|_| fail_tok(tok))
-    } else {
-        Err(p.fail())
+            .map_err(|_| fail_tok(tok)),
+        _ => Err(fail_tok(tok)),
     }
 }
 
 fn parse_literal(p: &mut Parser<'_>) -> Result<(Vec<u8>, usize, Position), ErrorSet> {
     let tok = p.next_tok()?;
-    let (data, bit_length) = match tok.token {
-        Token::Word if tok.slice == "_" => (vec![], 0),
-        Token::Bin | Token::Hex => {
-            let bits = if tok.token == Token::Bin { 1 } else { 4 };
-            let s = &tok.slice.as_bytes()[2..];
-            let data = s
-                .chunks(8 / bits)
-                .map(|c| {
-                    c.iter().enumerate().fold(0u8, |acc, (i, &b)| {
-                        let d = if b <= b'9' { b - b'0' } else { b - b'a' + 10 };
-                        acc | (d << (8 - bits * (i + 1)))
-                    })
-                })
-                .collect();
-            (data, s.len() * bits)
-        }
+    let bits = match tok.token {
+        Token::Word if tok.slice == "_" => return Ok((vec![], 0, tok.position)),
+        Token::Bin => 1,
+        Token::Hex => 4,
         _ => return Err(fail_tok(tok)),
     };
-    Ok((data, bit_length, tok.position))
+    let digits = &tok.slice.as_bytes()[2..];
+    let data = digits
+        .chunks(8 / bits)
+        .map(|chunk| {
+            let byte = chunk.iter().fold(0u8, |acc, &digit| {
+                let value = match digit {
+                    b'0'..=b'9' => digit - b'0',
+                    _ => digit - b'a' + 10,
+                };
+                (acc << bits) | value
+            });
+            // Align a partial final byte to its most significant bit.
+            byte << (8 - bits * chunk.len())
+        })
+        .collect();
+    Ok((data, digits.len() * bits, tok.position))
 }
 
 fn parse_type(p: &mut Parser<'_>, depth: usize) -> Result<Option<Type>, ErrorSet> {
     let mut lhs = parse_type_atom(p, depth)?;
-    let mut chain = 0usize;
-    while let Some(ctor) = match p.peek().map(|s| s.slice) {
-        Some("+") => Some(Type::Sum as fn(_, _) -> _),
-        Some("*") => Some(Type::Product as fn(_, _) -> _),
-        _ => None,
-    } {
+    let mut chain = 0;
+    while let Some(op) = p.peek() {
+        let ctor = match op.slice {
+            "+" => Type::Sum as fn(_, _) -> _,
+            "*" => Type::Product,
+            _ => break,
+        };
         chain += 1;
         check_limit(chain, MAX_TYPE_CHAIN, p.next_tok()?.position)?;
         let rhs = parse_type_atom(p, depth)?;

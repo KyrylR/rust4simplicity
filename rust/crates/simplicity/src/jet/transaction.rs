@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! Owned storage for the input-independent and taproot parts of a run.
+//! Transaction inputs, Taproot data and digest accessors shared by both chains.
+
+use super::JetFailed;
 use crate::Cmr;
 use simplicity_core::{
     jets::tx::{self, BaseInputView, Hash, OptHash, TapView},
@@ -16,23 +18,35 @@ pub(super) struct Tap {
 
 impl Tap {
     pub fn new(cmr: Cmr, control: &[u8]) -> Self {
-        let mut path = vec![[0; 32]; (control.len().saturating_sub(33) / 32).min(128)];
-        let parsed = tx::parse_control_block(control, &mut path).ok();
+        // The control block has a 33-byte header followed by at most 128 sibling hashes.
+        let depth = (control.len().saturating_sub(33) / 32).min(128);
+        let mut path = vec![[0; 32]; depth];
+        let (leaf_version, internal_key) = match tx::parse_control_block(control, &mut path) {
+            Ok((version, key, _)) => (version, Some(key)),
+            Err(_) => (0, None),
+        };
         Self {
             cmr,
-            leaf_version: parsed.map_or(0, |p| p.0),
-            internal_key: parsed.map(|p| p.1),
+            leaf_version,
+            internal_key,
             path,
         }
     }
 
-    pub fn view(&self) -> Result<TapView<'_>, super::JetFailed> {
+    pub fn view(&self) -> Result<TapView<'_>, JetFailed> {
         Ok(TapView {
             script_cmr: self.cmr.to_byte_array(),
             leaf_version: self.leaf_version,
-            internal_key: self.internal_key.ok_or(super::JetFailed)?,
+            internal_key: self.internal_key.ok_or(JetFailed)?,
             path: &self.path,
         })
+    }
+}
+
+pub(super) fn optional_hash(hash: Option<Hash>) -> OptHash {
+    OptHash {
+        present: hash.is_some(),
+        digest: hash.unwrap_or([0; 32]),
     }
 }
 
@@ -50,20 +64,18 @@ pub(super) fn base_input(
         sequence,
         script_sig_hash: hash_bytes(script_sig),
         spent_script_hash: hash_bytes(spent_script),
-        annex_hash: OptHash {
-            present: annex_bytes.is_some(),
-            digest: annex_bytes.map_or([0; 32], hash_bytes),
-        },
+        annex_hash: optional_hash(annex_bytes.map(hash_bytes)),
     }
 }
 
 macro_rules! digest_methods {
     ($family:ident; $($method:ident => $jet:ident),* $(,)?) => {
         $(
-        /// Returns the digest, or all zeroes for an invalid spending environment.
-        pub fn $method(&self) -> hashes::sha256::Hash {
-            self.digest($family::$jet)
-        })*
+            /// Return the digest or all zeroes for an invalid spending environment.
+            pub fn $method(&self) -> hashes::sha256::Hash {
+                self.digest($family::$jet)
+            }
+        )*
     };
 }
 
@@ -73,9 +85,11 @@ macro_rules! transaction_view {
             pub fn script_cmr(&self) -> crate::Cmr {
                 self.tap.cmr
             }
+
             pub fn leaf_version(&self) -> u8 {
                 self.tap.leaf_version
             }
+
             fn try_digest(
                 &self,
                 jet: $family,
@@ -86,14 +100,17 @@ macro_rules! transaction_view {
                     Ok(hashes::sha256::Hash::from_byte_array(hash))
                 })?
             }
+
             fn digest(&self, jet: $family) -> hashes::sha256::Hash {
                 self.try_digest(jet)
                     .unwrap_or_else(|_| hashes::sha256::Hash::from_byte_array([0; 32]))
             }
-            /// Computes the signature digest, rejecting invalid spending environments.
+
+            /// Compute the signature digest or reject an invalid spending environment.
             pub fn try_sighash_all(&self) -> Result<hashes::sha256::Hash, crate::jet::JetFailed> {
                 self.try_digest($family::SigAllHash)
             }
+
             digest_methods! {
                 $family;
                 sighash_all => SigAllHash,
@@ -146,8 +163,9 @@ macro_rules! transaction_view {
             }
 
             /// Check the script commitment, admission, execution and branch coverage.
-            /// Both cost limits are in weight units. Use zero for no minimum.
-            /// The caller must independently authenticate the taproot control block.
+            /// Both cost limits use weight units.
+            /// Set `min_cost` to zero to omit the lower bound.
+            /// The caller must independently authenticate the Taproot control block.
             pub fn verify_spend(
                 &self,
                 program: &crate::RedeemNode,

@@ -3,7 +3,7 @@
 use std::borrow::Borrow;
 use std::ops::Deref;
 
-use elements::sighash::{Error, Prevouts, SchnorrSighashType};
+use elements::sighash::{self, Error, Prevouts, SchnorrSighashType};
 use elements::taproot::{ControlBlock, TapLeafHash, TapSighashHash};
 use elements::{BlockHash, Transaction, TxOut};
 use hashes::sha256;
@@ -11,16 +11,17 @@ use hashes::sha256;
 use crate::Cmr;
 use crate::jet::elements::{ElementsEnv, ElementsUtxo};
 
+/// Compute signature hashes for Taproot and Simplicity spends of one transaction.
 pub struct SighashCache<T: Deref<Target = Transaction>> {
     tx: T,
-    fallback: elements::sighash::SighashCache<T>,
+    fallback: sighash::SighashCache<T>,
 }
 
 impl<T: Deref<Target = Transaction> + Clone> SighashCache<T> {
     pub fn new(tx: T) -> Self {
         Self {
             tx: tx.clone(),
-            fallback: elements::sighash::SighashCache::new(tx),
+            fallback: sighash::SighashCache::new(tx),
         }
     }
 
@@ -56,6 +57,7 @@ impl<T: Deref<Target = Transaction> + Clone> SighashCache<T> {
         )
     }
 
+    /// Compute `sighash_all` using all previous outputs in transaction input order.
     pub fn simplicity_spend_signature_hash<O: Borrow<TxOut>>(
         &mut self,
         input_index: usize,
@@ -64,24 +66,28 @@ impl<T: Deref<Target = Transaction> + Clone> SighashCache<T> {
         control_block: ControlBlock,
         genesis_hash: BlockHash,
     ) -> Result<sha256::Hash, Error> {
-        let Prevouts::All(all) = prevouts else {
-            return Err(Error::PrevoutKind);
+        let outputs = match prevouts {
+            Prevouts::All(outputs) if outputs.len() == self.tx.input.len() => *outputs,
+            Prevouts::All(_) => return Err(Error::PrevoutsSize),
+            Prevouts::One(..) => return Err(Error::PrevoutKind),
         };
-        if all.len() != self.tx.input.len() {
-            return Err(Error::PrevoutsSize);
-        }
-        let Some(ix) = u32::try_from(input_index)
+        let ix = u32::try_from(input_index)
             .ok()
-            .filter(|_| input_index < all.len())
-        else {
-            return Err(Error::IndexOutOfInputsBounds {
+            .filter(|_| input_index < outputs.len())
+            .ok_or(Error::IndexOutOfInputsBounds {
                 index: input_index,
-                inputs_size: all.len(),
-            });
-        };
-        let utxos = all
+                inputs_size: outputs.len(),
+            })?;
+        let utxos = outputs
             .iter()
-            .map(|o| ElementsUtxo::from(o.borrow().clone()))
+            .map(|output| {
+                let output = output.borrow();
+                ElementsUtxo {
+                    script_pubkey: output.script_pubkey.clone(),
+                    asset: output.asset,
+                    value: output.value,
+                }
+            })
             .collect();
         ElementsEnv::new(
             &*self.tx,
@@ -100,4 +106,36 @@ impl<T: Deref<Target = Transaction> + Clone> SighashCache<T> {
             ))
         })
     }
+}
+
+#[test]
+fn simplicity_checks_prevout_kind_count_and_index() {
+    let env = ElementsEnv::dummy();
+    let mut cache = SighashCache::new(env.tx());
+    let mut sighash = |index, prevouts: Prevouts<TxOut>| {
+        cache.simplicity_spend_signature_hash(
+            index,
+            &prevouts,
+            env.c_tx_env().script_cmr(),
+            env.control_block().clone(),
+            env.genesis_hash(),
+        )
+    };
+    let outputs = [TxOut::default()];
+    assert!(matches!(
+        sighash(0, Prevouts::One(0, TxOut::default())),
+        Err(Error::PrevoutKind)
+    ));
+    assert!(matches!(
+        sighash(0, Prevouts::All(&[])),
+        Err(Error::PrevoutsSize)
+    ));
+    assert!(matches!(
+        sighash(1, Prevouts::All(&outputs)),
+        Err(Error::IndexOutOfInputsBounds {
+            index: 1,
+            inputs_size: 1
+        })
+    ));
+    assert!(sighash(0, Prevouts::All(&outputs)).is_ok());
 }
