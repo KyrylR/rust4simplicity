@@ -95,8 +95,10 @@ private theorem bodies : Body product ∧ Body first ∧ Body second := by
     simp (config := {decide := true}) only [Cached, true_implies, false_implies, product, first,
       second, foldPass, dest, source, g, w32, read_pc, read_err, BitVec.ofNat_eq_ofNat]
       at h_s0_pc h_s0_err ha hc ⊢
+
     sym_n 29 at s0
     simp only [memory_rules] at *
+
     refine ⟨by sym_regs [scratch, volatile], ?_⟩
     try
       simp only [load] at hc
@@ -152,6 +154,7 @@ private theorem step (k : Kernel c) (hn : n + 1 ≤ c.count) (h : Ready c (n+1) 
   rw [show 30 = 29 + 1 by rfl, run_plus] at hr
   generalize run 29 s = u at hb hr
   obtain ⟨pc, err, pg, sp, out, base, src, lhs, idx, flag, regs, cache, hm⟩ := hb
+
   have next : g c.idx s + 4#64 = BitVec.ofNat 64 (4 * (c.count - n)) := by
     rw [h.index, show c.count - n = c.count - (n + 1) + 1 by omega, Nat.mul_succ, BitVec.ofNat_add]
   rw [next, cmp_z _ _ _ k.limit (by omega)] at flag
@@ -160,12 +163,14 @@ private theorem step (k : Kernel c) (hn : n + 1 ≤ c.count) (h : Ready c (n+1) 
     by_cases hz : n = 0
     · simpa [hz] using hr
     · simpa [hz, show 4 * (c.count - n) ≠ 4 * c.count by omega] using hr
+
   have g_eq (i : BitVec 5) : g i t = g i u := by rw [ht, g, r_of_w_different (by simp)]
   have hs : g 31 t = g 31 s := (g_eq 31).trans sp
   have mem : t.mem = u.mem := by
     rw [ht]
     simp only [memory_rules]
   rw [h.dst, h.src] at cache hm
+
   refine ⟨⟨⟨by rw [ht, read_pc, r_of_w_same], by rw [ht, w_program, pg, he.program],
     sp_aligned_of_sp hs he.sp_aligned, by rw [ht, read_err, r_of_w_different (by decide), err]⟩,
     (g_eq c.idx).trans (idx.trans next),
@@ -178,6 +183,7 @@ private theorem step (k : Kernel c) (hn : n + 1 ≤ c.count) (h : Ready c (n+1) 
       rw [mem, hm]
       exact Secp256k1Mul.row_frame hd _ _,
     by rw [mem, hm, (Secp256k1Mul.row_read ha _ _).1, (Secp256k1Mul.row_read ha _ _).2, Secp256k1Mul.row_val]⟩
+
   intro hidx
   rw [g_eq 15, cache hidx, mem, hm, (Secp256k1Mul.row_read ha _ _).2]
   simp only [Secp256k1Mul.shift]
@@ -202,8 +208,10 @@ theorem rows (k : Kernel c) (hn : n ≤ c.count) (h : Ready c n p q s)
     have ht := step k hn h (by sep_omega hs) (t := run 30 s) rfl
     generalize run 30 s = u at ht hr
     obtain ⟨hu, su, left, src, fu, val_u⟩ := ht
+
     have sep : mem_separate' (q + 4#64) (4*n) (p + 4#64) (32 + 4*n) := by sep_omega hs
     obtain ⟨he, st, rt, ft, val_t⟩ := ih (by omega) hu sep hr
+
     refine ⟨he, su.trans st, rt.trans src,
       fun l a hd => (ft l a (by sep_omega hd)).trans (fu l a (by sep_omega hd)), ?_⟩
     have hd : mem_separate' p 4 (p + 4#64) (32 + 4*n) := by sep_omega hs

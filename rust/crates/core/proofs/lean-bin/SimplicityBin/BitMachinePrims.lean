@@ -1,6 +1,7 @@
-import SimplicityBin.Types
 import SimplicityCore.Spec.BitMachine
 import SimplicityCore.Spec.StaticAnalysis
+
+import SimplicityBin.Types
 
 /-! # Bit Machine cell primitives and static-analysis totals
 
@@ -40,6 +41,7 @@ private theorem lsr3 (v : BitVec 32) :
     by_cases h : i < 61
     · simp [show i < 64 - 3 % 64 by omega, show 3 + i < 64 by omega, hi]
     · simp [show ¬ i < 64 - 3 % 64 by omega, show ¬ 3 + i < 64 by omega, hi]
+
   rw [h]
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_ushiftRight, toNat_sw64, BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow]
@@ -94,6 +96,7 @@ private theorem set_bit_byte (old : BitVec (1 * 8)) (p b : BitVec 32) (j : Nat) 
   generalize p.toNat % 8 = k at hk ⊢
   simp only [getLsbD_setWidth, getLsbD_or, getLsbD_and, getLsbD_not, BitVec.ushiftRight_eq,
     getLsbD_ushiftRight, getLsbD_twoPow, getLsbD_shiftLeft, getLsbD_one]
+
   by_cases h : j = 7 - k
   · rw [ite_eq_left h]
     simp [decide_eq_true (show 7 = k + j by omega), decide_eq_false (show ¬ j < 7 - k by omega),
@@ -178,12 +181,14 @@ theorem r4s_get_bit_ok (s0 sf : ArmState) (h_entry : Entry get_bit_program entry
     MEM_UNCHANGED_EXCEPT [(r (.GPR 3#5) s0, 4)] (sf, s0) := by
   step_bit get_bit_program entry_r4s_get_bit [0x10c08-0x10c40] h_entry herr h_run h_pos
   cell_value h_run
+
   let pos := (w32 2#5 s0).toNat
   have hout : read_mem_bytes 4 (r (.GPR 3#5) s0) sf =
       (if cellBit (r (.GPR 0#5) s0) pos s0 then 1#32 else 0#32) := by
     rw [h_run]
     simp only [read_mem_bytes_of_w, read_mem_bytes_write_mem_bytes_self (by decide : 4 ≤ 2 ^ 64), cellBit, pos, w32]
     rfl
+
   refine ⟨?_, ?_, hout, ?spec, ?branch, ?_, ?regs, ?mem⟩
   case spec =>
     intro cs b hcs hb
@@ -253,6 +258,7 @@ theorem r4s_set_bit_ok (s0 sf : ArmState) (h_entry : Entry set_bit_program entry
     MEM_UNCHANGED_EXCEPT [(r (.GPR 0#5) s0 + BitVec.ofNat 64 ((w32 2#5 s0).toNat / 8), 1)] (sf, s0) := by
   step_bit set_bit_program entry_r4s_set_bit [0x10d68-0x10db4] h_entry herr h_run h_pos
   cell_value h_run
+
   let pos := (w32 2#5 s0).toNat
   let cells := r (.GPR 0#5) s0
   let len := (r (.GPR 1#5) s0).toNat
@@ -267,6 +273,7 @@ theorem r4s_set_bit_ok (s0 sf : ArmState) (h_entry : Entry set_bit_program entry
       rfl
     · rw [rd_wr_sep (different_bytes cells (by omega) (by omega) same), ite_eq_right (by omega)]
       simp only [read_mem_bytes_of_w]
+
   refine ⟨?_, ?_, update, update.set, update.write h_pos, ?_, ?regs, ?mem⟩
   reg_out_exit h_run herr
 
@@ -297,9 +304,11 @@ theorem r4s_is_consensus_cost_valid_correct (s0 sf : ArmState)
   step_range is_consensus_cost_valid_program [0x10c44-0x10c54] using hpc hprog herr at h_run
     [BitVec.reduceSetWidth, BitVec.reduceAnd, BitVec.reduceOr, BitVec.reduceNot,
       cost_bits]
+
   have hx0 : r (.GPR 0#5) sf = (if (w32 0#5 s0).toNat ≤ 4000050000 then 1#64 else 0#64) := by
     rw [h_run]
     simp (config := {decide := true}) only [state_simp_rules]
+
   refine ⟨?_, hx0, ?spec, ?_, ?regs, ?mem⟩
   case spec =>
     intro J jc A B t ht
@@ -308,6 +317,7 @@ theorem r4s_is_consensus_cost_valid_correct (s0 sf : ArmState)
     · simp only [show min (costBound jc t) (2 ^ 32 - 1) ≤ 4000050000 by omega, h, ↓reduceIte]
     · simp only [show ¬ min (costBound jc t) (2 ^ 32 - 1) ≤ 4000050000 by omega, h, ↓reduceIte]
       decide
+
   all_goals subst h_run
   case regs => close_w_regs
   case mem =>
@@ -339,12 +349,14 @@ theorem r4s_total_frames_ok (s0 sf : ArmState)
   simp only [extraFramesAt] at h_ok ⊢
   have hn : ¬ 4294967293 < (read_mem_bytes 4 (r (.GPR 0#5) s0 + 4#64) s0).toNat := by omega
   step_frames hpc hprog herr h_run [hn]
+
   have hout : (read_mem_bytes 4 (r (.GPR 1#5) s0) sf).toNat =
       (read_mem_bytes 4 (r (.GPR 0#5) s0 + 4#64) s0).toNat + 2 := by
     rw [h_run]
     simp only [read_mem_bytes_of_w, read_mem_bytes_write_mem_bytes_self (by decide : 4 ≤ 2 ^ 64),
       BitVec.toNat_add, BitVec.toNat_ofNat]
     omega
+
   refine ⟨?_, ?_, hout, fun t ht => by rw [hout, ht, totalFrames, ioExtraFrames, Nat.add_comm], ?_, ?regs, ?mem⟩
   reg_out_exit h_run herr
 
@@ -361,6 +373,7 @@ theorem r4s_total_frames_overflow (s0 sf : ArmState)
   simp only [read_pc, read_err, entry_r4s_total_frames] at hpc herr
   simp only [extraFramesAt] at h_ovf ⊢
   step_frames hpc hprog herr h_run [h_ovf]
+
   subst h_run
   refine ⟨?_, ?_, fun t ht => by
     rw [totalFrames, ioExtraFrames, ← ht]
@@ -477,12 +490,14 @@ theorem r4s_total_cells_ok (s0 sf : ArmState) (A B : Ty) (h_pre : TotalCellsPre 
   rw [sub16] at sO
   have h1 : ¬ 2 ^ 32 ≤ A.bitSize + B.bitSize := by omega
   step_typed s0 h_pre h_len h_src h_tgt h_run with hA' hB' h [rd_wr_sep sO, h.1, h.2 h1, h1, Nat.not_le.mpr h_fit]
+
   have hval : (read_mem_bytes 4 (r (.GPR 5#5) s0) sf).toNat =
       A.bitSize + B.bitSize + (read_mem_bytes 4 (r (.GPR 4#5) s0) s0).toNat := by
     rw [h_run]
     simp (config := {decide := true}) only [state_simp_rules, pack_ok_val]
     rw [BitVec.toNat_add, BitVec.toNat_add, hA', hB']
     omega
+
   subst h_run
   refine ⟨by stack_post h_pre, by simp (config := {decide := true}) only [state_simp_rules],
     hval, fun t ht => by rw [hval, ht, totalCells], ?mem⟩
@@ -547,14 +562,17 @@ theorem r4s_total_cells_invalid_type (s0 sf : ArmState) (steps : Nat) (h_pre : T
   generalize hS : nodeSrc (r (.GPR 3#5) s0) s0 = sv at h_bad
   generalize hT : nodeTgt (r (.GPR 3#5) s0) s0 = tv at h_bad
   simp only [nodeSrc, nodeTgt, tyTag, entryAddr] at hS hT h_bad
+
   rcases h_bad with ⟨rfl, houtS⟩ | ⟨hinS, hrest⟩
   · have hbad := Nat.not_lt.mpr houtS
     step_cells h_pre h_run [rd_wr_sep sS, hlen, hS, hbad]
     cells_err_exit s0 h_pre h_run
+
   have sAt := entry_sep h_arena hinS
   rcases hrest with ⟨rfl, hbad⟩ | ⟨htag, hrest⟩
   · step_cells h_pre h_run [rd_wr_sep sS, rd_wr_sep sAt, hlen, hS, hinS, hbad]
     cells_err_exit s0 h_pre h_run
+
   have htagS := Nat.not_lt.mpr htag
   rcases hrest with ⟨rfl, houtT⟩ | ⟨rfl, hinT, hbad⟩
   · have hbad := Nat.not_lt.mpr houtT
@@ -581,6 +599,7 @@ private theorem cell_witness (program : Program) (entry arg len : BitVec 64) (po
     (setWidth 64 pos) arg (cellMem 0x30000#64 cs)
   simp only [BitVec.ofNat_eq_ofNat] at h0 h2
   refine ⟨s, he, h1, by rw [w32, h2, sw32_sw64], h3, fun k hk b hb => ?_⟩
+
   have hi : k / 8 < 2 ^ 64 := by
     have := len.isLt
     omega
@@ -659,6 +678,7 @@ private theorem totals_witness (E : List (Nat × Nat × Nat × Nat)) (capacity l
       0x180000000#64 0x200000000#64 0x200000010#64 0x300000000#64 (by decide)
       (totalsMem E src tgt extra)
   simp only [BitVec.ofNat_eq_ofNat] at x0 x1 x2 x3 x4 x5 sp
+
   refine ⟨s, ?_, ⟨he, ?_, ?_, ?_, ?_⟩, x0, x1, x2, ?_, ?_, ?_⟩
   · intro a ha
     rw [hm, totalsMem]
@@ -706,6 +726,7 @@ private theorem totals_arena (A B : Ty) (extra : BitVec 32) (hA : A.bitSize < 2 
   have hl : E.length = nodes A + nodes B := by simp only [E, List.length_append, arena_length]
   have ha : 0 < nodes A := by cases A <;> simp [nodes]
   have hb : 0 < nodes B := by cases B <;> simp [nodes]
+
   refine typed_totals_witness A B extra E (by omega) (0 + nodes A - 1) (nodes A + nodes B - 1)
     (by omega) (by omega) fun s hm => ⟨arena_tyAt E (by omega) s hm A 0 (by omega) hA ?_,
       arena_tyAt E (by omega) s hm B (nodes A) (by omega) hB ?_⟩
@@ -749,6 +770,7 @@ private theorem wordArena_tyAt (s : ArmState)
   have hu : TyAt 0x30000#64 wordArena.length s 0 .unit := by
     obtain ⟨ht, -, -, hw⟩ := arenaMem_field wordArena (by omega) 0 (by omega) hm
     exact ⟨by omega, ht, hw⟩
+
   induction n with
   | zero =>
     obtain ⟨ht, hL, hR, hw⟩ := arenaMem_field wordArena (by omega) 1 (by omega) hm
@@ -787,6 +809,7 @@ theorem r4s_total_cells_invalid_type_pre_satisfiable (target : Bool) (idx tag : 
   let src := if target then 0#32 else idx
   let tgt := if target then idx else 0#32
   obtain ⟨s, hm, hp, h0, h1, h2, hs, htgt, -⟩ := totals_witness E 2#64 2#64 (by decide) src tgt 0#32
+
   have hgood : tyTag 0x30000#64 0 s = 0#32 := by
     rw [(arenaMem_field E (by simp [E]) 0 (by simp [E]) hm).1]
     rfl
@@ -794,6 +817,7 @@ theorem r4s_total_cells_invalid_type_pre_satisfiable (target : Bool) (idx tag : 
     rw [(arenaMem_field E (by simp [E]) 1 (by simp [E]) hm).1]
     change BitVec.ofNat 32 tag.toNat = tag
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
+
   refine ⟨_, hp, by simp +decide only [h1, h2], hs, htgt, h0.symm ▸ hbad, ?_⟩
   simp only [InvalidType, h0, h2, hs, htgt, show (2#64).toNat = 2 from rfl]
   cases target <;> by_cases hx : idx.toNat < 2

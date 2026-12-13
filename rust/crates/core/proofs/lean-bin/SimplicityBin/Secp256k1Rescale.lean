@@ -1,5 +1,6 @@
-import SimplicityBin.Secp256k1Calls
 import SimplicityCore.Spec.Jets.Core
+
+import SimplicityBin.Secp256k1Calls
 
 /-! # Linked Jacobian rescaling
 
@@ -62,8 +63,10 @@ private theorem start (s0 sf : ArmState) (hp : Pre s0) (h_run : sf = run 13 s0) 
   obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := hp.toEntry
   simp only [reg, stack, read_pc, read_err, entry_r4s_gej_rescale,
     entry_r4s_fe_square, BitVec.ofNat_eq_ofNat] at h_s0_pc h_s0_err ha ⊢
+
   sym_n 13
   case h_s1_sp_aligned => exact sp_aligned_sub h_s0_sp_aligned _ (by decide)
+
   simp only [memory_rules] at *
   mem_simp [rdn_wr_disj ha, rdn_wr_disj_b ha, read_bytes_write_bytes_self, true_and]
   exact ⟨by sym_regs [changed, volatile], fun _ _ h => by
@@ -137,6 +140,7 @@ private theorem Live.mul {x y z : ArmState → Addr} (h : Live e s pc) (site : S
   generalize hu : run 4 s = u at hr
   obtain ⟨pc', err, pg, link, a, b, out, mem, k⟩ := site s u h.entry hu.symm
   have live := h.move (Calls.entry_of h.entry pc' err pg k) k
+
   obtain ⟨ret, fr, valOut⟩ :=
     invoke .mul live.entry (a.trans hx) (b.trans hy) (out.trans hd) live.child rfl hp hq ho hr
   rw [mem] at valOut
@@ -161,6 +165,7 @@ private theorem tail (hp : Pre e) (h : Live e s 0x129e4)
   simp only [h.sp, lo, hi, extractLsb'_append_lo64, extractLsb'_append_hi64] at lr r21 r20 r19
   simp only [h.point, h.scale, h.out] at x y dest
   rw [h.sp, stack, show BitVec.ofNat 64 96 = 96#64 from rfl, BitVec.sub_add_cancel] at sp
+
   have xs : mem_separate' (reg 0 e) 96 (stack e 192) 192 := hp.sep.get 0 3
   have ys : mem_separate' (reg 1 e) 32 (stack e 192) 192 := hp.sep.get 1 3
   have os : mem_separate' (reg 2 e) 96 (stack e 192) 192 := hp.sep.get 2 3
@@ -175,6 +180,7 @@ private theorem tail (hp : Pre e) (h : Live e s 0x129e4)
     (by frame_sep os) hr
   rw [mem, sub_word (p := reg 0 e + 64#64) (by sep_omega xs)
       (fr _ _ (by sep_omega xo) (by sep_omega xs)), sub_word ys.ha (fr _ _ (hp.sep.get 1 2) ys)] at z
+
   have k : ∀ f, f ∉ volatile → r f t = r f e := by
     have restored : ∀ f, f ∉ volatile → r f u = r f e := by
       close_saved_regs volatile [.GPR 19, .GPR 20, .GPR 21, .GPR 30, .GPR 31] via [regs, h.regs]
@@ -194,6 +200,7 @@ private theorem scale (a : Gej) (c : Nat) :
   have hc : Secp.cube (feNorm c) = Secp.cube c := by
     rw [Secp.cube, hs, mul_norm_right]
     rfl
+
   simp only [Secp.gejRescale, Secp.scaleXY, normGej, normGe, mul_norm_left, mul_norm_right, hs, hc]
   split
   · rename_i h
@@ -214,6 +221,7 @@ private theorem coordinates (e t : ArmState) (hp : Pre e) (hr : t = run 2052 e) 
   obtain ⟨pc', err, pg, sp, out, sc, pt, link, x, dst, lo, hi, regs, fa⟩ := start e a hp ha.symm
   have aLive : Live e a entry_r4s_fe_square :=
     ⟨⟨pc', pg.trans hp.program, stack_aligned sp hp.sp_aligned, err⟩, sp, out, sc, pt, regs⟩
+
   have xs : mem_separate' (reg 0 e) 96 (stack e 192) 192 := hp.sep.get 0 3
   have ys : mem_separate' (reg 1 e) 32 (stack e 192) 192 := hp.sep.get 1 3
   have os : mem_separate' (reg 2 e) 96 (stack e 192) 192 := hp.sep.get 2 3
@@ -222,6 +230,7 @@ private theorem coordinates (e t : ArmState) (hp : Pre e) (hr : t = run 2052 e) 
   have sq : mem_separate' (stack e 96) 32 (stack e 192) 96 := by frame_sep leg
   have cu : mem_separate' (stack e 96 + 32#64) 32 (stack e 192) 96 := by frame_sep leg
   have scaleMem : mem_separate' (reg 1 e) 32 (stack e 192) 96 := by sep_omega ys
+
   obtain ⟨ret, fb, v2⟩ := invoke .sq aLive.entry x x dst aLive.child rfl scaleMem scaleMem sq hb.symm
   have bLive : Live e b 0x129b4 := aLive.move (ret.entry_at aLive.entry link) ret.preserve
   obtain ⟨cLive, fc, v3⟩ := bLive.mul sites.1 bLive.sp bLive.scale
@@ -231,6 +240,7 @@ private theorem coordinates (e t : ArmState) (hp : Pre e) (hr : t = run 2052 e) 
   obtain ⟨fLive, ff, vy⟩ := dLive.mul sites.2.2 (congrArg (· + 32#64) dLive.point)
     (congrArg (· + 32#64) dLive.sp) (congrArg (· + 32#64) dLive.out)
     (by sep_omega xs) cu (by sep_omega os) hf.symm
+
   have unchanged (n p) (hs : mem_separate' p n (stack e 192) 96)
       (h2 : mem_separate' p n (stack e 96) 32) (h3 : mem_separate' p n (stack e 96 + 32#64) 32)
       (ho : mem_separate' p n (reg 2 e) 96) :
@@ -243,8 +253,10 @@ private theorem coordinates (e t : ArmState) (hp : Pre e) (hr : t = run 2052 e) 
     intro n p ho hs
     refine (unchanged n p (by sep_omega hs) ?_ ?_ ho).trans (fa n p ?_)
     all_goals frame_sep hs
+
   obtain ⟨rt, ft, lx, ly, lz⟩ := tail hp fLive
     ((saved 64#64 (by decide) (by decide)).trans lo) ((saved 80#64 (by decide) (by decide)).trans hi) fr hr
+
   have inputMem {p : Addr} (hs : mem_separate' p 32 (stack e 192) 192) :
       word c.mem p = word e.mem p := by
     rw [fc.keep (by frame_sep hs) (by sep_omega hs),
@@ -286,11 +298,13 @@ theorem r4s_gej_rescale_pre_satisfiable (x y z c : Limbs) :
   obtain ⟨e, he, h0, h1, h2, _, hsp, hm⟩ :=
     args_witness text_program entry_r4s_gej_rescale 0x30000#64 0x40000#64 0x50000#64 0#64
       (store 0x40000#64 c (put 0x30000#64 x y z rodataMem))
+
   refine ⟨e, ⟨he, ?_⟩, ?_, ?_⟩
   · simp only [reg, stack, h0, h1, h2, hsp, Memory.Region.pairwiseSeparate, List.pairwise_cons,
       List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq, Memory.Region.separate]
     simp
     decide
+
   · simp only [memory_rules] at hm
     simp only [Coordinates, reg, h0, load, hm]
     have coords := put_loads (p := 0x30000#64) (by decide) x y z rodataMem
@@ -298,6 +312,7 @@ theorem r4s_gej_rescale_pre_satisfiable (x y z c : Limbs) :
       load (0x30000#64 + 64#64) (store _ _ _) = z
     rw [load_other (by decide), load_other (by decide), load_other (by decide)]
     exact coords
+
   · simp only [memory_rules] at hm
     simp only [reg, h1, load, hm]
     exact load_store (a := 0x40000#64) (by decide) c _

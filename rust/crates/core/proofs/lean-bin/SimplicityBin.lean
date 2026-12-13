@@ -1,11 +1,12 @@
 import SimplicityCore.Spec
-import SimplicityBin.Sha256Round
-import SimplicityBin.Merkle
-import SimplicityBin.CoreJets
+
 import SimplicityBin.BitMachinePrims
+import SimplicityBin.CoreJets
+import SimplicityBin.Merkle
 import SimplicityBin.Secp256k1Add
 import SimplicityBin.Secp256k1Rescale
 import SimplicityBin.Secp256k1ScalarMul
+import SimplicityBin.Sha256Round
 
 /-! # Track B machine-code proofs
 

@@ -72,6 +72,7 @@ private theorem wide_val (x y : Limbs) :
   have hy : lowVal (limbAt y) 8 = val y := by
     simp only [lowVal, limbAt, val]
     omega
+
   rw [hlo, hy, Nat.mul_comm (val y)] at h8
   exact h8
 
@@ -155,6 +156,7 @@ private theorem finish_val (l h : Limbs) : val (finish l h) = (val l + 2^256 * v
   have hv : val v.1 + 2^256 * v.2.toNat = val u.1 + 4294968273 * u.2.toNat := by
     rw [← split_val u.2]
     exact fold_val _ _
+
   have hl := val_lt l
   have hh := val_lt h
   have hu1 := val_lt u.1
@@ -166,6 +168,7 @@ private theorem finish_val (l h : Limbs) : val (finish l h) = (val l + 2^256 * v
   have ht : w.2.toNat ≤ 1 := by
     unfold secpP at hwlt
     omega
+
   change val (reduce CP w.1 w.2) = _
   rw [reduce_val (show val CP + secpP = 2^256 by decide +kernel) _ _ ht hwlt,
     hw, fold_mod, hv, fold_mod, hu, fold_mod]
@@ -217,8 +220,10 @@ theorem bodies : BodyProof mul ∧ BodyProof sqr := by
     obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := hp
     simp only [mul, sqr, Body, left, w32, addr, read_pc, read_err, BitVec.ofNat_eq_ofNat]
       at h_s0_pc h_s0_program h_s0_err ha ⊢
+
     sym_n 29
     simp only [memory_rules] at *
+
     refine ⟨by sym_regs [scratch, volatile], ?_⟩
     set_option backward.isDefEq.respectTransparency false in
     mem_simp [writeRow, mac, addRow, load, ldp_lo ha, ldp_lo_a ha, ldp_hi ha, ldp_hi_a ha, arm_shift,
@@ -249,8 +254,10 @@ theorem prologues : Prologue mul ∧ Prologue sqr := by
     obtain ⟨⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩, hx, _⟩ := hp
     simp only [mul, sqr, frameBase, stack, left, w32, read_pc, read_err, entry_r4s_fe_multiply,
       entry_r4s_fe_square, BitVec.ofNat_eq_ofNat] at h_s0_pc h_s0_program h_s0_err hx ⊢
+
     sym_n 13
     case h_s1_sp_aligned => exact sp_aligned_sub h_s0_sp_aligned _ (by decide)
+
     simp only [memory_rules] at *
     mem_simp [load, rdn_wr_sep hx, rdn_wr_sep_a hx, ldp_lo hx.ha, ldp_hi hx.ha,
       ldp_lo_a hx.ha, ldp_hi_a hx.ha, BitVec.reduceAdd, true_and]
@@ -276,6 +283,7 @@ theorem zero_load {p : BitVec 64} {n : Nat} (hp : mem_legal' p n) (hn : 32 ≤ n
   have hz {a : BitVec 64} (ha : mem_legal' a 16) (mem : Memory) :
       Memory.read_bytes 4 a (Memory.write_bytes 16 a 0#128 mem) = 0#32 := by
     simpa only [BitVec.add_zero] using zero_read ha mem 0#64 (by decide)
+
   mem_simp [load, zero, rdn_wr_disj_b h32, hz h0, zero_read h0, hz h1]
   rw [show 20#64 = 16#64 + 4#64 by decide, show 24#64 = 16#64 + 8#64 by decide,
     show 28#64 = 16#64 + 12#64 by decide, ← BitVec.add_assoc, ← BitVec.add_assoc, ← BitVec.add_assoc,
@@ -381,16 +389,19 @@ private theorem loop_step (k : Kernel c) (hp : WritePre c.pg c.entry c.out 96 e)
   have he : Entry c.pg c.loop s := ⟨l.pc.trans (ite_eq_left hi), l.prog, l.toFrame.align hp, l.err⟩
   have had : addr s = frameBase e + off i := by rw [addr, l.base, l.index]
   have hb := k.body s _ he (had.symm ▸ ha) rfl
+
   rw [show 30 = 29 + 1 by rfl, run_plus]
   generalize run 29 s = t at hb ⊢
   obtain ⟨pc, err, pg, sp, out, src, base, lhs, idx, flag, regs, hm⟩ := hb
   rw [l.index, off_next, off, cmp_z _ 32 _ (by decide) (by omega)] at flag
   simp only [show 4 * (i + 1) = 32 ↔ i + 1 = 8 by omega] at flag
   rw [loop_branch (k.branch _ (pg.trans l.prog) pc err) hi flag]
+
   have hy' : mem_separate' (r (.GPR c.src) e + off i) 4 (frameBase e) 96 := by sep_omega hy
   rw [had, l.window, l.lhs, l.src, l.index, l.outside _ _ hy', limbAt_load _ _ hi] at hm
   have mem : (w .PC (if i + 1 < 8 then c.loop else c.tail) t).mem = writeRow (frameBase e + off i) z s.mem := by
     simpa only [memory_rules] using hm
+
   refine ⟨⟨by rw [w_program, pg, l.prog], by rw [r_of_w_different (by decide), err],
     by rw [r_of_w_different (by decide), sp, l.sp], by rw [r_of_w_different (by simp), out, l.out],
     fun f h => by rw [r_of_w_different (ne_pc_of_not_mem h), regs f h, l.regs f h],
@@ -425,6 +436,7 @@ private theorem product (k : Kernel c) (hp : WritePre c.pg c.entry c.out 96 e)
     (start_loop k hp _) (fun hi h => loop_step k hp hy hi h) 8 (by decide)
   dsimp only
   rw [show 253 = 13 + 30 * 8 by rfl, run_plus]
+
   refine ⟨h8.toFrame, h8.pc, Prod.ext ?_ h8.window⟩
   have digit (i : Nat) (hi : i < 8 := by decide) := h8.prefixWords i hi
   have low := digit 0
@@ -480,12 +492,15 @@ theorem tails : Tail mul ∧ Tail sqr := by
   all_goals
     obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := hp
     simp only [mul, sqr, read_pc, read_err, BitVec.ofNat_eq_ofNat] at h_s0_pc h_s0_program h_s0_err ho ⊢
+
     sym_n 151
     case h_s150_sp_aligned => exact sp_aligned_add h_s149_sp_aligned _ (by decide)
+
     simp only [memory_rules] at *
     mem_simp [rdn_wr_sep ho, rdn_wr_sep_b ho, true_and]
     refine ⟨by sym_regs [scratch, volatile],
       fun n b hd => by mem_simp [rdn_wr_sep_a hd, rdn_wr_sep_ab hd, Nat.le_refl], ?_⟩
+
     mem_simp [load_stores ho.hb, ldp_lo ho.ha, ldp_hi ho.ha, ldp_lo_a ho.ha, ldp_hi_a ho.ha,
       BitVec.reduceAdd, BitVec.not_not, high_word, lsr32]
     simp only [finish, fold, shift_plus, reduce_top]
@@ -506,10 +521,12 @@ theorem kernel_result (k : Kernel c) (t : Tail c) (hp : WritePre c.pg c.entry c.
   obtain ⟨hf, pc, hz⟩ := product k hp hy
   rw [show 404 = 253 + 151 by rfl, run_plus] at hrun
   generalize run 253 e = m at hf pc hz hrun
+
   obtain ⟨err, ret, pg, sp, h22, h21, h20, h19, regs, mem, hl⟩ :=
     t m s ⟨pc, hf.prog, hf.align hp, hf.err⟩ (by
       rw [hf.sp, hf.out]
       exact hp.dest) hrun
+
   obtain ⟨ha, hb⟩ := hf.saved
   simp only [hf.sp, ha, hb, extractLsb'_append_lo64, extractLsb'_append_hi64] at h22 h21 h20 h19
   rw [hf.sp, frameBase, stack, show BitVec.ofNat 64 96 = 96#64 by rfl, BitVec.sub_add_cancel] at sp

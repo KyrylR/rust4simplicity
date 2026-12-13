@@ -1,4 +1,5 @@
 import Arm.Exec
+
 import SimplicityBin.Program.Sha256
 
 /-! # Instruction-coverage audit
@@ -43,6 +44,7 @@ private def auditRoutine (sym : String) (entry : BitVec 64) (program : Program) 
     if entry < addr then min stop addr else stop) (text_base + BitVec.ofNat 64 text_size)
   let count := (stop - entry).toNat / 4
   let mut failures := 0
+
   for i in [0:count] do
     let pc := entry + BitVec.ofNat 64 (4 * i)
     let valid := match program.find? pc with
@@ -51,6 +53,7 @@ private def auditRoutine (sym : String) (entry : BitVec 64) (program : Program) 
     unless valid do
       IO.eprintln s!"FAIL {sym}: unexpected instruction boundary at 0x{pc.toHex}"
       failures := failures + 1
+
   if (sym == "r4s_fe_multiply" || sym == "r4s_fe_square") && count != 194 then
     IO.eprintln s!"FAIL {sym}: expected 194 instructions"
     failures := failures + 1
@@ -68,6 +71,7 @@ def main : IO UInt32 := do
     if (text_program.find? pc).isNone then
       IO.eprintln s!"FAIL missing .text word at 0x{pc.toHex}"
       failures := failures + 1
+
   let mut secpRoutines := 0
   let functions := SimplicityBin.Program.Sha256.all
   for (sym, entry, program) in functions do
@@ -81,6 +85,7 @@ def main : IO UInt32 := do
   unless secpRoutines == 17 do
     IO.eprintln s!"FAIL expected seventeen secp256k1 routines, found {secpRoutines}"
     failures := failures + 1
+
   for (name, program) in SimplicityBin.Program.Sha256.programs do
     for (pc, word) in program do
       words := words + 1
@@ -92,6 +97,7 @@ def main : IO UInt32 := do
       | some why =>
         IO.eprintln s!"FAIL {name} 0x{pc.toHex} 0x{word.toHex}: {why}"
         failures := failures + 1
+
   let n := functions.length
   let p := SimplicityBin.Program.Sha256.programs.length
   if failures == 0 then

@@ -1,6 +1,8 @@
 import SimplicityCore.Spec.SHA256
-import SimplicityBin.Abi
+
 import SimplicityBin.Program.Sha256
+
+import SimplicityBin.Abi
 
 /-! # `r4s_sha256_{ch,maj,bsig0,bsig1,ssig0,ssig1}`
 
@@ -40,6 +42,7 @@ theorem extr_self_eq_rotateRight (x : BitVec 32) (n : Nat) (h : n < 32) :
   intro i hi
   simp only [BitVec.getLsbD_extractLsb', BitVec.getLsbD_append, BitVec.getLsbD_rotateRight,
     Nat.mod_eq_of_lt h, hi, decide_true, Bool.true_and]
+
   by_cases h1 : n + i < 32
   · simp [h1, show i < 32 - n by omega]
   · simp only [h1, show ¬ i < 32 - n by omega, ite_false]

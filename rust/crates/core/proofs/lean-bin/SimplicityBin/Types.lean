@@ -1,5 +1,6 @@
-import SimplicityBin.ByteMem
 import SimplicityCore.Spec.Ty
+
+import SimplicityBin.ByteMem
 
 /-! # The type-arena exports of `bin-abi`
 
@@ -221,7 +222,9 @@ theorem r4s_ty_bit_width_ok (s0 sf : ArmState) (A : Ty) (h_pre : TyPre entry_r4s
   have hbs := h_ty.bitSize_lt
   simp only [w32, tyTag, tyWidth, entryAddr] at hlt htag' hwid
   have hlen := Nat.not_lt.mpr h_len
+
   step_bw h_pre h_run [hlen, hlt, htag', hwid]
+
   obtain ⟨_, hprog, hsp, herr⟩ := h_pre.toEntry
   simp only [read_err] at herr
   refine ⟨⟨?_, ?_, ?_, ?_, ?regs⟩, ?_, ?width, ?mem⟩
@@ -283,10 +286,12 @@ private theorem pad_ok (side : Side) (s0 sf : ArmState) (A B : Ty)
   generalize hr : tyRight (r (.GPR 0#5) s0) (w32 3#5 s0).toNat s0 = rv at hlB hwB
   simp only [w32, tyTag, tyLeft, tyRight, tyWidth, entryAddr] at hlt htag hl hr hwA hwB
   have hlen := Nat.not_lt.mpr h_len
+
   step_pad side h_pre h_run [rd_wr_sep (entry_sep h_arena hlt), rd_wr_sep h_pre.out_sep.symm,
     rd_wr_sep (field_sep h_arena hlt 4 (by decide)), rd_wr_sep (field_sep h_arena hlt 8 (by decide)),
     rd_wr_sep (field_sep h_arena hlA 12 (by decide)), rd_wr_sep (field_sep h_arena hlB 12 (by decide)),
     hlen, hlt, htag, hl, hr, hlA, hlB, hwA, hwB]
+
   · ty_pad_ok_exit s0 h_pre (
       rw [Side.pad, csel_sub _ _ hB.bitSize_lt hA.bitSize_lt, Ty.padL]
       omega)
@@ -368,6 +373,7 @@ private theorem pad_invalid_child (side : Side) (s0 sf : ArmState)
   generalize hr : tyRight (r (.GPR 0#5) s0) (w32 3#5 s0).toNat s0 = rv at h_child
   simp only [w32, tyTag, tyLeft, tyRight, entryAddr] at h_idx h_tag hl hr
   have sL := field_sep h_arena h_idx 4 (by decide)
+
   split at h_run
   · rename_i hcl
     pad_error s0 side h_pre h_run h_len h_arena h_idx [rd_wr_sep sL, h_tag, hl, Nat.not_lt.mpr hcl]
@@ -444,6 +450,7 @@ private theorem arenaMem_read (E : List (Nat × Nat × Nat × Nat)) (a : BitVec 
     simp only [Memory.read, read_store, arenaMem, hA c hc]
     rw [ite_eq_left (by omega), show (16 * i + 4 * j + c) / 16 = i by omega,
       show (16 * i + 4 * j + c) % 16 / 4 = j by omega, show (16 * i + 4 * j + c) % 4 = c by omega]
+
   have first := byte 0 (by decide)
   simp only [BitVec.add_zero] at first
   rw [read_bytes_4, byte 3 (by decide), byte 2 (by decide), byte 1 (by decide), first]
@@ -465,6 +472,7 @@ theorem arenaMem_field (E : List (Nat × Nat × Nat × Nat)) (hE : E.length < 2 
   all_goals try
     simp only [entryAddr, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.reducePow]
     omega
+
   refine ⟨arenaMem_read E _ i 0 hi (by decide) ?_, arenaMem_read E _ i 1 hi (by decide) ?_,
     arenaMem_read E _ i 2 hi (by decide) ?_, arenaMem_read E _ i 3 hi (by decide) ?_⟩
   all_goals intro c hc
@@ -495,12 +503,14 @@ theorem arena_tyAt (E : List (Nat × Nat × Nat × Nat)) (hE : E.length < 2 ^ 28
     have widths : A.bitSize < 2 ^ 32 ∧ B.bitSize < 2 ^ 32 := by
       simp only [Ty.bitSize] at hbs
       omega
+
     have hroot := hsub (nodes A + nodes B) (by omega)
     rw [arena, getD_app_r _ (Nat.le_of_eq children)] at hroot
     simp only [List.length_append, hlA, hlB, Nat.sub_self, List.getD_cons_zero] at hroot
     obtain ⟨hT, hL, hR, hW⟩ := arenaMem_field E hE (base + (nodes A + nodes B)) (by omega) hs
     rw [hroot] at hT hL hR hW
     simp only [field] at hT hL hR hW
+
     rw [show base + (nodes A + nodes B + 1) - 1 = base + (nodes A + nodes B) by omega]
     refine ⟨by omega, by rw [hT], hbs, by rw [hW], ?_, ?_⟩
     · rw [hL, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
@@ -533,6 +543,7 @@ private theorem ty_witness_tyAt (entry : BitVec 64) (A : Ty) (hA : A.bitSize < 2
   have hI : (setWidth 32 (BitVec.ofNat 64 (nodes A - 1))).toNat = 0 + nodes A - 1 := by
     rw [BitVec.toNat_setWidth, BitVec.toNat_ofNat, Nat.zero_add]
     omega
+
   have h := arena_tyAt (arena A 0) (by omega) s0 (fun a _ => hmem a) A 0 (by omega) hA (fun k _ => by rw [Nat.zero_add])
   rw [hl] at h
   exact ⟨s0, he, x0, by rw [x1, hN], by rw [x2, hN], x4, sp,

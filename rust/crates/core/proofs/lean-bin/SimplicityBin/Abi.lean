@@ -1,9 +1,9 @@
-import Arm.Syntax
 import Arm.Exec
 import Arm.Insts.Common
 import Arm.Memory.SeparateAutomation
-import Tactics.Sym
+import Arm.Syntax
 import Tactics.Aggregate
+import Tactics.Sym
 
 /-! # AAPCS64 entry conditions and shared proof helpers
 
@@ -255,6 +255,7 @@ theorem args6_witness (program : Program) (entry a0 a1 a2 a3 a4 a5 sp : BitVec 6
   have hr : ∀ f, r f s0 = r f (argsRegs6 program entry a0 a1 a2 a3 a4 a5 sp) := fun f => by
     cases f <;> with_unfolding_all rfl
   have sp' : r (.GPR 31#5) s0 = sp := (hr _).trans (by with_unfolding_all rfl)
+
   refine ⟨s0, ⟨?pc, ?program, ?aligned, ?err⟩, ?_, ?_, ?_, ?_, ?_, ?_, sp', ?_,
     fun n a => by simp only [s0, memory_rules]⟩
   case program => simp [s0, argsRegs6, entryState, state_simp_rules, set_program]
@@ -393,6 +394,7 @@ elab "step_range " prog:ident "[" lo:num "-" hi:num "]"
     let hex := (BitVec.ofNat 64 addr).toHexWithoutLeadingZeroes
     let id := Lean.mkCIdent (Lean.Name.str program ("stepi_eq_0x" ++ hex))
     steps := steps.push (← `(Lean.Parser.Tactic.simpLemma| $id:ident))
+
   Lean.Elab.Tactic.evalTactic (← `(tactic| simp (config := {maxSteps := 10000000, decide := true})
     (disch := simp (config := {decide := true}) only [state_simp_rules, $pg:ident, $pc:ident, $err:ident]) only
     [run_opener_general, run_opener_zero, $steps,*, state_simp_rules, decide_false, decide_true,

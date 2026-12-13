@@ -1,4 +1,5 @@
 import SimplicityCore.Spec.SHA256
+
 import SimplicityBin.ByteMem
 
 /-! # Schedule ring and context-free lemmas for `r4s_sha256_compress`
@@ -124,6 +125,7 @@ theorem rev_gather (b0 b1 b2 b3 : BitVec 8) (h₀ h₁ h₂ h₃ h₄) :
       b0 ++ b1 ++ b2 ++ b3 := by
   unfold rev_vector
   simp (disch := decide) only [↓reduceDIte, rev_elems_step, rev_elems_base]
+
   apply BitVec.eq_of_getLsbD_eq
   intro i hi
   simp only [BitVec.getLsbD_cast, BitVec.getLsbD_append, BitVec.getLsbD_setWidth,

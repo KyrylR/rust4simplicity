@@ -30,8 +30,10 @@ private theorem marshal (s0 sf : ArmState) (hp : Entry text_program entry_r4s_sc
   simp only [g, stack, Unchanged, read_pc, read_err, entry_r4s_scalar_multiply, entry_scalar_multiply,
     BitVec.ofNat_eq_ofNat] at h_s0_pc h_s0_err hx hy ⊢
   have ha := hx.hb
+
   sym_n 23
   case h_s1_sp_aligned => exact sp_aligned_sub h_s0_sp_aligned _ (by decide)
+
   simp only [memory_rules] at *
   mem_simp [load, rdn_wr_sep hx, rdn_wr_sep_a hx, rdn_wr_sep hy, rdn_wr_sep_a hy,
     BitVec.add_assoc, BitVec.reduceAdd, ldp_lo hx.ha, ldp_lo_a hx.ha, ldp_hi hx.ha, ldp_hi_a hx.ha,
@@ -49,8 +51,10 @@ private theorem unmarshal (s0 sf : ArmState) (hp : Entry text_program 0x12938 s0
     load (g 19 s0) sf.mem = load a s0.mem := by
   obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := hp
   simp only [g, Unchanged, read_pc, read_err, BitVec.ofNat_eq_ofNat] at h_s0_pc h_s0_err ho ⊢
+
   sym_n 11
   case h_s10_sp_aligned => exact sp_aligned_add h_s9_sp_aligned _ (by decide)
+
   simp only [memory_rules] at *
   mem_simp [rdn_wr_sep ho, rdn_wr_sep_b ho, load_stores ho.hb, ldp_lo ho.ha,
     ldp_hi ho.ha, ldp_lo_a ho.ha, ldp_hi_a ho.ha, BitVec.reduceAdd, true_and]
@@ -90,6 +94,7 @@ theorem r4s_scalar_multiply_correct (s t : ArmState)
       mem_separate' p n (stack s 112) 112 := by
     rw [localAddr]
     sep_omega h
+
   obtain ⟨pc, err, pg, sp, out, x, y, dest, lr, lx, ly, saved, regs, fa⟩ :=
     marshal s a hp.toEntry (locals hp.x) (locals (he.y rfl).2) ha.symm
   have align := stack_aligned sp hp.sp_aligned
@@ -97,6 +102,7 @@ theorem r4s_scalar_multiply_correct (s t : ArmState)
     change g 31 a - 224#64 = _
     rw [sp, localAddr, BitVec.add_sub_cancel]
   have leg := hp.x.hb
+
   have pre : WritePre text_program entry_scalar_multiply 8 224 a := by
     refine ⟨⟨pc, pg.trans hp.program, align, err⟩, ?_, ?_⟩
     · rw [stackEq, ← g, x, localAddr]
@@ -111,6 +117,7 @@ theorem r4s_scalar_multiply_correct (s t : ArmState)
     obtain ⟨h0, h1, h2, h3, h4, _⟩ := h
     simp only [digits, BitVec.add_assoc, BitVec.reduceAdd, h0, h1, h2, h3, h4]
     rfl
+
   obtain ⟨⟨ok, ret, pg', keep⟩, hv, fb⟩ := scalar_multiply_correct a b pre
     (by
       rw [stackEq, y, localAddr]
@@ -119,6 +126,7 @@ theorem r4s_scalar_multiply_correct (s t : ArmState)
       rw [stackEq]
       sep_omega hc)
     ((digits_frame fa (locals hc)).trans lit) hb.symm
+
   have sp' : g 31 b = stack s 112 := (keep _ (by decide)).trans sp
   have dst : g 19 b = g 2 s := (keep _ (by decide)).trans dest
   obtain ⟨et, rt, pt, st, r30, r19, kt, ft, ht⟩ := unmarshal b t
@@ -126,6 +134,7 @@ theorem r4s_scalar_multiply_correct (s t : ArmState)
     (by
       rw [sp', dst]
       exact (locals hp.dest.symm).symm) hr
+
   rw [stackEq, out] at fb
   have sv : Memory.read_bytes 16 (stack s 112 + 96#64) b.mem = g 19 s ++ g 30 s := by
     refine (fb _ _ ?_ ?_).trans saved
@@ -138,6 +147,7 @@ theorem r4s_scalar_multiply_correct (s t : ArmState)
   rw [dst, sp'] at ht
   change val (load (g 8 a) b.mem) = scMul (val (load (g 0 a) a.mem)) (val (load (g 1 a) a.mem)) at hv
   rw [out, x, y, lx, ly] at hv
+
   have hrtn : Returns s t := by
     refine ⟨et, rt.trans r30, pt.trans (pg'.trans pg), ?_⟩
     close_saved_regs volatile [.GPR 19, .GPR 30, .GPR 31] via [kt, keep, regs]
@@ -169,9 +179,11 @@ private theorem adapters :
     simp only [g, read_pc, read_err, entry_r4s_fe_multiply_beta, entry_r4s_fe_multiply,
       entry_r4s_scalar_square, entry_r4s_scalar_multiply_lambda, entry_r4s_scalar_multiply,
       beta, lambda, BitVec.ofNat_eq_ofNat] at h_s0_pc h_s0_err ⊢
+
   case' betaCall => sym_n 4
   case' square => sym_n 3
   case' lambdaCall => sym_n 4
+
   all_goals sym_regs [volatile]
 
 private theorem unary {pc target : A} {n depth steps : Nat} {y : ArmState → A}
@@ -191,6 +203,7 @@ private theorem unary {pc target : A} {n depth steps : Nat} {y : ArmState → A}
   have sp : stack a depth = stack s depth := by
     unfold stack
     rw [regs _ (by decide)]
+
   have pre : WritePre text_program target 2 depth a :=
     ⟨⟨pc', pg.trans hp.program, sp_aligned_of_sp (regs _ (by decide)) hp.sp_aligned, err⟩,
       x.symm ▸ sp.symm ▸ hp.x, dest.symm ▸ sp.symm ▸ hp.dest⟩
@@ -198,9 +211,11 @@ private theorem unary {pc target : A} {n depth steps : Nat} {y : ArmState → A}
     ⟨dest.symm ▸ he.text, sp.symm ▸ he.textStack, dest.symm ▸ he.rodata, sp.symm ▸ he.rodataStack,
       x.symm ▸ dest.symm ▸ he.x, fun _ => y'.symm ▸ dest.symm ▸ sp.symm ▸ hy⟩
   have image : RodataLoaded a := fun i h => (read_mem_bytes_of_mem_eq mem _ _).trans (hi i h)
+
   obtain ⟨⟨ok, ret, prog, rt⟩, frame, valOut, _⟩ := call a pre ex image hr
   simp only [arg, dest, x, y', mem] at valOut
   rw [dest, sp] at frame
+
   have hw : WordResult s t 1 depth (op (arg s 0) (low (y s) s.mem)) jet :=
     ⟨⟨ok, ret.trans (regs _ (by decide)), prog.trans pg, fun f h => (rt f h).trans (regs f h)⟩,
       fun k p h => (frame k p h).trans (read_mem_bytes_of_mem_eq mem k p), valOut,

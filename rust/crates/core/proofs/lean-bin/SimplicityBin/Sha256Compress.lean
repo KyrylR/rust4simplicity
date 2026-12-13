@@ -148,10 +148,12 @@ private theorem prologue (s0 sf : ArmState) (h : CompressPre s0) (h_run : sf = r
         simp only [memory_rules, hmem]
         exact prologue_outside _ _ _ _ _ _ _ _ n a hs⟩,
       hpc, hx1, hx8, by simpa using hx9, hx10, fun j hj => by omega⟩
+
   obtain ⟨⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩, -, -⟩ := h
   simp only [state_simp_rules, entry_r4s_sha256_compress] at h_s0_pc h_s0_err
   sym_n 14
   case h_s1_sp_aligned => exact sp_aligned_sub h_s0_sp_aligned 160#64 (by decide)
+
   simp only [memory_rules] at *
   sym_regs [compress_clobbers, callee_saved]
 
@@ -174,6 +176,7 @@ private theorem loop1_body (s0 sf : ArmState) (i : Nat) (A F : BitVec 64) (hi : 
     (∀ f, f ∉ loop1_clobbers → r f sf = r f s0) := by
   sym_n 12
   simp only [memory_rules] at *
+
   refine ⟨ofNat_succ i, ?z, ?mem, ?regs⟩
   case regs => sym_regs [loop1_clobbers]
   case z =>
@@ -203,6 +206,7 @@ private theorem loop1_iter {e s : ArmState} (he : CompressPre e) {i : Nat} (hi :
   rw [show 13 = 12 + 1 from rfl, run_plus,
     loop_branch (text_program.stepi_eq_0x10098 bprog bpc berr) (by omega) bz]
   generalize run 12 s = s' at bprog berr bspa bx8 bx9 bmem bregs ⊢
+
   have hF : mem_legal' (frame e) 160 := (he.separate.get 0 2).hb
   have hfr' := Frame.of_store hfr hF bprog berr bspa (bregs _ (by decide))
     (fun f hf => bregs f (not_mem_of_subset (by decide) hf)) i hi _ bmem
@@ -210,6 +214,7 @@ private theorem loop1_iter {e s : ArmState} (he : CompressPre e) {i : Nat} (hi :
     (r_of_w_different (by decide)).trans bx8,
     by rw [r_of_w_different (by decide), bx9, x9_step],
     by rw [r_of_w_different (by decide), bregs _ (by decide), hx10], fun j hj => ?_⟩
+
   rw [read_mem_bytes_of_w]
   simp only [memory_rules, bmem] at hring ⊢
   by_cases hji : j = i
@@ -274,6 +279,7 @@ private theorem middle {e s : ArmState} (he : CompressPre e) (h : Loop1At e s 16
     middle_body s (run 16 s) (r (.GPR 0#5) e) (he.separate.get 0 2).ha hpc hfr.program hfr.err
       hfr.sp_aligned (hfr.regs _ (by decide)) rfl
   have hst := hfr.state_at (he.separate.get 0 2)
+
   refine ⟨Frame.of_regs hfr bprog berr bspa (bregs _ (by decide))
     (fun f hf => bregs f (not_mem_of_subset (by decide) hf)) bmem, bpc, bx1,
     bx3.trans hfr.sp, bx7, hst ▸ bh0, hst ▸ bst, fun h => absurd h (by decide), fun j hj => ?_⟩
@@ -311,6 +317,7 @@ private theorem loop2_body (s0 sf : ArmState) (t : Nat) (F : BitVec 64) (S : Has
   simp only [w32] at ha hb hc hd he hf hg hh
   let memEq (s : ArmState) (m : Memory) : Prop := s.mem = m
   change _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ memEq sf _ ∧ _
+
   sym_n 51
   lsl2_at (r (.GPR 7#5) s5) at h_s6_x22
   lsl2_at (r (.GPR 20#5) s8) at h_s9_x26
@@ -318,12 +325,14 @@ private theorem loop2_body (s0 sf : ArmState) (t : Nat) (F : BitVec 64) (S : Has
   lsl2_at (r (.GPR 6#5) s19) at h_s20_x29
   lsl2_at (r (.GPR 24#5) s32) at h_s33_x21
   lsl2_at (r (.GPR 20#5) s49) at h_s50_memory_effects
+
   simp only [SRegs, w32, memEq, memory_rules] at *
   have hms : s5.mem = s0.mem ∧ s8.mem = s0.mem ∧ s14.mem = s0.mem ∧ s19.mem = s0.mem ∧
       s32.mem = s0.mem ∧ s49.mem = s0.mem ∧ s51.mem = s50.mem := by grind
   obtain ⟨hm5, hm8, hm14, hm19, hm32, hm49, hm51⟩ := hms
   have hR' : ∀ j, Memory.read_bytes 4 (F + BitVec.ofNat 64 (4 * (j % 16))) s0.mem = R (j % 16) :=
     fun j => hR _ (Nat.mod_lt _ (by decide))
+
   refine ⟨ofNat_succ t, ?z, ?st, ?h16, ?mem, ?regs⟩
   case regs => sym_regs [loop2_clobbers]
   case z =>
@@ -354,12 +363,14 @@ private theorem loop2_iter {e s : ArmState} (he : CompressPre e) {t : Nat} (ht :
     have hrf : mem_separate' rodata_base rodata_size (frame e) 160 := he.separate.get 4 2
     rw [hfr.mem 4 _ (rodata_word_sep hrf (by decide) t ht)]
     exact rodata_k e he.rodata_loaded t ht
+
   obtain ⟨bpc, berr, bprog, bspa, bx7, bz, bst, bh16, bmem, bregs⟩ :=
     loop2_body s (run 51 s) t (frame e) S R ht hpc hfr.program hfr.err hfr.sp_aligned
       hx7 hx1 hx3 hK hring hst rfl
   rw [show 52 = 51 + 1 from rfl, run_plus,
     loop_branch (text_program.stepi_eq_0x101a8 bprog bpc berr) (by omega) bz]
   generalize run 51 s = s' at bprog berr bspa bx7 bst bh16 bmem bregs ⊢
+
   have hF : mem_legal' (frame e) 160 := (he.separate.get 0 2).hb
   have hfr' := Frame.of_store hfr hF bprog berr bspa (bregs _ (by decide))
     (fun f hf => bregs f (not_mem_of_subset (by decide) hf)) (t % 16) (Nat.mod_lt _ (by decide)) _ bmem
@@ -411,8 +422,10 @@ private theorem epilogue_body (e s0 sf : ArmState) (X0 : BitVec 64) (H S : Hash2
   simp only [memory_rules] at h64 h80 h96 h112 h128 h144
   simp only [callee_saved, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
   have hsep' := hsep.symm
+
   sym_n 20
   case h_s19_sp_aligned => exact sp_aligned_add h_s18_sp_aligned 160#64 (by decide)
+
   simp only [memory_rules] at *
   sym_regs [epi_clobbers, callee_saved]
   mem_simp [rdn_wr_sep hsep', rdn_wr_sep_b hsep', h64, h80, h96, h112, h128, h144,
@@ -438,11 +451,13 @@ private theorem compress_full (s0 sf : ArmState) (h_pre : CompressPre s0)
   rw [show 3586 = 14 + 13 * 16 + 16 + 52 * 64 + 20 by rfl, run_plus] at h_run
   generalize run (14 + 13 * 16 + 16 + 52 * 64) s0 = s at compressed h_run
   obtain ⟨hfr, hpc, -, -, -, hh0, hst, h16, -⟩ := compressed
+
   -- The 20-step epilogue adds the working state to `*x0`, restores the saved registers and returns.
   obtain ⟨herr, hprog, hpc', hsaved, hmem, hregs⟩ :=
     epilogue_body s0 s sf (r (.GPR 0#5) s0) _ _ (h_pre.separate.get 0 2) hpc
       hfr.program hfr.err hfr.sp_aligned (hfr.regs _ (by decide)) hfr.sp hh0 hst (h16 (by decide))
       hfr.saved h_run
+
   have hst_legal : mem_legal' (r (.GPR 0#5) s0) 32 := (h_pre.separate.get 0 2).ha
   have hout : state_at (r (.GPR 0#5) s0) sf =
       SHA256.compress (state_at (r (.GPR 0#5) s0) s0) (block_at (r (.GPR 1#5) s0) s0) := by
@@ -452,6 +467,7 @@ private theorem compress_full (s0 sf : ArmState) (h_pre : CompressPre s0)
     simp only [state_at, memory_rules, hmem, epi_mem, SHA256.addState]
     close_stp4_readback hst_legal
     simp only [BitVec.add_comm]
+
   refine ⟨hprog, herr, hout, ?_, hpc', ?_, ?_⟩
   · simp only [BitVec.ofNat_eq_ofNat]
     rw [← hout]
@@ -501,6 +517,7 @@ theorem compress_pre_satisfiable (H : Hash256) (block : Fin 64 → BitVec 8) : �
   obtain ⟨s0, he, x0, x1, -, -, -, sp, x30, hmem⟩ :=
     args5_witness text_program entry_r4s_sha256_compress 0x30000#64 0x40000#64 0#64 0#64 0#64
       0x50000#64 (by decide) (witnessMem H block)
+
   refine ⟨s0, ⟨he, ?rodata, ?sep⟩, x0, x1, sp, x30, ?state, ?block⟩
   case rodata =>
     refine rodataLoaded_of_mem fun i hi => ?_
@@ -514,9 +531,11 @@ theorem compress_pre_satisfiable (H : Hash256) (block : Fin 64 → BitVec 8) : �
       simp only [rodata_base]
       bv_omega
     simp only [witnessMem, h0, h1, ↓reduceIte, ↓reduceDIte]
+
   case sep =>
     simp only [x0, x1, sp, Memory.Region.pairwiseSeparate]
     simp [Memory.Region.separate, mem_separate'.iff_omega, text_base, text_size, rodata_base, rodata_size]
+
   case block =>
     intro j
     rw [x1, hmem, Memory.read_bytes_one_eq]
@@ -527,6 +546,7 @@ theorem compress_pre_satisfiable (H : Hash256) (block : Fin 64 → BitVec 8) : �
     simp only [witnessMem, h0, show (0x40000#64 + BitVec.ofNat 64 j - 0x40000#64).toNat < 64 by omega,
       ↓reduceIte, ↓reduceDIte]
     exact congrArg block (Fin.ext h1)
+
   case state =>
     simp only [x0, state_at, hmem, read_bytes_4, Memory.read, read_store, witnessMem,
       BitVec.reduceAdd, BitVec.reduceSub, BitVec.toNat_ofNat, Nat.reducePow, Nat.reduceMod,
@@ -556,6 +576,7 @@ theorem hashesMem_spec {s : ArmState} {le0 : Bool} {hs : Nat → Hash256}
       simp only [rodata_base]
       bv_omega
     simp only [hashesMem, h0, ↓reduceIte]
+
   all_goals try
     intro hle
     subst hle

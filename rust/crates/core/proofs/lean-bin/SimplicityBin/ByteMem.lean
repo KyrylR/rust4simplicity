@@ -1,6 +1,8 @@
-import SimplicityBin.Abi
-import SimplicityBin.Program.Sha256
 import SimplicityCore.Spec.Digest
+
+import SimplicityBin.Program.Sha256
+
+import SimplicityBin.Abi
 
 /-! # Memory read/write, separation, and `ldp`/`stp` lemmas
 
@@ -90,10 +92,12 @@ theorem read_write_bytes (m : Memory) (n : Nat) (hn : n < 2 ^ 64) (a b : BitVec 
         rfl
       simp only [h1, show ¬ 2 ^ 64 - 1 < n by omega, BitVec.sub_self, BitVec.toNat_zero,
         Nat.mul_zero, ↓reduceIte, Nat.zero_lt_succ, Memory.read, read_store, Memory.write_of_eq']
+
     · have h1 : (a - b).toNat = (a - (b + 1#64)).toNat + 1 := by
         have : a - b ≠ 0#64 := fun h => hab (by bv_omega)
         bv_omega
       rw [h1]
+
       by_cases hlt : (a - (b + 1#64)).toNat < n
       · simp only [hlt, show (a - (b + 1#64)).toNat + 1 < n + 1 by omega, ↓reduceIte]
         apply BitVec.eq_of_getLsbD_eq
@@ -264,6 +268,7 @@ theorem read_bytes_write_bytes_self {n : Nat} {addr : BitVec 64} {v : BitVec (n 
       rw [show addr - (addr + 1#64) = -1#64 by bv_omega]
       rfl
     simp only [h1, show ¬ 2 ^ 64 - 1 < n by omega, ↓reduceIte, Memory.read_write_same]
+
     apply BitVec.eq_of_getLsbD_eq
     intro i hbound
     simp only [BitVec.getLsbD_cast, BitVec.getLsbD_append]

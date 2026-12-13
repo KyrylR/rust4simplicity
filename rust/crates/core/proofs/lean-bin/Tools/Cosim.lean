@@ -82,6 +82,7 @@ def families : List (String × Array Case) := [
         for a in [0#64, 0x1ffffffff#64, 0xffffffffffffffff#64] do
           cs := cs.push (umaddl Rn Rm Ra Rd, [(1, v), (2, 0xffffffff#64), (3, a)])
     pure cs),
+
   ("TBZ/TBNZ", Id.run do
     let mut cs := #[]
     for bit in [0:64] do
@@ -91,6 +92,7 @@ def families : List (String × Array Case) := [
         for v in [1#64 <<< bit, ~~~(1#64 <<< bit)] do
           cs := cs.push (tbz bit op 5 !back, [(5, v)])
     pure cs),
+
   ("CSEL/CSINC/CSINV/CSNEG", Id.run do
     let mut cs := #[]
     for (op, op2) in [(0, 0), (0, 1), (1, 0), (1, 1)] do
@@ -100,6 +102,7 @@ def families : List (String × Array Case) := [
                                (1, 1, 1)] do
             cs := cs.push (csel sf op op2 cond Rn Rm Rd, [])
     pure cs),
+
   ("ADD/ADDS/SUB/SUBS (extended register)", Id.run do
     let mut cs := #[]
     for sf in [0:2] do
@@ -110,6 +113,7 @@ def families : List (String × Array Case) := [
               for (Rn, Rm, Rd) in extendedRegs sf S do
                 cs := cs.push (addExt sf op S 0 option imm3 Rn Rm Rd, [])
     pure cs),
+
   ("LDR/STR/LDRB/STRB (register offset)", Id.run do
     let mut cs := #[]
     for option in [0b010, 0b011, 0b110, 0b111] do
@@ -121,6 +125,7 @@ def families : List (String × Array Case) := [
         for (size, opc) in fpForms do
           for (Rn, Rm, Rt) in [(1, 2, 3), (31, 2, 31), (1, 31, 1)] do
             cs := cs.push (regOff size 1 opc option S Rn Rm Rt, [])
+
     -- With bit 31 set in the W index, UXTW and SXTW produce different offsets.
     for option in [0b010, 0b110] do
       for S in [0:2] do
@@ -130,6 +135,7 @@ def families : List (String × Array Case) := [
           cs := cs.push (regOff size 0 opc option S 1 2 3,
                          [(2, 0xdeadbeef80000010#64), (1, mem_base + 0x100#64 - off)])
     pure cs),
+
   ("LDUR/STUR/LDURB/STURB", Id.run do
     let mut cs := #[]
     for (size, opc) in gprForms do
@@ -137,6 +143,7 @@ def families : List (String × Array Case) := [
         for (Rn, Rt) in [(1, 3), (31, 3), (1, 31), (31, 31), (1, 1)] do
           cs := cs.push (unscaled size 0 opc imm9 Rn Rt, [])
     pure cs),
+
   ("LDR/STR/LDRB/STRB (pre-indexed)", Id.run do
     let mut cs := #[]
     for (V, forms) in [(0, gprForms), (1, fpForms)] do
@@ -149,22 +156,28 @@ def families : List (String × Array Case) := [
           for Rt in [3, 31] do
             cs := cs.push (preIdx size V opc imm9 31 Rt, [])
     pure cs),
+
   ("FMOV/DUP/INS (general, register 31 is ZR)", zeroRegMoves.map (·, [])) ]
 
 /-- Reject undefined, constrained unpredictable and unsupported encodings. -/
 def rejects : List Nat := [
   -- UMADDL with sf cleared (unallocated), UMSUBL and SMADDL (unmodelled).
   0x1ba20c24, 0x9ba28c24, 0x9b220c24,
+
   -- Extended ADD/SUB with a shift above 4 or `opt ≠ 0`.
   addExt 1 0 0 0 3 5 1 2 3, addExt 1 0 0 0 3 6 1 2 3, addExt 0 1 1 0 3 7 1 2 3,
   addExt 1 0 0 1 3 0 1 2 3, addExt 1 0 0 2 3 0 1 2 3, addExt 1 0 0 3 3 0 1 2 3,
+
   -- Conditional select with `S = 1` or `op2 = 1x`.
   csel 1 0 0 0 1 2 3 ||| 1 <<< 29, csel 1 0 2 0 1 2 3, csel 1 1 3 0 1 2 3,
+
   -- Register offsets with `option<1> = 0` or an invalid SIMD or FP size.
   regOff 3 0 1 0b000 0 1 2 3, regOff 3 0 1 0b001 0 1 2 3, regOff 3 0 0 0b100 0 1 2 3,
   regOff 0 0 1 0b101 1 1 2 3, regOff 0 1 3 0b000 0 1 2 3, regOff 1 1 2 0b011 0 1 2 3,
+
   -- Pre-indexed transfers with writeback to `Rt` or an invalid SIMD or FP size.
   preIdx 3 0 1 8 1 1, preIdx 3 0 0 8 1 1, preIdx 0 0 1 8 5 5, preIdx 1 1 3 8 1 3,
+
   -- Unsupported register-offset, unscaled and pre-indexed transfers.
   regOff 1 0 1 0b011 0 1 2 3, regOff 2 0 2 0b011 0 1 2 3, regOff 0 0 2 0b011 0 1 2 3,
   regOff 3 0 2 0b011 0 1 2 3, unscaled 1 0 1 8 1 3, unscaled 2 0 2 8 1 3,
@@ -178,6 +191,7 @@ def runCase (name : String) (c : Case) : IO Bool := do
   let machine := machine_to_regState inst (← arm_cosim_test input name)
   let model := run 1 (regState_to_armState input)
   let ok ← regStates_match name input machine (model_to_regState inst model)
+
   match read_err model with
   | .None => return ok
   | err =>
@@ -191,6 +205,7 @@ def main : IO UInt32 := do
     if read_err (run 1 (regState_to_armState (← input_regState inst))) == .None then
       IO.println s!"accepted {inst}: {decode_raw_inst inst}"
       accepted := accepted + 1
+
   let cases := families.foldl (· ++ ·.2) #[]
   let tasks ← cases.mapIdxM fun i c => IO.asTask (runCase s!"directed{i}" c)
   let mut passed := 0
@@ -199,6 +214,7 @@ def main : IO UInt32 := do
     | .ok true => passed := passed + 1
     | .ok false => pure ()
     | .error e => IO.println s!"[Directed] harness error: {e}"
+
   let sizes := ", ".intercalate (families.map fun (f, cs) => s!"{f} {cs.size}")
   IO.println s!"[Directed] {passed} of {cases.size} tests passed ({sizes})."
   IO.println s!"[Directed] {rejects.length - accepted} of {rejects.length} \

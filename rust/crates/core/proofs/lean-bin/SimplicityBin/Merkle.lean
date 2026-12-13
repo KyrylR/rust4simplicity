@@ -1,5 +1,6 @@
-import SimplicityBin.CompressInto
 import SimplicityCore.Spec.MerkleRoot
+
+import SimplicityBin.CompressInto
 
 /-! # The Merkle-root exports of `bin-abi`
 
@@ -35,6 +36,7 @@ private theorem HashPre.of_prefix {e e' : BitVec 64} {stack : Nat} {ins ins' : L
   refine ⟨⟨hpc, hprog, sp_aligned_of_sp hsp hspa, herr⟩,
     fun i hi => (read_mem_bytes_of_mem_eq hmem 1 _).trans (hrod i hi),
     by simpa only [hsp', hout] using hw, fun a ha => ?_⟩
+
   rw [hsp', hout]
   rcases hins a ha with ha | ⟨ha1, ha2⟩
   · exact hrd a ha
@@ -87,6 +89,7 @@ private theorem compose_tail6 {entry iv : BitVec 64} {o : Nat} {H : Hash256} {s0
   have hsplit : run 3805 s0 = run 3799 (run 6 s0) := by rw [← run_plus]
   rw [h_run, hsplit]
   obtain ⟨hpc, herr, hprog, hx0, hx1, hx2, hx3, hregs, hmem⟩ := hpfx
+
   have hpre : HashPre entry_compress_2x32_into 272
       [r (.GPR 0) (run 6 s0), r (.GPR 1) (run 6 s0), r (.GPR 2) (run 6 s0)]
       (r (.GPR 3) (run 6 s0)) (run 6 s0) := by
@@ -96,6 +99,7 @@ private theorem compose_tail6 {entry iv : BitVec 64} {o : Nat} {H : Hash256} {s0
     · exact Or.inr hrod
     · exact Or.inl (Or.inl rfl)
     · exact Or.inl (Or.inr rfl)
+
   have h := compress_2x32_into_correct _ _ hpre rfl
   simp only [BitVec.ofNat_eq_ofNat, hx0, hx1, hx2, hx3, rodata_iv _ h_pre.rodata_loaded ha ho hH,
     state_at_of_mem_eq hmem, hash_at_of_mem_eq hmem] at h
@@ -166,6 +170,7 @@ theorem r4s_cmr_injl_correct (s0 sf : ArmState)
       r (.GPR 1#5) (run 5 s0) = r (.GPR 0#5) s0 ∧ r (.GPR 2#5) (run 5 s0) = r (.GPR 1#5) s0 ∧
       (∀ f, f ∉ [.GPR 0#5, .GPR 1#5, .GPR 2#5, .PC] → r f (run 5 s0) = r f s0) ∧
       (run 5 s0).mem = s0.mem := by prove_pfx s0 h_pre h_run entry_r4s_cmr_injl 5
+
   have hsplit : run 3742 s0 = run 3737 (run 5 s0) := by rw [← run_plus]
   rw [h_run, hsplit]
   obtain ⟨hpc, herr, hprog, hx0, hx1, hx2, hregs, hmem⟩ := hpfx
@@ -176,6 +181,7 @@ theorem r4s_cmr_injl_correct (s0 sf : ArmState)
     rcases ha with rfl | rfl
     · exact Or.inr ⟨by decide, by decide⟩
     · exact Or.inl rfl
+
   have h := compress_half_into_correct _ _ hpre rfl
   have hiv := rodata_iv (addr := iv_cmr_injl) (o := 352) (H := Merkle.cmrInjlIv) s0
     h_pre.rodata_loaded (by decide) (by decide) (by decide +kernel)
@@ -263,6 +269,7 @@ private theorem ihr_pro (s0 sf : ArmState) (h_s0_pc : r .PC s0 = entry_r4s_ihr_f
   simp only [entry_r4s_ihr_finalize] at h_s0_pc
   sym_n 11
   case h_s1_sp_aligned => exact sp_aligned_sub h_s0_sp_aligned 96#64 (by decide)
+
   refine ⟨?regs, ?s1, ?mem⟩
   case regs => sym_regs [proClobbers, ihr_saved]
   case mem =>
@@ -290,6 +297,7 @@ private theorem amr_pro (s0 sf : ArmState) (h_s0_pc : r .PC s0 = entry_r4s_amr_c
   simp only [entry_r4s_amr_comp] at h_s0_pc
   sym_n 14
   case h_s1_sp_aligned => exact sp_aligned_sub h_s0_sp_aligned 144#64 (by decide)
+
   refine ⟨?regs, ?s1, ?s2, ?mem⟩
   case regs => sym_regs [proClobbers, amr_saved]
   case mem =>
@@ -385,6 +393,7 @@ private theorem StageInv.of_call {dst lr : BitVec 64} {wroteOut : Bool} {H : Has
     apply hcall.mem
     simp only [BitVec.ofNat_eq_ofNat, hinv.sp, BitVec.add_sub_cancel]
     exact pairwiseSeparate_three hd hs hdst_stack
+
   exact ⟨⟨hcall.pc.trans hlr, hcall.program, hcall.sp_aligned, hcall.err⟩,
     (hcall.regs _ (by decide)).trans hinv.sp,
     fun f hf => (hcall.regs f (not_mem_of_subset (by decide) hf)).trans (hinv.regs f hf),
@@ -411,6 +420,7 @@ private theorem StageInv.finish {H : Hash256} {savedRegs : List StateField}
   obtain ⟨he_pc, he_err, he_prog, he_sp, he_saved, he_regs, he_mem⟩ := he
   have hsp' : r (.GPR 31#5) sZ = r (.GPR 31#5) s0 := by
     rw [he_sp, hinv.sp, ← frame_eq, BitVec.sub_add_cancel]
+
   exact ⟨he_err, he_pc, he_prog, sp_aligned_of_sp hsp' hspa0,
     (hash_at_of_mem_eq he_mem out).trans hhash,
     regs_preserved_of_saved (saved := .GPR 31#5 :: savedRegs)
@@ -439,6 +449,7 @@ private theorem stage_half {entry iv arg ret : BitVec 64} {o : Nat} {ins : List 
   have harg : mem_separate' arg 32 (stackBase s0 loc) (loc + 272) := (h_pre.reads _ hinput).2
   have hx2' : r (.GPR 2#5) sA = stackBase s0 loc + 272#64 := hx2.trans (frame_eq s0 loc)
   have hrodA := hinv.rodata h_pre.rodata_loaded hSr
+
   have hcall := compress_half_into_correct sA (run 3737 sA) ⟨hinv.entry, hrodA, by
       simp only [BitVec.ofNat_eq_ofNat, hinv.sp, BitVec.add_sub_cancel, hx2']
       exact pairwiseSeparate_four (by sep_omega hOS) (by sep_omega hSt) (by sep_omega hSr)
@@ -448,6 +459,7 @@ private theorem stage_half {entry iv arg ret : BitVec 64} {o : Nat} {ins : List 
         List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
       exact ⟨⟨by sep_omega hSr, by sep_omega hSr⟩, by sep_omega harg, by sep_omega harg⟩⟩ rfl
   simp only [BitVec.ofNat_eq_ofNat, hx0, hx1, hx2'] at hcall
+
   refine ⟨hinv.of_call hOS hcall hlr (by sep_omega hOS) (fun _ _ _ => by sep_omega hOS)
     (fun _ _ _ ha' => by sep_omega ha'), ?_⟩
   rw [hcall.hash, rodata_iv sA hrodA ha ho hH, hinv.hash harg]
@@ -483,6 +495,7 @@ private theorem stage_2x32 {entry lr left right : BitVec 64} {ivOff : Nat} {lreg
     h_pre.reads left hl_in
   have hright : mem_separate' right 32 out 32 ∧ mem_separate' right 32 (stackBase s0 loc) (loc + 272) :=
     h_pre.reads right hr_in
+
   obtain ⟨c_pc, c_err, c_prog, c_x0, c_x1, c_x2, c_x3, c_x30, c_regs, c_state, c_mem⟩ :=
     hstage s (run 21 s) hinv.entry.pc hinv.entry.program hinv.entry.err hinv.entry.sp_aligned
       (by
@@ -493,12 +506,14 @@ private theorem stage_2x32 {entry lr left right : BitVec 64} {ivOff : Nat} {lreg
   rw [(hinv.regs _ hl_cs).trans hl] at c_x1
   rw [(hinv.regs _ hr_cs).trans hr] at c_x2
   generalize run 21 s = sC at *
+
   have hinvC : StageInv loc span out false s0 sA sC entry_compress_2x32_into :=
     ⟨⟨c_pc, c_prog, sp_aligned_of_sp (c_regs _ (by decide)) hinv.entry.sp_aligned, c_err⟩,
      (c_regs _ (by decide)).trans hinv.sp,
      fun f hf => (c_regs f (not_mem_of_subset (by decide) hf)).trans (hinv.regs f hf),
      fun o lo hi => (c_mem 16 _ (by sep_omega hOS)).trans (hinv.saved o lo hi),
      fun n a _ h => (c_mem n a (by sep_omega h hOS)).trans (hinv.frame n a (by simp) h)⟩
+
   have hcall := compress_2x32_into_correct sC (run 3799 sC)
     ⟨hinvC.entry, hinvC.rodata h_pre.rodata_loaded hSr, by
       simp only [BitVec.ofNat_eq_ofNat, hinvC.sp, BitVec.add_sub_cancel, c_x3]
@@ -513,6 +528,7 @@ private theorem stage_2x32 {entry lr left right : BitVec 64} {ivOff : Nat} {lreg
         refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩, ⟨?_, ?_⟩⟩
         all_goals sep_omega hOS hleft hright⟩ rfl
   simp only [BitVec.ofNat_eq_ofNat, c_x0, c_x1, c_x2, c_x3] at hcall
+
   refine ⟨hinvC.of_call hOS hcall c_x30 ?_ (fun o lo hi => ?_) (fun n a ho ha => ?outside), ?hash⟩
   case hash => rw [hcall.hash, c_state, hinvC.hash hleft.2, hinvC.hash hright.2]
   case outside =>
@@ -530,19 +546,24 @@ theorem r4s_ihr_finalize_correct (s0 sf : ArmState)
       (Merkle.ihrFinalize (hash_at (r (.GPR 0) s0) s0) (hash_at (r (.GPR 1) s0) s0)
         (hash_at (r (.GPR 2) s0) s0)) s0 sf := by
   have hOS : mem_separate' (r (.GPR 3#5) s0) 32 (stackBase s0 96) 368 := h_pre.writes.get 0 1
+
   -- The 11-step prologue allocates a 96-byte frame and saves x19 through x21 and x30.
   obtain ⟨a_pc, a_err, a_prog, a_spa, a_sp, a_x0, a_x2, a_x1, a_x19, a_x20, a_x21, a_x30, a_regs,
       a_s64, a_s80, a_mem⟩ :=
     ihr_pro s0 (run 11 s0) h_pre.pc h_pre.program h_pre.err h_pre.sp_aligned (by sep_omega hOS) rfl
   have hA := StageInv.of_pro (loc := 96) (span := 64) a_pc a_err a_prog a_spa a_sp a_mem hOS
+
   -- Write `compressHalf identityIv imr` to `F[0..32)` in 3737 steps.
   obtain ⟨hB, hH1⟩ := stage_half h_pre hA a_x0 a_x1 a_x2 a_x30
     (o := 416) (Hiv := Merkle.identityIv) (by decide) (by decide) (by decide +kernel)
+
   -- Write `compress2x32 H1 src tgt` to `out` in 3820 steps.
   obtain ⟨hD, hH2⟩ := stage_2x32 none h_pre stages.1 hB a_x21 a_x20 a_x19
+
   -- The 4-step epilogue restores x19 through x21 and x30 and returns.
   have restored := ihr_epi s0 _ sf hD.entry (hD.saved_at 80 a_s80) (hD.saved_at 64 a_s64)
     (by simpa only [← run_plus, Nat.reduceAdd] using h_run)
+
   refine hD.finish h_pre.sp_aligned restored a_regs ?_
   simp only [stageDst, BitVec.ofNat_eq_ofNat, hB.sp] at hH2 ⊢
   rw [hH2, hH1]
@@ -556,21 +577,27 @@ theorem r4s_amr_comp_correct (s0 sf : ArmState)
         (hash_at (r (.GPR 2) s0) s0) (hash_at (r (.GPR 3) s0) s0) (hash_at (r (.GPR 4) s0) s0))
       s0 sf := by
   have hOS : mem_separate' (r (.GPR 5#5) s0) 32 (stackBase s0 144) 416 := h_pre.writes.get 0 1
+
   -- The 14-step prologue allocates a 144-byte frame and saves x19 through x23 and x30.
   obtain ⟨a_pc, a_err, a_prog, a_spa, a_sp, a_x0, a_x2, a_x1, a_x19, a_x20, a_x21, a_x22, a_x23,
       a_x30, a_regs, a_s96, a_s112, a_s128, a_mem⟩ :=
     amr_pro s0 (run 14 s0) h_pre.pc h_pre.program h_pre.err h_pre.sp_aligned (by sep_omega hOS) rfl
   have hA := StageInv.of_pro (loc := 144) (span := 96) a_pc a_err a_prog a_spa a_sp a_mem hOS
+
   -- Write `compressHalf amrCompIv A` to `F[0..32)` in 3737 steps.
   obtain ⟨hB, hH1⟩ := stage_half h_pre hA a_x0 a_x1 a_x2 a_x30
     (o := 288) (Hiv := Merkle.amrCompIv) (by decide) (by decide) (by decide +kernel)
+
   -- Write `compress2x32 H1 B C` to `F[32..64)` in 3820 steps.
   obtain ⟨hD, hH2⟩ := stage_2x32 (some 32) h_pre stages.2.1 hB a_x23 a_x22 a_x19
+
   -- Write `compress2x32 H2 L R` to `out` in 3820 steps.
   obtain ⟨hG, hH3⟩ := stage_2x32 none h_pre stages.2.2 hD a_x21 a_x20 a_x19
+
   -- The 5-step epilogue restores x19 through x23 and x30 and returns.
   have restored := amr_epi s0 _ sf hG.entry (hG.saved_at 128 a_s128) (hG.saved_at 112 a_s112) (hG.saved_at 96 a_s96)
     (by simpa only [← run_plus, Nat.reduceAdd] using h_run)
+
   refine hG.finish h_pre.sp_aligned restored a_regs ?_
   simp only [stageDst, BitVec.ofNat_eq_ofNat, hB.sp, hD.sp] at hH2 hH3 ⊢
   rw [hH3, hH2, hH1]

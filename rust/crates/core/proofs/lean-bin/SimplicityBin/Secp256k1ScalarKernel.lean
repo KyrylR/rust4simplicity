@@ -47,8 +47,10 @@ private theorem start (s0 sf : ArmState) (hp : WritePre text_program entry_scala
   simp (config := {decide := true}) only [Cached, false_implies, and_true, Prepared, product, g,
     stack, read_pc, read_err, entry_scalar_multiply, w32, BitVec.ofNat_eq_ofNat, Saved, Unchanged]
     at h_s0_pc h_s0_err h hx ⊢
+
   sym_n 13
   case h_s1_sp_aligned => exact sp_aligned_sub h_s0_sp_aligned _ (by decide)
+
   simp only [memory_rules] at *
   mem_simp [zero_load h (by decide), rdn_wr_disj h, rdn_wr_disj_b h, read_bytes_write_bytes_self, true_and,
     rdn_wr_sep hx, rdn_wr_sep_a hx, ldp_lo hx.ha, ldp_hi hx.ha, ldp_lo_a hx.ha, ldp_hi_a hx.ha,
@@ -69,12 +71,14 @@ set_option maxHeartbeats 2000000 in
 private theorem preps : Prep first 0x12aac 0#64 64#64 20 ∧ Prep second 0x12b74 64#64 128#64 18 := by
   constructor <;> intro s0 sf hp ha hc h_run
   all_goals obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := hp
+
   case' left =>
     clear hc
     simp (config := {decide := true}) only [Cached, true_implies, Prepared, Stable, Unchanged,
       first, foldPass, g, w32, read_pc, read_err, cnAddr, BitVec.ofNat_eq_ofNat]
       at h_s0_pc h_s0_err ha ⊢
     sym_n 20
+
   case' right =>
     have h9 := hc rfl
     simp (config := {decide := true}) only [Cached, true_implies, Prepared, Stable, Unchanged,
@@ -82,6 +86,7 @@ private theorem preps : Prep first 0x12aac 0#64 64#64 20 ∧ Prep second 0x12b74
       at h_s0_pc h_s0_err ha h9 ⊢
     sym_n 18
     try simp only [h9]
+
   all_goals
     simp only [memory_rules] at *
     mem_simp [load, digits, BitVec.add_assoc, BitVec.add_zero, BitVec.reduceAdd,
@@ -116,12 +121,15 @@ private theorem tail (s0 sf : ArmState) (hp : Entry text_program 0x12c34 s0)
     load (g 8 s0) sf.mem = finish (load (a + 128#64) s0.mem) (Memory.read_bytes 4 (a + 160#64) s0.mem) := by
   obtain ⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩ := hp
   simp only [g, Unchanged, read_pc, read_err, BitVec.ofNat_eq_ofNat] at h_s0_pc h_s0_err ho ⊢
+
   sym_n 80
   case h_s79_sp_aligned => exact sp_aligned_add h_s78_sp_aligned _ (by decide)
+
   simp only [memory_rules] at *
   mem_simp [rdn_wr_sep ho, rdn_wr_sep_b ho, true_and]
   refine ⟨by sym_regs [scratch, volatile],
     fun _ _ hd => by mem_simp [rdn_wr_sep_a hd, rdn_wr_sep_ab hd, Nat.le_refl], ?_⟩
+
   mem_simp [load_stores ho.hb, ldp_lo ho.ha, ldp_hi ho.ha, BitVec.reduceAdd, BitVec.not_not, lsr32]
   conv =>
     rhs
@@ -154,6 +162,7 @@ private theorem reduction (l h u v : Nat) (x y : Limbs)
   have hd : y.a.toNat = val y := by
     unfold val at *
     omega
+
   have hw := (addRow_val x CN y.a).2
   rw [hd, show val CN = C from rfl, Nat.mul_comm (val y)] at hw
   have hx := val_lt x
@@ -164,6 +173,7 @@ private theorem reduction (l h u v : Nat) (x y : Limbs)
   have hc : (addRow x CN y.a).2.toNat ≤ 1 := by
     unfold secpN at hlt
     omega
+
   rw [finish, reduce_val (show val CN + secpN = 2^256 by decide +kernel) _ _ hc hlt, hw,
     fold_mod, h₂, fold_mod, h₁, fold_mod]
 
@@ -187,7 +197,9 @@ private theorem fold_result {c : Pass} {pc i j : A} (k : Kernel c) (prep : Prep 
   generalize run n s = v at pr st lhs seed zeros frame hr
   have hv := ready pr (sp_aligned_of_sp st.1 hp.sp_aligned) (by decide) hc
   have sep : mem_separate' cnAddr (4 * 5) (g 31 s + j) (32 + 4 * 5) := by sep_omega hs
+
   obtain ⟨he, st', src, fr, hz⟩ := rows k (n := 5) (by omega) hv sep hr
+
   have hz' : digits 3 (g 31 s + j + 52#64) t.mem = 0 := by
     rw [digits_frame fr (by sep_omega ha)]
     exact zeros
@@ -207,7 +219,9 @@ private theorem accumulate (s t : ArmState)
   obtain ⟨pr, sp, out, left, init, regs, saved, frame⟩ := start s (run 13 s) hp rfl
   generalize run 13 s = v at pr sp out left init regs saved frame hr
   have rd := ready pr (stack_aligned sp hp.sp_aligned) (n := 8) (by decide) rfl
+
   obtain ⟨he, st, _, fr, hz⟩ := rows kernels.1 (by decide) rd (by sep_omega hy) hr
+
   have ha := hp.x.hb
   rw [digits_split, digits_eight, init, left, digits_frame (n := 8) frame hy,
     digits_eight, show val zero = 0 by rfl, Nat.zero_add, Nat.mul_comm (val (load (g 1 s) s.mem))] at hz
@@ -232,16 +246,19 @@ theorem scalar_multiply_correct (s t : ArmState)
   have leg := hp.x.hb
   have sep : mem_separate' cnAddr 20 (stack s 224) 192 := by sep_omega hs
   have da : digits 5 cnAddr a.mem = C := (digits_frame fa hs).trans hd
+
   generalize hb : run 170 a = b at hr
   obtain ⟨eb, sb, src, fb, firstVal⟩ := fold_result kernels.2.1 preps.1 rfl rfl (by decide)
     ea (spa.symm ▸ leg) (spa.symm ▸ sep) da (by simp [first, second, foldPass]) hb.symm
   rw [spa] at fb firstVal
   have spb := sb.1.trans spa
+
   generalize hc : run 168 b = c at hr
   obtain ⟨ec, sc, _, fc, secondVal⟩ := fold_result kernels.2.2 preps.2 rfl rfl (by decide)
     eb (spb.symm ▸ leg) (spb.symm ▸ sep) ((digits_frame fb sep).trans da) (fun _ => src) hc.symm
   rw [spb] at fc secondVal
   have spc := sc.1.trans spb
+
   obtain ⟨_, out, preserved⟩ := sb.trans sc
   have oc := out.trans oa
   have keep (f : StateField) (hf : f ∉ scratch) : r f c = r f s :=
@@ -256,6 +273,7 @@ theorem scalar_multiply_correct (s t : ArmState)
   rw [spc, stack, show BitVec.ofNat 64 224 = 224#64 by rfl, BitVec.sub_add_cancel] at sp
   rw [oc] at ft
   rw [oc, spc] at loadOut
+
   refine ⟨⟨err, ret.trans (keep _ (by decide)), pg.trans (ec.program.trans hp.program.symm), ?_⟩,
     ?_, fun n p hout hstack => (ft n p hout).trans ((fr n p (by sep_omega hstack)).trans (fa n p hstack))⟩
   · close_saved_regs volatile [.GPR 19, .GPR 20, .GPR 21, .GPR 22, .GPR 31] via [rt, keep]

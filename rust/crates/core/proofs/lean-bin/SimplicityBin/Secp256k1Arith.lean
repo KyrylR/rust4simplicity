@@ -1,5 +1,6 @@
-import SimplicityBin.ByteMem
 import SimplicityCore.Spec.Jets.Secp256k1Arith
+
+import SimplicityBin.ByteMem
 
 /-! # Linked secp256k1 field and scalar primitives
 
@@ -66,6 +67,7 @@ theorem addRow_val (x y : Limbs) (k : BitVec 32) :
   have hf := column x.f y.f k _ he.1
   have hg := column x.g y.g k _ hf.1
   have hh := column x.h y.h k _ hg.1
+
   refine ⟨hh.1, ?_⟩
   simp only [val, addRow, Nat.mul_add, ← Nat.mul_assoc]
   omega
@@ -114,6 +116,7 @@ theorem reduce_val {c : Limbs} {m : Nat} (hc : val c + m = 2^256) (x : Limbs)
   simp only [reduce, hp] at hb hs hl ⊢
   have h0 : (0#64).toNat = 0 := rfl
   have h1 : (1#64).toNat = 1 := rfl
+
   rcases bit_cases k hb with h | h <;> rcases bit_cases t ht with rfl | rfl
   all_goals
     rw [h] at hs
@@ -175,6 +178,7 @@ private theorem minus_val (x : Limbs) :
   have he := limb_sub x.e _ hd.1
   have hf := limb_sub x.f _ he.1
   have hg := limb_sub x.g _ hf.1
+
   have last (u : BitVec 64) (hu : u.toNat ≤ 1) :
       let t := setWidth 64 x.h + u
       (t = 0#64 ∧ x.h.toNat + u.toNat = 0 ∧ (0#32 - setWidth 32 t).toNat = 0) ∨
@@ -182,6 +186,7 @@ private theorem minus_val (x : Limbs) :
     simp only [ne_eq, ← BitVec.toNat_inj, toNat_sub, toNat_add, toNat_setWidth, toNat_ofNat, Nat.reducePow]
     omega
   have ht := last _ hg.1
+
   have hl := val_lt (minus x).1
   simp only [val, minus] at hl ⊢
   rcases ht with ⟨h, h', h''⟩ | ⟨h, h'⟩
@@ -228,6 +233,7 @@ private theorem negate_words (p x : Limbs) (hp : p.h = -1) :
   have ht : (minus x).1.h = 0#32 - setWidth 32 (minus x).2 := rfl
   rcases hm : minus x with ⟨d, t⟩
   simp only [negate, hm] at ht ⊢
+
   by_cases h : t = 0#64
   · subst t
     simp only [↓reduceIte]
@@ -328,6 +334,7 @@ theorem stores_intro {s sf : ArmState} {out : BitVec 5} {n : Nat} {z : Limbs}
   refine ⟨⟨he, hp, hg, fun f hf => ?_⟩, ho, fun k a ha => by
     simp only [memory_rules]
     exact hm k a (ha.get 0 1) (ha.get 0 2)⟩
+
   by_cases h : f ∈ [StateField.GPR 19, .GPR 20, .GPR 21, .GPR 22, .GPR 23, .GPR 24, .GPR 25,
       .GPR 26, .GPR 27, .GPR 28, .GPR 29, .GPR 30, .GPR 31]
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at h
@@ -404,6 +411,7 @@ private theorem asr63 (x : BitVec 64) :
     apply BitVec.eq_of_getLsbD_eq
     intro i hi
     simp [getLsbD_ushiftRight, hi]
+
   rw [hr, he]
   have : (x >>> 63).toNat ≤ 1 := by
     rw [toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
@@ -647,8 +655,10 @@ theorem r4s_fe_is_odd_correct (s0 sf : ArmState)
     ?_ (by
       rw [oddBit_val, norm_val cp_val p_large]
       rfl) (by simp only [SecpJet.eval, read_arg])
+
   run_predicate hp hx entry_r4s_fe_is_odd 20
   mem_simp [ldp_lo hx, ldp_lo_a hx, ldp_hi hx, ldp_hi_a hx, BitVec.reduceAdd, lsr32, cmp64_zero, low_rotate]
+
   let x := load (r (.GPR 0#5) s0) s0.mem
   have h := parity x.a (plus x CP).1.a _ (plus_val x CP).1
   simp only [x, load, norm, reduce, select, plus, addRow, BitVec.one_mul, CP, BitVec.or_zero,
@@ -717,6 +727,7 @@ private theorem input_state (program : Program) (entry : BitVec 64) (base : Memo
   obtain ⟨s, he, h0, h1, h2, _, hsp, hm⟩ :=
     args_witness program entry 0x30000#64 0x30020#64 0x30040#64 0#64 (store 0x30000#64 x (store 0x30020#64 y base))
   have h : mem_separate' 0x30020#64 32 0x30000#64 32 := by simp [mem_separate'.iff_omega]
+
   refine ⟨s, he, h0, h1, h2, hsp, ?_, ?_, fun k a hx hy => by
     rw [hm, store_frame hx, store_frame hy]⟩
   all_goals
@@ -749,6 +760,7 @@ theorem exclusive_pre_satisfiable (program : Program) (entry : BitVec 64) (n : N
       mem_separate'.iff_omega, stack_addr hn, text_base, text_size, rodata_base, rodata_size]
     simp
     omega
+
   exact ⟨s, ⟨he, hl.get 0 3, hl.get 3 1⟩, ⟨hl.get 4 1, hl.get 4 3, hl.get 5 1, hl.get 5 3, hl.get 0 1, by simp⟩,
     ⟨he, hl.get 0 3, hl.get 3 2⟩,
     ⟨hl.get 4 2, hl.get 4 3, hl.get 5 2, hl.get 5 3, hl.get 0 2, fun _ => ⟨hl.get 1 2, hl.get 1 3⟩⟩,

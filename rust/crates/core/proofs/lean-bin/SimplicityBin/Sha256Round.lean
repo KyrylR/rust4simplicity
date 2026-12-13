@@ -34,8 +34,10 @@ theorem round_machine_code_correct (s0 sf : ArmState)
   obtain ⟨⟨h_s0_pc, h_s0_program, h_s0_sp_aligned, h_s0_err⟩, h_state_legal, h_out_legal⟩ := h_entry
   simp_all only [state_simp_rules, entry_r4s_sha256_round, BitVec.ofNat_eq_ofNat, -h_run]
   simp only [state_at, SHA256.round, Hash256.mk.injEq]
+
   sym_n 29
   simp only [memory_rules] at *
+
   refine ⟨?out, ?regs, ?mem⟩
   case regs => sym_regs
   case mem =>

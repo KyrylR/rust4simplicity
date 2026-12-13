@@ -1,5 +1,6 @@
-import SimplicityBin.Secp256k1Mul
 import SimplicityCore.Spec.Jets.Secp256k1Curve
+
+import SimplicityBin.Secp256k1Mul
 
 /-! # Stack frames and field calls shared by the linked point routines
 
@@ -69,6 +70,7 @@ theorem sub_word {m m' : Memory} {p : Addr} (h : mem_legal' p 32)
       Memory.read_bytes 4 (p + off i) m = Memory.read_bytes 4 (p + off i) m' :=
     (Memory.read_bytes_eq_extractLsBytes_sub_of_mem_subset' he (slice h i 4 (by decide) hi)).trans
       (Memory.read_bytes_eq_extractLsBytes_sub_of_mem_subset' rfl (slice h i 4 (by decide) hi)).symm
+
   have h0 := same 0 (by decide)
   rw [show off 0 = 0#64 by rfl, BitVec.add_zero] at h0
   apply congrArg val
@@ -382,6 +384,7 @@ theorem start (hp : Pre k e) (he : r .PC s = pc ∧ r .ERR s = .None ∧ s.progr
       | single c => cases c <;> decide
       | equiv mix => cases mix <;> decide
       | add | mixed => decide)
+
   refine ⟨⟨hpc, pg.trans hp.program, halign, err⟩, hsp, regs, ?_, ?_⟩
   · rw [hm]
     exact fun _ _ _ => rfl
@@ -441,6 +444,7 @@ theorem Pop.restore {v : Bool} {k : Mode v} (h : Pop k e s t p) (hs : Ctx k e s 
   obtain ⟨hpc, err, pg, hsp, h30, h19, h20, more, hr⟩ := h
   rw [hs.sp, sp_eq, BitVec.sub_add_cancel] at hsp
   refine ⟨hpc, err, pg.trans (hs.entry.program.trans hp.program.symm), fun f hf => ?_⟩
+
   by_cases hh : f ∈ popRegs k
   · cases k <;> simp [popRegs, changed, hf] at hh more
     · rcases hh with rfl | rfl | rfl | rfl | rfl <;> assumption
@@ -536,18 +540,21 @@ theorem Live.address (h : Live k e s pc m) (hx : Valid k x) (active : k.active) 
     working k s x = addr k e x := by
   have eq := h.pins
   have fit := hx.1.2
+
   cases he : x.1 <;> simp only [working, addr, he, base] at fit ⊢
   · apply congrArg (· + off x.2)
     cases k with
     | single c => cases c <;> first | exact eq.2 | exact eq.1
     | add | mixed => exact eq.2.1
     | equiv => contradiction
+
   · apply congrArg (· + off x.2)
     cases k with
     | single c => cases c <;> change _ + 32 ≤ 0 at fit <;> omega
     | add => exact eq.2.2
     | mixed => exact eq.2.2.1
     | equiv => contradiction
+
   · apply congrArg (· + off x.2)
     cases k with
     | single c =>
@@ -558,6 +565,7 @@ theorem Live.address (h : Live k e s pc m) (hx : Valid k x) (active : k.active) 
         omega
     | add | mixed => exact eq.1
     | equiv => contradiction
+
   · have hw : reg k.layout.workReg s = sp k e := by
       cases k with
       | mixed =>
@@ -623,12 +631,14 @@ theorem Live.advance (hs : Live k e s pc m) (hp : Pre k e)
     exact hp.distinct hi.1 ⟨pos, by
       simp only [size, Mode.depth_eq]
       omega⟩ (hi.child le)
+
   obtain ⟨ret, hf, hv⟩ := field_at he hx hy hd (sep vx) (sep vy) (sep vd) ht
   have eff : Change k e d 32 s.mem t.mem := fun n p ho hb => by
     refine (hf n p ho ?_).trans (hm _ _ ho hb)
     rw [hc]
     simp only [addr, base, off, BitVec.add_zero] at hb
     exact separate_sub hb (slice hb.hb _ _ pos (by omega))
+
   refine ⟨hs.toCtx.call hp he hr ret eff ⟨vd.1, hw, vd.save⟩, hs.pins.move (hr.trans ret.preserve), fun i vi => ?_⟩
   unfold updateSlot
   split
@@ -703,6 +713,7 @@ private theorem tail_stack (hp : Pre k e) (hsp : reg 31 u = reg 31 e) (le : op.s
     have split : off op.spill + off (k.depth - op.spill) = off k.depth := by
       rw [off, off, ← BitVec.ofNat_add, Nat.add_sub_of_le fit]
     rw [hsp, ← split, ← BitVec.sub_sub, BitVec.sub_add_cancel]
+
   rw [top]
   exact slice (hp.legal .work) _ _ (by cases op <;> decide) (Nat.le_of_eq (Nat.sub_add_cancel fit))
 
@@ -722,8 +733,10 @@ theorem finish (hp : Pre k e) (hs : Ctx k e s pc) (restore : Restored e u op.pc)
     have nonempty := Nat.lt_of_lt_of_le (Nat.lt_of_lt_of_le vi.1.1 (Nat.le_add_left _ i.2)) vi.1.2
     have outside := hp.sep _ .work hi nonempty (positive k).2.2
     exact outside.of_subset'_of_subset' (hp.sub vi.1) sub
+
   obtain ⟨ret, hf, hv⟩ := field_at (restore.entry hp.toEntry) hx hy hd (sep vx sx) (sep vy sy) (sep vd sw) hr
   rw [hm] at hf hv
+
   refine ⟨restore.returns ret,
     fun n p ho => (hf _ _ (ho.write hp vd.1 hw) (separate_sub ho.1 sub)).trans (hs.frame n p ho), ?_⟩
   intro i vi

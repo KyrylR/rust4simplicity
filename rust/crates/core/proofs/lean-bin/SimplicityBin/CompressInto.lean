@@ -18,6 +18,7 @@ theorem rev_bytes (b0 b1 b2 b3 : BitVec 8) (h₀ h₁ h₂ h₃ h₄) :
     rev_vector 32 32 8 (b3 ++ b2 ++ b1 ++ b0) h₀ h₁ h₂ h₃ h₄ = b0 ++ b1 ++ b2 ++ b3 := by
   unfold rev_vector
   simp (disch := decide) only [↓reduceDIte, rev_elems_step, rev_elems_base]
+
   apply BitVec.eq_of_getLsbD_eq
   intro i hi
   simp only [BitVec.getLsbD_cast, BitVec.getLsbD_append, BitVec.getLsbD_setWidth]
@@ -45,6 +46,7 @@ theorem rev_ser (b0 b1 b2 b3 : BitVec 8) (h₀ h₁ h₂ h₃ h₄) :
       b3 ++ b2 ++ b1 ++ b0 := by
   rw [rev_bytes, show (255#8) = allOnes 8 by rfl]
   simp only [BitVec.and_allOnes]
+
   congr 3
   all_goals
     apply BitVec.eq_of_getLsbD_eq
@@ -119,8 +121,10 @@ private theorem pre2x32_body (s0 sf : ArmState) (h_s0_pc : r .PC s0 = entry_comp
     List.ofFn_zero, Fin.val_zero, Fin.val_succ, Nat.reduceMul, Nat.reduceAdd, Nat.mul_zero,
     BitVec.add_zero, BitVec.add_assoc, BitVec.reduceAdd]
   have hIVa := hIV.ha
+
   sym_n 142
   case h_s1_sp_aligned => exact sp_aligned_sub h_s0_sp_aligned 112#64 (by decide)
+
   refine ⟨?regs, ?block, ?state, ?saved, ?mem⟩
   case regs => sym_regs [pre_clobbers]
   case mem =>
@@ -151,8 +155,10 @@ private theorem prehalf_body (s0 sf : ArmState) (h_s0_pc : r .PC s0 = entry_comp
     List.ofFn_succ, List.ofFn_zero, Fin.val_zero, Fin.val_succ, Nat.reduceMul, Nat.reduceAdd,
     Nat.mul_zero, BitVec.add_zero, BitVec.add_assoc, BitVec.reduceAdd]
   have hIVa := hIV.ha
+
   sym_n 80
   case h_s1_sp_aligned => exact sp_aligned_sub h_s0_sp_aligned 112#64 (by decide)
+
   refine ⟨?regs, ?block, ?state, ?saved, ?mem⟩
   case regs => sym_regs [pre_clobbers]
   case mem =>
@@ -188,8 +194,10 @@ private theorem post_bodies :
     simp only [entry_compress_2x32_into, entry_compress_half_into, BitVec.reduceAdd] at h_s0_pc
     simp only [hash_at, be32_at, state_at, BitVec.add_assoc, BitVec.reduceAdd]
     simp only [memory_rules] at hsv
+
     sym_n 71
     case h_s70_sp_aligned => exact sp_aligned_add h_s69_sp_aligned 112#64 (by decide)
+
     refine ⟨?_, ?_, ?_, ?regs, ?_, ?mem⟩
     case regs => sym_regs [post_clobbers]
     case mem =>
@@ -220,6 +228,7 @@ private theorem into_compose {entry out ret : BitVec 64} {ins : List (BitVec 64)
   simp only [text_base, text_size, rodata_base, rodata_size] at hSt hSr
   have hF : mem_legal' (r (.GPR 31#5) s0 - 112#64) 112 := by mem_omega with [hOS]
   have hFO : mem_separate' (r (.GPR 31#5) s0 - 112#64) 112 out 32 := by mem_omega with [hOS]
+
   have hcpre : CompressPre s1 := by
     refine ⟨⟨h1pc, h1prog, h1spa, h1err⟩, fun i hi => ?_, ?_⟩
     · rw [h1mem 1 _ (by
@@ -232,11 +241,13 @@ private theorem into_compose {entry out ret : BitVec 64} {ins : List (BitVec 64)
         | exact htr
         | try simp only [text_base, text_size, rodata_base, rodata_size]
           mem_omega with [hOS, hSt, hSr]
+
   have hc := compress_machine_code_correct s1 (run 3586 s1) hcpre rfl
   have hcprog := compress_program_preserved s1 hcpre
   simp only [BitVec.ofNat_eq_ofNat, h1x0, h1x1, h1sp, h1state, h1block] at hc
   obtain ⟨hc_err, hc_state, -, hc_pc, hc_regs, hc_mem⟩ := hc
   generalize run 3586 s1 = s2 at hc_err hc_state hc_pc hc_regs hc_mem hcprog
+
   have h2sp : r (.GPR 31#5) s2 = r (.GPR 31#5) s0 - 112#64 := (hc_regs _ (by decide)).trans h1sp
   have h2x19 : r (.GPR 19#5) s2 = out := (hc_regs _ (by decide)).trans h1x19
   have h2saved : read_mem_bytes 16 (r (.GPR 31#5) s2 + 96#64) s2 =
@@ -249,6 +260,7 @@ private theorem into_compose {entry out ret : BitVec 64} {ins : List (BitVec 64)
   rw [h2x19] at p_hash p_mem
   rw [h2sp] at p_hash p_sp
   have hsp3 : r (.GPR 31#5) (run 71 s2) = r (.GPR 31#5) s0 := by rw [p_sp, BitVec.sub_add_cancel]
+
   refine ⟨p_err, p_pc, p_prog, sp_aligned_of_sp hsp3 hspa, by rw [p_hash, hc_state],
     by close_saved_regs hash_clobbers [.GPR 19#5, .GPR 30#5, .GPR 31#5] via [p_regs, hc_regs, h1regs], ?_⟩
   · intro n a hsep
@@ -267,11 +279,13 @@ theorem compress_2x32_into_correct (s0 sf : ArmState)
   rw [show run 3799 s0 = run 71 (run 3586 (run 142 s0)) by rw [← run_plus, ← run_plus]] at h_run
   subst h_run
   rw [compress2x32_eq]
+
   have hrd := h_pre.reads
   simp only [BitVec.ofNat_eq_ofNat, List.mem_cons, List.not_mem_nil, or_false,
     forall_eq_or_imp, forall_eq] at hrd
   obtain ⟨⟨-, hS0⟩, ⟨-, hS1⟩, ⟨-, hS2⟩⟩ := hrd
   have hOS : mem_separate' (r (.GPR 3#5) s0) 32 (r (.GPR 31#5) s0 - 272#64) 272 := h_pre.writes.get 0 1
+
   exact into_compose s0 (run 142 s0) h_pre
     (pre2x32_body s0 _ h_pre.pc h_pre.program h_pre.err h_pre.sp_aligned (by mem_omega with [hOS])
       (by mem_omega with [hS0]) (by mem_omega with [hS1]) (by mem_omega with [hS2]) rfl)
@@ -285,11 +299,13 @@ theorem compress_half_into_correct (s0 sf : ArmState)
   rw [show run 3737 s0 = run 71 (run 3586 (run 80 s0)) by rw [← run_plus, ← run_plus]] at h_run
   subst h_run
   rw [compressHalf_eq]
+
   have hrd := h_pre.reads
   simp only [BitVec.ofNat_eq_ofNat, List.mem_cons, List.not_mem_nil, or_false,
     forall_eq_or_imp, forall_eq] at hrd
   obtain ⟨⟨-, hS0⟩, ⟨-, hS1⟩⟩ := hrd
   have hOS : mem_separate' (r (.GPR 2#5) s0) 32 (r (.GPR 31#5) s0 - 272#64) 272 := h_pre.writes.get 0 1
+
   exact into_compose s0 (run 80 s0) h_pre
     (prehalf_body s0 _ h_pre.pc h_pre.program h_pre.err h_pre.sp_aligned (by mem_omega with [hOS])
       (by mem_omega with [hS0]) (by mem_omega with [hS1]) rfl)
