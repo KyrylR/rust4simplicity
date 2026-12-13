@@ -41,7 +41,7 @@ lake build --wfail SimplicityCore.Spec
 ```
 
 To test the [release workflow](../../.github/workflows/release.yml) from a clean checkout on
-Apple Silicon macOS, run `nix develop --no-update-lock-file --command just release-artifacts v0.10.0 /tmp/r4s-release`
+Apple Silicon macOS, run `nix develop --no-update-lock-file --command just release-artifacts v0.10.1 /tmp/r4s-release`
 with a new output directory. The label sets PDF links while the checkout supplies the files.
 A manual run saves `release-dry-run`. Only a `v*` tag push attests and publishes the bundle.
 

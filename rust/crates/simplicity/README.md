@@ -11,7 +11,7 @@ With Rust 1.88 or later, add this dependency to `Cargo.toml`.
 
 ```toml
 [dependencies]
-rust4simplicity = "0.10.0"
+rust4simplicity = "0.10.1"
 ```
 
 When migrating from `simplicity-lang` 0.10.0, replace that dependency and keep your
