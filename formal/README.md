@@ -8,9 +8,9 @@ Both use the same standalone Lean specification.
 
 1. **Read the claim (1 minute).** Open the [theorem index](../docs/paper/README.md#theorem-index) or build the PDF with `just paper`.
    Theorem C.2 bounds cell usage throughout execution with tail composition optimization.
-2. **Check the hypotheses (2 minutes).** In [`tco_cellBound_correct`](../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper/TailBounds.lean#L232), find the core restriction `t.IsCore`, the initial two frames, and the arbitrary visited state `u`.
+2. **Check the hypotheses (2 minutes).** In [`tco_cellBound_correct`](../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper/TailBounds.lean#L236), find the core restriction `t.IsCore`, the initial two frames, and the arbitrary visited state `u`.
    Compare [`tcoTotalCells`](../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper/TailBounds.lean#L30) with Figure 5, which adds the input and output widths to the larger temporary bound.
-3. **Trace the boundary (2 minutes).** [`tcoTotalCells_admission`](../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper/TailBounds.lean#L265) relates admission accounting to the clipped bound.
+3. **Trace the boundary (2 minutes).** [`tcoTotalCells_admission`](../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper/TailBounds.lean#L268) relates admission accounting to the clipped bound.
    Check the [trust assumptions](#2-trusted-computing-base) to see why this proof stops short of verifying the [high-level spend evaluator](../rust/crates/simplicity/src/bit_machine/trace.rs).
 
 For independent kernel replay, run `just spec-check` after [local setup](#6-reproducing-and-auditing-locally).

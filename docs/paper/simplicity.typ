@@ -252,8 +252,8 @@ We call our new language _Simplicity_.
 #note[
   The proofs here concern Simplicity. The accounts of Bitcoin Script and the EVM above are historical background. The development gives a constructive account of expressiveness and bounds the space used by translated programs.
 
-  #lean("lean/SimplicityCore/Spec/Term.lean", 158, "simplicity_completeness")~·
-  #lean("lean/SimplicityCore/Spec/StaticAnalysis.lean", 683, "program_cellBound_correct")
+  #lean("lean/SimplicityCore/Spec/Term.lean", 156, "simplicity_completeness")~·
+  #lean("lean/SimplicityCore/Spec/StaticAnalysis.lean", 636, "program_cellBound_correct")
 ]
 
 = Core Simplicity <sec-2>
@@ -293,7 +293,7 @@ the number of possible values a type contains can be computed by interpreting th
   The three constructors give the type grammar. The cardinality recursion counts the inhabitants, and an explicit bijection identifies them with a finite interval.
 
   #lean("lean/SimplicityCore/Spec/Ty.lean",
-    12, "Ty", 13, "Ty.unit", 14, "Ty.sum", 15, "Ty.prod", 22, "Ty.Sem",
+    11, "Ty", 12, "Ty.unit", 13, "Ty.sum", 14, "Ty.prod", 21, "Ty.Sem",
   )~·
   #lean("lean/SimplicityCore/Spec/Paper/Examples.lean",
     8, "tyCard", 13, "tyCard_pos", 24, "tyCardEquiv",
@@ -365,9 +365,9 @@ $
 #note[
   Appendix A reproduces the Lean 4 definitions using only Init. One recursive definition implements all ten equations, with separate patterns for the two tags of a case. The extended evaluator agrees on core inputs.
 
-  #lean("lean/SimplicityCore/Spec/Ty.lean", 22, "Ty.Sem")~·
+  #lean("lean/SimplicityCore/Spec/Ty.lean", 21, "Ty.Sem")~·
   #lean("lean/SimplicityCore/Spec/Term.lean", 48, "Term.evalCore")~·
-  #lean("lean/SimplicityCore/Spec/Semantics.lean", 53, "eval_core_eq")
+  #lean("lean/SimplicityCore/Spec/Semantics.lean", 51, "eval_core_eq")
 ]
 
 Having semantics in a general purpose proof assistant allows us to formally reason both about programs written in Simplicity and about algorithms that analyze Simplicity programs.
@@ -388,9 +388,9 @@ any function between Simplicity's types can be expressed.
 #note[
   @thm-2-1 is constructive. The proof builds a term from a function and proves equality on every input.
 
-  #lean("lean/SimplicityCore/Spec/Term.lean", 158, "simplicity_completeness") <lean-thm-2-1>~·
+  #lean("lean/SimplicityCore/Spec/Term.lean", 156, "simplicity_completeness") <lean-thm-2-1>~·
   #lean("lean/SimplicityCore/Spec/Term.lean",
-    150, "reifyCore", 121, "reify", 128, "reify_isCore", 137, "reify_correct", 87, "reifyProd",
+    149, "reifyCore", 121, "reify", 128, "reify_isCore", 137, "reify_correct", 87, "reifyProd",
     95, "reifyProd_isCore", 106, "reifyProd_correct", 66, "scribe", 72, "scribe_isCore",
     78, "scribe_correct",
   )
@@ -428,7 +428,7 @@ $
 #note[
   The two tags encode zero and one. The negation term implements precisely the displayed case split.
 
-  #lean("lean/SimplicityCore/Spec/Ty.lean", 47, "Ty.two")~·
+  #lean("lean/SimplicityCore/Spec/Ty.lean", 46, "Ty.two")~·
   #lean("lean/SimplicityCore/Spec/Paper/Adders.lean",
     20, "toBit", 10, "notTerm", 13, "notTerm_isCore", 16, "notTerm_correct",
   )
@@ -450,9 +450,9 @@ $ ⌈⟨a,b⟩⌉_(𝟚^(2n)) ≔ ⌈a⌉_(𝟚^n) ⋅ 2^n + ⌈b⌉_(𝟚^n) $
 #note[
   The Lean index is the logarithm of the width. A word at index k contains $2^k$ bits, with the high half first. The bijection supplies both interpretation and its inverse.
 
-  #lean("lean/SimplicityCore/Spec/Ty.lean", 50, "Ty.word", 57, "Ty.word_bitSize", 64, "Ty.wordEquiv")~·
+  #lean("lean/SimplicityCore/Spec/Ty.lean", 49, "Ty.word", 56, "Ty.word_bitSize", 62, "Ty.wordEquiv")~·
   #lean("lean/SimplicityCore/Spec/Paper/Examples.lean", 18, "tyCard_word")~·
-  #lean("lean/SimplicityCore/Spec/Paper/Adders.lean", 61, "wordValue", 64, "wordValue_pair")
+  #lean("lean/SimplicityCore/Spec/Paper/Adders.lean", 60, "wordValue", 63, "wordValue_pair")
 ]
 
 We can write a half-adder of two bits in Simplicity.
@@ -496,10 +496,10 @@ we have built a form of ECDSA signature validation~#cite(23) in Simplicity.
   The 2017 example uses ECDSA. The modern signature jets implement BIP-340 Schnorr. Acceptance implies the Schnorr equation, canonical ranges and even y-coordinates for the public key and nonce point.
 
   #lean("lean/SimplicityCore/Spec/Jets/Secp256k1Curve.lean",
-    238, "Secp.bip0340Verify", 244, "Secp.checkSigVerify", 232, "Secp.signatureHash",
+    244, "Secp.bip0340Verify", 250, "Secp.checkSigVerify", 238, "Secp.signatureHash",
   )~·
   #lean("lean/SimplicityCore/Verification/Secp256k1Ecmult.lean",
-    252, "SchnorrEquation", 259, "bip0340Verify_sound", 280, "checkSigVerify_sound",
+    323, "SchnorrEquation", 330, "bip0340Verify_sound", 363, "checkSigVerify_sound",
   )
 ]
 
@@ -520,7 +520,7 @@ This DAG representation of expressions is also important when we consider static
   @thm-2-3 below retains the 2017 statement. The repository verifies the compression algorithm and its implementations. It does not construct or evaluate the original unshared tree of 3,274,442 combinators.
 
   #lean("lean/SimplicityCore/Spec/Jets/Core.lean", 15, "CoreJet.sha256Block")~·
-  #lean("lean/SimplicityCore/Spec/SHA256.lean", 69, "SHA256.compress")
+  #lean("lean/SimplicityCore/Spec/SHA256.lean", 68, "SHA256.compress")
 ]
 
 #theorem("2")[SHA-256 Correct][
@@ -535,15 +535,15 @@ This DAG representation of expressions is also important when we consider static
 #note[
   For a sixteen-word block, the sliding window agrees with a fold of 64 rounds over the expanded schedule. Big-endian decoding connects the byte interface to that definition. Track A proves agreement for the Rust routine and the block jet. Track B proves the linked AArch64 routine correct in 3,586 machine steps under its entry conditions and verifies the jet wrapper. These results make no claim about OpenSSL.
 
-  #lean("lean/SimplicityCore/Spec/SHA256.lean", 46, "SHA256.round", 83, "SHA256.expandSchedule")~·
-  #lean("lean/SimplicityCore/Spec/SHA256.lean", 191, "SHA256.compress_eq_schedule_fold") <lean-thm-2-3>~·
-  #lean("lean/SimplicityCore/Spec/SHA256.lean", 215, "SHA256.compressBytes")~·
-  #lean("lean/SimplicityCore/Verification/Sha256.lean", 311, "compress_refines")~·
-  #lean("lean/SimplicityCore/Verification/Jets.lean", 713, "jet_sha_256_block_refines")~·
+  #lean("lean/SimplicityCore/Spec/SHA256.lean", 46, "SHA256.round", 82, "SHA256.expandSchedule")~·
+  #lean("lean/SimplicityCore/Spec/SHA256.lean", 183, "SHA256.compress_eq_schedule_fold") <lean-thm-2-3>~·
+  #lean("lean/SimplicityCore/Spec/SHA256.lean", 208, "SHA256.compressBytes")~·
+  #lean("lean/SimplicityCore/Verification/Sha256.lean", 372, "compress_refines")~·
+  #lean("lean/SimplicityCore/Verification/Jets.lean", 896, "jet_sha_256_block_refines")~·
   #lean("lean-bin/SimplicityBin/Sha256Compress.lean",
-    447, "compress_machine_code_correct", 474, "compress_pre_satisfiable",
+    466, "compress_machine_code_correct", 495, "compress_pre_satisfiable",
   )~·
-  #lean("lean-bin/SimplicityBin/CoreJets.lean", 361, "r4s_jet_sha_256_block_correct")
+  #lean("lean-bin/SimplicityBin/CoreJets.lean", 377, "r4s_jet_sha_256_block_correct")
 ]
 
 = The Bit Machine <sec-3>
@@ -593,46 +593,46 @@ The top frame of the read-frame stack is called the _active read frame_, and the
   Read frames separate the prefix from the unread cells. Write frames store the written prefix in reverse order and count the remaining empty cells. Each stack has an active frame even when its inactive list is empty.
 
   #lean("lean/SimplicityCore/Spec/BitMachine.lean",
-    9, "Cell", 39, "ReadFrame", 14, "WriteFrame", 58, "RunState", 51, "setFrame",
-    26, "newWriteFrame", 31, "fullWriteFrame", 46, "readSize", 21, "writeSize",
-    72, "runStateCells", 80, "runStateFrames",
+    8, "Cell", 35, "ReadFrame", 12, "WriteFrame", 53, "RunState", 47, "setFrame",
+    24, "newWriteFrame", 28, "fullWriteFrame", 42, "readSize", 19, "writeSize",
+    67, "runStateCells", 74, "runStateFrames",
   )
 ]
 
 The Bit Machine has ten instructions to manipulate its state, which we describe below.
 
-- $bold("nop")$ (#lean("lean/SimplicityCore/Spec/BitMachine.lean", 202, "Program.nop", 316, "nop_correct")):  This instruction doesn't change the state of the machine.
-- $bold("write")(b)$ (#lean("lean/SimplicityCore/Spec/BitMachine.lean", 203, "Program.write", 318, "write_correct")):
+- $bold("nop")$ (#lean("lean/SimplicityCore/Spec/BitMachine.lean", 182, "Program.nop", 295, "nop_correct")):  This instruction doesn't change the state of the machine.
+- $bold("write")(b)$ (#lean("lean/SimplicityCore/Spec/BitMachine.lean", 183, "Program.write", 297, "write_correct")):
   This instruction writes bit value $b$ to the cell under the active write frame's cursor and advances the cursor by one cell.
   - The value $b$ must be either $mono("0")$ or $mono("1")$ or else the machine crashes.
   - The active write frame's cursor must not be beyond the end of the array or else the machine crashes.
   - The cell written to must have an undefined value before writing to it or else the machine crashes.
-- $bold("copy")(n)$ (#lean("lean/SimplicityCore/Spec/BitMachine.lean", 205, "Program.copy", 331, "copy_correct")):
+- $bold("copy")(n)$ (#lean("lean/SimplicityCore/Spec/BitMachine.lean", 185, "Program.copy", 310, "copy_correct")):
   This instruction copies $n$ cells from the active read frame, starting at its cursor, to the active write frame, starting at its cursor, and advances the active write frame's cursor by $n$ cells.
   - There must be at least $n$ cells between the active read frame's cursor and the end of its array or else the machine crashes.
   - There must be at least $n$ cells between the active write frame's cursor and the end of its array and they all must have an undefined value before writing to them or else the machine crashes.
   - Note that undefined values can be copied.
-- $bold("skip")(n)$ (#lean("lean/SimplicityCore/Spec/BitMachine.lean", 204, "Program.skip", 325, "skip_correct")):
+- $bold("skip")(n)$ (#lean("lean/SimplicityCore/Spec/BitMachine.lean", 184, "Program.skip", 304, "skip_correct")):
   This instruction advances the active write frame's cursor by $n$ cells.
   - This instruction is allowed to advance the cursor to the point just past the end of the array; however if $n$ is large enough that it would advance it past this point, the machine crashes instead.
-- $bold("fwd")(n)$ (#lean("lean/SimplicityCore/Spec/BitMachine.lean", 206, "Program.fwd", 337, "fwd_correct")):
+- $bold("fwd")(n)$ (#lean("lean/SimplicityCore/Spec/BitMachine.lean", 186, "Program.fwd", 316, "fwd_correct")):
   This instruction moves the active read frame's cursor forward by $n$ cells.
   - This instruction is allowed to advance the cursor to the point just past the end of the array; however if $n$ is large enough that it would advance it past this point, the machine crashes instead.
-- $bold("bwd")(n)$ (#lean("lean/SimplicityCore/Spec/BitMachine.lean", 207, "Program.bwd", 343, "bwd_correct")):
+- $bold("bwd")(n)$ (#lean("lean/SimplicityCore/Spec/BitMachine.lean", 187, "Program.bwd", 322, "bwd_correct")):
   This instruction moves the active read frame's cursor backwards by $n$ cells.
   - If this instruction would move the cursor before the beginning of the array, the machine crashes instead.
-- $bold("newFrame")(n)$ (#lean("lean/SimplicityCore/Spec/BitMachine.lean", 208, "Program.newFrame", 356, "newFrame_correct")):
+- $bold("newFrame")(n)$ (#lean("lean/SimplicityCore/Spec/BitMachine.lean", 188, "Program.newFrame", 335, "newFrame_correct")):
   This instruction allocates a new frame with $n$ cells and pushes it onto the write-frame stack, making it the new active write frame.
   - The cursor for this new frame starts at the beginning of the array.
   - The cells of the new frame are initialized with undefined values.
-- $bold("moveFrame")$ (#lean("lean/SimplicityCore/Spec/BitMachine.lean", 209, "Program.moveFrame", 361, "moveFrame_correct")):
+- $bold("moveFrame")$ (#lean("lean/SimplicityCore/Spec/BitMachine.lean", 189, "Program.moveFrame", 340, "moveFrame_correct")):
   This instruction pops a frame off the write-frame stack and pushes it onto the read-frame stack.
   - The moved frame has its cursor reinitialized to the beginning of the array.
   - If this would leave the machine with an empty write frame stack, the machine crashes instead.
-- $bold("dropFrame")$ (#lean("lean/SimplicityCore/Spec/BitMachine.lean", 210, "Program.dropFrame", 367, "dropFrame_correct")):
+- $bold("dropFrame")$ (#lean("lean/SimplicityCore/Spec/BitMachine.lean", 190, "Program.dropFrame", 346, "dropFrame_correct")):
   This instruction pops a frame off the read-frame stack and deallocates it.
   - If this would leave the machine with an empty read-frame stack, the machine crashes instead.
-- $bold("read")$ (#lean("lean/SimplicityCore/Spec/BitMachine.lean", 215, "Program.branch", 411, "branch_false_correct", 416, "branch_true_correct")):
+- $bold("read")$ (#lean("lean/SimplicityCore/Spec/BitMachine.lean", 195, "Program.branch", 390, "branch_false_correct", 395, "branch_true_correct")):
   This instruction doesn't modify the state of the machine.
   Instead it returns the value of the bit under the active read frame's cursor to the machine's operator.
   - if the value under the active read frame's cursor is undefined, or if it is past the end of its array, the machine crashes instead.
@@ -642,7 +642,7 @@ The Bit Machine is deliberately designed to crash at anything resembling undefin
 #note[
   The interpreter distinguishes running, aborting and crashing. The read instruction is expressed as a branch on the current cell. The two branch lemmas cover its defined values.
 
-  #lean("lean/SimplicityCore/Spec/BitMachine.lean", 201, "Program", 181, "Outcome", 225, "exec")
+  #lean("lean/SimplicityCore/Spec/BitMachine.lean", 181, "Program", 166, "Outcome", 204, "exec")
 ]
 
 == Bit Machine Values <sec-3-1>
@@ -664,7 +664,7 @@ A value of product type needs space to hold both its values.
   One recursive function implements the three width equations. The two padding identities show that both sum branches occupy exactly that width.
 
   #lean("lean/SimplicityCore/Spec/Ty.lean",
-    29, "Ty.bitSize", 35, "Ty.padL", 38, "Ty.padR", 40, "Ty.padL_bitSize", 43, "Ty.padR_bitSize",
+    28, "Ty.bitSize", 34, "Ty.padL", 37, "Ty.padR", 39, "Ty.padL_bitSize", 42, "Ty.padR_bitSize",
   )
 ]
 
@@ -702,9 +702,9 @@ Notice that values of a multi-bit word type, $𝟚^n$, have exactly $n$ cells an
   Encoding implements all four value clauses. Decoding recovers the input, including when another value follows it. The word lemmas relate cells to the compact big-endian representation.
 
   #lean("lean/SimplicityCore/Spec/Translate.lean",
-    20, "encode", 26, "encode_length", 43, "decodePrefix", 66, "decodePrefix_encode_append",
-    61, "decode", 101, "decode_encode", 187, "encode_word_eq_compactBits",
-    197, "encode_wordEquiv_bit",
+    17, "encode", 23, "encode_length", 39, "decodePrefix", 67, "decodePrefix_encode_append",
+    57, "decode", 80, "decode_encode", 131, "encode_word_eq_compactBits",
+    140, "encode_wordEquiv_bit",
   )
 ]
 
@@ -740,14 +740,14 @@ The operational semantics for Simplicity are given by recursively translating a 
 #note[
   @figure-2 gives the nine core clauses of the translation. A temporary cursor shift brackets execution with forward and backward movement. @thm-3-1 follows by specializing the core result to the empty context.
 
-  #lean("lean/SimplicityCore/Spec/Translate.lean", 250, "translate")~·
+  #lean("lean/SimplicityCore/Spec/Translate.lean", 190, "translate")~·
   #lean("lean/SimplicityCore/Spec/BitMachine.lean",
-    221, "bump", 421, "bump_correct", 214, "Program.seq", 396, "seq_correct", 120, "Context",
-    138, "fillContext", 124, "emptyCtx",
+    200, "bump", 400, "bump_correct", 194, "Program.seq", 375, "seq_correct", 109, "Context",
+    125, "fillContext", 112, "emptyCtx",
   )~·
-  #lean("lean/SimplicityCore/Spec/Translate.lean", 307, "localBegin", 312, "localEnd")~·
-  #lean("lean/SimplicityCore/Spec/Translate.lean", 604, "translate_core_correct") <lean-thm-3-1>~·
-  #lean("lean/SimplicityCore/Spec/Translate.lean", 596, "translate_never_crashes")
+  #lean("lean/SimplicityCore/Spec/Translate.lean", 247, "localBegin", 251, "localEnd")~·
+  #lean("lean/SimplicityCore/Spec/Translate.lean", 537, "translate_core_correct") <lean-thm-3-1>~·
+  #lean("lean/SimplicityCore/Spec/Translate.lean", 530, "translate_never_crashes")
 ]
 
 #theorem("3")[Correctness of Operational Semantics][
@@ -810,11 +810,11 @@ In this paper, we will focus on the example of counting the maximum number of ce
 #note[
   @figure-3 counts temporary cells and then adds the input and output widths. The bound ranges over every visited state, including intermediate states of sequences and branches.
 
-  #lean("lean/SimplicityCore/Spec/StaticAnalysis.lean", 206, "extraCells", 297, "totalCells")~·
+  #lean("lean/SimplicityCore/Spec/StaticAnalysis.lean", 188, "extraCells", 264, "totalCells")~·
   #lean("lean/SimplicityCore/Spec/BitMachine.lean",
-    439, "Visited", 484, "visited_seq", 501, "visited_branch",
+    416, "Visited", 461, "visited_seq", 478, "visited_branch",
   )~·
-  #lean("lean/SimplicityCore/Spec/StaticAnalysis.lean", 556, "cellBound_correct")
+  #lean("lean/SimplicityCore/Spec/StaticAnalysis.lean", 520, "cellBound_correct")
 ]
 
 #theorem("3")[Static Analysis of Cell Usage][
@@ -827,10 +827,10 @@ In this paper, we will focus on the example of counting the maximum number of ce
 #note[
   @thm-3-2 uses the initial pair of frames from @thm-3-1. Separate results bound frame count and execution cost under the specified cost model.
 
-  #lean("lean/SimplicityCore/Spec/StaticAnalysis.lean", 683, "program_cellBound_correct") <lean-thm-3-2>~·
+  #lean("lean/SimplicityCore/Spec/StaticAnalysis.lean", 636, "program_cellBound_correct") <lean-thm-3-2>~·
   #lean("lean/SimplicityCore/Spec/StaticAnalysis.lean",
-    227, "extraFrames", 301, "totalFrames", 693, "program_frameBound_correct", 249, "costBound",
-    578, "execCost", 618, "costBound_correct",
+    204, "extraFrames", 268, "totalFrames", 644, "program_frameBound_correct", 220, "costBound",
+    537, "execCost", 575, "costBound_correct",
   )
 ]
 
@@ -887,10 +887,10 @@ Following Urbit, we call such a familiar expression and the code that replaces i
 #note[
   The local-state theorem quantifies over the surrounding frames and cursors. A jet call can return a result or abort.
 
-  #lean("lean/SimplicityCore/Spec/BitMachine.lean", 132, "LocalState")~·
-  #lean("lean/SimplicityCore/Spec/Translate.lean", 543, "translate_correct")~·
+  #lean("lean/SimplicityCore/Spec/BitMachine.lean", 119, "LocalState")~·
+  #lean("lean/SimplicityCore/Spec/Translate.lean", 477, "translate_correct")~·
   #lean("lean/SimplicityCore/Spec/BitMachine.lean",
-    213, "Program.callJet", 193, "JetResult", 380, "callJet_correct", 389, "callJet_aborted",
+    193, "Program.callJet", 175, "JetResult", 359, "callJet_correct", 368, "callJet_aborted",
   )
 ]
 
@@ -910,16 +910,16 @@ For our Blockchain application we expect to have jets for at least the following
 
   #lean("lean/SimplicityCore/Spec/Term.lean", 32, "Term.jet")~·
   #lean("lean/SimplicityCore/Spec/Jets/Core.lean",
-    38, "CoreJet.count", 526, "CoreJet.catalog_length",
+    38, "CoreJet.count", 535, "CoreJet.catalog_length",
   )~·
   #lean("lean/SimplicityCore/Spec/Jets/Bitcoin.lean", 170, "BitcoinJet.count")~·
   #lean("lean/SimplicityCore/Spec/Jets/Elements.lean", 119, "ElementsJet.count")~·
-  #lean("lean/SimplicityCore/Spec/Jets/Core.lean", 570, "CoreJet.eval")~·
-  #lean("lean/SimplicityCore/Spec/Jets/Bitcoin.lean", 296, "BitcoinJet.eval")~·
-  #lean("lean/SimplicityCore/Spec/Jets/Elements.lean", 662, "ElementsJet.eval")~·
-  #lean("lean/SimplicityCore/Verification/Jets.lean", 775, "exec_core_jet_refines")~·
-  #lean("lean/SimplicityCore/Verification/BitcoinExecution.lean", 442, "exec_into_bitcoin_refines_eval")~·
-  #lean("lean/SimplicityCore/Verification/ElementsExecution.lean", 290, "exec_into_elements_refines_eval")
+  #lean("lean/SimplicityCore/Spec/Jets/Core.lean", 587, "CoreJet.eval")~·
+  #lean("lean/SimplicityCore/Spec/Jets/Bitcoin.lean", 293, "BitcoinJet.eval")~·
+  #lean("lean/SimplicityCore/Spec/Jets/Elements.lean", 658, "ElementsJet.eval")~·
+  #lean("lean/SimplicityCore/Verification/Jets.lean", 965, "exec_core_jet_refines")~·
+  #lean("lean/SimplicityCore/Verification/BitcoinExecution.lean", 482, "exec_into_bitcoin_refines_eval")~·
+  #lean("lean/SimplicityCore/Verification/ElementsExecution.lean", 258, "exec_into_elements_refines_eval")
 ]
 
 We take advantage of the fact that the representation of the values used for arithmetic expressions in the Bit Machine match the binary memory format for real hardware.
@@ -979,12 +979,12 @@ Together with the Simplicity implementation of digital signature verification, w
   The proposed SigHashType input belongs to the 2017 example. The modern Bitcoin and Elements sigAllHash jets take unit and read the digest from their respective transaction environments.
 
   #lean("lean/SimplicityCore/Spec/Jets/Bitcoin.lean",
-    107, "BitcoinJet.sigAllHash", 63, "Bitcoin.sigAllHash", 378, "BitcoinJet.jetSem",
+    107, "BitcoinJet.sigAllHash", 63, "Bitcoin.sigAllHash", 375, "BitcoinJet.jetSem",
   )~·
   #lean("lean/SimplicityCore/Spec/Jets/Elements.lean", 10, "ElementsJet.sigAllHash")~·
   #lean("lean/SimplicityCore/Spec/Jets/ElementsTx.lean", 321, "Elements.sigAllHash")~·
-  #lean("lean/SimplicityCore/Spec/Jets/Elements.lean", 843, "ElementsJet.jetSem")~·
-  #lean("lean/SimplicityCore/Spec/Paper/Examples.lean", 146, "sigHashRoot")
+  #lean("lean/SimplicityCore/Spec/Jets/Elements.lean", 839, "ElementsJet.jetSem")~·
+  #lean("lean/SimplicityCore/Spec/Paper/Examples.lean", 144, "sigHashRoot")
 ]
 
 We can add other primitives to Simplicity to access specific fields of transaction data in order to implement features such as Bitcoin's timelock operations~#cite(30, 7).
@@ -1020,14 +1020,14 @@ We use the SHA-256 hash of the combinator name for its $tag$ value.
   The equations above are historical. Modern unary commitments use 0 || child, reversing the 2017 child || 0 block. The zero half is 256 bits. Identity, unit and witness use their tagged midstates directly. The two-child case keeps left before right.
 
   #lean("lean/SimplicityCore/Spec/SHA256.lean",
-    230, "SHA256.compressHalf", 219, "SHA256.compress2x32",
+    223, "SHA256.compressHalf", 212, "SHA256.compress2x32",
   )~·
-  #lean("lean/SimplicityCore/Verification/Sha256.lean", 444, "compress_half_refines")~·
-  #lean("lean-bin/SimplicityBin/CompressInto.lean", 265, "compress_half_into_correct")~·
+  #lean("lean/SimplicityCore/Verification/Sha256.lean", 533, "compress_half_refines")~·
+  #lean("lean-bin/SimplicityBin/CompressInto.lean", 280, "compress_half_into_correct")~·
   #lean("lean/SimplicityCore/Spec/MerkleRoot.lean",
-    243, "Merkle.cmrIden", 248, "Merkle.cmrComp", 242, "Merkle.cmrUnit", 244, "Merkle.cmrInjl",
-    245, "Merkle.cmrInjr", 249, "Merkle.cmrCase", 250, "Merkle.cmrPair", 246, "Merkle.cmrTake",
-    247, "Merkle.cmrDrop", 252, "Merkle.cmrWitness", 254, "Merkle.cmrJet",
+    242, "Merkle.cmrIden", 247, "Merkle.cmrComp", 241, "Merkle.cmrUnit", 243, "Merkle.cmrInjl",
+    244, "Merkle.cmrInjr", 248, "Merkle.cmrCase", 249, "Merkle.cmrPair", 245, "Merkle.cmrTake",
+    246, "Merkle.cmrDrop", 251, "Merkle.cmrWitness", 253, "Merkle.cmrJet",
   )
 ]
 
@@ -1035,37 +1035,37 @@ We use the SHA-256 hash of the combinator name for its $tag$ value.
   The modern IV is the BIP-340 tagged midstate obtained by compressing two copies of the tag digest from the SHA-256 initial state. Each of the 34 precomputed IVs has a checked equality.
 
   *Tag derivation* ·
-  #lean("lean/SimplicityCore/Spec/SHA256.lean", 309, "SHA256.tagBytes")~·
-  #lean("lean/SimplicityCore/Verification/Sha256.lean", 634, "bip340_tag_refines")
+  #lean("lean/SimplicityCore/Spec/SHA256.lean", 302, "SHA256.tagBytes")~·
+  #lean("lean/SimplicityCore/Verification/Sha256.lean", 752, "bip340_tag_refines")
 
   *Type* ·
   #lean("lean/SimplicityCore/Spec/MerkleRoot.lean",
-    162, "Merkle.tmrUnitIv_eq_tag", 164, "Merkle.tmrSumIv_eq_tag", 166, "Merkle.tmrProdIv_eq_tag",
+    161, "Merkle.tmrUnitIv_eq_tag", 163, "Merkle.tmrSumIv_eq_tag", 165, "Merkle.tmrProdIv_eq_tag",
   )
 
   *Commitment* ·
   #lean("lean/SimplicityCore/Spec/MerkleRoot.lean",
-    169, "Merkle.cmrUnitIv_eq_tag", 171, "Merkle.cmrIdenIv_eq_tag", 173, "Merkle.cmrInjlIv_eq_tag",
-    175, "Merkle.cmrInjrIv_eq_tag", 177, "Merkle.cmrTakeIv_eq_tag", 179, "Merkle.cmrDropIv_eq_tag",
-    181, "Merkle.cmrCompIv_eq_tag", 183, "Merkle.cmrCaseIv_eq_tag", 185, "Merkle.cmrPairIv_eq_tag",
-    187, "Merkle.cmrDisconnectIv_eq_tag", 189, "Merkle.cmrWitnessIv_eq_tag",
-    191, "Merkle.cmrFailIv_eq_tag", 193, "Merkle.cmrJetIv_eq_tag",
+    168, "Merkle.cmrUnitIv_eq_tag", 170, "Merkle.cmrIdenIv_eq_tag", 172, "Merkle.cmrInjlIv_eq_tag",
+    174, "Merkle.cmrInjrIv_eq_tag", 176, "Merkle.cmrTakeIv_eq_tag", 178, "Merkle.cmrDropIv_eq_tag",
+    180, "Merkle.cmrCompIv_eq_tag", 182, "Merkle.cmrCaseIv_eq_tag", 184, "Merkle.cmrPairIv_eq_tag",
+    186, "Merkle.cmrDisconnectIv_eq_tag", 188, "Merkle.cmrWitnessIv_eq_tag",
+    190, "Merkle.cmrFailIv_eq_tag", 192, "Merkle.cmrJetIv_eq_tag",
   )
 
   *Identity* ·
   #lean("lean/SimplicityCore/Spec/MerkleRoot.lean",
-    196, "Merkle.hiddenIv_eq_tag", 198, "Merkle.identityIv_eq_tag",
-    200, "Merkle.imrDisconnectIv_eq_tag", 202, "Merkle.imrWitnessIv_eq_tag",
+    195, "Merkle.hiddenIv_eq_tag", 197, "Merkle.identityIv_eq_tag",
+    199, "Merkle.imrDisconnectIv_eq_tag", 201, "Merkle.imrWitnessIv_eq_tag",
   )
 
   *Annotated* ·
   #lean("lean/SimplicityCore/Spec/MerkleRoot.lean",
-    205, "Merkle.amrUnitIv_eq_tag", 207, "Merkle.amrIdenIv_eq_tag", 209, "Merkle.amrInjlIv_eq_tag",
-    211, "Merkle.amrInjrIv_eq_tag", 213, "Merkle.amrTakeIv_eq_tag", 215, "Merkle.amrDropIv_eq_tag",
-    217, "Merkle.amrCompIv_eq_tag", 219, "Merkle.amrCaseIv_eq_tag",
-    221, "Merkle.amrAssertlIv_eq_tag", 223, "Merkle.amrAssertrIv_eq_tag",
-    225, "Merkle.amrPairIv_eq_tag", 227, "Merkle.amrDisconnectIv_eq_tag",
-    229, "Merkle.amrWitnessIv_eq_tag", 231, "Merkle.amrFailIv_eq_tag",
+    204, "Merkle.amrUnitIv_eq_tag", 206, "Merkle.amrIdenIv_eq_tag", 208, "Merkle.amrInjlIv_eq_tag",
+    210, "Merkle.amrInjrIv_eq_tag", 212, "Merkle.amrTakeIv_eq_tag", 214, "Merkle.amrDropIv_eq_tag",
+    216, "Merkle.amrCompIv_eq_tag", 218, "Merkle.amrCaseIv_eq_tag",
+    220, "Merkle.amrAssertlIv_eq_tag", 222, "Merkle.amrAssertrIv_eq_tag",
+    224, "Merkle.amrPairIv_eq_tag", 226, "Merkle.amrDisconnectIv_eq_tag",
+    228, "Merkle.amrWitnessIv_eq_tag", 230, "Merkle.amrFailIv_eq_tag",
   )
 ]
 
@@ -1076,11 +1076,11 @@ Bitcoin Script cannot share sub-expressions in this manner due to the linear enc
   The type root (TMR), commitment root (CMR), identity root before finalization (IMR), final identity hash (IHR) and annotated root (AMR) serve different purposes. Finalization binds source and target type roots. For core terms IMR equals CMR. The wire check characterizes maximal sharing by distinct live identity hashes and domain-separated hidden commitments.
 
   #lean("lean/SimplicityCore/Spec/MerkleRoot.lean",
-    295, "Merkle.typeRoot", 430, "Merkle.cmr", 449, "Merkle.imr", 468, "Merkle.ihr",
-    262, "Merkle.ihrFinalize", 472, "Merkle.amr", 528, "Merkle.imr_eq_cmr_of_isCore",
-    261, "Merkle.hiddenIdentityHash",
+    294, "Merkle.typeRoot", 418, "Merkle.cmr", 437, "Merkle.imr", 456, "Merkle.ihr",
+    261, "Merkle.ihrFinalize", 460, "Merkle.amr", 516, "Merkle.imr_eq_cmr_of_isCore",
+    260, "Merkle.hiddenIdentityHash",
   )~·
-  #lean("lean/SimplicityCore/Verification/WireSharing.lean", 351, "verify_wire_sharing_into_iff")
+  #lean("lean/SimplicityCore/Verification/WireSharing.lean", 406, "verify_wire_sharing_into_iff")
 ]
 
 Another advantage of Merkle roots is that unused branches of $case$ expressions can be pruned at redemption time.
@@ -1116,16 +1116,16 @@ If an assertion fails, because you pruned off a branch that was actually necessa
 
   #lean("lean/SimplicityCore/Spec/Term.lean", 22, "Term.assertl", 24, "Term.assertr")~·
   #lean("lean/SimplicityCore/Spec/MerkleRoot.lean",
-    514, "Merkle.cmr_assertl_eq_case", 521, "Merkle.cmr_assertr_eq_case",
+    502, "Merkle.cmr_assertl_eq_case", 509, "Merkle.cmr_assertr_eq_case",
   )~·
   #lean("lean/SimplicityCore/Spec/Semantics.lean",
-    91, "eval_assertl_sound", 102, "eval_assertr_sound",
+    88, "eval_assertl_sound", 98, "eval_assertr_sound",
   )~·
   #lean("lean/SimplicityCore/Spec/Prune.lean",
-    51, "prune", 68, "prune_preserves_cmr", 92, "prune_preserves_eval_on_trace",
+    55, "prune", 73, "prune_preserves_cmr", 98, "prune_preserves_eval_on_trace",
   )~·
   #lean("lean/SimplicityCore/Verification/PruneReplay.lean",
-    336, "prune_core_program_into_sound", 350, "prune_bitcoin_program_into_sound", 361, "prune_elements_program_into_sound",
+    350, "prune_core_program_into_sound", 364, "prune_bitcoin_program_into_sound", 375, "prune_elements_program_into_sound",
   )
 ]
 
@@ -1139,9 +1139,9 @@ $ \#(fail) ≔ SHA256Block⟨tag_(fail),⌊0⌋_(𝟚^512)⟩ $
   Modern fail carries 512 bits of entropy as two 256-bit halves. They affect its commitment while evaluation always fails. The displayed block is the all-zero special case for the payload.
 
   #lean("lean/SimplicityCore/Spec/Term.lean", 26, "Term.fail")~·
-  #lean("lean/SimplicityCore/Spec/Digest.lean", 5, "Hash256")~·
-  #lean("lean/SimplicityCore/Spec/MerkleRoot.lean", 253, "Merkle.cmrFail")~·
-  #lean("lean/SimplicityCore/Spec/Semantics.lean", 267, "eval_fail_none")
+  #lean("lean/SimplicityCore/Spec/Digest.lean", 4, "Hash256")~·
+  #lean("lean/SimplicityCore/Spec/MerkleRoot.lean", 252, "Merkle.cmrFail")~·
+  #lean("lean/SimplicityCore/Spec/Semantics.lean", 244, "eval_fail_none")
 ]
 
 When combined with the signature verification expression, one can build the equivalent of Bitcoin's `OP_CHECKSIGVERIFY` operation to assert that a signature is valid.
@@ -1158,8 +1158,8 @@ When used inside branches that are likely to be pruned, this prevents adversarie
   Both the degenerate assertion and its unpruned version preserve the result. Choosing the failure commitment as the hidden hash makes their roots equal.
 
   #lean("lean/SimplicityCore/Spec/Paper/Examples.lean",
-    77, "withEntropy", 95, "withEntropy_eval", 84, "withEntropy_cmr", 80, "withFail",
-    98, "withFail_eval", 88, "withFail_cmr",
+    76, "withEntropy", 94, "withEntropy_eval", 83, "withEntropy_cmr", 79, "withFail",
+    97, "withFail_eval", 87, "withFail_cmr",
   )
 ]
 
@@ -1171,8 +1171,8 @@ When this happens, the memory requirements for evaluation with the Bit Machine m
 #note[
   The implementation proofs establish well-formed concrete type and node arenas on success. A full principal-typing theorem establishing a most general unifier (MGU) remains open. This also limits the claim about minimal witness types in §4.3.
 
-  #lean("lean/SimplicityCore/Verification/InferCanonical.lean", 220, "infer_types_sound")~·
-  #lean("lean/SimplicityCore/Verification/InferBuild.lean", 230, "infer_and_build_arena_sound")
+  #lean("lean/SimplicityCore/Verification/InferCanonical.lean", 274, "infer_types_sound")~·
+  #lean("lean/SimplicityCore/Verification/InferBuild.lean", 231, "infer_and_build_arena_sound")
 ]
 
 == Witness Values <sec-4-3>
@@ -1195,10 +1195,10 @@ Users can use $witness$ combinators at places where digital signatures are neede
   The witness value is available to the evaluator and contributes to identity and annotated roots. Its CMR is independent of the value.
 
   #lean("lean/SimplicityCore/Spec/Term.lean", 28, "Term.witness")~·
-  #lean("lean/SimplicityCore/Spec/Semantics.lean", 20, "eval")~·
+  #lean("lean/SimplicityCore/Spec/Semantics.lean", 18, "eval")~·
   #lean("lean/SimplicityCore/Spec/MerkleRoot.lean",
-    252, "Merkle.cmrWitness", 509, "Merkle.cmr_witness_indep_value", 399, "Merkle.valueHash",
-    259, "Merkle.imrWitness", 288, "Merkle.amrWitness",
+    251, "Merkle.cmrWitness", 497, "Merkle.cmr_witness_indep_value", 389, "Merkle.valueHash",
+    258, "Merkle.imrWitness", 287, "Merkle.amrWitness",
   )
 ]
 
@@ -1255,11 +1255,11 @@ where $op("MakeSigHash")(a, e)$ is a function that returns a hash of a given tra
 #note[
   The evaluator takes the environment explicitly and returns an optional value. The core equality lifts total evaluation. The four assertion equations distinguish a matching tag from a failed assertion.
 
-  #lean("lean/SimplicityCore/Spec/Semantics.lean", 10, "JetSem", 20, "eval", 53, "eval_core_eq")~·
-  #lean("lean/SimplicityCore/Spec/Paper/Examples.lean", 107, "eval_pure")~·
+  #lean("lean/SimplicityCore/Spec/Semantics.lean", 9, "JetSem", 18, "eval", 51, "eval_core_eq")~·
+  #lean("lean/SimplicityCore/Spec/Paper/Examples.lean", 106, "eval_pure")~·
   #lean("lean/SimplicityCore/Spec/Semantics.lean",
-    247, "eval_assertl_left_ok", 252, "eval_assertl_right_none", 257, "eval_assertr_left_none",
-    262, "eval_assertr_right_ok", 267, "eval_fail_none",
+    224, "eval_assertl_left_ok", 229, "eval_assertl_right_none", 234, "eval_assertr_left_none",
+    239, "eval_assertr_right_ok", 244, "eval_fail_none",
   )
 ]
 
@@ -1268,16 +1268,16 @@ The operational semantics are also extended to support our new combinators by pr
 #note[
   The modern machine separates intentional abort from an invalid machine state. The translation theorem covers all sixteen constructors. Delegation through disconnect feeds the right child’s commitment to the left child while omitting it from the parent CMR. Eliminating delegation preserves evaluation.
 
-  #lean("lean/SimplicityCore/Spec/BitMachine.lean", 211, "Program.abort", 372, "abort_correct")~·
+  #lean("lean/SimplicityCore/Spec/BitMachine.lean", 191, "Program.abort", 351, "abort_correct")~·
   #lean("lean/SimplicityCore/Spec/Translate.lean",
-    543, "translate_correct", 596, "translate_never_crashes",
+    477, "translate_correct", 530, "translate_never_crashes",
   )~·
   #lean("lean/SimplicityCore/Spec/Term.lean", 29, "Term.disconnect")~·
   #lean("lean/SimplicityCore/Spec/MerkleRoot.lean",
-    251, "Merkle.cmrDisconnect", 503, "Merkle.cmr_disconnect_indep_right",
+    250, "Merkle.cmrDisconnect", 491, "Merkle.cmr_disconnect_indep_right",
   )~·
   #lean("lean/SimplicityCore/Spec/Semantics.lean",
-    115, "elimDisconnect", 160, "elimDisconnect_hasNoDisconnect", 198, "eval_elimDisconnect",
+    111, "elimDisconnect", 156, "elimDisconnect_hasNoDisconnect", 176, "eval_elimDisconnect",
   )
 ]
 
@@ -1290,8 +1290,8 @@ That said, we expect the majority of Simplicity program's sub-expressions to be 
   For a fixed environment, swapping a pair swaps its results and repeating an expression duplicates its result. These equations also account for failure.
 
   #lean("lean/SimplicityCore/Spec/Paper/Examples.lean",
-    103, "eval_deterministic", 111, "eval_comp", 114, "eval_pair", 119, "eval_pair_comm",
-    125, "eval_pair_diag", 130, "eval_case", 136, "eval_take", 139, "eval_drop",
+    102, "eval_deterministic", 110, "eval_comp", 113, "eval_pair", 118, "eval_pair_comm",
+    123, "eval_pair_diag", 128, "eval_case", 134, "eval_take", 137, "eval_drop",
   )
 ]
 
@@ -1310,9 +1310,9 @@ If the execution completes successfully, without failing, the transaction is con
 #note[
   The unit-to-unit theorem gives either success with the empty context or intentional abort. Network assembly has separate results for Bitcoin and Elements.
 
-  #lean("lean/SimplicityCore/Spec/Translate.lean", 612, "translate_program_correct")~·
+  #lean("lean/SimplicityCore/Spec/Translate.lean", 544, "translate_program_correct")~·
   #lean("lean/SimplicityCore/Verification/NetworkAssembly.lean",
-    63, "assemble_bitcoin_program_into_sound", 88, "assemble_elements_program_into_sound",
+    67, "assemble_bitcoin_program_into_sound", 93, "assemble_elements_program_into_sound",
   )
 ]
 
@@ -1338,10 +1338,10 @@ $
 
   #lean("lean/SimplicityCore/Spec/Term.lean", 31, "Term.word")~·
   #lean("lean/SimplicityCore/Spec/Paper/Examples.lean",
-    148, "basicVerify", 146, "sigHashRoot", 152, "basicVerify_eval", 160, "basicVerify_cmr",
+    146, "basicVerify", 144, "sigHashRoot", 150, "basicVerify_eval", 158, "basicVerify_cmr",
   )~·
-  #lean("lean/SimplicityCore/Spec/Jets/Secp256k1Curve.lean", 244, "Secp.checkSigVerify")~·
-  #lean("lean/SimplicityCore/Verification/Secp256k1Ecmult.lean", 280, "checkSigVerify_sound")
+  #lean("lean/SimplicityCore/Spec/Jets/Secp256k1Curve.lean", 250, "Secp.checkSigVerify")~·
+  #lean("lean/SimplicityCore/Verification/Secp256k1Ecmult.lean", 363, "checkSigVerify_sound")
 ]
 
 Other, more complex programs can be built to perform multi-signature checks, to implement sophisticated smart contracts such as zero-knowledge contingent payments, or to create novel smart contracts.
@@ -1366,16 +1366,16 @@ In many ways, Simplicity is best characterized by what features it leaves out ra
 #note[
   The 2017 generators used recursion in a host language, including Haskell. In this development a recursive Lean function builds the finite adder expression at each width.
 
-  #lean("lean/SimplicityCore/Spec/Paper/Adders.lean", 38, "fullAdder", 57, "fullAdder_isCore")
+  #lean("lean/SimplicityCore/Spec/Paper/Adders.lean", 37, "fullAdder", 56, "fullAdder_isCore")
 ]
 
 #note[
   The shared Lean 4 specification proves agreement of denotational and operational semantics for all sixteen constructors, parameterized by the jet semantics and environment. The network proofs instantiate these interfaces.
 
-  #lean("lean/SimplicityCore/Spec/Semantics.lean", 10, "JetSem", 20, "eval")~·
-  #lean("lean/SimplicityCore/Spec/Translate.lean", 543, "translate_correct")~·
-  #lean("lean/SimplicityCore/Verification/BitcoinExecution.lean", 442, "exec_into_bitcoin_refines_eval")~·
-  #lean("lean/SimplicityCore/Verification/ElementsExecution.lean", 290, "exec_into_elements_refines_eval")
+  #lean("lean/SimplicityCore/Spec/Semantics.lean", 9, "JetSem", 18, "eval")~·
+  #lean("lean/SimplicityCore/Spec/Translate.lean", 477, "translate_correct")~·
+  #lean("lean/SimplicityCore/Verification/BitcoinExecution.lean", 482, "exec_into_bitcoin_refines_eval")~·
+  #lean("lean/SimplicityCore/Verification/ElementsExecution.lean", 258, "exec_into_elements_refines_eval")
 ]
 
 To validate the suitability of Simplicity, we will be building example smart contracts in a test blockchain or sidechain~#cite(4) application using Simplicity.
@@ -1383,11 +1383,11 @@ To validate the suitability of Simplicity, we will be building example smart con
 #note[
   The 2017 proposal concerned verification of a C implementation through a verified compiler. Track A here uses Hax, Charon and Aeneas to extract Rust into Lean 4 and proves source refinement for the core evaluator and jets under their input and resource hypotheses. Track B uses LNSym to verify linked AArch64 machine code independently of extraction. Its 59 exported and 6 internal functions cover 2,909 instructions under stated entry conditions. The full interpreter has a source proof only.
 
-  #lean("lean/SimplicityCore/Verification/BitMachine.lean", 1171, "exec_into_refines_eval")~·
-  #lean("lean/SimplicityCore/Verification/Jets.lean", 775, "exec_core_jet_refines")~·
+  #lean("lean/SimplicityCore/Verification/BitMachine.lean", 1319, "exec_into_refines_eval")~·
+  #lean("lean/SimplicityCore/Verification/Jets.lean", 965, "exec_core_jet_refines")~·
   #lean("lean-bin/SimplicityBin/Program/Sha256.lean", 883, "text_program")~·
-  #lean("lean-bin/SimplicityBin/Sha256Compress.lean", 447, "compress_machine_code_correct")~·
-  #lean("lean-bin/SimplicityBin/CoreJets.lean", 361, "r4s_jet_sha_256_block_correct")
+  #lean("lean-bin/SimplicityBin/Sha256Compress.lean", 466, "compress_machine_code_correct")~·
+  #lean("lean-bin/SimplicityBin/CoreJets.lean", 377, "r4s_jet_sha_256_block_correct")
 ]
 
 Simplicity is designed as a low-level language interpreted by blockchain software.
@@ -1398,7 +1398,7 @@ If these higher-level languages come with formal semantics of their own, we will
 #note[
   The paper also described library-based generation in Haskell. Lean supplies a constructive generator for arbitrary finitary functions, with the size caveat in §2.4.
 
-  #lean("lean/SimplicityCore/Spec/Term.lean", 150, "reifyCore")
+  #lean("lean/SimplicityCore/Spec/Term.lean", 149, "reifyCore")
 ]
 
 = Conclusion <sec-6>
@@ -1421,10 +1421,10 @@ We have formally verified our SHA-256 compression function is correct and have p
 #note[
   These final sentences report the original project’s results and plans. The current proofs cover compression as described at @thm-2-3, arithmetic jets, elliptic curve operations and Schnorr verification.
 
-  #lean("lean/SimplicityCore/Spec/SHA256.lean", 191, "SHA256.compress_eq_schedule_fold")~·
-  #lean("lean/SimplicityCore/Verification/JetsWord.lean", 116, "multiply_refines")~·
+  #lean("lean/SimplicityCore/Spec/SHA256.lean", 183, "SHA256.compress_eq_schedule_fold")~·
+  #lean("lean/SimplicityCore/Verification/JetsWord.lean", 157, "multiply_refines")~·
   #lean("lean/SimplicityCore/Verification/Secp256k1Ecmult.lean",
-    205, "ecmult_correct", 259, "bip0340Verify_sound",
+    270, "ecmult_correct", 330, "bip0340Verify_sound",
   )
 ]
 
@@ -1434,8 +1434,8 @@ We have formally verified our SHA-256 compression function is correct and have p
 #note[
   This appendix replaces the original Coq listing with exact excerpts from the Lean 4 specification using only Init. Ty gives the grammar and Sem its interpretation. Term includes the modern constructors so that the core restriction and the impossible cases of evalCore are visible. The excerpts use the surrounding Simplicity namespace and the existing word and digest definitions.
 
-  #lean("lean/SimplicityCore/Spec/Ty.lean", 12, "Ty", 22, "Ty.Sem", 50, "Ty.word")~·
-  #lean("lean/SimplicityCore/Spec/Digest.lean", 5, "Hash256")~·
+  #lean("lean/SimplicityCore/Spec/Ty.lean", 11, "Ty", 21, "Ty.Sem", 49, "Ty.word")~·
+  #lean("lean/SimplicityCore/Spec/Digest.lean", 4, "Hash256")~·
   #lean("lean/SimplicityCore/Spec/Term.lean", 9, "Term", 40, "Term.IsCore", 48, "Term.evalCore")
 ]
 
@@ -1490,7 +1490,7 @@ $
   The zero index gives the one-bit circuit. At each successor index the low halves supply the carry for the high halves.
 
   #lean("lean/SimplicityCore/Spec/Paper/Adders.lean",
-    38, "fullAdder", 57, "fullAdder_isCore", 61, "wordValue", 64, "wordValue_pair",
+    37, "fullAdder", 56, "fullAdder_isCore", 60, "wordValue", 63, "wordValue_pair",
   )
 ]
 
@@ -1510,17 +1510,17 @@ $
 #note[
   @thm-b-1 holds at every power-of-two width. The result is an equality in natural numbers including the outgoing carry. A second theorem connects the carry-first interface to the addition jet.
 
-  #lean("lean/SimplicityCore/Spec/Paper/Adders.lean", 70, "fullAdder_correct") <lean-thm-b-1>~·
-  #lean("lean/SimplicityCore/Spec/Paper/Adders.lean", 92, "carryFirst", 95, "carryFirst_isCore")~·
-  #lean("lean/SimplicityCore/Spec/Jets/Word.lean", 127, "WordJet.sum")~·
-  #lean("lean/SimplicityCore/Spec/Paper/Adders.lean", 99, "fullAdder_eq_sum")
+  #lean("lean/SimplicityCore/Spec/Paper/Adders.lean", 69, "fullAdder_correct") <lean-thm-b-1>~·
+  #lean("lean/SimplicityCore/Spec/Paper/Adders.lean", 90, "carryFirst", 93, "carryFirst_isCore")~·
+  #lean("lean/SimplicityCore/Spec/Jets/Word.lean", 126, "WordJet.sum")~·
+  #lean("lean/SimplicityCore/Spec/Paper/Adders.lean", 97, "fullAdder_eq_sum")
 ]
 
 #note[
   The 2017 text also reports a general multiplication proof. Here the multiplication refinement concerns supported jet widths. It does not establish a recursive multiplier circuit theorem for arbitrary widths.
 
-  #lean("lean/SimplicityCore/Spec/Jets/Word.lean", 138, "WordJet.product")~·
-  #lean("lean/SimplicityCore/Verification/JetsWord.lean", 116, "multiply_refines")
+  #lean("lean/SimplicityCore/Spec/Jets/Word.lean", 137, "WordJet.product")~·
+  #lean("lean/SimplicityCore/Verification/JetsWord.lean", 157, "multiply_refines")
 ]
 
 = Tail Composition Optimization <sec-c>
@@ -1564,7 +1564,7 @@ The definition of $tcon(⋅)$ is given in @figure-4.
   The paper defines the off and on translations as two mutually recursive functions. Lean uses one recursive function, tcoTranslate, with a Boolean flag. The wrappers translateOff and translateOn set the flag to false and true, respectively. @thm-c-1 is proved for core expressions in Lean 4 using only Init. The Appendix B and C results belong to the Simplicity.Paper namespace.
 
   #lean("lean/SimplicityCore/Spec/Paper/TailComposition.lean", 17, "tcoTranslate", 38, "translateOff", 40, "translateOn")~·
-  #lean("lean/SimplicityCore/Spec/Paper/TailComposition.lean", 203, "Simplicity.Paper.tco_translate_correct") <lean-thm-c-1>
+  #lean("lean/SimplicityCore/Spec/Paper/TailComposition.lean", 204, "Simplicity.Paper.tco_translate_correct") <lean-thm-c-1>
 ]
 
 #theorem("C")[Correctness of TCO Operational Semantics][
@@ -1597,8 +1597,8 @@ are identical.
   The equality holds in a context containing the encoded input and room for the output. On-mode pops the active read frame. A saved frame is needed for that pop to succeed.
 
   #lean("lean/SimplicityCore/Spec/Paper/TailComposition.lean",
-    191, "translateOff_dropFrame", 173, "translateOff_correct", 178, "translateOn_correct",
-    183, "translateOn_running", 197, "translateOff_never_crashes",
+    192, "translateOff_dropFrame", 174, "translateOff_correct", 179, "translateOn_correct",
+    184, "translateOn_running", 198, "translateOff_never_crashes",
   )
 ]
 
@@ -1612,7 +1612,7 @@ The static analysis becomes somewhat more intricate with the more complex transl
   #lean("lean/SimplicityCore/Spec/Paper/TailBounds.lean",
     13, "tcoExtra", 30, "tcoTotalCells",
   )~·
-  #lean("lean/SimplicityCore/Spec/Paper/TailBounds.lean", 232, "Simplicity.Paper.tco_cellBound_correct") <lean-thm-c-2>
+  #lean("lean/SimplicityCore/Spec/Paper/TailBounds.lean", 236, "Simplicity.Paper.tco_cellBound_correct") <lean-thm-c-2>
 ]
 
 #figure([
@@ -1655,8 +1655,8 @@ The proof proceeds by establishing that the additional memory used by $tcoff(t :
   The two bounds apply to every visited state. For core terms the admission calculation yields the clipped total cell bound. This agreement concerns arithmetic. The high-level rust4simplicity spend evaluator in trace.rs is outside extraction and both verification tracks.
 
   #lean("lean/SimplicityCore/Spec/Paper/TailBounds.lean",
-    221, "translateOff_cellBound", 226, "translateOn_cellBound", 260, "tcoExtra_admission",
-    265, "Simplicity.Paper.tcoTotalCells_admission",
+    225, "translateOff_cellBound", 230, "translateOn_cellBound", 263, "tcoExtra_admission",
+    268, "Simplicity.Paper.tcoTotalCells_admission",
   )
 ]
 

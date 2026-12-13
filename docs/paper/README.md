@@ -48,25 +48,25 @@ For a fixed revision, pass `--root . --input repo-url=https://github.com/KyrylR/
 
 | Statement in the paper | Lean 4 result |
 | --- | --- |
-| [2.1 · Finitary Completeness](simplicity.typ#L382) | [`simplicity_completeness`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Term.lean#L158) |
+| [2.1 · Finitary Completeness](simplicity.typ#L382) | [`simplicity_completeness`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Term.lean#L156) |
 | [2.2 · Half Adder Correct](simplicity.typ#L468) | [`halfAdder_correct`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper/Adders.lean#L29) |
 | [2.3 · SHA-256 Correct](simplicity.typ#L526) | [SHA-256 compression only](#theorem-23-sha-256-compression) |
-| [3.1 · Correctness of Operational Semantics](simplicity.typ#L753) | [`translate_core_correct`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Translate.lean#L604) · [`translate_never_crashes`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Translate.lean#L596) |
-| [3.2 · Static Analysis of Cell Usage](simplicity.typ#L820) | [`program_cellBound_correct`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/StaticAnalysis.lean#L683) |
-| [B.1 · Full Adder Correct](simplicity.typ#L1497) | [`fullAdder_correct`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper/Adders.lean#L70) |
-| [C.1 · Correctness of TCO Operational Semantics](simplicity.typ#L1570) | [`tco_translate_correct`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper/TailComposition.lean#L203) |
-| [C.2 · Static Analysis of Cell Usage with TCO](simplicity.typ#L1645) | [`tco_cellBound_correct`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper/TailBounds.lean#L232) · [`tcoTotalCells_admission`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper/TailBounds.lean#L265) |
+| [3.1 · Correctness of Operational Semantics](simplicity.typ#L753) | [`translate_core_correct`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Translate.lean#L537) · [`translate_never_crashes`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Translate.lean#L530) |
+| [3.2 · Static Analysis of Cell Usage](simplicity.typ#L820) | [`program_cellBound_correct`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/StaticAnalysis.lean#L636) |
+| [B.1 · Full Adder Correct](simplicity.typ#L1497) | [`fullAdder_correct`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper/Adders.lean#L69) |
+| [C.1 · Correctness of TCO Operational Semantics](simplicity.typ#L1570) | [`tco_translate_correct`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper/TailComposition.lean#L204) |
+| [C.2 · Static Analysis of Cell Usage with TCO](simplicity.typ#L1645) | [`tco_cellBound_correct`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper/TailBounds.lean#L236) · [`tcoTotalCells_admission`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/Paper/TailBounds.lean#L268) |
 
 ### Theorem 2.3. SHA-256 compression
 
-For a 16-word block, [`SHA256.compress_eq_schedule_fold`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/SHA256.lean#L191) proves that [`SHA256.compress`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/SHA256.lean#L69) agrees with 64 rounds over the expanded message schedule.
+For a 16-word block, [`SHA256.compress_eq_schedule_fold`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/SHA256.lean#L183) proves that [`SHA256.compress`](../../rust/crates/core/proofs/lean/SimplicityCore/Spec/SHA256.lean#L68) agrees with 64 rounds over the expanded message schedule.
 Both tracks verify compression and its block jet.
 The paper's 3,274,442-node unshared expression is absent from this repository.
 
 | Implementation | Compression routine | Block jet |
 | --- | --- | --- |
-| Track A · Extracted Rust | [`compress_refines`](../../rust/crates/core/proofs/lean/SimplicityCore/Verification/Sha256.lean#L311) | [`jet_sha_256_block_refines`](../../rust/crates/core/proofs/lean/SimplicityCore/Verification/Jets.lean#L713) |
-| Track B · Linked AArch64 | [`compress_machine_code_correct`](../../rust/crates/core/proofs/lean-bin/SimplicityBin/Sha256Compress.lean#L447) | [`r4s_jet_sha_256_block_correct`](../../rust/crates/core/proofs/lean-bin/SimplicityBin/CoreJets.lean#L361) |
+| Track A · Extracted Rust | [`compress_refines`](../../rust/crates/core/proofs/lean/SimplicityCore/Verification/Sha256.lean#L372) | [`jet_sha_256_block_refines`](../../rust/crates/core/proofs/lean/SimplicityCore/Verification/Jets.lean#L896) |
+| Track B · Linked AArch64 | [`compress_machine_code_correct`](../../rust/crates/core/proofs/lean-bin/SimplicityBin/Sha256Compress.lean#L466) | [`r4s_jet_sha_256_block_correct`](../../rust/crates/core/proofs/lean-bin/SimplicityBin/CoreJets.lean#L377) |
 
 ### Other proof boundaries
 
