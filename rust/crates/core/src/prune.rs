@@ -1223,11 +1223,11 @@ mod tests {
     use crate::codec::*;
     use crate::infer::{EMPTY_BRANCH, EMPTY_VAR, PREDEFINED};
     use crate::jets::catalog::{JET_IS_ZERO_8, JET_VERIFY};
-    use crate::jets::tx::{BaseInputView, HeaderView, OptHash, TapView};
+    use crate::jets::tx::{BaseInputView, HeaderView, TapView};
     use crate::node::{
         OP_ASSERTL, OP_ASSERTR, OP_CASE, OP_DISCONNECT, OP_INJL, OP_JET, OP_WITNESS,
     };
-    use crate::test_arena::{Arena, ZERO_FRAME, ZERO_STEP, assemble};
+    use crate::test_arena::{ABSENT, Arena, NO_ISSUANCE, ZERO_FRAME, ZERO_STEP, assemble};
     use crate::types::ty_unit_entry;
 
     fn n(tag: u32, left: u32, right: u32) -> WireNode {
@@ -1258,6 +1258,9 @@ mod tests {
 
     fn prune(p: &[u8], w: &[u8]) -> Result<Out, PruneError> {
         prune_for(Run::Core(false), p, w)
+    }
+    fn prune_wire(w: &[WireNode], wit: &[u8]) -> Result<Out, PruneError> {
+        prune(&encode(w, [0; 32]), wit)
     }
 
     fn prune_for(env: Run, p: &[u8], w: &[u8]) -> Result<Out, PruneError> {
@@ -1329,10 +1332,6 @@ mod tests {
         internal_key: [1; 32],
         script_cmr: [2; 32],
         path: &[],
-    };
-    const ABSENT: OptHash = OptHash {
-        present: false,
-        digest: [0; 32],
     };
 
     fn input(sequence: u32) -> BaseInputView {
@@ -1435,21 +1434,13 @@ mod tests {
     #[test]
     fn prune_elements_checks_finality_and_projects_witness() {
         use jets::elements::*;
-        let issuance = RawIssuance {
-            blinding_nonce: [0; 32],
-            asset_entropy: [0; 32],
-            amount: Amount::None,
-            inflation_keys: Amount::None,
-            amount_range_proof: &[],
-            inflation_keys_range_proof: &[],
-        };
         let inputs = [u32::MAX, 0].map(|seq| {
             prepare_input(
                 input(seq),
                 ABSENT,
                 Confidential::Explicit([1; 32]),
                 Amount::Explicit(1),
-                &issuance,
+                &NO_ISSUANCE,
             )
         });
         let caches = inputs.each_ref().map(|row| {
@@ -1469,37 +1460,7 @@ mod tests {
     }
 
     #[test]
-    fn pruning_cases_sharing_and_witnesses() {
-        for dup in [false, true] {
-            let mut w = wire_of(&[
-                (UNIT, 0, 0),
-                (INJL, 0, 0),
-                (PAIR, 1, 0),
-                (UNIT, 0, 0),
-                (CASE, 3, 3),
-                (COMP, 2, 4),
-                (INJR, 0, 0),
-                (PAIR, 6, 0),
-            ]);
-            let c = if dup {
-                w.push(n(CASE, 3, 3));
-                8
-            } else {
-                4
-            };
-            let i = w.len() as u32;
-            w.extend([n(COMP, 7, c), n(PAIR, 5, i), n(COMP, i + 1, 3)]);
-            let out = prune(&encode(&w, [0; 32]), &[]).unwrap();
-            let flags: Vec<_> = out
-                .nodes
-                .iter()
-                .zip(&out.mask)
-                .filter_map(|(x, f)| (x.op == OP_CASE).then_some(*f))
-                .collect();
-            assert_eq!(flags, [VISIT_EXEC | VISIT_LEFT | VISIT_RIGHT]);
-            assert_eq!(prune(&out.program, &[]).unwrap().program, out.program);
-        }
-
+    fn prune_witness_erasure_and_sum_padding() {
         // Unused constraint erases witness
         let w1 = wire_of(&[
             (WITNESS, 0, 0),
@@ -1556,6 +1517,39 @@ mod tests {
             (9, &[0x80, 0][..])
         );
         assert_eq!(l.result.roots.cmr, r.result.roots.cmr);
+    }
+
+    #[test]
+    fn prune_case_sharing_and_duplicate_merging() {
+        for dup in [false, true] {
+            let mut w = wire_of(&[
+                (UNIT, 0, 0),
+                (INJL, 0, 0),
+                (PAIR, 1, 0),
+                (UNIT, 0, 0),
+                (CASE, 3, 3),
+                (COMP, 2, 4),
+                (INJR, 0, 0),
+                (PAIR, 6, 0),
+            ]);
+            let c = if dup {
+                w.push(n(CASE, 3, 3));
+                8
+            } else {
+                4
+            };
+            let i = w.len() as u32;
+            w.extend([n(COMP, 7, c), n(PAIR, 5, i), n(COMP, i + 1, 3)]);
+            let out = prune_wire(&w, &[]).unwrap();
+            let flags: Vec<_> = out
+                .nodes
+                .iter()
+                .zip(&out.mask)
+                .filter_map(|(x, f)| (x.op == OP_CASE).then_some(*f))
+                .collect();
+            assert_eq!(flags, [VISIT_EXEC | VISIT_LEFT | VISIT_RIGHT]);
+            assert_eq!(prune(&out.program, &[]).unwrap().program, out.program);
+        }
 
         // Equal parent identities with differently typed children
         let w3 = wire_of(&[
@@ -1577,7 +1571,7 @@ mod tests {
             (UNIT, 0, 0),
             (COMP, 14, 15),
         ]);
-        let out = prune(&encode(&w3, [0; 32]), &[]).unwrap();
+        let out = prune_wire(&w3, &[]).unwrap();
         assert_eq!(out.nodes.iter().filter(|x| x.op == OP_INJL).count(), 1);
         assert_eq!(prune(&out.program, &[]).unwrap().program, out.program);
 
@@ -1588,7 +1582,10 @@ mod tests {
         let sh = [w, EMPTY_WIRE, h, cs, n(CASE, 3, 2), n(COMP, 0, 4)];
         let out = prune(&encode(&inp, cmr), &[0]).unwrap();
         assert_eq!((out.program, out.witness), (encode(&sh, cmr), vec![0]));
+    }
 
+    #[test]
+    fn prune_assertions_hidden_and_disconnect() {
         // Assertions preserve existing hidden commitments
         for tag in [INJL, INJR] {
             let mut w = wire_of(&[
@@ -1643,7 +1640,7 @@ mod tests {
     }
 
     #[test]
-    fn retained_case_and_projection_edges() {
+    fn retained_case_dag_validation() {
         let mut a = Arena::new();
         let bit = a.sum(a.one, a.one);
         let (src, arg) = (a.prod(bit, a.one), a.prod(a.one, a.one));
@@ -1671,8 +1668,13 @@ mod tests {
         assert_eq!(check(VISIT_EXEC | VISIT_RIGHT, &a.roots), Ok(3));
         a.roots[root as usize].cmr[0] ^= 1;
         assert_eq!(check(VISIT_EXEC | VISIT_LEFT, &a.roots), Err(PruningFailed));
+    }
 
-        let pair = a.prod(bit, bit);
+    #[test]
+    fn witness_projection_edge_cases() {
+        let mut a = Arena::new();
+        let bit = a.sum(a.one, a.one);
+        let (arg, pair) = (a.prod(a.one, a.one), a.prod(bit, bit));
         let (old, keep) = (a.sum(pair, bit), a.prod(a.one, bit));
         let new = a.sum(keep, pair);
         let proj = |inp, ty| {

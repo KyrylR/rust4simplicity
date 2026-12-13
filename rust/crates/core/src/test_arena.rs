@@ -1,8 +1,21 @@
 //! Type and node arena builder shared by the core unit tests.
 
+use crate::admission::{HIDDEN_BOUNDS, consensus_bounds_into};
 use crate::analysis::{NodeBounds, compute_bounds_into, total_cells, total_frames};
-use crate::bit_machine::{CallStep, ExecError, Frame, exec_into};
+use crate::bit_machine::{
+    CallStep, ExecError, Frame, exec_into, exec_into_bitcoin, exec_into_bitcoin_tracked,
+    exec_into_elements, exec_into_elements_tracked,
+};
+use crate::jets::bitcoin::{
+    BITCOIN_JET_CMRS, BITCOIN_JET_COSTS, BitcoinRun, bitcoin_jet_in_bits, bitcoin_jet_out_bits,
+    exec_bitcoin_jet,
+};
 use crate::jets::core::{CORE_JET_CMRS, CORE_JET_COSTS, CORE_JET_COUNT, node_push_core_jet};
+use crate::jets::elements::{
+    Amount, ELEMENTS_JET_CMRS, ELEMENTS_JET_COSTS, ElementsRun, RawIssuance, elements_jet_in_bits,
+    elements_jet_out_bits, exec_elements_jet,
+};
+use crate::jets::tx::OptHash;
 use crate::node::*;
 use crate::types::{TyEntry, ty_push_prod, ty_push_sum, ty_push_unit, ty_push_word, ty_unit_entry};
 
@@ -40,6 +53,18 @@ pub(crate) const ZERO_BOUNDS: NodeBounds = NodeBounds {
     max_stack: 0,
 };
 pub(crate) const ZERO_STEP: CallStep = CallStep { tag: 0, arg: 0 };
+pub(crate) const ABSENT: OptHash = OptHash {
+    present: false,
+    digest: [0; 32],
+};
+pub(crate) const NO_ISSUANCE: RawIssuance<'static> = RawIssuance {
+    blinding_nonce: [0; 32],
+    asset_entropy: [0; 32],
+    amount: Amount::None,
+    inflation_keys: Amount::None,
+    amount_range_proof: &[],
+    inflation_keys_range_proof: &[],
+};
 
 pub(crate) struct Arena {
     pub(crate) tys: Vec<TyEntry>,
@@ -296,6 +321,21 @@ pub(crate) fn hex_vec(s: &str) -> Vec<u8> {
 pub(crate) fn hex32(s: &str) -> [u8; 32] {
     hex_vec(s).try_into().unwrap()
 }
+pub(crate) fn join(parts: &[&[u8]]) -> Vec<u8> {
+    parts.concat()
+}
+pub(crate) fn words_bits(vs: &[u32]) -> Vec<u8> {
+    vs.iter().flat_map(|&v| bits_of(v.into(), 32)).collect()
+}
+pub(crate) fn abc_block() -> [u8; 64] {
+    let mut abc = [0u8; 64];
+    abc[..4].copy_from_slice(b"abc\x80");
+    abc[63] = 24;
+    abc
+}
+pub(crate) fn abc_digest() -> [u8; 32] {
+    hex32("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+}
 
 pub(crate) fn check_jet_codes(
     count: u32,
@@ -380,17 +420,42 @@ pub(crate) fn assemble(
     Ok((a, bits, sz))
 }
 
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn check_jet_vm(
-    profile: crate::codec::Profile,
-    id: u32,
-    cmr: [u8; 32],
-    in_bits: Result<u32, crate::jets::JetError>,
-    out_bits: Result<u32, crate::jets::JetError>,
-    direct: impl FnOnce(&mut [u8], u32) -> Result<u32, crate::jets::JetError>,
-    vm: impl FnOnce(&Arena, &[u8], &mut [u8]) -> Result<Frame, ExecError>,
-) -> (Arena, u32, u32) {
+#[derive(Clone, Copy)]
+pub(crate) enum NetEnv<'a> {
+    Bitcoin(&'a BitcoinRun<'a>),
+    Elements(&'a ElementsRun<'a>),
+}
+
+impl NetEnv<'_> {
+    fn profile(self) -> crate::codec::Profile {
+        match self {
+            NetEnv::Bitcoin(_) => crate::codec::Profile::Bitcoin,
+            NetEnv::Elements(_) => crate::codec::Profile::Elements,
+        }
+    }
+}
+
+macro_rules! exec_net {
+    ($f:ident, $a:expr, $n:expr, $root:expr, $wit:expr, $p:expr, $c:expr, $r:expr, $w:expr, $st:expr, $steps:expr $(, $v:expr)?; $run:expr) => {
+        $f(&$a.tys, $a.ty_len, &$a.nodes, &$a.roots, $n, $root, $wit, $p, $c, $r, $w, $st, $steps $(, $v)?, $run)
+    };
+}
+
+pub(crate) fn check_jet_vm(env: NetEnv<'_>, id: u32) -> (Arena, u32, u32) {
     use crate::codec::{JET, Mode, WireNode, encode_profile};
+    let (i, profile) = (id as usize, env.profile());
+    let (cmr, in_bits, out_bits) = match env {
+        NetEnv::Bitcoin(_) => (
+            BITCOIN_JET_CMRS[i],
+            bitcoin_jet_in_bits(id),
+            bitcoin_jet_out_bits(id),
+        ),
+        NetEnv::Elements(_) => (
+            ELEMENTS_JET_CMRS[i],
+            elements_jet_in_bits(id),
+            elements_jet_out_bits(id),
+        ),
+    };
     let mut p = [0; 4];
     let wn = [WireNode {
         tag: JET,
@@ -414,7 +479,17 @@ pub(crate) fn check_jet_vm(
     assert_eq!((in_bits, out_bits), (Ok(src), Ok(tgt)));
     let mut c = vec![0; (src + tgt).div_ceil(8) as usize];
     let mut d = c.clone();
-    let (dr, vr) = (direct(&mut d, src), vm(&a, &p, &mut c));
+    let (mut r, mut w, mut st) = ([ZERO_FRAME; 2], [ZERO_FRAME; 2], [ZERO_STEP]);
+    let (dr, vr) = match env {
+        NetEnv::Bitcoin(run) => (
+            exec_bitcoin_jet(id, &mut d, 0, src, run),
+            exec_net!(exec_into_bitcoin, a, 1, 0, &[], &p, &mut c, &mut r, &mut w, &mut st, 1; run),
+        ),
+        NetEnv::Elements(run) => (
+            exec_elements_jet(id, &mut d, 0, src, run),
+            exec_net!(exec_into_elements, a, 1, 0, &[], &p, &mut c, &mut r, &mut w, &mut st, 1; run),
+        ),
+    };
     assert_eq!((dr.is_ok(), &c), (vr.is_ok(), &d));
     if dr.is_ok() {
         assert_eq!(vr.unwrap().cursor, src + tgt);
@@ -422,4 +497,38 @@ pub(crate) fn check_jet_vm(
         assert_eq!(vr, Err(ExecError::JetFailed));
     }
     (a, src, tgt)
+}
+
+pub(crate) fn redeem_tracked(
+    env: NetEnv<'_>,
+    p: &[u8],
+    wit: &[u8],
+    count: usize,
+    cost: u32,
+) -> NodeRoots {
+    let (a, bits, _) = assemble(env.profile(), p, wit, crate::codec::Mode::Redeem).unwrap();
+    assert_eq!(a.node_len, count);
+    let costs: &[u32] = match env {
+        NetEnv::Bitcoin(_) => &BITCOIN_JET_COSTS,
+        NetEnv::Elements(_) => &ELEMENTS_JET_COSTS,
+    };
+    let mut rows = vec![HIDDEN_BOUNDS; count];
+    let total =
+        consensus_bounds_into(&a.tys[..a.ty_len], &a.nodes[..count], costs, 64, &mut rows).unwrap();
+    assert_eq!(total.cost, cost);
+    let mut visits = vec![0; count];
+    let mut cells = vec![0; total.cells.div_ceil(8) as usize];
+    let (mut r, mut w, mut st) = ([ZERO_FRAME; 16], [ZERO_FRAME; 16], [ZERO_STEP; 32]);
+    let root = count as u32 - 1;
+    match env {
+        NetEnv::Bitcoin(run) => exec_net!(
+            exec_into_bitcoin_tracked, a, count, root, &bits, p, &mut cells, &mut r, &mut w, &mut st, 100, &mut visits; run
+        ),
+        NetEnv::Elements(run) => exec_net!(
+            exec_into_elements_tracked, a, count, root, &bits, p, &mut cells, &mut r, &mut w, &mut st, 100, &mut visits; run
+        ),
+    }
+    .unwrap();
+    assert_eq!(visits, vec![1; count]);
+    a.roots[count - 1]
 }

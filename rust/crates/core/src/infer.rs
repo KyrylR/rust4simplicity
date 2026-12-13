@@ -299,36 +299,36 @@ fn bind_shape(vars: &mut [Var], dst: u32, a: u32, shape: u16) {
     let opt_hash = SHAPE_BASE.wrapping_add(75);
     let ctx = SHAPE_BASE.wrapping_add(63);
     match shape {
-        90 => init(vars, dst, TY_PROD, 9, 6),
+        90 => init(vars, dst, TY_PROD, 9, 6), // Outpoint = 2^256 * 2^32
         91 => {
-            init(vars, a, TY_PROD, 9, 6);
+            init(vars, a, TY_PROD, 9, 6); // Option<Outpoint>
             init(vars, dst, TY_SUM, 0, a);
         }
-        92 => init(vars, dst, TY_SUM, 0, 6),
-        93 => init(vars, dst, TY_SUM, 0, 7),
-        94 => init(vars, dst, TY_SUM, 0, opt_hash),
-        95 => init(vars, dst, TY_PROD, ctx, opt_hash),
+        92 => init(vars, dst, TY_SUM, 0, 6), // Option<2^32>
+        93 => init(vars, dst, TY_SUM, 0, 7), // Option<2^64>
+        94 => init(vars, dst, TY_SUM, 0, opt_hash), // Option<Option<2^256>>
+        95 => init(vars, dst, TY_PROD, ctx, opt_hash), // Ctx8 * Option<2^256>
         96 => {
-            init(vars, a, TY_PROD, 9, 6);
+            init(vars, a, TY_PROD, 9, 6); // Ctx8 * Outpoint
             init(vars, dst, TY_PROD, ctx, a);
         }
-        97 => init(vars, dst, TY_SUM, 0, 1),
+        97 => init(vars, dst, TY_SUM, 0, 1), // Option<2>
         98 => {
-            init(vars, a, TY_SUM, 0, 1);
+            init(vars, a, TY_SUM, 0, 1); // Option<Option<2>>
             init(vars, dst, TY_SUM, 0, a);
         }
-        99 => init(vars, dst, TY_SUM, point, 9),
+        99 => init(vars, dst, TY_SUM, point, 9), // Asset1 = Point + 2^256
         100 | 102 => {
-            init(vars, a, TY_SUM, point, if shape == 100 { 9 } else { 7 });
+            init(vars, a, TY_SUM, point, if shape == 100 { 9 } else { 7 }); // Option<Asset1|Amount1>
             init(vars, dst, TY_SUM, 0, a);
         }
         101 | 103 => {
-            init(vars, a, TY_SUM, point, if shape == 101 { 9 } else { 7 });
+            init(vars, a, TY_SUM, point, if shape == 101 { 9 } else { 7 }); // Option<Option<...>>
             init(vars, b, TY_SUM, 0, a);
             init(vars, dst, TY_SUM, 0, b);
         }
         104 | 105 | 109 => {
-            init(vars, a, TY_SUM, point, 9);
+            init(vars, a, TY_SUM, point, 9); // Asset1 * Amount1 (bare / Option / Ctx8 *)
             init(vars, b, TY_SUM, point, 7);
             if shape == 104 {
                 init(vars, dst, TY_PROD, a, b);
@@ -342,23 +342,23 @@ fn bind_shape(vars: &mut [Var], dst: u32, a: u32, shape: u16) {
             }
         }
         106 => {
-            init(vars, a, TY_PROD, 2, 9);
+            init(vars, a, TY_PROD, 2, 9); // Option<Option<NullDatum>>
             init(vars, b, TY_SUM, 1, 3);
             init(vars, c, TY_SUM, a, b);
             init(vars, ab, TY_SUM, 0, c);
             init(vars, dst, TY_SUM, 0, ab);
         }
         107 => {
-            init(vars, a, TY_PROD, 9, 6);
+            init(vars, a, TY_PROD, 9, 6); // Outpoint * 2^256
             init(vars, dst, TY_PROD, a, 9);
         }
         108 => {
-            init(vars, a, TY_PROD, 9, 6);
+            init(vars, a, TY_PROD, 9, 6); // Ctx8 * (Option<2^256> * Outpoint)
             init(vars, b, TY_PROD, opt_hash, a);
             init(vars, dst, TY_PROD, ctx, b);
         }
         110 => {
-            init(vars, a, TY_SUM, point, 9);
+            init(vars, a, TY_SUM, point, 9); // Ctx8 * Nonce
             init(vars, b, TY_SUM, 0, a);
             init(vars, dst, TY_PROD, ctx, b);
         }

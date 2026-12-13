@@ -1,27 +1,12 @@
 use super::*;
-use crate::admission::{HIDDEN_BOUNDS, consensus_bounds_into};
-use crate::bit_machine::{exec_into_elements, exec_into_elements_tracked};
 use crate::codec::*;
-use crate::jets::read_be;
+use crate::jets::{ctx8::write_ctx8, read_be};
 use crate::sha256::{bip340_tag, hash_bytes};
 use crate::test_arena::{
-    Arena, ZERO_FRAME, ZERO_STEP, assemble, cells_of, check_jet_codes, check_jet_vm, hex_vec,
-    hex32 as hash,
+    ABSENT, Arena, NO_ISSUANCE, NetEnv, cells_of, check_jet_codes, check_jet_vm, hex_vec,
+    hex32 as hash, redeem_tracked,
 };
 use crate::types::{TY_PROD, TY_SUM, TY_UNIT};
-
-const ABSENT: OptHash = OptHash {
-    present: false,
-    digest: [0; 32],
-};
-const NO_ISSUANCE: RawIssuance = RawIssuance {
-    blinding_nonce: [0; 32],
-    asset_entropy: [0; 32],
-    amount: Amount::None,
-    inflation_keys: Amount::None,
-    amount_range_proof: &[],
-    inflation_keys_range_proof: &[],
-};
 
 fn base(sequence: u32) -> BaseInputView {
     BaseInputView {
@@ -41,6 +26,25 @@ fn input(seq: u32) -> ElementsInputView {
         Amount::Explicit(1),
         &NO_ISSUANCE,
     )
+}
+fn out_with(
+    asset: Confidential,
+    amount: Amount,
+    script: &[u8],
+    range: &[u8],
+    surjection: &[u8],
+) -> ElementsOutputView {
+    prepare_output(
+        asset,
+        amount,
+        Confidential::None,
+        script,
+        range,
+        surjection,
+        &mut [],
+        &mut 0,
+    )
+    .unwrap()
 }
 fn tap() -> TapView<'static> {
     TapView {
@@ -67,6 +71,9 @@ fn view<'a>(
         data,
     }
 }
+fn default_run<'a>(cache: &'a ElementsCache<'a>) -> ElementsRun<'a> {
+    cache.run(&tap(), [0; 32], 0).unwrap()
+}
 
 #[test]
 fn wire_codes_catalog_and_vm() {
@@ -90,7 +97,7 @@ fn wire_codes_catalog_and_vm() {
     }
     let inputs = [input(0)];
     let cache = prepare_elements_cache(&view(&inputs, &[], &[]), &mut []).unwrap();
-    let env = cache.run(&tap(), [0; 32], 0).unwrap();
+    let env = default_run(&cache);
     let (mut same, mut catalog) = (Vec::new(), Vec::new());
     for id in 0..ELEMENTS_JET_COUNT as u32 {
         let i = id as usize;
@@ -101,33 +108,7 @@ fn wire_codes_catalog_and_vm() {
                 same.push(id);
             }
         }
-        let (a, src, tgt) = check_jet_vm(
-            Profile::Elements,
-            id,
-            ELEMENTS_JET_CMRS[i],
-            elements_jet_in_bits(id),
-            elements_jet_out_bits(id),
-            |d, src| exec_elements_jet(id, d, 0, src, &env),
-            |a, p, c| {
-                let (mut r, mut w, mut st) = ([ZERO_FRAME; 2], [ZERO_FRAME; 2], [ZERO_STEP]);
-                exec_into_elements(
-                    &a.tys,
-                    a.ty_len,
-                    &a.nodes,
-                    &a.roots,
-                    1,
-                    0,
-                    &[],
-                    p,
-                    c,
-                    &mut r,
-                    &mut w,
-                    &mut st,
-                    1,
-                    &env,
-                )
-            },
-        );
+        let (a, src, tgt) = check_jet_vm(NetEnv::Elements(&env), id);
         let (mut wire, mut w) = ([0; 4], BitWriter::new(0));
         encode_elements_jet_code(&mut w, &mut wire, id).unwrap();
         let len = w.pos as u32;
@@ -173,20 +154,10 @@ fn test_tx1_and_check_sig_hash_all() {
         &NO_ISSUANCE,
     )];
     let spk = hex_vec("1976a91448633e2c0ee9495dd3f9c43732c47f4702a362c888ac");
-    let out = |val, s: &[u8]| {
-        prepare_output(
-            asset,
-            Amount::Explicit(val),
-            Confidential::None,
-            s,
-            &[],
-            &[],
-            &mut [],
-            &mut 0,
-        )
-        .unwrap()
-    };
-    let outputs = [out(0x02540bd71c, &spk), out(0xce4, &[])];
+    let outputs = [
+        out_with(asset, Amount::Explicit(0x02540bd71c), &spk, &[], &[]),
+        out_with(asset, Amount::Explicit(0xce4), &[], &[], &[]),
+    ];
     let mut fees = [EMPTY_FEE];
     let cache = prepare_elements_cache(&view(&inputs, &outputs, &[]), &mut fees).unwrap();
     let genesis = hash("0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206");
@@ -204,50 +175,14 @@ fn test_tx1_and_check_sig_hash_all() {
         hash("d6d5da7eeb97e9d8524b62393528eb97fb4ab83d3967a92d3b43d135c353e735")
     );
 
-    let redeem = |p: &[u8], wit: &[u8], count: usize, cost: u32| {
-        let (a, bits, _) = assemble(Profile::Elements, p, wit, Mode::Redeem).unwrap();
-        assert_eq!(a.node_len, count);
-        let mut rows = vec![HIDDEN_BOUNDS; count];
-        let total = consensus_bounds_into(
-            &a.tys[..a.ty_len],
-            &a.nodes[..count],
-            &ELEMENTS_JET_COSTS,
-            64,
-            &mut rows,
-        )
-        .unwrap();
-        assert_eq!(total.cost, cost);
-        let mut visits = vec![0; count];
-        let mut cells = vec![0; total.cells.div_ceil(8) as usize];
-        let (mut r, mut w, mut st) = ([ZERO_FRAME; 16], [ZERO_FRAME; 16], [ZERO_STEP; 32]);
-        exec_into_elements_tracked(
-            &a.tys,
-            a.ty_len,
-            &a.nodes,
-            &a.roots,
-            count,
-            count as u32 - 1,
-            &bits,
-            p,
-            &mut cells,
-            &mut r,
-            &mut w,
-            &mut st,
-            100,
-            &mut visits,
-            &run,
-        )
-        .unwrap();
-        assert_eq!(visits, vec![1; count]);
-        a.roots[count - 1]
-    };
     let prog = hex_vec(
         "d36900000000000000000000003b78ce563f89a0ed9414f5aa28ad0d96d6795f9c63470702c0e28d8810",
     );
     let wit = hex_vec(
         "00000000000000000000003b78ce563f89a0ed9414f5aa28ad0d96d6795f9c63cb176adea9659b35a79d44c78b940b363d0d6b6356b9ac8bb1dd1fbe9ba36986",
     );
-    let root = redeem(&prog, &wit, 9, 54361);
+    let env = NetEnv::Elements(&run);
+    let root = redeem_tracked(env, &prog, &wit, 9, 54361);
     assert_eq!(root.cmr, tap().script_cmr);
     assert_eq!(
         root.ihr,
@@ -257,7 +192,7 @@ fn test_tx1_and_check_sig_hash_all() {
         root.amr,
         hash("b1a514f785458fae8e900fef45e97fa6aa8276de181f0a9d448a10ad6c38034d")
     );
-    let ver = redeem(&[0xaf, 0x80, 0x40], &[0x80], 3, 359);
+    let ver = redeem_tracked(env, &[0xaf, 0x80, 0x40], &[0x80], 3, 359);
     assert_eq!(
         ver.cmr,
         hash("8f48edd03b38574898622bfde2ac6484f6bc5b5bbfc5d7c03ccc9858e66130ba")
@@ -269,7 +204,7 @@ fn test_tx1_and_check_sig_hash_all() {
 }
 
 #[test]
-fn null_data_fees_issuance_and_locks() {
+fn output_null_datum_parsing_and_lookup() {
     let (mut script, mut pushed) = (vec![0x6a], Vec::new());
     for op in 0..=0x60 {
         script.push(op);
@@ -319,7 +254,7 @@ fn null_data_fees_issuance_and_locks() {
     }
     let (outputs, inputs) = ([all, empty, invalid], [input(0)]);
     let cache = prepare_elements_cache(&view(&inputs, &outputs, &data), &mut []).unwrap();
-    let run = cache.run(&tap(), [0; 32], 0).unwrap();
+    let run = default_run(&cache);
     let lookup = |i, j| {
         let mut cells = [0xa5; 34];
         write_u32(&mut cells, 3, i).unwrap();
@@ -353,24 +288,15 @@ fn null_data_fees_issuance_and_locks() {
     for i in [2, 3, u32::MAX] {
         assert_eq!(read_bit(&lookup(i, 0), 5), Ok(0));
     }
+}
 
+#[test]
+fn fees_aggregation_and_output_is_fee() {
     // Fees use raw presence and all 32 asset bytes
     let b = [0x55; 32];
     let mut a = b;
     a[31] -= 1;
-    let row = |asset, amount| {
-        prepare_output(
-            asset,
-            amount,
-            Confidential::None,
-            &[],
-            &[1],
-            &[2],
-            &mut [],
-            &mut 0,
-        )
-        .unwrap()
-    };
+    let row = |asset, amount| out_with(asset, amount, &[], &[1], &[2]);
     let fee = |k, n| row(Confidential::Explicit(k), Amount::Explicit(n));
     let outputs = [
         fee(b, u64::MAX),
@@ -391,6 +317,7 @@ fn null_data_fees_issuance_and_locks() {
         (outputs[7].range, outputs[7].surjection),
         (hash_bytes(&[1]), hash_bytes(&[]))
     );
+    let inputs = [input(0)];
     let tx = view(&inputs, &outputs, &[]);
     let mut fees = [EMPTY_FEE; 4];
     assert!(matches!(
@@ -402,7 +329,7 @@ fn null_data_fees_issuance_and_locks() {
         (cache.num_fees, cache.fees[0].asset, cache.fees[1].asset),
         (2, a, b)
     );
-    let run = cache.run(&tap(), [0; 32], 0).unwrap();
+    let run = default_run(&cache);
     let mut cells = [0xa5; 33];
     for (key, n) in [(a, 11), (b, 2), ([0; 32], 0), ([255; 32], 0)] {
         write_hash(&mut cells, 5, &key).unwrap();
@@ -420,8 +347,10 @@ fn null_data_fees_issuance_and_locks() {
         );
         assert_eq!(read_be(&cells, 3, 2), Ok(if i <= 4 { 3 } else { 2 }));
     }
+}
 
-    // Issuance midstates and proof selection
+#[test]
+fn issuance_midstates_and_proof_selection() {
     let mut prev = base(0);
     prev.prev_txid = hash("9f0b33d960801a245a8ecdc0323a218d819334c4ba5c9170d5f6467c774ce216");
     prev.vout = 0xca34_7ee4;
@@ -443,6 +372,7 @@ fn null_data_fees_issuance_and_locks() {
         (new.asset_proof, new.token_proof),
         (hash_bytes(&[]), hash_bytes(&[5]))
     );
+
     let re_raw = RawIssuance {
         blinding_nonce: [1; 32],
         asset_entropy: [0; 32],
@@ -468,6 +398,7 @@ fn null_data_fees_issuance_and_locks() {
         (re.asset_proof, re.token_proof),
         (hash_bytes(&[4]), hash_bytes(&[]))
     );
+
     let none = issuance(
         &prev,
         &RawIssuance {
@@ -481,7 +412,10 @@ fn null_data_fees_issuance_and_locks() {
             && none.asset_proof == hash_bytes(&[])
             && none.token_proof == hash_bytes(&[])
     );
+}
 
+#[test]
+fn legacy_lock_distance_and_duration_maxima() {
     // Legacy lock maxima scan every enabled sequence
     let lock_in = [
         3,
@@ -496,7 +430,7 @@ fn null_data_fees_issuance_and_locks() {
         let mut tx = view(&lock_in, &[], &[]);
         tx.header.version = ver;
         let cache = prepare_elements_cache(&tx, &mut []).unwrap();
-        let run = cache.run(&tap(), [0; 32], 0).unwrap();
+        let run = default_run(&cache);
         for (get, check, max) in [
             (
                 JET_BROKEN_DO_NOT_USE_TX_LOCK_DISTANCE,
@@ -526,8 +460,7 @@ fn null_data_fees_issuance_and_locks() {
 }
 
 #[test]
-fn contexts_atomic_failures_and_confidential_cells() {
-    use crate::jets::ctx8::write_ctx8;
+fn run_validation_and_ctx8_atomic_failures() {
     let inputs = [input(0)];
     let cache = prepare_elements_cache(&view(&inputs, &[], &[]), &mut []).unwrap();
     assert!(cache.run(&tap(), [0; 32], 1).is_err());
@@ -543,7 +476,7 @@ fn contexts_atomic_failures_and_confidential_cells() {
             )
             .is_err()
     );
-    let run = cache.run(&tap(), [0; 32], 0).unwrap();
+    let run = default_run(&cache);
     let mut cells = [0xa5; 174];
     for present in [false, true] {
         write_ctx8(&mut cells, 3, &stream()).unwrap();
@@ -586,7 +519,10 @@ fn contexts_atomic_failures_and_confidential_cells() {
             assert_eq!(cells, before);
         }
     }
+}
 
+#[test]
+fn confidential_asset_amount_and_nonce_hashes() {
     let val = 0x0102_0304_0506_0708u64;
     for (asset, amount, ap, vp, np) in [
         (
@@ -613,7 +549,7 @@ fn contexts_atomic_failures_and_confidential_cells() {
     ] {
         let inputs = [prepare_input(base(0), ABSENT, asset, amount, &NO_ISSUANCE)];
         let cache = prepare_elements_cache(&view(&inputs, &[], &[]), &mut []).unwrap();
-        let run = cache.run(&tap(), [0; 32], 0).unwrap();
+        let run = default_run(&cache);
         let mut cells = [0xff; 170];
         write_ctx8(&mut cells, 3, &stream()).unwrap();
         assert_eq!(

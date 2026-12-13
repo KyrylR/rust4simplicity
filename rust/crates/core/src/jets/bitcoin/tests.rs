@@ -1,11 +1,9 @@
 use super::*;
-use crate::admission::{HIDDEN_BOUNDS, consensus_bounds_into};
-use crate::bit_machine::{exec_into_bitcoin, exec_into_bitcoin_tracked};
 use crate::codec::*;
 use crate::jets::{secp256k1_curve, tx::OptHash};
 use crate::sha256::{bip340_tag, hash_bytes};
 use crate::test_arena::{
-    ZERO_FRAME, ZERO_STEP, assemble, cells_of, check_jet_codes, check_jet_vm, hex32 as hash,
+    ABSENT, NetEnv, cells_of, check_jet_codes, check_jet_vm, hex32 as hash, redeem_tracked,
 };
 
 fn bytes(n: u8) -> Hash {
@@ -13,16 +11,12 @@ fn bytes(n: u8) -> Hash {
 }
 
 fn input(i: u8, vout: u32, sequence: u32, value: u64) -> BitcoinInputView {
-    let annex_hash = OptHash {
-        present: false,
-        digest: [0; 32],
-    };
     let base = BaseInputView {
         prev_txid: bytes(i * 16),
         vout,
         sequence,
         script_sig_hash: hash_bytes(&[]),
-        annex_hash,
+        annex_hash: ABSENT,
         spent_script_hash: hash_bytes(&vec![0x50 + i; i as usize]),
     };
     BitcoinInputView { base, value }
@@ -49,7 +43,7 @@ fn view<'a>(inputs: &'a [BitcoinInputView], outputs: &'a [BitcoinOutputView]) ->
 }
 
 #[test]
-fn environment_locks_control_and_ctx8() {
+fn tx_environment_hashes_and_validation() {
     let ins = [
         input(1, 2, 0xffff_fffe, 30_000),
         input(2, 0, u32::MAX, 10_000),
@@ -94,25 +88,27 @@ fn environment_locks_control_and_ctx8() {
         zero.tx_hash,
         hash("24b21c6a77ae38b58d0307724462445de44c72ca4381c8325fe2f9149c989d5e")
     );
+}
 
-    // Locks, totals, nested options
-    let mut ins2 = [
+#[test]
+fn locks_totals_and_annex_options() {
+    let mut ins = [
         input(1, 2, 1, u64::MAX),
         input(2, 0, 9, 2),
         input(3, 1, 0x0040_0007, 0),
     ];
-    ins2[1].base.annex_hash = OptHash {
+    ins[1].base.annex_hash = OptHash {
         present: true,
         digest: hash_bytes(&[]),
     };
-    let out2 = [BitcoinOutputView {
+    let outs = [BitcoinOutputView {
         value: 2,
         script_hash: [0; 32],
     }];
-    let cache2 = prepare_bitcoin_cache(&view(&ins2, &out2));
-    assert_eq!((cache2.total_input_value, cache2.fee), (1, u64::MAX));
+    let cache = prepare_bitcoin_cache(&view(&ins, &outs));
+    assert_eq!((cache.total_input_value, cache.fee), (1, u64::MAX));
     for (ix, dist, dur) in [(0, 1, 0), (1, 9, 0), (2, 0, 7)] {
-        let run = cache2.run(&tap(&[]), ix).unwrap();
+        let run = cache.run(&tap(&[]), ix).unwrap();
         for (id, v) in [(JET_TX_LOCK_DISTANCE, dist), (JET_TX_LOCK_DURATION, dur)] {
             let mut a = [0; 2];
             assert_eq!(exec_bitcoin_jet(id, &mut a, 0, 0, &run), Ok(16));
@@ -132,13 +128,13 @@ fn environment_locks_control_and_ctx8() {
             assert!(tx::check_lock_time(t + 1, lock, ft).is_err());
         }
     }
-    let run2 = cache2.run(&tap(&[]), 0).unwrap();
+    let run = cache.run(&tap(&[]), 0).unwrap();
     for (i, tags) in [(0, vec![1, 0]), (1, vec![1, 1]), (3, vec![0])] {
         let mut c = [0xa5; 35];
         write_u32(&mut c, 5, i).unwrap();
         let before = c;
         assert_eq!(
-            exec_bitcoin_jet(JET_INPUT_ANNEX_HASH, &mut c, 5, 7, &run2),
+            exec_bitcoin_jet(JET_INPUT_ANNEX_HASH, &mut c, 5, 7, &run),
             Ok(258)
         );
         assert_eq!(cells_of(&c, 7, 7 + tags.len() as u32), tags);
@@ -149,8 +145,10 @@ fn environment_locks_control_and_ctx8() {
             assert_eq!(cells_of(&c, p, 280), cells_of(&before, p, 280));
         }
     }
+}
 
-    // Control blocks & tweaks
+#[test]
+fn control_blocks_taptweak_and_ctx8_overflow() {
     assert_eq!(TAPLEAF_MIDSTATE, bip340_tag(b"TapLeaf"));
     assert_eq!(TAPBRANCH_MIDSTATE, bip340_tag(b"TapBranch"));
     assert_eq!(TAPTWEAK_MIDSTATE, bip340_tag(b"TapTweak"));
@@ -175,9 +173,9 @@ fn environment_locks_control_and_ctx8() {
     assert!(tx::build_taptweak(&bip340_tag(b"TapTweak"), &[0; 32], &g).is_err());
 
     // Overlapping ctx8 extensions reject overflow atomically
-    let ins3 = [input(0, 1, 2, 3)];
-    let cache3 = prepare_bitcoin_cache(&view(&ins3, &[]));
-    let run3 = cache3.run(&tap(&[]), 0).unwrap();
+    let ins = [input(0, 1, 2, 3)];
+    let cache = prepare_bitcoin_cache(&view(&ins, &[]));
+    let run = cache.run(&tap(&[]), 0).unwrap();
     for (id, len) in [
         (JET_ANNEX_HASH, 1),
         (JET_ANNEX_HASH, 33),
@@ -192,7 +190,7 @@ fn environment_locks_control_and_ctx8() {
                 write_uint(&mut c, 515, 64, blocks).unwrap();
                 write_bit(&mut c, 835, u8::from(len == 33)).unwrap();
                 let before = c;
-                let res = exec_bitcoin_jet(id, &mut c, 5, 7, &run3);
+                let res = exec_bitcoin_jet(id, &mut c, 5, 7, &run);
                 if blocks < 1 << 55 && buffered + len < 64 {
                     assert_eq!(res, Ok(830));
                     assert_eq!(
@@ -219,69 +217,11 @@ fn bitcoin_codes_catalog_and_vm() {
     let cache = prepare_bitcoin_cache(&view(&ins, &[]));
     let env = cache.run(&tap(&[]), 0).unwrap();
     for id in 0..BITCOIN_JET_COUNT as u32 {
-        check_jet_vm(
-            Profile::Bitcoin,
-            id,
-            BITCOIN_JET_CMRS[id as usize],
-            bitcoin_jet_in_bits(id),
-            bitcoin_jet_out_bits(id),
-            |d, src| exec_bitcoin_jet(id, d, 0, src, &env),
-            |a, p, c| {
-                let (mut r, mut w, mut st) = ([ZERO_FRAME; 2], [ZERO_FRAME; 2], [ZERO_STEP]);
-                exec_into_bitcoin(
-                    &a.tys,
-                    a.ty_len,
-                    &a.nodes,
-                    &a.roots,
-                    1,
-                    0,
-                    &[],
-                    p,
-                    c,
-                    &mut r,
-                    &mut w,
-                    &mut st,
-                    1,
-                    &env,
-                )
-            },
-        );
+        check_jet_vm(NetEnv::Bitcoin(&env), id);
     }
-    let p = [0xaf, 0x80, 0x40];
-    let (a, bits, _) = assemble(Profile::Bitcoin, &p, &[0x80], Mode::Redeem).unwrap();
+    let root = redeem_tracked(NetEnv::Bitcoin(&env), &[0xaf, 0x80, 0x40], &[0x80], 3, 346);
     assert_eq!(
-        a.cmr(2),
+        root.cmr,
         hash("a405416bcc7ae2c62534b27485020b29929a73a7e16ee63b512ed7b4655075fb")
     );
-    let mut rows = [HIDDEN_BOUNDS; 3];
-    let total = consensus_bounds_into(
-        &a.tys[..a.ty_len],
-        &a.nodes[..3],
-        &BITCOIN_JET_COSTS,
-        64,
-        &mut rows,
-    )
-    .unwrap();
-    assert_eq!(total.cost, 346);
-    let (mut visits, mut r, mut w, mut st) =
-        ([0; 3], [ZERO_FRAME; 4], [ZERO_FRAME; 4], [ZERO_STEP; 8]);
-    exec_into_bitcoin_tracked(
-        &a.tys,
-        a.ty_len,
-        &a.nodes,
-        &a.roots,
-        3,
-        2,
-        &bits,
-        &p,
-        &mut [0; 4],
-        &mut r,
-        &mut w,
-        &mut st,
-        10,
-        &mut visits,
-        &env,
-    )
-    .unwrap();
-    assert_eq!(visits, [1; 3]);
 }
