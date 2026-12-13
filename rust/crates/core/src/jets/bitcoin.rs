@@ -1,10 +1,12 @@
-//! Bitcoin transaction preparation and dense extension identifiers.
-//! Rows follow the three Bitcoin switch chapters in wire order. The first
-//! 368 entries share the Core catalog, including its commitments and costs.
+//! Bitcoin transaction commitments and jets in wire chapter order.
+//! The first 368 IDs inherit Core execution, commitments and costs.
 
 pub use super::catalog::bitcoin::*;
 use super::catalog::{self, Extension, in_group};
-use super::tx::{self, BaseInputView, Hash, HeaderView, TapCache, TapView};
+use super::tx::{
+    self, BaseInputView, Hash, HeaderView, TapCache, TapView, ctx8_append_bytes as append, finish,
+    read_hash, stream, write_hash,
+};
 use super::{
     JetError, core, range_fits,
     word::{read_uint, write_uint},
@@ -13,44 +15,23 @@ use super::{
 use crate::node::{Node, NodeError, NodeRoots};
 use crate::types::TyEntry;
 
-// SHA-256 midstates after the doubled BIP340 tag digest.
+// Each midstate commits to two copies of the BIP340 tag digest.
 const TAPLEAF_MIDSTATE: [u32; 8] = [
-    0x9ce0_e4e6,
-    0x7c11_6c39,
-    0x38b3_caf2,
-    0xc30f_5089,
-    0xd3f3_936c,
-    0x4763_6e60,
-    0x7db3_3eea,
-    0xddc6_f0c9,
+    0x9ce0e4e6, 0x7c116c39, 0x38b3caf2, 0xc30f5089, 0xd3f3936c, 0x47636e60, 0x7db33eea, 0xddc6f0c9,
 ];
 const TAPBRANCH_MIDSTATE: [u32; 8] = [
-    0x23a8_65a9,
-    0xb8a4_0da7,
-    0x977c_1e04,
-    0xc49e_246f,
-    0xb5be_1376,
-    0x9d24_c9b7,
-    0xb583_b5d4,
-    0xa8d2_26d2,
+    0x23a865a9, 0xb8a40da7, 0x977c1e04, 0xc49e246f, 0xb5be1376, 0x9d24c9b7, 0xb583b5d4, 0xa8d226d2,
 ];
 const TAPTWEAK_MIDSTATE: [u32; 8] = [
-    0xd129_a2f3,
-    0x701c_655d,
-    0x6583_b6c3,
-    0xb941_9727,
-    0x95f4_e232,
-    0x94fd_54f4,
-    0xa2ae_8d85,
-    0x47ca_590b,
+    0xd129a2f3, 0x701c655d, 0x6583b6c3, 0xb9419727, 0x95f4e232, 0x94fd54f4, 0xa2ae8d85, 0x47ca590b,
 ];
 
 pub const BITCOIN_JET_COUNT: usize = 428;
 
-// Types 0..89 are Core shapes. The seven extra shapes are built in the
-// jet node's own inference slots, leaving Core workspace bounds unchanged.
-// rust-simplicity 2ed747435aae3702167828fd6d4f109751b44cf2, bitcoin/primitiveJetNode.inc
-// ID, source shape, target shape, input cells, output cells, mWU, CMR.
+// Shapes 0 through 89 belong to Core.
+// The seven extra shapes fit in the jet node's inference slots without growing the workspace.
+// Rows follow `bitcoin/primitiveJetNode.inc` in rust-simplicity at 2ed747435aae3702167828fd6d4f109751b44cf2.
+// Each row gives the ID, source and target shapes, input and output widths, cost in mWU and CMR.
 #[rustfmt::skip]
 macro_rules! bitcoin_rows {
     ($emit:ident, $costs:tt $roots:tt) => {
@@ -139,8 +120,7 @@ pub struct BitcoinTxView<'a> {
     pub outputs: &'a [BitcoinOutputView],
 }
 
-/// The borrowed rows stay paired with the computed commitments. Only a
-/// prepared cache can be used to construct a run.
+/// A prepared cache keeps the transaction rows and their commitments together.
 pub struct BitcoinCache<'a> {
     tx: BitcoinTxView<'a>,
     input_outpoints_hash: Hash,
@@ -161,6 +141,7 @@ pub struct BitcoinCache<'a> {
     tx_is_final: bool,
 }
 
+/// The spending context for one input and its Taproot path.
 pub struct BitcoinRun<'a> {
     cache: &'a BitcoinCache<'a>,
     tap: TapView<'a>,
@@ -181,12 +162,12 @@ struct Inputs {
 }
 
 fn hash_inputs(rows: &[BitcoinInputView]) -> Inputs {
-    let mut points = tx::stream();
-    let mut sequences = tx::stream();
-    let mut annexes = tx::stream();
-    let mut sigs = tx::stream();
-    let mut scripts = tx::stream();
-    let mut values = tx::stream();
+    let mut points = stream();
+    let mut sequences = stream();
+    let mut annexes = stream();
+    let mut sigs = stream();
+    let mut scripts = stream();
+    let mut values = stream();
     let mut total = 0u64;
     let mut is_final = true;
     let mut i = 0;
@@ -194,11 +175,11 @@ fn hash_inputs(rows: &[BitcoinInputView]) -> Inputs {
         let row = rows[i];
         let b = row.base;
         tx::append_outpoint(&mut points, &b.prev_txid, b.vout);
-        tx::ctx8_append_bytes(&mut sequences, &b.sequence.to_be_bytes());
+        append(&mut sequences, &b.sequence.to_be_bytes());
         tx::append_opt(&mut annexes, &b.annex_hash);
-        tx::ctx8_append_bytes(&mut sigs, &b.script_sig_hash);
-        tx::ctx8_append_bytes(&mut scripts, &b.spent_script_hash);
-        tx::ctx8_append_bytes(&mut values, &row.value.to_be_bytes());
+        append(&mut sigs, &b.script_sig_hash);
+        append(&mut scripts, &b.spent_script_hash);
+        append(&mut values, &row.value.to_be_bytes());
         total = total.wrapping_add(row.value);
         if b.sequence != u32::MAX {
             is_final = false;
@@ -206,44 +187,45 @@ fn hash_inputs(rows: &[BitcoinInputView]) -> Inputs {
         i += 1;
     }
     Inputs {
-        outpoints: tx::finish(points),
-        sequences: tx::finish(sequences),
-        annexes: tx::finish(annexes),
-        script_sigs: tx::finish(sigs),
-        scripts: tx::finish(scripts),
-        values: tx::finish(values),
+        outpoints: finish(points),
+        sequences: finish(sequences),
+        annexes: finish(annexes),
+        script_sigs: finish(sigs),
+        scripts: finish(scripts),
+        values: finish(values),
         total,
         is_final,
     }
 }
 
 fn hash_outputs(rows: &[BitcoinOutputView]) -> (Hash, Hash, u64) {
-    let mut scripts = tx::stream();
-    let mut values = tx::stream();
+    let mut scripts = stream();
+    let mut values = stream();
     let mut total = 0u64;
     let mut i = 0;
     while i < rows.len() {
         let row = rows[i];
-        tx::ctx8_append_bytes(&mut scripts, &row.script_hash);
-        tx::ctx8_append_bytes(&mut values, &row.value.to_be_bytes());
+        append(&mut scripts, &row.script_hash);
+        append(&mut values, &row.value.to_be_bytes());
         total = total.wrapping_add(row.value);
         i += 1;
     }
-    (tx::finish(scripts), tx::finish(values), total)
+    (finish(scripts), finish(values), total)
 }
 
+/// Hash the transaction once and accumulate input and output values modulo `2^64`.
 pub fn prepare_bitcoin_cache<'a>(tx: &BitcoinTxView<'a>) -> BitcoinCache<'a> {
     let ins = hash_inputs(tx.inputs);
     let (scripts, values, total) = hash_outputs(tx.outputs);
     let inputs_hash = tx::triple(&ins.outpoints, &ins.sequences, &ins.annexes);
     let input_utxos_hash = tx::pair(&ins.values, &ins.scripts);
     let outputs_hash = tx::pair(&values, &scripts);
-    let mut ctx = tx::stream();
-    tx::ctx8_append_bytes(&mut ctx, &tx.header.version.to_be_bytes());
-    tx::ctx8_append_bytes(&mut ctx, &tx.header.lock_time.to_be_bytes());
-    tx::ctx8_append_bytes(&mut ctx, &inputs_hash);
-    tx::ctx8_append_bytes(&mut ctx, &outputs_hash);
-    tx::ctx8_append_bytes(&mut ctx, &input_utxos_hash);
+    let mut ctx = stream();
+    append(&mut ctx, &tx.header.version.to_be_bytes());
+    append(&mut ctx, &tx.header.lock_time.to_be_bytes());
+    append(&mut ctx, &inputs_hash);
+    append(&mut ctx, &outputs_hash);
+    append(&mut ctx, &input_utxos_hash);
     BitcoinCache {
         tx: *tx,
         input_outpoints_hash: ins.outpoints,
@@ -257,7 +239,7 @@ pub fn prepare_bitcoin_cache<'a>(tx: &BitcoinTxView<'a>) -> BitcoinCache<'a> {
         output_scripts_hash: scripts,
         output_values_hash: values,
         outputs_hash,
-        tx_hash: tx::finish(ctx),
+        tx_hash: finish(ctx),
         total_input_value: ins.total,
         total_output_value: total,
         fee: ins.total.wrapping_sub(total),
@@ -284,10 +266,7 @@ fn same_inputs(a: &[BitcoinInputView], b: &[BitcoinInputView]) -> bool {
     }
     let mut i = 0;
     while i < a.len() {
-        if i >= b.len() {
-            return false;
-        }
-        if !same_input(&a[i], &b[i]) {
+        if i >= b.len() || !same_input(&a[i], &b[i]) {
             return false;
         }
         i += 1;
@@ -301,13 +280,10 @@ fn same_outputs(a: &[BitcoinOutputView], b: &[BitcoinOutputView]) -> bool {
     }
     let mut i = 0;
     while i < a.len() {
-        if i >= b.len() {
-            return false;
-        }
-        if a[i].value != b[i].value {
-            return false;
-        }
-        if tx::compare(&a[i].script_hash, &b[i].script_hash) != 0 {
+        if i >= b.len()
+            || a[i].value != b[i].value
+            || tx::compare(&a[i].script_hash, &b[i].script_hash) != 0
+        {
             return false;
         }
         i += 1;
@@ -315,8 +291,8 @@ fn same_outputs(a: &[BitcoinOutputView], b: &[BitcoinOutputView]) -> bool {
     true
 }
 
-/// Check an independently supplied view against the cached rows. When the
-/// view is already bound, use [BitcoinCache::run] to avoid comparing rows.
+/// Check that a separately supplied transaction matches every cached row.
+/// Use [`BitcoinCache::run`] to spend directly from a prepared cache.
 pub fn prepare_bitcoin_run<'a>(
     tx: &BitcoinTxView,
     cache: &'a BitcoinCache<'a>,
@@ -324,65 +300,58 @@ pub fn prepare_bitcoin_run<'a>(
     ix: u32,
 ) -> Result<BitcoinRun<'a>, JetError> {
     let h = cache.tx.header;
-    if tx.header.version != h.version {
-        return Err(JetError::Failed);
-    }
-    if tx.header.lock_time != h.lock_time {
-        return Err(JetError::Failed);
-    }
-    if tx::compare(&tx.header.txid, &h.txid) != 0 {
-        return Err(JetError::Failed);
-    }
-    if !same_inputs(tx.inputs, cache.tx.inputs) || !same_outputs(tx.outputs, cache.tx.outputs) {
+    if tx.header.version != h.version
+        || tx.header.lock_time != h.lock_time
+        || tx::compare(&tx.header.txid, &h.txid) != 0
+        || !same_inputs(tx.inputs, cache.tx.inputs)
+        || !same_outputs(tx.outputs, cache.tx.outputs)
+    {
         return Err(JetError::Failed);
     }
     cache.run(tap, ix)
 }
 
 impl<'a> BitcoinCache<'a> {
+    /// Bind the input index and Taproot environment to the transaction hash.
     pub fn run(&'a self, tap: &TapView<'a>, ix: u32) -> Result<BitcoinRun<'a>, JetError> {
-        if ix as usize >= self.tx.inputs.len() {
-            return Err(JetError::Failed);
-        }
-        if self.tx.inputs.len() > u32::MAX as usize {
-            return Err(JetError::Failed);
-        }
-        if self.tx.outputs.len() > u32::MAX as usize {
-            return Err(JetError::Failed);
-        }
-        if tap.path.len() > 128 {
+        if ix as usize >= self.tx.inputs.len()
+            || self.tx.inputs.len() > u32::MAX as usize
+            || self.tx.outputs.len() > u32::MAX as usize
+            || tap.path.len() > 128
+        {
             return Err(JetError::Failed);
         }
         let tap_cache = tx::compute_tap_cache(tap, &TAPLEAF_MIDSTATE);
-        let mut ctx = tx::stream();
-        tx::ctx8_append_bytes(&mut ctx, &self.tx_hash);
-        tx::ctx8_append_bytes(&mut ctx, &tap_cache.tap_env_hash);
-        tx::ctx8_append_bytes(&mut ctx, &ix.to_be_bytes());
+        let mut ctx = stream();
+        append(&mut ctx, &self.tx_hash);
+        append(&mut ctx, &tap_cache.tap_env_hash);
+        append(&mut ctx, &ix.to_be_bytes());
         Ok(BitcoinRun {
             cache: self,
             tap: *tap,
             tap_cache,
             ix,
-            sig_all_hash: tx::finish(ctx),
+            sig_all_hash: finish(ctx),
         })
     }
 }
 
 fn input_hash(b: &BaseInputView) -> Hash {
-    let mut ctx = tx::stream();
+    let mut ctx = stream();
     tx::append_outpoint(&mut ctx, &b.prev_txid, b.vout);
-    tx::ctx8_append_bytes(&mut ctx, &b.sequence.to_be_bytes());
+    append(&mut ctx, &b.sequence.to_be_bytes());
     tx::append_opt(&mut ctx, &b.annex_hash);
-    tx::finish(ctx)
+    finish(ctx)
 }
 
 fn output_hash(value: u64, script: &Hash) -> Hash {
-    let mut ctx = tx::stream();
-    tx::ctx8_append_bytes(&mut ctx, &value.to_be_bytes());
-    tx::ctx8_append_bytes(&mut ctx, script);
-    tx::finish(ctx)
+    let mut ctx = stream();
+    append(&mut ctx, &value.to_be_bytes());
+    append(&mut ctx, script);
+    finish(ctx)
 }
 
+// Bit 31 disables relative locks and bit 22 selects time units over block distance.
 fn relative(version: u32, sequence: u32, duration: bool) -> u32 {
     if version >= 2 && sequence < 0x8000_0000 && (sequence & 0x0040_0000 != 0) == duration {
         sequence & 0xffff
@@ -394,22 +363,20 @@ fn relative(version: u32, sequence: u32, duration: bool) -> u32 {
 fn write_input(id: u32, cells: &mut [u8], w: u32, row: &BitcoinInputView) -> Result<(), JetError> {
     let b = row.base;
     match id {
-        JET_INPUT_HASH => tx::write_hash(cells, w, &input_hash(&b)),
-        JET_INPUT_UTXO_HASH => {
-            tx::write_hash(cells, w, &output_hash(row.value, &b.spent_script_hash))
-        }
+        JET_INPUT_HASH => write_hash(cells, w, &input_hash(&b)),
+        JET_INPUT_UTXO_HASH => write_hash(cells, w, &output_hash(row.value, &b.spent_script_hash)),
         JET_INPUT_PREV_OUTPOINT | JET_CURRENT_PREV_OUTPOINT => {
-            checked!(tx::write_hash(cells, w, &b.prev_txid));
+            checked!(write_hash(cells, w, &b.prev_txid));
             write_u32(cells, w.wrapping_add(256), b.vout)
         }
         JET_INPUT_VALUE | JET_CURRENT_VALUE => write_uint(cells, w, 64, row.value),
         JET_INPUT_SCRIPT_HASH | JET_CURRENT_SCRIPT_HASH => {
-            tx::write_hash(cells, w, &b.spent_script_hash)
+            write_hash(cells, w, &b.spent_script_hash)
         }
         JET_INPUT_SEQUENCE | JET_CURRENT_SEQUENCE => write_u32(cells, w, b.sequence),
         JET_INPUT_ANNEX_HASH | JET_CURRENT_ANNEX_HASH => tx::write_opt(cells, w, &b.annex_hash),
         JET_INPUT_SCRIPT_SIG_HASH | JET_CURRENT_SCRIPT_SIG_HASH => {
-            tx::write_hash(cells, w, &b.script_sig_hash)
+            write_hash(cells, w, &b.script_sig_hash)
         }
         _ => Err(JetError::Unsupported),
     }
@@ -424,7 +391,7 @@ fn indexed(id: u32, cells: &mut [u8], w: u32, run: &BitcoinRun, i: usize) -> Res
                 return write_bit(cells, w, 0);
             }
             checked!(write_bit(cells, w, 1));
-            tx::write_hash(cells, p, &run.tap.path[i])
+            write_hash(cells, p, &run.tap.path[i])
         }
         JET_OUTPUT_VALUE | JET_OUTPUT_SCRIPT_HASH | JET_OUTPUT_HASH => {
             if i >= tx.outputs.len() {
@@ -434,8 +401,8 @@ fn indexed(id: u32, cells: &mut [u8], w: u32, run: &BitcoinRun, i: usize) -> Res
             checked!(write_bit(cells, w, 1));
             match id {
                 JET_OUTPUT_VALUE => write_uint(cells, p, 64, o.value),
-                JET_OUTPUT_SCRIPT_HASH => tx::write_hash(cells, p, &o.script_hash),
-                _ => tx::write_hash(cells, p, &output_hash(o.value, &o.script_hash)),
+                JET_OUTPUT_SCRIPT_HASH => write_hash(cells, p, &o.script_hash),
+                _ => write_hash(cells, p, &output_hash(o.value, &o.script_hash)),
             }
         }
         _ => {
@@ -475,11 +442,11 @@ fn cached_hash(id: u32, run: &BitcoinRun) -> Result<Hash, JetError> {
 }
 
 fn tap_builder(id: u32, cells: &[u8], r: u32) -> Result<Hash, JetError> {
-    let a = checked!(h: tx::read_hash(cells, r));
+    let a = checked!(h: read_hash(cells, r));
     if id == JET_BUILD_TAPLEAF_SIMPLICITY {
         return Ok(tx::build_tapleaf_simplicity(&TAPLEAF_MIDSTATE, &a));
     }
-    let b = checked!(h: tx::read_hash(cells, r.wrapping_add(256)));
+    let b = checked!(h: read_hash(cells, r.wrapping_add(256)));
     if id == JET_BUILD_TAPBRANCH {
         Ok(tx::build_tapbranch(&TAPBRANCH_MIDSTATE, &a, &b))
     } else {
@@ -535,7 +502,7 @@ fn execute(
     }
     if in_group(id, JET_BUILD_TAPLEAF_SIMPLICITY, JET_BUILD_TAPTWEAK) {
         let h = checked!(h: tap_builder(id, cells, r));
-        return tx::write_hash(cells, w, &h);
+        return write_hash(cells, w, &h);
     }
     if in_group(id, JET_CHECK_LOCK_HEIGHT, JET_CHECK_LOCK_DURATION) {
         let x = checked!(x: read_uint(cells, r, d.input));
@@ -555,7 +522,7 @@ fn execute(
         indexed(id, cells, w, run, x as usize)
     } else {
         let h = checked!(h: cached_hash(id, run));
-        tx::write_hash(cells, w, &h)
+        write_hash(cells, w, &h)
     }
 }
 
@@ -603,7 +570,7 @@ pub fn bitcoin_jet_out_bits(id: u32) -> Result<u32, JetError> {
     catalog::network_out_bits(&EXTENSIONS, id)
 }
 
-/// Execute one Bitcoin jet. Both ranges are checked before any writes.
+/// Execute a Bitcoin jet after checking both cell ranges.
 /// Unused option payloads and CTX8 padding retain the previous cells.
 pub fn exec_bitcoin_jet(
     id: u32,

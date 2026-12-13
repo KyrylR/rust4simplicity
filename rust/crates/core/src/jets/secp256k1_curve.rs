@@ -1,5 +1,5 @@
-//! secp256k1 jets on public inputs. Jacobian coordinates, including the
-//! denominator chosen by Strauss multiplication, are observable on the wire.
+//! secp256k1 jets operate on public inputs.
+//! The wire format exposes every Jacobian coordinate, including the denominator chosen by Strauss multiplication.
 
 #![forbid(unsafe_code)]
 
@@ -61,11 +61,9 @@ fn double(Jacobian((x, y), z): Jacobian) -> Jacobian {
     if equal(z, ZERO) {
         return INFINITY;
     }
-    // A finite input with y = 0 retains its computed x' and y'.
-    const THREE_HALVES: U = formula::three_halves! {
-        // The integer (p + 3)/2 represents 3/2 in the field, so the
-        // tangent calculation needs no division.
-    };
+    // The integer `(p + 3) / 2` represents `3 / 2` in the field and avoids division in the tangent formula.
+    const THREE_HALVES: U = formula::three_halves!();
+    // Finite inputs with `y = 0` retain the computed X and Y coordinates.
     formula::double! {
         (x, y, z), THREE_HALVES;
         (mul, sq, add, neg);
@@ -73,32 +71,27 @@ fn double(Jacobian((x, y), z): Jacobian) -> Jacobian {
     }
 }
 
-// Return the Z ratio first, as in gej_ge_add_ex. The order of the infinity
-// checks matters when both arguments have Z = 0 but nonzero coordinates.
+// Return the Z ratio first, as in `gej_ge_add_ex`.
+// The order of the infinity checks matters when both Z coordinates vanish but the numerators differ.
 fn add_ex(a: Jacobian, b: Jacobian) -> (U, Jacobian) {
     let Jacobian(left, z1) = a;
     let Jacobian(right, z2) = b;
     formula::add_ex! {
-        // The two scale factors cross over. This gives both points the
-        // denominator z1 * z2 without taking either inverse.
+        // Cross-scaling gives both points the denominator `z1 * z2` without an inversion.
         z1, z2;
         scale_xy(left, z2),
         scale_xy(right, z1);
         (equal, sub, sq, mul, add);
 
-        // Preserve all coordinates of the other operand, including
-        // noncanonical representations of infinity.
+        // Preserve the other point verbatim, including noncanonical representations of infinity.
         (ZERO, b),
         (ONE, a);
 
-        // Equal scaled X coordinates. Doubling keeps the original
-        // left scale, while cancellation clears every coordinate.
+        // For equal scaled X coordinates, doubling keeps the left scale and cancellation clears every coordinate.
         (left.1, double(a)),
         (ZERO, INFINITY);
 
-        // General addition. Supply the final operations separately so
-        // the linked implementation can write each coordinate in place.
-        // X is also used in Y, and the ratio is used in Z.
+        // Separate final operations let the ABI write coordinates in place and reuse X for Y and the ratio for Z.
         (sub, sub, mul, mul);
         Jacobian
     }
@@ -144,11 +137,12 @@ fn split_lambda(k: U) -> (U, U) {
     (sub(k, scalar_multiply_lambda(w), N), w)
 }
 
-type Digit = (u16, bool); // magnitude, negative
+// Each signed digit pairs its magnitude with a negative flag.
+type Digit = (u16, bool);
 type Table = [Affine; 8];
 
-// Width 5 for the variable point, 15 for each generator half. Position
-// 128 absorbs the last carry. A nonzero digit consumes an entire window.
+// Use width 5 for the variable point and 15 for each generator half.
+// Each nonzero digit consumes a whole window and position 128 absorbs the last carry.
 fn wnaf(k: U, generator: bool) -> [Digit; 129] {
     let negative = k[7] >> 31u32 != 0;
     let s = if negative { scalar_negate(k) } else { k };
@@ -214,8 +208,8 @@ fn add_digit(r: Jacobian, (mag, negative): Digit, table: &Table, lambda: bool) -
     )
 }
 
-// Reconstruct just the requested affine entry instead of storing the two
-// 8192-entry generator tables. Only the normalized point enters Strauss.
+// Reconstruct a single affine entry on demand to avoid two 8192-entry generator tables.
+// Only the normalized point enters Strauss multiplication.
 fn add_generator(r: Jacobian, (mag, negative): Digit, base: Affine, z: U) -> Jacobian {
     if mag == 0 {
         return r;
@@ -233,7 +227,7 @@ fn add_generator(r: Jacobian, (mag, negative): Digit, base: Affine, z: U) -> Jac
     mixed_add(r, if negative { negate(xy) } else { xy })
 }
 
-// k*a + g*G, in the vendored single-point Strauss order. H = 2^128 G.
+// Compute `k * a + g * G` in single-point Strauss order using `H = 2^128 * G` for the high half.
 fn ecmult(k: U, a: Jacobian, g: U) -> Jacobian {
     const G: Affine = (
         [
@@ -278,7 +272,7 @@ fn ecmult(k: U, a: Jacobian, g: U) -> Jacobian {
     Jacobian(r.0, mul(r.1, z))
 }
 
-// Fouque–Tibouchi map. The third candidate uses the power result directly.
+// The third candidate in the Fouque–Tibouchi map uses the power result directly.
 // The sign follows the reduced input, independently of the root's parity.
 fn swu(t: U) -> Affine {
     const NEG_C: U = [
@@ -320,9 +314,8 @@ pub(super) fn tweak_add(key: &[u8; 32], tweak: &[u8; 32]) -> Result<[u8; 32], Je
     if !equal(x, fe_normalize(x)) || !equal(t, scalar_normalize(t)) {
         return Err(JetError::Failed);
     }
-    let p = match decompress(false, x) {
-        Some(p) => p,
-        None => return Err(JetError::Failed),
+    let Some(p) = decompress(false, x) else {
+        return Err(JetError::Failed);
     };
     match normalize(ecmult(ONE, Jacobian(p, ONE), t)) {
         Some((out, _)) => Ok(bytes(out)),
@@ -385,9 +378,8 @@ fn bip_0340_verify(pk: U, msg: U, r: U, s: U) -> bool {
     {
         return false;
     }
-    let p = match decompress(false, pk) {
-        Some(xy) => xy,
-        None => return false,
+    let Some(p) = decompress(false, pk) else {
+        return false;
     };
     let k = scalar_negate(challenge(r, pk, msg));
     match normalize(ecmult(k, Jacobian(p, ONE), s)) {
@@ -453,8 +445,8 @@ fn verify(valid: bool) -> Result<(), JetError> {
     if valid { Ok(()) } else { Err(JetError::Failed) }
 }
 
-// Both ranges have passed preflight. Finish reading even overlapping operands
-// and resolve every possible assertion failure before the first write.
+// The caller has checked both ranges.
+// Read every operand and resolve every possible failure before an overlapping write.
 pub(super) fn exec_curve(op: CurveOp, cells: &mut [u8], r: u32, w: u32) -> Result<(), JetError> {
     use CurveOp::*;
     let result = match op {
@@ -487,11 +479,11 @@ pub(super) fn exec_curve(op: CurveOp, cells: &mut [u8], r: u32, w: u32) -> Resul
         }
         GejGeAddEx | GejGeAdd | GejGeEquiv => {
             let a = checked!(jacobian(cells, r));
-            let b = checked!(affine(cells, r.wrapping_add(768)));
+            let b = Jacobian(checked!(affine(cells, r.wrapping_add(768))), ONE);
             if let GejGeEquiv = op {
-                return write_bit(cells, w, equiv(a, Jacobian(b, ONE)) as u8);
+                return write_bit(cells, w, equiv(a, b) as u8);
             }
-            let (ratio, sum) = add_ex(a, Jacobian(b, ONE));
+            let (ratio, sum) = add_ex(a, b);
             if let GejGeAddEx = op {
                 checked!(write_u32s_8(cells, w, reverse_words(ratio)));
                 return write_jacobian(cells, w.wrapping_add(256), sum);
@@ -544,7 +536,8 @@ pub(super) fn exec_curve(op: CurveOp, cells: &mut [u8], r: u32, w: u32) -> Resul
             return write_affine(cells, w, swu(t));
         }
         HashToCurve => {
-            let xy = checked!(hash_to_curve(checked!(raw(cells, r))));
+            let seed = checked!(raw(cells, r));
+            let xy = checked!(hash_to_curve(seed));
             return write_affine(cells, w, xy);
         }
         LinearVerify1 => {
@@ -567,13 +560,12 @@ pub(super) fn exec_curve(op: CurveOp, cells: &mut [u8], r: u32, w: u32) -> Resul
         Bip0340Verify | CheckSigVerify => {
             let pk = checked!(raw(cells, r));
             let m = r.wrapping_add(256);
-            let (msg, sig) = if let CheckSigVerify = op {
-                (
-                    signature_hash(&checked!(read_bytes_64(cells, m))),
-                    m.wrapping_add(512),
-                )
-            } else {
-                (checked!(raw(cells, m)), m.wrapping_add(256))
+            let (msg, sig) = match op {
+                CheckSigVerify => {
+                    let data = checked!(read_bytes_64(cells, m));
+                    (signature_hash(&data), m.wrapping_add(512))
+                }
+                _ => (checked!(raw(cells, m)), m.wrapping_add(256)),
             };
             let rx = checked!(raw(cells, sig));
             let s = checked!(raw(cells, sig.wrapping_add(256)));
@@ -581,14 +573,6 @@ pub(super) fn exec_curve(op: CurveOp, cells: &mut [u8], r: u32, w: u32) -> Resul
         }
     };
     write_jacobian(cells, w, result)
-}
-
-#[test]
-fn exceptional_generation_hashes() {
-    // Supply the digests directly, without relying on a SHA-256 preimage.
-    assert_eq!(map_hashes(P, ZERO), Err(JetError::Failed));
-    assert_eq!(map_hashes(ZERO, P), Err(JetError::Failed));
-    assert_eq!(map_hashes(ONE, neg(ONE)), Ok((ZERO, ZERO)));
 }
 
 // Both the monomorphic jet and the linked ABI instantiate the same formulas.
@@ -602,16 +586,19 @@ mod formula {
             ]
         };
     }
+
     macro_rules! negate {
         ($x:expr, $y:expr, $neg:path) => {
             ($x, $neg($y))
         };
     }
+
     macro_rules! on_curve {
         ($x:expr, $y:expr, $b:expr, $sq:path, $cube:path, $add:path, $equal:path) => {
             $equal($sq($y), $add($cube($x), $b))
         };
     }
+
     macro_rules! double {
         (($x:expr, $y:expr, $z:expr), $half:expr;
          ($mul:path, $sq:path, $add:path, $neg:path);
@@ -626,12 +613,14 @@ mod formula {
             )
         }};
     }
+
     macro_rules! scale {
         ($x:expr, $y:expr, $c:expr, $sq:path, $mul:path) => {{
             let c2 = $sq($c);
             ($mul($x, c2), $mul($y, $mul(c2, $c)))
         }};
     }
+
     macro_rules! add_ex {
         ($z1:expr, $z2:expr; $left:expr, $right:expr;
          ($eq:path, $sub:path, $sq:path, $mul:path, $add:path);
@@ -660,6 +649,7 @@ mod formula {
             (ratio, $point((x, y), $write_z($z1, ratio)))
         }};
     }
+
     macro_rules! equiv {
         ($neg:expr, $b:expr, $add:path, $result:pat, $z:expr, $eq:path) => {{
             let $result = $add($neg, $b);
@@ -678,6 +668,7 @@ pub mod abi {
     static CURVE_B: U = SEVEN;
     static THREE_HALVES: U = formula::three_halves!();
 
+    /// Field operations shared by the linked curve routines, including direct writes to caller storage.
     pub trait Field {
         fn normalize(x: &U, out: &mut U);
         fn add(x: U, y: U) -> U;
@@ -735,6 +726,7 @@ pub mod abi {
         }
     }
 
+    /// Linked point operations used by addition and equivalence checks.
     pub trait Curve: Field {
         fn double(a: &[U; 3], out: &mut [U; 3]);
         fn negate(a: &[U; 3], out: &mut [U; 3]);
@@ -812,5 +804,231 @@ pub mod abi {
         let mut add = |x, y| sum(x, y, &mut out);
         let zero = |x, _| F::is_zero(x);
         formula::equiv!(&neg, b, add, (), &out[3], zero)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{JetError, ONE, P, ZERO, map_hashes, neg};
+    use crate::jets::core::*;
+    use crate::jets::tests::{FAIL, FIELD, GX, ORDER, cat, offset, run, small};
+    use crate::test_arena::{bits, hex32, join};
+
+    const GY: &str = "483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8";
+
+    fn words_256(ws: &[&str]) -> Vec<u8> {
+        ws.iter().flat_map(|s| bits(&hex32(s))).collect()
+    }
+
+    fn generator() -> (Vec<u8>, Vec<u8>) {
+        let affine = words_256(&[GX, GY]);
+        let jacobian = cat(&affine, &small(1));
+        (affine, jacobian)
+    }
+
+    fn invalid_infinity() -> Vec<u8> {
+        join(&[&small(2), &small(3), &small(0)])
+    }
+
+    #[test]
+    fn jacobian_operations_preserve_wire_coordinates() {
+        let (zero, one, two, infinity, bad) = (
+            small(0),
+            small(1),
+            small(2),
+            vec![0; 768],
+            invalid_infinity(),
+        );
+        let (g, gj) = generator();
+        let xy = cat(&two, &zero);
+        let minus = words_256(&[
+            GX,
+            "b7c52588d95c3b9aa25b0403f1eef75702e84bb7597aabe663b82f6f04ef2777",
+        ]);
+        let doubled = words_256(&[
+            "9f454b0107aa38770864610f47ea76d56da3e23fbda578b1e4750110acd96a08",
+            "6ad22b093ea5991eedebfafc97ec1b694877ec67c362707f0bfd122c37f5b80d",
+            GY,
+        ]);
+        let twist = cat(&xy, &one);
+        let twist_y =
+            words_256(&["fffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffb57"]);
+        let twist_dbl = join(&[&small(36), &twist_y, &zero]);
+        for (r, w) in [(0, 0), (7, 3), (3, 11), (5, 517)] {
+            let jet = |op, x: &[u8]| run(op, x, r, w).unwrap();
+            assert_eq!(jet(JET_GEJ_INFINITY, &[]), infinity);
+            assert_eq!(jet(JET_GEJ_RESCALE, &cat(&gj, &zero)), infinity);
+            let rescaled = jet(JET_GEJ_RESCALE, &cat(&gj, &two));
+            assert_eq!(jet(JET_GEJ_NORMALIZE, &rescaled), cat(&[1], &g));
+            assert_eq!(jet(JET_GEJ_NORMALIZE, &bad)[0], 0);
+            assert_eq!(jet(JET_GE_NEGATE, &g), minus);
+            assert_eq!(jet(JET_GEJ_NEGATE, &gj), cat(&minus, &one));
+            assert_eq!(jet(JET_GEJ_DOUBLE, &gj), doubled);
+            assert_eq!(jet(JET_GEJ_DOUBLE, &twist), twist_dbl);
+            assert_eq!(jet(JET_GEJ_DOUBLE, &bad), infinity);
+            assert_eq!(jet(JET_GEJ_ADD, &cat(&infinity, &bad)), bad);
+            assert_eq!(jet(JET_GEJ_ADD, &cat(&gj, &rescaled)), doubled);
+            let twist_sum = jet(JET_GEJ_ADD, &cat(&twist, &gj));
+            for (a, b, ratio, sum) in [
+                (&bad, &g, &zero, &gj),
+                (&gj, &g, &words_256(&[GY]), &doubled),
+                (&gj, &minus, &zero, &infinity),
+                (&twist, &xy, &zero, &twist_dbl),
+                (&twist, &g, &offset(hex32(GX), -2), &twist_sum),
+            ] {
+                let inp = cat(a, b);
+                assert_eq!(jet(JET_GEJ_GE_ADD_EX, &inp), cat(ratio, sum));
+                assert_eq!(jet(JET_GEJ_GE_ADD, &inp), *sum);
+            }
+            assert_eq!(jet(JET_GEJ_IS_INFINITY, &bad), [1]);
+            assert_eq!(jet(JET_GEJ_EQUIV, &cat(&gj, &rescaled)), [1]);
+            assert_eq!(
+                jet(JET_GEJ_GE_EQUIV, &join(&[&twist, &two, &small(4)])),
+                [1]
+            );
+            assert_eq!(jet(JET_GEJ_X_EQUIV, &cat(&g[..256], &rescaled)), [1]);
+            assert_eq!(jet(JET_GEJ_Y_IS_ODD, &jet(JET_GEJ_NEGATE, &rescaled)), [1]);
+            assert_eq!(jet(JET_GEJ_IS_ON_CURVE, &bad), [0]);
+            assert_eq!(jet(JET_GEJ_IS_ON_CURVE, &join(&[&one, &one, &zero])), [1]);
+            assert_eq!(jet(JET_GE_IS_ON_CURVE, &g), [1]);
+            assert_eq!(
+                jet(JET_DECOMPRESS, &cat(&[1], &g[..256])),
+                cat(&[1], &minus)
+            );
+            assert_eq!(jet(JET_DECOMPRESS, &cat(&[0], &zero))[0], 0);
+        }
+        assert_eq!(
+            run(JET_GEJ_NORMALIZE, &bad, 4, 3),
+            Ok(cat(&[0], &bad[..512]))
+        );
+    }
+
+    #[test]
+    fn scalar_multiplication_uses_the_strauss_denominator() {
+        let (zero, one) = (small(0), small(1));
+        let (_, gj) = generator();
+        let jet = |op, x: &[u8]| run(op, x, 5, 9);
+        assert_eq!(jet(JET_GENERATE, &one), Ok(gj.clone()));
+        assert_eq!(jet(JET_GENERATE, &words_256(&[ORDER])), Ok(vec![0; 768]));
+        let scaled = words_256(&[
+            "2d77c168356c98be30324ed531b36cf44ac71f96e85033fb4e4c9787251b3165",
+            "7038add91438f568b05b9e9771f66174b5109d394efaee75eb2acc8612ff0601",
+            "b1ccf2342ab0b116f3833f1ba9c21c26de8c3a8141144c45a63f3941f7ea73ce",
+        ]);
+        assert_eq!(jet(JET_SCALE, &cat(&one, &gj)), Ok(scaled));
+        let rescaled = jet(JET_GEJ_RESCALE, &cat(&gj, &small(3))).unwrap();
+        let msb = words_256(&["8000000000000000000000000000000000000000000000000000000000000000"]);
+        let combination = words_256(&[
+            "d0fea01b35a9331f4a727d44f09e45253c184badc8f3c9cb5bf2bde29c494559",
+            "940f3137dab93ea2871a773f09757938fedf825cde1252a122b5e72f21acd3db",
+            "610b76f0d7b6fe41efeb75586023c2d35b95c33bc210a53c54155c41850e3e03",
+        ]);
+        assert_eq!(
+            jet(
+                JET_LINEAR_COMBINATION_1,
+                &join(&[&msb, &rescaled, &[1; 256]])
+            ),
+            Ok(combination)
+        );
+        for b in [cat(&[0; 512], &one), invalid_infinity()] {
+            let inp = cat(&zero, &b);
+            assert_eq!(jet(JET_SCALE, &inp), FAIL);
+            assert_eq!(jet(JET_LINEAR_COMBINATION_1, &cat(&inp, &one)), FAIL);
+        }
+    }
+
+    #[test]
+    fn linear_verification_checks_point_parity() {
+        let jet = |op, x: &[u8]| run(op, x, 5, 9);
+        let (g, _) = generator();
+        let one = small(1);
+        let twice = words_256(&[
+            "c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5",
+            "1ae168fea63dc339a3c58419466ceaeef7f632653266d0e1236431a950cfe52a",
+        ]);
+        let lin = |a: &[u8], b: &[u8]| join(&[&one, a, &one, b]);
+        assert_eq!(jet(JET_LINEAR_VERIFY_1, &lin(&g, &twice)), Ok(vec![]));
+        assert_eq!(jet(JET_LINEAR_VERIFY_1, &lin(&g, &g)), FAIL);
+        let key = cat(&[0], &g[..256]);
+        for (parity, expected) in [(0, Ok(vec![])), (1, FAIL)] {
+            let point = cat(&[parity], &twice[..256]);
+            assert_eq!(jet(JET_POINT_VERIFY_1, &lin(&key, &point)), expected);
+        }
+        assert_eq!(jet(JET_POINT_VERIFY_1, &lin(&[0; 257], &key)), FAIL);
+    }
+
+    #[test]
+    fn secp256k1_swu_and_hash_to_curve() {
+        for (op, x, a, b) in [
+            (
+                JET_SWU,
+                0,
+                "851695d49a83f8ef919bb86153cbcb16630fb68aed0a766a3ec693d68e6afa40",
+                "4218f20ae6c646b363db68605822fb14264ca8d2587fdd6fbc750d587e76a7ee",
+            ),
+            (
+                JET_SWU,
+                1,
+                "edd1fd3e327ce90cc7a3542614289aee9682003e9cf7dcc9cf2ca9743be5aa0c",
+                "0225f529ee75acafccfc456026c5e46bf80237a33924655a16f90e88085ed52a",
+            ),
+            (
+                JET_SWU,
+                9,
+                "aee172d4ce7c5010db20a88f469598c1d7f7926fabb85cb5339f140387e6b494",
+                "380659804de81b35098c7190e3380f9d95b2ed6c6c869e85c772bc5a7bc3d9d5",
+            ),
+            (
+                JET_HASH_TO_CURVE,
+                0,
+                "eececc507afa39bcded2c67dc921115c5ebc290d85caa2eab0c61428214f5341",
+                "82bce09d1e023bb9b5b34caf60e68ff432f2c99fb465b8bdebbfb0eb52c0613f",
+            ),
+        ] {
+            assert_eq!(run(op, &small(x), 3, 7), Ok(words_256(&[a, b])));
+        }
+    }
+
+    #[test]
+    fn bip0340_and_check_sig_verify() {
+        let pk = "f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9";
+        let r = "e907831f80848d1069a5371b402410364bdf1c5f8307b0084c55f1ce2dca8215";
+        let s = "25f66a4a85ea8b71e482a74f382d2ce5ebeee8fdb2172f477df4900d310536c0";
+        let z = "0000000000000000000000000000000000000000000000000000000000000000";
+        let pk2 = "dff1d77f2a671c5f36183726db2341be58feae1da2deced843240f7b502ba659";
+        let r2 = "fff97bd5755eeea420453a14355235d382f6472f8568a18b2f057a1460297556";
+        let s2 = "3cc27944640ac607cd107ae10923d9ef7a73c643e166be5ebeafa34b1ac553e2";
+        let m1 = "5e2d58d8b3bcdf1abadec7829054f90dda9805aab56c77333024b9d0a508b75c";
+        let m2 = "243f6a8885a308d313198a2e03707344a4093822299f31d0082efa98ec4e6c89";
+        let bad_s = "cacf7bce81d8a36992a1cec7955e755e1d1764aadef3a09e4ee3dda38e6a12e2";
+        let bip = |x, m, rv, sv| run(JET_BIP_0340_VERIFY, &words_256(&[x, m, rv, sv]), 7, 3);
+        assert_eq!(bip(pk, z, r, s), Ok(vec![]));
+        for (x, m, rv, sv) in [
+            (pk2, m1, r2, s2),
+            (pk2, m2, r2, s2),
+            (FIELD, z, r, s),
+            (pk, z, FIELD, s),
+            (pk, z, r, ORDER),
+            (GX, z, z, bad_s),
+        ] {
+            assert_eq!(bip(x, m, rv, sv), FAIL);
+        }
+        let check = |sv| run(JET_CHECK_SIG_VERIFY, &words_256(&[GX, z, z, GX, sv]), 3, 7);
+        assert_eq!(
+            check("2abd02f7dd82b0c9fa448d74233db010ca8aa46edce75a4e6e1f31be19854040"),
+            Ok(vec![])
+        );
+        assert_eq!(
+            check("1bdf8742f1f105e5e55bc2f477f30ecc932c535cc4afc3620ea8fca3e93486fc"),
+            FAIL
+        );
+    }
+
+    #[test]
+    fn exceptional_generation_hashes() {
+        // Supply the digests directly, without relying on a SHA-256 preimage.
+        assert_eq!(map_hashes(P, ZERO), Err(JetError::Failed));
+        assert_eq!(map_hashes(ZERO, P), Err(JetError::Failed));
+        assert_eq!(map_hashes(ONE, neg(ONE)), Ok((ZERO, ZERO)));
     }
 }

@@ -1,5 +1,5 @@
-//! Streaming SHA-256 jets. Dispatch checks both cell ranges up front.
-//! All compression and validation happen on a local context before writing.
+//! Streaming SHA-256 jets validate and compress a local copy before publishing the result.
+//! The dispatcher checks both cell ranges, which may overlap.
 
 #![forbid(unsafe_code)]
 
@@ -11,13 +11,13 @@ use crate::sha256::{self, IV, compress};
 pub(super) struct Sha256Ctx8 {
     pub(super) h: [u32; 8],
     pub(super) block: [u8; 64],
-    // Byte count in memory. The frame stores only the complete block count.
+    // In memory we count bytes, while the frame counts complete blocks.
     pub(super) bytes: u64,
 }
 
 /// Stream a fixed input or a present chunk, with no message-sized scratch buffer.
 fn add_n(ctx: &mut Sha256Ctx8, cells: &[u8], mut pos: u32, mut n: u32) -> Result<(), JetError> {
-    // A decoded context has fewer than 2^61 bytes. Padding does not count.
+    // SHA-256 encodes the unpadded bit length in 64 bits, allowing fewer than 2^61 bytes.
     if ctx.bytes.wrapping_add(n as u64) >= 1 << 61 {
         return Err(JetError::Failed);
     }
@@ -56,6 +56,7 @@ fn add_buffer(
     Ok(())
 }
 
+/// Decode the 510-cell Buffer63 followed by the 64-bit block count and 256-bit midstate.
 pub(super) fn read_ctx8(cells: &[u8], r: u32) -> Result<Sha256Ctx8, JetError> {
     let blocks = checked!(x: read_uint(cells, r.wrapping_add(510), 64));
     if blocks >= 1 << 55 {
@@ -88,6 +89,8 @@ fn write_chunk(
     Ok(())
 }
 
+/// The low six bits of the byte count select chunks of 32, 16, 8, 4, 2 and 1 bytes.
+/// Skip the payload of each absent chunk to preserve the existing padding.
 pub(super) fn write_ctx8(cells: &mut [u8], w: u32, ctx: &Sha256Ctx8) -> Result<(), JetError> {
     let mut pos = w;
     let mut off = 0u32;
@@ -122,12 +125,11 @@ pub(super) fn exec_ctx8(op: Ctx8Op, cells: &mut [u8], r: u32, w: u32) -> Result<
         _ => {
             let mut ctx = checked!(x: read_ctx8(cells, r));
             let pos = r.wrapping_add(830);
-            let res = match op {
-                Ctx8Op::Add(n) => add_n(&mut ctx, cells, pos, n),
-                Ctx8Op::AddBuffer511 => add_buffer(&mut ctx, cells, pos, 256),
+            match op {
+                Ctx8Op::Add(n) => checked!(add_n(&mut ctx, cells, pos, n)),
+                Ctx8Op::AddBuffer511 => checked!(add_buffer(&mut ctx, cells, pos, 256)),
                 _ => return write_u32s_8(cells, w, sha256::finalize(ctx.h, ctx.block, ctx.bytes)),
-            };
-            checked!(res);
+            }
             ctx
         }
     };
@@ -138,23 +140,30 @@ pub(super) fn exec_ctx8(op: Ctx8Op, cells: &mut [u8], r: u32, w: u32) -> Result<
 mod tests {
     use super::*;
     use crate::jets::core::*;
+    use crate::jets::tests::put_bits;
     use crate::test_arena::{bits, cells_of};
 
     const R: u32 = 5;
     const DATA: u32 = R + 830;
     const MAX_BLOCKS: u64 = (1 << 55) - 1;
 
+    fn assert_digest(mut cells: [u8; 617], start: u32, msg: &[u8]) {
+        assert_eq!(
+            exec_core_jet(JET_SHA_256_CTX_8_FINALIZE, &mut cells, start, 0),
+            Ok(256)
+        );
+        assert_eq!(&cells[..32], &sha256::hash_bytes(msg));
+    }
+
     #[test]
-    fn streaming_overlap_and_limits() {
+    fn in_place_updates_match_the_digest_after_each_chunk() {
         let tag = sha256::hash_bytes(b"TapData");
-        for init in [JET_SHA_256_CTX_8_INIT, JET_TAPDATA_INIT] {
+        for (init, mut msg) in [
+            (JET_SHA_256_CTX_8_INIT, Vec::new()),
+            (JET_TAPDATA_INIT, [tag, tag].concat()),
+        ] {
             let mut cells = [0xff; 617];
             assert_eq!(exec_core_jet(init, &mut cells, 0, R), Ok(830));
-            let mut msg = if init == JET_TAPDATA_INIT {
-                [tag, tag].concat()
-            } else {
-                vec![]
-            };
             assert_eq!(read_uint(&cells, R + 510, 64), Ok((msg.len() / 64) as u64));
             let mut expected = vec![1; 510];
             for t in [0, 257, 386, 451, 484, 501] {
@@ -163,21 +172,16 @@ mod tests {
             assert_eq!(cells_of(&cells, R, R + 510), expected);
             for (i, id) in (JET_SHA_256_CTX_8_ADD_1..=JET_SHA_256_CTX_8_ADD_512).enumerate() {
                 let bytes: Vec<_> = (0..1 << i).map(|j| (j * 37 + i) as u8).collect();
-                for (k, bit) in bits(&bytes).into_iter().enumerate() {
-                    write_bit(&mut cells, DATA + k as u32, bit).unwrap();
-                }
+                put_bits(&mut cells, DATA, bits(&bytes));
                 assert_eq!(exec_core_jet(id, &mut cells, R, R), Ok(830));
                 msg.extend(bytes);
-                let mut out = cells;
-                assert_eq!(
-                    exec_core_jet(JET_SHA_256_CTX_8_FINALIZE, &mut out, R, 0),
-                    Ok(256)
-                );
-                assert_eq!(&out[..32], &sha256::hash_bytes(&msg));
+                assert_digest(cells, R, &msg);
             }
         }
+    }
 
-        // Optional chunks skip absent padding and allow output overlap.
+    #[test]
+    fn optional_chunks_skip_padding_even_when_output_overlaps() {
         let mut cells = [0xff; 617];
         exec_core_jet(JET_SHA_256_CTX_8_INIT, &mut cells, 0, R).unwrap();
         let mut p = DATA;
@@ -190,18 +194,16 @@ mod tests {
             exec_core_jet(JET_SHA_256_CTX_8_ADD_BUFFER_511, &mut cells, R, w),
             Ok(830)
         );
-        assert_eq!(
-            exec_core_jet(JET_SHA_256_CTX_8_FINALIZE, &mut cells, w, 0),
-            Ok(256)
-        );
-        assert_eq!(&cells[..32], &sha256::hash_bytes(&[0xff; 56]));
+        assert_digest(cells, w, &[0xff; 56]);
+    }
 
-        // Length limit and atomic failure.
+    #[test]
+    fn length_overflow_is_atomic_and_the_last_valid_context_finalizes() {
         let mut cells = [0xff; 617];
         let reject = |mut c: [u8; 617], id| {
             let before = c;
             assert_eq!(exec_core_jet(id, &mut c, R, R + 1), Err(JetError::Failed));
-            assert_eq!(c, before);
+            assert_eq!(c, before, "jet {id}");
         };
         for count in [MAX_BLOCKS + 1, u64::MAX] {
             write_uint(&mut cells, R + 510, 64, count).unwrap();

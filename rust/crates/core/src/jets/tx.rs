@@ -1,5 +1,6 @@
 //! Chain-independent transaction fields, byte encodings and Taproot kernels.
-//! Hashes are in wire order. Scripts and annex payloads are already hashed.
+//! Hashes use wire order.
+//! Callers supply the digests of scripts and annex payloads.
 
 use super::ctx8::{Sha256Ctx8, read_ctx8, write_ctx8};
 use super::{JetError, read_bit, read_u32s_8, secp256k1_curve, write_bit, write_u32s_8};
@@ -32,7 +33,7 @@ pub struct BaseInputView {
 
 #[derive(Clone, Copy)]
 pub struct TapView<'a> {
-    /// Even consensus byte, as returned by [parse_control_block].
+    /// The leaf version returned by [`parse_control_block`] has its parity bit cleared.
     pub leaf_version: u8,
     pub internal_key: Hash,
     pub script_cmr: Hash,
@@ -59,8 +60,9 @@ fn copy_hash(data: &[u8], start: usize) -> Hash {
     out
 }
 
-/// Return the leaf version, internal key and length of the populated path
-/// prefix in caller storage. No spending commitment is checked here.
+/// Copy the Merkle path into caller storage and return the leaf version, internal key and path length.
+/// This parses the control block without checking the spending commitment.
+/// Invalid lengths return [`JetError::Failed`] and insufficient path storage returns [`JetError::OutOfBounds`].
 pub fn parse_control_block(
     control: &[u8],
     path: &mut [Hash],
@@ -70,10 +72,7 @@ pub fn parse_control_block(
     }
     let bytes = control.len().wrapping_sub(33);
     let depth = bytes / 32;
-    if bytes & 31 != 0 {
-        return Err(JetError::Failed);
-    }
-    if depth > 128 {
+    if bytes & 31 != 0 || depth > 128 {
         return Err(JetError::Failed);
     }
     if depth > path.len() {
@@ -150,7 +149,7 @@ pub(super) fn triple(a: &Hash, b: &Hash, c: &Hash) -> Hash {
     finish(ctx)
 }
 
-/// The tag parameter is the SHA midstate after one doubled tag digest.
+/// The midstate `tag` already commits to two copies of the tag digest.
 fn tagged_hash(tag: &[u32; 8], a: &Hash, b: &Hash) -> Hash {
     state_to_bytes(sha256::finalize(
         sha256::compress_2x32(*tag, a, b),
@@ -180,6 +179,7 @@ fn path_hash(hashes: &[Hash]) -> Hash {
     finish(path)
 }
 
+/// Commit to the leaf, the ordered path and the internal key for one spend.
 pub fn compute_tap_cache(tap: &TapView, leaf_tag_midstate: &[u32; 8]) -> TapCache {
     let tapleaf_hash = leaf(leaf_tag_midstate, tap.leaf_version, &tap.script_cmr);
     let tappath_hash = path_hash(tap.path);
@@ -190,6 +190,7 @@ pub fn compute_tap_cache(tap: &TapView, leaf_tag_midstate: &[u32; 8]) -> TapCach
     }
 }
 
+/// Hash a 32-byte Simplicity script commitment with leaf version `0xbe`.
 pub fn build_tapleaf_simplicity(tag: &[u32; 8], cmr: &Hash) -> Hash {
     leaf(tag, 0xbe, cmr)
 }
@@ -205,6 +206,7 @@ pub(crate) fn compare(a: &Hash, b: &Hash) -> i8 {
     0
 }
 
+/// Hash the two branch children in lexicographic byte order.
 pub fn build_tapbranch(tag: &[u32; 8], a: &Hash, b: &Hash) -> Hash {
     if compare(a, b) < 0 {
         tagged_hash(tag, a, b)
@@ -213,10 +215,12 @@ pub fn build_tapbranch(tag: &[u32; 8], a: &Hash, b: &Hash) -> Hash {
     }
 }
 
+/// Tweak the x-only internal key with the tagged hash of the key and Merkle root.
 pub fn build_taptweak(tag: &[u32; 8], key: &Hash, root: &Hash) -> Result<Hash, JetError> {
     secp256k1_curve::tweak_add(key, &tagged_hash(tag, key, root))
 }
 
+/// Return the active height lock or zero for a final transaction or a timestamp.
 pub fn tx_lock_height(lock: u32, is_final: bool) -> u32 {
     if !is_final && lock < 500_000_000 {
         lock
@@ -225,6 +229,7 @@ pub fn tx_lock_height(lock: u32, is_final: bool) -> u32 {
     }
 }
 
+/// Return the active time lock or zero for a final transaction or a block height.
 pub fn tx_lock_time(lock: u32, is_final: bool) -> u32 {
     if !is_final && lock >= 500_000_000 {
         lock
@@ -250,8 +255,7 @@ pub fn check_lock_time(x: u32, lock: u32, is_final: bool) -> Result<(), JetError
 }
 
 pub(super) fn read_hash(cells: &[u8], r: u32) -> Result<Hash, JetError> {
-    let h = checked!(h: read_u32s_8(cells, r));
-    Ok(state_to_bytes(h))
+    Ok(state_to_bytes(checked!(h: read_u32s_8(cells, r))))
 }
 
 pub(super) fn write_hash(cells: &mut [u8], w: u32, hash: &Hash) -> Result<(), JetError> {
@@ -293,4 +297,56 @@ pub(super) fn outpoint_hash(cells: &mut [u8], r: u32, w: u32) -> Result<(), JetE
     let vout = checked!(v: super::read_u32(cells, r.wrapping_add(1086)));
     append_outpoint(&mut ctx, &txid, vout);
     publish_ctx8(cells, w, &ctx)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn absolute_locks_switch_units_at_the_timestamp_threshold() {
+        for (lock, height, time) in [
+            (499_999_999, 499_999_999, 0),
+            (500_000_000, 0, 500_000_000),
+            (500_000_001, 0, 500_000_001),
+        ] {
+            for (is_final, height, time) in [(false, height, time), (true, 0, 0)] {
+                assert_eq!(check_lock_height(height, lock, is_final), Ok(()));
+                assert_eq!(check_lock_time(time, lock, is_final), Ok(()));
+                assert_eq!(
+                    check_lock_height(height + 1, lock, is_final),
+                    Err(JetError::Failed)
+                );
+                assert_eq!(
+                    check_lock_time(time + 1, lock, is_final),
+                    Err(JetError::Failed)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn control_blocks_mask_parity_and_copy_only_the_path() {
+        let control: Vec<_> = (0..33 + 32 * 129)
+            .map(|i| 0xbfu8.wrapping_add(i as u8))
+            .collect();
+        let mut path = [[0; 32]; 128];
+        for n in [0, 32, 34, 64, control.len()] {
+            assert_eq!(
+                parse_control_block(&control[..n], &mut path),
+                Err(JetError::Failed)
+            );
+        }
+        assert_eq!(
+            parse_control_block(&control[..65], &mut path[..0]),
+            Err(JetError::OutOfBounds)
+        );
+        for depth in [0, 1, 128] {
+            let block = &control[..33 + 32 * depth];
+            let (version, key, len) = parse_control_block(block, &mut path).unwrap();
+            assert_eq!((version, len, key.as_slice()), (0xbe, depth, &block[1..33]));
+            assert_eq!(path[..depth].concat(), block[33..]);
+            assert!(path[depth..].iter().all(|hash| *hash == [0; 32]));
+        }
+    }
 }

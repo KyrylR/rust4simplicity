@@ -1,4 +1,4 @@
-//! Scalar Core jets. Inputs are decoded completely before any output is written.
+//! Scalar Core jets decode every operand before writing to a possibly overlapping output.
 
 #![forbid(unsafe_code)]
 
@@ -16,15 +16,14 @@ pub fn read_uint(cells: &[u8], pos: u32, width: u32) -> Result<u64, JetError> {
     }
     if width == 64 {
         let hi = checked!(x: read_u32(cells, pos));
-        // A successful read checked pos + 32.
+        // The high-word read already checked that `pos + 32` fits.
         let lo = checked!(lo: read_u32(cells, pos.wrapping_add(32)));
         return Ok(((hi as u64) << 32u32) | lo as u64);
     }
-    let x = checked!(x: read_be(cells, pos, width));
-    Ok(x as u64)
+    Ok(checked!(x: read_be(cells, pos, width)) as u64)
 }
 
-/// Write the low `width` bits big-endian. Check the entire range before writing.
+/// Write the low `width` bits in big-endian order after checking the entire range.
 pub fn write_uint(cells: &mut [u8], pos: u32, width: u32, val: u64) -> Result<(), JetError> {
     if !valid_width(width) {
         return Err(JetError::Unsupported);
@@ -57,7 +56,7 @@ pub(super) fn width_mask(width: u32) -> u64 {
     }
 }
 
-/// High and low limbs of the exact product. Each partial product fits one limb.
+/// Return the high and low limbs of the exact product using 32-bit factors.
 /// Accumulate the two cross products separately to retain the middle carry.
 fn mul_u64_wide(x: u64, y: u64) -> (u64, u64) {
     let mask = 0xffff_ffffu64;
@@ -73,13 +72,10 @@ fn mul_u64_wide(x: u64, y: u64) -> (u64, u64) {
     (hi, (bc << 32u32) | (bd & mask))
 }
 
-/// Restoring division. The partial remainder stays below d. A bit shifted
-/// out of it is the 65th bit, so in that case subtraction is mandatory.
+/// Restoring division requires a normalized divisor and a quotient that fits in one limb.
+/// The partial remainder stays below `d`, so a carry into bit 65 always requires subtraction.
 fn div_mod_128_64(hi: u64, lo: u64, d: u64) -> (u64, u64) {
-    if d < 0x8000_0000_0000_0000 {
-        return (u64::MAX, u64::MAX);
-    }
-    if hi >= d {
+    if d < 0x8000_0000_0000_0000 || hi >= d {
         return (u64::MAX, u64::MAX);
     }
     let mut r = hi;
@@ -114,7 +110,7 @@ fn max(x: u64, y: u64) -> u64 {
     if x < y { y } else { x }
 }
 
-// Word and tagged payloads are truncated by write_uint.
+// `write_uint` truncates word and tagged payloads to the output width.
 enum Output {
     Bit(bool),
     Word(u64),
@@ -253,20 +249,21 @@ fn write_tagged(cells: &mut [u8], w: u32, width: u32, tag: bool, val: u64) -> Re
 }
 
 fn write_output(cells: &mut [u8], w: u32, width: u32, output: Output) -> Result<(), JetError> {
+    use Output::*;
     match output {
-        Output::Bit(b) => write_bit(cells, w, bit_of(b)),
-        Output::Word(x) => write_uint(cells, w, width, x),
-        Output::Tagged(b, x) => write_tagged(cells, w, width, b, x),
-        Output::Pair(x, y) => {
+        Bit(b) => write_bit(cells, w, bit_of(b)),
+        Word(x) => write_uint(cells, w, width, x),
+        Tagged(b, x) => write_tagged(cells, w, width, b, x),
+        Pair(x, y) => {
             checked!(write_uint(cells, w, width, x));
             write_uint(cells, w.wrapping_add(width), width, y)
         }
-        Output::Sequence(b, x) => {
+        Sequence(b, x) => {
             checked!(write_bit(cells, w, 1));
             write_tagged(cells, w.wrapping_add(1), 16, b, x)
         }
         // The other 17 cells are padding, including when the ranges overlap.
-        Output::Disabled => write_bit(cells, w, 0),
+        Disabled => write_bit(cells, w, 0),
     }
 }
 
@@ -297,10 +294,121 @@ pub(super) fn exec_word_jet(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_arena::{bits_of, cells_of};
+    use crate::jets::core::*;
+    use crate::jets::tests::{cat, run};
+    use crate::test_arena::{bits, bits_of};
+
+    fn word_jets() -> impl Iterator<Item = (u32, WordOp, u32)> {
+        IDS.into_iter().zip(DESCS).filter_map(|(id, desc)| {
+            let Op::Word(op) = desc.op else { return None };
+            Some((id, op, desc.width))
+        })
+    }
 
     #[test]
-    fn scalars_ranges_and_limbs() {
+    fn all_ones_inputs_exercise_carries_and_width_masks() {
+        use WordOp::*;
+        for (id, op, width) in word_jets() {
+            let m = u64::MAX >> (64 - width);
+            let word = |x| bits_of(x, width);
+            let tag = |b, x| cat(&[b], &word(x));
+            let pair = |x, y| cat(&word(x), &word(y));
+            let max_want = match op {
+                Add => tag(1, m - 1),
+                FullAdd | FullSubtract | ParseLock => tag(1, m),
+                Subtract => tag(0, 0),
+                Multiply => pair(m - 1, 1),
+                FullMultiply | DivMod128 => pair(m, m),
+                DivMod => pair(1, 0),
+                Divide | One => word(1),
+                Modulo | Xor | Complement | Low => word(0),
+                Divides | Le | Eq | All | Some => vec![1],
+                Negate => tag(1, 1),
+                Increment | FullIncrement => tag(1, 0),
+                Decrement | FullDecrement => tag(0, m - 1),
+                IsZero | IsOne | Lt => vec![0],
+                ParseSequence => cat(&[0], &[1; 17]),
+                _ => word(m),
+            };
+            let input = vec![1; CORE_JET_IN_BITS[id as usize] as usize];
+            assert_eq!(run(id, &input, 3, 5), Ok(max_want), "jet {id}");
+        }
+    }
+
+    #[test]
+    fn arithmetic_and_logic_with_unequal_operands() {
+        use WordOp::*;
+        for (id, op, width) in word_jets() {
+            let m = u64::MAX >> (64 - width);
+            let word = |x| bits_of(x, width);
+            let tag = |b, x| cat(&[b], &word(x));
+            let pair = |x, y| cat(&word(x), &word(y));
+            let (input, want) = match op {
+                FullSubtract => (cat(&[1], &pair(0, m)), tag(1, 0)),
+                FullIncrement | FullDecrement => (tag(0, m), tag(0, m)),
+                Decrement => (word(0), tag(1, m)),
+                FullMultiply => (cat(&pair(m, 3), &pair(2, 5)), pair(3, 4)),
+                DivMod => (pair(43, 7), pair(6, 1)),
+                DivMod128 => (cat(&pair(1, 5), &word(1 << 63)), pair(2, 5)),
+                Min => (pair(17, 3), word(3)),
+                Max => (pair(17, 3), word(17)),
+                Median => (cat(&word(17), &pair(3, 9)), word(9)),
+                Ch | XorXor => (cat(&word(0), &pair(0, m)), word(m)),
+                Maj => (cat(&word(0), &pair(0, m)), word(0)),
+                _ => continue,
+            };
+            assert_eq!(run(id, &input, 7, 1), Ok(want), "jet {id}");
+        }
+    }
+
+    #[test]
+    fn division_by_zero_keeps_the_dividend_as_the_remainder() {
+        use WordOp::*;
+        for (id, op, width) in word_jets() {
+            let zero = bits_of(0, width);
+            for x in [0, 1, 42, u64::MAX] {
+                let n = bits_of(x, width);
+                let (input, want) = match op {
+                    DivMod => (cat(&n, &zero), cat(&zero, &n)),
+                    Divide => (cat(&n, &zero), zero.clone()),
+                    Modulo => (cat(&n, &zero), n),
+                    Divides => (cat(&zero, &n), vec![u8::from(x == 0)]),
+                    _ => break,
+                };
+                assert_eq!(run(id, &input, 3, 7), Ok(want), "jet {id}");
+            }
+        }
+    }
+
+    #[test]
+    fn parse_lock_and_sequence_boundaries() {
+        for x in [0, 499_999_999, 500_000_000, u32::MAX as u64] {
+            let inp = bits_of(x, 32);
+            assert_eq!(
+                run(JET_PARSE_LOCK, &inp, 5, 5),
+                Ok(cat(&[(x >= 500_000_000) as u8], &inp))
+            );
+        }
+        for x in [
+            0,
+            0x003f_abcd,
+            0x0040_0000,
+            0x7fff_ffff,
+            0x8000_0000,
+            u32::MAX as u64,
+        ] {
+            let inp = bits_of(x, 32);
+            let want = if x >> 31 == 1 {
+                cat(&[0], &inp[1..18])
+            } else {
+                cat(&[1, inp[9]], &inp[16..])
+            };
+            assert_eq!(run(JET_PARSE_SEQUENCE, &inp, 5, 5), Ok(want));
+        }
+    }
+
+    #[test]
+    fn scalar_io_checks_the_whole_range_and_preserves_neighbors() {
         use JetError::*;
         for w in [1, 8, 16, 32, 64] {
             let mask = u64::MAX >> (64 - w);
@@ -308,11 +416,11 @@ mod tests {
             for p in 0..8 {
                 for x in [0, 1, mask, 0x807f_01fe_0102_0304] {
                     let mut buf = [0xa5; 9];
-                    let mut want = cells_of(&buf, 0, 72);
+                    let mut want = bits(&buf);
                     want[p as usize..(p + w) as usize].copy_from_slice(&bits_of(x, w));
                     assert_eq!(write_uint(&mut buf, p, w, x), Ok(()));
                     assert_eq!(read_uint(&buf, p, w), Ok(x & mask));
-                    assert_eq!(cells_of(&buf, 0, 72), want);
+                    assert_eq!(bits(&buf), want);
                 }
             }
             for p in [73 - w, u32::MAX - w + 1] {
@@ -328,6 +436,10 @@ mod tests {
             assert_eq!(write_uint(&mut buf, 0, w, 1), Err(Unsupported));
             assert_eq!(buf, [0; 9]);
         }
+    }
+
+    #[test]
+    fn wide_arithmetic_handles_carries_and_quotient_overflow() {
         let (m, top) = (u64::MAX, 1u64 << 63);
         assert_eq!(mul_u64_wide(m, m), (m - 1, 1));
         assert_eq!(mul_u64_wide(top, 2), (1, 0));
@@ -343,7 +455,9 @@ mod tests {
         }
         for d in [top, top + 1, 0xaaaa_aaaa_5555_5555, m] {
             for q in [0, 1, 2, top - 1, top, m - 1, m] {
+                let product = u128::from(q) * u128::from(d);
                 let (hi, lo) = mul_u64_wide(q, d);
+                assert_eq!((hi, lo), ((product >> 64) as u64, product as u64));
                 assert_eq!(div_mod_128_64(hi, lo, d), (q, 0));
             }
         }

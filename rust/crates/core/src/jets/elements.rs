@@ -1,6 +1,6 @@
-//! Elements commitments, transaction preparation and execution.
-//! Local IDs 0..368 share Core execution order with Elements-specific
-//! prices and roots; extension IDs follow the four Elements wire chapters.
+//! Transaction commitments and jet execution for Elements.
+//! The first 368 IDs follow Core order with Elements costs and roots.
+//! Extension IDs follow the four Elements wire chapters.
 
 pub use super::catalog::elements::*;
 use super::catalog::{self, Extension, in_group};
@@ -20,8 +20,8 @@ use crate::types::TyEntry;
 
 pub const ELEMENTS_JET_COUNT: usize = 471;
 
-// rust-simplicity 2ed747435aae3702167828fd6d4f109751b44cf2, elements/primitiveJetNode.inc.
-// Extension ID, source shape, target shape, input cells, output cells, mWU, CMR.
+// Rows follow `elements/primitiveJetNode.inc` in rust-simplicity at 2ed747435aae3702167828fd6d4f109751b44cf2.
+// Each row gives the ID, source and target shapes, input and output widths, cost in mWU and CMR.
 #[rustfmt::skip]
 macro_rules! elements_rows {
     ($emit:ident, $costs:tt $roots:tt) => {
@@ -133,7 +133,7 @@ macro_rules! elements_rows {
     };
 }
 pub(super) use elements_rows;
-// Midstates after the doubled TapLeaf/elements, TapBranch/elements and TapTweak/elements tag hashes.
+// Each midstate commits to two copies of the corresponding Elements tag digest.
 const TAPLEAF_MIDSTATE: [u32; 8] = [
     0xb9a55d5f, 0xf0ec2205, 0x24e8c2f5, 0xdcc34e13, 0xac003276, 0xf752b6d3, 0x5b436b9c, 0xa52debb7,
 ];
@@ -149,7 +149,7 @@ const LBTC_ASSET: Hash = [
     0x28, 0x29, 0xc0, 0xd0, 0x57, 0x9f, 0x0a, 0x71, 0x3d, 0x1c, 0x04, 0xed, 0xe9, 0x79, 0x02, 0x6f,
 ];
 
-/// Asset or nonce, with the parity bit before the x-coordinate.
+/// A blinded asset or nonce stores the parity bit before the x-coordinate.
 #[derive(Clone, Copy)]
 pub enum Confidential {
     None,
@@ -157,7 +157,7 @@ pub enum Confidential {
     Blinded(bool, Hash),
 }
 
-/// Preserve absence until issuance and fee membership have been decided.
+/// An absent amount and an explicit zero have different issuance and fee semantics.
 #[derive(Clone, Copy)]
 pub enum Amount {
     None,
@@ -175,12 +175,15 @@ fn normalize(a: Amount) -> Amount {
 fn explicit_asset(a: Confidential) -> bool {
     matches!(a, Confidential::Explicit(_))
 }
+
 fn blinded_asset(a: Confidential) -> bool {
     matches!(a, Confidential::Blinded(..))
 }
+
 fn explicit_amount(a: Amount) -> bool {
     matches!(a, Amount::Explicit(_))
 }
+
 fn absent(a: Amount) -> bool {
     matches!(a, Amount::None)
 }
@@ -227,8 +230,9 @@ fn append_value(ctx: &mut Sha256Ctx8, asset: Confidential, amount: Amount) {
     append_amount(ctx, amount);
 }
 
-/// Only the entropy preimage uses little-endian vout. The last compression
-/// here and the one defining the asset and token IDs have no SHA padding.
+/// Derive issuance entropy from the double-hashed outpoint and the contract hash.
+/// Only this preimage encodes `vout` in little-endian order.
+/// Entropy, asset IDs and token IDs all use a final compression without SHA padding.
 pub fn calculate_issuance_entropy(txid: &Hash, vout: u32, contract: &Hash) -> Hash {
     let mut ctx = stream();
     append(&mut ctx, txid);
@@ -245,7 +249,7 @@ fn identifier(entropy: &Hash, kind: u8) -> Hash {
 
 pub struct RawIssuance<'a> {
     pub blinding_nonce: Hash,
-    /// Contract for new issuance, entropy for reissuance.
+    /// This field holds the contract hash for a new issuance or the entropy for a reissuance.
     pub asset_entropy: Hash,
     pub amount: Amount,
     pub inflation_keys: Amount,
@@ -347,13 +351,14 @@ pub fn prepare_input(
     }
 }
 
-/// One cached null-data instruction. Codes 0..3 denote immediate pushes
-/// and PUSHDATA1/2/4. Numeric constants retain the script opcode.
+/// A cached null-data instruction stores the push kind or the original numeric opcode.
+/// Codes 0 through 3 represent a direct push, PUSHDATA1, PUSHDATA2 and PUSHDATA4 respectively.
 #[derive(Clone, Copy)]
 pub struct Datum {
     code: u8,
     hash: Hash,
 }
+
 pub const EMPTY_DATUM: Datum = Datum {
     code: 0,
     hash: [0; 32],
@@ -415,9 +420,8 @@ fn parse_datum(script: &[u8], pos: usize) -> Option<(Datum, usize)> {
         return None;
     }
     let op = script[pos];
-    let (start, n) = match push_length(script, pos.wrapping_add(1), op) {
-        None => return None,
-        Some(v) => v,
+    let Some((start, n)) = push_length(script, pos.wrapping_add(1), op) else {
+        return None;
     };
     if start > script.len() {
         return None;
@@ -430,8 +434,8 @@ fn parse_datum(script: &[u8], pos: usize) -> Option<(Datum, usize)> {
     Some((datum(op, bytes), start.wrapping_add(n)))
 }
 
-// Keep checking the suffix even when scratch fills up. Malformed scripts
-// are ordinary outputs and consume no datum slots.
+// Check the suffix even when scratch space runs out.
+// A malformed script is an ordinary output and consumes no datum slots.
 fn parse_null_data(script: &[u8], data: &mut [Datum], base: usize) -> Option<usize> {
     if script.is_empty() || script[0] != 0x6a {
         return None;
@@ -442,9 +446,8 @@ fn parse_null_data(script: &[u8], data: &mut [Datum], base: usize) -> Option<usi
         if pos >= script.len() {
             break;
         }
-        let (d, next) = match parse_datum(script, pos) {
-            Some(v) => v,
-            None => return None,
+        let Some((d, next)) = parse_datum(script, pos) else {
+            return None;
         };
         let index = base.wrapping_add(count);
         if index >= base && index < data.len() {
@@ -520,6 +523,7 @@ pub struct Fee {
     asset: Hash,
     amount: u64,
 }
+
 pub const EMPTY_FEE: Fee = Fee {
     asset: [0; 32],
     amount: 0,
@@ -560,10 +564,7 @@ fn sift(fees: &mut [Fee], mut root: usize, end: usize) {
         }
         let child = root.wrapping_mul(2).wrapping_add(1);
         let child = larger_child(fees, child, end);
-        if child >= fees.len() {
-            break;
-        }
-        if tx::compare(&fees[root].asset, &fees[child].asset) >= 0 {
+        if child >= fees.len() || tx::compare(&fees[root].asset, &fees[child].asset) >= 0 {
             break;
         }
         swap_fees(fees, root, child);
@@ -656,10 +657,8 @@ fn total_fee(fees: &[Fee], count: usize, asset: &Hash) -> u64 {
     0
 }
 
-/// Every output must refer to its original instructions in `data`. Prepare
-/// all outputs with [prepare_output] using one buffer and a shared cursor.
-/// Cache construction checks each range but cannot detect substitution of
-/// a different buffer of the same length.
+/// Prepare all outputs with [`prepare_output`] using one instruction buffer and a shared cursor.
+/// Pass that same buffer as `data` because the cache checks ranges but cannot detect a same-length substitution.
 #[derive(Clone, Copy)]
 pub struct ElementsTxView<'a> {
     pub header: HeaderView,
@@ -895,9 +894,9 @@ fn output_ranges_fit(outputs: &[ElementsOutputView], len: usize) -> bool {
     true
 }
 
-/// Bind the transaction and its digest cache. Supply one fee slot per raw
-/// fee output, including duplicate asset IDs. The sorted prefix stays
-/// borrowed by the cache for logarithmic lookups.
+/// Cache transaction commitments and aggregate fees by asset.
+/// Supply one fee slot per raw fee output, including duplicates.
+/// The cache borrows the sorted prefix for logarithmic lookups.
 pub fn prepare_elements_cache<'a>(
     tx: &ElementsTxView<'a>,
     fees: &'a mut [Fee],
@@ -991,11 +990,8 @@ fn read_conf(cells: &[u8], r: u32) -> Result<Confidential, JetError> {
 
 fn read_amount(cells: &[u8], r: u32) -> Result<Amount, JetError> {
     if checked!(read_bit(cells, r)) != 0 {
-        return Ok(Amount::Explicit(checked!(read_uint(
-            cells,
-            r.wrapping_add(194),
-            64
-        ))));
+        let value = checked!(read_uint(cells, r.wrapping_add(194), 64));
+        return Ok(Amount::Explicit(value));
     }
     let odd = checked!(read_bit(cells, r.wrapping_add(1)));
     let x = checked!(read_hash(cells, r.wrapping_add(2)));
@@ -1072,7 +1068,7 @@ fn write_conf(cells: &mut [u8], w: u32, conf: Confidential) -> Result<(), JetErr
             checked!(write_pair(cells, w, odd as u8));
             x
         }
-        // The asset arrow has no absent branch. C uses a zeroed point.
+        // The asset type has no absent branch, so match C by encoding a zero point.
         Confidential::None => {
             checked!(write_pair(cells, w, 0));
             [0; 32]
@@ -1147,8 +1143,8 @@ fn write_input(id: u32, cells: &mut [u8], w: u32, row: &ElementsInputView) -> Re
     }
 }
 
-// The outer option covers both an invalid output index and a script
-// outside the null-data grammar. Only a missing opcode clears the inner tag.
+// A missing output or a script outside the null-data grammar clears the outer tag.
+// A missing instruction in a valid script clears only the inner tag.
 fn write_datum(
     cells: &mut [u8],
     w: u32,
@@ -1189,13 +1185,13 @@ fn write_output(id: u32, cells: &mut [u8], w: u32, o: &ElementsOutputView) -> Re
         JET_OUTPUT_HASH => write_hash(cells, w, &output_hash(o)),
         JET_OUTPUT_ASSET => write_conf(cells, w, o.asset),
         JET_OUTPUT_AMOUNT => write_value(cells, w, o.asset, o.amount),
-        JET_OUTPUT_NONCE => {
-            if let Confidential::None = o.nonce {
-                return write_bit(cells, w, 0);
+        JET_OUTPUT_NONCE => match o.nonce {
+            Confidential::None => write_bit(cells, w, 0),
+            nonce => {
+                checked!(write_bit(cells, w, 1));
+                write_conf(cells, w.wrapping_add(1), nonce)
             }
-            checked!(write_bit(cells, w, 1));
-            write_conf(cells, w.wrapping_add(1), o.nonce)
-        }
+        },
         JET_OUTPUT_SCRIPT_HASH => write_hash(cells, w, &o.script),
         JET_OUTPUT_IS_FEE => {
             let fee = o.empty_script && explicit_asset(o.asset) && explicit_amount(o.amount);
@@ -1311,7 +1307,7 @@ fn cached_hash(id: u32, run: &ElementsRun) -> Result<Hash, JetError> {
     })
 }
 
-// Both cell ranges are checked by the caller. Read inputs before overlapping writes.
+// Both ranges fit, but the output can overlap the input.
 fn execute(
     id: u32,
     d: Extension,
@@ -1338,12 +1334,8 @@ fn execute(
     }
     if id == JET_TOTAL_FEE {
         let key = checked!(read_hash(cells, r));
-        return write_uint(
-            cells,
-            w,
-            64,
-            total_fee(run.cache.fees, run.cache.num_fees, &key),
-        );
+        let fee = total_fee(run.cache.fees, run.cache.num_fees, &key);
+        return write_uint(cells, w, 64, fee);
     }
     if in_group(id, JET_CURRENT_PEGIN, JET_CURRENT_ISSUANCE_TOKEN_PROOF) {
         let i = run.ix as usize;
@@ -1427,7 +1419,7 @@ pub fn elements_jet_out_bits(id: u32) -> Result<u32, JetError> {
     catalog::network_out_bits(&EXTENSIONS, id)
 }
 
-/// Execute one Elements jet. Both ranges are checked before any writes.
+/// Execute an Elements jet after checking both cell ranges.
 /// Unused option payloads and CTX8 padding retain the previous cells.
 pub fn exec_elements_jet(
     id: u32,

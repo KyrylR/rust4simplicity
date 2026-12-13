@@ -1,8 +1,6 @@
-//! Stable local identifiers and metadata for Core, Bitcoin, and Elements jets.
-//! Existing IDs are frozen. These IDs are arena indices, not wire codes.
-//! Generated from Core::{source_ty, target_ty, cost, cmr} in rust-simplicity
-//! 2ed747435aae3702167828fd6d4f109751b44cf2 (src/jet/init/core.rs).
-//! Elements prices and roots come from elements/primitiveJetNode.inc at the same revision.
+//! Jet IDs are stable arena indices with a separate wire encoding.
+//! Core metadata comes from `src/jet/init/core.rs` in rust-simplicity at 2ed747435aae3702167828fd6d4f109751b44cf2.
+//! Elements costs and roots come from `elements/primitiveJetNode.inc` at the same revision.
 
 #![forbid(unsafe_code)]
 
@@ -150,7 +148,8 @@ pub(crate) enum ShiftOp {
     RotateRight,
 }
 
-/// Word arguments are exponents. Child indices refer to earlier shapes.
+/// A word with exponent `n` occupies `2^n` cells.
+/// Products and sums refer to earlier entries in [`SHAPES`].
 #[derive(Clone, Copy)]
 pub(crate) enum TyShape {
     Unit,
@@ -165,96 +164,96 @@ pub(crate) enum TyShape {
 pub(crate) const SHAPES: [TyShape; 90] = {
     use TyShape::{Buffer511, Ctx8, Prod, Sum, Unit, Word};
     [
-        Word(0),        // 0
-        Word(1),        // 1
-        Word(2),        // 2
-        Word(3),        // 3
-        Word(4),        // 4
-        Word(5),        // 5
-        Word(6),        // 6
-        Word(7),        // 7
-        Word(8),        // 8
-        Word(9),        // 9
-        Unit,           // 10
-        Prod(0, 5),     // 11
-        Prod(0, 6),     // 12
-        Prod(5, 6),     // 13
-        Prod(8, 9),     // 14
-        Prod(0, 3),     // 15
-        Prod(0, 4),     // 16
-        Prod(0, 7),     // 17
-        Prod(3, 4),     // 18
-        Prod(4, 5),     // 19
-        Prod(6, 7),     // 20
-        Prod(7, 6),     // 21
-        Sum(5, 5),      // 22
-        Sum(4, 4),      // 23
-        Sum(10, 23),    // 24
-        Prod(0, 1),     // 25
-        Prod(3, 0),     // 26
-        Prod(3, 1),     // 27
-        Prod(1, 3),     // 28
-        Prod(3, 2),     // 29
-        Prod(2, 3),     // 30
-        Prod(4, 0),     // 31
-        Prod(4, 1),     // 32
-        Prod(1, 4),     // 33
-        Prod(4, 2),     // 34
-        Prod(2, 4),     // 35
-        Prod(4, 3),     // 36
-        Prod(5, 0),     // 37
-        Prod(5, 1),     // 38
-        Prod(1, 5),     // 39
-        Prod(5, 2),     // 40
-        Prod(2, 5),     // 41
-        Prod(5, 3),     // 42
-        Prod(3, 5),     // 43
-        Prod(5, 4),     // 44
-        Prod(6, 0),     // 45
-        Prod(6, 1),     // 46
-        Prod(1, 6),     // 47
-        Prod(6, 2),     // 48
-        Prod(2, 6),     // 49
-        Prod(6, 3),     // 50
-        Prod(3, 6),     // 51
-        Prod(6, 4),     // 52
-        Prod(4, 6),     // 53
-        Prod(6, 5),     // 54
-        Prod(0, 30),    // 55
-        Prod(0, 35),    // 56
-        Prod(0, 43),    // 57
-        Prod(0, 51),    // 58
-        Word(10),       // 59
-        Word(11),       // 60
-        Word(12),       // 61
-        Buffer511,      // 62
-        Ctx8,           // 63
-        Prod(63, 3),    // 64
-        Prod(63, 4),    // 65
-        Prod(63, 5),    // 66
-        Prod(63, 6),    // 67
-        Prod(63, 7),    // 68
-        Prod(63, 8),    // 69
-        Prod(63, 9),    // 70
-        Prod(63, 59),   // 71
-        Prod(63, 60),   // 72
-        Prod(63, 61),   // 73
-        Prod(63, 62),   // 74
-        Sum(10, 8),     // 75
-        Prod(9, 8),     // 76
-        Prod(76, 8),    // 77
-        Sum(10, 9),     // 78
-        Prod(76, 76),   // 79
-        Prod(76, 9),    // 80
-        Prod(8, 76),    // 81
-        Prod(0, 8),     // 82
-        Prod(81, 8),    // 83
-        Prod(14, 8),    // 84
-        Prod(84, 9),    // 85
-        Prod(8, 82),    // 86
-        Prod(86, 8),    // 87
-        Prod(87, 82),   // 88
-        Prod(14, 9),    // 89
+        Word(0), // 0
+        Word(1), // 1
+        Word(2), // 2
+        Word(3), // 3
+        Word(4), // 4
+        Word(5), // 5
+        Word(6), // 6
+        Word(7), // 7
+        Word(8), // 8
+        Word(9), // 9
+        Unit, // 10
+        Prod(0, 5), // 11
+        Prod(0, 6), // 12
+        Prod(5, 6), // 13
+        Prod(8, 9), // 14
+        Prod(0, 3), // 15
+        Prod(0, 4), // 16
+        Prod(0, 7), // 17
+        Prod(3, 4), // 18
+        Prod(4, 5), // 19
+        Prod(6, 7), // 20
+        Prod(7, 6), // 21
+        Sum(5, 5), // 22
+        Sum(4, 4), // 23
+        Sum(10, 23), // 24
+        Prod(0, 1), // 25
+        Prod(3, 0), // 26
+        Prod(3, 1), // 27
+        Prod(1, 3), // 28
+        Prod(3, 2), // 29
+        Prod(2, 3), // 30
+        Prod(4, 0), // 31
+        Prod(4, 1), // 32
+        Prod(1, 4), // 33
+        Prod(4, 2), // 34
+        Prod(2, 4), // 35
+        Prod(4, 3), // 36
+        Prod(5, 0), // 37
+        Prod(5, 1), // 38
+        Prod(1, 5), // 39
+        Prod(5, 2), // 40
+        Prod(2, 5), // 41
+        Prod(5, 3), // 42
+        Prod(3, 5), // 43
+        Prod(5, 4), // 44
+        Prod(6, 0), // 45
+        Prod(6, 1), // 46
+        Prod(1, 6), // 47
+        Prod(6, 2), // 48
+        Prod(2, 6), // 49
+        Prod(6, 3), // 50
+        Prod(3, 6), // 51
+        Prod(6, 4), // 52
+        Prod(4, 6), // 53
+        Prod(6, 5), // 54
+        Prod(0, 30), // 55
+        Prod(0, 35), // 56
+        Prod(0, 43), // 57
+        Prod(0, 51), // 58
+        Word(10), // 59
+        Word(11), // 60
+        Word(12), // 61
+        Buffer511, // 62
+        Ctx8, // 63
+        Prod(63, 3), // 64
+        Prod(63, 4), // 65
+        Prod(63, 5), // 66
+        Prod(63, 6), // 67
+        Prod(63, 7), // 68
+        Prod(63, 8), // 69
+        Prod(63, 9), // 70
+        Prod(63, 59), // 71
+        Prod(63, 60), // 72
+        Prod(63, 61), // 73
+        Prod(63, 62), // 74
+        Sum(10, 8), // 75
+        Prod(9, 8), // 76
+        Prod(76, 8), // 77
+        Sum(10, 9), // 78
+        Prod(76, 76), // 79
+        Prod(76, 9), // 80
+        Prod(8, 76), // 81
+        Prod(0, 8), // 82
+        Prod(81, 8), // 83
+        Prod(14, 8), // 84
+        Prod(84, 9), // 85
+        Prod(8, 82), // 86
+        Prod(86, 8), // 87
+        Prod(87, 82), // 88
+        Prod(14, 9), // 89
     ]
 };
 
@@ -287,20 +286,16 @@ pub(super) fn network_in_bits(rows: &[Extension], id: u32) -> Result<u32, JetErr
     if id < CORE_JET_COUNT as u32 {
         return core::core_jet_in_bits(id);
     }
-    match extension_at(rows, id) {
-        Ok(d) => Ok(d.input),
-        Err(e) => Err(e),
-    }
+    let d = checked!(d: extension_at(rows, id));
+    Ok(d.input)
 }
 
 pub(super) fn network_out_bits(rows: &[Extension], id: u32) -> Result<u32, JetError> {
     if id < CORE_JET_COUNT as u32 {
         return core::core_jet_out_bits(id);
     }
-    match extension_at(rows, id) {
-        Ok(d) => Ok(d.output),
-        Err(e) => Err(e),
-    }
+    let d = checked!(d: extension_at(rows, id));
+    Ok(d.output)
 }
 
 // Network IDs in each chapter form contiguous groups.
@@ -320,7 +315,7 @@ macro_rules! network_catalog {
             use crate::jets::$net::$count;
             $(pub const $name: u32 = $id;)*
             pub(crate) const EXTENSIONS: [Extension; $n] = [
-                $(Extension {src: $src, tgt: $tgt, input: $in, output: $out},)*
+                $(Extension { src: $src, tgt: $tgt, input: $in, output: $out },)*
             ];
             pub const $costs: [u32; $count] = [$($price,)* $($cost,)*];
             mod roots {
@@ -344,8 +339,8 @@ macro_rules! catalog {
         pub const CORE_JET_OUT_BITS: [u32; CORE_JET_COUNT] = [$($output,)*];
         /// Costs in milliweight by ID.
         pub const CORE_JET_COSTS: [u32; CORE_JET_COUNT] = [$($cost,)*];
-        // Keep rows separate for extraction and kernel checking. Bitcoin
-        // shares the Core commitment, while Elements has its own root.
+        // Separate constants let extraction and the kernel handle one commitment at a time.
+        // Bitcoin inherits the Core roots and Elements supplies its own.
         mod cmr {
             $(pub(super) const $id: [u8; 32] = $root;)*
         }
@@ -366,8 +361,8 @@ use ShiftOp::*;
 use WindowOp::*;
 use WordOp::*;
 
-// ID, operation, word width, source, target, input bits, output bits,
-// Core/Bitcoin cost and CMR, Elements cost and CMR (in the same ID order).
+// Rows give the ID, operation, word width, source and target shapes, then input and output widths.
+// The Core cost and CMR precede their Elements counterparts.
 catalog! {
     JET_VERIFY              =   0, Op::Verify,             0,  0, 10,   1,   0,  44, [0xcd,0xca,0x2a,0x05,0xe5,0x2c,0xef,0xa5,0x9d,0xc7,0xa5,0xb0,0xda,0xe2,0x20,0x98,0xfb,0x89,0x6e,0x39,0x13,0xbf,0xdd,0x44,0x6b,0x59,0x4e,0x1f,0x92,0x50,0x78,0x3e],    57, [0x34,0x3e,0x6d,0xc1,0x6b,0x3f,0x52,0xe8,0x3e,0x3b,0x4c,0xcc,0x99,0xb8,0xc6,0xf9,0x6a,0x07,0x4f,0xe3,0x99,0x32,0x7a,0xf3,0x64,0xbc,0x28,0x5e,0x29,0x97,0x45,0xa2];
     JET_ADD_32              =   1, Word(Add),             32,  6, 11,  64,  33,  92, [0x46,0x68,0xcd,0x55,0xe8,0xd1,0x59,0x19,0x53,0x32,0x70,0x14,0xec,0x64,0xc8,0xe7,0xd5,0x2b,0x86,0xb5,0x3e,0x11,0xc0,0x14,0x57,0xea,0xf2,0xc3,0xd3,0xce,0xbf,0x9f],   117, [0x3d,0x76,0x74,0x46,0x6e,0xd6,0x9e,0x1d,0xbe,0xdc,0xd4,0x80,0x57,0xa9,0xe6,0x28,0x8c,0x22,0x25,0x32,0xfb,0xc5,0x04,0x80,0x49,0x92,0x8c,0xfb,0x77,0xf8,0x29,0xd9];
@@ -737,4 +732,75 @@ catalog! {
     JET_POINT_VERIFY_1                = 365, Curve(CurveOp::PointVerify1),        0, 88, 10, 1026,    0, 41394, [0xbe,0x2a,0x98,0x90,0xf1,0xd5,0xb6,0x15,0x14,0x7f,0x82,0x41,0xe0,0x60,0x9b,0x5c,0xac,0x01,0xec,0xe0,0xa3,0xf9,0x23,0x68,0x67,0xb2,0xbf,0xde,0xa1,0xb8,0x04,0x4e], 41494, [0x90,0xa3,0xd6,0x69,0xb0,0x0d,0xa7,0x95,0xef,0xb2,0xbe,0xd8,0xc3,0x70,0xc9,0xe3,0xea,0x0f,0x19,0xc4,0x1c,0x7c,0xf2,0x3e,0x49,0x2e,0x33,0x17,0x1a,0x47,0xf5,0xff];
     JET_BIP_0340_VERIFY               = 366, Curve(CurveOp::Bip0340Verify),       0, 59, 10, 1024,    0, 49421, [0x49,0x15,0x65,0xfe,0x23,0xa7,0xbd,0xc1,0x84,0x2b,0xe7,0x49,0x50,0x93,0x37,0xf9,0x68,0x90,0xd5,0xb3,0x58,0xb3,0x65,0x20,0x90,0xda,0x55,0x66,0x54,0xe2,0x95,0x49], 49087, [0xc9,0xc4,0x5a,0x8a,0xec,0x86,0x59,0x14,0x3b,0xfe,0x2a,0xf6,0xea,0xd4,0x8d,0x4e,0x05,0x42,0x45,0x3a,0xca,0xe8,0x4b,0x9b,0xbb,0x97,0x65,0x6b,0x67,0x0b,0xdf,0xdd];
     JET_CHECK_SIG_VERIFY              = 367, Curve(CurveOp::CheckSigVerify),      0, 89, 10, 1280,    0, 50000, [0xb5,0x80,0x15,0x54,0x6d,0x28,0x52,0x66,0x5d,0xd2,0x1b,0xf1,0x12,0x66,0x26,0x70,0x20,0xfa,0x5e,0x27,0x50,0x01,0xdd,0x46,0x18,0xfa,0x41,0x56,0x25,0x95,0x2e,0x68], 50000, [0xb5,0x80,0x15,0x54,0x6d,0x28,0x52,0x66,0x5d,0xd2,0x1b,0xf1,0x12,0x66,0x26,0x70,0x20,0xfa,0x5e,0x27,0x50,0x01,0xdd,0x46,0x18,0xfa,0x41,0x56,0x25,0x95,0x2e,0x68];
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::jets::JetError;
+    use crate::jets::core::*;
+    use crate::test_arena::hex32;
+
+    #[test]
+    fn original_core_primitives_keep_their_ids_widths_costs_and_roots() {
+        let primitives = [
+            JET_VERIFY,
+            JET_ADD_32,
+            JET_FULL_ADD_32,
+            JET_EQ_32,
+            JET_AND_32,
+            JET_OR_32,
+            JET_XOR_32,
+            JET_CH_32,
+            JET_MAJ_32,
+            JET_SHA_256_IV,
+            JET_SHA_256_BLOCK,
+        ];
+        assert_eq!(primitives, ::core::array::from_fn(|i| i as u32));
+        assert_eq!(
+            CORE_JET_COSTS[..11],
+            [44, 92, 96, 74, 77, 80, 77, 69, 73, 92, 765]
+        );
+        assert_eq!(
+            CORE_JET_IN_BITS[..11],
+            [1, 64, 65, 64, 64, 64, 64, 96, 96, 0, 768]
+        );
+        assert_eq!(
+            CORE_JET_OUT_BITS[..11],
+            [0, 33, 33, 1, 32, 32, 32, 32, 32, 256, 256]
+        );
+        let cmrs = [
+            "cdca2a05e52cefa59dc7a5b0dae22098fb896e3913bfdd446b594e1f9250783e",
+            "4668cd55e8d1591953327014ec64c8e7d52b86b53e11c01457eaf2c3d3cebf9f",
+            "a7afd040fcb0b2f27190781ae53a6cca00e9fe59531115c258ccb69d3be5a213",
+            "f5d6edc8b6164e125bbbef08c9e08a1e6fd492f5bdca6fdc8b5f5a6f05c5ab96",
+            "13b02c4c60ae6ea491161649acf9a47a7025af847d5f581e6f1cccfb21d3001d",
+            "3552383a57ffb48d63a0337af0dd6efab6b46c5de1720e420bdd1c82276bc9a9",
+            "d5ae2712edeaf676520fa3ba0f40bf4a1657437effbd9986d06ae81b29a4f98c",
+            "ed93bef1f66e3a75e6120602ecee6740653e7bd46e07eb77144ef1bb2c9de53d",
+            "5554349b584f5c3872c7f4f257829e2ae822d823424ceb9598f08318586a8807",
+            "12e4593751c9463b562503c140d78b3b757a1f4f16321d2862d325438538971b",
+            "4535f3e1ab9f1b757a069137e1d5b1caad8e31f78dc5fbd0734649f940a7fc96",
+        ];
+        for (j, h) in cmrs.iter().enumerate() {
+            assert_eq!(CORE_JET_CMRS[j], hex32(h));
+        }
+    }
+
+    #[test]
+    fn ids_index_all_metadata_tables() {
+        for (j, id) in IDS.into_iter().enumerate() {
+            assert_eq!(id as usize, j);
+            assert_eq!(core_jet_cmr(id), Ok(CORE_JET_CMRS[j]));
+            assert_eq!(core_jet_cost(id), Ok(CORE_JET_COSTS[j]));
+            assert_eq!(core_jet_in_bits(id), Ok(CORE_JET_IN_BITS[j]));
+            assert_eq!(core_jet_out_bits(id), Ok(CORE_JET_OUT_BITS[j]));
+        }
+        for id in [CORE_JET_COUNT as u32, CORE_JET_COUNT as u32 + 1, u32::MAX] {
+            let e = Err(JetError::Unsupported);
+            assert_eq!(core_jet_in_bits(id), e);
+            assert_eq!(core_jet_out_bits(id), e);
+            assert_eq!(core_jet_cost(id), e);
+            assert_eq!(core_jet_cmr(id), Err(JetError::Unsupported));
+        }
+    }
 }

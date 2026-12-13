@@ -1,5 +1,5 @@
-//! Bit windows, variable shifts and 256-bit equality. The dispatcher checks
-//! both cursor ranges before entry, including all additions below.
+//! Bit windows, variable shifts and 256-bit equality.
+//! The dispatcher checks both cursor ranges and all offsets within them.
 
 #![forbid(unsafe_code)]
 
@@ -17,8 +17,8 @@ fn copy(src: &[u8], r: u32, dst: &mut [u8], w: u32, n: u32) -> Result<(), JetErr
     Ok(())
 }
 
-/// Full shifts only regroup the same cells. For a slice, offset the read
-/// from the snapshot. For padding, offset the write into a prefilled snapshot.
+/// Return the write offset, read offset and fill byte for the temporary buffer.
+/// Full shifts regroup cells, slices skip input cells and padding offsets the write.
 fn layout(
     op: WindowOp,
     input: u32,
@@ -38,11 +38,9 @@ fn layout(
             let left = matches!(op, LeftExtend);
             let edge = if left { 0 } else { input.wrapping_sub(1) };
             let bit = checked!(b: read_bit(cells, r.wrapping_add(edge)));
-            (
-                if left { pad } else { 0 },
-                0,
-                if bit == 1 { 0xff } else { 0 },
-            )
+            let start = if left { pad } else { 0 };
+            let fill = if bit == 1 { 0xff } else { 0 };
+            (start, 0, fill)
         }
     })
 }
@@ -56,13 +54,14 @@ pub(super) fn exec_window(
     w: u32,
 ) -> Result<(), JetError> {
     let (start, skip, fill) = checked!(params: layout(op, input, output, cells, r));
+    // The widest window holds a 64-bit word and a 32-bit shift.
     let mut buf = [fill; 12];
     checked!(copy(cells, r, &mut buf, start, input));
     copy(&buf, skip, cells, w, output)
 }
 
-/// Only the low `width` bits are written. Complementing within that width
-/// before and after a zero-filling shift implements a one-filling shift.
+/// Only the low `width` bits reach the output.
+/// Complementing those bits before and after a zero-fill shift gives a one-fill shift.
 fn shift(op: ShiftOp, width: u32, count: u32, x: u64, fill: bool) -> u64 {
     use ShiftOp::*;
     if width == 0 || width > 64 {
@@ -73,7 +72,7 @@ fn shift(op: ShiftOp, width: u32, count: u32, x: u64, fill: bool) -> u64 {
         if k == 0 {
             return x;
         }
-        // The complement is in 1..64. Make the machine shift bound explicit.
+        // The complementary count is in `1..64`, with an explicit machine shift bound.
         let other = (width - k) % 64;
         return if matches!(op, RotateLeft) {
             (x << k) | (x >> other)
@@ -101,10 +100,10 @@ pub(super) fn exec_shift(
     r: u32,
     w: u32,
 ) -> Result<(), JetError> {
-    // shift_with takes the fill bit first, then the count and the word.
-    let (fill, pos) = if matches!(op, ShiftOp::LeftWith | ShiftOp::RightWith) {
-        let b = checked!(b: read_bit(cells, r));
-        (b == 1, r.wrapping_add(1))
+    // Only `shift_with` prefixes the count and word with a fill bit.
+    use ShiftOp::*;
+    let (fill, pos) = if matches!(op, LeftWith | RightWith) {
+        (checked!(b: read_bit(cells, r)) == 1, r.wrapping_add(1))
     } else {
         (false, r)
     };
@@ -129,45 +128,85 @@ pub(super) fn exec_eq_256(cells: &mut [u8], r: u32, w: u32) -> Result<(), JetErr
 #[cfg(test)]
 mod tests {
     use crate::jets::core::*;
-    use crate::jets::write_bit;
+    use crate::jets::tests::{cat, put_bits, run};
     use crate::test_arena::{bits, bits_of};
+
+    #[test]
+    fn window_slices_and_padding_allow_overlap() {
+        for id in JET_FULL_LEFT_SHIFT_8_1..=JET_RIGHT_EXTEND_32_64 {
+            let n = core_jet_in_bits(id).unwrap() as usize;
+            let m = core_jet_out_bits(id).unwrap() as usize;
+            for p in [0x86, 0x79] {
+                let inp = bits(&[p, p ^ 0x36, 0xda, p, 1, 2, 3, 4, 5, 6, 7, 8]);
+                let x = &inp[..n];
+                let pad = |b| vec![b; m - n];
+                let want = match id {
+                    JET_FULL_LEFT_SHIFT_8_1..=JET_FULL_RIGHT_SHIFT_64_32 => x.to_vec(),
+                    JET_LEFTMOST_8_1..=JET_LEFTMOST_64_32 => x[..m].to_vec(),
+                    JET_RIGHTMOST_8_1..=JET_RIGHTMOST_64_32 => x[n - m..].to_vec(),
+                    JET_LEFT_PAD_LOW_1_8..=JET_LEFT_PAD_LOW_32_64 => cat(&pad(0), x),
+                    JET_LEFT_PAD_HIGH_1_8..=JET_LEFT_PAD_HIGH_32_64 => cat(&pad(1), x),
+                    JET_RIGHT_PAD_LOW_1_8..=JET_RIGHT_PAD_LOW_32_64 => cat(x, &pad(0)),
+                    JET_RIGHT_PAD_HIGH_1_8..=JET_RIGHT_PAD_HIGH_32_64 => cat(x, &pad(1)),
+                    JET_LEFT_EXTEND_1_8..=JET_LEFT_EXTEND_32_64 => cat(&pad(x[0]), x),
+                    JET_RIGHT_EXTEND_8_16..=JET_RIGHT_EXTEND_32_64 => cat(x, &pad(x[n - 1])),
+                    _ => unreachable!(),
+                };
+                for (r, w) in [(0, 0), (3, 5), (11, 3), (5, 5), (9, 120)] {
+                    assert_eq!(run(id, x, r, w).unwrap(), want);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn equality_reads_both_operands_before_writing() {
+        let mut eq_in = bits(&[0x5a; 64]);
+        for i in 0..512 {
+            let w = 3 + i as u32;
+            assert_eq!(run(JET_EQ_256, &eq_in, 3, w), Ok(vec![1]));
+            eq_in[i] ^= 1;
+            assert_eq!(run(JET_EQ_256, &eq_in, 3, w), Ok(vec![0]));
+            eq_in[i] ^= 1;
+        }
+    }
 
     #[test]
     fn shift_and_rotate_counts() {
         for (i, n) in [8usize, 16, 32, 64].into_iter().enumerate() {
-            let (word, k) = (
-                bits_of(0x8045_176e_5293_b64d, n as u32),
-                if n <= 16 { 4 } else { 8 },
-            );
+            let word = bits_of(0x8045_176e_5293_b64d, n as u32);
+            let k = if n <= 16 { 4 } else { 8 };
             for count in 0..1 << k {
                 let mut input = bits_of(count as u64, k);
                 input.extend(&word);
-                for (base, fill, left, rotate) in [
-                    (JET_LEFT_SHIFT_8, None, true, false),
-                    (JET_RIGHT_SHIFT_8, None, false, false),
-                    (JET_LEFT_SHIFT_WITH_8, Some(0), true, false),
-                    (JET_LEFT_SHIFT_WITH_8, Some(1), true, false),
-                    (JET_RIGHT_SHIFT_WITH_8, Some(0), false, false),
-                    (JET_RIGHT_SHIFT_WITH_8, Some(1), false, false),
-                    (JET_LEFT_ROTATE_8, None, true, true),
-                    (JET_RIGHT_ROTATE_8, None, false, true),
+                for (base, fill) in [
+                    (JET_LEFT_SHIFT_8, None),
+                    (JET_RIGHT_SHIFT_8, None),
+                    (JET_LEFT_SHIFT_WITH_8, Some(0)),
+                    (JET_LEFT_SHIFT_WITH_8, Some(1)),
+                    (JET_RIGHT_SHIFT_WITH_8, Some(0)),
+                    (JET_RIGHT_SHIFT_WITH_8, Some(1)),
+                    (JET_LEFT_ROTATE_8, None),
+                    (JET_RIGHT_ROTATE_8, None),
                 ] {
                     let (id, mut cells) = (base + i as u32, [0xa5; 12]);
-                    for (p, bit) in fill.into_iter().chain(input.iter().copied()).enumerate() {
-                        write_bit(&mut cells, 3 + p as u32, bit).unwrap();
-                    }
+                    put_bits(&mut cells, 3, fill.into_iter().chain(input.iter().copied()));
                     let mut want = bits(&cells);
                     let out = &mut want[5..5 + n];
                     out.copy_from_slice(&word);
-                    if left {
-                        out.rotate_left(count % n);
-                    } else {
-                        out.rotate_right(count % n);
-                    }
-                    if !rotate {
-                        let len = count.min(n);
-                        let start = if left { n - len } else { 0 };
-                        out[start..start + len].fill(fill.unwrap_or(0));
+                    let len = count.min(n);
+                    match base {
+                        JET_LEFT_ROTATE_8 => out.rotate_left(count % n),
+                        JET_RIGHT_ROTATE_8 => out.rotate_right(count % n),
+                        JET_LEFT_SHIFT_8 | JET_LEFT_SHIFT_WITH_8 => {
+                            out.copy_within(len.., 0);
+                            out[n - len..].fill(fill.unwrap_or(0));
+                        }
+                        JET_RIGHT_SHIFT_8 | JET_RIGHT_SHIFT_WITH_8 => {
+                            out.copy_within(..n - len, len);
+                            out[..len].fill(fill.unwrap_or(0));
+                        }
+                        _ => unreachable!(),
                     }
                     assert_eq!(exec_core_jet(id, &mut cells, 3, 5), Ok(n as u32));
                     assert_eq!(bits(&cells), want, "jet {id}, count {count}, fill {fill:?}");
