@@ -301,10 +301,9 @@ impl BitMachine {
                     stack.extend([Move(l, r, 0), Call(l, tail)]);
                 }
                 Inner::Disconnect(left, right) => {
+                    // Preserve the pre-move visit even if needs_frames changed since dispatch.
                     // Moving the augmented frame can overwrite the original input.
-                    if observe {
-                        tracker.visit_node(ip, frame_iter(data, input), NodeOutput::NonTerminal);
-                    }
+                    tracker.visit_node(ip, frame_iter(data, input), NodeOutput::NonTerminal);
                     let prefix = frames.disconnect(data, left, right, tail, observe)?;
                     stack.extend([Move(l, r, prefix), Call(l, true)]);
                 }

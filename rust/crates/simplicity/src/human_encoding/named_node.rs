@@ -371,6 +371,16 @@ impl<'brand> NamedConstructNode<'brand> {
         self.cached_data().internal.inference_context()
     }
 
+    // Callers can use both methods through Node::new even though the alias is private.
+    /// Finalizes the types of the underlying [`crate::ConstructNode`].
+    pub fn finalize_types_main(&self) -> Result<Arc<NamedCommitNode>, ErrorSet> {
+        self.finalize_types_inner(true)
+    }
+    /// Finalizes the types of the underlying [`crate::ConstructNode`], without setting root to 1->1.
+    pub fn finalize_types_non_main(&self) -> Result<Arc<NamedCommitNode>, ErrorSet> {
+        self.finalize_types_inner(false)
+    }
+
     pub fn finalize_types_inner(&self, for_main: bool) -> Result<Arc<NamedCommitNode>, ErrorSet> {
         let mut finalizer = FinalizeTypes {
             for_main,

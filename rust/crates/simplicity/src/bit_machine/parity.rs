@@ -191,6 +191,45 @@ fn disconnect_c90920749040_bounds_and_frames() {
 }
 
 #[test]
+fn disconnect_reports_input_before_tail_move() {
+    use crate::node::DisconnectConstructible;
+    use std::cell::Cell;
+
+    struct OneShot {
+        request: Cell<bool>,
+        inputs: Vec<(Vec<u8>, usize)>,
+    }
+    impl ExecTracker for OneShot {
+        fn needs_frames(&self) -> bool {
+            // Select tracing at dispatch, then decline ordinary frame snapshots.
+            self.request.replace(false)
+        }
+
+        fn visit_node(&mut self, node: &RedeemNode, input: FrameIter, output: NodeOutput) {
+            assert!(matches!(node.inner(), Inner::Disconnect(..)));
+            assert!(matches!(output, NodeOutput::NonTerminal));
+            self.inputs.push(input.collect_bits());
+        }
+    }
+
+    let p = types::Context::with_context(|ctx| {
+        type N<'a> = Arc<ConstructNode<'a>>;
+        let byte = N::const_word(&ctx, crate::Word::u8(0x5a));
+        let disc = N::disconnect(&N::iden(&ctx), &Some(N::unit(&ctx))).unwrap();
+        N::comp(&byte, &disc).unwrap().finalize_unpruned().unwrap()
+    });
+    let mut tracker = OneShot {
+        request: Cell::new(true),
+        inputs: vec![],
+    };
+    BitMachine::for_program(&p)
+        .unwrap()
+        .exec_with_tracker(&p, &CoreEnv::new(), &mut tracker)
+        .unwrap();
+    assert_eq!(tracker.inputs, [(vec![0x5a], 8)]);
+}
+
+#[test]
 fn failed_assertions_preserve_prior_visits() {
     type N<'a> = Arc<ConstructNode<'a>>;
     let env = CoreEnv::new();
