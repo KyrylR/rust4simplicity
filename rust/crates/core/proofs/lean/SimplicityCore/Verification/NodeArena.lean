@@ -1,7 +1,7 @@
 import SimplicityCore.Verification.Types
 
-/-! The node arena for `simplicity_core::node`. Type lookups and storage preserve
-`WfNodeArena`, the invariant used by static analysis and the constructor proofs in `Node`. -/
+/-! `WfNodeArena` relates stored nodes and roots to typed terms.
+Node constructors and static analysis rely on this invariant for child and type lookups. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -23,14 +23,14 @@ theorem wfTy_tmr_bytes
     {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
     {tyLen : Nat} {tyDenote : Fin tyLen → Simplicity.Ty}
     (hwf : WfTyArena tys tmrs tyLen tyDenote) (i : Fin tyLen) :
-    toBytesList (tmrs.val[i.val]'(Nat.lt_of_lt_of_le i.isLt hwf.len_le_tmrs)) =
+    toBytesList (tmrs.val[i.val]'(i.isLt.trans_le hwf.len_le_tmrs)) =
       (Simplicity.Merkle.typeRoot (tyDenote i)).toBytes := (hwf.entry_wf i).2.2.1
 
 theorem wfTy_tmr_hash
     {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
     {tyLen : Nat} {tyDenote : Fin tyLen → Simplicity.Ty}
     (hwf : WfTyArena tys tmrs tyLen tyDenote) (i : Fin tyLen) :
-    bytesToHash256 (tmrs.val[i.val]'(Nat.lt_of_lt_of_le i.isLt hwf.len_le_tmrs)) =
+    bytesToHash256 (tmrs.val[i.val]'(i.isLt.trans_le hwf.len_le_tmrs)) =
       Simplicity.Merkle.typeRoot (tyDenote i) := bytesToHash256_of_toBytesList (wfTy_tmr_bytes hwf i)
 
 end Internal
@@ -41,7 +41,7 @@ private theorem wfTy_unit_of_tag
     {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
     {tyLen : Nat} {tyDenote : Fin tyLen → Simplicity.Ty}
     (hwf : WfTyArena tys tmrs tyLen tyDenote) (i : Fin tyLen)
-    (htag : (tys.val[i.val]'(Nat.lt_of_lt_of_le i.isLt hwf.len_le_tys)).tag = types.TY_UNIT) :
+    (htag : (tys.val[i.val]'(i.isLt.trans_le hwf.len_le_tys)).tag = types.TY_UNIT) :
     tyDenote i = .unit := by
   rcases (hwf.entry_wf i).2.2.2 with ⟨_, hu⟩ | ⟨_, _, ht, _⟩ | ⟨_, _, ht, _⟩
   · exact hu
@@ -52,11 +52,13 @@ theorem wfTy_tag_of_unit
     {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
     {tyLen : Nat} {tyDenote : Fin tyLen → Simplicity.Ty}
     (hwf : WfTyArena tys tmrs tyLen tyDenote) (i : Fin tyLen) (hu : tyDenote i = .unit) :
-    (tys.val[i.val]'(Nat.lt_of_lt_of_le i.isLt hwf.len_le_tys)).tag = types.TY_UNIT := by
+    (tys.val[i.val]'(i.isLt.trans_le hwf.len_le_tys)).tag = types.TY_UNIT := by
   rcases (hwf.entry_wf i).2.2.2 with ⟨ht, _⟩ | ⟨_, _, _, hs⟩ | ⟨_, _, _, hp⟩
   · exact ht
-  · rw [hu] at hs; cases hs
-  · rw [hu] at hp; cases hp
+  · rw [hu] at hs
+    cases hs
+  · rw [hu] at hp
+    cases hp
 
 export SimplicityCore.Verification.Types (IsTyTag)
 
@@ -66,26 +68,27 @@ def IsCaseSrc (tys : Slice types.TyEntry) (tyLen : Nat) (hLen : tyLen ≤ tys.le
   ∃ ab, IsTyTag tys tyLen hLen idx types.TY_PROD ab c ∧
         IsTyTag tys tyLen hLen ab types.TY_SUM a b
 
-/-- Exact structural predicate checked by `node::ty_is_word`. -/
+/-- The structural test for a word type of exponent `n`. -/
 def TyIsWord (tys : Slice types.TyEntry) (tyLen : Nat) (hLen : tyLen ≤ tys.length) :
     Std.U32 → Nat → Prop
   | idx, 0 =>
     ∃ (h : idx.val < tyLen),
-      let e := tys.val[idx.val]'(Nat.lt_of_lt_of_le h hLen)
+      let e := tys.val[idx.val]'(h.trans_le hLen)
       e.tag = types.TY_SUM ∧
       ∃ (hl : e.left.val < tyLen) (hr : e.right.val < tyLen),
-        (tys.val[e.left.val]'(Nat.lt_of_lt_of_le hl hLen)).tag = types.TY_UNIT ∧
-        (tys.val[e.right.val]'(Nat.lt_of_lt_of_le hr hLen)).tag = types.TY_UNIT
+        (tys.val[e.left.val]'(hl.trans_le hLen)).tag = types.TY_UNIT ∧
+        (tys.val[e.right.val]'(hr.trans_le hLen)).tag = types.TY_UNIT
   | idx, n + 1 =>
     ∃ (h : idx.val < tyLen),
-      let e := tys.val[idx.val]'(Nat.lt_of_lt_of_le h hLen)
+      let e := tys.val[idx.val]'(h.trans_le hLen)
       e.tag = types.TY_PROD ∧ e.left = e.right ∧ TyIsWord tys tyLen hLen e.left n
 
 theorem IsCaseSrc.unique {tys : Slice types.TyEntry} {tyLen : Nat}
     {hLen : tyLen ≤ tys.length} {idx a₁ b₁ c₁ a₂ b₂ c₂ : Std.U32}
     (h₁ : IsCaseSrc tys tyLen hLen idx a₁ b₁ c₁) (h₂ : IsCaseSrc tys tyLen hLen idx a₂ b₂ c₂) :
     a₁ = a₂ ∧ b₁ = b₂ ∧ c₁ = c₂ := by
-  rcases h₁ with ⟨ab₁, hp₁, hs₁⟩; rcases h₂ with ⟨ab₂, hp₂, hs₂⟩
+  rcases h₁ with ⟨ab₁, hp₁, hs₁⟩
+  rcases h₂ with ⟨ab₂, hp₂, hs₂⟩
   obtain ⟨rfl, rfl⟩ := hp₁.unique hp₂
   obtain ⟨rfl, rfl⟩ := hs₁.unique hs₂
   exact ⟨rfl, rfl, rfl⟩
@@ -114,7 +117,8 @@ theorem TyIsWord.denote_eq {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.
   | n + 1, idx, ⟨hidx, htag, heq, hrec⟩ => by
       obtain ⟨_, _, hprod⟩ := wfTy_prod_of_tag hwf ⟨idx.val, hidx⟩ htag
       obtain ⟨_, hden⟩ := TyIsWord.denote_eq hwf n _ hrec
-      dsimp only at hprod hden heq; exact ⟨hidx, by simp only [hprod, Simplicity.Ty.word, ← heq, hden]⟩
+      dsimp only at hprod hden heq
+      exact ⟨hidx, by simp only [hprod, Simplicity.Ty.word, ← heq, hden]⟩
 
 /-! ### Extracted helper specifications -/
 
@@ -122,16 +126,16 @@ private theorem ty_entry_eq (tys : Slice types.TyEntry) (ty_len : Std.Usize) (id
     node.ty_entry tys ty_len idx =
       if hlen : ty_len.val > tys.length then ok (core.result.Result.Err node.NodeError.OutOfBounds)
       else if hidx : idx.val ≥ ty_len.val then ok (core.result.Result.Err node.NodeError.InvalidType)
-      else ok (core.result.Result.Ok (tys.val[idx.val]'(by simp only [Slice.length] at hlen; omega))) := by
+      else ok (core.result.Result.Ok (tys.val[idx.val]'((Nat.lt_of_not_ge hidx).trans_le (Nat.le_of_not_lt hlen)))) := by
   unfold node.ty_entry
   simp only [lift, slice_len_ok, bind_tc_ok, gt_iff_lt, ge_iff_le, UScalar.lt_equiv,
     UScalar.le_equiv, Slice.len_val, U32.cast_Usize_val_eq]
   by_cases h1 : tys.length < ty_len.val
   · simp [h1]
-  · by_cases h2 : ty_len.val ≤ idx.val
-    · simp [h1, h2]
-    · have hlt : idx.val < tys.val.length := by simp only [Slice.length] at h1; omega
-      simp [h1, h2, show ¬ (tys.length ≤ idx.val) by omega, slice_index_eq tys (U32.cast_Usize_val_eq idx) hlt]
+  by_cases h2 : ty_len.val ≤ idx.val
+  · simp [h1, h2]
+  have hlt := (Nat.lt_of_not_ge h2).trans_le (Nat.le_of_not_lt h1)
+  simp [h1, h2, Nat.not_le.mpr hlt, slice_index_eq tys (U32.cast_Usize_val_eq idx) hlt]
 
 theorem Internal.ty_tmrs_eq (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
     (ty_len : Std.Usize) (x y : Std.U32) :
@@ -142,8 +146,12 @@ theorem Internal.ty_tmrs_eq (tys : Slice types.TyEntry) (tmrs : Slice (Array Std
         ok (core.result.Result.Err node.NodeError.InvalidType)
       else
         ok (core.result.Result.Ok
-          (tmrs.val[x.val]'(by simp only [Slice.length] at hlen; omega),
-           tmrs.val[y.val]'(by simp only [Slice.length] at hlen; omega))) := by
+          (tmrs.val[x.val]'(by
+            simp only [Slice.length] at hlen
+            omega),
+           tmrs.val[y.val]'(by
+             simp only [Slice.length] at hlen
+             omega))) := by
   unfold node.ty_tmrs
   simp only [lift, slice_len_ok, bind_tc_ok, gt_iff_lt, ge_iff_le, UScalar.lt_equiv,
     UScalar.le_equiv, Slice.len_val, U32.cast_Usize_val_eq]
@@ -155,8 +163,8 @@ theorem Internal.ty_tmrs_eq (tys : Slice types.TyEntry) (tmrs : Slice (Array Std
   · simp [h1, h2, hx]
   by_cases hy : ty_len.val ≤ y.val
   · simp [h1, h2, hx, hy]
-  have hx_lt : x.val < tmrs.val.length := by simp only [Slice.length] at h2; omega
-  have hy_lt : y.val < tmrs.val.length := by simp only [Slice.length] at h2; omega
+  have hx_lt : x.val < tmrs.val.length := (Nat.lt_of_not_ge hx).trans_le (Nat.le_of_not_lt h2)
+  have hy_lt : y.val < tmrs.val.length := (Nat.lt_of_not_ge hy).trans_le (Nat.le_of_not_lt h2)
   simp [h1, h2, hx, hy, show ¬ (tmrs.length ≤ x.val) by omega, show ¬ (tmrs.length ≤ y.val) by omega,
     slice_index_eq tmrs (U32.cast_Usize_val_eq x) hx_lt, slice_index_eq tmrs (U32.cast_Usize_val_eq y) hy_lt]
 
@@ -165,25 +173,29 @@ theorem Internal.ty_tmrs_ok {tys : Slice types.TyEntry} {tmrs : Slice (Array Std
     (hwf : WfTyArena tys tmrs ty_len.val tyDenote) {x y : Std.U32} (hx : x.val < ty_len.val) (hy : y.val < ty_len.val) :
     node.ty_tmrs tys tmrs ty_len x y =
       ok (core.result.Result.Ok
-        (tmrs.val[x.val]'(Nat.lt_of_lt_of_le hx hwf.len_le_tmrs),
-         tmrs.val[y.val]'(Nat.lt_of_lt_of_le hy hwf.len_le_tmrs))) := by
+        (tmrs.val[x.val]'(hx.trans_le hwf.len_le_tmrs),
+         tmrs.val[y.val]'(hy.trans_le hwf.len_le_tmrs))) := by
   rw [ty_tmrs_eq, dif_neg (not_or.mpr ⟨Nat.not_lt.mpr hwf.len_le_tys, Nat.not_lt.mpr hwf.len_le_tmrs⟩),
     dif_neg (by omega)]
 
 theorem Internal.ty_tmrs_total (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
     (ty_len : Std.Usize) (x y : Std.U32) :
     ∃ res, node.ty_tmrs tys tmrs ty_len x y = ok res := by
-  rw [ty_tmrs_eq]; repeat (first | exact ⟨_, rfl⟩ | split)
+  rw [ty_tmrs_eq]
+  repeat (first | exact ⟨_, rfl⟩ | split)
 
 theorem Internal.tmrs_abcd_total (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
     (ty_len : Std.Usize) (a b c d p : Std.U32) :
     ∃ res, node.tmrs_abcd tys tmrs ty_len a b c d p = ok res := by
   unfold node.tmrs_abcd
-  obtain ⟨r, hr⟩ := ty_tmrs_total tys tmrs ty_len a b; rw [hr, bind_tc_ok]
+  obtain ⟨r, hr⟩ := ty_tmrs_total tys tmrs ty_len a b
+  rw [hr, bind_tc_ok]
   cases r with | Err _ => exact ⟨_, rfl⟩ | Ok _ =>
-    obtain ⟨r1, hr1⟩ := ty_tmrs_total tys tmrs ty_len c d; simp only [hr1, bind_tc_ok]
+    obtain ⟨r1, hr1⟩ := ty_tmrs_total tys tmrs ty_len c d
+    simp only [hr1, bind_tc_ok]
     cases r1 with | Err _ => exact ⟨_, rfl⟩ | Ok _ =>
-      obtain ⟨r2, hr2⟩ := ty_tmrs_total tys tmrs ty_len p p; simp only [hr2, bind_tc_ok]
+      obtain ⟨r2, hr2⟩ := ty_tmrs_total tys tmrs ty_len p p
+      simp only [hr2, bind_tc_ok]
       cases r2 <;> exact ⟨_, rfl⟩
 
 theorem Internal.tmrs_abcd_ok {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
@@ -193,20 +205,25 @@ theorem Internal.tmrs_abcd_ok {tys : Slice types.TyEntry} {tmrs : Slice (Array S
     (hd : d.val < ty_len.val) (hp : p.val < ty_len.val) :
     node.tmrs_abcd tys tmrs ty_len a b c d p =
       ok (core.result.Result.Ok
-        (tmrs.val[a.val]'(Nat.lt_of_lt_of_le ha hwf.len_le_tmrs),
-         tmrs.val[b.val]'(Nat.lt_of_lt_of_le hb hwf.len_le_tmrs),
-         tmrs.val[c.val]'(Nat.lt_of_lt_of_le hc hwf.len_le_tmrs),
-         tmrs.val[d.val]'(Nat.lt_of_lt_of_le hd hwf.len_le_tmrs),
-         tmrs.val[p.val]'(Nat.lt_of_lt_of_le hp hwf.len_le_tmrs))) := by
-  unfold node.tmrs_abcd; simp [ty_tmrs_ok hwf ha hb, ty_tmrs_ok hwf hc hd, ty_tmrs_ok hwf hp hp]
+        (tmrs.val[a.val]'(ha.trans_le hwf.len_le_tmrs),
+         tmrs.val[b.val]'(hb.trans_le hwf.len_le_tmrs),
+         tmrs.val[c.val]'(hc.trans_le hwf.len_le_tmrs),
+         tmrs.val[d.val]'(hd.trans_le hwf.len_le_tmrs),
+         tmrs.val[p.val]'(hp.trans_le hwf.len_le_tmrs))) := by
+  unfold node.tmrs_abcd
+  simp [ty_tmrs_ok hwf ha hb, ty_tmrs_ok hwf hc hd, ty_tmrs_ok hwf hp hp]
 
 theorem ty_split_total (tys : Slice types.TyEntry) (ty_len : Std.Usize)
     (idx tag : Std.U32) (err : node.NodeError) :
     ∃ res, node.ty_split tys ty_len idx tag err = ok res := by
-  unfold node.ty_split; rw [ty_entry_eq]
-  split; · exact ⟨_, rfl⟩
-  split; · exact ⟨_, rfl⟩
-  simp only [bind_tc_ok]; split <;> exact ⟨_, rfl⟩
+  unfold node.ty_split
+  rw [ty_entry_eq]
+  split
+  · exact ⟨_, rfl⟩
+  split
+  · exact ⟨_, rfl⟩
+  simp only [bind_tc_ok]
+  split <;> exact ⟨_, rfl⟩
 
 theorem ty_split_wf {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
     {ty_len : Std.Usize} {tyDenote : Fin ty_len.val → Simplicity.Ty}
@@ -215,11 +232,14 @@ theorem ty_split_wf {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#u
       match res with
       | core.result.Result.Ok (l, r) => IsTyTag tys ty_len.val hwf.len_le_tys idx tag l r
       | core.result.Result.Err _ => ∀ l r, ¬ IsTyTag tys ty_len.val hwf.len_le_tys idx tag l r := by
-  unfold node.ty_split; rw [ty_entry_eq, dif_neg (Nat.not_lt_of_ge hwf.len_le_tys)]
+  unfold node.ty_split
+  rw [ty_entry_eq, dif_neg (Nat.not_lt_of_ge hwf.len_le_tys)]
   by_cases hidx : idx.val ≥ ty_len.val
-  · rw [dif_pos hidx, bind_tc_ok]; exact ⟨_, rfl, fun _ _ ⟨h, _⟩ => by omega⟩
-  · rw [dif_neg hidx, bind_tc_ok]; have hlt : idx.val < ty_len.val := by omega
-    by_cases ht : (tys.val[idx.val]'(Nat.lt_of_lt_of_le hlt hwf.len_le_tys)).tag = tag
+  · rw [dif_pos hidx, bind_tc_ok]
+    exact ⟨_, rfl, fun _ _ ⟨h, _⟩ => by omega⟩
+  · rw [dif_neg hidx, bind_tc_ok]
+    have hlt : idx.val < ty_len.val := by omega
+    by_cases ht : (tys.val[idx.val]'(hlt.trans_le hwf.len_le_tys)).tag = tag
     · exact ⟨core.result.Result.Ok (_, _), by simp [ht], ⟨hlt, ht, rfl, rfl⟩⟩
     · exact ⟨core.result.Result.Err err, by simp [ht], fun _ _ ⟨_, ht', _, _⟩ => ht ht'⟩
 
@@ -227,9 +247,12 @@ theorem Internal.ty_expect_prod_total (tys : Slice types.TyEntry) (ty_len : Std.
     ∃ res, node.ty_expect_prod tys ty_len idx left right = ok res := by
   unfold node.ty_expect_prod
   obtain ⟨r, hr⟩ := ty_split_total tys ty_len idx types.TY_PROD node.NodeError.TypeMismatch
-  rw [hr, bind_tc_ok]; cases r with
+  rw [hr, bind_tc_ok]
+  cases r with
   | Err _ => exact ⟨_, rfl⟩
-  | Ok p => simp only [uncurry]; split <;> first | exact ⟨_, rfl⟩ | split <;> exact ⟨_, rfl⟩
+  | Ok p =>
+    simp only [uncurry]
+    split <;> first | exact ⟨_, rfl⟩ | split <;> exact ⟨_, rfl⟩
 
 theorem Internal.ty_expect_prod_wf {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
     {ty_len : Std.Usize} {tyDenote : Fin ty_len.val → Simplicity.Ty}
@@ -239,27 +262,30 @@ theorem Internal.ty_expect_prod_wf {tys : Slice types.TyEntry} {tmrs : Slice (Ar
       | core.result.Result.Ok () => IsTyTag tys ty_len.val hwf.len_le_tys idx types.TY_PROD left right
       | core.result.Result.Err _ => ¬ IsTyTag tys ty_len.val hwf.len_le_tys idx types.TY_PROD left right := by
   unfold node.ty_expect_prod
-  obtain ⟨r, hr, hs⟩ := ty_split_wf hwf idx types.TY_PROD node.NodeError.TypeMismatch; rw [hr, bind_tc_ok]
+  obtain ⟨r, hr, hs⟩ := ty_split_wf hwf idx types.TY_PROD node.NodeError.TypeMismatch
+  rw [hr, bind_tc_ok]
   cases r with
   | Err _ => exact ⟨_, rfl, hs left right⟩
   | Ok p =>
     dsimp only [uncurry]
     by_cases hl : p.1 = left
     · by_cases hr' : p.2 = right
-      · exact ⟨core.result.Result.Ok (), by simp [hl, hr'], by rw [← hl, ← hr']; exact hs⟩
+      · exact ⟨core.result.Result.Ok (), by simp [hl, hr'], by simpa only [← hl, ← hr'] using hs⟩
       · exact ⟨core.result.Result.Err node.NodeError.TypeMismatch, by simp [hl, hr'], fun h => hr' (hs.unique h).2⟩
     · exact ⟨core.result.Result.Err node.NodeError.TypeMismatch, by simp [hl], fun h => hl (hs.unique h).1⟩
 
 theorem Internal.ty_case_split_total (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
     ∃ res, node.ty_case_split tys ty_len idx = ok res := by
   unfold node.ty_case_split
-  obtain ⟨r, hr⟩ := ty_split_total tys ty_len idx types.TY_PROD node.NodeError.InvalidType; rw [hr, bind_tc_ok]
+  obtain ⟨r, hr⟩ := ty_split_total tys ty_len idx types.TY_PROD node.NodeError.InvalidType
+  rw [hr, bind_tc_ok]
   cases r with
   | Err _ => exact ⟨_, rfl⟩
   | Ok p =>
     dsimp only [uncurry]
     obtain ⟨r1, hr1⟩ := ty_split_total tys ty_len p.1 types.TY_SUM node.NodeError.InvalidType
-    rw [hr1, bind_tc_ok]; cases r1 <;> exact ⟨_, rfl⟩
+    rw [hr1, bind_tc_ok]
+    cases r1 <;> exact ⟨_, rfl⟩
 
 theorem Internal.ty_case_split_wf {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32#usize)}
     {ty_len : Std.Usize} {tyDenote : Fin ty_len.val → Simplicity.Ty}
@@ -269,7 +295,8 @@ theorem Internal.ty_case_split_wf {tys : Slice types.TyEntry} {tmrs : Slice (Arr
       | core.result.Result.Ok (a, b, c) => IsCaseSrc tys ty_len.val hwf.len_le_tys idx a b c
       | core.result.Result.Err _ => ∀ a b c, ¬ IsCaseSrc tys ty_len.val hwf.len_le_tys idx a b c := by
   unfold node.ty_case_split
-  obtain ⟨r, hr, hs⟩ := ty_split_wf hwf idx types.TY_PROD node.NodeError.InvalidType; rw [hr, bind_tc_ok]
+  obtain ⟨r, hr, hs⟩ := ty_split_wf hwf idx types.TY_PROD node.NodeError.InvalidType
+  rw [hr, bind_tc_ok]
   cases r with
   | Err _ => exact ⟨_, rfl, fun _ _ _ ⟨ab, hp, _⟩ => hs ab _ hp⟩
   | Ok lr =>
@@ -277,7 +304,10 @@ theorem Internal.ty_case_split_wf {tys : Slice types.TyEntry} {tmrs : Slice (Arr
     obtain ⟨r1, hr1, hs1⟩ := ty_split_wf hwf lr.1 types.TY_SUM node.NodeError.InvalidType
     rw [hr1, bind_tc_ok]
     cases r1 with
-    | Err _ => exact ⟨_, rfl, fun a b _ ⟨_, hp', hs'⟩ => by obtain ⟨rfl, _⟩ := hs.unique hp'; exact hs1 a b hs'⟩
+    | Err _ =>
+      exact ⟨_, rfl, fun a b _ ⟨_, hp', hs'⟩ => by
+        obtain ⟨rfl, _⟩ := hs.unique hp'
+        exact hs1 a b hs'⟩
     | Ok _ => exact ⟨_, rfl, ⟨lr.1, hs, hs1⟩⟩
 
 theorem ty_is_unit_total (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
@@ -291,28 +321,34 @@ theorem ty_is_unit_wf {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.U8 32
     (hwf : WfTyArena tys tmrs ty_len.val tyDenote) (idx : Std.U32) :
     ∃ b, node.ty_is_unit tys ty_len idx = ok b ∧
       (b = true ↔ ∃ (h : idx.val < ty_len.val), tyDenote ⟨idx.val, h⟩ = .unit) := by
-  unfold node.ty_is_unit; rw [ty_entry_eq, dif_neg (Nat.not_lt_of_ge hwf.len_le_tys)]
+  unfold node.ty_is_unit
+  rw [ty_entry_eq, dif_neg (Nat.not_lt_of_ge hwf.len_le_tys)]
   by_cases hidx : idx.val ≥ ty_len.val
   · rw [dif_pos hidx, bind_tc_ok]
-    exact ⟨false, rfl, by simp; omega⟩
-  · rw [dif_neg hidx, bind_tc_ok]; have hlt : idx.val < ty_len.val := by omega
-    refine ⟨_, rfl, ?_⟩; simp only [decide_eq_true_eq]
+    exact ⟨false, rfl, by simp [Nat.not_lt.mpr hidx]⟩
+  · rw [dif_neg hidx, bind_tc_ok]
+    have hlt : idx.val < ty_len.val := by omega
+    refine ⟨_, rfl, ?_⟩
+    simp only [decide_eq_true_eq]
     exact ⟨fun ht => ⟨hlt, wfTy_unit_of_tag hwf ⟨idx.val, hlt⟩ ht⟩, fun ⟨_, hu⟩ => wfTy_tag_of_unit hwf ⟨idx.val, hlt⟩ hu⟩
 
-/-! ### Structural `ty_is_word` total-correctness refinement -/
+/-! ### Recognizing word types -/
 
 theorem ty_is_word_total (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx n : Std.U32) :
     ∃ b, node.ty_is_word tys ty_len idx n = ok b := by
   obtain ⟨b, hb, _⟩ := WP.spec_imp_exists (by
     unfold node.ty_is_word node.ty_is_word_loop
     apply loop.spec_decr_nat (measure := fun (_, i) => n.val - i.val) (inv := fun (_, i) => i.val ≤ n.val)
-    · rintro ⟨curK, iK⟩ hi; unfold node.ty_is_word_loop.body
+    · rintro ⟨curK, iK⟩ hi
+      unfold node.ty_is_word_loop.body
       by_cases hlt : iK < n
-      · have : iK.val < n.val := hlt; simp only [hlt, ↓reduceIte, ty_entry_eq]
+      · have : iK.val < n.val := hlt
+        simp only [hlt, ↓reduceIte, ty_entry_eq]
         split_ifs <;> simp only [bind_tc_ok] <;> try simp [WP.spec_ok]
         split_ifs <;> try simp [WP.spec_ok]
         obtain ⟨i1, hi1, hi1v⟩ := u32_succ_of_lt hlt
-        simp only [hi1, bind_tc_ok, WP.spec_ok]; exact ⟨by omega, by omega⟩
+        simp only [hi1, bind_tc_ok, WP.spec_ok]
+        exact ⟨by omega, by omega⟩
       · simp only [hlt, ↓reduceIte]
         obtain ⟨r, hr⟩ := ty_split_total tys ty_len curK types.TY_SUM node.NodeError.InvalidType
         rw [hr, bind_tc_ok]
@@ -323,7 +359,8 @@ theorem ty_is_word_total (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx n
           obtain ⟨b, hb⟩ := ty_is_unit_total tys ty_len p.1
           cases b
           · simp [hb]
-          · obtain ⟨b1, hb1⟩ := ty_is_unit_total tys ty_len p.2; simp [hb, hb1]
+          · obtain ⟨b1, hb1⟩ := ty_is_unit_total tys ty_len p.2
+            simp [hb, hb1]
     · exact Nat.zero_le _ : node.ty_is_word tys ty_len idx n ⦃ fun _ => True ⦄)
   exact ⟨b, hb⟩
 
@@ -338,14 +375,19 @@ theorem ty_is_word_refines {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.
     apply loop.spec_decr_nat (measure := fun (_, i) => n.val - i.val)
       (inv := fun (curK, iK) => iK.val ≤ n.val ∧
         (TyIsWord tys ty_len.val hwf.len_le_tys idx n.val ↔ TyIsWord tys ty_len.val hwf.len_le_tys curK (n.val - iK.val)))
-    · rintro ⟨curK, iK⟩ ⟨hi, hinv⟩; unfold node.ty_is_word_loop.body
+    · rintro ⟨curK, iK⟩ ⟨hi, hinv⟩
+      unfold node.ty_is_word_loop.body
       by_cases hlt : iK < n
-      · have hi_lt : iK.val < n.val := hlt; have hs : n.val - iK.val = (n.val - iK.val - 1) + 1 := by omega
+      · have hi_lt : iK.val < n.val := hlt
+        have hs : n.val - iK.val = (n.val - iK.val - 1) + 1 := by omega
         simp only [hlt, ↓reduceIte, ty_entry_eq, dif_neg (Nat.not_lt_of_ge hwf.len_le_tys)]
         by_cases hc : curK.val ≥ ty_len.val
         · rw [dif_pos hc, bind_tc_ok, WP.spec_ok]
-          exact ⟨by simp, fun hw => by obtain ⟨h, _⟩ := hs ▸ hinv.mp hw; omega⟩
-        · rw [dif_neg hc, bind_tc_ok]; have hlt' : curK.val < ty_len.val := by omega
+          exact ⟨by simp, fun hw => by
+            obtain ⟨h, _⟩ := hs ▸ hinv.mp hw
+            omega⟩
+        · rw [dif_neg hc, bind_tc_ok]
+          have hlt' : curK.val < ty_len.val := by omega
           set e := tys.val[curK.val]'(Nat.lt_of_lt_of_le hlt' hwf.len_le_tys)
           by_cases htag : e.tag = types.TY_PROD
           · by_cases hlr : e.left = e.right
@@ -354,25 +396,36 @@ theorem ty_is_word_refines {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.
                 hi1, bind_tc_ok, WP.spec_ok]
               refine ⟨⟨by omega, hinv.trans ?_⟩, by omega⟩
               rw [hs, show n.val - i1.val = n.val - iK.val - 1 by omega]
-              exact ⟨fun ⟨_, _, _, h⟩ => by rw [← hlr]; exact h,
-                fun h => ⟨hlt', htag, hlr, by rw [hlr]; exact h⟩⟩
+              exact ⟨fun ⟨_, _, _, h⟩ => by simpa only [← hlr] using h,
+                fun h => ⟨hlt', htag, hlr, by
+                  rw [hlr]
+                  exact h⟩⟩
             · simp only [htag, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte,
                 bne_iff_ne, ne_eq, hlr, not_false_eq_true, WP.spec_ok]
-              exact ⟨by simp, fun hw => by obtain ⟨_, _, h', _⟩ := hs ▸ hinv.mp hw; exact (hlr h').elim⟩
+              exact ⟨by simp, fun hw => by
+                obtain ⟨_, _, h', _⟩ := hs ▸ hinv.mp hw
+                exact (hlr h').elim⟩
           · simp only [bne_iff_ne, ne_eq, htag, not_false_eq_true, ↓reduceIte, WP.spec_ok]
-            exact ⟨by simp, fun hw => by obtain ⟨_, h', _⟩ := hs ▸ hinv.mp hw; exact (htag h').elim⟩
-      · have hz : n.val - iK.val = 0 := by simp at hlt; omega
+            exact ⟨by simp, fun hw => by
+              obtain ⟨_, h', _⟩ := hs ▸ hinv.mp hw
+              exact (htag h').elim⟩
+      · have hz : n.val - iK.val = 0 := by
+          simp at hlt
+          omega
         simp only [hlt, ↓reduceIte]
         obtain ⟨r, hr, hrs⟩ := ty_split_wf hwf curK types.TY_SUM node.NodeError.InvalidType
         rw [hr, bind_tc_ok]
         cases r with
         | Err _ =>
           rw [WP.spec_ok]
-          exact ⟨by simp, fun hw => by obtain ⟨h, ht, _⟩ := hz ▸ hinv.mp hw; exact (hrs _ _ ⟨h, ht, rfl, rfl⟩).elim⟩
+          exact ⟨by simp, fun hw => by
+            obtain ⟨h, ht, _⟩ := hz ▸ hinv.mp hw
+            exact (hrs _ _ ⟨h, ht, rfl, rfl⟩).elim⟩
         | Ok p =>
           rcases hrs with ⟨hcur, htag, hle, hre⟩
           obtain ⟨bl, hbl, hbl_i⟩ := ty_is_unit_wf hwf p.1
-          dsimp only [uncurry]; rw [hbl, bind_tc_ok]
+          dsimp only [uncurry]
+          rw [hbl, bind_tc_ok]
           cases bl with
           | false =>
             simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
@@ -382,9 +435,12 @@ theorem ty_is_word_refines {tys : Slice types.TyEntry} {tmrs : Slice (Array Std.
           | true =>
             obtain ⟨br, hbr, hbr_i⟩ := ty_is_unit_wf hwf p.2
             simp only [↓reduceIte, hbr, bind_tc_ok, WP.spec_ok]
-            refine Iff.trans ?_ hinv.symm; rw [hz]
-            obtain ⟨hl, hlu⟩ := hbl_i.mp rfl; have hlut := wfTy_tag_of_unit hwf ⟨p.1.val, hl⟩ hlu
-            exact ⟨fun hbrt => let ⟨hr', hru⟩ := hbr_i.mp hbrt; ⟨hcur, htag, hle.symm ▸ hl, hre.symm ▸ hr',
+            refine Iff.trans ?_ hinv.symm
+            rw [hz]
+            obtain ⟨hl, hlu⟩ := hbl_i.mp rfl
+            have hlut := wfTy_tag_of_unit hwf ⟨p.1.val, hl⟩ hlu
+            exact ⟨fun hbrt => let ⟨hr', hru⟩ := hbr_i.mp hbrt
+            ⟨hcur, htag, hle.symm ▸ hl, hre.symm ▸ hr',
               by simpa only [hle] using hlut, by simpa only [hre] using wfTy_tag_of_unit hwf ⟨p.2.val, hr'⟩ hru⟩,
               fun ⟨_, _, _, hr', _, hrut⟩ => hbr_i.mpr ⟨hre ▸ hr', by simpa only [hre] using wfTy_unit_of_tag hwf ⟨_, hr'⟩ hrut⟩⟩
     · exact ⟨Nat.zero_le _, by simp⟩
@@ -402,8 +458,12 @@ theorem Internal.child_eq (nodes : Slice node.Node) (roots : Slice node.NodeRoot
         ok (core.result.Result.Err node.NodeError.InvalidChild)
       else
         ok (core.result.Result.Ok
-          (nodes.val[idx.val]'(by simp only [Slice.length] at hlen; omega),
-           roots.val[idx.val]'(by simp only [Slice.length] at hlen; omega))) := by
+          (nodes.val[idx.val]'(by
+            simp only [Slice.length] at hlen
+            omega),
+           roots.val[idx.val]'(by
+             simp only [Slice.length] at hlen
+             omega))) := by
   unfold node.child
   simp only [lift, slice_len_ok, bind_tc_ok, gt_iff_lt, ge_iff_le, UScalar.lt_equiv,
     UScalar.le_equiv, Slice.len_val, U32.cast_Usize_val_eq]
@@ -413,14 +473,15 @@ theorem Internal.child_eq (nodes : Slice node.Node) (roots : Slice node.NodeRoot
   · simp [h1, h2]
   by_cases hi : node_len.val ≤ idx.val
   · simp [h1, h2, hi]
-  have hn : idx.val < nodes.val.length := by simp only [Slice.length] at h1; omega
-  have hr : idx.val < roots.val.length := by simp only [Slice.length] at h2; omega
+  have hn : idx.val < nodes.val.length := (Nat.lt_of_not_ge hi).trans_le (Nat.le_of_not_lt h1)
+  have hr : idx.val < roots.val.length := (Nat.lt_of_not_ge hi).trans_le (Nat.le_of_not_lt h2)
   simp [h1, h2, hi, show ¬ (nodes.length ≤ idx.val) by omega, show ¬ (roots.length ≤ idx.val) by omega,
     slice_index_eq nodes (U32.cast_Usize_val_eq idx) hn, slice_index_eq roots (U32.cast_Usize_val_eq idx) hr]
 
 theorem Internal.child_total (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
     (node_len : Std.Usize) (idx : Std.U32) : ∃ res, node.child nodes roots node_len idx = ok res := by
-  rw [child_eq]; repeat (first | exact ⟨_, rfl⟩ | split)
+  rw [child_eq]
+  repeat (first | exact ⟨_, rfl⟩ | split)
 
 theorem Internal.mk_node_eq (op left right src_ty tgt_ty aux0 : Std.U32) :
     node.mk_node op left right src_ty tgt_ty aux0 =
@@ -430,7 +491,8 @@ theorem Internal.mk_roots_spec (cmr imr amr a b : Array Std.U8 32#usize) :
     ∃ r, node.mk_roots cmr imr amr a b = ok r ∧
       r.cmr = cmr ∧ r.imr = imr ∧ r.amr = amr ∧
       toBytesList r.ihr = (Simplicity.Merkle.ihrFinalize (bytesToHash256 imr) (bytesToHash256 a) (bytesToHash256 b)).toBytes := by
-  unfold node.mk_roots; obtain ⟨ihr, hihr, hb⟩ := ihr_finalize_refines imr a b
+  unfold node.mk_roots
+  obtain ⟨ihr, hihr, hb⟩ := ihr_finalize_refines imr a b
   exact ⟨{ cmr, imr, ihr, amr }, by simp [hihr], rfl, rfl, rfl, hb⟩
 
 theorem Internal.mk_roots_for_term
@@ -472,28 +534,24 @@ theorem Internal.store_node_spec (nodes : Slice node.Node) (roots : Slice node.N
     rw [U32.cast_Usize_val_eq, u32_max_val, u32_max_eq]
   simp only [slice_len_ok, bind_tc_ok, lift, ge_iff_le, gt_iff_lt, UScalar.le_equiv,
     UScalar.lt_equiv, Slice.len_val, hmc]
-  by_cases h1 : nodes.length ≤ node_len.val
-  · exact ⟨core.result.Result.Err node.NodeError.CapacityExceeded, nodes, roots, node_len,
-      by simp [h1], by rw [if_neg (by omega)]; exact ⟨rfl, rfl, rfl, rfl⟩⟩
-  by_cases h2 : roots.length ≤ node_len.val
-  · exact ⟨core.result.Result.Err node.NodeError.CapacityExceeded, nodes, roots, node_len,
-      by simp [h1, h2], by rw [if_neg (by omega)]; exact ⟨rfl, rfl, rfl, rfl⟩⟩
-  by_cases h3 : U32.max < node_len.val
-  · exact ⟨core.result.Result.Err node.NodeError.CapacityExceeded, nodes, roots, node_len,
-      by simp [h1, h2, h3], by rw [if_neg (by omega)]; exact ⟨rfl, rfl, rfl, rfl⟩⟩
-  have hlt1 : node_len.val < nodes.length := by omega
-  have hlt2 : node_len.val < roots.length := by omega
-  have hle3 : node_len.val ≤ U32.max := by omega
-  obtain ⟨len1, hlen1, hlen1v⟩ := usize_succ_of_index nodes node_len hlt1
-  have hidx_val : (UScalar.cast .U32 node_len).val = node_len.val :=
-    UScalar.cast_val_mod_pow_of_inBounds_eq .U32 node_len (by
-      rw [u32_max_eq] at hle3
-      exact show node_len.val < 2 ^ 32 by omega)
-  exact ⟨core.result.Result.Ok (UScalar.cast .U32 node_len), nodes.set node_len nd, roots.set node_len r, len1,
-    by simp [h1, h2, h3, slice_update_ok nodes node_len nd hlt1, slice_update_ok roots node_len r hlt2, hlen1],
-    by rw [if_pos ⟨hlt1, hlt2, hle3⟩]; exact ⟨_, rfl, hidx_val, rfl, rfl, hlen1v⟩⟩
+  by_cases room : node_len.val < nodes.length ∧ node_len.val < roots.length ∧ node_len.val ≤ U32.max
+  case neg =>
+    refine ⟨.Err .CapacityExceeded, nodes, roots, node_len, ?_, by simp [room]⟩
+    split_ifs <;> first | rfl | omega
+  have ⟨hn, hr, hu⟩ := room
+  obtain ⟨len, next, size⟩ := usize_succ_of_index nodes node_len hn
+  have idx : (UScalar.cast .U32 node_len).val = node_len.val := by
+    apply UScalar.cast_val_mod_pow_of_inBounds_eq
+    rw [u32_max_eq] at hu
+    exact show node_len.val < 2^32 by omega
+  rw [if_neg (Nat.not_le.mpr hn), if_neg (Nat.not_le.mpr hr), if_neg (Nat.not_lt.mpr hu),
+    slice_update_ok nodes node_len nd hn, bind_tc_ok, slice_update_ok roots node_len r hr, bind_tc_ok,
+    next, bind_tc_ok]
+  refine ⟨_, _, _, _, rfl, ?_⟩
+  rw [if_pos room]
+  exact ⟨_, rfl, idx, rfl, rfl, size⟩
 
-/-! ### Well-formed DAG Node Arena invariant (`WfNodeArena`) -/
+/-! ### Well-formed node arenas -/
 
 def castTerm {J : Simplicity.Ty → Simplicity.Ty → Type}
     {A A' B B' : Simplicity.Ty} (hA : A = A') (hB : B = B') (t : Simplicity.Term J A B) :
@@ -505,15 +563,29 @@ variable {J : Simplicity.Ty → Simplicity.Ty → Type}
     (hA : A = A') (hB : B = B') (t : Simplicity.Term J A B)
 
 @[simp] theorem castTerm_heq :
-    HEq (castTerm hA hB t) t := by subst hA hB; rfl
+    HEq (castTerm hA hB t) t := by
+  subst hA hB
+  rfl
+
 @[simp] theorem cmr_castTerm :
-    Simplicity.Merkle.cmr jr (castTerm hA hB t) = Simplicity.Merkle.cmr jr t := by subst hA hB; rfl
+    Simplicity.Merkle.cmr jr (castTerm hA hB t) = Simplicity.Merkle.cmr jr t := by
+  subst hA hB
+  rfl
+
 @[simp] theorem imr_castTerm :
-    Simplicity.Merkle.imr jr (castTerm hA hB t) = Simplicity.Merkle.imr jr t := by subst hA hB; rfl
+    Simplicity.Merkle.imr jr (castTerm hA hB t) = Simplicity.Merkle.imr jr t := by
+  subst hA hB
+  rfl
+
 @[simp] theorem ihr_castTerm :
-    Simplicity.Merkle.ihr jr (castTerm hA hB t) = Simplicity.Merkle.ihr jr t := by subst hA hB; rfl
+    Simplicity.Merkle.ihr jr (castTerm hA hB t) = Simplicity.Merkle.ihr jr t := by
+  subst hA hB
+  rfl
+
 @[simp] theorem amr_castTerm :
-    Simplicity.Merkle.amr jr (castTerm hA hB t) = Simplicity.Merkle.amr jr t := by subst hA hB; rfl
+    Simplicity.Merkle.amr jr (castTerm hA hB t) = Simplicity.Merkle.amr jr t := by
+  subst hA hB
+  rfl
 
 end CastTerm
 
@@ -523,8 +595,8 @@ structure PrefixEq
   nodes_len : nodes'.length = nodes.length
   roots_len : roots'.length = roots.length
   eq_at : ∀ (j : Nat), j < len → ∀ (hn : j < nodes.length) (hr : j < roots.length),
-    nodes'.val[j]'(by simp only [Slice.length] at nodes_len hn ⊢; omega) = nodes.val[j]'hn ∧
-    roots'.val[j]'(by simp only [Slice.length] at roots_len hr ⊢; omega) = roots.val[j]'hr
+    nodes'.val[j]'(hn.trans_eq nodes_len.symm) = nodes.val[j]'hn ∧
+    roots'.val[j]'(hr.trans_eq roots_len.symm) = roots.val[j]'hr
 
 theorem PrefixEq.refl (nodes : Slice node.Node) (roots : Slice node.NodeRoots) (len : Nat) :
     PrefixEq nodes roots nodes roots len where
@@ -535,7 +607,8 @@ theorem PrefixEq.refl (nodes : Slice node.Node) (roots : Slice node.NodeRoots) (
 private theorem PrefixEq.set_at_len (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
     (node_len : Std.Usize) (nd : node.Node) (r : node.NodeRoots) :
     PrefixEq nodes roots (nodes.set node_len nd) (roots.set node_len r) node_len.val where
-  nodes_len := Slice.set_length _ _ _; roots_len := Slice.set_length _ _ _
+  nodes_len := Slice.set_length _ _ _
+  roots_len := Slice.set_length _ _ _
   eq_at j hj _ _ := ⟨by simp [Slice.set_val_eq, show node_len.val ≠ j by omega],
                      by simp [Slice.set_val_eq, show node_len.val ≠ j by omega]⟩
 
@@ -672,7 +745,8 @@ private theorem NodeOpWf.congr {J : Simplicity.Ty → Simplicity.Ty → Type}
 private theorem childIdx_heq {tyLen i₁ i₂ : Nat} (hi : i₁ = i₂)
     (f₁ : (k : Nat) → k < i₁ → Fin tyLen) (f₂ : (k : Nat) → k < i₂ → Fin tyLen)
     (hf : ∀ (k : Nat) (hk₁ : k < i₁) (hk₂ : k < i₂), f₁ k hk₁ = f₂ k hk₂) : HEq f₁ f₂ := by
-  subst hi; exact heq_of_eq (funext fun k => funext fun hk => hf k hk hk)
+  subst hi
+  exact heq_of_eq (funext fun k => funext fun hk => hf k hk hk)
 
 private theorem childTerm_heq {J : Simplicity.Ty → Simplicity.Ty → Type}
     {tyLen i₁ i₂ : Nat} {tyDenote : Fin tyLen → Simplicity.Ty} (hi : i₁ = i₂)
@@ -700,8 +774,8 @@ structure WfNodeArena
   len_le_nodes : nodeLen ≤ nodes.length
   len_le_roots : nodeLen ≤ roots.length
   entry_wf : ∀ (i : Fin nodeLen),
-    let nd := nodes.val[i.val]'(Nat.lt_of_lt_of_le i.isLt len_le_nodes)
-    let rt := roots.val[i.val]'(Nat.lt_of_lt_of_le i.isLt len_le_roots)
+    let nd := nodes.val[i.val]'(i.isLt.trans_le len_le_nodes)
+    let rt := roots.val[i.val]'(i.isLt.trans_le len_le_roots)
     nd.src_ty.val = (srcIdx i).val ∧ nd.tgt_ty.val = (tgtIdx i).val ∧
     nd.aux1 = 0#u32 ∧ nd.aux2 = 0#u32 ∧
     NodeOpWf jetId tyDenote i.val
@@ -741,25 +815,27 @@ theorem WfNodeArena.of_prefix_eq
     (hpref : PrefixEq nodes roots nodes' roots' nodeLen) :
     WfNodeArena jr jetId tys tmrs tyLen tyDenote nodes' roots' nodeLen srcIdx tgtIdx denote where
   wf_ty := hwf.wf_ty
-  len_le_nodes := by rw [hpref.nodes_len]; exact hwf.len_le_nodes
-  len_le_roots := by rw [hpref.roots_len]; exact hwf.len_le_roots
+  len_le_nodes := by simpa only [hpref.nodes_len] using hwf.len_le_nodes
+  len_le_roots := by simpa only [hpref.roots_len] using hwf.len_le_roots
   entry_wf i := by
-    have ⟨hn, hr⟩ := hpref.eq_at i.val i.isLt (Nat.lt_of_lt_of_le i.isLt hwf.len_le_nodes) (Nat.lt_of_lt_of_le i.isLt hwf.len_le_roots)
+    have ⟨hn, hr⟩ := hpref.eq_at i.val i.isLt (i.isLt.trans_le hwf.len_le_nodes) (i.isLt.trans_le hwf.len_le_roots)
     simpa only [hn, hr] using hwf.entry_wf i
 
 theorem WfNodeArena.src_ty_lt
     (hwf : WfNodeArena jr jetId tys tmrs tyLen tyDenote nodes roots nodeLen srcIdx tgtIdx denote) (i : Fin nodeLen) :
-    (nodes.val[i.val]'(Nat.lt_of_lt_of_le i.isLt hwf.len_le_nodes)).src_ty.val < tyLen := by
-  rw [(hwf.entry_wf i).1]; exact (srcIdx i).isLt
+    (nodes.val[i.val]'(i.isLt.trans_le hwf.len_le_nodes)).src_ty.val < tyLen := by
+  rw [(hwf.entry_wf i).1]
+  exact (srcIdx i).isLt
 
 theorem WfNodeArena.tgt_ty_lt
     (hwf : WfNodeArena jr jetId tys tmrs tyLen tyDenote nodes roots nodeLen srcIdx tgtIdx denote) (i : Fin nodeLen) :
-    (nodes.val[i.val]'(Nat.lt_of_lt_of_le i.isLt hwf.len_le_nodes)).tgt_ty.val < tyLen := by
-  rw [(hwf.entry_wf i).2.1]; exact (tgtIdx i).isLt
+    (nodes.val[i.val]'(i.isLt.trans_le hwf.len_le_nodes)).tgt_ty.val < tyLen := by
+  rw [(hwf.entry_wf i).2.1]
+  exact (tgtIdx i).isLt
 
 theorem WfNodeArena.child_roots_hash
     (hwf : WfNodeArena jr jetId tys tmrs tyLen tyDenote nodes roots nodeLen srcIdx tgtIdx denote) (i : Fin nodeLen) :
-    let rt := roots.val[i.val]'(Nat.lt_of_lt_of_le i.isLt hwf.len_le_roots)
+    let rt := roots.val[i.val]'(i.isLt.trans_le hwf.len_le_roots)
     bytesToHash256 rt.cmr = Simplicity.Merkle.cmr jr (denote i) ∧
     bytesToHash256 rt.imr = Simplicity.Merkle.imr jr (denote i) ∧
     bytesToHash256 rt.ihr = Simplicity.Merkle.ihr jr (denote i) ∧
@@ -848,14 +924,19 @@ theorem Internal.store_node_push_refines
             nodes' roots' node_len' := by
   obtain ⟨res, nodes', roots', node_len', hstore, hspec⟩ := store_node_spec nodes roots node_len nd r
   by_cases hcap : HasCapacity nodes roots node_len
-  · rw [if_pos hcap] at hspec; obtain ⟨idx, rfl, hidx, rfl, rfl, hlen'⟩ := hspec
+  · rw [if_pos hcap] at hspec
+    obtain ⟨idx, rfl, hidx, rfl, rfl, hlen'⟩ := hspec
     let srcIdx' : Fin node_len'.val → Fin tyLen := fun i => if h : i.val < node_len.val then srcIdx ⟨i.val, h⟩ else sNew
     let tgtIdx' : Fin node_len'.val → Fin tyLen := fun i => if h : i.val < node_len.val then tgtIdx ⟨i.val, h⟩ else tNew
     let denote' : (i : Fin node_len'.val) → Simplicity.Term J (tyDenote (srcIdx' i)) (tyDenote (tgtIdx' i)) :=
       fun i => if h : i.val < node_len.val then castTerm (by simp [srcIdx', h]) (by simp [tgtIdx', h]) (denote ⟨i.val, h⟩)
                else castTerm (by simp [srcIdx', h]) (by simp [tgtIdx', h]) newTerm
-    have hle_n' : node_len'.val ≤ (nodes.set node_len nd).length := by rw [Slice.set_length, hlen']; exact hcap.1
-    have hle_r' : node_len'.val ≤ (roots.set node_len r).length := by rw [Slice.set_length, hlen']; exact hcap.2.1
+    have hle_n' : node_len'.val ≤ (nodes.set node_len nd).length := by
+      rw [Slice.set_length, hlen']
+      exact hcap.1
+    have hle_r' : node_len'.val ≤ (roots.set node_len r).length := by
+      rw [Slice.set_length, hlen']
+      exact hcap.2.1
     have hwf' : WfNodeArena jr jetId tys tmrs tyLen tyDenote
         (nodes.set node_len nd) (roots.set node_len r) node_len'.val srcIdx' tgtIdx' denote' := by
       refine ⟨hwf.wf_ty, hle_n', hle_r', fun i => ?_⟩
@@ -885,20 +966,25 @@ theorem Internal.store_node_push_refines
         dsimp only
         simp only [Slice.set_val_eq, List.getElem_set_ne (show node_len.val ≠ i.val by omega)]
         refine ⟨?_, ?_, aux1, aux2, op_congr rfl hi.le (by simp [srcIdx', hi]) (by simp [tgtIdx', hi])
-          (by simp only [denote', hi, ↓reduceDIte]; exact (castTerm_heq _ _ _).symm) op, ?_, ?_, ?_, ?_⟩
+          (by
+            simp only [denote', hi, ↓reduceDIte]
+            exact (castTerm_heq _ _ _).symm) op, ?_, ?_, ?_, ?_⟩
         all_goals simp [srcIdx', tgtIdx', denote', hi, src, tgt, cmr, imr, ihr, amr]
       · have hie : i.val = node_len.val := by omega
         dsimp only
         simp only [Slice.set_val_eq, List.getElem_set, hie, ↓reduceIte]
         refine ⟨?_, ?_, hnd_aux1, hnd_aux2, op_congr hie.symm le_rfl (by simp [srcIdx', hi]) (by simp [tgtIdx', hi])
-          (by simp only [denote', hi, ↓reduceDIte]; exact (castTerm_heq _ _ _).symm) hop, ?_, ?_, ?_, ?_⟩
+          (by
+            simp only [denote', hi, ↓reduceDIte]
+            exact (castTerm_heq _ _ _).symm) hop, ?_, ?_, ?_, ?_⟩
         all_goals simp [srcIdx', tgtIdx', denote', hi, hnd_src, hnd_tgt, hcmr, himr, hihr, hamr]
     exact ⟨_, _, _, _, hstore, hcap, hlen', srcIdx', tgtIdx', denote', hidx,
-      ⟨by rw [Slice.set_length]; exact hcap.1, by simp [Slice.set_val_eq]⟩,
+      ⟨by simpa only [Slice.set_length] using hcap.1, by simp [Slice.set_val_eq]⟩,
       PrefixEq.set_at_len nodes roots node_len nd r,
-      fun j hj => ⟨by simp [srcIdx', hj], by simp [tgtIdx', hj], by simp only [denote', hj, ↓reduceDIte]; exact castTerm_heq _ _ _⟩,
-      by simp [srcIdx'], by simp [tgtIdx'], by simp only [denote', Nat.lt_irrefl, ↓reduceDIte]; exact castTerm_heq _ _ _, hwf'⟩
-  · rw [if_neg hcap] at hspec; obtain ⟨rfl, rfl, rfl, rfl⟩ := hspec
+      fun j hj => ⟨by simp [srcIdx', hj], by simp [tgtIdx', hj], by simpa only [denote', hj, ↓reduceDIte] using castTerm_heq _ _ _⟩,
+      by simp [srcIdx'], by simp [tgtIdx'], by simpa only [denote', Nat.lt_irrefl, ↓reduceDIte] using castTerm_heq _ _ _, hwf'⟩
+  · rw [if_neg hcap] at hspec
+    obtain ⟨rfl, rfl, rfl, rfl⟩ := hspec
     exact ⟨_, _, _, _, hstore, rfl, hcap, PushErr.of_hwf hwf⟩
 
 end SimplicityCore.Verification.Node

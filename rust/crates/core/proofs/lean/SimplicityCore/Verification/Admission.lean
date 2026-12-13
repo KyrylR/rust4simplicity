@@ -1,6 +1,7 @@
-/- Totality of the consensus fold, coverage and tracked execution. -/
 import SimplicityCore.Verification.BitMachineSteps
 import SimplicityCore.Verification.JetsTx
+
+/-! Totality of consensus checks and tracked execution, including the profile-specific jet roots. -/
 
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -48,8 +49,7 @@ def profileCMRs : codec.Profile → Commitments
   | .Bitcoin => jets.catalog.bitcoin.BITCOIN_JET_CMRS.to_slice
   | .Elements => jets.catalog.elements.ELEMENTS_JET_CMRS.to_slice
 
-/-- Executable jet identifiers are stored in aux0. The corresponding wire
-record stores the same identifier in its left field. -/
+/-- Each jet node uses `aux0` to select the commitment that must appear in its root record. -/
 def JetRootsMatch (ns : Slice node.Node) (rs : Slice node.NodeRoots) (cs : Commitments) : Prop :=
   rs.length = ns.length ∧ ∀ i (hi : i < ns.length) (hr : i < rs.length),
     ns.val[i].op = node.OP_JET → ∃ hj : ns.val[i].aux0.val < cs.length,
@@ -70,7 +70,8 @@ theorem jet_roots_match_refines (ns : Slice node.Node) (rs : Slice node.NodeRoot
   apply loop.spec_decr_nat (measure := fun n => n.val)
     (inv := fun n => n.val ≤ ns.length ∧ ∀ i hi hr, n.val ≤ i → valid i hi hr)
   · rintro n ⟨le, prev⟩
-    unfold admission.jet_roots_match_loop.body; split
+    unfold admission.jet_roots_match_loop.body
+    split
     · rename_i pos
       change 0 < n.val at pos
       obtain ⟨k, ek, vk, _⟩ := WP.spec_imp_exists (UScalar.sub_bv_spec (x := n) (y := 1#usize) pos)
@@ -86,7 +87,8 @@ theorem jet_roots_match_refines (ns : Slice node.Node) (rs : Slice node.NodeRoot
       case isFalse =>
         rename_i other
         exact (WP.spec_ok _).mpr (advance (fun h => (other h).elim))
-      rename_i jet; split
+      rename_i jet
+      split
       · exact (WP.spec_ok _).mpr ⟨by simp, fun h => (Nat.not_lt_of_le ‹_› (h.2 _ hi hr jet).choose).elim⟩
       have hj := Nat.lt_of_not_ge ‹_›
       simp only [slice_index_usize_ok rs k hr, slice_index_eq cs (U32.cast_Usize_val_eq _) hj, bind_tc_ok]
@@ -97,10 +99,10 @@ theorem jet_roots_match_refines (ns : Slice node.Node) (rs : Slice node.NodeRoot
       · exact (WP.spec_ok _).mpr (advance (fun _ => ⟨hj, same.mp (not_not.mp ‹_›)⟩))
     · change ¬ 0 < n.val at *
       exact (WP.spec_ok _).mpr ⟨fun _ => ⟨size, fun i hi hr => prev i hi hr (by omega)⟩, fun _ => rfl⟩
-  · simp only [Slice.len_val]; exact ⟨le_rfl, fun _ hi _ h => False.elim (Nat.not_le_of_lt hi h)⟩
+  · simp only [Slice.len_val]
+    exact ⟨le_rfl, fun _ hi _ h => False.elim (Nat.not_le_of_lt hi h)⟩
 
-/-- The profile entry point performs the exact generic fold with its fixed
-costs, or rejects a mismatched live prefix without modifying scratch. -/
+/-- A profile supplies its own jet costs and rejects mismatched commitments without touching scratch space. -/
 theorem consensus_bounds_profile_into_refines
     (p : codec.Profile) (ys : Slice types.TyEntry) (ns : Slice node.Node)
     (rs : Slice node.NodeRoots) (bits : Std.U32) (rows : Slice admission.Bounds) :
@@ -114,7 +116,8 @@ theorem consensus_bounds_profile_into_refines
       (do let valid ← admission.jet_roots_match ns rs (profileCMRs p)
           if valid then admission.consensus_bounds_into ys ns (profileCosts p) bits rows
           else ok (.Err .InvalidDag, rows)) := by cases p <;> rfl
-  dsimp only; rw [eq, eb, bind_tc_ok]
+  dsimp only
+  rw [eq, eb, bind_tc_ok]
   cases b
   · exact .inr ⟨mt hb.mpr (by decide), rfl⟩
   · exact .inl ⟨hb.mp rfl, rfl⟩
@@ -122,7 +125,8 @@ theorem consensus_bounds_profile_into_refines
 @[step] theorem consensus_bounds_profile_into_total p ys ns rs bits rows :
     admission.consensus_bounds_profile_into p ys ns rs bits rows ⦃ fun _ => True ⦄ := by
   rcases consensus_bounds_profile_into_refines p ys ns rs bits rows with ⟨_, e⟩ | ⟨_, e⟩
-  · rw [e]; exact consensus_bounds_into_total ..
+  · rw [e]
+    exact consensus_bounds_into_total ..
   · exact wp_of_ok e
 
 wire_total milliweight_total a => admission.milliweight
@@ -145,15 +149,18 @@ set_option maxRecDepth 4096
 @[step] private theorem bits_fit_spec l e : jets.bits_fit l e ⦃ fun _ => True ⦄ := wp_of_exists (Jets.bits_fit_total l e)
 @[step] private theorem exec_step_spec e t tl n r nl wb wo c rf wf cs rg s :
     bit_machine.exec_step e t tl n r nl wb wo c rf wf cs rg s ⦃ fun _ => True ⦄ :=
-  let ⟨_, _, _, _, _, _, h⟩ := BitMachine.exec_step_total e t tl n r nl wb wo c rf wf cs rg s; wp_of_ok h
+  let ⟨_, _, _, _, _, _, h⟩ := BitMachine.exec_step_total e t tl n r nl wb wo c rf wf cs rg s
+  wp_of_ok h
 @[step] private theorem checked_spec a b : core.num.U32.checked_add a b ⦃ fun _ => True ⦄ :=
-  let ⟨_, h, _⟩ := u32_checked_add_spec a b; wp_of_ok h
+  let ⟨_, h, _⟩ := u32_checked_add_spec a b
+  wp_of_ok h
 
 wire_total record_visit_total a b c d e f => bit_machine.record_visit
 wire_loop run_tracked_loop_total a b c d e f g h i j k l m n o => bit_machine.run_tracked_loop bit_machine.run_tracked_loop.body
   | (fun (_, _, _, _, _, _, n) => n.val)
 wire_total run_tracked_total a b c d e f g h i j k l m n o => bit_machine.run_tracked by
-  unfold bit_machine.run_tracked; wire_steps
+  unfold bit_machine.run_tracked
+  wire_steps
   all_goals casesm core.option.Option _ <;> wire_steps
 wire_total exec_into_tracked_total a b c d e f g h i j k l m n => bit_machine.exec_into_tracked
 wire_total exec_into_bitcoin_tracked_total a b c d e f g h i j k l m n o => bit_machine.exec_into_bitcoin_tracked

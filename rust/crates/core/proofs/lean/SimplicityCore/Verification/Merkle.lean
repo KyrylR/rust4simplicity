@@ -1,29 +1,24 @@
-/- Total-correctness refinement proofs for `simplicity_core::merkle`
-against the pure-kernel specification `Simplicity.Merkle`.
-
-Proves all 34 precomputed BIP-340 IV constants and all 34 Merkle root
-constructors (`tmr_*`, `cmr_*`, `imr_*`, `hidden_identity_hash`, `ihr_finalize`, `amr_*`) terminate
-without panicking and match `Simplicity.Merkle` byte for byte, together with
-`@[step]` specifications for compositional downstream proofs. -/
 import SimplicityCore.Extraction
 import SimplicityCore.Spec.MerkleRoot
 import SimplicityCore.Verification.Sha256
 
+/-! The precomputed Merkle initialization vectors and root constructors agree byte for byte with `Simplicity.Merkle`.
+Each constructor also supplies a `step` rule for callers. -/
+
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
 open RustM
-open SimplicityCore.Verification.Sha256
+open SimplicityCore.Verification.Common SimplicityCore.Verification.Sha256
 
 namespace SimplicityCore.Verification.Merkle
 
 open simplicity_core
 
-/-! ### Byte-array abstraction bridge -/
+/-! ### Digest encoding -/
 
-/-- Interpret an extracted 32-byte digest array as a `Simplicity.Hash256`
-(eight big-endian 32-bit words). -/
+/-- Decode a 32-byte digest as eight big-endian words. -/
 def bytesToHash256 (a : Array Std.U8 32#usize) : Simplicity.Hash256 :=
-  let b (i : Nat) (hi : i < 32) : BitVec 8 := (a.val[i]'(by rw [a.property]; exact hi)).bv
+  let b (i : Nat) (hi : i < 32) : BitVec 8 := (a.val[i]'(hi.trans_eq a.property.symm)).bv
   { w0 := b 0 (by decide) ++ b 1 (by decide) ++ b 2 (by decide) ++ b 3 (by decide)
     w1 := b 4 (by decide) ++ b 5 (by decide) ++ b 6 (by decide) ++ b 7 (by decide)
     w2 := b 8 (by decide) ++ b 9 (by decide) ++ b 10 (by decide) ++ b 11 (by decide)
@@ -46,7 +41,8 @@ private theorem wordToBytes_injective {w₁ w₂ : BitVec 32}
 
 theorem hash256_toBytes_injective {h₁ h₂ : Simplicity.Hash256}
     (h : h₁.toBytes = h₂.toBytes) : h₁ = h₂ := by
-  cases h₁; cases h₂
+  cases h₁
+  cases h₂
   simp only [Simplicity.Hash256.toBytes, Simplicity.Hash256.wordToBytes, List.cons_append,
     List.nil_append, List.cons.injEq] at h
   rcases h with ⟨a0, a1, a2, a3, b0, b1, b2, b3, c0, c1, c2, c3, d0, d1, d2, d3,
@@ -72,26 +68,24 @@ theorem bytesToHash256_of_toBytesList {a : Array Std.U8 32#usize} {h : Simplicit
 
 /-! ### Constructor refinements -/
 
--- Compose the compression steps at the hash level. The final conversion
--- to bytes is common to all chains, including the empty chain.
+-- Compose compression steps on hashes and convert to bytes only at the end.
 local macro "prove_root " f:ident g:ident iv:ident : tactic =>
   `(tactic| (
     apply WP.spec_imp_exists
     unfold $f $g
     repeat' first
-      | (apply WP.spec_bind (WP.exists_imp_spec
-           (compress_half_refines _ _ _ (bytesToHash256_toBytes _).symm)); intro _ h)
-      | (apply WP.spec_bind (WP.exists_imp_spec
-           (compress_2x32_refines _ _ _ _ _ (bytesToHash256_toBytes _).symm
-             (bytesToHash256_toBytes _).symm)); intro _ h)
-      | (apply WP.spec_bind (WP.exists_imp_spec
-           (compress_weight_then_32_refines _ _ _ _ (bytesToHash256_toBytes _).symm)); intro _ h)
+      | sbind WP.exists_imp_spec
+          (compress_half_refines _ _ _ (bytesToHash256_toBytes _).symm) => _ h
+      | sbind WP.exists_imp_spec
+          (compress_2x32_refines _ _ _ _ _ (bytesToHash256_toBytes _).symm
+             (bytesToHash256_toBytes _).symm) => _ h
+      | sbind WP.exists_imp_spec
+          (compress_weight_then_32_refines _ _ _ _ (bytesToHash256_toBytes _).symm) => _ h
     step as ⟨out, hout⟩
     simp only [*, $iv:term]))
 
--- Names follow the extracted snake_case and specification camelCase.
--- All 33 digest-only constructors share this uniform refinement schema;
--- `cmr_jet` takes a `Std.U64` weight argument and is proved explicitly below.
+-- Pair each extracted constructor with its specification and initialization vector.
+-- The jet constructor takes an extra weight argument and has a separate proof.
 local macro "root_refinement " stem:ident pureFn:ident "(" args:ident* ")"
     alt:(ident)? : command => do
   let mk := fun (n : Lean.Ident) (suffix : String) =>
@@ -132,6 +126,7 @@ root_refinement cmr_pair cmrPair (left right)
 root_refinement cmr_disconnect cmrDisconnect (left)
 root_refinement cmr_witness cmrWitness ()
 root_refinement cmr_fail cmrFail (h1 h2)
+
 theorem cmr_jet_iv_refines : toHash256 merkle.CMR_JET_IV = Simplicity.Merkle.cmrJetIv := by
   decide +kernel
 
