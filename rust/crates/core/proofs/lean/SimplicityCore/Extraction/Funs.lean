@@ -27,39 +27,39 @@ noncomputable section
 namespace simplicity_core
 
 /-- [simplicity_core::admission::CELLS_MAX]
-    Source: 'crates/core/src/admission.rs', lines 11:0-11:37
+    Source: 'crates/core/src/admission.rs', lines 15:0-15:37
     Visibility: public -/
 @[global_simps, irreducible] def admission.CELLS_MAX : Std.U32 := 5242880#u32
 
 /-- [simplicity_core::admission::BUDGET_MAX]
-    Source: 'crates/core/src/admission.rs', lines 12:0-12:38
+    Source: 'crates/core/src/admission.rs', lines 16:0-16:38
     Visibility: public -/
 @[global_simps, irreducible] def admission.BUDGET_MAX : Std.U64 := 4000050#u64
 
 /-- [simplicity_core::admission::VISIT_EXEC]
-    Source: 'crates/core/src/admission.rs', lines 13:0-13:29
+    Source: 'crates/core/src/admission.rs', lines 17:0-17:29
     Visibility: public -/
 @[global_simps, irreducible] def admission.VISIT_EXEC : Std.U8 := 1#u8
 
 /-- [simplicity_core::admission::VISIT_LEFT]
-    Source: 'crates/core/src/admission.rs', lines 14:0-14:29
+    Source: 'crates/core/src/admission.rs', lines 18:0-18:29
     Visibility: public -/
 @[global_simps, irreducible] def admission.VISIT_LEFT : Std.U8 := 2#u8
 
 /-- [simplicity_core::admission::VISIT_RIGHT]
-    Source: 'crates/core/src/admission.rs', lines 15:0-15:30
+    Source: 'crates/core/src/admission.rs', lines 19:0-19:30
     Visibility: public -/
 @[global_simps, irreducible] def admission.VISIT_RIGHT : Std.U8 := 4#u8
 
 /-- [simplicity_core::admission::{impl core::clone::Clone for simplicity_core::admission::AdmissionError}::clone]:
-    Source: 'crates/core/src/admission.rs', lines 17:9-17:14
+    Source: 'crates/core/src/admission.rs', lines 21:9-21:14
     Visibility: public -/
 def admission.AdmissionError.Insts.CoreCloneClone.clone
   (self : admission.AdmissionError) : RustM admission.AdmissionError := do
   ok self
 
 /-- Trait implementation: [simplicity_core::admission::{impl core::clone::Clone for simplicity_core::admission::AdmissionError}]
-    Source: 'crates/core/src/admission.rs', lines 17:9-17:14 -/
+    Source: 'crates/core/src/admission.rs', lines 21:9-21:14 -/
 @[reducible]
 impl_def admission.AdmissionError.Insts.CoreCloneClone : core.clone.Clone
   admission.AdmissionError := {
@@ -69,7 +69,7 @@ impl_def admission.AdmissionError.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [simplicity_core::admission::{impl core::marker::Copy for simplicity_core::admission::AdmissionError}]
-    Source: 'crates/core/src/admission.rs', lines 17:16-17:20 -/
+    Source: 'crates/core/src/admission.rs', lines 21:16-21:20 -/
 @[reducible]
 def admission.AdmissionError.Insts.CoreMarkerCopy : core.marker.Copy
   admission.AdmissionError := {
@@ -77,14 +77,14 @@ def admission.AdmissionError.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [simplicity_core::admission::{impl core::clone::Clone for simplicity_core::admission::Extra}::clone]:
-    Source: 'crates/core/src/admission.rs', lines 30:9-30:14
+    Source: 'crates/core/src/admission.rs', lines 34:9-34:14
     Visibility: public -/
 def admission.Extra.Insts.CoreCloneClone.clone
   (self : admission.Extra) : RustM admission.Extra := do
   ok self
 
 /-- Trait implementation: [simplicity_core::admission::{impl core::clone::Clone for simplicity_core::admission::Extra}]
-    Source: 'crates/core/src/admission.rs', lines 30:9-30:14 -/
+    Source: 'crates/core/src/admission.rs', lines 34:9-34:14 -/
 @[reducible]
 impl_def admission.Extra.Insts.CoreCloneClone : core.clone.Clone
   admission.Extra := {
@@ -94,7 +94,7 @@ impl_def admission.Extra.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [simplicity_core::admission::{impl core::marker::Copy for simplicity_core::admission::Extra}]
-    Source: 'crates/core/src/admission.rs', lines 30:16-30:20 -/
+    Source: 'crates/core/src/admission.rs', lines 34:16-34:20 -/
 @[reducible]
 def admission.Extra.Insts.CoreMarkerCopy : core.marker.Copy admission.Extra
   := {
@@ -102,14 +102,14 @@ def admission.Extra.Insts.CoreMarkerCopy : core.marker.Copy admission.Extra
 }
 
 /-- [simplicity_core::admission::{impl core::clone::Clone for simplicity_core::admission::Bounds}::clone]:
-    Source: 'crates/core/src/admission.rs', lines 37:9-37:14
+    Source: 'crates/core/src/admission.rs', lines 41:9-41:14
     Visibility: public -/
 def admission.Bounds.Insts.CoreCloneClone.clone
   (self : admission.Bounds) : RustM admission.Bounds := do
   ok self
 
 /-- Trait implementation: [simplicity_core::admission::{impl core::clone::Clone for simplicity_core::admission::Bounds}]
-    Source: 'crates/core/src/admission.rs', lines 37:9-37:14 -/
+    Source: 'crates/core/src/admission.rs', lines 41:9-41:14 -/
 @[reducible]
 impl_def admission.Bounds.Insts.CoreCloneClone : core.clone.Clone
   admission.Bounds := {
@@ -119,20 +119,45 @@ impl_def admission.Bounds.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [simplicity_core::admission::{impl core::marker::Copy for simplicity_core::admission::Bounds}]
-    Source: 'crates/core/src/admission.rs', lines 37:16-37:20 -/
+    Source: 'crates/core/src/admission.rs', lines 41:16-41:20 -/
 @[reducible]
 def admission.Bounds.Insts.CoreMarkerCopy : core.marker.Copy admission.Bounds
   := {
   cloneCloneInst := admission.Bounds.Insts.CoreCloneClone
 }
 
+/-- [simplicity_core::admission::{impl core::clone::Clone for simplicity_core::admission::Totals}::clone]:
+    Source: 'crates/core/src/admission.rs', lines 50:9-50:14
+    Visibility: public -/
+def admission.Totals.Insts.CoreCloneClone.clone
+  (self : admission.Totals) : RustM admission.Totals := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::admission::{impl core::clone::Clone for simplicity_core::admission::Totals}]
+    Source: 'crates/core/src/admission.rs', lines 50:9-50:14 -/
+@[reducible]
+impl_def admission.Totals.Insts.CoreCloneClone : core.clone.Clone
+  admission.Totals := {
+  clone := admission.Totals.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    admission.Totals.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::admission::{impl core::marker::Copy for simplicity_core::admission::Totals}]
+    Source: 'crates/core/src/admission.rs', lines 50:16-50:20 -/
+@[reducible]
+def admission.Totals.Insts.CoreMarkerCopy : core.marker.Copy admission.Totals
+  := {
+  cloneCloneInst := admission.Totals.Insts.CoreCloneClone
+}
+
 /-- [simplicity_core::admission::ZERO]
-    Source: 'crates/core/src/admission.rs', lines 46:0-46:44 -/
+    Source: 'crates/core/src/admission.rs', lines 60:0-60:44 -/
 @[global_simps, irreducible]
 def admission.ZERO : admission.Extra := { off := 0#u32, on := 0#u32 }
 
 /-- [simplicity_core::admission::HIDDEN_BOUNDS]
-    Source: 'crates/core/src/admission.rs', lines 48:0-53:2
+    Source: 'crates/core/src/admission.rs', lines 62:0-67:2
     Visibility: public -/
 @[global_simps, irreducible]
 def admission.HIDDEN_BOUNDS : admission.Bounds :=
@@ -143,40 +168,15 @@ def admission.HIDDEN_BOUNDS : admission.Bounds :=
     cost := 0#u32
   }
 
-/-- [simplicity_core::admission::{impl core::clone::Clone for simplicity_core::admission::Totals}::clone]:
-    Source: 'crates/core/src/admission.rs', lines 55:9-55:14
-    Visibility: public -/
-def admission.Totals.Insts.CoreCloneClone.clone
-  (self : admission.Totals) : RustM admission.Totals := do
-  ok self
-
-/-- Trait implementation: [simplicity_core::admission::{impl core::clone::Clone for simplicity_core::admission::Totals}]
-    Source: 'crates/core/src/admission.rs', lines 55:9-55:14 -/
-@[reducible]
-impl_def admission.Totals.Insts.CoreCloneClone : core.clone.Clone
-  admission.Totals := {
-  clone := admission.Totals.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default
-    admission.Totals.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [simplicity_core::admission::{impl core::marker::Copy for simplicity_core::admission::Totals}]
-    Source: 'crates/core/src/admission.rs', lines 55:16-55:20 -/
-@[reducible]
-def admission.Totals.Insts.CoreMarkerCopy : core.marker.Copy admission.Totals
-  := {
-  cloneCloneInst := admission.Totals.Insts.CoreCloneClone
-}
-
 /-- [simplicity_core::admission::max]:
-    Source: 'crates/core/src/admission.rs', lines 65:0-67:1 -/
+    Source: 'crates/core/src/admission.rs', lines 69:0-71:1 -/
 def admission.max (a : Std.U32) (b : Std.U32) : RustM Std.U32 := do
   if a > b
   then ok a
   else ok b
 
 /-- [simplicity_core::admission::round]:
-    Source: 'crates/core/src/admission.rs', lines 69:0-75:1 -/
+    Source: 'crates/core/src/admission.rs', lines 73:0-79:1 -/
 def admission.round (width : Std.U32) (bits : Std.U32) : RustM Std.U32 := do
   if bits = 0#u32
   then ok 0#u32
@@ -190,7 +190,7 @@ def admission.round (width : Std.U32) (bits : Std.U32) : RustM Std.U32 := do
     ok (UScalar.cast .U32 i5)
 
 /-- [simplicity_core::admission::add]:
-    Source: 'crates/core/src/admission.rs', lines 79:0-85:1 -/
+    Source: 'crates/core/src/admission.rs', lines 83:0-89:1 -/
 def admission.add
   (a : Std.U32) (b : Std.U32) (words : Bool) : RustM Std.U32 := do
   if words
@@ -198,7 +198,7 @@ def admission.add
   else core.num.U32.saturating_add a b
 
 /-- [simplicity_core::admission::peak]:
-    Source: 'crates/core/src/admission.rs', lines 87:0-92:1 -/
+    Source: 'crates/core/src/admission.rs', lines 91:0-96:1 -/
 def admission.peak
   (l : admission.Extra) (r : admission.Extra) : RustM admission.Extra := do
   let i ← admission.max l.off r.off
@@ -221,7 +221,7 @@ def admission.peak
 @[global_simps, irreducible] def node.OP_COMP : Std.U32 := 6#u32
 
 /-- [simplicity_core::admission::space]:
-    Source: 'crates/core/src/admission.rs', lines 95:0-114:1 -/
+    Source: 'crates/core/src/admission.rs', lines 99:0-118:1 -/
 def admission.space
   (op : Std.U32) (l : admission.Extra) (r : admission.Extra) (x : Std.U32)
   (y : Std.U32) (words : Bool) :
@@ -257,7 +257,7 @@ def admission.space
 @[global_simps, irreducible] def analysis.COST_OVERHEAD : Std.U32 := 100#u32
 
 /-- [simplicity_core::admission::combine]:
-    Source: 'crates/core/src/admission.rs', lines 116:0-152:1 -/
+    Source: 'crates/core/src/admission.rs', lines 120:0-158:1 -/
 def admission.combine
   (op : Std.U32) (l : admission.Bounds) (r : admission.Bounds) (x : Std.U32)
   (y : Std.U32) (b : Std.U32) (bits : Std.U32) :
@@ -304,7 +304,7 @@ def admission.combine
   ok { cells := e, uwords := e1, frames, cost := i3 }
 
 /-- [simplicity_core::admission::child]:
-    Source: 'crates/core/src/admission.rs', lines 154:0-165:1 -/
+    Source: 'crates/core/src/admission.rs', lines 160:0-172:1 -/
 def admission.child
   (rows : Slice admission.Bounds) (i : Std.Usize) (j : Std.Usize)
   (present : Bool) :
@@ -328,7 +328,7 @@ def admission.child
 @[global_simps, irreducible] def types.TY_PROD : Std.U32 := 2#u32
 
 /-- [simplicity_core::admission::step]:
-    Source: 'crates/core/src/admission.rs', lines 167:0-241:1 -/
+    Source: 'crates/core/src/admission.rs', lines 174:0-253:1 -/
 def admission.step
   (tys : Slice types.TyEntry) (nodes : Slice node.Node) (costs : Slice Std.U32)
   (rows : Slice admission.Bounds) (i : Std.Usize) (bits : Std.U32) :
@@ -529,7 +529,7 @@ def admission.step
         | core.result.Result.Err _ => ok r
 
 /-- [simplicity_core::codec::DAG_LEN_MAX]
-    Source: 'crates/core/src/codec.rs', lines 20:0-20:39
+    Source: 'crates/core/src/codec.rs', lines 19:0-19:39
     Visibility: public -/
 @[global_simps, irreducible] def codec.DAG_LEN_MAX : Std.U32 := 8000000#u32
 
@@ -539,7 +539,7 @@ def admission.step
 @[global_simps, irreducible] def analysis.IO_EXTRA_FRAMES : Std.U32 := 2#u32
 
 /-- [simplicity_core::admission::consensus_bounds_into]: loop body 0:
-    Source: 'crates/core/src/admission.rs', lines 261:4-273:5
+    Source: 'crates/core/src/admission.rs', lines 274:4-286:5
     Visibility: public -/
 @[rust_loop_body]
 def admission.consensus_bounds_into_loop.body
@@ -572,7 +572,7 @@ def admission.consensus_bounds_into_loop.body
   else ok (done (rows, status))
 
 /-- [simplicity_core::admission::consensus_bounds_into]: loop 0:
-    Source: 'crates/core/src/admission.rs', lines 261:4-273:5
+    Source: 'crates/core/src/admission.rs', lines 274:4-286:5
     Visibility: public -/
 @[rust_loop]
 def admission.consensus_bounds_into_loop
@@ -589,7 +589,7 @@ def admission.consensus_bounds_into_loop
     (rows, left, status)
 
 /-- [simplicity_core::admission::consensus_bounds_into]:
-    Source: 'crates/core/src/admission.rs', lines 246:0-300:1
+    Source: 'crates/core/src/admission.rs', lines 258:0-315:1
     Visibility: public -/
 def admission.consensus_bounds_into
   (tys : Slice types.TyEntry) (nodes : Slice node.Node)
@@ -657,7 +657,7 @@ def admission.consensus_bounds_into
 @[global_simps, irreducible] def node.OP_JET : Std.U32 := 15#u32
 
 /-- [simplicity_core::jets::tx::compare]: loop body 0:
-    Source: 'crates/core/src/jets/tx.rs', lines 200:4-207:1 -/
+    Source: 'crates/core/src/jets/tx.rs', lines 206:4-214:1 -/
 @[rust_loop_body]
 def jets.tx.compare_loop.body
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) (i : Std.Usize) :
@@ -676,7 +676,7 @@ def jets.tx.compare_loop.body
   else ok (done 0#i8)
 
 /-- [simplicity_core::jets::tx::compare]: loop 0:
-    Source: 'crates/core/src/jets/tx.rs', lines 200:4-207:1 -/
+    Source: 'crates/core/src/jets/tx.rs', lines 206:4-214:1 -/
 @[rust_loop]
 def jets.tx.compare_loop
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) (i : Std.Usize) :
@@ -687,14 +687,14 @@ def jets.tx.compare_loop
     i
 
 /-- [simplicity_core::jets::tx::compare]:
-    Source: 'crates/core/src/jets/tx.rs', lines 198:0-207:1 -/
+    Source: 'crates/core/src/jets/tx.rs', lines 204:0-214:1 -/
 @[reducible]
 def jets.tx.compare
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) : RustM Std.I8 := do
   jets.tx.compare_loop a b 0#usize
 
 /-- [simplicity_core::admission::jet_roots_match]: loop body 0:
-    Source: 'crates/core/src/admission.rs', lines 307:4-318:1 -/
+    Source: 'crates/core/src/admission.rs', lines 323:4-335:1 -/
 @[rust_loop_body]
 def admission.jet_roots_match_loop.body
   (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
@@ -722,7 +722,7 @@ def admission.jet_roots_match_loop.body
   else ok (done true)
 
 /-- [simplicity_core::admission::jet_roots_match]: loop 0:
-    Source: 'crates/core/src/admission.rs', lines 307:4-318:1 -/
+    Source: 'crates/core/src/admission.rs', lines 323:4-335:1 -/
 @[rust_loop]
 def admission.jet_roots_match_loop
   (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
@@ -734,7 +734,7 @@ def admission.jet_roots_match_loop
     left
 
 /-- [simplicity_core::admission::jet_roots_match]:
-    Source: 'crates/core/src/admission.rs', lines 302:0-318:1 -/
+    Source: 'crates/core/src/admission.rs', lines 317:0-335:1 -/
 def admission.jet_roots_match
   (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
   (cmrs : Slice (Array Std.U8 32#usize)) :
@@ -747,7 +747,7 @@ def admission.jet_roots_match
   else admission.jet_roots_match_loop nodes roots cmrs i1
 
 /-- [simplicity_core::jets::catalog::cmr::JET_CHECK_SIG_VERIFY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_CHECK_SIG_VERIFY : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -758,7 +758,7 @@ def jets.catalog.cmr.JET_CHECK_SIG_VERIFY : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_BIP_0340_VERIFY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_BIP_0340_VERIFY : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -769,7 +769,7 @@ def jets.catalog.cmr.JET_BIP_0340_VERIFY : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_POINT_VERIFY_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_POINT_VERIFY_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -780,7 +780,7 @@ def jets.catalog.cmr.JET_POINT_VERIFY_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LINEAR_VERIFY_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LINEAR_VERIFY_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -791,7 +791,7 @@ def jets.catalog.cmr.JET_LINEAR_VERIFY_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LINEAR_COMBINATION_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LINEAR_COMBINATION_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -802,7 +802,7 @@ def jets.catalog.cmr.JET_LINEAR_COMBINATION_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_HASH_TO_CURVE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_HASH_TO_CURVE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -813,7 +813,7 @@ def jets.catalog.cmr.JET_HASH_TO_CURVE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SWU]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SWU : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -824,7 +824,7 @@ def jets.catalog.cmr.JET_SWU : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_GENERATE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_GENERATE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -835,7 +835,7 @@ def jets.catalog.cmr.JET_GENERATE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SCALE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SCALE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -846,7 +846,7 @@ def jets.catalog.cmr.JET_SCALE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_DECOMPRESS]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_DECOMPRESS : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -857,7 +857,7 @@ def jets.catalog.cmr.JET_DECOMPRESS : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_GE_IS_ON_CURVE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_GE_IS_ON_CURVE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -868,7 +868,7 @@ def jets.catalog.cmr.JET_GE_IS_ON_CURVE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_GEJ_IS_ON_CURVE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_GEJ_IS_ON_CURVE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -879,7 +879,7 @@ def jets.catalog.cmr.JET_GEJ_IS_ON_CURVE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_GEJ_Y_IS_ODD]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_GEJ_Y_IS_ODD : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -890,7 +890,7 @@ def jets.catalog.cmr.JET_GEJ_Y_IS_ODD : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_GEJ_X_EQUIV]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_GEJ_X_EQUIV : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -901,7 +901,7 @@ def jets.catalog.cmr.JET_GEJ_X_EQUIV : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_GEJ_GE_EQUIV]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_GEJ_GE_EQUIV : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -912,7 +912,7 @@ def jets.catalog.cmr.JET_GEJ_GE_EQUIV : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_GEJ_EQUIV]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_GEJ_EQUIV : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -923,7 +923,7 @@ def jets.catalog.cmr.JET_GEJ_EQUIV : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_GEJ_IS_INFINITY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_GEJ_IS_INFINITY : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -934,7 +934,7 @@ def jets.catalog.cmr.JET_GEJ_IS_INFINITY : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_GEJ_GE_ADD]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_GEJ_GE_ADD : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -945,7 +945,7 @@ def jets.catalog.cmr.JET_GEJ_GE_ADD : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_GEJ_GE_ADD_EX]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_GEJ_GE_ADD_EX : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -956,7 +956,7 @@ def jets.catalog.cmr.JET_GEJ_GE_ADD_EX : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_GEJ_ADD]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_GEJ_ADD : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -967,7 +967,7 @@ def jets.catalog.cmr.JET_GEJ_ADD : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_GEJ_DOUBLE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_GEJ_DOUBLE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -978,7 +978,7 @@ def jets.catalog.cmr.JET_GEJ_DOUBLE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_GE_NEGATE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_GE_NEGATE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -989,7 +989,7 @@ def jets.catalog.cmr.JET_GE_NEGATE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_GEJ_NEGATE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_GEJ_NEGATE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1000,7 +1000,7 @@ def jets.catalog.cmr.JET_GEJ_NEGATE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_GEJ_NORMALIZE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_GEJ_NORMALIZE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1011,7 +1011,7 @@ def jets.catalog.cmr.JET_GEJ_NORMALIZE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_GEJ_RESCALE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_GEJ_RESCALE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1022,7 +1022,7 @@ def jets.catalog.cmr.JET_GEJ_RESCALE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_GEJ_INFINITY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_GEJ_INFINITY : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1033,7 +1033,7 @@ def jets.catalog.cmr.JET_GEJ_INFINITY : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SCALAR_IS_ZERO]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SCALAR_IS_ZERO : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1044,7 +1044,7 @@ def jets.catalog.cmr.JET_SCALAR_IS_ZERO : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SCALAR_INVERT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SCALAR_INVERT : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1055,7 +1055,7 @@ def jets.catalog.cmr.JET_SCALAR_INVERT : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SCALAR_MULTIPLY_LAMBDA]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SCALAR_MULTIPLY_LAMBDA : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1066,7 +1066,7 @@ def jets.catalog.cmr.JET_SCALAR_MULTIPLY_LAMBDA : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SCALAR_MULTIPLY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SCALAR_MULTIPLY : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1077,7 +1077,7 @@ def jets.catalog.cmr.JET_SCALAR_MULTIPLY : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SCALAR_SQUARE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SCALAR_SQUARE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1088,7 +1088,7 @@ def jets.catalog.cmr.JET_SCALAR_SQUARE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SCALAR_ADD]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SCALAR_ADD : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1099,7 +1099,7 @@ def jets.catalog.cmr.JET_SCALAR_ADD : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SCALAR_NEGATE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SCALAR_NEGATE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1110,7 +1110,7 @@ def jets.catalog.cmr.JET_SCALAR_NEGATE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SCALAR_NORMALIZE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SCALAR_NORMALIZE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1121,7 +1121,7 @@ def jets.catalog.cmr.JET_SCALAR_NORMALIZE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FE_IS_ODD]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FE_IS_ODD : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1132,7 +1132,7 @@ def jets.catalog.cmr.JET_FE_IS_ODD : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FE_IS_ZERO]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FE_IS_ZERO : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1143,7 +1143,7 @@ def jets.catalog.cmr.JET_FE_IS_ZERO : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FE_SQUARE_ROOT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FE_SQUARE_ROOT : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1154,7 +1154,7 @@ def jets.catalog.cmr.JET_FE_SQUARE_ROOT : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FE_INVERT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FE_INVERT : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1165,7 +1165,7 @@ def jets.catalog.cmr.JET_FE_INVERT : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FE_MULTIPLY_BETA]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FE_MULTIPLY_BETA : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1176,7 +1176,7 @@ def jets.catalog.cmr.JET_FE_MULTIPLY_BETA : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FE_MULTIPLY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FE_MULTIPLY : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1187,7 +1187,7 @@ def jets.catalog.cmr.JET_FE_MULTIPLY : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FE_SQUARE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FE_SQUARE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1198,7 +1198,7 @@ def jets.catalog.cmr.JET_FE_SQUARE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FE_ADD]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FE_ADD : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1209,7 +1209,7 @@ def jets.catalog.cmr.JET_FE_ADD : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FE_NEGATE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FE_NEGATE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1220,7 +1220,7 @@ def jets.catalog.cmr.JET_FE_NEGATE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FE_NORMALIZE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FE_NORMALIZE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1231,7 +1231,7 @@ def jets.catalog.cmr.JET_FE_NORMALIZE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_TAPDATA_INIT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_TAPDATA_INIT : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1242,7 +1242,7 @@ def jets.catalog.cmr.JET_TAPDATA_INIT : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SHA_256_CTX_8_FINALIZE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SHA_256_CTX_8_FINALIZE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1253,7 +1253,7 @@ def jets.catalog.cmr.JET_SHA_256_CTX_8_FINALIZE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SHA_256_CTX_8_ADD_BUFFER_511]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SHA_256_CTX_8_ADD_BUFFER_511
   : Array Std.U8 32#usize :=
@@ -1265,7 +1265,7 @@ def jets.catalog.cmr.JET_SHA_256_CTX_8_ADD_BUFFER_511
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SHA_256_CTX_8_ADD_512]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SHA_256_CTX_8_ADD_512 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1276,7 +1276,7 @@ def jets.catalog.cmr.JET_SHA_256_CTX_8_ADD_512 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SHA_256_CTX_8_ADD_256]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SHA_256_CTX_8_ADD_256 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1287,7 +1287,7 @@ def jets.catalog.cmr.JET_SHA_256_CTX_8_ADD_256 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SHA_256_CTX_8_ADD_128]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SHA_256_CTX_8_ADD_128 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1298,7 +1298,7 @@ def jets.catalog.cmr.JET_SHA_256_CTX_8_ADD_128 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SHA_256_CTX_8_ADD_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SHA_256_CTX_8_ADD_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1309,7 +1309,7 @@ def jets.catalog.cmr.JET_SHA_256_CTX_8_ADD_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SHA_256_CTX_8_ADD_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SHA_256_CTX_8_ADD_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1320,7 +1320,7 @@ def jets.catalog.cmr.JET_SHA_256_CTX_8_ADD_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SHA_256_CTX_8_ADD_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SHA_256_CTX_8_ADD_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1331,7 +1331,7 @@ def jets.catalog.cmr.JET_SHA_256_CTX_8_ADD_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SHA_256_CTX_8_ADD_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SHA_256_CTX_8_ADD_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1342,7 +1342,7 @@ def jets.catalog.cmr.JET_SHA_256_CTX_8_ADD_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SHA_256_CTX_8_ADD_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SHA_256_CTX_8_ADD_4 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1353,7 +1353,7 @@ def jets.catalog.cmr.JET_SHA_256_CTX_8_ADD_4 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SHA_256_CTX_8_ADD_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SHA_256_CTX_8_ADD_2 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1364,7 +1364,7 @@ def jets.catalog.cmr.JET_SHA_256_CTX_8_ADD_2 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SHA_256_CTX_8_ADD_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SHA_256_CTX_8_ADD_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1375,7 +1375,7 @@ def jets.catalog.cmr.JET_SHA_256_CTX_8_ADD_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SHA_256_CTX_8_INIT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SHA_256_CTX_8_INIT : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1386,7 +1386,7 @@ def jets.catalog.cmr.JET_SHA_256_CTX_8_INIT : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_EQ_256]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_EQ_256 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1397,7 +1397,7 @@ def jets.catalog.cmr.JET_EQ_256 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_ROTATE_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_ROTATE_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1408,7 +1408,7 @@ def jets.catalog.cmr.JET_RIGHT_ROTATE_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_ROTATE_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_ROTATE_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1419,7 +1419,7 @@ def jets.catalog.cmr.JET_RIGHT_ROTATE_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_ROTATE_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_ROTATE_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1430,7 +1430,7 @@ def jets.catalog.cmr.JET_RIGHT_ROTATE_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_ROTATE_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_ROTATE_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1441,7 +1441,7 @@ def jets.catalog.cmr.JET_RIGHT_ROTATE_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_ROTATE_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_ROTATE_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1452,7 +1452,7 @@ def jets.catalog.cmr.JET_LEFT_ROTATE_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_ROTATE_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_ROTATE_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1463,7 +1463,7 @@ def jets.catalog.cmr.JET_LEFT_ROTATE_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_ROTATE_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_ROTATE_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1474,7 +1474,7 @@ def jets.catalog.cmr.JET_LEFT_ROTATE_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_ROTATE_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_ROTATE_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1485,7 +1485,7 @@ def jets.catalog.cmr.JET_LEFT_ROTATE_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_SHIFT_WITH_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_SHIFT_WITH_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1496,7 +1496,7 @@ def jets.catalog.cmr.JET_RIGHT_SHIFT_WITH_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_SHIFT_WITH_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_SHIFT_WITH_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1507,7 +1507,7 @@ def jets.catalog.cmr.JET_RIGHT_SHIFT_WITH_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_SHIFT_WITH_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_SHIFT_WITH_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1518,7 +1518,7 @@ def jets.catalog.cmr.JET_RIGHT_SHIFT_WITH_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_SHIFT_WITH_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_SHIFT_WITH_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1529,7 +1529,7 @@ def jets.catalog.cmr.JET_RIGHT_SHIFT_WITH_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_SHIFT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_SHIFT_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1540,7 +1540,7 @@ def jets.catalog.cmr.JET_RIGHT_SHIFT_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_SHIFT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_SHIFT_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1551,7 +1551,7 @@ def jets.catalog.cmr.JET_RIGHT_SHIFT_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_SHIFT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_SHIFT_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1562,7 +1562,7 @@ def jets.catalog.cmr.JET_RIGHT_SHIFT_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_SHIFT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_SHIFT_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1573,7 +1573,7 @@ def jets.catalog.cmr.JET_RIGHT_SHIFT_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_SHIFT_WITH_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_SHIFT_WITH_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1584,7 +1584,7 @@ def jets.catalog.cmr.JET_LEFT_SHIFT_WITH_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_SHIFT_WITH_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_SHIFT_WITH_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1595,7 +1595,7 @@ def jets.catalog.cmr.JET_LEFT_SHIFT_WITH_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_SHIFT_WITH_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_SHIFT_WITH_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1606,7 +1606,7 @@ def jets.catalog.cmr.JET_LEFT_SHIFT_WITH_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_SHIFT_WITH_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_SHIFT_WITH_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1617,7 +1617,7 @@ def jets.catalog.cmr.JET_LEFT_SHIFT_WITH_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_SHIFT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_SHIFT_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1628,7 +1628,7 @@ def jets.catalog.cmr.JET_LEFT_SHIFT_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_SHIFT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_SHIFT_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1639,7 +1639,7 @@ def jets.catalog.cmr.JET_LEFT_SHIFT_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_SHIFT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_SHIFT_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1650,7 +1650,7 @@ def jets.catalog.cmr.JET_LEFT_SHIFT_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_SHIFT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_SHIFT_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1661,7 +1661,7 @@ def jets.catalog.cmr.JET_LEFT_SHIFT_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_EXTEND_32_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_EXTEND_32_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1672,7 +1672,7 @@ def jets.catalog.cmr.JET_RIGHT_EXTEND_32_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_EXTEND_16_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_EXTEND_16_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1683,7 +1683,7 @@ def jets.catalog.cmr.JET_RIGHT_EXTEND_16_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_EXTEND_16_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_EXTEND_16_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1694,7 +1694,7 @@ def jets.catalog.cmr.JET_RIGHT_EXTEND_16_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_EXTEND_8_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_EXTEND_8_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1705,7 +1705,7 @@ def jets.catalog.cmr.JET_RIGHT_EXTEND_8_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_EXTEND_8_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_EXTEND_8_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1716,7 +1716,7 @@ def jets.catalog.cmr.JET_RIGHT_EXTEND_8_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_EXTEND_8_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_EXTEND_8_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1727,7 +1727,7 @@ def jets.catalog.cmr.JET_RIGHT_EXTEND_8_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_EXTEND_32_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_EXTEND_32_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1738,7 +1738,7 @@ def jets.catalog.cmr.JET_LEFT_EXTEND_32_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_EXTEND_16_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_EXTEND_16_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1749,7 +1749,7 @@ def jets.catalog.cmr.JET_LEFT_EXTEND_16_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_EXTEND_16_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_EXTEND_16_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1760,7 +1760,7 @@ def jets.catalog.cmr.JET_LEFT_EXTEND_16_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_EXTEND_8_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_EXTEND_8_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1771,7 +1771,7 @@ def jets.catalog.cmr.JET_LEFT_EXTEND_8_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_EXTEND_8_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_EXTEND_8_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1782,7 +1782,7 @@ def jets.catalog.cmr.JET_LEFT_EXTEND_8_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_EXTEND_8_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_EXTEND_8_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1793,7 +1793,7 @@ def jets.catalog.cmr.JET_LEFT_EXTEND_8_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_EXTEND_1_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_EXTEND_1_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1804,7 +1804,7 @@ def jets.catalog.cmr.JET_LEFT_EXTEND_1_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_EXTEND_1_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_EXTEND_1_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1815,7 +1815,7 @@ def jets.catalog.cmr.JET_LEFT_EXTEND_1_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_EXTEND_1_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_EXTEND_1_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1826,7 +1826,7 @@ def jets.catalog.cmr.JET_LEFT_EXTEND_1_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_EXTEND_1_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_EXTEND_1_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1837,7 +1837,7 @@ def jets.catalog.cmr.JET_LEFT_EXTEND_1_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_PAD_HIGH_32_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_PAD_HIGH_32_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1848,7 +1848,7 @@ def jets.catalog.cmr.JET_RIGHT_PAD_HIGH_32_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_PAD_HIGH_16_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_PAD_HIGH_16_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1859,7 +1859,7 @@ def jets.catalog.cmr.JET_RIGHT_PAD_HIGH_16_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_PAD_HIGH_16_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_PAD_HIGH_16_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1870,7 +1870,7 @@ def jets.catalog.cmr.JET_RIGHT_PAD_HIGH_16_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_PAD_HIGH_8_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_PAD_HIGH_8_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1881,7 +1881,7 @@ def jets.catalog.cmr.JET_RIGHT_PAD_HIGH_8_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_PAD_HIGH_8_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_PAD_HIGH_8_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1892,7 +1892,7 @@ def jets.catalog.cmr.JET_RIGHT_PAD_HIGH_8_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_PAD_HIGH_8_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_PAD_HIGH_8_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1903,7 +1903,7 @@ def jets.catalog.cmr.JET_RIGHT_PAD_HIGH_8_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_PAD_HIGH_1_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_PAD_HIGH_1_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1914,7 +1914,7 @@ def jets.catalog.cmr.JET_RIGHT_PAD_HIGH_1_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_PAD_HIGH_1_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_PAD_HIGH_1_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1925,7 +1925,7 @@ def jets.catalog.cmr.JET_RIGHT_PAD_HIGH_1_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_PAD_HIGH_1_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_PAD_HIGH_1_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1936,7 +1936,7 @@ def jets.catalog.cmr.JET_RIGHT_PAD_HIGH_1_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_PAD_HIGH_1_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_PAD_HIGH_1_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1947,7 +1947,7 @@ def jets.catalog.cmr.JET_RIGHT_PAD_HIGH_1_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_PAD_LOW_32_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_PAD_LOW_32_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1958,7 +1958,7 @@ def jets.catalog.cmr.JET_RIGHT_PAD_LOW_32_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_PAD_LOW_16_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_PAD_LOW_16_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1969,7 +1969,7 @@ def jets.catalog.cmr.JET_RIGHT_PAD_LOW_16_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_PAD_LOW_16_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_PAD_LOW_16_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1980,7 +1980,7 @@ def jets.catalog.cmr.JET_RIGHT_PAD_LOW_16_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_PAD_LOW_8_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_PAD_LOW_8_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -1991,7 +1991,7 @@ def jets.catalog.cmr.JET_RIGHT_PAD_LOW_8_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_PAD_LOW_8_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_PAD_LOW_8_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2002,7 +2002,7 @@ def jets.catalog.cmr.JET_RIGHT_PAD_LOW_8_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_PAD_LOW_8_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_PAD_LOW_8_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2013,7 +2013,7 @@ def jets.catalog.cmr.JET_RIGHT_PAD_LOW_8_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_PAD_LOW_1_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_PAD_LOW_1_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2024,7 +2024,7 @@ def jets.catalog.cmr.JET_RIGHT_PAD_LOW_1_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_PAD_LOW_1_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_PAD_LOW_1_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2035,7 +2035,7 @@ def jets.catalog.cmr.JET_RIGHT_PAD_LOW_1_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_PAD_LOW_1_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_PAD_LOW_1_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2046,7 +2046,7 @@ def jets.catalog.cmr.JET_RIGHT_PAD_LOW_1_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHT_PAD_LOW_1_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHT_PAD_LOW_1_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2057,7 +2057,7 @@ def jets.catalog.cmr.JET_RIGHT_PAD_LOW_1_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_PAD_HIGH_32_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_PAD_HIGH_32_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2068,7 +2068,7 @@ def jets.catalog.cmr.JET_LEFT_PAD_HIGH_32_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_PAD_HIGH_16_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_PAD_HIGH_16_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2079,7 +2079,7 @@ def jets.catalog.cmr.JET_LEFT_PAD_HIGH_16_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_PAD_HIGH_16_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_PAD_HIGH_16_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2090,7 +2090,7 @@ def jets.catalog.cmr.JET_LEFT_PAD_HIGH_16_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_PAD_HIGH_8_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_PAD_HIGH_8_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2101,7 +2101,7 @@ def jets.catalog.cmr.JET_LEFT_PAD_HIGH_8_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_PAD_HIGH_8_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_PAD_HIGH_8_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2112,7 +2112,7 @@ def jets.catalog.cmr.JET_LEFT_PAD_HIGH_8_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_PAD_HIGH_8_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_PAD_HIGH_8_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2123,7 +2123,7 @@ def jets.catalog.cmr.JET_LEFT_PAD_HIGH_8_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_PAD_HIGH_1_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_PAD_HIGH_1_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2134,7 +2134,7 @@ def jets.catalog.cmr.JET_LEFT_PAD_HIGH_1_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_PAD_HIGH_1_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_PAD_HIGH_1_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2145,7 +2145,7 @@ def jets.catalog.cmr.JET_LEFT_PAD_HIGH_1_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_PAD_HIGH_1_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_PAD_HIGH_1_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2156,7 +2156,7 @@ def jets.catalog.cmr.JET_LEFT_PAD_HIGH_1_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_PAD_HIGH_1_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_PAD_HIGH_1_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2167,7 +2167,7 @@ def jets.catalog.cmr.JET_LEFT_PAD_HIGH_1_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_PAD_LOW_32_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_PAD_LOW_32_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2178,7 +2178,7 @@ def jets.catalog.cmr.JET_LEFT_PAD_LOW_32_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_PAD_LOW_16_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_PAD_LOW_16_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2189,7 +2189,7 @@ def jets.catalog.cmr.JET_LEFT_PAD_LOW_16_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_PAD_LOW_16_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_PAD_LOW_16_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2200,7 +2200,7 @@ def jets.catalog.cmr.JET_LEFT_PAD_LOW_16_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_PAD_LOW_8_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_PAD_LOW_8_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2211,7 +2211,7 @@ def jets.catalog.cmr.JET_LEFT_PAD_LOW_8_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_PAD_LOW_8_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_PAD_LOW_8_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2222,7 +2222,7 @@ def jets.catalog.cmr.JET_LEFT_PAD_LOW_8_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_PAD_LOW_8_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_PAD_LOW_8_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2233,7 +2233,7 @@ def jets.catalog.cmr.JET_LEFT_PAD_LOW_8_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_PAD_LOW_1_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_PAD_LOW_1_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2244,7 +2244,7 @@ def jets.catalog.cmr.JET_LEFT_PAD_LOW_1_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_PAD_LOW_1_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_PAD_LOW_1_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2255,7 +2255,7 @@ def jets.catalog.cmr.JET_LEFT_PAD_LOW_1_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_PAD_LOW_1_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_PAD_LOW_1_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2266,7 +2266,7 @@ def jets.catalog.cmr.JET_LEFT_PAD_LOW_1_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFT_PAD_LOW_1_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFT_PAD_LOW_1_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2277,7 +2277,7 @@ def jets.catalog.cmr.JET_LEFT_PAD_LOW_1_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHTMOST_64_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHTMOST_64_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2288,7 +2288,7 @@ def jets.catalog.cmr.JET_RIGHTMOST_64_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHTMOST_64_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHTMOST_64_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2299,7 +2299,7 @@ def jets.catalog.cmr.JET_RIGHTMOST_64_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHTMOST_64_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHTMOST_64_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2310,7 +2310,7 @@ def jets.catalog.cmr.JET_RIGHTMOST_64_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHTMOST_64_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHTMOST_64_4 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2321,7 +2321,7 @@ def jets.catalog.cmr.JET_RIGHTMOST_64_4 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHTMOST_64_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHTMOST_64_2 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2332,7 +2332,7 @@ def jets.catalog.cmr.JET_RIGHTMOST_64_2 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHTMOST_64_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHTMOST_64_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2343,7 +2343,7 @@ def jets.catalog.cmr.JET_RIGHTMOST_64_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHTMOST_32_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHTMOST_32_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2354,7 +2354,7 @@ def jets.catalog.cmr.JET_RIGHTMOST_32_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHTMOST_32_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHTMOST_32_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2365,7 +2365,7 @@ def jets.catalog.cmr.JET_RIGHTMOST_32_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHTMOST_32_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHTMOST_32_4 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2376,7 +2376,7 @@ def jets.catalog.cmr.JET_RIGHTMOST_32_4 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHTMOST_32_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHTMOST_32_2 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2387,7 +2387,7 @@ def jets.catalog.cmr.JET_RIGHTMOST_32_2 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHTMOST_32_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHTMOST_32_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2398,7 +2398,7 @@ def jets.catalog.cmr.JET_RIGHTMOST_32_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHTMOST_16_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHTMOST_16_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2409,7 +2409,7 @@ def jets.catalog.cmr.JET_RIGHTMOST_16_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHTMOST_16_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHTMOST_16_4 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2420,7 +2420,7 @@ def jets.catalog.cmr.JET_RIGHTMOST_16_4 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHTMOST_16_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHTMOST_16_2 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2431,7 +2431,7 @@ def jets.catalog.cmr.JET_RIGHTMOST_16_2 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHTMOST_16_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHTMOST_16_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2442,7 +2442,7 @@ def jets.catalog.cmr.JET_RIGHTMOST_16_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHTMOST_8_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHTMOST_8_4 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2453,7 +2453,7 @@ def jets.catalog.cmr.JET_RIGHTMOST_8_4 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHTMOST_8_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHTMOST_8_2 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2464,7 +2464,7 @@ def jets.catalog.cmr.JET_RIGHTMOST_8_2 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_RIGHTMOST_8_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_RIGHTMOST_8_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2475,7 +2475,7 @@ def jets.catalog.cmr.JET_RIGHTMOST_8_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFTMOST_64_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFTMOST_64_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2486,7 +2486,7 @@ def jets.catalog.cmr.JET_LEFTMOST_64_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFTMOST_64_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFTMOST_64_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2497,7 +2497,7 @@ def jets.catalog.cmr.JET_LEFTMOST_64_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFTMOST_64_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFTMOST_64_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2508,7 +2508,7 @@ def jets.catalog.cmr.JET_LEFTMOST_64_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFTMOST_64_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFTMOST_64_4 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2519,7 +2519,7 @@ def jets.catalog.cmr.JET_LEFTMOST_64_4 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFTMOST_64_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFTMOST_64_2 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2530,7 +2530,7 @@ def jets.catalog.cmr.JET_LEFTMOST_64_2 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFTMOST_64_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFTMOST_64_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2541,7 +2541,7 @@ def jets.catalog.cmr.JET_LEFTMOST_64_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFTMOST_32_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFTMOST_32_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2552,7 +2552,7 @@ def jets.catalog.cmr.JET_LEFTMOST_32_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFTMOST_32_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFTMOST_32_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2563,7 +2563,7 @@ def jets.catalog.cmr.JET_LEFTMOST_32_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFTMOST_32_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFTMOST_32_4 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2574,7 +2574,7 @@ def jets.catalog.cmr.JET_LEFTMOST_32_4 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFTMOST_32_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFTMOST_32_2 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2585,7 +2585,7 @@ def jets.catalog.cmr.JET_LEFTMOST_32_2 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFTMOST_32_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFTMOST_32_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2596,7 +2596,7 @@ def jets.catalog.cmr.JET_LEFTMOST_32_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFTMOST_16_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFTMOST_16_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2607,7 +2607,7 @@ def jets.catalog.cmr.JET_LEFTMOST_16_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFTMOST_16_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFTMOST_16_4 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2618,7 +2618,7 @@ def jets.catalog.cmr.JET_LEFTMOST_16_4 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFTMOST_16_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFTMOST_16_2 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2629,7 +2629,7 @@ def jets.catalog.cmr.JET_LEFTMOST_16_2 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFTMOST_16_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFTMOST_16_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2640,7 +2640,7 @@ def jets.catalog.cmr.JET_LEFTMOST_16_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFTMOST_8_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFTMOST_8_4 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2651,7 +2651,7 @@ def jets.catalog.cmr.JET_LEFTMOST_8_4 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFTMOST_8_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFTMOST_8_2 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2662,7 +2662,7 @@ def jets.catalog.cmr.JET_LEFTMOST_8_2 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LEFTMOST_8_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LEFTMOST_8_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2673,7 +2673,7 @@ def jets.catalog.cmr.JET_LEFTMOST_8_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_RIGHT_SHIFT_64_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_64_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2684,7 +2684,7 @@ def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_64_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_RIGHT_SHIFT_64_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_64_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2695,7 +2695,7 @@ def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_64_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_RIGHT_SHIFT_64_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_64_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2706,7 +2706,7 @@ def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_64_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_RIGHT_SHIFT_64_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_64_4 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2717,7 +2717,7 @@ def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_64_4 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_RIGHT_SHIFT_64_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_64_2 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2728,7 +2728,7 @@ def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_64_2 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_RIGHT_SHIFT_64_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_64_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2739,7 +2739,7 @@ def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_64_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_RIGHT_SHIFT_32_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_32_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2750,7 +2750,7 @@ def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_32_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_RIGHT_SHIFT_32_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_32_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2761,7 +2761,7 @@ def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_32_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_RIGHT_SHIFT_32_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_32_4 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2772,7 +2772,7 @@ def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_32_4 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_RIGHT_SHIFT_32_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_32_2 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2783,7 +2783,7 @@ def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_32_2 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_RIGHT_SHIFT_32_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_32_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2794,7 +2794,7 @@ def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_32_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_RIGHT_SHIFT_16_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_16_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2805,7 +2805,7 @@ def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_16_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_RIGHT_SHIFT_16_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_16_4 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2816,7 +2816,7 @@ def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_16_4 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_RIGHT_SHIFT_16_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_16_2 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2827,7 +2827,7 @@ def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_16_2 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_RIGHT_SHIFT_16_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_16_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2838,7 +2838,7 @@ def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_16_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_RIGHT_SHIFT_8_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_8_4 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2849,7 +2849,7 @@ def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_8_4 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_RIGHT_SHIFT_8_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_8_2 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2860,7 +2860,7 @@ def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_8_2 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_RIGHT_SHIFT_8_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_8_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2871,7 +2871,7 @@ def jets.catalog.cmr.JET_FULL_RIGHT_SHIFT_8_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_LEFT_SHIFT_64_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_64_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2882,7 +2882,7 @@ def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_64_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_LEFT_SHIFT_64_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_64_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2893,7 +2893,7 @@ def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_64_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_LEFT_SHIFT_64_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_64_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2904,7 +2904,7 @@ def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_64_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_LEFT_SHIFT_64_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_64_4 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2915,7 +2915,7 @@ def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_64_4 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_LEFT_SHIFT_64_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_64_2 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2926,7 +2926,7 @@ def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_64_2 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_LEFT_SHIFT_64_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_64_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2937,7 +2937,7 @@ def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_64_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_LEFT_SHIFT_32_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_32_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2948,7 +2948,7 @@ def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_32_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_LEFT_SHIFT_32_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_32_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2959,7 +2959,7 @@ def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_32_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_LEFT_SHIFT_32_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_32_4 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2970,7 +2970,7 @@ def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_32_4 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_LEFT_SHIFT_32_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_32_2 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2981,7 +2981,7 @@ def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_32_2 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_LEFT_SHIFT_32_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_32_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -2992,7 +2992,7 @@ def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_32_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_LEFT_SHIFT_16_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_16_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3003,7 +3003,7 @@ def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_16_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_LEFT_SHIFT_16_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_16_4 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3014,7 +3014,7 @@ def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_16_4 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_LEFT_SHIFT_16_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_16_2 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3025,7 +3025,7 @@ def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_16_2 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_LEFT_SHIFT_16_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_16_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3036,7 +3036,7 @@ def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_16_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_LEFT_SHIFT_8_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_8_4 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3047,7 +3047,7 @@ def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_8_4 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_LEFT_SHIFT_8_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_8_2 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3058,7 +3058,7 @@ def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_8_2 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_LEFT_SHIFT_8_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_8_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3069,7 +3069,7 @@ def jets.catalog.cmr.JET_FULL_LEFT_SHIFT_8_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SOME_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SOME_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3080,7 +3080,7 @@ def jets.catalog.cmr.JET_SOME_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SOME_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SOME_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3091,7 +3091,7 @@ def jets.catalog.cmr.JET_SOME_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SOME_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SOME_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3102,7 +3102,7 @@ def jets.catalog.cmr.JET_SOME_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SOME_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SOME_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3113,7 +3113,7 @@ def jets.catalog.cmr.JET_SOME_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SOME_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SOME_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3124,7 +3124,7 @@ def jets.catalog.cmr.JET_SOME_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_ALL_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_ALL_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3135,7 +3135,7 @@ def jets.catalog.cmr.JET_ALL_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_ALL_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_ALL_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3146,7 +3146,7 @@ def jets.catalog.cmr.JET_ALL_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_ALL_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_ALL_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3157,7 +3157,7 @@ def jets.catalog.cmr.JET_ALL_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_ALL_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_ALL_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3168,7 +3168,7 @@ def jets.catalog.cmr.JET_ALL_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_HIGH_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_HIGH_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3179,7 +3179,7 @@ def jets.catalog.cmr.JET_HIGH_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_HIGH_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_HIGH_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3190,7 +3190,7 @@ def jets.catalog.cmr.JET_HIGH_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_HIGH_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_HIGH_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3201,7 +3201,7 @@ def jets.catalog.cmr.JET_HIGH_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_HIGH_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_HIGH_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3212,7 +3212,7 @@ def jets.catalog.cmr.JET_HIGH_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_HIGH_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_HIGH_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3223,7 +3223,7 @@ def jets.catalog.cmr.JET_HIGH_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LOW_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LOW_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3234,7 +3234,7 @@ def jets.catalog.cmr.JET_LOW_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LOW_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LOW_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3245,7 +3245,7 @@ def jets.catalog.cmr.JET_LOW_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LOW_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LOW_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3256,7 +3256,7 @@ def jets.catalog.cmr.JET_LOW_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LOW_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LOW_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3267,7 +3267,7 @@ def jets.catalog.cmr.JET_LOW_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LOW_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LOW_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3278,7 +3278,7 @@ def jets.catalog.cmr.JET_LOW_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_COMPLEMENT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_COMPLEMENT_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3289,7 +3289,7 @@ def jets.catalog.cmr.JET_COMPLEMENT_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_COMPLEMENT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_COMPLEMENT_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3300,7 +3300,7 @@ def jets.catalog.cmr.JET_COMPLEMENT_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_COMPLEMENT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_COMPLEMENT_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3311,7 +3311,7 @@ def jets.catalog.cmr.JET_COMPLEMENT_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_COMPLEMENT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_COMPLEMENT_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3322,7 +3322,7 @@ def jets.catalog.cmr.JET_COMPLEMENT_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_COMPLEMENT_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_COMPLEMENT_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3333,7 +3333,7 @@ def jets.catalog.cmr.JET_COMPLEMENT_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_CH_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_CH_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3344,7 +3344,7 @@ def jets.catalog.cmr.JET_CH_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_CH_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_CH_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3355,7 +3355,7 @@ def jets.catalog.cmr.JET_CH_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_CH_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_CH_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3366,7 +3366,7 @@ def jets.catalog.cmr.JET_CH_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_CH_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_CH_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3377,7 +3377,7 @@ def jets.catalog.cmr.JET_CH_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_XOR_XOR_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_XOR_XOR_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3388,7 +3388,7 @@ def jets.catalog.cmr.JET_XOR_XOR_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_XOR_XOR_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_XOR_XOR_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3399,7 +3399,7 @@ def jets.catalog.cmr.JET_XOR_XOR_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_XOR_XOR_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_XOR_XOR_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3410,7 +3410,7 @@ def jets.catalog.cmr.JET_XOR_XOR_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_XOR_XOR_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_XOR_XOR_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3421,7 +3421,7 @@ def jets.catalog.cmr.JET_XOR_XOR_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_XOR_XOR_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_XOR_XOR_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3432,7 +3432,7 @@ def jets.catalog.cmr.JET_XOR_XOR_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_MAJ_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_MAJ_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3443,7 +3443,7 @@ def jets.catalog.cmr.JET_MAJ_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_MAJ_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_MAJ_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3454,7 +3454,7 @@ def jets.catalog.cmr.JET_MAJ_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_MAJ_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_MAJ_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3465,7 +3465,7 @@ def jets.catalog.cmr.JET_MAJ_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_MAJ_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_MAJ_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3476,7 +3476,7 @@ def jets.catalog.cmr.JET_MAJ_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_XOR_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_XOR_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3487,7 +3487,7 @@ def jets.catalog.cmr.JET_XOR_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_XOR_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_XOR_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3498,7 +3498,7 @@ def jets.catalog.cmr.JET_XOR_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_XOR_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_XOR_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3509,7 +3509,7 @@ def jets.catalog.cmr.JET_XOR_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_XOR_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_XOR_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3520,7 +3520,7 @@ def jets.catalog.cmr.JET_XOR_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_OR_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_OR_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3531,7 +3531,7 @@ def jets.catalog.cmr.JET_OR_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_OR_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_OR_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3542,7 +3542,7 @@ def jets.catalog.cmr.JET_OR_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_OR_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_OR_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3553,7 +3553,7 @@ def jets.catalog.cmr.JET_OR_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_OR_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_OR_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3564,7 +3564,7 @@ def jets.catalog.cmr.JET_OR_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_AND_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_AND_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3575,7 +3575,7 @@ def jets.catalog.cmr.JET_AND_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_AND_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_AND_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3586,7 +3586,7 @@ def jets.catalog.cmr.JET_AND_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_AND_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_AND_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3597,7 +3597,7 @@ def jets.catalog.cmr.JET_AND_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_AND_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_AND_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3608,7 +3608,7 @@ def jets.catalog.cmr.JET_AND_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_PARSE_SEQUENCE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_PARSE_SEQUENCE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3619,7 +3619,7 @@ def jets.catalog.cmr.JET_PARSE_SEQUENCE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_PARSE_LOCK]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_PARSE_LOCK : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3630,7 +3630,7 @@ def jets.catalog.cmr.JET_PARSE_LOCK : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_EQ_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_EQ_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3641,7 +3641,7 @@ def jets.catalog.cmr.JET_EQ_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_EQ_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_EQ_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3652,7 +3652,7 @@ def jets.catalog.cmr.JET_EQ_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_EQ_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_EQ_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3663,7 +3663,7 @@ def jets.catalog.cmr.JET_EQ_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_EQ_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_EQ_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3674,7 +3674,7 @@ def jets.catalog.cmr.JET_EQ_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_DIV_MOD_128_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_DIV_MOD_128_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3685,7 +3685,7 @@ def jets.catalog.cmr.JET_DIV_MOD_128_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_MEDIAN_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_MEDIAN_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3696,7 +3696,7 @@ def jets.catalog.cmr.JET_MEDIAN_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_MEDIAN_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_MEDIAN_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3707,7 +3707,7 @@ def jets.catalog.cmr.JET_MEDIAN_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_MEDIAN_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_MEDIAN_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3718,7 +3718,7 @@ def jets.catalog.cmr.JET_MEDIAN_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_MEDIAN_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_MEDIAN_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3729,7 +3729,7 @@ def jets.catalog.cmr.JET_MEDIAN_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_MAX_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_MAX_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3740,7 +3740,7 @@ def jets.catalog.cmr.JET_MAX_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_MAX_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_MAX_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3751,7 +3751,7 @@ def jets.catalog.cmr.JET_MAX_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_MAX_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_MAX_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3762,7 +3762,7 @@ def jets.catalog.cmr.JET_MAX_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_MAX_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_MAX_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3773,7 +3773,7 @@ def jets.catalog.cmr.JET_MAX_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_MIN_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_MIN_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3784,7 +3784,7 @@ def jets.catalog.cmr.JET_MIN_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_MIN_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_MIN_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3795,7 +3795,7 @@ def jets.catalog.cmr.JET_MIN_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_MIN_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_MIN_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3806,7 +3806,7 @@ def jets.catalog.cmr.JET_MIN_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_MIN_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_MIN_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3817,7 +3817,7 @@ def jets.catalog.cmr.JET_MIN_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LT_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3828,7 +3828,7 @@ def jets.catalog.cmr.JET_LT_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LT_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3839,7 +3839,7 @@ def jets.catalog.cmr.JET_LT_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LT_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3850,7 +3850,7 @@ def jets.catalog.cmr.JET_LT_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LT_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3861,7 +3861,7 @@ def jets.catalog.cmr.JET_LT_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LE_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LE_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3872,7 +3872,7 @@ def jets.catalog.cmr.JET_LE_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LE_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LE_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3883,7 +3883,7 @@ def jets.catalog.cmr.JET_LE_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LE_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LE_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3894,7 +3894,7 @@ def jets.catalog.cmr.JET_LE_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_LE_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_LE_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3905,7 +3905,7 @@ def jets.catalog.cmr.JET_LE_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_IS_ONE_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_IS_ONE_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3916,7 +3916,7 @@ def jets.catalog.cmr.JET_IS_ONE_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_IS_ONE_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_IS_ONE_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3927,7 +3927,7 @@ def jets.catalog.cmr.JET_IS_ONE_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_IS_ONE_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_IS_ONE_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3938,7 +3938,7 @@ def jets.catalog.cmr.JET_IS_ONE_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_IS_ONE_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_IS_ONE_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3949,7 +3949,7 @@ def jets.catalog.cmr.JET_IS_ONE_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_IS_ZERO_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_IS_ZERO_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3960,7 +3960,7 @@ def jets.catalog.cmr.JET_IS_ZERO_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_IS_ZERO_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_IS_ZERO_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3971,7 +3971,7 @@ def jets.catalog.cmr.JET_IS_ZERO_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_IS_ZERO_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_IS_ZERO_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3982,7 +3982,7 @@ def jets.catalog.cmr.JET_IS_ZERO_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_IS_ZERO_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_IS_ZERO_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -3993,7 +3993,7 @@ def jets.catalog.cmr.JET_IS_ZERO_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_ONE_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_ONE_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4004,7 +4004,7 @@ def jets.catalog.cmr.JET_ONE_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_ONE_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_ONE_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4015,7 +4015,7 @@ def jets.catalog.cmr.JET_ONE_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_ONE_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_ONE_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4026,7 +4026,7 @@ def jets.catalog.cmr.JET_ONE_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_ONE_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_ONE_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4037,7 +4037,7 @@ def jets.catalog.cmr.JET_ONE_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_DECREMENT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_DECREMENT_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4048,7 +4048,7 @@ def jets.catalog.cmr.JET_FULL_DECREMENT_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_DECREMENT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_DECREMENT_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4059,7 +4059,7 @@ def jets.catalog.cmr.JET_FULL_DECREMENT_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_DECREMENT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_DECREMENT_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4070,7 +4070,7 @@ def jets.catalog.cmr.JET_FULL_DECREMENT_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_DECREMENT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_DECREMENT_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4081,7 +4081,7 @@ def jets.catalog.cmr.JET_FULL_DECREMENT_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_DECREMENT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_DECREMENT_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4092,7 +4092,7 @@ def jets.catalog.cmr.JET_DECREMENT_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_DECREMENT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_DECREMENT_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4103,7 +4103,7 @@ def jets.catalog.cmr.JET_DECREMENT_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_DECREMENT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_DECREMENT_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4114,7 +4114,7 @@ def jets.catalog.cmr.JET_DECREMENT_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_DECREMENT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_DECREMENT_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4125,7 +4125,7 @@ def jets.catalog.cmr.JET_DECREMENT_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_INCREMENT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_INCREMENT_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4136,7 +4136,7 @@ def jets.catalog.cmr.JET_FULL_INCREMENT_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_INCREMENT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_INCREMENT_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4147,7 +4147,7 @@ def jets.catalog.cmr.JET_FULL_INCREMENT_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_INCREMENT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_INCREMENT_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4158,7 +4158,7 @@ def jets.catalog.cmr.JET_FULL_INCREMENT_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_INCREMENT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_INCREMENT_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4169,7 +4169,7 @@ def jets.catalog.cmr.JET_FULL_INCREMENT_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_INCREMENT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_INCREMENT_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4180,7 +4180,7 @@ def jets.catalog.cmr.JET_INCREMENT_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_INCREMENT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_INCREMENT_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4191,7 +4191,7 @@ def jets.catalog.cmr.JET_INCREMENT_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_INCREMENT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_INCREMENT_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4202,7 +4202,7 @@ def jets.catalog.cmr.JET_INCREMENT_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_INCREMENT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_INCREMENT_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4213,7 +4213,7 @@ def jets.catalog.cmr.JET_INCREMENT_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_NEGATE_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_NEGATE_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4224,7 +4224,7 @@ def jets.catalog.cmr.JET_NEGATE_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_NEGATE_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_NEGATE_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4235,7 +4235,7 @@ def jets.catalog.cmr.JET_NEGATE_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_NEGATE_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_NEGATE_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4246,7 +4246,7 @@ def jets.catalog.cmr.JET_NEGATE_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_NEGATE_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_NEGATE_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4257,7 +4257,7 @@ def jets.catalog.cmr.JET_NEGATE_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_DIVIDES_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_DIVIDES_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4268,7 +4268,7 @@ def jets.catalog.cmr.JET_DIVIDES_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_DIVIDES_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_DIVIDES_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4279,7 +4279,7 @@ def jets.catalog.cmr.JET_DIVIDES_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_DIVIDES_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_DIVIDES_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4290,7 +4290,7 @@ def jets.catalog.cmr.JET_DIVIDES_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_DIVIDES_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_DIVIDES_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4301,7 +4301,7 @@ def jets.catalog.cmr.JET_DIVIDES_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_MODULO_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_MODULO_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4312,7 +4312,7 @@ def jets.catalog.cmr.JET_MODULO_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_MODULO_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_MODULO_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4323,7 +4323,7 @@ def jets.catalog.cmr.JET_MODULO_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_MODULO_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_MODULO_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4334,7 +4334,7 @@ def jets.catalog.cmr.JET_MODULO_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_MODULO_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_MODULO_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4345,7 +4345,7 @@ def jets.catalog.cmr.JET_MODULO_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_DIVIDE_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_DIVIDE_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4356,7 +4356,7 @@ def jets.catalog.cmr.JET_DIVIDE_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_DIVIDE_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_DIVIDE_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4367,7 +4367,7 @@ def jets.catalog.cmr.JET_DIVIDE_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_DIVIDE_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_DIVIDE_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4378,7 +4378,7 @@ def jets.catalog.cmr.JET_DIVIDE_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_DIVIDE_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_DIVIDE_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4389,7 +4389,7 @@ def jets.catalog.cmr.JET_DIVIDE_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_DIV_MOD_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_DIV_MOD_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4400,7 +4400,7 @@ def jets.catalog.cmr.JET_DIV_MOD_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_DIV_MOD_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_DIV_MOD_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4411,7 +4411,7 @@ def jets.catalog.cmr.JET_DIV_MOD_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_DIV_MOD_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_DIV_MOD_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4422,7 +4422,7 @@ def jets.catalog.cmr.JET_DIV_MOD_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_DIV_MOD_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_DIV_MOD_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4433,7 +4433,7 @@ def jets.catalog.cmr.JET_DIV_MOD_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_MULTIPLY_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_MULTIPLY_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4444,7 +4444,7 @@ def jets.catalog.cmr.JET_FULL_MULTIPLY_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_MULTIPLY_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_MULTIPLY_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4455,7 +4455,7 @@ def jets.catalog.cmr.JET_FULL_MULTIPLY_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_MULTIPLY_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_MULTIPLY_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4466,7 +4466,7 @@ def jets.catalog.cmr.JET_FULL_MULTIPLY_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_MULTIPLY_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_MULTIPLY_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4477,7 +4477,7 @@ def jets.catalog.cmr.JET_FULL_MULTIPLY_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_MULTIPLY_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_MULTIPLY_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4488,7 +4488,7 @@ def jets.catalog.cmr.JET_MULTIPLY_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_MULTIPLY_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_MULTIPLY_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4499,7 +4499,7 @@ def jets.catalog.cmr.JET_MULTIPLY_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_MULTIPLY_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_MULTIPLY_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4510,7 +4510,7 @@ def jets.catalog.cmr.JET_MULTIPLY_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_MULTIPLY_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_MULTIPLY_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4521,7 +4521,7 @@ def jets.catalog.cmr.JET_MULTIPLY_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_SUBTRACT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_SUBTRACT_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4532,7 +4532,7 @@ def jets.catalog.cmr.JET_FULL_SUBTRACT_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_SUBTRACT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_SUBTRACT_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4543,7 +4543,7 @@ def jets.catalog.cmr.JET_FULL_SUBTRACT_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_SUBTRACT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_SUBTRACT_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4554,7 +4554,7 @@ def jets.catalog.cmr.JET_FULL_SUBTRACT_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_SUBTRACT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_SUBTRACT_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4565,7 +4565,7 @@ def jets.catalog.cmr.JET_FULL_SUBTRACT_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SUBTRACT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SUBTRACT_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4576,7 +4576,7 @@ def jets.catalog.cmr.JET_SUBTRACT_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SUBTRACT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SUBTRACT_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4587,7 +4587,7 @@ def jets.catalog.cmr.JET_SUBTRACT_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SUBTRACT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SUBTRACT_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4598,7 +4598,7 @@ def jets.catalog.cmr.JET_SUBTRACT_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SUBTRACT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SUBTRACT_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4609,7 +4609,7 @@ def jets.catalog.cmr.JET_SUBTRACT_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_ADD_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_ADD_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4620,7 +4620,7 @@ def jets.catalog.cmr.JET_FULL_ADD_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_ADD_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_ADD_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4631,7 +4631,7 @@ def jets.catalog.cmr.JET_FULL_ADD_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_ADD_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_ADD_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4642,7 +4642,7 @@ def jets.catalog.cmr.JET_FULL_ADD_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_ADD_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_ADD_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4653,7 +4653,7 @@ def jets.catalog.cmr.JET_ADD_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_ADD_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_ADD_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4664,7 +4664,7 @@ def jets.catalog.cmr.JET_ADD_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_ADD_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_ADD_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4675,7 +4675,7 @@ def jets.catalog.cmr.JET_ADD_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SHA_256_BLOCK]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SHA_256_BLOCK : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4686,7 +4686,7 @@ def jets.catalog.cmr.JET_SHA_256_BLOCK : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_SHA_256_IV]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_SHA_256_IV : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4697,7 +4697,7 @@ def jets.catalog.cmr.JET_SHA_256_IV : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_MAJ_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_MAJ_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4708,7 +4708,7 @@ def jets.catalog.cmr.JET_MAJ_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_CH_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_CH_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4719,7 +4719,7 @@ def jets.catalog.cmr.JET_CH_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_XOR_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_XOR_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4730,7 +4730,7 @@ def jets.catalog.cmr.JET_XOR_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_OR_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_OR_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4741,7 +4741,7 @@ def jets.catalog.cmr.JET_OR_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_AND_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_AND_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4752,7 +4752,7 @@ def jets.catalog.cmr.JET_AND_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_EQ_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_EQ_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4763,7 +4763,7 @@ def jets.catalog.cmr.JET_EQ_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_FULL_ADD_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_FULL_ADD_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4774,7 +4774,7 @@ def jets.catalog.cmr.JET_FULL_ADD_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_ADD_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_ADD_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4785,7 +4785,7 @@ def jets.catalog.cmr.JET_ADD_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::cmr::JET_VERIFY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 345:14-345:53 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:53 -/
 @[global_simps, irreducible]
 def jets.catalog.cmr.JET_VERIFY : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -4796,7 +4796,7 @@ def jets.catalog.cmr.JET_VERIFY : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::CORE_JET_CMRS]
-    Source: 'crates/core/src/jets/catalog.rs', lines 351:8-351:78
+    Source: 'crates/core/src/jets/catalog.rs', lines 354:8-354:78
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.CORE_JET_CMRS : Array (Array Std.U8 32#usize) 368#usize :=
@@ -5048,7 +5048,7 @@ def jets.catalog.CORE_JET_CMRS : Array (Array Std.U8 32#usize) 368#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::CORE_JET_COSTS]
-    Source: 'crates/core/src/jets/catalog.rs', lines 341:8-341:71
+    Source: 'crates/core/src/jets/catalog.rs', lines 344:8-344:71
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.CORE_JET_COSTS : Array Std.U32 368#usize :=
@@ -5099,7 +5099,7 @@ def jets.catalog.CORE_JET_COSTS : Array Std.U32 368#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_TRANSACTION_ID]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_TRANSACTION_ID : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5110,7 +5110,7 @@ def jets.catalog.bitcoin.roots.JET_TRANSACTION_ID : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_VERSION]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_VERSION : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5121,7 +5121,7 @@ def jets.catalog.bitcoin.roots.JET_VERSION : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_TAPPATH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_TAPPATH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5132,7 +5132,7 @@ def jets.catalog.bitcoin.roots.JET_TAPPATH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_TAPLEAF_VERSION]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_TAPLEAF_VERSION : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5143,7 +5143,7 @@ def jets.catalog.bitcoin.roots.JET_TAPLEAF_VERSION : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_TOTAL_INPUT_VALUE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_TOTAL_INPUT_VALUE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5154,7 +5154,7 @@ def jets.catalog.bitcoin.roots.JET_TOTAL_INPUT_VALUE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_INPUT_SCRIPT_SIG_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_INPUT_SCRIPT_SIG_HASH
   : Array Std.U8 32#usize :=
@@ -5166,7 +5166,7 @@ def jets.catalog.bitcoin.roots.JET_INPUT_SCRIPT_SIG_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_INPUT_ANNEX_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_INPUT_ANNEX_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5177,7 +5177,7 @@ def jets.catalog.bitcoin.roots.JET_INPUT_ANNEX_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_INPUT_SEQUENCE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_INPUT_SEQUENCE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5188,7 +5188,7 @@ def jets.catalog.bitcoin.roots.JET_INPUT_SEQUENCE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_INPUT_SCRIPT_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_INPUT_SCRIPT_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5199,7 +5199,7 @@ def jets.catalog.bitcoin.roots.JET_INPUT_SCRIPT_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_INPUT_VALUE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_INPUT_VALUE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5210,7 +5210,7 @@ def jets.catalog.bitcoin.roots.JET_INPUT_VALUE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_INPUT_PREV_OUTPOINT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_INPUT_PREV_OUTPOINT
   : Array Std.U8 32#usize :=
@@ -5222,7 +5222,7 @@ def jets.catalog.bitcoin.roots.JET_INPUT_PREV_OUTPOINT
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_CURRENT_SCRIPT_SIG_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_CURRENT_SCRIPT_SIG_HASH
   : Array Std.U8 32#usize :=
@@ -5234,7 +5234,7 @@ def jets.catalog.bitcoin.roots.JET_CURRENT_SCRIPT_SIG_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_CURRENT_ANNEX_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_CURRENT_ANNEX_HASH
   : Array Std.U8 32#usize :=
@@ -5246,7 +5246,7 @@ def jets.catalog.bitcoin.roots.JET_CURRENT_ANNEX_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_CURRENT_SEQUENCE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_CURRENT_SEQUENCE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5257,7 +5257,7 @@ def jets.catalog.bitcoin.roots.JET_CURRENT_SEQUENCE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_CURRENT_SCRIPT_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_CURRENT_SCRIPT_HASH
   : Array Std.U8 32#usize :=
@@ -5269,7 +5269,7 @@ def jets.catalog.bitcoin.roots.JET_CURRENT_SCRIPT_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_CURRENT_VALUE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_CURRENT_VALUE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5280,7 +5280,7 @@ def jets.catalog.bitcoin.roots.JET_CURRENT_VALUE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_CURRENT_PREV_OUTPOINT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_CURRENT_PREV_OUTPOINT
   : Array Std.U8 32#usize :=
@@ -5292,7 +5292,7 @@ def jets.catalog.bitcoin.roots.JET_CURRENT_PREV_OUTPOINT
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_TOTAL_OUTPUT_VALUE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_TOTAL_OUTPUT_VALUE
   : Array Std.U8 32#usize :=
@@ -5304,7 +5304,7 @@ def jets.catalog.bitcoin.roots.JET_TOTAL_OUTPUT_VALUE
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_OUTPUT_SCRIPT_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_OUTPUT_SCRIPT_HASH
   : Array Std.U8 32#usize :=
@@ -5316,7 +5316,7 @@ def jets.catalog.bitcoin.roots.JET_OUTPUT_SCRIPT_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_OUTPUT_VALUE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_OUTPUT_VALUE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5327,7 +5327,7 @@ def jets.catalog.bitcoin.roots.JET_OUTPUT_VALUE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_FEE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_FEE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5338,7 +5338,7 @@ def jets.catalog.bitcoin.roots.JET_FEE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_LOCK_TIME]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_LOCK_TIME : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5349,7 +5349,7 @@ def jets.catalog.bitcoin.roots.JET_LOCK_TIME : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_NUM_OUTPUTS]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_NUM_OUTPUTS : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5360,7 +5360,7 @@ def jets.catalog.bitcoin.roots.JET_NUM_OUTPUTS : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_NUM_INPUTS]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_NUM_INPUTS : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5371,7 +5371,7 @@ def jets.catalog.bitcoin.roots.JET_NUM_INPUTS : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_CURRENT_INDEX]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_CURRENT_INDEX : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5382,7 +5382,7 @@ def jets.catalog.bitcoin.roots.JET_CURRENT_INDEX : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_INTERNAL_KEY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_INTERNAL_KEY : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5393,7 +5393,7 @@ def jets.catalog.bitcoin.roots.JET_INTERNAL_KEY : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_SCRIPT_CMR]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_SCRIPT_CMR : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5404,7 +5404,7 @@ def jets.catalog.bitcoin.roots.JET_SCRIPT_CMR : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_TX_IS_FINAL]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_TX_IS_FINAL : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5415,7 +5415,7 @@ def jets.catalog.bitcoin.roots.JET_TX_IS_FINAL : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_TX_LOCK_DURATION]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_TX_LOCK_DURATION : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5426,7 +5426,7 @@ def jets.catalog.bitcoin.roots.JET_TX_LOCK_DURATION : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_TX_LOCK_DISTANCE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_TX_LOCK_DISTANCE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5437,7 +5437,7 @@ def jets.catalog.bitcoin.roots.JET_TX_LOCK_DISTANCE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_TX_LOCK_TIME]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_TX_LOCK_TIME : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5448,7 +5448,7 @@ def jets.catalog.bitcoin.roots.JET_TX_LOCK_TIME : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_TX_LOCK_HEIGHT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_TX_LOCK_HEIGHT : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5459,7 +5459,7 @@ def jets.catalog.bitcoin.roots.JET_TX_LOCK_HEIGHT : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_CHECK_LOCK_DURATION]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_CHECK_LOCK_DURATION
   : Array Std.U8 32#usize :=
@@ -5471,7 +5471,7 @@ def jets.catalog.bitcoin.roots.JET_CHECK_LOCK_DURATION
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_CHECK_LOCK_DISTANCE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_CHECK_LOCK_DISTANCE
   : Array Std.U8 32#usize :=
@@ -5483,7 +5483,7 @@ def jets.catalog.bitcoin.roots.JET_CHECK_LOCK_DISTANCE
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_CHECK_LOCK_TIME]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_CHECK_LOCK_TIME : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5494,7 +5494,7 @@ def jets.catalog.bitcoin.roots.JET_CHECK_LOCK_TIME : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_CHECK_LOCK_HEIGHT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_CHECK_LOCK_HEIGHT : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5505,7 +5505,7 @@ def jets.catalog.bitcoin.roots.JET_CHECK_LOCK_HEIGHT : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_BUILD_TAPTWEAK]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_BUILD_TAPTWEAK : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5516,7 +5516,7 @@ def jets.catalog.bitcoin.roots.JET_BUILD_TAPTWEAK : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_BUILD_TAPBRANCH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_BUILD_TAPBRANCH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5527,7 +5527,7 @@ def jets.catalog.bitcoin.roots.JET_BUILD_TAPBRANCH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_BUILD_TAPLEAF_SIMPLICITY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_BUILD_TAPLEAF_SIMPLICITY
   : Array Std.U8 32#usize :=
@@ -5539,7 +5539,7 @@ def jets.catalog.bitcoin.roots.JET_BUILD_TAPLEAF_SIMPLICITY
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_ANNEX_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_ANNEX_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5550,7 +5550,7 @@ def jets.catalog.bitcoin.roots.JET_ANNEX_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_OUTPOINT_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_OUTPOINT_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5561,7 +5561,7 @@ def jets.catalog.bitcoin.roots.JET_OUTPOINT_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_TAPPATH_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_TAPPATH_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5572,7 +5572,7 @@ def jets.catalog.bitcoin.roots.JET_TAPPATH_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_TAPLEAF_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_TAPLEAF_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5583,7 +5583,7 @@ def jets.catalog.bitcoin.roots.JET_TAPLEAF_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_INPUT_SCRIPTS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_INPUT_SCRIPTS_HASH
   : Array Std.U8 32#usize :=
@@ -5595,7 +5595,7 @@ def jets.catalog.bitcoin.roots.JET_INPUT_SCRIPTS_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_INPUT_VALUES_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_INPUT_VALUES_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5606,7 +5606,7 @@ def jets.catalog.bitcoin.roots.JET_INPUT_VALUES_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_INPUT_UTXO_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_INPUT_UTXO_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5617,7 +5617,7 @@ def jets.catalog.bitcoin.roots.JET_INPUT_UTXO_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_INPUT_SCRIPT_SIGS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_INPUT_SCRIPT_SIGS_HASH
   : Array Std.U8 32#usize :=
@@ -5629,7 +5629,7 @@ def jets.catalog.bitcoin.roots.JET_INPUT_SCRIPT_SIGS_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_INPUT_ANNEXES_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_INPUT_ANNEXES_HASH
   : Array Std.U8 32#usize :=
@@ -5641,7 +5641,7 @@ def jets.catalog.bitcoin.roots.JET_INPUT_ANNEXES_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_INPUT_SEQUENCES_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_INPUT_SEQUENCES_HASH
   : Array Std.U8 32#usize :=
@@ -5653,7 +5653,7 @@ def jets.catalog.bitcoin.roots.JET_INPUT_SEQUENCES_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_INPUT_OUTPOINTS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_INPUT_OUTPOINTS_HASH
   : Array Std.U8 32#usize :=
@@ -5665,7 +5665,7 @@ def jets.catalog.bitcoin.roots.JET_INPUT_OUTPOINTS_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_INPUT_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_INPUT_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5676,7 +5676,7 @@ def jets.catalog.bitcoin.roots.JET_INPUT_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_OUTPUT_SCRIPTS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_OUTPUT_SCRIPTS_HASH
   : Array Std.U8 32#usize :=
@@ -5688,7 +5688,7 @@ def jets.catalog.bitcoin.roots.JET_OUTPUT_SCRIPTS_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_OUTPUT_VALUES_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_OUTPUT_VALUES_HASH
   : Array Std.U8 32#usize :=
@@ -5700,7 +5700,7 @@ def jets.catalog.bitcoin.roots.JET_OUTPUT_VALUES_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_OUTPUT_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_OUTPUT_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5711,7 +5711,7 @@ def jets.catalog.bitcoin.roots.JET_OUTPUT_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_INPUT_UTXOS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_INPUT_UTXOS_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5722,7 +5722,7 @@ def jets.catalog.bitcoin.roots.JET_INPUT_UTXOS_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_INPUTS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_INPUTS_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5733,7 +5733,7 @@ def jets.catalog.bitcoin.roots.JET_INPUTS_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_OUTPUTS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_OUTPUTS_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5744,7 +5744,7 @@ def jets.catalog.bitcoin.roots.JET_OUTPUTS_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_TAP_ENV_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_TAP_ENV_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5755,7 +5755,7 @@ def jets.catalog.bitcoin.roots.JET_TAP_ENV_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_TX_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_TX_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5766,7 +5766,7 @@ def jets.catalog.bitcoin.roots.JET_TX_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::roots::JET_SIG_ALL_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.roots.JET_SIG_ALL_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -5777,7 +5777,7 @@ def jets.catalog.bitcoin.roots.JET_SIG_ALL_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::BITCOIN_JET_CMRS]
-    Source: 'crates/core/src/jets/catalog.rs', lines 324:12-324:81
+    Source: 'crates/core/src/jets/catalog.rs', lines 327:12-327:81
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.BITCOIN_JET_CMRS
@@ -6091,7 +6091,7 @@ def jets.catalog.bitcoin.BITCOIN_JET_CMRS
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_CHECK_SIG_VERIFY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_CHECK_SIG_VERIFY : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6102,7 +6102,7 @@ def jets.catalog.elements_cmr.JET_CHECK_SIG_VERIFY : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_BIP_0340_VERIFY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_BIP_0340_VERIFY : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6113,7 +6113,7 @@ def jets.catalog.elements_cmr.JET_BIP_0340_VERIFY : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_POINT_VERIFY_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_POINT_VERIFY_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6124,7 +6124,7 @@ def jets.catalog.elements_cmr.JET_POINT_VERIFY_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LINEAR_VERIFY_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LINEAR_VERIFY_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6135,7 +6135,7 @@ def jets.catalog.elements_cmr.JET_LINEAR_VERIFY_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LINEAR_COMBINATION_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LINEAR_COMBINATION_1
   : Array Std.U8 32#usize :=
@@ -6147,7 +6147,7 @@ def jets.catalog.elements_cmr.JET_LINEAR_COMBINATION_1
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_HASH_TO_CURVE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_HASH_TO_CURVE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6158,7 +6158,7 @@ def jets.catalog.elements_cmr.JET_HASH_TO_CURVE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SWU]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SWU : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6169,7 +6169,7 @@ def jets.catalog.elements_cmr.JET_SWU : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_GENERATE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_GENERATE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6180,7 +6180,7 @@ def jets.catalog.elements_cmr.JET_GENERATE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SCALE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SCALE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6191,7 +6191,7 @@ def jets.catalog.elements_cmr.JET_SCALE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_DECOMPRESS]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_DECOMPRESS : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6202,7 +6202,7 @@ def jets.catalog.elements_cmr.JET_DECOMPRESS : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_GE_IS_ON_CURVE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_GE_IS_ON_CURVE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6213,7 +6213,7 @@ def jets.catalog.elements_cmr.JET_GE_IS_ON_CURVE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_GEJ_IS_ON_CURVE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_GEJ_IS_ON_CURVE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6224,7 +6224,7 @@ def jets.catalog.elements_cmr.JET_GEJ_IS_ON_CURVE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_GEJ_Y_IS_ODD]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_GEJ_Y_IS_ODD : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6235,7 +6235,7 @@ def jets.catalog.elements_cmr.JET_GEJ_Y_IS_ODD : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_GEJ_X_EQUIV]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_GEJ_X_EQUIV : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6246,7 +6246,7 @@ def jets.catalog.elements_cmr.JET_GEJ_X_EQUIV : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_GEJ_GE_EQUIV]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_GEJ_GE_EQUIV : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6257,7 +6257,7 @@ def jets.catalog.elements_cmr.JET_GEJ_GE_EQUIV : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_GEJ_EQUIV]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_GEJ_EQUIV : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6268,7 +6268,7 @@ def jets.catalog.elements_cmr.JET_GEJ_EQUIV : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_GEJ_IS_INFINITY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_GEJ_IS_INFINITY : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6279,7 +6279,7 @@ def jets.catalog.elements_cmr.JET_GEJ_IS_INFINITY : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_GEJ_GE_ADD]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_GEJ_GE_ADD : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6290,7 +6290,7 @@ def jets.catalog.elements_cmr.JET_GEJ_GE_ADD : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_GEJ_GE_ADD_EX]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_GEJ_GE_ADD_EX : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6301,7 +6301,7 @@ def jets.catalog.elements_cmr.JET_GEJ_GE_ADD_EX : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_GEJ_ADD]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_GEJ_ADD : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6312,7 +6312,7 @@ def jets.catalog.elements_cmr.JET_GEJ_ADD : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_GEJ_DOUBLE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_GEJ_DOUBLE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6323,7 +6323,7 @@ def jets.catalog.elements_cmr.JET_GEJ_DOUBLE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_GE_NEGATE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_GE_NEGATE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6334,7 +6334,7 @@ def jets.catalog.elements_cmr.JET_GE_NEGATE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_GEJ_NEGATE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_GEJ_NEGATE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6345,7 +6345,7 @@ def jets.catalog.elements_cmr.JET_GEJ_NEGATE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_GEJ_NORMALIZE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_GEJ_NORMALIZE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6356,7 +6356,7 @@ def jets.catalog.elements_cmr.JET_GEJ_NORMALIZE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_GEJ_RESCALE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_GEJ_RESCALE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6367,7 +6367,7 @@ def jets.catalog.elements_cmr.JET_GEJ_RESCALE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_GEJ_INFINITY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_GEJ_INFINITY : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6378,7 +6378,7 @@ def jets.catalog.elements_cmr.JET_GEJ_INFINITY : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SCALAR_IS_ZERO]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SCALAR_IS_ZERO : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6389,7 +6389,7 @@ def jets.catalog.elements_cmr.JET_SCALAR_IS_ZERO : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SCALAR_INVERT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SCALAR_INVERT : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6400,7 +6400,7 @@ def jets.catalog.elements_cmr.JET_SCALAR_INVERT : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SCALAR_MULTIPLY_LAMBDA]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SCALAR_MULTIPLY_LAMBDA
   : Array Std.U8 32#usize :=
@@ -6412,7 +6412,7 @@ def jets.catalog.elements_cmr.JET_SCALAR_MULTIPLY_LAMBDA
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SCALAR_MULTIPLY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SCALAR_MULTIPLY : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6423,7 +6423,7 @@ def jets.catalog.elements_cmr.JET_SCALAR_MULTIPLY : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SCALAR_SQUARE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SCALAR_SQUARE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6434,7 +6434,7 @@ def jets.catalog.elements_cmr.JET_SCALAR_SQUARE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SCALAR_ADD]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SCALAR_ADD : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6445,7 +6445,7 @@ def jets.catalog.elements_cmr.JET_SCALAR_ADD : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SCALAR_NEGATE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SCALAR_NEGATE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6456,7 +6456,7 @@ def jets.catalog.elements_cmr.JET_SCALAR_NEGATE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SCALAR_NORMALIZE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SCALAR_NORMALIZE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6467,7 +6467,7 @@ def jets.catalog.elements_cmr.JET_SCALAR_NORMALIZE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FE_IS_ODD]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FE_IS_ODD : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6478,7 +6478,7 @@ def jets.catalog.elements_cmr.JET_FE_IS_ODD : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FE_IS_ZERO]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FE_IS_ZERO : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6489,7 +6489,7 @@ def jets.catalog.elements_cmr.JET_FE_IS_ZERO : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FE_SQUARE_ROOT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FE_SQUARE_ROOT : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6500,7 +6500,7 @@ def jets.catalog.elements_cmr.JET_FE_SQUARE_ROOT : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FE_INVERT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FE_INVERT : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6511,7 +6511,7 @@ def jets.catalog.elements_cmr.JET_FE_INVERT : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FE_MULTIPLY_BETA]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FE_MULTIPLY_BETA : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6522,7 +6522,7 @@ def jets.catalog.elements_cmr.JET_FE_MULTIPLY_BETA : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FE_MULTIPLY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FE_MULTIPLY : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6533,7 +6533,7 @@ def jets.catalog.elements_cmr.JET_FE_MULTIPLY : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FE_SQUARE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FE_SQUARE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6544,7 +6544,7 @@ def jets.catalog.elements_cmr.JET_FE_SQUARE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FE_ADD]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FE_ADD : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6555,7 +6555,7 @@ def jets.catalog.elements_cmr.JET_FE_ADD : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FE_NEGATE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FE_NEGATE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6566,7 +6566,7 @@ def jets.catalog.elements_cmr.JET_FE_NEGATE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FE_NORMALIZE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FE_NORMALIZE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6577,7 +6577,7 @@ def jets.catalog.elements_cmr.JET_FE_NORMALIZE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_TAPDATA_INIT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_TAPDATA_INIT : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6588,7 +6588,7 @@ def jets.catalog.elements_cmr.JET_TAPDATA_INIT : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SHA_256_CTX_8_FINALIZE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SHA_256_CTX_8_FINALIZE
   : Array Std.U8 32#usize :=
@@ -6600,7 +6600,7 @@ def jets.catalog.elements_cmr.JET_SHA_256_CTX_8_FINALIZE
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SHA_256_CTX_8_ADD_BUFFER_511]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SHA_256_CTX_8_ADD_BUFFER_511
   : Array Std.U8 32#usize :=
@@ -6612,7 +6612,7 @@ def jets.catalog.elements_cmr.JET_SHA_256_CTX_8_ADD_BUFFER_511
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SHA_256_CTX_8_ADD_512]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SHA_256_CTX_8_ADD_512
   : Array Std.U8 32#usize :=
@@ -6624,7 +6624,7 @@ def jets.catalog.elements_cmr.JET_SHA_256_CTX_8_ADD_512
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SHA_256_CTX_8_ADD_256]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SHA_256_CTX_8_ADD_256
   : Array Std.U8 32#usize :=
@@ -6636,7 +6636,7 @@ def jets.catalog.elements_cmr.JET_SHA_256_CTX_8_ADD_256
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SHA_256_CTX_8_ADD_128]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SHA_256_CTX_8_ADD_128
   : Array Std.U8 32#usize :=
@@ -6648,7 +6648,7 @@ def jets.catalog.elements_cmr.JET_SHA_256_CTX_8_ADD_128
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SHA_256_CTX_8_ADD_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SHA_256_CTX_8_ADD_64
   : Array Std.U8 32#usize :=
@@ -6660,7 +6660,7 @@ def jets.catalog.elements_cmr.JET_SHA_256_CTX_8_ADD_64
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SHA_256_CTX_8_ADD_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SHA_256_CTX_8_ADD_32
   : Array Std.U8 32#usize :=
@@ -6672,7 +6672,7 @@ def jets.catalog.elements_cmr.JET_SHA_256_CTX_8_ADD_32
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SHA_256_CTX_8_ADD_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SHA_256_CTX_8_ADD_16
   : Array Std.U8 32#usize :=
@@ -6684,7 +6684,7 @@ def jets.catalog.elements_cmr.JET_SHA_256_CTX_8_ADD_16
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SHA_256_CTX_8_ADD_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SHA_256_CTX_8_ADD_8
   : Array Std.U8 32#usize :=
@@ -6696,7 +6696,7 @@ def jets.catalog.elements_cmr.JET_SHA_256_CTX_8_ADD_8
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SHA_256_CTX_8_ADD_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SHA_256_CTX_8_ADD_4
   : Array Std.U8 32#usize :=
@@ -6708,7 +6708,7 @@ def jets.catalog.elements_cmr.JET_SHA_256_CTX_8_ADD_4
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SHA_256_CTX_8_ADD_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SHA_256_CTX_8_ADD_2
   : Array Std.U8 32#usize :=
@@ -6720,7 +6720,7 @@ def jets.catalog.elements_cmr.JET_SHA_256_CTX_8_ADD_2
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SHA_256_CTX_8_ADD_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SHA_256_CTX_8_ADD_1
   : Array Std.U8 32#usize :=
@@ -6732,7 +6732,7 @@ def jets.catalog.elements_cmr.JET_SHA_256_CTX_8_ADD_1
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SHA_256_CTX_8_INIT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SHA_256_CTX_8_INIT : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6743,7 +6743,7 @@ def jets.catalog.elements_cmr.JET_SHA_256_CTX_8_INIT : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_EQ_256]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_EQ_256 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6754,7 +6754,7 @@ def jets.catalog.elements_cmr.JET_EQ_256 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_ROTATE_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_ROTATE_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6765,7 +6765,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_ROTATE_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_ROTATE_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_ROTATE_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6776,7 +6776,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_ROTATE_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_ROTATE_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_ROTATE_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6787,7 +6787,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_ROTATE_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_ROTATE_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_ROTATE_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6798,7 +6798,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_ROTATE_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_ROTATE_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_ROTATE_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6809,7 +6809,7 @@ def jets.catalog.elements_cmr.JET_LEFT_ROTATE_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_ROTATE_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_ROTATE_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6820,7 +6820,7 @@ def jets.catalog.elements_cmr.JET_LEFT_ROTATE_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_ROTATE_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_ROTATE_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6831,7 +6831,7 @@ def jets.catalog.elements_cmr.JET_LEFT_ROTATE_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_ROTATE_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_ROTATE_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6842,7 +6842,7 @@ def jets.catalog.elements_cmr.JET_LEFT_ROTATE_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_SHIFT_WITH_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_SHIFT_WITH_64
   : Array Std.U8 32#usize :=
@@ -6854,7 +6854,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_SHIFT_WITH_64
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_SHIFT_WITH_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_SHIFT_WITH_32
   : Array Std.U8 32#usize :=
@@ -6866,7 +6866,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_SHIFT_WITH_32
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_SHIFT_WITH_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_SHIFT_WITH_16
   : Array Std.U8 32#usize :=
@@ -6878,7 +6878,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_SHIFT_WITH_16
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_SHIFT_WITH_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_SHIFT_WITH_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6889,7 +6889,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_SHIFT_WITH_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_SHIFT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_SHIFT_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6900,7 +6900,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_SHIFT_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_SHIFT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_SHIFT_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6911,7 +6911,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_SHIFT_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_SHIFT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_SHIFT_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6922,7 +6922,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_SHIFT_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_SHIFT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_SHIFT_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6933,7 +6933,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_SHIFT_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_SHIFT_WITH_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_SHIFT_WITH_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6944,7 +6944,7 @@ def jets.catalog.elements_cmr.JET_LEFT_SHIFT_WITH_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_SHIFT_WITH_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_SHIFT_WITH_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6955,7 +6955,7 @@ def jets.catalog.elements_cmr.JET_LEFT_SHIFT_WITH_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_SHIFT_WITH_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_SHIFT_WITH_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6966,7 +6966,7 @@ def jets.catalog.elements_cmr.JET_LEFT_SHIFT_WITH_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_SHIFT_WITH_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_SHIFT_WITH_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6977,7 +6977,7 @@ def jets.catalog.elements_cmr.JET_LEFT_SHIFT_WITH_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_SHIFT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_SHIFT_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6988,7 +6988,7 @@ def jets.catalog.elements_cmr.JET_LEFT_SHIFT_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_SHIFT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_SHIFT_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -6999,7 +6999,7 @@ def jets.catalog.elements_cmr.JET_LEFT_SHIFT_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_SHIFT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_SHIFT_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7010,7 +7010,7 @@ def jets.catalog.elements_cmr.JET_LEFT_SHIFT_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_SHIFT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_SHIFT_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7021,7 +7021,7 @@ def jets.catalog.elements_cmr.JET_LEFT_SHIFT_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_EXTEND_32_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_EXTEND_32_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7032,7 +7032,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_EXTEND_32_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_EXTEND_16_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_EXTEND_16_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7043,7 +7043,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_EXTEND_16_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_EXTEND_16_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_EXTEND_16_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7054,7 +7054,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_EXTEND_16_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_EXTEND_8_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_EXTEND_8_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7065,7 +7065,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_EXTEND_8_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_EXTEND_8_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_EXTEND_8_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7076,7 +7076,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_EXTEND_8_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_EXTEND_8_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_EXTEND_8_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7087,7 +7087,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_EXTEND_8_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_EXTEND_32_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_EXTEND_32_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7098,7 +7098,7 @@ def jets.catalog.elements_cmr.JET_LEFT_EXTEND_32_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_EXTEND_16_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_EXTEND_16_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7109,7 +7109,7 @@ def jets.catalog.elements_cmr.JET_LEFT_EXTEND_16_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_EXTEND_16_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_EXTEND_16_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7120,7 +7120,7 @@ def jets.catalog.elements_cmr.JET_LEFT_EXTEND_16_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_EXTEND_8_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_EXTEND_8_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7131,7 +7131,7 @@ def jets.catalog.elements_cmr.JET_LEFT_EXTEND_8_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_EXTEND_8_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_EXTEND_8_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7142,7 +7142,7 @@ def jets.catalog.elements_cmr.JET_LEFT_EXTEND_8_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_EXTEND_8_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_EXTEND_8_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7153,7 +7153,7 @@ def jets.catalog.elements_cmr.JET_LEFT_EXTEND_8_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_EXTEND_1_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_EXTEND_1_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7164,7 +7164,7 @@ def jets.catalog.elements_cmr.JET_LEFT_EXTEND_1_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_EXTEND_1_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_EXTEND_1_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7175,7 +7175,7 @@ def jets.catalog.elements_cmr.JET_LEFT_EXTEND_1_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_EXTEND_1_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_EXTEND_1_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7186,7 +7186,7 @@ def jets.catalog.elements_cmr.JET_LEFT_EXTEND_1_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_EXTEND_1_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_EXTEND_1_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7197,7 +7197,7 @@ def jets.catalog.elements_cmr.JET_LEFT_EXTEND_1_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_PAD_HIGH_32_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_PAD_HIGH_32_64
   : Array Std.U8 32#usize :=
@@ -7209,7 +7209,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_PAD_HIGH_32_64
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_PAD_HIGH_16_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_PAD_HIGH_16_64
   : Array Std.U8 32#usize :=
@@ -7221,7 +7221,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_PAD_HIGH_16_64
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_PAD_HIGH_16_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_PAD_HIGH_16_32
   : Array Std.U8 32#usize :=
@@ -7233,7 +7233,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_PAD_HIGH_16_32
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_PAD_HIGH_8_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_PAD_HIGH_8_64
   : Array Std.U8 32#usize :=
@@ -7245,7 +7245,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_PAD_HIGH_8_64
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_PAD_HIGH_8_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_PAD_HIGH_8_32
   : Array Std.U8 32#usize :=
@@ -7257,7 +7257,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_PAD_HIGH_8_32
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_PAD_HIGH_8_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_PAD_HIGH_8_16
   : Array Std.U8 32#usize :=
@@ -7269,7 +7269,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_PAD_HIGH_8_16
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_PAD_HIGH_1_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_PAD_HIGH_1_64
   : Array Std.U8 32#usize :=
@@ -7281,7 +7281,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_PAD_HIGH_1_64
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_PAD_HIGH_1_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_PAD_HIGH_1_32
   : Array Std.U8 32#usize :=
@@ -7293,7 +7293,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_PAD_HIGH_1_32
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_PAD_HIGH_1_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_PAD_HIGH_1_16
   : Array Std.U8 32#usize :=
@@ -7305,7 +7305,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_PAD_HIGH_1_16
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_PAD_HIGH_1_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_PAD_HIGH_1_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7316,7 +7316,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_PAD_HIGH_1_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_PAD_LOW_32_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_PAD_LOW_32_64
   : Array Std.U8 32#usize :=
@@ -7328,7 +7328,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_PAD_LOW_32_64
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_PAD_LOW_16_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_PAD_LOW_16_64
   : Array Std.U8 32#usize :=
@@ -7340,7 +7340,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_PAD_LOW_16_64
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_PAD_LOW_16_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_PAD_LOW_16_32
   : Array Std.U8 32#usize :=
@@ -7352,7 +7352,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_PAD_LOW_16_32
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_PAD_LOW_8_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_PAD_LOW_8_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7363,7 +7363,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_PAD_LOW_8_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_PAD_LOW_8_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_PAD_LOW_8_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7374,7 +7374,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_PAD_LOW_8_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_PAD_LOW_8_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_PAD_LOW_8_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7385,7 +7385,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_PAD_LOW_8_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_PAD_LOW_1_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_PAD_LOW_1_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7396,7 +7396,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_PAD_LOW_1_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_PAD_LOW_1_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_PAD_LOW_1_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7407,7 +7407,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_PAD_LOW_1_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_PAD_LOW_1_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_PAD_LOW_1_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7418,7 +7418,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_PAD_LOW_1_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHT_PAD_LOW_1_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHT_PAD_LOW_1_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7429,7 +7429,7 @@ def jets.catalog.elements_cmr.JET_RIGHT_PAD_LOW_1_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_PAD_HIGH_32_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_PAD_HIGH_32_64
   : Array Std.U8 32#usize :=
@@ -7441,7 +7441,7 @@ def jets.catalog.elements_cmr.JET_LEFT_PAD_HIGH_32_64
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_PAD_HIGH_16_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_PAD_HIGH_16_64
   : Array Std.U8 32#usize :=
@@ -7453,7 +7453,7 @@ def jets.catalog.elements_cmr.JET_LEFT_PAD_HIGH_16_64
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_PAD_HIGH_16_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_PAD_HIGH_16_32
   : Array Std.U8 32#usize :=
@@ -7465,7 +7465,7 @@ def jets.catalog.elements_cmr.JET_LEFT_PAD_HIGH_16_32
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_PAD_HIGH_8_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_PAD_HIGH_8_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7476,7 +7476,7 @@ def jets.catalog.elements_cmr.JET_LEFT_PAD_HIGH_8_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_PAD_HIGH_8_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_PAD_HIGH_8_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7487,7 +7487,7 @@ def jets.catalog.elements_cmr.JET_LEFT_PAD_HIGH_8_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_PAD_HIGH_8_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_PAD_HIGH_8_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7498,7 +7498,7 @@ def jets.catalog.elements_cmr.JET_LEFT_PAD_HIGH_8_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_PAD_HIGH_1_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_PAD_HIGH_1_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7509,7 +7509,7 @@ def jets.catalog.elements_cmr.JET_LEFT_PAD_HIGH_1_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_PAD_HIGH_1_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_PAD_HIGH_1_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7520,7 +7520,7 @@ def jets.catalog.elements_cmr.JET_LEFT_PAD_HIGH_1_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_PAD_HIGH_1_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_PAD_HIGH_1_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7531,7 +7531,7 @@ def jets.catalog.elements_cmr.JET_LEFT_PAD_HIGH_1_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_PAD_HIGH_1_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_PAD_HIGH_1_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7542,7 +7542,7 @@ def jets.catalog.elements_cmr.JET_LEFT_PAD_HIGH_1_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_PAD_LOW_32_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_PAD_LOW_32_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7553,7 +7553,7 @@ def jets.catalog.elements_cmr.JET_LEFT_PAD_LOW_32_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_PAD_LOW_16_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_PAD_LOW_16_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7564,7 +7564,7 @@ def jets.catalog.elements_cmr.JET_LEFT_PAD_LOW_16_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_PAD_LOW_16_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_PAD_LOW_16_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7575,7 +7575,7 @@ def jets.catalog.elements_cmr.JET_LEFT_PAD_LOW_16_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_PAD_LOW_8_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_PAD_LOW_8_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7586,7 +7586,7 @@ def jets.catalog.elements_cmr.JET_LEFT_PAD_LOW_8_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_PAD_LOW_8_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_PAD_LOW_8_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7597,7 +7597,7 @@ def jets.catalog.elements_cmr.JET_LEFT_PAD_LOW_8_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_PAD_LOW_8_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_PAD_LOW_8_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7608,7 +7608,7 @@ def jets.catalog.elements_cmr.JET_LEFT_PAD_LOW_8_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_PAD_LOW_1_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_PAD_LOW_1_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7619,7 +7619,7 @@ def jets.catalog.elements_cmr.JET_LEFT_PAD_LOW_1_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_PAD_LOW_1_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_PAD_LOW_1_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7630,7 +7630,7 @@ def jets.catalog.elements_cmr.JET_LEFT_PAD_LOW_1_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_PAD_LOW_1_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_PAD_LOW_1_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7641,7 +7641,7 @@ def jets.catalog.elements_cmr.JET_LEFT_PAD_LOW_1_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFT_PAD_LOW_1_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFT_PAD_LOW_1_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7652,7 +7652,7 @@ def jets.catalog.elements_cmr.JET_LEFT_PAD_LOW_1_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHTMOST_64_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHTMOST_64_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7663,7 +7663,7 @@ def jets.catalog.elements_cmr.JET_RIGHTMOST_64_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHTMOST_64_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHTMOST_64_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7674,7 +7674,7 @@ def jets.catalog.elements_cmr.JET_RIGHTMOST_64_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHTMOST_64_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHTMOST_64_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7685,7 +7685,7 @@ def jets.catalog.elements_cmr.JET_RIGHTMOST_64_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHTMOST_64_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHTMOST_64_4 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7696,7 +7696,7 @@ def jets.catalog.elements_cmr.JET_RIGHTMOST_64_4 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHTMOST_64_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHTMOST_64_2 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7707,7 +7707,7 @@ def jets.catalog.elements_cmr.JET_RIGHTMOST_64_2 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHTMOST_64_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHTMOST_64_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7718,7 +7718,7 @@ def jets.catalog.elements_cmr.JET_RIGHTMOST_64_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHTMOST_32_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHTMOST_32_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7729,7 +7729,7 @@ def jets.catalog.elements_cmr.JET_RIGHTMOST_32_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHTMOST_32_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHTMOST_32_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7740,7 +7740,7 @@ def jets.catalog.elements_cmr.JET_RIGHTMOST_32_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHTMOST_32_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHTMOST_32_4 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7751,7 +7751,7 @@ def jets.catalog.elements_cmr.JET_RIGHTMOST_32_4 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHTMOST_32_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHTMOST_32_2 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7762,7 +7762,7 @@ def jets.catalog.elements_cmr.JET_RIGHTMOST_32_2 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHTMOST_32_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHTMOST_32_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7773,7 +7773,7 @@ def jets.catalog.elements_cmr.JET_RIGHTMOST_32_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHTMOST_16_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHTMOST_16_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7784,7 +7784,7 @@ def jets.catalog.elements_cmr.JET_RIGHTMOST_16_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHTMOST_16_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHTMOST_16_4 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7795,7 +7795,7 @@ def jets.catalog.elements_cmr.JET_RIGHTMOST_16_4 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHTMOST_16_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHTMOST_16_2 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7806,7 +7806,7 @@ def jets.catalog.elements_cmr.JET_RIGHTMOST_16_2 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHTMOST_16_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHTMOST_16_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7817,7 +7817,7 @@ def jets.catalog.elements_cmr.JET_RIGHTMOST_16_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHTMOST_8_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHTMOST_8_4 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7828,7 +7828,7 @@ def jets.catalog.elements_cmr.JET_RIGHTMOST_8_4 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHTMOST_8_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHTMOST_8_2 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7839,7 +7839,7 @@ def jets.catalog.elements_cmr.JET_RIGHTMOST_8_2 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_RIGHTMOST_8_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_RIGHTMOST_8_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7850,7 +7850,7 @@ def jets.catalog.elements_cmr.JET_RIGHTMOST_8_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFTMOST_64_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFTMOST_64_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7861,7 +7861,7 @@ def jets.catalog.elements_cmr.JET_LEFTMOST_64_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFTMOST_64_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFTMOST_64_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7872,7 +7872,7 @@ def jets.catalog.elements_cmr.JET_LEFTMOST_64_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFTMOST_64_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFTMOST_64_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7883,7 +7883,7 @@ def jets.catalog.elements_cmr.JET_LEFTMOST_64_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFTMOST_64_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFTMOST_64_4 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7894,7 +7894,7 @@ def jets.catalog.elements_cmr.JET_LEFTMOST_64_4 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFTMOST_64_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFTMOST_64_2 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7905,7 +7905,7 @@ def jets.catalog.elements_cmr.JET_LEFTMOST_64_2 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFTMOST_64_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFTMOST_64_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7916,7 +7916,7 @@ def jets.catalog.elements_cmr.JET_LEFTMOST_64_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFTMOST_32_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFTMOST_32_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7927,7 +7927,7 @@ def jets.catalog.elements_cmr.JET_LEFTMOST_32_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFTMOST_32_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFTMOST_32_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7938,7 +7938,7 @@ def jets.catalog.elements_cmr.JET_LEFTMOST_32_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFTMOST_32_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFTMOST_32_4 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7949,7 +7949,7 @@ def jets.catalog.elements_cmr.JET_LEFTMOST_32_4 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFTMOST_32_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFTMOST_32_2 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7960,7 +7960,7 @@ def jets.catalog.elements_cmr.JET_LEFTMOST_32_2 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFTMOST_32_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFTMOST_32_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7971,7 +7971,7 @@ def jets.catalog.elements_cmr.JET_LEFTMOST_32_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFTMOST_16_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFTMOST_16_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7982,7 +7982,7 @@ def jets.catalog.elements_cmr.JET_LEFTMOST_16_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFTMOST_16_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFTMOST_16_4 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -7993,7 +7993,7 @@ def jets.catalog.elements_cmr.JET_LEFTMOST_16_4 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFTMOST_16_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFTMOST_16_2 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8004,7 +8004,7 @@ def jets.catalog.elements_cmr.JET_LEFTMOST_16_2 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFTMOST_16_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFTMOST_16_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8015,7 +8015,7 @@ def jets.catalog.elements_cmr.JET_LEFTMOST_16_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFTMOST_8_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFTMOST_8_4 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8026,7 +8026,7 @@ def jets.catalog.elements_cmr.JET_LEFTMOST_8_4 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFTMOST_8_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFTMOST_8_2 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8037,7 +8037,7 @@ def jets.catalog.elements_cmr.JET_LEFTMOST_8_2 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LEFTMOST_8_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LEFTMOST_8_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8048,7 +8048,7 @@ def jets.catalog.elements_cmr.JET_LEFTMOST_8_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_RIGHT_SHIFT_64_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_64_32
   : Array Std.U8 32#usize :=
@@ -8060,7 +8060,7 @@ def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_64_32
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_RIGHT_SHIFT_64_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_64_16
   : Array Std.U8 32#usize :=
@@ -8072,7 +8072,7 @@ def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_64_16
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_RIGHT_SHIFT_64_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_64_8
   : Array Std.U8 32#usize :=
@@ -8084,7 +8084,7 @@ def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_64_8
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_RIGHT_SHIFT_64_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_64_4
   : Array Std.U8 32#usize :=
@@ -8096,7 +8096,7 @@ def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_64_4
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_RIGHT_SHIFT_64_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_64_2
   : Array Std.U8 32#usize :=
@@ -8108,7 +8108,7 @@ def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_64_2
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_RIGHT_SHIFT_64_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_64_1
   : Array Std.U8 32#usize :=
@@ -8120,7 +8120,7 @@ def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_64_1
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_RIGHT_SHIFT_32_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_32_16
   : Array Std.U8 32#usize :=
@@ -8132,7 +8132,7 @@ def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_32_16
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_RIGHT_SHIFT_32_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_32_8
   : Array Std.U8 32#usize :=
@@ -8144,7 +8144,7 @@ def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_32_8
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_RIGHT_SHIFT_32_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_32_4
   : Array Std.U8 32#usize :=
@@ -8156,7 +8156,7 @@ def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_32_4
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_RIGHT_SHIFT_32_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_32_2
   : Array Std.U8 32#usize :=
@@ -8168,7 +8168,7 @@ def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_32_2
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_RIGHT_SHIFT_32_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_32_1
   : Array Std.U8 32#usize :=
@@ -8180,7 +8180,7 @@ def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_32_1
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_RIGHT_SHIFT_16_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_16_8
   : Array Std.U8 32#usize :=
@@ -8192,7 +8192,7 @@ def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_16_8
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_RIGHT_SHIFT_16_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_16_4
   : Array Std.U8 32#usize :=
@@ -8204,7 +8204,7 @@ def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_16_4
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_RIGHT_SHIFT_16_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_16_2
   : Array Std.U8 32#usize :=
@@ -8216,7 +8216,7 @@ def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_16_2
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_RIGHT_SHIFT_16_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_16_1
   : Array Std.U8 32#usize :=
@@ -8228,7 +8228,7 @@ def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_16_1
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_RIGHT_SHIFT_8_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_8_4
   : Array Std.U8 32#usize :=
@@ -8240,7 +8240,7 @@ def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_8_4
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_RIGHT_SHIFT_8_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_8_2
   : Array Std.U8 32#usize :=
@@ -8252,7 +8252,7 @@ def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_8_2
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_RIGHT_SHIFT_8_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_8_1
   : Array Std.U8 32#usize :=
@@ -8264,7 +8264,7 @@ def jets.catalog.elements_cmr.JET_FULL_RIGHT_SHIFT_8_1
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_LEFT_SHIFT_64_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_64_32
   : Array Std.U8 32#usize :=
@@ -8276,7 +8276,7 @@ def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_64_32
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_LEFT_SHIFT_64_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_64_16
   : Array Std.U8 32#usize :=
@@ -8288,7 +8288,7 @@ def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_64_16
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_LEFT_SHIFT_64_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_64_8
   : Array Std.U8 32#usize :=
@@ -8300,7 +8300,7 @@ def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_64_8
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_LEFT_SHIFT_64_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_64_4
   : Array Std.U8 32#usize :=
@@ -8312,7 +8312,7 @@ def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_64_4
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_LEFT_SHIFT_64_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_64_2
   : Array Std.U8 32#usize :=
@@ -8324,7 +8324,7 @@ def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_64_2
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_LEFT_SHIFT_64_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_64_1
   : Array Std.U8 32#usize :=
@@ -8336,7 +8336,7 @@ def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_64_1
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_LEFT_SHIFT_32_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_32_16
   : Array Std.U8 32#usize :=
@@ -8348,7 +8348,7 @@ def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_32_16
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_LEFT_SHIFT_32_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_32_8
   : Array Std.U8 32#usize :=
@@ -8360,7 +8360,7 @@ def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_32_8
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_LEFT_SHIFT_32_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_32_4
   : Array Std.U8 32#usize :=
@@ -8372,7 +8372,7 @@ def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_32_4
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_LEFT_SHIFT_32_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_32_2
   : Array Std.U8 32#usize :=
@@ -8384,7 +8384,7 @@ def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_32_2
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_LEFT_SHIFT_32_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_32_1
   : Array Std.U8 32#usize :=
@@ -8396,7 +8396,7 @@ def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_32_1
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_LEFT_SHIFT_16_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_16_8
   : Array Std.U8 32#usize :=
@@ -8408,7 +8408,7 @@ def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_16_8
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_LEFT_SHIFT_16_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_16_4
   : Array Std.U8 32#usize :=
@@ -8420,7 +8420,7 @@ def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_16_4
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_LEFT_SHIFT_16_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_16_2
   : Array Std.U8 32#usize :=
@@ -8432,7 +8432,7 @@ def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_16_2
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_LEFT_SHIFT_16_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_16_1
   : Array Std.U8 32#usize :=
@@ -8444,7 +8444,7 @@ def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_16_1
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_LEFT_SHIFT_8_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_8_4
   : Array Std.U8 32#usize :=
@@ -8456,7 +8456,7 @@ def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_8_4
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_LEFT_SHIFT_8_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_8_2
   : Array Std.U8 32#usize :=
@@ -8468,7 +8468,7 @@ def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_8_2
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_LEFT_SHIFT_8_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_8_1
   : Array Std.U8 32#usize :=
@@ -8480,7 +8480,7 @@ def jets.catalog.elements_cmr.JET_FULL_LEFT_SHIFT_8_1
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SOME_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SOME_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8491,7 +8491,7 @@ def jets.catalog.elements_cmr.JET_SOME_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SOME_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SOME_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8502,7 +8502,7 @@ def jets.catalog.elements_cmr.JET_SOME_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SOME_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SOME_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8513,7 +8513,7 @@ def jets.catalog.elements_cmr.JET_SOME_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SOME_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SOME_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8524,7 +8524,7 @@ def jets.catalog.elements_cmr.JET_SOME_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SOME_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SOME_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8535,7 +8535,7 @@ def jets.catalog.elements_cmr.JET_SOME_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_ALL_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_ALL_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8546,7 +8546,7 @@ def jets.catalog.elements_cmr.JET_ALL_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_ALL_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_ALL_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8557,7 +8557,7 @@ def jets.catalog.elements_cmr.JET_ALL_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_ALL_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_ALL_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8568,7 +8568,7 @@ def jets.catalog.elements_cmr.JET_ALL_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_ALL_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_ALL_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8579,7 +8579,7 @@ def jets.catalog.elements_cmr.JET_ALL_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_HIGH_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_HIGH_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8590,7 +8590,7 @@ def jets.catalog.elements_cmr.JET_HIGH_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_HIGH_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_HIGH_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8601,7 +8601,7 @@ def jets.catalog.elements_cmr.JET_HIGH_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_HIGH_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_HIGH_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8612,7 +8612,7 @@ def jets.catalog.elements_cmr.JET_HIGH_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_HIGH_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_HIGH_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8623,7 +8623,7 @@ def jets.catalog.elements_cmr.JET_HIGH_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_HIGH_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_HIGH_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8634,7 +8634,7 @@ def jets.catalog.elements_cmr.JET_HIGH_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LOW_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LOW_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8645,7 +8645,7 @@ def jets.catalog.elements_cmr.JET_LOW_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LOW_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LOW_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8656,7 +8656,7 @@ def jets.catalog.elements_cmr.JET_LOW_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LOW_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LOW_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8667,7 +8667,7 @@ def jets.catalog.elements_cmr.JET_LOW_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LOW_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LOW_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8678,7 +8678,7 @@ def jets.catalog.elements_cmr.JET_LOW_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LOW_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LOW_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8689,7 +8689,7 @@ def jets.catalog.elements_cmr.JET_LOW_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_COMPLEMENT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_COMPLEMENT_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8700,7 +8700,7 @@ def jets.catalog.elements_cmr.JET_COMPLEMENT_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_COMPLEMENT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_COMPLEMENT_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8711,7 +8711,7 @@ def jets.catalog.elements_cmr.JET_COMPLEMENT_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_COMPLEMENT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_COMPLEMENT_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8722,7 +8722,7 @@ def jets.catalog.elements_cmr.JET_COMPLEMENT_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_COMPLEMENT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_COMPLEMENT_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8733,7 +8733,7 @@ def jets.catalog.elements_cmr.JET_COMPLEMENT_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_COMPLEMENT_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_COMPLEMENT_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8744,7 +8744,7 @@ def jets.catalog.elements_cmr.JET_COMPLEMENT_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_CH_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_CH_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8755,7 +8755,7 @@ def jets.catalog.elements_cmr.JET_CH_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_CH_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_CH_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8766,7 +8766,7 @@ def jets.catalog.elements_cmr.JET_CH_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_CH_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_CH_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8777,7 +8777,7 @@ def jets.catalog.elements_cmr.JET_CH_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_CH_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_CH_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8788,7 +8788,7 @@ def jets.catalog.elements_cmr.JET_CH_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_XOR_XOR_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_XOR_XOR_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8799,7 +8799,7 @@ def jets.catalog.elements_cmr.JET_XOR_XOR_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_XOR_XOR_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_XOR_XOR_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8810,7 +8810,7 @@ def jets.catalog.elements_cmr.JET_XOR_XOR_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_XOR_XOR_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_XOR_XOR_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8821,7 +8821,7 @@ def jets.catalog.elements_cmr.JET_XOR_XOR_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_XOR_XOR_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_XOR_XOR_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8832,7 +8832,7 @@ def jets.catalog.elements_cmr.JET_XOR_XOR_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_XOR_XOR_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_XOR_XOR_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8843,7 +8843,7 @@ def jets.catalog.elements_cmr.JET_XOR_XOR_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_MAJ_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_MAJ_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8854,7 +8854,7 @@ def jets.catalog.elements_cmr.JET_MAJ_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_MAJ_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_MAJ_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8865,7 +8865,7 @@ def jets.catalog.elements_cmr.JET_MAJ_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_MAJ_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_MAJ_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8876,7 +8876,7 @@ def jets.catalog.elements_cmr.JET_MAJ_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_MAJ_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_MAJ_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8887,7 +8887,7 @@ def jets.catalog.elements_cmr.JET_MAJ_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_XOR_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_XOR_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8898,7 +8898,7 @@ def jets.catalog.elements_cmr.JET_XOR_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_XOR_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_XOR_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8909,7 +8909,7 @@ def jets.catalog.elements_cmr.JET_XOR_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_XOR_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_XOR_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8920,7 +8920,7 @@ def jets.catalog.elements_cmr.JET_XOR_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_XOR_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_XOR_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8931,7 +8931,7 @@ def jets.catalog.elements_cmr.JET_XOR_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_OR_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_OR_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8942,7 +8942,7 @@ def jets.catalog.elements_cmr.JET_OR_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_OR_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_OR_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8953,7 +8953,7 @@ def jets.catalog.elements_cmr.JET_OR_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_OR_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_OR_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8964,7 +8964,7 @@ def jets.catalog.elements_cmr.JET_OR_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_OR_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_OR_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8975,7 +8975,7 @@ def jets.catalog.elements_cmr.JET_OR_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_AND_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_AND_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8986,7 +8986,7 @@ def jets.catalog.elements_cmr.JET_AND_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_AND_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_AND_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -8997,7 +8997,7 @@ def jets.catalog.elements_cmr.JET_AND_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_AND_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_AND_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9008,7 +9008,7 @@ def jets.catalog.elements_cmr.JET_AND_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_AND_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_AND_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9019,7 +9019,7 @@ def jets.catalog.elements_cmr.JET_AND_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_PARSE_SEQUENCE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_PARSE_SEQUENCE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9030,7 +9030,7 @@ def jets.catalog.elements_cmr.JET_PARSE_SEQUENCE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_PARSE_LOCK]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_PARSE_LOCK : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9041,7 +9041,7 @@ def jets.catalog.elements_cmr.JET_PARSE_LOCK : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_EQ_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_EQ_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9052,7 +9052,7 @@ def jets.catalog.elements_cmr.JET_EQ_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_EQ_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_EQ_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9063,7 +9063,7 @@ def jets.catalog.elements_cmr.JET_EQ_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_EQ_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_EQ_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9074,7 +9074,7 @@ def jets.catalog.elements_cmr.JET_EQ_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_EQ_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_EQ_1 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9085,7 +9085,7 @@ def jets.catalog.elements_cmr.JET_EQ_1 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_DIV_MOD_128_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_DIV_MOD_128_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9096,7 +9096,7 @@ def jets.catalog.elements_cmr.JET_DIV_MOD_128_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_MEDIAN_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_MEDIAN_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9107,7 +9107,7 @@ def jets.catalog.elements_cmr.JET_MEDIAN_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_MEDIAN_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_MEDIAN_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9118,7 +9118,7 @@ def jets.catalog.elements_cmr.JET_MEDIAN_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_MEDIAN_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_MEDIAN_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9129,7 +9129,7 @@ def jets.catalog.elements_cmr.JET_MEDIAN_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_MEDIAN_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_MEDIAN_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9140,7 +9140,7 @@ def jets.catalog.elements_cmr.JET_MEDIAN_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_MAX_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_MAX_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9151,7 +9151,7 @@ def jets.catalog.elements_cmr.JET_MAX_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_MAX_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_MAX_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9162,7 +9162,7 @@ def jets.catalog.elements_cmr.JET_MAX_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_MAX_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_MAX_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9173,7 +9173,7 @@ def jets.catalog.elements_cmr.JET_MAX_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_MAX_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_MAX_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9184,7 +9184,7 @@ def jets.catalog.elements_cmr.JET_MAX_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_MIN_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_MIN_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9195,7 +9195,7 @@ def jets.catalog.elements_cmr.JET_MIN_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_MIN_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_MIN_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9206,7 +9206,7 @@ def jets.catalog.elements_cmr.JET_MIN_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_MIN_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_MIN_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9217,7 +9217,7 @@ def jets.catalog.elements_cmr.JET_MIN_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_MIN_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_MIN_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9228,7 +9228,7 @@ def jets.catalog.elements_cmr.JET_MIN_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LT_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9239,7 +9239,7 @@ def jets.catalog.elements_cmr.JET_LT_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LT_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9250,7 +9250,7 @@ def jets.catalog.elements_cmr.JET_LT_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LT_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9261,7 +9261,7 @@ def jets.catalog.elements_cmr.JET_LT_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LT_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9272,7 +9272,7 @@ def jets.catalog.elements_cmr.JET_LT_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LE_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LE_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9283,7 +9283,7 @@ def jets.catalog.elements_cmr.JET_LE_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LE_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LE_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9294,7 +9294,7 @@ def jets.catalog.elements_cmr.JET_LE_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LE_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LE_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9305,7 +9305,7 @@ def jets.catalog.elements_cmr.JET_LE_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_LE_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_LE_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9316,7 +9316,7 @@ def jets.catalog.elements_cmr.JET_LE_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_IS_ONE_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_IS_ONE_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9327,7 +9327,7 @@ def jets.catalog.elements_cmr.JET_IS_ONE_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_IS_ONE_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_IS_ONE_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9338,7 +9338,7 @@ def jets.catalog.elements_cmr.JET_IS_ONE_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_IS_ONE_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_IS_ONE_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9349,7 +9349,7 @@ def jets.catalog.elements_cmr.JET_IS_ONE_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_IS_ONE_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_IS_ONE_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9360,7 +9360,7 @@ def jets.catalog.elements_cmr.JET_IS_ONE_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_IS_ZERO_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_IS_ZERO_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9371,7 +9371,7 @@ def jets.catalog.elements_cmr.JET_IS_ZERO_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_IS_ZERO_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_IS_ZERO_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9382,7 +9382,7 @@ def jets.catalog.elements_cmr.JET_IS_ZERO_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_IS_ZERO_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_IS_ZERO_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9393,7 +9393,7 @@ def jets.catalog.elements_cmr.JET_IS_ZERO_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_IS_ZERO_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_IS_ZERO_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9404,7 +9404,7 @@ def jets.catalog.elements_cmr.JET_IS_ZERO_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_ONE_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_ONE_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9415,7 +9415,7 @@ def jets.catalog.elements_cmr.JET_ONE_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_ONE_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_ONE_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9426,7 +9426,7 @@ def jets.catalog.elements_cmr.JET_ONE_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_ONE_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_ONE_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9437,7 +9437,7 @@ def jets.catalog.elements_cmr.JET_ONE_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_ONE_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_ONE_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9448,7 +9448,7 @@ def jets.catalog.elements_cmr.JET_ONE_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_DECREMENT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_DECREMENT_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9459,7 +9459,7 @@ def jets.catalog.elements_cmr.JET_FULL_DECREMENT_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_DECREMENT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_DECREMENT_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9470,7 +9470,7 @@ def jets.catalog.elements_cmr.JET_FULL_DECREMENT_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_DECREMENT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_DECREMENT_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9481,7 +9481,7 @@ def jets.catalog.elements_cmr.JET_FULL_DECREMENT_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_DECREMENT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_DECREMENT_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9492,7 +9492,7 @@ def jets.catalog.elements_cmr.JET_FULL_DECREMENT_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_DECREMENT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_DECREMENT_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9503,7 +9503,7 @@ def jets.catalog.elements_cmr.JET_DECREMENT_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_DECREMENT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_DECREMENT_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9514,7 +9514,7 @@ def jets.catalog.elements_cmr.JET_DECREMENT_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_DECREMENT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_DECREMENT_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9525,7 +9525,7 @@ def jets.catalog.elements_cmr.JET_DECREMENT_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_DECREMENT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_DECREMENT_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9536,7 +9536,7 @@ def jets.catalog.elements_cmr.JET_DECREMENT_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_INCREMENT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_INCREMENT_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9547,7 +9547,7 @@ def jets.catalog.elements_cmr.JET_FULL_INCREMENT_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_INCREMENT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_INCREMENT_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9558,7 +9558,7 @@ def jets.catalog.elements_cmr.JET_FULL_INCREMENT_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_INCREMENT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_INCREMENT_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9569,7 +9569,7 @@ def jets.catalog.elements_cmr.JET_FULL_INCREMENT_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_INCREMENT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_INCREMENT_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9580,7 +9580,7 @@ def jets.catalog.elements_cmr.JET_FULL_INCREMENT_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_INCREMENT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_INCREMENT_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9591,7 +9591,7 @@ def jets.catalog.elements_cmr.JET_INCREMENT_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_INCREMENT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_INCREMENT_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9602,7 +9602,7 @@ def jets.catalog.elements_cmr.JET_INCREMENT_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_INCREMENT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_INCREMENT_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9613,7 +9613,7 @@ def jets.catalog.elements_cmr.JET_INCREMENT_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_INCREMENT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_INCREMENT_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9624,7 +9624,7 @@ def jets.catalog.elements_cmr.JET_INCREMENT_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_NEGATE_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_NEGATE_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9635,7 +9635,7 @@ def jets.catalog.elements_cmr.JET_NEGATE_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_NEGATE_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_NEGATE_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9646,7 +9646,7 @@ def jets.catalog.elements_cmr.JET_NEGATE_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_NEGATE_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_NEGATE_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9657,7 +9657,7 @@ def jets.catalog.elements_cmr.JET_NEGATE_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_NEGATE_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_NEGATE_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9668,7 +9668,7 @@ def jets.catalog.elements_cmr.JET_NEGATE_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_DIVIDES_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_DIVIDES_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9679,7 +9679,7 @@ def jets.catalog.elements_cmr.JET_DIVIDES_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_DIVIDES_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_DIVIDES_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9690,7 +9690,7 @@ def jets.catalog.elements_cmr.JET_DIVIDES_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_DIVIDES_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_DIVIDES_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9701,7 +9701,7 @@ def jets.catalog.elements_cmr.JET_DIVIDES_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_DIVIDES_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_DIVIDES_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9712,7 +9712,7 @@ def jets.catalog.elements_cmr.JET_DIVIDES_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_MODULO_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_MODULO_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9723,7 +9723,7 @@ def jets.catalog.elements_cmr.JET_MODULO_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_MODULO_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_MODULO_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9734,7 +9734,7 @@ def jets.catalog.elements_cmr.JET_MODULO_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_MODULO_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_MODULO_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9745,7 +9745,7 @@ def jets.catalog.elements_cmr.JET_MODULO_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_MODULO_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_MODULO_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9756,7 +9756,7 @@ def jets.catalog.elements_cmr.JET_MODULO_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_DIVIDE_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_DIVIDE_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9767,7 +9767,7 @@ def jets.catalog.elements_cmr.JET_DIVIDE_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_DIVIDE_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_DIVIDE_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9778,7 +9778,7 @@ def jets.catalog.elements_cmr.JET_DIVIDE_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_DIVIDE_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_DIVIDE_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9789,7 +9789,7 @@ def jets.catalog.elements_cmr.JET_DIVIDE_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_DIVIDE_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_DIVIDE_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9800,7 +9800,7 @@ def jets.catalog.elements_cmr.JET_DIVIDE_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_DIV_MOD_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_DIV_MOD_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9811,7 +9811,7 @@ def jets.catalog.elements_cmr.JET_DIV_MOD_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_DIV_MOD_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_DIV_MOD_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9822,7 +9822,7 @@ def jets.catalog.elements_cmr.JET_DIV_MOD_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_DIV_MOD_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_DIV_MOD_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9833,7 +9833,7 @@ def jets.catalog.elements_cmr.JET_DIV_MOD_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_DIV_MOD_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_DIV_MOD_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9844,7 +9844,7 @@ def jets.catalog.elements_cmr.JET_DIV_MOD_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_MULTIPLY_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_MULTIPLY_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9855,7 +9855,7 @@ def jets.catalog.elements_cmr.JET_FULL_MULTIPLY_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_MULTIPLY_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_MULTIPLY_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9866,7 +9866,7 @@ def jets.catalog.elements_cmr.JET_FULL_MULTIPLY_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_MULTIPLY_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_MULTIPLY_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9877,7 +9877,7 @@ def jets.catalog.elements_cmr.JET_FULL_MULTIPLY_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_MULTIPLY_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_MULTIPLY_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9888,7 +9888,7 @@ def jets.catalog.elements_cmr.JET_FULL_MULTIPLY_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_MULTIPLY_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_MULTIPLY_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9899,7 +9899,7 @@ def jets.catalog.elements_cmr.JET_MULTIPLY_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_MULTIPLY_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_MULTIPLY_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9910,7 +9910,7 @@ def jets.catalog.elements_cmr.JET_MULTIPLY_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_MULTIPLY_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_MULTIPLY_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9921,7 +9921,7 @@ def jets.catalog.elements_cmr.JET_MULTIPLY_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_MULTIPLY_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_MULTIPLY_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9932,7 +9932,7 @@ def jets.catalog.elements_cmr.JET_MULTIPLY_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_SUBTRACT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_SUBTRACT_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9943,7 +9943,7 @@ def jets.catalog.elements_cmr.JET_FULL_SUBTRACT_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_SUBTRACT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_SUBTRACT_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9954,7 +9954,7 @@ def jets.catalog.elements_cmr.JET_FULL_SUBTRACT_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_SUBTRACT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_SUBTRACT_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9965,7 +9965,7 @@ def jets.catalog.elements_cmr.JET_FULL_SUBTRACT_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_SUBTRACT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_SUBTRACT_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9976,7 +9976,7 @@ def jets.catalog.elements_cmr.JET_FULL_SUBTRACT_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SUBTRACT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SUBTRACT_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9987,7 +9987,7 @@ def jets.catalog.elements_cmr.JET_SUBTRACT_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SUBTRACT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SUBTRACT_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -9998,7 +9998,7 @@ def jets.catalog.elements_cmr.JET_SUBTRACT_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SUBTRACT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SUBTRACT_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10009,7 +10009,7 @@ def jets.catalog.elements_cmr.JET_SUBTRACT_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SUBTRACT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SUBTRACT_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10020,7 +10020,7 @@ def jets.catalog.elements_cmr.JET_SUBTRACT_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_ADD_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_ADD_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10031,7 +10031,7 @@ def jets.catalog.elements_cmr.JET_FULL_ADD_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_ADD_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_ADD_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10042,7 +10042,7 @@ def jets.catalog.elements_cmr.JET_FULL_ADD_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_ADD_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_ADD_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10053,7 +10053,7 @@ def jets.catalog.elements_cmr.JET_FULL_ADD_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_ADD_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_ADD_64 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10064,7 +10064,7 @@ def jets.catalog.elements_cmr.JET_ADD_64 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_ADD_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_ADD_16 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10075,7 +10075,7 @@ def jets.catalog.elements_cmr.JET_ADD_16 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_ADD_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_ADD_8 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10086,7 +10086,7 @@ def jets.catalog.elements_cmr.JET_ADD_8 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SHA_256_BLOCK]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SHA_256_BLOCK : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10097,7 +10097,7 @@ def jets.catalog.elements_cmr.JET_SHA_256_BLOCK : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_SHA_256_IV]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_SHA_256_IV : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10108,7 +10108,7 @@ def jets.catalog.elements_cmr.JET_SHA_256_IV : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_MAJ_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_MAJ_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10119,7 +10119,7 @@ def jets.catalog.elements_cmr.JET_MAJ_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_CH_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_CH_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10130,7 +10130,7 @@ def jets.catalog.elements_cmr.JET_CH_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_XOR_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_XOR_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10141,7 +10141,7 @@ def jets.catalog.elements_cmr.JET_XOR_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_OR_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_OR_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10152,7 +10152,7 @@ def jets.catalog.elements_cmr.JET_OR_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_AND_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_AND_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10163,7 +10163,7 @@ def jets.catalog.elements_cmr.JET_AND_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_EQ_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_EQ_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10174,7 +10174,7 @@ def jets.catalog.elements_cmr.JET_EQ_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_FULL_ADD_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_FULL_ADD_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10185,7 +10185,7 @@ def jets.catalog.elements_cmr.JET_FULL_ADD_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_ADD_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_ADD_32 : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10196,7 +10196,7 @@ def jets.catalog.elements_cmr.JET_ADD_32 : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements_cmr::JET_VERIFY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 348:14-348:57 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 351:14-351:57 -/
 @[global_simps, irreducible]
 def jets.catalog.elements_cmr.JET_VERIFY : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10207,7 +10207,7 @@ def jets.catalog.elements_cmr.JET_VERIFY : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_TRANSACTION_ID]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_TRANSACTION_ID : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10218,7 +10218,7 @@ def jets.catalog.elements.roots.JET_TRANSACTION_ID : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_GENESIS_BLOCK_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_GENESIS_BLOCK_HASH
   : Array Std.U8 32#usize :=
@@ -10230,7 +10230,7 @@ def jets.catalog.elements.roots.JET_GENESIS_BLOCK_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_VERSION]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_VERSION : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10241,7 +10241,7 @@ def jets.catalog.elements.roots.JET_VERSION : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_TAPPATH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_TAPPATH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10252,7 +10252,7 @@ def jets.catalog.elements.roots.JET_TAPPATH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_TAPLEAF_VERSION]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_TAPLEAF_VERSION : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10263,7 +10263,7 @@ def jets.catalog.elements.roots.JET_TAPLEAF_VERSION : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_ISSUANCE_TOKEN_PROOF]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_ISSUANCE_TOKEN_PROOF
   : Array Std.U8 32#usize :=
@@ -10275,7 +10275,7 @@ def jets.catalog.elements.roots.JET_ISSUANCE_TOKEN_PROOF
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_ISSUANCE_ASSET_PROOF]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_ISSUANCE_ASSET_PROOF
   : Array Std.U8 32#usize :=
@@ -10287,7 +10287,7 @@ def jets.catalog.elements.roots.JET_ISSUANCE_ASSET_PROOF
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_ISSUANCE_TOKEN_AMOUNT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_ISSUANCE_TOKEN_AMOUNT
   : Array Std.U8 32#usize :=
@@ -10299,7 +10299,7 @@ def jets.catalog.elements.roots.JET_ISSUANCE_TOKEN_AMOUNT
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_ISSUANCE_ASSET_AMOUNT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_ISSUANCE_ASSET_AMOUNT
   : Array Std.U8 32#usize :=
@@ -10311,7 +10311,7 @@ def jets.catalog.elements.roots.JET_ISSUANCE_ASSET_AMOUNT
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_REISSUANCE_ENTROPY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_REISSUANCE_ENTROPY
   : Array Std.U8 32#usize :=
@@ -10323,7 +10323,7 @@ def jets.catalog.elements.roots.JET_REISSUANCE_ENTROPY
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_NEW_ISSUANCE_CONTRACT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_NEW_ISSUANCE_CONTRACT
   : Array Std.U8 32#usize :=
@@ -10335,7 +10335,7 @@ def jets.catalog.elements.roots.JET_NEW_ISSUANCE_CONTRACT
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_REISSUANCE_BLINDING]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_REISSUANCE_BLINDING
   : Array Std.U8 32#usize :=
@@ -10347,7 +10347,7 @@ def jets.catalog.elements.roots.JET_REISSUANCE_BLINDING
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_INPUT_SCRIPT_SIG_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_INPUT_SCRIPT_SIG_HASH
   : Array Std.U8 32#usize :=
@@ -10359,7 +10359,7 @@ def jets.catalog.elements.roots.JET_INPUT_SCRIPT_SIG_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_INPUT_ANNEX_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_INPUT_ANNEX_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10370,7 +10370,7 @@ def jets.catalog.elements.roots.JET_INPUT_ANNEX_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_INPUT_SEQUENCE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_INPUT_SEQUENCE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10381,7 +10381,7 @@ def jets.catalog.elements.roots.JET_INPUT_SEQUENCE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_INPUT_SCRIPT_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_INPUT_SCRIPT_HASH
   : Array Std.U8 32#usize :=
@@ -10393,7 +10393,7 @@ def jets.catalog.elements.roots.JET_INPUT_SCRIPT_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_INPUT_AMOUNT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_INPUT_AMOUNT : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10404,7 +10404,7 @@ def jets.catalog.elements.roots.JET_INPUT_AMOUNT : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_INPUT_ASSET]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_INPUT_ASSET : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10415,7 +10415,7 @@ def jets.catalog.elements.roots.JET_INPUT_ASSET : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_INPUT_PREV_OUTPOINT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_INPUT_PREV_OUTPOINT
   : Array Std.U8 32#usize :=
@@ -10427,7 +10427,7 @@ def jets.catalog.elements.roots.JET_INPUT_PREV_OUTPOINT
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_INPUT_PEGIN]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_INPUT_PEGIN : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10438,7 +10438,7 @@ def jets.catalog.elements.roots.JET_INPUT_PEGIN : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_CURRENT_ISSUANCE_TOKEN_PROOF]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_CURRENT_ISSUANCE_TOKEN_PROOF
   : Array Std.U8 32#usize :=
@@ -10450,7 +10450,7 @@ def jets.catalog.elements.roots.JET_CURRENT_ISSUANCE_TOKEN_PROOF
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_CURRENT_ISSUANCE_ASSET_PROOF]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_CURRENT_ISSUANCE_ASSET_PROOF
   : Array Std.U8 32#usize :=
@@ -10462,7 +10462,7 @@ def jets.catalog.elements.roots.JET_CURRENT_ISSUANCE_ASSET_PROOF
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_CURRENT_ISSUANCE_TOKEN_AMOUNT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_CURRENT_ISSUANCE_TOKEN_AMOUNT
   : Array Std.U8 32#usize :=
@@ -10474,7 +10474,7 @@ def jets.catalog.elements.roots.JET_CURRENT_ISSUANCE_TOKEN_AMOUNT
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_CURRENT_ISSUANCE_ASSET_AMOUNT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_CURRENT_ISSUANCE_ASSET_AMOUNT
   : Array Std.U8 32#usize :=
@@ -10486,7 +10486,7 @@ def jets.catalog.elements.roots.JET_CURRENT_ISSUANCE_ASSET_AMOUNT
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_CURRENT_REISSUANCE_ENTROPY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_CURRENT_REISSUANCE_ENTROPY
   : Array Std.U8 32#usize :=
@@ -10498,7 +10498,7 @@ def jets.catalog.elements.roots.JET_CURRENT_REISSUANCE_ENTROPY
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_CURRENT_NEW_ISSUANCE_CONTRACT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_CURRENT_NEW_ISSUANCE_CONTRACT
   : Array Std.U8 32#usize :=
@@ -10510,7 +10510,7 @@ def jets.catalog.elements.roots.JET_CURRENT_NEW_ISSUANCE_CONTRACT
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_CURRENT_REISSUANCE_BLINDING]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_CURRENT_REISSUANCE_BLINDING
   : Array Std.U8 32#usize :=
@@ -10522,7 +10522,7 @@ def jets.catalog.elements.roots.JET_CURRENT_REISSUANCE_BLINDING
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_CURRENT_SCRIPT_SIG_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_CURRENT_SCRIPT_SIG_HASH
   : Array Std.U8 32#usize :=
@@ -10534,7 +10534,7 @@ def jets.catalog.elements.roots.JET_CURRENT_SCRIPT_SIG_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_CURRENT_ANNEX_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_CURRENT_ANNEX_HASH
   : Array Std.U8 32#usize :=
@@ -10546,7 +10546,7 @@ def jets.catalog.elements.roots.JET_CURRENT_ANNEX_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_CURRENT_SEQUENCE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_CURRENT_SEQUENCE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10557,7 +10557,7 @@ def jets.catalog.elements.roots.JET_CURRENT_SEQUENCE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_CURRENT_SCRIPT_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_CURRENT_SCRIPT_HASH
   : Array Std.U8 32#usize :=
@@ -10569,7 +10569,7 @@ def jets.catalog.elements.roots.JET_CURRENT_SCRIPT_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_CURRENT_AMOUNT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_CURRENT_AMOUNT : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10580,7 +10580,7 @@ def jets.catalog.elements.roots.JET_CURRENT_AMOUNT : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_CURRENT_ASSET]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_CURRENT_ASSET : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10591,7 +10591,7 @@ def jets.catalog.elements.roots.JET_CURRENT_ASSET : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_CURRENT_PREV_OUTPOINT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_CURRENT_PREV_OUTPOINT
   : Array Std.U8 32#usize :=
@@ -10603,7 +10603,7 @@ def jets.catalog.elements.roots.JET_CURRENT_PREV_OUTPOINT
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_CURRENT_PEGIN]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_CURRENT_PEGIN : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10614,7 +10614,7 @@ def jets.catalog.elements.roots.JET_CURRENT_PEGIN : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_TOTAL_FEE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_TOTAL_FEE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10625,7 +10625,7 @@ def jets.catalog.elements.roots.JET_TOTAL_FEE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_OUTPUT_RANGE_PROOF]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_OUTPUT_RANGE_PROOF
   : Array Std.U8 32#usize :=
@@ -10637,7 +10637,7 @@ def jets.catalog.elements.roots.JET_OUTPUT_RANGE_PROOF
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_OUTPUT_SURJECTION_PROOF]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_OUTPUT_SURJECTION_PROOF
   : Array Std.U8 32#usize :=
@@ -10649,7 +10649,7 @@ def jets.catalog.elements.roots.JET_OUTPUT_SURJECTION_PROOF
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_OUTPUT_IS_FEE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_OUTPUT_IS_FEE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10660,7 +10660,7 @@ def jets.catalog.elements.roots.JET_OUTPUT_IS_FEE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_OUTPUT_NULL_DATUM]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_OUTPUT_NULL_DATUM
   : Array Std.U8 32#usize :=
@@ -10672,7 +10672,7 @@ def jets.catalog.elements.roots.JET_OUTPUT_NULL_DATUM
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_OUTPUT_SCRIPT_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_OUTPUT_SCRIPT_HASH
   : Array Std.U8 32#usize :=
@@ -10684,7 +10684,7 @@ def jets.catalog.elements.roots.JET_OUTPUT_SCRIPT_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_OUTPUT_NONCE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_OUTPUT_NONCE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10695,7 +10695,7 @@ def jets.catalog.elements.roots.JET_OUTPUT_NONCE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_OUTPUT_AMOUNT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_OUTPUT_AMOUNT : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10706,7 +10706,7 @@ def jets.catalog.elements.roots.JET_OUTPUT_AMOUNT : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_OUTPUT_ASSET]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_OUTPUT_ASSET : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10717,7 +10717,7 @@ def jets.catalog.elements.roots.JET_OUTPUT_ASSET : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_LOCK_TIME]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_LOCK_TIME : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10728,7 +10728,7 @@ def jets.catalog.elements.roots.JET_LOCK_TIME : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_NUM_OUTPUTS]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_NUM_OUTPUTS : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10739,7 +10739,7 @@ def jets.catalog.elements.roots.JET_NUM_OUTPUTS : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_NUM_INPUTS]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_NUM_INPUTS : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10750,7 +10750,7 @@ def jets.catalog.elements.roots.JET_NUM_INPUTS : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_CURRENT_INDEX]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_CURRENT_INDEX : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10761,7 +10761,7 @@ def jets.catalog.elements.roots.JET_CURRENT_INDEX : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_INTERNAL_KEY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_INTERNAL_KEY : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10772,7 +10772,7 @@ def jets.catalog.elements.roots.JET_INTERNAL_KEY : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_SCRIPT_CMR]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_SCRIPT_CMR : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10783,7 +10783,7 @@ def jets.catalog.elements.roots.JET_SCRIPT_CMR : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_LBTC_ASSET]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_LBTC_ASSET : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10794,7 +10794,7 @@ def jets.catalog.elements.roots.JET_LBTC_ASSET : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_CALCULATE_CONFIDENTIAL_TOKEN]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_CALCULATE_CONFIDENTIAL_TOKEN
   : Array Std.U8 32#usize :=
@@ -10806,7 +10806,7 @@ def jets.catalog.elements.roots.JET_CALCULATE_CONFIDENTIAL_TOKEN
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_CALCULATE_EXPLICIT_TOKEN]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_CALCULATE_EXPLICIT_TOKEN
   : Array Std.U8 32#usize :=
@@ -10818,7 +10818,7 @@ def jets.catalog.elements.roots.JET_CALCULATE_EXPLICIT_TOKEN
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_CALCULATE_ASSET]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_CALCULATE_ASSET : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10829,7 +10829,7 @@ def jets.catalog.elements.roots.JET_CALCULATE_ASSET : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_CALCULATE_ISSUANCE_ENTROPY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_CALCULATE_ISSUANCE_ENTROPY
   : Array Std.U8 32#usize :=
@@ -10841,7 +10841,7 @@ def jets.catalog.elements.roots.JET_CALCULATE_ISSUANCE_ENTROPY
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_ISSUANCE_ENTROPY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_ISSUANCE_ENTROPY : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10852,7 +10852,7 @@ def jets.catalog.elements.roots.JET_ISSUANCE_ENTROPY : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_ISSUANCE_TOKEN]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_ISSUANCE_TOKEN : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10863,7 +10863,7 @@ def jets.catalog.elements.roots.JET_ISSUANCE_TOKEN : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_ISSUANCE_ASSET]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_ISSUANCE_ASSET : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10874,7 +10874,7 @@ def jets.catalog.elements.roots.JET_ISSUANCE_ASSET : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_ISSUANCE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_ISSUANCE : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10885,7 +10885,7 @@ def jets.catalog.elements.roots.JET_ISSUANCE : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_TX_IS_FINAL]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_TX_IS_FINAL : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10896,7 +10896,7 @@ def jets.catalog.elements.roots.JET_TX_IS_FINAL : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_BROKEN_DO_NOT_USE_TX_LOCK_DURATION]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_BROKEN_DO_NOT_USE_TX_LOCK_DURATION
   : Array Std.U8 32#usize :=
@@ -10908,7 +10908,7 @@ def jets.catalog.elements.roots.JET_BROKEN_DO_NOT_USE_TX_LOCK_DURATION
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_BROKEN_DO_NOT_USE_TX_LOCK_DISTANCE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_BROKEN_DO_NOT_USE_TX_LOCK_DISTANCE
   : Array Std.U8 32#usize :=
@@ -10920,7 +10920,7 @@ def jets.catalog.elements.roots.JET_BROKEN_DO_NOT_USE_TX_LOCK_DISTANCE
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_TX_LOCK_TIME]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_TX_LOCK_TIME : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10931,7 +10931,7 @@ def jets.catalog.elements.roots.JET_TX_LOCK_TIME : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_TX_LOCK_HEIGHT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_TX_LOCK_HEIGHT : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10942,7 +10942,7 @@ def jets.catalog.elements.roots.JET_TX_LOCK_HEIGHT : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_BROKEN_DO_NOT_USE_CHECK_LOCK_DURATION]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_BROKEN_DO_NOT_USE_CHECK_LOCK_DURATION
   : Array Std.U8 32#usize :=
@@ -10954,7 +10954,7 @@ def jets.catalog.elements.roots.JET_BROKEN_DO_NOT_USE_CHECK_LOCK_DURATION
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_BROKEN_DO_NOT_USE_CHECK_LOCK_DISTANCE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_BROKEN_DO_NOT_USE_CHECK_LOCK_DISTANCE
   : Array Std.U8 32#usize :=
@@ -10966,7 +10966,7 @@ def jets.catalog.elements.roots.JET_BROKEN_DO_NOT_USE_CHECK_LOCK_DISTANCE
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_CHECK_LOCK_TIME]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_CHECK_LOCK_TIME : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -10977,7 +10977,7 @@ def jets.catalog.elements.roots.JET_CHECK_LOCK_TIME : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_CHECK_LOCK_HEIGHT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_CHECK_LOCK_HEIGHT
   : Array Std.U8 32#usize :=
@@ -10989,7 +10989,7 @@ def jets.catalog.elements.roots.JET_CHECK_LOCK_HEIGHT
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_BUILD_TAPTWEAK]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_BUILD_TAPTWEAK : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -11000,7 +11000,7 @@ def jets.catalog.elements.roots.JET_BUILD_TAPTWEAK : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_BUILD_TAPBRANCH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_BUILD_TAPBRANCH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -11011,7 +11011,7 @@ def jets.catalog.elements.roots.JET_BUILD_TAPBRANCH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_BUILD_TAPLEAF_SIMPLICITY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_BUILD_TAPLEAF_SIMPLICITY
   : Array Std.U8 32#usize :=
@@ -11023,7 +11023,7 @@ def jets.catalog.elements.roots.JET_BUILD_TAPLEAF_SIMPLICITY
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_ANNEX_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_ANNEX_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -11034,7 +11034,7 @@ def jets.catalog.elements.roots.JET_ANNEX_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_NONCE_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_NONCE_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -11045,7 +11045,7 @@ def jets.catalog.elements.roots.JET_NONCE_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_ASSET_AMOUNT_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_ASSET_AMOUNT_HASH
   : Array Std.U8 32#usize :=
@@ -11057,7 +11057,7 @@ def jets.catalog.elements.roots.JET_ASSET_AMOUNT_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_OUTPOINT_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_OUTPOINT_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -11068,7 +11068,7 @@ def jets.catalog.elements.roots.JET_OUTPOINT_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_TAPPATH_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_TAPPATH_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -11079,7 +11079,7 @@ def jets.catalog.elements.roots.JET_TAPPATH_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_TAPLEAF_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_TAPLEAF_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -11090,7 +11090,7 @@ def jets.catalog.elements.roots.JET_TAPLEAF_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_INPUT_SCRIPTS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_INPUT_SCRIPTS_HASH
   : Array Std.U8 32#usize :=
@@ -11102,7 +11102,7 @@ def jets.catalog.elements.roots.JET_INPUT_SCRIPTS_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_INPUT_AMOUNTS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_INPUT_AMOUNTS_HASH
   : Array Std.U8 32#usize :=
@@ -11114,7 +11114,7 @@ def jets.catalog.elements.roots.JET_INPUT_AMOUNTS_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_INPUT_UTXO_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_INPUT_UTXO_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -11125,7 +11125,7 @@ def jets.catalog.elements.roots.JET_INPUT_UTXO_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_ISSUANCE_BLINDING_ENTROPY_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_ISSUANCE_BLINDING_ENTROPY_HASH
   : Array Std.U8 32#usize :=
@@ -11137,7 +11137,7 @@ def jets.catalog.elements.roots.JET_ISSUANCE_BLINDING_ENTROPY_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_ISSUANCE_RANGE_PROOFS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_ISSUANCE_RANGE_PROOFS_HASH
   : Array Std.U8 32#usize :=
@@ -11149,7 +11149,7 @@ def jets.catalog.elements.roots.JET_ISSUANCE_RANGE_PROOFS_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_ISSUANCE_TOKEN_AMOUNTS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_ISSUANCE_TOKEN_AMOUNTS_HASH
   : Array Std.U8 32#usize :=
@@ -11161,7 +11161,7 @@ def jets.catalog.elements.roots.JET_ISSUANCE_TOKEN_AMOUNTS_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_ISSUANCE_ASSET_AMOUNTS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_ISSUANCE_ASSET_AMOUNTS_HASH
   : Array Std.U8 32#usize :=
@@ -11173,7 +11173,7 @@ def jets.catalog.elements.roots.JET_ISSUANCE_ASSET_AMOUNTS_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_ISSUANCE_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_ISSUANCE_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -11184,7 +11184,7 @@ def jets.catalog.elements.roots.JET_ISSUANCE_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_INPUT_SCRIPT_SIGS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_INPUT_SCRIPT_SIGS_HASH
   : Array Std.U8 32#usize :=
@@ -11196,7 +11196,7 @@ def jets.catalog.elements.roots.JET_INPUT_SCRIPT_SIGS_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_INPUT_ANNEXES_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_INPUT_ANNEXES_HASH
   : Array Std.U8 32#usize :=
@@ -11208,7 +11208,7 @@ def jets.catalog.elements.roots.JET_INPUT_ANNEXES_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_INPUT_SEQUENCES_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_INPUT_SEQUENCES_HASH
   : Array Std.U8 32#usize :=
@@ -11220,7 +11220,7 @@ def jets.catalog.elements.roots.JET_INPUT_SEQUENCES_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_INPUT_OUTPOINTS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_INPUT_OUTPOINTS_HASH
   : Array Std.U8 32#usize :=
@@ -11232,7 +11232,7 @@ def jets.catalog.elements.roots.JET_INPUT_OUTPOINTS_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_INPUT_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_INPUT_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -11243,7 +11243,7 @@ def jets.catalog.elements.roots.JET_INPUT_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_OUTPUT_SURJECTION_PROOFS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_OUTPUT_SURJECTION_PROOFS_HASH
   : Array Std.U8 32#usize :=
@@ -11255,7 +11255,7 @@ def jets.catalog.elements.roots.JET_OUTPUT_SURJECTION_PROOFS_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_OUTPUT_RANGE_PROOFS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_OUTPUT_RANGE_PROOFS_HASH
   : Array Std.U8 32#usize :=
@@ -11267,7 +11267,7 @@ def jets.catalog.elements.roots.JET_OUTPUT_RANGE_PROOFS_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_OUTPUT_NONCES_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_OUTPUT_NONCES_HASH
   : Array Std.U8 32#usize :=
@@ -11279,7 +11279,7 @@ def jets.catalog.elements.roots.JET_OUTPUT_NONCES_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_OUTPUT_SCRIPTS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_OUTPUT_SCRIPTS_HASH
   : Array Std.U8 32#usize :=
@@ -11291,7 +11291,7 @@ def jets.catalog.elements.roots.JET_OUTPUT_SCRIPTS_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_OUTPUT_AMOUNTS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_OUTPUT_AMOUNTS_HASH
   : Array Std.U8 32#usize :=
@@ -11303,7 +11303,7 @@ def jets.catalog.elements.roots.JET_OUTPUT_AMOUNTS_HASH
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_OUTPUT_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_OUTPUT_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -11314,7 +11314,7 @@ def jets.catalog.elements.roots.JET_OUTPUT_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_INPUT_UTXOS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_INPUT_UTXOS_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -11325,7 +11325,7 @@ def jets.catalog.elements.roots.JET_INPUT_UTXOS_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_ISSUANCES_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_ISSUANCES_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -11336,7 +11336,7 @@ def jets.catalog.elements.roots.JET_ISSUANCES_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_INPUTS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_INPUTS_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -11347,7 +11347,7 @@ def jets.catalog.elements.roots.JET_INPUTS_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_OUTPUTS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_OUTPUTS_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -11358,7 +11358,7 @@ def jets.catalog.elements.roots.JET_OUTPUTS_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_TAP_ENV_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_TAP_ENV_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -11369,7 +11369,7 @@ def jets.catalog.elements.roots.JET_TAP_ENV_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_TX_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_TX_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -11380,7 +11380,7 @@ def jets.catalog.elements.roots.JET_TX_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::roots::JET_SIG_ALL_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 322:18-322:58 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 325:18-325:58 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.roots.JET_SIG_ALL_HASH : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -11391,7 +11391,7 @@ def jets.catalog.elements.roots.JET_SIG_ALL_HASH : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::ELEMENTS_JET_CMRS]
-    Source: 'crates/core/src/jets/catalog.rs', lines 324:12-324:81
+    Source: 'crates/core/src/jets/catalog.rs', lines 327:12-327:81
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.ELEMENTS_JET_CMRS
@@ -11837,7 +11837,7 @@ def jets.catalog.elements.ELEMENTS_JET_CMRS
     ]
 
 /-- [simplicity_core::jets::catalog::bitcoin::BITCOIN_JET_COSTS]
-    Source: 'crates/core/src/jets/catalog.rs', lines 320:12-320:71
+    Source: 'crates/core/src/jets/catalog.rs', lines 323:12-323:71
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.BITCOIN_JET_COSTS : Array Std.U32 428#usize :=
@@ -11895,7 +11895,7 @@ def jets.catalog.bitcoin.BITCOIN_JET_COSTS : Array Std.U32 428#usize :=
     ]
 
 /-- [simplicity_core::jets::catalog::elements::ELEMENTS_JET_COSTS]
-    Source: 'crates/core/src/jets/catalog.rs', lines 320:12-320:71
+    Source: 'crates/core/src/jets/catalog.rs', lines 323:12-323:71
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.ELEMENTS_JET_COSTS : Array Std.U32 471#usize :=
@@ -11959,7 +11959,7 @@ def jets.catalog.elements.ELEMENTS_JET_COSTS : Array Std.U32 471#usize :=
     ]
 
 /-- [simplicity_core::admission::consensus_bounds_profile_into]:
-    Source: 'crates/core/src/admission.rs', lines 323:0-342:1
+    Source: 'crates/core/src/admission.rs', lines 340:0-359:1
     Visibility: public -/
 def admission.consensus_bounds_profile_into
   (profile : codec.Profile) (tys : Slice types.TyEntry)
@@ -11991,7 +11991,7 @@ def admission.consensus_bounds_profile_into
   else ok (core.result.Result.Err admission.AdmissionError.InvalidDag, rows)
 
 /-- [simplicity_core::admission::milliweight]:
-    Source: 'crates/core/src/admission.rs', lines 344:0-347:1 -/
+    Source: 'crates/core/src/admission.rs', lines 361:0-364:1 -/
 def admission.milliweight (wu : Std.U64) : RustM Std.U64 := do
   let capped ←
     if wu > admission.BUDGET_MAX
@@ -12000,7 +12000,7 @@ def admission.milliweight (wu : Std.U64) : RustM Std.U64 := do
   core.num.U64.wrapping_mul capped 1000#u64
 
 /-- [simplicity_core::admission::check_consensus_admission]:
-    Source: 'crates/core/src/admission.rs', lines 350:0-366:1
+    Source: 'crates/core/src/admission.rs', lines 367:0-385:1
     Visibility: public -/
 def admission.check_consensus_admission
   (total : admission.Totals) (min_cost : Std.U64) (budget : Std.U64) :
@@ -12025,7 +12025,7 @@ def admission.check_consensus_admission
 @[global_simps, irreducible] def node.OP_CASE : Std.U32 := 7#u32
 
 /-- [simplicity_core::admission::check_coverage]: loop body 0:
-    Source: 'crates/core/src/admission.rs', lines 376:4-395:5
+    Source: 'crates/core/src/admission.rs', lines 396:4-416:5
     Visibility: public -/
 @[rust_loop_body]
 def admission.check_coverage_loop.body
@@ -12062,7 +12062,7 @@ def admission.check_coverage_loop.body
   else ok (done (core.result.Result.Ok ()))
 
 /-- [simplicity_core::admission::check_coverage]: loop 0:
-    Source: 'crates/core/src/admission.rs', lines 376:4-395:5
+    Source: 'crates/core/src/admission.rs', lines 396:4-416:5
     Visibility: public -/
 @[rust_loop]
 def admission.check_coverage_loop
@@ -12074,7 +12074,7 @@ def admission.check_coverage_loop
     left
 
 /-- [simplicity_core::admission::check_coverage]:
-    Source: 'crates/core/src/admission.rs', lines 369:0-397:1
+    Source: 'crates/core/src/admission.rs', lines 388:0-419:1
     Visibility: public -/
 @[reducible]
 def admission.check_coverage
@@ -12183,7 +12183,7 @@ def analysis.leaf
   ok { extra_cells, extra_frames := 0#u32, cost, max_stack := 1#u32 }
 
 /-- [simplicity_core::analysis::ty_entry]:
-    Source: 'crates/core/src/analysis.rs', lines 120:0-136:1 -/
+    Source: 'crates/core/src/analysis.rs', lines 120:0-138:1 -/
 def analysis.ty_entry
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
   RustM (core.result.Result types.TyEntry analysis.AnalysisError)
@@ -12205,7 +12205,7 @@ def analysis.ty_entry
         else ok (core.result.Result.Ok e)
 
 /-- [simplicity_core::analysis::ty_width]:
-    Source: 'crates/core/src/analysis.rs', lines 139:0-144:1 -/
+    Source: 'crates/core/src/analysis.rs', lines 141:0-146:1 -/
 def analysis.ty_width
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
   RustM (core.result.Result Std.U32 analysis.AnalysisError)
@@ -12216,7 +12216,7 @@ def analysis.ty_width
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::analysis::child]:
-    Source: 'crates/core/src/analysis.rs', lines 147:0-161:1 -/
+    Source: 'crates/core/src/analysis.rs', lines 149:0-164:1 -/
 def analysis.child
   (nodes : Slice node.Node) (bounds : Slice analysis.NodeBounds)
   (i : Std.Usize) (c : Std.U32) :
@@ -12240,7 +12240,7 @@ def analysis.child
         ok (core.result.Result.Ok (n, nb))
 
 /-- [simplicity_core::analysis::unary]:
-    Source: 'crates/core/src/analysis.rs', lines 165:0-173:1 -/
+    Source: 'crates/core/src/analysis.rs', lines 168:0-177:1 -/
 def analysis.unary
   (t : analysis.NodeBounds) (stack : Std.U32) :
   RustM (core.result.Result analysis.NodeBounds analysis.AnalysisError)
@@ -12253,7 +12253,7 @@ def analysis.unary
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::analysis::comp]:
-    Source: 'crates/core/src/analysis.rs', lines 176:0-187:1 -/
+    Source: 'crates/core/src/analysis.rs', lines 180:0-192:1 -/
 def analysis.comp
   (s : analysis.NodeBounds) (t : analysis.NodeBounds) (mid : Std.U32) :
   RustM (core.result.Result analysis.NodeBounds analysis.AnalysisError)
@@ -12283,7 +12283,7 @@ def analysis.comp
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::analysis::case]:
-    Source: 'crates/core/src/analysis.rs', lines 190:0-198:1 -/
+    Source: 'crates/core/src/analysis.rs', lines 195:0-204:1 -/
 def analysis.case
   (s : analysis.NodeBounds) (t : analysis.NodeBounds) :
   RustM (core.result.Result analysis.NodeBounds analysis.AnalysisError)
@@ -12301,7 +12301,7 @@ def analysis.case
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::analysis::pair]:
-    Source: 'crates/core/src/analysis.rs', lines 201:0-209:1 -/
+    Source: 'crates/core/src/analysis.rs', lines 207:0-216:1 -/
 def analysis.pair
   (s : analysis.NodeBounds) (t : analysis.NodeBounds) :
   RustM (core.result.Result analysis.NodeBounds analysis.AnalysisError)
@@ -12318,7 +12318,7 @@ def analysis.pair
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::analysis::disconnect]:
-    Source: 'crates/core/src/analysis.rs', lines 213:0-235:1 -/
+    Source: 'crates/core/src/analysis.rs', lines 220:0-244:1 -/
 def analysis.disconnect
   (s : analysis.NodeBounds) (t : analysis.NodeBounds) (src : Std.U32)
   (tgt : Std.U32) (b : Std.U32) :
@@ -12410,7 +12410,7 @@ def analysis.disconnect
 @[global_simps, irreducible] def node.OP_IDEN : Std.U32 := 0#u32
 
 /-- [simplicity_core::analysis::node_bounds_step]:
-    Source: 'crates/core/src/analysis.rs', lines 238:0-308:1
+    Source: 'crates/core/src/analysis.rs', lines 247:0-320:1
     Visibility: public -/
 def analysis.node_bounds_step
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
@@ -12763,7 +12763,7 @@ def analysis.node_bounds_step
                                       analysis.AnalysisError.InvalidOp)
 
 /-- [simplicity_core::analysis::compute_bounds_into]: loop body 0:
-    Source: 'crates/core/src/analysis.rs', lines 325:4-340:5
+    Source: 'crates/core/src/analysis.rs', lines 338:4-353:5
     Visibility: public -/
 @[rust_loop_body]
 def analysis.compute_bounds_into_loop.body
@@ -12792,7 +12792,7 @@ def analysis.compute_bounds_into_loop.body
   else ok (done (core.result.Result.Ok (), bounds))
 
 /-- [simplicity_core::analysis::compute_bounds_into]: loop 0:
-    Source: 'crates/core/src/analysis.rs', lines 325:4-340:5
+    Source: 'crates/core/src/analysis.rs', lines 338:4-353:5
     Visibility: public -/
 @[rust_loop]
 def analysis.compute_bounds_into_loop
@@ -12808,7 +12808,7 @@ def analysis.compute_bounds_into_loop
     (bounds, i)
 
 /-- [simplicity_core::analysis::compute_bounds_into]:
-    Source: 'crates/core/src/analysis.rs', lines 312:0-342:1
+    Source: 'crates/core/src/analysis.rs', lines 324:0-356:1
     Visibility: public -/
 def analysis.compute_bounds_into
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
@@ -12834,7 +12834,7 @@ def analysis.compute_bounds_into
           bounds 0#usize
 
 /-- [simplicity_core::analysis::total_cells]:
-    Source: 'crates/core/src/analysis.rs', lines 345:0-357:1
+    Source: 'crates/core/src/analysis.rs', lines 359:0-372:1
     Visibility: public -/
 def analysis.total_cells
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (node1 : node.Node)
@@ -12855,7 +12855,7 @@ def analysis.total_cells
   | core.result.Result.Err _ => ok r
 
 /-- [simplicity_core::analysis::total_frames]:
-    Source: 'crates/core/src/analysis.rs', lines 360:0-362:1
+    Source: 'crates/core/src/analysis.rs', lines 375:0-377:1
     Visibility: public -/
 def analysis.total_frames
   (b : analysis.NodeBounds) :
@@ -12864,45 +12864,45 @@ def analysis.total_frames
   analysis.add analysis.IO_EXTRA_FRAMES b.extra_frames
 
 /-- [simplicity_core::analysis::is_consensus_cost_valid]:
-    Source: 'crates/core/src/analysis.rs', lines 366:0-368:1
+    Source: 'crates/core/src/analysis.rs', lines 381:0-383:1
     Visibility: public -/
 def analysis.is_consensus_cost_valid (cost : Std.U32) : RustM Bool := do
   ok (cost <= analysis.CONSENSUS_MAX_COST)
 
 /-- [simplicity_core::bit_machine::STEP_GOTO]
-    Source: 'crates/core/src/bit_machine.rs', lines 42:0-42:29
+    Source: 'crates/core/src/bit_machine.rs', lines 43:0-43:29
     Visibility: public -/
 @[global_simps, irreducible] def bit_machine.STEP_GOTO : Std.U32 := 0#u32
 
 /-- [simplicity_core::bit_machine::STEP_MOVE_FRAME]
-    Source: 'crates/core/src/bit_machine.rs', lines 44:0-44:35
+    Source: 'crates/core/src/bit_machine.rs', lines 45:0-45:35
     Visibility: public -/
 @[global_simps, irreducible] def bit_machine.STEP_MOVE_FRAME : Std.U32 := 1#u32
 
 /-- [simplicity_core::bit_machine::STEP_DROP_FRAME]
-    Source: 'crates/core/src/bit_machine.rs', lines 46:0-46:35
+    Source: 'crates/core/src/bit_machine.rs', lines 47:0-47:35
     Visibility: public -/
 @[global_simps, irreducible] def bit_machine.STEP_DROP_FRAME : Std.U32 := 2#u32
 
 /-- [simplicity_core::bit_machine::STEP_COPY_FWD]
-    Source: 'crates/core/src/bit_machine.rs', lines 48:0-48:33
+    Source: 'crates/core/src/bit_machine.rs', lines 49:0-49:33
     Visibility: public -/
 @[global_simps, irreducible] def bit_machine.STEP_COPY_FWD : Std.U32 := 3#u32
 
 /-- [simplicity_core::bit_machine::STEP_BACK]
-    Source: 'crates/core/src/bit_machine.rs', lines 50:0-50:29
+    Source: 'crates/core/src/bit_machine.rs', lines 51:0-51:29
     Visibility: public -/
 @[global_simps, irreducible] def bit_machine.STEP_BACK : Std.U32 := 4#u32
 
 /-- [simplicity_core::bit_machine::{impl core::clone::Clone for simplicity_core::bit_machine::Frame}::clone]:
-    Source: 'crates/core/src/bit_machine.rs', lines 53:9-53:14
+    Source: 'crates/core/src/bit_machine.rs', lines 54:9-54:14
     Visibility: public -/
 def bit_machine.Frame.Insts.CoreCloneClone.clone
   (self : bit_machine.Frame) : RustM bit_machine.Frame := do
   ok self
 
 /-- Trait implementation: [simplicity_core::bit_machine::{impl core::clone::Clone for simplicity_core::bit_machine::Frame}]
-    Source: 'crates/core/src/bit_machine.rs', lines 53:9-53:14 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 54:9-54:14 -/
 @[reducible]
 impl_def bit_machine.Frame.Insts.CoreCloneClone : core.clone.Clone
   bit_machine.Frame := {
@@ -12912,7 +12912,7 @@ impl_def bit_machine.Frame.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [simplicity_core::bit_machine::{impl core::marker::Copy for simplicity_core::bit_machine::Frame}]
-    Source: 'crates/core/src/bit_machine.rs', lines 53:16-53:20 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 54:16-54:20 -/
 @[reducible]
 def bit_machine.Frame.Insts.CoreMarkerCopy : core.marker.Copy bit_machine.Frame
   := {
@@ -12920,14 +12920,14 @@ def bit_machine.Frame.Insts.CoreMarkerCopy : core.marker.Copy bit_machine.Frame
 }
 
 /-- [simplicity_core::bit_machine::{impl core::clone::Clone for simplicity_core::bit_machine::CallStep}::clone]:
-    Source: 'crates/core/src/bit_machine.rs', lines 68:9-68:14
+    Source: 'crates/core/src/bit_machine.rs', lines 69:9-69:14
     Visibility: public -/
 def bit_machine.CallStep.Insts.CoreCloneClone.clone
   (self : bit_machine.CallStep) : RustM bit_machine.CallStep := do
   ok self
 
 /-- Trait implementation: [simplicity_core::bit_machine::{impl core::clone::Clone for simplicity_core::bit_machine::CallStep}]
-    Source: 'crates/core/src/bit_machine.rs', lines 68:9-68:14 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 69:9-69:14 -/
 @[reducible]
 impl_def bit_machine.CallStep.Insts.CoreCloneClone : core.clone.Clone
   bit_machine.CallStep := {
@@ -12937,7 +12937,7 @@ impl_def bit_machine.CallStep.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [simplicity_core::bit_machine::{impl core::marker::Copy for simplicity_core::bit_machine::CallStep}]
-    Source: 'crates/core/src/bit_machine.rs', lines 68:16-68:20 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 69:16-69:20 -/
 @[reducible]
 def bit_machine.CallStep.Insts.CoreMarkerCopy : core.marker.Copy
   bit_machine.CallStep := {
@@ -12945,14 +12945,14 @@ def bit_machine.CallStep.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [simplicity_core::bit_machine::{impl core::clone::Clone for simplicity_core::bit_machine::ExecError}::clone]:
-    Source: 'crates/core/src/bit_machine.rs', lines 79:9-79:14
+    Source: 'crates/core/src/bit_machine.rs', lines 80:9-80:14
     Visibility: public -/
 def bit_machine.ExecError.Insts.CoreCloneClone.clone
   (self : bit_machine.ExecError) : RustM bit_machine.ExecError := do
   ok self
 
 /-- Trait implementation: [simplicity_core::bit_machine::{impl core::clone::Clone for simplicity_core::bit_machine::ExecError}]
-    Source: 'crates/core/src/bit_machine.rs', lines 79:9-79:14 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 80:9-80:14 -/
 @[reducible]
 impl_def bit_machine.ExecError.Insts.CoreCloneClone : core.clone.Clone
   bit_machine.ExecError := {
@@ -12962,7 +12962,7 @@ impl_def bit_machine.ExecError.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [simplicity_core::bit_machine::{impl core::marker::Copy for simplicity_core::bit_machine::ExecError}]
-    Source: 'crates/core/src/bit_machine.rs', lines 79:16-79:20 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 80:16-80:20 -/
 @[reducible]
 def bit_machine.ExecError.Insts.CoreMarkerCopy : core.marker.Copy
   bit_machine.ExecError := {
@@ -12970,14 +12970,14 @@ def bit_machine.ExecError.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [simplicity_core::bit_machine::{impl core::clone::Clone for simplicity_core::bit_machine::Regs}::clone]:
-    Source: 'crates/core/src/bit_machine.rs', lines 103:9-103:14
+    Source: 'crates/core/src/bit_machine.rs', lines 104:9-104:14
     Visibility: public -/
 def bit_machine.Regs.Insts.CoreCloneClone.clone
   (self : bit_machine.Regs) : RustM bit_machine.Regs := do
   ok self
 
 /-- Trait implementation: [simplicity_core::bit_machine::{impl core::clone::Clone for simplicity_core::bit_machine::Regs}]
-    Source: 'crates/core/src/bit_machine.rs', lines 103:9-103:14 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 104:9-104:14 -/
 @[reducible]
 impl_def bit_machine.Regs.Insts.CoreCloneClone : core.clone.Clone
   bit_machine.Regs := {
@@ -12987,22 +12987,47 @@ impl_def bit_machine.Regs.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [simplicity_core::bit_machine::{impl core::marker::Copy for simplicity_core::bit_machine::Regs}]
-    Source: 'crates/core/src/bit_machine.rs', lines 103:16-103:20 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 104:16-104:20 -/
 @[reducible]
 def bit_machine.Regs.Insts.CoreMarkerCopy : core.marker.Copy bit_machine.Regs
   := {
   cloneCloneInst := bit_machine.Regs.Insts.CoreCloneClone
 }
 
+/-- [simplicity_core::bit_machine::{impl core::clone::Clone for simplicity_core::bit_machine::Environment<'a>}::clone]:
+    Source: 'crates/core/src/bit_machine.rs', lines 119:9-119:14
+    Visibility: public -/
+def bit_machine.Environment.Insts.CoreCloneClone.clone
+  (self : bit_machine.Environment) : RustM bit_machine.Environment := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::bit_machine::{impl core::clone::Clone for simplicity_core::bit_machine::Environment<'a>}]
+    Source: 'crates/core/src/bit_machine.rs', lines 119:9-119:14 -/
+@[reducible]
+impl_def bit_machine.Environment.Insts.CoreCloneClone : core.clone.Clone
+  bit_machine.Environment := {
+  clone := bit_machine.Environment.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    bit_machine.Environment.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::bit_machine::{impl core::marker::Copy for simplicity_core::bit_machine::Environment<'a>}]
+    Source: 'crates/core/src/bit_machine.rs', lines 119:16-119:20 -/
+@[reducible]
+def bit_machine.Environment.Insts.CoreMarkerCopy : core.marker.Copy
+  bit_machine.Environment := {
+  cloneCloneInst := bit_machine.Environment.Insts.CoreCloneClone
+}
+
 /-- [simplicity_core::bit_machine::max]:
-    Source: 'crates/core/src/bit_machine.rs', lines 118:0-120:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 127:0-129:1 -/
 def bit_machine.max (a : Std.U32) (b : Std.U32) : RustM Std.U32 := do
   if a > b
   then ok a
   else ok b
 
 /-- [simplicity_core::bit_machine::inc]:
-    Source: 'crates/core/src/bit_machine.rs', lines 123:0-128:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 132:0-137:1 -/
 def bit_machine.inc
   (x : Std.U32) :
   RustM (core.result.Result Std.U32 bit_machine.ExecError)
@@ -13014,7 +13039,7 @@ def bit_machine.inc
   | core.option.Option.Some y => ok (core.result.Result.Ok y)
 
 /-- [simplicity_core::jets::read_bit]:
-    Source: 'crates/core/src/jets/mod.rs', lines 64:0-70:1
+    Source: 'crates/core/src/jets/mod.rs', lines 64:0-71:1
     Visibility: public -/
 def jets.read_bit
   (cells : Slice Std.U8) (pos : Std.U32) :
@@ -13034,7 +13059,7 @@ def jets.read_bit
     ok (core.result.Result.Ok i6)
 
 /-- [simplicity_core::bit_machine::get_bit]:
-    Source: 'crates/core/src/bit_machine.rs', lines 131:0-136:1
+    Source: 'crates/core/src/bit_machine.rs', lines 140:0-145:1
     Visibility: public -/
 def bit_machine.get_bit
   (cells : Slice Std.U8) (pos : Std.U32) :
@@ -13047,7 +13072,7 @@ def bit_machine.get_bit
     ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds)
 
 /-- [simplicity_core::jets::write_bit]:
-    Source: 'crates/core/src/jets/mod.rs', lines 73:0-82:1
+    Source: 'crates/core/src/jets/mod.rs', lines 74:0-84:1
     Visibility: public -/
 def jets.write_bit
   (cells : Slice Std.U8) (pos : Std.U32) (bit : Std.U8) :
@@ -13072,7 +13097,7 @@ def jets.write_bit
     ok (core.result.Result.Ok (), cells1)
 
 /-- [simplicity_core::bit_machine::set_bit]:
-    Source: 'crates/core/src/bit_machine.rs', lines 139:0-144:1
+    Source: 'crates/core/src/bit_machine.rs', lines 149:0-154:1
     Visibility: public -/
 def bit_machine.set_bit
   (cells : Slice Std.U8) (pos : Std.U32) (bit : Std.U8) :
@@ -13096,7 +13121,7 @@ def jets.bits_fit (len : Std.Usize) («end» : Std.U32) : RustM Bool := do
     ok (i2 < len)
 
 /-- [simplicity_core::bit_machine::copy_bits]: loop body 0:
-    Source: 'crates/core/src/bit_machine.rs', lines 162:4-177:5
+    Source: 'crates/core/src/bit_machine.rs', lines 173:4-188:5
     Visibility: public -/
 @[rust_loop_body]
 def bit_machine.copy_bits_loop.body
@@ -13124,7 +13149,7 @@ def bit_machine.copy_bits_loop.body
   else ok (done (core.result.Result.Ok (), cells))
 
 /-- [simplicity_core::bit_machine::copy_bits]: loop 0:
-    Source: 'crates/core/src/bit_machine.rs', lines 162:4-177:5
+    Source: 'crates/core/src/bit_machine.rs', lines 173:4-188:5
     Visibility: public -/
 @[rust_loop]
 def bit_machine.copy_bits_loop
@@ -13138,7 +13163,7 @@ def bit_machine.copy_bits_loop
     (cells, s, d)
 
 /-- [simplicity_core::bit_machine::copy_bits]:
-    Source: 'crates/core/src/bit_machine.rs', lines 148:0-179:1
+    Source: 'crates/core/src/bit_machine.rs', lines 158:0-191:1
     Visibility: public -/
 def bit_machine.copy_bits
   (cells : Slice Std.U8) (src : Std.U32) (dst : Std.U32) (len : Std.U32) :
@@ -13166,7 +13191,7 @@ def bit_machine.copy_bits
       else ok (core.result.Result.Err bit_machine.ExecError.OutOfBounds, cells)
 
 /-- [simplicity_core::bit_machine::copy_from_buf]: loop body 0:
-    Source: 'crates/core/src/bit_machine.rs', lines 203:4-218:5
+    Source: 'crates/core/src/bit_machine.rs', lines 216:4-231:5
     Visibility: public -/
 @[rust_loop_body]
 def bit_machine.copy_from_buf_loop.body
@@ -13195,7 +13220,7 @@ def bit_machine.copy_from_buf_loop.body
   else ok (done (core.result.Result.Ok (), dst_cells))
 
 /-- [simplicity_core::bit_machine::copy_from_buf]: loop 0:
-    Source: 'crates/core/src/bit_machine.rs', lines 203:4-218:5
+    Source: 'crates/core/src/bit_machine.rs', lines 216:4-231:5
     Visibility: public -/
 @[rust_loop]
 def bit_machine.copy_from_buf_loop
@@ -13209,7 +13234,7 @@ def bit_machine.copy_from_buf_loop
     (dst_cells, s, d)
 
 /-- [simplicity_core::bit_machine::copy_from_buf]:
-    Source: 'crates/core/src/bit_machine.rs', lines 183:0-220:1
+    Source: 'crates/core/src/bit_machine.rs', lines 195:0-234:1
     Visibility: public -/
 def bit_machine.copy_from_buf
   (dst_cells : Slice Std.U8) (dst_bit : Std.U32) (src_buf : Slice Std.U8)
@@ -13244,7 +13269,7 @@ def bit_machine.copy_from_buf
           dst_cells)
 
 /-- [simplicity_core::bit_machine::write_bytes_bits]:
-    Source: 'crates/core/src/bit_machine.rs', lines 224:0-229:1
+    Source: 'crates/core/src/bit_machine.rs', lines 238:0-244:1
     Visibility: public -/
 def bit_machine.write_bytes_bits
   (cells : Slice Std.U8) (dst : Std.U32) (bytes : Slice Std.U8) :
@@ -13261,7 +13286,7 @@ def bit_machine.write_bytes_bits
     bit_machine.copy_from_buf cells dst bytes 0#u32 i4
 
 /-- [simplicity_core::bit_machine::top]:
-    Source: 'crates/core/src/bit_machine.rs', lines 232:0-241:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 247:0-257:1 -/
 def bit_machine.top
   (frames : Slice bit_machine.Frame) (len : Std.U32) :
   RustM (core.result.Result bit_machine.Frame bit_machine.ExecError)
@@ -13278,7 +13303,7 @@ def bit_machine.top
          ok (core.result.Result.Ok f)
 
 /-- [simplicity_core::bit_machine::set_top]:
-    Source: 'crates/core/src/bit_machine.rs', lines 244:0-254:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 260:0-271:1 -/
 def bit_machine.set_top
   (frames : Slice bit_machine.Frame) (len : Std.U32) (f : bit_machine.Frame) :
   RustM ((core.result.Result Unit bit_machine.ExecError) × (Slice
@@ -13297,7 +13322,7 @@ def bit_machine.set_top
       ok (core.result.Result.Ok (), frames1)
 
 /-- [simplicity_core::bit_machine::advance]:
-    Source: 'crates/core/src/bit_machine.rs', lines 257:0-268:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 274:0-285:1 -/
 def bit_machine.advance
   (f : bit_machine.Frame) (n : Std.U32) :
   RustM (core.result.Result Std.U32 bit_machine.ExecError)
@@ -13312,13 +13337,13 @@ def bit_machine.advance
     else ok (core.result.Result.Ok c)
 
 /-- [simplicity_core::bit_machine::with_cursor]:
-    Source: 'crates/core/src/bit_machine.rs', lines 271:0-278:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 288:0-295:1 -/
 def bit_machine.with_cursor
   (f : bit_machine.Frame) (cursor : Std.U32) : RustM bit_machine.Frame := do
   ok { f with cursor, _pad := 0#u32 }
 
 /-- [simplicity_core::bit_machine::write_bit]:
-    Source: 'crates/core/src/bit_machine.rs', lines 281:0-291:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 298:0-308:1 -/
 def bit_machine.write_bit
   (cells : Slice Std.U8) (write_frames : Slice bit_machine.Frame)
   (regs : bit_machine.Regs) (bit : Std.U8) :
@@ -13345,7 +13370,7 @@ def bit_machine.write_bit
     ok (core.result.Result.Err e, cells, write_frames)
 
 /-- [simplicity_core::bit_machine::skip]:
-    Source: 'crates/core/src/bit_machine.rs', lines 294:0-298:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 311:0-315:1 -/
 def bit_machine.skip
   (write_frames : Slice bit_machine.Frame) (regs : bit_machine.Regs)
   (n : Std.U32) :
@@ -13364,7 +13389,7 @@ def bit_machine.skip
   | core.result.Result.Err e => ok (core.result.Result.Err e, write_frames)
 
 /-- [simplicity_core::bit_machine::copy]:
-    Source: 'crates/core/src/bit_machine.rs', lines 301:0-314:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 318:0-331:1 -/
 def bit_machine.copy
   (cells : Slice Std.U8) (read_frames : Slice bit_machine.Frame)
   (write_frames : Slice bit_machine.Frame) (regs : bit_machine.Regs)
@@ -13402,7 +13427,7 @@ def bit_machine.copy
     ok (core.result.Result.Err e, cells, write_frames)
 
 /-- [simplicity_core::bit_machine::write_buf]:
-    Source: 'crates/core/src/bit_machine.rs', lines 317:0-329:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 334:0-346:1 -/
 def bit_machine.write_buf
   (cells : Slice Std.U8) (write_frames : Slice bit_machine.Frame)
   (regs : bit_machine.Regs) (buf : Slice Std.U8) (off : Std.U32) (n : Std.U32)
@@ -13430,7 +13455,7 @@ def bit_machine.write_buf
     ok (core.result.Result.Err e, cells, write_frames)
 
 /-- [simplicity_core::bit_machine::fwd]:
-    Source: 'crates/core/src/bit_machine.rs', lines 332:0-336:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 349:0-353:1 -/
 def bit_machine.fwd
   (read_frames : Slice bit_machine.Frame) (regs : bit_machine.Regs)
   (n : Std.U32) :
@@ -13449,7 +13474,7 @@ def bit_machine.fwd
   | core.result.Result.Err e => ok (core.result.Result.Err e, read_frames)
 
 /-- [simplicity_core::bit_machine::back]:
-    Source: 'crates/core/src/bit_machine.rs', lines 339:0-351:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 356:0-368:1 -/
 def bit_machine.back
   (read_frames : Slice bit_machine.Frame) (regs : bit_machine.Regs)
   (n : Std.U32) :
@@ -13475,7 +13500,7 @@ def bit_machine.back
   | core.result.Result.Err e => ok (core.result.Result.Err e, read_frames)
 
 /-- [simplicity_core::bit_machine::new_frame]:
-    Source: 'crates/core/src/bit_machine.rs', lines 354:0-389:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 371:0-408:1 -/
 def bit_machine.new_frame
   (cells_len : Std.Usize) (read_cap : Std.Usize)
   (write_frames : Slice bit_machine.Frame) (regs : bit_machine.Regs)
@@ -13534,7 +13559,7 @@ def bit_machine.new_frame
             write_frames, regs)
 
 /-- [simplicity_core::bit_machine::move_frame]:
-    Source: 'crates/core/src/bit_machine.rs', lines 392:0-413:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 411:0-434:1 -/
 def bit_machine.move_frame
   (read_frames : Slice bit_machine.Frame)
   (write_frames : Slice bit_machine.Frame) (regs : bit_machine.Regs) :
@@ -13575,7 +13600,7 @@ def bit_machine.move_frame
       ok (core.result.Result.Err e, read_frames, regs)
 
 /-- [simplicity_core::bit_machine::drop_frame]:
-    Source: 'crates/core/src/bit_machine.rs', lines 416:0-427:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 437:0-450:1 -/
 def bit_machine.drop_frame
   (read_frames : Slice bit_machine.Frame) (regs : bit_machine.Regs) :
   RustM ((core.result.Result Unit bit_machine.ExecError) × bit_machine.Regs)
@@ -13598,7 +13623,7 @@ def bit_machine.drop_frame
     | core.result.Result.Err e => ok (core.result.Result.Err e, regs)
 
 /-- [simplicity_core::bit_machine::push]:
-    Source: 'crates/core/src/bit_machine.rs', lines 430:0-439:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 453:0-464:1 -/
 def bit_machine.push
   (call_stack : Slice bit_machine.CallStep) (regs : bit_machine.Regs)
   (tag : Std.U32) (arg : Std.U32) :
@@ -13621,7 +13646,7 @@ def bit_machine.push
   | core.result.Result.Err e => ok (core.result.Result.Err e, call_stack, regs)
 
 /-- [simplicity_core::bit_machine::node_at]:
-    Source: 'crates/core/src/bit_machine.rs', lines 442:0-451:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 467:0-477:1 -/
 def bit_machine.node_at
   (nodes : Slice node.Node) (node_len : Std.Usize) (idx : Std.U32) :
   RustM (core.result.Result node.Node bit_machine.ExecError)
@@ -13637,7 +13662,7 @@ def bit_machine.node_at
          ok (core.result.Result.Ok n)
 
 /-- [simplicity_core::bit_machine::ty_at]:
-    Source: 'crates/core/src/bit_machine.rs', lines 454:0-463:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 480:0-490:1 -/
 def bit_machine.ty_at
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
   RustM (core.result.Result types.TyEntry bit_machine.ExecError)
@@ -13653,7 +13678,7 @@ def bit_machine.ty_at
          ok (core.result.Result.Ok te)
 
 /-- [simplicity_core::bit_machine::ty_width]:
-    Source: 'crates/core/src/bit_machine.rs', lines 466:0-469:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 493:0-496:1 -/
 def bit_machine.ty_width
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
   RustM (core.result.Result Std.U32 bit_machine.ExecError)
@@ -13664,7 +13689,7 @@ def bit_machine.ty_width
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::bit_machine::ty_split]:
-    Source: 'crates/core/src/bit_machine.rs', lines 472:0-479:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 499:0-506:1 -/
 def bit_machine.ty_split
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32)
   (tag : Std.U32) :
@@ -13684,7 +13709,7 @@ def bit_machine.ty_split
 @[global_simps, irreducible] def types.TY_SUM : Std.U32 := 1#u32
 
 /-- [simplicity_core::bit_machine::sum_pads]:
-    Source: 'crates/core/src/bit_machine.rs', lines 482:0-488:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 509:0-515:1 -/
 def bit_machine.sum_pads
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
   RustM (core.result.Result (Std.U32 × Std.U32) bit_machine.ExecError)
@@ -13708,7 +13733,7 @@ def bit_machine.sum_pads
   | core.result.Result.Err _ => ok r
 
 /-- [simplicity_core::bit_machine::exec_inj]:
-    Source: 'crates/core/src/bit_machine.rs', lines 491:0-506:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 518:0-533:1 -/
 def bit_machine.exec_inj
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (node1 : node.Node)
   (cells : Slice Std.U8) (write_frames : Slice bit_machine.Frame)
@@ -13743,7 +13768,7 @@ def bit_machine.exec_inj
     ok (core.result.Result.Err e, cells, write_frames, call_stack, regs)
 
 /-- [simplicity_core::bit_machine::exec_drop]:
-    Source: 'crates/core/src/bit_machine.rs', lines 509:0-522:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 536:0-549:1 -/
 def bit_machine.exec_drop
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (node1 : node.Node)
   (read_frames : Slice bit_machine.Frame)
@@ -13776,7 +13801,7 @@ def bit_machine.exec_drop
     ok (core.result.Result.Err e, read_frames, call_stack, regs)
 
 /-- [simplicity_core::bit_machine::exec_comp]:
-    Source: 'crates/core/src/bit_machine.rs', lines 525:0-544:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 552:0-572:1 -/
 def bit_machine.exec_comp
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
   (node_len : Std.Usize) (node1 : node.Node) (cells_len : Std.Usize)
@@ -13826,7 +13851,7 @@ def bit_machine.exec_comp
     ok (core.result.Result.Err e, write_frames, call_stack, regs)
 
 /-- [simplicity_core::bit_machine::exec_case]:
-    Source: 'crates/core/src/bit_machine.rs', lines 547:0-580:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 575:0-610:1 -/
 def bit_machine.exec_case
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (node1 : node.Node)
   (cells : Slice Std.U8) (read_frames : Slice bit_machine.Frame)
@@ -13918,7 +13943,7 @@ def bit_machine.exec_case
     ok (core.result.Result.Err e, read_frames, call_stack, regs)
 
 /-- [simplicity_core::bit_machine::exec_disconnect]:
-    Source: 'crates/core/src/bit_machine.rs', lines 584:0-636:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 614:0-666:1 -/
 def bit_machine.exec_disconnect
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
   (roots : Slice node.NodeRoots) (node_len : Std.Usize) (node1 : node.Node)
@@ -14082,7 +14107,7 @@ def bit_machine.exec_disconnect
       regs)
 
 /-- [simplicity_core::bit_machine::jet_error]:
-    Source: 'crates/core/src/bit_machine.rs', lines 639:0-645:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 669:0-675:1 -/
 def bit_machine.jet_error
   (e : jets.JetError) : RustM bit_machine.ExecError := do
   match e with
@@ -14090,33 +14115,8 @@ def bit_machine.jet_error
   | jets.JetError.Failed => ok bit_machine.ExecError.JetFailed
   | jets.JetError.Unsupported => ok bit_machine.ExecError.UnsupportedJet
 
-/-- [simplicity_core::bit_machine::{impl core::clone::Clone for simplicity_core::bit_machine::Environment<'a>}::clone]:
-    Source: 'crates/core/src/bit_machine.rs', lines 648:9-648:14
-    Visibility: public -/
-def bit_machine.Environment.Insts.CoreCloneClone.clone
-  (self : bit_machine.Environment) : RustM bit_machine.Environment := do
-  ok self
-
-/-- Trait implementation: [simplicity_core::bit_machine::{impl core::clone::Clone for simplicity_core::bit_machine::Environment<'a>}]
-    Source: 'crates/core/src/bit_machine.rs', lines 648:9-648:14 -/
-@[reducible]
-impl_def bit_machine.Environment.Insts.CoreCloneClone : core.clone.Clone
-  bit_machine.Environment := {
-  clone := bit_machine.Environment.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default
-    bit_machine.Environment.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [simplicity_core::bit_machine::{impl core::marker::Copy for simplicity_core::bit_machine::Environment<'a>}]
-    Source: 'crates/core/src/bit_machine.rs', lines 648:16-648:20 -/
-@[reducible]
-def bit_machine.Environment.Insts.CoreMarkerCopy : core.marker.Copy
-  bit_machine.Environment := {
-  cloneCloneInst := bit_machine.Environment.Insts.CoreCloneClone
-}
-
 /-- [simplicity_core::jets::catalog::elements::EXTENSIONS]
-    Source: 'crates/core/src/jets/catalog.rs', lines 317:12-319:14 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 320:12-322:14 -/
 @[global_simps, irreducible]
 def jets.catalog.elements.EXTENSIONS
   : Array jets.catalog.Extension 103#usize :=
@@ -14233,7 +14233,7 @@ def jets.catalog.elements.EXTENSIONS
 def jets.catalog.CORE_JET_COUNT : Std.Usize := 368#usize
 
 /-- [simplicity_core::jets::core::core_index]:
-    Source: 'crates/core/src/jets/core.rs', lines 16:0-22:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 17:0-24:1 -/
 def jets.core.core_index
   (jet_id : Std.U32) : RustM (core.result.Result Std.Usize jets.JetError) := do
   let i ← lift (UScalar.cast .Usize jet_id)
@@ -14242,7 +14242,7 @@ def jets.core.core_index
   else ok (core.result.Result.Ok i)
 
 /-- [simplicity_core::jets::catalog::CORE_JET_IN_BITS]
-    Source: 'crates/core/src/jets/catalog.rs', lines 337:8-337:74
+    Source: 'crates/core/src/jets/catalog.rs', lines 340:8-340:74
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.CORE_JET_IN_BITS : Array Std.U32 368#usize :=
@@ -14291,7 +14291,7 @@ def jets.catalog.CORE_JET_IN_BITS : Array Std.U32 368#usize :=
     ]
 
 /-- [simplicity_core::jets::core::core_jet_in_bits]:
-    Source: 'crates/core/src/jets/core.rs', lines 25:0-28:1
+    Source: 'crates/core/src/jets/core.rs', lines 27:0-30:1
     Visibility: public -/
 def jets.core.core_jet_in_bits
   (jet_id : Std.U32) : RustM (core.result.Result Std.U32 jets.JetError) := do
@@ -14318,7 +14318,7 @@ def jets.catalog.extension_at
   else ok (core.result.Result.Err jets.JetError.Unsupported)
 
 /-- [simplicity_core::jets::catalog::network_in_bits]:
-    Source: 'crates/core/src/jets/catalog.rs', lines 285:0-291:1 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 285:0-292:1 -/
 def jets.catalog.network_in_bits
   (rows : Slice jets.catalog.Extension) (id : Std.U32) :
   RustM (core.result.Result Std.U32 jets.JetError)
@@ -14333,7 +14333,7 @@ def jets.catalog.network_in_bits
     | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::jets::elements::elements_jet_in_bits]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1414:0-1416:1
+    Source: 'crates/core/src/jets/elements.rs', lines 1483:0-1485:1
     Visibility: public -/
 def jets.elements.elements_jet_in_bits
   (id : Std.U32) : RustM (core.result.Result Std.U32 jets.JetError) := do
@@ -14341,7 +14341,7 @@ def jets.elements.elements_jet_in_bits
   jets.catalog.network_in_bits s id
 
 /-- [simplicity_core::jets::catalog::bitcoin::EXTENSIONS]
-    Source: 'crates/core/src/jets/catalog.rs', lines 317:12-319:14 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 320:12-322:14 -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.EXTENSIONS : Array jets.catalog.Extension 60#usize :=
   Array.make 60#usize [
@@ -14408,7 +14408,7 @@ def jets.catalog.bitcoin.EXTENSIONS : Array jets.catalog.Extension 60#usize :=
     ]
 
 /-- [simplicity_core::jets::bitcoin::bitcoin_jet_in_bits]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 565:0-567:1
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 591:0-593:1
     Visibility: public -/
 def jets.bitcoin.bitcoin_jet_in_bits
   (id : Std.U32) : RustM (core.result.Result Std.U32 jets.JetError) := do
@@ -14416,7 +14416,7 @@ def jets.bitcoin.bitcoin_jet_in_bits
   jets.catalog.network_in_bits s id
 
 /-- [simplicity_core::bit_machine::input_width]:
-    Source: 'crates/core/src/bit_machine.rs', lines 655:0-661:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 677:0-683:1 -/
 def bit_machine.input_width
   (env : bit_machine.Environment) (id : Std.U32) :
   RustM (core.result.Result Std.U32 jets.JetError)
@@ -14427,7 +14427,7 @@ def bit_machine.input_width
   | bit_machine.Environment.Elements _ => jets.elements.elements_jet_in_bits id
 
 /-- [simplicity_core::jets::catalog::CORE_JET_OUT_BITS]
-    Source: 'crates/core/src/jets/catalog.rs', lines 339:8-339:76
+    Source: 'crates/core/src/jets/catalog.rs', lines 342:8-342:76
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.CORE_JET_OUT_BITS : Array Std.U32 368#usize :=
@@ -14475,7 +14475,7 @@ def jets.catalog.CORE_JET_OUT_BITS : Array Std.U32 368#usize :=
     ]
 
 /-- [simplicity_core::jets::core::core_jet_out_bits]:
-    Source: 'crates/core/src/jets/core.rs', lines 31:0-34:1
+    Source: 'crates/core/src/jets/core.rs', lines 33:0-36:1
     Visibility: public -/
 def jets.core.core_jet_out_bits
   (jet_id : Std.U32) : RustM (core.result.Result Std.U32 jets.JetError) := do
@@ -14487,7 +14487,7 @@ def jets.core.core_jet_out_bits
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::jets::catalog::network_out_bits]:
-    Source: 'crates/core/src/jets/catalog.rs', lines 293:0-299:1 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 294:0-301:1 -/
 def jets.catalog.network_out_bits
   (rows : Slice jets.catalog.Extension) (id : Std.U32) :
   RustM (core.result.Result Std.U32 jets.JetError)
@@ -14502,7 +14502,7 @@ def jets.catalog.network_out_bits
     | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::jets::elements::elements_jet_out_bits]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1418:0-1420:1
+    Source: 'crates/core/src/jets/elements.rs', lines 1487:0-1489:1
     Visibility: public -/
 def jets.elements.elements_jet_out_bits
   (id : Std.U32) : RustM (core.result.Result Std.U32 jets.JetError) := do
@@ -14510,7 +14510,7 @@ def jets.elements.elements_jet_out_bits
   jets.catalog.network_out_bits s id
 
 /-- [simplicity_core::jets::bitcoin::bitcoin_jet_out_bits]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 569:0-571:1
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 595:0-597:1
     Visibility: public -/
 def jets.bitcoin.bitcoin_jet_out_bits
   (id : Std.U32) : RustM (core.result.Result Std.U32 jets.JetError) := do
@@ -14518,7 +14518,7 @@ def jets.bitcoin.bitcoin_jet_out_bits
   jets.catalog.network_out_bits s id
 
 /-- [simplicity_core::bit_machine::output_width]:
-    Source: 'crates/core/src/bit_machine.rs', lines 663:0-669:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 685:0-691:1 -/
 def bit_machine.output_width
   (env : bit_machine.Environment) (id : Std.U32) :
   RustM (core.result.Result Std.U32 jets.JetError)
@@ -14539,7 +14539,7 @@ def jets.range_fits
   | core.option.Option.Some «end» => jets.bits_fit len «end»
 
 /-- [simplicity_core::jets::elements::extension]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1410:0-1412:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1479:0-1481:1 -/
 def jets.elements.extension
   (id : Std.U32) :
   RustM (core.result.Result jets.catalog.Extension jets.JetError)
@@ -14548,7 +14548,7 @@ def jets.elements.extension
   jets.catalog.extension_at s id
 
 /-- [simplicity_core::jets::word::valid_width]:
-    Source: 'crates/core/src/jets/word.rs', lines 8:0-10:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 18:0-20:1 -/
 def jets.word.valid_width (width : Std.U32) : RustM Bool := do
   match width with
   | 1#uscalar => ok true
@@ -14559,7 +14559,7 @@ def jets.word.valid_width (width : Std.U32) : RustM Bool := do
   | _ => ok false
 
 /-- [simplicity_core::jets::write_u32]: loop body 0:
-    Source: 'crates/core/src/jets/mod.rs', lines 128:4-135:5
+    Source: 'crates/core/src/jets/mod.rs', lines 133:4-140:5
     Visibility: public -/
 @[rust_loop_body]
 def jets.write_u32_loop.body
@@ -14581,7 +14581,7 @@ def jets.write_u32_loop.body
   else ok (done (core.result.Result.Ok (), cells))
 
 /-- [simplicity_core::jets::write_u32]: loop 0:
-    Source: 'crates/core/src/jets/mod.rs', lines 128:4-135:5
+    Source: 'crates/core/src/jets/mod.rs', lines 133:4-140:5
     Visibility: public -/
 @[rust_loop]
 def jets.write_u32_loop
@@ -14593,7 +14593,7 @@ def jets.write_u32_loop
     (cells, p, v)
 
 /-- [simplicity_core::jets::write_u32]:
-    Source: 'crates/core/src/jets/mod.rs', lines 117:0-137:1
+    Source: 'crates/core/src/jets/mod.rs', lines 121:0-143:1
     Visibility: public -/
 def jets.write_u32
   (cells : Slice Std.U8) (pos : Std.U32) (val : Std.U32) :
@@ -14611,7 +14611,7 @@ def jets.write_u32
     else ok (core.result.Result.Err jets.JetError.OutOfBounds, cells)
 
 /-- [simplicity_core::jets::word::write_uint]: loop body 0:
-    Source: 'crates/core/src/jets/word.rs', lines 40:4-47:5
+    Source: 'crates/core/src/jets/word.rs', lines 53:4-60:5
     Visibility: public -/
 @[rust_loop_body]
 def jets.word.write_uint_loop.body
@@ -14633,7 +14633,7 @@ def jets.word.write_uint_loop.body
   else ok (done (core.result.Result.Ok (), cells))
 
 /-- [simplicity_core::jets::word::write_uint]: loop 0:
-    Source: 'crates/core/src/jets/word.rs', lines 40:4-47:5
+    Source: 'crates/core/src/jets/word.rs', lines 53:4-60:5
     Visibility: public -/
 @[rust_loop]
 def jets.word.write_uint_loop
@@ -14646,7 +14646,7 @@ def jets.word.write_uint_loop
     (cells, left, v)
 
 /-- [simplicity_core::jets::word::write_uint]:
-    Source: 'crates/core/src/jets/word.rs', lines 27:0-49:1
+    Source: 'crates/core/src/jets/word.rs', lines 39:0-63:1
     Visibility: public -/
 def jets.word.write_uint
   (cells : Slice Std.U8) (pos : Std.U32) (width : Std.U32) (val : Std.U64) :
@@ -14667,7 +14667,7 @@ def jets.word.write_uint
   else ok (core.result.Result.Err jets.JetError.Unsupported, cells)
 
 /-- [simplicity_core::jets::read_be]: loop body 0:
-    Source: 'crates/core/src/jets/mod.rs', lines 95:4-104:5 -/
+    Source: 'crates/core/src/jets/mod.rs', lines 98:4-107:5 -/
 @[rust_loop_body]
 def jets.read_be_loop.body
   (cells : Slice Std.U8) («end» : Std.U32) (acc : Std.U32) (p : Std.U32) :
@@ -14688,7 +14688,7 @@ def jets.read_be_loop.body
   else ok (done (core.result.Result.Ok (), acc))
 
 /-- [simplicity_core::jets::read_be]: loop 0:
-    Source: 'crates/core/src/jets/mod.rs', lines 95:4-104:5 -/
+    Source: 'crates/core/src/jets/mod.rs', lines 98:4-107:5 -/
 @[rust_loop]
 def jets.read_be_loop
   (cells : Slice Std.U8) («end» : Std.U32) (acc : Std.U32) (p : Std.U32) :
@@ -14699,7 +14699,7 @@ def jets.read_be_loop
     (acc, p)
 
 /-- [simplicity_core::jets::read_be]:
-    Source: 'crates/core/src/jets/mod.rs', lines 85:0-109:1 -/
+    Source: 'crates/core/src/jets/mod.rs', lines 87:0-113:1 -/
 def jets.read_be
   (cells : Slice Std.U8) (pos : Std.U32) (n : Std.U32) :
   RustM (core.result.Result Std.U32 jets.JetError)
@@ -14720,7 +14720,7 @@ def jets.read_be
     else ok (core.result.Result.Err jets.JetError.OutOfBounds)
 
 /-- [simplicity_core::jets::read_u32]:
-    Source: 'crates/core/src/jets/mod.rs', lines 112:0-114:1
+    Source: 'crates/core/src/jets/mod.rs', lines 116:0-118:1
     Visibility: public -/
 def jets.read_u32
   (cells : Slice Std.U8) (pos : Std.U32) :
@@ -14729,7 +14729,7 @@ def jets.read_u32
   jets.read_be cells pos 32#u32
 
 /-- [simplicity_core::jets::word::read_uint]:
-    Source: 'crates/core/src/jets/word.rs', lines 13:0-24:1
+    Source: 'crates/core/src/jets/word.rs', lines 23:0-36:1
     Visibility: public -/
 def jets.word.read_uint
   (cells : Slice Std.U8) (pos : Std.U32) (width : Std.U32) :
@@ -14764,7 +14764,7 @@ def jets.word.read_uint
   else ok (core.result.Result.Err jets.JetError.Unsupported)
 
 /-- [simplicity_core::jets::write_u32s_8]: loop body 0:
-    Source: 'crates/core/src/jets/mod.rs', lines 175:4-182:5
+    Source: 'crates/core/src/jets/mod.rs', lines 184:4-191:5
     Visibility: public -/
 @[rust_loop_body]
 def jets.write_u32s_8_loop.body
@@ -14786,7 +14786,7 @@ def jets.write_u32s_8_loop.body
   else ok (done (core.result.Result.Ok (), cells))
 
 /-- [simplicity_core::jets::write_u32s_8]: loop 0:
-    Source: 'crates/core/src/jets/mod.rs', lines 175:4-182:5
+    Source: 'crates/core/src/jets/mod.rs', lines 184:4-191:5
     Visibility: public -/
 @[rust_loop]
 def jets.write_u32s_8_loop
@@ -14799,7 +14799,7 @@ def jets.write_u32s_8_loop
     (cells, i, p)
 
 /-- [simplicity_core::jets::write_u32s_8]:
-    Source: 'crates/core/src/jets/mod.rs', lines 167:0-184:1
+    Source: 'crates/core/src/jets/mod.rs', lines 175:0-194:1
     Visibility: public -/
 def jets.write_u32s_8
   (cells : Slice Std.U8) (pos : Std.U32) (words : Array Std.U32 8#usize) :
@@ -14812,7 +14812,7 @@ def jets.write_u32s_8
   else ok (core.result.Result.Err jets.JetError.OutOfBounds, cells)
 
 /-- [simplicity_core::jets::ctx8::write_chunk]: loop body 0:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 82:10-84:55 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 87:10-89:55 -/
 @[rust_loop_body]
 def jets.ctx8.write_chunk_loop.body
   (block : Array Std.U8 64#usize) (cells : Slice Std.U8) (pos : Std.U32)
@@ -14837,7 +14837,7 @@ def jets.ctx8.write_chunk_loop.body
   else ok (done (core.result.Result.Ok (), cells))
 
 /-- [simplicity_core::jets::ctx8::write_chunk]: loop 0:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 82:10-84:55 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 87:10-89:55 -/
 @[rust_loop]
 def jets.ctx8.write_chunk_loop
   (cells : Slice Std.U8) (pos : Std.U32) (block : Array Std.U8 64#usize)
@@ -14850,7 +14850,7 @@ def jets.ctx8.write_chunk_loop
     (cells, pos, off, n)
 
 /-- [simplicity_core::jets::ctx8::write_chunk]:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 75:0-90:1 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 80:0-96:1 -/
 @[reducible]
 def jets.ctx8.write_chunk
   (cells : Slice Std.U8) (pos : Std.U32) (block : Array Std.U8 64#usize)
@@ -14860,7 +14860,7 @@ def jets.ctx8.write_chunk
   jets.ctx8.write_chunk_loop cells pos block off n
 
 /-- [simplicity_core::jets::ctx8::write_ctx8]: loop body 0:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 98:4-109:58 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 104:4-116:58 -/
 @[rust_loop_body]
 def jets.ctx8.write_ctx8_loop.body
   (ctx : jets.ctx8.Sha256Ctx8) (cells : Slice Std.U8) (pos : Std.U32)
@@ -14910,7 +14910,7 @@ def jets.ctx8.write_ctx8_loop.body
     | core.result.Result.Err _ => ok (done (r, cells1))
 
 /-- [simplicity_core::jets::ctx8::write_ctx8]: loop 0:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 98:4-109:58 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 104:4-116:58 -/
 @[rust_loop]
 def jets.ctx8.write_ctx8_loop
   (cells : Slice Std.U8) (ctx : jets.ctx8.Sha256Ctx8) (pos : Std.U32)
@@ -14923,7 +14923,7 @@ def jets.ctx8.write_ctx8_loop
     (cells, pos, off, chunk)
 
 /-- [simplicity_core::jets::ctx8::write_ctx8]:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 94:0-111:1 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 100:0-118:1 -/
 @[reducible]
 def jets.ctx8.write_ctx8
   (cells : Slice Std.U8) (w : Std.U32) (ctx : jets.ctx8.Sha256Ctx8) :
@@ -14932,7 +14932,7 @@ def jets.ctx8.write_ctx8
   jets.ctx8.write_ctx8_loop cells ctx w 0#u32 32#u32
 
 /-- [simplicity_core::jets::tx::publish_ctx8]:
-    Source: 'crates/core/src/jets/tx.rs', lines 274:0-280:1 -/
+    Source: 'crates/core/src/jets/tx.rs', lines 282:0-288:1 -/
 def jets.tx.publish_ctx8
   (cells : Slice Std.U8) (w : Std.U32) (ctx : jets.ctx8.Sha256Ctx8) :
   RustM ((core.result.Result Unit jets.JetError) × (Slice Std.U8))
@@ -14943,7 +14943,7 @@ def jets.tx.publish_ctx8
   else jets.ctx8.write_ctx8 cells w ctx
 
 /-- [simplicity_core::sha256::state_to_bytes]: loop body 0:
-    Source: 'crates/core/src/sha256.rs', lines 135:4-143:5
+    Source: 'crates/core/src/sha256.rs', lines 142:4-150:5
     Visibility: public -/
 @[rust_loop_body]
 def sha256.state_to_bytes_loop.body
@@ -14973,7 +14973,7 @@ def sha256.state_to_bytes_loop.body
   else ok (done out)
 
 /-- [simplicity_core::sha256::state_to_bytes]: loop 0:
-    Source: 'crates/core/src/sha256.rs', lines 135:4-143:5
+    Source: 'crates/core/src/sha256.rs', lines 142:4-150:5
     Visibility: public -/
 @[rust_loop]
 def sha256.state_to_bytes_loop
@@ -14986,7 +14986,7 @@ def sha256.state_to_bytes_loop
     (out, i)
 
 /-- [simplicity_core::sha256::state_to_bytes]:
-    Source: 'crates/core/src/sha256.rs', lines 132:0-145:1
+    Source: 'crates/core/src/sha256.rs', lines 139:0-153:1
     Visibility: public -/
 def sha256.state_to_bytes
   (state : Array Std.U32 8#usize) : RustM (Array Std.U8 32#usize) := do
@@ -14994,7 +14994,7 @@ def sha256.state_to_bytes
   sha256.state_to_bytes_loop state out 0#usize
 
 /-- [simplicity_core::jets::read_u32s_8]: loop body 0:
-    Source: 'crates/core/src/jets/mod.rs', lines 149:4-159:5
+    Source: 'crates/core/src/jets/mod.rs', lines 156:4-166:5
     Visibility: public -/
 @[rust_loop_body]
 def jets.read_u32s_8_loop.body
@@ -15016,7 +15016,7 @@ def jets.read_u32s_8_loop.body
   else ok (done (core.result.Result.Ok (), out))
 
 /-- [simplicity_core::jets::read_u32s_8]: loop 0:
-    Source: 'crates/core/src/jets/mod.rs', lines 149:4-159:5
+    Source: 'crates/core/src/jets/mod.rs', lines 156:4-166:5
     Visibility: public -/
 @[rust_loop]
 def jets.read_u32s_8_loop
@@ -15029,7 +15029,7 @@ def jets.read_u32s_8_loop
     (out, i, p)
 
 /-- [simplicity_core::jets::read_u32s_8]:
-    Source: 'crates/core/src/jets/mod.rs', lines 140:0-164:1
+    Source: 'crates/core/src/jets/mod.rs', lines 146:0-172:1
     Visibility: public -/
 def jets.read_u32s_8
   (cells : Slice Std.U8) (pos : Std.U32) :
@@ -15047,7 +15047,7 @@ def jets.read_u32s_8
   else ok (core.result.Result.Err jets.JetError.OutOfBounds)
 
 /-- [simplicity_core::jets::tx::read_hash]:
-    Source: 'crates/core/src/jets/tx.rs', lines 257:0-259:1 -/
+    Source: 'crates/core/src/jets/tx.rs', lines 264:0-266:1 -/
 def jets.tx.read_hash
   (cells : Slice Std.U8) (r : Std.U32) :
   RustM (core.result.Result (Array Std.U8 32#usize) jets.JetError)
@@ -15099,7 +15099,7 @@ def sha256.ch (x : Std.U32) (y : Std.U32) (z : Std.U32) : RustM Std.U32 := do
   ok (i ^^^ i2)
 
 /-- [simplicity_core::sha256::round]:
-    Source: 'crates/core/src/sha256.rs', lines 93:0-109:1
+    Source: 'crates/core/src/sha256.rs', lines 95:0-113:1
     Visibility: public -/
 def sha256.round
   (state : Array Std.U32 8#usize) (k : Std.U32) (w : Std.U32) :
@@ -15187,7 +15187,7 @@ def sha256.expand_schedule_loop0
     (w, i)
 
 /-- [simplicity_core::sha256::expand_schedule]: loop body 1:
-    Source: 'crates/core/src/sha256.rs', lines 81:4-87:5
+    Source: 'crates/core/src/sha256.rs', lines 82:4-88:5
     Visibility: public -/
 @[rust_loop_body]
 def sha256.expand_schedule_loop1.body
@@ -15216,7 +15216,7 @@ def sha256.expand_schedule_loop1.body
   else ok (done w)
 
 /-- [simplicity_core::sha256::expand_schedule]: loop 1:
-    Source: 'crates/core/src/sha256.rs', lines 81:4-87:5
+    Source: 'crates/core/src/sha256.rs', lines 82:4-88:5
     Visibility: public -/
 @[rust_loop]
 def sha256.expand_schedule_loop1
@@ -15228,7 +15228,7 @@ def sha256.expand_schedule_loop1
     (w, t)
 
 /-- [simplicity_core::sha256::expand_schedule]:
-    Source: 'crates/core/src/sha256.rs', lines 72:0-89:1
+    Source: 'crates/core/src/sha256.rs', lines 72:0-91:1
     Visibility: public -/
 def sha256.expand_schedule
   (block : Array Std.U8 64#usize) : RustM (Array Std.U32 64#usize) := do
@@ -15261,7 +15261,7 @@ def sha256.K : Array Std.U32 64#usize :=
     ]
 
 /-- [simplicity_core::sha256::compress]: loop body 0:
-    Source: 'crates/core/src/sha256.rs', lines 117:4-120:5
+    Source: 'crates/core/src/sha256.rs', lines 122:4-125:5
     Visibility: public -/
 @[rust_loop_body]
 def sha256.compress_loop0.body
@@ -15279,7 +15279,7 @@ def sha256.compress_loop0.body
   else ok (done s)
 
 /-- [simplicity_core::sha256::compress]: loop 0:
-    Source: 'crates/core/src/sha256.rs', lines 117:4-120:5
+    Source: 'crates/core/src/sha256.rs', lines 122:4-125:5
     Visibility: public -/
 @[rust_loop]
 def sha256.compress_loop0
@@ -15291,7 +15291,7 @@ def sha256.compress_loop0
     (s, i)
 
 /-- [simplicity_core::sha256::compress]: loop body 1:
-    Source: 'crates/core/src/sha256.rs', lines 123:4-126:5
+    Source: 'crates/core/src/sha256.rs', lines 129:4-132:5
     Visibility: public -/
 @[rust_loop_body]
 def sha256.compress_loop1.body
@@ -15311,7 +15311,7 @@ def sha256.compress_loop1.body
   else ok (done out)
 
 /-- [simplicity_core::sha256::compress]: loop 1:
-    Source: 'crates/core/src/sha256.rs', lines 123:4-126:5
+    Source: 'crates/core/src/sha256.rs', lines 129:4-132:5
     Visibility: public -/
 @[rust_loop]
 def sha256.compress_loop1
@@ -15324,7 +15324,7 @@ def sha256.compress_loop1
     (out, j)
 
 /-- [simplicity_core::sha256::compress]:
-    Source: 'crates/core/src/sha256.rs', lines 113:0-128:1
+    Source: 'crates/core/src/sha256.rs', lines 117:0-135:1
     Visibility: public -/
 def sha256.compress
   (state : Array Std.U32 8#usize) (block : Array Std.U8 64#usize) :
@@ -15336,7 +15336,7 @@ def sha256.compress
   sha256.compress_loop1 state s out 0#usize
 
 /-- [simplicity_core::jets::tx::ctx8_append_bytes]: loop body 0:
-    Source: 'crates/core/src/jets/tx.rs', lines 104:4-113:5 -/
+    Source: 'crates/core/src/jets/tx.rs', lines 107:4-116:5 -/
 @[rust_loop_body]
 def jets.tx.ctx8_append_bytes_loop.body
   (data : Slice Std.U8) (ctx : jets.ctx8.Sha256Ctx8) (i : Std.Usize) :
@@ -15365,7 +15365,7 @@ def jets.tx.ctx8_append_bytes_loop.body
   else ok (done ctx)
 
 /-- [simplicity_core::jets::tx::ctx8_append_bytes]: loop 0:
-    Source: 'crates/core/src/jets/tx.rs', lines 104:4-113:5 -/
+    Source: 'crates/core/src/jets/tx.rs', lines 107:4-116:5 -/
 @[rust_loop]
 def jets.tx.ctx8_append_bytes_loop
   (ctx : jets.ctx8.Sha256Ctx8) (data : Slice Std.U8) (i : Std.Usize) :
@@ -15376,7 +15376,7 @@ def jets.tx.ctx8_append_bytes_loop
     (ctx, i)
 
 /-- [simplicity_core::jets::tx::ctx8_append_bytes]:
-    Source: 'crates/core/src/jets/tx.rs', lines 102:0-114:1 -/
+    Source: 'crates/core/src/jets/tx.rs', lines 105:0-117:1 -/
 @[reducible]
 def jets.tx.ctx8_append_bytes
   (ctx : jets.ctx8.Sha256Ctx8) (data : Slice Std.U8) :
@@ -15385,7 +15385,7 @@ def jets.tx.ctx8_append_bytes
   jets.tx.ctx8_append_bytes_loop ctx data 0#usize
 
 /-- [simplicity_core::jets::tx::append_opt]:
-    Source: 'crates/core/src/jets/tx.rs', lines 120:0-127:1 -/
+    Source: 'crates/core/src/jets/tx.rs', lines 123:0-130:1 -/
 def jets.tx.append_opt
   (ctx : jets.ctx8.Sha256Ctx8) (h : jets.tx.OptHash) :
   RustM jets.ctx8.Sha256Ctx8
@@ -15401,7 +15401,7 @@ def jets.tx.append_opt
     jets.tx.ctx8_append_bytes ctx s
 
 /-- [simplicity_core::jets::ctx8::add_n]: loop body 0:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 24:10-25:53 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 25:10-26:53 -/
 @[rust_loop_body]
 def jets.ctx8.add_n_loop.body
   (cells : Slice Std.U8) (a : Array Std.U32 8#usize)
@@ -15438,7 +15438,7 @@ def jets.ctx8.add_n_loop.body
   else ok (done (core.result.Result.Ok (), a, a1, i))
 
 /-- [simplicity_core::jets::ctx8::add_n]: loop 0:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 24:10-25:53 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 25:10-26:53 -/
 @[rust_loop]
 def jets.ctx8.add_n_loop
   (a : Array Std.U32 8#usize) (a1 : Array Std.U8 64#usize) (i : Std.U64)
@@ -15452,7 +15452,7 @@ def jets.ctx8.add_n_loop
     (a, a1, i, pos, n)
 
 /-- [simplicity_core::jets::ctx8::add_n]:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 19:0-37:1 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 19:0-39:1 -/
 def jets.ctx8.add_n
   (ctx : jets.ctx8.Sha256Ctx8) (cells : Slice Std.U8) (pos : Std.U32)
   (n : Std.U32) :
@@ -15469,7 +15469,7 @@ def jets.ctx8.add_n
     ok (r, { h := a, block := a1, bytes := i3 })
 
 /-- [simplicity_core::jets::ctx8::add_buffer]: loop body 0:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 47:4-57:1 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 49:4-60:1 -/
 @[rust_loop_body]
 def jets.ctx8.add_buffer_loop.body
   (cells : Slice Std.U8) (ctx : jets.ctx8.Sha256Ctx8) (pos : Std.U32)
@@ -15502,7 +15502,7 @@ def jets.ctx8.add_buffer_loop.body
   else ok (done (core.result.Result.Ok (), ctx))
 
 /-- [simplicity_core::jets::ctx8::add_buffer]: loop 0:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 47:4-57:1 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 49:4-60:1 -/
 @[rust_loop]
 def jets.ctx8.add_buffer_loop
   (ctx : jets.ctx8.Sha256Ctx8) (cells : Slice Std.U8) (pos : Std.U32)
@@ -15515,7 +15515,7 @@ def jets.ctx8.add_buffer_loop
     (ctx, pos, chunk)
 
 /-- [simplicity_core::jets::ctx8::add_buffer]:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 41:0-57:1 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 43:0-60:1 -/
 @[reducible]
 def jets.ctx8.add_buffer
   (ctx : jets.ctx8.Sha256Ctx8) (cells : Slice Std.U8) (pos : Std.U32)
@@ -15525,7 +15525,7 @@ def jets.ctx8.add_buffer
   jets.ctx8.add_buffer_loop ctx cells pos chunk
 
 /-- [simplicity_core::jets::ctx8::read_ctx8]:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 60:0-73:1 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 63:0-78:1 -/
 def jets.ctx8.read_ctx8
   (cells : Slice Std.U8) (r : Std.U32) :
   RustM (core.result.Result jets.ctx8.Sha256Ctx8 jets.JetError)
@@ -15554,7 +15554,7 @@ def jets.ctx8.read_ctx8
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::jets::tx::annex_hash]:
-    Source: 'crates/core/src/jets/tx.rs', lines 282:0-292:1 -/
+    Source: 'crates/core/src/jets/tx.rs', lines 290:0-301:1 -/
 def jets.tx.annex_hash
   (cells : Slice Std.U8) (r : Std.U32) (w : Std.U32) :
   RustM ((core.result.Result Unit jets.JetError) × (Slice Std.U8))
@@ -15583,7 +15583,7 @@ def jets.tx.annex_hash
   | core.result.Result.Err e => ok (core.result.Result.Err e, cells)
 
 /-- [simplicity_core::sha256::bytes_to_state]: loop body 0:
-    Source: 'crates/core/src/sha256.rs', lines 152:4-156:5
+    Source: 'crates/core/src/sha256.rs', lines 160:4-164:5
     Visibility: public -/
 @[rust_loop_body]
 def sha256.bytes_to_state_loop.body
@@ -15610,7 +15610,7 @@ def sha256.bytes_to_state_loop.body
   else ok (done out)
 
 /-- [simplicity_core::sha256::bytes_to_state]: loop 0:
-    Source: 'crates/core/src/sha256.rs', lines 152:4-156:5
+    Source: 'crates/core/src/sha256.rs', lines 160:4-164:5
     Visibility: public -/
 @[rust_loop]
 def sha256.bytes_to_state_loop
@@ -15623,7 +15623,7 @@ def sha256.bytes_to_state_loop
     (out, i)
 
 /-- [simplicity_core::sha256::bytes_to_state]:
-    Source: 'crates/core/src/sha256.rs', lines 149:0-158:1
+    Source: 'crates/core/src/sha256.rs', lines 157:0-167:1
     Visibility: public -/
 def sha256.bytes_to_state
   (bytes : Array Std.U8 32#usize) : RustM (Array Std.U32 8#usize) := do
@@ -15631,7 +15631,7 @@ def sha256.bytes_to_state
   sha256.bytes_to_state_loop bytes out 0#usize
 
 /-- [simplicity_core::jets::tx::write_hash]:
-    Source: 'crates/core/src/jets/tx.rs', lines 261:0-263:1 -/
+    Source: 'crates/core/src/jets/tx.rs', lines 268:0-270:1 -/
 def jets.tx.write_hash
   (cells : Slice Std.U8) (w : Std.U32) (hash : Array Std.U8 32#usize) :
   RustM ((core.result.Result Unit jets.JetError) × (Slice Std.U8))
@@ -15640,7 +15640,7 @@ def jets.tx.write_hash
   jets.write_u32s_8 cells w a
 
 /-- [simplicity_core::jets::elements::LBTC_ASSET]
-    Source: 'crates/core/src/jets/elements.rs', lines 147:0-150:2 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 33:0-36:2 -/
 @[global_simps, irreducible]
 def jets.elements.LBTC_ASSET : Array Std.U8 32#usize :=
   Array.make 32#usize [
@@ -15651,7 +15651,7 @@ def jets.elements.LBTC_ASSET : Array Std.U8 32#usize :=
     ]
 
 /-- [simplicity_core::jets::elements::cached_hash]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1274:0-1308:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1335:0-1370:1 -/
 def jets.elements.cached_hash
   (id : Std.U32) (run : jets.elements.ElementsRun) :
   RustM (core.result.Result (Array Std.U8 32#usize) jets.JetError)
@@ -15689,7 +15689,7 @@ def jets.elements.cached_hash
   | _ => ok (core.result.Result.Err jets.JetError.Unsupported)
 
 /-- [simplicity_core::jets::tx::check_lock]:
-    Source: 'crates/core/src/jets/tx.rs', lines 241:0-247:1 -/
+    Source: 'crates/core/src/jets/tx.rs', lines 248:0-254:1 -/
 def jets.tx.check_lock
   (x : Std.U32) (limit : Std.U32) :
   RustM (core.result.Result Unit jets.JetError)
@@ -15699,7 +15699,7 @@ def jets.tx.check_lock
   else ok (core.result.Result.Err jets.JetError.Failed)
 
 /-- [simplicity_core::jets::tx::tx_lock_time]:
-    Source: 'crates/core/src/jets/tx.rs', lines 233:0-239:1
+    Source: 'crates/core/src/jets/tx.rs', lines 240:0-246:1
     Visibility: public -/
 def jets.tx.tx_lock_time
   (lock : Std.U32) (is_final : Bool) : RustM Std.U32 := do
@@ -15710,7 +15710,7 @@ def jets.tx.tx_lock_time
        else ok 0#u32
 
 /-- [simplicity_core::jets::tx::check_lock_time]:
-    Source: 'crates/core/src/jets/tx.rs', lines 253:0-255:1
+    Source: 'crates/core/src/jets/tx.rs', lines 260:0-262:1
     Visibility: public -/
 def jets.tx.check_lock_time
   (x : Std.U32) (lock : Std.U32) (is_final : Bool) :
@@ -15720,7 +15720,7 @@ def jets.tx.check_lock_time
   jets.tx.check_lock x i
 
 /-- [simplicity_core::jets::tx::tx_lock_height]:
-    Source: 'crates/core/src/jets/tx.rs', lines 224:0-230:1
+    Source: 'crates/core/src/jets/tx.rs', lines 231:0-237:1
     Visibility: public -/
 def jets.tx.tx_lock_height
   (lock : Std.U32) (is_final : Bool) : RustM Std.U32 := do
@@ -15731,7 +15731,7 @@ def jets.tx.tx_lock_height
        else ok 0#u32
 
 /-- [simplicity_core::jets::tx::check_lock_height]:
-    Source: 'crates/core/src/jets/tx.rs', lines 249:0-251:1
+    Source: 'crates/core/src/jets/tx.rs', lines 256:0-258:1
     Visibility: public -/
 def jets.tx.check_lock_height
   (x : Std.U32) (lock : Std.U32) (is_final : Bool) :
@@ -15741,7 +15741,7 @@ def jets.tx.check_lock_height
   jets.tx.check_lock x i
 
 /-- [simplicity_core::jets::elements::scalar]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1245:0-1272:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1305:0-1333:1 -/
 def jets.elements.scalar
   (id : Std.U32) (cells : Slice Std.U8) (w : Std.U32) (x : Std.U32)
   (run : jets.elements.ElementsRun) :
@@ -15800,7 +15800,7 @@ def jets.elements.scalar
   | _ => ok (core.result.Result.Err jets.JetError.Unsupported, cells)
 
 /-- [simplicity_core::jets::elements::write_pair]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1056:0-1059:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1103:0-1106:1 -/
 def jets.elements.write_pair
   (cells : Slice Std.U8) (w : Std.U32) (n : Std.U8) :
   RustM ((core.result.Result Unit jets.JetError) × (Slice Std.U8))
@@ -15814,7 +15814,7 @@ def jets.elements.write_pair
   | core.result.Result.Err _ => ok (r, cells1)
 
 /-- [simplicity_core::jets::elements::write_conf]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1061:0-1078:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1108:0-1126:1 -/
 def jets.elements.write_conf
   (cells : Slice Std.U8) (w : Std.U32) (conf : jets.elements.Confidential) :
   RustM ((core.result.Result Unit jets.JetError) × (Slice Std.U8))
@@ -15845,7 +15845,7 @@ def jets.elements.write_conf
     | core.result.Result.Err _ => ok (r, cells1)
 
 /-- [simplicity_core::jets::elements::write_amount]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1080:0-1089:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1128:0-1137:1 -/
 def jets.elements.write_amount
   (cells : Slice Std.U8) (w : Std.U32) (amt : jets.elements.Amount) :
   RustM ((core.result.Result Unit jets.JetError) × (Slice Std.U8))
@@ -15864,7 +15864,7 @@ def jets.elements.write_amount
     jets.elements.write_conf cells w (jets.elements.Confidential.Blinded odd x)
 
 /-- [simplicity_core::jets::elements::write_value]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1091:0-1094:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1139:0-1142:1 -/
 def jets.elements.write_value
   (cells : Slice Std.U8) (w : Std.U32) (asset : jets.elements.Confidential)
   (amt : jets.elements.Amount) :
@@ -15878,7 +15878,7 @@ def jets.elements.write_value
   | core.result.Result.Err _ => ok (r, cells1)
 
 /-- [simplicity_core::sha256::finalize]: loop body 0:
-    Source: 'crates/core/src/sha256.rs', lines 226:4-229:5 -/
+    Source: 'crates/core/src/sha256.rs', lines 240:4-243:5 -/
 @[rust_loop_body]
 def sha256.finalize_loop.body
   (lb : Array Std.U8 8#usize) (block : Array Std.U8 64#usize) (j : Std.Usize) :
@@ -15895,7 +15895,7 @@ def sha256.finalize_loop.body
   else ok (done block)
 
 /-- [simplicity_core::sha256::finalize]: loop 0:
-    Source: 'crates/core/src/sha256.rs', lines 226:4-229:5 -/
+    Source: 'crates/core/src/sha256.rs', lines 240:4-243:5 -/
 @[rust_loop]
 def sha256.finalize_loop
   (block : Array Std.U8 64#usize) (lb : Array Std.U8 8#usize) (j : Std.Usize) :
@@ -15906,7 +15906,7 @@ def sha256.finalize_loop
     (block, j)
 
 /-- [simplicity_core::sha256::finalize]:
-    Source: 'crates/core/src/sha256.rs', lines 217:0-231:1 -/
+    Source: 'crates/core/src/sha256.rs', lines 230:0-246:1 -/
 def sha256.finalize
   (state : Array Std.U32 8#usize) (block : Array Std.U8 64#usize)
   (len : Std.U64) :
@@ -15931,7 +15931,7 @@ def sha256.finalize
   sha256.compress state1 block2
 
 /-- [simplicity_core::jets::tx::finish]:
-    Source: 'crates/core/src/jets/tx.rs', lines 116:0-118:1 -/
+    Source: 'crates/core/src/jets/tx.rs', lines 119:0-121:1 -/
 def jets.tx.finish
   (ctx : jets.ctx8.Sha256Ctx8) : RustM (Array Std.U8 32#usize) := do
   let a ← sha256.finalize ctx.h ctx.block ctx.bytes
@@ -15948,13 +15948,13 @@ def sha256.IV : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::jets::tx::stream]:
-    Source: 'crates/core/src/jets/tx.rs', lines 92:0-98:1 -/
+    Source: 'crates/core/src/jets/tx.rs', lines 95:0-101:1 -/
 def jets.tx.stream : RustM jets.ctx8.Sha256Ctx8 := do
   let a := Array.repeat 64#usize 0#u8
   ok { h := sha256.IV, block := a, bytes := 0#u64 }
 
 /-- [simplicity_core::jets::elements::append_conf]:
-    Source: 'crates/core/src/jets/elements.rs', lines 203:0-215:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 339:0-351:1 -/
 def jets.elements.append_conf
   (ctx : jets.ctx8.Sha256Ctx8) (value : jets.elements.Confidential)
   (even : Std.U8) :
@@ -15978,7 +15978,7 @@ def jets.elements.append_conf
     jets.tx.ctx8_append_bytes ctx1 s1
 
 /-- [simplicity_core::jets::elements::append_amount]:
-    Source: 'crates/core/src/jets/elements.rs', lines 217:0-226:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 353:0-362:1 -/
 def jets.elements.append_amount
   (ctx : jets.ctx8.Sha256Ctx8) (value : jets.elements.Amount) :
   RustM jets.ctx8.Sha256Ctx8
@@ -15998,7 +15998,7 @@ def jets.elements.append_amount
       8#u8
 
 /-- [simplicity_core::jets::elements::append_value]:
-    Source: 'crates/core/src/jets/elements.rs', lines 228:0-231:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 364:0-367:1 -/
 def jets.elements.append_value
   (ctx : jets.ctx8.Sha256Ctx8) (asset : jets.elements.Confidential)
   (amount : jets.elements.Amount) :
@@ -16008,7 +16008,7 @@ def jets.elements.append_value
   jets.elements.append_amount ctx1 amount
 
 /-- [simplicity_core::jets::elements::output_hash]:
-    Source: 'crates/core/src/jets/elements.rs', lines 842:0-849:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 872:0-879:1 -/
 def jets.elements.output_hash
   (o : jets.elements.ElementsOutputView) : RustM (Array Std.U8 32#usize) := do
   let ctx ← jets.tx.stream
@@ -16021,7 +16021,7 @@ def jets.elements.output_hash
   jets.tx.finish ctx4
 
 /-- [simplicity_core::jets::elements::explicit_amount]:
-    Source: 'crates/core/src/jets/elements.rs', lines 183:0-185:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 319:0-321:1 -/
 def jets.elements.explicit_amount (a : jets.elements.Amount) : RustM Bool := do
   match a with
   | jets.elements.Amount.None => ok false
@@ -16029,7 +16029,7 @@ def jets.elements.explicit_amount (a : jets.elements.Amount) : RustM Bool := do
   | jets.elements.Amount.Blinded _ _ => ok false
 
 /-- [simplicity_core::jets::elements::explicit_asset]:
-    Source: 'crates/core/src/jets/elements.rs', lines 175:0-177:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 311:0-313:1 -/
 def jets.elements.explicit_asset
   (a : jets.elements.Confidential) : RustM Bool := do
   match a with
@@ -16038,7 +16038,7 @@ def jets.elements.explicit_asset
   | jets.elements.Confidential.Blinded _ _ => ok false
 
 /-- [simplicity_core::jets::elements::write_output]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1183:0-1204:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1238:0-1259:1 -/
 def jets.elements.write_output
   (id : Std.U32) (cells : Slice Std.U8) (w : Std.U32)
   (o : jets.elements.ElementsOutputView) :
@@ -16085,7 +16085,7 @@ def jets.elements.write_output
   | _ => ok (core.result.Result.Err jets.JetError.Unsupported, cells)
 
 /-- [simplicity_core::jets::elements::write_datum]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1148:0-1181:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1199:0-1236:1 -/
 def jets.elements.write_datum
   (cells : Slice Std.U8) (w : Std.U32) (o : jets.elements.ElementsOutputView)
   (data : Slice jets.elements.Datum) (j : Std.Usize) :
@@ -16156,7 +16156,7 @@ def jets.elements.write_datum
   else jets.write_bit cells w 0#u8
 
 /-- [simplicity_core::jets::tx::write_opt]:
-    Source: 'crates/core/src/jets/tx.rs', lines 265:0-272:1 -/
+    Source: 'crates/core/src/jets/tx.rs', lines 272:0-280:1 -/
 def jets.tx.write_opt
   (cells : Slice Std.U8) (w : Std.U32) (hash : jets.tx.OptHash) :
   RustM ((core.result.Result Unit jets.JetError) × (Slice Std.U8))
@@ -16173,7 +16173,7 @@ def jets.tx.write_opt
   | core.result.Result.Err _ => ok (r, cells1)
 
 /-- [simplicity_core::jets::elements::append_blinding]:
-    Source: 'crates/core/src/jets/elements.rs', lines 803:0-809:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 831:0-837:1 -/
 def jets.elements.append_blinding
   (ctx : jets.ctx8.Sha256Ctx8) (x : jets.elements.Issuance) :
   RustM jets.ctx8.Sha256Ctx8
@@ -16190,7 +16190,7 @@ def jets.elements.append_blinding
   else ok ctx1
 
 /-- [simplicity_core::jets::elements::append_proofs]:
-    Source: 'crates/core/src/jets/elements.rs', lines 798:0-801:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 826:0-829:1 -/
 def jets.elements.append_proofs
   (ctx : jets.ctx8.Sha256Ctx8) (x : jets.elements.Issuance) :
   RustM jets.ctx8.Sha256Ctx8
@@ -16201,7 +16201,7 @@ def jets.elements.append_proofs
   jets.tx.ctx8_append_bytes ctx1 s1
 
 /-- [simplicity_core::jets::elements::append_issued]:
-    Source: 'crates/core/src/jets/elements.rs', lines 790:0-796:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 818:0-824:1 -/
 def jets.elements.append_issued
   (ctx : jets.ctx8.Sha256Ctx8) (present : Bool) (id : Array Std.U8 32#usize)
   (amount : jets.elements.Amount) :
@@ -16217,7 +16217,7 @@ def jets.elements.append_issued
     jets.tx.ctx8_append_bytes ctx s
 
 /-- [simplicity_core::jets::elements::issuance_hash]:
-    Source: 'crates/core/src/jets/elements.rs', lines 811:0-818:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 839:0-846:1 -/
 def jets.elements.issuance_hash
   (x : jets.elements.Issuance) : RustM (Array Std.U8 32#usize) := do
   let ctx ← jets.tx.stream
@@ -16228,7 +16228,7 @@ def jets.elements.issuance_hash
   jets.tx.finish ctx4
 
 /-- [simplicity_core::jets::elements::write_issuance]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1096:0-1124:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1144:0-1174:1 -/
 def jets.elements.write_issuance
   (id : Std.U32) (cells : Slice Std.U8) (w : Std.U32)
   (x : jets.elements.Issuance) :
@@ -16272,7 +16272,7 @@ def jets.elements.write_issuance
     else jets.write_bit cells w 0#u8
 
 /-- [simplicity_core::jets::elements::input_utxo_hash]:
-    Source: 'crates/core/src/jets/elements.rs', lines 734:0-739:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 759:0-764:1 -/
 def jets.elements.input_utxo_hash
   (row : jets.elements.ElementsInputView) : RustM (Array Std.U8 32#usize) := do
   let ctx ← jets.tx.stream
@@ -16282,7 +16282,7 @@ def jets.elements.input_utxo_hash
   jets.tx.finish ctx2
 
 /-- [simplicity_core::jets::tx::append_outpoint]:
-    Source: 'crates/core/src/jets/tx.rs', lines 129:0-132:1 -/
+    Source: 'crates/core/src/jets/tx.rs', lines 132:0-135:1 -/
 def jets.tx.append_outpoint
   (ctx : jets.ctx8.Sha256Ctx8) (txid : Array Std.U8 32#usize) (vout : Std.U32)
   :
@@ -16295,7 +16295,7 @@ def jets.tx.append_outpoint
   jets.tx.ctx8_append_bytes ctx1 s1
 
 /-- [simplicity_core::jets::elements::append_point]:
-    Source: 'crates/core/src/jets/elements.rs', lines 721:0-724:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 746:0-749:1 -/
 def jets.elements.append_point
   (ctx : jets.ctx8.Sha256Ctx8) (row : jets.elements.ElementsInputView) :
   RustM jets.ctx8.Sha256Ctx8
@@ -16304,7 +16304,7 @@ def jets.elements.append_point
   jets.tx.append_outpoint ctx1 row.base.prev_txid row.base.vout
 
 /-- [simplicity_core::jets::elements::input_hash]:
-    Source: 'crates/core/src/jets/elements.rs', lines 726:0-732:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 751:0-757:1 -/
 def jets.elements.input_hash
   (row : jets.elements.ElementsInputView) : RustM (Array Std.U8 32#usize) := do
   let ctx ← jets.tx.stream
@@ -16316,7 +16316,7 @@ def jets.elements.input_hash
   jets.tx.finish ctx3
 
 /-- [simplicity_core::jets::elements::write_input]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1126:0-1144:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1176:0-1195:1 -/
 def jets.elements.write_input
   (id : Std.U32) (cells : Slice Std.U8) (w : Std.U32)
   (row : jets.elements.ElementsInputView) :
@@ -16346,13 +16346,13 @@ def jets.elements.write_input
   | _ => jets.elements.write_issuance id cells w row.issuance
 
 /-- [simplicity_core::jets::catalog::elements::JET_OUTPUT_NULL_DATUM]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_OUTPUT_NULL_DATUM : Std.U32 := 431#u32
 
 /-- [simplicity_core::jets::elements::indexed]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1206:0-1243:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1261:0-1303:1 -/
 def jets.elements.indexed
   (id : Std.U32) (cells : Slice Std.U8) (w : Std.U32)
   (run : jets.elements.ElementsRun) (i : Std.Usize) (j : Std.Usize) :
@@ -16427,7 +16427,7 @@ def jets.elements.indexed
         | core.result.Result.Err _ => ok (r, cells1)
 
 /-- [simplicity_core::sha256::compress_2x32]: loop body 0:
-    Source: 'crates/core/src/sha256.rs', lines 165:4-169:5
+    Source: 'crates/core/src/sha256.rs', lines 174:4-178:5
     Visibility: public -/
 @[rust_loop_body]
 def sha256.compress_2x32_loop.body
@@ -16448,7 +16448,7 @@ def sha256.compress_2x32_loop.body
   else ok (done block)
 
 /-- [simplicity_core::sha256::compress_2x32]: loop 0:
-    Source: 'crates/core/src/sha256.rs', lines 165:4-169:5
+    Source: 'crates/core/src/sha256.rs', lines 174:4-178:5
     Visibility: public -/
 @[rust_loop]
 def sha256.compress_2x32_loop
@@ -16461,7 +16461,7 @@ def sha256.compress_2x32_loop
     (block, i)
 
 /-- [simplicity_core::sha256::compress_2x32]:
-    Source: 'crates/core/src/sha256.rs', lines 162:0-171:1
+    Source: 'crates/core/src/sha256.rs', lines 171:0-181:1
     Visibility: public -/
 def sha256.compress_2x32
   (iv : Array Std.U32 8#usize) (left : Array Std.U8 32#usize)
@@ -16473,7 +16473,7 @@ def sha256.compress_2x32
   sha256.compress iv block1
 
 /-- [simplicity_core::jets::tx::tagged_hash]:
-    Source: 'crates/core/src/jets/tx.rs', lines 153:0-159:1 -/
+    Source: 'crates/core/src/jets/tx.rs', lines 156:0-162:1 -/
 def jets.tx.tagged_hash
   (tag : Array Std.U32 8#usize) (a : Array Std.U8 32#usize)
   (b : Array Std.U8 32#usize) :
@@ -16485,7 +16485,7 @@ def jets.tx.tagged_hash
   sha256.state_to_bytes a3
 
 /-- [simplicity_core::jets::secp256k1_arith::reverse_words]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 266:0-268:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 278:0-280:1 -/
 def jets.secp256k1_arith.reverse_words
   (x : Array Std.U32 8#usize) : RustM (Array Std.U32 8#usize) := do
   let i ← Array.index_usize x 7#usize
@@ -16499,14 +16499,14 @@ def jets.secp256k1_arith.reverse_words
   ok (Array.make 8#usize [ i, i1, i2, i3, i4, i5, i6, i7 ])
 
 /-- [simplicity_core::jets::secp256k1_curve::bytes]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 305:0-307:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 325:0-327:1 -/
 def jets.secp256k1_curve.bytes
   (x : Array Std.U32 8#usize) : RustM (Array Std.U8 32#usize) := do
   let a ← jets.secp256k1_arith.reverse_words x
   sha256.state_to_bytes a
 
 /-- [simplicity_core::jets::secp256k1_curve::ecmult::H]
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 242:4-251:6 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 255:4-264:6 -/
 @[global_simps, irreducible]
 def jets.secp256k1_curve.ecmult.H
   : ((Array Std.U32 8#usize) × (Array Std.U32 8#usize)) :=
@@ -16520,7 +16520,7 @@ def jets.secp256k1_curve.ecmult.H
       ])
 
 /-- [simplicity_core::jets::secp256k1_curve::ecmult::G]
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 232:4-241:6 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 245:4-254:6 -/
 @[global_simps, irreducible]
 def jets.secp256k1_curve.ecmult.G
   : ((Array Std.U32 8#usize) × (Array Std.U32 8#usize)) :=
@@ -16534,7 +16534,7 @@ def jets.secp256k1_curve.ecmult.G
       ])
 
 /-- [simplicity_core::jets::secp256k1_curve::double::THREE_HALVES]
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 65:4-65:53 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 71:4-71:53 -/
 @[global_simps, irreducible]
 def jets.secp256k1_curve.double.THREE_HALVES : Array Std.U32 8#usize :=
   Array.make 8#usize [
@@ -16549,14 +16549,14 @@ def jets.secp256k1_arith.ZERO : Array Std.U32 8#usize :=
   Array.repeat 8#usize 0#u32
 
 /-- [simplicity_core::jets::secp256k1_curve::INFINITY]
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 21:0-21:56 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 24:0-24:56 -/
 @[global_simps, irreducible]
 def jets.secp256k1_curve.INFINITY : jets.secp256k1_curve.Jacobian :=
   ((jets.secp256k1_arith.ZERO, jets.secp256k1_arith.ZERO),
     jets.secp256k1_arith.ZERO)
 
 /-- [simplicity_core::jets::secp256k1_arith::mac]: loop body 0:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 122:4-125:5 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 129:4-132:5 -/
 @[rust_loop_body]
 def jets.secp256k1_arith.mac_loop0.body
   (seed : Array Std.U32 8#usize) (t : Array Std.U32 16#usize) (k : Std.Usize) :
@@ -16572,7 +16572,7 @@ def jets.secp256k1_arith.mac_loop0.body
   else ok (done t)
 
 /-- [simplicity_core::jets::secp256k1_arith::mac]: loop 0:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 122:4-125:5 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 129:4-132:5 -/
 @[rust_loop]
 def jets.secp256k1_arith.mac_loop0
   (seed : Array Std.U32 8#usize) (t : Array Std.U32 16#usize) (k : Std.Usize) :
@@ -16583,7 +16583,7 @@ def jets.secp256k1_arith.mac_loop0
     (t, k)
 
 /-- [simplicity_core::jets::secp256k1_arith::mac]: loop body 2:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 130:8-135:9 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 138:8-143:9 -/
 @[rust_loop_body]
 def jets.secp256k1_arith.mac_loop1_loop0.body
   (a : Array Std.U32 8#usize) (b : Array Std.U32 8#usize) (i : Std.Usize)
@@ -16613,7 +16613,7 @@ def jets.secp256k1_arith.mac_loop1_loop0.body
   else ok (done (t, carry))
 
 /-- [simplicity_core::jets::secp256k1_arith::mac]: loop 2:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 130:8-135:9 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 138:8-143:9 -/
 @[rust_loop]
 def jets.secp256k1_arith.mac_loop1_loop0
   (a : Array Std.U32 8#usize) (b : Array Std.U32 8#usize)
@@ -16627,7 +16627,7 @@ def jets.secp256k1_arith.mac_loop1_loop0
     (t, carry, j)
 
 /-- [simplicity_core::jets::secp256k1_arith::mac]: loop body 1:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 127:4-138:5 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 135:4-146:5 -/
 @[rust_loop_body]
 def jets.secp256k1_arith.mac_loop1.body
   (a : Array Std.U32 8#usize) (b : Array Std.U32 8#usize) (rows : Std.Usize)
@@ -16649,7 +16649,7 @@ def jets.secp256k1_arith.mac_loop1.body
   else ok (done t)
 
 /-- [simplicity_core::jets::secp256k1_arith::mac]: loop 1:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 127:4-138:5 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 135:4-146:5 -/
 @[rust_loop]
 def jets.secp256k1_arith.mac_loop1
   (a : Array Std.U32 8#usize) (b : Array Std.U32 8#usize) (rows : Std.Usize)
@@ -16661,7 +16661,7 @@ def jets.secp256k1_arith.mac_loop1
     (t, i)
 
 /-- [simplicity_core::jets::secp256k1_arith::mac]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 119:0-140:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 126:0-149:1 -/
 def jets.secp256k1_arith.mac
   (seed : Array Std.U32 8#usize) (a : Array Std.U32 8#usize)
   (b : Array Std.U32 8#usize) (rows : Std.Usize) :
@@ -16672,7 +16672,7 @@ def jets.secp256k1_arith.mac
   jets.secp256k1_arith.mac_loop1 a b rows t1 0#usize
 
 /-- [simplicity_core::jets::secp256k1_arith::mul_wide]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 143:0-145:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 152:0-154:1 -/
 def jets.secp256k1_arith.mul_wide
   (x : Array Std.U32 8#usize) (y : Array Std.U32 8#usize) :
   RustM (Array Std.U32 16#usize)
@@ -16680,7 +16680,7 @@ def jets.secp256k1_arith.mul_wide
   jets.secp256k1_arith.mac jets.secp256k1_arith.ZERO x y 8#usize
 
 /-- [simplicity_core::jets::secp256k1_arith::hi]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 112:0-114:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 119:0-121:1 -/
 def jets.secp256k1_arith.hi
   (t : Array Std.U32 16#usize) : RustM (Array Std.U32 8#usize) := do
   let i ← Array.index_usize t 8#usize
@@ -16694,7 +16694,7 @@ def jets.secp256k1_arith.hi
   ok (Array.make 8#usize [ i, i1, i2, i3, i4, i5, i6, i7 ])
 
 /-- [simplicity_core::jets::secp256k1_arith::lo]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 107:0-109:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 114:0-116:1 -/
 def jets.secp256k1_arith.lo
   (t : Array Std.U32 16#usize) : RustM (Array Std.U32 8#usize) := do
   let i ← Array.index_usize t 0#usize
@@ -16708,7 +16708,7 @@ def jets.secp256k1_arith.lo
   ok (Array.make 8#usize [ i, i1, i2, i3, i4, i5, i6, i7 ])
 
 /-- [simplicity_core::jets::secp256k1_arith::add]: loop body 0:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 67:4-72:5 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 72:4-77:5 -/
 @[rust_loop_body]
 def jets.secp256k1_arith.add_loop.body
   (x : Array Std.U32 8#usize) (y : Array Std.U32 8#usize)
@@ -16734,7 +16734,7 @@ def jets.secp256k1_arith.add_loop.body
   else ok (done (out, carry))
 
 /-- [simplicity_core::jets::secp256k1_arith::add]: loop 0:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 67:4-72:5 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 72:4-77:5 -/
 @[rust_loop]
 def jets.secp256k1_arith.add_loop
   (x : Array Std.U32 8#usize) (y : Array Std.U32 8#usize)
@@ -16747,7 +16747,7 @@ def jets.secp256k1_arith.add_loop
     (out, carry, i)
 
 /-- [simplicity_core::jets::secp256k1_arith::add]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 63:0-74:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 68:0-80:1 -/
 @[reducible]
 def jets.secp256k1_arith.add
   (x : Array Std.U32 8#usize) (y : Array Std.U32 8#usize) :
@@ -16756,7 +16756,7 @@ def jets.secp256k1_arith.add
   jets.secp256k1_arith.add_loop x y jets.secp256k1_arith.ZERO 0#u32 0#usize
 
 /-- [simplicity_core::jets::secp256k1_arith::pick]: loop body 0:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 44:4-47:5 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 47:4-50:5 -/
 @[rust_loop_body]
 def jets.secp256k1_arith.pick_loop.body
   (x : Array Std.U32 8#usize) (y : Array Std.U32 8#usize) (mask : Std.U32)
@@ -16778,7 +16778,7 @@ def jets.secp256k1_arith.pick_loop.body
   else ok (done out)
 
 /-- [simplicity_core::jets::secp256k1_arith::pick]: loop 0:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 44:4-47:5 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 47:4-50:5 -/
 @[rust_loop]
 def jets.secp256k1_arith.pick_loop
   (x : Array Std.U32 8#usize) (y : Array Std.U32 8#usize) (mask : Std.U32)
@@ -16790,7 +16790,7 @@ def jets.secp256k1_arith.pick_loop
     (out, i)
 
 /-- [simplicity_core::jets::secp256k1_arith::pick]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 40:0-49:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 43:0-53:1 -/
 def jets.secp256k1_arith.pick
   (bit : Std.U32) (x : Array Std.U32 8#usize) (y : Array Std.U32 8#usize) :
   RustM (Array Std.U32 8#usize)
@@ -16799,7 +16799,7 @@ def jets.secp256k1_arith.pick
   jets.secp256k1_arith.pick_loop x y mask jets.secp256k1_arith.ZERO 0#usize
 
 /-- [simplicity_core::jets::secp256k1_arith::reduce]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 95:0-98:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 102:0-105:1 -/
 def jets.secp256k1_arith.reduce
   (x : Array Std.U32 8#usize) (top : Std.U32) (c : Array Std.U32 8#usize) :
   RustM (Array Std.U32 8#usize)
@@ -16809,7 +16809,7 @@ def jets.secp256k1_arith.reduce
   jets.secp256k1_arith.pick i t x
 
 /-- [simplicity_core::jets::secp256k1_arith::mul_mod]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 151:0-157:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 160:0-167:1 -/
 def jets.secp256k1_arith.mul_mod
   (x : Array Std.U32 8#usize) (y : Array Std.U32 8#usize)
   (c : Array Std.U32 8#usize) (rows : Std.Usize) :
@@ -16830,7 +16830,7 @@ def jets.secp256k1_arith.mul_mod
   jets.secp256k1_arith.reduce a6 i c
 
 /-- [simplicity_core::jets::secp256k1_arith::CP]
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 21:0-21:41 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 22:0-22:41 -/
 @[global_simps, irreducible]
 def jets.secp256k1_arith.CP : Array Std.U32 8#usize :=
   Array.make 8#usize [
@@ -16838,7 +16838,7 @@ def jets.secp256k1_arith.CP : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::jets::secp256k1_arith::fe_multiply]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 188:0-190:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 199:0-201:1 -/
 def jets.secp256k1_arith.fe_multiply
   (x : Array Std.U32 8#usize) (y : Array Std.U32 8#usize) :
   RustM (Array Std.U32 8#usize)
@@ -16846,13 +16846,13 @@ def jets.secp256k1_arith.fe_multiply
   jets.secp256k1_arith.mul_mod x y jets.secp256k1_arith.CP 2#usize
 
 /-- [simplicity_core::jets::secp256k1_arith::fe_square]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 193:0-195:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 204:0-206:1 -/
 def jets.secp256k1_arith.fe_square
   (x : Array Std.U32 8#usize) : RustM (Array Std.U32 8#usize) := do
   jets.secp256k1_arith.fe_multiply x x
 
 /-- [simplicity_core::jets::secp256k1_arith::add_mod]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 101:0-104:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 108:0-111:1 -/
 def jets.secp256k1_arith.add_mod
   (x : Array Std.U32 8#usize) (y : Array Std.U32 8#usize)
   (c : Array Std.U32 8#usize) :
@@ -16864,7 +16864,7 @@ def jets.secp256k1_arith.add_mod
   jets.secp256k1_arith.reduce sum top c
 
 /-- [simplicity_core::jets::secp256k1_arith::fe_add]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 183:0-185:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 194:0-196:1 -/
 def jets.secp256k1_arith.fe_add
   (x : Array Std.U32 8#usize) (y : Array Std.U32 8#usize) :
   RustM (Array Std.U32 8#usize)
@@ -16872,13 +16872,13 @@ def jets.secp256k1_arith.fe_add
   jets.secp256k1_arith.add_mod x y jets.secp256k1_arith.CP
 
 /-- [simplicity_core::jets::secp256k1_arith::fe_normalize]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 173:0-175:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 184:0-186:1 -/
 def jets.secp256k1_arith.fe_normalize
   (x : Array Std.U32 8#usize) : RustM (Array Std.U32 8#usize) := do
   jets.secp256k1_arith.reduce x 0#u32 jets.secp256k1_arith.CP
 
 /-- [simplicity_core::jets::secp256k1_arith::sub]: loop body 0:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 83:4-88:5 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 89:4-94:5 -/
 @[rust_loop_body]
 def jets.secp256k1_arith.sub_loop.body
   (x : Array Std.U32 8#usize) (y : Array Std.U32 8#usize)
@@ -16904,7 +16904,7 @@ def jets.secp256k1_arith.sub_loop.body
   else ok (done (out, borrow))
 
 /-- [simplicity_core::jets::secp256k1_arith::sub]: loop 0:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 83:4-88:5 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 89:4-94:5 -/
 @[rust_loop]
 def jets.secp256k1_arith.sub_loop
   (x : Array Std.U32 8#usize) (y : Array Std.U32 8#usize)
@@ -16917,7 +16917,7 @@ def jets.secp256k1_arith.sub_loop
     (out, borrow, i)
 
 /-- [simplicity_core::jets::secp256k1_arith::sub]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 79:0-90:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 85:0-97:1 -/
 def jets.secp256k1_arith.sub
   (x : Array Std.U32 8#usize) (y : Array Std.U32 8#usize)
   (m : Array Std.U32 8#usize) :
@@ -16938,14 +16938,14 @@ def jets.secp256k1_arith.P : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::jets::secp256k1_arith::fe_negate]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 178:0-180:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 189:0-191:1 -/
 def jets.secp256k1_arith.fe_negate
   (x : Array Std.U32 8#usize) : RustM (Array Std.U32 8#usize) := do
   let a ← jets.secp256k1_arith.fe_normalize x
   jets.secp256k1_arith.sub jets.secp256k1_arith.ZERO a jets.secp256k1_arith.P
 
 /-- [simplicity_core::jets::secp256k1_arith::equal]: loop body 0:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 55:4-58:5 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 59:4-62:5 -/
 @[rust_loop_body]
 def jets.secp256k1_arith.equal_loop.body
   (x : Array Std.U32 8#usize) (y : Array Std.U32 8#usize) (diff : Std.U32)
@@ -16963,7 +16963,7 @@ def jets.secp256k1_arith.equal_loop.body
   else ok (done diff)
 
 /-- [simplicity_core::jets::secp256k1_arith::equal]: loop 0:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 55:4-58:5 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 59:4-62:5 -/
 @[rust_loop]
 def jets.secp256k1_arith.equal_loop
   (x : Array Std.U32 8#usize) (y : Array Std.U32 8#usize) (diff : Std.U32)
@@ -16975,14 +16975,14 @@ def jets.secp256k1_arith.equal_loop
     (diff, i)
 
 /-- [simplicity_core::jets::secp256k1_arith::equal]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 52:0-60:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 56:0-65:1 -/
 def jets.secp256k1_arith.equal
   (x : Array Std.U32 8#usize) (y : Array Std.U32 8#usize) : RustM Bool := do
   let diff ← jets.secp256k1_arith.equal_loop x y 0#u32 0#usize
   ok (diff = 0#u32)
 
 /-- [simplicity_core::jets::secp256k1_curve::double]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 60:0-72:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 65:0-79:1 -/
 def jets.secp256k1_curve.double
   (j : jets.secp256k1_curve.Jacobian) :
   RustM jets.secp256k1_curve.Jacobian
@@ -17017,7 +17017,7 @@ def jets.secp256k1_arith.ONE : Array Std.U32 8#usize :=
   Array.make 8#usize [ 1#u32, 0#u32, 0#u32, 0#u32, 0#u32, 0#u32, 0#u32, 0#u32 ]
 
 /-- [simplicity_core::jets::secp256k1_curve::scale_xy]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 43:0-50:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 47:0-55:1 -/
 def jets.secp256k1_curve.scale_xy
   (p : ((Array Std.U32 8#usize) × (Array Std.U32 8#usize)))
   (c : Array Std.U32 8#usize) :
@@ -17035,7 +17035,7 @@ def jets.secp256k1_curve.scale_xy
     ok (a, a2)
 
 /-- [simplicity_core::jets::secp256k1_curve::add_ex]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 76:0-98:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 83:0-106:1 -/
 def jets.secp256k1_curve.add_ex
   (a : jets.secp256k1_curve.Jacobian) (b : jets.secp256k1_curve.Jacobian) :
   RustM ((Array Std.U32 8#usize) × jets.secp256k1_curve.Jacobian)
@@ -17081,7 +17081,7 @@ def jets.secp256k1_curve.add_ex
         ok (ratio, ((x, y), a7))
 
 /-- [simplicity_core::jets::secp256k1_curve::mixed_add]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 100:0-102:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 108:0-110:1 -/
 def jets.secp256k1_curve.mixed_add
   (a : jets.secp256k1_curve.Jacobian)
   (b : ((Array Std.U32 8#usize) × (Array Std.U32 8#usize))) :
@@ -17091,7 +17091,7 @@ def jets.secp256k1_curve.mixed_add
   ok j
 
 /-- [simplicity_core::jets::secp256k1_curve::negate]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 39:0-41:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 43:0-45:1 -/
 def jets.secp256k1_curve.negate
   (p : ((Array Std.U32 8#usize) × (Array Std.U32 8#usize))) :
   RustM ((Array Std.U32 8#usize) × (Array Std.U32 8#usize))
@@ -17101,7 +17101,7 @@ def jets.secp256k1_curve.negate
   ok (x, a)
 
 /-- [simplicity_core::jets::secp256k1_arith::pow_mod]: loop body 0:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 163:4-168:5 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 173:4-178:5 -/
 @[rust_loop_body]
 def jets.secp256k1_arith.pow_mod_loop.body
   (x : Array Std.U32 8#usize) (exp : Array Std.U32 8#usize)
@@ -17125,7 +17125,7 @@ def jets.secp256k1_arith.pow_mod_loop.body
   else ok (done r)
 
 /-- [simplicity_core::jets::secp256k1_arith::pow_mod]: loop 0:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 163:4-168:5 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 173:4-178:5 -/
 @[rust_loop]
 def jets.secp256k1_arith.pow_mod_loop
   (x : Array Std.U32 8#usize) (exp : Array Std.U32 8#usize)
@@ -17138,7 +17138,7 @@ def jets.secp256k1_arith.pow_mod_loop
     (r, i)
 
 /-- [simplicity_core::jets::secp256k1_arith::pow_mod]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 160:0-170:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 170:0-181:1 -/
 @[reducible]
 def jets.secp256k1_arith.pow_mod
   (x : Array Std.U32 8#usize) (exp : Array Std.U32 8#usize)
@@ -17149,7 +17149,7 @@ def jets.secp256k1_arith.pow_mod
     256#usize
 
 /-- [simplicity_core::jets::secp256k1_arith::P_MINUS_TWO]
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 29:0-31:2 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 32:0-34:2 -/
 @[global_simps, irreducible]
 def jets.secp256k1_arith.P_MINUS_TWO : Array Std.U32 8#usize :=
   Array.make 8#usize [
@@ -17158,14 +17158,14 @@ def jets.secp256k1_arith.P_MINUS_TWO : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::jets::secp256k1_arith::fe_invert]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 201:0-203:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 212:0-214:1 -/
 def jets.secp256k1_arith.fe_invert
   (x : Array Std.U32 8#usize) : RustM (Array Std.U32 8#usize) := do
   jets.secp256k1_arith.pow_mod x jets.secp256k1_arith.P_MINUS_TWO
     jets.secp256k1_arith.CP 2#usize
 
 /-- [simplicity_core::jets::secp256k1_curve::add_generator]: loop body 0:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 219:4-225:5 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 231:4-237:5 -/
 @[rust_loop_body]
 def jets.secp256k1_curve.add_generator_loop.body
   (mag : Std.U16) (base : ((Array Std.U32 8#usize) × (Array Std.U32 8#usize)))
@@ -17186,7 +17186,7 @@ def jets.secp256k1_curve.add_generator_loop.body
   else ok (done q)
 
 /-- [simplicity_core::jets::secp256k1_curve::add_generator]: loop 0:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 219:4-225:5 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 231:4-237:5 -/
 @[rust_loop]
 def jets.secp256k1_curve.add_generator_loop
   (mag : Std.U16) (base : ((Array Std.U32 8#usize) × (Array Std.U32 8#usize)))
@@ -17199,7 +17199,7 @@ def jets.secp256k1_curve.add_generator_loop
     (q, i)
 
 /-- [simplicity_core::jets::secp256k1_curve::add_generator]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 213:0-228:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 224:0-241:1 -/
 def jets.secp256k1_curve.add_generator
   (r : jets.secp256k1_curve.Jacobian) (p : (Std.U16 × Bool))
   (base : ((Array Std.U32 8#usize) × (Array Std.U32 8#usize)))
@@ -17223,7 +17223,7 @@ def jets.secp256k1_curve.add_generator
     jets.secp256k1_curve.mixed_add r xy1
 
 /-- [simplicity_core::jets::secp256k1_arith::BETA]
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 23:0-25:2 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 25:0-27:2 -/
 @[global_simps, irreducible]
 def jets.secp256k1_arith.BETA : Array Std.U32 8#usize :=
   Array.make 8#usize [
@@ -17232,13 +17232,13 @@ def jets.secp256k1_arith.BETA : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::jets::secp256k1_arith::fe_multiply_beta]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 197:0-199:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 208:0-210:1 -/
 def jets.secp256k1_arith.fe_multiply_beta
   (x : Array Std.U32 8#usize) : RustM (Array Std.U32 8#usize) := do
   jets.secp256k1_arith.fe_multiply x jets.secp256k1_arith.BETA
 
 /-- [simplicity_core::jets::secp256k1_curve::add_digit]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 196:0-209:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 206:0-220:1 -/
 def jets.secp256k1_curve.add_digit
   (r : jets.secp256k1_curve.Jacobian) (p : (Std.U16 × Bool))
   (table : Array ((Array Std.U32 8#usize) × (Array Std.U32 8#usize)) 8#usize)
@@ -17267,7 +17267,7 @@ def jets.secp256k1_curve.add_digit
       jets.secp256k1_curve.mixed_add r (a, a1)
 
 /-- [simplicity_core::jets::secp256k1_curve::odd_multiples]: loop body 0:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 179:4-185:5 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 187:4-193:5 -/
 @[rust_loop_body]
 def jets.secp256k1_curve.odd_multiples_loop0.body
   (d : ((Array Std.U32 8#usize) × (Array Std.U32 8#usize)))
@@ -17294,7 +17294,7 @@ def jets.secp256k1_curve.odd_multiples_loop0.body
   else ok (done (a, table, ratios))
 
 /-- [simplicity_core::jets::secp256k1_curve::odd_multiples]: loop 0:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 179:4-185:5 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 187:4-193:5 -/
 @[rust_loop]
 def jets.secp256k1_curve.odd_multiples_loop0
   (d : ((Array Std.U32 8#usize) × (Array Std.U32 8#usize)))
@@ -17311,7 +17311,7 @@ def jets.secp256k1_curve.odd_multiples_loop0
     (p, a, table, ratios, i)
 
 /-- [simplicity_core::jets::secp256k1_curve::odd_multiples]: loop body 1:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 188:4-192:5 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 197:4-201:5 -/
 @[rust_loop_body]
 def jets.secp256k1_curve.odd_multiples_loop1.body
   (ratios : Array (Array Std.U32 8#usize) 8#usize)
@@ -17333,7 +17333,7 @@ def jets.secp256k1_curve.odd_multiples_loop1.body
   else ok (done table)
 
 /-- [simplicity_core::jets::secp256k1_curve::odd_multiples]: loop 1:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 188:4-192:5 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 197:4-201:5 -/
 @[rust_loop]
 def jets.secp256k1_curve.odd_multiples_loop1
   (table : Array ((Array Std.U32 8#usize) × (Array Std.U32 8#usize)) 8#usize)
@@ -17347,7 +17347,7 @@ def jets.secp256k1_curve.odd_multiples_loop1
     (table, suffix, j)
 
 /-- [simplicity_core::jets::secp256k1_curve::odd_multiples]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 173:0-194:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 180:0-204:1 -/
 def jets.secp256k1_curve.odd_multiples
   (a : jets.secp256k1_curve.Jacobian) :
   RustM ((Array ((Array Std.U32 8#usize) × (Array Std.U32 8#usize)) 8#usize)
@@ -17368,7 +17368,7 @@ def jets.secp256k1_curve.odd_multiples
   ok (table2, a3)
 
 /-- [simplicity_core::jets::secp256k1_arith::CN]
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 22:0-22:75 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 23:0-23:75 -/
 @[global_simps, irreducible]
 def jets.secp256k1_arith.CN : Array Std.U32 8#usize :=
   Array.make 8#usize [
@@ -17377,7 +17377,7 @@ def jets.secp256k1_arith.CN : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::jets::secp256k1_arith::scalar_normalize]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 231:0-233:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 243:0-245:1 -/
 def jets.secp256k1_arith.scalar_normalize
   (x : Array Std.U32 8#usize) : RustM (Array Std.U32 8#usize) := do
   jets.secp256k1_arith.reduce x 0#u32 jets.secp256k1_arith.CN
@@ -17392,14 +17392,14 @@ def jets.secp256k1_arith.N : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::jets::secp256k1_arith::scalar_negate]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 236:0-238:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 248:0-250:1 -/
 def jets.secp256k1_arith.scalar_negate
   (x : Array Std.U32 8#usize) : RustM (Array Std.U32 8#usize) := do
   let a ← jets.secp256k1_arith.scalar_normalize x
   jets.secp256k1_arith.sub jets.secp256k1_arith.ZERO a jets.secp256k1_arith.N
 
 /-- [simplicity_core::jets::secp256k1_curve::wnaf]: loop body 0:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 153:4-167:5 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 159:4-173:5 -/
 @[rust_loop_body]
 def jets.secp256k1_curve.wnaf_loop.body
   (generator : Bool) (negative : Bool) (s : Array Std.U32 8#usize)
@@ -17448,7 +17448,7 @@ def jets.secp256k1_curve.wnaf_loop.body
   else ok (done out)
 
 /-- [simplicity_core::jets::secp256k1_curve::wnaf]: loop 0:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 153:4-167:5 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 159:4-173:5 -/
 @[rust_loop]
 def jets.secp256k1_curve.wnaf_loop
   (generator : Bool) (negative : Bool) (s : Array Std.U32 8#usize)
@@ -17462,7 +17462,7 @@ def jets.secp256k1_curve.wnaf_loop
     (out, carry, i)
 
 /-- [simplicity_core::jets::secp256k1_curve::wnaf]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 146:0-169:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 151:0-176:1 -/
 def jets.secp256k1_curve.wnaf
   (k : Array Std.U32 8#usize) (generator : Bool) :
   RustM (Array (Std.U16 × Bool) 129#usize)
@@ -17482,7 +17482,7 @@ def jets.secp256k1_curve.wnaf
   jets.secp256k1_curve.wnaf_loop generator negative s radix out 0#u32 0#usize
 
 /-- [simplicity_core::jets::secp256k1_curve::split_lambda::MINUS_B2]
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 129:4-132:6 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 137:4-140:6 -/
 @[global_simps, irreducible]
 def jets.secp256k1_curve.split_lambda.MINUS_B2 : Array Std.U32 8#usize :=
   Array.make 8#usize [
@@ -17491,7 +17491,7 @@ def jets.secp256k1_curve.split_lambda.MINUS_B2 : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::jets::secp256k1_curve::split_lambda::MINUS_B1]
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 128:4-128:85 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 136:4-136:85 -/
 @[global_simps, irreducible]
 def jets.secp256k1_curve.split_lambda.MINUS_B1 : Array Std.U32 8#usize :=
   Array.make 8#usize [
@@ -17500,7 +17500,7 @@ def jets.secp256k1_curve.split_lambda.MINUS_B1 : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::jets::secp256k1_curve::split_lambda::G2]
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 124:4-127:6 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 132:4-135:6 -/
 @[global_simps, irreducible]
 def jets.secp256k1_curve.split_lambda.G2 : Array Std.U32 8#usize :=
   Array.make 8#usize [
@@ -17509,7 +17509,7 @@ def jets.secp256k1_curve.split_lambda.G2 : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::jets::secp256k1_curve::split_lambda::G1]
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 120:4-123:6 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 128:4-131:6 -/
 @[global_simps, irreducible]
 def jets.secp256k1_curve.split_lambda.G1 : Array Std.U32 8#usize :=
   Array.make 8#usize [
@@ -17518,7 +17518,7 @@ def jets.secp256k1_curve.split_lambda.G1 : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::jets::secp256k1_arith::scalar_add]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 241:0-243:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 253:0-255:1 -/
 def jets.secp256k1_arith.scalar_add
   (x : Array Std.U32 8#usize) (y : Array Std.U32 8#usize) :
   RustM (Array Std.U32 8#usize)
@@ -17526,7 +17526,7 @@ def jets.secp256k1_arith.scalar_add
   jets.secp256k1_arith.add_mod x y jets.secp256k1_arith.CN
 
 /-- [simplicity_core::jets::secp256k1_curve::rounded_product]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 110:0-116:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 118:0-124:1 -/
 def jets.secp256k1_curve.rounded_product
   (k : Array Std.U32 8#usize) (g : Array Std.U32 8#usize) :
   RustM (Array Std.U32 8#usize)
@@ -17545,7 +17545,7 @@ def jets.secp256k1_curve.rounded_product
       ])
 
 /-- [simplicity_core::jets::secp256k1_arith::scalar_multiply]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 245:0-247:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 257:0-259:1 -/
 def jets.secp256k1_arith.scalar_multiply
   (x : Array Std.U32 8#usize) (y : Array Std.U32 8#usize) :
   RustM (Array Std.U32 8#usize)
@@ -17553,7 +17553,7 @@ def jets.secp256k1_arith.scalar_multiply
   jets.secp256k1_arith.mul_mod x y jets.secp256k1_arith.CN 5#usize
 
 /-- [simplicity_core::jets::secp256k1_arith::LAMBDA]
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 26:0-28:2 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 28:0-30:2 -/
 @[global_simps, irreducible]
 def jets.secp256k1_arith.LAMBDA : Array Std.U32 8#usize :=
   Array.make 8#usize [
@@ -17562,13 +17562,13 @@ def jets.secp256k1_arith.LAMBDA : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::jets::secp256k1_arith::scalar_multiply_lambda]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 253:0-255:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 265:0-267:1 -/
 def jets.secp256k1_arith.scalar_multiply_lambda
   (x : Array Std.U32 8#usize) : RustM (Array Std.U32 8#usize) := do
   jets.secp256k1_arith.scalar_multiply x jets.secp256k1_arith.LAMBDA
 
 /-- [simplicity_core::jets::secp256k1_curve::split_lambda]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 119:0-138:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 127:0-147:1 -/
 def jets.secp256k1_curve.split_lambda
   (k : Array Std.U32 8#usize) :
   RustM ((Array Std.U32 8#usize) × (Array Std.U32 8#usize))
@@ -17589,7 +17589,7 @@ def jets.secp256k1_curve.split_lambda
   ok (a5, w)
 
 /-- [simplicity_core::jets::secp256k1_curve::ecmult]: loop body 0:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 265:4-271:5 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 281:4-287:5 -/
 @[rust_loop_body]
 def jets.secp256k1_curve.ecmult_loop.body
   (table : Array ((Array Std.U32 8#usize) × (Array Std.U32 8#usize)) 8#usize)
@@ -17619,7 +17619,7 @@ def jets.secp256k1_curve.ecmult_loop.body
   else ok (done r)
 
 /-- [simplicity_core::jets::secp256k1_curve::ecmult]: loop 0:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 265:4-271:5 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 281:4-287:5 -/
 @[rust_loop]
 def jets.secp256k1_curve.ecmult_loop
   (table : Array ((Array Std.U32 8#usize) × (Array Std.U32 8#usize)) 8#usize)
@@ -17636,7 +17636,7 @@ def jets.secp256k1_curve.ecmult_loop
     (r, i)
 
 /-- [simplicity_core::jets::secp256k1_curve::ecmult]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 231:0-273:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 244:0-290:1 -/
 def jets.secp256k1_curve.ecmult
   (k : Array Std.U32 8#usize) (a : jets.secp256k1_curve.Jacobian)
   (g : Array Std.U32 8#usize) :
@@ -17692,7 +17692,7 @@ def jets.secp256k1_curve.ecmult
   ok (p, a2)
 
 /-- [simplicity_core::jets::secp256k1_curve::normalize]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 52:0-58:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 57:0-63:1 -/
 def jets.secp256k1_curve.normalize
   (j : jets.secp256k1_curve.Jacobian) :
   RustM (core.option.Option ((Array Std.U32 8#usize) × (Array Std.U32
@@ -17708,20 +17708,20 @@ def jets.secp256k1_curve.normalize
     ok (core.option.Option.Some p)
 
 /-- [simplicity_core::jets::secp256k1_curve::cube]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 24:0-26:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 27:0-29:1 -/
 def jets.secp256k1_curve.cube
   (x : Array Std.U32 8#usize) : RustM (Array Std.U32 8#usize) := do
   let a ← jets.secp256k1_arith.fe_square x
   jets.secp256k1_arith.fe_multiply a x
 
 /-- [simplicity_core::jets::secp256k1_curve::SEVEN]
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 22:0-22:42 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 25:0-25:42 -/
 @[global_simps, irreducible]
 def jets.secp256k1_curve.SEVEN : Array Std.U32 8#usize :=
   Array.make 8#usize [ 7#u32, 0#u32, 0#u32, 0#u32, 0#u32, 0#u32, 0#u32, 0#u32 ]
 
 /-- [simplicity_core::jets::secp256k1_arith::fe_is_odd]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 226:0-228:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 238:0-240:1 -/
 def jets.secp256k1_arith.fe_is_odd
   (x : Array Std.U32 8#usize) : RustM Bool := do
   let a ← jets.secp256k1_arith.fe_normalize x
@@ -17730,7 +17730,7 @@ def jets.secp256k1_arith.fe_is_odd
   ok (i1 != 0#u32)
 
 /-- [simplicity_core::jets::secp256k1_arith::SQRT_EXP]
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 35:0-37:2 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 38:0-40:2 -/
 @[global_simps, irreducible]
 def jets.secp256k1_arith.SQRT_EXP : Array Std.U32 8#usize :=
   Array.make 8#usize [
@@ -17739,14 +17739,14 @@ def jets.secp256k1_arith.SQRT_EXP : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::jets::secp256k1_arith::root_power]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 205:0-207:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 216:0-218:1 -/
 def jets.secp256k1_arith.root_power
   (x : Array Std.U32 8#usize) : RustM (Array Std.U32 8#usize) := do
   jets.secp256k1_arith.pow_mod x jets.secp256k1_arith.SQRT_EXP
     jets.secp256k1_arith.CP 2#usize
 
 /-- [simplicity_core::jets::secp256k1_arith::fe_square_root]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 211:0-218:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 222:0-230:1 -/
 def jets.secp256k1_arith.fe_square_root
   (x : Array Std.U32 8#usize) :
   RustM (core.option.Option (Array Std.U32 8#usize))
@@ -17760,7 +17760,7 @@ def jets.secp256k1_arith.fe_square_root
   else ok core.option.Option.None
 
 /-- [simplicity_core::jets::secp256k1_curve::decompress]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 32:0-37:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 35:0-41:1 -/
 def jets.secp256k1_curve.decompress
   (odd : Bool) (x : Array Std.U32 8#usize) :
   RustM (core.option.Option ((Array Std.U32 8#usize) × (Array Std.U32
@@ -17780,7 +17780,7 @@ def jets.secp256k1_curve.decompress
       ok (core.option.Option.Some (x, y1))
 
 /-- [simplicity_core::jets::secp256k1_curve::tweak_add]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 311:0-324:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 331:0-346:1 -/
 def jets.secp256k1_curve.tweak_add
   (key : Array Std.U8 32#usize) (tweak : Array Std.U8 32#usize) :
   RustM (core.result.Result (Array Std.U8 32#usize) jets.JetError)
@@ -17817,7 +17817,7 @@ def jets.secp256k1_curve.tweak_add
   else ok (core.result.Result.Err jets.JetError.Failed)
 
 /-- [simplicity_core::jets::tx::build_taptweak]:
-    Source: 'crates/core/src/jets/tx.rs', lines 219:0-221:1
+    Source: 'crates/core/src/jets/tx.rs', lines 226:0-228:1
     Visibility: public -/
 def jets.tx.build_taptweak
   (tag : Array Std.U32 8#usize) (key : Array Std.U8 32#usize)
@@ -17828,7 +17828,7 @@ def jets.tx.build_taptweak
   jets.secp256k1_curve.tweak_add key a
 
 /-- [simplicity_core::jets::tx::build_tapbranch]:
-    Source: 'crates/core/src/jets/tx.rs', lines 210:0-216:1
+    Source: 'crates/core/src/jets/tx.rs', lines 217:0-223:1
     Visibility: public -/
 def jets.tx.build_tapbranch
   (tag : Array Std.U32 8#usize) (a : Array Std.U8 32#usize)
@@ -17841,7 +17841,7 @@ def jets.tx.build_tapbranch
   else jets.tx.tagged_hash tag b a
 
 /-- [simplicity_core::jets::tx::leaf]:
-    Source: 'crates/core/src/jets/tx.rs', lines 161:0-170:1 -/
+    Source: 'crates/core/src/jets/tx.rs', lines 164:0-174:1 -/
 def jets.tx.leaf
   (tag : Array Std.U32 8#usize) (version : Std.U8)
   (cmr : Array Std.U8 32#usize) :
@@ -17856,7 +17856,7 @@ def jets.tx.leaf
   jets.tx.finish ctx1
 
 /-- [simplicity_core::jets::tx::build_tapleaf_simplicity]:
-    Source: 'crates/core/src/jets/tx.rs', lines 194:0-196:1
+    Source: 'crates/core/src/jets/tx.rs', lines 200:0-202:1
     Visibility: public -/
 def jets.tx.build_tapleaf_simplicity
   (tag : Array Std.U32 8#usize) (cmr : Array Std.U8 32#usize) :
@@ -17865,7 +17865,7 @@ def jets.tx.build_tapleaf_simplicity
   jets.tx.leaf tag 190#u8 cmr
 
 /-- [simplicity_core::jets::elements::identifier]:
-    Source: 'crates/core/src/jets/elements.rs', lines 244:0-248:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 381:0-385:1 -/
 def jets.elements.identifier
   (entropy : Array Std.U8 32#usize) (kind : Std.U8) :
   RustM (Array Std.U8 32#usize)
@@ -17876,7 +17876,7 @@ def jets.elements.identifier
   sha256.state_to_bytes a
 
 /-- [simplicity_core::sha256::hash_bytes]: loop body 0:
-    Source: 'crates/core/src/sha256.rs', lines 204:4-211:5
+    Source: 'crates/core/src/sha256.rs', lines 216:4-223:5
     Visibility: public -/
 @[rust_loop_body]
 def sha256.hash_bytes_loop.body
@@ -17903,7 +17903,7 @@ def sha256.hash_bytes_loop.body
   else ok (done (state, block))
 
 /-- [simplicity_core::sha256::hash_bytes]: loop 0:
-    Source: 'crates/core/src/sha256.rs', lines 204:4-211:5
+    Source: 'crates/core/src/sha256.rs', lines 216:4-223:5
     Visibility: public -/
 @[rust_loop]
 def sha256.hash_bytes_loop
@@ -17917,7 +17917,7 @@ def sha256.hash_bytes_loop
     (state, off, block)
 
 /-- [simplicity_core::sha256::hash_bytes]:
-    Source: 'crates/core/src/sha256.rs', lines 199:0-213:1
+    Source: 'crates/core/src/sha256.rs', lines 210:0-226:1
     Visibility: public -/
 def sha256.hash_bytes
   (msg : Slice Std.U8) : RustM (Array Std.U8 32#usize) := do
@@ -17930,7 +17930,7 @@ def sha256.hash_bytes
   sha256.state_to_bytes a
 
 /-- [simplicity_core::jets::elements::calculate_issuance_entropy]:
-    Source: 'crates/core/src/jets/elements.rs', lines 236:0-242:1
+    Source: 'crates/core/src/jets/elements.rs', lines 372:0-379:1
     Visibility: public -/
 def jets.elements.calculate_issuance_entropy
   (txid : Array Std.U8 32#usize) (vout : Std.U32)
@@ -17950,7 +17950,7 @@ def jets.elements.calculate_issuance_entropy
   sha256.state_to_bytes a2
 
 /-- [simplicity_core::jets::elements::TAPTWEAK_MIDSTATE]
-    Source: 'crates/core/src/jets/elements.rs', lines 143:0-145:2 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 29:0-31:2 -/
 @[global_simps, irreducible]
 def jets.elements.TAPTWEAK_MIDSTATE : Array Std.U32 8#usize :=
   Array.make 8#usize [
@@ -17959,7 +17959,7 @@ def jets.elements.TAPTWEAK_MIDSTATE : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::jets::elements::TAPBRANCH_MIDSTATE]
-    Source: 'crates/core/src/jets/elements.rs', lines 140:0-142:2 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 26:0-28:2 -/
 @[global_simps, irreducible]
 def jets.elements.TAPBRANCH_MIDSTATE : Array Std.U32 8#usize :=
   Array.make 8#usize [
@@ -17968,7 +17968,7 @@ def jets.elements.TAPBRANCH_MIDSTATE : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::jets::elements::TAPLEAF_MIDSTATE]
-    Source: 'crates/core/src/jets/elements.rs', lines 137:0-139:2 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 23:0-25:2 -/
 @[global_simps, irreducible]
 def jets.elements.TAPLEAF_MIDSTATE : Array Std.U32 8#usize :=
   Array.make 8#usize [
@@ -17977,7 +17977,7 @@ def jets.elements.TAPLEAF_MIDSTATE : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::jets::elements::build_hash]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1031:0-1054:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1077:0-1101:1 -/
 def jets.elements.build_hash
   (id : Std.U32) (cells : Slice Std.U8) (r : Std.U32) :
   RustM (core.result.Result (Array Std.U8 32#usize) jets.JetError)
@@ -18031,7 +18031,7 @@ def jets.elements.build_hash
   | core.result.Result.Err _ => ok r1
 
 /-- [simplicity_core::jets::elements::read_amount]:
-    Source: 'crates/core/src/jets/elements.rs', lines 991:0-999:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1031:0-1040:1 -/
 def jets.elements.read_amount
   (cells : Slice Std.U8) (r : Std.U32) :
   RustM (core.result.Result jets.elements.Amount jets.JetError)
@@ -18063,7 +18063,7 @@ def jets.elements.read_amount
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::jets::elements::read_conf]:
-    Source: 'crates/core/src/jets/elements.rs', lines 980:0-989:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1019:0-1029:1 -/
 def jets.elements.read_conf
   (cells : Slice Std.U8) (r : Std.U32) :
   RustM (core.result.Result jets.elements.Confidential jets.JetError)
@@ -18091,7 +18091,7 @@ def jets.elements.read_conf
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::jets::elements::update_context]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1001:0-1029:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1042:0-1075:1 -/
 def jets.elements.update_context
   (id : Std.U32) (cells : Slice Std.U8) (r : Std.U32) (w : Std.U32) :
   RustM ((core.result.Result Unit jets.JetError) × (Slice Std.U8))
@@ -18161,7 +18161,7 @@ def jets.elements.update_context
   | core.result.Result.Err e => ok (core.result.Result.Err e, cells)
 
 /-- [simplicity_core::jets::elements::total_fee]: loop body 0:
-    Source: 'crates/core/src/jets/elements.rs', lines 638:4-658:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 721:4-744:1 -/
 @[rust_loop_body]
 def jets.elements.total_fee_loop.body
   (fees : Slice jets.elements.Fee) (asset : Array Std.U8 32#usize)
@@ -18194,7 +18194,7 @@ def jets.elements.total_fee_loop.body
   else ok (done 0#u64)
 
 /-- [simplicity_core::jets::elements::total_fee]: loop 0:
-    Source: 'crates/core/src/jets/elements.rs', lines 638:4-658:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 721:4-744:1 -/
 @[rust_loop]
 def jets.elements.total_fee_loop
   (fees : Slice jets.elements.Fee) (asset : Array Std.U8 32#usize)
@@ -18207,7 +18207,7 @@ def jets.elements.total_fee_loop
     (lo, hi, steps)
 
 /-- [simplicity_core::jets::elements::total_fee]:
-    Source: 'crates/core/src/jets/elements.rs', lines 634:0-658:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 717:0-744:1 -/
 @[reducible]
 def jets.elements.total_fee
   (fees : Slice jets.elements.Fee) (count : Std.Usize)
@@ -18217,49 +18217,49 @@ def jets.elements.total_fee
   jets.elements.total_fee_loop fees asset 0#usize count 64#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_VERSION]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_VERSION : Std.U32 := 468#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_TAPLEAF_VERSION]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_TAPLEAF_VERSION : Std.U32 := 466#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_LOCK_TIME]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_LOCK_TIME : Std.U32 := 426#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_CURRENT_INDEX]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_CURRENT_INDEX : Std.U32 := 423#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_TX_IS_FINAL]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_TX_IS_FINAL : Std.U32 := 411#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_TX_LOCK_HEIGHT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_TX_LOCK_HEIGHT : Std.U32 := 407#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_INPUT_PEGIN]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_INPUT_PEGIN : Std.U32 := 451#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_BROKEN_DO_NOT_USE_CHECK_LOCK_DURATION]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_BROKEN_DO_NOT_USE_CHECK_LOCK_DURATION
@@ -18267,73 +18267,73 @@ def jets.catalog.elements.JET_BROKEN_DO_NOT_USE_CHECK_LOCK_DURATION
   406#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_CHECK_LOCK_HEIGHT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_CHECK_LOCK_HEIGHT : Std.U32 := 403#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_CURRENT_ISSUANCE_TOKEN_PROOF]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_CURRENT_ISSUANCE_TOKEN_PROOF : Std.U32 := 450#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_CURRENT_PEGIN]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_CURRENT_PEGIN : Std.U32 := 436#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_TOTAL_FEE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_TOTAL_FEE : Std.U32 := 435#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_CALCULATE_CONFIDENTIAL_TOKEN]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_CALCULATE_CONFIDENTIAL_TOKEN : Std.U32 := 419#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_CALCULATE_ISSUANCE_ENTROPY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_CALCULATE_ISSUANCE_ENTROPY : Std.U32 := 416#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_BUILD_TAPTWEAK]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_BUILD_TAPTWEAK : Std.U32 := 402#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_BUILD_TAPLEAF_SIMPLICITY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_BUILD_TAPLEAF_SIMPLICITY : Std.U32 := 400#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_ANNEX_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_ANNEX_HASH : Std.U32 := 399#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_NONCE_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_NONCE_HASH : Std.U32 := 398#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_OUTPOINT_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_OUTPOINT_HASH : Std.U32 := 396#u32
 
 /-- [simplicity_core::jets::catalog::in_group]:
-    Source: 'crates/core/src/jets/catalog.rs', lines 302:0-304:1 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 304:0-306:1 -/
 def jets.catalog.in_group
   (id : Std.U32) (first : Std.U32) (last : Std.U32) : RustM Bool := do
   if first <= id
@@ -18341,7 +18341,7 @@ def jets.catalog.in_group
   else ok false
 
 /-- [simplicity_core::jets::elements::execute]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1311:0-1376:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 1373:0-1445:1 -/
 def jets.elements.execute
   (id : Std.U32) (d : jets.catalog.Extension) (cells : Slice Std.U8)
   (r : Std.U32) (w : Std.U32) (run : jets.elements.ElementsRun) :
@@ -18474,7 +18474,7 @@ def jets.elements.execute
                               ok (core.result.Result.Err e, cells)
 
 /-- [simplicity_core::jets::word::has_carry]:
-    Source: 'crates/core/src/jets/word.rs', lines 270:0-273:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 286:0-289:1 -/
 def jets.word.has_carry (op : jets.catalog.WordOp) : RustM Bool := do
   match op with
   | jets.catalog.WordOp.Add => ok false
@@ -18517,14 +18517,14 @@ def jets.word.has_carry (op : jets.catalog.WordOp) : RustM Bool := do
   | jets.catalog.WordOp.Some => ok false
 
 /-- [simplicity_core::jets::word::bit_of]:
-    Source: 'crates/core/src/jets/word.rs', lines 242:0-244:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 257:0-259:1 -/
 def jets.word.bit_of (b : Bool) : RustM Std.U8 := do
   if b
   then ok 1#u8
   else ok 0#u8
 
 /-- [simplicity_core::jets::word::write_tagged]:
-    Source: 'crates/core/src/jets/word.rs', lines 246:0-249:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 261:0-264:1 -/
 def jets.word.write_tagged
   (cells : Slice Std.U8) (w : Std.U32) (width : Std.U32) (tag : Bool)
   (val : Std.U64) :
@@ -18539,7 +18539,7 @@ def jets.word.write_tagged
   | core.result.Result.Err _ => ok (r, cells1)
 
 /-- [simplicity_core::jets::word::write_output]:
-    Source: 'crates/core/src/jets/word.rs', lines 251:0-268:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 266:0-284:1 -/
 def jets.word.write_output
   (cells : Slice Std.U8) (w : Std.U32) (width : Std.U32)
   (output : jets.word.Output) :
@@ -18568,7 +18568,7 @@ def jets.word.write_output
   | jets.word.Output.Disabled => jets.write_bit cells w 0#u8
 
 /-- [simplicity_core::jets::word::read_words]:
-    Source: 'crates/core/src/jets/word.rs', lines 214:0-240:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 225:0-255:1 -/
 def jets.word.read_words
   (cells : Slice Std.U8) (r : Std.U32) (width : Std.U32) (bits : Std.U32) :
   RustM (core.result.Result (Std.U64 × Std.U64 × Std.U64 × Std.U64)
@@ -18610,7 +18610,7 @@ def jets.word.read_words
     | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::jets::word::mul_u64_wide]:
-    Source: 'crates/core/src/jets/word.rs', lines 61:0-73:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 75:0-89:1 -/
 def jets.word.mul_u64_wide
   (x : Std.U64) (y : Std.U64) : RustM (Std.U64 × Std.U64) := do
   let a ← x >>> 32#u32
@@ -18635,7 +18635,7 @@ def jets.word.mul_u64_wide
   ok (hi, i10)
 
 /-- [simplicity_core::jets::word::multiply]:
-    Source: 'crates/core/src/jets/word.rs', lines 142:0-154:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 150:0-163:1 -/
 def jets.word.multiply
   (width : Std.U32) (x : Std.U64) (y : Std.U64) (z : Std.U64) (t : Std.U64) :
   RustM jets.word.Output
@@ -18662,12 +18662,12 @@ def jets.word.multiply
     ok (jets.word.Output.Pair i2 p)
 
 /-- [simplicity_core::jets::word::less]:
-    Source: 'crates/core/src/jets/word.rs', lines 124:0-126:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 132:0-134:1 -/
 def jets.word.less (x : Std.U64) (y : Std.U64) : RustM Bool := do
   ok (x < y)
 
 /-- [simplicity_core::jets::word::subtract]:
-    Source: 'crates/core/src/jets/word.rs', lines 135:0-140:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 143:0-148:1 -/
 def jets.word.subtract
   (x : Std.U64) (y : Std.U64) (borrow : Bool) : RustM jets.word.Output := do
   let s ← core.num.U64.wrapping_sub x y
@@ -18681,7 +18681,7 @@ def jets.word.subtract
   ok (jets.word.Output.Tagged b1 i)
 
 /-- [simplicity_core::jets::word::add]:
-    Source: 'crates/core/src/jets/word.rs', lines 128:0-133:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 136:0-141:1 -/
 def jets.word.add
   (mask : Std.U64) (x : Std.U64) (y : Std.U64) (carry : Bool) :
   RustM jets.word.Output
@@ -18701,21 +18701,21 @@ def jets.word.add
   ok (jets.word.Output.Tagged b i1)
 
 /-- [simplicity_core::jets::word::max]:
-    Source: 'crates/core/src/jets/word.rs', lines 109:0-111:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 127:0-129:1 -/
 def jets.word.max (x : Std.U64) (y : Std.U64) : RustM Std.U64 := do
   if x < y
   then ok y
   else ok x
 
 /-- [simplicity_core::jets::word::min]:
-    Source: 'crates/core/src/jets/word.rs', lines 105:0-107:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 123:0-125:1 -/
 def jets.word.min (x : Std.U64) (y : Std.U64) : RustM Std.U64 := do
   if x < y
   then ok x
   else ok y
 
 /-- [simplicity_core::jets::word::div_mod]:
-    Source: 'crates/core/src/jets/word.rs', lines 101:0-103:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 119:0-121:1 -/
 def jets.word.div_mod
   (x : Std.U64) (y : Std.U64) : RustM (Std.U64 × Std.U64) := do
   if y = 0#u64
@@ -18725,7 +18725,7 @@ def jets.word.div_mod
        ok (i, i1)
 
 /-- [simplicity_core::jets::word::div_mod_128_64]: loop body 0:
-    Source: 'crates/core/src/jets/word.rs', lines 84:4-93:5 -/
+    Source: 'crates/core/src/jets/word.rs', lines 101:4-110:5 -/
 @[rust_loop_body]
 def jets.word.div_mod_128_64_loop.body
   (d : Std.U64) (r : Std.U64) (q : Std.U64) (left : Std.U32) :
@@ -18758,7 +18758,7 @@ def jets.word.div_mod_128_64_loop.body
   else ok (done (q, r))
 
 /-- [simplicity_core::jets::word::div_mod_128_64]: loop 0:
-    Source: 'crates/core/src/jets/word.rs', lines 84:4-93:5 -/
+    Source: 'crates/core/src/jets/word.rs', lines 101:4-110:5 -/
 @[rust_loop]
 def jets.word.div_mod_128_64_loop
   (d : Std.U64) (r : Std.U64) (q : Std.U64) (left : Std.U32) :
@@ -18769,7 +18769,7 @@ def jets.word.div_mod_128_64_loop
     (r, q, left)
 
 /-- [simplicity_core::jets::word::div_mod_128_64]:
-    Source: 'crates/core/src/jets/word.rs', lines 77:0-95:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 93:0-113:1 -/
 def jets.word.div_mod_128_64
   (hi : Std.U64) (lo : Std.U64) (d : Std.U64) :
   RustM (Std.U64 × Std.U64)
@@ -18782,7 +18782,7 @@ def jets.word.div_mod_128_64
     else jets.word.div_mod_128_64_loop d hi lo 64#u32
 
 /-- [simplicity_core::jets::word::width_mask]:
-    Source: 'crates/core/src/jets/word.rs', lines 51:0-57:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 65:0-71:1 -/
 def jets.word.width_mask (width : Std.U32) : RustM Std.U64 := do
   if width >= 64#u32
   then ok core.num.U64.MAX
@@ -18790,7 +18790,7 @@ def jets.word.width_mask (width : Std.U32) : RustM Std.U64 := do
        core.num.U64.wrapping_sub i 1#u64
 
 /-- [simplicity_core::jets::word::eval]:
-    Source: 'crates/core/src/jets/word.rs', lines 156:0-210:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 165:0-221:1 -/
 def jets.word.eval
   (op : jets.catalog.WordOp) (width : Std.U32) (carry : Bool)
   (words : (Std.U64 × Std.U64 × Std.U64 × Std.U64)) :
@@ -18888,7 +18888,7 @@ def jets.word.eval
   | jets.catalog.WordOp.Some => ok (jets.word.Output.Bit (x != 0#u64))
 
 /-- [simplicity_core::jets::word::exec_word_jet]:
-    Source: 'crates/core/src/jets/word.rs', lines 276:0-292:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 292:0-310:1 -/
 def jets.word.exec_word_jet
   (op : jets.catalog.WordOp) (width : Std.U32) (bits : Std.U32)
   (cells : Slice Std.U8) (r : Std.U32) (w : Std.U32) :
@@ -18918,7 +18918,7 @@ def jets.word.exec_word_jet
     | core.result.Result.Err e => ok (core.result.Result.Err e, cells)
 
 /-- [simplicity_core::jets::window::exec_eq_256]: loop body 0:
-    Source: 'crates/core/src/jets/window.rs', lines 121:4-124:5 -/
+    Source: 'crates/core/src/jets/window.rs', lines 135:4-138:5 -/
 @[rust_loop_body]
 def jets.window.exec_eq_256_loop.body
   (x : Array Std.U32 8#usize) (y : Array Std.U32 8#usize) (diff : Std.U32)
@@ -18936,7 +18936,7 @@ def jets.window.exec_eq_256_loop.body
   else ok (done diff)
 
 /-- [simplicity_core::jets::window::exec_eq_256]: loop 0:
-    Source: 'crates/core/src/jets/window.rs', lines 121:4-124:5 -/
+    Source: 'crates/core/src/jets/window.rs', lines 135:4-138:5 -/
 @[rust_loop]
 def jets.window.exec_eq_256_loop
   (x : Array Std.U32 8#usize) (y : Array Std.U32 8#usize) (diff : Std.U32)
@@ -18948,7 +18948,7 @@ def jets.window.exec_eq_256_loop
     (diff, i)
 
 /-- [simplicity_core::jets::window::exec_eq_256]:
-    Source: 'crates/core/src/jets/window.rs', lines 116:0-126:1 -/
+    Source: 'crates/core/src/jets/window.rs', lines 129:0-141:1 -/
 def jets.window.exec_eq_256
   (cells : Slice Std.U8) (r : Std.U32) (w : Std.U32) :
   RustM ((core.result.Result Unit jets.JetError) × (Slice Std.U8))
@@ -18968,7 +18968,7 @@ def jets.window.exec_eq_256
   | core.result.Result.Err e => ok (core.result.Result.Err e, cells)
 
 /-- [simplicity_core::jets::window::shift]:
-    Source: 'crates/core/src/jets/window.rs', lines 65:0-94:1 -/
+    Source: 'crates/core/src/jets/window.rs', lines 71:0-105:1 -/
 def jets.window.shift
   (op : jets.catalog.ShiftOp) (width : Std.U32) (count : Std.U32) (x : Std.U64)
   (fill : Bool) :
@@ -19033,7 +19033,7 @@ def jets.window.shift
           ok (shifted ^^^ x1)
 
 /-- [simplicity_core::jets::window::exec_shift]:
-    Source: 'crates/core/src/jets/window.rs', lines 96:0-114:1 -/
+    Source: 'crates/core/src/jets/window.rs', lines 107:0-127:1 -/
 def jets.window.exec_shift
   (op : jets.catalog.ShiftOp) (width : Std.U32) (cells : Slice Std.U8)
   (r : Std.U32) (w : Std.U32) :
@@ -19085,7 +19085,7 @@ def jets.window.exec_shift
     | core.result.Result.Err e => ok (core.result.Result.Err e, cells)
 
 /-- [simplicity_core::jets::window::layout]:
-    Source: 'crates/core/src/jets/window.rs', lines 22:0-46:1 -/
+    Source: 'crates/core/src/jets/window.rs', lines 23:0-50:1 -/
 def jets.window.layout
   (op : jets.catalog.WindowOp) (input : Std.U32) (output : Std.U32)
   (cells : Slice Std.U8) (r : Std.U32) :
@@ -19127,7 +19127,7 @@ def jets.window.layout
     | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::jets::window::copy]: loop body 0:
-    Source: 'crates/core/src/jets/window.rs', lines 12:4-18:1 -/
+    Source: 'crates/core/src/jets/window.rs', lines 12:4-19:1 -/
 @[rust_loop_body]
 def jets.window.copy_loop.body
   (src : Slice Std.U8) (r : Std.U32) (w : Std.U32) (n : Std.U32)
@@ -19151,7 +19151,7 @@ def jets.window.copy_loop.body
   else ok (done (core.result.Result.Ok (), dst))
 
 /-- [simplicity_core::jets::window::copy]: loop 0:
-    Source: 'crates/core/src/jets/window.rs', lines 12:4-18:1 -/
+    Source: 'crates/core/src/jets/window.rs', lines 12:4-19:1 -/
 @[rust_loop]
 def jets.window.copy_loop
   (src : Slice Std.U8) (r : Std.U32) (dst : Slice Std.U8) (w : Std.U32)
@@ -19163,7 +19163,7 @@ def jets.window.copy_loop
     (dst, i)
 
 /-- [simplicity_core::jets::window::copy]:
-    Source: 'crates/core/src/jets/window.rs', lines 10:0-18:1 -/
+    Source: 'crates/core/src/jets/window.rs', lines 10:0-19:1 -/
 @[reducible]
 def jets.window.copy
   (src : Slice Std.U8) (r : Std.U32) (dst : Slice Std.U8) (w : Std.U32)
@@ -19173,7 +19173,7 @@ def jets.window.copy
   jets.window.copy_loop src r dst w n 0#u32
 
 /-- [simplicity_core::jets::window::exec_window]:
-    Source: 'crates/core/src/jets/window.rs', lines 48:0-61:1 -/
+    Source: 'crates/core/src/jets/window.rs', lines 52:0-67:1 -/
 def jets.window.exec_window
   (op : jets.catalog.WindowOp) (input : Std.U32) (output : Std.U32)
   (cells : Slice Std.U8) (r : Std.U32) (w : Std.U32) :
@@ -19195,7 +19195,7 @@ def jets.window.exec_window
   | core.result.Result.Err e => ok (core.result.Result.Err e, cells)
 
 /-- [simplicity_core::jets::secp256k1_curve::verify]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 444:0-446:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 474:0-476:1 -/
 def jets.secp256k1_curve.verify
   (valid : Bool) : RustM (core.result.Result Unit jets.JetError) := do
   if valid
@@ -19203,7 +19203,7 @@ def jets.secp256k1_curve.verify
   else ok (core.result.Result.Err jets.JetError.Failed)
 
 /-- [simplicity_core::jets::secp256k1_curve::write_affine]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 424:0-427:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 454:0-457:1 -/
 def jets.secp256k1_curve.write_affine
   (cells : Slice Std.U8) (w : Std.U32)
   (p : ((Array Std.U32 8#usize) × (Array Std.U32 8#usize))) :
@@ -19220,7 +19220,7 @@ def jets.secp256k1_curve.write_affine
   | core.result.Result.Err _ => ok (r, cells1)
 
 /-- [simplicity_core::jets::secp256k1_curve::write_jacobian]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 439:0-442:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 469:0-472:1 -/
 def jets.secp256k1_curve.write_jacobian
   (cells : Slice Std.U8) (w : Std.U32) (j : jets.secp256k1_curve.Jacobian) :
   RustM ((core.result.Result Unit jets.JetError) × (Slice Std.U8))
@@ -19235,7 +19235,7 @@ def jets.secp256k1_curve.write_jacobian
   | core.result.Result.Err _ => ok (r, cells1)
 
 /-- [simplicity_core::jets::secp256k1_curve::write_optional]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 429:0-437:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 459:0-467:1 -/
 def jets.secp256k1_curve.write_optional
   (cells : Slice Std.U8) (w : Std.U32)
   (point : core.option.Option ((Array Std.U32 8#usize) × (Array Std.U32
@@ -19253,7 +19253,7 @@ def jets.secp256k1_curve.write_optional
     | core.result.Result.Err _ => ok (r, cells1)
 
 /-- [simplicity_core::jets::secp256k1_curve::raw]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 397:0-399:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 427:0-429:1 -/
 def jets.secp256k1_curve.raw
   (cells : Slice Std.U8) (r : Std.U32) :
   RustM (core.result.Result (Array Std.U32 8#usize) jets.JetError)
@@ -19266,7 +19266,7 @@ def jets.secp256k1_curve.raw
   | core.result.Result.Err _ => ok r1
 
 /-- [simplicity_core::jets::secp256k1_curve::field]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 401:0-403:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 431:0-433:1 -/
 def jets.secp256k1_curve.field
   (cells : Slice Std.U8) (r : Std.U32) :
   RustM (core.result.Result (Array Std.U32 8#usize) jets.JetError)
@@ -19279,7 +19279,7 @@ def jets.secp256k1_curve.field
   | core.result.Result.Err _ => ok r1
 
 /-- [simplicity_core::jets::secp256k1_curve::compressed]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 419:0-422:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 449:0-452:1 -/
 def jets.secp256k1_curve.compressed
   (cells : Slice Std.U8) (r : Std.U32) :
   RustM (core.result.Result (core.option.Option ((Array Std.U32 8#usize) ×
@@ -19298,7 +19298,7 @@ def jets.secp256k1_curve.compressed
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::jets::secp256k1_curve::affine]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 405:0-410:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 435:0-440:1 -/
 def jets.secp256k1_curve.affine
   (cells : Slice Std.U8) (r : Std.U32) :
   RustM (core.result.Result ((Array Std.U32 8#usize) × (Array Std.U32
@@ -19316,7 +19316,7 @@ def jets.secp256k1_curve.affine
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::jets::secp256k1_curve::jacobian]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 412:0-417:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 442:0-447:1 -/
 def jets.secp256k1_curve.jacobian
   (cells : Slice Std.U8) (r : Std.U32) :
   RustM (core.result.Result jets.secp256k1_curve.Jacobian jets.JetError)
@@ -19333,7 +19333,7 @@ def jets.secp256k1_curve.jacobian
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::jets::secp256k1_curve::equiv]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 104:0-107:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 112:0-115:1 -/
 def jets.secp256k1_curve.equiv
   (j : jets.secp256k1_curve.Jacobian) (b : jets.secp256k1_curve.Jacobian) :
   RustM Bool
@@ -19345,7 +19345,7 @@ def jets.secp256k1_curve.equiv
   jets.secp256k1_arith.equal sum_z jets.secp256k1_arith.ZERO
 
 /-- [simplicity_core::jets::secp256k1_curve::on_curve]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 28:0-30:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 31:0-33:1 -/
 def jets.secp256k1_curve.on_curve
   (j : jets.secp256k1_curve.Jacobian) : RustM Bool := do
   let ((x, y), z) := j
@@ -19358,7 +19358,7 @@ def jets.secp256k1_curve.on_curve
   jets.secp256k1_arith.equal a a5
 
 /-- [simplicity_core::jets::secp256k1_curve::linear_verify]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 391:0-395:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 421:0-425:1 -/
 def jets.secp256k1_curve.linear_verify
   (k : Array Std.U32 8#usize)
   (a : ((Array Std.U32 8#usize) × (Array Std.U32 8#usize)))
@@ -19378,7 +19378,7 @@ def jets.secp256k1_curve.linear_verify
   else ok false
 
 /-- [simplicity_core::sha256::bip340_tag]:
-    Source: 'crates/core/src/sha256.rs', lines 235:0-238:1
+    Source: 'crates/core/src/sha256.rs', lines 250:0-253:1
     Visibility: public -/
 def sha256.bip340_tag
   (tag : Slice Std.U8) : RustM (Array Std.U32 8#usize) := do
@@ -19386,7 +19386,7 @@ def sha256.bip340_tag
   sha256.compress_2x32 sha256.IV h h
 
 /-- [simplicity_core::jets::secp256k1_curve::challenge]: loop body 0:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 369:4-372:5 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 396:4-399:5 -/
 @[rust_loop_body]
 def jets.secp256k1_curve.challenge_loop.body
   (message : Array Std.U8 32#usize) (block : Array Std.U8 64#usize)
@@ -19403,7 +19403,7 @@ def jets.secp256k1_curve.challenge_loop.body
   else ok (done block)
 
 /-- [simplicity_core::jets::secp256k1_curve::challenge]: loop 0:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 369:4-372:5 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 396:4-399:5 -/
 @[rust_loop]
 def jets.secp256k1_curve.challenge_loop
   (message : Array Std.U8 32#usize) (block : Array Std.U8 64#usize)
@@ -19416,7 +19416,7 @@ def jets.secp256k1_curve.challenge_loop
     (block, i)
 
 /-- [simplicity_core::jets::secp256k1_curve::challenge]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 363:0-374:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 389:0-402:1 -/
 def jets.secp256k1_curve.challenge
   (r : Array Std.U32 8#usize) (pk : Array Std.U32 8#usize)
   (msg : Array Std.U32 8#usize) :
@@ -19439,7 +19439,7 @@ def jets.secp256k1_curve.challenge
   jets.secp256k1_arith.reverse_words a2
 
 /-- [simplicity_core::jets::secp256k1_curve::bip_0340_verify]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 376:0-389:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 404:0-419:1 -/
 def jets.secp256k1_curve.bip_0340_verify
   (pk : Array Std.U32 8#usize) (msg : Array Std.U32 8#usize)
   (r : Array Std.U32 8#usize) (s : Array Std.U32 8#usize) :
@@ -19480,7 +19480,7 @@ def jets.secp256k1_curve.bip_0340_verify
   else ok false
 
 /-- [simplicity_core::jets::secp256k1_curve::signature_hash]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 358:0-361:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 384:0-387:1 -/
 def jets.secp256k1_curve.signature_hash
   (msg : Array Std.U8 64#usize) : RustM (Array Std.U32 8#usize) := do
   let s ←
@@ -19497,7 +19497,7 @@ def jets.secp256k1_curve.signature_hash
   jets.secp256k1_arith.reverse_words a2
 
 /-- [simplicity_core::jets::secp256k1_curve::swu::D]
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 282:4-285:6 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 299:4-302:6 -/
 @[global_simps, irreducible]
 def jets.secp256k1_curve.swu.D : Array Std.U32 8#usize :=
   Array.make 8#usize [
@@ -19506,7 +19506,7 @@ def jets.secp256k1_curve.swu.D : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::jets::secp256k1_curve::swu::NEG_C]
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 278:4-281:6 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 295:4-298:6 -/
 @[global_simps, irreducible]
 def jets.secp256k1_curve.swu.NEG_C : Array Std.U32 8#usize :=
   Array.make 8#usize [
@@ -19515,7 +19515,7 @@ def jets.secp256k1_curve.swu.NEG_C : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::jets::secp256k1_curve::swu]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 277:0-303:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 294:0-323:1 -/
 def jets.secp256k1_curve.swu
   (t : Array Std.U32 8#usize) :
   RustM ((Array Std.U32 8#usize) × (Array Std.U32 8#usize))
@@ -19564,7 +19564,7 @@ def jets.secp256k1_curve.swu
   else ok (a10, a11)
 
 /-- [simplicity_core::jets::secp256k1_curve::map_hashes]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 341:0-348:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 366:0-374:1 -/
 def jets.secp256k1_curve.map_hashes
   (a : Array Std.U32 8#usize) (b : Array Std.U32 8#usize) :
   RustM (core.result.Result ((Array Std.U32 8#usize) × (Array Std.U32
@@ -19589,7 +19589,7 @@ def jets.secp256k1_curve.map_hashes
   else ok (core.result.Result.Err jets.JetError.Failed)
 
 /-- [simplicity_core::jets::secp256k1_curve::generation_hash]: loop body 0:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 329:4-332:5 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 352:4-355:5 -/
 @[rust_loop_body]
 def jets.secp256k1_curve.generation_hash_loop0.body
   («prefix» : Array Std.U8 16#usize) (block : Array Std.U8 64#usize)
@@ -19606,7 +19606,7 @@ def jets.secp256k1_curve.generation_hash_loop0.body
   else ok (done block)
 
 /-- [simplicity_core::jets::secp256k1_curve::generation_hash]: loop 0:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 329:4-332:5 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 352:4-355:5 -/
 @[rust_loop]
 def jets.secp256k1_curve.generation_hash_loop0
   («prefix» : Array Std.U8 16#usize) (block : Array Std.U8 64#usize)
@@ -19619,7 +19619,7 @@ def jets.secp256k1_curve.generation_hash_loop0
     (block, i)
 
 /-- [simplicity_core::jets::secp256k1_curve::generation_hash]: loop body 1:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 334:4-337:5 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 358:4-361:5 -/
 @[rust_loop_body]
 def jets.secp256k1_curve.generation_hash_loop1.body
   (key : Array Std.U8 32#usize) (block : Array Std.U8 64#usize) (j : Std.Usize)
@@ -19637,7 +19637,7 @@ def jets.secp256k1_curve.generation_hash_loop1.body
   else ok (done block)
 
 /-- [simplicity_core::jets::secp256k1_curve::generation_hash]: loop 1:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 334:4-337:5 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 358:4-361:5 -/
 @[rust_loop]
 def jets.secp256k1_curve.generation_hash_loop1
   (key : Array Std.U8 32#usize) (block : Array Std.U8 64#usize) (j : Std.Usize)
@@ -19650,7 +19650,7 @@ def jets.secp256k1_curve.generation_hash_loop1
     (block, j)
 
 /-- [simplicity_core::jets::secp256k1_curve::generation_hash]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 326:0-339:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 348:0-364:1 -/
 def jets.secp256k1_curve.generation_hash
   («prefix» : Array Std.U8 16#usize) (key : Array Std.U8 32#usize) :
   RustM (Array Std.U32 8#usize)
@@ -19663,7 +19663,7 @@ def jets.secp256k1_curve.generation_hash
   jets.secp256k1_arith.reverse_words a
 
 /-- [simplicity_core::jets::secp256k1_curve::hash_to_curve]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 350:0-356:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 376:0-382:1 -/
 def jets.secp256k1_curve.hash_to_curve
   (seed : Array Std.U32 8#usize) :
   RustM (core.result.Result ((Array Std.U32 8#usize) × (Array Std.U32
@@ -19685,7 +19685,7 @@ def jets.secp256k1_curve.hash_to_curve
   jets.secp256k1_curve.map_hashes a a1
 
 /-- [simplicity_core::jets::read_bytes_64]: loop body 0:
-    Source: 'crates/core/src/jets/mod.rs', lines 196:4-206:5
+    Source: 'crates/core/src/jets/mod.rs', lines 207:4-217:5
     Visibility: public -/
 @[rust_loop_body]
 def jets.read_bytes_64_loop.body
@@ -19708,7 +19708,7 @@ def jets.read_bytes_64_loop.body
   else ok (done (core.result.Result.Ok (), out))
 
 /-- [simplicity_core::jets::read_bytes_64]: loop 0:
-    Source: 'crates/core/src/jets/mod.rs', lines 196:4-206:5
+    Source: 'crates/core/src/jets/mod.rs', lines 207:4-217:5
     Visibility: public -/
 @[rust_loop]
 def jets.read_bytes_64_loop
@@ -19721,7 +19721,7 @@ def jets.read_bytes_64_loop
     (out, i, p)
 
 /-- [simplicity_core::jets::read_bytes_64]:
-    Source: 'crates/core/src/jets/mod.rs', lines 187:0-211:1
+    Source: 'crates/core/src/jets/mod.rs', lines 197:0-223:1
     Visibility: public -/
 def jets.read_bytes_64
   (cells : Slice Std.U8) (pos : Std.U32) :
@@ -19739,7 +19739,7 @@ def jets.read_bytes_64
   else ok (core.result.Result.Err jets.JetError.OutOfBounds)
 
 /-- [simplicity_core::jets::secp256k1_curve::exec_curve]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 450:0-576:1 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 480:0-616:1 -/
 def jets.secp256k1_curve.exec_curve
   (op : jets.catalog.CurveOp) (cells : Slice Std.U8) (r : Std.U32)
   (w : Std.U32) :
@@ -20101,14 +20101,14 @@ def jets.secp256k1_curve.exec_curve
     | core.result.Result.Err e => ok (core.result.Result.Err e, cells)
 
 /-- [simplicity_core::jets::secp256k1_arith::scalar_is_zero]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 262:0-264:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 274:0-276:1 -/
 def jets.secp256k1_arith.scalar_is_zero
   (x : Array Std.U32 8#usize) : RustM Bool := do
   let a ← jets.secp256k1_arith.scalar_normalize x
   jets.secp256k1_arith.equal a jets.secp256k1_arith.ZERO
 
 /-- [simplicity_core::jets::secp256k1_arith::N_MINUS_TWO]
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 32:0-34:2 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 35:0-37:2 -/
 @[global_simps, irreducible]
 def jets.secp256k1_arith.N_MINUS_TWO : Array Std.U32 8#usize :=
   Array.make 8#usize [
@@ -20117,27 +20117,27 @@ def jets.secp256k1_arith.N_MINUS_TWO : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::jets::secp256k1_arith::scalar_invert]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 257:0-259:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 269:0-271:1 -/
 def jets.secp256k1_arith.scalar_invert
   (x : Array Std.U32 8#usize) : RustM (Array Std.U32 8#usize) := do
   jets.secp256k1_arith.pow_mod x jets.secp256k1_arith.N_MINUS_TWO
     jets.secp256k1_arith.CN 5#usize
 
 /-- [simplicity_core::jets::secp256k1_arith::scalar_square]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 249:0-251:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 261:0-263:1 -/
 def jets.secp256k1_arith.scalar_square
   (x : Array Std.U32 8#usize) : RustM (Array Std.U32 8#usize) := do
   jets.secp256k1_arith.scalar_multiply x x
 
 /-- [simplicity_core::jets::secp256k1_arith::fe_is_zero]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 221:0-223:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 233:0-235:1 -/
 def jets.secp256k1_arith.fe_is_zero
   (x : Array Std.U32 8#usize) : RustM Bool := do
   let a ← jets.secp256k1_arith.fe_normalize x
   jets.secp256k1_arith.equal a jets.secp256k1_arith.ZERO
 
 /-- [simplicity_core::jets::secp256k1_arith::write_result]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 288:0-317:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 301:0-333:1 -/
 def jets.secp256k1_arith.write_result
   (op : jets.catalog.SecpOp) (x : Array Std.U32 8#usize)
   (y : Array Std.U32 8#usize) (cells : Slice Std.U8) (w : Std.U32) :
@@ -20226,7 +20226,7 @@ def jets.secp256k1_arith.write_result
     jets.write_bit cells w i
 
 /-- [simplicity_core::jets::secp256k1_arith::exec_secp]:
-    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 272:0-286:1 -/
+    Source: 'crates/core/src/jets/secp256k1_arith.rs', lines 284:0-299:1 -/
 def jets.secp256k1_arith.exec_secp
   (op : jets.catalog.SecpOp) (bits : Std.U32) (cells : Slice Std.U8)
   (r : Std.U32) (w : Std.U32) :
@@ -20250,7 +20250,7 @@ def jets.secp256k1_arith.exec_secp
   | core.result.Result.Err e => ok (core.result.Result.Err e, cells)
 
 /-- [simplicity_core::jets::ctx8::exec_ctx8]:
-    Source: 'crates/core/src/jets/ctx8.rs', lines 113:0-137:1 -/
+    Source: 'crates/core/src/jets/ctx8.rs', lines 120:0-147:1 -/
 def jets.ctx8.exec_ctx8
   (op : jets.catalog.Ctx8Op) (cells : Slice Std.U8) (r : Std.U32) (w : Std.U32)
   :
@@ -20299,7 +20299,7 @@ def jets.ctx8.exec_ctx8
     jets.ctx8.write_ctx8 cells w { h := a, block := a1, bytes := 64#u64 }
 
 /-- [simplicity_core::jets::core::jet_sha_256_block]:
-    Source: 'crates/core/src/jets/core.rs', lines 346:0-348:1
+    Source: 'crates/core/src/jets/core.rs', lines 362:0-364:1
     Visibility: public -/
 def jets.core.jet_sha_256_block
   (h : Array Std.U32 8#usize) (block : Array Std.U8 64#usize) :
@@ -20308,7 +20308,7 @@ def jets.core.jet_sha_256_block
   sha256.compress h block
 
 /-- [simplicity_core::jets::core::exec_sha_256_block]:
-    Source: 'crates/core/src/jets/core.rs', lines 365:0-372:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 382:0-391:1 -/
 def jets.core.exec_sha_256_block
   (cells : Slice Std.U8) (r : Std.U32) (w : Std.U32) :
   RustM ((core.result.Result Unit jets.JetError) × (Slice Std.U8))
@@ -20330,7 +20330,7 @@ def jets.core.exec_sha_256_block
     | core.result.Result.Err e => ok (core.result.Result.Err e, cells)
 
 /-- [simplicity_core::jets::core::exec_sha_256_iv]:
-    Source: 'crates/core/src/jets/core.rs', lines 360:0-362:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 377:0-379:1 -/
 def jets.core.exec_sha_256_iv
   (cells : Slice Std.U8) (w : Std.U32) :
   RustM ((core.result.Result Unit jets.JetError) × (Slice Std.U8))
@@ -20338,7 +20338,7 @@ def jets.core.exec_sha_256_iv
   jets.write_u32s_8 cells w sha256.IV
 
 /-- [simplicity_core::jets::core::exec_verify]:
-    Source: 'crates/core/src/jets/core.rs', lines 351:0-358:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 367:0-375:1 -/
 def jets.core.exec_verify
   (cells : Slice Std.U8) (r : Std.U32) :
   RustM (core.result.Result Unit jets.JetError)
@@ -20352,7 +20352,7 @@ def jets.core.exec_verify
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::jets::catalog::DESCS]
-    Source: 'crates/core/src/jets/catalog.rs', lines 333:8-335:10 -/
+    Source: 'crates/core/src/jets/catalog.rs', lines 336:8-338:10 -/
 @[global_simps, irreducible]
 def jets.catalog.DESCS : Array jets.catalog.CoreJetDesc 368#usize :=
   Array.make 368#usize [
@@ -22558,7 +22558,7 @@ def jets.catalog.DESCS : Array jets.catalog.CoreJetDesc 368#usize :=
     ]
 
 /-- [simplicity_core::jets::core::descriptor]:
-    Source: 'crates/core/src/jets/core.rs', lines 48:0-51:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 50:0-53:1 -/
 def jets.core.descriptor
   (jet_id : Std.U32) :
   RustM (core.result.Result jets.catalog.CoreJetDesc jets.JetError)
@@ -22571,7 +22571,7 @@ def jets.core.descriptor
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::jets::core::exec_core_jet]:
-    Source: 'crates/core/src/jets/core.rs', lines 379:0-405:1
+    Source: 'crates/core/src/jets/core.rs', lines 398:0-426:1
     Visibility: public -/
 def jets.core.exec_core_jet
   (jet_id : Std.U32) (cells : Slice Std.U8) (r_cursor : Std.U32)
@@ -22654,7 +22654,7 @@ def jets.core.exec_core_jet
   | core.result.Result.Err _ => ok (r, cells)
 
 /-- [simplicity_core::jets::elements::exec_elements_jet]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1424:0-1440:1
+    Source: 'crates/core/src/jets/elements.rs', lines 1493:0-1511:1
     Visibility: public -/
 def jets.elements.exec_elements_jet
   (id : Std.U32) (cells : Slice Std.U8) (r : Std.U32) (w : Std.U32)
@@ -22685,7 +22685,7 @@ def jets.elements.exec_elements_jet
     | core.result.Result.Err e => ok (core.result.Result.Err e, cells)
 
 /-- [simplicity_core::jets::bitcoin::extension]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 561:0-563:1 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 587:0-589:1 -/
 def jets.bitcoin.extension
   (id : Std.U32) :
   RustM (core.result.Result jets.catalog.Extension jets.JetError)
@@ -22694,7 +22694,7 @@ def jets.bitcoin.extension
   jets.catalog.extension_at s id
 
 /-- [simplicity_core::jets::tx::outpoint_hash]:
-    Source: 'crates/core/src/jets/tx.rs', lines 294:0-300:1 -/
+    Source: 'crates/core/src/jets/tx.rs', lines 303:0-310:1 -/
 def jets.tx.outpoint_hash
   (cells : Slice Std.U8) (r : Std.U32) (w : Std.U32) :
   RustM ((core.result.Result Unit jets.JetError) × (Slice Std.U8))
@@ -22717,97 +22717,97 @@ def jets.tx.outpoint_hash
   | core.result.Result.Err e => ok (core.result.Result.Err e, cells)
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_VERSION]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_VERSION : Std.U32 := 426#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_TAPLEAF_VERSION]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_TAPLEAF_VERSION : Std.U32 := 424#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_TOTAL_INPUT_VALUE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_TOTAL_INPUT_VALUE : Std.U32 := 423#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_CURRENT_SCRIPT_SIG_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_CURRENT_SCRIPT_SIG_HASH : Std.U32 := 416#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_TOTAL_OUTPUT_VALUE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_TOTAL_OUTPUT_VALUE : Std.U32 := 410#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_FEE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_FEE : Std.U32 := 407#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_CURRENT_INDEX]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_CURRENT_INDEX : Std.U32 := 403#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_TX_IS_FINAL]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_TX_IS_FINAL : Std.U32 := 400#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_TX_LOCK_HEIGHT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_TX_LOCK_HEIGHT : Std.U32 := 396#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_CHECK_LOCK_DURATION]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_CHECK_LOCK_DURATION : Std.U32 := 395#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_CHECK_LOCK_HEIGHT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_CHECK_LOCK_HEIGHT : Std.U32 := 392#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_BUILD_TAPTWEAK]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_BUILD_TAPTWEAK : Std.U32 := 391#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_ANNEX_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_ANNEX_HASH : Std.U32 := 388#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_OUTPOINT_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_OUTPOINT_HASH : Std.U32 := 387#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_BUILD_TAPLEAF_SIMPLICITY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_BUILD_TAPLEAF_SIMPLICITY : Std.U32 := 389#u32
 
 /-- [simplicity_core::jets::bitcoin::output_hash]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 347:0-352:1 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 362:0-367:1 -/
 def jets.bitcoin.output_hash
   (value : Std.U64) (script : Array Std.U8 32#usize) :
   RustM (Array Std.U8 32#usize)
@@ -22821,7 +22821,7 @@ def jets.bitcoin.output_hash
   jets.tx.finish ctx2
 
 /-- [simplicity_core::jets::bitcoin::input_hash]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 339:0-345:1 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 354:0-360:1 -/
 def jets.bitcoin.input_hash
   (b : jets.tx.BaseInputView) : RustM (Array Std.U8 32#usize) := do
   let ctx ← jets.tx.stream
@@ -22833,7 +22833,7 @@ def jets.bitcoin.input_hash
   jets.tx.finish ctx3
 
 /-- [simplicity_core::jets::bitcoin::write_input]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 363:0-383:1 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 378:0-399:1 -/
 def jets.bitcoin.write_input
   (id : Std.U32) (cells : Slice Std.U8) (w : Std.U32)
   (row : jets.bitcoin.BitcoinInputView) :
@@ -22873,7 +22873,7 @@ def jets.bitcoin.write_input
   | _ => ok (core.result.Result.Err jets.JetError.Unsupported, cells)
 
 /-- [simplicity_core::jets::bitcoin::relative]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 355:0-361:1 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 370:0-376:1 -/
 def jets.bitcoin.relative
   (version : Std.U32) (sequence : Std.U32) (duration : Bool) :
   RustM Std.U32
@@ -22890,7 +22890,7 @@ def jets.bitcoin.relative
   else ok 0#u32
 
 /-- [simplicity_core::jets::bitcoin::scalar]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 457:0-487:1 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 479:0-510:1 -/
 def jets.bitcoin.scalar
   (id : Std.U32) (cells : Slice Std.U8) (w : Std.U32) (x : Std.U32)
   (run : jets.bitcoin.BitcoinRun) :
@@ -22971,13 +22971,13 @@ def jets.bitcoin.scalar
     | _ => jets.bitcoin.write_input id cells w biv
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_BUILD_TAPBRANCH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_BUILD_TAPBRANCH : Std.U32 := 390#u32
 
 /-- [simplicity_core::jets::bitcoin::TAPTWEAK_MIDSTATE]
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 25:0-27:2 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 26:0-28:2 -/
 @[global_simps, irreducible]
 def jets.bitcoin.TAPTWEAK_MIDSTATE : Array Std.U32 8#usize :=
   Array.make 8#usize [
@@ -22986,7 +22986,7 @@ def jets.bitcoin.TAPTWEAK_MIDSTATE : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::jets::bitcoin::TAPBRANCH_MIDSTATE]
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 22:0-24:2 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 23:0-25:2 -/
 @[global_simps, irreducible]
 def jets.bitcoin.TAPBRANCH_MIDSTATE : Array Std.U32 8#usize :=
   Array.make 8#usize [
@@ -22995,7 +22995,7 @@ def jets.bitcoin.TAPBRANCH_MIDSTATE : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::jets::bitcoin::TAPLEAF_MIDSTATE]
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 19:0-21:2 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 20:0-22:2 -/
 @[global_simps, irreducible]
 def jets.bitcoin.TAPLEAF_MIDSTATE : Array Std.U32 8#usize :=
   Array.make 8#usize [
@@ -23004,7 +23004,7 @@ def jets.bitcoin.TAPLEAF_MIDSTATE : Array Std.U32 8#usize :=
     ]
 
 /-- [simplicity_core::jets::bitcoin::tap_builder]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 444:0-455:1 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 465:0-477:1 -/
 def jets.bitcoin.tap_builder
   (id : Std.U32) (cells : Slice Std.U8) (r : Std.U32) :
   RustM (core.result.Result (Array Std.U8 32#usize) jets.JetError)
@@ -23032,7 +23032,7 @@ def jets.bitcoin.tap_builder
   | core.result.Result.Err _ => ok r1
 
 /-- [simplicity_core::jets::bitcoin::cached_hash]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 418:0-442:1 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 438:0-463:1 -/
 def jets.bitcoin.cached_hash
   (id : Std.U32) (run : jets.bitcoin.BitcoinRun) :
   RustM (core.result.Result (Array Std.U8 32#usize) jets.JetError)
@@ -23060,7 +23060,7 @@ def jets.bitcoin.cached_hash
   | _ => ok (core.result.Result.Err jets.JetError.Unsupported)
 
 /-- [simplicity_core::jets::bitcoin::indexed]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 385:0-416:1 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 401:0-436:1 -/
 def jets.bitcoin.indexed
   (id : Std.U32) (cells : Slice Std.U8) (w : Std.U32)
   (run : jets.bitcoin.BitcoinRun) (i : Std.Usize) :
@@ -23124,7 +23124,7 @@ def jets.bitcoin.indexed
       | core.result.Result.Err _ => ok (r, cells1)
 
 /-- [simplicity_core::jets::bitcoin::execute]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 489:0-527:1 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 512:0-553:1 -/
 def jets.bitcoin.execute
   (id : Std.U32) (d : jets.catalog.Extension) (cells : Slice Std.U8)
   (r : Std.U32) (w : Std.U32) (run : jets.bitcoin.BitcoinRun) :
@@ -23205,7 +23205,7 @@ def jets.bitcoin.execute
                           ok (core.result.Result.Err e, cells)
 
 /-- [simplicity_core::jets::bitcoin::exec_bitcoin_jet]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 575:0-591:1
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 601:0-619:1
     Visibility: public -/
 def jets.bitcoin.exec_bitcoin_jet
   (id : Std.U32) (cells : Slice Std.U8) (r : Std.U32) (w : Std.U32)
@@ -23236,7 +23236,7 @@ def jets.bitcoin.exec_bitcoin_jet
     | core.result.Result.Err e => ok (core.result.Result.Err e, cells)
 
 /-- [simplicity_core::bit_machine::dispatch]:
-    Source: 'crates/core/src/bit_machine.rs', lines 671:0-677:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 693:0-699:1 -/
 def bit_machine.dispatch
   (env : bit_machine.Environment) (id : Std.U32) (cells : Slice Std.U8)
   (r : Std.U32) (w : Std.U32) :
@@ -23250,7 +23250,7 @@ def bit_machine.dispatch
     jets.elements.exec_elements_jet id cells r w er
 
 /-- [simplicity_core::bit_machine::exec_jet]:
-    Source: 'crates/core/src/bit_machine.rs', lines 681:0-705:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 703:0-727:1 -/
 def bit_machine.exec_jet
   (env : bit_machine.Environment) (tys : Slice types.TyEntry)
   (ty_len : Std.Usize) (node1 : node.Node) (cells : Slice Std.U8)
@@ -23325,7 +23325,7 @@ def bit_machine.exec_jet
     ok (core.result.Result.Err ee, cells, write_frames)
 
 /-- [simplicity_core::bit_machine::exec_node]:
-    Source: 'crates/core/src/bit_machine.rs', lines 708:0-791:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 730:0-814:1 -/
 def bit_machine.exec_node
   (env : bit_machine.Environment) (tys : Slice types.TyEntry)
   (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
@@ -23526,7 +23526,7 @@ def bit_machine.exec_node
       regs)
 
 /-- [simplicity_core::bit_machine::exec_step]:
-    Source: 'crates/core/src/bit_machine.rs', lines 794:0-836:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 817:0-859:1 -/
 def bit_machine.exec_step
   (env : bit_machine.Environment) (tys : Slice types.TyEntry)
   (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
@@ -23578,7 +23578,7 @@ def bit_machine.exec_step
               cells, read_frames, write_frames, call_stack, regs)
 
 /-- [simplicity_core::bit_machine::record_visit]:
-    Source: 'crates/core/src/bit_machine.rs', lines 841:0-865:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 864:0-889:1 -/
 def bit_machine.record_visit
   (nodes : Slice node.Node) (idx : Std.U32) (cells : Slice Std.U8)
   (reads : Slice bit_machine.Frame) (len : Std.U32) (mask : Slice Std.U8) :
@@ -23617,7 +23617,7 @@ def bit_machine.record_visit
       Slice.update mask i i4
 
 /-- [simplicity_core::bit_machine::run]: loop body 0:
-    Source: 'crates/core/src/bit_machine.rs', lines 947:12-976:13 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 974:12-1004:13 -/
 @[rust_loop_body]
 def bit_machine.run_loop.body
   (env : bit_machine.Environment) (tys : Slice types.TyEntry)
@@ -23668,7 +23668,7 @@ def bit_machine.run_loop.body
       core.result.Result.Ok ()))
 
 /-- [simplicity_core::bit_machine::run]: loop 0:
-    Source: 'crates/core/src/bit_machine.rs', lines 947:12-976:13 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 974:12-1004:13 -/
 @[rust_loop]
 def bit_machine.run_loop
   (env : bit_machine.Environment) (tys : Slice types.TyEntry)
@@ -23691,7 +23691,7 @@ def bit_machine.run_loop
     (cells, read_frames, write_frames, call_stack, regs, remaining)
 
 /-- [simplicity_core::bit_machine::run]:
-    Source: 'crates/core/src/bit_machine.rs', lines 871:8-989:9 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 895:8-1019:9 -/
 def bit_machine.run
   (env : bit_machine.Environment) (tys : Slice types.TyEntry)
   (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
@@ -23845,7 +23845,7 @@ def bit_machine.run
               call_stack)
 
 /-- [simplicity_core::bit_machine::run_tracked]: loop body 0:
-    Source: 'crates/core/src/bit_machine.rs', lines 947:12-976:13 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 974:12-1004:13 -/
 @[rust_loop_body]
 def bit_machine.run_tracked_loop.body
   (env : bit_machine.Environment) (tys : Slice types.TyEntry)
@@ -23903,7 +23903,7 @@ def bit_machine.run_tracked_loop.body
       core.result.Result.Ok ()))
 
 /-- [simplicity_core::bit_machine::run_tracked]: loop 0:
-    Source: 'crates/core/src/bit_machine.rs', lines 947:12-976:13 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 974:12-1004:13 -/
 @[rust_loop]
 def bit_machine.run_tracked_loop
   (env : bit_machine.Environment) (tys : Slice types.TyEntry)
@@ -23926,7 +23926,7 @@ def bit_machine.run_tracked_loop
     (cells, read_frames, write_frames, call_stack, visit_mask, regs, remaining)
 
 /-- [simplicity_core::bit_machine::run_tracked]:
-    Source: 'crates/core/src/bit_machine.rs', lines 871:8-989:9 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 895:8-1019:9 -/
 def bit_machine.run_tracked
   (env : bit_machine.Environment) (tys : Slice types.TyEntry)
   (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
@@ -24098,7 +24098,7 @@ def bit_machine.run_tracked
                 call_stack, visit_mask)
 
 /-- [simplicity_core::bit_machine::exec_into]:
-    Source: 'crates/core/src/bit_machine.rs', lines 1003:8-1028:9
+    Source: 'crates/core/src/bit_machine.rs', lines 1033:8-1058:9
     Visibility: public -/
 def bit_machine.exec_into
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
@@ -24116,7 +24116,7 @@ def bit_machine.exec_into
     max_steps
 
 /-- [simplicity_core::bit_machine::exec_into_tracked]:
-    Source: 'crates/core/src/bit_machine.rs', lines 1003:8-1028:9
+    Source: 'crates/core/src/bit_machine.rs', lines 1033:8-1058:9
     Visibility: public -/
 def bit_machine.exec_into_tracked
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
@@ -24135,7 +24135,7 @@ def bit_machine.exec_into_tracked
     call_stack max_steps visit_mask
 
 /-- [simplicity_core::bit_machine::exec_into_bitcoin]:
-    Source: 'crates/core/src/bit_machine.rs', lines 1003:8-1028:9
+    Source: 'crates/core/src/bit_machine.rs', lines 1033:8-1058:9
     Visibility: public -/
 def bit_machine.exec_into_bitcoin
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
@@ -24154,7 +24154,7 @@ def bit_machine.exec_into_bitcoin
     write_frames call_stack max_steps
 
 /-- [simplicity_core::bit_machine::exec_into_bitcoin_tracked]:
-    Source: 'crates/core/src/bit_machine.rs', lines 1003:8-1028:9
+    Source: 'crates/core/src/bit_machine.rs', lines 1033:8-1058:9
     Visibility: public -/
 def bit_machine.exec_into_bitcoin_tracked
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
@@ -24173,7 +24173,7 @@ def bit_machine.exec_into_bitcoin_tracked
     write_frames call_stack max_steps visit_mask
 
 /-- [simplicity_core::bit_machine::exec_into_elements]:
-    Source: 'crates/core/src/bit_machine.rs', lines 1003:8-1028:9
+    Source: 'crates/core/src/bit_machine.rs', lines 1033:8-1058:9
     Visibility: public -/
 def bit_machine.exec_into_elements
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
@@ -24192,7 +24192,7 @@ def bit_machine.exec_into_elements
     write_frames call_stack max_steps
 
 /-- [simplicity_core::bit_machine::exec_into_elements_tracked]:
-    Source: 'crates/core/src/bit_machine.rs', lines 1003:8-1028:9
+    Source: 'crates/core/src/bit_machine.rs', lines 1033:8-1058:9
     Visibility: public -/
 def bit_machine.exec_into_elements_tracked
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (nodes : Slice node.Node)
@@ -24211,20 +24211,95 @@ def bit_machine.exec_into_elements_tracked
     read_frames write_frames call_stack max_steps visit_mask
 
 /-- [simplicity_core::codec::MAX_WITNESS_CELLS]
-    Source: 'crates/core/src/codec.rs', lines 21:0-21:44
+    Source: 'crates/core/src/codec.rs', lines 20:0-20:44
     Visibility: public -/
 @[global_simps, irreducible]
 def codec.MAX_WITNESS_CELLS : Std.U32 := 5242880#u32
 
+/-- [simplicity_core::codec::COMP]
+    Source: 'crates/core/src/codec.rs', lines 23:0-23:24
+    Visibility: public -/
+@[global_simps, irreducible] def codec.COMP : Std.U32 := 0#u32
+
+/-- [simplicity_core::codec::CASE]
+    Source: 'crates/core/src/codec.rs', lines 24:0-24:24
+    Visibility: public -/
+@[global_simps, irreducible] def codec.CASE : Std.U32 := 1#u32
+
+/-- [simplicity_core::codec::PAIR]
+    Source: 'crates/core/src/codec.rs', lines 25:0-25:24
+    Visibility: public -/
+@[global_simps, irreducible] def codec.PAIR : Std.U32 := 2#u32
+
+/-- [simplicity_core::codec::DISCONNECT]
+    Source: 'crates/core/src/codec.rs', lines 26:0-26:30
+    Visibility: public -/
+@[global_simps, irreducible] def codec.DISCONNECT : Std.U32 := 3#u32
+
+/-- [simplicity_core::codec::INJL]
+    Source: 'crates/core/src/codec.rs', lines 27:0-27:24
+    Visibility: public -/
+@[global_simps, irreducible] def codec.INJL : Std.U32 := 4#u32
+
+/-- [simplicity_core::codec::INJR]
+    Source: 'crates/core/src/codec.rs', lines 28:0-28:24
+    Visibility: public -/
+@[global_simps, irreducible] def codec.INJR : Std.U32 := 5#u32
+
+/-- [simplicity_core::codec::TAKE]
+    Source: 'crates/core/src/codec.rs', lines 29:0-29:24
+    Visibility: public -/
+@[global_simps, irreducible] def codec.TAKE : Std.U32 := 6#u32
+
+/-- [simplicity_core::codec::DROP]
+    Source: 'crates/core/src/codec.rs', lines 30:0-30:24
+    Visibility: public -/
+@[global_simps, irreducible] def codec.DROP : Std.U32 := 7#u32
+
+/-- [simplicity_core::codec::IDEN]
+    Source: 'crates/core/src/codec.rs', lines 31:0-31:24
+    Visibility: public -/
+@[global_simps, irreducible] def codec.IDEN : Std.U32 := 8#u32
+
+/-- [simplicity_core::codec::UNIT]
+    Source: 'crates/core/src/codec.rs', lines 32:0-32:24
+    Visibility: public -/
+@[global_simps, irreducible] def codec.UNIT : Std.U32 := 9#u32
+
+/-- [simplicity_core::codec::FAIL]
+    Source: 'crates/core/src/codec.rs', lines 33:0-33:25
+    Visibility: public -/
+@[global_simps, irreducible] def codec.FAIL : Std.U32 := 10#u32
+
+/-- [simplicity_core::codec::HIDDEN]
+    Source: 'crates/core/src/codec.rs', lines 34:0-34:27
+    Visibility: public -/
+@[global_simps, irreducible] def codec.HIDDEN : Std.U32 := 12#u32
+
+/-- [simplicity_core::codec::WITNESS]
+    Source: 'crates/core/src/codec.rs', lines 35:0-35:28
+    Visibility: public -/
+@[global_simps, irreducible] def codec.WITNESS : Std.U32 := 14#u32
+
+/-- [simplicity_core::codec::WORD]
+    Source: 'crates/core/src/codec.rs', lines 36:0-36:25
+    Visibility: public -/
+@[global_simps, irreducible] def codec.WORD : Std.U32 := 16#u32
+
+/-- [simplicity_core::codec::JET]
+    Source: 'crates/core/src/codec.rs', lines 37:0-37:24
+    Visibility: public -/
+@[global_simps, irreducible] def codec.JET : Std.U32 := 24#u32
+
 /-- [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::CodecError}::clone]:
-    Source: 'crates/core/src/codec.rs', lines 23:9-23:14
+    Source: 'crates/core/src/codec.rs', lines 39:9-39:14
     Visibility: public -/
 def codec.CodecError.Insts.CoreCloneClone.clone
   (self : codec.CodecError) : RustM codec.CodecError := do
   ok self
 
 /-- Trait implementation: [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::CodecError}]
-    Source: 'crates/core/src/codec.rs', lines 23:9-23:14 -/
+    Source: 'crates/core/src/codec.rs', lines 39:9-39:14 -/
 @[reducible]
 impl_def codec.CodecError.Insts.CoreCloneClone : core.clone.Clone
   codec.CodecError := {
@@ -24234,22 +24309,69 @@ impl_def codec.CodecError.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [simplicity_core::codec::{impl core::marker::Copy for simplicity_core::codec::CodecError}]
-    Source: 'crates/core/src/codec.rs', lines 23:16-23:20 -/
+    Source: 'crates/core/src/codec.rs', lines 39:16-39:20 -/
 @[reducible]
 def codec.CodecError.Insts.CoreMarkerCopy : core.marker.Copy codec.CodecError
   := {
   cloneCloneInst := codec.CodecError.Insts.CoreCloneClone
 }
 
+/-- [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::Profile}::clone]:
+    Source: 'crates/core/src/codec.rs', lines 61:9-61:14
+    Visibility: public -/
+def codec.Profile.Insts.CoreCloneClone.clone
+  (self : codec.Profile) : RustM codec.Profile := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::Profile}]
+    Source: 'crates/core/src/codec.rs', lines 61:9-61:14 -/
+@[reducible]
+impl_def codec.Profile.Insts.CoreCloneClone : core.clone.Clone codec.Profile
+  := {
+  clone := codec.Profile.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    codec.Profile.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::codec::{impl core::marker::Copy for simplicity_core::codec::Profile}]
+    Source: 'crates/core/src/codec.rs', lines 61:16-61:20 -/
+@[reducible]
+def codec.Profile.Insts.CoreMarkerCopy : core.marker.Copy codec.Profile := {
+  cloneCloneInst := codec.Profile.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::Mode}::clone]:
+    Source: 'crates/core/src/codec.rs', lines 68:9-68:14
+    Visibility: public -/
+def codec.Mode.Insts.CoreCloneClone.clone
+  (self : codec.Mode) : RustM codec.Mode := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::Mode}]
+    Source: 'crates/core/src/codec.rs', lines 68:9-68:14 -/
+@[reducible]
+impl_def codec.Mode.Insts.CoreCloneClone : core.clone.Clone codec.Mode := {
+  clone := codec.Mode.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    codec.Mode.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::codec::{impl core::marker::Copy for simplicity_core::codec::Mode}]
+    Source: 'crates/core/src/codec.rs', lines 68:16-68:20 -/
+@[reducible]
+def codec.Mode.Insts.CoreMarkerCopy : core.marker.Copy codec.Mode := {
+  cloneCloneInst := codec.Mode.Insts.CoreCloneClone
+}
+
 /-- [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::BitReader}::clone]:
-    Source: 'crates/core/src/codec.rs', lines 44:9-44:14
+    Source: 'crates/core/src/codec.rs', lines 77:9-77:14
     Visibility: public -/
 def codec.BitReader.Insts.CoreCloneClone.clone
   (self : codec.BitReader) : RustM codec.BitReader := do
   ok self
 
 /-- Trait implementation: [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::BitReader}]
-    Source: 'crates/core/src/codec.rs', lines 44:9-44:14 -/
+    Source: 'crates/core/src/codec.rs', lines 77:9-77:14 -/
 @[reducible]
 impl_def codec.BitReader.Insts.CoreCloneClone : core.clone.Clone
   codec.BitReader := {
@@ -24259,7 +24381,7 @@ impl_def codec.BitReader.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [simplicity_core::codec::{impl core::marker::Copy for simplicity_core::codec::BitReader}]
-    Source: 'crates/core/src/codec.rs', lines 44:16-44:20 -/
+    Source: 'crates/core/src/codec.rs', lines 77:16-77:20 -/
 @[reducible]
 def codec.BitReader.Insts.CoreMarkerCopy : core.marker.Copy codec.BitReader
   := {
@@ -24267,14 +24389,14 @@ def codec.BitReader.Insts.CoreMarkerCopy : core.marker.Copy codec.BitReader
 }
 
 /-- [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::BitWriter}::clone]:
-    Source: 'crates/core/src/codec.rs', lines 51:9-51:14
+    Source: 'crates/core/src/codec.rs', lines 84:9-84:14
     Visibility: public -/
 def codec.BitWriter.Insts.CoreCloneClone.clone
   (self : codec.BitWriter) : RustM codec.BitWriter := do
   ok self
 
 /-- Trait implementation: [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::BitWriter}]
-    Source: 'crates/core/src/codec.rs', lines 51:9-51:14 -/
+    Source: 'crates/core/src/codec.rs', lines 84:9-84:14 -/
 @[reducible]
 impl_def codec.BitWriter.Insts.CoreCloneClone : core.clone.Clone
   codec.BitWriter := {
@@ -24284,15 +24406,46 @@ impl_def codec.BitWriter.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [simplicity_core::codec::{impl core::marker::Copy for simplicity_core::codec::BitWriter}]
-    Source: 'crates/core/src/codec.rs', lines 51:16-51:20 -/
+    Source: 'crates/core/src/codec.rs', lines 84:16-84:20 -/
 @[reducible]
 def codec.BitWriter.Insts.CoreMarkerCopy : core.marker.Copy codec.BitWriter
   := {
   cloneCloneInst := codec.BitWriter.Insts.CoreCloneClone
 }
 
+/-- [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::WireNode}::clone]:
+    Source: 'crates/core/src/codec.rs', lines 94:9-94:14
+    Visibility: public -/
+def codec.WireNode.Insts.CoreCloneClone.clone
+  (self : codec.WireNode) : RustM codec.WireNode := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::WireNode}]
+    Source: 'crates/core/src/codec.rs', lines 94:9-94:14 -/
+@[reducible]
+impl_def codec.WireNode.Insts.CoreCloneClone : core.clone.Clone codec.WireNode
+  := {
+  clone := codec.WireNode.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    codec.WireNode.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::codec::{impl core::marker::Copy for simplicity_core::codec::WireNode}]
+    Source: 'crates/core/src/codec.rs', lines 94:16-94:20 -/
+@[reducible]
+def codec.WireNode.Insts.CoreMarkerCopy : core.marker.Copy codec.WireNode := {
+  cloneCloneInst := codec.WireNode.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::codec::EMPTY_WIRE]
+    Source: 'crates/core/src/codec.rs', lines 102:0-106:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def codec.EMPTY_WIRE : codec.WireNode :=
+  { tag := codec.UNIT, left := 0#u32, right := 0#u32 }
+
 /-- [simplicity_core::codec::fits]:
-    Source: 'crates/core/src/codec.rs', lines 58:0-61:1 -/
+    Source: 'crates/core/src/codec.rs', lines 108:0-111:1 -/
 def codec.fits (bytes : Std.Usize) («end» : Std.U64) : RustM Bool := do
   let n ← «end» >>> 3#u32
   let i ← lift (UScalar.cast .U64 bytes)
@@ -24306,20 +24459,20 @@ def codec.fits (bytes : Std.Usize) («end» : Std.U64) : RustM Bool := do
     else ok false
 
 /-- [simplicity_core::codec::mask]:
-    Source: 'crates/core/src/codec.rs', lines 63:0-65:1 -/
+    Source: 'crates/core/src/codec.rs', lines 113:0-115:1 -/
 def codec.mask (pos : Std.U64) : RustM Std.U8 := do
   let i ← lift (UScalar.cast .U32 pos)
   let i1 ← lift (i &&& 7#u32)
   128#u8 >>> i1
 
 /-- [simplicity_core::codec::{simplicity_core::codec::BitReader}::new]:
-    Source: 'crates/core/src/codec.rs', lines 68:4-70:5
+    Source: 'crates/core/src/codec.rs', lines 118:4-120:5
     Visibility: public -/
 def codec.BitReader.new (pos : Std.U64) : RustM codec.BitReader := do
   ok { pos, error := core.option.Option.None }
 
 /-- [simplicity_core::codec::{simplicity_core::codec::BitReader}::fail]:
-    Source: 'crates/core/src/codec.rs', lines 72:4-76:5 -/
+    Source: 'crates/core/src/codec.rs', lines 122:4-126:5 -/
 def codec.BitReader.fail
   (self : codec.BitReader) (err : codec.CodecError) :
   RustM codec.BitReader
@@ -24330,7 +24483,7 @@ def codec.BitReader.fail
   | core.option.Option.Some _ => ok self
 
 /-- [simplicity_core::codec::{simplicity_core::codec::BitReader}::reserve]:
-    Source: 'crates/core/src/codec.rs', lines 78:4-84:5 -/
+    Source: 'crates/core/src/codec.rs', lines 128:4-134:5 -/
 def codec.BitReader.reserve
   (self : codec.BitReader) (n : Std.U32) (data : Slice Std.U8) :
   RustM (Bool × codec.BitReader)
@@ -24352,7 +24505,7 @@ def codec.BitReader.reserve
   | core.option.Option.Some _ => ok (false, self1)
 
 /-- [simplicity_core::codec::{simplicity_core::codec::BitReader}::read]: loop body 0:
-    Source: 'crates/core/src/codec.rs', lines 94:8-103:9
+    Source: 'crates/core/src/codec.rs', lines 145:8-154:9
     Visibility: public -/
 @[rust_loop_body]
 def codec.BitReader.read_loop.body
@@ -24399,7 +24552,7 @@ def codec.BitReader.read_loop.body
   else ok (done ({ pos := i, error := core.option.Option.None }, v))
 
 /-- [simplicity_core::codec::{simplicity_core::codec::BitReader}::read]: loop 0:
-    Source: 'crates/core/src/codec.rs', lines 94:8-103:9
+    Source: 'crates/core/src/codec.rs', lines 145:8-154:9
     Visibility: public -/
 @[rust_loop]
 def codec.BitReader.read_loop
@@ -24411,7 +24564,7 @@ def codec.BitReader.read_loop
     (i, width, v)
 
 /-- [simplicity_core::codec::{simplicity_core::codec::BitReader}::read]:
-    Source: 'crates/core/src/codec.rs', lines 86:4-108:5
+    Source: 'crates/core/src/codec.rs', lines 136:4-160:5
     Visibility: public -/
 def codec.BitReader.read
   (self : codec.BitReader) (data : Slice Std.U8) (width : Std.U32) :
@@ -24430,7 +24583,7 @@ def codec.BitReader.read
   | core.option.Option.Some e => ok (core.result.Result.Err e, self1)
 
 /-- [simplicity_core::codec::{simplicity_core::codec::BitReader}::bits]:
-    Source: 'crates/core/src/codec.rs', lines 110:4-115:5 -/
+    Source: 'crates/core/src/codec.rs', lines 162:4-167:5 -/
 def codec.BitReader.bits
   (self : codec.BitReader) (data : Slice Std.U8) (width : Std.U32) :
   RustM (Std.U32 × codec.BitReader)
@@ -24441,7 +24594,7 @@ def codec.BitReader.bits
   | core.result.Result.Err _ => ok (0#u32, self1)
 
 /-- [simplicity_core::codec::{simplicity_core::codec::BitReader}::close]:
-    Source: 'crates/core/src/codec.rs', lines 117:4-134:5
+    Source: 'crates/core/src/codec.rs', lines 169:4-187:5
     Visibility: public -/
 def codec.BitReader.close
   (self : codec.BitReader) (data : Slice Std.U8) :
@@ -24486,13 +24639,13 @@ def codec.BitReader.close
   | core.option.Option.Some e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::codec::{simplicity_core::codec::BitWriter}::new]:
-    Source: 'crates/core/src/codec.rs', lines 138:4-140:5
+    Source: 'crates/core/src/codec.rs', lines 191:4-193:5
     Visibility: public -/
 def codec.BitWriter.new (pos : Std.U64) : RustM codec.BitWriter := do
   ok { pos, full := false }
 
 /-- [simplicity_core::codec::{simplicity_core::codec::BitWriter}::put]: loop body 0:
-    Source: 'crates/core/src/codec.rs', lines 147:8-158:9 -/
+    Source: 'crates/core/src/codec.rs', lines 201:8-212:9 -/
 @[rust_loop_body]
 def codec.BitWriter.put_loop.body
   (v : Std.U32) (i : Std.U64) (data : Slice Std.U8) (width : Std.U32) :
@@ -24532,7 +24685,7 @@ def codec.BitWriter.put_loop.body
   else ok (done (i, false, data))
 
 /-- [simplicity_core::codec::{simplicity_core::codec::BitWriter}::put]: loop 0:
-    Source: 'crates/core/src/codec.rs', lines 147:8-158:9 -/
+    Source: 'crates/core/src/codec.rs', lines 201:8-212:9 -/
 @[rust_loop]
 def codec.BitWriter.put_loop
   (i : Std.U64) (data : Slice Std.U8) (v : Std.U32) (width : Std.U32) :
@@ -24544,7 +24697,7 @@ def codec.BitWriter.put_loop
     (i, data, width)
 
 /-- [simplicity_core::codec::{simplicity_core::codec::BitWriter}::put]:
-    Source: 'crates/core/src/codec.rs', lines 142:4-159:5 -/
+    Source: 'crates/core/src/codec.rs', lines 195:4-213:5 -/
 def codec.BitWriter.put
   (self : codec.BitWriter) (data : Slice Std.U8) (v : Std.U32)
   (width : Std.U32) :
@@ -24560,7 +24713,7 @@ def codec.BitWriter.put
       ok ({ pos := i, full := b }, data1)
 
 /-- [simplicity_core::codec::{simplicity_core::codec::BitWriter}::write]:
-    Source: 'crates/core/src/codec.rs', lines 161:4-171:5
+    Source: 'crates/core/src/codec.rs', lines 215:4-226:5
     Visibility: public -/
 def codec.BitWriter.write
   (self : codec.BitWriter) (data : Slice Std.U8) (v : Std.U32)
@@ -24577,7 +24730,7 @@ def codec.BitWriter.write
     else ok (core.result.Result.Ok (), self1, data1)
 
 /-- [simplicity_core::codec::{simplicity_core::codec::BitWriter}::finish]:
-    Source: 'crates/core/src/codec.rs', lines 174:4-182:5
+    Source: 'crates/core/src/codec.rs', lines 229:4-238:5
     Visibility: public -/
 def codec.BitWriter.finish
   (self : codec.BitWriter) (data : Slice Std.U8) :
@@ -24597,7 +24750,7 @@ def codec.BitWriter.finish
     else ok (core.result.Result.Err codec.CodecError.Workspace, data1)
 
 /-- [simplicity_core::codec::suffix]:
-    Source: 'crates/core/src/codec.rs', lines 186:0-193:1 -/
+    Source: 'crates/core/src/codec.rs', lines 242:0-249:1 -/
 def codec.suffix
   (r : codec.BitReader) (data : Slice Std.U8) (n : Std.U32) (limit : Std.U32) :
   RustM (Std.U32 × codec.BitReader)
@@ -24613,7 +24766,7 @@ def codec.suffix
     ok (i3, r1)
 
 /-- [simplicity_core::codec::natural]:
-    Source: 'crates/core/src/codec.rs', lines 195:0-214:1 -/
+    Source: 'crates/core/src/codec.rs', lines 251:0-272:1 -/
 def codec.natural
   (r : codec.BitReader) (data : Slice Std.U8) :
   RustM (Std.U32 × codec.BitReader)
@@ -24651,7 +24804,7 @@ def codec.natural
     else codec.suffix r2 data 1#u32 30#u32
 
 /-- [simplicity_core::codec::decode_natural]:
-    Source: 'crates/core/src/codec.rs', lines 216:0-222:1
+    Source: 'crates/core/src/codec.rs', lines 274:0-280:1
     Visibility: public -/
 def codec.decode_natural
   (r : codec.BitReader) (data : Slice Std.U8) :
@@ -24663,7 +24816,7 @@ def codec.decode_natural
   | core.option.Option.Some e => ok (core.result.Result.Err e, r1)
 
 /-- [simplicity_core::codec::log2]: loop body 0:
-    Source: 'crates/core/src/codec.rs', lines 226:4-232:5 -/
+    Source: 'crates/core/src/codec.rs', lines 284:4-290:5 -/
 @[rust_loop_body]
 def codec.log2_loop.body
   (n : Std.U32) (left : Std.U32) :
@@ -24680,7 +24833,7 @@ def codec.log2_loop.body
   else ok (done left)
 
 /-- [simplicity_core::codec::log2]: loop 0:
-    Source: 'crates/core/src/codec.rs', lines 226:4-232:5 -/
+    Source: 'crates/core/src/codec.rs', lines 284:4-290:5 -/
 @[rust_loop]
 def codec.log2_loop (n : Std.U32) (left : Std.U32) : RustM Std.U32 := do
   loop
@@ -24688,13 +24841,13 @@ def codec.log2_loop (n : Std.U32) (left : Std.U32) : RustM Std.U32 := do
     (n, left)
 
 /-- [simplicity_core::codec::log2]:
-    Source: 'crates/core/src/codec.rs', lines 224:0-234:1 -/
+    Source: 'crates/core/src/codec.rs', lines 282:0-293:1 -/
 def codec.log2 (n : Std.U32) : RustM Std.U32 := do
   let left ← codec.log2_loop n 31#u32
   core.num.U32.wrapping_sub 31#u32 left
 
 /-- [simplicity_core::codec::emit_nat]:
-    Source: 'crates/core/src/codec.rs', lines 236:0-258:1 -/
+    Source: 'crates/core/src/codec.rs', lines 295:0-319:1 -/
 def codec.emit_nat
   (w : codec.BitWriter) (data : Slice Std.U8) (n : Std.U32) :
   RustM (codec.BitWriter × (Slice Std.U8))
@@ -24726,7 +24879,7 @@ def codec.emit_nat
   codec.BitWriter.put w8 data8 n a
 
 /-- [simplicity_core::codec::encode_natural]:
-    Source: 'crates/core/src/codec.rs', lines 260:0-270:1
+    Source: 'crates/core/src/codec.rs', lines 321:0-332:1
     Visibility: public -/
 def codec.encode_natural
   (w : codec.BitWriter) (data : Slice Std.U8) (n : Std.U32) :
@@ -24745,7 +24898,7 @@ def codec.encode_natural
       else ok (core.result.Result.Ok (), w1, data1)
 
 /-- [simplicity_core::codec::PATHS]
-    Source: 'crates/core/src/codec.rs', lines 277:0-324:2 -/
+    Source: 'crates/core/src/codec.rs', lines 339:0-386:2 -/
 @[global_simps, irreducible]
 def codec.PATHS : Array Std.U32 368#usize :=
   Array.make 368#usize [
@@ -24826,7 +24979,7 @@ def codec.PATHS : Array Std.U32 368#usize :=
     ]
 
 /-- [simplicity_core::codec::BY_ID]
-    Source: 'crates/core/src/codec.rs', lines 327:0-351:2 -/
+    Source: 'crates/core/src/codec.rs', lines 389:0-413:2 -/
 @[global_simps, irreducible]
 def codec.BY_ID : Array Std.U16 368#usize :=
   Array.make 368#usize [
@@ -24878,7 +25031,7 @@ def codec.BY_ID : Array Std.U16 368#usize :=
     ]
 
 /-- [simplicity_core::codec::path_at]:
-    Source: 'crates/core/src/codec.rs', lines 353:0-359:1 -/
+    Source: 'crates/core/src/codec.rs', lines 415:0-421:1 -/
 def codec.path_at (i : Std.U32) : RustM Std.U32 := do
   let i1 ← lift (UScalar.cast .Usize i)
   let s ← lift (Array.to_slice codec.PATHS)
@@ -24889,7 +25042,7 @@ def codec.path_at (i : Std.U32) : RustM Std.U32 := do
   else ok core.num.U32.MAX
 
 /-- [simplicity_core::codec::lower_bound]: loop body 0:
-    Source: 'crates/core/src/codec.rs', lines 365:4-376:5 -/
+    Source: 'crates/core/src/codec.rs', lines 427:4-438:5 -/
 @[rust_loop_body]
 def codec.lower_bound_loop.body
   («prefix» : Std.U32) (lo : Std.U32) (hi : Std.U32) (steps : Std.U32) :
@@ -24912,7 +25065,7 @@ def codec.lower_bound_loop.body
   else ok (done lo)
 
 /-- [simplicity_core::codec::lower_bound]: loop 0:
-    Source: 'crates/core/src/codec.rs', lines 365:4-376:5 -/
+    Source: 'crates/core/src/codec.rs', lines 427:4-438:5 -/
 @[rust_loop]
 def codec.lower_bound_loop
   («prefix» : Std.U32) (lo : Std.U32) (hi : Std.U32) (steps : Std.U32) :
@@ -24924,13 +25077,13 @@ def codec.lower_bound_loop
     (lo, hi, steps)
 
 /-- [simplicity_core::codec::lower_bound]:
-    Source: 'crates/core/src/codec.rs', lines 361:0-378:1 -/
+    Source: 'crates/core/src/codec.rs', lines 423:0-441:1 -/
 def codec.lower_bound («prefix» : Std.U32) : RustM Std.U32 := do
   let lo ← codec.lower_bound_loop «prefix» 0#u32 368#u32 9#u32
   codec.path_at lo
 
 /-- [simplicity_core::codec::decode_core_jet_code]: loop body 0:
-    Source: 'crates/core/src/codec.rs', lines 393:4-411:5
+    Source: 'crates/core/src/codec.rs', lines 457:4-476:5
     Visibility: public -/
 @[rust_loop_body]
 def codec.decode_core_jet_code_loop.body
@@ -24997,7 +25150,7 @@ def codec.decode_core_jet_code_loop.body
   else ok (done (r, 0#u32))
 
 /-- [simplicity_core::codec::decode_core_jet_code]: loop 0:
-    Source: 'crates/core/src/codec.rs', lines 393:4-411:5
+    Source: 'crates/core/src/codec.rs', lines 457:4-476:5
     Visibility: public -/
 @[rust_loop]
 def codec.decode_core_jet_code_loop
@@ -25011,7 +25164,7 @@ def codec.decode_core_jet_code_loop
     (r, «prefix», depth)
 
 /-- [simplicity_core::codec::decode_core_jet_code]:
-    Source: 'crates/core/src/codec.rs', lines 382:0-416:1
+    Source: 'crates/core/src/codec.rs', lines 445:0-482:1
     Visibility: public -/
 def codec.decode_core_jet_code
   (r : codec.BitReader) (data : Slice Std.U8) (leading_zero : Bool) :
@@ -25032,7 +25185,7 @@ def codec.decode_core_jet_code
   | core.option.Option.Some e => ok (core.result.Result.Err e, r2)
 
 /-- [simplicity_core::codec::encode_core_jet_code]: loop body 0:
-    Source: 'crates/core/src/codec.rs', lines 432:4-439:5
+    Source: 'crates/core/src/codec.rs', lines 500:4-507:5
     Visibility: public -/
 @[rust_loop_body]
 def codec.encode_core_jet_code_loop.body
@@ -25057,7 +25210,7 @@ def codec.encode_core_jet_code_loop.body
   else ok (done (w, data))
 
 /-- [simplicity_core::codec::encode_core_jet_code]: loop 0:
-    Source: 'crates/core/src/codec.rs', lines 432:4-439:5
+    Source: 'crates/core/src/codec.rs', lines 500:4-507:5
     Visibility: public -/
 @[rust_loop]
 def codec.encode_core_jet_code_loop
@@ -25071,7 +25224,7 @@ def codec.encode_core_jet_code_loop
     (w, data, depth)
 
 /-- [simplicity_core::codec::encode_core_jet_code]:
-    Source: 'crates/core/src/codec.rs', lines 418:0-445:1
+    Source: 'crates/core/src/codec.rs', lines 484:0-514:1
     Visibility: public -/
 def codec.encode_core_jet_code
   (w : codec.BitWriter) (data : Slice Std.U8) (leading_zero : Bool)
@@ -25098,74 +25251,50 @@ def codec.encode_core_jet_code
     then ok (core.result.Result.Err codec.CodecError.Workspace, w2, data2)
     else ok (core.result.Result.Ok (), w2, data2)
 
-/-- [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::Profile}::clone]:
-    Source: 'crates/core/src/codec.rs', lines 450:9-450:14
-    Visibility: public -/
-def codec.Profile.Insts.CoreCloneClone.clone
-  (self : codec.Profile) : RustM codec.Profile := do
-  ok self
-
-/-- Trait implementation: [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::Profile}]
-    Source: 'crates/core/src/codec.rs', lines 450:9-450:14 -/
-@[reducible]
-impl_def codec.Profile.Insts.CoreCloneClone : core.clone.Clone codec.Profile
-  := {
-  clone := codec.Profile.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default
-    codec.Profile.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [simplicity_core::codec::{impl core::marker::Copy for simplicity_core::codec::Profile}]
-    Source: 'crates/core/src/codec.rs', lines 450:16-450:20 -/
-@[reducible]
-def codec.Profile.Insts.CoreMarkerCopy : core.marker.Copy codec.Profile := {
-  cloneCloneInst := codec.Profile.Insts.CoreCloneClone
-}
-
 /-- [simplicity_core::jets::elements::ELEMENTS_JET_COUNT]
-    Source: 'crates/core/src/jets/elements.rs', lines 21:0-21:42
+    Source: 'crates/core/src/jets/elements.rs', lines 38:0-38:42
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.elements.ELEMENTS_JET_COUNT : Std.Usize := 471#usize
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_SCRIPT_CMR]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_SCRIPT_CMR : Std.U32 := 401#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_SIG_ALL_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_SIG_ALL_HASH : Std.U32 := 368#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_SCRIPT_CMR]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_SCRIPT_CMR : Std.U32 := 421#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_ISSUANCE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_ISSUANCE : Std.U32 := 412#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_SIG_ALL_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_SIG_ALL_HASH : Std.U32 := 368#u32
 
 /-- [simplicity_core::jets::bitcoin::BITCOIN_JET_COUNT]
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 29:0-29:41
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 30:0-30:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.bitcoin.BITCOIN_JET_COUNT : Std.Usize := 428#usize
 
 /-- [simplicity_core::codec::network_chapters]:
-    Source: 'crates/core/src/codec.rs', lines 459:0-480:1 -/
+    Source: 'crates/core/src/codec.rs', lines 518:0-541:1 -/
 def codec.network_chapters
   (elements : Bool) :
   RustM (Std.U32 × Std.U32 × Std.U32 × Std.U32 × Std.U32)
@@ -25184,7 +25313,7 @@ def codec.network_chapters
       jets.catalog.bitcoin.JET_SCRIPT_CMR, «end», «end»)
 
 /-- [simplicity_core::codec::encode_network_code]:
-    Source: 'crates/core/src/codec.rs', lines 482:0-512:1 -/
+    Source: 'crates/core/src/codec.rs', lines 543:0-576:1 -/
 def codec.encode_network_code
   (w : codec.BitWriter) (data : Slice Std.U8) (id : Std.U32) (elements : Bool)
   :
@@ -25218,7 +25347,7 @@ def codec.encode_network_code
       else ok (core.result.Result.Ok (), w3, data3)
 
 /-- [simplicity_core::codec::network_code]:
-    Source: 'crates/core/src/codec.rs', lines 514:0-537:1 -/
+    Source: 'crates/core/src/codec.rs', lines 578:0-603:1 -/
 def codec.network_code
   (r : codec.BitReader) (data : Slice Std.U8) (elements : Bool) :
   RustM ((core.result.Result Std.U32 codec.CodecError) × codec.BitReader)
@@ -25274,7 +25403,7 @@ def codec.network_code
     | _ => ok (core.result.Result.Err codec.CodecError.Jet, r3)
 
 /-- [simplicity_core::codec::compare_code]: loop body 0:
-    Source: 'crates/core/src/codec.rs', lines 554:4-565:5 -/
+    Source: 'crates/core/src/codec.rs', lines 621:4-632:5 -/
 @[rust_loop_body]
 def codec.compare_code_loop.body
   (data : Slice Std.U8) (buf : Array Std.U8 4#usize) (a : codec.BitReader)
@@ -25297,7 +25426,7 @@ def codec.compare_code_loop.body
   else ok (done (left, false))
 
 /-- [simplicity_core::codec::compare_code]: loop 0:
-    Source: 'crates/core/src/codec.rs', lines 554:4-565:5 -/
+    Source: 'crates/core/src/codec.rs', lines 621:4-632:5 -/
 @[rust_loop]
 def codec.compare_code_loop
   (data : Slice Std.U8) (buf : Array Std.U8 4#usize) (a : codec.BitReader)
@@ -25309,7 +25438,7 @@ def codec.compare_code_loop
     (a, b, left)
 
 /-- [simplicity_core::codec::compare_code]:
-    Source: 'crates/core/src/codec.rs', lines 541:0-567:1 -/
+    Source: 'crates/core/src/codec.rs', lines 607:0-635:1 -/
 def codec.compare_code
   (data : Slice Std.U8) (start : Std.U64) (rank : Std.U32) (elements : Bool) :
   RustM (Std.U32 × Bool)
@@ -25332,7 +25461,7 @@ def codec.compare_code
   ok (i, less)
 
 /-- [simplicity_core::codec::reject_network_code]: loop body 0:
-    Source: 'crates/core/src/codec.rs', lines 579:4-594:5 -/
+    Source: 'crates/core/src/codec.rs', lines 647:4-662:5 -/
 @[rust_loop_body]
 def codec.reject_network_code_loop.body
   (data : Slice Std.U8) (start : Std.U64) (elements : Bool) (lo : Std.U32)
@@ -25359,7 +25488,7 @@ def codec.reject_network_code_loop.body
   else ok (done best)
 
 /-- [simplicity_core::codec::reject_network_code]: loop 0:
-    Source: 'crates/core/src/codec.rs', lines 579:4-594:5 -/
+    Source: 'crates/core/src/codec.rs', lines 647:4-662:5 -/
 @[rust_loop]
 def codec.reject_network_code_loop
   (data : Slice Std.U8) (start : Std.U64) (elements : Bool) (lo : Std.U32)
@@ -25372,7 +25501,7 @@ def codec.reject_network_code_loop
     (lo, hi, steps, best)
 
 /-- [simplicity_core::codec::reject_network_code]:
-    Source: 'crates/core/src/codec.rs', lines 569:0-602:1 -/
+    Source: 'crates/core/src/codec.rs', lines 637:0-672:1 -/
 def codec.reject_network_code
   (r : codec.BitReader) (data : Slice Std.U8) (start : Std.U64)
   (elements : Bool) :
@@ -25391,7 +25520,7 @@ def codec.reject_network_code
   | core.option.Option.Some e => ok (core.result.Result.Err e, r3)
 
 /-- [simplicity_core::codec::decode_network_code]:
-    Source: 'crates/core/src/codec.rs', lines 604:0-613:1 -/
+    Source: 'crates/core/src/codec.rs', lines 674:0-684:1 -/
 def codec.decode_network_code
   (r : codec.BitReader) (data : Slice Std.U8) (elements : Bool) :
   RustM ((core.result.Result Std.U32 codec.CodecError) × codec.BitReader)
@@ -25406,7 +25535,7 @@ def codec.decode_network_code
   | core.option.Option.Some e => ok (core.result.Result.Err e, r)
 
 /-- [simplicity_core::codec::encode_bitcoin_jet_code]:
-    Source: 'crates/core/src/codec.rs', lines 616:0-622:1
+    Source: 'crates/core/src/codec.rs', lines 687:0-693:1
     Visibility: public -/
 def codec.encode_bitcoin_jet_code
   (w : codec.BitWriter) (data : Slice Std.U8) (id : Std.U32) :
@@ -25416,7 +25545,7 @@ def codec.encode_bitcoin_jet_code
   codec.encode_network_code w data id false
 
 /-- [simplicity_core::codec::decode_bitcoin_jet_code]:
-    Source: 'crates/core/src/codec.rs', lines 624:0-626:1
+    Source: 'crates/core/src/codec.rs', lines 695:0-697:1
     Visibility: public -/
 def codec.decode_bitcoin_jet_code
   (r : codec.BitReader) (data : Slice Std.U8) :
@@ -25425,7 +25554,7 @@ def codec.decode_bitcoin_jet_code
   codec.decode_network_code r data false
 
 /-- [simplicity_core::codec::encode_elements_jet_code]:
-    Source: 'crates/core/src/codec.rs', lines 629:0-635:1
+    Source: 'crates/core/src/codec.rs', lines 700:0-706:1
     Visibility: public -/
 def codec.encode_elements_jet_code
   (w : codec.BitWriter) (data : Slice Std.U8) (id : Std.U32) :
@@ -25435,7 +25564,7 @@ def codec.encode_elements_jet_code
   codec.encode_network_code w data id true
 
 /-- [simplicity_core::codec::decode_elements_jet_code]:
-    Source: 'crates/core/src/codec.rs', lines 637:0-639:1
+    Source: 'crates/core/src/codec.rs', lines 708:0-710:1
     Visibility: public -/
 def codec.decode_elements_jet_code
   (r : codec.BitReader) (data : Slice Std.U8) :
@@ -25444,7 +25573,7 @@ def codec.decode_elements_jet_code
   codec.decode_network_code r data true
 
 /-- [simplicity_core::codec::decode_jet]:
-    Source: 'crates/core/src/codec.rs', lines 641:0-647:1 -/
+    Source: 'crates/core/src/codec.rs', lines 712:0-718:1 -/
 def codec.decode_jet
   (r : codec.BitReader) (data : Slice Std.U8) (profile : codec.Profile) :
   RustM ((core.result.Result Std.U32 codec.CodecError) × codec.BitReader)
@@ -25455,7 +25584,7 @@ def codec.decode_jet
   | codec.Profile.Elements => codec.decode_elements_jet_code r data
 
 /-- [simplicity_core::codec::encode_jet]:
-    Source: 'crates/core/src/codec.rs', lines 649:0-660:1 -/
+    Source: 'crates/core/src/codec.rs', lines 720:0-731:1 -/
 def codec.encode_jet
   (w : codec.BitWriter) (out : Slice Std.U8) (profile : codec.Profile)
   (id : Std.U32) :
@@ -25467,137 +25596,8 @@ def codec.encode_jet
   | codec.Profile.Bitcoin => codec.encode_bitcoin_jet_code w out id
   | codec.Profile.Elements => codec.encode_elements_jet_code w out id
 
-/-- [simplicity_core::codec::COMP]
-    Source: 'crates/core/src/codec.rs', lines 663:0-663:24
-    Visibility: public -/
-@[global_simps, irreducible] def codec.COMP : Std.U32 := 0#u32
-
-/-- [simplicity_core::codec::CASE]
-    Source: 'crates/core/src/codec.rs', lines 664:0-664:24
-    Visibility: public -/
-@[global_simps, irreducible] def codec.CASE : Std.U32 := 1#u32
-
-/-- [simplicity_core::codec::PAIR]
-    Source: 'crates/core/src/codec.rs', lines 665:0-665:24
-    Visibility: public -/
-@[global_simps, irreducible] def codec.PAIR : Std.U32 := 2#u32
-
-/-- [simplicity_core::codec::DISCONNECT]
-    Source: 'crates/core/src/codec.rs', lines 666:0-666:30
-    Visibility: public -/
-@[global_simps, irreducible] def codec.DISCONNECT : Std.U32 := 3#u32
-
-/-- [simplicity_core::codec::INJL]
-    Source: 'crates/core/src/codec.rs', lines 667:0-667:24
-    Visibility: public -/
-@[global_simps, irreducible] def codec.INJL : Std.U32 := 4#u32
-
-/-- [simplicity_core::codec::INJR]
-    Source: 'crates/core/src/codec.rs', lines 668:0-668:24
-    Visibility: public -/
-@[global_simps, irreducible] def codec.INJR : Std.U32 := 5#u32
-
-/-- [simplicity_core::codec::TAKE]
-    Source: 'crates/core/src/codec.rs', lines 669:0-669:24
-    Visibility: public -/
-@[global_simps, irreducible] def codec.TAKE : Std.U32 := 6#u32
-
-/-- [simplicity_core::codec::DROP]
-    Source: 'crates/core/src/codec.rs', lines 670:0-670:24
-    Visibility: public -/
-@[global_simps, irreducible] def codec.DROP : Std.U32 := 7#u32
-
-/-- [simplicity_core::codec::IDEN]
-    Source: 'crates/core/src/codec.rs', lines 671:0-671:24
-    Visibility: public -/
-@[global_simps, irreducible] def codec.IDEN : Std.U32 := 8#u32
-
-/-- [simplicity_core::codec::UNIT]
-    Source: 'crates/core/src/codec.rs', lines 672:0-672:24
-    Visibility: public -/
-@[global_simps, irreducible] def codec.UNIT : Std.U32 := 9#u32
-
-/-- [simplicity_core::codec::FAIL]
-    Source: 'crates/core/src/codec.rs', lines 673:0-673:25
-    Visibility: public -/
-@[global_simps, irreducible] def codec.FAIL : Std.U32 := 10#u32
-
-/-- [simplicity_core::codec::HIDDEN]
-    Source: 'crates/core/src/codec.rs', lines 674:0-674:27
-    Visibility: public -/
-@[global_simps, irreducible] def codec.HIDDEN : Std.U32 := 12#u32
-
-/-- [simplicity_core::codec::WITNESS]
-    Source: 'crates/core/src/codec.rs', lines 675:0-675:28
-    Visibility: public -/
-@[global_simps, irreducible] def codec.WITNESS : Std.U32 := 14#u32
-
-/-- [simplicity_core::codec::WORD]
-    Source: 'crates/core/src/codec.rs', lines 676:0-676:25
-    Visibility: public -/
-@[global_simps, irreducible] def codec.WORD : Std.U32 := 16#u32
-
-/-- [simplicity_core::codec::JET]
-    Source: 'crates/core/src/codec.rs', lines 677:0-677:24
-    Visibility: public -/
-@[global_simps, irreducible] def codec.JET : Std.U32 := 24#u32
-
-/-- [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::Mode}::clone]:
-    Source: 'crates/core/src/codec.rs', lines 679:9-679:14
-    Visibility: public -/
-def codec.Mode.Insts.CoreCloneClone.clone
-  (self : codec.Mode) : RustM codec.Mode := do
-  ok self
-
-/-- Trait implementation: [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::Mode}]
-    Source: 'crates/core/src/codec.rs', lines 679:9-679:14 -/
-@[reducible]
-impl_def codec.Mode.Insts.CoreCloneClone : core.clone.Clone codec.Mode := {
-  clone := codec.Mode.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default
-    codec.Mode.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [simplicity_core::codec::{impl core::marker::Copy for simplicity_core::codec::Mode}]
-    Source: 'crates/core/src/codec.rs', lines 679:16-679:20 -/
-@[reducible]
-def codec.Mode.Insts.CoreMarkerCopy : core.marker.Copy codec.Mode := {
-  cloneCloneInst := codec.Mode.Insts.CoreCloneClone
-}
-
-/-- [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::WireNode}::clone]:
-    Source: 'crates/core/src/codec.rs', lines 689:9-689:14
-    Visibility: public -/
-def codec.WireNode.Insts.CoreCloneClone.clone
-  (self : codec.WireNode) : RustM codec.WireNode := do
-  ok self
-
-/-- Trait implementation: [simplicity_core::codec::{impl core::clone::Clone for simplicity_core::codec::WireNode}]
-    Source: 'crates/core/src/codec.rs', lines 689:9-689:14 -/
-@[reducible]
-impl_def codec.WireNode.Insts.CoreCloneClone : core.clone.Clone codec.WireNode
-  := {
-  clone := codec.WireNode.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default
-    codec.WireNode.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [simplicity_core::codec::{impl core::marker::Copy for simplicity_core::codec::WireNode}]
-    Source: 'crates/core/src/codec.rs', lines 689:16-689:20 -/
-@[reducible]
-def codec.WireNode.Insts.CoreMarkerCopy : core.marker.Copy codec.WireNode := {
-  cloneCloneInst := codec.WireNode.Insts.CoreCloneClone
-}
-
-/-- [simplicity_core::codec::EMPTY_WIRE]
-    Source: 'crates/core/src/codec.rs', lines 697:0-701:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def codec.EMPTY_WIRE : codec.WireNode :=
-  { tag := codec.UNIT, left := 0#u32, right := 0#u32 }
-
 /-- [simplicity_core::codec::digest]: loop body 0:
-    Source: 'crates/core/src/codec.rs', lines 706:4-712:5 -/
+    Source: 'crates/core/src/codec.rs', lines 736:4-742:5 -/
 @[rust_loop_body]
 def codec.digest_loop.body
   (data : Slice Std.U8) (r : codec.BitReader) (d : Array Std.U8 32#usize)
@@ -25620,7 +25620,7 @@ def codec.digest_loop.body
   else ok (done (r, d))
 
 /-- [simplicity_core::codec::digest]: loop 0:
-    Source: 'crates/core/src/codec.rs', lines 706:4-712:5 -/
+    Source: 'crates/core/src/codec.rs', lines 736:4-742:5 -/
 @[rust_loop]
 def codec.digest_loop
   (r : codec.BitReader) (data : Slice Std.U8) (d : Array Std.U8 32#usize)
@@ -25632,7 +25632,7 @@ def codec.digest_loop
     (r, d, left)
 
 /-- [simplicity_core::codec::digest]:
-    Source: 'crates/core/src/codec.rs', lines 703:0-717:1 -/
+    Source: 'crates/core/src/codec.rs', lines 733:0-748:1 -/
 def codec.digest
   (r : codec.BitReader) (data : Slice Std.U8) :
   RustM ((core.result.Result (Array Std.U8 32#usize) codec.CodecError) ×
@@ -25645,7 +25645,7 @@ def codec.digest
   | core.option.Option.Some e => ok (core.result.Result.Err e, r1)
 
 /-- [simplicity_core::codec::child]:
-    Source: 'crates/core/src/codec.rs', lines 719:0-725:1 -/
+    Source: 'crates/core/src/codec.rs', lines 750:0-756:1 -/
 def codec.child
   (r : codec.BitReader) (data : Slice Std.U8) (i : Std.U32) :
   RustM (Std.U32 × codec.BitReader)
@@ -25659,7 +25659,7 @@ def codec.child
   ok (i1, r2)
 
 /-- [simplicity_core::codec::read_tag]:
-    Source: 'crates/core/src/codec.rs', lines 727:0-736:1 -/
+    Source: 'crates/core/src/codec.rs', lines 758:0-767:1 -/
 def codec.read_tag
   (r : codec.BitReader) (data : Slice Std.U8) :
   RustM (Std.U32 × codec.BitReader)
@@ -25680,7 +25680,7 @@ def codec.read_tag
   else ok (tag, r1)
 
 /-- [simplicity_core::codec::decode_record]:
-    Source: 'crates/core/src/codec.rs', lines 738:0-797:1 -/
+    Source: 'crates/core/src/codec.rs', lines 769:0-830:1 -/
 def codec.decode_record
   (r : codec.BitReader) (data : Slice Std.U8) (mode : codec.Mode)
   (network : codec.Profile) (i : Std.U32)
@@ -25849,7 +25849,7 @@ def codec.decode_record
         ok (core.result.Result.Err e, r1, hidden, used)
 
 /-- [simplicity_core::codec::check_edges]:
-    Source: 'crates/core/src/codec.rs', lines 799:0-819:1 -/
+    Source: 'crates/core/src/codec.rs', lines 832:0-854:1 -/
 def codec.check_edges
   (wire : Slice codec.WireNode) (i : Std.U32) (n : codec.WireNode) :
   RustM (core.result.Result Unit codec.CodecError)
@@ -25908,7 +25908,7 @@ def codec.check_edges
           else ok (core.result.Result.Ok ())
 
 /-- [simplicity_core::codec::canonical]: loop body 0:
-    Source: 'crates/core/src/codec.rs', lines 846:4-886:5 -/
+    Source: 'crates/core/src/codec.rs', lines 883:4-923:5 -/
 @[rust_loop_body]
 def codec.canonical_loop.body
   (wire : Slice codec.WireNode) (count : Std.U32) (stack : Slice Std.U32)
@@ -26093,7 +26093,7 @@ def codec.canonical_loop.body
   else ok (done (core.result.Result.Err codec.CodecError.Order, stack))
 
 /-- [simplicity_core::codec::canonical]: loop 0:
-    Source: 'crates/core/src/codec.rs', lines 846:4-886:5 -/
+    Source: 'crates/core/src/codec.rs', lines 883:4-923:5 -/
 @[rust_loop]
 def codec.canonical_loop
   (wire : Slice codec.WireNode) (count : Std.U32) (stack : Slice Std.U32)
@@ -26106,7 +26106,7 @@ def codec.canonical_loop
     (stack, sp, next, steps)
 
 /-- [simplicity_core::codec::canonical]:
-    Source: 'crates/core/src/codec.rs', lines 823:0-888:1 -/
+    Source: 'crates/core/src/codec.rs', lines 858:0-926:1 -/
 def codec.canonical
   (wire : Slice codec.WireNode) (count : Std.U32) (stack : Slice Std.U32) :
   RustM ((core.result.Result Unit codec.CodecError) × (Slice Std.U32))
@@ -26147,7 +26147,7 @@ def codec.canonical
                 codec.canonical_loop wire count s 1#u32 0#u32 steps
 
 /-- [simplicity_core::codec::decode_profile]: loop body 0:
-    Source: 'crates/core/src/codec.rs', lines 924:4-943:5
+    Source: 'crates/core/src/codec.rs', lines 963:4-982:5
     Visibility: public -/
 @[rust_loop_body]
 def codec.decode_profile_loop.body
@@ -26189,7 +26189,7 @@ def codec.decode_profile_loop.body
   else ok (done (wire, hidden, r, used))
 
 /-- [simplicity_core::codec::decode_profile]: loop 0:
-    Source: 'crates/core/src/codec.rs', lines 924:4-943:5
+    Source: 'crates/core/src/codec.rs', lines 963:4-982:5
     Visibility: public -/
 @[rust_loop]
 def codec.decode_profile_loop
@@ -26205,7 +26205,7 @@ def codec.decode_profile_loop
     (wire, hidden, r, left, used)
 
 /-- [simplicity_core::codec::decode_profile]:
-    Source: 'crates/core/src/codec.rs', lines 903:0-950:1
+    Source: 'crates/core/src/codec.rs', lines 941:0-991:1
     Visibility: public -/
 def codec.decode_profile
   (data : Slice Std.U8) (mode : codec.Mode) (profile : codec.Profile)
@@ -26269,7 +26269,7 @@ def codec.decode_profile
     ok (core.result.Result.Err e, wire, hidden, stack)
 
 /-- [simplicity_core::codec::decode_wire_dag]:
-    Source: 'crates/core/src/codec.rs', lines 892:0-901:1
+    Source: 'crates/core/src/codec.rs', lines 930:0-939:1
     Visibility: public -/
 def codec.decode_wire_dag
   (data : Slice Std.U8) (mode : codec.Mode) (leading_zero : Bool)
@@ -26282,7 +26282,7 @@ def codec.decode_wire_dag
     stack
 
 /-- [simplicity_core::codec::copy_span]: loop body 0:
-    Source: 'crates/core/src/codec.rs', lines 963:4-969:5 -/
+    Source: 'crates/core/src/codec.rs', lines 1005:4-1011:5 -/
 @[rust_loop_body]
 def codec.copy_span_loop.body
   (data : Slice Std.U8) (w : codec.BitWriter) (out : Slice Std.U8)
@@ -26301,7 +26301,7 @@ def codec.copy_span_loop.body
   else ok (done (w, out))
 
 /-- [simplicity_core::codec::copy_span]: loop 0:
-    Source: 'crates/core/src/codec.rs', lines 963:4-969:5 -/
+    Source: 'crates/core/src/codec.rs', lines 1005:4-1011:5 -/
 @[rust_loop]
 def codec.copy_span_loop
   (w : codec.BitWriter) (out : Slice Std.U8) (data : Slice Std.U8)
@@ -26314,7 +26314,7 @@ def codec.copy_span_loop
     (w, out, width, r)
 
 /-- [simplicity_core::codec::copy_span]:
-    Source: 'crates/core/src/codec.rs', lines 952:0-975:1 -/
+    Source: 'crates/core/src/codec.rs', lines 993:0-1018:1 -/
 def codec.copy_span
   (w : codec.BitWriter) (out : Slice Std.U8) (data : Slice Std.U8)
   (pos : Std.U32) (width : Std.U32) :
@@ -26333,7 +26333,7 @@ def codec.copy_span
   else ok (core.result.Result.Err codec.CodecError.Eof, w, out)
 
 /-- [simplicity_core::codec::encode_record]:
-    Source: 'crates/core/src/codec.rs', lines 978:0-1032:1 -/
+    Source: 'crates/core/src/codec.rs', lines 1021:0-1076:1 -/
 def codec.encode_record
   (w : codec.BitWriter) (out : Slice Std.U8) (data : Slice Std.U8)
   (hidden : Slice (Array Std.U8 32#usize)) (mode : codec.Mode)
@@ -26443,7 +26443,7 @@ def codec.encode_record
     | _ => ok (core.result.Result.Err codec.CodecError.Reserved, w, out)
 
 /-- [simplicity_core::codec::encode_profile]: loop body 0:
-    Source: 'crates/core/src/codec.rs', lines 1073:4-1089:5
+    Source: 'crates/core/src/codec.rs', lines 1119:4-1135:5
     Visibility: public -/
 @[rust_loop_body]
 def codec.encode_profile_loop.body
@@ -26477,7 +26477,7 @@ def codec.encode_profile_loop.body
   else ok (done (out, w, core.result.Result.Ok ()))
 
 /-- [simplicity_core::codec::encode_profile]: loop 0:
-    Source: 'crates/core/src/codec.rs', lines 1073:4-1089:5
+    Source: 'crates/core/src/codec.rs', lines 1119:4-1135:5
     Visibility: public -/
 @[rust_loop]
 def codec.encode_profile_loop
@@ -26494,7 +26494,7 @@ def codec.encode_profile_loop
     (out, w, left)
 
 /-- [simplicity_core::codec::encode_profile]:
-    Source: 'crates/core/src/codec.rs', lines 1055:0-1092:1
+    Source: 'crates/core/src/codec.rs', lines 1099:0-1139:1
     Visibility: public -/
 def codec.encode_profile
   (wire : Slice codec.WireNode) (hidden : Slice (Array Std.U8 32#usize))
@@ -26525,7 +26525,7 @@ def codec.encode_profile
     | core.result.Result.Err e => ok (core.result.Result.Err e, stack1, out)
 
 /-- [simplicity_core::codec::encode_wire_dag]:
-    Source: 'crates/core/src/codec.rs', lines 1035:0-1053:1
+    Source: 'crates/core/src/codec.rs', lines 1079:0-1097:1
     Visibility: public -/
 def codec.encode_wire_dag
   (wire : Slice codec.WireNode) (hidden : Slice (Array Std.U8 32#usize))
@@ -26538,7 +26538,7 @@ def codec.encode_wire_dag
     stack out
 
 /-- [simplicity_core::sha256::compress_half]:
-    Source: 'crates/core/src/sha256.rs', lines 175:0-177:1
+    Source: 'crates/core/src/sha256.rs', lines 185:0-187:1
     Visibility: public -/
 def sha256.compress_half
   (iv : Array Std.U32 8#usize) (right : Array Std.U8 32#usize) :
@@ -26570,7 +26570,7 @@ def merkle.ihr_finalize
   sha256.state_to_bytes a2
 
 /-- [simplicity_core::sha256::compress_weight_then_32]: loop body 0:
-    Source: 'crates/core/src/sha256.rs', lines 185:4-188:5
+    Source: 'crates/core/src/sha256.rs', lines 195:4-198:5
     Visibility: public -/
 @[rust_loop_body]
 def sha256.compress_weight_then_32_loop.body
@@ -26588,7 +26588,7 @@ def sha256.compress_weight_then_32_loop.body
   else ok (done left)
 
 /-- [simplicity_core::sha256::compress_weight_then_32]: loop 0:
-    Source: 'crates/core/src/sha256.rs', lines 185:4-188:5
+    Source: 'crates/core/src/sha256.rs', lines 195:4-198:5
     Visibility: public -/
 @[rust_loop]
 def sha256.compress_weight_then_32_loop
@@ -26600,7 +26600,7 @@ def sha256.compress_weight_then_32_loop
     (left, i)
 
 /-- [simplicity_core::sha256::compress_weight_then_32]:
-    Source: 'crates/core/src/sha256.rs', lines 181:0-190:1
+    Source: 'crates/core/src/sha256.rs', lines 191:0-201:1
     Visibility: public -/
 def sha256.compress_weight_then_32
   (iv : Array Std.U32 8#usize) (weight : Std.U64)
@@ -26761,7 +26761,7 @@ def merkle.tmr_unit : RustM (Array Std.U8 32#usize) := do
   sha256.state_to_bytes merkle.TMR_UNIT_IV
 
 /-- [simplicity_core::codec::word_cmr]: loop body 1:
-    Source: 'crates/core/src/codec.rs', lines 1116:8-1126:9
+    Source: 'crates/core/src/codec.rs', lines 1165:8-1175:9
     Visibility: public -/
 @[rust_loop_body]
 def codec.word_cmr_loop0_loop0.body
@@ -26790,7 +26790,7 @@ def codec.word_cmr_loop0_loop0.body
   else ok (done (h, levels))
 
 /-- [simplicity_core::codec::word_cmr]: loop 1:
-    Source: 'crates/core/src/codec.rs', lines 1116:8-1126:9
+    Source: 'crates/core/src/codec.rs', lines 1165:8-1175:9
     Visibility: public -/
 @[rust_loop]
 def codec.word_cmr_loop0_loop0
@@ -26804,7 +26804,7 @@ def codec.word_cmr_loop0_loop0
     (i, h, levels)
 
 /-- [simplicity_core::codec::word_cmr]: loop body 0:
-    Source: 'crates/core/src/codec.rs', lines 1111:4-1131:5
+    Source: 'crates/core/src/codec.rs', lines 1160:4-1180:5
     Visibility: public -/
 @[rust_loop_body]
 def codec.word_cmr_loop0.body
@@ -26832,7 +26832,7 @@ def codec.word_cmr_loop0.body
   else ok (done tree)
 
 /-- [simplicity_core::codec::word_cmr]: loop 0:
-    Source: 'crates/core/src/codec.rs', lines 1111:4-1131:5
+    Source: 'crates/core/src/codec.rs', lines 1160:4-1180:5
     Visibility: public -/
 @[rust_loop]
 def codec.word_cmr_loop0
@@ -26847,7 +26847,7 @@ def codec.word_cmr_loop0
     (r, tree, left)
 
 /-- [simplicity_core::codec::word_cmr]: loop body 2:
-    Source: 'crates/core/src/codec.rs', lines 1133:4-1136:5
+    Source: 'crates/core/src/codec.rs', lines 1183:4-1186:5
     Visibility: public -/
 @[rust_loop_body]
 def codec.word_cmr_loop1.body
@@ -26863,7 +26863,7 @@ def codec.word_cmr_loop1.body
   else ok (done t)
 
 /-- [simplicity_core::codec::word_cmr]: loop 2:
-    Source: 'crates/core/src/codec.rs', lines 1133:4-1136:5
+    Source: 'crates/core/src/codec.rs', lines 1183:4-1186:5
     Visibility: public -/
 @[rust_loop]
 def codec.word_cmr_loop1
@@ -26875,7 +26875,7 @@ def codec.word_cmr_loop1
     (t, depth)
 
 /-- [simplicity_core::codec::word_cmr]:
-    Source: 'crates/core/src/codec.rs', lines 1096:0-1142:1
+    Source: 'crates/core/src/codec.rs', lines 1143:0-1193:1
     Visibility: public -/
 def codec.word_cmr
   (n : Std.U32) (word_bits : Slice Std.U8) (bit_off : Std.U32) :
@@ -26910,7 +26910,7 @@ def codec.word_cmr
     else ok (core.result.Result.Err codec.CodecError.Eof)
 
 /-- [simplicity_core::codec::{simplicity_core::codec::BitHash}::push]:
-    Source: 'crates/core/src/codec.rs', lines 1153:4-1163:5 -/
+    Source: 'crates/core/src/codec.rs', lines 1204:4-1215:5 -/
 def codec.BitHash.push
   (self : codec.BitHash) (bit : Std.U32) : RustM codec.BitHash := do
   let i ← self.len >>> 3#u32
@@ -26939,7 +26939,7 @@ def codec.BitHash.push
   else ok { self with block := a, len := i3 }
 
 /-- [simplicity_core::codec::{simplicity_core::codec::BitHash}::finish]:
-    Source: 'crates/core/src/codec.rs', lines 1165:4-1178:5 -/
+    Source: 'crates/core/src/codec.rs', lines 1217:4-1232:5 -/
 def codec.BitHash.finish
   (self : codec.BitHash) : RustM (Array Std.U8 32#usize) := do
   let self1 ← codec.BitHash.push self 1#u32
@@ -26974,7 +26974,7 @@ def codec.BitHash.finish
 @[global_simps, irreducible] def types.TY_UNIT : Std.U32 := 0#u32
 
 /-- [simplicity_core::codec::hash_compact_value_and_materialize]: loop body 1:
-    Source: 'crates/core/src/codec.rs', lines 1281:20-1284:21
+    Source: 'crates/core/src/codec.rs', lines 1351:20-1354:21
     Visibility: public -/
 @[rust_loop_body]
 def codec.hash_compact_value_and_materialize_loop0_loop0.body
@@ -26990,7 +26990,7 @@ def codec.hash_compact_value_and_materialize_loop0_loop0.body
   else ok (done (w, witness_bits))
 
 /-- [simplicity_core::codec::hash_compact_value_and_materialize]: loop 1:
-    Source: 'crates/core/src/codec.rs', lines 1281:20-1284:21
+    Source: 'crates/core/src/codec.rs', lines 1351:20-1354:21
     Visibility: public -/
 @[rust_loop]
 def codec.hash_compact_value_and_materialize_loop0_loop0
@@ -27004,7 +27004,7 @@ def codec.hash_compact_value_and_materialize_loop0_loop0
     (w, witness_bits, pad)
 
 /-- [simplicity_core::codec::hash_compact_value_and_materialize]: loop body 0:
-    Source: 'crates/core/src/codec.rs', lines 1220:4-1289:5
+    Source: 'crates/core/src/codec.rs', lines 1276:4-1359:5
     Visibility: public -/
 @[rust_loop_body]
 def codec.hash_compact_value_and_materialize_loop0.body
@@ -27147,7 +27147,7 @@ def codec.hash_compact_value_and_materialize_loop0.body
   else ok (done (r, stack, w, witness_bits, h, false))
 
 /-- [simplicity_core::codec::hash_compact_value_and_materialize]: loop 0:
-    Source: 'crates/core/src/codec.rs', lines 1220:4-1289:5
+    Source: 'crates/core/src/codec.rs', lines 1276:4-1359:5
     Visibility: public -/
 @[rust_loop]
 def codec.hash_compact_value_and_materialize_loop0
@@ -27164,7 +27164,7 @@ def codec.hash_compact_value_and_materialize_loop0
     (r, stack, w, witness_bits, h, cur, sp, steps)
 
 /-- [simplicity_core::codec::hash_compact_value_and_materialize]:
-    Source: 'crates/core/src/codec.rs', lines 1185:0-1300:1
+    Source: 'crates/core/src/codec.rs', lines 1239:0-1372:1
     Visibility: public -/
 def codec.hash_compact_value_and_materialize
   (r : codec.BitReader) (compact : Slice Std.U8) (tys : Slice types.TyEntry)
@@ -27241,15 +27241,41 @@ def codec.hash_compact_value_and_materialize
             ok (core.result.Result.Err codec.CodecError.Workspace, r, stack, w,
               witness_bits)
 
+/-- [simplicity_core::infer::PREDEFINED]
+    Source: 'crates/core/src/infer.rs', lines 24:0-24:32
+    Visibility: public -/
+@[global_simps, irreducible] def infer.PREDEFINED : Std.U32 := 141#u32
+
+/-- [simplicity_core::infer::FREE]
+    Source: 'crates/core/src/infer.rs', lines 26:0-26:20 -/
+@[global_simps, irreducible] def infer.FREE : Std.U32 := 3#u32
+
+/-- [simplicity_core::infer::WHITE]
+    Source: 'crates/core/src/infer.rs', lines 27:0-27:28 -/
+@[global_simps, irreducible] def infer.WHITE : Std.U32 := core.num.U32.MAX
+
+/-- [simplicity_core::infer::GRAY]
+    Source: 'crates/core/src/infer.rs', lines 28:0-28:31 -/
+@[global_simps, irreducible]
+def infer.GRAY : RustM Std.U32 := core.num.U32.MAX - 1#u32
+
+/-- [simplicity_core::infer::SHAPE_BASE]
+    Source: 'crates/core/src/infer.rs', lines 29:0-29:27 -/
+@[global_simps, irreducible] def infer.SHAPE_BASE : Std.U32 := 51#u32
+
+/-- [simplicity_core::infer::LEAF]
+    Source: 'crates/core/src/infer.rs', lines 32:0-32:26 -/
+@[global_simps, irreducible] def infer.LEAF : RustM Std.U32 := 1#u32 <<< 31#i32
+
 /-- [simplicity_core::infer::{impl core::clone::Clone for simplicity_core::infer::InferError}::clone]:
-    Source: 'crates/core/src/infer.rs', lines 25:9-25:14
+    Source: 'crates/core/src/infer.rs', lines 34:9-34:14
     Visibility: public -/
 def infer.InferError.Insts.CoreCloneClone.clone
   (self : infer.InferError) : RustM infer.InferError := do
   ok self
 
 /-- Trait implementation: [simplicity_core::infer::{impl core::clone::Clone for simplicity_core::infer::InferError}]
-    Source: 'crates/core/src/infer.rs', lines 25:9-25:14 -/
+    Source: 'crates/core/src/infer.rs', lines 34:9-34:14 -/
 @[reducible]
 impl_def infer.InferError.Insts.CoreCloneClone : core.clone.Clone
   infer.InferError := {
@@ -27259,44 +27285,22 @@ impl_def infer.InferError.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [simplicity_core::infer::{impl core::marker::Copy for simplicity_core::infer::InferError}]
-    Source: 'crates/core/src/infer.rs', lines 25:16-25:20 -/
+    Source: 'crates/core/src/infer.rs', lines 34:16-34:20 -/
 @[reducible]
 def infer.InferError.Insts.CoreMarkerCopy : core.marker.Copy infer.InferError
   := {
   cloneCloneInst := infer.InferError.Insts.CoreCloneClone
 }
 
-/-- [simplicity_core::infer::FREE]
-    Source: 'crates/core/src/infer.rs', lines 39:0-39:20 -/
-@[global_simps, irreducible] def infer.FREE : Std.U32 := 3#u32
-
-/-- [simplicity_core::infer::WHITE]
-    Source: 'crates/core/src/infer.rs', lines 40:0-40:28 -/
-@[global_simps, irreducible] def infer.WHITE : Std.U32 := core.num.U32.MAX
-
-/-- [simplicity_core::infer::GRAY]
-    Source: 'crates/core/src/infer.rs', lines 41:0-41:31 -/
-@[global_simps, irreducible]
-def infer.GRAY : RustM Std.U32 := core.num.U32.MAX - 1#u32
-
-/-- [simplicity_core::infer::SHAPE_BASE]
-    Source: 'crates/core/src/infer.rs', lines 42:0-42:27 -/
-@[global_simps, irreducible] def infer.SHAPE_BASE : Std.U32 := 51#u32
-
-/-- [simplicity_core::infer::PREDEFINED]
-    Source: 'crates/core/src/infer.rs', lines 44:0-44:32
-    Visibility: public -/
-@[global_simps, irreducible] def infer.PREDEFINED : Std.U32 := 141#u32
-
 /-- [simplicity_core::infer::{impl core::clone::Clone for simplicity_core::infer::Var}::clone]:
-    Source: 'crates/core/src/infer.rs', lines 48:9-48:14
+    Source: 'crates/core/src/infer.rs', lines 50:9-50:14
     Visibility: public -/
 def infer.Var.Insts.CoreCloneClone.clone
   (self : infer.Var) : RustM infer.Var := do
   ok self
 
 /-- Trait implementation: [simplicity_core::infer::{impl core::clone::Clone for simplicity_core::infer::Var}]
-    Source: 'crates/core/src/infer.rs', lines 48:9-48:14 -/
+    Source: 'crates/core/src/infer.rs', lines 50:9-50:14 -/
 @[reducible]
 impl_def infer.Var.Insts.CoreCloneClone : core.clone.Clone infer.Var := {
   clone := infer.Var.Insts.CoreCloneClone.clone
@@ -27305,14 +27309,61 @@ impl_def infer.Var.Insts.CoreCloneClone : core.clone.Clone infer.Var := {
 }
 
 /-- Trait implementation: [simplicity_core::infer::{impl core::marker::Copy for simplicity_core::infer::Var}]
-    Source: 'crates/core/src/infer.rs', lines 48:16-48:20 -/
+    Source: 'crates/core/src/infer.rs', lines 50:16-50:20 -/
 @[reducible]
 def infer.Var.Insts.CoreMarkerCopy : core.marker.Copy infer.Var := {
   cloneCloneInst := infer.Var.Insts.CoreCloneClone
 }
 
+/-- [simplicity_core::infer::{impl core::clone::Clone for simplicity_core::infer::Branch}::clone]:
+    Source: 'crates/core/src/infer.rs', lines 60:9-60:14
+    Visibility: public -/
+def infer.Branch.Insts.CoreCloneClone.clone
+  (self : infer.Branch) : RustM infer.Branch := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::infer::{impl core::clone::Clone for simplicity_core::infer::Branch}]
+    Source: 'crates/core/src/infer.rs', lines 60:9-60:14 -/
+@[reducible]
+impl_def infer.Branch.Insts.CoreCloneClone : core.clone.Clone infer.Branch := {
+  clone := infer.Branch.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    infer.Branch.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::infer::{impl core::marker::Copy for simplicity_core::infer::Branch}]
+    Source: 'crates/core/src/infer.rs', lines 60:16-60:20 -/
+@[reducible]
+def infer.Branch.Insts.CoreMarkerCopy : core.marker.Copy infer.Branch := {
+  cloneCloneInst := infer.Branch.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::infer::{impl core::clone::Clone for simplicity_core::infer::Lengths}::clone]:
+    Source: 'crates/core/src/infer.rs', lines 67:9-67:14
+    Visibility: public -/
+def infer.Lengths.Insts.CoreCloneClone.clone
+  (self : infer.Lengths) : RustM infer.Lengths := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::infer::{impl core::clone::Clone for simplicity_core::infer::Lengths}]
+    Source: 'crates/core/src/infer.rs', lines 67:9-67:14 -/
+@[reducible]
+impl_def infer.Lengths.Insts.CoreCloneClone : core.clone.Clone infer.Lengths
+  := {
+  clone := infer.Lengths.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    infer.Lengths.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::infer::{impl core::marker::Copy for simplicity_core::infer::Lengths}]
+    Source: 'crates/core/src/infer.rs', lines 67:16-67:20 -/
+@[reducible]
+def infer.Lengths.Insts.CoreMarkerCopy : core.marker.Copy infer.Lengths := {
+  cloneCloneInst := infer.Lengths.Insts.CoreCloneClone
+}
+
 /-- [simplicity_core::infer::EMPTY_VAR]
-    Source: 'crates/core/src/infer.rs', lines 58:0-65:2
+    Source: 'crates/core/src/infer.rs', lines 76:0-83:2
     Visibility: public -/
 @[global_simps, irreducible]
 def infer.EMPTY_VAR : infer.Var :=
@@ -27325,8 +27376,15 @@ def infer.EMPTY_VAR : infer.Var :=
     mark := infer.WHITE
   }
 
+/-- [simplicity_core::infer::EMPTY_BRANCH]
+    Source: 'crates/core/src/infer.rs', lines 85:0-89:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def infer.EMPTY_BRANCH : infer.Branch :=
+  { bit := 0#u32, zero := 0#u32, one := 0#u32 }
+
 /-- [simplicity_core::infer::get]:
-    Source: 'crates/core/src/infer.rs', lines 67:0-73:1 -/
+    Source: 'crates/core/src/infer.rs', lines 91:0-97:1 -/
 def infer.get (vars : Slice infer.Var) (i : Std.U32) : RustM infer.Var := do
   let i1 ← lift (UScalar.cast .Usize i)
   let i2 ← core.slice.Slice.len vars
@@ -27336,7 +27394,7 @@ def infer.get (vars : Slice infer.Var) (i : Std.U32) : RustM infer.Var := do
   else ok infer.EMPTY_VAR
 
 /-- [simplicity_core::infer::set]:
-    Source: 'crates/core/src/infer.rs', lines 75:0-79:1 -/
+    Source: 'crates/core/src/infer.rs', lines 99:0-103:1 -/
 def infer.set
   (vars : Slice infer.Var) (i : Std.U32) (v : infer.Var) :
   RustM (Slice infer.Var)
@@ -27349,7 +27407,7 @@ def infer.set
   else ok vars
 
 /-- [simplicity_core::infer::init]:
-    Source: 'crates/core/src/infer.rs', lines 81:0-94:1 -/
+    Source: 'crates/core/src/infer.rs', lines 105:0-118:1 -/
 def infer.init
   (vars : Slice infer.Var) (i : Std.U32) (kind : Std.U32) (a : Std.U32)
   (b : Std.U32) :
@@ -27359,7 +27417,7 @@ def infer.init
     { parent := i, rank := 0#u32, kind, a, b, mark := infer.WHITE }
 
 /-- [simplicity_core::infer::find]: loop body 0:
-    Source: 'crates/core/src/infer.rs', lines 168:4-177:5 -/
+    Source: 'crates/core/src/infer.rs', lines 194:4-203:5 -/
 @[rust_loop_body]
 def infer.find_loop.body
   (vars : Slice infer.Var) (x : Std.U32) (levels : Std.U32) :
@@ -27379,7 +27437,7 @@ def infer.find_loop.body
   else ok (done (x, vars))
 
 /-- [simplicity_core::infer::find]: loop 0:
-    Source: 'crates/core/src/infer.rs', lines 168:4-177:5 -/
+    Source: 'crates/core/src/infer.rs', lines 194:4-203:5 -/
 @[rust_loop]
 def infer.find_loop
   (vars : Slice infer.Var) (x : Std.U32) (levels : Std.U32) :
@@ -27390,7 +27448,7 @@ def infer.find_loop
     (vars, x, levels)
 
 /-- [simplicity_core::infer::find]:
-    Source: 'crates/core/src/infer.rs', lines 166:0-179:1 -/
+    Source: 'crates/core/src/infer.rs', lines 192:0-206:1 -/
 @[reducible]
 def infer.find
   (vars : Slice infer.Var) (x : Std.U32) :
@@ -27399,7 +27457,7 @@ def infer.find
   infer.find_loop vars x 32#u32
 
 /-- [simplicity_core::infer::alias]:
-    Source: 'crates/core/src/infer.rs', lines 96:0-106:1 -/
+    Source: 'crates/core/src/infer.rs', lines 120:0-130:1 -/
 def infer.alias
   (vars : Slice infer.Var) (i : Std.U32) (p : Std.U32) :
   RustM (Slice infer.Var)
@@ -27408,7 +27466,7 @@ def infer.alias
   infer.set vars1 i { infer.EMPTY_VAR with parent }
 
 /-- [simplicity_core::infer::seed_shape]:
-    Source: 'crates/core/src/infer.rs', lines 108:0-129:1 -/
+    Source: 'crates/core/src/infer.rs', lines 132:0-153:1 -/
 def infer.seed_shape
   (vars : Slice infer.Var) (i : Std.U32) (shape : jets.catalog.TyShape) :
   RustM (Slice infer.Var)
@@ -27493,7 +27551,7 @@ def jets.catalog.SHAPES : Array jets.catalog.TyShape 90#usize :=
     ]
 
 /-- [simplicity_core::infer::seed]: loop body 0:
-    Source: 'crates/core/src/infer.rs', lines 138:4-143:5 -/
+    Source: 'crates/core/src/infer.rs', lines 162:4-167:5 -/
 @[rust_loop_body]
 def infer.seed_loop0.body
   (vars : Slice infer.Var) (left : Std.U32) :
@@ -27509,7 +27567,7 @@ def infer.seed_loop0.body
   else ok (done vars)
 
 /-- [simplicity_core::infer::seed]: loop 0:
-    Source: 'crates/core/src/infer.rs', lines 138:4-143:5 -/
+    Source: 'crates/core/src/infer.rs', lines 162:4-167:5 -/
 @[rust_loop]
 def infer.seed_loop0
   (vars : Slice infer.Var) (left : Std.U32) : RustM (Slice infer.Var) := do
@@ -27518,7 +27576,7 @@ def infer.seed_loop0
     (vars, left)
 
 /-- [simplicity_core::infer::seed]: loop body 1:
-    Source: 'crates/core/src/infer.rs', lines 146:4-153:5 -/
+    Source: 'crates/core/src/infer.rs', lines 171:4-178:5 -/
 @[rust_loop_body]
 def infer.seed_loop1.body
   (vars : Slice infer.Var) (n : Std.U32) :
@@ -27540,7 +27598,7 @@ def infer.seed_loop1.body
   else ok (done vars)
 
 /-- [simplicity_core::infer::seed]: loop 1:
-    Source: 'crates/core/src/infer.rs', lines 146:4-153:5 -/
+    Source: 'crates/core/src/infer.rs', lines 171:4-178:5 -/
 @[rust_loop]
 def infer.seed_loop1
   (vars : Slice infer.Var) (n : Std.U32) : RustM (Slice infer.Var) := do
@@ -27549,7 +27607,7 @@ def infer.seed_loop1
     (vars, n)
 
 /-- [simplicity_core::infer::seed]: loop body 2:
-    Source: 'crates/core/src/infer.rs', lines 156:10-158:43 -/
+    Source: 'crates/core/src/infer.rs', lines 182:10-184:43 -/
 @[rust_loop_body]
 def infer.seed_loop2.body
   (vars : Slice infer.Var) (rem : Std.U32) :
@@ -27572,7 +27630,7 @@ def infer.seed_loop2.body
   else ok (done vars)
 
 /-- [simplicity_core::infer::seed]: loop 2:
-    Source: 'crates/core/src/infer.rs', lines 156:10-158:43 -/
+    Source: 'crates/core/src/infer.rs', lines 182:10-184:43 -/
 @[rust_loop]
 def infer.seed_loop2
   (vars : Slice infer.Var) (rem : Std.U32) : RustM (Slice infer.Var) := do
@@ -27581,7 +27639,7 @@ def infer.seed_loop2
     (vars, rem)
 
 /-- [simplicity_core::infer::seed]:
-    Source: 'crates/core/src/infer.rs', lines 134:0-163:1 -/
+    Source: 'crates/core/src/infer.rs', lines 158:0-189:1 -/
 def infer.seed (vars : Slice infer.Var) : RustM (Slice infer.Var) := do
   let vars1 ← infer.init vars 0#u32 types.TY_UNIT 0#u32 0#u32
   let vars2 ← infer.init vars1 1#u32 types.TY_SUM 0#u32 0#u32
@@ -27595,7 +27653,7 @@ def infer.seed (vars : Slice infer.Var) : RustM (Slice infer.Var) := do
   infer.seed_loop2 vars6 rem
 
 /-- [simplicity_core::infer::link]:
-    Source: 'crates/core/src/infer.rs', lines 181:0-194:1 -/
+    Source: 'crates/core/src/infer.rs', lines 208:0-223:1 -/
 def infer.link
   (vars : Slice infer.Var) (winner : infer.Var) (loser : infer.Var) :
   RustM (Slice infer.Var)
@@ -27614,7 +27672,7 @@ def infer.link
     { winner with rank := i, kind := i1, a := i2, b := i3 }
 
 /-- [simplicity_core::infer::merge]:
-    Source: 'crates/core/src/infer.rs', lines 198:0-234:1 -/
+    Source: 'crates/core/src/infer.rs', lines 227:0-266:1 -/
 def infer.merge
   (vars : Slice infer.Var) (x : Std.U32) (y : Std.U32) (kind : Std.U32)
   (b : Std.U32) :
@@ -27702,7 +27760,7 @@ def infer.merge
       ok (core.result.Result.Ok core.option.Option.None, vars2)
 
 /-- [simplicity_core::infer::equation]: loop body 0:
-    Source: 'crates/core/src/infer.rs', lines 249:4-283:5 -/
+    Source: 'crates/core/src/infer.rs', lines 282:4-316:5 -/
 @[rust_loop_body]
 def infer.equation_loop.body
   (b : Std.U32) (vars : Slice infer.Var) (work : Slice Std.U32) (x : Std.U32)
@@ -27770,7 +27828,7 @@ def infer.equation_loop.body
     ok (done (core.result.Result.Err infer.InferError.Workspace, vars, work))
 
 /-- [simplicity_core::infer::equation]: loop 0:
-    Source: 'crates/core/src/infer.rs', lines 249:4-283:5 -/
+    Source: 'crates/core/src/infer.rs', lines 282:4-316:5 -/
 @[rust_loop]
 def infer.equation_loop
   (vars : Slice infer.Var) (work : Slice Std.U32) (x : Std.U32) (y : Std.U32)
@@ -27784,7 +27842,7 @@ def infer.equation_loop
     (vars, work, x, y, kind, steps, sp)
 
 /-- [simplicity_core::infer::equation]:
-    Source: 'crates/core/src/infer.rs', lines 236:0-285:1 -/
+    Source: 'crates/core/src/infer.rs', lines 268:0-319:1 -/
 def infer.equation
   (vars : Slice infer.Var) (work : Slice Std.U32) (x : Std.U32) (y : Std.U32)
   (kind : Std.U32) (b : Std.U32) :
@@ -27798,19 +27856,19 @@ def infer.equation
   infer.equation_loop vars work x y kind b steps 0#u32
 
 /-- [simplicity_core::infer::src]:
-    Source: 'crates/core/src/infer.rs', lines 288:0-290:1 -/
+    Source: 'crates/core/src/infer.rs', lines 322:0-324:1 -/
 def infer.src (i : Std.U32) : RustM Std.U32 := do
   let i1 ← core.num.U32.wrapping_mul i 6#u32
   core.num.U32.wrapping_add infer.PREDEFINED i1
 
 /-- [simplicity_core::infer::tgt]:
-    Source: 'crates/core/src/infer.rs', lines 291:0-293:1 -/
+    Source: 'crates/core/src/infer.rs', lines 326:0-328:1 -/
 def infer.tgt (i : Std.U32) : RustM Std.U32 := do
   let i1 ← infer.src i
   core.num.U32.wrapping_add i1 1#u32
 
 /-- [simplicity_core::infer::bind_shape]:
-    Source: 'crates/core/src/infer.rs', lines 297:0-370:1 -/
+    Source: 'crates/core/src/infer.rs', lines 332:0-406:1 -/
 def infer.bind_shape
   (vars : Slice infer.Var) (dst : Std.U32) (a : Std.U32) (shape : Std.U16) :
   RustM (Slice infer.Var)
@@ -27927,7 +27985,7 @@ def infer.bind_shape
     infer.alias vars dst i1
 
 /-- [simplicity_core::infer::extension]:
-    Source: 'crates/core/src/infer.rs', lines 372:0-385:1 -/
+    Source: 'crates/core/src/infer.rs', lines 408:0-422:1 -/
 def infer.extension
   (profile : codec.Profile) (id : Std.U32) :
   RustM (core.result.Result jets.catalog.Extension infer.InferError)
@@ -27951,7 +28009,7 @@ def infer.extension
         codec.CodecError.Jet))
 
 /-- [simplicity_core::infer::constrain]:
-    Source: 'crates/core/src/infer.rs', lines 387:0-500:1 -/
+    Source: 'crates/core/src/infer.rs', lines 424:0-542:1 -/
 def infer.constrain
   (profile : codec.Profile) (vars : Slice infer.Var) (work : Slice Std.U32)
   (wire : Slice codec.WireNode) (i : Std.U32) (n : codec.WireNode) :
@@ -28159,42 +28217,8 @@ def infer.constrain
     ok (core.result.Result.Err (infer.InferError.Program
       codec.CodecError.Reserved), vars, work)
 
-/-- [simplicity_core::infer::LEAF]
-    Source: 'crates/core/src/infer.rs', lines 504:0-504:26 -/
-@[global_simps, irreducible] def infer.LEAF : RustM Std.U32 := 1#u32 <<< 31#i32
-
-/-- [simplicity_core::infer::{impl core::clone::Clone for simplicity_core::infer::Branch}::clone]:
-    Source: 'crates/core/src/infer.rs', lines 505:9-505:14
-    Visibility: public -/
-def infer.Branch.Insts.CoreCloneClone.clone
-  (self : infer.Branch) : RustM infer.Branch := do
-  ok self
-
-/-- Trait implementation: [simplicity_core::infer::{impl core::clone::Clone for simplicity_core::infer::Branch}]
-    Source: 'crates/core/src/infer.rs', lines 505:9-505:14 -/
-@[reducible]
-impl_def infer.Branch.Insts.CoreCloneClone : core.clone.Clone infer.Branch := {
-  clone := infer.Branch.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default
-    infer.Branch.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [simplicity_core::infer::{impl core::marker::Copy for simplicity_core::infer::Branch}]
-    Source: 'crates/core/src/infer.rs', lines 505:16-505:20 -/
-@[reducible]
-def infer.Branch.Insts.CoreMarkerCopy : core.marker.Copy infer.Branch := {
-  cloneCloneInst := infer.Branch.Insts.CoreCloneClone
-}
-
-/-- [simplicity_core::infer::EMPTY_BRANCH]
-    Source: 'crates/core/src/infer.rs', lines 511:0-515:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def infer.EMPTY_BRANCH : infer.Branch :=
-  { bit := 0#u32, zero := 0#u32, one := 0#u32 }
-
 /-- [simplicity_core::infer::key_bit]:
-    Source: 'crates/core/src/infer.rs', lines 517:0-525:1 -/
+    Source: 'crates/core/src/infer.rs', lines 544:0-552:1 -/
 def infer.key_bit
   (kind : Std.U32) (a : Std.U32) (b : Std.U32) (bit : Std.U32) :
   RustM Std.U32
@@ -28211,7 +28235,7 @@ def infer.key_bit
          ok (i1 &&& 1#u32)
 
 /-- [simplicity_core::infer::descend]: loop body 0:
-    Source: 'crates/core/src/infer.rs', lines 532:4-547:5 -/
+    Source: 'crates/core/src/infer.rs', lines 559:4-574:5 -/
 @[rust_loop_body]
 def infer.descend_loop.body
   (parent : Std.U32) (tree : Slice infer.Branch) (kind : Std.U32) (a : Std.U32)
@@ -28242,7 +28266,7 @@ def infer.descend_loop.body
   else ok (done (parent1, edge))
 
 /-- [simplicity_core::infer::descend]: loop 0:
-    Source: 'crates/core/src/infer.rs', lines 532:4-547:5 -/
+    Source: 'crates/core/src/infer.rs', lines 559:4-574:5 -/
 @[rust_loop]
 def infer.descend_loop
   (parent : Std.U32) (tree : Slice infer.Branch) (kind : Std.U32) (a : Std.U32)
@@ -28256,7 +28280,7 @@ def infer.descend_loop
     (edge, parent1, steps)
 
 /-- [simplicity_core::infer::descend]:
-    Source: 'crates/core/src/infer.rs', lines 528:0-549:1 -/
+    Source: 'crates/core/src/infer.rs', lines 555:0-577:1 -/
 def infer.descend
   (tree : Slice infer.Branch) (root : Std.U32) (kind : Std.U32) (a : Std.U32)
   (b : Std.U32) (stop : Std.U32) :
@@ -28266,7 +28290,7 @@ def infer.descend
   infer.descend_loop parent tree kind a b stop root parent 65#u32
 
 /-- [simplicity_core::types::store]:
-    Source: 'crates/core/src/types.rs', lines 94:0-109:1 -/
+    Source: 'crates/core/src/types.rs', lines 95:0-112:1 -/
 def types.store
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
   (len : Std.Usize) (entry : types.TyEntry) (tmr : Array Std.U8 32#usize) :
@@ -28297,7 +28321,7 @@ def types.store
         ok (core.result.Result.Ok i3, tys1, tmrs1, len1)
 
 /-- [simplicity_core::types::push_node]:
-    Source: 'crates/core/src/types.rs', lines 176:0-193:1 -/
+    Source: 'crates/core/src/types.rs', lines 181:0-200:1 -/
 def types.push_node
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
   (len : Std.Usize) (entry : types.TyEntry) :
@@ -28331,7 +28355,7 @@ def types.push_node
       types.store tys tmrs len entry tmr
 
 /-- [simplicity_core::types::get]:
-    Source: 'crates/core/src/types.rs', lines 72:0-84:1 -/
+    Source: 'crates/core/src/types.rs', lines 72:0-85:1 -/
 def types.get
   (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32)
   (err : types.TyError) :
@@ -28351,7 +28375,7 @@ def types.get
            ok (core.result.Result.Ok te)
 
 /-- [simplicity_core::types::child_widths]:
-    Source: 'crates/core/src/types.rs', lines 87:0-91:1 -/
+    Source: 'crates/core/src/types.rs', lines 88:0-92:1 -/
 def types.child_widths
   (tys : Slice types.TyEntry) (len : Std.Usize) (left : Std.U32)
   (right : Std.U32) :
@@ -28373,7 +28397,7 @@ def types.child_widths
 @[global_simps, irreducible] def types.MAX_CELLS : Std.U32 := 2147483647#u32
 
 /-- [simplicity_core::types::ty_prod_entry]:
-    Source: 'crates/core/src/types.rs', lines 145:0-164:1
+    Source: 'crates/core/src/types.rs', lines 149:0-169:1
     Visibility: public -/
 def types.ty_prod_entry
   (tys : Slice types.TyEntry) (len : Std.Usize) (left : Std.U32)
@@ -28397,7 +28421,7 @@ def types.ty_prod_entry
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::types::ty_push_prod]:
-    Source: 'crates/core/src/types.rs', lines 210:0-221:1
+    Source: 'crates/core/src/types.rs', lines 217:0-228:1
     Visibility: public -/
 def types.ty_push_prod
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -28418,7 +28442,7 @@ def types.max (a : Std.U32) (b : Std.U32) : RustM Std.U32 := do
   else ok b
 
 /-- [simplicity_core::types::ty_sum_entry]:
-    Source: 'crates/core/src/types.rs', lines 123:0-142:1
+    Source: 'crates/core/src/types.rs', lines 126:0-146:1
     Visibility: public -/
 def types.ty_sum_entry
   (tys : Slice types.TyEntry) (len : Std.Usize) (left : Std.U32)
@@ -28443,7 +28467,7 @@ def types.ty_sum_entry
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::types::ty_push_sum]:
-    Source: 'crates/core/src/types.rs', lines 196:0-207:1
+    Source: 'crates/core/src/types.rs', lines 203:0-214:1
     Visibility: public -/
 def types.ty_push_sum
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -28457,7 +28481,7 @@ def types.ty_push_sum
   | core.result.Result.Err e => ok (core.result.Result.Err e, tys, tmrs, len)
 
 /-- [simplicity_core::infer::add_row]:
-    Source: 'crates/core/src/infer.rs', lines 583:0-627:1 -/
+    Source: 'crates/core/src/infer.rs', lines 612:0-659:1 -/
 def infer.add_row
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
   (len : Std.Usize) (tree : Slice infer.Branch) (root : Std.U32)
@@ -28536,7 +28560,7 @@ def infer.add_row
       tree, root)
 
 /-- [simplicity_core::infer::intern]:
-    Source: 'crates/core/src/infer.rs', lines 551:0-580:1 -/
+    Source: 'crates/core/src/infer.rs', lines 579:0-609:1 -/
 def infer.intern
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
   (len : Std.Usize) (tree : Slice infer.Branch) (root : Std.U32)
@@ -28584,7 +28608,7 @@ def infer.intern
   else infer.add_row tys tmrs len tree root kind a b 0#u32
 
 /-- [simplicity_core::infer::visit]:
-    Source: 'crates/core/src/infer.rs', lines 630:0-665:1 -/
+    Source: 'crates/core/src/infer.rs', lines 662:0-701:1 -/
 def infer.visit
   (vars : Slice infer.Var) (tys : Slice types.TyEntry)
   (tmrs : Slice (Array Std.U8 32#usize)) (len : Std.Usize)
@@ -28643,7 +28667,7 @@ def infer.visit
                   ok (r1, vars3, tys1, tmrs1, len1, tree1, root1)
 
 /-- [simplicity_core::infer::freeze]: loop body 0:
-    Source: 'crates/core/src/infer.rs', lines 686:4-717:5 -/
+    Source: 'crates/core/src/infer.rs', lines 724:4-755:5 -/
 @[rust_loop_body]
 def infer.freeze_loop.body
   (start : Std.U32) (vars : Slice infer.Var) (work : Slice Std.U32)
@@ -28704,7 +28728,7 @@ def infer.freeze_loop.body
       tys, tmrs, len, tree, root))
 
 /-- [simplicity_core::infer::freeze]: loop 0:
-    Source: 'crates/core/src/infer.rs', lines 686:4-717:5 -/
+    Source: 'crates/core/src/infer.rs', lines 724:4-755:5 -/
 @[rust_loop]
 def infer.freeze_loop
   (vars : Slice infer.Var) (work : Slice Std.U32) (tys : Slice types.TyEntry)
@@ -28722,7 +28746,7 @@ def infer.freeze_loop
     (vars, work, tys, tmrs, len, tree, root, sp, steps)
 
 /-- [simplicity_core::infer::freeze]:
-    Source: 'crates/core/src/infer.rs', lines 669:0-719:1 -/
+    Source: 'crates/core/src/infer.rs', lines 705:0-758:1 -/
 def infer.freeze
   (vars : Slice infer.Var) (work : Slice Std.U32) (tys : Slice types.TyEntry)
   (tmrs : Slice (Array Std.U8 32#usize)) (len : Std.Usize)
@@ -28746,14 +28770,14 @@ def infer.freeze
     infer.freeze_loop vars1 s tys tmrs len tree root start 1#u32 steps
 
 /-- [simplicity_core::types::ty_unit_entry]:
-    Source: 'crates/core/src/types.rs', lines 113:0-120:1
+    Source: 'crates/core/src/types.rs', lines 116:0-123:1
     Visibility: public -/
 def types.ty_unit_entry : RustM types.TyEntry := do
   ok
     { tag := types.TY_UNIT, left := 0#u32, right := 0#u32, bit_width := 0#u32 }
 
 /-- [simplicity_core::types::ty_push_unit]:
-    Source: 'crates/core/src/types.rs', lines 167:0-173:1
+    Source: 'crates/core/src/types.rs', lines 172:0-178:1
     Visibility: public -/
 def types.ty_push_unit
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -28766,7 +28790,7 @@ def types.ty_push_unit
   types.store tys tmrs len te a
 
 /-- [simplicity_core::infer::infer_types_for]: loop body 0:
-    Source: 'crates/core/src/infer.rs', lines 770:4-786:5
+    Source: 'crates/core/src/infer.rs', lines 810:4-826:5
     Visibility: public -/
 @[rust_loop_body]
 def infer.infer_types_for_loop0.body
@@ -28802,7 +28826,7 @@ def infer.infer_types_for_loop0.body
   else ok (done (vars, work, core.result.Result.Ok ()))
 
 /-- [simplicity_core::infer::infer_types_for]: loop 0:
-    Source: 'crates/core/src/infer.rs', lines 770:4-786:5
+    Source: 'crates/core/src/infer.rs', lines 810:4-826:5
     Visibility: public -/
 @[rust_loop]
 def infer.infer_types_for_loop0
@@ -28817,7 +28841,7 @@ def infer.infer_types_for_loop0
     (vars, work, left)
 
 /-- [simplicity_core::infer::infer_types_for]: loop body 1:
-    Source: 'crates/core/src/infer.rs', lines 793:4-801:5
+    Source: 'crates/core/src/infer.rs', lines 834:4-842:5
     Visibility: public -/
 @[rust_loop_body]
 def infer.infer_types_for_loop1.body
@@ -28849,7 +28873,7 @@ def infer.infer_types_for_loop1.body
   else ok (done (vars, work, tree, tys, tmrs, core.result.Result.Ok (), len))
 
 /-- [simplicity_core::infer::infer_types_for]: loop 1:
-    Source: 'crates/core/src/infer.rs', lines 793:4-801:5
+    Source: 'crates/core/src/infer.rs', lines 834:4-842:5
     Visibility: public -/
 @[rust_loop]
 def infer.infer_types_for_loop1
@@ -28867,7 +28891,7 @@ def infer.infer_types_for_loop1
     (vars, work, tree, tys, tmrs, len, root, rest)
 
 /-- [simplicity_core::infer::infer_types_for]:
-    Source: 'crates/core/src/infer.rs', lines 750:0-804:1
+    Source: 'crates/core/src/infer.rs', lines 789:0-846:1
     Visibility: public -/
 def infer.infer_types_for
   (profile : codec.Profile) (wire : Slice codec.WireNode) (count : Std.U32)
@@ -28936,7 +28960,7 @@ def infer.infer_types_for
               work1, tree, tys, tmrs)
 
 /-- [simplicity_core::infer::infer_types]:
-    Source: 'crates/core/src/infer.rs', lines 728:0-747:1
+    Source: 'crates/core/src/infer.rs', lines 767:0-786:1
     Visibility: public -/
 def infer.infer_types
   (wire : Slice codec.WireNode) (count : Std.U32) (vars : Slice infer.Var)
@@ -28950,7 +28974,7 @@ def infer.infer_types
     tys tmrs
 
 /-- [simplicity_core::infer::arrow]:
-    Source: 'crates/core/src/infer.rs', lines 807:0-818:1
+    Source: 'crates/core/src/infer.rs', lines 849:0-861:1
     Visibility: public -/
 def infer.arrow
   (vars : Slice infer.Var) (i : Std.U32) :
@@ -28977,7 +29001,7 @@ def infer.arrow
         else ok (core.result.Result.Ok (v.mark, v1.mark))
 
 /-- [simplicity_core::infer::live]:
-    Source: 'crates/core/src/infer.rs', lines 820:0-826:1 -/
+    Source: 'crates/core/src/infer.rs', lines 863:0-869:1 -/
 def infer.live (map : Slice Std.U32) (i : Std.U32) : RustM Std.U32 := do
   let i1 ← lift (UScalar.cast .Usize i)
   let i2 ← core.slice.Slice.len map
@@ -28987,7 +29011,7 @@ def infer.live (map : Slice Std.U32) (i : Std.U32) : RustM Std.U32 := do
   else ok core.num.U32.MAX
 
 /-- [simplicity_core::node::store_node]:
-    Source: 'crates/core/src/node.rs', lines 306:0-321:1 -/
+    Source: 'crates/core/src/node.rs', lines 310:0-327:1 -/
 def node.store_node
   (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
   (node_len : Std.Usize) (node1 : node.Node) (r : node.NodeRoots) :
@@ -29019,7 +29043,7 @@ def node.store_node
         ok (core.result.Result.Ok i3, nodes1, roots1, node_len1)
 
 /-- [simplicity_core::node::mk_roots]:
-    Source: 'crates/core/src/node.rs', lines 296:0-303:1 -/
+    Source: 'crates/core/src/node.rs', lines 300:0-307:1 -/
 def node.mk_roots
   (cmr : Array Std.U8 32#usize) (imr : Array Std.U8 32#usize)
   (amr : Array Std.U8 32#usize) (a : Array Std.U8 32#usize)
@@ -29030,7 +29054,7 @@ def node.mk_roots
   ok { cmr, imr, ihr := a1, amr }
 
 /-- [simplicity_core::node::mk_node]:
-    Source: 'crates/core/src/node.rs', lines 282:0-293:1 -/
+    Source: 'crates/core/src/node.rs', lines 286:0-297:1 -/
 def node.mk_node
   (op : Std.U32) (left : Std.U32) (right : Std.U32) (src_ty : Std.U32)
   (tgt_ty : Std.U32) (aux0 : Std.U32) :
@@ -29039,7 +29063,7 @@ def node.mk_node
   ok { op, left, right, src_ty, tgt_ty, aux0, aux1 := 0#u32, aux2 := 0#u32 }
 
 /-- [simplicity_core::node::ty_entry]:
-    Source: 'crates/core/src/node.rs', lines 139:0-151:1 -/
+    Source: 'crates/core/src/node.rs', lines 142:0-155:1 -/
 def node.ty_entry
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
   RustM (core.result.Result types.TyEntry node.NodeError)
@@ -29058,7 +29082,7 @@ def node.ty_entry
            ok (core.result.Result.Ok te)
 
 /-- [simplicity_core::node::ty_is_unit]:
-    Source: 'crates/core/src/node.rs', lines 233:0-238:1 -/
+    Source: 'crates/core/src/node.rs', lines 235:0-240:1 -/
 def node.ty_is_unit
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
   RustM Bool
@@ -29069,7 +29093,7 @@ def node.ty_is_unit
   | core.result.Result.Err _ => ok false
 
 /-- [simplicity_core::node::ty_split]:
-    Source: 'crates/core/src/node.rs', lines 196:0-208:1 -/
+    Source: 'crates/core/src/node.rs', lines 198:0-210:1 -/
 def node.ty_split
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32)
   (tag : Std.U32) (err : node.NodeError) :
@@ -29084,7 +29108,7 @@ def node.ty_split
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::node::ty_is_word]: loop body 0:
-    Source: 'crates/core/src/node.rs', lines 245:4-259:1 -/
+    Source: 'crates/core/src/node.rs', lines 247:4-262:1 -/
 @[rust_loop_body]
 def node.ty_is_word_loop.body
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (n : Std.U32)
@@ -29118,7 +29142,7 @@ def node.ty_is_word_loop.body
     | core.result.Result.Err _ => ok (done false)
 
 /-- [simplicity_core::node::ty_is_word]: loop 0:
-    Source: 'crates/core/src/node.rs', lines 245:4-259:1 -/
+    Source: 'crates/core/src/node.rs', lines 247:4-262:1 -/
 @[rust_loop]
 def node.ty_is_word_loop
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (n : Std.U32)
@@ -29130,7 +29154,7 @@ def node.ty_is_word_loop
     (cur, i)
 
 /-- [simplicity_core::node::ty_is_word]:
-    Source: 'crates/core/src/node.rs', lines 242:0-259:1 -/
+    Source: 'crates/core/src/node.rs', lines 244:0-262:1 -/
 @[reducible]
 def node.ty_is_word
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32)
@@ -29140,7 +29164,7 @@ def node.ty_is_word
   node.ty_is_word_loop tys ty_len n idx 0#u32
 
 /-- [simplicity_core::node::ty_tmrs]:
-    Source: 'crates/core/src/node.rs', lines 154:0-172:1 -/
+    Source: 'crates/core/src/node.rs', lines 158:0-177:1 -/
 def node.ty_tmrs
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
   (ty_len : Std.Usize) (x : Std.U32) (y : Std.U32) :
@@ -29174,7 +29198,7 @@ def node.ty_tmrs
               ok (core.result.Result.Ok (a, a1))
 
 /-- [simplicity_core::node::node_push_word]:
-    Source: 'crates/core/src/node.rs', lines 679:0-699:1
+    Source: 'crates/core/src/node.rs', lines 713:0-735:1
     Visibility: public -/
 def node.node_push_word
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -29253,7 +29277,7 @@ def merkle.cmr_fail
   sha256.state_to_bytes a
 
 /-- [simplicity_core::node::node_push_fail]:
-    Source: 'crates/core/src/node.rs', lines 657:0-674:1
+    Source: 'crates/core/src/node.rs', lines 689:0-708:1
     Visibility: public -/
 def node.node_push_fail
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -29334,7 +29358,7 @@ def merkle.cmr_witness : RustM (Array Std.U8 32#usize) := do
   sha256.state_to_bytes merkle.CMR_WITNESS_IV
 
 /-- [simplicity_core::node::node_push_witness]:
-    Source: 'crates/core/src/node.rs', lines 630:0-654:1
+    Source: 'crates/core/src/node.rs', lines 660:0-686:1
     Visibility: public -/
 def node.node_push_witness
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -29360,7 +29384,7 @@ def node.node_push_witness
     ok (core.result.Result.Err e, nodes, roots, node_len)
 
 /-- [simplicity_core::node::child]:
-    Source: 'crates/core/src/node.rs', lines 262:0-279:1 -/
+    Source: 'crates/core/src/node.rs', lines 265:0-283:1 -/
 def node.child
   (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
   (node_len : Std.Usize) (idx : Std.U32) :
@@ -29389,7 +29413,7 @@ def node.child
             ok (core.result.Result.Ok (n, nr))
 
 /-- [simplicity_core::node::ty_expect_prod]:
-    Source: 'crates/core/src/node.rs', lines 211:0-223:1 -/
+    Source: 'crates/core/src/node.rs', lines 213:0-225:1 -/
 def node.ty_expect_prod
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32)
   (left : Std.U32) (right : Std.U32) :
@@ -29409,7 +29433,7 @@ def node.ty_expect_prod
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::node::tmrs_abcd]:
-    Source: 'crates/core/src/node.rs', lines 179:0-193:1 -/
+    Source: 'crates/core/src/node.rs', lines 181:0-195:1 -/
 def node.tmrs_abcd
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
   (ty_len : Std.Usize) (a : Std.U32) (b : Std.U32) (c : Std.U32) (d : Std.U32)
@@ -29498,7 +29522,7 @@ def merkle.cmr_disconnect
   sha256.state_to_bytes a
 
 /-- [simplicity_core::node::node_push_disconnect]:
-    Source: 'crates/core/src/node.rs', lines 596:0-625:1
+    Source: 'crates/core/src/node.rs', lines 624:0-655:1
     Visibility: public -/
 def node.node_push_disconnect
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -29591,7 +29615,7 @@ def merkle.amr_pair
   sha256.state_to_bytes a2
 
 /-- [simplicity_core::node::node_push_pair]:
-    Source: 'crates/core/src/node.rs', lines 567:0-591:1
+    Source: 'crates/core/src/node.rs', lines 593:0-619:1
     Visibility: public -/
 def node.node_push_pair
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -29656,7 +29680,7 @@ def node.node_push_pair
     ok (core.result.Result.Err e, nodes, roots, node_len)
 
 /-- [simplicity_core::node::ty_case_split]:
-    Source: 'crates/core/src/node.rs', lines 226:0-230:1 -/
+    Source: 'crates/core/src/node.rs', lines 228:0-232:1 -/
 def node.ty_case_split
   (tys : Slice types.TyEntry) (ty_len : Std.Usize) (idx : Std.U32) :
   RustM (core.result.Result (Std.U32 × Std.U32 × Std.U32) node.NodeError)
@@ -29720,7 +29744,7 @@ def merkle.cmr_case
   sha256.state_to_bytes a
 
 /-- [simplicity_core::node::node_push_assertr]:
-    Source: 'crates/core/src/node.rs', lines 543:0-564:1
+    Source: 'crates/core/src/node.rs', lines 567:0-590:1
     Visibility: public -/
 def node.node_push_assertr
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -29786,7 +29810,7 @@ def merkle.amr_assertl
   sha256.state_to_bytes a2
 
 /-- [simplicity_core::node::node_push_assertl]:
-    Source: 'crates/core/src/node.rs', lines 518:0-539:1
+    Source: 'crates/core/src/node.rs', lines 540:0-563:1
     Visibility: public -/
 def node.node_push_assertl
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -29852,7 +29876,7 @@ def merkle.amr_case
   sha256.state_to_bytes a2
 
 /-- [simplicity_core::node::node_push_case]:
-    Source: 'crates/core/src/node.rs', lines 488:0-514:1
+    Source: 'crates/core/src/node.rs', lines 508:0-536:1
     Visibility: public -/
 def node.node_push_case
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -29954,7 +29978,7 @@ def merkle.cmr_comp
   sha256.state_to_bytes a
 
 /-- [simplicity_core::node::node_push_comp]:
-    Source: 'crates/core/src/node.rs', lines 462:0-484:1
+    Source: 'crates/core/src/node.rs', lines 480:0-504:1
     Visibility: public -/
 def node.node_push_comp
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -30041,7 +30065,7 @@ def merkle.cmr_drop
   sha256.state_to_bytes a
 
 /-- [simplicity_core::node::node_push_drop]:
-    Source: 'crates/core/src/node.rs', lines 437:0-459:1
+    Source: 'crates/core/src/node.rs', lines 453:0-477:1
     Visibility: public -/
 def node.node_push_drop
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -30129,7 +30153,7 @@ def merkle.cmr_take
   sha256.state_to_bytes a
 
 /-- [simplicity_core::node::node_push_take]:
-    Source: 'crates/core/src/node.rs', lines 412:0-434:1
+    Source: 'crates/core/src/node.rs', lines 426:0-450:1
     Visibility: public -/
 def node.node_push_take
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -30199,7 +30223,7 @@ def merkle.amr_injr
   sha256.state_to_bytes a2
 
 /-- [simplicity_core::node::node_push_injr]:
-    Source: 'crates/core/src/node.rs', lines 387:0-409:1
+    Source: 'crates/core/src/node.rs', lines 399:0-423:1
     Visibility: public -/
 def node.node_push_injr
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -30269,7 +30293,7 @@ def merkle.amr_injl
   sha256.state_to_bytes a2
 
 /-- [simplicity_core::node::node_push_injl]:
-    Source: 'crates/core/src/node.rs', lines 362:0-384:1
+    Source: 'crates/core/src/node.rs', lines 372:0-396:1
     Visibility: public -/
 def node.node_push_injl
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -30335,7 +30359,7 @@ def merkle.amr_unit
   sha256.state_to_bytes a1
 
 /-- [simplicity_core::node::node_push_unit]:
-    Source: 'crates/core/src/node.rs', lines 341:0-359:1
+    Source: 'crates/core/src/node.rs', lines 349:0-369:1
     Visibility: public -/
 def node.node_push_unit
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -30397,7 +30421,7 @@ def merkle.cmr_iden : RustM (Array Std.U8 32#usize) := do
   sha256.state_to_bytes merkle.CMR_IDEN_IV
 
 /-- [simplicity_core::node::node_push_iden]:
-    Source: 'crates/core/src/node.rs', lines 324:0-338:1
+    Source: 'crates/core/src/node.rs', lines 330:0-346:1
     Visibility: public -/
 def node.node_push_iden
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -30419,7 +30443,7 @@ def node.node_push_iden
     ok (core.result.Result.Err e, nodes, roots, node_len)
 
 /-- [simplicity_core::node::node_push_jet]:
-    Source: 'crates/core/src/node.rs', lines 706:0-722:1
+    Source: 'crates/core/src/node.rs', lines 742:0-760:1
     Visibility: public -/
 def node.node_push_jet
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -30440,7 +30464,7 @@ def node.node_push_jet
     ok (core.result.Result.Err e, nodes, roots, node_len)
 
 /-- [simplicity_core::jets::core::network_arrow]:
-    Source: 'crates/core/src/jets/core.rs', lines 206:0-217:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 217:0-230:1 -/
 def jets.core.network_arrow
   (extensions : Slice jets.catalog.Extension) (i : Std.Usize) :
   RustM (core.option.Option (Std.U16 × Std.U16))
@@ -30459,7 +30483,7 @@ def jets.core.network_arrow
       ok (core.option.Option.Some (d.src, d.tgt))
 
 /-- [simplicity_core::jets::core::network_branch]:
-    Source: 'crates/core/src/jets/core.rs', lines 151:0-183:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 160:0-192:1 -/
 def jets.core.network_branch
   (key : Std.U16) :
   RustM (core.option.Option (Bool × Std.U16 × Std.U16))
@@ -30495,7 +30519,7 @@ def jets.core.network_branch
   | _ => ok core.option.Option.None
 
 /-- [simplicity_core::jets::core::matches_buffer]: loop body 0:
-    Source: 'crates/core/src/jets/core.rs', lines 65:4-87:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 67:4-91:1 -/
 @[rust_loop_body]
 def jets.core.matches_buffer_loop.body
   (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (exp : Std.U32)
@@ -30548,7 +30572,7 @@ def jets.core.matches_buffer_loop.body
     | core.result.Result.Err _ => ok (done false)
 
 /-- [simplicity_core::jets::core::matches_buffer]: loop 0:
-    Source: 'crates/core/src/jets/core.rs', lines 65:4-87:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 67:4-91:1 -/
 @[rust_loop]
 def jets.core.matches_buffer_loop
   (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (exp : Std.U32)
@@ -30560,7 +30584,7 @@ def jets.core.matches_buffer_loop
     (idx, exp)
 
 /-- [simplicity_core::jets::core::matches_buffer]:
-    Source: 'crates/core/src/jets/core.rs', lines 64:0-87:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 66:0-91:1 -/
 @[reducible]
 def jets.core.matches_buffer
   (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (exp : Std.U32)
@@ -30570,7 +30594,7 @@ def jets.core.matches_buffer
   jets.core.matches_buffer_loop tys len idx exp
 
 /-- [simplicity_core::jets::core::matches_ctx8]:
-    Source: 'crates/core/src/jets/core.rs', lines 89:0-99:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 93:0-104:1 -/
 def jets.core.matches_ctx8
   (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) :
   RustM Bool
@@ -30596,7 +30620,7 @@ def jets.core.matches_ctx8
   | core.result.Result.Err _ => ok false
 
 /-- [simplicity_core::jets::core::shape]:
-    Source: 'crates/core/src/jets/core.rs', lines 53:0-60:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 55:0-62:1 -/
 def jets.core.shape
   (id : Std.U16) : RustM (core.option.Option jets.catalog.TyShape) := do
   let i ← lift (UScalar.cast .Usize id)
@@ -30609,7 +30633,7 @@ def jets.core.shape
   else ok core.option.Option.None
 
 /-- [simplicity_core::jets::core::matches_leaf]:
-    Source: 'crates/core/src/jets/core.rs', lines 101:0-109:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 106:0-114:1 -/
 def jets.core.matches_leaf
   (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (id : Std.U16)
   :
@@ -30629,7 +30653,7 @@ def jets.core.matches_leaf
     | jets.catalog.TyShape.Sum _ _ => ok false
 
 /-- [simplicity_core::jets::core::matches_right]:
-    Source: 'crates/core/src/jets/core.rs', lines 112:0-122:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 117:0-128:1 -/
 def jets.core.matches_right
   (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (id : Std.U16)
   :
@@ -30668,7 +30692,7 @@ def jets.core.matches_right
       | core.result.Result.Err _ => ok false
 
 /-- [simplicity_core::jets::core::matches_type]: loop body 0:
-    Source: 'crates/core/src/jets/core.rs', lines 128:4-146:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 135:4-155:1 -/
 @[rust_loop_body]
 def jets.core.matches_type_loop.body
   (tys : Slice types.TyEntry) (len : Std.Usize) (key : Std.U16) (cur : Std.U32)
@@ -30724,7 +30748,7 @@ def jets.core.matches_type_loop.body
         | core.result.Result.Err _ => ok (done false)
 
 /-- [simplicity_core::jets::core::matches_type]: loop 0:
-    Source: 'crates/core/src/jets/core.rs', lines 128:4-146:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 135:4-155:1 -/
 @[rust_loop]
 def jets.core.matches_type_loop
   (key : Std.U16) (tys : Slice types.TyEntry) (len : Std.Usize) (cur : Std.U32)
@@ -30736,7 +30760,7 @@ def jets.core.matches_type_loop
     (key, cur)
 
 /-- [simplicity_core::jets::core::matches_type]:
-    Source: 'crates/core/src/jets/core.rs', lines 125:0-146:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 131:0-155:1 -/
 @[reducible]
 def jets.core.matches_type
   (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (id : Std.U16)
@@ -30746,7 +30770,7 @@ def jets.core.matches_type
   jets.core.matches_type_loop id tys len idx
 
 /-- [simplicity_core::jets::core::matches_network_1]:
-    Source: 'crates/core/src/jets/core.rs', lines 189:8-198:9 -/
+    Source: 'crates/core/src/jets/core.rs', lines 198:8-208:9 -/
 def jets.core.matches_network_1
   (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (key : Std.U16)
   :
@@ -30771,7 +30795,7 @@ def jets.core.matches_network_1
     | core.result.Result.Err _ => ok false
 
 /-- [simplicity_core::jets::core::matches_network_2]:
-    Source: 'crates/core/src/jets/core.rs', lines 189:8-198:9 -/
+    Source: 'crates/core/src/jets/core.rs', lines 198:8-208:9 -/
 def jets.core.matches_network_2
   (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (key : Std.U16)
   :
@@ -30796,7 +30820,7 @@ def jets.core.matches_network_2
     | core.result.Result.Err _ => ok false
 
 /-- [simplicity_core::jets::core::matches_network_3]:
-    Source: 'crates/core/src/jets/core.rs', lines 189:8-198:9 -/
+    Source: 'crates/core/src/jets/core.rs', lines 198:8-208:9 -/
 def jets.core.matches_network_3
   (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (key : Std.U16)
   :
@@ -30821,7 +30845,7 @@ def jets.core.matches_network_3
     | core.result.Result.Err _ => ok false
 
 /-- [simplicity_core::jets::core::matches_network_type]:
-    Source: 'crates/core/src/jets/core.rs', lines 189:8-198:9 -/
+    Source: 'crates/core/src/jets/core.rs', lines 198:8-208:9 -/
 def jets.core.matches_network_type
   (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) (key : Std.U16)
   :
@@ -30846,7 +30870,7 @@ def jets.core.matches_network_type
     | core.result.Result.Err _ => ok false
 
 /-- [simplicity_core::jets::core::node_push_network_jet]:
-    Source: 'crates/core/src/jets/core.rs', lines 220:0-248:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 233:0-263:1 -/
 def jets.core.node_push_network_jet
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
   (ty_len : Std.Usize) (nodes : Slice node.Node) (roots : Slice node.NodeRoots)
@@ -30887,7 +30911,7 @@ def jets.core.node_push_network_jet
           node_len)
 
 /-- [simplicity_core::jets::elements::node_push_elements_jet]:
-    Source: 'crates/core/src/jets/elements.rs', lines 1384:0-1408:1
+    Source: 'crates/core/src/jets/elements.rs', lines 1453:0-1477:1
     Visibility: public -/
 def jets.elements.node_push_elements_jet
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -30903,7 +30927,7 @@ def jets.elements.node_push_elements_jet
     tgt_ty jet_id s s1
 
 /-- [simplicity_core::jets::core::node_push_core_jet]:
-    Source: 'crates/core/src/jets/core.rs', lines 257:0-286:1
+    Source: 'crates/core/src/jets/core.rs', lines 272:0-302:1
     Visibility: public -/
 def jets.core.node_push_core_jet
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -30937,7 +30961,7 @@ def jets.core.node_push_core_jet
       node_len)
 
 /-- [simplicity_core::jets::bitcoin::node_push_bitcoin_jet]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 535:0-559:1
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 561:0-585:1
     Visibility: public -/
 def jets.bitcoin.node_push_bitcoin_jet
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))
@@ -30953,7 +30977,7 @@ def jets.bitcoin.node_push_bitcoin_jet
     tgt_ty jet_id s s1
 
 /-- [simplicity_core::infer::append]:
-    Source: 'crates/core/src/infer.rs', lines 828:0-919:1 -/
+    Source: 'crates/core/src/infer.rs', lines 871:0-965:1 -/
 def infer.append
   (n : codec.WireNode) (s : Std.U32) (t : Std.U32)
   (wire : Slice codec.WireNode) (hidden : Slice (Array Std.U8 32#usize))
@@ -31225,30 +31249,6 @@ def infer.append
     ok (core.result.Result.Err (infer.InferError.Program
       codec.CodecError.Reserved), r, w, witness_bits, work, nodes, roots, used)
 
-/-- [simplicity_core::infer::{impl core::clone::Clone for simplicity_core::infer::Lengths}::clone]:
-    Source: 'crates/core/src/infer.rs', lines 921:9-921:14
-    Visibility: public -/
-def infer.Lengths.Insts.CoreCloneClone.clone
-  (self : infer.Lengths) : RustM infer.Lengths := do
-  ok self
-
-/-- Trait implementation: [simplicity_core::infer::{impl core::clone::Clone for simplicity_core::infer::Lengths}]
-    Source: 'crates/core/src/infer.rs', lines 921:9-921:14 -/
-@[reducible]
-impl_def infer.Lengths.Insts.CoreCloneClone : core.clone.Clone infer.Lengths
-  := {
-  clone := infer.Lengths.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default
-    infer.Lengths.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [simplicity_core::infer::{impl core::marker::Copy for simplicity_core::infer::Lengths}]
-    Source: 'crates/core/src/infer.rs', lines 921:16-921:20 -/
-@[reducible]
-def infer.Lengths.Insts.CoreMarkerCopy : core.marker.Copy infer.Lengths := {
-  cloneCloneInst := infer.Lengths.Insts.CoreCloneClone
-}
-
 /-- [simplicity_core::merkle::HIDDEN_IV]
     Source: 'crates/core/src/merkle.rs', lines 101:0-103:2
     Visibility: public -/
@@ -31268,7 +31268,7 @@ def merkle.hidden_identity_hash
   sha256.state_to_bytes a
 
 /-- [simplicity_core::infer::collect_wire_identities_into]: loop body 0:
-    Source: 'crates/core/src/infer.rs', lines 942:4-972:5
+    Source: 'crates/core/src/infer.rs', lines 980:4-1011:5
     Visibility: public -/
 @[rust_loop_body]
 def infer.collect_wire_identities_into_loop.body
@@ -31328,7 +31328,7 @@ def infer.collect_wire_identities_into_loop.body
   else ok (done (core.result.Result.Ok (), identities))
 
 /-- [simplicity_core::infer::collect_wire_identities_into]: loop 0:
-    Source: 'crates/core/src/infer.rs', lines 942:4-972:5
+    Source: 'crates/core/src/infer.rs', lines 980:4-1011:5
     Visibility: public -/
 @[rust_loop]
 def infer.collect_wire_identities_into_loop
@@ -31344,7 +31344,7 @@ def infer.collect_wire_identities_into_loop
     (identities, left)
 
 /-- [simplicity_core::infer::collect_wire_identities_into]:
-    Source: 'crates/core/src/infer.rs', lines 932:0-974:1
+    Source: 'crates/core/src/infer.rs', lines 969:0-1014:1
     Visibility: public -/
 def infer.collect_wire_identities_into
   (wire : Slice codec.WireNode) (count : Std.U32)
@@ -31358,7 +31358,7 @@ def infer.collect_wire_identities_into
     identities left
 
 /-- [simplicity_core::infer::radix_pass]: loop body 0:
-    Source: 'crates/core/src/infer.rs', lines 987:4-993:5 -/
+    Source: 'crates/core/src/infer.rs', lines 1027:4-1033:5 -/
 @[rust_loop_body]
 def infer.radix_pass_loop0.body
   (identities : Slice (Array Std.U8 32#usize)) (b : Std.Usize)
@@ -31383,7 +31383,7 @@ def infer.radix_pass_loop0.body
   else ok (done ends)
 
 /-- [simplicity_core::infer::radix_pass]: loop 0:
-    Source: 'crates/core/src/infer.rs', lines 987:4-993:5 -/
+    Source: 'crates/core/src/infer.rs', lines 1027:4-1033:5 -/
 @[rust_loop]
 def infer.radix_pass_loop0
   (identities : Slice (Array Std.U8 32#usize)) (b : Std.Usize)
@@ -31396,7 +31396,7 @@ def infer.radix_pass_loop0
     (ends, left)
 
 /-- [simplicity_core::infer::radix_pass]: loop body 1:
-    Source: 'crates/core/src/infer.rs', lines 996:4-1001:5 -/
+    Source: 'crates/core/src/infer.rs', lines 1037:4-1042:5 -/
 @[rust_loop_body]
 def infer.radix_pass_loop1.body
   (ends : Array Std.U32 256#usize) (buckets : Std.U32) (sum : Std.U32) :
@@ -31416,7 +31416,7 @@ def infer.radix_pass_loop1.body
   else ok (done ends)
 
 /-- [simplicity_core::infer::radix_pass]: loop 1:
-    Source: 'crates/core/src/infer.rs', lines 996:4-1001:5 -/
+    Source: 'crates/core/src/infer.rs', lines 1037:4-1042:5 -/
 @[rust_loop]
 def infer.radix_pass_loop1
   (ends : Array Std.U32 256#usize) (buckets : Std.U32) (sum : Std.U32) :
@@ -31428,7 +31428,7 @@ def infer.radix_pass_loop1
     (ends, buckets, sum)
 
 /-- [simplicity_core::infer::radix_pass]: loop body 2:
-    Source: 'crates/core/src/infer.rs', lines 1004:4-1023:5 -/
+    Source: 'crates/core/src/infer.rs', lines 1046:4-1065:5 -/
 @[rust_loop_body]
 def infer.radix_pass_loop2.body
   (identities : Slice (Array Std.U8 32#usize)) (input : Slice Std.U32)
@@ -31471,7 +31471,7 @@ def infer.radix_pass_loop2.body
   else ok (done (core.result.Result.Ok (), output))
 
 /-- [simplicity_core::infer::radix_pass]: loop 2:
-    Source: 'crates/core/src/infer.rs', lines 1004:4-1023:5 -/
+    Source: 'crates/core/src/infer.rs', lines 1046:4-1065:5 -/
 @[rust_loop]
 def infer.radix_pass_loop2
   (identities : Slice (Array Std.U8 32#usize)) (input : Slice Std.U32)
@@ -31485,7 +31485,7 @@ def infer.radix_pass_loop2
     (output, ends, rest)
 
 /-- [simplicity_core::infer::radix_pass]:
-    Source: 'crates/core/src/infer.rs', lines 978:0-1025:1 -/
+    Source: 'crates/core/src/infer.rs', lines 1018:0-1068:1 -/
 def infer.radix_pass
   (identities : Slice (Array Std.U8 32#usize)) (input : Slice Std.U32)
   (output : Slice Std.U32) (byte : Std.U32) :
@@ -31501,7 +31501,7 @@ def infer.radix_pass
   infer.radix_pass_loop2 identities input output b ends2 rest
 
 /-- [simplicity_core::infer::check_maximal_sharing_into]: loop body 0:
-    Source: 'crates/core/src/infer.rs', lines 1040:4-1047:5
+    Source: 'crates/core/src/infer.rs', lines 1084:4-1091:5
     Visibility: public -/
 @[rust_loop_body]
 def infer.check_maximal_sharing_into_loop0.body
@@ -31522,7 +31522,7 @@ def infer.check_maximal_sharing_into_loop0.body
   else ok (done (order_a, core.result.Result.Ok ()))
 
 /-- [simplicity_core::infer::check_maximal_sharing_into]: loop 0:
-    Source: 'crates/core/src/infer.rs', lines 1040:4-1047:5
+    Source: 'crates/core/src/infer.rs', lines 1084:4-1091:5
     Visibility: public -/
 @[rust_loop]
 def infer.check_maximal_sharing_into_loop0
@@ -31535,7 +31535,7 @@ def infer.check_maximal_sharing_into_loop0
     (order_a, left)
 
 /-- [simplicity_core::infer::check_maximal_sharing_into]: loop body 1:
-    Source: 'crates/core/src/infer.rs', lines 1050:4-1061:5
+    Source: 'crates/core/src/infer.rs', lines 1095:4-1106:5
     Visibility: public -/
 @[rust_loop_body]
 def infer.check_maximal_sharing_into_loop1.body
@@ -31561,7 +31561,7 @@ def infer.check_maximal_sharing_into_loop1.body
   else ok (done (order_a, order_b, core.result.Result.Ok ()))
 
 /-- [simplicity_core::infer::check_maximal_sharing_into]: loop 1:
-    Source: 'crates/core/src/infer.rs', lines 1050:4-1061:5
+    Source: 'crates/core/src/infer.rs', lines 1095:4-1106:5
     Visibility: public -/
 @[rust_loop]
 def infer.check_maximal_sharing_into_loop1
@@ -31577,7 +31577,7 @@ def infer.check_maximal_sharing_into_loop1
     (order_a, order_b, pairs)
 
 /-- [simplicity_core::infer::check_maximal_sharing_into]: loop body 2:
-    Source: 'crates/core/src/infer.rs', lines 1065:4-1084:5
+    Source: 'crates/core/src/infer.rs', lines 1111:4-1130:5
     Visibility: public -/
 @[rust_loop_body]
 def infer.check_maximal_sharing_into_loop2.body
@@ -31615,7 +31615,7 @@ def infer.check_maximal_sharing_into_loop2.body
   else ok (done (core.result.Result.Ok ()))
 
 /-- [simplicity_core::infer::check_maximal_sharing_into]: loop 2:
-    Source: 'crates/core/src/infer.rs', lines 1065:4-1084:5
+    Source: 'crates/core/src/infer.rs', lines 1111:4-1130:5
     Visibility: public -/
 @[rust_loop]
 def infer.check_maximal_sharing_into_loop2
@@ -31629,7 +31629,7 @@ def infer.check_maximal_sharing_into_loop2
     (rest, previous)
 
 /-- [simplicity_core::infer::check_maximal_sharing_into]:
-    Source: 'crates/core/src/infer.rs', lines 1030:0-1086:1
+    Source: 'crates/core/src/infer.rs', lines 1073:0-1133:1
     Visibility: public -/
 def infer.check_maximal_sharing_into
   (identities : Slice (Array Std.U8 32#usize)) (order_a : Slice Std.U32)
@@ -31661,7 +31661,7 @@ def infer.check_maximal_sharing_into
     | core.result.Result.Err _ => ok (status, order_a1, order_b)
 
 /-- [simplicity_core::infer::check_wire_sharing]:
-    Source: 'crates/core/src/infer.rs', lines 1088:0-1110:1 -/
+    Source: 'crates/core/src/infer.rs', lines 1135:0-1159:1 -/
 def infer.check_wire_sharing
   (wire : Slice codec.WireNode) (count : Std.U32)
   (hidden : Slice (Array Std.U8 32#usize)) (map : Slice Std.U32)
@@ -31697,7 +31697,7 @@ def infer.check_wire_sharing
         ok (r, scratch1, work)
 
 /-- [simplicity_core::infer::valid_catalog]:
-    Source: 'crates/core/src/infer.rs', lines 1158:0-1166:1 -/
+    Source: 'crates/core/src/infer.rs', lines 1209:0-1217:1 -/
 def infer.valid_catalog
   (cmrs : Slice (Array Std.U8 32#usize)) : RustM Bool := do
   let b ← core.slice.Slice.is_empty cmrs
@@ -31715,7 +31715,7 @@ def infer.valid_catalog
       else ok (i = jets.elements.ELEMENTS_JET_COUNT)
 
 /-- [simplicity_core::infer::assemble]: loop body 0:
-    Source: 'crates/core/src/infer.rs', lines 1208:4-1253:5 -/
+    Source: 'crates/core/src/infer.rs', lines 1262:4-1308:5 -/
 @[rust_loop_body]
 def infer.assemble_loop0.body
   (wire : Slice codec.WireNode) (count : Std.U32)
@@ -31788,7 +31788,7 @@ def infer.assemble_loop0.body
       core.result.Result.Ok ()))
 
 /-- [simplicity_core::infer::assemble]: loop 0:
-    Source: 'crates/core/src/infer.rs', lines 1208:4-1253:5 -/
+    Source: 'crates/core/src/infer.rs', lines 1262:4-1308:5 -/
 @[rust_loop]
 def infer.assemble_loop0
   (wire : Slice codec.WireNode) (count : Std.U32)
@@ -31811,7 +31811,7 @@ def infer.assemble_loop0
     (work, map, nodes, roots, witness_bits, used, r, w, left)
 
 /-- [simplicity_core::infer::assemble]: loop body 1:
-    Source: 'crates/core/src/infer.rs', lines 1208:4-1253:5 -/
+    Source: 'crates/core/src/infer.rs', lines 1262:4-1308:5 -/
 @[rust_loop_body]
 def infer.assemble_loop1.body
   (wire : Slice codec.WireNode) (count : Std.U32)
@@ -31898,7 +31898,7 @@ def infer.assemble_loop1.body
       core.result.Result.Ok ()))
 
 /-- [simplicity_core::infer::assemble]: loop 1:
-    Source: 'crates/core/src/infer.rs', lines 1208:4-1253:5 -/
+    Source: 'crates/core/src/infer.rs', lines 1262:4-1308:5 -/
 @[rust_loop]
 def infer.assemble_loop1
   (wire : Slice codec.WireNode) (count : Std.U32)
@@ -31921,7 +31921,7 @@ def infer.assemble_loop1
     (work, map, nodes, roots, witness_bits, used, r, w, left)
 
 /-- [simplicity_core::infer::assemble]:
-    Source: 'crates/core/src/infer.rs', lines 1169:0-1262:1 -/
+    Source: 'crates/core/src/infer.rs', lines 1220:0-1319:1 -/
 def infer.assemble
   (wire : Slice codec.WireNode) (count : Std.U32)
   (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
@@ -32028,7 +32028,7 @@ def infer.assemble
       vars, work, tree, map, tys, tmrs, nodes, roots, witness_bits)
 
 /-- [simplicity_core::infer::infer_and_build_arena]:
-    Source: 'crates/core/src/infer.rs', lines 1124:0-1156:1
+    Source: 'crates/core/src/infer.rs', lines 1173:0-1207:1
     Visibility: public -/
 def infer.infer_and_build_arena
   (wire : Slice codec.WireNode) (count : Std.U32)
@@ -32079,7 +32079,7 @@ def infer.infer_and_build_arena
       witness_bits1)
 
 /-- [simplicity_core::infer::decode_for_assembly]:
-    Source: 'crates/core/src/infer.rs', lines 1264:0-1277:1 -/
+    Source: 'crates/core/src/infer.rs', lines 1321:0-1335:1 -/
 def infer.decode_for_assembly
   (program : Slice Std.U8) (mode : codec.Mode) (leading_zero : Bool)
   (network_cmrs : Slice (Array Std.U8 32#usize)) (wire : Slice codec.WireNode)
@@ -32096,7 +32096,7 @@ def infer.decode_for_assembly
     else ok (core.result.Result.Err codec.CodecError.Jet, wire, hidden, map)
 
 /-- [simplicity_core::infer::decode_and_build_arena]:
-    Source: 'crates/core/src/infer.rs', lines 1282:0-1322:1
+    Source: 'crates/core/src/infer.rs', lines 1340:0-1381:1
     Visibility: public -/
 def infer.decode_and_build_arena
   (program : Slice Std.U8) (compact : Slice Std.U8) (mode : codec.Mode)
@@ -32129,7 +32129,7 @@ def infer.decode_and_build_arena
       vars, work, tree, map1, tys, tmrs, nodes, roots, witness_bits)
 
 /-- [simplicity_core::infer::assemble_bitcoin_program_into]:
-    Source: 'crates/core/src/infer.rs', lines 1327:0-1365:1
+    Source: 'crates/core/src/infer.rs', lines 1386:0-1425:1
     Visibility: public -/
 def infer.assemble_bitcoin_program_into
   (program : Slice Std.U8) (compact : Slice Std.U8) (mode : codec.Mode)
@@ -32161,7 +32161,7 @@ def infer.assemble_bitcoin_program_into
       vars, work, tree, map1, tys, tmrs, nodes, roots, witness_bits)
 
 /-- [simplicity_core::infer::assemble_elements_program_into]:
-    Source: 'crates/core/src/infer.rs', lines 1370:0-1408:1
+    Source: 'crates/core/src/infer.rs', lines 1430:0-1469:1
     Visibility: public -/
 def infer.assemble_elements_program_into
   (program : Slice Std.U8) (compact : Slice Std.U8) (mode : codec.Mode)
@@ -32193,7 +32193,7 @@ def infer.assemble_elements_program_into
       vars, work, tree, map1, tys, tmrs, nodes, roots, witness_bits)
 
 /-- [simplicity_core::jets::bitcoin::{impl core::clone::Clone for simplicity_core::jets::bitcoin::BitcoinInputView}::clone]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 104:9-104:14
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 105:9-105:14
     Visibility: public -/
 def jets.bitcoin.BitcoinInputView.Insts.CoreCloneClone.clone
   (self : jets.bitcoin.BitcoinInputView) :
@@ -32202,7 +32202,7 @@ def jets.bitcoin.BitcoinInputView.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [simplicity_core::jets::bitcoin::{impl core::clone::Clone for simplicity_core::jets::bitcoin::BitcoinInputView}]
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 104:9-104:14 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 105:9-105:14 -/
 @[reducible]
 impl_def jets.bitcoin.BitcoinInputView.Insts.CoreCloneClone : core.clone.Clone
   jets.bitcoin.BitcoinInputView := {
@@ -32212,7 +32212,7 @@ impl_def jets.bitcoin.BitcoinInputView.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [simplicity_core::jets::bitcoin::{impl core::marker::Copy for simplicity_core::jets::bitcoin::BitcoinInputView}]
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 104:16-104:20 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 105:16-105:20 -/
 @[reducible]
 def jets.bitcoin.BitcoinInputView.Insts.CoreMarkerCopy : core.marker.Copy
   jets.bitcoin.BitcoinInputView := {
@@ -32220,7 +32220,7 @@ def jets.bitcoin.BitcoinInputView.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [simplicity_core::jets::bitcoin::{impl core::clone::Clone for simplicity_core::jets::bitcoin::BitcoinOutputView}::clone]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 110:9-110:14
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 111:9-111:14
     Visibility: public -/
 def jets.bitcoin.BitcoinOutputView.Insts.CoreCloneClone.clone
   (self : jets.bitcoin.BitcoinOutputView) :
@@ -32229,7 +32229,7 @@ def jets.bitcoin.BitcoinOutputView.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [simplicity_core::jets::bitcoin::{impl core::clone::Clone for simplicity_core::jets::bitcoin::BitcoinOutputView}]
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 110:9-110:14 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 111:9-111:14 -/
 @[reducible]
 impl_def jets.bitcoin.BitcoinOutputView.Insts.CoreCloneClone : core.clone.Clone
   jets.bitcoin.BitcoinOutputView := {
@@ -32239,7 +32239,7 @@ impl_def jets.bitcoin.BitcoinOutputView.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [simplicity_core::jets::bitcoin::{impl core::marker::Copy for simplicity_core::jets::bitcoin::BitcoinOutputView}]
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 110:16-110:20 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 111:16-111:20 -/
 @[reducible]
 def jets.bitcoin.BitcoinOutputView.Insts.CoreMarkerCopy : core.marker.Copy
   jets.bitcoin.BitcoinOutputView := {
@@ -32247,14 +32247,14 @@ def jets.bitcoin.BitcoinOutputView.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [simplicity_core::jets::bitcoin::{impl core::clone::Clone for simplicity_core::jets::bitcoin::BitcoinTxView<'a>}::clone]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 116:9-116:14
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 117:9-117:14
     Visibility: public -/
 def jets.bitcoin.BitcoinTxView.Insts.CoreCloneClone.clone
   (self : jets.bitcoin.BitcoinTxView) : RustM jets.bitcoin.BitcoinTxView := do
   ok self
 
 /-- Trait implementation: [simplicity_core::jets::bitcoin::{impl core::clone::Clone for simplicity_core::jets::bitcoin::BitcoinTxView<'a>}]
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 116:9-116:14 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 117:9-117:14 -/
 @[reducible]
 impl_def jets.bitcoin.BitcoinTxView.Insts.CoreCloneClone : core.clone.Clone
   jets.bitcoin.BitcoinTxView := {
@@ -32264,7 +32264,7 @@ impl_def jets.bitcoin.BitcoinTxView.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [simplicity_core::jets::bitcoin::{impl core::marker::Copy for simplicity_core::jets::bitcoin::BitcoinTxView<'a>}]
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 116:16-116:20 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 117:16-117:20 -/
 @[reducible]
 def jets.bitcoin.BitcoinTxView.Insts.CoreMarkerCopy : core.marker.Copy
   jets.bitcoin.BitcoinTxView := {
@@ -32272,7 +32272,7 @@ def jets.bitcoin.BitcoinTxView.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [simplicity_core::jets::bitcoin::hash_inputs]: loop body 0:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 174:4-188:5 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 176:4-190:5 -/
 @[rust_loop_body]
 def jets.bitcoin.hash_inputs_loop.body
   (rows : Slice jets.bitcoin.BitcoinInputView) (points : jets.ctx8.Sha256Ctx8)
@@ -32316,7 +32316,7 @@ def jets.bitcoin.hash_inputs_loop.body
       is_final))
 
 /-- [simplicity_core::jets::bitcoin::hash_inputs]: loop 0:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 174:4-188:5 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 176:4-190:5 -/
 @[rust_loop]
 def jets.bitcoin.hash_inputs_loop
   (rows : Slice jets.bitcoin.BitcoinInputView) (points : jets.ctx8.Sha256Ctx8)
@@ -32335,7 +32335,7 @@ def jets.bitcoin.hash_inputs_loop
     (points, sequences, annexes, sigs, scripts, values, total, is_final, i)
 
 /-- [simplicity_core::jets::bitcoin::hash_inputs]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 164:0-199:1 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 165:0-202:1 -/
 def jets.bitcoin.hash_inputs
   (rows : Slice jets.bitcoin.BitcoinInputView) :
   RustM jets.bitcoin.Inputs
@@ -32363,7 +32363,7 @@ def jets.bitcoin.hash_inputs
     }
 
 /-- [simplicity_core::jets::bitcoin::hash_outputs]: loop body 0:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 206:4-212:5 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 210:4-216:5 -/
 @[rust_loop_body]
 def jets.bitcoin.hash_outputs_loop.body
   (rows : Slice jets.bitcoin.BitcoinOutputView)
@@ -32387,7 +32387,7 @@ def jets.bitcoin.hash_outputs_loop.body
   else ok (done (scripts, values, total))
 
 /-- [simplicity_core::jets::bitcoin::hash_outputs]: loop 0:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 206:4-212:5 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 210:4-216:5 -/
 @[rust_loop]
 def jets.bitcoin.hash_outputs_loop
   (rows : Slice jets.bitcoin.BitcoinOutputView)
@@ -32401,7 +32401,7 @@ def jets.bitcoin.hash_outputs_loop
     (scripts, values, total, i)
 
 /-- [simplicity_core::jets::bitcoin::hash_outputs]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 201:0-214:1 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 204:0-219:1 -/
 def jets.bitcoin.hash_outputs
   (rows : Slice jets.bitcoin.BitcoinOutputView) :
   RustM ((Array Std.U8 32#usize) × (Array Std.U8 32#usize) × Std.U64)
@@ -32414,7 +32414,7 @@ def jets.bitcoin.hash_outputs
   ok (a, a1, total)
 
 /-- [simplicity_core::jets::tx::triple]:
-    Source: 'crates/core/src/jets/tx.rs', lines 142:0-150:1 -/
+    Source: 'crates/core/src/jets/tx.rs', lines 145:0-153:1 -/
 def jets.tx.triple
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
   (c : Array Std.U8 32#usize) :
@@ -32428,7 +32428,7 @@ def jets.tx.triple
   jets.tx.finish ctx
 
 /-- [simplicity_core::jets::tx::pair]:
-    Source: 'crates/core/src/jets/tx.rs', lines 134:0-140:1 -/
+    Source: 'crates/core/src/jets/tx.rs', lines 137:0-143:1 -/
 def jets.tx.pair
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) :
   RustM (Array Std.U8 32#usize)
@@ -32439,7 +32439,7 @@ def jets.tx.pair
   sha256.state_to_bytes a3
 
 /-- [simplicity_core::jets::bitcoin::prepare_bitcoin_cache]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 217:0-248:1
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 222:0-255:1
     Visibility: public -/
 def jets.bitcoin.prepare_bitcoin_cache
   (tx : jets.bitcoin.BitcoinTxView) : RustM jets.bitcoin.BitcoinCache := do
@@ -32485,7 +32485,7 @@ def jets.bitcoin.prepare_bitcoin_cache
     }
 
 /-- [simplicity_core::jets::bitcoin::same_input]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 250:0-261:1 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 257:0-269:1 -/
 def jets.bitcoin.same_input
   (x : jets.bitcoin.BitcoinInputView) (y : jets.bitcoin.BitcoinInputView) :
   RustM Bool
@@ -32523,7 +32523,7 @@ def jets.bitcoin.same_input
   else ok false
 
 /-- [simplicity_core::jets::bitcoin::same_inputs]: loop body 0:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 268:4-275:1 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 277:4-285:1 -/
 @[rust_loop_body]
 def jets.bitcoin.same_inputs_loop.body
   (a : Slice jets.bitcoin.BitcoinInputView)
@@ -32547,7 +32547,7 @@ def jets.bitcoin.same_inputs_loop.body
   else ok (done true)
 
 /-- [simplicity_core::jets::bitcoin::same_inputs]: loop 0:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 268:4-275:1 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 277:4-285:1 -/
 @[rust_loop]
 def jets.bitcoin.same_inputs_loop
   (a : Slice jets.bitcoin.BitcoinInputView)
@@ -32559,7 +32559,7 @@ def jets.bitcoin.same_inputs_loop
     i
 
 /-- [simplicity_core::jets::bitcoin::same_inputs]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 263:0-275:1 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 271:0-285:1 -/
 def jets.bitcoin.same_inputs
   (a : Slice jets.bitcoin.BitcoinInputView)
   (b : Slice jets.bitcoin.BitcoinInputView) :
@@ -32572,7 +32572,7 @@ def jets.bitcoin.same_inputs
   else jets.bitcoin.same_inputs_loop a b 0#usize
 
 /-- [simplicity_core::jets::bitcoin::same_outputs]: loop body 0:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 282:4-292:1 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 293:4-304:1 -/
 @[rust_loop_body]
 def jets.bitcoin.same_outputs_loop.body
   (a : Slice jets.bitcoin.BitcoinOutputView)
@@ -32599,7 +32599,7 @@ def jets.bitcoin.same_outputs_loop.body
   else ok (done true)
 
 /-- [simplicity_core::jets::bitcoin::same_outputs]: loop 0:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 282:4-292:1 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 293:4-304:1 -/
 @[rust_loop]
 def jets.bitcoin.same_outputs_loop
   (a : Slice jets.bitcoin.BitcoinOutputView)
@@ -32611,7 +32611,7 @@ def jets.bitcoin.same_outputs_loop
     i
 
 /-- [simplicity_core::jets::bitcoin::same_outputs]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 277:0-292:1 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 287:0-304:1 -/
 def jets.bitcoin.same_outputs
   (a : Slice jets.bitcoin.BitcoinOutputView)
   (b : Slice jets.bitcoin.BitcoinOutputView) :
@@ -32624,7 +32624,7 @@ def jets.bitcoin.same_outputs
   else jets.bitcoin.same_outputs_loop a b 0#usize
 
 /-- [simplicity_core::jets::tx::path_hash]: loop body 0:
-    Source: 'crates/core/src/jets/tx.rs', lines 175:4-178:5 -/
+    Source: 'crates/core/src/jets/tx.rs', lines 179:4-182:5 -/
 @[rust_loop_body]
 def jets.tx.path_hash_loop.body
   (hashes : Slice (Array Std.U8 32#usize)) (path : jets.ctx8.Sha256Ctx8)
@@ -32642,7 +32642,7 @@ def jets.tx.path_hash_loop.body
   else ok (done path)
 
 /-- [simplicity_core::jets::tx::path_hash]: loop 0:
-    Source: 'crates/core/src/jets/tx.rs', lines 175:4-178:5 -/
+    Source: 'crates/core/src/jets/tx.rs', lines 179:4-182:5 -/
 @[rust_loop]
 def jets.tx.path_hash_loop
   (hashes : Slice (Array Std.U8 32#usize)) (path : jets.ctx8.Sha256Ctx8)
@@ -32654,7 +32654,7 @@ def jets.tx.path_hash_loop
     (path, i)
 
 /-- [simplicity_core::jets::tx::path_hash]:
-    Source: 'crates/core/src/jets/tx.rs', lines 172:0-180:1 -/
+    Source: 'crates/core/src/jets/tx.rs', lines 176:0-185:1 -/
 def jets.tx.path_hash
   (hashes : Slice (Array Std.U8 32#usize)) :
   RustM (Array Std.U8 32#usize)
@@ -32664,7 +32664,7 @@ def jets.tx.path_hash
   jets.tx.finish path1
 
 /-- [simplicity_core::jets::tx::compute_tap_cache]:
-    Source: 'crates/core/src/jets/tx.rs', lines 183:0-191:1
+    Source: 'crates/core/src/jets/tx.rs', lines 188:0-197:1
     Visibility: public -/
 def jets.tx.compute_tap_cache
   (tap : jets.tx.TapView) (leaf_tag_midstate : Array Std.U32 8#usize) :
@@ -32677,7 +32677,7 @@ def jets.tx.compute_tap_cache
   ok { tapleaf_hash, tappath_hash, tap_env_hash := a }
 
 /-- [simplicity_core::jets::bitcoin::{simplicity_core::jets::bitcoin::BitcoinCache<'a>}::run]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 316:4-336:5
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 329:4-351:5
     Visibility: public -/
 def jets.bitcoin.BitcoinCache.run
   (self : jets.bitcoin.BitcoinCache) (tap : jets.tx.TapView) (ix : Std.U32) :
@@ -32716,7 +32716,7 @@ def jets.bitcoin.BitcoinCache.run
             { cache := self, tap, tap_cache, ix, sig_all_hash := a1 })
 
 /-- [simplicity_core::jets::bitcoin::prepare_bitcoin_run]:
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 296:0-312:1
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 308:0-325:1
     Visibility: public -/
 def jets.bitcoin.prepare_bitcoin_run
   (tx : jets.bitcoin.BitcoinTxView) (cache : jets.bitcoin.BitcoinCache)
@@ -32993,189 +32993,189 @@ def jets.catalog.Extension.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [simplicity_core::jets::catalog::elements::JET_TX_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_TX_HASH : Std.U32 := 369#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_TAP_ENV_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_TAP_ENV_HASH : Std.U32 := 370#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_OUTPUTS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_OUTPUTS_HASH : Std.U32 := 371#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_INPUTS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_INPUTS_HASH : Std.U32 := 372#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_ISSUANCES_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_ISSUANCES_HASH : Std.U32 := 373#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_INPUT_UTXOS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_INPUT_UTXOS_HASH : Std.U32 := 374#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_OUTPUT_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_OUTPUT_HASH : Std.U32 := 375#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_OUTPUT_AMOUNTS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_OUTPUT_AMOUNTS_HASH : Std.U32 := 376#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_OUTPUT_SCRIPTS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_OUTPUT_SCRIPTS_HASH : Std.U32 := 377#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_OUTPUT_NONCES_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_OUTPUT_NONCES_HASH : Std.U32 := 378#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_OUTPUT_RANGE_PROOFS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_OUTPUT_RANGE_PROOFS_HASH : Std.U32 := 379#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_OUTPUT_SURJECTION_PROOFS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_OUTPUT_SURJECTION_PROOFS_HASH : Std.U32 :=
   380#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_INPUT_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_INPUT_HASH : Std.U32 := 381#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_INPUT_OUTPOINTS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_INPUT_OUTPOINTS_HASH : Std.U32 := 382#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_INPUT_SEQUENCES_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_INPUT_SEQUENCES_HASH : Std.U32 := 383#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_INPUT_ANNEXES_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_INPUT_ANNEXES_HASH : Std.U32 := 384#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_INPUT_SCRIPT_SIGS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_INPUT_SCRIPT_SIGS_HASH : Std.U32 := 385#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_ISSUANCE_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_ISSUANCE_HASH : Std.U32 := 386#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_ISSUANCE_ASSET_AMOUNTS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_ISSUANCE_ASSET_AMOUNTS_HASH : Std.U32 := 387#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_ISSUANCE_TOKEN_AMOUNTS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_ISSUANCE_TOKEN_AMOUNTS_HASH : Std.U32 := 388#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_ISSUANCE_RANGE_PROOFS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_ISSUANCE_RANGE_PROOFS_HASH : Std.U32 := 389#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_ISSUANCE_BLINDING_ENTROPY_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_ISSUANCE_BLINDING_ENTROPY_HASH : Std.U32 :=
   390#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_INPUT_UTXO_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_INPUT_UTXO_HASH : Std.U32 := 391#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_INPUT_AMOUNTS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_INPUT_AMOUNTS_HASH : Std.U32 := 392#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_INPUT_SCRIPTS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_INPUT_SCRIPTS_HASH : Std.U32 := 393#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_TAPLEAF_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_TAPLEAF_HASH : Std.U32 := 394#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_TAPPATH_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_TAPPATH_HASH : Std.U32 := 395#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_ASSET_AMOUNT_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_ASSET_AMOUNT_HASH : Std.U32 := 397#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_BUILD_TAPBRANCH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_BUILD_TAPBRANCH : Std.U32 := 401#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_CHECK_LOCK_TIME]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_CHECK_LOCK_TIME : Std.U32 := 404#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_BROKEN_DO_NOT_USE_CHECK_LOCK_DISTANCE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_BROKEN_DO_NOT_USE_CHECK_LOCK_DISTANCE
@@ -33183,2663 +33183,2663 @@ def jets.catalog.elements.JET_BROKEN_DO_NOT_USE_CHECK_LOCK_DISTANCE
   405#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_TX_LOCK_TIME]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_TX_LOCK_TIME : Std.U32 := 408#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_BROKEN_DO_NOT_USE_TX_LOCK_DISTANCE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_BROKEN_DO_NOT_USE_TX_LOCK_DISTANCE : Std.U32 :=
   409#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_BROKEN_DO_NOT_USE_TX_LOCK_DURATION]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_BROKEN_DO_NOT_USE_TX_LOCK_DURATION : Std.U32 :=
   410#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_ISSUANCE_ASSET]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_ISSUANCE_ASSET : Std.U32 := 413#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_ISSUANCE_TOKEN]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_ISSUANCE_TOKEN : Std.U32 := 414#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_ISSUANCE_ENTROPY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_ISSUANCE_ENTROPY : Std.U32 := 415#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_CALCULATE_ASSET]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_CALCULATE_ASSET : Std.U32 := 417#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_CALCULATE_EXPLICIT_TOKEN]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_CALCULATE_EXPLICIT_TOKEN : Std.U32 := 418#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_LBTC_ASSET]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_LBTC_ASSET : Std.U32 := 420#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_INTERNAL_KEY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_INTERNAL_KEY : Std.U32 := 422#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_NUM_INPUTS]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_NUM_INPUTS : Std.U32 := 424#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_NUM_OUTPUTS]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_NUM_OUTPUTS : Std.U32 := 425#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_OUTPUT_ASSET]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_OUTPUT_ASSET : Std.U32 := 427#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_OUTPUT_AMOUNT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_OUTPUT_AMOUNT : Std.U32 := 428#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_OUTPUT_NONCE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_OUTPUT_NONCE : Std.U32 := 429#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_OUTPUT_SCRIPT_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_OUTPUT_SCRIPT_HASH : Std.U32 := 430#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_OUTPUT_IS_FEE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_OUTPUT_IS_FEE : Std.U32 := 432#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_OUTPUT_SURJECTION_PROOF]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_OUTPUT_SURJECTION_PROOF : Std.U32 := 433#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_OUTPUT_RANGE_PROOF]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_OUTPUT_RANGE_PROOF : Std.U32 := 434#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_CURRENT_PREV_OUTPOINT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_CURRENT_PREV_OUTPOINT : Std.U32 := 437#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_CURRENT_ASSET]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_CURRENT_ASSET : Std.U32 := 438#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_CURRENT_AMOUNT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_CURRENT_AMOUNT : Std.U32 := 439#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_CURRENT_SCRIPT_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_CURRENT_SCRIPT_HASH : Std.U32 := 440#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_CURRENT_SEQUENCE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_CURRENT_SEQUENCE : Std.U32 := 441#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_CURRENT_ANNEX_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_CURRENT_ANNEX_HASH : Std.U32 := 442#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_CURRENT_SCRIPT_SIG_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_CURRENT_SCRIPT_SIG_HASH : Std.U32 := 443#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_CURRENT_REISSUANCE_BLINDING]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_CURRENT_REISSUANCE_BLINDING : Std.U32 := 444#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_CURRENT_NEW_ISSUANCE_CONTRACT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_CURRENT_NEW_ISSUANCE_CONTRACT : Std.U32 :=
   445#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_CURRENT_REISSUANCE_ENTROPY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_CURRENT_REISSUANCE_ENTROPY : Std.U32 := 446#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_CURRENT_ISSUANCE_ASSET_AMOUNT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_CURRENT_ISSUANCE_ASSET_AMOUNT : Std.U32 :=
   447#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_CURRENT_ISSUANCE_TOKEN_AMOUNT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_CURRENT_ISSUANCE_TOKEN_AMOUNT : Std.U32 :=
   448#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_CURRENT_ISSUANCE_ASSET_PROOF]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_CURRENT_ISSUANCE_ASSET_PROOF : Std.U32 := 449#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_INPUT_PREV_OUTPOINT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_INPUT_PREV_OUTPOINT : Std.U32 := 452#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_INPUT_ASSET]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_INPUT_ASSET : Std.U32 := 453#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_INPUT_AMOUNT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_INPUT_AMOUNT : Std.U32 := 454#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_INPUT_SCRIPT_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_INPUT_SCRIPT_HASH : Std.U32 := 455#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_INPUT_SEQUENCE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_INPUT_SEQUENCE : Std.U32 := 456#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_INPUT_ANNEX_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_INPUT_ANNEX_HASH : Std.U32 := 457#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_INPUT_SCRIPT_SIG_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_INPUT_SCRIPT_SIG_HASH : Std.U32 := 458#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_REISSUANCE_BLINDING]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_REISSUANCE_BLINDING : Std.U32 := 459#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_NEW_ISSUANCE_CONTRACT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_NEW_ISSUANCE_CONTRACT : Std.U32 := 460#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_REISSUANCE_ENTROPY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_REISSUANCE_ENTROPY : Std.U32 := 461#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_ISSUANCE_ASSET_AMOUNT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_ISSUANCE_ASSET_AMOUNT : Std.U32 := 462#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_ISSUANCE_TOKEN_AMOUNT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_ISSUANCE_TOKEN_AMOUNT : Std.U32 := 463#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_ISSUANCE_ASSET_PROOF]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_ISSUANCE_ASSET_PROOF : Std.U32 := 464#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_ISSUANCE_TOKEN_PROOF]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_ISSUANCE_TOKEN_PROOF : Std.U32 := 465#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_TAPPATH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_TAPPATH : Std.U32 := 467#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_GENESIS_BLOCK_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_GENESIS_BLOCK_HASH : Std.U32 := 469#u32
 
 /-- [simplicity_core::jets::catalog::elements::JET_TRANSACTION_ID]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.elements.JET_TRANSACTION_ID : Std.U32 := 470#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_TX_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_TX_HASH : Std.U32 := 369#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_TAP_ENV_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_TAP_ENV_HASH : Std.U32 := 370#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_OUTPUTS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_OUTPUTS_HASH : Std.U32 := 371#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_INPUTS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_INPUTS_HASH : Std.U32 := 372#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_INPUT_UTXOS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_INPUT_UTXOS_HASH : Std.U32 := 373#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_OUTPUT_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_OUTPUT_HASH : Std.U32 := 374#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_OUTPUT_VALUES_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_OUTPUT_VALUES_HASH : Std.U32 := 375#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_OUTPUT_SCRIPTS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_OUTPUT_SCRIPTS_HASH : Std.U32 := 376#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_INPUT_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_INPUT_HASH : Std.U32 := 377#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_INPUT_OUTPOINTS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_INPUT_OUTPOINTS_HASH : Std.U32 := 378#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_INPUT_SEQUENCES_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_INPUT_SEQUENCES_HASH : Std.U32 := 379#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_INPUT_ANNEXES_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_INPUT_ANNEXES_HASH : Std.U32 := 380#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_INPUT_SCRIPT_SIGS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_INPUT_SCRIPT_SIGS_HASH : Std.U32 := 381#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_INPUT_UTXO_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_INPUT_UTXO_HASH : Std.U32 := 382#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_INPUT_VALUES_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_INPUT_VALUES_HASH : Std.U32 := 383#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_INPUT_SCRIPTS_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_INPUT_SCRIPTS_HASH : Std.U32 := 384#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_TAPLEAF_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_TAPLEAF_HASH : Std.U32 := 385#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_TAPPATH_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_TAPPATH_HASH : Std.U32 := 386#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_CHECK_LOCK_TIME]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_CHECK_LOCK_TIME : Std.U32 := 393#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_CHECK_LOCK_DISTANCE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_CHECK_LOCK_DISTANCE : Std.U32 := 394#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_TX_LOCK_TIME]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_TX_LOCK_TIME : Std.U32 := 397#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_TX_LOCK_DISTANCE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_TX_LOCK_DISTANCE : Std.U32 := 398#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_TX_LOCK_DURATION]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_TX_LOCK_DURATION : Std.U32 := 399#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_INTERNAL_KEY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_INTERNAL_KEY : Std.U32 := 402#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_NUM_INPUTS]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_NUM_INPUTS : Std.U32 := 404#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_NUM_OUTPUTS]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_NUM_OUTPUTS : Std.U32 := 405#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_LOCK_TIME]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_LOCK_TIME : Std.U32 := 406#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_OUTPUT_VALUE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_OUTPUT_VALUE : Std.U32 := 408#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_OUTPUT_SCRIPT_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_OUTPUT_SCRIPT_HASH : Std.U32 := 409#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_CURRENT_PREV_OUTPOINT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_CURRENT_PREV_OUTPOINT : Std.U32 := 411#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_CURRENT_VALUE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_CURRENT_VALUE : Std.U32 := 412#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_CURRENT_SCRIPT_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_CURRENT_SCRIPT_HASH : Std.U32 := 413#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_CURRENT_SEQUENCE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_CURRENT_SEQUENCE : Std.U32 := 414#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_CURRENT_ANNEX_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_CURRENT_ANNEX_HASH : Std.U32 := 415#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_INPUT_PREV_OUTPOINT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_INPUT_PREV_OUTPOINT : Std.U32 := 417#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_INPUT_VALUE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_INPUT_VALUE : Std.U32 := 418#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_INPUT_SCRIPT_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_INPUT_SCRIPT_HASH : Std.U32 := 419#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_INPUT_SEQUENCE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_INPUT_SEQUENCE : Std.U32 := 420#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_INPUT_ANNEX_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_INPUT_ANNEX_HASH : Std.U32 := 421#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_INPUT_SCRIPT_SIG_HASH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_INPUT_SCRIPT_SIG_HASH : Std.U32 := 422#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_TAPPATH]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_TAPPATH : Std.U32 := 425#u32
 
 /-- [simplicity_core::jets::catalog::bitcoin::JET_TRANSACTION_ID]
-    Source: 'crates/core/src/jets/catalog.rs', lines 316:14-316:41
+    Source: 'crates/core/src/jets/catalog.rs', lines 319:14-319:41
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.bitcoin.JET_TRANSACTION_ID : Std.U32 := 427#u32
 
 /-- [simplicity_core::jets::catalog::JET_VERIFY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_VERIFY : Std.U32 := 0#u32
 
 /-- [simplicity_core::jets::catalog::JET_ADD_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_ADD_32 : Std.U32 := 1#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_ADD_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_ADD_32 : Std.U32 := 2#u32
 
 /-- [simplicity_core::jets::catalog::JET_EQ_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_EQ_32 : Std.U32 := 3#u32
 
 /-- [simplicity_core::jets::catalog::JET_AND_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_AND_32 : Std.U32 := 4#u32
 
 /-- [simplicity_core::jets::catalog::JET_OR_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_OR_32 : Std.U32 := 5#u32
 
 /-- [simplicity_core::jets::catalog::JET_XOR_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_XOR_32 : Std.U32 := 6#u32
 
 /-- [simplicity_core::jets::catalog::JET_CH_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_CH_32 : Std.U32 := 7#u32
 
 /-- [simplicity_core::jets::catalog::JET_MAJ_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_MAJ_32 : Std.U32 := 8#u32
 
 /-- [simplicity_core::jets::catalog::JET_SHA_256_IV]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_SHA_256_IV : Std.U32 := 9#u32
 
 /-- [simplicity_core::jets::catalog::JET_SHA_256_BLOCK]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_SHA_256_BLOCK : Std.U32 := 10#u32
 
 /-- [simplicity_core::jets::catalog::JET_ADD_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_ADD_8 : Std.U32 := 11#u32
 
 /-- [simplicity_core::jets::catalog::JET_ADD_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_ADD_16 : Std.U32 := 12#u32
 
 /-- [simplicity_core::jets::catalog::JET_ADD_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_ADD_64 : Std.U32 := 13#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_ADD_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_ADD_8 : Std.U32 := 14#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_ADD_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_ADD_16 : Std.U32 := 15#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_ADD_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_ADD_64 : Std.U32 := 16#u32
 
 /-- [simplicity_core::jets::catalog::JET_SUBTRACT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_SUBTRACT_8 : Std.U32 := 17#u32
 
 /-- [simplicity_core::jets::catalog::JET_SUBTRACT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_SUBTRACT_16 : Std.U32 := 18#u32
 
 /-- [simplicity_core::jets::catalog::JET_SUBTRACT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_SUBTRACT_32 : Std.U32 := 19#u32
 
 /-- [simplicity_core::jets::catalog::JET_SUBTRACT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_SUBTRACT_64 : Std.U32 := 20#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_SUBTRACT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_SUBTRACT_8 : Std.U32 := 21#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_SUBTRACT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_SUBTRACT_16 : Std.U32 := 22#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_SUBTRACT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_SUBTRACT_32 : Std.U32 := 23#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_SUBTRACT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_SUBTRACT_64 : Std.U32 := 24#u32
 
 /-- [simplicity_core::jets::catalog::JET_MULTIPLY_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_MULTIPLY_8 : Std.U32 := 25#u32
 
 /-- [simplicity_core::jets::catalog::JET_MULTIPLY_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_MULTIPLY_16 : Std.U32 := 26#u32
 
 /-- [simplicity_core::jets::catalog::JET_MULTIPLY_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_MULTIPLY_32 : Std.U32 := 27#u32
 
 /-- [simplicity_core::jets::catalog::JET_MULTIPLY_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_MULTIPLY_64 : Std.U32 := 28#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_MULTIPLY_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_MULTIPLY_8 : Std.U32 := 29#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_MULTIPLY_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_MULTIPLY_16 : Std.U32 := 30#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_MULTIPLY_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_MULTIPLY_32 : Std.U32 := 31#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_MULTIPLY_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_MULTIPLY_64 : Std.U32 := 32#u32
 
 /-- [simplicity_core::jets::catalog::JET_DIV_MOD_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_DIV_MOD_8 : Std.U32 := 33#u32
 
 /-- [simplicity_core::jets::catalog::JET_DIV_MOD_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_DIV_MOD_16 : Std.U32 := 34#u32
 
 /-- [simplicity_core::jets::catalog::JET_DIV_MOD_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_DIV_MOD_32 : Std.U32 := 35#u32
 
 /-- [simplicity_core::jets::catalog::JET_DIV_MOD_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_DIV_MOD_64 : Std.U32 := 36#u32
 
 /-- [simplicity_core::jets::catalog::JET_DIVIDE_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_DIVIDE_8 : Std.U32 := 37#u32
 
 /-- [simplicity_core::jets::catalog::JET_DIVIDE_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_DIVIDE_16 : Std.U32 := 38#u32
 
 /-- [simplicity_core::jets::catalog::JET_DIVIDE_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_DIVIDE_32 : Std.U32 := 39#u32
 
 /-- [simplicity_core::jets::catalog::JET_DIVIDE_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_DIVIDE_64 : Std.U32 := 40#u32
 
 /-- [simplicity_core::jets::catalog::JET_MODULO_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_MODULO_8 : Std.U32 := 41#u32
 
 /-- [simplicity_core::jets::catalog::JET_MODULO_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_MODULO_16 : Std.U32 := 42#u32
 
 /-- [simplicity_core::jets::catalog::JET_MODULO_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_MODULO_32 : Std.U32 := 43#u32
 
 /-- [simplicity_core::jets::catalog::JET_MODULO_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_MODULO_64 : Std.U32 := 44#u32
 
 /-- [simplicity_core::jets::catalog::JET_DIVIDES_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_DIVIDES_8 : Std.U32 := 45#u32
 
 /-- [simplicity_core::jets::catalog::JET_DIVIDES_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_DIVIDES_16 : Std.U32 := 46#u32
 
 /-- [simplicity_core::jets::catalog::JET_DIVIDES_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_DIVIDES_32 : Std.U32 := 47#u32
 
 /-- [simplicity_core::jets::catalog::JET_DIVIDES_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_DIVIDES_64 : Std.U32 := 48#u32
 
 /-- [simplicity_core::jets::catalog::JET_NEGATE_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_NEGATE_8 : Std.U32 := 49#u32
 
 /-- [simplicity_core::jets::catalog::JET_NEGATE_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_NEGATE_16 : Std.U32 := 50#u32
 
 /-- [simplicity_core::jets::catalog::JET_NEGATE_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_NEGATE_32 : Std.U32 := 51#u32
 
 /-- [simplicity_core::jets::catalog::JET_NEGATE_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_NEGATE_64 : Std.U32 := 52#u32
 
 /-- [simplicity_core::jets::catalog::JET_INCREMENT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_INCREMENT_8 : Std.U32 := 53#u32
 
 /-- [simplicity_core::jets::catalog::JET_INCREMENT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_INCREMENT_16 : Std.U32 := 54#u32
 
 /-- [simplicity_core::jets::catalog::JET_INCREMENT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_INCREMENT_32 : Std.U32 := 55#u32
 
 /-- [simplicity_core::jets::catalog::JET_INCREMENT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_INCREMENT_64 : Std.U32 := 56#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_INCREMENT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_INCREMENT_8 : Std.U32 := 57#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_INCREMENT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_INCREMENT_16 : Std.U32 := 58#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_INCREMENT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_INCREMENT_32 : Std.U32 := 59#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_INCREMENT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_INCREMENT_64 : Std.U32 := 60#u32
 
 /-- [simplicity_core::jets::catalog::JET_DECREMENT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_DECREMENT_8 : Std.U32 := 61#u32
 
 /-- [simplicity_core::jets::catalog::JET_DECREMENT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_DECREMENT_16 : Std.U32 := 62#u32
 
 /-- [simplicity_core::jets::catalog::JET_DECREMENT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_DECREMENT_32 : Std.U32 := 63#u32
 
 /-- [simplicity_core::jets::catalog::JET_DECREMENT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_DECREMENT_64 : Std.U32 := 64#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_DECREMENT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_DECREMENT_8 : Std.U32 := 65#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_DECREMENT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_DECREMENT_16 : Std.U32 := 66#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_DECREMENT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_DECREMENT_32 : Std.U32 := 67#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_DECREMENT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_DECREMENT_64 : Std.U32 := 68#u32
 
 /-- [simplicity_core::jets::catalog::JET_ONE_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_ONE_8 : Std.U32 := 69#u32
 
 /-- [simplicity_core::jets::catalog::JET_ONE_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_ONE_16 : Std.U32 := 70#u32
 
 /-- [simplicity_core::jets::catalog::JET_ONE_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_ONE_32 : Std.U32 := 71#u32
 
 /-- [simplicity_core::jets::catalog::JET_ONE_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_ONE_64 : Std.U32 := 72#u32
 
 /-- [simplicity_core::jets::catalog::JET_IS_ZERO_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_IS_ZERO_8 : Std.U32 := 73#u32
 
 /-- [simplicity_core::jets::catalog::JET_IS_ZERO_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_IS_ZERO_16 : Std.U32 := 74#u32
 
 /-- [simplicity_core::jets::catalog::JET_IS_ZERO_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_IS_ZERO_32 : Std.U32 := 75#u32
 
 /-- [simplicity_core::jets::catalog::JET_IS_ZERO_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_IS_ZERO_64 : Std.U32 := 76#u32
 
 /-- [simplicity_core::jets::catalog::JET_IS_ONE_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_IS_ONE_8 : Std.U32 := 77#u32
 
 /-- [simplicity_core::jets::catalog::JET_IS_ONE_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_IS_ONE_16 : Std.U32 := 78#u32
 
 /-- [simplicity_core::jets::catalog::JET_IS_ONE_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_IS_ONE_32 : Std.U32 := 79#u32
 
 /-- [simplicity_core::jets::catalog::JET_IS_ONE_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_IS_ONE_64 : Std.U32 := 80#u32
 
 /-- [simplicity_core::jets::catalog::JET_LE_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_LE_8 : Std.U32 := 81#u32
 
 /-- [simplicity_core::jets::catalog::JET_LE_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_LE_16 : Std.U32 := 82#u32
 
 /-- [simplicity_core::jets::catalog::JET_LE_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_LE_32 : Std.U32 := 83#u32
 
 /-- [simplicity_core::jets::catalog::JET_LE_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_LE_64 : Std.U32 := 84#u32
 
 /-- [simplicity_core::jets::catalog::JET_LT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_LT_8 : Std.U32 := 85#u32
 
 /-- [simplicity_core::jets::catalog::JET_LT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_LT_16 : Std.U32 := 86#u32
 
 /-- [simplicity_core::jets::catalog::JET_LT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_LT_32 : Std.U32 := 87#u32
 
 /-- [simplicity_core::jets::catalog::JET_LT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_LT_64 : Std.U32 := 88#u32
 
 /-- [simplicity_core::jets::catalog::JET_MIN_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_MIN_8 : Std.U32 := 89#u32
 
 /-- [simplicity_core::jets::catalog::JET_MIN_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_MIN_16 : Std.U32 := 90#u32
 
 /-- [simplicity_core::jets::catalog::JET_MIN_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_MIN_32 : Std.U32 := 91#u32
 
 /-- [simplicity_core::jets::catalog::JET_MIN_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_MIN_64 : Std.U32 := 92#u32
 
 /-- [simplicity_core::jets::catalog::JET_MAX_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_MAX_8 : Std.U32 := 93#u32
 
 /-- [simplicity_core::jets::catalog::JET_MAX_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_MAX_16 : Std.U32 := 94#u32
 
 /-- [simplicity_core::jets::catalog::JET_MAX_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_MAX_32 : Std.U32 := 95#u32
 
 /-- [simplicity_core::jets::catalog::JET_MAX_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_MAX_64 : Std.U32 := 96#u32
 
 /-- [simplicity_core::jets::catalog::JET_MEDIAN_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_MEDIAN_8 : Std.U32 := 97#u32
 
 /-- [simplicity_core::jets::catalog::JET_MEDIAN_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_MEDIAN_16 : Std.U32 := 98#u32
 
 /-- [simplicity_core::jets::catalog::JET_MEDIAN_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_MEDIAN_32 : Std.U32 := 99#u32
 
 /-- [simplicity_core::jets::catalog::JET_MEDIAN_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_MEDIAN_64 : Std.U32 := 100#u32
 
 /-- [simplicity_core::jets::catalog::JET_DIV_MOD_128_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_DIV_MOD_128_64 : Std.U32 := 101#u32
 
 /-- [simplicity_core::jets::catalog::JET_EQ_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_EQ_1 : Std.U32 := 102#u32
 
 /-- [simplicity_core::jets::catalog::JET_EQ_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_EQ_8 : Std.U32 := 103#u32
 
 /-- [simplicity_core::jets::catalog::JET_EQ_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_EQ_16 : Std.U32 := 104#u32
 
 /-- [simplicity_core::jets::catalog::JET_EQ_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_EQ_64 : Std.U32 := 105#u32
 
 /-- [simplicity_core::jets::catalog::JET_PARSE_LOCK]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_PARSE_LOCK : Std.U32 := 106#u32
 
 /-- [simplicity_core::jets::catalog::JET_PARSE_SEQUENCE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_PARSE_SEQUENCE : Std.U32 := 107#u32
 
 /-- [simplicity_core::jets::catalog::JET_AND_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_AND_1 : Std.U32 := 108#u32
 
 /-- [simplicity_core::jets::catalog::JET_AND_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_AND_8 : Std.U32 := 109#u32
 
 /-- [simplicity_core::jets::catalog::JET_AND_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_AND_16 : Std.U32 := 110#u32
 
 /-- [simplicity_core::jets::catalog::JET_AND_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_AND_64 : Std.U32 := 111#u32
 
 /-- [simplicity_core::jets::catalog::JET_OR_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_OR_1 : Std.U32 := 112#u32
 
 /-- [simplicity_core::jets::catalog::JET_OR_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_OR_8 : Std.U32 := 113#u32
 
 /-- [simplicity_core::jets::catalog::JET_OR_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_OR_16 : Std.U32 := 114#u32
 
 /-- [simplicity_core::jets::catalog::JET_OR_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_OR_64 : Std.U32 := 115#u32
 
 /-- [simplicity_core::jets::catalog::JET_XOR_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_XOR_1 : Std.U32 := 116#u32
 
 /-- [simplicity_core::jets::catalog::JET_XOR_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_XOR_8 : Std.U32 := 117#u32
 
 /-- [simplicity_core::jets::catalog::JET_XOR_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_XOR_16 : Std.U32 := 118#u32
 
 /-- [simplicity_core::jets::catalog::JET_XOR_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_XOR_64 : Std.U32 := 119#u32
 
 /-- [simplicity_core::jets::catalog::JET_MAJ_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_MAJ_1 : Std.U32 := 120#u32
 
 /-- [simplicity_core::jets::catalog::JET_MAJ_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_MAJ_8 : Std.U32 := 121#u32
 
 /-- [simplicity_core::jets::catalog::JET_MAJ_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_MAJ_16 : Std.U32 := 122#u32
 
 /-- [simplicity_core::jets::catalog::JET_MAJ_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_MAJ_64 : Std.U32 := 123#u32
 
 /-- [simplicity_core::jets::catalog::JET_XOR_XOR_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_XOR_XOR_1 : Std.U32 := 124#u32
 
 /-- [simplicity_core::jets::catalog::JET_XOR_XOR_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_XOR_XOR_8 : Std.U32 := 125#u32
 
 /-- [simplicity_core::jets::catalog::JET_XOR_XOR_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_XOR_XOR_16 : Std.U32 := 126#u32
 
 /-- [simplicity_core::jets::catalog::JET_XOR_XOR_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_XOR_XOR_32 : Std.U32 := 127#u32
 
 /-- [simplicity_core::jets::catalog::JET_XOR_XOR_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_XOR_XOR_64 : Std.U32 := 128#u32
 
 /-- [simplicity_core::jets::catalog::JET_CH_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_CH_1 : Std.U32 := 129#u32
 
 /-- [simplicity_core::jets::catalog::JET_CH_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_CH_8 : Std.U32 := 130#u32
 
 /-- [simplicity_core::jets::catalog::JET_CH_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_CH_16 : Std.U32 := 131#u32
 
 /-- [simplicity_core::jets::catalog::JET_CH_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_CH_64 : Std.U32 := 132#u32
 
 /-- [simplicity_core::jets::catalog::JET_COMPLEMENT_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_COMPLEMENT_1 : Std.U32 := 133#u32
 
 /-- [simplicity_core::jets::catalog::JET_COMPLEMENT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_COMPLEMENT_8 : Std.U32 := 134#u32
 
 /-- [simplicity_core::jets::catalog::JET_COMPLEMENT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_COMPLEMENT_16 : Std.U32 := 135#u32
 
 /-- [simplicity_core::jets::catalog::JET_COMPLEMENT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_COMPLEMENT_32 : Std.U32 := 136#u32
 
 /-- [simplicity_core::jets::catalog::JET_COMPLEMENT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_COMPLEMENT_64 : Std.U32 := 137#u32
 
 /-- [simplicity_core::jets::catalog::JET_LOW_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_LOW_1 : Std.U32 := 138#u32
 
 /-- [simplicity_core::jets::catalog::JET_LOW_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_LOW_8 : Std.U32 := 139#u32
 
 /-- [simplicity_core::jets::catalog::JET_LOW_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_LOW_16 : Std.U32 := 140#u32
 
 /-- [simplicity_core::jets::catalog::JET_LOW_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_LOW_32 : Std.U32 := 141#u32
 
 /-- [simplicity_core::jets::catalog::JET_LOW_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_LOW_64 : Std.U32 := 142#u32
 
 /-- [simplicity_core::jets::catalog::JET_HIGH_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_HIGH_1 : Std.U32 := 143#u32
 
 /-- [simplicity_core::jets::catalog::JET_HIGH_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_HIGH_8 : Std.U32 := 144#u32
 
 /-- [simplicity_core::jets::catalog::JET_HIGH_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_HIGH_16 : Std.U32 := 145#u32
 
 /-- [simplicity_core::jets::catalog::JET_HIGH_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_HIGH_32 : Std.U32 := 146#u32
 
 /-- [simplicity_core::jets::catalog::JET_HIGH_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_HIGH_64 : Std.U32 := 147#u32
 
 /-- [simplicity_core::jets::catalog::JET_ALL_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_ALL_8 : Std.U32 := 148#u32
 
 /-- [simplicity_core::jets::catalog::JET_ALL_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_ALL_16 : Std.U32 := 149#u32
 
 /-- [simplicity_core::jets::catalog::JET_ALL_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_ALL_32 : Std.U32 := 150#u32
 
 /-- [simplicity_core::jets::catalog::JET_ALL_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_ALL_64 : Std.U32 := 151#u32
 
 /-- [simplicity_core::jets::catalog::JET_SOME_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_SOME_1 : Std.U32 := 152#u32
 
 /-- [simplicity_core::jets::catalog::JET_SOME_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_SOME_8 : Std.U32 := 153#u32
 
 /-- [simplicity_core::jets::catalog::JET_SOME_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_SOME_16 : Std.U32 := 154#u32
 
 /-- [simplicity_core::jets::catalog::JET_SOME_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_SOME_32 : Std.U32 := 155#u32
 
 /-- [simplicity_core::jets::catalog::JET_SOME_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_SOME_64 : Std.U32 := 156#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_8_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_LEFT_SHIFT_8_1 : Std.U32 := 157#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_8_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_LEFT_SHIFT_8_2 : Std.U32 := 158#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_8_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_LEFT_SHIFT_8_4 : Std.U32 := 159#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_16_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_LEFT_SHIFT_16_1 : Std.U32 := 160#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_16_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_LEFT_SHIFT_16_2 : Std.U32 := 161#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_16_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_LEFT_SHIFT_16_4 : Std.U32 := 162#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_16_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_LEFT_SHIFT_16_8 : Std.U32 := 163#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_32_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_LEFT_SHIFT_32_1 : Std.U32 := 164#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_32_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_LEFT_SHIFT_32_2 : Std.U32 := 165#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_32_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_LEFT_SHIFT_32_4 : Std.U32 := 166#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_32_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_LEFT_SHIFT_32_8 : Std.U32 := 167#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_32_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_LEFT_SHIFT_32_16 : Std.U32 := 168#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_64_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_LEFT_SHIFT_64_1 : Std.U32 := 169#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_64_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_LEFT_SHIFT_64_2 : Std.U32 := 170#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_64_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_LEFT_SHIFT_64_4 : Std.U32 := 171#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_64_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_LEFT_SHIFT_64_8 : Std.U32 := 172#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_64_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_LEFT_SHIFT_64_16 : Std.U32 := 173#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_LEFT_SHIFT_64_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_LEFT_SHIFT_64_32 : Std.U32 := 174#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_8_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_RIGHT_SHIFT_8_1 : Std.U32 := 175#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_8_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_RIGHT_SHIFT_8_2 : Std.U32 := 176#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_8_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_RIGHT_SHIFT_8_4 : Std.U32 := 177#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_16_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_RIGHT_SHIFT_16_1 : Std.U32 := 178#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_16_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_RIGHT_SHIFT_16_2 : Std.U32 := 179#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_16_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_RIGHT_SHIFT_16_4 : Std.U32 := 180#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_16_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_RIGHT_SHIFT_16_8 : Std.U32 := 181#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_32_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_RIGHT_SHIFT_32_1 : Std.U32 := 182#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_32_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_RIGHT_SHIFT_32_2 : Std.U32 := 183#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_32_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_RIGHT_SHIFT_32_4 : Std.U32 := 184#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_32_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_RIGHT_SHIFT_32_8 : Std.U32 := 185#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_32_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_RIGHT_SHIFT_32_16 : Std.U32 := 186#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_64_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_RIGHT_SHIFT_64_1 : Std.U32 := 187#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_64_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_RIGHT_SHIFT_64_2 : Std.U32 := 188#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_64_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_RIGHT_SHIFT_64_4 : Std.U32 := 189#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_64_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_RIGHT_SHIFT_64_8 : Std.U32 := 190#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_64_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_RIGHT_SHIFT_64_16 : Std.U32 := 191#u32
 
 /-- [simplicity_core::jets::catalog::JET_FULL_RIGHT_SHIFT_64_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FULL_RIGHT_SHIFT_64_32 : Std.U32 := 192#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFTMOST_8_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFTMOST_8_1 : Std.U32 := 193#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFTMOST_8_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFTMOST_8_2 : Std.U32 := 194#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFTMOST_8_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFTMOST_8_4 : Std.U32 := 195#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFTMOST_16_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFTMOST_16_1 : Std.U32 := 196#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFTMOST_16_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFTMOST_16_2 : Std.U32 := 197#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFTMOST_16_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFTMOST_16_4 : Std.U32 := 198#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFTMOST_16_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFTMOST_16_8 : Std.U32 := 199#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFTMOST_32_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFTMOST_32_1 : Std.U32 := 200#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFTMOST_32_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFTMOST_32_2 : Std.U32 := 201#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFTMOST_32_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFTMOST_32_4 : Std.U32 := 202#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFTMOST_32_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFTMOST_32_8 : Std.U32 := 203#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFTMOST_32_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFTMOST_32_16 : Std.U32 := 204#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFTMOST_64_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFTMOST_64_1 : Std.U32 := 205#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFTMOST_64_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFTMOST_64_2 : Std.U32 := 206#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFTMOST_64_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFTMOST_64_4 : Std.U32 := 207#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFTMOST_64_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFTMOST_64_8 : Std.U32 := 208#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFTMOST_64_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFTMOST_64_16 : Std.U32 := 209#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFTMOST_64_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFTMOST_64_32 : Std.U32 := 210#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHTMOST_8_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHTMOST_8_1 : Std.U32 := 211#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHTMOST_8_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHTMOST_8_2 : Std.U32 := 212#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHTMOST_8_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHTMOST_8_4 : Std.U32 := 213#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHTMOST_16_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHTMOST_16_1 : Std.U32 := 214#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHTMOST_16_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHTMOST_16_2 : Std.U32 := 215#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHTMOST_16_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHTMOST_16_4 : Std.U32 := 216#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHTMOST_16_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHTMOST_16_8 : Std.U32 := 217#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHTMOST_32_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHTMOST_32_1 : Std.U32 := 218#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHTMOST_32_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHTMOST_32_2 : Std.U32 := 219#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHTMOST_32_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHTMOST_32_4 : Std.U32 := 220#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHTMOST_32_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHTMOST_32_8 : Std.U32 := 221#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHTMOST_32_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHTMOST_32_16 : Std.U32 := 222#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHTMOST_64_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHTMOST_64_1 : Std.U32 := 223#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHTMOST_64_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHTMOST_64_2 : Std.U32 := 224#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHTMOST_64_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHTMOST_64_4 : Std.U32 := 225#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHTMOST_64_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHTMOST_64_8 : Std.U32 := 226#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHTMOST_64_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHTMOST_64_16 : Std.U32 := 227#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHTMOST_64_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHTMOST_64_32 : Std.U32 := 228#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_PAD_LOW_1_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_PAD_LOW_1_8 : Std.U32 := 229#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_PAD_LOW_1_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_PAD_LOW_1_16 : Std.U32 := 230#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_PAD_LOW_1_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_PAD_LOW_1_32 : Std.U32 := 231#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_PAD_LOW_1_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_PAD_LOW_1_64 : Std.U32 := 232#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_PAD_LOW_8_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_PAD_LOW_8_16 : Std.U32 := 233#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_PAD_LOW_8_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_PAD_LOW_8_32 : Std.U32 := 234#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_PAD_LOW_8_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_PAD_LOW_8_64 : Std.U32 := 235#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_PAD_LOW_16_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_PAD_LOW_16_32 : Std.U32 := 236#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_PAD_LOW_16_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_PAD_LOW_16_64 : Std.U32 := 237#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_PAD_LOW_32_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_PAD_LOW_32_64 : Std.U32 := 238#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_PAD_HIGH_1_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_PAD_HIGH_1_8 : Std.U32 := 239#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_PAD_HIGH_1_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_PAD_HIGH_1_16 : Std.U32 := 240#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_PAD_HIGH_1_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_PAD_HIGH_1_32 : Std.U32 := 241#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_PAD_HIGH_1_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_PAD_HIGH_1_64 : Std.U32 := 242#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_PAD_HIGH_8_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_PAD_HIGH_8_16 : Std.U32 := 243#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_PAD_HIGH_8_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_PAD_HIGH_8_32 : Std.U32 := 244#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_PAD_HIGH_8_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_PAD_HIGH_8_64 : Std.U32 := 245#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_PAD_HIGH_16_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_PAD_HIGH_16_32 : Std.U32 := 246#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_PAD_HIGH_16_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_PAD_HIGH_16_64 : Std.U32 := 247#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_PAD_HIGH_32_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_PAD_HIGH_32_64 : Std.U32 := 248#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_LOW_1_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_PAD_LOW_1_8 : Std.U32 := 249#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_LOW_1_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_PAD_LOW_1_16 : Std.U32 := 250#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_LOW_1_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_PAD_LOW_1_32 : Std.U32 := 251#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_LOW_1_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_PAD_LOW_1_64 : Std.U32 := 252#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_LOW_8_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_PAD_LOW_8_16 : Std.U32 := 253#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_LOW_8_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_PAD_LOW_8_32 : Std.U32 := 254#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_LOW_8_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_PAD_LOW_8_64 : Std.U32 := 255#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_LOW_16_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_PAD_LOW_16_32 : Std.U32 := 256#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_LOW_16_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_PAD_LOW_16_64 : Std.U32 := 257#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_LOW_32_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_PAD_LOW_32_64 : Std.U32 := 258#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_HIGH_1_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_PAD_HIGH_1_8 : Std.U32 := 259#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_HIGH_1_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_PAD_HIGH_1_16 : Std.U32 := 260#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_HIGH_1_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_PAD_HIGH_1_32 : Std.U32 := 261#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_HIGH_1_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_PAD_HIGH_1_64 : Std.U32 := 262#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_HIGH_8_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_PAD_HIGH_8_16 : Std.U32 := 263#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_HIGH_8_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_PAD_HIGH_8_32 : Std.U32 := 264#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_HIGH_8_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_PAD_HIGH_8_64 : Std.U32 := 265#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_HIGH_16_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_PAD_HIGH_16_32 : Std.U32 := 266#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_HIGH_16_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_PAD_HIGH_16_64 : Std.U32 := 267#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_PAD_HIGH_32_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_PAD_HIGH_32_64 : Std.U32 := 268#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_EXTEND_1_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_EXTEND_1_8 : Std.U32 := 269#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_EXTEND_1_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_EXTEND_1_16 : Std.U32 := 270#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_EXTEND_1_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_EXTEND_1_32 : Std.U32 := 271#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_EXTEND_1_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_EXTEND_1_64 : Std.U32 := 272#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_EXTEND_8_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_EXTEND_8_16 : Std.U32 := 273#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_EXTEND_8_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_EXTEND_8_32 : Std.U32 := 274#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_EXTEND_8_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_EXTEND_8_64 : Std.U32 := 275#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_EXTEND_16_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_EXTEND_16_32 : Std.U32 := 276#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_EXTEND_16_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_EXTEND_16_64 : Std.U32 := 277#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_EXTEND_32_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_EXTEND_32_64 : Std.U32 := 278#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_EXTEND_8_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_EXTEND_8_16 : Std.U32 := 279#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_EXTEND_8_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_EXTEND_8_32 : Std.U32 := 280#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_EXTEND_8_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_EXTEND_8_64 : Std.U32 := 281#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_EXTEND_16_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_EXTEND_16_32 : Std.U32 := 282#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_EXTEND_16_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_EXTEND_16_64 : Std.U32 := 283#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_EXTEND_32_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_EXTEND_32_64 : Std.U32 := 284#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_SHIFT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_SHIFT_8 : Std.U32 := 285#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_SHIFT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_SHIFT_16 : Std.U32 := 286#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_SHIFT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_SHIFT_32 : Std.U32 := 287#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_SHIFT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_SHIFT_64 : Std.U32 := 288#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_SHIFT_WITH_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_SHIFT_WITH_8 : Std.U32 := 289#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_SHIFT_WITH_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_SHIFT_WITH_16 : Std.U32 := 290#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_SHIFT_WITH_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_SHIFT_WITH_32 : Std.U32 := 291#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_SHIFT_WITH_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_SHIFT_WITH_64 : Std.U32 := 292#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_SHIFT_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_SHIFT_8 : Std.U32 := 293#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_SHIFT_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_SHIFT_16 : Std.U32 := 294#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_SHIFT_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_SHIFT_32 : Std.U32 := 295#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_SHIFT_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_SHIFT_64 : Std.U32 := 296#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_SHIFT_WITH_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_SHIFT_WITH_8 : Std.U32 := 297#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_SHIFT_WITH_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_SHIFT_WITH_16 : Std.U32 := 298#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_SHIFT_WITH_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_SHIFT_WITH_32 : Std.U32 := 299#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_SHIFT_WITH_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_SHIFT_WITH_64 : Std.U32 := 300#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_ROTATE_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_ROTATE_8 : Std.U32 := 301#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_ROTATE_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_ROTATE_16 : Std.U32 := 302#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_ROTATE_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_ROTATE_32 : Std.U32 := 303#u32
 
 /-- [simplicity_core::jets::catalog::JET_LEFT_ROTATE_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LEFT_ROTATE_64 : Std.U32 := 304#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_ROTATE_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_ROTATE_8 : Std.U32 := 305#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_ROTATE_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_ROTATE_16 : Std.U32 := 306#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_ROTATE_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_ROTATE_32 : Std.U32 := 307#u32
 
 /-- [simplicity_core::jets::catalog::JET_RIGHT_ROTATE_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_RIGHT_ROTATE_64 : Std.U32 := 308#u32
 
 /-- [simplicity_core::jets::catalog::JET_EQ_256]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_EQ_256 : Std.U32 := 309#u32
 
 /-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_INIT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_SHA_256_CTX_8_INIT : Std.U32 := 310#u32
 
 /-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_SHA_256_CTX_8_ADD_1 : Std.U32 := 311#u32
 
 /-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_2]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_SHA_256_CTX_8_ADD_2 : Std.U32 := 312#u32
 
 /-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_4]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_SHA_256_CTX_8_ADD_4 : Std.U32 := 313#u32
 
 /-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_8]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_SHA_256_CTX_8_ADD_8 : Std.U32 := 314#u32
 
 /-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_16]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_SHA_256_CTX_8_ADD_16 : Std.U32 := 315#u32
 
 /-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_32]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_SHA_256_CTX_8_ADD_32 : Std.U32 := 316#u32
 
 /-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_64]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_SHA_256_CTX_8_ADD_64 : Std.U32 := 317#u32
 
 /-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_128]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_SHA_256_CTX_8_ADD_128 : Std.U32 := 318#u32
 
 /-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_256]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_SHA_256_CTX_8_ADD_256 : Std.U32 := 319#u32
 
 /-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_512]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_SHA_256_CTX_8_ADD_512 : Std.U32 := 320#u32
 
 /-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_ADD_BUFFER_511]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_SHA_256_CTX_8_ADD_BUFFER_511 : Std.U32 := 321#u32
 
 /-- [simplicity_core::jets::catalog::JET_SHA_256_CTX_8_FINALIZE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_SHA_256_CTX_8_FINALIZE : Std.U32 := 322#u32
 
 /-- [simplicity_core::jets::catalog::JET_TAPDATA_INIT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_TAPDATA_INIT : Std.U32 := 323#u32
 
 /-- [simplicity_core::jets::catalog::JET_FE_NORMALIZE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FE_NORMALIZE : Std.U32 := 324#u32
 
 /-- [simplicity_core::jets::catalog::JET_FE_NEGATE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FE_NEGATE : Std.U32 := 325#u32
 
 /-- [simplicity_core::jets::catalog::JET_FE_ADD]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_FE_ADD : Std.U32 := 326#u32
 
 /-- [simplicity_core::jets::catalog::JET_FE_SQUARE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FE_SQUARE : Std.U32 := 327#u32
 
 /-- [simplicity_core::jets::catalog::JET_FE_MULTIPLY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FE_MULTIPLY : Std.U32 := 328#u32
 
 /-- [simplicity_core::jets::catalog::JET_FE_MULTIPLY_BETA]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FE_MULTIPLY_BETA : Std.U32 := 329#u32
 
 /-- [simplicity_core::jets::catalog::JET_FE_INVERT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FE_INVERT : Std.U32 := 330#u32
 
 /-- [simplicity_core::jets::catalog::JET_FE_SQUARE_ROOT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FE_SQUARE_ROOT : Std.U32 := 331#u32
 
 /-- [simplicity_core::jets::catalog::JET_FE_IS_ZERO]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FE_IS_ZERO : Std.U32 := 332#u32
 
 /-- [simplicity_core::jets::catalog::JET_FE_IS_ODD]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_FE_IS_ODD : Std.U32 := 333#u32
 
 /-- [simplicity_core::jets::catalog::JET_SCALAR_NORMALIZE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_SCALAR_NORMALIZE : Std.U32 := 334#u32
 
 /-- [simplicity_core::jets::catalog::JET_SCALAR_NEGATE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_SCALAR_NEGATE : Std.U32 := 335#u32
 
 /-- [simplicity_core::jets::catalog::JET_SCALAR_ADD]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_SCALAR_ADD : Std.U32 := 336#u32
 
 /-- [simplicity_core::jets::catalog::JET_SCALAR_SQUARE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_SCALAR_SQUARE : Std.U32 := 337#u32
 
 /-- [simplicity_core::jets::catalog::JET_SCALAR_MULTIPLY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_SCALAR_MULTIPLY : Std.U32 := 338#u32
 
 /-- [simplicity_core::jets::catalog::JET_SCALAR_MULTIPLY_LAMBDA]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_SCALAR_MULTIPLY_LAMBDA : Std.U32 := 339#u32
 
 /-- [simplicity_core::jets::catalog::JET_SCALAR_INVERT]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_SCALAR_INVERT : Std.U32 := 340#u32
 
 /-- [simplicity_core::jets::catalog::JET_SCALAR_IS_ZERO]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_SCALAR_IS_ZERO : Std.U32 := 341#u32
 
 /-- [simplicity_core::jets::catalog::JET_GEJ_INFINITY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_GEJ_INFINITY : Std.U32 := 342#u32
 
 /-- [simplicity_core::jets::catalog::JET_GEJ_RESCALE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_GEJ_RESCALE : Std.U32 := 343#u32
 
 /-- [simplicity_core::jets::catalog::JET_GEJ_NORMALIZE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_GEJ_NORMALIZE : Std.U32 := 344#u32
 
 /-- [simplicity_core::jets::catalog::JET_GEJ_NEGATE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_GEJ_NEGATE : Std.U32 := 345#u32
 
 /-- [simplicity_core::jets::catalog::JET_GE_NEGATE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_GE_NEGATE : Std.U32 := 346#u32
 
 /-- [simplicity_core::jets::catalog::JET_GEJ_DOUBLE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_GEJ_DOUBLE : Std.U32 := 347#u32
 
 /-- [simplicity_core::jets::catalog::JET_GEJ_ADD]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_GEJ_ADD : Std.U32 := 348#u32
 
 /-- [simplicity_core::jets::catalog::JET_GEJ_GE_ADD_EX]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_GEJ_GE_ADD_EX : Std.U32 := 349#u32
 
 /-- [simplicity_core::jets::catalog::JET_GEJ_GE_ADD]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_GEJ_GE_ADD : Std.U32 := 350#u32
 
 /-- [simplicity_core::jets::catalog::JET_GEJ_IS_INFINITY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_GEJ_IS_INFINITY : Std.U32 := 351#u32
 
 /-- [simplicity_core::jets::catalog::JET_GEJ_EQUIV]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_GEJ_EQUIV : Std.U32 := 352#u32
 
 /-- [simplicity_core::jets::catalog::JET_GEJ_GE_EQUIV]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_GEJ_GE_EQUIV : Std.U32 := 353#u32
 
 /-- [simplicity_core::jets::catalog::JET_GEJ_X_EQUIV]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_GEJ_X_EQUIV : Std.U32 := 354#u32
 
 /-- [simplicity_core::jets::catalog::JET_GEJ_Y_IS_ODD]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_GEJ_Y_IS_ODD : Std.U32 := 355#u32
 
 /-- [simplicity_core::jets::catalog::JET_GEJ_IS_ON_CURVE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_GEJ_IS_ON_CURVE : Std.U32 := 356#u32
 
 /-- [simplicity_core::jets::catalog::JET_GE_IS_ON_CURVE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_GE_IS_ON_CURVE : Std.U32 := 357#u32
 
 /-- [simplicity_core::jets::catalog::JET_DECOMPRESS]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_DECOMPRESS : Std.U32 := 358#u32
 
 /-- [simplicity_core::jets::catalog::JET_SCALE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_SCALE : Std.U32 := 359#u32
 
 /-- [simplicity_core::jets::catalog::JET_GENERATE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_GENERATE : Std.U32 := 360#u32
 
 /-- [simplicity_core::jets::catalog::JET_SWU]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible] def jets.catalog.JET_SWU : Std.U32 := 361#u32
 
 /-- [simplicity_core::jets::catalog::JET_HASH_TO_CURVE]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_HASH_TO_CURVE : Std.U32 := 362#u32
 
 /-- [simplicity_core::jets::catalog::JET_LINEAR_COMBINATION_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LINEAR_COMBINATION_1 : Std.U32 := 363#u32
 
 /-- [simplicity_core::jets::catalog::JET_LINEAR_VERIFY_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_LINEAR_VERIFY_1 : Std.U32 := 364#u32
 
 /-- [simplicity_core::jets::catalog::JET_POINT_VERIFY_1]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_POINT_VERIFY_1 : Std.U32 := 365#u32
 
 /-- [simplicity_core::jets::catalog::JET_BIP_0340_VERIFY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_BIP_0340_VERIFY : Std.U32 := 366#u32
 
 /-- [simplicity_core::jets::catalog::JET_CHECK_SIG_VERIFY]
-    Source: 'crates/core/src/jets/catalog.rs', lines 332:10-332:34
+    Source: 'crates/core/src/jets/catalog.rs', lines 335:10-335:34
     Visibility: public -/
 @[global_simps, irreducible]
 def jets.catalog.JET_CHECK_SIG_VERIFY : Std.U32 := 367#u32
 
 /-- [simplicity_core::jets::core::core_jet_cost]:
-    Source: 'crates/core/src/jets/core.rs', lines 37:0-40:1
+    Source: 'crates/core/src/jets/core.rs', lines 39:0-42:1
     Visibility: public -/
 def jets.core.core_jet_cost
   (jet_id : Std.U32) : RustM (core.result.Result Std.U32 jets.JetError) := do
@@ -35851,7 +35851,7 @@ def jets.core.core_jet_cost
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::jets::core::core_jet_cmr]:
-    Source: 'crates/core/src/jets/core.rs', lines 43:0-46:1
+    Source: 'crates/core/src/jets/core.rs', lines 45:0-48:1
     Visibility: public -/
 def jets.core.core_jet_cmr
   (jet_id : Std.U32) :
@@ -35865,13 +35865,13 @@ def jets.core.core_jet_cmr
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::jets::core::add_carries]:
-    Source: 'crates/core/src/jets/core.rs', lines 289:0-291:1 -/
+    Source: 'crates/core/src/jets/core.rs', lines 305:0-307:1 -/
 def jets.core.add_carries (x : Std.U32) (y : Std.U32) : RustM Bool := do
   let i ← core.num.U32.MAX - y
   ok (i < x)
 
 /-- [simplicity_core::jets::core::jet_add_32]:
-    Source: 'crates/core/src/jets/core.rs', lines 295:0-297:1
+    Source: 'crates/core/src/jets/core.rs', lines 311:0-313:1
     Visibility: public -/
 def jets.core.jet_add_32
   (x : Std.U32) (y : Std.U32) : RustM (Bool × Std.U32) := do
@@ -35880,7 +35880,7 @@ def jets.core.jet_add_32
   ok (b, i)
 
 /-- [simplicity_core::jets::core::jet_full_add_32]:
-    Source: 'crates/core/src/jets/core.rs', lines 302:0-306:1
+    Source: 'crates/core/src/jets/core.rs', lines 318:0-322:1
     Visibility: public -/
 def jets.core.jet_full_add_32
   (c : Bool) (x : Std.U32) (y : Std.U32) : RustM (Bool × Std.U32) := do
@@ -35896,52 +35896,52 @@ def jets.core.jet_full_add_32
   ok (b1, i)
 
 /-- [simplicity_core::jets::core::jet_eq_32]:
-    Source: 'crates/core/src/jets/core.rs', lines 310:0-312:1
+    Source: 'crates/core/src/jets/core.rs', lines 326:0-328:1
     Visibility: public -/
 def jets.core.jet_eq_32 (x : Std.U32) (y : Std.U32) : RustM Bool := do
   ok (x = y)
 
 /-- [simplicity_core::jets::core::jet_and_32]:
-    Source: 'crates/core/src/jets/core.rs', lines 316:0-318:1
+    Source: 'crates/core/src/jets/core.rs', lines 332:0-334:1
     Visibility: public -/
 def jets.core.jet_and_32 (x : Std.U32) (y : Std.U32) : RustM Std.U32 := do
   ok (x &&& y)
 
 /-- [simplicity_core::jets::core::jet_or_32]:
-    Source: 'crates/core/src/jets/core.rs', lines 322:0-324:1
+    Source: 'crates/core/src/jets/core.rs', lines 338:0-340:1
     Visibility: public -/
 def jets.core.jet_or_32 (x : Std.U32) (y : Std.U32) : RustM Std.U32 := do
   ok (x ||| y)
 
 /-- [simplicity_core::jets::core::jet_xor_32]:
-    Source: 'crates/core/src/jets/core.rs', lines 328:0-330:1
+    Source: 'crates/core/src/jets/core.rs', lines 344:0-346:1
     Visibility: public -/
 def jets.core.jet_xor_32 (x : Std.U32) (y : Std.U32) : RustM Std.U32 := do
   ok (x ^^^ y)
 
 /-- [simplicity_core::jets::core::jet_ch_32]:
-    Source: 'crates/core/src/jets/core.rs', lines 334:0-336:1
+    Source: 'crates/core/src/jets/core.rs', lines 350:0-352:1
     Visibility: public -/
 def jets.core.jet_ch_32
   (x : Std.U32) (y : Std.U32) (z : Std.U32) : RustM Std.U32 := do
   sha256.ch x y z
 
 /-- [simplicity_core::jets::core::jet_maj_32]:
-    Source: 'crates/core/src/jets/core.rs', lines 340:0-342:1
+    Source: 'crates/core/src/jets/core.rs', lines 356:0-358:1
     Visibility: public -/
 def jets.core.jet_maj_32
   (x : Std.U32) (y : Std.U32) (z : Std.U32) : RustM Std.U32 := do
   sha256.maj x y z
 
 /-- [simplicity_core::jets::elements::{impl core::clone::Clone for simplicity_core::jets::elements::Confidential}::clone]:
-    Source: 'crates/core/src/jets/elements.rs', lines 153:9-153:14
+    Source: 'crates/core/src/jets/elements.rs', lines 155:9-155:14
     Visibility: public -/
 def jets.elements.Confidential.Insts.CoreCloneClone.clone
   (self : jets.elements.Confidential) : RustM jets.elements.Confidential := do
   ok self
 
 /-- Trait implementation: [simplicity_core::jets::elements::{impl core::clone::Clone for simplicity_core::jets::elements::Confidential}]
-    Source: 'crates/core/src/jets/elements.rs', lines 153:9-153:14 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 155:9-155:14 -/
 @[reducible]
 impl_def jets.elements.Confidential.Insts.CoreCloneClone : core.clone.Clone
   jets.elements.Confidential := {
@@ -35951,7 +35951,7 @@ impl_def jets.elements.Confidential.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [simplicity_core::jets::elements::{impl core::marker::Copy for simplicity_core::jets::elements::Confidential}]
-    Source: 'crates/core/src/jets/elements.rs', lines 153:16-153:20 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 155:16-155:20 -/
 @[reducible]
 def jets.elements.Confidential.Insts.CoreMarkerCopy : core.marker.Copy
   jets.elements.Confidential := {
@@ -35959,14 +35959,14 @@ def jets.elements.Confidential.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [simplicity_core::jets::elements::{impl core::clone::Clone for simplicity_core::jets::elements::Amount}::clone]:
-    Source: 'crates/core/src/jets/elements.rs', lines 161:9-161:14
+    Source: 'crates/core/src/jets/elements.rs', lines 163:9-163:14
     Visibility: public -/
 def jets.elements.Amount.Insts.CoreCloneClone.clone
   (self : jets.elements.Amount) : RustM jets.elements.Amount := do
   ok self
 
 /-- Trait implementation: [simplicity_core::jets::elements::{impl core::clone::Clone for simplicity_core::jets::elements::Amount}]
-    Source: 'crates/core/src/jets/elements.rs', lines 161:9-161:14 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 163:9-163:14 -/
 @[reducible]
 impl_def jets.elements.Amount.Insts.CoreCloneClone : core.clone.Clone
   jets.elements.Amount := {
@@ -35976,15 +35976,187 @@ impl_def jets.elements.Amount.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [simplicity_core::jets::elements::{impl core::marker::Copy for simplicity_core::jets::elements::Amount}]
-    Source: 'crates/core/src/jets/elements.rs', lines 161:16-161:20 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 163:16-163:20 -/
 @[reducible]
 def jets.elements.Amount.Insts.CoreMarkerCopy : core.marker.Copy
   jets.elements.Amount := {
   cloneCloneInst := jets.elements.Amount.Insts.CoreCloneClone
 }
 
+/-- [simplicity_core::jets::elements::{impl core::clone::Clone for simplicity_core::jets::elements::Issuance}::clone]:
+    Source: 'crates/core/src/jets/elements.rs', lines 180:9-180:14
+    Visibility: public -/
+def jets.elements.Issuance.Insts.CoreCloneClone.clone
+  (self : jets.elements.Issuance) : RustM jets.elements.Issuance := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::jets::elements::{impl core::clone::Clone for simplicity_core::jets::elements::Issuance}]
+    Source: 'crates/core/src/jets/elements.rs', lines 180:9-180:14 -/
+@[reducible]
+impl_def jets.elements.Issuance.Insts.CoreCloneClone : core.clone.Clone
+  jets.elements.Issuance := {
+  clone := jets.elements.Issuance.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    jets.elements.Issuance.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::jets::elements::{impl core::marker::Copy for simplicity_core::jets::elements::Issuance}]
+    Source: 'crates/core/src/jets/elements.rs', lines 180:16-180:20 -/
+@[reducible]
+def jets.elements.Issuance.Insts.CoreMarkerCopy : core.marker.Copy
+  jets.elements.Issuance := {
+  cloneCloneInst := jets.elements.Issuance.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::jets::elements::{impl core::clone::Clone for simplicity_core::jets::elements::ElementsInputView}::clone]:
+    Source: 'crates/core/src/jets/elements.rs', lines 195:9-195:14
+    Visibility: public -/
+def jets.elements.ElementsInputView.Insts.CoreCloneClone.clone
+  (self : jets.elements.ElementsInputView) :
+  RustM jets.elements.ElementsInputView
+  := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::jets::elements::{impl core::clone::Clone for simplicity_core::jets::elements::ElementsInputView}]
+    Source: 'crates/core/src/jets/elements.rs', lines 195:9-195:14 -/
+@[reducible]
+impl_def jets.elements.ElementsInputView.Insts.CoreCloneClone :
+  core.clone.Clone jets.elements.ElementsInputView := {
+  clone := jets.elements.ElementsInputView.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    jets.elements.ElementsInputView.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::jets::elements::{impl core::marker::Copy for simplicity_core::jets::elements::ElementsInputView}]
+    Source: 'crates/core/src/jets/elements.rs', lines 195:16-195:20 -/
+@[reducible]
+def jets.elements.ElementsInputView.Insts.CoreMarkerCopy : core.marker.Copy
+  jets.elements.ElementsInputView := {
+  cloneCloneInst := jets.elements.ElementsInputView.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::jets::elements::{impl core::clone::Clone for simplicity_core::jets::elements::Datum}::clone]:
+    Source: 'crates/core/src/jets/elements.rs', lines 206:9-206:14
+    Visibility: public -/
+def jets.elements.Datum.Insts.CoreCloneClone.clone
+  (self : jets.elements.Datum) : RustM jets.elements.Datum := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::jets::elements::{impl core::clone::Clone for simplicity_core::jets::elements::Datum}]
+    Source: 'crates/core/src/jets/elements.rs', lines 206:9-206:14 -/
+@[reducible]
+impl_def jets.elements.Datum.Insts.CoreCloneClone : core.clone.Clone
+  jets.elements.Datum := {
+  clone := jets.elements.Datum.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    jets.elements.Datum.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::jets::elements::{impl core::marker::Copy for simplicity_core::jets::elements::Datum}]
+    Source: 'crates/core/src/jets/elements.rs', lines 206:16-206:20 -/
+@[reducible]
+def jets.elements.Datum.Insts.CoreMarkerCopy : core.marker.Copy
+  jets.elements.Datum := {
+  cloneCloneInst := jets.elements.Datum.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::jets::elements::EMPTY_DATUM]
+    Source: 'crates/core/src/jets/elements.rs', lines 212:0-215:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.elements.EMPTY_DATUM : jets.elements.Datum :=
+  let a := Array.repeat 32#usize 0#u8
+  { code := 0#u8, hash := a }
+
+/-- [simplicity_core::jets::elements::{impl core::clone::Clone for simplicity_core::jets::elements::ElementsOutputView}::clone]:
+    Source: 'crates/core/src/jets/elements.rs', lines 217:9-217:14
+    Visibility: public -/
+def jets.elements.ElementsOutputView.Insts.CoreCloneClone.clone
+  (self : jets.elements.ElementsOutputView) :
+  RustM jets.elements.ElementsOutputView
+  := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::jets::elements::{impl core::clone::Clone for simplicity_core::jets::elements::ElementsOutputView}]
+    Source: 'crates/core/src/jets/elements.rs', lines 217:9-217:14 -/
+@[reducible]
+impl_def jets.elements.ElementsOutputView.Insts.CoreCloneClone :
+  core.clone.Clone jets.elements.ElementsOutputView := {
+  clone := jets.elements.ElementsOutputView.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    jets.elements.ElementsOutputView.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::jets::elements::{impl core::marker::Copy for simplicity_core::jets::elements::ElementsOutputView}]
+    Source: 'crates/core/src/jets/elements.rs', lines 217:16-217:20 -/
+@[reducible]
+def jets.elements.ElementsOutputView.Insts.CoreMarkerCopy : core.marker.Copy
+  jets.elements.ElementsOutputView := {
+  cloneCloneInst := jets.elements.ElementsOutputView.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::jets::elements::{impl core::clone::Clone for simplicity_core::jets::elements::Fee}::clone]:
+    Source: 'crates/core/src/jets/elements.rs', lines 232:9-232:14
+    Visibility: public -/
+def jets.elements.Fee.Insts.CoreCloneClone.clone
+  (self : jets.elements.Fee) : RustM jets.elements.Fee := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::jets::elements::{impl core::clone::Clone for simplicity_core::jets::elements::Fee}]
+    Source: 'crates/core/src/jets/elements.rs', lines 232:9-232:14 -/
+@[reducible]
+impl_def jets.elements.Fee.Insts.CoreCloneClone : core.clone.Clone
+  jets.elements.Fee := {
+  clone := jets.elements.Fee.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    jets.elements.Fee.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::jets::elements::{impl core::marker::Copy for simplicity_core::jets::elements::Fee}]
+    Source: 'crates/core/src/jets/elements.rs', lines 232:16-232:20 -/
+@[reducible]
+def jets.elements.Fee.Insts.CoreMarkerCopy : core.marker.Copy jets.elements.Fee
+  := {
+  cloneCloneInst := jets.elements.Fee.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::jets::elements::EMPTY_FEE]
+    Source: 'crates/core/src/jets/elements.rs', lines 238:0-241:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def jets.elements.EMPTY_FEE : jets.elements.Fee :=
+  let a := Array.repeat 32#usize 0#u8
+  { asset := a, amount := 0#u64 }
+
+/-- [simplicity_core::jets::elements::{impl core::clone::Clone for simplicity_core::jets::elements::ElementsTxView<'a>}::clone]:
+    Source: 'crates/core/src/jets/elements.rs', lines 245:9-245:14
+    Visibility: public -/
+def jets.elements.ElementsTxView.Insts.CoreCloneClone.clone
+  (self : jets.elements.ElementsTxView) :
+  RustM jets.elements.ElementsTxView
+  := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::jets::elements::{impl core::clone::Clone for simplicity_core::jets::elements::ElementsTxView<'a>}]
+    Source: 'crates/core/src/jets/elements.rs', lines 245:9-245:14 -/
+@[reducible]
+impl_def jets.elements.ElementsTxView.Insts.CoreCloneClone : core.clone.Clone
+  jets.elements.ElementsTxView := {
+  clone := jets.elements.ElementsTxView.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    jets.elements.ElementsTxView.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::jets::elements::{impl core::marker::Copy for simplicity_core::jets::elements::ElementsTxView<'a>}]
+    Source: 'crates/core/src/jets/elements.rs', lines 245:16-245:20 -/
+@[reducible]
+def jets.elements.ElementsTxView.Insts.CoreMarkerCopy : core.marker.Copy
+  jets.elements.ElementsTxView := {
+  cloneCloneInst := jets.elements.ElementsTxView.Insts.CoreCloneClone
+}
+
 /-- [simplicity_core::jets::elements::normalize]:
-    Source: 'crates/core/src/jets/elements.rs', lines 168:0-173:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 304:0-309:1 -/
 def jets.elements.normalize
   (a : jets.elements.Amount) : RustM jets.elements.Amount := do
   match a with
@@ -35993,7 +36165,7 @@ def jets.elements.normalize
   | jets.elements.Amount.Blinded _ _ => ok a
 
 /-- [simplicity_core::jets::elements::blinded_asset]:
-    Source: 'crates/core/src/jets/elements.rs', lines 179:0-181:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 315:0-317:1 -/
 def jets.elements.blinded_asset
   (a : jets.elements.Confidential) : RustM Bool := do
   match a with
@@ -36002,7 +36174,7 @@ def jets.elements.blinded_asset
   | jets.elements.Confidential.Blinded _ _ => ok true
 
 /-- [simplicity_core::jets::elements::absent]:
-    Source: 'crates/core/src/jets/elements.rs', lines 187:0-189:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 323:0-325:1 -/
 def jets.elements.absent (a : jets.elements.Amount) : RustM Bool := do
   match a with
   | jets.elements.Amount.None => ok true
@@ -36010,7 +36182,7 @@ def jets.elements.absent (a : jets.elements.Amount) : RustM Bool := do
   | jets.elements.Amount.Blinded _ _ => ok false
 
 /-- [simplicity_core::jets::elements::blinded]:
-    Source: 'crates/core/src/jets/elements.rs', lines 191:0-193:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 327:0-329:1 -/
 def jets.elements.blinded (a : jets.elements.Amount) : RustM Bool := do
   match a with
   | jets.elements.Amount.None => ok false
@@ -36018,7 +36190,7 @@ def jets.elements.blinded (a : jets.elements.Amount) : RustM Bool := do
   | jets.elements.Amount.Blinded _ _ => ok true
 
 /-- [simplicity_core::jets::elements::proof]:
-    Source: 'crates/core/src/jets/elements.rs', lines 195:0-201:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 331:0-337:1 -/
 def jets.elements.proof
   (confidential : Bool) (bytes : Slice Std.U8) :
   RustM (Array Std.U8 32#usize)
@@ -36029,33 +36201,8 @@ def jets.elements.proof
     let s ← lift (Array.to_slice (Std.Array.empty Std.U8))
     sha256.hash_bytes s
 
-/-- [simplicity_core::jets::elements::{impl core::clone::Clone for simplicity_core::jets::elements::Issuance}::clone]:
-    Source: 'crates/core/src/jets/elements.rs', lines 260:9-260:14
-    Visibility: public -/
-def jets.elements.Issuance.Insts.CoreCloneClone.clone
-  (self : jets.elements.Issuance) : RustM jets.elements.Issuance := do
-  ok self
-
-/-- Trait implementation: [simplicity_core::jets::elements::{impl core::clone::Clone for simplicity_core::jets::elements::Issuance}]
-    Source: 'crates/core/src/jets/elements.rs', lines 260:9-260:14 -/
-@[reducible]
-impl_def jets.elements.Issuance.Insts.CoreCloneClone : core.clone.Clone
-  jets.elements.Issuance := {
-  clone := jets.elements.Issuance.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default
-    jets.elements.Issuance.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [simplicity_core::jets::elements::{impl core::marker::Copy for simplicity_core::jets::elements::Issuance}]
-    Source: 'crates/core/src/jets/elements.rs', lines 260:16-260:20 -/
-@[reducible]
-def jets.elements.Issuance.Insts.CoreMarkerCopy : core.marker.Copy
-  jets.elements.Issuance := {
-  cloneCloneInst := jets.elements.Issuance.Insts.CoreCloneClone
-}
-
 /-- [simplicity_core::jets::elements::issuance_fields]:
-    Source: 'crates/core/src/jets/elements.rs', lines 275:0-302:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 387:0-416:1 -/
 def jets.elements.issuance_fields
   (base : jets.tx.BaseInputView) (present : Bool) (reissue : Bool)
   (field : Array Std.U8 32#usize) (asset : jets.elements.Amount)
@@ -36088,7 +36235,7 @@ def jets.elements.issuance_fields
     ok (a, jets.elements.Amount.Explicit 0#u64, a1, a2)
 
 /-- [simplicity_core::jets::elements::issuance]:
-    Source: 'crates/core/src/jets/elements.rs', lines 304:0-325:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 418:0-440:1 -/
 def jets.elements.issuance
   (base : jets.tx.BaseInputView) (raw : jets.elements.RawIssuance) :
   RustM jets.elements.Issuance
@@ -36120,35 +36267,8 @@ def jets.elements.issuance
       token_proof := a2
     }
 
-/-- [simplicity_core::jets::elements::{impl core::clone::Clone for simplicity_core::jets::elements::ElementsInputView}::clone]:
-    Source: 'crates/core/src/jets/elements.rs', lines 327:9-327:14
-    Visibility: public -/
-def jets.elements.ElementsInputView.Insts.CoreCloneClone.clone
-  (self : jets.elements.ElementsInputView) :
-  RustM jets.elements.ElementsInputView
-  := do
-  ok self
-
-/-- Trait implementation: [simplicity_core::jets::elements::{impl core::clone::Clone for simplicity_core::jets::elements::ElementsInputView}]
-    Source: 'crates/core/src/jets/elements.rs', lines 327:9-327:14 -/
-@[reducible]
-impl_def jets.elements.ElementsInputView.Insts.CoreCloneClone :
-  core.clone.Clone jets.elements.ElementsInputView := {
-  clone := jets.elements.ElementsInputView.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default
-    jets.elements.ElementsInputView.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [simplicity_core::jets::elements::{impl core::marker::Copy for simplicity_core::jets::elements::ElementsInputView}]
-    Source: 'crates/core/src/jets/elements.rs', lines 327:16-327:20 -/
-@[reducible]
-def jets.elements.ElementsInputView.Insts.CoreMarkerCopy : core.marker.Copy
-  jets.elements.ElementsInputView := {
-  cloneCloneInst := jets.elements.ElementsInputView.Insts.CoreCloneClone
-}
-
 /-- [simplicity_core::jets::elements::prepare_input]:
-    Source: 'crates/core/src/jets/elements.rs', lines 338:0-352:1
+    Source: 'crates/core/src/jets/elements.rs', lines 444:0-458:1
     Visibility: public -/
 def jets.elements.prepare_input
   (base : jets.tx.BaseInputView) (pegin : jets.tx.OptHash)
@@ -36160,41 +36280,8 @@ def jets.elements.prepare_input
   let i ← jets.elements.issuance base raw
   ok { base, pegin, asset, amount := a, issuance := i }
 
-/-- [simplicity_core::jets::elements::{impl core::clone::Clone for simplicity_core::jets::elements::Datum}::clone]:
-    Source: 'crates/core/src/jets/elements.rs', lines 356:9-356:14
-    Visibility: public -/
-def jets.elements.Datum.Insts.CoreCloneClone.clone
-  (self : jets.elements.Datum) : RustM jets.elements.Datum := do
-  ok self
-
-/-- Trait implementation: [simplicity_core::jets::elements::{impl core::clone::Clone for simplicity_core::jets::elements::Datum}]
-    Source: 'crates/core/src/jets/elements.rs', lines 356:9-356:14 -/
-@[reducible]
-impl_def jets.elements.Datum.Insts.CoreCloneClone : core.clone.Clone
-  jets.elements.Datum := {
-  clone := jets.elements.Datum.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default
-    jets.elements.Datum.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [simplicity_core::jets::elements::{impl core::marker::Copy for simplicity_core::jets::elements::Datum}]
-    Source: 'crates/core/src/jets/elements.rs', lines 356:16-356:20 -/
-@[reducible]
-def jets.elements.Datum.Insts.CoreMarkerCopy : core.marker.Copy
-  jets.elements.Datum := {
-  cloneCloneInst := jets.elements.Datum.Insts.CoreCloneClone
-}
-
-/-- [simplicity_core::jets::elements::EMPTY_DATUM]
-    Source: 'crates/core/src/jets/elements.rs', lines 362:0-365:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.elements.EMPTY_DATUM : jets.elements.Datum :=
-  let a := Array.repeat 32#usize 0#u8
-  { code := 0#u8, hash := a }
-
 /-- [simplicity_core::jets::elements::push_length]:
-    Source: 'crates/core/src/jets/elements.rs', lines 367:0-402:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 460:0-499:1 -/
 def jets.elements.push_length
   (script : Slice Std.U8) (pos : Std.Usize) (op : Std.U8) :
   RustM (core.option.Option (Std.Usize × Std.Usize))
@@ -36270,7 +36357,7 @@ def jets.elements.push_length
             else ok (core.option.Option.Some (next, n))
 
 /-- [simplicity_core::jets::elements::datum]:
-    Source: 'crates/core/src/jets/elements.rs', lines 404:0-416:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 501:0-514:1 -/
 def jets.elements.datum
   (op : Std.U8) (bytes : Slice Std.U8) : RustM jets.elements.Datum := do
   if op >= 79#u8
@@ -36285,7 +36372,7 @@ def jets.elements.datum
     ok { code, hash := a }
 
 /-- [simplicity_core::jets::elements::parse_datum]:
-    Source: 'crates/core/src/jets/elements.rs', lines 418:0-435:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 516:0-535:1 -/
 def jets.elements.parse_datum
   (script : Slice Std.U8) (pos : Std.Usize) :
   RustM (core.option.Option (jets.elements.Datum × Std.Usize))
@@ -36315,7 +36402,7 @@ def jets.elements.parse_datum
           ok (core.option.Option.Some (d, i3))
 
 /-- [simplicity_core::jets::elements::parse_null_data]: loop body 0:
-    Source: 'crates/core/src/jets/elements.rs', lines 445:4-460:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 546:4-562:1 -/
 @[rust_loop_body]
 def jets.elements.parse_null_data_loop.body
   (script : Slice Std.U8) (base : Std.Usize) (data : Slice jets.elements.Datum)
@@ -36349,7 +36436,7 @@ def jets.elements.parse_null_data_loop.body
   else ok (done (core.option.Option.Some count, data))
 
 /-- [simplicity_core::jets::elements::parse_null_data]: loop 0:
-    Source: 'crates/core/src/jets/elements.rs', lines 445:4-460:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 546:4-562:1 -/
 @[rust_loop]
 def jets.elements.parse_null_data_loop
   (script : Slice Std.U8) (data : Slice jets.elements.Datum) (base : Std.Usize)
@@ -36362,7 +36449,7 @@ def jets.elements.parse_null_data_loop
     (data, pos, count)
 
 /-- [simplicity_core::jets::elements::parse_null_data]:
-    Source: 'crates/core/src/jets/elements.rs', lines 439:0-460:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 539:0-562:1 -/
 def jets.elements.parse_null_data
   (script : Slice Std.U8) (data : Slice jets.elements.Datum) (base : Std.Usize)
   :
@@ -36377,35 +36464,8 @@ def jets.elements.parse_null_data
     then ok (core.option.Option.None, data)
     else jets.elements.parse_null_data_loop script data base 1#usize 0#usize
 
-/-- [simplicity_core::jets::elements::{impl core::clone::Clone for simplicity_core::jets::elements::ElementsOutputView}::clone]:
-    Source: 'crates/core/src/jets/elements.rs', lines 462:9-462:14
-    Visibility: public -/
-def jets.elements.ElementsOutputView.Insts.CoreCloneClone.clone
-  (self : jets.elements.ElementsOutputView) :
-  RustM jets.elements.ElementsOutputView
-  := do
-  ok self
-
-/-- Trait implementation: [simplicity_core::jets::elements::{impl core::clone::Clone for simplicity_core::jets::elements::ElementsOutputView}]
-    Source: 'crates/core/src/jets/elements.rs', lines 462:9-462:14 -/
-@[reducible]
-impl_def jets.elements.ElementsOutputView.Insts.CoreCloneClone :
-  core.clone.Clone jets.elements.ElementsOutputView := {
-  clone := jets.elements.ElementsOutputView.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default
-    jets.elements.ElementsOutputView.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [simplicity_core::jets::elements::{impl core::marker::Copy for simplicity_core::jets::elements::ElementsOutputView}]
-    Source: 'crates/core/src/jets/elements.rs', lines 462:16-462:20 -/
-@[reducible]
-def jets.elements.ElementsOutputView.Insts.CoreMarkerCopy : core.marker.Copy
-  jets.elements.ElementsOutputView := {
-  cloneCloneInst := jets.elements.ElementsOutputView.Insts.CoreCloneClone
-}
-
 /-- [simplicity_core::jets::elements::prepare_output]:
-    Source: 'crates/core/src/jets/elements.rs', lines 483:0-519:1
+    Source: 'crates/core/src/jets/elements.rs', lines 570:0-608:1
     Visibility: public -/
 def jets.elements.prepare_output
   (asset : jets.elements.Confidential) (amount : jets.elements.Amount)
@@ -36454,41 +36514,8 @@ def jets.elements.prepare_output
           count
         }, data1, used1)
 
-/-- [simplicity_core::jets::elements::{impl core::clone::Clone for simplicity_core::jets::elements::Fee}::clone]:
-    Source: 'crates/core/src/jets/elements.rs', lines 521:9-521:14
-    Visibility: public -/
-def jets.elements.Fee.Insts.CoreCloneClone.clone
-  (self : jets.elements.Fee) : RustM jets.elements.Fee := do
-  ok self
-
-/-- Trait implementation: [simplicity_core::jets::elements::{impl core::clone::Clone for simplicity_core::jets::elements::Fee}]
-    Source: 'crates/core/src/jets/elements.rs', lines 521:9-521:14 -/
-@[reducible]
-impl_def jets.elements.Fee.Insts.CoreCloneClone : core.clone.Clone
-  jets.elements.Fee := {
-  clone := jets.elements.Fee.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default
-    jets.elements.Fee.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [simplicity_core::jets::elements::{impl core::marker::Copy for simplicity_core::jets::elements::Fee}]
-    Source: 'crates/core/src/jets/elements.rs', lines 521:16-521:20 -/
-@[reducible]
-def jets.elements.Fee.Insts.CoreMarkerCopy : core.marker.Copy jets.elements.Fee
-  := {
-  cloneCloneInst := jets.elements.Fee.Insts.CoreCloneClone
-}
-
-/-- [simplicity_core::jets::elements::EMPTY_FEE]
-    Source: 'crates/core/src/jets/elements.rs', lines 527:0-530:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def jets.elements.EMPTY_FEE : jets.elements.Fee :=
-  let a := Array.repeat 32#usize 0#u8
-  { asset := a, amount := 0#u64 }
-
 /-- [simplicity_core::jets::elements::swap_fees]:
-    Source: 'crates/core/src/jets/elements.rs', lines 536:0-542:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 614:0-620:1 -/
 def jets.elements.swap_fees
   (fees : Slice jets.elements.Fee) (a : Std.Usize) (b : Std.Usize) :
   RustM (Slice jets.elements.Fee)
@@ -36506,7 +36533,7 @@ def jets.elements.swap_fees
   else ok fees
 
 /-- [simplicity_core::jets::elements::larger_child]:
-    Source: 'crates/core/src/jets/elements.rs', lines 544:0-555:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 622:0-633:1 -/
 def jets.elements.larger_child
   (fees : Slice jets.elements.Fee) (left : Std.Usize) («end» : Std.Usize) :
   RustM Std.Usize
@@ -36530,7 +36557,7 @@ def jets.elements.larger_child
   else ok left
 
 /-- [simplicity_core::jets::elements::sift]: loop body 0:
-    Source: 'crates/core/src/jets/elements.rs', lines 560:4-573:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 638:4-653:1 -/
 @[rust_loop_body]
 def jets.elements.sift_loop.body
   («end» : Std.Usize) (fees : Slice jets.elements.Fee) (root : Std.Usize)
@@ -36566,7 +36593,7 @@ def jets.elements.sift_loop.body
   else ok (done fees)
 
 /-- [simplicity_core::jets::elements::sift]: loop 0:
-    Source: 'crates/core/src/jets/elements.rs', lines 560:4-573:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 638:4-653:1 -/
 @[rust_loop]
 def jets.elements.sift_loop
   (fees : Slice jets.elements.Fee) (root : Std.Usize) («end» : Std.Usize)
@@ -36579,7 +36606,7 @@ def jets.elements.sift_loop
     (fees, root, levels)
 
 /-- [simplicity_core::jets::elements::sift]:
-    Source: 'crates/core/src/jets/elements.rs', lines 558:0-573:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 636:0-653:1 -/
 @[reducible]
 def jets.elements.sift
   (fees : Slice jets.elements.Fee) (root : Std.Usize) («end» : Std.Usize) :
@@ -36588,7 +36615,7 @@ def jets.elements.sift
   jets.elements.sift_loop fees root «end» 64#u32
 
 /-- [simplicity_core::jets::elements::sort_fees]: loop body 0:
-    Source: 'crates/core/src/jets/elements.rs', lines 577:4-580:5 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 657:4-660:5 -/
 @[rust_loop_body]
 def jets.elements.sort_fees_loop0.body
   (count : Std.Usize) (fees : Slice jets.elements.Fee) (parent : Std.Usize) :
@@ -36603,7 +36630,7 @@ def jets.elements.sort_fees_loop0.body
   else ok (done fees)
 
 /-- [simplicity_core::jets::elements::sort_fees]: loop 0:
-    Source: 'crates/core/src/jets/elements.rs', lines 577:4-580:5 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 657:4-660:5 -/
 @[rust_loop]
 def jets.elements.sort_fees_loop0
   (fees : Slice jets.elements.Fee) (count : Std.Usize) (parent : Std.Usize) :
@@ -36615,7 +36642,7 @@ def jets.elements.sort_fees_loop0
     (fees, parent)
 
 /-- [simplicity_core::jets::elements::sort_fees]: loop body 1:
-    Source: 'crates/core/src/jets/elements.rs', lines 582:4-586:5 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 663:4-667:5 -/
 @[rust_loop_body]
 def jets.elements.sort_fees_loop1.body
   (fees : Slice jets.elements.Fee) («end» : Std.Usize) :
@@ -36631,7 +36658,7 @@ def jets.elements.sort_fees_loop1.body
   else ok (done fees)
 
 /-- [simplicity_core::jets::elements::sort_fees]: loop 1:
-    Source: 'crates/core/src/jets/elements.rs', lines 582:4-586:5 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 663:4-667:5 -/
 @[rust_loop]
 def jets.elements.sort_fees_loop1
   (fees : Slice jets.elements.Fee) («end» : Std.Usize) :
@@ -36642,7 +36669,7 @@ def jets.elements.sort_fees_loop1
     (fees, «end»)
 
 /-- [simplicity_core::jets::elements::sort_fees]:
-    Source: 'crates/core/src/jets/elements.rs', lines 575:0-587:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 655:0-668:1 -/
 def jets.elements.sort_fees
   (fees : Slice jets.elements.Fee) (count : Std.Usize) :
   RustM (Slice jets.elements.Fee)
@@ -36652,7 +36679,7 @@ def jets.elements.sort_fees
   jets.elements.sort_fees_loop1 fees1 count
 
 /-- [simplicity_core::jets::elements::aggregate]: loop body 0:
-    Source: 'crates/core/src/jets/elements.rs', lines 592:4-605:5 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 673:4-686:5 -/
 @[rust_loop_body]
 def jets.elements.aggregate_loop.body
   (count : Std.Usize) (fees : Slice jets.elements.Fee) (used : Std.Usize)
@@ -36700,7 +36727,7 @@ def jets.elements.aggregate_loop.body
   else ok (done (used, fees))
 
 /-- [simplicity_core::jets::elements::aggregate]: loop 0:
-    Source: 'crates/core/src/jets/elements.rs', lines 592:4-605:5 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 673:4-686:5 -/
 @[rust_loop]
 def jets.elements.aggregate_loop
   (fees : Slice jets.elements.Fee) (count : Std.Usize) (used : Std.Usize)
@@ -36713,7 +36740,7 @@ def jets.elements.aggregate_loop
     (fees, used, i)
 
 /-- [simplicity_core::jets::elements::aggregate]:
-    Source: 'crates/core/src/jets/elements.rs', lines 589:0-607:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 670:0-689:1 -/
 @[reducible]
 def jets.elements.aggregate
   (fees : Slice jets.elements.Fee) (count : Std.Usize) :
@@ -36722,7 +36749,7 @@ def jets.elements.aggregate
   jets.elements.aggregate_loop fees count 0#usize 0#usize
 
 /-- [simplicity_core::jets::elements::fee_row]:
-    Source: 'crates/core/src/jets/elements.rs', lines 609:0-614:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 691:0-696:1 -/
 def jets.elements.fee_row
   (o : jets.elements.ElementsOutputView) : RustM jets.elements.Fee := do
   match o.asset with
@@ -36735,7 +36762,7 @@ def jets.elements.fee_row
   | jets.elements.Confidential.Blinded _ _ => ok jets.elements.EMPTY_FEE
 
 /-- [simplicity_core::jets::elements::prepare_fees]: loop body 0:
-    Source: 'crates/core/src/jets/elements.rs', lines 619:4-632:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 701:4-715:1 -/
 @[rust_loop_body]
 def jets.elements.prepare_fees_loop.body
   (outputs : Slice jets.elements.ElementsOutputView)
@@ -36767,7 +36794,7 @@ def jets.elements.prepare_fees_loop.body
     ok (done (core.result.Result.Ok i2, fees2))
 
 /-- [simplicity_core::jets::elements::prepare_fees]: loop 0:
-    Source: 'crates/core/src/jets/elements.rs', lines 619:4-632:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 701:4-715:1 -/
 @[rust_loop]
 def jets.elements.prepare_fees_loop
   (outputs : Slice jets.elements.ElementsOutputView)
@@ -36781,7 +36808,7 @@ def jets.elements.prepare_fees_loop
     (fees, count, i)
 
 /-- [simplicity_core::jets::elements::prepare_fees]:
-    Source: 'crates/core/src/jets/elements.rs', lines 616:0-632:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 698:0-715:1 -/
 @[reducible]
 def jets.elements.prepare_fees
   (outputs : Slice jets.elements.ElementsOutputView)
@@ -36791,35 +36818,8 @@ def jets.elements.prepare_fees
   := do
   jets.elements.prepare_fees_loop outputs fees 0#usize 0#usize
 
-/-- [simplicity_core::jets::elements::{impl core::clone::Clone for simplicity_core::jets::elements::ElementsTxView<'a>}::clone]:
-    Source: 'crates/core/src/jets/elements.rs', lines 662:9-662:14
-    Visibility: public -/
-def jets.elements.ElementsTxView.Insts.CoreCloneClone.clone
-  (self : jets.elements.ElementsTxView) :
-  RustM jets.elements.ElementsTxView
-  := do
-  ok self
-
-/-- Trait implementation: [simplicity_core::jets::elements::{impl core::clone::Clone for simplicity_core::jets::elements::ElementsTxView<'a>}]
-    Source: 'crates/core/src/jets/elements.rs', lines 662:9-662:14 -/
-@[reducible]
-impl_def jets.elements.ElementsTxView.Insts.CoreCloneClone : core.clone.Clone
-  jets.elements.ElementsTxView := {
-  clone := jets.elements.ElementsTxView.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default
-    jets.elements.ElementsTxView.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [simplicity_core::jets::elements::{impl core::marker::Copy for simplicity_core::jets::elements::ElementsTxView<'a>}]
-    Source: 'crates/core/src/jets/elements.rs', lines 662:16-662:20 -/
-@[reducible]
-def jets.elements.ElementsTxView.Insts.CoreMarkerCopy : core.marker.Copy
-  jets.elements.ElementsTxView := {
-  cloneCloneInst := jets.elements.ElementsTxView.Insts.CoreCloneClone
-}
-
 /-- [simplicity_core::jets::elements::hash_inputs]: loop body 0:
-    Source: 'crates/core/src/jets/elements.rs', lines 752:4-776:5 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 778:4-803:5 -/
 @[rust_loop_body]
 def jets.elements.hash_inputs_loop.body
   (rows : Slice jets.elements.ElementsInputView) (version : Std.U32)
@@ -36882,7 +36882,7 @@ def jets.elements.hash_inputs_loop.body
       distance, duration))
 
 /-- [simplicity_core::jets::elements::hash_inputs]: loop 0:
-    Source: 'crates/core/src/jets/elements.rs', lines 752:4-776:5 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 778:4-803:5 -/
 @[rust_loop]
 def jets.elements.hash_inputs_loop
   (rows : Slice jets.elements.ElementsInputView) (version : Std.U32)
@@ -36903,7 +36903,7 @@ def jets.elements.hash_inputs_loop
       duration, i)
 
 /-- [simplicity_core::jets::elements::hash_inputs]:
-    Source: 'crates/core/src/jets/elements.rs', lines 741:0-788:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 766:0-816:1 -/
 def jets.elements.hash_inputs
   (rows : Slice jets.elements.ElementsInputView) (version : Std.U32) :
   RustM jets.elements.Inputs
@@ -36933,7 +36933,7 @@ def jets.elements.hash_inputs
     }
 
 /-- [simplicity_core::jets::elements::hash_issuances]: loop body 0:
-    Source: 'crates/core/src/jets/elements.rs', lines 826:4-833:5 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 855:4-862:5 -/
 @[rust_loop_body]
 def jets.elements.hash_issuances_loop.body
   (rows : Slice jets.elements.ElementsInputView)
@@ -36962,7 +36962,7 @@ def jets.elements.hash_issuances_loop.body
   else ok (done (assets, tokens, proofs, blinding))
 
 /-- [simplicity_core::jets::elements::hash_issuances]: loop 0:
-    Source: 'crates/core/src/jets/elements.rs', lines 826:4-833:5 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 855:4-862:5 -/
 @[rust_loop]
 def jets.elements.hash_issuances_loop
   (rows : Slice jets.elements.ElementsInputView)
@@ -36979,7 +36979,7 @@ def jets.elements.hash_issuances_loop
     (assets, tokens, proofs, blinding, i)
 
 /-- [simplicity_core::jets::elements::hash_issuances]:
-    Source: 'crates/core/src/jets/elements.rs', lines 820:0-840:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 848:0-870:1 -/
 def jets.elements.hash_issuances
   (rows : Slice jets.elements.ElementsInputView) :
   RustM jets.elements.Issuances
@@ -36994,7 +36994,7 @@ def jets.elements.hash_issuances
   ok { assets := a, tokens := a1, proofs := a2, blinding := a3 }
 
 /-- [simplicity_core::jets::elements::hash_outputs]: loop body 0:
-    Source: 'crates/core/src/jets/elements.rs', lines 858:4-866:5 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 889:4-897:5 -/
 @[rust_loop_body]
 def jets.elements.hash_outputs_loop.body
   (rows : Slice jets.elements.ElementsOutputView)
@@ -37023,7 +37023,7 @@ def jets.elements.hash_outputs_loop.body
   else ok (done (amounts, nonces, scripts, ranges, surjections))
 
 /-- [simplicity_core::jets::elements::hash_outputs]: loop 0:
-    Source: 'crates/core/src/jets/elements.rs', lines 858:4-866:5 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 889:4-897:5 -/
 @[rust_loop]
 def jets.elements.hash_outputs_loop
   (rows : Slice jets.elements.ElementsOutputView)
@@ -37040,7 +37040,7 @@ def jets.elements.hash_outputs_loop
     (amounts, nonces, scripts, ranges, surjections, i)
 
 /-- [simplicity_core::jets::elements::hash_outputs]:
-    Source: 'crates/core/src/jets/elements.rs', lines 851:0-874:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 881:0-906:1 -/
 def jets.elements.hash_outputs
   (rows : Slice jets.elements.ElementsOutputView) :
   RustM jets.elements.Outputs
@@ -37064,7 +37064,7 @@ def jets.elements.hash_outputs
     }
 
 /-- [simplicity_core::jets::elements::four]:
-    Source: 'crates/core/src/jets/elements.rs', lines 876:0-883:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 908:0-915:1 -/
 def jets.elements.four
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize)
   (c : Array Std.U8 32#usize) (d : Array Std.U8 32#usize) :
@@ -37082,7 +37082,7 @@ def jets.elements.four
   jets.tx.finish ctx4
 
 /-- [simplicity_core::jets::elements::output_ranges_fit]: loop body 0:
-    Source: 'crates/core/src/jets/elements.rs', lines 887:4-895:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 919:4-928:1 -/
 @[rust_loop_body]
 def jets.elements.output_ranges_fit_loop.body
   (outputs : Slice jets.elements.ElementsOutputView) (len : Std.Usize)
@@ -37103,7 +37103,7 @@ def jets.elements.output_ranges_fit_loop.body
   else ok (done true)
 
 /-- [simplicity_core::jets::elements::output_ranges_fit]: loop 0:
-    Source: 'crates/core/src/jets/elements.rs', lines 887:4-895:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 919:4-928:1 -/
 @[rust_loop]
 def jets.elements.output_ranges_fit_loop
   (outputs : Slice jets.elements.ElementsOutputView) (len : Std.Usize)
@@ -37115,7 +37115,7 @@ def jets.elements.output_ranges_fit_loop
     left
 
 /-- [simplicity_core::jets::elements::output_ranges_fit]:
-    Source: 'crates/core/src/jets/elements.rs', lines 885:0-895:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 917:0-928:1 -/
 def jets.elements.output_ranges_fit
   (outputs : Slice jets.elements.ElementsOutputView) (len : Std.Usize) :
   RustM Bool
@@ -37124,7 +37124,7 @@ def jets.elements.output_ranges_fit
   jets.elements.output_ranges_fit_loop outputs len left
 
 /-- [simplicity_core::jets::elements::prepare_elements_cache]:
-    Source: 'crates/core/src/jets/elements.rs', lines 900:0-949:1
+    Source: 'crates/core/src/jets/elements.rs', lines 933:0-986:1
     Visibility: public -/
 def jets.elements.prepare_elements_cache
   (tx : jets.elements.ElementsTxView) (fees : Slice jets.elements.Fee) :
@@ -37196,7 +37196,7 @@ def jets.elements.prepare_elements_cache
       else ok (core.result.Result.Err jets.JetError.OutOfBounds, fees)
 
 /-- [simplicity_core::jets::elements::{simplicity_core::jets::elements::ElementsCache<'a>}::run]:
-    Source: 'crates/core/src/jets/elements.rs', lines 953:4-977:5
+    Source: 'crates/core/src/jets/elements.rs', lines 990:4-1016:5
     Visibility: public -/
 def jets.elements.ElementsCache.run
   (self : jets.elements.ElementsCache) (tap : jets.tx.TapView)
@@ -37255,7 +37255,7 @@ def jets.JetError.Insts.CoreMarkerCopy : core.marker.Copy jets.JetError := {
 }
 
 /-- [simplicity_core::jets::secp256k1_curve::{impl core::clone::Clone for simplicity_core::jets::secp256k1_curve::Jacobian}::clone]:
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 18:9-18:14
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 21:9-21:14
     Visibility: public -/
 def jets.secp256k1_curve.Jacobian.Insts.CoreCloneClone.clone
   (self : jets.secp256k1_curve.Jacobian) :
@@ -37264,7 +37264,7 @@ def jets.secp256k1_curve.Jacobian.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [simplicity_core::jets::secp256k1_curve::{impl core::clone::Clone for simplicity_core::jets::secp256k1_curve::Jacobian}]
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 18:9-18:14 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 21:9-21:14 -/
 @[reducible]
 impl_def jets.secp256k1_curve.Jacobian.Insts.CoreCloneClone : core.clone.Clone
   jets.secp256k1_curve.Jacobian := {
@@ -37274,7 +37274,7 @@ impl_def jets.secp256k1_curve.Jacobian.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [simplicity_core::jets::secp256k1_curve::{impl core::marker::Copy for simplicity_core::jets::secp256k1_curve::Jacobian}]
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 18:16-18:20 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 21:16-21:20 -/
 @[reducible]
 def jets.secp256k1_curve.Jacobian.Insts.CoreMarkerCopy : core.marker.Copy
   jets.secp256k1_curve.Jacobian := {
@@ -37442,7 +37442,7 @@ def jets.tx.copy_hash_loop
     (out, i)
 
 /-- [simplicity_core::jets::tx::copy_hash]:
-    Source: 'crates/core/src/jets/tx.rs', lines 50:0-61:1 -/
+    Source: 'crates/core/src/jets/tx.rs', lines 50:0-62:1 -/
 def jets.tx.copy_hash
   (data : Slice Std.U8) (start : Std.Usize) :
   RustM (Array Std.U8 32#usize)
@@ -37451,7 +37451,7 @@ def jets.tx.copy_hash
   jets.tx.copy_hash_loop data start out 0#usize
 
 /-- [simplicity_core::jets::tx::parse_control_block]: loop body 0:
-    Source: 'crates/core/src/jets/tx.rs', lines 83:4-88:5
+    Source: 'crates/core/src/jets/tx.rs', lines 85:4-90:5
     Visibility: public -/
 @[rust_loop_body]
 def jets.tx.parse_control_block_loop.body
@@ -37477,7 +37477,7 @@ def jets.tx.parse_control_block_loop.body
   else ok (done path)
 
 /-- [simplicity_core::jets::tx::parse_control_block]: loop 0:
-    Source: 'crates/core/src/jets/tx.rs', lines 83:4-88:5
+    Source: 'crates/core/src/jets/tx.rs', lines 85:4-90:5
     Visibility: public -/
 @[rust_loop]
 def jets.tx.parse_control_block_loop
@@ -37491,7 +37491,7 @@ def jets.tx.parse_control_block_loop
     (path, i)
 
 /-- [simplicity_core::jets::tx::parse_control_block]:
-    Source: 'crates/core/src/jets/tx.rs', lines 66:0-90:1
+    Source: 'crates/core/src/jets/tx.rs', lines 67:0-93:1
     Visibility: public -/
 def jets.tx.parse_control_block
   (control : Slice Std.U8) (path : Slice (Array Std.U8 32#usize)) :
@@ -37523,14 +37523,14 @@ def jets.tx.parse_control_block
           ok (core.result.Result.Ok (version, a, depth), path1)
 
 /-- [simplicity_core::node::{impl core::clone::Clone for simplicity_core::node::Node}::clone]:
-    Source: 'crates/core/src/node.rs', lines 83:9-83:14
+    Source: 'crates/core/src/node.rs', lines 86:9-86:14
     Visibility: public -/
 def node.Node.Insts.CoreCloneClone.clone
   (self : node.Node) : RustM node.Node := do
   ok self
 
 /-- Trait implementation: [simplicity_core::node::{impl core::clone::Clone for simplicity_core::node::Node}]
-    Source: 'crates/core/src/node.rs', lines 83:9-83:14 -/
+    Source: 'crates/core/src/node.rs', lines 86:9-86:14 -/
 @[reducible]
 impl_def node.Node.Insts.CoreCloneClone : core.clone.Clone node.Node := {
   clone := node.Node.Insts.CoreCloneClone.clone
@@ -37539,21 +37539,21 @@ impl_def node.Node.Insts.CoreCloneClone : core.clone.Clone node.Node := {
 }
 
 /-- Trait implementation: [simplicity_core::node::{impl core::marker::Copy for simplicity_core::node::Node}]
-    Source: 'crates/core/src/node.rs', lines 83:16-83:20 -/
+    Source: 'crates/core/src/node.rs', lines 86:16-86:20 -/
 @[reducible]
 def node.Node.Insts.CoreMarkerCopy : core.marker.Copy node.Node := {
   cloneCloneInst := node.Node.Insts.CoreCloneClone
 }
 
 /-- [simplicity_core::node::{impl core::clone::Clone for simplicity_core::node::NodeRoots}::clone]:
-    Source: 'crates/core/src/node.rs', lines 106:9-106:14
+    Source: 'crates/core/src/node.rs', lines 109:9-109:14
     Visibility: public -/
 def node.NodeRoots.Insts.CoreCloneClone.clone
   (self : node.NodeRoots) : RustM node.NodeRoots := do
   ok self
 
 /-- Trait implementation: [simplicity_core::node::{impl core::clone::Clone for simplicity_core::node::NodeRoots}]
-    Source: 'crates/core/src/node.rs', lines 106:9-106:14 -/
+    Source: 'crates/core/src/node.rs', lines 109:9-109:14 -/
 @[reducible]
 impl_def node.NodeRoots.Insts.CoreCloneClone : core.clone.Clone node.NodeRoots
   := {
@@ -37563,21 +37563,21 @@ impl_def node.NodeRoots.Insts.CoreCloneClone : core.clone.Clone node.NodeRoots
 }
 
 /-- Trait implementation: [simplicity_core::node::{impl core::marker::Copy for simplicity_core::node::NodeRoots}]
-    Source: 'crates/core/src/node.rs', lines 106:16-106:20 -/
+    Source: 'crates/core/src/node.rs', lines 109:16-109:20 -/
 @[reducible]
 def node.NodeRoots.Insts.CoreMarkerCopy : core.marker.Copy node.NodeRoots := {
   cloneCloneInst := node.NodeRoots.Insts.CoreCloneClone
 }
 
 /-- [simplicity_core::node::{impl core::clone::Clone for simplicity_core::node::NodeError}::clone]:
-    Source: 'crates/core/src/node.rs', lines 121:9-121:14
+    Source: 'crates/core/src/node.rs', lines 124:9-124:14
     Visibility: public -/
 def node.NodeError.Insts.CoreCloneClone.clone
   (self : node.NodeError) : RustM node.NodeError := do
   ok self
 
 /-- Trait implementation: [simplicity_core::node::{impl core::clone::Clone for simplicity_core::node::NodeError}]
-    Source: 'crates/core/src/node.rs', lines 121:9-121:14 -/
+    Source: 'crates/core/src/node.rs', lines 124:9-124:14 -/
 @[reducible]
 impl_def node.NodeError.Insts.CoreCloneClone : core.clone.Clone node.NodeError
   := {
@@ -37587,21 +37587,29 @@ impl_def node.NodeError.Insts.CoreCloneClone : core.clone.Clone node.NodeError
 }
 
 /-- Trait implementation: [simplicity_core::node::{impl core::marker::Copy for simplicity_core::node::NodeError}]
-    Source: 'crates/core/src/node.rs', lines 121:16-121:20 -/
+    Source: 'crates/core/src/node.rs', lines 124:16-124:20 -/
 @[reducible]
 def node.NodeError.Insts.CoreMarkerCopy : core.marker.Copy node.NodeError := {
   cloneCloneInst := node.NodeError.Insts.CoreCloneClone
 }
 
+/-- [simplicity_core::prune::NONE]
+    Source: 'crates/core/src/prune.rs', lines 24:0-24:27 -/
+@[global_simps, irreducible] def prune.NONE : Std.U32 := core.num.U32.MAX
+
+/-- [simplicity_core::prune::LEAF]
+    Source: 'crates/core/src/prune.rs', lines 28:0-28:26 -/
+@[global_simps, irreducible] def prune.LEAF : RustM Std.U32 := 1#u32 <<< 31#i32
+
 /-- [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::PruneError}::clone]:
-    Source: 'crates/core/src/prune.rs', lines 22:9-22:14
+    Source: 'crates/core/src/prune.rs', lines 30:9-30:14
     Visibility: public -/
 def prune.PruneError.Insts.CoreCloneClone.clone
   (self : prune.PruneError) : RustM prune.PruneError := do
   ok self
 
 /-- Trait implementation: [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::PruneError}]
-    Source: 'crates/core/src/prune.rs', lines 22:9-22:14 -/
+    Source: 'crates/core/src/prune.rs', lines 30:9-30:14 -/
 @[reducible]
 impl_def prune.PruneError.Insts.CoreCloneClone : core.clone.Clone
   prune.PruneError := {
@@ -37611,20 +37619,12 @@ impl_def prune.PruneError.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [simplicity_core::prune::{impl core::marker::Copy for simplicity_core::prune::PruneError}]
-    Source: 'crates/core/src/prune.rs', lines 22:16-22:20 -/
+    Source: 'crates/core/src/prune.rs', lines 30:16-30:20 -/
 @[reducible]
 def prune.PruneError.Insts.CoreMarkerCopy : core.marker.Copy prune.PruneError
   := {
   cloneCloneInst := prune.PruneError.Insts.CoreCloneClone
 }
-
-/-- [simplicity_core::prune::NONE]
-    Source: 'crates/core/src/prune.rs', lines 32:0-32:27 -/
-@[global_simps, irreducible] def prune.NONE : Std.U32 := core.num.U32.MAX
-
-/-- [simplicity_core::prune::LEAF]
-    Source: 'crates/core/src/prune.rs', lines 37:0-37:26 -/
-@[global_simps, irreducible] def prune.LEAF : RustM Std.U32 := 1#u32 <<< 31#i32
 
 /-- [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Key}::clone]:
     Source: 'crates/core/src/prune.rs', lines 39:9-39:14
@@ -37649,16 +37649,93 @@ def prune.Key.Insts.CoreMarkerCopy : core.marker.Copy prune.Key := {
   cloneCloneInst := prune.Key.Insts.CoreCloneClone
 }
 
+/-- [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Pending}::clone]:
+    Source: 'crates/core/src/prune.rs', lines 50:9-50:14
+    Visibility: public -/
+def prune.Pending.Insts.CoreCloneClone.clone
+  (self : prune.Pending) : RustM prune.Pending := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Pending}]
+    Source: 'crates/core/src/prune.rs', lines 50:9-50:14 -/
+@[reducible]
+impl_def prune.Pending.Insts.CoreCloneClone : core.clone.Clone prune.Pending
+  := {
+  clone := prune.Pending.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    prune.Pending.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::prune::{impl core::marker::Copy for simplicity_core::prune::Pending}]
+    Source: 'crates/core/src/prune.rs', lines 50:16-50:20 -/
+@[reducible]
+def prune.Pending.Insts.CoreMarkerCopy : core.marker.Copy prune.Pending := {
+  cloneCloneInst := prune.Pending.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Pruned}::clone]:
+    Source: 'crates/core/src/prune.rs', lines 58:9-58:14
+    Visibility: public -/
+def prune.Pruned.Insts.CoreCloneClone.clone
+  (self : prune.Pruned) : RustM prune.Pruned := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Pruned}]
+    Source: 'crates/core/src/prune.rs', lines 58:9-58:14 -/
+@[reducible]
+impl_def prune.Pruned.Insts.CoreCloneClone : core.clone.Clone prune.Pruned := {
+  clone := prune.Pruned.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    prune.Pruned.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::prune::{impl core::marker::Copy for simplicity_core::prune::Pruned}]
+    Source: 'crates/core/src/prune.rs', lines 58:16-58:20 -/
+@[reducible]
+def prune.Pruned.Insts.CoreMarkerCopy : core.marker.Copy prune.Pruned := {
+  cloneCloneInst := prune.Pruned.Insts.CoreCloneClone
+}
+
+/-- [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Run<'a>}::clone]:
+    Source: 'crates/core/src/prune.rs', lines 68:9-68:14
+    Visibility: public -/
+def prune.Run.Insts.CoreCloneClone.clone
+  (self : prune.Run) : RustM prune.Run := do
+  ok self
+
+/-- Trait implementation: [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Run<'a>}]
+    Source: 'crates/core/src/prune.rs', lines 68:9-68:14 -/
+@[reducible]
+impl_def prune.Run.Insts.CoreCloneClone : core.clone.Clone prune.Run := {
+  clone := prune.Run.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    prune.Run.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [simplicity_core::prune::{impl core::marker::Copy for simplicity_core::prune::Run<'a>}]
+    Source: 'crates/core/src/prune.rs', lines 68:16-68:20 -/
+@[reducible]
+def prune.Run.Insts.CoreMarkerCopy : core.marker.Copy prune.Run := {
+  cloneCloneInst := prune.Run.Insts.CoreCloneClone
+}
+
 /-- [simplicity_core::prune::EMPTY_KEY]
-    Source: 'crates/core/src/prune.rs', lines 48:0-54:2
+    Source: 'crates/core/src/prune.rs', lines 75:0-81:2
     Visibility: public -/
 @[global_simps, irreducible]
 def prune.EMPTY_KEY : prune.Key :=
   let a := Array.repeat 32#usize 0#u8
   { digest := a, value := 0#u32, bit := 0#u32, zero := 0#u32, one := 0#u32 }
 
+/-- [simplicity_core::prune::EMPTY_PENDING]
+    Source: 'crates/core/src/prune.rs', lines 83:0-87:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def prune.EMPTY_PENDING : prune.Pending :=
+  { old := 0#u32, edge := 0#u32, record := codec.EMPTY_WIRE }
+
 /-- [simplicity_core::prune::difference]: loop body 0:
-    Source: 'crates/core/src/prune.rs', lines 59:4-67:5 -/
+    Source: 'crates/core/src/prune.rs', lines 92:4-100:5 -/
 @[rust_loop_body]
 def prune.difference_loop.body
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) (left : Std.U32) :
@@ -37686,7 +37763,7 @@ def prune.difference_loop.body
   else ok (done 256#u32)
 
 /-- [simplicity_core::prune::difference]: loop 0:
-    Source: 'crates/core/src/prune.rs', lines 59:4-67:5 -/
+    Source: 'crates/core/src/prune.rs', lines 92:4-100:5 -/
 @[rust_loop]
 def prune.difference_loop
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) (left : Std.U32) :
@@ -37697,14 +37774,14 @@ def prune.difference_loop
     left
 
 /-- [simplicity_core::prune::difference]:
-    Source: 'crates/core/src/prune.rs', lines 56:0-69:1 -/
+    Source: 'crates/core/src/prune.rs', lines 89:0-103:1 -/
 @[reducible]
 def prune.difference
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) : RustM Std.U32 := do
   prune.difference_loop a b 32#u32
 
 /-- [simplicity_core::prune::zero]:
-    Source: 'crates/core/src/prune.rs', lines 71:0-73:1 -/
+    Source: 'crates/core/src/prune.rs', lines 105:0-107:1 -/
 def prune.zero (key : Array Std.U8 32#usize) (bit : Std.U32) : RustM Bool := do
   let i ← bit >>> 3#u32
   let i1 ← lift (i &&& 31#u32)
@@ -37716,7 +37793,7 @@ def prune.zero (key : Array Std.U8 32#usize) (bit : Std.U32) : RustM Bool := do
   ok (i6 = 0#u8)
 
 /-- [simplicity_core::prune::descend]: loop body 0:
-    Source: 'crates/core/src/prune.rs', lines 79:4-97:5 -/
+    Source: 'crates/core/src/prune.rs', lines 113:4-131:5 -/
 @[rust_loop_body]
 def prune.descend_loop.body
   (keys : Slice prune.Key) (key : Array Std.U8 32#usize) (stop : Std.U32)
@@ -37747,7 +37824,7 @@ def prune.descend_loop.body
   else ok (done (parent, edge))
 
 /-- [simplicity_core::prune::descend]: loop 0:
-    Source: 'crates/core/src/prune.rs', lines 79:4-97:5 -/
+    Source: 'crates/core/src/prune.rs', lines 113:4-131:5 -/
 @[rust_loop]
 def prune.descend_loop
   (keys : Slice prune.Key) (key : Array Std.U8 32#usize) (stop : Std.U32)
@@ -37760,7 +37837,7 @@ def prune.descend_loop
     (edge, parent, left)
 
 /-- [simplicity_core::prune::descend]:
-    Source: 'crates/core/src/prune.rs', lines 75:0-99:1 -/
+    Source: 'crates/core/src/prune.rs', lines 109:0-134:1 -/
 @[reducible]
 def prune.descend
   (keys : Slice prune.Key) (root : Std.U32) (key : Array Std.U8 32#usize)
@@ -37770,7 +37847,7 @@ def prune.descend
   prune.descend_loop keys key stop root prune.NONE 256#u32
 
 /-- [simplicity_core::prune::intern]:
-    Source: 'crates/core/src/prune.rs', lines 101:0-149:1 -/
+    Source: 'crates/core/src/prune.rs', lines 136:0-189:1 -/
 def prune.intern
   (keys : Slice prune.Key) (root : Std.U32) (digest : Array Std.U8 32#usize)
   (value : Std.U32) :
@@ -37868,7 +37945,7 @@ def prune.intern
               ok (core.result.Result.Ok value, keys1, root)
 
 /-- [simplicity_core::prune::index]:
-    Source: 'crates/core/src/prune.rs', lines 151:0-157:1 -/
+    Source: 'crates/core/src/prune.rs', lines 191:0-197:1 -/
 def prune.index (map : Slice Std.U32) (i : Std.U32) : RustM Std.U32 := do
   let i1 ← lift (UScalar.cast .Usize i)
   let i2 ← core.slice.Slice.len map
@@ -37878,7 +37955,7 @@ def prune.index (map : Slice Std.U32) (i : Std.U32) : RustM Std.U32 := do
   else ok prune.NONE
 
 /-- [simplicity_core::prune::share_row]:
-    Source: 'crates/core/src/prune.rs', lines 161:0-211:1 -/
+    Source: 'crates/core/src/prune.rs', lines 201:0-254:1 -/
 def prune.share_row
   (wire : Slice codec.WireNode) (map : Slice Std.U32) (nodes : Slice node.Node)
   (roots : Slice node.NodeRoots) (first : Slice Std.U32)
@@ -37971,7 +38048,7 @@ def prune.share_row
             ok (r, wire1, nodes1, keys1, root1)
 
 /-- [simplicity_core::prune::share]: loop body 0:
-    Source: 'crates/core/src/prune.rs', lines 225:4-237:5 -/
+    Source: 'crates/core/src/prune.rs', lines 269:4-281:5 -/
 @[rust_loop_body]
 def prune.share_loop.body
   (count : Std.U32) (map : Slice Std.U32) (roots : Slice node.NodeRoots)
@@ -38007,7 +38084,7 @@ def prune.share_loop.body
   else ok (done (result, wire, nodes, first, keys))
 
 /-- [simplicity_core::prune::share]: loop 0:
-    Source: 'crates/core/src/prune.rs', lines 225:4-237:5 -/
+    Source: 'crates/core/src/prune.rs', lines 269:4-281:5 -/
 @[rust_loop]
 def prune.share_loop
   (wire : Slice codec.WireNode) (count : Std.U32) (map : Slice Std.U32)
@@ -38025,7 +38102,7 @@ def prune.share_loop
     (wire, nodes, first, keys, root, left, result)
 
 /-- [simplicity_core::prune::share]:
-    Source: 'crates/core/src/prune.rs', lines 213:0-239:1 -/
+    Source: 'crates/core/src/prune.rs', lines 256:0-284:1 -/
 @[reducible]
 def prune.share
   (wire : Slice codec.WireNode) (count : Std.U32) (map : Slice Std.U32)
@@ -38038,39 +38115,8 @@ def prune.share
   prune.share_loop wire count map nodes roots first keys prune.NONE count
     (core.result.Result.Err prune.PruneError.PruningFailed)
 
-/-- [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Pending}::clone]:
-    Source: 'crates/core/src/prune.rs', lines 243:9-243:14
-    Visibility: public -/
-def prune.Pending.Insts.CoreCloneClone.clone
-  (self : prune.Pending) : RustM prune.Pending := do
-  ok self
-
-/-- Trait implementation: [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Pending}]
-    Source: 'crates/core/src/prune.rs', lines 243:9-243:14 -/
-@[reducible]
-impl_def prune.Pending.Insts.CoreCloneClone : core.clone.Clone prune.Pending
-  := {
-  clone := prune.Pending.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default
-    prune.Pending.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [simplicity_core::prune::{impl core::marker::Copy for simplicity_core::prune::Pending}]
-    Source: 'crates/core/src/prune.rs', lines 243:16-243:20 -/
-@[reducible]
-def prune.Pending.Insts.CoreMarkerCopy : core.marker.Copy prune.Pending := {
-  cloneCloneInst := prune.Pending.Insts.CoreCloneClone
-}
-
-/-- [simplicity_core::prune::EMPTY_PENDING]
-    Source: 'crates/core/src/prune.rs', lines 249:0-253:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def prune.EMPTY_PENDING : prune.Pending :=
-  { old := 0#u32, edge := 0#u32, record := codec.EMPTY_WIRE }
-
 /-- [simplicity_core::prune::digest]:
-    Source: 'crates/core/src/prune.rs', lines 255:0-274:1 -/
+    Source: 'crates/core/src/prune.rs', lines 286:0-305:1 -/
 def prune.digest
   (n : codec.WireNode) (i : Std.U32) (hidden : Slice (Array Std.U8 32#usize))
   (map : Slice Std.U32) (roots : Slice node.NodeRoots) :
@@ -38096,7 +38142,7 @@ def prune.digest
          ok (core.result.Result.Ok nr.cmr)
 
 /-- [simplicity_core::prune::hide]:
-    Source: 'crates/core/src/prune.rs', lines 276:0-311:1 -/
+    Source: 'crates/core/src/prune.rs', lines 307:0-345:1 -/
 def prune.hide
   (wire : Slice codec.WireNode) (map : Slice Std.U32) (mask : Slice Std.U8)
   (i : Std.U32) (edge : Std.U32) :
@@ -38157,7 +38203,7 @@ def prune.hide
                   ok (core.result.Result.Ok (i12 = 0#u8))
 
 /-- [simplicity_core::prune::commitment]:
-    Source: 'crates/core/src/prune.rs', lines 315:0-343:1 -/
+    Source: 'crates/core/src/prune.rs', lines 349:0-379:1 -/
 def prune.commitment
   (n : codec.WireNode) (original : Array Std.U8 32#usize)
   (cmrs : Slice (Array Std.U8 32#usize)) :
@@ -38205,7 +38251,7 @@ def prune.commitment
           | _ => ok (core.result.Result.Err prune.PruneError.PruningFailed)
 
 /-- [simplicity_core::prune::emit]:
-    Source: 'crates/core/src/prune.rs', lines 345:0-366:1 -/
+    Source: 'crates/core/src/prune.rs', lines 381:0-404:1 -/
 def prune.emit
   (out : Slice codec.WireNode) (cmrs : Slice (Array Std.U8 32#usize))
   (count : Std.U32) (n : codec.WireNode) (cmr : Array Std.U8 32#usize) :
@@ -38238,7 +38284,7 @@ def prune.emit
         ok (core.result.Result.Ok count, out1, cmrs1, count1)
 
 /-- [simplicity_core::prune::emit_hidden]:
-    Source: 'crates/core/src/prune.rs', lines 368:0-391:1 -/
+    Source: 'crates/core/src/prune.rs', lines 406:0-430:1 -/
 def prune.emit_hidden
   (keys : Slice prune.Key) (root : Std.U32) (out : Slice codec.WireNode)
   (cmrs : Slice (Array Std.U8 32#usize)) (count : Std.U32)
@@ -38260,7 +38306,7 @@ def prune.emit_hidden
   | core.result.Result.Err _ => ok (r, keys1, root1, out, cmrs, count)
 
 /-- [simplicity_core::prune::walk]:
-    Source: 'crates/core/src/prune.rs', lines 393:0-472:1 -/
+    Source: 'crates/core/src/prune.rs', lines 432:0-516:1 -/
 def prune.walk
   (wire : Slice codec.WireNode) (hidden : Slice (Array Std.U8 32#usize))
   (map : Slice Std.U32) (roots : Slice node.NodeRoots) (mask : Slice Std.U8)
@@ -38515,7 +38561,7 @@ def prune.walk
             cmrs, count)
 
 /-- [simplicity_core::prune::prune_wire_dag_into]: loop body 0:
-    Source: 'crates/core/src/prune.rs', lines 518:4-523:5
+    Source: 'crates/core/src/prune.rs', lines 563:4-568:5
     Visibility: public -/
 @[rust_loop_body]
 def prune.prune_wire_dag_into_loop0.body
@@ -38536,7 +38582,7 @@ def prune.prune_wire_dag_into_loop0.body
   else ok (done old_to_new)
 
 /-- [simplicity_core::prune::prune_wire_dag_into]: loop 0:
-    Source: 'crates/core/src/prune.rs', lines 518:4-523:5
+    Source: 'crates/core/src/prune.rs', lines 563:4-568:5
     Visibility: public -/
 @[rust_loop]
 def prune.prune_wire_dag_into_loop0
@@ -38547,7 +38593,7 @@ def prune.prune_wire_dag_into_loop0
     (old_to_new, left)
 
 /-- [simplicity_core::prune::prune_wire_dag_into]: loop body 1:
-    Source: 'crates/core/src/prune.rs', lines 530:4-545:5
+    Source: 'crates/core/src/prune.rs', lines 576:4-591:5
     Visibility: public -/
 @[rust_loop_body]
 def prune.prune_wire_dag_into_loop1.body
@@ -38587,7 +38633,7 @@ def prune.prune_wire_dag_into_loop1.body
       core.result.Result.Ok ()))
 
 /-- [simplicity_core::prune::prune_wire_dag_into]: loop 1:
-    Source: 'crates/core/src/prune.rs', lines 530:4-545:5
+    Source: 'crates/core/src/prune.rs', lines 576:4-591:5
     Visibility: public -/
 @[rust_loop]
 def prune.prune_wire_dag_into_loop1
@@ -38608,7 +38654,7 @@ def prune.prune_wire_dag_into_loop1
     (stack, old_to_new, keys, out, cmrs, sp, root, count, fuel)
 
 /-- [simplicity_core::prune::prune_wire_dag_into]:
-    Source: 'crates/core/src/prune.rs', lines 482:0-552:1
+    Source: 'crates/core/src/prune.rs', lines 526:0-599:1
     Visibility: public -/
 def prune.prune_wire_dag_into
   (wire : Slice codec.WireNode) (root_idx : Std.U32)
@@ -38679,7 +38725,7 @@ def prune.prune_wire_dag_into
                 cmrs1)
 
 /-- [simplicity_core::prune::empty_shape]: loop body 0:
-    Source: 'crates/core/src/prune.rs', lines 583:4-588:5 -/
+    Source: 'crates/core/src/prune.rs', lines 632:4-637:5 -/
 @[rust_loop_body]
 def prune.empty_shape_loop0.body
   (base : Std.U32) (stack : Slice Std.U32) (left : Std.U64) :
@@ -38700,7 +38746,7 @@ def prune.empty_shape_loop0.body
   else ok (done stack)
 
 /-- [simplicity_core::prune::empty_shape]: loop 0:
-    Source: 'crates/core/src/prune.rs', lines 583:4-588:5 -/
+    Source: 'crates/core/src/prune.rs', lines 632:4-637:5 -/
 @[rust_loop]
 def prune.empty_shape_loop0
   (stack : Slice Std.U32) (base : Std.U32) (left : Std.U64) :
@@ -38711,7 +38757,7 @@ def prune.empty_shape_loop0
     (stack, left)
 
 /-- [simplicity_core::prune::empty_shape]: loop body 1:
-    Source: 'crates/core/src/prune.rs', lines 594:4-671:5 -/
+    Source: 'crates/core/src/prune.rs', lines 644:4-723:5 -/
 @[rust_loop_body]
 def prune.empty_shape_loop1.body
   (old : Slice types.TyEntry) (new : Slice types.TyEntry) (base : Std.U32)
@@ -38948,7 +38994,7 @@ def prune.empty_shape_loop1.body
   else ok (done (core.result.Result.Err prune.PruneError.PruningFailed, stack))
 
 /-- [simplicity_core::prune::empty_shape]: loop 1:
-    Source: 'crates/core/src/prune.rs', lines 594:4-671:5 -/
+    Source: 'crates/core/src/prune.rs', lines 644:4-723:5 -/
 @[rust_loop]
 def prune.empty_shape_loop1
   (old : Slice types.TyEntry) (new : Slice types.TyEntry)
@@ -38964,7 +39010,7 @@ def prune.empty_shape_loop1
     (stack, dense, a, b, parent, steps)
 
 /-- [simplicity_core::prune::empty_shape]:
-    Source: 'crates/core/src/prune.rs', lines 559:0-673:1 -/
+    Source: 'crates/core/src/prune.rs', lines 606:0-726:1 -/
 def prune.empty_shape
   (old : Slice types.TyEntry) (start : Std.U32) (new : Slice types.TyEntry)
   (target : Std.U32) (stack : Slice Std.U32) (base : Std.U32) :
@@ -39006,7 +39052,7 @@ def prune.empty_shape
           target prune.NONE steps
 
 /-- [simplicity_core::prune::project]: loop body 0:
-    Source: 'crates/core/src/prune.rs', lines 704:4-797:5 -/
+    Source: 'crates/core/src/prune.rs', lines 759:4-855:5 -/
 @[rust_loop_body]
 def prune.project_loop.body
   (old : Slice types.TyEntry) (new : Slice types.TyEntry) (data : Slice Std.U8)
@@ -39334,7 +39380,7 @@ def prune.project_loop.body
       writer, out, stack))
 
 /-- [simplicity_core::prune::project]: loop 0:
-    Source: 'crates/core/src/prune.rs', lines 704:4-797:5 -/
+    Source: 'crates/core/src/prune.rs', lines 759:4-855:5 -/
 @[rust_loop]
 def prune.project_loop
   (old : Slice types.TyEntry) (new : Slice types.TyEntry) (padded : Bool)
@@ -39351,7 +39397,7 @@ def prune.project_loop
     (padded, reader, writer, out, stack, steps, sp, a, b)
 
 /-- [simplicity_core::prune::project]:
-    Source: 'crates/core/src/prune.rs', lines 677:0-799:1 -/
+    Source: 'crates/core/src/prune.rs', lines 730:0-858:1 -/
 def prune.project
   (old : Slice types.TyEntry) (old_ty : Std.U32) (new : Slice types.TyEntry)
   (new_ty : Std.U32) (padded : Bool) (reader : codec.BitReader)
@@ -39384,7 +39430,7 @@ def prune.project
         0#u32 old_ty new_ty
 
 /-- [simplicity_core::prune::project_witness_value_into]:
-    Source: 'crates/core/src/prune.rs', lines 806:0-821:1
+    Source: 'crates/core/src/prune.rs', lines 865:0-880:1
     Visibility: public -/
 def prune.project_witness_value_into
   (old : Slice types.TyEntry) (old_ty : Std.U32) (new : Slice types.TyEntry)
@@ -39396,7 +39442,7 @@ def prune.project_witness_value_into
   prune.project old old_ty new new_ty false reader compact writer out stack
 
 /-- [simplicity_core::prune::witnesses]: loop body 0:
-    Source: 'crates/core/src/prune.rs', lines 837:4-865:5 -/
+    Source: 'crates/core/src/prune.rs', lines 897:4-925:5 -/
 @[rust_loop_body]
 def prune.witnesses_loop.body
   (wire : Slice codec.WireNode) (count : Std.U32) (vars : Slice infer.Var)
@@ -39449,7 +39495,7 @@ def prune.witnesses_loop.body
   else ok (done (work, out, w, core.result.Result.Ok ()))
 
 /-- [simplicity_core::prune::witnesses]: loop 0:
-    Source: 'crates/core/src/prune.rs', lines 837:4-865:5 -/
+    Source: 'crates/core/src/prune.rs', lines 897:4-925:5 -/
 @[rust_loop]
 def prune.witnesses_loop
   (wire : Slice codec.WireNode) (count : Std.U32) (vars : Slice infer.Var)
@@ -39465,7 +39511,7 @@ def prune.witnesses_loop
     (work, out, w, left)
 
 /-- [simplicity_core::prune::witnesses]:
-    Source: 'crates/core/src/prune.rs', lines 823:0-871:1 -/
+    Source: 'crates/core/src/prune.rs', lines 882:0-932:1 -/
 def prune.witnesses
   (wire : Slice codec.WireNode) (count : Std.U32) (vars : Slice infer.Var)
   (old : Slice types.TyEntry) (nodes : Slice node.Node) (padded : Slice Std.U8)
@@ -39486,7 +39532,7 @@ def prune.witnesses
   | core.result.Result.Err e => ok (core.result.Result.Err e, work1, out1)
 
 /-- [simplicity_core::prune::fill]: loop body 0:
-    Source: 'crates/core/src/prune.rs', lines 875:4-880:5 -/
+    Source: 'crates/core/src/prune.rs', lines 936:4-941:5 -/
 @[rust_loop_body]
 def prune.fill_loop.body
   (value : Std.U8) (mask : Slice Std.U8) (left : Std.Usize) :
@@ -39503,7 +39549,7 @@ def prune.fill_loop.body
   else ok (done mask)
 
 /-- [simplicity_core::prune::fill]: loop 0:
-    Source: 'crates/core/src/prune.rs', lines 875:4-880:5 -/
+    Source: 'crates/core/src/prune.rs', lines 936:4-941:5 -/
 @[rust_loop]
 def prune.fill_loop
   (mask : Slice Std.U8) (value : Std.U8) (left : Std.Usize) :
@@ -39514,37 +39560,14 @@ def prune.fill_loop
     (mask, left)
 
 /-- [simplicity_core::prune::fill]:
-    Source: 'crates/core/src/prune.rs', lines 873:0-881:1 -/
+    Source: 'crates/core/src/prune.rs', lines 934:0-942:1 -/
 def prune.fill
   (mask : Slice Std.U8) (value : Std.U8) : RustM (Slice Std.U8) := do
   let left ← core.slice.Slice.len mask
   prune.fill_loop mask value left
 
-/-- [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Run<'a>}::clone]:
-    Source: 'crates/core/src/prune.rs', lines 884:9-884:14
-    Visibility: public -/
-def prune.Run.Insts.CoreCloneClone.clone
-  (self : prune.Run) : RustM prune.Run := do
-  ok self
-
-/-- Trait implementation: [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Run<'a>}]
-    Source: 'crates/core/src/prune.rs', lines 884:9-884:14 -/
-@[reducible]
-impl_def prune.Run.Insts.CoreCloneClone : core.clone.Clone prune.Run := {
-  clone := prune.Run.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default
-    prune.Run.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [simplicity_core::prune::{impl core::marker::Copy for simplicity_core::prune::Run<'a>}]
-    Source: 'crates/core/src/prune.rs', lines 884:16-884:20 -/
-@[reducible]
-def prune.Run.Insts.CoreMarkerCopy : core.marker.Copy prune.Run := {
-  cloneCloneInst := prune.Run.Insts.CoreCloneClone
-}
-
 /-- [simplicity_core::prune::profile]:
-    Source: 'crates/core/src/prune.rs', lines 891:0-897:1 -/
+    Source: 'crates/core/src/prune.rs', lines 944:0-950:1 -/
 def prune.profile (env : prune.Run) : RustM codec.Profile := do
   match env with
   | prune.Run.Core zero => ok (codec.Profile.Core zero)
@@ -39552,7 +39575,7 @@ def prune.profile (env : prune.Run) : RustM codec.Profile := do
   | prune.Run.Elements _ => ok codec.Profile.Elements
 
 /-- [simplicity_core::prune::decode]:
-    Source: 'crates/core/src/prune.rs', lines 899:0-913:1 -/
+    Source: 'crates/core/src/prune.rs', lines 952:0-966:1 -/
 def prune.decode
   (program : Slice Std.U8) (profile : codec.Profile)
   (network : Slice (Array Std.U8 32#usize)) (wire : Slice codec.WireNode)
@@ -39572,7 +39595,7 @@ def prune.decode
       hidden map
 
 /-- [simplicity_core::prune::run]:
-    Source: 'crates/core/src/prune.rs', lines 915:0-948:1 -/
+    Source: 'crates/core/src/prune.rs', lines 968:0-1003:1 -/
 def prune.run
   (env : prune.Run) (lengths : infer.Lengths) (root : Std.U32)
   (tys : Slice types.TyEntry) (nodes : Slice node.Node)
@@ -39597,7 +39620,7 @@ def prune.run
       lengths.nodes root padded program cells reads writes calls fuel mask1 er
 
 /-- [simplicity_core::prune::bytes]:
-    Source: 'crates/core/src/prune.rs', lines 950:0-952:1 -/
+    Source: 'crates/core/src/prune.rs', lines 1005:0-1007:1 -/
 def prune.bytes (bits : Std.U64) : RustM Std.Usize := do
   let i ← bits >>> 3#u32
   let i1 ← lift (bits &&& 7#u64)
@@ -39605,31 +39628,8 @@ def prune.bytes (bits : Std.U64) : RustM Std.Usize := do
   let i3 ← core.num.U64.wrapping_add i i2
   ok (UScalar.cast .Usize i3)
 
-/-- [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Pruned}::clone]:
-    Source: 'crates/core/src/prune.rs', lines 955:9-955:14
-    Visibility: public -/
-def prune.Pruned.Insts.CoreCloneClone.clone
-  (self : prune.Pruned) : RustM prune.Pruned := do
-  ok self
-
-/-- Trait implementation: [simplicity_core::prune::{impl core::clone::Clone for simplicity_core::prune::Pruned}]
-    Source: 'crates/core/src/prune.rs', lines 955:9-955:14 -/
-@[reducible]
-impl_def prune.Pruned.Insts.CoreCloneClone : core.clone.Clone prune.Pruned := {
-  clone := prune.Pruned.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default
-    prune.Pruned.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [simplicity_core::prune::{impl core::marker::Copy for simplicity_core::prune::Pruned}]
-    Source: 'crates/core/src/prune.rs', lines 955:16-955:20 -/
-@[reducible]
-def prune.Pruned.Insts.CoreMarkerCopy : core.marker.Copy prune.Pruned := {
-  cloneCloneInst := prune.Pruned.Insts.CoreCloneClone
-}
-
 /-- [simplicity_core::prune::rebuild]:
-    Source: 'crates/core/src/prune.rs', lines 966:0-1009:1 -/
+    Source: 'crates/core/src/prune.rs', lines 1011:0-1056:1 -/
 def prune.rebuild
   (wire : Slice codec.WireNode) (count : Std.U32)
   (hidden : Slice (Array Std.U8 32#usize)) (program : Slice Std.U8)
@@ -39687,7 +39687,7 @@ def prune.rebuild
       mask, out, cmrs)
 
 /-- [simplicity_core::prune::strict]:
-    Source: 'crates/core/src/prune.rs', lines 1012:0-1046:1 -/
+    Source: 'crates/core/src/prune.rs', lines 1059:0-1094:1 -/
 def prune.strict
   (program : Slice Std.U8) (compact : Slice Std.U8) (profile : codec.Profile)
   (network : Slice (Array Std.U8 32#usize)) (wire : Slice codec.WireNode)
@@ -39714,7 +39714,7 @@ def prune.strict
       hidden vars work tree map tys tmrs nodes roots padded
 
 /-- [simplicity_core::prune::prune_program_into]:
-    Source: 'crates/core/src/prune.rs', lines 1048:0-1203:1 -/
+    Source: 'crates/core/src/prune.rs', lines 1096:0-1256:1 -/
 def prune.prune_program_into
   (program : Slice Std.U8) (compact : Slice Std.U8) (env : prune.Run)
   (network : Slice (Array Std.U8 32#usize)) (wire : Slice codec.WireNode)
@@ -40057,7 +40057,7 @@ def prune.prune_program_into
       stack, retained, cmrs, fresh, program_out, witness_out)
 
 /-- [simplicity_core::prune::prune_core_program_into]:
-    Source: 'crates/core/src/prune.rs', lines 1208:8-1249:9
+    Source: 'crates/core/src/prune.rs', lines 1261:8-1302:9
     Visibility: public -/
 def prune.prune_core_program_into
   (program : Slice Std.U8) (compact : Slice Std.U8) (leading_zero : Bool)
@@ -40089,7 +40089,7 @@ def prune.prune_core_program_into
     witness_out
 
 /-- [simplicity_core::prune::prune_bitcoin_program_into]:
-    Source: 'crates/core/src/prune.rs', lines 1208:8-1249:9
+    Source: 'crates/core/src/prune.rs', lines 1261:8-1302:9
     Visibility: public -/
 def prune.prune_bitcoin_program_into
   (program : Slice Std.U8) (compact : Slice Std.U8)
@@ -40121,7 +40121,7 @@ def prune.prune_bitcoin_program_into
     calls fuel mask keys stack retained cmrs fresh program_out witness_out
 
 /-- [simplicity_core::prune::prune_elements_program_into]:
-    Source: 'crates/core/src/prune.rs', lines 1208:8-1249:9
+    Source: 'crates/core/src/prune.rs', lines 1261:8-1302:9
     Visibility: public -/
 def prune.prune_elements_program_into
   (program : Slice Std.U8) (compact : Slice Std.U8)
@@ -40273,7 +40273,7 @@ def types.TyError.Insts.CoreCmpEq : core.cmp.Eq types.TyError := {
 }
 
 /-- [simplicity_core::types::ty_bit_width]:
-    Source: 'crates/core/src/types.rs', lines 224:0-230:1
+    Source: 'crates/core/src/types.rs', lines 231:0-237:1
     Visibility: public -/
 def types.ty_bit_width
   (tys : Slice types.TyEntry) (len : Std.Usize) (idx : Std.U32) :
@@ -40288,7 +40288,7 @@ def types.ty_bit_width
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::types::sum_widths]:
-    Source: 'crates/core/src/types.rs', lines 233:0-242:1 -/
+    Source: 'crates/core/src/types.rs', lines 240:0-250:1 -/
 def types.sum_widths
   (tys : Slice types.TyEntry) (len : Std.Usize) (sum_idx : Std.U32) :
   RustM (core.result.Result (Std.U32 × Std.U32) types.TyError)
@@ -40305,7 +40305,7 @@ def types.sum_widths
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::types::ty_pad_left]:
-    Source: 'crates/core/src/types.rs', lines 245:0-250:1
+    Source: 'crates/core/src/types.rs', lines 253:0-258:1
     Visibility: public -/
 def types.ty_pad_left
   (tys : Slice types.TyEntry) (len : Std.Usize) (sum_idx : Std.U32) :
@@ -40321,7 +40321,7 @@ def types.ty_pad_left
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::types::ty_pad_right]:
-    Source: 'crates/core/src/types.rs', lines 253:0-258:1
+    Source: 'crates/core/src/types.rs', lines 261:0-266:1
     Visibility: public -/
 def types.ty_pad_right
   (tys : Slice types.TyEntry) (len : Std.Usize) (sum_idx : Std.U32) :
@@ -40337,7 +40337,7 @@ def types.ty_pad_right
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [simplicity_core::types::ty_push_word]: loop body 0:
-    Source: 'crates/core/src/types.rs', lines 278:4-289:1
+    Source: 'crates/core/src/types.rs', lines 287:4-299:1
     Visibility: public -/
 @[rust_loop_body]
 def types.ty_push_word_loop.body
@@ -40360,7 +40360,7 @@ def types.ty_push_word_loop.body
   else ok (done (core.result.Result.Ok cur, tys, tmrs, len))
 
 /-- [simplicity_core::types::ty_push_word]: loop 0:
-    Source: 'crates/core/src/types.rs', lines 278:4-289:1
+    Source: 'crates/core/src/types.rs', lines 287:4-299:1
     Visibility: public -/
 @[rust_loop]
 def types.ty_push_word_loop
@@ -40376,7 +40376,7 @@ def types.ty_push_word_loop
     (tys, tmrs, len, cur, i)
 
 /-- [simplicity_core::types::ty_push_word]:
-    Source: 'crates/core/src/types.rs', lines 262:0-289:1
+    Source: 'crates/core/src/types.rs', lines 270:0-299:1
     Visibility: public -/
 def types.ty_push_word
   (tys : Slice types.TyEntry) (tmrs : Slice (Array Std.U8 32#usize))

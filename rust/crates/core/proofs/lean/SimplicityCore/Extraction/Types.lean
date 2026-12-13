@@ -22,7 +22,7 @@ set_option maxRecDepth 2048
 namespace simplicity_core
 
 /-- [simplicity_core::admission::AdmissionError]
-    Source: 'crates/core/src/admission.rs', lines 19:0-27:1
+    Source: 'crates/core/src/admission.rs', lines 23:0-31:1
     Visibility: public -/
 @[discriminant isize]
 inductive admission.AdmissionError where
@@ -35,14 +35,14 @@ inductive admission.AdmissionError where
 | AntiDos : admission.AdmissionError
 
 /-- [simplicity_core::admission::Extra]
-    Source: 'crates/core/src/admission.rs', lines 32:0-35:1
+    Source: 'crates/core/src/admission.rs', lines 36:0-39:1
     Visibility: public -/
 structure admission.Extra where
   off : Std.U32
   on : Std.U32
 
 /-- [simplicity_core::admission::Bounds]
-    Source: 'crates/core/src/admission.rs', lines 39:0-44:1
+    Source: 'crates/core/src/admission.rs', lines 43:0-48:1
     Visibility: public -/
 structure admission.Bounds where
   cells : admission.Extra
@@ -51,7 +51,7 @@ structure admission.Bounds where
   cost : Std.U32
 
 /-- [simplicity_core::admission::Totals]
-    Source: 'crates/core/src/admission.rs', lines 57:0-63:1
+    Source: 'crates/core/src/admission.rs', lines 52:0-58:1
     Visibility: public -/
 structure admission.Totals where
   cells : Std.U32
@@ -69,7 +69,7 @@ structure types.TyEntry where
   bit_width : Std.U32
 
 /-- [simplicity_core::node::Node]
-    Source: 'crates/core/src/node.rs', lines 86:0-103:1
+    Source: 'crates/core/src/node.rs', lines 89:0-106:1
     Visibility: public -/
 structure node.Node where
   op : Std.U32
@@ -82,7 +82,7 @@ structure node.Node where
   aux2 : Std.U32
 
 /-- [simplicity_core::node::NodeRoots]
-    Source: 'crates/core/src/node.rs', lines 109:0-118:1
+    Source: 'crates/core/src/node.rs', lines 112:0-121:1
     Visibility: public -/
 structure node.NodeRoots where
   cmr : Array Std.U8 32#usize
@@ -91,7 +91,7 @@ structure node.NodeRoots where
   amr : Array Std.U8 32#usize
 
 /-- [simplicity_core::codec::Profile]
-    Source: 'crates/core/src/codec.rs', lines 451:0-455:1
+    Source: 'crates/core/src/codec.rs', lines 62:0-66:1
     Visibility: public -/
 @[discriminant isize]
 inductive codec.Profile where
@@ -121,7 +121,7 @@ inductive analysis.AnalysisError where
 | Overflow : analysis.AnalysisError
 
 /-- [simplicity_core::bit_machine::Frame]
-    Source: 'crates/core/src/bit_machine.rs', lines 56:0-65:1
+    Source: 'crates/core/src/bit_machine.rs', lines 57:0-66:1
     Visibility: public -/
 structure bit_machine.Frame where
   start : Std.U32
@@ -130,14 +130,14 @@ structure bit_machine.Frame where
   _pad : Std.U32
 
 /-- [simplicity_core::bit_machine::CallStep]
-    Source: 'crates/core/src/bit_machine.rs', lines 71:0-76:1
+    Source: 'crates/core/src/bit_machine.rs', lines 72:0-77:1
     Visibility: public -/
 structure bit_machine.CallStep where
   tag : Std.U32
   arg : Std.U32
 
 /-- [simplicity_core::bit_machine::ExecError]
-    Source: 'crates/core/src/bit_machine.rs', lines 82:0-100:1
+    Source: 'crates/core/src/bit_machine.rs', lines 83:0-101:1
     Visibility: public -/
 @[discriminant u8 [1,2,3,4,5,6,7,8]]
 inductive bit_machine.ExecError where
@@ -151,21 +151,12 @@ inductive bit_machine.ExecError where
 | JetFailed : bit_machine.ExecError
 
 /-- [simplicity_core::bit_machine::Regs]
-    Source: 'crates/core/src/bit_machine.rs', lines 106:0-115:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 107:0-116:1 -/
 structure bit_machine.Regs where
   cell_top : Std.U32
   read_len : Std.U32
   write_len : Std.U32
   stack_len : Std.U32
-
-/-- [simplicity_core::jets::JetError]
-    Source: 'crates/core/src/jets/mod.rs', lines 38:0-45:1
-    Visibility: public -/
-@[discriminant u8 [1,2,3]]
-inductive jets.JetError where
-| OutOfBounds : jets.JetError
-| Failed : jets.JetError
-| Unsupported : jets.JetError
 
 /-- [simplicity_core::jets::tx::TapCache]
     Source: 'crates/core/src/jets/tx.rs', lines 44:0-48:1
@@ -185,7 +176,7 @@ structure jets.tx.TapView where
   path : Slice (Array Std.U8 32#usize)
 
 /-- [simplicity_core::jets::elements::Outputs]
-    Source: 'crates/core/src/jets/elements.rs', lines 690:0-696:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 273:0-279:1 -/
 structure jets.elements.Outputs where
   amounts : Array Std.U8 32#usize
   nonces : Array Std.U8 32#usize
@@ -194,7 +185,7 @@ structure jets.elements.Outputs where
   surjections : Array Std.U8 32#usize
 
 /-- [simplicity_core::jets::elements::Issuances]
-    Source: 'crates/core/src/jets/elements.rs', lines 683:0-688:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 266:0-271:1 -/
 structure jets.elements.Issuances where
   assets : Array Std.U8 32#usize
   tokens : Array Std.U8 32#usize
@@ -202,7 +193,7 @@ structure jets.elements.Issuances where
   blinding : Array Std.U8 32#usize
 
 /-- [simplicity_core::jets::elements::Inputs]
-    Source: 'crates/core/src/jets/elements.rs', lines 671:0-681:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 254:0-264:1 -/
 structure jets.elements.Inputs where
   outpoints : Array Std.U8 32#usize
   sequences : Array Std.U8 32#usize
@@ -223,7 +214,7 @@ structure jets.tx.HeaderView where
   txid : Array Std.U8 32#usize
 
 /-- [simplicity_core::jets::elements::Amount]
-    Source: 'crates/core/src/jets/elements.rs', lines 162:0-166:1
+    Source: 'crates/core/src/jets/elements.rs', lines 164:0-168:1
     Visibility: public -/
 @[discriminant isize]
 inductive jets.elements.Amount where
@@ -232,7 +223,7 @@ inductive jets.elements.Amount where
 | Blinded : Bool → Array Std.U8 32#usize → jets.elements.Amount
 
 /-- [simplicity_core::jets::elements::Confidential]
-    Source: 'crates/core/src/jets/elements.rs', lines 154:0-158:1
+    Source: 'crates/core/src/jets/elements.rs', lines 156:0-160:1
     Visibility: public -/
 @[discriminant isize]
 inductive jets.elements.Confidential where
@@ -241,7 +232,7 @@ inductive jets.elements.Confidential where
 | Blinded : Bool → Array Std.U8 32#usize → jets.elements.Confidential
 
 /-- [simplicity_core::jets::elements::ElementsOutputView]
-    Source: 'crates/core/src/jets/elements.rs', lines 463:0-475:1
+    Source: 'crates/core/src/jets/elements.rs', lines 218:0-230:1
     Visibility: public -/
 structure jets.elements.ElementsOutputView where
   asset : jets.elements.Confidential
@@ -257,7 +248,7 @@ structure jets.elements.ElementsOutputView where
   count : Std.Usize
 
 /-- [simplicity_core::jets::elements::Datum]
-    Source: 'crates/core/src/jets/elements.rs', lines 357:0-360:1
+    Source: 'crates/core/src/jets/elements.rs', lines 207:0-210:1
     Visibility: public -/
 structure jets.elements.Datum where
   code : Std.U8
@@ -282,7 +273,7 @@ structure jets.tx.BaseInputView where
   spent_script_hash : Array Std.U8 32#usize
 
 /-- [simplicity_core::jets::elements::Issuance]
-    Source: 'crates/core/src/jets/elements.rs', lines 261:0-273:1 -/
+    Source: 'crates/core/src/jets/elements.rs', lines 181:0-193:1 -/
 structure jets.elements.Issuance where
   present : Bool
   reissue : Bool
@@ -297,7 +288,7 @@ structure jets.elements.Issuance where
   token_proof : Array Std.U8 32#usize
 
 /-- [simplicity_core::jets::elements::ElementsInputView]
-    Source: 'crates/core/src/jets/elements.rs', lines 328:0-334:1
+    Source: 'crates/core/src/jets/elements.rs', lines 196:0-202:1
     Visibility: public -/
 structure jets.elements.ElementsInputView where
   base : jets.tx.BaseInputView
@@ -307,7 +298,7 @@ structure jets.elements.ElementsInputView where
   issuance : jets.elements.Issuance
 
 /-- [simplicity_core::jets::elements::ElementsTxView]
-    Source: 'crates/core/src/jets/elements.rs', lines 663:0-669:1
+    Source: 'crates/core/src/jets/elements.rs', lines 246:0-252:1
     Visibility: public -/
 structure jets.elements.ElementsTxView where
   header : jets.tx.HeaderView
@@ -316,14 +307,14 @@ structure jets.elements.ElementsTxView where
   data : Slice jets.elements.Datum
 
 /-- [simplicity_core::jets::elements::Fee]
-    Source: 'crates/core/src/jets/elements.rs', lines 522:0-525:1
+    Source: 'crates/core/src/jets/elements.rs', lines 233:0-236:1
     Visibility: public -/
 structure jets.elements.Fee where
   asset : Array Std.U8 32#usize
   amount : Std.U64
 
 /-- [simplicity_core::jets::elements::ElementsCache]
-    Source: 'crates/core/src/jets/elements.rs', lines 698:0-710:1
+    Source: 'crates/core/src/jets/elements.rs', lines 281:0-293:1
     Visibility: public -/
 structure jets.elements.ElementsCache where
   tx : jets.elements.ElementsTxView
@@ -339,7 +330,7 @@ structure jets.elements.ElementsCache where
   tx_hash : Array Std.U8 32#usize
 
 /-- [simplicity_core::jets::elements::ElementsRun]
-    Source: 'crates/core/src/jets/elements.rs', lines 712:0-719:1
+    Source: 'crates/core/src/jets/elements.rs', lines 295:0-302:1
     Visibility: public -/
 structure jets.elements.ElementsRun where
   cache : jets.elements.ElementsCache
@@ -350,21 +341,21 @@ structure jets.elements.ElementsRun where
   sig_all_hash : Array Std.U8 32#usize
 
 /-- [simplicity_core::jets::bitcoin::BitcoinOutputView]
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 111:0-114:1
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 112:0-115:1
     Visibility: public -/
 structure jets.bitcoin.BitcoinOutputView where
   value : Std.U64
   script_hash : Array Std.U8 32#usize
 
 /-- [simplicity_core::jets::bitcoin::BitcoinInputView]
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 105:0-108:1
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 106:0-109:1
     Visibility: public -/
 structure jets.bitcoin.BitcoinInputView where
   base : jets.tx.BaseInputView
   value : Std.U64
 
 /-- [simplicity_core::jets::bitcoin::BitcoinTxView]
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 117:0-121:1
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 118:0-122:1
     Visibility: public -/
 structure jets.bitcoin.BitcoinTxView where
   header : jets.tx.HeaderView
@@ -372,7 +363,7 @@ structure jets.bitcoin.BitcoinTxView where
   outputs : Slice jets.bitcoin.BitcoinOutputView
 
 /-- [simplicity_core::jets::bitcoin::BitcoinCache]
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 124:0-142:1
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 125:0-143:1
     Visibility: public -/
 structure jets.bitcoin.BitcoinCache where
   tx : jets.bitcoin.BitcoinTxView
@@ -394,7 +385,7 @@ structure jets.bitcoin.BitcoinCache where
   tx_is_final : Bool
 
 /-- [simplicity_core::jets::bitcoin::BitcoinRun]
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 145:0-151:1
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 146:0-152:1
     Visibility: public -/
 structure jets.bitcoin.BitcoinRun where
   cache : jets.bitcoin.BitcoinCache
@@ -404,12 +395,21 @@ structure jets.bitcoin.BitcoinRun where
   sig_all_hash : Array Std.U8 32#usize
 
 /-- [simplicity_core::bit_machine::Environment]
-    Source: 'crates/core/src/bit_machine.rs', lines 649:0-653:1 -/
+    Source: 'crates/core/src/bit_machine.rs', lines 120:0-124:1 -/
 @[discriminant isize]
 inductive bit_machine.Environment where
 | Core : bit_machine.Environment
 | Bitcoin : jets.bitcoin.BitcoinRun → bit_machine.Environment
 | Elements : jets.elements.ElementsRun → bit_machine.Environment
+
+/-- [simplicity_core::jets::JetError]
+    Source: 'crates/core/src/jets/mod.rs', lines 38:0-45:1
+    Visibility: public -/
+@[discriminant u8 [1,2,3]]
+inductive jets.JetError where
+| OutOfBounds : jets.JetError
+| Failed : jets.JetError
+| Unsupported : jets.JetError
 
 /-- [simplicity_core::jets::catalog::Extension]
     Source: 'crates/core/src/jets/catalog.rs', lines 269:0-274:1 -/
@@ -427,7 +427,7 @@ structure jets.ctx8.Sha256Ctx8 where
   bytes : Std.U64
 
 /-- [simplicity_core::jets::secp256k1_curve::Jacobian]
-    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 19:0-19:27 -/
+    Source: 'crates/core/src/jets/secp256k1_curve.rs', lines 22:0-22:27 -/
 def jets.secp256k1_curve.Jacobian :=
   ((Array Std.U32 8#usize) × (Array Std.U32 8#usize)) × Array Std.U32 8#usize
 
@@ -475,7 +475,7 @@ inductive jets.catalog.WordOp where
 | Some : jets.catalog.WordOp
 
 /-- [simplicity_core::jets::word::Output]
-    Source: 'crates/core/src/jets/word.rs', lines 114:0-121:1 -/
+    Source: 'crates/core/src/jets/word.rs', lines 9:0-16:1 -/
 @[discriminant isize]
 inductive jets.word.Output where
 | Bit : Bool → jets.word.Output
@@ -597,7 +597,7 @@ structure jets.catalog.CoreJetDesc where
   tgt : Std.U16
 
 /-- [simplicity_core::codec::CodecError]
-    Source: 'crates/core/src/codec.rs', lines 25:0-40:1
+    Source: 'crates/core/src/codec.rs', lines 41:0-56:1
     Visibility: public -/
 @[discriminant isize]
 inductive codec.CodecError where
@@ -616,30 +616,30 @@ inductive codec.CodecError where
 | WitnessWidth : codec.CodecError
 | Offset : codec.CodecError
 
-/-- [simplicity_core::codec::BitReader]
-    Source: 'crates/core/src/codec.rs', lines 46:0-49:1
-    Visibility: public -/
-structure codec.BitReader where
-  pos : Std.U64
-  error : core.option.Option codec.CodecError
-
-/-- [simplicity_core::codec::BitWriter]
-    Source: 'crates/core/src/codec.rs', lines 53:0-56:1
-    Visibility: public -/
-structure codec.BitWriter where
-  pos : Std.U64
-  full : Bool
-
 /-- [simplicity_core::codec::Mode]
-    Source: 'crates/core/src/codec.rs', lines 681:0-684:1
+    Source: 'crates/core/src/codec.rs', lines 70:0-73:1
     Visibility: public -/
 @[discriminant isize]
 inductive codec.Mode where
 | Redeem : codec.Mode
 | Expression : codec.Mode
 
+/-- [simplicity_core::codec::BitReader]
+    Source: 'crates/core/src/codec.rs', lines 79:0-82:1
+    Visibility: public -/
+structure codec.BitReader where
+  pos : Std.U64
+  error : core.option.Option codec.CodecError
+
+/-- [simplicity_core::codec::BitWriter]
+    Source: 'crates/core/src/codec.rs', lines 86:0-89:1
+    Visibility: public -/
+structure codec.BitWriter where
+  pos : Std.U64
+  full : Bool
+
 /-- [simplicity_core::codec::WireNode]
-    Source: 'crates/core/src/codec.rs', lines 691:0-695:1
+    Source: 'crates/core/src/codec.rs', lines 96:0-100:1
     Visibility: public -/
 structure codec.WireNode where
   tag : Std.U32
@@ -647,7 +647,7 @@ structure codec.WireNode where
   right : Std.U32
 
 /-- [simplicity_core::codec::BitHash]
-    Source: 'crates/core/src/codec.rs', lines 1146:0-1150:1 -/
+    Source: 'crates/core/src/codec.rs', lines 1197:0-1201:1 -/
 structure codec.BitHash where
   state : Array Std.U32 8#usize
   block : Array Std.U8 64#usize
@@ -666,7 +666,7 @@ inductive types.TyError where
 | CapacityExceeded : types.TyError
 
 /-- [simplicity_core::node::NodeError]
-    Source: 'crates/core/src/node.rs', lines 124:0-136:1
+    Source: 'crates/core/src/node.rs', lines 127:0-139:1
     Visibility: public -/
 @[discriminant u8 [1,2,3,4,5]]
 inductive node.NodeError where
@@ -677,7 +677,7 @@ inductive node.NodeError where
 | CapacityExceeded : node.NodeError
 
 /-- [simplicity_core::infer::InferError]
-    Source: 'crates/core/src/infer.rs', lines 27:0-37:1
+    Source: 'crates/core/src/infer.rs', lines 36:0-46:1
     Visibility: public -/
 @[discriminant isize]
 inductive infer.InferError where
@@ -692,7 +692,7 @@ inductive infer.InferError where
 | Node : node.NodeError → infer.InferError
 
 /-- [simplicity_core::infer::Var]
-    Source: 'crates/core/src/infer.rs', lines 49:0-56:1
+    Source: 'crates/core/src/infer.rs', lines 51:0-58:1
     Visibility: public -/
 structure infer.Var where
   parent : Std.U32
@@ -701,6 +701,23 @@ structure infer.Var where
   a : Std.U32
   b : Std.U32
   mark : Std.U32
+
+/-- [simplicity_core::infer::Branch]
+    Source: 'crates/core/src/infer.rs', lines 61:0-65:1
+    Visibility: public -/
+structure infer.Branch where
+  bit : Std.U32
+  zero : Std.U32
+  one : Std.U32
+
+/-- [simplicity_core::infer::Lengths]
+    Source: 'crates/core/src/infer.rs', lines 69:0-74:1
+    Visibility: public -/
+structure infer.Lengths where
+  wire : Std.U32
+  types : Std.Usize
+  nodes : Std.Usize
+  witness_bits : Std.U32
 
 /-- [simplicity_core::jets::catalog::TyShape]
     Source: 'crates/core/src/jets/catalog.rs', lines 154:0-161:1 -/
@@ -713,25 +730,8 @@ inductive jets.catalog.TyShape where
 | Prod : Std.U16 → Std.U16 → jets.catalog.TyShape
 | Sum : Std.U16 → Std.U16 → jets.catalog.TyShape
 
-/-- [simplicity_core::infer::Branch]
-    Source: 'crates/core/src/infer.rs', lines 506:0-510:1
-    Visibility: public -/
-structure infer.Branch where
-  bit : Std.U32
-  zero : Std.U32
-  one : Std.U32
-
-/-- [simplicity_core::infer::Lengths]
-    Source: 'crates/core/src/infer.rs', lines 923:0-928:1
-    Visibility: public -/
-structure infer.Lengths where
-  wire : Std.U32
-  types : Std.Usize
-  nodes : Std.Usize
-  witness_bits : Std.U32
-
 /-- [simplicity_core::jets::bitcoin::Inputs]
-    Source: 'crates/core/src/jets/bitcoin.rs', lines 153:0-162:1 -/
+    Source: 'crates/core/src/jets/bitcoin.rs', lines 154:0-163:1 -/
 structure jets.bitcoin.Inputs where
   outpoints : Array Std.U8 32#usize
   sequences : Array Std.U8 32#usize
@@ -743,7 +743,7 @@ structure jets.bitcoin.Inputs where
   is_final : Bool
 
 /-- [simplicity_core::jets::elements::RawIssuance]
-    Source: 'crates/core/src/jets/elements.rs', lines 250:0-258:1
+    Source: 'crates/core/src/jets/elements.rs', lines 170:0-178:1
     Visibility: public -/
 structure jets.elements.RawIssuance where
   blinding_nonce : Array Std.U8 32#usize
@@ -754,7 +754,7 @@ structure jets.elements.RawIssuance where
   inflation_keys_range_proof : Slice Std.U8
 
 /-- [simplicity_core::prune::PruneError]
-    Source: 'crates/core/src/prune.rs', lines 24:0-29:1
+    Source: 'crates/core/src/prune.rs', lines 32:0-37:1
     Visibility: public -/
 @[discriminant isize]
 inductive prune.PruneError where
@@ -774,28 +774,28 @@ structure prune.Key where
   one : Std.U32
 
 /-- [simplicity_core::prune::Pending]
-    Source: 'crates/core/src/prune.rs', lines 244:0-248:1
+    Source: 'crates/core/src/prune.rs', lines 51:0-55:1
     Visibility: public -/
 structure prune.Pending where
   old : Std.U32
   edge : Std.U32
   record : codec.WireNode
 
-/-- [simplicity_core::prune::Run]
-    Source: 'crates/core/src/prune.rs', lines 885:0-889:1 -/
-@[discriminant isize]
-inductive prune.Run where
-| Core : Bool → prune.Run
-| Bitcoin : jets.bitcoin.BitcoinRun → prune.Run
-| Elements : jets.elements.ElementsRun → prune.Run
-
 /-- [simplicity_core::prune::Pruned]
-    Source: 'crates/core/src/prune.rs', lines 957:0-962:1
+    Source: 'crates/core/src/prune.rs', lines 60:0-65:1
     Visibility: public -/
 structure prune.Pruned where
   program_bits : Std.U64
   witness_bits : Std.U64
   decoded : infer.Lengths
   roots : node.NodeRoots
+
+/-- [simplicity_core::prune::Run]
+    Source: 'crates/core/src/prune.rs', lines 69:0-73:1 -/
+@[discriminant isize]
+inductive prune.Run where
+| Core : Bool → prune.Run
+| Bitcoin : jets.bitcoin.BitcoinRun → prune.Run
+| Elements : jets.elements.ElementsRun → prune.Run
 
 end simplicity_core
