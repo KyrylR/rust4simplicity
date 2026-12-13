@@ -20,44 +20,25 @@ set_option maxRecDepth 4096
 
 variable {c : Cells} {r w : Std.U32} {env : ElementsRun}
 
-private def currentField (id : Std.U32) (c : Cells) (w : Std.U32) (env : ElementsRun) : Action := do
-  let i ← lift (UScalar.cast .Usize env.ix)
-  let len ← core.slice.Slice.len env.cache.tx.inputs
-  if i >= len then ok (.Err .Failed,c)
-  else
-    let delta ← JET_INPUT_PEGIN - 436#u32
-    let field ← core.num.U32.wrapping_add id delta
-    let row ← Slice.index_usize env.cache.tx.inputs i
-    write_input field c w row
-
-private theorem current_eq (id : Std.U32) (hv : env.ix.val < env.cache.tx.inputs.length) :
-    currentField id c w env =
-      write_input ⟨id.bv+15⟩ c w env.cache.tx.inputs.val[env.ix.val] := by
-  simp only [currentField,lift,slice_len_ok,bind_tc_ok,ge_iff_le,UScalar.le_equiv,
-    U32.cast_Usize_val_eq,Slice.len_val,if_neg (Nat.not_le_of_lt hv),
-    slice_index_eq _ (U32.cast_Usize_val_eq _) hv,JET_INPUT_PEGIN,
-    show 451#u32 - 436#u32 = ok 15#u32 from rfl,u32_wrap_add]
-  rfl
-
 theorem execute_refines {A B} (j : ElementsJet A B) (ext : 368 ≤ j.id)
     (d : jets.catalog.Extension) (hd : d.input.val = A.bitSize) (h : ElementsRunWf env) (x : A.Sem)
     (hr : Fits c r A.bitSize) (hw : Fits c w B.bitSize) (hin : CellsMatch c r.val (encode x)) :
     JetResult c w (execute (elementsJetId j) d c r w env) (ElementsJet.eval (runView env) j x) := by
   have hv := h.current
   have cur : current (runView env) = some (input (env.cache.tx.inputs.val[env.ix.val]'hv)) := by
-    simp only [current,runView,cacheView,transaction,UScalar.bv_toNat,List.getElem?_map,
-      List.getElem?_eq_getElem hv,Option.map_some]
+    simp only [current, runView, cacheView, transaction, UScalar.bv_toNat, List.getElem?_map,
+      List.getElem?_eq_getElem hv, Option.map_some]
   have ready := input_amounts (h.prepared.rows.inputs _ (List.getElem_mem hv))
-  rcases d with ⟨src,tgt,n,m⟩
+  rcases d with ⟨src, tgt, n, m⟩
   change n.val = A.bitSize at hd
   cases j
-  case outputNullDatum => exact datum_result ⟨src,tgt,n,m⟩ h x.1 x.2 hr hw hin
-  case totalFee => exact fee_result ⟨src,tgt,n,m⟩ h x hr hw hin
-  all_goals simp only [execute,JET_OUTPOINT_HASH,JET_NONCE_HASH,JET_ANNEX_HASH,JET_BUILD_TAPLEAF_SIMPLICITY,
-    JET_BUILD_TAPTWEAK,JET_CALCULATE_ISSUANCE_ENTROPY,JET_CALCULATE_CONFIDENTIAL_TOKEN,
-    JET_TOTAL_FEE,JET_CURRENT_ISSUANCE_TOKEN_PROOF,JET_CHECK_LOCK_HEIGHT,
-    JET_BROKEN_DO_NOT_USE_CHECK_LOCK_DURATION,JET_TX_LOCK_HEIGHT,JET_TX_IS_FINAL,JET_CURRENT_INDEX,
-    JET_LOCK_TIME,JET_TAPLEAF_VERSION,JET_VERSION,JET_OUTPUT_NULL_DATUM,JET_CURRENT_PEGIN]
+  case outputNullDatum => exact datum_result ⟨src, tgt, n, m⟩ h x.1 x.2 hr hw hin
+  case totalFee => exact fee_result ⟨src, tgt, n, m⟩ h x hr hw hin
+  all_goals simp only [execute, JET_OUTPOINT_HASH, JET_NONCE_HASH, JET_ANNEX_HASH, JET_BUILD_TAPLEAF_SIMPLICITY,
+    JET_BUILD_TAPTWEAK, JET_CALCULATE_ISSUANCE_ENTROPY, JET_CALCULATE_CONFIDENTIAL_TOKEN,
+    JET_TOTAL_FEE, JET_CURRENT_ISSUANCE_TOKEN_PROOF, JET_CHECK_LOCK_HEIGHT,
+    JET_BROKEN_DO_NOT_USE_CHECK_LOCK_DURATION, JET_TX_LOCK_HEIGHT, JET_TX_IS_FINAL, JET_CURRENT_INDEX,
+    JET_LOCK_TIME, JET_TAPLEAF_VERSION, JET_VERSION, JET_OUTPUT_NULL_DATUM, JET_CURRENT_PEGIN]
   case core op => exact absurd ext (Nat.not_le_of_lt op.id_lt)
   case lbtcAsset =>
     have en : n = 0#u32 := UScalar.eq_of_val_eq hd
@@ -79,30 +60,26 @@ theorem execute_refines {A B} (j : ElementsJet A B) (ext : 368 ≤ j.id)
   case annexHash => exact annex_hash_refines x.1 x.2 hr hw hin
   case calculateIssuanceEntropy => exact entropy_result (env := env) x.1.1 x.1.2 x.2 hr hw hin
   case buildTapleafSimplicity =>
-    obtain ⟨a,ea,ha⟩ := read_hash_refines (x := x) hr hin
-    obtain ⟨z,ez,hz⟩ := WP.spec_imp_exists (build_tapleaf_simplicity_refines TAPLEAF_MIDSTATE a)
-    rw [leaf_tag,ha] at hz
+    obtain ⟨a, ea, ha⟩ := read_hash_refines (x := x) hr hin
+    obtain ⟨z, ez, hz⟩ := WP.spec_imp_exists (build_tapleaf_simplicity_refines TAPLEAF_MIDSTATE a)
+    rw [leaf_tag, ha] at hz
     change JetResult c w (writeTap c w (build_hash 400#u32 c r)) _
-    simp only [writeTap,build_hash,ea,u32_wrap_add,bind_tc_ok,ez,ElementsJet.eval]
+    simp only [writeTap, build_hash, ea, u32_wrap_add, bind_tc_ok, ez, ElementsJet.eval]
     simpa only [hz] using! write_hash_refines z hw
   case buildTapbranch =>
-    obtain ⟨a,b,p,ea,ep,eb,ha,hb⟩ := read_pair (x := x.1) (y := x.2) hr hin
-    obtain ⟨z,ez,hz⟩ := WP.spec_imp_exists (build_tapbranch_refines TAPBRANCH_MIDSTATE a b)
-    rw [branch_tag,ha,hb] at hz
+    obtain ⟨a, b, p, ea, ep, eb, ha, hb⟩ := read_pair (x := x.1) (y := x.2) hr hin
+    obtain ⟨z, ez, hz⟩ := WP.spec_imp_exists (build_tapbranch_refines TAPBRANCH_MIDSTATE a b)
+    rw [branch_tag, ha, hb] at hz
     change JetResult c w (writeTap c w (build_hash 401#u32 c r)) _
-    simp only [writeTap,build_hash,ea,ep,eb,bind_tc_ok,ez,ElementsJet.eval]
+    simp only [writeTap, build_hash, ea, ep, eb, bind_tc_ok, ez, ElementsJet.eval]
     simpa only [hz] using! write_hash_refines z hw
   case buildTaptweak =>
-    obtain ⟨a,b,p,ea,ep,eb,ha,hb⟩ := read_pair (x := x.1) (y := x.2) hr hin
-    obtain ⟨z,ez,hz⟩ := WP.spec_imp_exists (build_taptweak_refines TAPTWEAK_MIDSTATE a b)
-    rw [tweak_tag,ha,hb] at hz
+    obtain ⟨a, b, p, ea, ep, eb, ha, hb⟩ := read_pair (x := x.1) (y := x.2) hr hin
+    obtain ⟨z, ez, hz⟩ := WP.spec_imp_exists (build_taptweak_refines TAPTWEAK_MIDSTATE a b)
+    rw [tweak_tag, ha, hb] at hz
     change JetResult c w (writeTap c w (build_hash 402#u32 c r)) _
-    simp only [writeTap,build_hash,ea,ep,eb,bind_tc_ok,ez,ElementsJet.eval]
-    cases z with
-    | Ok z => rw [show _ = some _ from hz]; exact write_hash_refines z hw
-    | Err e =>
-      obtain ⟨he, rfl⟩ := hz
-      rw [he]; rfl
+    simp only [build_hash, ea, ep, eb, bind_tc_ok, ez, ElementsJet.eval]
+    exact writeTap_refines hz hw
   case' calculateAsset =>
     change JetResult c w (writeTap c w (build_hash 417#u32 c r)) _
     let tag := 0#u8
@@ -113,11 +90,11 @@ theorem execute_refines {A B} (j : ElementsJet A B) (ext : 368 ≤ j.id)
     change JetResult c w (writeTap c w (build_hash 419#u32 c r)) _
     let tag := 2#u8
   case calculateAsset | calculateExplicitToken | calculateConfidentialToken =>
-    obtain ⟨a,ea,ha⟩ := read_hash_refines (x := x) hr hin
-    obtain ⟨z,ez,hz⟩ := WP.spec_imp_exists (identifier_refines a tag)
+    obtain ⟨a, ea, ha⟩ := read_hash_refines (x := x) hr hin
+    obtain ⟨z, ez, hz⟩ := WP.spec_imp_exists (identifier_refines a tag)
     dsimp only [tag] at ez hz
     rw [ha] at hz
-    simp only [writeTap,build_hash,ea,u32_wrap_add,bind_tc_ok,ez,ElementsJet.eval]
+    simp only [writeTap, build_hash, ea, u32_wrap_add, bind_tc_ok, ez, ElementsJet.eval]
     simpa only [hz] using! write_hash_refines z hw
   case' checkLockHeight =>
     change JetResult c w (withWord c r n (fun y => scalar 403#u32 c w (UScalar.cast .U32 y) env)) _
@@ -129,48 +106,40 @@ theorem execute_refines {A B} (j : ElementsJet A B) (ext : 368 ≤ j.id)
     change JetResult c w (withWord c r n (fun y => scalar 406#u32 c w (UScalar.cast .U32 y) env)) _
   case checkLockHeight | checkLockTime | brokenDoNotUseCheckLockDistance | brokenDoNotUseCheckLockDuration =>
     first | rw [withWord_eq .w32 x hd hr hin] | rw [withWord_eq .w16 x hd hr hin]
-    simp only [scalar,bind_tc_ok,check_lock_height_refines,check_lock_time_refines,check_lock_refines,
-      ElementsJet.eval,narrow]
+    simp only [scalar, bind_tc_ok, check_lock_height_refines, check_lock_time_refines, check_lock_refines,
+      ElementsJet.eval, narrow]
     exact lock _
   case txLockHeight =>
     change JetResult c w (scalar 407#u32 c w 0#u32 env) _
-    simp only [scalar,tx_lock_height_refines,bind_tc_ok]
+    simp only [scalar, tx_lock_height_refines, bind_tc_ok]
     exact write32 _ hw
   case txLockTime =>
     change JetResult c w (scalar 408#u32 c w 0#u32 env) _
-    simp only [scalar,tx_lock_time_refines,bind_tc_ok]
+    simp only [scalar, tx_lock_time_refines, bind_tc_ok]
     exact write32 _ hw
   case numInputs =>
     change JetResult c w (scalar 424#u32 c w 0#u32 env) _
-    simp only [scalar,lift,slice_len_ok,bind_tc_ok,ElementsJet.eval,runView,cacheView,transaction,List.length_map]
+    simp only [scalar, lift, slice_len_ok, bind_tc_ok, ElementsJet.eval, runView, cacheView, transaction, List.length_map]
     exact write_count env.cache.tx.inputs hw
   case numOutputs =>
     change JetResult c w (scalar 425#u32 c w 0#u32 env) _
-    simp only [scalar,lift,slice_len_ok,bind_tc_ok,ElementsJet.eval,runView,cacheView,transaction,List.length_map]
+    simp only [scalar, lift, slice_len_ok, bind_tc_ok, ElementsJet.eval, runView, cacheView, transaction, List.length_map]
     exact write_count env.cache.tx.outputs hw
   case currentIndex | lockTime | version => exact write32 _ hw
   case txIsFinal => exact writeBool _ hw
   case brokenDoNotUseTxLockDistance | brokenDoNotUseTxLockDuration => exact write_small .w16 _ (by decide) hw
   case tapleafVersion =>
     have h8 := write_small .w8 env.tap.leaf_version (by decide) hw
-    rw [show env.tap.leaf_version.bv.setWidth BitWidth.w8.bits = env.tap.leaf_version.bv from
-      BitVec.setWidth_eq ..] at h8
-    exact h8
-  case' currentPegin => change JetResult c w (currentField 436#u32 c w env) _
-  case' currentPrevOutpoint => change JetResult c w (currentField 437#u32 c w env) _
-  case' currentAsset => change JetResult c w (currentField 438#u32 c w env) _
-  case' currentAmount => change JetResult c w (currentField 439#u32 c w env) _
-  case' currentScriptHash => change JetResult c w (currentField 440#u32 c w env) _
-  case' currentSequence => change JetResult c w (currentField 441#u32 c w env) _
-  case' currentAnnexHash => change JetResult c w (currentField 442#u32 c w env) _
-  case' currentScriptSigHash => change JetResult c w (currentField 443#u32 c w env) _
-  case' currentReissuanceBlinding => change JetResult c w (currentField 444#u32 c w env) _
-  case' currentNewIssuanceContract => change JetResult c w (currentField 445#u32 c w env) _
-  case' currentReissuanceEntropy => change JetResult c w (currentField 446#u32 c w env) _
-  case' currentIssuanceAssetAmount => change JetResult c w (currentField 447#u32 c w env) _
-  case' currentIssuanceTokenAmount => change JetResult c w (currentField 448#u32 c w env) _
-  case' currentIssuanceAssetProof => change JetResult c w (currentField 449#u32 c w env) _
-  case' currentIssuanceTokenProof => change JetResult c w (currentField 450#u32 c w env) _
+    rwa [show env.tap.leaf_version.bv.setWidth BitWidth.w8.bits = env.tap.leaf_version.bv from BitVec.setWidth_eq ..] at h8
+  case' currentPegin | currentPrevOutpoint | currentAsset | currentAmount | currentScriptHash |
+      currentSequence | currentAnnexHash | currentScriptSigHash | currentReissuanceBlinding |
+      currentNewIssuanceContract | currentReissuanceEntropy | currentIssuanceAssetAmount |
+      currentIssuanceTokenAmount | currentIssuanceAssetProof | currentIssuanceTokenProof =>
+    -- Current-input jets reuse the indexed writers with a fixed offset in the catalog.
+    simp (config := { decide := true }) only [jets.catalog.in_group, bind_tc_ok, ↓reduceIte, lift,
+      slice_len_ok, ge_iff_le, UScalar.le_equiv, U32.cast_Usize_val_eq, Slice.len_val, if_neg (not_le.mpr hv),
+      slice_index_eq _ (U32.cast_Usize_val_eq _) hv, JET_INPUT_PEGIN,
+      show 451#u32 - 436#u32 = ok 15#u32 from rfl, u32_wrap_add]
   case' outputHash | inputHash | issuanceHash | inputUtxoHash | issuance | issuanceAsset |
       issuanceToken | issuanceEntropy | outputAsset | outputAmount | outputNonce |
       outputScriptHash | outputIsFee | outputSurjectionProof | outputRangeProof | inputPegin |
@@ -180,14 +149,14 @@ theorem execute_refines {A B} (j : ElementsJet A B) (ext : 368 ≤ j.id)
       issuanceTokenProof =>
     have en : n = width .w32 := UScalar.eq_of_val_eq hd
     subst n
-    simp (config := { decide := true }) only [jets.catalog.in_group,bind_tc_ok,↓reduceIte,lift,
+    simp (config := { decide := true }) only [jets.catalog.in_group, bind_tc_ok, ↓reduceIte, lift,
       read_uint_refines .w32 x hr hin]
   case' tappath =>
     have en : n = width .w8 := UScalar.eq_of_val_eq hd
     subst n
-    simp (config := { decide := true }) only [jets.catalog.in_group,bind_tc_ok,↓reduceIte,lift,
+    simp (config := { decide := true }) only [jets.catalog.in_group, bind_tc_ok, ↓reduceIte, lift,
       read_uint_refines .w8 x hr hin]
-  all_goals simp only [ElementsJet.eval,cur,Option.map_some,current_eq _ hv]
+  all_goals simp only [ElementsJet.eval, cur, Option.map_some]
   case currentPegin | currentAnnexHash => exact write_opt_refines _ hw
   case currentPrevOutpoint => exact write_outpoint _ hw
   case currentAsset => exact write_conf_refines _ hw
@@ -201,20 +170,20 @@ theorem execute_refines {A B} (j : ElementsJet A B) (ext : 368 ≤ j.id)
   case currentScriptHash | currentScriptSigHash | currentIssuanceAssetProof | currentIssuanceTokenProof =>
     exact write_hash_refines _ hw
   all_goals
-    simp only [elementsJetId,ElementsJet.id,ElementsJet.ctorIdx,Nat.reduceAdd]
-    simp only [runView,cacheView,transaction,tapView,JetResult]
+    simp only [elementsJetId, ElementsJet.id, ElementsJet.ctorIdx, Nat.reduceAdd]
+    simp only [runView, cacheView, transaction, tapView, JetResult]
     first
       | rw [show (CoreJet.toU32 x).toNat = _ from (index_val .w32 (BitWidth.w32.read x) (by decide)).symm]
       | rw [← index_val .w8 (BitWidth.w8.read x) (by decide)]
     apply write_indexed _ _ _ _ _ hw
     · intro miss
-      simp (config := { decide := true }) only [indexed,u32_wrap_add,bind_tc_ok,slice_len_ok,
-        ge_iff_le,UScalar.le_equiv,Slice.len_val,if_pos miss,↓reduceIte]
+      simp (config := { decide := true }) only [indexed, u32_wrap_add, bind_tc_ok, slice_len_ok,
+        ge_iff_le, UScalar.le_equiv, Slice.len_val, if_pos miss, ↓reduceIte]
       try rfl
     intro hh d p ed ep hp
-    simp (config := { decide := true }) only [indexed,ep,bind_tc_ok,slice_len_ok,ge_iff_le,
-      UScalar.le_equiv,Slice.len_val,if_neg (Nat.not_le_of_lt hh),ed,uncurry,
-      slice_index_usize_ok _ _ hh,JET_OUTPUT_NULL_DATUM,↓reduceIte]
+    simp (config := { decide := true }) only [indexed, ep, bind_tc_ok, slice_len_ok, ge_iff_le,
+      UScalar.le_equiv, Slice.len_val, if_neg (Nat.not_le_of_lt hh), ed, uncurry,
+      slice_index_usize_ok _ _ hh, JET_OUTPUT_NULL_DATUM, ↓reduceIte]
   case outputHash => exact hashed (output_hash_refines env.cache.tx.data _) hp
   case inputHash => exact hashed (input_hash_refines _) hp
   case issuanceHash => exact hashed (issuance_hash_refines _) hp
@@ -223,13 +192,12 @@ theorem execute_refines {A B} (j : ElementsJet A B) (ext : 368 ≤ j.id)
   case issuanceAsset => exact issuance_asset _ hp
   case issuanceToken => exact issuance_token _ hp
   case issuanceEntropy => exact issuance_entropy _ hp
-  case outputAsset => exact write_conf_refines _ hp
+  case outputAsset | inputAsset => exact write_conf_refines _ hp
   case outputAmount => exact write_value_refines _ _ (output_amount (h.prepared.rows.outputs _ (List.getElem_mem hh))) hp
   case outputNonce => exact write_nonce_refines env.cache.tx.data _ hp
   case outputIsFee => exact write_fee_refines env.cache.tx.data _ hp
   case inputPegin | inputAnnexHash => exact write_opt_refines _ hp
   case inputPrevOutpoint => exact write_outpoint _ hp
-  case inputAsset => exact write_conf_refines _ hp
   case inputAmount => exact write_value_refines _ _ (input_amounts (h.prepared.rows.inputs _ (List.getElem_mem hh))).1 hp
   case inputSequence => exact write32 _ hp
   case reissuanceBlinding => exact blinding_nonce _ hp
@@ -241,36 +209,36 @@ theorem execute_refines {A B} (j : ElementsJet A B) (ext : 368 ≤ j.id)
       inputScriptSigHash | issuanceAssetProof | issuanceTokenProof | tappath =>
     exact write_hash_refines _ hp
 
-/-- Dispatch reads the original cells, even when the ranges overlap. A failed
-jet leaves the entire buffer untouched. -/
+/-- Dispatch reads the original cells even when the ranges overlap.
+A failed jet leaves the entire buffer untouched. -/
 theorem exec_elements_jet_refines {elm : ElementsRun} (h : ElementsRunWf elm)
     {A B : Simplicity.Ty} (j : ElementsJet A B) (c : Slice Std.U8) (r w : Std.U32) (x : A.Sem)
     (hr : r.val + A.bitSize ≤ min (8 * c.length) U32.max)
     (hw : w.val + B.bitSize ≤ min (8 * c.length) U32.max)
     (hin : CellsMatch c r.val (Simplicity.BitMachine.encode x)) :
-    ∃ res d, exec_elements_jet (elementsJetId j) c r w elm = ok (res,d) ∧
+    ∃ res d, exec_elements_jet (elementsJetId j) c r w elm = ok (res, d) ∧
       match ElementsJet.eval (runView elm) j x with
       | none => res = core.result.Result.Err jets.JetError.Failed ∧ d = c
       | some y =>
           (∃ n : Std.U32, res = core.result.Result.Ok n ∧ n.val = B.bitSize) ∧
           d.length = c.length ∧ CellsMatch d w.val (Simplicity.BitMachine.encode y) ∧
           ∀ q, (q < w.val ∨ w.val + B.bitSize ≤ q) → bitAt d q = bitAt c q := by
-  simp only [exec_elements_jet,lift,core_cutoff,bind_tc_ok]
+  simp only [exec_elements_jet, lift, core_cutoff, bind_tc_ok]
   by_cases hc : elementsJetId j < 368#u32
   · rw [if_pos hc]
     cases j with
     | core op => exact BitMachine.CoreJetCompatible.coreJet.exec op c r w x hr hw hin
     | _ => exact absurd hc (by decide)
-  obtain ⟨d,ed,hi,ho⟩ := extension_refines j (Nat.le_of_not_lt hc)
+  obtain ⟨d, ed, hi, ho⟩ := extension_refines j (Nat.le_of_not_lt hc)
   have he := execute_refines j (Nat.le_of_not_lt hc) d hi h x hr hw hin
-  simp only [if_neg hc,ed,bind_tc_ok,slice_len_ok,range_fits_refines,Slice.len_val,hi,ho,
-    decide_eq_true hr,decide_eq_true hw,↓reduceIte]
-  cases e : ElementsJet.eval (runView elm) j x <;> rw [e,JetResult] at he
-  · simp only [he,bind_tc_ok,Std.uncurry]
-    exact ⟨_,_,rfl,rfl,rfl⟩
-  · obtain ⟨buf,eb,hl,hb,hp⟩ := he
-    simp only [eb,bind_tc_ok,Std.uncurry]
-    exact ⟨_,_,rfl,⟨_,rfl,ho⟩,hl,hb,hp⟩
+  simp only [if_neg hc, ed, bind_tc_ok, slice_len_ok, range_fits_refines, Slice.len_val, hi, ho,
+    decide_eq_true hr, decide_eq_true hw, ↓reduceIte]
+  cases e : ElementsJet.eval (runView elm) j x <;> rw [e, JetResult] at he
+  · simp only [he, bind_tc_ok, Std.uncurry]
+    exact ⟨_, _, rfl, rfl, rfl⟩
+  · obtain ⟨buf, eb, hl, hb, hp⟩ := he
+    simp only [eb, bind_tc_ok, Std.uncurry]
+    exact ⟨_, _, rfl, ⟨_, rfl, ho⟩, hl, hb, hp⟩
 
 end SimplicityCore.Verification.Elements
 

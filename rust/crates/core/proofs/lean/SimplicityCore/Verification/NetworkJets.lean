@@ -1,5 +1,4 @@
-/- The network catalogs extend the Core shape language with four bounded
-levels of sums and products. Interpret the extracted branches directly. -/
+/- Network catalogs add four levels of sums and products to the Core shape language. -/
 import SimplicityCore.Spec.Jets.Bitcoin
 import SimplicityCore.Spec.Jets.Elements
 import SimplicityCore.Verification.Jets
@@ -23,31 +22,42 @@ set_option maxHeartbeats 1200000
 
 def networkTree : Nat → Std.U16 → Option JetType
   | 0, k => treeAt 3 k
-  | n+1, k => match jets.core.network_branch k with
-    | .ok (.Some (s, a, b)) => (networkTree n a).bind fun l => (networkTree n b).map (.Branch s l)
+  | n + 1, k =>
+    match jets.core.network_branch k with
+    | .ok (.Some (sum, a, b)) =>
+      (networkTree n a).bind fun left => (networkTree n b).map (.Branch sum left)
     | _ => treeAt 3 k
 
 def networkKeys (ext : Slice jets.catalog.Extension) (i : Nat) : Option (Std.U16 × Std.U16) :=
-  if h : i < 368 then let d := descAt i h; some (d.src, d.tgt)
-  else if h : i-368 < ext.length then let d := ext.val[i-368]; some (d.src, d.tgt)
-  else none
+  if h : i < 368 then
+    let d := descAt i h
+    some (d.src, d.tgt)
+  else
+    let j := i - 368
+    if h : j < ext.length then
+      let d := ext.val[j]
+      some (d.src, d.tgt)
+    else none
 
 def networkArrow (ext : Slice jets.catalog.Extension) (i : Nat) :=
   match networkKeys ext i with
   | some (s, t) => ((networkTree 4 s).map jetTy, (networkTree 4 t).map jetTy)
   | none => (none, none)
 
+private theorem core_count : jets.catalog.CORE_JET_COUNT.val = 368 := by
+  unfold jets.catalog.CORE_JET_COUNT
+  rfl
+
 theorem network_arrow_eq (ext : Slice jets.catalog.Extension) (i : Std.Usize) :
     jets.core.network_arrow ext i = ok (networkKeys ext i.val) := by
-  have count : jets.catalog.CORE_JET_COUNT.val = 368 := by unfold jets.catalog.CORE_JET_COUNT; rfl
-  simp only [jets.core.network_arrow, UScalar.lt_equiv, count, networkKeys]
+  simp only [jets.core.network_arrow, UScalar.lt_equiv, core_count, networkKeys]
   by_cases hi : i.val < 368
   · simp only [hi, ↓reduceIte, ↓reduceDIte, array_index_eq jets.catalog.DESCS i hi, bind_tc_ok, descAt]
   · obtain ⟨j, ej, vj, _⟩ :=
-      WP.spec_imp_exists (UScalar.sub_bv_spec (x := i) (y := jets.catalog.CORE_JET_COUNT) (by rw [count]; omega))
-    rw [count] at vj
-    simp only [hi, ↓reduceIte, ej, bind_tc_ok, slice_len_ok, ge_iff_le, UScalar.le_equiv, Slice.len_val, vj]
-    by_cases h : i.val-368 < ext.length
+      WP.spec_imp_exists (UScalar.sub_bv_spec (x := i) (y := jets.catalog.CORE_JET_COUNT) (core_count.symm ▸ Nat.le_of_not_lt hi))
+    rw [core_count] at vj
+    simp only [hi, ↓reduceIte, ↓reduceDIte, ej, bind_tc_ok, slice_len_ok, ge_iff_le, UScalar.le_equiv, Slice.len_val, vj]
+    by_cases h : i.val - 368 < ext.length
     · simp only [if_neg (Nat.not_le_of_lt h), h, ↓reduceDIte, slice_index_eq ext vj h, bind_tc_ok]
     · simp only [if_pos (Nat.le_of_not_lt h), h, ↓reduceDIte]
 
@@ -63,8 +73,9 @@ private def matchLevel (child : Matcher) : Matcher := fun tys len idx key => do
     let r ← node.ty_split tys len idx tag node.NodeError.InvalidType
     match r with
     | core.result.Result.Ok p =>
-      let (l, r1) := p; let b1 ← child tys len l a
-      if b1 then child tys len r1 b else ok false
+      let (left, right) := p
+      let matchesLeft ← child tys len left a
+      if matchesLeft then child tys len right b else ok false
     | core.result.Result.Err _ => ok false
 
 private structure ShapeMatcher (f : Matcher) (n : Nat) : Prop where
@@ -73,45 +84,53 @@ private structure ShapeMatcher (f : Matcher) (n : Nat) : Prop where
     networkTree n k = some t → (f ys len i k = ok true ↔ IsJetType wf i t)
 
 private theorem branch_total (k : Std.U16) : ∃ b, jets.core.network_branch k = ok b := by
-  unfold jets.core.network_branch; split <;> exact ⟨_, rfl⟩
+  unfold jets.core.network_branch
+  split <;> exact ⟨_, rfl⟩
+
+private theorem tag_eq (s : Bool) :
+    (if s then ok types.TY_SUM else ok types.TY_PROD) = ok (branchTag s) := by
+  cases s <;> rfl
 
 private theorem ShapeMatcher.next {f n} (h : ShapeMatcher f n) : ShapeMatcher (matchLevel f) (n+1) := by
   constructor
   · intro ys len i k
-    obtain ⟨o, e⟩ := branch_total k; rw [matchLevel, e, bind_tc_ok]
+    obtain ⟨o, e⟩ := branch_total k
+    rw [matchLevel, e, bind_tc_ok]
     cases o with
     | none => exact matches_type_total ..
     | some p =>
-      obtain ⟨s, a, b⟩ := p; obtain ⟨q, hq⟩ := ty_split_total ys len i (branchTag s) .InvalidType
-      have tag : (if s then ok types.TY_SUM else ok types.TY_PROD) = ok (branchTag s) := by cases s <;> rfl
-      simp only [Std.uncurry, tag, hq, bind_tc_ok]
+      obtain ⟨s, a, b⟩ := p
+      obtain ⟨q, hq⟩ := ty_split_total ys len i (branchTag s) .InvalidType
+      simp only [Std.uncurry, tag_eq, hq, bind_tc_ok]
       rcases q with ⟨l, r⟩ | _
-      · obtain ⟨v, hv⟩ := h.total ys len l a; cases v <;> simp only [hv, bind_tc_ok, Bool.false_eq_true, ↓reduceIte]
+      · obtain ⟨v, hv⟩ := h.total ys len l a
+        cases v <;> simp only [hv, bind_tc_ok, Bool.false_eq_true, ↓reduceIte]
         · exact ⟨_, rfl⟩
         · exact h.total ..
       · exact ⟨_, rfl⟩
   · intro ys ms len d wf i k t ht
     obtain ⟨o, e⟩ := branch_total k
-    rw [networkTree, e] at ht; rw [matchLevel, e, bind_tc_ok]
+    rw [networkTree, e] at ht
+    rw [matchLevel, e, bind_tc_ok]
     cases o with
     | none => exact ty_matches_shape wf i ht
     | some p =>
       obtain ⟨s, a, b⟩ := p
       simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff] at ht
       obtain ⟨l, hl, r, hr, rfl⟩ := ht
-      have tag : (if s then ok types.TY_SUM else ok types.TY_PROD) = ok (branchTag s) := by cases s <;> rfl
       rcases split_shape wf i s l r with ⟨_, eq, hn⟩ | ⟨x, y, eq, he⟩
-      · simp [tag, eq, hn]
+      · simp [tag_eq, eq, hn]
       · obtain ⟨v, hv⟩ := h.total ys len x a
         rw [he, ← h.exactType wf x hl, ← h.exactType wf y hr]
-        cases v <;> simp [tag, eq, hv]
+        cases v <;> simp [tag_eq, eq, hv]
 
 private theorem network_matches : ShapeMatcher jets.core.matches_network_type 4 :=
-  (⟨matches_type_total, by
-      intro _ _ _ _ wf i _ _ ht; exact ty_matches_shape wf i ht⟩ : ShapeMatcher jets.core.matches_type 0).next.next.next.next
+  let base : ShapeMatcher jets.core.matches_type 0 :=
+    ⟨matches_type_total, fun {_ _ _ _} wf i {_ _} ht => ty_matches_shape wf i ht⟩
+  base.next.next.next.next
 
-/-- Only a live catalog row and two successful structural checks reach the
-generic push. All earlier errors preserve both buffers and their cursor. -/
+/-- A live catalog row and two matching types allow a push.
+Earlier errors preserve both buffers and the cursor. -/
 theorem network_push_cases (ys : Slice types.TyEntry) (ms : Slice (Array Std.U8 32#usize)) (len : Std.Usize)
     (ns : Slice node.Node) (rs : Slice node.NodeRoots) (used : Std.Usize) (s t id : Std.U32)
     (ext : Slice jets.catalog.Extension) (cmrs : Slice (Array Std.U8 32#usize)) :
@@ -122,14 +141,17 @@ theorem network_push_cases (ys : Slice types.TyEntry) (ms : Slice (Array Std.U8 
       call = node.node_push_jet ys ms len ns rs used s t id (cmrs.val[id.val]'hi) := by
   simp only [jets.core.node_push_network_jet, lift, slice_len_ok, bind_tc_ok, ge_iff_le, UScalar.le_equiv, Slice.len_val,
       U32.cast_Usize_val_eq]
-  split; · exact .inl rfl
-  rename_i hin; have hi := Nat.lt_of_not_ge hin
+  split
+  · exact .inl rfl
+  rename_i hin
+  have hi := Nat.lt_of_not_ge hin
   rw [network_arrow_eq, U32.cast_Usize_val_eq, bind_tc_ok]
   cases networkKeys ext id.val with
   | none => exact .inl rfl
   | some p =>
     obtain ⟨a, b⟩ := p
-    obtain ⟨x, hx⟩ := network_matches.total ys len s a; obtain ⟨y, hy⟩ := network_matches.total ys len t b
+    obtain ⟨x, hx⟩ := network_matches.total ys len s a
+    obtain ⟨y, hy⟩ := network_matches.total ys len t b
     cases x <;> cases y <;> simp only [Std.uncurry, hx, hy, bind_tc_ok, Bool.false_eq_true, ↓reduceIte,
         slice_index_eq cmrs (U32.cast_Usize_val_eq _) hi]
     all_goals first | exact .inl trivial | exact .inr ⟨hi, a, b, rfl, hx, hy, trivial⟩
@@ -137,7 +159,8 @@ theorem network_push_cases (ys : Slice types.TyEntry) (ms : Slice (Array Std.U8 
 theorem network_type_sound {ys ms} {len : Std.Usize} {d : Fin len.val → Ty} (wf : WfTyArena ys ms len.val d) {i k a}
     (ht : (networkTree 4 k).map jetTy = some a) (h : jets.core.matches_network_type ys len i k = ok true) :
     ∃ hi : i.val < len.val, d ⟨_, hi⟩ = a :=
-  let ⟨_, he, hr⟩ := Option.map_eq_some_iff.mp ht; hr ▸ ((network_matches.exactType wf i he).mp h).denote
+  let ⟨_, he, hr⟩ := Option.map_eq_some_iff.mp ht
+  hr ▸ ((network_matches.exactType wf i he).mp h).denote
 
 variable (ys : Slice types.TyEntry) (ms : Slice (Array Std.U8 32#usize)) (len : Std.Usize)
     (ns : Slice node.Node) (rs : Slice node.NodeRoots) (used : Std.Usize) (s t id : Std.U32)
@@ -145,10 +168,10 @@ variable (ys : Slice types.TyEntry) (ms : Slice (Array Std.U8 32#usize)) (len : 
 private theorem network_push_total (ext : Slice jets.catalog.Extension) (cmrs : Slice (Array Std.U8 32#usize)) :
     jets.core.node_push_network_jet ys ms len ns rs used s t id ext cmrs ⦃ fun _ => True ⦄ := by
   rcases network_push_cases ys ms len ns rs used s t id ext cmrs with he | ⟨hi, _, _, _, _, _, he⟩
-  · exact WP.exists_imp_spec ⟨_, he, trivial⟩
+  · exact wp_of_ok he
   · rw [he]
     obtain ⟨_, _, _, _, e, _⟩ := node_push_jet_total ys ms len ns rs used s t id (cmrs.val[id.val]'hi)
-    exact WP.exists_imp_spec ⟨_, e, trivial⟩
+    exact wp_of_ok e
 
 @[step] theorem node_push_bitcoin_jet_total : jets.bitcoin.node_push_bitcoin_jet ys ms len ns rs used s t id ⦃ fun _ => True ⦄ :=
   network_push_total ys ms len ns rs used s t id
@@ -160,18 +183,22 @@ private theorem network_push_total (ext : Slice jets.catalog.Extension) (cmrs : 
 
 private theorem core_count_cast : UScalar.cast .U32 jets.catalog.CORE_JET_COUNT = 368#u32 := by
   apply UScalar.eq_of_val_eq
-  rw [UScalar.cast_val_eq]
-  unfold jets.catalog.CORE_JET_COUNT; rfl
+  rw [UScalar.cast_val_eq, core_count]
+  rfl
 
 theorem ext_index_ok {n : Std.Usize} (exts : Array jets.catalog.Extension n) {id : Std.U32} (hlo : 368 ≤ id.val)
     (hhi : id.val - 368 < n.val) :
-    jets.catalog.extension_at exts.to_slice id = ok (.Ok (exts.val[id.val - 368]'(by rw [exts.property]; exact hhi))) := by
+    jets.catalog.extension_at exts.to_slice id = ok (.Ok (exts.val[id.val - 368]'(by
+      rw [exts.property]
+      exact hhi))) := by
+  have bound : id.val < 2^32 := id.hBounds
   have sub := sub32 (x := id) (y := 368#u32) hlo
   have idx : (UScalar.cast .Usize (u32 (id.val - 368))).val = id.val - 368 :=
-    (U32.cast_Usize_val_eq _).trans (val32 (by have : id.val < 2^32 := id.hBounds; omega))
+    (U32.cast_Usize_val_eq _).trans (val32 (by omega))
   have len : exts.to_slice.length = n.val := exts.property
   simp only [jets.catalog.extension_at, lift, core_count_cast, bind_tc_ok, sub, show (368#u32).val = 368 from rfl, slice_len_ok,
-    UScalar.lt_equiv, Slice.len_val, len, idx, hhi, ↓reduceIte, slice_index_eq exts.to_slice idx (len.symm ▸ hhi)]; rfl
+    UScalar.lt_equiv, Slice.len_val, len, idx, hhi, ↓reduceIte, slice_index_eq exts.to_slice idx (len.symm ▸ hhi)]
+  rfl
 
 theorem network_widths {A B : Ty} (rows : Slice jets.catalog.Extension) (id : Std.U32)
     (base : id < 368#u32 → ∃ j : Simplicity.CoreJet A B, id = coreJetId j)
@@ -184,7 +211,8 @@ theorem network_widths {A B : Ty} (rows : Slice jets.catalog.Extension) (id : St
     obtain ⟨j, rfl⟩ := base h
     exact ⟨⟨_, core_jet_in_bits_refines j, rfl⟩, ⟨_, core_jet_out_bits_refines j, rfl⟩⟩
   · obtain ⟨d, ed, hi, ho⟩ := ext (Nat.le_of_not_lt h)
-    simp only [if_neg h, ed, bind_tc_ok]; exact ⟨⟨_, rfl, hi⟩, ⟨_, rfl, ho⟩⟩
+    simp only [if_neg h, ed, bind_tc_ok]
+    exact ⟨⟨_, rfl, hi⟩, ⟨_, rfl, ho⟩⟩
 
 end SimplicityCore.Verification.Jets
 
@@ -197,34 +225,63 @@ open simplicity_core jets.bitcoin jets.catalog.bitcoin
 set_option maxRecDepth 4096
 set_option maxHeartbeats 1000000
 
-abbrev bitcoinJetId {A B : Ty} (j : BitcoinJet A B) : Std.U32 := UScalar.ofNat j.id (Nat.le_trans (Nat.le_of_lt j.id_lt) (by decide))
+abbrev bitcoinJetId {A B : Ty} (j : BitcoinJet A B) : Std.U32 :=
+  UScalar.ofNat j.id (j.id_lt.le.trans (by decide))
+
 theorem core_id {A B} (j : CoreJet A B) : bitcoinJetId (.core j) = coreJetId j := rfl
 theorem core_cutoff : UScalar.cast .U32 jets.catalog.CORE_JET_COUNT = 368#u32 := Jets.core_count_cast
+
+private theorem ext_bound (i : BitcoinId) : i.val - 368 < 60 := by
+  have h : i.val < 428 := i.isLt
+  omega
+
 def extDesc (i : BitcoinId) :=
-  EXTENSIONS.val[i.val - 368]'(EXTENSIONS.property.symm ▸ show i.val - 368 < 60 by have h : i.val < 428 := i.isLt; omega)
+  EXTENSIONS.val[i.val - 368]'(EXTENSIONS.property.symm ▸ ext_bound i)
+
 def arrow (i : BitcoinId) := networkArrow EXTENSIONS.to_slice i.val
-theorem catalog_arrows (i : BitcoinId) : let e := BitcoinJet.entry i.val i.isLt; arrow i = (some e.src, some e.tgt) := by
+
+theorem catalog_arrows (i : BitcoinId) :
+    let e := BitcoinJet.entry i.val i.isLt
+    arrow i = (some e.src, some e.tgt) := by
   decide +revert +kernel
-theorem catalog_commitments (i : BitcoinId) : let e := BitcoinJet.entry i.val i.isLt
-    (BITCOIN_JET_COSTS.val[i.val]'(by rw [BITCOIN_JET_COSTS.property]; exact i.isLt)).val = e.cost ∧
+
+theorem catalog_commitments (i : BitcoinId) :
+    let e := BitcoinJet.entry i.val i.isLt
+    (BITCOIN_JET_COSTS.val[i.val]'(by
+      rw [BITCOIN_JET_COSTS.property]
+      exact i.isLt)).val = e.cost ∧
     toBytesList (BITCOIN_JET_CMRS.val[i.val]'(by
-        rw [BITCOIN_JET_CMRS.property]; exact i.isLt)) = (Simplicity.Hash256.ofBitVec e.root).toBytes := by decide +revert +kernel
+      rw [BITCOIN_JET_CMRS.property]
+      exact i.isLt)) =
+      (Simplicity.Hash256.ofBitVec e.root).toBytes := by
+  decide +revert +kernel
+
 theorem bitcoinJetCosts_wf : JetCostsWf bitcoinJetId BitcoinJet.jetCost (Array.to_slice BITCOIN_JET_COSTS) :=
   fun j => ⟨show j.id < BITCOIN_JET_COSTS.val.length from BITCOIN_JET_COSTS.property.symm ▸ j.id_lt,
     (catalog_commitments ⟨j.id, j.id_lt⟩).1⟩
-theorem extension_widths (i : BitcoinId) : 368 ≤ i.val → let e := BitcoinJet.entry i.val i.isLt
-    (extDesc i).input.val = e.src.bitSize ∧ (extDesc i).output.val = e.tgt.bitSize := by decide +revert +kernel
+
+theorem extension_widths (i : BitcoinId) : 368 ≤ i.val →
+    let e := BitcoinJet.entry i.val i.isLt
+    (extDesc i).input.val = e.src.bitSize ∧ (extDesc i).output.val = e.tgt.bitSize := by
+  decide +revert +kernel
+
 theorem extension_refines {A B} (j : BitcoinJet A B) (h : 368 ≤ j.id) :
-    ∃ d, extension (bitcoinJetId j) = ok (.Ok d) ∧ d.input.val = A.bitSize ∧ d.output.val = B.bitSize :=
-  let i : BitcoinId := ⟨j.id, j.id_lt⟩; let e := BitcoinJet.entry_jet j
-  let ⟨x, y⟩ := extension_widths i h
-  ⟨extDesc i, ext_index_ok EXTENSIONS (id := bitcoinJetId j) h (show j.id - 368 < 60 by have : j.id < 428 := j.id_lt; omega),
-    x.trans (congrArg Ty.bitSize (congrArg (·.1) e)), y.trans (congrArg Ty.bitSize (congrArg (·.2.1) e))⟩
+    ∃ d, extension (bitcoinJetId j) = ok (.Ok d) ∧ d.input.val = A.bitSize ∧ d.output.val = B.bitSize := by
+  let i : BitcoinId := ⟨j.id, j.id_lt⟩
+  have e := BitcoinJet.entry_jet j
+  obtain ⟨src, tgt⟩ := extension_widths i h
+  exact ⟨extDesc i, ext_index_ok EXTENSIONS (id := bitcoinJetId j) h (ext_bound i),
+    src.trans (congrArg Ty.bitSize (congrArg (·.1) e)), tgt.trans (congrArg Ty.bitSize (congrArg (·.2.1) e))⟩
+
 theorem bitcoin_widths {A B} (j : BitcoinJet A B) :
     (∃ n, bitcoin_jet_in_bits (bitcoinJetId j) = ok (.Ok n) ∧ n.val = A.bitSize) ∧
-    (∃ n, bitcoin_jet_out_bits (bitcoinJetId j) = ok (.Ok n) ∧ n.val = B.bitSize) :=
-  network_widths (A := A) (B := B) EXTENSIONS.to_slice (bitcoinJetId j) (fun h => by
-      cases j with | core op => exact ⟨op, rfl⟩ | _ => exact absurd h (by decide)) (extension_refines j)
+    (∃ n, bitcoin_jet_out_bits (bitcoinJetId j) = ok (.Ok n) ∧ n.val = B.bitSize) := by
+  refine network_widths (A := A) (B := B) EXTENSIONS.to_slice (bitcoinJetId j) ?_ (extension_refines j)
+  intro h
+  cases j with
+  | core op => exact ⟨op, rfl⟩
+  | _ => exact absurd h (by decide)
+
 end SimplicityCore.Verification.Bitcoin
 
 namespace SimplicityCore.Verification.Elements
@@ -236,32 +293,61 @@ open simplicity_core jets.elements jets.catalog.elements
 set_option maxRecDepth 4096
 set_option maxHeartbeats 1000000
 
-abbrev elementsJetId {A B : Ty} (j : ElementsJet A B) : Std.U32 := UScalar.ofNat j.id (Nat.le_trans (Nat.le_of_lt j.id_lt) (by decide))
+abbrev elementsJetId {A B : Ty} (j : ElementsJet A B) : Std.U32 :=
+  UScalar.ofNat j.id (j.id_lt.le.trans (by decide))
+
 theorem core_id {A B} (j : CoreJet A B) : elementsJetId (.core j) = coreJetId j := rfl
 theorem core_cutoff : UScalar.cast .U32 jets.catalog.CORE_JET_COUNT = 368#u32 := Jets.core_count_cast
+
+private theorem ext_bound (i : ElementsId) : i.val - 368 < 103 := by
+  have h : i.val < 471 := i.isLt
+  omega
+
 def extDesc (i : ElementsId) :=
-  EXTENSIONS.val[i.val - 368]'(EXTENSIONS.property.symm ▸ show i.val - 368 < 103 by have h : i.val < 471 := i.isLt; omega)
+  EXTENSIONS.val[i.val - 368]'(EXTENSIONS.property.symm ▸ ext_bound i)
+
 def arrow (i : ElementsId) := networkArrow EXTENSIONS.to_slice i.val
-theorem catalog_arrows (i : ElementsId) : let e := ElementsJet.entry i.val i.isLt; arrow i = (some e.src, some e.tgt) := by
+
+theorem catalog_arrows (i : ElementsId) :
+    let e := ElementsJet.entry i.val i.isLt
+    arrow i = (some e.src, some e.tgt) := by
   decide +revert +kernel
-theorem catalog_commitments (i : ElementsId) : let e := ElementsJet.entry i.val i.isLt
-    (ELEMENTS_JET_COSTS.val[i.val]'(by rw [ELEMENTS_JET_COSTS.property]; exact i.isLt)).val = e.cost ∧
+
+theorem catalog_commitments (i : ElementsId) :
+    let e := ElementsJet.entry i.val i.isLt
+    (ELEMENTS_JET_COSTS.val[i.val]'(by
+      rw [ELEMENTS_JET_COSTS.property]
+      exact i.isLt)).val = e.cost ∧
     toBytesList (ELEMENTS_JET_CMRS.val[i.val]'(by
-        rw [ELEMENTS_JET_CMRS.property]; exact i.isLt)) = (Simplicity.Hash256.ofBitVec e.root).toBytes := by decide +revert +kernel
+      rw [ELEMENTS_JET_CMRS.property]
+      exact i.isLt)) =
+      (Simplicity.Hash256.ofBitVec e.root).toBytes := by
+  decide +revert +kernel
+
 theorem elementsJetCosts_wf : JetCostsWf elementsJetId ElementsJet.jetCost (Array.to_slice ELEMENTS_JET_COSTS) :=
   fun j => ⟨show j.id < ELEMENTS_JET_COSTS.val.length from ELEMENTS_JET_COSTS.property.symm ▸ j.id_lt,
     (catalog_commitments ⟨j.id, j.id_lt⟩).1⟩
-theorem extension_widths (i : ElementsId) : 368 ≤ i.val → let e := ElementsJet.entry i.val i.isLt
-    (extDesc i).input.val = e.src.bitSize ∧ (extDesc i).output.val = e.tgt.bitSize := by decide +revert +kernel
+
+theorem extension_widths (i : ElementsId) : 368 ≤ i.val →
+    let e := ElementsJet.entry i.val i.isLt
+    (extDesc i).input.val = e.src.bitSize ∧ (extDesc i).output.val = e.tgt.bitSize := by
+  decide +revert +kernel
+
 theorem extension_refines {A B} (j : ElementsJet A B) (h : 368 ≤ j.id) :
-    ∃ d, extension (elementsJetId j) = ok (.Ok d) ∧ d.input.val = A.bitSize ∧ d.output.val = B.bitSize :=
-  let i : ElementsId := ⟨j.id, j.id_lt⟩; let e := ElementsJet.entry_jet j
-  let ⟨x, y⟩ := extension_widths i h
-  ⟨extDesc i, ext_index_ok EXTENSIONS (id := elementsJetId j) h (show j.id - 368 < 103 by have : j.id < 471 := j.id_lt; omega),
-    x.trans (congrArg Ty.bitSize (congrArg (·.1) e)), y.trans (congrArg Ty.bitSize (congrArg (·.2.1) e))⟩
+    ∃ d, extension (elementsJetId j) = ok (.Ok d) ∧ d.input.val = A.bitSize ∧ d.output.val = B.bitSize := by
+  let i : ElementsId := ⟨j.id, j.id_lt⟩
+  have e := ElementsJet.entry_jet j
+  obtain ⟨src, tgt⟩ := extension_widths i h
+  exact ⟨extDesc i, ext_index_ok EXTENSIONS (id := elementsJetId j) h (ext_bound i),
+    src.trans (congrArg Ty.bitSize (congrArg (·.1) e)), tgt.trans (congrArg Ty.bitSize (congrArg (·.2.1) e))⟩
+
 theorem elements_widths {A B} (j : ElementsJet A B) :
     (∃ n, elements_jet_in_bits (elementsJetId j) = ok (.Ok n) ∧ n.val = A.bitSize) ∧
-    (∃ n, elements_jet_out_bits (elementsJetId j) = ok (.Ok n) ∧ n.val = B.bitSize) :=
-  network_widths (A := A) (B := B) EXTENSIONS.to_slice (elementsJetId j) (fun h => by
-      cases j with | core op => exact ⟨op, rfl⟩ | _ => exact absurd h (by decide)) (extension_refines j)
+    (∃ n, elements_jet_out_bits (elementsJetId j) = ok (.Ok n) ∧ n.val = B.bitSize) := by
+  refine network_widths (A := A) (B := B) EXTENSIONS.to_slice (elementsJetId j) ?_ (extension_refines j)
+  intro h
+  cases j with
+  | core op => exact ⟨op, rfl⟩
+  | _ => exact absurd h (by decide)
+
 end SimplicityCore.Verification.Elements
