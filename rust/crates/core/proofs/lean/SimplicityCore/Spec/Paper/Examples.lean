@@ -1,5 +1,7 @@
-import SimplicityCore.Spec.Paper.Adders
 import SimplicityCore.Spec.Jets.Elements
+import SimplicityCore.Spec.Paper.Adders
+
+/-! Paper examples covering finite type cardinalities, degenerate assertions, reader semantics, and signature verification. -/
 
 namespace Simplicity.Paper
 
@@ -27,6 +29,7 @@ def tyCardEquiv : (A : Ty) → Bijection A.Sem (Fin (tyCard A))
         invFun := fun _ => ()
         left_inv := fun _ => rfl
         right_inv := fun i => (Fin.fin_one_eq_zero i).symm }
+
   | .sum A B =>
       -- The right summand starts just after the last index of A.
       let f := tyCardEquiv A
@@ -48,6 +51,7 @@ def tyCardEquiv : (A : Ty) → Bijection A.Sem (Fin (tyCard A))
           by_cases h : i.1 < tyCard A
           · simp [h, f.right_inv]
           · simp [h, g.right_inv, Nat.add_sub_of_le (Nat.le_of_not_lt h)] }
+
   | .prod A B =>
       -- Each value of A occupies a block of size |B|.
       -- The quotient selects the block and the remainder selects the offset.

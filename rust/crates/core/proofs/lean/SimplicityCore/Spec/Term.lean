@@ -1,5 +1,7 @@
-import SimplicityCore.Spec.Ty
 import SimplicityCore.Spec.Digest
+import SimplicityCore.Spec.Ty
+
+/-! Intrinsically-typed Simplicity terms, core evaluation, and functional completeness. -/
 
 namespace Simplicity
 

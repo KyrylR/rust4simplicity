@@ -1,7 +1,9 @@
-import SimplicityCore.Spec.Ty
 import SimplicityCore.Spec.Digest
-import SimplicityCore.Spec.Term
 import SimplicityCore.Spec.MerkleRoot
+import SimplicityCore.Spec.Term
+import SimplicityCore.Spec.Ty
+
+/-! Denotational semantics of full Simplicity terms and delegation elimination. -/
 
 namespace Simplicity
 

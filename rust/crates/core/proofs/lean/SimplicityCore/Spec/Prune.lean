@@ -1,6 +1,8 @@
 import SimplicityCore.Spec.Codec
 import SimplicityCore.Spec.Semantics
 
+/-! Value projection and trace-guided pruning with commitment and evaluation preservation. -/
+
 namespace Simplicity.Prune
 
 open Merkle Codec
@@ -22,6 +24,7 @@ theorem project_value_sound {A B x y} (h : ProjectValue A B x y) :
   suffices ∃ (a : A.Sem) (b : B.Sem), x = compactEncode a ∧ y = compactEncode b by
     obtain ⟨a, b, rfl, rfl⟩ := this
     exact ⟨a, b, rfl, rfl, fun tail => ⟨decodeCompact_encode a tail, decodeCompact_encode b tail⟩⟩
+
   induction h with
   | erase v => exact ⟨v, (), rfl, rfl⟩
   | prod _ _ l r =>
@@ -100,6 +103,7 @@ theorem prune_preserves_eval_on_trace (js : JetSem J Env) (env : Env) (m : Mask 
     eval js env (prune js.toJetRoot m t) a = eval js env t a := by
   induction t <;> simp only [prune, eval, prune_preserves_cmr, hideBranch,
     Bool.false_eq_true, ↓reduceIte]
+
   case «case» ih it =>
     obtain ⟨a, c⟩ := a
     cases a <;> rw [Recorded] at h <;> obtain ⟨_, bit, child⟩ := h
@@ -112,8 +116,10 @@ theorem prune_preserves_eval_on_trace (js : JetSem J Env) (env : Env) (m : Mask 
     cases a <;> try rfl
     rw [Recorded] at h
     exact ih _ h.2
+
   all_goals rw [Recorded] at h
   all_goals have recd := h.2
+
   case comp s t ih it =>
     rw [ih _ recd.1]
     cases e : eval js env s a with

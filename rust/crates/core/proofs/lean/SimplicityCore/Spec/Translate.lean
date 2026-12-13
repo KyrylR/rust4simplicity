@@ -1,9 +1,11 @@
-import SimplicityCore.Spec.Ty
+import SimplicityCore.Spec.BitMachine
 import SimplicityCore.Spec.Digest
-import SimplicityCore.Spec.Term
 import SimplicityCore.Spec.MerkleRoot
 import SimplicityCore.Spec.Semantics
-import SimplicityCore.Spec.BitMachine
+import SimplicityCore.Spec.Term
+import SimplicityCore.Spec.Ty
+
+/-! Value encoding and full 16-combinator translation from Simplicity terms to the Bit Machine. -/
 
 namespace Simplicity
 
@@ -93,6 +95,7 @@ theorem decodePrefix_length :
   | .sum A B, some tag :: rest, _, _, h => by
       have left := Ty.padL_bitSize A B
       have right := Ty.padR_bitSize A B
+
       cases tag <;> simp only [decodePrefix] at h
       all_goals
         split at h
@@ -150,6 +153,7 @@ theorem encode_wordEquiv_bit :
       have hpow : 2 ^ (n + 1) = 2 ^ n + 2 ^ n := by rw [Nat.pow_succ, Nat.mul_two]
       simp only [Ty.word, Ty.wordEquiv, encode]
       rw [List.getElem_append]
+
       split
       · next hlt =>
           have hlt' : i < 2 ^ n := by rwa [encode_word_length] at hlt
@@ -165,6 +169,7 @@ theorem encode_wordEquiv_bit :
           have hidx : i - (encode ((Ty.wordEquiv n).invFun
               (w.extractLsb' (2 ^ n) (2 ^ n)))).length = i - 2 ^ n := by
             rw [encode_word_length]
+
           simp only [hidx]
           rw [encode_wordEquiv_bit n (w.extractLsb' 0 (2 ^ n)) (i - 2 ^ n) (by omega)]
           simp only [BitVec.getLsbD_extractLsb']
@@ -281,6 +286,7 @@ private theorem Computes.pair {s : Option C.Sem} (hp : Computes p a r) (hq : Com
     Computes (p ;;; q) a (B := .prod B C) (r.bind fun b => s.bind fun c => some (b, c)) := by
   intro ctx
   have left := hp (fillContext ctx ⟨[], newWriteFrame C.bitSize⟩)
+
   cases r with
   | none =>
       simpa only [localBegin, context_action, appendLocalState, newWriteFrame, Ty.bitSize,
@@ -350,6 +356,7 @@ private theorem Computes.inject (hp : Computes p a r) (tag : Bool) (pad : Nat)
   have write := write_correct tag (fillContext ctx ⟨encode a, newWriteFrame (pad + B.bitSize)⟩)
   have skip := skip_correct pad (fillContext ctx ⟨encode a, ⟨[some tag], B.bitSize⟩⟩)
   have body := hp (fillContext ctx ⟨[], fullWriteFrame (some tag :: List.replicate pad none)⟩)
+
   cases r <;>
     simp only [localBegin, localEnd, context_action, appendLocalState, width, layout, newWriteFrame,
       fullWriteFrame, List.nil_append, List.append_nil, List.cons_append, List.reverse_cons,
@@ -385,9 +392,11 @@ private theorem Computes.frame (hp : Computes p a r) (C : Ty) (ctx : Context) :
   let tmp := { ctx with
     activeWriteFrame := newWriteFrame 0
     inactiveWriteFrames := initial.activeWriteFrame :: ctx.inactiveWriteFrames }
+
   have start : exec (.newFrame B.bitSize) initial = .running (fillContext tmp (localBegin B a)) := by
     simp only [exec, initial, tmp, fillContext, localBegin, newWriteFrame, List.nil_append, Nat.add_zero]
   have run := hp tmp
+
   cases r with
   | none => exact seq_aborted (seq_correct start run)
   | some b =>
@@ -407,6 +416,7 @@ private theorem Computes.comp {f : B.Sem → Option C.Sem}
   have first := hp.frame C ctx
   simp only [exec_seq] at first ⊢
   rw [first]
+
   cases r with
   | none => rfl
   | some b =>
@@ -454,6 +464,7 @@ private theorem Computes.disconnect {out : Option (Ty.prod B C).Sem} {f : C.Sem 
   simp only [exec_seq, newFrame_correct, Option.bind_some, Ty.bitSize,
     Ty.word_bitSize, Nat.reducePow] at prepare first ⊢
   simp only [prepare, first]
+
   cases out with
   | none => rfl
   | some bc =>
@@ -463,6 +474,7 @@ private theorem Computes.disconnect {out : Option (Ty.prod B C).Sem} {f : C.Sem 
       have second := hq c (delegateCtx inputs b)
       simp only [exec_seq, inputs] at copied second
       simp only [Option.bind_some, copied, second]
+
       cases f c with
       | none => rfl
       | some d =>
@@ -517,6 +529,7 @@ theorem translate_correct {J : Ty → Ty → Type} {Env : Type} (js : JetSem J E
   | A, B, .jet j, a, ctx => by
       simp only [translate, eval, localBegin, localEnd]
       rw [← encode_length a]
+
       cases hsem : js.sem j env a with
       | none =>
           apply callJet_aborted (encode a) B.bitSize
@@ -551,6 +564,7 @@ theorem translate_program_correct {J : Ty → Ty → Type} {Env : Type} (js : Je
   have hbegin : fillContext emptyCtx (localBegin (A := .unit) .unit ()) = emptyCtx := rfl
   have hend : fillContext emptyCtx (localEnd (A := .unit) (B := .unit) () ()) = emptyCtx := rfl
   rw [hbegin] at h
+
   cases hev : eval js env t () with
   | none => simpa only [hev] using h
   | some u =>

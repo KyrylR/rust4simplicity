@@ -1,9 +1,11 @@
-import SimplicityCore.Spec.Ty
-import SimplicityCore.Spec.Term
+import SimplicityCore.Spec.BitMachine
 import SimplicityCore.Spec.MerkleRoot
 import SimplicityCore.Spec.Semantics
-import SimplicityCore.Spec.BitMachine
+import SimplicityCore.Spec.Term
 import SimplicityCore.Spec.Translate
+import SimplicityCore.Spec.Ty
+
+/-! Static cell, frame, and CPU cost bounds for translated Simplicity programs. -/
 
 namespace Simplicity
 
@@ -63,13 +65,16 @@ private theorem bracket_shape {n : Nat} {s₀ s₁ s₂ s₃ s₄ s₅ : RunStat
   have hs2 := h2.symm.trans (exec_newFrame_shape h1)
   simp only [runStateShape, RunStateShape.mk.injEq] at hs2
   obtain ⟨h2irf, h2arf, h2awf, h2iwf⟩ := hs2
+
   rcases exec_moveFrame_shape h3 with ⟨awfSize, iwfSizes, h3iwf, hs3⟩
   rw [h2iwf] at h3iwf
   injection h3iwf with hawf hiwf
   rw [h2irf, h2arf, h2awf, ← hawf, ← hiwf] at hs3
+
   have hs4 := h4.symm.trans hs3
   simp only [runStateShape, RunStateShape.mk.injEq] at hs4
   obtain ⟨h4irf, _, h4awf, h4iwf⟩ := hs4
+
   rcases exec_dropFrame_shape h5 with ⟨arfSize, irfSizes, h5irf, hs5⟩
   rw [h4irf] at h5irf
   injection h5irf with harf hirf
@@ -105,6 +110,7 @@ private theorem PreservesShape.disconnect
   rcases exec_seq_running h with ⟨_, h, h3⟩
   rcases exec_seq_running h with ⟨_, h, h2⟩
   rcases exec_seq_running h with ⟨_, h0, h1⟩
+
   have h13 := (exec_writeCells_shape h1).symm.trans (exec_copy_shape h2).symm
   have h710 := (exec_copy_shape h7).symm.trans ((exec_fwd_shape h8).symm.trans (hq h9))
   exact bracket_shape h0 h13 h3 (bracket_shape h4 (hp h5) h6 h710 h10) h11
@@ -461,6 +467,7 @@ private theorem MeasureBound.disconnect_bracket (m : ShapeMeasure)
   have h3 := ((h2.seq_zero (MeasureBound.moveFrame m)).seq_zero
     (MeasureBound.copy m nCopyB)).seq_zero (MeasureBound.fwd m nCopyB)
   have h4 := ((h3.seq hq).seq_zero (MeasureBound.dropFrame m)).seq_zero (MeasureBound.dropFrame m)
+
   exact (h4.weaken (by omega) (Nat.le_refl _)).with_exit_zero hexit
 
 /-! ### Cell and frame bound soundness (all 16 combinators) -/

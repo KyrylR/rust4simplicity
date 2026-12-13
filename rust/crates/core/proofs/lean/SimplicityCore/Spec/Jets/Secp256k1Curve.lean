@@ -1,6 +1,8 @@
 import SimplicityCore.Spec.Jets.Secp256k1Arith
 import SimplicityCore.Spec.SHA256
 
+/-! Secp256k1 curve arithmetic, Strauss multi-scalar multiplication, SWU map, and BIP-340 verification jets. -/
+
 namespace Simplicity
 
 abbrev Ge := Nat × Nat
@@ -51,6 +53,7 @@ def addEx (a b : Gej) : Nat × Gej :=
   let q := scaleXY b.1 a.2
   let h := feSub q.1 p.1
   let i := feSub p.2 q.2
+
   if h == 0 then
     if i == 0 then (a.1.2, gejDouble a) else (0, gejInfinity)
   else
@@ -60,6 +63,7 @@ def addEx (a b : Gej) : Nat × Gej :=
     let x := feSub (feSqr i) (feAdd h₃ (feAdd v v))
     let y := feSub (feMul (feSub x v) i) (feMul p.2 h₃)
     let ratio := feMul h b.2
+
     (ratio, ((x, y), feMul a.2 ratio))
 
 def gejAdd (a b : Gej) := (addEx a b).2
@@ -168,6 +172,7 @@ def ecmult (k : Nat) (a : Gej) (g : Nat) : Gej :=
     else (oddMultiples a, splitLambda k')
   let table := precomp.1
   let scalars := precomp.2
+
   let r := strauss table.1 table.2 (wnaf scalars.1 false) (wnaf scalars.2 false)
     (wnaf (g' % 2^128) true) (wnaf (g' / 2^128) true) gejInfinity 129
   (r.1, feMul r.2 table.2)
@@ -193,6 +198,7 @@ def swu (t : Nat) : Ge :=
   let j := feInv (feMul w v)
   let a := feAdd swuD (feMul (feMul negC u) (feMul v j))
   let b := feNeg (feAdd a 1)
+
   let xy := match feSqrt (rhs a) with
     | some y => (a, y)
     | none => match feSqrt (rhs b) with
@@ -200,6 +206,7 @@ def swu (t : Nat) : Ge :=
       | none =>
         let c := feAdd 1 (feMul (cube w) j)
         (c, powMod secpP (rhs c) 256 ((secpP + 1) / 4))
+
   if feIsOdd t then geNegate xy else xy
 
 def be (x : Nat) := (Hash256.ofBitVec (BitVec.ofNat 256 x)).toBytes
@@ -228,6 +235,7 @@ theorem SHA256.taggedHash_eq (tag : String) (msg : List (BitVec 8)) :
     SHA256.taggedHash tag msg = SHA256.hashBytes (h ++ h ++ msg) := by
   let h := (SHA256.hashBytes (SHA256.utf8Bytes tag)).toBytes
   have hl : (h ++ h).length = 64 := by rw [List.length_append, Hash256.toBytes_length]
+
   change SHA256.taggedHash tag msg = SHA256.absorb SHA256.iv (SHA256.padMessage (h ++ h ++ msg))
   rw [SHA256.padMessage, List.length_append, hl, List.append_assoc,
     SHA256.absorb_block _ _ _ hl, SHA256.taggedHash, SHA256.bip340Tag,
@@ -286,6 +294,7 @@ inductive CurveJet : Ty → Ty → Type where
   | checkSigVerify : CurveJet (.prod (.prod (.word 8) geTy) geTy) .unit
 
 namespace CurveJet
+
 open SecpJet (read write)
 
 def field (x : (Ty.word 8).Sem) := feNorm (read x)
@@ -336,4 +345,5 @@ def eval : {A B : Ty} → CurveJet A B → A.Sem → Option B.Sem
       Secp.be (read h)) (read r) (read s))
 
 end CurveJet
+
 end Simplicity

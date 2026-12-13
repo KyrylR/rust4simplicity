@@ -1,5 +1,7 @@
 import SimplicityCore.Spec.Translate
 
+/-! Tail-call-optimized Bit Machine translation for Core Simplicity and its semantic correctness. -/
+
 namespace Simplicity.Paper
 
 open BitMachine
@@ -86,6 +88,7 @@ private theorem Runs.drop (h : Runs tail p x y) (r : List Cell) :
   have advance := fwd_correct r (fillContext ctx ⟨x, newWriteFrame y.length⟩)
   have body := h (fillReadFrame ctx ⟨r.reverse, []⟩)
   simp only [fillContext, fillReadFrame, List.nil_append, List.append_assoc] at advance body ⊢
+
   cases tail with
   | false =>
       refine seq_correct (seq_correct advance body) ?_
@@ -109,12 +112,14 @@ private theorem Runs.comp (hs : Runs tail p x y) (ht : Runs true q y z) :
     activeWriteFrame := newWriteFrame 0
     inactiveWriteFrames := initial.activeWriteFrame :: ctx.inactiveWriteFrames }
   have first := hs tmp
+
   cases tail with
   | false =>
       let next := { ctx with
         activeReadFrame := setFrame []
         inactiveReadFrames := initial.activeReadFrame :: ctx.inactiveReadFrames }
       have write := seq_correct (newFrame_correct y.length initial) first
+
       refine seq_correct (seq_correct write ?_) (ht next)
       simp [exec, tmp, initial, next, fillContext]
   | true =>

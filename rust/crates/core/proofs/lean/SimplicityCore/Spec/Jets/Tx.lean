@@ -87,6 +87,7 @@ def tweakAdd (key tweak : Hash256) : Option Hash256 := do
   let x := key.toBitVec.toNat
   let t := tweak.toBitVec.toNat
   guard (x == feNorm x && t == scNorm t)
+
   let p ← Secp.liftX false x
   let q ← Secp.gejNormalize (Secp.ecmult 1 (p, 1) t)
   return Hash256.ofBitVec (BitVec.ofNat 256 q.1)

@@ -1,5 +1,7 @@
-import SimplicityCore.Spec.Jets.Tx
 import SimplicityCore.Spec.Codec
+import SimplicityCore.Spec.Jets.Tx
+
+/-! Bitcoin transaction environment, jet catalog, denotational semantics, and wire codec. -/
 
 namespace Simplicity
 
@@ -74,11 +76,14 @@ def prepareCache (tx : BitcoinTx) : BitcoinCache :=
   let values := hashRows (fun i : BitcoinInput => SHA256.u64ToBeBytes i.value) tx.inputs
   let ins := triple points seqs annexes
   let utxos := pair values scripts
+
   let os := hashRows (fun o : BitcoinOutput => o.scriptHash.toBytes) tx.outputs
   let ov := hashRows (fun o : BitcoinOutput => SHA256.u64ToBeBytes o.value) tx.outputs
   let outs := pair ov os
+
   let ti := tx.inputs.foldl (fun acc i => acc + i.value) (0 : BitVec 64)
   let to := tx.outputs.foldl (fun acc o => acc + o.value) (0 : BitVec 64)
+
   ⟨tx, points, seqs, annexes, sigs, scripts, values, ins, utxos, os, ov, outs,
     txHash tx.header ins outs utxos, ti, to, ti - to, tx.inputs.all (·.base.sequence == 0xffffffff)⟩
 
@@ -399,11 +404,13 @@ def bitcoinJetWireCode (i : BitcoinId) := [true, true] ++ bitcoinJetCode i
 def readBitcoinExtension (bs : List Bool) : Option (Nat × List Bool) := do
   let (c, bs) ← decodeNatural bs
   let (n, bs) ← decodeNatural bs
+
   let (base, limit) ← match c with
     | 1 => some (368, 392)
     | 2 => some (392, 401)
     | 3 => some (401, 428)
     | _ => none
+
   let id := base + n - 1
   if id < limit then some (id, bs) else none
 
@@ -417,6 +424,7 @@ theorem decodeBitcoinJetCode_roundtrip (i : BitcoinId) (tail : List Bool) :
   have bound : i.val < 428 := i.isLt
   have offset (base : Nat) (h : base ≤ i.val) : base + (i.val - base + 1) - 1 = i.val := by omega
   unfold bitcoinJetWireCode bitcoinJetCode
+
   split
   · next hi => exact decodeCoreJetCode_roundtrip false ⟨_, hi⟩ tail
   · next hi =>
@@ -441,4 +449,5 @@ theorem bitcoinJetWireCode_prefix_free {i j : BitcoinId} {xs ys : List Bool}
   exact ⟨Fin.ext e.1, e.2⟩
 
 end Codec
+
 end Simplicity

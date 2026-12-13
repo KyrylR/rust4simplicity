@@ -1,3 +1,5 @@
+/-! Operational semantics, execution traces, and frame-shape lemmas for the Simplicity Bit Machine. -/
+
 namespace Simplicity
 
 namespace BitMachine
@@ -329,6 +331,7 @@ theorem bwd_correct (l : List Cell) (ctx : Context) :
       ctx.activeReadFrame.prevData := by
     simpa only [List.length_reverse] using
       List.drop_left (l₁ := l.reverse) (l₂ := ctx.activeReadFrame.prevData)
+
   simp only [exec, fillReadFrame, List.nil_append, List.length_append, List.length_reverse,
     Nat.le_add_right, ite_true, htake, hdrop, List.reverse_reverse]
 
@@ -537,6 +540,7 @@ theorem visited_bump (n : Nat) (p : Program) (s u : RunState)
         (Visited p s₁ u ∨
           ∃ s₂, exec p s₁ = .running s₂ ∧ exec (.bwd n) s₂ = .running u) := by
   simp only [bump, Visited] at h
+
   rcases h with ((rfl | hfwd) | ⟨s₁, hfwd, hp⟩) | ⟨s₂, hfp, hlast⟩
   · exact Or.inl rfl
   · exact Or.inr ⟨u, hfwd, Or.inl (visited_self p u)⟩
@@ -622,6 +626,7 @@ theorem exec_callJet_shape {inBits outBits : Nat} {fn : List Cell → JetResult}
     {s s' : RunState} (h : exec (.callJet inBits outBits fn) s = .running s') :
     runStateShape s' = runStateShape s := by
   simp only [exec] at h
+
   split at h
   · cases hfn : fn (s.activeReadFrame.nextData.take inBits) with
     | abort | crash => simp only [hfn, reduceCtorEq] at h
@@ -663,6 +668,7 @@ private theorem exec_moveFrame_inv {s s' : RunState} (h : exec .moveFrame s = .r
       s.inactiveWriteFrames = awf :: iwf ∧
       s' = ⟨s.activeReadFrame :: s.inactiveReadFrames, setFrame wd.reverse, awf, iwf⟩ := by
   rcases s with ⟨irf, arf, ⟨wd, we⟩, iwf⟩
+
   cases we with
   | succ _ => simp only [exec, reduceCtorEq] at h
   | zero =>

@@ -1,5 +1,7 @@
-import SimplicityCore.Spec.Paper.TailComposition
 import SimplicityCore.Spec.Admission
+import SimplicityCore.Spec.Paper.TailComposition
+
+/-! Tail-call cell-bound soundness and agreement with consensus admission accounting. -/
 
 namespace Simplicity.Paper
 
@@ -173,12 +175,14 @@ private theorem Bound.comp (b : Nat) (hp : Bound tail p n) (hq : Bound true q m)
       (max (max (b + n.1) m.1) (b + m.2), b + n.2) := by
   intro r w k h₁ h₂
   have released := pop_sum tail r
+
   have first : Safe p k r (b :: w) (pop tail r) (b :: w) := by
     apply hp
     all_goals simp only [natSum] <;> omega
   have second : Safe q k (b :: pop tail r) w (pop tail r) w := by
     apply hq
     all_goals simp only [natSum, saved, List.headD_cons] <;> omega
+
   have write := (newSafe (by omega)).seq first
   exact (write.seq (moveSafe (by omega))).seq second
 

@@ -1,5 +1,7 @@
 import SimplicityCore.Spec.Ty
 
+/-! Scalar arithmetic and bitwise logic jets across Core catalog word widths. -/
+
 namespace Simplicity
 
 /-- Scalar logic includes single bits.

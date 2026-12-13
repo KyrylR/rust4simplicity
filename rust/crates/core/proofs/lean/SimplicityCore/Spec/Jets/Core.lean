@@ -1,9 +1,11 @@
+import SimplicityCore.Spec.Jets.Ctx8
 import SimplicityCore.Spec.Jets.Secp256k1Curve
 import SimplicityCore.Spec.Jets.Window
-import SimplicityCore.Spec.Jets.Ctx8
 import SimplicityCore.Spec.MerkleRoot
 import SimplicityCore.Spec.Semantics
 import SimplicityCore.Spec.StaticAnalysis
+
+/-! Core Simplicity jet catalog, consensus costs, commitment roots, and denotational semantics. -/
 
 namespace Simplicity
 

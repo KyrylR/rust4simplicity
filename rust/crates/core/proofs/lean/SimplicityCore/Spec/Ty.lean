@@ -1,3 +1,5 @@
+/-! Simplicity's finite type system, bit-width sizing, and `2^n`-bit word bijections. -/
+
 namespace Simplicity
 
 /-- A bijection with both inverse laws, expressed in `Init`. -/
@@ -71,6 +73,7 @@ def wordEquiv : (n : Nat) → Bijection (word n).Sem (BitVec (2 ^ n))
         intro i hi
         obtain rfl : i = 0 := by omega
         cases h : b.getLsbD 0 <;> rfl }
+
   | n + 1 =>
     let ih := wordEquiv n
     { toFun := fun (hi, lo) => (ih.toFun hi ++ ih.toFun lo).cast (pow_add_pow n)

@@ -1,5 +1,7 @@
-import SimplicityCore.Spec.Ty
 import SimplicityCore.Spec.SHA256
+import SimplicityCore.Spec.Ty
+
+/-! Incremental SHA-256 (`ctx8`) buffer encodings, state transitions, and FIPS hash equivalence. -/
 
 namespace Simplicity
 
@@ -64,6 +66,7 @@ theorem wordBytes_bytesWord (k : Nat) (xs : Bytes) (h : xs.length = 2^k) :
     have drop : (xs.drop (2^k)).length = 2^k := by
       rw [List.length_drop]
       omega
+
     rw [bytesWord, wordBytes, ih _ take, ih _ drop, List.take_append_drop]
 
 theorem bytesWord_wordBytes (k : Nat) (x : (byteWord k).Sem) :
@@ -121,6 +124,7 @@ theorem bufferBytes_bytesBuffer (k : Nat) (xs : Bytes) (h : xs.length < 2^(k+1))
     have short : (remaining (k + 1) xs).length < 2^(k + 1) := by
       rw [remaining_length _ _ h]
       exact Nat.mod_lt _ (Nat.two_pow_pos _)
+
     rw [bytesBuffer, bufferBytes, ih _ short]
     unfold bytesChunk remaining
     split
@@ -138,6 +142,7 @@ theorem bytesBuffer_bufferBytes (k : Nat) (x : (bufferTy k).Sem) :
   | succ k ih =>
     rcases x with ⟨a, b⟩
     have h := bufferBytes_lt k b
+
     cases a with
     | inl u =>
       cases u
@@ -185,6 +190,7 @@ theorem ctx8Encode_decode (x : ctx8Ty.Sem) {s : Ctx8State} (h : ctx8Decode x = s
     ctx8Encode s = x := by
   have ht := bufferBytes_lt 5 x.1
   dsimp only [ctx8Decode] at h
+
   split at h
   · cases h
     simp only [ctx8Encode, bytesBuffer_bufferBytes, CoreJet.ofHash256, CoreJet.toHash256,
@@ -216,6 +222,7 @@ theorem Ctx8State.fold_bytes (s : Ctx8State) (xs : Bytes) :
 theorem ctx8Add_valid {s t : Ctx8State} {xs : Bytes} (hs : s.Valid) (h : ctx8Add s xs = some t) :
     t.Valid := by
   unfold ctx8Add at h
+
   split at h
   · cases h
     rename_i hlt
@@ -273,6 +280,7 @@ theorem ctx8Finalize_hashBytes (xs : Bytes) (h : xs.length < 2^61) :
         rfl
       · rw [List.append_assoc]
         rfl
+
   simp only [ctx8Add, ctx8Init, Nat.zero_add, h, ↓reduceIte, Option.map_some, ctx8Finalize,
     Ctx8State.fold_bytes]
   exact congrArg some (cont ctx8Init (by decide) xs (SHA256.padding xs.length))

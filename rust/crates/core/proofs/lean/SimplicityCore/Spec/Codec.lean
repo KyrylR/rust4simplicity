@@ -1,5 +1,7 @@
-import SimplicityCore.Spec.Translate
 import SimplicityCore.Spec.Jets.Core
+import SimplicityCore.Spec.Translate
+
+/-! Bitstream encoding for naturals, compact values, Core jet switch paths, and canonical wire DAGs. -/
 
 namespace Simplicity.Codec
 
@@ -29,6 +31,7 @@ theorem readField_field (v k : Nat) (tail : List Bool) :
       apply Nat.add_right_cancel (m := 2^k * 2 * (v / (2^k * 2)))
       rw [Nat.mod_add_div, Nat.add_assoc, Nat.mul_assoc, ← Nat.mul_add,
         ← Nat.div_div_eq_div_mul, Nat.mod_add_div, Nat.mod_add_div]
+
     simp only [field, List.cons_append, readField, ih, Option.map_some, step, h]
 
 /-- Each suffix length is itself a positive natural.
@@ -63,11 +66,13 @@ private theorem rung {limits : List Nat} {bound k : Nat}
       decodeLevels (bound :: limits) (encodeLevels (k+1) v ++ tail) = some (v, tail) := by
   intro v hv hu tail
   rw [encodeLevels]
+
   split
   · obtain rfl : v = 1 := by omega
     rfl
   · have hl : 1 ≤ v.log2 := (Nat.le_log2 (by omega)).2 (by omega)
     have hh : v.log2 ≤ bound := Nat.le_of_lt_succ ((Nat.log2_lt (by omega)).2 (by omega))
+
     simp only [List.cons_append, List.append_assoc, decodeLevels, ih _ hl hh,
       Bind.bind, Option.bind, Nat.not_lt_of_le hh, ↓reduceIte, readField_field, highBit v (by omega)]
 
@@ -79,6 +84,7 @@ theorem decodeNatural_encodeNatural :
   apply rung (bound := 15) _ v hv (by omega)
   apply rung (bound := 3)
   apply rung (bound := 1)
+
   intro n hn h tail
   obtain rfl : n = 1 := by omega
   rfl
@@ -232,6 +238,7 @@ private theorem readPath_accepts {i k : Nat} {p ns : List Nat} (tail : List Bool
       obtain ⟨⟨hl,hu⟩, h⟩ := h
       simp only [readPath, List.flatMap_cons, List.append_assoc,
         decodeNatural_encodeNatural n hl (by omega), Bind.bind, Option.bind]
+
       cases e : lookup (p ++ [n]) with
       | none => exact ih (by simpa only [e] using h)
       | some j =>

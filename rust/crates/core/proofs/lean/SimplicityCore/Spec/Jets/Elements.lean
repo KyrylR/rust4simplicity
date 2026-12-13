@@ -1,5 +1,7 @@
-import SimplicityCore.Spec.Jets.ElementsTx
 import SimplicityCore.Spec.Codec
+import SimplicityCore.Spec.Jets.ElementsTx
+
+/-! Elements jet catalog, consensus costs, commitment roots, denotational semantics, and wire codec. -/
 
 namespace Simplicity
 
@@ -863,12 +865,14 @@ def elementsJetWireCode (i : ElementsId) := [true, true] ++ elementsJetCode i
 def readElementsExtension (bs : List Bool) : Option (Nat × List Bool) := do
   let (c, bs) ← decodeNatural bs
   let (n, bs) ← decodeNatural bs
+
   let (base, limit) ← match c with
     | 1 => some (368, 403)
     | 2 => some (403, 412)
     | 3 => some (412, 421)
     | 4 => some (421, 471)
     | _ => none
+
   let id := base + n - 1
   if id < limit then some (id, bs) else none
 
@@ -882,6 +886,7 @@ theorem decodeElementsJetCode_roundtrip (i : ElementsId) (tail : List Bool) :
   have bound : i.val < 471 := i.isLt
   have offset (base : Nat) (h : base ≤ i.val) : base + (i.val - base + 1) - 1 = i.val := by omega
   unfold elementsJetWireCode elementsJetCode
+
   split
   · next hi => exact decodeCoreJetCode_roundtrip false ⟨_, hi⟩ tail
   · next hi =>
@@ -906,4 +911,5 @@ theorem elementsJetWireCode_prefix_free {i j : ElementsId} {xs ys : List Bool}
   exact ⟨Fin.ext e.1, e.2⟩
 
 end Codec
+
 end Simplicity

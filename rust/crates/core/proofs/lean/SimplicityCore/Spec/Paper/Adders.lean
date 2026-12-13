@@ -1,5 +1,7 @@
-import SimplicityCore.Spec.Term
 import SimplicityCore.Spec.Jets.Word
+import SimplicityCore.Spec.Term
+
+/-! Core Simplicity bit operations, half adder, and recursive `2^n`-bit full adder from the paper. -/
 
 namespace Simplicity.Paper
 
@@ -103,6 +105,7 @@ theorem fullAdder_eq_sum (w : WordWidth) (cin : Ty.two.Sem) (a b : w.bit.word.Se
   generalize (fullAdder (J := J) w.bit.exp).evalCore (fullAdder_isCore _) ((a, b), cin) = r at eq ⊢
   obtain ⟨c, s⟩ := r
   have hs := ((Ty.wordEquiv w.bit.exp).toFun s).isLt
+
   apply Prod.ext
   · -- The sum fits in one word exactly when the carry is zero.
     simp only [eq]

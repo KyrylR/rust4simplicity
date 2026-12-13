@@ -1,5 +1,7 @@
 import SimplicityCore.Spec.Jets.Word
 
+/-! Word cutting, padding, extension, shifting, and rotation jets in the Core catalog. -/
+
 namespace Simplicity
 
 /-- The catalog permits every smaller power of two for cuts and full shifts. -/

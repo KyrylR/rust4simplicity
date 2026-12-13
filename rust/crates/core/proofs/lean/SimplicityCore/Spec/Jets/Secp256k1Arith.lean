@@ -1,5 +1,7 @@
 import SimplicityCore.Spec.Jets.Word
 
+/-! Field and scalar arithmetic modulo the secp256k1 prime and group order. -/
+
 namespace Simplicity
 
 def secpP : Nat := 0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2f

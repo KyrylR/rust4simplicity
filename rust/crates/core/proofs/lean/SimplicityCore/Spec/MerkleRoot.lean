@@ -1,7 +1,9 @@
-import SimplicityCore.Spec.Ty
 import SimplicityCore.Spec.Digest
-import SimplicityCore.Spec.Term
 import SimplicityCore.Spec.SHA256
+import SimplicityCore.Spec.Term
+import SimplicityCore.Spec.Ty
+
+/-! Simplicity Type, Commitment, Identity, and Annotated Merkle Roots (`TMR`, `CMR`, `IMR`, `IHR`, `AMR`). -/
 
 namespace Simplicity
 
@@ -377,6 +379,7 @@ theorem padBits_flatMap_byteToBits (bs : List (BitVec 8)) :
   have hdiv : (bs.length * 8) / 8 = bs.length := by omega
   have htail :
       bitsToBytes ([true] ++ List.replicate (7 - 0) false) = [0x80#8] := rfl
+
   simp only [padBits, SHA256.padMessage, SHA256.padding, hlen, hmod, hdiv, List.append_assoc,
     bitsToBytes_flatMap_append, htail]
 

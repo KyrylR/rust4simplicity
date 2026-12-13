@@ -1,5 +1,7 @@
 import SimplicityCore.Spec.StaticAnalysis
 
+/-! Consensus admission resource recurrence, budget checks, and maximal sharing predicates. -/
+
 namespace Simplicity.Admission
 
 open StaticAnalysis
@@ -51,6 +53,7 @@ def combine (bits : Nat) (op : Shape) (l r : Bounds) (x y b : Nat) : Bounds :=
     | .comp => (⟨sat (max l.frames.off r.frames.on) 1, tailFrames⟩, sat sum y)
     | .disconnect => (⟨sat tailFrames 1, tailFrames⟩, sat (sat (sat (sat sum x) x) y) b)
     | .other => (peak l.frames r.frames, max l.cost r.cost)
+
   ⟨space sat op l.cells r.cells x y,
    space wrap op l.uwords r.uwords (round x bits) (round y bits),
    frames, sat base costOverhead⟩
@@ -83,13 +86,6 @@ def fold (bits : Nat) (jc : JetCost J) : {A B : Ty} → Term J A B → Bounds
   | _, _, .jet j => combine bits .other { hidden with cost := jc.cost j } hidden 0 0 0
   | _, _, .fail _ _ => hidden
 
-theorem fold_cost (bits : Nat) (jc : JetCost J) {A B} (t : Term J A B) :
-    (fold bits jc t).cost = clip (costBound jc t) := by
-  induction t
-  all_goals
-    simp only [fold, combine, hidden, costBound, sat, clip, costOverhead, *]
-    omega
-
 inductive Rejection where
   | execMemory | execBudget | overweight
 
@@ -118,5 +114,12 @@ def Identity.digest : Identity → Hash256
 
 def MaximalSharing {n : Nat} (wire : Fin n → Identity) : Prop :=
   ∀ i j, i ≠ j → (wire i).digest ≠ (wire j).digest
+
+theorem fold_cost (bits : Nat) (jc : JetCost J) {A B} (t : Term J A B) :
+    (fold bits jc t).cost = clip (costBound jc t) := by
+  induction t
+  all_goals
+    simp only [fold, combine, hidden, costBound, sat, clip, costOverhead, *]
+    omega
 
 end Simplicity.Admission

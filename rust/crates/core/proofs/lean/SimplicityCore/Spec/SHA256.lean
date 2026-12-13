@@ -1,5 +1,7 @@
 import SimplicityCore.Spec.Digest
 
+/-! Pure-kernel FIPS 180-4 SHA-256 specification and sliding-window schedule equivalence. -/
+
 namespace Simplicity
 
 namespace SHA256
@@ -107,6 +109,7 @@ private theorem scheduleStep_isSchedule {ws : List (BitVec 32)} (hlen : 16 ≤ w
   intro t ht h16
   have hle : t ≤ ws.length := by simpa [scheduleStep, Nat.lt_succ_iff] using ht
   simp (disch := omega) only [scheduleStep, List.getElem_append_left]
+
   rcases Nat.lt_or_eq_of_le hle with hlt | rfl
   · rw [List.getElem_append_left hlt]
     exact hws t hlt h16
@@ -137,6 +140,7 @@ private theorem compressLoop_cons_len16 (ki : BitVec 32) (ks win : List (BitVec 
         (round s ki (win[0]'(by omega))) := by
   have heq := block_eq_map win hwin
   have htail := congrArg List.tail heq
+
   exact (congrArg (fun l => compressLoop (ki :: ks) l s) heq).trans (by
     simp only [List.finRange, List.tail] at htail ⊢
     rw [htail]
@@ -157,6 +161,7 @@ private theorem compressLoop_eq_foldl :
       have heq := congrArg (fun l => l[j]?) htake
       simp (disch := omega) only [List.getElem?_take_of_lt, List.getElem?_eq_getElem] at heq
       exact Option.some.inj heq
+
     rw [compressLoop_cons_len16 ki ks' win s hwin, hidx 0 (by omega), List.zip_cons_cons, List.foldl_cons]
     apply compressLoop_eq_foldl ks' ws' _ (round s ki wi) (by simpa using hlen) (by simp [hwin])
     · apply List.ext_getElem (by simp [hwin])
@@ -164,6 +169,7 @@ private theorem compressLoop_eq_foldl :
       simp only [List.getElem_take]
       have hi_lt : i < min 16 ws'.length := by simpa [hwin] using hi1
       have htail_len : win.tail.length = 15 := by simp [hwin]
+
       if hi15 : i < 15 then
         rw [List.getElem_append_left (by omega), List.getElem_tail, hidx (i + 1) (by omega)]
         rfl
@@ -242,6 +248,7 @@ theorem compressWeightThen32_eq_compressBytes (s : Hash256) (weight : BitVec 64)
       compressBytes s (List.replicate 24 0#8 ++ u64ToBeBytes weight ++ r.toBytes) := by
   rw [compressWeightThen32, compress2x32_eq_compressBytes]
   congr 2
+
   have h (a b : Nat) (hb : b + 8 ≤ 32) :
       (weight.extractLsb' a 32).extractLsb' b 8 = weight.extractLsb' (a + b) 8 := by
     apply BitVec.eq_of_getLsbD_eq
@@ -250,6 +257,7 @@ theorem compressWeightThen32_eq_compressBytes (s : Hash256) (weight : BitVec 64)
       decide_eq_true (by omega : b + i < 32)]
     congr 1
     omega
+
   simp (disch := decide) only [Hash256.toBytes, Hash256.wordToBytes, u64ToBeBytes,
     List.replicate, List.cons_append, List.nil_append, h]
   rfl
@@ -288,8 +296,10 @@ theorem absorb_block (s : Hash256) (b rest : List (BitVec 8))
       | [] => rfl
       | [_] | [_, _] | [_, _, _] => simp at h
       | _ :: _ :: _ :: _ :: _ => exact absurd rfl (hn _ _ _ _ _)
+
   unfold absorb compressBytes
   rw [hwords b (by omega)]
+
   have h : (bytesToWords b).length = 16 := by rw [bytesToWords_length, hb]
   generalize bytesToWords b = ws at h ⊢
   rw [block_eq_map ws h]

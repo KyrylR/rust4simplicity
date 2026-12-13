@@ -1,5 +1,7 @@
 import SimplicityCore.Spec.Jets.Tx
 
+/-! Elements transaction model, confidential assets, issuances, null data, and commitment caches. -/
+
 namespace Simplicity.Elements
 
 open Tx Ctx8 CoreJet
@@ -154,11 +156,14 @@ def pushLength (s : Bytes) (p : Nat) (op : BitVec 8) : Option (Nat × Nat) := do
   if op < 0x4c then return (p, op.toNat)
   if op > 0x60 then none else
   if op ≥ 0x4f then return (p, 0)
+
   let a ← s[p]?
   if op < 0x4d then return (p + 1, a.toNat)
+
   let b ← s[p + 1]?
   let n := a.toNat ||| (b.toNat <<< 8)
   if op ≠ 0x4e then return (p + 2, n)
+
   let c ← s[p + 2]?
   let d ← s[p + 3]?
   return (p + 4, n ||| (c.toNat <<< 16) ||| (d.toNat <<< 24))
@@ -305,10 +310,12 @@ def prepareCache (tx : Transaction) : Cache :=
   let inputs := hashInputs tx.inputs tx.header.version
   let issuances := hashIssuances tx.inputs
   let outputs := hashOutputs tx.outputs
+
   let ins := triple inputs.outpoints inputs.sequences inputs.annexes
   let utxos := pair inputs.amounts inputs.scripts
   let iss := four issuances.assets issuances.tokens issuances.proofs issuances.blinding
   let outs := four outputs.amounts outputs.nonces outputs.scripts outputs.ranges
+
   ⟨tx, inputs, issuances, outputs, ins, utxos, iss, outs,
     txHash tx.header ins outs iss outputs.surjections utxos⟩
 
