@@ -147,7 +147,7 @@ mod tests {
     }
 
     #[test]
-    fn execute_policy_fragments() {
+    fn execute_leaf_and_timelock_policies() {
         let env = ElementsEnv::dummy();
         assert!(!ok(
             &P::Unsatisfiable(FailEntropy::ZERO).commit(),
@@ -178,7 +178,11 @@ mod tests {
             assert_eq!(ok(&P::After(n).commit(), vec![], &h_env), pass);
             assert_eq!(ok(&P::Older(n as u16).commit(), vec![], &s_env), pass);
         }
+    }
 
+    #[test]
+    fn execute_hash_and_combinator_policies() {
+        let env = ElementsEnv::dummy();
         let (p0, p1, p2, z) = ([1; 32], [2; 32], [3; 32], [0; 32]);
         let [h0, h1, h2] = [p0, p1, p2].map(|p| sha256::Hash::hash(&p));
         let (u, b) = (Value::u256, Value::u1);

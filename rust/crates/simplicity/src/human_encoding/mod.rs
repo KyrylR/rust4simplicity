@@ -265,7 +265,7 @@ mod tests {
     }
 
     #[test]
-    fn hardening_limits_errors_and_roundtrips() {
+    fn error_context_and_nesting_limits() {
         for (src, pos, exp) in [
             ("", Position::default(), "end of input"),
             ("", Position::new(1, 1), "could not parse"),
@@ -292,17 +292,6 @@ mod tests {
                 Some((_, Error::ParseFailed(Some(m)))) if m == "nesting limit exceeded"
             ));
         }
-        for valid in [
-            format!("a := {}unit", "injl ".repeat(129)),
-            format!(
-                "x := {}unit\nmain := comp ({}x) unit\n",
-                "injr ".repeat(65),
-                "injr ".repeat(64)
-            ),
-            "jet := iden\na := comp (injl unit) jet\nb := comp unit jet".into(),
-        ] {
-            round_trip::<Core>(&valid);
-        }
 
         let mut dup = String::from("n0 := witness\n");
         for n in 0..70 {
@@ -319,7 +308,10 @@ mod tests {
                 }
             ))
         ));
+    }
 
+    #[test]
+    fn disconnect_holes_and_hidden_cmrs() {
         let hidden = crate::Cmr::from_byte_array([0xab; 32]);
         let hf = Forest::parse::<Core>(&format!(
             "l := assertl unit #{hidden} r := assertr #{hidden} unit"
@@ -335,9 +327,11 @@ mod tests {
         ] {
             let f = Forest::parse::<Core>(s).unwrap();
             types::Context::with_context(|ctx| {
-                assert!(
-                    matches!(f.try_to_witness_node(&ctx, &HashMap::new()), Err(Error::ParseFailed(Some(m))) if m.starts_with("cyclic disconnect hole"))
-                );
+                let err = f.try_to_witness_node(&ctx, &HashMap::new());
+                assert!(matches!(
+                    err,
+                    Err(Error::ParseFailed(Some(m))) if m.starts_with("cyclic disconnect hole")
+                ));
                 assert!(f.to_witness_node(&ctx, &HashMap::new()).is_none());
             });
         }
@@ -351,7 +345,10 @@ mod tests {
                 Err(Error::TypeCheck(_))
             ));
         });
+    }
 
+    #[test]
+    fn serialize_sharing_and_round_trips() {
         let eq_text = Forest::parse::<Core>("foo := comp unit unit main := comp unit unit")
             .unwrap()
             .string_serialize();
@@ -366,6 +363,17 @@ mod tests {
         let fail_src =
             "- := fail 0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\n";
         assert!(round_trip::<Core>(fail_src).contains("fail 0x00010203"));
+        for valid in [
+            format!("a := {}unit", "injl ".repeat(129)),
+            format!(
+                "x := {}unit\nmain := comp ({}x) unit\n",
+                "injr ".repeat(65),
+                "injr ".repeat(64)
+            ),
+            "jet := iden\na := comp (injl unit) jet\nb := comp unit jet".into(),
+        ] {
+            round_trip::<Core>(&valid);
+        }
         for input in [
             "main := comp unit unit",
             "main := unit",
@@ -389,7 +397,8 @@ mod tests {
             "a := comp (disconnect iden ?hole) unit hole := unit main := comp unit unit",
             "w := witness a := comp w unit b := comp w unit",
             "ut1 := comp unit unit ut2 := comp unit ut1 main := comp unit ut1",
-            "main := comp (pair (pair (injl unit) unit) (pair (injr unit) unit)) (comp (pair (take (case unit unit)) (drop (case unit unit))) unit)",
+            "main := comp (pair (pair (injl unit) unit) (pair (injr unit) unit)) \
+             (comp (pair (take (case unit unit)) (drop (case unit unit))) unit)",
             "main := comp (pair (injl unit) unit) (case unit unit)",
         ] {
             round_trip::<Core>(input);

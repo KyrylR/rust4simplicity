@@ -253,14 +253,6 @@ impl ContextInner<'_> {
         }
     }
 
-    fn reassign_non_complete(&mut self, root: usize, new: Bound) {
-        assert!(
-            !matches!(self.slab[root].bound, Bound::Complete(..)),
-            "tried to modify finalized type"
-        );
-        self.slab[root].bound = new;
-    }
-
     fn complete_pair(&self, a: usize, b: usize, sum: bool) -> Option<Arc<Final>> {
         let (a, b) = (self.find(a), self.find(b));
         let combine = if sum { Final::sum } else { Final::product };
@@ -430,7 +422,11 @@ impl ContextInner<'_> {
                 infinite_bound: Arc::new(Incomplete::Cycle),
             })?;
         for (idx, fin) in updates {
-            self.reassign_non_complete(idx, Bound::Complete(fin));
+            assert!(
+                !matches!(self.slab[idx].bound, Bound::Complete(..)),
+                "tried to modify finalized type"
+            );
+            self.slab[idx].bound = Bound::Complete(fin);
         }
         Ok(fin)
     }

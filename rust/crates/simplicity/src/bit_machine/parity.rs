@@ -110,26 +110,25 @@ fn core_callbacks_and_padding() {
     }
 }
 
-#[test]
-fn trace_edge_cases_and_c90920749040() {
-    type N<'a> = Arc<ConstructNode<'a>>;
+fn run_pair(p: &RedeemNode) -> Capture {
     let env = CoreEnv::new();
-    let run_pair = |p: &RedeemNode| {
-        let mut cap = Capture::default();
-        let a = BitMachine::for_program(p)
-            .unwrap()
-            .exec_with_tracker(p, &env, &mut cap)
-            .unwrap();
-        let b = BitMachine::for_program(p).unwrap().exec(p, &env).unwrap();
-        assert_eq!(
-            a.iter_padded().collect_bits(),
-            b.iter_padded().collect_bits()
-        );
-        assert_eq!(a, b);
-        cap
-    };
+    let mut cap = Capture::default();
+    let a = BitMachine::for_program(p)
+        .unwrap()
+        .exec_with_tracker(p, &env, &mut cap)
+        .unwrap();
+    let b = BitMachine::for_program(p).unwrap().exec(p, &env).unwrap();
+    assert_eq!(
+        a.iter_padded().collect_bits(),
+        b.iter_padded().collect_bits()
+    );
+    assert_eq!(a, b);
+    cap
+}
 
-    // Callback stops at frame boundary
+#[test]
+fn callback_frame_boundaries_and_unaligned_jets() {
+    type N<'a> = Arc<ConstructNode<'a>>;
     struct Bits;
     impl ExecTracker for Bits {
         fn visit_node(&mut self, _: &RedeemNode, input: FrameIter, output: NodeOutput) {
@@ -148,9 +147,26 @@ fn trace_edge_cases_and_c90920749040() {
     });
     let mut m = BitMachine::for_program(&id).unwrap();
     m.input(&Value::u1(1)).unwrap();
-    m.exec_with_tracker(&id, &env, &mut Bits).unwrap();
+    m.exec_with_tracker(&id, &CoreEnv::new(), &mut Bits)
+        .unwrap();
 
-    // disconnect_c90920749040 (13 uwords)
+    let p = types::Context::with_context(|ctx| {
+        let w = |n| N::const_word(&ctx, crate::Word::u32(n));
+        let add = N::comp(
+            &N::pair(&w(u32::MAX), &w(1)).unwrap(),
+            &N::jet(&ctx, &Core::Add32),
+        )
+        .unwrap();
+        N::injr(&add).finalize_unpruned().unwrap()
+    });
+    assert_eq!(
+        run_pair(&p).outputs.last().unwrap(),
+        &(vec![0x80, 0, 0, 0, 0], 33)
+    );
+}
+
+#[test]
+fn disconnect_c90920749040_bounds_and_frames() {
     let prog = hex::decode_to_vec("c90920749040").unwrap();
     let p =
         RedeemNode::decode::<_, _, Core>(BitIter::from(&prog[..]), BitIter::from(vec![])).unwrap();
@@ -172,23 +188,12 @@ fn trace_edge_cases_and_c90920749040() {
     .unwrap();
     assert_eq!(totals.uwords, 13);
     assert!(run_pair(&p).inputs.iter().any(|(_, w)| *w == 256));
+}
 
-    // Unaligned jet frames
-    let p = types::Context::with_context(|ctx| {
-        let w = |n| N::const_word(&ctx, crate::Word::u32(n));
-        let add = N::comp(
-            &N::pair(&w(u32::MAX), &w(1)).unwrap(),
-            &N::jet(&ctx, &Core::Add32),
-        )
-        .unwrap();
-        N::injr(&add).finalize_unpruned().unwrap()
-    });
-    assert_eq!(
-        run_pair(&p).outputs.last().unwrap(),
-        &(vec![0x80, 0, 0, 0, 0], 33)
-    );
-
-    // Failed assertions keep only previous visits
+#[test]
+fn failed_assertions_preserve_prior_visits() {
+    type N<'a> = Arc<ConstructNode<'a>>;
+    let env = CoreEnv::new();
     for (right, same_hash) in [(false, false), (true, false), (false, true), (true, true)] {
         let p = types::Context::with_context(|ctx| {
             let u = N::unit(&ctx);
@@ -232,8 +237,12 @@ fn trace_edge_cases_and_c90920749040() {
             (same_hash && !right, same_hash && right)
         );
     }
+}
 
-    // Trace checks budget and frames
+#[test]
+fn trace_limits_and_overlapping_transfer() {
+    type N<'a> = Arc<ConstructNode<'a>>;
+    let env = CoreEnv::new();
     let p = types::Context::with_context(|ctx| {
         let u = N::unit(&ctx);
         N::comp(&u, &u).unwrap().finalize_unpruned().unwrap()
@@ -263,7 +272,6 @@ fn trace_edge_cases_and_c90920749040() {
         Err(ExecutionError::LimitExceeded(LimitError::InvalidBounds))
     ));
 
-    // Overlapping move clears only absent payloads
     let v = Value::product(Value::none(Final::u16()), Value::u8(0x5a));
     for src in 3..=11 {
         let mut data = [0xff; 5];

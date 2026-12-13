@@ -213,11 +213,26 @@ fn check_sig_hash_all_tx1_and_truncation() {
     ));
 }
 
-#[test]
-fn verify_af8040_and_consensus_spends() {
-    use simplicity_core::{admission, codec::Profile};
-    type N<'a> = Arc<ConstructNode<'a>>;
+fn consensus_bounds(
+    prog: &RedeemNode,
+    profile: simplicity_core::codec::Profile,
+) -> Result<simplicity_core::admission::Totals, simplicity_core::admission::AdmissionError> {
+    use simplicity_core::admission;
+    let a = crate::arena::Arena::spend::<Elements>(prog).unwrap();
+    let mut scratch = vec![admission::HIDDEN_BOUNDS; a.nodes.len()];
+    admission::consensus_bounds_profile_into(
+        profile,
+        &a.types,
+        &a.nodes,
+        &a.roots,
+        usize::BITS,
+        &mut scratch,
+    )
+}
 
+#[test]
+fn verify_af8040_cross_family_rejection() {
+    use simplicity_core::{admission, codec::Profile};
     let (dec_b, wit_b) = (
         || BitIter::from(vec![0xaf, 0x80, 0x40]),
         || BitIter::from(vec![0x80]),
@@ -233,20 +248,8 @@ fn verify_af8040_and_consensus_spends() {
     );
     assert_eq!(p.bounds().cost, crate::Cost::from_milliweight(359));
     test_tx1(p.cmr(), 0).verify_spend(&p, 0, 1).unwrap();
-    let bounds = |prog, prof| {
-        let a = crate::arena::Arena::spend::<Elements>(prog).unwrap();
-        let mut scratch = vec![admission::HIDDEN_BOUNDS; a.nodes.len()];
-        admission::consensus_bounds_profile_into(
-            prof,
-            &a.types,
-            &a.nodes,
-            &a.roots,
-            usize::BITS,
-            &mut scratch,
-        )
-    };
     assert_eq!(
-        bounds(&p, Profile::Bitcoin),
+        consensus_bounds(&p, Profile::Bitcoin),
         Err(admission::AdmissionError::InvalidDag)
     );
     let other = RedeemNode::decode::<_, _, crate::jet::Bitcoin>(dec_b(), wit_b()).unwrap();
@@ -261,8 +264,13 @@ fn verify_af8040_and_consensus_spends() {
         .unwrap()
         .exec(&p, &ElementsEnv::dummy())
         .unwrap();
+}
 
-    // Shared padded products spend
+#[test]
+fn consensus_shared_products_and_tco_spends() {
+    use simplicity_core::codec::Profile;
+    type N<'a> = Arc<ConstructNode<'a>>;
+
     let shared = types::Context::with_context(|ctx| {
         let u = N::unit(&ctx);
         let mut d = N::injl(&N::injl(&u));
@@ -283,7 +291,6 @@ fn verify_af8040_and_consensus_spends() {
         .verify_spend(&shared, 0, 4_000_050)
         .unwrap();
 
-    // Tail-call spend uses consensus space
     let tco = types::Context::with_context(|ctx| {
         let mut d = N::injl(&N::unit(&ctx));
         for _ in 0..20 {
@@ -301,7 +308,7 @@ fn verify_af8040_and_consensus_spends() {
             .unwrap()
     });
     assert!(BitMachine::for_program(&tco).is_err());
-    let totals = bounds(&tco, Profile::Elements).unwrap();
+    let totals = consensus_bounds(&tco, Profile::Elements).unwrap();
     assert_eq!((totals.cells, totals.frames), (2_097_154, 23));
     assert!((totals.cells as usize).div_ceil(8) <= 640 * 1024);
     let env: crate::jet::ElementsTxEnv = test_tx1(tco.cmr(), 0);

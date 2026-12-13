@@ -78,6 +78,7 @@ pub fn encode_program<N: node::Marker>(
 }
 
 fn encode_wire(wire: &Wire, w: &mut BitWriter<&mut dyn io::Write>) -> io::Result<usize> {
+    let profile = wire.profile.unwrap_or(Profile::Core(false));
     let mut bytes = vec![0; wire.data.len() + wire.hidden.len() * 32 + wire.rows.len() * 2 + 8];
     let len = loop {
         match codec::encode_profile(
@@ -85,7 +86,7 @@ fn encode_wire(wire: &Wire, w: &mut BitWriter<&mut dyn io::Write>) -> io::Result
             &wire.hidden,
             &wire.data,
             codec::Mode::Expression,
-            wire.profile,
+            profile,
             &mut vec![0; wire.rows.len()],
             &mut bytes,
         ) {
@@ -95,7 +96,7 @@ fn encode_wire(wire: &Wire, w: &mut BitWriter<&mut dyn io::Write>) -> io::Result
         }
     };
     if !wire.disconnects.is_empty() {
-        super::disconnects(&mut bytes, wire.profile, Some(&wire.disconnects))
+        super::disconnects(&mut bytes, profile, Some(&wire.disconnects))
             .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "disconnect encoding"))?;
     }
     for bit in crate::BitIter::from(bytes).take(len) {
@@ -130,12 +131,13 @@ fn invalid_wire() -> io::Error {
     )
 }
 
+#[derive(Default)]
 pub(crate) struct Wire {
     pub rows: Vec<WireNode>,
     pub hidden: Vec<[u8; 32]>,
     pub data: Vec<u8>,
     pub live: Vec<u32>,
-    profile: Profile,
+    profile: Option<Profile>,
     disconnects: Vec<usize>,
 }
 
@@ -151,82 +153,84 @@ impl Wire {
         invalid: impl Fn() -> E,
         mut on_node: impl FnMut(&'a node::Node<N>, u32, u32) -> Result<(), E>,
     ) -> Result<Self, E> {
-        let (mut rows, mut hidden, mut data, mut live, mut disconnects) =
-            (vec![], vec![], vec![], vec![], vec![]);
-        let mut profile = None;
+        let mut wire = Self::default();
         for item in EncodeNode::Node(program).post_order_iter::<EncodeSharing<N>>() {
-            let mut left = item.left_index.unwrap_or(0) as u32;
-            let mut right = item.right_index.unwrap_or(0) as u32;
-            let tag = match item.node {
+            let row = match item.node {
                 EncodeNode::Hidden(h) => {
-                    live.push(u32::MAX);
-                    left = hidden.len() as u32;
-                    hidden.push(h.to_byte_array());
-                    codec::HIDDEN
-                }
-                EncodeNode::Node(p) => {
-                    let live_child = |idx: Option<usize>| match idx {
-                        Some(i) if live[i] != u32::MAX => live[i],
-                        _ => 0,
-                    };
-                    on_node(p, live_child(item.left_index), live_child(item.right_index))?;
-                    live.push((rows.len() - hidden.len()) as u32);
-                    match p.inner() {
-                        Inner::Iden => codec::IDEN,
-                        Inner::Unit => codec::UNIT,
-                        Inner::InjL(_) => codec::INJL,
-                        Inner::InjR(_) => codec::INJR,
-                        Inner::Take(_) => codec::TAKE,
-                        Inner::Drop(_) => codec::DROP,
-                        Inner::Comp(..) => codec::COMP,
-                        Inner::Pair(..) => codec::PAIR,
-                        Inner::Case(..) | Inner::AssertL(..) | Inner::AssertR(..) => codec::CASE,
-                        Inner::Disconnect(..) if item.right_index.is_none() => {
-                            disconnects.push(rows.len());
-                            codec::TAKE
-                        }
-                        Inner::Disconnect(..) => codec::DISCONNECT,
-                        Inner::Witness(_) => codec::WITNESS,
-                        Inner::Jet(j) => {
-                            let (family, id) =
-                                crate::jet::identify(j.as_ref()).map_err(|_| invalid())?;
-                            if profile.is_some_and(|old| {
-                                std::mem::discriminant(&old) != std::mem::discriminant(&family)
-                            }) {
-                                return Err(invalid());
-                            }
-                            profile = Some(family);
-                            left = id;
-                            codec::JET
-                        }
-                        Inner::Word(word) => {
-                            left = crate::arena::append(&mut data, word.as_value())
-                                .map_err(|_| invalid())?;
-                            right = word.n() as u32;
-                            codec::WORD
-                        }
-                        Inner::Fail(entropy) => {
-                            left = data
-                                .len()
-                                .checked_mul(8)
-                                .and_then(|n| n.try_into().ok())
-                                .ok_or_else(&invalid)?;
-                            data.extend(entropy.as_ref());
-                            codec::FAIL
-                        }
+                    wire.live.push(u32::MAX);
+                    let left = wire.hidden.len() as u32;
+                    wire.hidden.push(h.to_byte_array());
+                    WireNode {
+                        tag: codec::HIDDEN,
+                        left,
+                        right: 0,
                     }
                 }
+                EncodeNode::Node(p) => {
+                    let live_child = |idx: Option<usize>| {
+                        idx.map(|i| wire.live[i])
+                            .filter(|&i| i != u32::MAX)
+                            .unwrap_or(0)
+                    };
+                    on_node(p, live_child(item.left_index), live_child(item.right_index))?;
+                    wire.live.push((wire.rows.len() - wire.hidden.len()) as u32);
+                    wire.node_row(p, item.left_index, item.right_index, &invalid)?
+                }
             };
-            rows.push(WireNode { tag, left, right });
+            wire.rows.push(row);
         }
-        Ok(Self {
-            rows,
-            hidden,
-            data,
-            live,
-            profile: profile.unwrap_or(Profile::Core(false)),
-            disconnects,
-        })
+        Ok(wire)
+    }
+
+    fn node_row<N: node::Marker, E>(
+        &mut self,
+        node: &node::Node<N>,
+        left_index: Option<usize>,
+        right_index: Option<usize>,
+        invalid: &impl Fn() -> E,
+    ) -> Result<WireNode, E> {
+        let mut left = left_index.unwrap_or(0) as u32;
+        let mut right = right_index.unwrap_or(0) as u32;
+        let tag = match node.inner() {
+            Inner::Iden => codec::IDEN,
+            Inner::Unit => codec::UNIT,
+            Inner::InjL(_) => codec::INJL,
+            Inner::InjR(_) => codec::INJR,
+            Inner::Take(_) => codec::TAKE,
+            Inner::Drop(_) => codec::DROP,
+            Inner::Comp(..) => codec::COMP,
+            Inner::Pair(..) => codec::PAIR,
+            Inner::Case(..) | Inner::AssertL(..) | Inner::AssertR(..) => codec::CASE,
+            Inner::Disconnect(..) if right_index.is_none() => {
+                self.disconnects.push(self.rows.len());
+                codec::TAKE
+            }
+            Inner::Disconnect(..) => codec::DISCONNECT,
+            Inner::Witness(_) => codec::WITNESS,
+            Inner::Jet(j) => {
+                let (family, id) = crate::jet::identify(j.as_ref()).map_err(|_| invalid())?;
+                if self.profile.is_some_and(|old| {
+                    std::mem::discriminant(&old) != std::mem::discriminant(&family)
+                }) {
+                    return Err(invalid());
+                }
+                self.profile = Some(family);
+                left = id;
+                codec::JET
+            }
+            Inner::Word(word) => {
+                left =
+                    crate::arena::append(&mut self.data, word.as_value()).map_err(|_| invalid())?;
+                right = word.n() as u32;
+                codec::WORD
+            }
+            Inner::Fail(entropy) => {
+                left = crate::arena::bit_offset(&self.data).ok_or_else(invalid)?;
+                self.data.extend(entropy.as_ref());
+                codec::FAIL
+            }
+        };
+        Ok(WireNode { tag, left, right })
     }
 }
 

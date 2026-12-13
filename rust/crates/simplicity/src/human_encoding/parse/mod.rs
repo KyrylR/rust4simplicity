@@ -37,18 +37,16 @@ impl_dag_like!(impl ['a, 'b] (&'_ [Expr<'a, 'b>], usize) => Expr<'a, 'b> {
     self.data().children.clone().map(|i| (self.0, i))
 });
 
-pub fn parse<J: Jet>(program: &str) -> Result<HashMap<Arc<str>, Arc<NamedCommitNode>>, ErrorSet> {
-    types::Context::with_context(|ctx| parse_inner::<J>(ctx, program))
-}
-
-fn parse_inner<J: Jet>(ctx: types::Context<'_>, program: &str) -> Result<Roots, ErrorSet> {
+pub fn parse<J: Jet>(program: &str) -> Result<Roots, ErrorSet> {
     let lines = ast::parse_line_vector::<J>(program)?;
-    let mut errors = ErrorSet::new();
-    let bindings = collect_lines(&ctx, &lines, &mut errors);
-    let (nodes, names) = resolve_graph(bindings);
-    let roots = build_roots(&ctx, &nodes, &names, &mut errors);
-    check_linear_witnesses(&roots, &mut errors);
-    errors.into_result(roots)
+    types::Context::with_context(|ctx| {
+        let mut errors = ErrorSet::new();
+        let bindings = collect_lines(&ctx, &lines, &mut errors);
+        let (nodes, names) = resolve_graph(bindings);
+        let roots = build_roots(&ctx, &nodes, &names, &mut errors);
+        check_linear_witnesses(&roots, &mut errors);
+        errors.into_result(roots)
+    })
 }
 
 fn collect_lines<'a, 'b>(
@@ -315,7 +313,7 @@ mod tests {
     }
 
     #[test]
-    fn parse_errors_and_programs() {
+    fn parse_diagnostic_errors_and_forward_alias() {
         for (src, needle) in [
             ("main := a", "name `a` is referred to but does not exist"),
             (
@@ -344,7 +342,10 @@ mod tests {
                 .string_serialize()
                 .contains("main := unit")
         );
+    }
 
+    #[test]
+    fn parse_and_execute_programs() {
         let env = CoreEnv::new();
         assert_cmr_witness(
             "main := unit",
@@ -373,10 +374,15 @@ mod tests {
                 &[],
                 &dummy,
             );
-            let sig = hex::decode_to_array("e907831f80848d1069a5371b402410364bdf1c5f8307b0084c55f1ce2dca821525f66a4a85ea8b71e482a74f382d2ce5ebeee8fdb2172f477df4900d310536c0").unwrap();
+            let sig = hex::decode_to_array(
+                "e907831f80848d1069a5371b402410364bdf1c5f8307b0084c55f1ce2dca8215\
+                 25f66a4a85ea8b71e482a74f382d2ce5ebeee8fdb2172f477df4900d310536c0",
+            )
+            .unwrap();
             assert_cmr_witness(
                 "wit1 := witness : 1 -> 2^512 \
-                 const1 := const 0xf9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f90000000000000000000000000000000000000000000000000000000000000000 : 1 -> 2^512 \
+                 const1 := const 0xf9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9\
+                 0000000000000000000000000000000000000000000000000000000000000000 : 1 -> 2^512 \
                  pr1 := pair const1 wit1 : 1 -> (2^512 * 2^512) \
                  jt2 := jet_bip_0340_verify : (2^512 * 2^512) -> 1 \
                  main := comp pr1 jt2 : 1 -> 1",
@@ -385,7 +391,10 @@ mod tests {
                 &dummy,
             );
         }
+    }
 
+    #[test]
+    fn parse_const_word_literals() {
         for (human, word) in [
             ("0b0", Word::u1(0)),
             ("0b1", Word::u1(1)),

@@ -271,7 +271,7 @@ mod tests {
     }
 
     #[test]
-    fn redeem_encode_decode_vectors() {
+    fn redeem_finalize_and_decode_errors() {
         let eq = CommitNode::decode::<_, Core>(BitIter::from(
             [0xcd, 0xdc, 0x51, 0xb6, 0xe2, 0x08, 0xc0, 0x40].as_slice(),
         ))
@@ -302,7 +302,10 @@ mod tests {
                 crate::BitIterCloseError::TrailingBytes { first_byte: 0 }
             )))
         ));
+    }
 
+    #[test]
+    fn core_redeem_vectors() {
         for (p, w, c, a, i, b) in [
             (
                 "c9c46db8823010",
@@ -347,7 +350,11 @@ mod tests {
         ] {
             check_vec::<Core>(p, w, c, a, i, b);
         }
-        #[cfg(feature = "elements")]
+    }
+
+    #[cfg(feature = "elements")]
+    #[test]
+    fn elements_redeem_vectors() {
         for (p, w, c, a, i, b) in [
             (
                 "d36900000000000000000000003b78ce563f89a0ed9414f5aa28ad0d96d6795f9c63470702c0e28d8810",
@@ -521,10 +528,22 @@ mod tests {
         }
     }
 
+    type N<'b> = Arc<ConstructNode<'b>>;
+    fn comp<'b>(a: &N<'b>, b: &N<'b>) -> N<'b> {
+        N::comp(a, b).unwrap()
+    }
+    fn pair<'b>(a: &N<'b>, b: &N<'b>) -> N<'b> {
+        N::pair(a, b).unwrap()
+    }
+    fn case<'b>(a: &N<'b>, b: &N<'b>) -> N<'b> {
+        N::case(a, b).unwrap()
+    }
+    fn build(f: for<'b> fn(&types::Context<'b>) -> N<'b>) -> Arc<RedeemNode> {
+        types::Context::with_context(|ctx| f(&ctx).finalize_unpruned().unwrap())
+    }
+
     #[test]
-    fn prune_ihr_edge_cases_and_non_program() {
-        use crate::bit_machine::{ExecTracker, FrameIter, NodeOutput};
-        type N<'b> = Arc<ConstructNode<'b>>;
+    fn prune_shared_ihr_edge_cases() {
         let env = CoreEnv::new();
         let check = |u: &RedeemNode| {
             let p = u.prune(&env).unwrap();
@@ -533,22 +552,10 @@ mod tests {
             let d = RedeemNode::decode::<_, _, Core>(BitIter::from(pb), BitIter::from(wb)).unwrap();
             BitMachine::for_program(&d).unwrap().exec(&d, &env).unwrap();
         };
-        fn comp<'b>(a: &N<'b>, b: &N<'b>) -> N<'b> {
-            N::comp(a, b).unwrap()
-        }
-        fn pair<'b>(a: &N<'b>, b: &N<'b>) -> N<'b> {
-            N::pair(a, b).unwrap()
-        }
-        fn case<'b>(a: &N<'b>, b: &N<'b>) -> N<'b> {
-            N::case(a, b).unwrap()
-        }
-        fn build(f: for<'b> fn(&types::Context<'b>) -> N<'b>) -> Arc<RedeemNode> {
-            types::Context::with_context(|ctx| f(&ctx).finalize_unpruned().unwrap())
-        }
         fn pin<'b>(ctx: &types::Context<'b>, node: &N<'b>) -> N<'b> {
             let (u, id) = (N::unit(ctx), N::iden(ctx));
-            let body = N::case(&u, &N::take(&N::jet(ctx, &Core::Verify))).unwrap();
-            N::comp(node, &N::comp(&N::pair(&id, &id).unwrap(), &body).unwrap()).unwrap()
+            let body = case(&u, &N::take(&N::jet(ctx, &Core::Verify)));
+            comp(node, &comp(&pair(&id, &id), &body))
         }
 
         // Equal IHRs with differing case branch coverage
@@ -588,8 +595,11 @@ mod tests {
             });
             check(&p);
         }
+    }
 
-        // Tracker omitting an executed branch must fail rather than return an invalid program
+    #[test]
+    fn prune_faulty_tracker_and_non_program() {
+        use crate::bit_machine::{ExecTracker, FrameIter, NodeOutput};
         struct NoRight(SetTracker);
         impl ExecTracker for NoRight {
             fn visit_node(&mut self, n: &RedeemNode, i: FrameIter, o: NodeOutput) {
@@ -604,6 +614,7 @@ mod tests {
                 false
             }
         }
+        let env = CoreEnv::new();
         let u = build(|ctx| {
             comp(
                 &pair(&N::injr(&N::unit(ctx)), &N::unit(ctx)),
@@ -615,7 +626,6 @@ mod tests {
             Err(ExecutionError::PruningFailed)
         ));
 
-        // Non-program expression keeps its arrow
         let expr = build(|ctx| N::injl(&N::unit(ctx)));
         let pruned = expr.prune(&env).unwrap();
         assert_eq!(pruned.arrow(), expr.arrow());

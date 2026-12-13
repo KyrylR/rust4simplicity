@@ -77,22 +77,18 @@ impl AstCmr {
     }
 }
 
-impl Expression {
-    pub(super) fn take_inner(&mut self) -> ExprInner {
-        std::mem::replace(&mut self.inner, ExprInner::Inline(node::Inner::Unit))
-    }
-}
-
 impl Drop for Expression {
     fn drop(&mut self) {
         use crate::dag::{Dag, drain_arc};
-        drain_arc(self, |expr| match expr.take_inner() {
-            ExprInner::Reference(_) => Dag::Nullary,
-            ExprInner::AssertL(l, AstCmr::Expr(r)) | ExprInner::AssertR(AstCmr::Expr(l), r) => {
-                Dag::Binary(l, r)
+        drain_arc(self, |expr| {
+            match std::mem::replace(&mut expr.inner, ExprInner::Inline(node::Inner::Unit)) {
+                ExprInner::Reference(_) => Dag::Nullary,
+                ExprInner::AssertL(l, AstCmr::Expr(r)) | ExprInner::AssertR(AstCmr::Expr(l), r) => {
+                    Dag::Binary(l, r)
+                }
+                ExprInner::AssertL(c, _) | ExprInner::AssertR(_, c) => Dag::Unary(c),
+                ExprInner::Inline(inner) => inner.into_dag(),
             }
-            ExprInner::AssertL(c, _) | ExprInner::AssertR(_, c) => Dag::Unary(c),
-            ExprInner::Inline(inner) => inner.into_dag(),
         });
     }
 }
@@ -306,9 +302,11 @@ fn parse_line<J: Jet + 'static>(p: &mut Parser<'_>) -> Result<Line, ErrorSet> {
 }
 
 fn parse_expr<J: Jet + 'static>(p: &mut Parser<'_>, depth: usize) -> Result<Expression, ErrorSet> {
+    use node::Inner;
     let tok = p.next_tok()?;
     check_limit(depth, MAX_DEPTH, tok.position)?;
     let mut position = tok.position;
+    let child = |p: &mut Parser<'_>| parse_expr::<J>(p, depth + 1).map(Arc::new);
     let inner = match (tok.token, tok.slice) {
         (_, "(") => {
             let inner = parse_expr::<J>(p, depth + 1)?;
@@ -318,79 +316,61 @@ fn parse_expr<J: Jet + 'static>(p: &mut Parser<'_>, depth: usize) -> Result<Expr
         (_, "?") => {
             let (name, sym_pos) = p.symbol()?;
             position = sym_pos;
-            ExprInner::Inline(node::Inner::Witness(WitnessOrHole::TypedHole(name)))
+            ExprInner::Inline(Inner::Witness(WitnessOrHole::TypedHole(name)))
         }
         (Token::Word, "const") => {
-            let (data, bit_length, lit_pos) = parse_literal(p)?;
-            if !bit_length.is_power_of_two() || bit_length > 1 << 31 {
-                return Err(ErrorSet::single(
-                    lit_pos,
-                    Error::BadWordLength { bit_length },
-                ));
-            }
+            let (word, lit_pos) = parse_word(p)?;
             position = lit_pos;
-            let word =
-                Word::from_bits(&mut BitIter::from(data), bit_length.trailing_zeros()).unwrap();
-            ExprInner::Inline(node::Inner::Word(word))
+            ExprInner::Inline(Inner::Word(word))
         }
-        (Token::Word, "assertl") => ExprInner::AssertL(
-            Arc::new(parse_expr::<J>(p, depth + 1)?),
-            parse_cmr::<J>(p, depth)?,
-        ),
-        (Token::Word, "assertr") => ExprInner::AssertR(
-            parse_cmr::<J>(p, depth)?,
-            Arc::new(parse_expr::<J>(p, depth + 1)?),
-        ),
-        (Token::Word, "fail") => {
-            let (value, bit_length, lit_pos) = parse_literal(p)?;
-            if !(128..=512).contains(&bit_length) {
-                let err = if bit_length < 128 {
-                    Error::EntropyInsufficient { bit_length }
-                } else {
-                    Error::EntropyTooMuch { bit_length }
-                };
-                return Err(ErrorSet::single(lit_pos, err));
-            }
-            let mut entropy = [0; 64];
-            entropy[..value.len()].copy_from_slice(&value);
-            ExprInner::Inline(node::Inner::Fail(FailEntropy::from_byte_array(entropy)))
-        }
-        (Token::Word, "unit") => ExprInner::Inline(node::Inner::Unit),
-        (Token::Word, "iden") => ExprInner::Inline(node::Inner::Iden),
-        (Token::Word, "witness") => ExprInner::Inline(node::Inner::Witness(WitnessOrHole::Witness)),
+        (Token::Word, "assertl") => ExprInner::AssertL(child(p)?, parse_cmr::<J>(p, depth)?),
+        (Token::Word, "assertr") => ExprInner::AssertR(parse_cmr::<J>(p, depth)?, child(p)?),
+        (Token::Word, "fail") => ExprInner::Inline(Inner::Fail(parse_fail(p)?)),
+        (Token::Word, "unit") => ExprInner::Inline(Inner::Unit),
+        (Token::Word, "iden") => ExprInner::Inline(Inner::Iden),
+        (Token::Word, "witness") => ExprInner::Inline(Inner::Witness(WitnessOrHole::Witness)),
         (Token::Word, s) if is_jet(s) => {
-            let Ok(jet) = J::parse(&s[4..]) else {
-                return Err(ErrorSet::single(position, Error::UnknownJet(s.to_owned())));
-            };
-            ExprInner::Inline(node::Inner::Jet(Box::new(jet)))
+            let jet = J::parse(&s[4..])
+                .map_err(|_| ErrorSet::single(position, Error::UnknownJet(s.to_owned())))?;
+            ExprInner::Inline(Inner::Jet(Box::new(jet)))
         }
-        (Token::Word, op @ ("injl" | "injr" | "take" | "drop")) => {
-            let child = Arc::new(parse_expr::<J>(p, depth + 1)?);
-            let ctor: fn(_) -> _ = match op {
-                "injl" => node::Inner::InjL,
-                "injr" => node::Inner::InjR,
-                "take" => node::Inner::Take,
-                _ => node::Inner::Drop,
-            };
-            ExprInner::Inline(ctor(child))
-        }
-        (Token::Word, op @ ("case" | "comp" | "pair" | "disconnect")) => {
-            let (l, r) = (
-                Arc::new(parse_expr::<J>(p, depth + 1)?),
-                Arc::new(parse_expr::<J>(p, depth + 1)?),
-            );
-            let ctor: fn(_, _) -> _ = match op {
-                "case" => node::Inner::Case,
-                "comp" => node::Inner::Comp,
-                "pair" => node::Inner::Pair,
-                _ => node::Inner::Disconnect,
-            };
-            ExprInner::Inline(ctor(l, r))
-        }
+        (Token::Word, "injl") => ExprInner::Inline(Inner::InjL(child(p)?)),
+        (Token::Word, "injr") => ExprInner::Inline(Inner::InjR(child(p)?)),
+        (Token::Word, "take") => ExprInner::Inline(Inner::Take(child(p)?)),
+        (Token::Word, "drop") => ExprInner::Inline(Inner::Drop(child(p)?)),
+        (Token::Word, "case") => ExprInner::Inline(Inner::Case(child(p)?, child(p)?)),
+        (Token::Word, "comp") => ExprInner::Inline(Inner::Comp(child(p)?, child(p)?)),
+        (Token::Word, "pair") => ExprInner::Inline(Inner::Pair(child(p)?, child(p)?)),
+        (Token::Word, "disconnect") => ExprInner::Inline(Inner::Disconnect(child(p)?, child(p)?)),
         (Token::Word, s) => ExprInner::Reference(Arc::from(s)),
         _ => return Err(fail_tok(tok)),
     };
     Ok(Expression { inner, position })
+}
+
+fn parse_word(p: &mut Parser<'_>) -> Result<(Word, Position), ErrorSet> {
+    let (data, bit_length, pos) = parse_literal(p)?;
+    if !bit_length.is_power_of_two() || bit_length > 1 << 31 {
+        return Err(ErrorSet::single(pos, Error::BadWordLength { bit_length }));
+    }
+    let word = Word::from_bits(&mut BitIter::from(data), bit_length.trailing_zeros()).unwrap();
+    Ok((word, pos))
+}
+
+fn parse_fail(p: &mut Parser<'_>) -> Result<FailEntropy, ErrorSet> {
+    let (value, bit_length, pos) = parse_literal(p)?;
+    if bit_length < 128 {
+        return Err(ErrorSet::single(
+            pos,
+            Error::EntropyInsufficient { bit_length },
+        ));
+    }
+    if bit_length > 512 {
+        return Err(ErrorSet::single(pos, Error::EntropyTooMuch { bit_length }));
+    }
+    let mut entropy = [0; 64];
+    entropy[..value.len()].copy_from_slice(&value);
+    Ok(FailEntropy::from_byte_array(entropy))
 }
 
 fn parse_cmr<J: Jet + 'static>(p: &mut Parser<'_>, depth: usize) -> Result<AstCmr, ErrorSet> {
@@ -455,7 +435,6 @@ fn parse_type_atom(p: &mut Parser<'_>, depth: usize) -> Result<Option<Type>, Err
         (_, "1") => Some(Type::One),
         (_, "2") => Some(Type::Two),
         (Token::TwoExp, s) => Some(match s[2..].parse::<u32>() {
-            Ok(0) => Type::One,
             Ok(1) => Type::Two,
             Ok(y) if y.is_power_of_two() && y <= 512 => Type::TwoTwoN(y.trailing_zeros()),
             Ok(y) => return Err(ErrorSet::single(tok.position, Error::Bad2ExpNumber(y))),

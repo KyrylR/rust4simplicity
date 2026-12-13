@@ -204,6 +204,41 @@ fn datum_storage_counts_instructions() {
     assert_eq!(datum_count(&script), None);
 }
 
+fn input_view(i: &elements::TxIn, u: &ElementsUtxo) -> ElementsInputView {
+    let (w, a) = (&i.witness, &i.asset_issuance);
+    let stack = &w.script_witness;
+    let payload = stack
+        .last()
+        .filter(|_| stack.len() >= 2)
+        .and_then(|v| v.strip_prefix(&[0x50]));
+    let base = base_input(
+        i.previous_output.txid.to_byte_array(),
+        i.previous_output.vout,
+        i.sequence.to_consensus_u32(),
+        i.script_sig.as_bytes(),
+        u.script_pubkey.as_bytes(),
+        payload,
+    );
+    let pegin = i.pegin_data();
+    prepare_input(
+        base,
+        OptHash {
+            present: pegin.is_some(),
+            digest: pegin.map_or([0; 32], |p| p.genesis_hash.to_raw_hash().to_byte_array()),
+        },
+        conf(&u.asset),
+        amount(u.value),
+        &RawIssuance {
+            blinding_nonce: *a.asset_blinding_nonce.as_byte_array(),
+            asset_entropy: *a.asset_entropy.as_byte_array(),
+            amount: amount(a.amount),
+            inflation_keys: amount(a.inflation_keys),
+            amount_range_proof: &w.amount_rangeproof.to_vec(),
+            inflation_keys_range_proof: &w.inflation_keys_rangeproof.to_vec(),
+        },
+    )
+}
+
 impl ElementsTxEnvView {
     fn new(
         tx: &elements::Transaction,
@@ -222,41 +257,7 @@ impl ElementsTxEnvView {
             .input
             .iter()
             .zip(utxos)
-            .map(|(i, u)| {
-                let (w, a) = (&i.witness, &i.asset_issuance);
-                let stack = &w.script_witness;
-                let payload = stack
-                    .last()
-                    .filter(|_| stack.len() >= 2)
-                    .and_then(|v| v.strip_prefix(&[0x50]));
-                let base = base_input(
-                    i.previous_output.txid.to_byte_array(),
-                    i.previous_output.vout,
-                    i.sequence.to_consensus_u32(),
-                    i.script_sig.as_bytes(),
-                    u.script_pubkey.as_bytes(),
-                    payload,
-                );
-                let pegin = i.pegin_data();
-                prepare_input(
-                    base,
-                    OptHash {
-                        present: pegin.is_some(),
-                        digest: pegin
-                            .map_or([0; 32], |p| p.genesis_hash.to_raw_hash().to_byte_array()),
-                    },
-                    conf(&u.asset),
-                    amount(u.value),
-                    &RawIssuance {
-                        blinding_nonce: *a.asset_blinding_nonce.as_byte_array(),
-                        asset_entropy: *a.asset_entropy.as_byte_array(),
-                        amount: amount(a.amount),
-                        inflation_keys: amount(a.inflation_keys),
-                        amount_range_proof: &w.amount_rangeproof.to_vec(),
-                        inflation_keys_range_proof: &w.inflation_keys_rangeproof.to_vec(),
-                    },
-                )
-            })
+            .map(|(i, u)| input_view(i, u))
             .collect();
         let mut null_data = vec![
             EMPTY_DATUM;

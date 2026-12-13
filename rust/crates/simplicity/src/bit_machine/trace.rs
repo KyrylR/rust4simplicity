@@ -302,7 +302,9 @@ impl BitMachine {
                 }
                 Inner::Disconnect(left, right) => {
                     // Moving the augmented frame can overwrite the original input.
-                    tracker.visit_node(ip, frame_iter(data, input), NodeOutput::NonTerminal);
+                    if observe {
+                        tracker.visit_node(ip, frame_iter(data, input), NodeOutput::NonTerminal);
+                    }
                     let prefix = frames.disconnect(data, left, right, tail, observe)?;
                     stack.extend([Move(l, r, prefix), Call(l, true)]);
                 }

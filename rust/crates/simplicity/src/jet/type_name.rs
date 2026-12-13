@@ -87,7 +87,8 @@ fn all_jet_tmrs() {
     for jet in &Core::ALL {
         for tn in [jet.source_ty(), jet.target_ty()] {
             let fin = tn.to_final();
-            assert!(*fin == tn && tn == *fin);
+            assert_eq!(*fin, tn);
+            assert_eq!(tn, *fin);
             assert_eq!((fin.tmr(), fin.bit_width()), (tn.tmr(), tn.to_bit_width()));
         }
     }
