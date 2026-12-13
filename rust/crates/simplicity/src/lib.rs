@@ -17,7 +17,7 @@
 //! ```rust
 //! use std::sync::Arc;
 //!
-//! use simplicity::{node::CoreConstructible, types::Context, write_to_vec, ConstructNode};
+//! use simplicity::{ConstructNode, node::CoreConstructible, types::Context, write_to_vec};
 //!
 //! let program = Context::with_context(|ctx| {
 //!     Arc::<ConstructNode>::unit(&ctx).finalize_types().unwrap()

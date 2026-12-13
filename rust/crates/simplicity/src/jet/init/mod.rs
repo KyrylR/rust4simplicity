@@ -11,8 +11,8 @@ macro_rules! family {
             use simplicity_core::jets::core::*;
             $(use simplicity_core::jets::$ext::*;)?
 
-            use crate::jet::{encode_code, read_code, Jet, TypeName};
-            use crate::{decode, BitIter, BitWriter, Cmr, Cost};
+            use crate::jet::{Jet, TypeName, encode_code, read_code};
+            use crate::{BitIter, BitWriter, Cmr, Cost, decode};
 
             include!(concat!(env!("OUT_DIR"), "/", stringify!($mod), "_jets.rs"));
 
