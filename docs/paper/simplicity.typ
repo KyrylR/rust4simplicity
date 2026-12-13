@@ -499,7 +499,7 @@ we have built a form of ECDSA signature validation~#cite(23) in Simplicity.
     238, "Secp.bip0340Verify", 244, "Secp.checkSigVerify", 232, "Secp.signatureHash",
   )~·
   #lean("lean/SimplicityCore/Verification/Secp256k1Ecmult.lean",
-    233, "SchnorrEquation", 240, "bip0340Verify_sound", 259, "checkSigVerify_sound",
+    252, "SchnorrEquation", 259, "bip0340Verify_sound", 280, "checkSigVerify_sound",
   )
 ]
 
@@ -538,7 +538,7 @@ This DAG representation of expressions is also important when we consider static
   #lean("lean/SimplicityCore/Spec/SHA256.lean", 46, "SHA256.round", 83, "SHA256.expandSchedule")~·
   #lean("lean/SimplicityCore/Spec/SHA256.lean", 191, "SHA256.compress_eq_schedule_fold") <lean-thm-2-3>~·
   #lean("lean/SimplicityCore/Spec/SHA256.lean", 215, "SHA256.compressBytes")~·
-  #lean("lean/SimplicityCore/Verification/Sha256.lean", 286, "compress_refines")~·
+  #lean("lean/SimplicityCore/Verification/Sha256.lean", 311, "compress_refines")~·
   #lean("lean/SimplicityCore/Verification/Jets.lean", 713, "jet_sha_256_block_refines")~·
   #lean("lean-bin/SimplicityBin/Sha256Compress.lean",
     447, "compress_machine_code_correct", 474, "compress_pre_satisfiable",
@@ -918,8 +918,8 @@ For our Blockchain application we expect to have jets for at least the following
   #lean("lean/SimplicityCore/Spec/Jets/Bitcoin.lean", 296, "BitcoinJet.eval")~·
   #lean("lean/SimplicityCore/Spec/Jets/Elements.lean", 662, "ElementsJet.eval")~·
   #lean("lean/SimplicityCore/Verification/Jets.lean", 775, "exec_core_jet_refines")~·
-  #lean("lean/SimplicityCore/Verification/BitcoinExecution.lean", 410, "exec_into_bitcoin_refines_eval")~·
-  #lean("lean/SimplicityCore/Verification/ElementsExecution.lean", 297, "exec_into_elements_refines_eval")
+  #lean("lean/SimplicityCore/Verification/BitcoinExecution.lean", 442, "exec_into_bitcoin_refines_eval")~·
+  #lean("lean/SimplicityCore/Verification/ElementsExecution.lean", 290, "exec_into_elements_refines_eval")
 ]
 
 We take advantage of the fact that the representation of the values used for arithmetic expressions in the Bit Machine match the binary memory format for real hardware.
@@ -1022,7 +1022,7 @@ We use the SHA-256 hash of the combinator name for its $tag$ value.
   #lean("lean/SimplicityCore/Spec/SHA256.lean",
     230, "SHA256.compressHalf", 219, "SHA256.compress2x32",
   )~·
-  #lean("lean/SimplicityCore/Verification/Sha256.lean", 410, "compress_half_refines")~·
+  #lean("lean/SimplicityCore/Verification/Sha256.lean", 444, "compress_half_refines")~·
   #lean("lean-bin/SimplicityBin/CompressInto.lean", 265, "compress_half_into_correct")~·
   #lean("lean/SimplicityCore/Spec/MerkleRoot.lean",
     243, "Merkle.cmrIden", 248, "Merkle.cmrComp", 242, "Merkle.cmrUnit", 244, "Merkle.cmrInjl",
@@ -1036,7 +1036,7 @@ We use the SHA-256 hash of the combinator name for its $tag$ value.
 
   *Tag derivation* ·
   #lean("lean/SimplicityCore/Spec/SHA256.lean", 309, "SHA256.tagBytes")~·
-  #lean("lean/SimplicityCore/Verification/Sha256.lean", 584, "bip340_tag_refines")
+  #lean("lean/SimplicityCore/Verification/Sha256.lean", 634, "bip340_tag_refines")
 
   *Type* ·
   #lean("lean/SimplicityCore/Spec/MerkleRoot.lean",
@@ -1080,7 +1080,7 @@ Bitcoin Script cannot share sub-expressions in this manner due to the linear enc
     262, "Merkle.ihrFinalize", 472, "Merkle.amr", 528, "Merkle.imr_eq_cmr_of_isCore",
     261, "Merkle.hiddenIdentityHash",
   )~·
-  #lean("lean/SimplicityCore/Verification/WireSharing.lean", 300, "verify_wire_sharing_into_iff")
+  #lean("lean/SimplicityCore/Verification/WireSharing.lean", 351, "verify_wire_sharing_into_iff")
 ]
 
 Another advantage of Merkle roots is that unused branches of $case$ expressions can be pruned at redemption time.
@@ -1171,7 +1171,7 @@ When this happens, the memory requirements for evaluation with the Bit Machine m
 #note[
   The implementation proofs establish well-formed concrete type and node arenas on success. A full principal-typing theorem establishing a most general unifier (MGU) remains open. This also limits the claim about minimal witness types in §4.3.
 
-  #lean("lean/SimplicityCore/Verification/InferCanonical.lean", 211, "infer_types_sound")~·
+  #lean("lean/SimplicityCore/Verification/InferCanonical.lean", 220, "infer_types_sound")~·
   #lean("lean/SimplicityCore/Verification/InferBuild.lean", 230, "infer_and_build_arena_sound")
 ]
 
@@ -1341,7 +1341,7 @@ $
     148, "basicVerify", 146, "sigHashRoot", 152, "basicVerify_eval", 160, "basicVerify_cmr",
   )~·
   #lean("lean/SimplicityCore/Spec/Jets/Secp256k1Curve.lean", 244, "Secp.checkSigVerify")~·
-  #lean("lean/SimplicityCore/Verification/Secp256k1Ecmult.lean", 259, "checkSigVerify_sound")
+  #lean("lean/SimplicityCore/Verification/Secp256k1Ecmult.lean", 280, "checkSigVerify_sound")
 ]
 
 Other, more complex programs can be built to perform multi-signature checks, to implement sophisticated smart contracts such as zero-knowledge contingent payments, or to create novel smart contracts.
@@ -1374,8 +1374,8 @@ In many ways, Simplicity is best characterized by what features it leaves out ra
 
   #lean("lean/SimplicityCore/Spec/Semantics.lean", 10, "JetSem", 20, "eval")~·
   #lean("lean/SimplicityCore/Spec/Translate.lean", 543, "translate_correct")~·
-  #lean("lean/SimplicityCore/Verification/BitcoinExecution.lean", 410, "exec_into_bitcoin_refines_eval")~·
-  #lean("lean/SimplicityCore/Verification/ElementsExecution.lean", 297, "exec_into_elements_refines_eval")
+  #lean("lean/SimplicityCore/Verification/BitcoinExecution.lean", 442, "exec_into_bitcoin_refines_eval")~·
+  #lean("lean/SimplicityCore/Verification/ElementsExecution.lean", 290, "exec_into_elements_refines_eval")
 ]
 
 To validate the suitability of Simplicity, we will be building example smart contracts in a test blockchain or sidechain~#cite(4) application using Simplicity.
@@ -1422,9 +1422,9 @@ We have formally verified our SHA-256 compression function is correct and have p
   These final sentences report the original project’s results and plans. The current proofs cover compression as described at @thm-2-3, arithmetic jets, elliptic curve operations and Schnorr verification.
 
   #lean("lean/SimplicityCore/Spec/SHA256.lean", 191, "SHA256.compress_eq_schedule_fold")~·
-  #lean("lean/SimplicityCore/Verification/JetsWord.lean", 107, "multiply_refines")~·
+  #lean("lean/SimplicityCore/Verification/JetsWord.lean", 116, "multiply_refines")~·
   #lean("lean/SimplicityCore/Verification/Secp256k1Ecmult.lean",
-    187, "ecmult_correct", 240, "bip0340Verify_sound",
+    205, "ecmult_correct", 259, "bip0340Verify_sound",
   )
 ]
 
@@ -1520,7 +1520,7 @@ $
   The 2017 text also reports a general multiplication proof. Here the multiplication refinement concerns supported jet widths. It does not establish a recursive multiplier circuit theorem for arbitrary widths.
 
   #lean("lean/SimplicityCore/Spec/Jets/Word.lean", 138, "WordJet.product")~·
-  #lean("lean/SimplicityCore/Verification/JetsWord.lean", 107, "multiply_refines")
+  #lean("lean/SimplicityCore/Verification/JetsWord.lean", 116, "multiply_refines")
 ]
 
 = Tail Composition Optimization <sec-c>
