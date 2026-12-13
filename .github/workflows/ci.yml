@@ -15,7 +15,7 @@ concurrency:
 jobs:
   check:
     runs-on: macos-15
-    timeout-minutes: 240
+    timeout-minutes: 360
     defaults:
       run:
         shell: nix develop --no-update-lock-file --command bash -euo pipefail {0}
@@ -46,7 +46,8 @@ jobs:
 
       # Restore matching build inputs first, then compatible toolchain and manifest pins.
       # `just lean` fetches Mathlib's prebuilt oleans separately via `lake exe cache get`.
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - id: build-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
             rust/target
@@ -67,6 +68,20 @@ jobs:
 
       - name: Standalone Spec check
         run: just spec-check
+
+      # Save compiled build outputs before the slow kernel replay so a timeout still leaves a warm cache.
+      # Every run still replays all compiled declarations from scratch in `just verify-hygiene`.
+      - name: Save build cache
+        if: steps.build-cache.outputs.cache-hit != 'true' && steps.build-cache.outputs.cache-primary-key != ''
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            rust/target
+            rust/crates/core/proofs/lean/.lake/build
+            rust/crates/core/proofs/lean/.lake/packages/*
+            !rust/crates/core/proofs/lean/.lake/packages/mathlib
+            rust/crates/core/proofs/spec/.lake
+          key: ${{ steps.build-cache.outputs.cache-primary-key }}
 
       - name: Hygiene & kernel replay
         run: just verify-hygiene
