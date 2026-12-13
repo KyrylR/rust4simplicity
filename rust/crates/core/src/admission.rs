@@ -1,6 +1,6 @@
-//! Consensus resource limits for a decoded DAG. The off/on components
-//! describe the tail-call machine in eval.c. Use [crate::analysis] instead
-//! for the buffers of [crate::bit_machine::exec_into].
+//! Consensus resource limits for a decoded DAG.
+//! The `off` and `on` bounds correspond to the tail-call flag in `eval.c`.
+//! Use [`crate::analysis`] to size the buffers for [`crate::bit_machine::exec_into`].
 
 #![allow(clippy::question_mark, reason = "explicit matches for extraction")]
 
@@ -74,8 +74,8 @@ fn round(width: u32, bits: u32) -> u32 {
     }
 }
 
-// C clips cell counts. Its unsigned UWORD sums can wrap only after
-// saturation of the cell count, when memory admission already fails.
+// The C evaluator saturates cell counts.
+// Its unsigned word count can wrap only after the cell count already exceeds the memory limit.
 fn add(a: u32, b: u32, words: bool) -> u32 {
     if words {
         a.wrapping_add(b)
@@ -91,50 +91,47 @@ fn peak(l: Extra, r: Extra) -> Extra {
     }
 }
 
-// x and y are the input and output widths of the left child.
+// The left child reads `x` cells or words and writes `y`.
 fn space(op: u32, l: Extra, r: Extra, x: u32, y: u32, words: bool) -> Extra {
-    if op == OP_PAIR {
-        Extra {
+    match_tag! { op;
+        OP_PAIR => Extra {
             off: r.off,
             on: max(max(l.off, l.on), r.on),
-        }
-    } else if op == OP_COMP {
-        Extra {
+        },
+        OP_COMP => Extra {
             off: max(add(y, max(l.off, r.on), words), r.off),
             on: add(y, l.on, words),
-        }
-    } else if op == OP_DISCONNECT {
-        let inner = max(add(x, l.on, words), max(l.off, r.on));
-        Extra {
-            off: max(add(y, inner, words), r.off),
-            on: x,
-        }
-    } else {
-        peak(l, r)
+        },
+        OP_DISCONNECT => {
+            let inner = max(add(x, l.on, words), max(l.off, r.on));
+            Extra {
+                off: max(add(y, inner, words), r.off),
+                on: x,
+            }
+        },
+        _ => peak(l, r),
     }
 }
 
 fn combine(op: u32, l: Bounds, r: Bounds, x: u32, y: u32, b: u32, bits: u32) -> Bounds {
     let sum = l.cost.saturating_add(r.cost);
     let q = max(l.frames.on.saturating_add(1), r.frames.on);
-    let (frames, cost) = if op == OP_PAIR {
-        (
+    let (frames, cost) = match_tag! { op;
+        OP_PAIR => (
             Extra {
                 off: max(l.frames.off, r.frames.off),
                 on: max(l.frames.off, r.frames.on),
             },
             sum,
-        )
-    } else if op == OP_COMP {
-        (
+        ),
+        OP_COMP => (
             Extra {
                 off: max(l.frames.off, r.frames.on).saturating_add(1),
                 on: q,
             },
             sum.saturating_add(y),
-        )
-    } else if op == OP_DISCONNECT {
-        (
+        ),
+        OP_DISCONNECT => (
             Extra {
                 off: q.saturating_add(1),
                 on: q,
@@ -143,9 +140,8 @@ fn combine(op: u32, l: Bounds, r: Bounds, x: u32, y: u32, b: u32, bits: u32) -> 
                 .saturating_add(x)
                 .saturating_add(y)
                 .saturating_add(b),
-        )
-    } else {
-        (peak(l.frames, r.frames), max(l.cost, r.cost))
+        ),
+        _ => (peak(l.frames, r.frames), max(l.cost, r.cost)),
     };
     Bounds {
         cells: space(op, l.cells, r.cells, x, y, false),
@@ -244,9 +240,9 @@ fn step(
     Ok(combine(n.op, l, r, x, y, b, bits))
 }
 
-/// Fold an exact live prefix with its profile's jet costs (excluding
-/// overhead). Each occurrence counts, even for repeated child indices.
-/// The last row is the root. Widths in the supplied types are in bits.
+/// Compute consensus totals for the live DAG with the root last.
+/// Supply type widths in bits and jet costs excluding overhead.
+/// Each child occurrence contributes to the cost, even when two edges share a child.
 pub fn consensus_bounds_into(
     tys: &[TyEntry],
     nodes: &[Node],
@@ -321,9 +317,9 @@ fn jet_roots_match(nodes: &[Node], roots: &[NodeRoots], cmrs: &[[u8; 32]]) -> bo
     true
 }
 
-/// Price a live arena with the selected profile's costs. Each jet must
-/// have that profile's catalog commitment at its executable ID. A mismatch
-/// returns [`AdmissionError::InvalidDag`] before any scratch rows are written.
+/// Price a live arena with the selected profile's costs.
+/// Each jet must have that profile's catalog commitment at its executable ID.
+/// A mismatch returns [`AdmissionError::InvalidDag`] before any scratch rows are written.
 pub fn consensus_bounds_profile_into(
     profile: crate::codec::Profile,
     tys: &[TyEntry],
@@ -350,24 +346,26 @@ fn milliweight(wu: u64) -> u64 {
     capped.wrapping_mul(1000)
 }
 
-/// Apply memory, then the upper and lower limits in WU, in consensus order.
+/// Check memory first, then the inclusive upper and exclusive lower cost limits in weight units.
 pub fn check_consensus_admission(
     total: Totals,
     min_cost: u64,
     budget: u64,
 ) -> Result<(), AdmissionError> {
     if total.cells > CELLS_MAX {
-        Err(AdmissionError::ExecMemory)
-    } else if total.cost as u64 > milliweight(budget) {
-        Err(AdmissionError::ExecBudget)
-    } else if total.cost as u64 <= milliweight(min_cost) {
-        Err(AdmissionError::Overweight)
-    } else {
-        Ok(())
+        return Err(AdmissionError::ExecMemory);
     }
+    let cost = total.cost as u64;
+    if cost > milliweight(budget) {
+        return Err(AdmissionError::ExecBudget);
+    }
+    if cost <= milliweight(min_cost) {
+        return Err(AdmissionError::Overweight);
+    }
+    Ok(())
 }
 
-/// CHECK_ALL for the live prefix of one successful tracked execution.
+/// Apply `CHECK_ALL` to the live prefix after one successful tracked execution.
 pub fn check_coverage(
     nodes: &[Node],
     count: usize,
@@ -401,7 +399,9 @@ pub fn check_coverage(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::codec::{Mode::Redeem, Profile};
     use crate::test_arena::{Arena, assemble};
+    use AdmissionError::*;
 
     fn fold(a: &Arena, bits: u32) -> (Vec<Bounds>, Totals) {
         let mut rows = vec![HIDDEN_BOUNDS; a.node_len];
@@ -418,31 +418,40 @@ mod tests {
     }
 
     #[test]
-    fn profiles_jets_and_disconnect_wire() {
-        use crate::codec::{Mode::Redeem, Profile};
-        use crate::jets::core::JET_ADD_32;
-        let inv = Err(AdmissionError::InvalidDag);
-
-        for (el, prof) in [(false, Profile::Bitcoin), (true, Profile::Elements)] {
-            let (a, _, _) = assemble(prof, &[0xaf, 0x80, 0x40], &[0x80], Redeem).unwrap();
-            let (nodes, roots) = (&a.nodes[..a.node_len], &a.roots[..a.node_len]);
+    fn prices_require_the_selected_profiles_commitments() {
+        let invalid = Err(InvalidDag);
+        for (profile, bitcoin, elements) in [
+            (Profile::Bitcoin, Ok(346), invalid),
+            (Profile::Elements, invalid, Ok(359)),
+        ] {
+            let (a, _, _) = assemble(profile, &[0xaf, 0x80, 0x40], &[0x80], Redeem).unwrap();
+            let nodes = &a.nodes[..a.node_len];
+            let roots = &a.roots[..a.node_len];
             for bits in [16, 64] {
-                let price = |p, r: &[NodeRoots]| {
-                    let mut rows = [HIDDEN_BOUNDS; 3];
-                    consensus_bounds_profile_into(p, &a.tys[..a.ty_len], nodes, r, bits, &mut rows)
-                        .map(|t| t.cost)
+                let price = |profile, roots: &[NodeRoots]| {
+                    consensus_bounds_profile_into(
+                        profile,
+                        &a.tys[..a.ty_len],
+                        nodes,
+                        roots,
+                        bits,
+                        &mut [HIDDEN_BOUNDS; 3],
+                    )
+                    .map(|total| total.cost)
                 };
-                assert_eq!(
-                    price(Profile::Elements, roots),
-                    if el { Ok(359) } else { inv }
-                );
+                assert_eq!(price(Profile::Elements, roots), elements);
                 for p in [Profile::Bitcoin, Profile::Core(true), Profile::Core(false)] {
-                    assert_eq!(price(p, roots), if el { inv } else { Ok(346) });
+                    assert_eq!(price(p, roots), bitcoin);
                 }
-                assert_eq!(price(Profile::Bitcoin, &roots[..2]), inv);
-                assert_eq!(price(Profile::Elements, &roots[..2]), inv);
+                assert_eq!(price(Profile::Bitcoin, &roots[..2]), invalid);
+                assert_eq!(price(Profile::Elements, &roots[..2]), invalid);
             }
         }
+    }
+
+    #[test]
+    fn mismatched_jet_ids_leave_scratch_unchanged() {
+        use crate::jets::core::JET_ADD_32;
 
         let mut a = Arena::new();
         let (word, bit) = (a.word(5), a.word(0));
@@ -469,7 +478,10 @@ mod tests {
             );
             assert_eq!(rows, saved);
         }
+    }
 
+    #[test]
+    fn decoded_disconnect_counts_intermediate_words() {
         let (arena, _, _) = assemble(
             Profile::Core(false),
             &[0xc9, 0x09, 0x20, 0x74, 0x90, 0x40],
@@ -480,17 +492,21 @@ mod tests {
         assert_eq!(fold(&arena, 64).1.uwords, 13);
     }
 
-    #[test]
-    fn bounds_limits_and_coverage() {
-        use AdmissionError::*;
-        let ex = |off, on| Extra { off, on };
-        let tot = |cells, uwords, frames, cost| Totals {
+    fn extra(off: u32, on: u32) -> Extra {
+        Extra { off, on }
+    }
+
+    fn totals(cells: u32, uwords: u32, frames: u32, cost: u32) -> Totals {
+        Totals {
             cells,
             uwords,
             frames,
             cost,
-        };
+        }
+    }
 
+    #[test]
+    fn pair_and_composition_account_for_tail_calls() {
         let mut a = Arena::new();
         let bit = a.word(0);
         let (two, id) = (a.prod(bit, bit), a.iden(bit));
@@ -499,10 +515,16 @@ mod tests {
         let pair = a.pair(tail, id, two);
         let (rows, total) = fold(&a, 64);
         let (t, p) = (rows[tail as usize], rows[pair as usize]);
-        assert_eq!((t.cells, t.frames), (ex(2, 1), ex(2, 1)));
-        assert_eq!((p.cells, p.uwords, p.frames), (ex(0, 2), p.cells, ex(2, 2)));
-        assert_eq!(total, tot(5, 4, 4, 706));
+        assert_eq!((t.cells, t.frames), (extra(2, 1), extra(2, 1)));
+        assert_eq!(
+            (p.cells, p.uwords, p.frames),
+            (extra(0, 2), p.cells, extra(2, 2))
+        );
+        assert_eq!(total, totals(5, 4, 4, 706));
+    }
 
+    #[test]
+    fn nested_disconnect_rounds_each_frame_separately() {
         let mut a = Arena::new();
         let (bit, hash) = (a.word(0), a.word(8));
         let b = a.prod(bit, bit);
@@ -518,26 +540,33 @@ mod tests {
         let r = rows[root as usize];
         assert_eq!(
             (r.cells, r.uwords, r.frames),
-            (ex(260, 257), ex(6, 5), ex(2, 1))
+            (extra(260, 257), extra(6, 5), extra(2, 1))
         );
-        assert_eq!(total, tot(266, 8, 4, 1545));
+        assert_eq!(total, totals(266, 8, 4, 1545));
         assert_eq!(fold(&a, 32).1.uwords, 12);
+    }
 
-        let k = 4_000_050_000;
+    #[test]
+    fn admission_checks_memory_before_the_cost_interval() {
+        let limit = crate::analysis::CONSENSUS_MAX_COST;
         for (cells, cost, min, max, want) in [
             (CELLS_MAX + 1, 1001, 1, 1, Err(ExecMemory)),
             (CELLS_MAX, 1001, 1, 1, Err(ExecBudget)),
             (CELLS_MAX, 1000, 1, 1, Err(Overweight)),
             (CELLS_MAX, 1000, 0, 1, Ok(())),
-            (0, k, 4_000_049, u64::MAX, Ok(())),
-            (0, k, u64::MAX, u64::MAX, Err(Overweight)),
-            (0, k + 1, u64::MAX, u64::MAX, Err(ExecBudget)),
+            (0, limit, 4_000_049, u64::MAX, Ok(())),
+            (0, limit, u64::MAX, u64::MAX, Err(Overweight)),
+            (0, limit + 1, u64::MAX, u64::MAX, Err(ExecBudget)),
         ] {
             assert_eq!(
-                check_consensus_admission(tot(cells, u32::MAX, u32::MAX, cost), min, max),
+                check_consensus_admission(totals(cells, u32::MAX, u32::MAX, cost), min, max),
                 want
             );
         }
+    }
+
+    #[test]
+    fn cost_saturates_and_word_rounding_handles_extreme_widths() {
         let mut a = Arena::new();
         let mut id = a.iden(a.one);
         for _ in 0..32 {
@@ -549,12 +578,17 @@ mod tests {
             consensus_bounds_into(&[], &[], &[], 0, &mut []),
             Err(InvalidWordSize)
         );
+    }
 
+    #[test]
+    fn coverage_requires_both_case_arms_and_every_live_node() {
         let mut a = Arena::new();
         let bit = a.sum(a.one, a.one);
         let (src, arg) = (a.prod(bit, a.one), a.prod(a.one, a.one));
         let u = a.unit(arg);
-        let _ = (a.assertl(u, src), a.assertr(u, src), a.case(u, u, src));
+        a.assertl(u, src);
+        a.assertr(u, src);
+        a.case(u, u, src);
         assert_eq!(check_coverage(&a.nodes, a.node_len, &[1, 1, 1, 7]), Ok(()));
         for mask in [[0, 1, 1, 7], [1, 1, 1, 3], [1, 1, 1, 5], [1, 1, 1, 6]] {
             assert_eq!(check_coverage(&a.nodes, a.node_len, &mask), Err(AntiDos));

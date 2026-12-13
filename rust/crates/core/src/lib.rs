@@ -1,17 +1,15 @@
-//! Pure-Rust core of `rust4simplicity`, written so that its semantics can be
-//! extracted to Lean 4 and proved there.
+//! Pure Rust implementation of Simplicity with semantics extracted to Lean 4.
 //!
-//! Only modules listed in `extractionRoots` (`flake.nix`) are translated by
-//! Hax 0.4.2 → Charon → Aeneas. Extracted code is dependency-free,
-//! `unsafe`-free, and avoids the Aeneas model limitations documented in
-//! `formal/README.md`. Lean proofs live in `proofs/lean/SimplicityCore/`.
+//! Hax, Charon and Aeneas translate the modules listed in `extractionRoots` in `flake.nix`.
+//! The core uses no dependencies, heap allocation or unsafe code.
+//! See `formal/README.md` for extraction constraints and `proofs/lean/SimplicityCore/` for the proofs.
 
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 
-// Propagate errors without extracting Try or FromResidual. The optional name
-// before the colon keeps the Ok binder stable in Lean. Use _ to discard
-// a mapped call's result. A comma maps the error and => replaces it.
+// Propagate errors without extracting `Try` or `FromResidual`.
+// An explicit `Ok` binding preserves its name in Lean, while `_` discards the result.
+// Use a comma to map the error or `=>` to replace it.
 macro_rules! checked {
     ($ok:ident: $call:expr) => {
         match $call {
@@ -44,18 +42,29 @@ macro_rules! checked {
     };
 }
 
+// Lean proofs split on named constants such as `OP_PAIR`.
+// A native integer `match` extracts literal patterns and loses those names.
+macro_rules! match_tag {
+    ($value:expr; $($first:ident $(| $other:ident)* => $arm:expr,)+ _ => $default:expr $(,)?) => {{
+        let tag = $value;
+        $(
+            if tag == $first $(|| tag == $other)* { $arm } else
+        )+
+        { $default }
+    }};
+}
+
 pub mod admission;
 pub mod analysis;
 pub mod bit_machine;
-pub mod merkle;
-pub mod node;
-pub mod sha256;
-#[cfg(test)]
-mod test_arena;
-pub mod types;
-
-pub mod jets;
-
 pub mod codec;
 pub mod infer;
+pub mod jets;
+pub mod merkle;
+pub mod node;
 pub mod prune;
+pub mod sha256;
+pub mod types;
+
+#[cfg(test)]
+mod test_arena;

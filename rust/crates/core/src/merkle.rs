@@ -1,19 +1,14 @@
-//! Simplicity Merkle roots: TMR (types), CMR (commitment), IMR/IHR (identity),
-//! and AMR (annotated), matching the `merkle` module of `rust-simplicity` byte
-//! for byte.
+//! Simplicity type (TMR), commitment (CMR), identity (IMR and IHR) and annotated (AMR) roots.
 //!
-//! Each `*_IV` is the BIP-340 tagged midstate ([`crate::sha256::bip340_tag`])
-//! of the tag in its doc comment, precomputed as a SHA-256 state. Each root is
-//! [`state_to_bytes`] of a chain of [`compress_2x32`], [`compress_half`], or
-//! [`compress_weight_then_32`] calls, in the block order of `rust-simplicity`.
-//! Arguments named `a`, `b`, `c`, `d` are type TMRs, using the letters of the
-//! combinator's typing rule in each doc comment.
+//! Each `*_IV` is the precomputed [`crate::sha256::bip340_tag`] of its documented tag.
+//! The constructors apply [`compress_2x32`], [`compress_half`] or [`compress_weight_then_32`] in `rust-simplicity` block order.
+//! [`state_to_bytes`] serializes the final state.
+//! Arguments `a` through `d` are the TMRs of the corresponding types in each typing rule.
 //!
-//! The IMR of every combinator other than `disconnect` ([`imr_disconnect`]) and
-//! `witness` ([`imr_witness`]) is computed by the CMR constructor of the same
-//! name over child IMRs. `assertl`/`assertr` use [`cmr_case`] with the pruned
-//! branch's CMR for both CMR and IMR. A jet's IMR and AMR equal its CMR
-//! ([`cmr_jet`]). `fail` takes its 512-bit entropy as `h1 || h2`.
+//! Compute IMRs by passing child IMRs to the CMR constructors, except for [`imr_disconnect`] and [`imr_witness`].
+//! Both assertion forms use [`cmr_case`] with the hidden branch's CMR for both roots.
+//! A jet uses [`cmr_jet`] for its CMR, IMR and AMR.
+//! A `fail` node splits its 512 bits of entropy into `h1 || h2`.
 
 #![forbid(unsafe_code)]
 
@@ -265,13 +260,13 @@ pub fn cmr_pair(left: &[u8; 32], right: &[u8; 32]) -> [u8; 32] {
     state_to_bytes(compress_2x32(CMR_PAIR_IV, left, right))
 }
 
-/// CMR of `disconnect s t`; commits to `s` only.
+/// The CMR of `disconnect s t` commits only to `s`.
 #[must_use]
 pub fn cmr_disconnect(left: &[u8; 32]) -> [u8; 32] {
     state_to_bytes(compress_half(CMR_DISCONNECT_IV, left))
 }
 
-/// CMR of `witness v`; commits to nothing about `v`.
+/// The CMR of `witness v` is independent of `v`.
 #[must_use]
 pub fn cmr_witness() -> [u8; 32] {
     state_to_bytes(CMR_WITNESS_IV)
@@ -283,28 +278,26 @@ pub fn cmr_fail(h1: &[u8; 32], h2: &[u8; 32]) -> [u8; 32] {
     state_to_bytes(compress_2x32(CMR_FAIL_IV, h1, h2))
 }
 
-/// CMR (and IMR, AMR) of a jet with cost `weight_milli` whose specification
-/// has IHR `ihr`.
+/// The CMR, IMR and AMR of a jet bind its specification's `ihr` to its cost `weight_milli`.
 #[must_use]
 pub fn cmr_jet(weight_milli: u64, ihr: &[u8; 32]) -> [u8; 32] {
     state_to_bytes(compress_weight_then_32(CMR_JET_IV, weight_milli, ihr))
 }
 
-/// IMR of `disconnect s t`; commits to both children.
+/// The IMR of `disconnect s t` commits to both children.
 #[must_use]
 pub fn imr_disconnect(left: &[u8; 32], right: &[u8; 32]) -> [u8; 32] {
     state_to_bytes(compress_2x32(IMR_DISCONNECT_IV, left, right))
 }
 
-/// IMR of `witness v : A ⊢ B`, where `value_hash` is the SHA-256 of the
-/// compact bit encoding of `v`.
+/// Compute the IMR of `witness` with arrow `A ⊢ B` using the SHA-256 hash of the compact value encoding.
 #[must_use]
 pub fn imr_witness(value_hash: &[u8; 32], b: &[u8; 32]) -> [u8; 32] {
     state_to_bytes(compress_2x32(IMR_WITNESS_IV, value_hash, b))
 }
 
-/// Identity of a hidden wire record for maximal sharing. Its parent
-/// still uses the raw commitment when computing its IMR.
+/// Identity of a hidden wire record for maximal sharing.
+/// Its parent still uses the raw commitment when computing its IMR.
 #[must_use]
 pub fn hidden_identity_hash(hidden_cmr: [u8; 32]) -> [u8; 32] {
     state_to_bytes(compress_half(HIDDEN_IV, &hidden_cmr))
@@ -316,43 +309,43 @@ pub fn ihr_finalize(imr: &[u8; 32], a: &[u8; 32], b: &[u8; 32]) -> [u8; 32] {
     state_to_bytes(compress_2x32(compress_half(IDENTITY_IV, imr), a, b))
 }
 
-/// AMR of `iden : A ⊢ A`.
+/// AMR of `iden` with arrow `A ⊢ A`.
 #[must_use]
 pub fn amr_iden(a: &[u8; 32]) -> [u8; 32] {
     state_to_bytes(compress_half(AMR_IDEN_IV, a))
 }
 
-/// AMR of `unit : A ⊢ 1`.
+/// AMR of `unit` with arrow `A ⊢ 1`.
 #[must_use]
 pub fn amr_unit(a: &[u8; 32]) -> [u8; 32] {
     state_to_bytes(compress_half(AMR_UNIT_IV, a))
 }
 
-/// AMR of `injl t : A ⊢ B + C`.
+/// AMR of `injl t` with arrow `A ⊢ B + C`.
 #[must_use]
 pub fn amr_injl(a: &[u8; 32], b: &[u8; 32], c: &[u8; 32], child: &[u8; 32]) -> [u8; 32] {
     state_to_bytes(compress_2x32(compress_2x32(AMR_INJL_IV, a, b), c, child))
 }
 
-/// AMR of `injr t : A ⊢ B + C`.
+/// AMR of `injr t` with arrow `A ⊢ B + C`.
 #[must_use]
 pub fn amr_injr(a: &[u8; 32], b: &[u8; 32], c: &[u8; 32], child: &[u8; 32]) -> [u8; 32] {
     state_to_bytes(compress_2x32(compress_2x32(AMR_INJR_IV, a, b), c, child))
 }
 
-/// AMR of `take t : A × B ⊢ C`.
+/// AMR of `take t` with arrow `A × B ⊢ C`.
 #[must_use]
 pub fn amr_take(a: &[u8; 32], b: &[u8; 32], c: &[u8; 32], child: &[u8; 32]) -> [u8; 32] {
     state_to_bytes(compress_2x32(compress_2x32(AMR_TAKE_IV, a, b), c, child))
 }
 
-/// AMR of `drop t : A × B ⊢ C`.
+/// AMR of `drop t` with arrow `A × B ⊢ C`.
 #[must_use]
 pub fn amr_drop(a: &[u8; 32], b: &[u8; 32], c: &[u8; 32], child: &[u8; 32]) -> [u8; 32] {
     state_to_bytes(compress_2x32(compress_2x32(AMR_DROP_IV, a, b), c, child))
 }
 
-/// AMR of `comp s t : A ⊢ C`, where `s : A ⊢ B`.
+/// AMR of `comp s t` with arrow `A ⊢ C`, where `s` has type `A ⊢ B`.
 #[must_use]
 pub fn amr_comp(
     a: &[u8; 32],
@@ -365,7 +358,7 @@ pub fn amr_comp(
     state_to_bytes(compress_2x32(s, left, right))
 }
 
-/// AMR of `case s t : (A + B) × C ⊢ D`.
+/// AMR of `case s t` with arrow `(A + B) × C ⊢ D`.
 #[must_use]
 pub fn amr_case(
     a: &[u8; 32],
@@ -379,7 +372,7 @@ pub fn amr_case(
     state_to_bytes(compress_2x32(s, left, right))
 }
 
-/// AMR of `assertl s h : (A + B) × C ⊢ D`, where `right` is the CMR `h`.
+/// AMR of `assertl s h` with arrow `(A + B) × C ⊢ D`, where `right` is the CMR `h`.
 #[must_use]
 pub fn amr_assertl(
     a: &[u8; 32],
@@ -393,7 +386,7 @@ pub fn amr_assertl(
     state_to_bytes(compress_2x32(s, left, right))
 }
 
-/// AMR of `assertr h t : (A + B) × C ⊢ D`, where `left` is the CMR `h`.
+/// AMR of `assertr h t` with arrow `(A + B) × C ⊢ D`, where `left` is the CMR `h`.
 #[must_use]
 pub fn amr_assertr(
     a: &[u8; 32],
@@ -407,7 +400,7 @@ pub fn amr_assertr(
     state_to_bytes(compress_2x32(s, left, right))
 }
 
-/// AMR of `pair s t : A ⊢ B × C`.
+/// AMR of `pair s t` with arrow `A ⊢ B × C`.
 #[must_use]
 pub fn amr_pair(
     a: &[u8; 32],
@@ -420,8 +413,7 @@ pub fn amr_pair(
     state_to_bytes(compress_2x32(s, left, right))
 }
 
-/// AMR of `disconnect s t : A ⊢ B × D`, where `s : 2²⁵⁶ × A ⊢ B × C` and
-/// `t : C ⊢ D`.
+/// AMR of `disconnect s t` with arrow `A ⊢ B × D`, where `s` has type `2²⁵⁶ × A ⊢ B × C` and `t` has type `C ⊢ D`.
 #[must_use]
 pub fn amr_disconnect(
     a: &[u8; 32],
@@ -435,7 +427,7 @@ pub fn amr_disconnect(
     state_to_bytes(compress_2x32(s, left, right))
 }
 
-/// AMR of `witness v : A ⊢ B`; `value_hash` is as for [`imr_witness`].
+/// Compute the AMR of `witness` with arrow `A ⊢ B` using the same `value_hash` as [`imr_witness`].
 #[must_use]
 pub fn amr_witness(a: &[u8; 32], b: &[u8; 32], value_hash: &[u8; 32]) -> [u8; 32] {
     let s = compress_half(AMR_WITNESS_IV, a);
@@ -448,11 +440,11 @@ pub fn amr_fail(h1: &[u8; 32], h2: &[u8; 32]) -> [u8; 32] {
     state_to_bytes(compress_2x32(AMR_FAIL_IV, h1, h2))
 }
 
-/// In-place [`tmr_sum`] into `*out`, compressing with `C` (Track B proves its
-/// `bin-abi` instance). Every `*_into` constructor below is left out of
-/// extraction and placed after the extracted functions. Each passes its IV as
-/// a `static`, so it links into `.rodata` proper rather than a mergeable
-/// constant section.
+/// Write [`tmr_sum`] to `*out` with backend `C`.
+///
+/// Track B verifies the `bin-abi` instance of each in-place constructor below.
+/// These constructors follow the extracted functions and are excluded from Hax.
+/// Each IV is a `static` so the linker places it in `.rodata` outside the mergeable constant sections.
 #[cfg(not(hax))]
 #[inline]
 pub fn tmr_sum_into<C: crate::sha256::Compress>(a: &[u8; 32], b: &[u8; 32], out: &mut [u8; 32]) {
@@ -526,9 +518,9 @@ pub fn amr_comp_into<C: crate::sha256::Compress>(
 mod tests {
     use super::*;
     use crate::sha256::{Native, bip340_tag, hash_bytes};
-    use crate::test_arena::{WORD_TMRS, hex32};
+    use crate::test_arena::{WORD_TMRS, hex32, roots};
 
-    fn two_two_n(n: usize) -> [u8; 32] {
+    fn word_tmr(n: usize) -> [u8; 32] {
         (0..n).fold(tmr_sum(&tmr_unit(), &tmr_unit()), |t, _| tmr_prod(&t, &t))
     }
 
@@ -538,7 +530,7 @@ mod tests {
             &cmr_pair(&cmr_iden(), &cmr_unit()),
             &cmr_case(&fail0, &cmr_take(&cmr_iden())),
         );
-        cmr_jet(44, &ihr_finalize(&spec, &two_two_n(0), &tmr_unit()))
+        cmr_jet(44, &ihr_finalize(&spec, &word_tmr(0), &tmr_unit()))
     }
 
     #[test]
@@ -587,17 +579,17 @@ mod tests {
     #[test]
     fn word_type_roots() {
         for (n, want) in WORD_TMRS.into_iter().enumerate() {
-            assert_eq!(two_two_n(n), hex32(want), "TWO^(2^{n})");
+            assert_eq!(word_tmr(n), hex32(want), "TWO^(2^{n})");
         }
     }
 
     #[test]
     fn context_type_roots() {
         let one = tmr_unit();
-        let buf = (1..=5).fold(tmr_sum(&one, &two_two_n(3)), |b, n| {
-            tmr_prod(&tmr_sum(&one, &two_two_n(n + 3)), &b)
+        let buf = (4..=8).fold(tmr_sum(&one, &word_tmr(3)), |b, n| {
+            tmr_prod(&tmr_sum(&one, &word_tmr(n)), &b)
         });
-        let prod = tmr_prod(&buf, &tmr_prod(&two_two_n(6), &two_two_n(8)));
+        let prod = tmr_prod(&buf, &tmr_prod(&word_tmr(6), &word_tmr(8)));
         assert_eq!(
             one,
             hex32("50b38cd76475ff8929288bfcd0d9df0e4a241c0a5708572ad264192a4fe67bee")
@@ -623,7 +615,7 @@ mod tests {
     fn bit_and_jet_commitments() {
         let unit = cmr_unit();
         let (bit0, bit1) = (cmr_injl(&unit), cmr_injr(&unit));
-        let jet1 = cmr_jet(1, &ihr_finalize(&bit0, &tmr_unit(), &two_two_n(0)));
+        let jet1 = cmr_jet(1, &ihr_finalize(&bit0, &tmr_unit(), &word_tmr(0)));
         assert_eq!(
             unit,
             hex32("c40a10263f7436b4160acbef1c36fba4be4d95df181a968afeab5eac247adff7")
@@ -640,19 +632,14 @@ mod tests {
             jet1,
             hex32("a51cfd799d0bc368f48208032fc3881953f35aa7fd2b985cb237cbad143e30d2")
         );
-        assert_eq!(
-            verify_jet(),
-            hex32("cdca2a05e52cefa59dc7a5b0dae22098fb896e3913bfdd446b594e1f9250783e")
-        );
+        assert_eq!(verify_jet(), hex32(roots::VERIFY_CMR));
     }
 
     #[track_caller]
     fn assert_program_roots(cmr: [u8; 32], amr: [u8; 32], imr: [u8; 32], expected: [&str; 3]) {
         let one = tmr_unit();
         let ihr = ihr_finalize(&imr, &one, &one);
-        assert_eq!(cmr, hex32(expected[0]), "cmr");
-        assert_eq!(amr, hex32(expected[1]), "amr");
-        assert_eq!(ihr, hex32(expected[2]), "ihr");
+        assert_eq!([cmr, amr, ihr], expected.map(hex32));
     }
 
     #[test]
@@ -664,49 +651,34 @@ mod tests {
         let cp2_a = amr_comp(&one, &one, &one, &id_a, &id_a);
         let cp4_a = amr_comp(&one, &one, &one, &cp2_a, &cp2_a);
         let amr = amr_comp(&one, &one, &one, &cp4_a, &cp2_a);
-        let expected = [
-            "8a54101335ca2cf7e933d74cdb15f99becc4e540799ba5e2d19c00c9d7219e71",
-            "74e868bd640c250bc45522085158a9723fc7e277bb16a8d582c4012ebbb1f6f1",
-            "39b8f72bd1539de87d26673890603d6548cfc8b68571d996bdf9b1d8b557bd35",
-        ];
-        assert_program_roots(cmr, amr, cmr, expected);
+        assert_program_roots(cmr, amr, cmr, roots::SHARED_GRANDCHILD);
     }
 
     #[test]
     fn left_and_right_assertion_roots() {
-        let (one, two, four, unit) = (tmr_unit(), two_two_n(0), two_two_n(1), cmr_unit());
+        let (one, two, four, unit) = (tmr_unit(), word_tmr(0), word_tmr(1), cmr_unit());
         let one_two = tmr_prod(&one, &two);
-        let h = hex32("deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef");
+        let h = hex32(roots::HIDDEN_CMR);
         let (bit_l, bit_r) = (cmr_injl(&unit), cmr_injr(&unit));
         let cmr_l = cmr_comp(&cmr_pair(&bit_l, &bit_l), &cmr_case(&unit, &h));
         let ba_l = amr_injl(&one, &one, &one, &amr_unit(&one));
         let pl = amr_pair(&one, &two, &two, &ba_l, &ba_l);
         let al = amr_assertl(&one, &one, &two, &one, &amr_unit(&one_two), &h);
         let amr_l = amr_comp(&one, &four, &one, &pl, &al);
-        let expected = [
-            "abdd773fc7a503908739b4a63198416fdd470948830cb5a6516b98fe0a3bfa85",
-            "1362ee53ae75218ed51dc4bd46cdbfa585f934ac6c6c3ff787e27dce91ccd80b",
-            "251c6778129e0f12da3f2388ab30184e815e9d9456b5931e54802a6715d9ca42",
-        ];
-        assert_program_roots(cmr_l, amr_l, cmr_l, expected);
+        assert_program_roots(cmr_l, amr_l, cmr_l, roots::ASSERT_LEFT);
 
         let cmr_r = cmr_comp(&cmr_pair(&bit_r, &bit_r), &cmr_case(&h, &unit));
         let ba_r = amr_injr(&one, &one, &one, &amr_unit(&one));
         let pr = amr_pair(&one, &two, &two, &ba_r, &ba_r);
         let ar = amr_assertr(&one, &one, &two, &one, &h, &amr_unit(&one_two));
         let amr_r = amr_comp(&one, &four, &one, &pr, &ar);
-        let expected = [
-            "f6c678dfb180b94567a9d524e05fbc893f6905e0e3db931ff01dc2701e783d4c",
-            "212d4fa3dbe2b33db1e11bb6f4cc973be5de0896a3775387a06056483b8feb0f",
-            "7a583edcc733b6bba66998110be403ac61fab2d93fc09ba3c84ab2509b538043",
-        ];
-        assert_program_roots(cmr_r, amr_r, cmr_r, expected);
+        assert_program_roots(cmr_r, amr_r, cmr_r, roots::ASSERT_RIGHT);
     }
 
     #[test]
     fn disconnect_roots() {
         let (one, unit) = (tmr_unit(), cmr_unit());
-        let t = tmr_prod(&two_two_n(8), &one);
+        let t = tmr_prod(&word_tmr(8), &one);
         let tt = tmr_prod(&t, &t);
         let t_tt = tmr_prod(&t, &tt);
         let pr2 = cmr_pair(&cmr_iden(), &cmr_iden());
@@ -717,19 +689,14 @@ mod tests {
         let pr2_a = amr_pair(&t, &t, &t, &amr_iden(&t), &amr_iden(&t));
         let disc_a = amr_disconnect(&one, &t, &t, &tt, &pr2_a, &pr2_a);
         let amr = amr_comp(&one, &t_tt, &one, &disc_a, &amr_unit(&t_tt));
-        let expected = [
-            "afe8f5f8bd3f64bfa51d2f29ffa22523604d9654c0d9862dbf2dc67ba097cbb2",
-            "15239708cb7b448cedc6a0b6401dce86ed74084056dd95831928860dd0c3ca67",
-            "9cdacb48b16e108ccbd6bcbce459a64056df285c2dc6e02dca6d13c4b1530fb0",
-        ];
-        assert_program_roots(cmr, amr, imr, expected);
+        assert_program_roots(cmr, amr, imr, roots::DISCONNECT);
     }
 
     #[test]
     fn shared_witness_roots() {
-        let (one, two) = (tmr_unit(), two_two_n(0));
-        let eq32 = hex32("f5d6edc8b6164e125bbbef08c9e08a1e6fd492f5bdca6fdc8b5f5a6f05c5ab96");
-        let (verify, w32, w64) = (verify_jet(), two_two_n(5), two_two_n(6));
+        let (one, two) = (tmr_unit(), word_tmr(0));
+        let eq32 = hex32(roots::EQ32_CMR);
+        let (verify, w32, w64) = (verify_jet(), word_tmr(5), word_tmr(6));
         let vh = hash_bytes(&[0xde, 0xad, 0xbe, 0xef]);
         let (wit, wit_i, wit_a) = (
             cmr_witness(),
@@ -741,12 +708,7 @@ mod tests {
         let wp = amr_pair(&one, &w32, &w32, &wit_a, &wit_a);
         let equal = amr_comp(&one, &w64, &two, &wp, &eq32);
         let amr = amr_comp(&one, &two, &one, &equal, &verify);
-        let expected = [
-            "ee2d966aeccfba7f1f1e54bc130237a6ae575db9c1132193d513aeb14b18151a",
-            "1f98ab7a78af799dc2efd3f4288a5934f288a73502b79db581eaf7342798a415",
-            "ce44dd4dfa9589ee67ad70fd1122421baf0b37b2b18d244702c93a9cf032dd17",
-        ];
-        assert_program_roots(cmr, amr, imr, expected);
+        assert_program_roots(cmr, amr, imr, roots::SHARED_WITNESS);
     }
 
     #[test]

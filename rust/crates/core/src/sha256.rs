@@ -1,13 +1,8 @@
-//! FIPS 180-4 SHA-256 compression and the BIP-340 tagged-midstate helpers used
-//! by Simplicity's Merkle roots (TMR, CMR, IMR, IHR, AMR).
+//! SHA-256 compression and BIP-340 tagged midstates for Simplicity Merkle roots.
 //!
-//! The extracted path uses fixed-size arrays, indexed `while` loops, and
-//! wrapping `u32` arithmetic (no iterators, closures, recursion, or fallible
-//! conversions). `#[cfg(not(hax))]` in-place helpers below support Track B.
-//!
-//! The 64-byte block layouts of [`compress_half`] and
-//! [`compress_weight_then_32`] match `MidstateExt::update_0_then_32` and
-//! `MidstateExt::update_weight_then_32` in `rust-simplicity`.
+//! The extracted implementation follows FIPS 180-4 using fixed arrays and wrapping 32-bit arithmetic.
+//! The in-place helpers behind `#[cfg(not(hax))]` supply the machine code verified in Track B.
+//! [`compress_half`] and [`compress_weight_then_32`] use the block layouts of `rust-simplicity`'s `MidstateExt`.
 
 #![forbid(unsafe_code)]
 
@@ -93,8 +88,7 @@ pub fn expand_schedule(block: &[u8; 64]) -> [u32; 64] {
     w
 }
 
-/// One compression round on working variables `[a, b, c, d, e, f, g, h]`
-/// (FIPS 180-4 §6.2.2 step 3).
+/// One compression round on working variables `[a, b, c, d, e, f, g, h]` (FIPS 180-4 §6.2.2 step 3).
 #[must_use]
 pub fn round(state: [u32; 8], k: u32, w: u32) -> [u32; 8] {
     let a = state[0];
@@ -114,8 +108,7 @@ pub fn round(state: [u32; 8], k: u32, w: u32) -> [u32; 8] {
     [t1.wrapping_add(t2), a, b, c, d.wrapping_add(t1), e, f, g]
 }
 
-/// SHA-256 compression function: absorbs one 64-byte block into `state`
-/// (FIPS 180-4 §6.2.2 steps 1–4).
+/// Absorb one 64-byte block into `state` following FIPS 180-4 §6.2.2 steps 1–4.
 #[must_use]
 pub fn compress(state: [u32; 8], block: &[u8; 64]) -> [u32; 8] {
     let w = expand_schedule(block);
@@ -151,7 +144,7 @@ pub fn state_to_bytes(state: [u32; 8]) -> [u8; 32] {
     out
 }
 
-/// Parses eight big-endian words; the inverse of [`state_to_bytes`].
+/// Parse eight big-endian words to invert [`state_to_bytes`].
 #[must_use]
 pub fn bytes_to_state(bytes: &[u8; 32]) -> [u32; 8] {
     let mut out = [0u32; 8];
@@ -183,8 +176,7 @@ pub fn compress_half(iv: [u32; 8], right: &[u8; 32]) -> [u32; 8] {
     compress_2x32(iv, &[0u8; 32], right)
 }
 
-/// Compresses the block `[0; 24] || weight (big-endian) || right`
-/// (`update_weight_then_32` in `rust-simplicity`).
+/// Compresses the block `[0; 24] || weight (big-endian) || right` (`update_weight_then_32` in `rust-simplicity`).
 #[must_use]
 pub fn compress_weight_then_32(iv: [u32; 8], weight: u64, right: &[u8; 32]) -> [u32; 8] {
     let wb = weight.to_be_bytes();
@@ -238,24 +230,19 @@ pub(crate) fn finalize(mut state: [u32; 8], mut block: [u8; 64], len: u64) -> [u
     compress(state, &block)
 }
 
-/// BIP-340 tagged-hash midstate: `SHA-256` state after absorbing
-/// `SHA-256(tag) || SHA-256(tag)` (`bip340_iv` in `rust-simplicity`).
+/// Compute the BIP-340 tagged midstate by absorbing `SHA-256(tag) || SHA-256(tag)` into [`IV`].
 #[must_use]
 pub fn bip340_tag(tag: &[u8]) -> [u32; 8] {
     let h = hash_bytes(tag);
     compress_2x32(IV, &h, &h)
 }
 
-/// In-place SHA-256 compression with a 16-word sliding message-schedule window:
-/// `*state = compress(*state, block)`, without the 64-word schedule.
+/// Update `state` in place with [`compress`] using a 16-word rolling schedule.
 ///
-/// Round `t` reads `Wₜ` from `w[t % 16]` and overwrites it with `Wₜ₊₁₆`, exactly
-/// as `Simplicity.SHA256.compressLoop` in `Spec/SHA256.lean` slides its window
-/// (including the 16 unused words of the last 16 rounds). Track B proves the
-/// linked machine code of `r4s_sha256_compress` (`crates/bin-abi`) against
-/// `Spec`'s `compress`; it is left out of extraction (`cargo hax` builds with
-/// `--cfg hax`), so Track A's model and proofs are unchanged. `#[inline]` lets
-/// `r4s_sha256_compress` carry the whole body instead of a tail call.
+/// Round `t` consumes `Wₜ` from `w[t % 16]` and replaces it with `Wₜ₊₁₆`.
+/// This includes the final 16 unused words, as in `Simplicity.SHA256.compressLoop` in `Spec/SHA256.lean`.
+/// Inlining places the body in `r4s_sha256_compress`, whose machine code Track B verifies against `compress`.
+/// Hax excludes this implementation from Track A.
 #[cfg(not(hax))]
 #[inline]
 pub fn compress_into(state: &mut [u32; 8], block: &[u8; 64]) {
@@ -307,11 +294,9 @@ pub fn compress_into(state: &mut [u32; 8], block: &[u8; 64]) {
     state[7] = state[7].wrapping_add(h);
 }
 
-/// A SHA-256 compression function, `*state = compress(*state, block)`, for the
-/// in-place helpers [`compress_2x32_into`] and [`compress_half_into`] (and the
-/// `*_into` constructors of [`crate::merkle`]). [`Native`] runs
-/// [`compress_into`]; Track B's `crates/bin-abi` passes its linked
-/// `r4s_sha256_compress`, so each helper calls that symbol.
+/// Compression backend for [`compress_2x32_into`], [`compress_half_into`] and the in-place [`crate::merkle`] constructors.
+/// [`Native`] uses [`compress_into`].
+/// Track B supplies the linked `r4s_sha256_compress` symbol.
 #[cfg(not(hax))]
 pub trait Compress {
     /// `*state = compress(*state, block)`.
@@ -330,13 +315,10 @@ impl Compress for Native {
     }
 }
 
-/// In-place [`compress_2x32`]: `*out = state_to_bytes(compress_2x32(*iv, left, right))`,
-/// compressing with `C`.
+/// Write the big-endian result of [`compress_2x32`] to `*out` using backend `C`.
 ///
-/// Track B proves the machine code of its `bin-abi` instance against
-/// `Simplicity.SHA256.compress2x32`. The block is copied a big-endian word at a
-/// time and the state element by element so that, on the strict-alignment
-/// target, no copy becomes a `memcpy` call. Left out of extraction.
+/// Copying the block by big-endian words and the state by individual elements avoids `memcpy` on the strict-alignment target.
+/// Track B verifies the `bin-abi` instance against `Simplicity.SHA256.compress2x32`.
 #[cfg(not(hax))]
 #[inline(never)]
 pub fn compress_2x32_into<C: Compress>(
@@ -376,8 +358,7 @@ pub fn compress_2x32_into<C: Compress>(
     }
 }
 
-/// In-place [`compress_half`]: `*out = state_to_bytes(compress_half(*iv, right))`,
-/// compressing with `C`; as [`compress_2x32_into`] with a zero left half.
+/// Compute [`compress_half`] with backend `C` as [`compress_2x32_into`] with a zero left half.
 #[cfg(not(hax))]
 #[inline(never)]
 pub fn compress_half_into<C: Compress>(iv: &[u32; 8], right: &[u8; 32], out: &mut [u8; 32]) {
@@ -425,12 +406,9 @@ mod tests {
     fn hash_bytes_both(msg: &[u8]) -> [u8; 32] {
         let mut padded = msg.to_vec();
         padded.push(0x80);
-        padded.resize(padded.len().div_ceil(64) * 64, 0);
-        if padded.len() - msg.len() < 9 {
-            padded.resize(padded.len() + 64, 0);
-        }
-        let off = padded.len() - 8;
-        padded[off..].copy_from_slice(&(msg.len() as u64).wrapping_mul(8).to_be_bytes());
+        let blocks = (msg.len() + 9).div_ceil(64);
+        padded.resize(blocks * 64 - 8, 0);
+        padded.extend_from_slice(&(msg.len() as u64 * 8).to_be_bytes());
         let state = padded.as_chunks::<64>().0.iter().fold(IV, compress_both);
         state_to_bytes(state)
     }
@@ -474,26 +452,30 @@ mod tests {
     #[test]
     fn padding_across_length_and_block_boundaries() {
         let bytes = [b'a'; 65];
-        assert_digest(
-            &bytes[..55],
-            "9f4390f8d30c2dd92ec9f095b65e2b9ae9b0a925a5258e241c9f1e910f734318",
-        );
-        assert_digest(
-            &bytes[..56],
-            "b35439a4ac6f0948b6d6f9e3c6af0f5f590ce20f1bde7090ef7970686ec6738a",
-        );
-        assert_digest(
-            &bytes[..63],
-            "7d3e74a05d7db15bce4ad9ec0658ea98e3f06eeecf16b4c6fff2da457ddc2f34",
-        );
-        assert_digest(
-            &bytes[..64],
-            "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb",
-        );
-        assert_digest(
-            &bytes[..65],
-            "635361c48bb9eab14198e76ea8ab7f1a41685d6ad62aa9146d301d4f17eb0ae0",
-        );
+        for (len, digest) in [
+            (
+                55,
+                "9f4390f8d30c2dd92ec9f095b65e2b9ae9b0a925a5258e241c9f1e910f734318",
+            ),
+            (
+                56,
+                "b35439a4ac6f0948b6d6f9e3c6af0f5f590ce20f1bde7090ef7970686ec6738a",
+            ),
+            (
+                63,
+                "7d3e74a05d7db15bce4ad9ec0658ea98e3f06eeecf16b4c6fff2da457ddc2f34",
+            ),
+            (
+                64,
+                "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb",
+            ),
+            (
+                65,
+                "635361c48bb9eab14198e76ea8ab7f1a41685d6ad62aa9146d301d4f17eb0ae0",
+            ),
+        ] {
+            assert_digest(&bytes[..len], digest);
+        }
     }
 
     #[test]
@@ -538,10 +520,8 @@ mod tests {
             block[..32].copy_from_slice(&h);
             block[32..].copy_from_slice(&h);
             let mid = compress_both(IV, &block);
-            assert_eq!(
-                (mid, tag(t), state_to_bytes(mid)),
-                (bip340_tag(t), hex32(want), hex32(want))
-            );
+            assert_eq!(mid, bip340_tag(t));
+            assert_eq!(state_to_bytes(mid), hex32(want));
         }
     }
 

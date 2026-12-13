@@ -1,6 +1,9 @@
-//! Type inference (targeting principal types) and arena construction. Proofs
-//! establish concrete typing soundness and canonical interning; all storage is
-//! caller-owned, only returned lengths publish a prefix, and program bytes serve words.
+//! Infer Simplicity types and build a typed arena in caller-owned storage.
+//!
+//! Inference targets principal types.
+//! The proofs establish concrete typing soundness and canonical interning.
+//! Only the returned lengths identify valid prefixes.
+//! Word values refer to the original program bytes.
 
 #![allow(
     clippy::question_mark,
@@ -40,8 +43,8 @@ const SHAPE_BASE: u32 = 51;
 /// Fixed prefix for Unit, words, buffers and catalog shapes.
 pub const PREDEFINED: u32 = 141;
 
-/// Scratch row. During freezing, mark changes from white to gray and
-/// finally to the canonical type ID.
+/// One type variable.
+/// Freezing changes `mark` from white to gray and then to the canonical type ID.
 #[derive(Clone, Copy)]
 pub struct Var {
     parent: u32,
@@ -125,9 +128,9 @@ fn seed_shape(vars: &mut [Var], i: u32, shape: TyShape) {
     }
 }
 
-// 0 is Unit, 1..=32 are word(0)..word(31). Options for word(3)..word(11)
-// occupy 33..=41, the right-associated buffers 42..=49, and 50 is the
-// block count and state of a SHA context.
+// Slot 0 holds Unit and slots 1 through 32 hold `word(0)` through `word(31)`.
+// Slots 33 through 41 hold optional words and slots 42 through 49 hold right-associated buffers.
+// Slot 50 pairs the SHA context's block count and state.
 fn seed(vars: &mut [Var]) {
     init(vars, 0, TY_UNIT, 0, 0);
     init(vars, 1, TY_SUM, 0, 0);
@@ -190,8 +193,8 @@ fn link(vars: &mut [Var], mut winner: Var, mut loser: Var) {
     set(vars, winner.parent, winner);
 }
 
-// Decompose only after linking the classes. A direct binary constraint
-// binds a free variable in place and needs no intermediate type variable.
+// Decompose only after linking the classes.
+// A direct binary constraint binds a free variable in place and needs no intermediate type variable.
 fn merge(
     vars: &mut [Var],
     x: u32,
@@ -238,8 +241,8 @@ fn equation(
     mut kind: u32,
     b: u32,
 ) -> Result<(), InferError> {
-    // Each decomposition except the initial direct constraint consumes
-    // a union. Descend through left children, deferring the right pair.
+    // Each decomposition except the initial direct constraint consumes a union.
+    // Descend through left children, deferring the right pair.
     let mut steps = (vars.len() as u32).wrapping_mul(2).wrapping_add(3);
     let mut sp = 0u32;
     let mut result = Err(InferError::Workspace);
@@ -289,8 +292,8 @@ fn tgt(i: u32) -> u32 {
     src(i).wrapping_add(1)
 }
 
-// Each extension has at most one non-Core endpoint. Share all four local
-// slots between endpoints. Shape 106 (output_null_datum) needs all four.
+// Each extension has at most one endpoint outside Core, so both endpoints can share four local slots.
+// Shape 106 (`output_null_datum`) uses all four.
 fn bind_shape(vars: &mut [Var], dst: u32, a: u32, shape: u16) {
     let b = a.wrapping_add(1);
     let c = a.wrapping_add(2);
@@ -496,8 +499,8 @@ fn constrain(
     Ok(())
 }
 
-// A binary Patricia tree over (kind, left, right). Type IDs are below
-// 2^31, so the high bit distinguishes leaves from branch indices.
+// A binary Patricia tree indexes triples of `(kind, left, right)`.
+// Type IDs fit in 31 bits, leaving the high bit to distinguish leaves from branches.
 const LEAF: u32 = 1 << 31;
 #[derive(Clone, Copy)]
 pub struct Branch {
@@ -661,8 +664,8 @@ fn visit(
     Ok(WHITE)
 }
 
-// Three colors on representatives. Only reachable catalog shapes are
-// lowered. In particular, an unused word(31) cannot overflow the arena.
+// Mark representatives with three colors and lower only reachable catalog shapes.
+// An unused `word(31)` therefore cannot overflow the arena.
 fn freeze(
     vars: &mut [Var],
     work: &mut [u32],
@@ -715,13 +718,13 @@ fn freeze(
     status
 }
 
-/// Infer Core-only arrows (368 jets). For Bitcoin or Elements, use
-/// [infer_types_for] with the same profile used for decoding.
+/// Infer Core arrows and return the number of canonical types, defaulting free leaves to Unit.
+/// For Bitcoin or Elements, pass the decoding profile to [`infer_types_for`].
 ///
-/// Default free leaves to Unit and return the number
-/// of canonical entries. For N records use V = 6N + PREDEFINED
-/// variables, 2V+2 scratch words, V branch rows and V+1 type/TMR slots
-/// as conservative bounds. Only the actual stack and type sizes are used.
+/// For `N` records, reserve `V = 6N + PREDEFINED` variables, `2V + 2` scratch words and `V` branches.
+/// Allow `V + 1` slots in each type and TMR slice.
+/// These are conservative bounds.
+/// The traversal uses only the stack and type entries it reaches.
 pub fn infer_types(
     wire: &[WireNode],
     count: u32,
@@ -866,29 +869,27 @@ fn append(
             }
             let a = wire[n.left as usize];
             let b = wire[n.right as usize];
-            if a.tag == codec::HIDDEN {
-                if a.left as usize >= hidden.len() {
-                    return Err(InferError::Workspace);
+            match (a.tag, b.tag) {
+                (codec::HIDDEN, _) => {
+                    if a.left as usize >= hidden.len() {
+                        return Err(InferError::Workspace);
+                    }
+                    push!(node_push_assertr, &hidden[a.left as usize], j, s)
                 }
-                push!(node_push_assertr, &hidden[a.left as usize], j, s)
-            } else if b.tag == codec::HIDDEN {
-                if b.left as usize >= hidden.len() {
-                    return Err(InferError::Workspace);
+                (_, codec::HIDDEN) => {
+                    if b.left as usize >= hidden.len() {
+                        return Err(InferError::Workspace);
+                    }
+                    push!(node_push_assertl, l, &hidden[b.left as usize], s)
                 }
-                push!(node_push_assertl, l, &hidden[b.left as usize], s)
-            } else {
-                push!(node_push_case, l, j, s)
+                _ => push!(node_push_case, l, j, s),
             }
         }
-        codec::JET => {
-            if network_cmrs.len() == ELEMENTS_JET_COUNT {
-                push!(node_push_elements_jet, s, t, n.left)
-            } else if network_cmrs.len() == BITCOIN_JET_COUNT {
-                push!(node_push_bitcoin_jet, s, t, n.left)
-            } else {
-                push!(node_push_core_jet, s, t, n.left)
-            }
-        }
+        codec::JET => match_tag! { network_cmrs.len();
+            ELEMENTS_JET_COUNT => push!(node_push_elements_jet, s, t, n.left),
+            BITCOIN_JET_COUNT => push!(node_push_bitcoin_jet, s, t, n.left),
+            _ => push!(node_push_core_jet, s, t, n.left),
+        },
         codec::WORD => {
             let h = checked!(h: codec::word_cmr(n.right, program, n.left), InferError::Program);
             push!(node_push_word, s, t, n.right, n.left, &h)
@@ -896,7 +897,9 @@ fn append(
         codec::WITNESS => {
             let offset = w.pos as u32;
             let h = checked!(h: codec::hash_compact_value_and_materialize(
-                r, compact, tys, t, work, w, witness_bits,
+                r, compact,
+                tys, t, work,
+                w, witness_bits,
             ), InferError::Witness);
             let width = (w.pos as u32).wrapping_sub(offset);
             push!(node_push_witness, s, t, offset, width, &h)
@@ -924,8 +927,8 @@ pub struct Lengths {
     pub witness_bits: u32,
 }
 
-/// Write one identity per wire record in the decoded prefix. Hidden
-/// records have no live node and use their own hash domain.
+/// Write one identity per wire record in the decoded prefix.
+/// Hidden records have no live node and use their own hash domain.
 pub fn collect_wire_identities_into(
     wire: &[WireNode],
     count: u32,
@@ -970,8 +973,8 @@ pub fn collect_wire_identities_into(
     status
 }
 
-// Count directly from the identity table. Scatter backwards from
-// exclusive bucket ends to preserve the order of equal digits.
+// Count directly from the identity table.
+// Scatter backwards from exclusive bucket ends to preserve the order of equal digits.
 fn radix_pass(
     identities: &[[u8; 32]],
     input: &[u32],
@@ -1021,9 +1024,9 @@ fn radix_pass(
     status
 }
 
-/// Reject repeated identities in an exact wire prefix. Each scratch
-/// slice needs one index per record. Stable LSD passes leave the sorted
-/// permutation in `order_a` without moving the digests.
+/// Reject repeated identities in an exact wire prefix.
+/// Each scratch slice needs one index per record.
+/// Stable LSD passes leave the sorted permutation in `order_a` without moving the digests.
 pub fn check_maximal_sharing_into(
     identities: &[[u8; 32]],
     order_a: &mut [u32],
@@ -1106,18 +1109,18 @@ fn check_wire_sharing(
     check_maximal_sharing_into(identities, a, b)
 }
 
-/// Build the live prefix from decoded records. Redeem requires a Unit to
-/// Unit root and maximal sharing after witness decoding. Expressions
-/// can have other arrows, repeated identities and fail entropy.
-/// Redeem reuses two work words and one unused TMR slot per record.
-/// The conservative bounds in [infer_types] include this scratch.
-/// Map, nodes and roots need at most count rows each. Hidden map entries
-/// are u32::MAX. The last live entry is the root.
+/// Build a live arena from decoded records.
+/// Redeem mode requires a Unit-to-Unit root and maximal sharing after witness decoding.
+/// Expressions may have other arrows, repeated identities and fail entropy.
 ///
-/// The length of `network_cmrs` selects the built-in catalog. Use an empty
-/// slice or 368 entries for Core, 428 for Bitcoin and 471 for Elements.
-/// Jet commitments always come from the selected catalog. Supply matching
-/// costs to compute_bounds_into.
+/// Allow one slot per record in each of `map`, `nodes` and `roots`.
+/// Hidden records map to `u32::MAX` and the last live entry is the root.
+/// Redeem mode reuses two work words and one unused TMR slot per record, already included in [`infer_types`].
+///
+/// The length of `network_cmrs` selects the built-in catalog.
+/// Use an empty slice or 368 entries for Core, 428 for Bitcoin and 471 for Elements.
+/// Jet commitments come from the selected catalog.
+/// Use its costs with [`crate::analysis::compute_bounds_into`].
 pub fn infer_and_build_arena(
     wire: &[WireNode],
     count: u32,
@@ -1185,12 +1188,10 @@ pub(crate) fn assemble(
         return Err(InferError::Program(CodecError::Jet));
     }
     // The trusted catalog fixes both the extension arrows and the roots.
-    let profile = if network_cmrs.len() == ELEMENTS_JET_COUNT {
-        codec::Profile::Elements
-    } else if network_cmrs.len() == BITCOIN_JET_COUNT {
-        codec::Profile::Bitcoin
-    } else {
-        codec::Profile::Core(false)
+    let profile = match_tag! { network_cmrs.len();
+        ELEMENTS_JET_COUNT => codec::Profile::Elements,
+        BITCOIN_JET_COUNT => codec::Profile::Bitcoin,
+        _ => codec::Profile::Core(false),
     };
     let len = checked!(n: infer_types_for(profile, wire, count, vars, work, tree, tys, tmrs));
     if let codec::Mode::Redeem = mode {
@@ -1275,10 +1276,9 @@ pub(crate) fn decode_for_assembly(
     codec::decode_wire_dag(program, mode, leading_zero, wire, hidden, map)
 }
 
-/// Decode Core jets with or without a zero selector. Use an empty catalog
-/// for standalone Core. Pass program as word_bits to exec_into. To decode
-/// extension jets, use [assemble_bitcoin_program_into] or
-/// [assemble_elements_program_into] with the corresponding profile.
+/// Decode Core jets with or without a leading zero.
+/// Use an empty catalog for standalone Core and pass `program` as `word_bits` to [`crate::bit_machine::exec_into`].
+/// For extension jets use [`assemble_bitcoin_program_into`] or [`assemble_elements_program_into`].
 pub fn decode_and_build_arena(
     program: &[u8],
     compact: &[u8],
@@ -1297,11 +1297,10 @@ pub fn decode_and_build_arena(
     roots: &mut [NodeRoots],
     witness_bits: &mut [u8],
 ) -> Result<Lengths, InferError> {
-    let count =
-        match decode_for_assembly(program, mode, leading_zero, network_cmrs, wire, hidden, map) {
-            Ok((n, _)) => n,
-            Err(e) => return Err(InferError::Program(e)),
-        };
+    let (count, _) = checked!(
+        decode_for_assembly(program, mode, leading_zero, network_cmrs, wire, hidden, map,),
+        InferError::Program
+    );
     infer_and_build_arena(
         wire,
         count,
@@ -1322,10 +1321,9 @@ pub fn decode_and_build_arena(
     )
 }
 
-/// Decode and type a Bitcoin program. Redeem mode enforces a unit arrow,
-/// complete witness consumption and maximal sharing. Pass the live nodes and
-/// roots to [crate::admission::consensus_bounds_profile_into] with
-/// [codec::Profile::Bitcoin].
+/// Decode and type a Bitcoin program.
+/// Redeem mode enforces a unit arrow, complete witness consumption and maximal sharing.
+/// Pass the live nodes and roots to [crate::admission::consensus_bounds_profile_into] with [codec::Profile::Bitcoin].
 pub fn assemble_bitcoin_program_into(
     program: &[u8],
     compact: &[u8],
@@ -1342,11 +1340,10 @@ pub fn assemble_bitcoin_program_into(
     roots: &mut [NodeRoots],
     witness_bits: &mut [u8],
 ) -> Result<Lengths, InferError> {
-    let count =
-        match codec::decode_profile(program, mode, codec::Profile::Bitcoin, wire, hidden, map) {
-            Ok((n, _)) => n,
-            Err(e) => return Err(InferError::Program(e)),
-        };
+    let (count, _) = checked!(
+        codec::decode_profile(program, mode, codec::Profile::Bitcoin, wire, hidden, map,),
+        InferError::Program
+    );
     infer_and_build_arena(
         wire,
         count,
@@ -1367,10 +1364,9 @@ pub fn assemble_bitcoin_program_into(
     )
 }
 
-/// Decode and type an Elements program. Redeem mode enforces a unit arrow,
-/// complete witness consumption and maximal sharing. Pass the live nodes and
-/// roots to [crate::admission::consensus_bounds_profile_into] with
-/// [codec::Profile::Elements].
+/// Decode and type an Elements program.
+/// Redeem mode enforces a unit arrow, complete witness consumption and maximal sharing.
+/// Pass the live nodes and roots to [crate::admission::consensus_bounds_profile_into] with [codec::Profile::Elements].
 pub fn assemble_elements_program_into(
     program: &[u8],
     compact: &[u8],
@@ -1387,11 +1383,10 @@ pub fn assemble_elements_program_into(
     roots: &mut [NodeRoots],
     witness_bits: &mut [u8],
 ) -> Result<Lengths, InferError> {
-    let count =
-        match codec::decode_profile(program, mode, codec::Profile::Elements, wire, hidden, map) {
-            Ok((n, _)) => n,
-            Err(e) => return Err(InferError::Program(e)),
-        };
+    let (count, _) = checked!(
+        codec::decode_profile(program, mode, codec::Profile::Elements, wire, hidden, map,),
+        InferError::Program
+    );
     infer_and_build_arena(
         wire,
         count,
@@ -1421,11 +1416,10 @@ mod tests {
     use crate::bit_machine::ExecError;
     use crate::codec::{Mode::*, *};
     use crate::jets::catalog::{CORE_JET_CMRS, CORE_JET_COSTS, CORE_JET_COUNT};
-    use crate::test_arena::{Arena, hex32, try_push};
+    use crate::test_arena::{
+        Arena, Scratch, hex32, record_count, roots, try_push, wire_node as node,
+    };
 
-    fn node(tag: u32, left: u32, right: u32) -> WireNode {
-        WireNode { tag, left, right }
-    }
     fn encode_hidden(wire: &[WireNode], hidden: [u8; 32]) -> Vec<u8> {
         let (mut out, mut st) = (vec![0; wire.len() * 40], vec![0; wire.len()]);
         let bits = encode_wire_dag(
@@ -1441,37 +1435,23 @@ mod tests {
         out.truncate(bits.div_ceil(8) as usize);
         out
     }
+
     fn encode(wire: &[WireNode]) -> Vec<u8> {
         encode_hidden(wire, [0x55; 32])
     }
 
     fn build(p: &[u8], wit: &[u8], mode: Mode) -> Result<(Arena, Vec<u8>), InferError> {
-        let n = decode_natural(&mut BitReader::new(0), p).unwrap() as usize;
-        let v = PREDEFINED as usize + 6 * n;
-        let (mut wire, mut hidden, mut stack) =
-            (vec![EMPTY_WIRE; n], vec![[0; 32]; n], vec![0; v * 2 + 2]);
-        let (mut vars, mut br, mut map) = (vec![EMPTY_VAR; v], vec![EMPTY_BRANCH; v], vec![0; n]);
-        let (mut bits, mut a) = (vec![0xff; 128], Arena::new());
-        let z = decode_and_build_arena(
-            p,
-            wit,
-            mode,
-            false,
-            &[],
-            &mut wire,
-            &mut hidden,
-            &mut vars,
-            &mut stack,
-            &mut br,
-            &mut map,
-            &mut a.tys,
-            &mut a.tmrs,
-            &mut a.nodes,
-            &mut a.roots,
-            &mut bits,
-        )?;
-        (a.ty_len, a.node_len) = (z.types, z.nodes);
-        bits.truncate(z.witness_bits.div_ceil(8) as usize);
+        let n = record_count(p);
+        let mut scratch = Scratch::new(n);
+        let (a, bits, _) = scratch.build(Profile::Core(false), p, wit, mode)?;
+        let Scratch {
+            wire,
+            mut hidden,
+            vars,
+            mut work,
+            map,
+            ..
+        } = scratch;
         for (i, t) in a.tys[..a.ty_len].iter().enumerate() {
             assert!(!a.tys[..i].contains(t));
             assert!(i == 0 || (t.left < i as u32 && t.right < i as u32));
@@ -1480,10 +1460,11 @@ mod tests {
             let n = a.nodes[id as usize];
             assert_eq!(arrow(&vars, i as u32), Ok((n.src_ty, n.tgt_ty)));
         }
-        let (mut out, mut check) = (vec![0xff; p.len()], vec![EMPTY_WIRE; n]);
-        encode_wire_dag(&wire, &hidden, p, mode, false, &mut stack, &mut out).unwrap();
+        let mut out = vec![0xff; p.len()];
+        encode_wire_dag(&wire, &hidden, p, mode, false, &mut work, &mut out).unwrap();
         assert_eq!(out, p);
-        decode_wire_dag(&out, mode, false, &mut check, &mut hidden, &mut stack).unwrap();
+        let mut check = vec![EMPTY_WIRE; n];
+        decode_wire_dag(&out, mode, false, &mut check, &mut hidden, &mut work).unwrap();
         assert_eq!(check, wire);
         Ok((a, bits))
     }
@@ -1686,8 +1667,7 @@ mod tests {
             &[0xde, 0xad, 0xbe, 0xef],
             Ok(vec![]),
         );
-        let amr = hex32("1f98ab7a78af799dc2efd3f4288a5934f288a73502b79db581eaf7342798a415");
-        assert_eq!(shared.amr, amr);
+        assert_eq!(shared.amr, hex32(roots::SHARED_WITNESS[1]));
     }
 
     #[test]

@@ -1,6 +1,8 @@
-//! Checked pruning of closed Core, Bitcoin and Elements programs. A decoded
-//! arena stores padded witnesses, while the wire stores only selected sum tags.
-//! All buffers are caller-owned. Discard partial output on any error.
+//! Prune closed Core, Bitcoin and Elements programs and replay the result.
+//!
+//! The decoded arena holds padded witnesses.
+//! The wire carries only selected sum tags.
+//! The caller owns every buffer and must discard partial output on error.
 
 #![allow(
     clippy::question_mark,
@@ -29,9 +31,9 @@ use PruneError::{PruningFailed, Workspace};
 
 const NONE: u32 = u32::MAX;
 
-// A compressed binary trie. The high bit denotes a leaf. Each inserted
-// key supplies space for its own leaf and at most one new fork. Searches
-// are bounded by 256 even for deliberately chosen hidden commitments.
+// The high bit marks a leaf in the compressed binary trie.
+// Each key provides storage for its leaf and at most one new fork.
+// Even adversarial hidden commitments require at most 256 branch decisions per search.
 const LEAF: u32 = 1 << 31;
 
 #[derive(Clone, Copy)]
@@ -236,7 +238,8 @@ fn share(
     result
 }
 
-/// Pending wire record. Child indices become output indices in DFS order.
+/// Pending wire record.
+/// Child indices become output indices in DFS order.
 #[derive(Clone, Copy)]
 pub struct Pending {
     old: u32,
@@ -307,7 +310,8 @@ fn hide(
     Ok(flags & side == 0)
 }
 
-// Recompute from emitted edges. Leaves have unchanged payloads.
+// Recompute from emitted edges.
+// Leaves have unchanged payloads.
 fn commitment(n: WireNode, original: [u8; 32], cmrs: &[[u8; 32]]) -> Result<[u8; 32], PruneError> {
     if n.tag >= codec::IDEN {
         return Ok(original);
@@ -467,12 +471,14 @@ fn walk(
     Ok(())
 }
 
-/// Traverse the retained edges of a decoded, shared DAG after execution.
-/// Use the wire-to-live map from inference. Output hidden records index
-/// `cmrs` directly. A retained witness's unused left field records its old
-/// live index for projection. Unreachable wire indices map to u32::MAX.
-/// Allow one stack and mapping row per input record, and one key, CMR and
-/// output slot per emitted record (at most twice the input count).
+/// Traverse the retained edges of a shared DAG using the wire-to-live map from inference.
+/// Hidden output records index `cmrs` directly.
+/// A retained witness stores its old live index in `left` for later projection.
+/// Unreachable records map to `u32::MAX`.
+///
+/// Allow one stack entry and one mapping row per input record.
+/// Each emitted record needs one key, one CMR and one output slot.
+/// At most twice the input count can be emitted.
 pub fn prune_wire_dag_into(
     wire: &[WireNode],
     root_idx: u32,
@@ -524,8 +530,11 @@ pub fn prune_wire_dag_into(
     while fuel > 0 {
         fuel -= 1;
         status = walk(
-            wire, hidden, map, roots, visit_mask, stack, &mut sp, old_to_new, keys, &mut root, out,
-            cmrs, &mut count,
+            wire, hidden, map, roots, visit_mask,
+            // Keep the pending edges and sharing tables across visits.
+            stack, &mut sp, old_to_new, keys, &mut root,
+            // Each emitted record and its CMR share an index.
+            out, cmrs, &mut count,
         );
         if let Err(_) = status {
             break;
@@ -542,12 +551,11 @@ pub fn prune_wire_dag_into(
     }
 }
 
-// A zero-width product can still have an incompatible shape. Check it
-// without expanding a shared type into a tree. Each old type owns two
-// free stack words for the last target checked and the pending parent.
-// When many different targets reuse one source, the optional bitmap
-// remembers every visited pair. A full traversal then expands each pair
-// at most once. Descending indices prevent a pending pair being revisited.
+// Check compatibility of zero-width products without expanding a shared DAG into a tree.
+// Two scratch words per source type hold the last checked target and the pending parent.
+// An optional bitmap records all visited pairs when one source maps to many targets.
+// With the bitmap, the traversal expands each pair at most once.
+// Descending indices prevent revisiting a pending pair.
 fn empty_shape(
     old: &[TyEntry],
     start: u32,
@@ -664,8 +672,8 @@ fn empty_shape(
     status
 }
 
-// Project directly from a compact stream, or from the decoder's padded
-// payloads (random access is needed after reordering shared witnesses).
+// Project compact input or the decoder's padded values.
+// Reordered shared witnesses need random access to the padded values.
 fn project(
     old: &[TyEntry],
     old_ty: u32,
@@ -685,8 +693,8 @@ fn project(
     if width > codec::MAX_WITNESS_CELLS {
         return Err(PruningFailed);
     }
-    // At most width tags and width-1 productive forks. Count both
-    // children of a product, including the zero-width subtrees we skip.
+    // For width `w`, allow up to `w` tags and `w - 1` productive forks.
+    // Count both product children, including skipped zero-width subtrees.
     let mut steps = (4u64.wrapping_mul(width as u64).wrapping_add(3))
         .wrapping_mul((old_ty as u64).wrapping_add(1));
     let mut sp = 0u32;
@@ -729,69 +737,72 @@ fn project(
             }
             a = stack[sp as usize];
             b = stack[next as usize];
-        } else if src.tag == TY_PROD {
-            if src.left >= a {
-                break;
-            }
-            if src.right >= a {
-                break;
-            }
-            let next = sp.wrapping_add(1);
-            if sp as usize >= stack.len() {
-                status = Err(Workspace);
-                break;
-            }
-            if next as usize >= stack.len() {
-                status = Err(Workspace);
-                break;
-            }
-            stack[sp as usize] = src.right;
-            stack[next as usize] = if erase { b } else { dst.right };
-            sp = sp.wrapping_add(2);
-            a = src.left;
-            if !erase {
-                b = dst.left;
-            }
-        } else if src.tag == TY_SUM {
-            let tag = match reader.read(data, 1) {
-                Ok(t) => t,
-                Err(_) => break,
-            };
-            let child = if tag == 0 { src.left } else { src.right };
-            if child >= a {
-                break;
-            }
-            if child as usize >= old.len() {
-                break;
-            }
-            if padded {
-                let child_width = old[child as usize].bit_width;
-                if child_width >= src.bit_width {
+            continue;
+        }
+        match_tag! { src.tag;
+            TY_PROD => {
+                if src.left >= a {
                     break;
                 }
-                let pad = src.bit_width.wrapping_sub(child_width).wrapping_sub(1);
-                reader.pos = reader.pos.wrapping_add(pad as u64);
-            }
-            a = child;
-            if !erase {
-                if let Err(_) = writer.write(out, tag, 1) {
+                if src.right >= a {
+                    break;
+                }
+                let next = sp.wrapping_add(1);
+                if sp as usize >= stack.len() {
                     status = Err(Workspace);
                     break;
                 }
-                b = if tag == 0 { dst.left } else { dst.right };
-            }
-        } else {
-            break;
+                if next as usize >= stack.len() {
+                    status = Err(Workspace);
+                    break;
+                }
+                stack[sp as usize] = src.right;
+                stack[next as usize] = if erase { b } else { dst.right };
+                sp = sp.wrapping_add(2);
+                a = src.left;
+                if !erase {
+                    b = dst.left;
+                }
+            },
+            TY_SUM => {
+                let Ok(tag) = reader.read(data, 1) else {
+                    break;
+                };
+                let child = if tag == 0 { src.left } else { src.right };
+                if child >= a {
+                    break;
+                }
+                if child as usize >= old.len() {
+                    break;
+                }
+                if padded {
+                    let child_width = old[child as usize].bit_width;
+                    if child_width >= src.bit_width {
+                        break;
+                    }
+                    let pad = src.bit_width.wrapping_sub(child_width).wrapping_sub(1);
+                    reader.pos = reader.pos.wrapping_add(pad as u64);
+                }
+                a = child;
+                if !erase {
+                    if let Err(_) = writer.write(out, tag, 1) {
+                        status = Err(Workspace);
+                        break;
+                    }
+                    b = if tag == 0 { dst.left } else { dst.right };
+                }
+            },
+            _ => break,
         }
     }
     status
 }
 
-/// Consume one compact value, including erased subtrees. Keep only the
-/// selected sum arm and project products left to right. Use two scratch
-/// words per entry of the old, finalized type arena. For highly shared
-/// zero-width products, allow an additional bit per old/new type pair
-/// to avoid `Workspace` when a source has many different projections.
+/// Consume one compact value, including erased subtrees.
+/// Visit products left to right and keep only the selected sum arm.
+///
+/// Reserve two scratch words per entry in the old finalized type arena.
+/// For shared zero-width products, an extra bit per old/new type pair avoids `Workspace` when one source has many projections.
 pub fn project_witness_value_into(
     old: &[TyEntry],
     old_ty: u32,
@@ -804,7 +815,8 @@ pub fn project_witness_value_into(
     stack: &mut [u32],
 ) -> Result<(), PruneError> {
     project(
-        old, old_ty, new, new_ty, false, reader, compact, writer, out, stack,
+        old, old_ty, new, new_ty, false, // Compact input omits padding.
+        reader, compact, writer, out, stack,
     )
 }
 
@@ -836,16 +848,15 @@ fn witnesses(
                 break;
             }
             let src = nodes[n.left as usize];
-            let target = match infer::arrow(vars, i) {
-                Ok((_, t)) => t,
-                Err(_) => {
-                    status = Err(PruningFailed);
-                    break;
-                }
+            let Ok((_, target)) = infer::arrow(vars, i) else {
+                status = Err(PruningFailed);
+                break;
             };
             let mut r = BitReader::new(src.left as u64);
             status = project(
-                old, src.tgt_ty, new, target, true, &mut r, padded, &mut w, out, work,
+                old, src.tgt_ty, new, target,
+                true, // Skip the padding in the decoded payload.
+                &mut r, padded, &mut w, out, work,
             );
             if let Err(_) = status {
                 break;
@@ -921,8 +932,11 @@ fn run(
     macro_rules! tracked {
         ($exec:ident $(, $run:ident)?) => {
             bit_machine::$exec(
-                tys, lengths.types, nodes, roots, lengths.nodes, root, padded, program,
-                cells, reads, writes, calls, fuel, mask $(, $run)?,
+                tys, lengths.types,
+                nodes, roots, lengths.nodes, root,
+                padded, program, cells,
+                reads, writes, calls,
+                fuel, mask $(, $run)?,
             )
         };
     }
@@ -947,8 +961,8 @@ pub struct Pruned {
     pub roots: NodeRoots,
 }
 
-// Rebuild under the fresh arrows. Post-projection identities may now
-// coincide. Emit one representative per IHR, with no further hiding.
+// Projection can make previously distinct identities equal.
+// Rebuild under the new arrows and emit one representative per IHR without hiding more edges.
 fn rebuild(
     wire: &mut [WireNode],
     count: u32,
@@ -972,8 +986,11 @@ fn rebuild(
     cmrs: &mut [[u8; 32]],
 ) -> Result<(u32, NodeRoots), PruneError> {
     let len = checked!(v: infer::assemble(
-        wire, count, hidden, program, compact, Mode::Redeem, network,
-        vars, work, tree, map, tys, tmrs, nodes, roots, padded,
+        wire, count, hidden,
+        program, compact, Mode::Redeem, network,
+        vars, work, tree, map,
+        tys, tmrs,
+        nodes, roots, padded,
     ), PruneError::Inference);
     let last = len.nodes.wrapping_sub(1);
     if last >= roots.len() {
@@ -983,7 +1000,10 @@ fn rebuild(
     let root = checked!(i: share(wire, count, map, nodes, roots, work, keys));
     fill(mask, VISIT_LEFT | VISIT_RIGHT);
     let n = checked!(n: prune_wire_dag_into(
-        wire, root, hidden, map, roots, mask, stack, work, keys, out, cmrs,
+        wire, root, hidden,
+        map, roots, mask,
+        stack, work, keys,
+        out, cmrs,
     ));
     Ok((n, expected))
 }
@@ -1009,8 +1029,12 @@ fn strict(
     macro_rules! build {
         ($assemble:ident $(, $arg:ident)*) => {
             infer::$assemble(
-                program, compact, Mode::Redeem, $($arg,)* wire, hidden, vars, work, tree, map,
-                tys, tmrs, nodes, roots, padded,
+                program, compact, Mode::Redeem,
+                $($arg,)*
+                wire, hidden,
+                vars, work, tree, map,
+                tys, tmrs,
+                nodes, roots, padded,
             )
         };
     }
@@ -1057,8 +1081,11 @@ fn prune_program_into(
         Err(e) => return Err(PruneError::Inference(InferError::Program(e))),
     };
     let len = checked!(v: infer::assemble(
-        wire, count, hidden, program, compact, Mode::Redeem, network,
-        vars, work, tree, map, tys, tmrs, nodes, roots, padded,
+        wire, count, hidden,
+        program, compact, Mode::Redeem, network,
+        vars, work, tree, map,
+        tys, tmrs,
+        nodes, roots, padded,
     ), PruneError::Inference);
     let last = len.nodes.wrapping_sub(1);
     if last >= roots.len() {
@@ -1069,19 +1096,29 @@ fn prune_program_into(
     // Run the shared program to record which branches were taken.
     let root = checked!(i: share(wire, len.wire, map, nodes, roots, work, keys));
     checked!(_: run(
-        env, len, index(map, root), tys, nodes, roots, padded, program,
-        cells, reads, writes, calls, fuel, mask,
+        env, len, index(map, root),
+        tys, nodes, roots,
+        padded, program, cells,
+        reads, writes, calls,
+        fuel, mask,
     ), PruneError::Execution);
 
     // Re-infer the retained DAG and project its witnesses onto the fresh types.
     let count = checked!(n: prune_wire_dag_into(
-        wire, root, hidden, map, roots, mask, stack, work, keys, retained, cmrs,
+        wire, root, hidden,
+        map, roots, mask,
+        stack, work, keys,
+        retained, cmrs,
     ));
     checked!(_: infer::infer_types_for(
-        profile, retained, count, vars, work, tree, fresh, tmrs,
+        profile, retained, count,
+        vars, work, tree,
+        fresh, tmrs,
     ), PruneError::Inference);
     let size = bytes(checked!(n: witnesses(
-        retained, count, vars, tys, nodes, padded, fresh, work, witness_out,
+        retained, count, vars,
+        tys, nodes, padded,
+        fresh, work, witness_out,
     )));
     if size > witness_out.len() {
         return Err(Workspace);
@@ -1089,25 +1126,35 @@ fn prune_program_into(
 
     // Rebuild sharing after projection, preserving the original commitment.
     let (n, expected) = checked!(v: rebuild(
-        retained, count, cmrs, program, &witness_out[..size], network,
-        vars, work, tree, map, fresh, tmrs, nodes, roots, padded,
-        keys, stack, mask, wire, hidden,
+        retained, count, cmrs,
+        program, &witness_out[..size], network,
+        vars, work, tree, map,
+        fresh, tmrs,
+        nodes, roots, padded,
+        keys, stack, mask,
+        wire, hidden,
     ));
     if difference(&expected.cmr, &original) != 256 {
         return Err(PruningFailed);
     }
     checked!(_: infer::infer_types_for(
-        profile, wire, n, vars, work, tree, tys, tmrs,
+        profile, wire, n,
+        vars, work, tree,
+        tys, tmrs,
     ), PruneError::Inference);
     let witness_bits = checked!(v: witnesses(
-        wire, n, vars, fresh, nodes, padded, tys, work, witness_out,
+        wire, n, vars,
+        fresh, nodes, padded,
+        tys, work, witness_out,
     ));
     if n as usize > wire.len() {
         return Err(Workspace);
     }
 
     let program_bits = checked!(v: codec::encode_profile(
-        &wire[..n as usize], hidden, program, Mode::Redeem, profile, work, program_out,
+        &wire[..n as usize], hidden, program,
+        Mode::Redeem, profile,
+        work, program_out,
     ) => Workspace);
     let p = bytes(program_bits);
     let w = bytes(witness_bits);
@@ -1121,8 +1168,12 @@ fn prune_program_into(
     // Replay the encoded program and check its roots and branch coverage.
     let encoded = &program_out[..p];
     let decoded = checked!(v: strict(
-        encoded, &witness_out[..w], profile, network, wire, hidden,
-        vars, work, tree, map, tys, tmrs, nodes, roots, padded,
+        encoded, &witness_out[..w],
+        profile, network,
+        wire, hidden,
+        vars, work, tree, map,
+        tys, tmrs,
+        nodes, roots, padded,
     ) => PruningFailed);
     let i = decoded.nodes.wrapping_sub(1);
     if i >= roots.len() {
@@ -1136,8 +1187,11 @@ fn prune_program_into(
         return Err(PruningFailed);
     }
     checked!(run(
-        env, decoded, i as u32, tys, nodes, roots, padded, encoded,
-        cells, reads, writes, calls, fuel, mask,
+        env, decoded, i as u32,
+        tys, nodes, roots,
+        padded, encoded, cells,
+        reads, writes, calls,
+        fuel, mask,
     ) => PruningFailed);
     checked!(check_coverage(nodes, decoded.nodes, mask) => PruningFailed);
     Ok(Pruned {
@@ -1181,37 +1235,57 @@ macro_rules! entry {
             witness_out: &mut [u8],
         ) -> Result<Pruned, PruneError> {
             prune_program_into(
-                program, compact, $env, $network, wire, hidden, vars, work, tree, map, tys, tmrs, nodes,
-                roots, padded, cells, reads, writes, calls, fuel, mask, keys, stack, retained,
-                cmrs, fresh, program_out, witness_out,
+                program, compact, $env, $network,
+                wire, hidden,
+                vars, work, tree, map,
+                tys, tmrs,
+                nodes, roots, padded,
+                cells, reads, writes, calls,
+                fuel, mask,
+                keys, stack,
+                retained, cmrs, fresh,
+                program_out, witness_out,
             )
         }
     };
 }
 
 entry! {
-/// Prune one closed program and publish only a checked encoding. Pass
-/// the same selector and commitment table as [infer::decode_and_build_arena].
-/// The two wire and digest buffers alternate roles. Allow up to twice the
-/// input record count for each, the traversal stack, keys and map. Size
-/// both type arenas and inference scratch per [infer::infer_types]. The
-/// work slice also serves [project_witness_value_into] for each witness.
-/// VM buffers and step limit must suffice independently for both runs.
-/// On success the original wire buffer, live arena and mask describe
-/// the replay. Admission with a spend's budget remains a separate check.
-prune_core_program_into, Run::Core(leading_zero), network, leading_zero: bool, network: &[[u8; 32]]
+    /// Prune a closed Core program and replay the encoded result.
+    /// Use the selector and commitment table from [`infer::decode_and_build_arena`].
+    ///
+    /// The two wire and digest buffers alternate roles.
+    /// Allow twice the input record count for each buffer, the traversal stack, keys and map.
+    /// Size both type arenas and the inference scratch space as in [`infer::infer_types`].
+    /// Each witness projection reuses `work` as described in [`project_witness_value_into`].
+    /// The VM buffers and step limit must suffice for each run independently.
+    ///
+    /// On success the original wire buffer, live arena and mask describe the replay.
+    /// Check admission against the spend's budget separately.
+    prune_core_program_into,
+    Run::Core(leading_zero),
+    network,
+    leading_zero: bool, network: &[[u8; 32]]
 }
 
 entry! {
-/// Prune a Bitcoin program with the catalog of [infer::assemble_bitcoin_program_into].
-/// Both executions use `bitcoin`. See [prune_core_program_into] for workspace requirements.
-prune_bitcoin_program_into, Run::Bitcoin(bitcoin), &jets::bitcoin::BITCOIN_JET_CMRS, bitcoin: &jets::bitcoin::BitcoinRun
+    /// Prune a Bitcoin program with the catalog of [infer::assemble_bitcoin_program_into].
+    /// Both executions use `bitcoin`.
+    /// See [prune_core_program_into] for workspace requirements.
+    prune_bitcoin_program_into,
+    Run::Bitcoin(bitcoin),
+    &jets::bitcoin::BITCOIN_JET_CMRS,
+    bitcoin: &jets::bitcoin::BitcoinRun
 }
 
 entry! {
-/// Prune an Elements program with the catalog of [infer::assemble_elements_program_into].
-/// Both executions use `elements`. See [prune_core_program_into] for workspace requirements.
-prune_elements_program_into, Run::Elements(elements), &jets::elements::ELEMENTS_JET_CMRS, elements: &jets::elements::ElementsRun
+    /// Prune an Elements program with the catalog of [infer::assemble_elements_program_into].
+    /// Both executions use `elements`.
+    /// See [prune_core_program_into] for workspace requirements.
+    prune_elements_program_into,
+    Run::Elements(elements),
+    &jets::elements::ELEMENTS_JET_CMRS,
+    elements: &jets::elements::ElementsRun
 }
 
 #[cfg(test)]
@@ -1221,21 +1295,21 @@ mod tests {
         HIDDEN_BOUNDS, VISIT_EXEC, check_consensus_admission, consensus_bounds_profile_into,
     };
     use crate::codec::*;
-    use crate::infer::{EMPTY_BRANCH, EMPTY_VAR, PREDEFINED};
     use crate::jets::catalog::{JET_IS_ZERO_8, JET_VERIFY};
     use crate::jets::tx::{BaseInputView, HeaderView, TapView};
     use crate::node::{
         OP_ASSERTL, OP_ASSERTR, OP_CASE, OP_DISCONNECT, OP_INJL, OP_JET, OP_WITNESS,
     };
-    use crate::test_arena::{ABSENT, Arena, NO_ISSUANCE, ZERO_FRAME, ZERO_STEP, assemble};
+    use crate::test_arena::{
+        ABSENT, Arena, NO_ISSUANCE, Scratch, ZERO_FRAME, ZERO_STEP, assemble, record_count,
+        wire_node as node,
+    };
     use crate::types::ty_unit_entry;
 
-    fn n(tag: u32, left: u32, right: u32) -> WireNode {
-        WireNode { tag, left, right }
-    }
     fn wire_of(rows: &[(u32, u32, u32)]) -> Vec<WireNode> {
-        rows.iter().map(|&(t, l, r)| n(t, l, r)).collect()
+        rows.iter().map(|&(t, l, r)| node(t, l, r)).collect()
     }
+
     fn encode(wire: &[WireNode], hidden: [u8; 32]) -> Vec<u8> {
         encode_for(Profile::Core(false), wire, hidden)
     }
@@ -1262,26 +1336,32 @@ mod tests {
 
     fn prune_for(env: Run, p: &[u8], w: &[u8]) -> Result<Out, PruneError> {
         let mut a = Arena::new();
-        let c = 2 * decode_natural(&mut BitReader::new(0), p).unwrap() as usize;
-        let v = 6 * c + PREDEFINED as usize;
-        let (mut program, mut witness, mut mask) =
-            (vec![0xff; 2048], vec![0xff; 128], vec![0xff; c]);
-        let (mut w0, mut h0, mut v0) = (vec![EMPTY_WIRE; c], vec![[0; 32]; c], vec![EMPTY_VAR; v]);
-        let (mut st, mut br, mut map) = (vec![0; 2 * v + 2], vec![EMPTY_BRANCH; v], vec![0; c]);
-        let (mut rf, mut wf, mut cs) = ([ZERO_FRAME; 64], [ZERO_FRAME; 64], [ZERO_STEP; 128]);
-        let (mut k, mut pend, mut w1) = (
-            vec![EMPTY_KEY; c],
-            vec![EMPTY_PENDING; c],
-            vec![EMPTY_WIRE; c],
-        );
-        let (mut h1, mut pt) = (vec![[0; 32]; c], vec![ty_unit_entry(); v + 1]);
+        let capacity = 2 * record_count(p);
+        let mut scratch = Scratch::new(capacity);
+        let mut fresh = vec![ty_unit_entry(); scratch.vars.len() + 1];
+        let mut retained = vec![EMPTY_WIRE; capacity];
+        let mut cmrs = vec![[0; 32]; capacity];
+        let mut keys = vec![EMPTY_KEY; capacity];
+        let mut pending = vec![EMPTY_PENDING; capacity];
+        let mut mask = vec![0xff; capacity];
+        let mut program = vec![0xff; 2048];
+        let mut witness = vec![0xff; 128];
+
         macro_rules! apply {
             ($prune:ident, $($arg:expr),+) => {
                 $prune(
-                    p, w, $($arg,)+ &mut w0, &mut h0, &mut v0, &mut st, &mut br, &mut map,
-                    &mut a.tys, &mut a.tmrs, &mut a.nodes, &mut a.roots, &mut [0xff; 128],
-                    &mut [0xff; 1024], &mut rf, &mut wf, &mut cs, 1000, &mut mask, &mut k,
-                    &mut pend, &mut w1, &mut h1, &mut pt, &mut program, &mut witness,
+                    p, w, $($arg,)+
+                    &mut scratch.wire, &mut scratch.hidden,
+                    &mut scratch.vars, &mut scratch.work,
+                    &mut scratch.tree, &mut scratch.map,
+                    &mut a.tys, &mut a.tmrs,
+                    &mut a.nodes, &mut a.roots, &mut [0xff; 128],
+                    &mut [0xff; 1024],
+                    &mut [ZERO_FRAME; 64], &mut [ZERO_FRAME; 64],
+                    &mut [ZERO_STEP; 128], 1000, &mut mask,
+                    &mut keys, &mut pending,
+                    &mut retained, &mut cmrs, &mut fresh,
+                    &mut program, &mut witness,
                 )
             };
         }
@@ -1307,8 +1387,9 @@ mod tests {
         .unwrap();
         check_consensus_admission(b, 0, 4_000_050).unwrap();
         check_coverage(&a.nodes, len, &mask).unwrap();
-        for i in 0..len {
-            assert!(a.roots[..i].iter().all(|r| r.ihr != a.roots[i].ihr));
+        let mut identities = std::collections::BTreeSet::new();
+        for root in &a.roots[..len] {
+            assert!(identities.insert(root.ihr), "duplicate live identity");
         }
         Ok(Out {
             program,
@@ -1343,8 +1424,8 @@ mod tests {
     }
 
     fn check_network(env: Run, changed: Run, is_final: u32) {
-        // The left arm checks the transaction. Only the right arm needs
-        // the second witness bit, which disappears when that arm is hidden.
+        // The left branch checks the transaction.
+        // Only the right branch needs the second witness bit, so hiding it removes that bit.
         let wire = wire_of(&[
             (WITNESS, 0, 0),
             (UNIT, 0, 0),
@@ -1371,8 +1452,8 @@ mod tests {
         assert!(out.nodes.iter().any(|n| n.op == OP_ASSERTL));
         assert!(out.nodes.iter().all(|n| n.op != OP_CASE));
 
-        // Use the public strict assembler on the emitted bytes and replay
-        // in a fresh arena. Redeem mode also checks hidden identities.
+        // Replay the result in a fresh arena through the public strict assembler.
+        // Redeem mode also checks hidden identities.
         let (a, bits, sz) = assemble(profile, &out.program, &out.witness, Mode::Redeem).unwrap();
         assert_eq!(sz, out.result.decoded);
         assert_eq!(a.roots[sz.nodes - 1], out.result.roots);
@@ -1457,8 +1538,7 @@ mod tests {
     }
 
     #[test]
-    fn prune_witness_erasure_and_sum_padding() {
-        // Unused constraint erases witness
+    fn pruning_an_unused_constraint_erases_its_witness() {
         let w1 = wire_of(&[
             (WITNESS, 0, 0),
             (WITNESS, 0, 0),
@@ -1488,8 +1568,10 @@ mod tests {
             prune(&p, &[0x80]),
             Err(PruneError::Execution(ExecError::JetFailed))
         ));
+    }
 
-        // Projection skips old sum padding before next product field
+    #[test]
+    fn projection_skips_sum_padding_between_product_fields() {
         let w2 = wire_of(&[
             (WITNESS, 0, 0),
             (JET, JET_VERIFY, 0),
@@ -1517,7 +1599,7 @@ mod tests {
     }
 
     #[test]
-    fn prune_case_sharing_and_duplicate_merging() {
+    fn shared_and_duplicate_cases_collect_both_visits() {
         for dup in [false, true] {
             let mut w = wire_of(&[
                 (UNIT, 0, 0),
@@ -1530,13 +1612,13 @@ mod tests {
                 (PAIR, 6, 0),
             ]);
             let c = if dup {
-                w.push(n(CASE, 3, 3));
+                w.push(node(CASE, 3, 3));
                 8
             } else {
                 4
             };
             let i = w.len() as u32;
-            w.extend([n(COMP, 7, c), n(PAIR, 5, i), n(COMP, i + 1, 3)]);
+            w.extend([node(COMP, 7, c), node(PAIR, 5, i), node(COMP, i + 1, 3)]);
             let out = prune(&encode(&w, [0; 32]), &[]).unwrap();
             let flags: Vec<_> = out
                 .nodes
@@ -1547,8 +1629,10 @@ mod tests {
             assert_eq!(flags, [VISIT_EXEC | VISIT_LEFT | VISIT_RIGHT]);
             assert_eq!(prune(&out.program, &[]).unwrap().program, out.program);
         }
+    }
 
-        // Equal parent identities with differently typed children
+    #[test]
+    fn equal_parent_identities_merge_across_distinct_child_types() {
         let parents = wire_of(&[
             (UNIT, 0, 0),
             (INJL, 0, 0),
@@ -1571,12 +1655,19 @@ mod tests {
         let out = prune(&encode(&parents, [0; 32]), &[]).unwrap();
         assert_eq!(out.nodes.iter().filter(|x| x.op == OP_INJL).count(), 1);
         assert_eq!(prune(&out.program, &[]).unwrap().program, out.program);
+    }
 
-        // Merges duplicates before strict replay
+    #[test]
+    fn duplicate_nodes_merge_before_strict_replay() {
         assert_eq!(prune(&[0xa8, 0x40, 0x20], &[]).unwrap().program, [0x88, 0]);
-        let (w, h, cs, cmr) = (n(WITNESS, 0, 0), n(HIDDEN, 0, 0), n(CASE, 1, 2), [0x55; 32]);
-        let inp = [w, EMPTY_WIRE, h, cs, h, n(CASE, 3, 4), n(COMP, 0, 5)];
-        let sh = [w, EMPTY_WIRE, h, cs, n(CASE, 3, 2), n(COMP, 0, 4)];
+        let (w, h, cs, cmr) = (
+            node(WITNESS, 0, 0),
+            node(HIDDEN, 0, 0),
+            node(CASE, 1, 2),
+            [0x55; 32],
+        );
+        let inp = [w, EMPTY_WIRE, h, cs, h, node(CASE, 3, 4), node(COMP, 0, 5)];
+        let sh = [w, EMPTY_WIRE, h, cs, node(CASE, 3, 2), node(COMP, 0, 4)];
         let out = prune(&encode(&inp, cmr), &[0]).unwrap();
         assert_eq!((out.program, out.witness), (encode(&sh, cmr), vec![0]));
     }
@@ -1601,18 +1692,23 @@ mod tests {
             assert_eq!(out.program, p);
             assert!(out.mask.iter().all(|f| *f == VISIT_EXEC));
         }
+    }
 
-        // Case and assertion use one representative
+    #[test]
+    fn case_and_assertion_share_one_representative() {
         for first in [true, false] {
-            let mut w = vec![EMPTY_WIRE, n(INJL, 0, 0), n(PAIR, 1, 0), EMPTY_WIRE];
+            let mut w = vec![EMPTY_WIRE, node(INJL, 0, 0), node(PAIR, 1, 0), EMPTY_WIRE];
             for asst in [first, !first] {
                 if asst {
-                    w.push(n(HIDDEN, 0, 0));
+                    w.push(node(HIDDEN, 0, 0));
                 }
                 let i = w.len() as u32;
-                w.extend([n(CASE, 3, if asst { i - 1 } else { 3 }), n(COMP, 2, i)]);
+                w.extend([
+                    node(CASE, 3, if asst { i - 1 } else { 3 }),
+                    node(COMP, 2, i),
+                ]);
             }
-            w.extend([n(PAIR, if first { 6 } else { 5 }, 8), n(COMP, 9, 3)]);
+            w.extend([node(PAIR, if first { 6 } else { 5 }, 8), node(COMP, 9, 3)]);
             let out = prune(&encode(&w, merkle::cmr_unit()), &[]).unwrap();
             assert_eq!(out.nodes.iter().filter(|x| x.op == OP_ASSERTL).count(), 1);
             assert!(out.nodes.iter().all(|x| x.op != OP_CASE));
@@ -1644,7 +1740,7 @@ mod tests {
         let (src, arg) = (a.prod(bit, a.one), a.prod(a.one, a.one));
         let u = a.unit(arg);
         let root = a.case(u, u, src);
-        let wire = [EMPTY_WIRE, n(CASE, 0, 0)];
+        let wire = [EMPTY_WIRE, node(CASE, 0, 0)];
         let check = |flags, roots: &[NodeRoots]| {
             let (mut pend, mut map, mut k) = ([EMPTY_PENDING; 2], [0; 2], [EMPTY_KEY; 3]);
             let (mut ow, mut oh) = ([EMPTY_WIRE; 3], [[0; 32]; 3]);
@@ -1709,7 +1805,10 @@ mod tests {
             (p0(t, t), p0(deeper, arg), p0(arg, deeper)),
             (Ok(()), Ok(()), Err(PruningFailed))
         );
+    }
 
+    #[test]
+    fn zero_width_projection_memoizes_each_source_target_pair() {
         let (mut oa, mut na) = (Arena::new(), Arena::new());
         let p = oa.prod(oa.one, oa.one);
         let mut full = oa.prod(p, p);

@@ -6,6 +6,10 @@ use crate::bit_machine::{
     CallStep, ExecError, Frame, exec_into, exec_into_bitcoin, exec_into_bitcoin_tracked,
     exec_into_elements, exec_into_elements_tracked,
 };
+use crate::codec::{
+    BitReader, BitWriter, CodecError, EMPTY_WIRE, Mode, Profile, WireNode, decode_natural,
+};
+use crate::infer::{self, Branch, EMPTY_BRANCH, EMPTY_VAR, InferError, Lengths, PREDEFINED, Var};
 use crate::jets::bitcoin::{
     BITCOIN_JET_CMRS, BITCOIN_JET_COSTS, BitcoinRun, bitcoin_jet_in_bits, bitcoin_jet_out_bits,
     exec_bitcoin_jet,
@@ -35,7 +39,48 @@ pub(crate) const WORD_TMRS: [&str; 9] = [
     "e4c4728d876749bebe4d6297dfadd42ce26844500d96c5e9146157508eb9098f",
 ];
 
-/// The pruned-branch CMR of every test assertion.
+/// Reference values shared by direct Merkle computations and typed arena tests.
+/// Each program vector lists its CMR, AMR and IHR in that order.
+pub(crate) mod roots {
+    pub(crate) const VERIFY_CMR: &str =
+        "cdca2a05e52cefa59dc7a5b0dae22098fb896e3913bfdd446b594e1f9250783e";
+    pub(crate) const EQ32_CMR: &str =
+        "f5d6edc8b6164e125bbbef08c9e08a1e6fd492f5bdca6fdc8b5f5a6f05c5ab96";
+    pub(crate) const HIDDEN_CMR: &str =
+        "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef";
+
+    pub(crate) const SHARED_GRANDCHILD: [&str; 3] = [
+        "8a54101335ca2cf7e933d74cdb15f99becc4e540799ba5e2d19c00c9d7219e71",
+        "74e868bd640c250bc45522085158a9723fc7e277bb16a8d582c4012ebbb1f6f1",
+        "39b8f72bd1539de87d26673890603d6548cfc8b68571d996bdf9b1d8b557bd35",
+    ];
+
+    pub(crate) const ASSERT_LEFT: [&str; 3] = [
+        "abdd773fc7a503908739b4a63198416fdd470948830cb5a6516b98fe0a3bfa85",
+        "1362ee53ae75218ed51dc4bd46cdbfa585f934ac6c6c3ff787e27dce91ccd80b",
+        "251c6778129e0f12da3f2388ab30184e815e9d9456b5931e54802a6715d9ca42",
+    ];
+
+    pub(crate) const ASSERT_RIGHT: [&str; 3] = [
+        "f6c678dfb180b94567a9d524e05fbc893f6905e0e3db931ff01dc2701e783d4c",
+        "212d4fa3dbe2b33db1e11bb6f4cc973be5de0896a3775387a06056483b8feb0f",
+        "7a583edcc733b6bba66998110be403ac61fab2d93fc09ba3c84ab2509b538043",
+    ];
+
+    pub(crate) const DISCONNECT: [&str; 3] = [
+        "afe8f5f8bd3f64bfa51d2f29ffa22523604d9654c0d9862dbf2dc67ba097cbb2",
+        "15239708cb7b448cedc6a0b6401dce86ed74084056dd95831928860dd0c3ca67",
+        "9cdacb48b16e108ccbd6bcbce459a64056df285c2dc6e02dca6d13c4b1530fb0",
+    ];
+
+    pub(crate) const SHARED_WITNESS: [&str; 3] = [
+        "ee2d966aeccfba7f1f1e54bc130237a6ae575db9c1132193d513aeb14b18151a",
+        "1f98ab7a78af799dc2efd3f4288a5934f288a73502b79db581eaf7342798a415",
+        "ce44dd4dfa9589ee67ad70fd1122421baf0b37b2b18d244702c93a9cf032dd17",
+    ];
+}
+
+/// Default commitment for hidden assertion branches in arena tests.
 pub(crate) const PRUNED: [u8; 32] = [0xaa; 32];
 pub(crate) const ZERO_NODE: Node = Node {
     op: 0,
@@ -99,16 +144,24 @@ pub(crate) struct Sizes {
 }
 
 macro_rules! try_push {
-    ($a:expr, $f:ident $(, $arg:expr)* $(,)?) => {
-        $f(&$a.tys, &$a.tmrs, $a.ty_len, &mut $a.nodes, &mut $a.roots, &mut $a.node_len $(, $arg)*)
+    ($arena:expr, $push:ident $(, $arg:expr)* $(,)?) => {
+        $push(
+            &$arena.tys, &$arena.tmrs, $arena.ty_len,
+            &mut $arena.nodes, &mut $arena.roots, &mut $arena.node_len,
+            $($arg,)*
+        )
     };
 }
 pub(crate) use try_push;
-macro_rules! push { ($($t:tt)*) => { try_push!($($t)*).unwrap() }; }
+
 macro_rules! push_fns {
-    ($($name:ident($($a:ident: $t:ty),*) => $f:ident($($e:expr),*);)*) => {$(
-        pub(crate) fn $name(&mut self $(, $a: $t)*) -> u32 { push!(self, $f $(, $e)*) }
-    )*};
+    ($($name:ident($($arg:ident: $ty:ty),*) => $push:ident($($value:expr),*);)*) => {
+        $(
+            pub(crate) fn $name(&mut self $(, $arg: $ty)*) -> u32 {
+                try_push!(self, $push $(, $value)*).unwrap()
+            }
+        )*
+    };
 }
 
 pub(crate) struct JetTys {
@@ -122,14 +175,16 @@ pub(crate) struct JetTys {
 
 pub(crate) fn jet_tys(a: &mut Arena) -> JetTys {
     use crate::jets::catalog::{DESCS, SHAPES, TyShape};
-    let buf = |a: &mut Arena, ws: &[u32]| {
-        let mut tail = a.sum(a.one, ws[3]);
-        for &w in &ws[4..] {
-            let chunk = a.sum(a.one, w);
+
+    fn buffer(a: &mut Arena, words: &[u32]) -> u32 {
+        let mut tail = a.sum(a.one, words[3]);
+        for &word in &words[4..] {
+            let chunk = a.sum(a.one, word);
             tail = a.prod(chunk, tail);
         }
         tail
-    };
+    }
+
     let mut words = [0; 13];
     words[0] = a.sum(a.one, a.one);
     for i in 1..words.len() {
@@ -140,9 +195,9 @@ pub(crate) fn jet_tys(a: &mut Arena) -> JetTys {
         types[i] = match shape {
             TyShape::Unit => a.one,
             TyShape::Word(n) => words[n as usize],
-            TyShape::Buffer511 => buf(a, &words[..=11]),
+            TyShape::Buffer511 => buffer(a, &words[..=11]),
             TyShape::Ctx8 => {
-                let b = buf(a, &words[..=8]);
+                let b = buffer(a, &words[..=8]);
                 let rest = a.prod(types[6], types[8]);
                 a.prod(b, rest)
             }
@@ -178,9 +233,11 @@ impl Arena {
     pub(crate) fn sum(&mut self, l: u32, r: u32) -> u32 {
         ty_push_sum(&mut self.tys, &mut self.tmrs, &mut self.ty_len, l, r).unwrap()
     }
+
     pub(crate) fn prod(&mut self, l: u32, r: u32) -> u32 {
         ty_push_prod(&mut self.tys, &mut self.tmrs, &mut self.ty_len, l, r).unwrap()
     }
+
     pub(crate) fn word(&mut self, n: u32) -> u32 {
         ty_push_word(&mut self.tys, &mut self.tmrs, &mut self.ty_len, n).unwrap()
     }
@@ -197,34 +254,44 @@ impl Arena {
         assertr(t: u32, prod: u32) => node_push_assertr(&PRUNED, t, prod);
         pair(s: u32, t: u32, prod: u32) => node_push_pair(s, t, prod);
         disconnect(s: u32, t: u32, prod: u32) => node_push_disconnect(s, t, prod);
-        witness(src: u32, tgt: u32, off: u32, len: u32) => node_push_witness(src, tgt, off, len, &[0; 32]);
+        witness(src: u32, tgt: u32, off: u32, len: u32) =>
+            node_push_witness(src, tgt, off, len, &[0; 32]);
         fail(src: u32, tgt: u32) => node_push_fail(src, tgt, &[1; 32], &[2; 32]);
         jet(src: u32, tgt: u32, id: u32) => node_push_jet(src, tgt, id, &[4; 32]);
-        unchecked_core_jet(src: u32, tgt: u32, id: u32) => node_push_jet(src, tgt, id, &CORE_JET_CMRS[id as usize]);
+        unchecked_core_jet(src: u32, tgt: u32, id: u32) =>
+            node_push_jet(src, tgt, id, &CORE_JET_CMRS[id as usize]);
     }
+
     pub(crate) fn unit(&mut self, a: u32) -> u32 {
         let one = self.one;
-        push!(self, node_push_unit, a, one)
+        try_push!(self, node_push_unit, a, one).unwrap()
     }
+
     pub(crate) fn const_word(&mut self, word_ty: u32, n: u32, off: u32) -> u32 {
         let one = self.one;
-        push!(self, node_push_word, one, word_ty, n, off, &[3; 32])
+        try_push!(self, node_push_word, one, word_ty, n, off, &[3; 32]).unwrap()
     }
+
     pub(crate) fn core_jet(&mut self, src: u32, tgt: u32, id: u32) -> u32 {
         self.try_core_jet(src, tgt, id).unwrap()
     }
+
     pub(crate) fn try_core_jet(&mut self, src: u32, tgt: u32, id: u32) -> Result<u32, NodeError> {
         try_push!(self, node_push_core_jet, src, tgt, id)
     }
+
     pub(crate) fn node(&self, i: u32) -> Node {
         self.nodes[i as usize]
     }
+
     pub(crate) fn cmr(&self, i: u32) -> [u8; 32] {
         self.roots[i as usize].cmr
     }
+
     pub(crate) fn tmr(&self, i: u32) -> [u8; 32] {
         self.tmrs[i as usize]
     }
+
     pub(crate) fn roots(&self, i: u32) -> NodeRoots {
         self.roots[i as usize]
     }
@@ -277,10 +344,11 @@ impl Arena {
         words: &[u8],
         z: Sizes,
     ) -> Result<Vec<u8>, ExecError> {
-        for (i, &b) in input.iter().enumerate() {
-            let (byte, mask) = (i / 8, 0x80 >> (i % 8));
-            if byte < cells.len() {
-                cells[byte] = (cells[byte] & !mask) | if b != 0 { mask } else { 0 };
+        // A deliberately short cell buffer must reach the VM's own bounds check.
+        for (byte, chunk) in cells.iter_mut().zip(input.chunks(8)) {
+            for (offset, &bit) in chunk.iter().enumerate() {
+                let mask = 0x80 >> offset;
+                *byte = (*byte & !mask) | (u8::from(bit != 0) << (7 - offset));
             }
         }
         let mut read = vec![ZERO_FRAME; z.read_frames];
@@ -321,35 +389,46 @@ pub(crate) fn cells_of(cells: &[u8], start: u32, end: u32) -> Vec<u8> {
         .map(|p| (cells[(p / 8) as usize] >> (7 - p % 8)) & 1)
         .collect()
 }
+
 pub(crate) fn bits(bytes: &[u8]) -> Vec<u8> {
     cells_of(bytes, 0, 8 * bytes.len() as u32)
 }
+
 pub(crate) fn bits_of(v: u64, n: u32) -> Vec<u8> {
     (0..n).rev().map(|i| ((v >> i) & 1) as u8).collect()
 }
+
 pub(crate) fn hex_vec(s: &str) -> Vec<u8> {
-    (0..s.len() / 2)
-        .map(|i| u8::from_str_radix(&s[2 * i..2 * i + 2], 16).unwrap())
+    assert_eq!(s.len() % 2, 0, "incomplete hex byte");
+    (0..s.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
         .collect()
 }
+
 pub(crate) fn hex32(s: &str) -> [u8; 32] {
     hex_vec(s).try_into().unwrap()
 }
+
 pub(crate) fn join(parts: &[&[u8]]) -> Vec<u8> {
     parts.concat()
 }
+
 pub(crate) fn words_bits(vs: &[u32]) -> Vec<u8> {
     vs.iter().flat_map(|&v| bits_of(v.into(), 32)).collect()
 }
+
 pub(crate) fn carry_word(carry: u8, word: u32) -> Vec<u8> {
     join(&[&[carry], &bits_of(word.into(), 32)])
 }
+
 pub(crate) fn abc_block() -> [u8; 64] {
     let mut abc = [0u8; 64];
     abc[..4].copy_from_slice(b"abc\x80");
     abc[63] = 24;
     abc
 }
+
 pub(crate) fn abc_digest() -> [u8; 32] {
     hex32("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
 }
@@ -357,10 +436,9 @@ pub(crate) fn abc_digest() -> [u8; 32] {
 pub(crate) fn check_jet_codes(
     count: u32,
     missing_want: usize,
-    enc: fn(&mut crate::codec::BitWriter, &mut [u8], u32) -> Result<(), crate::codec::CodecError>,
-    dec: fn(&mut crate::codec::BitReader, &[u8]) -> Result<u32, crate::codec::CodecError>,
+    enc: fn(&mut BitWriter, &mut [u8], u32) -> Result<(), CodecError>,
+    dec: fn(&mut BitReader, &[u8]) -> Result<u32, CodecError>,
 ) {
-    use crate::codec::{BitReader, BitWriter, CodecError};
     use std::collections::BTreeSet;
     let (mut codes, mut prefixes) = (BTreeSet::new(), BTreeSet::new());
     for id in 0..count {
@@ -378,63 +456,122 @@ pub(crate) fn check_jet_codes(
         }
     }
     assert!(codes.is_disjoint(&prefixes));
+
+    let check_error = |bits: &[u8], error| {
+        let mut buf = [0; 4];
+        let start = 32 - bits.len() as u64;
+        let mut writer = BitWriter::new(start);
+        for &bit in bits {
+            writer.write(&mut buf, bit.into(), 1).unwrap();
+        }
+        let mut reader = BitReader::new(start);
+        assert_eq!(dec(&mut reader, &buf), Err(error), "prefix {bits:?}");
+        assert_eq!(reader.pos, 32);
+    };
     let mut missing = 0;
-    for p in &prefixes {
-        for bit in [None, Some(0), Some(1)] {
-            let mut v = p.clone();
-            if let Some(b) = bit {
-                v.push(b);
-                if prefixes.contains(&v) || codes.contains(&v) {
-                    continue;
-                }
+    for prefix in &prefixes {
+        check_error(prefix, CodecError::Eof);
+        for bit in [0, 1] {
+            let mut next = prefix.clone();
+            next.push(bit);
+            if !prefixes.contains(&next) && !codes.contains(&next) {
+                check_error(&next, CodecError::Jet);
                 missing += 1;
             }
-            let (mut buf, start) = ([0; 4], 32 - v.len() as u64);
-            let (mut w, mut r) = (BitWriter::new(start), BitReader::new(start));
-            for b in v {
-                w.write(&mut buf, b as u32, 1).unwrap();
-            }
-            let e = if bit.is_some() {
-                CodecError::Jet
-            } else {
-                CodecError::Eof
-            };
-            assert_eq!((dec(&mut r, &buf), r.pos), (Err(e), 32));
         }
     }
     assert_eq!(missing, missing_want);
 }
 
-pub(crate) fn assemble(
-    profile: crate::codec::Profile,
-    p: &[u8],
-    wit: &[u8],
-    mode: crate::codec::Mode,
-) -> Result<(Arena, Vec<u8>, crate::infer::Lengths), crate::infer::InferError> {
-    use crate::codec::{BitReader, EMPTY_WIRE, Profile, decode_natural};
-    use crate::infer::*;
-    let n = decode_natural(&mut BitReader::new(0), p).unwrap() as usize;
-    let v = PREDEFINED as usize + 6 * n;
-    let (mut a, mut bits) = (Arena::new(), vec![0xff; 128]);
-    let (mut wire, mut hidden, mut vars) =
-        (vec![EMPTY_WIRE; n], vec![[0; 32]; n], vec![EMPTY_VAR; v]);
-    let (mut stack, mut br, mut map) = (vec![0; 2 * v + 2], vec![EMPTY_BRANCH; v], vec![0; n]);
-    macro_rules! build {
-        ($f:ident $(, $x:expr)*) => {
-            $f(
-                p, wit, mode $(, $x)*, &mut wire, &mut hidden, &mut vars, &mut stack, &mut br,
-                &mut map, &mut a.tys, &mut a.tmrs, &mut a.nodes, &mut a.roots, &mut bits,
-            )
-        };
+pub(crate) const fn raw(op: u32, left: u32, right: u32, src_ty: u32, tgt_ty: u32) -> Node {
+    Node {
+        op,
+        left,
+        right,
+        src_ty,
+        tgt_ty,
+        ..ZERO_NODE
     }
-    let sz = match profile {
-        Profile::Core(net) => build!(decode_and_build_arena, net, &[]),
-        Profile::Bitcoin => build!(assemble_bitcoin_program_into),
-        Profile::Elements => build!(assemble_elements_program_into),
-    }?;
-    (a.ty_len, a.node_len) = (sz.types, sz.nodes);
-    bits.truncate(sz.witness_bits.div_ceil(8) as usize);
-    Ok((a, bits, sz))
+}
+
+pub(crate) const fn ty(tag: u32, left: u32, right: u32, bit_width: u32) -> TyEntry {
+    TyEntry {
+        tag,
+        left,
+        right,
+        bit_width,
+    }
+}
+
+pub(crate) fn wire_node(tag: u32, left: u32, right: u32) -> WireNode {
+    WireNode { tag, left, right }
+}
+
+/// Scratch space shared by assembly, round-trip and pruning tests.
+pub(crate) struct Scratch {
+    pub(crate) wire: Vec<WireNode>,
+    pub(crate) hidden: Vec<[u8; 32]>,
+    pub(crate) vars: Vec<Var>,
+    pub(crate) work: Vec<u32>,
+    pub(crate) tree: Vec<Branch>,
+    pub(crate) map: Vec<u32>,
+}
+
+impl Scratch {
+    pub(crate) fn new(records: usize) -> Self {
+        let variables = PREDEFINED as usize + 6 * records;
+        Self {
+            wire: vec![EMPTY_WIRE; records],
+            hidden: vec![[0; 32]; records],
+            vars: vec![EMPTY_VAR; variables],
+            work: vec![0; 2 * variables + 2],
+            tree: vec![EMPTY_BRANCH; variables],
+            map: vec![0; records],
+        }
+    }
+
+    pub(crate) fn build(
+        &mut self,
+        profile: Profile,
+        program: &[u8],
+        compact: &[u8],
+        mode: Mode,
+    ) -> Result<(Arena, Vec<u8>, Lengths), InferError> {
+        let mut a = Arena::new();
+        let mut bits = vec![0xff; 128];
+        macro_rules! build {
+            ($assemble:ident $(, $arg:expr)*) => {
+                infer::$assemble(
+                    program, compact, mode $(, $arg)*,
+                    &mut self.wire, &mut self.hidden,
+                    &mut self.vars, &mut self.work, &mut self.tree, &mut self.map,
+                    &mut a.tys, &mut a.tmrs,
+                    &mut a.nodes, &mut a.roots, &mut bits,
+                )
+            };
+        }
+        let lengths = match profile {
+            Profile::Core(zero) => build!(decode_and_build_arena, zero, &[]),
+            Profile::Bitcoin => build!(assemble_bitcoin_program_into),
+            Profile::Elements => build!(assemble_elements_program_into),
+        }?;
+        (a.ty_len, a.node_len) = (lengths.types, lengths.nodes);
+        bits.truncate(lengths.witness_bits.div_ceil(8) as usize);
+        Ok((a, bits, lengths))
+    }
+}
+
+pub(crate) fn record_count(program: &[u8]) -> usize {
+    decode_natural(&mut BitReader::new(0), program).unwrap() as usize
+}
+
+pub(crate) fn assemble(
+    profile: Profile,
+    program: &[u8],
+    compact: &[u8],
+    mode: Mode,
+) -> Result<(Arena, Vec<u8>, Lengths), InferError> {
+    Scratch::new(record_count(program)).build(profile, program, compact, mode)
 }
 
 #[derive(Clone, Copy)]
@@ -444,10 +581,10 @@ pub(crate) enum NetEnv<'a> {
 }
 
 impl NetEnv<'_> {
-    fn profile(self) -> crate::codec::Profile {
+    fn profile(self) -> Profile {
         match self {
-            NetEnv::Bitcoin(_) => crate::codec::Profile::Bitcoin,
-            NetEnv::Elements(_) => crate::codec::Profile::Elements,
+            NetEnv::Bitcoin(_) => Profile::Bitcoin,
+            NetEnv::Elements(_) => Profile::Elements,
         }
     }
 
@@ -464,9 +601,11 @@ impl NetEnv<'_> {
             ($exec:ident, $env:expr, $frames:literal, $stack:literal, $steps:literal
                 $(, $mask:expr)?) => {
                 $exec(
-                    &a.tys, a.ty_len, &a.nodes, &a.roots, a.node_len, root,
-                    witness, program, cells, &mut [ZERO_FRAME; $frames],
-                    &mut [ZERO_FRAME; $frames], &mut [ZERO_STEP; $stack],
+                    &a.tys, a.ty_len,
+                    &a.nodes, &a.roots, a.node_len, root,
+                    witness, program, cells,
+                    &mut [ZERO_FRAME; $frames], &mut [ZERO_FRAME; $frames],
+                    &mut [ZERO_STEP; $stack],
                     $steps, $($mask,)? $env,
                 )
             };
@@ -485,7 +624,7 @@ impl NetEnv<'_> {
 }
 
 pub(crate) fn check_jet_vm(env: NetEnv<'_>, id: u32) -> (Arena, u32, u32) {
-    use crate::codec::{JET, Mode, WireNode, encode_profile};
+    use crate::codec::{JET, encode_profile};
     let (i, profile) = (id as usize, env.profile());
     let (cmr, in_bits, out_bits) = match env {
         NetEnv::Bitcoin(_) => (
@@ -500,11 +639,7 @@ pub(crate) fn check_jet_vm(env: NetEnv<'_>, id: u32) -> (Arena, u32, u32) {
         ),
     };
     let mut p = [0; 4];
-    let wn = [WireNode {
-        tag: JET,
-        left: id,
-        right: 0,
-    }];
+    let wn = [wire_node(JET, id, 0)];
     let sz = encode_profile(&wn, &[], &[], Mode::Expression, profile, &mut [0], &mut p).unwrap();
     let encoded = &p[..sz.div_ceil(8) as usize];
     let (a, _, _) = assemble(profile, encoded, &[], Mode::Expression).unwrap();
@@ -523,13 +658,9 @@ pub(crate) fn check_jet_vm(env: NetEnv<'_>, id: u32) -> (Arena, u32, u32) {
         NetEnv::Elements(run) => exec_elements_jet(id, &mut direct_cells, 0, src, run),
     };
     let vm = env.execute(&a, &p, &[], &mut vm_cells, None);
-    assert_eq!(vm.is_ok(), direct.is_ok(), "jet {id}");
+    let expected = direct.map(|_| src + tgt).map_err(|_| ExecError::JetFailed);
+    assert_eq!(vm.map(|frame| frame.cursor), expected, "jet {id}");
     assert_eq!(vm_cells, direct_cells, "jet {id}");
-    if direct.is_ok() {
-        assert_eq!(vm.unwrap().cursor, src + tgt);
-    } else {
-        assert_eq!(vm, Err(ExecError::JetFailed));
-    }
     (a, src, tgt)
 }
 
@@ -540,7 +671,7 @@ pub(crate) fn redeem_tracked(
     count: usize,
     cost: u32,
 ) -> NodeRoots {
-    let (a, bits, _) = assemble(env.profile(), p, wit, crate::codec::Mode::Redeem).unwrap();
+    let (a, bits, _) = assemble(env.profile(), p, wit, Mode::Redeem).unwrap();
     assert_eq!(a.node_len, count);
     let costs: &[u32] = match env {
         NetEnv::Bitcoin(_) => &BITCOIN_JET_COSTS,

@@ -1,7 +1,8 @@
-//! Canonical Simplicity wire records. Cursors are bit offsets into caller
-//! slices. A record retains both case edges, even when one is hidden.
-//! Word and fail spans borrow the program bytes, so pass the same bytes to
-//! the encoder, arena builder and Bit Machine.
+//! Canonical Simplicity wire records with bit offsets into caller-owned slices.
+//!
+//! Each case retains both edges, including any hidden branch.
+//! Word and fail records refer to spans in the original program.
+//! Pass the same bytes to the encoder, arena builder and Bit Machine.
 
 #![allow(
     clippy::question_mark,
@@ -38,8 +39,8 @@ pub enum CodecError {
     Offset,
 }
 
-/// Sticky errors preserve the first failure across a compound record.
-/// After a failure discard the cursor and any unpublished output.
+/// Keep the first error across all reads in a record.
+/// Discard the cursor and any unpublished output after a failure.
 #[derive(Clone, Copy)]
 #[cfg_attr(not(hax), derive(Debug, PartialEq, Eq))]
 pub struct BitReader {
@@ -268,9 +269,10 @@ pub fn encode_natural(w: &mut BitWriter, data: &mut [u8], n: u32) -> Result<(), 
     }
 }
 
-// Generated from Core::encode at 2ed747435aae3702167828fd6d4f109751b44cf2.
-// Sorted natural switch paths (5,6,6,6 bits, zero-terminated) and 9-bit
-// catalog ID. BY_ID is the inverse permutation. No decoder tree allocation.
+// Generated from `Core::encode` at `2ed747435aae3702167828fd6d4f109751b44cf2`.
+// Each row packs a zero-terminated switch path (5, 6, 6 and 6 bits) and a 9-bit catalog ID.
+// The rows are sorted by path for allocation-free decoding.
+// `BY_ID` inverts the permutation.
 #[rustfmt::skip]
 const PATHS: [u32; 368] = [
     0x08200000, 0x0840808a, 0x0841808b, 0x0842008c, 0x0842808d, 0x0843008e, 0x0860808f, 0x08618090,
@@ -375,8 +377,8 @@ fn lower_bound(prefix: u32) -> u32 {
     path_at(lo)
 }
 
-/// Decode after the jet tag (11). The network selector is independent of
-/// the profile-specific costs and roots, which here remain Core's.
+/// Decode after the two-bit jet tag `11`.
+/// The network selector leaves the Core costs and roots unchanged.
 pub fn decode_core_jet_code(
     r: &mut BitReader,
     data: &[u8],
@@ -442,8 +444,9 @@ pub fn encode_core_jet_code(
     }
 }
 
-/// `Core(false)` uses bare Core codes; `Core(true)` adds a leading `0` selector.
-/// `Bitcoin` and `Elements` use `0` for inherited Core jets and `1` for extensions.
+/// `Core(false)` uses bare Core codes.
+/// `Core(true)` adds a leading zero.
+/// Bitcoin and Elements use zero for inherited Core jets and one for extensions.
 #[derive(Clone, Copy)]
 pub enum Profile {
     Core(bool),
@@ -451,7 +454,8 @@ pub enum Profile {
     Elements,
 }
 
-// Chapter starts and exclusive catalog end. Bitcoin has no fourth chapter.
+// Chapter starts and exclusive catalog end.
+// Bitcoin has no fourth chapter.
 fn network_chapters(elements: bool) -> (u32, u32, u32, u32, u32) {
     if elements {
         use crate::jets::elements::*;
@@ -532,9 +536,8 @@ fn network_code(r: &mut BitReader, data: &[u8], elements: bool) -> Result<u32, C
     }
 }
 
-// Natural decoding may run past the first impossible bit. Only on failure,
-// binary search the same ordered paths to distinguish an incomplete valid
-// prefix from an impossible one, without storing another decoder tree.
+// A natural may consume bits past the first impossible branch.
+// On failure, search the sorted paths to distinguish a truncated prefix from an impossible one.
 fn compare_code(data: &[u8], start: u64, rank: u32, elements: bool) -> (u32, bool) {
     let id = if rank < 368 {
         path_at(rank) & 511
@@ -680,8 +683,9 @@ pub enum Mode {
     Expression,
 }
 
-/// Absolute child indices. For leaves, left is a hidden digest index, jet
-/// ID or program bit offset (word/fail), and right is the word exponent.
+/// Child indices are absolute.
+/// A leaf's `left` field holds a hidden digest index, a jet ID or a program bit offset for a word or fail node.
+/// A word's `right` field holds its width exponent.
 #[derive(Clone, Copy)]
 #[cfg_attr(not(hax), derive(Debug, PartialEq, Eq))]
 pub struct WireNode {
@@ -814,8 +818,8 @@ pub(crate) fn check_edges(wire: &[WireNode], i: u32, n: WireNode) -> Result<(), 
     }
 }
 
-// A completed subtree is exactly a prefix. No visited bitmap is needed.
-// Stack entries pack the next edge in their two low bits.
+// Completed subtrees form a prefix, so the traversal needs no visited bitmap.
+// The two low bits of each stack entry identify the next edge.
 pub(crate) fn canonical(
     wire: &[WireNode],
     count: u32,
@@ -883,8 +887,8 @@ pub(crate) fn canonical(
     result
 }
 
-/// Decode and close one program. Returns (wire count, hidden count).
-/// Wire and DFS scratch each need one entry per record.
+/// Decode and close one program, returning the wire and hidden record counts.
+/// Both the wire slice and DFS stack need one slot per record.
 pub fn decode_wire_dag(
     data: &[u8],
     mode: Mode,
@@ -1087,8 +1091,8 @@ pub fn encode_profile(
     w.finish(out)
 }
 
-/// Balanced scribe tree, maintaining one subtree per occupied binary digit
-/// of the bit count. The earlier subtree is always the left child.
+/// Balanced scribe tree, maintaining one subtree per occupied binary digit of the bit count.
+/// The earlier subtree is always the left child.
 pub fn word_cmr(n: u32, word_bits: &[u8], bit_off: u32) -> Result<[u8; 32], CodecError> {
     if n >= 32 {
         return Err(CodecError::Range);
@@ -1137,8 +1141,8 @@ pub fn word_cmr(n: u32, word_bits: &[u8], bit_off: u32) -> Result<[u8; 32], Code
     ))
 }
 
-// Length is bounded by the per-value cell limit. The unconsumed suffix
-// of the block is always zero, including after a block boundary.
+// Length is bounded by the per-value cell limit.
+// The unconsumed suffix of the block is always zero, including after a block boundary.
 struct BitHash {
     state: [u32; 8],
     block: [u8; 64],
@@ -1174,8 +1178,9 @@ impl BitHash {
     }
 }
 
-/// Read one compact value and return its hash. The output cursor advances
-/// by its padded width. The stack needs at most one slot per type entry.
+/// Read one compact value and return its hash.
+/// The output cursor advances by its padded width.
+/// The stack needs at most one slot per type entry.
 /// Zero-width products are skipped as a whole, even for shared type DAGs.
 pub fn hash_compact_value_and_materialize(
     r: &mut BitReader,
@@ -1207,8 +1212,8 @@ pub fn hash_compact_value_and_materialize(
     };
     let mut cur = ty;
     let mut sp = 0u32;
-    // At most width sum tags and width-1 productive forks. Between
-    // them every product with one empty child strictly decreases cur.
+    // A value of width `w` has at most `w` sum tags and `w - 1` productive forks.
+    // Between them, each product with one empty child strictly decreases `cur`.
     let mut steps =
         (2u64.wrapping_mul(width as u64).wrapping_add(1)).wrapping_mul((ty as u64).wrapping_add(1));
     let mut done = false;
@@ -1241,42 +1246,44 @@ pub fn hash_compact_value_and_materialize(
             }
             let a = tys[t.left as usize].bit_width;
             let b = tys[t.right as usize].bit_width;
-            if t.tag == TY_PROD {
-                if a > t.bit_width || b != t.bit_width.wrapping_sub(a) {
-                    break;
-                }
-                if a == 0 {
-                    cur = t.right;
-                } else {
-                    if b != 0 {
-                        if sp as usize >= stack.len() {
-                            r.fail(CodecError::Workspace);
-                            break;
-                        }
-                        stack[sp as usize] = t.right;
-                        sp = sp.wrapping_add(1);
+            match_tag! { t.tag;
+                TY_PROD => {
+                    if a > t.bit_width || b != t.bit_width.wrapping_sub(a) {
+                        break;
                     }
-                    cur = t.left;
-                }
-            } else if t.tag == TY_SUM {
-                let m = if a > b { a } else { b };
-                if m != t.bit_width.wrapping_sub(1) {
-                    break;
-                }
-                let bit = r.bits(compact, 1);
-                if let Some(_) = r.error {
-                    break;
-                }
-                h.push(bit);
-                w.put(witness_bits, bit, 1);
-                cur = if bit == 0 { t.left } else { t.right };
-                let mut pad = m.wrapping_sub(if bit == 0 { a } else { b });
-                while pad > 0 {
-                    pad -= 1;
-                    w.put(witness_bits, 0, 1);
-                }
-            } else {
-                break;
+                    if a == 0 {
+                        cur = t.right;
+                    } else {
+                        if b != 0 {
+                            if sp as usize >= stack.len() {
+                                r.fail(CodecError::Workspace);
+                                break;
+                            }
+                            stack[sp as usize] = t.right;
+                            sp = sp.wrapping_add(1);
+                        }
+                        cur = t.left;
+                    }
+                },
+                TY_SUM => {
+                    let m = if a > b { a } else { b };
+                    if m != t.bit_width.wrapping_sub(1) {
+                        break;
+                    }
+                    let bit = r.bits(compact, 1);
+                    if let Some(_) = r.error {
+                        break;
+                    }
+                    h.push(bit);
+                    w.put(witness_bits, bit, 1);
+                    cur = if bit == 0 { t.left } else { t.right };
+                    let mut pad = m.wrapping_sub(if bit == 0 { a } else { b });
+                    while pad > 0 {
+                        pad -= 1;
+                        w.put(witness_bits, 0, 1);
+                    }
+                },
+                _ => break,
             }
         }
     }
@@ -1295,8 +1302,9 @@ pub fn hash_compact_value_and_materialize(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_arena::hex32;
-    use crate::types::{ty_push_sum, ty_push_word, ty_unit_entry};
+    use crate::jets::catalog::CORE_JET_COUNT;
+    use crate::test_arena::{Arena, hex32, wire_node};
+    use CodecError::*;
 
     fn decode(data: &[u8]) -> Result<(u32, u32), CodecError> {
         let (mut w, mut h, mut s) = ([EMPTY_WIRE; 8], [[0; 32]; 3], [0; 8]);
@@ -1304,13 +1312,7 @@ mod tests {
     }
 
     #[test]
-    fn streams_naturals_and_jets() {
-        use CodecError::*;
-        let mut r = BitReader::new(0);
-        assert_eq!(
-            decode_natural(&mut r, &[0xf0, 0xf0, 0, 0, 0, 0]),
-            Err(Range)
-        );
+    fn naturals_use_the_shortest_code_and_zero_padding() {
         for (v, bits) in [
             (1, "0"),
             (2, "100"),
@@ -1323,15 +1325,30 @@ mod tests {
             assert_eq!(w.finish(&mut data), Ok(bits.len() as u64));
             assert_eq!(format!("{:08b}", data[0]), format!("{bits:0<8}"));
         }
-        for o in 0..8 {
-            for v in (1..=65536).chain([0x3fff_ffff, 0x4000_0000, 0x7fff_ffff]) {
-                let (mut b, mut w, mut r) = ([0xff; 8], BitWriter::new(o), BitReader::new(o));
+    }
+
+    #[test]
+    fn naturals_round_trip_at_every_bit_offset() {
+        for offset in 0..8 {
+            for v in (1..=65_536).chain([0x3fff_ffff, 0x4000_0000, 0x7fff_ffff]) {
+                let mut b = [0xff; 8];
+                let mut w = BitWriter::new(offset);
+                let mut r = BitReader::new(offset);
                 encode_natural(&mut w, &mut b, v).unwrap();
                 let n = w.finish(&mut b).unwrap();
                 assert_eq!((decode_natural(&mut r, &b), r.pos), (Ok(v), n));
                 assert_eq!(r.close(&b[..n.div_ceil(8) as usize]), Ok(()));
             }
         }
+    }
+
+    #[test]
+    fn natural_decoding_distinguishes_range_errors_from_truncation() {
+        let mut r = BitReader::new(0);
+        assert_eq!(
+            decode_natural(&mut r, &[0xf0, 0xf0, 0, 0, 0, 0]),
+            Err(Range)
+        );
         for v in [0, 0x8000_0000, u32::MAX] {
             assert_eq!(
                 encode_natural(&mut BitWriter::new(0), &mut [0; 8], v),
@@ -1341,13 +1358,20 @@ mod tests {
         let mut r = BitReader::new(3);
         assert_eq!((decode_natural(&mut r, &[0xff]), r.pos), (Err(Range), 8));
         assert_eq!(decode_natural(&mut BitReader::new(4), &[0xff]), Err(Eof));
+    }
+
+    #[test]
+    fn streams_reject_trailing_data_and_out_of_bounds_access() {
         assert_eq!(BitReader::new(0).close(&[0]), Err(TrailingBytes));
         assert_eq!(BitReader::new(1).close(&[1]), Err(Padding));
         assert_eq!(BitReader::new(8).read(&[0], 1), Err(Eof));
         assert_eq!(BitWriter::new(8).write(&mut [0], 1, 1), Err(Workspace));
+    }
 
+    #[test]
+    fn core_jets_round_trip_with_either_selector_at_every_offset() {
         for net in [false, true] {
-            for id in 0..368 {
+            for id in 0..CORE_JET_COUNT as u32 {
                 for o in 0..8 {
                     let (mut b, mut w, mut r) = ([0xff; 4], BitWriter::new(o), BitReader::new(o));
                     encode_core_jet_code(&mut w, &mut b, net, id).unwrap();
@@ -1369,8 +1393,7 @@ mod tests {
     }
 
     #[test]
-    fn wire_errors_hidden_and_postorder() {
-        use CodecError::*;
+    fn redeem_decoder_reports_the_first_wire_error() {
         for (bytes, want) in [
             (&[0x24][..], Ok((1, 0))),
             (&[0x25], Err(Padding)),
@@ -1382,6 +1405,10 @@ mod tests {
         ] {
             assert_eq!(decode(bytes), want);
         }
+    }
+
+    #[test]
+    fn expression_round_trip_preserves_fail_entropy() {
         let (mut d, mut w, mut s, mut o) = ([0xa5; 65], [EMPTY_WIRE], [0], [0; 65]);
         (d[0], d[64]) = (0x2a, 0x80);
         let m = Mode::Expression;
@@ -1391,6 +1418,10 @@ mod tests {
             Ok(518)
         );
         assert_eq!(o, d);
+    }
+
+    #[test]
+    fn record_count_and_word_depth_enforce_inclusive_limits() {
         for (count, error) in [(DAG_LEN_MAX, Eof), (DAG_LEN_MAX + 1, Range)] {
             let mut buf = [0; 8];
             encode_natural(&mut BitWriter::new(0), &mut buf, count).unwrap();
@@ -1401,18 +1432,32 @@ mod tests {
             encode_natural(&mut BitWriter::new(3), &mut buf, depth).unwrap();
             assert_eq!(decode(&buf), Err(error));
         }
+    }
 
-        let wn = |tag, left, right| WireNode { tag, left, right };
-        let (leaf, h, pair, mut stack) = (EMPTY_WIRE, wn(HIDDEN, 0, 0), wn(PAIR, 0, 1), [0; 3]);
+    #[test]
+    fn canonical_order_allows_sharing_and_rejects_hidden_roots() {
+        let (leaf, h, pair, mut stack) = (
+            EMPTY_WIRE,
+            wire_node(HIDDEN, 0, 0),
+            wire_node(PAIR, 0, 1),
+            [0; 3],
+        );
         assert_eq!(canonical(&[h], 1, &mut stack), Err(Hidden));
         assert_eq!(canonical(&[leaf, leaf], 2, &mut stack), Err(Order));
         assert_eq!(
-            canonical(&[leaf, leaf, wn(PAIR, 1, 0)], 3, &mut stack),
+            canonical(&[leaf, leaf, wire_node(PAIR, 1, 0)], 3, &mut stack),
             Err(Order)
         );
-        assert_eq!(canonical(&[leaf, wn(PAIR, 0, 0)], 2, &mut stack), Ok(()));
+        assert_eq!(
+            canonical(&[leaf, wire_node(PAIR, 0, 0)], 2, &mut stack),
+            Ok(())
+        );
         assert_eq!(check_edges(&[h, leaf], 2, pair), Err(Hidden));
-        assert_eq!(check_edges(&[h, h], 2, wn(CASE, 0, 1)), Err(Hidden));
+        assert_eq!(check_edges(&[h, h], 2, wire_node(CASE, 0, 1)), Err(Hidden));
+    }
+
+    #[test]
+    fn hidden_records_must_be_single_case_branches() {
         for (count, tags) in [
             (1, &[HIDDEN][..]),
             (2, &[HIDDEN, TAKE]),
@@ -1437,7 +1482,7 @@ mod tests {
     }
 
     #[test]
-    fn words_values_and_bit_hash() {
+    fn word_commitments_check_depth_and_available_bits() {
         let (w0, w2) = (word_cmr(0, &[0], 0), word_cmr(2, &[0x05, 0], 5));
         for (got, want) in [
             (
@@ -1453,10 +1498,14 @@ mod tests {
         }
         assert_eq!(word_cmr(31, &[], 0), Err(CodecError::Eof));
         assert_eq!(word_cmr(32, &[], 0), Err(CodecError::Range));
+    }
 
-        let (mut tys, mut tmrs, mut len) = ([ty_unit_entry(); 6], [[0; 32]; 6], 0);
-        let byte = ty_push_word(&mut tys, &mut tmrs, &mut len, 3).unwrap();
-        let sum = ty_push_sum(&mut tys, &mut tmrs, &mut len, 0, byte).unwrap();
+    #[test]
+    fn compact_values_hash_tags_and_materialize_only_selected_data() {
+        let mut arena = Arena::new();
+        let byte = arena.word(3);
+        let sum = arena.sum(arena.one, byte);
+        let tys = &arena.tys[..arena.ty_len];
         let (mut r, mut w, mut out, compact, mut s) = (
             BitReader::new(0),
             BitWriter::new(2),
@@ -1465,18 +1514,21 @@ mod tests {
             [0; 6],
         );
         let h = hash_compact_value_and_materialize(
-            &mut r, &compact, &tys, sum, &mut s, &mut w, &mut out,
+            &mut r, &compact, tys, sum, &mut s, &mut w, &mut out,
         )
         .unwrap();
         let want = hex32("bd4f9e98beb68c6ead3243b1b4c7fed75fa4feaab1f84795cbd8a98676a2a375");
         assert_eq!((h, r.pos, w.pos), (want, 1, 11));
-        hash_compact_value_and_materialize(&mut r, &compact, &tys, sum, &mut s, &mut w, &mut out)
+        hash_compact_value_and_materialize(&mut r, &compact, tys, sum, &mut s, &mut w, &mut out)
             .unwrap();
         assert_eq!(
             (r.pos, w.pos, out, r.close(&compact)),
             (10, 20, [0xc0, 0x1a, 0x5f], Ok(()))
         );
+    }
 
+    #[test]
+    fn bit_hash_matches_explicit_padding_at_block_boundaries() {
         for len in [0usize, 1, 7, 8, 447, 448, 511, 512, 513, 1024] {
             let mut h = BitHash {
                 state: sha256::IV,
@@ -1489,13 +1541,9 @@ mod tests {
                 h.push(bit);
                 padded[i / 8] |= (bit as u8) << (7 - i % 8);
             }
+            let digest = h.finish();
             if len % 8 == 0 {
-                let copy = BitHash {
-                    state: h.state,
-                    block: h.block,
-                    len: h.len,
-                };
-                assert_eq!(sha256::hash_bytes(&padded[..len / 8]), copy.finish());
+                assert_eq!(digest, sha256::hash_bytes(&padded[..len / 8]));
             }
             padded[len / 8] |= 0x80 >> (len % 8);
             let off = padded.len() - 8;
@@ -1505,7 +1553,7 @@ mod tests {
                 .0
                 .iter()
                 .fold(sha256::IV, sha256::compress);
-            assert_eq!(h.finish(), sha256::state_to_bytes(state));
+            assert_eq!(digest, sha256::state_to_bytes(state), "{len} bits");
         }
     }
 }

@@ -1,28 +1,17 @@
-//! Zero-allocation arena of type-checked Simplicity DAG nodes and their Merkle
-//! roots, matching `RedeemNode` in `rust-simplicity/src/node/redeem.rs`.
+//! Type-checked Simplicity DAG nodes and their Merkle roots.
 //!
-//! A node arena is a caller-owned pair of slices `nodes` and `roots` plus a
-//! length `node_len`: node `i < node_len` is one combinator whose children are
-//! earlier nodes, so the arena is a topologically ordered DAG (a child may be
-//! shared by any number of parents), and `roots[i]` holds its CMR, IMR, IHR,
-//! and AMR. Node types are indices into a type arena `tys[..ty_len]` with TMRs
-//! `tmrs[..ty_len]`, built by [`crate::types`].
+//! The caller owns parallel `nodes` and `roots` slices with a common live prefix `..node_len`.
+//! Children precede their parents and may be shared.
+//! The source and target of each node index the type arena built by [`crate::types`].
+//! Type equality means equal indices, so repeated types must share an entry.
 //!
-//! Each `node_push_*` appends one combinator after checking it against the
-//! typing rule of the `Simplicity.Term` constructor of the same name
-//! (`Spec/Term.lean`). Types are compared by arena index, so a type that
-//! occurs in several places must be one shared entry (as
-//! [`ty_push_word`](crate::types::ty_push_word) shares the halves of each
-//! word). The roots are computed from the children's roots exactly as
-//! `RedeemData::new` does; in particular every IHR is
-//! [`ihr_finalize`]`(imr, A, B)` of the node's own IMR and arrow `A ⊢ B`. On
-//! error a push leaves `node_len` and the live prefix `[0, node_len)`
-//! unchanged.
+//! Each `node_push_*` checks the corresponding typing rule from `Simplicity.Term` in `Spec/Term.lean`.
+//! A successful push appends a node and the four roots computed as in `rust-simplicity`'s `RedeemData::new`.
+//! [`ihr_finalize`] binds the IMR to the node's arrow `A ⊢ B`.
+//! A failed push preserves `node_len` and the entire live prefix.
 //!
-//! Every function is written for Hax/Charon/Aeneas extraction: every slice
-//! index is guarded immediately before access, and there are no iterators,
-//! closures, recursion, `?`, `unwrap`, or heap allocation. Track B shares
-//! `#[repr(C)]` [`Node`] layout for `r4s_total_cells`; pushes are Track A only.
+//! Track A verifies the constructors.
+//! Track B uses the same `#[repr(C)]` [`Node`] layout for `r4s_total_cells`.
 
 #![forbid(unsafe_code)]
 #![allow(
@@ -75,25 +64,22 @@ pub const OP_WORD: u32 = 14;
 /// [`Node::op`] of a `jet`.
 pub const OP_JET: u32 = 15;
 
-/// One node of a node arena: a combinator with arrow `src_ty ⊢ tgt_ty`.
+/// A combinator with arrow `src_ty ⊢ tgt_ty`.
 ///
-/// | `op`                                 | `left`       | `right`      | `aux0` |
-/// |--------------------------------------|--------------|--------------|--------|
-/// | `iden`, `unit`, `fail`               | 0            | 0            | 0      |
-/// | `injl`, `injr`, `take`, `drop`       | child        | 0            | 0      |
-/// | `comp`, `case`, `pair`, `disconnect` | left child   | right child  | 0      |
-/// | `assertl`                            | left child   | 0            | 0      |
-/// | `assertr`                            | 0            | right child  | 0      |
-/// | `witness`                            | value offset | value length | 0      |
-/// | `word`                               | bit offset   | 0            | `n`    |
-/// | `jet`                                | 0            | 0            | jet id |
+/// | `op` | `left` | `right` | `aux0` |
+/// |---|---|---|---|
+/// | `iden`, `unit`, `fail` | 0 | 0 | 0 |
+/// | `injl`, `injr`, `take`, `drop` | child | 0 | 0 |
+/// | `comp`, `case`, `pair`, `disconnect` | left child | right child | 0 |
+/// | `assertl` | left child | 0 | 0 |
+/// | `assertr` | 0 | right child | 0 |
+/// | `witness` | bit offset | bit length | 0 |
+/// | `word` | bit offset | 0 | `n` |
+/// | `jet` | 0 | 0 | jet ID |
 ///
-/// `aux1` and `aux2` are reserved and zero. The pruned branch of an assertion,
-/// the entropy of `fail`, and the values of `witness` and `word` are committed
-/// to only through the node's roots.
-// `Debug` formats through `dyn Debug`, which Aeneas cannot translate, so it is
-// left out of extraction (`cargo hax` builds with `--cfg hax`) along with the
-// comparison impls that only tests use.
+/// The reserved fields `aux1` and `aux2` are zero.
+/// The roots alone commit to hidden branches, `fail` entropy and the values of `witness` and `word`.
+// Exclude dynamic formatting and test comparisons from extraction.
 #[derive(Clone, Copy)]
 #[cfg_attr(not(hax), derive(Debug, PartialEq, Eq))]
 #[repr(C)]
@@ -125,7 +111,7 @@ pub struct NodeRoots {
     pub cmr: [u8; 32],
     /// Identity Merkle root.
     pub imr: [u8; 32],
-    /// Identity hash root: the IMR bound to the node's arrow.
+    /// Identity hash root binding the IMR to the node's arrow.
     pub ihr: [u8; 32],
     /// Annotated Merkle root.
     pub amr: [u8; 32],
@@ -136,25 +122,20 @@ pub struct NodeRoots {
 #[cfg_attr(not(hax), derive(Debug, PartialEq, Eq))]
 #[repr(u8)]
 pub enum NodeError {
-    /// `ty_len` exceeds `tys` or `tmrs`, or `node_len` exceeds `nodes` or
-    /// `roots` when a child is read.
+    /// `ty_len` exceeds `tys` or `tmrs`, or `node_len` exceeds `nodes` or `roots` when a child is read.
     OutOfBounds = 1,
     /// A child index is not below `node_len`.
     InvalidChild = 2,
-    /// A type index is not below `ty_len`, a type parameter has the wrong
-    /// shape (e.g. a `sum_ty` that is not a sum), or `word` has `n >= 32`.
+    /// A type index or shape is invalid, or a word has `n >= 32`.
     InvalidType = 3,
     /// The children's arrows do not fit the combinator's typing rule.
-    /// Types are compared by arena index, so structurally equal duplicate
-    /// entries also fail with `TypeMismatch`.
+    /// Types are compared by arena index, so structurally equal duplicate entries also fail with `TypeMismatch`.
     TypeMismatch = 4,
-    /// `nodes` or `roots` has no free slot at `node_len`, or `node_len` does
-    /// not fit a `u32`.
+    /// `nodes` or `roots` has no free slot at `node_len`, or `node_len` does not fit a `u32`.
     CapacityExceeded = 5,
 }
 
-/// `tys[idx]`: `OutOfBounds` if `ty_len > tys.len()`, `InvalidType` if
-/// `idx >= ty_len`.
+/// Read `tys[idx]` or return `OutOfBounds` for an oversized arena and `InvalidType` for an invalid index.
 fn ty_entry(tys: &[TyEntry], ty_len: usize, idx: u32) -> Result<TyEntry, NodeError> {
     let i = idx as usize;
     if ty_len > tys.len() {
@@ -169,8 +150,7 @@ fn ty_entry(tys: &[TyEntry], ty_len: usize, idx: u32) -> Result<TyEntry, NodeErr
     Ok(tys[i])
 }
 
-/// TMRs `(tmrs[x], tmrs[y])`: `OutOfBounds` if `ty_len` exceeds `tys` or
-/// `tmrs`, `InvalidType` if `x` or `y` is not below `ty_len`.
+/// Read both type roots, checking the lengths of `tys` and `tmrs` before the indices `x` and `y`.
 fn ty_tmrs(
     tys: &[TyEntry],
     tmrs: &[[u8; 32]],
@@ -194,9 +174,8 @@ fn ty_tmrs(
 /// The TMRs returned by [`tmrs_abcd`].
 type TmrsAbcd = ([u8; 32], [u8; 32], [u8; 32], [u8; 32], [u8; 32]);
 
-/// TMRs `(A, B, C, D, P)` of the four types `A`, `B`, `C`, `D` in the AMR of a
-/// `case`, `assertl`, `assertr`, or `disconnect` node, and of its source or
-/// target product `P = tys[p]`.
+/// Read the four type roots needed for the AMR of a case, assertion or disconnect.
+/// The fifth root belongs to the source or target product `P = tys[p]`.
 fn tmrs_abcd(
     tys: &[TyEntry],
     tmrs: &[[u8; 32]],
@@ -213,8 +192,7 @@ fn tmrs_abcd(
     Ok((ta, tb, tc, td, tp))
 }
 
-/// Children `(left, right)` of `tys[idx]` if its tag is `tag`, otherwise
-/// `err`.
+/// Children `(left, right)` of `tys[idx]` if its tag is `tag`, otherwise `err`.
 pub(crate) fn ty_split(
     tys: &[TyEntry],
     ty_len: usize,
@@ -229,8 +207,7 @@ pub(crate) fn ty_split(
     }
 }
 
-/// `Ok` if `tys[idx]` is the product `tys[left] × tys[right]`, otherwise
-/// `TypeMismatch`.
+/// `Ok` if `tys[idx]` is the product `tys[left] × tys[right]`, otherwise `TypeMismatch`.
 fn ty_expect_prod(
     tys: &[TyEntry],
     ty_len: usize,
@@ -260,15 +237,14 @@ pub(crate) fn ty_is_unit(tys: &[TyEntry], ty_len: usize, idx: u32) -> bool {
     }
 }
 
-/// Whether `tys[idx]` is the word type `2^(2^n)` (`Ty.word n`): `n` nested
-/// products whose two halves are one shared entry, over `1 + 1`.
+/// Check whether `tys[idx]` represents `Ty.word n`.
+/// The word has `n` nested products with shared halves over `1 + 1`.
 pub(crate) fn ty_is_word(tys: &[TyEntry], ty_len: usize, idx: u32, n: u32) -> bool {
     let mut cur = idx;
     let mut i = 0;
     while i < n {
-        let e = match ty_entry(tys, ty_len, cur) {
-            Ok(e) => e,
-            Err(_) => return false,
+        let Ok(e) = ty_entry(tys, ty_len, cur) else {
+            return false;
         };
         if e.tag != TY_PROD || e.left != e.right {
             return false;
@@ -282,8 +258,7 @@ pub(crate) fn ty_is_word(tys: &[TyEntry], ty_len: usize, idx: u32, n: u32) -> bo
     }
 }
 
-/// Node `idx` and its roots: `OutOfBounds` if `node_len` exceeds `nodes` or
-/// `roots`, `InvalidChild` if `idx >= node_len`.
+/// Fetch a child and its roots, checking both slice lengths before the child index.
 fn child(
     nodes: &[Node],
     roots: &[NodeRoots],
@@ -303,7 +278,7 @@ fn child(
     Ok((nodes[i], roots[i]))
 }
 
-/// The node `op` with arrow `src_ty ⊢ tgt_ty`; `aux1` and `aux2` are zero.
+/// Build a node with arrow `src_ty ⊢ tgt_ty` and zeroed reserved fields.
 fn mk_node(op: u32, left: u32, right: u32, src_ty: u32, tgt_ty: u32, aux0: u32) -> Node {
     Node {
         op,
@@ -317,8 +292,7 @@ fn mk_node(op: u32, left: u32, right: u32, src_ty: u32, tgt_ty: u32, aux0: u32) 
     }
 }
 
-/// Roots of a node `A ⊢ B` with TMRs `a` and `b`; the IHR is
-/// `ihr_finalize(imr, a, b)` (`Ihr::from_imr`).
+/// Compute the roots for `A ⊢ B` using `ihr_finalize(imr, a, b)` for the IHR.
 fn mk_roots(cmr: [u8; 32], imr: [u8; 32], amr: [u8; 32], a: &[u8; 32], b: &[u8; 32]) -> NodeRoots {
     NodeRoots {
         cmr,
@@ -346,7 +320,7 @@ fn store_node(
     Ok(i as u32)
 }
 
-/// Appends `iden : A ⊢ A` with `A = tys[a]`.
+/// Append `iden` with arrow `A ⊢ A`, where `A = tys[a]`.
 pub fn node_push_iden(
     tys: &[TyEntry],
     tmrs: &[[u8; 32]],
@@ -363,7 +337,7 @@ pub fn node_push_iden(
     store_node(nodes, roots, node_len, node, r)
 }
 
-/// Appends `unit : A ⊢ 1` with `A = tys[a]` and `1 = tys[unit_ty]`.
+/// Append `unit` with arrow `A ⊢ 1`, where `A = tys[a]` and `1 = tys[unit_ty]`.
 pub fn node_push_unit(
     tys: &[TyEntry],
     tmrs: &[[u8; 32]],
@@ -384,7 +358,7 @@ pub fn node_push_unit(
     store_node(nodes, roots, node_len, node, r)
 }
 
-/// Appends `injl t : A ⊢ B + C`, where `t : A ⊢ B` and `B + C = tys[sum_ty]`.
+/// Append `injl t` with arrow `A ⊢ B + C`, where `t` has arrow `A ⊢ B` and `B + C = tys[sum_ty]`.
 pub fn node_push_injl(
     tys: &[TyEntry],
     tmrs: &[[u8; 32]],
@@ -409,7 +383,7 @@ pub fn node_push_injl(
     store_node(nodes, roots, node_len, node, r)
 }
 
-/// Appends `injr t : A ⊢ B + C`, where `t : A ⊢ C` and `B + C = tys[sum_ty]`.
+/// Append `injr t` with arrow `A ⊢ B + C`, where `t` has arrow `A ⊢ C` and `B + C = tys[sum_ty]`.
 pub fn node_push_injr(
     tys: &[TyEntry],
     tmrs: &[[u8; 32]],
@@ -434,7 +408,7 @@ pub fn node_push_injr(
     store_node(nodes, roots, node_len, node, r)
 }
 
-/// Appends `take t : A × B ⊢ C`, where `t : A ⊢ C` and `A × B = tys[prod_ty]`.
+/// Append `take t` with arrow `A × B ⊢ C`, where `t` has arrow `A ⊢ C` and `A × B = tys[prod_ty]`.
 pub fn node_push_take(
     tys: &[TyEntry],
     tmrs: &[[u8; 32]],
@@ -459,7 +433,7 @@ pub fn node_push_take(
     store_node(nodes, roots, node_len, node, r)
 }
 
-/// Appends `drop t : A × B ⊢ C`, where `t : B ⊢ C` and `A × B = tys[prod_ty]`.
+/// Append `drop t` with arrow `A × B ⊢ C`, where `t` has arrow `B ⊢ C` and `A × B = tys[prod_ty]`.
 pub fn node_push_drop(
     tys: &[TyEntry],
     tmrs: &[[u8; 32]],
@@ -484,7 +458,7 @@ pub fn node_push_drop(
     store_node(nodes, roots, node_len, node, r)
 }
 
-/// Appends `comp s t : A ⊢ C`, where `s : A ⊢ B` and `t : B ⊢ C`.
+/// Compose `s` and `t` with arrows `A ⊢ B` and `B ⊢ C` to obtain `A ⊢ C`.
 pub fn node_push_comp(
     tys: &[TyEntry],
     tmrs: &[[u8; 32]],
@@ -509,8 +483,8 @@ pub fn node_push_comp(
     store_node(nodes, roots, node_len, node, r)
 }
 
-/// Appends `case s t : (A + B) × C ⊢ D`, where `s : A × C ⊢ D`,
-/// `t : B × C ⊢ D`, and `(A + B) × C = tys[prod_ab_c]`.
+/// Append `case s t` with input `tys[prod_ab_c] = (A + B) × C`.
+/// The branches must have arrows `A × C ⊢ D` and `B × C ⊢ D`.
 pub fn node_push_case(
     tys: &[TyEntry],
     tmrs: &[[u8; 32]],
@@ -539,8 +513,8 @@ pub fn node_push_case(
     store_node(nodes, roots, node_len, node, r)
 }
 
-/// Appends `assertl s cmr_r : (A + B) × C ⊢ D`, where `s : A × C ⊢ D`, the
-/// pruned right branch has CMR `cmr_r`, and `(A + B) × C = tys[prod_ab_c]`.
+/// Append `assertl` with input `tys[prod_ab_c] = (A + B) × C`.
+/// The live branch `s` has arrow `A × C ⊢ D` and `cmr_r` commits to the hidden right branch.
 pub fn node_push_assertl(
     tys: &[TyEntry],
     tmrs: &[[u8; 32]],
@@ -564,8 +538,8 @@ pub fn node_push_assertl(
     store_node(nodes, roots, node_len, node, r)
 }
 
-/// Appends `assertr cmr_l t : (A + B) × C ⊢ D`, where the pruned left branch
-/// has CMR `cmr_l`, `t : B × C ⊢ D`, and `(A + B) × C = tys[prod_ab_c]`.
+/// Append `assertr` with input `tys[prod_ab_c] = (A + B) × C`.
+/// The live branch `t` has arrow `B × C ⊢ D` and `cmr_l` commits to the hidden left branch.
 pub fn node_push_assertr(
     tys: &[TyEntry],
     tmrs: &[[u8; 32]],
@@ -589,8 +563,7 @@ pub fn node_push_assertr(
     store_node(nodes, roots, node_len, node, r)
 }
 
-/// Appends `pair s t : A ⊢ B × C`, where `s : A ⊢ B`, `t : A ⊢ C`, and
-/// `B × C = tys[prod_bc]`.
+/// Pair `s` and `t` with arrows `A ⊢ B` and `A ⊢ C` to produce `tys[prod_bc] = B × C`.
 pub fn node_push_pair(
     tys: &[TyEntry],
     tmrs: &[[u8; 32]],
@@ -617,9 +590,9 @@ pub fn node_push_pair(
     store_node(nodes, roots, node_len, node, r)
 }
 
-/// Appends `disconnect s t : A ⊢ B × D`, where `s : 2^256 × A ⊢ B × C`,
-/// `t : C ⊢ D`, and `B × D = tys[prod_bd]`. The `2^256` factor must be a
-/// `Ty.word 8` entry.
+/// Append `disconnect s t` with arrow `A ⊢ B × D` and output `tys[prod_bd]`.
+/// The children must have arrows `2^256 × A ⊢ B × C` and `C ⊢ D`.
+/// The `2^256` factor must be a `Ty.word 8` entry.
 pub fn node_push_disconnect(
     tys: &[TyEntry],
     tmrs: &[[u8; 32]],
@@ -651,9 +624,9 @@ pub fn node_push_disconnect(
     store_node(nodes, roots, node_len, node, r)
 }
 
-/// Appends `witness v : A ⊢ B` with `A = tys[src_ty]` and `B = tys[tgt_ty]`,
-/// where `value_hash` is the SHA-256 of the value encoding of `v`, and the
-/// caller stores the padded Bit Machine encoding (`val_len` bits) at `val_offset`.
+/// Append a witness with arrow `A ⊢ B` given by `src_ty` and `tgt_ty`.
+/// Supply the SHA-256 hash of its compact encoding in `value_hash`.
+/// The caller stores the `val_len` padded bits at `val_offset` for the Bit Machine.
 pub fn node_push_witness(
     tys: &[TyEntry],
     tmrs: &[[u8; 32]],
@@ -680,8 +653,7 @@ pub fn node_push_witness(
     store_node(nodes, roots, node_len, node, r)
 }
 
-/// Appends `fail (h1 || h2) : A ⊢ B` with `A = tys[src_ty]` and
-/// `B = tys[tgt_ty]`.
+/// Append `fail (h1 || h2)` with arrow `A ⊢ B`, where `A = tys[src_ty]` and `B = tys[tgt_ty]`.
 pub fn node_push_fail(
     tys: &[TyEntry],
     tmrs: &[[u8; 32]],
@@ -701,10 +673,9 @@ pub fn node_push_fail(
     store_node(nodes, roots, node_len, node, r)
 }
 
-/// Appends the constant `word n w : 1 ⊢ 2^(2^n)` with `1 = tys[unit_ty]`,
-/// `2^(2^n) = tys[word_ty]`, and `n < 32`, whose `2^n` bits the caller keeps
-/// at `bit_offset`. `word_cmr` is `Cmr::const_word(w)`, which is also the IMR
-/// and AMR (`Imr::const_word`, `Amr::const_word`).
+/// Append a constant word with arrow `1 ⊢ 2^(2^n)` given by `unit_ty` and `word_ty`, where `n < 32`.
+/// The caller supplies `2^n` bits at `bit_offset`.
+/// The commitment `word_cmr` also serves as the IMR and AMR.
 pub fn node_push_word(
     tys: &[TyEntry],
     tmrs: &[[u8; 32]],
@@ -727,12 +698,11 @@ pub fn node_push_word(
     store_node(nodes, roots, node_len, node, r)
 }
 
-/// Appends a jet `A ⊢ B` with `A = tys[src_ty]`, `B = tys[tgt_ty]`, caller
-/// identifier `jet_id`, and CMR `jet_cmr`, which is also its IMR and AMR
-/// (`Imr::jet`, `Amr::jet`).
+/// Append a jet with arrow `src_ty ⊢ tgt_ty`, identifier `jet_id` and commitment `jet_cmr`.
+/// The commitment also serves as the IMR and AMR.
 ///
-/// Leaves the arrow/ID/CMR correspondence unchecked. For checked pushes use
-/// [`crate::jets::core::node_push_core_jet`], [`crate::jets::bitcoin::node_push_bitcoin_jet`], or [`crate::jets::elements::node_push_elements_jet`].
+/// The caller is responsible for matching the arrow, identifier and commitment.
+/// For checked pushes use [`crate::jets::core::node_push_core_jet`], [`crate::jets::bitcoin::node_push_bitcoin_jet`] or [`crate::jets::elements::node_push_elements_jet`].
 pub fn node_push_jet(
     tys: &[TyEntry],
     tmrs: &[[u8; 32]],
@@ -756,21 +726,12 @@ mod tests {
     use super::*;
     use crate::merkle::cmr_jet;
     use crate::sha256::hash_bytes;
-    use crate::test_arena::{Arena, hex32};
+    use crate::test_arena::{Arena, hex32, roots, try_push};
 
-    const VERIFY_CMR: &str = "cdca2a05e52cefa59dc7a5b0dae22098fb896e3913bfdd446b594e1f9250783e";
-    const EQ32_CMR: &str = "f5d6edc8b6164e125bbbef08c9e08a1e6fd492f5bdca6fdc8b5f5a6f05c5ab96";
-    const DEADBEEF: &str = "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef";
-
-    macro_rules! push {
-        ($a:expr, $f:ident $(, $arg:expr)*) => {
-            $f(&$a.tys, &$a.tmrs, $a.ty_len, &mut $a.nodes, &mut $a.roots, &mut $a.node_len $(, $arg)*)
-        };
-    }
     macro_rules! fails {
         ($a:expr, $want:expr, $f:ident $(, $arg:expr)*) => {{
             let before = ($a.node_len, $a.nodes.clone(), $a.roots.clone());
-            assert_eq!(push!($a, $f $(, $arg)*), Err($want));
+            assert_eq!(try_push!($a, $f $(, $arg)*), Err($want));
             assert_eq!(($a.node_len, &$a.nodes, &$a.roots), (before.0, &before.1, &before.2));
         }};
     }
@@ -799,17 +760,9 @@ mod tests {
         let one = a.one;
         let id1 = a.iden(one);
         let cp2 = a.comp(id1, id1);
-        let cp3 = a.comp(cp2, cp2);
-        let main = a.comp(cp3, cp2);
-        assert_program_roots(
-            &a,
-            main,
-            [
-                "8a54101335ca2cf7e933d74cdb15f99becc4e540799ba5e2d19c00c9d7219e71",
-                "74e868bd640c250bc45522085158a9723fc7e277bb16a8d582c4012ebbb1f6f1",
-                "39b8f72bd1539de87d26673890603d6548cfc8b68571d996bdf9b1d8b557bd35",
-            ],
-        );
+        let cp4 = a.comp(cp2, cp2);
+        let main = a.comp(cp4, cp2);
+        assert_program_roots(&a, main, roots::SHARED_GRANDCHILD);
     }
 
     #[test]
@@ -828,15 +781,7 @@ mod tests {
             a.node(disc3),
             mk_node(OP_DISCONNECT, pr2, pr2, one, t_tt, 0)
         );
-        assert_program_roots(
-            &a,
-            main,
-            [
-                "afe8f5f8bd3f64bfa51d2f29ffa22523604d9654c0d9862dbf2dc67ba097cbb2",
-                "15239708cb7b448cedc6a0b6401dce86ed74084056dd95831928860dd0c3ca67",
-                "9cdacb48b16e108ccbd6bcbce459a64056df285c2dc6e02dca6d13c4b1530fb0",
-            ],
-        );
+        assert_program_roots(&a, main, roots::DISCONNECT);
         let (rd, rp) = (a.roots(disc3), a.roots(pr2));
         assert_eq!(rd.cmr, cmr_disconnect(&rp.cmr));
         assert_eq!(rd.imr, imr_disconnect(&rp.imr, &rp.imr));
@@ -848,47 +793,22 @@ mod tests {
         let (one, w32) = (a.one, a.word(5));
         let (two, w64) = (a.sum(one, one), a.prod(w32, w32));
         let vh = hash_bytes(&[0xde, 0xad, 0xbe, 0xef]);
-        let wit = push!(a, node_push_witness, one, w32, 0, 32, &vh).unwrap();
+        let wit = try_push!(a, node_push_witness, one, w32, 0, 32, &vh).unwrap();
         let pr = a.pair(wit, wit, w64);
-        let eq = push!(a, node_push_jet, w64, two, 1, &hex32(EQ32_CMR)).unwrap();
+        let eq = try_push!(a, node_push_jet, w64, two, 1, &hex32(roots::EQ32_CMR)).unwrap();
         let eqw = a.comp(pr, eq);
-        let ver = push!(a, node_push_jet, two, one, 2, &hex32(VERIFY_CMR)).unwrap();
+        let ver = try_push!(a, node_push_jet, two, one, 2, &hex32(roots::VERIFY_CMR)).unwrap();
         let main = a.comp(eqw, ver);
         assert_eq!(a.node(wit), mk_node(OP_WITNESS, 0, 32, one, w32, 0));
         assert_eq!(a.node(eq), mk_node(OP_JET, 0, 0, w64, two, 1));
-        assert_program_roots(
-            &a,
-            main,
-            [
-                "ee2d966aeccfba7f1f1e54bc130237a6ae575db9c1132193d513aeb14b18151a",
-                "1f98ab7a78af799dc2efd3f4288a5934f288a73502b79db581eaf7342798a415",
-                "ce44dd4dfa9589ee67ad70fd1122421baf0b37b2b18d244702c93a9cf032dd17",
-            ],
-        );
+        assert_program_roots(&a, main, roots::SHARED_WITNESS);
     }
 
     #[test]
     fn assert_combinator_vectors() {
-        for (is_right, want) in [
-            (
-                false,
-                [
-                    "abdd773fc7a503908739b4a63198416fdd470948830cb5a6516b98fe0a3bfa85",
-                    "1362ee53ae75218ed51dc4bd46cdbfa585f934ac6c6c3ff787e27dce91ccd80b",
-                    "251c6778129e0f12da3f2388ab30184e815e9d9456b5931e54802a6715d9ca42",
-                ],
-            ),
-            (
-                true,
-                [
-                    "f6c678dfb180b94567a9d524e05fbc893f6905e0e3db931ff01dc2701e783d4c",
-                    "212d4fa3dbe2b33db1e11bb6f4cc973be5de0896a3775387a06056483b8feb0f",
-                    "7a583edcc733b6bba66998110be403ac61fab2d93fc09ba3c84ab2509b538043",
-                ],
-            ),
-        ] {
+        for (is_right, want) in [(false, roots::ASSERT_LEFT), (true, roots::ASSERT_RIGHT)] {
             let mut a = Arena::new();
-            let (one, h) = (a.one, hex32(DEADBEEF));
+            let (one, h) = (a.one, hex32(roots::HIDDEN_CMR));
             let two = a.sum(one, one);
             let (one_two, two_two) = (a.prod(one, two), a.prod(two, two));
             let unit = a.unit(one);
@@ -901,12 +821,12 @@ mod tests {
             let u12 = a.unit(one_two);
             let (asst, exp) = if is_right {
                 (
-                    push!(a, node_push_assertr, &h, u12, two_two).unwrap(),
+                    try_push!(a, node_push_assertr, &h, u12, two_two).unwrap(),
                     mk_node(OP_ASSERTR, 0, u12, two_two, one, 0),
                 )
             } else {
                 (
-                    push!(a, node_push_assertl, u12, &h, two_two).unwrap(),
+                    try_push!(a, node_push_assertl, u12, &h, two_two).unwrap(),
                     mk_node(OP_ASSERTL, u12, 0, two_two, one, 0),
                 )
             };
@@ -922,7 +842,7 @@ mod tests {
         let one = a.one;
         let two = a.sum(one, one);
         let (t21, t11) = (a.prod(two, one), a.prod(one, one));
-        let fail = push!(a, node_push_fail, t11, one, &[0; 32], &[0; 32]).unwrap();
+        let fail = try_push!(a, node_push_fail, t11, one, &[0; 32], &[0; 32]).unwrap();
         let rf = a.roots(fail);
         assert_eq!(rf.cmr, cmr_fail(&[0; 32], &[0; 32]));
         assert_eq!(rf.imr, rf.cmr);
@@ -930,10 +850,10 @@ mod tests {
 
         let (id2, u2, id1) = (a.iden(two), a.unit(two), a.iden(one));
         let (pr, tk) = (a.pair(id2, u2, t21), a.take(id1, t11));
-        let asst = push!(a, node_push_assertr, &rf.cmr, tk, t21).unwrap();
+        let asst = try_push!(a, node_push_assertr, &rf.cmr, tk, t21).unwrap();
         let spec = a.comp(pr, asst);
         assert_eq!(a.node(tk), mk_node(OP_TAKE, id1, 0, t11, one, 0));
-        assert_eq!(cmr_jet(44, &a.roots(spec).ihr), hex32(VERIFY_CMR));
+        assert_eq!(cmr_jet(44, &a.roots(spec).ihr), hex32(roots::VERIFY_CMR));
 
         let u1 = a.unit(one);
         let bit0 = a.injl(u1, two);
@@ -942,18 +862,18 @@ mod tests {
             wcmr,
             hex32("a51cfd799d0bc368f48208032fc3881953f35aa7fd2b985cb237cbad143e30d2")
         );
-        let w = push!(a, node_push_word, one, two, 0, 7, &wcmr).unwrap();
+        let w = try_push!(a, node_push_word, one, two, 0, 7, &wcmr).unwrap();
         assert_eq!(a.node(w), mk_node(OP_WORD, 7, 0, one, two, 0));
         assert_eq!(a.roots(w), leaf_roots(&a, one, two, wcmr));
 
-        let jcmr = hex32(VERIFY_CMR);
-        let j = push!(a, node_push_jet, two, one, 9, &jcmr).unwrap();
+        let jcmr = hex32(roots::VERIFY_CMR);
+        let j = try_push!(a, node_push_jet, two, one, 9, &jcmr).unwrap();
         let jr = leaf_roots(&a, two, one, jcmr);
         assert_eq!(a.roots(j), jr);
         assert_ne!(jr.ihr, jcmr);
 
         let w32 = a.word(5);
-        let w5 = push!(a, node_push_word, one, w32, 5, 64, &[7; 32]).unwrap();
+        let w5 = try_push!(a, node_push_word, one, w32, 5, 64, &[7; 32]).unwrap();
         assert_eq!(a.node(w5), mk_node(OP_WORD, 64, 0, one, w32, 5));
     }
 
@@ -981,8 +901,8 @@ mod tests {
         assert_eq!(rt.amr, amr_injr(&tm12, &t1, &t1, &amr_unit(&tm12)));
 
         let cs = a.case(s, t, t22);
-        let al = push!(a, node_push_assertl, s, &rt.cmr, t22).unwrap();
-        let ar = push!(a, node_push_assertr, &rs.cmr, t, t22).unwrap();
+        let al = try_push!(a, node_push_assertl, s, &rt.cmr, t22).unwrap();
+        let ar = try_push!(a, node_push_assertr, &rs.cmr, t, t22).unwrap();
         assert_eq!(a.node(cs), mk_node(OP_CASE, s, t, t22, two, 0));
         let swapped = a.case(t, s, t22);
         assert_eq!(a.node(swapped), mk_node(OP_CASE, t, s, t22, two, 0));
@@ -1133,7 +1053,7 @@ mod tests {
         b.nodes.truncate(32);
         b.roots.truncate(32);
         for i in 0..32u32 {
-            assert_eq!(push!(b, node_push_iden, b.one), Ok(i));
+            assert_eq!(try_push!(b, node_push_iden, b.one), Ok(i));
         }
         fails!(b, CapacityExceeded, node_push_iden, b.one);
         assert_eq!(b.node_len, 32);

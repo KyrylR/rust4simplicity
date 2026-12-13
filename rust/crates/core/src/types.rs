@@ -1,19 +1,13 @@
-//! Zero-allocation arena of finalized Simplicity types, matching `Final` in
-//! `rust-simplicity/src/types/final_data.rs` (bit width and TMR).
+//! Finalized Simplicity types with the bit widths and type Merkle roots of `rust-simplicity`'s `Final`.
 //!
-//! A type arena is a caller-owned pair of slices `tys` and `tmrs` plus a
-//! length `len`: entry `i < len` is a node whose children are earlier entries,
-//! so the arena is a topologically ordered DAG, and `tmrs[i]` is its TMR. The
-//! `ty_push_*` functions append one node; on error they leave `len` and the
-//! live prefix `[0, len)` unchanged.
+//! The caller owns parallel slices `tys` and `tmrs` with a common live prefix `..len`.
+//! Each type refers only to earlier entries, and `tmrs[i]` is the root of `tys[i]`.
+//! A failed push preserves the live prefix and its length.
 //!
-//! Bit widths are those of the Bit Machine ([`MAX_CELLS`] bounds every
-//! width): `|1| = 0`, `|A + B| = 1 + max(|A|, |B|)`, and `|A × B| = |A| + |B|`.
-//!
-//! Every function is written for Hax/Charon/Aeneas extraction (guarded slice
-//! indices, no iterators, closures, recursion, `?`, `unwrap`, or allocation).
-//! Track B also proves linked machine code for [`ty_bit_width`],
-//! [`ty_pad_left`], and [`ty_pad_right`]; arena pushes are proved in Track A.
+//! A unit occupies zero cells, a sum needs one tag cell plus the larger child width, and a product adds its child widths.
+//! [`MAX_CELLS`] bounds every width.
+//! Track A verifies arena construction.
+//! Track B also verifies the linked code for [`ty_bit_width`], [`ty_pad_left`] and [`ty_pad_right`].
 
 #![forbid(unsafe_code)]
 #![allow(
@@ -30,23 +24,20 @@ pub const TY_SUM: u32 = 1;
 /// [`TyEntry::tag`] of a product type `A × B`.
 pub const TY_PROD: u32 = 2;
 
-/// Maximum Bit Machine cell count, and so the maximum bit width of any type:
-/// `2 * 1024 * 1024 * 1024 - 1`, `MAX_CELLS` in
-/// `rust-simplicity/src/bit_machine/limits.rs`.
+/// Maximum type width in cells, matching the Bit Machine limit of `2^31 - 1` in `rust-simplicity`.
 pub const MAX_CELLS: u32 = 0x7fff_ffff;
 
 /// One node of a type arena.
-// `Debug` formats through `dyn Debug`, which Aeneas cannot translate, so it is
-// left out of extraction (`cargo hax` builds with `--cfg hax`).
+// Aeneas cannot translate the `dyn Debug` used by the derived formatter.
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(not(hax), derive(Debug))]
 #[repr(C)]
 pub struct TyEntry {
     /// [`TY_UNIT`], [`TY_SUM`], or [`TY_PROD`].
     pub tag: u32,
-    /// Arena index of `A` in `A + B` or `A × B`; `0` for `1`.
+    /// Index of `A` in `A + B` or `A × B`, or zero for the unit type.
     pub left: u32,
-    /// Arena index of `B` in `A + B` or `A × B`; `0` for `1`.
+    /// Index of `B` in `A + B` or `A × B`, or zero for the unit type.
     pub right: u32,
     /// Bit Machine width of the type, at most [`MAX_CELLS`].
     pub bit_width: u32,
@@ -76,8 +67,8 @@ fn max(a: u32, b: u32) -> u32 {
     if a > b { a } else { b }
 }
 
-/// `tys[idx]` if `idx < len <= tys.len()`; `OutOfBounds` if `len > tys.len()`,
-/// otherwise `err` if `idx >= len`.
+/// Read `tys[idx]` from the live prefix.
+/// An oversized prefix gives `OutOfBounds` and an index outside the prefix gives `err`.
 fn get(tys: &[TyEntry], len: usize, idx: u32, err: TyError) -> Result<TyEntry, TyError> {
     let i = idx as usize;
     if len > tys.len() {
@@ -94,14 +85,8 @@ fn get(tys: &[TyEntry], len: usize, idx: u32, err: TyError) -> Result<TyEntry, T
 
 /// Bit widths of children `left` and `right` of a new node over `tys[..len]`.
 fn child_widths(tys: &[TyEntry], len: usize, left: u32, right: u32) -> Result<(u32, u32), TyError> {
-    let l = match get(tys, len, left, TyError::InvalidChild) {
-        Ok(e) => e,
-        Err(e) => return Err(e),
-    };
-    let r = match get(tys, len, right, TyError::InvalidChild) {
-        Ok(e) => e,
-        Err(e) => return Err(e),
-    };
+    let l = checked!(e: get(tys, len, left, TyError::InvalidChild));
+    let r = checked!(e: get(tys, len, right, TyError::InvalidChild));
     Ok((l.bit_width, r.bit_width))
 }
 
@@ -141,13 +126,9 @@ pub fn ty_sum_entry(
     left: u32,
     right: u32,
 ) -> Result<TyEntry, TyError> {
-    let (lw, rw) = match child_widths(tys, len, left, right) {
-        Ok(w) => w,
-        Err(e) => return Err(e),
-    };
-    let bit_width = match max(lw, rw).checked_add(1) {
-        Some(w) => w,
-        None => return Err(TyError::BitWidthOverflow),
+    let (lw, rw) = checked!(w: child_widths(tys, len, left, right));
+    let Some(bit_width) = max(lw, rw).checked_add(1) else {
+        return Err(TyError::BitWidthOverflow);
     };
     if bit_width > MAX_CELLS {
         return Err(TyError::BitWidthOverflow);
@@ -167,13 +148,9 @@ pub fn ty_prod_entry(
     left: u32,
     right: u32,
 ) -> Result<TyEntry, TyError> {
-    let (lw, rw) = match child_widths(tys, len, left, right) {
-        Ok(w) => w,
-        Err(e) => return Err(e),
-    };
-    let bit_width = match lw.checked_add(rw) {
-        Some(w) => w,
-        None => return Err(TyError::BitWidthOverflow),
+    let (lw, rw) = checked!(w: child_widths(tys, len, left, right));
+    let Some(bit_width) = lw.checked_add(rw) else {
+        return Err(TyError::BitWidthOverflow);
     };
     if bit_width > MAX_CELLS {
         return Err(TyError::BitWidthOverflow);
@@ -254,10 +231,7 @@ pub fn ty_bit_width(tys: &[TyEntry], len: usize, idx: u32) -> Result<u32, TyErro
 
 /// Bit widths `(|A|, |B|)` of the sum `tys[sum_idx] = A + B`.
 fn sum_widths(tys: &[TyEntry], len: usize, sum_idx: u32) -> Result<(u32, u32), TyError> {
-    let e = match get(tys, len, sum_idx, TyError::OutOfBounds) {
-        Ok(e) => e,
-        Err(e) => return Err(e),
-    };
+    let e = checked!(e: get(tys, len, sum_idx, TyError::OutOfBounds));
     if e.tag > TY_PROD {
         return Err(TyError::InvalidTag);
     }
@@ -267,8 +241,7 @@ fn sum_widths(tys: &[TyEntry], len: usize, sum_idx: u32) -> Result<(u32, u32), T
     child_widths(tys, len, e.left, e.right)
 }
 
-/// Padding before a left injection into `tys[sum_idx] = A + B`:
-/// `max(|A|, |B|) - |A|`.
+/// Left injection padding for `A + B` is `max(|A|, |B|) - |A|`.
 pub fn ty_pad_left(tys: &[TyEntry], len: usize, sum_idx: u32) -> Result<u32, TyError> {
     match sum_widths(tys, len, sum_idx) {
         Ok((lw, rw)) => Ok(max(lw, rw) - lw),
@@ -276,8 +249,7 @@ pub fn ty_pad_left(tys: &[TyEntry], len: usize, sum_idx: u32) -> Result<u32, TyE
     }
 }
 
-/// Padding before a right injection into `tys[sum_idx] = A + B`:
-/// `max(|A|, |B|) - |B|`.
+/// Right injection padding for `A + B` is `max(|A|, |B|) - |B|`.
 pub fn ty_pad_right(tys: &[TyEntry], len: usize, sum_idx: u32) -> Result<u32, TyError> {
     match sum_widths(tys, len, sum_idx) {
         Ok((lw, rw)) => Ok(max(lw, rw) - rw),
@@ -285,8 +257,8 @@ pub fn ty_pad_right(tys: &[TyEntry], len: usize, sum_idx: u32) -> Result<u32, Ty
     }
 }
 
-/// Appends the word type `2^(2^n)` (`TWO_TWO_N[n]` in `rust-simplicity`) as
-/// `n + 2` new entries and returns the index of the last one.
+/// Append `n + 2` entries for the word type `2^(2^n)` and return the last index.
+/// The resulting type corresponds to `TWO_TWO_N[n]` in `rust-simplicity`.
 pub fn ty_push_word(
     tys: &mut [TyEntry],
     tmrs: &mut [[u8; 32]],
@@ -294,10 +266,7 @@ pub fn ty_push_word(
     n: u32,
 ) -> Result<u32, TyError> {
     let start = *len;
-    let unit = match ty_push_unit(tys, tmrs, len) {
-        Ok(i) => i,
-        Err(e) => return Err(e),
-    };
+    let unit = checked!(i: ty_push_unit(tys, tmrs, len));
     let mut cur = match ty_push_sum(tys, tmrs, len, unit, unit) {
         Ok(i) => i,
         Err(e) => {
@@ -329,7 +298,7 @@ mod tests {
     }
 
     #[test]
-    fn widths_tmrs_and_padding() {
+    fn word_widths_and_roots_match_the_catalog() {
         let mut a = Arena::new();
         assert_eq!((a.one, width(&a, a.one), a.tmrs[0]), (0, 0, tmr_unit()));
         for (n, want) in (0u32..).zip(WORD_TMRS) {
@@ -339,10 +308,13 @@ mod tests {
                 (a.ty_len, w as usize, width(&a, w)),
                 (start + n as usize + 2, a.ty_len - 1, 1 << n)
             );
-            assert_eq!(a.tmrs[w as usize], hex32(want));
+            assert_eq!(a.tmr(w), hex32(want), "word exponent {n}");
         }
+    }
 
-        // `Tmr::CTX8`
+    #[test]
+    fn sha256_context_matches_the_reference_width_and_root() {
+        let mut a = Arena::new();
         let unit = a.one;
         let mut buf = a.word(3);
         buf = a.sum(unit, buf);
@@ -355,12 +327,16 @@ mod tests {
         let tail = a.prod(w6, w8);
         let ctx8 = a.prod(buf, tail);
         assert_eq!(
-            a.tmrs[ctx8 as usize],
+            a.tmr(ctx8),
             hex32("8d5ce5f6ebfc7061e79116bdf66fb4e4c6ca32a01cda48f6edc10aeefd310e8c")
         );
         assert_eq!(width(&a, ctx8), 9 + 17 + 33 + 65 + 129 + 257 + 64 + 256);
+    }
 
-        // Padding laws
+    #[test]
+    fn sum_padding_aligns_either_payload_to_the_wider_branch() {
+        let mut a = Arena::new();
+        let unit = a.one;
         let (w0, w3, w5) = (a.word(0), a.word(3), a.word(5));
         for (s, sum_w, pad_l, pad_r) in [
             (a.sum(unit, unit), 1, 0, 0),
@@ -396,14 +372,17 @@ mod tests {
         assert_eq!(ty_bit_width(tys, len, end), Err(OutOfBounds));
         assert_eq!(ty_bit_width(&tys[..2], len, unit), Err(OutOfBounds));
         assert_eq!(ty_sum_entry(&tys[..2], len, 0, 0), Err(OutOfBounds));
-        assert_eq!(ty_pad_left(tys, len, u32::MAX), Err(OutOfBounds));
-        assert_eq!(ty_pad_left(tys, len, unit), Err(NotSum));
-        assert_eq!(ty_pad_right(tys, len, pair), Err(NotSum));
-
-        tys[len] = ty_unit_entry();
-        tys[len].tag = 3;
+        tys[len] = TyEntry {
+            tag: 3,
+            ..ty_unit_entry()
+        };
         assert_eq!(ty_bit_width(tys, len + 1, end), Err(InvalidTag));
-        assert_eq!(ty_pad_right(tys, len + 1, end), Err(InvalidTag));
+        for pad in [ty_pad_left, ty_pad_right] {
+            assert_eq!(pad(tys, len, u32::MAX), Err(OutOfBounds));
+            assert_eq!(pad(tys, len, unit), Err(NotSum));
+            assert_eq!(pad(tys, len, pair), Err(NotSum));
+            assert_eq!(pad(tys, len + 1, end), Err(InvalidTag));
+        }
     }
 
     #[test]

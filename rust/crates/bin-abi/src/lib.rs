@@ -1,10 +1,9 @@
-//! C-ABI entry points over [`simplicity_core`] for Track B binary proofs.
+//! C ABI for the Track B proofs of [`simplicity_core`].
 //!
-//! Wrappers adapt raw pointers, register packing, status encoding, and `Linked`
-//! dispatch to the core API. `just bin-build` links this crate for
-//! `aarch64-unknown-none-softfloat` into a relocation-free ELF; `proofs/lean-bin/`
-//! proves each `r4s_*` symbol refines `SimplicityCore/Spec/`. The crate is not
-//! an extraction root, so Hax never sees it.
+//! These wrappers adapt raw pointers, register layouts and status codes to the core API.
+//! `just bin-build` links the `aarch64-unknown-none-softfloat` crate into a relocation-free ELF.
+//! The proofs in `proofs/lean-bin/` relate its `r4s_*` symbols to `SimplicityCore/Spec/`.
+//! Hax extracts the core crate separately.
 
 #![cfg_attr(not(test), no_std)]
 
@@ -16,7 +15,8 @@ use simplicity_core::sha256;
 use simplicity_core::types::{self, TyEntry};
 use simplicity_core::{merkle, sha256::Compress};
 
-/// Bare-metal builds abort on panic; the proved symbols have no panic paths.
+/// Bare-metal builds abort on panic.
+/// The proved symbols have no panic paths.
 #[cfg(all(not(test), target_os = "none"))]
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo<'_>) -> ! {
@@ -59,13 +59,12 @@ pub extern "C" fn r4s_sha256_ssig1(x: u32) -> u32 {
     sha256::ssig1(x)
 }
 
-/// [`sha256::round`]: writes `round(*state, k, w)` to `*out`.
+/// Write the result of [`sha256::round`] to `*out`.
 ///
 /// # Safety
 ///
-/// `state` must be valid for reads and `out` valid for writes of `[u32; 8]`,
-/// both 4-byte aligned. They may alias: every input word is read before any
-/// output word is written.
+/// Both pointers must be 4-byte aligned and valid for a read of `*state` and a write of `*out` respectively.
+/// The buffers may overlap because the round reads all eight words before writing any output.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn r4s_sha256_round(
     state: *const [u32; 8],
@@ -73,23 +72,21 @@ pub unsafe extern "C" fn r4s_sha256_round(
     w: u32,
     out: *mut [u32; 8],
 ) {
-    // SAFETY: the caller upholds the pointer contract above.
+    // The caller guarantees aligned buffers, and the right-hand side copies the state before the store.
     unsafe { *out = sha256::round(*state, k, w) }
 }
 
-/// [`sha256::compress_into`]: `*state = compress(*state, block)`.
+/// Update `*state` with [`sha256::compress_into`].
 ///
-/// The references make the C contract explicit: `state` is a valid, exclusive,
-/// 4-byte-aligned `[u32; 8]` and `block` a valid `[u8; 64]` that it does not
-/// overlap. Never inlined, so [`Linked`] callers reach it with `bl`.
+/// The caller supplies an exclusive, 4-byte-aligned state and a disjoint 64-byte block.
+/// Disabling inlining keeps the `bl` instruction in callers that use [`Linked`].
 #[unsafe(no_mangle)]
 #[inline(never)]
 pub extern "C" fn r4s_sha256_compress(state: &mut [u32; 8], block: &[u8; 64]) {
     sha256::compress_into(state, block);
 }
 
-/// [`r4s_sha256_compress`] as the compression function of `simplicity_core`'s
-/// in-place helpers: each `r4s_*` hash below reaches the proved symbol by `bl`.
+/// Route in-place hashing through the verified [`r4s_sha256_compress`] symbol.
 pub struct Linked;
 
 impl Compress for Linked {
@@ -99,7 +96,7 @@ impl Compress for Linked {
     }
 }
 
-/// [`sha256::compress_2x32_into`]: `*out = state_to_bytes(compress_2x32(*iv, left, right))`.
+/// Write the big-endian state from [`sha256::compress_2x32_into`] to `*out`.
 #[unsafe(no_mangle)]
 pub extern "C" fn r4s_compress_2x32(
     iv: &[u32; 8],
@@ -110,7 +107,7 @@ pub extern "C" fn r4s_compress_2x32(
     sha256::compress_2x32_into::<Linked>(iv, left, right, out);
 }
 
-/// [`sha256::compress_half_into`]: `*out = state_to_bytes(compress_half(*iv, right))`.
+/// Write the big-endian state from [`sha256::compress_half_into`] to `*out`.
 #[unsafe(no_mangle)]
 pub extern "C" fn r4s_compress_half(iv: &[u32; 8], right: &[u8; 32], out: &mut [u8; 32]) {
     sha256::compress_half_into::<Linked>(iv, right, out);
@@ -159,8 +156,8 @@ pub extern "C" fn r4s_amr_comp(
     merkle::amr_comp_into::<Linked>(a, b, c, left, right, out);
 }
 
-/// `0` for `Ok(v)`, after storing `v` to `*out`; the [`types::TyError`]
-/// discriminant for `Err`, leaving `*out` alone.
+/// Store the value and return zero on success.
+/// On failure return the [`types::TyError`] discriminant and leave `*out` unchanged.
 #[inline(always)]
 fn ty_result(r: Result<u32, types::TyError>, out: &mut u32) -> u32 {
     match r {
@@ -172,15 +169,14 @@ fn ty_result(r: Result<u32, types::TyError>, out: &mut u32) -> u32 {
     }
 }
 
-/// [`types::ty_bit_width`] of entry `idx` of the arena `tys[..len]`.
-///
-/// Returns `0` and stores the width to `*out`, or returns the
-/// [`types::TyError`] discriminant and leaves `*out` alone.
+/// Query [`types::ty_bit_width`] for `tys[idx]` in the live prefix `tys[..len]`.
+/// Success stores the width in `*out` and returns zero.
+/// Failure returns the [`types::TyError`] discriminant and leaves `*out` unchanged.
 ///
 /// # Safety
 ///
-/// `tys` must be non-null, 4-byte aligned and valid for reads of `tys_len`
-/// [`TyEntry`] values that are not written for the duration of the call.
+/// `tys` must be non-null, 4-byte aligned and readable for `tys_len` consecutive [`TyEntry`] values.
+/// The slice must remain unmodified for the duration of the call.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn r4s_ty_bit_width(
     tys: *const TyEntry,
@@ -189,17 +185,16 @@ pub unsafe extern "C" fn r4s_ty_bit_width(
     idx: u32,
     out: &mut u32,
 ) -> u32 {
-    // SAFETY: the caller upholds the pointer contract above.
+    // The caller guarantees the pointer validity described above.
     let tys = unsafe { core::slice::from_raw_parts(tys, tys_len) };
     ty_result(types::ty_bit_width(tys, len, idx), out)
 }
 
-/// [`types::ty_pad_left`] of the sum at entry `idx` of the arena `tys[..len]`;
-/// result convention and safety contract as for [`r4s_ty_bit_width`].
+/// Query [`types::ty_pad_left`] for `tys[idx]` using the status convention of [`r4s_ty_bit_width`].
 ///
 /// # Safety
 ///
-/// As for [`r4s_ty_bit_width`].
+/// The slice must meet the requirements of [`r4s_ty_bit_width`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn r4s_ty_pad_left(
     tys: *const TyEntry,
@@ -208,17 +203,16 @@ pub unsafe extern "C" fn r4s_ty_pad_left(
     idx: u32,
     out: &mut u32,
 ) -> u32 {
-    // SAFETY: the caller upholds the pointer contract of `r4s_ty_bit_width`.
+    // The caller guarantees the same slice validity as for `r4s_ty_bit_width`.
     let tys = unsafe { core::slice::from_raw_parts(tys, tys_len) };
     ty_result(types::ty_pad_left(tys, len, idx), out)
 }
 
-/// [`types::ty_pad_right`] of the sum at entry `idx` of the arena `tys[..len]`;
-/// result convention and safety contract as for [`r4s_ty_bit_width`].
+/// Query [`types::ty_pad_right`] for `tys[idx]` using the status convention of [`r4s_ty_bit_width`].
 ///
 /// # Safety
 ///
-/// As for [`r4s_ty_bit_width`].
+/// The slice must meet the requirements of [`r4s_ty_bit_width`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn r4s_ty_pad_right(
     tys: *const TyEntry,
@@ -227,13 +221,12 @@ pub unsafe extern "C" fn r4s_ty_pad_right(
     idx: u32,
     out: &mut u32,
 ) -> u32 {
-    // SAFETY: the caller upholds the pointer contract of `r4s_ty_bit_width`.
+    // The caller guarantees the same slice validity as for `r4s_ty_bit_width`.
     let tys = unsafe { core::slice::from_raw_parts(tys, tys_len) };
     ty_result(types::ty_pad_right(tys, len, idx), out)
 }
 
-/// A `2 × 2^32` jet result, returned in `x0`: the carry bit in the low word
-/// and the sum in the high word.
+/// A `2 × 2^32` jet result in `x0` with the carry in the low word and the sum in the high word.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CarryWord {
@@ -252,9 +245,8 @@ fn carry_word((carry, word): (bool, u32)) -> CarryWord {
     }
 }
 
-/// `verify : 2 ⊢ 1` on the cell value `bit`: `1` if the jet succeeds
-/// (`bit` is `1`), `0` if it aborts (`bit` is `0`), as `exec_core_jet` fails
-/// with `JetError::Failed` exactly on a `0` cell.
+/// Run the `verify` jet on one cell.
+/// Return one on success and zero when the input is zero and the jet aborts.
 #[unsafe(no_mangle)]
 pub extern "C" fn r4s_jet_verify(bit: u32) -> u32 {
     u32::from(jet::jet_verify(bit != 0))
@@ -308,31 +300,31 @@ pub extern "C" fn r4s_jet_maj_32(x: u32, y: u32, z: u32) -> u32 {
     jet::jet_maj_32(x, y, z)
 }
 
-/// [`jet::jet_sha_256_iv_into`]: `*out = sha256::IV`.
+/// Write [`sha256::IV`] to `*out` with [`jet::jet_sha_256_iv_into`].
 #[unsafe(no_mangle)]
 pub extern "C" fn r4s_jet_sha_256_iv(out: &mut [u32; 8]) {
     jet::jet_sha_256_iv_into(out);
 }
 
-/// [`jet::jet_sha_256_block_into`]: `*out = compress(*h, block)`, copying `*h`
-/// into `*out` and calling [`r4s_sha256_compress`] on it. Returns status `0`.
+/// Copy `*h` into `*out` and apply [`r4s_sha256_compress`] via [`jet::jet_sha_256_block_into`].
+/// Return status zero.
 #[unsafe(no_mangle)]
 pub extern "C" fn r4s_jet_sha_256_block(h: &[u32; 8], block: &[u8; 64], out: &mut [u32; 8]) -> u32 {
     jet::jet_sha_256_block_into::<Linked>(h, block, out);
     0
 }
 
-/// [`bit_machine::get_bit`] of `cells[..len]`: returns `0` and stores the
-/// cell (`0` or `1`) to `*out`, or returns the [`bit_machine::ExecError`]
-/// discriminant and leaves `*out` alone.
+/// Read one cell with [`bit_machine::get_bit`].
+/// Success stores zero or one in `*out` and returns zero.
+/// Failure returns the [`bit_machine::ExecError`] discriminant and leaves `*out` unchanged.
 ///
 /// # Safety
 ///
-/// `cells` must be valid for reads of `len` bytes that are not written for
-/// the duration of the call.
+/// `cells` must be non-null and readable for `len` bytes.
+/// The slice must remain unmodified for the duration of the call.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn r4s_get_bit(cells: *const u8, len: usize, pos: u32, out: &mut u32) -> u32 {
-    // SAFETY: the caller upholds the pointer contract above.
+    // The caller guarantees the pointer validity described above.
     let cells = unsafe { core::slice::from_raw_parts(cells, len) };
     match bit_machine::get_bit(cells, pos) {
         Ok(b) => {
@@ -343,16 +335,15 @@ pub unsafe extern "C" fn r4s_get_bit(cells: *const u8, len: usize, pos: u32, out
     }
 }
 
-/// [`bit_machine::set_bit`] of `cells[..len]`: returns `0`, or the
-/// [`bit_machine::ExecError`] discriminant, writing nothing.
+/// Write one cell with [`bit_machine::set_bit`] and return zero.
+/// On failure return the [`bit_machine::ExecError`] discriminant without writing.
 ///
 /// # Safety
 ///
-/// `cells` must be valid for reads and writes of `len` bytes that nothing
-/// else accesses for the duration of the call.
+/// `cells` must be non-null and valid for exclusive access to `len` bytes throughout the call.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn r4s_set_bit(cells: *mut u8, len: usize, pos: u32, bit: u8) -> u32 {
-    // SAFETY: the caller upholds the pointer contract above.
+    // The caller guarantees the pointer validity described above.
     let cells = unsafe { core::slice::from_raw_parts_mut(cells, len) };
     match bit_machine::set_bit(cells, pos, bit) {
         Ok(()) => 0,
@@ -366,8 +357,8 @@ pub extern "C" fn r4s_is_consensus_cost_valid(cost: u32) -> u32 {
     u32::from(analysis::is_consensus_cost_valid(cost))
 }
 
-/// `0` for `Ok(v)`, after storing `v` to `*out`; the
-/// [`analysis::AnalysisError`] discriminant for `Err`, leaving `*out` alone.
+/// Store the value and return zero on success.
+/// On failure return the [`analysis::AnalysisError`] discriminant and leave `*out` unchanged.
 #[inline(always)]
 fn analysis_result(r: Result<u32, analysis::AnalysisError>, out: &mut u32) -> u32 {
     match r {
@@ -379,19 +370,19 @@ fn analysis_result(r: Result<u32, analysis::AnalysisError>, out: &mut u32) -> u3
     }
 }
 
-/// [`analysis::total_frames`] of `*b`, with the status convention of `analysis_result`.
+/// Store [`analysis::total_frames`] in `*out` and return zero.
+/// On failure return the [`analysis::AnalysisError`] discriminant and leave `*out` unchanged.
 #[unsafe(no_mangle)]
 pub extern "C" fn r4s_total_frames(b: &NodeBounds, out: &mut u32) -> u32 {
     analysis_result(analysis::total_frames(*b), out)
 }
 
-/// [`analysis::total_cells`] of `*node` with bounds `*b` over the type arena
-/// `tys[..ty_len]`, with the status convention of `analysis_result`.
+/// Compute [`analysis::total_cells`] for `*node` and bounds `*b` over `tys[..ty_len]`.
+/// Use the same status and output convention as [`r4s_total_frames`].
 ///
 /// # Safety
 ///
-/// `tys` must be non-null, 4-byte aligned and valid for reads of `tys_len`
-/// [`TyEntry`] values that are not written for the duration of the call.
+/// The slice must meet the requirements of [`r4s_ty_bit_width`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn r4s_total_cells(
     tys: *const TyEntry,
@@ -401,7 +392,7 @@ pub unsafe extern "C" fn r4s_total_cells(
     b: &NodeBounds,
     out: &mut u32,
 ) -> u32 {
-    // SAFETY: the caller upholds the pointer contract above.
+    // The caller guarantees the pointer validity described above.
     let tys = unsafe { core::slice::from_raw_parts(tys, tys_len) };
     analysis_result(analysis::total_cells(tys, ty_len, *node, *b), out)
 }
@@ -583,14 +574,16 @@ impl secp::Curve for Linked {
     }
 }
 
-/// Add two Jacobian points. The output is the Z ratio followed by X, Y, Z.
+/// Add two Jacobian points.
+/// The output is the Z ratio followed by X, Y, Z.
 #[unsafe(no_mangle)]
 #[inline(never)]
 pub extern "C" fn r4s_gej_add(a: &[Fe; 3], b: &[Fe; 3], out: &mut [Fe; 4]) {
     secp::gej_add::<Linked>(a, b, out)
 }
 
-/// Add an affine point. The output is the Z ratio followed by X, Y, Z.
+/// Add an affine point.
+/// The output is the Z ratio followed by X, Y, Z.
 #[unsafe(no_mangle)]
 #[inline(never)]
 pub extern "C" fn r4s_gej_add_ge(a: &[Fe; 3], b: &[Fe; 2], out: &mut [Fe; 4]) {
@@ -627,8 +620,7 @@ pub extern "C" fn r4s_fe_multiply_beta(x: &Fe, out: &mut Fe) {
 #[unsafe(no_mangle)]
 #[inline(never)]
 pub extern "C" fn r4s_scalar_multiply(x: &Fe, y: &Fe, out: &mut Fe) {
-    // Copy each limb across the by-value Rust ABI so the soft-float build
-    // stays self-contained (an aggregate assignment calls memcpy).
+    // Copy individual limbs so the soft-float build needs no external `memcpy` for the aggregate.
     let copy = |a: &Fe| [a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7]];
     *out = copy(&secp::SCALAR_MULTIPLY(copy(x), copy(y)));
 }
@@ -661,8 +653,37 @@ pub extern "C" fn r4s_gej_rescale(a: &[Fe; 3], c: &Fe, out: &mut [Fe; 3]) {
 mod tests {
     use super::*;
 
+    const ZERO: Fe = [0; 8];
+    const ONE: Fe = [1, 0, 0, 0, 0, 0, 0, 0];
+    const MAX: Fe = [u32::MAX; 8];
+    const FIELD_PRIME: Fe = [
+        0xffff_fc2f,
+        0xffff_fffe,
+        u32::MAX,
+        u32::MAX,
+        u32::MAX,
+        u32::MAX,
+        u32::MAX,
+        u32::MAX,
+    ];
+    const GROUP_ORDER: Fe = [
+        0xd036_4141,
+        0xbfd2_5e8c,
+        0xaf48_a03b,
+        0xbaae_dce6,
+        0xffff_fffe,
+        u32::MAX,
+        u32::MAX,
+        u32::MAX,
+    ];
+
+    fn predecessor(mut limbs: Fe) -> Fe {
+        limbs[0] -= 1;
+        limbs
+    }
+
     #[test]
-    fn forwarders_match_core() {
+    fn sha256_word_exports_match_core() {
         let (x, y, z) = (0x6a09_e667, 0xbb67_ae85, 0x3c6e_f372);
         assert_eq!(r4s_sha256_ch(x, y, z), sha256::ch(x, y, z));
         assert_eq!(r4s_sha256_maj(x, y, z), sha256::maj(x, y, z));
@@ -674,70 +695,63 @@ mod tests {
 
     #[test]
     fn field_and_scalar_boundaries() {
-        let p = [
-            0xfffffc2f, 0xfffffffe, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff,
-            0xffffffff,
+        type Unary = extern "C" fn(&Fe, &mut Fe);
+        type Binary = extern "C" fn(&Fe, &Fe, &mut Fe);
+        type Predicate = extern "C" fn(&Fe) -> u32;
+        let cases: [(Fe, Unary, Unary, Binary, Predicate); 2] = [
+            (
+                FIELD_PRIME,
+                r4s_fe_normalize,
+                r4s_fe_negate,
+                r4s_fe_add,
+                r4s_fe_is_zero,
+            ),
+            (
+                GROUP_ORDER,
+                r4s_scalar_normalize,
+                r4s_scalar_negate,
+                r4s_scalar_add,
+                r4s_scalar_is_zero,
+            ),
         ];
-        let n = [
-            0xd0364141, 0xbfd25e8c, 0xaf48a03b, 0xbaaedce6, 0xfffffffe, 0xffffffff, 0xffffffff,
-            0xffffffff,
-        ];
-        let one = [1, 0, 0, 0, 0, 0, 0, 0];
-        let mut out = [u32::MAX; 8];
-        r4s_fe_normalize(&p, &mut out);
-        assert_eq!(out, [0; 8]);
-        assert_eq!(r4s_fe_is_zero(&p), 1);
-        assert_eq!(r4s_fe_is_odd(&p), 0);
-        assert_eq!(r4s_fe_is_zero(&one), 0);
-        assert_eq!(r4s_fe_is_odd(&one), 1);
-        r4s_fe_add(&p, &one, &mut out);
-        assert_eq!(out, one);
-        r4s_fe_negate(&p, &mut out);
-        assert_eq!(out, [0; 8]);
-        out = [u32::MAX; 8];
-        r4s_scalar_normalize(&n, &mut out);
-        assert_eq!(out, [0; 8]);
-        assert_eq!(r4s_scalar_is_zero(&n), 1);
-        assert_eq!(r4s_scalar_is_zero(&one), 0);
-        r4s_scalar_add(&n, &one, &mut out);
-        assert_eq!(out, one);
-        r4s_scalar_negate(&n, &mut out);
-        assert_eq!(out, [0; 8]);
+        for (modulus, normalize, negate, add, is_zero) in cases {
+            let mut out = MAX;
+            normalize(&modulus, &mut out);
+            assert_eq!(out, ZERO);
+            assert_eq!(is_zero(&modulus), 1);
+            assert_eq!(is_zero(&ONE), 0);
+            add(&modulus, &ONE, &mut out);
+            assert_eq!(out, ONE);
+            negate(&modulus, &mut out);
+            assert_eq!(out, ZERO);
 
-        // The sum of two canonical minus ones carries beyond bit 255.
-        let mut pm1 = p;
-        pm1[0] -= 1;
-        r4s_fe_negate(&one, &mut out);
-        assert_eq!(out, pm1);
-        r4s_fe_add(&pm1, &pm1, &mut out);
-        let mut pm2 = pm1;
-        pm2[0] -= 1;
-        assert_eq!(out, pm2);
-        r4s_fe_multiply(&p, &pm1, &mut out);
-        assert_eq!(out, [0; 8]);
-        r4s_fe_square(&pm1, &mut out);
-        assert_eq!(out, one);
-        let mut nm1 = n;
-        nm1[0] -= 1;
-        r4s_scalar_negate(&one, &mut out);
-        assert_eq!(out, nm1);
-        r4s_scalar_add(&nm1, &nm1, &mut out);
-        let mut nm2 = nm1;
-        nm2[0] -= 1;
-        assert_eq!(out, nm2);
+            // Adding two canonical minus ones carries beyond bit 255.
+            let minus_one = predecessor(modulus);
+            negate(&ONE, &mut out);
+            assert_eq!(out, minus_one);
+            add(&minus_one, &minus_one, &mut out);
+            assert_eq!(out, predecessor(minus_one));
+        }
+        assert_eq!(r4s_fe_is_odd(&FIELD_PRIME), 0);
+        assert_eq!(r4s_fe_is_odd(&ONE), 1);
     }
 
     #[test]
     fn field_products() {
-        let mut out = [0; 8];
-        let max = [u32::MAX; 8];
-        // 2^256 - 1 reduces to 2^32 + 976. Exercise the full carry chain
-        // with coincident read-only operands and a noncanonical input.
+        let mut out = MAX;
+        let minus_one = predecessor(FIELD_PRIME);
+        r4s_fe_multiply(&FIELD_PRIME, &minus_one, &mut out);
+        assert_eq!(out, ZERO);
+        r4s_fe_square(&minus_one, &mut out);
+        assert_eq!(out, ONE);
+
+        // 2^256 - 1 reduces to 2^32 + 976.
+        // Exercise the full carry chain with coincident read-only operands and a noncanonical input.
         let square = [976 * 976, 2 * 976, 1, 0, 0, 0, 0, 0];
-        r4s_fe_multiply(&max, &max, &mut out);
+        r4s_fe_multiply(&MAX, &MAX, &mut out);
         assert_eq!(out, square);
         out.fill(0);
-        r4s_fe_square(&max, &mut out);
+        r4s_fe_square(&MAX, &mut out);
         assert_eq!(out, square);
         let x = [1, 0, 0, 0, 0, 0, 0, 1 << 31];
         let y = [17, 0, 0, 0, 0, 0, 0, 1];
@@ -747,40 +761,44 @@ mod tests {
         assert_eq!(out, [0; 8]);
     }
 
-    // The jet reads big-endian frames, the ABI takes least significant limbs first.
+    // Jets read big-endian frames.
+    // The ABI takes the least significant limb first.
     fn frame(point: &[Fe]) -> Vec<u8> {
-        let mut bytes = vec![0; point.len() * 32];
-        for (dst, word) in bytes
-            .as_chunks_mut::<4>()
-            .0
-            .iter_mut()
-            .zip(point.iter().flat_map(|a| a.iter().rev()))
-        {
-            *dst = word.to_be_bytes();
-        }
-        bytes
+        point
+            .iter()
+            .flat_map(|coordinate| coordinate.iter().rev())
+            .flat_map(|word| word.to_be_bytes())
+            .collect()
+    }
+
+    #[track_caller]
+    fn check_jet(id: u32, input: &[Fe], expected: &[Fe]) {
+        let mut cells = frame(input);
+        let bits = expected.len() as u32 * 256;
+        assert_eq!(
+            jet::exec_core_jet(id, &mut cells, 0, 0),
+            Ok(bits),
+            "jet {id}"
+        );
+        assert_eq!(frame(expected), cells[..expected.len() * 32], "jet {id}");
+    }
+
+    #[track_caller]
+    fn check_predicate(id: u32, input: &[Fe], expected: u32) {
+        let mut cells = frame(input);
+        assert_eq!(jet::exec_core_jet(id, &mut cells, 0, 0), Ok(1), "jet {id}");
+        assert_eq!(expected, u32::from(cells[0] >> 7), "jet {id}");
     }
 
     #[test]
     fn scalar_products_and_endomorphisms_match_core_jets() {
-        let n = [
-            0xd0364141, 0xbfd25e8c, 0xaf48a03b, 0xbaaedce6, 0xfffffffe, 0xffffffff, 0xffffffff,
-            0xffffffff,
-        ];
-        let mut nm1 = n;
-        nm1[0] -= 1;
-        let one = [1, 0, 0, 0, 0, 0, 0, 0];
-        let operands = [[0; 8], one, nm1, n, [u32::MAX; 8], secp::LAMBDA];
+        let minus_one = predecessor(GROUP_ORDER);
+        let operands = [ZERO, ONE, minus_one, GROUP_ORDER, MAX, secp::LAMBDA];
         let mut out = [0; 8];
         for x in operands {
             for y in operands {
                 r4s_scalar_multiply(&x, &y, &mut out);
-                let mut cells = frame(&[x, y]);
-                assert_eq!(
-                    jet::exec_core_jet(jet::JET_SCALAR_MULTIPLY, &mut cells, 0, 0),
-                    Ok(256)
-                );
-                assert_eq!(frame(&[out]), cells[..32]);
+                check_jet(jet::JET_SCALAR_MULTIPLY, &[x, y], &[out]);
             }
             let unary: [(_, extern "C" fn(&Fe, &mut Fe)); 3] = [
                 (jet::JET_FE_MULTIPLY_BETA, r4s_fe_multiply_beta),
@@ -789,13 +807,11 @@ mod tests {
             ];
             for (id, op) in unary {
                 op(&x, &mut out);
-                let mut cells = frame(&[x]);
-                assert_eq!(jet::exec_core_jet(id, &mut cells, 0, 0), Ok(256));
-                assert_eq!(frame(&[out]), cells);
+                check_jet(id, &[x], &[out]);
             }
         }
-        r4s_scalar_square(&nm1, &mut out);
-        assert_eq!(out, one);
+        r4s_scalar_square(&minus_one, &mut out);
+        assert_eq!(out, ONE);
     }
 
     #[test]
@@ -808,67 +824,50 @@ mod tests {
             0xfb10d4b8, 0x9c47d08f, 0xa6855419, 0xfd17b448, 0x0e1108a8, 0x5da4fbfc, 0x26a3c465,
             0x483ada77,
         ];
-        let p = [
-            0xfffffc2f, 0xfffffffe, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff,
-            0xffffffff,
-        ];
-        let zero = [0; 8];
-        let one = [1, 0, 0, 0, 0, 0, 0, 0];
-        let max = [u32::MAX; 8];
         assert_eq!(r4s_ge_is_on_curve(&[gx, gy]), 1);
-        assert_eq!(r4s_ge_is_on_curve(&[gx, zero]), 0);
+        assert_eq!(r4s_ge_is_on_curve(&[gx, ZERO]), 0);
         for a in [
-            [gx, gy, one],
-            [gx, gy, zero],
-            [max, gy, p],
-            [gx, zero, one],
-            [p, max, gy],
-            [max; 3],
+            [gx, gy, ONE],
+            [gx, gy, ZERO],
+            [MAX, gy, FIELD_PRIME],
+            [gx, ZERO, ONE],
+            [FIELD_PRIME, MAX, gy],
+            [MAX; 3],
         ] {
             for (id, bit) in [
                 (jet::JET_GEJ_IS_INFINITY, r4s_gej_is_infinity(&a)),
                 (jet::JET_GE_IS_ON_CURVE, r4s_ge_is_on_curve(&[a[0], a[1]])),
             ] {
-                let mut cells = frame(&a);
-                assert_eq!(jet::exec_core_jet(id, &mut cells, 0, 0), Ok(1));
-                assert_eq!(bit, u32::from(cells[0] >> 7));
+                check_predicate(id, &a, bit);
             }
-            for c in [zero, one, p, max, gx] {
-                let mut scaled = [max; 3];
+            for c in [ZERO, ONE, FIELD_PRIME, MAX, gx] {
+                let mut scaled = [MAX; 3];
                 r4s_gej_rescale(&a, &c, &mut scaled);
-                let mut cells = frame(&[a[0], a[1], a[2], c]);
-                assert_eq!(
-                    jet::exec_core_jet(jet::JET_GEJ_RESCALE, &mut cells, 0, 0),
-                    Ok(768)
-                );
-                assert_eq!(frame(&scaled), cells[..96]);
+                check_jet(jet::JET_GEJ_RESCALE, &[a[0], a[1], a[2], c], &scaled);
             }
-            let mut neg = [max; 3];
-            let mut dbl = [max; 3];
+            let mut neg = [MAX; 3];
+            let mut dbl = [MAX; 3];
             r4s_gej_negate(&a, &mut neg);
             r4s_gej_double(&a, &mut dbl);
-            for (id, out) in [(jet::JET_GEJ_NEGATE, neg), (jet::JET_GEJ_DOUBLE, dbl)] {
-                let mut cells = frame(&a);
-                assert_eq!(jet::exec_core_jet(id, &mut cells, 0, 0), Ok(768));
-                assert_eq!(frame(&out), cells);
-            }
+            check_jet(jet::JET_GEJ_NEGATE, &a, &neg);
+            check_jet(jet::JET_GEJ_DOUBLE, &a, &dbl);
         }
 
-        let mut minus_g = [zero; 3];
-        let g = [gx, gy, one];
+        let mut minus_g = [ZERO; 3];
+        let g = [gx, gy, ONE];
         r4s_gej_negate(&g, &mut minus_g);
-        let mut twice_g = [zero; 3];
+        let mut twice_g = [ZERO; 3];
         r4s_gej_double(&g, &mut twice_g);
         let two = [2, 0, 0, 0, 0, 0, 0, 0];
-        let mut scaled = [zero, zero, two];
+        let mut scaled = [ZERO, ZERO, two];
         r4s_fe_multiply(&gx, &[4, 0, 0, 0, 0, 0, 0, 0], &mut scaled[0]);
         r4s_fe_multiply(&gy, &[8, 0, 0, 0, 0, 0, 0, 0], &mut scaled[1]);
-        let mut p1 = p;
+        let mut p1 = FIELD_PRIME;
         p1[0] += 1;
         for (a, b) in [
-            ([max, gy, p], g),
-            (g, [max, gy, p]),
-            ([one, gy, p], [max, gx, zero]),
+            ([MAX, gy, FIELD_PRIME], g),
+            (g, [MAX, gy, FIELD_PRIME]),
+            ([ONE, gy, FIELD_PRIME], [MAX, gx, ZERO]),
             (g, g),
             (g, minus_g),
             (scaled, g),
@@ -876,45 +875,37 @@ mod tests {
             (scaled, minus_g),
             (twice_g, g),
             (g, twice_g),
-            ([max; 3], [p1, max, p1]),
-            ([p1, p, p1], [one, zero, one]),
+            ([MAX; 3], [p1, MAX, p1]),
+            ([p1, FIELD_PRIME, p1], [ONE, ZERO, ONE]),
         ] {
             let q = [b[0], b[1]];
-            let input = [frame(&a), frame(&b)].concat();
-            let mut full = [max; 4];
-            let mut mixed = [max; 4];
+            let input = [a[0], a[1], a[2], b[0], b[1], b[2]];
+            let affine = &input[..5];
+            let mut full = [MAX; 4];
+            let mut mixed = [MAX; 4];
             r4s_gej_add(&a, &b, &mut full);
             r4s_gej_add_ge(&a, &q, &mut mixed);
-            for (id, len, expected) in [
-                (jet::JET_GEJ_ADD, 192, &full[1..]),
-                (jet::JET_GEJ_GE_ADD, 160, &mixed[1..]),
-                (jet::JET_GEJ_GE_ADD_EX, 160, &mixed[..]),
-            ] {
-                let mut cells = input[..len].to_vec();
-                let bits = (expected.len() * 256) as u32;
-                assert_eq!(jet::exec_core_jet(id, &mut cells, 0, 0), Ok(bits));
-                assert_eq!(frame(expected), &cells[..expected.len() * 32]);
-            }
-            for (id, len, bit) in [
-                (jet::JET_GEJ_EQUIV, 192, r4s_gej_equiv(&a, &b)),
-                (jet::JET_GEJ_GE_EQUIV, 160, r4s_gej_ge_equiv(&a, &q)),
-            ] {
-                let mut cells = input[..len].to_vec();
-                assert_eq!(jet::exec_core_jet(id, &mut cells, 0, 0), Ok(1));
-                assert_eq!(bit, u32::from(cells[0] >> 7));
-            }
-            if b[2] == one {
+            check_jet(jet::JET_GEJ_ADD, &input, &full[1..]);
+            check_jet(jet::JET_GEJ_GE_ADD, affine, &mixed[1..]);
+            check_jet(jet::JET_GEJ_GE_ADD_EX, affine, &mixed);
+            check_predicate(jet::JET_GEJ_EQUIV, &input, r4s_gej_equiv(&a, &b));
+            check_predicate(jet::JET_GEJ_GE_EQUIV, affine, r4s_gej_ge_equiv(&a, &q));
+            if b[2] == ONE {
                 assert_eq!(full, mixed);
             }
         }
     }
 
+    fn abc_block() -> [u8; 64] {
+        let mut block = [0; 64];
+        block[..4].copy_from_slice(b"abc\x80");
+        block[63] = 24;
+        block
+    }
+
     #[test]
     fn compress_forwarder_matches_core() {
-        let mut block = [0u8; 64];
-        block[..3].copy_from_slice(b"abc");
-        block[3] = 0x80;
-        block[63] = 24;
+        let block = abc_block();
         let mut state = sha256::IV;
         r4s_sha256_compress(&mut state, &block);
         assert_eq!(state, sha256::compress(sha256::IV, &block));
@@ -928,13 +919,13 @@ mod tests {
         let expected = sha256::round(state, k, w);
 
         let mut out = [0u32; 8];
-        // SAFETY: distinct, live, aligned `[u32; 8]` buffers.
+        // Both buffers are live, distinct and aligned for eight words.
         unsafe { r4s_sha256_round(&state, k, w, &mut out) };
         assert_eq!(out, expected);
 
         let mut inout = state;
         let p = &raw mut inout;
-        // SAFETY: one live, aligned buffer used as both input and output.
+        // The same live, aligned buffer serves as input and output.
         unsafe { r4s_sha256_round(p, k, w, p) };
         assert_eq!(inout, expected);
     }
@@ -988,7 +979,7 @@ mod tests {
             for idx in [one, two, four, sum, 7] {
                 for (export, core) in CASES {
                     let mut out = 0xdead_beef;
-                    // SAFETY: `p` points to `tys`, which holds `tys_len <= 4` entries.
+                    // The array behind `p` has four entries and `tys_len` never exceeds four.
                     let code = unsafe { export(p, tys_len, len, idx, &mut out) };
                     match core(&tys[..tys_len], len, idx) {
                         Ok(v) => assert_eq!((code, out), (0, v)),
@@ -1002,7 +993,7 @@ mod tests {
     const WORDS: [u32; 7] = [0, 1, 2, 0x7fff_ffff, 0x8000_0000, 0xffff_fffe, 0xffff_ffff];
 
     #[test]
-    fn jet_exports_match_core() {
+    fn word_jet_exports_match_core() {
         assert_eq!(r4s_jet_verify(0), 0);
         assert_eq!(r4s_jet_verify(1), 1);
         assert_eq!(r4s_jet_verify(u32::MAX), 1);
@@ -1025,13 +1016,14 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn sha256_jet_exports_match_core() {
         let mut out = [0u32; 8];
         r4s_jet_sha_256_iv(&mut out);
         assert_eq!(out, sha256::IV);
-        let mut block = [0u8; 64];
-        block[..3].copy_from_slice(b"abc");
-        block[3] = 0x80;
-        block[63] = 24;
+        let block = abc_block();
         let h = [1, 2, 3, 4, 5, 6, 7, 8];
         for h in [sha256::IV, h] {
             assert_eq!(r4s_jet_sha_256_block(&h, &block, &mut out), 0);
@@ -1045,7 +1037,7 @@ mod tests {
         for len in 0..=cells.len() {
             for pos in [0, 1, 6, 7, 8, 15, 16, 23, 24, 31, u32::MAX] {
                 let mut out = 0xdead_beef;
-                // SAFETY: `cells` holds at least `len` bytes.
+                // The read stays within the live `len`-byte prefix of `cells`.
                 let code = unsafe { r4s_get_bit(cells.as_ptr(), len, pos, &mut out) };
                 match bit_machine::get_bit(&cells[..len], pos) {
                     Ok(b) => assert_eq!((code, out), (0, u32::from(b))),
@@ -1054,7 +1046,7 @@ mod tests {
                 for bit in [0, 1, 2, 3] {
                     let mut ours = cells;
                     let mut core = cells;
-                    // SAFETY: `ours` holds at least `len` bytes.
+                    // The write has exclusive access to the live `len`-byte prefix of `ours`.
                     let code = unsafe { r4s_set_bit(ours.as_mut_ptr(), len, pos, bit) };
                     match bit_machine::set_bit(&mut core[..len], pos, bit) {
                         Ok(()) => assert_eq!(code, 0),
@@ -1111,7 +1103,7 @@ mod tests {
                             aux2: 0,
                         };
                         let mut out = 0xdead_beef;
-                        // SAFETY: `arena` holds `tys_len <= 4` entries.
+                        // The four entries in `arena` cover all `tys_len` reads.
                         let code = unsafe {
                             r4s_total_cells(arena.as_ptr(), tys_len, len, &node, &b, &mut out)
                         };

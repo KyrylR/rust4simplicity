@@ -1,37 +1,22 @@
-//! Zero-allocation Bit Machine executing a node arena, matching
-//! `BitMachine::exec` in `rust-simplicity/src/bit_machine/mod.rs` and
-//! `translate` in `Spec/Translate.lean`.
+//! Execute a typed DAG on the Bit Machine with caller-owned buffers.
 //!
-//! [`exec_into`] runs node `root_idx` with caller-owned buffers:
+//! [`exec_into`] follows `BitMachine::exec` in `rust-simplicity` and `translate` in `Spec/Translate.lean`.
+//! The step limit bounds execution even for cyclic arenas.
 //!
-//! - `cells`: the cell array, one bit per cell, MSB-first (cell `pos` is bit
-//!   `7 - pos % 8` of byte `pos / 8`). Frames occupy `[0, cell_top)`
-//!   contiguously and are freed in LIFO order. Skipped (padding) cells are
-//!   left unwritten, as upstream does.
-//! - `read_frames`, `write_frames`: the two frame stacks. Their combined live
-//!   count (`runStateFrames` in `Spec/BitMachine.lean`) may not exceed the
-//!   shorter of the two slices, so each needs
-//!   [`total_frames`](crate::analysis::total_frames) slots.
-//! - `call_stack`: pending [`CallStep`]s, the continuation of upstream's
-//!   `CallStack`; it needs `max_stack` slots
-//!   ([`NodeBounds`](crate::analysis::NodeBounds)).
+//! # Buffer sizes
 //!
-//! `cells` is sized by [`total_cells`](crate::analysis::total_cells):
-//! `Spec/StaticAnalysis.lean` bounds the cells and frames of every run of
-//! `translate` by `totalCells` and `totalFrames`. (A `witness` writes straight
-//! into the active write frame, so the `|B|` extra cells that the analysis
-//! counts for it, as upstream does, go unused.) Every run pops at most
-//! `max_steps` call steps, so it terminates on any input, including cyclic
-//! arenas.
+//! - Allocate [`total_cells`](crate::analysis::total_cells) bits in `cells`, most significant bit first.
+//! - Give `read_frames` and `write_frames` at least [`total_frames`](crate::analysis::total_frames) slots each.
+//! - Reserve [`max_stack`](crate::analysis::NodeBounds::max_stack) entries in `call_stack` for pending steps.
 //!
-//! A `jet` node dispatches jet `aux0` in the active Core, Bitcoin, or Elements
-//! profile on the cells at the read cursor (left in place) and writes its
-//! output at the write cursor, as `BitMachine::exec_jet` does upstream.
+//! Cell `pos` occupies bit `7 - pos % 8` of byte `pos / 8`.
+//! Frames fill `[0, cell_top)` and are released in reverse order.
+//! Their combined live count must fit in the shorter frame stack.
+//! Skipping padding leaves the underlying cells untouched.
+//! Witnesses write directly into the active frame, leaving the extra cells in their static bound unused.
 //!
-//! Functions follow the Hax/Charon/Aeneas extraction style (guarded slice
-//! indices, no iterators, closures, recursion, generics, `?`, `unwrap`, or
-//! allocation); Track B verifies [`get_bit`] and [`set_bit`] in machine code,
-//! while full machine execution is proved at the extracted Rust level.
+//! Each jet runs in the selected Core, Bitcoin or Elements environment.
+//! Track A verifies machine execution and Track B verifies the linked [`get_bit`] and [`set_bit`] functions.
 
 #![forbid(unsafe_code)]
 #![allow(
@@ -53,16 +38,15 @@ use crate::node::{
 };
 use crate::types::{TY_PROD, TY_SUM, TyEntry};
 
-/// [`CallStep::tag`]: run node `arg`.
+/// Run node `arg`.
 pub const STEP_GOTO: u32 = 0;
-/// [`CallStep::tag`]: move the active write frame to the read stack.
+/// Move the active write frame to the read stack.
 pub const STEP_MOVE_FRAME: u32 = 1;
-/// [`CallStep::tag`]: drop the active read frame.
+/// Drop the active read frame.
 pub const STEP_DROP_FRAME: u32 = 2;
-/// [`CallStep::tag`]: copy `arg` cells from the read to the write frame, then
-/// advance the read cursor by `arg`.
+/// Copy `arg` cells from the read frame to the write frame, then advance the read cursor by `arg`.
 pub const STEP_COPY_FWD: u32 = 3;
-/// [`CallStep::tag`]: move the read cursor back by `arg`.
+/// Move the read cursor back by `arg` cells.
 pub const STEP_BACK: u32 = 4;
 
 /// A frame over the cells `[start, end)` with its cursor.
@@ -72,7 +56,7 @@ pub const STEP_BACK: u32 = 4;
 pub struct Frame {
     /// First cell.
     pub start: u32,
-    /// Next cell to read, or to write.
+    /// Next cell to read or write.
     pub cursor: u32,
     /// One past the last cell.
     pub end: u32,
@@ -87,8 +71,7 @@ pub struct Frame {
 pub struct CallStep {
     /// `STEP_*` tag.
     pub tag: u32,
-    /// Node index of [`STEP_GOTO`], cell count of [`STEP_COPY_FWD`] and
-    /// [`STEP_BACK`], otherwise zero.
+    /// Node index of [`STEP_GOTO`], cell count of [`STEP_COPY_FWD`] and [`STEP_BACK`], otherwise zero.
     pub arg: u32,
 }
 
@@ -97,14 +80,12 @@ pub struct CallStep {
 #[cfg_attr(not(hax), derive(Debug, PartialEq, Eq))]
 #[repr(u8)]
 pub enum ExecError {
-    /// A length exceeds its slice, a cursor leaves its frame, or the cells,
-    /// frames, or call stack are full.
+    /// A length exceeds its slice, a cursor leaves its frame, or the cells, frames, or call stack are full.
     OutOfBounds = 1,
-    /// A node or type index is out of range, an `op` is unknown, or a type
-    /// does not have the shape (or a jet the bit widths) its combinator needs.
+    /// A node or type index, opcode, type shape or jet width is invalid.
     InvalidNode = 2,
-    /// A frame stack is empty or misordered: moving a write frame that is not
-    /// full, dropping the input frame, or dropping frames out of LIFO order.
+    /// The frame stack is empty or the requested move or drop would violate frame order.
+    /// Only full write frames can move, and the input frame cannot be dropped.
     FrameOrder = 3,
     /// The pruned branch of `assertl` or `assertr` was reached.
     AssertFailed = 4,
@@ -162,16 +143,14 @@ pub fn set_bit(cells: &mut [u8], pos: u32, bit: u8) -> Result<(), ExecError> {
     }
 }
 
-/// Copies cells `[src, src + len)` of `cells` to `[dst, dst + len)`, one cell
-/// at a time in increasing order. On error nothing is written.
+/// Copies cells `[src, src + len)` of `cells` to `[dst, dst + len)`, one cell at a time in increasing order.
+/// On error nothing is written.
 pub fn copy_bits(cells: &mut [u8], src: u32, dst: u32, len: u32) -> Result<(), ExecError> {
-    let src_end = match src.checked_add(len) {
-        Some(e) => e,
-        None => return Err(ExecError::OutOfBounds),
+    let Some(src_end) = src.checked_add(len) else {
+        return Err(ExecError::OutOfBounds);
     };
-    let dst_end = match dst.checked_add(len) {
-        Some(e) => e,
-        None => return Err(ExecError::OutOfBounds),
+    let Some(dst_end) = dst.checked_add(len) else {
+        return Err(ExecError::OutOfBounds);
     };
     if !bits_fit(cells.len(), src_end) || !bits_fit(cells.len(), dst_end) {
         return Err(ExecError::OutOfBounds);
@@ -199,8 +178,8 @@ pub fn copy_bits(cells: &mut [u8], src: u32, dst: u32, len: u32) -> Result<(), E
     res
 }
 
-/// Copies cells `[src_bit, src_bit + len)` of `src_buf` to
-/// `[dst_bit, dst_bit + len)` of `dst_cells`. On error nothing is written.
+/// Copies cells `[src_bit, src_bit + len)` of `src_buf` to `[dst_bit, dst_bit + len)` of `dst_cells`.
+/// On error nothing is written.
 pub fn copy_from_buf(
     dst_cells: &mut [u8],
     dst_bit: u32,
@@ -208,19 +187,16 @@ pub fn copy_from_buf(
     src_bit: u32,
     len: u32,
 ) -> Result<(), ExecError> {
-    let src_end = match src_bit.checked_add(len) {
-        Some(e) => e,
-        None => return Err(ExecError::OutOfBounds),
+    let Some(src_end) = src_bit.checked_add(len) else {
+        return Err(ExecError::OutOfBounds);
     };
-    let dst_end = match dst_bit.checked_add(len) {
-        Some(e) => e,
-        None => return Err(ExecError::OutOfBounds),
+    let Some(dst_end) = dst_bit.checked_add(len) else {
+        return Err(ExecError::OutOfBounds);
     };
     if !bits_fit(src_buf.len(), src_end) || !bits_fit(dst_cells.len(), dst_end) {
         return Err(ExecError::OutOfBounds);
     }
-    // `s - src_bit == d - dst_bit` throughout, so both bounds are reached
-    // together.
+    // `s - src_bit == d - dst_bit` throughout, so both bounds are reached together.
     let mut res = Ok(());
     let mut s = src_bit;
     let mut d = dst_bit;
@@ -243,8 +219,8 @@ pub fn copy_from_buf(
     res
 }
 
-/// Writes the `8 * bytes.len()` bits of `bytes`, MSB-first, to the cells
-/// starting at `dst`. On error nothing is written.
+/// Writes the `8 * bytes.len()` bits of `bytes`, MSB-first, to the cells starting at `dst`.
+/// On error nothing is written.
 pub fn write_bytes_bits(cells: &mut [u8], dst: u32, bytes: &[u8]) -> Result<(), ExecError> {
     if bytes.len() > (u32::MAX / 8) as usize {
         return Err(ExecError::OutOfBounds);
@@ -321,8 +297,7 @@ fn skip(write_frames: &mut [Frame], regs: &Regs, n: u32) -> Result<(), ExecError
     set_top(write_frames, regs.write_len, with_cursor(w, c))
 }
 
-/// Copies `n` cells from the read cursor to the write cursor and advances the
-/// write cursor.
+/// Copies `n` cells from the read cursor to the write cursor and advances the write cursor.
 fn copy(
     cells: &mut [u8],
     read_frames: &[Frame],
@@ -338,8 +313,7 @@ fn copy(
     set_top(write_frames, regs.write_len, with_cursor(w, c))
 }
 
-/// Copies `n` cells of `buf` from cell `off` to the write cursor and advances
-/// the write cursor.
+/// Copies `n` cells of `buf` from cell `off` to the write cursor and advances the write cursor.
 fn write_buf(
     cells: &mut [u8],
     write_frames: &mut [Frame],
@@ -393,9 +367,8 @@ fn new_frame(
     if w >= cap || regs.read_len as usize >= cap - w {
         return Err(ExecError::OutOfBounds);
     }
-    let end = match regs.cell_top.checked_add(n) {
-        Some(e) => e,
-        None => return Err(ExecError::OutOfBounds),
+    let Some(end) = regs.cell_top.checked_add(n) else {
+        return Err(ExecError::OutOfBounds);
     };
     if !bits_fit(cells_len, end) {
         return Err(ExecError::OutOfBounds);
@@ -415,8 +388,7 @@ fn new_frame(
     Ok(())
 }
 
-/// Moves the active write frame, which must be full, to the read stack with
-/// its cursor at its start.
+/// Moves the active write frame, which must be full, to the read stack with its cursor at its start.
 fn move_frame(
     read_frames: &mut [Frame],
     write_frames: &[Frame],
@@ -440,8 +412,7 @@ fn move_frame(
     Ok(())
 }
 
-/// Drops the active read frame, which must not be the input frame and must
-/// end at `cell_top`, and frees its cells.
+/// Drops the active read frame, which must not be the input frame and must end at `cell_top`, and frees its cells.
 fn drop_frame(read_frames: &[Frame], regs: &mut Regs) -> Result<(), ExecError> {
     if regs.read_len < 2 {
         return Err(ExecError::FrameOrder);
@@ -467,7 +438,7 @@ fn push(call_stack: &mut [CallStep], regs: &mut Regs, tag: u32, arg: u32) -> Res
     Ok(())
 }
 
-/// `nodes[idx]`: `InvalidNode` if `idx >= node_len`.
+/// Look up `nodes[idx]` or return `InvalidNode` for `idx >= node_len`.
 fn node_at(nodes: &[Node], node_len: usize, idx: u32) -> Result<Node, ExecError> {
     let i = idx as usize;
     if i >= node_len {
@@ -479,7 +450,7 @@ fn node_at(nodes: &[Node], node_len: usize, idx: u32) -> Result<Node, ExecError>
     Ok(nodes[i])
 }
 
-/// `tys[idx]`: `InvalidNode` if `idx >= ty_len`.
+/// Look up `tys[idx]` or return `InvalidNode` for `idx >= ty_len`.
 fn ty_at(tys: &[TyEntry], ty_len: usize, idx: u32) -> Result<TyEntry, ExecError> {
     let i = idx as usize;
     if i >= ty_len {
@@ -516,8 +487,7 @@ fn sum_pads(tys: &[TyEntry], ty_len: usize, idx: u32) -> Result<(u32, u32), Exec
     Ok((m - aw, m - bw))
 }
 
-/// `injl t` (`bit = 0`) or `injr t` (`bit = 1`): writes the tag and padding
-/// of the target sum, then runs `t`.
+/// Write the tag for `injl` or `injr`, skip the target sum's padding, then schedule `t`.
 fn exec_inj(
     tys: &[TyEntry],
     ty_len: usize,
@@ -535,7 +505,7 @@ fn exec_inj(
     push(call_stack, regs, STEP_GOTO, node.left)
 }
 
-/// `drop t : A × B ⊢ C`: runs `t` on `B` by skipping `A` in the read frame.
+/// Run `drop t` on `A × B` by skipping `A` and running `t` on `B`.
 fn exec_drop(
     tys: &[TyEntry],
     ty_len: usize,
@@ -551,8 +521,7 @@ fn exec_drop(
     push(call_stack, regs, STEP_GOTO, node.left)
 }
 
-/// `comp s t : A ⊢ C` with `s : A ⊢ B`: runs `s` into a new frame for `B`,
-/// then `t` reading it.
+/// Compose `s` and `t` by writing the intermediate value into a new frame for `t` to read.
 fn exec_comp(
     tys: &[TyEntry],
     ty_len: usize,
@@ -574,8 +543,7 @@ fn exec_comp(
     push(call_stack, regs, STEP_GOTO, node.left)
 }
 
-/// `case s t`, `assertl s _`, or `assertr _ t` on `(A + B) × C`: peeks the
-/// tag, skips it and its padding, and runs the selected branch.
+/// Read the tag of `(A + B) × C`, skip the tag and padding, then schedule the selected case or assertion branch.
 fn exec_case(
     tys: &[TyEntry],
     ty_len: usize,
@@ -603,18 +571,16 @@ fn exec_case(
         }
         (pad_r, node.right)
     };
-    let n = match pad.checked_add(1) {
-        Some(n) => n,
-        None => return Err(ExecError::OutOfBounds),
+    let Some(n) = pad.checked_add(1) else {
+        return Err(ExecError::OutOfBounds);
     };
     checked!(fwd(read_frames, regs, n));
     checked!(push(call_stack, regs, STEP_BACK, n));
     push(call_stack, regs, STEP_GOTO, next)
 }
 
-/// `disconnect s t : A ⊢ B × D` with `s : 2^256 × A ⊢ B × C` and `t : C ⊢ D`:
-/// runs `s` on `(cmr(t), a)`, copies its `B` to the output, and runs `t` on
-/// its `C`.
+/// Run `disconnect s t` on input `a` by feeding `(cmr(t), a)` to `s`.
+/// Copy the `B` part of its `B × C` output and run `t` on the remaining `C` to produce `B × D`.
 fn exec_disconnect(
     tys: &[TyEntry],
     ty_len: usize,
@@ -652,7 +618,7 @@ fn exec_disconnect(
         None => return Err(ExecError::InvalidNode),
     }
 
-    // Feed s the commitment of t followed by the input.
+    // Feed `s` the commitment of `t` followed by the input.
     let read_cap = read_frames.len();
     checked!(new_frame(cells.len(), read_cap, write_frames, regs, src_w));
     checked!(write_buf(cells, write_frames, regs, &cmr, 0, 256));
@@ -660,7 +626,7 @@ fn exec_disconnect(
     checked!(move_frame(read_frames, write_frames, regs));
     checked!(new_frame(cells.len(), read_cap, write_frames, regs, tgt_w));
 
-    // Push in reverse so s runs first, followed by the copy of B and the call to t.
+    // Push in reverse so `s` runs first, followed by the copy of `B` and the call to `t`.
     checked!(push(call_stack, regs, STEP_DROP_FRAME, 0));
     checked!(push(call_stack, regs, STEP_DROP_FRAME, 0));
     checked!(push(call_stack, regs, STEP_GOTO, node.right));
@@ -710,9 +676,8 @@ fn dispatch(env: Environment, id: u32, cells: &mut [u8], r: u32, w: u32) -> Resu
     }
 }
 
-/// `jet : A ⊢ B`: runs jet `node.aux0` on the `|A|` cells at the read
-/// cursor, which stays in place, and writes its `|B|` output cells at the
-/// write cursor, which it advances.
+/// Run jet `node.aux0` after checking the input and output widths against its catalog entry.
+/// Advance the write cursor by the output width and leave the read cursor in place.
 fn exec_jet(
     env: Environment,
     tys: &[TyEntry],
@@ -739,8 +704,7 @@ fn exec_jet(
     set_top(write_frames, regs.write_len, with_cursor(w, c))
 }
 
-/// Runs node `idx`: performs its own Bit Machine instructions and pushes the
-/// call steps of its children.
+/// Execute node `idx` and push its children's call steps.
 fn exec_node(
     env: Environment,
     tys: &[TyEntry],
@@ -758,22 +722,17 @@ fn exec_node(
     idx: u32,
 ) -> Result<(), ExecError> {
     let node = checked!(n: node_at(nodes, node_len, idx));
-    let op = node.op;
-    if op == OP_UNIT {
-        Ok(())
-    } else if op == OP_IDEN {
-        let w = checked!(w: ty_width(tys, ty_len, node.src_ty));
-        copy(cells, read_frames, write_frames, regs, w)
-    } else if op == OP_INJL {
-        exec_inj(tys, ty_len, node, cells, write_frames, call_stack, regs, 0)
-    } else if op == OP_INJR {
-        exec_inj(tys, ty_len, node, cells, write_frames, call_stack, regs, 1)
-    } else if op == OP_TAKE {
-        push(call_stack, regs, STEP_GOTO, node.left)
-    } else if op == OP_DROP {
-        exec_drop(tys, ty_len, node, read_frames, call_stack, regs)
-    } else if op == OP_COMP {
-        exec_comp(
+    match_tag! { node.op;
+        OP_UNIT => Ok(()),
+        OP_IDEN => {
+            let w = checked!(w: ty_width(tys, ty_len, node.src_ty));
+            copy(cells, read_frames, write_frames, regs, w)
+        },
+        OP_INJL => exec_inj(tys, ty_len, node, cells, write_frames, call_stack, regs, 0),
+        OP_INJR => exec_inj(tys, ty_len, node, cells, write_frames, call_stack, regs, 1),
+        OP_TAKE => push(call_stack, regs, STEP_GOTO, node.left),
+        OP_DROP => exec_drop(tys, ty_len, node, read_frames, call_stack, regs),
+        OP_COMP => exec_comp(
             tys,
             ty_len,
             nodes,
@@ -784,14 +743,15 @@ fn exec_node(
             write_frames,
             call_stack,
             regs,
-        )
-    } else if op == OP_CASE || op == OP_ASSERTL || op == OP_ASSERTR {
-        exec_case(tys, ty_len, node, cells, read_frames, call_stack, regs)
-    } else if op == OP_PAIR {
-        checked!(push(call_stack, regs, STEP_GOTO, node.right));
-        push(call_stack, regs, STEP_GOTO, node.left)
-    } else if op == OP_DISCONNECT {
-        exec_disconnect(
+        ),
+        OP_CASE | OP_ASSERTL | OP_ASSERTR => {
+            exec_case(tys, ty_len, node, cells, read_frames, call_stack, regs)
+        },
+        OP_PAIR => {
+            checked!(push(call_stack, regs, STEP_GOTO, node.right));
+            push(call_stack, regs, STEP_GOTO, node.left)
+        },
+        OP_DISCONNECT => exec_disconnect(
             tys,
             ty_len,
             nodes,
@@ -803,21 +763,20 @@ fn exec_node(
             write_frames,
             call_stack,
             regs,
-        )
-    } else if op == OP_WITNESS || op == OP_WORD {
-        let w = checked!(w: ty_width(tys, ty_len, node.tgt_ty));
-        if op == OP_WITNESS {
-            if node.right != w {
-                return Err(ExecError::InvalidNode);
+        ),
+        OP_WITNESS | OP_WORD => {
+            let w = checked!(w: ty_width(tys, ty_len, node.tgt_ty));
+            if node.op == OP_WITNESS {
+                if node.right != w {
+                    return Err(ExecError::InvalidNode);
+                }
+                write_buf(cells, write_frames, regs, witness, node.left, w)
+            } else {
+                write_buf(cells, write_frames, regs, word_bits, node.left, w)
             }
-            write_buf(cells, write_frames, regs, witness, node.left, w)
-        } else {
-            write_buf(cells, write_frames, regs, word_bits, node.left, w)
-        }
-    } else if op == OP_FAIL {
-        Err(ExecError::FailNode)
-    } else if op == OP_JET {
-        exec_jet(
+        },
+        OP_FAIL => Err(ExecError::FailNode),
+        OP_JET => exec_jet(
             env,
             tys,
             ty_len,
@@ -826,9 +785,8 @@ fn exec_node(
             read_frames,
             write_frames,
             regs,
-        )
-    } else {
-        Err(ExecError::InvalidNode)
+        ),
+        _ => Err(ExecError::InvalidNode),
     }
 }
 
@@ -849,8 +807,8 @@ fn exec_step(
     regs: &mut Regs,
     step: CallStep,
 ) -> Result<(), ExecError> {
-    if step.tag == STEP_GOTO {
-        exec_node(
+    match_tag! { step.tag;
+        STEP_GOTO => exec_node(
             env,
             tys,
             ty_len,
@@ -865,24 +823,21 @@ fn exec_step(
             call_stack,
             regs,
             step.arg,
-        )
-    } else if step.tag == STEP_MOVE_FRAME {
-        move_frame(read_frames, write_frames, regs)
-    } else if step.tag == STEP_DROP_FRAME {
-        drop_frame(read_frames, regs)
-    } else if step.tag == STEP_COPY_FWD {
-        checked!(copy(cells, read_frames, write_frames, regs, step.arg));
-        fwd(read_frames, regs, step.arg)
-    } else if step.tag == STEP_BACK {
-        back(read_frames, regs, step.arg)
-    } else {
-        Err(ExecError::InvalidNode)
+        ),
+        STEP_MOVE_FRAME => move_frame(read_frames, write_frames, regs),
+        STEP_DROP_FRAME => drop_frame(read_frames, regs),
+        STEP_COPY_FWD => {
+            checked!(copy(cells, read_frames, write_frames, regs, step.arg));
+            fwd(read_frames, regs, step.arg)
+        },
+        STEP_BACK => back(read_frames, regs, step.arg),
+        _ => Err(ExecError::InvalidNode),
     }
 }
 
-// Observe the same tag as exec_case, before exec_step moves the cursor.
-// Invalid reads are reported by the step itself. Only a successful run
-// publishes a complete mask.
+// Read the same tag as `exec_case` before `exec_step` moves the cursor.
+// The step reports invalid reads.
+// Only a successful run publishes a complete mask.
 fn record_visit(
     nodes: &[Node],
     idx: u32,
@@ -909,8 +864,8 @@ fn record_visit(
     mask[i] |= flags;
 }
 
-// Specialize visit tracking at compile time. All catalogs share the same
-// driver and select their jet dispatch through the execution environment.
+// Specialize visit tracking at compile time.
+// All catalogs share the same driver and select their jet dispatch through the execution environment.
 macro_rules! driver {
     ($driver:ident $(, $mask:ident)?) => {
         fn $driver(
@@ -950,9 +905,8 @@ macro_rules! driver {
             let root = checked!(n: node_at(nodes, node_len, root_idx));
             let src_w = checked!(w: ty_width(tys, ty_len, root.src_ty));
             let tgt_w = checked!(w: ty_width(tys, ty_len, root.tgt_ty));
-            let io = match src_w.checked_add(tgt_w) {
-                Some(w) => w,
-                None => return Err(ExecError::OutOfBounds),
+            let Some(io) = src_w.checked_add(tgt_w) else {
+                return Err(ExecError::OutOfBounds);
             };
             if !bits_fit(cells.len(), io) {
                 return Err(ExecError::OutOfBounds);
@@ -1009,19 +963,12 @@ macro_rules! driver {
                     }
                 )?
                 if let Err(e) = exec_step(
-                    env,                    tys,
-                    ty_len,
-                    nodes,
-                    roots,
-                    node_len,
-                    witness_bits,
-                    word_bits,
-                    cells,
-                    read_frames,
-                    write_frames,
-                    call_stack,
-                    &mut regs,
-                    step,
+                    env,
+                    tys, ty_len,
+                    nodes, roots, node_len,
+                    witness_bits, word_bits, cells,
+                    read_frames, write_frames, call_stack,
+                    &mut regs, step,
                 ) {
                     res = Err(e);
                     break;
@@ -1047,7 +994,11 @@ driver!(run);
 driver!(run_tracked, visit_mask);
 
 macro_rules! entry {
-    ($(#[$doc:meta])* $name:ident, $driver:ident, $env:expr $(, $mask:ident)? $(; $run:ident: $ty:ty)?) => {
+    (
+        $(#[$doc:meta])*
+        $name:ident, $driver:ident, $env:expr $(, $mask:ident)?
+        $(; $run:ident: $ty:ty)?
+    ) => {
         $(#[$doc])*
         pub fn $name(
             tys: &[TyEntry],
@@ -1067,53 +1018,59 @@ macro_rules! entry {
             $($run: &$ty,)?
         ) -> Result<Frame, ExecError> {
             $driver(
-                $env, tys, ty_len, nodes, roots, node_len, root_idx, witness_bits,
-                word_bits, cells, read_frames, write_frames, call_stack, max_steps,
-                $($mask,)?
+                $env,
+                tys, ty_len,
+                nodes, roots, node_len, root_idx,
+                witness_bits, word_bits, cells,
+                read_frames, write_frames, call_stack,
+                max_steps, $($mask,)?
             )
         }
     };
 }
 
 entry! {
-/// Runs node `root_idx : A ⊢ B` of the arena `nodes[..node_len]` (with roots
-/// `roots[..node_len]` and types `tys[..ty_len]`) on the input already stored
-/// in cells `[0, |A|)`, and returns the output frame `[|A|, |A| + |B|)`.
-///
-/// `witness` nodes read their `right` bits from `witness_bits` at bit offset
-/// `left`; `word` nodes read theirs from `word_bits` at bit offset `left`.
-/// At most `max_steps` call steps are popped. Buffer requirements are in the
-/// [module documentation](self); `cells` must hold at least `|A| + |B|` bits
-/// and `read_frames`, `write_frames`, and `call_stack` at least
-/// `IO_EXTRA_FRAMES`, `IO_EXTRA_FRAMES`, and `1` entries. On error the buffers
-/// hold partial state.
-exec_into, run, Environment::Core
+    /// Run `root_idx` with arrow `A ⊢ B` using the live prefixes of `nodes`, `roots` and `tys`.
+    /// Place the input in `[0, |A|)` and read the result from the returned frame `[|A|, |A| + |B|)`.
+    ///
+    /// Witnesses read `right` bits from `witness_bits` at offset `left`.
+    /// Words read from `word_bits` at offset `left`.
+    /// Execution pops at most `max_steps` call steps.
+    ///
+    /// Starting a run requires at least `|A| + |B|` cells, `IO_EXTRA_FRAMES` slots per frame stack and one call slot.
+    /// See the [module documentation](self) for sizing a complete run.
+    /// An error leaves partial state in the buffers.
+    exec_into, run, Environment::Core
 }
 
 entry! {
-/// Like [exec_into], accumulating visit and case direction flags in
-/// `visit_mask`. Supply one zero byte per live node for a fresh run.
-exec_into_tracked, run_tracked, Environment::Core, visit_mask
+    /// Like [exec_into], accumulating visit and case direction flags in `visit_mask`.
+    /// Supply one zero byte per live node for a fresh run.
+    exec_into_tracked, run_tracked, Environment::Core, visit_mask
 }
 
 entry! {
-/// Execute the Bitcoin catalog with a prepared spending environment.
-exec_into_bitcoin, run, Environment::Bitcoin(bitcoin); bitcoin: BitcoinRun
+    /// Execute the Bitcoin catalog with a prepared spending environment.
+    exec_into_bitcoin, run, Environment::Bitcoin(bitcoin);
+    bitcoin: BitcoinRun
 }
 
 entry! {
-/// Like [exec_into_bitcoin], with the same visit flags as [exec_into_tracked].
-exec_into_bitcoin_tracked, run_tracked, Environment::Bitcoin(bitcoin), visit_mask; bitcoin: BitcoinRun
+    /// Like [exec_into_bitcoin], with the same visit flags as [exec_into_tracked].
+    exec_into_bitcoin_tracked, run_tracked, Environment::Bitcoin(bitcoin), visit_mask;
+    bitcoin: BitcoinRun
 }
 
 entry! {
-/// Execute the Elements catalog with a prepared spending environment.
-exec_into_elements, run, Environment::Elements(elements); elements: ElementsRun
+    /// Execute the Elements catalog with a prepared spending environment.
+    exec_into_elements, run, Environment::Elements(elements);
+    elements: ElementsRun
 }
 
 entry! {
-/// Like [exec_into_elements], with the same visit flags as [exec_into_tracked].
-exec_into_elements_tracked, run_tracked, Environment::Elements(elements), visit_mask; elements: ElementsRun
+    /// Like [exec_into_elements], with the same visit flags as [exec_into_tracked].
+    exec_into_elements_tracked, run_tracked, Environment::Elements(elements), visit_mask;
+    elements: ElementsRun
 }
 
 #[cfg(test)]
@@ -1125,8 +1082,8 @@ mod tests {
     use crate::jets::core::*;
     use crate::sha256::IV;
     use crate::test_arena::{
-        Arena, JetTys, Sizes, ZERO_FRAME, ZERO_NODE, ZERO_ROOTS, ZERO_STEP, abc_block, abc_digest,
-        bits, bits_of, carry_word, cells_of, jet_tys, join, words_bits,
+        Arena, JetTys, Sizes, ZERO_FRAME, ZERO_ROOTS, ZERO_STEP, abc_block, abc_digest, bits,
+        bits_of, carry_word, cells_of, jet_tys, join, raw, ty, words_bits,
     };
     use crate::types::TY_UNIT;
 
@@ -1174,18 +1131,21 @@ mod tests {
         assert_eq!(reduced(|s| s.steps -= 1), Err(ExecError::StepLimitExceeded));
         out
     }
+
     fn tight(a: &Arena, r: u32, i: &[u8], w: &[u8], wd: &[u8], st: u32) -> Vec<u8> {
         check_tight(a, r, i, w, wd, st, true)
     }
 
     #[test]
-    fn layout_and_bit_primitives() {
-        use ExecError::OutOfBounds as E;
+    fn machine_layout() {
         use core::mem::{align_of, size_of};
         assert_eq!((size_of::<Frame>(), align_of::<Frame>()), (16, 4));
         assert_eq!((size_of::<CallStep>(), align_of::<CallStep>()), (8, 4));
         assert_eq!((size_of::<ExecError>(), size_of::<Regs>()), (1, 16));
+    }
 
+    #[test]
+    fn bit_positions_are_msb_first_and_writes_use_the_low_bit() {
         let mut c = [0b1010_0000u8, 0x0f];
         assert_eq!(
             (0..16).map(|p| get_bit(&c, p).unwrap()).collect::<Vec<_>>(),
@@ -1193,7 +1153,11 @@ mod tests {
         );
         assert_eq!(
             (get_bit(&c, 16), get_bit(&c, u32::MAX), get_bit(&[], 0)),
-            (Err(E), Err(E), Err(E))
+            (
+                Err(ExecError::OutOfBounds),
+                Err(ExecError::OutOfBounds),
+                Err(ExecError::OutOfBounds)
+            )
         );
         for (p, v, want) in [
             (1, 1, [0xe0, 0x0f]),
@@ -1206,10 +1170,13 @@ mod tests {
         }
         assert_eq!(
             (set_bit(&mut c, 16, 1), set_bit(&mut [], 0, 1)),
-            (Err(E), Err(E))
+            (Err(ExecError::OutOfBounds), Err(ExecError::OutOfBounds))
         );
         assert_eq!(c, [0x60, 0x8e]);
+    }
 
+    #[test]
+    fn copy_bits_checks_the_full_range_and_copies_forward() {
         let mut c = [0xa5, 0x00, 0x00];
         assert_eq!(copy_bits(&mut c, 0, 11, 8), Ok(()));
         assert_eq!(
@@ -1224,13 +1191,16 @@ mod tests {
             (u32::MAX, 0, 1),
             (0, 1, u32::MAX),
         ] {
-            assert_eq!(copy_bits(&mut c, s, d, n), Err(E));
+            assert_eq!(copy_bits(&mut c, s, d, n), Err(ExecError::OutOfBounds));
         }
         assert_eq!(c, [0xa5, 0x14, 0xa0]);
         let mut ov = [0x80, 0x00];
         assert_eq!(copy_bits(&mut ov, 0, 1, 8), Ok(()));
         assert_eq!(ov, [0xff, 0x80]);
+    }
 
+    #[test]
+    fn copy_from_buf_preserves_surrounding_bits() {
         let (buf, mut d) = ([0xde, 0xad, 0xbe, 0xef], [0u8; 5]);
         assert_eq!(copy_from_buf(&mut d, 3, &buf, 4, 24), Ok(()));
         assert_eq!(cells_of(&d, 3, 27), bits(&buf)[4..28]);
@@ -1240,18 +1210,27 @@ mod tests {
         );
         let before = d;
         for (dst, src, n) in [(0, 9, 24), (17, 0, 24), (u32::MAX, 0, 1), (0, 1, u32::MAX)] {
-            assert_eq!(copy_from_buf(&mut d, dst, &buf, src, n), Err(E));
+            assert_eq!(
+                copy_from_buf(&mut d, dst, &buf, src, n),
+                Err(ExecError::OutOfBounds)
+            );
         }
         assert_eq!(
             (copy_from_buf(&mut d, 40, &buf, 32, 0), d),
             (Ok(()), before)
         );
+    }
 
+    #[test]
+    fn byte_writes_can_start_at_unaligned_offsets() {
         let mut d = [0u8; 3];
         assert_eq!(write_bytes_bits(&mut d, 5, &[0x12, 0x34]), Ok(()));
         assert_eq!(cells_of(&d, 5, 21), bits(&[0x12, 0x34]));
         assert_eq!(cells_of(&d, 0, 5), [0; 5]);
-        assert_eq!(write_bytes_bits(&mut d, 9, &[0x12, 0x34]), Err(E));
+        assert_eq!(
+            write_bytes_bits(&mut d, 9, &[0x12, 0x34]),
+            Err(ExecError::OutOfBounds)
+        );
         assert_eq!(write_bytes_bits(&mut d, 24, &[]), Ok(()));
         assert_eq!(cells_of(&d, 5, 21), bits(&[0x12, 0x34]));
     }
@@ -1619,21 +1598,16 @@ mod tests {
         nodes: Vec<Node>,
         roots: Vec<NodeRoots>,
     }
+
     impl Raw {
         fn run(
             &self,
             root: u32,
             cells: usize,
-            f: usize,
-            st: usize,
+            frames: usize,
+            stack: usize,
             steps: u32,
         ) -> Result<Frame, ExecError> {
-            let (mut c, mut rf, mut wf, mut s) = (
-                vec![0; cells],
-                vec![ZERO_FRAME; f],
-                vec![ZERO_FRAME; f],
-                vec![ZERO_STEP; st],
-            );
             exec_into(
                 &self.tys,
                 self.tys.len(),
@@ -1643,32 +1617,15 @@ mod tests {
                 root,
                 &[0xff; 4],
                 &[0xff; 4],
-                &mut c,
-                &mut rf,
-                &mut wf,
-                &mut s,
+                &mut vec![0; cells],
+                &mut vec![ZERO_FRAME; frames],
+                &mut vec![ZERO_FRAME; frames],
+                &mut vec![ZERO_STEP; stack],
                 steps,
             )
         }
     }
-    fn raw(op: u32, left: u32, right: u32, src_ty: u32, tgt_ty: u32) -> Node {
-        Node {
-            op,
-            left,
-            right,
-            src_ty,
-            tgt_ty,
-            ..ZERO_NODE
-        }
-    }
-    fn ty(tag: u32, left: u32, right: u32, bit_width: u32) -> TyEntry {
-        TyEntry {
-            tag,
-            left,
-            right,
-            bit_width,
-        }
-    }
+
     const ROOTS: NodeRoots = NodeRoots {
         cmr: [7; 32],
         ..ZERO_ROOTS
@@ -1691,9 +1648,11 @@ mod tests {
             nodes: nodes.to_vec(),
         }
     }
+
     fn run_hostile(nodes: &[Node], root: u32) -> Result<Frame, ExecError> {
         hostile_raw(nodes).run(root, 64, 8, 16, 1000)
     }
+
     fn raw_jet(id: u32, s: u32, t: u32) -> Node {
         Node {
             aux0: id,
