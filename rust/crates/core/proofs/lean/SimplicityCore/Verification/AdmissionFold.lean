@@ -150,11 +150,8 @@ theorem consensus_bounds_into_refines (root : Fin ns.length) (last : root.val+1 
       ∃ h : ns.length ≤ out.length, ∀ i : Fin ns.length, bounds (out.val[i.val]'(i.isLt.trans_le h)) = fold bits.val jc (terms i) := by
   obtain ⟨⟨out, res⟩, run, h, p⟩ := WP.spec_imp_exists (fold_loop hw hj live bits room)
   obtain ⟨hb, r⟩ := p root; rw [r last] at run
-  obtain ⟨i, ei, vi⟩ := offset (Slice.len ns) 1#usize (by
-    rw [Slice.len_val]
-    change 1 ≤ ns.length; omega)
-  rw [Slice.len_val] at vi
-  have ri : i.val = root.val := by change i.val = ns.length - 1 at vi; omega
+  obtain ⟨i, ei, vi⟩ := offset (Slice.len ns) 1#usize (Nat.zero_lt_of_lt root.isLt)
+  have ri : i.val = root.val := vi.trans (congrArg (· - 1) last.symm)
   obtain ⟨hs, ht, _⟩ := hw.entry_wf root
   have src := (si root).isLt.trans_le hw.wf_ty.len_le_tys; have tgt := (ti root).isLt.trans_le hw.wf_ty.len_le_tys
   obtain ⟨u, eu, hu⟩ := round_eq tys.val[(si root).val].bit_width bits
@@ -189,11 +186,11 @@ theorem consensus_fuel {tl : Std.Usize} {τ : Fin tl.val → Ty} {si ti : Fin ns
   rw [cons] at run; cases run
   obtain ⟨_, _, e, hl, hb⟩ := compute_bounds_into_refines (node_len := Slice.len ns) hw hj bs hbs
   rw [computed] at e; cases e
-  have h := hb root
-  rw [List.getElem?_eq_getElem (root.isLt.trans_le (hbs.trans hl.ge)), Option.some.injEq] at get; subst b
-  have eq := congrArg Totals.cost ht; simp only [summary, totals, fold_cost, clip] at eq
-  have cost := h.cost; rw [u32_max_eq] at cost
-  have same := eq.trans cost.symm
+  rw [List.getElem?_eq_getElem (root.isLt.trans_le (hbs.trans hl.ge)), Option.some.injEq] at get
+  subst b
+  have same := congrArg Totals.cost ht
+  simp only [summary, totals, fold_cost, clip] at same
+  rw [← u32_max_eq, ← (hb root).cost] at same
   rw [check_consensus_admission_refines, check] at pass
   split at pass; · cases pass
   split at pass; · cases pass

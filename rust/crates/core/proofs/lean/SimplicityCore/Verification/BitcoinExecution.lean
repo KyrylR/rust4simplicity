@@ -181,7 +181,8 @@ private theorem rows_eq {α : Type} (a b : Slice α)
         if l1 != l2 then ok false else loop body 0#usize) ⦃ fun z => z = true ↔ a = b ⦄ := by
   simp only [slice_len_ok, bind_tc_ok, bne_iff_ne]
   split
-  · rename_i h; exact (WP.spec_ok _).mpr ⟨(fun e => nomatch e), fun e => (h (e ▸ rfl)).elim⟩
+  · rename_i h
+    exact (WP.spec_ok _).mpr (iff_of_false Bool.false_ne_true (mt (congrArg Slice.len) h))
   rename_i h
   have len : a.length = b.length := by simpa using congrArg UScalar.val (not_not.mp h)
   apply loop.spec_decr_nat (measure := fun i => a.length - i.val) (inv := fun i => a.val.take i.val = b.val.take i.val)
@@ -190,7 +191,9 @@ private theorem rows_eq {α : Type} (a b : Slice α)
     · have hb := ha.trans_eq len
       obtain ⟨res, er, h⟩ := WP.spec_imp_exists (step i ha hb); rw [er, WP.spec_ok]
       cases res with
-      | done z => obtain ⟨rfl, ne⟩ := h; exact ⟨(fun e => nomatch e), fun e => (ne (e ▸ rfl)).elim⟩
+      | done z =>
+          obtain ⟨rfl, ne⟩ := h
+          exact iff_of_false Bool.false_ne_true (fun e => ne (e ▸ rfl))
       | cont j =>
           obtain ⟨vj, hj⟩ := h
           simp only [vj, List.take_succ_eq_append_getElem ha, List.take_succ_eq_append_getElem hb, eq, hj, true_and]
@@ -208,7 +211,9 @@ private theorem same_inputs_refines (a b : Slice BitcoinInputView) :
   simp only [same_inputs_loop.body, slice_len_ok, bind_tc_ok, UScalar.lt_equiv, Slice.len_val, ha, ge_iff_le,
     UScalar.le_equiv, not_le.mpr hb, ↓reduceIte, slice_index_usize_ok a i ha, slice_index_usize_ok b i hb, ej]
   sbind same_input_refines _ _ => z eq
-  split <;> rename_i h <;> exact (WP.spec_ok _).mpr (by first | exact ⟨vj, eq.mp h⟩ | exact ⟨rfl, mt eq.mpr h⟩)
+  split <;> rename_i h
+  · exact (WP.spec_ok _).mpr ⟨vj, eq.mp h⟩
+  · exact (WP.spec_ok _).mpr ⟨rfl, mt eq.mpr h⟩
 
 private theorem same_outputs_refines (a b : Slice BitcoinOutputView) :
     same_outputs a b ⦃ fun z => z = true ↔ a = b ⦄ := by
@@ -224,11 +229,7 @@ private theorem same_outputs_refines (a b : Slice BitcoinOutputView) :
   split
   · rename_i m; exact (WP.spec_ok _).mpr ⟨rfl, fun e => m (eq.mpr (congrArg BitcoinOutputView.script_hash e))⟩
   rename_i m
-  have k := eq.mp (not_not.mp m); have t := not_not.mp v
-  refine (WP.spec_ok _).mpr ⟨vj, ?_⟩
-  generalize a.val[i.val] = x, b.val[i.val] = y at k t ⊢
-  cases x
-  cases y; congr
+  exact (WP.spec_ok _).mpr ⟨vj, congrArg₂ BitcoinOutputView.mk (not_not.mp v) (eq.mp (not_not.mp m))⟩
 
 def RunResult (t : BitcoinTxView) (c : BitcoinCache) (tap : jets.tx.TapView) (ix : Std.U32) :
     core.result.Result BitcoinRun jets.JetError → Prop

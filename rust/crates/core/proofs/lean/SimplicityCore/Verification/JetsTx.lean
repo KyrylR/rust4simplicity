@@ -281,16 +281,14 @@ def lockResult : Option Unit → core.result.Result Unit jets.JetError | none =>
 
 theorem tx_lock_height_refines (x : Std.U32) (f : Bool) : tx_lock_height x f = ok ⟨txLockHeight x.bv f⟩ := by
   cases f
-  · simp only [tx_lock_height, txLockHeight, Bool.not_false, Bool.true_and,
-      decide_eq_true_eq, Bool.false_eq_true, ↓reduceIte]
-    split_ifs <;> first | rfl | contradiction
+  · simp [tx_lock_height, txLockHeight, BitVec.lt_def, UScalar.bv_toNat]
+    split <;> rfl
   · rfl
 
 theorem tx_lock_time_refines (x : Std.U32) (f : Bool) : tx_lock_time x f = ok ⟨txLockTime x.bv f⟩ := by
   cases f
-  · simp only [tx_lock_time, txLockTime, Bool.not_false, Bool.true_and,
-      decide_eq_true_eq, Bool.false_eq_true, ↓reduceIte]
-    split_ifs <;> first | rfl | contradiction
+  · simp [tx_lock_time, txLockTime, BitVec.le_def, UScalar.bv_toNat]
+    split <;> rfl
   · rfl
 
 theorem check_lock_refines (x y : Std.U32) : check_lock x y = ok (lockResult (checkLock x.bv y.bv)) := by

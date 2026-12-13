@@ -140,8 +140,8 @@ private theorem get_other {v : Vars} {i j : Std.U32} {x : infer.Var} (y : infer.
   rw [get_ok hi] at h; rw [get_ok ((setVar_length ..).symm ▸ hi)]
   simpa only [setVar, Slice.set_val_eq, U32.cast_Usize_val_eq, List.getElem_set_ne hne] using h
 
-private theorem lt147 {v : Vars} {i : Std.U32} (hv : v.length = 147) (hi : i.val < 147) : i.val < v.length :=
-  hv.symm ▸ hi
+private theorem slot_lt {v : Vars} {i : Std.U32} (hv : v.length = 147) (hi : i.val < 147 := by decide) :
+    i.val < v.length := hv.symm ▸ hi
 
 private def freeVar : infer.Var := ⟨141#u32, 0#u32, infer.FREE, 0#u32, 0#u32, infer.WHITE⟩
 private def aliasVar : infer.Var := { infer.EMPTY_VAR with parent := 141#u32 }
@@ -155,12 +155,14 @@ private theorem find_self {v : Vars} {x : infer.Var} (h : infer.get v 141#u32 = 
 private theorem constrain {v : Vars} (hv : v.length = 147) :
     ∃ v', infer.constrain (.Core false) v scratch (one iden) 0#u32 iden = ok (.Ok (), v', scratch) ∧
       v'.length = 147 ∧ infer.get v' 141#u32 = ok freeVar ∧ infer.get v' 142#u32 = ok aliasVar := by
-  let v1 := setVar v 141#u32 freeVar; have hi : (141#u32).val < v.length := lt147 hv (by decide)
+  let v1 := setVar v 141#u32 freeVar
+  have hi := slot_lt (i := 141#u32) hv
   have hv1 : v1.length = 147 := by simp [v1, hv]
-  have hj : (142#u32).val < v1.length := lt147 hv1 (by decide)
-  have hg := get_set freeVar hi; have hf : infer.find v1 141#u32 = ok (141#u32, v1) := find_self hg rfl 31 (by decide)
+  have hj := slot_lt (i := 142#u32) hv1
+  have hg := get_set freeVar hi
+  have hf : infer.find v1 141#u32 = ok (141#u32, v1) := find_self hg rfl 31 (by decide)
   refine ⟨setVar v1 142#u32 aliasVar, ?_,
-    by simp [hv1], get_other aliasVar (lt147 hv1 (by decide)) (by decide) hg, get_set _ hj⟩
+    by simp [hv1], get_other aliasVar (slot_lt hv1) (by decide) hg, get_set _ hj⟩
   have hs : infer.src 0#u32 = ok 141#u32 := by unfold infer.src infer.PREDEFINED; rfl
   simp only [infer.constrain, iden, hs, show infer.tgt 0#u32 = ok 142#u32 by rw [infer.tgt, hs]; rfl, bind_tc_ok, u32_wrap_add,
     show infer.init v 141#u32 infer.FREE 0#u32 0#u32 = ok v1 from set_ok _ hi,
@@ -193,37 +195,37 @@ private theorem freeze_both {v : Vars} (hv : v.length = 147) (hf : infer.get v 1
     (ha : infer.get v 142#u32 = ok aliasVar) :
     ∃ v', infer.infer_types_for_loop1 v scratch empty ys ms len root 2#u32 2#u32 = ok (v', one 141#u32, empty, ys, ms, .Ok (), len) ∧
       infer.get v' 141#u32 = ok frozen ∧ (infer.get v' 142#u32 = ok {aliasVar with mark := 0#u32}) := by
-  let v1 := setVar v 141#u32 frozen; let v2 := setVar v1 141#u32 frozen
-  let v3 := setVar v2 142#u32 aliasVar
-  have hi : (141#u32).val < v.length := lt147 hv (by decide)
+  let v1 := setVar v 141#u32 frozen
+  let v2 := setVar v1 142#u32 aliasVar
+  have hi := slot_lt (i := 141#u32) hv
   have hv1 : v1.length = 147 := by simp [v1, hv]
   have hv2 : v2.length = 147 := by simp [v2, hv1]
-  have hv3 : v3.length = 147 := by simp [v3, hv2]
   have hg : infer.GRAY = ok 4294967294#u32 := by unfold infer.GRAY; rfl
   have visit1 : infer.visit v ys ms len empty root 141#u32 = ok (.Ok infer.WHITE, v1, ys, ms, len, empty, root) := by
     rw [infer.visit, hf, bind_tc_ok, hg, bind_tc_ok,
       if_neg (show ¬ freeVar.mark < 4294967294#u32 by unfold freeVar infer.WHITE; decide),
       if_pos (show freeVar.kind = infer.FREE from rfl), set_ok _ hi, bind_tc_ok]; rfl
-  have g1 := get_set frozen hi
+  have g1 : infer.get v1 141#u32 = ok frozen := get_set frozen hi
   have f1 := freeze_one (old := 0#u32) (start := 141#u32) (find_self hf rfl 31 (by decide)) hv hv1 visit1 g1 g1 (by decide)
-  have g2 : infer.get v2 141#u32 = ok frozen := get_set frozen (lt147 hv1 (by decide))
-  have ga : infer.get v2 142#u32 = ok aliasVar :=
-    get_other _ (lt147 hv1 (by decide)) (by decide) (get_other _ (lt147 hv (by decide)) (by decide) ha)
-  have set3 : infer.set v2 142#u32 aliasVar = ok v3 := set_ok _ (lt147 hv2 (by decide))
-  have g3 := get_other aliasVar (j := 142#u32) (lt147 hv2 (by decide)) (by decide) g2
-  have ga3 : infer.get v3 142#u32 = ok aliasVar := get_set aliasVar (lt147 hv2 (by decide))
-  have find2 : infer.find v2 142#u32 = ok (141#u32, v3) := by
+  have refreeze : setVar v1 141#u32 frozen = v1 := Subtype.ext (by simp [v1, setVar, Slice.set_val_eq])
+  change infer.freeze v scratch ys ms len empty root 141#u32 =
+    ok (.Ok (), setVar v1 141#u32 frozen, one 141#u32, ys, ms, len, empty, root) at f1
+  rw [refreeze] at f1
+  have ga : infer.get v1 142#u32 = ok aliasVar := get_other _ (slot_lt hv) (by decide) ha
+  have set2 : infer.set v1 142#u32 aliasVar = ok v2 := set_ok _ (slot_lt hv1)
+  have g2 := get_other aliasVar (j := 142#u32) (slot_lt hv1) (by decide) g1
+  have ga2 : infer.get v2 142#u32 = ok aliasVar := get_set aliasVar (slot_lt hv1)
+  have find2 : infer.find v1 142#u32 = ok (141#u32, v2) := by
     rw [infer.find, infer.find_loop, loop.eq_1]
     simp only [infer.find_loop.body.eq_def _ 142#u32 32#u32,
         if_pos (show 32#u32 > 0#u32 by decide), show (32#u32 - 1#u32) = ok 31#u32 from rfl,
-      ga, bind_tc_ok, show aliasVar.parent = 141#u32 from rfl, if_neg (show (141#u32) ≠ 142#u32 by decide), g2,
-      show {aliasVar with parent := frozen.parent} = aliasVar from rfl, set3]
-    exact find_self g3 rfl 30 (by decide)
-  have visit2 : infer.visit v3 ys ms len empty root 141#u32 = ok (.Ok infer.WHITE, v3, ys, ms, len, empty, root) := by
-    rw [infer.visit, g3, bind_tc_ok, hg]; rfl
-  have f2 := freeze_one (old := 141#u32) find2 hv3 hv3 visit2 g3 ga3 (by decide)
-  refine ⟨_, ?_, get_other _ (lt147 hv3 (by decide)) (by decide) g3, get_set _ (lt147 hv3 (by decide))⟩
-  change infer.freeze v scratch ys ms len empty root 141#u32 = ok (.Ok (), v2, one 141#u32, ys, ms, len, empty, root) at f1
+      ga, bind_tc_ok, show aliasVar.parent = 141#u32 from rfl, if_neg (show (141#u32) ≠ 142#u32 by decide), g1,
+      show {aliasVar with parent := frozen.parent} = aliasVar from rfl, set2]
+    exact find_self g2 rfl 30 (by decide)
+  have visit2 : infer.visit v2 ys ms len empty root 141#u32 = ok (.Ok infer.WHITE, v2, ys, ms, len, empty, root) := by
+    rw [infer.visit, g2, bind_tc_ok, hg]; rfl
+  have f2 := freeze_one (old := 141#u32) find2 hv2 hv2 visit2 g2 ga2 (by decide)
+  refine ⟨_, ?_, get_other _ (slot_lt hv2) (by decide) g2, get_set _ (slot_lt hv2)⟩
   have hsrc : infer.src 0#u32 = ok 141#u32 := by unfold infer.src infer.PREDEFINED; rfl
   rw [infer.infer_types_for_loop1, loop.eq_1]
   simp only [infer.infer_types_for_loop1.body.eq_def 2#u32 _ _ _ _ _ _ _ 2#u32, if_pos (show 2#u32 > 0#u32 by decide),
@@ -257,8 +259,11 @@ private theorem solve :
       bind_tc_ok, lift, slice_len_ok, at_zero, ↓reduceIte, here _ _ cast_zero, edges, hc, Std.uncurry]
     rw [loop.eq_1]; rfl
   obtain ⟨res, ys, ms, len, he, _, _, h⟩ := ty_push_unit_refines tys tmrs 0#usize _ (WfTyArena.empty _ _)
-  cases res with | Err _ => exact (h.2.1 ⟨Nat.zero_lt_one, Nat.zero_lt_one, Nat.zero_le _⟩).elim | Ok _ =>
-    obtain ⟨hlen, _, _, _, _, _, hw⟩ := h; have hw' : WfTyArena ys ms len.val (fun _ => .unit) := by simpa [extendDenote] using hw
+  cases res with
+  | Err _ => exact (h.2.1 ⟨Nat.zero_lt_one, Nat.zero_lt_one, Nat.zero_le _⟩).elim
+  | Ok _ =>
+    obtain ⟨hlen, _, _, _, _, _, hw⟩ := h
+    have hw' : WfTyArena ys ms len.val (fun _ => .unit) := by simpa [extendDenote] using hw
     obtain ⟨root, hr, _⟩ := WP.spec_imp_exists LEAF_total
     obtain ⟨v2, hf2, hg1, hg2⟩ := freeze_both (ys := ys) (ms := ms) (len := len) (root := root) hv1 hf ha
     refine ⟨v2, ys, ms, len, ?_, hlen, hw', hg1, hg2⟩

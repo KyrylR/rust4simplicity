@@ -242,37 +242,39 @@ private theorem read_words_refines (v : BitWidth) (xs : List v.word.Sem)
     read_words cells r (width v) n = ok (core.result.Result.Ok (widenArgs (pack v xs))) := by
   have hv : 0 < v.bits := by cases v <;> decide
   have hh := bits_le v
-  rw [hn] at hr; unfold read_words
-  obtain ⟨k, hk, hk'⟩ := wrapping_add_no_wrap (x := width v) (y := width v) (by rw [width_val, u32_max_eq]; omega)
-  rw [width_val] at hk'
-  obtain ⟨l, hl', hlv⟩ := wrapping_add_no_wrap (x := k) (y := width v) (by rw [width_val, u32_max_eq]; omega)
-  rw [width_val] at hlv
-  rcases xs with _ | ⟨x, _ | ⟨y, _ | ⟨z, _ | ⟨t, ts⟩⟩⟩⟩
+  rw [hn] at hr
+  unfold read_words
+  rcases xs with _ | ⟨x, xs⟩
   · simp only [if_pos (UScalar.eq_of_val_eq (by simpa using hn) : n = 0#u32), pack, widenArgs, widen_zero]
-  · obtain ⟨hx, _⟩ := next_field hr hin; simp only [List.length_singleton, one_mul] at hn
-    simp only [if_neg (u32_ne_of_val n 0#u32 (by change n.val ≠ 0; omega)),
-      if_pos (UScalar.eq_of_val_eq (by simpa [width_val] using hn) : n = width v), hx, bind_tc_ok, pack, widenArgs, widen_zero]
-  · obtain ⟨hx, p, hp, hp', hxs⟩ := next_field hr hin; obtain ⟨hy, _⟩ := next_field hp' hxs
-    simp at hn
-    simp only [if_neg (u32_ne_of_val n 0#u32 (by change n.val ≠ 0; omega)),
-      if_neg (u32_ne_of_val n (width v) (by rw [width_val]; omega)),
-      if_pos (UScalar.eq_of_val_eq (by omega) : n = k), hx, hp, hy, hk, bind_tc_ok, pack, widenArgs, widen_zero]
-  · obtain ⟨hx, p, hp, hp', hxs⟩ := next_field hr hin; obtain ⟨hy, q, hq, hq', hys⟩ := next_field hp' hxs
-    obtain ⟨hz, _⟩ := next_field hq' hys
-    simp at hn
-    simp only [if_neg (u32_ne_of_val n 0#u32 (by change n.val ≠ 0; omega)),
-      if_neg (u32_ne_of_val n (width v) (by rw [width_val]; omega)),
-      if_neg (u32_ne_of_val n k (by omega)),
-      if_pos (UScalar.eq_of_val_eq (by omega) : n = l), hx, hp, hy, hk, hq, hz, hl', bind_tc_ok, pack, widenArgs, widen_zero]
-  · obtain rfl : ts = [] := List.eq_nil_of_length_eq_zero (by simp at hl; omega)
-    obtain ⟨hx, p, hp, hp', hxs⟩ := next_field hr hin; obtain ⟨hy, q, hq, hq', hys⟩ := next_field hp' hxs
-    obtain ⟨hz, u, hu, hu', hzs⟩ := next_field hq' hys
-    simp only [List.length_cons, List.length_nil, Nat.succ_mul, zero_mul, zero_add] at hn hu'
-    simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at hzs
-    simp only [if_neg (u32_ne_of_val n 0#u32 (by change n.val ≠ 0; omega)),
-      if_neg (u32_ne_of_val n (width v) (by rw [width_val]; omega)),
-      if_neg (u32_ne_of_val n k (by omega)), if_neg (u32_ne_of_val n l (by omega)),
-      hx, hp, hy, hk, hq, hz, hl', hu, read_uint_refines v t (by omega) hzs, bind_tc_ok]; rfl
+
+  obtain ⟨hx, p, hp, hp', hxs⟩ := next_field hr hin
+  rw [List.length_cons, Nat.succ_mul] at hn
+  simp only [if_neg (u32_ne_of_val n 0#u32 (by change n.val ≠ 0; omega)), hx, bind_tc_ok]
+  rcases xs with _ | ⟨y, ys⟩
+  · simp only [if_pos (UScalar.eq_of_val_eq (by simpa [width_val] using hn) : n = width v), pack, widenArgs, widen_zero]
+
+  obtain ⟨hy, q, hq, hq', hys⟩ := next_field hp' hxs
+  obtain ⟨pairBits, pairAdd, pairVal⟩ :=
+    wrapping_add_no_wrap (x := width v) (y := width v) (by rw [width_val, u32_max_eq]; omega)
+  rw [width_val] at pairVal
+  rw [List.length_cons, Nat.succ_mul] at hn
+  simp only [if_neg (u32_ne_of_val n (width v) (by rw [width_val]; omega)), hp, hy, pairAdd, bind_tc_ok]
+  rcases ys with _ | ⟨z, zs⟩
+  · simp only [if_pos (UScalar.eq_of_val_eq (by simp at hn; omega) : n = pairBits), pack, widenArgs, widen_zero]
+
+  obtain ⟨hz, u, hu, hu', hzs⟩ := next_field hq' hys
+  obtain ⟨tripleBits, tripleAdd, tripleVal⟩ :=
+    wrapping_add_no_wrap (x := pairBits) (y := width v) (by rw [width_val, u32_max_eq]; omega)
+  rw [width_val] at tripleVal
+  rw [List.length_cons, Nat.succ_mul] at hn
+  simp only [if_neg (u32_ne_of_val n pairBits (by omega)), hq, hz, tripleAdd, bind_tc_ok]
+  rcases zs with _ | ⟨t, ts⟩
+  · simp only [if_pos (UScalar.eq_of_val_eq (by simp at hn; omega) : n = tripleBits), pack, widenArgs, widen_zero]
+
+  obtain rfl : ts = [] := List.eq_nil_of_length_eq_zero (by simp at hl; omega)
+  simp only [List.length_singleton, one_mul] at hn hu'
+  simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at hzs
+  simp only [if_neg (u32_ne_of_val n tripleBits (by omega)), hu, read_uint_refines v t hu' hzs, bind_tc_ok]; rfl
 
 private theorem carry_eq {i B} (op : WordJet v i B) : has_carry (wordOp op) = ok (leading i) := by cases op <;> rfl
 

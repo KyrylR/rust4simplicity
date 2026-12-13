@@ -37,8 +37,7 @@ private theorem child_wf
           (nodes.val[idx.val]'(Nat.lt_of_lt_of_le h hwf.len_le_nodes),
            roots.val[idx.val]'(Nat.lt_of_lt_of_le h hwf.len_le_roots)))
       else ok (core.result.Result.Err node.NodeError.InvalidChild) := by
-  rw [child_eq, dif_neg (by have := hwf.len_le_nodes
-                            have := hwf.len_le_roots; omega)]
+  rw [child_eq, dif_neg (not_or.mpr ⟨not_lt_of_ge hwf.len_le_nodes, not_lt_of_ge hwf.len_le_roots⟩)]
   by_cases h : idx.val < node_len.val
   · rw [dif_neg (by omega), dif_pos h]
   · rw [dif_pos (by omega), dif_neg h]
@@ -54,8 +53,8 @@ private theorem child_ok
 private theorem ty_tmrs_err (hwf : WfTyArena tys tmrs ty_len.val tyDenote)
     {x y : Std.U32} (h : ¬ (x.val < ty_len.val ∧ y.val < ty_len.val)) :
     node.ty_tmrs tys tmrs ty_len x y = ok (core.result.Result.Err node.NodeError.InvalidType) := by
-  rw [ty_tmrs_eq, dif_neg (by have := hwf.len_le_tys
-                              have := hwf.len_le_tmrs; omega), dif_pos (by omega)]
+  rw [ty_tmrs_eq, dif_neg (not_or.mpr ⟨not_lt_of_ge hwf.len_le_tys, not_lt_of_ge hwf.len_le_tmrs⟩),
+    dif_pos (by omega)]
 
 private theorem node_src_tmr_bytes
     (hwf : WfNodeArena jr jetId tys tmrs ty_len.val tyDenote nodes roots node_len.val srcIdx tgtIdx denote)
@@ -98,14 +97,15 @@ private theorem total_push_of_wp
 local macro "step_wp " nm:ident xs:ident* " => " fn:ident " from " h:ident : command =>
   `(@[local step] private theorem $nm $xs* : $fn $xs* ⦃ fun _ => True ⦄ := wp_of_exists ($h $xs*))
 
-step_wp ty_tmrs_wp a b c x y => node.ty_tmrs from ty_tmrs_total
-step_wp tmrs_abcd_wp a b c x y z w p => node.tmrs_abcd from tmrs_abcd_total
-step_wp ty_split_wp a b i tag err => node.ty_split from ty_split_total
-step_wp ty_expect_prod_wp a b i l r => node.ty_expect_prod from ty_expect_prod_total
-step_wp ty_case_split_wp a b i => node.ty_case_split from ty_case_split_total
-step_wp ty_is_unit_wp a b i => node.ty_is_unit from ty_is_unit_total
-step_wp ty_is_word_wp a b i n => node.ty_is_word from ty_is_word_total
-step_wp child_wp a b c i => node.child from child_total
+step_wp ty_tmrs_wp tys tmrs len x y => node.ty_tmrs from ty_tmrs_total
+step_wp tmrs_abcd_wp tys tmrs len a b c d p => node.tmrs_abcd from tmrs_abcd_total
+step_wp ty_split_wp tys len i tag err => node.ty_split from ty_split_total
+step_wp ty_expect_prod_wp tys len i l r => node.ty_expect_prod from ty_expect_prod_total
+step_wp ty_case_split_wp tys len i => node.ty_case_split from ty_case_split_total
+step_wp ty_is_unit_wp tys len i => node.ty_is_unit from ty_is_unit_total
+step_wp ty_is_word_wp tys len i n => node.ty_is_word from ty_is_word_total
+step_wp child_wp nodes roots len i => node.child from child_total
+
 @[local step] private theorem mk_node_wp (op left right src_ty tgt_ty aux0 : Std.U32) :
     node.mk_node op left right src_ty tgt_ty aux0 ⦃ fun _ => True ⦄ := wp_of_ok (mk_node_eq ..)
 @[local step] private theorem mk_roots_wp (cmr imr amr a b : Array Std.U8 32#usize) :
@@ -161,6 +161,11 @@ push_total node_push_jet (src_ty tgt_ty jet_id jet_cmr)
 end PushCombinators
 
 section Refinements
+
+private abbrev pushedNode (op src_ty tgt_ty : Std.U32)
+    (left : Std.U32 := 0#u32) (right : Std.U32 := 0#u32) (aux0 : Std.U32 := 0#u32) : node.Node :=
+  { op, left, right, src_ty, tgt_ty, aux0, aux1 := 0#u32, aux2 := 0#u32 }
+
 -- Assemble the four roots and store the node. Only the constructor
 -- witnesses vary on success. Every error rules out available capacity.
 local macro "finish_push " wf:ident nd:ident roots:term:max
@@ -222,8 +227,7 @@ theorem node_push_iden_refines (a : Std.U32) :
     set ta := tmrs.val[a.val]'(Nat.lt_of_lt_of_le ha hwf.wf_ty.len_le_tmrs)
     obtain ⟨imr, himr, himr_b⟩ := cmr_iden_refines
     obtain ⟨amr, hamr, hamr_b⟩ := amr_iden_refines ta
-    let nd : node.Node :=
-      { op := node.OP_IDEN, left := 0#u32, right := 0#u32, src_ty := a, tgt_ty := a, aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32 }
+    let nd := pushedNode node.OP_IDEN a a
     finish_push hwf nd
       (mk_roots_for_term (jr := jr)
         (Simplicity.Term.iden : Simplicity.Term J (tyDenote aIdx) (tyDenote aIdx))
@@ -263,9 +267,7 @@ theorem node_push_unit_refines (a unit_ty : Std.U32) :
       obtain ⟨imr, himr, himr_b⟩ := cmr_unit_refines
       obtain ⟨amr, hamr, hamr_b⟩ := amr_unit_refines ta
       let tm : Simplicity.Term J (tyDenote aIdx) (tyDenote uIdx) := castTerm rfl hU.symm .unit
-      let nd : node.Node :=
-        { op := node.OP_UNIT, left := 0#u32, right := 0#u32, src_ty := a, tgt_ty := unit_ty,
-          aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32 }
+      let nd := pushedNode node.OP_UNIT a unit_ty
       finish_push hwf nd (mk_roots_for_term (jr := jr) tm imr imr amr ta tu
         (by simp only [tm, cmr_castTerm]; exact himr_b)
         (by simp only [tm, imr_castTerm]; exact himr_b)
@@ -332,9 +334,7 @@ private theorem node_push_inj_refines (isLeft : Bool) (t sum_ty : Std.U32) :
           obtain ⟨cmr, hcmr, hcmr_b⟩ := cmr_injr_refines rt.cmr
           let tm : Simplicity.Term J (tyDenote (srcIdx tFin)) (tyDenote ⟨sum_ty.val, hsum⟩) :=
             castTerm rfl hSum (.injr (B := tyDenote ⟨b.val, hb⟩) (denote tFin))
-          set nd : node.Node :=
-            { op := node.OP_INJR, left := t, right := 0#u32, src_ty := nt.src_ty, tgt_ty := sum_ty,
-              aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32 }
+          let nd := pushedNode node.OP_INJR nt.src_ty sum_ty (left := t)
         case' true =>
           simp only [↓reduceIte] at hmeq
           have hcomponent : (⟨b.val, hb⟩ : Fin ty_len.val) = tgtIdx tFin :=
@@ -346,9 +346,7 @@ private theorem node_push_inj_refines (isLeft : Bool) (t sum_ty : Std.U32) :
           obtain ⟨cmr, hcmr, hcmr_b⟩ := cmr_injl_refines rt.cmr
           let tm : Simplicity.Term J (tyDenote (srcIdx tFin)) (tyDenote ⟨sum_ty.val, hsum⟩) :=
             castTerm rfl hSum (.injl (C := tyDenote ⟨c.val, hc⟩) (denote tFin))
-          set nd : node.Node :=
-            { op := node.OP_INJL, left := t, right := 0#u32, src_ty := nt.src_ty, tgt_ty := sum_ty,
-              aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32 }
+          let nd := pushedNode node.OP_INJL nt.src_ty sum_ty (left := t)
         all_goals
           finish_push hwf nd (mk_roots_for_term (jr := jr) tm cmr imr amr ta ts
             (by simp only [tm, cmr_castTerm, Simplicity.Merkle.cmr]; rw [hcmr_b, hrt.1])
@@ -466,9 +464,7 @@ private theorem node_push_proj_refines (isTake : Bool) (t prod_ty : Std.U32) :
           obtain ⟨cmr, hcmr, hcmr_b⟩ := cmr_drop_refines rt.cmr
           let tm : Simplicity.Term J (tyDenote ⟨prod_ty.val, hprod⟩) (tyDenote (tgtIdx tFin)) :=
             castTerm hProd rfl (.drop (A := tyDenote ⟨a.val, ha⟩) (denote tFin))
-          set nd : node.Node :=
-            { op := node.OP_DROP, left := t, right := 0#u32, src_ty := prod_ty, tgt_ty := nt.tgt_ty,
-              aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32 }
+          let nd := pushedNode node.OP_DROP prod_ty nt.tgt_ty (left := t)
         case' true =>
           simp only [↓reduceIte] at hmeq
           have hcomponent : (⟨a.val, ha⟩ : Fin ty_len.val) = srcIdx tFin :=
@@ -480,9 +476,7 @@ private theorem node_push_proj_refines (isTake : Bool) (t prod_ty : Std.U32) :
           obtain ⟨cmr, hcmr, hcmr_b⟩ := cmr_take_refines rt.cmr
           let tm : Simplicity.Term J (tyDenote ⟨prod_ty.val, hprod⟩) (tyDenote (tgtIdx tFin)) :=
             castTerm hProd rfl (.take (B := tyDenote ⟨b.val, hb⟩) (denote tFin))
-          set nd : node.Node :=
-            { op := node.OP_TAKE, left := t, right := 0#u32, src_ty := prod_ty, tgt_ty := nt.tgt_ty,
-              aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32 }
+          let nd := pushedNode node.OP_TAKE prod_ty nt.tgt_ty (left := t)
         all_goals
           finish_push hwf nd (mk_roots_for_term (jr := jr) tm cmr imr amr tp tc
             (by simp only [tm, cmr_castTerm, Simplicity.Merkle.cmr]; rw [hcmr_b, hrt.1])
@@ -584,9 +578,7 @@ theorem node_push_comp_refines (s t : Std.U32) :
         have hrs := hwf.child_roots_hash sFin; have hrt := hwf.child_roots_hash tFin
         let tm : Simplicity.Term J (tyDenote (srcIdx sFin)) (tyDenote (tgtIdx tFin)) :=
           .comp (denote sFin) (castTerm (congrArg tyDenote hmid.symm) rfl (denote tFin))
-        set nd : node.Node :=
-          { op := node.OP_COMP, left := s, right := t, src_ty := ns.src_ty, tgt_ty := nt.tgt_ty,
-            aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32 }
+        let nd := pushedNode node.OP_COMP ns.src_ty nt.tgt_ty (left := s) (right := t)
         have htm1 : node.ty_tmrs tys tmrs ty_len ns.src_ty nt.tgt_ty =
             ok (core.result.Result.Ok (ta, tc)) := ty_tmrs_ok hwf.wf_ty hsrc_lt htgt_lt
         have htm2 : node.ty_tmrs tys tmrs ty_len ns.tgt_ty ns.tgt_ty =
@@ -691,9 +683,7 @@ theorem node_push_case_refines (s t prod_ab_c : Std.U32) :
               let tm : Simplicity.Term J (tyDenote ⟨prod_ab_c.val, hp⟩) (tyDenote (tgtIdx sFin)) :=
                 castTerm hP0.symm rfl (.case (castTerm hsSrc rfl (denote sFin))
                   (castTerm htSrc (congrArg tyDenote htTgt) (denote tFin)))
-              set nd : node.Node :=
-                { op := node.OP_CASE, left := s, right := t, src_ty := prod_ab_c, tgt_ty := ns.tgt_ty,
-                  aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32 }
+              let nd := pushedNode node.OP_CASE prod_ab_c ns.tgt_ty (left := s) (right := t)
               have htm : node.tmrs_abcd tys tmrs ty_len a b c ns.tgt_ty prod_ab_c =
                   ok (core.result.Result.Ok (ta, tb, tc, td, tp)) :=
                 tmrs_abcd_ok hwf.wf_ty ha hb hc hdLt hp
@@ -797,9 +787,7 @@ private theorem node_push_assert_refines (isLeft : Bool)
             castTerm hP0.symm rfl
               (.assertr (A := tyDenote ⟨a.val, ha⟩) (bytesToHash256 cmrH)
                 (castTerm hSrc rfl (denote cFin)))
-          set nd : node.Node :=
-            { op := node.OP_ASSERTR, left := 0#u32, right := ch, src_ty := prod_ab_c, tgt_ty := nc.tgt_ty,
-              aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32 }
+          let nd := pushedNode node.OP_ASSERTR prod_ab_c nc.tgt_ty (right := ch)
         case' true =>
           have hSrc : tyDenote (srcIdx cFin) =
               .prod (tyDenote ⟨a.val, ha⟩) (tyDenote ⟨c.val, hc⟩) := by
@@ -812,9 +800,7 @@ private theorem node_push_assert_refines (isLeft : Bool)
             castTerm hP0.symm rfl
               (.assertl (B := tyDenote ⟨b.val, hb⟩)
                 (castTerm hSrc rfl (denote cFin)) (bytesToHash256 cmrH))
-          set nd : node.Node :=
-            { op := node.OP_ASSERTL, left := ch, right := 0#u32, src_ty := prod_ab_c, tgt_ty := nc.tgt_ty,
-              aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32 }
+          let nd := pushedNode node.OP_ASSERTL prod_ab_c nc.tgt_ty (left := ch)
         all_goals
           simp at hr2
           finish_push hwf nd (mk_roots_for_term (jr := jr) tm cmr imr amr tp td
@@ -946,9 +932,7 @@ theorem node_push_pair_refines (s t prod_bc : Std.U32) :
               let tm : Simplicity.Term J (tyDenote (srcIdx sFin)) (tyDenote ⟨prod_bc.val, hp⟩) :=
                 castTerm rfl hP
                   (.pair (denote sFin) (castTerm (congrArg tyDenote htSrc) rfl (denote tFin)))
-              set nd : node.Node :=
-                { op := node.OP_PAIR, left := s, right := t, src_ty := ns.src_ty, tgt_ty := prod_bc,
-                  aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32 }
+              let nd := pushedNode node.OP_PAIR ns.src_ty prod_bc (left := s) (right := t)
               have htm1 : node.ty_tmrs tys tmrs ty_len ns.src_ty prod_bc =
                   ok (core.result.Result.Ok (ta, tp)) := ty_tmrs_ok hwf.wf_ty hsrcLt hp
               have htm2 : node.ty_tmrs tys tmrs ty_len b c =
@@ -1096,9 +1080,7 @@ theorem node_push_disconnect_refines (s t prod_bd : Std.U32) :
                         wfTy_tmr_hash hwf.wf_ty ⟨d.val, hd⟩, hrs.2.2.2, hrt.2.2.2])
                     (by rw [← haFin]; exact wfTy_tmr_bytes hwf.wf_ty ⟨a.val, ha⟩)
                     (wfTy_tmr_bytes hwf.wf_ty ⟨prod_bd.val, hp⟩)
-                set nd : node.Node :=
-                  { op := node.OP_DISCONNECT, left := s, right := t, src_ty := a, tgt_ty := prod_bd,
-                    aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32 }
+                let nd := pushedNode node.OP_DISCONNECT a prod_bd (left := s) (right := t)
                 obtain ⟨res, n', r', l', hst, hsp⟩ :=
                   store_node_push_refines hwf nd r6 ⟨_, ha'⟩ ⟨prod_bd.val, hp⟩ tm
                     (congrArg UScalar.val ha_eq) rfl rfl rfl
@@ -1152,9 +1134,7 @@ theorem node_push_witness_refines
     obtain ⟨amr, hamr, hamr_b⟩ := amr_witness_refines ta tb value_hash
     have hvh := bytesToHash256_of_toBytesList (hval htgt)
     let tm : Simplicity.Term J (tyDenote sIdx) (tyDenote tIdx) := .witness (b htgt)
-    let nd : node.Node :=
-      { op := node.OP_WITNESS, left := val_offset, right := val_len, src_ty, tgt_ty,
-        aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32 }
+    let nd := pushedNode node.OP_WITNESS src_ty tgt_ty (left := val_offset) (right := val_len)
     finish_push hwf nd (mk_roots_for_term (jr := jr) tm cmr imr amr ta tb hcmr_b
       (by rw [himr_b, hvh, wfTy_tmr_hash hwf.wf_ty tIdx]; rfl)
       (by rw [hamr_b, wfTy_tmr_hash hwf.wf_ty sIdx, wfTy_tmr_hash hwf.wf_ty tIdx, hvh]; rfl)
@@ -1187,8 +1167,7 @@ theorem node_push_fail_refines
     obtain ⟨amr, hamr, hamr_b⟩ := amr_fail_refines h1 h2
     let tm : Simplicity.Term J (tyDenote sIdx) (tyDenote tIdx) :=
       .fail (bytesToHash256 h1) (bytesToHash256 h2)
-    let nd : node.Node :=
-      { op := node.OP_FAIL, left := 0#u32, right := 0#u32, src_ty, tgt_ty, aux0 := 0#u32, aux1 := 0#u32, aux2 := 0#u32 }
+    let nd := pushedNode node.OP_FAIL src_ty tgt_ty
     finish_push hwf nd (mk_roots_for_term (jr := jr) tm imr imr amr ta tb himr_b himr_b hamr_b
       (wfTy_tmr_bytes hwf.wf_ty sIdx) (wfTy_tmr_bytes hwf.wf_ty tIdx))
       (sIdx tIdx tm rfl rfl (NodeOpWf.fail (bytesToHash256 h1) (bytesToHash256 h2) rfl rfl rfl rfl))
@@ -1240,9 +1219,7 @@ theorem node_push_word_refines
           obtain ⟨_, hW⟩ := hb1_w rfl
           let tm : Simplicity.Term J (tyDenote uIdx) (tyDenote wIdx) :=
             castTerm hU.symm hW.symm (.word n.val w)
-          set nd : node.Node :=
-            { op := node.OP_WORD, left := bit_offset, right := 0#u32, src_ty := unit_ty, tgt_ty := word_ty,
-              aux0 := n, aux1 := 0#u32, aux2 := 0#u32 }
+          let nd := pushedNode node.OP_WORD unit_ty word_ty (left := bit_offset) (aux0 := n)
           finish_push hwf nd (mk_roots_for_term (jr := jr) tm word_cmr word_cmr word_cmr tu tw
             (by simp only [tm, cmr_castTerm, Simplicity.Merkle.cmr]; exact hw_cmr)
             (by simp only [tm, imr_castTerm, Simplicity.Merkle.imr]; exact hw_cmr)
@@ -1280,8 +1257,7 @@ theorem node_push_jet_refines
     set ta := tmrs.val[src_ty.val]'(Nat.lt_of_lt_of_le hsrc hwf.wf_ty.len_le_tmrs)
     set tb := tmrs.val[tgt_ty.val]'(Nat.lt_of_lt_of_le htgt hwf.wf_ty.len_le_tmrs)
     let tm : Simplicity.Term J (tyDenote sIdx) (tyDenote tIdx) := .jet (j hsrc htgt)
-    let nd : node.Node :=
-      { op := node.OP_JET, left := 0#u32, right := 0#u32, src_ty, tgt_ty, aux0 := jet_id, aux1 := 0#u32, aux2 := 0#u32 }
+    let nd := pushedNode node.OP_JET src_ty tgt_ty (aux0 := jet_id)
     finish_push hwf nd (mk_roots_for_term (jr := jr) tm jet_cmr jet_cmr jet_cmr ta tb
       (hjet hsrc htgt) (hjet hsrc htgt) (hjet hsrc htgt)
       (wfTy_tmr_bytes hwf.wf_ty sIdx) (wfTy_tmr_bytes hwf.wf_ty tIdx))

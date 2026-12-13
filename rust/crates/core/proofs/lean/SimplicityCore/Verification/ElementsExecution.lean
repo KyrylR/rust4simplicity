@@ -59,18 +59,10 @@ theorem execute_refines {A B} (j : ElementsJet A B) (ext : 368 ≤ j.id)
     JET_BROKEN_DO_NOT_USE_CHECK_LOCK_DURATION,JET_TX_LOCK_HEIGHT,JET_TX_IS_FINAL,JET_CURRENT_INDEX,
     JET_LOCK_TIME,JET_TAPLEAF_VERSION,JET_VERSION,JET_OUTPUT_NULL_DATUM,JET_CURRENT_PEGIN]
   case core op => exact absurd ext (Nat.not_le_of_lt op.id_lt)
-  case' sigAllHash | txHash | tapEnvHash | outputsHash | inputsHash | issuancesHash |
-      inputUtxosHash | outputAmountsHash | outputScriptsHash | outputNoncesHash |
-      outputRangeProofsHash | outputSurjectionProofsHash | inputOutpointsHash |
-      inputSequencesHash | inputAnnexesHash | inputScriptSigsHash | issuanceAssetAmountsHash |
-      issuanceTokenAmountsHash | issuanceRangeProofsHash | issuanceBlindingEntropyHash |
-      inputAmountsHash | inputScriptsHash | tapleafHash | tappathHash | lbtcAsset |
-      scriptCmr | internalKey | genesisBlockHash | transactionId =>
+  case lbtcAsset =>
     have en : n = 0#u32 := UScalar.eq_of_val_eq hd
     subst n
-  case lbtcAsset =>
-    have out := write_hash_refines LBTC_ASSET hw
-    rw [lbtc_asset] at out; exact out
+    simpa only [lbtc_asset] using! write_hash_refines LBTC_ASSET hw
   case sigAllHash | txHash | tapEnvHash | outputsHash | inputsHash | issuancesHash |
       inputUtxosHash | outputAmountsHash | outputScriptsHash | outputNoncesHash |
       outputRangeProofsHash | outputSurjectionProofsHash | inputOutpointsHash |
@@ -78,6 +70,8 @@ theorem execute_refines {A B} (j : ElementsJet A B) (ext : 368 ≤ j.id)
       issuanceTokenAmountsHash | issuanceRangeProofsHash | issuanceBlindingEntropyHash |
       inputAmountsHash | inputScriptsHash | tapleafHash | tappathHash |
       scriptCmr | internalKey | genesisBlockHash | transactionId =>
+    have en : n = 0#u32 := UScalar.eq_of_val_eq hd
+    subst n
     exact write_hash_refines _ hw
   case outpointHash => exact point_context x.1 x.2.1 x.2.2.1 x.2.2.2 hr hw hin
   case assetAmountHash => exact value_context x.1 x.2.1 x.2.2 hr hw hin
@@ -90,16 +84,14 @@ theorem execute_refines {A B} (j : ElementsJet A B) (ext : 368 ≤ j.id)
     rw [leaf_tag,ha] at hz
     change JetResult c w (writeTap c w (build_hash 400#u32 c r)) _
     simp only [writeTap,build_hash,ea,u32_wrap_add,bind_tc_ok,ez,ElementsJet.eval]
-    have out := write_hash_refines z hw
-    rw [hz] at out; exact out
+    simpa only [hz] using! write_hash_refines z hw
   case buildTapbranch =>
     obtain ⟨a,b,p,ea,ep,eb,ha,hb⟩ := read_pair (x := x.1) (y := x.2) hr hin
     obtain ⟨z,ez,hz⟩ := WP.spec_imp_exists (build_tapbranch_refines TAPBRANCH_MIDSTATE a b)
     rw [branch_tag,ha,hb] at hz
     change JetResult c w (writeTap c w (build_hash 401#u32 c r)) _
     simp only [writeTap,build_hash,ea,ep,eb,bind_tc_ok,ez,ElementsJet.eval]
-    have out := write_hash_refines z hw
-    rw [hz] at out; exact out
+    simpa only [hz] using! write_hash_refines z hw
   case buildTaptweak =>
     obtain ⟨a,b,p,ea,ep,eb,ha,hb⟩ := read_pair (x := x.1) (y := x.2) hr hin
     obtain ⟨z,ez,hz⟩ := WP.spec_imp_exists (build_taptweak_refines TAPTWEAK_MIDSTATE a b)
@@ -126,8 +118,7 @@ theorem execute_refines {A B} (j : ElementsJet A B) (ext : 368 ≤ j.id)
     dsimp only [tag] at ez hz
     rw [ha] at hz
     simp only [writeTap,build_hash,ea,u32_wrap_add,bind_tc_ok,ez,ElementsJet.eval]
-    have out := write_hash_refines z hw
-    rw [hz] at out; exact out
+    simpa only [hz] using! write_hash_refines z hw
   case' checkLockHeight =>
     change JetResult c w (withWord c r n (fun y => scalar 403#u32 c w (UScalar.cast .U32 y) env)) _
   case' checkLockTime =>

@@ -289,8 +289,7 @@ private theorem wf_push_extend {tys : TyEntries} {tmrs : TyRoots}
     WfTyArena (tys.set len e) (tmrs.set len tmr) len'
       (fun i => extendDenote denote ty ⟨i.val, by omega⟩) := by
   subst len'
-  refine ⟨by rw [Slice.set_length]; exact ht,
-    by rw [Slice.set_length]; exact hm, ?_⟩
+  refine ⟨ht.trans_eq (Slice.set_length ..).symm, hm.trans_eq (Slice.set_length ..).symm, ?_⟩
   intro i
   by_cases hi : i.val < len.val
   · simp only [Slice.set_val_eq, List.getElem_set, show len.val ≠ i.val by omega, ↓reduceIte,
@@ -372,12 +371,11 @@ theorem ty_sum_entry_refines (tys : TyEntries) (tmrs : TyRoots)
   rw [child_widths_refines, dif_neg (Nat.not_lt_of_ge hwf.len_le_tys)]
   by_cases h : left.val < len.val ∧ right.val < len.val
   · rw [dif_pos h, bind_tc_ok]
+    obtain ⟨hlv, hlm, _⟩ := hwf.entry_wf ⟨left.val, h.1⟩
+    obtain ⟨hrv, hrm, _⟩ := hwf.entry_wf ⟨right.val, h.2⟩
+    dsimp only at hlv hlm hrv hrm
     set lw := (tys.val[left.val]'(Nat.lt_of_lt_of_le h.1 hwf.len_le_tys)).bit_width
     set rw_ := (tys.val[right.val]'(Nat.lt_of_lt_of_le h.2 hwf.len_le_tys)).bit_width
-    have hlv : lw.val = _ := (hwf.entry_wf ⟨left.val, h.1⟩).1
-    have hrv : rw_.val = _ := (hwf.entry_wf ⟨right.val, h.2⟩).1
-    have hlm : lw.val ≤ types.MAX_CELLS.val := (hwf.entry_wf ⟨left.val, h.1⟩).2.1
-    have hrm : rw_.val ≤ types.MAX_CELLS.val := (hwf.entry_wf ⟨right.val, h.2⟩).2.1
     obtain ⟨m, hm, hmv⟩ := max_refines lw rw_
     obtain ⟨o, ho, hs⟩ := u32_checked_add_spec m 1#u32
     have := max_cells_bound
@@ -404,12 +402,11 @@ theorem ty_prod_entry_refines (tys : TyEntries) (tmrs : TyRoots)
   rw [child_widths_refines, dif_neg (Nat.not_lt_of_ge hwf.len_le_tys)]
   by_cases h : left.val < len.val ∧ right.val < len.val
   · rw [dif_pos h, bind_tc_ok]
+    obtain ⟨hlv, hlm, _⟩ := hwf.entry_wf ⟨left.val, h.1⟩
+    obtain ⟨hrv, hrm, _⟩ := hwf.entry_wf ⟨right.val, h.2⟩
+    dsimp only at hlv hlm hrv hrm
     set lw := (tys.val[left.val]'(Nat.lt_of_lt_of_le h.1 hwf.len_le_tys)).bit_width
     set rw_ := (tys.val[right.val]'(Nat.lt_of_lt_of_le h.2 hwf.len_le_tys)).bit_width
-    have hlv : lw.val = _ := (hwf.entry_wf ⟨left.val, h.1⟩).1
-    have hrv : rw_.val = _ := (hwf.entry_wf ⟨right.val, h.2⟩).1
-    have hlm : lw.val ≤ types.MAX_CELLS.val := (hwf.entry_wf ⟨left.val, h.1⟩).2.1
-    have hrm : rw_.val ≤ types.MAX_CELLS.val := (hwf.entry_wf ⟨right.val, h.2⟩).2.1
     obtain ⟨o, ho, hs⟩ := u32_checked_add_spec lw rw_
     have := max_cells_bound; rw [if_pos (by omega)] at hs
     obtain ⟨w, rfl, hw⟩ := hs
@@ -851,8 +848,7 @@ theorem ty_push_word_refines (tys : TyEntries) (tmrs : TyRoots)
             rw [hcur_wf.2.2.1, hdenCurK, hi_eq]
       · refine ⟨Nat.zero_le _, ?_, ?_, htys2.trans htys1,
           htmrs2.trans htmrs1, denote2, hpref12, hwf2, hdenPref2, hdenCur2⟩
-        · simp; omega
-        · simp; omega
+        all_goals (simp; omega)
 
 /-- `ty_push_word` never panics on any inputs. -/
 theorem ty_push_word_total (tys : TyEntries) (tmrs : TyRoots)

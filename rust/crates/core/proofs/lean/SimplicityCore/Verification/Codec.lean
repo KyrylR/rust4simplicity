@@ -41,16 +41,6 @@ macro "wire_total " n:ident xs:ident* " => " fn:ident " by " t:tacticSeq : comma
   `(@[step] theorem $n $xs* : $fn $xs* ⦃ fun _ => True ⦄ := by $t)
 
 /-- Declare a `@[step]` totality lemma for an Aeneas `loop` via `loop.spec_decr_nat`. -/
-macro "wire_loop " n:ident xs:ident* " => " fn:ident bd:ident " | " m:term : command =>
-  `(@[step] theorem $n $xs* : $fn $xs* ⦃ fun _ => True ⦄ := by
-    unfold $fn
-    apply loop.spec_decr_nat (measure := $m) (inv := fun _ => True)
-    · intro _ _
-      try casesm* Prod _ _
-      try dsimp only
-      unfold $bd; wire_steps
-    · trivial)
-
 macro "wire_loop " n:ident xs:ident* " => " fn:ident bd:ident " | " m:term " then " t:tactic : command =>
   `(@[step] theorem $n $xs* : $fn $xs* ⦃ fun _ => True ⦄ := by
     unfold $fn
@@ -61,6 +51,9 @@ macro "wire_loop " n:ident xs:ident* " => " fn:ident bd:ident " | " m:term " the
       unfold $bd; wire_steps
       $t
     · trivial)
+
+macro "wire_loop " n:ident xs:ident* " => " fn:ident bd:ident " | " m:term : command =>
+  `(wire_loop $n $xs* => $fn $bd | $m then done)
 
 /-- Declare a `@[step]` totality lemma for a definitional `Clone::clone` implementation. -/
 macro "clone_total " n:ident " => " fn:ident : command =>
