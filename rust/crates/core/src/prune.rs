@@ -1259,9 +1259,6 @@ mod tests {
     fn prune(p: &[u8], w: &[u8]) -> Result<Out, PruneError> {
         prune_for(Run::Core(false), p, w)
     }
-    fn prune_wire(w: &[WireNode], wit: &[u8]) -> Result<Out, PruneError> {
-        prune(&encode(w, [0; 32]), wit)
-    }
 
     fn prune_for(env: Run, p: &[u8], w: &[u8]) -> Result<Out, PruneError> {
         let mut a = Arena::new();
@@ -1540,7 +1537,7 @@ mod tests {
             };
             let i = w.len() as u32;
             w.extend([n(COMP, 7, c), n(PAIR, 5, i), n(COMP, i + 1, 3)]);
-            let out = prune_wire(&w, &[]).unwrap();
+            let out = prune(&encode(&w, [0; 32]), &[]).unwrap();
             let flags: Vec<_> = out
                 .nodes
                 .iter()
@@ -1552,7 +1549,7 @@ mod tests {
         }
 
         // Equal parent identities with differently typed children
-        let w3 = wire_of(&[
+        let parents = wire_of(&[
             (UNIT, 0, 0),
             (INJL, 0, 0),
             (UNIT, 0, 0),
@@ -1571,7 +1568,7 @@ mod tests {
             (UNIT, 0, 0),
             (COMP, 14, 15),
         ]);
-        let out = prune_wire(&w3, &[]).unwrap();
+        let out = prune(&encode(&parents, [0; 32]), &[]).unwrap();
         assert_eq!(out.nodes.iter().filter(|x| x.op == OP_INJL).count(), 1);
         assert_eq!(prune(&out.program, &[]).unwrap().program, out.program);
 
@@ -1585,8 +1582,7 @@ mod tests {
     }
 
     #[test]
-    fn prune_assertions_hidden_and_disconnect() {
-        // Assertions preserve existing hidden commitments
+    fn prune_assertions_preserve_hidden_commitments() {
         for tag in [INJL, INJR] {
             let mut w = wire_of(&[
                 (UNIT, 0, 0),
@@ -1621,8 +1617,10 @@ mod tests {
             assert_eq!(out.nodes.iter().filter(|x| x.op == OP_ASSERTL).count(), 1);
             assert!(out.nodes.iter().all(|x| x.op != OP_CASE));
         }
+    }
 
-        // Disconnect keeps both children
+    #[test]
+    fn prune_disconnect_keeps_both_children() {
         let wd = wire_of(&[
             (UNIT, 0, 0),
             (PAIR, 0, 0),

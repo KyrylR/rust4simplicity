@@ -27,7 +27,7 @@ fn input(seq: u32) -> ElementsInputView {
         &NO_ISSUANCE,
     )
 }
-fn out_with(
+fn output(
     asset: Confidential,
     amount: Amount,
     script: &[u8],
@@ -139,7 +139,7 @@ fn wire_codes_catalog_and_vm() {
 }
 
 #[test]
-fn test_tx1_and_check_sig_hash_all() {
+fn tx1_hashes_and_check_sig_hash_all() {
     assert_eq!(TAPLEAF_MIDSTATE, bip340_tag(b"TapLeaf/elements"));
     assert_eq!(TAPBRANCH_MIDSTATE, bip340_tag(b"TapBranch/elements"));
     assert_eq!(TAPTWEAK_MIDSTATE, bip340_tag(b"TapTweak/elements"));
@@ -155,8 +155,8 @@ fn test_tx1_and_check_sig_hash_all() {
     )];
     let spk = hex_vec("1976a91448633e2c0ee9495dd3f9c43732c47f4702a362c888ac");
     let outputs = [
-        out_with(asset, Amount::Explicit(0x02540bd71c), &spk, &[], &[]),
-        out_with(asset, Amount::Explicit(0xce4), &[], &[], &[]),
+        output(asset, Amount::Explicit(0x02540bd71c), &spk, &[], &[]),
+        output(asset, Amount::Explicit(0xce4), &[], &[], &[]),
     ];
     let mut fees = [EMPTY_FEE];
     let cache = prepare_elements_cache(&view(&inputs, &outputs, &[]), &mut fees).unwrap();
@@ -291,12 +291,12 @@ fn output_null_datum_parsing_and_lookup() {
 }
 
 #[test]
-fn fees_aggregation_and_output_is_fee() {
+fn fee_aggregation_and_output_is_fee() {
     // Fees use raw presence and all 32 asset bytes
     let b = [0x55; 32];
     let mut a = b;
     a[31] -= 1;
-    let row = |asset, amount| out_with(asset, amount, &[], &[1], &[2]);
+    let row = |asset, amount| output(asset, amount, &[], &[1], &[2]);
     let fee = |k, n| row(Confidential::Explicit(k), Amount::Explicit(n));
     let outputs = [
         fee(b, u64::MAX),
@@ -399,13 +399,11 @@ fn issuance_midstates_and_proof_selection() {
         (hash_bytes(&[4]), hash_bytes(&[]))
     );
 
-    let none = issuance(
-        &prev,
-        &RawIssuance {
-            blinding_nonce: [1; 32],
-            ..NO_ISSUANCE
-        },
-    );
+    let nonce_only = RawIssuance {
+        blinding_nonce: [1; 32],
+        ..NO_ISSUANCE
+    };
+    let none = issuance(&prev, &nonce_only);
     assert!(
         !none.present
             && !none.reissue
@@ -415,8 +413,7 @@ fn issuance_midstates_and_proof_selection() {
 }
 
 #[test]
-fn legacy_lock_distance_and_duration_maxima() {
-    // Legacy lock maxima scan every enabled sequence
+fn legacy_lock_maxima_scan_all_enabled_sequences() {
     let lock_in = [
         3,
         0x0040_000c,
@@ -464,18 +461,11 @@ fn run_validation_and_ctx8_atomic_failures() {
     let inputs = [input(0)];
     let cache = prepare_elements_cache(&view(&inputs, &[], &[]), &mut []).unwrap();
     assert!(cache.run(&tap(), [0; 32], 1).is_err());
-    assert!(
-        cache
-            .run(
-                &TapView {
-                    path: &[[0; 32]; 129],
-                    ..tap()
-                },
-                [0; 32],
-                0
-            )
-            .is_err()
-    );
+    let too_deep = TapView {
+        path: &[[0; 32]; 129],
+        ..tap()
+    };
+    assert!(cache.run(&too_deep, [0; 32], 0).is_err());
     let run = default_run(&cache);
     let mut cells = [0xa5; 174];
     for present in [false, true] {

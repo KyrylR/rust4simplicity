@@ -76,7 +76,8 @@ fn tx_environment_hashes_and_validation() {
         assert_eq!(c, hash(d));
     }
     assert_eq!((cache.fee, cache.tx_is_final), (1_000, false));
-    assert!(cache.run(&tap(&path), 3).is_err() && cache.run(&tap(&[[0; 32]; 129]), 0).is_err());
+    assert!(cache.run(&tap(&path), 3).is_err());
+    assert!(cache.run(&tap(&[[0; 32]; 129]), 0).is_err());
     let mut changed = ins;
     changed[2].base.annex_hash.present = true;
     assert!(prepare_bitcoin_run(&view(&changed, &outs), &cache, &tap(&path), 1).is_err());
@@ -115,19 +116,6 @@ fn locks_totals_and_annex_options() {
             assert_eq!(u16::from_be_bytes(a), v);
         }
     }
-    for (v, s) in [(1, 7), (2, 0x8000_0007), (2, 0x8040_0007)] {
-        assert_eq!((relative(v, s, true), relative(v, s, false)), (0, 0));
-    }
-    for lock in [499_999_999, 500_000_000, 500_000_001] {
-        for ft in [true, false] {
-            let h = if !ft && lock < 500_000_000 { lock } else { 0 };
-            let t = if !ft && lock >= 500_000_000 { lock } else { 0 };
-            assert!(tx::check_lock_height(h, lock, ft).is_ok());
-            assert!(tx::check_lock_height(h + 1, lock, ft).is_err());
-            assert!(tx::check_lock_time(t, lock, ft).is_ok());
-            assert!(tx::check_lock_time(t + 1, lock, ft).is_err());
-        }
-    }
     let run = cache.run(&tap(&[]), 0).unwrap();
     for (i, tags) in [(0, vec![1, 0]), (1, vec![1, 1]), (3, vec![0])] {
         let mut c = [0xa5; 35];
@@ -148,7 +136,24 @@ fn locks_totals_and_annex_options() {
 }
 
 #[test]
-fn control_blocks_taptweak_and_ctx8_overflow() {
+fn disabled_relative_locks_and_absolute_lock_thresholds() {
+    for (v, s) in [(1, 7), (2, 0x8000_0007), (2, 0x8040_0007)] {
+        assert_eq!((relative(v, s, true), relative(v, s, false)), (0, 0));
+    }
+    for lock in [499_999_999, 500_000_000, 500_000_001] {
+        for ft in [true, false] {
+            let h = if !ft && lock < 500_000_000 { lock } else { 0 };
+            let t = if !ft && lock >= 500_000_000 { lock } else { 0 };
+            assert!(tx::check_lock_height(h, lock, ft).is_ok());
+            assert!(tx::check_lock_height(h + 1, lock, ft).is_err());
+            assert!(tx::check_lock_time(t, lock, ft).is_ok());
+            assert!(tx::check_lock_time(t + 1, lock, ft).is_err());
+        }
+    }
+}
+
+#[test]
+fn control_blocks_and_taptweak() {
     assert_eq!(TAPLEAF_MIDSTATE, bip340_tag(b"TapLeaf"));
     assert_eq!(TAPBRANCH_MIDSTATE, bip340_tag(b"TapBranch"));
     assert_eq!(TAPTWEAK_MIDSTATE, bip340_tag(b"TapTweak"));
@@ -171,8 +176,10 @@ fn control_blocks_taptweak_and_ctx8_overflow() {
     n[31] -= 1;
     assert!(secp256k1_curve::tweak_add(&g, &n).is_err());
     assert!(tx::build_taptweak(&bip340_tag(b"TapTweak"), &[0; 32], &g).is_err());
+}
 
-    // Overlapping ctx8 extensions reject overflow atomically
+#[test]
+fn overlapping_ctx8_extensions_reject_overflow_atomically() {
     let ins = [input(0, 1, 2, 3)];
     let cache = prepare_bitcoin_cache(&view(&ins, &[]));
     let run = cache.run(&tap(&[]), 0).unwrap();
