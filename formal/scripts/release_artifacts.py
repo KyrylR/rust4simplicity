@@ -1,6 +1,18 @@
 #!/usr/bin/env python3
 """Assemble and verify the tag or dry-run release bundle in a new directory."""
-import argparse, gzip, hashlib, io, json, os, re, shutil, subprocess as sp, sys, tarfile, tempfile, tomllib
+import argparse
+import gzip
+import hashlib
+import io
+import json
+import os
+import re
+import shutil
+import subprocess as sp
+import sys
+import tarfile
+import tempfile
+import tomllib
 from pathlib import Path
 
 def capture(*args) -> str:

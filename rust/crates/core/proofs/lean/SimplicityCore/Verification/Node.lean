@@ -950,14 +950,17 @@ theorem node_push_pair_refines (s t prod_bc : Std.U32) :
                 [hct, hr2, h1, h2, h3, htm1, htm2, himr, hamr, hcmr] => [hs, ht, hp, htSrc, hP]
             · reject_push hwf .TypeMismatch [hct, hr2, u32_eq_iff, h2, h3]
               rintro ⟨_, _, _, _, htag', _, _, hc', _⟩
-              obtain ⟨_, rfl⟩ := hr2_s.unique htag'; exact h3 (hc'.trans (hwf.entry_wf tFin).2.1.symm)
+              obtain ⟨_, rfl⟩ := hr2_s.unique htag'
+              exact h3 (hc'.trans (hwf.entry_wf tFin).2.1.symm)
           · reject_push hwf .TypeMismatch [hct, hr2, u32_eq_iff, h1, h2]
             rintro ⟨_, _, _, _, htag', _, hb', _, _⟩
-            obtain ⟨rfl, _⟩ := hr2_s.unique htag'; exact h2 (hb'.trans (hwf.entry_wf sFin).2.1.symm)
+            obtain ⟨rfl, _⟩ := hr2_s.unique htag'
+            exact h2 (hb'.trans (hwf.entry_wf sFin).2.1.symm)
         · reject_push hwf .TypeMismatch [hct, hr2, u32_eq_iff, h1]
           exact fun ⟨_, _, _, _, _, hseq, _⟩ =>
             h1 ((hwf.entry_wf sFin).1.trans ((congrArg Fin.val hseq).trans (hwf.entry_wf tFin).1.symm))
-    · reject_push hwf .InvalidChild [child_wf hwf t, ht]; exact fun ⟨_, h, _⟩ => ht h
+    · reject_push hwf .InvalidChild [child_wf hwf t, ht]
+      exact fun ⟨_, h, _⟩ => ht h
   · rw [child_wf hwf s, dif_neg hs, bind_tc_ok]
     exact ⟨_, _, _, _, rfl, fun ⟨h, _⟩ => hs h, PushErr.of_hwf hwf⟩
 
@@ -1102,8 +1105,10 @@ theorem node_push_disconnect_refines (s t prod_bd : Std.U32) :
                     exact ⟨fun ⟨_, _, _, _, _, _, _, _, _, _, _, hc⟩ => hsp.2.1 hc, hsp.2.2⟩
               · reject_push hwf .TypeMismatch [hct, hr2, hr3, hb1, hr4, u32_eq_iff, hdeq]
                 rintro ⟨_, _, _, _, _, _, hbd', _, _, _, hd', _⟩
-                obtain ⟨_, rfl⟩ := hr2_s.unique hbd'; exact hdeq (hd'.trans (hwf.entry_wf tFin).2.1.symm)
-    · reject_push hwf .InvalidChild [child_wf hwf t, ht]; exact fun ⟨_, h, _⟩ => ht h
+                obtain ⟨_, rfl⟩ := hr2_s.unique hbd'
+                exact hdeq (hd'.trans (hwf.entry_wf tFin).2.1.symm)
+    · reject_push hwf .InvalidChild [child_wf hwf t, ht]
+      exact fun ⟨_, h, _⟩ => ht h
   · rw [child_wf hwf s, dif_neg hs, bind_tc_ok]
     exact ⟨_, _, _, _, rfl, fun ⟨h, _⟩ => hs h, PushErr.of_hwf hwf⟩
 

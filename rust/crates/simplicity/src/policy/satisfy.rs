@@ -150,8 +150,8 @@ impl<Pk: ToXOnlyPubkey> Policy<Pk> {
                 let r = right.satisfy_internal(satisfier);
                 let take_right = match (l.as_node(), r.as_node()) {
                     (Some(l), Some(r)) => {
-                        let [right, left] =
-                            [r, l].map(|n| branch_cost(n).expect("serialization should be sound"));
+                        let [left, right] =
+                            [l, r].map(|n| branch_cost(n).expect("serialization should be sound"));
                         right < left
                     }
                     (None, Some(_)) => true,

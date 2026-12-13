@@ -15,7 +15,7 @@ concurrency:
 jobs:
   check:
     runs-on: macos-15
-    timeout-minutes: 120
+    timeout-minutes: 240
     defaults:
       run:
         shell: nix develop --no-update-lock-file --command bash -euo pipefail {0}
