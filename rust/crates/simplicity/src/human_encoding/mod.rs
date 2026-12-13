@@ -10,9 +10,9 @@ mod error;
 mod named_node;
 mod parse;
 
-use crate::dag::{DagLike, InternalSharing};
+use crate::dag::{DagLike, InternalSharing, PostOrderIterItem};
 use crate::jet::Jet;
-use crate::node::{self, CommitNode, NoWitness};
+use crate::node::{CommitNode, Inner, NoWitness};
 use crate::types;
 use crate::{ConstructNode, Value};
 
@@ -69,6 +69,58 @@ pub struct Forest {
     roots: HashMap<Arc<str>, Arc<NamedCommitNode>>,
 }
 
+fn definition_text(
+    name: &str,
+    item: PostOrderIterItem<&NamedCommitNode>,
+    names: &[Arc<str>],
+) -> String {
+    let inner = item.node.inner();
+    let mut expr = match inner {
+        Inner::AssertR(cmr, _) => format!("{name} := assertr #{cmr}"),
+        Inner::Fail(entropy) => format!("{name} := fail 0x{entropy}"),
+        Inner::Jet(j) => format!("{name} := jet_{j}"),
+        Inner::Word(word) => format!("{name} := const {word}"),
+        _ => format!("{name} := {inner}"),
+    };
+    for i in [item.left_index, item.right_index].into_iter().flatten() {
+        write!(expr, " {}", names[i]).unwrap();
+    }
+    match inner {
+        Inner::AssertL(_, cmr) => write!(expr, " #{cmr}").unwrap(),
+        Inner::Disconnect(_, hole) => write!(expr, " ?{hole}").unwrap(),
+        _ => {}
+    }
+    expr
+}
+
+fn write_section(
+    out: &mut String,
+    title: &str,
+    lines: &[(&NamedCommitNode, String, String)],
+    is_program: bool,
+) {
+    if lines.is_empty() {
+        return;
+    }
+    writeln!(out, "--------------\n-- {title}\n--------------").unwrap();
+    let expr_w = lines.iter().map(|(_, expr, _)| expr.len()).max().unwrap();
+    let arrow_w = lines.iter().map(|(_, _, arrow)| arrow.len()).max().unwrap();
+    for (i, (node, expr, arrow)) in lines.iter().enumerate() {
+        if is_program && i + 1 == lines.len() {
+            out.push('\n');
+        }
+        write!(out, "\n-- CMR: {}\n-- IHR: ", node.cmr()).unwrap();
+        match node.ihr() {
+            Some(ihr) => writeln!(out, "{ihr}").unwrap(),
+            None => out.push_str("[undetermined]\n"),
+        }
+        writeln!(out, "{expr:expr_w$} {arrow:arrow_w$}").unwrap();
+    }
+    if !is_program {
+        out.push('\n');
+    }
+}
+
 impl Forest {
     /// Parses a forest from a string
     pub fn parse<J: Jet>(s: &str) -> Result<Self, ErrorSet> {
@@ -89,18 +141,39 @@ impl Forest {
 
     /// Serialize the program in human-readable form
     pub fn string_serialize(&self) -> String {
-        let mut sections = [vec![], vec![], vec![]];
         let mut roots: Vec<_> = self.roots.values().map(Arc::as_ref).collect();
         roots.sort_unstable_by_key(|root| root.name());
         let mut reserved = HashSet::new();
-        for root in &roots {
-            for data in root.post_order_iter::<InternalSharing>() {
-                reserved.insert(Arc::clone(data.node.name()));
-                if let node::Inner::Disconnect(_, hole) = data.node.inner() {
-                    reserved.insert(Arc::clone(hole));
-                }
+        for item in roots
+            .iter()
+            .flat_map(|root| root.post_order_iter::<InternalSharing>())
+        {
+            reserved.insert(item.node.name().as_ref());
+            if let Inner::Disconnect(_, hole) = item.node.inner() {
+                reserved.insert(hole.as_ref());
             }
         }
+        // Separate roots can specialize a shared name to different types.
+        let mut defined = HashSet::new();
+        let mut suffix = 0;
+        let mut claim_name = |name: &Arc<str>| {
+            if defined.insert(Arc::clone(name)) {
+                return Arc::clone(name);
+            }
+            let base = if parse::ast::is_keyword(&format!("{name}_0")) {
+                "expr"
+            } else {
+                name.as_ref()
+            };
+            loop {
+                suffix += 1;
+                let candidate = format!("{base}_{suffix}");
+                if !parse::ast::is_keyword(&candidate) && !reserved.contains(candidate.as_str()) {
+                    return candidate.into();
+                }
+            }
+        };
+
         // Preserve every root and every witness name. For complete subtrees
         // apply the same IHR sharing rule across the entire forest.
         #[derive(PartialEq, Eq, Hash)]
@@ -109,8 +182,9 @@ impl Forest {
             Shared(crate::Ihr),
         }
         let mut emitted = HashMap::new();
-        let mut defined = HashSet::new();
-        let mut suffix = 0;
+        let mut witnesses = Vec::new();
+        let mut constants = Vec::new();
+        let mut program = Vec::new();
         for root in roots {
             let mut names = Vec::new();
             for data in root.post_order_iter::<InternalSharing>() {
@@ -123,87 +197,26 @@ impl Forest {
                     names.push(Arc::clone(name));
                     continue;
                 }
-                // Separate roots can specialize a shared name to different types.
-                let mut name = Arc::clone(node.name());
-                if !defined.insert(Arc::clone(&name)) {
-                    let base = if parse::ast::is_keyword(&format!("{}_0", node.name())) {
-                        "expr"
-                    } else {
-                        node.name().as_ref()
-                    };
-                    loop {
-                        suffix += 1;
-                        name = format!("{base}_{suffix}").into();
-                        if !parse::ast::is_keyword(&name) && reserved.insert(Arc::clone(&name)) {
-                            break;
-                        }
-                    }
-                }
+                let name = claim_name(node.name());
                 emitted.insert(key, Arc::clone(&name));
-                let mut expr = match node.inner() {
-                    node::Inner::AssertR(cmr, _) => format!("{name} := assertr #{cmr}"),
-                    node::Inner::Fail(entropy) => format!("{name} := fail 0x{entropy}"),
-                    node::Inner::Jet(j) => format!("{name} := jet_{j}"),
-                    node::Inner::Word(word) => format!("{name} := const {word}"),
-                    inner => format!("{name} := {inner}"),
-                };
-                for i in [data.left_index, data.right_index].into_iter().flatten() {
-                    let _ = write!(expr, " {}", names[i]);
-                }
+                let expr = definition_text(&name, data, &names);
                 names.push(name);
-                match node.inner() {
-                    node::Inner::AssertL(_, cmr) => {
-                        let _ = write!(expr, " #{cmr}");
-                    }
-                    node::Inner::Disconnect(_, hole) => {
-                        let _ = write!(expr, " ?{hole}");
-                    }
-                    _ => {}
-                }
-
                 let arrow = node.arrow();
                 let arrow_str = format!(": {} -> {}", arrow.source, arrow.target).replace('×', "*");
-                let bucket = match node.inner() {
-                    node::Inner::Witness(..) => 0,
-                    node::Inner::Word(..) => 1,
-                    _ => 2,
+                let section = match node.inner() {
+                    Inner::Witness(..) => &mut witnesses,
+                    Inner::Word(..) => &mut constants,
+                    _ => &mut program,
                 };
-                sections[bucket].push((node.cmr(), node.ihr(), expr, arrow_str));
+                section.push((node, expr, arrow_str));
             }
         }
 
-        let mut ret = String::new();
-        for (title, lines, is_program) in [
-            ("Witnesses", &sections[0], false),
-            ("Constants", &sections[1], false),
-            ("Program code", &sections[2], true),
-        ] {
-            if lines.is_empty() {
-                continue;
-            }
-            let _ = write!(ret, "--------------\n-- {title}\n--------------\n");
-            let expr_w = lines.iter().map(|l| l.2.len()).max().unwrap();
-            let arrow_w = lines.iter().map(|l| l.3.len()).max().unwrap();
-            for (n, (cmr, ihr, expr, arrow)) in lines.iter().enumerate() {
-                let sep = if is_program && n + 1 == lines.len() {
-                    "\n\n"
-                } else {
-                    "\n"
-                };
-                let _ = write!(ret, "{sep}-- CMR: {cmr}\n-- IHR: ");
-                match ihr {
-                    Some(ihr) => {
-                        let _ = writeln!(ret, "{ihr}");
-                    }
-                    None => ret.push_str("[undetermined]\n"),
-                }
-                let _ = writeln!(ret, "{expr:expr_w$} {arrow:arrow_w$}");
-            }
-            if !is_program {
-                ret.push('\n');
-            }
-        }
-        ret
+        let mut out = String::new();
+        write_section(&mut out, "Witnesses", &witnesses, false);
+        write_section(&mut out, "Constants", &constants, false);
+        write_section(&mut out, "Program code", &program, true);
+        out
     }
 
     /// Convert the forest into a witness node.

@@ -2,15 +2,18 @@
 
 //! Translate shared, typed expressions to the flat storage used by the engine.
 
+#[cfg(feature = "bitcoin")]
+use crate::SpendError::{self, ExecMemory, Execution, InvalidProgram};
 use crate::{
     BitCollector, RedeemNode, Tmr, Value,
     bit_machine::ExecutionError,
     dag::{DagLike, SharingTracker},
+    encode::Wire,
     jet,
     node::Inner,
     types::{CompleteBound, Final},
 };
-use simplicity_core::{analysis, codec::Profile, jets, node::*, types};
+use simplicity_core::{analysis, codec, codec::Profile, jets, node::*, types};
 use std::collections::HashMap;
 
 pub(crate) const BLANK_NODE: Node = Node {
@@ -70,17 +73,16 @@ impl Types {
 // are separate bounds. A spend may contain several wide witnesses.
 pub(crate) fn add_witness_width(total: u32, width: usize) -> Option<u32> {
     let width = u32::try_from(width).ok()?;
-    if width > simplicity_core::codec::MAX_WITNESS_CELLS {
+    if width > codec::MAX_WITNESS_CELLS {
         return None;
     }
     total.checked_add(width)
 }
 
 #[cfg(feature = "bitcoin")]
-pub(crate) fn scratch<T: Clone>(item: T, len: usize) -> Result<Vec<T>, crate::SpendError> {
+pub(crate) fn scratch<T: Clone>(item: T, len: usize) -> Result<Vec<T>, SpendError> {
     let mut buf = Vec::new();
-    buf.try_reserve_exact(len)
-        .map_err(|_| crate::SpendError::ExecMemory)?;
+    buf.try_reserve_exact(len).map_err(|_| ExecMemory)?;
     buf.resize(len, item);
     Ok(buf)
 }
@@ -196,10 +198,10 @@ impl<'a> Arena<'a> {
     /// Build both the wire table and the maximally-shared arena in one traversal.
     pub fn from_wire<J: jet::Jet>(
         program: &'a RedeemNode,
-    ) -> Result<(Option<crate::encode::Wire>, Self), ExecutionError> {
+    ) -> Result<(Option<Wire>, Self), ExecutionError> {
         let mut types = Types::default();
         let mut a = Self::default();
-        let wire = match crate::encode::Wire::from_program_with(
+        let wire = match Wire::from_program_with(
             program,
             || ExecutionError::PruningFailed,
             |p, left, right| a.push_node::<J>(&mut types, p, left, right),
@@ -220,68 +222,44 @@ impl<'a> Arena<'a> {
         Ok((Some(wire), a))
     }
 
-    /// Re-infer the wire program at the spend boundary so core checks roots and concrete types.
     #[cfg(feature = "bitcoin")]
-    pub fn spend<J: jet::Jet>(program: &'a RedeemNode) -> Result<Self, crate::SpendError> {
-        use crate::SpendError::InvalidProgram;
-        use simplicity_core::{codec, infer};
+    fn spend_wire(program: &'a RedeemNode) -> Result<(Wire, Vec<&'a RedeemNode>), SpendError> {
         let mut source = Some(Vec::new());
-        let wire = crate::encode::Wire::from_program_with(
-            program,
-            || InvalidProgram,
-            |p, _, _| {
-                // Wire validity and the DAG limit take precedence over allocation errors.
-                if let Some(nodes) = &mut source {
-                    if nodes.len() == codec::DAG_LEN_MAX as usize {
-                        return Err(InvalidProgram);
-                    }
-                    if nodes.try_reserve(1).is_ok() {
-                        nodes.push(p);
-                    } else {
-                        source = None;
-                    }
-                }
-                Ok(())
-            },
-        )?;
-        let n = wire.rows.len();
-        if n > codec::DAG_LEN_MAX as usize {
+        // Wire validity and the DAG limit take precedence over allocation errors.
+        let record = |node: &'a RedeemNode, _, _| {
+            let Some(nodes) = &mut source else {
+                return Ok(());
+            };
+            if nodes.len() == codec::DAG_LEN_MAX as usize {
+                return Err(InvalidProgram);
+            }
+            if nodes.try_reserve(1).is_ok() {
+                nodes.push(node);
+            } else {
+                source = None;
+            }
+            Ok(())
+        };
+        let wire = Wire::from_program_with(program, || InvalidProgram, record)?;
+        if wire.rows.len() > codec::DAG_LEN_MAX as usize {
             return Err(InvalidProgram);
         }
-        let source = source.ok_or(crate::SpendError::ExecMemory)?;
-        let mut witness_width = 0;
-        for &p in &source {
-            match p.inner() {
-                Inner::Jet(j) if !j.as_any().is::<J>() => {
-                    return Err(crate::SpendError::Execution(
-                        ExecutionError::JetTypeMismatch,
-                    ));
-                }
-                Inner::Witness(v) => {
-                    witness_width = add_witness_width(witness_width, v.padded_len())
-                        .ok_or(crate::SpendError::ExecMemory)?;
-                }
-                _ => {}
-            }
-        }
-        let witnesses = source.iter().filter_map(|p| match p.inner() {
-            Inner::Witness(v) => Some(v),
-            _ => None,
-        });
-        let mut compact = Vec::new();
-        let compact_width: usize = witnesses.clone().map(Value::compact_len).sum();
-        compact
-            .try_reserve_exact(compact_width.div_ceil(8))
-            .map_err(|_| crate::SpendError::ExecMemory)?;
-        let mut writer = crate::BitWriter::new(&mut compact);
-        crate::encode::encode_witness(witnesses, &mut writer)
-            .and_then(|_| writer.flush_all())
-            .map_err(|_| InvalidProgram)?;
+        Ok((wire, source.ok_or(ExecMemory)?))
+    }
+
+    /// Re-infer the wire program at the spend boundary so core checks roots and concrete types.
+    #[cfg(feature = "bitcoin")]
+    pub fn spend<J: jet::Jet>(program: &'a RedeemNode) -> Result<Self, SpendError> {
+        use simplicity_core::infer;
+        let (wire, source) = Self::spend_wire(program)?;
+        let (witness_width, compact) = spend_witnesses::<J>(&source)?;
+
         let catalog: &[[u8; 32]] = match jet::profile::<J>() {
             Profile::Core(_) => &jets::core::CORE_JET_CMRS,
             Profile::Bitcoin => &jets::bitcoin::BITCOIN_JET_CMRS,
             Profile::Elements => &jets::elements::ELEMENTS_JET_CMRS,
         };
+        let n = wire.rows.len();
         let v = infer::PREDEFINED as usize + 6 * n;
         let zero = NodeRoots {
             cmr: [0; 32],
@@ -289,47 +267,46 @@ impl<'a> Arena<'a> {
             ihr: [0; 32],
             amr: [0; 32],
         };
-        let (mut types, mut nodes, mut roots, mut bits) = (
-            scratch(types::ty_unit_entry(), v + 1)?,
-            scratch(BLANK_NODE, n)?,
-            scratch(zero, n)?,
-            scratch(0, witness_width.div_ceil(8) as usize)?,
-        );
+        let mut arena = Self {
+            types: scratch(types::ty_unit_entry(), v + 1)?,
+            nodes: scratch(BLANK_NODE, n)?,
+            roots: scratch(zero, n)?,
+            bits: scratch(0, witness_width.div_ceil(8) as usize)?,
+            source,
+            words: wire.data,
+        };
+        let mut vars = scratch(infer::EMPTY_VAR, v)?;
+        let mut work = scratch(0, 2 * v + 2)?;
+        let mut tree = scratch(infer::EMPTY_BRANCH, v)?;
+        let mut map = scratch(0, n)?;
+        let mut tmrs = scratch([0; 32], v + 1)?;
         let sizes = infer::infer_and_build_arena(
             &wire.rows,
             n as u32,
             &wire.hidden,
-            &wire.data,
+            &arena.words,
             &compact,
             codec::Mode::Redeem,
             catalog,
-            &mut scratch(infer::EMPTY_VAR, v)?,
-            &mut scratch(0, 2 * v + 2)?,
-            &mut scratch(infer::EMPTY_BRANCH, v)?,
-            &mut scratch(0, n)?,
-            &mut types,
-            &mut scratch([0; 32], v + 1)?,
-            &mut nodes,
-            &mut roots,
-            &mut bits,
+            &mut vars,
+            &mut work,
+            &mut tree,
+            &mut map,
+            &mut arena.types,
+            &mut tmrs,
+            &mut arena.nodes,
+            &mut arena.roots,
+            &mut arena.bits,
         )
         .map_err(|_| InvalidProgram)?;
-        types.truncate(sizes.types);
-        nodes.truncate(sizes.nodes);
-        roots.truncate(sizes.nodes);
-        if source.len() != sizes.nodes
-            || source.iter().zip(&roots).any(|(p, r)| *r != node_roots(p))
-        {
+        arena.types.truncate(sizes.types);
+        arena.nodes.truncate(sizes.nodes);
+        arena.roots.truncate(sizes.nodes);
+        let cached = arena.source.iter().copied().map(node_roots);
+        if arena.source.len() != sizes.nodes || cached.ne(arena.roots.iter().copied()) {
             return Err(InvalidProgram);
         }
-        Ok(Self {
-            types,
-            nodes,
-            roots,
-            source,
-            bits,
-            words: wire.data,
-        })
+        Ok(arena)
     }
 
     pub fn bounds(&self, profile: Profile) -> Result<analysis::NodeBounds, ExecutionError> {
@@ -356,6 +333,36 @@ impl<'a> Arena<'a> {
         .map_err(|_| crate::bit_machine::INVALID)?;
         bounds.pop().ok_or(crate::bit_machine::INVALID)
     }
+}
+
+#[cfg(feature = "bitcoin")]
+fn spend_witnesses<J: jet::Jet>(source: &[&RedeemNode]) -> Result<(u32, Vec<u8>), SpendError> {
+    let mut width = 0;
+    for node in source {
+        match node.inner() {
+            Inner::Jet(j) if !j.as_any().is::<J>() => {
+                return Err(Execution(ExecutionError::JetTypeMismatch));
+            }
+            Inner::Witness(v) => {
+                width = add_witness_width(width, v.padded_len()).ok_or(ExecMemory)?;
+            }
+            _ => {}
+        }
+    }
+    let witnesses = source.iter().filter_map(|node| match node.inner() {
+        Inner::Witness(v) => Some(v),
+        _ => None,
+    });
+    let compact_width: usize = witnesses.clone().map(Value::compact_len).sum();
+    let mut compact = Vec::new();
+    compact
+        .try_reserve_exact(compact_width.div_ceil(8))
+        .map_err(|_| ExecMemory)?;
+    let mut writer = crate::BitWriter::new(&mut compact);
+    crate::encode::encode_witness(witnesses, &mut writer)
+        .and_then(|_| writer.flush_all())
+        .map_err(|_| InvalidProgram)?;
+    Ok((width, compact))
 }
 
 #[test]

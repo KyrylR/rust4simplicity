@@ -86,12 +86,8 @@ impl<'brand> Context<'brand> {
 
     fn alloc_pair(&self, l: Type<'brand>, r: Type<'brand>, sum: bool) -> BoundRef<'brand> {
         let mut lock = self.lock();
-        let bound = match lock.complete_pair(l.index, r.index) {
-            Some((a, b)) => Bound::Complete(if sum {
-                Final::sum(a, b)
-            } else {
-                Final::product(a, b)
-            }),
+        let bound = match lock.complete_pair(l.index, r.index, sum) {
+            Some(ty) => Bound::Complete(ty),
             None if sum => Bound::Sum(l.index, r.index),
             None => Bound::Product(l.index, r.index),
         };
@@ -265,11 +261,40 @@ impl ContextInner<'_> {
         self.slab[root].bound = new;
     }
 
-    fn complete_pair(&self, a: usize, b: usize) -> Option<(Arc<Final>, Arc<Final>)> {
-        let (ra, rb) = (self.find(a), self.find(b));
-        match (&self.slab[ra].bound, &self.slab[rb].bound) {
-            (Bound::Complete(d1), Bound::Complete(d2)) => Some((Arc::clone(d1), Arc::clone(d2))),
+    fn complete_pair(&self, a: usize, b: usize, sum: bool) -> Option<Arc<Final>> {
+        let (a, b) = (self.find(a), self.find(b));
+        let combine = if sum { Final::sum } else { Final::product };
+        match (&self.slab[a].bound, &self.slab[b].bound) {
+            (Bound::Complete(l), Bound::Complete(r)) => Some(combine(l.clone(), r.clone())),
             _ => None,
+        }
+    }
+
+    fn unify_pair(&mut self, x: usize, y: usize, undo: &mut Vec<Undo>) -> Option<(usize, Bound)> {
+        let (mut root, mut child) = (self.find(x), self.find(y));
+        if root == child {
+            return None;
+        }
+        if self.slab[root].rank < self.slab[child].rank {
+            mem::swap(&mut root, &mut child);
+        }
+        let bumped = self.slab[root].rank == self.slab[child].rank;
+        undo.push(Undo::Link { child, bumped });
+        self.slab[root].rank += usize::from(bumped);
+        self.slab[child].parent = root;
+        Some((root, self.slab[child].bound.clone()))
+    }
+
+    fn rollback(&mut self, undo: Vec<Undo>) {
+        for change in undo.into_iter().rev() {
+            match change {
+                Undo::Link { child, bumped } => {
+                    let parent = self.slab[child].parent;
+                    self.slab[parent].rank -= usize::from(bumped);
+                    self.slab[child].parent = child;
+                }
+                Undo::Bound(i, old) => self.slab[i].bound = old,
+            }
         }
     }
 
@@ -277,93 +302,64 @@ impl ContextInner<'_> {
         use Constraint::*;
         let mut todo = vec![first];
         let mut undo = Vec::new();
-        while let Some(task) = todo.pop() {
-            let (root, new) = match task {
-                Unify(x, y) => {
-                    let (mut a, mut b) = (self.find(x), self.find(y));
-                    if a == b {
-                        continue;
-                    }
-                    if self.slab[a].rank < self.slab[b].rank {
-                        mem::swap(&mut a, &mut b);
-                    }
-                    let bumped = self.slab[a].rank == self.slab[b].rank;
-                    undo.push(Undo::Link { child: b, bumped });
-                    self.slab[a].rank += usize::from(bumped);
-                    self.slab[b].parent = a;
-                    (a, self.slab[b].bound.clone())
-                }
-                Bind(i, bound) => (self.find(i), bound),
+        let (root, new) = loop {
+            let Some(task) = todo.pop() else {
+                return Ok(());
+            };
+            let binding = match task {
+                Unify(x, y) => self.unify_pair(x, y, &mut undo),
+                Bind(i, bound) => Some((self.find(i), bound)),
                 Finish(i, complete) => {
                     let root = self.find(i);
                     let Some((l, r)) = self.children(root) else {
                         continue;
                     };
-                    let ty = if let Some(ty) = complete {
-                        ty
-                    } else {
-                        let Some((a, b)) = self.complete_pair(l, r) else {
-                            continue;
-                        };
-                        if matches!(self.slab[root].bound, Bound::Sum(..)) {
-                            Final::sum(a, b)
-                        } else {
-                            Final::product(a, b)
-                        }
-                    };
-                    let old = mem::replace(&mut self.slab[root].bound, Bound::Complete(ty));
-                    undo.push(Undo::Bound(root, old));
+                    let sum = matches!(self.slab[root].bound, Bound::Sum(..));
+                    if let Some(ty) = complete.or_else(|| self.complete_pair(l, r, sum)) {
+                        let old = mem::replace(&mut self.slab[root].bound, Bound::Complete(ty));
+                        undo.push(Undo::Bound(root, old));
+                    }
                     continue;
                 }
             };
+            let Some((root, new)) = binding else { continue };
             let cur = &self.slab[root].bound;
             match (cur, &new) {
                 (_, Bound::Free(_)) => continue,
                 (Bound::Free(_), _) => {
                     let old = mem::replace(&mut self.slab[root].bound, new);
                     undo.push(Undo::Bound(root, old));
-                    continue;
                 }
                 (Bound::Complete(a), Bound::Complete(b)) if a == b => continue,
                 (Bound::Sum(a, b), Bound::Sum(c, d))
                 | (Bound::Product(a, b), Bound::Product(c, d)) => {
                     todo.extend([Finish(root, None), Unify(*b, *d), Unify(*a, *c)]);
-                    continue;
                 }
                 (Bound::Complete(ty), inc) | (inc, Bound::Complete(ty)) => {
-                    if let (CompleteBound::Product(l, r), Bound::Product(a, b))
-                    | (CompleteBound::Sum(l, r), Bound::Sum(a, b)) = (ty.bound(), inc)
-                    {
-                        if !matches!(cur, Bound::Complete(_)) {
-                            todo.push(Finish(root, Some(Arc::clone(ty))));
-                        }
-                        todo.push(Bind(*b, Bound::Complete(Arc::clone(r))));
-                        todo.push(Bind(*a, Bound::Complete(Arc::clone(l))));
-                        continue;
+                    let ((CompleteBound::Product(l, r), Bound::Product(a, b))
+                    | (CompleteBound::Sum(l, r), Bound::Sum(a, b))) = (ty.bound(), inc)
+                    else {
+                        break (root, new);
+                    };
+                    if !matches!(cur, Bound::Complete(_)) {
+                        todo.push(Finish(root, Some(Arc::clone(ty))));
                     }
+                    todo.push(Bind(*b, Bound::Complete(Arc::clone(r))));
+                    todo.push(Bind(*a, Bound::Complete(Arc::clone(l))));
                 }
-                _ => {}
+                _ => break (root, new),
             }
-            let tmp = self.alloc_bound(new);
-            let error = Error::Bind {
-                existing_bound: self.incomplete(root),
-                new_bound: self.incomplete(tmp),
-                hint,
-            };
-            self.slab.pop();
-            for change in undo.into_iter().rev() {
-                match change {
-                    Undo::Link { child, bumped } => {
-                        let parent = self.slab[child].parent;
-                        self.slab[parent].rank -= usize::from(bumped);
-                        self.slab[child].parent = child;
-                    }
-                    Undo::Bound(i, old) => self.slab[i].bound = old,
-                }
-            }
-            return Err(error);
-        }
-        Ok(())
+        };
+        // Capture both conflicting bounds while the temporary links are still visible.
+        let tmp = self.alloc_bound(new);
+        let error = Error::Bind {
+            existing_bound: self.incomplete(root),
+            new_bound: self.incomplete(tmp),
+            hint,
+        };
+        self.slab.pop();
+        self.rollback(undo);
+        Err(error)
     }
 
     fn fold_dag<T: Clone>(
@@ -494,7 +490,11 @@ mod tests {
             assert!(ctx.unify(&left, &right, "mismatch").is_err());
             assert_eq!(snapshot(), before);
             let complete = Type::complete(&ctx, Final::product(Final::u1(), Final::u1()));
-            assert!(ctx.unify(&left, &complete, "late mismatch").is_err());
+            let error = ctx.unify(&left, &complete, "late mismatch").unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                "failed to apply bound `2` to existing bound `2 × 1`: late mismatch"
+            );
             assert!(!a.is_final());
             ctx.unify(&a, &Type::unit(&ctx), "retry").unwrap();
             assert!(!b.is_final() && !c.is_final());

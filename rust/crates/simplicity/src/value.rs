@@ -467,48 +467,46 @@ impl Value {
         bytes.try_reserve_exact(len).ok()?;
         bytes.resize(len, 0);
         let mut stack = vec![(ty, source, 0usize)];
-        let mut empty = std::collections::HashSet::new();
-        while let Some((t, value, offset)) = stack.pop() {
-            let (t, value) = match (t.type_skip(), value) {
-                (Some(skip), None) => (skip.as_ref(), None),
-                (Some(skip), Some(v)) if v.ty.as_ref() == t => {
-                    (skip.as_ref(), Some(v.sub(0, skip)))
-                }
-                _ => (t, value),
-            };
-            if t.is_unit()
-                || (t.is_empty() && value.is_none_or(|v| !empty.insert((v.ty.tmr(), t.tmr()))))
+        let mut checked_empty = std::collections::HashSet::new();
+        while let Some((mut t, mut value, offset)) = stack.pop() {
+            // Skipping empty factors is safe only when no source needs reshaping.
+            if let Some(skip) = t.type_skip()
+                && value.is_none_or(|v| v.ty.as_ref() == t)
             {
-                continue;
+                t = skip;
+                value = value.map(|v| v.sub(0, skip));
+            }
+            if t.is_empty() {
+                let Some(v) = value else { continue };
+                if t.is_unit() || !checked_empty.insert((v.ty.tmr(), t.tmr())) {
+                    continue;
+                }
             }
             if let Some((left, right)) = t.as_product() {
-                let (a, b) = match value {
-                    None => (None, None),
-                    Some(v) => {
-                        let (a, b) = v.as_product()?;
-                        (Some(a), Some(b))
-                    }
+                let children = match value {
+                    Some(v) => Some(v.as_product()?),
+                    None => None,
                 };
-                stack.extend([
-                    (right.as_ref(), b, offset.checked_add(left.bit_width())?),
-                    (left.as_ref(), a, offset),
-                ]);
-            } else {
-                let (left, right) = t.as_sum()?;
-                let (tag, inner) = match value {
-                    None => (next()?, None),
-                    Some(v) => {
-                        let tag = v.first_bit()?;
-                        (tag, Some(v.as_sum(tag)?))
-                    }
-                };
-                if tag {
-                    *bytes.get_mut(offset / 8)? |= 0x80 >> (offset % 8);
-                }
-                let child = if tag { right } else { left };
-                let skip = t.bit_width() - child.bit_width();
-                stack.push((child, inner, offset.checked_add(skip)?));
+                let (a, b) = children.unzip();
+                stack.push((right, b, offset.checked_add(left.bit_width())?));
+                stack.push((left, a, offset));
+                continue;
             }
+
+            let (left, right) = t.as_sum()?;
+            let (tag, inner) = match value {
+                Some(v) => {
+                    let tag = v.first_bit()?;
+                    (tag, Some(v.as_sum(tag)?))
+                }
+                None => (next()?, None),
+            };
+            if tag {
+                *bytes.get_mut(offset / 8)? |= 0x80 >> (offset % 8);
+            }
+            let child = if tag { right } else { left };
+            let skip = t.bit_width() - child.bit_width();
+            stack.push((child, inner, offset.checked_add(skip)?));
         }
         Some(Self::raw(bytes.into(), 0, Arc::new(ty.clone())))
     }

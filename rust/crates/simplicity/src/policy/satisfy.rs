@@ -108,6 +108,10 @@ fn ok_if(condition: bool, expr: SatResult) -> SatResult {
     if condition { expr } else { expr.hide() }
 }
 
+fn branch_cost(node: &ConstructNode) -> Result<Cost, crate::FinalizeError> {
+    Ok(node.finalize_unpruned()?.bounds().cost)
+}
+
 impl<Pk: ToXOnlyPubkey> Policy<Pk> {
     fn satisfy_internal<'brand, S: Satisfier<'brand, Pk>>(
         &self,
@@ -124,13 +128,9 @@ impl<Pk: ToXOnlyPubkey> Policy<Pk> {
                 ok_if(sig.is_some(), serialize::key(ctx, key, sig))
             }
             Policy::After(n) => {
-                let Ok(h) = Height::from_consensus(*n) else {
-                    return serialize::after::<SatResult>(ctx, *n).hide();
-                };
-                ok_if(
-                    satisfier.check_after(elements::LockTime::Blocks(h)),
-                    serialize::after(ctx, *n),
-                )
+                let satisfied = Height::from_consensus(*n)
+                    .is_ok_and(|h| satisfier.check_after(elements::LockTime::Blocks(h)));
+                ok_if(satisfied, serialize::after(ctx, *n))
             }
             Policy::Older(n) => ok_if(
                 satisfier.check_older(elements::Sequence((*n).into())),
@@ -146,47 +146,40 @@ impl<Pk: ToXOnlyPubkey> Policy<Pk> {
             )
             .expect("consistent types"),
             Policy::Or { left, right } => {
-                let (l, r) = (
-                    left.satisfy_internal(satisfier),
-                    right.satisfy_internal(satisfier),
-                );
-                let cost = |n: &Arc<ConstructNode>| {
-                    n.finalize_unpruned()
-                        .expect("serialization should be sound")
-                        .bounds()
-                        .cost
-                };
+                let l = left.satisfy_internal(satisfier);
+                let r = right.satisfy_internal(satisfier);
                 let take_right = match (l.as_node(), r.as_node()) {
-                    (Some(l), Some(r)) => cost(r) < cost(l),
-                    (None, Some(..)) => true,
+                    (Some(l), Some(r)) => {
+                        let [right, left] =
+                            [r, l].map(|n| branch_cost(n).expect("serialization should be sound"));
+                        right < left
+                    }
+                    (None, Some(_)) => true,
                     _ => false,
                 };
-                ok_if(
-                    l.as_node().is_some() || r.as_node().is_some(),
-                    serialize::or(&l, &r, Some(Value::u1(u8::from(take_right)))),
-                )
+                serialize::or(&l, &r, Some(Value::u1(take_right.into())))
             }
             Policy::Threshold(k, subs) => {
                 let Some(k) = serialize::threshold_k(*k, subs.len()) else {
                     return SatResult::fail(ctx, crate::FailEntropy::ZERO).hide();
                 };
-                let subs_res: Vec<_> = subs.iter().map(|s| s.satisfy_internal(satisfier)).collect();
-                let costs: Vec<_> = subs_res
-                    .iter()
-                    .map(|r| {
-                        r.as_node()
-                            .and_then(|n| n.finalize_unpruned().ok())
-                            .map_or(Cost::CONSENSUS_MAX, |r| r.bounds().cost)
-                    })
-                    .collect();
-                let mut selected: Vec<_> = (0..costs.len()).collect();
-                selected.sort_by_key(|&i| costs[i]);
-                selected.truncate(k as usize);
-                let ok = selected.iter().all(|&i| subs_res[i].as_node().is_some());
-                let wits: Vec<_> = (0..subs_res.len())
-                    .map(|i| Some(Value::u1(u8::from(selected.contains(&i)))))
-                    .collect();
-                ok_if(ok, serialize::threshold(k, &subs_res, &wits))
+                let branches: Vec<_> = subs.iter().map(|s| s.satisfy_internal(satisfier)).collect();
+                let mut ranked = Vec::with_capacity(branches.len());
+                for (i, branch) in branches.iter().enumerate() {
+                    let cost = branch
+                        .as_node()
+                        .and_then(|n| branch_cost(n).ok())
+                        .unwrap_or(Cost::CONSENSUS_MAX);
+                    ranked.push((cost, i));
+                }
+                ranked.sort_unstable(); // Original index breaks equal-cost ties.
+                let mut bits = vec![Some(Value::u1(0)); branches.len()];
+                let mut ok = true;
+                for (_, i) in ranked.into_iter().take(k as usize) {
+                    bits[i] = Some(Value::u1(1));
+                    ok &= branches[i].as_node().is_some();
+                }
+                ok_if(ok, serialize::threshold(k, &branches, &bits))
             }
         }
     }
@@ -414,6 +407,32 @@ mod tests {
                 assert!(mk(43).satisfy(&sat, &env).is_err());
             });
         }
+    }
+
+    #[test]
+    fn cheapest_visible_branches_win_in_policy_order() {
+        types::Context::with_context(|ctx| {
+            let env = ElementsEnv::dummy();
+            let sat = mk_sat(ctx, &env);
+            let expensive = P::Sha256(*sat.preimages.keys().next().unwrap());
+            let or = p_or(expensive.clone(), P::Trivial)
+                .satisfy(&sat, &env)
+                .unwrap();
+            assert_eq!(wits(&or), [&Value::u1(1)]);
+
+            let branches = vec![
+                expensive,
+                P::Trivial,
+                P::Trivial,
+                P::Unsatisfiable(FailEntropy::ZERO),
+            ];
+            for (k, expected) in [(0, [0, 0, 0, 0]), (1, [0, 1, 0, 0]), (2, [0, 1, 1, 0])] {
+                let policy = P::Threshold(k, branches.clone());
+                let program = policy.satisfy(&sat, &env).unwrap();
+                assert_eq!(program.cmr(), policy.cmr());
+                assert_eq!(wits(&program), expected.map(Value::u1).each_ref());
+            }
+        });
     }
 
     #[test]

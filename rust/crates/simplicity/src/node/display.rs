@@ -72,72 +72,51 @@ where
     &'a Node<M>: DagLike,
 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        use Inner::*;
+        let mut selector = false;
         for data in self.0.verbose_pre_order_iter::<NoSharing>(None) {
-            match data.n_children_yielded {
-                1 => match data.node.inner() {
-                    Inner::Comp(..) => f.write_str("; ")?,
-                    Inner::Pair(..) => f.write_str(" & ")?,
-                    Inner::Case(..) => f.write_str(") (")?,
-                    x => debug_assert!(matches!(x.as_dag(), Dag::Unary(..))),
-                },
-                2 => {
-                    debug_assert!(matches!(data.node.inner().as_dag(), Dag::Binary(..)));
-                    if data.parent.is_some() {
-                        f.write_str(")")?;
-                    }
+            let inner = data.node.inner();
+            let parent = data.parent.map(Node::inner);
+            if data.n_children_yielded != 0 {
+                match (data.n_children_yielded, inner) {
+                    (1, Comp(..)) => f.write_str("; ")?,
+                    (1, Pair(..)) => f.write_str(" & ")?,
+                    (1, Case(..)) => f.write_str(") (")?,
+                    (1, _) => debug_assert!(matches!(inner.as_dag(), Dag::Unary(..))),
+                    (2, _) if parent.is_some() => f.write_str(")")?,
+                    _ => {}
                 }
-                n => {
-                    debug_assert_eq!(n, 0, "Combinators are nullary, unary or binary");
-                    let parent = data.parent.map(Node::inner);
-                    match data.node.inner() {
-                        Inner::Jet(jet) => write!(f, "jet_{jet} ")?,
-                        Inner::Word(value) => write!(f, "const {value} ")?,
-                        inner => f.write_str(match inner {
-                            Inner::Iden
-                                if matches!(parent, Some(Inner::Take(..) | Inner::Drop(..))) =>
-                            {
-                                "H"
-                            }
-                            Inner::Take(c) if is_take_drop_iden(c) => "O",
-                            Inner::Drop(c) if is_take_drop_iden(c) => "I",
-                            Inner::Iden => "iden",
-                            Inner::Take(..) => "take ",
-                            Inner::Drop(..) => "drop ",
-                            Inner::Unit
-                                if matches!(parent, Some(Inner::InjL(..) | Inner::InjR(..))) =>
-                            {
-                                ""
-                            }
-                            Inner::InjL(c) if matches!(c.inner(), Inner::Unit) => "false",
-                            Inner::InjR(c) if matches!(c.inner(), Inner::Unit) => "true",
-                            Inner::Unit => "unit",
-                            Inner::InjL(..) => "injl ",
-                            Inner::InjR(..) => "injr ",
-                            Inner::Comp(..) | Inner::Pair(..) => "",
-                            Inner::Case(..) => "case ",
-                            Inner::AssertL(..) => "assertl ",
-                            Inner::AssertR(..) => "assertr ",
-                            Inner::Disconnect(..) => "disconnect ",
-                            Inner::Witness(..) => "witness ",
-                            Inner::Fail(..) => "fail",
-                            Inner::Jet(_) | Inner::Word(_) => unreachable!(),
-                        })?,
-                    }
-                    if data.parent.is_some()
-                        && matches!(data.node.inner().as_dag(), Dag::Binary(..))
-                    {
-                        f.write_str("(")?;
-                    }
+                continue;
+            }
+
+            // Only the head of a take/drop chain needs to look ahead to its end.
+            let in_chain = matches!(parent, Some(Take(_) | Drop(_)));
+            if !in_chain && let Take(child) | Drop(child) = inner {
+                let mut tail = child.inner();
+                while let Take(next) | Drop(next) = tail {
+                    tail = next.inner();
                 }
+                selector = matches!(tail, Iden);
+            }
+            match inner {
+                Take(_) if selector => f.write_str("O")?,
+                Drop(_) if selector => f.write_str("I")?,
+                Iden if in_chain => f.write_str("H")?,
+                InjL(c) if matches!(c.inner(), Unit) => f.write_str("false")?,
+                InjR(c) if matches!(c.inner(), Unit) => f.write_str("true")?,
+                Unit if matches!(parent, Some(InjL(_) | InjR(_))) => {}
+                Comp(..) | Pair(..) => {}
+                Jet(jet) => write!(f, "jet_{jet} ")?,
+                Word(value) => write!(f, "const {value} ")?,
+                Iden | Unit | Fail(..) => write!(f, "{inner}")?,
+                _ => write!(f, "{inner} ")?,
+            }
+            if parent.is_some() && matches!(inner.as_dag(), Dag::Binary(..)) {
+                f.write_str("(")?;
             }
         }
         Ok(())
     }
-}
-
-fn is_take_drop_iden<M: Marker>(node: &Node<M>) -> bool {
-    node.pre_order_iter::<InternalSharing>()
-        .all(|n| matches!(n.inner(), Inner::Take(..) | Inner::Drop(..) | Inner::Iden))
 }
 
 impl<'a, M: Marker> fmt::Debug for DisplayExpr<'a, M>
@@ -291,6 +270,27 @@ mod tests {
                 .finalize_unpruned()
                 .unwrap()
         })
+    }
+
+    #[test]
+    fn long_selector_and_plain_chains() {
+        use crate::node::{ConstructNode, CoreConstructible};
+        type N<'b> = Arc<ConstructNode<'b>>;
+        types::Context::with_context(|ctx| {
+            let mut selector = N::iden(&ctx);
+            let mut plain = N::unit(&ctx);
+            for _ in 0..10_000 {
+                selector = N::take(&N::drop_(&selector));
+                plain = N::drop_(&N::take(&plain));
+            }
+            let pair = N::pair(&selector, &plain).unwrap();
+            let expected = format!(
+                "{}H & {}unit",
+                "OI".repeat(10_000),
+                "drop take ".repeat(10_000)
+            );
+            assert_eq!(pair.display_expr().to_string(), expected);
+        });
     }
 
     #[test]
